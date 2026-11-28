@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dice</title>
 <script src="../../sdk/board21.js"></script>
+<script src="words.js"></script>
 <style>
   html, body { margin: 0; height: 100%; }
   body { background: var(--b21-bg); color: var(--b21-text); font-family: var(--b21-font); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; display: flex; flex-direction: column; }
@@ -45,9 +46,9 @@
 </style>
 </head>
 <body>
-  <div id="tray" title="Tap to roll"></div>
+  <div id="tray" title="Tap to roll" data-t-title="tray.hint"></div>
   <div id="said" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
-  <footer><button id="roll">Roll</button><span id="total"></span></footer>
+  <footer><button id="roll" data-t="roll">Roll</button><span id="total"></span></footer>
 <script>
   // Content: { values: [..] }     Config: { count, showTotal }
   const PIPS = { 0: [], 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]] };
@@ -60,9 +61,10 @@
   const readState = d => ({ values: d && Array.isArray(d.values) ? d.values.slice(0, 6).map(face) : [] });
   const readConfig = c => ({ count: c && face(c.count) || 2, showTotal: !c || c.showTotal !== false });
 
-  // v = 0 draws a blank die (used while rolling, so nobody sees a value until the dice land).
+  // v = 0 draws a blank die (used while rolling, so nobody sees a value until the dice land). Its name, Rolling, is
+  // set after it is drawn (render), so words from the table never become markup.
   const pips = v => PIPS[face(v)].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9"/>`).join('');
-  const die = (v, cls, style) => `<svg class="die ${cls || ''}" viewBox="0 0 100 100" role="img" aria-label="${face(v) || 'Rolling'}"${style ? ` style="${style}"` : ''}><rect x="4" y="4" width="92" height="92" rx="18"/>${pips(v)}</svg>`;
+  const die = (v, cls, style) => `<svg class="die ${cls || ''}" viewBox="0 0 100 100" role="img"${face(v) ? ` aria-label="${face(v)}"` : ''}${style ? ` style="${style}"` : ''}><rect x="4" y="4" width="92" height="92" rx="18"/>${pips(v)}</svg>`;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let rollTimers = [];
   const rolling = () => rollTimers.length > 0;
@@ -98,6 +100,7 @@
     total.classList.add('hide');
     size();
     const dice = [...tray.children];
+    dice.forEach(d => d.setAttribute('aria-label', Board21.t('die.rolling')));
     vals.forEach((v, i) => rollTimers.push(setTimeout(() => {
       const d = dice[i];
       d.classList.remove('rolling'); d.style.removeProperty('--t');
@@ -107,7 +110,8 @@
     }, times[i])));
     rollTimers.push(setTimeout(() => {
       total.classList.remove('hide'); rollTimers = [];
-      document.getElementById('said').textContent = 'Rolled ' + vals.join(', ') + (vals.length > 1 ? '. Total ' + vals.reduce((a, b) => a + b, 0) : '');
+      const values = vals.join(', '), sum = vals.reduce((a, b) => a + b, 0);
+      document.getElementById('said').textContent = vals.length > 1 ? Board21.t('say.rolledTotal', { values, sum }) : Board21.t('say.rolled', { values });
     }, Math.max(...times) + 30));
   }
 
@@ -120,10 +124,10 @@
 
   function setMenu() {
     Board21.menu.set([
-      { heading: true, label: 'Number of dice' },
-      { id: 'count', label: 'Number of dice', choices: [1, 2, 3, 4, 5, 6].map(n => ({ id: 'count:' + n, label: String(n), checked: config.count === n })) },
+      { heading: true, label: Board21.ui('menu.count') },
+      { id: 'count', label: Board21.ui('menu.count'), choices: [1, 2, 3, 4, 5, 6].map(n => ({ id: 'count:' + n, label: String(n), checked: config.count === n })) },
       { separator: true },
-      { id: 'total', label: 'Show total', checked: !!config.showTotal }
+      { id: 'total', label: Board21.ui('menu.total'), checked: !!config.showTotal }
     ]);
   }
 

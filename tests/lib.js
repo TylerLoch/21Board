@@ -718,6 +718,16 @@ const apng = (w, h, noise) => {
 const alphaAt = (p, src, x, y) => p.evaluate(async ([src, x, y]) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(x, y, 1, 1).data[3]; }, [src, x, y]);
 // A window's frame on page p, by its name: 'b21-board:<ikey>', or 'b21-board:<ikey>;<language>' in another language.
 const frameNamed = (p, ikey) => p.frames().find(f => { const n = f.name(); return n === 'b21-board:' + ikey || n.startsWith('b21-board:' + ikey + ';'); }) || null;
+// A window's language, chosen as a teacher does: its menu's Language, then the language. Resolves true once the window has
+// started again in it (its frame named b21-board:<ikey>;<code>, or b21-board:<ikey> for English) and its widget is up.
+async function setLanguage(p, ik, code) {
+  await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.waitForSelector('#menu.open');
+  if (!(await p.locator('#menu [data-act="lang"]').count())) { await p.keyboard.press('Escape'); return false; }
+  await p.click('#menu [data-act="lang"]'); await p.waitForSelector('#menu-sub.open');
+  await p.click(`#menu-sub [data-id="${code}"]`);
+  const name = 'b21-board:' + ik + (code === 'en' ? '' : ';' + code);
+  return eventually(async () => { const f = frameNamed(p, ik); return !!f && f.name() === name && await p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }, ik); }, 15000);
+}
 // A paste or a drop made in a page or a window's frame (where: a Page, or a window's ikey on page p): a DataTransfer
 // holding these files (and text), sent as a ClipboardEvent to the element with focus, or as a DragEvent (dragover,
 // then drop) to the element at x, y. Returns whether the page's own code took it (preventDefault).
@@ -1155,7 +1165,7 @@ module.exports = {
   EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES, DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED,
   DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, VMSG, vidFrames, DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
   ytMenu, ytData, ytChoose, ytShow, ytHistory, ytPick, picWin, picLook, picData, picConf, picMenu, picOpen, picFile,
-  FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, sendFiles, copyPic,
-  copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
+  FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage,
+  sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
   stubWeather, WXT, TESTS_DIR, setBase, setSuite, counts
 };

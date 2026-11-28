@@ -1,0 +1,92 @@
+// Video Player: every word it shows, in English, Spanish, Russian, and Ukrainian.
+// window: inside the window. It follows the window's language.
+// board: menu rows. English for now.
+// A video's title and link, and the names YouTube, Google Drive, and Vimeo, stay as they are.
+// Change any text in quotes. Keep {site} as it is. Rules: docs/TRANSLATING.md.
+Board21.words({
+  window: {
+    'ask.title': { note: 'Heading of an empty Video Player window, over the link box. Like a button, it names what to do. One line in the smallest window.', max: 18, to: 'teacher',
+      en: 'Show a video',
+      es: 'Mostrar un video',
+      ru: 'Показать видео',
+      uk: 'Показати відео' },
+    'ask.help': { note: 'Line under the heading. Keep the three site names. A short window hides it.', to: 'teacher',
+      en: 'Paste a link from YouTube, Google Drive, or Vimeo.',
+      es: 'Pega un enlace de YouTube, Google Drive o Vimeo.',
+      ru: 'Вставьте ссылку с YouTube, Google Drive или Vimeo.',
+      uk: 'Вставте посилання з YouTube, Google Drive або Vimeo.' },
+    'ask.link': { note: 'Faint words inside the empty link box, until a link is pasted. Also the box’s screen reader name.', max: 18, to: 'teacher',
+      en: 'Video link',
+      es: 'Enlace de video',
+      ru: 'Ссылка на видео',
+      uk: 'Посилання на відео' },
+    show: { note: 'The main button under the link box. It plays the video from the link. A verb. In the smallest window it can share one row with Cancel.', max: 14, to: 'teacher',
+      en: 'Show video',
+      es: 'Mostrar video',
+      ru: 'Показать видео',
+      uk: 'Показати відео' },
+
+    'say.empty': { note: 'The messages from here to say.slides show in red under the link box after Show video, when the box has no video’s link. Each says what is wrong and what to do. This one: the box is empty.', to: 'teacher',
+      en: 'Paste a link first.',
+      es: 'Primero pega un enlace.',
+      ru: 'Сначала вставьте ссылку.',
+      uk: 'Спочатку вставте посилання.' },
+    'say.none': { note: 'Message. The box has text, but no link to a video. Keep the three site names. The help line often shows above it, so word it unlike ask.help.', to: 'teacher',
+      en: 'Paste a YouTube, Google Drive, or Vimeo link.',
+      es: 'Pega un enlace de video de YouTube, Google Drive o Vimeo.',
+      ru: 'Нужна ссылка с YouTube, Google Drive или Vimeo.',
+      uk: 'Потрібне посилання з YouTube, Google Drive або Vimeo.' },
+    'say.folder': { note: 'Message. The link is to a Google Drive folder. It wants a link to just one video.', to: 'teacher',
+      en: 'That’s a folder. Paste a link to one video.',
+      es: 'Es una carpeta. Pega el enlace de un solo video.',
+      ru: 'Это папка. Вставьте ссылку на одно видео.',
+      uk: 'Це папка. Вставте посилання на одне відео.' },
+    'say.list': { note: 'Message. The link is to a playlist or a channel, which holds many videos. It wants a link to one of them.', to: 'teacher',
+      en: 'That’s a list of videos. Paste a link to one.',
+      es: 'Es una lista de videos. Pega el enlace de uno.',
+      ru: 'Это список видео. Вставьте ссылку на одно из них.',
+      uk: 'Це список відео. Вставте посилання на одне з них.' },
+    'say.doc': { note: 'Message. The link is to a Google Doc.', to: 'teacher',
+      en: 'That’s a document. Paste a link to a video.',
+      es: 'Es un documento. Pega un enlace de video.',
+      ru: 'Это документ. Вставьте ссылку на видео.',
+      uk: 'Це документ. Вставте посилання на відео.' },
+    'say.sheet': { note: 'Message. The link is to a Google Sheet.', to: 'teacher',
+      en: 'That’s a spreadsheet. Paste a link to a video.',
+      es: 'Es una hoja de cálculo. Pega un enlace de video.',
+      ru: 'Это таблица. Вставьте ссылку на видео.',
+      uk: 'Це таблиця. Вставте посилання на відео.' },
+    'say.slides': { note: 'Message. The link is to Google Slides.', to: 'teacher',
+      en: 'That’s a presentation. Paste a link to a video.',
+      es: 'Es una presentación. Pega un enlace de video.',
+      ru: 'Это презентация. Вставьте ссылку на видео.',
+      uk: 'Це презентація. Вставте посилання на відео.' },
+
+    'offline.title': { note: 'Bold line in the middle of the window when the device has no Internet. The class sees it.',
+      en: 'You’re offline.',
+      es: 'No hay internet.',
+      ru: 'Нет интернета.',
+      uk: 'Немає інтернету.' },
+    'offline.body': { note: 'Line under it. The video comes back by itself.',
+      en: 'The video comes back when you’re online.',
+      es: 'El video regresa cuando haya internet.',
+      ru: 'Видео вернётся, когда появится интернет.',
+      uk: 'Відео повернеться, коли з’явиться інтернет.' },
+
+    player: { note: 'Screen reader name of the video’s own player, which fills the window. {site} is YouTube, Google Drive, or Vimeo.',
+      en: '{site} video player',
+      es: 'Reproductor de video de {site}',
+      ru: 'Видеоплеер {site}',
+      uk: 'Відеоплеєр {site}' }
+  },
+  board: {
+    'menu.open': { note: 'Menu row. Opens the video on its own site, in a new tab. {site} is YouTube, Google Drive, or Vimeo.', en: 'Open in {site}' },
+    'menu.change': { note: 'Menu row. Takes the video out and shows the link box, ready for another. The History stays.', en: 'Change video' },
+    'menu.history': { note: 'Menu heading over the last five videos shown in this window, newest first.', en: 'History' },
+    'menu.untitled': { note: 'A History row until the video’s title comes from its site. {site} is YouTube, Google Drive, or Vimeo. {id} is the video’s code, such as dQw4w9WgXcQ.', en: '{site} video {id}' },
+    'menu.from': { note: 'A History row for a video that starts partway. {title} is its title, shortened to fit. {time} is where it starts, such as 1:30.', en: '{title} (from {time})' }
+  },
+  dynamic: ['say.']
+});
+// Common words used here (edit them in sdk/board21.js):
+// b21.cancel  Cancel | Cancelar | Отмена | Скасувати

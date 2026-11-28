@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, driveDevice, linkFolder, addWin, heard, eventually,
-    release, stamped, STAMPED, boardUp, contrast, BASE
+    release, stamped, STAMPED, boardUp, contrast, wordsOf, setLanguage, fillNote, BASE
   } = T;
   return [
   ['Dice roll and Reset icon', async (browser) => {
@@ -76,6 +76,43 @@ module.exports = T => {
     ]);
     ok(shown[0] === evil + ' | 0 | 1 of 2 left' && shown[1] === evil, 'Name Picker and Notes show such text as plain text (a name is whatever was typed)');
     ok(shown[2] === '05:00' && /^\d\d?:\d\d[AP]M$/.test(shown[3]) && /^Sun/.test(shown[4]) && shown[5] === 0, `Timer, Clock, Calendar and Traffic Light fall back to their usual settings (${shown.slice(2).join(', ')})`);
+
+    // Six dice in a tall, thin window: in English, Roll and the total share a row. In Русский the window speaks its
+    // table's words, and the button and the total stay inside the footer, apart.
+    const RU = wordsOf('dice', 'ru'), dk = await addWin(page, 'dice'), dw = page.frameLocator(`.win[data-ikey="${dk}"] iframe`);
+    await page.click(`.win[data-ikey="${dk}"] .win-label`); await page.click('#menu [data-id="count:6"]'); await page.waitForTimeout(300);
+    const sizeDice = async (w, h) => { await page.evaluate(([ik, w, h]) => window.__board21.setRect(ik, { x: 40, y: 20, w, h: h + 40 }), [dk, w, h]); await page.waitForTimeout(400); };
+    const foot = () => dw.locator('html').evaluate(() => {
+      const box = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }, f = document.querySelector('footer'), cs = getComputedStyle(f), fb = box(f);
+      const roll = box(document.getElementById('roll')), total = box(document.getElementById('total')), mid = b => (b.t + b.b) / 2;
+      const inBox = b => b.l >= fb.l + parseFloat(cs.paddingLeft) - 0.5 && b.r <= fb.r - parseFloat(cs.paddingRight) + 0.5;
+      return { size: innerWidth + ' × ' + innerHeight, row: Math.abs(mid(roll) - mid(total)) <= 4, inside: inBox(roll) && inBox(total),
+        apart: roll.r <= total.l + 0.5 || total.r <= roll.l + 0.5 || roll.b <= total.t + 0.5 || total.b <= roll.t + 0.5,
+        roll: document.getElementById('roll').textContent, total: document.getElementById('total').textContent, said: document.getElementById('said').textContent,
+        names: [...document.querySelectorAll('.die')].map(d => d.getAttribute('aria-label')) };
+    });
+    const landed = async n => eventually(async () => { const v = (await page.evaluate(ik => window.__board21.state.data.get(ik), dk) || {}).values || [];
+      const x = await foot(); return v.length === n && (x.total !== '') === (n > 1) && x.names.join() === v.join() && !!x.said; }, 5000);
+    const rollDice = async n => { await dw.locator('#said').evaluate(e => { e.textContent = ''; }); await dw.locator('#roll').click(); await page.waitForTimeout(200); const a = await foot(); await landed(n); return a; };
+    await sizeDice(200, 480);
+    await rollDice(6);
+    let ft = await foot();
+    ok(ft.size === '200 × 480' && ft.total.startsWith('= ') && ft.row, `English, six dice at 200 × 480: Roll and the total share a row (${JSON.stringify(ft)})`);
+    ok(await setLanguage(page, dk, 'ru'), 'Dice switches to Русский from its menu');
+    const tumbling = await rollDice(6);
+    let rolled = (await page.evaluate(ik => window.__board21.state.data.get(ik), dk)).values;
+    ft = await foot();
+    ok(tumbling.names.length === 6 && tumbling.names.every(n => n === RU.t('die.rolling')), `Русский: each die in the air is named ${RU.t('die.rolling')} (${tumbling.names.join()})`);
+    ok(ft.said === RU.t('say.rolledTotal', { values: rolled.join(', '), sum: rolled.reduce((a, b) => a + b, 0) }) && ft.roll === RU.t('roll') && ft.inside && ft.apart,
+      `Русский, six dice at 200 × 480: the screen reader hears “${ft.said}”, and ${ft.roll} and the total are inside the footer, apart (${JSON.stringify(ft)})`);
+    await sizeDice(360, 240);
+    ft = await foot();
+    ok(ft.size === '360 × 240' && ft.row && ft.inside, `Русский at 360 × 240: ${ft.roll} and the total share a row again (${JSON.stringify(ft)})`);
+    await page.click(`.win[data-ikey="${dk}"] .win-label`); await page.click('#menu [data-id="count:1"]'); await page.waitForTimeout(300);
+    await rollDice(1);
+    rolled = (await page.evaluate(ik => window.__board21.state.data.get(ik), dk)).values;
+    ft = await foot();
+    ok(rolled.length === 1 && ft.said === RU.t('say.rolled', { values: String(rolled[0]) }), `Русский, one die: the screen reader hears “${ft.said}”`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -205,6 +242,27 @@ module.exports = T => {
     ok(await eventually(async () => await savedNote() === 'New') && await f.locator('#undo').isHidden(), 'typing a new note after Clear note takes the Undo away (the old note is not put back over the new one)');
     // The chalk font is part of the offline cache.
     ok(await page.evaluate(() => window.BOARD21_WIDGETS.find(a => a.id === 'notes').files.includes('widgets/notes/fonts/CrayonLibre-21Board.woff2') && window.BOARD21_WIDGETS.find(a => a.id === 'notes').files.includes('widgets/notes/fonts/Excalifont-Regular.woff2')), 'the chalk and marker fonts are listed for offline use');
+
+    // The Undo bar's words show whole, in English and in Русский: where they don't fit beside Undo, Undo goes under them.
+    const bar = () => f.locator('html').evaluate(() => { const u = document.getElementById('undo'), s = u.querySelector('span'), b = u.querySelector('button'), sr = s.getBoundingClientRect(), br = b.getBoundingClientRect();
+      return { size: innerWidth + ' × ' + innerHeight, shown: !u.hidden, text: s.textContent, whole: s.scrollWidth <= s.clientWidth, inside: br.left >= 0 && br.top >= 0 && br.right <= innerWidth && br.bottom <= innerHeight,
+        row: Math.abs((sr.top + sr.bottom) / 2 - (br.top + br.bottom) / 2) <= 4 }; });
+    const barAt = async (w, h, want) => { await page.evaluate(([w, h]) => window.__board21.setRect('notes:1', { x: 60, y: 60, w, h: h + 40 }), [w, h]); await eventually(async () => { const b = await bar(); return b.size === `${w} × ${h}` && want(b); }, 3000); return bar(); };
+    await page.evaluate(() => window.__board21.setRect('notes:1', { x: 60, y: 60, w: 180, h: 160 }));
+    await clearNote();
+    let ub = await barAt(180, 120, b => b.shown && b.whole && b.inside);
+    ok(ub.shown && ub.whole && ub.inside, `English, the smallest note: the Undo bar’s words show whole, and Undo is inside the note (${JSON.stringify(ub)})`);
+    ok(await setLanguage(page, 'notes:1', 'ru'), 'Notes switches to Русский from its menu');
+    await fillNote(f, 'Тест'); await page.waitForTimeout(300);
+    await clearNote();
+    ub = await barAt(180, 120, b => b.shown && b.whole && b.inside);
+    ok(ub.shown && ub.whole && ub.inside, `Русский, the smallest note: the Undo bar’s words show whole, and Undo is inside the note (${JSON.stringify(ub)})`);
+    ub = await barAt(320, 280, b => b.shown && b.row);
+    ok(ub.shown && ub.whole && ub.row, `Русский at 320 × 280: the words and Undo share one row (${JSON.stringify(ub)})`);
+    // Chalk in Русский: Crayon Libre has no Cyrillic letters, so Excalifont comes next.
+    await page.click('.win[data-ikey="notes:1"] .win-label'); await page.click('#menu [data-id="theme:chalkboard"]'); await page.waitForTimeout(500);
+    const ruChalk = await f.locator('#view').evaluate(v => getComputedStyle(v).fontFamily);
+    ok(/^"?Crayon Libre"?,\s*"?Excalifont/.test(ruChalk), `Chalkboard in Русский: Crayon Libre, then Excalifont for Cyrillic letters (${ruChalk})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

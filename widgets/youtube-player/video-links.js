@@ -30,7 +30,7 @@
   }
   // Text with a link to a video in it → { video: { source, id, hash, resourceKey, start, link } } (link: the part of
   // the text that is the link, so a sentence, quotes or brackets around it are left out, as is the rest of an embed
-  // code), or { why } if there is none: what the link box says (the Video Player's SAY), from the first link that told
+  // code), or { why } if there is none: what the link box says (the Video Player's say.* words), from the first link that told
   // what it is.
   function readText(text) {
     const all = String(text == null ? '' : text).replace(/&amp;/gi, '&').trim();   // (an embed code writes & as &amp;)

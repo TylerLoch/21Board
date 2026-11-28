@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <script src="../../sdk/board21.js"></script>
+<script src="words.js"></script>
 <script type="application/json" id="board21-widget">
-  {"id": "youtube-player", "name": "Video Player", "version": "1.0.0", "window": {"width": 480, "height": 270, "minWidth": 200, "minHeight": 200}}
+  {"id": "youtube-player", "name": "Video Player", "version": "1.0.0", "window": {"width": 480, "height": 270, "minWidth": 200, "minHeight": 200}, "languages": ["en", "es", "ru", "uk"]}
 </script>
 <script src="video-links.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -59,15 +60,15 @@
 <body>
   <form id="ask" novalidate autocomplete="off" hidden>
     <div class="box">
-      <h1>Show a video</h1>
-      <p id="help">Paste a link from YouTube, Google Drive, or Vimeo.</p>
-      <input id="link" type="url" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Video link" aria-label="Video link" aria-describedby="help err">
+      <h1 data-t="ask.title">Show a video</h1>
+      <p id="help" data-t="ask.help">Paste a link from YouTube, Google Drive, or Vimeo.</p>
+      <input id="link" type="url" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Video link" aria-label="Video link" data-t-placeholder="ask.link" data-t-aria-label="ask.link" aria-describedby="help err">
       <p id="err" role="alert" hidden></p>
-      <div class="buttons"><button type="button" id="cancel" hidden>Cancel</button><button type="submit" id="go" class="primary">Show video</button></div>
+      <div class="buttons"><button type="button" id="cancel" data-t="b21.cancel" hidden>Cancel</button><button type="submit" id="go" class="primary" data-t="show">Show video</button></div>
     </div>
   </form>
   <div id="player" hidden></div>
-  <div id="offline" role="status" hidden><p>You’re offline.</p><p>The video comes back when you’re online.</p></div>
+  <div id="offline" role="status" hidden><p data-t="offline.title">You’re offline.</p><p data-t="offline.body">The video comes back when you’re online.</p></div>
 <script>
   // Content (Board21.save): { source, videoId, hash or resourceKey, videoUrl, start, history }, or
   // { videoId: null, videoUrl: '', history } for no video.
@@ -122,42 +123,35 @@
   // dropped on it.
   const { readText, isId, DRIVE_ID, DRIVE_KEY, VIMEO_ID, VIMEO_HASH, MAX_LINK, MAX_START } = B21VideoLinks;
   const parseLink = text => readText(text).video || null;
-  // The three sites: their name, the window menu's item, ids, whether a video can start from a time, the player's
-  // address and frame, where the video opens on its own, and its oEmbed for titles (none for Drive).
+  // The three sites: their name (a brand: it stays as it is in every language), ids, whether a video can start from a
+  // time, the player's address and frame, where the video opens on its own, and its oEmbed for titles (none for Drive).
   const SOURCES = {
     youtube: {
-      name: 'YouTube', open: 'Open in YouTube', isId, starts: true,
+      name: 'YouTube', isId, starts: true,
       embed: v => `${EMBED_HOST}/embed/${v.videoId}?rel=0&iv_load_policy=3&playsinline=1${v.start ? '&start=' + v.start : ''}`,
       page: v => `https://www.youtube.com/watch?v=${v.videoId}${v.start ? '&t=' + v.start + 's' : ''}`,
-      frame: { title: 'YouTube video player', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write', referrer: 'strict-origin-when-cross-origin' },
+      frame: { allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write', referrer: 'strict-origin-when-cross-origin' },
       oembed: v => 'https://www.youtube.com/oembed?url=' + encodeURIComponent(`https://www.youtube.com/watch?v=${v.videoId}`) + '&format=json'
     },
     // Drive's preview page, made for frames (its resource key passed on). No Referer: Drive doesn't need one.
     drive: {
-      name: 'Google Drive', open: 'Open in Google Drive', isId: s => DRIVE_ID.test(s), starts: false,
+      name: 'Google Drive', isId: s => DRIVE_ID.test(s), starts: false,
       embed: v => `https://drive.google.com/file/d/${v.videoId}/preview${v.resourceKey ? '?resourcekey=' + v.resourceKey : ''}`,
       page: v => `https://drive.google.com/file/d/${v.videoId}/view${v.resourceKey ? '?resourcekey=' + v.resourceKey : ''}`,
-      frame: { title: 'Google Drive video player', allow: 'autoplay; fullscreen', referrer: 'no-referrer' },
+      frame: { allow: 'autoplay; fullscreen', referrer: 'no-referrer' },
       oembed: null
     },
     // Vimeo's player with dnt=1 (Vimeo's "do not track": no viewing data, and only its essential cookies) and no
     // title, byline or portrait over the video.
     vimeo: {
-      name: 'Vimeo', open: 'Open in Vimeo', isId: s => VIMEO_ID.test(s), starts: true,
+      name: 'Vimeo', isId: s => VIMEO_ID.test(s), starts: true,
       embed: v => `https://player.vimeo.com/video/${v.videoId}?${v.hash ? 'h=' + v.hash + '&' : ''}dnt=1&title=0&byline=0&portrait=0${v.start ? '#t=' + v.start + 's' : ''}`,
       page: v => `https://vimeo.com/${v.videoId}${v.hash ? '/' + v.hash : ''}${v.start ? '#t=' + v.start + 's' : ''}`,
-      frame: { title: 'Vimeo video player', allow: 'autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media', referrer: 'strict-origin-when-cross-origin' },
+      frame: { allow: 'autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media', referrer: 'strict-origin-when-cross-origin' },
       oembed: v => 'https://vimeo.com/api/oembed.json?url=' + encodeURIComponent(`https://vimeo.com/${v.videoId}${v.hash ? '/' + v.hash : ''}`)
     }
   };
   const isSource = s => typeof s === 'string' && Object.prototype.hasOwnProperty.call(SOURCES, s);
-  // What the link box says to text that isn't a video's link (readText's why). Each fits in two lines at 200 px, where
-  // the help line gives way.
-  const SAY = {
-    empty: 'Paste a link first.', none: 'Paste a YouTube, Google Drive, or Vimeo link.', folder: 'That’s a folder. Paste a link to one video.',
-    list: 'That’s a list of videos. Paste a link to one.', doc: 'That’s a document. Paste a link to a video.',
-    sheet: 'That’s a spreadsheet. Paste a link to a video.', slides: 'That’s a presentation. Paste a link to a video.'
-  };
   const HISTORY_MAX = 5, MAX_TITLE = 200;   // videos; characters
   // A History label: two lines of the board's menu, in narrow letters (widths); the board cuts one at 80 UTF-16 units.
   const LABEL_MAX = 48, LABEL_UNITS = 80;
@@ -249,7 +243,7 @@
   function startPlayer() {
     dropFrame();
     const f = document.createElement('iframe'), how = SOURCES[video.source].frame;
-    f.title = how.title;
+    f.title = Board21.t('player', { site: SOURCES[video.source].name });
     f.setAttribute('allow', how.allow);
     f.setAttribute('allowfullscreen', '');
     f.setAttribute('referrerpolicy', how.referrer);   // (YouTube's and Vimeo's: the browser's default, stated; their embeds use the Referer)
@@ -266,13 +260,13 @@
   let menuNow = null;
   function setMenu() {
     const items = !video || changing ? [] : [
-      ...(kiosk ? [] : [{ id: 'open', label: SOURCES[video.source].open }, { separator: true }]),
-      { id: 'remove', label: 'Change video' }
+      ...(kiosk ? [] : [{ id: 'open', label: Board21.ui('menu.open', { site: SOURCES[video.source].name }) }, { separator: true }]),
+      { id: 'remove', label: Board21.ui('menu.change') }
     ];
     if (history.length) {
       if (items.length) items.push({ separator: true });
       const labels = history.map(e => labelOf(e)), twice = l => labels.filter(x => x === l).length > 1;
-      items.push({ heading: true, label: 'History' }, ...history.map((e, i) => ({ id: itemId(e), label: twice(labels[i]) ? labelOf(e, true) : labels[i], checked: !!video && sameEntry(e, video) })));
+      items.push({ heading: true, label: Board21.ui('menu.history') }, ...history.map((e, i) => ({ id: itemId(e), label: twice(labels[i]) ? labelOf(e, true) : labels[i], checked: !!video && sameEntry(e, video) })));
     }
     const sig = JSON.stringify(items);
     if (sig !== menuNow) { menuNow = sig; Board21.menu.set(items); }
@@ -281,10 +275,13 @@
   // dQw4w9WgXcQ", "Vimeo video 76979871", "Google Drive video" and the end of its id), shortened to two lines of the
   // board's menu, with its start time after it ("(from 1:30)": the same video from another time is listed apart).
   // both: keep the title's end as well (its label would be the same as another's: ends).
+  // (from: the row's words around the title, " (from 1:30)", whose length the title gives way to.)
   function labelOf(e, both) {
-    const from = e.start ? ` (from ${clock(e.start)})` : '';
-    const name = e.title || titles.get(titleKey(e)) || `${SOURCES[e.source].name} video ${e.source === 'drive' ? e.videoId.slice(-6) : e.videoId}`;
-    return (both ? ends : shorten)(name, LABEL_MAX - from.length, LABEL_UNITS - from.length) + from;
+    const time = e.start ? clock(e.start) : '', from = time ? Board21.ui('menu.from', { title: '', time }) : '';
+    const id = e.source === 'drive' ? e.videoId.slice(-6) : e.videoId;   // (a Drive id's end: enough to tell two apart)
+    const name = e.title || titles.get(titleKey(e)) || Board21.ui('menu.untitled', { site: SOURCES[e.source].name, id });
+    const short = (both ? ends : shorten)(name, LABEL_MAX - from.length, LABEL_UNITS - from.length);
+    return time ? Board21.ui('menu.from', { title: short, time }) : short;
   }
   // 90 → "1:30"; 3723 → "1:02:03"
   function clock(s) {
@@ -336,10 +333,10 @@
   function say(text) { err.textContent = text; err.hidden = !text; }
   link.addEventListener('input', () => { if (!err.hidden) say(''); });
   ask.addEventListener('submit', ev => { ev.preventDefault(); go(); });
-  // Show video: the link box's video, or what the box needs.
+  // Show video: the link box's video, or what the box needs: the message for readText's why (say.empty … say.slides).
   function go() {
     const r = readText(link.value), v = r.video;
-    if (!v) { say(SAY[r.why]); return; }
+    if (!v) { say(Board21.t('say.' + r.why)); return; }
     const e = Object.assign({ source: v.source, videoId: v.id }, v.hash ? { hash: v.hash } : {}, v.resourceKey ? { resourceKey: v.resourceKey } : {}, { start: v.start });
     choose(Object.assign(e, { videoUrl: v.link.length <= MAX_LINK ? v.link : pageUrl(e) }));
   }

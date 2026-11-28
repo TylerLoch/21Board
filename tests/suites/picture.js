@@ -5,14 +5,15 @@ module.exports = T => {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, lockBoard, unlockBoard, deliver, linkFolder, syncNow,
     addNote, noteOf, addWin, winList, ikOf, syncDev, exchange, ownJSON, eventually, release, stamped, STAMPED,
     boardUp, ytChoose, picWin, picLook, picData, picConf, picMenu, picOpen, picFile, FIXTURE, picWins, drawPic, PMSG,
-    padGif, padWebp, pngHeader, apng, alphaAt, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, BASE
+    padGif, padWebp, pngHeader, apng, alphaAt, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, wordsOf, setLanguage,
+    frameNamed, BASE
   } = T;
   return [
   // ---- Board Sync suites ----
   ['Image: the Picture widget (the Widget Picker, PNG, JPEG, GIF, WebP and AVIF, animations kept, files turned away kindly, sizes and downscaling, the window takes the picture’s shape, Whole picture and Crop to fill, Open… from the menu, Remove picture, reload, Reset, delete, light and dark, the widget dev window, the docs)', async (browser) => {
     const file = path.join(ROOT, 'widgets', 'image', 'index.html'), src = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
     ok(!!src && !/--b21-[\w-]+\s*:/.test(src) && !/localStorage|indexedDB|XMLHttpRequest|sessionStorage/.test(src) && !/https?:\/\/(?!www\.w3\.org\/)/.test(src),
-      'the widget is one page, widgets/image/index.html: it never sets a --b21-* value of its own, stores nothing itself and loads nothing from the Internet');
+      'the widget’s page, widgets/image/index.html: it never sets a --b21-* value of its own, stores nothing itself and loads nothing from the Internet');
     // The docs: the widget's row, pasting a picture, the SDK's file event and paste, the content and Board history.
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').replace(/\s+/g, ' '), sdkDoc = fs.readFileSync(path.join(ROOT, 'docs', 'WIDGET-SDK.md'), 'utf8').replace(/\s+/g, ' ');
     const dataDoc = fs.readFileSync(path.join(ROOT, 'docs', 'DATA-FORMAT.md'), 'utf8').replace(/\s+/g, ' ');
@@ -26,13 +27,14 @@ module.exports = T => {
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);
-    const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'image'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: !!a.external, single: !!a.single, description: a.description }; });
-    ok(reg && reg.name === 'Picture' && reg.version === '1.0.0' && reg.entry === 'widgets/image/index.html' && JSON.stringify(reg.files) === '["widgets/image/index.html"]' && reg.clash === 'later' &&
+    const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'image'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, languages: a.languages, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: !!a.external, single: !!a.single, description: a.description }; });
+    ok(reg && reg.name === 'Picture' && reg.version === '1.0.0' && reg.entry === 'widgets/image/index.html' && JSON.stringify(reg.files) === '["widgets/image/index.html","widgets/image/words.js"]' && reg.languages.join() === 'en,es,ru,uk' && reg.clash === 'later' &&
       reg.permissions.length === 0 && !reg.external && !reg.single && reg.win.width === 480 && reg.win.height === 360 && reg.win.minWidth === 160 && reg.win.minHeight === 120 && !reg.win.aspectRatio && reg.win.dragFromContent !== false,
-      `it is in the registry as Picture (id image): one file, clash 'later', 480 × 360, at least 160 × 120, no shape lock, moved from inside (${JSON.stringify(reg && reg.win)})`);
+      `it is in the registry as Picture (id image): its page and its words, in English, Spanish, Russian, and Ukrainian, clash 'later', 480 × 360, at least 160 × 120, no shape lock, moved from inside (${JSON.stringify(reg && reg.win)})`);
     ok(!!reg && reg.description === 'Show a picture you open or paste.' && /<title>Picture<\/title>/.test(src), `its description and page title (${reg && reg.description})`);
     const mf = /<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src), manifest = mf ? JSON.parse(mf[1]) : {};
-    ok(!!reg && manifest.id === 'image' && manifest.name === reg.name && manifest.version === reg.version && ['width', 'height', 'minWidth', 'minHeight'].every(k => (manifest.window || {})[k] === reg.win[k]), 'its manifest block matches the registry entry');
+    ok(!!reg && manifest.id === 'image' && manifest.name === reg.name && manifest.version === reg.version && ['width', 'height', 'minWidth', 'minHeight'].every(k => (manifest.window || {})[k] === reg.win[k]) &&
+      JSON.stringify(manifest.languages) === JSON.stringify(reg.languages), 'its manifest block matches the registry entry');
     const others = await page.evaluate(() => window.__board21.catalog().filter(w => w.id !== 'image').map(w => String(w.color || '').toLowerCase()));
     ok(!!reg && /^<svg viewBox="0 0 24 24">/.test(reg.icon) && contrast('rgb(255, 255, 255)', rgbOf(reg.color)) >= 4.5 && !others.includes(reg.color.toLowerCase()), `its tile is a color of its own (${reg && reg.color}), the white icon readable on it`);
 
@@ -191,6 +193,33 @@ module.exports = T => {
     await picOpen(page, picFile('notes.png', Buffer.from('These are my notes, not a picture.'), 'image/png'), ik6, PMSG.type);
     const tiny = await picWin(page, ik6).locator('html').evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { vw: innerWidth, vh: innerHeight, err: r('err').top, open: r('open').bottom, paste: r('paste').bottom }; }).catch(() => ({}));
     ok(tiny.vw === 160 && tiny.vh === 120 && tiny.err >= 0 && tiny.open <= tiny.vh + 0.5 && tiny.paste <= tiny.vh + 0.5, `at 160 × 120, the message and the buttons fit in the window (${JSON.stringify(tiny)})`);
+    // A message in Русский at 221 × 171, the first size with the heading: the heading gives way to it, and nothing
+    // scrolls. In English there the heading stays, and at 480 × 360 it stays in Русский too.
+    const RU = wordsOf('image', 'ru'), ik7 = await addWin(page, 'image');
+    const sizePic = async (ik, w, h) => { await page.evaluate(([ik, w, h]) => window.__board21.setRect(ik, Object.assign({}, window.__board21.state.insts.get(ik).rect, { w, h: h + 40 })), [ik, w, h]); await page.waitForTimeout(400); };
+    const askOf = ik => picWin(page, ik).locator('html').evaluate(() => { const $ = id => document.getElementById(id), a = $('ask');
+      const inside = e => { const b = e.getBoundingClientRect(); return b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5; };
+      return { size: innerWidth + ' × ' + innerHeight, err: $('err').textContent, scrolls: a.scrollHeight - a.clientHeight, heading: getComputedStyle(document.querySelector('#ask h1')).display !== 'none', buttons: inside($('open')) && ($('paste').hidden || inside($('paste'))) }; }).catch(() => ({}));
+    ok(await setLanguage(page, ik7, 'ru'), 'a Picture window switches to Русский from its menu');
+    await sizePic(ik7, 221, 171);
+    await picOpen(page, picFile('notes.png', Buffer.from('These are my notes, not a picture.'), 'image/png'), ik7, RU.t('say.type'));
+    let ak = await askOf(ik7);
+    ok(ak.size === '221 × 171' && ak.err === RU.t('say.type') && ak.scrolls <= 1 && !ak.heading && ak.buttons, `Русский at 221 × 171 with a message: the heading gives way, nothing scrolls, and the buttons are in the window (${JSON.stringify(ak)})`);
+    await sizePic(ik6, 221, 171);
+    ak = await askOf(ik6);
+    ok(ak.size === '221 × 171' && ak.err === PMSG.type && ak.scrolls <= 1 && ak.heading, `English at 221 × 171 with that message: the heading stays, and nothing scrolls (${JSON.stringify(ak)})`);
+    await sizePic(ik7, 480, 360);
+    ak = await askOf(ik7);
+    ok(ak.size === '480 × 360' && ak.err === RU.t('say.type') && ak.scrolls <= 1 && ak.heading, `Русский at 480 × 360 with the message: the heading stays (${JSON.stringify(ak)})`);
+    // A picture that takes a while says so in Русский. Its menu stays English, and with a picture showing, a file it can't
+    // show is a toast on the board, in English.
+    await picWin(page, ik7).locator('html').evaluate(() => { const make = window.createImageBitmap; window.createImageBitmap = (...a) => new Promise(r => setTimeout(r, 1500)).then(() => make.apply(window, a)); });
+    await picWin(page, ik7).locator('#file').setInputFiles(picFile('Slow.png', small, 'image/png'));
+    ok(await eventually(async () => await picWin(page, ik7).locator('#wait').textContent() === RU.t('wait'), 1300), `while a picture takes a while, the window says “${RU.t('wait')}”`);
+    ok(await eventually(async () => (await picLook(page, ik7)).pic) && await picMenu(page, ik7) === 'Open… | Paste | — | ✓ Whole picture | Crop to fill | — | Remove picture', `then the picture shows, and its menu stays English (${await picMenu(page, ik7)})`);
+    await picWin(page, ik7).locator('#file').setInputFiles(picFile('notes.png', Buffer.from('These are my notes, not a picture.'), 'image/png'));
+    ok(await eventually(async () => await page.locator('.toast', { hasText: PMSG.type }).count() > 0) && (await picLook(page, ik7)).pic && (await picData(page, ik7) || {}).name === 'Slow.png',
+      'with a picture showing, a file it can’t show is a toast on the board, in English, and the picture stays');
     // A picture that takes a while to open: after a moment the window says so, with no buttons showing first.
     await page.evaluate(ik => window.__board21.setRect(ik, Object.assign({}, window.__board21.state.insts.get(ik).rect, { w: 480, h: 400 })), ik6); await page.waitForTimeout(400);
     await picWin(page, ik6).locator('html').evaluate(() => { const make = window.createImageBitmap; window.createImageBitmap = (...a) => new Promise(r => setTimeout(r, 1500)).then(() => make.apply(window, a)); });
@@ -614,6 +643,14 @@ module.exports = T => {
       ok(await eventually(async () => await count() === n + 1 && (await picLook(page, await newest())).pic), 'offline: a pasted picture opens and shows');
       await ctx.setOffline(false);
     } else ok(false, STAMPED);
+    // With Settings › Classroom › Default widget language on Русский, a picture pasted on the board opens in Русский.
+    await openSettings(page, ['widget-language']); await page.click('#settings [data-act="widget-language"][data-val="ru"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    n = await count();
+    await copyPic(page, small); await tapBoard(); await page.keyboard.press('Control+V');
+    ok(await eventually(async () => await count() === n + 1 && (await picLook(page, await newest())).pic), 'Русский as the default: a pasted picture opens');
+    const ruPic = await newest(), ruFrame = frameNamed(page, ruPic), ruAlt = (await picLook(page, ruPic)).alt;
+    ok(!!ruFrame && ruFrame.name() === `b21-board:${ruPic};ru` && ruAlt === wordsOf('image', 'ru').t('img.alt'), `and its window is in Русский, the picture named ${ruAlt} (${ruFrame && ruFrame.name()})`);
+    await openSettings(page, ['widget-language']); await page.click('#settings [data-act="widget-language"][data-val="en"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

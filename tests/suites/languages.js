@@ -118,7 +118,7 @@ module.exports = T => {
       'Русский chosen: the setting is saved, and the row reads Русский');
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
-    // 9. A new Traffic Light opens in Русский; its title bar stays English. Notes declares no languages.
+    // 9. A new Traffic Light opens in Русский; its title bar stays English. A widget with no languages stays English.
     await B(() => window.__board21.openWidget('traffic-light')); await up(page, 'traffic-light:1');
     await B(() => window.__board21.setRect('traffic-light:1', { x: 700, y: 60, w: 220, h: 420 })); await page.waitForTimeout(300);
     const red = await inWin(page, 'traffic-light:1', () => document.querySelector('.lamp.red').getAttribute('aria-label'));
@@ -137,11 +137,14 @@ module.exports = T => {
       await eventually(async () => await lamp() === 'red') && (await page.waitForTimeout(1200), await lamp()) === 'red' &&
       await B(() => document.querySelector('.win[data-ikey="traffic-light:1"] .sub').textContent) === EN_TL.t('red'),
       `following the running Timer, red tapped stays red when the Traffic Light switches to Español (${follows}, ${tapped}, ${await lamp()})`);
-    await B(() => window.__board21.openWidget('notes')); await up(page, 'notes:1');
-    await openMenu(page, 'notes:1');
-    const notes = { inst: await instOf(page, 'notes:1'), row: await page.locator('#menu [data-act="lang"]').count(), name: frameName(page, 'notes:1') };
+    // A widget with no languages yet: the first in the catalog (Stopwatch, until it has its words).
+    const plain = await B(() => { const w = window.__board21.catalog().find(w => !w.external && !w.dev && w.languages.length < 2); return w && { id: w.id, name: w.name }; });
+    const pk = plain.id + ':1';
+    await B(id => window.__board21.openWidget(id), plain.id); await up(page, pk);
+    await openMenu(page, pk);
+    const none = { inst: await instOf(page, pk), row: await page.locator('#menu [data-act="lang"]').count(), name: frameName(page, pk) };
     await page.keyboard.press('Escape');
-    ok(!('language' in notes.inst) && notes.row === 0 && notes.name === 'b21-board:notes:1', `Notes, which has no languages: none saved, no Language row, and a plain frame name (${JSON.stringify({ row: notes.row, name: notes.name })})`);
+    ok(!('language' in none.inst) && none.row === 0 && none.name === 'b21-board:' + pk, `${plain.name}, which has no languages yet: none saved, no Language row, and a plain frame name (${JSON.stringify({ row: none.row, name: none.name })})`);
 
     // 10. Timer 2 closed, then opened again from the Widget Picker: it keeps its English.
     await B(() => window.__board21.closeWin('timer:2')); await page.waitForTimeout(400);
@@ -158,7 +161,7 @@ module.exports = T => {
     // 12. Export and import carry each window's language, and the default widget language.
     const exp = await B(async () => ({ full: await window.__board21.buildExport('full'), tpl: await window.__board21.buildExport('template') }));
     const langOf = (e, w, n) => { const i = e.instances.find(x => x.widgetId === w && x.instance === n); return i ? i.language || 'en' : null; };
-    ok(langOf(exp.full, 'timer', 1) === 'uk' && langOf(exp.full, 'traffic-light', 1) === 'es' && !exp.full.instances.filter(i => i.widgetId === 'notes' || (i.widgetId === 'timer' && i.instance === 2)).some(i => 'language' in i) &&
+    ok(langOf(exp.full, 'timer', 1) === 'uk' && langOf(exp.full, 'traffic-light', 1) === 'es' && !exp.full.instances.filter(i => i.widgetId === plain.id || (i.widgetId === 'timer' && i.instance === 2)).some(i => 'language' in i) &&
       exp.full.widgetLanguage === 'ru' && langOf(exp.tpl, 'timer', 1) === 'uk' && langOf(exp.tpl, 'traffic-light', 1) === 'es',
       `a full backup and a template keep each window’s language (none for English), and the backup the default widget language (${JSON.stringify(exp.full.instances.map(i => [i.widgetId, i.instance, i.language]))}; ${exp.full.widgetLanguage})`);
     await openSettings(page, ['widget-language']); await page.click('#settings [data-act="widget-language"][data-val="en"]');
@@ -249,7 +252,7 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  ['Languages: every converted widget in the pseudo language, inside the board: no English left, nothing cut off, and a language from its menu ends it', async (browser) => {
+  ['Languages: every converted widget in the pseudo language and in Russian from its menu, inside the board: no English left, its words, its menu in English, and nothing cut off', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -260,27 +263,51 @@ module.exports = T => {
     await B(() => window.__board21.pseudo && window.__board21.pseudo('timer:1', true)); await page.waitForTimeout(800);
     ok(frameName(page, 'timer:1') === 'b21-board:timer:1' && await B(() => typeof window.__board21.pseudo) === 'function', `with Developer mode off, the pseudo language does nothing (${frameName(page, 'timer:1')})`);
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-    const sizes = await B(() => Object.fromEntries(window.__board21.catalog().filter(w => w.id === 'timer' || w.id === 'traffic-light').map(w => [w.id, w.win])));
-    for (const id of ['timer', 'traffic-light']) {
+    // Every built-in widget with a words.js in its folder, as tests/words.js finds them.
+    const cat = await B(() => window.__board21.catalog().filter(w => !w.external).map(w => ({ id: w.id, win: w.win, languages: w.languages })));
+    const conv = cat.filter(w => fs.existsSync(path.join(TESTS_DIR, '..', 'widgets', w.id, 'words.js')));
+    const ATTRS = [['data-t', null], ['data-t-aria-label', 'aria-label'], ['data-t-title', 'title'], ['data-t-placeholder', 'placeholder'], ['data-t-alt', 'alt'], ['data-t-aria-description', 'aria-description']];
+    const rows = ik => B(ik => { const w = window.__board21.state.wins.get(ik), one = i => [i.label, ...(i.choices || []).map(c => c.label), ...(i.swatches || []).map(c => c.label)];
+      return w ? w.menuItems.flatMap(i => i.separator ? ['—'] : one(i)) : null; }, ik);
+    for (const { id, win: w, languages } of conv) {
       const ik = id + ':1';
-      if (id !== 'timer') { await B(id => window.__board21.openWidget(id), id); await up(page, ik); }
+      if (!(await B(ik => window.__board21.state.wins.has(ik), ik))) { await B(id => window.__board21.openWidget(id), id); await up(page, ik); }
+      const sizes = [[w.width, w.aspectRatio ? w.width / w.aspectRatio : w.height], [w.minWidth, w.minHeight]];
+      const at = async ([cw, ch]) => { await B(([ik, r]) => window.__board21.setRect(ik, r), [ik, { x: 120, y: 60, w: Math.round(cw), h: Math.round(ch) + 40 }]); await page.waitForTimeout(500); };
+      await at(sizes[0]); await page.waitForTimeout(300);
+      const en = await rows(ik);
+      ok(languages.join() === CODES.join(), `${id} lists English, Spanish, Russian, and Ukrainian (${languages.join()})`);
+      // The pseudo language: every word from its table, nothing cut off.
       await B(ik => window.__board21.pseudo(ik, true), ik);
       ok(await eventually(async () => frameName(page, ik) === `b21-board:${ik};qps`) && await up(page, ik), `${id}: the pseudo language starts it again as b21-board:${ik};qps (${frameName(page, ik)})`);
-      const w = sizes[id];
-      for (const [cw, ch] of [[w.width, w.aspectRatio ? w.width / w.aspectRatio : w.height], [w.minWidth, w.minHeight]]) {
-        await B(([ik, r]) => window.__board21.setRect(ik, r), [ik, { x: 120, y: 60, w: Math.round(cw), h: Math.round(ch) + 40 }]); await page.waitForTimeout(500);
+      for (const s of sizes) {
+        await at(s);
         const a = await inWin(page, ik, () => ({ html: document.documentElement.lang, size: innerWidth + ' × ' + innerHeight, audit: Board21.__audit(), words: Board21.__words() }));
         ok(a.html === 'en-XA' && !a.audit.missed.length && !a.audit.cut.length && clean(a.words), `${id} at ${a.size} in the pseudo language: no English left, nothing cut off, and no word missing (${JSON.stringify(a)})`);
       }
+      // Русский from its menu, which ends the pseudo language: its words in Russian, its menu still English, nothing cut off.
+      await at(sizes[0]);
+      await openMenu(page, ik);
+      if (!(await page.locator('#menu [data-act="lang"]').count())) { await page.keyboard.press('Escape'); ok(false, `${id} has a Language row in its menu`); continue; }
+      await page.keyboard.press('Escape');
+      await choose(page, ik, 'ru');
+      ok(await eventually(async () => frameName(page, ik) === `b21-board:${ik};ru`) && await up(page, ik) && (await instOf(page, ik)).language === 'ru', `${id}: Русский from its menu starts it again as b21-board:${ik};ru (${frameName(page, ik)})`);
+      const RU = wordsOf(id, 'ru');
+      for (const s of sizes) {
+        await at(s);
+        const a = await inWin(page, ik, ATTRS => ({ html: document.documentElement.lang, language: Board21.language, size: innerWidth + ' × ' + innerHeight, audit: Board21.__audit(), words: Board21.__words(),
+          shown: Array.from(document.querySelectorAll('*')).flatMap(el => ATTRS.filter(([d]) => el.hasAttribute(d)).map(([d, to]) => [el.getAttribute(d), to ? el.getAttribute(to) : el.textContent])) }), ATTRS);
+        const wrong = a.shown.filter(([k, v]) => v !== RU.t(k));
+        ok(a.html === 'ru-RU' && a.language === 'ru' && !a.audit.cut.length && clean(a.words) && !wrong.length,
+          `${id} at ${a.size} in Русский: every word from its table in Russian (${a.shown.length}), nothing cut off, and no word missing (${JSON.stringify({ wrong, cut: a.audit.cut, words: a.words })})`);
+      }
+      await page.waitForTimeout(300);
+      await openMenu(page, ik);
+      const val = await B(() => document.querySelector('#menu [data-act="lang"] .value').textContent);
+      await page.keyboard.press('Escape');
+      const ru = await rows(ik);
+      ok(val === 'Русский' && JSON.stringify(ru) === JSON.stringify(en), `${id} in Русский: its Language row says so, and its own menu rows stay English (${val}; ${JSON.stringify(ru)})`);
     }
-    // A language chosen from the window's menu ends the pseudo language: the window starts again in it, and the row says so.
-    await B(() => window.__board21.setRect('timer:1', { x: 120, y: 60, w: 400, h: 330 })); await page.waitForTimeout(300);
-    await choose(page, 'timer:1', 'ru');
-    const back = await eventually(async () => frameName(page, 'timer:1') === 'b21-board:timer:1;ru') && await up(page, 'timer:1');
-    await openMenu(page, 'timer:1');
-    const val = await B(() => document.querySelector('#menu [data-act="lang"] .value').textContent);
-    await page.keyboard.press('Escape');
-    ok(back && val === 'Русский' && (await instOf(page, 'timer:1')).language === 'ru', `Русский chosen in its menu: the Timer leaves the pseudo language for Русский, and its row says so (${frameName(page, 'timer:1')}; ${val})`);
     if (errors.length) ok(false, 'no page or console errors: ' + errors.join(' | '));
     await ctx.close();
   }]

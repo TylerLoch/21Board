@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calendar</title>
 <script src="../../sdk/board21.js"></script>
+<script src="words.js"></script>
 <style>
   html, body { margin: 0; height: 100%; }
   body {
@@ -38,10 +39,10 @@
 </head>
 <body>
   <header>
-    <button id="prev" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button id="prev" aria-label="Previous month" data-t-aria-label="prev"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
     <div id="title" aria-live="polite"></div>
-    <button id="today" aria-label="Today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/></svg><span>Today</span></button>
-    <button id="next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button id="today" aria-label="Today" data-t-aria-label="b21.today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/></svg><span data-t="b21.today">Today</span></button>
+    <button id="next" aria-label="Next month" data-t-aria-label="next"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
   </header>
   <div class="grid" id="grid" role="grid"></div>
 <script>
@@ -51,18 +52,27 @@
   const now = new Date();
   let view = { y: now.getFullYear(), m: now.getMonth() };
   const $ = id => document.getElementById(id);
-  const locale = () => (Board21.context && Board21.context.locale) || undefined;
+  // Dates in the window's language (Board21.format.date); a month or weekday at the top of a column starts with a capital.
+  const date = (d, options) => Board21.format.date(d, options);
+  const head = (d, options) => Board21.format.capital(date(d, options));
+  // The month and year at the top: November 2026, Noviembre 2026, Ноябрь 2026, Листопад 2026.
+  // CCSD21's own calendars leave out Intl's Spanish "de" and Russian and Ukrainian "г." and "р.", so this does too.
+  function monthTitle(d) {
+    const parts = new Intl.DateTimeFormat(Board21.locale, { month: 'long', year: 'numeric' }).formatToParts(d);
+    const part = type => (parts.find(p => p.type === type) || {}).value || '';
+    return Board21.format.capital(part('month') + ' ' + part('year'));
+  }
 
   function render() {
     const today = new Date();
     const first = new Date(view.y, view.m, 1);
-    $('title').textContent = first.toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+    $('title').textContent = monthTitle(first);
     $('today').hidden = view.y === today.getFullYear() && view.m === today.getMonth();
     // Rows are role="row" wrappers with display: contents, so the grid layout is unchanged.
     let html = '<div class="row-group" role="row">';
     for (let i = 0; i < 7; i++) {
       const d = new Date(2023, 0, 1 + ((i + config.weekStart) % 7)); // Jan 1 2023 was a Sunday
-      html += `<div class="dow" role="columnheader" title="${d.toLocaleDateString(locale(), { weekday: 'long' })}">${d.toLocaleDateString(locale(), { weekday: 'short' })}</div>`;
+      html += `<div class="dow" role="columnheader" title="${head(d, { weekday: 'long' })}">${head(d, { weekday: 'short' })}</div>`;
     }
     html += '</div>';
     const offset = (first.getDay() - config.weekStart + 7) % 7;
@@ -74,12 +84,13 @@
       if (d.getDay() === 0 || d.getDay() === 6) cls.push('weekend');
       const isToday = d.toDateString() === today.toDateString();
       if (isToday) cls.push('today');
-      html += `<div class="${cls.join(' ')}" role="gridcell"${isToday ? ' aria-current="date"' : ''} aria-label="${d.toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })}">${d.getDate()}</div>`;
+      html += `<div class="${cls.join(' ')}" role="gridcell"${isToday ? ' aria-current="date"' : ''} aria-label="${date(d, { weekday: 'long', month: 'long', day: 'numeric' })}">${d.getDate()}</div>`;
       if (i % 7 === 6) html += '</div>';
     }
     $('grid').innerHTML = html;
     fitTitle();
-    Board21.window.setTitle(today.toLocaleDateString(locale(), { weekday: 'short', month: 'short', day: 'numeric' }));
+    // The title bar stays English: Fri, Nov 20.
+    Board21.window.setTitle(Board21.format.date(today, { weekday: 'short', month: 'short', day: 'numeric' }, Board21.uiLocale));
   }
 
   // Shrink the month name to fit narrow windows instead of cutting it off.
@@ -100,9 +111,9 @@
 
   function setMenu() {
     Board21.menu.set([
-      { heading: true, label: 'Week starts on' },
-      { id: 'sun', label: 'Sunday', checked: config.weekStart === 0 },
-      { id: 'mon', label: 'Monday', checked: config.weekStart === 1 }
+      { heading: true, label: Board21.ui('weekStart') },
+      { id: 'sun', label: Board21.ui('weekStart.sun'), checked: config.weekStart === 0 },
+      { id: 'mon', label: Board21.ui('weekStart.mon'), checked: config.weekStart === 1 }
     ]);
   }
 

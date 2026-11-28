@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Notes</title>
 <script src="../../sdk/board21.js"></script>
+<script src="words.js"></script>
 <style>
   /* Crayon Libre: hand-drawn chalk lettering, bundled so the Chalkboard theme looks the same on every
      device (Chromebooks included) and works offline. CC0 (public domain), see fonts/CrayonLibre-LICENSE.txt.
      Edited for the classroom (two-dot colon, barred capital I, print l, flagged 1, plain Q) by tools/build-chalk-font.py. */
   @font-face { font-family: "Crayon Libre"; src: url("fonts/CrayonLibre-21Board.woff2") format("woff2"); font-display: swap; }
-  /* Excalifont: hand-drawn marker lettering for the Whiteboard theme. SIL Open Font License, see fonts/Excalifont-OFL.txt. */
+  /* Excalifont: hand-drawn marker lettering for the Whiteboard theme, and Russian and Ukrainian letters in chalk. SIL Open Font License, see fonts/Excalifont-OFL.txt. */
   @font-face { font-family: "Excalifont"; src: url("fonts/Excalifont-Regular.woff2") format("woff2"); font-display: swap; }
   html, body { margin: 0; height: 100%; }
   body {
@@ -64,10 +65,10 @@
 </style>
 </head>
 <body>
-  <div id="view" class="layer" tabindex="0" role="textbox" aria-multiline="true" aria-readonly="true" aria-label="Note. Tap to edit."></div>
-  <textarea id="t" class="layer" placeholder="Type a note…" spellcheck="true" aria-label="Note"></textarea>
+  <div id="view" class="layer" tabindex="0" role="textbox" aria-multiline="true" aria-readonly="true" aria-label="Note. Tap to edit." data-t-aria-label="note.view"></div>
+  <textarea id="t" class="layer" placeholder="Type a note…" data-t-placeholder="placeholder" spellcheck="true" aria-label="Note" data-t-aria-label="note.edit"></textarea>
   <div id="sizer" class="layer" aria-hidden="true"></div>
-  <div id="undo" role="status" hidden><span>Note cleared.</span><button type="button">Undo</button></div>
+  <div id="undo" role="status" hidden><span data-t="cleared">Note cleared.</span><button type="button" data-t="undo">Undo</button></div>
 <script>
   // Content: { text }
   // Config:  { theme, color, chalk, marker, fit, px }
@@ -80,35 +81,36 @@
   // The bundled fonts (see @font-face), then look-alikes that come with devices, just in case.
   const CHALK_FONT = '"Crayon Libre", "Chalkboard SE", Chalkboard, "Comic Sans MS", "Comic Neue", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   const MARKER_FONT = '"Excalifont", "Segoe Print", "Comic Sans MS", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-  // Sticky note paper: [paper, text, link] for the light and dark board themes.
+  // Sticky note paper: [paper, text, link] for the light and dark board themes. Each color's name is in words.js (color.*).
   const PAPERS = {
-    yellow: { light: ['#fef08a', '#1f2937', '#1d4ed8'], dark: ['#4d4416', '#fef9c3', '#93c5fd'], label: 'Yellow' },
-    pink:   { light: ['#fbcfe8', '#1f2937', '#1d4ed8'], dark: ['#4f2240', '#fce7f3', '#93c5fd'], label: 'Pink' },
-    blue:   { light: ['#bfdbfe', '#1f2937', '#1e40af'], dark: ['#1e3a5f', '#dbeafe', '#bfdbfe'], label: 'Blue' },
-    green:  { light: ['#bbf7d0', '#1f2937', '#1d4ed8'], dark: ['#1d4a30', '#dcfce7', '#93c5fd'], label: 'Green' },
-    purple: { light: ['#e9d5ff', '#1f2937', '#1d4ed8'], dark: ['#3d2a5c', '#f3e8ff', '#93c5fd'], label: 'Purple' },
-    plain:  { light: null, dark: null, label: 'Plain' }
+    yellow: { light: ['#fef08a', '#1f2937', '#1d4ed8'], dark: ['#4d4416', '#fef9c3', '#93c5fd'] },
+    pink:   { light: ['#fbcfe8', '#1f2937', '#1d4ed8'], dark: ['#4f2240', '#fce7f3', '#93c5fd'] },
+    blue:   { light: ['#bfdbfe', '#1f2937', '#1e40af'], dark: ['#1e3a5f', '#dbeafe', '#bfdbfe'] },
+    green:  { light: ['#bbf7d0', '#1f2937', '#1d4ed8'], dark: ['#1d4a30', '#dcfce7', '#93c5fd'] },
+    purple: { light: ['#e9d5ff', '#1f2937', '#1d4ed8'], dark: ['#3d2a5c', '#f3e8ff', '#93c5fd'] },
+    plain:  { light: null, dark: null }
   };
   // Chalk and marker colors: [writing, link]. Links get a different color than the writing.
   const CHALKS = {
-    white:  { ink: '#f4f7f2', link: '#bfe3ff', label: 'White' },
-    yellow: { ink: '#fde68a', link: '#bfe3ff', label: 'Yellow' },
-    pink:   { ink: '#f9b4d6', link: '#bfe3ff', label: 'Pink' },
-    blue:   { ink: '#a8d4ff', link: '#fde68a', label: 'Blue' },
-    green:  { ink: '#a7f0c2', link: '#bfe3ff', label: 'Green' },
-    orange: { ink: '#fdbb8a', link: '#bfe3ff', label: 'Orange' }
+    white:  { ink: '#f4f7f2', link: '#bfe3ff' },
+    yellow: { ink: '#fde68a', link: '#bfe3ff' },
+    pink:   { ink: '#f9b4d6', link: '#bfe3ff' },
+    blue:   { ink: '#a8d4ff', link: '#fde68a' },
+    green:  { ink: '#a7f0c2', link: '#bfe3ff' },
+    orange: { ink: '#fdbb8a', link: '#bfe3ff' }
   };
   const MARKERS = {
-    black:  { ink: '#1b1f24', link: '#1d4ed8', label: 'Black' },
-    blue:   { ink: '#1d4ed8', link: '#6d28d9', label: 'Blue' },
-    red:    { ink: '#c81e1e', link: '#1d4ed8', label: 'Red' },
-    green:  { ink: '#15803d', link: '#1d4ed8', label: 'Green' },
-    purple: { ink: '#6d28d9', link: '#1d4ed8', label: 'Purple' }
+    black:  { ink: '#1b1f24', link: '#1d4ed8' },
+    blue:   { ink: '#1d4ed8', link: '#6d28d9' },
+    red:    { ink: '#c81e1e', link: '#1d4ed8' },
+    green:  { ink: '#15803d', link: '#1d4ed8' },
+    purple: { ink: '#6d28d9', link: '#1d4ed8' }
   };
+  // Each theme's name and the heading over its colors are in words.js (theme.*, swatches.*).
   const THEMES = {
-    sticky:     { label: 'Sticky note', colors: PAPERS, key: 'color', fallback: 'yellow', heading: 'Paper color' },
-    chalkboard: { label: 'Chalkboard', colors: CHALKS, key: 'chalk', fallback: 'white', heading: 'Chalk color', font: CHALK_FONT, board: { light: '#2f4a3a', dark: '#223a2c' }, look: 'chalk' },
-    whiteboard: { label: 'Whiteboard', colors: MARKERS, key: 'marker', fallback: 'black', heading: 'Marker color', font: MARKER_FONT, board: { light: '#fbfcfd', dark: '#d5d9df' }, look: 'whiteboard' }
+    sticky:     { colors: PAPERS, key: 'color', fallback: 'yellow' },
+    chalkboard: { colors: CHALKS, key: 'chalk', fallback: 'white', font: CHALK_FONT, board: { light: '#2f4a3a', dark: '#223a2c' }, look: 'chalk' },
+    whiteboard: { colors: MARKERS, key: 'marker', fallback: 'black', font: MARKER_FONT, board: { light: '#fbfcfd', dark: '#d5d9df' }, look: 'whiteboard' }
   };
   // Each theme's picture in the menu: a note with a folded corner, a shaded board with a chalk tray, and a board on legs.
   const THEME_PICS = {
@@ -129,6 +131,8 @@
   function renderView() {
     view.textContent = '';
     const text = t.value;
+    // The teacher's words are never translated (the placeholder is ours, from words.js).
+    if (text) view.setAttribute('translate', 'no'); else view.removeAttribute('translate');
     if (!text) { const p = document.createElement('span'); p.className = 'placeholder'; p.textContent = t.placeholder; view.appendChild(p); return; }
     let last = 0, m;
     URL_RE.lastIndex = 0;
@@ -198,7 +202,8 @@
   }
   const currentPx = () => parseFloat(getComputedStyle(t).fontSize) || 32;
 
-  const themeOf = () => THEMES[has(THEMES, config.theme) ? config.theme : 'sticky'];
+  const themeId = () => (has(THEMES, config.theme) ? config.theme : 'sticky');
+  const themeOf = () => THEMES[themeId()];
   const colorOf = th => (has(th.colors, config[th.key]) ? config[th.key] : th.fallback);
 
   function applyLook() {
@@ -231,17 +236,18 @@
       const set = PAPERS[k][dark ? 'dark' : 'light'];
       return { color: set ? set[0] : (dark ? '#1f2937' : '#ffffff') };
     };
+    const heading = Board21.ui('swatches.' + themeId());
     Board21.menu.set([
-      { heading: true, label: 'Theme' },
-      ...Object.keys(THEMES).map(k => ({ id: 'theme:' + k, label: THEMES[k].label, checked: themeOf() === THEMES[k], icon: THEME_PICS[k] })),
-      { heading: true, label: th.heading },
-      { id: 'colors', label: th.heading, swatches: Object.keys(th.colors).map(k => Object.assign({ id: th.key + ':' + k, label: th.colors[k].label, checked: cur === k }, swatch(k))) },
+      { heading: true, label: Board21.ui('theme') },
+      ...Object.keys(THEMES).map(k => ({ id: 'theme:' + k, label: Board21.ui('theme.' + k), checked: themeOf() === THEMES[k], icon: THEME_PICS[k] })),
+      { heading: true, label: heading },
+      { id: 'colors', label: heading, swatches: Object.keys(th.colors).map(k => Object.assign({ id: th.key + ':' + k, label: Board21.ui('color.' + k), checked: cur === k }, swatch(k))) },
       { separator: true },
-      { id: 'fit', label: 'Fit text', checked: !!config.fit },
-      { id: 'bigger', label: 'Larger text', disabled: !config.fit && config.px >= MAX_PX },
-      { id: 'smaller', label: 'Smaller text', disabled: !config.fit && config.px <= MIN_PX },
+      { id: 'fit', label: Board21.ui('fit'), checked: !!config.fit },
+      { id: 'bigger', label: Board21.ui('bigger'), disabled: !config.fit && config.px >= MAX_PX },
+      { id: 'smaller', label: Board21.ui('smaller'), disabled: !config.fit && config.px <= MIN_PX },
       { separator: true },
-      { id: 'clear', label: 'Clear note', disabled: !t.value }
+      { id: 'clear', label: Board21.ui('clear'), disabled: !t.value }
     ]);
   }
 
