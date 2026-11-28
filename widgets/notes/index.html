@@ -199,7 +199,13 @@
     let lo = MIN_PX, hi = Math.max(MIN_PX, Math.min(MAX_PX, h * 0.6)), best = MIN_PX;
     if (fits(hi)) best = hi;
     else for (let i = 0; i < 14 && hi - lo > 0.5; i++) { const mid = (lo + hi) / 2; if (fits(mid)) { best = mid; lo = mid; } else hi = mid; }
-    body.style.setProperty('--size', Math.floor(best) + 'px');
+    // The size used must fit too, with no word past the end of its line, where the note would break it in two. (Such a
+    // word can sit in the padding, where scrollWidth misses it, and letters don't always widen evenly with the size.)
+    best = Math.floor(best);
+    sizer.style.minWidth = 'min-content';   // (a word too long for its line widens the sizer)
+    while (best > MIN_PX && !(fits(best) && sizer.getBoundingClientRect().width <= w + 0.01)) best--;
+    sizer.style.minWidth = '';
+    body.style.setProperty('--size', best + 'px');
   }
   const currentPx = () => parseFloat(getComputedStyle(t).fontSize) || 32;
 

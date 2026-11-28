@@ -14,11 +14,11 @@
 const VERSION = '2026.11.28-3';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '9c1b1daf';
+const BUILD = '85cd90f5';
 const FILES = {
-  './': 'c62afdaa5b8708e7',
-  'index.html': 'c62afdaa5b8708e7',
-  'board.js': '987bf42c903f7816',
+  './': '9270be27416de0d1',
+  'index.html': '9270be27416de0d1',
+  'board.js': 'aa7af4d07b8c75d3',
   'sdk/board21.js': '407c0b4f2f2aee05',
   'sdk/board21-dev.js': '8a581bec97559eaf',
   'sdk/dev/board-shell.js': 'b38759afe3f25c75',
@@ -40,7 +40,7 @@ const FILES = {
   'widgets/calendar/index.html': '63282c5c81c6ac93',
   'widgets/calendar/words.js': 'e108539c8e753e9f',
   'widgets/clock/index.html': 'd3940acf5a020228',
-  'widgets/notes/index.html': '8e0c6ff8fecc9255',
+  'widgets/notes/index.html': 'c41de1e44b4f1214',
   'widgets/notes/words.js': '9c9ba72be2083e8f',
   'widgets/notes/fonts/CrayonLibre-21Board.woff2': '7456bd198b414e6c',
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
@@ -65,7 +65,7 @@ const FILES = {
   'widgets/dice/words.js': '6943019d7028e8fa',
   'widgets/traffic-light/index.html': 'aef3d9ed351ee704',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
-  'widgets/youtube-player/index.html': '9171ea0e7ae69822',
+  'widgets/youtube-player/index.html': '86dd5685aede0767',
   'widgets/youtube-player/video-links.js': 'ecbaaaedf678b5ce',
   'widgets/youtube-player/words.js': '365ff08430efeaf4',
   'widgets/image/index.html': '09c3cab749591419',

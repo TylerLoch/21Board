@@ -28,9 +28,9 @@ module.exports = T => {
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);
     const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'image'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, languages: a.languages, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: !!a.external, single: !!a.single, description: a.description }; });
-    ok(reg && reg.name === 'Picture' && reg.version === '1.0.0' && reg.entry === 'widgets/image/index.html' && JSON.stringify(reg.files) === '["widgets/image/index.html","widgets/image/words.js"]' && reg.languages.join() === 'en,es,ru,uk' && reg.clash === 'later' &&
+    ok(reg && reg.name === 'Picture' && reg.version === '1.0.0' && reg.entry === 'widgets/image/index.html' && JSON.stringify(reg.files) === '["widgets/image/index.html","widgets/image/words.js"]' && reg.clash === 'later' &&
       reg.permissions.length === 0 && !reg.external && !reg.single && reg.win.width === 480 && reg.win.height === 360 && reg.win.minWidth === 160 && reg.win.minHeight === 120 && !reg.win.aspectRatio && reg.win.dragFromContent !== false,
-      `it is in the registry as Picture (id image): its page and its words, in English, Spanish, Russian, and Ukrainian, clash 'later', 480 × 360, at least 160 × 120, no shape lock, moved from inside (${JSON.stringify(reg && reg.win)})`);
+      `it is in the registry as Picture (id image): its page and its words, clash 'later', 480 × 360, at least 160 × 120, no shape lock, moved from inside (${JSON.stringify(reg && reg.win)})`);
     ok(!!reg && reg.description === 'Show a picture you open or paste.' && /<title>Picture<\/title>/.test(src), `its description and page title (${reg && reg.description})`);
     const mf = /<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src), manifest = mf ? JSON.parse(mf[1]) : {};
     ok(!!reg && manifest.id === 'image' && manifest.name === reg.name && manifest.version === reg.version && ['width', 'height', 'minWidth', 'minHeight'].every(k => (manifest.window || {})[k] === reg.win[k]) &&

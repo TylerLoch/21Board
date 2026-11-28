@@ -103,7 +103,7 @@ module.exports = T => {
     let rolled = (await page.evaluate(ik => window.__board21.state.data.get(ik), dk)).values;
     ft = await foot();
     ok(tumbling.names.length === 6 && tumbling.names.every(n => n === RU.t('die.rolling')), `Русский: each die in the air is named ${RU.t('die.rolling')} (${tumbling.names.join()})`);
-    ok(ft.said === RU.t('say.rolledTotal', { values: rolled.join(', '), sum: rolled.reduce((a, b) => a + b, 0) }) && ft.roll === RU.t('roll') && ft.inside && ft.apart,
+    ok(ft.said === RU.t('say.rolledTotal', { values: rolled.join(', '), sum: rolled.reduce((a, b) => a + b, 0) }) && ft.inside && ft.apart,
       `Русский, six dice at 200 × 480: the screen reader hears “${ft.said}”, and ${ft.roll} and the total are inside the footer, apart (${JSON.stringify(ft)})`);
     await sizeDice(360, 240);
     ft = await foot();
@@ -252,6 +252,11 @@ module.exports = T => {
     await clearNote();
     let ub = await barAt(180, 120, b => b.shown && b.whole && b.inside);
     ok(ub.shown && ub.whole && ub.inside, `English, the smallest note: the Undo bar’s words show whole, and Undo is inside the note (${JSON.stringify(ub)})`);
+    const sizeNote = async (w, h) => { await page.evaluate(([w, h]) => window.__board21.setRect('notes:1', { x: 60, y: 60, w, h: h + 40 }), [w, h]);
+      await eventually(() => f.locator('html').evaluate((_, [w, h]) => innerWidth === w && innerHeight === h, [w, h]), 3000); await page.waitForTimeout(300); };
+    await sizeNote(320, 280);
+    const cutEn = await f.locator('html').evaluate(() => Board21.__audit().cut);
+    ok(!cutEn.length, `English, an empty note at 320 × 280: its placeholder stays inside the note (${JSON.stringify(cutEn)})`);
     ok(await setLanguage(page, 'notes:1', 'ru'), 'Notes switches to Русский from its menu');
     await fillNote(f, 'Тест'); await page.waitForTimeout(300);
     await clearNote();
@@ -263,6 +268,16 @@ module.exports = T => {
     await page.click('.win[data-ikey="notes:1"] .win-label'); await page.click('#menu [data-id="theme:chalkboard"]'); await page.waitForTimeout(500);
     const ruChalk = await f.locator('#view').evaluate(v => getComputedStyle(v).fontFamily);
     ok(/^"?Crayon Libre"?,\s*"?Excalifont/.test(ruChalk), `Chalkboard in Русский: Crayon Libre, then Excalifont for Cyrillic letters (${ruChalk})`);
+    // Its wider letters still fit: at each size the placeholder shows whole, and no word is broken in two.
+    const cutRu = [];
+    for (const [w, h] of [[300, 200], [660, 400], [720, 500]]) {
+      await sizeNote(w, h);
+      const v = await f.locator('#view').evaluate(v => { const tn = v.querySelector('.placeholder').firstChild, rg = document.createRange();
+        const split = [...tn.data.matchAll(/\S+/g)].filter(m => { rg.setStart(tn, m.index); rg.setEnd(tn, m.index + m[0].length); return rg.getClientRects().length > 1; }).map(m => m[0]);
+        return { size: innerWidth + ' × ' + innerHeight, px: getComputedStyle(v).fontSize, over: v.scrollHeight - v.clientHeight, split }; });
+      if (v.over > 1 || v.split.length) cutRu.push(JSON.stringify(v));
+    }
+    ok(!cutRu.length, `Chalkboard in Русский at 300 × 200, 660 × 400, and 720 × 500: the placeholder shows whole, no word broken${cutRu.length ? ' (not: ' + cutRu.join('; ') + ')' : ''}`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

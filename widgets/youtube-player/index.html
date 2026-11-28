@@ -46,8 +46,8 @@
     button { padding: 0 .5em; font-size: 14px; }   /* (Cancel and Show video side by side at 200 px) */
     #err { letter-spacing: -.01em; }   /* (the longest message on two lines at 200 px) */
   }
-  /* Where the link box has no room (fitAsk), mostly a longer language than English in a small window: the heading
-     gives way, then Cancel and Show video keep one row, a long label on two lines inside its button. */
+  /* A longer language than English in a small window (fitAsk): Cancel and Show video keep one row, a long label on two
+     lines inside its button, and where the link box still has no room, the heading gives way. */
   #ask.tight h1 { display: none; }
   #ask.tighter .buttons { flex-wrap: nowrap; gap: .4em; }
   #ask.tighter button { padding: 0 .3em; line-height: 1.15; }   /* (never narrower than its longest word) */
@@ -340,9 +340,12 @@
   // The link box with no room: see the CSS. Measured, as Picture's is, so a window with room looks as it always did.
   function fitAsk() {
     ask.classList.remove('tight', 'tighter');
-    if (ask.hidden || ask.scrollHeight <= ask.clientHeight) return;
-    ask.classList.add('tight');
-    if (!cancel.hidden && ask.scrollHeight > ask.clientHeight) ask.classList.add('tighter');
+    if (ask.hidden) return;
+    if (!cancel.hidden && cancel.offsetTop !== $('go').offsetTop) {   // (Show video went under Cancel)
+      ask.classList.add('tighter');
+      if (cancel.parentNode.scrollWidth > cancel.parentNode.clientWidth) ask.classList.remove('tighter');   // (a word too long for one row)
+    }
+    if (ask.scrollHeight > ask.clientHeight) ask.classList.add('tight');
   }
   addEventListener('resize', fitAsk);
   link.addEventListener('input', () => { if (!err.hidden) say(''); });

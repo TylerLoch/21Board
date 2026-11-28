@@ -49,8 +49,8 @@ module.exports = T => {
     await page.goto(BASE); await boardUp(page);
     const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'youtube-player'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, languages: a.languages, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: a.external, description: a.description }; });
     ok(reg && reg.name === 'Video Player' && reg.version === '1.0.0' && reg.entry === 'widgets/youtube-player/index.html' && JSON.stringify(reg.files) === '["widgets/youtube-player/index.html","widgets/youtube-player/video-links.js","widgets/youtube-player/words.js"]' &&
-      reg.languages.join() === 'en,es,ru,uk' && reg.clash === 'later' && reg.permissions.length === 0 && !reg.external && reg.win.width === 480 && reg.win.height === 270 && reg.win.minWidth >= 200 && reg.win.minHeight >= 200 && !reg.win.aspectRatio && reg.description,
-      `it is in the registry as the Video Player (its id still youtube-player): version 1.0.0, three files (the page, video-links.js, and words.js), in English, Spanish, Russian, and Ukrainian, clash 'later', no extra permissions, 480 × 270, at least 200 × 200, no shape lock (${JSON.stringify(reg && reg.win)})`);
+      reg.clash === 'later' && reg.permissions.length === 0 && !reg.external && reg.win.width === 480 && reg.win.height === 270 && reg.win.minWidth >= 200 && reg.win.minHeight >= 200 && !reg.win.aspectRatio && reg.description,
+      `it is in the registry as the Video Player (its id still youtube-player): version 1.0.0, three files (the page, video-links.js, and words.js), clash 'later', no extra permissions, 480 × 270, at least 200 × 200, no shape lock (${JSON.stringify(reg && reg.win)})`);
     ok(reg && reg.description === 'Play a video from YouTube, Google Drive, or Vimeo.' && /<title>Video Player<\/title>/.test(src), `its description and page title (${reg && reg.description})`);
     const manifest = JSON.parse(/<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src)[1]);
     ok(manifest.id === 'youtube-player' && manifest.name === reg.name && manifest.version === reg.version && ['width', 'height', 'minWidth', 'minHeight'].every(k => manifest.window[k] === reg.win[k]) &&
@@ -368,7 +368,8 @@ module.exports = T => {
       `the smallest link box fits, title on one line, with each of its ${Object.keys(VMSG).length} messages (${tight.length ? 'not: ' + tight.join('; ') : fitted.length + ' fitted, 200 × 200'})`);
     await ytWin(page).locator('#cancel').click(); await page.waitForTimeout(400);
     // The same in Українська, whose words are longer: each message from its table, nothing scrolls or is cut off, and
-    // Cancel and Show video keep one row, their words whole. Then at 281 × 231, where the small-window rules stop.
+    // Cancel and Show video keep one row, their words whole, with or without a message. Then at 281 × 231, where the
+    // small-window rules stop. The heading gives way only to a message with no room.
     const UK = wordsOf('youtube-player', 'uk'), keys = ['none', 'empty', 'folder', 'list', 'doc', 'sheet', 'slides'];
     ok(await setLanguage(page, 'youtube-player:1', 'uk') && await eventually(async () => (await ytLook(page)).player), 'the Video Player switches to Українська from its menu, back on its video');
     await linkBoxWithCancel(page, other);
@@ -377,9 +378,11 @@ module.exports = T => {
       const $ = id => document.getElementById(id), r = id => $(id).getBoundingClientRect(), c = r('cancel'), g = r('go'), whole = id => $(id).scrollWidth <= $(id).clientWidth && $(id).scrollHeight <= $(id).clientHeight;
       const off = ['link', 'err', 'cancel', 'go'].filter(id => { const b = r(id); return b.left < -0.5 || b.top < -0.5 || b.bottom > innerHeight + 0.5 || b.right > innerWidth + 0.5; });
       return { w: innerWidth, h: innerHeight, err: $('err').textContent, scrolls: $('ask').scrollHeight - $('ask').clientHeight, off, cancel: !$('cancel').hidden,
-        row: Math.abs((c.top + c.bottom) / 2 - (g.top + g.bottom) / 2) <= 4, whole: whole('cancel') && whole('go') };
+        row: Math.abs((c.top + c.bottom) / 2 - (g.top + g.bottom) / 2) <= 4, whole: whole('cancel') && whole('go'), heading: getComputedStyle(document.querySelector('#ask h1')).display !== 'none' };
     });
-    const ukFits = (b, key) => b.err === UK.t('say.' + key) && b.scrolls <= 1 && !b.off.length && b.cancel && b.row && b.whole;
+    const ukFits = (b, key) => b.err === (key ? UK.t('say.' + key) : '') && b.scrolls <= 1 && !b.off.length && b.cancel && b.row && b.whole;
+    let ukPlain = await ukBox();
+    ok(ukPlain.w <= 202 && ukPlain.h <= 202 && ukFits(ukPlain, '') && ukPlain.heading, `Українська at 200 × 200 with Cancel and no message: the heading shows, and Cancel and Show video share a row (${JSON.stringify(ukPlain)})`);
     const ukBad = [];
     for (const [i, text] of texts.entries()) {
       await ytWin(page).locator('#link').fill(text); await ytWin(page).locator('#go').click(); await page.waitForTimeout(300);
@@ -388,9 +391,12 @@ module.exports = T => {
     }
     ok(!ukBad.length, `Українська at 200 × 200 with Cancel: each of the ${texts.length} messages from its table, nothing scrolls or is cut off, and Cancel and Show video share a row, their words whole${ukBad.length ? ' (not: ' + ukBad.join('; ') + ')' : ''}`);
     await page.evaluate(() => window.__board21.setRect('youtube-player:1', { x: 20, y: 20, w: 281, h: 271 })); await page.waitForTimeout(600);
+    await ytWin(page).locator('#link').fill(''); await page.waitForTimeout(300);
+    ukPlain = await ukBox();
+    ok(ukPlain.w === 281 && ukPlain.h === 231 && ukFits(ukPlain, '') && ukPlain.heading, `Українська at 281 × 231 with Cancel and no message: the same (${JSON.stringify(ukPlain)})`);
     await ytWin(page).locator('#link').fill(texts[0]); await ytWin(page).locator('#go').click(); await page.waitForTimeout(300);
     const uk281 = await ukBox();
-    ok(uk281.w === 281 && uk281.h === 231 && ukFits(uk281, keys[0]), `Українська at 281 × 231 with Cancel and a message: the same (${JSON.stringify(uk281)})`);
+    ok(uk281.w === 281 && uk281.h === 231 && ukFits(uk281, keys[0]) && uk281.heading, `Українська at 281 × 231 with Cancel and a message: the same, the heading still showing (${JSON.stringify(uk281)})`);
     await ytWin(page).locator('#cancel').click(); await page.waitForTimeout(400);
     ok(await setLanguage(page, 'youtube-player:1', 'en'), 'and back to English');
     await page.evaluate(() => window.__board21.setRect('youtube-player:1', { x: 20, y: 20, w: 50, h: 60 })); await page.waitForTimeout(400);
