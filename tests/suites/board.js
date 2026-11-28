@@ -1955,7 +1955,7 @@ module.exports = T => {
     const got = await B(list => list.map(d => [window.__board21.history.lines['youtube-player'](d), window.__board21.history.excerptOf(d, 'youtube-player')]), VIDEOS.map(v => v[0]));
     VIDEOS.forEach(([, want, what], k) => ok(got[k][0] === want && got[k][1] === shown(want), `BoardHistory.lines: ${what}: “${shown(want)}” (${JSON.stringify(got[k]).slice(0, 300)})`));
     // The sites' names are the widget's own (its SOURCES), which the board keeps a copy of.
-    const SITES = [...fs.readFileSync(path.join(ROOT, 'widgets', 'youtube-player', 'index.html'), 'utf8').matchAll(/(\w+): \{\s*name: '([^']+)', open: 'Open in /g)].map(m => [m[1], m[2]]);
+    const SITES = [...fs.readFileSync(path.join(ROOT, 'widgets', 'youtube-player', 'index.html'), 'utf8').matchAll(/(\w+): \{\s*name: '([^']+)', isId\b/g)].map(m => [m[1], m[2]]);
     const plain = { youtube: yt, drive: dr, vimeo: vi };
     ok(SITES.length === 3 && SITES.every(([s]) => plain[s]), `(the widget’s three sites: ${JSON.stringify(SITES)})`);
     const named = await B(list => list.map(d => window.__board21.history.lines['youtube-player'](d)), SITES.map(([s]) => listed(plain[s] || yt)));

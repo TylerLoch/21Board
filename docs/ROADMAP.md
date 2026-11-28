@@ -49,8 +49,9 @@ What it would involve:
 Done:
 - The SDK reads each widget's words table, with plurals, and shows dates in the window's language. Numbers stay in
   English form.
-- The Timer and the Traffic Light have their words in English, Spanish, Russian, and Ukrainian.
-- The Timer and Traffic Light switch from their window menu. Settings sets the language new windows start in.
+- The Timer, Calendar, Notes, Picture, Video Player, Dice, and Traffic Light have their words in English, Spanish,
+  Russian, and Ukrainian.
+- Each switches from its window menu. Settings sets the language new windows start in.
 - One font, Inter, draws all four languages.
 
 Next:

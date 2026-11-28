@@ -135,10 +135,20 @@ add(C, 'undo', 'Deshacer', 'Отменить', 'Скасувати', [],
     'uk "Скасувати" is also "Cancel"; if both sit on one screen, make Cancel "Закрити" or rephrase. Avoid "Відмінити" (a Russism in this sense).')
 add(C, 'cancel', 'Cancelar', 'Отмена', 'Скасувати', [], '')
 add(C, 'start over', 'Empezar de nuevo', 'Начать заново', 'Почати знову', [], 'Name Picker and Zones "Start over".')
+add(C, 'tap', 'tocar; Toca', 'нажать; Нажми; Нажмите', 'натиснути; Натисни; Натисніть', [],
+    'One student: "Toca", "Нажми", "Натисни". The teacher, or anyone at a mouse: "Toca", "Нажмите", "Натисніть". The whole class: "Toquen", "Нажмите", "Натисніть". Not Spain\'s "Pulsa". A title tooltip shows only with a mouse, so it takes the teacher form: "Toca para lanzar", "Нажмите, чтобы бросить", "Натисніть, щоб кинути". Notes too: "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". Phones say "Коснитесь" and "Торкніться"; children know "нажми" and "натисни" better.')
+add(C, 'edit', 'editar', 'изменить', 'змінити', [],
+    '"Tap to edit": "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". ru "редактировать" and uk "редагувати" are longer and bookish.')
+add(C, 'type (text)', 'escribir; Escribe', 'написать; Напишите', 'написати; Напишіть', [],
+    '"Type a note…": "Escribe una nota…", "Напишите заметку…", "Напишіть нотатку…". All three say write, as apps do. Not es "teclear". ru "Введите" is bookish.')
+add(C, 'clear (empty it)', 'borrar; borrada', 'очистить; очищена', 'очистити; очищено', [],
+    '"Note cleared.": "Nota borrada.", "Заметка очищена.", "Нотатку очищено." Same verbs as the AC key: "Borrar todo", "Очистить всё", "Очистити все".')
 add(C, 'next', 'Siguiente', 'Далее; следующий', 'Далі; наступний', ['HB-ES p15', 'HB-RU p15', 'NL-2023-10-UK p5'],
     'Button: "Siguiente", "Далее", "Далі". Adjective: "el próximo año", "следующий учебный год", "наступного тижня". uk never "следующий".')
 add(C, 'previous', 'Anterior', 'Назад; предыдущий', 'Назад; попередній', [],
     '"Previous month": "Mes anterior", "Предыдущий месяц", "Попередній місяць".')
+add(C, 'month', 'mes', 'месяц', 'місяць', [],
+    '"Previous month" and "Next month": "Mes anterior", "Mes siguiente"; "Предыдущий месяц", "Следующий месяц"; "Попередній місяць", "Наступний місяць".')
 add(C, 'done; finished', '¡Listo!; terminado', 'Готово!', 'Готово!', [],
     '"All done!": "¡Todo listo!", "Всё готово!", "Усе готово!".')
 add(C, 'ready', 'listo; lista', 'готов; готова', 'готовий; готова', ['BMC-ES p1'],
@@ -188,7 +198,7 @@ MO = [
 for i, (en, es, ru, uk, rug, ukg) in enumerate(MO):
     n = 'In a date: "19 de %s", "19 %s", "19 %s".' % (es, rug, ukg)
     if i == 0:
-        n += ' Month names are lowercase in all three except at the start of a header. Ukrainian names share nothing with Russian. CAL-RU p2 writes "Август 19" (English order); don\'t copy it. Intl gives ru "январь 2027 г." and uk "січень 2027 р."; capitalize the first letter for a header.'
+        n += ' Month names are lowercase in all three except at the start of a header. Ukrainian names share nothing with Russian. CAL-RU p2 writes "Август 19" (English order); don\'t copy it. Intl gives ru "январь 2027 г." and uk "січень 2027 р."; capitalize the first letter for a header. Calendar titles leave out "г.", "р.", and Spanish "de", like the district calendars: "Septiembre 2026", "Сентябрь 2026", "Вересень 2026".'
     add(C, en, es, ru, uk, ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], n)
 
 C = 'Seasons'
@@ -211,6 +221,8 @@ add(C, 'snack', 'refrigerio', 'перекус', 'перекус', [],
     'Mexican school word "refrigerio". "Merienda" is an afternoon snack; "bocadillo" is a sandwich in Spain.')
 add(C, 'reading', 'lectura', 'чтение', 'читання', ['HB-ES p3', 'HB-RU p4', 'NL-2023-12-UK p4'], '')
 add(C, 'writing', 'escritura', 'письмо', 'письмо', ['ADM4-ES p14'], 'ru/uk "письмо" also means a letter.')
+add(C, 'note (written)', 'nota', 'заметка', 'нотатка', [],
+    'The Notes widget, as in the phone apps "Notas", "Заметки", "Нотатки". ru and uk "записка" is a note left for someone.')
 add(C, 'math', 'matemáticas', 'математика', 'математика', ['HB-ES p3', 'HB-RU p4', 'NL-2024-02-UK p4'], '')
 add(C, 'science', 'ciencias', 'естествознание', 'природознавство', ['NL-2024-04-ES p4', 'NL-2024-04-RU p4'],
     'NL: "Evaluación de ciencias", "естественных наук". ru "наука" alone is wrong for the school subject. For middle school "естественные науки", "природничі науки".')
@@ -323,6 +335,9 @@ add(C, 'Dress for … weather (tier words)', 'helado, muy frío, frío, fresco, 
 C = 'Games and traffic light'
 add(C, 'die; dice', 'dado; dados', 'кубик; кубики', 'кубик; кубики', [], 'ru "игральные кости" is formal; kids say "кубик". "Number of dice": "Número de dados", "Количество кубиков", "Кількість кубиків".')
 add(C, 'roll (button)', 'Lanzar', 'Бросить', 'Кинути', [], 'es "Tirar" is also common; "Lanzar" avoids the "throw away" sense. uk "Кинути", not "Бросити".')
+add(C, 'rolled (what the dice show)', 'salió; salieron', 'выпало', 'випало', [],
+    'Said after a roll: "Salió 4", "Salieron 3, 5. Suma: 8"; "Выпало: 3, 5. Сумма: 8"; "Випало: 3, 5. Сума: 8". es: the verb agrees with the number of dice, with no article, so it also works for a list. ru and uk: no gender, and no noun after the number.')
+add(C, 'rolling (a die in the air)', 'rodando', 'катится', 'котиться', [], 'Screen reader name of a die before it lands.')
 add(C, 'total (dice sum)', 'Suma; total', 'Сумма', 'Сума', ['ADM3-ES p3'], 'uk has one м. Amplify: "cantidad total".')
 add(C, 'shuffle', 'Mezclar', 'Перемешать', 'Перемішати', [], 'Name Picker "Shuffle again": "Mezclar otra vez", "Перемешать снова", "Перемішати знову".')
 add(C, 'red', 'rojo', 'красный', 'червоний', ['NL-2023-10-ES p5', 'NL-2023-10-RU p5', 'NL-2023-10-UK p5'], 'uk "червоний"; "красний" means beautiful in old Ukrainian.')
@@ -335,6 +350,44 @@ add(C, 'red / yellow / green light', 'luz roja / amarilla / verde', 'красн�
     'ru "свет" is masculine; uk "світло" is neuter. The Traffic Light shows no words in the window.')
 add(C, 'stop / slow / go', 'Alto / Despacio / Siga', 'Стоп / Медленно / Иди', 'Стоп / Повільно / Іди', ['COBB-ES p2'],
     'Mexican stop signs say "ALTO" (COBB-ES p2 "ALTO/PARE", "LENTO"). The children\'s game is "Luz roja, luz verde". "Вперёд"/"Вперед" also work for go.')
+
+C = 'Pictures and files'
+add(C, 'show (button or heading)', 'Mostrar', 'Показать', 'Показати', [],
+    'The heading of an empty Picture or Video Player window names what to do, like a button: "Mostrar una imagen", "Показать картинку", "Показати картинку"; "Mostrar un video", "Показать видео", "Показати відео". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases.')
+add(C, 'picture', 'imagen', 'картинка', 'картинка', [],
+    'The everyday word a child reads aloud, as in picture-in-picture: "Imagen dentro de imagen", "Картинка в картинке", "Картинка в картинці". ru "изображение" and uk "зображення" are correct but formal. A pasted picture\'s screen reader name: "Imagen", "Картинка", "Картинка". "That picture is too large": "Esa imagen es demasiado grande", "Эта картинка слишком большая", "Ця картинка завелика".')
+add(C, 'photo', 'foto', 'фото', 'фото', [],
+    'es "foto" is feminine: "una foto HEIC… guárdala". ru and uk "фото" is neuter and never declines: "фото HEIC… сохраните его", "фото HEIC… збережіть його".')
+add(C, 'file', 'archivo', 'файл', 'файл', [],
+    'es "archivo", not Spain\'s "fichero". "That file is over 25 MB": "Ese archivo pesa más de 25 MB", "Этот файл больше 25 МБ", "Цей файл більший за 25 МБ". "Choose a smaller one": "Elige uno más pequeño", "Выберите поменьше", "Виберіть менший".')
+add(C, 'open (button); opening', 'Abrir…; Abriendo…', 'Открыть…; Открывается…', 'Відкрити…; Відкривається…', [],
+    'Keep the "…" when a file chooser opens. The status while a file opens has no "you": es the gerund, ru and uk the reflexive verb.')
+add(C, 'paste (button)', 'Pegar', 'Вставить', 'Вставити', [],
+    'To the teacher: "Pega un enlace", "Вставьте ссылку", "Вставте посилання". Copy: "Copiar", "Скопировать", "Скопіювати"; "Copy one first": "Primero copia una", "Сначала скопируйте картинку", "Спочатку скопіюйте її". uk names the action "вставлення": "Вставлення заблоковано", "для вставлення". uk "вставка" means a piece put in. ru says "Вставка заблокирована".')
+add(C, 'clipboard', 'portapapeles', 'буфер обмена', 'буфер обміну', [],
+    'Chrome\'s own names for the site permission: "Permite que 21Board use el portapapeles", "Разрешите 21Board доступ к буферу обмена", "Дозвольте 21Board доступ до буфера обміну".')
+add(C, 'choose (a file)', 'Elegir; Elige', 'Выбрать; Выберите', 'Вибрати; Виберіть', [],
+    'To the teacher: "Elige…", "Выберите…", "Виберіть…". uk "Оберіть" is also right, but every widget uses "Виберіть".')
+add(C, 'try another', 'Prueba con otra; Prueba con otro', 'Попробуйте другую; Попробуйте другой', 'Спробуйте іншу; Спробуйте інший', [],
+    'Agrees with the noun it stands for: "No se pudo abrir esa imagen. Prueba con otra.", "Не удалось открыть эту картинку. Попробуйте другую.", "Не вдалося відкрити цю картинку. Спробуйте іншу."')
+add(C, 'MB (megabytes)', 'MB', 'МБ', 'МБ', [],
+    'Cyrillic in ru and uk, with English digits: "25 МБ". es says what a file weighs: "pesa más de 5 MB". ru compares with the genitive: "больше 5 МБ". uk compares with "за": "більший за 5 МБ".')
+add(C, 'can’t; couldn’t (a message)', 'No se puede; No se pudo', 'Не удаётся; Не удалось', 'Не вдається; Не вдалося', [],
+    'How an error message opens, as Chrome and the OS say it: "No se puede mostrar ese archivo", "Не удаётся показать этот файл", "Не вдається показати цей файл"; "No se pudo abrir esa imagen", "Не удалось открыть эту картинку", "Не вдалося відкрити цю картинку". ru "Не получается" and "Не получилось" are spoken. Weather and later widgets reuse it.')
+add(C, 'video', 'video', 'видео', 'відео', ['NL-2023-10-ES p4', 'NL-2023-10-RU p4', 'NL-2023-10-UK p4'],
+    'Mexico and the US write "video" with no accent. Spain writes "vídeo". The district writes "video" far more often. ru and uk never decline it: "это видео", "одне відео". "Show a video": "Mostrar un video", "Показать видео", "Показати відео".')
+add(C, 'link', 'enlace', 'ссылка', 'посилання', ['NL-2023-10-ES p6', 'NL-2023-10-RU p6', 'NL-2023-10-UK p6'],
+    'District: "haga clic en los enlaces", "нажмите на ссылку", "натисніть на посилання". Write "enlace", not "liga", which Mexicans say aloud, or Google\'s "vínculo". "Video link": "Enlace de video", "Ссылка на видео", "Посилання на відео". To the teacher: "Pega un enlace de video", "Вставьте ссылку", "Вставте посилання". A link from a site: "ссылка с YouTube", "посилання з YouTube". uk "посилання" is neuter and never declines: "Потрібне посилання". Brands never decline.')
+add(C, 'offline; no Internet', 'No hay internet', 'Нет интернета', 'Немає інтернету', ['HB-ES p7', 'HB-RU p4'],
+    'Said with no "you", so it fits one student, the class, or the teacher. "…when you’re online": "cuando haya internet", "когда появится интернет", "коли з’явиться інтернет". Lowercase "internet" in all three, as HB-ES p7 "del internet" and HB-RU p4. Weather reuses it in Phase 4b.')
+add(C, 'folder', 'carpeta', 'папка', 'папка', ['HB-RU p34'],
+    'A Google Drive folder. "That’s a folder. Paste a link to one video.": "Es una carpeta. Pega el enlace de un solo video.", "Это папка. Вставьте ссылку на одно видео.", "Це папка. Вставте посилання на одне відео."')
+add(C, 'document; spreadsheet; presentation', 'documento; hoja de cálculo; presentación', 'документ; таблица; презентация', 'документ; таблиця; презентація', ['HB-ES p10', 'NL-2023-10-RU p7', 'NL-2023-10-UK p7'],
+    'Google\'s own names for Docs, Sheets, and Slides in each language: Documentos, Hojas de cálculo, Presentaciones; Документы, Таблицы, Презентации; Документи, Таблиці, Презентації.')
+add(C, 'list of videos; playlist', 'lista de videos', 'список видео', 'список відео', [],
+    'A YouTube playlist or channel, a Vimeo showcase. Plain words, not "lista de reproducción" or "плейлист".')
+add(C, 'video player', 'reproductor de video', 'видеоплеер', 'відеоплеєр', [],
+    'A screen reader name. ru and uk write it as one word, uk with є. The brand comes after it and never declines: "Reproductor de video de YouTube", "Видеоплеер YouTube", "Відеоплеєр YouTube".')
 
 C = 'Calculator and math'
 add(C, 'plus; add', 'más; sumar', 'плюс; сложить', 'плюс; додати', ['ADM3-ES p19'],

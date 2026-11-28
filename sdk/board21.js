@@ -33,7 +33,7 @@
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
 
-  var SDK_VERSION = '1.7.0';
+  var SDK_VERSION = '1.7.1';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -187,7 +187,17 @@
         en: 'Reset',
         es: 'Restablecer',
         ru: 'Сбросить',
-        uk: 'Скинути' }
+        uk: 'Скинути' },
+      'b21.cancel': { note: 'Button that closes what is open and changes nothing. In the Video Player, it puts back the video that was showing.',
+        en: 'Cancel',
+        es: 'Cancelar',
+        ru: 'Отмена',
+        uk: 'Скасувати' },
+      'b21.today': { note: 'The day it is now. The Calendar’s button that goes back to this month.',
+        en: 'Today',
+        es: 'Hoy',
+        ru: 'Сегодня',
+        uk: 'Сьогодні' }
     }
   };
   // #endregion Common words

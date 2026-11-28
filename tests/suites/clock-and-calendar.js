@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     chromium, fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, setCornerClock, setClock, addWin,
-    eventually, release, boardUp, TESTS_DIR, BASE
+    eventually, release, boardUp, TESTS_DIR, setLanguage, BASE
   } = T;
 
   // The helpers the Clock's Date view suites share. Each suite calls dateView once, so it keeps its own page errors.
@@ -116,8 +116,8 @@ module.exports = T => {
 
   return [
   ['Calendar and date-only clock', async (browser) => {
-    const ctx = await browser.newContext({ viewport: { width: 1400, height: 860 } });
-    const page = await ctx.newPage();
+    let ctx = await browser.newContext({ viewport: { width: 1400, height: 860 } });
+    let page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await page.waitForTimeout(500); await freeBoard(page);
     ok(await page.evaluate(() => window.__board21.catalog().some(a => a.id === 'calendar')), 'Calendar is in the Widget Picker');
@@ -128,7 +128,7 @@ module.exports = T => {
       const t = new Date();
       return {
         title: document.getElementById('title').textContent,
-        expect: t.toLocaleDateString(Board21.context.locale, { month: 'long', year: 'numeric' }),
+        expect: t.toLocaleDateString(Board21.locale, { month: 'long', year: 'numeric' }),
         todays: Array.from(document.querySelectorAll('.day.today')).map(d => d.textContent),
         date: String(t.getDate()), cells: document.querySelectorAll('.day').length,
         firstDow: document.querySelector('.dow').title
@@ -161,6 +161,25 @@ module.exports = T => {
     const cd = await page.evaluate(() => Object.assign({}, window.__board21.state.wins.get('clock:1').disp));
     ok(Math.abs(cd.w / (cd.h - 40) - 2.2) < 0.03, 'the date alone uses a wide shape');
     await page.screenshot({ path: OUT + 'calendar-and-date.png' });
+    await ctx.close();
+
+    // In Русский and Español: the month and year with a capital and no "г." or "de", as the district's calendars write
+    // them; weekdays with a capital; a day's name for the screen reader as the language writes it; the title bar in English.
+    ctx = await browser.newContext({ viewport: { width: 1400, height: 860 } });
+    page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.clock.setFixedTime(new Date('2026-09-15T10:00:00'));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    await page.evaluate(() => window.__board21.openWidget('calendar')); await page.waitForTimeout(1200);
+    const dates = () => page.frameLocator('.win[data-ikey="calendar:1"] iframe').locator('html').evaluate(() => ({ title: document.getElementById('title').textContent,
+      dows: Array.from(document.querySelectorAll('.dow'), d => d.textContent).join(), sunday: document.querySelector('.dow').title, today: document.querySelector('.day.today').getAttribute('aria-label') }));
+    const bar = () => page.locator('.win[data-ikey="calendar:1"] .win-label .sub').textContent();
+    ok(await setLanguage(page, 'calendar:1', 'ru'), 'the Calendar switches to Русский from its menu');
+    let dt = await dates();
+    ok(dt.title === 'Сентябрь 2026' && dt.dows === 'Вс,Пн,Вт,Ср,Чт,Пт,Сб' && dt.sunday === 'Воскресенье' && dt.today === 'вторник, 15 сентября' && await bar() === 'Tue, Sep 15',
+      `Русский: Сентябрь 2026, Вс to Сб, the 15th read as “вторник, 15 сентября”, and the title bar in English (${JSON.stringify(dt)}; ${await bar()})`);
+    ok(await setLanguage(page, 'calendar:1', 'es'), 'and to Español');
+    dt = await dates();
+    ok(dt.title === 'Septiembre 2026' && dt.dows === 'Dom,Lun,Mar,Mié,Jue,Vie,Sáb', `Español: Septiembre 2026, Dom to Sáb (${JSON.stringify(dt)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -211,6 +230,11 @@ module.exports = T => {
         clocks: ['analog', 'dig'].some(id => { const el = document.getElementById(id); return !!el && !el.closest('[hidden]') && el.getClientRects().length > 0; }) };
     });
     ok(ru.fits && !ru.clocks && /воскресенье/.test(ru.text) && /27 сентября/.test(ru.text) && /2026/.test(ru.text), `long weekday name fits the date alone, day before month, with the year (${ru.text})`);
+    // A Calendar beside it is an English window, so its dates are US English on this Russian device too.
+    await page.evaluate(() => window.__board21.openWidget('calendar')); await page.waitForTimeout(1200);
+    const en = await page.frameLocator('.win[data-ikey="calendar:1"] iframe').locator('html').evaluate(() => ({ title: document.getElementById('title').textContent, dow: document.querySelector('.dow').textContent }));
+    const enBar = await page.locator('.win[data-ikey="calendar:1"] .win-label .sub').textContent();
+    ok(en.title === 'September 2026' && en.dow === 'Sun' && enBar === 'Sun, Sep 27', `an English Calendar on a Russian device: September 2026, Sun, and Sun, Sep 27 in the title bar (${JSON.stringify(en)}; ${enBar})`);
     await ctx.close();
 
     // Digital clock with seconds: the whole time shows at 10, 11 and 12 o'clock, whatever the window's size.
