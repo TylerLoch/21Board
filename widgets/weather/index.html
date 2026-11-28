@@ -433,7 +433,7 @@
 .wx.V-date .hero { grid-area: hero; display: grid; align-content: center; gap: .3em; }
 .wx.V-date .temp { font-size: 5.4em; }
 .wx.V-date .chartc { grid-area: chart; }
-.wx.V-date .side { grid-area: side; display: grid; grid-template-columns: 1fr 1fr; gap: .8em; }
+.wx.V-date .side { grid-area: side; display: grid; grid-template-columns: repeat(2, minmax(min-content, 1fr)); gap: .8em; }
 .wx .chart { width: 100%; flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(3.5em, 1fr) auto; }
 .wx .chart .plot { position: relative; min-height: 0; margin-block: 1.35em; }
 .wx .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -1796,9 +1796,12 @@
   }
   // ---- Fitting what's drawn, measured: the mockup's sizes, closed up a step at a time while a part runs out of its card,
   // or Now out of its row (a short window, the board's corner strips, a long warning, wider letters). A card may run
-  // 2 px into its own padding. Run on every draw, so a new size or text style is measured again.
+  // 2 px into its own padding. Run on every draw, so a new size or font is measured again.
   const STEPS = ['tight', 'tighter', 'tightest'];
   const wraps = e => { e.style.whiteSpace = 'nowrap'; const w = e.scrollWidth > e.clientWidth + 1; e.style.whiteSpace = ''; return w; };
+  // Taller than it is on one line: it takes two. (Where a device puts each letter on whole pixels, text can take two lines
+  // that would just fit on one.)
+  const twoLines = e => { const h = e.getBoundingClientRect().height; e.style.whiteSpace = 'nowrap'; const one = e.getBoundingClientRect().height; e.style.whiteSpace = ''; return h > one + 1; };
   // Now, centered in its row, may run a little into the space around it, but never onto another part, under the board's
   // corner marks, or past half the window's margin.
   function spills(hero, inn) {
@@ -1822,7 +1825,7 @@
     // (What to wear's view: the steps both days were sized with, so the toggle never changes its spacing.)
     else if (inn.querySelector(':scope > .dwear')) { wx.classList.add(...(one.steps || [])); for (const k of STEPS) { if (!over()) break; wx.classList.add(k); } }
     else if (!wx.matches('.V-simple, .V-date, .L-s:not(.V-detail)')) for (const k of STEPS) { if (!over()) break; wx.classList.add(k); }
-    if (band && over()) wx.classList.add('brief');
+    if (band && (over() || (wx.classList.contains('L-m') && twoLines(band)))) wx.classList.add('brief');
     // Medium's What to wear strip: where a phrase of its advice would run out of it, its clothes give way, the last first.
     for (const wl of wx.querySelectorAll('.wl')) {
       const s = wl.querySelector('.says'), figs = [...wl.querySelectorAll('.items > figure')];
@@ -1917,8 +1920,10 @@
     if (k === rulerKey || !hero) { for (const v in rulerVals) wx.style.setProperty(v, rulerVals[v]); return; }
     const t = hero.querySelector('.temp'), w = hero.querySelector('.cond');
     if (!t) return;
+    // (Measured at one size, 100 px, so a layout never depends on the size Now had before. Small text can draw a little
+    // wider or narrower than its size says, where a device puts each letter on whole pixels.)
     const box = document.createElement('div');
-    box.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap';
+    box.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;font-size:100px';
     t.parentNode.appendChild(box);
     const width = (html, cls) => { const e = document.createElement('div'); e.className = cls; e.style.cssText = 'display:inline-flex;align-items:center;min-width:0;width:auto'; e.innerHTML = html; box.appendChild(e); return e; };
     const tw = n => width(`${n}<span class="deg">°</span><span class="unit">${c ? 'C' : 'F'}</span>`, 'temp'), temps = wideT.map(tw), tempsU = usual(wideT).map(tw);
