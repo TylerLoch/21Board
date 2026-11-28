@@ -728,6 +728,15 @@ async function setLanguage(p, ik, code) {
   const name = 'b21-board:' + ik + (code === 'en' ? '' : ';' + code);
   return eventually(async () => { const f = frameNamed(p, ik); return !!f && f.name() === name && await p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }, ik); }, 15000);
 }
+// Settings › Classroom › Default widget language, chosen as a teacher does: the card for code, then Settings closed.
+// New windows start in it. Resolves true once the board has saved it.
+async function defaultLanguage(p, code) {
+  await openSettings(p, ['widget-language']);
+  await p.click(`#settings [data-act="widget-language"][data-val="${code}"]`);
+  const done = await eventually(() => p.evaluate(code => window.__board21.state.settings.widgetLanguage === code, code));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  return done;
+}
 // A paste or a drop made in a page or a window's frame (where: a Page, or a window's ikey on page p): a DataTransfer
 // holding these files (and text), sent as a ClipboardEvent to the element with focus, or as a DragEvent (dragover,
 // then drop) to the element at x, y. Returns whether the page's own code took it (preventDefault).
@@ -1165,7 +1174,7 @@ module.exports = {
   EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES, DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED,
   DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, VMSG, vidFrames, DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
   ytMenu, ytData, ytChoose, ytShow, ytHistory, ytPick, picWin, picLook, picData, picConf, picMenu, picOpen, picFile,
-  FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage,
+  FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
   stubWeather, WXT, TESTS_DIR, setBase, setSuite, counts
 };

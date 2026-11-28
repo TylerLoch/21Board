@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     chromium, fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, setCornerClock, setClock, addWin,
-    eventually, release, boardUp, TESTS_DIR, setLanguage, BASE
+    eventually, release, boardUp, TESTS_DIR, setLanguage, defaultLanguage, wordsOf, BASE
   } = T;
 
   // The helpers the Clock's Date view suites share. Each suite calls dateView once, so it keeps its own page errors.
@@ -35,11 +35,14 @@ module.exports = T => {
     }, [ik, kind, v]);
     // Chicago time: Friday, November 20, and Wednesday, September 30, 2026.
     const FRI = '2026-11-20T10:10:30-06:00', WED = '2026-09-30T10:10:30-05:00';
+    // lang: Settings › Classroom › Default widget language, so the Clocks it opens start in it.
     const newBoard = async (at, opts = {}) => {
-      const ctx = await browser.newContext(Object.assign({ viewport: { width: 1500, height: 1000 }, timezoneId: 'America/Chicago', locale: 'en-US' }, opts));
+      const { lang, ...o } = opts;
+      const ctx = await browser.newContext(Object.assign({ viewport: { width: 1500, height: 1000 }, timezoneId: 'America/Chicago', locale: 'en-US' }, o));
       const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
       if (at) await page.clock.setFixedTime(at);
       await page.goto(BASE); await boardUp(page); await freeBoard(page);
+      if (lang) await defaultLanguage(page, lang);
       return { ctx, page };
     };
     const openClock = async (page, w, h) => {
@@ -151,9 +154,9 @@ module.exports = T => {
     // The date as it shows: the stack's three lines (the weekday, the month and day, the year), or the one line.
     const day = await clock.locator('body').evaluate(() => {
       const vis = id => { const el = document.getElementById(id); return !!el && !el.closest('[hidden]') && el.getClientRects().length > 0; };
-      const t = new Date(), f = o => t.toLocaleDateString(Board21.context.locale, o);
+      const t = new Date(), f = o => Board21.format.date(t, o), cap = Board21.format.capital;
       return { stack: vis('stack') ? ['weekday', 'monthday', 'year'].map(id => document.getElementById(id).textContent) : null, line: vis('line') ? document.getElementById('line').textContent : null,
-        want: [f({ weekday: 'long' }), f({ month: 'long', day: 'numeric' }), f({ year: 'numeric' })], full: f({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
+        want: [cap(f({ weekday: 'long' })), f({ month: 'long', day: 'numeric' }), f({ year: 'numeric' })], full: cap(f({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })),
         clocks: vis('analog') || vis('dig') };
     });
     const shows = day.stack ? day.stack.join() === day.want.join() : day.line === day.full;
@@ -216,11 +219,13 @@ module.exports = T => {
     ok(/October/.test(before) && /November/.test(after) && await cal2.locator('.day.today').count() === 1, `calendar rolls into the new month at midnight (${before} → ${after})`);
     await ctx.close();
 
-    // Long weekday names fit in the Clock's date alone, in Russian with its own order and the year.
+    // Long weekday names fit in the Clock's date alone, in a Русский window with its own order and the year. (The device
+    // is Russian too, for the Calendar after it.)
     ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, locale: 'ru-RU' });
     page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
-    await page.clock.setFixedTime(new Date('2026-09-27T10:00:00')); // a Sunday: "воскресенье"
+    await page.clock.setFixedTime(new Date('2026-09-27T10:00:00')); // a Sunday: "Воскресенье"
     await page.goto(BASE); await page.waitForTimeout(500); await freeBoard(page);
+    await defaultLanguage(page, 'ru');
     await page.evaluate(() => window.__board21.openWidget('clock')); await page.waitForTimeout(1000);
     for (const id of ['date', 'analog']) { await page.click('.win[data-ikey="clock:1"] .win-label'); await page.click(`#menu [data-id="${id}"]`); await page.waitForTimeout(800); }
     const ru = await page.frameLocator('.win[data-ikey="clock:1"] iframe').locator('html').evaluate(() => {
@@ -229,8 +234,9 @@ module.exports = T => {
       return { text: shown.map(el => el.textContent).join(' / '), fits: !!boxes.length && boxes.every(r => r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1),
         clocks: ['analog', 'dig'].some(id => { const el = document.getElementById(id); return !!el && !el.closest('[hidden]') && el.getClientRects().length > 0; }) };
     });
-    ok(ru.fits && !ru.clocks && /воскресенье/.test(ru.text) && /27 сентября/.test(ru.text) && /2026/.test(ru.text), `long weekday name fits the date alone, day before month, with the year (${ru.text})`);
+    ok(ru.fits && !ru.clocks && /Воскресенье/.test(ru.text) && /27 сентября/.test(ru.text) && /2026/.test(ru.text), `long weekday name fits the date alone, day before month, with the year (${ru.text})`);
     // A Calendar beside it is an English window, so its dates are US English on this Russian device too.
+    await defaultLanguage(page, 'en');
     await page.evaluate(() => window.__board21.openWidget('calendar')); await page.waitForTimeout(1200);
     const en = await page.frameLocator('.win[data-ikey="calendar:1"] iframe').locator('html').evaluate(() => ({ title: document.getElementById('title').textContent, dow: document.querySelector('.dow').textContent }));
     const enBar = await page.locator('.win[data-ikey="calendar:1"] .win-label .sub').textContent();
@@ -1071,7 +1077,7 @@ module.exports = T => {
       ok(c.hn === ORANGE_D && c.mn === BLUE_D, `never the accent: the same with Purple (${c.hn}, ${c.mn})`);
       // No element or text names Judy, nor Learning Clock: in the window, in the widget, or in the docs.
       const html = await F(page, ik, () => document.documentElement.outerHTML);
-      const files = ['widgets/clock/index.html', 'widgets/registry.js', 'README.md', 'docs/DATA-FORMAT.md', 'docs/WIDGET-SDK.md', 'docs/teacher-guide/page-src.html'];
+      const files = ['widgets/clock/index.html', 'widgets/clock/words.js', 'widgets/registry.js', 'README.md', 'docs/DATA-FORMAT.md', 'docs/WIDGET-SDK.md', 'docs/teacher-guide/page-src.html'];
       const named = files.filter(f => /judy|learning clock/i.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
       ok(!/judy|learning clock/i.test(html) && !named.length, `nothing says Judy or Learning Clock${named.length ? ': ' + named.join(', ') : ''}`);
       await ctx.close();
@@ -1549,6 +1555,69 @@ module.exports = T => {
       await ctx.close();
     });
 
+    // ---- 11. In Русский, on a Friday at 10:36 p.m.: the Teaching face with Time in words, its part of the day clear of
+    // the hands, the words beside the date, and a digital time that keeps its size all day. Every word from the table.
+    await part('Russian', async () => {
+      const { ctx, page } = await newBoard('22:36');
+      const ik = await openClock(page, 300, 300);
+      await choose(page, ik, 'face:teaching'); await choose(page, ik, 'words');
+      ok(await setLanguage(page, ik, 'ru') && page.frames().some(f => f.name() === 'b21-board:clock:1;ru'), 'the Clock switches to Русский from its menu');
+      const R = wordsOf('clock', 'ru');
+      const seen = () => F(page, ik, () => {
+        const w = document.getElementById('words'), sp = w.firstElementChild, wb = w.getBoundingClientRect(), sb = sp ? sp.getBoundingClientRect() : null;
+        return { html: document.documentElement.lang, words: w.textContent, ap: document.querySelector('#analog .t-ap').textContent, label: document.getElementById('analog').getAttribute('aria-label'),
+          inside: !!sb && sb.left >= wb.left - 0.5 && sb.right <= wb.right + 0.5 && sb.top >= wb.top - 0.5 && sb.bottom <= wb.bottom + 0.5 && sb.left >= 0 && sb.top >= 0 && sb.right <= innerWidth && sb.bottom <= innerHeight,
+          px: sp ? parseFloat(getComputedStyle(sp).fontSize) : 0, lines: sp ? sb.height / parseFloat(getComputedStyle(sp).fontSize) : 0, top: [wb.top, wb.bottom, sb && sb.top, sb && sb.bottom],
+          size: innerWidth + ' × ' + innerHeight, cut: Board21.__audit().cut, words2: Board21.__words() };
+      });
+      const longest = R.t('words.to', { n: 24, m: R.t('minTo.m24'), h: R.t('hour.h11') }), label = R.t('face.showing', { time: '10:36 ' + R.t('ap.evening') });
+      for (const [w, h] of [[300, 300], [140, 140]]) {
+        await size(page, ik, w, h); await page.waitForTimeout(500);
+        const l = await seen();
+        ok(l.html === 'ru-RU' && l.words === longest && l.inside && l.px >= 9 && l.ap === R.t('ap.evening') && l.label === label && !l.cut.length && !l.words2.missing.length && !l.words2.fallback.length,
+          `${l.size}: “${longest}” at ${l.px.toFixed(1)} px, inside its box and the window; ${R.t('ap.evening')} on the face, which reads “${label}”; nothing cut off (${JSON.stringify(l)})`);
+      }
+      // The part of the day on the Teaching face keeps clear of both hands: no point of a hand, widened by its half-width,
+      // inside the word's box.
+      await size(page, ik, 300, 300); await page.waitForTimeout(500);
+      const clear = async (hhmm, want) => {
+        await page.clock.setFixedTime(AT(hhmm)); await page.waitForTimeout(400);
+        const [hh, mm] = hhmm.split(':').map(Number);
+        const b = await F(page, ik, () => { const t = document.querySelector('#analog .t-ap'), r = t.getBBox(); return { x: r.x, y: r.y, w: r.width, h: r.height, text: t.textContent, px: parseFloat(getComputedStyle(t).fontSize) }; });
+        const hits = [];
+        for (const [name, deg, len, hw] of [['hour', (hh % 12 + mm / 60) * 30, 49, 3.7], ['minute', mm * 6, 82.5, 2]]) {
+          for (let r = 9; r <= len; r++) {
+            const x = 100 + r * Math.sin(deg * Math.PI / 180), y = 100 - r * Math.cos(deg * Math.PI / 180);
+            if (x > b.x - hw && x < b.x + b.w + hw && y > b.y - hw && y < b.y + b.h + hw) { hits.push(name); break; }
+          }
+        }
+        ok(b.text === R.t(want) && !hits.length, `${hhmm}: ${b.text} keeps clear of the hands (${JSON.stringify(b)}${hits.length ? '; meets the ' + hits.join(' and ') + ' hand' : ''})`);
+      };
+      await clear('22:30', 'ap.evening');
+      await clear('19:06', 'ap.evening');
+      // Beside the date, in a wide short window: the words take two lines, from the top of their box, inside it.
+      await choose(page, ik, 'date');
+      await size(page, ik, 323, 140);
+      await page.clock.setFixedTime(AT('22:36')); await page.waitForTimeout(400);
+      const d = await F(page, ik, () => ({ day: document.getElementById('day').getBoundingClientRect().left, dial: document.getElementById('analog').getBoundingClientRect().right }));
+      const b = await seen();
+      ok(d.day >= d.dial - 1 && b.lines > 1.5 && b.top[2] >= b.top[0] - 0.5 && b.top[3] <= b.top[1] + 0.5 && b.px >= 8,
+        `323 × 140 with the date beside the dial: the words on two lines at ${b.px.toFixed(1)} px, inside their box, top and bottom (${JSON.stringify({ d, top: b.top, lines: b.lines })})`);
+      // Digital alone: the time keeps its size as the part of the day changes, at noon and at 6:00 p.m.
+      await put(page, ik, 'config', Object.assign({}, await confOf(page, ik), { analog: false, digital: true, dateView: false, words: false }));
+      await size(page, ik, 440, 200);
+      const time = async (hhmm, ss) => { await page.clock.setFixedTime(AT(hhmm, ss)); await page.waitForTimeout(600); return F(page, ik, () => { const t = document.getElementById('time'); return { w: t.getBoundingClientRect().width, px: parseFloat(getComputedStyle(t).fontSize), text: t.textContent }; }); };
+      for (const [a, z] of [['11:59', '12:00'], ['17:59', '18:00']]) {
+        const x = await time(a, '50'), y = await time(z, '10');
+        ok(Math.abs(x.w - y.w) <= 0.5 && Math.abs(x.px - y.px) <= 0.5, `digital alone, ${x.text} to ${y.text}: the time keeps its size (${x.px.toFixed(1)} → ${y.px.toFixed(1)} px, ${x.w.toFixed(1)} → ${y.w.toFixed(1)} px wide)`);
+      }
+      // Choosing the time: the arrows stay put from 3:50 дня to 6:50 вечера.
+      const arrows = async at => { await put(page, ik, 'data', { set: { at }, markAt: null }); await page.waitForTimeout(500); return F(page, ik, () => Array.from(document.querySelectorAll('#dig .arrow')).filter(e => e.offsetWidth).map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })); };
+      const a1 = await arrows(950), a2 = await arrows(1130);
+      ok(a1.length === 4 && a2.length === 4 && a1.every((r, i) => r.every((v, j) => Math.abs(v - a2[i][j]) <= 0.5)), `choosing the time, 3:50 to 6:50 p.m.: the four arrows stay put (${JSON.stringify([a1, a2])})`);
+      await ctx.close();
+    });
+
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
 
@@ -1662,8 +1731,8 @@ module.exports = T => {
     await part('Same every day', async () => {
       const off = sameDays(fri, await layouts(WED));
       ok(!!fri && !off.length, `the place, the style, and the sizes of the clocks and the date are the same on Wednesday, September 30 as on Friday, November 20 (within 1 px)${off.length ? ': ' + off.join('; ') : ''}`);
-      const es = { locale: 'es-US' }, off2 = sameDays(await layouts(FRI, es), await layouts(WED, es));
-      ok(!off2.length, `in Spanish too: viernes, 20 de noviembre, and miércoles, 30 de septiembre${off2.length ? ': ' + off2.join('; ') : ''}`);
+      const es = { lang: 'es' }, off2 = sameDays(await layouts(FRI, es), await layouts(WED, es));
+      ok(!off2.length, `in Spanish too: Viernes, 20 de noviembre, and Miércoles, 30 de septiembre${off2.length ? ': ' + off2.join('; ') : ''}`);
     });
 
     // ---- 4. The LED look in dark: the month and day grow to 30% of the digits' height.
@@ -1879,16 +1948,16 @@ module.exports = T => {
       await ctx.close();
     });
     await part('A long weekday beside the dial', async () => {
-      const { ctx, page } = await newBoard('2026-09-27T10:00:00-05:00', { locale: 'ru-RU' });   // a Sunday: "воскресенье"
+      const { ctx, page } = await newBoard('2026-09-27T10:00:00-05:00', { lang: 'ru' });   // a Sunday: "Воскресенье"
       const ik = await openClock(page);
       await mix(page, ik, 'ad');
       const off = [];
       for (const [w, h] of [[300, 300], [720, 420], [420, 640]]) {
         await size(page, ik, w, h);
         const l = await look(page, ik), c = clashes(l);
-        if (!/воскресенье/.test(l.text || '') || c.length) off.push(`${said(l)} ${l.text}${c.length ? ', overlaps ' + c.join(', ') : ''}`);
+        if (!/Воскресенье/.test(l.text || '') || c.length) off.push(`${said(l)} ${l.text}${c.length ? ', overlaps ' + c.join(', ') : ''}`);
       }
-      ok(!off.length, `Analog + Date in Russian, 300 × 300, 720 × 420, and 420 × 640: воскресенье fits and overlaps nothing${off.length ? ': ' + off.join('; ') : ''}`);
+      ok(!off.length, `Analog + Date in Russian, 300 × 300, 720 × 420, and 420 × 640: Воскресенье fits and overlaps nothing${off.length ? ': ' + off.join('; ') : ''}`);
       await ctx.close();
     });
 
@@ -1980,13 +2049,15 @@ module.exports = T => {
     // ---- 14. A screen reader hears the date once, in the language's own order, as the stack or as the line.
     await part('Screen readers', async () => {
       const off = [], seen = [];
-      for (const [locale, want] of [['ja-JP', '2026年11月20日金曜日'], ['en-US', 'Friday, November 20, 2026']]) {
-        const { ctx, page } = await newBoard(FRI, { locale });
+      // A Русский window hears its date in Russian order with a capital. An English window in a Japanese browser hears
+      // American English: the board sets it, not the browser.
+      for (const { want, ...o } of [{ lang: 'ru', want: 'Пятница, 20 ноября 2026 г.' }, { locale: 'ja-JP', want: 'Friday, November 20, 2026' }]) {
+        const { ctx, page } = await newBoard(FRI, o), who = o.lang || o.locale;
         for (const [m, w, h] of [['y', 308, 140], ['dd', 440, 200]]) {
           const ik = await openClock(page); await mix(page, ik, m); await size(page, ik, w, h);
           const l = await look(page, ik), heard = (await frameL(page, ik).locator('#day').ariaSnapshot()).replace(/\s+/g, ' ');
-          seen.push(`${locale} ${l.stack ? 'stack' : 'line'}: ${heard}`);
-          if (!heard.includes(want) || heard.split('2026').length !== 2) off.push(`${locale} ${NAME[m]}: ${heard}`);
+          seen.push(`${who} ${l.stack ? 'stack' : 'line'}: ${heard}`);
+          if (!heard.includes(want) || heard.split('2026').length !== 2) off.push(`${who} ${NAME[m]}: ${heard}`);
         }
         await ctx.close();
       }

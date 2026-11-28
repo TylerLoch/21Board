@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clock</title>
 <script src="../../sdk/board21.js"></script>
+<script src="words.js"></script>
 <style>
   html, body { margin: 0; height: 100%; }
   body {
@@ -107,7 +108,8 @@
   /* While setting the time, the hours keep a two-digit box and a.m./p.m. a fixed width, so the arrows never move. */
   .set .pd-h { display: inline-block; min-width: 2ch; text-align: right; }
   .set .pd-m { display: inline-block; }   /* (the same box as the hours, so their arrows line up) */
-  .set .pd-ap { display: inline-block; min-width: 2.6em; text-align: left; }
+  .set .pd-ap { display: inline-block; min-width: var(--apw, 2.6em); text-align: left; }
+  .pd-ap.steady { display: inline-block; min-width: var(--apw); text-align: left; }   /* (words that differ a lot: Russian and Ukrainian) */
   .teach .pd-h { color: var(--hour); }
   .teach .pd-m { color: var(--minute); }
   #q { position: absolute; display: flex; align-items: center; justify-content: center; font-weight: 700; line-height: 1; color: var(--b21-text); }
@@ -168,8 +170,8 @@
     </div>
     <div id="words" aria-hidden="true"></div>
     <div id="day"><div id="stack" aria-hidden="true"><div id="weekday"></div><div id="monthday"></div><div id="year"></div></div><div id="line" aria-hidden="true"></div><span id="said"></span></div>
-    <span id="badge">Set</span>
-    <button id="now" type="button">Now</button>
+    <span id="badge" data-t="badge">Set</span>
+    <button id="now" type="button" data-t="b21.now">Now</button>
   </div>
   <div id="ruler" aria-hidden="true"></div>
 <script>
@@ -199,24 +201,27 @@
   const h12 = hh => hh % 12 || 12;
   const hm = T => { const t = mod(Math.round(T), DAY); return [Math.floor(t / 60), t % 60]; };
   const nowMinutes = d => d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 + d.getMilliseconds() / 60000;
-  const apOf = (hh, dots) => hh < 12 ? (dots ? 'a.m.' : 'AM') : (dots ? 'p.m.' : 'PM');
+  // The time of day after a 12-hour time: a.m. or p.m. (AM or PM on a digital clock), or in Russian and Ukrainian the
+  // part of the day in words (утра, дня). dots: the Teaching face's style, and what a screen reader hears.
+  const dayPart = hh => hh < 4 ? 'night' : hh < 12 ? 'morning' : hh < 18 ? 'afternoon' : 'evening';
+  const apOf = (hh, dots) => Board21.t((dots ? 'ap.' : 'apCaps.') + dayPart(hh));
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
-  // ---------------------------------------------------------------- Time in words
-  // 10:15 is "quarter past ten", 5:34 "twenty-six minutes to six", and 12:00 "noon" or "midnight".
-  const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
-  const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty'];
-  const num = n => n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '');
-  function inWords(hh, mm) {
-    const hr = n => num(h12(mod(n, 24)));
-    const mins = n => n % 5 ? num(n) + (n === 1 ? ' minute' : ' minutes') : num(n);
-    if (mm === 0) return hh === 0 ? 'midnight' : hh === 12 ? 'noon' : hr(hh) + " o'clock";
-    if (mm === 15) return 'quarter past ' + hr(hh);
-    if (mm === 30) return 'half past ' + hr(hh);
-    if (mm === 45) return 'quarter to ' + hr(hh + 1);
-    if (mm < 30) return mins(mm) + ' past ' + hr(hh);
-    return mins(60 - mm) + ' to ' + hr(hh + 1);
+  // #region Time in words
+  // 10:15 is "quarter past ten", 5:34 "twenty-six minutes to six", and 12:00 "noon" or "midnight". Every word is in
+  // words.js, so one builder serves all four languages: its rows hold each language’s cases (Russian and Ukrainian name
+  // the hour under way in their hourPast rows), and plurals give минута, минуты, минут. tests/words.js loads this region.
+  function inWords(hh, mm, t) {
+    const h = hh % 12 || 12, next = (hh + 1) % 12 || 12, hour = n => t(`hour.h${n}`), past = n => t(`hourPast.h${n}`);
+    if (mm === 0) return hh === 0 ? t('words.midnight') : hh === 12 ? t('words.noon') : t('words.oclock', { n: h, h: hour(h) });
+    if (mm === 15) return t('words.quarterPast', { h: past(h) });
+    if (mm === 30) return t('words.halfPast', { h: past(h) });
+    if (mm === 45) return t('words.quarterTo', { h: hour(next) });
+    if (mm < 30) return t(mm % 5 ? 'words.past' : 'words.pastFive', { n: mm, m: t(`minPast.m${mm}`), h: past(h) });
+    const n = 60 - mm;
+    return t(n % 5 ? 'words.to' : 'words.toFive', { n, m: t(`minTo.m${n}`), h: hour(next) });
   }
+  // #endregion Time in words
 
   // ---------------------------------------------------------------- Saved state, checked before it is used
   // (Saved settings and content can come from an imported file.)
@@ -334,7 +339,7 @@
           if (major) { const [x, y] = P(87.5, a); s += `<text class="t-mn" x="${x}" y="${y}">${pad2(i)}</text>`; }
         }
         for (let i = 1; i <= 12; i++) { const [x, y] = P(58.5, i * 30); s += `<text class="t-hn${i > 9 ? ' two' : ''}" x="${x}" y="${y}">${i}</text>`; }
-        return s + '<text class="t-ap" x="100" y="125">a.m.</text>';
+        return s + '<text class="t-ap" x="100" y="125"></text>';   // (draw() writes a.m. or p.m.)
       },
       hands() {
         return '<g class="hand hand-h"><path class="t-hh" d="M96.3 108L96.3 62L94.6 60.2Q97.2 53.6 100 51Q102.8 53.6 105.4 60.2L103.7 62L103.7 108Q100 111 96.3 108Z"/>' + grab(60, 5) + '</g>' +
@@ -384,8 +389,8 @@
       const hide = !!hideMinute;
       if (this.k.hide !== hide) { this.k.hide = hide; this.hM.style.display = hide ? 'none' : ''; }
       if (this.apEl) {
-        const t = mod(T, DAY) < 720 ? 'a.m.' : 'p.m.';
-        if (this.k.ap !== t) { this.k.ap = t; this.apEl.textContent = t; }
+        const t = apOf(Math.floor(mod(T, DAY) / 60), true);
+        if (this.k.ap !== t) { this.k.ap = t; this.apEl.textContent = t; this.apW = 0; this.k.lab = null; }
         this.placeAp(T, hide);
       }
     }
@@ -399,8 +404,17 @@
         for (let r = 9; r <= len; r += 2) { const [x, y] = P(r, deg); if (Math.abs(x - cx) < hw + w && Math.abs(y - cy) < hh + w) return true; }
         return false;
       };
-      const ok = n => { const [x, y] = S[n]; return !under(x, y, 11, 4.5, hd, this.len.h, 4.5) && (hide || !under(x, y, 11, 4.5, md, this.len.m, 3)); };
-      const j = S.findIndex((_, n) => ok(n)), i = j >= 0 ? j : (this.k.spot || 0);
+      // Its width, measured: ночи and вечера are wider than p.m., which keeps a half-width of 11. Past 36 it shrinks to 36.
+      // Where no spot is clear of the hands, it gets a little narrower until one is, never narrower than a.m. (0 while
+      // the face is hidden: then 11, as before. layout() measures it again.)
+      if (!this.apW) { this.apEl.style.fontSize = ''; this.apW = this.apEl.getComputedTextLength(); }
+      const w = this.apW, full = w > 24 ? Math.min(w, 36) / 2 + .5 : 11;
+      const spot = hw => S.findIndex(([x, y]) => !under(x, y, hw, 4.5, hd, this.len.h, 4.5) && (hide || !under(x, y, hw, 4.5, md, this.len.m, 3)));
+      let hw = full, j = spot(hw);
+      while (j < 0 && hw > 11) j = spot(hw = Math.max(11, hw - 1));
+      const fit = hw < full ? hw * 2 - 1 : Math.min(w, 36);
+      this.apEl.style.fontSize = fit < w ? 10 * fit / w + 'px' : '';
+      const i = j >= 0 ? j : (this.k.spot || 0);
       if (this.k.spot !== i) { this.k.spot = i; this.apEl.setAttribute('x', S[i][0]); this.apEl.setAttribute('y', S[i][1]); }
     }
     // Mark a time: a wedge in the accent from the minute hand (at angle a1) over the next `mins` minutes, its last `warn`
@@ -458,7 +472,7 @@
       if (o.secs) { s += `<g class="grp-s">${dg(304, 48, .52)}${dg(340, 48, .52)}</g>`; end = 369; }
       if (o.ap) {
         const y1 = o.secs ? 15 : 34, y2 = o.secs ? 35 : 60;
-        s += `<text class="ind" x="305" y="${y1}">AM</text><text class="ind" x="305" y="${y2}">PM</text>`;
+        s += `<text class="ind" x="305" y="${y1}"></text><text class="ind" x="305" y="${y2}"></text>`;
         end = Math.max(end, 334);
       }
       s += '</g>';
@@ -471,6 +485,7 @@
       this.el.innerHTML = s;
       this.digits = $$('.dg', this.el).map(g => $$('.seg-p', g));
       this.ind = $$('.ind', this.el);
+      if (this.ind.length) { this.ind[0].textContent = Board21.t('led.am'); this.ind[1].textContent = Board21.t('led.pm'); }
       // The hour arrows sit over the ones digit in 12-hour time, where every hour from 1 to 9 is lit.
       this.hourEl = half ? $$('.dg', this.el)[1] : $('.grp-h', this.el); this.minEl = $('.grp-m', this.el);
     }
@@ -497,6 +512,8 @@
       this.hourEl = $('.pd-h', this.el); this.minEl = $('.pd-m', this.el);
       this.onesX = !!o.ap;   // While setting the time the hour keeps a two-digit box: in 12-hour time its arrows sit over the ones digit.
       this.sEl = $('.pd-s', this.el); this.apEl = $('.pd-ap', this.el);
+      // While setting the time, a.m. and p.m. keep the box of the widest of the day's words, so the arrows never move.
+      this.apWords = o.ap ? [0, 4, 12, 18].map(h => apOf(h, o.teach)) : [];
       this.shape = '';
     }
     show(hh, mm, ss, hour24) {
@@ -529,10 +546,10 @@
   ana.append(face.svg);
   const ICON = { up: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5l7 9.5H3z"/></svg>', down: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15.5L3 6h14z"/></svg>' };
   const arrows = {};
-  [['hu', 'Hours up', 'up'], ['hd', 'Hours down', 'down'], ['mu', 'Minutes up', 'up'], ['md', 'Minutes down', 'down']].forEach(([k, label, ic]) => {
+  [['hu', 'arrow.hoursUp', 'up'], ['hd', 'arrow.hoursDown', 'down'], ['mu', 'arrow.minutesUp', 'up'], ['md', 'arrow.minutesDown', 'down']].forEach(([k, label, ic]) => {
     const b = document.createElement('button');
     b.className = 'arrow'; b.type = 'button'; b.innerHTML = ICON[ic];
-    b.setAttribute('aria-label', label); b.dataset.k = k;
+    b.setAttribute('aria-label', Board21.t(label)); b.dataset.k = k;
     holdRepeat(b, () => step(k));
     dig.append(b); arrows[k] = b;
   });
@@ -607,30 +624,30 @@
   // The window menu: headings, at most 20 items. Items in brackets in the comments show only when their condition holds.
   function menu() {
     const c = config, items = [
-      { heading: true, label: 'Style' },
-      { id: 'analog', label: 'Analog', checked: showA, icon: PIC.analog },
-      { id: 'digital', label: 'Digital', checked: showD, icon: PIC.digital },
-      { id: 'date', label: 'Date', checked: showY, icon: PIC.date }
+      { heading: true, label: Board21.ui('menu.style') },
+      { id: 'analog', label: Board21.ui('menu.analog'), checked: showA, icon: PIC.analog },
+      { id: 'digital', label: Board21.ui('menu.digital'), checked: showD, icon: PIC.digital },
+      { id: 'date', label: Board21.ui('menu.date'), checked: showY, icon: PIC.date }
     ];
     if (showA) {   // [Analog]
-      items.push({ heading: true, label: 'Analog clock face' },
-        { id: 'face:simple', label: 'Simple', checked: c.face === 'simple' },
-        { id: 'face:old', label: 'Old', checked: c.face === 'old' },
-        { id: 'face:teaching', label: 'Teaching', checked: c.face === 'teaching' });
-      if (c.face === 'old') items.push({ id: 'upright', label: 'Upright numerals', checked: c.upright }, { id: 'iv', label: 'IV for four', checked: c.iv });   // [Old]
-      if (c.face === 'teaching') items.push({ id: 'hourOnly', label: 'Hour hand only', checked: c.hourOnly });   // [Teaching]
+      items.push({ heading: true, label: Board21.ui('menu.face') },
+        { id: 'face:simple', label: Board21.ui('menu.face.simple'), checked: c.face === 'simple' },
+        { id: 'face:old', label: Board21.ui('menu.face.old'), checked: c.face === 'old' },
+        { id: 'face:teaching', label: Board21.ui('menu.face.teaching'), checked: c.face === 'teaching' });
+      if (c.face === 'old') items.push({ id: 'upright', label: Board21.ui('menu.upright'), checked: c.upright }, { id: 'iv', label: Board21.ui('menu.iv'), checked: c.iv });   // [Old]
+      if (c.face === 'teaching') items.push({ id: 'hourOnly', label: Board21.ui('menu.hourOnly'), checked: c.hourOnly });   // [Teaching]
     }
     items.push(
       { separator: true },
-      { id: 'led', label: Board21.theme === 'dark' ? 'LED look' : 'LCD look', checked: c.led, disabled: !showD },
-      { id: 'seconds', label: 'Show seconds', checked: c.seconds, disabled: !timeOn || setOn },
-      { id: 'hour24', label: '24-hour time', checked: c.hour24, disabled: !showD },
-      { id: 'words', label: 'Time written out as words', checked: c.words, disabled: !timeOn },
+      { id: 'led', label: Board21.theme === 'dark' ? Board21.ui('menu.led') : Board21.ui('menu.lcd'), checked: c.led, disabled: !showD },
+      { id: 'seconds', label: Board21.ui('menu.seconds'), checked: c.seconds, disabled: !timeOn || setOn },
+      { id: 'hour24', label: Board21.ui('menu.hour24'), checked: c.hour24, disabled: !showD },
+      { id: 'words', label: Board21.ui('menu.words'), checked: c.words, disabled: !timeOn },
       { separator: true });
-    if (showA) items.push({ id: 'mark', label: 'Mark a time', checked: c.mark });   // [Analog]
-    if (showA && showD) items.push({ id: 'quiz', label: 'Quiz', checked: c.quiz, icon: PIC.quiz });   // [Analog and Digital]
-    items.push({ id: 'set', label: 'Choose the time', checked: setOn, disabled: !timeOn && !setOn, icon: PIC.set });
-    if (setOn && timeOn) items.push({ id: 'snap5', label: 'Snap to 5-minute steps', checked: c.snap5 });   // [setting the time]
+    if (showA) items.push({ id: 'mark', label: Board21.ui('menu.mark'), checked: c.mark });   // [Analog]
+    if (showA && showD) items.push({ id: 'quiz', label: Board21.ui('menu.quiz'), checked: c.quiz, icon: PIC.quiz });   // [Analog and Digital]
+    items.push({ id: 'set', label: Board21.ui('menu.set'), checked: setOn, disabled: !timeOn && !setOn, icon: PIC.set });
+    if (setOn && timeOn) items.push({ id: 'snap5', label: Board21.ui('menu.snap5'), checked: c.snap5 });   // [setting the time]
     Board21.menu.set(items);
   }
 
@@ -681,9 +698,11 @@
     if (showD && disp && disp.vb) vb = disp.vb;
     else if (showD && disp) {
       // Measured at one size, 200 px, so the layout never depends on the size the time had before. (Small text can draw
-      // a little wider or narrower than its size says, where a device puts each letter on whole pixels.)
+      // a little wider or narrower than its size says, where a device puts each letter on whole pixels.) The a.m. and
+      // p.m. box first, at that size, so the time is measured with the box it keeps (steadyAp).
       const el = disp.el, was = el.style.fontSize;
       el.style.fontSize = '200px';
+      if (disp.apEl) steadyAp(disp);
       const w = el.getBoundingClientRect().width;
       el.style.fontSize = was;
       if (w > 0) emW = w / 200;
@@ -700,6 +719,17 @@
       dm = { wd: widest('r-wd'), md: widest('r-md'), yr: widest('r-yr'), ln: widest('r-ln'), ink: { wd: ink('r-wd'), md: ink('r-md'), yr: ink('r-yr'), ln: ink('r-ln') } };
     }
     return { tops, low, emW, vb, dm };
+  }
+  // The plain digital time's a.m. and p.m. take the box of the widest of the day's words while the teacher chooses the
+  // time, so the arrows never move. Words that differ by more than a hair (утра, вечера) take it all day, so the time
+  // keeps its size when the part of the day changes. English and Spanish keep their own width.
+  function steadyAp(disp) {
+    const a = disp.apEl, was = a.textContent, fs = parseFloat(getComputedStyle(a).fontSize) || 1;
+    a.style.minWidth = '0';
+    const ws = disp.apWords.map(w => { a.textContent = w; return a.getBoundingClientRect().width / fs; });
+    a.textContent = was; a.style.minWidth = '';
+    disp.el.style.setProperty('--apw', Math.max(2.6, Math.max(...ws) + .1).toFixed(2) + 'em');
+    a.classList.toggle('steady', Math.max(...ws) - Math.min(...ws) > .15);
   }
   // A box's top, moved below the Set badge or Now when one sits over it.
   const below = (r, m) => m.tops.reduce((y, c) => c[0] < r[0] + r[2] && c[2] > r[0] && c[1] < r[1] + r[3] && c[3] + 6 > y ? Math.max(y, c[3] + 6) : y, r[1]);
@@ -969,6 +999,7 @@
     if (m.low.length && o.Y) { drawDate(o); if (!clearOf(drawn(o, m), m.low)) o = settle(choose(W, H, m)); }
     root.classList.toggle('wide', showA && showD && W > H);   // (analog and digital side by side)
     place(ana, o.A); place(dig, o.D);
+    face.apW = 0; face.k.lab = null;   // (the Teaching face measures its a.m. or p.m. again: a new font, or shown again)
     if (o.A) { const s = o.d, A = o.A; Object.assign(face.svg.style, { width: s + 'px', height: s + 'px', left: (A[2] - s) / 2 + 'px', top: (A[3] - s) / 2 + 'px' }); }
     if (o.D) ['--pt', '--pr', '--pb', '--pl'].forEach((k, i) => readout.style.setProperty(k, o.pad[i].toFixed(1) + 'px'));
     if (o.Y) drawDate(o);
@@ -990,32 +1021,50 @@
   function fitWords() {
     const el = wordsEl, H = el.clientHeight, W = el.clientWidth;
     if (!H || !W) return;
-    el.style.fontSize = Math.max(10, H * .62) + 'px';
     const span = el.firstChild;
-    if (span && span.offsetWidth > W * .94) el.style.fontSize = Math.max(8, H * .62 * W * .94 / span.offsetWidth) + 'px';
+    if (span) Object.assign(span.style, { whiteSpace: '', display: '', maxWidth: '' });
+    el.style.lineHeight = el.style.alignItems = '';
+    el.style.fontSize = Math.max(10, H * .62) + 'px';
+    if (!span || span.offsetWidth <= W * .94) return;
+    const one = H * .62 * W * .94 / span.offsetWidth;
+    if (one >= 10) { el.style.fontSize = one + 'px'; return; }
+    // Under 10 px on one line (a long Russian or Ukrainian time in a small window): two balanced lines, if that's bigger.
+    Object.assign(span.style, { whiteSpace: 'normal', display: 'inline-block', maxWidth: W * .94 + 'px', textWrap: 'balance', textAlign: 'center' });
+    el.style.lineHeight = '1.05';
+    el.style.alignItems = 'safe center';   // (taller than its line, as beside the date: from its top, never above it)
+    let two = H * .84 / 2.1;
+    el.style.fontSize = two + 'px';
+    const lines = Math.round(span.offsetHeight / (two * 1.05));
+    if (lines > 2) two *= 2 / lines;
+    if (two > one) { el.style.fontSize = Math.max(8, two) + 'px'; return; }
+    Object.assign(span.style, { whiteSpace: '', display: '', maxWidth: '' }); el.style.lineHeight = el.style.alignItems = '';
+    el.style.fontSize = Math.max(8, one) + 'px';
   }
 
   // Today's date in the window's language: the stack's three lines and the line, its year muted. A screen reader hears
   // the line, once, in the language's own order. The ruler gets every weekday and month too, so the layout can make room
   // for the longest.
   const LINE = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' };
-  const fmt = (d, o) => d.toLocaleDateString(Board21.context ? Board21.context.locale : undefined, o);
+  const fmt = (d, o) => Board21.format.date(d, o), cap = s => Board21.format.capital(s);   // (the window's language)
   let dateYear = 0;
   function dateText(d) {
-    const wd = fmt(d, { weekday: 'long' }), md = fmt(d, { month: 'long', day: 'numeric' }), yr = fmt(d, { year: 'numeric' });
+    const wd = cap(fmt(d, { weekday: 'long' })), md = fmt(d, { month: 'long', day: 'numeric' }), yr = fmt(d, { year: 'numeric' });
     weekdayEl.textContent = wd; monthdayEl.textContent = md; yearEl.textContent = yr;
     lineEl.textContent = '';
-    for (const p of new Intl.DateTimeFormat(Board21.context ? Board21.context.locale : undefined, LINE).formatToParts(d)) {
-      if (p.type !== 'year') { lineEl.append(p.value); continue; }
-      const s = document.createElement('span');
-      s.className = 'yr'; s.textContent = p.value;
-      lineEl.append(s);
+    let ys = null;   // (the year's span: г. and р. after it are muted with it)
+    for (const [i, p] of new Intl.DateTimeFormat(Board21.locale, LINE).formatToParts(d).entries()) {
+      const v = (i ? p.value : cap(p.value)).replace(/ʼ/g, '’');   // (a capital first; Ukrainian’s apostrophe as the tables write it)
+      if (ys && p.type === 'literal' && /\p{L}/u.test(v)) { ys.textContent += v; continue; }
+      if (p.type !== 'year') { ys = null; lineEl.append(v); continue; }
+      ys = document.createElement('span');
+      ys.className = 'yr'; ys.textContent = v;
+      lineEl.append(ys);
     }
     saidEl.textContent = lineEl.textContent;
     ruler.textContent = '';
     const add = (c, t, k) => { const s = document.createElement('span'); s.className = c; s.textContent = t; if (k != null) s.dataset.k = k; ruler.append(s); };
     dateYear = d.getFullYear();
-    for (let i = 0; i < 7; i++) { const x = new Date(dateYear, 0, 1 + i); add('r-wd', fmt(x, { weekday: 'long' }), x.getDay()); }
+    for (let i = 0; i < 7; i++) { const x = new Date(dateYear, 0, 1 + i); add('r-wd', cap(fmt(x, { weekday: 'long' })), x.getDay()); }
     for (let i = 0; i < 12; i++) add('r-md', fmt(new Date(dateYear, i, 28), { month: 'long', day: 'numeric' }), i);
     add('r-md', md); add('r-yr', yr); add('r-ln', lineEl.textContent); add('r-ln ref', '');
     refKey = null;
@@ -1027,7 +1076,7 @@
     const wd = +top('r-wd').dataset.k, mo = +top('r-md').dataset.k;
     let day = 22;
     while (new Date(dateYear, mo, day).getDay() !== wd) day++;
-    $('.ref', ruler).textContent = fmt(new Date(dateYear, mo, day), LINE);
+    $('.ref', ruler).textContent = cap(fmt(new Date(dateYear, mo, day), LINE));
   }
 
   function fit() {
@@ -1274,7 +1323,7 @@
     const ask = asked();
     qEl.hidden = !ask;
     if (disp) disp.el.style.visibility = ask ? 'hidden' : '';
-    if (quizOn()) { readout.setAttribute('role', 'button'); readout.tabIndex = 0; readout.setAttribute('aria-label', revealed ? 'Hide the time' : 'Show the time'); }
+    if (quizOn()) { readout.setAttribute('role', 'button'); readout.tabIndex = 0; readout.setAttribute('aria-label', Board21.t(revealed ? 'quiz.hide' : 'quiz.show')); }
     else ['role', 'tabindex', 'aria-label'].forEach(a => readout.removeAttribute(a));
   }
   function render() {
@@ -1317,7 +1366,7 @@
         wordsEl.style.visibility = ask ? 'hidden' : '';
         wordsEl.innerHTML = '';
         const span = document.createElement('span');
-        span.textContent = inWords(hh, mm);
+        span.textContent = inWords(hh, mm, Board21.t);
         wordsEl.append(span);
         fitWords();
       }
@@ -1331,8 +1380,8 @@
     const label = `${h12(hh)}:${pad2(mm)} ${apOf(hh, true)}`, settable = setOn && showA;
     if (label + settable !== lastLabel) {
       lastLabel = label + settable;
-      if (settable) { face.svg.setAttribute('aria-valuenow', hh * 60 + mm); face.svg.setAttribute('aria-valuetext', label); face.svg.setAttribute('aria-label', 'Choose the time. Drag a hand or use the arrow keys.'); }
-      else face.svg.setAttribute('aria-label', 'Clock showing ' + label);
+      if (settable) { face.svg.setAttribute('aria-valuenow', hh * 60 + mm); face.svg.setAttribute('aria-valuetext', label); face.svg.setAttribute('aria-label', Board21.t('face.choose')); }
+      else face.svg.setAttribute('aria-label', Board21.t('face.showing', { time: label }));
     }
   }
   // While the hands are on their way somewhere, every frame; else four times a second.

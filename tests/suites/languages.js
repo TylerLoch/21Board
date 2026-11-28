@@ -23,6 +23,21 @@ module.exports = T => {
   const choose = async (p, ik, code) => { await openMenu(p, ik); await p.click('#menu [data-act="lang"]'); await p.waitForSelector('#menu-sub.open'); await p.click(`#menu-sub [data-id="${code}"]`); };
   const words = (p, ik) => inWin(p, ik, () => Board21.__words());
   const clean = w => !!w && !w.missing.length && !w.fallback.length;
+  // Setups a new window doesn't show: config and content as another tab sends them, at each content size. A config is
+  // merged over the window's saved one, so the last Clock turns off the look and Quiz the one before it turned on.
+  // at: the time of day it shows (hh, mm), fixed while it runs.
+  const SETUPS = {
+    stopwatch: [
+      { what: 'the Lap list with 101 laps, stopped', config: { hundredths: true, laps: true, list: true, hide: false, record: false, goal: 'short' },
+        data: { banked: 10100000, startedAt: null, laps: Array.from({ length: 101 }, (_, i) => (i + 1) * 100000) }, sizes: [[600, 380]] },
+      { what: 'a run that missed the record', config: { hundredths: true, laps: true, list: false, hide: false, record: true, goal: 'short' },
+        data: { banked: 48550, startedAt: null, laps: [], records: { short: 42100, long: null }, race: 'short' }, sizes: [[600, 380], [280, 200]] }],
+    clock: [
+      { what: 'Analog, Digital, and Date, the Teaching face, Time in words', config: { analog: true, digital: true, dateView: true, face: 'teaching', words: true }, sizes: [[600, 400]] },
+      { what: 'Digital, choosing the time', config: { analog: false, digital: true, dateView: false }, data: { set: { at: 1356 } }, sizes: [[440, 200]] },
+      { what: 'the LCD look and Quiz', config: { analog: true, digital: true, dateView: false, led: true, quiz: true }, sizes: [[300, 300]] },
+      { what: 'Digital and Date', config: { analog: false, digital: true, dateView: true, led: false, quiz: false }, sizes: [[300, 300]] }].map(s => Object.assign(s, { at: [22, 36] }))
+  };
   return [
   ['Languages: the Node check of every words table (tests/words.js)', async () => {
     const r = require('child_process').spawnSync(process.execPath, [path.join(TESTS_DIR, 'words.js')], { encoding: 'utf8', timeout: 60e3 });
@@ -307,6 +322,29 @@ module.exports = T => {
       await page.keyboard.press('Escape');
       const ru = await rows(ik);
       ok(val === 'Русский' && JSON.stringify(ru) === JSON.stringify(en), `${id} in Русский: its Language row says so, and its own menu rows stay English (${val}; ${JSON.stringify(ru)})`);
+      // Its SETUPS, in Русский and then in the pseudo language: nothing cut off, no word missing, and in the pseudo
+      // language no English left.
+      for (const lang of SETUPS[id] ? ['ru', 'qps'] : []) {
+        if (lang === 'qps') {
+          await B(ik => window.__board21.pseudo(ik, true), ik);
+          ok(await eventually(async () => frameName(page, ik) === `b21-board:${ik};qps`) && await up(page, ik), `${id}: the pseudo language again, for its setups (${frameName(page, ik)})`);
+        }
+        for (const s of SETUPS[id]) {
+          if (s.at) await page.clock.setFixedTime(new Date(2026, 10, 20, s.at[0], s.at[1]));
+          await B(async ([ik, s]) => {
+            const w = window.__board21.state.wins.get(ik), F = w.iframe.contentWindow.Board21, c = Object.assign({}, window.__board21.state.conf.get(ik) || {}, s.config), d = s.data || {};
+            await F.saveConfig(c); w.post('config', { config: c, reason: 'remote' });
+            await F.save(d); w.post('data', { data: d, reason: 'remote' });
+          }, [ik, s]);
+          for (const sz of s.sizes) {
+            await at(sz);
+            const a = await inWin(page, ik, () => ({ html: document.documentElement.lang, size: innerWidth + ' × ' + innerHeight, audit: Board21.__audit(), words: Board21.__words() }));
+            ok((lang === 'ru' || !a.audit.missed.length) && !a.audit.cut.length && clean(a.words),
+              `${id}, ${s.what}, at ${a.size} in ${lang === 'ru' ? 'Русский' : 'the pseudo language'}: ${lang === 'ru' ? '' : 'no English left, '}nothing cut off, and no word missing (${JSON.stringify(a)})`);
+          }
+          if (s.at) await page.clock.setSystemTime(new Date());
+        }
+      }
     }
     if (errors.length) ok(false, 'no page or console errors: ' + errors.join(' | '));
     await ctx.close();

@@ -181,7 +181,7 @@
   "ru": "сейчас",
   "uk": "зараз",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Weather \"Now\" column. uk \"зараз\", never \"сейчас\"."
+  "note": "Clock \"Now\" button and Weather \"Now\" column. uk \"зараз\", never \"сейчас\"."
  },
  {
   "en": "morning",
@@ -201,11 +201,11 @@
  },
  {
   "en": "a.m. / p.m.",
-  "es": "a. m.; p. m.",
-  "ru": "AM; PM",
-  "uk": "AM; PM",
-  "source": "CAL-ES p1 (https://ccsd21.org/wp-content/uploads/2026/04/2026-2027-Academic-Calendar-SPA-1.pdf); NL-2023-10-ES p6 (https://drive.google.com/file/d/1kF_RBmMaYG7osDDYSBVjl7au_G3iJ5em/view); CAL-RU p1 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-RUS.pdf); CAL-UK p1 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-UKR.pdf)",
-  "note": "Mexico uses the 12-hour clock with \"a. m./p. m.\" (NL: \"9:30 a. m. a 2:45 p. m.\"; CAL-ES p1 leaves \"9 a.m. to 3:30 p.m.\" in English). ru/uk have no AM/PM; their calendars use 24-hour time (\"c 0900 до 1530\", \"9:00 – 15:30\"). Open question for the Clock. An American classroom suggests a 12-hour face in every language, with \"AM/PM\" kept in Latin letters for ru/uk as CAL-RU p2 does."
+  "es": "a.m.; p.m.",
+  "ru": "ночи; утра; дня; вечера",
+  "uk": "ночі; ранку; дня; вечора",
+  "source": "CAL-ES p1 (https://ccsd21.org/wp-content/uploads/2026/04/2026-2027-Academic-Calendar-SPA-1.pdf); NL-2023-10-ES p6 (https://drive.google.com/file/d/1kF_RBmMaYG7osDDYSBVjl7au_G3iJ5em/view); CAL-RU p2 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-RUS.pdf)",
+  "note": "Spanish as Intl es-US and es-MX write it (\"2:50 p.m.\") and as CAL-ES p1 prints it (\"9 a.m. to 3:30 p.m.\"). With no space it never breaks across a line on the Clock's Teaching face. RAE and NL-2023-10-ES p6 space it, a. m. Russian and Ukrainian say the part of the day after a 12-hour time: ночи and ночі 0:00-3:59, утра and ранку 4:00-11:59, дня 12:00-17:59, вечера and вечора 18:00-23:59 (\"2:50 дня\", \"9:05 ранку\"). Only the Clock's LCD and LED lights keep AM and PM, in Latin letters, as CAL-RU p2 prints them."
  },
  {
   "en": "hour / hours",
@@ -229,7 +229,7 @@
   "ru": "секунда; секунды; секунд",
   "uk": "секунда; секунди; секунд",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Short: \"s\", \"с\", \"с\". Same four plural slots as minute."
+  "note": "Short: \"s\", \"с\", \"с\". Same four plural slots as minute. With hundredths, such as 3.45 or 1.00: segundos, секунды, секунди (the decimal form)."
  },
  {
   "en": "timer",
@@ -254,6 +254,86 @@
   "uk": "годинник",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
   "note": "ru \"часы\" is plural only. uk \"годинник\" (not \"часи\")."
+ },
+ {
+  "en": "time on a clock; how long",
+  "es": "la hora; el tiempo",
+  "ru": "время",
+  "uk": "час",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Show the time\": \"Mostrar la hora\", \"Показать время\", \"Показати час\". \"Choose the time\": \"Elige la hora\". How long is el tiempo: Stopwatch \"Tiempo oculto\". Russian and Ukrainian use one word for both."
+ },
+ {
+  "en": "hide (the time)",
+  "es": "ocultar",
+  "ru": "скрыть",
+  "uk": "сховати",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Clock Quiz \"Hide the time\": \"Ocultar la hora\", \"Скрыть время\", \"Сховати час\". Stopwatch \"Time hidden\": \"Tiempo oculto\", \"Время скрыто\", \"Час сховано\". One verb for hide in every widget."
+ },
+ {
+  "en": "noon; midnight",
+  "es": "mediodía; medianoche",
+  "ru": "полдень; полночь",
+  "uk": "полудень; північ",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Clock's Time in words, lowercase. uk північ also means north."
+ },
+ {
+  "en": "o'clock",
+  "es": "en punto",
+  "ru": "час; часа; часов",
+  "uk": "година",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"las diez en punto\", \"la una en punto\". Hours take the article: la una, las dos. ru 1:00 is \"час\", also in \"без пяти час\"; два, три, четыре часа; пять to одиннадцать часов. uk uses the feminine order word: \"перша година\", \"десята година\"."
+ },
+ {
+  "en": "quarter past; half past; quarter to",
+  "es": "y cuarto; y media; cuarto para",
+  "ru": "четверть; половина; без четверти",
+  "uk": "чверть на; пів на; за чверть",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Mexico says \"cuarto para las once\", not Spain's \"las once menos cuarto\". After the hour, ru and uk name the hour under way: 10:15 \"четверть одиннадцатого\", \"чверть на одинадцяту\"; 10:30 \"половина одиннадцатого\", \"пів на одинадцяту\"; 12:30 \"половина первого\". Before it: 9:45 \"без четверти десять\"; 10:45 \"за чверть одинадцята\"."
+ },
+ {
+  "en": "minutes past; minutes to",
+  "es": "y … minutos; … minutos para",
+  "ru": "… минут шестого; без … минут шесть",
+  "uk": "… хвилин на шосту; за … хвилин шоста",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Clock's Time in words. 5:17 \"las cinco y diecisiete minutos\", \"семнадцать минут шестого\", \"сімнадцять хвилин на шосту\". 5:34 \"veintiséis minutos para las seis\", \"без двадцати шести минут шесть\", \"за двадцять шість хвилин шоста\". 5:40 \"veinte para las seis\". ru takes the genitive after без: без одной минуты, без двух минут. uk takes the accusative after за: за одну хвилину."
+ },
+ {
+  "en": "clock hand",
+  "es": "manecilla",
+  "ru": "стрелка",
+  "uk": "стрілка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Arrastra una manecilla\". ru and uk also mean an arrow, so next to arrow keys say \"стрелку часов\", \"стрілку годинника\"."
+ },
+ {
+  "en": "arrow keys",
+  "es": "teclas de flecha",
+  "ru": "клавиши со стрелками",
+  "uk": "клавіші зі стрілками",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Clock \"Drag a hand or use the arrow keys\"."
+ },
+ {
+  "en": "hours up; hours down; minutes up; minutes down",
+  "es": "Adelantar la hora; Atrasar la hora; Adelantar los minutos; Atrasar los minutos",
+  "ru": "Час вперёд; Час назад; Минуты вперёд; Минуты назад",
+  "uk": "Година вперед; Година назад; Хвилини вперед; Хвилини назад",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The Clock's set-time arrows. es Adelantar and Atrasar, as for setting a clock. ru singular Час, since \"Часы\" reads as the clock."
+ },
+ {
+  "en": "Set (badge while choosing a time)",
+  "es": "Ajuste",
+  "ru": "Выбор",
+  "uk": "Вибір",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The Clock's badge while the teacher picks a time. es is the word clocks and appliances print for set mode. 8 letters at most."
  },
  {
   "en": "calendar",
@@ -421,7 +501,47 @@
   "ru": "круг",
   "uk": "коло",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Lap 3\": \"Vuelta 3\", \"Круг 3\", \"Коло 3\". \"Fastest lap\": \"Vuelta más rápida\", \"Самый быстрый круг\", \"Найшвидше коло\"."
+  "note": "\"Lap 3\": \"Vuelta 3\", \"Круг 3\", \"Коло 3\". \"Fastest lap\": \"Vuelta rápida\", \"Лучший круг\", \"Найшвидше коло\", the racing terms. Short tags: \"Rápida\", \"Лучший\", \"Найшвидше\". \"Vuelta más rápida\" (17) and \"Самый быстрый круг\" (18) are longer than the Lap list's tag allows (14), and the window would grow."
+ },
+ {
+  "en": "run (one try at the record)",
+  "es": "intento",
+  "ru": "попытка",
+  "uk": "спроба",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Stopwatch \"Next run\", \"This run\", \"New run\": \"Próximo intento\", \"Este intento\", \"Nuevo intento\"; \"Следующая попытка\", \"Эта попытка станет рекордом\", \"Новая попытка\"; \"Наступна спроба\", \"Ця спроба\", \"Нова спроба\". A try at the class's record, for any routine. Not a lap (vuelta, круг, коло) or a race (carrera, забег)."
+ },
+ {
+  "en": "faster; slower; longer (than the record)",
+  "es": "más rápido; más lento; más",
+  "ru": "быстрее; медленнее; дольше",
+  "uk": "швидше; повільніше; довше",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"1.25 segundos más rápido\". By how much, ru and uk take на and the accusative: на 1 секунду, на 2 секунды, на 5 секунд; на 1 секунду, на 2 секунди, на 5 секунд. With hundredths: на 1.25 секунды, на 1.25 секунди."
+ },
+ {
+  "en": "fell short (of the record)",
+  "es": "menos",
+  "ru": "не хватило",
+  "uk": "не вистачило",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"22 seconds short\": \"22 segundos menos\", \"не хватило 22 секунд\", \"не вистачило 22 секунд\". ru and uk take the genitive: не хватило 1 секунды, 2 секунд, 21 секунды; не вистачило 1 секунди, 2 секунд, 22 секунд."
+ },
+ {
+  "en": "a fraction of a second (under 1 second)",
+  "es": "menos de 1 segundo",
+  "ru": "доля секунды",
+  "uk": "частка секунди",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Under 1 second faster\": \"menos de 1 segundo más rápido\", \"на долю секунды быстрее\", \"на частку секунди швидше\". Short: \"faltó menos de 1 segundo\", \"не хватило доли секунды\", \"не вистачило частки секунди\". Never uk доля, which means fate."
+ },
+ {
+  "en": "let go (of a button)",
+  "es": "suelta",
+  "ru": "отпусти; отпустишь",
+  "uk": "відпусти; відпустиш",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Let go to stop\": \"Suelta para detener\", \"Отпустишь — и стоп\", \"Стоп, коли відпустиш\". Speaks to the one holding it (tú, ты, ти)."
  },
  {
   "en": "record; best time",
@@ -1397,7 +1517,7 @@
   "ru": "Показать",
   "uk": "Показати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The heading of an empty Picture or Video Player window names what to do, like a button: \"Mostrar una imagen\", \"Показать картинку\", \"Показати картинку\"; \"Mostrar un video\", \"Показать видео\", \"Показати відео\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases."
+  "note": "The heading of an empty Picture or Video Player window names what to do, like a button: \"Mostrar una imagen\", \"Показать картинку\", \"Показати картинку\"; \"Mostrar un video\", \"Показать видео\", \"Показати відео\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock Quiz: \"Mostrar la hora\", \"Показать время\", \"Показати час\"."
  },
  {
   "en": "picture",
