@@ -328,6 +328,38 @@
   "note": "Name Picker and Zones \"Start over\"."
  },
  {
+  "en": "tap",
+  "es": "tocar; Toca",
+  "ru": "нажать; Нажми; Нажмите",
+  "uk": "натиснути; Натисни; Натисніть",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "One student: \"Toca\", \"Нажми\", \"Натисни\". The teacher, or anyone at a mouse: \"Toca\", \"Нажмите\", \"Натисніть\". The whole class: \"Toquen\", \"Нажмите\", \"Натисніть\". Not Spain's \"Pulsa\". A title tooltip shows only with a mouse, so it takes the teacher form: \"Toca para lanzar\", \"Нажмите, чтобы бросить\", \"Натисніть, щоб кинути\". Notes too: \"Toca para editar\", \"Нажмите, чтобы изменить\", \"Натисніть, щоб змінити\". Phones say \"Коснитесь\" and \"Торкніться\"; children know \"нажми\" and \"натисни\" better."
+ },
+ {
+  "en": "edit",
+  "es": "editar",
+  "ru": "изменить",
+  "uk": "змінити",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Tap to edit\": \"Toca para editar\", \"Нажмите, чтобы изменить\", \"Натисніть, щоб змінити\". ru \"редактировать\" and uk \"редагувати\" are longer and bookish."
+ },
+ {
+  "en": "type (text)",
+  "es": "escribir; Escribe",
+  "ru": "написать; Напишите",
+  "uk": "написати; Напишіть",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Type a note…\": \"Escribe una nota…\", \"Напишите заметку…\", \"Напишіть нотатку…\". All three say write, as apps do. Not es \"teclear\". ru \"Введите\" is bookish."
+ },
+ {
+  "en": "clear (empty it)",
+  "es": "borrar; borrada",
+  "ru": "очистить; очищена",
+  "uk": "очистити; очищено",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Note cleared.\": \"Nota borrada.\", \"Заметка очищена.\", \"Нотатку очищено.\" Same verbs as the AC key: \"Borrar todo\", \"Очистить всё\", \"Очистити все\"."
+ },
+ {
   "en": "next",
   "es": "Siguiente",
   "ru": "Далее; следующий",
@@ -342,6 +374,14 @@
   "uk": "Назад; попередній",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
   "note": "\"Previous month\": \"Mes anterior\", \"Предыдущий месяц\", \"Попередній місяць\"."
+ },
+ {
+  "en": "month",
+  "es": "mes",
+  "ru": "месяц",
+  "uk": "місяць",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Previous month\" and \"Next month\": \"Mes anterior\", \"Mes siguiente\"; \"Предыдущий месяц\", \"Следующий месяц\"; \"Попередній місяць\", \"Наступний місяць\"."
  },
  {
   "en": "done; finished",
@@ -493,7 +533,7 @@
   "ru": "январь",
   "uk": "січень",
   "source": "CAL-ES p1 (https://ccsd21.org/wp-content/uploads/2026/04/2026-2027-Academic-Calendar-SPA-1.pdf); CAL-RU p1 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-RUS.pdf); CAL-UK p1 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-UKR.pdf)",
-  "note": "In a date: \"19 de enero\", \"19 января\", \"19 січня\". Month names are lowercase in all three except at the start of a header. Ukrainian names share nothing with Russian. CAL-RU p2 writes \"Август 19\" (English order); don't copy it. Intl gives ru \"январь 2027 г.\" and uk \"січень 2027 р.\"; capitalize the first letter for a header."
+  "note": "In a date: \"19 de enero\", \"19 января\", \"19 січня\". Month names are lowercase in all three except at the start of a header. Ukrainian names share nothing with Russian. CAL-RU p2 writes \"Август 19\" (English order); don't copy it. Intl gives ru \"январь 2027 г.\" and uk \"січень 2027 р.\"; capitalize the first letter for a header. Calendar titles leave out \"г.\", \"р.\", and Spanish \"de\", like the district calendars: \"Septiembre 2026\", \"Сентябрь 2026\", \"Вересень 2026\"."
  },
  {
   "en": "February",
@@ -678,6 +718,14 @@
   "uk": "письмо",
   "source": "ADM4-ES p14 (https://amplify.com/wp-content/uploads/2025/09/ADM-4-4-caregiver-unit-overview-1E-ES.pdf)",
   "note": "ru/uk \"письмо\" also means a letter."
+ },
+ {
+  "en": "note (written)",
+  "es": "nota",
+  "ru": "заметка",
+  "uk": "нотатка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The Notes widget, as in the phone apps \"Notas\", \"Заметки\", \"Нотатки\". ru and uk \"записка\" is a note left for someone."
  },
  {
   "en": "math",
@@ -1256,6 +1304,22 @@
   "note": "es \"Tirar\" is also common; \"Lanzar\" avoids the \"throw away\" sense. uk \"Кинути\", not \"Бросити\"."
  },
  {
+  "en": "rolled (what the dice show)",
+  "es": "salió; salieron",
+  "ru": "выпало",
+  "uk": "випало",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Said after a roll: \"Salió 4\", \"Salieron 3, 5. Suma: 8\"; \"Выпало: 3, 5. Сумма: 8\"; \"Випало: 3, 5. Сума: 8\". es: the verb agrees with the number of dice, with no article, so it also works for a list. ru and uk: no gender, and no noun after the number."
+ },
+ {
+  "en": "rolling (a die in the air)",
+  "es": "rodando",
+  "ru": "катится",
+  "uk": "котиться",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Screen reader name of a die before it lands."
+ },
+ {
   "en": "total (dice sum)",
   "es": "Suma; total",
   "ru": "Сумма",
@@ -1326,6 +1390,150 @@
   "uk": "Стоп / Повільно / Іди",
   "source": "COBB-ES p2 (https://media.cobbk12.org/media/WWWCobb/medialib/zonesofregulation_parentresource_english-spanish_spanishrevised.1a4a16134473.pdf)",
   "note": "Mexican stop signs say \"ALTO\" (COBB-ES p2 \"ALTO/PARE\", \"LENTO\"). The children's game is \"Luz roja, luz verde\". \"Вперёд\"/\"Вперед\" also work for go."
+ },
+ {
+  "en": "show (button or heading)",
+  "es": "Mostrar",
+  "ru": "Показать",
+  "uk": "Показати",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The heading of an empty Picture or Video Player window names what to do, like a button: \"Mostrar una imagen\", \"Показать картинку\", \"Показати картинку\"; \"Mostrar un video\", \"Показать видео\", \"Показати відео\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases."
+ },
+ {
+  "en": "picture",
+  "es": "imagen",
+  "ru": "картинка",
+  "uk": "картинка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The everyday word a child reads aloud, as in picture-in-picture: \"Imagen dentro de imagen\", \"Картинка в картинке\", \"Картинка в картинці\". ru \"изображение\" and uk \"зображення\" are correct but formal. A pasted picture's screen reader name: \"Imagen\", \"Картинка\", \"Картинка\". \"That picture is too large\": \"Esa imagen es demasiado grande\", \"Эта картинка слишком большая\", \"Ця картинка завелика\"."
+ },
+ {
+  "en": "photo",
+  "es": "foto",
+  "ru": "фото",
+  "uk": "фото",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "es \"foto\" is feminine: \"una foto HEIC… guárdala\". ru and uk \"фото\" is neuter and never declines: \"фото HEIC… сохраните его\", \"фото HEIC… збережіть його\"."
+ },
+ {
+  "en": "file",
+  "es": "archivo",
+  "ru": "файл",
+  "uk": "файл",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "es \"archivo\", not Spain's \"fichero\". \"That file is over 25 MB\": \"Ese archivo pesa más de 25 MB\", \"Этот файл больше 25 МБ\", \"Цей файл більший за 25 МБ\". \"Choose a smaller one\": \"Elige uno más pequeño\", \"Выберите поменьше\", \"Виберіть менший\"."
+ },
+ {
+  "en": "open (button); opening",
+  "es": "Abrir…; Abriendo…",
+  "ru": "Открыть…; Открывается…",
+  "uk": "Відкрити…; Відкривається…",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Keep the \"…\" when a file chooser opens. The status while a file opens has no \"you\": es the gerund, ru and uk the reflexive verb."
+ },
+ {
+  "en": "paste (button)",
+  "es": "Pegar",
+  "ru": "Вставить",
+  "uk": "Вставити",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "To the teacher: \"Pega un enlace\", \"Вставьте ссылку\", \"Вставте посилання\". Copy: \"Copiar\", \"Скопировать\", \"Скопіювати\"; \"Copy one first\": \"Primero copia una\", \"Сначала скопируйте картинку\", \"Спочатку скопіюйте її\". uk names the action \"вставлення\": \"Вставлення заблоковано\", \"для вставлення\". uk \"вставка\" means a piece put in. ru says \"Вставка заблокирована\"."
+ },
+ {
+  "en": "clipboard",
+  "es": "portapapeles",
+  "ru": "буфер обмена",
+  "uk": "буфер обміну",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Chrome's own names for the site permission: \"Permite que 21Board use el portapapeles\", \"Разрешите 21Board доступ к буферу обмена\", \"Дозвольте 21Board доступ до буфера обміну\"."
+ },
+ {
+  "en": "choose (a file)",
+  "es": "Elegir; Elige",
+  "ru": "Выбрать; Выберите",
+  "uk": "Вибрати; Виберіть",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "To the teacher: \"Elige…\", \"Выберите…\", \"Виберіть…\". uk \"Оберіть\" is also right, but every widget uses \"Виберіть\"."
+ },
+ {
+  "en": "try another",
+  "es": "Prueba con otra; Prueba con otro",
+  "ru": "Попробуйте другую; Попробуйте другой",
+  "uk": "Спробуйте іншу; Спробуйте інший",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Agrees with the noun it stands for: \"No se pudo abrir esa imagen. Prueba con otra.\", \"Не удалось открыть эту картинку. Попробуйте другую.\", \"Не вдалося відкрити цю картинку. Спробуйте іншу.\""
+ },
+ {
+  "en": "MB (megabytes)",
+  "es": "MB",
+  "ru": "МБ",
+  "uk": "МБ",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Cyrillic in ru and uk, with English digits: \"25 МБ\". es says what a file weighs: \"pesa más de 5 MB\". ru compares with the genitive: \"больше 5 МБ\". uk compares with \"за\": \"більший за 5 МБ\"."
+ },
+ {
+  "en": "can’t; couldn’t (a message)",
+  "es": "No se puede; No se pudo",
+  "ru": "Не удаётся; Не удалось",
+  "uk": "Не вдається; Не вдалося",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "How an error message opens, as Chrome and the OS say it: \"No se puede mostrar ese archivo\", \"Не удаётся показать этот файл\", \"Не вдається показати цей файл\"; \"No se pudo abrir esa imagen\", \"Не удалось открыть эту картинку\", \"Не вдалося відкрити цю картинку\". ru \"Не получается\" and \"Не получилось\" are spoken. Weather and later widgets reuse it."
+ },
+ {
+  "en": "video",
+  "es": "video",
+  "ru": "видео",
+  "uk": "відео",
+  "source": "NL-2023-10-ES p4 (https://drive.google.com/file/d/1kF_RBmMaYG7osDDYSBVjl7au_G3iJ5em/view); NL-2023-10-RU p4 (https://drive.google.com/file/d/1UA0htY37lz7dwua55YO33E-od4WvlykI/view); NL-2023-10-UK p4 (https://drive.google.com/file/d/16jX2LXH6mrKVl5c2JmJ44TH_0A0i4r1i/view)",
+  "note": "Mexico and the US write \"video\" with no accent. Spain writes \"vídeo\". The district writes \"video\" far more often. ru and uk never decline it: \"это видео\", \"одне відео\". \"Show a video\": \"Mostrar un video\", \"Показать видео\", \"Показати відео\"."
+ },
+ {
+  "en": "link",
+  "es": "enlace",
+  "ru": "ссылка",
+  "uk": "посилання",
+  "source": "NL-2023-10-ES p6 (https://drive.google.com/file/d/1kF_RBmMaYG7osDDYSBVjl7au_G3iJ5em/view); NL-2023-10-RU p6 (https://drive.google.com/file/d/1UA0htY37lz7dwua55YO33E-od4WvlykI/view); NL-2023-10-UK p6 (https://drive.google.com/file/d/16jX2LXH6mrKVl5c2JmJ44TH_0A0i4r1i/view)",
+  "note": "District: \"haga clic en los enlaces\", \"нажмите на ссылку\", \"натисніть на посилання\". Write \"enlace\", not \"liga\", which Mexicans say aloud, or Google's \"vínculo\". \"Video link\": \"Enlace de video\", \"Ссылка на видео\", \"Посилання на відео\". To the teacher: \"Pega un enlace de video\", \"Вставьте ссылку\", \"Вставте посилання\". A link from a site: \"ссылка с YouTube\", \"посилання з YouTube\". uk \"посилання\" is neuter and never declines: \"Потрібне посилання\". Brands never decline."
+ },
+ {
+  "en": "offline; no Internet",
+  "es": "No hay internet",
+  "ru": "Нет интернета",
+  "uk": "Немає інтернету",
+  "source": "HB-ES p7 (https://ccsd21.org/wp-content/uploads/2017/04/1617ParentStudentHandbookSpanish.pdf); HB-RU p4 (https://ccsd21.org/wp-content/uploads/2017/04/1617ParentStudentHandbookRussian.pdf)",
+  "note": "Said with no \"you\", so it fits one student, the class, or the teacher. \"…when you’re online\": \"cuando haya internet\", \"когда появится интернет\", \"коли з’явиться інтернет\". Lowercase \"internet\" in all three, as HB-ES p7 \"del internet\" and HB-RU p4. Weather reuses it in Phase 4b."
+ },
+ {
+  "en": "folder",
+  "es": "carpeta",
+  "ru": "папка",
+  "uk": "папка",
+  "source": "HB-RU p34 (https://ccsd21.org/wp-content/uploads/2017/04/1617ParentStudentHandbookRussian.pdf)",
+  "note": "A Google Drive folder. \"That’s a folder. Paste a link to one video.\": \"Es una carpeta. Pega el enlace de un solo video.\", \"Это папка. Вставьте ссылку на одно видео.\", \"Це папка. Вставте посилання на одне відео.\""
+ },
+ {
+  "en": "document; spreadsheet; presentation",
+  "es": "documento; hoja de cálculo; presentación",
+  "ru": "документ; таблица; презентация",
+  "uk": "документ; таблиця; презентація",
+  "source": "HB-ES p10 (https://ccsd21.org/wp-content/uploads/2017/04/1617ParentStudentHandbookSpanish.pdf); NL-2023-10-RU p7 (https://drive.google.com/file/d/1UA0htY37lz7dwua55YO33E-od4WvlykI/view); NL-2023-10-UK p7 (https://drive.google.com/file/d/16jX2LXH6mrKVl5c2JmJ44TH_0A0i4r1i/view)",
+  "note": "Google's own names for Docs, Sheets, and Slides in each language: Documentos, Hojas de cálculo, Presentaciones; Документы, Таблицы, Презентации; Документи, Таблиці, Презентації."
+ },
+ {
+  "en": "list of videos; playlist",
+  "es": "lista de videos",
+  "ru": "список видео",
+  "uk": "список відео",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A YouTube playlist or channel, a Vimeo showcase. Plain words, not \"lista de reproducción\" or \"плейлист\"."
+ },
+ {
+  "en": "video player",
+  "es": "reproductor de video",
+  "ru": "видеоплеер",
+  "uk": "відеоплеєр",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A screen reader name. ru and uk write it as one word, uk with є. The brand comes after it and never declines: \"Reproductor de video de YouTube\", \"Видеоплеер YouTube\", \"Відеоплеєр YouTube\"."
  },
  {
   "en": "plus; add",

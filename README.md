@@ -93,7 +93,7 @@ widget.
 | **Resize** | Tap a window to select it, then drag the handles at its corners and the middle of each side. Edges snap to line up with nearby windows and to match their width or height. Some widgets keep a fixed shape. |
 | **Select a window** | Tap anywhere on it. It comes forward and gets an outline in the accent color, a stronger title bar tint, and resize handles. Tap the empty board to deselect. |
 | **Window menu** | Tap the widget's name ⌄ in the title bar for its own options, **Zoom to fill**, **Language** where the widget has it, **Reset…**, and **Close**. 21Sketch, 21Timer, and 21DocCam swap **Reset…** for **Refresh** and **Open in new tab**. Double-tap the title bar to fill the board or restore the window. A tap that slides a little still counts as a tap. On a keyboard, Enter on the window's name opens the menu, the arrow keys move, Enter chooses, and Escape closes. |
-| **Languages** | The Timer and Traffic Light come in English, Spanish, Russian, and Ukrainian. Tap the window's name ⌄, then **Language**, and pick one. Only that window changes. **Settings → Classroom → Default widget language** sets the language new windows start in. Title bars and menus stay English. A window that switches starts again and keeps what it saved. Nothing goes online to translate. |
+| **Languages** | The Timer, Calendar, Notes, Picture, Video Player, Dice, and Traffic Light come in English, Spanish, Russian, and Ukrainian. Tap the window's name ⌄, then **Language**, and pick one. Only that window changes. **Settings → Classroom → Default widget language** sets the language new windows start in. Title bars and menus stay English. A window that switches starts again and keeps what it saved. Nothing goes online to translate. |
 | **Close a window** | Its content is kept. Open the widget again to pick up where you left off. Several of one widget come back in order: 1, 2, 3. |
 | **Export** | *Full backup* saves everything, closed windows too. *Blank template* saves the layout and widget settings with no content, so it's safe to share with colleagues. With several pages, choose *All pages*, *This page*, or *This page as a blank template*. You get a `.21board` file. In Chrome and Edge on computers and Chromebooks, you choose where it goes, such as Google Drive. *Back up now* in Settings and the backup reminders always save every page. |
 | **Import** | Pick a `.21board` file, or drop it on the board. The suggested choice is *Open as a new page*. The others are *Replace this page* and *Add to this page*. For a file of several pages, choose *Add these pages* or *Replace all pages*, which has Undo. *Replace this page* keeps the page itself and takes the file's theme, accent color, and default widget language, and says so when they differ. With Board Sync, the new windows, content, theme, accent color, and default widget language reach your other devices too. Its Undo puts back the page, theme, accent color, and default widget language it replaced. The other choices leave the theme, accent color, and default widget language alone. A Board Sync device file opens as a backup of every page. |
@@ -832,7 +832,8 @@ while it waits. It needs the GitHub CLI, `gh`. Add `--save-timings` to save how 
 
 `node tests/words.js` checks every words table and the SDK's words engine in Node, in about a second. It runs as a
 suite too. `node tools/words.js` runs just the table check. The *Languages* suites also switch windows' languages on
-the board, and open each converted widget in the pseudo language to find English left over or words cut off.
+the board, and open each converted widget in the pseudo language and in Russian, to find English left over or
+words cut off.
 
 The tests check that the release stamp matches the files, with `node tools/release.js --check`. If that fails, run
 `node tools/release.js`. The *Updating* suites serve one release, then a changed one. They check the prompt,
@@ -855,7 +856,7 @@ Firefox. Full screen is hidden where the browser doesn't support it.
   about 60 KB.
 - `widgets/notes/fonts/Excalifont-Regular.woff2`: *Excalifont* by Excalidraw (based on Virgil by Ellinor
   Rapp), used unmodified under the SIL Open Font License 1.1 (`widgets/notes/fonts/Excalifont-OFL.txt`),
-  for the Notes Whiteboard theme.
+  for the Notes Whiteboard theme, and for Russian and Ukrainian letters in the Chalkboard theme.
 - `fonts/Inter-21Board.woff2`: *Inter* 4.001 by Rasmus Andersson and the Inter Project Authors, under the SIL Open
   Font License 1.1 (`fonts/Inter-OFL.txt`). It's the font of 21Board and every widget. `tools/build-inter.py` makes it
   from the original in the google/fonts repository: opsz pinned at 14, the weight axis kept with its regular a little

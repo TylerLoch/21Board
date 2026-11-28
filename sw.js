@@ -11,19 +11,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.11.28-2';
+const VERSION = '2026.11.28-3';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '326e9538';
+const BUILD = '9c1b1daf';
 const FILES = {
-  './': '8864446035b4f508',
-  'index.html': '8864446035b4f508',
-  'board.js': 'c37602d659ca6d53',
-  'sdk/board21.js': '05b38da7174470d4',
+  './': 'c62afdaa5b8708e7',
+  'index.html': 'c62afdaa5b8708e7',
+  'board.js': '987bf42c903f7816',
+  'sdk/board21.js': '407c0b4f2f2aee05',
   'sdk/board21-dev.js': '8a581bec97559eaf',
   'sdk/dev/board-shell.js': 'b38759afe3f25c75',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'd1db251f37b61c98',
+  'widgets/registry.js': 'b2f897cdd9b2177e',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -37,9 +37,11 @@ const FILES = {
   'widgets/timer/words.js': '16517f04ba8ae70f',
   'widgets/stopwatch/index.html': '858ae65e29d5dbc4',
   'widgets/task-timer/index.html': '9397776c2b9013d2',
-  'widgets/calendar/index.html': 'ba81d5cd6e7732a7',
+  'widgets/calendar/index.html': '63282c5c81c6ac93',
+  'widgets/calendar/words.js': 'e108539c8e753e9f',
   'widgets/clock/index.html': 'd3940acf5a020228',
-  'widgets/notes/index.html': '880c847110718dcb',
+  'widgets/notes/index.html': '8e0c6ff8fecc9255',
+  'widgets/notes/words.js': '9c9ba72be2083e8f',
   'widgets/notes/fonts/CrayonLibre-21Board.woff2': '7456bd198b414e6c',
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
@@ -59,12 +61,15 @@ const FILES = {
   'widgets/name-picker/style-bracket.js': 'e899f84d5cd09161',
   'widgets/first-then-board/index.html': '11f3ef0c0101a9f5',
   'widgets/zones-check-in/index.html': '2e34ece05f5db0ce',
-  'widgets/dice/index.html': '7e6e22547b32875e',
+  'widgets/dice/index.html': '9683c85b2ed4ca37',
+  'widgets/dice/words.js': '6943019d7028e8fa',
   'widgets/traffic-light/index.html': 'aef3d9ed351ee704',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
-  'widgets/youtube-player/index.html': 'b3b154e3b972e3b2',
-  'widgets/youtube-player/video-links.js': '85e2d36eb6f5b8b4',
-  'widgets/image/index.html': 'af8342c7d8c343fa',
+  'widgets/youtube-player/index.html': '9171ea0e7ae69822',
+  'widgets/youtube-player/video-links.js': 'ecbaaaedf678b5ce',
+  'widgets/youtube-player/words.js': '365ff08430efeaf4',
+  'widgets/image/index.html': '09c3cab749591419',
+  'widgets/image/words.js': 'a1ec67b2f97a73f9',
   'widgets/calculator/index.html': 'f3b2a583ff627035',
   'widgets/calculator/calc-engine.js': 'bef93f908446ec8e',
   'widgets/calculator/fonts/InterItalic-21Board.woff2': '2fc235d6bccb7e40',

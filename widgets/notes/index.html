@@ -28,7 +28,7 @@
   textarea.layer { width: 100%; height: 100%; resize: none; border: 0; outline: none; background: transparent; overflow: auto; }
   textarea.layer::placeholder { color: inherit; opacity: .45; }
   #view { overflow: auto; cursor: text; outline: none; }
-  #view .placeholder { opacity: .45; }
+  #view .placeholder { opacity: .45; white-space: normal; }   /* (no space hangs past the edge where it wraps) */
   #view a { color: var(--link, #1d4ed8); text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .12em; cursor: pointer; }
   body:not(.editing) #t { visibility: hidden; }
   body.editing #view { display: none; }
@@ -53,14 +53,14 @@
       radial-gradient(ellipse 45% 25% at 22% 28%, rgba(110, 120, 135, .05), transparent 70%);
   }
   body.whiteboard .layer { line-height: 1.38; text-shadow: 0 0 .6px currentColor; }
-  /* "Note cleared. Undo", shown for a while after Clear note. */
+  /* "Note cleared. Undo", shown for a while after Clear note. Where the two don't fit side by side, Undo goes under the words. */
   #undo {
-    position: absolute; left: 50%; bottom: var(--pad); transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
-    max-width: calc(100% - 16px); box-sizing: border-box; padding: 6px 6px 6px 16px; border-radius: 999px; white-space: nowrap;
+    position: absolute; left: 50%; bottom: var(--pad); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px;
+    width: max-content; max-width: calc(100% - 16px); box-sizing: border-box; padding: 6px 6px 6px 16px; border-radius: 24px; white-space: nowrap;
     background: #1f2937; color: #fff; font: 500 clamp(13px, 4.5vmin, 17px) var(--b21-font); box-shadow: 0 2px 10px rgba(0, 0, 0, .3);
   }
   #undo[hidden] { display: none; }
-  #undo span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* (in a very small note the words give way to the button) */
+  #undo span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #undo button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; min-height: 36px; padding: 0 16px; background: #fff; color: #1f2937; cursor: pointer; }
 </style>
 </head>
@@ -78,8 +78,9 @@
   //   fit: true  = text is as large as possible while all of it fits in the window (default)
   //   fit: false = fixed size px (set with Larger/Smaller text)
   //   (older notes saved { color, size }, or color 'chalkboard' / 'whiteboard' for those themes)
-  // The bundled fonts (see @font-face), then look-alikes that come with devices, just in case.
-  const CHALK_FONT = '"Crayon Libre", "Chalkboard SE", Chalkboard, "Comic Sans MS", "Comic Neue", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  // The bundled fonts (see @font-face), then look-alikes that come with devices, just in case. Crayon Libre has no
+  // Cyrillic letters, so Russian and Ukrainian in chalk come out in Excalifont, which is bundled too.
+  const CHALK_FONT = '"Crayon Libre", "Excalifont", "Chalkboard SE", Chalkboard, "Comic Sans MS", "Comic Neue", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   const MARKER_FONT = '"Excalifont", "Segoe Print", "Comic Sans MS", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   // Sticky note paper: [paper, text, link] for the light and dark board themes. Each color's name is in words.js (color.*).
   const PAPERS = {

@@ -20,6 +20,7 @@
   /* Empty: a title and two buttons. (In a small window the title gives way.) */
   #ask { box-sizing: border-box; height: 100%; display: flex; padding: clamp(8px, 5vmin, 32px); overflow: auto; }
   #ask .box { margin: auto; max-width: 24em; display: flex; flex-direction: column; align-items: center; gap: .7em; text-align: center; }
+  #ask.tight h1 { display: none; }   /* (a message with no room: the heading gives way to it, fitAsk) */
   body.busy #ask .box { visibility: hidden; }   /* (a picture being opened: no buttons flashing first, and after a moment, Opening…) */
   #wait { position: fixed; inset: 0; margin: 0; padding: 8px; display: flex; align-items: center; justify-content: center; text-align: center; opacity: .75; }
   #wait:empty { display: none; }
@@ -318,7 +319,10 @@
   function save() { Board21.save(picture ? Object.assign({}, picture) : { src: null }).catch(() => {}); }   // (not stored yet: the board keeps it and tries again)
 
   // ---- what the window shows
-  function say(text) { err.textContent = text; err.hidden = !text; }
+  function say(text) { err.textContent = text; err.hidden = !text; fitAsk(); }
+  // A message that doesn't fit with the heading over it: the heading gives way (a small window, in a longer language).
+  function fitAsk() { ask.classList.remove('tight'); if (!err.hidden && ask.scrollHeight > ask.clientHeight) ask.classList.add('tight'); }
+  addEventListener('resize', fitAsk);
   // A message, by its key: in the window, in its language; or with a picture showing, a toast, on the board, in English.
   function tell(key) { if (picture) Board21.toast(Board21.ui(key)); else say(Board21.t(key)); }
   const altOf = name => String(name || '').replace(/\.[a-z0-9]{1,5}$/i, '').trim() || Board21.t('img.alt');
