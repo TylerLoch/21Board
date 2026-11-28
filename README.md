@@ -375,9 +375,9 @@ of your devices show up on the others, usually within a minute."
   here while unlinked join the board, a theme, accent color, or default widget language too. If another device chose one since,
   the later choice wins. Nothing is deleted anywhere because of how this device looked while it wasn't syncing.
 - **Google Drive still bringing the folder or its files:** it links anyway. Nothing is merged or written until the
-  files can be read, up to 10 minutes, so a slow Drive can never combine two boards. A theme, accent color, or text
-  style chosen here meanwhile is replaced by the board's when it arrives, as on any device that hasn't synced with
-  the folder yet. Choose it again once the board is here.
+  files can be read, up to 10 minutes, so a slow Drive can never combine two boards. A theme, accent color, or
+  default widget language chosen here meanwhile is replaced by the board's when it arrives, as on any device that
+  hasn't synced with the folder yet. Choose it again once the board is here.
 
 **Then it just syncs.** This device writes its file a few seconds after you change something, at most every 20
 seconds while changes keep coming, and at once when 21Board is hidden or the lid closes. While 21Board is in front,
