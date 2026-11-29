@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.11.29-2';
-  const BOARD_BUILD = 'ac1d7601';
+  const BOARD_VERSION = '2026.11.29-3';
+  const BOARD_BUILD = 'd9f8eed9';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -255,7 +255,6 @@
     waffle: '<rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/>',
     export: '<path d="M6 3h10l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v4.5h7V3"/><path d="M7 21v-6.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1V21"/>', // floppy disk: Save (also Settings > Back up now)
     import: '<path d="M3 18V7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v1.5"/><path d="M3 18a2 2 0 0 0 2 2h12.5a2 2 0 0 0 1.9-1.4L22 11H7.6a2 2 0 0 0-1.9 1.4z"/>', // open folder: Open
-    paste: '<path d="M9 4.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2h-2"/><rect x="9" y="2.5" width="6" height="4" rx="1.2"/>', // clipboard: Paste
     lock: '<rect x="5" y="10.5" width="14" height="10.5" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',   // a padlock: Lock (section 12b)
     gear: '<path d="M19.23 9.66L19.41 10.30L21.92 10.75L21.92 13.25L19.41 13.70L18.77 15.46L18.44 16.04L19.90 18.13L18.13 19.90L16.04 18.44L14.34 19.23L13.70 19.41L13.25 21.92L10.75 21.92L10.30 19.41L8.54 18.77L7.96 18.44L5.87 19.90L4.10 18.13L5.56 16.04L4.77 14.34L4.59 13.70L2.08 13.25L2.08 10.75L4.59 10.30L5.23 8.54L5.56 7.96L4.10 5.87L5.87 4.10L7.96 5.56L9.66 4.77L10.30 4.59L10.75 2.08L13.25 2.08L13.70 4.59L15.46 5.23L16.04 5.56L18.13 4.10L19.90 5.87L18.44 7.96Z"/><circle cx="12" cy="12" r="3.2"/>',
     fullscreen: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
@@ -1576,6 +1575,9 @@
     return l && typeof l.w === 'number' && typeof l.h === 'number' && l.w >= 200 && l.h >= 150 && l.w < 20000 && l.h < 20000 ? { w: Math.round(l.w), h: Math.round(l.h) } : null;
   }
 
+  // Menus and the rest drawn at the board's size sc, as they fit this screen.
+  const uiAt = sc => Math.max(0.4, Math.min(sc, (window.innerWidth || Zoom.vw) / UI_FIT_W, (window.innerHeight || Zoom.vh) / UI_FIT_H));
+
   function updateZoom() {
     const d = desk();
     Zoom.vw = d.clientWidth || window.innerWidth;
@@ -1588,7 +1590,7 @@
       Zoom.ox = (Zoom.vw - L.w * Zoom.s) / 2; // center left/right; keep the top aligned
       Zoom.oy = 0;
     }
-    Zoom.ui = Math.max(0.4, Math.min(sc, (window.innerWidth || Zoom.vw) / UI_FIT_W, (window.innerHeight || Zoom.vh) / UI_FIT_H));
+    Zoom.ui = uiAt(sc);
     document.documentElement.style.setProperty('--ui', String(Zoom.ui));
     // Resize handles and the focus ring stay at the board's scale even when the board is drawn
     // smaller (CSS uses --zi), so they stay touchable on a small screen.
@@ -3338,7 +3340,6 @@
       // (A control the page doesn't have, from another build: nothing to draw.)
       const set = (ctl, icon, label) => { const b = $(`[data-ctl="${ctl}"]`, this.el); if (!b) return {}; b.innerHTML = svg(icon); b.title = label; b.setAttribute('aria-label', label); return b; };
       Pages.renderControls(this.el);
-      set('paste', 'paste', 'Paste').hidden = !!LAB || !Pictures.canRead();   // (section 15c; the widget dev window has no Picture or Video Player)
       set('export', 'export', 'Export board');
       set('import', 'import', 'Import board');
       set('quit', 'quit', 'Quit 21Board').hidden = !KIOSK;
@@ -3362,7 +3363,6 @@
     control(ctl) {
       const side = this.side || 'left';
       switch (ctl) {
-        case 'paste': Pictures.fromClipboard(); break;
         case 'export': this.close(); exportFlow(); break;
         case 'quit': this.close(); quitApp(); break;
         case 'import': this.close(); $('#import-input').click(); break;
@@ -4254,7 +4254,8 @@
   //   and Open in new tab), nothing that fills, resets, goes back or closes. A widget's own calls to close, fill or
   //   restore its window are refused, as other window calls it can't make are (setSize and setMinSize still work).
   // - a tap on ▦, a refused move, Paste and a file dropped say "The board is locked." (refuse: at most every 5
-  //   seconds, whatever said it). Only the Lock dialog, the padlock itself, and a window's menu say how to unlock.
+  //   seconds, whatever said it). Only the Lock dialog, the notice after it, the padlock itself, and a window's menu
+  //   say how to unlock.
   // - messages show without their buttons (Update, Later, Back up, Board history, Undo: toast), and one already
   //   showing loses them. Board Sync's merges still apply: Lock stops hands on this screen, not the teacher's own
   //   changes from another device.
@@ -4266,7 +4267,12 @@
   // To unlock: hold 🔒 in a top corner (a padlock above each ▦: place) for 2 seconds while a ring fills (let go
   // sooner: "Hold to unlock" beside it; slide off: nothing). A click with no press (the keyboard, a screen reader,
   // Switch Access) asks first.
+  // Right after a Lock choice, a notice in the middle of the screen says how to unlock, with Cancel, which unlocks
+  // (LockNotice). While it shows, what the lock refuses is refused without a word. Only in the tab that chose; never
+  // saved.
   const LOCK_HOLD_MS = 2000;
+  const LOCK_NOTICE_MS = 3000;        // how long the notice after a Lock choice shows
+  const LOCK_NOTICE_WAIT_MS = 30000;  // how long at most its countdown waits for the keyboard (a Lock chosen with it)
   const LOCK_ICON = svg('lock');
   // 🔒 in a sentence: the padlock's own picture.
   const LOCK_KEY = `<svg class="lock-key" viewBox="0 0 24 24" role="img" aria-label="the padlock">${ICONS.lock}</svg>`;
@@ -4289,12 +4295,14 @@
     // A tap or a try that the lock refuses (true), and said, at most every 5 seconds.
     refuse() {
       if (!this.on()) return false;
+      if (LockNotice.open) return true;   // (while the notice shows: not a word, and the 5 seconds don't start)
       if (Date.now() - this.toldAt > 5000) { this.toldAt = Date.now(); toast('The board is locked.'); }
       return true;
     },
     // At the end of a window's menu, in place of Zoom to fill, Reset… and Close.
     menuNote() { return `<div class="lock-note" role="note">${LOCK_ICON}<span>The board is locked. Hold the padlock to unlock.</span></div>`; },
-    // The Widget Picker's Lock: how, with how to unlock. The keyboard then goes to a padlock: ▦ won't open.
+    // The Widget Picker's Lock: how, with how to unlock. Then the notice, and the keyboard goes to a padlock once it
+    // closes: ▦ won't open. (A page from an earlier build has no styles for the notice: "Locked.", and a padlock at once.)
     async ask(side) {
       if (LAB) return;
       const c = S.settings.pickerCorners, where = c === 'left' ? 'the top left corner' : c === 'right' ? 'the top right corner' : 'a top corner';
@@ -4304,6 +4312,7 @@
         { label: 'Cancel', value: null }] });
       if (mode !== 'all' && mode !== 'widgets') return;
       updateSettings({ locked: mode });
+      if (LockNotice.show(mode, side)) return;
       toast('Locked.');
       const pad = [this.pads[side], this.pads.left, this.pads.right].find(b => b && !b.hidden);
       if (pad) pad.focus({ preventScroll: true });
@@ -4359,6 +4368,9 @@
       document.addEventListener('pointerdown', e => {
         if (this.mode() === 'all' && e.isTrusted && !(e.target.closest && e.target.closest('.lock-pad, #modal'))) this.refuse();
       }, true);
+      // When a finger, pen or mouse last pressed or let go: a Lock chosen without one came from the keyboard
+      // (LockNotice.kbd). (Let go too: a slow press on a choice is still a press.)
+      for (const type of ['pointerdown', 'pointerup']) document.addEventListener(type, e => { if (e.isTrusted) LockNotice.lastPress = performance.now(); }, true);
       // A locked empty page says so, in place of "Tap ▦ … to open a widget" (and of "Go back to an earlier version").
       const hint = $('#empty-hint .small');
       if (hint) hint.insertAdjacentHTML('afterend', '<div class="small lock-hint">The board is locked.</div>');
@@ -4387,6 +4399,7 @@
       if (!this.on() || (e.pointerType === 'mouse' && e.button !== 0)) return;
       if (this.hold && this.hold.state !== 'holding') this.hold = null;   // (over, but its release never came)
       if (this.hold) return;
+      LockNotice.close('pad', side);
       const btn = this.pads[side];
       this.tip(btn, false);
       try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
@@ -4462,6 +4475,135 @@
     }
   };
 
+  // ---- The notice after a Lock choice
+  // Right after Lock everything or Widgets still work (Lock.ask): a card in the middle of the screen says the board is
+  // locked, what still works, and how to unlock, with Cancel, which unlocks. The corner padlocks light up and pulse
+  // above it (body.ln-lit), and a dotted line runs from the card to each. The lines are drawn again every frame, so they
+  // follow the card as it fades in, the screen as it turns, and a Size change. A bar counts down LOCK_NOTICE_MS, then
+  // it closes. So do Escape, a press on a padlock (its hold goes on: Lock.press), and the board unlocked any other way
+  // (applyLock). A tap on the card does nothing. Taps elsewhere work as the lock allows, without a word (Lock.refuse).
+  // After a Lock chosen with the keyboard or a screen reader (no press just before), the countdown waits while the
+  // keyboard is on the card, until a press, the keyboard leaves it, or LOCK_NOTICE_WAIT_MS. The card is drawn at the
+  // Size of windows and menus, never smaller than at Size 75%. With less motion: no pulse (the page's rule stops it),
+  // the dots still, and the bar a second at a time. Not on a page from an earlier build, which has no styles for it:
+  // show then changes nothing and returns false.
+  const LockNotice = {
+    open: false,
+    el: null,          // the notice (.lock-notice, on body)
+    lines: null,       // the dotted lines (svg.ln-lines, on body)
+    raf: 0,
+    shownAt: 0,        // when it showed (performance.now())
+    at: 0,             // when its countdown started: later while the countdown waits
+    lastPress: -1e9,   // when a finger, pen or mouse last pressed or let go (Lock.init)
+    kbd: false,        // the Lock was chosen without a press: the countdown may wait (held)
+    mode: null,
+    side: 'left',      // the ▦ it was locked from
+    calm() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); },
+    pads() { return ['left', 'right'].map(s => Lock.pads[s]).filter(b => b && !b.hidden); },
+    // The card's size: the Size of windows and menus, or Size 75% if that's bigger, each as it fits this screen.
+    ui() { return uiAt(Math.max(boardScale(), 0.75)); },
+    show(mode, side) {
+      if (this.open) this.close('replaced');
+      for (const gone of $$('.lock-notice')) gone.remove();   // (one still fading out: the new one takes its ids)
+      const c = S.settings.pickerCorners, corners = c === 'left' ? ['left'] : c === 'right' ? ['right'] : ['left', 'right'];
+      const where = (c === 'left' ? 'the top left corner' : c === 'right' ? 'the top right corner' : 'a top corner').replace(/ /g, '&nbsp;');   // (never split across lines)
+      const el = document.createElement('div');
+      el.className = 'lock-notice';
+      el.innerHTML = '<div class="ln-card" role="alertdialog" tabindex="-1" aria-labelledby="ln-title" aria-describedby="ln-sub ln-how">' +
+        `<span class="ln-board lit" aria-hidden="true"><i class="ln-w w1"></i><i class="ln-w w2"></i><i class="ln-w w3"></i>${corners.map(s => `<span class="ln-mini ${s}">${LOCK_ICON}</span>`).join('')}</span>` +
+        `<h2 id="ln-title">Board locked</h2><p class="ln-sub" id="ln-sub">${mode === 'all' ? 'Nothing on the board responds.' : 'Widgets can’t move, but can still be used.'}</p>` +
+        `<p class="ln-how" id="ln-how">To unlock, hold ${LOCK_KEY} in&nbsp;${where} for 2 seconds.</p>` +
+        '<button class="btn ln-cancel">Cancel</button><span class="ln-bar" aria-hidden="true"><i></i></span></div>';
+      document.body.appendChild(el);
+      if (getComputedStyle(el).position !== 'fixed') { el.remove(); return false; }   // (no styles for it)
+      this.el = el; this.open = true; this.mode = mode; this.side = side;
+      this.shownAt = this.at = performance.now();
+      this.kbd = this.shownAt - this.lastPress > 1500;
+      document.body.classList.add('ln-lit');
+      const lines = this.lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      lines.setAttribute('class', 'ln-lines');
+      lines.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(lines);
+      $('.ln-cancel', el).addEventListener('click', () => this.close('cancel'));
+      $('.ln-card', el).focus({ preventScroll: true });   // (a screen reader reads its name and description; Cancel is next)
+      this.frame(0);
+      let last = this.at;
+      const tick = () => {
+        if (!this.open) return;
+        const now = performance.now();
+        if (this.kbd) { if (this.held()) this.at += now - last; else this.kbd = false; }   // (once over, the wait is over)
+        last = now;
+        this.frame(now - this.at);
+        if (this.open) this.raf = requestAnimationFrame(tick);
+      };
+      this.raf = requestAnimationFrame(tick);
+      return true;
+    },
+    // The countdown waits: a Lock chosen without a press, no press since it showed, for LOCK_NOTICE_WAIT_MS at most,
+    // while the keyboard is on the card or Cancel.
+    held() {
+      const card = this.el && $('.ln-card', this.el), f = document.activeElement;
+      return this.kbd && this.lastPress < this.shownAt && performance.now() - this.shownAt < LOCK_NOTICE_WAIT_MS && !!card && !!f && card.contains(f);
+    },
+    // A dotted line to each lit padlock: from 12 px outside the card's side (the left padlock's from its left side), at
+    // 30% of its height, curving to 14 px under the padlock's middle, where an arrowhead points up at it. (px at the
+    // Size of windows and menus.) A card wider than the room between the padlocks, as on an iPad held upright at a large
+    // Size, would hide half of that curve: the line then runs straight up from 12 px above the card instead.
+    drawLines() {
+      const lines = this.lines;
+      if (!lines || !this.el) return;
+      const pads = this.pads(), sides = pads.map(b => (b.classList.contains('left') ? 'left' : 'right'));
+      if (lines.dataset.sides !== sides.join()) {
+        lines.dataset.sides = sides.join();
+        lines.innerHTML = sides.map(s => `<path class="ln-path" data-side="${s}"/><path class="ln-head" data-side="${s}"/>`).join('');
+      }
+      const card = $('.ln-card', this.el).getBoundingClientRect(), u = Zoom.ui || 1, n = v => Math.round(v * 10) / 10;
+      pads.forEach((b, i) => {
+        const s = sides[i], p = b.getBoundingClientRect(), a = 11 * u;
+        const x0 = s === 'left' ? card.left - 12 * u : card.right + 12 * u, y0 = card.top + card.height * 0.3, x1 = p.left + p.width / 2, y1 = p.bottom + 14 * u;
+        const up = (s === 'left' ? x0 < x1 : x0 > x1) && card.top - 12 * u - y1 >= 2 * a;   // (the side past the padlock's middle, with room above)
+        const line = $(`.ln-path[data-side="${s}"]`, lines), head = $(`.ln-head[data-side="${s}"]`, lines);
+        line.setAttribute('d', up ? `M${n(x1)} ${n(card.top - 12 * u)}L${n(x1)} ${n(y1)}`
+          : `M${n(x0)} ${n(y0)}C${n(x0 + (x1 - x0) * 0.6)} ${n(y0)} ${n(x1)} ${n(y1 + (y0 - y1) * 0.45)} ${n(x1)} ${n(y1)}`);
+        line.style.strokeWidth = head.style.strokeWidth = `${4 * u}px`;
+        line.style.strokeDasharray = `0.01 ${11 * u}`;
+        head.setAttribute('d', `M${n(x1 - a)} ${n(y1 + a)}L${n(x1)} ${n(y1)}L${n(x1 + a)} ${n(y1 + a)}`);
+      });
+    },
+    // t ms into the countdown: the bar (a second at a time with less motion), the lines, and their dots flowing toward
+    // the padlocks at 26 px a second (still with less motion). At LOCK_NOTICE_MS it closes.
+    frame(t) {
+      const el = this.el;
+      if (!el) return;
+      const calm = this.calm(), secs = LOCK_NOTICE_MS / 1000, left = clamp(1 - t / LOCK_NOTICE_MS, 0, 1);
+      el.style.setProperty('--ln-ui', String(this.ui()));
+      $('.ln-bar i', el).style.transform = `scaleX(${calm ? Math.ceil(left * secs) / secs : left})`;
+      this.drawLines();
+      if (!calm) for (const p of $$('.ln-path', this.lines)) p.style.strokeDashoffset = String(-(t / 1000) * 26 * (Zoom.ui || 1));
+      if (t >= LOCK_NOTICE_MS) this.close('time');
+    },
+    // how: 'cancel', 'escape', 'time', 'pad' (side: the padlock pressed) or 'unlocked'. The keyboard: on the notice,
+    // or on nothing, it goes to a padlock (▦ once unlocked, and after Cancel); on a padlock pressed, it goes there;
+    // anywhere else, it stays.
+    close(how, side) {
+      if (!this.open) return;
+      const el = this.el, f = document.activeElement, onIt = !f || f === document.body || el.contains(f);
+      this.open = false;   // (first: Cancel's unlock comes back here, through applyLock)
+      cancelAnimationFrame(this.raf);
+      document.body.classList.remove('ln-lit');
+      if (this.lines) { this.lines.remove(); this.lines = null; }
+      this.el = null;
+      el.classList.add('out');
+      setTimeout(() => el.remove(), 220);
+      if (how === 'cancel' && Lock.on()) Lock.unlock();
+      if (how === 'cancel') dialogHeld = true;   // (Enter held on Cancel: its repeats don't press ▦, where the keyboard goes)
+      if (how === 'pad') { if (Lock.pads[side]) Lock.pads[side].focus({ preventScroll: true }); return; }
+      if (!onIt && how !== 'cancel') return;
+      const to = [...(Lock.on() ? [Lock.pads[this.side], Lock.pads.left, Lock.pads.right] : []), Picker.btns[this.side], Picker.btns.left, Picker.btns.right].find(b => b && !b.hidden);
+      if (to) to.focus({ preventScroll: true });
+    }
+  };
+
   function applyLock() {
     const mode = Lock.mode(), all = mode === 'all';
     Lock.init();
@@ -4474,6 +4616,7 @@
     Lock.was = mode;
     const h = Lock.hold;
     if (!mode && h && h.state === 'holding') { h.state = 'off'; Lock.stop(h); }   // (unlocked meanwhile: that press is nothing now)
+    if (!mode && LockNotice.open) LockNotice.close('unlocked');   // (held, in another tab, or "Unlock and open")
     if (mode) {
       for (const key of Array.from(Inter.map.keys())) Inter.end({ pointerId: key }, true);   // (being moved here: it goes back)
       Menu.confirming = false;   // (Reset?)
@@ -11756,8 +11899,7 @@
   // A video link pasted or dropped on the board opens in a new Video Player (widgets/youtube-player) the same way, as if
   // pasted into its link box: text that is one link (no other words) to a YouTube, Google Drive or Vimeo video, as the
   // Video Player's own reader sees it (video-links.js, which index.html loads, so the two never disagree). Other text,
-  // and other links, do nothing. A picture on the clipboard wins over text. The Widget Picker's Paste does what Ctrl+V
-  // does, for touch screens with no keyboard (fromClipboard).
+  // and other links, do nothing. A picture on the clipboard wins over text.
   // =====================================================================
   const PICTURE_ID = 'image', VIDEO_ID = 'youtube-player';
   const Pictures = {
@@ -11801,38 +11943,6 @@
       w.files = (w.files || []).concat({ file: new File([link], 'link.uri', { type: 'text/uri-list' }), reason: reason === 'paste' ? 'paste' : 'drop' });
       if (w.connected) this.deliver(w);
       return true;
-    },
-    // Whether this browser lets a page read the clipboard (the Widget Picker's Paste shows only then, as a Picture
-    // window's does).
-    canRead() { return !!(navigator.clipboard && typeof navigator.clipboard.read === 'function'); },
-    // The Widget Picker's Paste: what Ctrl+V on the board does, with the clipboard read through the browser (Chrome asks
-    // once). A picture first, else its text, which may be a video link. The Widget Picker closes when a window opens.
-    async fromClipboard() {
-      if (Lock.refuse()) return;   // (locked: no window, as for Ctrl+V)
-      let items = null, blocked = false, text = '';
-      try { items = await navigator.clipboard.read(); } catch (e) { blocked = !!e && e.name === 'NotAllowedError'; }
-      let pic = null;
-      for (const it of items || []) {
-        const t = it.types.find(x => /^image\/(png|jpeg|gif|webp|avif)$/i.test(x)) || it.types.find(x => /^image\//i.test(x));
-        if (t) { try { pic = new File([await it.getType(t)], '', { type: t }); } catch (e) { /* gone meanwhile */ } break; }
-      }
-      if (!pic) {
-        const it = (items || []).find(x => x.types.includes('text/plain'));
-        if (it) { try { text = await (await it.getType('text/plain')).text(); } catch (e) { /* gone meanwhile */ } }
-        else if (!items && !blocked && typeof navigator.clipboard.readText === 'function') {
-          try { text = await navigator.clipboard.readText(); } catch (e) { blocked = !!e && e.name === 'NotAllowedError'; }
-        }
-      }
-      if (pic ? this.open([pic], 'paste') : this.openLink(text, 'paste')) { Picker.close(); return; }
-      toast(blocked ? 'Pasting is blocked. Allow the clipboard for 21Board.' : this.notOne(text) || 'Nothing to paste. Copy a picture or a video link first.');
-    },
-    // A link the Video Player can't play but knows (a list of videos, a folder, a Google Doc, Sheet or Slides): what it
-    // would say, for the Widget Picker's Paste. '' for anything else.
-    notOne(text) {
-      const L = self.B21VideoLinks, t = String(text || '').trim();
-      if (!L || !t || /\s/.test(t)) return '';
-      return { list: 'That’s a list of videos. Copy a link to one.', folder: 'That’s a folder. Copy a link to one video.', doc: 'That’s a document. Copy a link to a video.',
-        sheet: 'That’s a spreadsheet. Copy a link to a video.', slides: 'That’s a presentation. Copy a link to a video.' }[L.readText(t).why] || '';
     },
     deliver(w) {
       const list = w.files;
@@ -11907,6 +12017,7 @@
       else if (Menu.win && Menu.sub) Menu.closeSub(true);   // (the Language flyout first, then the menu)
       else if (Menu.win) { const w = Menu.win; Menu.close(); w.labelEl.focus(); }
       else if (Pages.open) { Pages.closeMenu(); const ind = $('[data-ctl="pages"]', Picker.el); if (ind) ind.focus(); }
+      else if (LockNotice.open) LockNotice.close('escape');   // (the board stays locked)
       else if (Picker.side) Picker.close();
       else if (HistorySheet.isOpen) HistorySheet.escape();   // (a version's column, then the list, then Settings)
       else if (Settings.isOpen) Settings.close(true);
@@ -12111,6 +12222,7 @@
     buildExport, applyImport: (obj, mode) => applyImport(parseBoardFile(JSON.stringify(obj)), mode), reloadAll, rebuildAll,
     catalog: () => Array.from(catalog.values()), link: Link, history: BoardHistory, historySheet: HistorySheet, historyPlan, pages: Pages, updateBoard,
     merge: Merge, mergeUI: MergeUI, applyMerged, placeCopy, zTop, raced: Raced, writer: Writer, accentNow, lock: Lock,
+    lockNotice: LockNotice, lockNoticeMs: LOCK_NOTICE_MS, lockNoticeWaitMs: LOCK_NOTICE_WAIT_MS,
     // A window in the pseudo language (tests, Developer mode or the dev window only): never saved, kept while the window
     // is open. And the language a window shows.
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },

@@ -60,11 +60,16 @@ async function setTheme(p, theme) {
 }
 
 // Lock, as a teacher does: Lock in the Widget Picker, then 'all' (Lock everything) or 'widgets' (Widgets still work).
-async function lockBoard(p, mode = 'widgets', side = 'left') {
+// The notice that follows is closed with Escape, unless keep.
+async function lockBoard(p, mode = 'widgets', side = 'left', keep = false) {
   if (!await p.locator(`#panel.open.${side}`).count()) await p.click(`.picker-btn.${side}`);
   await p.click('#panel.open [data-ctl="lock"]');
   await p.locator('#modal.open .btn', { hasText: mode === 'all' ? 'Lock everything' : 'Widgets still work' }).click();
   await p.waitForTimeout(300);
+  if (!keep && await p.locator('.lock-notice:not(.out)').count()) {
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.lock-notice', { state: 'detached', timeout: 1000 });
+  }
 }
 // Unlock from the keyboard: Enter on a padlock, then Unlock. (Holding one for 2 seconds is the Lock suites'.)
 async function unlockBoard(p) {

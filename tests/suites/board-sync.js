@@ -183,7 +183,7 @@ module.exports = T => {
 
     // ---- Pictures pasted on a slow laptop (the Picture window's page held back), then 21Board hidden at once: the
     // laptop's file waits for the pictures, so the smartboard never shows a new window empty, ready for another picture.
-    // With Ctrl+V, and with the Widget Picker's Paste. A window whose widget never saves holds the file back only a while.
+    // Two, each with Ctrl+V. A window whose widget never saves holds the file back only a while.
     const held = { on: false, wait: Promise.resolve(), go: null };
     const hold = on => { held.on = on; if (on) held.wait = new Promise(r => { held.go = r; }); else if (held.go) held.go(); };
     const lc = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });   // (no service worker: the route sees the widget's page)
@@ -204,7 +204,7 @@ module.exports = T => {
     await copyPic(L.p, pa); await L.p.mouse.click(30, 330); await L.p.keyboard.press('Control+V');
     const kp = await newPic(before);
     before = await picKeys();
-    await copyPic(L.p, pb); await L.p.click('.picker-btn.left'); await L.p.mouse.move(1, 1); await L.p.waitForTimeout(300); await L.p.click('#panel.open [data-ctl="paste"]');
+    await copyPic(L.p, pb); await L.p.mouse.click(30, 330); await L.p.keyboard.press('Control+V');
     const kq = await newPic(before);
     await hide(L.p, true); await L.p.waitForTimeout(2500);
     const wids = kp && kq ? [await widOf(L.p, kp), await widOf(L.p, kq)] : [];
@@ -212,7 +212,7 @@ module.exports = T => {
     const hist = Object.values(await readHistory(L.p)).map(t => { try { return JSON.parse(t); } catch (e) { return null; } });
     const jL1 = await ownJSON(L.p);
     ok(wids.length === 2 && !emptyIn(jL1).length && !hist.some(h => emptyIn(h).length),
-      `pasted with Ctrl+V and with the Widget Picker’s Paste, then hidden before their widget has them: the laptop’s file and its Board history copies name neither window empty (${instsIn(jL1).filter(i => wids.includes(i.wid)).map(i => JSON.stringify(i.data)).join(', ') || 'not in the file yet'})`);
+      `two pasted with Ctrl+V, then hidden before their widget has them: the laptop’s file and its Board history copies name neither window empty (${instsIn(jL1).filter(i => wids.includes(i.wid)).map(i => JSON.stringify(i.data)).join(', ') || 'not in the file yet'})`);
     const emptyOn = async p => (await winList(p)).some(x => wids.includes(x.wid) && !(x.data && x.data.src));   // (from its records: a window it has, empty)
     await deliver(L.p, SB.p, { photos: false }); await syncNow(SB.p);
     ok(!await emptyOn(SB.p), 'that file reaches the smartboard: no empty window there');
