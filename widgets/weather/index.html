@@ -197,7 +197,7 @@
 .wx .dot svg { width: 1.65em; height: 1.65em; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .wx figcaption { font-size: max(14px, .74em); font-weight: 600; color: #fff; }
 .wx .advice { font-weight: 650; font-size: 1.12em; line-height: 1.2; margin: 0 0 .55em; text-wrap: balance; }
-.wx :is(.advice, .says) .nw { white-space: nowrap; }
+.wx :is(.advice, .says) .nw, .wx.skyw .nw { white-space: nowrap; }
 .wx .eg { font-size: max(14px, .7em); font-weight: 600; color: var(--dim); margin: 0 0 .35em; }
 .wx .note { font-size: max(14px, .85em); color: var(--dim); font-weight: 500; margin: .6em 0 0; text-wrap: pretty; }
 .wx .wear .body { flex: 1; display: grid; align-content: center; min-height: 0; }
@@ -581,6 +581,14 @@
 .V-detail.tightest .dnow .windc { grid-row: auto; }
 .V-detail.tightest .dnow .compass { display: none; }
 .V-detail.tightest .dnow .windbody { grid-template-columns: minmax(0, 1fr); }
+/* (Longer words, where it still runs over: fit()'s GIVE, one at a time.) */
+.L-m.no-src .hero .temp + .src { display: none; }
+.L-m.small-ic .right .bigic { width: 1.5em; height: 1.5em; }
+.V-detail.wrap-h .dnow .card h3 { white-space: normal; text-wrap: balance; }
+.V-detail.no-ic .dnow .card h3 svg { display: none; }
+.V-detail.no-why .dnow .why { display: none; }
+.wx.bare-back .bar2 .rb { padding: .45em; }
+.wx.bare-back .bar2 .rb > span { display: none; }
 /* (What to wear's view closes its spacing, then draws smaller clothes and hours.) */
 .V-detail.tight .dwear { gap: .5em; }
 .V-detail.tight .wtop { gap: .35em; }
@@ -818,6 +826,10 @@
   const nb = s => s.replace(/(\d) /, '$1' + NB);
   // Words a service sends in English (a town, an airport, a warning) stay English, kept from the browser's translation.
   const enText = s => '<span lang="en" translate="no">' + esc(s) + '</span>';
+  // Kept on one line where longer words let a line wrap (skyw): a speed, "14 миль/год", for th(); Open-Meteo in a line
+  // already escaped. (English draws as before.)
+  const unbroken = s => (SKYW ? { html: '<span class="nw">' + esc(s) + '</span>' } : s);
+  const brand = s => (SKYW ? s.replace(/Open-Meteo/g, '<span class="nw" translate="no">Open-Meteo</span>') : s);
   // A row as HTML: each value given as { html } goes in as it is, the rest escaped.
   function th(key, vars) {
     const html = [], v = {};
@@ -1517,7 +1529,7 @@
   // Under the temperature: where Now comes from, with the report's time in Large, Fill the board, and the Now view.
   function src(d, L) {
     if (d.offline || !d.now) return '';
-    const line = d.now.station ? th('src.at', { station: { html: enText(d.now.station) } }) : esc(t('src.om'));
+    const line = d.now.station ? th('src.at', { station: { html: enText(d.now.station) } }) : brand(esc(t('src.om')));
     return `<div class="src">${L === 'l' || L === 'xl' ? th('src.time', { what: { html: line }, time: d.now.at }) : line}</div>`;
   }
   const watchesOk = a => a.kind === 'warn' || shown('watches');
@@ -1533,19 +1545,19 @@
     const hl = `${esc(t('hl.h'))} <b>${hi}</b>&nbsp; ${esc(t('hl.l'))} <b>${lo}</b>`, low = `<div class="hl">${esc(t('hl.low'))} <b>${lo}</b></div>`;
     if (d.offline) {
       const c0 = d.days[0][1], hiN = `<div class="temp">${num(d.today.hi, o)}<span class="deg">°</span>${U(o)}</div>`;
-      if (L === 's') return `<div class="hero"><div class="left">${place}<div class="hilabel">${esc(t('hl.high'))}</div>${hiN}</div><div class="right"><div class="cond">${use(icon(c0, 1))}<span>${words(group(c0), 1)}</span></div>${low}<div class="src">${esc(credit(d))}</div></div></div>`;
+      if (L === 's') return `<div class="hero"><div class="left">${place}<div class="hilabel">${esc(t('hl.high'))}</div>${hiN}</div><div class="right"><div class="cond">${use(icon(c0, 1))}<span>${words(group(c0), 1)}</span></div>${low}<div class="src">${brand(esc(credit(d)))}</div></div></div>`;
       if (L === 'm') return `<div class="hero"><div class="left">${place}<div class="hilabel">${esc(t('hl.todayHigh'))}</div>${hiN}</div><div class="right">${use(icon(c0, 1), 'bigic')}<div class="cond"><span>${words(group(c0), 1)}</span></div>${low}</div></div>`;
-      return `<div class="hero"><div class="left">${place}<div class="hilabel">${esc(t('hl.todayHigh'))}</div>${hiN}</div><div class="right"><div class="cond">${use(icon(c0, 1))}<span>${words(group(c0), 1)}</span></div>${low}<div class="foot">${esc(credit(d))}</div></div></div>`;
+      return `<div class="hero"><div class="left">${place}<div class="hilabel">${esc(t('hl.todayHigh'))}</div>${hiN}</div><div class="right"><div class="cond">${use(icon(c0, 1))}<span>${words(group(c0), 1)}</span></div>${low}<div class="foot">${brand(esc(credit(d)))}</div></div></div>`;
     }
     const g = n ? group(n.code) : 'cloudy', day = n ? n.day : true;
     const temp = `<div class="temp">${n ? num(n.t, o) : '–'}<span class="deg">°</span>${U(o)}</div>`;
-    if (L === 's') return `<div class="hero"><div class="left">${place}${temp}</div><div class="right"><div class="cond">${use(icon(CODE[g], day))}<span>${words(g, day)}</span></div><div class="hl">${hl}</div>${src(d, L)}<div class="src">${esc(credit(d))}</div></div></div>`;
+    if (L === 's') return `<div class="hero"><div class="left">${place}${temp}</div><div class="right"><div class="cond">${use(icon(CODE[g], day))}<span>${words(g, day)}</span></div><div class="hl">${hl}</div>${src(d, L)}<div class="src">${brand(esc(credit(d)))}</div></div></div>`;
     if (L === 'm') {
       const aq = d.air && d.air.aqi >= 101 && shown('air') ? `<div class="src more">${aqd(d.air.aqi)}${esc(t('hero.air', { n: d.air.aqi }))}</div>` : '';
-      return `<div class="hero"${go('now')}><div class="left">${place}${temp}${src(d, L)}${o.mCredit || d.src === 'nws' ? `<div class="src">${esc(credit(d))}</div>` : ''}${aq}</div><div class="right">${use(icon(CODE[g], day), 'bigic')}<div class="cond"><span>${words(g, day)}</span>${chev}</div><div class="hl">${hl}</div></div></div>`;
+      return `<div class="hero"${go('now')}><div class="left">${place}${temp}${src(d, L)}${o.mCredit || d.src === 'nws' ? `<div class="src">${brand(esc(credit(d)))}</div>` : ''}${aq}</div><div class="right">${use(icon(CODE[g], day), 'bigic')}<div class="cond"><span>${words(g, day)}</span>${chev}</div><div class="hl">${hl}</div></div></div>`;
     }
     const dir = n && fin(n.dir) && Math.round(n.wind) > 0;
-    const wind = !n || !fin(n.wind) ? '' : ' · ' + esc(dir ? t('hero.windFrom', { speed: speed(n.wind, o), dir: t(ABBR[dirIdx(n.dir)]) }) : t('hero.wind', { speed: speed(n.wind, o) }));
+    const wind = !n || !fin(n.wind) ? '' : ' · ' + (dir ? th('hero.windFrom', { speed: unbroken(speed(n.wind, o)), dir: t(ABBR[dirIdx(n.dir)]) }) : th('hero.wind', { speed: unbroken(speed(n.wind, o)) }));
     const c = d.air && aqCat(d.air.aqi);
     return `<div class="hero"${go('now')}><div class="left">${place}${temp}${src(d, L)}</div><div class="right"><div class="cond">${use(icon(CODE[g], day))}<span>${words(g, day)}</span></div>
       <div class="hl">${esc(t('hl.high'))} <b>${hi}</b>&nbsp;&nbsp; ${esc(t('hl.low'))} <b>${lo}</b></div>
@@ -1677,8 +1689,8 @@
   function wind(d, o, here) {
     const n = d.now, calm = !fin(n.dir) || Math.round(n.wind) === 0;
     return `<section class="card windc"${here ? '' : go('now')}><h3>${use('u-wind')}${esc(t('card.wind'))}${here ? '' : chev}</h3><div class="windbody">${compass(calm ? null : n.dir)}
-      <div class="stack"><div class="big">${fin(n.wind) ? speedN(n.wind, o) : '–'}<small>${esc(t(o.c ? 'unit.kmh' : 'unit.mph'))}</small></div>
-      ${fin(n.gust) && Math.round(n.gust) > 0 ? `<span>${esc(t('wind.gusts', { speed: speed(n.gust, o) }))}</span>` : ''}${calm ? '' : `<span>${esc(t(DIRS[dirIdx(n.dir)]))}</span>`}</div></div></section>`;
+      <div class="stack"><div class="big">${fin(n.wind) ? speedN(n.wind, o) : '–'}<small${SKYW ? ' class="nw"' : ''}>${esc(t(o.c ? 'unit.kmh' : 'unit.mph'))}</small></div>
+      ${fin(n.gust) && Math.round(n.gust) > 0 ? `<span>${th('wind.gusts', { speed: unbroken(speed(n.gust, o)) })}</span>` : ''}${calm ? '' : `<span>${esc(t(DIRS[dirIdx(n.dir)]))}</span>`}</div></div></section>`;
   }
   function airCard(d, mini, here) {
     const v = d.air.aqi, c = aqCat(v), pill = `<span class="aqpill" style="background:${c[2]};color:${c[3]}">${esc(t(c[1]))}</span>`;
@@ -1788,10 +1800,11 @@
   }
 
   // Details: one part, filling the window. ‹ Back returns.
-  const back = title => `<div class="bar2"><button type="button" class="rb" data-go="main">${use('u-left')}${esc(t('back'))}</button><span class="title">${esc(title)}</span></div>`;
+  // (Longer words: Back's word in a span, which may give way to the title, and its name kept.)
+  const back = title => `<div class="bar2"><button type="button" class="rb" data-go="main"${SKYW ? ` aria-label="${esc(t('back'))}"` : ''}>${use('u-left')}${SKYW ? `<span>${esc(t('back'))}</span>` : esc(t('back'))}</button><span class="title">${esc(title)}</span></div>`;
   function detail(d, o, v, L0) {
     const L = L0 === 's' ? 's' : 'm', n = d.now;
-    const foot = `<p class="foot">${esc(credit(d))}</p>`, noHead = s => s.replace(/<h3>[\s\S]*?<\/h3>/, '').replace(/ data-go="\w+" role="button" tabindex="0"/, '');
+    const foot = `<p class="foot">${brand(esc(credit(d)))}</p>`, noHead = s => s.replace(/<h3>[\s\S]*?<\/h3>/, '').replace(/ data-go="\w+" role="button" tabindex="0"/, '');
     let body;
     if (v === 'days') body = back(t('card.days')) + noHead(days(d, o)) + foot;
     else if (v === 'hours') body = back(t('card.hourly')) + noHead(hourly(d, o, 13, true)) + foot;
@@ -1803,13 +1816,13 @@
     } else if (v === 'air') {
       const a = d.air.aqi, c = aqCat(a);
       body = back(t('card.air')) + `<div class="dair"><div class="big">${a}</div><span class="aqpill" style="background:${c[2]};color:${c[3]}">${esc(t(c[1]))}</span>
-        <div class="aqscale"><b style="left:${aqPos(a)}%"></b></div><p>${esc(t(c[4]))}</p>${d.air.later ? `<p>${esc(d.air.later)}</p>` : ''}</div><p class="foot">${esc(t('credit.aqi'))}</p>`;
+        <div class="aqscale"><b style="left:${aqPos(a)}%"></b></div><p>${esc(t(c[4]))}</p>${d.air.later ? `<p>${esc(d.air.later)}</p>` : ''}</div><p class="foot">${brand(esc(t('credit.aqi')))}</p>`;
     } else if (v === 'wear') {
       // (The day the toggle picks. The other day waits in a template, so fillOne() sizes both together and the toggle
       // moves nothing. Left out where the two days show different parts.)
       const k = pickOf(d, o), j = k === 'today' ? 'next' : 'today', a = d.wear[k], b = d.wear.today ? d.wear[j] : null;
       const alt = b && !a.none && !b.none && !a.hrs === !b.hrs ? `<template>${wearView(d, Object.assign({}, o, { wear: j }), j)}</template>` : '';
-      body = back(t('card.wear')) + `<div class="dwear">${wearView(d, o, k)}${alt}</div><p class="foot">${esc(credit(d))}</p>`;
+      body = back(t('card.wear')) + `<div class="dwear">${wearView(d, o, k)}${alt}</div><p class="foot">${brand(esc(credit(d)))}</p>`;
     } else if (v === 'alert') {
       // (The Weather Service's own words stay English.)
       const said = p => `<p lang="en" translate="no">${esc(p)}</p>`;
@@ -1818,10 +1831,10 @@
     } else {
       const g = n ? group(n.code) : 'cloudy', day = n ? n.day : true;
       const cards = [shown('wind') && n ? wind(d, o, true) : '', shown('air') && d.air ? airCard(d, true) : '',
-        n && fin(n.feels) ? `<section class="card"><h3>${use('u-thermo')}${esc(t('card.feels'))}</h3><div class="stack" style="flex:1"><div class="big">${T(n.feels, o)}</div>${n.why ? `<span>${esc(t(n.why))}</span>` : ''}</div></section>` : ''].filter(Boolean);
+        n && fin(n.feels) ? `<section class="card"><h3>${use('u-thermo')}${esc(t('card.feels'))}</h3><div class="stack" style="flex:1"><div class="big">${T(n.feels, o)}</div>${n.why ? `<span class="why">${esc(t(n.why))}</span>` : ''}</div></section>` : ''].filter(Boolean);
       const fromNws = d.src === 'nws', withAir = shown('air') && d.air, hl = t(fromNws ? 'credit.hlNws' : withAir ? 'credit.hlAir' : 'credit.hlOm');
       body = back(t('b21.now')) + `<div class="dnow"><div class="hero"><div class="temp">${n ? num(n.t, o) : '–'}<span class="deg">°</span>${U(o)}</div><div class="cond">${use(icon(CODE[g], day))}<span>${words(g, day)}</span></div>${src(d, 'l')}<div class="hl">${esc(t('hl.high'))} <b>${T(d.today.hi, o)}</b>&nbsp;&nbsp; ${esc(t('hl.low'))} <b>${T(d.today.lo, o)}</b></div></div>
-        <div class="cards n${cards.length}">${cards.join('')}</div></div><p class="foot">${esc(hl)}</p>`;
+        <div class="cards n${cards.length}">${cards.join('')}</div></div><p class="foot">${brand(esc(hl))}</p>`;
     }
     return frame(L, sceneOf(d), o, body, ' V-detail');
   }
@@ -1874,7 +1887,7 @@
     const parts = `<div class="hero"><div class="place" lang="en" translate="no">${esc(pl().name)}</div><div class="cond">${use(icon(h.code, 1))}<span>${words(g, 1)}</span></div><div class="hilabel">${esc(t('hl.high'))}</div>
         <div class="temp">${num(h.hi, o)}<span class="deg">°</span>${U(o)}</div>
         <div class="hl">${esc(t('hl.low'))} <b>${T(h.lo, o)}</b></div>
-        <div class="more">${esc(t('hero.feels', { t: T(h.feels, o) }))} · ${esc(t('hero.wind', { speed: speed(h.wind, o) }))}</div><div class="more">${esc(t('day.snow', { amount: amount(h.snow, o) }))} · ${esc(t('day.rain', { amount: amount(h.rain, o) }))}</div><div class="foot">${esc(t('src.om'))}</div></div>
+        <div class="more">${esc(t('hero.feels', { t: T(h.feels, o) }))} · ${th('hero.wind', { speed: unbroken(speed(h.wind, o)) })}</div><div class="more">${esc(t('day.snow', { amount: amount(h.snow, o) }))} · ${esc(t('day.rain', { amount: amount(h.rain, o) }))}</div><div class="foot">${brand(esc(t('src.om')))}</div></div>
       ${h.hours ? `<section class="card chartc"><h3>${use('u-chart')}${esc(t('card.chart'))}</h3>${chart(h.hours, o, dt)}</section>` : ''}
       <div class="side"><section class="card"><h3>${use('u-sun')}${esc(t('card.sunOnly'))}</h3><div class="sunrow"><div><small>${esc(t('sun.rise'))}</small><b>${s.rise ? esc(clock(s.rise, tz)) : '–'}</b></div><div><small>${esc(t('sun.set'))}</small><b>${s.set ? esc(clock(s.set, tz)) : '–'}</b></div></div></section>
         ${cmp ? `<section class="card cmp"><h3>${use('u-thermo')}${esc(t('card.compare'))}</h3>${cmp}</section>` : ''}</div>`;
@@ -1893,7 +1906,7 @@
     const tier = w && !w.none ? (ADVICE.exec(w.advice) || [, 'cold'])[1] : null;
     const say = tier ? simpleText(tier, sky, t, cap) : t('wear.none');
     const chip = d.now && !d.offline ? `<span class="chip">${T(d.now.t, o)}</span>` : '';
-    const body = `${chip}${use(icon(code, day), 'bigic')}<div class="say">${esc(say)}</div>${L === 's' || !tier ? '' : wearItems(w.items)}<div class="src">${d.now && d.now.station && !d.offline ? th('src.at', { station: { html: enText(d.now.station) } }) + '. ' : ''}${esc(credit(d))}</div>`;
+    const body = `${chip}${use(icon(code, day), 'bigic')}<div class="say">${esc(say)}</div>${L === 's' || !tier ? '' : wearItems(w.items)}<div class="src">${d.now && d.now.station && !d.offline ? th('src.at', { station: { html: enText(d.now.station) } }) + '. ' : ''}${brand(esc(credit(d)))}</div>`;
     return frame(L === 's' ? 's' : 'm', sceneOf(d), o, body, ' V-simple').replace('class="in"', 'class="in simple"');
   }
 
@@ -1953,6 +1966,11 @@
   // or Now out of its row (a short window, the board's corner strips, a long warning, wider letters). A card may run
   // 2 px into its own padding. Run on every draw, so a new size or font is measured again.
   const STEPS = ['tight', 'tighter', 'tightest'];
+  // Longer words than English's (skyw), where a part still runs over with the spacing closed up: Medium's main view lets
+  // its airport line go, then draws the sky's picture smaller; the Now view's card headings wrap, then go without their
+  // pictures, then Feels like goes without its sentence; and in a Small window, Back shows only its arrow where a word of
+  // the view's title is wider than the room beside it.
+  const GIVE = { main: ['no-src', 'small-ic'], now: ['wrap-h', 'no-ic', 'no-why'] }, GIVES = [...GIVE.main, ...GIVE.now, 'bare-back'];
   const wraps = e => { e.style.whiteSpace = 'nowrap'; const w = e.scrollWidth > e.clientWidth + 1; e.style.whiteSpace = ''; return w; };
   // Taller than it is on one line: it takes two. (Where a device puts each letter on whole pixels, text can take two lines
   // that would just fit on one.)
@@ -1967,7 +1985,7 @@
   function fit() {
     const wx = $('view').querySelector('.wx'), inn = wx && wx.querySelector(':scope > .in');
     if (!inn) return;
-    wx.classList.remove(...STEPS, 'brief', 'short-date', 'lift');
+    wx.classList.remove(...STEPS, ...GIVES, 'brief', 'short-date', 'lift');
     const band = inn.querySelector(':scope > .band.warn, :scope > .band.watch');
     // (Each part as fill() checks it, its boxes inside their parents, where fill() sized it; the mockup's own check where
     // it didn't.)
@@ -1981,6 +1999,10 @@
     else if (inn.querySelector(':scope > .dwear')) { wx.classList.add(...(one.steps || [])); for (const k of STEPS) { if (!over()) break; wx.classList.add(k); } }
     else if (!wx.matches('.V-simple, .V-date, .L-s:not(.V-detail)')) for (const k of STEPS) { if (!over()) break; wx.classList.add(k); }
     if (band && (over() || (wx.classList.contains('L-m') && twoLines(band)))) wx.classList.add('brief');
+    const skyw = wx.classList.contains('skyw'), give = !skyw ? [] : wx.matches('.L-m:not(.laid, .V-detail, .V-simple, .V-date)') ? GIVE.main : inn.querySelector(':scope > .dnow') ? GIVE.now : [];
+    for (const k of give) { if (!over()) break; wx.classList.add(k); }
+    const title = skyw && wx.classList.contains('L-s') && inn.querySelector(':scope > .bar2 > .title');
+    if (title && wider(title)) wx.classList.add('bare-back');
     // Medium's What to wear strip: where a phrase of its advice would run out of it, its clothes give way, the last first.
     for (const wl of wx.querySelectorAll('.wl')) {
       const s = wl.querySelector('.says'), figs = [...wl.querySelectorAll('.items > figure')];
@@ -2062,7 +2084,7 @@
   // What the parts say, numbers as 8s: the sizes stay while only the numbers change.
   const sigOf = inn => inn.textContent.replace(/\s+/g, ' ').replace(/\d/g, '8');
   // (Classes that come and go with fitting, the sky, and motion: not part of what's drawn.)
-  const STATE = /\b(sc-\S+|still|filled|laid|probe|tight|tighter|tightest|brief|lift|short-date|m-big)\b/g;
+  const STATE = /\b(sc-\S+|still|filled|laid|probe|tight|tighter|tightest|brief|lift|short-date|m-big|no-src|small-ic|wrap-h|no-ic|no-why|bare-back)\b/g;
   let fontTurn = 0;
 
   // The widest a temperature and the sky's words can be, in em, so a new hour's numbers never resize the window's parts.
@@ -2899,7 +2921,7 @@
     const pkey = [cls, names.join(), hero.alt, font, fontTurn, config.units, wideT.join(), sig].join('|');
     if (hold) return resizePlan(wx, inn, regs, pkey);
     if (key === laidKey && !changed) return;
-    wx.classList.remove(...STEPS, 'brief', 'lift');
+    wx.classList.remove(...STEPS, ...GIVES, 'brief', 'lift');
     // (Parts the mockup's layout never had here go first when there isn't room, or when Now's temperature or another
     // part would draw smaller than the mockup draws it: Medium's small cards (air quality, the moon, the wind, then the
     // sun), and Large's hours, wind, and air quality. Then the spacing closes up a step at a time, as fit() would.)
@@ -3182,7 +3204,7 @@
     const sig = tp ? [...inn.children].filter(e => e !== el).map(sigOf).concat([sigOf(el), sigOf(tp.content)].sort()).join('|') : sigOf(inn);
     const key = [kind, wx.className.replace(STATE, '').replace(/\s+/g, ' ').trim(), innerWidth, innerHeight, corners.low, corners.top, getComputedStyle(wx).fontFamily, fontTurn, sig].join('|');
     if (key === one.key && !changed) return;
-    wx.classList.remove(...STEPS, 'brief', 'lift');
+    wx.classList.remove(...STEPS, ...GIVES, 'brief', 'lift');
     const ok = kind === 'simple' ? () => {
       const kids = [...inn.children].filter(e => !e.matches('.chip, .src')), chip = inn.querySelector('.chip'), cr = inn.querySelector(':scope > .src');
       if (!kids.length) return true;

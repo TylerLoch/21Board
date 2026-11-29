@@ -548,7 +548,7 @@ add(C, 'fraction', 'fracción', 'дробь', 'дріб', ['ADM4-ES p3'], '"Show
 add(C, 'mixed number', 'número mixto', 'смешанное число', 'мішане число', ['ADM4-ES p3'],
     'Read aloud: "3 y 1 sobre 2"; "1 целая и 1 дробь 2", "3 целых и 1 дробь 2"; "1 ціла й 1 дріб 2", "3 цілих і 1 дріб 2" (say.mixed). In uk, й follows ціла (a vowel) and і follows цілих.')
 add(C, 'decimal', 'decimal; número decimal', 'десятичная дробь', 'десятковий дріб', ['ADM4-ES p3'],
-    'The board writes "3.5" in every language (Tyler). Mexico already uses the point; ru/uk schools write "3,5". Read aloud "3.5": es "3 punto 5"; ru/uk have no "point" reading (school form "три целых пять десятых"), The Calculator reads the point too, as it shows it. Its key is key.pt.')
+    'The board writes "3.5" in every language (Tyler). Mexico already uses the point; ru/uk schools write "3,5". Read aloud "3.5": es "3 punto 5"; ru/uk have no "point" reading (school form "три целых пять десятых"). The Calculator reads the point too, as it shows it. Its key is key.pt.')
 add(C, 'tenths', 'décimas', 'десятые', 'десяті', ['ADM4-ES p3'], '')
 add(C, 'percent', 'por ciento; porcentaje', 'процент', 'відсоток', [],
     'ru 1 процент, 2 процента, 5 процентов; uk 1 відсоток, 2 відсотки, 5 відсотків. uk never "процент".')

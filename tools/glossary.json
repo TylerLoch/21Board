@@ -2237,7 +2237,7 @@
   "ru": "десятичная дробь",
   "uk": "десятковий дріб",
   "source": "ADM4-ES p3 (https://amplify.com/wp-content/uploads/2025/09/ADM-4-4-caregiver-unit-overview-1E-ES.pdf)",
-  "note": "The board writes \"3.5\" in every language (Tyler). Mexico already uses the point; ru/uk schools write \"3,5\". Read aloud \"3.5\": es \"3 punto 5\"; ru/uk have no \"point\" reading (school form \"три целых пять десятых\"), The Calculator reads the point too, as it shows it. Its key is key.pt."
+  "note": "The board writes \"3.5\" in every language (Tyler). Mexico already uses the point; ru/uk schools write \"3,5\". Read aloud \"3.5\": es \"3 punto 5\"; ru/uk have no \"point\" reading (school form \"три целых пять десятых\"). The Calculator reads the point too, as it shows it. Its key is key.pt."
  },
  {
   "en": "tenths",

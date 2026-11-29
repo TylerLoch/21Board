@@ -1435,11 +1435,16 @@ module.exports = T => {
       ok(!pr.length && wh.length === 8 && !wh.filter(Boolean).length, `Русский, What to wear’s view at 480 × 360: 8 school hours, each with its part of the day under it (${JSON.stringify({ pr, wh })})`);
       await tap(page, '[data-go="main"]');
 
-      // 4. The Now view.
-      await tap(page, '.hero[data-go="now"]');
-      pr = await fits(page, false);
-      ok(!pr.length && (await text(page)).includes(R.t('card.feels')), `Русский, the Now view at 480 × 360: “${R.t('card.feels')}”, and everything fits (${pr.join(', ')})`);
-      await tap(page, '[data-go="main"]');
+      // 4. The Now view, at Medium's smallest and its usual size. (At the smallest, its three cards side by side.)
+      const nowBad = [];
+      for (const [w, h] of [[380, 280], [480, 360]]) {
+        await WXT.size(page, w, h);
+        await tap(page, '.hero[data-go="now"]');
+        pr = await fits(page, false);
+        if (pr.length || !(await text(page)).includes(R.t('card.feels'))) nowBad.push(`${w} × ${h}: ${pr.join(', ')}`);
+        await tap(page, '[data-go="main"]');
+      }
+      ok(!nowBad.length, `Русский, the Now view at 380 × 280 and 480 × 360: “${R.t('card.feels')}”, and everything fits (${nowBad.join(' | ')})`);
 
       // 5. On a date: its headings wrap where they must, its date in Russian, the title bar's in English.
       await WXT.put(page, 'config', Object.assign({}, await WXT.conf(page), { date: '2019-01-30' })); await page.waitForTimeout(800);
@@ -1472,16 +1477,31 @@ module.exports = T => {
         return Math.min(...[...c.children].map(k => { r.selectNodeContents(k); const t = k.tagName.toLowerCase() === 'svg' ? k.getBoundingClientRect() : r.getBoundingClientRect(); return Math.min(t.left - q.left, q.right - t.right); }));
       }));
       ok(!pr.length && gap.length === 5 && gap.every(g => g > 0), `Українська, 380 × 280: everything fits, and each of the 5 days’ words clear of its column’s edges (${JSON.stringify({ pr, gap: gap.map(g => +g.toFixed(1)) })})`);
+      // (The wind's speed and Open-Meteo each on one line, in the Now view at its smallest and its usual size.)
+      const split = p => F(p, words => {
+        const out = [], walk = document.createTreeWalker(document.getElementById('app'), NodeFilter.SHOW_TEXT), r = document.createRange();
+        for (let n; (n = walk.nextNode());) for (const w of words) for (let i = n.nodeValue.indexOf(w); i >= 0; i = n.nodeValue.indexOf(w, i + 1)) {
+          r.setStart(n, i); r.setEnd(n, i + w.length);
+          if (new Set([...r.getClientRects()].filter(q => q.width > 0).map(q => Math.round(q.top))).size > 1) out.push(w);
+        }
+        return out;
+      }, [U.t('unit.mph'), 'Open-Meteo']);
+      await tap(page, '.hero[data-go="now"]');
+      pr = await fits(page, false);
+      const sp = await split(page);
+      ok(!pr.length && !sp.length, `Українська, the Now view at 380 × 280: everything fits, and “${U.t('unit.mph')}” and Open-Meteo each on one line (${JSON.stringify({ pr, sp })})`);
+      await tap(page, '[data-go="main"]');
       await WXT.size(page, 480, 360);
       await tap(page, '.hero[data-go="now"]');
       pr = await fits(page, false);
+      pr.push(...(await split(page)).map(w => `“${w}” split`));
       const cp = await F(page, ([wN, eN]) => {
         const c = [...document.querySelectorAll('#app svg.compass')].find(e => e.getBoundingClientRect().width > 0), g = c && c.querySelector('.nesw');
         if (!g || getComputedStyle(g).display === 'none') return null;
         const t = [...g.querySelectorAll('text')], box = n => t.find(e => e.textContent === n).getBBox(), W = box(wN), E = box(eN);
         return { w: +(W.x - 14).toFixed(2), e: +(86 - E.x - E.width).toFixed(2) };
       }, [U.t('dir.w'), U.t('dir.e')]);
-      ok(!pr.length && !!cp && cp.w >= 0.5 && cp.e >= 0.5, `Українська, the Now view at 480 × 360: ${U.t('dir.w')} and ${U.t('dir.e')} keep clear of the ticks beside them (${JSON.stringify({ pr, cp })})`);
+      ok(!pr.length && !!cp && cp.w >= 0.5 && cp.e >= 0.5, `Українська, the Now view at 480 × 360: ${U.t('dir.w')} and ${U.t('dir.e')} keep clear of the ticks beside them, and each word on one line (${JSON.stringify({ pr, cp })})`);
       await b.ctx.close();
 
       // 9. Español with a Freeze Warning: the warning in English, its time in Spanish, with Tuesday's whole name.
@@ -1489,7 +1509,7 @@ module.exports = T => {
       await WXT.open(b.page);
       if (!await lang(b.page, 'es', 'Weather switches to Español from its menu')) return b.ctx.close();
       const bands = [];
-      for (const [w, h] of [[480, 360], [900, 560]]) {
+      for (const [w, h] of [[380, 280], [480, 360], [900, 560]]) {
         await WXT.size(b.page, w, h);
         bands.push({ size: `${w} × ${h}`, pr: await fits(b.page, false), ev: await F(b.page, () => { const e = document.querySelector('#app .band .ev'); return e && e.matches('[lang="en"][translate="no"]') ? e.textContent : null; }) });
       }
@@ -1499,6 +1519,15 @@ module.exports = T => {
         tue: Board21.format.date(Date.UTC(2026, 10, 24), { weekday: 'long', timeZone: 'UTC' }) }));
       ok(bands.every(x => !x.pr.length && x.ev === 'Freeze Warning') && al.en.length >= 2 && al.en.every(Boolean) && al.lab === S.t('alert.todo') && al.title === S.t('card.alerts') && al.k.includes(al.tue),
         `Español with a Freeze Warning: everything fits, its name and words kept in English, “${S.t('alert.todo')}”, and “${al.k}” with ${al.tue} whole (${JSON.stringify({ bands, al })})`);
+      // And in Русский: the warning at Medium's smallest, and its view at the smallest window.
+      await tap(b.page, '[data-go="main"]');
+      if (!await lang(b.page, 'ru', 'and back to Русский')) return b.ctx.close();
+      await WXT.size(b.page, 380, 280);
+      const m380 = await fits(b.page, false);
+      await WXT.size(b.page, 260, 220);
+      await tap(b.page, '.band[data-go="alert"]');
+      const a260 = await fits(b.page, false);
+      ok(!m380.length && !a260.length, `Русский with a Freeze Warning: everything fits at 380 × 280, and in its view at 260 × 220 (${JSON.stringify({ m380, a260 })})`);
       await b.ctx.close();
     });
 

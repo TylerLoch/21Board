@@ -643,15 +643,15 @@ module.exports = T => {
       const said = await W.locator('html').evaluate(() => ({ label: document.querySelector('#eq .ce-math').getAttribute('aria-label'), said: document.getElementById('said').textContent.trim(), seps: document.querySelectorAll('#said .ce-sep').length }));
       ok(said.label === ['1024', R.t('say.times'), '1', R.t('say.equals'), '1024'].join(' ') && said.said === ['1,024', R.t('say.times'), '1', R.t('say.equals'), '1,024'].join(' ') && said.seps === 2,
         `Русский, 1024 × 1: a screen reader hears no digit groups, and In words shows them faint (${JSON.stringify(said)})`);
-      // 5. History: Change this problem names it with no comma; a fraction's Use reads as it is said.
+      // 5. History: Change this problem and a fraction's Use name it as it is said, with no comma.
       await set('History', 'history', true);
       const newest = () => W.locator('html').evaluate(() => { const b = document.querySelector('#hlist .hpick[data-i="0"]'), li = b && b.closest('.hline'), u = li && li.querySelector('.hans'); return { change: b ? b.getAttribute('aria-label') : null, use: u ? u.getAttribute('aria-label') : null }; });
       const n1 = await newest();
       await choose('As fractions'); await press(['clear', '1', '7', 'divide', '5', 'equals']);
       const n2 = await newest();
       await choose('As decimals');
-      const use = R.t('hist.use', { answer: R.t('say.over', { top: '17', bottom: '5' }) });
-      ok(n1.change === R.t('hist.change', { problem: '1024 × 1' }) && n2.use === use, `Русский History: “${R.t('hist.change', { problem: '1024 × 1' })}”, and “${use}” (${JSON.stringify([n1, n2])})`);
+      const use = R.t('hist.use', { answer: R.t('say.over', { top: '17', bottom: '5' }) }), change = R.t('hist.change', { problem: ['1024', R.t('say.times'), '1'].join(' ') });
+      ok(n1.change === change && n2.use === use, `Русский History: “${change}”, and “${use}” (${JSON.stringify([n1, n2])})`);
       // 6. A comma shows a note, and is left out. The numpad's point key, which sends a comma on a Russian keyboard, types a point.
       await press(['clear']); await type('1,');
       const p1 = await problem();
@@ -668,6 +668,12 @@ module.exports = T => {
       await press(['clear']); await type('1,5');
       const p4 = await problem();
       ok(p4.eq === '15' && !p4.note, `Español, 1,5: 15, and no note (${JSON.stringify(p4)})`);
+      // A notice under the small display, on two lines: the answer above gets smaller to make room.
+      const S = wordsOf('calculator', 'es');
+      await set('History', 'history', false); await set('In words', 'words', false); await setSize(280, 400);
+      await press(['clear']); await type('frac3'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+      h = await hint();
+      ok(h.text === S.t('need.bottom') && h.whole && h.inside && h.lines <= 2, `Español, ${h.size}: “${S.t('need.bottom')}” whole on at most two lines, inside the display (${JSON.stringify(h)})`);
       // 8. The pseudo language at 1100 × 700: a rule that can't show whole on the step's line goes; the line stays whole.
       await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
       await page.evaluate(ik => window.__board21.pseudo(ik, true), ik);
