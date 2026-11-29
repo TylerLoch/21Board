@@ -111,9 +111,10 @@
   .face.cueing .note, .face.cueing .rec { visibility: hidden; }
 
   /* Beat the record: a line above the time, and a track under it with the record's mark. The mark is one color
-     wherever it shows: the line's flag, the pole, and the pennant. */
+     wherever it shows: the line's flag, the pole, and the pennant. The line is as tall as its capitals, so the tails
+     of g, р, and у reach into the gap under it. */
   .rec {
-    display: flex; align-items: center; justify-content: center; gap: .34em; white-space: nowrap; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; gap: .34em; white-space: nowrap; overflow-x: clip; overflow-y: visible;
     line-height: 1; font-weight: 500; color: var(--b21-muted); font-variant-numeric: tabular-nums;
   }
   .rec > span, .rec > b { text-box: trim-both cap alphabetic; }
@@ -1326,11 +1327,22 @@
     if (need > L.rec.w) {
       var d = recEl.querySelector('.diff'), fitPx = L.sf * L.rec.w / need;
       if (d && fitPx < Math.max(14, Math.ceil(14 / (zoom || 1))) && (L.rec.w / need < 0.72 || fitPx < 11)) { d.style.display = 'none'; need = lineWidth(); }
-      if (need > L.rec.w) recEl.style.fontSize = Math.max(11, Math.floor(L.sf * L.rec.w / need)) + 'px';
+      if (need > L.rec.w) {
+        // Letters snap to whole pixels, so a smaller line isn't quite in step with its size: down a pixel at a time
+        // until it fits. Where it can't at 11 px, the gap drops out.
+        var px = smaller(need);
+        if (d && d.style.display !== 'none' && lineWidth(px) > L.rec.w) { d.style.display = 'none'; px = smaller(lineWidth()); }
+        recEl.style.fontSize = px + 'px';
+      }
     }
   }
-  function lineWidth() {
-    recEl.style.fontSize = cur.L.sf + 'px';
+  function smaller(need) {
+    var L = cur.L, px = Math.max(11, Math.floor(L.sf * L.rec.w / need));
+    while (px > 11 && lineWidth(px) > L.rec.w) px--;
+    return px;
+  }
+  function lineWidth(px) {
+    recEl.style.fontSize = (px || cur.L.sf) + 'px';
     var w = 0, kids = recEl.children, gapPx = parseFloat(getComputedStyle(recEl).columnGap) || 0;
     // Layout widths, not drawn ones: the star and the line may be mid-animation.
     for (var i = 0; i < kids.length; i++) if (kids[i].style.display !== 'none') w += (parseFloat(getComputedStyle(kids[i]).width) || 0) + (i ? gapPx : 0);

@@ -108,7 +108,7 @@
   /* While setting the time, the hours keep a two-digit box and a.m./p.m. a fixed width, so the arrows never move. */
   .set .pd-h { display: inline-block; min-width: 2ch; text-align: right; }
   .set .pd-m { display: inline-block; }   /* (the same box as the hours, so their arrows line up) */
-  .set .pd-ap { display: inline-block; min-width: var(--apw, 2.6em); text-align: left; }
+  .set .pd-ap { display: inline-block; min-width: 2.6em; text-align: left; }
   .pd-ap.steady { display: inline-block; min-width: var(--apw); text-align: left; }   /* (words that differ a lot: Russian and Ukrainian) */
   .teach .pd-h { color: var(--hour); }
   .teach .pd-m { color: var(--minute); }
@@ -718,11 +718,26 @@
       const ink = c => { const s = $('.' + c, ruler), g = document.createRange(); g.selectNodeContents(s); const a = g.getBoundingClientRect(); return a.height > 0 ? [(a.top - s.getBoundingClientRect().top) / 100, a.height / 100] : null; };
       dm = { wd: widest('r-wd'), md: widest('r-md'), yr: widest('r-yr'), ln: widest('r-ln'), ink: { wd: ink('r-wd'), md: ink('r-md'), yr: ink('r-yr'), ln: ink('r-ln') } };
     }
-    return { tops, low, emW, vb, dm };
+    return { tops, low, emW, vb, dm, wl: config.words && timeOn ? widestWords() : 0 };
   }
-  // The plain digital time's a.m. and p.m. take the box of the widest of the day's words while the teacher chooses the
-  // time, so the arrows never move. Words that differ by more than a hair (утра, вечера) take it all day, so the time
-  // keeps its size when the part of the day changes. English and Spanish keep their own width.
+  // Time in words: the day's widest phrase at 8 px, so a window gives it two lines all day where it needs them. (At
+  // 8 px, since letters snap to whole pixels. The longest phrases by letters are the widest.)
+  let wlKey = null, wl8 = 0;
+  function widestWords() {
+    const key = getComputedStyle(document.body).fontFamily;
+    if (key === wlKey) return wl8;
+    const all = [];
+    for (let i = 0; i < DAY; i++) all.push(inWords(Math.floor(i / 60), i % 60, Board21.t));
+    const s = document.createElement('span');
+    Object.assign(s.style, { fontSize: '8px', fontWeight: getComputedStyle(wordsEl).fontWeight });
+    ruler.append(s);
+    wl8 = Math.max(...all.sort((a, b) => b.length - a.length).slice(0, 24).map(t => { s.textContent = t; return s.getBoundingClientRect().width; }));
+    s.remove(); wlKey = key;
+    return wl8;
+  }
+  // The plain digital time's a.m. and p.m.: words that differ by more than a hair (утра, вечера) take the box of the
+  // widest all day, so the time keeps its size when the part of the day changes, and the arrows never move while the
+  // teacher chooses the time. English and Spanish keep their own width.
   function steadyAp(disp) {
     const a = disp.apEl, was = a.textContent, fs = parseFloat(getComputedStyle(a).fontSize) || 1;
     a.style.minWidth = '0';
@@ -744,8 +759,10 @@
     else if (where === 'alone') { B = null; Y = [0, 0, W, H]; }
     const o = { W, where, x, A: null, D: null, Y, L: null, d: 0, t: 0, pad: null };
     if (B) {
-      const lineH = !words ? 0 : !showD ? Math.min(B[2] * WORDS_A, B[3] * WORDS_A / (1 + WORDS_A))
+      let lineH = !words ? 0 : !showD ? Math.min(B[2] * WORDS_A, B[3] * WORDS_A / (1 + WORDS_A))
         : !showA ? Math.min(B[2] * WORDS_D, B[3] * .25) : Math.min(B[2], B[3]) * .13;
+      // Where the widest phrase can't fit across at 8 px, room for two lines of it at 8 px (fitWords).
+      if (words && m.wl > B[2]) lineH = Math.max(lineH, Math.min(17, B[3] * .5));
       const R = [B[0], B[1], B[2], B[3] - lineH];
       if (words) o.L = [B[0], R[1] + R[3], B[2], lineH];
       if (showA && showD) {
@@ -1028,7 +1045,10 @@
     if (!span || span.offsetWidth <= W * .94) return;
     const one = H * .62 * W * .94 / span.offsetWidth;
     if (one >= 10) { el.style.fontSize = one + 'px'; return; }
-    // Under 10 px on one line (a long Russian or Ukrainian time in a small window): two balanced lines, if that's bigger.
+    el.style.fontSize = '8px';
+    const across = span.getBoundingClientRect().width > W;   // (one line at 8 px is wider than the box)
+    // Under 10 px on one line (a long Russian or Ukrainian time in a small window): two balanced lines, if that's bigger
+    // or one line can't fit across at 8 px.
     Object.assign(span.style, { whiteSpace: 'normal', display: 'inline-block', maxWidth: W * .94 + 'px', textWrap: 'balance', textAlign: 'center' });
     el.style.lineHeight = '1.05';
     el.style.alignItems = 'safe center';   // (taller than its line, as beside the date: from its top, never above it)
@@ -1036,7 +1056,7 @@
     el.style.fontSize = two + 'px';
     const lines = Math.round(span.offsetHeight / (two * 1.05));
     if (lines > 2) two *= 2 / lines;
-    if (two > one) { el.style.fontSize = Math.max(8, two) + 'px'; return; }
+    if (two > one || across) { el.style.fontSize = Math.max(8, two) + 'px'; return; }
     Object.assign(span.style, { whiteSpace: '', display: '', maxWidth: '' }); el.style.lineHeight = el.style.alignItems = '';
     el.style.fontSize = Math.max(8, one) + 'px';
   }

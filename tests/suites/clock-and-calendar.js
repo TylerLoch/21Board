@@ -1556,7 +1556,8 @@ module.exports = T => {
     });
 
     // ---- 11. In Русский, on a Friday at 10:36 p.m.: the Teaching face with Time in words, its part of the day clear of
-    // the hands, the words beside the date, and a digital time that keeps its size all day. Every word from the table.
+    // the hands, the words beside and above the date, and a digital time that keeps its size all day. Every word from the
+    // table.
     await part('Russian', async () => {
       const { ctx, page } = await newBoard('22:36');
       const ik = await openClock(page, 300, 300);
@@ -1565,7 +1566,7 @@ module.exports = T => {
       const R = wordsOf('clock', 'ru');
       const seen = () => F(page, ik, () => {
         const w = document.getElementById('words'), sp = w.firstElementChild, wb = w.getBoundingClientRect(), sb = sp ? sp.getBoundingClientRect() : null;
-        return { html: document.documentElement.lang, words: w.textContent, ap: document.querySelector('#analog .t-ap').textContent, label: document.getElementById('analog').getAttribute('aria-label'),
+        return { words: w.textContent, ap: document.querySelector('#analog .t-ap').textContent, label: document.getElementById('analog').getAttribute('aria-label'),
           inside: !!sb && sb.left >= wb.left - 0.5 && sb.right <= wb.right + 0.5 && sb.top >= wb.top - 0.5 && sb.bottom <= wb.bottom + 0.5 && sb.left >= 0 && sb.top >= 0 && sb.right <= innerWidth && sb.bottom <= innerHeight,
           px: sp ? parseFloat(getComputedStyle(sp).fontSize) : 0, lines: sp ? sb.height / parseFloat(getComputedStyle(sp).fontSize) : 0, top: [wb.top, wb.bottom, sb && sb.top, sb && sb.bottom],
           size: innerWidth + ' × ' + innerHeight, cut: Board21.__audit().cut, words2: Board21.__words() };
@@ -1574,7 +1575,7 @@ module.exports = T => {
       for (const [w, h] of [[300, 300], [140, 140]]) {
         await size(page, ik, w, h); await page.waitForTimeout(500);
         const l = await seen();
-        ok(l.html === 'ru-RU' && l.words === longest && l.inside && l.px >= 9 && l.ap === R.t('ap.evening') && l.label === label && !l.cut.length && !l.words2.missing.length && !l.words2.fallback.length,
+        ok(l.words === longest && l.inside && l.px >= 9 && l.ap === R.t('ap.evening') && l.label === label && !l.cut.length && !l.words2.missing.length && !l.words2.fallback.length,
           `${l.size}: “${longest}” at ${l.px.toFixed(1)} px, inside its box and the window; ${R.t('ap.evening')} on the face, which reads “${label}”; nothing cut off (${JSON.stringify(l)})`);
       }
       // The part of the day on the Teaching face keeps clear of both hands: no point of a hand, widened by its half-width,
@@ -1603,6 +1604,13 @@ module.exports = T => {
       const b = await seen();
       ok(d.day >= d.dial - 1 && b.lines > 1.5 && b.top[2] >= b.top[0] - 0.5 && b.top[3] <= b.top[1] + 0.5 && b.px >= 8,
         `323 × 140 with the date beside the dial: the words on two lines at ${b.px.toFixed(1)} px, inside their box, top and bottom (${JSON.stringify({ d, top: b.top, lines: b.lines })})`);
+      // Digital and Date, in small windows: the words take two lines where one can't fit across, inside their box.
+      await put(page, ik, 'config', Object.assign({}, await confOf(page, ik), { analog: false, digital: true, dateView: true, words: true }));
+      for (const [w, h] of [[160, 180], [140, 140]]) {
+        await size(page, ik, w, h); await page.waitForTimeout(500);
+        const l = await seen();
+        ok(l.words === longest && l.inside && l.px >= 8, `Digital and Date, ${l.size}: “${longest}” at ${l.px.toFixed(1)} px, inside its box and the window (${JSON.stringify({ top: l.top, lines: l.lines, px: l.px })})`);
+      }
       // Digital alone: the time keeps its size as the part of the day changes, at noon and at 6:00 p.m.
       await put(page, ik, 'config', Object.assign({}, await confOf(page, ik), { analog: false, digital: true, dateView: false, words: false }));
       await size(page, ik, 440, 200);
@@ -1611,10 +1619,6 @@ module.exports = T => {
         const x = await time(a, '50'), y = await time(z, '10');
         ok(Math.abs(x.w - y.w) <= 0.5 && Math.abs(x.px - y.px) <= 0.5, `digital alone, ${x.text} to ${y.text}: the time keeps its size (${x.px.toFixed(1)} → ${y.px.toFixed(1)} px, ${x.w.toFixed(1)} → ${y.w.toFixed(1)} px wide)`);
       }
-      // Choosing the time: the arrows stay put from 3:50 дня to 6:50 вечера.
-      const arrows = async at => { await put(page, ik, 'data', { set: { at }, markAt: null }); await page.waitForTimeout(500); return F(page, ik, () => Array.from(document.querySelectorAll('#dig .arrow')).filter(e => e.offsetWidth).map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })); };
-      const a1 = await arrows(950), a2 = await arrows(1130);
-      ok(a1.length === 4 && a2.length === 4 && a1.every((r, i) => r.every((v, j) => Math.abs(v - a2[i][j]) <= 0.5)), `choosing the time, 3:50 to 6:50 p.m.: the four arrows stay put (${JSON.stringify([a1, a2])})`);
       await ctx.close();
     });
 

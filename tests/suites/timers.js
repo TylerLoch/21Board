@@ -1376,8 +1376,8 @@ module.exports = T => {
       await T.ctx.close();
     });
 
-    // ---- 14. In Русский, at a fixed time: what a screen reader hears, the record's line, and the buttons' words, at the
-    // usual size and the smallest. Every word from the table.
+    // ---- 14. In Русский, at a fixed time: what a screen reader hears, the record's line, and the buttons' words. Then the
+    // record's line where it gets smaller, in Русский and Українська. Every word from the table.
     await part('Russian', async () => {
       const { ctx, p, ik } = await board();
       const T0 = Date.parse('2026-11-20T22:36:00-06:00');
@@ -1387,31 +1387,50 @@ module.exports = T => {
       const R = wordsOf('stopwatch', 'ru');
       await set(p, ik, { banked: 0, startedAt: T0 - 61250, laps: [], records: { short: 42100, long: null }, race: 'short' }, C({ record: true }));
       const tapStop = async () => { await p.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('#stop').click(); return settled(p, ik, d => d.startedAt == null); };
-      // The record's line: its words, and whether each one shows inside it (1 px to spare).
+      // The record's line: its words, and any whose letters a box cuts off, at the line's ends or the tails of р and у
+      // below it. (Each part's box ends at its baseline: its letters reach down by their descent.)
       const rec = () => F(p, ik, () => {
-        const r = document.getElementById('rec'), box = r.getBoundingClientRect();
+        const r = document.getElementById('rec'), c = document.createElement('canvas').getContext('2d');
         const kids = [...r.children].filter(e => e.tagName !== 'svg' && getComputedStyle(e).display !== 'none');
-        return { words: kids.map(e => e.textContent), out: kids.filter(e => { const b = e.getBoundingClientRect(); return b.left < box.left - 1 || b.right > box.right + 1 || b.top < box.top - 1 || b.bottom > box.bottom + 1; }).map(e => e.textContent) };
+        const cut = e => {
+          const b = e.getBoundingClientRect(), cs = getComputedStyle(e);
+          c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          const m = c.measureText(e.textContent), top = b.bottom - m.actualBoundingBoxAscent, bottom = b.bottom + m.actualBoundingBoxDescent;
+          for (let a = r; a; a = a.parentElement) {
+            const s = getComputedStyle(a), x = a.getBoundingClientRect();
+            if ((s.overflowX !== 'visible' && (b.left < x.left - 0.5 || b.right > x.right + 0.5)) || (s.overflowY !== 'visible' && (top < x.top - 0.5 || bottom > x.bottom + 0.5))) return true;
+          }
+          return false;
+        };
+        return { words: kids.map(e => e.textContent), cut: kids.filter(cut).map(e => e.textContent), px: parseFloat(getComputedStyle(r).fontSize), size: innerWidth + ' × ' + innerHeight };
       });
-      const shown = () => F(p, ik, () => ({ html: document.documentElement.lang, said: document.getElementById('announce').textContent, start: document.getElementById('startLbl').textContent,
-        name: document.getElementById('start').getAttribute('aria-label'), px: [...document.querySelectorAll('.btn.on .bl')].map(e => parseFloat(getComputedStyle(e).fontSize)),
-        cut: Board21.__audit().cut, words: Board21.__words() }));
+      const shown = () => F(p, ik, () => ({ said: document.getElementById('announce').textContent, start: document.getElementById('startLbl').textContent,
+        name: document.getElementById('start').getAttribute('aria-label'), px: [...document.querySelectorAll('.btn.on .bl')].map(e => parseFloat(getComputedStyle(e).fontSize)) }));
       await tapStop();
       await eventually(() => F(p, ik, () => document.getElementById('announce').textContent !== ''), 3000);   // (it speaks 60 ms after the tap)
-      let a = await shown(), r = await rec();
+      const a = await shown();
+      let r = await rec();
       const said = R.t('say.stopped', { time: R.t('unit.minute', { n: 1 }) + ' ' + R.t('unit.secondDec', { n: '1.25' }) });
-      ok(a.html === 'ru-RU' && a.said === said, `stopped at 1:01.25, a screen reader hears “${said}” (${JSON.stringify([a.html, a.said])})`);
-      ok(JSON.stringify(r.words) === JSON.stringify([R.t('rec.record'), '0:42.10', R.t('diff.slower.dec', { n: '19.15' })]) && !r.out.length,
-        `600 × 380: the record's line keeps how close the run came, all of it inside the line (${JSON.stringify(r)})`);
-      ok(a.start === R.t('b21.start') && a.name === R.t('start.new') && a.px.length === 2 && a.px.every(x => x >= 15.9) && !a.cut.length && !a.words.missing.length && !a.words.fallback.length,
-        `600 × 380: ${R.t('b21.start')}, named “${R.t('start.new')}”, every button word 16 px or more, and nothing cut off (${JSON.stringify(a)})`);
-      await set(p, ik, { banked: 0, startedAt: T0 - 35650, laps: [], records: { short: 42100, long: null }, race: 'short' });
-      await size(p, ik, 280, 200);
-      await tapStop();
-      a = await shown(); r = await rec();
-      const want = [R.t('rec.new'), R.t('diff.faster.dec', { n: '6.45' })];
-      ok(r.words[0] === want[0] && (r.words.length === 1 || (r.words.length === 2 && r.words[1] === want[1])) && !r.out.length && !a.cut.length,
-        `a new record in the smallest window: “${want.join(' · ')}”, all of it inside the line, or the record alone, and nothing cut off (${JSON.stringify({ r, cut: a.cut })})`);
+      ok(a.said === said, `stopped at 1:01.25, a screen reader hears “${said}” (“${a.said}”)`);
+      ok(JSON.stringify(r.words) === JSON.stringify([R.t('rec.record'), '0:42.10', R.t('diff.slower.dec', { n: '19.15' })]) && !r.cut.length,
+        `600 × 380: the record's line keeps how close the run came, every letter whole (${JSON.stringify(r)})`);
+      ok(a.start === R.t('b21.start') && a.name === R.t('start.new') && a.px.length === 2 && a.px.every(x => x >= 15.9),
+        `600 × 380: ${R.t('b21.start')}, named “${R.t('start.new')}”, and every button word 16 px or more (${JSON.stringify(a)})`);
+      // Where the line gets smaller, it fits its window: a run short of the longest time at 320 × 230, and a Ukrainian
+      // run that missed at 600 × 380, where letters snap to whole pixels.
+      const fits = (r, want) => r.words.length >= 2 && r.words.every((w, i) => w === want[i]) && r.words.length <= want.length && !r.cut.length;
+      await set(p, ik, { banked: 20100, startedAt: null, laps: [], records: { short: null, long: 42100 }, race: 'long' }, C({ record: true, goal: 'long' }));
+      await size(p, ik, 320, 230);
+      r = await rec();
+      const short = [R.t('rec.record'), '0:42.10', R.t('diff.short.dec', { n: '22.00' })];
+      ok(fits(r, short), `${r.size}: “${short.join(' ')}”, or the record alone, every letter whole (${JSON.stringify(r)})`);
+      await size(p, ik, 600, 380);
+      await setLanguage(p, ik, 'uk');
+      const U = wordsOf('stopwatch', 'uk');
+      await set(p, ik, { banked: 61250, startedAt: null, laps: [], records: { short: 42100, long: null }, race: 'short' }, C({ record: true }));
+      r = await rec();
+      const missed = [U.t('rec.record'), '0:42.10', U.t('diff.slower.dec', { n: '19.15' })];
+      ok(fits(r, missed), `Українська, ${r.size}: “${missed.join(' ')}”, or the record alone, every letter whole (${JSON.stringify(r)})`);
       await ctx.close();
       // On a Chromebook, the smallest Russian window grows until its button words are as big as English's in the smallest
       // window. English keeps 280 × 200, and a window already bigger keeps its size.

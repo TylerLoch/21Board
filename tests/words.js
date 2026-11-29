@@ -12,7 +12,7 @@
  *   5-12. the engine: lookup, plurals, placeholders, numbers and dates, frame names and addresses, the pseudo
  *      language, and the common words; and the fonts: the board's Inter has every letter of tools/inter-chars.json and
  *      every words table, one weight axis with a heavier regular, and the Calculator's italic has its letters;
- *   13. the Clock's Time in words, against typed cases. An edit to a number row changes its case in the same change.
+ *   13. the Clock's Time in words, against typed cases. Edit a number row, and edit its case in the same change.
  * The rule checks, the Sheet, and the engine's plurals run on a widget of the tests' own (FIXTURE below), so a
  * reviewer's edit to a real widget's words never breaks them, but for 13. It writes no file: every broken copy and
  * round trip stays in memory.
