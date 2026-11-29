@@ -1242,16 +1242,18 @@
     for (const i of own.map((w, i) => i).sort((a, b) => own[b] - own[a] || en[a] - en[b])) if (en[i] < low) { low = en[i]; out.push(i); }
     return out;
   }
-  // Each minute's Time in words, its width at 8 px, in English (en) or the window's language.
+  // Each minute's Time in words, its width at 8 px, in English (en) or the window's language. All 1,440 are laid out at
+  // once, so a slow Chromebook measures them in one go.
   const wwCache = {};
   function wordWidths(en) {
     const key = getComputedStyle(document.body).fontFamily + (en ? '|en' : '');
     if (key in wwCache) return wwCache[key];
-    const t = en ? Board21.ui : Board21.t, s = document.createElement('span'), out = [];
-    Object.assign(s.style, { fontSize: '8px', fontWeight: getComputedStyle(wordsEl).fontWeight });
-    ruler.append(s);
-    for (let i = 0; i < DAY; i++) { s.textContent = inWords(Math.floor(i / 60), i % 60, t); out.push(s.getBoundingClientRect().width); }
-    s.remove();
+    const t = en ? Board21.ui : Board21.t, box = document.createElement('div'), all = [];
+    Object.assign(box.style, { fontSize: '8px', fontWeight: getComputedStyle(wordsEl).fontWeight });
+    for (let i = 0; i < DAY; i++) { const s = document.createElement('span'); s.textContent = inWords(Math.floor(i / 60), i % 60, t); box.append(s); all.push(s); }
+    ruler.append(box);
+    const out = all.map(s => s.getBoundingClientRect().width);
+    box.remove();
     return (wwCache[key] = out);
   }
   // The words that set the sizes, in English or the window's language: Now and the Set badge, the date's ruler, the parts
@@ -1560,7 +1562,7 @@
     setInterval(() => { if (!anim) tick(); }, 250);
     // Fonts can arrive after the first layout. Each one that loads measures the date's longest line and the smallest window
     // again, in it.
-    const fontIn = () => { for (const k in minCache) delete minCache[k]; shape(); layout(); };
+    const fontIn = () => { for (const c of [minCache, wwCache]) for (const k in c) delete c[k]; shape(); layout(); };
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fontIn);
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { refKey = null; fontIn(); });
   });

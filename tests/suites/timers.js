@@ -1431,6 +1431,17 @@ module.exports = T => {
       r = await rec();
       const missed = [U.t('rec.record'), '0:42.10', U.t('diff.slower.dec', { n: '19.15' })];
       ok(fits(r, missed), `Українська, ${r.size}: “${missed.join(' ')}”, or the record alone, every letter whole (${JSON.stringify(r)})`);
+      // With Hundredths off, a run that missed by under a second: English's smallest window keeps how close it came, and
+      // so does Spanish's.
+      for (const code of ['en', 'es']) {
+        await setLanguage(p, ik, code);
+        await set(p, ik, { banked: 42600, startedAt: null, laps: [], records: { short: 42100, long: null }, race: 'short' }, C({ record: true, hundredths: false }));
+        await size(p, ik, 280, 200);
+        r = await rec();
+        const W = wordsOf('stopwatch', code), under = [W.t('rec.record'), '0:42', W.t('diff.slower.under')];
+        ok(JSON.stringify(r.words) === JSON.stringify(under) && !r.cut.length && r.px >= 11,
+          `${code}, Hundredths off, asked for 280 × 200: at ${r.size}, “${under.join(' ')}” at 11 px or more, every letter whole (${JSON.stringify(r)})`);
+      }
       await ctx.close();
       // On a Chromebook, the smallest Russian window grows until its button words are as big as English's in the smallest
       // window. English keeps 280 × 200, and a window already bigger keeps its size.
@@ -1448,28 +1459,35 @@ module.exports = T => {
       const usual = await px();
       ok(usual.inner.join() === '600,380' && usual.px >= en.px, `Chromebook, Русский at 600 × 380: the window keeps its size (${usual.inner.join(' × ')}, its words ${usual.px.toFixed(1)} px)`);
       await B.ctx.close();
-      // With Beat the record on, every record line the smallest Russian window shows is 12 px or more on a Chromebook's
-      // screen: a new record, a run that missed, the next run's race, and a first record. English keeps 280 × 200.
+      // With Beat the record on, every record line a Russian window smaller than the usual one shows is 12 px or more on a
+      // Chromebook's screen, whatever the gap: a run that missed by over a minute, a ten-minute run beaten by a second,
+      // and the next run's race. At the usual 600 × 380, a run that missed keeps how close it came. English keeps 280 × 200.
       const S = await board({}, true);
       const recPx = () => F(S.p, S.ik, () => { const r = document.getElementById('rec'), z = Board21.context.window.zoom;
         return { shown: !r.classList.contains('none') && getComputedStyle(r).display !== 'none', px: parseFloat(getComputedStyle(r).fontSize) * z, inner: [innerWidth, innerHeight],
-          words: [...r.children].filter(e => e.tagName !== 'svg' && getComputedStyle(e).display !== 'none').map(e => e.textContent).join(' ') }; });
-      const miss = { banked: 61250, startedAt: null, laps: [], records: { short: 42100, long: null }, race: 'short' };
+          words: [...r.children].filter(e => e.tagName !== 'svg' && getComputedStyle(e).display !== 'none').map(e => e.textContent) }; });
+      const miss = { banked: 207400, startedAt: null, laps: [], records: { short: 142100, long: null }, race: 'short' };
       await set(S.p, S.ik, miss, C({ record: true }));
       await size(S.p, S.ik, 280, 200);
       const enRec = await recPx();
       ok(enRec.inner.join() === '280,200', `Chromebook, English with Beat the record: the smallest window is 280 × 200 (${enRec.inner.join(' × ')})`);
       await setLanguage(S.p, S.ik, 'ru'); await S.p.waitForTimeout(600);
       for (const [name, d] of [
-        ['a new record', { banked: 35650, startedAt: null, laps: [], records: { short: 35650, long: null }, race: 'short', beat: { mode: 'short', was: 42100 } }],
-        ['a run that missed', miss],
-        ['the next run’s race', { banked: 30000, startedAt: null, laps: [], records: { short: 42100, long: null }, race: null }],
-        ['a first record', { banked: 35650, startedAt: null, laps: [], records: { short: 35650, long: null }, race: 'short', beat: { mode: 'short', was: null } }]]) {
+        ['a run that missed by 1:05.30', miss],
+        ['a ten-minute run beaten by a second', { banked: 609700, startedAt: null, laps: [], records: { short: 609700, long: null }, race: 'short', beat: { mode: 'short', was: 610000 } }],
+        ['the next run’s race', { banked: 30000, startedAt: null, laps: [], records: { short: 42100, long: null }, race: null }]]) {
         await set(S.p, S.ik, d, C({ record: true }));
-        await size(S.p, S.ik, 280, 200);
-        const l = await recPx();
-        ok(l.shown && l.px >= 12, `Chromebook, Русский asked for 280 × 200 with ${name}: at ${l.inner.join(' × ')}, “${l.words}” is ${l.px.toFixed(1)} px on the screen`);
+        for (const [w, h] of [[280, 200], [510, 364]]) {
+          await size(S.p, S.ik, w, h);
+          const l = await recPx();
+          ok(l.shown && l.px >= 12, `Chromebook, Русский asked for ${w} × ${h} with ${name}: at ${l.inner.join(' × ')}, “${l.words.join(' ')}” is ${l.px.toFixed(1)} px on the screen`);
+        }
       }
+      await set(S.p, S.ik, { banked: 48550, startedAt: null, laps: [], records: { short: 42100, long: null }, race: 'short' }, C({ record: true }));
+      await size(S.p, S.ik, 600, 380);
+      const u = await recPx();
+      ok(u.inner.join() === '600,380' && u.words.join() === [R.t('rec.record'), '0:42.10', R.t('diff.slower.dec', { n: '6.45' })].join(),
+        `Chromebook, Русский at 600 × 380: a run that missed by 6.45 seconds keeps how close it came (“${u.words.join(' ')}”, ${u.px.toFixed(1)} px on the screen)`);
       await S.ctx.close();
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));

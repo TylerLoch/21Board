@@ -1317,7 +1317,8 @@
       key = 'none';
       line = [span('', Board21.t('rec.nextSets'))];
     }
-    key += '|' + L.sf + '|' + L.rec.w;
+    var floor = recFloor(innerWidth, innerHeight);
+    key += '|' + L.sf + '|' + L.rec.w + '|' + floor;
     if (key === recKey) return;
     recKey = key;
     recEl.innerHTML = icon;   // (the flag or the star: the page's own drawing, no words)
@@ -1329,16 +1330,18 @@
       if (d && fitPx < Math.max(14, Math.ceil(14 / (zoom || 1))) && (L.rec.w / need < 0.72 || fitPx < 11)) { d.style.display = 'none'; need = lineWidth(); }
       if (need > L.rec.w) {
         // Letters snap to whole pixels, so a smaller line isn't quite in step with its size: down a pixel at a time
-        // until it fits. Where it can't at 11 px, the gap drops out.
-        var px = smaller(need);
-        if (d && d.style.display !== 'none' && lineWidth(px) > L.rec.w) { d.style.display = 'none'; px = smaller(lineWidth()); }
+        // until it fits. Where it can't at 11 px, or at the floor (recFloor), the gap drops out.
+        var px = smaller(need, floor > 0);
+        if (d && d.style.display !== 'none' && (lineWidth(px) > L.rec.w || px < floor)) { d.style.display = 'none'; px = smaller(lineWidth(), floor > 0); }
         recEl.style.fontSize = px + 'px';
       }
     }
   }
-  function smaller(need) {
+  // up: as big as it fits, up to the line's size (another language's window smaller than the usual one).
+  function smaller(need, up) {
     var L = cur.L, px = Math.max(11, Math.floor(L.sf * L.rec.w / need));
     while (px > 11 && lineWidth(px) > L.rec.w) px--;
+    while (up && px < L.sf && lineWidth(px + 1) <= L.rec.w) px++;
     return px;
   }
   function lineWidth(px) {
@@ -1505,76 +1508,145 @@
   }
   // Another language's button words read as large as English's: its smallest window, in the same shape, is the first
   // where they are as big as English's at 280 × 200, or as big as the row aims for (16 px, or 14 px on the screen) where
-  // that's smaller. With Beat the record on, every record line it can show is as big as English's smallest at 280 × 200
-  // too (recWant), and keeps its gap where English's does, up to the usual window's size (widgets/registry.js): a usual
-  // window keeps its size. English keeps 280 × 200, and a bigger window keeps its size.
+  // that's smaller. With Beat the record on, its record lines read as well as English's too (recOk), there and in every
+  // bigger window of that shape up to the usual size (widgets/registry.js). A line's type grows faster than its room
+  // in some steps, so a gap that stays in one size can drop in the next. Where no size smaller than the usual one does,
+  // the usual size is the smallest. English keeps 280 × 200, and a bigger window keeps its size.
   var USUAL = [600, 380];
   function wordsMin() {
     if (Board21.language === 'en') return null;
     var k = ['words', zoom, cfg.record && cfg.goal + cfg.hundredths, getComputedStyle(document.body).fontFamily].join('|');
     if (k in minCache) return minCache[k];
-    var z = zoom || 1, M = metrics(), E = Object.assign({}, M, M.en), best = null, L0 = plan(280, 200, false, E);
-    var want = Math.min(buttonType(L0, E, z).bf, Math.floor(Math.max(16, 14 / z) * 10) / 10), rec = cfg.record ? recWant(L0, z) : null;
+    var z = zoom || 1, M = metrics(), E = Object.assign({}, M, M.en), best = null, first = null, seen = false, L0 = plan(280, 200, false, E);
+    var want = Math.min(buttonType(L0, E, z).bf, Math.floor(Math.max(16, 14 / z) * 10) / 10), rec = cfg.record ? recRule() : null;
     for (var s = 1; s <= 3.0001; s += 0.02) {
-      var w = Math.round(280 * s), h = Math.round(200 * s), L = plan(w, h), usual = Math.round(280 * (s + 0.02)) > USUAL[0] || Math.round(200 * (s + 0.02)) > USUAL[1];
-      if (buttonType(L, M, z).bf >= want && (!rec || usual || recOk(L, z, rec))) { best = s > 1 ? [w, h] : null; break; }
+      var w = Math.round(280 * s), h = Math.round(200 * s), L = plan(w, h), past = w > USUAL[0] || h > USUAL[1];
+      if (rec && past && seen) { best = first || USUAL; break; }
+      if (buttonType(L, M, z).bf < want) { first = null; continue; }
+      if (!rec || past) { best = [w, h]; break; }   // (buttons that need more than the usual size)
+      seen = true;
+      if (!recOk(L, w, h, z, rec)) first = null; else if (!first) first = [w, h];
     }
-    return (minCache[k] = best);
+    return (minCache[k] = best && best[0] > 280 ? best : null);
   }
-  // The record's lines for the smallest window: every line it can show, with a gap of 6.45 and of 19.15 seconds. Each is
-  // [icon, parts], and a part is [kind, words]: '' plain, 'b' the record's time, 'lbl' a star's words, or 'diff' the gap.
+  // The floor for a record line in another language's window smaller than the usual one: English's smallest line at
+  // 280 × 200, or 12 px on the screen where English shows none there, as on a Chromebook. A line that would go under it
+  // drops its gap (drawRecord). English's lines, and those in a window the usual size or bigger, stay as they are.
+  function recFloor(W, H) {
+    return Board21.language !== 'en' && (W < USUAL[0] || H < USUAL[1]) ? recRule().T : 0;
+  }
+  // What another language's record lines reach for: the floor (T), and whether each of English's lines keeps its gap at
+  // 280 × 200 (gaps). With the window's own lines (own) and a ruler for them all (meter).
+  function recRule() {
+    var k = ['rec', zoom, cfg.goal, cfg.hundredths, getComputedStyle(document.body).fontFamily].join('|');
+    if (k in minCache) return minCache[k];
+    var z = zoom || 1, M = metrics(), L0 = plan(280, 200, false, Object.assign({}, M, M.en));
+    var en = recLines(Board21.ui), own = recLines(Board21.t), meter = recMeter(en.concat(own));
+    var drawn = L0.rec ? en.map(function (l) { return recDrawn(l, L0, z, 0, meter); }) : [];
+    var T = Math.ceil((L0.rec ? Math.min.apply(null, drawn.map(function (d) { return Math.max(11, d.px); })) : 12 / z) - 1e-6);
+    return (minCache[k] = { T: T, gaps: drawn.map(function (d) { return d.gap; }), own: own, meter: meter });
+  }
+  // Every kind of record line the window can show, in t's words: the record as each kind of time (0:42.10, 10:10, and
+  // 1:00:00), and every kind of gap (hundredths, whole seconds in each plural form, under a second, and a minute or
+  // more). Each is { icon, parts }, and a part is [kind, words]: '' plain, 'b' the record's time, 'lbl' a star's words,
+  // or 'diff' the gap.
   function recLines(t) {
-    var long = cfg.goal === 'long', r = fmt(42100), out = [[FLAG, [['', t('rec.nextRaces')], ['b', r]]], ['', [['', t('rec.nextSets')]]],
-      ['', [['', t('rec.thisSets')]]], [STAR, [['lbl', t('rec.first')]]], [FLAG, [['', t('rec.record')], ['b', r]]]];
-    [6450, 19150].forEach(function (g) {
-      out.push([STAR, [['lbl', t('rec.new')], ['diff', gainText(42100, 42100 - g, long ? 'longer' : 'faster', t)]]]);
-      out.push([FLAG, [['', t('rec.record')], ['b', r], ['diff', gainText(42100 + g, 42100, long ? 'short' : 'slower', t)]]]);
+    var long = cfg.goal === 'long', out = [], gaps = [];
+    var add = function (icon, parts) { out.push({ icon: icon, parts: parts }); };
+    [42100, 610000, 3600000].forEach(function (r) {
+      add(FLAG, [['', t('rec.nextRaces')], ['b', fmt(r)]]);
+      add(FLAG, [['', t('rec.record')], ['b', fmt(r)]]);
+    });
+    add('', [['', t('rec.nextSets')]]); add('', [['', t('rec.thisSets')]]); add(STAR, [['lbl', t('rec.first')]]);
+    // Each gap: the shorter time, and how much longer the other is. Hundredths show under ten minutes.
+    if (cfg.hundredths) gaps.push([42100, 6450], [42100, 19150], [42100, 65250]);
+    (cfg.hundredths ? [610000, 3600000] : [42100, 610000, 3600000]).forEach(function (lo) {
+      [21000, 23000, 25000, 400, 65000, 605000].forEach(function (g) { gaps.push([lo, g]); });
+    });
+    gaps.forEach(function (g) {
+      var best = long ? g[0] + g[1] : g[0], other = long ? g[0] : g[0] + g[1];
+      add(STAR, [['lbl', t('rec.new')], ['diff', gainText(other, best, long ? 'longer' : 'faster', t)]]);
+      add(FLAG, [['', t('rec.record')], ['b', fmt(best)], ['diff', gainText(other, best, long ? 'short' : 'slower', t)]]);
     });
     return out;
   }
-  // A record line's width at px, laid out as the line is: whole, and without its gap (bare).
-  var recProbe = null;
-  function recWidth(line, px) {
-    if (!recProbe) {
-      recProbe = document.createElement('p'); recProbe.className = 'rec'; recProbe.setAttribute('aria-hidden', 'true');
-      recProbe.style.cssText = 'position: fixed; left: -9999px; top: 0; margin: 0; visibility: hidden';
-      document.body.appendChild(recProbe);
-    }
-    recProbe.style.fontSize = px + 'px';
-    recProbe.innerHTML = line[0];
-    line[1].forEach(function (p) {
-      var e = document.createElement(p[0] === 'b' ? 'b' : 'span');
-      if (p[0] && p[0] !== 'b') e.className = p[0];
-      if (p[0] === 'lbl') e.style.fontWeight = 650;   // (as .face.best has it)
-      e.textContent = p[1]; recProbe.appendChild(e);
+  // A ruler for record lines, laid out as drawRecord lays them out: every part measured at once in a hidden .rec, once
+  // for each size. It returns a line's width at px, with or without its gap, added up as lineWidth() adds it.
+  var recProbe = null, recOwner = null;
+  function recMeter(lines) {
+    var parts = [], index = {}, at = {}, self = {};
+    lines.forEach(function (l) {
+      l.keys = l.parts.map(function (p) {
+        var k = p[0] + '|' + p[1];
+        if (!(k in index)) { index[k] = parts.length; parts.push(p); }
+        return index[k];
+      });
     });
-    var kids = recProbe.children, gapPx = parseFloat(getComputedStyle(recProbe).columnGap) || 0, w = 0, bare = 0;
-    for (var i = 0; i < kids.length; i++) {
-      var x = (parseFloat(getComputedStyle(kids[i]).width) || 0) + (i ? gapPx : 0);
-      w += x; if (!kids[i].classList.contains('diff')) bare += x;
+    var widths = function (px) {
+      if (at[px]) return at[px];
+      if (!recProbe) {
+        recProbe = document.createElement('p'); recProbe.className = 'rec'; recProbe.setAttribute('aria-hidden', 'true');
+        recProbe.style.cssText = 'position: fixed; left: -9999px; top: 0; margin: 0; visibility: hidden';
+        document.body.appendChild(recProbe);
+      }
+      if (recOwner !== self) {
+        recOwner = self;
+        recProbe.innerHTML = FLAG;   // (the flag and the star are both 1em wide)
+        parts.forEach(function (p) {
+          var e = document.createElement(p[0] === 'b' ? 'b' : 'span');
+          if (p[0] && p[0] !== 'b') e.className = p[0];
+          if (p[0] === 'lbl') e.style.fontWeight = 650;   // (as .face.best has it)
+          e.textContent = p[1]; recProbe.appendChild(e);
+        });
+      }
+      recProbe.style.fontSize = px + 'px';
+      var kids = recProbe.children, m = { icon: parseFloat(getComputedStyle(kids[0]).width) || 0, gap: parseFloat(getComputedStyle(recProbe).columnGap) || 0, parts: [] };
+      for (var i = 1; i < kids.length; i++) m.parts.push(parseFloat(getComputedStyle(kids[i]).width) || 0);
+      return (at[px] = m);
+    };
+    return function (line, px, gap) {
+      var m = widths(px), w = 0, n = 0;
+      if (line.icon) { w += m.icon; n++; }
+      line.keys.forEach(function (k, i) { if (gap || line.parts[i][0] !== 'diff') { w += m.parts[k] + (n ? m.gap : 0); n++; } });
+      return Math.ceil(w);
+    };
+  }
+  // How drawRecord draws a line in a window's layout L, step by step: its size, whether its gap stays, and whether it
+  // fits. floor: recFloor's. W: a ruler (recMeter).
+  function recDrawn(line, L, z, floor, W) {
+    var sf = L.sf, w = L.rec.w, gap = line.parts.some(function (p) { return p[0] === 'diff'; });
+    var smallest = function (need, g) {
+      var px = Math.max(11, Math.floor(sf * w / need));
+      while (px > 11 && W(line, px, g) > w) px--;
+      while (floor > 0 && px < sf && W(line, px + 1, g) <= w) px++;
+      return px;
+    };
+    var need = W(line, sf, gap), px = sf;
+    if (need > w) {
+      var fitPx = sf * w / need;
+      if (gap && fitPx < Math.max(14, Math.ceil(14 / z)) && (w / need < 0.72 || fitPx < 11)) { gap = false; need = W(line, sf, false); }
+      if (need > w) {
+        px = smallest(need, gap);
+        if (gap && (W(line, px, true) > w || px < floor)) { gap = false; px = smallest(W(line, sf, false), false); }
+      }
     }
-    return { at: px, w: Math.ceil(w), bare: Math.ceil(bare), gap: w > bare };
+    return { px: px, gap: gap, fits: W(line, px, gap) <= w };
   }
-  // The size drawRecord draws a line at in a window's layout L, and whether its gap stays. (e: its widths at e.at px.)
-  function recDrawn(e, L, z) {
-    var sf = L.sf, w = L.rec.w, gap = e.gap, need = e.w * sf / e.at;
-    if (need <= w) return { px: sf, gap: gap };
-    var fitPx = sf * w / need;
-    if (gap && fitPx < Math.max(14, Math.ceil(14 / z)) && (w / need < 0.72 || fitPx < 11)) gap = false;
-    var px = Math.min(sf, Math.floor(w * e.at / (gap ? e.w : e.bare)));
-    if (gap && px < 11) { gap = false; px = Math.min(sf, Math.floor(w * e.at / e.bare)); }
-    return { px: px, gap: gap };
-  }
-  // What another language's record lines reach for: the smallest of English's lines at 280 × 200 (L0), or 12 px on the
-  // screen where English shows none there; and the gap in each line where English's keeps it. The window's own lines are
-  // measured at that size.
-  function recWant(L0, z) {
-    var en = L0.rec ? recLines(Board21.ui).map(function (l) { return recDrawn(recWidth(l, 100), L0, z); }) : [];
-    var T = Math.ceil((L0.rec ? Math.min.apply(null, en.map(function (d) { return Math.max(11, d.px); })) : 12 / z) - 1e-6);
-    return { T: T, gaps: en.map(function (d) { return d.gap; }), own: recLines(Board21.t).map(function (l) { return recWidth(l, T); }) };
-  }
-  function recOk(L, z, rec) {
-    return !L.rec || rec.own.every(function (e, i) { var d = recDrawn(e, L, z); return d.px >= rec.T && (d.gap || !rec.gaps[i]); });
+  // Another language's record lines at W × H (layout L) read as well as English's at 280 × 200, in every window at least
+  // that big: each whole, at the floor or bigger, and keeping its gap where English's does. A taller window has wider
+  // margins and bigger type, and a pixel more of width can mean a pixel less of line. So the lines are tried on the
+  // narrower line of W × H and a square window as wide, less a pixel: at the smaller type for the floor, and at the
+  // bigger type for the gap, which drops sooner in bigger type.
+  function recOk(L, W, H, z, rec) {
+    var rows = [L, plan(W, Math.max(W, H))].filter(function (x) { return x.rec; });
+    if (!rows.length) return true;
+    var sfs = rows.map(function (x) { return x.sf; }), w = Math.min.apply(null, rows.map(function (x) { return x.rec.w; })) - 1;
+    var small = { sf: Math.min.apply(null, sfs), rec: { w: w } }, big = { sf: Math.max.apply(null, sfs), rec: { w: w } };
+    var floor = W < USUAL[0] || H < USUAL[1] ? rec.T : 0;
+    return rec.own.every(function (l, i) {
+      var d = recDrawn(l, small, z, floor, rec.meter);
+      return d.fits && d.px >= rec.T && (!rec.gaps[i] || recDrawn(l, big, z, floor, rec.meter).gap);
+    });
   }
   function syncMin() {
     var a = listOn() ? listMin() : null, b = wordsMin();
