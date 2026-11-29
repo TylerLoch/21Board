@@ -106,8 +106,8 @@ Board21.words({
     'note.comma': { note: 'Shows under the problem when a comma is typed in a Russian or Ukrainian window. The comma is left out, since a comma here only groups thousands, as in 1,500. Says to type a point for a decimal. One student at the keyboard reads it. Never shows in English or Spanish.',
       en: 'Use a point for decimals, like 1.5.',
       es: 'Usa un punto para los decimales, como 1.5.',
-      ru: 'Пиши точку, а не запятую: 1.5',
-      uk: 'Пиши крапку, а не кому: 1.5' },
+      ru: 'Ставь точку, а не запятую: 1.5',
+      uk: 'Став крапку, а не кому: 1.5' },
 
     history: { note: 'Screen reader name of the History panel, the list of earlier problems. The menu row of the same name stays English.',
       en: 'History',
