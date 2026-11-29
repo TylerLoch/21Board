@@ -141,7 +141,8 @@ module.exports = T => {
     ok(info.todays.length === 1 && info.todays[0] === info.date, `exactly one day is highlighted, and it is today (${info.todays.join(',')})`);
     ok(info.firstDow === 'Sunday', 'week starts on Sunday by default');
     await cal.locator('#next').click(); await page.waitForTimeout(150);
-    ok((await cal.locator('.day.today').count()) === 0 && await cal.locator('#today').isVisible(), 'next month: no today highlight, Today button shown');
+    // Next month's own days. On the month's last days, today also shows, faded, among next month's leading days.
+    ok((await cal.locator('.day.today:not(.other)').count()) === 0 && await cal.locator('#today').isVisible(), 'next month: no today highlight, Today button shown');
     await cal.locator('#today').click(); await page.waitForTimeout(150);
     ok((await cal.locator('.day.today').count()) === 1, 'Today button returns to the current month');
     await page.click('.win[data-ikey="calendar:1"] .win-label'); await page.click('#menu [data-id="mon"]'); await page.waitForTimeout(300);
