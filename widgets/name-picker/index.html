@@ -224,6 +224,8 @@ window.NamePicker = {
   .foot.measure #round, .foot.measure #undo { white-space: nowrap; }
   button { font: inherit; border: 0; cursor: pointer; border-radius: 999px; background: var(--b21-surface-2); color: var(--b21-text); height: clamp(36px, 12vh, 64px); padding: 0 clamp(12px, 4vw, 28px); font-size: clamp(14px, 4.5vh, 22px); font-weight: 650; }
   button.primary { background: var(--b21-accent); color: var(--b21-on-accent); min-width: min(40vw, 320px); white-space: nowrap; }
+  /* (A label too long for the window even at its smallest letters, from fitGo(): two lines.) */
+  #go.wrap { white-space: normal; text-wrap: balance; height: auto; min-height: clamp(36px, 12vh, 64px); line-height: 1.15; padding-block: 4px; max-width: 100%; }
   button:disabled { opacity: .45; cursor: default; }
   button.small { height: auto; min-height: clamp(30px, 9vh, 44px); font-size: clamp(12px, 3.4vh, 16px); padding: 4px 14px; font-weight: 600; line-height: 1.1; }
   /* The status and Start over (or Undo) each sit in the middle of their space; the status wraps onto even lines. */
@@ -561,6 +563,7 @@ window.NamePicker = {
     const foot = $('go').parentNode;
     if (reach) foot.style.setProperty('--np-corners', reach + 'px'); else foot.style.removeProperty('--np-corners');
     foot.classList.remove('stack');
+    fitGo(foot);
     // The status and Start over (or Undo) each get half of what the main button leaves. The status may take two lines
     // there. Start over may too in a window, but only one when it fills the board. Undo is one word. Any more, or a word
     // too long for it: both go on a row above the main button.
@@ -570,6 +573,18 @@ window.NamePicker = {
     const round = Math.max($('round').hidden ? 0 : $('round').offsetWidth, $('undo').hidden ? 0 : $('undo').offsetWidth);
     foot.classList.remove('measure');
     if (lines > 2.5 || (lines && st.offsetWidth > col + 1) || round > col + 1) foot.classList.add('stack');
+  }
+  // The main button's label on one line, its letters smaller where the window is too narrow for it (down to 12 px), and
+  // on two lines where even that is too wide. English never needs either at any size the board allows.
+  function fitGo(foot) {
+    const go = $('go');
+    go.classList.remove('wrap'); go.style.fontSize = '';
+    // (Its room: the foot less its two gaps. The grid squeezes a button that is too wide, so its words are measured.)
+    const room = foot.clientWidth - 16, w = () => Math.max(go.offsetWidth, go.scrollWidth);
+    if (!(room > 0) || w() <= room) return;
+    const fs = parseFloat(getComputedStyle(go).fontSize), pad = parseFloat(getComputedStyle(go).paddingLeft) * 2;
+    go.style.fontSize = Math.max(12, Math.floor(fs * (room - pad) / (w() - pad) * 10) / 10) + 'px';
+    if (w() > room) go.classList.add('wrap');
   }
   // Edit names on top, with the board's own pencil. Then the ways to pick, and a row of numbers: Names at a time, or in
   // Groups how many groups. Versus and Bracket have no number: Versus is always two, and in Bracket everyone plays. No

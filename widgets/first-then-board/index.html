@@ -129,6 +129,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      margin-left: auto;   /* (on the right, with or without the pill) */
     }
 
     /* Small 48px Icon Buttons */
@@ -392,6 +393,7 @@
       25% { transform: rotate(-6deg) scale(1.12); }
       75% { transform: rotate(6deg) scale(1.12); }
     }
+    .pecs-card .pecs-icon.still { animation: none; }   /* (fitLabel: no room to float without covering the badge) */
     body.no-motion .pecs-icon,
     body.no-motion .arrow-symbol,
     body.no-motion .arrow-sparkle {
@@ -406,6 +408,10 @@
       margin-top: 0.5vmin;
       word-break: break-word;
       padding: 0 0.5vmin;
+    }
+    .pecs-label.measuring {
+      word-break: normal;
+      overflow-wrap: normal;
     }
     .pecs-tap-hint {
       font-size: clamp(10px, 1.6vmin, 12px);
@@ -696,6 +702,8 @@
       color: var(--b21-text, #1e293b);
       line-height: 1.15;
       min-height: 2.3em;   /* room for two lines in every card, so the pictures in a row line up whatever their labels */
+      max-width: 100%;
+      overflow-wrap: anywhere;   /* (a long word breaks inside its card instead of spilling out) */
     }
   </style>
 </head>
@@ -978,6 +986,13 @@
         calm:    { icon: '💜' }
       };
 
+      // A popover opens under its button, moved left or right just enough to stay inside the window.
+      function keepInside(pop) {
+        pop.style.right = '';
+        const left = pop.parentElement.getBoundingClientRect().right - pop.offsetWidth;   // (its edge once it has popped in)
+        if (left < 8) pop.style.right = (left - 8) + 'px';
+      }
+
       function closeAllPopovers() {
         themePopover.classList.remove('open');
         btnThemeIcon.classList.remove('is-active');
@@ -992,6 +1007,7 @@
         if (!isOpen) {
           themePopover.classList.add('open');
           btnThemeIcon.classList.add('is-active');
+          keepInside(themePopover);
         }
       };
 
@@ -1002,6 +1018,7 @@
         if (!isOpen) {
           donePopover.classList.add('open');
           btnDoneIcon.classList.add('is-active');
+          keepInside(donePopover);
         }
       };
 
@@ -1133,7 +1150,40 @@
         badge.textContent = conf.word ? Board21.t(conf.word) : '';
         icon.textContent = item.icon;
         label.textContent = Board21.t(item.word);
+        fitLabel(target);
       }
+
+      // A card's name fits its card, in any language: smaller letters, down to 11 px, before a word breaks in two or
+      // the name runs past the card's bottom edge.
+      function fitLabel(target) {
+        const card = document.getElementById(`btn-${target}`), label = document.getElementById(`${target}-label`);
+        label.style.fontSize = '';
+        label.classList.add('measuring');
+        const over = () => label.scrollWidth > label.clientWidth + 1 || label.getBoundingClientRect().bottom > card.getBoundingClientRect().bottom - 6;
+        for (let px = parseFloat(getComputedStyle(label).fontSize); px > 11 && over(); ) label.style.fontSize = --px + 'px';
+        label.classList.remove('measuring');
+        // The picture floats up 7 px and back (gentleFloat). Where the badge and the name leave it too little room for
+        // that, it stays still, so it never covers the badge. With almost no room (a long name on three lines), it
+        // shrinks and the badge steps aside.
+        const icon = document.getElementById(`${target}-icon`), badge = document.getElementById(`${target}-badge`), wrap = icon.parentElement;
+        icon.style.fontSize = ''; badge.style.display = ''; icon.classList.remove('still');
+        const px = parseFloat(getComputedStyle(icon).fontSize), room = () => wrap.clientHeight;
+        if ((icon.offsetHeight - room()) / 2 + 7 + icon.offsetHeight * 0.03 > 2.5) icon.classList.add('still');
+        if (icon.offsetHeight > room() + 5) {
+          if (room() < 24) badge.style.display = 'none';
+          icon.style.fontSize = Math.max(16, Math.min(px, Math.floor(room() + 5))) + 'px';
+        }
+      }
+
+      // The pill at the top says First ➔ Then, as the headings do. When its words would stand taller than the buttons or
+      // push them out of a narrow window, it steps aside.
+      const pill = document.querySelector('.board-title-pill');
+      function fitPill() {
+        pill.style.display = '';
+        const nav = pill.parentElement;
+        if (pill.offsetHeight > 48 || nav.scrollWidth > nav.clientWidth + 1) pill.style.display = 'none';
+      }
+      addEventListener('resize', () => { fitPill(); fitLabel('first'); fitLabel('then'); });   // (also when a font loads: the SDK sends resize)
 
       function renderBoard() {
         if (state.first) updateCardDisplay('first', state.first);
@@ -1397,6 +1447,7 @@
       }
 
       // The usual board at once, in the window's language, until 21Board sends the saved one.
+      fitPill();
       renderBoard();
 
       // Initialize 21Board SDK

@@ -389,7 +389,7 @@
   "ru": "Отменить",
   "uk": "Скасувати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "uk \"Скасувати\" is also \"Cancel\"; if both sit on one screen, make Cancel \"Закрити\" or rephrase. Avoid \"Відмінити\" (a Russism in this sense)."
+  "note": "uk \"Скасувати\" is also \"Cancel\"; if both sit on one screen, make Cancel \"Закрити\" or rephrase. Avoid \"Відмінити\" (a Russism in this sense). Said after it happens: \"Se deshizo el cambio\", \"Отменено\", \"Скасовано\". The button stays \"Deshacer\"."
  },
  {
   "en": "cancel",
@@ -421,7 +421,7 @@
   "ru": "изменить",
   "uk": "змінити",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Tap to edit\": \"Toca para editar\", \"Нажмите, чтобы изменить\", \"Натисніть, щоб змінити\". ru \"редактировать\" and uk \"редагувати\" are longer and bookish."
+  "note": "\"Tap to edit\": \"Toca para editar\", \"Нажмите, чтобы изменить\", \"Натисніть, щоб змінити\". ru \"редактировать\" and uk \"редагувати\" are longer and bookish. \"Edit schedule\": \"Editar horario\", \"Изменить расписание\", \"Змінити розклад\". \"Edit names\": \"Editar nombres\", \"Изменить имена\", \"Змінити імена\"."
  },
  {
   "en": "type (text)",
@@ -440,12 +440,76 @@
   "note": "\"Note cleared.\": \"Nota borrada.\", \"Заметка очищена.\", \"Нотатку очищено.\" Same verbs as the AC key: \"Borrar todo\", \"Очистить всё\", \"Очистити все\"."
  },
  {
+  "en": "alarm (a timer's end sound)",
+  "es": "alarma",
+  "ru": "сигнал",
+  "uk": "сигнал",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Stop alarm\": \"Detener alarma\", \"Выключить сигнал\", \"Вимкнути сигнал\". \"Stop the alarm to continue\": \"Detén la alarma para seguir\", \"Выключи сигнал, чтобы продолжить\", \"Вимкни сигнал, щоб продовжити\". ru not \"будильник\", a wake-up clock."
+ },
+ {
+  "en": "time left",
+  "es": "quedan; restante",
+  "ru": "осталось",
+  "uk": "залишилося",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Total left: 12:34\": \"Quedan en total: 12:34\", \"Всего осталось: 12:34\", \"Усього залишилося: 12:34\". Before a box: \"Tiempo restante:\", \"Осталось:\", \"Залишилося:\"."
+ },
+ {
+  "en": "running; paused (a timer's state)",
+  "es": "en marcha; en pausa",
+  "ru": "идёт; на паузе",
+  "uk": "триває; на паузі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Inside a window. The title bar's Running and Paused stay English. Not the Pause button: \"Pausar\", \"Пауза\", \"Пауза\"."
+ },
+ {
+  "en": "add (to a list)",
+  "es": "agregar",
+  "ru": "добавить",
+  "uk": "додати",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Not the math \"sumar\", \"сложить\" (see plus; add). \"Add activity\": \"Agregar actividad\", \"Добавить занятие\", \"Додати заняття\". \"Add names\": \"Agregar nombres\", \"Добавить имена\", \"Додати імена\". Mexico \"agregar\", not \"añadir\"."
+ },
+ {
+  "en": "delete",
+  "es": "Eliminar",
+  "ru": "Удалить",
+  "uk": "Видалити",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A ✕ that removes a row."
+ },
+ {
+  "en": "close (a panel or picker)",
+  "es": "Cerrar",
+  "ru": "Закрыть",
+  "uk": "Закрити",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The ✕ of First/Then Board's and Task Timer's pickers. Each widget has its own row until the SDK has a common word for it."
+ },
+ {
+  "en": "search",
+  "es": "Buscar",
+  "ru": "Поиск",
+  "uk": "Пошук",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Search emoji\": \"Buscar emoji\", \"Поиск эмодзи\", \"Пошук емодзі\". \"Search cards\": \"Buscar tarjetas\", \"Поиск карточек\", \"Пошук карток\". \"No matches\": \"Sin resultados\", \"Ничего не найдено\", \"Нічого не знайдено\"."
+ },
+ {
+  "en": "emoji",
+  "es": "emoji",
+  "ru": "эмодзи",
+  "uk": "емодзі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Same in the plural. uk \"емодзі\", not \"емоджі\". The Faces tab is \"Caritas\", \"Смайлики\", \"Смайлики\"."
+ },
+ {
   "en": "next",
   "es": "Siguiente",
   "ru": "Далее; следующий",
   "uk": "Далі; наступний",
   "source": "HB-ES p15 (https://ccsd21.org/wp-content/uploads/2017/04/1617ParentStudentHandbookSpanish.pdf); HB-RU p15 (https://ccsd21.org/wp-content/uploads/2017/04/1617ParentStudentHandbookRussian.pdf); NL-2023-10-UK p5 (https://drive.google.com/file/d/16jX2LXH6mrKVl5c2JmJ44TH_0A0i4r1i/view)",
-  "note": "Button: \"Siguiente\", \"Далее\", \"Далі\". Adjective: \"el próximo año\", \"следующий учебный год\", \"наступного тижня\". uk never \"следующий\"."
+  "note": "Button: \"Siguiente\", \"Далее\", \"Далі\". Adjective: \"el próximo año\", \"следующий учебный год\", \"наступного тижня\". uk never \"следующий\". \"Next: Art\": \"Siguiente: Art\", \"Далее: Art\", \"Далі: Art\"."
  },
  {
   "en": "previous",
@@ -469,7 +533,7 @@
   "ru": "Готово!",
   "uk": "Готово!",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"All done!\": \"¡Todo listo!\", \"Всё готово!\", \"Усе готово!\"."
+  "note": "The button is \"Listo\", \"Готово\", \"Готово\", with no ¡! or !: the common word b21.done. \"Mark done\": \"Marcar como listo\", \"Отметить, что готово\", \"Позначити як готове\". \"All done!\": \"¡Todo listo!\", \"Всё готово!\", \"Усе готово!\"."
  },
  {
   "en": "ready",
@@ -837,7 +901,7 @@
   "ru": "письмо",
   "uk": "письмо",
   "source": "ADM4-ES p14 (https://amplify.com/wp-content/uploads/2025/09/ADM-4-4-caregiver-unit-overview-1E-ES.pdf)",
-  "note": "ru/uk \"письмо\" also means a letter."
+  "note": "ru \"письмо\" also means a letter. uk \"письмо\" is writing, the script or the school subject. A letter is \"лист\"."
  },
  {
   "en": "note (written)",
@@ -917,7 +981,7 @@
   "ru": "тишина",
   "uk": "тиша",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Quiet corner\": \"Rincón tranquilo\", \"Тихий уголок\", \"Тихий куточок\". \"Calm corner\": \"Rincón de la calma\", \"Уголок спокойствия\", \"Куточок спокою\"."
+  "note": "\"Quiet corner\": \"Rincón tranquilo\", \"Тихий уголок\", \"Тихий куточок\". \"Calm corner\": \"Rincón de la calma\", \"Уголок спокойствия\", \"Куточок спокою\". Sending a student there: \"Ve al rincón de la calma\", \"Сходи в уголок спокойствия\", \"Піди в куточок спокою\". Not ru \"Иди в уголок…\", which echoes the punishment \"Иди в угол!\"."
  },
  {
   "en": "listen",
@@ -968,12 +1032,140 @@
   "note": "uk \"мова\", never \"язик\" (that is the tongue). Menu names stay English (Tyler)."
  },
  {
+  "en": "card (picture card)",
+  "es": "tarjeta",
+  "ru": "карточка",
+  "uk": "картка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "First/Then Board's picture cards. Not es \"carta\", nor ru \"карта\", a map or a playing card."
+ },
+ {
+  "en": "theme (colors)",
+  "es": "tema",
+  "ru": "тема",
+  "uk": "тема",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A widget's set of colors. es masculine: \"🌈 Clásico\"."
+ },
+ {
+  "en": "mark done (a card or a task)",
+  "es": "marcar como listo",
+  "ru": "отметить, что готово",
+  "uk": "позначити як готове",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "First/Then Board's ⭐. ru not \"как готовое\", which reads as ready-made."
+ },
+ {
+  "en": "swap (trade places)",
+  "es": "intercambiar",
+  "ru": "поменять местами",
+  "uk": "поміняти місцями",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "ru and uk need \"местами\", \"місцями\": without it, \"поменять X и Y\" reads as replace them."
+ },
+ {
+  "en": "routine (card group)",
+  "es": "Rutina",
+  "ru": "Режим",
+  "uk": "Режим дня",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "uk \"Режим\" alone reads as a mode or a setting."
+ },
+ {
+  "en": "reward",
+  "es": "premio",
+  "ru": "награда",
+  "uk": "нагорода",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "First/Then Board's card group."
+ },
+ {
+  "en": "circle time",
+  "es": "hora del círculo",
+  "ru": "общий круг",
+  "uk": "спільне коло",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The class sits in a circle on the rug. US bilingual classrooms say \"la hora del círculo\"."
+ },
+ {
+  "en": "speech therapy (schedule card)",
+  "es": "terapia del habla",
+  "ru": "логопед",
+  "uk": "логопед",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "ru and uk schedule cards name the specialist, as their schools do."
+ },
+ {
+  "en": "playground",
+  "es": "los juegos",
+  "ru": "площадка",
+  "uk": "майданчик",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Playground / swings\": \"Juegos / columpios\", \"Площадка / качели\", \"Майданчик / гойдалки\"."
+ },
+ {
+  "en": "headphones",
+  "es": "audífonos",
+  "ru": "наушники",
+  "uk": "навушники",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Mexico and the US. Spain says \"auriculares\"."
+ },
+ {
+  "en": "blanket",
+  "es": "cobija",
+  "ru": "одеяло",
+  "uk": "ковдра",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Mexico (Spain \"manta\"). \"Heavy blanket\": \"Cobija con peso\", \"Утяжелённое одеяло\", \"Обтяжена ковдра\"."
+ },
+ {
+  "en": "lunch box",
+  "es": "lonchera",
+  "ru": "ланч-бокс",
+  "uk": "ланчбокс",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Mexican \"lonchera\"."
+ },
+ {
+  "en": "juice box",
+  "es": "cajita de jugo",
+  "ru": "сок в коробочке",
+  "uk": "сік у коробочці",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": ""
+ },
+ {
+  "en": "sticker",
+  "es": "estampa",
+  "ru": "наклейка",
+  "uk": "наліпка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Mexico says \"estampa\". \"Calcomanía\" is a decal."
+ },
+ {
+  "en": "high five",
+  "es": "Chocar los cinco",
+  "ru": "Дай пять",
+  "uk": "Дай п’ять",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Fixed phrases."
+ },
+ {
+  "en": "building blocks",
+  "es": "bloques para armar",
+  "ru": "конструктор",
+  "uk": "конструктор",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Not \"кубики\", the Dice word."
+ },
+ {
   "en": "Zones of Regulation",
   "es": "Zonas de Regulación",
   "ru": "Зоны регуляции",
   "uk": "Зони регуляції",
   "source": "COBB-ES p2 (https://media.cobbk12.org/media/WWWCobb/medialib/zonesofregulation_parentresource_english-spanish_spanishrevised.1a4a16134473.pdf)",
-  "note": "Zone names: \"Zona azul/verde/amarilla/roja\"; \"Синяя/Зелёная/Жёлтая/Красная зона\"; \"Синя/Зелена/Жовта/Червона зона\". Feelings below follow widgets/zones-check-in/index.html:259-279."
+  "note": "Zone names: \"Zona azul/verde/amarilla/roja\"; \"Синяя/Зелёная/Жёлтая/Красная зона\"; \"Синя/Зелена/Жовта/Червона зона\". Feelings below follow widgets/zones-check-in/words.js."
  },
  {
   "en": "sad",
@@ -1126,6 +1318,70 @@
   "uk": "м’ячик-антистрес",
   "source": "COBB-ES p4 (https://media.cobbk12.org/media/WWWCobb/medialib/zonesofregulation_parentresource_english-spanish_spanishrevised.1a4a16134473.pdf)",
   "note": "\"Use a fidget\": \"Usa un juguete antiestrés\", \"Возьми антистресс\", \"Візьми антистрес\"."
+ },
+ {
+  "en": "check in (Zones)",
+  "es": "registrarse",
+  "ru": "отметиться",
+  "uk": "відмітитися",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A student taps a card: \"Toca tu zona para registrarte\", \"5 se registraron\", \"Toda la clase se registró\". To the student who tapped, \"Te registraste\". ru and uk count with a colon, so the verb needs no gender: \"Отметились: 5\", \"Відмітилися: 5\". To the student, \"Отмечено\", \"Відмічено\". uk \"відмітитися\" in its \"make a mark\" sense. Not \"позначитися\", which means to affect."
+ },
+ {
+  "en": "class size",
+  "es": "Tamaño de la clase",
+  "ru": "Учеников в классе",
+  "uk": "Учнів у класі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The number of students in the class."
+ },
+ {
+  "en": "counts (a tally)",
+  "es": "Conteos",
+  "ru": "Подсчёт",
+  "uk": "Підрахунок",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Zones Check-In's Counts view. \"Counts cleared\": \"Conteos borrados\", \"Подсчёт сброшен\", \"Підрахунок скинуто\"."
+ },
+ {
+  "en": "breathe in / hold / breathe out",
+  "es": "Inhala / Aguanta / Exhala",
+  "ru": "Вдох / Задержка / Выдох",
+  "uk": "Вдих / Затримка / Видих",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Box breathing, 4 seconds each. \"In for 4\": \"Inhala 4 segundos\", \"Вдох на 4\", \"Вдих на 4\". Spanish names the seconds once, so 4 isn't heard as 4 times."
+ },
+ {
+  "en": "belly",
+  "es": "panza",
+  "ru": "живот",
+  "uk": "живіт",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Mexican children say \"panza\". \"Belly breaths\": \"Respira con la panza\", \"Дыхание животом\", \"Дихання животом\"."
+ },
+ {
+  "en": "push-ups",
+  "es": "lagartijas",
+  "ru": "отжимания",
+  "uk": "віджимання",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Mexico \"lagartijas\" (Spain \"flexiones\"). \"Wall push-ups\": \"Lagartijas en la pared\", \"Отжимания от стены\", \"Віджимання від стіни\". \"Push against the wall 5 times\": \"Empuja la pared 5 veces\", \"Отожмись от стены 5 раз\", \"Віджмися від стіни 5 разів\"."
+ },
+ {
+  "en": "take space",
+  "es": "Aléjate un momento",
+  "ru": "Отойди в сторонку",
+  "uk": "Відійди вбік",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Step away for a while. Gender-free: not ru \"Побудь один\" or \"Побудь одна\"."
+ },
+ {
+  "en": "cool down (cool the body)",
+  "es": "Refréscate",
+  "ru": "Освежись",
+  "uk": "Освіжися",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Hold something cold, or wash in cool water. Not ru \"Остынь\" or uk \"Охолонь\", which scold an angry child."
  },
  {
   "en": "weather",
@@ -1333,7 +1589,7 @@
   "ru": "Зимняя куртка",
   "uk": "Зимова куртка",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "What to wear: widgets/weather/index.html:795-803. ru/uk \"пальто\" is a dress coat; kids wear a winter jacket."
+  "note": "What to wear: widgets/weather/index.html:795-803. ru/uk \"пальто\" is a dress coat; kids wear a winter jacket. A lone \"Put on coat\" card says \"Ponerse la chamarra\", \"Надеть куртку\", \"Одягнути куртку\". Use \"abrigo\" only where coat and jacket both appear, as in Weather."
  },
  {
   "en": "jacket",
@@ -1365,7 +1621,7 @@
   "ru": "Перчатки",
   "uk": "Рукавички",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "uk \"рукавички\", not \"перчатки\". Mittens: \"manoplas\", \"варежки\", \"рукавиці\"."
+  "note": "uk \"рукавички\", not \"перчатки\". Mittens: \"guantes\" for children (\"manoplas\" leans Spain), \"варежки\", \"рукавиці\"."
  },
  {
   "en": "scarf",
@@ -1454,6 +1710,54 @@
   "uk": "Перемішати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
   "note": "Name Picker \"Shuffle again\": \"Mezclar otra vez\", \"Перемешать снова\", \"Перемішати знову\"."
+ },
+ {
+  "en": "bracket (tournament)",
+  "es": "torneo",
+  "ru": "турнир",
+  "uk": "турнір",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Name Picker's Bracket. Kids know the tournament word, not the chart's (\"cuadro de eliminatorias\", \"турнирная сетка\", \"турнірна сітка\"). \"Make a bracket\": \"Hacer un torneo\", \"Устроить турнир\", \"Влаштувати турнір\"."
+ },
+ {
+  "en": "match (in a bracket)",
+  "es": "partido",
+  "ru": "матч",
+  "uk": "матч",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"1 match left\": \"Queda 1 partido\", \"Остался 1 матч\", \"Залишився 1 матч\". ru 1 матч, 2 матча, 5 матчей; uk 1 матч, 2 матчі, 5 матчів."
+ },
+ {
+  "en": "spin (the wheel's button)",
+  "es": "GIRAR",
+  "ru": "КРУТИ",
+  "uk": "КРУТИ",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "In capitals, 5 letters at most. \"Tap SPIN to pick\": \"Toca GIRAR para elegir\", \"Нажми КРУТИ, чтобы выбрать\", \"Натисни КРУТИ, щоб вибрати\"."
+ },
+ {
+  "en": "picked (a result)",
+  "es": "salió; salieron",
+  "ru": "выбрано",
+  "uk": "вибрано",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The raffle verb in Spanish (\"Salió: Ana\"), as in rolled. ru and uk use a colon and the neuter, so no gender: \"Выбрано: Аня, Лео\". As a heading, ru \"Выбрано\", uk \"Вибрані\". \"Everyone has been picked\": \"Ya salieron todos los nombres\", \"Все уже выбраны\", \"Усіх уже вибрано\". es keeps \"los nombres\": a bare \"todos\" reads as people leaving."
+ },
+ {
+  "en": "versus (two names face to face)",
+  "es": "contra",
+  "ru": "поединок",
+  "uk": "поєдинок",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Ava versus Leo\": \"Ava contra Leo\", but \"Поединок: Ава и Лео\", \"Поєдинок: Ава і Лео\". \"против\" and \"проти\" take the genitive, which a typed name can't follow."
+ },
+ {
+  "en": "move on (to the next round)",
+  "es": "avanzar",
+  "ru": "проходит дальше",
+  "uk": "проходить далі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Present tense with a name, so no gender: \"{name} avanza\", \"{name} проходит дальше\", \"{name} проходить далі\"."
  },
  {
   "en": "red",

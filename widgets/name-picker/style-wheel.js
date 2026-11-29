@@ -243,6 +243,7 @@
         hub.hidden = hr < 10;
         place(hub, { x: cx - hr, y: cy - hr, w: 2 * hr, h: 2 * hr });
         hub.style.fontSize = Math.max(8, hr * 0.5) + 'px';
+        fitHub();
         box.classList.toggle('wheel-apart', where !== 'over');
         if (where === 'under') place(banner, { x: pad, y: areaH, w: W - 2 * pad, h: H - areaH - pad });
         else if (where === 'beside') { const bh = Math.min(H - 2 * pad, 2 * R); place(banner, { x: cx + wide / 2 + pad, y: cy - bh / 2, w: bannerW, h: bh }); }
@@ -503,11 +504,22 @@
           banner.classList.remove('wheel-show'); banner.classList.add('wheel-hinting');
         }
       }
+      // SPIN (or Start over) inside its circle: smaller letters for a word wider than the circle leaves room for.
+      function fitHub() {
+        hubTxt.style.fontSize = ''; hubTxt.style.maxWidth = '';
+        const size = f => { hubTxt.style.fontSize = (parseFloat(getComputedStyle(hubTxt).fontSize) * f).toFixed(2) + 'px'; };
+        if (hub.classList.contains('wheel-again')) {
+          // (Start over keeps its lines as wide as 4.6em of its own letters; a word wider than a line gets smaller letters.)
+          hubTxt.style.maxWidth = (4.6 * parseFloat(getComputedStyle(hubTxt).fontSize)).toFixed(2) + 'px';
+          for (let i = 0; i < 3 && hubTxt.scrollWidth > hubTxt.clientWidth + 0.5; i++) size(hubTxt.clientWidth / hubTxt.scrollWidth);
+        } else if (hubTxt.scrollWidth > hub.offsetWidth * 0.9) size(hub.offsetWidth * 0.9 / hubTxt.scrollWidth);   // (SPIN: one line)
+      }
       function renderHub() {
         const again = !!view && view.noRepeats && !view.next;
         hub.classList.toggle('wheel-again', again);
         hubTxt.textContent = Board21.t(again ? 'startOver' : 'wheel.spin');
         hubSub.textContent = !again && view && view.next > 1 ? '× ' + view.next : '';
+        fitHub();
       }
 
       // ---- The show

@@ -827,6 +827,14 @@ module.exports = T => {
       inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, size: innerWidth + ' × ' + innerHeight }; });
     await sizeTo(420, 320);
     await list(EIGHT);
+    // SPIN inside the hub of the wheel a new picker opens with.
+    const hubs = [];
+    for (const [w, h] of [[420, 320], [260, 200]]) {
+      await sizeTo(w, h);
+      hubs.push(await lf.locator('html').evaluate(() => { const t = document.querySelector('.wheel-hubtxt'), hub = document.querySelector('.wheel-hub'); return { size: innerWidth + ' × ' + innerHeight, text: t.textContent, w: t.scrollWidth, hub: hub.offsetWidth }; }));
+    }
+    ok(hubs.every(x => x.text === RU.t('wheel.spin') && x.w <= x.hub * 0.9 + 0.5), `“${RU.t('wheel.spin')}” fits inside the wheel's hub (${JSON.stringify(hubs)})`);
+    await sizeTo(420, 320);
     await menu('winners:3', lp, lk);
     await go(); await go();
     await sizeTo(260, 560);
@@ -838,14 +846,6 @@ module.exports = T => {
     await sizeTo(260, 200);
     main = await shows('#go');
     ok(main.text === RU.t('go.pickLast', { n: 2 }) && main.whole, `${main.size}: the same button, whole (${JSON.stringify(main)})`);
-    // SPIN inside its hub.
-    await menu('style:wheel', lp, lk);
-    const hubs = [];
-    for (const [w, h] of [[420, 320], [260, 200]]) {
-      await sizeTo(w, h);
-      hubs.push(await lf.locator('html').evaluate(() => { const t = document.querySelector('.wheel-hubtxt'), hub = document.querySelector('.wheel-hub'); return { size: innerWidth + ' × ' + innerHeight, text: t.textContent, w: +t.scrollWidth.toFixed(1), hub: hub.offsetWidth }; }));
-    }
-    ok(hubs.every(x => x.text === RU.t('wheel.spin') && x.w <= x.hub * 0.9 + 0.5), `“${RU.t('wheel.spin')}” fits inside the wheel's hub (${JSON.stringify(hubs)})`);
     // The sweep: a pick in each way to pick, the stage's notes, and the wheel with everyone picked.
     const swept = [], sweep = async what => swept.push(...(await leftovers(lp, lk, { cut: true })).map(x => `${what}: ${x}`));
     await sizeTo(420, 320);

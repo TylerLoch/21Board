@@ -3,7 +3,8 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, lockBoard, unlockBoard, setCornerClock, heard,
-    eventually, release, stamped, STAMPED, boardUp, contrast, rgbOf, ZC, stubWeather, setLanguage, wordsOf, leftovers, BASE
+    eventually, release, stamped, STAMPED, boardUp, contrast, rgbOf, ZC, stubWeather, setLanguage, wordsOf, leftovers, oneFile,
+    BASE
   } = T;
   return [
   // ---- Zones Check-In (2026.11.20-1). Students tap the zone that matches how they feel; the teacher sees how many.
@@ -494,7 +495,7 @@ module.exports = T => {
 
     // A copy uploaded in Developer mode is “Zones Check-In (test)”. Its tile shows the whole name, “(test)” too.
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]');
-    await page.setInputFiles('#widget-input', path.join(ROOT, 'widgets', 'zones-check-in', 'index.html'));
+    await page.setInputFiles('#widget-input', oneFile('zones-check-in'));
     ok(await eventually(() => page.evaluate(() => window.__board21.state.insts.has('dev-zones-check-in:1'))), '(a copy uploaded in Developer mode opens)');
     await page.waitForTimeout(800);
     for (let k = 0; k < 3 && await page.locator('#settings.open, #panel.open').count(); k++) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }

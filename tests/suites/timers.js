@@ -2,7 +2,8 @@
 'use strict';
 module.exports = T => {
   const {
-    fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage, wordsOf, leftovers, BASE
+    fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage,
+    wordsOf, leftovers, BASE
   } = T;
   return [
   ['Timer sounds', async (browser) => {

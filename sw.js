@@ -14,11 +14,11 @@
 const VERSION = '2026.11.28-6';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'd57cc16e';
+const BUILD = 'ec6d368c';
 const FILES = {
-  './': 'b9b4ed77627fa8cb',
-  'index.html': 'b9b4ed77627fa8cb',
-  'board.js': '00994f53825a3dfa',
+  './': 'c991ca4de6eccd7d',
+  'index.html': 'c991ca4de6eccd7d',
+  'board.js': '40531866ea2c4974',
   'sdk/board21.js': 'afe00d42b7d1d941',
   'sdk/board21-dev.js': '8a581bec97559eaf',
   'sdk/dev/board-shell.js': 'b38759afe3f25c75',
@@ -37,7 +37,7 @@ const FILES = {
   'widgets/timer/words.js': '16517f04ba8ae70f',
   'widgets/stopwatch/index.html': 'd6a1aa256eec17a5',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': '7d427bcb29455814',
+  'widgets/task-timer/index.html': '7846b1d72f33ce19',
   'widgets/task-timer/words.js': '5e49993fabff57c4',
   'widgets/calendar/index.html': '63282c5c81c6ac93',
   'widgets/calendar/words.js': 'e108539c8e753e9f',
@@ -49,9 +49,9 @@ const FILES = {
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
-  'widgets/name-picker/index.html': '94cf5fcdb87dccf9',
+  'widgets/name-picker/index.html': '5cc28e41085041e8',
   'widgets/name-picker/style-bigname.js': '6930076736447e0b',
-  'widgets/name-picker/style-wheel.js': 'ca3d996fbb5436d7',
+  'widgets/name-picker/style-wheel.js': '05711c7e8b1b6278',
   'widgets/name-picker/style-spotlight.js': '00e098d90792c5e7',
   'widgets/name-picker/style-lotto.js': '6045d5c38f218810',
   'widgets/name-picker/style-versus.js': 'e79c319f82f2f47d',
@@ -63,9 +63,9 @@ const FILES = {
   'widgets/name-picker/style-groups.js': '5971b5b9cb40ba48',
   'widgets/name-picker/style-bracket.js': 'f156084fd455d96d',
   'widgets/name-picker/words.js': '01fdb1ce528c1cd9',
-  'widgets/first-then-board/index.html': '04568f2e84eb955f',
+  'widgets/first-then-board/index.html': '25cf75357e8bbf4a',
   'widgets/first-then-board/words.js': '255d3fa1f5c2fdf6',
-  'widgets/zones-check-in/index.html': 'f9c3256cf9f8daad',
+  'widgets/zones-check-in/index.html': '51126d6190617bd4',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
   'widgets/dice/index.html': '9683c85b2ed4ca37',
   'widgets/dice/words.js': '6943019d7028e8fa',

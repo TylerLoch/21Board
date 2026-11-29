@@ -106,7 +106,15 @@
       max-width: 55%;
     }
 
+    /* Its parts in a row: our words whole, and the teacher's name shortened with "…" if it must be. While the alarm
+       rings, "Time's up!" and the name take the room up to the clock. */
+    .clock-task-name { display: flex; }
+    .clock-task-name > span { flex: none; white-space: pre; }   /* (pre: the space beside the name stays) */
+    .clock-task-name > .task-name-shown { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .clock-task-name.ringing { max-width: none; min-width: 0; }
+
     .digital-clock-time {
+      flex: none;
       font-size: clamp(1.15rem, 3.8vmin, 1.85rem);
       font-weight: 800;
       font-family: inherit;
@@ -125,6 +133,9 @@
     }
 
     #clock-total-left { font-variant-numeric: tabular-nums; }
+
+    .clock-sub { flex-wrap: wrap; column-gap: 8px; }
+    #clock-next-task { margin-left: auto; text-align: right; }
 
     .clock-sub-badge {
       background: var(--b21-bg);
@@ -179,6 +190,10 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+
+    button.primary.two-lines { white-space: normal; line-height: 1.1; text-align: center; text-overflow: clip; padding: 0 4px; }
+    /* The editor's Add activity: its words take two lines rather than being cut. */
+    .editor-footer button.primary { white-space: normal; text-align: center; }
 
     button.primary:active {
       opacity: 0.9;
@@ -989,10 +1004,37 @@
       const words = text => { const w = document.createElement('span'); w.textContent = text; return w; };
       el.replaceChildren(...[before + a && words(before + a), nameSpan(task), b && words(b)].filter(Boolean));
     }
+    // The line under the pie: a typed name gets "…" where it must, but the table's word for a name left empty is never
+    // cut. Its letters shrink until it fits, down to 10 px.
+    function fitName(el) {
+      el.style.fontSize = '';
+      const word = el.querySelector('.task-name-shown:not([translate])');
+      if (!word || !el.clientWidth) return;
+      let px = parseFloat(getComputedStyle(el).fontSize);
+      while (word.scrollWidth > word.clientWidth + 1 && px > 10) el.style.fontSize = (px -= 0.5) + 'px';
+    }
 
-    // The big button's icon and words.
+    // The big button's icon and words, always whole: on one line, else on two, else on two without the icon, then
+    // smaller, down to 10 px.
     function setMain(btn, icon, words) {
+      btn.dataset.icon = icon;
+      btn.dataset.words = words;
+      fit(btn);
+    }
+    function fit(btn) {
+      const { icon, words } = btn.dataset;
+      if (words === undefined) return;
+      const lines = () => { const r = document.createRange(); r.selectNodeContents(btn); return new Set(Array.from(r.getClientRects(), x => Math.round(x.bottom))).size; };
+      const fits = () => btn.scrollWidth <= btn.clientWidth + 1 && lines() <= (btn.classList.contains('two-lines') ? 2 : 1);
+      btn.classList.remove('two-lines');
+      btn.style.fontSize = '';
       btn.textContent = icon + ' ' + words;
+      if (!btn.clientWidth || fits()) return;
+      btn.classList.add('two-lines');
+      if (fits()) return;
+      btn.textContent = words;
+      let px = parseFloat(getComputedStyle(btn).fontSize);
+      while (!fits() && px > 10) btn.style.fontSize = (px -= 0.5) + 'px';
     }
 
     // --- Audio Feedback & Repeating Timer Alarm ---
@@ -1147,7 +1189,7 @@
       Board21.on('theme', () => drawCanvas());
       Board21.on('beforeclose', () => { if (state.view === 'edit') { readEditForm(); persistState(); } });
 
-      window.addEventListener('resize', handleResize);
+      window.addEventListener('resize', () => { handleResize(); fit(document.getElementById('btn-playpause')); });
       setupCanvasInteractions();
 
       updateMenu();
@@ -1222,6 +1264,7 @@
           playBtn.style.background = 'var(--b21-accent)';
           playBtn.style.color = 'var(--b21-on-accent)';
         }
+        fit(playBtn);   // (again, with its class: it changes the padding)
       }
     }
 
@@ -1731,7 +1774,9 @@
       if (!taskNameEl) return;
 
       if (state.tasks.length === 0) {
+        taskNameEl.classList.remove('ringing');
         taskNameEl.textContent = Board21.t('clock.none');
+        fitName(taskNameEl);
         taskNameEl.style.color = 'var(--b21-muted)';
         taskTimeEl.innerText = "00:00";
         taskTimeEl.classList.remove('is-alarming');
@@ -1743,12 +1788,16 @@
       const activeTask = state.tasks[state.activeIndex] || state.tasks[0];
 
       if (state.alarm) {
+        taskNameEl.classList.add('ringing');
         showWithName(taskNameEl, 'clock.timesUp', activeTask, '🔔 ');
+        fitName(taskNameEl);
         taskNameEl.style.color = 'var(--b21-danger)';
         taskTimeEl.innerText = "00:00";
         taskTimeEl.classList.add('is-alarming');
       } else {
+        taskNameEl.classList.remove('ringing');
         taskNameEl.replaceChildren(nameSpan(activeTask));
+        fitName(taskNameEl);
         taskNameEl.style.color = textColor(activeTask.color);
         taskTimeEl.classList.remove('is-alarming');
 
@@ -1788,10 +1837,15 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = getThemeColor('--b21-muted', '#8e8e93');
-      ctx.font = `bold 16px ${textFont()}`;
-      ctx.fillText(Board21.t('empty'), cx, cy - 14);
-      ctx.font = `13px ${textFont()}`;
-      ctx.fillText(Board21.t('pie.tap'), cx, cy + 10);
+      // (Each line at its size, or smaller if it is wider than the pie.)
+      const line = (text, weight, px, y) => {
+        ctx.font = `${weight} ${px}px ${textFont()}`;
+        const w = ctx.measureText(text).width, room = radius * 1.8;
+        if (w > room) ctx.font = `${weight} ${Math.max(9, Math.floor(px * room / w))}px ${textFont()}`;
+        ctx.fillText(text, cx, y);
+      };
+      line(Board21.t('empty'), 'bold', 16, cy - 14);
+      line(Board21.t('pie.tap'), 'normal', 13, cy + 10);
       ctx.font = '22px -apple-system, sans-serif';
       ctx.fillText('➕', cx, cy + 38);
       ctx.restore();

@@ -464,7 +464,7 @@ module.exports = T => {
     ok(pill.display !== 'none' && pill.text === `⭐ ${cap('first')} ➔ ${cap('then')}`, `at 540 × 360 the pill shows “${pill.text}”`);
     // The picker: its title, a long name inside its tile, and a search in English or Ukrainian.
     await f4.locator('#btn-first').click({ force: true }); await page.waitForTimeout(400);
-    const pick4 = await f4.locator('html').evaluate(want => {
+    const pick4 = await f4.locator('html').evaluate((h, want) => {
       const tile = [...document.querySelectorAll('.aac-tile-btn')].find(b => b.querySelector('.aac-tile-label').textContent === want), cs = tile && getComputedStyle(tile);
       return { title: document.getElementById('picker-title').textContent, label: tile ? tile.querySelector('.aac-tile-label').offsetWidth : null, room: tile ? tile.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) : null };
     }, UK.t('card.science'));
