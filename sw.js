@@ -11,15 +11,15 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.11.28-6';
+const VERSION = '2026.11.29-1';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '03782b94';
+const BUILD = '37245a7d';
 const FILES = {
-  './': '0ef26274dfd34123',
-  'index.html': '0ef26274dfd34123',
-  'board.js': '5c635d84fcced0a0',
-  'sdk/board21.js': 'afe00d42b7d1d941',
+  './': 'b0d56b857d53c1f7',
+  'index.html': 'b0d56b857d53c1f7',
+  'board.js': 'fe2c46a2261043c2',
+  'sdk/board21.js': '436c2d24e9a86d18',
   'sdk/board21-dev.js': '8a581bec97559eaf',
   'sdk/dev/board-shell.js': 'b38759afe3f25c75',
   'sdk/lab.html': '0f64e592aad54c02',
@@ -80,9 +80,9 @@ const FILES = {
   'widgets/calculator/calc-engine.js': 'bef93f908446ec8e',
   'widgets/calculator/fonts/InterItalic-21Board.woff2': '2fc235d6bccb7e40',
   'widgets/calculator/fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'widgets/weather/index.html': '15ef34f278a13303',
+  'widgets/weather/index.html': 'b7089b9a3c91403a',
   'widgets/weather/calendar.js': '6b801ee9abb6d70d',
-  'widgets/sdk-playground/index.html': '51de5e392ddb97b2'
+  'widgets/sdk-playground/index.html': '1bf64351cd81ee19'
 };
 const CACHE_PREFIX = '21board-';
 const CACHE = CACHE_PREFIX + VERSION + '-' + BUILD;

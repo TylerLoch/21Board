@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.11.28-6';
-  const BOARD_BUILD = '03782b94';
+  const BOARD_VERSION = '2026.11.29-1';
+  const BOARD_BUILD = '37245a7d';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -2834,6 +2834,9 @@
         if (it.refused || Lock.refuse()) { it.refused = true; return; }   // locked (section 12b)
         it.moved = true;
         it.win.keepAt = null;   // (moved by hand: no longer kept where a picture opened it, section 15c)
+        // A corner or edge drag: the widget hears when it starts and ends (Board21.on('resizestart'), 'resizeend'). Any
+        // other change of size, such as Zoom to fill, a page, or the browser, sends neither.
+        if (it.kind === 'resize') it.win.post('resizestart');
         document.body.classList.add('busy');
         // Mouse only: let the pointer pass over widget iframes. Touch and pen stay with their element anyway,
         // and other people can keep using (and dragging) the other windows.
@@ -2901,6 +2904,7 @@
           else win.lastTitleTap = now;
         }
       }
+      if (it.moved && it.kind === 'resize') win.post('resizeend');   // (after its last size)
       if (![...this.map.values()].some(o => o.moved && o.type === 'mouse')) document.body.classList.remove('busy-mouse');
       if (!this.active) {
         document.body.classList.remove('busy');

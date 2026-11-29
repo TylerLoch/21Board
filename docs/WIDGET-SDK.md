@@ -241,6 +241,7 @@ and links are stripped. Up to 24 items. A row of swatches or choices counts as o
 | `config` | `(config, { reason })` | Same, for config. |
 | `theme` | `(theme, palette)` | The theme or accent color changed. The CSS variables are already updated. |
 | `resize` | `(info)` | The window's content size, maximized or focused state, `zoom`, or `corners` changed. Also fires again once the board's font has loaded, so text can be fitted again. Native `resize` events fire too when the size changes. On the 16:9 board, `zoom` changes at almost every step while the browser window is resized, so keep this handler light, or wait about 150 ms for it to stop. |
+| `resizestart` / `resizeend` | — | The teacher started or stopped dragging a corner or edge of the window. `resize` still fires at each step in between. Save heavy layout work for the end, so the drag stays smooth. *Zoom to fill* and other changes of size fire neither. An older 21Board doesn't send them. |
 | `focus` / `blur` | — | The window was selected or deselected. Selecting a window brings it to the front. **`blur` also fires when the teacher taps the empty board to deselect everything, and the window stays in front and visible.** So `blur` doesn't mean the window is covered. Don't pause a timer on blur. |
 | `menu` | `(id, item)` | One of your menu items was tapped. |
 | `beforeclose` | — | The window is about to close. Save anything pending *synchronously* (call `save()`). |
