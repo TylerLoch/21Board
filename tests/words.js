@@ -275,7 +275,7 @@ test('the starter is checked as a widget is: its table, by its file and line', (
 });
 // Widgets in four languages, and those still to come (docs/ROADMAP.md): NOT_YET shrinks each phase, and is empty after
 // Phase 4b. A widget that isn't in it lists all four languages and has a table; one in it lists none.
-const NOT_YET = ['task-timer', 'name-picker', 'first-then-board', 'zones-check-in', 'calculator', 'weather'];
+const NOT_YET = ['calculator', 'weather'];
 test('every widget lists all four languages and has a words table, but those still to come (NOT_YET), which list none', () => {
   need();
   const box = { self: {} };

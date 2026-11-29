@@ -132,9 +132,10 @@ NamePicker.register('lotto', {
     spinArt.setAttribute('aria-hidden', 'true');
     const ribs = [0, 1, 2, 3].map(() => svg('ellipse', 'lotto-rib', spinArt));
     const tray = host.el('div', 'lotto-tray', box);
-    const head = host.el('div', 'lotto-head', box, 'Picked');
+    const head = host.el('div', 'lotto-head', box, Board21.t('lotto.picked'));
     const ballLayer = host.el('div', 'lotto-balls', box);
     ballLayer.setAttribute('aria-hidden', 'true');
+    ballLayer.translate = false;   // (initials)
     let slotEls = [];
 
     let names = [], namesKey = null;   // the list the balls were made for
@@ -287,6 +288,7 @@ NamePicker.register('lotto', {
       while (slotEls.length > k) { const s = slotEls.pop(); s.row.remove(); s.sock.remove(); s.name.remove(); }
       while (slotEls.length < k) {
         const row = host.el('div', 'lotto-row'), sock = host.el('div', 'lotto-sock', null, '?'), name = host.el('div', 'lotto-name');
+        name.translate = false;
         sock.setAttribute('aria-hidden', 'true');   // (screen readers hear the winners from the host)
         box.insertBefore(row, ballLayer); box.insertBefore(sock, ballLayer); box.insertBefore(name, ballLayer);
         slotEls.push({ row, sock, name, id: -2 });

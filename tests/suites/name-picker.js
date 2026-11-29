@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, setCornerClock, hear, heard, eventually, parts,
-    boardUp, NP_STYLES, BASE
+    boardUp, NP_STYLES, setLanguage, wordsOf, leftovers, BASE
   } = T;
   // The names a draw left without their pop. Each name pops as it lands, no more than about 30 a second. A name that
   // lands within 34 ms of the last pop shares it, as two can land in one frame on a slow machine. The last name always
@@ -807,6 +807,94 @@ module.exports = T => {
     }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await xctx.close();
+
+    // ---- In Русский, a new window with Quick on: the main button whole in a tall narrow window, SPIN inside the wheel's
+    // hub, and every word from the table in each way to pick. The names are Cyrillic, so any Latin word left is ours.
+    errors.length = 0;
+    const lctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const lp = await lctx.newPage(); watch(lp, 'Русский');
+    await lp.goto(BASE); await boardUp(lp); await freeBoard(lp);
+    const lk = await lp.evaluate(() => window.__board21.openWidget('name-picker'));
+    await eventually(async () => ((await conf(lp, lk)) || {}).style === 'wheel');
+    const RU = wordsOf('name-picker', 'ru'), EIGHT = ['Аня', 'Борис', 'Вика', 'Гриша', 'Даша', 'Егор', 'Женя', 'Зоя'];
+    await menu('quick', lp, lk);
+    ok(await setLanguage(lp, lk, 'ru'), 'a new Name Picker switches to Русский from its menu');
+    const lf = np(lp, lk), sizeTo = async (w, h) => { await lp.evaluate(([k, w, h]) => window.__board21.setRect(k, { x: 40, y: 40, w, h: h + 40 }), [lk, w, h]); await lp.waitForTimeout(600); };
+    const list = async names => { if (!(await lf.locator('#list').isVisible())) await menu('edit', lp, lk); await lf.locator('#list').fill(names.join('\n')); await lf.locator('#done').click(); await lp.waitForTimeout(300); };
+    // Taps the main button and waits for the show to end (Quick: about 1.5 s).
+    const go = async (L = RU) => { await lf.locator('#go').click(); await lp.waitForTimeout(300); await eventually(async () => await lf.locator('#go').textContent() !== L.t('go.showNow'), 8000); await lp.waitForTimeout(300); };
+    const shows = sel => lf.locator(sel).evaluate(e => { const r = e.getBoundingClientRect(); return { text: e.textContent, whole: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1,
+      inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, size: innerWidth + ' × ' + innerHeight }; });
+    await sizeTo(420, 320);
+    await list(EIGHT);
+    await menu('winners:3', lp, lk);
+    await go(); await go();
+    await sizeTo(260, 560);
+    let main = await shows('#go');
+    const last = (await saved(lp, lk)).picked, foot = { status: await lf.locator('#status').textContent(), said: await lf.locator('#said').textContent(), cut: await lf.locator('html').evaluate(() => Board21.__audit().cut) };
+    ok(main.text === RU.t('go.pickLast', { n: 2 }) && main.whole && main.inside, `${main.size}: “${main.text}”, whole and inside the window (${JSON.stringify(main)})`);
+    ok(foot.status === RU.t('status.left', { n: 2, total: 8 }) && foot.said === RU.t('say.picked', { n: 3, names: last.join(', ') }) && !foot.cut.length,
+      `“${foot.status}”, a screen reader hears “${foot.said}”, and nothing is cut off (${JSON.stringify(foot)})`);
+    await sizeTo(260, 200);
+    main = await shows('#go');
+    ok(main.text === RU.t('go.pickLast', { n: 2 }) && main.whole, `${main.size}: the same button, whole (${JSON.stringify(main)})`);
+    // SPIN inside the wheel's hub, measured to a fraction of a pixel.
+    const hubs = [];
+    for (const [w, h] of [[420, 320], [260, 200]]) {
+      await sizeTo(w, h);
+      hubs.push(await lf.locator('html').evaluate(() => { const t = document.querySelector('.wheel-hubtxt'), hub = document.querySelector('.wheel-hub'); return { size: innerWidth + ' × ' + innerHeight, text: t.textContent, w: +t.getBoundingClientRect().width.toFixed(2), hub: hub.offsetWidth }; }));
+    }
+    ok(hubs.every(x => x.text === RU.t('wheel.spin') && x.w <= x.hub * 0.9 + 0.5), `“${RU.t('wheel.spin')}” fits inside the wheel's hub (${JSON.stringify(hubs)})`);
+    // The sweep: a pick in each way to pick, the stage's notes, and the wheel with everyone picked.
+    const swept = [], sweep = async what => swept.push(...(await leftovers(lp, lk, { cut: true })).map(x => `${what}: ${x}`));
+    await sizeTo(420, 320);
+    await menu('winners:2', lp, lk); await menu('norepeat', lp, lk);
+    for (const [id] of NP_STYLES) {
+      await menu('style:' + id, lp, lk);
+      if (id === 'groups') await menu('groups:3', lp, lk);
+      // (Before its first draw, Bracket says when it has too few names, or too many.)
+      if (id === 'bracket') {
+        await list(['Аня']); await sweep('a bracket with one name');
+        await list(Array.from({ length: 65 }, (_, i) => 'Имя ' + (i + 1))); await sweep('a bracket with 65 names');
+        await list(EIGHT);
+      }
+      await go(); await sweep(id);
+    }
+    await list(['Аня']); await menu('style:versus', lp, lk); await sweep('Versus with one name');
+    await list([]); await menu('style:wheel', lp, lk); await sweep('no names');
+    await list(EIGHT); await menu('norepeat', lp, lk);
+    for (let i = 0; i < 4; i++) await go();
+    await sweep('everyone picked');
+    ok(!swept.length, `Русский, a pick in each way to pick, the stage's notes, and everyone picked: no English left, no word missing, nothing cut off (${swept.join(' | ') || 'clean'})`);
+    // What a screen reader hears where names and our words share a label: Spotlight's tiles and Bracket's spots.
+    await menu('round', lp, lk); await menu('style:spotlight', lp, lk); await menu('winners:1', lp, lk);
+    const tiles = () => lf.locator('html').evaluate(() => Object.fromEntries([...document.querySelectorAll('.spotlight-tile')].map(t => [t.querySelector('.spotlight-nm').textContent, t.getAttribute('aria-label')])));
+    await go();
+    const first1 = (await saved(lp, lk)).picked[0];
+    let heardAs = await tiles();
+    ok(heardAs[first1] === RU.t('spotlight.justPicked', { name: first1 }), `Spotlight: the tile just picked is heard as “${heardAs[first1]}”`);
+    await menu('winners:2', lp, lk);
+    await go();
+    const two = (await saved(lp, lk)).picked;
+    heardAs = await tiles();
+    const wantTiles = [...two.map((name, i) => [name, RU.t('spotlight.justPickedN', { name, n: i + 1 })]), [first1, RU.t('spotlight.picked', { name: first1 })]];
+    ok(wantTiles.every(([n, w]) => heardAs[n] === w), `and with two at a time, the new tiles and the one picked before (${JSON.stringify(wantTiles.map(([n]) => heardAs[n]))})`);
+    await menu('style:bracket', lp, lk);
+    await go();
+    const spots = await lf.locator('html').evaluate(() => [...document.querySelectorAll('.bracket-spot[role="button"]')].map(e => [e.textContent, e.getAttribute('aria-label')]));
+    ok(spots.length >= 2 && spots.every(([n, l]) => l === RU.t('bracket.moveOn', { name: n })), `Bracket: each spot that can be tapped is heard with its own name (${JSON.stringify(spots)})`);
+    // Español: groups of 7 or 8, in the browser's own words.
+    const ES = wordsOf('name-picker', 'es');
+    ok(await setLanguage(lp, lk, 'es'), 'it switches to Español from its menu');
+    await menu('style:groups', lp, lk);
+    await list(Array.from({ length: 22 }, (_, i) => 'Имя ' + (i + 1)));
+    await menu('groups:3', lp, lk);
+    const make = await lf.locator('#go').textContent();
+    await go(ES);
+    const groupsLine = await lf.locator('#status').textContent();
+    ok(make === ES.t('go.makeGroups', { n: 3 }) && groupsLine === ES.t('status.groups', { n: 3, size: '7 u 8' }), `Español: “${make}”, then “${groupsLine}”`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await lctx.close();
   }],
   // ---- Groups. The names go into 2 to 6 random groups.
   ['Name Picker: Groups', async (browser) => {

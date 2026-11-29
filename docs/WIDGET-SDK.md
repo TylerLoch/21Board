@@ -436,8 +436,8 @@ Board21.words({
   teacher sees.
 - `dynamic` lists the start of each key your code builds, such as `'sound.'` for `Board21.ui('sound.' + name)`.
 - A key is words joined by dots, such as `chip.min`. A new meaning gets a new key.
-- Keys that start with `b21.` are the SDK's common words: Start, Pause, Reset, Cancel, Today, and Now. Use them with no
-  row of your own.
+- Keys that start with `b21.` are the SDK's common words: Start, Pause, Reset, Cancel, Today, Done, and Now. Use them
+  with no row of your own.
 - Type ’ for an apostrophe. A straight `'` ends the text early.
 - List `words.js` in your widget's `files` in `widgets/registry.js`, so it works offline.
 - `node tools/words.js` checks every table. `node tools/words.js --format` lays them out. Translators read

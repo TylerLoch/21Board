@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <script src="../../sdk/board21.js"></script>
-  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"1.0.0","window":{"width":540,"height":360,"minWidth":280,"minHeight":200,"dragFromContent":false}}</script>
+  <script src="words.js"></script>
+  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"1.0.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200,"dragFromContent":false}}</script>
   <style>
     * {
       box-sizing: border-box;
@@ -122,11 +123,13 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      text-transform: uppercase;   /* (First and Then in capitals, in every language) */
     }
     .nav-actions {
       display: flex;
       align-items: center;
       gap: 8px;
+      margin-left: auto;   /* (on the right, with or without the pill) */
     }
 
     /* Small 48px Icon Buttons */
@@ -390,6 +393,7 @@
       25% { transform: rotate(-6deg) scale(1.12); }
       75% { transform: rotate(6deg) scale(1.12); }
     }
+    .pecs-card .pecs-icon.still { animation: none; }   /* (fitLabel: no room to float without covering the badge) */
     body.no-motion .pecs-icon,
     body.no-motion .arrow-symbol,
     body.no-motion .arrow-sparkle {
@@ -404,6 +408,10 @@
       margin-top: 0.5vmin;
       word-break: break-word;
       padding: 0 0.5vmin;
+    }
+    .pecs-label.measuring {
+      word-break: normal;
+      overflow-wrap: normal;
     }
     .pecs-tap-hint {
       font-size: clamp(10px, 1.6vmin, 12px);
@@ -694,6 +702,8 @@
       color: var(--b21-text, #1e293b);
       line-height: 1.15;
       min-height: 2.3em;   /* room for two lines in every card, so the pictures in a row line up whatever their labels */
+      max-width: 100%;
+      overflow-wrap: anywhere;   /* (a long word breaks inside its card instead of spilling out) */
     }
   </style>
 </head>
@@ -702,50 +712,50 @@
     <!-- COMPACT TOP NAVIGATION WITH SMALL ICON BUTTONS -->
     <div class="top-nav">
       <div class="board-title-pill">
-        <span>⭐ FIRST ➔ THEN</span>
+        <span>⭐ <span data-t="first">First</span> ➔ <span data-t="then">Then</span></span>
       </div>
       <div class="nav-actions">
         <!-- THEME ICON & POPOVER -->
         <div class="icon-menu-wrap">
-          <button type="button" class="mini-icon-btn" id="btn-theme-icon" aria-label="Theme" title="Theme">
+          <button type="button" class="mini-icon-btn" id="btn-theme-icon" aria-label="Theme" title="Theme" data-t-aria-label="theme" data-t-title="theme">
             <span id="theme-season-icon">🍂</span>
           </button>
           <div class="popover-menu" id="theme-popover">
             <div class="theme-pill-group">
-              <button type="button" class="theme-pill" data-theme="classic">🌈 Classic</button>
-              <button type="button" class="theme-pill" data-theme="autumn">🍂 Autumn</button>
-              <button type="button" class="theme-pill" data-theme="winter">❄️ Winter</button>
-              <button type="button" class="theme-pill" data-theme="spring">🌸 Spring</button>
-              <button type="button" class="theme-pill" data-theme="summer">☀️ Summer</button>
-              <button type="button" class="theme-pill" data-theme="calm" title="Low-stim colors">💜 Calm</button>
+              <button type="button" class="theme-pill" data-theme="classic" data-t="theme.classic">🌈 Classic</button>
+              <button type="button" class="theme-pill" data-theme="autumn" data-t="theme.autumn">🍂 Autumn</button>
+              <button type="button" class="theme-pill" data-theme="winter" data-t="theme.winter">❄️ Winter</button>
+              <button type="button" class="theme-pill" data-theme="spring" data-t="theme.spring">🌸 Spring</button>
+              <button type="button" class="theme-pill" data-theme="summer" data-t="theme.summer">☀️ Summer</button>
+              <button type="button" class="theme-pill" data-theme="calm" title="Low-stim colors" data-t-title="theme.calmHint" data-t="theme.calm">💜 Calm</button>
             </div>
           </div>
         </div>
 
         <!-- DONE CONTROLS ICON & POPOVER -->
         <div class="icon-menu-wrap">
-          <button type="button" class="mini-icon-btn" id="btn-done-icon" aria-label="Mark done" title="Mark done">
+          <button type="button" class="mini-icon-btn" id="btn-done-icon" aria-label="Mark done" title="Mark done" data-t-aria-label="done" data-t-title="done">
             <span>⭐</span>
             <span class="status-badge-dot" id="done-status-badge"></span>
           </button>
           <div class="popover-menu" id="done-popover">
             <button type="button" class="action-btn btn-done-toggle" id="btn-toggle-first">
               <span id="first-done-icon">✔️</span>
-              <span id="first-done-text">First done</span>
+              <span id="first-done-text" data-t="done.first">First done</span>
             </button>
             <button type="button" class="action-btn btn-done-toggle" id="btn-toggle-then">
               <span id="then-done-icon">🌟</span>
-              <span id="then-done-text">Then done</span>
+              <span id="then-done-text" data-t="done.then">Then done</span>
             </button>
             <button type="button" class="action-btn btn-both-done" id="btn-toggle-both">
               <span id="both-done-icon">🎉</span>
-              <span id="both-done-text">Both done</span>
+              <span id="both-done-text"></span>
             </button>
           </div>
         </div>
 
         <!-- SWAP ICON BUTTON -->
-        <button type="button" class="mini-icon-btn" id="btn-swap" aria-label="Swap First and Then" title="Swap First and Then">
+        <button type="button" class="mini-icon-btn" id="btn-swap" aria-label="Swap First and Then" title="Swap First and Then" data-t-aria-label="swap" data-t-title="swap">
           <span>⇄</span>
         </button>
       </div>
@@ -755,19 +765,19 @@
     <div class="board-strip">
       <!-- FIRST COLUMN (NO NUMBER) -->
       <div class="panel-column">
-        <div class="panel-heading first-heading" id="first-heading">FIRST</div>
+        <div class="panel-heading first-heading" id="first-heading"></div>
         <button type="button" class="pecs-card first-card" id="btn-first">
-          <div class="pecs-category-badge" id="first-badge">Academic</div>
+          <div class="pecs-category-badge" id="first-badge"></div>
           <div class="pecs-icon-wrap">
             <span class="pecs-icon" id="first-icon">📝</span>
           </div>
-          <div class="pecs-label" id="first-label">Classwork</div>
+          <div class="pecs-label" id="first-label"></div>
 
           <!-- First Checkmark Stamp Overlay -->
-          <div class="done-overlay" id="first-done-overlay" aria-label="First task marked done">
+          <div class="done-overlay" id="first-done-overlay">
             <span class="done-stamp-icon">✔️</span>
-            <span class="done-stamp-text">All done!</span>
-            <span class="done-tap-hint">Tap to undo</span>
+            <span class="done-stamp-text" data-t="stamp">All done!</span>
+            <span class="done-tap-hint" data-t="stamp.undo">Tap to undo</span>
           </div>
         </button>
       </div>
@@ -781,19 +791,19 @@
 
       <!-- THEN COLUMN (NO NUMBER) -->
       <div class="panel-column">
-        <div class="panel-heading then-heading" id="then-heading">THEN</div>
+        <div class="panel-heading then-heading" id="then-heading"></div>
         <button type="button" class="pecs-card then-card" id="btn-then">
-          <div class="pecs-category-badge" id="then-badge">Reward</div>
+          <div class="pecs-category-badge" id="then-badge"></div>
           <div class="pecs-icon-wrap">
             <span class="pecs-icon" id="then-icon">🧩</span>
           </div>
-          <div class="pecs-label" id="then-label">Free choice</div>
+          <div class="pecs-label" id="then-label"></div>
 
           <!-- Then Checkmark Stamp Overlay -->
-          <div class="done-overlay" id="then-done-overlay" aria-label="Then task marked done">
+          <div class="done-overlay" id="then-done-overlay">
             <span class="done-stamp-icon">🌟</span>
-            <span class="done-stamp-text">All done!</span>
-            <span class="done-tap-hint">Tap to undo</span>
+            <span class="done-stamp-text" data-t="stamp">All done!</span>
+            <span class="done-tap-hint" data-t="stamp.undo">Tap to undo</span>
           </div>
         </button>
       </div>
@@ -804,11 +814,11 @@
   <div class="modal-overlay" id="picker-modal" role="dialog" aria-modal="true">
     <div class="picker-box">
       <div class="picker-topbar">
-        <h2 class="picker-title" id="picker-title">Choose a card</h2>
+        <h2 class="picker-title" id="picker-title"></h2>
         <div class="picker-search-wrap">
-          <input type="text" class="picker-search-input" id="search-input" placeholder="🔍 Search cards" aria-label="Search cards">
+          <input type="text" class="picker-search-input" id="search-input" placeholder="🔍 Search cards" aria-label="Search cards" data-t-placeholder="search.hint" data-t-aria-label="search">
         </div>
-        <button type="button" class="close-btn" id="picker-close" aria-label="Close">✕</button>
+        <button type="button" class="close-btn" id="picker-close" aria-label="Close" data-t-aria-label="close">✕</button>
       </div>
       <div class="filter-tabs" id="filter-tabs"></div>
       <div class="aac-grid" id="aac-grid"></div>
@@ -824,99 +834,105 @@
       // Blue = Academic/Work, Pink = Sensory/Regulation, Yellow = Routines/Self-Care,
       // Purple = Food/Snacks, Green = Rewards/Fun, Orange = Social/Communication
       const CAT_CONFIG = {
-        'Academic': { border: '#2563eb', badgeBg: '#dbeafe', label: 'Academic' },
-        'Sensory':  { border: '#db2777', badgeBg: '#fce7f3', label: 'Sensory' },
-        'Routine':  { border: '#d97706', badgeBg: '#fef3c7', label: 'Routine' },
-        'Snack':    { border: '#9333ea', badgeBg: '#f3e8ff', label: 'Snack' },
-        'Reward':   { border: '#16a34a', badgeBg: '#dcfce7', label: 'Reward' },
-        'Social':   { border: '#ea580c', badgeBg: '#ffedd5', label: 'Social' },
-        'Seasonal': { border: '#e11d48', badgeBg: '#ffe4e6', label: 'Seasonal' }
+        'Academic': { border: '#2563eb', badgeBg: '#dbeafe', word: 'cat.academic' },
+        'Sensory':  { border: '#db2777', badgeBg: '#fce7f3', word: 'cat.sensory' },
+        'Routine':  { border: '#d97706', badgeBg: '#fef3c7', word: 'cat.routine' },
+        'Snack':    { border: '#9333ea', badgeBg: '#f3e8ff', word: 'cat.snack' },
+        'Reward':   { border: '#16a34a', badgeBg: '#dcfce7', word: 'cat.reward' },
+        'Social':   { border: '#ea580c', badgeBg: '#ffedd5', word: 'cat.social' },
+        'Seasonal': { border: '#e11d48', badgeBg: '#ffe4e6', word: 'cat.seasonal' }
       };
 
       // Comprehensive library of 50+ PECS & AAC visual supports including seasonal activities
       const AAC_LIBRARY = [
         // ACADEMIC & SCHOOL WORK
-        { id: 'classwork', label: 'Classwork', icon: '📝', category: 'Academic' },
-        { id: 'math', label: 'Math', icon: '🔢', category: 'Academic' },
-        { id: 'reading', label: 'Reading book', icon: '📖', category: 'Academic' },
-        { id: 'writing', label: 'Writing', icon: '✏️', category: 'Academic' },
-        { id: 'circle-time', label: 'Circle time', icon: '⭕', category: 'Academic' },
-        { id: 'desk', label: 'Sit at table', icon: '🪑', category: 'Academic' },
-        { id: 'art', label: 'Art & coloring', icon: '🎨', category: 'Academic' },
-        { id: 'music', label: 'Music class', icon: '🎵', category: 'Academic' },
-        { id: 'science', label: 'Science', icon: '🔬', category: 'Academic' },
-        { id: 'computer', label: 'Computer work', icon: '💻', category: 'Academic' },
-        { id: 'speech', label: 'Speech therapy', icon: '🗣️', category: 'Academic' },
-        { id: 'listen', label: 'Listening ears', icon: '👂', category: 'Academic' },
+        { id: 'classwork', word: 'card.classwork', icon: '📝', category: 'Academic' },
+        { id: 'math', word: 'card.math', icon: '🔢', category: 'Academic' },
+        { id: 'reading', word: 'card.reading', icon: '📖', category: 'Academic' },
+        { id: 'writing', word: 'card.writing', icon: '✏️', category: 'Academic' },
+        { id: 'circle-time', word: 'card.circleTime', icon: '⭕', category: 'Academic' },
+        { id: 'desk', word: 'card.desk', icon: '🪑', category: 'Academic' },
+        { id: 'art', word: 'card.art', icon: '🎨', category: 'Academic' },
+        { id: 'music', word: 'card.music', icon: '🎵', category: 'Academic' },
+        { id: 'science', word: 'card.science', icon: '🔬', category: 'Academic' },
+        { id: 'computer', word: 'card.computer', icon: '💻', category: 'Academic' },
+        { id: 'speech', word: 'card.speech', icon: '🗣️', category: 'Academic' },
+        { id: 'listen', word: 'card.listen', icon: '👂', category: 'Academic' },
 
         // SENSORY & EMOTIONAL REGULATION
-        { id: 'quiet-corner', label: 'Quiet corner', icon: '🛋️', category: 'Sensory' },
-        { id: 'headphones', label: 'Noise headphones', icon: '🎧', category: 'Sensory' },
-        { id: 'deep-breaths', label: 'Deep breaths', icon: '🌬️', category: 'Sensory' },
-        { id: 'fidget', label: 'Fidget toy', icon: '🌀', category: 'Sensory' },
-        { id: 'trampoline', label: 'Bounce / jump', icon: '🤸', category: 'Sensory' },
-        { id: 'heavy-work', label: 'Heavy blanket', icon: '🛏️', category: 'Sensory' },
-        { id: 'dim-lights', label: 'Dim lights', icon: '💡', category: 'Sensory' },
-        { id: 'calm-walk', label: 'Calming walk', icon: '👣', category: 'Sensory' },
-        { id: 'chewelry', label: 'Chewelry', icon: '📿', category: 'Sensory' },
-        { id: 'stress-ball', label: 'Squeeze ball', icon: '🏐', category: 'Sensory' },
+        { id: 'quiet-corner', word: 'card.quietCorner', icon: '🛋️', category: 'Sensory' },
+        { id: 'headphones', word: 'card.headphones', icon: '🎧', category: 'Sensory' },
+        { id: 'deep-breaths', word: 'card.deepBreaths', icon: '🌬️', category: 'Sensory' },
+        { id: 'fidget', word: 'card.fidget', icon: '🌀', category: 'Sensory' },
+        { id: 'trampoline', word: 'card.trampoline', icon: '🤸', category: 'Sensory' },
+        { id: 'heavy-work', word: 'card.heavyWork', icon: '🛏️', category: 'Sensory' },
+        { id: 'dim-lights', word: 'card.dimLights', icon: '💡', category: 'Sensory' },
+        { id: 'calm-walk', word: 'card.calmWalk', icon: '👣', category: 'Sensory' },
+        { id: 'chewelry', word: 'card.chewelry', icon: '📿', category: 'Sensory' },
+        { id: 'stress-ball', word: 'card.stressBall', icon: '🏐', category: 'Sensory' },
 
         // ROUTINES & SELF-CARE
-        { id: 'wash-hands', label: 'Wash hands', icon: '🧼', category: 'Routine' },
-        { id: 'restroom', label: 'Bathroom', icon: '🚻', category: 'Routine' },
-        { id: 'unpack', label: 'Unpack bag', icon: '🎒', category: 'Routine' },
-        { id: 'clean-up', label: 'Clean up', icon: '🧹', category: 'Routine' },
-        { id: 'shoes', label: 'Put on shoes', icon: '👟', category: 'Routine' },
-        { id: 'coat', label: 'Put on coat', icon: '🧥', category: 'Routine' },
-        { id: 'line-up', label: 'Line up', icon: '🚶', category: 'Routine' },
-        { id: 'bus', label: 'Bus ride', icon: '🚌', category: 'Routine' },
+        { id: 'wash-hands', word: 'card.washHands', icon: '🧼', category: 'Routine' },
+        { id: 'restroom', word: 'card.restroom', icon: '🚻', category: 'Routine' },
+        { id: 'unpack', word: 'card.unpack', icon: '🎒', category: 'Routine' },
+        { id: 'clean-up', word: 'card.cleanUp', icon: '🧹', category: 'Routine' },
+        { id: 'shoes', word: 'card.shoes', icon: '👟', category: 'Routine' },
+        { id: 'coat', word: 'card.coat', icon: '🧥', category: 'Routine' },
+        { id: 'line-up', word: 'card.lineUp', icon: '🚶', category: 'Routine' },
+        { id: 'bus', word: 'card.bus', icon: '🚌', category: 'Routine' },
 
         // FOOD & SNACKS
-        { id: 'snack', label: 'Snack time', icon: '🍎', category: 'Snack' },
-        { id: 'lunch', label: 'Lunch box', icon: '🥪', category: 'Snack' },
-        { id: 'water', label: 'Drink water', icon: '💧', category: 'Snack' },
-        { id: 'juice', label: 'Juice box', icon: '🧃', category: 'Snack' },
-        { id: 'crackers', label: 'Crackers', icon: '🍘', category: 'Snack' },
-        { id: 'fruit', label: 'Fresh fruit', icon: '🍌', category: 'Snack' },
+        { id: 'snack', word: 'card.snack', icon: '🍎', category: 'Snack' },
+        { id: 'lunch', word: 'card.lunch', icon: '🥪', category: 'Snack' },
+        { id: 'water', word: 'card.water', icon: '💧', category: 'Snack' },
+        { id: 'juice', word: 'card.juice', icon: '🧃', category: 'Snack' },
+        { id: 'crackers', word: 'card.crackers', icon: '🍘', category: 'Snack' },
+        { id: 'fruit', word: 'card.fruit', icon: '🍌', category: 'Snack' },
 
         // REWARDS & REINFORCERS
-        { id: 'tablet', label: 'iPad / tablet', icon: '📱', category: 'Reward' },
-        { id: 'free-play', label: 'Free choice', icon: '🧩', category: 'Reward' },
-        { id: 'playground', label: 'Playground / swings', icon: '🛝', category: 'Reward' },
-        { id: 'blocks', label: 'Building blocks', icon: '🧱', category: 'Reward' },
-        { id: 'bubbles', label: 'Bubble popping', icon: '🫧', category: 'Reward' },
-        { id: 'ball', label: 'Ball game', icon: '⚽', category: 'Reward' },
-        { id: 'sticker', label: 'Star sticker', icon: '⭐', category: 'Reward' },
-        { id: 'trains', label: 'Toy trains & cars', icon: '🚂', category: 'Reward' },
-        { id: 'playdough', label: 'Play dough', icon: '🟣', category: 'Reward' },
-        { id: 'video', label: 'Watch video', icon: '🎬', category: 'Reward' },
+        { id: 'tablet', word: 'card.tablet', icon: '📱', category: 'Reward' },
+        { id: 'free-play', word: 'card.freePlay', icon: '🧩', category: 'Reward' },
+        { id: 'playground', word: 'card.playground', icon: '🛝', category: 'Reward' },
+        { id: 'blocks', word: 'card.blocks', icon: '🧱', category: 'Reward' },
+        { id: 'bubbles', word: 'card.bubbles', icon: '🫧', category: 'Reward' },
+        { id: 'ball', word: 'card.ball', icon: '⚽', category: 'Reward' },
+        { id: 'sticker', word: 'card.sticker', icon: '⭐', category: 'Reward' },
+        { id: 'trains', word: 'card.trains', icon: '🚂', category: 'Reward' },
+        { id: 'playdough', word: 'card.playdough', icon: '🟣', category: 'Reward' },
+        { id: 'video', word: 'card.video', icon: '🎬', category: 'Reward' },
 
         // SOCIAL & COMMUNICATION
-        { id: 'ask-help', label: 'Ask for help', icon: '🙋', category: 'Social' },
-        { id: 'wait', label: 'Wait / timer', icon: '⏳', category: 'Social' },
-        { id: 'share', label: 'Take turns', icon: '🤝', category: 'Social' },
-        { id: 'high-five', label: 'High five', icon: '✋', category: 'Social' },
-        { id: 'stop', label: 'Stop & look', icon: '🛑', category: 'Social' },
-        { id: 'gentle', label: 'Gentle hands', icon: '🤲', category: 'Social' },
+        { id: 'ask-help', word: 'card.askHelp', icon: '🙋', category: 'Social' },
+        { id: 'wait', word: 'card.wait', icon: '⏳', category: 'Social' },
+        { id: 'share', word: 'card.share', icon: '🤝', category: 'Social' },
+        { id: 'high-five', word: 'card.highFive', icon: '✋', category: 'Social' },
+        { id: 'stop', word: 'card.stop', icon: '🛑', category: 'Social' },
+        { id: 'gentle', word: 'card.gentle', icon: '🤲', category: 'Social' },
 
         // SEASONAL THEMED ACTIVITIES & SUPPORTS
-        { id: 'pumpkin', label: 'Pumpkin craft', icon: '🎃', category: 'Seasonal' },
-        { id: 'leaves', label: 'Play in leaves', icon: '🍂', category: 'Seasonal' },
-        { id: 'snowman', label: 'Build snowman', icon: '⛄', category: 'Seasonal' },
-        { id: 'hot-cocoa', label: 'Warm cocoa', icon: '☕', category: 'Seasonal' },
-        { id: 'mittens', label: 'Warm mittens', icon: '🧤', category: 'Seasonal' },
-        { id: 'plant-seed', label: 'Plant seeds', icon: '🌱', category: 'Seasonal' },
-        { id: 'puddle-boots', label: 'Rain boots', icon: '🌧️', category: 'Seasonal' },
-        { id: 'sunhat', label: 'Sun hat', icon: '👒', category: 'Seasonal' },
-        { id: 'beach', label: 'Sand castle', icon: '🏖️', category: 'Seasonal' },
-        { id: 'swimming', label: 'Swim time', icon: '🏊', category: 'Seasonal' }
+        { id: 'pumpkin', word: 'card.pumpkin', icon: '🎃', category: 'Seasonal' },
+        { id: 'leaves', word: 'card.leaves', icon: '🍂', category: 'Seasonal' },
+        { id: 'snowman', word: 'card.snowman', icon: '⛄', category: 'Seasonal' },
+        { id: 'hot-cocoa', word: 'card.hotCocoa', icon: '☕', category: 'Seasonal' },
+        { id: 'mittens', word: 'card.mittens', icon: '🧤', category: 'Seasonal' },
+        { id: 'plant-seed', word: 'card.plantSeed', icon: '🌱', category: 'Seasonal' },
+        { id: 'puddle-boots', word: 'card.puddleBoots', icon: '🌧️', category: 'Seasonal' },
+        { id: 'sunhat', word: 'card.sunhat', icon: '👒', category: 'Seasonal' },
+        { id: 'beach', word: 'card.beach', icon: '🏖️', category: 'Seasonal' },
+        { id: 'swimming', word: 'card.swimming', icon: '🏊', category: 'Seasonal' }
       ];
 
       const CATEGORIES = ['All', 'Academic', 'Sensory', 'Routine', 'Snack', 'Reward', 'Social', 'Seasonal'];
 
+      // A card as it is saved: its id, then its name and group in English, never in the window's language, so every copy
+      // saves the same (older copies of 21Board and the board's history read the name). It is drawn from its id.
+      const cardOf = e => ({ id: e.id, label: Board21.ui(e.word), icon: e.icon, category: e.category });
+      const entryOf = c => AAC_LIBRARY.find(i => i.id === (c && c.id)) || AAC_LIBRARY[0];
+      const nameOf = c => Board21.t(entryOf(c).word);
+
       let state = {
-        first: AAC_LIBRARY[0], // Classwork
-        then: AAC_LIBRARY.find(i => i.id === 'free-play') || AAC_LIBRARY[37],
+        first: cardOf(AAC_LIBRARY[0]), // Classwork
+        then: cardOf(AAC_LIBRARY.find(i => i.id === 'free-play') || AAC_LIBRARY[37]),
         firstDone: false,
         thenDone: false,
         sound: true,
@@ -962,13 +978,20 @@
       const doneStatusBadge = document.getElementById('done-status-badge');
 
       const THEME_NAMES = {
-        classic: { name: 'Classic', icon: '🌈' },
-        autumn:  { name: 'Autumn',  icon: '🍂' },
-        winter:  { name: 'Winter',  icon: '❄️' },
-        spring:  { name: 'Spring',  icon: '🌸' },
-        summer:  { name: 'Summer',  icon: '☀️' },
-        calm:    { name: 'Calm',    icon: '💜' }
+        classic: { icon: '🌈' },
+        autumn:  { icon: '🍂' },
+        winter:  { icon: '❄️' },
+        spring:  { icon: '🌸' },
+        summer:  { icon: '☀️' },
+        calm:    { icon: '💜' }
       };
+
+      // A popover opens under its button, moved left or right just enough to stay inside the window.
+      function keepInside(pop) {
+        pop.style.right = '';
+        const left = pop.parentElement.getBoundingClientRect().right - pop.offsetWidth;   // (its edge once it has popped in)
+        if (left < 8) pop.style.right = (left - 8) + 'px';
+      }
 
       function closeAllPopovers() {
         themePopover.classList.remove('open');
@@ -984,6 +1007,7 @@
         if (!isOpen) {
           themePopover.classList.add('open');
           btnThemeIcon.classList.add('is-active');
+          keepInside(themePopover);
         }
       };
 
@@ -994,6 +1018,7 @@
         if (!isOpen) {
           donePopover.classList.add('open');
           btnDoneIcon.classList.add('is-active');
+          keepInside(donePopover);
         }
       };
 
@@ -1015,28 +1040,29 @@
           pill.classList.toggle('active', pill.getAttribute('data-theme') === state.theme);
         });
 
-        const meta = THEME_NAMES[state.theme] || { name: 'Classic', icon: '🌈' };
+        const meta = THEME_NAMES[state.theme] || { icon: '🌈' };
         themeSeasonIcon.textContent = meta.icon;
 
-        // Clean headings without numbers 1 and 2
+        // Clean headings without numbers 1 and 2 (in capitals, from the page's style)
+        const F = Board21.t('first'), T = Board21.t('then');
         if (state.theme === 'autumn') {
-          firstHeading.textContent = '🍂 FIRST';
-          thenHeading.textContent = '🍁 THEN';
+          firstHeading.textContent = '🍂 ' + F;
+          thenHeading.textContent = '🍁 ' + T;
         } else if (state.theme === 'winter') {
-          firstHeading.textContent = '❄️ FIRST';
-          thenHeading.textContent = '⛄ THEN';
+          firstHeading.textContent = '❄️ ' + F;
+          thenHeading.textContent = '⛄ ' + T;
         } else if (state.theme === 'spring') {
-          firstHeading.textContent = '🌸 FIRST';
-          thenHeading.textContent = '🌱 THEN';
+          firstHeading.textContent = '🌸 ' + F;
+          thenHeading.textContent = '🌱 ' + T;
         } else if (state.theme === 'summer') {
-          firstHeading.textContent = '☀️ FIRST';
-          thenHeading.textContent = '🏖️ THEN';
+          firstHeading.textContent = '☀️ ' + F;
+          thenHeading.textContent = '🏖️ ' + T;
         } else if (state.theme === 'calm') {
-          firstHeading.textContent = '💜 FIRST';
-          thenHeading.textContent = '✨ THEN';
+          firstHeading.textContent = '💜 ' + F;
+          thenHeading.textContent = '✨ ' + T;
         } else {
-          firstHeading.textContent = 'FIRST';
-          thenHeading.textContent = 'THEN';
+          firstHeading.textContent = F;
+          thenHeading.textContent = T;
         }
         setMenu();
       }
@@ -1086,44 +1112,78 @@
       function setMenu() {
         if (!menuReady) return;
         const items = [
-          { id: 'toggle_first', label: 'First done', checked: state.firstDone },
-          { id: 'toggle_then', label: 'Then done', checked: state.thenDone },
-          { id: 'mark_both', label: 'Mark both done' },
-          { id: 'clear_both', label: 'Clear done marks' },
-          { id: 'swap', label: 'Swap First and Then' },
-          { id: 'toggle_sound', label: 'Sound', checked: state.sound },
-          { id: 'toggle_motion', label: 'Animation', checked: state.motion },
-          { heading: true, label: 'Theme' },
-          { id: 'theme_classic', label: '🌈 Classic', checked: state.theme === 'classic' },
-          { id: 'theme_autumn', label: '🍂 Autumn', checked: state.theme === 'autumn' },
-          { id: 'theme_winter', label: '❄️ Winter', checked: state.theme === 'winter' },
-          { id: 'theme_spring', label: '🌸 Spring', checked: state.theme === 'spring' },
-          { id: 'theme_summer', label: '☀️ Summer', checked: state.theme === 'summer' },
-          { id: 'theme_calm', label: '💜 Calm', checked: state.theme === 'calm' },
-          { heading: true, label: 'Presets' },
-          { id: 'reset_default', label: 'Classwork ➔ Free choice' },
-          { id: 'preset_work_ipad', label: 'Classwork ➔ iPad' },
-          { id: 'preset_desk_break', label: 'Sit at table ➔ Quiet corner' },
-          { id: 'preset_clean_recess', label: 'Clean up ➔ Playground' },
-          { id: 'preset_work_snack', label: 'Math ➔ Snack time' }
+          { id: 'toggle_first', label: Board21.ui('done.first'), checked: state.firstDone },
+          { id: 'toggle_then', label: Board21.ui('done.then'), checked: state.thenDone },
+          { id: 'mark_both', label: Board21.ui('menu.markBoth') },
+          { id: 'clear_both', label: Board21.ui('done.clear') },
+          { id: 'swap', label: Board21.ui('swap') },
+          { id: 'toggle_sound', label: Board21.ui('menu.sound'), checked: state.sound },
+          { id: 'toggle_motion', label: Board21.ui('menu.animation'), checked: state.motion },
+          { heading: true, label: Board21.ui('theme') },
+          { id: 'theme_classic', label: Board21.ui('theme.classic'), checked: state.theme === 'classic' },
+          { id: 'theme_autumn', label: Board21.ui('theme.autumn'), checked: state.theme === 'autumn' },
+          { id: 'theme_winter', label: Board21.ui('theme.winter'), checked: state.theme === 'winter' },
+          { id: 'theme_spring', label: Board21.ui('theme.spring'), checked: state.theme === 'spring' },
+          { id: 'theme_summer', label: Board21.ui('theme.summer'), checked: state.theme === 'summer' },
+          { id: 'theme_calm', label: Board21.ui('theme.calm'), checked: state.theme === 'calm' },
+          { heading: true, label: Board21.ui('preset') },
+          { id: 'reset_default', label: Board21.ui('preset.default') },
+          { id: 'preset_work_ipad', label: Board21.ui('preset.workIpad') },
+          { id: 'preset_desk_break', label: Board21.ui('preset.deskBreak') },
+          { id: 'preset_clean_recess', label: Board21.ui('preset.cleanRecess') },
+          { id: 'preset_work_snack', label: Board21.ui('preset.workSnack') }
         ];
         const sig = JSON.stringify(items);
         if (sig !== menuNow) { menuNow = sig; Board21.menu.set(items); }
       }
 
-      function updateCardDisplay(target, item) {
+      function updateCardDisplay(target, saved) {
+        const item = entryOf(saved);
         const card = document.getElementById(`btn-${target}`);
         const badge = document.getElementById(`${target}-badge`);
         const icon = document.getElementById(`${target}-icon`);
         const label = document.getElementById(`${target}-label`);
-        const conf = own(CAT_CONFIG, item.category) ? CAT_CONFIG[item.category] : { border: '#64748b', badgeBg: '#f1f5f9', label: '' };
+        const conf = own(CAT_CONFIG, item.category) ? CAT_CONFIG[item.category] : { border: '#64748b', badgeBg: '#f1f5f9', word: '' };
 
         card.style.setProperty('--pecs-border', conf.border);
         card.style.setProperty('--pecs-badge-bg', conf.badgeBg);
-        badge.textContent = conf.label;
+        badge.textContent = conf.word ? Board21.t(conf.word) : '';
         icon.textContent = item.icon;
-        label.textContent = item.label;
+        label.textContent = Board21.t(item.word);
+        fitLabel(target);
       }
+
+      // A card's name fits its card, in any language: smaller letters, down to 11 px, before a word breaks in two or
+      // the name runs past the card's bottom edge.
+      function fitLabel(target) {
+        const card = document.getElementById(`btn-${target}`), label = document.getElementById(`${target}-label`);
+        label.style.fontSize = '';
+        label.classList.add('measuring');
+        const over = () => label.scrollWidth > label.clientWidth + 1 || label.getBoundingClientRect().bottom > card.getBoundingClientRect().bottom - 6;
+        for (let px = parseFloat(getComputedStyle(label).fontSize); px > 11 && over(); ) label.style.fontSize = --px + 'px';
+        label.classList.remove('measuring');
+        // The picture floats up 7 px and back (gentleFloat). Where the badge and the name leave it too little room for
+        // that, it stays still, so it never covers the badge. With almost no room (a long name on three lines), it
+        // shrinks and the badge steps aside.
+        const icon = document.getElementById(`${target}-icon`), badge = document.getElementById(`${target}-badge`), wrap = icon.parentElement;
+        icon.style.fontSize = ''; badge.style.display = ''; icon.classList.remove('still');
+        const px = parseFloat(getComputedStyle(icon).fontSize), room = () => wrap.clientHeight;
+        if ((icon.offsetHeight - room()) / 2 + 7 + icon.offsetHeight * 0.03 > 2.5) icon.classList.add('still');
+        if (icon.offsetHeight > room() + 5) {
+          if (room() < 24) badge.style.display = 'none';
+          icon.style.fontSize = Math.max(16, Math.min(px, Math.floor(room() + 5))) + 'px';
+        }
+      }
+
+      // The pill at the top says First ➔ Then, as the headings do. When its words would stand taller than the buttons or
+      // push them out of a narrow window, it steps aside.
+      const pill = document.querySelector('.board-title-pill');
+      function fitPill() {
+        pill.style.display = '';
+        const nav = pill.parentElement;
+        if (pill.offsetHeight > 48 || nav.scrollWidth > nav.clientWidth + 1) pill.style.display = 'none';
+      }
+      addEventListener('resize', () => { fitPill(); fitLabel('first'); fitLabel('then'); });   // (also when a font loads: the SDK sends resize)
 
       function renderBoard() {
         if (state.first) updateCardDisplay('first', state.first);
@@ -1136,12 +1196,10 @@
           firstDoneOverlay.classList.add('visible');
           btnToggleFirst.classList.add('is-done');
           firstDoneIcon.textContent = '✔️';
-          firstDoneText.textContent = 'First done';
         } else {
           firstDoneOverlay.classList.remove('visible');
           btnToggleFirst.classList.remove('is-done');
           firstDoneIcon.textContent = '⭕';
-          firstDoneText.textContent = 'First done';
         }
 
         // Then Done status
@@ -1149,12 +1207,10 @@
           thenDoneOverlay.classList.add('visible');
           btnToggleThen.classList.add('is-done');
           thenDoneIcon.textContent = '🌟';
-          thenDoneText.textContent = 'Then done';
         } else {
           thenDoneOverlay.classList.remove('visible');
           btnToggleThen.classList.remove('is-done');
           thenDoneIcon.textContent = '⭕';
-          thenDoneText.textContent = 'Then done';
         }
 
         // Pulse Then Card when First is Done and waiting for Then
@@ -1169,24 +1225,24 @@
         if (bothDone) {
           btnToggleBoth.classList.add('all-done');
           bothDoneIcon.textContent = '↺';
-          bothDoneText.textContent = 'Clear done marks';
+          bothDoneText.textContent = Board21.t('done.clear');
           doneStatusBadge.textContent = '🎉';
         } else if (state.firstDone || state.thenDone) {
           btnToggleBoth.classList.remove('all-done');
           bothDoneIcon.textContent = '🎉';
-          bothDoneText.textContent = 'Both done';
+          bothDoneText.textContent = Board21.t('done.both');
           doneStatusBadge.textContent = '✔️';
         } else {
           btnToggleBoth.classList.remove('all-done');
           bothDoneIcon.textContent = '🎉';
-          bothDoneText.textContent = 'Both done';
+          bothDoneText.textContent = Board21.t('done.both');
           doneStatusBadge.textContent = '';
         }
 
         // What a screen reader hears for each card: its place, its picture and whether it is done ("First, Math, done").
         // The done buttons say the same either way, so they are heard as pressed or not.
-        btnFirst.setAttribute('aria-label', `First, ${state.first.label}${state.firstDone ? ', done' : ''}`);
-        btnThen.setAttribute('aria-label', `Then, ${state.then.label}${state.thenDone ? ', done' : ''}`);
+        btnFirst.setAttribute('aria-label', Board21.t(state.firstDone ? 'say.firstDone' : 'say.first', { card: nameOf(state.first) }));
+        btnThen.setAttribute('aria-label', Board21.t(state.thenDone ? 'say.thenDone' : 'say.then', { card: nameOf(state.then) }));
         btnToggleFirst.setAttribute('aria-pressed', String(!!state.firstDone));
         btnToggleThen.setAttribute('aria-pressed', String(!!state.thenDone));
         setMenu();
@@ -1234,7 +1290,7 @@
 
       function openPicker(target) {
         activeTarget = target;
-        modalTitle.textContent = `Choose a ${target === 'first' ? 'First' : 'Then'} card`;
+        modalTitle.textContent = Board21.t(target === 'first' ? 'picker.first' : 'picker.then');
         modal.classList.add('active');
         searchInput.value = '';
         searchQuery = '';
@@ -1247,7 +1303,7 @@
       }
 
       function selectItem(item) {
-        state[activeTarget] = { ...item };
+        state[activeTarget] = cardOf(item);
         if (activeTarget === 'first') {
           state.firstDone = false;
         } else {
@@ -1272,8 +1328,8 @@
       function setPreset(firstId, thenId) {
         const f = AAC_LIBRARY.find(i => i.id === firstId);
         const t = AAC_LIBRARY.find(i => i.id === thenId);
-        if (f) state.first = { ...f };
-        if (t) state.then = { ...t };
+        if (f) state.first = cardOf(f);
+        if (t) state.then = cardOf(t);
         state.firstDone = false;
         state.thenDone = false;
         renderBoard();
@@ -1314,7 +1370,7 @@
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = `filter-tab-btn ${cat === activeCategory ? 'active' : ''}`;
-          btn.textContent = cat;
+          btn.textContent = Board21.t(cat === 'All' ? 'cat.all' : CAT_CONFIG[cat].word);
           btn.onclick = () => {
             activeCategory = cat;
             renderCategories();
@@ -1326,7 +1382,10 @@
 
       function renderGrid() {
         aacGrid.innerHTML = '';
-        const q = searchQuery.toLowerCase().trim();
+        // A card is found by its name or its group, in the window's language or in English, whatever the case, accents, or
+        // apostrophes (a keyboard types ' where the words have ’, as in м’яч).
+        const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['`\u02bc\u2019]/g, '').toLowerCase();
+        const q = fold(searchQuery.trim());
         let items = AAC_LIBRARY;
 
         if (activeCategory !== 'All') {
@@ -1334,10 +1393,7 @@
         }
 
         if (q) {
-          items = items.filter(i => 
-            i.label.toLowerCase().includes(q) || 
-            i.category.toLowerCase().includes(q)
-          );
+          items = items.filter(i => [Board21.t(i.word), Board21.ui(i.word), Board21.t(CAT_CONFIG[i.category].word), i.category].some(w => fold(w).includes(q)));
         }
 
         if (items.length === 0) {
@@ -1346,7 +1402,7 @@
           empty.style.textAlign = 'center';
           empty.style.padding = '20px';
           empty.style.color = 'var(--b21-muted, #64748b)';
-          empty.textContent = 'No cards match.';
+          empty.textContent = Board21.t('search.none');
           aacGrid.appendChild(empty);
           return;
         }
@@ -1362,7 +1418,7 @@
           tileIcon.textContent = item.icon;
           const tileLabel = document.createElement('span');
           tileLabel.className = 'aac-tile-label';
-          tileLabel.textContent = item.label;
+          tileLabel.textContent = Board21.t(item.word);
           btn.append(tileIcon, tileLabel);
           btn.onclick = () => selectItem(item);
           aacGrid.appendChild(btn);
@@ -1376,7 +1432,7 @@
         const ok = !!d && typeof d === 'object';
         const card = (c, defId) => {
           const id = c && typeof c === 'object' && typeof c.id === 'string' ? c.id : defId;
-          return { ...(AAC_LIBRARY.find(i => i.id === id) || AAC_LIBRARY.find(i => i.id === defId)) };
+          return cardOf(AAC_LIBRARY.find(i => i.id === id) || AAC_LIBRARY.find(i => i.id === defId));
         };
         return {
           first: card(ok && d.first, 'classwork'),
@@ -1390,6 +1446,10 @@
           doneTrayOpen: !ok || d.doneTrayOpen !== false
         };
       }
+
+      // The usual board at once, in the window's language, until 21Board sends the saved one.
+      fitPill();
+      renderBoard();
 
       // Initialize 21Board SDK
       const ctx = await Board21.ready();

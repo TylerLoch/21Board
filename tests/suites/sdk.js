@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, lockBoard, unlockBoard, fillNote, DEV_WIDGET, AWAY,
     DRIVE_PICK, readFolder, eventually, readHistory, release, stamped, STAMPED, boardUp, stubVideos, picOpen,
-    picFile, drawPic, wordsOf, BASE
+    picFile, drawPic, wordsOf, oneFile, BASE
   } = T;
   return [
   ['SDK, developer mode, standalone', async (browser) => {
@@ -1274,11 +1274,15 @@ module.exports = T => {
     // ---- The new widgets, and the starter, uploaded as files: they work under the policy.
     ok(csp.some(t => t.includes('connect-src')) && csp.some(t => t.includes('img-src')), 'the policy is in force: the probe’s requests were refused by it');
     csp.length = 0;
-    for (const [f, id] of [['widgets/task-timer/index.html', 'dev-task-timer'], ['widgets/first-then-board/index.html', 'dev-first-then-board'], ['widgets/_template/index.html', 'dev-my-widget']]) {
-      await page.setInputFiles('#widget-input', path.join(ROOT, f));
+    // (A built-in widget goes up as one file with its words inside, as a teacher's own widget must be.)
+    for (const [f, id] of [[oneFile('task-timer'), 'dev-task-timer'], [oneFile('first-then-board'), 'dev-first-then-board'], [path.join(ROOT, 'widgets/_template/index.html'), 'dev-my-widget']]) {
+      await page.setInputFiles('#widget-input', f);
       ok(await eventually(() => B(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }, id + ':1')) &&
         await frame(page, id + ':1').locator('html').evaluate(() => !!document.documentElement.getAttribute('data-b21-theme') && document.body.innerText.trim().length > 0),
-        `${f} uploaded as a file opens, connects and shows itself`);
+        `${path.basename(f)} uploaded as a file opens, connects and shows itself`);
+      if (id === 'dev-my-widget') continue;
+      const langs = await B(id => (window.__board21.catalog().find(a => a.id === id) || {}).languages, id);
+      ok(JSON.stringify(langs) === '["en","es","ru","uk"]', `${id} lists English, Spanish, Russian, and Ukrainian, from its manifest (${JSON.stringify(langs)})`);
     }
     await page.waitForTimeout(800);
     await page.screenshot({ path: OUT + '95-uploaded-widgets.png' });

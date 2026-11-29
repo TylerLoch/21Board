@@ -2,7 +2,8 @@
 'use strict';
 module.exports = T => {
   const {
-    fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage, wordsOf, BASE
+    fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage,
+    wordsOf, leftovers, BASE
   } = T;
   return [
   ['Timer sounds', async (browser) => {
@@ -236,6 +237,92 @@ module.exports = T => {
     ok(await fA.locator('.task-name').first().inputValue() === evil.slice(0, 100) && (await fA.locator('.task-color').evaluateAll(els => els.every(e => /^#[0-9a-f]{6}$/.test(e.value)))) && await fA.locator('.btn-emoji-picker').first().textContent() === '⭐',
       'the editor shows the name as typed text, and ordinary colours and emoji');
     await fA.locator('#view-edit .edit-header button').click();
+
+    // ---- A new window: its big button whole in the smallest window, a new or emptied name saved as its emoji alone, and
+    // an editor left open kept when the window closes. Then in Русский and Español, every word from the table.
+    const ik = await A.evaluate(() => window.__board21.openWidget('task-timer'));
+    const f2 = A.frameLocator(`.win[data-ikey="${ik}"] iframe`), names2 = async () => (((await A.evaluate(ik => window.__board21.state.data.get(ik) || null, ik)) || {}).tasks || []).map(t => t.name).join(' | ');
+    const ends2 = (page, ik, ms) => page.evaluate(([ik, ms]) => { const s = window.__board21.state; s.wins.get(ik).post('data', { data: Object.assign({}, s.data.get(ik), { running: true, endsAt: Date.now() + ms }), reason: 'remote' }); }, [ik, ms]);
+    // (Clear of the first window, and in front: a tap goes to the window on top.)
+    const sizeTo = async (w, h) => { await A.evaluate(([k, w, h]) => { window.__board21.setRect(k, { x: 480, y: 40, w, h: h + 40 }); window.__board21.focusWin(k); }, [ik, w, h]); await A.waitForTimeout(600); };
+    // An element's words, and whether they are whole and inside the window.
+    const shows = sel => f2.locator(sel).first().evaluate(e => { const r = e.getBoundingClientRect(); return { text: e.textContent, whole: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1,
+      inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, size: innerWidth + ' × ' + innerHeight }; });
+    const editor = async () => { await f2.locator('#btn-edit').click(); await A.waitForTimeout(300); }, done = async () => { await f2.locator('#view-edit .edit-header button').click(); await A.waitForTimeout(300); };
+    ok(await eventually(() => started(f2)), `a new Task Timer opens (${ik})`);
+    await sizeTo(300, 350);
+    let big = await shows('#btn-playpause');
+    ok(big.text === '➕ Add activity' && big.whole && big.inside, `${big.size}: the big button reads “${big.text}”, whole and inside the window (${JSON.stringify(big)})`);
+    await sizeTo(420, 480);
+    await editor();
+    await f2.locator('.editor-footer button.primary').click();
+    const box = await f2.locator('.task-name').first().evaluate(e => ({ value: e.value, hint: e.placeholder }));
+    await done();
+    ok(box.value === '' && box.hint === 'Activity name' && await eventually(async () => await names2() === '✨'), `a new activity's name box starts empty, with its hint, and is saved as its emoji alone (${JSON.stringify(box)}; ${await names2()})`);
+    await editor();
+    await f2.locator('.task-name').first().fill('Reading');
+    await A.evaluate(ik => window.__board21.closeWin(ik), ik); await A.waitForTimeout(500);
+    await A.evaluate(() => window.__board21.openWidget('task-timer'));
+    ok(await eventually(() => started(f2)) && await eventually(async () => await names2() === '✨ Reading'), `closed with its editor open, it keeps what was typed (${await names2()})`);
+    // Русский, at 300 × 350: an emptied name and a new one are saved as their emoji alone, and Add activity is whole.
+    const RU = wordsOf('task-timer', 'ru');
+    ok(await setLanguage(A, ik, 'ru') && await eventually(() => started(f2)), 'it switches to Русский from its menu');
+    await sizeTo(300, 350);
+    await editor();
+    await f2.locator('.task-name').first().fill('');
+    await f2.locator('.editor-footer button.primary').click();
+    const box2 = await f2.locator('.task-name').nth(1).evaluate(e => ({ value: e.value, hint: e.placeholder }));
+    for (const i of [0, 1]) await f2.locator('.task-mins').nth(i).fill('1');
+    await done();
+    ok(box2.value === '' && box2.hint === RU.t('card.name') && await eventually(async () => await names2() === '✨ | 🎨'), `Русский: the new box starts empty with “${box2.hint}”, and both names are saved as their emoji (${await names2()})`);
+    await editor();
+    const add = await shows('.editor-footer button.primary');
+    ok(add.text.includes(RU.t('add')) && add.whole && add.inside, `${add.size}: “${add.text}” is whole and inside the window (${JSON.stringify(add)})`);
+    await done();
+    // The sweep: the editor with Fixed time, the emoji keyboard, its tabs, a search with no match, and a pasted emoji.
+    const swept = [], sweep = async (what, allow = []) => swept.push(...(await leftovers(A, ik, { allow, cut: true })).map(x => `${what}: ${x}`));
+    await sizeTo(420, 480);
+    await editor();
+    await f2.locator('#btn-mode-custom').click(); await A.waitForTimeout(200);
+    await sweep('the editor, Fixed time');
+    await f2.locator('.btn-emoji-picker').first().click(); await A.waitForTimeout(300);
+    for (let i = 0, n = await f2.locator('.gboard-tab-btn').count(); i < n; i++) { await f2.locator('.gboard-tab-btn').nth(i).click(); await sweep('emoji tab ' + (i + 1)); }
+    await f2.locator('#gboard-search-input').fill('zzz'); await sweep('no emoji found', ['lunch']);
+    await f2.locator('#gboard-search-input').fill('🦄'); await sweep('a pasted emoji');
+    await f2.locator('.gboard-close-btn').click();
+    await f2.locator('#btn-mode-sum').click();
+    await done();
+    // The alarm, at 300 × 350 and 420 × 480: every word whole, the name left empty shown in Russian.
+    await sizeTo(300, 350);
+    await f2.locator('#btn-playpause').click();
+    await ends2(A, ik, 1500);
+    ok(await eventually(() => f2.locator('#clock-task-time').evaluate(e => e.classList.contains('is-alarming'))), 'Русский: the alarm rings');
+    big = await shows('#btn-playpause');
+    const stopFirst = await shows('#clock-next-task'), line = await shows('#clock-task-name'), cutTT = await f2.locator('html').evaluate(() => Board21.__audit().cut);
+    const timesUp = '🔔 ' + RU.t('clock.timesUp', { name: '✨ ' + RU.t('card.fallback') });
+    ok(big.text.includes(RU.t('alarm.stop')) && big.whole && big.inside, `${big.size}: the big button reads “${big.text}”, whole and inside the window (${JSON.stringify(big)})`);
+    ok(stopFirst.text === RU.t('clock.stopFirst') && stopFirst.whole && stopFirst.inside && line.text === timesUp && line.whole && !cutTT.length,
+      `under the pie: “${line.text}” and “${stopFirst.text}”, each whole, and nothing cut off (${JSON.stringify({ line, stopFirst, cut: cutTT })})`);
+    await sizeTo(420, 480);
+    big = await shows('#btn-playpause');
+    ok(big.text.startsWith('🔔') && big.whole, `${big.size}: the big button keeps its 🔔, whole (${JSON.stringify(big)})`);
+    await f2.locator('#btn-playpause').click(); await A.waitForTimeout(300);
+    await editor();
+    await f2.locator('.btn-delete').nth(1).click();
+    await done();
+    await sweep('one activity, paused');
+    await f2.locator('#btn-playpause').click(); await A.waitForTimeout(300);
+    await sweep('one activity, running');
+    ok(!swept.length, `Русский, the editor, the emoji keyboard, and one activity paused and running: no English left, no word missing, nothing cut off (${swept.join(' | ') || 'clean'})`);
+    // Español: the word for a name left empty is never cut.
+    const ES = wordsOf('task-timer', 'es');
+    ok(await setLanguage(A, ik, 'es') && await eventually(() => started(f2)), 'it switches to Español from its menu');
+    await sizeTo(300, 350);
+    await ends2(A, ik, 1500);
+    ok(await eventually(() => f2.locator('#clock-task-time').evaluate(e => e.classList.contains('is-alarming'))), 'Español: the alarm rings');
+    const word = await f2.locator('#clock-task-name .task-name-shown').evaluate(e => ({ text: e.textContent, translate: e.getAttribute('translate'), whole: e.scrollWidth <= e.clientWidth + 1 }));
+    const line2 = await shows('#clock-task-name');
+    ok(word.text === '✨ ' + ES.t('card.fallback') && word.translate === null && word.whole && line2.whole && line2.inside, `${line2.size}: “${line2.text}”, its word for a name left empty whole, and the line inside the window (${JSON.stringify({ word, line2 })})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

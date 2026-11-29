@@ -33,7 +33,7 @@
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
 
-  var SDK_VERSION = '1.7.2';
+  var SDK_VERSION = '1.7.3';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -198,6 +198,11 @@
         es: 'Hoy',
         ru: 'Сегодня',
         uk: 'Сьогодні' },
+      'b21.done': { note: 'Button that closes a view or an editor and goes back. Students and teachers both tap it.',
+        en: 'Done',
+        es: 'Listo',
+        ru: 'Готово',
+        uk: 'Готово' },
       'b21.now': { note: 'The time it is right now. The Clock’s button that goes back to the real time.',
         en: 'Now',
         es: 'Ahora',

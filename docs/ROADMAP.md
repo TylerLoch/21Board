@@ -49,11 +49,11 @@ What it would involve:
 Done:
 - The SDK reads each widget's words table, with plurals, and shows dates in the window's language. Numbers stay in
   English form.
-- The Timer, Stopwatch, Calendar, Clock, Notes, Picture, Video Player, Dice, and Traffic Light have their words in
-  English, Spanish, Russian, and Ukrainian.
+- Every widget but the Calculator, Weather, and the district apps has its words in English, Spanish, Russian, and
+  Ukrainian.
 - Each switches from its window menu. Settings sets the language new windows start in.
 - One font, Inter, draws all four languages.
 
 Next:
-- The other widgets, a few at a time.
+- The Calculator and Weather.
 - Then the board's own words. Its menus and Settings stay English for now.

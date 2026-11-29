@@ -152,25 +152,40 @@ add(C, 'resume', 'Reanudar', 'Продолжить', 'Продовжити', ['C
 add(C, 'reset', 'Restablecer', 'Сбросить', 'Скинути', [],
     'es "Reiniciar" means restart; Apple es-MX stopwatch uses "Restablecer". uk "Скинути", not "Сбросить".')
 add(C, 'undo', 'Deshacer', 'Отменить', 'Скасувати', [],
-    'uk "Скасувати" is also "Cancel"; if both sit on one screen, make Cancel "Закрити" or rephrase. Avoid "Відмінити" (a Russism in this sense).')
+    'uk "Скасувати" is also "Cancel"; if both sit on one screen, make Cancel "Закрити" or rephrase. Avoid "Відмінити" (a Russism in this sense). Said after it happens: "Se deshizo el cambio", "Отменено", "Скасовано". The button stays "Deshacer".')
 add(C, 'cancel', 'Cancelar', 'Отмена', 'Скасувати', [], '')
 add(C, 'start over', 'Empezar de nuevo', 'Начать заново', 'Почати знову', [], 'Name Picker and Zones "Start over".')
 add(C, 'tap', 'tocar; Toca', 'нажать; Нажми; Нажмите', 'натиснути; Натисни; Натисніть', [],
     'One student: "Toca", "Нажми", "Натисни". The teacher, or anyone at a mouse: "Toca", "Нажмите", "Натисніть". The whole class: "Toquen", "Нажмите", "Натисніть". Not Spain\'s "Pulsa". A title tooltip shows only with a mouse, so it takes the teacher form: "Toca para lanzar", "Нажмите, чтобы бросить", "Натисніть, щоб кинути". Notes too: "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". Phones say "Коснитесь" and "Торкніться"; children know "нажми" and "натисни" better.')
 add(C, 'edit', 'editar', 'изменить', 'змінити', [],
-    '"Tap to edit": "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". ru "редактировать" and uk "редагувати" are longer and bookish.')
+    '"Tap to edit": "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". ru "редактировать" and uk "редагувати" are longer and bookish. "Edit schedule": "Editar horario", "Изменить расписание", "Змінити розклад". "Edit names": "Editar nombres", "Изменить имена", "Змінити імена".')
 add(C, 'type (text)', 'escribir; Escribe', 'написать; Напишите', 'написати; Напишіть', [],
     '"Type a note…": "Escribe una nota…", "Напишите заметку…", "Напишіть нотатку…". All three say write, as apps do. Not es "teclear". ru "Введите" is bookish.')
 add(C, 'clear (empty it)', 'borrar; borrada', 'очистить; очищена', 'очистити; очищено', [],
     '"Note cleared.": "Nota borrada.", "Заметка очищена.", "Нотатку очищено." Same verbs as the AC key: "Borrar todo", "Очистить всё", "Очистити все".')
+add(C, 'alarm (a timer\'s end sound)', 'alarma', 'сигнал', 'сигнал', [],
+    '"Stop alarm": "Detener alarma", "Выключить сигнал", "Вимкнути сигнал". "Stop the alarm to continue": "Detén la alarma para seguir", "Выключи сигнал, чтобы продолжить", "Вимкни сигнал, щоб продовжити". ru not "будильник", a wake-up clock.')
+add(C, 'time left', 'quedan; restante', 'осталось', 'залишилося', [],
+    '"Total left: 12:34": "Quedan en total: 12:34", "Всего осталось: 12:34", "Усього залишилося: 12:34". Before a box: "Tiempo restante:", "Осталось:", "Залишилося:".')
+add(C, 'running; paused (a timer\'s state)', 'en marcha; en pausa', 'идёт; на паузе', 'триває; на паузі', [],
+    'Inside a window. The title bar\'s Running and Paused stay English. Not the Pause button: "Pausar", "Пауза", "Пауза".')
+add(C, 'add (to a list)', 'agregar', 'добавить', 'додати', [],
+    'Not the math "sumar", "сложить" (see plus; add). "Add activity": "Agregar actividad", "Добавить занятие", "Додати заняття". "Add names": "Agregar nombres", "Добавить имена", "Додати імена". Mexico "agregar", not "añadir".')
+add(C, 'delete', 'Eliminar', 'Удалить', 'Видалити', [], 'A ✕ that removes a row.')
+add(C, 'close (a panel or picker)', 'Cerrar', 'Закрыть', 'Закрити', [],
+    'The ✕ of First/Then Board\'s and Task Timer\'s pickers. Each widget has its own row until the SDK has a common word for it.')
+add(C, 'search', 'Buscar', 'Поиск', 'Пошук', [],
+    '"Search emoji": "Buscar emoji", "Поиск эмодзи", "Пошук емодзі". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено".')
+add(C, 'emoji', 'emoji', 'эмодзи', 'емодзі', [],
+    'Same in the plural. uk "емодзі", not "емоджі". The Faces tab is "Caritas", "Смайлики", "Смайлики".')
 add(C, 'next', 'Siguiente', 'Далее; следующий', 'Далі; наступний', ['HB-ES p15', 'HB-RU p15', 'NL-2023-10-UK p5'],
-    'Button: "Siguiente", "Далее", "Далі". Adjective: "el próximo año", "следующий учебный год", "наступного тижня". uk never "следующий".')
+    'Button: "Siguiente", "Далее", "Далі". Adjective: "el próximo año", "следующий учебный год", "наступного тижня". uk never "следующий". "Next: Art": "Siguiente: Art", "Далее: Art", "Далі: Art".')
 add(C, 'previous', 'Anterior', 'Назад; предыдущий', 'Назад; попередній', [],
     '"Previous month": "Mes anterior", "Предыдущий месяц", "Попередній місяць".')
 add(C, 'month', 'mes', 'месяц', 'місяць', [],
     '"Previous month" and "Next month": "Mes anterior", "Mes siguiente"; "Предыдущий месяц", "Следующий месяц"; "Попередній місяць", "Наступний місяць".')
 add(C, 'done; finished', '¡Listo!; terminado', 'Готово!', 'Готово!', [],
-    '"All done!": "¡Todo listo!", "Всё готово!", "Усе готово!".')
+    'The button is "Listo", "Готово", "Готово", with no ¡! or !: the common word b21.done. "Mark done": "Marcar como listo", "Отметить, что готово", "Позначити як готове". "All done!": "¡Todo listo!", "Всё готово!", "Усе готово!".')
 add(C, 'ready', 'listo; lista', 'готов; готова', 'готовий; готова', ['BMC-ES p1'],
     'Gendered. Zones "Ready to Learn": "Listo para aprender" (BMC-ES p1); ru/uk gender-free nouns "Готовность учиться", "Готовність учитися".')
 add(C, 'time\'s up', '¡Se acabó el tiempo!', 'Время вышло!', 'Час сплив!', [],
@@ -250,7 +265,7 @@ add(C, 'lunch', 'almuerzo', 'обед', 'обід', ['HB-ES p6', 'HB-RU p7', 'NL
 add(C, 'snack', 'refrigerio', 'перекус', 'перекус', [],
     'Mexican school word "refrigerio". "Merienda" is an afternoon snack; "bocadillo" is a sandwich in Spain.')
 add(C, 'reading', 'lectura', 'чтение', 'читання', ['HB-ES p3', 'HB-RU p4', 'NL-2023-12-UK p4'], '')
-add(C, 'writing', 'escritura', 'письмо', 'письмо', ['ADM4-ES p14'], 'ru/uk "письмо" also means a letter.')
+add(C, 'writing', 'escritura', 'письмо', 'письмо', ['ADM4-ES p14'], 'ru "письмо" also means a letter. uk "письмо" is writing, the script or the school subject. A letter is "лист".')
 add(C, 'note (written)', 'nota', 'заметка', 'нотатка', [],
     'The Notes widget, as in the phone apps "Notas", "Заметки", "Нотатки". ru and uk "записка" is a note left for someone.')
 add(C, 'math', 'matemáticas', 'математика', 'математика', ['HB-ES p3', 'HB-RU p4', 'NL-2024-02-UK p4'], '')
@@ -265,7 +280,7 @@ add(C, 'library', 'biblioteca', 'библиотека', 'бібліотека', 
 add(C, 'clean up', 'Recoger', 'Уборка', 'Прибирання', [], 'Mexican teachers: "¡A recoger!". "Limpiar" means to wipe clean.')
 add(C, 'line up', 'Hacer fila', 'Построиться', 'Шикуватися', [], 'Mexican classrooms say "Formarse" ("¡Fórmense!"); "hacer fila" is understood everywhere.')
 add(C, 'quiet', 'silencio', 'тишина', 'тиша', [],
-    '"Quiet corner": "Rincón tranquilo", "Тихий уголок", "Тихий куточок". "Calm corner": "Rincón de la calma", "Уголок спокойствия", "Куточок спокою".')
+    '"Quiet corner": "Rincón tranquilo", "Тихий уголок", "Тихий куточок". "Calm corner": "Rincón de la calma", "Уголок спокойствия", "Куточок спокою". Sending a student there: "Ve al rincón de la calma", "Сходи в уголок спокойствия", "Піди в куточок спокою". Not ru "Иди в уголок…", which echoes the punishment "Иди в угол!".')
 add(C, 'listen', 'escuchar', 'слушать', 'слухати', [], 'uk "слухати", not "слушати".')
 add(C, 'wash hands', 'Lavarse las manos', 'Помыть руки', 'Помити руки', [], '')
 add(C, 'bathroom', 'baño', 'туалет', 'туалет', [], 'Mexico "baño"; "sanitario" is formal signage.')
@@ -275,9 +290,34 @@ add(C, 'cell phone', 'celular', 'мобильный телефон', 'мобіл
     'HB-ES p30 used Spain\'s "teléfonos móviles"; Mexican/US Spanish says "celular" (COBB-ES p2).')
 add(C, 'language', 'idioma', 'язык', 'мова', [], 'uk "мова", never "язик" (that is the tongue). Menu names stay English (Tyler).')
 
+C = 'Picture cards'
+add(C, 'card (picture card)', 'tarjeta', 'карточка', 'картка', [],
+    'First/Then Board\'s picture cards. Not es "carta", nor ru "карта", a map or a playing card.')
+add(C, 'theme (colors)', 'tema', 'тема', 'тема', [], 'A widget\'s set of colors. es masculine: "🌈 Clásico".')
+add(C, 'mark done (a card or a task)', 'marcar como listo', 'отметить, что готово', 'позначити як готове', [],
+    'First/Then Board\'s ⭐. ru not "как готовое", which reads as ready-made.')
+add(C, 'swap (trade places)', 'intercambiar', 'поменять местами', 'поміняти місцями', [],
+    'ru and uk need "местами", "місцями": without it, "поменять X и Y" reads as replace them.')
+add(C, 'routine (card group)', 'Rutina', 'Режим', 'Режим дня', [], 'uk "Режим" alone reads as a mode or a setting.')
+add(C, 'reward', 'premio', 'награда', 'нагорода', [], 'First/Then Board\'s card group.')
+add(C, 'circle time', 'hora del círculo', 'общий круг', 'спільне коло', [],
+    'The class sits in a circle on the rug. US bilingual classrooms say "la hora del círculo".')
+add(C, 'speech therapy (schedule card)', 'terapia del habla', 'логопед', 'логопед', [],
+    'ru and uk schedule cards name the specialist, as their schools do.')
+add(C, 'playground', 'los juegos', 'площадка', 'майданчик', [],
+    '"Playground / swings": "Juegos / columpios", "Площадка / качели", "Майданчик / гойдалки".')
+add(C, 'headphones', 'audífonos', 'наушники', 'навушники', [], 'Mexico and the US. Spain says "auriculares".')
+add(C, 'blanket', 'cobija', 'одеяло', 'ковдра', [],
+    'Mexico (Spain "manta"). "Heavy blanket": "Cobija con peso", "Утяжелённое одеяло", "Обтяжена ковдра".')
+add(C, 'lunch box', 'lonchera', 'ланч-бокс', 'ланчбокс', [], 'Mexican "lonchera".')
+add(C, 'juice box', 'cajita de jugo', 'сок в коробочке', 'сік у коробочці', [], '')
+add(C, 'sticker', 'estampa', 'наклейка', 'наліпка', [], 'Mexico says "estampa". "Calcomanía" is a decal.')
+add(C, 'high five', 'Chocar los cinco', 'Дай пять', 'Дай п’ять', [], 'Fixed phrases.')
+add(C, 'building blocks', 'bloques para armar', 'конструктор', 'конструктор', [], 'Not "кубики", the Dice word.')
+
 C = 'Feelings (Zones of Regulation)'
 add(C, 'Zones of Regulation', 'Zonas de Regulación', 'Зоны регуляции', 'Зони регуляції', ['COBB-ES p2'],
-    'Zone names: "Zona azul/verde/amarilla/roja"; "Синяя/Зелёная/Жёлтая/Красная зона"; "Синя/Зелена/Жовта/Червона зона". Feelings below follow widgets/zones-check-in/index.html:259-279.')
+    'Zone names: "Zona azul/verde/amarilla/roja"; "Синяя/Зелёная/Жёлтая/Красная зона"; "Синя/Зелена/Жовта/Червона зона". Feelings below follow widgets/zones-check-in/words.js.')
 FE = [
  ('sad', 'Triste', 'Грусть', 'Сум', ['BMC-ES p1'], 'Adjectives if wanted: ru грустный/грустная, uk сумний/сумна.'),
  ('tired', 'Cansado', 'Усталость', 'Втома', ['BMC-ES p1'], ''),
@@ -305,6 +345,21 @@ add(C, 'Take 3 deep breaths', 'Respira hondo 3 veces', 'Сделай 3 глуб�
     'Numbers change the case: ru "3 глубоких вдоха", uk "3 глибокі вдихи".')
 add(C, 'Talk to your teacher', 'Habla con tu maestro', 'Поговори с учителем', 'Поговори з учителем', [], 'es uses the masculine as the generic. The board can\'t know the teacher is a woman ("tu maestra").')
 add(C, 'stress ball; fidget', 'pelota antiestrés', 'мячик-антистресс', 'м’ячик-антистрес', ['COBB-ES p4'], '"Use a fidget": "Usa un juguete antiestrés", "Возьми антистресс", "Візьми антистрес".')
+add(C, 'check in (Zones)', 'registrarse', 'отметиться', 'відмітитися', [],
+    'A student taps a card: "Toca tu zona para registrarte", "5 se registraron", "Toda la clase se registró". To the student who tapped, "Te registraste". ru and uk count with a colon, so the verb needs no gender: "Отметились: 5", "Відмітилися: 5". To the student, "Отмечено", "Відмічено". uk "відмітитися" in its "make a mark" sense. Not "позначитися", which means to affect.')
+add(C, 'class size', 'Tamaño de la clase', 'Учеников в классе', 'Учнів у класі', [], 'The number of students in the class.')
+add(C, 'counts (a tally)', 'Conteos', 'Подсчёт', 'Підрахунок', [],
+    'Zones Check-In\'s Counts view. "Counts cleared": "Conteos borrados", "Подсчёт сброшен", "Підрахунок скинуто".')
+add(C, 'breathe in / hold / breathe out', 'Inhala / Aguanta / Exhala', 'Вдох / Задержка / Выдох', 'Вдих / Затримка / Видих', [],
+    'Box breathing, 4 seconds each. "In for 4": "Inhala 4 segundos", "Вдох на 4", "Вдих на 4". Spanish names the seconds once, so 4 isn\'t heard as 4 times.')
+add(C, 'belly', 'panza', 'живот', 'живіт', [],
+    'Mexican children say "panza". "Belly breaths": "Respira con la panza", "Дыхание животом", "Дихання животом".')
+add(C, 'push-ups', 'lagartijas', 'отжимания', 'віджимання', [],
+    'Mexico "lagartijas" (Spain "flexiones"). "Wall push-ups": "Lagartijas en la pared", "Отжимания от стены", "Віджимання від стіни". "Push against the wall 5 times": "Empuja la pared 5 veces", "Отожмись от стены 5 раз", "Віджмися від стіни 5 разів".')
+add(C, 'take space', 'Aléjate un momento', 'Отойди в сторонку', 'Відійди вбік', [],
+    'Step away for a while. Gender-free: not ru "Побудь один" or "Побудь одна".')
+add(C, 'cool down (cool the body)', 'Refréscate', 'Освежись', 'Освіжися', [],
+    'Hold something cold, or wash in cool water. Not ru "Остынь" or uk "Охолонь", which scold an angry child.')
 
 C = 'Weather'
 add(C, 'weather', 'clima; tiempo', 'погода', 'погода', ['HB-ES p49', 'NL-2024-01-ES p2', 'HB-RU p48', 'NL-2024-01-UK p2'],
@@ -345,11 +400,11 @@ for i, (en, es, ru, uk) in enumerate(AQ):
     add(C, 'air quality: ' + en, es, ru, uk, ['AIRNOW-ES'],
         'Spanish is EPA\'s own wording (its page prints "Insalubres" for red; singular is correct).' if i == 0 else '')
 CL = [
- ('coat', 'Abrigo', 'Зимняя куртка', 'Зимова куртка', 'ru/uk "пальто" is a dress coat; kids wear a winter jacket.'),
+ ('coat', 'Abrigo', 'Зимняя куртка', 'Зимова куртка', 'ru/uk "пальто" is a dress coat; kids wear a winter jacket. A lone "Put on coat" card says "Ponerse la chamarra", "Надеть куртку", "Одягнути куртку". Use "abrigo" only where coat and jacket both appear, as in Weather.'),
  ('jacket', 'Chamarra', 'Куртка', 'Куртка', 'Mexico "chamarra" (Spain "chaqueta").'),
  ('rain jacket', 'Impermeable', 'Дождевик', 'Дощовик', ''),
  ('hat (winter)', 'Gorro', 'Шапка', 'Шапка', 'es "sombrero" is a brimmed hat; "gorra" is a cap.'),
- ('gloves', 'Guantes', 'Перчатки', 'Рукавички', 'uk "рукавички", not "перчатки". Mittens: "manoplas", "варежки", "рукавиці".'),
+ ('gloves', 'Guantes', 'Перчатки', 'Рукавички', 'uk "рукавички", not "перчатки". Mittens: "guantes" for children ("manoplas" leans Spain), "варежки", "рукавиці".'),
  ('scarf', 'Bufanda', 'Шарф', 'Шарф', ''),
  ('boots', 'Botas', 'Сапоги', 'Чоботи', 'uk "чоботи", not "сапоги".'),
  ('T-shirt', 'Playera', 'Футболка', 'Футболка', 'Mexico "playera" (Spain "camiseta").'),
@@ -370,6 +425,18 @@ add(C, 'rolled (what the dice show)', 'salió; salieron', 'выпало', 'ви�
 add(C, 'rolling (a die in the air)', 'rodando', 'катится', 'котиться', [], 'Screen reader name of a die before it lands.')
 add(C, 'total (dice sum)', 'Suma; total', 'Сумма', 'Сума', ['ADM3-ES p3'], 'uk has one м. Amplify: "cantidad total".')
 add(C, 'shuffle', 'Mezclar', 'Перемешать', 'Перемішати', [], 'Name Picker "Shuffle again": "Mezclar otra vez", "Перемешать снова", "Перемішати знову".')
+add(C, 'bracket (tournament)', 'torneo', 'турнир', 'турнір', [],
+    'Name Picker\'s Bracket. Kids know the tournament word, not the chart\'s ("cuadro de eliminatorias", "турнирная сетка", "турнірна сітка"). "Make a bracket": "Hacer un torneo", "Устроить турнир", "Влаштувати турнір".')
+add(C, 'match (in a bracket)', 'partido', 'матч', 'матч', [],
+    '"1 match left": "Queda 1 partido", "Остался 1 матч", "Залишився 1 матч". ru 1 матч, 2 матча, 5 матчей; uk 1 матч, 2 матчі, 5 матчів.')
+add(C, 'spin (the wheel\'s button)', 'GIRAR', 'КРУТИ', 'КРУТИ', [],
+    'In capitals, 5 letters at most. "Tap SPIN to pick": "Toca GIRAR para elegir", "Нажми КРУТИ, чтобы выбрать", "Натисни КРУТИ, щоб вибрати".')
+add(C, 'picked (a result)', 'salió; salieron', 'выбрано', 'вибрано', [],
+    'The raffle verb in Spanish ("Salió: Ana"), as in rolled. ru and uk use a colon and the neuter, so no gender: "Выбрано: Аня, Лео". As a heading, ru "Выбрано", uk "Вибрані". "Everyone has been picked": "Ya salieron todos los nombres", "Все уже выбраны", "Усіх уже вибрано". es keeps "los nombres": a bare "todos" reads as people leaving.')
+add(C, 'versus (two names face to face)', 'contra', 'поединок', 'поєдинок', [],
+    '"Ava versus Leo": "Ava contra Leo", but "Поединок: Ава и Лео", "Поєдинок: Ава і Лео". "против" and "проти" take the genitive, which a typed name can\'t follow.')
+add(C, 'move on (to the next round)', 'avanzar', 'проходит дальше', 'проходить далі', [],
+    'Present tense with a name, so no gender: "{name} avanza", "{name} проходит дальше", "{name} проходить далі".')
 add(C, 'red', 'rojo', 'красный', 'червоний', ['NL-2023-10-ES p5', 'NL-2023-10-RU p5', 'NL-2023-10-UK p5'], 'uk "червоний"; "красний" means beautiful in old Ukrainian.')
 add(C, 'yellow', 'amarillo', 'жёлтый', 'жовтий', ['NL-2023-10-ES p5', 'NL-2023-10-RU p5', 'NL-2023-10-UK p5'],
     'Write ё in ru for children (HB-RU p5 writes "ребёнку"). es "amarillo", not Spain\'s "ámbar".')

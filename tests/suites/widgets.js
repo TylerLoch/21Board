@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, driveDevice, linkFolder, addWin, heard, eventually,
-    release, stamped, STAMPED, boardUp, contrast, wordsOf, setLanguage, fillNote, BASE
+    release, stamped, STAMPED, boardUp, contrast, wordsOf, setLanguage, fillNote, leftovers, BASE
   } = T;
   return [
   ['Dice roll and Reset icon', async (browser) => {
@@ -427,6 +427,68 @@ module.exports = T => {
     ok(await ft(page, keys[0]).locator('html').evaluate(() => { const t = [...document.querySelectorAll('.aac-tile-btn')]; return t.length > 50 && t.every(b => b.children.length === 2 && [...b.children].every(c => c.tagName === 'SPAN')); }), 'the card picker shows its cards (icon and label as text)');
     marks = await made();
     ok(await page.title() !== 'PWNED' && marks.every(n => n === 0), 'still nothing made after the change and with the picker open');
+
+    // ---- In Українська, a new window: Classwork, then Free choice. In the smallest window the pill steps aside and the
+    // pictures never cover the badge. Every word from the table; what it saves stays English.
+    const UK = wordsOf('first-then-board', 'uk'), cap = k => UK.t(k).toLocaleUpperCase('uk');
+    const K4 = await page.evaluate(() => window.__board21.openWidget('first-then-board'));
+    ok(await connected(page, K4), `a new First/Then Board opens (${K4})`);
+    const f4 = ft(page, K4), savedOf = () => page.evaluate(k => window.__board21.state.data.get(k) || null, K4);
+    const sizeTo = async (w, h) => { await page.evaluate(([k, w, h]) => { window.__board21.setRect(k, { x: 40, y: 40, w, h: h + 40 }); window.__board21.focusWin(k); }, [K4, w, h]); await page.waitForTimeout(600); };   // (in front: a tap goes to the window on top)
+    const inside = r => r.left >= -0.5 && r.top >= -0.5 && r.right <= r.iw + 0.5 && r.bottom <= r.ih + 0.5;
+    const boxOf = sel => f4.locator(sel).evaluate(e => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, iw: innerWidth, ih: innerHeight }; });
+    // Each card: its picture stopped at the top of its float (if it floats), and how far it reaches into its badge.
+    const cardsNow = () => f4.locator('html').evaluate(() => ['first', 'then'].map(t => {
+      const $ = id => document.getElementById(id), icon = $(t + '-icon'), badge = $(t + '-badge'), label = $(t + '-label');
+      const an = icon.getAnimations().find(a => a.animationName === 'gentleFloat'); if (an) { an.pause(); an.currentTime = 1600; }
+      const a = icon.getBoundingClientRect(), b = badge.getBoundingClientRect(), l = label.getBoundingClientRect(), c = $('btn-' + t).getBoundingClientRect();
+      const r = { t, floats: !!an, still: icon.classList.contains('still'), label: label.textContent, whole: label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1,
+        above: +(c.bottom - l.bottom).toFixed(1), overBadge: getComputedStyle(badge).display === 'none' ? 0 : +(b.bottom - a.top).toFixed(1) };
+      if (an) an.play();
+      return r;
+    }));
+    await sizeTo(280, 200);
+    await f4.locator('#btn-theme-icon').click(); await page.waitForTimeout(400);
+    const pop = await boxOf('#theme-popover'), en4 = await cardsNow();
+    ok(inside(pop) && en4.every(c => c.floats && !c.still), `English at ${pop.iw} × ${pop.ih}: the theme popover lies inside the window, and both pictures float (${JSON.stringify({ pop, cards: en4 })})`);
+    await f4.locator('#btn-theme-icon').click(); await page.waitForTimeout(300);
+    ok(await setLanguage(page, K4, 'uk'), 'it switches to Українська from its menu');
+    await sizeTo(280, 200);
+    const small = await f4.locator('html').evaluate(() => ({ pill: getComputedStyle(document.querySelector('.board-title-pill')).display, heading: document.getElementById('first-heading').innerText }));
+    const swap = await boxOf('#btn-swap'), uk4 = await cardsNow();
+    ok(small.pill === 'none' && inside(swap), `Українська at ${swap.iw} × ${swap.ih}: the pill steps aside, and ⇄ is inside the window (${JSON.stringify({ pill: small.pill, swap })})`);
+    ok(small.heading.includes(cap('first')) && uk4[0].label === UK.t('card.classwork') && uk4[0].whole && uk4[0].above >= 6 - 0.5 && uk4.every(c => c.overBadge <= 2.5),
+      `“${small.heading}” over “${uk4[0].label}”, whole and at least 6 px above its card's bottom, and no picture over its badge, even at the top of its float (${JSON.stringify(uk4)})`);
+    await sizeTo(540, 360);
+    const pill = await f4.locator('.board-title-pill').evaluate(e => ({ display: getComputedStyle(e).display, text: e.innerText }));
+    ok(pill.display !== 'none' && pill.text === `⭐ ${cap('first')} ➔ ${cap('then')}`, `at 540 × 360 the pill shows “${pill.text}”`);
+    // The picker: its title, a long name inside its tile, and a search in English or Ukrainian.
+    await f4.locator('#btn-first').click({ force: true }); await page.waitForTimeout(400);
+    const pick4 = await f4.locator('html').evaluate((h, want) => {
+      const tile = [...document.querySelectorAll('.aac-tile-btn')].find(b => b.querySelector('.aac-tile-label').textContent === want), cs = tile && getComputedStyle(tile);
+      return { title: document.getElementById('picker-title').textContent, label: tile ? tile.querySelector('.aac-tile-label').offsetWidth : null, room: tile ? tile.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) : null };
+    }, UK.t('card.science'));
+    ok(pick4.title === UK.t('picker.first') && pick4.label !== null && pick4.label <= pick4.room + 1, `the picker reads “${pick4.title}”, and “${UK.t('card.science')}” stays inside its tile (${pick4.label} px in ${pick4.room})`);
+    const found = async q => { await f4.locator('#search-input').fill(q); await page.waitForTimeout(200); return f4.locator('.aac-tile-label').allTextContents(); };
+    const q2 = UK.t('card.ball').split(' ').pop().replace('’', "'").toUpperCase(), byUk = await found(q2), byEn = await found('math');   // (' as a keyboard types it, for ’)
+    ok(byUk.includes(UK.t('card.ball')) && byEn.includes(UK.t('card.math')), `“${q2}” finds ${UK.t('card.ball')}, and “math” finds ${UK.t('card.math')} (${byUk.join(', ')}; ${byEn.join(', ')})`);
+    await f4.locator('.aac-tile-btn', { hasText: UK.t('card.math') }).first().click();
+    ok(await eventually(async () => JSON.stringify((await savedOf() || {}).first) === '{"id":"math","label":"Math","icon":"🔢","category":"Academic"}'), `the card is saved in English, as before (${JSON.stringify((await savedOf() || {}).first)})`);
+    // The sweep: the picker for First and for Then, a search with no match, the done popover, both cards done, the themes.
+    const swept = [], sweep = async what => swept.push(...(await leftovers(page, K4, { allow: ['iPad'] })).map(x => `${what}: ${x}`));
+    for (const t of ['first', 'then']) {
+      await f4.locator('#btn-' + t).click({ force: true }); await page.waitForTimeout(400);
+      await sweep('the picker for ' + t);
+      if (t === 'then') { await found('zzz'); await sweep('no match'); }
+      await f4.locator('.close-btn').click(); await page.waitForTimeout(300);
+    }
+    await f4.locator('#btn-done-icon').click(); await page.waitForTimeout(400);
+    await sweep('the done popover');
+    await f4.locator('#btn-toggle-both').click(); await page.waitForTimeout(400);
+    await sweep('both done');
+    await f4.locator('#btn-theme-icon').click(); await page.waitForTimeout(400);
+    await sweep('the themes');
+    ok(!swept.length, `Українська, the picker, the done popover, both cards done, and the themes: no English left and no word missing (${swept.join(' | ') || 'clean'})`);
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
   }],
