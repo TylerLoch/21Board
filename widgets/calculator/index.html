@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <script src="../../sdk/board21.js"></script>
+<script src="words.js"></script>
 <script type="application/json" id="board21-widget">
-  {"id": "calculator", "name": "Calculator", "version": "1.0.0", "window": {"width": 900, "height": 600, "minWidth": 280, "minHeight": 400}}
+  {"id": "calculator", "name": "Calculator", "version": "1.0.0", "window": {"width": 900, "height": 600, "minWidth": 280, "minHeight": 400}, "languages": ["en", "es", "ru", "uk"]}
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calculator</title>
@@ -59,6 +60,7 @@
   #rule { color: var(--b21-text); font-weight: 500; }
   #rule.bad { color: var(--b21-danger); }
   @container cv (max-width: 619.98px) { #rule { display: none; } }
+  #rule.off { display: none; }   /* (a rule too long for the line goes, as it does in a narrow canvas: fitWords()) */
   #hide { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .55em; height: 100%; min-height: 44px; margin-right: -.4em; padding: 0 .4em; border: 0; border-radius: 999px; background: transparent; font-weight: 600; color: var(--b21-text); cursor: pointer; white-space: nowrap; }
   .track { position: relative; width: 2.3em; height: 1.36em; border-radius: 999px; background: var(--b21-muted); transition: background-color .18s; }
   .knob { position: absolute; top: .16em; left: .16em; width: 1.04em; height: 1.04em; border-radius: 50%; background: var(--b21-bg); box-shadow: 0 1px 3px var(--shadow); transition: transform .18s; }
@@ -121,6 +123,9 @@
   .btn svg { width: 1.15em; height: 1.15em; stroke-width: 2.3; }
   .btn.icon { padding: 0; }
   .btn.primary { background: var(--b21-accent); color: var(--b21-on-accent); }
+  /* Longer words than the row has room for: less padding, then two lines (fitWords()) */
+  #player.tight .btn:not(.icon) { padding: 0 .6em; }
+  #player.wrap .btn:not(.icon) { flex-shrink: 1; min-width: 0; white-space: normal; line-height: 1.1; text-wrap: balance; }
   .btn:disabled { opacity: .4; cursor: default; }
   .btn:not(:disabled):active { filter: brightness(.92); }
   @container cv (max-width: 399.98px) { .rules { visibility: hidden; } }
@@ -134,7 +139,8 @@
   #big .ce-num { font-weight: 400; }
   #big.k-error, #big.k-warning { font-size: clamp(16px, min(22cqh, 8cqw), 90px); font-weight: 600; }
   #big.k-warning, #big .zero { color: var(--b21-muted); }
-  #hint { text-align: right; color: var(--b21-muted); font-size: clamp(12px, min(10cqh, 4.2cqw), 30px); line-height: 1.3; min-height: 1.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* (A long message takes two lines, never cut. The answer above gets smaller to make room: fitAll().) */
+  #hint { flex-shrink: 0; text-align: right; color: var(--b21-muted); font-size: clamp(12px, min(10cqh, 4.2cqw), 30px); line-height: 1.3; min-height: 1.3em; text-wrap: balance; }
   #hint.tip { color: var(--b21-accent); }
 
   /* Fraction or decimal, beside an answer, as in Desmos */
@@ -260,13 +266,13 @@
 </style>
 </head>
 <body>
-<div id="app" tabindex="0" role="group" aria-label="Calculator" data-layout="side">
+<div id="app" tabindex="0" role="group" aria-label="Calculator" data-t-aria-label="app" data-layout="side">
   <div id="grid">
-    <section id="canvas" aria-label="Problem">
+    <section id="canvas" aria-label="Problem" data-t-aria-label="problem">
       <div id="card">
         <div class="cbar">
           <span class="where"><span id="count"></span><span id="rule"></span></span>
-          <button type="button" id="hide" role="switch" aria-checked="false"><span class="track" aria-hidden="true"><span class="knob"></span></span><span>Hide the answer</span></button>
+          <button type="button" id="hide" role="switch" aria-checked="false"><span class="track" aria-hidden="true"><span class="knob"></span></span><span data-t="hide">Hide the answer</span></button>
         </div>
         <div id="board">
           <div class="eqv">
@@ -274,13 +280,13 @@
             <div id="said" aria-hidden="true"></div>
             <div id="note"></div>
           </div>
-          <ol id="chain" aria-label="Steps"></ol>
+          <ol id="chain" aria-label="Steps" data-t-aria-label="steps"></ol>
         </div>
         <div id="player">
-          <span class="rules" aria-hidden="true"><b data-rule="P">( )</b><b data-rule="E"><i>x</i><sup><i>n</i></sup> √</b><b data-rule="MD">× ÷</b><b data-rule="AS">+ −</b></span>
-          <button type="button" class="btn icon" id="back" aria-label="Back"></button>
-          <button type="button" class="btn primary" id="next"><span>Next step</span></button>
-          <button type="button" class="btn" id="all">Show all</button>
+          <span class="rules" aria-hidden="true" translate="no"><b data-rule="P">( )</b><b data-rule="E"><i>x</i><sup><i>n</i></sup> √</b><b data-rule="MD">× ÷</b><b data-rule="AS">+ −</b></span>
+          <button type="button" class="btn icon" id="back" aria-label="Back" data-t-aria-label="step.back"></button>
+          <button type="button" class="btn primary" id="next"><span data-t="step.next">Next step</span></button>
+          <button type="button" class="btn" id="all" data-t="step.all">Show all</button>
         </div>
       </div>
       <div id="disp">
@@ -290,7 +296,7 @@
       </div>
     </section>
     <div id="keys"></div>
-    <section id="history" aria-label="History"><ol id="hlist"></ol></section>
+    <section id="history" aria-label="History" data-t-aria-label="history"><ol id="hlist"></ol></section>
   </div>
   <div id="live" class="vh" aria-live="polite"></div>
 </div>
@@ -333,7 +339,13 @@
   const engineOptions = () => cfg.test
     ? { digits: 7, keys: TEST_KEYS, toggle: false, answerAs: 'decimal', slash: 'divide', percent: cfg.percent }
     : { digits: 10, keys: null, toggle: true, answerAs: cfg.answers, slash: cfg.advanced ? 'fraction' : 'divide', percent: cfg.percent };
-  const calc = E.create(Object.assign({ separators: 'faint', historySize: 20 }, engineOptions()));
+  const t = Board21.t, ui = Board21.ui, lang = Board21.language;
+  // The engine's messages, steps, and speech, in the window's language (widgets/calculator/words.js). The math stays.
+  const calc = E.create(Object.assign({ separators: 'faint', historySize: 20, words: { t, lang } }, engineOptions()));
+  // Russian and Ukrainian read a comma as a decimal point. Their screen reader text has no digit groups, and a typed
+  // comma (which only groups digits here) says to type a point.
+  const COMMA_DECIMAL = lang === 'ru' || lang === 'uk';
+  const plainDigits = s => COMMA_DECIMAL ? s.replace(/(\d),(?=\d{3}(?!\d))/g, '$1') : s;
 
   const SVG = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const ICON = {
@@ -353,12 +365,12 @@
     ['square', 'sq', 'adv', '<i>a</i><sup>2</sup>'], ['power', 'pow', 'adv', '<i>a</i><sup><i>b</i></sup>'],
     ['root', 'root', 'adv', '<sup class="ri"><i>n</i></sup>√'], ['cbrt', 'cbrt', 'adv', '<sup class="ri">3</sup>√'],
     ['pi', 'pi', 'adv', 'π'], ['percent', 'pct', 'adv', '%'], ['fraction', 'frac', 'adv', '<span class="fk"><i>a</i><i>b</i></span>'], ['right', 'right', 'adv', ICON.right],
-    ['clear', 'ac', 'fn', '<span class="w">AC</span>'], ['backspace', 'del', 'fn', ICON.del], ['negate', 'neg', 'fn', '±'],
+    ['clear', 'ac', 'fn', '<span class="w" translate="no">AC</span>'], ['backspace', 'del', 'fn', ICON.del], ['negate', 'neg', 'fn', '±'],
     ['open', 'open', 'fn', '('], ['close', 'close', 'fn', ')'], ['sqrt', 'sqrt', 'fn', '√'], ['divide', 'div', 'op', '÷'],
     ['7', 'd7', 'num', '7'], ['8', 'd8', 'num', '8'], ['9', 'd9', 'num', '9'], ['multiply', 'mul', 'op', '×'],
     ['4', 'd4', 'num', '4'], ['5', 'd5', 'num', '5'], ['6', 'd6', 'num', '6'], ['subtract', 'sub', 'op', '−'],
     ['1', 'd1', 'num', '1'], ['2', 'd2', 'num', '2'], ['3', 'd3', 'num', '3'], ['add', 'add', 'op', '+'],
-    ['0', 'd0', 'num', '0'], ['point', 'pt', 'num', '.'], ['ans', 'ans', 'num', '<span class="w">ans</span>'], ['equals', 'eq', 'op', '=']
+    ['0', 'd0', 'num', '0'], ['point', 'pt', 'num', '.'], ['ans', 'ans', 'num', '<span class="w" translate="no">ans</span>'], ['equals', 'eq', 'op', '=']
   ];
   const BOX_KEYS = ['power', 'root', 'fraction', 'sqrt'];
   const PENDING = { '+': 'add', '-': 'subtract', '*': 'multiply', '/': 'divide', '^': 'power', '%': 'percent' };
@@ -379,11 +391,11 @@
   for (const [k, area, kind, html] of KEYS) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'key ' + kind; b.dataset.key = k; b.style.gridArea = area;
-    b.innerHTML = html; b.setAttribute('aria-label', E.KEYS[k].name);
+    b.innerHTML = html; b.setAttribute('aria-label', t('key.' + area));
     el.keys.appendChild(b); keyBtn[k] = b;
   }
   // In Test practice, AC is Desmos's clear all, in its words, as its label and its name. Leaving brings AC back.
-  const TEST_CLEAR = 'clear all';
+  const TEST_CLEAR = t('test.clearAll');
   const AC = { html: keyBtn.clear.innerHTML, name: keyBtn.clear.getAttribute('aria-label') };
 
   // ---- What isn't saved: the steps on screen, a hidden answer shown, a message
@@ -419,7 +431,7 @@
     save();
     let msg = '';
     const fresh = s.mode === 'done' && (before.mode !== 'done' || before.expression.text !== s.expression.text || before.history.length !== s.history.length);
-    if (s.mode === 'done' && (fresh || before.display !== s.display)) msg = answerHidden(s) ? 'Answer hidden.' : s.equation.speech;
+    if (s.mode === 'done' && (fresh || before.display !== s.display)) msg = answerHidden(s) ? t('live.answerHidden') : s.equation.speech;
     else if (s.mode === 'error' && before.mode !== 'error') msg = s.error.short + '. ' + s.error.message;
     else if (s.notice && (!before.notice || before.notice.message !== s.notice.message)) msg = s.notice.message;
     if (msg) say(msg);
@@ -445,9 +457,9 @@
 
   // ---- The keyboard, as in Desmos. Page Down and Page Up step, so a presentation clicker works.
   document.addEventListener('keydown', e => {
-    const t = e.target;
+    const at = e.target;   // (not t: that is Board21.t here)
     if (e.key === 'Tab') { document.documentElement.classList.add('kbd'); return; }
-    if (t !== el.app && t.closest && t.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
+    if (at !== el.app && at.closest && at.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
     if (e.key === 'PageDown' || e.key === 'PageUp') {
       if (!stepsShowing()) return;
       e.preventDefault();
@@ -455,7 +467,10 @@
       return;
     }
     const k = E.keyFromEvent(e, calc.options());
-    if (!k && e.key === ',') return;   // (a comma groups digits here: 1,500 is typed as drawn)
+    if (!k && e.key === ',') {   // (a comma groups digits here: 1,500 is typed as drawn)
+      if (COMMA_DECIMAL && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); message = t('note.comma'); render(); say(message); }
+      return;
+    }
     let refused = cfg.test && k && NOT_IN_TEST.has(k) ? k : null;
     if (cfg.test && !k && /^[a-zA-Z]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       letters = (letters + e.key.toLowerCase()).slice(-7);
@@ -465,7 +480,7 @@
     if (refused) {
       e.preventDefault();
       blocked = true;
-      message = `Test practice has no ${E.KEYS[refused].label} key.`;
+      message = t('test.noKey', { key: E.KEYS[refused].label });
       render();
       say(message);
       return;
@@ -487,7 +502,7 @@
     cfg.hide = on;
     revealed = false;
     saveConfig(); setMenu(); render();
-    say(on ? 'Answers hidden.' : 'Answers shown.');
+    say(t(on ? 'live.hideOn' : 'live.hideOff'));
   }
   function reveal() {
     if (revealed) return;
@@ -521,7 +536,7 @@
     if (shown > 0) {
       const st = steps[shown - 1], prev = steps[shown - 2], parts = [];
       if (prev && prev.work) parts.push(prev.work.speech);
-      parts.push(st.final ? 'Answer, ' + st.speech : st.error ? st.speech + '. ' + st.error.short : st.speech);
+      parts.push(st.final ? t('live.answer', { speech: st.speech }) : st.error ? st.speech + '. ' + st.error.short : st.speech);
       say(parts.join('. '));
     }
   }
@@ -570,7 +585,7 @@
     return s;
   }
 
-  const REVEAL = '<button type="button" class="reveal" aria-label="Show the answer">?</button>';
+  const REVEAL = `<button type="button" class="reveal" aria-label="${esc(t('reveal'))}">?</button>`;
   function problemHTML(s) {
     if (s.mode === 'done') return answerHidden(s) ? noCursor(s.expression.html) + '<span class="ce-eq"> = </span>' + REVEAL : s.equation.html;
     if (s.mode === 'error') return noCursor(s.expression.html);
@@ -589,21 +604,24 @@
   // In words: the problem read aloud, as Lines writes it under each line. Its digit groups get the faint comma too.
   function wordsFor(s) {
     if (!cfg.words) return '';
-    let t = '';
-    if (s.mode === 'done') t = answerHidden(s) ? s.expression.speech : s.equation.speech;
-    else if (s.mode === 'error') t = s.expression.speech;
+    let w = '';
+    if (s.mode === 'done') w = answerHidden(s) ? s.expression.speech : s.equation.speech;
+    else if (s.mode === 'error') w = s.expression.speech;
     else if (s.displayKind !== 'empty') {
-      t = s.expression.speech;
-      if (t && !cfg.hide && s.preview && !s.preview.error && s.preview.speech) t += ' equals ' + s.preview.speech;
+      w = s.expression.speech;
+      if (w && !cfg.hide && s.preview && !s.preview.error && s.preview.speech) w += ` ${t('say.equals')} ` + s.preview.speech;
     }
-    return esc(t).replace(/(\d),(?=\d{3}(?!\d))/g, '$1<span class="ce-sep">,</span>');
+    // (Russian and Ukrainian speech has no digit groups: In words still shows them, faint, as the problem does.)
+    const html = esc(w);
+    return COMMA_DECIMAL ? html.replace(/(?<![\d.])\d{4,}/g, d => d.replace(/\B(?=(\d{3})+(?!\d))/g, '<span class="ce-sep">,</span>'))
+      : html.replace(/(\d),(?=\d{3}(?!\d))/g, '$1<span class="ce-sep">,</span>');
   }
-  const TOGGLE = { decimal: 'Show as a decimal', fraction: 'Show as a fraction', remainder: 'Show with a remainder' };
-  const toggleLabel = s => TOGGLE[(s.answer && s.answer.toggleTo) || 'fraction'];
+  const TOGGLE = { decimal: 'toggle.decimal', fraction: 'toggle.fraction', remainder: 'toggle.remainder' };
+  const toggleLabel = s => { const to = (s.answer && s.answer.toggleTo) || 'fraction'; return t(TOGGLE[to]); };
   function setToggle(btn, s) {
     const on = s.mode === 'done' && !!s.answer && s.answer.canToggle && !answerHidden(s);
     btn.hidden = !on;
-    if (on) { const t = toggleLabel(s); btn.setAttribute('aria-label', t); btn.title = t; }
+    if (on) { const label = toggleLabel(s); btn.setAttribute('aria-label', label); btn.title = label; }
   }
 
   function renderBoard(s, steps) {
@@ -646,6 +664,8 @@
     lastShown = shown;
   }
 
+  // The words for each step's rule (the engine's RULES, in the window's language)
+  const RULE = { P: 'rule.p', G: 'rule.g', E: 'rule.e', MD: 'rule.md', AS: 'rule.as', O: 'rule.o' };
   function renderPlayer(s, steps) {
     const n = steps.length, work = hasWork(steps);
     const ready = s.mode === 'edit' && !!s.preview;   // finished, not worked out yet
@@ -659,7 +679,8 @@
       // Inside parentheses, ( ) is why it goes first and the operation's cell shows softly. Inside a √, a power or a
       // fraction, nothing lights ( ): the words say "Inside first".
       if (cur.inside === 'parens') lit.add('P');
-      if (!bad) words = cur.inside === 'parens' ? E.RULES.P : cur.inside === 'box' ? E.RULES.G : (E.RULES[cur.rule] || '');
+      const why = cur.inside === 'parens' ? 'P' : cur.inside === 'box' ? 'G' : cur.rule;
+      if (!bad) words = RULE[why] ? t(RULE[why]) : '';
     }
     el.rules.forEach(b => { const r = b.dataset.rule; b.className = lit.has(r) ? (bad ? 'soft' : 'lit') : soft.has(r) ? 'soft' : ''; });
     el.rule.textContent = cfg.steps ? words : '';
@@ -667,10 +688,10 @@
     const end = n > 0 && shown >= n, canGo = (work && !end) || ready;
     el.back.disabled = shown === 0;
     el.next.disabled = !(canGo || (end && work));
-    const nextHTML = end && work ? `${ICON.replay}<span>Replay</span>` : '<span>Next step</span>';
+    const nextHTML = end && work ? `${ICON.replay}<span>${esc(t('step.replay'))}</span>` : `<span>${esc(t('step.next'))}</span>`;
     setHTML(el.next, nextHTML);
     el.all.disabled = !canGo;
-    el.count.textContent = cfg.steps && shown > 0 ? `Step ${shown} of ${n}` : '';
+    el.count.textContent = cfg.steps && shown > 0 ? t('step.count', { n: shown, total: n }) : '';
   }
 
   function renderDisplay(s) {
@@ -705,8 +726,8 @@
       if (b.classList.contains('op')) b.setAttribute('aria-pressed', String(on));
     });
     DIMMABLE.forEach(k => keyBtn[k].setAttribute('aria-disabled', String(s.can[k] === false)));
-    keyBtn.percent.setAttribute('aria-label', cfg.percent === 'apple' ? 'percent' : E.KEYS.percent.name);
-    setHTML(keyBtn.clear, cfg.test ? `<span class="w">${TEST_CLEAR}</span>` : AC.html);
+    keyBtn.percent.setAttribute('aria-label', cfg.percent === 'apple' ? t('key.pctApple') : t('key.pct'));
+    setHTML(keyBtn.clear, cfg.test ? `<span class="w">${esc(TEST_CLEAR)}</span>` : AC.html);
     keyBtn.clear.setAttribute('aria-label', cfg.test ? TEST_CLEAR : AC.name);
     // The key whose box holds the cursor is ringed, and → is filled: it is the way out.
     const box = s.mode === 'edit' && (s.boxKey === 'cbrt' ? 'root' : s.boxKey);
@@ -722,13 +743,15 @@
     // It scrolls to the newest line when History shows, moves, and when a line is added. Otherwise it stays where it was.
     const top = s.history.length + '|' + (s.history.length ? s.history[0].equation.html : ''), toEnd = histKey === null || top !== histTop;
     histKey = key; histTop = top;
-    if (!s.history.length) { el.hlist.innerHTML = '<li class="hempty">Your problems show here.</li>'; fitBand(); return; }
+    if (!s.history.length) { el.hlist.innerHTML = `<li class="hempty">${esc(t('hist.empty'))}</li>`; fitBand(); return; }
     let html = '';
     for (let i = s.history.length - 1; i >= 0; i--) {   // the oldest at the top, the newest at the bottom
       // (An answer with a remainder is named in words, "Use 3 remainder 2", as a screen reader hears it everywhere else.)
-      const h = s.history[i], hid = i === 0 && hideNewest, useName = h.answer.form === 'remainder' ? h.answer.speech : h.answer.text;
-      html += `<li class="hline${i === 0 && cur ? ' cur' : ''}"><button type="button" class="hpick" data-i="${i}" aria-label="Change ${esc(h.expression.text)}" title="Change this problem">${noCursor(h.expression.html)}</button>` +
-        `<button type="button" class="hans" data-i="${i}"${hid ? ' disabled aria-label="Answer hidden"' : ` aria-label="Use ${esc(useName)}" title="Use this answer"`}><span class="heq" aria-hidden="true">=</span>${hid ? '?' : h.answer.html}</button></li>`;
+      const h = s.history[i], hid = i === 0 && hideNewest, useName = h.answer.form === 'remainder' || (COMMA_DECIMAL && h.answer.form === 'fraction') ? h.answer.speech : plainDigits(h.answer.text);
+      // (In Russian and Ukrainian, the problem as it is read aloud, with no digit groups: some voices read 3/4 as a date.)
+      const problem = COMMA_DECIMAL ? h.expression.speech : h.expression.text;
+      html += `<li class="hline${i === 0 && cur ? ' cur' : ''}"><button type="button" class="hpick" data-i="${i}" aria-label="${esc(t('hist.change', { problem }))}" title="${esc(t('hist.changeTip'))}">${noCursor(h.expression.html)}</button>` +
+        `<button type="button" class="hans" data-i="${i}"${hid ? ` disabled aria-label="${esc(t('hist.hidden'))}"` : ` aria-label="${esc(t('hist.use', { answer: useName }))}" title="${esc(t('hist.useTip'))}"`}><span class="heq" aria-hidden="true">=</span>${hid ? '?' : h.answer.html}</button></li>`;
     }
     const had = el.hlist.contains(document.activeElement), was = el.hlist.scrollTop;
     el.hlist.innerHTML = html;
@@ -780,24 +803,24 @@
     const off = !cfg.canvas;
     // Answers: one of three, under its heading. Desmos % shows under Advanced keys while they're on, as % is one of them.
     const items = [
-      { heading: true, label: 'Show' },
-      { id: 'canvas', label: 'Canvas', checked: cfg.canvas },
-      { id: 'history', label: 'History', checked: cfg.history },
-      { id: 'steps', label: 'Steps', checked: cfg.steps, disabled: off },
-      { id: 'words', label: 'In words', checked: cfg.words, disabled: off },
-      { id: 'swap', label: 'Swap sides', checked: cfg.swap },
+      { heading: true, label: ui('menu.show') },
+      { id: 'canvas', label: ui('menu.canvas'), checked: cfg.canvas },
+      { id: 'history', label: ui('history'), checked: cfg.history },
+      { id: 'steps', label: ui('steps'), checked: cfg.steps, disabled: off },
+      { id: 'words', label: ui('menu.words'), checked: cfg.words, disabled: off },
+      { id: 'swap', label: ui('menu.swap'), checked: cfg.swap },
       { separator: true },
-      { heading: true, label: 'Answers' },
-      { id: 'answers-decimal', label: 'As decimals', checked: cfg.answers === 'decimal', disabled: cfg.test },
-      { id: 'answers-fraction', label: 'As fractions', checked: cfg.answers === 'fraction', disabled: cfg.test },
-      { id: 'answers-remainder', label: 'With remainders', checked: cfg.answers === 'remainder', disabled: cfg.test },
+      { heading: true, label: ui('menu.answers') },
+      { id: 'answers-decimal', label: ui('menu.decimals'), checked: cfg.answers === 'decimal', disabled: cfg.test },
+      { id: 'answers-fraction', label: ui('menu.fractions'), checked: cfg.answers === 'fraction', disabled: cfg.test },
+      { id: 'answers-remainder', label: ui('menu.remainders'), checked: cfg.answers === 'remainder', disabled: cfg.test },
       { separator: true },
-      { id: 'advanced', label: 'Advanced keys', checked: cfg.advanced, disabled: cfg.test },
-      cfg.advanced && { id: 'percent', label: 'Desmos %', checked: cfg.percent === 'of', disabled: cfg.test },
-      { id: 'hide', label: 'Hide the answer', icon: ICON.hidden, checked: cfg.hide },
-      TEST_PRACTICE && { id: 'test', label: 'Test practice', checked: cfg.test },
+      { id: 'advanced', label: ui('menu.advanced'), checked: cfg.advanced, disabled: cfg.test },
+      cfg.advanced && { id: 'percent', label: ui('menu.desmosPct'), checked: cfg.percent === 'of', disabled: cfg.test },
+      { id: 'hide', label: ui('hide'), icon: ICON.hidden, checked: cfg.hide },
+      TEST_PRACTICE && { id: 'test', label: ui('menu.test'), checked: cfg.test },
       { separator: true },
-      { id: 'clear-history', label: 'Clear history', icon: ICON.trash, disabled: !s.history.length }
+      { id: 'clear-history', label: ui('menu.clearHistory'), icon: ICON.trash, disabled: !s.history.length }
     ].filter(Boolean);
     const sig = JSON.stringify(items);
     if (sig !== menuNow) { menuNow = sig; Board21.menu.set(items); }
@@ -1105,8 +1128,21 @@
     return true;
   }
   const shows = node => node.offsetParent !== null;
+  // Words longer than English's: the step buttons take less padding, then two lines; the rule after Step 2 of 5 goes
+  // when it can't show whole, as it does in a narrow canvas. English fits as it is.
+  function fitWords() {
+    el.player.classList.remove('tight', 'wrap');
+    if (shows(el.player)) {
+      const over = () => el.all.getBoundingClientRect().right > el.player.getBoundingClientRect().right + .5;
+      if (over()) { el.player.classList.add('tight'); if (over()) el.player.classList.add('wrap'); }
+    }
+    el.rule.classList.remove('off');
+    const line = el.rule.parentElement;
+    if (el.rule.textContent && line.scrollWidth > line.clientWidth + 1) el.rule.classList.add('off');
+  }
   function fitAll() {
     if (!el.app.clientWidth) return;
+    fitWords();
     if (el.app.classList.contains('hist')) fitHistory(false);
     if (shows(el.board)) {
       const w = el.board.clientWidth, h = el.board.clientHeight;

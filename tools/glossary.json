@@ -416,6 +416,14 @@
   "note": "One student: \"Toca\", \"Нажми\", \"Натисни\". The teacher, or anyone at a mouse: \"Toca\", \"Нажмите\", \"Натисніть\". The whole class: \"Toquen\", \"Нажмите\", \"Натисніть\". Not Spain's \"Pulsa\". A title tooltip shows only with a mouse, so it takes the teacher form: \"Toca para lanzar\", \"Нажмите, чтобы бросить\", \"Натисніть, щоб кинути\". Notes too: \"Toca para editar\", \"Нажмите, чтобы изменить\", \"Натисніть, щоб змінити\". Phones say \"Коснитесь\" and \"Торкніться\"; children know \"нажми\" and \"натисни\" better."
  },
  {
+  "en": "press (a key)",
+  "es": "Presiona",
+  "ru": "Нажми",
+  "uk": "Натисни",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Press = to work it out.\": \"Presiona = para resolver la operación.\", \"Нажми =, чтобы решить.\", \"Натисни =, щоб розв’язати.\" On-screen buttons still take \"Toca\" (see tap)."
+ },
+ {
   "en": "edit",
   "es": "editar",
   "ru": "изменить",
@@ -493,7 +501,7 @@
   "ru": "Поиск",
   "uk": "Пошук",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Search emoji\": \"Buscar emoji\", \"Поиск эмодзи\", \"Пошук емодзі\". \"Search cards\": \"Buscar tarjetas\", \"Поиск карточек\", \"Пошук карток\". \"No matches\": \"Sin resultados\", \"Ничего не найдено\", \"Нічого не знайдено\"."
+  "note": "\"Search emoji\": \"Buscar emoji\", \"Поиск эмодзи\", \"Пошук емодзі\". \"Search cards\": \"Buscar tarjetas\", \"Поиск карточек\", \"Пошук карток\". \"No matches\": \"Sin resultados\", \"Ничего не найдено\", \"Нічого не знайдено\". \"Search for a town\": \"Buscar una ciudad\", \"Поиск города\", \"Пошук міста\"."
  },
  {
   "en": "emoji",
@@ -518,6 +526,22 @@
   "uk": "Назад; попередній",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
   "note": "\"Previous month\": \"Mes anterior\", \"Предыдущий месяц\", \"Попередній місяць\"."
+ },
+ {
+  "en": "back (button)",
+  "es": "Atrás",
+  "ru": "Назад",
+  "uk": "Назад",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The Calculator's ‹ step button and Weather's Back. There is no common word for it, so each widget has its own row."
+ },
+ {
+  "en": "show all",
+  "es": "Mostrar todo",
+  "ru": "Показать всё",
+  "uk": "Показати все",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The Calculator's step button. uk все after a vowel."
  },
  {
   "en": "month",
@@ -710,6 +734,14 @@
   "uk": "субота (Сб)",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
   "note": "uk \"субота\" has one б."
+ },
+ {
+  "en": "on (a weekday); through (a weekday)",
+  "es": "el domingo; hasta el domingo",
+  "ru": "в воскресенье, во вторник; до воскресенья",
+  "uk": "у неділю; до неділі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Weather's onDay.* (ru accusative, во before вторник) and throughDay.* (genitive). uk onDay rows write у (у неділю, у вівторок, у п’ятницю), which suits a sentence's start and a consonant before it. After a vowel, в reads better (Повня в неділю), but one row can't know what comes before."
  },
  {
   "en": "January",
@@ -1397,7 +1429,7 @@
   "ru": "Солнечно",
   "uk": "Сонячно",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Condition words follow widgets/weather/index.html:1340-1341. "
+  "note": "Condition words are Weather's sky.* rows. "
  },
  {
   "en": "clear (night)",
@@ -1477,7 +1509,7 @@
   "ru": "Гроза",
   "uk": "Гроза",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "es \"tormenta\" alone is any storm."
+  "note": "es \"tormenta\" alone is any storm. Simple words: uk \"грозово\" (\"Спекотно й грозово.\"); ru keeps \"гроза\"."
  },
  {
   "en": "wind",
@@ -1509,7 +1541,7 @@
   "ru": "Макс. / Мин.",
   "uk": "Макс. / Мін.",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "uk \"Мін.\" with і."
+  "note": "uk \"Мін.\" with і. The short forms: \"Máx.\" and \"Mín.\", \"Макс.\" and \"Мин.\", \"Макс.\" and \"Мін.\"."
  },
  {
   "en": "sunrise",
@@ -1517,7 +1549,7 @@
   "ru": "Восход",
   "uk": "Схід сонця",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "widgets/weather/index.html:1431."
+  "note": "hour.sunrise is the short form for the row of hours."
  },
  {
   "en": "sunset",
@@ -1533,7 +1565,7 @@
   "ru": "Качество воздуха",
   "uk": "Якість повітря",
   "source": "AIRNOW-ES (https://www.airnow.gov/aqi/aqi-basics-in-spanish/)",
-  "note": "AQI levels below agree with the noun: ru neuter (качество), uk feminine (якість). widgets/weather/index.html:1377-1382."
+  "note": "AQI levels below agree with the noun: ru neuter (качество), uk feminine (якість). Weather's aq.* rows."
  },
  {
   "en": "air quality: Good",
@@ -1589,7 +1621,7 @@
   "ru": "Зимняя куртка",
   "uk": "Зимова куртка",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "What to wear: widgets/weather/index.html:795-803. ru/uk \"пальто\" is a dress coat; kids wear a winter jacket. A lone \"Put on coat\" card says \"Ponerse la chamarra\", \"Надеть куртку\", \"Одягнути куртку\". Use \"abrigo\" only where coat and jacket both appear, as in Weather."
+  "note": "What to wear: Weather's clothes.* rows. ru/uk \"пальто\" is a dress coat; kids wear a winter jacket. A lone \"Put on coat\" card says \"Ponerse la chamarra\", \"Надеть куртку\", \"Одягнути куртку\". Use \"abrigo\" only where coat and jacket both appear, as in Weather."
  },
  {
   "en": "jacket",
@@ -1661,7 +1693,167 @@
   "ru": "очень холодно, холодно, прохладно, свежо, тепло, жарко",
   "uk": "дуже холодно, холодно, прохолодно, свіжо, тепло, спекотно",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Tiers very cold, cold, chilly, cool, mild, warm (widgets/weather/index.html:796-803). The sentence is built; translate each whole sentence, e.g. \"Hace frío. Ponte el abrigo.\", \"Холодно. Надень куртку.\", \"Холодно. Одягни куртку.\""
+  "note": "Tiers very cold, cold, chilly, cool, mild, warm: Weather's advice.* and simple.* rows. Each sentence is whole, to one student: \"Vístete para un día frío.\", \"Одевайся по погоде: прохладно.\", \"Одягайся як на прохолодну погоду.\" Simple words' es very cold is \"muy, muy frío\"."
+ },
+ {
+  "en": "forecast",
+  "es": "pronóstico",
+  "ru": "прогноз",
+  "uk": "прогноз",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Hourly forecast\": \"Pronóstico por hora\", \"Почасовой прогноз\", \"Погодинний прогноз\". \"7-day forecast\": \"Pronóstico de 7 días\", \"Прогноз на 7 дней\", \"Прогноз на 7 днів\". Mexico \"pronóstico\", not \"previsión\"."
+ },
+ {
+  "en": "What to wear",
+  "es": "Qué ponerse",
+  "ru": "Что надеть",
+  "uk": "Що вдягнути",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Weather's card. The advice is one whole sentence per tier, to one student: \"Vístete para un día frío.\", \"Одевайся по погоде: прохладно.\", \"Одягайся як на прохолодну погоду.\" ru puts the tier word after \"Одевайся по погоде:\", because an adjective inside the idiom (\"по прохладной погоде\") reads as a copy of English."
+ },
+ {
+  "en": "moon; moon phases",
+  "es": "Luna; Luna nueva, Luna creciente, Cuarto creciente, Gibosa creciente, Luna llena, Gibosa menguante, Cuarto menguante, Luna menguante",
+  "ru": "Луна; Новолуние, Растущий серп, Первая четверть, Растущая луна, Полнолуние, Убывающая луна, Последняя четверть, Убывающий серп",
+  "uk": "Місяць; Молодик, Молодий місяць, Перша чверть, Прибуваючий місяць, Повня, Спадний місяць, Остання чверть, Старий місяць",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "New moon to waning crescent, in order. uk \"місяць\" is also a month."
+ },
+ {
+  "en": "from the north …; N … NW",
+  "es": "Del norte …; N NE E SE S SO O NO",
+  "ru": "С севера …; С СВ В ЮВ Ю ЮЗ З СЗ",
+  "uk": "З півночі …; Пн ПнСх Сх ПдСх Пд ПдЗх Зх ПнЗх",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Where the wind comes from. es west is \"oeste\" (O). uk \"зі сходу\", \"із заходу\"."
+ },
+ {
+  "en": "gusts",
+  "es": "ráfagas",
+  "ru": "порывы",
+  "uk": "пориви",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Gusts 30 mph\": \"Ráfagas de 30 mph\", \"Порывы до 48 км/ч\", \"Пориви до 48 км/год\"."
+ },
+ {
+  "en": "mph; km/h; inch; cm",
+  "es": "mph; km/h; pulgada; cm",
+  "ru": "миль/ч; км/ч; дюйм; см",
+  "uk": "миль/год; км/год; дюйм; см",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "With English digits: \"0.4 дюйма\", \"5 дюймов\"; uk \"2 дюйми\", \"5 дюймів\", \"0.4 дюйма\"."
+ },
+ {
+  "en": "daylight",
+  "es": "luz del día",
+  "ru": "световой день",
+  "uk": "світловий день",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"10 h 23 min de luz del día\", \"Световой день 10 ч 23 мин\", \"Світловий день 10 год 23 хв\"."
+ },
+ {
+  "en": "watches and warnings",
+  "es": "vigilancias y avisos",
+  "ru": "предупреждения о погоде",
+  "uk": "попередження про погоду",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The National Weather Service's own alerts. Their names and texts stay in English. The NWS writes \"Vigilancia de tornado\" for a watch, \"Aviso de tornado\" for a warning, and \"advertencia\" for an advisory."
+ },
+ {
+  "en": "National Weather Service",
+  "es": "Servicio Nacional de Meteorología",
+  "ru": "Национальная метеослужба США",
+  "uk": "Національна метеослужба США",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The U.S. weather service, by its own Spanish name. Not \"Servicio Meteorológico Nacional\", which is Mexico's SMN (CONAGUA). \"From the National Weather Service\": \"Según el Servicio Nacional de Meteorología\", \"По данным Национальной метеослужбы США\", \"За даними Національної метеослужби США\"."
+ },
+ {
+  "en": "updated",
+  "es": "actualizado",
+  "ru": "обновлено",
+  "uk": "оновлено",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Updated 7:02 AM\": \"Actualizado: 7:02 a.m.\", \"Обновлено: 7:02 утра\", \"Оновлено: 7:02 ранку\". With a weekday, es writes it whole: \"Actualizado: viernes 7:02 a.m.\"."
+ },
+ {
+  "en": "location (a town to show)",
+  "es": "ubicación",
+  "ru": "местоположение",
+  "uk": "розташування",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Search for a town\": \"Buscar una ciudad\", \"Поиск города\", \"Пошук міста\". ru and uk take the search row's noun."
+ },
+ {
+  "en": "take it easy (air quality)",
+  "es": "tomarlo con calma",
+  "ru": "не перенапрягаться",
+  "uk": "не перенапружуватися",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "For children: \"jugar con calma\", \"играть спокойно\", \"гратися спокійно\"."
+ },
+ {
+  "en": "sunrise; sunset in a narrow column",
+  "es": "Amanecer; Atardecer",
+  "ru": "Восход; Закат",
+  "uk": "Схід; Захід",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Weather's row of hours, at most 9 letters. Elsewhere \"Salida del sol\" and \"Puesta del sol\"; uk \"Схід сонця\" and \"Захід сонця\"."
+ },
+ {
+  "en": "very cold (Simple words, K-2)",
+  "es": "muy, muy frío",
+  "ru": "очень холодно",
+  "uk": "дуже холодно",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Never \"helado\" alone at the start of a sentence, because young readers take it as ice cream. \"Vístete para un día helado.\" is fine."
+ },
+ {
+  "en": "tonight",
+  "es": "esta noche",
+  "ru": "этой ночью",
+  "uk": "цієї ночі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Weather's summary. \"Clear tonight.\": \"Despejado esta noche.\", \"Этой ночью ясно.\", \"Цієї ночі ясно.\" ru and uk put it first."
+ },
+ {
+  "en": "until further notice",
+  "es": "hasta nuevo aviso",
+  "ru": "до отмены",
+  "uk": "до скасування",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A weather warning with no end time."
+ },
+ {
+  "en": "coldest; warmest (a tag under an hour)",
+  "es": "Más frío; Más cálido",
+  "ru": "Холоднее всего; Теплее всего",
+  "uk": "Найхолодніше; Найтепліше",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Weather's What to wear."
+ },
+ {
+  "en": "day before; day after; back to today",
+  "es": "Día anterior; Día siguiente; Volver a hoy",
+  "ru": "Предыдущий день; Следующий день; К сегодняшнему дню",
+  "uk": "Попередній день; Наступний день; Назад до сьогодні",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Weather's On a date bar. Matches the Calendar's previous and next month."
+ },
+ {
+  "en": "loading (a status)",
+  "es": "Cargando…",
+  "ru": "Загружается…",
+  "uk": "Завантажується…",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "No \"you\" and no \"we\", as with opening. es takes the gerund, ru and uk the reflexive verb. Weather: \"Cargando el clima…\", \"Погода загружается…\", \"Погода завантажується…\"."
+ },
+ {
+  "en": "at (a clock time)",
+  "es": "a la 1; a las 2",
+  "ru": "в 2 дня",
+  "uk": "о 2 дня; об 11",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Weather's time.at. Spanish takes la for 1 and las for every other hour. uk says об only before 11 (об одинадцятій), which has its own row, time.atEleven."
  },
  {
   "en": "die; dice",
@@ -1901,7 +2093,7 @@
   "ru": "Не удаётся; Не удалось",
   "uk": "Не вдається; Не вдалося",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "How an error message opens, as Chrome and the OS say it: \"No se puede mostrar ese archivo\", \"Не удаётся показать этот файл\", \"Не вдається показати цей файл\"; \"No se pudo abrir esa imagen\", \"Не удалось открыть эту картинку\", \"Не вдалося відкрити цю картинку\". ru \"Не получается\" and \"Не получилось\" are spoken. Weather and later widgets reuse it."
+  "note": "How an error message opens, as Chrome and the OS say it: \"No se puede mostrar ese archivo\", \"Не удаётся показать этот файл\", \"Не вдається показати цей файл\"; \"No se pudo abrir esa imagen\", \"Не удалось открыть эту картинку\", \"Не вдалося відкрити цю картинку\". ru \"Не получается\" and \"Не получилось\" are spoken. Weather uses it too."
  },
  {
   "en": "video",
@@ -1925,7 +2117,7 @@
   "ru": "Нет интернета",
   "uk": "Немає інтернету",
   "source": "HB-ES p7 (https://ccsd21.org/wp-content/uploads/2017/04/1617ParentStudentHandbookSpanish.pdf); HB-RU p4 (https://ccsd21.org/wp-content/uploads/2017/04/1617ParentStudentHandbookRussian.pdf)",
-  "note": "Said with no \"you\", so it fits one student, the class, or the teacher. \"…when you’re online\": \"cuando haya internet\", \"когда появится интернет\", \"коли з’явиться інтернет\". Lowercase \"internet\" in all three, as HB-ES p7 \"del internet\" and HB-RU p4. Weather reuses it in Phase 4b."
+  "note": "Said with no \"you\", so it fits one student, the class, or the teacher. \"…when you’re online\": \"cuando haya internet\", \"когда появится интернет\", \"коли з’явиться інтернет\". Lowercase \"internet\" in all three, as HB-ES p7 \"del internet\" and HB-RU p4. Weather uses it too."
  },
  {
   "en": "folder",
@@ -1965,7 +2157,7 @@
   "ru": "плюс; сложить",
   "uk": "плюс; додати",
   "source": "ADM3-ES p19 (https://amplify.com/wp-content/uploads/2025/09/ADM-3-4-caregiver-unit-overview-1E-ES.pdf)",
-  "note": "Spoken operators: widgets/calculator/calc-engine.js:612. Read \"3 + 4\" as \"3 más 4\", \"3 плюс 4\", \"3 плюс 4\". Amplify: \"la suma, la resta y la multiplicación\"."
+  "note": "Spoken operators: the Calculator's say.* rows. Read \"3 + 4\" as \"3 más 4\", \"3 плюс 4\", \"3 плюс 4\". Amplify: \"la suma, la resta y la multiplicación\"."
  },
  {
   "en": "minus; subtract",
@@ -2005,7 +2197,7 @@
   "ru": "остаток",
   "uk": "остача",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Mexico's textbooks say \"residuo\"; ADM3-ES uses \"resto\" only as \"the rest\" (p18). Russian/Ukrainian school notation is \"3 (ост. 2)\"; the US \"3 R 2\" may stay as is in an American classroom. uk \"остача\", never \"остаток\"."
+  "note": "Mexico's textbooks say \"residuo\"; ADM3-ES uses \"resto\" only as \"the rest\" (p18). Russian/Ukrainian school notation is \"3 (ост. 2)\"; \"3 R 2\" stays on screen (Tyler). Read aloud: \"3, residuo 2\", \"3, остаток 2\", \"3, остача 2\" (say.remainder). uk \"остача\", never \"остаток\"."
  },
  {
   "en": "quotient",
@@ -2029,7 +2221,7 @@
   "ru": "дробь",
   "uk": "дріб",
   "source": "ADM4-ES p3 (https://amplify.com/wp-content/uploads/2025/09/ADM-4-4-caregiver-unit-overview-1E-ES.pdf)",
-  "note": "\"Show as a fraction\" is a menu label; menus stay English (Tyler)."
+  "note": "\"Show as a fraction\" is the ⇄ button: \"Mostrar como fracción\", \"Показать дробью\", \"Показати дробом\". Read aloud: \"3 sobre 4\", \"3 дробь 4\", \"3 дріб 4\" (say.over)."
  },
  {
   "en": "mixed number",
@@ -2037,7 +2229,7 @@
   "ru": "смешанное число",
   "uk": "мішане число",
   "source": "ADM4-ES p3 (https://amplify.com/wp-content/uploads/2025/09/ADM-4-4-caregiver-unit-overview-1E-ES.pdf)",
-  "note": ""
+  "note": "Read aloud: \"3 y 1 sobre 2\"; \"1 целая и 1 дробь 2\", \"3 целых и 1 дробь 2\"; \"1 ціла й 1 дріб 2\", \"3 цілих і 1 дріб 2\" (say.mixed). In uk, й follows ціла (a vowel) and і follows цілих."
  },
  {
   "en": "decimal",
@@ -2045,7 +2237,7 @@
   "ru": "десятичная дробь",
   "uk": "десятковий дріб",
   "source": "ADM4-ES p3 (https://amplify.com/wp-content/uploads/2025/09/ADM-4-4-caregiver-unit-overview-1E-ES.pdf)",
-  "note": "The board writes \"3.5\" in every language (Tyler). Mexico already uses the point; ru/uk schools write \"3,5\". Read aloud \"3.5\": es \"3 punto 5\"; ru/uk have no \"point\" reading (school form \"три целых пять десятых\"), so spoken decimals need a rule (calc-engine.js:1098 names the key \"point\")."
+  "note": "The board writes \"3.5\" in every language (Tyler). Mexico already uses the point; ru/uk schools write \"3,5\". Read aloud \"3.5\": es \"3 punto 5\"; ru/uk have no \"point\" reading (school form \"три целых пять десятых\"). The Calculator reads the point too, as it shows it. Its key is key.pt."
  },
  {
   "en": "tenths",
@@ -2069,7 +2261,7 @@
   "ru": "квадратный корень",
   "uk": "квадратний корінь",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"√9\" read aloud (calc-engine.js:771 \"the square root of\"): \"la raíz cuadrada de 9\", \"квадратный корень из 9\", \"квадратний корінь з 9\"."
+  "note": "\"√9\" read aloud (say.sqrt): \"la raíz cuadrada de 9\", \"квадратный корень из 9\", \"квадратний корінь з 9\"."
  },
  {
   "en": "pi",
@@ -2085,7 +2277,7 @@
   "ru": "минус",
   "uk": "мінус",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "calc-engine.js:750 says \"negative 5\". Read as \"menos 5\", \"минус 5\", \"мінус 5\". The adjective: \"negativo\", \"отрицательное\", \"від’ємне\"."
+  "note": "say.negative reads \"negative 5\". Read as \"menos 5\", \"минус 5\", \"мінус 5\". The adjective: \"negativo\", \"отрицательное\", \"від’ємне\". es \"menos\" also reads − between numbers: \"2 menos menos 3\"."
  },
  {
   "en": "equation",
@@ -2117,6 +2309,126 @@
   "ru": "Очистить всё",
   "uk": "Очистити все",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Key name at calc-engine.js:1104. The key keeps its \"AC\" label."
+  "note": "Key name: key.ac. The key keeps its \"AC\" label."
+ },
+ {
+  "en": "problem (a calculation)",
+  "es": "operación",
+  "ru": "пример",
+  "uk": "приклад",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "2 + 3 × 4. Not a word problem (problema, задача, задача). \"Change this problem\": \"Cambiar esta operación\", \"Изменить этот пример\", \"Змінити цей приклад\"."
+ },
+ {
+  "en": "step (of a worked problem)",
+  "es": "paso",
+  "ru": "шаг",
+  "uk": "крок",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Step 2 of 5\": \"Paso 2 de 5\", \"Шаг 2 из 5\", \"Крок 2 з 5\". \"Next step\": \"Siguiente paso\", \"Следующий шаг\", \"Наступний крок\"."
+ },
+ {
+  "en": "digit",
+  "es": "dígito",
+  "ru": "цифра",
+  "uk": "цифра",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"up to 15 digits\": \"hasta 15 dígitos\", \"до 15 цифр\", \"до 15 цифр\"."
+ },
+ {
+  "en": "parentheses",
+  "es": "paréntesis",
+  "ru": "скобки",
+  "uk": "дужки",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Read aloud: \"abre paréntesis\", \"открыть скобку\", \"відкрити дужку\". uk never \"скобки\"."
+ },
+ {
+  "en": "power; exponent",
+  "es": "potencia",
+  "ru": "степень",
+  "uk": "степінь",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"2 to the power of 4\": \"2 elevado a 4\", \"2 в степени 4\", \"2 у степені 4\". ru степень is feminine, uk степінь masculine: \"корень 4-й степени\", \"корінь 4-го степеня\"."
+ },
+ {
+  "en": "root; cube root",
+  "es": "raíz; raíz cúbica",
+  "ru": "корень; кубический корень",
+  "uk": "корінь; кубічний корінь",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"the 4th root of 16\": \"la raíz de índice 4 de 16\", \"корень 4-й степени из 16\", \"корінь 4-го степеня з 16\"."
+ },
+ {
+  "en": "squared; cubed",
+  "es": "al cuadrado; al cubo",
+  "ru": "в квадрате; в кубе",
+  "uk": "у квадраті; у кубі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": ""
+ },
+ {
+  "en": "percent of",
+  "es": "por ciento de",
+  "ru": "процент от",
+  "uk": "відсоток від",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"10% of 50\": \"10% de 50\", \"10% от 50\", \"10% від 50\". The word shows in italics in the problem."
+ },
+ {
+  "en": "point (the decimal point)",
+  "es": "punto",
+  "ru": "точка",
+  "uk": "крапка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The . key. Every language types a point (Tyler)."
+ },
+ {
+  "en": "opposite (of a number)",
+  "es": "opuesto",
+  "ru": "противоположное число",
+  "uk": "протилежне число",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The ± key, and −(−3) = 3."
+ },
+ {
+  "en": "left to right",
+  "es": "de izquierda a derecha",
+  "ru": "слева направо",
+  "uk": "зліва направо",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The order of operations."
+ },
+ {
+  "en": "history (a list of earlier ones)",
+  "es": "historial",
+  "ru": "история",
+  "uk": "історія",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The Calculator's History panel."
+ },
+ {
+  "en": "repeating (decimal)",
+  "es": "periódico",
+  "ru": "в периоде",
+  "uk": "у періоді",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"0.16 with 6 repeating\": \"0.16 con 6 periódico\", \"0.16, 6 в периоде\", \"0.16, 6 у періоді\"."
+ },
+ {
+  "en": "real (number)",
+  "es": "real",
+  "ru": "действительный",
+  "uk": "дійсний",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"No real answer\": \"No hay respuesta real\", \"Нет действительного ответа\", \"Немає дійсної відповіді\"."
+ },
+ {
+  "en": "put in (a number), to one student",
+  "es": "Escribe",
+  "ru": "Впиши",
+  "uk": "Впиши",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Put a number after +.\": \"Escribe un número después de +.\", \"Впиши число после +.\", \"Впиши число після +.\"."
  }
 ]

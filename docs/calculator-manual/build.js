@@ -6,7 +6,7 @@
  *
  * It takes page-src.html and fills its placeholders from the repo, so the page always shows the Calculator as it
  * ships:
- *   <!--@WIDGET-->  widgets/calculator/index.html, its two scripts (sdk/board21.js, calc-engine.js) and its fonts
+ *   <!--@WIDGET-->  widgets/calculator/index.html, its three scripts (sdk/board21.js, words.js, and calc-engine.js) and its fonts
  *                   inlined, for the live demo's frame (srcdoc). The page plays the board's side of the SDK for that
  *                   one window.
  *   /*@INTER*\/ /*@INTER_LETTERS*\/   the board's font and the Calculator's letters, fonts/Inter-21Board.woff2 and
@@ -40,6 +40,7 @@ const once = (text, find, what) => {
 const src = read('page-src.html', HERE);
 const widget0 = read('widgets/calculator/index.html');
 const engine = read('widgets/calculator/calc-engine.js');
+const words = read('widgets/calculator/words.js');
 const sdk = read('sdk/board21.js');
 const tests = read('tests/calc-engine.js');
 const sw = read('sw.js');
@@ -53,7 +54,7 @@ function scriptSafe(js, what) {
 }
 
 // ---- The widget's document, its scripts inlined
-const SDK_TAG = '<script src="../../sdk/board21.js"></script>', ENGINE_TAG = '<script src="calc-engine.js"></script>';
+const SDK_TAG = '<script src="../../sdk/board21.js"></script>', WORDS_TAG = '<script src="words.js"></script>', ENGINE_TAG = '<script src="calc-engine.js"></script>';
 // (Its fonts as data: URLs: the letters in place of their file, and Inter before the SDK, as the board gives it.)
 const b64 = f => fs.readFileSync(path.join(ROOT, f)).toString('base64');
 const INTER = b64('fonts/Inter-21Board.woff2'), INTER_LETTERS = b64('widgets/calculator/fonts/InterItalic-21Board.woff2');
@@ -62,12 +63,14 @@ once(widget0, LETTERS_URL, 'widgets/calculator/index.html');
 const widget = widget0.replace(LETTERS_URL, () => 'url(data:font/woff2;base64,' + INTER_LETTERS + ')');
 const INTER_FACE = '<style>@font-face { font-family: "Inter"; src: url(data:font/woff2;base64,' + INTER + ') format("woff2"); font-weight: 100 900; font-display: swap; }</style>';
 once(widget, SDK_TAG, 'widgets/calculator/index.html');
+once(widget, WORDS_TAG, 'widgets/calculator/index.html');
 once(widget, ENGINE_TAG, 'widgets/calculator/index.html');
 // (Its markup, without what its scripts say, may load nothing else.)
-const markup = widget.replace(SDK_TAG, '').replace(ENGINE_TAG, '').replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1</script>');
+const markup = widget.replace(SDK_TAG, '').replace(WORDS_TAG, '').replace(ENGINE_TAG, '').replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1</script>');
 if (/<script[^>]*\ssrc=|<link\b|<iframe\b|<img\b|url\((?!data:font\/woff2;base64,)/i.test(markup)) fail('the widget loads a file the build doesn\'t inline');
 const doc = widget
   .replace(SDK_TAG, () => INTER_FACE + '<script>\n' + scriptSafe(sdk, 'sdk/board21.js') + '\n</script>')
+  .replace(WORDS_TAG, () => '<script>\n' + scriptSafe(words, 'words.js') + '\n</script>')
   .replace(ENGINE_TAG, () => '<script>\n' + scriptSafe(engine, 'calc-engine.js') + '\n</script>');
 // Every script of the widget's own must end where it should.
 for (const m of widget.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) if (/<!--|<\/script/i.test(m[1])) fail('the widget\'s own script holds "<!--"');
@@ -86,7 +89,8 @@ if (!version) fail('no VERSION in sw.js');
 // ---- The Desmos figures. The widget's options, with As decimals and Desmos % (its first settings); if the widget
 // changes them, check the figures and the page's "Different on purpose" against the new ones, then change both lines here.
 const OPTIONS_LINE = "{ digits: 10, keys: null, toggle: true, answerAs: cfg.answers, slash: cfg.advanced ? 'fraction' : 'divide', percent: cfg.percent }";
-const CREATE_LINE = "E.create(Object.assign({ separators: 'faint', historySize: " + historySize + " }, engineOptions()))";
+// (words: the window's language. The figures are English, the engine's own.)
+const CREATE_LINE = "E.create(Object.assign({ separators: 'faint', historySize: " + historySize + ", words: { t, lang } }, engineOptions()))";
 once(widget, OPTIONS_LINE, 'the widget\'s engine options');
 once(widget, CREATE_LINE, 'the widget\'s engine');
 const OPTIONS = { separators: 'faint', historySize, digits: 10, keys: null, toggle: true, answerAs: 'decimal', slash: 'divide', percent: 'of' };

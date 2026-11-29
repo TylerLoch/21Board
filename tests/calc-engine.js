@@ -1407,6 +1407,13 @@ test('a held-down Enter counts once; held-down digits and Backspace repeat', () 
   assert.strictEqual(C.keyFromEvent(ev('5', { repeat: true })), '5');
 });
 test('keys typed while composing text are ignored', () => assert.strictEqual(C.keyFromEvent(ev('5', { isComposing: true })), null));
+// (Russian and Ukrainian keyboard layouts send a comma from the numpad's point key. With Num Lock off it sends Delete.)
+test('keyFromEvent: the numpad\'s point key is a point on any layout', () => {
+  assert.strictEqual(C.keyFromEvent(ev(',', { code: 'NumpadDecimal' }), { separators: 'faint' }), 'point', 'a comma from the numpad');
+  assert.strictEqual(C.keyFromEvent(ev('.', { code: 'NumpadDecimal' }), {}), 'point', 'a point from the numpad');
+  assert.strictEqual(C.keyFromEvent(ev(',', { code: 'Comma' }), { separators: 'faint' }), null, 'the comma key still groups digits');
+  assert.strictEqual(C.keyFromEvent(ev('Delete', { code: 'NumpadDecimal' }), {}), 'clear', 'Num Lock off');
+});
 const typeKeys = (c, s) => { for (const k of s) c.handleKey(ev(k)); };
 test('words typed as letters, as Desmos: sqrt, cbrt, nthroot, pi, ans, frac', () => {
   const c = fresh();

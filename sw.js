@@ -11,19 +11,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.11.29-1';
+const VERSION = '2026.11.29-2';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '37245a7d';
+const BUILD = 'ac1d7601';
 const FILES = {
-  './': 'b0d56b857d53c1f7',
-  'index.html': 'b0d56b857d53c1f7',
-  'board.js': 'fe2c46a2261043c2',
-  'sdk/board21.js': '436c2d24e9a86d18',
+  './': 'c41afe77bebeafa1',
+  'index.html': 'c41afe77bebeafa1',
+  'board.js': '933dc76190cf0d5d',
+  'sdk/board21.js': 'fcfa7a20f7b873dd',
   'sdk/board21-dev.js': '8a581bec97559eaf',
   'sdk/dev/board-shell.js': 'b38759afe3f25c75',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '8e0cd0eea1cfb673',
+  'widgets/registry.js': 'f82a4a2f4cc0a6a9',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -76,12 +76,14 @@ const FILES = {
   'widgets/youtube-player/words.js': '365ff08430efeaf4',
   'widgets/image/index.html': '09c3cab749591419',
   'widgets/image/words.js': 'a1ec67b2f97a73f9',
-  'widgets/calculator/index.html': 'f3b2a583ff627035',
-  'widgets/calculator/calc-engine.js': 'bef93f908446ec8e',
-  'widgets/calculator/fonts/InterItalic-21Board.woff2': '2fc235d6bccb7e40',
+  'widgets/calculator/index.html': 'd8b44c0061c17f57',
+  'widgets/calculator/words.js': 'f310145fc3ba80bc',
+  'widgets/calculator/calc-engine.js': '08703d9439c65399',
+  'widgets/calculator/fonts/InterItalic-21Board.woff2': '010ed49308b8e8d4',
   'widgets/calculator/fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'widgets/weather/index.html': 'b7089b9a3c91403a',
+  'widgets/weather/index.html': '85d35170a92d3780',
   'widgets/weather/calendar.js': '6b801ee9abb6d70d',
+  'widgets/weather/words.js': '6442ee3b1c8c4cde',
   'widgets/sdk-playground/index.html': '1bf64351cd81ee19'
 };
 const CACHE_PREFIX = '21board-';

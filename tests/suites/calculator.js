@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, sorted, addWin, hear, eventually, release, stamped, STAMPED,
-    marked, boardUp, contentOf, contrast, rgbOf, TESTS_DIR, BASE
+    marked, boardUp, contentOf, contrast, rgbOf, TESTS_DIR, BASE, setLanguage, wordsOf, frameNamed
   } = T;
   return [
   // ---- Calculator (widgets/calculator): Teach's canvas and steps, its keys, and History that looks like Desmos's lines ----
@@ -98,13 +98,14 @@ module.exports = T => {
     const sorted = s => String(s).split(',').sort().join();
 
     // ---- The registry and the Widget Picker
-    const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'calculator'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: !!a.external, single: !!a.single, description: a.description }; });
-    ok(!!reg && reg.name === 'Calculator' && reg.version === '1.0.0' && reg.entry === 'widgets/calculator/index.html' && JSON.stringify(reg.files) === '["widgets/calculator/index.html","widgets/calculator/calc-engine.js","widgets/calculator/fonts/InterItalic-21Board.woff2","widgets/calculator/fonts/Inter-OFL.txt"]' &&
+    const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'calculator'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, languages: a.languages, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: !!a.external, single: !!a.single, description: a.description }; });
+    ok(!!reg && reg.name === 'Calculator' && reg.version === '1.0.0' && reg.entry === 'widgets/calculator/index.html' && JSON.stringify(reg.files) === '["widgets/calculator/index.html","widgets/calculator/words.js","widgets/calculator/calc-engine.js","widgets/calculator/fonts/InterItalic-21Board.woff2","widgets/calculator/fonts/Inter-OFL.txt"]' &&
       reg.clash === 'later' && reg.permissions.length === 0 && !reg.external && !reg.single && reg.win.width === 900 && reg.win.height === 600 && reg.win.minWidth === 280 && reg.win.minHeight === 400 && !reg.win.aspectRatio && reg.win.dragFromContent !== false,
-      `it is in the registry as Calculator (id calculator): its page, engine, and font, clash 'later', 900 × 600, at least 280 × 400, no shape lock (${JSON.stringify(reg && reg.win)}, ${reg && reg.clash})`);
+      `it is in the registry as Calculator (id calculator): its page, words, engine, and font, clash 'later', 900 × 600, at least 280 × 400, no shape lock (${JSON.stringify(reg && reg.win)}, ${reg && reg.clash})`);
     ok(!!reg && reg.description === 'Work out problems and show each step.' && /<title>Calculator<\/title>/.test(src), `its description and page title (${reg && reg.description})`);
     const mf = /<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src), manifest = mf ? JSON.parse(mf[1]) : {};
-    ok(!!reg && manifest.id === 'calculator' && manifest.name === reg.name && manifest.version === reg.version && ['width', 'height', 'minWidth', 'minHeight'].every(k => (manifest.window || {})[k] === reg.win[k]), 'its manifest block matches the registry entry');
+    ok(!!reg && manifest.id === 'calculator' && manifest.name === reg.name && manifest.version === reg.version && ['width', 'height', 'minWidth', 'minHeight'].every(k => (manifest.window || {})[k] === reg.win[k]) &&
+      JSON.stringify(manifest.languages) === JSON.stringify(reg.languages) && JSON.stringify(reg.languages) === '["en","es","ru","uk"]', `its manifest block matches the registry entry, both with the four languages (${JSON.stringify(manifest.languages)}, ${JSON.stringify(reg && reg.languages)})`);
     const others = await page.evaluate(() => window.__board21.catalog().filter(w => w.id !== 'calculator').map(w => String(w.color || '').toLowerCase()));
     ok(!!reg && /^<svg viewBox="0 0 24 24">/.test(reg.icon) && contrast('rgb(255, 255, 255)', rgbOf(reg.color)) >= 3 && !others.includes(String(reg.color).toLowerCase()), `its tile is a color of its own (${reg && reg.color}), the white icon readable on it (${reg && contrast('rgb(255, 255, 255)', rgbOf(reg.color)).toFixed(2)}:1, at least 3:1 for an icon)`);
     await page.click('.picker-btn.left'); await page.waitForTimeout(250);
@@ -591,6 +592,99 @@ module.exports = T => {
     const plain = man.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
     for (const line of ['Changes the number you’re typing, or the answer, to its opposite.', '± makes the number itself negative, so 3 ± a² is (−3)² = 9.',
       '3 × (−2) where Desmos writes 3×−2.']) ok(plain.includes(line), `the manual: “${line}”`);
+
+    // ---- 4. Russian: a message under the small display, whole on two lines, in English and Русский; the step buttons;
+    // what In words and History read; the comma's note and the numpad's point; then the rule's line in the pseudo
+    // language. Every word from the table.
+    await (async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } })('Russian', async () => {
+      // (Typed, since Advanced keys would draw the window taller. A plain click lands on a key: #app's corner.)
+      const focusApp = async () => { await front(); await W.locator('#app').click({ position: { x: 3, y: 3 } }); };
+      const type = async text => { await focusApp(); await page.keyboard.type(text); await page.waitForTimeout(250); };
+      const root = async () => { await press(['clear']); await focusApp(); await page.keyboard.type('nthroot4'); await page.keyboard.press('ArrowRight'); await page.keyboard.type('16'); await page.keyboard.press('F9'); await page.keyboard.press('Enter'); await page.waitForTimeout(400); };
+      // (Whole: no wider or taller than its box.)
+      const hint = () => W.locator('html').evaluate(() => {
+        const whole = e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1;
+        const h = document.getElementById('hint'), b = h.getBoundingClientRect(), d = document.getElementById('disp').getBoundingClientRect(), r = document.createRange();
+        r.selectNodeContents(h);
+        return { big: document.getElementById('big').textContent.trim(), text: h.textContent.trim(), whole: whole(h), inside: b.left >= d.left - 0.5 && b.right <= d.right + 0.5 && b.top >= d.top - 0.5 && b.bottom <= d.bottom + 0.5,
+          lines: new Set([...r.getClientRects()].filter(q => q.width > 0).map(q => Math.round(q.top))).size, size: innerWidth + ' × ' + innerHeight };
+      });
+      const problem = () => W.locator('html').evaluate(() => ({ eq: document.getElementById('eq').textContent.replace(/\s+/g, ''), note: document.getElementById('note').textContent.trim(), live: document.getElementById('live').textContent.trim() }));
+      // 1. English first: the message under the small display was cut off after “for this”.
+      await set('History', 'history', false); await set('In words', 'words', false); await set('Advanced keys', 'advanced', false);
+      await setSize(280, 400); await root();
+      let c = await contentOf(page, ik), h = await hint();
+      ok(c.w === 280 && c.h === 400 && h.big === 'No real answer' && h.text === 'A negative number has no answer for this root or power.' && h.whole && h.inside && h.lines <= 2,
+        `English, ${c.w} × ${c.h}: the 4th root of −16 says “No real answer”, and under it the whole sentence on at most two lines, inside the display (${JSON.stringify(h)})`);
+      // 2. Русский at 280 × 400: the same.
+      const ru = await setLanguage(page, ik, 'ru');
+      ok(ru, 'the Calculator switches to Русский from its menu');
+      if (!ru) return;
+      const R = wordsOf('calculator', 'ru');
+      await root();
+      h = await hint();
+      const look = await frameNamed(page, ik).evaluate(() => ({ html: document.documentElement.lang, cut: Board21.__audit().cut, words: Board21.__words() }));
+      ok(h.big === R.t('err.negroot.short') && h.text === R.t('err.negroot.message') && h.whole && h.inside && h.lines <= 2 && look.html === 'ru-RU' && !look.cut.length && !look.words.missing.length && !look.words.fallback.length,
+        `Русский, ${h.size}: “${R.t('err.negroot.short')}”, and its sentence whole on at most two lines, nothing cut off, no word missing (${JSON.stringify({ h, look })})`);
+      // 3. The step buttons fit beside each other at 600 × 460. (By way of 900 × 600: from 280 × 400 the canvas stays over
+      // the keys, as a corner drag leaves it, and shows no steps.)
+      await setSize(900, 600); await setSize(600, 460); await press(['clear', '2', 'add', '3', 'multiply', '4', 'equals']);
+      await W.locator('#next').click(); await page.waitForTimeout(400);
+      const steps = await W.locator('html').evaluate(() => {
+        const whole = e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1;
+        const $ = id => document.getElementById(id), p = $('player').getBoundingClientRect(), a = $('all').getBoundingClientRect();
+        return { count: $('count').textContent.trim(), next: $('next').textContent.trim(), all: $('all').textContent.trim(), whole: whole($('next')) && whole($('all')), over: +(a.right - p.right).toFixed(1), cls: $('player').className };
+      });
+      ok(steps.count === R.t('step.count', { n: 1, total: 3 }) && steps.next === R.t('step.next') && steps.all === R.t('step.all') && steps.whole && steps.over <= 0.5,
+        `Русский, 600 × 460, 2 + 3 × 4 after ${R.t('step.next')}: “${R.t('step.count', { n: 1, total: 3 })}”, and both buttons whole, inside their row (${JSON.stringify(steps)})`);
+      // 4. In words: a voice hears 1024, never 1,024, which it would read as a decimal. In words shows the faint commas.
+      await set('In words', 'words', true); await setSize(900, 600);
+      await press(['clear', '1', '0', '2', '4', 'multiply', '1', 'equals']);
+      const said = await W.locator('html').evaluate(() => ({ label: document.querySelector('#eq .ce-math').getAttribute('aria-label'), said: document.getElementById('said').textContent.trim(), seps: document.querySelectorAll('#said .ce-sep').length }));
+      ok(said.label === ['1024', R.t('say.times'), '1', R.t('say.equals'), '1024'].join(' ') && said.said === ['1,024', R.t('say.times'), '1', R.t('say.equals'), '1,024'].join(' ') && said.seps === 2,
+        `Русский, 1024 × 1: a screen reader hears no digit groups, and In words shows them faint (${JSON.stringify(said)})`);
+      // 5. History: Change this problem and a fraction's Use name it as it is said, with no comma.
+      await set('History', 'history', true);
+      const newest = () => W.locator('html').evaluate(() => { const b = document.querySelector('#hlist .hpick[data-i="0"]'), li = b && b.closest('.hline'), u = li && li.querySelector('.hans'); return { change: b ? b.getAttribute('aria-label') : null, use: u ? u.getAttribute('aria-label') : null }; });
+      const n1 = await newest();
+      await choose('As fractions'); await press(['clear', '1', '7', 'divide', '5', 'equals']);
+      const n2 = await newest();
+      await choose('As decimals');
+      const use = R.t('hist.use', { answer: R.t('say.over', { top: '17', bottom: '5' }) }), change = R.t('hist.change', { problem: ['1024', R.t('say.times'), '1'].join(' ') });
+      ok(n1.change === change && n2.use === use, `Русский History: “${change}”, and “${use}” (${JSON.stringify([n1, n2])})`);
+      // 6. A comma shows a note, and is left out. The numpad's point key, which sends a comma on a Russian keyboard, types a point.
+      await press(['clear']); await type('1,');
+      const p1 = await problem();
+      await type('5');
+      const p2 = await problem();
+      ok(p1.note === R.t('note.comma') && p1.live === R.t('note.comma') && p2.eq === '15' && !p2.note, `Русский, 1 then a comma: “${R.t('note.comma')}”, read aloud too; then 5 makes 15 and the note goes (${JSON.stringify([p1, p2])})`);
+      await press(['clear']); await type('1');
+      await frameNamed(page, ik).evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: ',', code: 'NumpadDecimal', bubbles: true, cancelable: true })));
+      await page.waitForTimeout(150); await type('5');
+      const p3 = await problem();
+      ok(p3.eq === '1.5' && !p3.note, `Русский, the numpad's point key (a comma on a Russian keyboard): 1.5, and no note (${JSON.stringify(p3)})`);
+      // 7. Spanish writes 1.5, so a comma is left out with no note.
+      ok(await setLanguage(page, ik, 'es'), 'the Calculator switches to Español from its menu');
+      await press(['clear']); await type('1,5');
+      const p4 = await problem();
+      ok(p4.eq === '15' && !p4.note, `Español, 1,5: 15, and no note (${JSON.stringify(p4)})`);
+      // A notice under the small display, on two lines: the answer above gets smaller to make room.
+      const S = wordsOf('calculator', 'es');
+      await set('History', 'history', false); await set('In words', 'words', false); await setSize(280, 400);
+      await press(['clear']); await type('frac3'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+      h = await hint();
+      ok(h.text === S.t('need.bottom') && h.whole && h.inside && h.lines <= 2, `Español, ${h.size}: “${S.t('need.bottom')}” whole on at most two lines, inside the display (${JSON.stringify(h)})`);
+      // 8. The pseudo language at 1100 × 700: a rule that can't show whole on the step's line goes; the line stays whole.
+      await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      await page.evaluate(ik => window.__board21.pseudo(ik, true), ik);
+      ok(await eventually(async () => { const f = frameNamed(page, ik); return !!f && f.name() === `b21-board:${ik};qps`; }) && await eventually(() => page.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }, ik)), 'the pseudo language starts the Calculator again');
+      await set('History', 'history', false); await setSize(1100, 700);
+      await press(['clear', '2', 'add', '3', 'multiply', '4', 'equals']);
+      await W.locator('#next').click(); await page.waitForTimeout(400);
+      const top = await W.locator('html').evaluate(() => { const whole = e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1; const w = document.querySelector('.where'), r = document.getElementById('rule'); return { whole: whole(w), off: r.classList.contains('off'), text: w.textContent, size: innerWidth + ' × ' + innerHeight }; });
+      ok(top.whole && top.off, `the pseudo language, ${top.size}: the rule steps aside, and the step's line stays whole (${JSON.stringify(top)})`);
+      await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    });
     ok(stamped(), STAMPED);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
@@ -710,7 +804,7 @@ module.exports = T => {
       const F = await calcBoard(true);
       await F.choose('Advanced keys');
       const f = await menuBox(F);
-      ok(!f.scrolls && f.top >= 0 && f.bottom <= 768 && f.items.includes('Desmos %') && f.items.length === 15,
+      ok(!f.scrolls && f.top >= 0 && f.bottom <= 768 && f.items.includes('Desmos %') && f.items.length === 16,
         `a board that is the screen (the window from ${f.win[0]} to ${f.win[1]}): the whole menu fits, ${f.top} to ${f.bottom}, without scrolling (${f.items.length} items; ${f.cls})`);
       await F.page.keyboard.press('Escape'); await F.page.waitForTimeout(200);
       // At a large Size the menu takes two columns. Each group stays whole in one column, and no column starts or ends
@@ -846,7 +940,8 @@ module.exports = T => {
     await part('Code kept and docs', async () => {
       const src = fs.readFileSync(path.join(ROOT, 'widgets', 'calculator', 'index.html'), 'utf8');
       ok(/const TEST_PRACTICE = false;\s*\/\/[^\n]*true brings/i.test(src) && /const TEST_KEYS = /.test(src) && /const NOT_IN_TEST = /.test(src) && /const TEST_WORDS = /.test(src) &&
-        /#app\.test #keys \{/.test(src) && /const TEST_CLEAR = 'clear all';/.test(src) && /has no \$\{E\.KEYS\[refused\]\.label\} key\./.test(src),
+        /#app\.test #keys \{/.test(src) && /const TEST_CLEAR = t\('test\.clearAll'\);/.test(src) && /t\('test\.noKey', \{ key: E\.KEYS\[refused\]\.label \}\)/.test(src) &&
+        wordsOf('calculator', 'en').t('test.clearAll') === 'clear all' && wordsOf('calculator', 'en').table.window['test.noKey'].en === 'Test practice has no {key} key.',
         'Test practice’s code stays: its CSS, TEST_KEYS, NOT_IN_TEST, TEST_WORDS, clear all, and its message, behind const TEST_PRACTICE = false');
       const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
       for (const f of ['README.md', 'docs/calculator-manual/page-src.html', 'docs/teacher-guide/page-src.html', 'docs/DATA-FORMAT.md']) {
