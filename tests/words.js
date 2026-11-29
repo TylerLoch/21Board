@@ -11,10 +11,11 @@
  *   4. the Sheet: --sheet's columns, plural lines and hints, and --apply's changes, conflicts, and English edits;
  *   5-12. the engine: lookup, plurals, placeholders, numbers and dates, frame names and addresses, the pseudo
  *      language, and the common words; and the fonts: the board's Inter has every letter of tools/inter-chars.json and
- *      every words table, one weight axis with a heavier regular, and the Calculator's italic has its letters.
+ *      every words table, one weight axis with a heavier regular, and the Calculator's italic has its letters;
+ *   13. the Clock's Time in words, against typed cases. Edit a number row, and edit its case in the same change.
  * The rule checks, the Sheet, and the engine's plurals run on a widget of the tests' own (FIXTURE below), so a
- * reviewer's edit to a real widget's words never breaks them. It writes no file: every broken copy and round trip
- * stays in memory.
+ * reviewer's edit to a real widget's words never breaks them, but for 13. It writes no file: every broken copy and
+ * round trip stays in memory.
  */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), child = require('child_process');
@@ -274,8 +275,7 @@ test('the starter is checked as a widget is: its table, by its file and line', (
 });
 // Widgets in four languages, and those still to come (docs/ROADMAP.md): NOT_YET shrinks each phase, and is empty after
 // Phase 4b. A widget that isn't in it lists all four languages and has a table; one in it lists none.
-const NOT_YET = ['stopwatch', 'task-timer', 'clock', 'name-picker', 'first-then-board', 'zones-check-in',
-  'calculator', 'weather'];
+const NOT_YET = ['task-timer', 'name-picker', 'first-then-board', 'zones-check-in', 'calculator', 'weather'];
 test('every widget lists all four languages and has a words table, but those still to come (NOT_YET), which list none', () => {
   need();
   const box = { self: {} };
@@ -506,7 +506,7 @@ test('pseudo: brackets, no English letters, one Cyrillic letter, {n} kept, as lo
   const w = engine('qps', table);
   yes(w.t('chip.label', { n: 2 }) === label.few.replace('{n}', '2') && w.t('chip.label', { n: 21 }) === label.one.replace('{n}', '21'), 'qps counts by Russian rules');
   eq([w.ui('minus'), w.t('title.done')], [table.window.minus.en, table.board['title.done'].en], 'ui() and board rows stay English');
-  eq(['Start', 'OK ［…］', '［Ŝţàŕţ］', '15', 'a'].map(s => Words.auditText(s).length > 0), [true, true, false, false, false], 'auditText');
+  eq(['Start', 'OK ［…］', '［Ŝţàŕţ］', '15', 'a', '［［5 ţö 7д］ ŕöŵś］', '［ő］ Start'].map(s => Words.auditText(s).length > 0), [true, true, false, false, false, false, true], 'auditText');
 });
 
 // ---- 11. Fonts: the shipped Inter files (tests/woff2.js reads them) against tools/inter-chars.json and the tables.
@@ -569,12 +569,63 @@ test('fonts: the Calculator’s letters', () => {
 });
 
 // ---- 12. The common words.
-test('the common words: b21.start, b21.pause, and b21.reset in all four languages, in any widget', () => {
+test('the common words: b21.start, b21.pause, b21.reset, and b21.now in all four languages, in any widget', () => {
   need();
   const common = Words.COMMON_WORDS.window;
-  for (const k of ['b21.start', 'b21.pause', 'b21.reset']) yes(['en', 'es', 'ru', 'uk'].every(l => typeof common[k][l] === 'string' && common[k][l]), k);
+  for (const k of ['b21.start', 'b21.pause', 'b21.reset', 'b21.now']) yes(!!common[k] && ['en', 'es', 'ru', 'uk'].every(l => typeof common[k][l] === 'string' && common[k][l]), k);
   eq(['en', 'es', 'ru', 'uk'].map(l => engine(l, fixTable()).t('b21.reset')), ['en', 'es', 'ru', 'uk'].map(l => common['b21.reset'][l]), 'found from any widget');
   eq(Words.LANGS, ['en', 'es', 'ru', 'uk'], 'LANGS');
+});
+
+// ---- 13. The Clock's Time in words: its page's builder (the "// #region Time in words" region) with its table, in each
+// language. The cases are typed here on purpose: they are the grammar check. A reviewer's edit to a number row changes
+// its case in the same change.
+const TIME_IN_WORDS = {
+  '0:00': ['midnight', 'medianoche', 'полночь', 'північ'],
+  '12:00': ['noon', 'mediodía', 'полдень', 'полудень'],
+  '1:00': ["one o'clock", 'la una en punto', 'час', 'перша година'],
+  '3:00': ["three o'clock", 'las tres en punto', 'три часа', 'третя година'],
+  '10:00': ["ten o'clock", 'las diez en punto', 'десять часов', 'десята година'],
+  '23:00': ["eleven o'clock", 'las once en punto', 'одиннадцать часов', 'одинадцята година'],
+  '1:01': ['one minute past one', 'la una y un minuto', 'одна минута второго', 'одна хвилина на другу'],
+  '5:02': ['two minutes past five', 'las cinco y dos minutos', 'две минуты шестого', 'дві хвилини на шосту'],
+  '5:05': ['five past five', 'las cinco y cinco', 'пять минут шестого', 'п’ять хвилин на шосту'],
+  '5:17': ['seventeen minutes past five', 'las cinco y diecisiete minutos', 'семнадцать минут шестого', 'сімнадцять хвилин на шосту'],
+  '5:21': ['twenty-one minutes past five', 'las cinco y veintiún minutos', 'двадцать одна минута шестого', 'двадцять одна хвилина на шосту'],
+  '5:34': ['twenty-six minutes to six', 'veintiséis minutos para las seis', 'без двадцати шести минут шесть', 'за двадцять шість хвилин шоста'],
+  '5:35': ['twenty-five to six', 'veinticinco para las seis', 'без двадцати пяти шесть', 'за двадцять п’ять хвилин шоста'],
+  '5:39': ['twenty-one minutes to six', 'veintiún minutos para las seis', 'без двадцати одной минуты шесть', 'за двадцять одну хвилину шоста'],
+  '5:58': ['two minutes to six', 'dos minutos para las seis', 'без двух минут шесть', 'за дві хвилини шоста'],
+  '9:45': ['quarter to ten', 'cuarto para las diez', 'без четверти десять', 'за чверть десята'],
+  '10:15': ['quarter past ten', 'las diez y cuarto', 'четверть одиннадцатого', 'чверть на одинадцяту'],
+  '10:30': ['half past ten', 'las diez y media', 'половина одиннадцатого', 'пів на одинадцяту'],
+  '12:15': ['quarter past twelve', 'las doce y cuarto', 'четверть первого', 'чверть на першу'],
+  '0:30': ['half past twelve', 'las doce y media', 'половина первого', 'пів на першу'],
+  '12:45': ['quarter to one', 'cuarto para la una', 'без четверти час', 'за чверть перша'],
+  '12:59': ['one minute to one', 'un minuto para la una', 'без одной минуты час', 'за одну хвилину перша'],
+  '23:55': ['five to twelve', 'cinco para las doce', 'без пяти двенадцать', 'за п’ять хвилин дванадцята'],
+  '11:40': ['twenty to twelve', 'veinte para las doce', 'без двадцати двенадцать', 'за двадцять хвилин дванадцята']
+};
+test('Time in words: the Clock’s builder in four languages, case by case, and every minute of the day', () => {
+  need();
+  const page = read('widgets/clock/index.html'), a = page.indexOf('// #region Time in words'), b = page.indexOf('// #endregion Time in words', a);
+  yes(a >= 0 && b > a, 'widgets/clock/index.html: the "Time in words" region is missing');
+  const inWords = vm.compileFunction(page.slice(a, b) + '\nreturn inWords;', [], { filename: 'clock#time-in-words' })();
+  const table = W.parse('widgets/clock/words.js', read('widgets/clock/words.js')), LANGS = ['en', 'es', 'ru', 'uk'];
+  const off = [];
+  LANGS.forEach((lang, i) => {
+    const w = engine(lang, table), say = (hh, mm) => inWords(hh, mm, w.t);
+    for (const [at, want] of Object.entries(TIME_IN_WORDS)) {
+      const [hh, mm] = at.split(':').map(Number), got = say(hh, mm);
+      if (got !== want[i]) off.push(`${lang} ${at}: “${got}”, want “${want[i]}”`);
+    }
+    for (let t = 0; t < 1440; t++) {
+      const got = say(Math.floor(t / 60), t % 60);
+      if (/[{}]/.test(got)) off.push(`${lang} ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}: “${got}”`);
+    }
+    if (w.said.length) off.push(`${lang}: ${w.said.slice(0, 3).map(s => s.join(' ')).join(' | ')}`);
+  });
+  eq(off.slice(0, 12), [], 'Time in words');
 });
 
 // ---- Results ----------------------------------------------------------------------------------------------------------

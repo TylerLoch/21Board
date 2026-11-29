@@ -105,23 +105,43 @@ add(C, 'week', 'semana', 'неделя', 'тиждень', ['HB-ES p4', 'HB-RU p
 add(C, 'today', 'hoy', 'сегодня', 'сьогодні', ['NL-2023-10-ES p4', 'NL-2023-10-RU p4', 'NL-2023-10-UK p4'], '')
 add(C, 'tomorrow', 'mañana', 'завтра', 'завтра', [], 'es "mañana" also means "morning".')
 add(C, 'yesterday', 'ayer', 'вчера', 'учора', [], 'uk "учора" and "вчора" are both standard; use "Учора" at the start of a label.')
-add(C, 'now', 'ahora', 'сейчас', 'зараз', [], 'Weather "Now" column. uk "зараз", never "сейчас".')
+add(C, 'now', 'ahora', 'сейчас', 'зараз', [], 'Clock "Now" button and Weather "Now" column. uk "зараз", never "сейчас".')
 add(C, 'morning', 'mañana; por la mañana', 'утро; утром', 'ранок; вранці', ['CAL-ES p2', 'CAL-UK p2'],
     'Greeting: "Buenos días", "Доброе утро", "Доброго ранку". CAL-ES p2 "Clases solo por la Mañana". CAL-UK p2 writes "до обіду" (before lunch) for AM.')
 add(C, 'afternoon', 'tarde; por la tarde', 'день; после обеда', 'день; після обіду', ['CAL-UK p2'],
     'Greeting: "Buenas tardes", "Добрый день", "Добрий день". CAL-UK p2 "(після обіду)" for PM. CAL-RU p2 leaves "AM" and "PM" in English.')
-add(C, 'a.m. / p.m.', 'a. m.; p. m.', 'AM; PM', 'AM; PM', ['CAL-ES p1', 'NL-2023-10-ES p6', 'CAL-RU p1', 'CAL-UK p1'],
-    'Mexico uses the 12-hour clock with "a. m./p. m." (NL: "9:30 a. m. a 2:45 p. m."; CAL-ES p1 leaves "9 a.m. to 3:30 p.m." in English). ru/uk have no AM/PM; their calendars use 24-hour time ("c 0900 до 1530", "9:00 – 15:30"). Open question for the Clock. An American classroom suggests a 12-hour face in every language, with "AM/PM" kept in Latin letters for ru/uk as CAL-RU p2 does.')
+add(C, 'a.m. / p.m.', 'a.m.; p.m.', 'ночи; утра; дня; вечера', 'ночі; ранку; дня; вечора', ['CAL-ES p1', 'NL-2023-10-ES p6', 'CAL-RU p2'],
+    'Spanish as Intl es-US and es-MX write it ("2:50 p.m.") and as CAL-ES p1 prints it ("9 a.m. to 3:30 p.m."). With no space it never breaks across a line on the Clock\'s Teaching face. RAE and NL-2023-10-ES p6 space it, a. m. Russian and Ukrainian say the part of the day after a 12-hour time: ночи and ночі 0:00-3:59, утра and ранку 4:00-11:59, дня 12:00-17:59, вечера and вечора 18:00-23:59 ("2:50 дня", "9:05 ранку"). Only the Clock\'s LCD and LED lights keep AM and PM, in Latin letters, as CAL-RU p2 prints them.')
 add(C, 'hour / hours', 'hora; horas', 'час; часа; часов', 'година; години; годин', ['HB-ES p15', 'HB-RU p9', 'NL-2023-11-UK p6'],
     'ru/uk need four plural forms: one (1, 21), few (2-4), many (5-20, 0), other (1.5): ru час/часа/часов/часа, uk година/години/годин/години. Short: "h", "ч", "год". uk "час" means time and "годинник" means clock.')
 add(C, 'minute / minutes', 'minuto; minutos', 'минута; минуты; минут', 'хвилина; хвилини; хвилин', ['NL-2024-02-ES p4', 'NL-2024-02-RU p4', 'NL-2024-02-UK p4'],
     'After "for" ru/uk take the accusative: "1 минуту", "1 хвилину" ("Sit quietly for 2 minutes": "Siéntate en silencio 2 minutos", "Посиди тихо 2 минуты", "Посидь тихо 2 хвилини"). Other (1.5): "минуты", "хвилини". Short: "min", "мин", "хв" (uk is not "мин").')
 add(C, 'second / seconds', 'segundo; segundos', 'секунда; секунды; секунд', 'секунда; секунди; секунд', [],
-    'Short: "s", "с", "с". Same four plural slots as minute.')
+    'Short: "s", "с", "с". Same four plural slots as minute. With hundredths, such as 3.45 or 1.00: segundos, секунды, секунди (the decimal form).')
 add(C, 'timer', 'temporizador', 'таймер', 'таймер', [],
     'Apple es-MX Clock says "Temporizador". "Cronómetro" is the stopwatch.')
 add(C, 'stopwatch', 'cronómetro', 'секундомер', 'секундомір', [], 'uk "секундомір", not "секундомер".')
 add(C, 'clock', 'reloj', 'часы', 'годинник', [], 'ru "часы" is plural only. uk "годинник" (not "часи").')
+add(C, 'time on a clock; how long', 'la hora; el tiempo', 'время', 'час', [],
+    '"Show the time": "Mostrar la hora", "Показать время", "Показати час". "Choose the time": "Elige la hora". How long is el tiempo: Stopwatch "Tiempo oculto". Russian and Ukrainian use one word for both.')
+add(C, 'hide (the time)', 'ocultar', 'скрыть', 'сховати', [],
+    'Clock Quiz "Hide the time": "Ocultar la hora", "Скрыть время", "Сховати час". Stopwatch "Time hidden": "Tiempo oculto", "Время скрыто", "Час сховано". One verb for hide in every widget.')
+add(C, 'noon; midnight', 'mediodía; medianoche', 'полдень; полночь', 'полудень; північ', [],
+    'Clock\'s Time in words, lowercase. uk північ also means north.')
+add(C, 'o\'clock', 'en punto', 'час; часа; часов', 'година', [],
+    '"las diez en punto", "la una en punto". Hours take the article: la una, las dos. ru 1:00 is "час", also in "без пяти час"; два, три, четыре часа; пять to одиннадцать часов. uk uses the feminine order word: "перша година", "десята година".')
+add(C, 'quarter past; half past; quarter to', 'y cuarto; y media; cuarto para', 'четверть; половина; без четверти', 'чверть на; пів на; за чверть', [],
+    'Mexico says "cuarto para las once", not Spain\'s "las once menos cuarto". After the hour, ru and uk name the hour under way: 10:15 "четверть одиннадцатого", "чверть на одинадцяту"; 10:30 "половина одиннадцатого", "пів на одинадцяту"; 12:30 "половина первого". Before it: 9:45 "без четверти десять"; 10:45 "за чверть одинадцята".')
+add(C, 'minutes past; minutes to', 'y … minutos; … minutos para', '… минут шестого; без … минут шесть', '… хвилин на шосту; за … хвилин шоста', [],
+    'Clock\'s Time in words. 5:17 "las cinco y diecisiete minutos", "семнадцать минут шестого", "сімнадцять хвилин на шосту". 5:34 "veintiséis minutos para las seis", "без двадцати шести минут шесть", "за двадцять шість хвилин шоста". 5:40 "veinte para las seis". ru takes the genitive after без: без одной минуты, без двух минут. uk takes the accusative after за: за одну хвилину.')
+add(C, 'clock hand', 'manecilla', 'стрелка', 'стрілка', [],
+    '"Arrastra una manecilla". ru and uk also mean an arrow, so next to arrow keys say "стрелку часов", "стрілку годинника".')
+add(C, 'arrow keys', 'teclas de flecha', 'клавиши со стрелками', 'клавіші зі стрілками', [],
+    'Clock "Drag a hand or use the arrow keys".')
+add(C, 'hours up; hours down; minutes up; minutes down', 'Adelantar la hora; Atrasar la hora; Adelantar los minutos; Atrasar los minutos', 'Час вперёд; Час назад; Минуты вперёд; Минуты назад', 'Година вперед; Година назад; Хвилини вперед; Хвилини назад', [],
+    'The Clock\'s set-time arrows. es Adelantar and Atrasar, as for setting a clock. ru singular Час, since "Часы" reads as the clock.')
+add(C, 'Set (badge while choosing a time)', 'Ajuste', 'Выбор', 'Вибір', [],
+    'The Clock\'s badge while the teacher picks a time. es is the word clocks and appliances print for set mode. 8 letters at most.')
 add(C, 'calendar', 'calendario', 'календарь', 'календар', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], '')
 add(C, 'start (button)', 'Iniciar', 'Старт', 'Старт', [],
     'Plain "begin": "Empezar", "Начать", "Почати". Buttons: Spanish infinitive; ru/uk a noun or infinitive, as phone clock apps do.')
@@ -156,7 +176,17 @@ add(C, 'ready', 'listo; lista', 'готов; готова', 'готовий; г�
 add(C, 'time\'s up', '¡Se acabó el tiempo!', 'Время вышло!', 'Час сплив!', [],
     'uk "Час сплив" is the native idiom; "Час вийшов" copies Russian.')
 add(C, 'almost done (time nearly up)', 'Queda poco tiempo', 'Осталось немного', 'Залишилося трохи', [], 'Timer warning: the time, not a task, is nearly up. Title bar stays English (Q1).')
-add(C, 'lap', 'vuelta', 'круг', 'коло', [], '"Lap 3": "Vuelta 3", "Круг 3", "Коло 3". "Fastest lap": "Vuelta más rápida", "Самый быстрый круг", "Найшвидше коло".')
+add(C, 'lap', 'vuelta', 'круг', 'коло', [], '"Lap 3": "Vuelta 3", "Круг 3", "Коло 3". "Fastest lap": "Vuelta rápida", "Лучший круг", "Найшвидше коло", the racing terms. Short tags: "Rápida", "Лучший", "Найшвидше". "Vuelta más rápida" (17) and "Самый быстрый круг" (18) are longer than the Lap list\'s tag allows (14), and the window would grow.')
+add(C, 'run (one try at the record)', 'intento', 'попытка', 'спроба', [],
+    'Stopwatch "Next run", "This run", "New run": "Próximo intento", "Este intento", "Nuevo intento"; "Следующая попытка", "Эта попытка станет рекордом", "Новая попытка"; "Наступна спроба", "Ця спроба", "Нова спроба". A try at the class\'s record, for any routine. Not a lap (vuelta, круг, коло) or a race (carrera, забег).')
+add(C, 'faster; slower; longer (than the record)', 'más rápido; más lento; más', 'быстрее; медленнее; дольше', 'швидше; повільніше; довше', [],
+    '"1.25 segundos más rápido". By how much, ru and uk take на and the accusative: на 1 секунду, на 2 секунды, на 5 секунд; на 1 секунду, на 2 секунди, на 5 секунд. With hundredths: на 1.25 секунды, на 1.25 секунди.')
+add(C, 'fell short (of the record)', 'menos', 'не хватило', 'не вистачило', [],
+    '"22 seconds short": "22 segundos menos", "не хватило 22 секунд", "не вистачило 22 секунд". ru and uk take the genitive: не хватило 1 секунды, 2 секунд, 21 секунды; не вистачило 1 секунди, 2 секунд, 22 секунд.')
+add(C, 'a fraction of a second (under 1 second)', 'menos de 1 segundo', 'доля секунды', 'частка секунди', [],
+    '"Under 1 second faster": "menos de 1 segundo más rápido", "на долю секунды быстрее", "на частку секунди швидше". Short: "faltó menos de 1 segundo", "не хватило доли секунды", "не вистачило частки секунди". Never uk доля, which means fate.')
+add(C, 'let go (of a button)', 'suelta', 'отпусти; отпустишь', 'відпусти; відпустиш', [],
+    '"Let go to stop": "Suelta para detener", "Отпустишь — и стоп", "Стоп, коли відпустиш". Speaks to the one holding it (tú, ты, ти).')
 add(C, 'record; best time', 'récord; mejor tiempo', 'рекорд; лучшее время', 'рекорд; найкращий час', [],
     '"New record": "¡Nuevo récord!", "Новый рекорд!", "Новий рекорд!". uk "найкращий", not "лучший".')
 add(C, 'total (time)', 'total', 'всего', 'усього', ['ADM3-ES p3'],
@@ -353,7 +383,7 @@ add(C, 'stop / slow / go', 'Alto / Despacio / Siga', 'Стоп / Медленн�
 
 C = 'Pictures and files'
 add(C, 'show (button or heading)', 'Mostrar', 'Показать', 'Показати', [],
-    'The heading of an empty Picture or Video Player window names what to do, like a button: "Mostrar una imagen", "Показать картинку", "Показати картинку"; "Mostrar un video", "Показать видео", "Показати відео". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases.')
+    'The heading of an empty Picture or Video Player window names what to do, like a button: "Mostrar una imagen", "Показать картинку", "Показати картинку"; "Mostrar un video", "Показать видео", "Показати відео". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock Quiz: "Mostrar la hora", "Показать время", "Показати час".')
 add(C, 'picture', 'imagen', 'картинка', 'картинка', [],
     'The everyday word a child reads aloud, as in picture-in-picture: "Imagen dentro de imagen", "Картинка в картинке", "Картинка в картинці". ru "изображение" and uk "зображення" are correct but formal. A pasted picture\'s screen reader name: "Imagen", "Картинка", "Картинка". "That picture is too large": "Esa imagen es demasiado grande", "Эта картинка слишком большая", "Ця картинка завелика".')
 add(C, 'photo', 'foto', 'фото', 'фото', [],

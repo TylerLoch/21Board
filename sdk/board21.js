@@ -33,7 +33,7 @@
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
 
-  var SDK_VERSION = '1.7.1';
+  var SDK_VERSION = '1.7.2';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -197,7 +197,12 @@
         en: 'Today',
         es: 'Hoy',
         ru: 'Сегодня',
-        uk: 'Сьогодні' }
+        uk: 'Сьогодні' },
+      'b21.now': { note: 'The time it is right now. The Clock’s button that goes back to the real time.',
+        en: 'Now',
+        es: 'Ahora',
+        ru: 'Сейчас',
+        uk: 'Зараз' }
     }
   };
   // #endregion Common words
@@ -278,7 +283,9 @@
   }
   // The Latin words of two or more letters outside ［ ］: English the pseudo language left.
   function auditText(text) {
-    return String(text == null ? '' : text).replace(/［[^］]*(］|$)/g, ' ').match(/[A-Za-zÀ-ɏ]{2,}/g) || [];
+    var s = String(text == null ? '' : text), was;
+    do { was = s; s = s.replace(/［[^［］]*］/g, ' '); } while (s !== was);   // (innermost first: a row's words can hold another's)
+    return s.replace(/［[^］]*$/, ' ').match(/[A-Za-zÀ-ɏ]{2,}/g) || [];
   }
 
   // ---- Numbers and dates. Numbers always in English form; dates in the window's locale.
@@ -449,7 +456,13 @@
   }
   // For the pseudo language's check (tests): the English a page still shows, and what doesn't fit its box or the window.
   // It skips <title>, scripts, styles, inputs, text boxes, translate="no" below <html>, hidden elements, and the SDK's own
-  // standalone menu and note (data-b21-chrome).
+  // standalone menu and note (data-b21-chrome). A box is cut only where a word is, so it skips:
+  //   1. a word's own pseudo words inside another's (［…］ in ［…］), stripped innermost first;
+  //   2. an element with no letter in its own text and no data-t: digits and dials read the same in every language;
+  //   3. an element clipped to nothing (clip-path inset(50%), or 1 px or less both ways): screen reader text and live regions;
+  //   4. "taller than its box" where the box is trimmed to its letters on purpose (text-box-trim);
+  //   5. "wider" and "taller" on a box that scrolls, and "outside the window" inside one;
+  //   6. "taller than its box" where the box doesn't clip and its letters reach past it by under half their size.
   function audit() {
     var missed = [], cut = [], W = window.innerWidth, H = window.innerHeight, ATTRS = ['aria-label', 'title', 'placeholder', 'alt'];
     var name = function (el, text) { return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (text ? ' "' + text.slice(0, 40) + '"' : ''); };
@@ -464,11 +477,14 @@
       if (cs.visibility !== 'hidden' && el.getClientRects().length) {
         if (own && Words.auditText(own).length) missed.push(own);
         ATTRS.forEach(function (a) { var v = el.getAttribute(a); if (v && Words.auditText(v).length) missed.push(a + ': ' + v); });
-        if (own || DATA_T.some(function (d) { return el.hasAttribute(d[0]); })) {
-          var r = el.getBoundingClientRect(), why = [];
-          if (el.scrollWidth > el.clientWidth + 1) why.push('wider than its box');
-          if (el.scrollHeight > el.clientHeight + 1) why.push('taller than its box');
-          if (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5) why.push('outside the window');
+        var r = el.getBoundingClientRect();
+        if ((/\p{L}/u.test(own) || DATA_T.some(function (d) { return el.hasAttribute(d[0]); })) && !/inset\(50%/.test(cs.clipPath) && !(r.width <= 1 && r.height <= 1)) {
+          var why = [], scrolls = /auto|scroll/.test(cs.overflowX + ' ' + cs.overflowY), inScroll = false;
+          for (var up = el.parentElement; up && !inScroll; up = up.parentElement) { var us = getComputedStyle(up); inScroll = /auto|scroll/.test(us.overflowX + ' ' + us.overflowY); }
+          var trimmed = !!cs.textBoxTrim && cs.textBoxTrim !== 'none', spills = el.scrollHeight - el.clientHeight;
+          if (!scrolls && el.scrollWidth > el.clientWidth + 1) why.push('wider than its box');
+          if (!scrolls && !trimmed && spills > 1 && !(cs.overflowY === 'visible' && spills < parseFloat(cs.fontSize) / 2)) why.push('taller than its box');
+          if (!inScroll && (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5)) why.push('outside the window');
           if (why.length) cut.push(name(el, own) + ': ' + why.join(', '));
         }
       }

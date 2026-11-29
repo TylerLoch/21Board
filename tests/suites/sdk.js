@@ -195,6 +195,22 @@ module.exports = T => {
     const ql = await own('widgets/traffic-light/index.html#b21-bare&b21-lang=qps', 170, 380);
     await audit(ql, 'the Traffic Light at 170 × 380');
     await ql.close();
+    // The audit still finds words cut off, and only those: not a screen reader's text clipped to nothing, a box trimmed to
+    // its capitals, letters that reach past a tight line, digits, or a list that scrolls.
+    await ctx.route(BASE + '__test/audit.html', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="../sdk/board21.js"></script></head>
+<body style="margin:0;font:16px sans-serif">
+<button id="wide" style="width:40px;overflow:hidden;white-space:nowrap">Start the timer now</button>
+<div id="tall" style="width:60px;height:20px;line-height:20px">Start the timer now</div>
+<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap">Stopped at 1 minute</span>
+<span style="display:inline-block;text-box:trim-both cap alphabetic">Lap</span>
+<span style="display:inline-block;font-size:40px;line-height:1">вечера</span>
+<div style="width:20px;overflow:hidden">12:00:00</div>
+<ol style="position:fixed;left:0;right:0;bottom:0;height:40px;overflow:auto;margin:0">${Array.from({ length: 9 }, (_, i) => `<li>Row ${i + 1}</li>`).join('')}</ol>
+</body></html>` }));
+    const ap = await own('__test/audit.html#b21-bare', 400, 300);
+    const cut = await ap.evaluate(() => Board21.__audit().cut);
+    ok(JSON.stringify(cut.map(c => c.split(' ')[0]).sort()) === '["button#wide","div#tall"]', `the audit names the two words really cut off, and nothing else (${JSON.stringify(cut)})`);
+    await ap.close(); await ctx.unroute(BASE + '__test/audit.html');
 
     // ---- phone width: no horizontal overflow of the panel
     const ph = await browser.newContext({ viewport: { width: 375, height: 700 }, hasTouch: true });

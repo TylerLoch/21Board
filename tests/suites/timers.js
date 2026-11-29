@@ -2,7 +2,7 @@
 'use strict';
 module.exports = T => {
   const {
-    fs, path, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, BASE
+    fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage, wordsOf, BASE
   } = T;
   return [
   ['Timer sounds', async (browser) => {
@@ -766,13 +766,16 @@ module.exports = T => {
     // ---- 1. The buttons: the time is taken when the finger lands, and every tap acts at once.
     await part('Buttons', async () => {
       const { ctx, p, ik } = await board();
-      const reg = await p.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'stopwatch'); return a && { name: a.name, version: a.version, description: a.description, files: a.files, clash: a.clash, win: a.win, color: a.color, icon: a.icon }; });
+      const reg = await p.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'stopwatch'); return a && { name: a.name, version: a.version, description: a.description, files: a.files, languages: a.languages, clash: a.clash, win: a.win, color: a.color, icon: a.icon }; });
       const others = await p.evaluate(() => window.__board21.catalog().filter(w => w.id !== 'stopwatch').map(w => String(w.color || '').toLowerCase()));
       const order = await p.evaluate(() => window.BOARD21_WIDGETS.map(w => w.id));
-      ok(!!reg && reg.name === 'Stopwatch' && reg.version === '1.0.0' && reg.description === 'Count up with laps and a class record.' && reg.files.join() === 'widgets/stopwatch/index.html' &&
+      ok(!!reg && reg.name === 'Stopwatch' && reg.version === '1.0.0' && reg.description === 'Count up with laps and a class record.' && reg.files.join() === 'widgets/stopwatch/index.html,widgets/stopwatch/words.js' &&
         reg.clash === 'later' && reg.win.width === 600 && reg.win.height === 380 && reg.win.minWidth === 280 && reg.win.minHeight === 200 && reg.win.dragFromContent !== false &&
         /^<svg viewBox="0 0 24 24">/.test(reg.icon) && !others.includes(reg.color.toLowerCase()) && contrast('rgb(255, 255, 255)', rgbOf(reg.color)) >= 4.5 && order.indexOf('stopwatch') === order.indexOf('timer') + 1,
         `the registry: Stopwatch after the Timer, 600 × 380, at least 280 × 200, clash 'later', a tile color of its own (${JSON.stringify(reg && { win: reg.win, color: reg.color })})`);
+      const mf = /<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(fs.readFileSync(path.join(ROOT, 'widgets/stopwatch/index.html'), 'utf8')), manifest = mf ? JSON.parse(mf[1]) : {};
+      ok(!!reg && JSON.stringify(manifest.languages) === JSON.stringify(reg.languages) && JSON.stringify(reg.languages) === '["en","es","ru","uk"]',
+        `the Stopwatch's manifest lists English, Spanish, Russian, and Ukrainian, as its registry entry does (${JSON.stringify(manifest.languages)}; ${JSON.stringify(reg && reg.languages)})`);
       await size(p, ik, 600, 380); await spy(p, ik);
       let L = await look(p, ik);
       ok(L.on === 'start' && L.main === 'Start' && L.time === '0:00.00' && L.title === '', `idle: Start and 0:00.00 (${JSON.stringify(L)})`);
@@ -1287,6 +1290,12 @@ module.exports = T => {
       await p.keyboard.up('l'); await p.waitForTimeout(300);
       const laps = (await saved(p, ik)).laps.length;
       ok(laps === 1, `L held with key repeat is one lap (${laps} laps)`);
+      // The L key on a Russian or Ukrainian keyboard types д, and still laps.
+      await F(p, ik, () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'д', code: 'KeyL', bubbles: true })));
+      await F(p, ik, () => document.dispatchEvent(new KeyboardEvent('keyup', { key: 'д', code: 'KeyL', bubbles: true })));
+      await p.waitForTimeout(300);
+      const laps2 = (await saved(p, ik)).laps.length;
+      ok(laps2 === 2, `L on a Russian or Ukrainian keyboard laps too (${laps2} laps)`);
       // After typing in a Note, a click on Start gives the Stopwatch the keys, so Space stops the run.
       const nk = await addNote(p, 'abc'), note = p.frameLocator(`.win[data-ikey="${nk}"] iframe`).locator('#t');
       await p.evaluate(nk => window.__board21.setRect(nk, { x: 700, y: 40, w: 400, h: 300 }), nk); await p.waitForTimeout(600);
@@ -1365,6 +1374,80 @@ module.exports = T => {
       ok((cue ? cue.px >= 13.95 && !near(cue, after[0]) && !near(cue, after[1]) : L.title === 'Let go to stop') && same(before[0], after[0]) && same(before[1], after[1]) && (await look(T.p, T.ik)).title === 'Stopped',
         `Chromebook, 280 × 200: “Let go to stop” covers nothing, or the window's title says it, and the time and buttons stay put (${cue ? 'in the window' : 'title: ' + L.title})`);
       await T.ctx.close();
+    });
+
+    // ---- 14. In Русский, at a fixed time: what a screen reader hears, the record's line, and the buttons' words. Then the
+    // record's line where it gets smaller, in Русский and Українська. Every word from the table.
+    await part('Russian', async () => {
+      const { ctx, p, ik } = await board();
+      const T0 = Date.parse('2026-11-20T22:36:00-06:00');
+      await p.clock.setFixedTime(T0);
+      await size(p, ik, 600, 380);
+      ok(await setLanguage(p, ik, 'ru') && p.frames().some(f => f.name() === 'b21-board:stopwatch:1;ru'), 'the Stopwatch switches to Русский from its menu');
+      const R = wordsOf('stopwatch', 'ru');
+      await set(p, ik, { banked: 0, startedAt: T0 - 61250, laps: [], records: { short: 42100, long: null }, race: 'short' }, C({ record: true }));
+      const tapStop = async () => { await p.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('#stop').click(); return settled(p, ik, d => d.startedAt == null); };
+      // The record's line: its words, and any whose letters a box cuts off, at the line's ends or the tails of р and у
+      // below it. (Each part's box ends at its baseline: its letters reach down by their descent.)
+      const rec = () => F(p, ik, () => {
+        const r = document.getElementById('rec'), c = document.createElement('canvas').getContext('2d');
+        const kids = [...r.children].filter(e => e.tagName !== 'svg' && getComputedStyle(e).display !== 'none');
+        const cut = e => {
+          const b = e.getBoundingClientRect(), cs = getComputedStyle(e);
+          c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          const m = c.measureText(e.textContent), top = b.bottom - m.actualBoundingBoxAscent, bottom = b.bottom + m.actualBoundingBoxDescent;
+          for (let a = r; a; a = a.parentElement) {
+            const s = getComputedStyle(a), x = a.getBoundingClientRect();
+            if ((s.overflowX !== 'visible' && (b.left < x.left - 0.5 || b.right > x.right + 0.5)) || (s.overflowY !== 'visible' && (top < x.top - 0.5 || bottom > x.bottom + 0.5))) return true;
+          }
+          return false;
+        };
+        return { words: kids.map(e => e.textContent), cut: kids.filter(cut).map(e => e.textContent), px: parseFloat(getComputedStyle(r).fontSize), size: innerWidth + ' × ' + innerHeight };
+      });
+      const shown = () => F(p, ik, () => ({ said: document.getElementById('announce').textContent, start: document.getElementById('startLbl').textContent,
+        name: document.getElementById('start').getAttribute('aria-label'), px: [...document.querySelectorAll('.btn.on .bl')].map(e => parseFloat(getComputedStyle(e).fontSize)) }));
+      await tapStop();
+      await eventually(() => F(p, ik, () => document.getElementById('announce').textContent !== ''), 3000);   // (it speaks 60 ms after the tap)
+      const a = await shown();
+      let r = await rec();
+      const said = R.t('say.stopped', { time: R.t('unit.minute', { n: 1 }) + ' ' + R.t('unit.secondDec', { n: '1.25' }) });
+      ok(a.said === said, `stopped at 1:01.25, a screen reader hears “${said}” (“${a.said}”)`);
+      ok(JSON.stringify(r.words) === JSON.stringify([R.t('rec.record'), '0:42.10', R.t('diff.slower.dec', { n: '19.15' })]) && !r.cut.length,
+        `600 × 380: the record's line keeps how close the run came, every letter whole (${JSON.stringify(r)})`);
+      ok(a.start === R.t('b21.start') && a.name === R.t('start.new') && a.px.length === 2 && a.px.every(x => x >= 15.9),
+        `600 × 380: ${R.t('b21.start')}, named “${R.t('start.new')}”, and every button word 16 px or more (${JSON.stringify(a)})`);
+      // Where the line gets smaller, it fits its window: a run short of the longest time at 320 × 230, and a Ukrainian
+      // run that missed at 600 × 380, where letters snap to whole pixels.
+      const fits = (r, want) => r.words.length >= 2 && r.words.every((w, i) => w === want[i]) && r.words.length <= want.length && !r.cut.length;
+      await set(p, ik, { banked: 20100, startedAt: null, laps: [], records: { short: null, long: 42100 }, race: 'long' }, C({ record: true, goal: 'long' }));
+      await size(p, ik, 320, 230);
+      r = await rec();
+      const short = [R.t('rec.record'), '0:42.10', R.t('diff.short.dec', { n: '22.00' })];
+      ok(fits(r, short), `${r.size}: “${short.join(' ')}”, or the record alone, every letter whole (${JSON.stringify(r)})`);
+      await size(p, ik, 600, 380);
+      await setLanguage(p, ik, 'uk');
+      const U = wordsOf('stopwatch', 'uk');
+      await set(p, ik, { banked: 61250, startedAt: null, laps: [], records: { short: 42100, long: null }, race: 'short' }, C({ record: true }));
+      r = await rec();
+      const missed = [U.t('rec.record'), '0:42.10', U.t('diff.slower.dec', { n: '19.15' })];
+      ok(fits(r, missed), `Українська, ${r.size}: “${missed.join(' ')}”, or the record alone, every letter whole (${JSON.stringify(r)})`);
+      await ctx.close();
+      // On a Chromebook, the smallest Russian window grows until its button words are as big as English's in the smallest
+      // window. English keeps 280 × 200, and a window already bigger keeps its size.
+      const B = await board({}, true);
+      const px = () => F(B.p, B.ik, () => ({ px: Math.min(...[...document.querySelectorAll('.btn.on .bl')].map(e => parseFloat(getComputedStyle(e).fontSize) * Board21.context.window.zoom)), inner: [innerWidth, innerHeight] }));
+      await size(B.p, B.ik, 280, 200);
+      const en = await px();
+      ok(en.inner.join() === '280,200', `Chromebook, English: the smallest window is 280 × 200 (${en.inner.join(' × ')}, its words ${en.px.toFixed(1)} px on the screen)`);
+      await setLanguage(B.p, B.ik, 'ru'); await B.p.waitForTimeout(600);
+      await size(B.p, B.ik, 280, 200);
+      const ru = await px(), rect = await rectOf(B.p, B.ik);
+      ok(ru.inner[0] > 280 && ru.inner[1] > 200 && ru.px >= en.px - 0.05 && JSON.parse(rect).w === 280,
+        `Chromebook, Русский at 280 × 200: the window grows to ${ru.inner.join(' × ')}, so its button words are ${ru.px.toFixed(1)} px on the screen, as English's ${en.px.toFixed(1)}, and its saved size stays (${rect})`);
+      await size(B.p, B.ik, 600, 380);
+      const usual = await px();
+      ok(usual.inner.join() === '600,380' && usual.px >= en.px, `Chromebook, Русский at 600 × 380: the window keeps its size (${usual.inner.join(' × ')}, its words ${usual.px.toFixed(1)} px)`);
+      await B.ctx.close();
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],

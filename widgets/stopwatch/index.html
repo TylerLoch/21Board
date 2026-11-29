@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <script src="../../sdk/board21.js"></script>
-<script type="application/json" id="board21-widget">{"id":"stopwatch","name":"Stopwatch","version":"1.0.0","description":"Count up with laps and a class record.","color":"#57534e","window":{"width":600,"height":380,"minWidth":280,"minHeight":200}}</script>
+<script src="words.js"></script>
+<script type="application/json" id="board21-widget">{"id":"stopwatch","name":"Stopwatch","version":"1.0.0","description":"Count up with laps and a class record.","color":"#57534e","window":{"width":600,"height":380,"minWidth":280,"minHeight":200},"languages":["en","es","ru","uk"]}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stopwatch</title>
 <style>
@@ -110,9 +111,10 @@
   .face.cueing .note, .face.cueing .rec { visibility: hidden; }
 
   /* Beat the record: a line above the time, and a track under it with the record's mark. The mark is one color
-     wherever it shows: the line's flag, the pole, and the pennant. */
+     wherever it shows: the line's flag, the pole, and the pennant. The line is as tall as its capitals, so the tails
+     of g, р, and у reach into the gap under it. */
   .rec {
-    display: flex; align-items: center; justify-content: center; gap: .34em; white-space: nowrap; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; gap: .34em; white-space: nowrap; overflow-x: clip; overflow-y: visible;
     line-height: 1; font-weight: 500; color: var(--b21-muted); font-variant-numeric: tabular-nums;
   }
   .rec > span, .rec > b { text-box: trim-both cap alphabetic; }
@@ -261,17 +263,17 @@
   </div>
   <div class="track box none" id="track" aria-hidden="true"><div class="rail"></div><div class="gain"></div><div class="fill"></div><div class="was"></div><div class="pole"></div></div>
   <p class="note box" id="note"><svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 4M6.6 6.6C3.7 8.5 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span
-    class="lbl" id="noteLbl"></span><span class="val" id="noteVal"></span><span class="lbl lbl2" id="noteLbl2">Total</span><span class="val val2" id="noteVal2"></span></p>
-  <p class="cue box" id="cue" aria-hidden="true">Let go to stop</p>
+    class="lbl" id="noteLbl"></span><span class="val" id="noteVal"></span><span class="lbl lbl2" id="noteLbl2" data-t="total">Total</span><span class="val val2" id="noteVal2"></span></p>
+  <p class="cue box" id="cue" aria-hidden="true" data-t="cue">Let go to stop</p>
   <div class="controls box" id="controls">
-    <button class="btn" id="lap" type="button" data-at="left" data-b21-nodrag><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.6" r="7.4"/><path d="M12 13.6V10"/><path d="M9.6 2.4h4.8"/><path d="M12 2.6v3.4"/></svg><span class="bl">Lap</span></button>
-    <button class="btn" id="reset" type="button" data-at="left"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 12.8a7.1 7.1 0 1 0 2.2-5.8"/><path d="M4.6 3.6v4.5h4.5"/></svg><span class="bl">Reset</span></button>
-    <button class="btn" id="undo" type="button" data-at="left" aria-label="Undo reset"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.8 13.4L4.4 9l4.4-4.4"/><path d="M4.6 9h9.9a5.1 5.1 0 0 1 0 10.2H10.8"/></svg><span class="bl">Undo</span></button>
-    <button class="btn" id="start" type="button" data-at="full" data-b21-nodrag><svg class="ico solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.6 5.1v13.8a1.2 1.2 0 0 0 1.8 1l10.6-6.9a1.2 1.2 0 0 0 0-2L9.4 4.1a1.2 1.2 0 0 0-1.8 1z"/></svg><span class="bl" id="startLbl">Start</span></button>
-    <button class="btn" id="stop" type="button" data-at="right" data-b21-nodrag><svg class="ico solid" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.8" y="4.8" width="14.4" height="14.4" rx="2.8"/></svg><span class="bl">Stop</span></button>
+    <button class="btn" id="lap" type="button" data-at="left" data-b21-nodrag><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.6" r="7.4"/><path d="M12 13.6V10"/><path d="M9.6 2.4h4.8"/><path d="M12 2.6v3.4"/></svg><span class="bl" data-t="lap">Lap</span></button>
+    <button class="btn" id="reset" type="button" data-at="left"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 12.8a7.1 7.1 0 1 0 2.2-5.8"/><path d="M4.6 3.6v4.5h4.5"/></svg><span class="bl" data-t="b21.reset">Reset</span></button>
+    <button class="btn" id="undo" type="button" data-at="left" aria-label="Undo reset" data-t-aria-label="undoReset"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.8 13.4L4.4 9l4.4-4.4"/><path d="M4.6 9h9.9a5.1 5.1 0 0 1 0 10.2H10.8"/></svg><span class="bl" data-t="undo">Undo</span></button>
+    <button class="btn" id="start" type="button" data-at="full" data-b21-nodrag><svg class="ico solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.6 5.1v13.8a1.2 1.2 0 0 0 1.8 1l10.6-6.9a1.2 1.2 0 0 0 0-2L9.4 4.1a1.2 1.2 0 0 0-1.8 1z"/></svg><span class="bl" id="startLbl"></span></button>
+    <button class="btn" id="stop" type="button" data-at="right" data-b21-nodrag><svg class="ico solid" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.8" y="4.8" width="14.4" height="14.4" rx="2.8"/></svg><span class="bl" data-t="stop">Stop</span></button>
   </div>
-  <section class="llist box off" id="llist" aria-label="Lap list">
-    <div class="lscroll" id="lscroll"><div class="lheads" id="lheads" aria-hidden="true"></div><ol class="lrows" id="lrows" aria-label="Laps"></ol></div>
+  <section class="llist box off" id="llist" aria-label="Lap list" data-t-aria-label="lapList">
+    <div class="lscroll" id="lscroll"><div class="lheads" id="lheads" aria-hidden="true"></div><ol class="lrows" id="lrows" aria-label="Laps" data-t-aria-label="laps"></ol></div>
   </section>
 </main>
 <span id="probe" aria-hidden="true"></span>
@@ -353,22 +355,27 @@
   function spoken(ms, h) {
     var p = parts(ms), out = [];
     if (h == null) h = hundFor(ms);
-    if (p.h) out.push(p.h + (p.h === 1 ? ' hour' : ' hours'));
-    if (p.m) out.push(p.m + (p.m === 1 ? ' minute' : ' minutes'));
-    var sec = h ? p.s + '.' + pad2(p.c) : String(p.s);
-    if (sec !== '0' || !out.length) out.push(sec + (sec === '1' ? ' second' : ' seconds'));
+    if (p.h) out.push(Board21.t('unit.hour', { n: p.h }));
+    if (p.m) out.push(Board21.t('unit.minute', { n: p.m }));
+    // With hundredths the seconds are a decimal, such as 3.40, which takes the decimal's form in every language.
+    if (h) out.push(Board21.t('unit.secondDec', { n: p.s + '.' + pad2(p.c) }));
+    else if (p.s || !out.length) out.push(Board21.t('unit.second', { n: p.s }));
     return out.join(' ');
   }
-  // The difference between two times as the face shows them, so the numbers on screen add up.
-  function gainText(a, b) {
-    var d, h = hundFor(Math.max(a, b));
+  // The difference between two times as the face shows them, so the numbers on screen add up, in words: dir is
+  // faster, longer, slower, or short. Each way and each kind of number is a whole row (diff.faster.whole), since
+  // Russian and Ukrainian change the words for the amount with the way.
+  function gainText(a, b, dir) {
+    var d, h = hundFor(Math.max(a, b)), g;
     if (h) {
       d = Math.abs(Math.floor(a / 10) - Math.floor(b / 10)) * 10;
-      return d < 60000 ? (d / 1000).toFixed(2) + ' seconds' : fmtAs(d, true);
+      g = d < 60000 ? { kind: 'dec', n: (d / 1000).toFixed(2) } : { kind: 'clock', time: fmtAs(d, true) };
+    } else {
+      d = Math.abs(Math.floor(a / 1000) - Math.floor(b / 1000)) * 1000;
+      var s = Math.round(d / 1000);
+      g = s < 1 ? { kind: 'under' } : s < 60 ? { kind: 'whole', n: s } : { kind: 'clock', time: fmtAs(d, false) };
     }
-    d = Math.abs(Math.floor(a / 1000) - Math.floor(b / 1000)) * 1000;
-    var s = Math.round(d / 1000);
-    return s < 1 ? 'under 1 second' : s === 1 ? '1 second' : s < 60 ? s + ' seconds' : fmtAs(d, false);
+    return Board21.t('diff.' + dir + '.' + g.kind, g);
   }
   // Which slots the time needs: M:SS(.cc), MM:SS, H:MM:SS, HH:MM:SS.
   function klass(ms) { return ms < TEN ? 0 : ms < HOUR ? 1 : ms < 36000000 ? 2 : 3; }
@@ -461,12 +468,13 @@
   function saveCfg() { Board21.saveConfig({ hundredths: cfg.hundredths, laps: cfg.laps, list: cfg.list, hide: cfg.hide, record: cfg.record, goal: cfg.goal }); }
 
   /* ---------- Actions. t is when the finger landed, or the key went down. ---------- */
-  // Carrying on means the stop didn't end the run, so a record it set goes back. Says which record is back.
+  // Carrying on means the stop didn't end the run, so a record it set goes back. Returns what Resume says, with
+  // which record is back, or '' when no record went back.
   function takeBack() {
     var b = state.beat;
     if (!b || state.records[b.mode] !== state.banked) return '';
     state.records[b.mode] = b.was; state.earlier[b.mode] = b.undo.slice();
-    return b.was == null ? ' No record yet.' : ' Record back to ' + spoken(b.was) + '.';
+    return b.was == null ? Board21.t('say.resumedNoRecord') : Board21.t('say.resumedRecordBack', { time: spoken(b.was) });
   }
   // A record that a new one or Clear record replaces goes to the front of the line of earlier records.
   function keep(g, v) {
@@ -494,8 +502,8 @@
     state.beat = null; state.undo = null;
     state.startedAt = Math.min(t, now());
     calm(); save(); render(true);
-    if (fresh) say('New run');
-    else if (back) say('Resumed.' + back);
+    if (fresh) say(Board21.t('say.newRun'));
+    else if (back) say(back);
   }
   function resume() {
     if (phase() !== 'stopped') return;
@@ -504,7 +512,7 @@
     if (!cfg.record) state.race = null;
     state.startedAt = now();
     calm(); glide(); save(); render(true);
-    say('Resumed.' + back);
+    say(back || Board21.t('say.resumed'));
   }
   function stop(t) {
     if (!running()) return;
@@ -520,7 +528,7 @@
     if (wasVeiled) revealAnim();   // before drawing, so the colon fades in with the digits
     if (set) { glide(); cheer(); }
     save(); render(true);
-    say('Stopped at ' + spoken(state.banked) + (set ? (was == null ? '. First record.' : '. New record.') : ''));
+    say(Board21.t(set ? (was == null ? 'say.stoppedFirst' : 'say.stoppedNew') : 'say.stopped', { time: spoken(state.banked) }));
   }
   function lap(t) {
     if (!running() || !lapsActive() || cur.noRoom || state.laps.length >= MAX_LAPS) return;
@@ -528,14 +536,14 @@
     state.laps.push(Math.max(prev, e));
     save(); justLapped = true; render(true);
     var r = rowAt(n);
-    say('Lap ' + r.n + ', ' + spoken(r.split, r.sh) + '. Total ' + spoken(r.total, r.th) + '.');
+    say(Board21.t('say.lap', { n: r.n, split: spoken(r.split, r.sh), total: spoken(r.total, r.th) }));
   }
   function reset() {
     if (running() || phase() === 'idle') return;
     state.undo = { banked: state.banked, laps: state.laps.slice(), at: now(), beat: state.beat, race: state.race };
     state.banked = 0; state.laps = []; state.beat = null; state.race = null; follow = true;
     calm(); save(); render(true);
-    say('Reset');
+    say(Board21.t('say.reset'));
   }
   function undoReset() {
     if (!state.undo || phase() !== 'idle') return;
@@ -543,21 +551,21 @@
     state.banked = u.banked; state.laps = u.laps; state.undo = null; state.race = u.race;
     state.beat = u.beat && u.race === u.beat.mode && state.records[u.beat.mode] === u.banked ? u.beat : null;
     save(); render(true);
-    say('Back to ' + spoken(state.banked));
+    say(Board21.t('say.backTo', { time: spoken(state.banked) }));
   }
   function removeLap() {
     if (!state.laps.length) return;
     var n = state.laps.length;
     state.laps.pop();
     save(); render(true);
-    say('Removed lap ' + n);
+    say(Board21.t('say.removedLap', { n: n }));
   }
   function clearRecord() {
     var m = cfg.goal, r = state.records[m];
     if (r == null) return;
     keep(m, r); state.records[m] = null; state.beat = null;
     calm(); save(); render(true);
-    say('Record cleared');
+    say(Board21.t('say.recordCleared'));
   }
   // Bring back takes the newest earlier record, and the one it replaces goes to the end of the line. With two records
   // that's a swap. With more, picking it again goes on to the next, and round, so it never loses a record.
@@ -573,8 +581,8 @@
     var set = phase() === 'stopped' && racing() && state.banked !== old && state.earlier[g].indexOf(state.banked) < 0 && beats(state.banked, u);
     if (set) setRecord();
     calm(); glide(); save(); render(true);
-    if (set) { cheer(); say('Record back to ' + spoken(u) + '. This run beat it. New record.'); }
-    else say('Record back to ' + spoken(u));
+    if (set) { cheer(); say(Board21.t('say.recordBackBeat', { time: spoken(u) })); }
+    else say(Board21.t('say.recordBack', { time: spoken(u) }));
   }
   function autoStop() {
     state.banked = MAX_MS; state.startedAt = null;
@@ -629,7 +637,7 @@
     h.timer = setTimeout(function () {
       if (hold !== h || !holdLive()) return;
       h.cued = true; drawCue();
-      say('Let go to stop');
+      say(Board21.t('cue'));
     }, HOLD);
   }
   function holdLive() { return !!hold && running() && state.startedAt === hold.run; }
@@ -657,7 +665,7 @@
       if (btn === B.lap && B.lap.classList.contains('on')) lap(now());
       else if (running()) stop(now());
       else { start(now()); if (running()) holdFrom(e.key); }
-    } else if ((e.key === 'l' || e.key === 'L') && !e.repeat) lap(now());
+    } else if ((e.code === 'KeyL' || e.key === 'l' || e.key === 'L') && !e.repeat) lap(now());
   });
   document.addEventListener('keyup', function (e) {
     delete keys[e.key];
@@ -694,10 +702,13 @@
     var dotInk = dot.actualBoundingBoxLeft + dot.actualBoundingBoxRight;
     var ink0 = c.measureText('0'), side = Math.max(0, (dw - (ink0.actualBoundingBoxLeft + ink0.actualBoundingBoxRight)) / 2);
     c.font = '600 ' + R + 'px ' + fam;
-    var cueDown = c.measureText('Let go to stop').actualBoundingBoxDescent;
+    var cueDown = c.measureText(Board21.t('cue')).actualBoundingBoxDescent;
     probe.style.fontWeight = ''; probe.style.fontSize = '';
     var d6 = 0;
     for (d = 0; d < 10; d++) d6 = Math.max(d6, probeEm(String(d)));
+    // English's button words too, for another language's smallest window (wordsMin).
+    var en = { small: Math.max(probeEm(Board21.ui('b21.reset')), probeEm(Board21.ui('undo')), probeEm(Board21.ui('lap'))),
+      wide: Math.max(probeEm(Board21.ui('resume')), probeEm(Board21.ui('b21.start')), probeEm(Board21.ui('stop'))) };
     var m = {
       dw: dw / R * 0.97,                       // a touch tighter than the font's own figure width
       dh: (dh || R * 0.72) / R,
@@ -709,12 +720,13 @@
       // Lap line and Lap list, at their weight (600): the widest digit, the widest time, the full line, and the tag.
       d6: d6,
       tw: Math.max(probeEm('0:00.00'), probeEm('0:00:00'), probeEm('00:00')),
-      noteEm: probeEm('Lap 00') + 0.45 + probeEm('0:00.00') + 1.3 + probeEm('Total') + 0.45 + probeEm('0:00.00'),
-      tag: probeEm('Fastest lap'), tagS: probeEm('Fastest'), cue: probeEm('Let go to stop'),
+      noteEm: probeEm(Board21.t('lapN', { n: '00' })) + 0.45 + probeEm('0:00.00') + 1.3 + probeEm(Board21.t('total')) + 0.45 + probeEm('0:00.00'),
+      head: Math.max(probeEm(Board21.t('lap')), probeEm(Board21.t('total'))),
+      tag: probeEm(Board21.t('fastest')), tagS: probeEm(Board21.t('fastestShort')), cue: probeEm(Board21.t('cue')),
       cueDown: (cueDown || R * 0.21) / R,      // how far its g and p reach below the line
       // The buttons' widest labels: the narrow ones, and the wide ones.
-      small: Math.max(probeEm('Reset'), probeEm('Undo'), probeEm('Lap')),
-      wide: Math.max(probeEm('Resume'), probeEm('Start'), probeEm('Stop'))
+      small: Math.max(probeEm(Board21.t('b21.reset')), probeEm(Board21.t('undo')), probeEm(Board21.t('lap'))),
+      wide: Math.max(probeEm(Board21.t('resume')), probeEm(Board21.t('b21.start')), probeEm(Board21.t('stop')))
     };
     // An icon is as tall as the word's capitals: its ink fills about 20 of its 24 units. A button needs its word,
     // its icon, the gap, and room at the round ends: normally, and in a tight row.
@@ -723,6 +735,7 @@
     m.wideT = m.wide + m.ico + 0.26 + 0.6;
     m.small += m.ico + 0.36 + 1.1;
     m.wide += m.ico + 0.36 + 1.1;
+    m.en = { smallT: en.small + m.ico + 0.26 + 0.6, wideT: en.wide + m.ico + 0.26 + 0.6, small: en.small + m.ico + 0.36 + 1.1, wide: en.wide + m.ico + 0.36 + 1.1 };
     metricsCache[fam] = m;
     return m;
   }
@@ -736,8 +749,8 @@
   function listCols(M, lf, tf, digits, word) {
     var g = Math.round(lf * 0.6), g2 = Math.round(lf * 0.4);
     var n = Math.ceil(digits * M.d6 * lf * 1.02 + 1) + g;
-    var t = Math.ceil(M.tw * lf * 1.03 + 2);
-    var tag = g2 + Math.ceil((word === 'Fastest' ? M.tagS : M.tag) * tf * 1.04 + 2);
+    var t = Math.ceil(Math.max(M.tw * lf * 1.03, M.head * tf * 1.04) + 2);
+    var tag = g2 + Math.ceil((word === 'fastestShort' ? M.tagS : M.tag) * tf * 1.04 + 2);
     return { n: n, t: t, tag: tag, tot: g + t, g: g, g2: g2, w: n + t + tag + g + t, word: word };
   }
   // The newest number in the list: the lap in progress while it counts, else the last lap.
@@ -753,9 +766,10 @@
   // time, or under the buttons in a window taller than it is wide. So no setting, mid-run or not, moves Lap or Stop.
   // Within a run only the time's digits and the list's rows change, past ten minutes and past an hour.
   // With probeOnly set, it only answers whether the Lap list fits with room to read, for the window's minimum size.
-  function plan(W, H, probeOnly) {
+  // Mx: other words' metrics, such as English's (wordsMin).
+  function plan(W, H, probeOnly, Mx) {
     var z = zoom || 1, short = Math.min(W, H);
-    var M = metrics();
+    var M = Mx || metrics();
     var k = shownClass(), hund = faceHund();
     // The face is sized for the widest time it shows in the first hour, so it never shrinks before then. The
     // buttons' place uses M:SS.cc always, so turning Hundredths on or off never moves them.
@@ -771,7 +785,9 @@
     var bh = Math.round(Math.max(Math.ceil(44 / z), clamp(short * 0.15, 52, 140)));
     var bgap = Math.round(clamp(bh * 0.2, 10, 24));
     var innerW = W - 2 * padX;
-    var cw = Math.min(Math.round(bh * 4.4 + bgap), innerW);
+    // A language with longer button words gets a wider row, up to the window's width, so its words keep the size the
+    // row's type tightens at (16 px, or 14 px on the screen). English words fit the usual row, so it never changes.
+    var cw = Math.min(Math.max(Math.round(bh * 4.4 + bgap), Math.ceil(Math.max(16, 14 / z) * Math.max(M.smallT / 0.42, M.wideT / 0.58)) + bgap), innerW);
     // Keep clear of the board's own buttons: the grid and the clock at the bottom, padlocks at the top.
     var padT = pad, padB = pad, c = probeOnly ? null : corners, cornerB = 0;
     if (c && c.top && num(c.top.height) && c.top.height > 0 && ((c.top.left || 0) > 0 || (c.top.right || 0) > 0)) padT = Math.max(pad, Math.ceil(c.top.height) + 8);
@@ -933,7 +949,7 @@
   // minimum never changes mid-run. Null if it won't fit.
   function listPlan(E) {
     var digits = E.probe ? 2 : Math.max(2, String(lastNumber()).length);
-    var words = digits > 2 ? ['Fastest lap', 'Fastest'] : ['Fastest lap'];
+    var words = digits > 2 ? ['fastest', 'fastestShort'] : ['fastest'];
     for (var i = 0; i < words.length; i++) {
       var g = listFit(E, digits, words[i]) || (E.probe ? null : listAny(E, digits, words[i]));
       if (g) return g;
@@ -1015,6 +1031,20 @@
     el.style.left = r.x + 'px'; el.style.top = r.y + 'px';
     el.style.width = Math.max(0, r.w) + 'px'; el.style.height = Math.max(0, r.h) + 'px';
   }
+  // One label size for the whole row. Every button keeps its icon beside its word. If that would take a word
+  // under 14 px on the screen, the gap and the padding get tighter first. At the very smallest windows the icon
+  // and the word shrink together.
+  function buttonType(L, M, z) {
+    var room = L.ctl.w - L.bgap, ls = 0.36;
+    var bfMax = clamp(L.ctl.h * 0.34, 16, 46), floor = Math.max(16, 14 / z);
+    var bf = Math.min(bfMax, room * ls / M.small, room * (1 - ls) / M.wide), tight = bf < floor;
+    if (tight) {
+      // Still too small: the left button takes a little more of the row, while Start's middle stays inside Stop.
+      ls = clamp(M.smallT / (M.smallT + M.wideT), 0.36, Math.min(0.42, (0.5 * (room + L.bgap) - L.bgap - 8) / room));
+      bf = Math.min(bfMax, room * ls / M.smallT, room * (1 - ls) / M.wideT);
+    }
+    return { bf: Math.floor(bf * 10) / 10, ls: ls, tight: tight };
+  }
   function layout(animate) {
     if (!innerWidth || !innerHeight) return;
     var L = plan(innerWidth, innerHeight);
@@ -1029,20 +1059,10 @@
     face.style.setProperty('--ico', M.ico.toFixed(3));
     put(timeWrap, L.time); timeEl.style.fontSize = L.Fdraw + 'px';
     put(controls, L.ctl); controls.style.setProperty('--bgap', L.bgap);
-    // One label size for the whole row. Every button keeps its icon beside its word. If that would take a word
-    // under 14 px on the screen, the gap and the padding get tighter first. At the very smallest windows the icon
-    // and the word shrink together.
-    var room = L.ctl.w - L.bgap, ls = 0.36;
-    var bfMax = clamp(L.ctl.h * 0.34, 16, 46), floor = Math.max(16, 14 / z);
-    var bf = Math.min(bfMax, room * ls / M.small, room * (1 - ls) / M.wide), tight = bf < floor;
-    if (tight) {
-      // Still too small: the left button takes a little more of the row, while Start's middle stays inside Stop.
-      ls = clamp(M.smallT / (M.smallT + M.wideT), 0.36, Math.min(0.42, (0.5 * (room + L.bgap) - L.bgap - 8) / room));
-      bf = Math.min(bfMax, room * ls / M.smallT, room * (1 - ls) / M.wideT);
-    }
-    controls.style.setProperty('--ls', ls.toFixed(3));
-    controls.classList.toggle('tight', tight);
-    controls.style.fontSize = (Math.floor(bf * 10) / 10) + 'px';
+    var bt = buttonType(L, M, z);
+    controls.style.setProperty('--ls', bt.ls.toFixed(3));
+    controls.classList.toggle('tight', bt.tight);
+    controls.style.fontSize = bt.bf + 'px';
     if (L.note) { put(note, L.note); note.style.fontSize = L.sf + 'px'; }
     note.classList.toggle('gone', !L.note);
     note.classList.toggle('short', L.noteShort);
@@ -1126,7 +1146,7 @@
     var txt;
     if (veiled()) {
       DIGS.forEach(function (k) { setSlot(k, '0'); });
-      txt = 'Time hidden';
+      txt = Board21.t('hidden');
     } else {
       var p = parts(ms);
       setSlot('h1', String(Math.floor(p.h / 10)));
@@ -1148,7 +1168,7 @@
     var n = state.laps.length;
     if (veiled()) {
       note.classList.remove('new'); face.classList.remove('line-empty');
-      note.style.visibility = ''; note.dataset.kind = 'hidden'; noteLbl.textContent = 'Time hidden'; noteVal.textContent = ''; noteVal2.textContent = '';
+      note.style.visibility = ''; note.dataset.kind = 'hidden'; noteLbl.textContent = Board21.t('hidden'); noteVal.textContent = ''; noteVal2.textContent = '';
       return;
     }
     note.dataset.kind = 'lap';
@@ -1157,8 +1177,8 @@
     face.classList.toggle('line-empty', (cur.mode === 'note' && !lapLine) || cur.mode === 'liststack');
     if (lapLine) {
       var r = rowAt(n - 1);
-      noteLbl.textContent = 'Lap ' + r.n; noteVal.textContent = fmtAs(r.split, r.sh); noteVal2.textContent = fmtAs(r.total, r.th);
-    } else { noteLbl.textContent = 'Lap'; noteVal.textContent = '0'; noteVal2.textContent = '0'; }   // holds the line's height
+      noteLbl.textContent = Board21.t('lapN', { n: r.n }); noteVal.textContent = fmtAs(r.split, r.sh); noteVal2.textContent = fmtAs(r.total, r.th);
+    } else { noteLbl.textContent = Board21.t('lap'); noteVal.textContent = '0'; noteVal2.textContent = '0'; }   // holds the line's height
     if (lapped && lapLine && !reduced.matches) { note.classList.remove('new'); void note.offsetWidth; note.classList.add('new'); }
   }
 
@@ -1194,9 +1214,10 @@
     var n = span('n', r.end || r.ghost ? '' : String(r.n));
     if (r.ghost) n.textContent = String(r.n);
     if (r.end) { var sq = document.createElement('i'); sq.className = 'sq'; n.appendChild(sq); }
-    var lt = span('lt', r.ghost ? '' : fmtAs(r.split, r.sh)), tag = span('tag', fast ? word : ''), tot = span('tot', r.ghost ? '' : fmtAs(r.total, r.th));
+    var lt = span('lt', r.ghost ? '' : fmtAs(r.split, r.sh)), tag = span('tag', fast ? Board21.t(word) : ''), tot = span('tot', r.ghost ? '' : fmtAs(r.total, r.th));
     li.appendChild(n); li.appendChild(lt); li.appendChild(tag); li.appendChild(tot);
-    if (!r.ghost) li.setAttribute('aria-label', (r.end ? 'Stop, ' : 'Lap ' + r.n + ', ') + lt.textContent + ', total ' + tot.textContent + (fast ? ', fastest lap' : ''));
+    if (!r.ghost) li.setAttribute('aria-label', r.end ? Board21.t('row.stop', { split: lt.textContent, total: tot.textContent })
+      : Board21.t(fast ? 'row.lapFastest' : 'row.lap', { n: r.n, split: lt.textContent, total: tot.textContent }));
   }
   function drawList(lapped) {
     var G = cur.L && cur.L.list;
@@ -1211,7 +1232,7 @@
       lheads.textContent = '';
       for (var c = 0; c < nCols; c++) {
         var h = document.createElement('div'); h.className = 'lhead';
-        ['', 'Lap', '', 'Total'].forEach(function (s) { h.appendChild(span('', s)); });
+        ['', Board21.t('lap'), '', Board21.t('total')].forEach(function (s) { h.appendChild(span('', s)); });
         lheads.appendChild(h);
       }
     }
@@ -1268,48 +1289,60 @@
   var recKey = '', trackKey = '';
   var FLAG = '<svg class="flag" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 21.5V3"/><path class="pen" d="M6.5 3.2L19.5 8.4 6.5 13.6z"/></svg>';
   var STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.85 6.05 6.6.8-4.87 4.53 1.27 6.53L12 17.27 6.15 20.5l1.27-6.53L2.55 9.45l6.6-.8z"/></svg>';
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function drawRecord() {
     var L = cur.L;
     if (!L || !L.rec) return;
-    var r = record(), ph = phase(), longGoal = cfg.goal === 'long', html, key;
+    var r = record(), ph = phase(), longGoal = cfg.goal === 'long', icon = '', line, key;
+    var bold = function (text) { var b = document.createElement('b'); b.textContent = text; return b; };
     if (ph !== 'idle' && !racing() && !freshRecord()) {
       // A run that started without Beat the record, or for the other best time, never sets a record. Say so.
       key = 'next|' + r + '|' + cfg.hundredths;
-      html = r != null ? FLAG + '<span>Next run races</span><b>' + esc(fmt(r)) + '</b>' : '<span>Next run sets the record</span>';
+      if (r != null) { icon = FLAG; line = [span('', Board21.t('rec.nextRaces')), bold(fmt(r))]; } else line = [span('', Board21.t('rec.nextSets'))];
     } else if (freshRecord()) {
       var was = state.beat.was;
       key = 'best|' + r + '|' + was + '|' + cfg.hundredths;
-      html = STAR + '<span class="lbl">' + (was == null ? 'First record' : 'New record') + '</span>' +
-        (was == null ? '' : '<span class="diff">' + esc(gainText(was, r) + (longGoal ? ' longer' : ' faster')) + '</span>');
+      icon = STAR;
+      line = [span('lbl', Board21.t(was == null ? 'rec.first' : 'rec.new'))].concat(was == null ? [] : [span('diff', gainText(was, r, longGoal ? 'longer' : 'faster'))]);
     } else if (r != null) {
       // After a stop that missed, how close the class came.
       var miss = ph === 'stopped' && state.banked >= MIN_REC && state.banked !== r && !beats(state.banked, r);
       key = 'rec|' + r + '|' + (miss ? state.banked : 0) + '|' + cfg.goal + '|' + cfg.hundredths;
-      html = FLAG + '<span>Record</span><b>' + esc(fmt(r)) + '</b>' +
-        (miss ? '<span class="diff">' + esc(gainText(state.banked, r) + (longGoal ? ' short' : ' slower')) + '</span>' : '');
+      icon = FLAG;
+      line = [span('', Board21.t('rec.record')), bold(fmt(r))].concat(miss ? [span('diff', gainText(state.banked, r, longGoal ? 'short' : 'slower'))] : []);
     } else if (ph === 'running') {
       key = 'this';
-      html = '<span>This run sets the record</span>';
+      line = [span('', Board21.t('rec.thisSets'))];
     } else {
       // Before the first run, or a stopped run that can't count, such as after Clear record.
       key = 'none';
-      html = '<span>Next run sets the record</span>';
+      line = [span('', Board21.t('rec.nextSets'))];
     }
     key += '|' + L.sf + '|' + L.rec.w;
     if (key === recKey) return;
     recKey = key;
-    recEl.innerHTML = html;
+    recEl.innerHTML = icon;   // (the flag or the star: the page's own drawing, no words)
+    line.forEach(function (el) { recEl.appendChild(el); });
     // A line too long for the window gets a little smaller. If it would get much smaller, the gap drops out first.
     var need = lineWidth();
     if (need > L.rec.w) {
-      var d = recEl.querySelector('.diff');
-      if (d && L.rec.w / need < 0.72) { d.style.display = 'none'; need = lineWidth(); }
-      if (need > L.rec.w) recEl.style.fontSize = Math.max(11, Math.floor(L.sf * L.rec.w / need)) + 'px';
+      var d = recEl.querySelector('.diff'), fitPx = L.sf * L.rec.w / need;
+      if (d && fitPx < Math.max(14, Math.ceil(14 / (zoom || 1))) && (L.rec.w / need < 0.72 || fitPx < 11)) { d.style.display = 'none'; need = lineWidth(); }
+      if (need > L.rec.w) {
+        // Letters snap to whole pixels, so a smaller line isn't quite in step with its size: down a pixel at a time
+        // until it fits. Where it can't at 11 px, the gap drops out.
+        var px = smaller(need);
+        if (d && d.style.display !== 'none' && lineWidth(px) > L.rec.w) { d.style.display = 'none'; px = smaller(lineWidth()); }
+        recEl.style.fontSize = px + 'px';
+      }
     }
   }
-  function lineWidth() {
-    recEl.style.fontSize = cur.L.sf + 'px';
+  function smaller(need) {
+    var L = cur.L, px = Math.max(11, Math.floor(L.sf * L.rec.w / need));
+    while (px > 11 && lineWidth(px) > L.rec.w) px--;
+    return px;
+  }
+  function lineWidth(px) {
+    recEl.style.fontSize = (px || cur.L.sf) + 'px';
     var w = 0, kids = recEl.children, gapPx = parseFloat(getComputedStyle(recEl).columnGap) || 0;
     // Layout widths, not drawn ones: the star and the line may be mid-animation.
     for (var i = 0; i < kids.length; i++) if (kids[i].style.display !== 'none') w += (parseFloat(getComputedStyle(kids[i]).width) || 0) + (i ? gapPx : 0);
@@ -1418,9 +1451,9 @@
     if (ph !== 'running') {
       // After Stop the right button carries on. A run that raced the record starts the next run fresh.
       var fresh = freshNext();
-      var label = ph === 'stopped' && !fresh ? 'Resume' : 'Start';
+      var goesOn = ph === 'stopped' && !fresh, label = Board21.t(goesOn ? 'resume' : 'b21.start');
       if (startLbl.textContent !== label) startLbl.textContent = label;
-      B.start.setAttribute('aria-label', ph === 'stopped' ? (fresh ? 'Start a new run' : 'Resume from ' + fmt(elapsed())) : 'Start');
+      B.start.setAttribute('aria-label', ph === 'stopped' ? (fresh ? Board21.t('start.new') : Board21.t('start.resumeFrom', { time: fmt(elapsed()) })) : Board21.t('b21.start'));
     }
     drawTime();
     drawNote(lapped);
@@ -1436,7 +1469,7 @@
     }
   }
   function drawTitle() {
-    var ph = phase(), title = ph === 'running' ? (cueOn() && !(cur.L && cur.L.cue) ? 'Let go to stop' : 'Running') : ph === 'stopped' ? (freshRecord() ? 'New record' : 'Stopped') : '';
+    var ph = phase(), title = ph === 'running' ? (cueOn() && !(cur.L && cur.L.cue) ? Board21.ui('cue') : Board21.ui('title.running')) : ph === 'stopped' ? (freshRecord() ? Board21.ui('rec.new') : Board21.ui('title.stopped')) : '';
     if (title !== lastTitle) { lastTitle = title; Board21.window.setTitle(title); }
   }
   // Every frame while hundredths or the track move; once a second otherwise.
@@ -1470,8 +1503,24 @@
     }
     return (minCache[k] = best);
   }
+  // Another language's button words read as large as English's: its smallest window, in the same shape, is the first
+  // where they are as big as English's at 280 × 200, or as big as the row aims for (16 px, or 14 px on the screen) where
+  // that's smaller. English keeps 280 × 200, and a bigger window keeps its size.
+  function wordsMin() {
+    if (Board21.language === 'en') return null;
+    var k = ['words', zoom, getComputedStyle(document.body).fontFamily].join('|');
+    if (k in minCache) return minCache[k];
+    var z = zoom || 1, M = metrics(), E = Object.assign({}, M, M.en), best = null;
+    var want = Math.min(buttonType(plan(280, 200, false, E), E, z).bf, Math.floor(Math.max(16, 14 / z) * 10) / 10);
+    for (var s = 1; s <= 3.0001; s += 0.02) {
+      var w = Math.round(280 * s), h = Math.round(200 * s);
+      if (buttonType(plan(w, h), M, z).bf >= want) { best = s > 1 ? [w, h] : null; break; }
+    }
+    return (minCache[k] = best);
+  }
   function syncMin() {
-    var want = listOn() ? listMin() : null, key = want ? want.join('x') : '';
+    var a = listOn() ? listMin() : null, b = wordsMin();
+    var want = a && b ? [Math.max(a[0], b[0]), Math.max(a[1], b[1])] : a || b, key = want ? want.join('x') : '';
     if (key === minKey) return;
     minKey = key;
     Board21.window.setMinSize(want ? want[0] : null, want ? want[1] : null);
@@ -1490,26 +1539,26 @@
   // board, Reset, and Close after them.
   function setMenu() {
     var items = [], ph = phase();
-    if (freshNext()) items.push({ id: 'resume', label: 'Resume', icon: ICON.resume });
-    if (state.undo && ph === 'idle') items.push({ id: 'undo', label: 'Undo reset', icon: ICON.undo });
-    else if (lapsShown()) items.push({ id: 'unlap', label: 'Remove last lap', icon: ICON.unlap });
+    if (freshNext()) items.push({ id: 'resume', label: Board21.ui('resume'), icon: ICON.resume });
+    if (state.undo && ph === 'idle') items.push({ id: 'undo', label: Board21.ui('undoReset'), icon: ICON.undo });
+    else if (lapsShown()) items.push({ id: 'unlap', label: Board21.ui('menu.unlap'), icon: ICON.unlap });
     if (cfg.record) {
       var r = record(), u = state.earlier[cfg.goal][0];
-      if (u != null && u !== r) items.push({ id: 'restore', label: 'Bring back ' + fmt(u), icon: ICON.restore });
-      if (r != null) items.push({ id: 'clear', label: 'Clear record', icon: ICON.clear });
+      if (u != null && u !== r) items.push({ id: 'restore', label: Board21.ui('menu.restore', { time: fmt(u) }), icon: ICON.restore });
+      if (r != null) items.push({ id: 'clear', label: Board21.ui('menu.clear'), icon: ICON.clear });
     }
     if (items.length) items.push({ id: 'line:1', separator: true });
-    items.push({ id: 'hundredths', label: 'Hundredths', checked: cfg.hundredths });
+    items.push({ id: 'hundredths', label: Board21.ui('menu.hundredths'), checked: cfg.hundredths });
     // A setting that sits out is greyed out and keeps its check, so it comes back as it was.
     var out = cfg.hide || cfg.record;
-    items.push(toggle('laps', 'Laps', cfg.laps, out));
-    items.push(toggle('list', 'Lap list', cfg.list, out || !cfg.laps));
-    items.push(toggle('hide', 'Hide time', cfg.hide, cfg.record));
-    items.push({ id: 'record', label: 'Beat the record', checked: cfg.record });
+    items.push(toggle('laps', Board21.ui('laps'), cfg.laps, out));
+    items.push(toggle('list', Board21.ui('lapList'), cfg.list, out || !cfg.laps));
+    items.push(toggle('hide', Board21.ui('menu.hide'), cfg.hide, cfg.record));
+    items.push({ id: 'record', label: Board21.ui('menu.record'), checked: cfg.record });
     if (cfg.record) {
-      items.push({ id: 'line:2', separator: true }, { id: 'heading:best', heading: true, label: 'Best time' },
-        { id: 'goal:short', label: 'Shortest', checked: cfg.goal === 'short' },
-        { id: 'goal:long', label: 'Longest', checked: cfg.goal === 'long' });
+      items.push({ id: 'line:2', separator: true }, { id: 'heading:best', heading: true, label: Board21.ui('menu.best') },
+        { id: 'goal:short', label: Board21.ui('menu.short'), checked: cfg.goal === 'short' },
+        { id: 'goal:long', label: Board21.ui('menu.long'), checked: cfg.goal === 'long' });
     }
     var key = JSON.stringify(items);
     if (key === lastMenu) return;
