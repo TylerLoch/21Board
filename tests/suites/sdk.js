@@ -810,7 +810,7 @@ module.exports = T => {
     board = kids(page.mainFrame())[0]; widget = board && kids(board)[0];
     ok(!!widget && await board.evaluate(() => self.origin === 'null' && !!window.__board21.store.mem) && await widget.evaluate(() => Board21.context.widgetId === 'counter' && innerWidth === 320),
       'the lab page runs a pasted widget in a real window, sandboxed with its own empty storage');
-    // Its Widget Picker has no Paste: there is no Picture or Video Player to open there.
+    // Its Widget Picker has no Paste, as no Widget Picker has.
     const labPaste = await board.evaluate(() => {
       document.querySelector('.picker-btn.left').click();
       const b = document.querySelector('#panel [data-ctl="paste"]'), r = { open: document.getElementById('panel').classList.contains('open'), paste: !!b && !b.hidden && !!b.offsetParent, clipboard: !!(navigator.clipboard && navigator.clipboard.read) };

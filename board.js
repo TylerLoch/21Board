@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.11.29-3';
-  const BOARD_BUILD = 'f937f1e3';
+  const BOARD_BUILD = 'd9f8eed9';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -4368,8 +4368,9 @@
       document.addEventListener('pointerdown', e => {
         if (this.mode() === 'all' && e.isTrusted && !(e.target.closest && e.target.closest('.lock-pad, #modal'))) this.refuse();
       }, true);
-      // When a finger, pen or mouse last pressed: a Lock chosen without one came from the keyboard (LockNotice.kbd).
-      document.addEventListener('pointerdown', e => { if (e.isTrusted) LockNotice.lastPress = performance.now(); }, true);
+      // When a finger, pen or mouse last pressed or let go: a Lock chosen without one came from the keyboard
+      // (LockNotice.kbd). (Let go too: a slow press on a choice is still a press.)
+      for (const type of ['pointerdown', 'pointerup']) document.addEventListener(type, e => { if (e.isTrusted) LockNotice.lastPress = performance.now(); }, true);
       // A locked empty page says so, in place of "Tap ▦ … to open a widget" (and of "Go back to an earlier version").
       const hint = $('#empty-hint .small');
       if (hint) hint.insertAdjacentHTML('afterend', '<div class="small lock-hint">The board is locked.</div>');
@@ -4493,7 +4494,7 @@
     raf: 0,
     shownAt: 0,        // when it showed (performance.now())
     at: 0,             // when its countdown started: later while the countdown waits
-    lastPress: -1e9,   // when a finger, pen or mouse last pressed (Lock.init)
+    lastPress: -1e9,   // when a finger, pen or mouse last pressed or let go (Lock.init)
     kbd: false,        // the Lock was chosen without a press: the countdown may wait (held)
     mode: null,
     side: 'left',      // the ▦ it was locked from
@@ -4546,7 +4547,8 @@
     },
     // A dotted line to each lit padlock: from 12 px outside the card's side (the left padlock's from its left side), at
     // 30% of its height, curving to 14 px under the padlock's middle, where an arrowhead points up at it. (px at the
-    // Size of windows and menus.)
+    // Size of windows and menus.) A card wider than the room between the padlocks, as on an iPad held upright at a large
+    // Size, would hide half of that curve: the line then runs straight up from 12 px above the card instead.
     drawLines() {
       const lines = this.lines;
       if (!lines || !this.el) return;
@@ -4559,8 +4561,10 @@
       pads.forEach((b, i) => {
         const s = sides[i], p = b.getBoundingClientRect(), a = 11 * u;
         const x0 = s === 'left' ? card.left - 12 * u : card.right + 12 * u, y0 = card.top + card.height * 0.3, x1 = p.left + p.width / 2, y1 = p.bottom + 14 * u;
+        const up = (s === 'left' ? x0 < x1 : x0 > x1) && card.top - 12 * u - y1 >= 2 * a;   // (the side past the padlock's middle, with room above)
         const line = $(`.ln-path[data-side="${s}"]`, lines), head = $(`.ln-head[data-side="${s}"]`, lines);
-        line.setAttribute('d', `M${n(x0)} ${n(y0)}C${n(x0 + (x1 - x0) * 0.6)} ${n(y0)} ${n(x1)} ${n(y1 + (y0 - y1) * 0.45)} ${n(x1)} ${n(y1)}`);
+        line.setAttribute('d', up ? `M${n(x1)} ${n(card.top - 12 * u)}L${n(x1)} ${n(y1)}`
+          : `M${n(x0)} ${n(y0)}C${n(x0 + (x1 - x0) * 0.6)} ${n(y0)} ${n(x1)} ${n(y1 + (y0 - y1) * 0.45)} ${n(x1)} ${n(y1)}`);
         line.style.strokeWidth = head.style.strokeWidth = `${4 * u}px`;
         line.style.strokeDasharray = `0.01 ${11 * u}`;
         head.setAttribute('d', `M${n(x1 - a)} ${n(y1 + a)}L${n(x1)} ${n(y1)}L${n(x1 + a)} ${n(y1 + a)}`);
@@ -4592,6 +4596,7 @@
       el.classList.add('out');
       setTimeout(() => el.remove(), 220);
       if (how === 'cancel' && Lock.on()) Lock.unlock();
+      if (how === 'cancel') dialogHeld = true;   // (Enter held on Cancel: its repeats don't press ▦, where the keyboard goes)
       if (how === 'pad') { if (Lock.pads[side]) Lock.pads[side].focus({ preventScroll: true }); return; }
       if (!onIt && how !== 'cancel') return;
       const to = [...(Lock.on() ? [Lock.pads[this.side], Lock.pads.left, Lock.pads.right] : []), Picker.btns[this.side], Picker.btns.left, Picker.btns.right].find(b => b && !b.hidden);

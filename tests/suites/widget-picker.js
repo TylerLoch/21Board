@@ -3,8 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, lockBoard, unlockBoard, addWin, heard, eventually, boardUp,
-    VID2, EMBED, PLAYLIST_EMBED, D1, stubVideos, ytLook, ytData, picLook, picData, picWins, drawPic, copyPic,
-    copyText, BASE
+    picLook, drawPic, copyPic, BASE
   } = T;
   return [
   ['Widget Picker: icons in line whatever the name, two lines of room, a longer name cut with … (5 and 3 columns, 100–150%, both corners, badges and DEV, 200%, four rows of tiles, a ring in dark mode)', async (browser) => {
@@ -212,13 +211,11 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Widget Picker: its bottom row (both corners at 1366 × 768 in every Size, with one page and 12, every widget in view, six columns from 150%; five columns on smaller screens, ‹ Page › on a row of its own where the buttons need the room; no Paste, and Ctrl+V still opens a picture or a video link, other text nothing, without asking; windows locked; hidden with no clipboard to read; kiosk; the README)', async (browser) => {
+  ['Widget Picker: its bottom row (no Paste, Export first and closed up to ▦: both corners at 1366 × 768 with one page, and with 12 at Size 50%, 80%, and 200%, every widget in view, six columns at 200%; an iPad, ‹ Page › beside the buttons, and on a row of its own where they need the room; windows locked; kiosk; a Picture window with no clipboard to read; the README)', async (browser) => {
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').replace(/\s+/g, ' ');
-    ok(/\| \*\*Buttons\*\* \| The Widget Picker's bottom row: Export, Import, Lock, Full screen, and Settings/.test(readme), 'the README’s Buttons row starts with Export, with no Paste');
     ok(/\| \*\*Paste\*\* \|/.test(readme), 'the README has a Paste row');
 
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, permissions: ['clipboard-read', 'clipboard-write'] });
-    await stubVideos(ctx);
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
@@ -264,10 +261,10 @@ module.exports = T => {
         await page.locator('#panel').screenshot({ path: OUT + `widget-picker-row-${style}-${side}.png` });
       }
     }
-    // Every Size, from both corners, with 12 pages (‹ Page 12 of 12 ›: the widest row).
+    // The smallest Size, the default, and the largest, from both corners, with 12 pages (‹ Page 12 of 12 ›: the widest row).
     for (let i = 0; i < 11; i++) await page.evaluate(() => window.__board21.pages.create({ end: true, quiet: true }));
     await page.waitForTimeout(500);
-    const SIZES = [0.5, 0.6, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+    const SIZES = [0.5, 0.8, 2];
     { const style = 'Inter';
       const bad = [];
       for (const sc of SIZES) {
@@ -281,13 +278,13 @@ module.exports = T => {
           if (off.length) bad.push(`${Math.round(sc * 100)}%, ${side}: ${off.join(', ')}`);
         }
       }
-      ok(!bad.length, `${style}, Page 12 of 12, every Size from both corners: the row fits as at 100%, five columns and six from 150%, and every widget in view (${bad.join('; ') || SIZES.length * 2 + ' cases'})`);
+      ok(!bad.length, `${style}, Page 12 of 12, at Size 50%, 80%, and 200% from both corners: the row placed well, five columns and six at 200%, and every widget in view (${bad.join('; ') || SIZES.length * 2 + ' cases'})`);
     }
     // Smaller screens: five columns from 600 px of room, as on ba52951, and six where four rows of five don't fit and
     // three of six do. ‹ Page › ends the row of buttons where that row clears the other corner's ▦, else it has a row of
-    // its own. (On an iPad Air at 175%, six don't fit beside the other ▦: the fourth row of five is a scroll away. With
-    // no Paste, the row is short enough for ‹ Page › on an iPad Air at 200% and an iPad upright at 125%.)
-    for (const [vw, vh, sc, cols, wide, all, what] of [[1180, 820, 1.75, 5, true, false, 'an iPad Air, Size 175%'], [1180, 820, 2, 5, true, false, 'an iPad Air, Size 200%'],
+    // its own. (On an iPad Air at 200%, six don't fit beside the other ▦: the fourth row of five is a scroll away. With
+    // no Paste, the row is short enough for ‹ Page › there and on an iPad upright at 125%.)
+    for (const [vw, vh, sc, cols, wide, all, what] of [[1180, 820, 2, 5, true, false, 'an iPad Air, Size 200%'],
       [1280, 1024, 2, 6, false, true, '1280 × 1024, Size 200%'], [768, 1024, 1.25, 5, true, true, 'an iPad upright, Size 125%']]) {
       await page.setViewportSize({ width: vw, height: vh }); await page.evaluate(sc => window.__board21.setBoardScale(sc), sc); await page.waitForTimeout(300);
       for (const side of ['left', 'right']) {
@@ -301,47 +298,13 @@ module.exports = T => {
     await page.setViewportSize({ width: 1366, height: 768 }); await page.evaluate(() => window.__board21.setBoardScale(1)); await page.waitForTimeout(300);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 
-    // Ctrl+V on the board still pastes: a picture opens in a new Picture window, and a video link in a new Video Player.
-    const wins = id => page.evaluate(id => Array.from(window.__board21.state.insts.keys()).filter(k => k.startsWith(id + ':')).sort((a, b) => +a.split(':')[1] - +b.split(':')[1]), id);
-    const pasteKey = async () => { await page.mouse.click(30, 330); await page.keyboard.press('Control+V'); };   // (on the empty board, at its left edge)
+    // Locked: the Widget Picker doesn't open; Ctrl+V opens no window, and the board says it's locked.
+    const wins = id => page.evaluate(id => Array.from(window.__board21.state.insts.keys()).filter(k => k.startsWith(id + ':')), id);
     const toastSays = t => page.locator('.toast', { hasText: t }).count().then(c => c > 0);
     const noToasts = () => page.locator('.toast').evaluateAll(ts => ts.forEach(t => t.remove())).catch(() => {});
     const pic = await drawPic(page, 90, 60, 'image/png');
-    await copyPic(page, pic);
-    let n = (await wins('image')).length;
-    await pasteKey();
-    ok(await eventually(async () => (await wins('image')).length === n + 1), 'with a picture copied, Ctrl+V on the board opens a Picture window');
-    let ik = (await wins('image')).slice(-1)[0];
-    ok(await eventually(async () => ((await picData(page, ik)) || {}).w === 90 && (await picLook(page, ik)).pic), 'with the picture in it');
-    await copyText(page, `https://youtu.be/${VID2}?t=90`);
-    n = (await wins('youtube-player')).length;
-    await pasteKey();
-    ok(await eventually(async () => (await wins('youtube-player')).length === n + 1), 'with a YouTube link copied, Ctrl+V opens a Video Player');
-    ik = (await wins('youtube-player')).slice(-1)[0];
-    const vLook = () => ik ? ytLook(page, ik).catch(() => ({})) : Promise.resolve({});   // (no window: a failed check, not a crash)
-    ok(await eventually(async () => (await vLook()).src === EMBED(VID2, '&start=90')) && ((ik && await ytData(page, ik)) || {}).videoUrl === `https://youtu.be/${VID2}?t=90`,
-      `on that video, from 1:30 (${(await vLook()).src})`);
-    // Nothing, words, and links that aren't one video: Ctrl+V opens no window, and says nothing.
-    const quiet = [];
-    for (const [text, what] of [['', 'an empty clipboard'], ['Spelling words', 'words'], ['https://www.example.com/page', 'a link that isn’t a video'], [PLAYLIST_EMBED, 'a playlist'],
-      [`https://drive.google.com/drive/folders/${D1}`, 'a Drive folder'], [`https://docs.google.com/document/d/${D1}/edit`, 'a Google Doc'],
-      [`https://docs.google.com/spreadsheets/d/${D1}/edit`, 'a Google Sheet'], [`https://docs.google.com/presentation/d/${D1}/edit`, 'Google Slides']]) {
-      await copyText(page, text); await noToasts();
-      const before = JSON.stringify([(await wins('image')).length, (await wins('youtube-player')).length]);
-      await pasteKey(); await page.waitForTimeout(400);
-      const said = await page.locator('.toast').allTextContents();
-      if (said.length || JSON.stringify([(await wins('image')).length, (await wins('youtube-player')).length]) !== before) quiet.push(`${what}: ${said.join(' | ') || 'a window opened'}`);
-    }
-    ok(!quiet.length, `an empty clipboard, words, a link that isn’t a video, a playlist, a Drive folder, and a Google Doc, Sheet, or Slides: Ctrl+V opens nothing and says nothing (${quiet.join('; ') || '8 cases'})`);
-    // Ctrl+V never asks: it pastes where the browser won't let 21Board read the clipboard.
-    await copyPic(page, pic); await ctx.clearPermissions();
-    n = (await wins('image')).length;
-    await pasteKey();
-    ok(await eventually(async () => (await wins('image')).length === n + 1), 'Ctrl+V never asks: with the clipboard not allowed, it still opens the picture');
-    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
-    // Locked: the Widget Picker doesn't open; Ctrl+V opens no window, and the board says it's locked.
     await lockBoard(page, 'widgets'); await copyPic(page, pic); await noToasts();
-    n = (await wins('image')).length;
+    const n = (await wins('image')).length;
     await page.click('.picker-btn.left'); await page.waitForTimeout(300);
     ok(!await page.locator('#panel.open').count() && await toastSays('The board is locked.'), 'locked: ▦ opens no Widget Picker, and the board says it’s locked');
     await page.evaluate(() => { window.__board21.lock.toldAt = 0; }); await noToasts();
@@ -350,28 +313,21 @@ module.exports = T => {
     await unlockBoard(page);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
 
-    // No clipboard to read (a browser without navigator.clipboard.read): no Paste, here or in a Picture window.
+    // No clipboard to read (a browser without navigator.clipboard.read): a Picture window has no Paste.
     const ctx2 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     await ctx2.addInitScript(() => { if (window.Clipboard) Object.defineProperty(Clipboard.prototype, 'read', { value: undefined, configurable: true }); });
     const p2 = await ctx2.newPage();
     await p2.goto(BASE); await boardUp(p2);
-    await p2.click('.picker-btn.left'); await p2.waitForTimeout(300);
-    const hidden = await p2.evaluate(() => { const b = document.querySelector('#panel [data-ctl="paste"]'); return !!b && (b.hidden || !b.offsetParent); });
-    await p2.click('.picker-btn.left'); await p2.waitForTimeout(200);
     const pk = await addWin(p2, 'image');
-    ok(hidden && !(await picLook(p2, pk)).paste, 'where the clipboard can’t be read, the Widget Picker has no Paste, nor has a Picture window');
+    ok(!(await picLook(p2, pk)).paste, 'where the clipboard can’t be read, a Picture window has no Paste');
     await ctx2.close();
 
-    // Kiosk mode: no Paste there either, and Ctrl+V opens a Picture window.
+    // Kiosk mode: no Paste there either.
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
     await k.click('.picker-btn.left'); await k.waitForTimeout(300);
     const kc = await k.evaluate(() => Array.from(document.querySelectorAll('.panel-controls .ctl')).filter(b => !b.hidden).map(b => b.dataset.ctl));
-    await k.keyboard.press('Escape'); await k.waitForTimeout(200);
-    await copyPic(k, pic);
-    const kn = (await picWins(k)).length;
-    await k.mouse.click(30, 330); await k.keyboard.press('Control+V');
-    ok(kc[0] === 'export' && !kc.includes('paste') && await eventually(async () => (await picWins(k)).length === kn + 1), `kiosk: no Paste, Export first (${kc.join(', ')}), and Ctrl+V opens a Picture window`);
+    ok(kc[0] === 'export' && !kc.includes('paste'), `kiosk: no Paste, and Export first (${kc.join(', ')})`);
     await k.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

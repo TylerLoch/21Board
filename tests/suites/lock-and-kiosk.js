@@ -729,8 +729,8 @@ module.exports = T => {
     await dev.goto(BASE + '__dev/top.html?s=shim-write.html'); await dev.waitForTimeout(3500);
     const kids = f => dev.frames().filter(x => x.parentFrame() === f);
     const board = (kids(kids(dev.mainFrame())[0] || dev.mainFrame()) || [])[0];
-    const lab = board && await board.evaluate(() => { document.querySelector('.picker-btn.left').click(); const l = document.querySelector('[data-ctl="lock"]'); return { open: document.getElementById('panel').classList.contains('open'), lock: !!l, hidden: !l || l.hidden, paste: document.querySelector('[data-ctl="paste"]').hidden }; });
-    ok(lab && lab.open && lab.hidden && lab.paste, `the widget dev window’s Widget Picker has no Lock, as it has no Paste (${JSON.stringify(lab)})`);
+    const lab = board && await board.evaluate(() => { document.querySelector('.picker-btn.left').click(); const l = document.querySelector('[data-ctl="lock"]'); return { open: document.getElementById('panel').classList.contains('open'), lock: !!l, hidden: !l || l.hidden }; });
+    ok(lab && lab.open && lab.hidden, `the widget dev window’s Widget Picker has no Lock (${JSON.stringify(lab)})`);
     await dev.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
@@ -1159,7 +1159,7 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  ['Lock: the notice after a Lock choice (both choices, the countdown, Cancel, Escape, a tap on the card, taps elsewhere, a padlock pressed, the keyboard and its wait, another tab, Reduce motion, one corner, reload, Size 50% and 200%, a resize, a page without its styles)', async (browser) => {
+  ['Lock: the notice after a Lock choice (both choices, the countdown, Cancel and Enter held on it, Escape, a tap on the card, taps elsewhere, a padlock pressed, the keyboard and its wait, a slow press, another tab, Reduce motion, one corner, reload, Size 50% and 200%, a resize, an iPad upright, a page without its styles)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     // On the page's clock: choseAt, a tap or Enter on a dialog's button (the Lock choice); closedAt, the notice starting
     // to fade out.
@@ -1199,7 +1199,8 @@ module.exports = T => {
     };
     // The notice as a screen reader and the eye get it: its name and description (the padlock read by its name), the
     // padlocks lit, the lines (one to each lit padlock, from 12 × UI px outside the card's side at 30% of its height to
-    // 14 × UI px under the padlock's middle), whether it's whole (on screen, no words cut off, over neither padlock nor
+    // 14 × UI px under the padlock's middle, or from 12 × UI px above the card where its side is past the padlock's
+    // middle, and never behind the card), whether it's whole (on screen, no words cut off, over neither padlock nor
     // either ▦), and Cancel's size as drawn. The dots and the bar are read twice, wait ms apart.
     const look = (wait = 0) => B(async wait => {
       const card = document.querySelector('.lock-notice:not(.out) .ln-card');
@@ -1219,10 +1220,14 @@ module.exports = T => {
       for (const b of pads) {
         const mine = paths.filter(x => x.dataset.side === side(b)), q = b.getBoundingClientRect();
         if (mine.length !== 1) { lines.push(`${mine.length} lines to the ${side(b)} padlock`); continue; }
-        const a = mine[0].getPointAtLength(0), z = mine[0].getPointAtLength(mine[0].getTotalLength());
-        const sx = side(b) === 'left' ? r.left - 12 * ui : r.right + 12 * ui, sy = r.top + r.height * 0.3, ex = q.left + q.width / 2, ey = q.bottom + 14 * ui;
+        const len = mine[0].getTotalLength(), a = mine[0].getPointAtLength(0), z = mine[0].getPointAtLength(len);
+        const ex = q.left + q.width / 2, ey = q.bottom + 14 * ui, bx = side(b) === 'left' ? r.left - 12 * ui : r.right + 12 * ui, above = side(b) === 'left' ? bx < ex : bx > ex;
+        const sx = above ? ex : bx, sy = above ? r.top - 12 * ui : r.top + r.height * 0.3;
         if (Math.abs(a.x - sx) > 2 || Math.abs(a.y - sy) > 2 || Math.abs(z.x - ex) > 2 || Math.abs(z.y - ey) > 2)
           lines.push(`${side(b)}: ${Math.round(a.x)},${Math.round(a.y)} to ${Math.round(z.x)},${Math.round(z.y)}, not ${Math.round(sx)},${Math.round(sy)} to ${Math.round(ex)},${Math.round(ey)}`);
+        let behind = 0;
+        for (let i = 0; i <= 50; i++) { const t = mine[0].getPointAtLength(len * i / 50); if (t.x > r.left + 0.5 && t.x < r.right - 0.5 && t.y > r.top + 0.5 && t.y < r.bottom - 0.5) behind++; }
+        if (behind) lines.push(`${side(b)}: ${behind} of 51 points behind the card`);
       }
       const hit = (a, z) => a.left < z.right && z.left < a.right && a.top < z.bottom && z.top < a.bottom, whole = [];
       if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) whole.push(`off screen (${Math.round(r.left)}, ${Math.round(r.top)}, ${Math.round(r.right)}, ${Math.round(r.bottom)})`);
@@ -1282,6 +1287,14 @@ module.exports = T => {
     ok(n && n.desc.startsWith('Widgets can’t move, but can still be used.'), `Widgets still work: “${n && n.desc}”`);
     await page.click('.lock-notice:not(.out) .ln-cancel'); await page.waitForTimeout(300);
     ok(!await locked() && await said('Unlocked.') === 1 && await gone() && await focusOn('.picker-btn.left'), 'Cancel: unlocked, “Unlocked.”, the notice gone, and the keyboard on ▦');
+    // ---- Enter held on Cancel: its repeats don't press ▦, where the keyboard then goes.
+    await lockBoard(page, 'widgets', 'left', true);
+    await page.keyboard.press('Tab');
+    const onCancel = await focusOn('.lock-notice:not(.out) .ln-cancel');
+    await B(() => { const P = document.getElementById('panel'); window.__pickerOpened = false; new MutationObserver(() => { if (P.classList.contains('open')) window.__pickerOpened = true; }).observe(P, { attributes: true, attributeFilter: ['class'] }); });
+    await page.keyboard.down('Enter'); for (let i = 0; i < 3; i++) { await page.waitForTimeout(40); await page.keyboard.down('Enter'); }
+    await page.keyboard.up('Enter'); await page.waitForTimeout(300);
+    ok(onCancel && !await locked() && !await B(() => window.__pickerOpened) && await focusOn('.picker-btn.left'), 'Enter held on Cancel: unlocked, the Widget Picker stays closed, and the keyboard on ▦');
 
     // ---- Widgets still work: a tap on the card does nothing, even to Clock under it; Dice rolls; a press on a padlock
     // closes the notice at once, and held, it unlocks.
@@ -1312,6 +1325,14 @@ module.exports = T => {
     const tapAt = (await stamps()).now;
     st = await closed(MS + 1000);
     ok(st.closedAt > 0 && st.closedAt - tapAt < MS + 600 && await locked(), `then a tap on the board: it closes ${st.closedAt ? Math.round(st.closedAt - tapAt) + ' ms' : 'never'} later (under ${MS + 600}), still locked`);
+    await unlockBoard(page);
+    // ---- A slow press on the choice is a press too: the countdown doesn't wait.
+    await clearStamps();
+    await page.click('.picker-btn.left'); await page.click('#panel.open [data-ctl="lock"]');
+    const lb = await page.locator('#modal.open .btn', { hasText: 'Lock everything' }).boundingBox();
+    await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2); await page.mouse.down(); await page.waitForTimeout(1700); await page.mouse.up();
+    st = await closed(MS + 1000);
+    ok(st.closedAt > 0 && Math.abs(st.closedAt - st.choseAt - MS) <= 300, `the choice pressed for 1.7 s: it closes ${st.closedAt ? Math.round(st.closedAt - st.choseAt) + ' ms' : 'never'} after it (${MS} ± 300)`);
     await unlockBoard(page);
 
     // ---- The other tab unlocks during the notice: it closes, and this tab is unlocked.
@@ -1361,6 +1382,10 @@ module.exports = T => {
     await page.setViewportSize({ width: 1366, height: 768 }); await page.waitForTimeout(100);
     n = await look();
     ok(n && !n.whole.length && !n.lines.length, `resized to 1366 × 768: still up, whole, with its lines (UI ${n && n.ui}${n ? ': ' + n.whole.concat(n.lines).join('; ') : ''})`);
+    await page.setViewportSize({ width: 768, height: 1024 }); await page.waitForTimeout(100);
+    n = await look();
+    ok(n && !n.whole.length && !n.lines.length, `an iPad upright, 768 × 1024: still up, whole, and its lines start above the card, none behind it (UI ${n && n.ui}${n ? ': ' + n.whole.concat(n.lines).join('; ') : ''})`);
+    await page.screenshot({ path: OUT + 'lock-notice-768x1024-200.png' });
     await B(W => { const L = window.__board21.lockNotice; L.shownAt -= W; L.lastPress -= W; }, WAIT);
     const waitedAt = (await stamps()).now;
     st = await closed(MS + 1000);
