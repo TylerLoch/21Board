@@ -97,5 +97,5 @@ for each widget. Edit your language's cell, tick OK, and add a comment if you li
 Edits come back to them on request.
 
 **For IT.** `node tools/words.js --sheet timer` prints the Timer's tab. `node tools/words.js --apply edits.tsv`
-brings a tab's edits back, and names any word changed in both places. If you edit the Clock's hour.*, hourPast.*,
-minPast.*, or minTo.* rows, update its Time in words test cases in tests/words.js to match.
+brings a tab's edits back, and names any word changed in both places. tests/words.js has cases for the Clock's Time in
+words, the Calculator's problems read aloud, and Weather's sentences. If your edit breaks one, change it to match.

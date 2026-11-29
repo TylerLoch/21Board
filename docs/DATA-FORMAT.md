@@ -542,7 +542,7 @@ widget's script. No record means nothing saved (`null` in the SDK).
 
 Save keys in data and config, never the words shown, so a window shows its words in any language. Two widgets keep
 words for older releases: First/Then saves `label` and `category` in English and draws from `id`, and Weather saves
-`advice` and `label` in English and draws from the tier.
+`advice` and `label` in English and draws from the tier and the date.
 
 The Task Timer saves an activity left with no name as its emoji alone. Its window then shows Activity in its own
 language.

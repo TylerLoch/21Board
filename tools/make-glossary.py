@@ -157,6 +157,8 @@ add(C, 'cancel', 'Cancelar', 'Отмена', 'Скасувати', [], '')
 add(C, 'start over', 'Empezar de nuevo', 'Начать заново', 'Почати знову', [], 'Name Picker and Zones "Start over".')
 add(C, 'tap', 'tocar; Toca', 'нажать; Нажми; Нажмите', 'натиснути; Натисни; Натисніть', [],
     'One student: "Toca", "Нажми", "Натисни". The teacher, or anyone at a mouse: "Toca", "Нажмите", "Натисніть". The whole class: "Toquen", "Нажмите", "Натисніть". Not Spain\'s "Pulsa". A title tooltip shows only with a mouse, so it takes the teacher form: "Toca para lanzar", "Нажмите, чтобы бросить", "Натисніть, щоб кинути". Notes too: "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". Phones say "Коснитесь" and "Торкніться"; children know "нажми" and "натисни" better.')
+add(C, 'press (a key)', 'Presiona', 'Нажми', 'Натисни', [],
+    '"Press = to work it out.": "Presiona = para resolver la operación.", "Нажми =, чтобы решить.", "Натисни =, щоб розв’язати." On-screen buttons still take "Toca" (see tap).')
 add(C, 'edit', 'editar', 'изменить', 'змінити', [],
     '"Tap to edit": "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". ru "редактировать" and uk "редагувати" are longer and bookish. "Edit schedule": "Editar horario", "Изменить расписание", "Змінити розклад". "Edit names": "Editar nombres", "Изменить имена", "Змінити імена".')
 add(C, 'type (text)', 'escribir; Escribe', 'написать; Напишите', 'написати; Напишіть', [],
@@ -175,13 +177,16 @@ add(C, 'delete', 'Eliminar', 'Удалить', 'Видалити', [], 'A ✕ th
 add(C, 'close (a panel or picker)', 'Cerrar', 'Закрыть', 'Закрити', [],
     'The ✕ of First/Then Board\'s and Task Timer\'s pickers. Each widget has its own row until the SDK has a common word for it.')
 add(C, 'search', 'Buscar', 'Поиск', 'Пошук', [],
-    '"Search emoji": "Buscar emoji", "Поиск эмодзи", "Пошук емодзі". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено".')
+    '"Search emoji": "Buscar emoji", "Поиск эмодзи", "Пошук емодзі". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено". "Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста".')
 add(C, 'emoji', 'emoji', 'эмодзи', 'емодзі', [],
     'Same in the plural. uk "емодзі", not "емоджі". The Faces tab is "Caritas", "Смайлики", "Смайлики".')
 add(C, 'next', 'Siguiente', 'Далее; следующий', 'Далі; наступний', ['HB-ES p15', 'HB-RU p15', 'NL-2023-10-UK p5'],
     'Button: "Siguiente", "Далее", "Далі". Adjective: "el próximo año", "следующий учебный год", "наступного тижня". uk never "следующий". "Next: Art": "Siguiente: Art", "Далее: Art", "Далі: Art".')
 add(C, 'previous', 'Anterior', 'Назад; предыдущий', 'Назад; попередній', [],
     '"Previous month": "Mes anterior", "Предыдущий месяц", "Попередній місяць".')
+add(C, 'back (button)', 'Atrás', 'Назад', 'Назад', [],
+    'The Calculator\'s ‹ step button and Weather\'s Back. There is no common word for it, so each widget has its own row.')
+add(C, 'show all', 'Mostrar todo', 'Показать всё', 'Показати все', [], 'The Calculator\'s step button. uk все after a vowel.')
 add(C, 'month', 'mes', 'месяц', 'місяць', [],
     '"Previous month" and "Next month": "Mes anterior", "Mes siguiente"; "Предыдущий месяц", "Следующий месяц"; "Попередній місяць", "Наступний місяць".')
 add(C, 'done; finished', '¡Listo!; terminado', 'Готово!', 'Готово!', [],
@@ -224,6 +229,8 @@ WD = [
  ('Saturday', 'sábado (sáb)', 'суббота (Сб)', 'субота (Сб)', [], 'uk "субота" has one б.'),
 ]
 for en, es, ru, uk, s, n in WD: add(C, en, es, ru, uk, s, n)
+add(C, 'on (a weekday); through (a weekday)', 'el domingo; hasta el domingo', 'в воскресенье, во вторник; до воскресенья', 'у неділю; до неділі', [],
+    'Weather\'s onDay.* (ru accusative, во before вторник) and throughDay.* (genitive). uk onDay rows write у (у неділю, у вівторок, у п’ятницю), which suits a sentence\'s start and a consonant before it. After a vowel, в reads better (Повня в неділю), but one row can\'t know what comes before.')
 
 C = 'Months'
 MO = [
@@ -375,19 +382,19 @@ WE = [
  ('drizzle', 'Llovizna', 'Морось', 'Мряка', [], 'uk "мряка", not "морось".'),
  ('rain', 'Lluvia', 'Дождь', 'Дощ', [], ''),
  ('snow', 'Nieve', 'Снег', 'Сніг', ['CAL-ES p1', 'NL-2024-01-UK p5'], 'CAL-ES p1 "días de emergencia/nieve"; NL "снігові/надзвичайні дні".'),
- ('thunderstorms', 'Tormentas eléctricas', 'Гроза', 'Гроза', [], 'es "tormenta" alone is any storm.'),
+ ('thunderstorms', 'Tormentas eléctricas', 'Гроза', 'Гроза', [], 'es "tormenta" alone is any storm. Simple words: uk "грозово" ("Спекотно й грозово."); ru keeps "гроза".'),
  ('wind', 'Viento', 'Ветер', 'Вітер', [], ''),
  ('temperature', 'Temperatura', 'Температура', 'Температура', ['HB-RU p35'], ''),
  ('feels like', 'Sensación térmica', 'Ощущается как', 'Відчувається як', [], ''),
- ('high / low', 'Máxima / Mínima', 'Макс. / Мин.', 'Макс. / Мін.', [], 'uk "Мін." with і.'),
- ('sunrise', 'Salida del sol', 'Восход', 'Схід сонця', [], 'widgets/weather/index.html:1431.'),
+ ('high / low', 'Máxima / Mínima', 'Макс. / Мин.', 'Макс. / Мін.', [], 'uk "Мін." with і. The short forms: "Máx." and "Mín.", "Макс." and "Мин.", "Макс." and "Мін.".'),
+ ('sunrise', 'Salida del sol', 'Восход', 'Схід сонця', [], 'hour.sunrise is the short form for the row of hours.'),
  ('sunset', 'Puesta del sol', 'Закат', 'Захід сонця', [], 'uk "захід", not "закат".'),
 ]
 for i, (en, es, ru, uk, s, n) in enumerate(WE):
-    if i == 0: n = 'Condition words follow widgets/weather/index.html:1340-1341. ' + n
+    if i == 0: n = 'Condition words are Weather\'s sky.* rows. ' + n
     add(C, en, es, ru, uk, s, n)
 add(C, 'air quality', 'Calidad del aire', 'Качество воздуха', 'Якість повітря', ['AIRNOW-ES'],
-    'AQI levels below agree with the noun: ru neuter (качество), uk feminine (якість). widgets/weather/index.html:1377-1382.')
+    'AQI levels below agree with the noun: ru neuter (качество), uk feminine (якість). Weather\'s aq.* rows.')
 AQ = [
  ('Good', 'Bueno', 'Хорошее', 'Добра'),
  ('Moderate', 'Moderado', 'Умеренное', 'Помірна'),
@@ -411,11 +418,50 @@ CL = [
  ('shorts', 'Shorts', 'Шорты', 'Шорти', 'Mexico says "shorts".'),
 ]
 for i, (en, es, ru, uk, n) in enumerate(CL):
-    if i == 0: n = 'What to wear: widgets/weather/index.html:795-803. ' + n
+    if i == 0: n = 'What to wear: Weather\'s clothes.* rows. ' + n
     add(C, en, es, ru, uk, [], n)
 add(C, 'Dress for … weather (tier words)', 'helado, muy frío, frío, fresco, templado, caluroso',
     'очень холодно, холодно, прохладно, свежо, тепло, жарко', 'дуже холодно, холодно, прохолодно, свіжо, тепло, спекотно', [],
-    'Tiers very cold, cold, chilly, cool, mild, warm (widgets/weather/index.html:796-803). The sentence is built; translate each whole sentence, e.g. "Hace frío. Ponte el abrigo.", "Холодно. Надень куртку.", "Холодно. Одягни куртку."')
+    'Tiers very cold, cold, chilly, cool, mild, warm: Weather\'s advice.* and simple.* rows. Each sentence is whole, to one student: "Vístete para un día frío.", "Одевайся по погоде: прохладно.", "Одягайся як на прохолодну погоду." Simple words\' es very cold is "muy, muy frío".')
+add(C, 'forecast', 'pronóstico', 'прогноз', 'прогноз', [],
+    '"Hourly forecast": "Pronóstico por hora", "Почасовой прогноз", "Погодинний прогноз". "7-day forecast": "Pronóstico de 7 días", "Прогноз на 7 дней", "Прогноз на 7 днів". Mexico "pronóstico", not "previsión".')
+add(C, 'What to wear', 'Qué ponerse', 'Что надеть', 'Що вдягнути', [],
+    'Weather\'s card. The advice is one whole sentence per tier, to one student: "Vístete para un día frío.", "Одевайся по погоде: прохладно.", "Одягайся як на прохолодну погоду." ru puts the tier word after "Одевайся по погоде:", because an adjective inside the idiom ("по прохладной погоде") reads as a copy of English.')
+add(C, 'moon; moon phases', 'Luna; Luna nueva, Luna creciente, Cuarto creciente, Gibosa creciente, Luna llena, Gibosa menguante, Cuarto menguante, Luna menguante',
+    'Луна; Новолуние, Растущий серп, Первая четверть, Растущая луна, Полнолуние, Убывающая луна, Последняя четверть, Убывающий серп',
+    'Місяць; Молодик, Молодий місяць, Перша чверть, Прибуваючий місяць, Повня, Спадний місяць, Остання чверть, Старий місяць', [],
+    'New moon to waning crescent, in order. uk "місяць" is also a month.')
+add(C, 'from the north …; N … NW', 'Del norte …; N NE E SE S SO O NO', 'С севера …; С СВ В ЮВ Ю ЮЗ З СЗ', 'З півночі …; Пн ПнСх Сх ПдСх Пд ПдЗх Зх ПнЗх', [],
+    'Where the wind comes from. es west is "oeste" (O). uk "зі сходу", "із заходу".')
+add(C, 'gusts', 'ráfagas', 'порывы', 'пориви', [], '"Gusts 30 mph": "Ráfagas de 30 mph", "Порывы до 48 км/ч", "Пориви до 48 км/год".')
+add(C, 'mph; km/h; inch; cm', 'mph; km/h; pulgada; cm', 'миль/ч; км/ч; дюйм; см', 'миль/год; км/год; дюйм; см', [],
+    'With English digits: "0.4 дюйма", "5 дюймов"; uk "2 дюйми", "5 дюймів", "0.4 дюйма".')
+add(C, 'daylight', 'luz del día', 'световой день', 'світловий день', [],
+    '"10 h 23 min de luz del día", "Световой день 10 ч 23 мин", "Світловий день 10 год 23 хв".')
+add(C, 'watches and warnings', 'vigilancias y avisos', 'предупреждения о погоде', 'попередження про погоду', [],
+    'The National Weather Service\'s own alerts. Their names and texts stay in English. The NWS writes "Vigilancia de tornado" for a watch, "Aviso de tornado" for a warning, and "advertencia" for an advisory.')
+add(C, 'National Weather Service', 'Servicio Nacional de Meteorología', 'Национальная метеослужба США', 'Національна метеослужба США', [],
+    'The U.S. weather service, by its own Spanish name. Not "Servicio Meteorológico Nacional", which is Mexico\'s SMN (CONAGUA). "From the National Weather Service": "Según el Servicio Nacional de Meteorología", "По данным Национальной метеослужбы США", "За даними Національної метеослужби США".')
+add(C, 'updated', 'actualizado', 'обновлено', 'оновлено', [],
+    '"Updated 7:02 AM": "Actualizado: 7:02 a.m.", "Обновлено: 7:02 утра", "Оновлено: 7:02 ранку". With a weekday, es writes it whole: "Actualizado: viernes 7:02 a.m.".')
+add(C, 'location (a town to show)', 'ubicación', 'местоположение', 'розташування', [],
+    '"Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста". ru and uk take the search row\'s noun.')
+add(C, 'take it easy (air quality)', 'tomarlo con calma', 'не перенапрягаться', 'не перенапружуватися', [],
+    'For children: "jugar con calma", "играть спокойно", "гратися спокійно".')
+add(C, 'sunrise; sunset in a narrow column', 'Amanecer; Atardecer', 'Восход; Закат', 'Схід; Захід', [],
+    'Weather\'s row of hours, at most 9 letters. Elsewhere "Salida del sol" and "Puesta del sol"; uk "Схід сонця" and "Захід сонця".')
+add(C, 'very cold (Simple words, K-2)', 'muy, muy frío', 'очень холодно', 'дуже холодно', [],
+    'Never "helado" alone at the start of a sentence, because young readers take it as ice cream. "Vístete para un día helado." is fine.')
+add(C, 'tonight', 'esta noche', 'этой ночью', 'цієї ночі', [],
+    'Weather\'s summary. "Clear tonight.": "Despejado esta noche.", "Этой ночью ясно.", "Цієї ночі ясно." ru and uk put it first.')
+add(C, 'until further notice', 'hasta nuevo aviso', 'до отмены', 'до скасування', [], 'A weather warning with no end time.')
+add(C, 'coldest; warmest (a tag under an hour)', 'Más frío; Más cálido', 'Холоднее всего; Теплее всего', 'Найхолодніше; Найтепліше', [], 'Weather\'s What to wear.')
+add(C, 'day before; day after; back to today', 'Día anterior; Día siguiente; Volver a hoy', 'Предыдущий день; Следующий день; К сегодняшнему дню', 'Попередній день; Наступний день; Назад до сьогодні', [],
+    'Weather\'s On a date bar. Matches the Calendar\'s previous and next month.')
+add(C, 'loading (a status)', 'Cargando…', 'Загружается…', 'Завантажується…', [],
+    'No "you" and no "we", as with opening. es takes the gerund, ru and uk the reflexive verb. Weather: "Cargando el clima…", "Погода загружается…", "Погода завантажується…".')
+add(C, 'at (a clock time)', 'a la 1; a las 2', 'в 2 дня', 'о 2 дня; об 11', [],
+    'Weather\'s time.at. Spanish takes la for 1 and las for every other hour. uk says об only before 11 (об одинадцятій), which has its own row, time.atEleven.')
 
 C = 'Games and traffic light'
 add(C, 'die; dice', 'dado; dados', 'кубик; кубики', 'кубик; кубики', [], 'ru "игральные кости" is formal; kids say "кубик". "Number of dice": "Número de dados", "Количество кубиков", "Кількість кубиків".')
@@ -470,13 +516,13 @@ add(C, 'try another', 'Prueba con otra; Prueba con otro', 'Попробуйте 
 add(C, 'MB (megabytes)', 'MB', 'МБ', 'МБ', [],
     'Cyrillic in ru and uk, with English digits: "25 МБ". es says what a file weighs: "pesa más de 5 MB". ru compares with the genitive: "больше 5 МБ". uk compares with "за": "більший за 5 МБ".')
 add(C, 'can’t; couldn’t (a message)', 'No se puede; No se pudo', 'Не удаётся; Не удалось', 'Не вдається; Не вдалося', [],
-    'How an error message opens, as Chrome and the OS say it: "No se puede mostrar ese archivo", "Не удаётся показать этот файл", "Не вдається показати цей файл"; "No se pudo abrir esa imagen", "Не удалось открыть эту картинку", "Не вдалося відкрити цю картинку". ru "Не получается" and "Не получилось" are spoken. Weather and later widgets reuse it.')
+    'How an error message opens, as Chrome and the OS say it: "No se puede mostrar ese archivo", "Не удаётся показать этот файл", "Не вдається показати цей файл"; "No se pudo abrir esa imagen", "Не удалось открыть эту картинку", "Не вдалося відкрити цю картинку". ru "Не получается" and "Не получилось" are spoken. Weather uses it too.')
 add(C, 'video', 'video', 'видео', 'відео', ['NL-2023-10-ES p4', 'NL-2023-10-RU p4', 'NL-2023-10-UK p4'],
     'Mexico and the US write "video" with no accent. Spain writes "vídeo". The district writes "video" far more often. ru and uk never decline it: "это видео", "одне відео". "Show a video": "Mostrar un video", "Показать видео", "Показати відео".')
 add(C, 'link', 'enlace', 'ссылка', 'посилання', ['NL-2023-10-ES p6', 'NL-2023-10-RU p6', 'NL-2023-10-UK p6'],
     'District: "haga clic en los enlaces", "нажмите на ссылку", "натисніть на посилання". Write "enlace", not "liga", which Mexicans say aloud, or Google\'s "vínculo". "Video link": "Enlace de video", "Ссылка на видео", "Посилання на відео". To the teacher: "Pega un enlace de video", "Вставьте ссылку", "Вставте посилання". A link from a site: "ссылка с YouTube", "посилання з YouTube". uk "посилання" is neuter and never declines: "Потрібне посилання". Brands never decline.')
 add(C, 'offline; no Internet', 'No hay internet', 'Нет интернета', 'Немає інтернету', ['HB-ES p7', 'HB-RU p4'],
-    'Said with no "you", so it fits one student, the class, or the teacher. "…when you’re online": "cuando haya internet", "когда появится интернет", "коли з’явиться інтернет". Lowercase "internet" in all three, as HB-ES p7 "del internet" and HB-RU p4. Weather reuses it in Phase 4b.')
+    'Said with no "you", so it fits one student, the class, or the teacher. "…when you’re online": "cuando haya internet", "когда появится интернет", "коли з’явиться інтернет". Lowercase "internet" in all three, as HB-ES p7 "del internet" and HB-RU p4. Weather uses it too.')
 add(C, 'folder', 'carpeta', 'папка', 'папка', ['HB-RU p34'],
     'A Google Drive folder. "That’s a folder. Paste a link to one video.": "Es una carpeta. Pega el enlace de un solo video.", "Это папка. Вставьте ссылку на одно видео.", "Це папка. Вставте посилання на одне відео."')
 add(C, 'document; spreadsheet; presentation', 'documento; hoja de cálculo; presentación', 'документ; таблица; презентация', 'документ; таблиця; презентація', ['HB-ES p10', 'NL-2023-10-RU p7', 'NL-2023-10-UK p7'],
@@ -488,31 +534,54 @@ add(C, 'video player', 'reproductor de video', 'видеоплеер', 'віде
 
 C = 'Calculator and math'
 add(C, 'plus; add', 'más; sumar', 'плюс; сложить', 'плюс; додати', ['ADM3-ES p19'],
-    'Spoken operators: widgets/calculator/calc-engine.js:612. Read "3 + 4" as "3 más 4", "3 плюс 4", "3 плюс 4". Amplify: "la suma, la resta y la multiplicación".')
+    'Spoken operators: the Calculator\'s say.* rows. Read "3 + 4" as "3 más 4", "3 плюс 4", "3 плюс 4". Amplify: "la suma, la resta y la multiplicación".')
 add(C, 'minus; subtract', 'menos; restar', 'минус; вычесть', 'мінус; відняти', ['ADM3-ES p19', 'ADM4-ES p22'], '')
 add(C, 'times; multiply', 'por; multiplicar', 'умножить на; умножить', 'помножити на; помножити', ['ADM3-ES p1'], '"3 × 4": "3 por 4", "3 умножить на 4", "3 помножити на 4".')
 add(C, 'divided by; divide', 'entre; dividir', 'разделить на; разделить', 'поділити на; поділити', ['ADM3-ES p1'],
     '"12 ÷ 3": "12 entre 3" (Mexican school usage), "12 разделить на 3", "12 поділити на 3". Keep ÷ and × on screen; ru/uk schools use ":" and "·", but Tyler wants English math rules.')
 add(C, 'equals', 'es igual a', 'равно', 'дорівнює', [], '"3 + 4 = 7": "3 más 4 es igual a 7", "3 плюс 4 равно 7", "3 плюс 4 дорівнює 7". uk never "рівно".')
 add(C, 'remainder', 'residuo', 'остаток', 'остача', [],
-    'Mexico\'s textbooks say "residuo"; ADM3-ES uses "resto" only as "the rest" (p18). Russian/Ukrainian school notation is "3 (ост. 2)"; the US "3 R 2" may stay as is in an American classroom. uk "остача", never "остаток".')
+    'Mexico\'s textbooks say "residuo"; ADM3-ES uses "resto" only as "the rest" (p18). Russian/Ukrainian school notation is "3 (ост. 2)"; "3 R 2" stays on screen (Tyler). Read aloud: "3, residuo 2", "3, остаток 2", "3, остача 2" (say.remainder). uk "остача", never "остаток".')
 add(C, 'quotient', 'cociente', 'частное', 'частка', ['ADM3-ES p4'], '')
 add(C, 'answer', 'respuesta', 'ответ', 'відповідь', ['ADM3-ES p4'], 'uk "відповідь", never "ответ".')
-add(C, 'fraction', 'fracción', 'дробь', 'дріб', ['ADM4-ES p3'], '"Show as a fraction" is a menu label; menus stay English (Tyler).')
-add(C, 'mixed number', 'número mixto', 'смешанное число', 'мішане число', ['ADM4-ES p3'], '')
+add(C, 'fraction', 'fracción', 'дробь', 'дріб', ['ADM4-ES p3'], '"Show as a fraction" is the ⇄ button: "Mostrar como fracción", "Показать дробью", "Показати дробом". Read aloud: "3 sobre 4", "3 дробь 4", "3 дріб 4" (say.over).')
+add(C, 'mixed number', 'número mixto', 'смешанное число', 'мішане число', ['ADM4-ES p3'],
+    'Read aloud: "3 y 1 sobre 2"; "1 целая и 1 дробь 2", "3 целых и 1 дробь 2"; "1 ціла й 1 дріб 2", "3 цілих і 1 дріб 2" (say.mixed). In uk, й follows ціла (a vowel) and і follows цілих.')
 add(C, 'decimal', 'decimal; número decimal', 'десятичная дробь', 'десятковий дріб', ['ADM4-ES p3'],
-    'The board writes "3.5" in every language (Tyler). Mexico already uses the point; ru/uk schools write "3,5". Read aloud "3.5": es "3 punto 5"; ru/uk have no "point" reading (school form "три целых пять десятых"), so spoken decimals need a rule (calc-engine.js:1098 names the key "point").')
+    'The board writes "3.5" in every language (Tyler). Mexico already uses the point; ru/uk schools write "3,5". Read aloud "3.5": es "3 punto 5"; ru/uk have no "point" reading (school form "три целых пять десятых"), The Calculator reads the point too, as it shows it. Its key is key.pt.')
 add(C, 'tenths', 'décimas', 'десятые', 'десяті', ['ADM4-ES p3'], '')
 add(C, 'percent', 'por ciento; porcentaje', 'процент', 'відсоток', [],
     'ru 1 процент, 2 процента, 5 процентов; uk 1 відсоток, 2 відсотки, 5 відсотків. uk never "процент".')
 add(C, 'square root', 'raíz cuadrada', 'квадратный корень', 'квадратний корінь', [],
-    '"√9" read aloud (calc-engine.js:771 "the square root of"): "la raíz cuadrada de 9", "квадратный корень из 9", "квадратний корінь з 9".')
+    '"√9" read aloud (say.sqrt): "la raíz cuadrada de 9", "квадратный корень из 9", "квадратний корінь з 9".')
 add(C, 'pi', 'pi', 'пи', 'пі', [], 'The π sign stays.')
-add(C, 'negative', 'menos; negativo', 'минус', 'мінус', [], 'calc-engine.js:750 says "negative 5". Read as "menos 5", "минус 5", "мінус 5". The adjective: "negativo", "отрицательное", "від’ємне".')
+add(C, 'negative', 'menos; negativo', 'минус', 'мінус', [], 'say.negative reads "negative 5". Read as "menos 5", "минус 5", "мінус 5". The adjective: "negativo", "отрицательное", "від’ємне". es "menos" also reads − between numbers: "2 menos menos 3".')
 add(C, 'equation', 'ecuación', 'уравнение', 'рівняння', ['ADM3-ES p4'], 'Amplify labels "ecuación:" and "respuesta:" on student pages.')
 add(C, 'expression', 'expresión', 'выражение', 'вираз', ['ADM3-ES p3'], '')
 add(C, 'number', 'número', 'число', 'число', ['ADM3-ES p3'], 'ru/uk "цифра" means a digit only.')
-add(C, 'all clear (AC key)', 'Borrar todo', 'Очистить всё', 'Очистити все', [], 'Key name at calc-engine.js:1104. The key keeps its "AC" label.')
+add(C, 'all clear (AC key)', 'Borrar todo', 'Очистить всё', 'Очистити все', [], 'Key name: key.ac. The key keeps its "AC" label.')
+add(C, 'problem (a calculation)', 'operación', 'пример', 'приклад', [],
+    '2 + 3 × 4. Not a word problem (problema, задача, задача). "Change this problem": "Cambiar esta operación", "Изменить этот пример", "Змінити цей приклад".')
+add(C, 'step (of a worked problem)', 'paso', 'шаг', 'крок', [],
+    '"Step 2 of 5": "Paso 2 de 5", "Шаг 2 из 5", "Крок 2 з 5". "Next step": "Siguiente paso", "Следующий шаг", "Наступний крок".')
+add(C, 'digit', 'dígito', 'цифра', 'цифра', [], '"up to 15 digits": "hasta 15 dígitos", "до 15 цифр", "до 15 цифр".')
+add(C, 'parentheses', 'paréntesis', 'скобки', 'дужки', [], 'Read aloud: "abre paréntesis", "открыть скобку", "відкрити дужку". uk never "скобки".')
+add(C, 'power; exponent', 'potencia', 'степень', 'степінь', [],
+    '"2 to the power of 4": "2 elevado a 4", "2 в степени 4", "2 у степені 4". ru степень is feminine, uk степінь masculine: "корень 4-й степени", "корінь 4-го степеня".')
+add(C, 'root; cube root', 'raíz; raíz cúbica', 'корень; кубический корень', 'корінь; кубічний корінь', [],
+    '"the 4th root of 16": "la raíz de índice 4 de 16", "корень 4-й степени из 16", "корінь 4-го степеня з 16".')
+add(C, 'squared; cubed', 'al cuadrado; al cubo', 'в квадрате; в кубе', 'у квадраті; у кубі', [], '')
+add(C, 'percent of', 'por ciento de', 'процент от', 'відсоток від', [], '"10% of 50": "10% de 50", "10% от 50", "10% від 50". The word shows in italics in the problem.')
+add(C, 'point (the decimal point)', 'punto', 'точка', 'крапка', [], 'The . key. Every language types a point (Tyler).')
+add(C, 'opposite (of a number)', 'opuesto', 'противоположное число', 'протилежне число', [], 'The ± key, and −(−3) = 3.')
+add(C, 'left to right', 'de izquierda a derecha', 'слева направо', 'зліва направо', [], 'The order of operations.')
+add(C, 'history (a list of earlier ones)', 'historial', 'история', 'історія', [], 'The Calculator\'s History panel.')
+add(C, 'repeating (decimal)', 'periódico', 'в периоде', 'у періоді', [],
+    '"0.16 with 6 repeating": "0.16 con 6 periódico", "0.16, 6 в периоде", "0.16, 6 у періоді".')
+add(C, 'real (number)', 'real', 'действительный', 'дійсний', [],
+    '"No real answer": "No hay respuesta real", "Нет действительного ответа", "Немає дійсної відповіді".')
+add(C, 'put in (a number), to one student', 'Escribe', 'Впиши', 'Впиши', [],
+    '"Put a number after +.": "Escribe un número después de +.", "Впиши число после +.", "Впиши число після +.".')
 
 
 # ---- output

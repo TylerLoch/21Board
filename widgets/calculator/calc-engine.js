@@ -26,7 +26,7 @@
   const api = factory();
   if (typeof module === 'object' && module && module.exports) module.exports = api;
   else root.CalcEngine = api;
-}(typeof self !== 'undefined' ? self : this, function () {
+}(typeof self !== 'undefined' ? self : this, function factory(words) {
   'use strict';
 
   const VERSION = '0.3.0';
@@ -52,28 +52,49 @@
     7: Object.freeze({ sig: 7, sciSig: 6, small: -3, big: 7, bigInclusive: false })
   });
 
-  // Errors (no answer) and notices (a key was ignored, or = came too early). Desmos shows "undefined" for every error;
-  // these say what happened, in a child's words.
-  const MESSAGES = {
-    divzero: { short: 'Can’t divide by 0', message: 'Dividing by 0 has no answer.' },
-    sqrtneg: { short: 'No √ of a negative', message: 'No number times itself makes a negative.' },
-    negroot: { short: 'No real answer', message: 'A negative number has no answer for this root or power.' },
-    zeropow: { short: '0⁰ has no answer', message: '0 to the power of 0 has no agreed answer.' },
-    toobig: { short: 'Too big to show', message: 'The answer is too big for this calculator.' },
-    toosmall: { short: 'Too small to show', message: 'The answer is too close to 0 to show.' },
-    noans: { short: 'No answer above', message: 'Put an answer on the line above to use ans.' },
-    incomplete: { short: 'Not finished yet', message: 'Finish the problem first.' },
-    digits: { short: 'That’s the most digits', message: 'A number can have up to 15 digits.' },
-    long: { short: 'The problem is full', message: 'Press = to work it out.' },
-    lines: { short: 'The page is full', message: 'Clear a line to add another.' },
-    deep: { short: 'Too many inside', message: 'Up to 10 can go inside each other.' },
-    zeroroot: { short: 'No 0th root', message: 'Use a number other than 0 for the root.' },
-    adjacent: { short: 'Put × between them', message: 'Two numbers side by side need a × to multiply.' }
+  // ---- Words -------------------------------------------------------------------------------------------------------
+  // Every word the engine shows or says, in English. Another language comes in through create({ words: { t, lang } }):
+  // t(key, vars) is the widget's Board21.t, reading widgets/calculator/words.js, whose rows have these keys and this
+  // English (tests/words.js keeps the two the same). Errors (no answer) and notices (a key was ignored, or = came too
+  // early): Desmos shows "undefined" for every error; these say what happened, in a child's words. Each has a short
+  // line and a sentence.
+  const ENGLISH_WORDS = {
+    'err.divzero.short': 'Can’t divide by 0', 'err.divzero.message': 'Dividing by 0 has no answer.',
+    'err.sqrtneg.short': 'No √ of a negative', 'err.sqrtneg.message': 'No number times itself makes a negative.',
+    'err.negroot.short': 'No real answer', 'err.negroot.message': 'A negative number has no answer for this root or power.',
+    'err.zeropow.short': '0⁰ has no answer', 'err.zeropow.message': '0 to the power of 0 has no agreed answer.',
+    'err.toobig.short': 'Too big to show', 'err.toobig.message': 'The answer is too big for this calculator.',
+    'err.toosmall.short': 'Too small to show', 'err.toosmall.message': 'The answer is too close to 0 to show.',
+    'err.noans.short': 'No answer above', 'err.noans.message': 'Put an answer on the line above to use ans.',
+    'err.incomplete.short': 'Not finished yet', 'err.incomplete.message': 'Finish the problem first.',
+    'err.digits.short': 'That’s the most digits', 'err.digits.message': 'A number can have up to 15 digits.',
+    'err.long.short': 'The problem is full', 'err.long.message': 'Press = to work it out.',
+    'err.lines.short': 'The page is full', 'err.lines.message': 'Clear a line to add another.',
+    'err.deep.short': 'Too many inside', 'err.deep.message': 'Up to 10 can go inside each other.',
+    'err.zeroroot.short': 'No 0th root', 'err.zeroroot.message': 'Use a number other than 0 for the root.',
+    'err.adjacent.short': 'Put × between them', 'err.adjacent.message': 'Two numbers side by side need a × to multiply.',
+    'need.first': 'Put in a number first.', 'need.power': 'Put a number in the power.', 'need.after': 'Put a number after {op}.',
+    'need.sqrt': 'Put a number under √.', 'need.rootIndex': 'Put a number for the root.', 'need.rootUnder': 'Put a number under the root.',
+    'need.top': 'Put a number on top of the fraction.', 'need.bottom': 'Put a number on the bottom of the fraction.',
+    'need.parens': 'Put a number inside the parentheses.', 'need.pctOf': 'Put a number after % of.',
+    'word.of': 'of',
+    'say.plus': 'plus', 'say.minus': 'minus', 'say.times': 'times', 'say.dividedBy': 'divided by', 'say.negative': 'negative',
+    'say.equals': 'equals', 'say.about': 'is about', 'say.open': 'open parenthesis', 'say.close': 'close parenthesis',
+    'say.squared': '{x} squared', 'say.cubed': '{x} cubed', 'say.power': '{x} to the power of {p}',
+    'say.sqrt': 'the square root of {x}', 'say.cbrt': 'the cube root of {x}', 'say.nthRoot': 'the {k} root of {x}', 'say.rootOf': 'the root {k} of {x}',
+    'say.over': '{top} over {bottom}', 'say.mixed': '{whole} and {top} over {bottom}', 'say.remainder': '{q} remainder {r}',
+    'say.repeating': '{x} with {rep} repeating', 'say.sci': '{m} times 10 to the power of {e}', 'say.pi': 'pi', 'say.percent': '{x} percent',
+    'say.ans': 'ans'
   };
+  const ENGLISH = { lang: 'en', t: (key, vars) => String(ENGLISH_WORDS[key]).replace(/\{([A-Za-z0-9]+)\}/g, (m, k) => vars && vars[k] !== undefined ? String(vars[k]) : m) };
+  const W = words || ENGLISH;
+  const t = (key, vars) => W.t(key, vars);
+  const CODES = ['divzero', 'sqrtneg', 'negroot', 'zeropow', 'toobig', 'toosmall', 'noans', 'incomplete', 'digits', 'long', 'lines', 'deep', 'zeroroot', 'adjacent'];
+  const MESSAGES = Object.fromEntries(CODES.map(c => [c, { short: ENGLISH_WORDS[`err.${c}.short`], message: ENGLISH_WORDS[`err.${c}.message`] }]));   // (English)
   class CalcError extends Error {
     constructor(code) { super(code); this.code = code; }
   }
-  const info = (code, message) => ({ code, short: MESSAGES[code].short, message: message || MESSAGES[code].message });
+  const info = (code, message) => ({ code, short: t(`err.${code}.short`), message: message || t(`err.${code}.message`) });
 
   // ---- Numbers -----------------------------------------------------------------------------------------------------
   // A value is exact, { e: true, n, d } (BigInt numerator and denominator, d > 0, in lowest terms), or approximate,
@@ -609,7 +630,15 @@
   // readers). Everything drawn comes from the engine's own tokens and numbers, and every string is escaped anyway.
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const SYM = { '+': '+', '-': MINUS, '*': '×', '/': '÷' };
-  const SPOKEN = { '+': 'plus', [MINUS]: 'minus', '×': 'times', '÷': 'divided by' };
+  const SPOKEN = { '+': 'say.plus', [MINUS]: 'say.minus', '×': 'say.times', '÷': 'say.dividedBy' };
+  // How each language reads numbers aloud. English and Spanish group digits with commas (1,234) so a voice says one
+  // thousand. A Russian or Ukrainian voice reads 1,234 as a decimal, so their speech has no group commas (1234). English
+  // says the 4th root; the other languages get the digit, and their row writes its ending (корень 4-й степени).
+  const GRAMMAR = { en: { groups: true, ordinal: n => ordinal(n) }, es: { groups: true, ordinal: String }, ru: { groups: false, ordinal: String }, uk: { groups: false, ordinal: String } };
+  const G = GRAMMAR[W.lang] || GRAMMAR.ru;   // (the pseudo language reads as Russian)
+  // The form a percent's word takes in Russian and Ukrainian follows the number before it: 1 процент, 2 процента, 5
+  // процентов. After anything but a number (a group, π), 5's form.
+  const countOf = n => n.k === 'num' ? Number(n.tok.s) : n.k === 'val' ? Math.abs(toNumber(n.v)) : 5;
   const T = '\u2009';   // thin space, around operators in the stylized equation
   const CURSOR = '<span class="ce-cursor"></span>';
   // The √ is drawn, not typed: each font's √ meets the bar over the number in its own way, often with a gap or a step.
@@ -653,7 +682,7 @@
       frac: (n, d) => `<span class="ce-frac"><span class="ce-numer">${n}</span><span class="ce-denom">${d}</span></span>`,
       over: (n, d) => `<span class="ce-frac"><span class="ce-numer">${n}</span><span class="ce-denom">${d}</span></span>`,
       pi: () => '<span class="ce-pi">π</span>',
-      pct: () => '<span class="ce-pct">%</span>',
+      pct: x => x + '<span class="ce-pct">%</span>',
       hole: (cursor, slot) => slot ? `<span class="ce-hole">${cursor ? CURSOR : ''}</span>` : cursor ? CURSOR : '',
       cursor: () => CURSOR,
       chip: x => `<span class="ce-ansref">${x}<span class="ce-anslabel">ans</span></span>`,
@@ -693,7 +722,7 @@
       frac: (n, d) => `<mfrac><mrow>${n}</mrow><mrow>${d}</mrow></mfrac>`,
       over: (n, d) => `<mfrac><mrow>${n}</mrow><mrow>${d}</mrow></mfrac>`,
       pi: () => '<mi>π</mi>',
-      pct: () => '<mo>%</mo>',
+      pct: x => x + '<mo>%</mo>',
       hole: (cursor, slot) => slot ? '<mi class="ce-hole">□</mi>' : '',
       cursor: () => '',
       chip: x => x || '<mi>ans</mi>',
@@ -734,7 +763,7 @@
       frac: (n, d) => `${n} ÷ ${d}`,
       over: (n, d, wrapN, wrapD) => `${wrapIf(n, wrapN)}/${wrapIf(d, wrapD)}`,
       pi: () => 'π',
-      pct: () => '%',
+      pct: x => x + '%',
       hole: () => '',
       cursor: () => '',
       chip: x => x,
@@ -747,38 +776,38 @@
     const S = {
       linear: false,
       number(p) {
-        const sg = p.neg ? 'negative ' : '', g = s => group3(s, 'comma');   // (commas, so screen readers say "one thousand")
+        const neg = t('say.negative') + ' ', sg = p.neg ? neg : '', g = s => G.groups ? group3(s, 'comma') : s;   // (see GRAMMAR)
         switch (p.kind) {
           case 'fixed': return `${sg}${g(p.int)}${p.point ? '.' + p.dec : ''}`;
-          case 'rep': return `${sg}${g(p.int)}.${p.pre}${p.rep} with ${p.rep} repeating`;
-          case 'sci': return `${sg}${p.mant} times 10 to the power of ${p.exp < 0 ? 'negative ' : ''}${Math.abs(p.exp)}`;
-          case 'frac': return `${sg}${g(p.num)} over ${g(p.den)}`;
-          case 'mixed': return `${sg}${g(p.whole)} and ${g(p.num)} over ${g(p.den)}`;
-          case 'rem': return `${g(p.q)} remainder ${g(p.r)}`;
+          case 'rep': return sg + t('say.repeating', { x: `${g(p.int)}.${p.pre}${p.rep}`, rep: p.rep });
+          case 'sci': return sg + t('say.sci', { m: p.mant, e: (p.exp < 0 ? neg : '') + Math.abs(p.exp) });
+          case 'frac': return sg + t('say.over', { top: g(p.num), bottom: g(p.den) });
+          case 'mixed': return sg + t('say.mixed', { whole: g(p.whole), top: g(p.num), bottom: g(p.den), n: Number(p.whole) });
+          case 'rem': return t('say.remainder', { q: g(p.q), r: g(p.r) });
         }
         return '';
       },
-      op: s => ` ${SPOKEN[s] || s} `,
-      imp: () => ' times ',
-      minus: () => 'negative ',
-      open: () => ' open parenthesis ',
-      close: () => ' close parenthesis ',
+      op: s => ` ${SPOKEN[s] ? t(SPOKEN[s]) : s} `,
+      imp: () => ` ${t('say.times')} `,
+      minus: () => t('say.negative') + ' ',
+      open: () => ` ${t('say.open')} `,
+      close: () => ` ${t('say.close')} `,
       ghost: () => '',
       autoOpen: () => '',
       autoClose: () => '',
-      saidParens: x => ` open parenthesis ${x} close parenthesis `,   // (around a negative base: see saysParens)
-      sup: (b, x) => x === '2' ? `${b} squared` : x === '3' ? `${b} cubed` : `${b} to the power of ${x}`,
-      sqrt: x => `the square root of ${x}`,
-      root: (n, x, wn, wx, k) => k === 3 ? `the cube root of ${x}` : k ? `the ${ordinal(k)} root of ${x}` : `the root ${n} of ${x}`,
-      frac: (n, d) => `${n} divided by ${d}`,
-      over: (n, d) => ` ${n} over ${d} `,
-      pi: () => 'pi',
-      pct: () => ' percent',
+      saidParens: x => ` ${t('say.open')} ${x} ${t('say.close')} `,   // (around a negative base: see saysParens)
+      sup: (b, x) => x === '2' ? t('say.squared', { x: b }) : x === '3' ? t('say.cubed', { x: b }) : t('say.power', { x: b, p: x }),
+      sqrt: x => t('say.sqrt', { x }),
+      root: (n, x, wn, wx, k) => k === 3 ? t('say.cbrt', { x }) : k ? t('say.nthRoot', { k: G.ordinal(k), x }) : t('say.rootOf', { k: n, x }),
+      frac: (n, d) => `${n} ${t('say.dividedBy')} ${d}`,
+      over: (n, d) => ` ${t('say.over', { top: n, bottom: d })} `,
+      pi: () => t('say.pi'),
+      pct: (x, n) => t('say.percent', { x, n }),
       hole: () => '',
       cursor: () => '',
-      chip: x => x || 'ans',
+      chip: x => x || t('say.ans'),
       mark: x => x,
-      eq: approx => approx ? ' is about ' : ' equals ',
+      eq: approx => ` ${t(approx ? 'say.about' : 'say.equals')} `,
       answer: x => x,
       word: w => ` ${w} `,
       wrap: x => x.replace(/\s+/g, ' ').trim()
@@ -852,10 +881,10 @@
         s = saysParens(B, ctx, startsNeg(node.a, R) !== startsNeg(node.b, R), paren(x, B.linear ? ctx === 'divisor' || ctx === 'base' || ctx === 'index' : ctx === 'base'));
         break;
       }
-      case 'pct': s = draw(node.a, B, ctx, R) + B.pct(); break;
+      case 'pct': s = B.pct(draw(node.a, B, ctx, R), countOf(node.a)); break;
       case 'of': {
         const lc = ctx === 'right' || ctx === 'divisor' || ctx === 'afterNeg' ? 'right' : ctx === 'exp' || ctx === 'radicand' ? ctx : 'left';
-        s = draw(node.a, B, lc, R) + B.pct() + B.word('of') + draw(node.b, B, 'right', R);
+        s = B.pct(draw(node.a, B, lc, R), countOf(node.a)) + B.word(t('word.of')) + draw(node.b, B, 'right', R);
         break;
       }
       case 'bin':
@@ -1002,7 +1031,7 @@
     // A step's work: what it worked out, = its value (or the answer's piece, for the last step).
     const workOf = (c, region, p) => rendered(Bs, B => {
       const lhs = c.op === 'percent' && c.node.base
-        ? draw(c.node, B, 'start', R) + B.word('of') + draw(c.node.base.a, B, 'start', R)
+        ? draw(c.node, B, 'start', R) + B.word(t('word.of')) + draw(c.node.base.a, B, 'start', R)
         : draw(c.node.k === 'group' ? region : c.node, B, 'start', R);
       return lhs + B.eq(f.approxSign && Bs.pick(B, p).rounded) + B.number(p);
     });
@@ -1444,17 +1473,17 @@
   }
   function incompleteMessage(h) {
     const p = h && h.parent;
-    if (!p) return 'Put in a number first.';
+    if (!p) return t('need.first');
     switch (p.k) {
-      case 'bin': return p.op === '^' ? 'Put a number in the power.' : `Put a number after ${SYM[p.op] || '×'}.`;
-      case 'sqrt': return 'Put a number under √.';
-      case 'root': return h.side === 'b' ? 'Put a number for the root.' : 'Put a number under the root.';
-      case 'frac': return h.side === 'a' ? 'Put a number on top of the fraction.' : 'Put a number on the bottom of the fraction.';
-      case 'neg': return `Put a number after ${MINUS}.`;
-      case 'group': return 'Put a number inside the parentheses.';
-      case 'of': return 'Put a number after % of.';
+      case 'bin': return p.op === '^' ? t('need.power') : t('need.after', { op: SYM[p.op] || '×' });
+      case 'sqrt': return t('need.sqrt');
+      case 'root': return h.side === 'b' ? t('need.rootIndex') : t('need.rootUnder');
+      case 'frac': return h.side === 'a' ? t('need.top') : t('need.bottom');
+      case 'neg': return t('need.after', { op: MINUS });
+      case 'group': return t('need.parens');
+      case 'of': return t('need.pctOf');
     }
-    return MESSAGES.incomplete.message;
+    return t('err.incomplete.message');
   }
   // Repeated =: the last + or − at the top level (outside parentheses and boxes) with everything after it; if there's
   // none, the last % of, then × or ÷; if none, the last power. 5 + 2 = 7, = 9, = 11 · 2 + 3 × 4 = 14, = 26 · 3² = 9, = 81.
@@ -1551,7 +1580,15 @@
   }
 
   // ---- One display (create) ----------------------------------------------------------------------------------------
+  // An engine for other words (create({ words })): the factory again, with them. One per words object.
+  const engines = new WeakMap();
+  function forWords(w) {
+    if (!engines.has(w)) engines.set(w, factory(w));
+    return engines.get(w);
+  }
+  const otherWords = opts => isObj(opts) && isObj(opts.words) && typeof opts.words.t === 'function' && opts.words !== W ? opts.words : null;
   function create(initialOptions) {
+    if (otherWords(initialOptions)) return forWords(initialOptions.words).create(Object.assign({}, initialOptions, { words: undefined }));
     let o = readOptions(initialOptions);
     let S = blank();
     const cache = new WeakMap();   // a problem's worked-out steps (keyed by its token list), drawn with the current options
@@ -1819,6 +1856,7 @@
   // above, and it follows when an earlier line is changed. = (Enter) starts a new line below; ⌫ on an empty line
   // removes it; ↑ ↓ move between lines; a line is tapped to change it (focus); undo and redo as in Desmos.
   function createSheet(initialOptions) {
+    if (otherWords(initialOptions)) return forWords(initialOptions.words).createSheet(Object.assign({}, initialOptions, { words: undefined }));
     let o = readOptions(initialOptions);
     let L = [{ tokens: [], frac: false }], focus = 0, notice = null;
     let undos = [], redos = [];
@@ -2043,6 +2081,7 @@
       if ((l === 'a' || e.code === 'KeyA') && e.shiftKey && e.metaKey) return 'toggle';
       return null;
     }
+    if (e.code === 'NumpadDecimal' && (k === ',' || k === '.' || k === 'Decimal')) return 'point';   // (the numpad's point key: Russian and Ukrainian layouts send a comma. With Num Lock off it sends Delete, which stays AC.)
     if (e.altKey && e.shiftKey && (k === 'a' || k === 'A' || e.code === 'KeyA')) return 'toggle';
     if (/^[0-9]$/.test(k)) return k;
     const slash = options && options.slash === 'fraction' ? 'over' : 'divide';
@@ -2126,6 +2165,6 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
 
   return Object.freeze({
     version: VERSION, create, createSheet, calc, keyFromEvent, readOptions, DEFAULTS, LIMITS, DIGITS, KEYS, RULES, CSS,
-    MESSAGES: JSON.parse(JSON.stringify(MESSAGES))
+    MESSAGES: JSON.parse(JSON.stringify(MESSAGES)), ENGLISH_WORDS: Object.assign({}, ENGLISH_WORDS)
   });
 }));

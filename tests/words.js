@@ -11,10 +11,14 @@
  *   4. the Sheet: --sheet's columns, plural lines and hints, and --apply's changes, conflicts, and English edits;
  *   5-12. the engine: lookup, plurals, placeholders, numbers and dates, frame names and addresses, the pseudo
  *      language, and the common words; and the fonts: the board's Inter has every letter of tools/inter-chars.json and
- *      every words table, one weight axis with a heavier regular, and the Calculator's italic has its letters;
+ *      every words table, one weight axis with a heavier regular, and the Calculator's italic has every letter of its
+ *      word of;
  *   13. the Clock's Time in words, against typed cases. Edit a number row, and edit its case in the same change.
+ *   14. the Calculator: its engine's English is words.js's, and its problems read aloud in four languages, against typed
+ *      cases.
+ *   15. Weather's sentences, against typed cases, and the English dates Intl gives.
  * The rule checks, the Sheet, and the engine's plurals run on a widget of the tests' own (FIXTURE below), so a
- * reviewer's edit to a real widget's words never breaks them, but for 13. It writes no file: every broken copy and
+ * reviewer's edit to a real widget's words never breaks them, but for 13 to 15. It writes no file: every broken copy and
  * round trip stays in memory.
  */
 'use strict';
@@ -273,9 +277,9 @@ test('the starter is checked as a widget is: its table, by its file and line', (
   r = W.check({ files: fixture({ [TEMPLATE]: bad }) });
   eq(r.problems, [`${TEMPLATE} line ${lineOf(bad, 'add: {')}: add has no Russian.`], 'a row with no Russian');
 });
-// Widgets in four languages, and those still to come (docs/ROADMAP.md): NOT_YET shrinks each phase, and is empty after
-// Phase 4b. A widget that isn't in it lists all four languages and has a table; one in it lists none.
-const NOT_YET = ['calculator', 'weather'];
+// Every widget lists all four languages and has a words table (CLAUDE.md: a new widget ships all four). NOT_YET would
+// hold one still to come; it is empty.
+const NOT_YET = [];
 test('every widget lists all four languages and has a words table, but those still to come (NOT_YET), which list none', () => {
   need();
   const box = { self: {} };
@@ -562,7 +566,8 @@ test('fonts: one weight axis and a heavier regular', () => {
 test('fonts: the Calculator’s letters', () => {
   const f = font('widgets/calculator/fonts/InterItalic-21Board.woff2');
   const text = ['widgets/calculator/index.html', 'docs/calculator-manual/page-src.html'].map(read).join('\n');
-  const letters = [...text.matchAll(/<i>([^<]*)<\/i>/g)].map(m => m[1]).concat([...read('widgets/calculator/calc-engine.js').matchAll(/\.word\('([^']*)'\)/g)].map(m => m[1])).join('');
+  const of = W.parse('widgets/calculator/words.js', read('widgets/calculator/words.js')).window['word.of'];
+  const letters = [...text.matchAll(/<i>([^<]*)<\/i>/g)].map(m => m[1]).concat(['en', 'es', 'ru', 'uk'].map(l => of[l])).join('');
   const lacks = [...new Set(letters)].filter(ch => !f.cmap.has(ch.codePointAt(0)));
   yes(letters.length && !lacks.length, `the italic lacks ${lacks.join(' ')}`);
   eq(f.axes.map(a => a.tag), ['wght'], 'fvar axes');
@@ -626,6 +631,196 @@ test('Time in words: the Clock’s builder in four languages, case by case, and 
     if (w.said.length) off.push(`${lang}: ${w.said.slice(0, 3).map(s => s.join(' ')).join(' | ')}`);
   });
   eq(off.slice(0, 12), [], 'Time in words');
+});
+
+// ---- 14. The Calculator: its engine keeps its English for Node and the manual, and builds another language's words
+// from words.js (create({ words })). The cases are typed here on purpose: they are the grammar check (no digit groups in
+// Russian and Ukrainian speech, a percent's form after its number, целая and ціла й, a root's ending). A reviewer's edit
+// to a say.* row changes its case in the same change.
+const CALC_CASES = [
+  ['2+3×4', {}, ['2 plus 3 times 4 equals 14', '2 más 3 por 4 es igual a 14', '2 плюс 3 умножить на 4 равно 14', '2 плюс 3 помножити на 4 дорівнює 14']],
+  ['−3²+√16', {}, ['negative 3 squared plus the square root of 16 equals negative 5', 'menos 3 al cuadrado más la raíz cuadrada de 16 es igual a menos 5', 'минус 3 в квадрате плюс квадратный корень из 16 равно минус 5', 'мінус 3 у квадраті плюс квадратний корінь з 16 дорівнює мінус 5']],
+  ['2^3', {}, ['2 cubed equals 8', '2 al cubo es igual a 8', '2 в кубе равно 8', '2 у кубі дорівнює 8']],
+  ['2^4', {}, ['2 to the power of 4 equals 16', '2 elevado a 4 es igual a 16', '2 в степени 4 равно 16', '2 у степені 4 дорівнює 16']],
+  ['1÷3', {}, ['1 divided by 3 equals 0.3333333333', '1 entre 3 es igual a 0.3333333333', '1 разделить на 3 равно 0.3333333333', '1 поділити на 3 дорівнює 0.3333333333']],
+  ['∛8', {}, ['the cube root of 8 equals 2', 'la raíz cúbica de 8 es igual a 2', 'кубический корень из 8 равно 2', 'кубічний корінь з 8 дорівнює 2']],
+  ['3⁄4', {}, ['3 over 4 equals 0.75', '3 sobre 4 es igual a 0.75', '3 дробь 4 равно 0.75', '3 дріб 4 дорівнює 0.75']],
+  ['1024×1', {}, ['1,024 times 1 equals 1,024', '1,024 por 1 es igual a 1,024', '1024 умножить на 1 равно 1024', '1024 помножити на 1 дорівнює 1024']],
+  ['1234567.89+1', {}, ['1,234,567.89 plus 1 equals 1,234,568.89', '1,234,567.89 más 1 es igual a 1,234,568.89', '1234567.89 плюс 1 равно 1234568.89', '1234567.89 плюс 1 дорівнює 1234568.89']],
+  ['10%50', {}, ['10 percent of 50 equals 5', '10 por ciento de 50 es igual a 5', '10 процентов от 50 равно 5', '10 відсотків від 50 дорівнює 5']],
+  ['1%200', {}, ['1 percent of 200 equals 2', '1 por ciento de 200 es igual a 2', '1 процент от 200 равно 2', '1 відсоток від 200 дорівнює 2']],
+  ['2%50', {}, ['2 percent of 50 equals 1', '2 por ciento de 50 es igual a 1', '2 процента от 50 равно 1', '2 відсотки від 50 дорівнює 1']],
+  ['5%40', {}, ['5 percent of 40 equals 2', '5 por ciento de 40 es igual a 2', '5 процентов от 40 равно 2', '5 відсотків від 40 дорівнює 2']],
+  ['21%100', {}, ['21 percent of 100 equals 21', '21 por ciento de 100 es igual a 21', '21 процент от 100 равно 21', '21 відсоток від 100 дорівнює 21']],
+  ['2.5%40', {}, ['2.5 percent of 40 equals 1', '2.5 por ciento de 40 es igual a 1', '2.5 процента от 40 равно 1', '2.5 відсотка від 40 дорівнює 1']],
+  ['(2+3)%40', {}, ['open parenthesis 2 plus 3 close parenthesis percent of 40 equals 2', 'abre paréntesis 2 más 3 cierra paréntesis por ciento de 40 es igual a 2', 'открыть скобку 2 плюс 3 закрыть скобку процентов от 40 равно 2', 'відкрити дужку 2 плюс 3 закрити дужку відсотків від 40 дорівнює 2']],
+  ['17÷5', { answerAs: 'remainder' }, ['17 divided by 5 equals 3 remainder 2', '17 entre 5 es igual a 3, residuo 2', '17 разделить на 5 равно 3, остаток 2', '17 поділити на 5 дорівнює 3, остача 2']],
+  ['7÷2', { answerAs: 'mixed' }, ['7 divided by 2 equals 3 and 1 over 2', '7 entre 2 es igual a 3 y 1 sobre 2', '7 разделить на 2 равно 3 целых и 1 дробь 2', '7 поділити на 2 дорівнює 3 цілих і 1 дріб 2']],
+  ['3÷2', { answerAs: 'mixed' }, ['3 divided by 2 equals 1 and 1 over 2', '3 entre 2 es igual a 1 y 1 sobre 2', '3 разделить на 2 равно 1 целая и 1 дробь 2', '3 поділити на 2 дорівнює 1 ціла й 1 дріб 2']],
+  ['43÷2', { answerAs: 'mixed' }, ['43 divided by 2 equals 21 and 1 over 2', '43 entre 2 es igual a 21 y 1 sobre 2', '43 разделить на 2 равно 21 целая и 1 дробь 2', '43 поділити на 2 дорівнює 21 ціла й 1 дріб 2']],
+  ['1÷6', { repeatingBar: true }, ['1 divided by 6 equals 0.16 with 6 repeating', '1 entre 6 es igual a 0.16 con 6 periódico', '1 разделить на 6 равно 0.16, 6 в периоде', '1 поділити на 6 дорівнює 0.16, 6 у періоді']],
+  ['3±²', {}, ['open parenthesis negative 3 close parenthesis squared equals 9', 'abre paréntesis menos 3 cierra paréntesis al cuadrado es igual a 9', 'открыть скобку минус 3 закрыть скобку в квадрате равно 9', 'відкрити дужку мінус 3 закрити дужку у квадраті дорівнює 9']],
+  ['2−3±', {}, ['2 minus negative 3 equals 5', '2 menos menos 3 es igual a 5', '2 минус минус 3 равно 5', '2 мінус мінус 3 дорівнює 5']],
+  ['1⁄2→²', {}, ['1 over 2 squared equals 0.25', '1 sobre 2 al cuadrado es igual a 0.25', '1 дробь 2 в квадрате равно 0.25', '1 дріб 2 у квадраті дорівнює 0.25']],
+  ['ⁿ√4→16', {}, ['the 4th root of 16 equals 2', 'la raíz de índice 4 de 16 es igual a 2', 'корень 4-й степени из 16 равно 2', 'корінь 4-го степеня з 16 дорівнює 2']],
+  ['ⁿ√2→9', {}, ['the 2nd root of 9 equals 3', 'la raíz de índice 2 de 9 es igual a 3', 'корень 2-й степени из 9 равно 3', 'корінь 2-го степеня з 9 дорівнює 3']],
+  ['ⁿ√11→2048', {}, ['the 11th root of 2,048 equals 2', 'la raíz de índice 11 de 2,048 es igual a 2', 'корень 11-й степени из 2048 равно 2', 'корінь 11-го степеня з 2048 дорівнює 2']],
+  ['ⁿ√2.5→9', {}, ['the root 2.5 of 9 equals 2.408224685', 'la raíz de índice 2.5 de 9 es igual a 2.408224685', 'корень степени 2.5 из 9 равно 2.408224685', 'корінь степеня 2.5 з 9 дорівнює 2.408224685']],
+  ['2^0.5', {}, ['2 to the power of 0.5 equals 1.414213562', '2 elevado a 0.5 es igual a 1.414213562', '2 в степени 0.5 равно 1.414213562', '2 у степені 0.5 дорівнює 1.414213562']],
+  ['10^20', {}, ['10 to the power of 20 equals 1 times 10 to the power of 20', '10 elevado a 20 es igual a 1 por 10 elevado a 20', '10 в степени 20 равно 1 умножить на 10 в степени 20', '10 у степені 20 дорівнює 1 помножити на 10 у степені 20']],
+  ['1÷10^20', {}, ['1 divided by 10 to the power of 20 equals 1 times 10 to the power of negative 20', '1 entre 10 elevado a 20 es igual a 1 por 10 elevado a menos 20', '1 разделить на 10 в степени 20 равно 1 умножить на 10 в степени минус 20', '1 поділити на 10 у степені 20 дорівнює 1 помножити на 10 у степені мінус 20']],
+  ['3÷4', { answerAs: 'fraction' }, ['3 divided by 4 equals 3 over 4', '3 entre 4 es igual a 3 sobre 4', '3 разделить на 4 равно 3 дробь 4', '3 поділити на 4 дорівнює 3 дріб 4']],
+  ['22÷4', { answerAs: 'fraction' }, ['22 divided by 4 equals 11 over 2', '22 entre 4 es igual a 11 sobre 2', '22 разделить на 4 равно 11 дробь 2', '22 поділити на 4 дорівнює 11 дріб 2']],
+  ['π×2', {}, ['pi times 2 equals 6.283185307', 'pi por 2 es igual a 6.283185307', 'пи умножить на 2 равно 6.283185307', 'пі помножити на 2 дорівнює 6.283185307']]
+];
+// (The problem's text with the word of, then two rows of messages: = too early, 16 digits, 1 ÷ 0, an empty root; √−4,
+// an empty fraction top and bottom, the 0th root of 8.)
+const CALC_OF = ['10% of 50 = 5', '10% de 50 = 5', '10% от 50 = 5', '10% від 50 = 5'];
+const CALC_MESSAGES = [
+  ['Not finished yet. Put a number after +. | That’s the most digits. A number can have up to 15 digits. | Can’t divide by 0. Dividing by 0 has no answer. | Put a number for the root.',
+    'Aún sin terminar. Escribe un número después de +. | Ya no caben más dígitos. Un número puede tener hasta 15 dígitos. | No se puede dividir entre 0. Dividir entre 0 no tiene respuesta. | Escribe el índice de la raíz.',
+    'Ещё не закончено. Впиши число после +. | Больше цифр нельзя. В числе может быть до 15 цифр. | На 0 делить нельзя. У деления на 0 нет ответа. | Впиши степень корня.',
+    'Ще не закінчено. Впиши число після +. | Більше цифр не можна. У числі може бути до 15 цифр. | На 0 ділити не можна. Ділення на 0 не має відповіді. | Впиши степінь кореня.'],
+  ['No √ of a negative. No number times itself makes a negative. | Put a number on top of the fraction. | Put a number on the bottom of the fraction. | No 0th root. Use a number other than 0 for the root.',
+    'No hay √ de un negativo. Ningún número multiplicado por sí mismo da un negativo. | Escribe un número en la parte de arriba de la fracción. | Escribe un número en la parte de abajo de la fracción. | No hay raíz de índice 0. Usa un número distinto de 0 para la raíz.',
+    'Нет √ из отрицательного. Число, умноженное само на себя, не бывает отрицательным. | Впиши число вверху дроби. | Впиши число внизу дроби. | Нет корня 0-й степени. Для степени корня возьми любое число, кроме 0.',
+    'Немає √ з від’ємного. Число, помножене саме на себе, не буває від’ємним. | Впиши число вгорі дробу. | Впиши число внизу дробу. | Немає кореня 0-го степеня. Для степеня кореня візьми будь-яке число, крім 0.']
+];
+const calcEngine = () => require(path.join(ROOT, 'widgets', 'calculator', 'calc-engine.js'));
+const calcTable = () => W.parse('widgets/calculator/words.js', read('widgets/calculator/words.js'));
+test('the Calculator: its engine’s English is words.js’s', () => {
+  need();
+  const C = calcEngine(), table = calcTable(), en = engine('en', table), off = [];
+  yes(C.ENGLISH_WORDS && typeof C.ENGLISH_WORDS === 'object', 'calc-engine.js exports no ENGLISH_WORDS');
+  for (const [k, v] of Object.entries(C.ENGLISH_WORDS)) {
+    const row = table.window[k], forms = row && (typeof row.en === 'string' ? [row.en] : Object.values(row.en || {}));
+    if (!forms || !forms.length || forms.some(f => f !== v)) off.push(`${k}: the engine’s “${v}”, words.js’s ${JSON.stringify(row && row.en)}`);
+  }
+  for (const [id, key] of [['P', 'rule.p'], ['G', 'rule.g'], ['E', 'rule.e'], ['MD', 'rule.md'], ['AS', 'rule.as'], ['O', 'rule.o']]) if (en.t(key) !== C.RULES[id]) off.push(`${key}: “${en.t(key)}”, RULES.${id} “${C.RULES[id]}”`);
+  const pairs = [...read('widgets/calculator/index.html').matchAll(/\['([^']+)', '(\w+)', '(?:adv|fn|op|num)'/g)].map(m => [m[1], m[2]]);
+  if (pairs.length !== 31) off.push(`the page’s KEYS table: ${pairs.length} keys, want 31`);
+  for (const [k, area] of pairs) if (!C.KEYS[k] || en.t('key.' + area) !== C.KEYS[k].name) off.push(`key.${area}: “${en.t('key.' + area)}”, KEYS.${k} “${C.KEYS[k] && C.KEYS[k].name}”`);
+  if (en.t('key.pctApple') !== 'percent') off.push(`key.pctApple: “${en.t('key.pctApple')}”`);
+  // English through words.js draws, says, and saves what the engine's own English does.
+  const SEQ = ['17÷5=×5=', '100÷3==', '17÷5=ans', '17÷5=±', '17÷5=√=', '17÷5=²=', '17÷5=÷5=', '17÷5=⇄×5=', '2+17÷5=×5=', '17÷5=×', '15÷5=×2=', '17÷5=×5÷3=⇄'];
+  const runs = SEQ.flatMap(keys => [[keys, {}], [keys, { answerAs: 'fraction' }]]).concat(CALC_CASES.map(([keys, o]) => [keys, o]));
+  const look = c => JSON.stringify([c.state(), c.serialize()]);
+  for (const [keys, o] of runs) {
+    const a = C.create(Object.assign({ separators: 'faint' }, o)), b = C.create(Object.assign({ separators: 'faint' }, o, { words: { t: en.t, lang: 'en' } }));
+    a.input(keys); b.input(keys);
+    if (look(a) !== look(b)) off.push(`${keys} ${JSON.stringify(o)}: English through words.js differs`);
+  }
+  if (en.said.length) off.push(`said: ${en.said.slice(0, 3).map(s => s.join(' ')).join(' | ')}`);
+  eq(off.slice(0, 12), [], 'the engine’s English');
+});
+test('the Calculator in four languages, case by case', () => {
+  need();
+  const C = calcEngine(), table = calcTable(), LANGS = ['en', 'es', 'ru', 'uk'], off = [];
+  LANGS.forEach((lang, i) => {
+    const w = engine(lang, table), words = { t: w.t, lang }, typed = (keys, o) => { const c = C.create(Object.assign({ words }, o)); c.input(keys); return c; };
+    const got = [];
+    for (const [keys, o, want] of CALC_CASES) {
+      const c = C.calc(keys, Object.assign({ separators: 'faint' }, o, { words })), said = (c.mode === 'done' ? c.equation : c.expression).speech;
+      got.push(said);
+      if (said !== want[i]) off.push(`${lang} ${keys}: “${said}”, want “${want[i]}”`);
+    }
+    const of = C.calc('10%50', { separators: 'faint', words }).equation.text;
+    if (of !== CALC_OF[i]) off.push(`${lang} 10%50: “${of}”, want “${CALC_OF[i]}”`);
+    const a = typed('2+'); a.press('equals');
+    const b = typed('1234567890123456'), z = C.calc('1÷0', { words });
+    const r = typed('ⁿ√'); r.press('equals');
+    const s = C.calc('√4±', { words }), z0 = C.calc('ⁿ√0→8', { words });
+    const f = typed('⁄'); f.press('equals');
+    const g = typed('1⁄'); g.press('equals');
+    const msgs = [`${a.state().notice.short}. ${a.state().notice.message} | ${b.state().notice.short}. ${b.state().notice.message} | ${z.error.short}. ${z.error.message} | ${r.state().notice.message}`,
+      `${s.error.short}. ${s.error.message} | ${f.state().notice.message} | ${g.state().notice.message} | ${z0.error.short}. ${z0.error.message}`];
+    msgs.forEach((m, j) => { if (m !== CALC_MESSAGES[j][i]) off.push(`${lang} messages ${j + 1}: “${m}”, want “${CALC_MESSAGES[j][i]}”`); });
+    for (const x of got.concat(of, msgs)) if (/[{}]/.test(x)) off.push(`${lang}: “${x}” has a brace left`);
+    if (w.said.length) off.push(`${lang}: ${w.said.slice(0, 3).map(x => x.join(' ')).join(' | ')}`);
+  });
+  eq(off.slice(0, 12), [], 'the Calculator read aloud');
+});
+
+// ---- 15. Weather's sentences: its page's builders (the "// #region Sentences" region, which reads no outer name) with
+// its table, in each language. Weekdays and dates go in as Intl writes them. Typed here on purpose: they are the grammar
+// check. In the cases, · is a no-break space; " · " is the middle dot between two lines.
+const WX_SENT = {
+  clock: ['12·AM | 4·AM | 9:05·AM | 12·PM | 3·PM | 6·PM | 11·PM', '12·a.m. | 4·a.m. | 9:05·a.m. | 12·p.m. | 3·p.m. | 6·p.m. | 11·p.m.',
+    '12·ночи | 4·утра | 9:05·утра | 12·дня | 3·дня | 6·вечера | 11·вечера', '12·ночі | 4·ранку | 9:05·ранку | 12·дня | 3·дня | 6·вечора | 11·вечора'],
+  'summary 1': ['Mostly sunny all day. / Clear tonight.', 'Mayormente soleado todo el día. / Despejado esta noche.', 'Преимущественно солнечно весь день. / Этой ночью ясно.', 'Переважно сонячно весь день. / Цієї ночі ясно.'],
+  'summary 2': ['Sunny until 1·PM, then cloudy.', 'Soleado hasta la 1·p.m., luego nublado.', 'Солнечно до 1·дня, затем облачно.', 'Сонячно до 1·дня, потім хмарно.'],
+  'summary 3': ['Rain until 3·PM, then partly cloudy until 8·PM.', 'Lluvia hasta las 3·p.m., luego parcialmente nublado hasta las 8·p.m.', 'Дождь до 3·дня, затем переменная облачность до 8·вечера.', 'Дощ до 3·дня, потім мінлива хмарність до 8·вечора.'],
+  'air later': ['Good today. Moderate on Wednesday. / Good through Friday.', 'Bueno hoy. Moderado el miércoles. / Bueno hasta el viernes.', 'Сегодня хорошее. В среду умеренное. / До пятницы хорошее.', 'Сьогодні добра. У середу помірна. / До п’ятниці добра.'],
+  'hero air': ['Air quality 142, unhealthy for sensitive groups', 'Calidad del aire 142, insalubre para grupos sensibles', 'Качество воздуха 142, вредное для чувствительных групп', 'Якість повітря 142, шкідлива для чутливих груп'],
+  'next phase': ['Full moon today | New moon tomorrow | First quarter on Thursday | Last quarter on Dec 23', 'Luna llena hoy | Luna nueva mañana | Cuarto creciente el jueves | Cuarto menguante el 23 dic',
+    'Полнолуние сегодня | Новолуние завтра | Первая четверть в четверг | Последняя четверть 23 дек.', 'Повня сьогодні | Молодик завтра | Перша чверть у четвер | Остання чверть 23 груд.'],
+  span: ['Until further notice | From Wed 9·AM | Until 1·PM | Until 6·PM | Until Wed 9·AM | Tue 11·PM to 9·AM | Tue 11·PM to Wed 9·AM',
+    'Hasta nuevo aviso | Desde el miércoles 9·a.m. | Hasta la 1·p.m. | Hasta las 6·p.m. | Hasta el miércoles 9·a.m. | Del martes 11·p.m. a las 9·a.m. | Del martes 11·p.m. al miércoles 9·a.m.',
+    'До отмены | С ср 9·утра | До 1·дня | До 6·вечера | До ср 9·утра | С вт 11·вечера до 9·утра | С вт 11·вечера до ср 9·утра',
+    'До скасування | З ср 9·ранку | До 1·дня | До 6·вечора | До ср 9·ранку | З вт 11·вечора до 9·ранку | З вт 11·вечора до ср 9·ранку'],
+  'note today': ['Feels·like·31°·now. High·of·40°·at·2·PM.', 'Sensación·térmica·de·31°·ahora. Máxima·de·40°·a·las·2·p.m.', 'Сейчас·ощущается·как·31°. Максимум·40°·в·2·дня.', 'Зараз·відчувається·як·31°. Максимум·40°·о·2·дня.'],
+  'note next': ['Feels·like·18°·at·8·AM. High·of·40°·at·1·PM.', 'Sensación·térmica·de·18°·a·las·8·a.m. Máxima·de·40°·a·la·1·p.m.', 'Ощущается·как·18°·в·8·утра. Максимум·40°·в·1·дня.', 'Відчувається·як·18°·о·8·ранку. Максимум·40°·о·1·дня.'],
+  'note at 11': ['High·of·40°·at·11·AM. High·of·40°·at·11·PM.', 'Máxima·de·40°·a·las·11·a.m. Máxima·de·40°·a·las·11·p.m.', 'Максимум·40°·в·11·утра. Максимум·40°·в·11·вечера.', 'Максимум·40°·об·11·ранку. Максимум·40°·об·11·вечора.'],
+  'advice lead': ['“Dress for” | cold weather. | Dress for cold weather. Bring a rain jacket. Wear boots.', '“Vístete para un día” | muy frío. | Vístete para un día muy frío. Lleva un impermeable. Ponte botas.',
+    '“Одевайся по погоде:” | холодно. | Одевайся по погоде: холодно. Возьми дождевик. Надень сапоги.', '“Одягайся як на” | холодну погоду. | Одягайся як на холодну погоду. Візьми дощовик. Взуй чоботи.'],
+  simple: ['Cold and sunny. | Very cold and snowy. | Warm and stormy.', 'Muy frío y soleado. | Muy, muy frío y con nieve. | Caluroso y con tormenta.', 'Холодно и солнечно. | Очень холодно и снежно. | Жарко и гроза.', 'Холодно й сонячно. | Дуже холодно й сніжно. | Спекотно й грозово.'],
+  amounts: ['0·inches | 0.4·inches | 1·inch | 1.5·inches | 2·inches | 5·inches | 21·inches | 2.5 cm', '0·pulgadas | 0.4·pulgadas | 1·pulgada | 1.5·pulgadas | 2·pulgadas | 5·pulgadas | 21·pulgadas | 2.5 cm',
+    '0·дюймов | 0.4·дюйма | 1·дюйм | 1.5·дюйма | 2·дюйма | 5·дюймов | 21·дюйм | 2.5 см', '0·дюймів | 0.4·дюйма | 1·дюйм | 1.5·дюйма | 2·дюйми | 5·дюймів | 21·дюйм | 2.5 см'],
+  daylight: ['9 hr 5 min of daylight | 45% lit', '9 h 5 min de luz del día | 45% iluminada', 'Световой день 9 ч 5 мин | Освещена на 45%', 'Світловий день 9 год 5 хв | Освітлений на 45%'],
+  wind: ['Feels like 0° · Wind 22·km/h NW | Gusts 30·mph | From the west', 'Sensación térmica 0° · Viento 22·km/h NO | Ráfagas de 30·mph | Del oeste',
+    'Ощущается как 0° · Ветер 22·км/ч СЗ | Порывы до 30·миль/ч | С запада', 'Відчувається як 0° · Вітер 22·км/год ПнЗх | Пориви до 30·миль/год | Із заходу'],
+  compare: ['Same as today | 53° colder | Today’s high is 40°. | Snow 0 inches · Rain 0.4 inches', 'Igual que hoy | 53° más frío | La máxima de hoy es 40°. | Nieve 0 pulgadas · Lluvia 0.4 pulgadas',
+    'Как сегодня | На 53° холоднее | Сегодня максимум 40°. | Снег 0 дюймов · Дождь 0.4 дюйма', 'Як сьогодні | На 53° холодніше | Сьогодні максимум 40°. | Сніг 0 дюймів · Дощ 0.4 дюйма']
+};
+// What Intl gives each language for the weekdays and the date the builders take.
+const WX_INTL = { en: ['Wed', 'Tue', 'Dec 23'], es: ['miércoles', 'martes', '23 dic'], ru: ['ср', 'вт', '23 дек.'], uk: ['ср', 'вт', '23 груд.'] };
+test('Weather’s sentences, case by case, and the English dates Intl gives', () => {
+  need();
+  const page = read('widgets/weather/index.html'), a = page.indexOf('// #region Sentences'), b = page.indexOf('// #endregion Sentences', a);
+  yes(a >= 0 && b > a, 'widgets/weather/index.html: the "Sentences" region is missing');
+  const S = vm.compileFunction(page.slice(a, b) + '\nreturn { ON, THRU, TIER_ROW, ADVICE, apKey, onePeriod, clockText, atText, summaryText, airText, phaseText, spanText, noteText, adviceParts, simpleText };', [], { filename: 'weather#sentences' })();
+  const table = W.parse('widgets/weather/words.js', read('widgets/weather/words.js')), LANGS = ['en', 'es', 'ru', 'uk'], LOC = { en: 'en-US', es: 'es-US', ru: 'ru-RU', uk: 'uk-UA' };
+  const NB = ' ', typed = s => s.replace(/(\S)·(?=\S)/g, '$1' + NB), off = [];
+  LANGS.forEach((lang, i) => {
+    const w = engine(lang, table), t = w.t, loc = LOC[lang];
+    const cap = s => Words.format.capital(s, loc), lc = s => s.slice(0, 1).toLocaleLowerCase(loc) + s.slice(1);
+    const [wed, tue, dec23] = WX_INTL[lang], at = (h, m = 0) => ({ h, m });
+    const p = S.adviceParts('Dress for cold weather. Bring a rain jacket. Wear boots.', t) || {};
+    const got = {
+      clock: [0, 4, 9, 12, 15, 18, 23].map(h => S.clockText(h, h === 9 ? 5 : 0, t)).join(' | '),
+      'summary 1': S.summaryText([{ sky: 'sky.mostlySunny', day: true, h: 12, m: 0 }], t, cap, lc) + ' / ' + S.summaryText([{ sky: 'sky.clear', day: false, h: 0, m: 0 }], t, cap, lc),
+      'summary 2': S.summaryText([{ sky: 'sky.sunny', day: true, h: 12, m: 0 }, { sky: 'sky.cloudy', day: true, h: 13, m: 0 }], t, cap, lc),
+      'summary 3': S.summaryText([{ sky: 'sky.rain', day: true, h: 12, m: 0 }, { sky: 'sky.partly', day: true, h: 15, m: 0 }, { sky: 'sky.cloudy', day: false, h: 20, m: 0 }], t, cap, lc),
+      'air later': S.airText(['aq.good', 'aq.moderate'], [2, 3], t, cap, lc) + ' / ' + S.airText(['aq.good', 'aq.good', 'aq.good', 'aq.good'], [2, 3, 4, 5], t, cap, lc),
+      'hero air': t('hero.airLevel', { n: 142, level: lc(t('aq.sensitive')) }),
+      'next phase': [S.phaseText('moon.full', 0, 2, '', t, cap, lc), S.phaseText('moon.new', 1, 3, '', t, cap, lc), S.phaseText('moon.first', 2, 4, '', t, cap, lc), S.phaseText('moon.last', 29, 3, dec23, t, cap, lc)].join(' | '),
+      span: [S.spanText({ kind: 'ongoing' }, t), S.spanText({ kind: 'from', day: wed, start: at(9) }, t), S.spanText({ kind: 'until', end: at(13) }, t), S.spanText({ kind: 'until', end: at(18) }, t),
+        S.spanText({ kind: 'untilDay', day2: wed, end: at(9) }, t), S.spanText({ kind: 'toTime', day: tue, start: at(23), end: at(9) }, t), S.spanText({ kind: 'toDay', day: tue, start: at(23), day2: wed, end: at(9) }, t)].join(' | '),
+      'note today': S.noteText('feelsNow', '31°', 0, 0, t) + ' ' + S.noteText('high', '40°', 14, 0, t),
+      'note next': S.noteText('feels8', '18°', 8, 0, t) + ' ' + S.noteText('high', '40°', 13, 0, t),
+      'note at 11': S.noteText('high', '40°', 11, 0, t) + ' ' + S.noteText('high', '40°', 23, 0, t),
+      'advice lead': `“${p.lead}” | ${p.rest} | ${[p.lead + ' ' + p.rest].concat(p.extra || []).join(' ')}`,
+      simple: [S.simpleText('cold', 'simple.sunny', t, cap), S.simpleText('very cold', 'simple.snowy', t, cap), S.simpleText('warm', 'simple.stormy', t, cap)].join(' | '),
+      amounts: [0, 0.4, 1, 1.5, 2, 5, 21].map(v => t('unit.inch', { n: v }).replace(' ', NB)).join(' | ') + ' | ' + t('unit.cm', { n: 2.5 }),
+      daylight: t('sun.ofDaylight', { daylight: t('sun.daylight', { h: 9, m: 5 }) }) + ' | ' + t('moon.lit', { n: 45 }),
+      wind: t('hero.feels', { t: '0°' }) + ' · ' + t('hero.windFrom', { speed: '22' + NB + t('unit.kmh'), dir: t('dir.nw') }) + ' | ' + t('wind.gusts', { speed: '30' + NB + t('unit.mph') }) + ' | ' + t('fromDir.w'),
+      compare: [t('cmp.same'), t('cmp.colder', { n: 53 }), t('cmp.todayHigh', { t: '40°' }), t('day.snow', { amount: t('unit.inch', { n: 0 }) }) + ' · ' + t('day.rain', { amount: t('unit.inch', { n: 0.4 }) })].join(' | ')
+    };
+    for (const [k, want] of Object.entries(WX_SENT)) if (got[k] !== typed(want[i])) off.push(`${lang} ${k}: “${sp(got[k])}”, want “${want[i]}”`);
+    if (S.adviceParts('Dress for cold weather', t) !== null) off.push(`${lang}: adviceParts of advice ADVICE doesn’t match isn’t null`);
+    for (let h = 0; h < 24; h++) for (const x of [S.clockText(h, 0, t), S.atText(h, 0, t)]) if (/[{}]|\.\./.test(x)) off.push(`${lang} ${h}:00: “${x}”`);
+    if (w.said.length) off.push(`${lang}: ${w.said.slice(0, 3).map(s => s.join(' ')).join(' | ')}`);
+  });
+  // The guard: Intl's en-US, in UTC, gives exactly the English Weather built by hand before it took the window's language.
+  const D = (s, o) => Words.format.date(Date.UTC(...s.split('-').map((v, j) => +v - (j === 1))), Object.assign({ timeZone: 'UTC' }, o), 'en-US');
+  const wdays = Array.from({ length: 7 }, (_, j) => D(`2026-11-${22 + j}`, { weekday: 'short' }));
+  const months = Array.from({ length: 12 }, (_, j) => `2026-${String(j + 1).padStart(2, '0')}-15`);
+  eq(wdays, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], 'weekdays');
+  eq(months.map(s => D(s, { month: 'short' })), ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], 'short months');
+  eq(months.map(s => D(s, { month: 'long' })), ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], 'long months');
+  eq([D('2026-11-30', { weekday: 'short', month: 'short', day: 'numeric' }), D('2026-11-24', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' }), D('2026-11-24', { month: 'short', day: 'numeric', year: 'numeric' })],
+    ['Mon, Nov 30', 'Tue, November 24, 2026', 'Nov 24, 2026'], 'dates');
+  eq(off.slice(0, 12), [], 'Weather’s sentences');
 });
 
 // ---- Results ----------------------------------------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 Builds Inter for 21Board, the font of the board and every widget:
 
   fonts/Inter-21Board.woff2                          the roman: 21Board's text, in every widget (board.js, "The board's font")
-  widgets/calculator/fonts/InterItalic-21Board.woff2 the italic: the Calculator's letters a, b, n, x, and the word "of"
+  widgets/calculator/fonts/InterItalic-21Board.woff2 the italic: the Calculator's letters a, b, n, x, and the word of in all four languages (word.of)
 
 Sources (SIL Open Font License 1.1, no Reserved Font Name), from the google/fonts repository:
   https://github.com/google/fonts/tree/main/ofl/inter

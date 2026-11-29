@@ -2,7 +2,7 @@
 // menu, the default for new windows, and the pseudo language.
 'use strict';
 module.exports = T => {
-  const { path, fs, ok, OUT, TESTS_DIR, BASE, boardUp, freeBoard, openSettings, lockBoard, unlockBoard, eventually, frameNamed, wordsOf } = T;
+  const { path, fs, ok, OUT, TESTS_DIR, BASE, boardUp, freeBoard, openSettings, lockBoard, unlockBoard, eventually, frameNamed, wordsOf, stubWeather, WX_AT } = T;
   const MINS = [1, 2, 3, 5, 10, 15];
   const NAMES = ['English', 'Español', 'Русский', 'Українська'], CODES = ['en', 'es', 'ru', 'uk'];
   // A window's frame name, its saved record, and whether it is up (the SDK's hello answered).
@@ -36,7 +36,16 @@ module.exports = T => {
       { what: 'Analog, Digital, and Date, the Teaching face, Time in words', config: { analog: true, digital: true, dateView: true, face: 'teaching', words: true }, sizes: [[600, 400]] },
       { what: 'Digital, choosing the time', config: { analog: false, digital: true, dateView: false }, data: { set: { at: 1356 } }, sizes: [[440, 200]] },
       { what: 'the LCD look and Quiz', config: { analog: true, digital: true, dateView: false, led: true, quiz: true }, sizes: [[300, 300]] },
-      { what: 'Digital and Date', config: { analog: false, digital: true, dateView: true, led: false, quiz: false }, sizes: [[300, 300]] }].map(s => Object.assign(s, { at: [22, 36] }))
+      { what: 'Digital and Date', config: { analog: false, digital: true, dateView: true, led: false, quiz: false }, sizes: [[300, 300]] }].map(s => Object.assign(s, { at: [22, 36] })),
+    calculator: [
+      { what: 'History, In words, and Advanced keys', config: { history: true, words: true, advanced: true }, sizes: [[900, 600], [280, 400]],
+        // (2 + 3 × 4 = 14 on the canvas and in words; History: 1,024 × 1, 10% of 50, and 2 + 3 × 4)
+        data: { v: 2, expr: [{ n: '2' }, '+', { n: '3' }, '*', { n: '4' }], mode: 'done', pct: 'of', closed: 0,
+          history: [{ expr: [{ n: '2' }, '+', { n: '3' }, '*', { n: '4' }], pct: 'of' }, { expr: [{ n: '10' }, '%of', { n: '50' }], pct: 'of' }, { expr: [{ n: '1024' }, '*', { n: '1' }], pct: 'of' }] } }],
+    weather: [
+      { what: 'Large', config: {}, sizes: [[900, 560]] },
+      { what: 'On a date, Jan 30, 2019', config: { date: '2019-01-30' }, sizes: [[480, 360], [900, 560]] },
+      { what: 'Simple words', config: { date: null, simple: true }, sizes: [[260, 220]] }]
   };
   return [
   ['Languages: the Node check of every words table (tests/words.js)', async () => {
@@ -152,14 +161,14 @@ module.exports = T => {
       await eventually(async () => await lamp() === 'red') && (await page.waitForTimeout(1200), await lamp()) === 'red' &&
       await B(() => document.querySelector('.win[data-ikey="traffic-light:1"] .sub').textContent) === EN_TL.t('red'),
       `following the running Timer, red tapped stays red when the Traffic Light switches to Español (${follows}, ${tapped}, ${await lamp()})`);
-    // A widget with no languages yet: the first in the catalog (Stopwatch, until it has its words).
+    // A widget with no languages: the SDK Playground, which lists none.
     const plain = await B(() => { const w = window.__board21.catalog().find(w => !w.external && !w.dev && w.languages.length < 2); return w && { id: w.id, name: w.name }; });
     const pk = plain.id + ':1';
     await B(id => window.__board21.openWidget(id), plain.id); await up(page, pk);
     await openMenu(page, pk);
     const none = { inst: await instOf(page, pk), row: await page.locator('#menu [data-act="lang"]').count(), name: frameName(page, pk) };
     await page.keyboard.press('Escape');
-    ok(!('language' in none.inst) && none.row === 0 && none.name === 'b21-board:' + pk, `${plain.name}, which has no languages yet: none saved, no Language row, and a plain frame name (${JSON.stringify({ row: none.row, name: none.name })})`);
+    ok(!('language' in none.inst) && none.row === 0 && none.name === 'b21-board:' + pk, `${plain.name}, which has no languages: none saved, no Language row, and a plain frame name (${JSON.stringify({ row: none.row, name: none.name })})`);
 
     // 10. Timer 2 closed, then opened again from the Widget Picker: it keeps its English.
     await B(() => window.__board21.closeWin('timer:2')); await page.waitForTimeout(400);
@@ -269,6 +278,9 @@ module.exports = T => {
 
   ['Languages: every converted widget in the pseudo language and in Russian from its menu, inside the board: no English left, its words, its menu in English, and nothing cut off', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    // (Weather's sites answer from tests/fixtures/weather/, and its part runs at their moment, WX_AT: Mon Nov 23, 11:50 AM
+    // in Wheeling. So it draws the same day, hour, sky, and What to wear on every run.)
+    await stubWeather(ctx);
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
@@ -286,6 +298,7 @@ module.exports = T => {
       return w ? w.menuItems.flatMap(i => i.separator ? ['—'] : one(i)) : null; }, ik);
     for (const { id, win: w, languages } of conv) {
       const ik = id + ':1';
+      if (id === 'weather') await page.clock.setFixedTime(WX_AT);
       if (!(await B(ik => window.__board21.state.wins.has(ik), ik))) { await B(id => window.__board21.openWidget(id), id); await up(page, ik); }
       const sizes = [[w.width, w.aspectRatio ? w.width / w.aspectRatio : w.height], [w.minWidth, w.minHeight]];
       const at = async ([cw, ch]) => { await B(([ik, r]) => window.__board21.setRect(ik, r), [ik, { x: 120, y: 60, w: Math.round(cw), h: Math.round(ch) + 40 }]); await page.waitForTimeout(500); };
@@ -303,7 +316,7 @@ module.exports = T => {
       // Русский from its menu, which ends the pseudo language: its words in Russian, its menu still English, nothing cut off.
       await at(sizes[0]);
       await openMenu(page, ik);
-      if (!(await page.locator('#menu [data-act="lang"]').count())) { await page.keyboard.press('Escape'); ok(false, `${id} has a Language row in its menu`); continue; }
+      if (!(await page.locator('#menu [data-act="lang"]').count())) { await page.keyboard.press('Escape'); ok(false, `${id} has a Language row in its menu`); if (id === 'weather') await page.clock.setSystemTime(new Date()); continue; }
       await page.keyboard.press('Escape');
       await choose(page, ik, 'ru');
       ok(await eventually(async () => frameName(page, ik) === `b21-board:${ik};ru`) && await up(page, ik) && (await instOf(page, ik)).language === 'ru', `${id}: Русский from its menu starts it again as b21-board:${ik};ru (${frameName(page, ik)})`);
@@ -345,6 +358,7 @@ module.exports = T => {
           if (s.at) await page.clock.setSystemTime(new Date());
         }
       }
+      if (id === 'weather') await page.clock.setSystemTime(new Date());
     }
     if (errors.length) ok(false, 'no page or console errors: ' + errors.join(' | '));
     await ctx.close();

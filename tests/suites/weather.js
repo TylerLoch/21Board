@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, openSettings, setTheme, lockBoard, unlockBoard, setCornerClock, setClock, linkFolder,
     syncNow, syncDev, eventually, stamped, STAMPED, parts, boardUp, contrast, rgbOf, WX_AT, WX_FIX, stubWeather, WXT,
-    BASE
+    BASE, setLanguage, wordsOf, leftovers
   } = T;
   return [
   // ---- Weather (2026.11.24-3): a new built-in widget that goes online for the weather. Its sites never answer for real:
@@ -18,7 +18,7 @@ module.exports = T => {
     // ---- 1. The registry, its page, and the Widget Picker.
     await part('Registry', async () => {
       const { ctx, page } = await WXT.board(browser, errors);
-      const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'weather'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: !!a.external, single: !!a.single, devOnly: !!a.devOnly, description: a.description }; });
+      const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'weather'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, languages: a.languages, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: !!a.external, single: !!a.single, devOnly: !!a.devOnly, description: a.description }; });
       ok(!!reg && reg.name === 'Weather' && reg.version === '1.0.0' && reg.entry === 'widgets/weather/index.html' && reg.files[0] === 'widgets/weather/index.html' && reg.files.every(f => /^widgets\/weather\/[\w.-]+$/.test(f) && fs.existsSync(path.join(ROOT, f))) &&
         reg.clash === 'later' && reg.permissions.length === 0 && !reg.external && !reg.single && !reg.devOnly && reg.win.width === 480 && reg.win.height === 360 && reg.win.minWidth === 260 && reg.win.minHeight === 220,
         `it is in the registry as Weather: 480 × 360, at least 260 × 220, clash 'later', no permissions (${JSON.stringify(reg && { files: reg.files, win: reg.win, clash: reg.clash })})`);
@@ -31,7 +31,8 @@ module.exports = T => {
       const mf = /<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src), manifest = mf ? JSON.parse(mf[1]) : {};
       ok(!!reg && manifest.id === 'weather' && manifest.name === reg.name && manifest.version === reg.version && manifest.description === reg.description && manifest.color === reg.color &&
         ['width', 'height', 'minWidth', 'minHeight'].every(k => (manifest.window || {})[k] === reg.win[k]) && /<title>Weather<\/title>/.test(src) && /^<!DOCTYPE html>/.test(src) &&
-        /<meta charset="utf-8">\s*<script src="\.\.\/\.\.\/sdk\/board21\.js"><\/script>/.test(src), 'its manifest block matches the registry entry, and the SDK is its first script');
+        JSON.stringify(manifest.languages) === JSON.stringify(reg.languages) && JSON.stringify(reg.languages) === '["en","es","ru","uk"]' &&
+        /<meta charset="utf-8">\s*<script src="\.\.\/\.\.\/sdk\/board21\.js"><\/script>/.test(src), `its manifest block matches the registry entry, both with the four languages, and the SDK is its first script (${JSON.stringify(manifest.languages)}, ${JSON.stringify(reg && reg.languages)})`);
       ok(!!src && !/\b(localStorage|sessionStorage|indexedDB)\b|document\.cookie|\b(alert|confirm|prompt)\s*\(|autofocus|navigator\.geolocation/.test(src.replace(/<!--[\s\S]*?-->/g, '')), 'it keeps nothing itself, never asks where the device is, and never stops the board with a dialog');
       const hosts = [...new Set((src.match(/https:\/\/[a-z0-9.-]+/g) || []))].sort();
       ok(hosts.join(' ') === 'https://air-quality-api.open-meteo.com https://api.open-meteo.com https://api.weather.gov https://archive-api.open-meteo.com https://geocoding-api.open-meteo.com https://open-meteo.com', `it names only the five weather sites, and Open-Meteo's own (${hosts.join(' ')})`);
@@ -1365,6 +1366,139 @@ module.exports = T => {
       smallBad.push(...await small(b.page, '“Chilly and cloudy.”'));
       await b.page.locator(`.win[data-ikey="${K}"]`).screenshot({ path: OUT + 'weather-simple-small.png' });
       ok(!smallBad.length, `Simple words in Small windows, from 260 × 220: the sentence clear of the credit, and everything fits (${smallBad.join(' | ') || 'all'})`);
+      await b.ctx.close();
+    });
+
+    // ---- 4. Russian, Ukrainian, and Spanish: the fixes where longer words need them, every word from the table, and
+    // the English that stays English (the place, the warnings, the title bar, and what's saved).
+    await part('Russian, Ukrainian, and Spanish', async () => {
+      const R = wordsOf('weather', 'ru'), U = wordsOf('weather', 'uk'), S = wordsOf('weather', 'es');
+      const tempPx = p => F(p, () => parseFloat(getComputedStyle(document.querySelector('#app .temp')).fontSize));
+      const fill = p => p.evaluate(k => window.__board21.setMaximized(k, true), K).then(() => p.waitForTimeout(800));
+      const tap = async (p, sel) => { await WXT.wf(p).locator('#app ' + sel).first().click(); await p.waitForTimeout(300); };
+      const fits = async (p, corners) => (await WXT.problems(p, corners)).list;
+      // (Each language from the window's menu. Without a Language row, the part stops there.)
+      const lang = async (p, code, what) => { const r = await setLanguage(p, K, code) && await WXT.drawn(p); ok(r, what); return r; };
+      // (Each of the 7 days' names clear of its picture: the right of its words at or left of the picture's column.)
+      const daysClear = p => F(p, () => {
+        const rows = [...document.querySelectorAll('#app .days li')].filter(e => e.getBoundingClientRect().width), r = document.createRange();
+        return { n: rows.length, over: rows.map(li => { r.selectNodeContents(li.querySelector('.d')); return +(r.getBoundingClientRect().right - li.querySelector('.di').getBoundingClientRect().left).toFixed(1); }).filter(x => x > 0.5) };
+      });
+      // (Hours whose part of the day doesn't sit under the number.)
+      const inline = (p, sel) => F(p, sel => [...document.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width).map(h => { const a = h.querySelector('.t .ap'); return a && getComputedStyle(a).display === 'block' ? '' : h.querySelector('.t').textContent; }), sel);
+
+      // 1. Large and filling the board, with air quality 142: the 7 days' names, the hours, and Now's size.
+      const aq = WX_FIX('om-airquality-wheeling.json'); aq.current.us_aqi = 142;
+      let b = await WXT.board(browser, errors, { more: { 'air-quality-api.open-meteo.com/v1/air-quality': { json: aq } } });
+      await WXT.open(b.page);
+      await WXT.size(b.page, 900, 560); const en900 = await tempPx(b.page);
+      await fill(b.page); const enFill = await tempPx(b.page);
+      await WXT.size(b.page, 900, 560);
+      if (!await lang(b.page, 'ru', 'Weather switches to Русский from its menu')) return b.ctx.close();
+      await WXT.size(b.page, 900, 560);
+      let pr = await fits(b.page, false), t = await tempPx(b.page), dc = await daysClear(b.page);
+      ok(!pr.length && t >= 0.85 * en900 && dc.n === 7 && !dc.over.length, `Русский, Large at 900 × 560: everything fits, Now’s temperature ${t} px against English’s ${en900}, and each day’s name clear of its picture (${JSON.stringify({ pr, dc })})`);
+      await fill(b.page);
+      pr = await fits(b.page, true); t = await tempPx(b.page);
+      const hrs = await F(b.page, () => [...document.querySelectorAll('#app .hourly .hr')].filter(e => e.getBoundingClientRect().width).length - 1), off = await inline(b.page, '#app .hourly .hr:not(:first-child)');
+      ok(!pr.length && t >= 0.85 * enFill && hrs >= 11 && !off.filter(Boolean).length,
+        `Русский, filling the board: everything fits, Now’s temperature ${t} px against English’s ${enFill}, and each of the ${hrs} hours has its part of the day under it (${JSON.stringify({ pr, off: off.filter(Boolean) })})`);
+      await b.ctx.close();
+
+      // 2. Small, with no sky in the airport's reports: Now's sky from the forecast, on two lines beside the temperature, and
+      // the window laid out as English's is (not the mockup's own layout, the fallback where nothing fits at 14 px).
+      const obs = WX_FIX('nws-observations-KPWK.json'); obs.features.forEach(f => { f.properties.textDescription = ''; });
+      b = await WXT.board(browser, errors, { more: { 'api.weather.gov/stations/KPWK/observations': { json: obs } } });
+      const { page } = b;
+      await WXT.open(page);
+      await eventually(async () => !!((await WXT.data(page)) || {}).saved);
+      const before = JSON.stringify(await WXT.data(page));
+      if (!await lang(page, 'ru', 'and on a board of its own')) return b.ctx.close();
+      await WXT.size(page, 260, 220);
+      pr = await fits(page, false);
+      const sky = await F(page, () => { const c = document.querySelector('#app .hero .cond'), s = c && c.querySelector('span'), cs = s && getComputedStyle(s); return { html: document.documentElement.lang, laid: document.querySelector('#app .wx').classList.contains('laid'), text: c ? c.textContent.trim() : '', h: s ? s.getBoundingClientRect().height : 0, lh: s ? parseFloat(cs.lineHeight) || 1.2 * parseFloat(cs.fontSize) : 0 }; });
+      ok(sky.html === 'ru-RU' && !pr.length && sky.laid && sky.text === R.t('sky.mostlySunny') && sky.h > 1.5 * sky.lh, `Русский, 260 × 220: “${R.t('sky.mostlySunny')}” on two lines beside the temperature, laid out, and everything fits (${JSON.stringify({ pr, sky })})`);
+
+      // 3. Medium: What to wear, the place in English, no English left; the 7-day view and What to wear's hours.
+      await WXT.size(page, 480, 360);
+      pr = await fits(page, false);
+      const m = await F(page, () => { const p = document.querySelector('#app .place'); return { says: (document.querySelector('#app .wl .says') || {}).textContent, place: p && p.matches('[lang="en"][translate="no"]') ? p.textContent : null }; });
+      const left = await leftovers(page, K, { allow: ['Open', 'Meteo', 'Copernicus'], cut: true });
+      ok(!pr.length && m.says === R.t('advice.chilly') && m.place === 'Wheeling' && !left.length, `Русский, 480 × 360: “${R.t('advice.chilly')}”, Wheeling kept in English, no English left, and nothing cut off (${JSON.stringify({ pr, m, left })})`);
+      await tap(page, '.weekc[data-go="days"]');
+      pr = await fits(page, false); dc = await daysClear(page);
+      ok(!pr.length && dc.n === 7 && !dc.over.length, `Русский, the 7-day view at 480 × 360: each day’s name clear of its picture (${JSON.stringify({ pr, dc })})`);
+      await tap(page, '[data-go="main"]');
+      await tap(page, '.wl[data-go="wear"] .says');
+      pr = await fits(page, false);
+      const wh = await inline(page, '#app .dwear .wh');
+      ok(!pr.length && wh.length === 8 && !wh.filter(Boolean).length, `Русский, What to wear’s view at 480 × 360: 8 school hours, each with its part of the day under it (${JSON.stringify({ pr, wh })})`);
+      await tap(page, '[data-go="main"]');
+
+      // 4. The Now view.
+      await tap(page, '.hero[data-go="now"]');
+      pr = await fits(page, false);
+      ok(!pr.length && (await text(page)).includes(R.t('card.feels')), `Русский, the Now view at 480 × 360: “${R.t('card.feels')}”, and everything fits (${pr.join(', ')})`);
+      await tap(page, '[data-go="main"]');
+
+      // 5. On a date: its headings wrap where they must, its date in Russian, the title bar's in English.
+      await WXT.put(page, 'config', Object.assign({}, await WXT.conf(page), { date: '2019-01-30' })); await page.waitForTimeout(800);
+      await WXT.size(page, 900, 560);
+      const p900 = await fits(page, false), sub = await page.evaluate(k => window.__board21.state.wins.get(k).subtitle, K);
+      const dl = await F(page, () => ({ shown: (document.querySelector('#app .bar2 .dl') || {}).textContent, want: Board21.format.capital(Board21.format.date(Date.UTC(2019, 0, 30), { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })) }));
+      await WXT.size(page, 760, 480);
+      const p760 = await fits(page, false);
+      ok(!p900.length && !p760.length && sub === 'Jan 30, 2019' && dl.shown === dl.want, `Русский, On a date at 900 × 560 and 760 × 480: everything fits, the date “${dl.shown}”, and the title bar’s “${sub}” (${JSON.stringify({ p900, p760, dl })})`);
+      await WXT.put(page, 'config', Object.assign({}, await WXT.conf(page), { date: null })); await page.waitForTimeout(500);
+
+      // 6. Nothing saved for the language: the advice and labels stay English.
+      ok(JSON.stringify(await WXT.data(page)) === before, `the saved forecast is as it was in English (${JSON.stringify(await WXT.data(page)).slice(0, 300)})`);
+
+      // 7. The Location sheet: its words in Russian, the towns in English.
+      await WXT.choose(page, 'place');
+      const field = WXT.wf(page).locator('#app .sheet input');
+      await field.fill('Wheeling'); await page.waitForTimeout(900);
+      const sh = await F(page, () => ({ h: (document.querySelector('#app .sheet h4') || {}).textContent, ph: (document.querySelector('#app .sheet input') || { getAttribute: () => null }).getAttribute('placeholder'),
+        res: [...document.querySelectorAll('#app .sheet .res li > div')].map(d => (d.matches('[lang="en"][translate="no"]') ? 'en: ' : '') + d.textContent) }));
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      ok(sh.h === R.t('loc.title') && sh.ph === R.t('loc.search') && sh.res.length === 1 && /^en: Wheeling/.test(sh.res[0]), `Русский Location: “${R.t('loc.title')}”, “${R.t('loc.search')}”, and Wheeling kept in English (${JSON.stringify(sh)})`);
+
+      // 8. Українська: the 5-day strip's first column, and the compass's Зх and Сх clear of their ticks.
+      if (!await lang(page, 'uk', 'Weather switches to Українська from its menu')) return b.ctx.close();
+      await WXT.size(page, 380, 280);
+      pr = await fits(page, false);
+      const gap = await F(page, () => [...document.querySelectorAll('#app .week .col')].map(c => {
+        const q = c.getBoundingClientRect(), r = document.createRange();
+        return Math.min(...[...c.children].map(k => { r.selectNodeContents(k); const t = k.tagName.toLowerCase() === 'svg' ? k.getBoundingClientRect() : r.getBoundingClientRect(); return Math.min(t.left - q.left, q.right - t.right); }));
+      }));
+      ok(!pr.length && gap.length === 5 && gap.every(g => g > 0), `Українська, 380 × 280: everything fits, and each of the 5 days’ words clear of its column’s edges (${JSON.stringify({ pr, gap: gap.map(g => +g.toFixed(1)) })})`);
+      await WXT.size(page, 480, 360);
+      await tap(page, '.hero[data-go="now"]');
+      pr = await fits(page, false);
+      const cp = await F(page, ([wN, eN]) => {
+        const c = [...document.querySelectorAll('#app svg.compass')].find(e => e.getBoundingClientRect().width > 0), g = c && c.querySelector('.nesw');
+        if (!g || getComputedStyle(g).display === 'none') return null;
+        const t = [...g.querySelectorAll('text')], box = n => t.find(e => e.textContent === n).getBBox(), W = box(wN), E = box(eN);
+        return { w: +(W.x - 14).toFixed(2), e: +(86 - E.x - E.width).toFixed(2) };
+      }, [U.t('dir.w'), U.t('dir.e')]);
+      ok(!pr.length && !!cp && cp.w >= 0.5 && cp.e >= 0.5, `Українська, the Now view at 480 × 360: ${U.t('dir.w')} and ${U.t('dir.e')} keep clear of the ticks beside them (${JSON.stringify({ pr, cp })})`);
+      await b.ctx.close();
+
+      // 9. Español with a Freeze Warning: the warning in English, its time in Spanish, with Tuesday's whole name.
+      b = await WXT.board(browser, errors, { more: { 'api.weather.gov/alerts/active': 'nws-alerts-fortworth.json' } });
+      await WXT.open(b.page);
+      if (!await lang(b.page, 'es', 'Weather switches to Español from its menu')) return b.ctx.close();
+      const bands = [];
+      for (const [w, h] of [[480, 360], [900, 560]]) {
+        await WXT.size(b.page, w, h);
+        bands.push({ size: `${w} × ${h}`, pr: await fits(b.page, false), ev: await F(b.page, () => { const e = document.querySelector('#app .band .ev'); return e && e.matches('[lang="en"][translate="no"]') ? e.textContent : null; }) });
+      }
+      await tap(b.page, '.band[data-go="alert"]');
+      const al = await F(b.page, () => ({ en: [...document.querySelectorAll('#app .alert h4, #app .alert > p:not(.lab)')].map(e => e.matches('[lang="en"][translate="no"]')),
+        lab: (document.querySelector('#app .alert .lab') || {}).textContent, title: (document.querySelector('#app .bar2 .title') || {}).textContent, k: (document.querySelector('#app .alert .k') || {}).textContent || '',
+        tue: Board21.format.date(Date.UTC(2026, 10, 24), { weekday: 'long', timeZone: 'UTC' }) }));
+      ok(bands.every(x => !x.pr.length && x.ev === 'Freeze Warning') && al.en.length >= 2 && al.en.every(Boolean) && al.lab === S.t('alert.todo') && al.title === S.t('card.alerts') && al.k.includes(al.tue),
+        `Español with a Freeze Warning: everything fits, its name and words kept in English, “${S.t('alert.todo')}”, and “${al.k}” with ${al.tue} whole (${JSON.stringify({ bands, al })})`);
       await b.ctx.close();
     });
 

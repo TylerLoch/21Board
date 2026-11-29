@@ -129,6 +129,8 @@ button.wm-i:hover:not(:disabled) { background: var(--surface-2); }
 .wm-ic svg { width: 20px; height: 20px; }
 .wm-l { flex: 1; min-width: 0; }
 .wm-ck { width: 18px; height: 18px; color: var(--accent); }
+.wm-v { color: var(--muted); font-weight: 400; }
+.wm-more { width: 18px; height: 18px; margin-left: -6px; color: var(--muted); }
 .wm-sep { height: 1px; background: var(--border); margin: 5px 8px; }
 .wm-i.danger, .wm-i.danger .wm-ic { color: var(--bad); }
 .wm-confirm { padding: 10px 12px 6px; font-size: 14px; color: var(--muted); line-height: 1.35; }
@@ -384,6 +386,7 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
             <div class="wm-i off"><span class="wm-ic"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></span><span class="wm-l">Clear history</span></div>
             <div class="wm-sep"></div>
             <div class="wm-i"><span class="wm-ic"><svg viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></span><span class="wm-l">Zoom to fill</span></div>
+            <div class="wm-i"><span class="wm-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13 13 0 0 1 0 18a13 13 0 0 1 0-18z"/></svg></span><span class="wm-l">Language</span><span class="wm-v">English</span><svg class="wm-more" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
             <div class="wm-i"><span class="wm-ic"><svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg></span><span class="wm-l">Reset…</span></div>
             <div class="wm-i"><span class="wm-ic"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></span><span class="wm-l">Close</span></div>
           </div>
@@ -404,7 +407,7 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
           <dt>Clear history</dt><dd>Empties History.<span class="grey">Greyed out while History is empty.</span></dd>
         </dl>
       </div>
-      <p class="pg-note">Zoom to fill, Reset…, and Close come with every window. Go back… joins them once Board history has an earlier version.</p>
+      <p class="pg-note">The board adds Zoom to fill, Language, Reset…, and Close. Go back… joins them once Board history has an earlier version.</p>
     </div>
   </section>
 
@@ -483,7 +486,7 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
       <ol class="steps-ex cx" id="steps-list"></ol>
       <div class="pg-card" style="margin-top:12px">
         <h3>In words</h3>
-        <p>Tick In words to write the problem out under it, as it’s read aloud. With the answer hidden, it reads only the problem.</p>
+        <p>Tick In words to write the problem out under it, as it’s read aloud. With the answer hidden, it reads only the problem. It’s in the window’s language.</p>
         <div class="words-ex cx" id="words-ex"></div>
       </div>
     </div>
@@ -582,6 +585,7 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
           <p>Desmos says “undefined”. The Calculator says what went wrong, in words a child can read, and keeps the problem on screen to fix.</p>
           <div class="pg-exs"><div class="pg-ex" data-kind="error" data-keys="7÷0"></div><div class="pg-ex" data-kind="error" data-keys="√−4"></div><div class="pg-ex" data-kind="notice" data-keys="5×"></div></div>
         </div>
+        <div class="pg-card pg-rule"><h3>Four languages</h3><p>Language in Calculator ⌄ puts its words in Spanish, Russian, or Ukrainian. The step buttons, the messages, each step’s rule, and In words change. The keys and the math stay the same. Decimals keep a point, and AC, ans, and 3 R 2 stay as they are.</p></div>
       </div>
     </div>
   </section>
@@ -612,7 +616,7 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
             <tr><td><kbd>F9</kbd></td><td>±</td></tr>
             <tr><td><kbd>²</kbd> <kbd>√</kbd> <kbd>π</kbd> <kbd>±</kbd> <kbd>×</kbd> <kbd>÷</kbd></td><td>a², √, π, ±, ×, and ÷, where the keyboard has them</td></tr>
             <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd></td><td>⇄. On a Mac, ⌘+Shift+A.</td></tr>
-            <tr><td><kbd>,</kbd></td><td>Nothing. A comma only groups digits, so 1,500 is 1500.</td></tr>
+            <tr><td><kbd>,</kbd></td><td>Nothing. A comma only groups digits, so 1,500 is 1500. In Russian and Ukrainian, a note asks for a point.</td></tr>
             <tr><td><kbd>Page Down</kbd> <kbd>Page Up</kbd></td><td>Next step and Back, while the steps show</td></tr>
           </tbody>
         </table>
