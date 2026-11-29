@@ -470,8 +470,8 @@ module.exports = T => {
     }, UK.t('card.science'));
     ok(pick4.title === UK.t('picker.first') && pick4.label !== null && pick4.label <= pick4.room + 1, `the picker reads “${pick4.title}”, and “${UK.t('card.science')}” stays inside its tile (${pick4.label} px in ${pick4.room})`);
     const found = async q => { await f4.locator('#search-input').fill(q); await page.waitForTimeout(200); return f4.locator('.aac-tile-label').allTextContents(); };
-    const q2 = UK.t('card.math').slice(0, 5).toUpperCase(), byEn = await found('math'), byUk = await found(q2);
-    ok(byEn.includes(UK.t('card.math')) && byUk.includes(UK.t('card.math')), `“math” and “${q2}” both find ${UK.t('card.math')} (${byEn.join(', ')}; ${byUk.join(', ')})`);
+    const q2 = UK.t('card.ball').split(' ').pop().replace('’', "'").toUpperCase(), byUk = await found(q2), byEn = await found('math');   // (' as a keyboard types it, for ’)
+    ok(byUk.includes(UK.t('card.ball')) && byEn.includes(UK.t('card.math')), `“${q2}” finds ${UK.t('card.ball')}, and “math” finds ${UK.t('card.math')} (${byUk.join(', ')}; ${byEn.join(', ')})`);
     await f4.locator('.aac-tile-btn', { hasText: UK.t('card.math') }).first().click();
     ok(await eventually(async () => JSON.stringify((await savedOf() || {}).first) === '{"id":"math","label":"Math","icon":"🔢","category":"Academic"}'), `the card is saved in English, as before (${JSON.stringify((await savedOf() || {}).first)})`);
     // The sweep: the picker for First and for Then, a search with no match, the done popover, both cards done, the themes.

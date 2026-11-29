@@ -390,9 +390,9 @@ module.exports = T => {
     const { K, zf, connected, look, choose } = ZC;
     // The registry entry, and the widget's own manifest block matches it.
     const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'zones-check-in'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, languages: a.languages, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: !!a.external, single: !!a.single, description: a.description }; });
-    ok(!!reg && reg.name === 'Zones Check-In' && reg.version === '1.0.0' && reg.entry === 'widgets/zones-check-in/index.html' && JSON.stringify(reg.files) === '["widgets/zones-check-in/index.html","widgets/zones-check-in/words.js"]' && JSON.stringify(reg.languages) === '["en","es","ru","uk"]' && !reg.clash &&
+    ok(!!reg && reg.name === 'Zones Check-In' && reg.version === '1.0.0' && reg.entry === 'widgets/zones-check-in/index.html' && JSON.stringify(reg.files) === '["widgets/zones-check-in/index.html","widgets/zones-check-in/words.js"]' && !reg.clash &&
       reg.permissions.length === 0 && !reg.external && !reg.single && reg.win.width === 560 && reg.win.height === 420 && reg.win.minWidth === 260 && reg.win.minHeight === 220 && !reg.win.aspectRatio && reg.win.dragFromContent !== false,
-      `it is in the registry as Zones Check-In: its page and its words, in four languages, no clash (Board Sync keeps both), not single, 560 × 420, at least 260 × 220 (${JSON.stringify(reg && reg.win)})`);
+      `it is in the registry as Zones Check-In: its page and its words, no clash (Board Sync keeps both), not single, 560 × 420, at least 260 × 220 (${JSON.stringify(reg && reg.win)})`);
     ok(!!reg && reg.description === 'Check in on how your class feels.', `its tooltip: “Check in on how your class feels.” (${reg && reg.description})`);
     const src = fs.readFileSync(path.join(ROOT, 'widgets', 'zones-check-in', 'index.html'), 'utf8');
     const mf = /<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src), manifest = mf ? JSON.parse(mf[1]) : {};

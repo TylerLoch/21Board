@@ -1382,8 +1382,9 @@
 
       function renderGrid() {
         aacGrid.innerHTML = '';
-        // A card is found by its name or its group, in the window's language or in English, whatever the case or accents.
-        const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        // A card is found by its name or its group, in the window's language or in English, whatever the case, accents, or
+        // apostrophes (a keyboard types ' where the words have ’, as in м’яч).
+        const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['`\u02bc\u2019]/g, '').toLowerCase();
         const q = fold(searchQuery.trim());
         let items = AAC_LIBRARY;
 

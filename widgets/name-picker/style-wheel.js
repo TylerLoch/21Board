@@ -512,7 +512,12 @@
           // (Start over keeps its lines as wide as 4.6em of its own letters; a word wider than a line gets smaller letters.)
           hubTxt.style.maxWidth = (4.6 * parseFloat(getComputedStyle(hubTxt).fontSize)).toFixed(2) + 'px';
           for (let i = 0; i < 3 && hubTxt.scrollWidth > hubTxt.clientWidth + 0.5; i++) size(hubTxt.clientWidth / hubTxt.scrollWidth);
-        } else if (hubTxt.scrollWidth > hub.offsetWidth * 0.9) size(hub.offsetWidth * 0.9 / hubTxt.scrollWidth);   // (SPIN: one line)
+        } else {
+          // (SPIN: one line. scrollWidth counts whole pixels, so a word can still be a little too wide. Then it is measured to
+          // a fraction of a pixel.)
+          if (hubTxt.scrollWidth > hub.offsetWidth * 0.9) size(hub.offsetWidth * 0.9 / hubTxt.scrollWidth);
+          for (let i = 0, w; i < 3 && (w = hubTxt.getBoundingClientRect().width) > hub.offsetWidth * 0.9; i++) size(hub.offsetWidth * 0.9 / w);
+        }
       }
       function renderHub() {
         const again = !!view && view.noRepeats && !view.next;

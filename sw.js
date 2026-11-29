@@ -14,11 +14,11 @@
 const VERSION = '2026.11.28-6';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'ec6d368c';
+const BUILD = '399af0ac';
 const FILES = {
-  './': 'c991ca4de6eccd7d',
-  'index.html': 'c991ca4de6eccd7d',
-  'board.js': '40531866ea2c4974',
+  './': '417e126be8633770',
+  'index.html': '417e126be8633770',
+  'board.js': '6bc7838aaaa8ce3e',
   'sdk/board21.js': 'afe00d42b7d1d941',
   'sdk/board21-dev.js': '8a581bec97559eaf',
   'sdk/dev/board-shell.js': 'b38759afe3f25c75',
@@ -51,7 +51,7 @@ const FILES = {
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
   'widgets/name-picker/index.html': '5cc28e41085041e8',
   'widgets/name-picker/style-bigname.js': '6930076736447e0b',
-  'widgets/name-picker/style-wheel.js': '05711c7e8b1b6278',
+  'widgets/name-picker/style-wheel.js': '0ec5c04897b187bf',
   'widgets/name-picker/style-spotlight.js': '00e098d90792c5e7',
   'widgets/name-picker/style-lotto.js': '6045d5c38f218810',
   'widgets/name-picker/style-versus.js': 'e79c319f82f2f47d',
@@ -63,7 +63,7 @@ const FILES = {
   'widgets/name-picker/style-groups.js': '5971b5b9cb40ba48',
   'widgets/name-picker/style-bracket.js': 'f156084fd455d96d',
   'widgets/name-picker/words.js': '01fdb1ce528c1cd9',
-  'widgets/first-then-board/index.html': '25cf75357e8bbf4a',
+  'widgets/first-then-board/index.html': '37e97017c23cd436',
   'widgets/first-then-board/words.js': '255d3fa1f5c2fdf6',
   'widgets/zones-check-in/index.html': '51126d6190617bd4',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
