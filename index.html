@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="ac1d7601">
+<html lang="en" data-build="f937f1e3">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -790,6 +790,44 @@
     body.windows-locked #empty-hint > .big, body.windows-locked #empty-hint > .small:not(.lock-hint), body.windows-locked #empty-hint .rescue { display: none; }
     body.windows-locked #empty-hint .lock-hint { display: block; }
 
+    /* The notice after a Lock choice (board.js LockNotice): in the middle of the screen, with how to unlock and Cancel.
+       Taps outside its card work as the lock allows. It fades in and out as a whole, so the zoomed card never has a
+       transform of its own. The card is drawn at --ln-ui, which board.js sets: the Size of windows and menus, never
+       smaller than at Size 75%. Its shadow is a focused window's. Over the windows and ▦, under the lit padlocks, menus,
+       dialogs, and messages. (A test leaves out this block, up to Stay awake, to stand in for a page from an earlier build.) */
+    .lock-notice { position: fixed; inset: 0; z-index: 1070; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; animation: ln-in .22s ease-out; }
+    .ln-card { position: relative; pointer-events: auto; zoom: var(--ln-ui, var(--ui, 1)); width: min(460px, calc(100vw / var(--ln-ui, var(--ui, 1)) - 32px)); padding: 30px 28px 0; border-radius: 24px; background: var(--surface); color: var(--text); text-align: center; box-shadow: var(--shadow-focus), 0 0 0 1px var(--border); overflow: hidden; }
+    .ln-card:focus { outline: none; }
+    @keyframes ln-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+    .lock-notice.out { opacity: 0; transform: scale(.96); transition: opacity .2s, transform .2s; }
+    .lock-notice.out .ln-card { pointer-events: none; }
+    /* A small picture of the board, with a lit padlock in each top corner ▦ is in. */
+    .ln-board { position: relative; display: block; width: 160px; height: 90px; margin: 0 auto 18px; border-radius: 12px; background: var(--board-bg); border: 1px solid var(--border); }
+    .ln-w { position: absolute; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); }
+    .ln-w.w1 { left: 46px; top: 18px; width: 32px; height: 36px; }
+    .ln-w.w2 { left: 84px; top: 24px; width: 30px; height: 30px; }
+    .ln-w.w3 { left: 52px; top: 61px; width: 56px; height: 18px; }
+    .ln-mini { position: absolute; top: 9px; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 28.6%; background: var(--toolbar-bg); border: 1px solid var(--border); box-shadow: var(--shadow); color: var(--icon-color); }
+    .ln-mini.left { left: 9px; }
+    .ln-mini.right { right: 9px; }
+    .ln-mini > svg { width: 56%; height: 56%; }
+    .ln-board.lit .ln-mini { background: var(--primary); color: var(--on-primary); border-color: transparent; }   /* lit like the corners' */
+    .ln-card h2 { margin: 0 0 6px; font-size: 28px; font-weight: 700; letter-spacing: -.01em; }
+    .ln-sub { margin: 0 0 18px; font-size: 17px; color: var(--muted); }
+    .ln-how { margin: 0 0 20px; padding: 14px 16px; border-radius: 14px; background: var(--primary-soft); font-size: 20px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+    .ln-how .lock-key { width: 1.25em; height: 1.25em; vertical-align: -0.26em; stroke-width: 2.3; }
+    .ln-cancel { width: 100%; height: 50px; font-size: 16px; justify-content: center; }
+    /* The countdown: a bar along the bottom edge that empties toward the left (board.js). */
+    .ln-bar { display: block; height: 5px; margin: 24px -28px 0; background: var(--hover-bg); }
+    .ln-bar i { display: block; height: 100%; background: var(--primary); transform-origin: left center; }
+    /* A dotted line from the card to each padlock (board.js draws them), under the notice. The padlocks light up and
+       pulse over it. The pulse is CSS, so less motion (the rule near the top) stops it, and the still glow stays. */
+    .ln-lines { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1060; pointer-events: none; overflow: visible; }
+    .ln-lines path { fill: none; stroke: var(--primary); stroke-linecap: round; stroke-linejoin: round; }
+    body.ln-lit .lock-pad { z-index: 1080; background: var(--primary); color: var(--on-primary); border-color: transparent; }
+    body.ln-lit .lock-pad::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 5px var(--primary); opacity: .4; animation: ln-pulse 1.5s ease-out infinite; }
+    @keyframes ln-pulse { from { box-shadow: 0 0 0 0 var(--primary); opacity: .55; } to { box-shadow: 0 0 0 24px var(--primary); opacity: 0; } }
+
     /* Stay awake: its warning and status lines (only when they apply) */
     .awake-status[hidden] { display: none; }
 
@@ -848,7 +886,9 @@
     <div class="panel-sep"></div>
     <div class="panel-controls">
       <span class="picker-spacer" aria-hidden="true"></span>
-      <button class="ctl" data-ctl="paste" title="Paste" aria-label="Paste" hidden></button>
+      <!-- (Hidden: for a board.js from before Paste left the Widget Picker, which draws Paste here, for a launch or two
+           after an update. Remove it in a later release.) -->
+      <button class="ctl" data-ctl="paste" hidden></button>
       <button class="ctl" data-ctl="export" title="Export board" aria-label="Export board"></button>
       <button class="ctl" data-ctl="import" title="Import board" aria-label="Import board"></button>
       <button class="ctl" data-ctl="lock" title="Lock" aria-label="Lock" aria-haspopup="dialog" hidden></button>

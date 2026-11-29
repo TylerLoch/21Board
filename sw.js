@@ -11,17 +11,17 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.11.29-2';
+const VERSION = '2026.11.29-3';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'ac1d7601';
+const BUILD = 'f937f1e3';
 const FILES = {
-  './': 'c41afe77bebeafa1',
-  'index.html': 'c41afe77bebeafa1',
-  'board.js': '933dc76190cf0d5d',
+  './': '1b3a53f8603fc2a1',
+  'index.html': '1b3a53f8603fc2a1',
+  'board.js': '467f3cd190007b42',
   'sdk/board21.js': 'fcfa7a20f7b873dd',
   'sdk/board21-dev.js': '8a581bec97559eaf',
-  'sdk/dev/board-shell.js': 'b38759afe3f25c75',
+  'sdk/dev/board-shell.js': 'cbc7e74f67d2c1e7',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': 'f82a4a2f4cc0a6a9',
   'manifest.webmanifest': '31bc5d66238072ca',

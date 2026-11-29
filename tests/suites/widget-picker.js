@@ -212,9 +212,9 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Widget Picker: Paste (both corners at 1366 × 768 in every Size, with one page and 12, every widget in view, six columns from 150%; five columns on smaller screens, ‹ Page › on a row of its own where the buttons need the room; a picture opens a Picture window, a video link a Video Player; nothing to paste, a link it can’t play, blocked, windows locked; hidden with no clipboard to read; kiosk; the README)', async (browser) => {
+  ['Widget Picker: its bottom row (both corners at 1366 × 768 in every Size, with one page and 12, every widget in view, six columns from 150%; five columns on smaller screens, ‹ Page › on a row of its own where the buttons need the room; no Paste, and Ctrl+V still opens a picture or a video link, other text nothing, without asking; windows locked; hidden with no clipboard to read; kiosk; the README)', async (browser) => {
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').replace(/\s+/g, ' ');
-    ok(/\| \*\*Buttons\*\* \|[^|]*Paste, Export, Import, Lock, Full screen, and Settings/.test(readme), 'the README’s Buttons row starts with Paste');
+    ok(/\| \*\*Buttons\*\* \| The Widget Picker's bottom row: Export, Import, Lock, Full screen, and Settings/.test(readme), 'the README’s Buttons row starts with Export, with no Paste');
     ok(/\| \*\*Paste\*\* \|/.test(readme), 'the README has a Paste row');
 
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -227,37 +227,41 @@ module.exports = T => {
       await page.click(`.picker-btn.${side}`); await page.mouse.move(1, 1);
       await page.evaluate(() => Promise.all(document.getElementById('panel').getAnimations().map(a => a.finished)));
     };
-    // Paste in the open panel: shown, named, the first button after ▦, the size of the others and on their row, nothing
-    // over it, and the panel on screen, its row not scrolling and clear of the other corner's ▦.
+    // The bottom row in the open panel: no Paste; Export the first button after ▦, as close to it as the buttons are to
+    // each other, the size of the others and on their row, nothing over it; and the panel on screen, its row not
+    // scrolling and clear of the other corner's ▦.
     const where = side => page.evaluate(side => {
-      const P = document.getElementById('panel'), b = P.querySelector('[data-ctl="paste"]'), grid = P.querySelector('.panel-widgets'), wr = grid.getBoundingClientRect(), tiles = [...grid.querySelectorAll('.widget-tile')];
-      if (!b) return { there: false };
-      const r = b.getBoundingClientRect(), pr = P.getBoundingClientRect(), gear = P.querySelector('[data-ctl="settings"]').getBoundingClientRect(), row = P.querySelector('.panel-controls');
+      const P = document.getElementById('panel'), grid = P.querySelector('.panel-widgets'), wr = grid.getBoundingClientRect(), tiles = [...grid.querySelectorAll('.widget-tile')];
+      const row = P.querySelector('.panel-controls'), ctls = [...row.querySelectorAll('.ctl')].filter(x => x.offsetParent), b = ctls[0];
+      if (!b || !ctls[1]) return { there: false };
+      const r = b.getBoundingClientRect(), nx = ctls[1].getBoundingClientRect(), sp = row.querySelector('.picker-spacer').getBoundingClientRect();
+      const pr = P.getBoundingClientRect(), gear = P.querySelector('[data-ctl="settings"]').getBoundingClientRect();
       const shown = [...row.querySelectorAll('button, .picker-spacer')].filter(x => x.offsetParent), others = shown.filter(x => x !== b).map(x => x.getBoundingClientRect());
       const other = document.querySelector(`.picker-btn.${side === 'left' ? 'right' : 'left'}`).getBoundingClientRect();
       const hit = (a, z) => a.left < z.right - 0.5 && z.left < a.right - 0.5 && a.top < z.bottom - 0.5 && z.top < a.bottom - 0.5;
+      const gap = (a, z) => (side === 'left' ? z.left - a.right : a.left - z.right);   // (the right panel's row runs right to left)
       const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), ui = window.__board21.zoom.ui;
-      return { there: true, shown: !b.hidden && !!b.offsetParent, label: b.getAttribute('aria-label') + '/' + b.title, icon: !!b.querySelector('svg'),
-        first: [...row.querySelectorAll('.ctl')].filter(x => x.offsetParent)[0] === b, row: Math.abs(r.top - gear.top) < 1 && Math.abs(r.height - gear.height) < 1 && Math.abs(r.width - gear.width) < 1,
+      return { there: true, paste: [...row.querySelectorAll('[data-ctl="paste"]')].some(x => x.offsetParent), first: b.dataset.ctl, icon: !!b.querySelector('svg'),
+        row: Math.abs(r.top - gear.top) < 1 && Math.abs(r.height - gear.height) < 1 && Math.abs(r.width - gear.width) < 1, closed: Math.abs(gap(sp, r) - gap(r, nx)) < 1,
         apart: !others.some(o => hit(r, o)), tappable: !!at && b.contains(at), onScreen: pr.left >= -0.5 && pr.right <= innerWidth + 0.5 && pr.top >= -0.5 && pr.bottom <= innerHeight + 0.5,
         inPanel: r.left >= pr.left && r.right <= pr.right, noScroll: row.scrollWidth <= row.clientWidth + 1 && P.scrollWidth <= P.clientWidth + 1,
         clear: !shown.some(x => hit(x.getBoundingClientRect(), other)), big: r.width >= 44 * ui - 0.5 && r.height >= 44 * ui - 0.5, ui: Math.round(ui * 100) / 100,
         cols: +P.style.getPropertyValue('--cols'), narrow: P.classList.contains('narrow'), seen: tiles.filter(t => { const tr = t.getBoundingClientRect(); return tr.top >= wr.top - 0.5 && tr.bottom <= wr.bottom + 0.5; }).length,
         tiles: tiles.length, tilesScroll: grid.scrollHeight > grid.clientHeight + 1, page: (P.querySelector('.page-ind b') || {}).textContent };
     }, side);
-    // Paste placed well; and every widget in view, none scrolled out of sight (as on ba52951, before Paste). misplaced says
-    // what's wrong with Paste, in a few words for the log.
-    const PLACED = { shown: 'Paste hidden', icon: 'Paste has no icon', first: 'Paste not first', row: 'Paste off the row', apart: 'Paste over a button', tappable: 'Paste covered',
-      onScreen: 'the panel off screen', inPanel: 'Paste outside the panel', noScroll: 'the row scrolls', clear: 'a button over the other ▦', big: 'Paste under 44 px' };
-    const misplaced = w => !w.there ? ['no Paste'] : Object.keys(PLACED).filter(k => !w[k]).map(k => PLACED[k]).concat(w.label === 'Paste/Paste' ? [] : [`Paste named “${w.label}”`]);
+    // The row placed well; and every widget in view, none scrolled out of sight (as on ba52951, before Paste). misplaced
+    // says what's wrong, in a few words for the log.
+    const PLACED = { icon: 'Export has no icon', row: 'Export off the row', closed: 'a gap before Export', apart: 'Export over a button', tappable: 'Export covered',
+      onScreen: 'the panel off screen', inPanel: 'Export outside the panel', noScroll: 'the row scrolls', clear: 'a button over the other ▦', big: 'Export under 44 px' };
+    const misplaced = w => !w.there ? ['no buttons'] : Object.keys(PLACED).filter(k => !w[k]).map(k => PLACED[k]).concat(w.paste ? ['Paste shown'] : [], w.first === 'export' ? [] : [`${w.first} first`]);
     const good = w => !misplaced(w).length;
     const allSeen = w => w.tiles >= 16 && w.seen === w.tiles && !w.tilesScroll;
     { const style = 'Inter';
       for (const side of ['left', 'right']) {
         await openPicker(side);
         const w = await where(side);
-        ok(good(w) && allSeen(w), `${style}, the ${side} corner: Paste is the first button after ▦, as big as the others and on their row, with nothing over it, the panel on screen and clear of the other ▦, every widget in view (${JSON.stringify(w)})`);
-        await page.locator('#panel').screenshot({ path: OUT + `widget-picker-paste-${style}-${side}.png` });
+        ok(good(w) && allSeen(w), `${style}, the ${side} corner: no Paste; Export is the first button after ▦, closed up to it, as big as the others and on their row, with nothing over it, the panel on screen and clear of the other ▦, every widget in view (${JSON.stringify(w)})`);
+        await page.locator('#panel').screenshot({ path: OUT + `widget-picker-row-${style}-${side}.png` });
       }
     }
     // Every Size, from both corners, with 12 pages (‹ Page 12 of 12 ›: the widest row).
@@ -277,80 +281,69 @@ module.exports = T => {
           if (off.length) bad.push(`${Math.round(sc * 100)}%, ${side}: ${off.join(', ')}`);
         }
       }
-      ok(!bad.length, `${style}, Page 12 of 12, every Size from both corners: Paste fits as at 100%, five columns and six from 150%, and every widget in view (${bad.join('; ') || SIZES.length * 2 + ' cases'})`);
+      ok(!bad.length, `${style}, Page 12 of 12, every Size from both corners: the row fits as at 100%, five columns and six from 150%, and every widget in view (${bad.join('; ') || SIZES.length * 2 + ' cases'})`);
     }
     // Smaller screens: five columns from 600 px of room, as on ba52951, and six where four rows of five don't fit and
     // three of six do. ‹ Page › ends the row of buttons where that row clears the other corner's ▦, else it has a row of
-    // its own. (On an iPad Air at 175%, six don't fit beside the other ▦: the fourth row of five is a scroll away.)
-    for (const [vw, vh, sc, cols, wide, all, what] of [[1180, 820, 1.75, 5, true, false, 'an iPad Air, Size 175%'], [1180, 820, 2, 5, false, false, 'an iPad Air, Size 200%'],
-      [1280, 1024, 2, 6, false, true, '1280 × 1024, Size 200%'], [768, 1024, 1.25, 5, false, true, 'an iPad upright, Size 125%']]) {
+    // its own. (On an iPad Air at 175%, six don't fit beside the other ▦: the fourth row of five is a scroll away. With
+    // no Paste, the row is short enough for ‹ Page › on an iPad Air at 200% and an iPad upright at 125%.)
+    for (const [vw, vh, sc, cols, wide, all, what] of [[1180, 820, 1.75, 5, true, false, 'an iPad Air, Size 175%'], [1180, 820, 2, 5, true, false, 'an iPad Air, Size 200%'],
+      [1280, 1024, 2, 6, false, true, '1280 × 1024, Size 200%'], [768, 1024, 1.25, 5, true, true, 'an iPad upright, Size 125%']]) {
       await page.setViewportSize({ width: vw, height: vh }); await page.evaluate(sc => window.__board21.setBoardScale(sc), sc); await page.waitForTimeout(300);
       for (const side of ['left', 'right']) {
         await openPicker(side);
         const w = await where(side);
         ok(good(w) && w.cols === cols && w.narrow === !wide && (!all || allSeen(w)) && w.seen >= 10,
-          `${what}, the ${side} corner: ${cols === 6 ? 'six' : 'five'} columns, ‹ Page › ${wide ? 'beside the buttons' : 'on a row of its own'}, Paste placed well, ${all ? 'every widget in view' : `${w.seen} of ${w.tiles} widgets in view`} (${JSON.stringify(w)})`);
-        if (side === 'left') await page.locator('#panel').screenshot({ path: OUT + `widget-picker-paste-${vw}x${vh}-${sc * 100}.png` });
+          `${what}, the ${side} corner: ${cols === 6 ? 'six' : 'five'} columns, ‹ Page › ${wide ? 'beside the buttons' : 'on a row of its own'}, the row placed well, ${all ? 'every widget in view' : `${w.seen} of ${w.tiles} widgets in view`} (${JSON.stringify(w)})`);
+        if (side === 'left') await page.locator('#panel').screenshot({ path: OUT + `widget-picker-row-${vw}x${vh}-${sc * 100}.png` });
       }
     }
     await page.setViewportSize({ width: 1366, height: 768 }); await page.evaluate(() => window.__board21.setBoardScale(1)); await page.waitForTimeout(300);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 
+    // Ctrl+V on the board still pastes: a picture opens in a new Picture window, and a video link in a new Video Player.
     const wins = id => page.evaluate(id => Array.from(window.__board21.state.insts.keys()).filter(k => k.startsWith(id + ':')).sort((a, b) => +a.split(':')[1] - +b.split(':')[1]), id);
-    const tapPaste = async side => { await openPicker(side); await page.click('#panel.open [data-ctl="paste"]', { timeout: 3000 }).catch(() => {}); };
+    const pasteKey = async () => { await page.mouse.click(30, 330); await page.keyboard.press('Control+V'); };   // (on the empty board, at its left edge)
     const toastSays = t => page.locator('.toast', { hasText: t }).count().then(c => c > 0);
     const noToasts = () => page.locator('.toast').evaluateAll(ts => ts.forEach(t => t.remove())).catch(() => {});
-    const NOTHING = 'Nothing to paste. Copy a picture or a video link first.', BLOCKED = 'Pasting is blocked. Allow the clipboard for 21Board.';
-    // A picture: a new Picture window in the middle of the board, in front and selected, and the panel closes.
     const pic = await drawPic(page, 90, 60, 'image/png');
     await copyPic(page, pic);
     let n = (await wins('image')).length;
-    await tapPaste('left');
-    ok(await eventually(async () => (await wins('image')).length === n + 1), 'with a picture on the clipboard, Paste opens a Picture window');
+    await pasteKey();
+    ok(await eventually(async () => (await wins('image')).length === n + 1), 'with a picture copied, Ctrl+V on the board opens a Picture window');
     let ik = (await wins('image')).slice(-1)[0];
     ok(await eventually(async () => ((await picData(page, ik)) || {}).w === 90 && (await picLook(page, ik)).pic), 'with the picture in it');
-    const b = await page.evaluate(() => window.__board21.boundsRect()), m = await page.evaluate(ik => { const i = window.__board21.state.insts.get(ik), r = i && i.rect; return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : { x: 1e9, y: 1e9 }; }, ik);   // (no window: a failed check, not a crash)
-    ok(!!ik && await page.locator('#panel.open').count() === 0 && await page.evaluate(() => window.__board21.state.focused) === ik && Math.abs(m.x - (b.x + b.w / 2)) < 40 && Math.abs(m.y - (b.y + b.h * 0.42)) < 40,
-      `the Widget Picker closes; the window is in the middle of the board, in front and selected (${Math.round(m.x)}, ${Math.round(m.y)})`);
-    await page.screenshot({ path: OUT + 'widget-picker-paste-picture.png' });
-    // A video link: a new Video Player on that video.
     await copyText(page, `https://youtu.be/${VID2}?t=90`);
     n = (await wins('youtube-player')).length;
-    await tapPaste('right');
-    ok(await eventually(async () => (await wins('youtube-player')).length === n + 1), 'with a YouTube link on the clipboard, Paste opens a Video Player');
+    await pasteKey();
+    ok(await eventually(async () => (await wins('youtube-player')).length === n + 1), 'with a YouTube link copied, Ctrl+V opens a Video Player');
     ik = (await wins('youtube-player')).slice(-1)[0];
     const vLook = () => ik ? ytLook(page, ik).catch(() => ({})) : Promise.resolve({});   // (no window: a failed check, not a crash)
-    ok(await eventually(async () => (await vLook()).src === EMBED(VID2, '&start=90')) && ((ik && await ytData(page, ik)) || {}).videoUrl === `https://youtu.be/${VID2}?t=90` && await page.locator('#panel.open').count() === 0,
-      `on that video, from 1:30, and the Widget Picker closes (${(await vLook()).src})`);
-    // Nothing to paste: empty, or words that aren't a video link. The Widget Picker stays open, and no window opens.
-    for (const [text, what] of [['', 'an empty clipboard'], ['Spelling words', 'words'], ['https://www.example.com/page', 'a link that isn’t a video']]) {
+    ok(await eventually(async () => (await vLook()).src === EMBED(VID2, '&start=90')) && ((ik && await ytData(page, ik)) || {}).videoUrl === `https://youtu.be/${VID2}?t=90`,
+      `on that video, from 1:30 (${(await vLook()).src})`);
+    // Nothing, words, and links that aren't one video: Ctrl+V opens no window, and says nothing.
+    const quiet = [];
+    for (const [text, what] of [['', 'an empty clipboard'], ['Spelling words', 'words'], ['https://www.example.com/page', 'a link that isn’t a video'], [PLAYLIST_EMBED, 'a playlist'],
+      [`https://drive.google.com/drive/folders/${D1}`, 'a Drive folder'], [`https://docs.google.com/document/d/${D1}/edit`, 'a Google Doc'],
+      [`https://docs.google.com/spreadsheets/d/${D1}/edit`, 'a Google Sheet'], [`https://docs.google.com/presentation/d/${D1}/edit`, 'Google Slides']]) {
       await copyText(page, text); await noToasts();
-      const before = [(await wins('image')).length, (await wins('youtube-player')).length];
-      await tapPaste('left');
-      ok(await eventually(() => toastSays(NOTHING)) && await page.locator('#panel.open').count() === 1 && JSON.stringify([(await wins('image')).length, (await wins('youtube-player')).length]) === JSON.stringify(before),
-        `${what}: “${NOTHING}”, the Widget Picker stays open, no window opens`);
+      const before = JSON.stringify([(await wins('image')).length, (await wins('youtube-player')).length]);
+      await pasteKey(); await page.waitForTimeout(400);
+      const said = await page.locator('.toast').allTextContents();
+      if (said.length || JSON.stringify([(await wins('image')).length, (await wins('youtube-player')).length]) !== before) quiet.push(`${what}: ${said.join(' | ') || 'a window opened'}`);
     }
-    // A link the Video Player knows but can't play: what it is, and what to copy instead (its own words, with Copy).
-    for (const [text, say, what] of [[PLAYLIST_EMBED, 'That’s a list of videos. Copy a link to one.', 'a playlist'],
-      [`https://drive.google.com/drive/folders/${D1}`, 'That’s a folder. Copy a link to one video.', 'a Drive folder'],
-      [`https://docs.google.com/document/d/${D1}/edit`, 'That’s a document. Copy a link to a video.', 'a Google Doc'],
-      [`https://docs.google.com/spreadsheets/d/${D1}/edit`, 'That’s a spreadsheet. Copy a link to a video.', 'a Google Sheet'],
-      [`https://docs.google.com/presentation/d/${D1}/edit`, 'That’s a presentation. Copy a link to a video.', 'Google Slides']]) {
-      await copyText(page, text); await noToasts();
-      const before = [(await wins('image')).length, (await wins('youtube-player')).length];
-      await tapPaste('left');
-      ok(await eventually(() => toastSays(say)) && !await toastSays(NOTHING) && await page.locator('#panel.open').count() === 1 && JSON.stringify([(await wins('image')).length, (await wins('youtube-player')).length]) === JSON.stringify(before),
-        `${what}: “${say}”, the Widget Picker stays open, no window opens`);
-    }
-    // Blocked: the browser won't let 21Board see the clipboard.
-    await ctx.clearPermissions(); await noToasts();
-    await tapPaste('left');
-    ok(await eventually(() => toastSays(BLOCKED), 4000) && await page.locator('#panel.open').count() === 1, `when the browser won’t let 21Board see the clipboard: “${BLOCKED}”`);
+    ok(!quiet.length, `an empty clipboard, words, a link that isn’t a video, a playlist, a Drive folder, and a Google Doc, Sheet, or Slides: Ctrl+V opens nothing and says nothing (${quiet.join('; ') || '8 cases'})`);
+    // Ctrl+V never asks: it pastes where the browser won't let 21Board read the clipboard.
+    await copyPic(page, pic); await ctx.clearPermissions();
+    n = (await wins('image')).length;
+    await pasteKey();
+    ok(await eventually(async () => (await wins('image')).length === n + 1), 'Ctrl+V never asks: with the clipboard not allowed, it still opens the picture');
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
-    // Locked: the Widget Picker doesn't open, so there is no Paste; Ctrl+V opens no window, and the board says it's locked.
+    // Locked: the Widget Picker doesn't open; Ctrl+V opens no window, and the board says it's locked.
     await lockBoard(page, 'widgets'); await copyPic(page, pic); await noToasts();
     n = (await wins('image')).length;
     await page.click('.picker-btn.left'); await page.waitForTimeout(300);
-    ok(!await page.locator('#panel.open').count() && await toastSays('The board is locked.'), 'locked: ▦ opens no Widget Picker, so no Paste, and the board says it’s locked');
+    ok(!await page.locator('#panel.open').count() && await toastSays('The board is locked.'), 'locked: ▦ opens no Widget Picker, and the board says it’s locked');
     await page.evaluate(() => { window.__board21.lock.toldAt = 0; }); await noToasts();
     await page.keyboard.press('Control+V'); await page.waitForTimeout(800);
     ok((await wins('image')).length === n && await toastSays('The board is locked.'), 'and Ctrl+V opens no window: “The board is locked.”');
@@ -369,15 +362,16 @@ module.exports = T => {
     ok(hidden && !(await picLook(p2, pk)).paste, 'where the clipboard can’t be read, the Widget Picker has no Paste, nor has a Picture window');
     await ctx2.close();
 
-    // Kiosk mode: Paste shows and works.
+    // Kiosk mode: no Paste there either, and Ctrl+V opens a Picture window.
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
     await k.click('.picker-btn.left'); await k.waitForTimeout(300);
     const kc = await k.evaluate(() => Array.from(document.querySelectorAll('.panel-controls .ctl')).filter(b => !b.hidden).map(b => b.dataset.ctl));
+    await k.keyboard.press('Escape'); await k.waitForTimeout(200);
     await copyPic(k, pic);
     const kn = (await picWins(k)).length;
-    await k.click('#panel.open [data-ctl="paste"]', { timeout: 3000 }).catch(() => {});
-    ok(kc[0] === 'paste' && await eventually(async () => (await picWins(k)).length === kn + 1), `kiosk: Paste comes first (${kc.join(', ')}) and opens a Picture window`);
+    await k.mouse.click(30, 330); await k.keyboard.press('Control+V');
+    ok(kc[0] === 'export' && !kc.includes('paste') && await eventually(async () => (await picWins(k)).length === kn + 1), `kiosk: no Paste, Export first (${kc.join(', ')}), and Ctrl+V opens a Picture window`);
     await k.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

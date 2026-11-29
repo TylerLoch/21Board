@@ -573,24 +573,36 @@ SCENES.kiosk = async () => {
   await ctx.close();
 };
 
-// ---- 11. lock.jpg: Lock in the Widget Picker asks how, and says how to unlock
+// ---- 11. lock.jpg: the whole screen right after Lock everything, chosen from the left ▦: the notice, both padlocks
+// lit, and a dotted line to each. The windows sit low, clear of the card and the lines. Frozen first, since shot() can
+// wait up to 3 s a frame for fonts: the bar half full, and each padlock's ring partway out.
 SCENES.lock = async () => {
   const { ctx, p } = await newBoard();
   const ik = {};
   for (const id of ['clock', 'notes', 'timer']) ik[id] = await addWin(p, id);
-  await setRect(p, ik.clock, { x: 160, y: 120, w: 440, h: 470 });
-  await setRect(p, ik.notes, { x: 650, y: 120, w: 1100, h: 1080 });
-  await setRect(p, ik.timer, { x: 1800, y: 120, w: 520, h: 430 });
+  await setRect(p, ik.clock, { x: 110, y: 620, w: 500, h: 560 });
+  await setRect(p, ik.notes, { x: 1790, y: 620, w: 520, h: 560 });
+  await setRect(p, ik.timer, { x: 880, y: 990, w: 640, h: 330 });
   await wait(p, 600);
-  await typeNote(p, ik.notes, AGENDA_LONG);
+  await typeNote(p, ik.notes, 'Quiet reading\nBack at 10:15');
+  await startTimer(p, ik.timer, '10m');
   await deselect(p);
   await pickerOpen(p, 'left');
   log('  controls', JSON.stringify(await p.$$eval('#panel .panel-controls [data-ctl]', els => els.filter(e => !e.hidden).map(e => e.dataset.ctl + ':' + (e.getAttribute('aria-label') || e.textContent)))));
   await p.click('#panel [data-ctl="lock"]'); await wait(p, 600);
-  log('  dialog', JSON.stringify(await p.locator('#modal.open .modal-card').innerText()));
-  await p.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); });   // (no focus ring in the picture)
-  await wait(p, 200);
-  await shot(p, 'lock.jpg', padded(await p.locator('#modal .modal-card').boundingBox(), 28));
+  await p.locator('#modal.open .btn', { hasText: 'Lock everything' }).click();
+  await wait(p, 300);
+  const frozen = await p.evaluate(() => {
+    const h = window.__board21, n = h.lockNotice, card = document.querySelector('.lock-notice:not(.out) .ln-card');
+    if (!n || !n.open || !card) return null;
+    cancelAnimationFrame(n.raf); n.frame(h.lockNoticeMs / 2);
+    for (const a of document.getAnimations()) if (a.animationName === 'ln-pulse') { a.pause(); a.currentTime = 500; }
+    const f = document.activeElement; if (f && f.blur) f.blur();
+    return { bar: new DOMMatrix(getComputedStyle(card.querySelector('.ln-bar i')).transform).a, text: card.innerText.replace(/\s+/g, ' ').trim() };
+  });
+  if (!frozen) throw new Error('the notice isn’t up');
+  log('  notice', JSON.stringify(frozen));
+  await shot(p, 'lock.jpg');
   await ctx.close();
 };
 
