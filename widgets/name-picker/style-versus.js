@@ -63,6 +63,7 @@ NamePicker.register('versus', {
       if (stage) stage.remove();
       stage = host.el('div', 'versus' + (waiting ? ' versus-waiting' : ''), root);
       stage.dataset.look = look || '';
+      stage.translate = false;   // (names, as typed)
       host.el('div', 'versus-side versus-l', stage);
       host.el('div', 'versus-side versus-r', stage);
       host.el('div', 'versus-cut vs-cut', stage);   // (.vs-cut: the looks find the slash by it)

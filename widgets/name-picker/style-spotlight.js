@@ -111,11 +111,12 @@ NamePicker.register('spotlight', {
     const box = host.el('div', P + 'box', root);
     const grid = host.el('div', P + 'grid', box);
     grid.setAttribute('role', 'list');
-    grid.setAttribute('aria-label', 'The class');
+    grid.setAttribute('aria-label', Board21.t('spotlight.list'));
     const dimmer = host.el('div', P + 'dimmer', grid);
     host.el('div', P + 'scrim', box);
     const layer = host.el('div', P + 'cards', box);
     layer.setAttribute('aria-hidden', 'true');   // (the host tells screen readers who was picked)
+    layer.translate = false;   // (names, as typed)
 
     let names = [];      // the names the tiles were made for
     let tiles = [];      // one for each name: { i, el, nm, badge, h (heat: 1 = the light is on it), lock, done, fs, rect }
@@ -170,6 +171,7 @@ NamePicker.register('spotlight', {
       tiles = names.map((name, i) => {
         const el = host.el('div', P + 'tile', grid);
         el.setAttribute('role', 'listitem');
+        el.translate = false;
         el.setAttribute('aria-label', name);
         host.el('span', P + 'glow', el);
         const nm = host.el('span', P + 'nm', el, name);
@@ -188,7 +190,7 @@ NamePicker.register('spotlight', {
       if (t.done === on) return;
       t.done = on;
       t.el.classList.toggle(P + 'done', on);
-      if (!t.lock) t.el.setAttribute('aria-label', names[t.i] + (on ? ', picked' : ''));
+      if (!t.lock) t.el.setAttribute('aria-label', on ? Board21.t('spotlight.picked', { name: names[t.i] }) : names[t.i]);
     }
     function setLock(t, on, order, k) {
       t.lock = on;
@@ -196,7 +198,8 @@ NamePicker.register('spotlight', {
       t.el.classList.remove(P + 'pulse');
       const b = on && k > 1 ? String(order) : '';
       if (t.badge.textContent !== b) t.badge.textContent = b;
-      t.el.setAttribute('aria-label', names[t.i] + (on ? ', just picked' + (k > 1 ? ', number ' + order : '') : t.done ? ', picked' : ''));
+      const name = names[t.i];
+      t.el.setAttribute('aria-label', on ? (k > 1 ? Board21.t('spotlight.justPickedN', { name, n: order }) : Board21.t('spotlight.justPicked', { name })) : t.done ? Board21.t('spotlight.picked', { name }) : name);
     }
     // The light's heat on a tile, as a CSS variable (only written when it changes).
     function paintHeat(t) {

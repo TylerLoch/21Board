@@ -66,6 +66,7 @@ NamePicker.register('bracket', {
     const depth = s => 31 - Math.clz32(s);
 
     const box = host.el('div', P_.slice(0, -1), root);
+    box.translate = false;   // (names, as typed)
     let names = [];       // view.names
     let B = null;         // view.bracket
     let key = '';         // what the stage shows: the names, or the bracket's seeds
@@ -152,7 +153,7 @@ NamePicker.register('bracket', {
         e.classList.toggle(P_ + 'empty', !name);
         e.classList.toggle(P_ + 'ready', ready.has(sp.s));
         e.classList.toggle(P_ + 'out', out.has(sp.s));
-        if (ready.has(sp.s)) { e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-label', `Move ${name} on`); }
+        if (ready.has(sp.s)) { e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-label', Board21.t('bracket.moveOn', { name })); }
         else { e.removeAttribute('tabindex'); e.removeAttribute('role'); e.removeAttribute('aria-label'); }
       }
       for (const l of lines) l.el.classList.toggle(P_ + 'won', won.has(l.from));

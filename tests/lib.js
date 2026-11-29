@@ -718,6 +718,15 @@ const apng = (w, h, noise) => {
 const alphaAt = (p, src, x, y) => p.evaluate(async ([src, x, y]) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(x, y, 1, 1).data[3]; }, [src, x, y]);
 // A window's frame on page p, by its name: 'b21-board:<ikey>', or 'b21-board:<ikey>;<language>' in another language.
 const frameNamed = (p, ikey) => p.frames().find(f => { const n = f.name(); return n === 'b21-board:' + ikey || n.startsWith('b21-board:' + ikey + ';'); }) || null;
+// A built-in widget's page as one file, its words.js put inside it, as a widget uploaded in Developer mode must be (a
+// sealed upload can't load another file): tests/output/<id>-one-file.html. Returns its path.
+const oneFile = id => {
+  const read = f => fs.readFileSync(path.join(ROOT, 'widgets', id, f), 'utf8'), tag = '<script src="words.js"></script>', src = read('index.html');
+  if (!src.includes(tag)) throw new Error(`widgets/${id}/index.html has no ${tag}`);
+  const out = OUT + id + '-one-file.html';
+  fs.writeFileSync(out, src.replace(tag, () => '<script>\n' + read('words.js') + '</script>'));
+  return out;
+};
 // A window's language, chosen as a teacher does: its menu's Language, then the language. Resolves true once the window has
 // started again in it (its frame named b21-board:<ikey>;<code>, or b21-board:<ikey> for English) and its widget is up.
 async function setLanguage(p, ik, code) {
@@ -728,6 +737,15 @@ async function setLanguage(p, ik, code) {
   const name = 'b21-board:' + ik + (code === 'en' ? '' : ';' + code);
   return eventually(async () => { const f = frameNamed(p, ik); return !!f && f.name() === name && await p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }, ik); }, 15000);
 }
+// The sweep, in a window shown in another language (ik on page p): what it shows that it shouldn't, as a list. English
+// left over (a Latin word of two letters or more the pseudo-language audit finds, but those allowed, such as iPad), a
+// word missing or shown in English instead, and with cut: true anything cut off.
+const leftovers = async (p, ik, { allow = [], cut = false } = {}) => {
+  const a = await frameNamed(p, ik).evaluate(() => ({ audit: Board21.__audit(), words: Board21.__words() }));
+  const latin = s => (s.replace(/^(aria-label|title|placeholder|alt): /, '').match(/[A-Za-zÀ-ɏ]{2,}/g) || []).filter(w => !allow.includes(w));
+  return [...a.audit.missed.filter(m => latin(m).length).map(m => 'English: ' + m), ...a.words.missing.map(k => 'missing: ' + k),
+    ...a.words.fallback.map(k => 'in English: ' + k), ...(cut ? a.audit.cut.map(c => 'cut: ' + c) : [])];
+};
 // Settings › Classroom › Default widget language, chosen as a teacher does: the card for code, then Settings closed.
 // New windows start in it. Resolves true once the board has saved it.
 async function defaultLanguage(p, code) {
@@ -1175,6 +1193,6 @@ module.exports = {
   DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, VMSG, vidFrames, DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
   ytMenu, ytData, ytChoose, ytShow, ytHistory, ytPick, picWin, picLook, picData, picConf, picMenu, picOpen, picFile,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
-  sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
+  oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
   stubWeather, WXT, TESTS_DIR, setBase, setSuite, counts
 };

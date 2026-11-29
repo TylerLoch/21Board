@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <script src="../../sdk/board21.js"></script>
-<script type="application/json" id="board21-widget">{"id":"zones-check-in","name":"Zones Check-In","version":"1.0.0","description":"Check in on how your class feels.","color":"#15803d","window":{"width":560,"height":420,"minWidth":260,"minHeight":220}}</script>
+<script src="words.js"></script>
+<script type="application/json" id="board21-widget">{"id":"zones-check-in","name":"Zones Check-In","version":"1.0.0","description":"Check in on how your class feels.","color":"#15803d","window":{"width":560,"height":420,"minWidth":260,"minHeight":220},"languages":["en","es","ru","uk"]}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zones Check-In</title>
 <style>
@@ -212,10 +213,10 @@
   <div class="sr" id="said" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <section class="view" id="ideas">
-    <div class="sub-head"><h2 id="idea-title"></h2><button type="button" class="done" id="idea-done">Done</button></div>
+    <div class="sub-head"><h2 id="idea-title"></h2><button type="button" class="done" id="idea-done" data-t="b21.done">Done</button></div>
     <div class="idea-wrap"><div class="idea-body">
       <div class="breathe">
-        <p class="sr">Breathe with the circle. In for 4, hold for 4, out for 4, hold for 4.</p>
+        <p class="sr" data-t="breath.sr">Breathe with the circle. In for 4, hold for 4, out for 4, hold for 4.</p>
         <div class="ring" aria-hidden="true"><div class="ball" id="ball"></div><div class="breath-say"><span id="breath-word"></span><span id="breath-count"></span></div></div>
       </div>
       <div class="idea-list"><h3 id="idea-lead"></h3><ul id="idea-items"></ul></div>
@@ -223,10 +224,10 @@
   </section>
 
   <section class="view" id="edit">
-    <div class="sub-head"><h2>Counts</h2><button type="button" class="done" id="edit-done">Done</button></div>
+    <div class="sub-head"><h2 data-t="counts.title">Counts</h2><button type="button" class="done" id="edit-done" data-t="b21.done">Done</button></div>
     <div class="rows" id="rows">
-      <div class="row"><label for="n-size">Class size</label>
-        <div class="step"><button type="button" data-step="size" data-by="-1" aria-label="Class size, one less">−</button><input id="n-size" data-n="size" type="number" inputmode="numeric" min="0" max="99" placeholder="–"><button type="button" data-step="size" data-by="1" aria-label="Class size, one more">+</button></div>
+      <div class="row"><label for="n-size" data-t="counts.size">Class size</label>
+        <div class="step"><button type="button" data-step="size" data-by="-1" aria-label="Class size, one less" data-t-aria-label="counts.sizeLess">−</button><input id="n-size" data-n="size" type="number" inputmode="numeric" min="0" max="99" placeholder="–"><button type="button" data-step="size" data-by="1" aria-label="Class size, one more" data-t-aria-label="counts.sizeMore">+</button></div>
       </div>
     </div>
   </section>
@@ -239,7 +240,7 @@
       </button>
       <div class="tools">
         <button type="button" class="minus"><span class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></span></button>
-        <button type="button" class="idea-btn"><span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v.2h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg><b>Ideas</b></span></button>
+        <button type="button" class="idea-btn"><span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v.2h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg><b data-t="ideas">Ideas</b></span></button>
       </div>
     </div>
   </template>
@@ -255,35 +256,36 @@
   //   Counts are how the class feels, so they are content: templates never carry them.
   // Config (Board21.saveConfig): { classSize, showCounts, daily, sound }. Setup that names no student.
   // Each zone: its big face, its feelings (a face and a word each, the words of the page this widget came from), and
-  // its ideas.
+  // its ideas (a picture, a title, and a hint). Its words are keys in words.js, shown in the window's language.
   const ZONES = [
-    { id: 'blue', name: 'Blue', face: '😴', feelings: [['😢', 'Sad'], ['😴', 'Tired'], ['🤒', 'Sick'], ['🐢', 'Slow']], lead: 'Ideas to wake up your body', pitch: 392, ideas: [
-      ['💧', 'Drink water', 'Take 5 slow sips.'],
-      ['🙆', 'Stretch', 'Reach up high, then touch your toes.'],
-      ['🌬️', 'Belly breaths', 'Take 3 deep breaths into your belly.'],
-      ['🚶', 'Take a walk', 'Walk slowly around the room.']] },
-    { id: 'green', name: 'Green', face: '😊', feelings: [['🤓', 'Ready to Learn'], ['😌', 'Calm'], ['😊', 'Happy']], lead: 'Ideas to stay green', pitch: 523.25, ideas: [
-      ['⭐', 'Keep learning', 'You’re ready to focus and do your best.'],
-      ['🤝', 'Help a friend', 'See if someone needs help or a smile.'],
-      ['🎯', 'Set a goal', 'Choose what to finish first today.']] },
-    { id: 'yellow', name: 'Yellow', face: '🤪', feelings: [['🤩', 'Elevated'], ['🤪', 'Silly'], ['😤', 'Frustrated']], lead: 'Ideas to slow down', pitch: 659.25, ideas: [
-      ['🧱', 'Wall push-ups', 'Push against the wall 5 times.'],
-      ['🖐️', '5, 4, 3, 2, 1', 'Find 5 things you see, 4 you can touch, 3 you hear, 2 you smell, and 1 you taste.'],
-      ['🪑', 'Calm corner', 'Sit quietly for 2 minutes.'],
-      ['🧸', 'Use a fidget', 'Quietly squeeze a stress ball.']] },
-    { id: 'red', name: 'Red', face: '😡', feelings: [['😡', 'Angry'], ['😣', 'Intense'], ['🤯', 'Overwhelmed']], lead: 'Ideas to calm down', pitch: 783.99, ideas: [
-      ['🛑', 'Take space', 'Go to the calm corner.'],
-      ['🌬️', 'Breathe with the circle', 'In for 4, hold for 4, out for 4, hold for 4.'],
-      ['🧊', 'Cool down', 'Hold something cold, or wash your hands in cool water.'],
-      ['💬', 'Talk to your teacher', 'Let them know you need help.']] }
+    { id: 'blue', name: 'zone.blue.name', title: 'zone.blue.title', face: '😴', feelings: [['😢', 'feel.blue.sad'], ['😴', 'feel.blue.tired'], ['🤒', 'feel.blue.sick'], ['🐢', 'feel.blue.slow']], lead: 'lead.blue', pitch: 392, ideas: [
+      ['💧', 'idea.blue.water', 'idea.blue.water.hint'],
+      ['🙆', 'idea.blue.stretch', 'idea.blue.stretch.hint'],
+      ['🌬️', 'idea.blue.breaths', 'idea.blue.breaths.hint'],
+      ['🚶', 'idea.blue.walk', 'idea.blue.walk.hint']] },
+    { id: 'green', name: 'zone.green.name', title: 'zone.green.title', face: '😊', feelings: [['🤓', 'feel.green.ready'], ['😌', 'feel.green.calm'], ['😊', 'feel.green.happy']], lead: 'lead.green', pitch: 523.25, ideas: [
+      ['⭐', 'idea.green.learn', 'idea.green.learn.hint'],
+      ['🤝', 'idea.green.help', 'idea.green.help.hint'],
+      ['🎯', 'idea.green.goal', 'idea.green.goal.hint']] },
+    { id: 'yellow', name: 'zone.yellow.name', title: 'zone.yellow.title', face: '🤪', feelings: [['🤩', 'feel.yellow.elevated'], ['🤪', 'feel.yellow.silly'], ['😤', 'feel.yellow.frustrated']], lead: 'lead.yellow', pitch: 659.25, ideas: [
+      ['🧱', 'idea.yellow.pushups', 'idea.yellow.pushups.hint'],
+      ['🖐️', 'idea.yellow.senses', 'idea.yellow.senses.hint'],
+      ['🪑', 'idea.yellow.corner', 'idea.yellow.corner.hint'],
+      ['🧸', 'idea.yellow.fidget', 'idea.yellow.fidget.hint']] },
+    { id: 'red', name: 'zone.red.name', title: 'zone.red.title', face: '😡', feelings: [['😡', 'feel.red.angry'], ['😣', 'feel.red.intense'], ['🤯', 'feel.red.overwhelmed']], lead: 'lead.red', pitch: 783.99, ideas: [
+      ['🛑', 'idea.red.space', 'idea.red.space.hint'],
+      ['🌬️', 'idea.red.breathe', 'idea.red.breathe.hint'],
+      ['🧊', 'idea.red.cool', 'idea.red.cool.hint'],
+      ['💬', 'idea.red.talk', 'idea.red.talk.hint']] }
   ];
   const IDS = ZONES.map(z => z.id);
   const ZONE = Object.fromEntries(ZONES.map(z => [z.id, z]));
+  const zoneName = id => Board21.t(ZONE[id].name);
   const MOST = 9999;       // in one zone (a school year of check-ins, with Clear each day off)
   const MOST_CLASS = 99;   // class size
   const KEEP = 20;         // changes Undo can take back
   const GUARD = 350;       // ms: a second tap on the same zone this soon is one tap (a double touch)
-  const BREATH = [['Breathe in', 4], ['Hold', 4], ['Breathe out', 4], ['Hold', 4]];   // seconds
+  const BREATH = [['breath.in', 4], ['breath.hold', 4], ['breath.out', 4], ['breath.hold', 4]];   // seconds
   const $ = id => document.getElementById(id);
   const motion = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   const reduced = () => !!(motion && motion.matches);
@@ -337,10 +339,10 @@
     const rest = cur.undo.slice(), last = rest.pop();
     state = { day: today(), counts: Object.fromEntries(IDS.map((id, i) => [id, last[i]])), undo: rest };
     save(); render();
-    say(`Undone. ${total(shown())} checked in`);
+    say(Board21.t('say.undone', { n: total(shown()) }));
   }
   function startOver() {
-    if (change(c => { for (const id of IDS) c[id] = 0; })) say('Counts cleared');
+    if (change(c => { for (const id of IDS) c[id] = 0; })) say(Board21.t('say.cleared'));
   }
 
   // ---- A student checks in
@@ -355,7 +357,7 @@
     const n = shown().counts[id];
     cheer(id);
     Sound.play(ZONE[id].pitch);
-    say(config.showCounts ? `${ZONE[id].name}, ${n}` : 'Checked in');
+    say(config.showCounts ? Board21.t('say.count', { zone: zoneName(id), n }) : Board21.t('say.checkedIn'));
   }
   // "−" on a card: a student tapped the wrong zone.
   function takeOne(id) {
@@ -364,7 +366,7 @@
     lastTap['-' + id] = t;
     if (!change(c => { c[id] -= 1; })) return;
     cheer(id, '−1');
-    say(`${ZONE[id].name}, ${shown().counts[id]}`);
+    say(Board21.t('say.count', { zone: zoneName(id), n: shown().counts[id] }));
   }
   function cheer(id, text) {
     const card = cards[id];
@@ -401,17 +403,18 @@
     node.dataset.z = z.id;
     const c = cards[z.id] = { node, tap: node.querySelector('.tap'), body: node.querySelector('.body'), count: node.querySelector('.count'), minus: node.querySelector('.minus'),
       name: node.querySelector('.name'), tools: node.querySelector('.tools'), idea: node.querySelector('.idea-btn'), main: node.querySelector('.main') };
-    node.querySelector('.name').textContent = z.name;
+    Board21.applyWords(node);   // (the Ideas pill)
+    node.querySelector('.name').textContent = Board21.t(z.name);
     node.querySelector('.face').textContent = z.face;
     for (const [face, word] of z.feelings) {
       const chip = document.createElement('span'), i = document.createElement('i'), b = document.createElement('b');
-      chip.className = 'feel'; i.textContent = face; b.textContent = word;
+      chip.className = 'feel'; i.textContent = face; b.textContent = Board21.t(word);
       chip.append(i, b); node.querySelector('.feelings').append(chip);
     }
     const ib = node.querySelector('.idea-btn');
-    ib.setAttribute('aria-label', `${z.name} zone ideas`);
+    ib.setAttribute('aria-label', Board21.t('ideas.label', { title: Board21.t(z.title) }));
     ib.addEventListener('click', () => { if (!settling()) openIdeas(z.id, ib); });
-    c.minus.setAttribute('aria-label', `${z.name}, one less`);
+    c.minus.setAttribute('aria-label', Board21.t('less.label', { zone: Board21.t(z.name) }));
     c.minus.addEventListener('click', () => takeOne(z.id));
     // A tap counts when the finger lifts: a browser sends no click while another touch is down (two students at once, a
     // hand resting on the board). A click with no lift just before it (the mouse, the keyboard) counts too.
@@ -439,14 +442,14 @@
     const row = $('row-tpl').content.firstElementChild.cloneNode(true);
     row.dataset.z = z.id;
     const rowFace = document.createElement('span'); rowFace.setAttribute('aria-hidden', 'true'); rowFace.textContent = z.face + ' ';
-    row.querySelector('.lbl').replaceChildren(rowFace, z.name);
+    row.querySelector('.lbl').replaceChildren(rowFace, Board21.t(z.name));
     const input = row.querySelector('input');
     input.id = 'n-' + z.id; input.dataset.n = z.id;
     row.querySelector('label').htmlFor = input.id;
     const [less, more] = row.querySelectorAll('button');
     less.dataset.step = more.dataset.step = z.id;
-    less.setAttribute('aria-label', `${z.name}, one less`);
-    more.setAttribute('aria-label', `${z.name}, one more`);
+    less.setAttribute('aria-label', Board21.t('less.label', { zone: Board21.t(z.name) }));
+    more.setAttribute('aria-label', Board21.t('more.label', { zone: Board21.t(z.name) }));
     $('rows').appendChild(row);
   }
   const inputs = [...document.querySelectorAll('#rows input')];
@@ -499,14 +502,15 @@
         c.minus.disabled = !k;
         if (keys) c.tap.focus();   // (a button that can't be pressed loses the keyboard)
       }
-      c.tap.setAttribute('aria-label', `${z.name}: ${z.feelings.map(f => f[1]).join(', ')}` + (config.showCounts ? `. ${k} checked in` : ''));
+      const feelings = z.feelings.map(f => Board21.t(f[1])).join(', ');
+      c.tap.setAttribute('aria-label', Board21.t(config.showCounts ? 'card.labelCount' : 'card.label', { zone: Board21.t(z.name), feelings, n: k }));
     }
     // The bar: each zone's share of the class (of those checked in, without a class size). One color while counts are hidden.
     const base = Math.max(size, n);
     for (const id of IDS) bars[id].style.width = config.showCounts && base ? (cur.counts[id] / base * 100) + '%' : '0';
     barAll.style.width = !config.showCounts && base ? (n / base * 100) + '%' : '0';
-    $('status').textContent = !n ? 'Tap your zone to check in' : !size ? `${n} checked in` : n === size ? 'Everyone’s checked in' : `${n} of ${size} checked in`;
-    const title = !n ? '' : size ? `${n} of ${size}` : `${n} checked in`;
+    $('status').textContent = Board21.t(!n ? 'status.tap' : !size ? 'status.checkedIn' : n === size ? 'status.everyone' : 'status.ofSize', { n, size });
+    const title = !n ? '' : size ? Board21.ui('title.ofSize', { n, size }) : Board21.ui('status.checkedIn', { n });   // (the title bar stays English)
     if (title !== titleWas) { titleWas = title; Board21.window.setTitle(title); }
     setMenu(cur, n);
     if (view === 'edit') fillInputs(false, remote);
@@ -516,13 +520,13 @@
   const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
   function setMenu(cur, n) {
     const items = [
-      { id: 'undo', label: 'Undo', disabled: !cur.undo.length },
-      { id: 'clear', label: 'Start over', icon: START_OVER, disabled: !n },
-      { id: 'edit', label: 'Edit…', icon: PENCIL },
+      { id: 'undo', label: Board21.ui('menu.undo'), disabled: !cur.undo.length },
+      { id: 'clear', label: Board21.ui('menu.startOver'), icon: START_OVER, disabled: !n },
+      { id: 'edit', label: Board21.ui('menu.edit'), icon: PENCIL },
       { separator: true },
-      { id: 'counts', label: 'Show counts', checked: config.showCounts },
-      { id: 'daily', label: 'Clear each day', checked: config.daily },
-      { id: 'sound', label: 'Sound', checked: config.sound }
+      { id: 'counts', label: Board21.ui('menu.counts'), checked: config.showCounts },
+      { id: 'daily', label: Board21.ui('menu.daily'), checked: config.daily },
+      { id: 'sound', label: Board21.ui('menu.sound'), checked: config.sound }
     ];
     const key = JSON.stringify(items);
     if (key !== menuWas) { menuWas = key; Board21.menu.set(items); }
@@ -555,14 +559,14 @@
     ideaZone = id;
     $('ideas').dataset.z = id;
     const face = document.createElement('span'); face.setAttribute('aria-hidden', 'true'); face.textContent = z.face + ' ';
-    $('idea-title').replaceChildren(face, `${z.name} zone`);
-    $('idea-lead').textContent = z.lead;
+    $('idea-title').replaceChildren(face, Board21.t(z.title));
+    $('idea-lead').textContent = Board21.t(z.lead);
     const ul = $('idea-items');
     ul.textContent = '';
     for (const [icon, name, hint] of z.ideas) {
       const li = document.createElement('li'), ic = document.createElement('span'), txt = document.createElement('span'), b = document.createElement('b'), s = document.createElement('small');
       ic.className = 'ic'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = icon;
-      b.textContent = name; s.textContent = hint;
+      b.textContent = Board21.t(name); s.textContent = Board21.t(hint);
       txt.append(b, s); li.append(ic, txt); ul.appendChild(li);
     }
     $('idea-items').parentNode.scrollTop = 0;
@@ -610,7 +614,7 @@
     const s = reduced() ? 0.8 : i === 0 ? 0.5 + 0.5 * ease(t / secs) : i === 1 ? 1 : i === 2 ? 1 - 0.5 * ease(t / secs) : 0.5;
     $('ball').style.transform = `scale(${s.toFixed(4)})`;
     const key = word + left;
-    if (key !== breathWas) { breathWas = key; $('breath-word').textContent = word; $('breath-count').textContent = left; }
+    if (key !== breathWas) { breathWas = key; $('breath-word').textContent = Board21.t(word); $('breath-count').textContent = left; }
   }
 
   // ---- Sound: off until a teacher ticks it. A soft two-note chime for each check-in, higher from blue to red.

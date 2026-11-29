@@ -27,6 +27,7 @@ NamePicker.register('name', {
     for (let k = 1; k <= 13; k++) TIMES.push(TIMES[k - 1] + 40 + 9 * k);
     const END = TIMES[TIMES.length - 1] + 120;   // about 1.5 s, for any number of winners
     const box = host.el('div', 'bn', root), list = host.el('div', 'bn-list', box);
+    box.translate = false;   // (names, as typed)
     const measure = document.createElement('canvas').getContext('2d');
     let timer = 0, landing = null;   // the shuffle running, and the winners it lands on
 

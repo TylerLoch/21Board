@@ -77,7 +77,7 @@ NamePicker.register('groups', {
       const m = Math.min(W, H), pad = clamp(m * 0.03, 5, 20), gap = clamp(m * 0.025, 4, 16);
       const most = Math.max(1, ...groups.map(g => g.length));
       const longest = Math.max(0.5, ...groups.flat().map(i => em(names[i], 700)));
-      const headW = em('Group ' + k, 750);
+      const headW = em(Board21.t('groups.head', { n: k }), 750);
       const max = clamp(H * 0.2, 12, 80);
       let best = null;
       for (let across = 1; across <= k; across++) {
@@ -145,11 +145,11 @@ NamePicker.register('groups', {
       if (groups.length) {
         cards = groups.map((g, i) => {
           const el = host.el('div', P + 'card', box);
-          const head = host.el('div', P + 'head', el, 'Group ' + (i + 1));
+          const head = host.el('div', P + 'head', el, Board21.t('groups.head', { n: i + 1 }));
           head.style.background = `var(${COLORS[i % COLORS.length]})`;
-          return { el, head, names: g.map(id => host.el('div', P + 'name', el, names[id])) };
+          return { el, head, names: g.map(id => { const e = host.el('div', P + 'name', el, names[id]); e.translate = false; return e; }) };
         });
-      } else tiles = names.map(n => host.el('div', P + 'tile', box, n));
+      } else tiles = names.map(n => { const e = host.el('div', P + 'tile', box, n); e.translate = false; return e; });
     }
     function relayout() {
       letters();
@@ -202,7 +202,7 @@ NamePicker.register('groups', {
       const s = L.stack, cx = s.x + s.w / 2, cy = s.y + s.h / 2;
       for (const f of from) {
         const g = host.el('div', P + 'ghost' + (f.tile ? ' ' + P + 'tile' : ''), box, f.text);
-        g.setAttribute('aria-hidden', 'true');
+        g.setAttribute('aria-hidden', 'true'); g.translate = false;
         place(g, f.r); g.style.fontSize = px(f.fs); if (f.radius) g.style.borderRadius = px(f.radius);
         run.extra.push(g);
         const dx = cx - (f.r.x + f.r.w / 2), dy = cy - (f.r.y + f.r.h / 2);
@@ -212,13 +212,14 @@ NamePicker.register('groups', {
     }
     function tile(cls, r, text) {
       const e = host.el('div', P + cls, null, text);
+      e.translate = false;
       place(e, r); e.style.fontSize = px(L.fs); e.style.borderRadius = px(clamp(L.fs * 0.35, 4, 14));
       return e;
     }
     // The stack the names gather into, and deal out from: a few cards, the next name on top.
     function openStack() {
       const s = L.stack, deck = host.el('div', P + 'stack', box);
-      deck.setAttribute('aria-hidden', 'true');
+      deck.setAttribute('aria-hidden', 'true'); deck.translate = false;
       place(deck, s);
       for (let d = 3; d >= 1; d--) { const i = host.el('i', null, deck); place(i, { x: d * 3, y: d * 3, w: s.w, h: s.h }); i.style.borderRadius = px(clamp(L.fs * 0.35, 4, 14)); }
       run.top = tile('top', { x: 0, y: 0, w: s.w, h: s.h }, '');

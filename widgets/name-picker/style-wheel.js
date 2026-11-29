@@ -127,7 +127,7 @@
       // SPIN picks, as the main button does. (That button is the one for the keyboard and screen readers.)
       const hub = host.el('button', 'wheel-hub', box);
       hub.type = 'button'; hub.tabIndex = -1; hub.setAttribute('aria-hidden', 'true');
-      const hubTxt = host.el('span', 'wheel-hubtxt', hub, 'SPIN'), hubSub = host.el('span', 'wheel-hubsub', hub);
+      const hubTxt = host.el('span', 'wheel-hubtxt', hub, Board21.t('wheel.spin')), hubSub = host.el('span', 'wheel-hubsub', hub);
       hub.addEventListener('click', () => host.pick());
       // (A key held down on SPIN, once a tap has put the focus there, picks once and not again and again.)
       hub.addEventListener('keydown', e => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); });
@@ -147,10 +147,10 @@
 
       // ---- Colours and letters, from the board's theme (read again when it changes)
       function readTokens() {
-        const t = (k, d) => host.token(k) || d;
-        tok = { bg: t('bg', '#fff'), stage: t('surface', '#f9fafb'), text: t('text', '#1f2937'), muted: t('muted', '#6b7280'), border: t('border', '#e5e7eb'),
-          accent: t('accent', '#2563eb'), onAccent: t('on-accent', '#fff'), win: t('np-win', '#f59e0b'), ink: t('np-ink', '#111827'),
-          c: [1, 2, 3, 4, 5, 6, 7, 8].map(i => t('np-c' + i, '#ddd')), font: t('font', 'system-ui, sans-serif') };
+        const tk = (k, d) => host.token(k) || d;
+        tok = { bg: tk('bg', '#fff'), stage: tk('surface', '#f9fafb'), text: tk('text', '#1f2937'), muted: tk('muted', '#6b7280'), border: tk('border', '#e5e7eb'),
+          accent: tk('accent', '#2563eb'), onAccent: tk('on-accent', '#fff'), win: tk('np-win', '#f59e0b'), ink: tk('np-ink', '#111827'),
+          c: [1, 2, 3, 4, 5, 6, 7, 8].map(i => tk('np-c' + i, '#ddd')), font: tk('font', 'system-ui, sans-serif') };
       }
 
       // ---- The wheel's slices
@@ -488,24 +488,25 @@
         banner.classList.remove('wheel-pop');
         if (current.length) {
           const wrap = host.el('div', 'wheel-names', fit);
+          wrap.translate = false;   // (names, as typed)
           current.forEach((idx, i) => {
             const chip = host.el('span', 'wheel-name', wrap);
             if (current.length > 1) host.el('span', 'wheel-num', chip, String(i + 1));
             host.el('span', 'wheel-nm', chip, view.names[idx]);
           });
-          if (everyone) host.el('div', 'wheel-note', fit, 'Everyone has been picked');
+          if (everyone) host.el('div', 'wheel-note', fit, Board21.t('wheel.everyone'));
           banner.classList.add('wheel-show'); banner.classList.remove('wheel-hinting');
           if (popIt) { void banner.offsetWidth; banner.classList.add('wheel-pop'); }
         } else {
           // (Only seen when the banner is apart from the wheel, under or beside it: an empty banner waiting for the winners.)
-          host.el('div', 'wheel-hint', fit, spinning ? '' : view && !view.next ? 'Everyone has been picked' : 'Tap SPIN to pick');
+          host.el('div', 'wheel-hint', fit, spinning ? '' : Board21.t(view && !view.next ? 'wheel.everyone' : 'wheel.hint'));
           banner.classList.remove('wheel-show'); banner.classList.add('wheel-hinting');
         }
       }
       function renderHub() {
         const again = !!view && view.noRepeats && !view.next;
         hub.classList.toggle('wheel-again', again);
-        hubTxt.textContent = again ? 'Start over' : 'SPIN';
+        hubTxt.textContent = Board21.t(again ? 'startOver' : 'wheel.spin');
         hubSub.textContent = !again && view && view.next > 1 ? '× ' + view.next : '';
       }
 

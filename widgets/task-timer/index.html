@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <script src="../../sdk/board21.js"></script>
+  <script src="words.js"></script>
   <script type="application/json" id="board21-widget">
     {
       "id": "task-timer",
@@ -13,7 +14,8 @@
         "height": 480,
         "minWidth": 300,
         "minHeight": 350
-      }
+      },
+      "languages": ["en", "es", "ru", "uk"]
     }
   </script>
   <style>
@@ -632,50 +634,50 @@
           <div id="clock-task-time" class="digital-clock-time">00:00</div>
         </div>
         <div class="clock-sub">
-          <span id="clock-total-left" class="clock-sub-badge">Total left: --:--</span>
-          <span id="clock-next-task">Next: --</span>
+          <span id="clock-total-left" class="clock-sub-badge"></span>
+          <span id="clock-next-task"></span>
         </div>
       </div>
 
       <div class="controls-bar">
-        <button id="btn-playpause" class="primary" onclick="togglePlay()">▶ Start</button>
-        <button id="btn-start-over" class="icon-btn" onclick="startOver()" title="Start over" aria-label="Start over">⏮</button>
-        <button id="btn-skip" class="icon-btn" onclick="skipToNext()" title="Next activity" aria-label="Next activity">⏭</button>
-        <button id="btn-reset" class="icon-btn" onclick="resetCurrentTask()" title="Reset activity" aria-label="Reset activity">↺</button>
-        <button id="btn-edit" class="icon-btn" onclick="showEditView()" title="Edit schedule" aria-label="Edit schedule">⚙</button>
+        <button id="btn-playpause" class="primary" onclick="togglePlay()"><span>▶ <span data-t="b21.start">Start</span></span></button>
+        <button id="btn-start-over" class="icon-btn" onclick="startOver()" title="Start over" aria-label="Start over" data-t-title="controls.startOver" data-t-aria-label="controls.startOver">⏮</button>
+        <button id="btn-skip" class="icon-btn" onclick="skipToNext()" title="Next activity" aria-label="Next activity" data-t-title="controls.skip" data-t-aria-label="controls.skip">⏭</button>
+        <button id="btn-reset" class="icon-btn" onclick="resetCurrentTask()" title="Reset activity" aria-label="Reset activity" data-t-title="controls.reset" data-t-aria-label="controls.reset">↺</button>
+        <button id="btn-edit" class="icon-btn" onclick="showEditView()" title="Edit schedule" aria-label="Edit schedule" data-t-title="controls.edit" data-t-aria-label="controls.edit">⚙</button>
       </div>
     </div>
 
     <!-- View 2: Schedule & Time Editor -->
     <div id="view-edit" class="view hidden">
       <div class="edit-header">
-        <div class="edit-header-title">📅 Schedule</div>
-        <button onclick="saveAndCloseEditor()" style="min-height: max(48px, 5.5vmin); padding: 0 clamp(8px, 2vmin, 14px);">Done</button>
+        <div class="edit-header-title"><span>📅 <span data-t="edit.title">Schedule</span></span></div>
+        <button onclick="saveAndCloseEditor()" style="min-height: max(48px, 5.5vmin); padding: 0 clamp(8px, 2vmin, 14px);" data-t="b21.done">Done</button>
       </div>
 
       <!-- Total Time Setting with Mode Option -->
       <div class="total-time-card">
         <div class="total-time-header">
-          <div class="total-time-label">⏱ Total time</div>
-          <span id="edit-total-summary" style="font-size: 0.85rem; color: var(--b21-accent); font-weight: 700;">60 min</span>
+          <div class="total-time-label"><span>⏱ <span data-t="edit.total">Total time</span></span></div>
+          <span id="edit-total-summary" style="font-size: 0.85rem; color: var(--b21-accent); font-weight: 700;"></span>
         </div>
         <div class="total-mode-group">
-          <button type="button" id="btn-mode-sum" class="mode-toggle-btn" onclick="setTotalMode('sum')">Σ Activities</button>
-          <button type="button" id="btn-mode-custom" class="mode-toggle-btn" onclick="setTotalMode('custom')">⏱ Fixed time</button>
+          <button type="button" id="btn-mode-sum" class="mode-toggle-btn" onclick="setTotalMode('sum')"></button>
+          <button type="button" id="btn-mode-custom" class="mode-toggle-btn" onclick="setTotalMode('custom')"><span>⏱ <span data-t="edit.fixed">Fixed time</span></span></button>
         </div>
         <div id="custom-time-input-row" class="custom-time-row">
-          <label style="font-size: 0.85rem; color: var(--b21-text);">Set to</label>
+          <label style="font-size: 0.85rem; color: var(--b21-text);" data-t="edit.setTo">Set to</label>
           <div class="number-input-wrap" style="flex:0;">
-            <input type="number" id="edit-total-time" min="1" max="1440" value="60" aria-label="Total minutes">
-            <span>min</span>
+            <input type="number" id="edit-total-time" min="1" max="1440" value="60" aria-label="Total minutes" data-t-aria-label="edit.totalMinutes">
+            <span data-t="edit.min">min</span>
           </div>
         </div>
       </div>
 
       <div id="tasks-list"></div>
       <div class="editor-footer">
-        <button class="primary" onclick="addNewTask()">+ Add activity</button>
-        <button type="button" class="btn-test-sound" onclick="testAlarmSound()" title="Play sound" aria-label="Play sound">🔊 Play sound</button>
+        <button class="primary" onclick="addNewTask()"><span>+ <span data-t="add">Add activity</span></span></button>
+        <button type="button" class="btn-test-sound" onclick="testAlarmSound()" title="Play sound" aria-label="Play sound" data-t-title="sound.test" data-t-aria-label="sound.test"><span>🔊 <span data-t="sound.test">Play sound</span></span></button>
       </div>
     </div>
 
@@ -683,8 +685,8 @@
     <div id="emoji-keyboard-modal" class="emoji-keyboard-overlay hidden" onclick="handleKeyboardOverlayClick(event)">
       <div class="emoji-keyboard-panel" onclick="event.stopPropagation()">
         <div class="gboard-search-bar">
-          <input type="text" id="gboard-search-input" placeholder="🔍 Search emoji" oninput="filterEmojiKeyboard()" aria-label="Search emoji">
-          <button type="button" class="gboard-close-btn" onclick="closeEmojiKeyboard()" aria-label="Close">✕</button>
+          <input type="text" id="gboard-search-input" placeholder="🔍 Search emoji" oninput="filterEmojiKeyboard()" aria-label="Search emoji" data-t-placeholder="search.hint" data-t-aria-label="search">
+          <button type="button" class="gboard-close-btn" onclick="closeEmojiKeyboard()" aria-label="Close" data-t-aria-label="close">✕</button>
         </div>
         <div class="gboard-tabs" id="gboard-tabs"></div>
         <div class="gboard-grid" id="gboard-grid"></div>
@@ -723,7 +725,7 @@
     const isEmoji = v => typeof v === 'string' && v.length <= 16 && /\p{Extended_Pictographic}/u.test(v);
     function readTask(t, i) {
       t = t && typeof t === 'object' ? t : {};
-      const name = typeof t.name === 'string' && t.name.trim() ? t.name.slice(0, 100) : 'Activity';
+      const name = typeof t.name === 'string' && t.name.trim() ? t.name.slice(0, 100) : '';
       return {
         emoji: isEmoji(t.emoji) ? t.emoji : extractFirstEmoji(name) || '⭐',
         name,
@@ -771,7 +773,7 @@
       {
         id: 'school',
         icon: '🏫',
-        label: 'School',
+        label: 'emoji.school',
         emojis: [
           { char: '📚', keywords: 'books study read math library learning' },
           { char: '📖', keywords: 'book reading open story literature' },
@@ -800,7 +802,7 @@
       {
         id: 'smileys',
         icon: '😃',
-        label: 'Faces',
+        label: 'emoji.faces',
         emojis: [
           { char: '😀', keywords: 'grinning happy smile face joy' },
           { char: '😃', keywords: 'happy joy smile big' },
@@ -831,7 +833,7 @@
       {
         id: 'activities',
         icon: '⚽',
-        label: 'Play',
+        label: 'emoji.play',
         emojis: [
           { char: '🏃', keywords: 'running runner jog recess physical pe exercise' },
           { char: '🏃‍♂️', keywords: 'man running recess pe sports' },
@@ -860,7 +862,7 @@
       {
         id: 'food',
         icon: '🥪',
-        label: 'Food',
+        label: 'emoji.food',
         emojis: [
           { char: '🥪', keywords: 'sandwich lunch snack meal food' },
           { char: '🍎', keywords: 'red apple fruit healthy snack teacher' },
@@ -891,7 +893,7 @@
       {
         id: 'objects',
         icon: '💡',
-        label: 'Objects',
+        label: 'emoji.objects',
         emojis: [
           { char: '⏰', keywords: 'alarm clock time timer morning wake' },
           { char: '⏱️', keywords: 'stopwatch timer sprint countdown' },
@@ -918,7 +920,7 @@
       {
         id: 'symbols',
         icon: '⭐',
-        label: 'Symbols',
+        label: 'emoji.symbols',
         emojis: [
           { char: '⭐', keywords: 'star favorite gold excellence award' },
           { char: '🌟', keywords: 'glowing star sparkle bright shine' },
@@ -957,14 +959,40 @@
       return "⭐";
     }
 
-    function getCleanTaskName(task) {
-      if (!task || !task.name) return "Activity";
+    // The name the teacher typed, without its emoji (empty if none), and the name to show: that, or the table's word.
+    function typedTaskName(task) {
+      if (!task || !task.name) return '';
       const em = getTaskEmoji(task);
       let n = task.name;
       if (em && n.startsWith(em)) {
         n = n.slice(em.length).trim();
       }
-      return n || "Activity";
+      return n;
+    }
+    function getCleanTaskName(task) {
+      return typedTaskName(task) || Board21.t('card.fallback');
+    }
+
+    // An activity's emoji and name, in a span. A typed name is marked translate="no": a browser never translates it, and
+    // the pseudo language's check skips it. A name left empty shows the table's word, which the check reads.
+    const MARK = '\u2063';
+    function nameSpan(task) {
+      const span = document.createElement('span'), typed = typedTaskName(task);
+      span.className = 'task-name-shown';
+      if (typed) span.setAttribute('translate', 'no');
+      span.textContent = `${getTaskEmoji(task)} ${typed || Board21.t('card.fallback')}`.trim();
+      return span;
+    }
+    // Puts a row from the words table in el, with the activity where {name} goes. before: text in front, such as an icon.
+    function showWithName(el, key, task, before = '') {
+      const [a, b = ''] = Board21.t(key, { name: MARK }).split(MARK);
+      const words = text => { const w = document.createElement('span'); w.textContent = text; return w; };
+      el.replaceChildren(...[before + a && words(before + a), nameSpan(task), b && words(b)].filter(Boolean));
+    }
+
+    // The big button's icon and words.
+    function setMain(btn, icon, words) {
+      btn.textContent = icon + ' ' + words;
     }
 
     // --- Audio Feedback & Repeating Timer Alarm ---
@@ -1090,6 +1118,9 @@
       finishedAlerted = false;
     }
 
+    document.getElementById('clock-total-left').textContent = Board21.t('clock.totalLeft', { time: '--:--' });
+    document.getElementById('clock-next-task').textContent = Board21.t('clock.next', { name: '--' });
+
     // --- 21Board SDK Initialization ---
     async function init() {
       canvas = document.getElementById('timer-canvas');
@@ -1114,6 +1145,7 @@
 
       Board21.on('menu', handleMenuAction);
       Board21.on('theme', () => drawCanvas());
+      Board21.on('beforeclose', () => { if (state.view === 'edit') { readEditForm(); persistState(); } });
 
       window.addEventListener('resize', handleResize);
       setupCanvasInteractions();
@@ -1148,21 +1180,21 @@
     function updateMenu() {
       if (state.view === 'edit') {
         Board21.menu.set([
-          { id: 'done_edit', label: 'Done', color: '#30d158' }
+          { id: 'done_edit', label: Board21.ui('b21.done'), color: '#30d158' }
         ]);
       } else if (state.alarm) {
         Board21.menu.set([
-          { id: 'stop_alarm', label: 'Stop alarm', color: '#ff3b30' },
-          { id: 'skip_next', label: 'Next activity', color: '#0a84ff' },
-          { id: 'start_over', label: 'Start over', color: '#8e8e93' }
+          { id: 'stop_alarm', label: Board21.ui('alarm.stop'), color: '#ff3b30' },
+          { id: 'skip_next', label: Board21.ui('controls.skip'), color: '#0a84ff' },
+          { id: 'start_over', label: Board21.ui('controls.startOver'), color: '#8e8e93' }
         ]);
       } else {
         Board21.menu.set([
-          { id: 'play_pause', label: state.running ? 'Pause' : 'Start', color: state.running ? '#ff9f0a' : '#30d158' },
-          { id: 'start_over', label: 'Start over', color: '#ff453a' },
-          { id: 'skip_next', label: 'Next activity', color: '#0a84ff' },
-          { id: 'reset_task', label: 'Reset activity', color: '#8e8e93' },
-          { id: 'open_edit', label: 'Edit schedule', color: '#5856d6' }
+          { id: 'play_pause', label: Board21.ui(state.running ? 'b21.pause' : 'b21.start'), color: state.running ? '#ff9f0a' : '#30d158' },
+          { id: 'start_over', label: Board21.ui('controls.startOver'), color: '#ff453a' },
+          { id: 'skip_next', label: Board21.ui('controls.skip'), color: '#0a84ff' },
+          { id: 'reset_task', label: Board21.ui('controls.reset'), color: '#8e8e93' },
+          { id: 'open_edit', label: Board21.ui('controls.edit'), color: '#5856d6' }
         ]);
       }
 
@@ -1170,22 +1202,22 @@
       const playBtn = document.getElementById('btn-playpause');
       if (playBtn) {
         if (state.alarm) {
-          playBtn.innerText = '🔔 Stop alarm';
+          setMain(playBtn, '🔔', Board21.t('alarm.stop'));
           playBtn.className = 'primary btn-alarming';
           playBtn.style.background = '#ff3b30';
           playBtn.style.color = '#ffffff';
         } else if (state.tasks.length === 0) {
-          playBtn.innerText = '➕ Add activity';
+          setMain(playBtn, '➕', Board21.t('add'));
           playBtn.className = 'primary';
           playBtn.style.background = 'var(--b21-accent)';
           playBtn.style.color = 'var(--b21-on-accent)';
         } else if (state.running) {
-          playBtn.innerText = '⏸ Pause';
+          setMain(playBtn, '⏸', Board21.t('b21.pause'));
           playBtn.className = 'primary';
           playBtn.style.background = 'var(--b21-surface)';
           playBtn.style.color = 'var(--b21-text)';
         } else {
-          playBtn.innerText = '▶ Start';
+          setMain(playBtn, '▶', Board21.t('b21.start'));
           playBtn.className = 'primary';
           playBtn.style.background = 'var(--b21-accent)';
           playBtn.style.color = 'var(--b21-on-accent)';
@@ -1699,26 +1731,24 @@
       if (!taskNameEl) return;
 
       if (state.tasks.length === 0) {
-        taskNameEl.innerText = "No activities";
+        taskNameEl.textContent = Board21.t('clock.none');
         taskNameEl.style.color = 'var(--b21-muted)';
         taskTimeEl.innerText = "00:00";
         taskTimeEl.classList.remove('is-alarming');
-        totalLeftEl.innerText = "Total left: 00:00";
-        nextTaskEl.innerText = "";   // (the dial says "Tap to add one")
+        totalLeftEl.textContent = Board21.t('clock.totalLeft', { time: '00:00' });
+        nextTaskEl.textContent = '';   // (the dial says "Tap to add one")
         return;
       }
 
       const activeTask = state.tasks[state.activeIndex] || state.tasks[0];
-      const emoji = getTaskEmoji(activeTask);
-      const cleanName = getCleanTaskName(activeTask);
 
       if (state.alarm) {
-        taskNameEl.innerText = `🔔 Time’s up! ${emoji} ${cleanName}`.trim();
+        showWithName(taskNameEl, 'clock.timesUp', activeTask, '🔔 ');
         taskNameEl.style.color = 'var(--b21-danger)';
         taskTimeEl.innerText = "00:00";
         taskTimeEl.classList.add('is-alarming');
       } else {
-        taskNameEl.innerText = `${emoji} ${cleanName}`.trim();
+        taskNameEl.replaceChildren(nameSpan(activeTask));
         taskNameEl.style.color = textColor(activeTask.color);
         taskTimeEl.classList.remove('is-alarming');
 
@@ -1732,18 +1762,16 @@
       // Total session countdown
       const totM = Math.floor(metrics.totalRemainingSec / 60);
       const totS = metrics.totalRemainingSec % 60;
-      totalLeftEl.innerText = `Total left: ${String(totM).padStart(2, '0')}:${String(totS).padStart(2, '0')}`;
+      totalLeftEl.textContent = Board21.t('clock.totalLeft', { time: `${String(totM).padStart(2, '0')}:${String(totS).padStart(2, '0')}` });
 
       // Next task or status
       if (state.alarm) {
-        nextTaskEl.innerText = "Stop the alarm to continue";
+        nextTaskEl.textContent = Board21.t('clock.stopFirst');
       } else if (state.tasks.length > 1) {
         const nextIdx = (state.activeIndex + 1) % state.tasks.length;
-        const nextEmoji = getTaskEmoji(state.tasks[nextIdx]);
-        const nextClean = getCleanTaskName(state.tasks[nextIdx]);
-        nextTaskEl.innerText = `Next: ${nextEmoji} ${nextClean}`;
+        showWithName(nextTaskEl, 'clock.next', state.tasks[nextIdx]);
       } else {
-        nextTaskEl.innerText = state.running ? "Running" : "Paused";
+        nextTaskEl.textContent = Board21.t(state.running ? 'clock.running' : 'clock.paused');
       }
     }
 
@@ -1761,9 +1789,9 @@
       ctx.textBaseline = 'middle';
       ctx.fillStyle = getThemeColor('--b21-muted', '#8e8e93');
       ctx.font = `bold 16px ${textFont()}`;
-      ctx.fillText('No activities yet', cx, cy - 14);
+      ctx.fillText(Board21.t('empty'), cx, cy - 14);
       ctx.font = `13px ${textFont()}`;
-      ctx.fillText('Tap to add one', cx, cy + 10);
+      ctx.fillText(Board21.t('pie.tap'), cx, cy + 10);
       ctx.font = '22px -apple-system, sans-serif';
       ctx.fillText('➕', cx, cy + 38);
       ctx.restore();
@@ -1883,7 +1911,7 @@
       if (sumBtn && customBtn) {
         sumBtn.classList.toggle('active', !isCustom);
         customBtn.classList.toggle('active', isCustom);
-        sumBtn.innerText = `Σ Activities: ${tasksSum} min`;
+        sumBtn.textContent = 'Σ ' + Board21.t('edit.sum', { n: tasksSum });
       }
 
       // Show/hide fixed duration input row
@@ -1896,7 +1924,7 @@
       const summaryEl = document.getElementById('edit-total-summary');
       if (summaryEl) {
         const effectiveTotal = isCustom ? Math.max(tasksSum, state.totalMinutes || 60) : tasksSum;
-        summaryEl.innerText = `${effectiveTotal} min`;
+        summaryEl.textContent = Board21.t('edit.minutes', { n: effectiveTotal });
       }
 
       // Sync Total Time input
@@ -1914,11 +1942,13 @@
         emptyNotice.style.padding = 'clamp(16px, 4vmin, 32px) clamp(8px, 2vmin, 16px)';
         emptyNotice.style.color = 'var(--b21-muted)';
         emptyNotice.style.fontSize = 'clamp(0.85rem, 2.2vmin, 1rem)';
-        emptyNotice.innerHTML = `
-          <div style="font-size: clamp(1.8rem, 5vmin, 2.4rem); margin-bottom: 8px;">📋</div>
-          <strong>No activities yet</strong>
-          <div style="font-size: clamp(0.75rem, 1.8vmin, 0.88rem); margin-top: 4px;">Add your first activity below.</div>
-        `;
+        const icon = document.createElement('div'), title = document.createElement('strong'), hint = document.createElement('div');
+        icon.style.cssText = 'font-size: clamp(1.8rem, 5vmin, 2.4rem); margin-bottom: 8px;';
+        icon.textContent = '📋';
+        title.textContent = Board21.t('empty');
+        hint.style.cssText = 'font-size: clamp(0.75rem, 1.8vmin, 0.88rem); margin-top: 4px;';
+        hint.textContent = Board21.t('empty.hint');
+        emptyNotice.append(icon, title, hint);
         container.appendChild(emptyNotice);
       }
 
@@ -1932,7 +1962,7 @@
       };
       const minutesInput = (label, cls, value, max, aria) => {
         const wrap = make('div', { class: 'number-input-wrap' });
-        wrap.append(make('label', {}, label), make('input', { type: 'number', class: cls, value, min: cls === 'task-mins' ? 1 : 0, max, 'aria-label': aria }), make('span', {}, 'min'));
+        wrap.append(make('label', {}, label), make('input', { type: 'number', class: cls, value, min: cls === 'task-mins' ? 1 : 0, max, 'aria-label': aria }), make('span', {}, Board21.t('edit.min')));
         return wrap;
       };
 
@@ -1945,22 +1975,21 @@
         const isCurrent = index === state.activeIndex;
         const currentRemainingMinutes = isCurrent ? Math.ceil(secsLeft() / 60) : task.minutes;
         const emoji = getTaskEmoji(task);
-        const cleanName = getCleanTaskName(task);
 
         const main = make('div', { class: 'task-row-main' });
-        const emojiBtn = make('button', { type: 'button', class: 'btn-emoji-picker', id: 'emoji-btn-' + index, title: 'Choose emoji', 'aria-label': 'Choose emoji' }, emoji);
+        const emojiBtn = make('button', { type: 'button', class: 'btn-emoji-picker', id: 'emoji-btn-' + index, title: Board21.t('card.emoji'), 'aria-label': Board21.t('card.emoji') }, emoji);
         emojiBtn.onclick = () => openEmojiKeyboard(index);
-        const delBtn = make('button', { class: 'btn-delete', title: 'Delete', 'aria-label': 'Delete' }, '✕');
+        const delBtn = make('button', { class: 'btn-delete', title: Board21.t('card.delete'), 'aria-label': Board21.t('card.delete') }, '✕');
         delBtn.onclick = () => removeTask(index);
         main.append(
           emojiBtn,
-          make('input', { type: 'color', class: 'task-color', value: task.color, title: 'Color', 'aria-label': 'Color' }),
-          make('input', { type: 'text', class: 'task-name', value: cleanName, maxlength: 80, placeholder: 'Activity name', 'aria-label': 'Activity name' }),
+          make('input', { type: 'color', class: 'task-color', value: task.color, title: Board21.t('card.color'), 'aria-label': Board21.t('card.color') }),
+          make('input', { type: 'text', class: 'task-name', value: typedTaskName(task), maxlength: 80, placeholder: Board21.t('card.name'), 'aria-label': Board21.t('card.name') }),
           delBtn
         );
         const details = make('div', { class: 'task-row-details' });
-        details.append(minutesInput('Time:', 'task-mins', task.minutes, MAX_MINUTES, 'Minutes'));
-        if (isCurrent) details.append(minutesInput('Time left:', 'task-left-mins', currentRemainingMinutes, task.minutes, 'Minutes left'));
+        details.append(minutesInput(Board21.t('card.time'), 'task-mins', task.minutes, MAX_MINUTES, Board21.t('card.minutes')));
+        if (isCurrent) details.append(minutesInput(Board21.t('card.left'), 'task-left-mins', currentRemainingMinutes, task.minutes, Board21.t('card.minutesLeft')));
         card.append(main, details);
         container.appendChild(card);
       });
@@ -1979,7 +2008,7 @@
       cards.forEach((card, i) => {
         const color = card.querySelector('.task-color').value;
         const emoji = card.dataset.emoji || getTaskEmoji(state.tasks[i]) || '⭐';
-        const rawName = card.querySelector('.task-name').value.trim().slice(0, 80) || 'Activity';
+        const rawName = card.querySelector('.task-name').value.trim().slice(0, 80);
         const name = `${emoji} ${rawName}`.trim();
         const minutes = Math.min(MAX_MINUTES, Math.max(1, parseInt(card.querySelector('.task-mins').value, 10) || 5));
 
@@ -2029,7 +2058,7 @@
     function addNewTask() {
       readEditForm();
       if (state.tasks.length >= MAX_TASKS) {
-        Board21.toast(`At most ${MAX_TASKS} activities.`);
+        Board21.toast(Board21.ui('toast.max', { n: MAX_TASKS }));
         return;
       }
       const palette = TASK_COLORS;
@@ -2038,7 +2067,7 @@
       const randomEmoji = defaultEmojis[state.tasks.length % defaultEmojis.length];
       state.tasks.push({
         emoji: randomEmoji,
-        name: "New activity",
+        name: randomEmoji,
         minutes: 15,
         color: randomColor
       });
@@ -2098,7 +2127,7 @@
         const tabBtn = document.createElement('button');
         tabBtn.type = 'button';
         tabBtn.className = `gboard-tab-btn ${cat.id === activeEmojiTab ? 'active' : ''}`;
-        tabBtn.title = cat.label;
+        tabBtn.title = Board21.t(cat.label);
         tabBtn.innerText = cat.icon;
         tabBtn.onclick = () => {
           activeEmojiTab = cat.id;
@@ -2126,10 +2155,15 @@
         if (directEmoji) {
           const banner = document.createElement('div');
           banner.className = 'gboard-custom-banner';
-          banner.innerHTML = `
-            <span><strong>${directEmoji}</strong></span>
-            <button type="button" class="primary" style="min-height:36px; padding:0 12px; font-size:0.85rem;" onclick="selectEmoji('${directEmoji}')">Use</button>
-          `;
+          const shown = document.createElement('strong'), use = document.createElement('button');
+          shown.textContent = directEmoji;
+          use.type = 'button';
+          use.className = 'primary';
+          use.style.cssText = 'min-height:36px; padding:0 12px; font-size:0.85rem; flex:none;';
+          use.textContent = Board21.t('emoji.use');
+          use.onclick = () => selectEmoji(directEmoji);
+          banner.append(document.createElement('span'), use);
+          banner.firstChild.append(shown);
           grid.appendChild(banner);
         }
 
@@ -2152,7 +2186,7 @@
         emptyMsg.style.textAlign = 'center';
         emptyMsg.style.padding = '20px';
         emptyMsg.style.color = 'var(--b21-muted)';
-        emptyMsg.innerText = 'No matches. Try “lunch” or paste an emoji.';
+        emptyMsg.textContent = Board21.t('emoji.none');
         grid.appendChild(emptyMsg);
         return;
       }

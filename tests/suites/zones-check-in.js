@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, lockBoard, unlockBoard, setCornerClock, heard,
-    eventually, release, stamped, STAMPED, boardUp, contrast, rgbOf, ZC, stubWeather, BASE
+    eventually, release, stamped, STAMPED, boardUp, contrast, rgbOf, ZC, stubWeather, setLanguage, wordsOf, leftovers, BASE
   } = T;
   return [
   // ---- Zones Check-In (2026.11.20-1). Students tap the zone that matches how they feel; the teacher sees how many.
@@ -388,15 +388,15 @@ module.exports = T => {
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
     const { K, zf, connected, look, choose } = ZC;
     // The registry entry, and the widget's own manifest block matches it.
-    const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'zones-check-in'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: !!a.external, single: !!a.single, description: a.description }; });
-    ok(!!reg && reg.name === 'Zones Check-In' && reg.version === '1.0.0' && reg.entry === 'widgets/zones-check-in/index.html' && JSON.stringify(reg.files) === '["widgets/zones-check-in/index.html"]' && !reg.clash &&
+    const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'zones-check-in'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, languages: a.languages, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: !!a.external, single: !!a.single, description: a.description }; });
+    ok(!!reg && reg.name === 'Zones Check-In' && reg.version === '1.0.0' && reg.entry === 'widgets/zones-check-in/index.html' && JSON.stringify(reg.files) === '["widgets/zones-check-in/index.html","widgets/zones-check-in/words.js"]' && JSON.stringify(reg.languages) === '["en","es","ru","uk"]' && !reg.clash &&
       reg.permissions.length === 0 && !reg.external && !reg.single && reg.win.width === 560 && reg.win.height === 420 && reg.win.minWidth === 260 && reg.win.minHeight === 220 && !reg.win.aspectRatio && reg.win.dragFromContent !== false,
-      `it is in the registry as Zones Check-In: one file, no clash (Board Sync keeps both), not single, 560 × 420, at least 260 × 220 (${JSON.stringify(reg && reg.win)})`);
+      `it is in the registry as Zones Check-In: its page and its words, in four languages, no clash (Board Sync keeps both), not single, 560 × 420, at least 260 × 220 (${JSON.stringify(reg && reg.win)})`);
     ok(!!reg && reg.description === 'Check in on how your class feels.', `its tooltip: “Check in on how your class feels.” (${reg && reg.description})`);
     const src = fs.readFileSync(path.join(ROOT, 'widgets', 'zones-check-in', 'index.html'), 'utf8');
     const mf = /<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src), manifest = mf ? JSON.parse(mf[1]) : {};
     ok(!!reg && manifest.id === 'zones-check-in' && manifest.name === reg.name && manifest.version === reg.version && manifest.description === reg.description && manifest.color === reg.color &&
-      ['width', 'height', 'minWidth', 'minHeight'].every(k => (manifest.window || {})[k] === reg.win[k]) && /<title>Zones Check-In<\/title>/.test(src), 'its manifest block matches the registry entry');
+      ['width', 'height', 'minWidth', 'minHeight'].every(k => (manifest.window || {})[k] === reg.win[k]) && JSON.stringify(manifest.languages) === JSON.stringify(reg.languages) && /<title>Zones Check-In<\/title>/.test(src), 'its manifest block matches the registry entry');
     const others = await page.evaluate(() => window.__board21.catalog().filter(w => w.id !== 'zones-check-in').map(w => String(w.color || '').toLowerCase()));
     ok(!!reg && /^<svg viewBox="0 0 24 24">/.test(reg.icon) && contrast('rgb(255, 255, 255)', rgbOf(reg.color)) >= 4.5 && !others.includes(reg.color.toLowerCase()), `its tile is a color of its own (${reg && reg.color}), the white icon readable on it`);
     const order = await page.evaluate(() => window.BOARD21_WIDGETS.map(w => w.id));
@@ -506,6 +506,58 @@ module.exports = T => {
     });
     ok(dev.text === 'Zones Check-In (test)' && dev.whole, `its tile shows the whole name, “(test)” too (${JSON.stringify(dev)})`);
     await page.keyboard.press('Escape');
+
+    // ---- In Русский, a new window: Blue 2, Green 9, Yellow 4, Red 1 of 25. Its words are longer than English's. Where a
+    // feeling doesn't fit its card, every card shows just the feelings' faces. Every word shows at the usual size and
+    // filling the board. Every word from the table.
+    const RU = wordsOf('zones-check-in', 'ru'), Z = ['blue', 'green', 'yellow', 'red'], N = { blue: 2, green: 9, yellow: 4, red: 1 };
+    const FEEL = { blue: ['sad', 'tired', 'sick', 'slow'], green: ['ready', 'calm', 'happy'], yellow: ['elevated', 'silly', 'frustrated'], red: ['angry', 'intense', 'overwhelmed'] };
+    const feelings = z => FEEL[z].map(f => RU.t(`feel.${z}.${f}`));
+    const K2 = await page.evaluate(() => window.__board21.openWidget('zones-check-in'));
+    ok(await connected(page, K2), `a new Zones Check-In opens (${K2})`);
+    await choose(page, 'Edit…', K2); await page.waitForTimeout(400);
+    await zf(page, K2).locator('#n-size').fill('25');
+    for (const z of Z) await zf(page, K2).locator('#n-' + z).fill(String(N[z]));
+    await zf(page, K2).locator('#edit-done').click(); await page.waitForTimeout(400);
+    const sizeTo = async (w, h) => { await page.evaluate(([k, w, h]) => { const b = window.__board21; b.setMaximized(k, false); b.setRect(k, { x: 40, y: 40, w, h: h + 40 }); b.focusWin(k); }, [K2, w, h]); await page.waitForTimeout(600); };
+    const cardsOf = () => zf(page, K2).locator('html').evaluate(() => [...document.querySelectorAll('.zone')].map(n => ({ z: n.dataset.z, snug: n.classList.contains('snug'), faces: n.classList.contains('faces'),
+      px: n.style.getPropertyValue('--name-px'), label: n.querySelector('.tap').getAttribute('aria-label'), chips: [...n.querySelectorAll('.feel b')].map(b => b.textContent) })));
+    // English: the new steps never run.
+    await sizeTo(480, 420);
+    let zp = await ZC.problems(page, 'English, 480 × 420', false, K2), zc = await cardsOf();
+    ok(!zp.list.length && zc.every(c => !c.snug && !c.faces && !c.px), `English at ${zp.size}: every word fits, and no card draws its feelings closer, shows just their faces, or shrinks its name (${JSON.stringify({ problems: zp.list, cards: zc.map(c => [c.z, c.snug, c.faces, c.px]) })})`);
+    ok(await setLanguage(page, K2, 'ru'), 'it switches to Русский from its menu');
+    zp = await ZC.problems(page, 'Русский, 480 × 420', false, K2); zc = await cardsOf();
+    const status = await zf(page, K2).locator('#status').textContent();
+    const labels = zc.filter(c => c.label !== RU.t('card.labelCount', { zone: RU.t(`zone.${c.z}.name`), feelings: feelings(c.z).join(', '), n: N[c.z] }));
+    ok(!zp.list.length && zc.every(c => c.faces), `Русский at ${zp.size}: nothing cut off, and every card shows just its feelings' faces (${JSON.stringify({ problems: zp.list, faces: zc.map(c => c.z + ' ' + c.faces) })})`);
+    ok(!labels.length && status === RU.t('status.ofSize', { n: 16, size: 25 }), `a screen reader still hears each card's feelings, and the line reads “${status}” (${JSON.stringify(labels.map(c => c.label))})`);
+    await sizeTo(560, 420);
+    zp = await ZC.problems(page, 'Русский, 560 × 420', false, K2); zc = await cardsOf();
+    ok(!zp.list.length && zc.every(c => !c.faces && JSON.stringify(c.chips) === JSON.stringify(feelings(c.z))), `Русский at ${zp.size}: every feeling in words, in order, nothing cut off (${JSON.stringify({ problems: zp.list, chips: zc.map(c => c.chips) })})`);
+    await sizeTo(900, 260);
+    zp = await ZC.problems(page, 'Русский, 900 × 260', false, K2);
+    ok(!zp.list.length, `Русский at ${zp.size}, one row: nothing cut off (${zp.list.join(', ') || 'clear'})`);
+    await page.evaluate(k => window.__board21.setMaximized(k, true), K2); await page.waitForTimeout(600);
+    zp = await ZC.problems(page, 'Русский, filling the board', true, K2); zc = await cardsOf();
+    ok(!zp.list.length && zc.every(c => !c.faces), `Русский filling the board (${zp.size}): every feeling in words, nothing cut off or under the board's buttons (${zp.list.join(', ') || 'clear'})`);
+    await sizeTo(560, 420);
+    // A check-in: heard in Russian, from a live region the audit never counts as cut.
+    await zf(page, K2).locator('.zone[data-z="green"] .tap').click(); await page.waitForTimeout(400);
+    const heardRu = await zf(page, K2).locator('#said').textContent(), cutRu = await zf(page, K2).locator('html').evaluate(() => Board21.__audit().cut);
+    const sayRu = RU.t('say.count', { zone: RU.t('zone.green.name'), n: 10 });
+    ok(heardRu === sayRu && !cutRu.length, `a tap on Green is heard as “${sayRu}” (“${heardRu}”), and nothing reads as cut off (${cutRu.join(', ') || 'none'})`);
+    // The sweep: each zone's Ideas, then Counts.
+    const swept = [];
+    for (const z of Z) {
+      await zf(page, K2).locator(`.zone[data-z="${z}"] .idea-btn`).click(); await page.waitForTimeout(500);
+      swept.push(...(await leftovers(page, K2)).map(x => `${z} ideas: ${x}`));
+      await zf(page, K2).locator('#idea-done').click(); await page.waitForTimeout(400);
+    }
+    await choose(page, 'Edit…', K2); await page.waitForTimeout(400);
+    swept.push(...(await leftovers(page, K2, { cut: true })).map(x => `Counts: ${x}`));
+    await zf(page, K2).locator('#edit-done').click(); await page.waitForTimeout(400);
+    ok(!swept.length, `Русский, each zone's Ideas and Counts: no English left and no word missing, and nothing in Counts cut off (${swept.join(' | ') || 'clean'})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
