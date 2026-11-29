@@ -39,7 +39,7 @@ Polish and a solid foundation matter. So do time and usage.
 ## Languages
 
 Widgets come in English, Spanish, Russian, and Ukrainian. Each window shows the language the teacher picks. A new
-widget ships all four. The rest get them one at a time, as docs/ROADMAP.md lists.
+widget ships all four.
 
 - Every word a window shows lives in its widget's words table, all four languages side by side. Never in code.
 - Show them through the SDK, with `Board21.t()`, `Board21.ui()`, or `data-t`.
