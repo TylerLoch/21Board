@@ -1448,6 +1448,29 @@ module.exports = T => {
       const usual = await px();
       ok(usual.inner.join() === '600,380' && usual.px >= en.px, `Chromebook, Русский at 600 × 380: the window keeps its size (${usual.inner.join(' × ')}, its words ${usual.px.toFixed(1)} px)`);
       await B.ctx.close();
+      // With Beat the record on, every record line the smallest Russian window shows is 12 px or more on a Chromebook's
+      // screen: a new record, a run that missed, the next run's race, and a first record. English keeps 280 × 200.
+      const S = await board({}, true);
+      const recPx = () => F(S.p, S.ik, () => { const r = document.getElementById('rec'), z = Board21.context.window.zoom;
+        return { shown: !r.classList.contains('none') && getComputedStyle(r).display !== 'none', px: parseFloat(getComputedStyle(r).fontSize) * z, inner: [innerWidth, innerHeight],
+          words: [...r.children].filter(e => e.tagName !== 'svg' && getComputedStyle(e).display !== 'none').map(e => e.textContent).join(' ') }; });
+      const miss = { banked: 61250, startedAt: null, laps: [], records: { short: 42100, long: null }, race: 'short' };
+      await set(S.p, S.ik, miss, C({ record: true }));
+      await size(S.p, S.ik, 280, 200);
+      const enRec = await recPx();
+      ok(enRec.inner.join() === '280,200', `Chromebook, English with Beat the record: the smallest window is 280 × 200 (${enRec.inner.join(' × ')})`);
+      await setLanguage(S.p, S.ik, 'ru'); await S.p.waitForTimeout(600);
+      for (const [name, d] of [
+        ['a new record', { banked: 35650, startedAt: null, laps: [], records: { short: 35650, long: null }, race: 'short', beat: { mode: 'short', was: 42100 } }],
+        ['a run that missed', miss],
+        ['the next run’s race', { banked: 30000, startedAt: null, laps: [], records: { short: 42100, long: null }, race: null }],
+        ['a first record', { banked: 35650, startedAt: null, laps: [], records: { short: 35650, long: null }, race: 'short', beat: { mode: 'short', was: null } }]]) {
+        await set(S.p, S.ik, d, C({ record: true }));
+        await size(S.p, S.ik, 280, 200);
+        const l = await recPx();
+        ok(l.shown && l.px >= 12, `Chromebook, Русский asked for 280 × 200 with ${name}: at ${l.inner.join(' × ')}, “${l.words}” is ${l.px.toFixed(1)} px on the screen`);
+      }
+      await S.ctx.close();
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],

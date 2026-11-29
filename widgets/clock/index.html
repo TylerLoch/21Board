@@ -202,9 +202,11 @@
   const hm = T => { const t = mod(Math.round(T), DAY); return [Math.floor(t / 60), t % 60]; };
   const nowMinutes = d => d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 + d.getMilliseconds() / 60000;
   // The time of day after a 12-hour time: a.m. or p.m. (AM or PM on a digital clock), or in Russian and Ukrainian the
-  // part of the day in words (утра, дня). dots: the Teaching face's style, and what a screen reader hears.
+  // part of the day in words (утра, дня). dots: the Teaching face's style, and what a screen reader hears. t: the words'
+  // language (Board21.ui for English's).
   const dayPart = hh => hh < 4 ? 'night' : hh < 12 ? 'morning' : hh < 18 ? 'afternoon' : 'evening';
-  const apOf = (hh, dots) => Board21.t((dots ? 'ap.' : 'apCaps.') + dayPart(hh));
+  const apOf = (hh, dots, t = Board21.t) => t((dots ? 'ap.' : 'apCaps.') + dayPart(hh));
+  const dayWords = (dots, t) => [0, 4, 12, 18].map(h => apOf(h, dots, t));   // (night, morning, afternoon, evening)
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
   // #region Time in words
@@ -513,7 +515,7 @@
       this.onesX = !!o.ap;   // While setting the time the hour keeps a two-digit box: in 12-hour time its arrows sit over the ones digit.
       this.sEl = $('.pd-s', this.el); this.apEl = $('.pd-ap', this.el);
       // While setting the time, a.m. and p.m. keep the box of the widest of the day's words, so the arrows never move.
-      this.apWords = o.ap ? [0, 4, 12, 18].map(h => apOf(h, o.teach)) : [];
+      this.apWords = o.ap ? dayWords(o.teach) : [];
       this.shape = '';
     }
     show(hh, mm, ss, hour24) {
@@ -565,8 +567,9 @@
   function shape() {
     const ratio = mode === 'combo' ? null : mode === 'analog' ? (config.words ? 1 / (1 + WORDS_A) : 1)
       : mode === 'digital' && config.words ? 1 / (1 / 2.2 + WORDS_D) : 2.2;
-    const m = !setOn || !timeOn ? [null, null] : mode === 'analog' ? [240, 240] : mode === 'digital' ? [440, 200]
+    const own = !setOn || !timeOn ? null : mode === 'analog' ? [240, 240] : mode === 'digital' ? [440, 200]
       : !showY ? [360, config.words ? 250 : 220] : showA && showD ? [480, 300] : showA ? [360, 240] : [480, 260];
+    const m = wordsMin(own, ratio) || own || [null, null];   // (another language's words may need a bigger one)
     const sendRatio = () => { if (ratio !== sentRatio) { sentRatio = ratio; Board21.window.setAspectRatio(ratio); } };
     const sendMin = () => { if (m.join() !== sentMin) { sentMin = m.join(); Board21.window.setMinSize(m[0], m[1]); } };
     // A smaller minimum goes first, so the new shape never grows the window to meet the old minimum. (Not the first
@@ -690,10 +693,11 @@
     const j = i && i.maximized ? i : filled, cn = j && j.corners && at(j) ? j.corners : null;
     return cn && cn.height > 0 ? [[0, H - cn.height, cn.left, H], [W - cn.right, H - cn.height, W, H]].filter(c => c[2] > c[0]) : [];
   }
-  function measure(W, H) {
+  // (en: a probe for the smallest window, wordsMin, in English's words or the window's own. It has no board buttons.)
+  function measure(W, H, en) {
     const tops = setOn && timeOn ? [badge, nowBtn].filter(el => el.offsetWidth)
       .map(el => [el.offsetLeft, el.offsetTop, el.offsetLeft + el.offsetWidth, el.offsetTop + el.offsetHeight]) : [];
-    const low = lowOf(Board21.context && Board21.context.window, W, H);
+    const low = en === undefined ? lowOf(Board21.context && Board21.context.window, W, H) : [];
     let emW = config.hour24 ? 2.7 : 3.6, vb = null;
     if (showD && disp && disp.vb) vb = disp.vb;
     else if (showD && disp) {
@@ -718,22 +722,22 @@
       const ink = c => { const s = $('.' + c, ruler), g = document.createRange(); g.selectNodeContents(s); const a = g.getBoundingClientRect(); return a.height > 0 ? [(a.top - s.getBoundingClientRect().top) / 100, a.height / 100] : null; };
       dm = { wd: widest('r-wd'), md: widest('r-md'), yr: widest('r-yr'), ln: widest('r-ln'), ink: { wd: ink('r-wd'), md: ink('r-md'), yr: ink('r-yr'), ln: ink('r-ln') } };
     }
-    return { tops, low, emW, vb, dm, wl: config.words && timeOn ? widestWords() : 0 };
+    return { tops, low, emW, vb, dm, wl: config.words && timeOn ? widestWords(en) : 0 };
   }
-  // Time in words: the day's widest phrase at 8 px, so a window gives it two lines all day where it needs them. (At
-  // 8 px, since letters snap to whole pixels. The longest phrases by letters are the widest.)
-  let wlKey = null, wl8 = 0;
-  function widestWords() {
-    const key = getComputedStyle(document.body).fontFamily;
-    if (key === wlKey) return wl8;
-    const all = [];
-    for (let i = 0; i < DAY; i++) all.push(inWords(Math.floor(i / 60), i % 60, Board21.t));
+  // Time in words: the day's widest phrase at 8 px, so a window gives it two lines all day where it needs them. (At 8 px,
+  // since letters snap to whole pixels. The longest phrases by letters are the widest.) en: English's.
+  const wlCache = {};
+  function widestWords(en) {
+    const key = getComputedStyle(document.body).fontFamily + (en ? '|en' : '');
+    if (key in wlCache) return wlCache[key];
+    const t = en ? Board21.ui : Board21.t, all = [];
+    for (let i = 0; i < DAY; i++) all.push(inWords(Math.floor(i / 60), i % 60, t));
     const s = document.createElement('span');
     Object.assign(s.style, { fontSize: '8px', fontWeight: getComputedStyle(wordsEl).fontWeight });
     ruler.append(s);
-    wl8 = Math.max(...all.sort((a, b) => b.length - a.length).slice(0, 24).map(t => { s.textContent = t; return s.getBoundingClientRect().width; }));
-    s.remove(); wlKey = key;
-    return wl8;
+    const w = Math.max(...all.sort((a, b) => b.length - a.length).slice(0, 24).map(t => { s.textContent = t; return s.getBoundingClientRect().width; }));
+    s.remove();
+    return (wlCache[key] = w);
   }
   // The plain digital time's a.m. and p.m.: words that differ by more than a hair (утра, вечера) take the box of the
   // widest all day, so the time keeps its size when the part of the day changes, and the arrows never move while the
@@ -1005,13 +1009,14 @@
     });
   }
 
-  function layout() {
-    const W = innerWidth, H = innerHeight;
-    if (!W || !H) return;
+  function layout() { layoutAt(innerWidth, innerHeight); }
+  // The layout at W × H. en: a probe for the smallest window (wordsMin), in English's words or the window's own.
+  function layoutAt(W, H, en) {
+    if (!W || !H) return null;
     // Filling the board, a date already 8 px clear of the board's buttons, as drawn, changes nothing. Otherwise the
     // layout keeps it clear.
-    const m = measure(W, H);
-    lowKey = JSON.stringify(m.low);
+    const m = measure(W, H, en);
+    if (en === undefined) lowKey = JSON.stringify(m.low);
     let o = settle(choose(W, H, m.low.length ? Object.assign({}, m, { low: [] }) : m));
     if (m.low.length && o.Y) { drawDate(o); if (!clearOf(drawn(o, m), m.low)) o = settle(choose(W, H, m)); }
     root.classList.toggle('wide', showA && showD && W > H);   // (analog and digital side by side)
@@ -1029,6 +1034,7 @@
     }
     readout.style.paddingLeft = readout.style.paddingRight = ''; nudge = 0;
     fit();
+    return o;
   }
   addEventListener('resize', layout);
   // Filling the board, the board's buttons come and go in the bottom corners with no change of size. (lowKey: the
@@ -1065,28 +1071,42 @@
   // the line, once, in the language's own order. The ruler gets every weekday and month too, so the layout can make room
   // for the longest.
   const LINE = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' };
-  const fmt = (d, o) => Board21.format.date(d, o), cap = s => Board21.format.capital(s);   // (the window's language)
-  let dateYear = 0;
+  const fmt = (d, o, loc) => Board21.format.date(d, o, loc), cap = (s, loc) => Board21.format.capital(s, loc);   // (loc: the window's, if none)
+  let dateYear = 0, rulerLoc;
   function dateText(d) {
     const wd = cap(fmt(d, { weekday: 'long' })), md = fmt(d, { month: 'long', day: 'numeric' }), yr = fmt(d, { year: 'numeric' });
     weekdayEl.textContent = wd; monthdayEl.textContent = md; yearEl.textContent = yr;
     lineEl.textContent = '';
-    let ys = null;   // (the year's span: г. and р. after it are muted with it)
-    for (const [i, p] of new Intl.DateTimeFormat(Board21.locale, LINE).formatToParts(d).entries()) {
-      const v = (i ? p.value : cap(p.value)).replace(/ʼ/g, '’');   // (a capital first; Ukrainian’s apostrophe as the tables write it)
-      if (ys && p.type === 'literal' && /\p{L}/u.test(v)) { ys.textContent += v; continue; }
-      if (p.type !== 'year') { ys = null; lineEl.append(v); continue; }
-      ys = document.createElement('span');
-      ys.className = 'yr'; ys.textContent = v;
+    for (const p of lineParts(d)) {
+      if (!p.year) { lineEl.append(p.v); continue; }
+      const ys = document.createElement('span');
+      ys.className = 'yr'; ys.textContent = p.v;
       lineEl.append(ys);
     }
     saidEl.textContent = lineEl.textContent;
+    fillRuler(d);
+  }
+  // The date as one line, in parts: the year's own part takes г. and р. after it, so they are muted with it. en: in English.
+  function lineParts(d, en) {
+    const out = [], loc = en ? Board21.uiLocale : Board21.locale;
+    for (const [i, p] of new Intl.DateTimeFormat(en ? Board21.uiLocale : Board21.locale, LINE).formatToParts(d).entries()) {
+      const v = (i ? p.value : cap(p.value, loc)).replace(/ʼ/g, '’');   // (a capital first; Ukrainian’s apostrophe as the tables write it)
+      const last = out[out.length - 1];
+      if (last && last.year && p.type === 'literal' && /\p{L}/u.test(v)) { last.v += v; continue; }
+      out.push({ v, year: p.type === 'year' });
+    }
+    return out;
+  }
+  // The ruler: every weekday and month, and the day's own lines. en: in English.
+  function fillRuler(d, en) {
+    const loc = en ? Board21.uiLocale : Board21.locale;
     ruler.textContent = '';
     const add = (c, t, k) => { const s = document.createElement('span'); s.className = c; s.textContent = t; if (k != null) s.dataset.k = k; ruler.append(s); };
-    dateYear = d.getFullYear();
-    for (let i = 0; i < 7; i++) { const x = new Date(dateYear, 0, 1 + i); add('r-wd', cap(fmt(x, { weekday: 'long' })), x.getDay()); }
-    for (let i = 0; i < 12; i++) add('r-md', fmt(new Date(dateYear, i, 28), { month: 'long', day: 'numeric' }), i);
-    add('r-md', md); add('r-yr', yr); add('r-ln', lineEl.textContent); add('r-ln ref', '');
+    dateYear = d.getFullYear(); rulerLoc = loc;
+    for (let i = 0; i < 7; i++) { const x = new Date(dateYear, 0, 1 + i); add('r-wd', cap(fmt(x, { weekday: 'long' }, loc), loc), x.getDay()); }
+    for (let i = 0; i < 12; i++) add('r-md', fmt(new Date(dateYear, i, 28), { month: 'long', day: 'numeric' }, loc), i);
+    add('r-md', fmt(d, { month: 'long', day: 'numeric' }, loc)); add('r-yr', fmt(d, { year: 'numeric' }, loc));
+    add('r-ln', lineParts(d, en).map(p => p.v).join('')); add('r-ln ref', '');
     refKey = null;
   }
   // The longest line: the longest weekday in the longest month, on a two-digit day.
@@ -1096,7 +1116,7 @@
     const wd = +top('r-wd').dataset.k, mo = +top('r-md').dataset.k;
     let day = 22;
     while (new Date(dateYear, mo, day).getDay() !== wd) day++;
-    $('.ref', ruler).textContent = cap(fmt(new Date(dateYear, mo, day), LINE));
+    $('.ref', ruler).textContent = cap(fmt(new Date(dateYear, mo, day), LINE, rulerLoc), rulerLoc);
   }
 
   function fit() {
@@ -1162,6 +1182,111 @@
       }
     }
     for (const k in at) { arrows[k].style.left = at[k][0] + 'px'; arrows[k].style.top = at[k][1] + 'px'; }
+  }
+
+  // ---------------------------------------------------------------- The smallest window in another language
+  // In Spanish, Russian, and Ukrainian a window can't get smaller than the size where its words read as big as English's
+  // do in English's smallest window, in the view showing: the digital time and its part of the day, the date (a stack
+  // where English's is a stack), and Time in words. Where English's are bigger than the layout needs, the size it needs
+  // is enough (AIM): the part of the day 12 px, the LCD or LED look's AM and PM 12 px, the date's line 12 px, a stack's
+  // year 12 px, and Time in words 10 px, where it would take two lines. The window's widest time of the day is measured
+  // against English's narrowest, and Time in words minute by minute. The window grows in the shape of English's smallest,
+  // 2% at a time. English asks for nothing new. A window already bigger keeps its size, and the board keeps the size it
+  // saved. The Clock lays out the same at every zoom, so these sizes do too.
+  const REG_MIN = [140, 140];   // (the Clock's smallest window in widgets/registry.js)
+  const AIM = { t: MIN_PX / .38, led: MIN_PX / .15, md: MIN_PX * ST.md / ST.yr, ln: MIN_PX, w: 10 };   // (.pd-ap is .38em; .ind is 15 of a digit's 100)
+  const minCache = {};
+  // The board's smallest window for a view: its minimum, in its shape.
+  const smallest = ([w, h], r) => !r ? [w, h] : w / r >= h ? [w, Math.round(w / r)] : [Math.round(h * r), h];
+  function wordsMin(own, ratio) {
+    if (Board21.language === 'en' || !(showD || showY || (config.words && timeOn))) return null;
+    const c = config, i = Board21.context && Board21.context.window;
+    const key = [mode, showA, showD, showY, setOn && timeOn, c.led, c.words, c.hour24, c.seconds, c.face === 'teaching' && showA,
+      i && i.zoom, getComputedStyle(document.body).fontFamily].join('|');
+    if (key in minCache) return minCache[key];
+    const [w0, h0] = smallest(own || REG_MIN, ratio), at = p => [Math.round(w0 * p / 100), Math.round(h0 * p / 100)];
+    const mins = c.words && timeOn ? wordsMinutes() : [], keep = probeStart();
+    let best = null;
+    try {
+      const en = look(w0, h0, true, mins);
+      const want = { t: Math.min(en.t, c.led ? AIM.led : AIM.t), md: Math.min(en.md, en.stack ? AIM.md : AIM.ln), stack: en.stack, w: en.w.map(v => Math.min(v, AIM.w)) };
+      const ok = p => { const g = look(...at(p), false, mins); return g.t >= want.t - .01 && g.md >= want.md - .01 && (g.stack || !want.stack) && g.w.every((v, i) => v >= want.w[i] - .01); };
+      if (!ok(100)) {
+        let p = 110, f;
+        while (p <= 300 && !ok(p)) p += 10;
+        for (f = p - 8; f < p && !ok(f); f += 2);
+        if (p <= 300) best = at(f);
+      }
+    } finally { probeEnd(keep); }
+    return (minCache[key] = best);
+  }
+  // The window laid out at W × H in English's words or its own, without drawing it (nothing paints before the script
+  // ends): how big its digital time, its date's month and day, and its Time in words at each of mins are, and whether the
+  // date is a stack.
+  function look(W, H, en, mins) {
+    probeWords(en);
+    Object.assign(root.style, { right: 'auto', bottom: 'auto', width: W + 'px', height: H + 'px' });
+    const o = layoutAt(W, H, en), f = o.Y && o.date, stack = !!f && f.style === 'stack', t = en ? Board21.ui : Board21.t;
+    if (o.L && !wordsEl.firstChild) wordsEl.append(document.createElement('span'));
+    return {
+      t: !o.D || !disp ? 0 : disp.vb ? parseFloat(disp.el.style.getPropertyValue('--u')) * 100 || 0 : parseFloat(getComputedStyle(disp.el).fontSize),
+      stack, md: f ? Math.max(8, stack ? f.size * ST.md : f.size) : 0,
+      w: !o.L ? mins.map(() => 0) : mins.map(i => { wordsEl.firstChild.textContent = inWords(Math.floor(i / 60), i % 60, t); fitWords(); return parseFloat(wordsEl.style.fontSize) || 0; })
+    };
+  }
+  // The minutes Time in words is compared at: those where no other minute has a wider phrase in the window's language and a
+  // narrower one in English. (A wider phrase is never bigger, so the rest follow.)
+  function wordsMinutes() {
+    const own = wordWidths(false), en = wordWidths(true), out = [];
+    let low = Infinity;
+    for (const i of own.map((w, i) => i).sort((a, b) => own[b] - own[a] || en[a] - en[b])) if (en[i] < low) { low = en[i]; out.push(i); }
+    return out;
+  }
+  // Each minute's Time in words, its width at 8 px, in English (en) or the window's language.
+  const wwCache = {};
+  function wordWidths(en) {
+    const key = getComputedStyle(document.body).fontFamily + (en ? '|en' : '');
+    if (key in wwCache) return wwCache[key];
+    const t = en ? Board21.ui : Board21.t, s = document.createElement('span'), out = [];
+    Object.assign(s.style, { fontSize: '8px', fontWeight: getComputedStyle(wordsEl).fontWeight });
+    ruler.append(s);
+    for (let i = 0; i < DAY; i++) { s.textContent = inWords(Math.floor(i / 60), i % 60, t); out.push(s.getBoundingClientRect().width); }
+    s.remove();
+    return (wwCache[key] = out);
+  }
+  // The words that set the sizes, in English or the window's language: Now and the Set badge, the date's ruler, the parts
+  // of the day, and the time: the window's widest of the day, and English's narrowest.
+  let probeLang = null;
+  function probeWords(en) {
+    if (probeLang === en) return;
+    probeLang = en;
+    const t = en ? Board21.ui : Board21.t;
+    nowBtn.textContent = t('b21.now'); badge.textContent = t('badge');
+    fillRuler(new Date(), en);
+    if (!(disp instanceof PlainDisplay)) return;
+    const d = disp, set = i => {
+      const hh = [0, 10, 12, 22][i];
+      d.hourEl.textContent = config.hour24 ? pad2(hh) : String(h12(hh)); d.minEl.textContent = '38';
+      if (d.sEl) d.sEl.textContent = ':38';
+      if (d.apEl) d.apEl.textContent = d.apWords[i];
+    };
+    if (d.apEl) { d.apWords = dayWords(d.o.teach, t); steadyAp(d); }
+    const ws = [0, 1, 2, 3].map(i => { set(i); return d.el.getBoundingClientRect().width; });
+    set(ws.indexOf((en ? Math.min : Math.max)(...ws)));
+  }
+  function probeStart() {
+    probeLang = null;
+    const d = disp instanceof PlainDisplay ? disp : null;
+    return { now: nowBtn.textContent, badge: badge.textContent, ap: d && d.apWords, time: d && [d.hourEl, d.minEl, d.sEl, d.apEl].map(e => e && e.textContent),
+      words: wordsEl.firstChild ? wordsEl.firstChild.textContent : null };
+  }
+  function probeEnd(k) {
+    probeLang = null;
+    Object.assign(root.style, { right: '', bottom: '', width: '', height: '' });
+    nowBtn.textContent = k.now; badge.textContent = k.badge;
+    if (k.time) { disp.apWords = k.ap; [disp.hourEl, disp.minEl, disp.sEl, disp.apEl].forEach((e, i) => { if (e) e.textContent = k.time[i]; }); }
+    if (k.words == null) wordsEl.textContent = ''; else wordsEl.firstChild.textContent = k.words;
+    fillRuler(new Date());
   }
 
   // ---------------------------------------------------------------- Set the time
@@ -1433,9 +1558,11 @@
     apply();
     render();
     setInterval(() => { if (!anim) tick(); }, 250);
-    // Fonts can arrive after the first layout. Each one that loads measures the date's longest line again, in it.
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
-    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { refKey = null; layout(); });
+    // Fonts can arrive after the first layout. Each one that loads measures the date's longest line and the smallest window
+    // again, in it.
+    const fontIn = () => { for (const k in minCache) delete minCache[k]; shape(); layout(); };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fontIn);
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { refKey = null; fontIn(); });
   });
 </script>
 </body>
