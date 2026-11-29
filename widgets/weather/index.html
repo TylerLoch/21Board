@@ -1331,6 +1331,8 @@
   const REF = { s: [260, 220, 16], m: [480, 360, 16], l: [900, 560, 17], xl: [1600, 860, 19] };
   // A window that fills the board draws everything from 1100 × 600.
   const layout = (w, h, max) => (max && w >= 1100 && h >= 600 ? 'xl' : w < 380 || h < 280 ? 's' : w < 760 || h < 480 ? 'm' : w < 1300 || h < 760 ? 'l' : 'xl');
+  // A corner drag picks a new layout only once the window has changed this many px, across or down. (Not QS, below.)
+  const DRAG_STEP = 20;
   const use = (id, cls) => `<svg class="${cls || 'ic'}" aria-hidden="true"><use href="#${id}"/></svg>`;
   const chev = use('u-right', 'chev');
   // (Medium's What to wear strip draws its chevron after its words: its box is the stroke alone.)
@@ -1761,8 +1763,13 @@
   // ---- The window: drawn again only when what it shows changes. The moving sky carries on while the sky stays the same:
   // it stays in the page, and only the rest is drawn again. (Taken out of the page, even for a moment, it starts over.)
   let drawn = '', titleWas = null, menuWas = '';
+  // ---- A corner drag (Board21.on('resizestart') to 'resizeend'): the layout picked last is drawn at each new size until
+  // the window has gone DRAG_STEP px from where it was picked. It's picked again then, after DRAG_PAUSE ms without a
+  // change, and when the drag ends. (Counted for the tests: every draw, every pick, and the picks after a pause or a drag.)
+  const DRAG_PAUSE = 250, drag = { on: false, at: [0, 0], size: '', held: false, t: 0, draws: 0, picks: 0, settles: 0 };
   function draw() {
     if (!started) return;
+    drag.draws++; drag.picks++; drag.at = [innerWidth, innerHeight]; drag.size = sizeOf(); drag.held = false; clearTimeout(drag.t);
     const info = Board21.context && Board21.context.window;
     const o = { w: innerWidth, h: innerHeight, max: !!(info && info.maximized), c: config.units === 'c', view, wear: wearPick || plan(Date.now()).show, still: config.still, simple: config.simple };
     let html, changed = false;
@@ -1794,6 +1801,15 @@
     if (title !== titleWas) { titleWas = title; Board21.window.setTitle(title); }
     setMenu();
   }
+  // Mid-drag, within DRAG_STEP px of the last pick: that layout at this size. Nothing else changes until the next pick.
+  function drawHeld() {
+    if (!started) return;
+    drag.draws++; drag.size = sizeOf(); drag.held = true;
+    const wx = $('view').querySelector('.wx'), inn = wx && wx.querySelector(':scope > .in');
+    if (inn) fill(wx, inn, false, true);
+    clearTimeout(drag.t); drag.t = setTimeout(settle, DRAG_PAUSE);
+  }
+  function settle() { if (drag.held) { drag.settles++; draw(); } }
   // ---- Fitting what's drawn, measured: the mockup's sizes, closed up a step at a time while a part runs out of its card,
   // or Now out of its row (a short window, the board's corner strips, a long warning, wider letters). A card may run
   // 2 px into its own padding. Run on every draw, so a new size or font is measured again.
@@ -2315,7 +2331,8 @@
     J = judge(true);
     // (Nothing fits at 14 px: the arrangement that runs over least.)
     const over = fits ? 0 : Math.max(sum(tracks(FLOOR)[0]) / SW, sum(tracks(FLOOR)[1]) / SHs(FLOOR)) - 1;
-    return { x, y, f: J.f, pick: Object.assign({}, pick), fits, over, empty: J.empty, nowE: J.nowE, judged: J.score, band: bd.f };
+    // (given: what it was planned for, to plan it again at another size while a corner is dragged.)
+    return { x, y, f: J.f, pick: Object.assign({}, pick), fits, over, empty: J.empty, nowE: J.nowE, judged: J.score, band: bd.f, given: { cap, band } };
   }
   // Every mix of shapes when there are few, else each part's shape in turn, from the first, kept where it helps.
   function solve(areas, sh, W, H, gap, cap, band) {
@@ -2673,13 +2690,37 @@
     if (a > f0 * 1.02) at(a); else big.style.removeProperty('font-size');
   }
 
+  // Mid-drag: the layout picked last, drawn again at the window's new size. Its arrangement, each part's shape, the parts
+  // left out, and the steps closed up all stay, whether or not it all fits. Each part and track is sized as the plan sizes
+  // it here, times what drawing it changed at the pick: a card turned, Now's lines grown. No part is chosen again until
+  // the drag has gone DRAG_STEP px, or stops.
+  function resizePlan(wx, inn, regs, pkey) {
+    const p = laid, m = p && p.made;
+    if (!m || p.pkey !== pkey || !wx.classList.contains('laid')) return;
+    const s = getComputedStyle(inn), gap = parseFloat(s.rowGap) || 0, base = parseFloat(getComputedStyle(wx).fontSize), top = inn.querySelector(':scope > .band, :scope > .bar2');
+    const W = inn.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), H = inn.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom);
+    if (W < 40 || H < 40) return;
+    // (What depends on the room, as fill() works it out.)
+    const room = c => Object.assign({}, c, { hero: Math.max(FLOOR, Math.min(H, W) * .2), card: Math.max(FLOOR, Math.min(H, W) * .09) });
+    const strip = b => b && Object.assign({}, b, { capW: Math.min((W - b.pad) / b.w, top && top.matches('.off') ? OFFK * base : Infinity), capH: BANDH * H / b.h });
+    const cell = cellsOf(p.areas), q = solveFor(p.areas, cell, Object.keys(cell), p.pr.sh, m.pick, W, H, gap, room(p.given.cap), strip(p.given.band));
+    const d = p.drew || { f: Object.assign({}, p.f), x: p.x.slice(), y: p.y.slice(), band: p.band }, by = (v, made, drew) => (made > 0 ? v * drew / made : v);
+    const f = {};
+    for (const k of Object.keys(d.f)) f[k] = Math.max(FLOOR, by(q.f[k], m.f[k], d.f[k]));
+    const r = Object.assign({}, p, { f, x: q.x.map((v, i) => by(v, m.x[i], d.x[i])), y: q.y.map((v, i) => by(v, m.y[i], d.y[i])), band: by(q.band, m.band, d.band), drew: d });
+    const kept = regs.filter(x => !p.drop.includes(x.name));
+    apply(wx, inn, kept, r); pictures(kept, p.pr.sh, inn);
+    // (Drawn, not picked: the next draw that isn't held picks again.)
+    laid = r; laidKey = '';
+  }
   let laid = null, laidKey = '';
   const probes = new Map();
-  function fill(wx, inn, changed) {
+  // (hold: mid-drag, within DRAG_STEP px of where the layout was picked. See resizePlan().)
+  function fill(wx, inn, changed, hold) {
     const kind = wx.classList.contains('V-simple') ? 'simple' : wx.classList.contains('V-date') ? (wx.matches('.d-m, .d-s') ? '' : 'date')
       : wx.classList.contains('V-detail') ? 'detail' : inn.classList.contains('offmsg') ? '' : 'main';
     if (!kind) return;
-    if (kind === 'simple' || kind === 'detail') return fillOne(wx, inn, kind, changed);
+    if (kind === 'simple' || kind === 'detail') return hold ? undefined : fillOne(wx, inn, kind, changed);
     const L = (wx.className.match(/\bL-(\w+)/) || [])[1];
     const regs = [...inn.children].map(el => ({ el, name: regOf(el) })).filter(r => r.name);
     const hero = regs.find(r => r.name === 'hero'), names = regs.map(r => r.name);
@@ -2689,6 +2730,10 @@
     rulers(wx, hero.el, config.units === 'c', font);
     const size = [innerWidth, innerHeight, corners.low, corners.top, base, font, fontTurn].join('|');
     const key = [kind, cls, names.join(), size, config.units, wideT.join(), sig].join('|');
+    // (A plan depends on the window and what it shows alone, never on what was drawn before: it comes back when they
+    // do. A near tie goes to the layout's own arrangement, then to each part's first shape.)
+    const pkey = [cls, names.join(), hero.alt, font, fontTurn, config.units, wideT.join(), sig].join('|');
+    if (hold) return resizePlan(wx, inn, regs, pkey);
     if (key === laidKey && !changed) return;
     wx.classList.remove(...STEPS, 'brief', 'lift');
     // (Parts the mockup's layout never had here go first when there isn't room, or when Now's temperature or another
@@ -2715,9 +2760,6 @@
         wx.classList.remove(...STEPS);
         hide([]);
       }
-      // (A plan depends on the window and what it shows alone, never on what was drawn before: it comes back when they
-      // do. A near tie goes to the layout's own arrangement, then to each part's first shape.)
-      const pkey = [cls, names.join(), hero.alt, font, fontTurn, config.units, wideT.join(), sig].join('|');
       const hasBand = wx.classList.contains('has-band'), tEm = L === 'l' ? (hasBand ? 4.2 : 5.4) : hasBand ? 3.4 : 3.9;
       const mock = base * (L === 'm' && !names.some(k => /^(week|days|hourly|wl|wear)$/.test(k)) ? 5 : tEm), steps = [];
       for (const step of [null].concat(L === 's' ? [] : STEPS)) {
@@ -2906,7 +2948,9 @@
             // it's wide, never a strip.)
             if (L === 'l' && n < extra.length && ['windc', 'air'].some(k => { const c = cellsOf(best.areas)[k]; return !!c && span(best.x, c[0], c[1]) > 2 * span(best.y, c[2], c[3]); })) continue;
             // (The plan, drawn and checked. Where the drawing doesn't hold it, the next way is tried.)
-            Object.assign(best, { sh: pr.sh, steps: steps.slice(), drop, big });
+            // (made: the plan before it's drawn, to draw it at another size mid-drag.)
+            const made = p => ({ f: Object.assign({}, p.f), x: p.x.slice(), y: p.y.slice(), pick: Object.assign({}, p.pick), band: p.band });
+            Object.assign(best, { sh: pr.sh, steps: steps.slice(), drop, big, pr, pkey, made: made(best) });
             const kept = regs.filter(r => !drop.includes(r.name));
             hide(drop);
             wx.classList.add('laid');
@@ -2936,7 +2980,7 @@
               if (best.bandShort) {
                 const two = decide(use, Object.assign({}, band, { k: band.k * Math.min(2, band.k * best.f.hero / best.band) }), was);
                 if (two && two.fits && two.f.hero >= .95 * best.f.hero) {
-                  Object.assign(two, { sh: pr.sh, steps: steps.slice(), drop, big });
+                  Object.assign(two, { sh: pr.sh, steps: steps.slice(), drop, big, pr, pkey, made: made(two) });
                   if (draw1(two) && !two.bandShort && (!hoursKey || keyMin(inn) >= KEY)) { laid = two; laidKey = key; return; }
                 }
                 apply(wx, inn, kept, best); pictures(kept, pr.sh, inn);
@@ -3128,8 +3172,14 @@
     one = { key, size: lo, side, col, steps, say, pic, wsh, ww };
   }
 
-  let drawSoon = 0;
-  const redraw = () => { if (!drawSoon) drawSoon = requestAnimationFrame(() => { drawSoon = 0; fitCorners(); draw(); }); };
+  // A new size, heard from the browser and from the board: drawn once. (A font that finishes loading draws at any size.)
+  let drawSoon = 0, force = false;
+  const sizeOf = () => { const w = Board21.context && Board21.context.window; return [innerWidth, innerHeight, !!(w && w.maximized), corners.low, corners.top].join(); };
+  const soon = all => { force = force || all; if (!drawSoon) drawSoon = requestAnimationFrame(() => { drawSoon = 0; const f = force; force = false; fitCorners(); if (f || sizeOf() !== drag.size) sized(f); }); };
+  const redraw = () => soon(true), resized = () => soon(false);
+  function sized(f) {
+    if (drag.on && !f && Math.abs(innerWidth - drag.at[0]) < DRAG_STEP && Math.abs(innerHeight - drag.at[1]) < DRAG_STEP) drawHeld(); else draw();
+  }
   // (A font that finishes loading keeps its family's name: the parts are measured again.)
   if (document.fonts) document.fonts.addEventListener('loadingdone', () => { fontTurn++; redraw(); });
 
@@ -3272,15 +3322,18 @@
     draw();
   });
   Board21.on('data', d => { saved = readSaved(d); draw(); });
-  Board21.on('resize', redraw);
-  addEventListener('resize', redraw);
+  Board21.on('resize', resized);
+  addEventListener('resize', resized);
+  Board21.on('resizestart', () => { drag.on = true; });
+  Board21.on('resizeend', () => { drag.on = false; clearTimeout(drag.t); settle(); });
   addEventListener('online', () => { stale(true); if (config.date) { day = null; askDay(); } draw(); });
   addEventListener('offline', () => { if (config.date) { day = null; askDay(); } draw(); });
   document.addEventListener('visibilitychange', () => { if (visible()) { stale(false); draw(); } });
 
   // The widget's own rules, for its tests: which day What to wear shows, a day's name, school hours, the advice.
-  // (And how the window is laid out: the arrangement, each part's shape and size in px, and the steps closed up.)
-  self.B21Weather = { plan: ms => plan(ms), label, hours: schoolHours, advise, refresh: () => stale(true),
+  // (And how the window is laid out: the arrangement, each part's shape and size in px, and the steps closed up. And a
+  // corner drag's step, with how many times it has drawn and picked.)
+  self.B21Weather = { plan: ms => plan(ms), label, hours: schoolHours, advise, refresh: () => stale(true), step: DRAG_STEP, counts: () => ({ draws: drag.draws, picks: drag.picks, settles: drag.settles }),
     laid: () => (laid && !laid.fallback ? { id: laid.id, pick: Object.assign({}, laid.pick), f: Object.fromEntries(Object.entries(laid.f).map(([k, v]) => [k, +v.toFixed(1)])), steps: laid.steps.slice() } : laid ? { id: 'mockup' } : null) };
 
   async function start() {

@@ -332,7 +332,7 @@ module.exports = T => {
       on: [...document.querySelectorAll('[data-call="Board21.on"] [data-arg="event"] option')].map(o => o.value),
       off: [...document.querySelectorAll('[data-call="Board21.off"] [data-arg="event"] option')].map(o => o.value) }));
     missing = events.filter(e => !evs.filter.includes(e) || !evs.on.includes(e) || !evs.off.includes(e));
-    ok(events.length === 10 && !missing.length, `every event (${events.join(', ')}) can be shown in the log, and turned on and off${missing.length ? '; missing: ' + missing.join(', ') : ''}`);
+    ok(events.length === 12 && !missing.length, `every event (${events.join(', ')}) can be shown in the log, and turned on and off${missing.length ? '; missing: ' + missing.join(', ') : ''}`);
     const ctxDoc = between('The **context**:', '### Saving');
     const ctxKeys = [...ctxDoc.matchAll(/^\s+([a-zA-Z]+):/gm)].map(m => m[1]);
     const winKeys = /window: \{ ([^}]+) \}/.exec(ctxDoc)[1].split(',').map(s => s.trim());
@@ -697,12 +697,18 @@ module.exports = T => {
     await tap(preview, board, '#menu [data-id="add"]');
     ok(await widget.evaluate(() => document.getElementById('n').textContent === '1') && await board.evaluate(() => JSON.stringify([...window.__board21.state.data.values()]) === '[{"count":1}]'), 'a menu item reaches the widget, and its save is stored');
     // Resize from the bottom-right handle, through the camera.
-    const w0 = await widget.evaluate(() => innerWidth);
+    const w0 = await widget.evaluate(() => { window.__drag = []; for (const ev of ['resizestart', 'resizeend']) Board21.on(ev, () => window.__drag.push(ev)); return innerWidth; });
     await board.evaluate(() => window.__board21.focusWin('counter:1')); await page.waitForTimeout(300);
     const g = await at(preview, board, '.win .grip.se', 0.5, 0.5);
     await page.mouse.move(g.x, g.y); await page.mouse.down(); for (let i = 1; i <= 8; i++) { await page.mouse.move(g.x + i * 8, g.y + i * 6); await page.waitForTimeout(16); } await page.mouse.up(); await page.waitForTimeout(800);
     const w1 = await widget.evaluate(() => [innerWidth, innerHeight]);
     ok(w1[0] > w0 + 40 && Math.abs(w1[0] / w1[1] - 4 / 3) < 0.03, `the resize handles work through the camera and keep the 4:3 shape (${w0} → ${w1[0]} × ${w1[1]})`);
+    // (The corner drag's start and end, each once. Zoom to fill and back is no drag.)
+    const dragged = await widget.evaluate(() => window.__drag.join());
+    await board.evaluate(() => window.__board21.setMaximized('counter:1', true)); await page.waitForTimeout(400);
+    await board.evaluate(() => window.__board21.setMaximized('counter:1', false)); await page.waitForTimeout(400);
+    const filled = await widget.evaluate(() => window.__drag.join());
+    ok(dragged === 'resizestart,resizeend' && filled === dragged, `the widget hears resizestart and resizeend once each for a corner drag, and neither for Zoom to fill (${dragged || 'nothing'}; then ${filled || 'nothing'})`);
     ok(consoleErr.some(t => t.includes('[widget]') && t.includes('boom from the widget')), 'the widget\'s errors show in the preview\'s console as "[widget] …" (where an AI tool sees them)');
     ok(await preview.evaluate(() => { const r = document.getElementById('b21-dev').shadowRoot; return r.querySelector('[data-k="evn"]').classList.contains('err'); }), 'the Events button shows the error count');
     // Toolbar: theme and size go to the real board.

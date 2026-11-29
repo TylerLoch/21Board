@@ -252,8 +252,8 @@
   Board21.words(EXAMPLE_WORDS);
 
   // ---- Events, and what a handler gets.
-  const EVENTS = ['data', 'config', 'theme', 'resize', 'focus', 'blur', 'menu', 'beforeclose', 'file', 'timers'];
-  const SIGNATURES = { data: '(data, { reason })', config: '(config, { reason })', theme: '(theme, palette)', resize: '(info)', focus: '()', blur: '()', menu: '(id, item)', beforeclose: '()', file: '(file, { reason })', timers: '(timers)' };
+  const EVENTS = ['data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'file', 'timers'];
+  const SIGNATURES = { data: '(data, { reason })', config: '(config, { reason })', theme: '(theme, palette)', resize: '(info)', resizestart: '()', resizeend: '()', focus: '()', blur: '()', menu: '(id, item)', beforeclose: '()', file: '(file, { reason })', timers: '(timers)' };
 
   // ---- Every call. args: [name, kind, default, nullable]. prop: a value read, not called.
   const json = v => JSON.stringify(v, null, 2);

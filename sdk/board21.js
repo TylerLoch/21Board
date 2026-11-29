@@ -33,7 +33,7 @@
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
 
-  var SDK_VERSION = '1.7.2';
+  var SDK_VERSION = '1.8.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -667,6 +667,9 @@
         if (context) context.window = m.info;
         emit('resize', m.info);
         break;
+      // A corner or edge drag starts and ends: between them, 'resize' comes at every step.
+      case 'resizestart': emit('resizestart'); break;
+      case 'resizeend': emit('resizeend'); break;
       case 'focus': if (context && context.window) context.window.focused = true; emit('focus'); break;
       case 'blur': if (context && context.window) context.window.focused = false; emit('blur'); break;
       case 'menu': {
@@ -892,7 +895,7 @@
     /** 'light' or 'dark'. */
     get theme() { return context ? context.theme : 'light'; },
 
-    /** Subscribe: 'data', 'config', 'theme', 'resize', 'focus', 'blur', 'menu', 'beforeclose', 'file' (the Picture widget's), 'timers' (the Traffic Light's and the Clock's). Returns an unsubscribe function. */
+    /** Subscribe: 'data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'file' (the Picture widget's), 'timers' (the Traffic Light's and the Clock's). Returns an unsubscribe function. */
     on: function (event, fn) {
       (listeners[event] = listeners[event] || []).push(fn);
       if (event === 'file' && heldFiles.length) {

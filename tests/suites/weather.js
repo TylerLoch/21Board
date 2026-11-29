@@ -467,6 +467,80 @@ module.exports = T => {
       await b.ctx.close();
     });
 
+    // ---- 6e. A slow corner drag: the layout holds until the window has changed by Weather's step, then it picks again.
+    // It picks fresh after a pause and when the drag ends, and draws once for each size. (Everything shown, from Medium's
+    // own size, and from 760 × 520, where a layout picked at every px takes turns.)
+    await part('A slow corner drag', async () => {
+      const b = await WXT.board(browser, errors);
+      await WXT.open(b.page);
+      await WXT.put(b.page, 'config', Object.assign({}, await WXT.conf(b.page), { hide: [] })); await b.page.waitForTimeout(250);
+      const own = await WXT.F(b.page, () => window.B21Weather.step), step = own || 20;
+      // (The layout: its size, arrangement, each part's shape, the steps closed up, and the parts shown.)
+      const lay = () => WXT.F(b.page, () => {
+        const l = window.B21Weather.laid(), wx = document.querySelector('#app .wx'), parts = [...document.querySelectorAll('#app .wx > .in > *')].filter(e => e.offsetParent).map(e => e.className.split(' ').slice(0, 2).join('.')).sort().join();
+        return `${((wx && wx.className) || '').split(' ').find(c => /^L-/.test(c))} ${l ? l.id + JSON.stringify(l.pick || {}) + (l.steps || []).join() : ''} ${parts}`;
+      });
+      const counts = () => WXT.F(b.page, () => (window.B21Weather.counts ? window.B21Weather.counts() : { draws: 0, picks: 0, settles: 0 }));
+      for (const [W0, H] of [[480, 360], [760, 520]]) {
+        // (Drawn at w × H: the window is that size, and two frames have passed.)
+        const drawn = w => WXT.F(b.page, async ([w, h]) => { for (let i = 0; i < 200 && (innerWidth !== w || innerHeight !== h); i++) await new Promise(r => setTimeout(r, 5)); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }, [w, H]);
+        // What a window picks at each width, sized there at once.
+        const fresh = {};
+        for (let w = W0; w <= W0 + 2 * step; w++) {
+          await b.page.evaluate(([k, w, h]) => window.__board21.setRect(k, { x: 20, y: 20, w, h: h + 40 }), [K, w, H]); await drawn(w);
+          fresh[w] = await lay();
+        }
+        // A drag on the bottom-right handle, 1 px at a time, sideways only.
+        let x = 0, y = 0;
+        const press = async () => {
+          await WXT.size(b.page, W0, H);
+          await b.page.evaluate(k => window.__board21.focusWin(k), K); await b.page.waitForTimeout(300);
+          const g = await b.page.locator(`.win[data-ikey="${K}"] .grip.se`).boundingBox();
+          x = g.x + g.width / 2; y = g.y + g.height / 2;
+          await b.page.mouse.move(x, y); await b.page.mouse.down();
+        };
+        const move = async () => {
+          await b.page.mouse.move(++x, y);
+          const w = await b.page.evaluate(k => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(Math.round(window.__board21.state.wins.get(k).disp.w))))), K);
+          await drawn(w);
+          return w;
+        };
+        // ---- Slowly across two steps: a new layout only once the window has changed by the step since it last picked,
+        // and one draw for each size.
+        await press();
+        const seen = [], c0 = await counts();
+        let last = c0, was = W0, sizes = 0, extra = 0;
+        while (was < W0 + 2 * step) {
+          const w = await move(), c = await counts();
+          if (w !== was) sizes++;
+          if (c.draws - last.draws - (c.settles - last.settles) !== (w !== was ? 1 : 0)) extra++;
+          seen.push([w, await lay(), c.settles > last.settles]);
+          last = c; was = w;
+        }
+        await b.page.mouse.up(); await b.page.waitForTimeout(400);
+        // (Each change at least a step after the one before, or after the pick at the start. A pause the test didn't mean,
+        // on a slow machine, picks fresh too: the next change may come sooner after it.)
+        const turns = seen.filter((s, i) => i && s[1] !== seen[i - 1][1]).map(s => s[0]), at = [W0].concat(turns);
+        const early = turns.filter((w, i) => w - at[i] < step && !seen.some(q => q[2] && q[0] >= at[i] && q[0] <= w));
+        const settles = last.settles - c0.settles, picks = last.picks - c0.picks - settles;
+        ok(!!own && !early.length && picks + settles >= 1 && picks <= 2,
+          `${W0} to ${W0 + 2 * step} wide at ${H} tall, 1 px at a time: the layout changes only after Weather’s step of ${own} px, never back and forth (${turns.join(', ') || 'no change'}; ${picks} picks)`);
+        ok(!!own && sizes > 0 && !extra, `${W0} to ${W0 + 2 * step} wide at ${H} tall: it draws once for each size while the corner is dragged (${extra} of ${sizes} sizes drawn more or less than once)`);
+        // ---- After a ¼ s pause, and once the drag ends, the layout a window picks at that size. Each where the layout
+        // held differs from that one, where there is such a size within a step.
+        await press();
+        const hold = async () => { let w = 0; for (let i = 0; i < step; i++) { w = await move(); if (fresh[w] && await lay() !== fresh[w]) break; } return w; };
+        const wp = await hold();
+        await b.page.waitForTimeout(600);
+        const paused = await lay();
+        const we = await hold();
+        await b.page.mouse.up(); await b.page.waitForTimeout(600);
+        const ended = await lay();
+        ok(paused === fresh[wp] && ended === fresh[we], `${H} tall: after a pause at ${wp} wide, and once the drag ends at ${we}, the layout a window picks at that size (${paused} | ${fresh[wp]}; ${ended} | ${fresh[we]})`);
+      }
+      await b.ctx.close();
+    });
+
     // ---- 7. Every word in Weather is in Inter, the Location sheet too, and What to wear's view fits in it.
     await part('Every word in Inter', async () => {
       const { ctx, page } = await WXT.board(browser, errors, { opts: { viewport: { width: 1680, height: 1000 } } });
