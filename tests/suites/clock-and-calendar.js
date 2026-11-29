@@ -1621,6 +1621,49 @@ module.exports = T => {
         ok(Math.abs(x.w - y.w) <= 0.5 && Math.abs(x.px - y.px) <= 0.5, `digital alone, ${x.text} to ${y.text}: the time keeps its size (${x.px.toFixed(1)} → ${y.px.toFixed(1)} px, ${x.w.toFixed(1)} → ${y.w.toFixed(1)} px wide)`);
       }
       await ctx.close();
+
+      // The smallest window: in Russian or Spanish, the time, its part of the day, and the date read as big as English's
+      // in English's smallest window. English keeps its smallest, and a Russian window keeps its saved size.
+      const words = (p, ik) => F(p, ik, () => {
+        const z = Board21.context.window.zoom, px = s => { const e = document.querySelector(s); return e && e.getClientRects().length && !e.closest('[hidden]') ? parseFloat(getComputedStyle(e).fontSize) * z : 0; };
+        return { size: [innerWidth, innerHeight], time: px('#time'), ap: px('.pd-ap'), stack: px('#weekday') > 0, date: [px('#weekday'), px('#monthday'), px('#year')], line: px('#line') };
+      });
+      // Choose the time with Analog and Digital, asked for 360 × 220: on a Chromebook at 10:36 p.m., and at zoom 1 at 11:36 a.m.
+      for (const [cb, at] of [[true, '22:36'], [false, '11:36']]) {
+        const c = cb ? await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'America/Chicago', locale: 'en-US' }) : null;
+        const b = cb ? { ctx: c, page: await c.newPage() } : await newBoard(at);
+        if (cb) { b.page.on('pageerror', e => errors.push(e.message)); await b.page.clock.setFixedTime(AT(at)); await b.page.goto(BASE); await boardUp(b.page); }
+        const where = cb ? 'Chromebook' : 'zoom 1', k = await openClock(b.page);
+        const [hh, mm] = at.split(':').map(Number);
+        await put(b.page, k, 'config', Object.assign({}, await confOf(b.page, k), { analog: true, digital: true, dateView: false, words: false, face: 'simple' }));
+        await put(b.page, k, 'data', { set: { at: hh * 60 + mm }, markAt: null });
+        await size(b.page, k, 360, 220); await b.page.waitForTimeout(600);
+        const en = await words(b.page, k);
+        ok(en.size.join() === '360,220' && en.time > 0, `${where}, English: Choose the time with Analog and Digital keeps its smallest, 360 × 220 (${JSON.stringify(en)})`);
+        await setLanguage(b.page, k, 'ru');
+        await size(b.page, k, 360, 220); await b.page.waitForTimeout(600);
+        const ru = await words(b.page, k), rect = await b.page.evaluate(k => Object.assign({}, window.__board21.state.insts.get(k).rect), k);
+        ok(ru.size[0] > 360 && ru.size[1] > 220 && ru.time >= en.time - 0.05 && ru.ap >= en.ap - 0.05 && rect.w === 360,
+          `${where}, Русский at ${at}, asked for 360 × 220: the window grows to ${ru.size.join(' × ')}, its time ${ru.time.toFixed(1)} px and part of the day ${ru.ap.toFixed(1)} px on the screen, as English's ${en.time.toFixed(1)} and ${en.ap.toFixed(1)}, and its saved size stays (${JSON.stringify(rect)})`);
+        await b.ctx.close();
+      }
+      // Digital and Date, asked for 140 × 140: English's date is a stack. Spanish at 11:36 a.m. and Russian at 10:36 p.m.
+      {
+        const b = await newBoard('11:36'), k = await openClock(b.page);
+        await put(b.page, k, 'config', Object.assign({}, await confOf(b.page, k), { analog: false, digital: true, dateView: true, words: false }));
+        await size(b.page, k, 140, 140); await b.page.waitForTimeout(600);
+        const en = await words(b.page, k);
+        ok(en.size.join() === '140,140' && en.stack, `English: Digital and Date keeps its smallest, 140 × 140, with the date as a stack (${JSON.stringify(en)})`);
+        for (const [lang, at] of [['es', '11:36'], ['ru', '22:36']]) {
+          await b.page.clock.setFixedTime(AT(at));
+          await setLanguage(b.page, k, lang);
+          await size(b.page, k, 140, 140); await b.page.waitForTimeout(600);
+          const l = await words(b.page, k);
+          ok(l.size[0] > 140 && l.size[1] > 140 && l.stack && l.date.every((v, i) => v >= en.date[i] - 0.05),
+            `${lang} at ${at}, Digital and Date asked for 140 × 140: the window grows to ${l.size.join(' × ')}, and the date is a stack as big as English's (${l.date.map(v => v.toFixed(1)).join(', ')} px; English ${en.date.map(v => v.toFixed(1)).join(', ')})`);
+        }
+        await b.ctx.close();
+      }
     });
 
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
