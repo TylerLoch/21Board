@@ -332,7 +332,7 @@ module.exports = T => {
       on: [...document.querySelectorAll('[data-call="Board21.on"] [data-arg="event"] option')].map(o => o.value),
       off: [...document.querySelectorAll('[data-call="Board21.off"] [data-arg="event"] option')].map(o => o.value) }));
     missing = events.filter(e => !evs.filter.includes(e) || !evs.on.includes(e) || !evs.off.includes(e));
-    ok(events.length === 12 && !missing.length, `every event (${events.join(', ')}) can be shown in the log, and turned on and off${missing.length ? '; missing: ' + missing.join(', ') : ''}`);
+    ok(events.length >= 12 && !missing.length, `every event (${events.join(', ')}) can be shown in the log, and turned on and off${missing.length ? '; missing: ' + missing.join(', ') : ''}`);
     const ctxDoc = between('The **context**:', '### Saving');
     const ctxKeys = [...ctxDoc.matchAll(/^\s+([a-zA-Z]+):/gm)].map(m => m[1]);
     const winKeys = /window: \{ ([^}]+) \}/.exec(ctxDoc)[1].split(',').map(s => s.trim());

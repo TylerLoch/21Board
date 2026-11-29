@@ -468,8 +468,8 @@ module.exports = T => {
     });
 
     // ---- 6e. A slow corner drag: the layout holds until the window has changed by Weather's step, then it picks again.
-    // It picks fresh after a pause and when the drag ends, and draws once for each size. (Everything shown, from Medium's
-    // own size, and from 760 × 520, where a layout picked at every px takes turns.)
+    // It picks fresh after a pause and when the drag ends, and draws once for each size. (Everything shown, from 760 × 520
+    // and 1040 × 480, where a layout picked at every px takes turns.)
     await part('A slow corner drag', async () => {
       const b = await WXT.board(browser, errors);
       await WXT.open(b.page);
@@ -481,7 +481,7 @@ module.exports = T => {
         return `${((wx && wx.className) || '').split(' ').find(c => /^L-/.test(c))} ${l ? l.id + JSON.stringify(l.pick || {}) + (l.steps || []).join() : ''} ${parts}`;
       });
       const counts = () => WXT.F(b.page, () => (window.B21Weather.counts ? window.B21Weather.counts() : { draws: 0, picks: 0, settles: 0 }));
-      for (const [W0, H] of [[480, 360], [760, 520]]) {
+      for (const [W0, H] of [[760, 520], [1040, 480]]) {
         // (Drawn at w × H: the window is that size, and two frames have passed.)
         const drawn = w => WXT.F(b.page, async ([w, h]) => { for (let i = 0; i < 200 && (innerWidth !== w || innerHeight !== h); i++) await new Promise(r => setTimeout(r, 5)); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }, [w, H]);
         // What a window picks at each width, sized there at once.
@@ -506,12 +506,14 @@ module.exports = T => {
           return w;
         };
         // ---- Slowly across two steps: a new layout only once the window has changed by the step since it last picked,
-        // and one draw for each size.
+        // and one draw for each size. (Halfway into the first step, Weather's 20 s tick comes: it changes nothing.)
         await press();
         const seen = [], c0 = await counts();
-        let last = c0, was = W0, sizes = 0, extra = 0;
+        let last = c0, was = W0, sizes = 0, extra = 0, ticked = false;
         while (was < W0 + 2 * step) {
-          const w = await move(), c = await counts();
+          const w = await move();
+          if (!ticked && w >= W0 + step / 2) { ticked = true; await WXT.F(b.page, () => window.B21Weather.tick && window.B21Weather.tick()); }
+          const c = await counts();
           if (w !== was) sizes++;
           if (c.draws - last.draws - (c.settles - last.settles) !== (w !== was ? 1 : 0)) extra++;
           seen.push([w, await lay(), c.settles > last.settles]);
@@ -525,7 +527,7 @@ module.exports = T => {
         const settles = last.settles - c0.settles, picks = last.picks - c0.picks - settles;
         ok(!!own && !early.length && picks + settles >= 1 && picks <= 2,
           `${W0} to ${W0 + 2 * step} wide at ${H} tall, 1 px at a time: the layout changes only after Weather’s step of ${own} px, never back and forth (${turns.join(', ') || 'no change'}; ${picks} picks)`);
-        ok(!!own && sizes > 0 && !extra, `${W0} to ${W0 + 2 * step} wide at ${H} tall: it draws once for each size while the corner is dragged (${extra} of ${sizes} sizes drawn more or less than once)`);
+        ok(!!own && sizes > 0 && !extra, `${W0} to ${W0 + 2 * step} wide at ${H} tall: it draws once for each size while the corner is dragged, the tick too (${extra} of ${sizes} sizes drawn more or less than once)`);
         // ---- After a ¼ s pause, and once the drag ends, the layout a window picks at that size. Each where the layout
         // held differs from that one, where there is such a size within a step.
         await press();

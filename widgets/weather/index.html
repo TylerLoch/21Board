@@ -1285,7 +1285,9 @@
   function tick() {
     const p = plan(Date.now()), key = p.day + p.show;
     if (key !== planWas) { planWas = key; wearPick = null; keep(); }
-    draw();   // (Time moves on: an alert's span, or its end. draw() changes the page only when what it shows changes.)
+    // (Time moves on: an alert's span, or its end. draw() changes the page only when what it shows changes. Mid-drag the
+    // layout holds: the pause or the drag's end draws what changed.)
+    if (drag.on) { drag.held = true; pause(); } else draw();
     if (!started || !visible() || !online() || quiet(Date.now())) return;
     stale(false);
   }
@@ -1807,8 +1809,9 @@
     drag.draws++; drag.size = sizeOf(); drag.held = true;
     const wx = $('view').querySelector('.wx'), inn = wx && wx.querySelector(':scope > .in');
     if (inn) fill(wx, inn, false, true);
-    clearTimeout(drag.t); drag.t = setTimeout(settle, DRAG_PAUSE);
+    pause();
   }
+  function pause() { clearTimeout(drag.t); drag.t = setTimeout(settle, DRAG_PAUSE); }
   function settle() { if (drag.held) { drag.settles++; draw(); } }
   // ---- Fitting what's drawn, measured: the mockup's sizes, closed up a step at a time while a part runs out of its card,
   // or Now out of its row (a short window, the board's corner strips, a long warning, wider letters). A card may run
@@ -3332,8 +3335,8 @@
 
   // The widget's own rules, for its tests: which day What to wear shows, a day's name, school hours, the advice.
   // (And how the window is laid out: the arrangement, each part's shape and size in px, and the steps closed up. And a
-  // corner drag's step, with how many times it has drawn and picked.)
-  self.B21Weather = { plan: ms => plan(ms), label, hours: schoolHours, advise, refresh: () => stale(true), step: DRAG_STEP, counts: () => ({ draws: drag.draws, picks: drag.picks, settles: drag.settles }),
+  // corner drag's step, with how many times it has drawn and picked. And the 20 s tick, at once.)
+  self.B21Weather = { plan: ms => plan(ms), label, hours: schoolHours, advise, refresh: () => stale(true), tick: () => tick(), step: DRAG_STEP, counts: () => ({ draws: drag.draws, picks: drag.picks, settles: drag.settles }),
     laid: () => (laid && !laid.fallback ? { id: laid.id, pick: Object.assign({}, laid.pick), f: Object.fromEntries(Object.entries(laid.f).map(([k, v]) => [k, +v.toFixed(1)])), steps: laid.steps.slice() } : laid ? { id: 'mockup' } : null) };
 
   async function start() {
