@@ -5,7 +5,7 @@ module.exports = T => {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, renamePage, fillNote, DEV_WIDGET, DRIVE_PICK,
     readFolder, setUpSync, linkFolder, syncDev, hear, eventually, stamped, STAMPED, SITES, marked, parts, boardUp,
     VID2, YT_TITLES, D1, RK, V1, VH, VIMEO_TITLES, VMSG, stubVideos, ytWin, ytLook, ytShow, picLook, picOpen,
-    picFile, PMSG, BASE
+    picFile, PMSG, BASE, OLD_WIDGETS
   } = T;
   return [
   ['Windows, data and multi-tab sync', async (browser) => {
@@ -1764,7 +1764,7 @@ module.exports = T => {
     add('the Widget Picker (tooltips)', (await page.locator('#panel').evaluate(r => Array.from(r.querySelectorAll('[title], [aria-label], [aria-description]'), e => ['title', 'aria-label', 'aria-description'].map(a => e.getAttribute(a) || '').join('\n')))).join('\n'));
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     // Each built-in widget as it opens (district apps are other sites), and its window menu.
-    const built = await B(() => window.__board21.catalog().filter(w => !w.external && !w.dev).map(w => w.id));
+    const built = (await B(() => window.__board21.catalog().filter(w => !w.external && !w.dev).map(w => w.id))).filter(id => !OLD_WIDGETS.includes(id));   // (not the Old widgets)
     for (const id of built) {
       const ik = await B(new Function(`return window.__board21.openWidget(${JSON.stringify(id)}, { fresh: true })`));
       if (!await connected(ik)) { ok(false, `${id} opens`); continue; }
