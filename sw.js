@@ -14,11 +14,11 @@
 const VERSION = '2026.11.30-5';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '2892eb17';
+const BUILD = '9367a6e8';
 const FILES = {
-  './': '35346f19f0fbf3a0',
-  'index.html': '35346f19f0fbf3a0',
-  'board.js': '80ae1914db3b7647',
+  './': '242a44187648bff1',
+  'index.html': '242a44187648bff1',
+  'board.js': 'bacee45787b88dd1',
   'sdk/board21.js': 'c8c5664392c30a77',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
@@ -41,7 +41,7 @@ const FILES = {
   'widgets/task-timer/words.js': 'ec4978e77705d25a',
   'widgets/task-timer-old/index.html': '942a84d270fd33b1',
   'widgets/task-timer-old/words.js': '316edf69ebd23962',
-  'widgets/calendar/index.html': 'd6f8095071d74983',
+  'widgets/calendar/index.html': '73366a5f7044189b',
   'widgets/calendar/words.js': '95e243f02cd29107',
   'widgets/calendar/cal-core.js': '7b5f17f999960b51',
   'widgets/calendar/ccsd21.js': '5c56b2d6a1c6cd87',

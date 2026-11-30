@@ -915,13 +915,14 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     s = await subs();
     ok(Object.values(s).every(v => v === ''), 'back online, the hint goes');
 
-    // ---- Not part of 21Board's offline copy or its release stamp.
+    // ---- Not part of 21Board's offline copy or its release stamp. (Their addresses are on ccsd21.org. The Calendar's own
+    // widgets/calendar/ccsd21.js is in both, as it should be.)
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     const listed = Object.keys(require('vm').runInNewContext('(' + /\bconst FILES = (\{[^}]*\});/.exec(sw)[1] + ')'));
-    ok(stamped() && listed.length > 10 && !listed.some(f => /ccsd21|^https?:/.test(f)), 'the release stamp lists none of their addresses (and matches the files)');
+    ok(stamped() && listed.length > 10 && !listed.some(f => /ccsd21\.org|^https?:/.test(f)), 'the release stamp lists none of their addresses (and matches the files)');
     const ctl = await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }).then(() => true, () => false);
     const cached = ctl ? await B(async () => { const out = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(r.url); return out; }) : [];
-    ok(ctl && cached.length === listed.length && !cached.some(u => /ccsd21/.test(u)), `the offline copy saves without them (${cached.length} files)`);
+    ok(ctl && cached.length === listed.length && !cached.some(u => /ccsd21\.org/.test(u)), `the offline copy saves without them (${cached.length} files)`);
 
     // ---- Dark theme: the board’s chrome follows it; the apps keep their own look.
     await B(() => window.__board21.focusWin('21doccam:1'));

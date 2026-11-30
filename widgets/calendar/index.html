@@ -1434,7 +1434,7 @@
   }
   // Filling the board, the foot and header keep clear of the board's buttons in the corners.
   function corners() {
-    const info = Board21.context && Board21.context.window, c = info && info.corners;
+    const info = Board21.context && Board21.context.window, c = info && info.maximized && info.corners;
     document.body.style.paddingBottom = c && c.height ? `max(var(--pad), ${c.height + 4}px)` : '';
     document.body.style.paddingTop = c && c.top ? `max(var(--pad), ${c.top + 4}px)` : '';
   }
