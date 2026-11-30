@@ -752,6 +752,8 @@ module.exports = T => {
     await page.mouse.click(p.x, p.y);
     ok(await eventually(async () => await current() === 1), 'a click on Writing’s slice picks it');
     await editor();
+    // (the widget tells the board by message; under load a press can arrive first)
+    ok(await eventually(() => page.evaluate(ik => !window.__board21.state.wins.get(ik).canDragFromContent(), ik)), 'in the editor, the board no longer moves the window from inside');
     const [h] = await ttRects(page, ik, '.edit-header-title');
     r0 = await where();
     await drag(h.x + h.w / 2, h.y + h.h / 2, 80, 60);
