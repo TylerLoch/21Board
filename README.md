@@ -648,14 +648,15 @@ last forecast it saved.
 ## Calendar
 
 The school calendar, with the days that matter marked. Every word in it comes in English, Spanish, Russian, and
-Ukrainian. Weeks start on Sunday.
+Ukrainian. Weeks start on Sunday. Week and Month write out each weekday when there's room.
 
 **What it shows.** In the window menu, *Show* picks one view:
 
 - **Day:** a tear-off page for today, with its marks, the day of school, and the countdown. A small window shows it on
   its own.
 - **Week:** this week's days as tiles, each marked School or Home, with Yesterday, Today, and Tomorrow under them.
-- **Month:** today filled in, past days dimmed, and each day's marks. A run of days off gets one bar with its name.
+- **Month:** today filled in, past days dimmed, and each day's marks. A long name wraps. A run of days off gets one bar
+  with its name.
 - **Year:** January to December. Year grows the window while it shows, then gives the size back.
 - **Written description:** sentences for the morning meeting. Tap a line to hide its answer.
 

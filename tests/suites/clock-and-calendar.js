@@ -390,7 +390,7 @@ module.exports = T => {
     ok(r.status === 0 && m && +m[2] === 0 && +m[1] >= 16, `tests/calendar-engine.js: ${m ? `${m[1]} passed, ${m[2]} failed` : 'no result'}${!m ? ': ' + String(r.stderr || '').split('\n').slice(0, 4).join(' ') : ''}`);
   }],
   ['Calendar: the five views at three sizes, in four languages', async (browser) => {
-    const K = calKit(browser), { errors, part, F, frame, newBoard, openCal, size, fill, inner, menuOf, choose, bar, shown, fit } = K;
+    const K = calKit(browser), { errors, part, F, frame, newBoard, openCal, size, fill, inner, menuOf, choose, bar, shown, fit, put } = K;
     const log = [], bad = [];
     const VIEWS = ['month', 'week', 'day', 'year', 'written'];
     const WRITTEN = { es: 'Hoy es lunes 30 de noviembre de 2026.', ru: 'Сегодня понедельник, 30 ноября 2026 года.', uk: 'Сьогодні понеділок, 30 листопада 2026 року.' };
@@ -410,6 +410,79 @@ module.exports = T => {
       return Math.abs(P.top - C.top) < 1 && C.right <= P.left && Math.abs(P.right - right) < 1.5 ? 'ok'
         : `${c.textContent} at ${Math.round(C.left)}, ${Math.round(C.top)}; ${pr.textContent} at ${Math.round(P.left)}, ${Math.round(P.top)}; the right edge at ${Math.round(right)}`;
     });
+    // Week's today and weekday names, Month's weekday names and long names, and Year's months, as the window shows them.
+    // A weekday name's form is the forms of its day it matches: long (Monday), short (Mon), or narrow (M). A Month mark's
+    // name: its lines, and whether the whole name would fit its cell (tried, then put back).
+    const SPIRIT = 'Wear red, white, and blue for Spirit Day';   // (40 letters, the longest name a mark keeps)
+    const looks = (p, ik) => F(p, ik, SPIRIT => {
+      const v = document.body.dataset.view, FORMS = ['long', 'short', 'narrow'], css = (el, k) => getComputedStyle(el)[k];
+      const ink = name => { const i = document.createElement('i'); i.style.color = `var(${name})`; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; };
+      const range = el => { const g = document.createRange(); g.selectNodeContents(el); return g; };
+      const head = (el, d, col) => {
+        const t = el.textContent, r = range(el).getBoundingClientRect(), c = col.getBoundingClientRect();
+        return { t, form: FORMS.filter(f => Board21.format.capital(Board21.format.date(d, { weekday: f })) === t)[0] || '?', cut: el.scrollWidth > el.clientWidth + 1 || r.left < c.left - 1 || r.right > c.right + 1 };
+      };
+      const x = { v, size: innerWidth + ' × ' + innerHeight, text: ink('--b21-text'), muted: ink('--b21-muted'), accent: ink('--b21-accent'), today: Board21.t('b21.today') };
+      if (v === 'week') {
+        const tiles = [...document.querySelectorAll('.tile')], now = document.querySelector('.tile.now'), rel = now && now.querySelector('.rel');
+        x.pin = !!document.querySelector('.week svg:not(.i)');
+        x.now = now && { current: now.getAttribute('aria-current'), border: css(now, 'borderTopColor'), rel: rel && !rel.hidden && rel.getClientRects().length ? rel.textContent : null };
+        x.heads = tiles.map(t => head(t.querySelector('.wd'), new Date(t.dataset.d + 'T12:00'), t));
+        x.wd = tiles.map(t => { const w = t.querySelector('.wd'), n = t.querySelector('.dn');
+          return { d: t.dataset.d, school: t.classList.contains('school') && !t.classList.contains('past'), color: css(w, 'color'), dn: css(n, 'color'), size: parseFloat(css(w, 'fontSize')), dnSize: parseFloat(css(n, 'fontSize')), weight: +css(w, 'fontWeight') }; });
+      }
+      if (v === 'month') {
+        const days = [...document.querySelectorAll('.day')];
+        x.heads = [...document.querySelectorAll('.dow')].map((el, i) => head(el, new Date(days[i].dataset.d + 'T12:00'), el));
+        x.marks = ['2026-11-18', '2026-11-19'].map(k => {
+          const c = document.querySelector(`[data-d="${k}"]`), its = c && c.querySelector('.its'), it = its && its.querySelector('.it:not(.cc):not(.im)'), nm = it && it.querySelector('.nm');
+          if (!nm || its.getClientRects().length === 0) return { k, shown: false, label: c && c.getAttribute('aria-label') };
+          const a = it.getBoundingClientRect(), b = c.getBoundingClientRect(), t = nm.textContent, shown = css(nm, 'display') !== 'none' && nm.getClientRects().length > 0;
+          const lines = new Set([...range(nm).getClientRects()].filter(r => r.width > 0.5).map(r => Math.round(r.top))).size;
+          nm.textContent = k === '2026-11-18' ? SPIRIT : t.replace(/…$/, '');
+          const whole = its.scrollHeight <= its.clientHeight + 1 && it.scrollWidth <= it.clientWidth + 1;
+          nm.textContent = t;
+          return { k, shown, t, lines, whole, room: `${Math.round(its.clientHeight)} px for ${css(it, 'lineHeight')} lines`, inside: a.top >= b.top - 1 && a.bottom <= b.bottom + 1 && a.left >= b.left - 1 && a.right <= b.right + 1, label: c.getAttribute('aria-label') };
+        });
+      }
+      if (v === 'year') {
+        const mos = [...document.querySelectorAll('.mo')], box = document.querySelector('.months');
+        x.months = mos.map(mo => {
+          const mh = mo.querySelector('.mh'), n = range(mh).getBoundingClientRect(), dw = [...mo.querySelectorAll('.dw')], a = dw[0].getBoundingClientRect(), z = dw[dw.length - 1].getBoundingClientRect(), r = mo.getBoundingClientRect();
+          const up = mos.map(o => o.getBoundingClientRect()).filter(q => q.bottom <= r.top + 1 && q.left < r.right && r.left < q.right).map(q => q.bottom);
+          return { name: mh.textContent, off: (n.left + n.right) / 2 - (a.left + z.right) / 2, above: up.length ? n.top - Math.max(...up) : null, below: range(dw[0]).getBoundingClientRect().top - n.bottom, font: parseFloat(css(mh, 'fontSize')) };
+        });
+        x.scrolls = box.scrollHeight > box.clientHeight + 1 || document.documentElement.scrollHeight > innerHeight + 1 || document.querySelector('.key').getBoundingClientRect().bottom > innerHeight + 1;
+      }
+      return x;
+    }, SPIRIT);
+    // The rules, checked at each size and language, and reported once each at the end.
+    const R = { pin: [], heads: [], wd: [], year: [], wrap: [] }, saw = { pin: 0, heads: 0, wd: 0, year: 0, wrap: 0 };
+    const rule = (k, where, problems) => { saw[k]++; if (problems.length) R[k].push(`${where}: ${problems.join(', ')}`); };
+    const rules = async (p, ik, where, label, lang, screen) => {
+      const x = await looks(p, ik), big = label === 'filling the board';
+      if (x.v === 'week') {
+        rule('pin', where, [].concat(x.pin ? ['a clothespin'] : [], !x.now ? ['no today'] : [], x.now && (x.now.current !== 'date' || x.now.border !== x.accent || x.now.rel !== x.today) ? [`today ${JSON.stringify(x.now)}`] : []));
+        rule('wd', where, x.wd.flatMap(w => [].concat(w.color !== w.dn ? [`${w.d} ${w.color}, its number ${w.dn}`] : [], w.school && (w.color !== x.text || w.color === x.muted) ? [`${w.d} not in the main ink (${w.color})`] : [],
+          w.size > 11.5 && (w.size < w.dnSize * 0.3 || w.size > w.dnSize * 0.55) ? [`${w.d} ${w.size} px beside its ${w.dnSize} px number`] : [], w.weight < 800 ? [`${w.d} weight ${w.weight}`] : [])));
+      }
+      if (x.v === 'week' || x.v === 'month') {
+        const forms = [...new Set(x.heads.map(h => h.form))], want = big && lang === 'en' ? ['long'] : label === 'default' && (lang === 'ru' || lang === 'uk') ? ['short', 'narrow'] : null;
+        rule('heads', `${where}, ${x.v}`, [].concat(forms.length > 1 || forms[0] === '?' ? [`mixed: ${x.heads.map(h => h.t).join(' ')}`] : [], x.heads.some(h => h.cut) ? [`cut: ${x.heads.filter(h => h.cut).map(h => h.t).join(' ')}`] : [],
+          want && forms.length === 1 && !want.includes(forms[0]) ? [`${forms[0]} (${x.heads.map(h => h.t).join(' ')}), not ${want.join(' or ')}`] : []));
+      }
+      if (x.v === 'year') {
+        rule('year', `${where}, ${x.size}`, [].concat(x.months.filter(m => Math.abs(m.off) > 2).map(m => `${m.name} ${m.off.toFixed(1)} px off center`), x.months.filter(m => m.above !== null && m.above < m.font * 0.9).map(m => `${m.name} ${m.above.toFixed(1)} px below the month above`),
+          x.months.filter(m => m.below < m.font * 0.2).map(m => `${m.name} ${m.below.toFixed(1)} px above its S M T`), x.scrolls ? ['scrolls'] : []));
+      }
+      if (x.v === 'month' && lang === 'en') {
+        const [sd, ns] = x.marks;
+        rule('wrap', where, [].concat(!sd.shown ? ['the long name is gone'] : [], sd.shown && !(sd.t === SPIRIT || (sd.t.endsWith('…') && SPIRIT.startsWith(sd.t.slice(0, -1).trimEnd()) && !sd.whole)) ? [`“${sd.t}” though the whole name fits (${sd.room})`] : [],
+          label === 'default' && sd.lines < 2 ? [`“${sd.t}” on ${sd.lines} line (${sd.room})`] : [],
+          big && !screen.scale && sd.t !== SPIRIT ? [`“${sd.t}” though the 2400 × 1310 window has room`] : [], sd.shown && !sd.inside ? ['the long name leaves its cell'] : [], !(sd.label || '').includes(SPIRIT) ? ['the long name not read whole'] : [],
+          !ns.shown || ns.t !== 'No school' || !ns.inside ? [`No school as ${ns.shown ? `“${ns.t}”` : 'its icon'}`] : []));
+      }
+    };
     // 1366 × 768: the board a new device starts with, 16:9 at Size 80%. 1920 × 1080: Fill at Size 200%, a 960 × 540 board.
     for (const screen of [{ name: '1366 × 768 at Size 80%', viewport: { width: 1366, height: 768 }, filled: [2400, 1310] }, { name: '1920 × 1080 at Size 200%', viewport: { width: 1920, height: 1080 }, scale: 2, filled: [960, 500] }]) {
       await part(screen.name, async () => {
@@ -423,6 +496,8 @@ module.exports = T => {
           `a new window opens at 420 × 440 on the Month, CCSD21 dates and Dim previous days checked, Count down to Off, no Week starts on (${w} × ${h}; ${m})`);
         }
         await choose(page, ik, 'to:c:winterBreak:2026-12-21', 'count'); await choose(page, ik, 'day-of-school');
+        // A mark with a long name, and one with the short No school, past and dimmed. (No school on the 19th makes today Day 63.)
+        await put(page, ik, 'data', { v: 1, marks: [{ id: 'spirit', d: '2026-11-18', kind: 'event', label: SPIRIT }, { id: 'off19', d: '2026-11-19', kind: 'noschool' }], imports: [] });
         for (const lang of ['en', 'es', 'ru', 'uk']) {
           if (lang !== 'en') ok(await K.setLanguage(page, ik, lang), `${screen.name}: the Calendar switches to ${lang} from its menu`);
           for (const [label, w, h] of [['smallest', 220, 200], ['default', 420, 440], ['filling the board']]) {
@@ -431,6 +506,7 @@ module.exports = T => {
             for (const v of lang === 'en' ? VIEWS : ['month', 'week', 'day', 'written']) {
               await choose(page, ik, 'view:' + v);
               const sv = await measure(page, ik, `${screen.name}, ${where}, ${lang}, ${v}`);
+              await rules(page, ik, `${screen.name}, ${where}, ${lang}`, label, lang, screen);
               if (label === 'smallest' && (v === 'month' || v === 'week') && lang === 'en') {
                 ok(sv === 'day' && (await menuOf(page, ik)).includes('✓ ' + v[0].toUpperCase() + v.slice(1)), `${screen.name}: at 220 × 200, ${v} shows the Day page and the menu still checks ${v} (${sv})`);
               }
@@ -497,6 +573,12 @@ module.exports = T => {
     });
     fs.writeFileSync(OUT + 'calendar-fit.log', log.join('\n') + '\n');
     ok(bad.length === 0, `every view at every size, in four languages: no text cut off, nothing overlapping, nothing past the window (${log.length} measured; ${bad.slice(0, 6).join(' | ')})`);
+    const said = k => `${saw[k]} measured${R[k].length ? '; ' + R[k].slice(0, 4).join(' | ') : ''}`;
+    ok(saw.pin >= 16 && !R.pin.length, `Week: no clothespin, and today keeps its border and “Today” under it (${said('pin')})`);
+    ok(saw.heads >= 32 && !R.heads.length, `Week’s and Month’s weekday names: one form in every column, never cut, the long one filling the board in English, the short or narrow one in a default Русский or Українська window (${said('heads')})`);
+    ok(saw.wd >= 16 && !R.wd.length, `Week’s weekday names: bold, a third to a half of the date’s size, in the main ink on school days, and dimmed just as the date is (${said('wd')})`);
+    ok(saw.year >= 6 && !R.year.length, `Year: each month’s name centered over its grid, more room above and below it, and the whole year without scrolling (${said('year')})`);
+    ok(saw.wrap >= 4 && !R.wrap.length, `Month: a long name wraps onto more lines with “…” only when it still doesn’t fit, stays in its cell, and is read whole; No school shows whole (${said('wrap')})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
 

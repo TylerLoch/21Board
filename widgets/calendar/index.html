@@ -86,6 +86,10 @@
   .it { display: flex; align-items: center; gap: 2px; max-width: 100%; color: var(--k, var(--b21-muted)); font-weight: 700; line-height: 1.25; }
   .it svg.i { width: 1.2em; height: 1.2em; stroke-width: 2.3; }
   .it .nm { overflow: hidden; white-space: nowrap; color: var(--b21-text); min-width: 0; }
+  /* A Month name wraps, its icon at the start of its first line (fitItems). */
+  .its > .it:not(.ico) { display: block; text-align: center; overflow-wrap: anywhere; }
+  .its > .it:not(.ico) svg.i { vertical-align: baseline; margin: -.25em 2px -.25em 0; }
+  .its > .it .nm { white-space: normal; }
   .it.im { color: var(--b21-muted); }
   .it.im .nm { color: var(--b21-muted); font-weight: 600; }
   .it.ico .nm { display: none; }
@@ -119,7 +123,7 @@
   .chip.tap .t { font-weight: 800; }
 
   /* Week */
-  .week { --pin: clamp(9px, 3vmin, 16px); flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols, 7), minmax(0, 1fr)); gap: clamp(2px, .8vmin, 8px); padding-top: calc(var(--pin) * 2.2); padding-bottom: 1.6em; font-size: clamp(11px, min(3vw, 3.8vh), 16px); }
+  .week { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols, 7), minmax(0, 1fr)); gap: clamp(2px, .8vmin, 8px); padding-bottom: 1.6em; font-size: clamp(11px, min(3vw, 3.8vh), 16px); }
   .tile {
     position: relative; display: flex; flex-direction: column; align-items: center; gap: clamp(2px, .8vmin, 6px); min-width: 0; min-height: 0;
     padding: clamp(6px, 2vmin, 12px) 3px clamp(4px, 1.6vmin, 10px); border: 2px solid transparent; border-radius: clamp(8px, 2vmin, 14px);
@@ -130,7 +134,8 @@
   .tile.past { filter: opacity(.3); }
   .tile.rung { box-shadow: 0 0 0 3px var(--b21-accent), 0 0 0 7px color-mix(in srgb, var(--b21-accent) 25%, transparent); filter: none; }
   body.editing .tile { outline: 2px dashed color-mix(in srgb, var(--b21-accent) 50%, transparent); outline-offset: -4px; }
-  .tile .wd { font-weight: 700; color: var(--b21-muted); white-space: nowrap; }
+  /* The weekday: in the date's ink, at a size fitWeek sets. */
+  .tile .wd { align-self: stretch; padding: 0 .1em; font-size: var(--wdf, 14px); font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; }
   .tile .dn { font-size: min(7.6vw, 10vh); font-weight: 800; line-height: 1.22; font-variant-numeric: tabular-nums; }
   .tile .ic { line-height: 0; }
   .tile .ic svg.i { width: min(8vw, 10vh); height: min(8vw, 10vh); stroke-width: 1.7; }
@@ -141,7 +146,6 @@
   .tile .it .nm { white-space: normal; overflow-wrap: anywhere; }
   .tile .rel { position: absolute; left: 50%; bottom: -1.5em; transform: translateX(-50%); white-space: nowrap; font-weight: 800; color: var(--b21-muted); }
   .tile.now .rel { color: var(--b21-accent); }
-  .tile .pin { position: absolute; top: calc(4px - var(--pin) * 2.2); left: 50%; width: var(--pin); height: calc(var(--pin) * 2.5); transform: translateX(-50%) rotate(-7deg); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25)); }
   .week.w-mid .lbl, .week.w-mid .it .nm, .week.w-narrow .lbl, .week.w-narrow .wm { display: none; }
 
   /* Day: a tear-off calendar page */
@@ -161,9 +165,9 @@
 
   /* Year: twelve small months */
   .yr { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
-  .months { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--yc, 4), minmax(0, 1fr)); grid-template-rows: repeat(var(--yr, 3), minmax(0, 1fr)); gap: 6px clamp(8px, 2vmin, 28px); }
+  .months { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--yc, 4), minmax(0, 1fr)); grid-template-rows: repeat(var(--yr, 3), minmax(0, 1fr)); gap: var(--ygap, 15px) clamp(8px, 2vmin, 28px); }
   .mo { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-  .mo .mh { font-size: var(--ymh, 15px); font-weight: 800; line-height: 1.2; margin: 0 0 1px 2px; white-space: nowrap; }
+  .mo .mh { font-size: var(--ymh, 15px); font-weight: 800; line-height: 1.2; margin: 0 0 var(--ymhb, 4px); text-align: center; white-space: nowrap; }
   .mo.now .mh { color: var(--b21-accent); }
   .mo .mg { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols, 7), minmax(0, 1fr)); grid-template-rows: auto repeat(6, minmax(0, 1fr)); gap: 1px 2px; }
   .mo .dw { text-align: center; font-size: var(--ydw, 10px); line-height: 1.1; font-weight: 700; color: var(--b21-muted); }
@@ -321,7 +325,6 @@
     trash: '<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/>',
     star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'
   };
-  const PIN = '<rect x="2" y="0" width="5.6" height="40" rx="2.6" fill="#dba56b"/><rect x="8.4" y="0" width="5.6" height="40" rx="2.6" fill="#c0844a"/><rect x="0.5" y="15" width="15" height="6" rx="2" fill="#9aa3ad"/>';
   // An icon from the table above (never from data).
   function icon(name, cls = 'i') {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -353,7 +356,7 @@
     today: new Date(today0.getFullYear(), today0.getMonth(), today0.getDate()),
     month: { y: today0.getFullYear(), m: today0.getMonth() }, week: null, year: today0.getFullYear(),
     editing: false, ring: null, ringTimer: 0, press: null, sheet: null, hidden: new Set(), tapped: false, stop: null,
-    partied: null, lastSave: 0, linkErr: new Map(), linkCut: new Map(), minW: 0, minH: 0, skipClick: 0
+    partied: null, lastSave: 0, linkErr: new Map(), linkCut: new Map(), minW: 0, minH: 0, skipClick: 0, forms: {}
   };
   m.week = m.today;
   const ccsdBlocks = () => (config.ccsd ? BLOCKS : []);
@@ -511,6 +514,27 @@
     return parts.join(', ');
   }
 
+  // ---- Weekday names -----------------------------------------------------------------------------------------------
+  // Week's tiles and Month's columns name their weekday in the longest form that fits every column whole: long (Monday),
+  // short (Mon), or narrow (M), the same form in all. A form longer than the one shown must fit with 3 px to spare, so
+  // a width at the edge never flips it back and forth.
+  const FORMS = ['long', 'short', 'narrow'];
+  const weekdayForms = d => Object.fromEntries(FORMS.map(f => ['data-' + f, head(d, { weekday: f })]));
+  // How much room a name has left in its box, in px (under 0: cut).
+  function spareIn(e) {
+    const g = document.createRange(), cs = getComputedStyle(e);
+    g.selectNodeContents(e);
+    return e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - g.getBoundingClientRect().width;
+  }
+  function weekdayNames(els, key) {
+    if (!els.length) return;
+    const was = FORMS.indexOf(m.forms[key]);
+    const fits = (f, spare) => { for (const e of els) e.textContent = e.dataset[f]; return els.every(e => spareIn(e) + 0.5 >= spare); };
+    const f = FORMS.find((x, i) => i === FORMS.length - 1 || fits(x, was >= 0 && i < was ? 3 : 0));
+    for (const e of els) e.textContent = e.dataset[f];
+    m.forms[key] = f;
+  }
+
   // ---- Month ------------------------------------------------------------------------------------------------------
   function monthView(view) {
     const t = m.today, wd = config.weekdays, cols = wd ? 5 : 7, mo = m.month;
@@ -519,7 +543,7 @@
     $('today').hidden = mo.y === t.getFullYear() && mo.m === t.getMonth();
     const grid = h('div', { class: 'grid', id: 'grid', role: 'grid', 'aria-label': monthTitle(first), style: `--cols:${cols};--rows:${cells.length / cols}` });
     const hrow = h('div', { class: 'row-group', role: 'row' });
-    for (let i = 0; i < cols; i++) hrow.append(h('div', { class: 'dow', role: 'columnheader', title: head(cells[i], { weekday: 'long' }), 'data-long': head(cells[i], { weekday: 'short' }), 'data-narrow': head(cells[i], { weekday: 'narrow' }), text: head(cells[i], { weekday: 'short' }) }));
+    for (let i = 0; i < cols; i++) hrow.append(h('div', Object.assign({ class: 'dow', role: 'columnheader', title: head(cells[i], { weekday: 'long' }), text: head(cells[i], { weekday: 'short' }) }, weekdayForms(cells[i]))));
     grid.append(hrow);
     const own = cells.filter(d => d.getMonth() === mo.m), has = k => own.some(d => Cal.ymd(d) === k);
     const stop = m.stop && has(m.stop) ? m.stop : has(Cal.ymd(t)) ? Cal.ymd(t) : Cal.ymd(own[0]);
@@ -561,15 +585,14 @@
     const part = type => (parts.find(p => p.type === type) || {}).value || '';
     return Board21.format.capital(part('month') + ' ' + part('year'));
   }
-  // Fits the month to its window: numbers and items sized by the cells; a name only where it fits whole at 11 px or more,
-  // else its icon on the last line; no items in a cell under 44 px tall. Bars across runs of days off.
+  // Fits the month to its window: numbers and items sized by the cells, at 11 px or more; names wrapped onto the lines
+  // their cell has room for; no items in a cell under 44 px tall. Bars across runs of days off.
   function fitMonth() {
     const grid = document.querySelector('.grid');
     if (!grid) return;
     const cell = grid.querySelector('.day');
     if (!cell) return;
-    const dows = grid.querySelectorAll('.dow'), cw0 = cell.clientWidth;
-    for (const d of dows) d.textContent = cw0 < 44 ? d.dataset.narrow : d.dataset.long;
+    weekdayNames([...grid.querySelectorAll('.dow')], 'month');
     const cw = cell.clientWidth, ch = cell.clientHeight;
     const numf = Math.max(11, Math.min(46, cw * 0.36, ch * 0.4));
     grid.style.setProperty('--numf', numf + 'px');
@@ -590,25 +613,57 @@
     if (ch < 44) return;
     for (const c of grid.querySelectorAll('.day')) { const its = c.querySelector('.its'); if (its) fitItems(c, its, itf); }
   }
+  // A cell's items, in order: each gets a line, then the lines left go to the names that need more. A name cut short ends
+  // in "…" on its last line. One with no line of its own, or that would show under 3 letters, is its icon alone, on one
+  // line at the bottom with the others.
   function fitItems(cell, its, itf) {
     for (const r of its.querySelectorAll('.irow')) { while (r.firstChild) its.insertBefore(r.firstChild, r); r.remove(); }
     const all = [...its.querySelectorAll('.it')];
-    for (const it of all) { it.classList.remove('ico'); it.hidden = false; }
+    for (const it of all) {
+      const nm = it.querySelector('.nm');
+      it.classList.remove('ico'); it.hidden = false;
+      if (nm.dataset.name === undefined) nm.dataset.name = nm.textContent; else nm.textContent = nm.dataset.name;
+    }
     // In a run with a bar, its own day off is named by the bar.
     for (const it of all) if (it.dataset.run && cell.dataset.bar === it.dataset.run) it.hidden = true;
     const shown = all.filter(it => !it.hidden);
-    for (const it of shown) { const nm = it.querySelector('.nm'); if (nm.scrollWidth > nm.clientWidth + 0.5) it.classList.add('ico'); }
-    const room = its.clientHeight, line = itf * 1.25 + 1, lines = Math.floor((room + 1) / line);
-    let named = shown.filter(it => !it.classList.contains('ico'));
-    const iconsLine = () => (shown.some(it => it.classList.contains('ico')) ? 1 : 0);
-    while (named.length && named.length + iconsLine() > lines) { named[named.length - 1].classList.add('ico'); named = named.slice(0, -1); }
-    const icons = shown.filter(it => it.classList.contains('ico'));
-    if (icons.length) {
-      if (lines < 1) { for (const it of icons) it.hidden = true; return; }
+    if (!shown.length) return;
+    const line = itf * 1.25, room = its.clientHeight + 0.5;
+    const need = new Map(shown.map(it => [it, Math.max(1, Math.round(it.getBoundingClientRect().height / line))]));
+    // The height of named items on ks lines each (1 px between items), with the icons' line when any are left over.
+    const tall = (ks, icons) => ks.reduce((a, k) => a + k * line, 0) + Math.max(0, ks.length - 1) + (icons ? line + (ks.length ? 1 : 0) : 0);
+    let named = shown.slice();
+    while (named.length && tall(named.map(() => 1), shown.length - named.length) > room) named.pop();
+    const ks = named.map(() => 1);
+    named.forEach((it, i) => { while (ks[i] < need.get(it)) { ks[i]++; if (tall(ks, shown.length - named.length) > room) { ks[i]--; break; } } });
+    const cut = named.filter((it, i) => ks[i] < need.get(it) && !shorten(it, ks[i] * line));
+    named = named.filter(it => !cut.includes(it));
+    const place = () => {
+      for (const r of its.querySelectorAll('.irow')) { while (r.firstChild) its.insertBefore(r.firstChild, r); r.remove(); }
+      const icons = shown.filter(it => !named.includes(it));
+      for (const it of shown) { it.classList.toggle('ico', icons.includes(it)); it.hidden = false; }
+      if (!icons.length) return;
+      if (tall([], 1) > room) { for (const it of icons) it.hidden = true; return; }
       const r = h('span', { class: 'irow' });
       for (const it of icons) r.append(it);
       its.append(r);
-    }
+    };
+    place();
+    // (A name that went to the icons can leave too little room: the last names follow it.)
+    while (named.length && its.scrollHeight > its.clientHeight + 0.5) { const it = named.pop(); it.querySelector('.nm').textContent = it.querySelector('.nm').dataset.name; place(); }
+    // (Icons too many for their line: the last go.)
+    const row = its.querySelector('.irow');
+    for (let i = row ? row.children.length - 1 : -1; i > 0 && its.scrollHeight > its.clientHeight + 0.5; i--) row.children[i].hidden = true;
+  }
+  // A name cut to the most that fits in max px of lines, then "…". False when that's under 3 letters.
+  function shorten(it, max) {
+    const nm = it.querySelector('.nm'), full = nm.dataset.name;
+    const fits = n => { nm.textContent = full.slice(0, n).replace(/[\s,.;:\-–—]+$/, '') + '…'; return it.getBoundingClientRect().height <= max + 0.5; };
+    let lo = Math.min(3, full.length - 1), hi = full.length - 1;
+    if (lo < 1 || !fits(lo)) { nm.textContent = full; return false; }
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; }
+    fits(lo);
+    return true;
   }
   // One bar across each run of two or more days off in a row: the house and the run's name, the name only if it fits
   // whole at 11 px or more.
@@ -657,13 +712,12 @@
       if (config.dim && diff < 0) cls.push('past');
       if (m.ring === k) cls.push('rung');
       const tile = h('button', { class: cls.join(' '), type: 'button', 'data-d': k, 'aria-label': label, 'aria-current': diff === 0 ? 'date' : false },
-        h('span', { class: 'wd', 'data-long': head(d, { weekday: 'short' }), 'data-narrow': head(d, { weekday: 'narrow' }), text: head(d, { weekday: 'short' }) }),
+        h('span', Object.assign({ class: 'wd', text: head(d, { weekday: 'short' }) }, weekdayForms(d))),
         h('span', { class: 'dn', text: String(d.getDate()) }),
         h('span', { class: 'ic' }, icon(school ? 'school' : 'noschool')),
         h('span', { class: 'lbl', text: Board21.t(school ? 'week.school' : 'week.home') }),
         h('span', { class: 'wm' }, items.map(it => h('span', { class: 'it ' + it.cls }, icon(it.icon), h('span', { class: 'nm', text: it.name })))));
       if (rel) tile.append(h('span', { class: 'rel', text: rel }));
-      if (diff === 0) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); p.setAttribute('class', 'pin'); p.setAttribute('viewBox', '0 0 16 40'); p.setAttribute('aria-hidden', 'true'); p.innerHTML = PIN; tile.prepend(p); }
       wk.append(tile);
     }
     view.append(wk);
@@ -675,7 +729,14 @@
     const tile = wk.querySelector('.tile'), w = tile ? tile.clientWidth : 0;
     wk.classList.toggle('w-mid', w >= 60 && w < 90);
     wk.classList.toggle('w-narrow', w < 60);
-    for (const s of wk.querySelectorAll('.wd')) s.textContent = w < 60 ? s.dataset.narrow : s.dataset.long;
+    // The weekday names: their form chosen at a third of the date's size, then as big as they fit, up to 0.45 of it
+    // (never under 11 px).
+    const wds = [...wk.querySelectorAll('.wd')], dn = wk.querySelector('.dn'), big = dn ? parseFloat(getComputedStyle(dn).fontSize) : 0;
+    const lo = Math.max(11, big / 3), hi = Math.max(lo, big * 0.45);
+    const at = f => { wk.style.setProperty('--wdf', f + 'px'); return wds.every(e => spareIn(e) + 0.5 >= 0); };
+    at(lo);
+    weekdayNames(wds, 'week');
+    if (!at(hi)) { let a = lo, b = hi; for (let i = 0; i < 6; i++) { const c = (a + b) / 2; if (at(c)) a = c; else b = c; } at(a); }
     // Yesterday, Today, and Tomorrow under their tiles: smaller letters before they touch, down to 10 px; then only Today.
     const rels = [...wk.querySelectorAll('.rel')];
     rels.forEach(r => { r.style.fontSize = ''; r.hidden = false; });
@@ -763,20 +824,26 @@
     key.append(h('li', {}, h('i', { class: 'off' }), Board21.t('kind.noschool')));
     view.append(h('div', { class: 'yr' }, months, key));
   }
-  // 4 × 3, 3 × 4, 6 × 2, or 2 × 6: whichever gives the biggest day.
+  // 4 × 3, 3 × 4, 6 × 2, or 2 × 6: whichever gives the biggest day. Above each month's name, between rows of months, a
+  // space as tall as the name; below it, a third of that.
   function fitYear() {
     const box = document.querySelector('.months');
     if (!box) return;
     const w = box.clientWidth, hh = box.clientHeight, cols = config.weekdays ? 5 : 7;
+    const nameOf = cell => Math.max(11, Math.min(22, cell * 0.78));
     let best = null;
     for (const [c, r] of [[4, 3], [3, 4], [6, 2], [2, 6]]) {
-      const mw = (w - (c - 1) * 14) / c, mh = (hh - (r - 1) * 6) / r, cell = Math.min(mw / cols, (mh - 18) / 7.2);
+      // (The name's size and the day's depend on each other: three rounds settle them.)
+      let cell = (w - (c - 1) * 14) / c / cols;
+      for (let i = 0; i < 3; i++) { const f = nameOf(cell), mh = (hh - (r - 1) * f) / r; cell = Math.min((w - (c - 1) * 14) / c / cols, (mh - f * 1.53) / 7.2); }
       if (!best || cell > best.cell) best = { c, r, cell };
     }
+    const f = nameOf(best.cell);
     box.style.setProperty('--yc', best.c); box.style.setProperty('--yr', best.r);
     box.style.setProperty('--yd', Math.max(10, Math.min(20, best.cell * 0.62)) + 'px');
     box.style.setProperty('--ydw', Math.max(10, Math.min(14, best.cell * 0.5)) + 'px');
-    box.style.setProperty('--ymh', Math.max(11, Math.min(22, best.cell * 0.78)) + 'px');
+    box.style.setProperty('--ymh', f + 'px');
+    box.style.setProperty('--ygap', f + 'px'); box.style.setProperty('--ymhb', f / 3 + 'px');
   }
 
   // ---- Written description -----------------------------------------------------------------------------------------
