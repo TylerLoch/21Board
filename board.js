@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.11.30-2';
-  const BOARD_BUILD = '8ec25d7d';
+  const BOARD_VERSION = '2026.11.30-4';
+  const BOARD_BUILD = '0c04dcb4';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -384,6 +384,7 @@
       id: a.id,
       name: String(a.name || a.id),
       description: String(a.description || ''),
+      sortAs: typeof a.sortAs === 'string' ? a.sortAs.slice(0, 80) : '',
       version: String(a.version || ''),
       entry: a.entry,
       srcdoc: typeof a.srcdoc === 'string' ? a.srcdoc : null,   // test mode: the widget's HTML itself
@@ -446,7 +447,7 @@
   const tileName = name => esc(name).replace(/[^\s-]+(?:-[^\s-]+)+/g, w => w.length <= 10 ? `<span class="nobr">${w}</span>` : w);
   const pickerWidgets = () => Array.from(catalog.values())
     .filter(a => S.settings.devMode || (!a.devOnly && !a.dev))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    .sort((a, b) => (a.sortAs || a.name).localeCompare(b.sortAs || b.name, undefined, { sensitivity: 'base' }));
 
   // ---------------------------------------------------------------------
   // Test widgets uploaded as a file (Settings → Advanced → Developer mode → Test a widget → Upload file…). The browser
@@ -9660,6 +9661,7 @@
       calculator: d => calcLine(listOf(listOf(d.expr).length ? d.expr : (listOf(d.history)[0] || {}).expr)),
       'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? `First ${f}, then ${t}` : f ? `First ${f}` : t ? `Then ${t}` : ''; },
       'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : n; }).filter(Boolean).join(', '),
+      'task-timer-old': d => BoardHistory.lines['task-timer'](d),   // TEMPORARY: task-timer-old
       // The video's title. Without one, the site's name and "video", such as "Vimeo video". The names are a copy of the
       // widget's SOURCES. A Drive video never has a title. Content saved before Drive and Vimeo has no source, so it's
       // YouTube's. Content the widget reads as no video gives no line, by video-links.js's checks. The dev window
@@ -12045,7 +12047,7 @@
             J.main = Object.assign({}, J.main, { vv: vjoin(J.main.vv, Pv.vv) });
             J.pending = J.pending.filter(x => x !== Pv);
             if (made) continue;
-            const val = T.widgetId === 'task-timer' ? pauseTask(val0, Pv.t) : val0;
+            const val = (T.widgetId === 'task-timer' || T.widgetId === 'task-timer-old') ? pauseTask(val0, Pv.t) : val0;   // TEMPORARY: task-timer-old
             copies.push({ wid: cw, T, P: Pv, val });
             sumP.clashes.push({ wid: T.wid, widgetId: T.widgetId, mine: Pv.by === dev || J.main.by === dev, devs: [J.main.by, Pv.by] });
             sumP.risky = true;
@@ -12064,7 +12066,7 @@
           if (!own.length) continue;
           const V = T.SW.parts[own[0]].main, cw = copyWid(T.wid, V);
           if (!isLater(T.widgetId) && !S.wins.has(cw) && !(LP && LP.wins.has(cw)) && !copies.some(c => c.wid === cw)) {
-            copies.push({ wid: cw, T, P: V, val: own.includes('data') ? (T.widgetId === 'task-timer' ? pauseTask(T.t.data, V.t) : T.t.data) : null, conf: own.includes('conf') ? T.t.conf : null, own: true });
+            copies.push({ wid: cw, T, P: V, val: own.includes('data') ? ((T.widgetId === 'task-timer' || T.widgetId === 'task-timer-old') ? pauseTask(T.t.data, V.t) : T.t.data) : null, conf: own.includes('conf') ? T.t.conf : null, own: true });   // TEMPORARY: task-timer-old
             sumP.clashes.push({ wid: T.wid, widgetId: T.widgetId, mine: V.by === dev, devs: [V.by], pin: T.t.pin });
             sumP.risky = true;
           }
