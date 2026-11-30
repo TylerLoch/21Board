@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.11.29-4';
-  const BOARD_BUILD = 'acfd987f';
+  const BOARD_VERSION = '2026.11.30-1';
+  const BOARD_BUILD = 'adfca317';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -4382,6 +4382,11 @@
       // When a finger, pen or mouse last pressed or let go: a Lock chosen without one came from the keyboard
       // (LockNotice.kbd). (Let go too: a slow press on a choice is still a press.)
       for (const type of ['pointerdown', 'pointerup']) document.addEventListener(type, e => { if (e.isTrusted) LockNotice.lastPress = performance.now(); }, true);
+      // Leaving full screen ends the notice's wait for the keyboard: the browser takes Escape for that, and the notice
+      // never hears it.
+      for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, () => {
+        if (LockNotice.open && !(document.fullscreenElement || document.webkitFullscreenElement)) LockNotice.kbd = false;
+      });
       // A locked empty page says so, in place of "Tap ▦ … to open a widget" (and of "Go back to an earlier version").
       const hint = $('#empty-hint .small');
       if (hint) hint.insertAdjacentHTML('afterend', '<div class="small lock-hint">The board is locked.</div>');
@@ -4494,8 +4499,9 @@
   // it closes. So do Escape, a press on a padlock (its hold goes on: Lock.press), and the board unlocked any other way
   // (applyLock). A tap on the card does nothing. Taps elsewhere work as the lock allows, without a word (Lock.refuse).
   // After a Lock chosen with the keyboard or a screen reader (no press just before), the countdown waits while the
-  // keyboard is on the card, until a press, the keyboard leaves it, or LOCK_NOTICE_WAIT_MS. The card is drawn at the
-  // Size of windows and menus, never smaller than at Size 75%. With less motion: no pulse (the page's rule stops it),
+  // keyboard is on the card, until a press, the keyboard leaves it, full screen is left (Escape there: Lock.init), or
+  // LOCK_NOTICE_WAIT_MS. The card is drawn at the Size of windows and menus, never smaller than at Size 75%, and so are
+  // the lines' width, dots, and arrowheads (pen). With less motion: no pulse (the page's rule stops it),
   // the dots still, and the bar a second at a time. Not on a page from an earlier build, which has no styles for it:
   // show then changes nothing and returns false.
   const LockNotice = {
@@ -4513,6 +4519,8 @@
     pads() { return ['left', 'right'].map(s => Lock.pads[s]).filter(b => b && !b.hidden); },
     // The card's size: the Size of windows and menus, or Size 75% if that's bigger, each as it fits this screen.
     ui() { return uiAt(Math.max(boardScale(), 0.75)); },
+    // The lines' width, dots, arrowheads, and flow: at the Size of windows and menus, never thinner than the card's.
+    pen() { return Math.max(Zoom.ui || 1, this.ui()); },
     show(mode, side) {
       if (this.open) this.close('replaced');
       for (const gone of $$('.lock-notice')) gone.remove();   // (one still fading out: the new one takes its ids)
@@ -4557,9 +4565,10 @@
       return this.kbd && this.lastPress < this.shownAt && performance.now() - this.shownAt < LOCK_NOTICE_WAIT_MS && !!card && !!f && card.contains(f);
     },
     // A dotted line to each lit padlock: from 12 px outside the card's side (the left padlock's from its left side), at
-    // 30% of its height, curving to 14 px under the padlock's middle, where an arrowhead points up at it. (px at the
-    // Size of windows and menus.) A card wider than the room between the padlocks, as on an iPad held upright at a large
-    // Size, would hide half of that curve: the line then runs straight up from 12 px above the card instead.
+    // 30% of its height, curving to 14 px under the padlock's middle, where an arrowhead points up at it. (Those px at
+    // the Size of windows and menus; the line's width, dots, and arrowhead at pen.) A card wider than the room between
+    // the padlocks, as on an iPad held upright at a large Size, would hide half of that curve: the line then runs
+    // straight up from 12 px above the card instead.
     drawLines() {
       const lines = this.lines;
       if (!lines || !this.el) return;
@@ -4568,16 +4577,16 @@
         lines.dataset.sides = sides.join();
         lines.innerHTML = sides.map(s => `<path class="ln-path" data-side="${s}"/><path class="ln-head" data-side="${s}"/>`).join('');
       }
-      const card = $('.ln-card', this.el).getBoundingClientRect(), u = Zoom.ui || 1, n = v => Math.round(v * 10) / 10;
+      const card = $('.ln-card', this.el).getBoundingClientRect(), u = Zoom.ui || 1, w = this.pen(), n = v => Math.round(v * 10) / 10;
       pads.forEach((b, i) => {
-        const s = sides[i], p = b.getBoundingClientRect(), a = 11 * u;
+        const s = sides[i], p = b.getBoundingClientRect(), a = 11 * w;
         const x0 = s === 'left' ? card.left - 12 * u : card.right + 12 * u, y0 = card.top + card.height * 0.3, x1 = p.left + p.width / 2, y1 = p.bottom + 14 * u;
         const up = (s === 'left' ? x0 < x1 : x0 > x1) && card.top - 12 * u - y1 >= 2 * a;   // (the side past the padlock's middle, with room above)
         const line = $(`.ln-path[data-side="${s}"]`, lines), head = $(`.ln-head[data-side="${s}"]`, lines);
         line.setAttribute('d', up ? `M${n(x1)} ${n(card.top - 12 * u)}L${n(x1)} ${n(y1)}`
           : `M${n(x0)} ${n(y0)}C${n(x0 + (x1 - x0) * 0.6)} ${n(y0)} ${n(x1)} ${n(y1 + (y0 - y1) * 0.45)} ${n(x1)} ${n(y1)}`);
-        line.style.strokeWidth = head.style.strokeWidth = `${4 * u}px`;
-        line.style.strokeDasharray = `0.01 ${11 * u}`;
+        line.style.strokeWidth = head.style.strokeWidth = `${4 * w}px`;
+        line.style.strokeDasharray = `0.01 ${11 * w}`;
         head.setAttribute('d', `M${n(x1 - a)} ${n(y1 + a)}L${n(x1)} ${n(y1)}L${n(x1 + a)} ${n(y1 + a)}`);
       });
     },
@@ -4590,7 +4599,7 @@
       el.style.setProperty('--ln-ui', String(this.ui()));
       $('.ln-bar i', el).style.transform = `scaleX(${calm ? Math.ceil(left * secs) / secs : left})`;
       this.drawLines();
-      if (!calm) for (const p of $$('.ln-path', this.lines)) p.style.strokeDashoffset = String(-(t / 1000) * 26 * (Zoom.ui || 1));
+      if (!calm) for (const p of $$('.ln-path', this.lines)) p.style.strokeDashoffset = String(-(t / 1000) * 26 * this.pen());
       if (t >= LOCK_NOTICE_MS) this.close('time');
     },
     // how: 'cancel', 'escape', 'time', 'pad' (side: the padlock pressed) or 'unlocked'. The keyboard: on the notice,
