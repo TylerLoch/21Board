@@ -299,7 +299,7 @@
   var MAX_LAPS = 999;
   var HUND = 0.52;                        // hundredths, as a share of the main digits
   var UNDO_FACE = 10000;                  // Undo stays on the face this long after Reset; the menu keeps it until Start
-  var MIN_REC = 5000;                     // no class routine takes under 5 seconds: a shorter run is a slip, never a record
+  var MIN_REC = 1000;                     // a run under 1 second is a slip, such as a double tap on Start, and never a record
   var FLAG_AT = 0.78;                     // where the record sits on the track while the class races it
   var CLASS = 32;                         // a big board's Lap list keeps rows for a class of 30, the end of the run, and a stray tap
   var UNDER_ROWS = 4;                     // a Lap list under the buttons gets smaller type for this many rows, and needs 3

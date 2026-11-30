@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.11.30-7';
-  const BOARD_BUILD = 'f271bb85';
+  const BOARD_VERSION = '2026.11.30-8';
+  const BOARD_BUILD = '1693203f';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -2896,7 +2896,7 @@
     async ask(ikey) {
       const i = S.insts.get(ikey);
       if (!i || this.ofWin(ikey) || Lock.on() || this.full()) return;
-      const box = dialog({ title: 'Pin this window', message: 'It shows at the top of the Widget Picker.', input: { label: 'Name', maxlength: 40, html: '<div class="modal-note" id="pin-note" aria-live="polite" hidden></div>' },
+      const box = dialog({ title: 'Pin this widget with its settings?', message: 'It shows at the top of the Widget Picker.', input: { label: 'Name', maxlength: 40, html: '<div class="modal-note" id="pin-note" aria-live="polite" hidden></div>' },
         actions: [{ label: 'Pin', value: true, kind: 'primary' }, { label: 'Cancel', value: null }] });
       this.guard(instName(i.widgetId, i.n));
       const r = await box;

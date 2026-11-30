@@ -1521,13 +1521,22 @@ module.exports = T => {
       ok(L.mode === 'record' && L.rec === 'Next run sets the record', `on, with no record: “${L.rec}”`);
       await press(p, ik, 'start'); L = await look(p, ik);
       ok(L.rec === 'This run sets the record', `a run with no record to race: “${L.rec}”`);
-      await p.waitForTimeout(1500); await press(p, ik, 'stop'); L = await look(p, ik);
+      // A record of 0:08.35. A slip, a double tap on Start, is a run under 1 second. Stop takes Start's place, so the
+      // second tap stops the run.
+      await set(p, ik, { banked: 0, laps: [], records: { short: 8350, long: null }, earlier: { short: [], long: [] } });
+      const at = await boxOf(p, ik, '#start');
+      await quick(p, [at, at]); await p.waitForTimeout(300); L = await look(p, ik);
       let d = await saved(p, ik);
-      ok(d.records.short === null && L.title === 'Stopped' && L.main === 'Start', `a run under 5 seconds never sets a record, and the next tap starts a new run (${L.title}, ${L.main})`);
+      ok(d.startedAt === null && d.banked > 0 && d.banked < 1000 && d.records.short === 8350 && L.title === 'Stopped' && L.main === 'Start' && L.rec === 'Record 0:08.35',
+        `a double tap on Start, a run under 1 second, never beats a record of 0:08.35, and the next tap starts a new run (${d.banked} ms; ${L.title}, ${L.main}, “${L.rec}”)`);
       // A run that started ago ms before, stopped with a tap (once Stop has been there long enough to take one).
       const stopAt = async (ago, race = 'short') => { await set(p, ik, { banked: 0, ago, laps: [], records: d.records, earlier: d.earlier, race }); await p.waitForTimeout(300); await press(p, ik, 'stop'); d = await saved(p, ik); return look(p, ik); };
+      L = await stopAt(2000);
+      ok(d.records.short === d.banked && d.banked >= 1000 && d.banked < 5000 && L.title === 'New record' && /^New record \d\.\d\d seconds faster$/.test(L.rec) && d.earlier.short.join() === '8350',
+        `a run of 1 to 5 seconds that beats a record of 0:08.35 is the new record (${d.banked} ms; ${L.title}, “${L.rec}”)`);
+      await set(p, ik, { banked: 0, laps: [] }); d = await saved(p, ik);
       L = await stopAt(48550);
-      ok(d.records.short === d.banked && d.banked >= 48550 && L.title === 'New record' && L.rec === 'First record', `the first run of 5 seconds or more sets it: “${L.rec}”, and the title says ${L.title}`);
+      ok(d.records.short === d.banked && d.banked >= 48550 && L.title === 'New record' && L.rec === 'First record', `the first run of 1 second or more sets it: “${L.rec}”, and the title says ${L.title}`);
       await set(p, ik, { banked: 0, laps: [], records: { short: 48550, long: null }, earlier: { short: [], long: [] } });
       d = await saved(p, ik);
       L = await stopAt(42100);

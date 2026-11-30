@@ -373,6 +373,7 @@ module.exports = T => {
     await openMenu(NP); await page.click('#menu [data-act="pin"]'); await page.waitForSelector('#modal.open input');
     const box = await B(() => { const f = document.querySelector('#modal.open input'); return { v: f.value, all: f.selectionStart === 0 && f.selectionEnd === f.value.length, max: f.maxLength, title: (document.getElementById('modal-title') || {}).textContent }; });
     ok(box.v === 'Name Picker' && box.all && box.max === 40, `1. the Pin box's field says “Name Picker”, all of it selected, up to 40 characters (${JSON.stringify(box)})`);
+    ok(box.title === 'Pin this widget with its settings?', `1. the Pin box asks “Pin this widget with its settings?” (“${box.title}”)`);
     await hear(page);
     await pinBox('Period 3');
     const p3 = await pinOf(NP);
