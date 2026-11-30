@@ -497,10 +497,10 @@ SCENES.pinned = async () => {
   const names = [['Ava', 'Ben', 'Chloe', 'Diego', 'Emma', 'Finn'], ['Grace', 'Hugo', 'Isla', 'Jamal', 'Kai', 'Lena'], ['Mia', 'Noah', 'Olivia', 'Priya', 'Quinn', 'Rosa', 'Sam', 'Tariq']];
   const wids = await p.evaluate(n => window.__board21.pins.make([
     { widgetId: 'name-picker', name: 'Period 1', data: { names: n[0] } }, { widgetId: 'name-picker', name: 'Period 2', data: { names: n[1] } },
-    { widgetId: 'name-picker', name: 'Period 3', data: { names: n[2] } }, { widgetId: 'task-timer', name: 'Morning routine' }, { widgetId: 'timer', name: 'Transition' }]), names);
+    { widgetId: 'name-picker', name: 'Period 3', data: { names: n[2] }, config: { style: 'wheel' } }, { widgetId: 'task-timer', name: 'Morning routine' }, { widgetId: 'timer', name: 'Transition' }]), names);
   const ik = await p.evaluate(w => window.__board21.pins.open(w, { side: 'right' }), wids[2]);
   await wait(p, 1500);
-  await setRect(p, ik, { x: 180, y: 140, w: 900, h: 700 });
+  await setRect(p, ik, { x: 900, y: 400, w: 700, h: 620 });   // (right beside the picker, so the picture is all picker and window)
   await wait(p, 1200);
   await deselect(p);
   await pickerOpen(p, 'right');

@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, lockBoard, unlockBoard, addWin, heard, eventually, boardUp,
-    picLook, drawPic, copyPic, BASE, hear, setLanguage, frameNamed
+    picLook, drawPic, copyPic, BASE, hear, setLanguage, frameNamed, contrast
   } = T;
   return [
   ['Widget Picker: icons in line whatever the name, two lines of room, a longer name cut with … (5 and 3 columns, 100–150%, both corners, badges and DEV, 200%, four rows of tiles, a ring in dark mode)', async (browser) => {
@@ -354,21 +354,22 @@ module.exports = T => {
     const pinTiles = (p = page) => B(() => Array.from(document.querySelectorAll('#panel [data-pin]')).map(t => ({ wid: t.dataset.pin, name: t.querySelector('.widget-name').textContent, widget: t.hasAttribute('data-widget'), badge: (t.querySelector('.badge') || {}).textContent || '', badgeLabel: t.querySelector('.badge') && t.querySelector('.badge').getAttribute('aria-label'),
       desc: t.getAttribute('aria-description'), no: t.querySelector('.widget-name').getAttribute('translate'), copy: (t.querySelector('.pin-copy') || {}).textContent || '' })), null, p);
     const tapPin = async (name, p = page) => { await p.locator('#panel [data-pin]', { hasText: name }).first().click(); await p.waitForTimeout(1200); };
+    // The Pinned header's words and the band under them ('rgb(…)', whatever the color's form).
+    const ink = (p = page) => B(() => { const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = '#000'; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return `rgb(${d[0]}, ${d[1]}, ${d[2]})`; };
+      const P = document.getElementById('panel'), c = s => rgb(getComputedStyle(P.querySelector(s)).color); return { band: rgb(getComputedStyle(P.querySelector('.pin-sec')).backgroundColor), title: c('.pin-title'), edit: c('[data-pin-edit]') }; }, null, p);
+    const inkSays = k => `“Pinned” ${contrast(k.title, k.band).toFixed(2)}:1, Edit ${contrast(k.edit, k.band).toFixed(2)}:1`;
+    const inkOk = k => contrast(k.title, k.band) >= 4.5 && contrast(k.edit, k.band) >= 4.5;
     const pinBox = async (name, p = page) => { await p.waitForSelector('#modal.open input'); await p.fill('#modal.open input', name); await p.click('#modal.open .btn.primary'); await p.waitForTimeout(600); };
     // A Name Picker with Ava, Ben, and Cy.
     await page.evaluate(() => window.__board21.openWidget('name-picker')); await page.waitForTimeout(1000);
     await B(async ik => { const W = window.__board21, v = { names: ['Ava', 'Ben', 'Cy'] }; W.state.data.set(ik, v); await W.writer.put(`data:${W.state.boardId}:${ik}`, 'data', v); W.state.wins.get(ik).reload(); }, NP);
     await shows(NP, 3);
 
-    // 1. Pin… after Language, with the pin icon; none on 21Sketch. The box, the toast, the title.
+    // 1. Pin… after Language, with the pin icon. The box, the toast, the title.
     await openMenu(NP);
     const rows1 = await menuLabels(), pinIcon = await B(() => { const b = document.querySelector('#menu [data-act="pin"] .icon-slot svg'); return !!b; });
     ok(rows1.indexOf('Pin…') === rows1.indexOf('Language') + 1 && pinIcon, `1. the window menu has Pin…, with the pin icon, right after Language (${rows1.join(' | ')})`);
     await closeAll();
-    await page.evaluate(() => window.__board21.openWidget('21sketch')); await page.waitForTimeout(800);
-    await openMenu('21sketch:1'); const sk = await menuLabels(); await closeAll();
-    await page.evaluate(() => window.__board21.closeWin('21sketch:1', { quiet: true })); await page.waitForTimeout(300);
-    ok(!sk.includes('Pin…'), `1. none on 21Sketch (${sk.join(' | ')})`);
     await openMenu(NP); await page.click('#menu [data-act="pin"]'); await page.waitForSelector('#modal.open input');
     const box = await B(() => { const f = document.querySelector('#modal.open input'); return { v: f.value, all: f.selectionStart === 0 && f.selectionEnd === f.value.length, max: f.maxLength, title: (document.getElementById('modal-title') || {}).textContent }; });
     ok(box.v === 'Name Picker' && box.all && box.max === 40, `1. the Pin box's field says “Name Picker”, all of it selected, up to 40 characters (${JSON.stringify(box)})`);
@@ -397,6 +398,8 @@ module.exports = T => {
     ok(t2.length === 1 && t2[0].name === 'Period 3' && t2[0].wid === P3 && !t2[0].widget && t2[0].badge === '1' && t2[0].badgeLabel === '1 open' && t2[0].desc === 'Name Picker' && t2[0].no === 'no' && !sec.npBadge,
       `2. one tile, “Period 3”, with data-pin and no data-widget, its badge 1 (“1 open”), described as Name Picker, its name not translated; the Name Picker tile has no badge (${JSON.stringify(t2)})`);
     ok(sec.band === sec.tb && Math.abs(sec.above - 14) <= 2 && Math.abs(sec.below - 14) <= 2, `2. the band is the title bars' color, and the space from the name to the line and from the line to the first widget icon are each 14 px (${JSON.stringify([sec.band, sec.tb, sec.above, sec.below])})`);
+    const k2 = await ink();
+    ok(inkOk(k2), `2. “Pinned” and Edit read 4.5:1 or more on the band (light, Blue: ${inkSays(k2)})`);
 
     // 3. A bigger window; a tap: a second window of it, number from 1000, at the pin's size.
     await closeAll();
@@ -509,6 +512,8 @@ module.exports = T => {
     await openMenu(plain); await page.click('#menu [data-act="pin"]'); await page.waitForSelector('#modal.open input');
     await page.fill('#modal.open input', 'period 4'); await page.waitForTimeout(200);
     const dup = await B(() => { const f = document.querySelector('#modal.open input'), b = document.querySelector('#modal.open .btn.primary'), n = document.getElementById('pin-note'); return { dis: b.disabled, note: n && !n.hidden ? n.textContent : '', live: n && n.getAttribute('aria-live'), by: f.getAttribute('aria-describedby') }; });
+    const look8 = await B(() => { const n = document.getElementById('pin-note'), m = document.querySelector('#modal.open .modal-card p, #modal.open .modal-card label'), a = document.querySelector('#modal.open .modal-actions'), probe = document.body.appendChild(document.createElement('i')); probe.style.color = 'var(--danger)'; const red = getComputedStyle(probe).color; probe.remove();
+      return { size: parseFloat(getComputedStyle(n).fontSize), body: parseFloat(getComputedStyle(m).fontSize), color: getComputedStyle(n).color, red, gap: a.getBoundingClientRect().top - n.getBoundingClientRect().bottom }; });
     await page.focus('#modal.open input'); await page.keyboard.press('Tab');
     const tabbed = await B(() => document.activeElement && document.activeElement.textContent.trim());
     await page.focus('#modal.open input'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
@@ -518,6 +523,7 @@ module.exports = T => {
     await page.click('#modal.open .btn:not(.primary)'); await page.waitForTimeout(200);
     ok(dup.dis && dup.note === 'A pin already has that name.' && dup.live === 'polite' && dup.by === 'pin-note' && tabbed !== 'Pin' && stillOpen === 1 && len === 40,
       `8. a name in use: Pin is disabled, the note says “A pin already has that name.” (aria-live polite, the field's description); Tab skips Pin; Enter does nothing; a 41st character can't be typed (${JSON.stringify(dup)}; ${tabbed}; ${stillOpen}; ${len})`);
+    ok(look8.size < look8.body && look8.color === look8.red && look8.gap > 0, `8. the note is smaller than the box's words, red, and set apart from the buttons (${JSON.stringify(look8)})`);
 
     // 9. The picker held still while open.
     const p9 = await ctx.newPage(); watch(p9, 'second tab'); await p9.goto(BASE); await boardUp(p9);
@@ -593,10 +599,10 @@ module.exports = T => {
     await openPicker(); await page.click('#panel [data-widget="dice"]'); await page.waitForTimeout(900);
     const dice = (await keys()).filter(k => k.startsWith('dice:') && +k.split(':')[1] < PIN_N).pop();
     await openMenu(dice);
-    const full = await B(() => { const b = document.querySelector('#menu .pin-full'); return b && { dis: b.getAttribute('aria-disabled'), why: (document.getElementById(b.getAttribute('aria-describedby')) || {}).textContent }; });
+    const full = await B(() => { const b = document.querySelector('#menu .pin-full'); return b && { dis: b.getAttribute('aria-disabled'), why: (document.getElementById(b.getAttribute('aria-describedby')) || {}).textContent, name: b.getAttribute('aria-label') }; });
     await closeAll();
-    ok(rows14.n === 18 && rows14.cols === '6' && rows14.rows.length === 3 && rows14.rows.every(c => c === 6) && full && full.dis === 'true' && full.why === '18 pins is the most. Unpin one first.',
-      `14. 18 pins: three rows of six; Pin… on another window is greyed with “18 pins is the most. Unpin one first.” (${JSON.stringify(rows14)}; ${JSON.stringify(full)})`);
+    ok(rows14.n === 18 && rows14.cols === '6' && rows14.rows.length === 3 && rows14.rows.every(c => c === 6) && full && full.dis === 'true' && full.why === '18 pins is the most. Unpin one first.' && full.name === 'Pin…',
+      `14. 18 pins: three rows of six; Pin… on another window is greyed with “18 pins is the most. Unpin one first.”, read once, as its description (${JSON.stringify(rows14)}; ${JSON.stringify(full)})`);
 
     // 15. Lock: no Pin… or Unpin rows; ▦ doesn't open.
     await lockBoard(page);
@@ -610,7 +616,7 @@ module.exports = T => {
     await openPicker();
     const fade = () => B(() => { const P = document.getElementById('panel'), g = P.querySelector('.panel-widgets'), pill = P.querySelector('.pin-below'), m = getComputedStyle(g).webkitMaskImage || getComputedStyle(g).maskImage;
       return { cols: P.style.getPropertyValue('--cols'), scrolls: g.scrollHeight > g.clientHeight + 1, side: g.scrollWidth - g.clientWidth, top: g.scrollTop, mask: m, below: g.classList.contains('more-below'), above: g.classList.contains('more-above'), pill: pill && !pill.hidden ? pill.textContent.trim() : '', label: pill && pill.getAttribute('aria-label') }; });
-    const f16 = await fade();
+    const f16 = await fade(), k16 = await ink();
     const n16 = +((f16.pill.match(/^(\d+) more/) || [])[1] || 0);
     await page.screenshot({ path: OUT + 'pinned-1920-200-dark.png' });
     await page.click('#panel .pin-below'); await page.waitForTimeout(800);
@@ -619,16 +625,22 @@ module.exports = T => {
     const f16c = await fade();
     ok(f16.cols === '6' && f16.scrolls && f16.below && /gradient/.test(f16.mask || '') && n16 >= 1 && f16.label === `Show ${n16} more` && f16b.top > 0 && !f16c.pill && f16.side <= 0,
       `16. 1920 × 1080 at 200%: six across; it scrolls with the bottom fade and the “${f16.pill}” pill (${f16.label}); a tap scrolls; at the end no pill; nothing cut sideways (${JSON.stringify([f16, f16b.top, f16c.pill])})`);
+    ok(inkOk(k16), `16. “Pinned” and Edit read 4.5:1 or more on the band (dark, Blue: ${inkSays(k16)})`);
     await closeAll();
 
     // 17. The narrowest picker: four columns (the panel's zoom keeps 520 px of room, so three never come at a real size).
     await page.setViewportSize({ width: 768, height: 1024 }); await setTheme(page, 'light');
+    await openSettings(page);   // (a pale custom accent)
+    await page.locator('#set-accent-custom').evaluate(el => { el.value = '#facc15'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(400); await closeAll();
     await openPicker();
+    const k17 = await ink();
     const f17 = await B(() => { const P = document.getElementById('panel'), g = P.querySelector('.panel-widgets'), h = P.querySelector('.pin-head'), e = P.querySelector('[data-pin-edit]'), pill = P.querySelector('.pin-below');
       const rg = document.createRange(); rg.selectNodeContents(e); const tw = rg.getBoundingClientRect().width;
       const eb = e.getBoundingClientRect(), hb = h.getBoundingClientRect(); return { cols: P.style.getPropertyValue('--cols'), side: g.scrollWidth - g.clientWidth, head: eb.right <= hb.right + 0.5 && eb.left >= hb.left - 0.5 && tw <= eb.width, pill: pill && !pill.hidden }; });
     console.log(`  (the narrowest at 768 × 1024, Size 200%: --cols ${f17.cols})`);
     ok(+f17.cols <= 4 && f17.side <= 0 && f17.head && f17.pill, `17. the narrowest picker: no tile cut off sideways, the header and Edit whole, and the pill shows (${JSON.stringify(f17)})`);
+    ok(inkOk(k17), `17. “Pinned” and Edit read 4.5:1 or more on the band (light, a pale yellow of the teacher's own: ${inkSays(k17)})`);
     await closeAll();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

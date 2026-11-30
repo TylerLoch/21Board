@@ -3272,6 +3272,8 @@ function pins() {
     const g = clone(f); delete g.pinned; g.board.uid = PU;
     const dg = Merge.decode(g, H);
     ok(!!dg && !!dg.peer && !dg.peer.pages.has(PU), '[12] a page whose uid is pinned-widgets is skipped, and a SYNC_V file without a pinned block adds no pins’ page');
+    const dx = Merge.decode(with_(Merge.SYNC_V), Object.assign({}, H, { noPin: id => id === 'notes' })), px = dx && dx.peer && dx.peer.pages.get(PU);
+    ok(!!px && px.wins.size === 0 && pinned(d3) && d3.peer.pages.get(PU).wins.size === 1, `[12] a pin of a widget the reader never pins (a district app) is skipped (${px && px.wins.size})`);
   });
   block(() => {
     // 13. A take brings every pin; the two folders' copies are then separate; switching back merges them by wid

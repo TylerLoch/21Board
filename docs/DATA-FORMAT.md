@@ -298,7 +298,8 @@ here. Every rule a window has, a pin has: a part changed on one side is taken; c
 (the later stays in the pin, the other becomes a **copy pin**, with the same name and a copy label, closed, at the
 original's size); other parts take the later change; an edit the deleting device hadn't seen brings a deleted pin
 back; a pin made again over its tombstone (Bring back) comes back on every device; deletions are collected after 30
-days; pictures go through `Photos/`.
+days; pictures go through `Photos/`. A pin of 21Sketch, 21Timer, or 21DocCam in a device file is skipped, so a merge
+never pins one.
 
 Two window parts come after `language`: **`pin`**, on a page's window (its pin's `wid`, or null), and **`name`**, on a
 pin. Both follow `language`'s rules: Rule 1 (a part that is null and never had a version gets none, so the parts
@@ -727,8 +728,9 @@ that widget. Every window that shows it (`inst.pin`, on any page) shows its cont
 
 `pdata:` and `pconf:` hold what a window's `data:` and `conf:` would. No record means none. Pin… makes the three in one
 batch with the window's `inst` (now with `pin`) and deletes the window's own `data:` and `conf:`. Unpin from a window
-gives that window the pin's content and deletes the pin. Rename writes `name` and drops `copyOf`. Typing in a copy
-pin's window drops `copyOf` too. At most 18 pins can be made here. Board Sync, an import, or Bring back may bring more.
+gives that window the pin's content and deletes the pin. If that window has content of its own and Board history can't
+keep it, nothing changes. Rename writes `name` and drops `copyOf`. Typing in a copy pin's window drops `copyOf` too.
+At most 18 pins can be made here. Board Sync, an import, or Bring back may bring more.
 
 ### `unpinned:<wid>:<at>` (this device only)
 
@@ -809,7 +811,8 @@ removed.
 - Opening a widget when **no closed instance exists** creates the lowest unused number
   (`timer:1`, then `timer:2`, …).
 - **Closing** a window only sets `open: false`. Its `data`/`conf` stay. Closing a pinned window removes it (`inst`,
-  `data`, and `conf`). Its pin keeps everything.
+  `data`, and `conf`). Its pin keeps everything. If it holds content of its own that Board history can't keep, it stays
+  as a regular closed window instead.
 - Opening the widget again reopens the **lowest-numbered closed instance**, restoring its position,
   size, and content. With `timer:1` and `timer:2` both closed: first open → `timer:1`,
   second → `timer:2`, third → new `timer:3`.
@@ -1009,7 +1012,8 @@ opens it with everything in it, and with `"pin": "<wid>"`. A top-level `pinned` 
   history version, and always in a device file. Otherwise its windows carry it.
 - Reading: an entry's `data`/`config`, when present, is the pin's content and wins over any window's. Without them, it
   is the first window's in the file that shows the pin. A window whose `pin` the file's `pinned` doesn't name comes in
-  as a regular window, with its content as its own. A page whose `board.uid` is `pinned-widgets` gets a new one.
+  as a regular window, with its content as its own. A file never pins 21Sketch, 21Timer, or 21DocCam, so their windows
+  come in as regular ones too. A page whose `board.uid` is `pinned-widgets` gets a new one.
 - A template has no `pinned` and no `pin`: each pinned window is a regular window with the pin's config and language.
 - Entries with `unpinned` (only "Before erasing everything" has them) are read only when going back to that version.
   Import drops them. *Recently unpinned* is never in a file otherwise.

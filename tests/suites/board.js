@@ -2126,6 +2126,15 @@ module.exports = T => {
     await page.click('.picker-btn.left'); await page.click('[data-ctl="export"]'); await page.waitForSelector('#modal.open');
     const all9 = await save(page, () => page.locator('#modal.open .btn', { hasText: /^All 2 pages/ }).click(), 'pin-all9.21board');
     ok(!JSON.stringify(all9).includes(PC) && !JSON.stringify(all9).includes('unpinned'), '9. a pin unpinned from Settings is in no file: Recently unpinned is never exported');
+
+    // 10. A file that pins a district app: its window comes as a regular one, and no pin.
+    const AP = '21sketch@1790000000011', app = { format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Apps' }, viewport: { width: 1366, height: 768 },
+      instances: [{ widgetId: '21sketch', instance: 1, open: true, maximized: false, z: 1, rect: { x: 40, y: 40, w: 500, h: 400 }, createdAt: 1790000000010, wid: '21sketch@1790000000010', pin: AP, config: null, data: null }],
+      pinned: { instances: [{ widgetId: '21sketch', instance: 1, wid: AP, name: 'App pin', rect: { x: 0, y: 0, w: 500, h: 400 }, createdAt: 1790000000011, config: null, data: null }] } };
+    fs.writeFileSync(OUT + 'pin-app.21board', JSON.stringify(app));
+    await imp(q, OUT + 'pin-app.21board', 'Replace this page');
+    const a10 = await E(q, w => { const i = window.__board21.state.insts.get('21sketch:1'); return { win: !!i, pin: i ? i.pin || null : null, pinned: !!window.__board21.pins.byWid(w) }; }, AP);
+    ok(a10.win && !a10.pin && !a10.pinned, `10. a file that pins 21Sketch: its window comes, regular, and no pin (${JSON.stringify(a10)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await c2.close(); await ctx.close();
   }],

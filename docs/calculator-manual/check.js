@@ -134,7 +134,7 @@ async function checkOne(browser, base, w, h, scheme) {
     const terms = await page.$$eval('#menu-items dt', ds => ds.map(d => d.textContent));
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     if (!same(drawn.slice(0, live.length), live)) fail(where, 'the drawn menu differs from the widget\'s: ' + JSON.stringify(live));
-    else if (!same(drawn.slice(live.length).map(d => d.label), ['Zoom to fill', 'Language', 'Reset…', 'Close'])) fail(where, 'the drawn menu should end with Zoom to fill, Language, Reset…, and Close');
+    else if (!same(drawn.slice(live.length).map(d => d.label), ['Zoom to fill', 'Language', 'Pin…', 'Reset…', 'Close'])) fail(where, 'the drawn menu should end with Zoom to fill, Language, Pin…, Reset…, and Close');
     else ok(`the drawn menu matches the widget's ${live.length} items, ticks, greyed-out ones, and pictures`);
     const heads = sel => page.$$eval(sel, hs => hs.map(h => h.textContent));
     if (!same(await heads('#menu-drawn .wm-h'), await heads('#calc-menu .wm-h'))) fail(where, 'the drawn menu\'s headings differ from the widget\'s: ' + JSON.stringify(await heads('#calc-menu .wm-h')));

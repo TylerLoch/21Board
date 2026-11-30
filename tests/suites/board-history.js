@@ -1036,6 +1036,22 @@ module.exports = T => {
     const v6 = await H(async b => { const H = window.__board21.history, m = H.metas.filter(x => x.b === b && x.label === 'Before unpinning “Spelling”').pop(); if (!m) return null; const r = await H.get(m.id); return JSON.stringify(r.body.exp); }, pg2);
     await H(b => window.__board21.pages.go(b), pg1); await page.waitForTimeout(800);
     ok(!!v6 && /Older 2/.test(v6), '6. again on page 2, unpinned from Settings on page 1: a version of page 2 holds “Older 2”');
+    // (Board history can't save: closing keeps the window, regular and closed, with the typing; Unpin changes nothing)
+    const [SX] = await H(() => window.__board21.pins.make([{ widgetId: 'notes', name: 'Spare', data: { text: 'Pin text' } }]));
+    const own6 = async (ik, t) => { await H(([ik, t]) => { const W = window.__board21; return W.writer.put(`data:${W.state.boardId}:${ik}`, 'data', { text: t }).then(() => W.rebuildAll()); }, [ik, t]); await page.waitForTimeout(600); };
+    const win6 = ik => H(ik => { const W = window.__board21, i = W.state.insts.get(ik); return i ? { pin: i.pin || null, open: i.open, text: (W.state.data.get(ik) || {}).text || null, shown: !!document.querySelector(`.win[data-ikey="${ik}"]`) } : null; }, ik);
+    const x1 = await open(SX); await own6(x1, 'Older 3');
+    await H(() => { window.__failHist = 'write'; });
+    await H(ik => window.__board21.closeWin(ik, { quiet: true }), x1); await page.waitForTimeout(800);
+    const c6 = await win6(x1);
+    const x2 = await open(SX); await own6(x2, 'Older 4');
+    await H(ik => window.__board21.pins.unpin(ik), x2); await page.waitForTimeout(800);
+    const u6 = await win6(x2), said6 = await page.locator('.toast', { hasText: 'Couldn’t unpin “Spare”.' }).count();
+    await H(() => { window.__failHist = null; });
+    ok(!!c6 && !c6.pin && !c6.open && !c6.shown && c6.text === 'Older 3' && await pinText(SX) === 'Pin text', `6. Board history failing: closing a window with an older device's typing keeps it as a regular closed window with “Older 3”; the pin keeps its text (${JSON.stringify(c6)})`);
+    ok(!!u6 && u6.pin === SX && u6.text === 'Older 4' && await pinText(SX) === 'Pin text' && said6 === 1, `6. Board history failing: Unpin from the menu changes nothing and says so (${JSON.stringify(u6)}, ${said6})`);
+    await H(ik => window.__board21.deleteInstance(ik, { history: false }), x1);
+    await H(ik => window.__board21.closeWin(ik, { quiet: true }), x2); await page.waitForTimeout(800);
 
     // 7. Unpin, then Go back to a version with the pin: it comes back; Undo removes it again.
     await open(P3);   // (a version holds the pins its windows show)

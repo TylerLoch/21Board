@@ -804,7 +804,7 @@ module.exports = T => {
       const F = await calcBoard(true);
       await F.choose('Advanced keys');
       const f = await menuBox(F);
-      ok(!f.scrolls && f.top >= 0 && f.bottom <= 768 && f.items.includes('Desmos %') && f.items.length === 16,
+      ok(!f.scrolls && f.top >= 0 && f.bottom <= 768 && f.items.includes('Desmos %') && f.items.includes('Pin…') && f.items.length === 17,
         `a board that is the screen (the window from ${f.win[0]} to ${f.win[1]}): the whole menu fits, ${f.top} to ${f.bottom}, without scrolling (${f.items.length} items; ${f.cls})`);
       await F.page.keyboard.press('Escape'); await F.page.waitForTimeout(200);
       // At a large Size the menu takes two columns. Each group stays whole in one column, and no column starts or ends

@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.11.29-5';
-  const BOARD_BUILD = '64f01ce3';
+  const BOARD_BUILD = '530796b2';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -3005,13 +3005,19 @@
       if (Menu.win === w) Menu.close();
       if (w && w.connected) { w.post('beforeclose'); await sleep(80); }
       if (!S.insts.get(ikey)) return;
-      // (content of its own, from an older release: Board history keeps it first)
-      if (this.ownContent(ikey)) await BoardHistory.before('close', `Before closing ${this.q(pin.inst.name)}`, { pins: [pin.inst.wid] });
+      // (content of its own, from an older release: Board history keeps it first; if it can't, the window stays, closed,
+      // a regular one with that content, as one whose page's version failed does in an Unpin)
+      const own = this.ownContent(ikey), id = own ? await BoardHistory.before('close', `Before closing ${this.q(pin.inst.name)}`, { pins: [pin.inst.wid] }) : null;
       if (S.boardId !== b || !S.insts.get(ikey)) return;
-      const cur = S.wins.get(ikey);
-      if (cur) { cur.destroy(); S.wins.delete(ikey); }
-      S.insts.delete(ikey); S.data.delete(ikey); S.conf.delete(ikey);
-      await Promise.all(['inst', 'data', 'conf'].map(k => Writer.del(Keys[k](b, ikey))));
+      if (own && !id && BoardHistory.enabled()) {
+        await saveInst(ikey, Object.assign({}, S.insts.get(ikey), { pin: null, open: false }));
+        reconcileWin(ikey);
+      } else {
+        const cur = S.wins.get(ikey);
+        if (cur) { cur.destroy(); S.wins.delete(ikey); }
+        S.insts.delete(ikey); S.data.delete(ikey); S.conf.delete(ikey);
+        await Promise.all(['inst', 'data', 'conf'].map(k => Writer.del(Keys[k](b, ikey))));
+      }
       afterBulkApply();
       if (opts.quiet) return;
       let shown = 0;
@@ -3096,6 +3102,8 @@
       const failed = await this.keepFirst(pin0, 'unpin', `Before unpinning ${this.q(pin0.inst.name)}`, this.ownContent(ikey));
       const i = S.insts.get(ikey), pin = this.ofWin(ikey);
       if (!i || !pin || pin.inst.wid !== pin0.inst.wid || Lock.on()) return;
+      // (this window's own content, which step 1 replaces, is in no version: nothing changes)
+      if (failed.has(S.boardId) && this.ownContent(ikey)) { toast(`Couldn’t unpin ${this.q(pin.inst.name)}. Board history may be full.`, { noTranslate: true }); return; }
       const wid = pin.inst.wid, b = S.boardId, was = clone(i), had = { data: S.data.get(ikey), conf: S.conf.get(ikey) };
       // (one Writer batch) 1. this window: the pin's content, config, language, and copy label, as its own
       for (const k of ['data', 'conf']) {
@@ -4199,7 +4207,7 @@
         const pin = Pins.ofWin(w.ikey);
         if (pin) html += item('pin-rename', svg('pencil'), 'Rename…') + item('unpin', svg('unpin'), 'Unpin');
         else if (!LAB && !w.widget.sealed) html += !Pins.full() ? item('pin', svg('pin'), 'Pin…')
-          : `<button class="menu-item pin-full" role="menuitem" aria-disabled="true" aria-describedby="pin-full-why"><span class="icon-slot">${svg('pin')}</span>` +
+          : `<button class="menu-item pin-full" role="menuitem" aria-disabled="true" aria-label="Pin…" aria-describedby="pin-full-why"><span class="icon-slot">${svg('pin')}</span>` +
             `<span class="label"><span class="t">Pin…</span><span class="why" id="pin-full-why">18 pins is the most. Unpin one first.</span></span></button>`;
         if (BoardHistory.hasWindow(w.ikey)) html += item('history', svg('history'), 'Go back…');
         html += item('reset', svg('reset'), 'Reset…');
@@ -6747,13 +6755,16 @@
   // The style parts this release shows and changes: Import's.
   const lookParts = () => Merge.STYLE_PARTS.filter(k => k !== 'letters');   // 'letters', the text style, is chosen only by releases up to 2026.11.28-1. Board Sync carries it for them.
 
+  // A widget never pinned: a district app, or a widget file uploaded in Developer mode. A file or a merge that pins one
+  // brings its windows as regular ones (§4.16).
+  const noPin = id => { const w = getWidget(id); return !!w && (w.external || w.sealed); };
   // A file's pins (its "pinned" entries), normalized: by wid, { widgetId, n, wid, name, rect, createdAt, language,
   // copyOf, config, data } (config and data undefined when the entry carries none). Entries with "unpinned" (only
   // "Before erasing everything" has them) go in unpinned.
   function filePins(j, unpinned) {
     const out = new Map(), list = j && j.pinned && Array.isArray(j.pinned.instances) ? j.pinned.instances : [];
     for (const e of list.slice(0, 500)) {
-      if (!e || !ID_RE.test(e.widgetId || '') || typeof e.wid !== 'string' || !Merge.WID_RE.test(e.wid) || out.has(e.wid)) continue;
+      if (!e || !ID_RE.test(e.widgetId || '') || typeof e.wid !== 'string' || !Merge.WID_RE.test(e.wid) || out.has(e.wid) || noPin(e.widgetId)) continue;
       const name = typeof e.name === 'string' ? e.name.trim().slice(0, 40) : '';
       if (!name) continue;
       const r = e.rect || {}, rect = { x: 0, y: 0, w: num(r.w, 0) > 0 ? +r.w : 400, h: num(r.h, 0) > 0 ? +r.h : 340 };
@@ -7867,7 +7878,7 @@
         const s = obj && obj.format === '21board' && obj.sync && typeof obj.sync === 'object' ? obj.sync : null;
         if (!s) { if (devish) return fail(file); this.files.set(name, { name, size: file.size, lastModified: file.lastModified, other: true }); return; }
         const meta = { name, size: file.size, lastModified: file.lastModified, readAt: now, dev: String(s.dev || ''), devName: String(s.name || '').slice(0, 60) };
-        const dec = (() => { try { return Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk }); } catch (e) { console.warn('21Board: a device file couldn’t be read', e); return null; } })();
+        const dec = (() => { try { return Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk, noPin }); } catch (e) { console.warn('21Board: a device file couldn’t be read', e); return null; } })();
         if (dec && dec.newer) { this.files.set(name, Object.assign(meta, { newer: true })); changed = true; return; }
         let sum = '';
         try { sum = await this.digest(new TextEncoder().encode(Merge.sumText(obj))); } catch (e) { /* no checksum: not merged */ }
@@ -8620,7 +8631,7 @@
         await this.noteSync(s => Object.assign(s, { file: name, sum: obj.sync.sum, partsH, wroteAt: Date.now(), left: opts.left || null, refs, pics }), gen);
         await this.noteGone(ledger, seq, gen);
         // (So that the next look doesn't read it back as news.)
-        const dec = Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk });
+        const dec = Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk, noPin });
         this.files.set(name, Object.assign({ name, readAt: Date.now(), dev: me, devName: this.device().label, seq, at: obj.sync.at, folder: sync.folder, left: opts.left || null, write,
           merged: obj.sync.merged, peer: (dec && dec.peer) || null, refs: [], pages: 0 }, stamp || { size: -1, lastModified: -1 }));
         this.unstuck();
@@ -10938,7 +10949,8 @@
         scale: o.defaultScale || DEF.scale,
         accentOk: o.accentOk || (k => typeof k === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(k)),   // (the board passes its own: a key of ACCENTS, 'pink' or 'teal')
         accentColorOk: o.accentColorOk || (k => typeof k === 'string' && /^(?:[a-z][a-z0-9-]{0,23}|#[0-9a-f]{6})$/.test(k)),   // (the board's: a key of ACCENTS or '#rrggbb')
-        UID_RE: o.UID_RE || /^[A-Za-z0-9-]{8,64}$/, PHOTO_FILE_RE: o.PHOTO_FILE_RE || /^[0-9a-f]{32}\.(jpg|png|webp)$/
+        UID_RE: o.UID_RE || /^[A-Za-z0-9-]{8,64}$/, PHOTO_FILE_RE: o.PHOTO_FILE_RE || /^[0-9a-f]{32}\.(jpg|png|webp)$/,
+        noPin: o.noPin || (() => false)   // (the board passes its own: a widget it never pins, a district app)
       };
     }
     // A part's fingerprint. A rect counts at scale 1, in whole px: rescaling a page doesn't move its windows.
@@ -12440,6 +12452,7 @@
         if (ex) {
           const pp = { uid: PIN_UID, scale: 1, exists: ex, parts: {}, wins: new Map() };
           for (const i of Array.isArray(pn.instances) ? pn.instances : []) {
+            if (i && H.noPin(i.widgetId)) { skipped.push(`pin ${i.wid}`); continue; }   // (a district app's: never a pin here)
             try { winIn(i, 1, true, pp.wins); } catch (err) { skipped.push(`pin ${i && i.wid}`); }
           }
           peer.pages.set(PIN_UID, pp);
