@@ -25,7 +25,7 @@
   "name": "Calendar",
   "color": "#db2777",
   "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15.5\" rx=\"2.5\"/><path d=\"M3.5 10h17\"/><path d=\"M8 3v4\"/><path d=\"M16 3v4\"/><rect x=\"13\" y=\"13.5\" width=\"4\" height=\"3.5\" rx=\"0.8\" fill=\"currentColor\" stroke=\"none\"/></svg>",
-  "description": "See the month, with today highlighted."
+  "description": "See the month, mark days, and count down."
  },
  {
   "id": "clock",

@@ -2853,5 +2853,147 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close(); await C.c.close();
   }],
+  ['Board Sync: the Calendar’s marks, imported dates, and links', async (browser) => {
+    const errors = [];
+    const ev = (d, s) => ['BEGIN:VEVENT', `DTSTART;VALUE=DATE:${d.replace(/-/g, '')}`, 'SUMMARY:' + s, 'END:VEVENT'];
+    const ICS = (...evs) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'X-WR-CALNAME:Library', ...evs.flat(), 'END:VCALENDAR'].join('\r\n');
+    const feed = { body: ICS(ev('2026-12-02', 'Library day')), delay: 0 };
+    const URL1 = 'https://example.org/library.ics';
+    // A device on Monday, November 30, 2026, 10:00 by its clock (lib's CLOCK), with the feed routed and the Calendar's first
+    // link read 20 seconds after it starts (90 in use).
+    const calDev = async label => {
+      const d = await driveDevice(browser);
+      d.p.on('pageerror', e => errors.push(label + ': ' + e.message));
+      await d.c.route('https://example.org/**', async r => { if (feed.delay) await new Promise(res => setTimeout(res, feed.delay)); return r.fulfill({ status: 200, contentType: 'text/calendar', headers: { 'Access-Control-Allow-Origin': '*' }, body: feed.body }).catch(() => {}); });
+      await d.c.addInitScript(() => { self.__calWaits = { first: 20000 }; });
+      await d.p.goto(BASE);
+      await setClock(d.p, await d.p.evaluate(() => new Date(2026, 10, 30, 10) - Date.now()));
+      await d.p.reload(); await boardUp(d.p); await nameDevice(d.p, label); await syncWaits(d.p);
+      return d;
+    };
+    const A = await calDev('the laptop'), B = await calDev('the smartboard');
+    const calIk = p => p.evaluate(() => Array.from(window.__board21.state.insts.entries()).filter(([k, i]) => k.startsWith('calendar:') && i.open && !i.copyOf).map(([k]) => k)[0] || null);
+    const frame = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
+    const F = (p, ik, fn, arg) => frame(p, ik).locator('html').evaluate(fn, arg);
+    const content = (p, ik) => p.evaluate(ik => window.__board21.state.data.get(ik) || null, ik);
+    const labels = c => ((c && c.marks) || []).map(m => m.label || m.kind).sort().join(',');
+    const evCount = c => (((c && c.imports) || []).find(i => i.url === URL1) || { events: [] }).events.length;
+    const ready = (p, ik) => eventually(() => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected && w.menuItems.length > 0; }, ik), 15000);
+    const saves = (p, ik) => F(p, ik, () => { if (!window.__saves) { window.__saves = { n: 0 }; const s = Board21.save; Board21.save = function () { window.__saves.n++; return s.apply(Board21, arguments); }; } return window.__saves.n; });
+    const readNow = (p, ik) => F(p, ik, () => window.__cal.readNow());
+    const menu = async (p, ik, id) => { await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.waitForSelector('#menu.open'); await p.click(`#menu [data-id="${id}"]`); await p.waitForTimeout(400); };
+    // A mark, as a teacher makes it: Edit Calendar, the day, its name and kind, Done, Done.
+    const markDay = async (p, ik, d, name, kind = 'event') => {
+      await menu(p, ik, 'edit');
+      await frame(p, ik).locator(`[data-d="${d}"]`).click(); await p.waitForTimeout(300);
+      await frame(p, ik).locator(`.kind[data-kind="${kind}"]`).click(); await frame(p, ik).locator('#mk-name').fill(name);
+      await frame(p, ik).locator('#mk-done').click(); await p.waitForTimeout(300);
+      await frame(p, ik).locator('#done').click(); await p.waitForTimeout(500);
+    };
+    const copies = async () => [(await copiesOf(A.p)).length, (await copiesOf(B.p)).length];
+    // Two devices on one folder, and a Calendar from the laptop on both.
+    await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
+    await addWin(A.p, 'calendar'); const ika = await calIk(A.p); await ready(A.p, ika);
+    await exchange(A, B);
+    const ikb = await calIk(B.p); await ready(B.p, ikb);
+
+    // Marks made on the laptop show on the smartboard.
+    await markDay(A.p, ika, '2026-12-04', 'Zoo trip', 'trip'); await exchange(A, B);
+    ok(labels(await content(B.p, ikb)) === 'Zoo trip' && /Zoo trip/.test(await F(B.p, ikb, () => document.querySelector('[data-d="2026-12-04"]').textContent)), 'marks made on the laptop show on the smartboard');
+
+    // Both devices read the same link: equal values, no copy.
+    await menu(A.p, ika, 'import');
+    await frame(A.p, ika).locator('#ics-text').fill(URL1); await A.p.waitForTimeout(500);
+    await frame(A.p, ika).locator('#ics-import').click(); await A.p.waitForTimeout(1200);
+    if (await frame(A.p, ika).locator('#ics-import').count()) { await frame(A.p, ika).locator('#ics-import').click(); await A.p.waitForTimeout(1200); }
+    await exchange(A, B);
+    const s0 = await saves(B.p, ikb);
+    await readNow(B.p, ikb); await readNow(A.p, ika); await exchange(A, B);
+    ok(evCount(await content(B.p, ikb)) === 1 && await saves(B.p, ikb) === s0 && (await copies()).join() === '0,0', `both devices read the same link and write nothing, so no copy (${await copies()})`);
+
+    // Start-up: the laptop adds a mark and sends it; the smartboard starts and is brought up to date before its first read.
+    await markDay(A.p, ika, '2026-12-01', 'Spelling', 'test'); await syncNow(A.p);
+    await B.p.reload(); await boardUp(B.p);
+    await linkFolder(B.p);   // (a reloaded test page links its folder again: see lib.js, DRIVE_PICK)
+    const ikb2 = await calIk(B.p); await ready(B.p, ikb2); const sb = await saves(B.p, ikb2);
+    await exchange(A, B);
+    const firstRead = await eventually(() => F(B.p, ikb2, () => (window.__cal.reads || 0) > 0), 30000);
+    await exchange(A, B);
+    ok(firstRead && labels(await content(B.p, ikb2)) === 'Spelling,Zoo trip' && await saves(B.p, ikb2) === sb && (await copies()).join() === '0,0',
+      `start-up: no copy, the smartboard has the mark, and its first link read writes nothing (${labels(await content(B.p, ikb2))}; ${await copies()})`);
+
+    // A read in flight: a mark arrives during it, and the read writes into the content as it stands when it ends.
+    feed.body = ICS(ev('2026-12-02', 'Library day'), ev('2026-12-09', 'Library day')); feed.delay = 5000;
+    const reading = readNow(B.p, ikb2);
+    await markDay(A.p, ika, '2026-11-30', 'Assembly', 'event'); await syncNow(A.p); await deliver(A.p, B.p); await syncNow(B.p);
+    await reading; feed.delay = 0;
+    const mid = await content(B.p, ikb2);
+    ok(evCount(mid) === 2 && /Assembly/.test(labels(mid)), `a read in flight keeps the mark that came during it and adds the new dates (${labels(mid)}; ${evCount(mid)} dates)`);
+    await exchange(A, B);
+    ok((await copies()).join() === '0,0', `and makes no copy (${await copies()})`);
+
+    // What's left: a mark on the laptop while the smartboard's update writes changed dates, before they exchange.
+    feed.body = ICS(ev('2026-12-02', 'Library day'), ev('2026-12-09', 'Library day'), ev('2026-12-16', 'Library day'));
+    await markDay(A.p, ika, '2026-12-03', 'Concert', 'event'); await readNow(B.p, ikb2);
+    await exchange(A, B);
+    const left = await copiesOf(A.p), both = await Promise.all([ika].concat(left.map(c => c.ikey)).map(k => content(A.p, k)));
+    ok(left.length === 1 && both.some(c => /Concert/.test(labels(c))) && both.some(c => evCount(c) === 3), `a link’s update and a mark before an exchange: a labelled copy, both kept (${left.length} copy; ${both.map(c => labels(c) + '/' + evCount(c)).join(' · ')})`);
+    for (const c of left) await A.p.evaluate(ik => window.__board21.deleteInstance(ik), c.ikey);
+    await exchange(A, B);
+    // The same when the feed changes between the two devices' reads.
+    feed.body = ICS(ev('2026-12-02', 'Library day')); await readNow(A.p, ika);
+    feed.body = ICS(ev('2026-12-23', 'Library day')); await readNow(B.p, await calIk(B.p));
+    await exchange(A, B);
+    const left2 = await copiesOf(A.p);
+    ok(left2.length === 1, `and when the feed changes between the two reads (${left2.length} copy)`);
+    for (const c of left2) await A.p.evaluate(ik => window.__board21.deleteInstance(ik), c.ikey);
+    await exchange(A, B);
+
+    // A mark on each device before an exchange: both kept. A delete against a rename: both kept.
+    const ikB = await calIk(B.p); await ready(B.p, ikB);
+    await markDay(A.p, ika, '2026-12-02', 'Math test', 'test'); await markDay(B.p, ikB, '2026-12-02', 'Book fair', 'event');
+    await exchange(A, B);
+    const two = await copiesOf(A.p), twoC = await Promise.all([ika].concat(two.map(c => c.ikey)).map(k => content(A.p, k)));
+    ok(two.length === 1 && twoC.some(c => /Math test/.test(labels(c))) && twoC.some(c => /Book fair/.test(labels(c))), `a mark added on each device: the window and a copy keep both (${twoC.map(labels).join(' · ')})`);
+    for (const c of two) await A.p.evaluate(ik => window.__board21.deleteInstance(ik), c.ikey);
+    await exchange(A, B);
+
+    // Count down to a mark that ends up only in the copy: the window reads Off, and the copy counts.
+    const ikB3 = await calIk(B.p); await ready(B.p, ikB3);
+    await markDay(B.p, ikB3, '2026-12-04', 'Recital', 'event');
+    const rid = ((await content(B.p, ikB3)).marks.find(m => m.label === 'Recital') || {}).id;
+    await B.p.click(`.win[data-ikey="${ikB3}"] .win-label`); await B.p.click('#menu [data-act="sub"][data-sub="count"]'); await B.p.click(`#menu-sub [data-id="to:m:${rid}"]`); await B.p.waitForTimeout(400);
+    await A.p.waitForTimeout(1200); await markDay(A.p, ika, '2026-12-03', 'Choir', 'event');
+    await exchange(A, B);
+    const cp = await copiesOf(A.p);
+    const bars = await Promise.all([ika].concat(cp.map(c => c.ikey)).map(k => A.p.locator(`.win[data-ikey="${k}"] .win-label .sub`).textContent()));
+    ok(cp.length === 1 && bars.some(t => /^Recital in \d+ school days?$/.test(t)) && bars.some(t => !/Recital/.test(t)), `a countdown to a mark only in the copy: the window reads Off and the copy counts (${bars.join(' · ')})`);
+    for (const c of cp) await A.p.evaluate(ik => window.__board21.deleteInstance(ik), c.ikey);
+    await exchange(A, B);
+
+    // A Board history version brings marks and imports back on both devices.
+    const before = await content(A.p, ika);
+    const vid = await A.p.evaluate(ik => window.__board21.resetWin(ik), ika); await A.p.waitForTimeout(800);
+    await exchange(A, B);
+    const gone = await content(B.p, await calIk(B.p));
+    await A.p.evaluate(([id, ik]) => window.__board21.history.putBack(id, ik, { exact: true, quiet: true }), [vid, ika]); await A.p.waitForTimeout(1500);
+    await exchange(A, B);
+    const back = [await content(A.p, ika), await content(B.p, await calIk(B.p))];
+    ok(!labels(gone) && back.every(c => labels(c) === labels(before) && evCount(c) === evCount(before) && evCount(c) > 0), `Reset, then a Board history version: both devices end with the marks and imports (${back.map(c => labels(c) + '/' + evCount(c)).join(' · ')})`);
+
+    // Config: the later change wins. A template keeps it and leaves the marks out; a full backup carries everything.
+    await menu(A.p, ika, 'view:week'); await exchange(A, B);
+    const ikB4 = await calIk(B.p);
+    ok(await B.p.evaluate(ik => (window.__board21.state.conf.get(ik) || {}).view, ikB4) === 'week' && await F(B.p, ikB4, () => document.body.dataset.view) === 'week', 'a view changed on the laptop shows on the smartboard');
+    const tpl = await B.p.evaluate(() => window.__board21.buildExport('template')), ti = tpl.instances.find(i => i.widgetId === 'calendar');
+    ok(!!ti && ti.config && ti.config.view === 'week' && ti.config.ccsd === true && !ti.data, `a template from the smartboard has the view and CCSD21 dates, and no marks (${JSON.stringify(ti && [ti.config, ti.data])})`);
+    const full = await B.p.evaluate(() => window.__board21.buildExport('full'));
+    const C = await calDev('a third board');
+    await C.p.evaluate(f => window.__board21.applyImport(f, 'replace'), full); await C.p.waitForTimeout(1500);
+    const ikc = await calIk(C.p), cc = await content(C.p, ikc);
+    ok(labels(cc) === labels(before) && evCount(cc) === evCount(before), `a full backup imported on a third board has every mark and import (${labels(cc)}; ${evCount(cc)})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    for (const d of [A, B, C]) await d.c.close();
+  }]
   ];
 };

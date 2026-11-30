@@ -371,6 +371,9 @@ A vector is written with its devices in sorted order, in files and in the ledger
 from the same devices in another order (two or more devices setting up one folder at once) is the same text and
 causes no write.
 
+Calendar links on several devices write equal values, which never clash. A link's update on one device and a mark on
+another, before they exchange, make a labeled copy, as any content changed on both does.
+
 Comparing versions: one is older than another when the other's vector includes it, or when the other includes a
 later change to that part by the device that made it (a device's changes to a part follow one another, each made on
 what it showed then; one that lost was kept as a copy by that device at once). So a version that joined other
@@ -680,6 +683,30 @@ only, and Analog and the date as Analog. A config without `dateView` is from bef
 date alone, and its `date` adds the date only where Digital shows. A config from before 2026.11.21-4 is
 `{ style, hour24, seconds, date }`. There `"date"` is the date alone, and `"digital"` with `date` is Digital and the
 date. Whether Quiz shows ? is never saved.
+
+The Calendar (`calendar`) saves `{ v: 1, marks, imports }`, the teacher's work. A mark is `{ id, d, to?, kind, label? }`:
+`d` is its day, `to` the last day of a run of 2 to 31 days (never on a birthday), and `kind` is `"trip"`, `"test"`,
+`"birthday"`, `"noschool"`, or `"event"`. `label` is what the teacher typed, up to 40 characters. With no label, the
+window shows the kind's own word in its language, so an unnamed mark is never saved as "Field trip". A birthday comes
+back every year, and February 29 shows on February 28 in other years. `id` is `"m"` and 7 random letters or digits. A
+bad or duplicate id reads as one made from the mark and its place, the same on every device. An import is
+`{ id, src, url?, name, events }`. A file or pasted text takes the one `"file"` slot (`src` `"file"` or `"paste"`), so a
+second one replaces it. A link (`src` `"link"`) has its `https:` address in `url`, and its id is `"l"` and 8 hex digits
+of the address's FNV-1a hash, so every device names it the same. A Google Calendar link is always saved as the
+calendar's public address, whichever form was pasted. A secret Google address is never saved. `name` is the calendar's
+own, else the file's name, else the link's site. Each event is `{ d, to?, t?, label }`: the local day, the last day of a
+multi-day all-day event, a timed event's local start `"HH:MM"`, and its title. Events are sorted by day, time, and title,
+each exact duplicate once, so the same feed always saves the same value. A window holds 500 marks and 1,000 imported
+dates at most. An import gets what the others leave when it's written, and never takes dates from another. No fetch
+time, status, or error is saved. Its config is `{ v: 2, view, weekdays, ccsd, countTo, countAll, dayOfSchool, dim,
+firstDay, lastDay }`. `view` is `"day"`, `"week"`, `"month"`, `"year"`, or `"written"`. `countTo` is `null` (Off),
+`{ ccsd, d }`, `{ mark, d }`, `{ last: true }`, or `{ day }`. Only the date of a chosen day is saved, since templates
+keep config. `firstDay` and `lastDay` are the teacher's own, or `null` for CCSD21's. The defaults are the Month, CCSD21
+dates on, Dim previous days on, Count school days only, and the rest off. Each key is checked when read. A bad one
+takes its default. A config with no `v` is from before 2026.11.30-3: its `weekStart` is ignored and never written
+again, and it reads as the defaults. CCSD21's dates come from `widgets/calendar/ccsd21.js` and are never saved, and
+neither is the Google Calendar key. An older 21Board shows the plain month with Sunday first, and leaves the marks and
+imports as they are.
 
 The Name Picker (`name-picker`) saves
 `{ names, left, picked, pickId, current, versusLook, groups, groupId, bracket, bracketId }`. `names` is the list, once

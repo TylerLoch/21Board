@@ -117,6 +117,100 @@ module.exports = T => {
     return { errors, part, frameL, F, connected, menuOf, showOf, choose, confOf, ratioOf, rectOf, size, put, FRI, WED, newBoard, openClock, MIX, NAME, mix, look, clashes, said };
   };
 
+  // The helpers the Calendar suites share: a board in America/Chicago on Monday, November 30, 2026, 10:00 (unless at),
+  // a new Calendar window, its menu as a line, a choice from it or one of its flyouts, what it shows, and a press.
+  // free: false keeps the board a new device starts with (16:9 at Size 80%) in place of Fill at 100%.
+  const calKit = browser => {
+    const errors = [];
+    const AT = '2026-11-30T10:00:00-06:00';
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const frame = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
+    const F = (p, ik, fn, arg) => frame(p, ik).locator('html').evaluate(fn, arg);
+    const connected = (p, ik) => eventually(() => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected && w.menuItems.length > 0; }, ik), 15000);
+    const newBoard = async ({ at = AT, viewport = { width: 1366, height: 768 }, scale, install, kiosk, free = true, ...o } = {}) => {
+      const ctx = await browser.newContext(Object.assign({ viewport, timezoneId: 'America/Chicago', locale: 'en-US' }, o));
+      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+      if (install) await page.clock.install({ time: new Date(at) }); else if (at) await page.clock.setFixedTime(new Date(at));
+      await page.goto(BASE + (kiosk ? '?kiosk=yes' : '')); await boardUp(page); if (free) await freeBoard(page);
+      if (scale) { await page.evaluate(s => window.__board21.setBoardScale(s), scale); await page.waitForTimeout(300); }
+      return { ctx, page };
+    };
+    const openCal = async page => { const ik = await addWin(page, 'calendar'); await connected(page, ik); await page.waitForTimeout(300); return ik; };
+    // The window's content w × h (its title bar on top), or filling the board.
+    const size = async (p, ik, w, h) => { await p.evaluate(([ik, w, h]) => window.__board21.setRect(ik, { x: 30, y: 30, w, h: h + 40 }), [ik, w, h]); await p.waitForTimeout(450); };
+    const fill = async (p, ik, on = true) => { await p.evaluate(([ik, on]) => window.__board21.setMaximized(ik, on), [ik, on]); await p.waitForTimeout(600); };
+    const inner = (p, ik) => F(p, ik, () => [innerWidth, innerHeight]);
+    // The menu as a line: [Heading], ✓ checked, ‹value›, (off) greyed, — a line. A submenu's rows with subOf.
+    const line = items => items.map(i => i.separator ? '—' : i.heading ? `[${i.label}]` : (i.checked === true ? '✓ ' : '') + i.label + (i.value ? ` ‹${i.value}›` : '') + (i.disabled ? ' (off)' : '')).join(' | ');
+    const menuOf = (p, ik) => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return w ? w.menuItems : []; }, ik).then(line);
+    const subOf = (p, ik, id) => p.evaluate(([ik, id]) => { const w = window.__board21.state.wins.get(ik), r = w && w.menuItems.find(i => i.id === id); return r && r.sub ? r.sub : null; }, [ik, id]).then(s => s && line(s));
+    // A choice from the window's ⌄ menu, as a teacher taps it (in sub's flyout when given). False when it isn't there or is off.
+    const choose = async (p, ik, id, sub) => {
+      await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.waitForSelector('#menu.open');
+      if (sub) {
+        const row = p.locator(`#menu [data-act="sub"][data-sub="${sub}"]`);
+        if (!await row.count()) { await p.keyboard.press('Escape'); await p.waitForTimeout(150); return false; }
+        await row.click(); await p.waitForSelector('#menu-sub.open');
+      }
+      const it = p.locator(`${sub ? '#menu-sub' : '#menu'} [data-id="${id}"]`);
+      if (!await it.count() || await it.isDisabled() || await it.getAttribute('aria-disabled') === 'true') { for (let i = 0; i < 2; i++) await p.keyboard.press('Escape'); await p.waitForTimeout(150); return false; }
+      await it.click(); await p.waitForTimeout(450); return true;
+    };
+    const conf = (p, ik) => p.evaluate(ik => window.__board21.state.conf.get(ik) || null, ik);
+    const data = (p, ik) => p.evaluate(ik => window.__board21.state.data.get(ik) || null, ik);
+    const bar = (p, ik) => p.locator(`.win[data-ikey="${ik}"] .win-label .sub`).textContent();
+    const foot = (p, ik) => F(p, ik, () => [...document.querySelectorAll('#foot .chip')].filter(c => c.getClientRects().length).map(c => c.textContent.replace(/\s+/g, ' ').trim()));
+    const shown = (p, ik) => F(p, ik, () => document.body.dataset.view);
+    const sheetTitle = (p, ik) => F(p, ik, () => { const h = document.querySelector('#layer .sheet .sh-title'); return h ? h.textContent : null; });
+    // Content or config put in the window as if it came from another tab.
+    const put = (p, ik, kind, v) => p.evaluate(async ([ik, kind, v]) => {
+      const w = window.__board21.state.wins.get(ik), B = w.iframe.contentWindow.Board21;
+      if (kind === 'data') { await B.save(v); w.post('data', { data: v, reason: 'remote' }); } else { await B.saveConfig(v); w.post('config', { config: v, reason: 'remote' }); }
+      await new Promise(r => setTimeout(r, 400));
+    }, [ik, kind, v]);
+    // A mouse press on a day held ms, moved move px on the way when given.
+    const press = async (p, ik, d, ms, move = 0) => {
+      const b = await frame(p, ik).locator(`[data-d="${d}"]`).first().boundingBox();
+      const x = b.x + b.width / 2, y = b.y + b.height / 2;
+      await p.mouse.move(x, y); await p.mouse.down();
+      if (move) for (let i = 1; i <= 6; i++) { await p.mouse.move(x + move * i / 6, y + move * i / 18); await p.waitForTimeout(15); }
+      await p.waitForTimeout(ms); await p.mouse.up(); await p.waitForTimeout(300);
+    };
+    // What a teacher would see as broken: text past the window, cut off (clipped, or ending in …), overlapping other
+    // text, or too small to read. Each text node is measured as its own box (a Range). root: only the text inside it.
+    const fit = (p, ik, root) => F(p, ik, (html, root) => {
+      const out = [], W = innerWidth, H = innerHeight, boxes = [];
+      const vis = el => { for (let a = el; a && a !== document.documentElement; a = a.parentElement) { const cs = getComputedStyle(a); if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false; } return el.getClientRects().length > 0; };
+      const tw = document.createTreeWalker(document.querySelector(root || 'body'), NodeFilter.SHOW_TEXT);
+      for (let n; (n = tw.nextNode());) {
+        const s = n.textContent.replace(/\s+/g, ' ').trim(), el = n.parentElement;
+        if (!s || !el || !vis(el)) continue;
+        const g = document.createRange(); g.selectNodeContents(n);
+        const rects = [...g.getClientRects()].filter(r => r.width > 0.5 && r.height > 0.5);
+        if (!rects.length) continue;
+        const b = g.getBoundingClientRect(), cs = getComputedStyle(el);
+        if (b.left < -1 || b.top < -1 || b.right > W + 1 || b.bottom > H + 1) out.push(`past the window: “${s}”`);
+        for (let a = el; a && a !== document.body; a = a.parentElement) {
+          const ac = getComputedStyle(a);
+          if (ac.overflowX === 'visible' && ac.overflowY === 'visible') continue;
+          const r = a.getBoundingClientRect();
+          if (b.left < r.left - 1 || b.right > r.right + 1 || b.top < r.top - 1 || b.bottom > r.bottom + 1) { out.push(`cut off: “${s}”`); break; }
+        }
+        if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) out.push(`ends in …: “${s}”`);
+        if (parseFloat(cs.fontSize) < 9.5) out.push(`too small: “${s}” at ${cs.fontSize}`);
+        boxes.push({ s, rects, el });
+      }
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const A = boxes[i], B = boxes[j];
+        if (A.el.contains(B.el) || B.el.contains(A.el)) continue;
+        if (A.rects.some(a => B.rects.some(b => a.left < b.right - 2 && b.left < a.right - 2 && a.top < b.bottom - 2 && b.top < a.bottom - 2))) out.push(`overlap: “${A.s}” and “${B.s}”`);
+      }
+      return out;
+    }, root);
+    return { errors, AT, part, frame, F, connected, newBoard, openCal, size, fill, inner, menuOf, subOf, choose, conf, data, bar, foot, shown, sheetTitle, put, press, fit,
+      setLanguage, lockBoard: T.lockBoard, unlockBoard: T.unlockBoard, sendFiles: T.sendFiles, drawPic: T.drawPic, picFile: T.picFile, boardUp };
+  };
+
   return [
   ['Calendar and date-only clock', async (browser) => {
     let ctx = await browser.newContext({ viewport: { width: 1400, height: 860 } });
@@ -132,12 +226,14 @@ module.exports = T => {
       return {
         title: document.getElementById('title').textContent,
         expect: t.toLocaleDateString(Board21.locale, { month: 'long', year: 'numeric' }),
-        todays: Array.from(document.querySelectorAll('.day.today')).map(d => d.textContent),
-        date: String(t.getDate()), cells: document.querySelectorAll('.day').length,
-        firstDow: document.querySelector('.dow').title
+        todays: Array.from(document.querySelectorAll('.day.today .num')).map(d => d.textContent),
+        date: String(t.getDate()), firstDow: document.querySelector('.dow').title,
+        // Every day of this month is in the grid, and its first cell is a Sunday.
+        whole: (() => { const own = Array.from(document.querySelectorAll('.day:not(.other) .num'), d => +d.textContent), n = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); return own.length === n && own.every((d, i) => d === i + 1); })(),
+        sunday: new Date(document.querySelector('.day').dataset.d + 'T12:00').getDay() === 0
       };
     });
-    ok(info.title === info.expect && info.cells === 42, `calendar opens on the current month (${info.title})`);
+    ok(info.title === info.expect && info.whole && info.sunday, `calendar opens on the current month (${info.title})`);
     ok(info.todays.length === 1 && info.todays[0] === info.date, `exactly one day is highlighted, and it is today (${info.todays.join(',')})`);
     ok(info.firstDow === 'Sunday', 'week starts on Sunday by default');
     await cal.locator('#next').click(); await page.waitForTimeout(150);
@@ -145,9 +241,6 @@ module.exports = T => {
     ok((await cal.locator('.day.today:not(.other)').count()) === 0 && await cal.locator('#today').isVisible(), 'next month: no today highlight, Today button shown');
     await cal.locator('#today').click(); await page.waitForTimeout(150);
     ok((await cal.locator('.day.today').count()) === 1, 'Today button returns to the current month');
-    await page.click('.win[data-ikey="calendar:1"] .win-label'); await page.click('#menu [data-id="mon"]'); await page.waitForTimeout(300);
-    ok((await cal.locator('.dow').first().getAttribute('title')) === 'Monday', 'menu switches the week to start on Monday');
-    ok(await page.evaluate(() => window.__board21.state.conf.get('calendar:1').weekStart === 1), 'week start is saved as config');
 
     // (Since 2026.11.24-6 Date adds to Analog, so the Clock then unchecks Analog to show the date alone.)
     for (const id of ['date', 'analog']) { await page.click('.win[data-ikey="clock:1"] .win-label'); await page.click(`#menu [data-id="${id}"]`); await page.waitForTimeout(600); }
@@ -198,9 +291,10 @@ module.exports = T => {
     const cal = page.frameLocator('.win[data-ikey="calendar:1"] iframe');
     const sat = await cal.locator('.day.today').evaluate(el => ({ bg: getComputedStyle(el).backgroundColor, accent: getComputedStyle(document.documentElement).getPropertyValue('--b21-accent').trim(), current: el.getAttribute('aria-current'), text: el.textContent }));
     ok(sat.text === '7' && sat.bg === 'rgb(37, 99, 235)', `today is clearly highlighted on a Saturday (${sat.bg})`);
-    ok(sat.current === 'date' && await cal.locator('[role="row"]').count() === 7, 'calendar grid has rows and marks today for screen readers');
-    // Narrow window on another month: the month name isn't cut off.
-    await page.evaluate(() => window.__board21.setRect('calendar:1', { x: 40, y: 40, w: 220, h: 300 })); await page.waitForTimeout(300);
+    // The rows: the weekday names, then November 2026's 5 weeks.
+    ok(sat.current === 'date' && await cal.locator('[role="row"]').count() === 6, 'calendar grid has rows and marks today for screen readers');
+    // Narrow window on another month: the month name isn't cut off. (300 px wide: under 260 the window shows the Day page.)
+    await page.evaluate(() => window.__board21.setRect('calendar:1', { x: 40, y: 40, w: 300, h: 300 })); await page.waitForTimeout(300);
     await cal.locator('#next').click(); await page.waitForTimeout(200);
     const title = await cal.locator('#title').evaluate(el => ({ fits: el.scrollWidth <= el.clientWidth + 1, text: el.textContent }));
     ok(title.fits, `month name fits in a narrow window (${title.text})`);
@@ -287,6 +381,575 @@ module.exports = T => {
     await page.keyboard.press('Escape');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
+  }],
+
+  ['Calendar: the Node test of its date engine, .ics reader, links, and CCSD21 data (tests/calendar-engine.js)', async () => {
+    const r = require('child_process').spawnSync(process.execPath, [path.join(TESTS_DIR, 'calendar-engine.js')], { encoding: 'utf8', timeout: 5 * 60e3, env: Object.assign({}, process.env, { TZ: 'America/Chicago' }) });
+    const m = /(\d+) passed, (\d+) failed/.exec(r.stdout || '');
+    if (!m || +m[2]) console.log(String(r.stdout || '').split('\n').filter(l => /^FAIL|^      /.test(l)).slice(0, 40).join('\n'));
+    ok(r.status === 0 && m && +m[2] === 0 && +m[1] >= 16, `tests/calendar-engine.js: ${m ? `${m[1]} passed, ${m[2]} failed` : 'no result'}${!m ? ': ' + String(r.stderr || '').split('\n').slice(0, 4).join(' ') : ''}`);
+  }],
+  ['Calendar: the five views at three sizes, in four languages', async (browser) => {
+    const K = calKit(browser), { errors, part, F, frame, newBoard, openCal, size, fill, inner, menuOf, choose, bar, shown, fit } = K;
+    const log = [], bad = [];
+    const VIEWS = ['month', 'week', 'day', 'year', 'written'];
+    const WRITTEN = { es: 'Hoy es lunes 30 de noviembre de 2026.', ru: 'Сегодня понедельник, 30 ноября 2026 года.', uk: 'Сьогодні понеділок, 30 листопада 2026 року.' };
+    const TITLE = { es: 'Noviembre 2026', ru: 'Ноябрь 2026', uk: 'Листопад 2026' };
+    // root: a sheet's layer, measured alone (the month behind it isn't overlapping it).
+    const measure = async (p, ik, where, root) => {
+      const probs = await fit(p, ik, root), sv = await shown(p, ik), [w, h] = await inner(p, ik);
+      log.push(`${where}: shows ${sv} at ${w} × ${h}: ${probs.length ? probs.join('; ') : 'fits'}`);
+      if (probs.length) bad.push(`${where}: ${probs.slice(0, 3).join('; ')}`);
+      return sv;
+    };
+    // A sheet's main button: at the right, beside Cancel on one row.
+    const ends = (p, ik) => F(p, ik, () => {
+      const a = document.querySelector('#layer .sheet > .acts'), pr = a && a.querySelector('.sbtn.primary'), c = a && a.querySelector('[id$="-cancel"]');
+      if (!pr || !c) return 'no buttons';
+      const A = a.getBoundingClientRect(), P = pr.getBoundingClientRect(), C = c.getBoundingClientRect(), right = A.right - parseFloat(getComputedStyle(a).paddingRight);
+      return Math.abs(P.top - C.top) < 1 && C.right <= P.left && Math.abs(P.right - right) < 1.5 ? 'ok'
+        : `${c.textContent} at ${Math.round(C.left)}, ${Math.round(C.top)}; ${pr.textContent} at ${Math.round(P.left)}, ${Math.round(P.top)}; the right edge at ${Math.round(right)}`;
+    });
+    // 1366 × 768: the board a new device starts with, 16:9 at Size 80%. 1920 × 1080: Fill at Size 200%, a 960 × 540 board.
+    for (const screen of [{ name: '1366 × 768 at Size 80%', viewport: { width: 1366, height: 768 }, filled: [2400, 1310] }, { name: '1920 × 1080 at Size 200%', viewport: { width: 1920, height: 1080 }, scale: 2, filled: [960, 500] }]) {
+      await part(screen.name, async () => {
+        const { ctx, page } = await newBoard({ viewport: screen.viewport, scale: screen.scale, free: !!screen.scale });
+        await ctx.route('https://example.org/**', r => r.abort('accessdenied'));   // (a link its site doesn't allow: Import's blocked line)
+        const ik = await openCal(page);
+        if (!screen.scale) {
+          const m = await menuOf(page, ik), [w, h] = await inner(page, ik);
+          ok(m === 'Edit Calendar | — | [Show] | Day | Week | ✓ Month | Year | Written description | — | Weekdays only | ✓ CCSD21 dates | School dates | Import .ics file… | — | Count down to ‹Off› | Day of school | ✓ Dim previous days' &&
+            !/Week starts on/.test(m) && w === 420 && h === 440 && await shown(page, ik) === 'month',
+          `a new window opens at 420 × 440 on the Month, CCSD21 dates and Dim previous days checked, Count down to Off, no Week starts on (${w} × ${h}; ${m})`);
+        }
+        await choose(page, ik, 'to:c:winterBreak:2026-12-21', 'count'); await choose(page, ik, 'day-of-school');
+        for (const lang of ['en', 'es', 'ru', 'uk']) {
+          if (lang !== 'en') ok(await K.setLanguage(page, ik, lang), `${screen.name}: the Calendar switches to ${lang} from its menu`);
+          for (const [label, w, h] of [['smallest', 220, 200], ['default', 420, 440], ['filling the board']]) {
+            if (w) await size(page, ik, w, h); else await fill(page, ik);
+            const where = w ? `${label} ${w} × ${h}` : label;
+            for (const v of lang === 'en' ? VIEWS : ['month', 'week', 'day', 'written']) {
+              await choose(page, ik, 'view:' + v);
+              const sv = await measure(page, ik, `${screen.name}, ${where}, ${lang}, ${v}`);
+              if (label === 'smallest' && (v === 'month' || v === 'week') && lang === 'en') {
+                ok(sv === 'day' && (await menuOf(page, ik)).includes('✓ ' + v[0].toUpperCase() + v.slice(1)), `${screen.name}: at 220 × 200, ${v} shows the Day page and the menu still checks ${v} (${sv})`);
+              }
+              if (label === 'smallest' && v === 'year') {
+                // (Its minimum is 840 × 600. On the 960 × 540 board at Size 200% the board stops it at 500 tall.)
+                const [gw, gh] = await inner(page, ik), want = screen.scale ? [840, 500] : [840, 600];
+                ok(sv === 'year' && gw === want[0] && gh === want[1], `${screen.name}: Year grows the 220 × 200 window to ${want.join(' × ')}, never past the board (${gw} × ${gh})`);
+                await choose(page, ik, 'view:month');
+                const back = await inner(page, ik);
+                ok(back[0] === 220 && back[1] === 200, `and leaving Year gives back 220 × 200 (${back.join(' × ')})`);
+              }
+              if (label === 'default' && lang !== 'en' && !screen.scale) {
+                if (v === 'month') {
+                  const t = await F(page, ik, () => document.getElementById('title').textContent);
+                  ok(t === TITLE[lang], `${lang}: the Month’s title is ${TITLE[lang]} (${t})`);
+                }
+                if (v === 'week') {
+                  const t = await F(page, ik, () => [document.getElementById('title').textContent, new Intl.DateTimeFormat(Board21.locale, { month: 'short', day: 'numeric' }).formatRange(new Date(2026, 10, 29), new Date(2026, 11, 5))]);
+                  ok(t[0] === t[1], `${lang}: the Week’s title is the range Intl gives (${t.join(' / ')})`);
+                }
+                if (v === 'written') {
+                  const first = await F(page, ik, () => document.querySelector('.line').textContent.replace(/\s+/g, ' ').trim());
+                  ok(first === WRITTEN[lang] && await bar(page, ik) === 'Winter break in 14 school days', `${lang}: “${first}”, and the title bar stays English (${await bar(page, ik)})`);
+                }
+              }
+            }
+            if (!w) {
+              if (lang === 'en') { const [fw, fh] = await inner(page, ik); ok(Math.abs(fw - screen.filled[0]) <= 2 && Math.abs(fh - screen.filled[1]) <= 2, `${screen.name}: filling the board, the window is ${screen.filled.join(' × ')} (${fw} × ${fh})`); }
+              await fill(page, ik, false);
+            }
+            // Two sheets at the default size: School year with a first day of its own, and Import with the blocked line.
+            if (label === 'default' && lang !== 'en' && !screen.scale) {
+              await choose(page, ik, 'view:month'); await choose(page, ik, 'edit');
+              await frame(page, ik).locator('#school-year').click(); await page.waitForTimeout(300);
+              await frame(page, ik).locator('#sy-first').fill('2026-08-24'); await page.waitForTimeout(200);
+              await measure(page, ik, `${screen.name}, ${where}, ${lang}, School year`, '#layer');
+              const sy = await ends(page, ik);
+              await frame(page, ik).locator('#sy-cancel').click(); await frame(page, ik).locator('#done').click(); await page.waitForTimeout(300);
+              await choose(page, ik, 'import');
+              await frame(page, ik).locator('#ics-text').fill('https://example.org/library.ics'); await page.waitForTimeout(400);
+              await frame(page, ik).locator('#ics-import').click(); await page.waitForTimeout(1000);
+              await measure(page, ik, `${screen.name}, ${where}, ${lang}, Import’s blocked line`, '#layer');
+              const ics = await ends(page, ik);
+              await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+              ok(sy === 'ok' && ics === 'ok', `${lang}: in School year and in Import, the main button sits at the right, beside Cancel (${sy}; ${ics})`);
+            }
+          }
+        }
+        await ctx.close();
+      });
+    }
+    // Weekdays only on a Saturday: Week opens on the next week, and ‹, ›, and Today step from there.
+    await part('Weekdays only on a Saturday', async () => {
+      const { ctx, page } = await newBoard({ at: '2026-12-05T10:00:00-06:00' });
+      const ik = await openCal(page);
+      await choose(page, ik, 'view:week'); await choose(page, ik, 'weekdays');
+      const seen = [];
+      const look = async () => seen.push(await F(page, ik, () => document.getElementById('title').textContent.replace(/\s+/g, ' ') + (document.getElementById('today').hidden ? '' : ' (Today)')));
+      await look();
+      for (const id of ['next', 'today', 'prev']) { await frame(page, ik).locator('#' + id).click(); await page.waitForTimeout(250); await look(); }
+      ok(seen.join(' → ') === 'Dec 7 – 11 → Dec 14 – 18 (Today) → Dec 7 – 11 → Nov 30 – Dec 4 (Today)',
+        `on Saturday, December 5, Week with Weekdays only opens on December 7 to 11 with Today hidden, › and ‹ step a week from there, and Today goes back to it (${seen.join(' → ')})`);
+      await ctx.close();
+    });
+    fs.writeFileSync(OUT + 'calendar-fit.log', log.join('\n') + '\n');
+    ok(bad.length === 0, `every view at every size, in four languages: no text cut off, nothing overlapping, nothing past the window (${log.length} measured; ${bad.slice(0, 6).join(' | ')})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+
+  ['Calendar: a tap rings a day, a long press marks it, and Edit Calendar', async (browser) => {
+    const K = calKit(browser), { errors, part, F, frame, newBoard, openCal, size, inner, menuOf, choose, conf, data, bar, foot, shown, press, sheetTitle } = K;
+    const { ctx, page } = await newBoard();
+    const ik = await openCal(page);
+    const marks = async () => ((await data(page, ik)) || { marks: [] }).marks || [];
+    await part('the tap ring', async () => {
+      await frame(page, ik).locator('#next').click(); await page.waitForTimeout(200);
+      await press(page, ik, '2026-12-10', 80);
+      const f = await foot(page, ik), rung = await F(page, ik, () => !!document.querySelector('[data-d="2026-12-10"].rung'));
+      ok(rung && f.join(' | ') === 'Thursday, December 10 | In 8 school days' && await data(page, ik) === null && await conf(page, ik) === null,
+        `a tap rings December 10 and the foot says “Thursday, December 10” and “In 8 school days”, with nothing saved (${f.join(' | ')})`);
+      await press(page, ik, '2026-12-10', 80);
+      ok(!(await F(page, ik, () => !!document.querySelector('.rung'))), 'a second tap takes the ring away');
+    });
+    await part('the long press', async () => {
+      await press(page, ik, '2026-12-10', 650);
+      ok(await sheetTitle(page, ik) === 'Thursday, December 10', `a press held 500 ms opens December 10’s sheet (${await sheetTitle(page, ik)})`);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      {
+        // While the finger is down, the foot says what the press does, in the foot, whole, inside the window.
+        const b = await frame(page, ik).locator('[data-d="2026-12-10"]').boundingBox();
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(280);
+        const hint = await F(page, ik, () => { const c = document.querySelector('#foot .chip'), t = c && c.querySelector('.t'); if (!c) return null; const r = c.getBoundingClientRect();
+          return { text: c.textContent.trim(), inside: r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= innerWidth + 0.5 && r.height > 0, whole: !!t && t.scrollWidth <= t.clientWidth + 1,
+            bars: [...document.querySelectorAll('.offbar')].every(b => b.getBoundingClientRect().bottom <= r.top) }; });
+        const ringEl = await F(page, ik, () => { const r = document.querySelector('body > .press-ring'), c = document.querySelector('[data-d="2026-12-10"]'); if (!r || !c) return false;
+          const a = r.getBoundingClientRect(), b = c.getBoundingClientRect(); return Math.abs(a.left + a.width / 2 - b.left - b.width / 2) < 2 && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) < 2; });
+        await page.mouse.up(); await page.waitForTimeout(300);
+        ok(!!hint && hint.text === 'Hold to mark December 10' && hint.inside && hint.whole && hint.bars && ringEl,
+          `while a press is held, the foot reads “Hold to mark December 10”, whole and inside the window, clear of the Winter break bars, and the ring sits around the day (${JSON.stringify(hint)}, ring centered ${ringEl})`);
+        await press(page, ik, '2026-12-10', 80);   // (the lift rang it; take the ring away)
+      }
+      await press(page, ik, '2026-12-10', 300);
+      ok(await sheetTitle(page, ik) === null && await F(page, ik, () => !!document.querySelector('[data-d="2026-12-10"].rung')), 'one lifted at 300 ms rings the day instead');
+      const before = await page.evaluate(ik => window.__board21.state.insts.get(ik).rect.x, ik);
+      await press(page, ik, '2026-12-09', 600, 30);
+      const after = await page.evaluate(ik => window.__board21.state.insts.get(ik).rect.x, ik);
+      ok(await sheetTitle(page, ik) === null && after !== before && !(await F(page, ik, () => !!document.querySelector('[data-d="2026-12-09"].rung'))), `a press that moves 30 px opens nothing, rings nothing, and moves the window (${before} → ${after})`);
+      await frame(page, ik).locator('#today').click(); await page.waitForTimeout(200);
+      await press(page, ik, '2026-12-03', 650);
+      ok(await sheetTitle(page, ik) === 'Thursday, December 3', `a long press on December 3 in November’s last row opens December 3’s sheet (${await sheetTitle(page, ik)})`);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      ok((await marks()).length === 0, 'a sheet closed untouched saves nothing');
+    });
+    await part('Edit Calendar and the mark sheet', async () => {
+      await choose(page, ik, 'edit');
+      ok(await F(page, ik, () => !document.getElementById('editbar').hidden) && await bar(page, ik) === 'Editing', `Edit Calendar shows its bar and “Editing” in the title bar (${await bar(page, ik)})`);
+      await frame(page, ik).locator('[data-d="2026-12-04"]').click(); await page.waitForTimeout(300);
+      await frame(page, ik).locator('#mk-name').fill('Zoo trip'); await frame(page, ik).locator('.kind[data-kind="trip"]').click(); await page.waitForTimeout(800);
+      let m = await marks();
+      ok(m.length === 1 && m[0].d === '2026-12-04' && m[0].kind === 'trip' && m[0].label === 'Zoo trip' && !m[0].to, `typing Zoo trip and choosing Field trip saves it (${JSON.stringify(m)})`);
+      for (let i = 0; i < 4; i++) await frame(page, ik).locator('#days-plus').click();
+      await page.waitForTimeout(400); m = await marks();
+      ok(m.length === 1 && m[0].to === '2026-12-08', `Days to 5 saves to: 2026-12-08 (${JSON.stringify(m)})`);
+      await frame(page, ik).locator('#mk-done').click(); await page.waitForTimeout(300);
+      await frame(page, ik).locator('#next').click(); await page.waitForTimeout(200);
+      await frame(page, ik).locator('[data-d="2026-12-10"]').click(); await page.waitForTimeout(300);
+      await frame(page, ik).locator('.kind[data-kind="test"]').click(); await frame(page, ik).locator('#mk-done').click(); await page.waitForTimeout(400);
+      m = await marks();
+      const test = m.find(x => x.d === '2026-12-10'), testCell = await frame(page, ik).locator('[data-d="2026-12-10"]').textContent();
+      ok(!!test && test.kind === 'test' && !('label' in test) && /Test/.test(testCell), `a Test with no name shows “Test” and saves no label (${testCell}; ${JSON.stringify(test)})`);
+      await frame(page, ik).locator('[data-d="2026-12-15"]').click(); await page.waitForTimeout(300);
+      await frame(page, ik).locator('.kind[data-kind="birthday"]').click(); await frame(page, ik).locator('#mk-name').fill('Maya'); await frame(page, ik).locator('#mk-done').click(); await page.waitForTimeout(500);
+      for (let i = 0; i < 12; i++) await frame(page, ik).locator('#next').click();
+      await page.waitForTimeout(300);
+      ok(/Maya/.test(await frame(page, ik).locator('[data-d="2027-12-15"]').getAttribute('aria-label')), 'a Birthday “Maya” on December 15 shows on December 15, 2027 too');
+      await frame(page, ik).locator('[data-d="2027-12-15"]').click(); await page.waitForTimeout(300);
+      const maya = (await marks()).find(x => x.kind === 'birthday');
+      await frame(page, ik).locator('.kind[data-kind="trip"]').click(); await page.waitForTimeout(400);
+      const moved = (await marks()).find(x => x.id === maya.id);
+      ok(!!moved && moved.kind === 'trip' && moved.d === '2027-12-15', `the birthday changed to Field trip from December 15, 2027 stays on that day (${JSON.stringify(moved)})`);
+      await frame(page, ik).locator('#mk-delete').click(); await page.waitForTimeout(400);
+      ok(!(await marks()).some(x => x.id === maya.id), 'Delete removes it');
+      await frame(page, ik).locator('#done').click(); await page.waitForTimeout(300);
+      ok(await F(page, ik, () => document.getElementById('editbar').hidden) && await bar(page, ik) !== 'Editing', 'Done ends editing');
+      const line = await page.evaluate(ik => window.__board21.history.excerptOf(window.__board21.state.data.get(ik), 'calendar'), ik);
+      ok(line === 'Zoo trip, Test', `the Board history line reads “Zoo trip, Test” (${line})`);
+      ok(await K.setLanguage(page, ik, 'ru'), 'the window switches to Русский');
+      await frame(page, ik).locator('#next').click(); await page.waitForTimeout(300);
+      const ru = await frame(page, ik).locator('[data-d="2026-12-10"]').textContent();
+      ok(/Контрольная/.test(ru) && !('label' in ((await marks()).find(x => x.d === '2026-12-10') || {})), `in Русский the unnamed Test shows “Контрольная” (${ru})`);
+      await K.setLanguage(page, ik, 'en');
+    });
+    await part('School year', async () => {
+      await choose(page, ik, 'edit');
+      await frame(page, ik).locator('#school-year').click(); await page.waitForTimeout(300);
+      await frame(page, ik).locator('#sy-first').fill('2026-08-20'); await frame(page, ik).locator('#sy-save').click(); await page.waitForTimeout(400);
+      await frame(page, ik).locator('#done').click(); await page.waitForTimeout(200);
+      await choose(page, ik, 'day-of-school');
+      ok(((await conf(page, ik)) || {}).firstDay === '2026-08-20' && (await foot(page, ik)).includes('Day 63'), `a first day of August 20 saves firstDay, and Day of school shows Day 63 (${(await foot(page, ik)).join(' | ')})`);
+      await choose(page, ik, 'edit'); await frame(page, ik).locator('#school-year').click(); await page.waitForTimeout(300);
+      await frame(page, ik).locator('#sy-ccsd').click(); await page.waitForTimeout(400);
+      ok(((await conf(page, ik)) || {}).firstDay === null && (await foot(page, ik)).includes('Day 64'), 'Use CCSD21 dates clears it');
+      if (await frame(page, ik).locator('.sheet').count()) await page.keyboard.press('Escape');
+      await frame(page, ik).locator('#done').click(); await page.waitForTimeout(200);
+      await choose(page, ik, 'day-of-school');
+    });
+    await part('Edit Calendar from Year', async () => {
+      await choose(page, ik, 'view:year');
+      const big = await inner(page, ik);
+      await choose(page, ik, 'edit');
+      const small = await inner(page, ik), sv = await shown(page, ik);
+      await frame(page, ik).locator('#done').click(); await page.waitForTimeout(500);
+      const back = await inner(page, ik);
+      ok(big.join() === '840,600' && sv === 'month' && small.join() === '420,440' && back.join() === '840,600' && await shown(page, ik) === 'year',
+        `Edit Calendar from Year shows the Month and the window shrinks; Done brings Year and its size back (${big.join('×')} → ${sv} ${small.join('×')} → ${back.join('×')})`);
+      await choose(page, ik, 'view:month');
+    });
+    await part('Lock', async () => {
+      // (The keyboard back on the board first: the Lock notice closes with Escape there.)
+      const lock = async () => { await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); }); await K.lockBoard(page, 'widgets'); };
+      await lock();
+      const m = await menuOf(page, ik);
+      ok(/Edit Calendar \(off\)/.test(m) && /Import \.ics file… \(off\)/.test(m), `under Lock, Edit Calendar and Import .ics file… are greyed (${m})`);
+      await press(page, ik, '2026-11-24', 650);
+      ok(await sheetTitle(page, ik) === null && await F(page, ik, () => !!document.querySelector('[data-d="2026-11-24"].rung')), 'a 600 ms press only rings');
+      await K.unlockBoard(page);
+      await choose(page, ik, 'edit');
+      await frame(page, ik).locator('[data-d="2026-11-24"]').click(); await page.waitForTimeout(300);
+      await frame(page, ik).locator('#mk-name').fill('Spelling');
+      await lock();
+      await page.waitForTimeout(500);
+      ok(await sheetTitle(page, ik) === null && (await marks()).some(x => x.d === '2026-11-24' && x.label === 'Spelling') && await F(page, ik, () => document.getElementById('editbar').hidden),
+        'locking while a sheet is open closes it and ends Edit Calendar, with the name saved');
+      await K.unlockBoard(page);
+      await choose(page, ik, 'edit'); await frame(page, ik).locator('#school-year').click(); await page.waitForTimeout(300);
+      await frame(page, ik).locator('#sy-first').fill('2026-08-24');
+      await lock();
+      await page.waitForTimeout(500);
+      ok(await sheetTitle(page, ik) === null && ((await conf(page, ik)) || {}).firstDay === '2026-08-24', `and School year’s first day is saved too (${JSON.stringify(await conf(page, ik))})`);
+      await K.unlockBoard(page);
+    });
+    await part('closing the window', async () => {
+      await choose(page, ik, 'edit');
+      await frame(page, ik).locator('[data-d="2026-11-25"]').click(); await page.waitForTimeout(300);
+      await frame(page, ik).locator('#mk-name').fill('Book swap');
+      await page.evaluate(ik => window.__board21.closeWin(ik), ik); await page.waitForTimeout(600);
+      ok((await marks()).some(x => x.d === '2026-11-25' && x.label === 'Book swap'), 'a name typed just before the window closes is saved');
+    });
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Calendar: CCSD21 dates, Count down to, Day of school, and Dim previous days', async (browser) => {
+    const K = calKit(browser), { errors, part, F, frame, newBoard, openCal, size, fill, choose, subOf, conf, bar, foot, put } = K;
+    await part('November, the countdown, and Day of school', async () => {
+      const { ctx, page } = await newBoard();
+      const ik = await openCal(page);
+      const barOf = () => F(page, ik, () => [...document.querySelectorAll('.offbar')].map(b => ({ name: (b.querySelector('.nm') || {}).textContent || '', cut: !!b.querySelector('.nm') && b.querySelector('.nm').scrollWidth > b.querySelector('.nm').clientWidth + 1 })));
+      const def = await barOf();
+      ok(def.length === 1 && (def[0].name === 'Fall break' || def[0].name === '') && !def[0].cut, `at the default size November 23 to 27 have one bar, named only if “Fall break” fits whole (${JSON.stringify(def)})`);
+      ok(await F(page, ik, () => document.querySelector('[data-d="2026-11-03"]').classList.contains('off')), 'November 3 is hatched');
+      await fill(page, ik);
+      const big = await barOf();
+      ok(big.length === 1 && big[0].name === 'Fall break' && !big[0].cut, `filling the board, the bar says Fall break (${JSON.stringify(big)})`);
+      await fill(page, ik, false);
+      await put(page, ik, 'data', { v: 1, marks: [{ id: 'zoo1', d: '2026-12-04', kind: 'trip', label: 'Zoo trip' }, { id: 'maya1', d: '2015-12-15', kind: 'birthday', label: 'Maya' }], imports: [] });
+      const list = await subOf(page, ik, 'count');
+      ok(/^Zoo trip ‹Dec 4› \| Maya’s birthday ‹Dec 15› \| Winter break ‹Dec 21› \|/.test(list) && /— \| Last day of school ‹May 28› \| Choose a day… \| ✓ Off \| — \| Count all days \| ✓ Count school days only$/.test(list),
+        `Count down to › lists the marks and CCSD21 days ahead with their dates, the last day, Choose a day…, Off, and the counts (${list})`);
+      await choose(page, ik, 'to:c:winterBreak:2026-12-21', 'count');
+      const chip = (await foot(page, ik)).find(t => /Winter/.test(t)), span = await F(page, ik, () => ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].every(d => document.querySelector(`[data-d="${d}"]`).classList.contains('span')));
+      ok(chip === 'Winter break in 14 school days' && await bar(page, ik) === 'Winter break in 14 school days' && span, `Winter break: “${chip}” on the chip and in the title bar, and the days to it shaded`);
+      await frame(page, ik).locator('#next').click(); await page.waitForTimeout(200);
+      ok(await F(page, ik, () => document.querySelector('[data-d="2026-12-21"]').classList.contains('goal') && document.querySelector('[data-d="2026-12-18"]').classList.contains('span')), 'and December 21 is the target');
+      await frame(page, ik).locator('#today').click(); await page.waitForTimeout(200);
+      await choose(page, ik, 'count:all', 'count');
+      ok((await foot(page, ik)).includes('Winter break in 21 days'), `Count all days: “Winter break in 21 days” (${(await foot(page, ik)).join(' | ')})`);
+      await choose(page, ik, 'count:school', 'count');
+      await choose(page, ik, 'to:m:maya1', 'count');
+      ok(await bar(page, ik) === 'Maya’s birthday in 11 school days' && ((await conf(page, ik)) || {}).countTo.d === '2026-12-15', `a birthday: “${await bar(page, ik)}” in the title bar`);
+      await choose(page, ik, 'day-of-school');
+      const tags = await F(page, ik, () => ['2026-11-02', '2026-11-17'].map(d => (document.querySelector(`[data-d="${d}"] .tag`) || {}).textContent || ''));
+      ok((await foot(page, ik)).includes('Day 64') && tags.join() === '50,60', `Day of school: Day 64, and November 2 and 17 tagged 50 and 60 (${tags})`);
+      // A tagged day's number sits in the middle of its cell, in line with its column, unless the tag would touch it.
+      const mid = () => F(page, ik, () => ['2026-11-02', '2026-11-17'].map(d => {
+        const c = document.querySelector(`[data-d="${d}"]`), n = c.querySelector('.num').getBoundingClientRect(), t = c.querySelector('.tag').getBoundingClientRect(), r = c.getBoundingClientRect();
+        const off = Math.abs(n.left + n.width / 2 - r.left - r.width / 2);
+        return off <= 1 ? 'centered' : c.classList.contains('shift') && r.left + r.width / 2 + n.width / 2 + 1 > t.left ? 'moved for its tag' : `${Math.round(off)} px off center`;
+      }));
+      const small = await mid();
+      await fill(page, ik); const filled = await mid(); await fill(page, ik, false);
+      ok(small.every(x => x === 'centered' || x === 'moved for its tag') && filled.every(x => x === 'centered'), `November 2’s and 17’s numbers sit centered, moved aside only for a tag in the way (${small.join(', ')}; filling the board: ${filled.join(', ')})`);
+      await frame(page, ik).locator('#foot .chip.dos').click(); await page.waitForTimeout(300);
+      const tens = await F(page, ik, () => (document.getElementById('tens-text') || {}).textContent);
+      ok(tens === '6 tens and 4 ones', `the Day chip counts it in tens and ones (${tens})`);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+      ok(await F(page, ik, () => document.querySelector('[data-d="2026-11-29"]').classList.contains('past') && !document.querySelector('[data-d="2026-11-30"]').classList.contains('past')), 'Dim previous days: November 29 is dimmed, November 30 isn’t');
+      await choose(page, ik, 'dim');
+      ok(await F(page, ik, () => !document.querySelector('.day.past')), 'and off, nothing is');
+      await choose(page, ik, 'ccsd');
+      ok(await F(page, ik, () => !document.querySelector('.offbar') && !document.querySelector('#foot .chip.dos') && !document.querySelector('.sheet')), 'turning CCSD21 dates off takes the bar and the Day chip away and opens nothing');
+      await choose(page, ik, 'day-of-school'); await choose(page, ik, 'day-of-school');
+      ok(await F(page, ik, () => !!document.getElementById('sy-first')), 'with CCSD21 dates off and no first day, turning Day of school on opens the School year sheet');
+      await ctx.close();
+    });
+    await part('Day 100', async () => {
+      const { ctx, page } = await newBoard({ at: '2027-02-04T10:00:00-06:00' });
+      const ik = await openCal(page);
+      await choose(page, ik, 'day-of-school');
+      const c = await F(page, ik, () => { const c = document.querySelector('#foot .chip.dos'); return c ? { t: c.textContent.trim(), star: !!c.querySelector('svg') } : null; });
+      ok(!!c && c.t === 'Day 100' && c.star, `on February 4, 2027: Day 100 with a star (${JSON.stringify(c)})`);
+      await ctx.close();
+    });
+    await part('midnight', async () => {
+      const { ctx, page } = await newBoard({ at: '2026-12-20T23:58:30-06:00', install: true });
+      const ik = await openCal(page);
+      await choose(page, ik, 'to:c:winterBreak:2026-12-21', 'count');
+      const a = (await foot(page, ik)).join(' | ');
+      await page.clock.runFor(3 * 60e3); await page.waitForTimeout(300);
+      const b = (await foot(page, ik)).join(' | ');
+      await page.clock.runFor(24 * 3600e3); await page.waitForTimeout(300);
+      const c = (await foot(page, ik)).join(' | '), m = await K.menuOf(page, ik);
+      ok(/Winter break is tomorrow/.test(a) && /Winter break is today/.test(b) && !/Winter/.test(c) && /Count down to ‹Off›/.test(m), `at midnight: “${a}” → “${b}” → “${c}”, and Count down to says Off`);
+      await ctx.close();
+    });
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+
+  ['Calendar: Import .ics file, pasted, chosen, dropped, and by link', async (browser) => {
+    const K = calKit(browser), { errors, part, F, frame, newBoard, openCal, choose, data, put } = K;
+    const ev = (d, s, t) => ['BEGIN:VEVENT', t ? `DTSTART;TZID=America/Chicago:${d.replace(/-/g, '')}T${t.replace(':', '')}00` : `DTSTART;VALUE=DATE:${d.replace(/-/g, '')}`, 'SUMMARY:' + s, 'END:VEVENT'];
+    const ICS = (name, ...evs) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'X-WR-CALNAME:' + name, ...evs.flat(), 'END:VCALENDAR'].join('\r\n');
+    const SMALL = ICS('Staff calendar', ev('2026-11-30', 'Staff meeting', '15:30'), ev('2026-12-03', 'Book fair'), ev('2026-12-09', 'Picture day'));
+    const OTHER = ICS('Library', ev('2026-12-02', 'Library day'), ev('2026-12-16', 'Library day'));
+    const MANY = ICS('Big', ...Array.from({ length: 1500 }, (_, i) => ev(new Date(Date.UTC(2026, 6, 1 + Math.floor(i * 365 / 1500))).toISOString().slice(0, 10), 'E' + i)));
+    const pv = (p, ik) => F(p, ik, () => { const e = document.getElementById('ics-preview'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; });
+    const msg = (p, ik) => F(p, ik, () => { const e = document.getElementById('ics-msg'); return e && !e.hidden ? e.textContent.replace(/\s+/g, ' ').trim() : ''; });
+    const imports = async (p, ik) => (((await data(p, ik)) || {}).imports || []);
+    const paste = (p, ik, text) => K.sendFiles(p, ik, 'paste', [], { text });
+    const route = async (ctx, cors) => {
+      const feed = { body: OTHER, status: 200, hits: 0 };
+      // (A site that doesn't allow the read: the browser's fetch throws, as it does on a missing Access-Control-Allow-Origin.)
+      await ctx.route('https://example.org/**', r => { feed.hits++; return cors ? r.fulfill({ status: feed.status, contentType: 'text/calendar', headers: { 'Access-Control-Allow-Origin': '*' }, body: feed.body }) : r.abort('accessdenied'); });
+      return feed;
+    };
+    const saves = (p, ik) => F(p, ik, () => { if (!window.__saves) { window.__saves = { n: 0 }; const s = Board21.save; Board21.save = function (d) { window.__saves.n++; return s.apply(Board21, arguments); }; } return window.__saves.n; });
+    await part('pasted, chosen, dropped, and removed', async () => {
+      const { ctx, page } = await newBoard();
+      const ik = await openCal(page);
+      await put(page, ik, 'data', { v: 1, marks: [{ id: 'zoo1', d: '2026-12-04', kind: 'trip', label: 'Zoo trip' }], imports: [] });
+      ok(await paste(page, ik, SMALL), 'a pasted calendar is the Calendar’s');
+      await page.waitForTimeout(700);
+      const p1 = await pv(page, ik);
+      ok(/3 dates/.test(p1) && /Nov 30 to Dec 9/.test(p1), `the sheet previews “3 dates” and its range (${p1})`);
+      await frame(page, ik).locator('#ics-import').click(); await page.waitForTimeout(400);
+      let d = await data(page, ik);
+      ok(d.imports.length === 1 && d.imports[0].id === 'file' && d.imports[0].name === 'Staff calendar' && d.marks.length === 1, `Import saves it under imports as 'file', marks alone (${JSON.stringify(d.imports.map(i => [i.id, i.name, i.events.length]))})`);
+      const cellText = await F(page, ik, () => { const c = document.querySelector('[data-d="2026-12-03"] .im'); return c ? { text: c.textContent, op: getComputedStyle(c).opacity } : null; });
+      ok(!!cellText && /Book fair/.test(cellText.text) && cellText.op === '1', `its dates show on the month, lighter by their style, not by opacity (${JSON.stringify(cellText)})`);
+      await choose(page, ik, 'view:day');
+      const day = await F(page, ik, () => document.querySelector('.page').textContent.replace(/\s+/g, ' '));
+      ok(/3:30\s?PM Staff meeting/.test(day), `the Day page shows its time (${day})`);
+      const times = [];
+      for (const v of ['week', 'month']) { await choose(page, ik, 'view:' + v); times.push(await F(page, ik, () => /3:30/.test(document.getElementById('view').textContent + document.getElementById('foot').textContent))); }
+      ok(times.join() === 'false,false', `and times show on the Day page only, not the Week or the Month (${times})`);
+      await choose(page, ik, 'import');
+      fs.writeFileSync(OUT + 'library.ics', OTHER);
+      await frame(page, ik).locator('#ics-file').setInputFiles(OUT + 'library.ics'); await page.waitForTimeout(700);
+      const p2 = await pv(page, ik);
+      ok(/Replaces Staff calendar\./.test(p2), `choosing a second file says it replaces the first (${p2})`);
+      await frame(page, ik).locator('#ics-import').click(); await page.waitForTimeout(400);
+      d = await data(page, ik);
+      ok(d.imports.length === 1 && d.imports[0].name === 'Library' && d.imports[0].events.length === 2, `and replaces it (${JSON.stringify(d.imports.map(i => i.name))})`);
+      await choose(page, ik, 'import');
+      // (Put in the field at once, as a paste does: typing 120 KB would take minutes.)
+      await frame(page, ik).locator('#ics-text').evaluate((t, v) => { t.value = v; t.dispatchEvent(new Event('input', { bubbles: true })); }, MANY); await page.waitForTimeout(900);
+      const p3 = await pv(page, ik);
+      ok(/1,000 dates/.test(p3) && /Only 1,000 dates fit\./.test(p3), `a 1,500-event file previews “1,000 dates” and “Only 1,000 dates fit.” (${p3.slice(0, 160)})`);
+      const reach = await F(page, ik, () => ['ics-cancel', 'ics-import'].map(id => { const b = document.getElementById(id), r = b && b.getBoundingClientRect(); if (!r || !r.height) return id + ' missing';
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top >= 0 && r.bottom <= innerHeight + 0.5 && top && b.contains(top) ? 'ok' : `${id} ${Math.round(r.top)}–${Math.round(r.bottom)} of ${innerHeight}`; }));
+      ok(reach.every(x => x === 'ok'), `with a file imported and the tallest preview, Cancel and Import stay in the window, ready to tap, at its size for the sheet (${reach.join(', ')}; ${await F(page, ik, () => innerWidth + ' × ' + innerHeight)})`);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      const took = await K.sendFiles(page, ik, 'drop', [K.picFile('staff.ics', Buffer.from(SMALL), 'text/calendar')]);
+      await page.waitForTimeout(700);
+      ok(took && /3 dates/.test(await pv(page, ik)), 'dropping an .ics file on the window opens the sheet with its preview');
+      await frame(page, ik).locator('#sh-h').click();
+      await paste(page, ik, OTHER); await page.waitForTimeout(700);
+      ok(/2 dates/.test(await pv(page, ik)), `a calendar pasted while the sheet is open, the keyboard off its field, shows its preview (${await pv(page, ik)})`);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      const txt = await K.sendFiles(page, ik, 'drop', [K.picFile('calendar.txt', Buffer.from(OTHER), 'text/plain')]);
+      await page.waitForTimeout(700);
+      const txtPv = await pv(page, ik);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      await K.sendFiles(page, ik, 'drop', [K.picFile('notes.txt', Buffer.from('Bring a coat.'), 'text/plain')]);
+      await page.waitForTimeout(700);
+      ok(txt && /2 dates/.test(txtPv) && !(await frame(page, ik).locator('.sheet').count()), `a dropped text file that starts with BEGIN:VCALENDAR opens the sheet too, and other text files don’t (${txtPv})`);
+      const png = await K.drawPic(page, 40, 30);
+      await K.sendFiles(page, ik, 'drop', [K.picFile('a.png', png, 'image/png')]);
+      ok(await eventually(() => page.evaluate(() => Array.from(window.__board21.state.insts.keys()).some(k => k.startsWith('image:')))), 'dropping a picture still opens a Picture window');
+      await page.click(`.win[data-ikey="${ik}"] .win-label`); await page.keyboard.press('Escape');
+      await frame(page, ik).locator('#title').click();
+      await paste(page, ik, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+      ok(await eventually(() => page.evaluate(() => Array.from(window.__board21.state.insts.keys()).some(k => k.startsWith('youtube-player:')))) && !(await frame(page, ik).locator('.sheet').count()),
+        'a YouTube link pasted with the Calendar focused opens a Video Player, and the Calendar’s sheet stays closed');
+      await choose(page, ik, 'import');
+      await frame(page, ik).locator('.imp[data-id="file"] .imp-remove').click(); await page.waitForTimeout(400);
+      ok((await imports(page, ik)).length === 0, 'Remove removes it');
+      await ctx.close();
+    });
+    await part('a link, updated', async () => {
+      const { ctx, page } = await newBoard({ install: true });
+      const feed = await route(ctx, true);
+      const ik = await openCal(page);
+      await choose(page, ik, 'import');
+      await frame(page, ik).locator('#ics-text').fill('https://example.org/library.ics'); await page.clock.runFor(500); await page.waitForTimeout(300);
+      await frame(page, ik).locator('#ics-import').click(); await page.clock.runFor(800); await page.waitForTimeout(500);
+      if (await frame(page, ik).locator('#ics-import').count()) { await frame(page, ik).locator('#ics-import').click(); await page.clock.runFor(800); await page.waitForTimeout(500); }
+      let im = await imports(page, ik);
+      ok(im.length === 1 && im[0].src === 'link' && im[0].url === 'https://example.org/library.ics' && /^l[0-9a-f]{8}$/.test(im[0].id) && im[0].events.length === 2, `a link with Access-Control-Allow-Origin imports and is saved with its URL (${JSON.stringify(im.map(i => [i.id, i.url, i.events.length]))})`);
+      const n0 = await saves(page, ik);
+      // The clock runs to each read and stops there, so the read ends before its 20-second wait could.
+      await page.clock.runFor(91e3); await page.waitForTimeout(1500);
+      const h0 = feed.hits;
+      await page.clock.runFor(6 * 3600e3 + 1e3); await page.waitForTimeout(1500);
+      ok(feed.hits > h0 && await saves(page, ik) === n0, `6 hours later it is read again and, unchanged, writes nothing (${feed.hits - h0} reads)`);
+      const readNow = () => F(page, ik, () => window.__cal.readNow());
+      feed.body = ICS('Library', ev('2026-12-02', 'Library day'), ev('2026-12-16', 'Library day'), ev('2027-01-13', 'Library day'));
+      await readNow(); await page.waitForTimeout(300);
+      im = await imports(page, ik);
+      ok(await saves(page, ik) === n0 + 1 && im[0].events.length === 3, `changed, it writes once (${await saves(page, ik) - n0})`);
+      feed.status = 500;
+      await readNow(); await page.waitForTimeout(300);
+      ok(await saves(page, ik) === n0 + 1 && (await imports(page, ik))[0].events.length === 3, 'answering 500, it writes nothing and keeps its dates');
+      feed.status = 200; feed.body = ICS('Library');
+      await readNow(); await page.waitForTimeout(300);
+      ok(await saves(page, ik) === n0 + 1 && (await imports(page, ik))[0].events.length === 3, 'an empty calendar writes nothing and keeps its dates');
+      await ctx.close();
+    });
+    await part('a link its site doesn’t allow, kiosk, Google, a secret address, offline, and a 6th link', async () => {
+      for (const kiosk of [false, true]) {
+        const { ctx, page } = await newBoard({ kiosk });
+        await route(ctx, false);
+        const ik = await openCal(page);
+        await choose(page, ik, 'import');
+        const choose1 = await frame(page, ik).locator('#ics-choose').count();
+        await frame(page, ik).locator('#ics-text').fill('https://example.org/library.ics'); await page.waitForTimeout(400);
+        await frame(page, ik).locator('#ics-import').click(); await page.waitForTimeout(1500);
+        const m = await msg(page, ik), dl = await frame(page, ik).locator('#ics-download:visible').count();
+        if (!kiosk) ok(m === '21Board can’t read this link. Download the .ics file, then choose it here.' && dl === 1 && choose1 === 1, `a link without the header: the blocked line, with Download it (${m})`);
+        else ok(m === '21Board can’t read this link. Paste the file’s text instead.' && dl === 0 && choose1 === 0, `in kiosk mode: the kiosk line, no Download it, and no Choose file… (${m})`);
+        await ctx.close();
+      }
+      const GID = 'ccsd21.org_hmmvndirsrte943inu9gg2fua4@group.calendar.google.com', GICS = 'https://calendar.google.com/calendar/ical/' + encodeURIComponent(GID) + '/public/basic.ics';
+      const FAKE_KEY = 'AIza' + 'x'.repeat(35);
+      const google = async (ctx, keys) => {
+        const g = { hits: [] };
+        await ctx.route('**/keys.json', r => keys === 404 ? r.fulfill({ status: 404, body: 'Not found' }) : r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ googleCalendar: FAKE_KEY }) }));
+        await ctx.route('https://www.googleapis.com/calendar/v3/**', r => {
+          const u = r.request().url(); g.hits.push(u);
+          const body = u.includes('pageToken=p2') ? { items: [{ status: 'confirmed', summary: 'No School - Labor Day', start: { dateTime: '2026-09-07T08:00:00-05:00' }, end: { dateTime: '2026-09-07T15:30:00-05:00' } }] }
+            : { summary: 'CCSD21', nextPageToken: 'p2', items: [{ status: 'confirmed', summary: 'Winter Break', start: { date: '2026-12-21' }, end: { date: '2027-01-02' } }] };
+          return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
+        });
+        await ctx.route('https://calendar.google.com/**', r => r.abort('accessdenied'));
+        return g;
+      };
+      {
+        const { ctx, page } = await newBoard({ install: true });
+        const g = await google(ctx, 'key');
+        const ik = await openCal(page);
+        await choose(page, ik, 'import');
+        await frame(page, ik).locator('#ics-text').fill(GICS); await page.clock.runFor(500); await page.waitForTimeout(400);
+        await frame(page, ik).locator('#ics-import').click(); await page.clock.runFor(1500); await page.waitForTimeout(600);
+        if (await frame(page, ik).locator('#ics-import').count()) { await frame(page, ik).locator('#ics-import').click(); await page.clock.runFor(1500); await page.waitForTimeout(600); }
+        const im = await imports(page, ik);
+        ok(im.length === 1 && im[0].url === GICS && im[0].name === 'CCSD21' && im[0].events.length === 2 && g.hits.length >= 2, `CCSD21’s Google link imports through the API under its public address (${JSON.stringify(im.map(i => [i.url, i.name, i.events.length]))}; ${g.hits.length} requests)`);
+        await K.frame(page, ik).locator('#next').click(); await page.waitForTimeout(300);
+        ok(/Winter Break/.test(await F(page, ik, () => document.querySelector('[data-d="2026-12-22"]').getAttribute('aria-label'))), 'and its dates show');
+        await page.clock.runFor(91e3); await page.waitForTimeout(1500);
+        const h = g.hits.length;
+        await page.clock.runFor(6 * 3600e3 + 1e3); await page.waitForTimeout(1500);
+        ok(g.hits.length > h, `and it is read again 6 hours later (${g.hits.length - h} requests)`);
+        await ctx.close();
+      }
+      {
+        const { ctx, page } = await newBoard();
+        const g = await google(ctx, 404);
+        const ik = await openCal(page);
+        await choose(page, ik, 'import');
+        await frame(page, ik).locator('#ics-text').fill(GICS); await page.waitForTimeout(400);
+        await frame(page, ik).locator('#ics-import').click(); await page.waitForTimeout(1500);
+        ok(await msg(page, ik) === '21Board can’t read this link. Download the .ics file, then choose it here.' && g.hits.length === 0, `with keys.json missing, the blocked line, and nothing asked of Google (${await msg(page, ik)}; ${g.hits.length})`);
+        await frame(page, ik).locator('#ics-text').fill('https://calendar.google.com/calendar/ical/' + encodeURIComponent(GID) + '/private-0123456789abcdef0123456789abcdef/basic.ics'); await page.waitForTimeout(600);
+        if (await frame(page, ik).locator('#ics-import').isEnabled()) await frame(page, ik).locator('#ics-import').click();
+        await page.waitForTimeout(600);
+        ok(await msg(page, ik) === 'That’s a private link. Download the .ics file, then choose it here.' && (await imports(page, ik)).length === 0, `a secret address: the private line, and nothing saved (${await msg(page, ik)})`);
+        // A slow link, and a calendar pasted over it while it loads: only the pasted one counts.
+        await ctx.route('https://example.org/slow.ics', async r => { await new Promise(res => setTimeout(res, 2000)); await r.fulfill({ status: 200, contentType: 'text/calendar', headers: { 'Access-Control-Allow-Origin': '*' }, body: ICS('Slow', ev('2026-12-01', 'Slow day'), ev('2026-12-08', 'Slow day'), ev('2026-12-15', 'Slow day')) }).catch(() => {}); });
+        await frame(page, ik).locator('#ics-text').fill('https://example.org/slow.ics'); await page.waitForTimeout(400);
+        await frame(page, ik).locator('#ics-import').click(); await page.waitForTimeout(300);
+        await frame(page, ik).locator('#ics-text').evaluate((t, v) => { t.value = v; t.dispatchEvent(new Event('input', { bubbles: true })); }, OTHER);
+        await page.waitForTimeout(2600);
+        const late = await pv(page, ik);
+        if (await frame(page, ik).locator('#ics-import').isEnabled()) await frame(page, ik).locator('#ics-import').click();
+        await page.waitForTimeout(400);
+        const got = (await imports(page, ik)).map(i => [i.id, i.name, i.events.map(e => e.label).join('/')].join(' '));
+        ok(/2 dates/.test(late) && !/Slow/.test(late) && got.join() === 'file Library Library day/Library day', `a slow link’s late answer leaves a calendar pasted while it loaded alone, and Import saves only that (${late}; ${got.join(' | ')})`);
+        await choose(page, ik, 'import');
+        await ctx.setOffline(true);
+        await frame(page, ik).locator('#ics-text').fill('https://example.org/x.ics'); await page.waitForTimeout(400);
+        await frame(page, ik).locator('#ics-import').click(); await page.waitForTimeout(800);
+        ok(await msg(page, ik) === 'You’re offline. Try again later.', `offline: “${await msg(page, ik)}”`);
+        await ctx.setOffline(false);
+        await page.keyboard.press('Escape');
+        const five = Array.from({ length: 5 }, (_, i) => ({ id: 'l0000000' + i, src: 'link', url: `https://example.org/${i}.ics`, name: 'Link ' + i, events: [] }));
+        await put(page, ik, 'data', { v: 1, marks: [], imports: five });
+        await choose(page, ik, 'import');
+        await frame(page, ik).locator('#ics-text').fill('https://example.org/six.ics'); await page.waitForTimeout(400);
+        if (await frame(page, ik).locator('#ics-import').isEnabled()) await frame(page, ik).locator('#ics-import').click();
+        await page.waitForTimeout(600);
+        ok(await msg(page, ik) === '5 links is the most. Remove one first.', `a 6th link: “${await msg(page, ik)}”`);
+        await ctx.close();
+      }
+    });
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+
+  ['Calendar: older releases and upgrades', async (browser) => {
+    const K = calKit(browser), { errors, F, newBoard, openCal, conf, data, put } = K;
+    const OLD = path.join(TESTS_DIR, 'fixtures', 'calendar-2026.11.29-4');
+    const CONTENT = { v: 1, marks: [{ id: 'zoo1', d: '2026-12-04', kind: 'trip', label: 'Zoo trip' }], imports: [{ id: 'file', src: 'file', name: 'Staff', events: [{ d: '2026-12-03', label: 'Book fair' }] }] };
+    const CONFIG = { v: 2, view: 'week', weekdays: true, ccsd: true, countTo: { ccsd: 'winterBreak', d: '2026-12-21' }, countAll: false, dayOfSchool: true, dim: true, firstDay: null, lastDay: null };
+    // The Calendar of 2026.11.29-4 opens a window this release wrote. (No service worker: the offline copy would answer
+    // with this release's page.)
+    {
+      const { ctx, page } = await newBoard({ serviceWorkers: 'block' });
+      await ctx.route('**/widgets/calendar/index.html', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(OLD, 'index.html')) }));
+      await ctx.route('**/widgets/calendar/words.js', r => r.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(OLD, 'words.js')) }));
+      const ik = await openCal(page);
+      await put(page, ik, 'data', CONTENT); await put(page, ik, 'config', CONFIG);
+      await page.reload(); await K.boardUp(page); await K.connected(page, ik); await page.waitForTimeout(600);
+      const old = await F(page, ik, () => ({ first: document.querySelector('.dow').title, title: document.getElementById('title').textContent }));
+      ok(old.first === 'Sunday' && old.title === 'November 2026' && JSON.stringify(await data(page, ik)) === JSON.stringify(CONTENT) && JSON.stringify(await conf(page, ik)) === JSON.stringify(CONFIG),
+        `the 2026.11.29-4 Calendar shows the month, Sunday first, and leaves this release’s records as they are (${JSON.stringify(old)})`);
+      await ctx.close();
+    }
+    // A window saved by it with { weekStart: 1 }, opened by this release.
+    {
+      const { ctx, page } = await newBoard();
+      const ik = await openCal(page);
+      await page.evaluate(async ik => { const B = window.__board21; await B.writer.put(`conf:${B.state.boardId}:${ik}`, 'conf', { weekStart: 1 }); }, ik);
+      await page.reload(); await K.boardUp(page); await K.connected(page, ik); await page.waitForTimeout(600);
+      const now = await F(page, ik, () => ({ first: document.querySelector('.dow').title, view: document.body.dataset.view }));
+      const m = await K.menuOf(page, ik);
+      ok(now.first === 'Sunday' && now.view === 'month' && /✓ CCSD21 dates/.test(m) && /✓ Dim previous days/.test(m) && JSON.stringify(await conf(page, ik)) === '{"weekStart":1}' && await data(page, ik) === null,
+        `{ weekStart: 1 } from an older release opens Sunday first on the defaults, and nothing is written until a setting changes (${JSON.stringify(now)}; ${JSON.stringify(await conf(page, ik))})`);
+      await ctx.close();
+    }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
 
   // Clock in the corner

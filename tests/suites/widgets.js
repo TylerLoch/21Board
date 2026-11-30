@@ -45,6 +45,7 @@ module.exports = T => {
     // A file made on purpose (imported from "a colleague", or put in a shared folder): what it says the widgets
     // saved is never turned into markup, and no script in it runs.
     const evil = '"><img src=x onerror="top.document.title=\'PWNED\'"><svg onload="top.document.title=\'PWNED\'">';
+    const today = (t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`)(new Date());   // (the test's own day: the Calendar's marks show on it)
     const win = (widgetId, i, data, config, instance = 1) => ({ widgetId, instance, open: true, z: i + 1, rect: { x: 20 + (i % 4) * 290, y: 20 + Math.floor(i / 4) * 330, w: 280, h: 300 }, data, config });
     const crafted = { format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Math games' }, instances: [
       win('dice', 0, { values: [evil, 3] }, null),
@@ -53,7 +54,8 @@ module.exports = T => {
       win('notes', 2, { text: evil }, { theme: evil, color: evil, chalk: evil, px: evil, fit: evil }),
       win('timer', 3, { duration: evil, remaining: evil, endsAt: evil }, { sound: evil }),
       win('clock', 4, null, { style: 'digital', hour24: evil, seconds: evil, date: evil }),
-      win('calendar', 5, null, { weekStart: evil }),
+      win('calendar', 5, { v: 1, marks: [{ id: evil, d: today, kind: 'trip', label: evil }, { d: evil, kind: evil }], imports: [{ id: 'file', src: 'file', name: evil, events: [{ d: today, label: evil }] },
+        { id: 'l00000000', src: 'link', url: 'javascript:top.document.title=1', name: evil, events: [] }] }, { v: 2, view: evil, countTo: { day: evil }, weekStart: evil }),
       win('traffic-light', 6, { active: evil }, null)
     ] };
     fs.writeFileSync(OUT + 'crafted.21board', JSON.stringify(crafted));
@@ -73,11 +75,15 @@ module.exports = T => {
       inFrame('notes', () => document.getElementById('view').textContent),
       inFrame('timer', () => document.getElementById('display').textContent),
       inFrame('clock', () => document.getElementById('time').textContent),
-      inFrame('calendar', () => document.querySelectorAll('.dow')[0].textContent),
+      inFrame('calendar', () => document.querySelectorAll('.dow')[0].title),   // (its long name: a narrow column shows "S")
       inFrame('traffic-light', () => document.querySelectorAll('.lamp.on').length)
     ]);
     ok(shown[0] === evil + ' | 0 | 1 of 2 left' && shown[1] === evil, 'Name Picker and Notes show such text as plain text (a name is whatever was typed)');
     ok(shown[2] === '05:00' && /^\d\d?:\d\d[AP]M$/.test(shown[3]) && /^Sun/.test(shown[4]) && shown[5] === 0, `Timer, Clock, Calendar and Traffic Light fall back to their usual settings (${shown.slice(2).join(', ')})`);
+    const calNow = await inFrame('calendar', () => ({ label: (document.querySelector('.day.today') || {}).getAttribute ? document.querySelector('.day.today').getAttribute('aria-label') : '', view: document.body.dataset.view,
+      links: Array.from(document.querySelectorAll('a, [href]')).length, download: !!document.getElementById('ics-download') && !document.getElementById('ics-download').hidden }));
+    ok(calNow.label.includes(evil.slice(0, 40)) && calNow.view === 'month' && !calNow.download && calNow.links === 0,   // (a mark's name keeps 40 characters)
+      `the Calendar shows the crafted mark’s and import’s words as plain text on today, on the Month with its usual settings, and drops the javascript: link (${calNow.view}; ${calNow.label.slice(0, 60)}…)`);
 
     // Six dice in a tall, thin window: in English, Roll and the total share a row. In Русский the window speaks its
     // table's words, and the button and the total stay inside the footer, apart.

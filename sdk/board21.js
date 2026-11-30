@@ -33,7 +33,7 @@
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
 
-  var SDK_VERSION = '1.10.0';
+  var SDK_VERSION = '1.11.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -573,7 +573,7 @@
     context = {
       standalone: true, sdkVersion: SDK_VERSION, boardVersion: null,
       widgetId: standaloneId(), widgetName: String(man.name || document.title || 'Widget'), widgetVersion: String(man.version || ''), instance: 1,
-      data: s.data === undefined ? null : s.data, config: s.config === undefined ? null : s.config, pin: null,
+      data: s.data === undefined ? null : s.data, config: s.config === undefined ? null : s.config, pin: null, locked: false,
       theme: theme, palette: paletteOf(theme), window: windowInfo(),
       locale: navigator.language || 'en-US', language: language, uiLanguage: 'en', uiLocale: 'en-US', devMode: true, host: 'standalone', timers: []
     };
@@ -592,11 +592,11 @@
     renderStandaloneMenu();
   }
 
-  // A menu item (or a swatch or choice inside a row) by id.
+  // A menu item (or a swatch or choice inside a row, or an item in a submenu) by id.
   function findMenuItem(id) {
     for (var k = 0; k < menuItems.length; k++) {
-      var i = menuItems[k], row = i.swatches || i.choices;
-      if (row) { for (var j = 0; j < row.length; j++) if (row[j].id === id) return row[j]; }
+      var i = menuItems[k], row = i.swatches || i.choices || (Array.isArray(i.sub) ? i.sub : null);
+      if (row) { for (var j = 0; j < row.length; j++) if (row[j] && !row[j].heading && !row[j].separator && row[j].id === id) return row[j]; }
       else if (!i.heading && !i.separator && i.id === id) return i;
     }
     return null;
@@ -623,11 +623,18 @@
     var opt = function (id, label, checked) {
       return '<option value="' + String(id).replace(/"/g, '&quot;') + '">' + (checked ? '\u2713 ' : '') + String(label).replace(/</g, '&lt;') + '</option>';
     };
-    // As in the board: at most 24 items, 12 swatches or choices per row, and 3 characters of a choice's label.
+    // As in the board: at most 24 items, 12 swatches or choices per row, 3 characters of a choice's label, and 16 items in a
+    // submenu ("Count down to: Winter break"), one level deep.
+    var line = '<option disabled>\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500</option>';
     standaloneMenuBtn.innerHTML = '<option value="">Menu \u25be</option>' + menuItems.slice(0, 24).map(function (i) {
-      if (i.separator) return '<option disabled>\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500</option>';
+      if (i.separator) return line;
       if (i.heading) return '<option disabled>\u2014 ' + String(i.label).replace(/</g, '&lt;') + ' \u2014</option>';
       if (i.swatches) return i.swatches.slice(0, 12).map(function (s) { return opt(s.id, i.label + ': ' + s.label, s.checked); }).join('');
+      if (Array.isArray(i.sub)) return i.sub.slice(0, 16).filter(function (x) { return !x.sub; }).map(function (x) {
+        if (x.separator) return line;
+        var label = String(i.label) + ': ' + String(x.label);
+        return x.heading || x.disabled ? '<option disabled>' + label.replace(/</g, '&lt;') + '</option>' : opt(x.id, label, x.checked);
+      }).join('');
       if (i.choices) return i.choices.slice(0, 12).map(function (c) { return opt(c.id, i.label + ': ' + (c.label.match(CHAR) || []).slice(0, 3).join(''), c.checked); }).join('');
       return i.disabled ? '<option disabled>' + String(i.label).replace(/</g, '&lt;') + '</option>' : opt(i.id, i.label, i.checked);
     }).join('');
@@ -662,6 +669,11 @@
       case 'config':
         if (context) context.config = m.config;
         emit('config', clone(m.config), { reason: m.reason || 'remote' });
+        break;
+      // The board was locked or unlocked (Lock in the Widget Picker): context.locked, and the lock event.
+      case 'lock':
+        if (context) context.locked = !!m.locked;
+        emit('lock', !!m.locked);
         break;
       // The window was pinned, unpinned, or shows another pin: context.pin is its pin's wid, or null. (No event.)
       case 'pin':
@@ -904,7 +916,7 @@
     /** 'light' or 'dark'. */
     get theme() { return context ? context.theme : 'light'; },
 
-    /** Subscribe: 'data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'file' (the Picture widget's), 'timers' (the Traffic Light's and the Clock's). Returns an unsubscribe function. */
+    /** Subscribe: 'data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Picture widget's), 'timers' (the Traffic Light's and the Clock's). Returns an unsubscribe function. */
     on: function (event, fn) {
       (listeners[event] = listeners[event] || []).push(fn);
       if (event === 'file' && heldFiles.length) {
@@ -957,8 +969,11 @@
       /** items: [{ id, label, icon?: '<svg…>', checked?: bool, disabled?: bool, separator?: bool }
        *          | { heading: true, label }                                           (a small section label)
        *          | { label, swatches: [{ id, label, color: '#hex', background?: '#hex', checked?: bool }] }  (a row of colors)
-       *          | { label, choices: [{ id, label, checked?: bool }] }]  (a row of short choices, such as numbers: up to 12,
-       *            each label up to 3 characters) */
+       *          | { label, choices: [{ id, label, checked?: bool }] }  (a row of short choices, such as numbers: up to 12,
+       *            each label up to 3 characters)
+       *          | { id, label, value?, sub: [plain items, { separator: true }, { heading: true, label }] }]  (a row that opens a
+       *            submenu beside the menu: up to 16 items, one level deep)
+       *        Any plain item can have value: short muted text at its right, such as "Off". */
       set: function (items) {
         menuItems = (items || []).map(function (i) {
           i = i || {};
@@ -970,7 +985,20 @@
             c = c || {};
             return { id: String(c.id || ''), label: String(c.label == null ? '' : c.label), checked: !!c.checked };
           }) };
-          return { id: String(i.id || ''), label: String(i.label || ''), icon: i.icon || '', checked: i.checked == null ? undefined : !!i.checked, disabled: !!i.disabled, separator: !!i.separator };
+          var item = { id: String(i.id || ''), label: String(i.label || ''), icon: i.icon || '', checked: i.checked == null ? undefined : !!i.checked, disabled: !!i.disabled, separator: !!i.separator };
+          if (i.value != null && i.value !== '') item.value = String(i.value);
+          // A submenu's items as they are (the board cuts to 16 and leaves out a nested one, swatches, and choices, marked as
+          // sub; the dev window's Checks name them).
+          if (Array.isArray(i.sub)) item.sub = i.sub.map(function (x) {
+            x = x || {};
+            if (x.separator) return { separator: true };
+            if (x.heading) return { heading: true, label: String(x.label || '') };
+            var o = { id: String(x.id || ''), label: String(x.label || ''), checked: x.checked == null ? undefined : !!x.checked, disabled: !!x.disabled };
+            if (x.value != null && x.value !== '') o.value = String(x.value);
+            if (x.sub || Array.isArray(x.swatches) || Array.isArray(x.choices)) o.sub = true;
+            return o;
+          });
+          return item;
         });
         return readyPromise.then(function () { post('menu', { items: menuItems }); renderStandaloneMenu(); });
       },

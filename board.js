@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.11.30-4';
-  const BOARD_BUILD = '8a8abe95';
+  const BOARD_VERSION = '2026.11.30-5';
+  const BOARD_BUILD = '2892eb17';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -2312,7 +2312,8 @@
             language: this.frameLang, uiLanguage: 'en', uiLocale: 'en-US',
             locale: this.widget.languages.length > 1 ? LANG_LOCALES[this.frameLang] : navigator.language || 'en-US', devMode: !!S.settings.devMode || !!LAB,
             host: LAB ? 'dev' : 'board',  // 'dev': the widget dev window (the SDK then reports errors to it)
-            kiosk: KIOSK                  // ChromeOS kiosk: links can't open new windows, no file access by default
+            kiosk: KIOSK,                 // ChromeOS kiosk: links can't open new windows, no file access by default
+            locked: !!Lock.mode()         // the board is locked (section 12b): a widget can hold back its own editing
           };
           if (Timers.follows(this)) context.timers = Timers.forInit(this);   // (the Traffic Light and the Clock only)
           this.post('init', { context });
@@ -2352,8 +2353,24 @@
               });
             }
             // (No icon from an uploaded file: markup in the board's own menu would be outside its seal.)
-            return Object.assign(item, { icon: this.widget.sealed ? '' : safeSVG(i.icon), checked: typeof i.checked === 'boolean' ? i.checked : undefined, disabled: !!i.disabled, separator: !!i.separator });
-          });
+            Object.assign(item, { icon: this.widget.sealed ? '' : safeSVG(i.icon), checked: typeof i.checked === 'boolean' ? i.checked : undefined, disabled: !!i.disabled, separator: !!i.separator });
+            if (i.value != null && String(i.value) !== '') item.value = String(i.value).slice(0, 40);   // short muted text at the row's right
+            // A submenu row (Menu.renderSub): its id keeps the flyout open on it. Plain rows, lines, and headings, 16 at most,
+            // one level deep, no icons. With no id, the row is left out.
+            if (Array.isArray(i.sub) && !item.separator) {
+              if (!item.id) return null;
+              item.sub = i.sub.slice(0, 16).map(x => {
+                x = x || {};
+                if (x.separator) return { separator: true };
+                if (x.heading) return { heading: true, label: String(x.label || '').slice(0, 80) };
+                if (x.sub || x.swatches || x.choices) return null;
+                const o = { id: String(x.id || '').slice(0, 64), label: String(x.label || '').slice(0, 80), checked: typeof x.checked === 'boolean' ? x.checked : undefined, disabled: !!x.disabled };
+                if (x.value != null && String(x.value) !== '') o.value = String(x.value).slice(0, 40);
+                return o;
+              }).filter(Boolean);
+            }
+            return item;
+          }).filter(Boolean);
           if (Menu.win === this) { Menu.render(); Menu.position(); }   // (placed again: its size, and in two columns where each column starts, may change)
           break;
         case 'toast': toast(String(m.text || '').slice(0, 200)); break;
@@ -4046,10 +4063,10 @@
   // =====================================================================
   const Menu = {
     el: null,
-    subEl: null,   // the Language flyout beside the menu (#menu-sub: a sibling, as .menu clips and its blur traps what's inside)
+    subEl: null,   // the flyout beside the menu (#menu-sub: a sibling, as .menu clips and its blur traps what's inside)
     win: null,
     confirming: false,
-    sub: null,     // 'lang' while the flyout is open
+    sub: null,     // the open flyout: 'lang' (Language), 'w:' + a widget row's id (its submenu), or null
 
     init() {
       this.el = $('#menu');
@@ -4063,18 +4080,18 @@
         const b = e.target.closest('[data-act]');
         if (!b || b.disabled) return;
         const w = this.win, act = b.dataset.act, keys = e.detail === 0;   // (0: Enter or Space, not a tap)
-        this.act(act, b.dataset.id);
+        this.act(act, act === 'sub' ? b.dataset.sub : b.dataset.id);
         if (!keys || !w) return;
-        // Language from the keyboard: the keyboard goes into the flyout, at the window's language (closed again, it stays
-        // on the row).
-        if (act === 'lang') { if (this.sub) this.subFocus(); return; }
+        // A submenu row (Language, or a widget's) from the keyboard: the keyboard goes into the flyout, at its checked item
+        // (closed again, it stays on the row).
+        if (act === 'lang' || act === 'sub') { if (this.sub) this.subFocus(); return; }
         // Chosen from the keyboard: the keyboard goes on from the menu's first item if it stays open (Reset asks first),
         // or from the window's name, as after Escape (Go back… opens a sheet that takes it).
         if (this.win === w) { if (!this.el.contains(document.activeElement) && !this.subEl.contains(document.activeElement)) { const f = $('button:not(:disabled)', this.el); if (f) f.focus(); } }
         else if (S.wins.get(w.ikey) === w && act !== 'history') w.labelEl.focus();
       });
-      // The arrow keys (and Home, End) go from item to item, as in any menu. Tab goes on working too. ArrowRight on
-      // Language opens its flyout.
+      // The arrow keys (and Home, End) go from item to item, as in any menu. Tab goes on working too. ArrowRight on a
+      // submenu row (Language, or a widget's) opens its flyout.
       const arrows = (e, el) => {
         if (!/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) return false;
         const all = $$('button:not(:disabled)', el);
@@ -4085,20 +4102,23 @@
         return true;
       };
       this.el.addEventListener('keydown', e => {
-        if (e.key === 'ArrowRight' && document.activeElement && document.activeElement.dataset.act === 'lang' && this.el.contains(document.activeElement)) {
+        const a = document.activeElement;
+        if (e.key === 'ArrowRight' && a && this.el.contains(a) && a.getAttribute('aria-haspopup') === 'menu' && !a.disabled) {
           e.preventDefault();
-          if (!this.sub) this.act('lang');
+          const want = a.dataset.act === 'lang' ? 'lang' : 'w:' + a.dataset.sub;
+          if (this.sub !== want) this.act(a.dataset.act, a.dataset.sub);
           this.subFocus();
           return;
         }
         arrows(e, this.el);
       });
-      // The flyout: a choice, then the keyboard goes on from the window's name. ArrowLeft goes back to the row.
+      // The flyout: a choice, then the keyboard goes on from the window's name. A greyed item (aria-disabled, so the arrow
+      // keys still reach it) does nothing. ArrowLeft goes back to the row.
       this.subEl.addEventListener('click', e => {
-        const b = e.target.closest('[data-act="lang-set"]');
-        if (!b) return;
+        const b = e.target.closest('[data-act="lang-set"], [data-act="widget"]');
+        if (!b || b.getAttribute('aria-disabled') === 'true') return;
         const w = this.win, keys = e.detail === 0;
-        this.act('lang-set', b.dataset.id);
+        this.act(b.dataset.act, b.dataset.id);
         if (keys && w && S.wins.get(w.ikey) === w) w.labelEl.focus();
       });
       this.subEl.addEventListener('keydown', e => {
@@ -4130,17 +4150,25 @@
       this.el.classList.remove('open');
       this.subEl.classList.remove('open');
     },
-    // The flyout closed, the menu left open (Escape, ArrowLeft, or a second tap on Language). focus: the keyboard goes
-    // back to the row.
+    // The open flyout's row: Language's, or the widget row with that id (matched by dataset, never a selector made from
+    // the id). null when it isn't in the menu.
+    subRow() {
+      if (this.sub === 'lang') return $('[data-act="lang"]', this.el);
+      if (!this.sub || !this.sub.startsWith('w:')) return null;
+      const id = this.sub.slice(2);
+      return $$('[data-act="sub"]', this.el).find(b => b.dataset.sub === id) || null;
+    },
+    // The flyout closed, the menu left open (Escape, ArrowLeft, or a second tap on its row). focus: the keyboard goes back
+    // to the row.
     closeSub(focus) {
       if (!this.sub) return;
+      const row = this.subRow();
       this.sub = null;
       this.subEl.classList.remove('open');
-      const row = $('[data-act="lang"]', this.el);
       if (row) { row.setAttribute('aria-expanded', 'false'); if (focus) row.focus(); }
     },
-    // The keyboard into the flyout, at the window's language.
-    subFocus() { const b = $('[aria-checked="true"]', this.subEl) || $('button', this.subEl); if (b) b.focus(); },
+    // The keyboard into the flyout, at its checked item (the window's language), else its first.
+    subFocus() { const b = $('[aria-checked="true"]:not([aria-disabled="true"])', this.subEl) || $('button', this.subEl); if (b) b.focus(); },
 
     render() {
       const w = this.win;
@@ -4183,9 +4211,15 @@
             `<button class="menu-choice" role="menuitemradio" aria-checked="${c.checked}" aria-label="${esc(c.label)}" data-act="widget" data-id="${esc(c.id)}">${esc(c.label)}</button>`).join('') + '</div>';
           continue;
         }
-        const check = i.checked === true ? svg('check', 'check') : '';
+        const check = i.checked === true ? svg('check', 'check') : '', value = i.value ? `<span class="value">${esc(i.value)}</span>` : '';
+        // A submenu row: a chevron, and a tap opens its flyout (renderSub), as Language's does. An empty one is greyed.
+        if (i.sub) {
+          html += `<button class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="${this.sub === 'w:' + i.id}" aria-controls="menu-sub" data-act="sub" data-sub="${esc(i.id)}" ${i.sub.length ? '' : 'disabled'}>` +
+            `<span class="icon-slot">${i.icon || ''}</span><span class="label">${esc(i.label)}</span>${value}${svg('chevRight', 'more')}</button>`;
+          continue;
+        }
         html += `<button class="menu-item" role="${i.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}" ${i.checked !== undefined ? `aria-checked="${i.checked}"` : ''} data-act="widget" data-id="${esc(i.id)}" ${i.disabled ? 'disabled' : ''}>` +
-          `<span class="icon-slot">${i.icon || ''}</span><span class="label">${esc(i.label)}</span>${check}</button>`;
+          `<span class="icon-slot">${i.icon || ''}</span><span class="label">${esc(i.label)}</span>${value}${check}</button>`;
       }
       endGroup();
       if (html) html += '<div class="menu-sep"></div>';
@@ -4217,19 +4251,39 @@
       html += locked ? (w.widget.external ? '<div class="menu-sep"></div>' : '') + Lock.menuNote() : item('close', svg('close'), 'Close');
       show(html);
       if (this.el.classList.contains('open')) this.fitChoices();
-      // The flyout, while open and its row is there (not locked): its choices drawn again, the one with the keyboard
-      // keeping it. Else it goes.
-      if (this.sub === 'lang' && $('[data-act="lang"]', this.el)) this.renderSub();
+      // The flyout, while open and its row is still there (Language: not locked; a widget's: the same id, still with a
+      // submenu, even with rows added or removed above it): drawn again, the item with the keyboard keeping it. Else it goes.
+      const row = this.subRow();
+      if (this.sub && row && !row.disabled) this.renderSub();
       else { this.sub = null; this.subEl.classList.remove('open'); }
     },
-    // The flyout's choices: the languages the widget has, each in its own words, the window's checked.
+    // The flyout's items. Language's: the languages the widget has, each in its own words, the window's checked. A widget
+    // row's: its submenu, drawn as the top level draws items (a greyed one is aria-disabled, so the arrow keys reach it and
+    // a screen reader says it's dimmed). Named by its row.
     renderSub() {
-      const w = this.win, cur = w.pseudo ? 'en' : winLang(w);
+      const w = this.win;
       const had = this.subEl.contains(document.activeElement) ? document.activeElement.dataset.id : null;
-      this.subEl.innerHTML = w.widget.languages.map(c => `<button class="menu-item" role="menuitemradio" aria-checked="${c === cur}" lang="${c}" data-act="lang-set" data-id="${c}">` +
-        `<span class="label">${LANG_NAMES[c]}</span>${c === cur ? svg('check', 'check') : ''}</button>`).join('');
+      if (this.sub === 'lang') {
+        const cur = w.pseudo ? 'en' : winLang(w);
+        this.subEl.innerHTML = w.widget.languages.map(c => `<button class="menu-item" role="menuitemradio" aria-checked="${c === cur}" lang="${c}" data-act="lang-set" data-id="${c}">` +
+          `<span class="label">${LANG_NAMES[c]}</span>${c === cur ? svg('check', 'check') : ''}</button>`).join('');
+        this.subEl.setAttribute('aria-label', 'Language');
+      } else {
+        const it = w.menuItems.find(i => i.sub && 'w:' + i.id === this.sub);
+        let html = '', group = false;
+        const endGroup = () => { if (group) html += '</div>'; group = false; };
+        for (const x of it.sub) {
+          if (x.separator) { endGroup(); html += '<div class="menu-sep" role="separator"></div>'; continue; }
+          if (x.heading) { endGroup(); html += `<div class="menu-group" role="group" aria-label="${esc(x.label)}"><div class="menu-heading" aria-hidden="true">${esc(x.label)}</div>`; group = true; continue; }
+          html += `<button class="menu-item" role="${x.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}" ${x.checked !== undefined ? `aria-checked="${x.checked}"` : ''} data-act="widget" data-id="${esc(x.id)}" ${x.disabled ? 'aria-disabled="true"' : ''}>` +
+            `<span class="label">${esc(x.label)}</span>${x.value ? `<span class="value">${esc(x.value)}</span>` : ''}${x.checked === true ? svg('check', 'check') : ''}</button>`;
+        }
+        endGroup();
+        this.subEl.innerHTML = html;
+        this.subEl.setAttribute('aria-label', it.label);
+      }
       this.subEl.classList.add('open');
-      const b = had && $(`[data-id="${had}"]`, this.subEl);
+      const b = had && $$('button', this.subEl).find(b => b.dataset.id === had);
       if (b) b.focus();
     },
 
@@ -4315,7 +4369,7 @@
     // (with no room on either side, over the menu's far side). Beside the whole menu, so a menu in two columns works.
     // Measured from layout sizes, as the menu is: its scale-in animation doesn't move it.
     positionSub() {
-      const f = this.subEl, row = $('[data-act="lang"]', this.el);
+      const f = this.subEl, row = this.subRow();
       if (!this.sub || !row) return;
       for (const c of ['compact', 'tight']) f.classList.toggle(c, this.el.classList.contains(c));
       const ui = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
@@ -4335,7 +4389,9 @@
       if (!w) return;
       if (Lock.on() && /^(maximize|restore|reset|reset-yes|history|close|delete-copy|lang|lang-set|pin|pin-rename|unpin)$/.test(act)) { this.close(); return; }   // (locked meanwhile)
       switch (act) {
-        case 'lang': this.sub = this.sub ? null : 'lang'; this.render(); this.position(); break;
+        // Opening a flyout closes any other. (A widget's submenu row stays under Lock, as its other rows do.)
+        case 'lang': this.sub = this.sub === 'lang' ? null : 'lang'; this.render(); this.position(); break;
+        case 'sub': this.sub = this.sub === 'w:' + id ? null : 'w:' + id; this.render(); this.position(); break;
         case 'lang-set': {
           // Saved with the window (English: no field), which starts again in it. Its own language again: nothing to do,
           // unless the window is in the pseudo language, which a choice ends.
@@ -5317,6 +5373,7 @@
     Lock.place();
     if (mode === Lock.was) return;
     Lock.was = mode;
+    for (const w of S.wins.values()) if (w.connected) w.post('lock', { locked: !!mode });   // (Board21.context.locked, the lock event)
     const h = Lock.hold;
     if (!mode && h && h.state === 'holding') { h.state = 'off'; Lock.stop(h); }   // (unlocked meanwhile: that press is nothing now)
     if (!mode && LockNotice.open) LockNotice.close('unlocked');   // (held, in another tab, or "Unlock and open")
@@ -9658,6 +9715,17 @@
     // has the window's config c and the version's time at.)
     lines: {
       'name-picker': d => listOf(d.names).map(strOf).filter(Boolean).join(', '),
+      // The marks' names in date order, each once: what the teacher typed, or the kind's own word. These five words mirror
+      // kind.* in widgets/calendar/words.js. With no marks, how many imported dates ("12 imported dates").
+      calendar: d => {
+        const KIND = { trip: 'Field trip', test: 'Test', birthday: 'Birthday', noschool: 'No school', event: 'Event' };
+        const marks = listOf(d.marks).filter(m => m && Object.prototype.hasOwnProperty.call(KIND, m.kind) && typeof m.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.d));
+        const names = [];
+        for (const m of marks.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))) { const n = strOf(m.label) || KIND[m.kind]; if (!names.includes(n)) names.push(n); }
+        if (names.length) return names.join(', ');
+        const n = listOf(d.imports).reduce((k, i) => k + listOf(i && i.events).length, 0);
+        return n ? `${n.toLocaleString('en-US')} imported ${n === 1 ? 'date' : 'dates'}` : '';
+      },
       calculator: d => calcLine(listOf(listOf(d.expr).length ? d.expr : (listOf(d.history)[0] || {}).expr)),
       'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? `First ${f}, then ${t}` : f ? `First ${f}` : t ? `Then ${t}` : ''; },
       'first-then-board-old': d => BoardHistory.lines['first-then-board'](d),   // TEMPORARY: first-then-board-old
@@ -13894,7 +13962,7 @@
       if (SetupUI.on && !dialogResolve) { if (e.key === 'Tab') SetupUI.tab(e); else if (e.key === 'Escape' && !e.repeat) SetupUI.escape(); return; }
       if (e.key !== 'Escape') return;
       if (dialogResolve) dialogResolve(null);
-      else if (Menu.win && Menu.sub) Menu.closeSub(true);   // (the Language flyout first, then the menu)
+      else if (Menu.win && Menu.sub) Menu.closeSub(true);   // (a flyout first, Language's or a widget's, then the menu)
       else if (Menu.win) { const w = Menu.win; Menu.close(); w.labelEl.focus(); }
       else if (Pages.open) { Pages.closeMenu(); const ind = $('[data-ctl="pages"]', Picker.el); if (ind) ind.focus(); }
       else if (LockNotice.open) LockNotice.close('escape');   // (the board stays locked)

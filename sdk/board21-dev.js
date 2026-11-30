@@ -239,6 +239,10 @@
           });
         }
         if (it.icon && !/^\s*<svg/i.test(it.icon)) add('info', 'A menu icon isn’t an <svg>', 'The board drops icons that aren’t inline SVG.', 'Use an inline <svg> string for menu icons, or none.');
+        if (Array.isArray(it.sub)) {
+          if (it.sub.length > 16) add('warn', 'A submenu has ' + it.sub.length + ' items', 'The board shows the first 16.', 'Keep each submenu to 16 items or fewer.');
+          if (it.sub.some(function (x) { return x && x.sub; })) add('warn', 'A submenu holds something the board leaves out', 'Submenus show plain rows, lines, and headings.', 'Keep submenus one level deep, with plain rows.');
+        }
       });
     }
     if (!out.length) add('ok', 'No problems found', 'These checks catch common problems. Also try resizing the window and changing the theme.', '');

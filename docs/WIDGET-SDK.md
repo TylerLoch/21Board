@@ -68,7 +68,9 @@ The template also has a words table, so its window comes in four languages. See 
 ## Rules for widgets
 
 1. **No Internet.** No CDNs, web fonts, analytics, or APIs. Keep everything in your folder, so the widget works
-   offline and student work stays on the device. The Video Player and Weather are the only exceptions.
+   offline and student work stays on the device. The Video Player, Weather, and the Calendar's links are the only
+   exceptions. The Calendar reads Google Calendar links through Google's Calendar API with the key in `keys.json`, which
+   is never part of a release.
 2. **No direct storage.** Don't use IndexedDB, `localStorage`, cookies, or `sessionStorage`.
    Use `Board21.save()` / `Board21.saveConfig()`. That's what makes export/import, templates,
    reset, multi-tab sync, and multiple instances work.
@@ -128,6 +130,7 @@ The **context**:
   sdkProtocol: 1,
   host: 'board',             // 'board', 'dev' (the dev window's test board), or 'standalone'
   kiosk: false,              // ChromeOS kiosk mode (?kiosk=yes): links can't open new windows
+  locked: false,             // the board is locked (Lock in the Widget Picker): hold back editing
   timers: [ ... ],           // the built-in Traffic Light and Clock only (see Events); [] standalone
   standalone: false
 }
@@ -164,7 +167,7 @@ Sizes are the **content area**, the iframe, without the 40px title bar.
 | `Board21.window.close()` | Close the window. Its data is kept. |
 | `Board21.window.getInfo()` | Promise of `{ width, height, x, y, maximized, focused, zoom, corners }`. `zoom` is how much bigger the board draws the window than its CSS size. On the 16:9 board it is the board's Size times how much the screen enlarges the board: 0.57 at Size 80% on a 1366×768 Chromebook, 1.5 at Size 150% on a 1920×1080 panel. On the *Fill* board shape it is the Size. For sharp lines and letters, a canvas uses `devicePixelRatio × zoom` pixels per CSS px, capped at about 3. An older 21Board doesn't send `zoom`: treat a missing one as 1. `corners` is sent while the window fills the board, and to any other window the board's own buttons sit over: `{ left, right, height }`, how far ▦ and the clock beside one reach in from the window's left and right edges and up from its bottom, in its CSS px. The clock shows only in full screen by default, so `corners` changes as 21Board enters and leaves full screen. Keep buttons and text out of those corners. An older 21Board doesn't send `corners`. A 21Board before 2026.11.24-4 sends it only while the window fills the board. `corners.top` does the same for the padlocks in the top corners while the board is locked, measured down from the top of the content. Unlocked, it's all 0. A 21Board before 2026.11.18-18 doesn't send it. |
 
-While the board is locked (*Lock* in the Widget Picker), `maximize()`, `restore()`, and `close()` do nothing. `setSize()` on a window that fills the board only sets the size it returns to when restored. Other calls work as usual.
+While the board is locked (*Lock* in the Widget Picker), `maximize()`, `restore()`, and `close()` do nothing. `setSize()` on a window that fills the board only sets the size it returns to when restored. Other calls work as usual. A widget's own menu rows stay. Use `context.locked` to hold back editing, as the Calendar does.
 
 Defaults for size, minimum size, and aspect ratio come from the [registry](#registering-a-widget),
 so the window has the right shape before your page loads. Calls at run time override them
@@ -229,6 +232,28 @@ for screen readers, named by the heading ("Theme, Dark, not checked"). So a shor
 under a heading that says what it is. The menu works from the keyboard too: the arrow keys, Home, and End move
 between items, and Enter chooses one.
 
+A row can open a submenu beside the menu, and any row can show a short value at its right (see `widgets/calendar`):
+
+```js
+Board21.menu.set([
+  { id: 'count', label: 'Count down to', value: 'Winter break', sub: [            // opens a submenu, with a chevron
+    { id: 'to:c:winterBreak:2026-12-21', label: 'Winter break', value: 'Dec 21', checked: true },
+    { id: 'to:off', label: 'Off', checked: false },
+    { separator: true },
+    { id: 'count:all', label: 'Count all days', checked: false },
+    { id: 'count:school', label: 'Count school days only', checked: true }
+  ] },
+  { id: 'school', label: 'School dates', sub: [{ id: 'school:none', label: 'None yet', disabled: true }] },
+  { id: 'dim', label: 'Dim previous days', checked: true }
+]);
+Board21.on('menu', (id, item) => { /* 'to:off', 'count:all', … A submenu row itself never sends its id. */ });
+```
+
+A submenu holds plain rows, lines, and headings, up to 16. Its row needs an id and counts as one of the 24. Tapping
+an item in it sends its id and closes the menu. Enter, Space, or the right arrow opens a submenu with the keyboard on
+its checked item, and the left arrow or Escape goes back. An older 21Board shows a submenu row as a plain row that
+sends its id.
+
 Call `menu.set()` again whenever an item's state changes. Icons must be inline `<svg>`; scripts
 and links are stripped. Up to 24 items. A row of swatches or choices counts as one and holds up to 12.
 
@@ -246,6 +271,7 @@ and links are stripped. Up to 24 items. A row of swatches or choices counts as o
 | `focus` / `blur` | — | The window was selected or deselected. Selecting a window brings it to the front. **`blur` also fires when the teacher taps the empty board to deselect everything, and the window stays in front and visible.** So `blur` doesn't mean the window is covered. Don't pause a timer on blur. |
 | `menu` | `(id, item)` | One of your menu items was tapped. |
 | `beforeclose` | — | The window is about to close. Save anything pending *synchronously* (call `save()`). |
+| `lock` | `(locked)` | The board was locked or unlocked. `context.locked` has it from the start. An older 21Board doesn't send it. |
 | `file` | `(file, { reason })` | A picture or a video link pasted or dropped on the board, for the window the board opened for it. A link comes as a `text/uri-list` file. `reason` is `'paste'` or `'drop'`. Only the built-in Picture and Video Player widgets get it. |
 | `timers` | `(timers)` | The Timers and 21Timer on the page shown that are running, paused, or done, each `{ id, endsAt, remaining, warnMs }`. `endsAt` is the end while running, else `null`. `remaining` is the time left while paused, `0` when done, else `null`. `warnMs` is the warning, or `0`. Times are in ms. Fires when the list changes. `context.timers` has it from the start. Only the built-in Traffic Light and Clock get it. |
 
@@ -294,7 +320,8 @@ Each window (instance) has two separate saved values:
 | Reset | cleared | cleared |
 
 Templates are how teachers share layouts, so **anything that could identify a student must be
-content, never config.** The Name Picker keeps its names in content for this reason.
+content, never config.** The Name Picker keeps its names in content for this reason. The Calendar keeps marks and
+imported dates in content for the same reason.
 
 ---
 
@@ -625,7 +652,7 @@ the theme, accent, and size of windows and menus in Settings.
 | **Language** | English, Español, Русский, Українська, or Pseudo, for every window. *⋯ ▸ Open in every language* opens one window in each. |
 | **Data** | The window's saved content and config as JSON. Edit it and *Send as a change from another tab* to test your `data` and `config` handlers. Copy it or clear it. |
 | **Events** | Every message between the widget and the board, and the widget's errors in red. |
-| **Checks** | Common problems: the SDK not first, files loaded from the Internet, localStorage, `alert()`, menu items the board will drop (more than 24, swatches that aren't `#hex`), a words table with no `"languages"`, `words.js` in a file that can't load it, and words missing from the table. Each has *Copy fix request*, a sentence to paste back to the AI tool. |
+| **Checks** | Common problems: the SDK not first, files loaded from the Internet, localStorage, `alert()`, menu items the board will drop (more than 24, more than 16 in a submenu, swatches or another submenu inside a submenu, swatches that aren't `#hex`), a words table with no `"languages"`, `words.js` in a file that can't load it, and words missing from the table. Each has *Copy fix request*, a sentence to paste back to the AI tool. |
 | **⋯** | Reload the widget, reset its window, open another window, open one in every language, switch the board shape, show the widget on its own, and *Copy for 21Board* (the HTML with its SDK path set for the `widgets/` folder, plus a `widgets/registry.js` entry). |
 
 The footer shows the window's content size, shape lock, minimum size, and board size.

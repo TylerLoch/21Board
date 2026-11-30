@@ -98,4 +98,4 @@ Edits come back to them on request.
 
 **For IT.** `node tools/words.js --sheet timer` prints the Timer's tab. `node tools/words.js --apply edits.tsv`
 brings a tab's edits back, and names any word changed in both places. tests/words.js has cases for the Clock's Time in
-words, the Calculator's problems read aloud, and Weather's sentences. If your edit breaks one, change it to match.
+words, the Calculator's problems read aloud, Weather's sentences, and the Calendar's sentences. If your edit breaks one, change it to match.

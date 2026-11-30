@@ -10,7 +10,7 @@ Widgets are built on their own and dropped in.
 - Installable PWA that **works offline**
 - **Private.** Your work is stored only on your device, and in your school Google Drive if you turn on Board Sync.
   21Board has no servers and no accounts.
-- **Online only when needed.** For updates, district apps, videos, and the weather.
+- **Online only when needed.** For updates, district apps, videos, the weather, and calendar links.
 - Production: <https://boardapp.ccsd21.org>
 
 ---
@@ -42,6 +42,9 @@ A release is a complete set of files with one name and one fingerprint. Before e
    - **Leave out** `.git/`, `.claude/`, `.gitattributes`, `.gitignore`, `README.md`, `docs/`, `tests/`, `tools/`,
      `widgets/_template/`, and anything git ignores, such as `node_modules/` and `.DS_Store`. Never serve `.git/`:
      anyone could download the whole history.
+   - **Keep `keys.json`.** It holds the Google Calendar key and is the one git-ignored file to keep. Upload it once,
+     beside `index.html`, and keep it when you upload a release. If it's lost, only Google Calendar links stop updating.
+     A release never needs it to start or update. See [Calendar](#calendar).
    - **Upload everything else:** `index.html`, `board.js`, `sw.js`, `manifest.webmanifest`, `icons/`, `LICENSE`,
      `LICENSE-DOCS`, `fonts/` with its `-OFL.txt` licenses, `sdk/` with the lab and the dev window,
      `widgets/registry.js`, and every other folder in `widgets/`. These are the files `sw.js` lists. A device saves
@@ -102,7 +105,7 @@ widget.
 | **Paste** | Ctrl+V or ⌘V opens a copied picture in a new Picture window. A copied video link opens in a new Video Player. Dropping either on the board does the same. An animation copied from a web page pastes as a still. Open or drop its file to keep it moving. |
 | **Different screens** | The board is 16:9 and scales like a picture to fit any screen, so your layout looks the same on a laptop and the smartboard. In Settings, *Fill* lets the board take any window's shape, and you can change the size of windows and menus. |
 | **Board history** | Undo a big change, or recover from a curious student. Settings → Classroom → **Board history…** lists earlier versions in a column beside Settings. Tap one to see it in a third column, with a small preview and what changed. *Go back* restores the whole board, and can be undone. *Put back* brings back one window. Undo also appears after Reset, Delete, Close all, and Import. An empty board offers *Go back to an earlier version*. Each window's menu has *Go back…*, for that window's earlier versions. |
-| **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in the top corner above each ▦. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
+| **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in the top corner above each ▦. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
 | **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen and Board Sync go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
 | **Several tabs** | 21Board tabs and windows on one computer stay in sync. |
 | **Updates** | When a new version is ready, a message offers *Update* or *Later*. *Update* takes a second or two, and the board and its content stay as they are. Otherwise the new version takes over the next time 21Board starts. Until then, a dot shows on ▦ and the Settings gear, and *Update now* is at the top of Settings. After an update, the board says “Updated to …” once. Settings → About shows the version in use. |
@@ -204,6 +207,8 @@ widgets/registry.js     The list of widgets, for the Widget Picker and the offli
 widgets/<id>/index.html One folder per widget
 widgets/<id>/words.js   A widget's words in English, Spanish, Russian, and Ukrainian
 widgets/_template/      Starter for new widgets, not registered
+widgets/calendar/ccsd21.js   CCSD21's school years for the Calendar: days off and the first and last day
+keys.example.json       The shape of keys.json, the Google Calendar key (never in the repo). See Calendar.
 docs/WIDGET-SDK.md      How to build a widget; SDK reference; submission checklist
 docs/TRANSLATING.md     How to translate and review a widget's words
 docs/GLOSSARY.md        The words CCSD21 uses in Spanish, Russian, and Ukrainian
@@ -216,6 +221,7 @@ LICENSE-DOCS            CC BY 4.0 (the documentation)
 NOTICE                  Copyright and credits that copies keep
 tools/release.js        Stamps a release with its name and build. See Deploying.
 tools/words.js          Checks every words table, and moves words to and from the review Sheet
+tools/ccsd21.js         Checks the CCSD21 dates. See Calendar.
 tools/make-glossary.py  Builds docs/GLOSSARY.md and tools/glossary.json from one list
 tools/test-halves.js    Runs tests/run.js as two halves at once. See Tests.
 tools/ci-wait.js        Waits for GitHub to test a push and prints the failures. See Tests.
@@ -223,6 +229,7 @@ tools/release-workflow.js  Builds, reviews, and fixes a release with Claude Code
 tools/release-name.js   Names a release's run after the release, and checks the script runs. See docs/RELEASING.md.
 tests/run.js            Runs the browser tests. See Tests.
 tests/words.js          The Node test of the words tables and the SDK's words engine
+tests/calendar-engine.js  The Node test of the Calendar's dates, .ics reader, and links
 tests/suites/<area>.js  The browser tests, one file per area, such as calculator.js or board-sync.js
 tests/lib.js            What the suites share: ok(), page helpers, fixtures, and stand-in sites
 tests/timings.json      How long each suite takes, to split the tests evenly
@@ -237,7 +244,7 @@ tests/timings.json      How long each suite takes, to split the tests evenly
 | **Stopwatch** | Wall-clock time and laps kept in step across tabs. Start, Stop, and Lap act when the finger lands and never move the window. A Start held 2 seconds stops the run when the finger lifts. No setting moves Lap or Stop. Lap list grows a small window with `setMinSize` and scrolls by touch. Beat the record keeps the earlier records, so Bring back never loses one. A run races the best time chosen at Start. Records are content, so templates never carry them |
 | **Task Timer** | A schedule of activities as a pie with a countdown kept in step across tabs; a repeating alarm set ahead on the sound's own clock, rung by one copy of the board. The schedule ends on All done. Edits save as you type, and it keeps running. The activity and its time in the title bar (`setTitle`). The pie drawn at the board's `zoom`, and clear of `corners` when it fills the board. A polite live region for screen readers. Moves from inside, but not while its editor is open (`setDragFromContent`) |
 | **Old Task Timer** | Temporary, in Developer mode only. The Task Timer before its revamp (`task-timer-old`), so the team can compare the two. Removed before the official release, with every line that names `task-timer-old` |
-| **Calendar** | Month view with today highlighted; week can start on Sunday or Monday |
+| **Calendar** | Day, Week, Month, Year, and Written description, in four languages. A tap rings a day for the class. A long press or Edit Calendar marks it. Marks and imported dates are *content*, so templates never carry them. CCSD21's days off ship in `ccsd21.js`, checked by `tools/ccsd21.js`. Count down to and Day of school count school days. Import .ics takes a file, pasted text, or a link. A public Google Calendar link is read through Google's Calendar API with the key in `keys.json`. Other links use plain `fetch()` where their site allows it. See [Calendar](#calendar) |
 | **Clock** | Simple, Old, and Teaching faces, and an LCD look that glows as LED look in dark theme. Style has Analog, Digital, and Date, in any mix. The clock face items and Mark a time show only with Analog. Analog and digital sit side by side when wide and stacked when tall. The date goes beside or under them, as a stack or one line, whichever keeps the clocks biggest. Two or three views have no shape lock. Alone, the lock changes at runtime: 1:1 for analog and 2.2:1 for digital or the date, each taller with Time written out as words. With Choose the time, drag geared hands or tap ▲ and ▼. The set time is saved as content. Mark a time shades the face to the teacher's mark, or to the end of the running timer that ends soonest, from the board's `timers` event. Quiz hides the digital time until it's tapped, and never saves that. Time written out as words puts the time under the clock |
 | **Notes** | Text that grows to fill the note, tappable web links, colors and the Chalkboard and Whiteboard themes with bundled hand-drawn fonts, live text sync that keeps the cursor |
 | **Name Picker** | Student names kept as *content*, so templates never include them. Seven styles, each in its own file: Big name, Spinning wheel, Spotlight, Lotto, Versus, Groups, and Bracket. One to six names at a time, set in the window menu and kept by templates. Versus picks two students to face off, with a drumroll and one of five VS looks. Groups puts the class into 2 to 6 random groups. Bracket draws the class into a tournament, and a tap moves each winner on. The pick, the groups, and the bracket are drawn and saved before the show, so every open copy lands on the same names |
@@ -638,6 +645,62 @@ air quality every 4 hours, and watches and warnings every 5 minutes. Nothing on 
 **Offline.** It tries for new weather first. If none comes, it says so and shows the 7 days and what to wear from the
 last forecast it saved.
 
+## Calendar
+
+The school calendar, with the days that matter marked. Every word in it comes in English, Spanish, Russian, and
+Ukrainian. Weeks start on Sunday.
+
+**What it shows.** In the window menu, *Show* picks one view:
+
+- **Day:** a tear-off page for today, with its marks, the day of school, and the countdown. A small window shows it on
+  its own.
+- **Week:** this week's days as tiles, each marked School or Home, with Yesterday, Today, and Tomorrow under them.
+- **Month:** today filled in, past days dimmed, and each day's marks. A run of days off gets one bar with its name.
+- **Year:** January to December. Year grows the window while it shows, then gives the size back.
+- **Written description:** sentences for the morning meeting. Tap a line to hide its answer.
+
+**Taps.** A tap rings a day for the class and says how far away it is. Nothing is saved. A long press marks it: a ring
+fills in about half a second, then the day's sheet opens. *Edit Calendar* marks one day after another. Tap *Done* when
+you're finished. Marks are field trips, tests, birthdays, days with no school, and events. A birthday comes back
+every year. While the board is locked, a tap still rings a day, and marking waits.
+
+**CCSD21 dates** shows the district's days off and breaks, and the first and last day for grades 1–8, from its
+Academic Calendar. *Edit Calendar › School year* sets another first or last day, such as kindergarten's. **School
+dates** has no lists yet.
+
+**Count down to** counts to a break, a mark, the last day, or a day you choose. It counts school days, or every day.
+**Day of school** shows "Day 64", tags every 10th day, and counts the day in tens and ones. **Dim previous days** is on
+from the start.
+
+**Import .ics file…** takes a file, pasted text, or a link. Imported dates stay apart from marks, in a lighter style.
+A second file replaces the first. A window holds up to 5 links and 1,000 imported dates. Each link is read 90 seconds
+after the window opens and every 6 hours while it shows, never on a timer from 8 PM to 6 AM. Times show on the Day view
+only. Notes, places, and guests are never read.
+
+**For IT**
+
+- A link's site sees the device's Internet address and the board's address, with no cookies. For a Google link, Google
+  also sees the calendar's ID and the key. Nothing else leaves the device.
+- Public Google Calendar links are read through Google's Calendar API with the key in `keys.json`. The key works only
+  from `https://boardapp.ccsd21.org` and only for the Calendar API. Anyone can see it in the live site, as with any key
+  a web page uses, so those limits are what protect it. It's never in the repo: `keys.example.json` shows its shape,
+  `keys.json` is git-ignored, and `node tools/release.js` refuses a key in any tracked file. GitHub's secret scanning is
+  a second net. If it leaks, make a new key, upload a new `keys.json`, and delete the old key. No release is needed.
+- Without `keys.json` (GitHub Pages, a test copy), a Google link asks for its downloaded `.ics` file.
+- A link is saved with its window, so it travels with Board Sync, Board history, and exports. A link with a secret in
+  its address travels too. 21Board refuses Google's secret addresses.
+- **How to add a school year:**
+  1. Open `widgets/calendar/ccsd21.js`. Copy the last block below itself.
+  2. Change `year`, `source`, `firstDay`, `lastDay`, `off`, `halfDays`, and `eLearning` from the district's calendar,
+     grades 1–8. Keep every holiday and day off, even after the last day.
+  3. A day off with a new name, such as `lunarNewYear`, needs a `ccsd.lunarNewYear` row in
+     `widgets/calendar/words.js` in all four languages.
+  4. Run `node tools/ccsd21.js`, and fix what it names. Compare the first day, the last day, and each day off with the
+     district's calendar. Run `node tools/words.js`.
+  5. Release it on the small-change path. Devices get it with the update.
+
+  Keep old blocks. A look back at last year still shows its days off, and the tests use 2026-27.
+
 ## District apps
 
 21Sketch, 21Timer, and 21DocCam are the district's own apps, each its own website. They open from the Widget Picker
@@ -830,7 +893,8 @@ and `tests/run.js` runs every file there. A new suite goes in its area's file. A
 The *District apps* suite uses stand-ins for 21Sketch, 21Timer, and 21DocCam. The *Traffic Light sideways* suite has
 its own stand-ins for 21Timer and 21Sketch. The *Video Player* suites use stand-ins for YouTube, Google Drive, and
 Vimeo. The *Weather* suites answer for Open-Meteo and the National Weather Service with saved answers from
-`tests/fixtures/weather/`. The tests never reach the real sites.
+`tests/fixtures/weather/`. The *Calendar* suites use stand-ins for calendar links, Google's Calendar API, and
+`keys.json`. The tests never reach the real sites.
 
 The second *Opens maximized* suite installs 21Board as an app in a real Chrome window, on an Xvfb screen of its own,
 and in Chrome's headless mode. It needs Xvfb, the package with `xvfb-run`, and the full Chromium that `npx
@@ -852,6 +916,9 @@ while it waits. It needs the GitHub CLI, `gh`. Add `--save-timings` to save how 
 `tests/timings.json`. `PART=k/n` uses those times to give each part about the same work.
 
 `node tests/calc-engine.js` tests the Calculator's math in Node, with the answers Desmos gave. It runs as a suite too.
+
+`node tests/calendar-engine.js` tests the Calendar's dates, its .ics reader, its links, and the CCSD21 data in Node. It
+runs as a suite too.
 
 `node tests/words.js` checks every words table and the SDK's words engine in Node, in about a second. It runs as a
 suite too. `node tools/words.js` runs just the table check. The *Languages* suites also switch windows' languages on
