@@ -159,10 +159,12 @@
       outline: none;
       transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
     }
-    .mini-icon-btn:hover {
-      transform: translateY(-2px) scale(1.05);
-      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.14);
-      border-color: var(--b21-accent, #2563eb);
+    @media (hover: hover) {   /* (only with a mouse: a tap on a touch board would leave it lifted) */
+      .mini-icon-btn:hover {
+        transform: translateY(-2px) scale(1.05);
+        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.14);
+        border-color: var(--b21-accent, #2563eb);
+      }
     }
     .mini-icon-btn:active {
       transform: translateY(1px) scale(0.97);
@@ -237,8 +239,10 @@
       transition: transform 0.12s ease, background 0.15s ease;
       width: 100%;
     }
-    .theme-pill:hover {
-      transform: translateX(3px);
+    @media (hover: hover) {
+      .theme-pill:hover {
+        transform: translateX(3px);
+      }
     }
     .theme-pill.active {
       background: var(--b21-accent, #2563eb);
@@ -478,9 +482,11 @@
       box-shadow: 0 3px 6px rgba(0,0,0,0.08);
       width: 100%;
     }
-    .action-btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 6px 12px rgba(0,0,0,0.12);
+    @media (hover: hover) {
+      .action-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 12px rgba(0,0,0,0.12);
+      }
     }
     .action-btn:active {
       transform: translateY(1px);
@@ -662,11 +668,17 @@
       box-shadow: 0 4px 8px rgba(0, 0, 0, 0.06);
       transition: transform 0.1s ease, box-shadow 0.1s ease;
     }
-    .aac-tile-btn:hover,
     .aac-tile-btn:focus-visible {
       transform: translateY(-2px) scale(1.03);
       box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
       border-color: var(--b21-accent, #2563eb);
+    }
+    @media (hover: hover) {
+      .aac-tile-btn:hover {
+        transform: translateY(-2px) scale(1.03);
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
+        border-color: var(--b21-accent, #2563eb);
+      }
     }
     .aac-tile-icon {
       font-size: clamp(34px, 6.5vmin, 50px);
@@ -674,8 +686,10 @@
       margin-bottom: 4px;
       transition: transform 0.18s ease;
     }
-    .aac-tile-btn:hover .aac-tile-icon {
-      transform: scale(1.2);
+    @media (hover: hover) {
+      .aac-tile-btn:hover .aac-tile-icon {
+        transform: scale(1.2);
+      }
     }
     .aac-tile-label {
       font-size: clamp(10px, 1.7vmin, 12px);
@@ -1392,6 +1406,7 @@
       };
 
       function renderCategories() {
+        const had = filterTabs.contains(document.activeElement);   // (a group chosen from the keyboard keeps the focus)
         filterTabs.innerHTML = '';
         CATEGORIES.forEach(cat => {
           const btn = document.createElement('button');
@@ -1405,6 +1420,7 @@
           };
           filterTabs.appendChild(btn);
         });
+        if (had) filterTabs.querySelector('.filter-tab-btn.active').focus();
       }
 
       function renderGrid() {

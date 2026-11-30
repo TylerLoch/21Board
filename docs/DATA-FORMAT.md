@@ -602,9 +602,10 @@ words for older releases: First/Then saves `label` and `category` in English and
 The First/Then Board (`first-then-board`) saves `{ first, then, firstDone, thenDone, undo }`. A card is
 `{ id, label, icon, category }`, drawn from `id`. `undo` is the cards and checks before each of the last 20 changes,
 oldest first, each as `[first id, then id, firstDone, thenDone]`. Its config is `{ theme, sound }`. `theme` is
-`classic`, `autumn`, `winter`, `spring`, `summer`, or `calm`. A window saved by an earlier release also has `sound`,
-`theme`, `motion`, `themeTrayOpen`, and `doneTrayOpen` in its content. Its first open copies `theme` into its config,
-with Sound off. Old First/Then (`first-then-board-old`) saves what an earlier release did. It's temporary.
+`classic`, `autumn`, `winter`, `spring`, `summer`, or `calm`, and is left out until one is chosen, which reads as
+`classic`. A window saved by an earlier release also has `sound`, `theme`, `motion`, `themeTrayOpen`, and `doneTrayOpen`
+in its content. Its first open copies `theme` into its config, with Sound off. Old First/Then (`first-then-board-old`)
+saves what an earlier release did. It's temporary.
 
 The Name Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made
 it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed

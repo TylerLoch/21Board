@@ -146,8 +146,8 @@ self.BOARD21_WIDGETS = [
   {
     // TEMPORARY: first-then-board-old. The First/Then Board before its revamp, for the team to compare. Remove before
     // the official release: this entry, widgets/first-then-board-old/, and every line that names first-then-board-old
-    // (grep -rn first-then-board-old): board.js, docs/DATA-FORMAT.md, README.md, and tests/lib.js. sortAs stays: it's a
-    // general field.
+    // (grep -rn first-then-board-old): board.js, docs/DATA-FORMAT.md, README.md, tests/lib.js, tests/suites/board.js, and
+    // tests/suites/languages.js. sortAs stays: it's a general field.
     id: 'first-then-board-old',
     name: 'Old First/Then',
     sortAs: 'First/Then Board 2',   // (its tile right after the First/Then Board's)

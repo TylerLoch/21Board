@@ -14,16 +14,16 @@
 const VERSION = '2026.11.30-5';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '85e88cd1';
+const BUILD = 'cbf60801';
 const FILES = {
-  './': 'abb4c63f6438f6ed',
-  'index.html': 'abb4c63f6438f6ed',
-  'board.js': 'b7f6d58703636b23',
+  './': 'e43b2c8602671c35',
+  'index.html': 'e43b2c8602671c35',
+  'board.js': '6a49c1d869958130',
   'sdk/board21.js': '985d5ca78b43390e',
   'sdk/board21-dev.js': '8a581bec97559eaf',
-  'sdk/dev/board-shell.js': '8d513e908381b1e9',
+  'sdk/dev/board-shell.js': '95177a6dbc097f33',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'cc76b2102314313c',
+  'widgets/registry.js': '6cf7135238ad922f',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -65,7 +65,7 @@ const FILES = {
   'widgets/name-picker/words.js': '01fdb1ce528c1cd9',
   'widgets/first-then-board-old/index.html': 'd9c092b50565387e',
   'widgets/first-then-board-old/words.js': '0f0b49bae2afc122',
-  'widgets/first-then-board/index.html': '6684afd25947914f',
+  'widgets/first-then-board/index.html': '03b91114f9eee7e8',
   'widgets/first-then-board/words.js': 'ba47e9a59820414a',
   'widgets/zones-check-in/index.html': '51126d6190617bd4',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
