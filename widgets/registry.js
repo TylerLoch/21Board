@@ -90,7 +90,8 @@ self.BOARD21_WIDGETS = [
   {
     // TEMPORARY: task-timer-old, the Task Timer before its revamp, for the team to compare. Remove before the official
     // release: this entry, widgets/task-timer-old/, and every line that names task-timer-old (grep -rn task-timer-old):
-    // board.js, docs/DATA-FORMAT.md, README.md, and tests/lib.js. sortAs stays: it's a general field.
+    // board.js, docs/DATA-FORMAT.md, README.md, tests/lib.js, tests/suites/board.js, and tests/suites/languages.js. sortAs
+    // stays: it's a general field.
     id: 'task-timer-old',
     name: 'Old Task Timer',
     sortAs: 'Task Timer 2',   // (its tile right after the Task Timer's)

@@ -292,7 +292,7 @@ module.exports = T => {
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     // Every built-in widget with a words.js in its folder, as tests/words.js finds them.
     const cat = await B(() => window.__board21.catalog().filter(w => !w.external).map(w => ({ id: w.id, win: w.win, languages: w.languages })));
-    const conv = cat.filter(w => fs.existsSync(path.join(TESTS_DIR, '..', 'widgets', w.id, 'words.js')) && !OLD_WIDGETS.includes(w.id));   // (not the Old widgets)
+    const conv = cat.filter(w => fs.existsSync(path.join(TESTS_DIR, '..', 'widgets', w.id, 'words.js')) && !OLD_WIDGETS.includes(w.id));   // TEMPORARY: task-timer-old (not the Old widgets)
     const ATTRS = [['data-t', null], ['data-t-aria-label', 'aria-label'], ['data-t-title', 'title'], ['data-t-placeholder', 'placeholder'], ['data-t-alt', 'alt'], ['data-t-aria-description', 'aria-description']];
     const rows = ik => B(ik => { const w = window.__board21.state.wins.get(ik), one = i => [i.label, ...(i.choices || []).map(c => c.label), ...(i.swatches || []).map(c => c.label)];
       return w ? w.menuItems.flatMap(i => i.separator ? ['—'] : one(i)) : null; }, ik);

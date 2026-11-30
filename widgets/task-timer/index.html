@@ -389,12 +389,13 @@
       min-width: 0;
     }
 
+    /* Never narrower than its words and box: in a narrow window, Time left goes under Time. */
     .number-input-wrap {
       display: flex;
       align-items: center;
       gap: clamp(4px, 1vmin, 8px);
       flex: 1;
-      min-width: 110px;
+      min-width: max-content;
     }
 
     .number-input-wrap label {
@@ -1204,7 +1205,7 @@
 
       // Another 21Board tab (or an import) changed this timer.
       Board21.on('data', incoming => {
-        const was = state.running, wasAlarm = state.alarm;
+        const was = state.running, wasAlarm = state.alarm, before = state.tasks;
         state = readState(incoming);
         owed = 0;
         if (!state.alarm) finishedAlerted = false;
@@ -1214,14 +1215,13 @@
         updateMenu();
         drawCanvas();
         announce();
-        syncEditor(true);
+        syncEditor(true, before);
       });
 
       Board21.on('menu', handleMenuAction);
       Board21.on('theme', () => drawCanvas());
-      // Closing the window, or the page going away, keeps a change still waiting to be saved.
+      // Closing the window keeps a change still waiting to be saved.
       Board21.on('beforeclose', () => { if (state.view === 'edit') { clearTimeout(saveTimer); saveTimer = 0; readEditForm(true); persistState(); } });
-      addEventListener('pagehide', () => { if (saveTimer) saveEdits(); });
 
       window.addEventListener('resize', () => { handleResize(); fit(document.getElementById('btn-playpause')); });
       // The board's own buttons came or went, the window filled the board, or the board's Size changed. (It can come with
@@ -1272,39 +1272,61 @@
 
     // ---- What screen readers hear: worked out in one place, by comparing the schedule before and after each change made
     // here or in another copy. Never when the window opens.
-    const snap = () => ({ n: state.tasks.length, i: state.activeIndex, running: state.running, alarm: state.alarm, done: allDone(),
-      fresh: state.running && state.tasks.length > 0 && secsLeft() >= state.tasks[state.activeIndex].minutes * 60 - 2 });
+    // (full: at its full time, within 2 s while it runs.)
+    const snap = () => {
+      const t = state.tasks[state.activeIndex], full = !!t && secsLeft() >= t.minutes * 60 - (state.running ? 2 : 0);
+      return { n: state.tasks.length, i: state.activeIndex, task: t, running: state.running, alarm: state.alarm, done: allDone(), full };
+    };
     function announce() {
       const a = heard, b = snap();
       heard = b;
       if (!a || !b.n) return;
+      const other = whereNow(a.task, a.i) !== b.i;   // (another activity is current: not one moved up by a ✕ above it)
       if (b.alarm && !a.alarm) say(b.i < b.n - 1 ? 'say.timesUp' : 'allDone', state.tasks[b.i + 1]);   // an activity ends
       else if (b.done && !a.done && !a.alarm) say('allDone');   // ⏭ ended the schedule
-      else if (b.running && b.fresh && (!a.running || a.i !== b.i || a.n !== b.n)) say('say.now', state.tasks[b.i]);   // one starts
+      else if (b.running && b.full && (other || (!a.running && a.full))) say('say.now', state.tasks[b.i]);   // one starts (not a resume)
     }
     // Cleared, then the words 80 ms later, so the same words are heard again. A typed name in a span of its own.
+    // Every window of a pin hears each change, and only one says it: the first to take a lock named for the words, which
+    // it keeps for 2 s. A page out of sight leaves it to one in view.
     function say(key, task) {
-      const el = document.getElementById('said');
-      clearTimeout(sayTimer);
-      el.textContent = '';
-      sayTimer = setTimeout(() => { if (task) showWithName(el, key, task); else el.textContent = Board21.t(key); }, 80);
+      const speak = () => {
+        const el = document.getElementById('said');
+        clearTimeout(sayTimer);
+        el.textContent = '';
+        sayTimer = setTimeout(() => { if (task) showWithName(el, key, task); else el.textContent = Board21.t(key); }, 80);
+      };
+      const pin = Board21.context && Board21.context.pin;
+      if (!pin || !navigator.locks) return speak();
+      if (document.visibilityState === 'hidden') return;
+      navigator.locks.request(`21Board task timer said ${pin} ${key} ${task ? task.name : ''}`, { ifAvailable: true },
+        lock => lock && (speak(), new Promise(r => setTimeout(r, 2000)))).catch(() => {});
     }
 
     // ---- The title bar: the activity and its time while it runs, Paused partway, Time's up, and All done (English, as every
     // title bar for now). Sent only when its words change.
-    // A typed name there: 16 letters as people see them at most, then "…", so the time stays in view.
-    function shortName(s) {
-      const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s), x => x.segment) : Array.from(s);
-      return seg.length > 16 ? seg.slice(0, 16).join('') + '…' : s;
+    // A typed name there: 16 letters as people see them at most, then "…", and fewer when the window is narrow, so the time
+    // stays in view. The title bar is as wide as the window: the window's name in bold, about 80 px of the board's own,
+    // and these words, all in the board's font at 15 px. With no room for even one letter, the emoji and the time.
+    let barCtx = null;
+    function barWidth(s, bold) {
+      barCtx = barCtx || document.createElement('canvas').getContext('2d');
+      barCtx.font = (bold ? '700 ' : '') + '15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      return barCtx.measureText(s).width;
     }
     function titleText() {
       if (!state.tasks.length) return '';
       if (allDone()) return Board21.ui('title.done');
       if (state.alarm) return Board21.ui('title.timesUp');
-      const t = state.tasks[state.activeIndex], typed = typedTaskName(t);
-      const label = `${getTaskEmoji(t)} ${typed ? shortName(typed) : Board21.ui('card.fallback')}`;
-      if (state.running) return `${label} · ${mmss(secsLeft())}`;
-      return secsLeft() < t.minutes * 60 ? `${label} · ${Board21.ui('title.paused')}` : '';
+      const t = state.tasks[state.activeIndex], name = typedTaskName(t) || Board21.ui('card.fallback'), emoji = getTaskEmoji(t);
+      const end = state.running ? mmss(secsLeft()) : secsLeft() < t.minutes * 60 ? Board21.ui('title.paused') : '';
+      if (!end) return '';
+      const c = Board21.context || {}, room = innerWidth - 82 - barWidth((c.widgetName || '') + (c.instance > 1 && !c.pin ? ' ' + c.instance : ''), true) - (c.pin ? 22 : 0);
+      const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(name), x => x.segment) : Array.from(name);
+      const text = n => `${emoji} ${n < seg.length ? seg.slice(0, n).join('') + '…' : name} · ${end}`;
+      let n = Math.min(16, seg.length);
+      while (n > 0 && barWidth(text(n)) > room) n--;
+      return n ? text(n) : `${emoji} ${end}`;
     }
 
     // --- 21Board Window Menu ---
@@ -1941,10 +1963,8 @@
         taskTimeEl.innerText = `${String(actM).padStart(2, '0')}:${String(actS).padStart(2, '0')}`;
       }
 
-      // Total session countdown
-      const totM = Math.floor(metrics.totalRemainingSec / 60);
-      const totS = metrics.totalRemainingSec % 60;
-      totalLeftEl.textContent = Board21.t('clock.totalLeft', { time: `${String(totM).padStart(2, '0')}:${String(totS).padStart(2, '0')}` });
+      // Total session countdown (00:00 at All done, even with a Fixed time's spare minutes: the schedule is over)
+      totalLeftEl.textContent = Board21.t('clock.totalLeft', { time: mmss(done ? 0 : metrics.totalRemainingSec) });
 
       // Next task or status. Next never goes back to the first activity: nothing on the last one, or at All done.
       if (state.alarm) {
@@ -2124,13 +2144,17 @@
       persistState();
       drawCanvas();   // (the title bar and the line under the pie)
     }
+    // A name saves at once too, as a note does, so a reload right after keeps it. (The minutes wait: "1" on the way to
+    // "10" isn't saved to every copy.)
     function setupEditor() {
-      document.getElementById('view-edit').addEventListener('input', e => {
+      const edit = document.getElementById('view-edit');
+      edit.addEventListener('input', e => {
         const card = e.target.closest && e.target.closest('.task-card');
-        if (card && e.target.classList.contains('task-name')) nameDelete(card);   // (its ✕ follows the name at once)
+        if (card && e.target.classList.contains('task-name')) { nameDelete(card); saveEdits(); }   // (its ✕ follows the name at once)
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(saveEdits, 300);
+        saveTimer = setTimeout(saveEdits, 300);   // (after a name too: it carries what another copy changed meanwhile)
       });
+      edit.addEventListener('change', e => { if (e.target.classList.contains('task-color')) saveEdits(); });   // (a colour picked)
     }
 
     // A box's whole number from lo to hi, or null (empty, a fraction, or out of range).
@@ -2163,10 +2187,11 @@
       if (all && totalInput !== document.activeElement) totalInput.value = state.totalMinutes || Math.max(60, tasksSum);
     }
 
-    // The cards drawn again. The box being typed in keeps its text, caret, and focus, when the box at its place is still there.
-    function renderEditForm() {
+    // The cards drawn again. The box being typed in keeps its text, caret, and focus, on the card of the same activity: by
+    // default the card at its place, or card moveTo (-1: that activity is gone, and so is the text).
+    function renderEditForm(moveTo) {
       const a = document.activeElement, at = a && a.tagName === 'INPUT' && a.closest('.task-card');
-      const keep = at ? { i: at.dataset.index, cls: a.classList[0], value: a.value, from: a.selectionStart, to: a.selectionEnd } : null;
+      const keep = at ? { i: moveTo === undefined ? at.dataset.index : moveTo, cls: a.classList[0], value: a.value, from: a.selectionStart, to: a.selectionEnd } : null;
       renderEditHead(true);
 
       const container = document.getElementById('tasks-list');
@@ -2240,13 +2265,15 @@
     }
 
     // The editor follows the schedule without touching the box being typed in: after each save, on a change from another
-    // copy (all: every box), and as the current activity's minutes left go down. When the activities or the current one
-    // changed, the cards are drawn again.
-    function syncEditor(all) {
+    // copy (all: every box; before: the activities until then), and as the current activity's minutes left go down. When
+    // the activities or the current one changed, the cards are drawn again, the box being typed in on its activity's card.
+    function syncEditor(all, before) {
       if (state.view !== 'edit') return;
       const cards = Array.from(document.querySelectorAll('.task-card')), focus = document.activeElement;
       const current = cards.findIndex(c => c.querySelector('.task-left-mins'));
-      if (cards.length !== state.tasks.length || (cards.length && current !== state.activeIndex)) { renderEditForm(); return; }
+      const typing = focus && focus.closest && focus.closest('.task-card'), i = typing ? Number(typing.dataset.index) : -1;
+      const now = before && i >= 0 ? whereNow(before[i], i) : i;
+      if (cards.length !== state.tasks.length || (cards.length && current !== state.activeIndex) || now !== i) { renderEditForm(now); return; }
       renderEditHead(all);
       const put = (el, v) => { if (el && el !== focus && el.value !== String(v)) el.value = v; };
       cards.forEach((card, i) => {
@@ -2268,6 +2295,18 @@
         }
       });
       leftMinWas = Math.ceil(secsLeft() / 60);
+    }
+
+    // Where an activity (was, at i) is in the schedule now, after a change here or in another copy: the activity with the
+    // same emoji, colour, minutes, and name, or three of them (one was changed), the nearest to i. -1: it was deleted.
+    function whereNow(was, i) {
+      if (!was) return -1;
+      let best = -1, most = 3;
+      state.tasks.forEach((t, j) => {
+        const n = ['emoji', 'color', 'minutes', 'name'].filter(k => t[k] === was[k]).length;
+        if (n > most || (n === most && (best < 0 || Math.abs(j - i) < Math.abs(best - i)))) { best = j; most = n; }
+      });
+      return best;
     }
 
     // The editor's boxes into the schedule (the caller saves). final: Done or closing, when a Fixed time shorter than the
