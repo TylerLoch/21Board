@@ -527,6 +527,7 @@ Add an entry to `widgets/registry.js`:
   id: 'counter',                       // folder name; lowercase a-z, 0-9, dashes; never change it
   name: 'Counter',                     // shown in the Widget Picker (two lines at most there) and title bar
   description: 'Count anything.',      // shown as a tooltip, under the name
+  // sortAs: 'Counter 2'               where its tile sorts in the Widget Picker, as if this were its name
   version: '1.0.0',
   entry: 'widgets/counter/index.html',
   files: ['widgets/counter/index.html'],  // EVERY file the widget needs (images, extra scripts...) for offline use

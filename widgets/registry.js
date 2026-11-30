@@ -15,6 +15,8 @@
  *   id           Unique, stable id. NEVER change it after release: saved data is keyed by it.
  *   name         Shown in the Widget Picker and in the window title bar.
  *   description  The tile's tooltip in the Widget Picker. One short sentence that starts with a verb.
+ *   sortAs       Optional. The Widget Picker sorts the tile by this instead of its name, such as to list a copy beside
+ *                the widget it copies.
  *   version      The widget's own version string.
  *   entry        Path of the page loaded into the window's iframe.
  *   files        Every file the widget needs, so it works offline (entry included).
@@ -82,8 +84,27 @@ self.BOARD21_WIDGETS = [
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#155e75',
     icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12V3.5a8.5 8.5 0 0 1 8.5 8.5z" fill="currentColor"/><path d="M12 12l-6 6"/></svg>',
-    window: { width: 420, height: 480, minWidth: 300, minHeight: 350, dragFromContent: false }, // typing in its editor: title bar or two fingers
+    window: { width: 420, height: 480, minWidth: 300, minHeight: 350 }, // its editor turns drags from inside off while open (setDragFromContent)
     permissions: []
+  },
+  {
+    // TEMPORARY: task-timer-old, the Task Timer before its revamp, for the team to compare. Remove before the official
+    // release: this entry, widgets/task-timer-old/, and every line that names task-timer-old (grep -rn task-timer-old):
+    // board.js, docs/DATA-FORMAT.md, README.md, tests/lib.js, tests/suites/board.js, and tests/suites/languages.js. sortAs
+    // stays: it's a general field.
+    id: 'task-timer-old',
+    name: 'Old Task Timer',
+    sortAs: 'Task Timer 2',   // (its tile right after the Task Timer's)
+    description: 'Try the Task Timer as it was.',
+    version: '1.0.0',
+    entry: 'widgets/task-timer-old/index.html',
+    files: ['widgets/task-timer-old/index.html', 'widgets/task-timer-old/words.js'],
+    languages: ['en', 'es', 'ru', 'uk'],
+    color: '#6b7280',
+    icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12V3.5a8.5 8.5 0 0 1 8.5 8.5z" fill="currentColor"/><path d="M12 12l-6 6"/></svg>',
+    window: { width: 420, height: 480, minWidth: 300, minHeight: 350, dragFromContent: false }, // typing in its editor: title bar or two fingers
+    permissions: [],
+    devOnly: true   // (only for the team: listed in Developer mode, with the DEV tag)
   },
   {
     id: 'calendar',

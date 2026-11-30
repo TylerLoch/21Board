@@ -604,7 +604,9 @@ it finished. Only that window saves it, and only while it shows a pin. The pin's
 until then, so no window gives away a pick before its show ends.
 
 The Task Timer saves an activity left with no name as its emoji alone. Its window then shows Activity in its own
-language.
+language. All done is the last activity at 0 with no alarm. Nothing new is saved.
+
+The Old Task Timer (`task-timer-old`) saves the same content. It's temporary.
 
 The Picture widget (`image`) saves `{ src, w, h, name, bytes }`. `src` is a PNG, JPEG, GIF, WebP, or AVIF `data:`
 URL, its type checked by its bytes. `w` and `h` are its size in pixels, `name` the file's name, `""` when pasted, and

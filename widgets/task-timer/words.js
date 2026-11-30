@@ -1,6 +1,6 @@
 // Task Timer: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
-// board: the message it shows on the board. English for now.
+// board: the title bar and the message it shows on the board. English for now.
 // Activity names are the teacher's own words, and stay as typed.
 // Change any text in quotes. Keep {name}, {time}, and {n} as they are. Rules: docs/TRANSLATING.md.
 Board21.words({
@@ -10,7 +10,7 @@ Board21.words({
       es: 'Sin actividades',
       ru: 'Нет занятий',
       uk: 'Немає занять' },
-    'clock.timesUp': { note: 'Under the pie when an activity ends and the alarm rings. A 🔔 comes first. {name} is the activity’s emoji and name, as the teacher typed it.', max: 23, fill: { name: '🎨' },
+    'clock.timesUp': { note: 'Under the pie when an activity ends and the alarm rings. A 🔔 comes first. {name} is the activity’s emoji and name, as the teacher typed it. Also the pie’s name for screen readers then.', max: 23, fill: { name: '🎨' },
       en: 'Time’s up! {name}',
       es: '¡Se acabó el tiempo! {name}',
       ru: 'Время вышло! {name}',
@@ -40,6 +40,26 @@ Board21.words({
       es: 'En pausa',
       ru: 'На паузе',
       uk: 'На паузі' },
+    allDone: { note: 'Under the pie, where the activity’s name goes, after the last activity. Screen readers hear it then too. The same words as First/Then’s stamp. Glossary: done.', max: 12,
+      en: 'All done!',
+      es: '¡Todo listo!',
+      ru: 'Всё готово!',
+      uk: 'Усе готово!' },
+    'say.now': { note: 'Screen readers only, when an activity starts. {name} is its emoji and name, as the teacher typed it. The colon keeps the name out of grammar cases.',
+      en: 'Now: {name}',
+      es: 'Ahora: {name}',
+      ru: 'Сейчас: {name}',
+      uk: 'Зараз: {name}' },
+    'say.timesUp': { note: 'Screen readers only. An activity has ended and another comes next. {name} is the next one’s emoji and name, as the teacher typed it. Next as in Next: under the pie.',
+      en: 'Time’s up. Next: {name}',
+      es: 'Se acabó el tiempo. Siguiente: {name}',
+      ru: 'Время вышло. Далее: {name}',
+      uk: 'Час сплив. Далі: {name}' },
+    'pie.label': { note: 'Screen readers only: the pie’s name while an activity runs or is paused. {name} is its emoji and name, as the teacher typed it. {n} is the minutes it has left, rounded up. min is short for minutes.',
+      en: '{name}, {n} min',
+      es: '{name}, {n} min',
+      ru: '{name}, {n} мин',
+      uk: '{name}, {n} хв' },
 
     'alarm.stop': { note: 'The big button while the alarm rings, after a 🔔. Also a menu row, in English. The button can be narrow.', max: 16,
       en: 'Stop alarm',
@@ -51,7 +71,7 @@ Board21.words({
       es: 'Agregar actividad',
       ru: 'Добавить занятие',
       uk: 'Додати заняття' },
-    'controls.startOver': { note: 'Screen reader name and tooltip of the ⏮ button. Back to the first activity, paused. Also a menu row, in English.',
+    'controls.startOver': { note: 'Screen reader name and tooltip of the ⏮ button. Back to the first activity, paused. Also a menu row, in English. Also the big button after the last activity. The button can be narrow.', max: 16,
       en: 'Start over',
       es: 'Empezar de nuevo',
       ru: 'Начать заново',
@@ -72,7 +92,7 @@ Board21.words({
       ru: 'Изменить расписание',
       uk: 'Змінити розклад' },
 
-    empty: { note: 'On the empty pie, in bold, and in the empty editor. The schedule has no activities.', max: 22,
+    empty: { note: 'On the empty pie, in bold, and in the empty editor. The schedule has no activities. Also the pie’s name for screen readers then.', max: 22,
       en: 'No activities yet',
       es: 'Aún no hay actividades',
       ru: 'Занятий пока нет',
@@ -82,7 +102,7 @@ Board21.words({
       es: 'Toca para agregar una',
       ru: 'Нажмите, чтобы добавить',
       uk: 'Натисніть, щоб додати' },
-    'card.fallback': { note: 'An activity’s name on the pie and under it, when its name box was left empty.',
+    'card.fallback': { note: 'An activity’s name on the pie and under it, when its name box was left empty. Also in the title bar, in English.',
       en: 'Activity',
       es: 'Actividad',
       ru: 'Занятие',
@@ -134,11 +154,11 @@ Board21.words({
       es: 'Elegir emoji',
       ru: 'Выбрать эмодзи',
       uk: 'Вибрати емодзі' },
-    'card.delete': { note: 'Screen reader name and tooltip of an activity’s ✕ button. It removes the activity.', to: 'teacher',
-      en: 'Delete',
-      es: 'Eliminar',
-      ru: 'Удалить',
-      uk: 'Видалити' },
+    'card.delete': { note: 'Screen reader name and tooltip of an activity’s ✕ button. It removes that activity. {name} is its name as the teacher typed it, or Activity.', to: 'teacher',
+      en: 'Delete: {name}',
+      es: 'Eliminar: {name}',
+      ru: 'Удалить: {name}',
+      uk: 'Видалити: {name}' },
     'card.color': { note: 'Screen reader name and tooltip of an activity’s color box.', to: 'teacher',
       en: 'Color',
       es: 'Color',
@@ -237,6 +257,9 @@ Board21.words({
       uk: 'Нічого не знайдено. Спробуйте «lunch» або вставте емодзі.' }
   },
   board: {
+    'title.paused': { note: 'In the title bar after the activity’s emoji and name, when it stops partway.', en: 'Paused' },
+    'title.timesUp': { note: 'Title bar when an activity ends.', en: 'Time’s up' },
+    'title.done': { note: 'Title bar after the last activity.', en: 'All done' },
     'toast.max': { note: 'Message on the board when the schedule already has the most activities it can hold, 50.', en: { one: 'At most {n} activity.', other: 'At most {n} activities.' } }
   }
 });

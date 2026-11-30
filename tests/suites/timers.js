@@ -3,8 +3,49 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage,
-    wordsOf, leftovers, BASE
+    wordsOf, leftovers, BASE, hexOf, mixOf, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed
   } = T;
+  // The Task Timer's suites: its frame, its content as the board keeps it, content set as another tab would set it (no
+  // check waits on the clock), a schedule (Reading, Writing, and Clean up unless given), and where things are on screen.
+  const ttFrame = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
+  const ttIn = async (p, ik, fn, arg) => { const fr = frameNamed(p, ik); if (!fr) throw new Error(`no frame for ${ik}`); return fr.evaluate(fn, arg); };
+  const ttSaved = (p, ik) => p.evaluate(ik => window.__board21.state.data.get(ik) || null, ik);
+  const ttPut = (p, ik, data) => p.evaluate(([ik, d]) => window.__board21.state.wins.get(ik).post('data', { data: d, reason: 'remote' }), [ik, data]);
+  const ttUp = (p, ik) => eventually(() => ttIn(p, ik, () => typeof lastTickSecs !== 'undefined' && lastTickSecs !== null));   // (its first tick has run)
+  const TT_RWC = [['📚', 'Reading', 20, '#ff5e57'], ['✏️', 'Writing', 15, '#ffc048'], ['🧹', 'Clean up', 5, '#0be881']];
+  const ttPlan = (tasks = TT_RWC, o = {}) => {
+    const t = tasks.map(([emoji, name, minutes, color]) => ({ emoji, name: `${emoji} ${name}`, minutes, color })), i = o.activeIndex || 0;
+    return Object.assign({ totalMode: 'sum', totalMinutes: 60, tasks: t, activeIndex: 0, secondsLeft: t.length ? t[i].minutes * 60 : 0, running: false, endsAt: null, alarm: false }, o);
+  };
+  // Running activity i, with ms left.
+  const ttRun = (ms, i = 0, tasks = TT_RWC, o = {}) => ttPlan(tasks, Object.assign({ activeIndex: i, running: true, endsAt: Date.now() + ms, secondsLeft: Math.ceil(ms / 1000) }, o));
+  // Elements in the window (sel), as boxes on the board's screen.
+  const ttRects = (p, ik, sel) => p.evaluate(([ik, sel]) => {
+    const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
+    return Array.from(f.contentDocument.querySelectorAll(sel), e => e.getBoundingClientRect()).filter(b => b.width && b.height).map(b => ({ x: r.left + b.left * k, y: r.top + b.top * k, w: b.width * k, h: b.height * k }));
+  }, [ik, sel]);
+  // A point on the board's screen in slice i of the pie, r of the way out from its middle.
+  const ttSlice = async (p, ik, i, r = 0.6) => {
+    const at = await ttIn(p, ik, ([i, r]) => {
+      const c = document.getElementById('timer-canvas').getBoundingClientRect(), sum = state.tasks.reduce((a, t) => a + t.minutes, 0);
+      let a = -Math.PI / 2;
+      state.tasks.slice(0, i).forEach(t => { a += t.minutes / sum * 2 * Math.PI; });
+      a += state.tasks[i].minutes / sum * Math.PI;
+      const R = Math.min(c.width, c.height) * 0.44 * r;
+      return { x: c.left + c.width / 2 + Math.cos(a) * R, y: c.top + c.height / 2 + Math.sin(a) * R };
+    }, [i, r]);
+    return p.evaluate(([ik, at]) => { const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth; return { x: r.left + at.x * k, y: r.top + at.y * k }; }, [ik, at]);
+  };
+  const ttMenu = (p, ik) => p.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.map(i => i.label + (i.disabled ? ' (off)' : '')).join(' | '), ik);
+  const ttTitle = (p, ik) => p.locator(`.win[data-ikey="${ik}"] .win-label .sub`).textContent();
+  // A row of the window's menu, tapped as a teacher does. False when it has no such row.
+  const ttChoose = async (p, ik, id) => {
+    await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.waitForSelector('#menu.open');
+    const it = p.locator(`#menu [data-id="${id}"]`);
+    if (!await it.count()) { await p.keyboard.press('Escape'); return false; }
+    await it.click(); return true;
+  };
+  const meets = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
   return [
   ['Timer sounds', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
@@ -323,6 +364,400 @@ module.exports = T => {
     const word = await f2.locator('#clock-task-name .task-name-shown').evaluate(e => ({ text: e.textContent, translate: e.getAttribute('translate'), whole: e.scrollWidth <= e.clientWidth + 1 }));
     const line2 = await shows('#clock-task-name');
     ok(word.text === '✨ ' + ES.t('card.fallback') && word.translate === null && word.whole && line2.whole && line2.inside, `${line2.size}: “${line2.text}”, its word for a name left empty whole, and the line inside the window (${JSON.stringify({ word, line2 })})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Task Timer: a longer activity gets its full time, and edits save as you type while it runs', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const ik = await addWin(page, 'task-timer');
+    await page.evaluate(ik => window.__board21.setRect(ik, { x: 300, y: 60, w: 420, h: 520 }), ik);
+    const f = ttFrame(page, ik), saved = () => ttSaved(page, ik), put = d => ttPut(page, ik, d), up = () => ttUp(page, ik);
+    const editor = async () => { await f.locator('#btn-edit').click(); await f.locator('#view-edit:not(.hidden)').waitFor(); };
+    const done = async () => { await f.locator('#view-edit .edit-header button').click(); await f.locator('#view-timer:not(.hidden)').waitFor(); };
+    const left = d => (d.running ? (d.endsAt - Date.now()) / 1000 : d.secondsLeft);   // seconds left in saved content
+    const RWC30 = [['📚', 'Reading', 30, '#ff5e57']].concat(TT_RWC.slice(1));
+    let d;
+    ok(await up(), '(the Task Timer starts)');
+
+    // 1. A new activity set to 30 minutes gets 30:00, saved before Done.
+    await editor();
+    await f.locator('.editor-footer button.primary').click();
+    await f.locator('.task-mins').first().fill('30');
+    ok(await eventually(async () => { d = await saved(); return !!d && d.tasks.length === 1 && d.tasks[0].minutes === 30 && d.secondsLeft === 1800; }, 2000),
+      `a new activity set to 30 minutes is saved with 30:00 left, with no Done (${JSON.stringify(d && { minutes: d.tasks.map(t => t.minutes), secondsLeft: d.secondsLeft })})`);
+    await done();
+    const face = await ttIn(page, ik, () => [document.getElementById('clock-task-time').textContent, document.getElementById('clock-total-left').textContent]);
+    ok(face[0] === '30:00' && /30:00/.test(face[1]), `after Done it shows 30:00 and Total left 30:00 (${face.join(', ')})`);
+
+    // 2. Opening the editor keeps it running.
+    await f.locator('#btn-playpause').click();
+    ok(await eventually(async () => (d = await saved()).running === true), '(Start)');
+    const ends2 = d.endsAt;
+    await editor(); await page.waitForTimeout(500);
+    d = await saved();
+    ok(d.running === true && d.endsAt === ends2, `opening the editor keeps it running, with the same end time saved (${d.running}, ${d.endsAt - ends2} ms)`);
+    await done();
+
+    // 3. Reading 30, 5 minutes used, set to 35: 30 minutes left.
+    await put(ttRun(25 * 60000, 0, RWC30));
+    await editor();
+    await f.locator('.task-mins').first().fill('35');
+    ok(await eventually(async () => { d = await saved(); return d.tasks.length === 3 && d.tasks[0].minutes === 35 && d.running && Math.abs(left(d) - 1800) <= 2; }, 2000),
+      `Reading 30 with 5 minutes used, set to 35: 30:00 left, still running (${d && Math.round(left(d))} s, ${d && d.running})`);
+
+    // 4. "1" on the way to "10": it never ends, and the time used stays used.
+    await ttIn(page, ik, () => { window.__rang = false; clearInterval(window.__watch); window.__watch = setInterval(() => { if (state.alarm) window.__rang = true; }, 50); });
+    await f.locator('.task-mins').first().fill('1');
+    ok(await eventually(async () => { d = await saved(); return d.tasks[0].minutes === 1 && d.running && Math.abs(left(d) - 60) <= 2; }, 2000), `typed “1”: 1:00 left, still running (${d && Math.round(left(d))} s)`);
+    await page.waitForTimeout(600);
+    await f.locator('.task-mins').first().fill('10');
+    ok(await eventually(async () => { d = await saved(); return d.tasks[0].minutes === 10 && d.running && Math.abs(left(d) - 300) <= 2; }, 2000), `then “10”: 5:00 left, the 5 minutes used kept (${d && Math.round(left(d))} s)`);
+    ok(!await ttIn(page, ik, () => window.__rang) && !d.alarm, 'no alarm at any point');
+
+    // 5. A name is saved with no Done: the board reloaded right after it keeps it.
+    await f.locator('.task-name').first().fill('Reading aloud');
+    await page.waitForTimeout(100);
+    await page.reload(); await boardUp(page);
+    ok(await up() && await eventually(async () => /Reading aloud$/.test(await f.locator('#clock-task-name').textContent())), `a name typed, and the board reloaded 100 ms later: it shows the name (${await f.locator('#clock-task-name').textContent()})`);
+
+    // 6. Time left typed is saved once: a name typed after it keeps the same end time.
+    await editor();
+    await f.locator('.task-left-mins').fill('8');
+    ok(await eventually(async () => { d = await saved(); return d.running && Math.abs(left(d) - 480) <= 2; }, 2000), `Time left typed “8”: 8:00 left, saved (${d && Math.round(left(d))} s)`);
+    const ends6 = d.endsAt;
+    await f.locator('.task-name').first().fill('Reading');
+    ok(await eventually(async () => (d = await saved()).tasks[0].name === '📚 Reading', 1000) && d.endsAt === ends6, `a name typed while it runs saves the same end time (${d.endsAt - ends6} ms)`);
+
+    // 7. An empty Time and Time left 0 save nothing. Done keeps the saved values.
+    await f.locator('.task-mins').first().fill('');
+    await page.waitForTimeout(600);
+    ok((d = await saved()).tasks[0].minutes === 10, `Time emptied: its 10 minutes stay saved (${d.tasks[0].minutes})`);
+    await f.locator('.task-left-mins').fill('0');
+    await page.waitForTimeout(600);
+    d = await saved();
+    ok(d.endsAt === ends6 && d.running && !d.alarm && !await ttIn(page, ik, () => state.alarm), `Time left “0”: the same end time, and no alarm (${d.endsAt - ends6} ms)`);
+    await done();
+    d = await saved();
+    await editor();
+    const box = await f.locator('.task-mins').first().inputValue();
+    ok(d.tasks[0].minutes === 10 && d.endsAt === ends6 && d.running && box === '10', `Done keeps the saved values: 10 minutes, the same end time, and the box shows 10 again (${d.tasks[0].minutes}, ${d.endsAt - ends6} ms, “${box}”)`);
+    await done();
+
+    // 8. Fixed time 60: "100" on the way to "10" never raises it.
+    await put(ttPlan(TT_RWC, { totalMode: 'custom', totalMinutes: 60 }));
+    await editor();
+    await f.locator('.task-mins').nth(1).fill('100'); await page.waitForTimeout(600);
+    await f.locator('.task-mins').nth(1).fill('10');
+    ok(await eventually(async () => (d = await saved()).tasks[1].minutes === 10, 2000) && d.totalMode === 'custom' && d.totalMinutes === 60, `Fixed time 60, Writing typed “100” then “10”: Fixed time stays 60 (${d.totalMinutes})`);
+
+    // 9. Another tab renames Writing while Reading's name is typed: both are kept.
+    await f.locator('.task-name').first().fill('Story');
+    await page.evaluate(ik => { const w = window.__board21.state.wins.get(ik), d = JSON.parse(JSON.stringify(window.__board21.state.data.get(ik))); d.tasks[1].name = '✏️ Journal'; w.post('data', { data: d, reason: 'remote' }); }, ik);
+    const kept = await ttIn(page, ik, () => { const n = document.querySelectorAll('.task-name'); return { focus: document.activeElement === n[0], first: n[0].value, caret: n[0].selectionStart, second: n[1].value }; });
+    ok(kept.focus && kept.first === 'Story' && kept.caret === 5 && kept.second === 'Journal', `another tab renames Writing while a name is typed: the box keeps its text, caret, and focus, and Writing shows Journal (${JSON.stringify(kept)})`);
+    ok(await eventually(async () => { d = await saved(); return d.tasks[0].name === '📚 Story' && d.tasks[1].name === '✏️ Journal'; }, 2000), `then both are saved (${d.tasks.map(t => t.name).join(', ')})`);
+    await done();
+    // Another tab deletes Reading while Clean up's name is typed: the name goes to Clean up, wherever it is now.
+    const RWCA = TT_RWC.concat([['🎨', 'Art', 10, '#4bcffa']]);
+    await put(ttPlan(RWCA));
+    await editor();
+    await f.locator('.task-name').nth(2).fill('Tidy');
+    await put(ttPlan(RWCA.slice(1)));
+    const focused = () => ttIn(page, ik, () => { const a = document.activeElement; return { box: a.classList.contains('task-name') && a.closest('.task-card').dataset.index, value: a.value, caret: a.selectionStart }; });
+    let moved;
+    ok(await eventually(async () => { moved = await focused(); d = await saved(); return d.tasks.map(t => t.name).join() === '✏️ Writing,🧹 Tidy,🎨 Art' && moved.box === '1' && moved.value === 'Tidy' && moved.caret === 4; }, 2000),
+      `another tab deletes Reading while Clean up's name is typed: Clean up is renamed, Art keeps its name, and the box keeps its text, caret, and focus (${d.tasks.map(t => t.name).join(', ')}; ${JSON.stringify(moved)})`);
+    await done();
+
+    // 10. ✕ on Clean up while Reading runs: Reading keeps its time.
+    await put(ttRun(12 * 60000));
+    await editor();
+    const ends10 = await ttIn(page, ik, () => state.endsAt);
+    await f.locator('.btn-delete').nth(2).click();
+    ok(await eventually(async () => (d = await saved()).tasks.length === 2, 2000) && d.activeIndex === 0 && d.running && Math.abs(d.endsAt - ends10) <= 1000,
+      `✕ on Clean up while Reading runs: Reading stays, with the same time left (${d.activeIndex}, ${d.endsAt - ends10} ms)`);
+
+    // 11. An activity ends while the editor is open: Done and Stop alarm.
+    await put(ttRun(1500, 0, TT_RWC.slice(0, 2)));
+    ok(await eventually(async () => await ttMenu(page, ik) === 'Done | Stop alarm'), `an activity ends with the editor open: its menu is Done and Stop alarm (${await ttMenu(page, ik)})`);
+    await ttChoose(page, ik, 'stop_alarm');
+    ok(await eventually(async () => { d = await saved(); return !d.alarm && d.activeIndex === 1 && !d.running; }), `Stop alarm stops it: Writing, paused (${JSON.stringify({ alarm: d.alarm, i: d.activeIndex })})`);
+    await done();
+
+    // 12. The alarm rings with the editor closed: opening it acts as Stop alarm.
+    await put(ttRun(1500));
+    ok(await eventually(() => ttIn(page, ik, () => state.alarm)), '(Reading ends: the alarm rings)');
+    await editor(); await done();
+    d = await saved();
+    ok(d.activeIndex === 1 && d.secondsLeft === 900 && !d.running && !d.alarm, `opening the editor stops the alarm: Writing at 15:00, paused (${JSON.stringify({ i: d.activeIndex, left: d.secondsLeft, running: d.running, alarm: d.alarm })})`);
+
+    // 13. Nothing new is saved.
+    ok(Object.keys(d).sort().join() === 'activeIndex,alarm,endsAt,running,secondsLeft,tasks,totalMinutes,totalMode' && d.tasks.every(t => Object.keys(t).sort().join() === 'color,emoji,minutes,name'),
+      `the saved content keeps its keys, and each activity its four (${Object.keys(d).sort().join()})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Task Timer: All done at the end, no slice jumps while it runs, the title bar, and what screen readers hear', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const ik = await addWin(page, 'task-timer');
+    const size = async (w, h) => { await page.evaluate(([ik, w, h]) => window.__board21.setRect(ik, { x: 300, y: 60, w, h: h + 40 }), [ik, w, h]); await page.waitForTimeout(400); };
+    await size(420, 480);
+    const f = ttFrame(page, ik), saved = () => ttSaved(page, ik), put = d => ttPut(page, ik, d), up = () => ttUp(page, ik), title = () => ttTitle(page, ik);
+    const store = async d => { await ttIn(page, ik, d => Board21.save(d), d); await eventually(async () => JSON.stringify(await saved()) === JSON.stringify(d)); };
+    const st = () => ttIn(page, ik, () => ({ i: state.activeIndex, running: state.running, alarm: state.alarm, left: secsLeft() }));
+    const listen = (k = ik) => ttIn(page, k, () => { const el = document.getElementById('said'); if (!el) return false; window.__said = []; new MutationObserver(() => { if (el.textContent) window.__said.push(el.textContent); }).observe(el, { childList: true, subtree: true, characterData: true }); return true; });
+    const said = (k = ik) => ttIn(page, k, () => window.__said || []);
+    const last = async () => (await said()).slice(-1)[0];
+    let s;
+    ok(await up(), '(the Task Timer starts)');
+
+    // 1. A slice tap does nothing while it runs, and picks the activity while paused.
+    await put(ttRun(20 * 60000));
+    await page.waitForTimeout(300);
+    const pt = await ttSlice(page, ik, 1);
+    await page.mouse.click(pt.x, pt.y); await page.waitForTimeout(400);
+    s = await st();
+    ok(s.i === 0 && s.running, `while it runs, a tap on Writing’s slice does nothing (${JSON.stringify(s)})`);
+    await f.locator('#btn-playpause').click();
+    await page.mouse.click(pt.x, pt.y);
+    ok(await eventually(async () => (s = await st()).i === 1 && !s.running), `paused, the same tap picks Writing (${JSON.stringify(s)})`);
+
+    // 2. The title bar.
+    await put(ttRun(19 * 60000 + 30000));
+    ok(await eventually(async () => /^📚 Reading · \d\d:\d\d$/.test(await title())), `running: “${await title()}”`);
+    const t0 = await title();
+    ok(await eventually(async () => (await title()) !== t0 && /^📚 Reading · \d\d:\d\d$/.test(await title()), 3000), `and a second later another time (“${t0}”, then “${await title()}”)`);
+    await f.locator('#btn-playpause').click();
+    ok(await eventually(async () => await title() === '📚 Reading · Paused'), `paused partway: “${await title()}”`);
+    await put(ttPlan());
+    ok(await eventually(async () => await title() === ''), `paused at its full time: nothing (“${await title()}”)`);
+    await put(ttRun(1200));
+    ok(await eventually(async () => await title() === 'Time’s up'), `the alarm: “${await title()}”`);
+    await put(ttRun(10 * 60000, 0, [['📚', 'abcdefghij'.repeat(6), 20, '#ff5e57']]));
+    ok(await eventually(async () => /^📚 abcdefghijabcdef… · \d\d:\d\d$/.test(await title())), `a 60-letter name: its first 16 letters and “…”, then the time (“${await title()}”)`);
+    // Long or wide names in the smallest window and the usual one: the time stays in view, and nothing in the title bar is cut.
+    const bar = () => page.evaluate(ik => { const l = document.querySelector(`.win[data-ikey="${ik}"] .win-label`), whole = e => e.scrollWidth <= e.clientWidth + 1;
+      return { sub: l.querySelector('.sub').textContent, whole: whole(l.querySelector('.sub')) && whole(l.querySelector('.name')) }; }, ik);
+    for (const [w, h] of [[300, 350], [420, 480]]) {
+      await size(w, h);
+      for (const name of ['abcdefghij'.repeat(6), 'W'.repeat(20)]) {
+        await put(ttRun(10 * 60000, 0, [['📚', name, 20, '#ff5e57']]));
+        let b;
+        ok(await eventually(async () => { b = await bar(); return b.sub.startsWith('📚 ' + name[0]) && / · \d\d:\d\d$/.test(b.sub) && b.whole; }, 2000), `${w} wide, “${name.slice(0, 10)}…” running: the time in view and nothing cut (“${b.sub}”, ${b.whole ? 'whole' : 'cut'})`);
+      }
+    }
+    await put(ttPlan([]));
+    ok(await eventually(async () => await title() === ''), `no activities: nothing (“${await title()}”)`);
+
+    // 3. What screen readers hear.
+    await put(ttPlan());
+    ok(await listen(), 'a live region (#said)');
+    await f.locator('#btn-playpause').click();
+    ok(await eventually(async () => (await said()).join(' | ') === 'Now: 📚 Reading'), `Start: “${(await said()).join(' | ')}”`);
+    await put(ttPlan(TT_RWC, { secondsLeft: 1199 }));   // (paused a second in)
+    await put(ttRun(1199000));
+    await put(ttRun(1200000, 0, TT_RWC.concat([['🎨', 'Art', 10, '#4bcffa']])));
+    await page.waitForTimeout(500);
+    ok((await said()).length === 1, `resumed a second in, then an activity added while Reading runs at its full time: nothing more (${(await said()).join(' | ')})`);
+    await put(ttRun(15 * 60000, 1));
+    ok(await eventually(async () => (await said()).join(' | ') === 'Now: 📚 Reading | Now: ✏️ Writing'), `another tab starts Writing from its full time: “${await last()}”`);
+    await f.locator('#btn-reset').click(); await page.waitForTimeout(500);
+    ok((await said()).length === 2, `↺ Reset activity while it runs: nothing more (${(await said()).join(' | ')})`);
+    await put(ttRun(1200));
+    ok(await eventually(async () => (await said()).length === 3 && await last() === 'Time’s up. Next: ✏️ Writing'), `Reading ends: “${await last()}”`);
+    await f.locator('#btn-playpause').click();   // (Stop alarm: on to Writing)
+    await f.locator('#btn-edit').click();
+    await put(ttRun(1200));
+    ok(await eventually(async () => (await said()).length === 4 && await last() === 'Time’s up. Next: ✏️ Writing'), `with the editor open too (${(await said()).join(' | ')})`);
+    await ttChoose(page, ik, 'stop_alarm'); await page.waitForTimeout(300);
+    await f.locator('#view-edit .edit-header button').click();
+    ok((await said()).length === 4, `Stop alarm says nothing (${(await said()).length})`);
+    await store(ttRun(15 * 60000, 1));
+    await page.reload(); await boardUp(page); await up(); await page.waitForTimeout(600);
+    ok(await ttIn(page, ik, () => { const el = document.getElementById('said'); return !el || el.textContent === ''; }), 'a reload says nothing');
+    // Two windows of one pinned Task Timer: one of them says it.
+    const wid = (await page.evaluate(d => window.__board21.pins.make([{ widgetId: 'task-timer', name: 'Our day', data: d, config: null }]), ttPlan()))[0];
+    const two = [];
+    for (const side of ['left', 'right']) two.push(await page.evaluate(([w, side]) => window.__board21.pins.open(w, { side }), [wid, side]));
+    for (const k of two) ok(await ttUp(page, k) && await listen(k), '(a window of the pin)');
+    await page.evaluate(k => window.__board21.focusWin(k), two[0]);   // (in front of the other windows)
+    await ttFrame(page, two[0]).locator('#btn-playpause').click();
+    await eventually(async () => (await said(two[0])).length + (await said(two[1])).length > 0, 2000); await page.waitForTimeout(800);
+    const both = [await said(two[0]), await said(two[1])];
+    ok(both.flat().join(' | ') === 'Now: 📚 Reading', `two windows of one pinned Task Timer, Start in one: one of them says “Now: 📚 Reading” (${JSON.stringify(both)})`);
+    for (const k of two) await page.evaluate(k => window.__board21.closeWin(k, { quiet: true }), k);
+
+    // 4. The last activity ends: All done.
+    await listen();
+    await put(ttRun(1200, 2));
+    ok(await eventually(async () => (await said()).join(' | ') === 'All done!'), `the last activity ends: “${(await said()).join(' | ')}”`);
+    await f.locator('#btn-playpause').click();   // (Stop alarm)
+    const end = () => ttIn(page, ik, () => {
+      const b = document.getElementById('btn-playpause'), probe = document.createElement('i');
+      probe.style.color = getComputedStyle(document.body).getPropertyValue('--b21-accent'); document.body.append(probe);
+      const accent = getComputedStyle(probe).color; probe.remove();
+      return { name: document.getElementById('clock-task-name').textContent, time: document.getElementById('clock-task-time').textContent, btn: b.textContent.trim(), bg: getComputedStyle(b).backgroundColor, accent,
+        skip: document.getElementById('btn-skip').disabled, next: document.getElementById('clock-next-task').textContent };
+    });
+    let e;
+    ok(await eventually(async () => (e = await end()).name === 'All done!' && e.bg === e.accent) && e.time === '00:00' && e.btn === 'Start over' && e.bg === e.accent && e.skip && e.next === '',
+      `Stop alarm: “All done!” under the pie, the big button Start over in the accent color, ⏭ off, and no Next line (${JSON.stringify(e)})`);
+    ok(await ttMenu(page, ik) === 'Start over | Next activity (off) | Reset activity | Edit schedule' && await title() === 'All done', `its menu: ${await ttMenu(page, ik)}; the title bar: “${await title()}”`);
+    ok((await said()).length === 1, `Stop alarm then says nothing more (${(await said()).join(' | ')})`);
+    await f.locator('#btn-playpause').click();   // (Start over)
+    ok(await eventually(async () => { s = await st(); return s.i === 0 && s.left === 1200 && !s.running; }) && !await f.locator('#btn-skip').isDisabled(), `Start over: Reading at 20:00, paused, ⏭ on (${JSON.stringify(s)})`);
+    await put(ttRun(4 * 60000, 2));
+    await page.waitForTimeout(300);
+    await f.locator('#btn-skip').click();
+    ok(await eventually(async () => { s = await st(); return s.i === 2 && s.left === 0 && !s.running && !s.alarm && (await said()).length === 2 && await last() === 'All done!'; }),
+      `⏭ on the last activity while it runs: All done, and “All done!” is said (${JSON.stringify(s)}, ${(await said()).join(' | ')})`);
+
+    // 5. Content saved as the last activity at 0 with no alarm, as an older 21Board saves it, opens on All done.
+    await store(ttPlan(TT_RWC, { activeIndex: 2, secondsLeft: 0 }));
+    await page.reload(); await boardUp(page); await up();
+    ok(await eventually(async () => (await f.locator('#clock-task-name').textContent()) === 'All done!'), `saved after the last activity, it opens on All done (${await f.locator('#clock-task-name').textContent()})`);
+    await put(ttPlan(TT_RWC, { totalMode: 'custom', totalMinutes: 60, activeIndex: 2, secondsLeft: 0 }));
+    let tl;
+    ok(await eventually(async () => { tl = await ttIn(page, ik, () => [state.totalMode, document.getElementById('clock-total-left').textContent]); return tl[0] === 'custom' && /00:00/.test(tl[1]); }), `Fixed time 60 with 40 minutes planned, at All done: ${tl[1]}`);
+
+    // 6. Each ✕ says which activity it deletes, and the pie is an image with a name.
+    await put(ttPlan());
+    const pie = () => ttIn(page, ik, () => { const c = document.getElementById('timer-canvas'); return c.getAttribute('role') + ': ' + c.getAttribute('aria-label'); });
+    ok(await eventually(async () => await pie() === 'img: 📚 Reading, 20 min'), `the pie is an image named “${await pie()}”`);
+    await f.locator('#btn-edit').click();
+    const dels = () => ttIn(page, ik, () => Array.from(document.querySelectorAll('.btn-delete'), b => b.getAttribute('aria-label') + (b.title === b.getAttribute('aria-label') ? '' : ' / ' + b.title)).join(' | '));
+    ok(await dels() === 'Delete: Reading | Delete: Writing | Delete: Clean up', `each ✕ names its activity (${await dels()})`);
+    await f.locator('.task-name').first().fill('Story');
+    ok(await eventually(async () => (await dels()).startsWith('Delete: Story |'), 250), `typing a name renames its ✕ right away (${await dels()})`);
+    await f.locator('#view-edit .edit-header button').click();
+
+    // 7. All done whole and inside the window: 420 × 480 in English, the smallest window in Español.
+    await store(ttPlan(TT_RWC, { activeIndex: 2, secondsLeft: 0 }));
+    for (const [lang, w, h] of [['en', 420, 480], ['es', 300, 350]]) {
+      if (lang !== 'en') ok(await setLanguage(page, ik, lang) && await up(), `${lang} from its menu`);
+      await size(w, h);
+      await put(ttPlan(TT_RWC, { activeIndex: 2, secondsLeft: 0 }));
+      const W = wordsOf('task-timer', lang);
+      const a = await ttIn(page, ik, () => {
+        const one = sel => { const el = document.querySelector(sel), r = el.getBoundingClientRect(); return { text: el.textContent.trim(), whole: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1, inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 }; };
+        return { size: innerWidth + ' × ' + innerHeight, name: one('#clock-task-name'), btn: one('#btn-playpause'), cut: Board21.__audit().cut };
+      });
+      ok(a.name.text === W.t('allDone') && a.btn.text === W.t('controls.startOver') && a.name.whole && a.name.inside && a.btn.whole && a.btn.inside && !a.cut.length,
+        `${a.size}, ${lang}: “${a.name.text}” and “${a.btn.text}”, whole and inside the window, nothing cut off (${JSON.stringify(a)})`);
+      // The editor in the same window: each box and its words inside its card.
+      await f.locator('#btn-edit').click(); await f.locator('#view-edit:not(.hidden)').waitFor();
+      const out = await ttIn(page, ik, () => Array.from(document.querySelectorAll('.task-card'), c => { const cr = c.getBoundingClientRect(); return Array.from(c.querySelectorAll('.task-row-details *'), e => [e.textContent || e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < cr.left - 0.5 || r.right > cr.right + 0.5)).map(([t]) => t); }).flat());
+      ok(!out.length, `${a.size}, ${lang}: the editor’s boxes and their words inside each card (${out.length ? 'outside: ' + out.join(', ') : 'all inside'})`);
+      await f.locator('#view-edit .edit-header button').click();
+    }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Task Timer filling the board: clear of the corner buttons and padlocks, sharp at Size 200%, names that read on every slice, and moved by its face', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);   // (the board's default shape and Size)
+    const ik = await addWin(page, 'task-timer');
+    const f = ttFrame(page, ik), put = d => ttPut(page, ik, d), up = () => ttUp(page, ik);
+    const fill = async on => { await page.evaluate(([ik, on]) => window.__board21.setMaximized(ik, on), [ik, on]); await page.waitForTimeout(600); };
+    // The board's own buttons in the bottom corners, and which of the window's elements (sel) sit under them.
+    const corners = sel => page.evaluate(sel => Array.from(document.querySelectorAll(sel), e => e.getBoundingClientRect()).filter(r => r.width).map(r => ({ x: r.left, y: r.top, w: r.width, h: r.height })), sel);
+    const under = async (sel, of = '.picker-btn:not([hidden]), .corner-clock:not([hidden])') => { const c = await corners(of), m = await ttRects(page, ik, sel); return { n: m.length, c: c.length, hits: m.filter(x => c.some(y => meets(x, y))).length }; };
+    const editor = async () => { await f.locator('#btn-edit').click(); await f.locator('#view-edit:not(.hidden)').waitFor(); };
+    const done = async () => { await f.locator('#view-edit .edit-header button').click(); await f.locator('#view-timer:not(.hidden)').waitFor(); };
+    ok(await up(), '(the Task Timer starts)');
+    await put(ttRun(10 * 60000, 1));
+
+    // 1. Filling the board: the buttons, Total left, and the Next line clear of ▦ and the clock. The editor's too.
+    for (const [vw, vh, sc, clock, label] of [[1366, 768, null, null, '1366 × 768, default Size'], [1920, 1080, 2, 'on', '1920 × 1080, Size 200%, the corner clock On']]) {
+      await page.setViewportSize({ width: vw, height: vh });
+      if (sc) await page.evaluate(sc => window.__board21.setBoardScale(sc), sc);
+      if (clock) await setCornerClock(page, clock);
+      await fill(true);
+      const face = await under('.controls-bar button, #clock-total-left, #clock-next-task');
+      ok(face.n > 0 && face.c >= (clock ? 3 : 2) && !face.hits, `${label}, filling the board: the buttons, Total left, and the Next line clear of ▦${clock ? ' and the clock' : ''} (${face.hits} of ${face.n} under ${face.c})`);
+      await editor();
+      const ed = await under('.editor-footer button');
+      ok(ed.n > 0 && !ed.hits, `and the editor’s Add activity and Play sound (${ed.hits} of ${ed.n} under ${ed.c})`);
+      await done();
+    }
+    // A window that doesn't fill the board, under ▦: as it was.
+    await fill(false);
+    await page.evaluate(ik => { const B = window.__board21, v = B.boundsRect(); B.setRect(ik, { x: v.x, y: v.y + v.h - 520, w: 420, h: 520 }); }, ik);
+    await page.waitForTimeout(600);
+    const plain = await ttIn(page, ik, () => ({ told: !!(Board21.context.window && Board21.context.window.corners), pad: Array.from(document.querySelectorAll('.view'), v => getComputedStyle(v).paddingBottom + ' ' + getComputedStyle(v).paddingTop).join() }));
+    ok(plain.told && plain.pad === '0px 0px,0px 0px', `a window under ▦ that doesn’t fill the board stays as it was (${JSON.stringify(plain)})`);
+
+    // 2. Locked, Widgets still work: the editor's Done and Schedule clear of the padlocks.
+    await fill(true);
+    await lockBoard(page, 'widgets');
+    await editor();
+    const top = await under('.edit-header button, .edit-header-title', '.lock-pad:not([hidden])');
+    ok(top.n > 0 && top.c >= 2 && !top.hits, `locked, filling the board: the editor’s Done and Schedule clear of both padlocks (${top.hits} of ${top.n} under ${top.c})`);
+    await f.locator('#view-edit .edit-header button').dispatchEvent('click');
+    await unlockBoard(page);
+
+    // 3. A sharp pie: as many pixels as the screen shows, 1 to 3 for each CSS pixel.
+    const sharp = () => ttIn(page, ik, () => { const c = document.getElementById('timer-canvas'), z = (Board21.context.window || {}).zoom || 1; return { k: c.width / c.getBoundingClientRect().width, want: Math.min(3, Math.max(1, devicePixelRatio * z)), z }; });
+    let k = await sharp();
+    ok(k.z >= 1.9 && Math.abs(k.k - k.want) < 0.05, `1920 × 1080, Size 200%: the pie draws ${k.k.toFixed(2)} pixels per CSS pixel (zoom ${k.z})`);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.evaluate(() => window.__board21.setBoardScale(0.8)); await setCornerClock(page, 'auto'); await fill(true);
+    k = await sharp();
+    ok(Math.abs(k.k - 1) < 0.05 && Math.abs(k.want - 1) < 0.01, `1366 × 768, default Size: ${k.k.toFixed(2)} (zoom ${k.z})`);
+
+    // 4. Names that read on every slice: six activities, the default colors, light and dark, each one current in turn.
+    const SIX = ['Read', 'Write', 'Math', 'Art', 'Music', 'Gym'].map((n, i) => ['⭐', n, 10, ['#ff5e57', '#ffc048', '#0be881', '#4bcffa', '#a55eea', '#fd79a8'][i]]);
+    await ttIn(page, ik, () => { window.__drawn = []; const real = ctx.fillText; ctx.fillText = function (t) { window.__drawn.push([String(t), String(this.fillStyle)]); return real.apply(this, arguments); }; });
+    const bad = [], seen = new Set();
+    for (const theme of ['light', 'dark']) {
+      await setTheme(page, theme);
+      const bg = hexOf(await ttIn(page, ik, () => getComputedStyle(document.body).getPropertyValue('--b21-bg').trim()));
+      for (let i = 0; i < SIX.length; i++) {
+        await ttIn(page, ik, () => { window.__drawn = []; });
+        await put(ttPlan(SIX, { activeIndex: i }));
+        await eventually(() => ttIn(page, ik, n => window.__drawn.filter(([t]) => n.includes(t)).length >= n.length, SIX.map(x => x[1])), 2000);
+        for (const [text, fill] of await ttIn(page, ik, () => window.__drawn)) {
+          const j = SIX.findIndex(x => x[1] === text);
+          if (j < 0) continue;
+          const slice = j === i ? SIX[j][3] : mixOf(SIX[j][3], bg, 0.55), cr = contrast(rgbOf(hexOf(fill)), rgbOf(slice));
+          seen.add(`${theme} ${j} ${j === i}`);
+          if (cr < 4.5) bad.push(`${theme}, ${text}${j === i ? ' (current)' : ''}: ${fill} on ${slice}, ${cr.toFixed(2)}:1`);
+        }
+      }
+    }
+    ok(seen.size === 24 && !bad.length, `every name on a slice reaches 4.5:1, light and dark, current or not (${seen.size} of 24 drawn${bad.length ? ': ' + [...new Set(bad)].join(' | ') : ''})`);
+    await setTheme(page, 'light');
+
+    // 5. Moved by its face: a drag from a slice moves the window and picks nothing; a click picks; the editor's header doesn't drag.
+    await fill(false);
+    await page.evaluate(ik => { const B = window.__board21, v = B.boundsRect(); B.setRect(ik, { x: v.x + 200, y: v.y + 60, w: 420, h: 520 }); B.focusWin(ik); }, ik);
+    await put(ttPlan()); await page.waitForTimeout(400);
+    const where = () => page.evaluate(ik => { const r = document.querySelector(`.win[data-ikey="${ik}"]`).getBoundingClientRect(); return { x: r.left, y: r.top }; }, ik);
+    const drag = async (x, y, dx, dy) => {
+      await page.mouse.move(x, y); await page.mouse.down();
+      for (let i = 1; i <= 10; i++) { await page.mouse.move(x + dx * i / 10, y + dy * i / 10); await page.waitForTimeout(16); }
+      await page.mouse.up(); await page.waitForTimeout(400);
+    };
+    const current = () => ttIn(page, ik, () => state.activeIndex);
+    let r0 = await where(), p = await ttSlice(page, ik, 1);
+    await drag(p.x, p.y, 80, 60);
+    let r1 = await where();
+    ok(Math.abs(r1.x - r0.x - 80) <= 14 && Math.abs(r1.y - r0.y - 60) <= 14 && await current() === 0, `paused, a drag from Writing’s slice moves the window (${Math.round(r1.x - r0.x)}, ${Math.round(r1.y - r0.y)}) and Reading stays current`);
+    p = await ttSlice(page, ik, 1);
+    await page.mouse.click(p.x, p.y);
+    ok(await eventually(async () => await current() === 1), 'a click on Writing’s slice picks it');
+    await editor();
+    const [h] = await ttRects(page, ik, '.edit-header-title');
+    r0 = await where();
+    await drag(h.x + h.w / 2, h.y + h.h / 2, 80, 60);
+    r1 = await where();
+    ok(r1.x === r0.x && r1.y === r0.y, `in the editor, a drag from its header doesn’t move the window (${Math.round(r1.x - r0.x)}, ${Math.round(r1.y - r0.y)})`);
+    await done();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

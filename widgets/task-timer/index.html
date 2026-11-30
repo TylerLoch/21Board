@@ -58,6 +58,15 @@
       display: none !important;
     }
 
+    /* While the window fills the board, its content keeps clear of the board's own buttons: --low is how far up ▦ and the
+       clock reach over its bottom corners, and --top how far down the padlocks reach over its top ones (fitCorners). */
+    .view, .emoji-keyboard-overlay { padding-bottom: var(--low, 0px); }
+    #view-edit, .emoji-keyboard-overlay { padding-top: var(--top, 0px); }
+
+    /* Words for screen readers only: the live region, out of sight in the corner. */
+    .sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .sr span { clip-path: inset(50%); }
+
     /* Canvas View */
     #canvas-wrapper {
       flex: 1;
@@ -67,13 +76,15 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      cursor: pointer;
     }
 
+    /* Taps land on the wrapper: the board never starts a drag on a canvas, and the window moves by its pie. */
     canvas {
       display: block;
       width: 100%;
       height: 100%;
-      cursor: pointer;
+      pointer-events: none;
     }
 
     /* Running Clock & Task Title Bar Underneath Canvas - Slimmed Down */
@@ -205,6 +216,8 @@
       height: max(48px, 6.5vmin);
       flex-shrink: 0;
     }
+
+    #btn-skip:disabled { opacity: 0.35; cursor: default; }
 
     /* Schedule Editor View - Responsive Inputs */
     #view-edit {
@@ -376,12 +389,13 @@
       min-width: 0;
     }
 
+    /* Never narrower than its words and box: in a narrow window, Time left goes under Time. */
     .number-input-wrap {
       display: flex;
       align-items: center;
       gap: clamp(4px, 1vmin, 8px);
       flex: 1;
-      min-width: 110px;
+      min-width: max-content;
     }
 
     .number-input-wrap label {
@@ -635,11 +649,12 @@
   </style>
 </head>
 <body>
+  <div id="said" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
   <div id="app-container">
     <!-- View 1: Canvas Circular Timer -->
     <div id="view-timer" class="view">
       <div id="canvas-wrapper">
-        <canvas id="timer-canvas"></canvas>
+        <canvas id="timer-canvas" role="img"></canvas>
       </div>
 
       <!-- Running Clock Dashboard Underneath the Whole Pie -->
@@ -683,7 +698,7 @@
         <div id="custom-time-input-row" class="custom-time-row">
           <label style="font-size: 0.85rem; color: var(--b21-text);" data-t="edit.setTo">Set to</label>
           <div class="number-input-wrap" style="flex:0;">
-            <input type="number" id="edit-total-time" min="1" max="1440" value="60" aria-label="Total minutes" data-t-aria-label="edit.totalMinutes">
+            <input type="number" id="edit-total-time" min="1" max="36000" value="60" aria-label="Total minutes" data-t-aria-label="edit.totalMinutes">
             <span data-t="edit.min">min</span>
           </div>
         </div>
@@ -729,6 +744,15 @@
     let canvas, ctx;
     let finishedAlerted = false;
     let lastTickSecs = null;
+    let zoom = 1;          // how much bigger the board draws the window than its CSS size (its window info)
+    let owed = 0;          // time used (s) that a shorter Time hid, while the editor is open (readEditForm)
+    let owedAt = -1;       // the activity it was owed for
+    let saveTimer = 0;     // the editor's save, 300 ms after the last change
+    let titleWas = null;   // the words last sent to the title bar (the board clears them when the window loads again)
+    let pieLabel = null;   // the pie's name for screen readers
+    let heard = null;      // the schedule as screen readers last heard about it (announce)
+    let sayTimer = 0;
+    let leftMinWas = null; // the current activity's minutes left, as the editor's Time left box shows them
 
     // Saved content can come from an imported file, so it is checked before it is used: anything
     // the wrong type, too long or out of range falls back to the usual value.
@@ -771,6 +795,9 @@
     // Time left in the current activity, in ms and in whole seconds.
     const leftMs = () => state.running ? Math.max(0, state.endsAt - Date.now()) : state.secondsLeft * 1000;
     const secsLeft = () => Math.ceil(leftMs() / 1000);
+    const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    // All done: the last activity at 0, paused, with no alarm. The schedule ends there. (Nothing new is saved for it.)
+    const allDone = () => state.tasks.length > 0 && !state.running && !state.alarm && state.activeIndex === state.tasks.length - 1 && state.secondsLeft === 0;
     // Sets the time left in the current activity (it keeps running if it was).
     function setLeft(secs) {
       state.secondsLeft = secs;
@@ -1028,7 +1055,7 @@
       const fits = () => btn.scrollWidth <= btn.clientWidth + 1 && lines() <= (btn.classList.contains('two-lines') ? 2 : 1);
       btn.classList.remove('two-lines');
       btn.style.fontSize = '';
-      btn.textContent = icon + ' ' + words;
+      btn.textContent = icon ? icon + ' ' + words : words;
       if (!btn.clientWidth || fits()) return;
       btn.classList.add('two-lines');
       if (fits()) return;
@@ -1172,25 +1199,36 @@
       state = readState(appData && appData.data);
       // Ended while 21Board was closed (or the alarm was already going): show it, but don't ring.
       if (state.alarm || (state.running && leftMs() <= 0)) finishedAlerted = true;
+      // (and screen readers hear nothing of it: nothing is said when the window opens)
+      heard = Object.assign(snap(), { alarm: finishedAlerted });
+      fitCorners(appData && appData.window);
 
       // Another 21Board tab (or an import) changed this timer.
       Board21.on('data', incoming => {
-        const was = state.running, wasAlarm = state.alarm;
+        const was = state.running, wasAlarm = state.alarm, before = state.tasks;
         state = readState(incoming);
+        owed = 0;
         if (!state.alarm) finishedAlerted = false;
         if (state.running && !was) closeAudio();   // started in the other copy: the alarm is set there
         else if (was && state.alarm && !wasAlarm) alertDone();   // the other copy saw it end first
         plan();
         updateMenu();
         drawCanvas();
+        announce();
+        syncEditor(true, before);
       });
 
       Board21.on('menu', handleMenuAction);
       Board21.on('theme', () => drawCanvas());
-      Board21.on('beforeclose', () => { if (state.view === 'edit') { readEditForm(); persistState(); } });
+      // Closing the window keeps a change still waiting to be saved.
+      Board21.on('beforeclose', () => { if (state.view === 'edit') { clearTimeout(saveTimer); saveTimer = 0; readEditForm(true); persistState(); } });
 
       window.addEventListener('resize', () => { handleResize(); fit(document.getElementById('btn-playpause')); });
+      // The board's own buttons came or went, the window filled the board, or the board's Size changed. (It can come with
+      // no resize of the page, such as when the corner clock appears: the pie is measured again.)
+      Board21.on('resize', info => { fitCorners(info); handleResize(); });
       setupCanvasInteractions();
+      setupEditor();
 
       updateMenu();
       handleResize();
@@ -1215,15 +1253,89 @@
       if (s !== lastTickSecs) {
         lastTickSecs = s;
         drawCanvas();
+        if (Math.ceil(s / 60) !== leftMinWas) { leftMinWas = Math.ceil(s / 60); syncEditor(false); }
       }
+    }
+
+    // While the window fills the board, its content keeps clear of the board's own buttons: ▦ and the clock over its
+    // bottom corners (--low), and the padlocks over its top ones while the board is locked (--top). A window that doesn't
+    // fill the board is told about them too, and stays as it is. Also the board's zoom, for a sharp pie.
+    function fitCorners(info) {
+      const w = info || (Board21.context && Board21.context.window) || {};
+      zoom = typeof w.zoom === 'number' && w.zoom > 0 && isFinite(w.zoom) ? w.zoom : 1;
+      const c = w.maximized && w.corners && typeof w.corners === 'object' ? w.corners : null;
+      const px = v => Math.min(2000, Math.max(0, Number(v) || 0));
+      const reach = r => (r && (px(r.left) > 0 || px(r.right) > 0) ? px(r.height) : 0);
+      document.documentElement.style.setProperty('--low', reach(c) + 'px');
+      document.documentElement.style.setProperty('--top', reach(c && c.top) + 'px');
+    }
+
+    // ---- What screen readers hear: worked out in one place, by comparing the schedule before and after each change made
+    // here or in another copy. Never when the window opens.
+    // (full: at its full time, within 2 s while it runs.)
+    const snap = () => {
+      const t = state.tasks[state.activeIndex], full = !!t && secsLeft() >= t.minutes * 60 - (state.running ? 2 : 0);
+      return { n: state.tasks.length, i: state.activeIndex, task: t, running: state.running, alarm: state.alarm, done: allDone(), full };
+    };
+    function announce() {
+      const a = heard, b = snap();
+      heard = b;
+      if (!a || !b.n) return;
+      const other = whereNow(a.task, a.i) !== b.i;   // (another activity is current: not one moved up by a ✕ above it)
+      if (b.alarm && !a.alarm) say(b.i < b.n - 1 ? 'say.timesUp' : 'allDone', state.tasks[b.i + 1]);   // an activity ends
+      else if (b.done && !a.done && !a.alarm) say('allDone');   // ⏭ ended the schedule
+      else if (b.running && b.full && (other || (!a.running && a.full))) say('say.now', state.tasks[b.i]);   // one starts (not a resume)
+    }
+    // Cleared, then the words 80 ms later, so the same words are heard again. A typed name in a span of its own.
+    // Every window of a pin hears each change, and only one says it: the first to take a lock named for the words, which
+    // it keeps for 2 s. A page out of sight leaves it to one in view.
+    function say(key, task) {
+      const speak = () => {
+        const el = document.getElementById('said');
+        clearTimeout(sayTimer);
+        el.textContent = '';
+        sayTimer = setTimeout(() => { if (task) showWithName(el, key, task); else el.textContent = Board21.t(key); }, 80);
+      };
+      const pin = Board21.context && Board21.context.pin;
+      if (!pin || !navigator.locks) return speak();
+      if (document.visibilityState === 'hidden') return;
+      navigator.locks.request(`21Board task timer said ${pin} ${key} ${task ? task.name : ''}`, { ifAvailable: true },
+        lock => lock && (speak(), new Promise(r => setTimeout(r, 2000)))).catch(() => {});
+    }
+
+    // ---- The title bar: the activity and its time while it runs, Paused partway, Time's up, and All done (English, as every
+    // title bar for now). Sent only when its words change.
+    // A typed name there: 16 letters as people see them at most, then "…", and fewer when the window is narrow, so the time
+    // stays in view. The title bar is as wide as the window: the window's name in bold, about 80 px of the board's own,
+    // and these words, all in the board's font at 15 px. With no room for even one letter, the emoji and the time.
+    let barCtx = null;
+    function barWidth(s, bold) {
+      barCtx = barCtx || document.createElement('canvas').getContext('2d');
+      barCtx.font = (bold ? '700 ' : '') + '15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      return barCtx.measureText(s).width;
+    }
+    function titleText() {
+      if (!state.tasks.length) return '';
+      if (allDone()) return Board21.ui('title.done');
+      if (state.alarm) return Board21.ui('title.timesUp');
+      const t = state.tasks[state.activeIndex], name = typedTaskName(t) || Board21.ui('card.fallback'), emoji = getTaskEmoji(t);
+      const end = state.running ? mmss(secsLeft()) : secsLeft() < t.minutes * 60 ? Board21.ui('title.paused') : '';
+      if (!end) return '';
+      const c = Board21.context || {}, room = innerWidth - 82 - barWidth((c.widgetName || '') + (c.instance > 1 && !c.pin ? ' ' + c.instance : ''), true) - (c.pin ? 22 : 0);
+      const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(name), x => x.segment) : Array.from(name);
+      const text = n => `${emoji} ${n < seg.length ? seg.slice(0, n).join('') + '…' : name} · ${end}`;
+      let n = Math.min(16, seg.length);
+      while (n > 0 && barWidth(text(n)) > room) n--;
+      return n ? text(n) : `${emoji} ${end}`;
     }
 
     // --- 21Board Window Menu ---
     function updateMenu() {
       if (state.view === 'edit') {
+        // (an activity that ends while the editor is open: Stop alarm there too)
         Board21.menu.set([
           { id: 'done_edit', label: Board21.ui('b21.done'), color: '#30d158' }
-        ]);
+        ].concat(state.alarm ? [{ id: 'stop_alarm', label: Board21.ui('alarm.stop'), color: '#ff3b30' }] : []));
       } else if (state.alarm) {
         Board21.menu.set([
           { id: 'stop_alarm', label: Board21.ui('alarm.stop'), color: '#ff3b30' },
@@ -1231,10 +1343,12 @@
           { id: 'start_over', label: Board21.ui('controls.startOver'), color: '#8e8e93' }
         ]);
       } else {
+        // All done: Start over is the big button, so there's no Start. Next activity is off then, and with no activities.
+        const done = allDone();
         Board21.menu.set([
-          { id: 'play_pause', label: Board21.ui(state.running ? 'b21.pause' : 'b21.start'), color: state.running ? '#ff9f0a' : '#30d158' },
+          ...(done ? [] : [{ id: 'play_pause', label: Board21.ui(state.running ? 'b21.pause' : 'b21.start'), color: state.running ? '#ff9f0a' : '#30d158' }]),
           { id: 'start_over', label: Board21.ui('controls.startOver'), color: '#ff453a' },
-          { id: 'skip_next', label: Board21.ui('controls.skip'), color: '#0a84ff' },
+          { id: 'skip_next', label: Board21.ui('controls.skip'), color: '#0a84ff', disabled: done || !state.tasks.length },
           { id: 'reset_task', label: Board21.ui('controls.reset'), color: '#8e8e93' },
           { id: 'open_edit', label: Board21.ui('controls.edit'), color: '#5856d6' }
         ]);
@@ -1250,6 +1364,11 @@
           playBtn.style.color = '#ffffff';
         } else if (state.tasks.length === 0) {
           setMain(playBtn, '➕', Board21.t('add'));
+          playBtn.className = 'primary';
+          playBtn.style.background = 'var(--b21-accent)';
+          playBtn.style.color = 'var(--b21-on-accent)';
+        } else if (allDone()) {
+          setMain(playBtn, '', Board21.t('controls.startOver'));   // (the small ⏮ beside it says it with its icon)
           playBtn.className = 'primary';
           playBtn.style.background = 'var(--b21-accent)';
           playBtn.style.color = 'var(--b21-on-accent)';
@@ -1286,6 +1405,10 @@
       }
       if (state.tasks.length === 0) {
         showEditView();
+        return;
+      }
+      if (allDone()) {
+        startOver();
         return;
       }
       if (state.running) {
@@ -1325,11 +1448,19 @@
       persistState();
     }
 
+    // On to the next activity, at its full time. On the last one, running or paused, the schedule ends: All done. It
+    // never goes back to the first.
     function skipToNext() {
+      if (state.tasks.length === 0 || allDone()) return;
       stopAlarm();
-      if (state.tasks.length === 0) return;
-      state.activeIndex = (state.activeIndex + 1) % state.tasks.length;
-      setLeft(state.tasks[state.activeIndex].minutes * 60);
+      if (state.activeIndex >= state.tasks.length - 1) {
+        state.running = false;
+        state.endsAt = null;
+        state.secondsLeft = 0;
+      } else {
+        state.activeIndex++;
+        setLeft(state.tasks[state.activeIndex].minutes * 60);
+      }
       drawCanvas();
       persistState();
       updateMenu();
@@ -1367,6 +1498,8 @@
         alarm: state.alarm
       });
       plan();
+      announce();
+      syncEditor(false);
     }
 
     // Helper: Compute cumulative session times
@@ -1410,20 +1543,21 @@
     }
 
     // --- Canvas Resize & Rendering ---
+    // The pie's canvas measured again and drawn, sharp: as many pixels for each CSS pixel as the screen shows (the
+    // device's and the board's zoom), 1 to 3. Its pixels change only when that count does (a resize comes at almost every
+    // step while the browser window is resized).
     function handleResize() {
       const wrapper = document.getElementById('canvas-wrapper');
       if (!wrapper || !canvas) return;
 
       const rect = wrapper.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
+      const k = Math.min(3, Math.max(1, (window.devicePixelRatio || 1) * (zoom || 1)));
 
-      canvas.width = Math.floor(rect.width * dpr);
-      canvas.height = Math.floor(rect.height * dpr);
       canvas.style.width = rect.width + 'px';
       canvas.style.height = rect.height + 'px';
-
-      ctx.resetTransform();
-      ctx.scale(dpr, dpr);
+      const w = Math.floor(rect.width * k), h = Math.floor(rect.height * k);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      ctx.setTransform(k, 0, 0, k, 0, 0);
 
       drawCanvas();
     }
@@ -1434,6 +1568,10 @@
       const rect = canvas.getBoundingClientRect();
       const width = rect.width;
       const height = rect.height;
+      const metrics = getScheduleMetrics();
+
+      // (first: the line under the pie, the title bar and the pie's name follow the schedule while the editor hides it)
+      updateRunningClock(metrics);
 
       ctx.clearRect(0, 0, width, height);
 
@@ -1445,11 +1583,8 @@
 
       sliceSectors = [];
 
-      const metrics = getScheduleMetrics();
-
       if (state.tasks.length === 0) {
         drawEmptyState(cx, cy, outerRadius);
-        updateRunningClock(metrics);
         return;
       }
 
@@ -1501,7 +1636,7 @@
         ctx.restore();
 
         // Draw adaptive fitted emoji and text label for this section
-        drawSectionLabel(ctx, task, startAngle, endAngle, sliceAngle, outerRadius, cx, cy);
+        drawSectionLabel(ctx, task, startAngle, endAngle, sliceAngle, outerRadius, cx, cy, isActive);
 
         startAngle = endAngle;
       });
@@ -1530,13 +1665,10 @@
 
       // 4. Clock Hand: Line showing exact progress & remaining total time
       drawClockProgressHand(cx, cy, outerRadius, metrics);
-
-      // 5. Update the running clock underneath
-      updateRunningClock(metrics);
     }
 
     // --- Adaptive Section Label Fitting ---
-    function drawSectionLabel(ctx, task, startAngle, endAngle, sliceAngle, outerRadius, cx, cy) {
+    function drawSectionLabel(ctx, task, startAngle, endAngle, sliceAngle, outerRadius, cx, cy, isActive) {
       if (sliceAngle < 0.14) return; // Too narrow to fit content
 
       const midAngle = startAngle + sliceAngle / 2;
@@ -1563,11 +1695,13 @@
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      // White on a dark shadow in the dark theme; dark on a light shadow in the light one (pale slices)
-      const light = Board21.theme === 'light';
-      ctx.fillStyle = light ? getThemeColor('--b21-text', '#1f2937') : '#ffffff';
-      ctx.shadowColor = light ? 'rgba(255, 255, 255, 0.9)' : 'rgba(0, 0, 0, 0.85)';
-      ctx.shadowBlur = 5;
+      // Dark letters or white, whichever reads better on the slice as it's drawn: its colour while it's the current
+      // activity, or faded over the window's background.
+      const shown = blend(task.color, getThemeColor('--b21-bg', '#ffffff'), isActive ? 1 : 0.45);
+      const dark = contrastOf(shown, [17, 24, 39]) >= contrastOf(shown, [255, 255, 255]);
+      ctx.fillStyle = dark ? '#111827' : '#ffffff';
+      ctx.shadowColor = dark ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.35)';
+      ctx.shadowBlur = 3;
 
       // Compute fitted text layout
       let textLayout = null;
@@ -1773,6 +1907,16 @@
 
       if (!taskNameEl) return;
 
+      const done = allDone();
+      const title = titleText();
+      if (title !== titleWas) { titleWas = title; Board21.window.setTitle(title); }
+      // The pie, for screen readers: the activity and its minutes left (rounded up), Time's up, All done, or empty.
+      const named = t => `${getTaskEmoji(t)} ${getCleanTaskName(t)}`, cur = state.tasks[state.activeIndex] || state.tasks[0];
+      const label = !state.tasks.length ? Board21.t('empty') : done ? Board21.t('allDone') : state.alarm ? Board21.t('clock.timesUp', { name: named(cur) })
+        : Board21.t('pie.label', { name: named(cur), n: Math.ceil(secsLeft() / 60) });
+      if (label !== pieLabel) { pieLabel = label; canvas.setAttribute('aria-label', label); }
+      document.getElementById('btn-skip').disabled = done || !state.tasks.length;
+
       if (state.tasks.length === 0) {
         taskNameEl.classList.remove('ringing');
         taskNameEl.textContent = Board21.t('clock.none');
@@ -1787,7 +1931,18 @@
 
       const activeTask = state.tasks[state.activeIndex] || state.tasks[0];
 
-      if (state.alarm) {
+      if (done) {
+        // After the last activity: All done!, in the text colour (a word of ours: never cut, smaller if it must be).
+        const words = document.createElement('span');
+        words.className = 'task-name-shown';
+        words.textContent = Board21.t('allDone');
+        taskNameEl.classList.remove('ringing');
+        taskNameEl.replaceChildren(words);
+        fitName(taskNameEl);
+        taskNameEl.style.color = 'var(--b21-text)';
+        taskTimeEl.innerText = '00:00';
+        taskTimeEl.classList.remove('is-alarming');
+      } else if (state.alarm) {
         taskNameEl.classList.add('ringing');
         showWithName(taskNameEl, 'clock.timesUp', activeTask, '🔔 ');
         fitName(taskNameEl);
@@ -1808,17 +1963,17 @@
         taskTimeEl.innerText = `${String(actM).padStart(2, '0')}:${String(actS).padStart(2, '0')}`;
       }
 
-      // Total session countdown
-      const totM = Math.floor(metrics.totalRemainingSec / 60);
-      const totS = metrics.totalRemainingSec % 60;
-      totalLeftEl.textContent = Board21.t('clock.totalLeft', { time: `${String(totM).padStart(2, '0')}:${String(totS).padStart(2, '0')}` });
+      // Total session countdown (00:00 at All done, even with a Fixed time's spare minutes: the schedule is over)
+      totalLeftEl.textContent = Board21.t('clock.totalLeft', { time: mmss(done ? 0 : metrics.totalRemainingSec) });
 
-      // Next task or status
+      // Next task or status. Next never goes back to the first activity: nothing on the last one, or at All done.
       if (state.alarm) {
         nextTaskEl.textContent = Board21.t('clock.stopFirst');
+      } else if (done) {
+        nextTaskEl.textContent = '';
       } else if (state.tasks.length > 1) {
-        const nextIdx = (state.activeIndex + 1) % state.tasks.length;
-        showWithName(nextTaskEl, 'clock.next', state.tasks[nextIdx]);
+        if (state.activeIndex >= state.tasks.length - 1) nextTaskEl.textContent = '';
+        else showWithName(nextTaskEl, 'clock.next', state.tasks[state.activeIndex + 1]);
       } else {
         nextTaskEl.textContent = Board21.t(state.running ? 'clock.running' : 'clock.paused');
       }
@@ -1857,6 +2012,21 @@
       return match ? match[0] : '';
     }
 
+    // Colours for the names on the pie: '#rgb', '#rrggbb' or 'rgb(…)' as [r, g, b], one over another, and their contrast as
+    // WCAG counts it.
+    function rgbOf(c) {
+      c = String(c || '').trim();
+      let m = /^#([0-9a-f]{3})$/i.exec(c);
+      if (m) return m[1].split('').map(h => parseInt(h + h, 16));
+      m = /^#([0-9a-f]{6})/i.exec(c);
+      if (m) return [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
+      m = c.match(/[\d.]+/g);
+      return m && m.length >= 3 ? m.slice(0, 3).map(Number) : [0, 0, 0];
+    }
+    const blend = (top, under, alpha) => { const a = rgbOf(top), b = rgbOf(under); return a.map((v, i) => v * alpha + b[i] * (1 - alpha)); };
+    const luminance = rgb => rgb.reduce((sum, v, i) => { v /= 255; return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); }, 0);
+    const contrastOf = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
     function getThemeColor(varName, fallback) {
       const val = getComputedStyle(document.body).getPropertyValue(varName).trim();
       return val || fallback;
@@ -1876,8 +2046,9 @@
     }
 
     // --- Interactive Canvas Events ---
+    // (The canvas takes no pointer: a press on the pie can move the window. Its taps land on the wrapper.)
     function setupCanvasInteractions() {
-      canvas.addEventListener('click', (e) => {
+      document.getElementById('canvas-wrapper').addEventListener('click', (e) => {
         // If the alarm is currently ringing, any tap on the canvas silences it
         if (state.alarm) {
           dismissAlarm();
@@ -1909,7 +2080,10 @@
           return;
         }
 
-        // Tap on whole pie wedge -> select that activity
+        // While it runs, a tap on a slice does nothing: one tap mustn't move the whole class on.
+        if (state.running) return;
+
+        // Paused: a tap on a slice picks that activity
         if (dist <= outerR * 1.05) {
           let angle = Math.atan2(dy, dx);
           if (angle < -Math.PI / 2) angle += Math.PI * 2;
@@ -1935,57 +2109,90 @@
     }
 
     // --- Schedule & Time Editor Logic ---
+    // Each change saves 300 ms after the last keystroke, and the timer keeps going. The buttons save at once, and Done saves
+    // and closes. A box left empty or out of range saves nothing: what's saved stands until it holds a whole number again.
     function showEditView() {
-      stopAlarm();
+      if (state.alarm) dismissAlarm();   // (opening it while the alarm rings stops the alarm, as Stop alarm does, in every copy)
       state.view = 'edit';
-      pauseTimer();
+      owed = 0;
       renderEditForm();
       document.getElementById('view-timer').classList.add('hidden');
       document.getElementById('view-edit').classList.remove('hidden');
+      Board21.window.setDragFromContent(false);   // (typing: it moves by its title bar or two fingers)
       updateMenu();
     }
 
     function saveAndCloseEditor() {
-      readEditForm();
+      clearTimeout(saveTimer); saveTimer = 0;
+      closeEmojiKeyboard();
+      readEditForm(true);
       state.view = 'timer';
+      owed = 0;
       document.getElementById('view-edit').classList.add('hidden');
       document.getElementById('view-timer').classList.remove('hidden');
+      Board21.window.setDragFromContent(true);
       handleResize();
       updateMenu();
       persistState();
     }
 
-    function renderEditForm() {
+    // The editor's changes, saved (a change typed, 300 ms on, or a button).
+    function saveEdits() {
+      clearTimeout(saveTimer); saveTimer = 0;
+      if (state.view !== 'edit') return;
+      readEditForm(false);
+      persistState();
+      drawCanvas();   // (the title bar and the line under the pie)
+    }
+    // A name saves at once too, as a note does, so a reload right after keeps it. (The minutes wait: "1" on the way to
+    // "10" isn't saved to every copy.)
+    function setupEditor() {
+      const edit = document.getElementById('view-edit');
+      edit.addEventListener('input', e => {
+        const card = e.target.closest && e.target.closest('.task-card');
+        if (card && e.target.classList.contains('task-name')) { nameDelete(card); saveEdits(); }   // (its ✕ follows the name at once)
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveEdits, 300);   // (after a name too: it carries what another copy changed meanwhile)
+      });
+      edit.addEventListener('change', e => { if (e.target.classList.contains('task-color')) saveEdits(); });   // (a colour picked)
+    }
+
+    // A box's whole number from lo to hi, or null (empty, a fraction, or out of range).
+    function wholeIn(box, lo, hi) {
+      if (!box) return null;
+      const v = box.value.trim(), n = Number(v);
+      return v !== '' && Number.isInteger(n) && n >= lo && n <= hi ? n : null;
+    }
+    // An activity's ✕ says which one it deletes, by the name in its box (or Activity).
+    function nameDelete(card) {
+      const name = card.querySelector('.task-name').value.trim(), btn = card.querySelector('.btn-delete');
+      const label = Board21.t('card.delete', { name: name || Board21.t('card.fallback') });
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+    }
+
+    // The editor's head: Σ Activities, Fixed time and its box, and the total beside Total time.
+    function renderEditHead(all) {
       const tasksSum = state.tasks.reduce((sum, t) => sum + Math.max(1, Number(t.minutes) || 1), 0);
       const isCustom = state.totalMode === 'custom';
-
-      // Update mode toggle buttons
       const sumBtn = document.getElementById('btn-mode-sum');
       const customBtn = document.getElementById('btn-mode-custom');
-      if (sumBtn && customBtn) {
-        sumBtn.classList.toggle('active', !isCustom);
-        customBtn.classList.toggle('active', isCustom);
-        sumBtn.textContent = 'Σ ' + Board21.t('edit.sum', { n: tasksSum });
-      }
-
-      // Show/hide fixed duration input row
-      const customRow = document.getElementById('custom-time-input-row');
-      if (customRow) {
-        customRow.style.display = isCustom ? 'flex' : 'none';
-      }
-
-      // Update total summary text
-      const summaryEl = document.getElementById('edit-total-summary');
-      if (summaryEl) {
-        const effectiveTotal = isCustom ? Math.max(tasksSum, state.totalMinutes || 60) : tasksSum;
-        summaryEl.textContent = Board21.t('edit.minutes', { n: effectiveTotal });
-      }
-
-      // Sync Total Time input
+      sumBtn.classList.toggle('active', !isCustom);
+      customBtn.classList.toggle('active', isCustom);
+      sumBtn.textContent = 'Σ ' + Board21.t('edit.sum', { n: tasksSum });
+      document.getElementById('custom-time-input-row').style.display = isCustom ? 'flex' : 'none';
+      const effectiveTotal = isCustom ? Math.max(tasksSum, state.totalMinutes || 60) : tasksSum;
+      document.getElementById('edit-total-summary').textContent = Board21.t('edit.minutes', { n: effectiveTotal });
       const totalInput = document.getElementById('edit-total-time');
-      if (totalInput) {
-        totalInput.value = state.totalMinutes || Math.max(60, tasksSum);
-      }
+      if (all && totalInput !== document.activeElement) totalInput.value = state.totalMinutes || Math.max(60, tasksSum);
+    }
+
+    // The cards drawn again. The box being typed in keeps its text, caret, and focus, on the card of the same activity: by
+    // default the card at its place, or card moveTo (-1: that activity is gone, and so is the text).
+    function renderEditForm(moveTo) {
+      const a = document.activeElement, at = a && a.tagName === 'INPUT' && a.closest('.task-card');
+      const keep = at ? { i: moveTo === undefined ? at.dataset.index : moveTo, cls: a.classList[0], value: a.value, from: a.selectionStart, to: a.selectionEnd } : null;
+      renderEditHead(true);
 
       const container = document.getElementById('tasks-list');
       container.innerHTML = '';
@@ -2016,7 +2223,7 @@
       };
       const minutesInput = (label, cls, value, max, aria) => {
         const wrap = make('div', { class: 'number-input-wrap' });
-        wrap.append(make('label', {}, label), make('input', { type: 'number', class: cls, value, min: cls === 'task-mins' ? 1 : 0, max, 'aria-label': aria }), make('span', {}, Board21.t('edit.min')));
+        wrap.append(make('label', {}, label), make('input', { type: 'number', class: cls, value, min: 1, max, 'aria-label': aria }), make('span', {}, Board21.t('edit.min')));
         return wrap;
       };
 
@@ -2027,13 +2234,12 @@
         card.dataset.emoji = getTaskEmoji(task);
 
         const isCurrent = index === state.activeIndex;
-        const currentRemainingMinutes = isCurrent ? Math.ceil(secsLeft() / 60) : task.minutes;
         const emoji = getTaskEmoji(task);
 
         const main = make('div', { class: 'task-row-main' });
         const emojiBtn = make('button', { type: 'button', class: 'btn-emoji-picker', id: 'emoji-btn-' + index, title: Board21.t('card.emoji'), 'aria-label': Board21.t('card.emoji') }, emoji);
         emojiBtn.onclick = () => openEmojiKeyboard(index);
-        const delBtn = make('button', { class: 'btn-delete', title: Board21.t('card.delete'), 'aria-label': Board21.t('card.delete') }, '✕');
+        const delBtn = make('button', { class: 'btn-delete' }, '✕');
         delBtn.onclick = () => removeTask(index);
         main.append(
           emojiBtn,
@@ -2043,37 +2249,101 @@
         );
         const details = make('div', { class: 'task-row-details' });
         details.append(minutesInput(Board21.t('card.time'), 'task-mins', task.minutes, MAX_MINUTES, Board21.t('card.minutes')));
-        if (isCurrent) details.append(minutesInput(Board21.t('card.left'), 'task-left-mins', currentRemainingMinutes, task.minutes, Board21.t('card.minutesLeft')));
+        if (isCurrent) details.append(minutesInput(Board21.t('card.left'), 'task-left-mins', Math.ceil(secsLeft() / 60), task.minutes, Board21.t('card.minutesLeft')));
         card.append(main, details);
+        nameDelete(card);
         container.appendChild(card);
       });
+      leftMinWas = Math.ceil(secsLeft() / 60);
+
+      const box = keep && container.querySelector(`.task-card[data-index="${keep.i}"] .${keep.cls}`);
+      if (box) {
+        box.value = keep.value;
+        box.focus();
+        try { box.setSelectionRange(keep.from, keep.to); } catch (e) { /* (a number box has no caret to set) */ }
+      }
     }
 
-    function readEditForm() {
-      // Read Total Session Time
-      const totalInput = document.getElementById('edit-total-time');
-      if (totalInput) {
-        state.totalMinutes = Math.min(MAX_TASKS * MAX_MINUTES, Math.max(1, parseInt(totalInput.value, 10) || 60));
-      }
+    // The editor follows the schedule without touching the box being typed in: after each save, on a change from another
+    // copy (all: every box; before: the activities until then), and as the current activity's minutes left go down. When
+    // the activities or the current one changed, the cards are drawn again, the box being typed in on its activity's card.
+    function syncEditor(all, before) {
+      if (state.view !== 'edit') return;
+      const cards = Array.from(document.querySelectorAll('.task-card')), focus = document.activeElement;
+      const current = cards.findIndex(c => c.querySelector('.task-left-mins'));
+      const typing = focus && focus.closest && focus.closest('.task-card'), i = typing ? Number(typing.dataset.index) : -1;
+      const now = before && i >= 0 ? whereNow(before[i], i) : i;
+      if (cards.length !== state.tasks.length || (cards.length && current !== state.activeIndex) || now !== i) { renderEditForm(now); return; }
+      renderEditHead(all);
+      const put = (el, v) => { if (el && el !== focus && el.value !== String(v)) el.value = v; };
+      cards.forEach((card, i) => {
+        const task = state.tasks[i];
+        if (all) {
+          card.dataset.emoji = getTaskEmoji(task);
+          card.querySelector('.btn-emoji-picker').textContent = getTaskEmoji(task);
+          put(card.querySelector('.task-color'), task.color);
+          put(card.querySelector('.task-name'), typedTaskName(task));
+          put(card.querySelector('.task-mins'), task.minutes);
+        }
+        nameDelete(card);
+        const left = card.querySelector('.task-left-mins');
+        if (left && left !== focus) {
+          const v = String(Math.ceil(secsLeft() / 60));
+          left.value = v;
+          left.defaultValue = v;
+          left.max = task.minutes;
+        }
+      });
+      leftMinWas = Math.ceil(secsLeft() / 60);
+    }
+
+    // Where an activity (was, at i) is in the schedule now, after a change here or in another copy: the activity with the
+    // same emoji, colour, minutes, and name, or three of them (one was changed), the nearest to i. -1: it was deleted.
+    function whereNow(was, i) {
+      if (!was) return -1;
+      let best = -1, most = 3;
+      state.tasks.forEach((t, j) => {
+        const n = ['emoji', 'color', 'minutes', 'name'].filter(k => t[k] === was[k]).length;
+        if (n > most || (n === most && (best < 0 || Math.abs(j - i) < Math.abs(best - i)))) { best = j; most = n; }
+      });
+      return best;
+    }
+
+    // The editor's boxes into the schedule (the caller saves). final: Done or closing, when a Fixed time shorter than the
+    // activities is raised to their sum (never while typing, so "100" on the way to "10" doesn't raise it for good).
+    function readEditForm(final) {
+      const total = wholeIn(document.getElementById('edit-total-time'), 1, MAX_TASKS * MAX_MINUTES);
+      if (total !== null) state.totalMinutes = total;
 
       const cards = document.querySelectorAll('.task-card');
       const updatedTasks = [];
 
       cards.forEach((card, i) => {
+        const was = state.tasks[i] || {};
         const color = card.querySelector('.task-color').value;
-        const emoji = card.dataset.emoji || getTaskEmoji(state.tasks[i]) || '⭐';
+        const emoji = card.dataset.emoji || getTaskEmoji(was) || '⭐';
         const rawName = card.querySelector('.task-name').value.trim().slice(0, 80);
         const name = `${emoji} ${rawName}`.trim();
-        const minutes = Math.min(MAX_MINUTES, Math.max(1, parseInt(card.querySelector('.task-mins').value, 10) || 5));
+        const minutes = wholeIn(card.querySelector('.task-mins'), 1, MAX_MINUTES) || was.minutes || 15;
 
-        // Handle edit of time left (only when it was changed: the box shows whole minutes)
-        const leftInput = card.querySelector('.task-left-mins');
         if (i === state.activeIndex) {
-          const userLeftMins = leftInput ? parseInt(leftInput.value, 10) : NaN;
-          if (!isNaN(userLeftMins) && leftInput.value !== leftInput.defaultValue) {
-            setLeft(Math.min(minutes * 60, Math.max(0, userLeftMins * 60)));
-          } else if (secsLeft() > minutes * 60) {
-            setLeft(minutes * 60);
+          if (owedAt !== i) { owed = 0; owedAt = i; }
+          // Time left typed: it wins, once (only when it was changed: the box shows whole minutes).
+          const leftInput = card.querySelector('.task-left-mins');
+          const typed = leftInput && leftInput.value !== leftInput.defaultValue ? wholeIn(leftInput, 1, minutes) : null;
+          if (typed !== null) {
+            setLeft(Math.min(minutes * 60, typed * 60));
+            leftInput.defaultValue = leftInput.value;
+            owed = 0;
+          } else if (!state.alarm && Number.isInteger(was.minutes) && minutes !== was.minutes) {
+            // Its Time changed: not started, it takes its new full time; started, the time used stays used. Typing never
+            // ends it: shortened to the time used or less, it keeps its time left, up to the new time. owed keeps the
+            // time used that this hides, so "1" on the way to "10" loses none of it.
+            const used = was.minutes * 60 - secsLeft() + owed;
+            let left;
+            if (minutes * 60 - used > 0) { left = minutes * 60 - used; owed = 0; }
+            else { left = Math.min(secsLeft(), minutes * 60); owed = used - (minutes * 60 - left); }
+            if (left !== secsLeft()) setLeft(left);
           }
         }
 
@@ -2084,7 +2354,7 @@
 
       // Ensure totalMinutes accommodates the sum of activities when in custom mode
       const sum = state.tasks.reduce((acc, t) => acc + t.minutes, 0);
-      if (state.totalMode === 'custom' && state.totalMinutes < sum) {
+      if (final && state.totalMode === 'custom' && state.totalMinutes < sum) {
         state.totalMinutes = sum;
       }
 
@@ -2104,15 +2374,20 @@
     }
 
     function setTotalMode(mode) {
-      readEditForm();
+      clearTimeout(saveTimer); saveTimer = 0;
+      readEditForm(false);
       state.totalMode = mode;
       renderEditForm();
+      persistState();
+      drawCanvas();
     }
 
     function addNewTask() {
-      readEditForm();
+      clearTimeout(saveTimer); saveTimer = 0;
+      readEditForm(false);
       if (state.tasks.length >= MAX_TASKS) {
         Board21.toast(Board21.ui('toast.max', { n: MAX_TASKS }));
+        persistState();
         return;
       }
       const palette = TASK_COLORS;
@@ -2127,24 +2402,36 @@
       });
       if (state.tasks.length === 1) setLeft(15 * 60);   // the first activity starts full
       renderEditForm();
+      persistState();
+      drawCanvas();
     }
 
+    // ✕: another activity goes and the current one keeps its time left. The current one: the one that takes its place
+    // starts at its full time (and an alarm ringing for it stops).
     function removeTask(index) {
-      readEditForm();
+      clearTimeout(saveTimer); saveTimer = 0;
+      readEditForm(false);
       if (index >= 0 && index < state.tasks.length) {
         state.tasks.splice(index, 1);
-        if (state.activeIndex >= state.tasks.length) {
-          state.activeIndex = Math.max(0, state.tasks.length - 1);
-        }
-        if (state.tasks.length > 0) {
-          setLeft(state.tasks[state.activeIndex].minutes * 60);
-        } else {
+        if (state.tasks.length === 0) {
+          state.activeIndex = 0;
           state.secondsLeft = 0;
           state.running = false;
           state.endsAt = null;
+          stopAlarm();
+        } else if (index < state.activeIndex) {
+          state.activeIndex--;
+        } else if (index === state.activeIndex) {
+          if (state.activeIndex >= state.tasks.length) state.activeIndex = state.tasks.length - 1;
+          stopAlarm();
+          setLeft(state.tasks[state.activeIndex].minutes * 60);
+          owed = 0;
         }
         renderEditForm();
       }
+      persistState();
+      updateMenu();
+      drawCanvas();
     }
 
     // --- Google Emoji Keyboard Controller ---
@@ -2272,6 +2559,7 @@
         }
       }
       closeEmojiKeyboard();
+      saveEdits();
     }
 
     // Launch Widget
