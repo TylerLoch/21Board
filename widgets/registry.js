@@ -88,14 +88,16 @@ self.BOARD21_WIDGETS = [
   {
     id: 'calendar',
     name: 'Calendar',
-    description: 'See the month, with today highlighted.',
-    version: '1.0.0',
+    description: 'See the month, mark days, and count down.',
+    version: '2.0.0',
     entry: 'widgets/calendar/index.html',
-    files: ['widgets/calendar/index.html', 'widgets/calendar/words.js'],
+    // Goes online only to read a calendar link a teacher adds (links.js): a Google link through Google's Calendar API with
+    // the key in keys.json, which is never one of these files.
+    files: ['widgets/calendar/index.html', 'widgets/calendar/words.js', 'widgets/calendar/cal-core.js', 'widgets/calendar/ccsd21.js', 'widgets/calendar/ics.js', 'widgets/calendar/links.js'],
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#db2777',
     icon: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/><rect x="13" y="13.5" width="4" height="3.5" rx="0.8" fill="currentColor" stroke="none"/></svg>',
-    window: { width: 420, height: 380, minWidth: 220, minHeight: 200 },
+    window: { width: 420, height: 440, minWidth: 220, minHeight: 200 },
     permissions: []
   },
   {

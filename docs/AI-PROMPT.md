@@ -244,7 +244,11 @@ board's own *Zoom to fill*, *Reset…*, and *Close*. Set it with `Board21.menu.s
   a row of up to 12 color circles; tapping one sends its id. Colors `#rgb` or `#rrggbb` only.
 - `{ label: 'Size', choices: [{ id: 'size:1', label: '1', checked: true }, …] }`: a row of up to 12 short
   choices, such as numbers, drawn like the swatches. A label shows up to 3 characters.
-- At most **24 items** (a row of swatches or choices counts as one). Every command and checkmark item has its own id.
+- `{ id: 'speed', label: 'Speed', value: 'Fast', sub: [ … ] }`: a row that opens a short list beside the menu, up to 16
+  plain rows, lines, and headings. Tapping one sends its id.
+- `value: 'Fast'`: short grey text at the right of any row.
+- At most **24 items** (a row of swatches or choices, or a submenu row, counts as one). Every command and checkmark item
+  has its own id.
   Short labels. Icons are optional (an inline `<svg …>` string only).
 - **Call `menu.set()` again whenever a checkmark, label, or disabled state changes** (not on every tick).
 
@@ -305,6 +309,7 @@ content. Keep your buttons out of them.
   language); dates with `Board21.format.date(d, { weekday: 'long' })`, and numbers always in English form;
   `ctx.kiosk` (a locked-down Chromebook: links can't open new windows, so hide them); `ctx.devMode`
   (Developer mode is on: extra details may show).
+- `Board21.context.locked` and `Board21.on('lock', locked => …)`: hold back editing while the board is locked.
 
 ## Dragging
 

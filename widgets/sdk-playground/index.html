@@ -234,9 +234,12 @@
     ],
     icon: [
       { id: 'options', label: 'Options…', icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>' }
+    ],
+    submenu: [
+      { id: 'count', label: 'Count to', value: 'Off', sub: [{ id: 'to:3', label: '3' }, { id: 'to:10', label: '10', checked: true }, { separator: true }, { id: 'to:off', label: 'Off' }] }
     ]
   };
-  const EXAMPLE_NAMES = { checkmarks: 'Checkmarks', heading: 'Heading', swatches: 'Swatches', choices: 'Choices', icon: 'Icon' };
+  const EXAMPLE_NAMES = { checkmarks: 'Checkmarks', heading: 'Heading', swatches: 'Swatches', choices: 'Choices', icon: 'Icon', submenu: 'Submenu' };
 
   // ---- A words table to try t() and ui() with. It's added as the page loads, so t() works before any Run.
   const EXAMPLE_WORDS = {
@@ -252,8 +255,8 @@
   Board21.words(EXAMPLE_WORDS);
 
   // ---- Events, and what a handler gets.
-  const EVENTS = ['data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'file', 'timers'];
-  const SIGNATURES = { data: '(data, { reason })', config: '(config, { reason })', theme: '(theme, palette)', resize: '(info)', resizestart: '()', resizeend: '()', focus: '()', blur: '()', menu: '(id, item)', beforeclose: '()', file: '(file, { reason })', timers: '(timers)' };
+  const EVENTS = ['data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock', 'file', 'timers'];
+  const SIGNATURES = { data: '(data, { reason })', config: '(config, { reason })', theme: '(theme, palette)', resize: '(info)', resizestart: '()', resizeend: '()', focus: '()', blur: '()', menu: '(id, item)', beforeclose: '()', lock: '(locked)', file: '(file, { reason })', timers: '(timers)' };
 
   // ---- Every call. args: [name, kind, default, nullable]. prop: a value read, not called.
   const json = v => JSON.stringify(v, null, 2);
@@ -503,7 +506,7 @@
   wide.addEventListener('change', () => { showTab(current); if (wide.matches) Log.toEnd(); });
 
   // ---- State: content, config, window info and the context, as they are now.
-  const CONTEXT_KEYS = ['widgetId', 'widgetName', 'widgetVersion', 'instance', 'theme', 'palette', 'locale', 'language', 'uiLanguage', 'uiLocale', 'devMode', 'boardVersion', 'sdkProtocol', 'host', 'kiosk', 'timers', 'standalone'];   // (on the board, only the Traffic Light and Clock get timers: — here)
+  const CONTEXT_KEYS = ['widgetId', 'widgetName', 'widgetVersion', 'instance', 'theme', 'palette', 'locale', 'language', 'uiLanguage', 'uiLocale', 'devMode', 'boardVersion', 'sdkProtocol', 'host', 'kiosk', 'locked', 'timers', 'standalone'];   // (on the board, only the Traffic Light and Clock get timers: — here)
   const WINDOW_KEYS = ['width', 'height', 'x', 'y', 'maximized', 'focused', 'zoom', 'corners'];
   const SECTIONS = { data: 'Content', config: 'Config' };
   function row(attr, key, label, derived) {

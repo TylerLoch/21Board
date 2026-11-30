@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="8ec25d7d">
+<html lang="en" data-build="4c02e153">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -472,7 +472,12 @@
     .menu-item svg.more { width: 18px; height: 18px; margin-left: -6px; color: var(--muted); }
     .menu-item[aria-expanded="true"] { background: var(--active-bg); }
     .menu-item[aria-expanded="true"] svg.more { color: var(--primary); }
-    /* The flyout, #menu-sub, is a plain .menu beside #menu (Menu.positionSub places it): no new rules. */
+    /* The flyout, #menu-sub, is a .menu beside #menu (Menu.positionSub places it), for Language or a widget's submenu. A
+       greyed row there is aria-disabled, so the arrow keys still reach it. A long label wraps, and its value never shrinks. */
+    #menu-sub .menu-item[aria-disabled="true"] { opacity: .45; cursor: default; }
+    @media (hover: hover) { #menu-sub .menu-item[aria-disabled="true"]:hover { background: none; } }
+    #menu-sub .menu-item .label { white-space: normal; }
+    #menu-sub .menu-item .value { flex-shrink: 0; }
     .menu-sep { height: 1px; flex: 0 0 auto; background: var(--border); margin: 5px 8px; }
     .menu-confirm { flex: 0 0 auto; padding: 10px 12px 6px; font-size: 14px; color: var(--muted); max-width: 280px; line-height: 1.35; }
     /* Widget menu extras: section headings, a row of color swatches, and a row of short choices drawn like them. */

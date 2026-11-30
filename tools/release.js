@@ -18,6 +18,9 @@
  *   index.html   data-build on <html>, so board.js can tell that the page it runs in is the same build
  * sdk/dev/board-shell.js is one of the files, so tools/build-sdk.js is run first.
  *
+ * Both also check that no file git tracks holds a Google API key (AIza and 35 more letters): the Calendar's key lives
+ * only in keys.json on the host, which git ignores (README, "Calendar"). Without git, that check is skipped.
+ *
  * No dependencies.
  */
 'use strict';
@@ -87,7 +90,23 @@ function stamp(read) {
   return { version, build, out, changed };
 }
 
-module.exports = { stamp };
+// Every file git tracks, read for a Google API key. Returns the problems (none: []), or null when git can't list them.
+const KEY = /AIza[0-9A-Za-z_-]{35}/;
+function keyCheck(root) {
+  let list;
+  try { list = require('child_process').execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\0').filter(Boolean); } catch (e) { return null; }
+  const out = [];
+  for (const f of list) {
+    let text;
+    try { text = fs.readFileSync(path.join(root, f), 'latin1'); } catch (e) { continue; }   // (deleted, not yet committed)
+    if (text.indexOf('\0') >= 0 || !KEY.test(text)) continue;   // (a binary file, or none)
+    const n = text.slice(0, text.search(KEY)).split('\n').length;
+    out.push(`${f} line ${n} holds a Google API key. Take it out, and make a new key.`);
+  }
+  return out;
+}
+
+module.exports = { stamp, keyCheck };
 
 if (require.main === module) {
   const ROOT = path.join(__dirname, '..');
@@ -96,6 +115,9 @@ if (require.main === module) {
   if (!check) require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-sdk.js')], { stdio: 'inherit' });
   let r;
   try { r = stamp(read); } catch (e) { console.error('The release can’t be stamped: ' + (e.code === 'ENOENT' ? `${path.relative(ROOT, e.path)} is listed for offline use but doesn’t exist` : e.message)); process.exit(1); }
+  const keys = keyCheck(ROOT);
+  if (keys === null) console.log('Can’t list tracked files. Key check skipped.');
+  else if (keys.length) { for (const k of keys) console.error(k); process.exit(1); }
   const stale = Object.keys(r.out).filter(f => r.out[f] !== read(f).toString('utf8'));
   if (check) {
     if (stale.length) {

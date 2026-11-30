@@ -1388,6 +1388,171 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
   }],
 
   // Release 2026.11.18-20: no browser menu on a right-click or a long press, except in text boxes and Developer mode.
+  ['Window menu: a widget’s submenus (open and choose, values, the keyboard and screen readers, Lock, two columns, the 24 and 16 limits, the dev window, and standalone)', async (browser) => {
+    const errors = [];
+    const SUB = [{ id: 'to:a', label: 'Winter break', value: 'Dec 21', checked: true }, { id: 'to:none', label: 'None yet', disabled: true }, { separator: true },
+      { heading: true, label: 'Count' }, { id: 'count:all', label: 'Count all days', checked: false }, { id: 'count:school', label: 'Count school days only', checked: true }];
+    const MENU = [{ id: 'plain', label: 'Plain row' }, { separator: true }, { id: 'count', label: 'Count down to', value: 'Winter break', sub: SUB },
+      { id: 'school', label: 'School dates', sub: [{ id: 'school:none', label: 'None yet', disabled: true }] }, { label: 'No id', sub: [{ id: 'x', label: 'X' }] }];
+    for (const screen of [{ name: '1366 × 768', viewport: { width: 1366, height: 768 } }, { name: '1920 × 1080 at Size 200%', viewport: { width: 1920, height: 1080 }, scale: 2 }]) {
+      const ctx = await browser.newContext({ viewport: screen.viewport });
+      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+      await page.goto(BASE); await boardUp(page); await freeBoard(page);
+      if (screen.scale) { await page.evaluate(s => window.__board21.setBoardScale(s), screen.scale); await page.waitForTimeout(300); }
+      await page.evaluate(() => window.__board21.openWidget('notes'));
+      await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('notes:1'); return !!(w && w.connected && w.menuItems.length); }));
+      const f = page.frameLocator('.win[data-ikey="notes:1"] iframe');
+      // The test's menu, in place of Notes' own, and every id (and item label) the widget hears from it.
+      const setMenu = items => f.locator('body').evaluate((b, items) => {
+        if (!window.__got) { window.__got = []; Board21.on('menu', (id, item) => window.__got.push(id + '=' + (item ? item.label : ''))); const set = Board21.menu.set; window.__set = items => set.call(Board21.menu, items); Board21.menu.set = () => Promise.resolve(); }
+        return window.__set(items);
+      }, items);
+      const got = () => f.locator('body').evaluate(() => window.__got.slice());
+      const openMenu = async () => { if (await page.locator('#menu.open').count()) { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(150); } await page.click('.win[data-ikey="notes:1"] .win-label'); await page.waitForTimeout(300); };
+      const row = id => page.locator(`#menu [data-act="sub"][data-sub="${id}"]`);
+      const flyout = () => page.evaluate(() => { const s = document.getElementById('menu-sub'), m = document.getElementById('menu'); if (!s.classList.contains('open')) return null; const a = s.getBoundingClientRect(), b = m.getBoundingClientRect();
+        return { label: s.getAttribute('aria-label'), beside: a.left >= b.right - 1 || a.right <= b.left + 1, onScreen: a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight, items: [...s.querySelectorAll('[data-id]')].map(e => e.dataset.id), focus: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.id || document.activeElement.dataset.sub || '' : '' }; });
+      const focused = () => page.evaluate(() => { const a = document.activeElement; return a && a.dataset ? a.dataset.id || (a.dataset.sub ? 'row:' + a.dataset.sub : a.dataset.act || '') : ''; });
+      await setMenu(MENU); await page.waitForTimeout(200);
+      const S = screen.name;
+      await openMenu();
+      const r = await row('count').evaluate(b => ({ value: (b.querySelector('.value') || {}).textContent, more: !!b.querySelector('svg.more'), pop: b.getAttribute('aria-haspopup'), exp: b.getAttribute('aria-expanded'), role: b.getAttribute('role') }));
+      ok(r.value === 'Winter break' && r.more && r.pop === 'menu' && r.exp === 'false' && r.role === 'menuitem' && !(await page.locator('#menu', { hasText: 'No id' }).count()),
+        `${S}: a row with sub shows its value and a chevron, as a collapsed submenu; one with no id is left out (${JSON.stringify(r)})`);
+      await row('count').click(); await page.waitForTimeout(250);
+      let fl = await flyout();
+      ok(!!fl && fl.label === 'Count down to' && fl.beside && fl.onScreen && fl.items.join() === 'to:a,to:none,count:all,count:school' && await row('count').getAttribute('aria-expanded') === 'true',
+        `${S}: a tap opens #menu-sub beside the menu, named by its row (${JSON.stringify(fl)})`);
+      await page.click('#menu-sub [data-id="to:none"]', { force: true }); await page.waitForTimeout(200);   // (force: Playwright won't tap what's aria-disabled)
+      ok(!!(await flyout()) && (await got()).length === 0 && await page.locator('#menu-sub [data-id="to:none"]').getAttribute('aria-disabled') === 'true', `${S}: a disabled item does nothing`);
+      await page.click('#menu-sub [data-id="to:a"]'); await page.waitForTimeout(250);
+      ok((await got()).join() === 'to:a=Winter break' && !(await page.locator('#menu.open').count()) && !(await flyout()), `${S}: a choice sends its id with the item and closes both (${await got()})`);
+      // The keyboard.
+      await page.focus('.win[data-ikey="notes:1"] .win-label'); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
+      await row('count').focus(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200);
+      const k1 = await focused();
+      await page.keyboard.press('ArrowDown'); const k2 = await focused();
+      await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(150); const k3 = await focused(), open3 = !!(await flyout());
+      await page.keyboard.press('Enter'); await page.waitForTimeout(150); const k4 = await focused();
+      await page.keyboard.press('Escape'); await page.waitForTimeout(150); const k5 = await focused(), open5 = !!(await flyout()), menu5 = await page.locator('#menu.open').count();
+      await page.keyboard.press('Escape'); await page.waitForTimeout(150); const menu6 = await page.locator('#menu.open').count();
+      ok(k1 === 'to:a' && k2 === 'to:none' && k3 === 'row:count' && !open3 && k4 === 'to:a' && k5 === 'row:count' && !open5 && menu5 === 1 && menu6 === 0,
+        `${S}: ArrowRight opens it on the checked item, the arrows reach a disabled one, ArrowLeft goes back to the row, Enter opens it, Escape closes the flyout and then the menu (${[k1, k2, k3, open3, k4, k5, open5, menu5, menu6].join(', ')})`);
+      // Language's flyout and a widget's, one at a time.
+      await openMenu(); await row('count').click(); await page.waitForTimeout(150);
+      await page.click('#menu [data-act="lang"]'); await page.waitForTimeout(200);
+      const a1 = await flyout(), a1row = await row('count').getAttribute('aria-expanded');
+      await row('school').click(); await page.waitForTimeout(200);
+      const a2 = await flyout(), a2lang = await page.locator('#menu [data-act="lang"]').getAttribute('aria-expanded');
+      ok(!!a1 && a1.label === 'Language' && a1row === 'false' && !!a2 && a2.label === 'School dates' && a2.items.join() === 'school:none' && a2lang === 'false', `${S}: opening Language closes the widget’s flyout, and the other way round`);
+      // A menu sent again while its flyout is open.
+      await row('count').click(); await page.waitForTimeout(150);
+      await page.focus('#menu-sub [data-id="count:all"]');
+      await setMenu(MENU); await page.waitForTimeout(250);
+      const b1 = await flyout();
+      await setMenu([{ id: 'added', label: 'Added above' }].concat(MENU)); await page.waitForTimeout(250);
+      const b2 = await flyout(), b2row = await row('count').getAttribute('aria-expanded');
+      await setMenu(MENU.filter(i => i.id !== 'count')); await page.waitForTimeout(250);
+      const b3 = await flyout();
+      ok(!!b1 && b1.focus === 'count:all' && !!b2 && b2.label === 'Count down to' && b2row === 'true' && b2.focus === 'count:all' && !b3,
+        `${S}: menu.set while open keeps the flyout and the keyboard where they were, on the same row when one is added above, and closes it when the row goes (${JSON.stringify([b1 && b1.focus, b2 && b2.label, b3])})`);
+      await setMenu(MENU);
+      // Lock: the widget's rows stay, Language goes.
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+      await lockBoard(page, 'widgets'); await openMenu();
+      ok(await row('count').count() === 1 && !(await page.locator('#menu [data-act="lang"]').count()), `${S}: under Lock the submenu row stays and Language goes`);
+      await row('count').click(); await page.waitForTimeout(200);
+      ok(!!(await flyout()), `${S}: and its flyout still opens`);
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await unlockBoard(page);
+      // 24 rows, in two columns: the flyout stays beside the menu, on screen.
+      const many = Array.from({ length: 22 }, (_, i) => ({ id: 'r' + i, label: 'Row number ' + (i + 1) })).concat([{ id: 'count', label: 'Count down to', value: 'Off', sub: SUB }]);
+      await setMenu(many); await page.setViewportSize({ width: screen.viewport.width, height: 520 }); await page.waitForTimeout(300);
+      await openMenu();
+      const cols = await page.locator('#menu.cols').count();
+      await row('count').click(); await page.waitForTimeout(250);
+      fl = await flyout();
+      ok(cols === 1 && !!fl && fl.beside && fl.onScreen, `${S}: a menu of 24 rows in two columns places the flyout beside it, on screen (${cols}; ${JSON.stringify(fl)})`);
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.setViewportSize(screen.viewport); await page.waitForTimeout(300);
+      // The 16 limit, a nested sub, and a 40-letter row with its date.
+      const LONG = 'A forty-letter name for a field trip day';   // (40 letters)
+      const big = Array.from({ length: 17 }, (_, i) => ({ id: 's' + i, label: 'Item ' + (i + 1) })); big[1] = { id: 'long', label: LONG, value: 'Dec 21' }; big[2] = { id: 'nest', label: 'Nested', sub: [{ id: 'n1', label: 'N1' }] };
+      await setMenu([{ id: 'count', label: 'Count down to', value: 'Dec 21', sub: big }]); await page.waitForTimeout(250);
+      const kept = await page.evaluate(() => { const r = window.__board21.state.wins.get('notes:1').menuItems.find(i => i.id === 'count'); return { n: r.sub.length, nested: r.sub.some(i => i.sub) || r.sub.some(i => i.id === 'nest'), last: r.sub[r.sub.length - 1].id }; });
+      ok(kept.n === 15 && !kept.nested && kept.last === 's15', `${S}: a 17th submenu item and a nested sub are left out (${JSON.stringify(kept)})`);
+      await openMenu(); await row('count').click(); await page.waitForTimeout(250);
+      const whole = await page.locator('#menu-sub [data-id="long"]').evaluate(b => { const l = b.querySelector('.label'), v = b.querySelector('.value'), cs = getComputedStyle(l);
+        return { label: l.textContent, wrapped: l.getBoundingClientRect().height > parseFloat(cs.lineHeight || '18') * 1.4 || l.scrollWidth <= l.clientWidth, cut: l.scrollWidth > l.clientWidth + 1 || cs.textOverflow === 'ellipsis' && l.scrollWidth > l.clientWidth, value: v.textContent, vcut: v.scrollWidth > v.clientWidth + 1 }; });
+      ok(whole.label === LONG && !whole.cut && whole.value === 'Dec 21' && !whole.vcut, `${S}: a flyout row with a 40-letter label and a date shows every letter (${JSON.stringify(whole)})`);
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+      await ctx.close();
+    }
+    // The Calendar's Count down to row, counting down to a mark with a 40-letter name.
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'America/Chicago', locale: 'en-US' });
+      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+      await page.clock.setFixedTime(new Date('2026-11-30T10:00:00-06:00'));
+      await page.goto(BASE); await boardUp(page); await freeBoard(page);
+      await page.evaluate(() => window.__board21.openWidget('calendar'));
+      await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('calendar:1'); return !!(w && w.connected && w.menuItems.length); }));
+      const LONG = 'A forty-letter name for a field trip day';
+      await page.evaluate(async label => { const w = window.__board21.state.wins.get('calendar:1'), B = w.iframe.contentWindow.Board21; const d = { v: 1, marks: [{ id: 'long1', d: '2026-12-04', kind: 'trip', label }], imports: [] }, c = { v: 2, countTo: { mark: 'long1', d: '2026-12-04' } };
+        await B.save(d); await B.saveConfig(c); w.post('data', { data: d, reason: 'remote' }); w.post('config', { config: c, reason: 'remote' }); }, LONG);
+      await page.waitForTimeout(600);
+      await page.click('.win[data-ikey="calendar:1"] .win-label'); await page.waitForTimeout(250);
+      const value = await page.locator('#menu [data-act="sub"][data-sub="count"] .value').textContent();
+      await page.click('#menu [data-act="sub"][data-sub="count"]'); await page.waitForTimeout(250);
+      const it = await page.locator('#menu-sub [data-id="to:m:long1"]').evaluate(b => { const l = b.querySelector('.label'); return { label: l.textContent, cut: l.scrollWidth > l.clientWidth + 1, value: (b.querySelector('.value') || {}).textContent, on: b.getAttribute('aria-checked') }; });
+      ok(value === 'Dec 4' && it.label === LONG && !it.cut && it.value === 'Dec 4' && it.on === 'true', `the Calendar’s Count down to row shows Dec 4 for a 40-letter mark, and its flyout row shows every letter (${value}; ${JSON.stringify(it)})`);
+      await ctx.close();
+    }
+    // The dev window's Checks name a submenu over 16 items and one nested inside another.
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+      const items = JSON.stringify([{ id: 'count', label: 'Count to', sub: Array.from({ length: 17 }, (_, i) => i === 3 ? { id: 'nest', label: 'Nested', sub: [{ id: 'n1', label: 'N1' }] } : { id: 's' + i, label: 'Item ' + i }) }]);
+      await ctx.route(BASE + 'test-submenu.html', r => r.fulfill({ status: 200, contentType: 'text/html', body: `<!DOCTYPE html><html lang="en"><head><script src="${BASE}sdk/board21.js"></script><meta charset="utf-8"><title>Submenu</title></head><body>x<script>Board21.ready().then(() => Board21.menu.set(${items}));</script></body></html>` }));
+      await page.goto(BASE + 'test-submenu.html');
+      const titles = await eventually(async () => (await page.evaluate(() => window.__board21DevWindow && window.__board21DevWindow.state().checks.map(c => c.title))).some(t => /submenu/i.test(t)), 15000)
+        ? await page.evaluate(() => window.__board21DevWindow.state().checks.map(c => c.title)) : [];
+      ok(titles.includes('A submenu has 17 items') && titles.includes('A submenu holds something the board leaves out'), `the dev window’s Checks name both (${titles.join(' | ')})`);
+      await ctx.close();
+    }
+    // Standalone: the stand-in lists a submenu's items.
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+      await page.goto(BASE + 'widgets/sdk-playground/index.html#b21-bare'); await page.waitForTimeout(800);
+      const form = page.locator('[data-call="Board21.menu.set"]');
+      await form.locator('[data-example="submenu"]').click(); await form.locator('.run').click(); await page.waitForTimeout(400);
+      const opts = await page.locator('select[data-b21-chrome] option').allTextContents();
+      ok(opts.some(o => /Count to: 10/.test(o)), `standalone, the stand-in lists “Count to: 10” (${opts.join(' | ')})`);
+      await ctx.close();
+    }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  ['SDK: the lock reaches widgets', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    await page.evaluate(() => window.__board21.openWidget('notes'));
+    await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('notes:1'); return !!(w && w.connected); }));
+    const f = page.frameLocator('.win[data-ikey="notes:1"] iframe');
+    const heard = () => f.locator('body').evaluate(() => { if (!window.__locks) { window.__locks = []; Board21.on('lock', v => window.__locks.push(v)); } return { locked: Board21.context.locked, heard: window.__locks.slice() }; });
+    const a = await heard();
+    await lockBoard(page, 'widgets'); await page.waitForTimeout(300);
+    const b = await heard();
+    await unlockBoard(page); await page.waitForTimeout(300);
+    const c = await heard();
+    ok(a.locked === false && b.locked === true && b.heard.join() === 'true' && c.locked === false && c.heard.join() === 'true,false', `context.locked is false, a lock sends lock with true and sets it, an unlock false (${JSON.stringify([a, b, c])})`);
+    await lockBoard(page, 'widgets'); await page.reload(); await boardUp(page);
+    await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('notes:1'); return !!(w && w.connected); }));
+    const d = await page.frameLocator('.win[data-ikey="notes:1"] iframe').locator('body').evaluate(() => Board21.context.locked);
+    ok(d === true, `a window opened while locked starts with context.locked true (${d})`);
+    await unlockBoard(page);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
   ['Right-click: no browser menu', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     await stubVideos(ctx);

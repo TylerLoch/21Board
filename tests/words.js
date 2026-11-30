@@ -17,6 +17,8 @@
  *   14. the Calculator: its engine's English is words.js's, and its problems read aloud in four languages, against typed
  *      cases.
  *   15. Weather's sentences, against typed cases, and the English dates Intl gives.
+ *   16. The Calendar's sentences: "Yesterday was …" for each day of the week in Russian and Ukrainian, whose verb
+ *      follows the weekday, against typed cases.
  * The rule checks, the Sheet, and the engine's plurals run on a widget of the tests' own (FIXTURE below), so a
  * reviewer's edit to a real widget's words never breaks them, but for 13 to 15. It writes no file: every broken copy and
  * round trip stays in memory.
@@ -821,6 +823,27 @@ test('Weather’s sentences, case by case, and the English dates Intl gives', ()
   eq([D('2026-11-30', { weekday: 'short', month: 'short', day: 'numeric' }), D('2026-11-24', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' }), D('2026-11-24', { month: 'short', day: 'numeric', year: 'numeric' })],
     ['Mon, Nov 30', 'Tue, November 24, 2026', 'Nov 24, 2026'], 'dates');
   eq(off.slice(0, 12), [], 'Weather’s sentences');
+});
+
+// ---- 16. The Calendar's sentences: line.yesterday.<day> from its table, filled with Intl's weekday in each language, for
+// today Monday through Sunday. Typed here on purpose: the verb's ending follows the weekday's gender.
+const CAL_YESTERDAY = {
+  ru: ['Вчера было воскресенье.', 'Вчера был понедельник.', 'Вчера был вторник.', 'Вчера была среда.', 'Вчера был четверг.', 'Вчера была пятница.', 'Вчера была суббота.'],
+  uk: ['Учора була неділя.', 'Учора був понеділок.', 'Учора був вівторок.', 'Учора була середа.', 'Учора був четвер.', 'Учора була п’ятниця.', 'Учора була субота.']
+};
+test('the Calendar’s “Yesterday was …” in Russian and Ukrainian, for each day of the week', () => {
+  need();
+  const table = W.parse('widgets/calendar/words.js', read('widgets/calendar/words.js')), LOC = { ru: 'ru-RU', uk: 'uk-UA' }, DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], off = [];
+  for (const lang of ['ru', 'uk']) {
+    const w = engine(lang, table);
+    for (let i = 0; i < 7; i++) {   // today is Monday, November 30, 2026, then each day after it: yesterday is Sunday, Monday, …
+      const y = new Date(2026, 10, 29 + i), answer = Words.format.date(y, { weekday: 'long' }, LOC[lang]);
+      const got = w.t('line.yesterday.' + DAYS[y.getDay()], { answer });
+      if (got !== CAL_YESTERDAY[lang][i]) off.push(`${lang} ${DAYS[y.getDay()]}: “${got}”, want “${CAL_YESTERDAY[lang][i]}”`);
+    }
+    if (w.said.length) off.push(`${lang}: ${w.said.slice(0, 3).map(s => s.join(' ')).join(' | ')}`);
+  }
+  eq(off, [], 'the Calendar’s sentences');
 });
 
 // ---- Results ----------------------------------------------------------------------------------------------------------

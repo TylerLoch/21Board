@@ -194,7 +194,23 @@ const W = {
   // Running with Lap list on, after a lap for each of five runners. (The 16:9 board's default window grows for the list.)
   stopwatch: { r: { w: 1100, h: 660 }, set: async (p, ik) => { await choose(p, ik, 'Lap list', { exact: true }); await lapsRun(p, ik, [5200, 4600, 3900, 5300, 4400], 2600); } },
   'task-timer': { r: { w: 760, h: 1000 }, set: async (p, ik) => { await taskSchedule(p, ik, [{ name: 'Reading', min: 20, emoji: 'book' }, { name: 'Writing', min: 15, emoji: 'pencil' }, { name: 'Clean up', min: 5, emoji: 'broom' }]); await frame(p, ik).locator('#btn-playpause').click(); await wait(p, 5000); } },
-  calendar: { r: { w: 840, h: 760 } },
+  // On the guide's Friday, through its own menu and taps: a Field trip on December 3 (from November's last row), Count down
+  // to › Winter break, and Day of school.
+  calendar: { r: { w: 840, h: 760 }, set: async (p, ik) => {
+    const f = frame(p, ik);
+    const menu = async (id, sub) => {
+      await p.click(`.win[data-ikey="${ik}"] .win-label`); await wait(p, 300);
+      if (sub) { await p.click(`#menu [data-act="sub"][data-sub="${sub}"]`); await wait(p, 300); await p.click(`#menu-sub [data-id="${id}"]`); } else await p.click(`#menu [data-id="${id}"]`);
+      await wait(p, 500);
+    };
+    await menu('edit');
+    await f.locator('[data-d="2026-12-03"]').click(); await wait(p, 400);
+    await f.locator('.kind[data-kind="trip"]').click(); await wait(p, 300);
+    await f.locator('#mk-done').click(); await wait(p, 300);
+    await f.locator('#done').click(); await wait(p, 300);
+    await menu('to:c:winterBreak:2026-12-21', 'count');
+    await menu('day-of-school');
+  } },
   notes: { r: { w: 820, h: 640 }, set: (p, ik) => typeNote(p, ik, AGENDA) },
   // (The wheel lands on Eli, as the guide's alt text says: its fair draw takes this random number.)
   'name-picker': { r: { w: 900, h: 700 }, set: async (p, ik) => { await addNames(p, ik); await choose(p, ik, 'Spinning wheel', { exact: true });

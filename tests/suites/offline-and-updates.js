@@ -1000,6 +1000,50 @@ module.exports = T => {
     ok(readme.includes('Updated to …') && data.includes('`localStorage["21board-last-release"]`'), 'the README names “Updated to …”, and the data format guide names its key');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
+  ['Offline: keys.json never touches an update', async (browser) => {
+    const errors = [];
+    const watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; };
+    const controlled = p => p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
+    const offered = p => p.waitForFunction(() => !!window.__board21 && !!window.__board21.state.sw.updateReady, null, { timeout: 20000 });
+    const GICS = 'https://calendar.google.com/calendar/ical/' + encodeURIComponent('ccsd21.org_hmmvndirsrte943inu9gg2fua4@group.calendar.google.com') + '/public/basic.ics';
+    // The precache list and FILES, as tools/release.js stamps them, never name keys.json.
+    const r = release.stamp(f => fs.readFileSync(path.join(ROOT, f)));
+    const files = (/const FILES = (\{[^}]*\})/.exec(r.out['sw.js']) || [])[1] || '';
+    ok(!/keys\.json/.test(files) && !/keys\.json/.test(fs.readFileSync(path.join(ROOT, 'widgets', 'registry.js'), 'utf8').replace(/\/\/.*$/gm, '')) && !/keys\.json/.test(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').replace(/\/\/.*$/gm, '')),
+      'the files the service worker saves (PRECACHE: the shell and every widget’s files) and FILES never name keys.json');
+    for (const [name, fault] of [['keys-none', null], ['keys-404', res => { res.writeHead(404, { 'Content-Type': 'text/html' }); res.end('<html>Not found</html>'); return true; }],
+      ['keys-broken', res => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{broken'); return true; }]]) {
+      const site = deploy(name, { version: 'TEST-1' });
+      if (fault) site.fault['keys.json'] = fault;
+      const url = BASE + `__site/${name}/`;
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      await ctx.route('https://www.googleapis.com/**', rt => rt.abort('accessdenied'));
+      let page = watch(await ctx.newPage());
+      await page.goto(url); await controlled(page); await boardUp(page);
+      const fresh = await page.evaluate(() => window.__board21.version);
+      deploy(name, { version: 'TEST-2' });
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
+      const got = await offered(page).then(() => true, () => false);
+      await page.close();
+      page = watch(await ctx.newPage());
+      await page.goto(url); await boardUp(page);
+      const now = await page.evaluate(() => window.__board21.version);
+      await page.evaluate(() => window.__board21.openWidget('calendar'));
+      const up = await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('calendar:1'); return !!w && w.connected && w.menuItems.length > 0; }), 15000);
+      const f = page.frameLocator('.win[data-ikey="calendar:1"] iframe');
+      let line = '';
+      if (up) {
+        await page.click('.win[data-ikey="calendar:1"] .win-label'); await page.click('#menu [data-id="import"]'); await page.waitForTimeout(400);
+        await f.locator('#ics-text').fill(GICS); await page.waitForTimeout(500);
+        await f.locator('#ics-import').click(); await page.waitForTimeout(1500);
+        line = await f.locator('#ics-msg').textContent().catch(() => '');
+      }
+      ok(fresh === 'TEST-1' && got && now === 'TEST-2' && up && line === '21Board can’t read this link. Download the .ics file, then choose it here.',
+        `${name}: a fresh install and an update both take over, the Calendar opens, and a Google link shows the blocked line (${fresh} → ${got} → ${now}; ${line})`);
+      await ctx.close();
+    }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
   ['Opened from disk (file://)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 860 } });
     const url = 'file://' + path.join(ROOT, 'index.html').split(path.sep).join('/').replace(/^\/?/, '/');

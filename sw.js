@@ -11,19 +11,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.11.30-2';
+const VERSION = '2026.11.30-3';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '8ec25d7d';
+const BUILD = '4c02e153';
 const FILES = {
-  './': '83ebfb1c0a359984',
-  'index.html': '83ebfb1c0a359984',
-  'board.js': '78d45ee2feee0421',
-  'sdk/board21.js': '985d5ca78b43390e',
-  'sdk/board21-dev.js': '8a581bec97559eaf',
-  'sdk/dev/board-shell.js': '8d513e908381b1e9',
+  './': 'b8a3a30b8ddfc9cb',
+  'index.html': 'b8a3a30b8ddfc9cb',
+  'board.js': '762d3f886e0d2fab',
+  'sdk/board21.js': '25dba0a4ca788067',
+  'sdk/board21-dev.js': '4f25dfe999f17d26',
+  'sdk/dev/board-shell.js': 'bd4130a5b79225f2',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'f82a4a2f4cc0a6a9',
+  'widgets/registry.js': 'a1486b1f941be376',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -39,8 +39,12 @@ const FILES = {
   'widgets/stopwatch/words.js': '991e6326020a861a',
   'widgets/task-timer/index.html': 'e2e2f1ebaa94965b',
   'widgets/task-timer/words.js': '5e49993fabff57c4',
-  'widgets/calendar/index.html': '63282c5c81c6ac93',
-  'widgets/calendar/words.js': 'e108539c8e753e9f',
+  'widgets/calendar/index.html': 'c19f0e54334f84f8',
+  'widgets/calendar/words.js': 'e80ccbf4ad9f7608',
+  'widgets/calendar/cal-core.js': '7b5f17f999960b51',
+  'widgets/calendar/ccsd21.js': '5c56b2d6a1c6cd87',
+  'widgets/calendar/ics.js': '975865f63b69a2da',
+  'widgets/calendar/links.js': '57fecf07cc94471c',
   'widgets/clock/index.html': 'ef353285f2e96216',
   'widgets/clock/words.js': 'fab9a5e7661ba4c8',
   'widgets/notes/index.html': 'c41de1e44b4f1214',
@@ -84,7 +88,7 @@ const FILES = {
   'widgets/weather/index.html': '85d35170a92d3780',
   'widgets/weather/calendar.js': '6b801ee9abb6d70d',
   'widgets/weather/words.js': '6442ee3b1c8c4cde',
-  'widgets/sdk-playground/index.html': '1bf64351cd81ee19'
+  'widgets/sdk-playground/index.html': 'b31c6ee1e3889855'
 };
 const CACHE_PREFIX = '21board-';
 const CACHE = CACHE_PREFIX + VERSION + '-' + BUILD;
