@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="23bd4af9">
+<html lang="en" data-build="8a8abe95">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -191,8 +191,9 @@
     .win:not(.focused) .win-label:not(.open) { color: var(--title-muted); }
     .win-label .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 2.5em; }
     .win-label .num { font-weight: 700; color: var(--title-muted); flex: 0 0 auto; }
-    /* The subtitle gives way first in narrow windows so the widget name stays readable. */
-    .win-label .sub { font-weight: 400; color: var(--title-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1000 auto; min-width: 0; }
+    /* The subtitle gives way first in narrow windows so the widget name stays readable. It takes only the room the name
+       leaves, so the name never loses a fraction of a pixel to it, which would cut it off with "…". */
+    .win-label .sub { font-weight: 400; color: var(--title-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 0px; min-width: 0; }
     .win-label .sub:not(:empty)::before { content: "·"; margin: 0 6px 0 2px; }
     @container (max-width: 260px) { .win-label .sub { display: none; } }
     /* A copy kept from a clash (Board Sync): "Copy · 9:41 AM". It goes last when the title bar is narrow. */

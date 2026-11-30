@@ -11,19 +11,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.11.30-3';
+const VERSION = '2026.11.30-4';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '23bd4af9';
+const BUILD = '8a8abe95';
 const FILES = {
-  './': '9e711d6090885166',
-  'index.html': '9e711d6090885166',
-  'board.js': '3c6f74cd8e73885d',
+  './': '36532170fd8a11c0',
+  'index.html': '36532170fd8a11c0',
+  'board.js': 'b853ecce2e1643fe',
   'sdk/board21.js': '985d5ca78b43390e',
   'sdk/board21-dev.js': '8a581bec97559eaf',
-  'sdk/dev/board-shell.js': '8d513e908381b1e9',
+  'sdk/dev/board-shell.js': '95177a6dbc097f33',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'ae8bf1743abd26b1',
+  'widgets/registry.js': 'efd252a34f9da63b',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -65,8 +65,10 @@ const FILES = {
   'widgets/name-picker/style-groups.js': '5971b5b9cb40ba48',
   'widgets/name-picker/style-bracket.js': 'f156084fd455d96d',
   'widgets/name-picker/words.js': '01fdb1ce528c1cd9',
-  'widgets/first-then-board/index.html': '37e97017c23cd436',
-  'widgets/first-then-board/words.js': '255d3fa1f5c2fdf6',
+  'widgets/first-then-board-old/index.html': 'd9c092b50565387e',
+  'widgets/first-then-board-old/words.js': '0f0b49bae2afc122',
+  'widgets/first-then-board/index.html': '03b91114f9eee7e8',
+  'widgets/first-then-board/words.js': 'ba47e9a59820414a',
   'widgets/zones-check-in/index.html': '51126d6190617bd4',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
   'widgets/dice/index.html': '9683c85b2ed4ca37',

@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.11.30-3';
-  const BOARD_BUILD = '23bd4af9';
+  const BOARD_VERSION = '2026.11.30-4';
+  const BOARD_BUILD = '8a8abe95';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -9660,6 +9660,7 @@
       'name-picker': d => listOf(d.names).map(strOf).filter(Boolean).join(', '),
       calculator: d => calcLine(listOf(listOf(d.expr).length ? d.expr : (listOf(d.history)[0] || {}).expr)),
       'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? `First ${f}, then ${t}` : f ? `First ${f}` : t ? `Then ${t}` : ''; },
+      'first-then-board-old': d => BoardHistory.lines['first-then-board'](d),   // TEMPORARY: first-then-board-old
       'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : n; }).filter(Boolean).join(', '),
       'task-timer-old': d => BoardHistory.lines['task-timer'](d),   // TEMPORARY: task-timer-old
       // The video's title. Without one, the site's name and "video", such as "Vimeo video". The names are a copy of the

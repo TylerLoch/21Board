@@ -163,6 +163,25 @@ self.BOARD21_WIDGETS = [
     permissions: []
   },
   {
+    // TEMPORARY: first-then-board-old. The First/Then Board before its revamp, for the team to compare. Remove before
+    // the official release: this entry, widgets/first-then-board-old/, and every line that names first-then-board-old
+    // (grep -rn first-then-board-old): board.js, docs/DATA-FORMAT.md, README.md, tests/lib.js, tests/suites/board.js, and
+    // tests/suites/languages.js. sortAs stays: it's a general field.
+    id: 'first-then-board-old',
+    name: 'Old First/Then',
+    sortAs: 'First/Then Board 2',   // (its tile right after the First/Then Board's)
+    description: 'Compare the First/Then Board as it was.',
+    version: '1.0.0',
+    entry: 'widgets/first-then-board-old/index.html',
+    files: ['widgets/first-then-board-old/index.html', 'widgets/first-then-board-old/words.js'],
+    languages: ['en', 'es', 'ru', 'uk'],
+    color: '#6b7280',
+    icon: '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="7.5" height="14" rx="1.8"/><rect x="14.5" y="5" width="7.5" height="14" rx="1.8"/><path d="M10.8 12h2.6"/><path d="M12 10.3l1.7 1.7-1.7 1.7"/><path d="M3.9 12.3l1.6 1.6 2.4-3"/></svg>',
+    window: { width: 540, height: 360, minWidth: 280, minHeight: 200, dragFromContent: false }, // a search box to type in
+    permissions: [],
+    devOnly: true   // (only for the team: listed in Developer mode, with the DEV tag)
+  },
+  {
     id: 'first-then-board',
     name: 'First/Then Board',
     description: 'Pick a First card and a Then card, and mark each one done.',
@@ -172,7 +191,7 @@ self.BOARD21_WIDGETS = [
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#0d9488',
     icon: '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="7.5" height="14" rx="1.8"/><rect x="14.5" y="5" width="7.5" height="14" rx="1.8"/><path d="M10.8 12h2.6"/><path d="M12 10.3l1.7 1.7-1.7 1.7"/><path d="M3.9 12.3l1.6 1.6 2.4-3"/></svg>',
-    window: { width: 540, height: 360, minWidth: 280, minHeight: 200, dragFromContent: false }, // a search box to type in
+    window: { width: 540, height: 360, minWidth: 280, minHeight: 200 }, // its card picker turns drags from inside off while open (setDragFromContent)
     permissions: []
   },
   {

@@ -1,6 +1,6 @@
 // First/Then Board: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
-// board: menu rows. English for now.
+// board: menu rows and the title bar. English for now.
 // The cards' English is also saved with the board, so older copies of 21Board can read it.
 // Change any text in quotes. Keep {card} and each emoji as they are. Rules: docs/TRANSLATING.md.
 Board21.words({
@@ -511,9 +511,12 @@ Board21.words({
       uk: 'Плавання' }
   },
   board: {
+    'menu.undo': { note: 'Menu row. Takes back the last change to the cards or their checks. Greyed when there is nothing to undo.', en: 'Undo' },
     'menu.markBoth': { note: 'Menu row. Marks both cards done.', en: 'Mark both done' },
-    'menu.sound': { note: 'Menu row with a check. A chime when a card is marked done.', en: 'Sound' },
-    'menu.animation': { note: 'Menu row with a check. The pictures bob and the arrow bounces.', en: 'Animation' },
+    'menu.sound': { note: 'Menu row with a check. A chime when a card is marked done. Off at first.', en: 'Sound' },
+    'title.first': { note: 'The title bar while the First card isn’t done. {card} is its name.', en: 'First: {card}' },
+    'title.then': { note: 'The title bar once First is done. {card} is the Then card’s name.', en: 'Then: {card}' },
+    'title.done': { note: 'The title bar once both cards are done.', en: 'All done' },
 
     preset: { note: 'Menu heading over five ready-made pairs of cards.', en: 'Presets' },
     'preset.default': { note: 'Menu rows under Presets name two cards each: First, then Then. Use the cards’ own words.', en: 'Classwork ➔ Free choice' },
