@@ -111,7 +111,7 @@ module.exports = T => {
     // The window menu: Go back…, to this window's earlier versions.
     await page.locator('.win[data-ikey="notes:1"] .win-label').click(); await page.waitForTimeout(250);
     const end = await page.evaluate(() => { const k = Array.from(document.getElementById('menu').children); return k.slice(k.map(e => e.classList.contains('menu-sep')).lastIndexOf(true) + 1).map(e => (e.querySelector('.label') || e).textContent.trim()).join(' | '); });
-    ok(await page.locator('#menu [data-act="history"]').count() === 1 && end === 'Zoom to fill | Language | Go back… | Reset… | Close', `the window menu has “Go back…”, and ends with Zoom to fill, Language, Go back…, Reset…, and Close (${end})`);
+    ok(await page.locator('#menu [data-act="history"]').count() === 1 && end === 'Zoom to fill | Language | Pin… | Go back… | Reset… | Close', `the window menu has “Go back…”, and ends with Zoom to fill, Language, Pin…, Go back…, Reset…, and Close (${end})`);
     await page.click('#menu [data-act="history"]'); await page.waitForTimeout(1200);
     const versions = await page.locator('#history [data-act="put-here"]').count();
     ok(versions >= 2 && /Earlier versions of Notes/.test(await page.locator('#history .hist-intro').textContent()), `it lists that window’s earlier versions (${versions})`);
@@ -922,6 +922,169 @@ module.exports = T => {
       await ctx.close();
     }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  ['Board history: pinned widgets (a version keeps the pin’s content, a pin’s own history, a moved window keeps its history, Go back over a pin changed elsewhere, Put back, emptied in two windows, an older device’s typing, Unpin and back, and Erase and back)', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    // (Board history's own database fails while window.__failHist is 'write', as in the suite above.)
+    await ctx.addInitScript(() => { const T = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = function (stores, mode) { if (this.name === '21Board-history' && window.__failHist === (mode === 'readwrite' ? 'write' : 'read')) throw new DOMException('board history can’t be used (test)', 'UnknownError'); return T.apply(this, arguments); }; });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page); await page.evaluate(() => window.__board21.setBoardScale(0.8));
+    const H = (f, a) => page.evaluate(f, a);
+    const note = ik => page.frameLocator(`.win[data-ikey="${ik}"] iframe`);
+    const text = async ik => { await page.waitForTimeout(300); return note(ik).locator('#t').inputValue().catch(() => null); };
+    const set = async (ik, t) => { await fillNote(note(ik), t); await page.waitForTimeout(900); };
+    const pinText = wid => H(w => { const x = window.__board21.pins.byWid(w); return x && x.data ? x.data.text : null; }, wid);
+    const winsOf = wid => H(w => Array.from(window.__board21.state.insts.entries()).filter(([, i]) => i.pin === w).map(([k]) => k), wid);
+    const labels = () => H(() => window.__board21.history.metas.map(m => m.label || m.reason));
+    const open = wid => H(w => window.__board21.pins.open(w, { side: 'left' }), wid).then(async ik => { await page.waitForTimeout(1000); return ik; });
+
+    // 1. A version keeps the pin's content: Go back puts it back in every window of it.
+    await H(() => window.__board21.openWidget('notes')); await page.waitForTimeout(900);
+    await set('notes:1', 'Spelling words');
+    const SP = await H(() => window.__board21.pins.pin('notes:1', 'Spelling'));
+    const ik2 = await open(SP);
+    const v1 = await H(() => window.__board21.history.save('With words'));
+    await set('notes:1', 'Changed'); await page.waitForTimeout(500);
+    await H(id => window.__board21.history.restore(id), v1); await page.waitForTimeout(3500);
+    const back1 = [await text('notes:1'), await text(ik2)];
+    ok(back1.every(t => t === 'Spelling words') && await pinText(SP) === 'Spelling words', `1. Go back to a version with a pinned window: the pin's text is back in every window of it (${back1})`);
+    await H(() => window.__board21.historySheet.open('left')); await page.waitForTimeout(800);
+    await page.locator(`#history .hist-row[data-val="${v1}"]`).click(); await page.waitForTimeout(800);
+    const rowName = await H(() => Array.from(document.querySelectorAll('#history-detail .inst-list .inst b')).map(b => b.textContent));
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    ok(rowName.some(n => n === 'Spelling'), `1. the version's row names it “Spelling” (${rowName})`);
+    await H(ik => window.__board21.closeWin(ik, { quiet: true }), ik2); await page.waitForTimeout(400);
+
+    // 2. A pin's own history: a regular window that takes its old number lists none of its versions, and the pin's
+    // window lists only the pin's.
+    await H(() => window.__board21.closeWin('notes:1', { quiet: true })); await page.waitForTimeout(400);
+    await H(() => window.__board21.openWidget('notes')); await page.waitForTimeout(900);
+    await set('notes:1', 'Other'); const vOther = await H(() => window.__board21.history.save('Other'));
+    const sp2 = await open(SP);
+    const sheet = await H(async ik => { window.__board21.historySheet.open('left', { ikey: ik }); await new Promise(r => setTimeout(r, 900)); return Array.from(document.querySelectorAll('#history [data-act="put-here"]')).map(b => b.closest('.hist-row, .inst, li, div').textContent); }, sp2);
+    ok(sheet.length >= 1 && !sheet.some(t => /Other/.test(t)), `2. Spelling's window lists only versions with Spelling's text, none with “Other” (${sheet.length})`);
+    await page.locator('#history [data-act="put-here"]').first().click(); await page.waitForTimeout(2000);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    // (the first row is the newest version unlike now: “Changed”, from before going back)
+    const put2 = await pinText(SP);
+    ok(!!put2 && sheet[0].includes(put2) && (await winsOf(SP)).includes(sp2) && (await labels()).includes('Before putting back “Spelling”'), `2. Put back: the row's text is the pin's now, it stays pinned, and “Before putting back “Spelling”” is in the list (${put2}; ${(await labels()).slice(0, 3)})`);
+
+    // 3. A moved window keeps its history.
+    const RD = await H(() => window.__board21.pins.pin('notes:1', 'Reading'));
+    const vR = await H(() => window.__board21.history.save('Reading saved'));
+    await page.reload(); await boardUp(page); await page.waitForTimeout(500);
+    const rk = (await winsOf(RD))[0], n3 = +rk.split(':')[1];
+    const goBack = await H(ik => { window.__board21.mergeUI; const W = window.__board21; return W.history.hasWindow(ik); }, rk);
+    const what = await H(id => { const H = window.__board21.history, m = H.metas.find(x => x.id === id); return m ? JSON.stringify(m.change || m.what || '') : ''; }, vR);
+    ok(n3 >= await H(() => window.__board21.PIN_N) && goBack, `3. after a reload Reading's window is numbered from 1000 and still has its history (Go back…) (${rk})`);
+    await set(rk, 'Reading changed');
+    await H(() => window.__board21.historySheet.open('left')); await page.waitForTimeout(800);
+    await page.locator(`#history .hist-row[data-val="${vR}"]`).click(); await page.waitForTimeout(800);
+    const nWins = (await H(() => Array.from(window.__board21.state.insts.keys()).length));
+    const put = page.locator('#history-detail .inst', { hasText: 'Reading' }).locator('[data-act="put"]');
+    if (await put.count()) await put.first().click();
+    await page.waitForTimeout(2000); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    ok(await H(() => Array.from(window.__board21.state.insts.keys()).length) === nWins && await pinText(RD) === 'Other', `3. Put back on Reading's row of that version: no new window, and Reading takes the version's content (${await pinText(RD)})`);
+    await H(() => window.__board21.openWidget('notes')); await page.waitForTimeout(900);
+    ok(!(await H(() => window.__board21.history.hasWindow('notes:1'))), '3. a new regular Notes that takes notes:1 lists none of Reading’s versions');
+
+    // 4. Go back over a pin changed elsewhere (on another page).
+    await H(() => window.__board21.openWidget('name-picker')); await page.waitForTimeout(900);
+    await H(async () => { const W = window.__board21, v = { names: ['Ava'] }; W.state.data.set('name-picker:1', v); await W.writer.put(`data:${W.state.boardId}:name-picker:1`, 'data', v); W.state.wins.get('name-picker:1').reload(); }); await page.waitForTimeout(800);
+    const P3 = await H(() => window.__board21.pins.pin('name-picker:1', 'Period 3'));
+    const V1 = await H(() => window.__board21.history.save('V1'));
+    await H(() => window.__board21.closeWin('name-picker:1', { quiet: true })); await page.waitForTimeout(400);
+    const pg1 = await H(() => window.__board21.state.boardId);
+    await H(async () => { await window.__board21.pages.create(); }); await page.waitForTimeout(700);
+    await open(P3);
+    await H(w => window.__board21.pins.save(window.__board21.pins.byWid(w), 'data', { names: ['Ava', 'Ben', 'Cy'] }), P3); await page.waitForTimeout(600);
+    await H(b => window.__board21.pages.go(b), pg1); await page.waitForTimeout(800);
+    await H(id => window.__board21.history.restore(id), V1); await page.waitForTimeout(3500);
+    const n4 = await H(w => (window.__board21.pins.byWid(w).data || {}).names.join(), P3);
+    await page.locator('.toast button', { hasText: 'Undo' }).first().click(); await page.waitForTimeout(3500);
+    const n4b = await H(w => (window.__board21.pins.byWid(w).data || {}).names.join(), P3);
+    ok(n4 === 'Ava' && n4b === 'Ava,Ben,Cy', `4. Go back to V1 over a pin changed on another page: Period 3 holds “Ava”; Undo: “Ava, Ben, Cy” (${n4} → ${n4b})`);
+
+    // 5. Emptied in two windows.
+    const s1 = await open(SP), s2 = await open(SP);
+    const long5 = 'Spelling words for the week. '.repeat(8);   // (over 200 characters: emptying a short note keeps no version)
+    await set(s1, long5); await page.waitForTimeout(400);
+    await set(s1, '');
+    const em = await H(async () => { const H = window.__board21.history, m = H.metas.filter(x => x.label === 'Before “Spelling” was emptied').pop(); if (!m) return null; const r = await H.get(m.id); return { id: m.id, exp: r.body.exp }; });
+    const inExp = em && JSON.stringify(em.exp), both = em && em.exp.instances.filter(i => i.pin === SP).every(i => i.data && i.data.text === long5);
+    ok(!!em && both && /Spelling words for the week/.test(JSON.stringify(em.exp.pinned || {})), `5. emptied in one of two windows: “Before “Spelling” was emptied” holds the text in both windows and in pinned (${!!em})`);
+    if (em) await H(id => window.__board21.history.restore(id), em.id); await page.waitForTimeout(3500);
+    ok([await text(s1), await text(s2)].every(t => t === long5), '5. going back to it: the text is back in both');
+
+    // 6. An older device's typing in a pinned window, closed, then gone back to.
+    await H(([ik]) => { const W = window.__board21; return W.writer.put(`data:${W.state.boardId}:${ik}`, 'data', { text: 'Older' }).then(() => W.rebuildAll()); }, [s2]); await page.waitForTimeout(800);
+    await H(ik => window.__board21.closeWin(ik, { quiet: true }), s2); await page.waitForTimeout(800);
+    const bc = await H(() => { const m = window.__board21.history.metas.filter(x => x.label === 'Before closing “Spelling”').pop(); return m && m.id; });
+    if (bc) await H(id => window.__board21.history.restore(id), bc); await page.waitForTimeout(3500);
+    const older = await H(() => Array.from(window.__board21.state.insts.entries()).some(([k, i]) => !i.pin && (window.__board21.state.data.get(k) || {}).text === 'Older'));
+    ok(!!bc && older && await pinText(SP) === long5, `6. an older device's typing: closing saves “Before closing “Spelling””; going back gives a regular Notes window with “Older”, and Spelling keeps its text (${!!bc}, ${older}, ${await pinText(SP)})`);
+    const pg2 = await H(() => window.__board21.pages.ids().find(b => b !== window.__board21.state.boardId));
+    await H(b => window.__board21.pages.go(b), pg2); await page.waitForTimeout(800);
+    const o2 = await open(SP);
+    await H(([ik]) => { const W = window.__board21; return W.writer.put(`data:${W.state.boardId}:${ik}`, 'data', { text: 'Older 2' }).then(() => W.rebuildAll()); }, [o2]); await page.waitForTimeout(600);
+    await H(b => window.__board21.pages.go(b), pg1); await page.waitForTimeout(800);
+    for (const k of await winsOf(SP)) await H(ik => window.__board21.closeWin(ik, { quiet: true }), k);
+    await page.waitForTimeout(400);
+    await H(w => window.__board21.pins.unpinClosed(w, { ask: false }), SP); await page.waitForTimeout(1200);
+    await H(b => window.__board21.pages.go(b), pg2); await page.waitForTimeout(1000);   // (Board history lists the page shown's versions)
+    const v6 = await H(async b => { const H = window.__board21.history, m = H.metas.filter(x => x.b === b && x.label === 'Before unpinning “Spelling”').pop(); if (!m) return null; const r = await H.get(m.id); return JSON.stringify(r.body.exp); }, pg2);
+    await H(b => window.__board21.pages.go(b), pg1); await page.waitForTimeout(800);
+    ok(!!v6 && /Older 2/.test(v6), '6. again on page 2, unpinned from Settings on page 1: a version of page 2 holds “Older 2”');
+    // (Board history can't save: closing keeps the window, regular and closed, with the typing; Unpin changes nothing)
+    const [SX] = await H(() => window.__board21.pins.make([{ widgetId: 'notes', name: 'Spare', data: { text: 'Pin text' } }]));
+    const own6 = async (ik, t) => { await H(([ik, t]) => { const W = window.__board21; return W.writer.put(`data:${W.state.boardId}:${ik}`, 'data', { text: t }).then(() => W.rebuildAll()); }, [ik, t]); await page.waitForTimeout(600); };
+    const win6 = ik => H(ik => { const W = window.__board21, i = W.state.insts.get(ik); return i ? { pin: i.pin || null, open: i.open, text: (W.state.data.get(ik) || {}).text || null, shown: !!document.querySelector(`.win[data-ikey="${ik}"]`) } : null; }, ik);
+    const x1 = await open(SX); await own6(x1, 'Older 3');
+    await H(() => { window.__failHist = 'write'; });
+    await H(ik => window.__board21.closeWin(ik, { quiet: true }), x1); await page.waitForTimeout(800);
+    const c6 = await win6(x1);
+    const x2 = await open(SX); await own6(x2, 'Older 4');
+    await H(ik => window.__board21.pins.unpin(ik), x2); await page.waitForTimeout(800);
+    const u6 = await win6(x2), said6 = await page.locator('.toast', { hasText: 'Couldn’t unpin “Spare”.' }).count();
+    await H(() => { window.__failHist = null; });
+    ok(!!c6 && !c6.pin && !c6.open && !c6.shown && c6.text === 'Older 3' && await pinText(SX) === 'Pin text', `6. Board history failing: closing a window with an older device's typing keeps it as a regular closed window with “Older 3”; the pin keeps its text (${JSON.stringify(c6)})`);
+    ok(!!u6 && u6.pin === SX && u6.text === 'Older 4' && await pinText(SX) === 'Pin text' && said6 === 1, `6. Board history failing: Unpin from the menu changes nothing and says so (${JSON.stringify(u6)}, ${said6})`);
+    await H(ik => window.__board21.deleteInstance(ik, { history: false }), x1);
+    await H(ik => window.__board21.closeWin(ik, { quiet: true }), x2); await page.waitForTimeout(800);
+
+    // 7. Unpin, then Go back to a version with the pin: it comes back; Undo removes it again.
+    await open(P3);   // (a version holds the pins its windows show)
+    const vp = await H(() => window.__board21.history.save('Has Period 3'));
+    for (const k of await winsOf(P3)) await H(ik => window.__board21.closeWin(ik, { quiet: true }), k);
+    await H(w => window.__board21.pins.unpinClosed(w, { ask: false }), P3); await page.waitForTimeout(800);
+    await H(id => window.__board21.history.restore(id), vp); await page.waitForTimeout(3500);
+    const b7 = await H(w => { const x = window.__board21.pins.byWid(w); return x && x.inst.name + ':' + (x.data || {}).names.join(); }, P3);
+    await page.locator('.toast button', { hasText: 'Undo' }).first().click(); await page.waitForTimeout(3500);
+    const g7 = await H(w => !!window.__board21.pins.byWid(w), P3);
+    ok(b7 === 'Period 3:Ava,Ben,Cy' && !g7, `7. unpinned, then Go back to a version with it: the pin is back, named and filled; Undo removes it again (${b7}, ${g7})`);
+
+    // 8. Erase everything with a closed pin and one Recently unpinned entry, then back; and Erase anyway.
+    const [Q1, Q2] = await H(() => window.__board21.pins.make([{ widgetId: 'notes', name: 'Closed one', data: { text: 'kept closed' } }, { widgetId: 'notes', name: 'Gone one', data: { text: 'kept gone' } }]));
+    await H(w => window.__board21.pins.unpinClosed(w, { ask: false }), Q2); await page.waitForTimeout(600);
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="erase"]'); await page.waitForSelector('#modal.open');
+    const msg = await H(() => (document.querySelector('#modal.open .modal-card p') || {}).textContent);
+    await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click(); await page.waitForTimeout(2500); await endWelcome(page);
+    const kept = await H(() => { const m = window.__board21.history.metas.filter(x => x.label === 'Before erasing everything').pop(); return m && m.id; });
+    await H(id => window.__board21.history.restore(id), kept); await page.waitForTimeout(3500); await endWelcome(page);
+    const e8 = { closed: await H(w => { const x = window.__board21.pins.byWid(w); return x && x.data && x.data.text; }, Q1), listed: await H(() => window.__board21.pins.listed().map(e => e.value.name)) };
+    ok(/your pins/.test(msg) && e8.closed === 'kept closed' && e8.listed.includes('Gone one'), `8. Erase everything names “your pins”; going back to “Before erasing everything” brings the closed pin back with its text, and the entry is listed again (${JSON.stringify(e8)})`);
+    // (a page with no window or photo and a closed pin, the version failing: Erase anyway? asks; Cancel keeps the pin)
+    for (const k of Array.from(await H(() => Array.from(window.__board21.state.insts.keys())))) await H(ik => window.__board21.deleteInstance(ik, { history: false }), k);
+    await H(() => { window.__failHist = 'write'; });
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="erase"]'); await page.waitForSelector('#modal.open');
+    await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click(); await page.waitForTimeout(3500);
+    const anyway = await page.locator('#modal.open', { hasText: 'Erase anyway?' }).count();
+    if (anyway) await page.locator('#modal.open .btn', { hasText: 'Cancel' }).click();
+    await page.waitForTimeout(400); await H(() => { window.__failHist = null; });
+    ok(anyway === 1 && !!(await H(w => window.__board21.pins.byWid(w), Q1)), `8. with a closed pin on a page with no window, the version failing: “Erase anyway?” asks, and Cancel leaves the pin (${anyway})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
   }],
   ];
 };

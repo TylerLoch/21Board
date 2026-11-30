@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, CLOCK, setClock, driveDevice, linkFolder, heard,
     eventually, release, stamped, SITES, deploy, marked, parts, boardUp, endWelcome, addWin, contrast, rgbOf, hexOf, mixOf, hslOf,
-    hueGap, BASE
+    hueGap, BASE, hear, setTheme
   } = T;
   return [
   ['Board shape and scale (16:9 by default)', async (browser) => {
@@ -1650,6 +1650,179 @@ module.exports = T => {
       `the same in the widget lab (its test board is sealed off: ${labRows.join(', ')})`);
     ok(asked.length === before && !fontErrors.length, `neither fetches a font or logs a font error (${asked.length - before} fetched${fontErrors.length ? ': ' + fontErrors.join(' | ') : ''})`);
     await ctx.close();
+  }],
+  ['Settings › Pinned: its rows, Rename…, Unpin with a window here, on another page only, or closed, the question, Recently unpinned, Bring back, 30 days, Delete this copy and its Undo, a copy’s row, and Erase', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page); await page.evaluate(() => window.__board21.setBoardScale(0.8));
+    const B = (f, a) => page.evaluate(f, a);
+    const esc = async () => { for (let i = 0; i < 3 && await page.locator('#menu.open, #panel.open, #settings.open, #modal.open').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); } };
+    const group = () => B(() => { const g = document.querySelector('#settings [data-act="group"][data-val="pinned"]'); if (!g) return null; const all = Array.from(document.querySelectorAll('#settings [data-act="group"]'));
+      const cls = all.filter(x => x.closest('.sheet-body') && x.previousElementSibling); return { first: (() => { let e = g.previousElementSibling; while (e && e.tagName !== 'H3') e = e.previousElementSibling; return e && e.textContent; })(), value: (g.querySelector('.v') || {}).textContent, sub: (g.querySelector('.hint') || {}).textContent || '' }; });
+    const rows = () => B(() => Array.from(document.querySelectorAll('#settings #grp-pinned .inst-list')[0] ? document.querySelectorAll('#settings #grp-pinned .inst-list')[0].querySelectorAll('.pin-row') : []).map(r => ({ name: r.querySelector('b').textContent, no: r.querySelector('b').getAttribute('translate'), line: r.querySelector('.meta span').textContent,
+      btns: Array.from(r.querySelectorAll('button')).map(b => [b.textContent.trim(), b.getAttribute('aria-label')]) })));
+    const gone = () => B(() => { const h = Array.from(document.querySelectorAll('#settings #grp-pinned h4')).find(x => x.textContent === 'Recently unpinned'); if (!h) return []; let l = h.nextElementSibling; while (l && !l.classList.contains('inst-list')) l = l.nextElementSibling;
+      return l ? Array.from(l.querySelectorAll('.pin-row')).map(r => ({ name: r.querySelector('b').textContent, line: r.querySelector('.meta span').textContent, btn: (r.querySelector('button') || {}).textContent, label: r.querySelector('button') && r.querySelector('button').getAttribute('aria-label'), focus: document.activeElement === r.querySelector('button') })) : []; });
+    const entries = () => B(async () => (await window.__board21.store.getAll()).filter(r => r.key.startsWith('unpinned:')).map(r => ({ key: r.key, at: r.value.at, names: r.value.data && r.value.data.names })));
+    const pinWins = wid => B(async wid => (await window.__board21.store.getAll()).filter(r => /^inst:/.test(r.key) && r.value && r.value.pin === wid).map(r => r.key), wid);
+    const pinned = () => openSettings(page, ['pinned']);
+    await openSettings(page);
+    ok(!await page.locator('#settings [data-act="group"][data-val="pinned"]').count(), 'a fresh board: Settings › Classroom has no Pinned group');
+    await esc();
+    const names = n => ({ names: ['Ava', 'Ben', 'Cy'].map(x => x + n) });
+    const [W1, W2, W3] = await B(n => window.__board21.pins.make([{ widgetId: 'name-picker', name: 'Period 1', data: n[0] }, { widgetId: 'name-picker', name: 'Period 2', data: n[1] }, { widgetId: 'name-picker', name: 'Period 3', data: n[2] }]), [names(1), names(2), names(3)]);
+    const p1 = await B(() => window.__board21.state.boardId);
+    await B(async () => { await window.__board21.pages.create(); }); await page.waitForTimeout(700);
+    const p2 = await B(() => window.__board21.state.boardId);
+    await B(w => window.__board21.pins.open(w, { side: 'left' }), W2); await page.waitForTimeout(800);
+    await B(b => window.__board21.pages.go(b), p1); await page.waitForTimeout(800);
+    await B(w => window.__board21.pins.open(w, { side: 'left' }), W3); await page.waitForTimeout(800);
+
+    // 1. The group and its rows.
+    await openSettings(page);
+    const g1 = await group();
+    await pinned();
+    const r1 = await rows(), line = await B(() => (document.querySelector('#settings #grp-pinned > .hint') || {}).textContent);
+    ok(g1 && g1.first === 'Classroom' && g1.value === '3 pins' && !g1.sub, `1. Settings › Classroom: Pinned first, “3 pins”, and no “On all your devices.” (${JSON.stringify(g1)})`);
+    ok(line === 'They open from the top of the Widget Picker.' && r1.map(r => r.line).join(' | ') === 'Name Picker · Closed | Name Picker · On another page | Name Picker · Open' && r1.every(r => r.no === 'no')
+      && r1[0].btns.map(b => b[0]).join() === 'Rename…,Unpin' && r1[0].btns[0][1] === 'Rename Period 1' && r1[0].btns[1][1] === 'Unpin Period 1',
+      `1. open: its line, three rows in order, Closed, On another page, and Open, each name not translated, with Rename… and Unpin named for screen readers (${JSON.stringify(r1)})`);
+
+    // 2. Rename… Period 1 to Period 4.
+    await page.click(`#settings [data-act="pinned-rename"][data-val="${W1}"]`); await page.waitForSelector('#modal.open input');
+    await page.fill('#modal.open input', 'Period 4'); await page.click('#modal.open .btn.primary'); await page.waitForTimeout(500);
+    const r2 = await rows(), tile = await B(w => { const P = window.__board21.pins.byWid(w); return P && P.inst.name; }, W1);
+    ok(r2[0].name === 'Period 4' && tile === 'Period 4', `2. Rename…: the row and the pin change (${r2[0].name}, ${tile})`);
+    await esc();
+
+    // 3. Period 3 on page 2 too; Unpin it from page 1 (its window is here): no question, the toast, Undo.
+    await B(b => window.__board21.pages.go(b), p2); await page.waitForTimeout(800);
+    await B(w => window.__board21.pins.open(w, { side: 'left' }), W3); await page.waitForTimeout(800);
+    await B(b => window.__board21.pages.go(b), p1); await page.waitForTimeout(800);
+    await hear(page); await pinned();
+    const here3 = (await pinWins(W3)).find(k => k.startsWith(`inst:${p1}:`)).split(':').slice(2).join(':');
+    await page.click(`#settings [data-act="pinned-unpin"][data-val="${W3}"]`); await page.waitForTimeout(800);
+    const asked3 = await page.locator('#modal.open').count(), said3 = await heard(page);
+    const kept3 = await B(ik => { const i = window.__board21.state.insts.get(ik); return !!i && !i.pin; }, here3), left3 = await pinWins(W3), g3 = await gone();
+    ok(!asked3 && said3.includes('“Period 3” is unpinned. Its other window closed.') && kept3 && !left3.length && !g3.length,
+      `3. Unpin with a window here: no question, “Period 3” is unpinned. Its other window closed.; the window here stays, regular; page 2's goes; nothing in Recently unpinned (${said3.join(' | ')}; ${kept3}; ${left3})`);
+    await esc();
+    await page.locator('.toast', { hasText: 'is unpinned.' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(1500);
+    const back3 = await pinWins(W3);
+    ok(back3.length === 2 && back3.some(k => k.startsWith(`inst:${p2}:`)), `3. Undo: pinned again, and page 2's window is back (${back3})`);
+
+    // 4. Unpin Period 2 (a window on page 2 only): the question, Cancel, Unpin.
+    await pinned();
+    await page.click(`#settings [data-act="pinned-unpin"][data-val="${W2}"]`); await page.waitForSelector('#modal.open');
+    const q = await B(() => ({ t: (document.getElementById('modal-title') || {}).textContent, m: (document.querySelector('#modal.open .modal-card p') || {}).textContent, b: Array.from(document.querySelectorAll('#modal.open .btn')).map(b => b.textContent.trim()) }));
+    await page.locator('#modal.open .btn', { hasText: 'Cancel' }).click(); await page.waitForTimeout(300);
+    const still = (await pinWins(W2)).length === 1;
+    await hear(page);
+    await page.click(`#settings [data-act="pinned-unpin"][data-val="${W2}"]`); await page.waitForSelector('#modal.open');
+    await page.locator('#modal.open .btn', { hasText: /^Unpin$/ }).click(); await page.waitForTimeout(800);
+    const g4 = await gone(), e4 = await entries();
+    ok(q.t === 'Unpin “Period 2”?' && q.m === 'You can bring it back from Settings for 30 days.' && q.b.join() === 'Unpin,Cancel' && still, `4. the question: “Unpin “Period 2”?” and its line, with Unpin and Cancel; Cancel changes nothing (${JSON.stringify(q)})`);
+    ok(!(await heard(page)).length && g4.length === 1 && g4[0].line === 'Name Picker · Unpinned today' && g4[0].btn === 'Bring back' && g4[0].label === 'Bring back Period 2' && g4[0].focus && !(await pinWins(W2)).length && e4.length === 1 && (e4[0].names || []).join() === 'Ava2,Ben2,Cy2',
+      `4. Unpin: no toast; Recently unpinned shows “Name Picker · Unpinned today” with Bring back, and the keyboard is on it; page 2 has no window of it; an entry holds its names (${JSON.stringify(g4)}; ${JSON.stringify(e4)})`);
+
+    // 5. Bring back.
+    await hear(page);
+    await page.click('#settings #grp-pinned [data-act="pinned-back"]'); await page.waitForTimeout(800);
+    const r5 = await rows();
+    await esc();
+    await page.click('.picker-btn.left'); await page.waitForSelector('#panel.open'); await page.locator('#panel [data-pin]', { hasText: 'Period 2' }).click(); await page.waitForTimeout(1200);
+    const opened = (await pinWins(W2)).find(k => k.startsWith(`inst:${p1}:`));
+    ok((await heard(page)).includes('“Period 2” is back.') && r5.some(r => r.name === 'Period 2') && !!opened && !(await entries()).length,
+      `5. Bring back: “Period 2” is back.; its row is under Pinned again; its tile opens it; no entry is left (${(await heard(page)).join(' | ')})`);
+
+    // 6. Unpin Period 4 (no window); its entry 31 days old goes at the next start.
+    await pinned();
+    await page.click(`#settings [data-act="pinned-unpin"][data-val="${W1}"]`); await page.waitForSelector('#modal.open');
+    await page.locator('#modal.open .btn', { hasText: /^Unpin$/ }).click(); await page.waitForTimeout(800);
+    const e6 = await entries();
+    await esc();
+    await B(async () => { const W = window.__board21, all = (await W.store.getAll()).filter(r => r.key.startsWith('unpinned:')); for (const r of all) await W.writer.put(r.key, 'unpinned', Object.assign({}, r.value, { at: Date.now() - 31 * 864e5 })); });
+    await page.waitForTimeout(400); await page.reload(); await boardUp(page); await page.waitForTimeout(800);
+    await pinned();
+    ok(e6.length === 1 && !(await gone()).length && !(await entries()).length, `6. an entry 31 days old: gone, row and record, after a reload (${e6.length})`);
+    await esc();
+
+    // 7. A copy pin of Period 3 with a window here: its row, Delete this copy, Undo, Bring back.
+    const Wc = (await B(w => window.__board21.pins.make([{ widgetId: 'name-picker', name: 'Period 3', data: { names: ['Zed'] }, copyOf: { wid: w, from: 'zzzzzzzzzzzz', name: 'the laptop', at: Date.now() } }]), W3))[0];
+    await B(w => window.__board21.pins.open(w, { side: 'left' }), Wc); await page.waitForTimeout(800);
+    await pinned();
+    const cr = (await rows()).find(r => r.name === 'Period 3' && /^Copy · /.test(r.line));
+    await esc();
+    const cik = (await pinWins(Wc))[0].split(':').slice(2).join(':');
+    await page.click(`.win[data-ikey="${cik}"] .win-label`); await page.waitForSelector('#menu.open');
+    const hasDel = await page.locator('#menu [data-act="delete-copy"]').count();
+    await page.click('#menu [data-act="delete-copy"]'); await page.waitForSelector('#modal.open');
+    const dq = await B(() => ({ t: (document.getElementById('modal-title') || {}).textContent, m: (document.querySelector('#modal.open .modal-card p') || {}).textContent }));
+    await hear(page);
+    await page.locator('#modal.open .btn', { hasText: /^Delete$/ }).click(); await page.waitForTimeout(800);
+    const d7 = { said: await heard(page), wins: await pinWins(Wc), orig: (await pinWins(W3)).length, pin: await B(w => !!window.__board21.pins.byWid(w), Wc) };
+    await pinned(); const g7 = await gone(); await esc();
+    ok(cr && hasDel && dq.t === 'Delete this copy of “Period 3”?' && dq.m === 'You can bring it back from Settings for 30 days.' && d7.said.includes('Deleted the copy of “Period 3”.') && !d7.wins.length && !d7.pin && d7.orig === 2 && g7.some(r => /^Copy · /.test(r.line)),
+      `7. a copy pin: its row says “Copy · ” and a time; its window's menu has Delete this copy, which asks “Delete this copy of “Period 3”?”; Delete says Deleted the copy of “Period 3”.; its window goes; Period 3 is untouched; Recently unpinned lists the copy (${JSON.stringify([cr, dq, d7, g7])})`);
+    await page.locator('.toast', { hasText: 'Deleted the copy' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(1200);
+    await pinned();
+    ok(await B(w => !!window.__board21.pins.byWid(w), Wc) && (await pinWins(Wc)).length === 1 && !(await gone()).length, '7. Undo: the copy and its window are back, and nothing is in Recently unpinned');
+    await esc();
+    await page.click(`.win[data-ikey="${cik}"] .win-label`); await page.click('#menu [data-act="delete-copy"]'); await page.locator('#modal.open .btn', { hasText: /^Delete$/ }).click(); await page.waitForTimeout(800);
+    await pinned(); await page.click('#settings #grp-pinned [data-act="pinned-back"]'); await page.waitForTimeout(800); await esc();
+    const ct = await B(w => { const P = window.__board21.pins.byWid(w); return P && P.inst.copyOf; }, Wc);
+    ok(!!ct, '7. deleted again and brought back: the copy is back, with its copy label');
+
+    // 8. Erase everything, and Go back. (Period 2's window closed first: Unpin then keeps it in Recently unpinned.)
+    await esc();
+    for (const k of await pinWins(W2)) await B(ik => window.__board21.closeWin(ik, { quiet: true }), k.split(':').slice(2).join(':'));
+    await page.waitForTimeout(500);
+    await pinned();
+    await page.click(`#settings [data-act="pinned-unpin"][data-val="${W2}"]`); await page.waitForTimeout(400);
+    if (await page.locator('#modal.open').count()) await page.locator('#modal.open .btn', { hasText: /^Unpin$/ }).click();
+    await page.waitForTimeout(600);
+    const at8 = (await entries())[0], pins8 = await B(() => window.__board21.state.pins.size);
+    await esc();
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="erase"]'); await page.waitForSelector('#modal.open');
+    const em = await B(() => (document.querySelector('#modal.open .modal-card p') || {}).textContent);
+    await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click(); await page.waitForTimeout(2500);
+    await endWelcome(page); await page.waitForTimeout(300);
+    const after = { pins: await B(() => window.__board21.state.pins.size), entries: (await entries()).length };
+    await page.locator('.toast', { hasText: 'Everything erased.' }).locator('button', { hasText: 'Go back' }).click(); await page.waitForTimeout(3000);
+    await endWelcome(page);
+    const restored = { pins: await B(() => window.__board21.state.pins.size), entries: await entries() };
+    ok(/your pins, and your settings are deleted from this device/.test(em) && after.pins === 0 && after.entries === 0 && pins8 >= 1 && restored.pins === pins8 && restored.entries.length === 1 && at8 && restored.entries[0].at === at8.at,
+      `8. Erase everything names “your pins”; after it, no pin and no entry; Go back brings the pins back, and Recently unpinned again with its first time (${em}; ${JSON.stringify([after, restored.pins, restored.entries.map(e => e.at), at8 && at8.at])})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+
+    // The second size, dark: five pins (a copy, a 40-character name) and one Recently unpinned row.
+    {
+      const c2 = await browser.newContext({ viewport: { width: 1920, height: 1080 } }), q = await c2.newPage(); const errs = []; q.on('pageerror', e => errs.push(e.message));
+      await q.goto(BASE); await boardUp(q); await freeBoard(q); await q.evaluate(() => window.__board21.setBoardScale(2)); await setTheme(q, 'dark');
+      const long = 'Period 3 Reading Group, Ms. Johnson Room';   // (40 characters, the most)
+      const ws = await q.evaluate(l => window.__board21.pins.make([{ widgetId: 'name-picker', name: 'Period 1' }, { widgetId: 'name-picker', name: 'Period 2' }, { widgetId: 'task-timer', name: 'Morning routine' }, { widgetId: 'timer', name: l },
+        { widgetId: 'name-picker', name: 'Period 2', copyOf: { wid: 'name-picker@1', from: 'zzzzzzzzzzzz', name: 'the laptop', at: Date.now() } }, { widgetId: 'notes', name: 'Old list' }]), long);
+      await q.evaluate(w => window.__board21.pins.unpinClosed(w, { ask: false }), ws[5]); await q.waitForTimeout(600);
+      await openSettings(q, ['pinned']);
+      const look = await q.evaluate(l => {
+        const out = [], body = document.querySelector('#settings .sheet-body').getBoundingClientRect();
+        for (const r of document.querySelectorAll('#settings #grp-pinned .pin-row')) {
+          const b = r.querySelector('b'), bs = getComputedStyle(b), rb = r.getBoundingClientRect(), btns = Array.from(r.querySelectorAll('button'));
+          const cut = b.scrollWidth > b.clientWidth + 1 || bs.textOverflow === 'ellipsis' && b.scrollWidth > b.clientWidth;
+          const over = btns.some(x => { const xb = x.getBoundingClientRect(), bb = b.getBoundingClientRect(); return x.scrollWidth > x.clientWidth + 1 || xb.right > rb.right + 0.5 || (xb.left < bb.right - 0.5 && xb.top < bb.bottom - 0.5 && xb.bottom > bb.top + 0.5); });
+          const rg = document.createRange(); rg.selectNodeContents(b);
+          out.push({ name: b.textContent, lines: new Set(Array.from(rg.getClientRects()).map(x => Math.round(x.top))).size, cut, over });
+        }
+        return out;
+      }, long);
+      const lr = look.find(r => r.name === long);
+      await q.screenshot({ path: OUT + 'settings-pinned-1920-200-dark.png' });
+      ok(look.length === 6 && lr && lr.lines > 1 && !look.some(r => r.cut || r.over) && !errs.length,
+        `at 1920 × 1080, Size 200%, dark: the 40-character name shows whole, on more than one line; Rename… and Unpin stay whole beside it; nothing cut or overlapping (${JSON.stringify(look)}${errs.length ? '; ' + errs.join(' | ') : ''})`);
+      await c2.close();
+    }
   }],
   ];
 };

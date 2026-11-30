@@ -33,7 +33,7 @@
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
 
-  var SDK_VERSION = '1.9.0';
+  var SDK_VERSION = '1.10.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -573,7 +573,7 @@
     context = {
       standalone: true, sdkVersion: SDK_VERSION, boardVersion: null,
       widgetId: standaloneId(), widgetName: String(man.name || document.title || 'Widget'), widgetVersion: String(man.version || ''), instance: 1,
-      data: s.data === undefined ? null : s.data, config: s.config === undefined ? null : s.config,
+      data: s.data === undefined ? null : s.data, config: s.config === undefined ? null : s.config, pin: null,
       theme: theme, palette: paletteOf(theme), window: windowInfo(),
       locale: navigator.language || 'en-US', language: language, uiLanguage: 'en', uiLocale: 'en-US', devMode: true, host: 'standalone', timers: []
     };
@@ -662,6 +662,10 @@
       case 'config':
         if (context) context.config = m.config;
         emit('config', clone(m.config), { reason: m.reason || 'remote' });
+        break;
+      // The window was pinned, unpinned, or shows another pin: context.pin is its pin's wid, or null. (No event.)
+      case 'pin':
+        if (context) context.pin = typeof m.pin === 'string' ? m.pin : null;
         break;
       case 'theme':
         if (context) { context.theme = m.theme; context.palette = m.palette; }

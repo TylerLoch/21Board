@@ -33,11 +33,21 @@
  *     choice made for the folder (or, before any, the text style each updated device had), that a window whose
  *     language was only ever chosen as one value shows it; and in the runs with
  *     devices on 2026.11.16-4, that the file of a device that then leaves for good is removed two months on;
+ *   - pinned widgets: a pin and its name, content, config, language, and size on every device, a window's pin, two
+ *     devices pinning, renaming, unpinning, or typing at once, a copy pin, closing a pinned window quietly, Unpin
+ *     from a window or from Settings, Delete this copy, Bring back (after its tombstone was collected too), sync.v
+ *     above 2 (Merge.SYNC_V) from a board's first pin and 2 byte for byte without one, a device still on 2026.11.29-4
+ *     (its region, as it shipped, in tests/fixtures) forced to update, a take that brings every pin, a lost ledger, and
+ *     window numbers moved at start;
  *   - that the oracle bites: the same run with plain "later wins" content, and with the first draft's rules for
  *     removing old device files and tombstones, must fail.
+ * The randomized run also pins, types in pins, renames, unpins, deletes copy pins, brings them back, writes a pinned
+ * window's own content as an older tab would, and opens and closes windows of pins; starts devices on 2026.11.29-4,
+ * updated as they go; and now and then starts 21Board again on a device, moving window numbers.
  * Options: node tests/merge.js [runs-scale] (0.1 for a quick look; default 1). For a deeper run, MERGE_LANG sets the
- * share of steps that also choose a window's language (default 0.02), and MERGE_OLD the share of devices that start on
- * 2026.11.27-1 (default 0.25).
+ * share of steps that also choose a window's language (default 0.02), MERGE_OLD the share of devices that start on
+ * 2026.11.27-1 (default 0.25), MERGE_PIN the share of steps that also do something with pins (default 0.03), and
+ * MERGE_OLD29 the share of devices that start on 2026.11.29-4 (default 0.2).
  */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto'), os = require('os');
@@ -72,6 +82,9 @@ const Merge4 = older("['theme', 'accent']"), Merge6 = older("['theme', 'accent',
 // 2026.11.18-12: its region as it shipped (tests/fixtures), unchanged through 2026.11.18-14, the last release before
 // window pictures moved to Photos. It reads a device file only if its sync.v is 1, and keeps pictures inside its own file.
 const MergeOld = region(fs.readFileSync(path.join(__dirname, 'fixtures', 'merge-2026.11.18-12.js'), 'utf8'));
+// 2026.11.29-4: its region as it shipped (tests/fixtures), the last before pins. It reads sync.v 1 and 2 only: a file
+// above 2 is a newer 21Board's to it, and it merges nothing from one.
+const Merge29 = region(fs.readFileSync(path.join(__dirname, 'fixtures', 'merge-2026.11.29-4.js'), 'utf8'));
 // The helpers the board passes in, taken from board.js as they are.
 const H = vm.compileFunction([named(/const TITLE_H = \d+;/, 'TITLE_H'), named(/const r2 = .*;/, 'r2'), named(/const scaleRect = .*;/, 'scaleRect'),
   named(/const BG_RENAMED = .*;/, 'BG_RENAMED'), named(/const bgColor = .*;/, 'bgColor'), fnText('normalizePhotoSettings'),
@@ -107,7 +120,7 @@ const pick = (a, r = rnd) => a[Math.floor(r() * a.length)];
 const token = v => (v && typeof v === 'object' ? (typeof v.text === 'string' ? v.text : Array.isArray(v.tasks) ? v.tasks[0] : null) : null);
 let LOG;
 const newLog = () => ({ typed: new Set(), gone: new Set(), dels: [], edits: [], sig: new Map(), writes: 0, fileKnow: new Map(),
-  replaced: new Set(), repl: new Map(), spur: [], udels: [], delN: 0, published: new Set(), resetCopies: new Set(), styles: [], folder: null, langs: new Map(),
+  replaced: new Set(), repl: new Map(), spur: [], udels: [], delN: 0, published: new Set(), resetCopies: new Set(), ownConf: new Set(), styles: [], folder: null, langs: new Map(),
   english: [], langFiles: new Map() });
 // A name, color, place, setting or Timer state that a device changed while it showed it (folder|unit|mark): it must
 // never come back (oracle 7). Typed text is the "lost" oracle's.
@@ -116,7 +129,7 @@ const LWW_MARK = /^(n|l|r|c|dur):/;
 // edits a device has had on screen: its own, and those a merge wrote here.
 const sigsOf = (key, v) => {
   if (!v || typeof v !== 'object') return [];
-  const k = key.split(':')[0];
+  const k = { pdata: 'data', pconf: 'conf' }[key.split(':')[0]] || key.split(':')[0];
   if (k === 'data') return [token(v) || (typeof v.duration === 'number' ? `dur:${v.duration}` : null)].filter(Boolean);
   if (k === 'conf') return [`c:${v.theme}`];
   if (k === 'inst' && v.rect) return [`r:${v.rect.x},${v.rect.y},${v.rect.w},${v.rect.h}`];
@@ -171,7 +184,9 @@ class Device {
     return rec;
   }
   unitsOf(key) {
-    const p = key.split(':'), b = +p[1], v = this.boardOf(b), uid = v && v.uid;
+    const p = key.split(':');
+    if (/^(pin|pdata|pconf)$/.test(p[0])) { const r = this.recs.get(`pin:${p[1]}:${p[2]}`); return r && Merge.PIN_UID ? [`${Merge.PIN_UID} ${r.value.wid}`, Merge.PIN_UID] : [Merge.PIN_UID || 'pins']; }
+    const b = +p[1], v = this.boardOf(b), uid = v && v.uid;
     if (p[0] === 'board' || p[0] === 'media') return [uid];
     const r = this.recs.get(`inst:${b}:${p[2]}:${p[3]}`);
     return r ? [`${uid} ${r.value.wid}`, uid] : [uid];
@@ -235,7 +250,11 @@ class Device {
   touchWin(b, ik) { const r = this.recs.get(`inst:${b}:${ik}`); if (r) { this.touch(`${this.pageUnit(b)} ${r.value.wid}`); this.touch(this.pageUnit(b)); } }
   winVal(b, ik) { return clone(this.recs.get(`inst:${b}:${ik}`).value); }
   moveWin(b, ik) { const v = this.winVal(b, ik); v.rect = { x: Math.round(rnd() * 1500) + (++LOG.n % 1000) / 1000, y: Math.round(rnd() * 800), w: 300 + Math.round(rnd() * 300), h: 200 + Math.round(rnd() * 300) }; v.copyOf = null; this.put(`inst:${b}:${ik}`, 'inst', v); this.touchWin(b, ik); }
-  confWin(b, ik) { this.put(`conf:${b}:${ik}`, 'conf', { theme: 'c' + (++LOG.n) }); this.touchWin(b, ik); }
+  confWin(b, ik) {
+    const r = this.recs.get(`inst:${b}:${ik}`);
+    if (r && r.value.pin && LOG && LOG.ownConf) LOG.ownConf.add(r.value.wid);   // (an older release's config in a pinned window: a copy of it may hold only that)
+    this.put(`conf:${b}:${ik}`, 'conf', { theme: 'c' + (++LOG.n) }); this.touchWin(b, ik);
+  }
   // The window's menu › Language: saved with the window ('es', 'ru' or 'uk'; English deletes it). Not an edit for the
   // oracle's deletions: a window's language never brings a deleted window or page back. Each choice is noted by window
   // (LOG.langs) for the oracle's language rule, and each English one with the devices that have had it (langLost).
@@ -395,6 +414,7 @@ class Device {
     this.langHeard = new Set();   // (the English choices in the files a round merges: had here once it completes, see langLost)
     for (const [name, text] of this.view) {
       const r = this.decodeText(text);
+      if (r && r.newer) { try { files.add(JSON.parse(text).sync.dev); } catch (e) { /* not one */ } }   // (a newer 21Board's file: its device is in the folder)
       if (!r || !r.peer) continue;
       const p = r.peer;
       if (p.dev === this.dev) { if (this.first) peers.push(p); continue; }
@@ -413,6 +433,8 @@ class Device {
   round(kind = 'full', opts = {}) {
     if (!this.linked || this.away) return;
     if (this.mode && kind === 'send') return;   // (Link: a mode isn't applied by a send round)
+    // (a device on an older release, set up anew or with its ledger lost: decide waits while a file is a newer 21Board's)
+    if ((this.rel === '29' || this.rel === '27') && (this.first || !this.link) && this.newerHere()) return;
     this.settleStyle();
     // (a stale tab's write lands before the next round: Writer writes at once, rounds wait for quiet)
     // (a stale tab's write lands before the next round, unless its writes are held up: then it may still miss the
@@ -438,7 +460,9 @@ class Device {
     }
     let local = this.readLocal(opts.leaving);
     const dropHere = new Set(L.sync.dropHere || []);
-    const st = Merge.stamp(L, local, { dev: this.dev, ctr: L.sync.ctr || 0, maxSeen: L.sync.maxSeen || 0, first: this.first, now, mode: this.mode, dropHere });
+    // (a take stamps only the pins' page, as Link.attempt does: every pin joins the new board. Never on an older release.)
+    const st = Merge.stamp(L, local, { dev: this.dev, ctr: L.sync.ctr || 0, maxSeen: L.sync.maxSeen || 0, first: this.first, now, mode: this.mode, dropHere,
+      only: this.mode === 'take' && !this.rel && !this.old ? Merge.PIN_UID : undefined });
     const apply = (writes, set) => {
       const unitWas = new Map(writes.map(w => [w.key, this.recs.has(w.key) ? this.unitsOf(w.key)[0] : null]));   // (before any of them: window numbers are used again)
       for (const w of writes) {
@@ -483,6 +507,11 @@ class Device {
       const iw = plan.writes.find(x => x.type === 'inst' && !x.del && x.key.startsWith(`inst:${b}:`) && x.value.wid === sw.copyWid), dw = iw && plan.writes.find(x => x.key === iw.key.replace(/^inst:/, 'data:'));
       const t = dw && !dw.del && token(dw.value), rp = t && LOG.repl.get(`${sw.page} ${sw.wid}|${t}`);
       if (rp && rp.dev === this.dev && rp.folder === this.folderName) LOG.spur.push({ unit: `${sw.page} ${sw.wid}`, say: `${this.label} copied its own ${t}, which it had typed over` });
+    }
+    // (oracle 12: a device on an older release merges no file above sync.v 2, and deletes no pin or pinned window)
+    if (this.rel && LOG) {
+      for (const text of this.view.values()) { const r = this.decodeText(text); if (r && r.peer && (JSON.parse(text).sync || {}).v > 2) (LOG.oldBad || (LOG.oldBad = [])).push(`${this.label} on ${this.rel} merged a file above 2`); }
+      for (const w of plan.writes) if (w.del && (/^(pin|pdata|pconf):/.test(w.key) || (/^inst:/.test(w.key) && ((this.recs.get(w.key) || {}).value || {}).pin))) (LOG.oldBad || (LOG.oldBad = [])).push(`${this.label} on ${this.rel} deleted ${w.key}`);
     }
     // (the transaction)
     apply(plan.writes, plan.settings);
@@ -620,6 +649,9 @@ class Device {
       this.peers.clear();
     }
     this.folderName = folder.name; this.linkedAs = this.mode;
+    // (a take stamps every pin here anew, §4.17: its values may win over a change made there meanwhile, by design, as a
+    // lost ledger's first round may, see restamped)
+    if (this.mode === 'take' && LOG) for (const [k, r] of this.recs) if (/^(pin|pdata|pconf):/.test(k)) for (const sg of sigsOf(k, r.value)) LOG.replaced.delete(`${this.folderName}|${this.unitsOf(k)[0]}|${sg}`);
     if (this.mode !== 'carry') this.setUp = true;   // (set up since it was updated: oracle 9's text style, see run)
     this.linked = true; this.first = true; this.busy.clear();
     this.round('full');
@@ -639,9 +671,11 @@ class Device {
   canon(noText) {   // (noText: without the text style, which a device may keep as its own: see run)
     const local = this.readLocal(), L = this.ledger(), out = [];
     for (const P of local.pages.values()) {
-      if (P.gone || P.held || !L.mine[P.uid] || L.mine[P.uid].gone) continue;
+      if (P.gone || P.held || !L.mine[P.uid] || L.mine[P.uid].gone || (P.pins && !P.wins.size)) continue;
       const wins = [];
-      for (const W2 of Array.from(P.wins.values()).sort((a, c) => (a.wid < c.wid ? -1 : 1))) wins.push([W2.wid, W2.widgetId, W2.parts.open.val, W2.parts.rect.h, W2.parts.data.val, W2.parts.conf.val, W2.parts.label.val, (W2.parts.language || {}).val || null]);
+      // (and the pins, once the ledger has them: each window's pin, and a pin's name)
+      for (const W2 of Array.from(P.wins.values()).sort((a, c) => (a.wid < c.wid ? -1 : 1))) wins.push([W2.wid, W2.widgetId, W2.parts.open.val, W2.parts.rect.h, W2.parts.data.val, W2.parts.conf.val, W2.parts.label.val, (W2.parts.language || {}).val || null,
+        (W2.parts.pin || {}).val || null, (W2.parts.name || {}).val || null]);
       out.push([P.uid, P.parts.name.val, P.parts.look.val, P.parts.size.val, P.parts.pos.val, P.parts.photo.val, P.parts.photoLook.val, wins]);
     }
     return JSON.stringify([this.styleNow(), noText ? '' : this.textNow(), out.sort((a, c) => (a[0] < c[0] ? -1 : 1))]);   // (and the board's theme, accent and text style)
@@ -651,6 +685,140 @@ class Device {
     return false;
   }
   liveWins() { const out = []; for (const b of this.ids()) for (const r of this.insts(b)) out.push([b, `${r.value.widgetId}:${r.value.n}`, r.value]); return out; }
+  // A file in this view that this device's release reads as a newer 21Board's.
+  newerHere() { for (const text of this.view.values()) { const r = this.decodeText(text); if (r && r.newer) return true; } return false; }
+
+  // ---- pins (board.js, Pins): records of their own, pin:<widgetId>:<n>, pdata:, pconf:, and a window's `pin`
+  pinRecs(wid) {
+    for (const [k, r] of this.recs) if (k.startsWith('pin:') && r.value && r.value.wid === wid) { const ik = k.slice(4); return { ik, pin: r, data: this.recs.get('pdata:' + ik), conf: this.recs.get('pconf:' + ik) }; }
+    return null;
+  }
+  pinList() { return Array.from(this.recs.values()).filter(r => r.key.startsWith('pin:')).map(r => r.value); }
+  pinUnit(wid) { return `${Merge.PIN_UID} ${wid}`; }
+  // The windows of a pin, on every page: [b, ikey, value].
+  pinWins(wid) { const out = []; for (const [k, r] of this.recs) if (k.startsWith('inst:') && r.value && r.value.pin === wid) { const p = k.split(':'); out.push([+p[1], `${p[2]}:${p[3]}`, r.value]); } return out; }
+  freePin(wg) { const used = new Set(this.pinList().filter(v => v.widgetId === wg).map(v => v.n)); let n = 1; while (used.has(n)) n++; return n; }
+  // Pin…: the pin made from the window (its name, size at Size 100%, language and content), and the window's own
+  // content and config deleted in the same batch: the content lives in the pin only.
+  pinWin(b, ik, name) {
+    const iv = this.winVal(b, ik), wg = iv.widgetId, n = this.freePin(wg), pk = `${wg}:${n}`, sc = (this.boardOf(b) || {}).scale || 0.8;
+    const createdAt = Math.round(this.now()), wid = Merge.newWid(wg, createdAt, new Set(this.pinList().map(v => v.wid)));
+    const pv = { widgetId: wg, n, wid, name, rect: { x: 0, y: 0, w: Math.round(iv.rect.w * sc), h: Math.round((iv.rect.h - 40) * sc + 40) }, open: false, z: 0, maximized: false, createdAt };
+    if (iv.language) pv.language = iv.language;
+    const d = this.recs.get(`data:${b}:${ik}`), c = this.recs.get(`conf:${b}:${ik}`);
+    this.put('pin:' + pk, 'pin', pv, { quiet: true });
+    if (d) this.put('pdata:' + pk, 'pdata', d.value, { quiet: true });
+    if (c) this.put('pconf:' + pk, 'pconf', c.value, { quiet: true });
+    this.del(`data:${b}:${ik}`); this.del(`conf:${b}:${ik}`);
+    iv.pin = wid; delete iv.copyOf; delete iv.language;
+    if (LOG && LOG.ownConf) LOG.ownConf.add(iv.wid);   // (a window pinned once: a copy of its own content may hold only config, see oracle 7)
+    this.put(`inst:${b}:${ik}`, 'inst', iv, { quiet: true });
+    this.touchWin(b, ik);
+    this.langMoved(b, iv.wid);
+    return wid;
+  }
+  // (a window pinned or unpinned: its language is its pin's from then on, or comes from it, so oracle 11 no longer holds it
+  // to the one chosen for it)
+  langMoved(b, wid) { if (LOG && LOG.langs) { const k = `${this.folderName}|${this.pageUnit(b)} ${wid}`; if (LOG.langs.has(k)) LOG.langs.get(k).add('pinned'); } }
+  pinData(wid) { const p = this.pinRecs(wid); return p && p.data ? p.data.value : null; }
+  // Typing in a pinned window: the pin's content (and its copy label goes, as a window's does).
+  editPin(wid, text) {
+    const p = this.pinRecs(wid); if (!p) return null;
+    const old = p.data && token(p.data.value);
+    if (old && LOG) { LOG.gone.add(old); const rk = `${this.pinUnit(wid)}|${old}`; if (!LOG.repl.has(rk)) LOG.repl.set(rk, { dev: this.dev, folder: this.folderName }); }
+    const v = text !== undefined ? { text } : this.value(p.pin.value.widgetId);
+    if (text !== undefined && LOG) LOG.typed.add(text);
+    this.put('pdata:' + p.ik, 'pdata', v);
+    if (p.pin.value.copyOf) { const pv = clone(p.pin.value); delete pv.copyOf; this.put('pin:' + p.ik, 'pin', pv, { quiet: true }); }
+    this.touch(this.pinUnit(wid));
+    return token(v);
+  }
+  renamePin(wid, name) { const p = this.pinRecs(wid); if (!p) return; const pv = clone(p.pin.value); pv.name = name; delete pv.copyOf; this.put('pin:' + p.ik, 'pin', pv, { quiet: true }); this.touch(this.pinUnit(wid)); }
+  langPin(wid, lang) { const p = this.pinRecs(wid); if (!p) return; const pv = clone(p.pin.value); if (lang && lang !== 'en') pv.language = lang; else delete pv.language; this.put('pin:' + p.ik, 'pin', pv, { quiet: true }); }
+  sizePin(wid, w, h) { const p = this.pinRecs(wid); if (!p) return; const pv = clone(p.pin.value); pv.rect = { x: 0, y: 0, w, h }; this.put('pin:' + p.ik, 'pin', pv, { quiet: true }); this.touch(this.pinUnit(wid)); }
+  dropPin(wid) { const p = this.pinRecs(wid); if (!p) return; for (const k of ['pin', 'pdata', 'pconf']) this.del(`${k}:${p.ik}`); }
+  // The window menu's Unpin: this window keeps everything (the pin's content, language and copy label, as its own),
+  // every other window of the pin goes, on any page, and so does the pin.
+  unpinWin(b, ik) {
+    const iv = this.winVal(b, ik), wid = iv.pin, p = wid && this.pinRecs(wid);
+    if (!p) return;
+    // (content of its own, typed while its pin hadn't arrived or by an older tab: Board history keeps a version, then it goes)
+    const own = this.shownValue(`data:${b}:${ik}`);
+    if (own && LOG) LOG.gone.add(own);
+    if (p.data) this.put(`data:${b}:${ik}`, 'data', p.data.value, { quiet: true }); else this.del(`data:${b}:${ik}`);
+    if (p.conf) this.put(`conf:${b}:${ik}`, 'conf', p.conf.value, { quiet: true }); else this.del(`conf:${b}:${ik}`);
+    iv.pin = null; delete iv.language; delete iv.copyOf;   // (pin null, not left out: a window pinned and unpinned between two rounds still gets a version of it)
+    if (p.pin.value.language) iv.language = p.pin.value.language;
+    if (p.pin.value.copyOf) iv.copyOf = clone(p.pin.value.copyOf);
+    this.put(`inst:${b}:${ik}`, 'inst', iv, { quiet: true });
+    this.langMoved(b, iv.wid);
+    for (const [b2, ik2] of this.pinWins(wid)) this.closePinned(b2, ik2);
+    this.dropPin(wid);
+    if (this.linked) this.deleted(this.pinUnit(wid));
+    this.touchWin(b, ik);
+  }
+  // Unpin from Settings (no window kept) or Delete this copy: every window of it goes, on any page, and the pin. What
+  // Recently unpinned keeps: the entry, for bringBack.
+  unpinClosed(wid) {
+    const p = this.pinRecs(wid);
+    if (!p) return null;
+    const entry = { pin: clone(p.pin.value), data: p.data ? clone(p.data.value) : null, conf: p.conf ? clone(p.conf.value) : null };
+    for (const [b2, ik2] of this.pinWins(wid)) this.closePinned(b2, ik2);
+    const t = entry.data && token(entry.data);
+    if (t && LOG) LOG.gone.add(t);
+    this.dropPin(wid);
+    if (this.linked) this.deleted(this.pinUnit(wid));
+    return entry;
+  }
+  deleteCopyPin(wid) { return this.unpinClosed(wid); }
+  // Bring back: the pin's records again, under its old wid (a new one if a pin here has it), at the lowest free n.
+  bringBack(entry) {
+    const pv = clone(entry.pin), n = this.freePin(pv.widgetId), pk = `${pv.widgetId}:${n}`;
+    if (this.pinRecs(pv.wid)) pv.wid = Merge.newWid(pv.widgetId, Math.round(this.now()), new Set(this.pinList().map(v => v.wid)));
+    pv.n = n;
+    this.put('pin:' + pk, 'pin', pv, { quiet: true });
+    if (entry.data) this.put('pdata:' + pk, 'pdata', entry.data, { quiet: true });
+    if (entry.conf) this.put('pconf:' + pk, 'pconf', entry.conf, { quiet: true });
+    this.touch(this.pinUnit(pv.wid));
+    return pv.wid;
+  }
+  // A tap on a pinned tile: a new window of the pin on page b, numbered from 1000, with no content of its own.
+  openPin(b, wid) {
+    const p = this.pinRecs(wid); if (!p) return null;
+    const wg = p.pin.value.widgetId, used = new Set(this.insts(b).filter(r => r.value.widgetId === wg).map(r => r.value.n));
+    let n = Merge.PIN_N; while (used.has(n)) n++;
+    const createdAt = Math.round(this.now() + (this.lastWid = (this.lastWid + 1) % 1000) / 1000);
+    const iv = { widgetId: wg, n, open: true, rect: { x: 100 + n % 7 * 40, y: 80, w: 400, h: 300 }, z: 50 + this.insts(b).length, maximized: false, createdAt,
+      wid: Merge.newWid(wg, createdAt, new Set(this.insts(b).map(r => r.value.wid))), pin: wid };
+    this.put(`inst:${b}:${wg}:${n}`, 'inst', iv, { quiet: true });
+    this.touch(this.pageUnit(b));
+    return `${wg}:${n}`;
+  }
+  // Closing a pinned window: it goes (its records), and the pin keeps everything.
+  closePinned(b, ik) {
+    const iv = this.recs.get(`inst:${b}:${ik}`), t = this.shownValue(`data:${b}:${ik}`);
+    if (t && LOG) LOG.gone.add(t);   // (an older tab's content: Board history keeps a version, then it goes)
+    for (const k of ['inst', 'data', 'conf']) this.del(`${k}:${b}:${ik}`);
+    if (iv && this.linked) this.deleted(`${this.pageUnit(b)} ${iv.value.wid}`);
+    else if (iv && this.folderName) { const unit = `${this.pageUnit(b)} ${iv.value.wid}`, shown = this.showing(unit); LOG.udels.push({ unit, by: this.dev, folder: this.folderName, elsewhere: shown.length > 0, shown, n: ++LOG.delN }); }
+  }
+  // An older tab (or release) writing a pinned window's own content.
+  // (in a Timer, Dice, or Traffic Light, the pin's later state wins: no copy is made of it, as for any clash there)
+  ownWrite(b, ik, data) { this.put(`data:${b}:${ik}`, 'data', data); if (LOG && data && data.text && !isLater(ik.split(':')[0])) LOG.typed.add(data.text); this.touchWin(b, ik); }
+  // A start that moves a window's number (§3.5): its records under the new key, with the same values (and their
+  // updatedAt, base, u and m), each with a new revision.
+  moveNum(b, ik, n2) {
+    const [wg] = ik.split(':'), ik2 = `${wg}:${n2}`;
+    for (const k of ['inst', 'data', 'conf']) {
+      const r = this.recs.get(`${k}:${b}:${ik}`);
+      if (!r) continue;
+      const value = clone(r.value);
+      if (k === 'inst') value.n = n2;
+      this.recs.set(`${k}:${b}:${ik2}`, Object.assign({}, r, { key: `${k}:${b}:${ik2}`, rev: Math.max(r.rev + 1, this.now()), value }));
+      this.recs.delete(`${k}:${b}:${ik}`);
+    }
+    return ik2;
+  }
 }
 const PHOTOS = new Map(), DECODED = new Map();
 // The folder's Photos for windows' pictures: file name -> the data URL it holds. A device puts each picture its file
@@ -737,6 +905,11 @@ function run(seed, nDev, steps, variant = {}) {
   // A stream of numbers of its own, so that the rest of each run is as it was.)
   const lrnd = seeded(seed * 1299709 + 5);
   if (!variant.old) for (const d of devs) if (lrnd() < OLD_27) { asRel(d, Merge27, '27'); d.up27 = Math.floor(lrnd() * steps); }
+  // (and, in those runs, some on 2026.11.29-4, each updated at a step of its own, all before Drive catches up; now and
+  // then a step does something with pins, or 21Board starts again on a device, moving window numbers. A stream of
+  // numbers of its own.)
+  const prnd = seeded(seed * 3571 + 13);
+  if (!variant.old) for (const d of devs) if (!d.rel && prnd() < OLD_29) { asRel(d, Merge29, '29'); d.up29 = Math.floor(prnd() * steps); }
   LOG.folder = folder.name;
   devs[0].addPage('Math'); devs[0].addWindow(devs[0].ids()[1], W.NOTES);
   before(devs[0]);
@@ -754,6 +927,7 @@ function run(seed, nDev, steps, variant = {}) {
     NOW += rnd() < (variant.jumps || 0.03) ? Math.floor(rnd() * 40) * DAY : Math.floor(rnd() * 30000);
     if (variant.old) for (const o of devs) if (o.old && s >= o.upAt) update(o);
     for (const o of devs) if (o.rel === '27' && s >= o.up27) asRel(o, null);
+    for (const o of devs) if (o.rel === '29' && s >= o.up29) asRel(o, null);
     const d = pick(devs), r = rnd();
     if (d.away && rnd() < (variant.back || 0.15)) d.away = false;
     if (d.away) continue;   // (closed: it does nothing until it is back)
@@ -761,6 +935,8 @@ function run(seed, nDev, steps, variant = {}) {
     if (srnd() < 0.04) choose(d);
     if (trnd() < (variant.old ? 0.01 : 0.03)) chooseText(d);
     if (!variant.old && !d.rel && lrnd() < LANG_EDITS) langEdit(d, lrnd);
+    if (!variant.old && !d.rel && prnd() < PIN_EDITS) pinEdit(d, prnd);
+    if (!variant.old && !d.rel && prnd() < 0.01) tidyNums(d);
     if (r < 0.40) edit(d);
     else if (r < 0.62) roundOf(d);
     else if (r < 0.85) { const o = pick(devs.filter(x => x !== d)); d.deliver(o, rnd() < 0.15 ? 'old' : rnd() < 0.05 ? 'copy' : 'latest'); }
@@ -776,7 +952,7 @@ function run(seed, nDev, steps, variant = {}) {
     else roundOf(d);
   }
   // Drive catches up: everything is delivered, every device is back in the folder and running, until nothing changes.
-  for (const d of devs) if (d.rel === '27') asRel(d, null);
+  for (const d of devs) if (d.rel === '27' || d.rel === '29') asRel(d, null);
   NOW += UNDO + 5000; PICS_LATE.on = false;
   for (const d of devs) { d.away = false; d.busy.clear(); if (d.folder !== folder || !d.linked) { if (d.linked) d.farewell(); d.view = new Map(folder.files); d.linkTo(folder); } }
   const exchange = () => exchangeAll(devs, folder, roundOf);
@@ -822,7 +998,11 @@ function run(seed, nDev, steps, variant = {}) {
     for (const W2 of P.wins.values()) {
       const u = `${P.uid} ${W2.wid}`;
       chk(u, 'inst', W2.inst); chk(u, 'data', W2.parts.data.val); chk(u, 'conf', W2.parts.conf.val);
-      if (W2.parts.label.val && W2.parts.data.val === null && !W2.parts.data.skipped && !LOG.resetCopies.has(W2.wid)) needless.push(`${u} is an empty copy`);
+      // (a copy of a pinned window's own content may hold only its config: changed unseen by the device that pinned it, or
+      // an older device's choice in it. Nor a copy pinned since: its content is its pin's, and a lost ledger's first round
+      // may stamp its old label again, §3.4)
+      const orig = W2.parts.label.val && P.wins.get(W2.parts.label.val.wid), ownCopy = !!W2.parts.label.val && W2.parts.conf.val !== null && ((!!orig && !!(orig.parts.pin || {}).val) || LOG.ownConf.has(W2.parts.label.val.wid));
+      if (W2.parts.label.val && W2.parts.data.val === null && !W2.parts.data.skipped && !LOG.resetCopies.has(W2.wid) && !ownCopy && !(W2.parts.pin || {}).val) needless.push(`${u} is an empty copy`);
     }
   }
   const unlinked = unlinkedOf(devs[0], folder);
@@ -881,9 +1061,19 @@ function run(seed, nDev, steps, variant = {}) {
     const textOf = d => `${d.label} ${d.textNow()}${d.old ? ' on 2026.11.16-4' : (((d.link.sync.style || {}).letters || {}).v ? '' : ' (its own)')}`;
     if (folder.files.has(gone.fileName())) kept.push(`the ${gone.label}’s file, ${merged ? '' : 'not '}merged by every other device, still there ${Math.round(KEEP / DAY)} days after it unlinked (text style: ${textOf(gone)}; ${rest.map(textOf).join(', ')})`);
   }
+  // (oracle 12, pins: no window that shows a pin keeps content of its own; a device on 2026.11.29-4 or 2026.11.27-1 merged
+  // no file above sync.v 2 and deleted no pin or pinned window it hadn't deleted itself; a window number moved at start
+  // made no version)
+  const pinBad = [];
+  for (const d of devs) {
+    const here = new Set(d.pinList().map(v => v.wid));
+    for (const [b, ik, v] of d.liveWins()) if (v.pin && here.has(v.pin) && (d.recs.has(`data:${b}:${ik}`) || d.recs.has(`conf:${b}:${ik}`))) pinBad.push(`${d.label}: ${v.wid} shows ${v.pin} with content of its own`);
+  }
+  pinBad.push(...(LOG.oldBad || []));
+  if (LOG.numVersions) pinBad.push(`${LOG.numVersions} number moves made a version`);
   // (a device that lost its ledger and its file stamps its edits again under new counters: §3.4 accepts that this may
   // copy one of them twice, so oracle 4 holds only in runs where no ledger was lost)
-  return { converged, quiet, lost, twice: LOG.lostLedger ? [] : twice, twiceLost: LOG.lostLedger ? twice : [], pending, back, wins, copies, writes: LOG.writes, lostLedger: !!LOG.lostLedger,
+  return { pinBad, converged, quiet, lost, twice: LOG.lostLedger ? [] : twice, twiceLost: LOG.lostLedger ? twice : [], pending, back, wins, copies, writes: LOG.writes, lostLedger: !!LOG.lostLedger,
     needless, reverted, unlinked, style, kept, langs };
 }
 // (oracle 8: a deletion made while unlinked, or that a lost ledger never stamped, deletes nothing that another device
@@ -901,6 +1091,53 @@ function unlinkedOf(d0, folder) {
 // how often a device starts on 2026.11.27-1. MERGE_LANG and MERGE_OLD raise them for a deeper run.
 const share = (k, d) => (process.env[k] === undefined || process.env[k] === '' ? d : +process.env[k]);
 const LANG_EDITS = share('MERGE_LANG', 0.02), OLD_27 = share('MERGE_OLD', 0.25);
+// And how often a step also does something with pins (MERGE_PIN), and how often a device starts on 2026.11.29-4, which
+// reads no file above sync.v 2 (MERGE_OLD29).
+const PIN_EDITS = share('MERGE_PIN', 0.03), OLD_29 = share('MERGE_OLD29', 0.2);
+// Something done with pins on device d: pin a window, type in a pin, rename one, unpin one from a window or with no
+// window, delete a copy pin, bring one back, an older tab writing a pinned window's own content, or open or close a
+// window of a pin.
+function pinEdit(d, r) {
+  if (d.away || !d.ids().length) return;
+  const b = pick(d.ids(), r);
+  if (d.link && (d.link.sync.dropHere || []).includes(d.pageUnit(b))) return;
+  const wins = d.insts(b).map(x => [`${x.value.widgetId}:${x.value.n}`, x.value]), pins = d.pinList(), x = r();
+  const pinned = wins.filter(([, v]) => v.pin && d.pinRecs(v.pin)), plain = wins.filter(([, v]) => !(v.pin && d.pinRecs(v.pin)) && v.widgetId !== W.SKETCH);
+  d.entries = d.entries || [];
+  if (x < 0.22) { if (plain.length) d.pinWin(b, pick(plain, r)[0], 'p' + (++LOG.n)); }
+  else if (x < 0.42) { if (pins.length) d.editPin(pick(pins, r).wid); }
+  else if (x < 0.50) { if (pins.length) d.renamePin(pick(pins, r).wid, 'p' + (++LOG.n)); }
+  else if (x < 0.58) { if (pinned.length) d.unpinWin(b, pick(pinned, r)[0]); }
+  else if (x < 0.64) { if (pins.length) { const e = d.unpinClosed(pick(pins, r).wid); if (e) d.entries.push(e); } }
+  else if (x < 0.68) { const c = pins.filter(v => v.copyOf); if (c.length) { const e = d.deleteCopyPin(pick(c, r).wid); if (e) d.entries.push(e); } }
+  else if (x < 0.76) { if (d.entries.length) d.bringBack(d.entries.splice(Math.floor(r() * d.entries.length), 1)[0]); }
+  else if (x < 0.82) { if (pinned.length) d.ownWrite(b, pick(pinned, r)[0], { text: 'o' + (++LOG.n) }); }
+  else if (x < 0.92) { if (pins.length) d.openPin(b, pick(pins, r).wid); }
+  else if (pinned.length) d.closePinned(b, pick(pinned, r)[0]);
+}
+// 21Board starting on device d (§3.5, Numbers.tidy): a window that shows a pin here takes a number from PIN_N; one from
+// PIN_N with no pin, or whose pin is gone for good, takes the lowest free from 1. A move never makes a version.
+function tidyNums(d) {
+  if (!d.link || d.rel || d.old) return;
+  const L = d.ledger(), M = L.mine[Merge.PIN_UID], here = new Set(d.pinList().map(v => v.wid)), o = { dev: d.dev, ctr: L.sync.ctr || 0, maxSeen: L.sync.maxSeen || 0, now: d.now(), first: d.first };
+  const before = Merge.stamp(L, d.readLocal(), o).stamped;
+  let moved = 0;
+  for (const b of d.ids()) {
+    const used = new Map();
+    for (const x of d.insts(b)) { if (!used.has(x.value.widgetId)) used.set(x.value.widgetId, new Set()); used.get(x.value.widgetId).add(x.value.n); }
+    for (const x of d.insts(b).sort((a, c) => (a.key < c.key ? -1 : 1))) {
+      const v = x.value, s = used.get(v.widgetId), gone = !!v.pin && !here.has(v.pin) && (!M || !!(M.wgone || {})[v.pin]);
+      let to = 0;
+      if (v.pin && here.has(v.pin) && v.n < Merge.PIN_N) { to = Merge.PIN_N; while (s.has(to)) to++; }
+      else if (v.n >= Merge.PIN_N && (!v.pin || gone)) { to = 1; while (s.has(to)) to++; }
+      if (!to) continue;
+      s.delete(v.n); s.add(to); d.moveNum(b, `${v.widgetId}:${v.n}`, to); moved++;
+    }
+  }
+  if (!moved) return;
+  d.stale = new Map();   // (the start: no other tab is open)
+  if (Merge.stamp(L, d.readLocal(), o).stamped !== before) LOG.numVersions = (LOG.numVersions || 0) + 1;
+}
 // A window's language chosen on device d: any window on any page, any of the four.
 function langEdit(d, r) {
   if (d.away) return;
@@ -926,6 +1163,14 @@ function edit(d) {
   if (r < 0.11) { d.editPage(b, pick(['name', 'look', 'size', 'pos', 'name'])); return; }
   if (r < 0.12) { d.photo(b, rnd() < 0.7); return; }
   const ik = pick(wins), iv = d.winVal(b, ik);
+  if (!d.rel && !d.old && iv.pin && d.pinRecs(iv.pin)) {   // (a pinned window: what it shows is its pin's)
+    if (r < 0.17 || (r >= 0.34 && r < 0.39)) { if (!d.blinded.has(`${b}:${ik}`)) d.closePinned(b, ik); }
+    else if (r < 0.30) d.moveWin(b, ik);
+    else if (r < 0.34) { const p = d.pinRecs(iv.pin); d.put('pconf:' + p.ik, 'pconf', { theme: 'c' + (++LOG.n) }); d.touch(d.pinUnit(iv.pin)); }
+    else if (r < 0.42) { const p = d.pinRecs(iv.pin), t = p.data && token(p.data.value); if (t) LOG.gone.add(t); d.del('pdata:' + p.ik); d.del('pconf:' + p.ik); d.touch(d.pinUnit(iv.pin)); }
+    else d.editPin(iv.pin);
+    return;
+  }
   if (r < 0.17) { if (!d.blinded.has(`${b}:${ik}`)) d.delWin(b, ik); }
   else if (r < 0.30) d.moveWin(b, ik);
   else if (r < 0.34) d.confWin(b, ik);
@@ -960,10 +1205,11 @@ function blind(d) {
 // ---------------------------------------------------------------------
 // 1. The rules table, case by case
 // ---------------------------------------------------------------------
-function pair(n = 2, first) {   // (first: the name of each device's untouched first page, "My Board" if not given)
+function pair(n = 2, first, rels = {}) {   // (first: the name of each device's untouched first page, "My Board" if not given; rels: {index: an older release's region}, from the start)
   rnd = seeded(42); NOW = Date.UTC(2026, 10, 2, 13); uidN = 0; LOG = newLog(); LOG.n = 0; PHOTOS.clear(); PICS.clear();
   const folder = new Folder('Room 12');
   const devs = ['laptop', 'board', 'home'].slice(0, n).map(x => new Device(x, { first }));
+  for (const [i, M] of Object.entries(rels)) asRel(devs[i], M, M === Merge29 ? '29' : '27');
   const A = devs[0];
   const b = A.addPage('Math');
   const ik = A.addWindow(b, W.NOTES);
@@ -2347,7 +2593,7 @@ function files() {
   bad.instances.push({ widgetId: 'notes', instance: 8, wid: 'notes@1', v: { exists: ['zz', {}, 1] } });
   const r = Merge.decode(bad, H);
   ok(r && r.peer && r.skipped.length === 2 && Array.from(r.peer.pages.values()).some(p => p.wins.size >= 1), 'one malformed unit is skipped and the rest is read');
-  const nv = clone(obj); nv.sync.v = 3;
+  const nv = clone(obj); nv.sync.v = (Merge.SYNC_V || 2) + 1;
   ok(same(Merge.decode(nv, H), { peer: null, skipped: [], newer: true }), 'a newer sync.v is reported as newer');
   const ns = clone(obj); ns.instances[0].v.data = [ns.instances[0].v.data[0], ns.instances[0].v.data[1], 5, 'x', 'y'];
   ok(Merge.decode(ns, H).newer === true, 'a version shape this release doesn’t know is reported as newer');
@@ -2814,6 +3060,432 @@ function languages() {
 }
 
 // ---------------------------------------------------------------------
+// Pinned widgets: pins on every device, sync.v above 2 from the first pin, a device on 2026.11.29-4, a take, Bring back,
+// and window numbers (2026.11.29-5's spec, §6.1)
+// ---------------------------------------------------------------------
+function pins() {
+  console.log('\nPinned widgets: pins on every device, sync.v above 2, a device on 2026.11.29-4, a take, Bring back, and numbers');
+  const PU = Merge.PIN_UID, NULL_H = Merge.partH('data', null);
+  const fileOf = d => JSON.parse(d.folder.files.get(d.fileName()));
+  const pinOn = (d, wid) => { const p = d.pinRecs(wid); return p ? Object.assign(clone(p.pin.value), { data: p.data ? p.data.value : null, conf: p.conf ? p.conf.value : null, ik: p.ik }) : null; };
+  const textOf = (d, wid) => { const p = pinOn(d, wid); return p && p.data ? p.data.text : null; };
+  const winOn = (d, uid, wid) => winsOf(d, uid).find(v => v.wid === wid) || null;
+  const own = (d, uid, wid) => { const b = bOf(d, uid), ik = b && ikOf(d, uid, wid); return ik ? { data: d.recs.get(`data:${b}:${ik}`) || null, conf: d.recs.get(`conf:${b}:${ik}`) || null } : null; };
+  const noOwn = (d, uid, wid) => { const o = own(d, uid, wid); return !!o && !o.data && !o.conf; };
+  const quiet = (sync, k = 2) => { const w = LOG.writes; sync(k); return LOG.writes === w; };
+  const sv = d => fileOf(d).sync.v;
+  const newerTo29 = d => !!(Merge29.decode(fileOf(d), H) || {}).newer;
+  const step = (d, ...from) => { for (const o of from) d.deliver(o); return d.round(); };
+  const copyPins = (d, wid) => d.pinList().filter(v => v.copyOf && v.copyOf.wid === wid);
+  const mineOf = (d, uid) => d.link && d.link.mines.get(uid);
+  const pagesOnly = d => JSON.stringify(JSON.parse(d.canon())[2].filter(p => p[0] !== PU));
+  const exch = (devs, k = 3) => { for (let i = 0; i < k; i++) { for (const d of devs) { for (const o of devs) if (o !== d) d.deliver(o); d.round(); } NOW += 3 * MIN; } };
+  const setText = (d, b, ik, text) => { d.put(`data:${b}:${ik}`, 'data', { text }); LOG.typed.add(text); };
+
+  block(() => {
+    // 1. Pin… on the laptop: the smartboard gets the pin and the window's pin; the window holds nothing of its own
+    const { A, B, b, ik, sync } = pair();
+    const uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    setText(A, b, ik, 'Old'); NOW += 1000; sync();
+    const P = A.pinWin(b, ik, 'Period 3'); A.editPin(P, 'Typed'); NOW += 1000;
+    B.sums = []; sync();
+    const pa = pinOn(A, P), pb = pinOn(B, P);
+    ok(!!pb && pb.name === 'Period 3' && textOf(B, P) === 'Typed' && same(pb.rect, pa.rect) && (winOn(B, uid, W) || {}).pin === P && noOwn(A, uid, W) && noOwn(B, uid, W),
+      `[1] Pin… on the laptop: the smartboard has the pin, its name, content, and size, and the window shows it; neither has the window's own content (${JSON.stringify(pb && [pb.name, pb.data, pb.rect])}; window's pin ${(winOn(B, uid, W) || {}).pin}; own ${JSON.stringify(own(B, uid, W))})`);
+    const sB = B.sums.map(s => s.pages[uid]).filter(Boolean);
+    ok(sB.length > 0 && sB.every(p => !p.risky && !p.clashes.length), `[1] taking the Pin… isn't risky and is no clash on the smartboard (${JSON.stringify(sB.map(p => [p.risky, p.clashes.length]))})`);
+    const b2 = B.addPage('Science'); B.openPin(b2, P); NOW += 1000; sync();
+    A.editPin(P, 'A1'); NOW += 1000; sync(); const seenB = textOf(B, P);
+    B.editPin(P, 'B1'); NOW += 1000; sync(); const seenA = textOf(A, P);
+    ok(seenB === 'A1' && seenA === 'B1' && quiet(sync), `[1] with a window of it on another page, each sees the other's typing, and nobody writes again after (${seenB}, ${seenA})`);
+  });
+  block(() => {
+    // 1. ...while the smartboard types in that window, unseen: its typing goes into a copy window beside it
+    const { A, B, b, ik, sync } = pair();
+    const uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    setText(A, b, ik, 'Old'); NOW += 1000; sync();
+    const P = A.pinWin(b, ik, 'Period 3'); NOW += 500;
+    setText(B, bOf(B, uid), ikOf(B, uid, W), 'Bee'); NOW += 1000;
+    sync(4);
+    const cps = d => winsOf(d, uid).filter(v => v.copyOf && v.copyOf.wid === W);
+    const good = d => (winOn(d, uid, W) || {}).pin === P && noOwn(d, uid, W) && textOf(d, P) === 'Old' && cps(d).length === 1 && !cps(d)[0].pin && cps(d)[0].copyOf.from === B.dev && (dataOf(d, uid, cps(d)[0].wid) || {}).text === 'Bee';
+    ok([A, B].every(good) && cps(A)[0].wid === cps(B)[0].wid,
+      `[1] typed on the smartboard as the laptop pinned the window: it shows the pin on both, and “Bee” is in one copy window with the smartboard's copy label (${[A, B].map(d => JSON.stringify([(winOn(d, uid, W) || {}).pin === P, noOwn(d, uid, W), textOf(d, P), cps(d).map(v => [v.wid, !!v.pin, v.copyOf.from, (dataOf(d, uid, v.wid) || {}).text])])).join(' / ')})`);
+    ok(quiet(sync), '[1] and a further exchange writes nothing');
+  });
+  block(() => {
+    // 2. The same window pinned on both at once: one pin has it, the other is kept with its content
+    const { A, B, b, ik, sync } = pair();
+    const uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    setText(A, b, ik, 'Old'); NOW += 1000; sync();
+    const P1 = A.pinWin(b, ik, 'Math'); NOW += 7;
+    const P2 = B.pinWin(bOf(B, uid), ikOf(B, uid, W), 'Maths'); NOW += 1000;
+    sync(4);
+    const ws = d => d.pinList().map(v => v.wid).sort().join(), both = [P1, P2].sort().join(), pinOf = d => (winOn(d, uid, W) || {}).pin;
+    ok(P1 !== P2 && [A, B].every(d => ws(d) === both && [P1, P2].every(p => textOf(d, p) === 'Old')) && pinOf(A) === pinOf(B) && [P1, P2].includes(pinOf(A)) && A.canon() === B.canon(),
+      `[2] pinned on both at once: both pins are kept with their content on both, and the window shows one (${ws(A)} / ${ws(B)}; ${pinOf(A)} / ${pinOf(B)})`);
+  });
+  block(() => {
+    // 3. Renamed on both at once: the later name
+    const { A, B, b, ik, sync } = pair();
+    const P = A.pinWin(b, ik, 'Period 3'); NOW += 1000; sync();
+    A.renamePin(P, 'Room A'); NOW += 5; B.renamePin(P, 'Room B'); NOW += 1000; sync(4);
+    ok([A, B].every(d => (pinOn(d, P) || {}).name === 'Room B'), `[3] renamed on both at once: the later name on both (${[A, B].map(d => (pinOn(d, P) || {}).name)})`);
+  });
+  block(() => {
+    // 4. Content changed on both at once: the later stays in the pin, the other in a copy pin, made once
+    const { A, B, b, ik, sync } = pair();
+    const P = A.pinWin(b, ik, 'Period 3'); NOW += 1000; sync();
+    A.editPin(P, 'Ann'); NOW += 5; B.editPin(P, 'Bob'); NOW += 1000; sync(4);
+    const ok4 = d => {
+      const c = copyPins(d, P), cp = c[0] && pinOn(d, c[0].wid), E = cp && mineOf(d, PU) && mineOf(d, PU).w[cp.wid];
+      return textOf(d, P) === 'Bob' && c.length === 1 && cp.name === 'Period 3' && cp.data.text === 'Ann' && cp.copyOf.from === A.dev && cp.open === false && cp.z === 0 && same(cp.rect, pinOn(d, P).rect) && !!E && /^cp/.test(E.p.data.v[0]);
+    };
+    ok([A, B].every(ok4) && copyPins(A, P)[0].wid === copyPins(B, P)[0].wid && !A.pending() && !B.pending(),
+      `[4] content changed on both at once: “Bob” in the pin, “Ann” in one copy pin with its name, copy label, own versions, closed, at the pin's size, on both (${[A, B].map(d => JSON.stringify([textOf(d, P), copyPins(d, P).map(v => [v.name, textOf(d, v.wid), v.copyOf && v.copyOf.from, v.open, v.z])])).join(' / ')})`);
+  });
+  for (const what of ['content', 'name', 'size']) block(() => {
+    // 5. Unpinned on the laptop while the smartboard changed it unseen: the pin comes back, as pages do
+    const { A, B, b, ik, sync } = pair();
+    const uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    setText(A, b, ik, 'Old'); NOW += 1000; sync();
+    const P = A.pinWin(b, ik, 'Period 3'); NOW += 1000; sync();
+    const b2 = B.addPage('Art'), ik2 = B.openPin(b2, P), uid2 = B.boardOf(b2).uid, W2 = B.winVal(b2, ik2).wid; NOW += 1000; sync();
+    A.unpinWin(b, ik); NOW += 5;
+    if (what === 'content') B.editPin(P, 'Bee'); else if (what === 'name') B.renamePin(P, 'Period 4'); else { B.moveWin(b2, ik2); B.sizePin(P, 520, 444); }
+    NOW += 1000; sync(4);
+    const back = d => { const p = pinOn(d, P); return !!p && (what !== 'content' || textOf(d, P) === 'Bee') && (what !== 'name' || p.name === 'Period 4') && (what !== 'size' || p.rect.w === 520); };
+    const kept = d => { const w = winOn(d, uid, W); return !!w && !w.pin && (dataOf(d, uid, W) || {}).text === 'Old'; };
+    ok([A, B].every(back) && [A, B].every(kept), `[5] unpinned on the laptop while the smartboard changed its ${what}, unseen: the pin is back on both, and the laptop's window stays regular with its text (${[A, B].map(d => JSON.stringify([pinOn(d, P) && [textOf(d, P), pinOn(d, P).name, pinOn(d, P).rect.w], winOn(d, uid, W) && [winOn(d, uid, W).pin, (dataOf(d, uid, W) || {}).text]])).join(' / ')})`);
+    if (what === 'size') ok([A, B].every(d => !winOn(d, uid2, W2)), `[5] the smartboard's resized window of it stays removed: a pinned window's back parts are its content and config (${[A, B].map(d => !!winOn(d, uid2, W2))})`);
+  });
+  block(() => {
+    const { A, B, b, ik, sync } = pair();
+    const uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    const P = A.pinWin(b, ik, 'Period 3'); NOW += 1000; sync();
+    A.unpinWin(b, ik); B.unpinWin(bOf(B, uid), ikOf(B, uid, W)); NOW += 1000; sync(4);
+    ok([A, B].every(d => !pinOn(d, P)), '[5] unpinned on both at once: it stays unpinned');
+  });
+  block(() => {
+    // 6. The window menu's Unpin, seen by the smartboard
+    const { A, B, b, ik, sync } = pair();
+    const uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    setText(A, b, ik, 'Old'); NOW += 1000; sync();
+    const P = A.pinWin(b, ik, 'Period 3'); NOW += 1000; sync();
+    const b2 = B.addPage('Art'), ik2 = B.openPin(b2, P), uid2 = B.boardOf(b2).uid, W2 = B.winVal(b2, ik2).wid; NOW += 1000; sync();
+    A.unpinWin(b, ik); NOW += 1000; A.round();
+    const kB = `inst:${bOf(B, uid)}:${ikOf(B, uid, W)}`, pl = step(B, A);
+    const iw = pl.writes.find(w => w.key === kB);
+    ok(!pinOn(B, P) && !winOn(B, uid2, W2) && !!iw && !iw.del && !iw.value.pin && (B.recs.get(kB) || {}).value && (dataOf(B, uid, W) || {}).text === 'Old',
+      `[6] Unpin from the laptop's window: the smartboard's windows of it go, the window kept is regular with the content, and its plan takes the pin off that window (${JSON.stringify([!!pinOn(B, P), !!winOn(B, uid2, W2), iw && iw.value && iw.value.pin, (dataOf(B, uid, W) || {}).text])})`);
+    sync();
+    // a window the smartboard never saw: opened from the tile and unpinned before a round
+    const ik3 = A.addWindow(b, 'notes'); setText(A, b, ik3, 'Kept'); const P3 = A.pinWin(b, ik3, 'Reading'); NOW += 1000; sync();
+    const old = pinOn(A, P3).data, ik4 = A.openPin(b, P3), W4 = A.winVal(b, ik4).wid;
+    A.unpinWin(b, ik4); NOW += 1000; A.round();
+    const pl2 = step(B, A), add = pl2.writes.find(w => w.type === 'inst' && !w.del && w.value.wid === W4), E = (mineOf(B, uid) || { w: {} }).w[W4];
+    ok(!!add && !!E && E.p.pin && E.p.pin.v && E.p.pin.h === NULL_H && E.p.data && E.p.data.h === Merge.partH('data', old),
+      `[6] a window the smartboard never saw, pinned and unpinned on the laptop: its plan adds it with a version of its pin that is null and the pin's old content (${JSON.stringify(E && [E.p.pin, E.p.data && E.p.data.h === Merge.partH('data', old)])})`);
+  });
+  block(() => {
+    // 7. A page with a window of the pin deleted: the pin stays
+    const { A, B, b, ik, sync } = pair();
+    const P = A.pinWin(b, ik, 'Period 3'); A.editPin(P, 'Stays'); NOW += 1000; sync();
+    const b2 = B.addPage('Art'), uid2 = B.boardOf(b2).uid; B.openPin(b2, P); NOW += 1000; sync();
+    A.delPage(bOf(A, uid2)); NOW += UNDO + 5000; sync(4);
+    ok([A, B].every(d => textOf(d, P) === 'Stays' && !bOf(d, uid2)), `[7] a page with a window of the pin deleted: the page goes, the pin stays on both (${[A, B].map(d => [textOf(d, P), !!bOf(d, uid2)])})`);
+  });
+  block(() => {
+    // 8. A pin's language: the later wins, and it never brings back an unpinned pin
+    const { A, B, b, ik, sync } = pair();
+    const P = A.pinWin(b, ik, 'Period 3'); NOW += 1000; sync();
+    A.langPin(P, 'es'); NOW += 5; B.langPin(P, 'ru'); NOW += 1000; sync(4);
+    ok([A, B].every(d => (pinOn(d, P) || {}).language === 'ru'), `[8] a pin's language changed on both: the later on both (${[A, B].map(d => (pinOn(d, P) || {}).language)})`);
+    A.unpinClosed(P); NOW += 5; B.langPin(P, 'uk'); NOW += 1000; sync(4);
+    ok([A, B].every(d => !pinOn(d, P)), '[8] a language chosen unseen never brings back a pin unpinned elsewhere');
+  });
+  block(() => {
+    // 9. A Picture pin over 32,768 characters: in Photos, whole on the other device, and a new pin waits for its picture
+    const { A, B, b, ik, sync } = pair();
+    const pic = picURL('png', 30000, 77);
+    A.put(`data:${b}:${ik}`, 'data', { text: 'pic', img: pic }); NOW += 1000; sync();
+    const P = A.pinWin(b, ik, 'Our picture'); NOW += 1000; sync();
+    const e = (fileOf(A).pinned || { instances: [] }).instances.find(i => i.wid === P);
+    ok(!!e && e.data && e.data.img && typeof e.data.img.b21photo === 'string' && !!(e.vh && e.vh.data) && (B.pinData(P) || {}).img === pic,
+      `[9] a pin's picture is named in Photos in the laptop's file, with its fingerprint, and the smartboard has it whole (${JSON.stringify(e && [e.data && e.data.img, e.vh])})`);
+    const ik2 = A.addWindow(b, 'notes'), pic2 = picURL('png', 30000, 78);
+    A.put(`data:${b}:${ik2}`, 'data', { text: 'pic2', img: pic2 }); const P2 = A.pinWin(b, ik2, 'Second'); NOW += 1000; A.round();
+    const f2 = (fileOf(A).pinned.instances.find(i => i.wid === P2) || {}).data;
+    B.picMiss = new Set([f2 && f2.img && f2.img.b21photo]); sync(2);
+    const waited = !pinOn(B, P2);
+    B.picMiss = null; sync(2);
+    ok(waited && (B.pinData(P2) || {}).img === pic2, `[9] a pin new to the smartboard waits, whole, for its picture, then comes with it (${waited}, ${!!pinOn(B, P2)})`);
+  });
+  block(() => {
+    // 10. A board with no pins writes sync.v 2, byte for byte as 2026.11.29-4 does
+    const { A, B, b, ik, sync } = pair();
+    const uid = A.boardOf(b).uid;
+    A.type(b, ik); NOW += 1000; sync();
+    const twin = d => {
+      const t = new Device(d.label, { pages: false });
+      t.recs = new Map(Array.from(d.recs, ([k, r]) => [k, clone(r)]));
+      t.link = { sync: clone(d.link.sync), mines: new Map(Array.from(d.link.mines, ([u, m]) => [u, clone(m)])) };
+      t.folder = new Folder(d.folder.name); for (const [n, x] of d.folder.files) t.folder.write(n, x);
+      Object.assign(t, { folderName: d.folderName, view: new Map(d.view), linked: true, first: false, mode: null, peers: new Map(d.peers), styleBase: clone(d.styleBase), lastWid: d.lastWid });
+      asRel(t, Merge29, '29');
+      return t;
+    };
+    const A29 = twin(A);
+    for (const d of [A, A29]) d.put(`data:${b}:${ik}`, 'data', { text: 'same' }, { quiet: true });
+    const ik2 = B.addWindow(bOf(B, uid), 'notes'); NOW += 1000; B.round(); B.delWin(bOf(B, uid), ik2); NOW += 1000; B.round();
+    A.deliver(B); A29.view.set(B.fileName(), A.view.get(B.fileName()));
+    A.round(); A29.round();
+    const tA = A.folder.files.get(A.fileName()), t29 = A29.folder.files.get(A.fileName()), o = JSON.parse(tA);
+    const strip = d => JSON.stringify(Array.from(d.link.mines.values()).map(M => Object.assign({}, M, { w: Object.fromEntries(Object.entries(M.w).map(([w, mw]) => [w, Object.assign({}, mw, { p: Object.fromEntries(Object.entries(mw.p).filter(([k, E]) => !((k === 'pin' || k === 'name') && !E.v))) })])) })));
+    ok(o.sync.v === 2 && !('pinned' in o) && !instsOf(o).some(i => 'pin' in i || (i.v && i.v.pin)), `[10] a board with no pins writes sync.v 2, with no pinned block and no pin on any window (${o.sync.v})`);
+    ok(tA === t29 && A.link.sync.partsH === A29.link.sync.partsH && strip(A) === strip(A29),
+      `[10] its file is byte for byte what 2026.11.29-4 writes for the same records and ledger, with the same parts fingerprint, and the same ledger, keep and window fingerprints too (${tA === t29}, ${A.link.sync.partsH === A29.link.sync.partsH}, ${strip(A) === strip(A29)})`);
+    asRel(A29, null); const w0 = A29.writes; NOW += 1000; A29.round();
+    ok(A29.writes === w0, '[10] a device updated from 2026.11.29-4 with no pins writes nothing on its next round');
+  });
+  block(() => {
+    // 11. Above 2 from the first pin, for good
+    const { A, B, b, ik, sync } = pair();
+    const was = [sv(A), sv(B)];
+    const P = A.pinWin(b, ik, 'Period 3'); NOW += 1000; A.round();
+    ok(was.every(v => v === 2) && sv(A) > 2 && newerTo29(A) && !!fileOf(A).pinned, `[11] the laptop's first file with a pin is above sync.v 2, a newer 21Board's to 2026.11.29-4, with a pinned block (${was}, ${sv(A)})`);
+    sync();
+    ok(sv(B) > 2 && newerTo29(B) && !!fileOf(B).pinned, `[11] the smartboard's too, once it has the pin (${sv(B)})`);
+    A.unpinClosed(P); NOW += 1000; sync(); NOW += 31 * DAY; sync(); NOW += DAY; sync();
+    const gone = d => { const f = fileOf(d); return f.sync.v > 2 && newerTo29(d) && !!f.pinned && !!f.pinned.v && !(f.pinned.instances || []).length && !(f.pinned.gone || []).length; };
+    ok([A, B].every(gone) && !((mineOf(A, PU) || {}).wgone || {})[P], `[11] unpinned and its tombstone collected 31 days on: both files stay above 2, with a pinned block holding only its version (${[A, B].map(d => JSON.stringify(fileOf(d).pinned))})`);
+  });
+  block(() => {
+    // 12. Reading: 1, 2, and SYNC_V; one above is newer; pins only from a SYNC_V file
+    const { A, b, ik, sync } = pair();
+    A.pinWin(b, ik, 'Period 3'); NOW += 1000; sync();
+    const f = fileOf(A), with_ = v => { const o = clone(f); o.sync.v = v; return o; };
+    const d1 = Merge.decode(with_(1), H), d2 = Merge.decode(with_(2), H), d3 = Merge.decode(with_(Merge.SYNC_V), H), dN = Merge.decode(with_(Merge.SYNC_V + 1), H);
+    const pinned = r => !!r && !!r.peer && r.peer.pages.has(PU), pinParts = r => !!r && !!r.peer && Array.from(r.peer.pages.values()).some(p => Array.from(p.wins.values()).some(w => w.parts.pin));
+    ok(d1 && d1.peer && d2 && d2.peer && pinned(d3) && pinParts(d3) && dN && dN.newer, `[12] sync.v 1, 2, and SYNC_V are read; one above SYNC_V is a newer 21Board's (${[!!(d1 && d1.peer), !!(d2 && d2.peer), pinned(d3), !!(dN && dN.newer)]})`);
+    ok(!pinned(d1) && !pinned(d2) && !pinParts(d2), '[12] a file that says 2 adds no pin and sets no window’s pin, whatever it holds');
+    const g = clone(f); delete g.pinned; g.board.uid = PU;
+    const dg = Merge.decode(g, H);
+    ok(!!dg && !!dg.peer && !dg.peer.pages.has(PU), '[12] a page whose uid is pinned-widgets is skipped, and a SYNC_V file without a pinned block adds no pins’ page');
+    const dx = Merge.decode(with_(Merge.SYNC_V), Object.assign({}, H, { noPin: id => id === 'notes' })), px = dx && dx.peer && dx.peer.pages.get(PU);
+    ok(!!px && px.wins.size === 0 && pinned(d3) && d3.peer.pages.get(PU).wins.size === 1, `[12] a pin of a widget the reader never pins (a district app) is skipped (${px && px.wins.size})`);
+  });
+  block(() => {
+    // 13. A take brings every pin; the two folders' copies are then separate; switching back merges them by wid
+    const { A, B, b, ik, folder: F1 } = pair();
+    const P1 = A.pinWin(b, ik, 'P1'); A.editPin(P1, 'one'); NOW += 1000; exch([A, B]);
+    const F2 = new Folder('Room 14'), C = new Device('cart');
+    const cb = C.addPage('Art'); C.addWindow(cb, 'notes'); C.linkTo(F2); NOW += 1000;
+    const b2 = A.addPage('Music'), ik2 = A.addWindow(b2, 'notes'), P2 = A.pinWin(b2, ik2, 'P2'); A.editPin(P2, 'two'); NOW += 1000;
+    A.farewell();
+    const fw = JSON.parse(F1.files.get(A.fileName())), has = (o, t) => ((o.pinned || {}).instances || []).some(i => i.data && i.data.text === t && i.v && i.v.exists);
+    ok(has(fw, 'one') && has(fw, 'two'), '[13] the farewell file left in the first folder holds both pins, the one made since the last round too');
+    step(B, A);
+    ok(textOf(B, P1) === 'one' && textOf(B, P2) === 'two', `[13] and the smartboard there takes both (${textOf(B, P1)}, ${textOf(B, P2)})`);
+    A.view = new Map(F2.files); A.linkTo(F2);
+    const tk = JSON.parse(F2.files.get(A.fileName()));
+    ok(has(tk, 'one') && has(tk, 'two'), '[13] the file the take’s own round writes in the new folder holds both pins, with their versions');
+    exch([A, C]);
+    const shows = d => !!d.ids().find(x => d.boardOf(x).name === 'Art');
+    ok(shows(A) && textOf(A, P1) === 'one' && textOf(A, P2) === 'two' && textOf(C, P1) === 'one' && textOf(C, P2) === 'two' && (pinOn(C, P1) || {}).name === 'P1',
+      `[13] the switch to Room 12's board: the laptop shows its pages and both pins, and Room 12 takes both (${[shows(A), textOf(A, P1), textOf(C, P1), textOf(C, P2)]})`);
+    C.editPin(P1, 'cee'); NOW += 5; B.editPin(P1, 'bee'); NOW += 1000; exch([A, C]); B.round(); NOW += 1000;
+    ok(textOf(A, P1) === 'cee' && textOf(C, P1) === 'cee' && textOf(B, P1) === 'bee', `[13] from then on the two copies are separate (${[textOf(A, P1), textOf(C, P1), textOf(B, P1)]})`);
+    A.farewell(); A.view = new Map(F1.files); A.linkTo(F1); exch([A, B], 4);
+    const all = d => d.pinList().filter(v => v.wid === P1 || (v.copyOf && v.copyOf.wid === P1)).map(v => textOf(d, v.wid)).sort().join();
+    ok([A, B].every(d => all(d) === 'bee,cee' && textOf(d, P2) === 'two'), `[13] switching back merges them by wid: both versions of P1 are kept, one as a copy pin, and nothing is lost (${all(A)} / ${all(B)})`);
+  });
+  block(() => {
+    // 13. A take into a folder whose board unpinned that pin: it comes back there, and nothing else there changes
+    const { A, B, b, ik, folder: F1 } = pair();
+    const P1 = A.pinWin(b, ik, 'P1'); A.editPin(P1, 'one'); NOW += 1000; exch([A, B]);
+    const D = new Device('home'); D.view = new Map(F1.files); D.linkTo(F1); exch([A, B, D]);
+    const F2 = new Folder('Room 14'), C = new Device('cart');
+    const cb = C.addPage('Art'); C.addWindow(cb, 'notes'); C.linkTo(F2); NOW += 1000;
+    D.farewell(); D.view = new Map(F2.files); D.linkTo(F2); exch([C, D]);
+    const reached = textOf(C, P1) === 'one';
+    C.unpinClosed(P1); NOW += 1000; exch([C, D]);
+    const tomb = !pinOn(C, P1) && !!((mineOf(C, PU) || {}).wgone || {})[P1], before = pagesOnly(C);
+    A.farewell(); A.view = new Map(F2.files); A.linkTo(F2); exch([A, C, D]);
+    ok(reached && tomb && textOf(C, P1) === 'one' && textOf(D, P1) === 'one' && pagesOnly(C) === before,
+      `[13] a take into a folder that unpinned P1: it comes back on every device there with the laptop's content, and nothing else of theirs changes (${[reached, tomb, textOf(C, P1), textOf(D, P1), pagesOnly(C) === before]})`);
+  });
+  block(() => {
+    // 13. Joining (not a take) adds the device's pins; a first round deletes none
+    const { A, B, b, ik, folder } = pair();
+    const P = A.pinWin(b, ik, 'P'); A.editPin(P, 'ay'); NOW += 1000; exch([A, B]);
+    const E = new Device('panel'), eb = E.addPage('Gym'), eik = E.addWindow(eb, 'notes'), PE = E.pinWin(eb, eik, 'Gym list'); E.editPin(PE, 'gym'); NOW += 1000;
+    E.view = new Map(folder.files); E.linkTo(folder);
+    const mode = E.linkedAs; exch([A, B, E]);
+    ok(mode === 'join' && [A, B, E].every(d => textOf(d, P) === 'ay' && textOf(d, PE) === 'gym'), `[13] a device joining adds its pins, and its first round deletes none (${mode}; ${[A, B, E].map(d => [textOf(d, P), textOf(d, PE)])})`);
+  });
+  block(() => {
+    // 14. gc: a pin's tombstone goes after 30 days once every device shows it
+    const { A, B, b, ik, sync } = pair();
+    const P = A.pinWin(b, ik, 'P'); NOW += 1000; sync();
+    A.unpinClosed(P); NOW += 1000; sync();
+    const T = d => ((mineOf(d, PU) || {}).wgone || {})[P];
+    const held = !!T(A) && !!T(B);
+    NOW += 29 * DAY; sync(); const still = !!T(A);
+    NOW += 2 * DAY; sync(); NOW += DAY; sync();
+    ok(held && still && !T(A) && !T(B) && !!(A.link.sync.dropped || {})[`${PU} ${P}`], `[14] a pin's tombstone is held for 30 days, then collected on both once both show it (${[held, still, !!T(A), !!T(B)]})`);
+  });
+  block(() => {
+    // 15. A device on 2026.11.29-4, forced to update
+    const { A, B, C, b, ik, sync } = pair(3, undefined, { 2: Merge29 });
+    const uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    const bArt = A.addPage('Art'), bLab = A.addPage('Lab'), uArt = A.boardOf(bArt).uid, uLab = A.boardOf(bLab).uid;
+    A.addWindow(bArt, 'notes'); NOW += 1000; sync();
+    ok(C.canon() === A.canon() && sv(A) === 2 && sv(C) === 2, '[15] before any pin, the device on 2026.11.29-4 merges the others’ files as today');
+    const P = A.pinWin(b, ik, 'Period 3'); A.editPin(P, 'Ava'); A.editPage(bArt, 'name'); const newName = A.boardOf(bArt).name; NOW += 1000;
+    sync();
+    ok(sv(A) > 2 && sv(B) > 2 && textOf(B, P) === 'Ava' && newerTo29(A) && newerTo29(B) && !C.pinList().length && C.boardOf(bOf(C, uArt)).name !== newName && sv(C) === 2,
+      `[15] the laptop pins and renames a page in one round: its file and the smartboard's are above 2; the device on 2026.11.29-4 takes neither the pin nor the name, and writes its own sync.v 2 file (${[sv(A), sv(B), sv(C), C.boardOf(bOf(C, uArt)).name === newName]})`);
+    setText(C, bOf(C, uid), ikOf(C, uid, W), 'Ben'); const cp = C.addPage('Gym'), uGym = C.boardOf(cp).uid; NOW += 1000; sync();
+    const cps = d => winsOf(d, uid).filter(v => v.copyOf && v.copyOf.wid === W);
+    const fine = d => !!bOf(d, uGym) && (winOn(d, uid, W) || {}).pin === P && noOwn(d, uid, W) && textOf(d, P) === 'Ava' && cps(d).length === 1 && !cps(d)[0].pin && cps(d)[0].copyOf.from === C.dev && (dataOf(d, uid, cps(d)[0].wid) || {}).text === 'Ben' && !copyPins(d, P).length;
+    ok([A, B].every(fine) && cps(A)[0].wid === cps(B)[0].wid, `[15] it types “Ben” in the window pinned elsewhere and adds a page: the others take the page; the window stays pinned with “Ava” and no own content, and “Ben” is in one copy window beside it with its copy label; no copy pin (${[A, B].map(d => JSON.stringify([!!bOf(d, uGym), (winOn(d, uid, W) || {}).pin === P, noOwn(d, uid, W), textOf(d, P), cps(d).map(v => [v.copyOf.from === C.dev, (dataOf(d, uid, v.wid) || {}).text])])).join(' / ')})`);
+    B.openPin(bOf(B, uLab), P); NOW += 1000; sync();
+    C.delPage(bOf(C, uLab)); NOW += UNDO + 5000; sync();
+    ok([A, B].every(d => textOf(d, P) === 'Ava'), '[15] it deletes a page that had a window of the pin: the others keep the pin');
+    NOW += 31 * DAY; sync(); NOW += DAY; sync();
+    ok(!!(mineOf(C, uLab) || {}).gone, `[15] its gc 31 days on collects nothing while the others’ files are newer to it (${JSON.stringify(!!(mineOf(C, uLab) || {}).gone)})`);
+    const w0 = C.writes, k0 = JSON.stringify(Array.from(C.recs.keys()).sort());
+    C.loseLedger(); NOW += 1000; sync();
+    ok(C.writes === w0 && JSON.stringify(Array.from(C.recs.keys()).sort()) === k0, '[15] it loses its ledger: while a newer file is in the folder, its rounds merge and write nothing');
+    asRel(C, null); NOW += 1000; sync(4);
+    const upd = d => textOf(d, P) === 'Ava' && (winOn(d, uid, W) || {}).pin === P && noOwn(d, uid, W) && cps(d).length === 1 && (dataOf(d, uid, cps(d)[0].wid) || {}).text === 'Ben';
+    ok([A, B, C].every(upd) && cps(C)[0].wid === cps(A)[0].wid && C.boardOf(bOf(C, uArt)).name === newName && sv(C) > 2 && A.canon() === C.canon(),
+      `[15] once updated it rebuilds from its own file and deletes no pin anywhere: it has the pin with “Ava”, the window pinned with no own content, the same one copy window with “Ben”, the laptop's page name, and a file above 2 (${[A, B, C].map(d => JSON.stringify([textOf(d, P), (winOn(d, uid, W) || {}).pin === P, noOwn(d, uid, W), cps(d).length])).join(' / ')}; ${sv(C)})`);
+    ok(quiet(sync), '[15] and a further exchange writes nothing');
+  });
+  block(() => {
+    // 16. A device on this release joining a folder with an older device's file beside a newer one
+    const { A, B: C, b, ik, folder, sync } = pair(2, undefined, { 1: Merge29 });
+    const P = A.pinWin(b, ik, 'P'); A.editPin(P, 'ann'); NOW += 1000; sync();
+    const gym = C.addPage('Gym'), uGym = C.boardOf(gym).uid; NOW += 1000; sync();
+    const D = new Device('home'); D.view = new Map(folder.files); D.linkTo(folder); exch([A, C, D]);
+    const lab = D.addPage('Lab'), uLab = D.boardOf(lab).uid; NOW += 1000; exch([A, C, D]);
+    ok(textOf(D, P) === 'ann' && !!bOf(D, uGym) && sv(D) > 2 && !bOf(C, uLab) && !!bOf(A, uLab), `[16] a new device merges both, has the laptop's pin and the older device's page, and writes above 2; the older device still takes nothing from either (${[textOf(D, P), !!bOf(D, uGym), sv(D), !!bOf(C, uLab)]})`);
+  });
+  block(() => {
+    // 17. Closing a pinned window is quiet
+    const { A, B, b, ik, sync } = pair();
+    const uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    setText(A, b, ik, 'Old'); NOW += 1000; sync();
+    const P = A.pinWin(b, ik, 'P'); A.editPin(P, 'New'); NOW += 1000; sync();
+    const kB = `inst:${bOf(B, uid)}:${ikOf(B, uid, W)}`;
+    A.closePinned(b, ik); NOW += 1000; A.round();
+    const pl = step(B, A), sp = pl.summary.pages[uid];
+    ok(pl.writes.some(w => w.key === kB && w.del) && !!sp && !sp.risky && sp.onlyPinsClosed === true && textOf(B, P) === 'New', `[17] a pinned window closed on the laptop: the smartboard's plan deletes it, not risky, and only pinned windows closed on that page (${JSON.stringify(sp && [sp.risky, sp.onlyPinsClosed])})`);
+    sync();
+    const ik2 = A.openPin(b, P), W2 = A.winVal(b, ik2).wid; NOW += 1000; sync();
+    A.closePinned(b, ik2); B.moveWin(bOf(B, uid), ikOf(B, uid, W2)); NOW += 1000; sync(4);
+    ok([A, B].every(d => !winOn(d, uid, W2)), '[17] closed on the laptop while the smartboard moved it, unseen: it stays closed on both');
+    const ik3 = A.openPin(b, P), W3 = A.winVal(b, ik3).wid; NOW += 1000; sync();
+    A.closePinned(b, ik3); B.ownWrite(bOf(B, uid), ikOf(B, uid, W3), { text: 'Older' }); NOW += 1000; sync(4);
+    const back = d => (winOn(d, uid, W3) || {}).pin === P && noOwn(d, uid, W3) && winsOf(d, uid).some(v => v.copyOf && v.copyOf.wid === W3 && !v.pin && (dataOf(d, uid, v.wid) || {}).text === 'Older');
+    ok([A, B].every(back), `[17] closed while an older tab on the smartboard wrote its own content, unseen: the window comes back on both, pinned, with that content in a copy window beside it (${[A, B].map(d => JSON.stringify([(winOn(d, uid, W3) || {}).pin === P, noOwn(d, uid, W3)]))})`);
+  });
+  block(() => {
+    // 18. The pins' summary names the pins a round changed, and is risky when one is emptied
+    const { A, B, b, ik, sync } = pair();
+    const P = A.pinWin(b, ik, 'P'); A.editPin(P, 'x'); NOW += 1000; sync();
+    A.editPin(P, 'y'); NOW += 1000; A.round();
+    const s1 = (step(B, A).summary.pages || {})[PU];
+    A.del('pdata:' + A.pinRecs(P).ik); NOW += 1000; A.round();
+    const s2 = (step(B, A).summary.pages || {})[PU];
+    ok(!!s1 && (s1.wids || []).includes(P) && !s1.risky && !!s2 && (s2.wids || []).includes(P) && s2.risky, `[18] the pins' summary names the pin a round changed, and is risky when its content is emptied (${JSON.stringify([s1 && [s1.wids, s1.risky], s2 && [s2.wids, s2.risky]])})`);
+  });
+  block(() => {
+    // 19. Bring back reaches the other device, also after the tombstone was collected; both at once: one pin
+    const { A, B, b, ik, sync } = pair();
+    const P = A.pinWin(b, ik, 'Kept'); A.editPin(P, 'kept'); NOW += 1000; sync();
+    const e = A.unpinClosed(P); NOW += 1000; sync();
+    const gone = !pinOn(B, P);
+    A.bringBack(e); NOW += 1000; A.round();
+    const pl = step(B, A), pb = pinOn(B, P);
+    ok(gone && !!pb && pb.name === 'Kept' && textOf(B, P) === 'kept' && same(pb.rect, e.pin.rect) && ((pl.summary.pages[PU] || {}).wids || []).includes(P) && quiet(sync),
+      `[19] unpinned with no window, then brought back on the laptop: the smartboard has it back with its name, content, and size, and nobody writes again after (${[gone, !!pb, textOf(B, P)]})`);
+    const e2 = A.unpinClosed(P); NOW += 1000; sync(); NOW += 31 * DAY; sync(); NOW += DAY; sync();
+    const collected = !((mineOf(A, PU) || {}).wgone || {})[P] && !((mineOf(B, PU) || {}).wgone || {})[P] && !!(B.link.sync.dropped || {})[`${PU} ${P}`];
+    A.bringBack(e2); NOW += 1000; sync();
+    ok(collected && textOf(B, P) === 'kept', `[19] the same 31 days on, its tombstone collected on both and noted as dropped: it still comes back (${[collected, textOf(B, P)]})`);
+    const e3 = A.unpinClosed(P); NOW += 1000; sync();
+    A.bringBack(e3); B.bringBack(clone(e3)); NOW += 1000; sync(4);
+    ok([A, B].every(d => d.pinList().filter(v => v.wid === P).length === 1 && !copyPins(d, P).length && textOf(d, P) === 'kept'), '[19] brought back on both at once: one pin, no copy');
+  });
+  block(() => {
+    // 20. A number moved at start makes no version, and the other device writes nothing
+    const { A, B, b, ik, sync } = pair();
+    const uid = A.boardOf(b).uid, ik2 = A.addWindow(b, 'notes'), W2 = A.winVal(b, ik2).wid;
+    const P = A.pinWin(b, ik2, 'P'); NOW += 1000; sync();
+    const nB = ikOf(B, uid, W2), ik3 = A.moveNum(b, ik2, Merge.PIN_N);
+    const st = Merge.stamp(A.ledger(), A.readLocal(), { dev: A.dev, ctr: A.link.sync.ctr || 0, maxSeen: A.link.sync.maxSeen || 0, now: A.now() });
+    const wA = A.writes, wB = B.writes; NOW += 1000; sync();
+    const inst = (instsOf(fileOf(A)).find(i => i.wid === W2) || {}).instance;
+    ok(st.stamped === 0 && ((st.ledger.mine[uid] || { w: {} }).w[W2] || {}).ikey === ik3 && A.writes === wA + 1 && inst === Merge.PIN_N && B.writes === wB && ikOf(B, uid, W2) === nB,
+      `[20] a pinned window moved to ${Merge.PIN_N} at start: the stamp makes no version and notes its new key; the laptop writes its file once, with the new number, and the smartboard writes nothing and keeps its own (${[st.stamped, A.writes - wA, inst, B.writes - wB, ikOf(B, uid, W2)]})`);
+    const bArt = A.addPage('Art'), uArt = A.boardOf(bArt).uid, ikP = A.openPin(bArt, P), WP = A.winVal(bArt, ikP).wid;
+    const ikR = A.moveNum(b, A.addWindow(b, 'notes'), Merge.PIN_N + 3), WR = A.winVal(b, ikR).wid; NOW += 1000; sync();
+    ok(ikOf(B, uArt, WP) === `notes:${Merge.PIN_N}` && +(ikOf(B, uid, WR) || 'x:0').split(':')[1] < Merge.PIN_N,
+      `[20] a window new to the smartboard that shows a pin takes its lowest free number from ${Merge.PIN_N} (the file's when free); a regular one never takes one from ${Merge.PIN_N} (${ikOf(B, uArt, WP)}, ${ikOf(B, uid, WR)})`);
+  });
+  block(() => {
+    // 21. Delete this copy, and Bring back of a copy pin
+    const { A, B, b, ik, sync } = pair();
+    const P = A.pinWin(b, ik, 'Period 3'); NOW += 1000; sync();
+    A.editPin(P, 'Ann'); NOW += 5; B.editPin(P, 'Bob'); NOW += 1000; sync(4);
+    const Pc = (copyPins(A, P)[0] || {}).wid;
+    const e = A.deleteCopyPin(Pc); NOW += 1000; sync();
+    ok(!!Pc && !pinOn(B, Pc) && [A, B].every(d => textOf(d, P) === 'Bob'), '[21] Delete this copy: the copy pin goes on both, and the pin it copies is untouched');
+    A.bringBack(e); NOW += 1000; sync();
+    ok([A, B].every(d => copyPins(d, P).length === 1 && (pinOn(d, Pc) || {}).copyOf) && quiet(sync), '[21] brought back: once on both, with its copy label, no further copy, and nobody writes again after');
+    const e2 = A.deleteCopyPin(Pc); NOW += 1000; sync(); NOW += 31 * DAY; sync(); NOW += DAY; sync();
+    const collected = !((mineOf(A, PU) || {}).wgone || {})[Pc] && !((mineOf(B, PU) || {}).wgone || {})[Pc];
+    A.bringBack(e2); NOW += 1000; sync();
+    ok(collected && [A, B].every(d => copyPins(d, P).length === 1 && (pinOn(d, Pc) || {}).copyOf) && quiet(sync), `[21] the same after both collected its tombstone (${collected})`);
+  });
+  block(() => {
+    // 22. Unpin from Settings with windows on two pages
+    const { A, B, b, ik, sync } = pair();
+    const uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    const P = A.pinWin(b, ik, 'P'); NOW += 1000; sync();
+    const bArt = B.addPage('Art'), uArt = B.boardOf(bArt).uid, WA = B.winVal(bArt, B.openPin(bArt, P)).wid; NOW += 1000; sync();
+    A.unpinClosed(P); NOW += 1000; A.round();
+    const pl = step(B, A), s = pl.summary.pages;
+    ok(!pinOn(B, P) && !winOn(B, uid, W) && !winOn(B, uArt, WA) && (s[uid] || {}).onlyPinsClosed === true && (s[uArt] || {}).onlyPinsClosed === true && !pl.writes.some(w => w.type === 'inst' && !w.del && w.value.wid === W),
+      `[22] unpinned from Settings with windows on two pages: the smartboard has neither window nor the pin, both pages only closed pinned windows, and no window there keeps the content (${JSON.stringify([!!pinOn(B, P), (s[uid] || {}).onlyPinsClosed, (s[uArt] || {}).onlyPinsClosed])})`);
+  });
+  block(() => {
+    // 23. A lost ledger on this release, rebuilt from its own file
+    const { A, B, b, ik, sync } = pair();
+    const P1 = A.pinWin(b, ik, 'P1'), ik2 = A.addWindow(b, 'notes'), P2 = A.pinWin(b, ik2, 'P2'); NOW += 1000; sync();
+    A.unpinClosed(P2); NOW += 1000; sync();
+    A.loseLedger(); NOW += 1000; A.round();
+    const M = mineOf(A, PU);
+    ok(!!M && !!M.w[P1] && !!(M.wgone || {})[P2], `[23] a lost ledger rebuilt from the device's own file has the pins' page, with the pin and the tombstone (${JSON.stringify(M && [Object.keys(M.w), Object.keys(M.wgone || {})])})`);
+    sync();
+    ok([A, B].every(d => !!pinOn(d, P1) && !pinOn(d, P2)) && quiet(sync), '[23] the next exchange deletes and brings back nothing, and nobody writes again after');
+  });
+  block(() => {
+    // 24. Bring back of an older copy: the pin comes back with that content, under its wid
+    const { A, B, b, ik, sync } = pair();
+    const P = A.pinWin(b, ik, 'P'); A.editPin(P, 'Old'); NOW += 1000; sync();
+    const eB = { pin: clone(B.pinRecs(P).pin.value), data: clone(B.pinData(P)), conf: null };
+    A.editPin(P, 'New'); A.unpinClosed(P); NOW += 1000; sync();
+    const lost = !pinOn(B, P);
+    B.bringBack(eB); NOW += 1000; sync();
+    ok(lost && textOf(A, P) === 'Old' && textOf(B, P) === 'Old', `[24] the smartboard brings back its older copy: the laptop's pin holds “Old”, under the same wid (${[lost, textOf(A, P), textOf(B, P)]})`);
+  });
+}
+
+// ---------------------------------------------------------------------
 // 3. The randomized run, and the proof that its oracle bites
 // ---------------------------------------------------------------------
 // Runs are shared out between worker threads (MERGE_THREADS, default: the CPUs, at most 4), each running a range of seeds.
@@ -2828,9 +3500,9 @@ function runRange({ from, to, nDev, steps, variant }) {
     if (r.lost.length) out.lost++;
     if (r.back.length || !r.converged) out.back++;
     const why = [!r.converged && 'converged', !r.quiet && 'quiet', r.lost.length && 'lost', r.twice.length && 'twice', r.pending && 'pending', r.back.length && 'back',
-      r.needless.length && 'needless', r.reverted.length && 'reverted', r.unlinked.length && 'unlinked', r.style.length && 'style', r.kept.length && 'kept', r.langs.length && 'language'].filter(Boolean);
+      r.needless.length && 'needless', r.reverted.length && 'reverted', r.unlinked.length && 'unlinked', r.style.length && 'style', r.kept.length && 'kept', r.langs.length && 'language', (r.pinBad || []).length && 'pins'].filter(Boolean);
     for (const w of why) out.bad[w] = (out.bad[w] || 0) + 1;
-    if (why.length && !out.first) out.first = `seed ${i}: ${why.join(', ')} ${JSON.stringify({ lost: r.lost.slice(0, 5), twice: r.twice.slice(0, 3), back: r.back.slice(0, 3), needless: r.needless.slice(0, 2), reverted: r.reverted.slice(0, 3), unlinked: r.unlinked.slice(0, 3), style: r.style, kept: r.kept, langs: r.langs.slice(0, 3) })}`;
+    if (why.length && !out.first) out.first = `seed ${i}: ${why.join(', ')} ${JSON.stringify({ lost: r.lost.slice(0, 5), twice: r.twice.slice(0, 3), back: r.back.slice(0, 3), needless: r.needless.slice(0, 2), reverted: r.reverted.slice(0, 3), unlinked: r.unlinked.slice(0, 3), style: r.style, kept: r.kept, langs: r.langs.slice(0, 3), pins: (r.pinBad || []).slice(0, 3) })}`;
   }
   return out;
 }
@@ -2942,6 +3614,7 @@ else (async () => {
   files();
   pictures();
   languages();
+  pins();
   await randomized(scale);
   await bites(scale);
   console.log(`\n${passes} passed, ${fails} failed`);

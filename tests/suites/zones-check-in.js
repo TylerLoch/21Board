@@ -361,7 +361,10 @@ module.exports = T => {
     const days = [await lineOf(one(ON, nowAt)), await lineOf(one(null, nowAt)), await lineOf(one(ON, dates.at)), await lineOf(one(Object.assign({}, ON, { daily: false }), nowAt))];
     ok(days.join(' | ') === ' |  | Blue 3, Green 5, Red 2 | Blue 3, Green 5, Red 2',
       `yesterday’s counts: no line today with Clear each day on (or no settings), their line in a version from yesterday, and with it off (${JSON.stringify(days)})`);
-    await page.evaluate(f => window.__board21.applyImport(f, 'replace'), one(ON, nowAt));
+    // (the same window, by its wid, as a backup of this page holds it: Board history lists its versions by wid)
+    const sameWin = Object.assign(one(ON, nowAt), {});
+    sameWin.instances[0].wid = await page.evaluate(k => window.__board21.state.insts.get(k).wid, K);
+    await page.evaluate(f => window.__board21.applyImport(f, 'replace'), sameWin);
     ok(await eventually(() => connected(page)), '(this morning: a window whose counts are from yesterday)');
     await page.waitForTimeout(600);
     await page.click(`.win[data-ikey="${K}"] .win-label`); await page.click('#menu [data-act="history"]');

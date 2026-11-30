@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, lockBoard, unlockBoard, addWin, heard, eventually, boardUp,
-    picLook, drawPic, copyPic, BASE
+    picLook, drawPic, copyPic, BASE, hear, setLanguage, frameNamed, contrast
   } = T;
   return [
   ['Widget Picker: icons in line whatever the name, two lines of room, a longer name cut with … (5 and 3 columns, 100–150%, both corners, badges and DEV, 200%, four rows of tiles, a ring in dark mode)', async (browser) => {
@@ -331,6 +331,371 @@ module.exports = T => {
     await k.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
+  }],
+  ['Pinned widgets: Pin…, the Pinned rows, Edit, a tap, Rename…, Unpin, closing, Reset…, a language, a reload, numbers freed at the next start, the picker held still, the 18-pin limit, names, two windows, another page, Lock, a copy’s tile, the narrowest picker, kiosk, a page from another build, and the fade and “N more” without pins', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    let page = await ctx.newPage();
+    const errors = []; const watch = (p, tab) => p.on('pageerror', e => errors.push(`[${tab}] ${e.message}`)); watch(page, 'board');
+    await page.goto(BASE); await boardUp(page); await freeBoard(page); await page.evaluate(() => window.__board21.setBoardScale(0.8));
+    const B = (f, a, p = page) => p.evaluate(f, a);
+    const PIN_N = await B(() => window.__board21.PIN_N);
+    const NP = 'name-picker:1';
+    const frame = (ik, p = page) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
+    const status = (ik, p = page) => frame(ik, p).locator('#status').textContent({ timeout: 4000 }).catch(() => '');
+    const shows = async (ik, n, p = page) => eventually(async () => (await status(ik, p)) === `${n} of ${n} left`, 6000);
+    const pinNames = (wid, p = page) => B(wid => { const x = window.__board21.pins.byWid(wid); return x && x.data && x.data.names ? x.data.names.join(',') : ''; }, wid, p);
+    const pinOf = (ik, p = page) => B(ik => { const x = window.__board21.pins.ofWin(ik); return x ? { wid: x.inst.wid, name: x.inst.name, rect: x.inst.rect, ik: x.ik } : null; }, ik, p);
+    const keys = (p = page) => B(() => Array.from(window.__board21.state.insts.keys()).sort(), null, p);
+    const stored = (p = page) => B(async () => (await window.__board21.store.getAll()).map(r => r.key), null, p);
+    const openMenu = async (ik, p = page) => { await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.waitForSelector('#menu.open'); await p.waitForTimeout(150); };
+    const menuLabels = (p = page) => B(() => Array.from(document.querySelectorAll('#menu .menu-item')).map(b => (b.querySelector('.label .t') || b.querySelector('.label') || b).textContent.trim()), null, p);
+    const closeAll = async (p = page) => { for (let i = 0; i < 3 && await p.locator('#menu.open, #panel.open, #settings.open, #modal.open').count(); i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(150); } };
+    const openPicker = async (side = 'left', p = page) => { await closeAll(p); await p.click(`.picker-btn.${side}`); await p.waitForSelector('#panel.open'); await p.evaluate(() => Promise.all(document.getElementById('panel').getAnimations().map(a => a.finished))); await p.waitForTimeout(150); };
+    const pinTiles = (p = page) => B(() => Array.from(document.querySelectorAll('#panel [data-pin]')).map(t => ({ wid: t.dataset.pin, name: t.querySelector('.widget-name').textContent, widget: t.hasAttribute('data-widget'), badge: (t.querySelector('.badge') || {}).textContent || '', badgeLabel: t.querySelector('.badge') && t.querySelector('.badge').getAttribute('aria-label'),
+      desc: t.getAttribute('aria-description'), no: t.querySelector('.widget-name').getAttribute('translate'), copy: (t.querySelector('.pin-copy') || {}).textContent || '' })), null, p);
+    const tapPin = async (name, p = page) => { await p.locator('#panel [data-pin]', { hasText: name }).first().click(); await p.waitForTimeout(1200); };
+    // The Pinned header's words and the band under them ('rgb(…)', whatever the color's form).
+    const ink = (p = page) => B(() => { const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = '#000'; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return `rgb(${d[0]}, ${d[1]}, ${d[2]})`; };
+      const P = document.getElementById('panel'), c = s => rgb(getComputedStyle(P.querySelector(s)).color); return { band: rgb(getComputedStyle(P.querySelector('.pin-sec')).backgroundColor), title: c('.pin-title'), edit: c('[data-pin-edit]') }; }, null, p);
+    const inkSays = k => `“Pinned” ${contrast(k.title, k.band).toFixed(2)}:1, Edit ${contrast(k.edit, k.band).toFixed(2)}:1`;
+    const inkOk = k => contrast(k.title, k.band) >= 4.5 && contrast(k.edit, k.band) >= 4.5;
+    const pinBox = async (name, p = page) => { await p.waitForSelector('#modal.open input'); await p.fill('#modal.open input', name); await p.click('#modal.open .btn.primary'); await p.waitForTimeout(600); };
+    // A Name Picker with Ava, Ben, and Cy.
+    await page.evaluate(() => window.__board21.openWidget('name-picker')); await page.waitForTimeout(1000);
+    await B(async ik => { const W = window.__board21, v = { names: ['Ava', 'Ben', 'Cy'] }; W.state.data.set(ik, v); await W.writer.put(`data:${W.state.boardId}:${ik}`, 'data', v); W.state.wins.get(ik).reload(); }, NP);
+    await shows(NP, 3);
+
+    // 1. Pin… after Language, with the pin icon. The box, the toast, the title.
+    await openMenu(NP);
+    const rows1 = await menuLabels(), pinIcon = await B(() => { const b = document.querySelector('#menu [data-act="pin"] .icon-slot svg'); return !!b; });
+    ok(rows1.indexOf('Pin…') === rows1.indexOf('Language') + 1 && pinIcon, `1. the window menu has Pin…, with the pin icon, right after Language (${rows1.join(' | ')})`);
+    await closeAll();
+    await openMenu(NP); await page.click('#menu [data-act="pin"]'); await page.waitForSelector('#modal.open input');
+    const box = await B(() => { const f = document.querySelector('#modal.open input'); return { v: f.value, all: f.selectionStart === 0 && f.selectionEnd === f.value.length, max: f.maxLength, title: (document.getElementById('modal-title') || {}).textContent }; });
+    ok(box.v === 'Name Picker' && box.all && box.max === 40, `1. the Pin box's field says “Name Picker”, all of it selected, up to 40 characters (${JSON.stringify(box)})`);
+    await hear(page);
+    await pinBox('Period 3');
+    const p3 = await pinOf(NP);
+    const title = await B(ik => { const l = document.querySelector(`.win[data-ikey="${ik}"] .win-label`); return { icon: !!l.querySelector('.pin-icon svg'), name: l.querySelector('.name').textContent, no: l.querySelector('.name').getAttribute('translate'), num: l.querySelector('.num').textContent, aria: l.getAttribute('aria-label') }; }, NP);
+    ok((await heard(page)).includes('“Period 3” is pinned to the Widget Picker.') && !!p3 && title.icon && title.name === 'Period 3' && title.no === 'no' && title.num === '' && title.aria === 'Period 3, pinned Name Picker, window menu',
+      `1. Pin: “Period 3” is pinned to the Widget Picker.; the title shows the pin icon and “Period 3”, no number (${JSON.stringify(title)}; ${(await heard(page)).join(' | ')})`);
+    const st1 = await stored();
+    ok(await shows(NP, 3) && !st1.some(k => /^(data|conf):\d+:name-picker:1$/.test(k)) && st1.some(k => /^pdata:name-picker:\d+$/.test(k)), '1. the window still shows its names, and its own content moved into the pin (no data: or conf: record of its own)');
+    const P3 = p3.wid;
+
+    // 2. The Pinned header with Edit, the tile, its badge; the band; the even space.
+    await openPicker();
+    const t2 = await pinTiles(), sec = await B(() => {
+      const P = document.getElementById('panel'), s = P.querySelector('.pin-sec'), e = P.querySelector('[data-pin-edit]'), tile = P.querySelector('[data-pin]'), line = s && s.getBoundingClientRect().bottom, ui = window.__board21.zoom.ui;
+      const nm = tile && tile.querySelector('.widget-name'), first = P.querySelector('.tile-grid:not(.pin-rows) .widget-tile .widget-icon');
+      const rg = document.createRange(); if (nm) rg.selectNodeContents(nm); const lines = nm ? Array.from(rg.getClientRects()) : [];
+      const textBottom = lines.length ? Math.max(...lines.map(r => r.bottom)) : 0;
+      const probe = document.body.appendChild(document.createElement('div')); probe.style.background = 'var(--titlebar)'; const tb = getComputedStyle(probe).backgroundColor; probe.remove();
+      return { head: !!P.querySelector('.pin-head'), title: (P.querySelector('.pin-title') || {}).textContent, edit: e && e.textContent.trim(), editLabel: e && e.getAttribute('aria-label'), band: s && getComputedStyle(s).backgroundColor, tb,
+        above: (line - textBottom) / ui, below: first ? (first.getBoundingClientRect().top - line) / ui : null, npBadge: !!P.querySelector('[data-widget="name-picker"] .badge') };
+    });
+    ok(sec.head && /Pinned/.test(sec.title || '') && sec.edit === 'Edit' && sec.editLabel === 'Edit pinned widgets', `2. the Pinned header with Edit (${JSON.stringify([sec.title, sec.edit, sec.editLabel])})`);
+    ok(t2.length === 1 && t2[0].name === 'Period 3' && t2[0].wid === P3 && !t2[0].widget && t2[0].badge === '1' && t2[0].badgeLabel === '1 open' && t2[0].desc === 'Name Picker' && t2[0].no === 'no' && !sec.npBadge,
+      `2. one tile, “Period 3”, with data-pin and no data-widget, its badge 1 (“1 open”), described as Name Picker, its name not translated; the Name Picker tile has no badge (${JSON.stringify(t2)})`);
+    ok(sec.band === sec.tb && Math.abs(sec.above - 14) <= 2 && Math.abs(sec.below - 14) <= 2, `2. the band is the title bars' color, and the space from the name to the line and from the line to the first widget icon are each 14 px (${JSON.stringify([sec.band, sec.tb, sec.above, sec.below])})`);
+    const k2 = await ink();
+    ok(inkOk(k2), `2. “Pinned” and Edit read 4.5:1 or more on the band (light, Blue: ${inkSays(k2)})`);
+
+    // 3. A bigger window; a tap: a second window of it, number from 1000, at the pin's size.
+    await closeAll();
+    const r0 = await B(ik => window.__board21.state.insts.get(ik).rect, NP);
+    await B(([ik, r]) => window.__board21.setRect(ik, Object.assign({}, r, { x: 0, y: 0, w: Math.round(r.w * 1.5), h: Math.round(r.h * 1.5) })), [NP, r0]);   // (in a corner: room for the next at full size)
+    await B(ik => window.__board21.pins.setSize(ik), NP); await page.waitForTimeout(400);
+    await openPicker(); await tapPin('Period 3');
+    const k3 = (await keys()).filter(k => k.startsWith('name-picker:')), second = `name-picker:${await B(() => window.__board21.PIN_N)}`;
+    const sz = await B(([ik, wid]) => { const W = window.__board21, r = W.state.insts.get(ik).rect, s = W.zoom ? null : null, sc = W.state.board.scale || 0.8, p = W.pins.byWid(wid).inst.rect; return { w: r.w * sc, h: (r.h - 40) * sc + 40, pw: p.w, ph: p.h }; }, [second, P3]);
+    ok(k3.includes(second) && (await pinOf(second) || {}).wid === P3 && await shows(second, 3) && Math.abs(sz.w - sz.pw) <= 2 && Math.abs(sz.h - sz.ph) <= 2,
+      `3. a tap on Period 3: a second window of it, ${second}, showing the names, at the pin's size (${k3.join(', ')}; ${JSON.stringify(sz)})`);
+
+    // 4. Close it: removed; Settings › Windows; the tip. A closed window of the pin, as an older release leaves it.
+    await page.evaluate(() => { try { localStorage.removeItem('21board-tip-close'); } catch (e) {} });
+    await hear(page);
+    await B(ik => window.__board21.closeWin(ik), second); await page.waitForTimeout(600);
+    await openSettings(page, ['saved']);
+    const winRows = await B(() => Array.from(document.querySelectorAll('#settings #grp-saved .inst')).map(r => ({ t: r.querySelector('.meta').textContent, del: !!r.querySelector('[data-act="inst-delete"]') })));
+    await closeAll();
+    const p3Rows = winRows.filter(r => /Period 3/.test(r.t));   // (the closed 21Sketch from step 1 is listed too)
+    ok(!(await keys()).includes(second) && p3Rows.length === 1 && /Pinned · Open/.test(p3Rows[0].t) && !p3Rows[0].del && (await heard(page)).some(t => t.startsWith('“Period 3” closed.')),
+      `4. closed: the window is removed; Settings › Windows lists “Period 3 · Pinned · Open” with no Delete; the tip says “Period 3” closed. (${JSON.stringify(winRows)}; ${(await heard(page)).join(' | ')})`);
+    await B(([wid, n]) => { const W = window.__board21, ik = 'name-picker:' + (n + 7), v = { widgetId: 'name-picker', n: n + 7, open: false, rect: { x: 700, y: 60, w: 300, h: 300 }, z: 1, maximized: false, createdAt: Date.now(), wid: 'name-picker@' + Date.now(), pin: wid };
+      return W.writer.put(`inst:${W.state.boardId}:${ik}`, 'inst', v).then(() => W.rebuildAll()); }, [P3, PIN_N]); await page.waitForTimeout(600);
+    await openPicker(); await page.click('#panel [data-widget="name-picker"]'); await page.waitForTimeout(900);
+    const k4 = await keys();
+    await openPicker(); await tapPin('Period 3');
+    const reopened = await B(ik => !!(window.__board21.state.insts.get(ik) || {}).open, `name-picker:${PIN_N + 7}`);
+    ok(k4.includes('name-picker:2') && reopened, `4. the Name Picker tile opens a new regular window, “Name Picker 2” (1 is still taken), and the Period 3 tile opens the closed one of it (${k4.join(', ')}; ${reopened})`);
+    await B(ik => window.__board21.closeWin(ik, { quiet: true }), `name-picker:${PIN_N + 7}`); await page.waitForTimeout(400);
+
+    // 5. Another page: Period 3 there, a name added, back on page 1.
+    const page1 = await B(() => window.__board21.state.boardId);
+    await B(async () => { await window.__board21.pages.create(); }); await page.waitForTimeout(800);
+    await openPicker(); await tapPin('Period 3');
+    const onP2 = (await keys()).find(k => k.startsWith('name-picker:'));
+    const ok5a = await shows(onP2, 3);
+    await page.click(`.win[data-ikey="${onP2}"] .win-label`); await page.click('#menu [data-id="edit"]');
+    await frame(onP2).locator('#list').fill('Ava\nBen\nCy\nDee'); await frame(onP2).locator('#done').click(); await page.waitForTimeout(800);
+    const page2 = await B(() => window.__board21.state.boardId);
+    await B(b => window.__board21.pages.go(b), page1); await page.waitForTimeout(1000);
+    ok(ok5a && await shows(NP, 4), '5. on another page Period 3 opens with the names; a name added there shows back on page 1');
+
+    // 6. Language: the other window of it starts again in Spanish, and a new one opens in Spanish.
+    await openPicker(); await tapPin('Period 3');
+    const twin = (await keys()).filter(k => k.startsWith('name-picker:') && k !== NP && k !== 'name-picker:2').pop();
+    await setLanguage(page, NP, 'es');
+    const esTwin = await eventually(async () => { const f = frameNamed(page, twin); return !!f && /;es$/.test(f.name()); }, 10000);
+    await openPicker(); await tapPin('Period 3');
+    const third = (await keys()).filter(k => k.startsWith('name-picker:') && ![NP, 'name-picker:2', twin].includes(k)).pop();
+    const esNew = await eventually(async () => { const f = frameNamed(page, third); return !!f && /;es$/.test(f.name()); }, 10000);
+    ok(esTwin && esNew, `6. Español on one window of Period 3: the other on the page starts again in it, and a new one from the tile opens in it (${esTwin}, ${esNew})`);
+    await B(ik => window.__board21.closeWin(ik, { quiet: true }), third); await page.waitForTimeout(300);
+    await setLanguage(page, NP, 'en');
+
+    // 7. Numbers: nothing moves while another tab is open; freed at the next start with one tab.
+    const p2 = await ctx.newPage(); watch(p2, 'second tab'); await p2.goto(BASE); await boardUp(p2);
+    await page.reload(); await boardUp(page);
+    const still = (await pinOf(NP) || {}).wid === P3;
+    await p2.close(); await page.reload(); await boardUp(page);
+    const k7 = await keys(), moved = k7.filter(k => k.startsWith('name-picker:') && +k.split(':')[1] >= PIN_N);
+    const p3title = moved.length && await B(ik => document.querySelector(`.win[data-ikey="${ik}"] .win-label .name`).textContent, moved[0]);
+    await openPicker(); await page.click('#panel [data-widget="name-picker"]'); await page.waitForTimeout(900);
+    const k7b = await keys();
+    ok(still && !k7.includes(NP) && moved.length === 2 && p3title === 'Period 3' && k7.includes('name-picker:2') && k7b.includes(NP) && await shows(moved[0], 4),
+      `7. with a second tab open nothing moves; at the next start alone, Period 3's windows take numbers from ${PIN_N}, still titled Period 3; Name Picker 2 stays 2, and the tile opens “Name Picker” (number 1) (${still}; ${k7.join(', ')}; ${k7b.join(', ')})`);
+    await B(() => window.__board21.closeWin('name-picker:1', { quiet: true })); await page.waitForTimeout(400);
+    const P3ik = moved[0];
+    // Two tabs starting at once.
+    await openMenu('name-picker:2'); await page.click('#menu [data-act="pin"]'); await pinBox('Race');
+    const race = (await pinOf('name-picker:2')).wid;
+    await page.close();
+    const [a, b] = await Promise.all([0, 1].map(async i => { const p = await ctx.newPage(); watch(p, 'start ' + i); await p.goto(BASE); await boardUp(p); return p; }));
+    await a.waitForTimeout(800);
+    const wids = await B(async () => { const all = (await window.__board21.store.getAll()).filter(r => /^inst:/.test(r.key)).map(r => r.value.wid); return all.length === new Set(all).size; }, null, a);
+    const raceIn = async p => (await B(w => Array.from(window.__board21.state.insts.entries()).filter(([, i]) => i.pin === w).map(([k]) => k), race, p));
+    const ra = await raceIn(a), rb = await raceIn(b);
+    ok(wids && ra.length === 1 && rb.length === 1 && ra[0] === rb[0], `7. two tabs starting at once: every window's wid once in the store, and Race's window once in each tab, under the same key (${ra} / ${rb})`);
+    await b.close();
+    const held = await ctx.newPage(); watch(held, 'held');
+    await held.addInitScript(() => { try { if (sessionStorage.getItem('b21-held')) return; sessionStorage.setItem('b21-held', '1'); } catch (e) { /* first load only */ } window.__b21TidyHold = new Promise(r => { window.__b21TidyGo = r; }); });   // (its first start only, not a reload)
+    await a.close();
+    const later = await ctx.newPage(); watch(later, 'later');
+    const go1 = held.goto(BASE);
+    await held.waitForFunction(() => typeof window.__b21TidyGo === 'function', null, { timeout: 10000 }).catch(() => {});
+    await held.waitForTimeout(500);
+    const go2 = later.goto(BASE); await later.waitForTimeout(1500);
+    const drawnEarly = await later.evaluate(() => !!(window.__board21 && window.__board21.store.loaded)).catch(() => false);
+    await held.evaluate(() => window.__b21TidyGo && window.__b21TidyGo());
+    await go1; await go2; await boardUp(held); await boardUp(later);
+    const rh = await raceIn(held), rl = await raceIn(later);
+    ok(!drawnEarly && rh.length === 1 && rl.length === 1 && rh[0] === rl[0] && +rh[0].split(':')[1] >= PIN_N, `7. a tab starting while another's start is held draws the board only after it, and both show Race once under its new key (${drawnEarly}; ${rh} / ${rl})`);
+    await later.close(); page = held;
+    await openMenu(rh[0]); await page.click('#menu [data-act="unpin"]'); await page.waitForTimeout(500);
+    // An orphan: a window whose pin isn't here, numbered from 1000, takes one below at the next start.
+    await B(n => { const W = window.__board21, ik = 'name-picker:' + (n + 1); return W.writer.put(`inst:${W.state.boardId}:${ik}`, 'inst', { widgetId: 'name-picker', n: n + 1, open: true, rect: { x: 600, y: 300, w: 300, h: 300 }, z: 3, maximized: false, createdAt: Date.now(), wid: 'name-picker@' + (Date.now() + 1), pin: 'name-picker@1' }); }, PIN_N);
+    await page.reload(); await boardUp(page);
+    const orphan = await B(() => Array.from(window.__board21.state.insts.entries()).filter(([, i]) => i.pin === 'name-picker@1').map(([k]) => +k.split(':')[1]));
+    ok(orphan.length === 1 && orphan[0] < PIN_N, `7. an orphan from ${PIN_N} takes a number below it at the next start (${orphan})`);
+    await B(n => window.__board21.deleteInstance('name-picker:' + n, { history: false }), orphan[0]); await page.waitForTimeout(300);
+
+    // 8. Rename…; a name in use; Tab and Enter; 40 characters.
+    await openMenu(P3ik); await page.click('#menu [data-act="pin-rename"]'); await pinBox('Period 4');
+    await openPicker();
+    const t8 = await pinTiles(); await closeAll();
+    const n8 = await B(ik => document.querySelector(`.win[data-ikey="${ik}"] .win-label .name`).textContent, P3ik);
+    ok(n8 === 'Period 4' && t8.some(t => t.name === 'Period 4'), `8. Rename… “Period 4”: the title and the tile change (${n8}; ${t8.map(t => t.name)})`);
+    await openPicker(); await page.click('#panel [data-widget="name-picker"]'); await page.waitForTimeout(900);
+    const plain = (await keys()).find(k => k.startsWith('name-picker:') && +k.split(':')[1] < PIN_N && !k.endsWith(':2'));
+    await openMenu(plain); await page.click('#menu [data-act="pin"]'); await page.waitForSelector('#modal.open input');
+    await page.fill('#modal.open input', 'period 4'); await page.waitForTimeout(200);
+    const dup = await B(() => { const f = document.querySelector('#modal.open input'), b = document.querySelector('#modal.open .btn.primary'), n = document.getElementById('pin-note'); return { dis: b.disabled, note: n && !n.hidden ? n.textContent : '', live: n && n.getAttribute('aria-live'), by: f.getAttribute('aria-describedby') }; });
+    const look8 = await B(() => { const n = document.getElementById('pin-note'), m = document.querySelector('#modal.open .modal-card p, #modal.open .modal-card label'), a = document.querySelector('#modal.open .modal-actions'), probe = document.body.appendChild(document.createElement('i')); probe.style.color = 'var(--danger)'; const red = getComputedStyle(probe).color; probe.remove();
+      return { size: parseFloat(getComputedStyle(n).fontSize), body: parseFloat(getComputedStyle(m).fontSize), color: getComputedStyle(n).color, red, gap: a.getBoundingClientRect().top - n.getBoundingClientRect().bottom }; });
+    await page.focus('#modal.open input'); await page.keyboard.press('Tab');
+    const tabbed = await B(() => document.activeElement && document.activeElement.textContent.trim());
+    await page.focus('#modal.open input'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+    const stillOpen = await page.locator('#modal.open').count();
+    await page.fill('#modal.open input', ''); await page.type('#modal.open input', 'x'.repeat(41));
+    const len = await B(() => document.querySelector('#modal.open input').value.length);
+    await page.click('#modal.open .btn:not(.primary)'); await page.waitForTimeout(200);
+    ok(dup.dis && dup.note === 'A pin already has that name.' && dup.live === 'polite' && dup.by === 'pin-note' && tabbed !== 'Pin' && stillOpen === 1 && len === 40,
+      `8. a name in use: Pin is disabled, the note says “A pin already has that name.” (aria-live polite, the field's description); Tab skips Pin; Enter does nothing; a 41st character can't be typed (${JSON.stringify(dup)}; ${tabbed}; ${stillOpen}; ${len})`);
+    ok(look8.size < look8.body && look8.color === look8.red && look8.gap > 0, `8. the note is smaller than the box's words, red, and set apart from the buttons (${JSON.stringify(look8)})`);
+
+    // 9. The picker held still while open.
+    const p9 = await ctx.newPage(); watch(p9, 'second tab'); await p9.goto(BASE); await boardUp(p9);
+    await openPicker();
+    const t9 = await pinTiles(), before9 = JSON.stringify(t9.map(t => t.name));
+    await B(async () => { const P = window.__board21.pins; await P.make([{ widgetId: 'notes', name: 'Extra' }]); });
+    const p4 = await pinOf(P3ik);
+    await B(wid => window.__board21.pins.rename(window.__board21.pins.byWid(wid), 'Period 5'), p4.wid);
+    await page.waitForTimeout(600);
+    const during = JSON.stringify((await pinTiles()).map(t => t.name));
+    await p9.evaluate(wid => { const W = window.__board21, x = W.pins.byWid(wid); return x && W.pins.open(wid, { side: 'left' }); }, p4.wid); await page.waitForTimeout(1200);
+    const badge9 = (await pinTiles()).find(t => t.wid === p4.wid);
+    await closeAll(); await openPicker();
+    const after9 = (await pinTiles()).map(t => t.name);
+    ok(during === before9 && badge9 && +badge9.badge === +(t9.find(t => t.wid === p4.wid) || {}).badge + 1 && after9.includes('Extra') && after9.includes('Period 5'), `9. while the picker is open its pinned tiles stay as they were, the badge still updates; reopened, “Extra” and “Period 5” show (${before9} → ${during}; badge ${badge9 && badge9.badge}; ${after9})`);
+    const extra = await B(() => window.__board21.pins.shown().find(p => p.inst.name === 'Extra').inst.wid);
+    await B(wid => { const W = window.__board21, x = W.pins.byWid(wid); return Promise.all(['pin', 'pdata', 'pconf'].map(k => W.writer.del(`${k}:${x.ik}`))).then(() => W.rebuildAll()); }, extra); await page.waitForTimeout(600);
+    await hear(page); await tapPin('Extra');
+    ok(!await page.locator('#panel.open').count() && (await heard(page)).includes('“Extra” was unpinned.'), `9. a tap on a pin removed meanwhile closes the picker and says “Extra” was unpinned. (${(await heard(page)).join(' | ')})`);
+    await B(wid => window.__board21.pins.rename(window.__board21.pins.byWid(wid), 'Period 4'), p4.wid); await page.waitForTimeout(300);
+    await p9.close();
+
+    // 10. Reset… on Period 4.
+    await openMenu(P3ik); await page.click('#menu [data-act="reset"]'); await page.waitForTimeout(200);
+    const ask = await B(() => document.querySelector('#menu .menu-confirm').textContent);
+    await hear(page); await page.click('#menu [data-act="reset-yes"]'); await page.waitForTimeout(1500);
+    const cleared = await pinNames(p4.wid);
+    const undo = page.locator('.toast', { hasText: 'was reset.' }).locator('button', { hasText: 'Undo' });
+    await undo.click(); await page.waitForTimeout(2000);
+    ok(/^Reset “Period 4”\?/.test(ask) && /This clears everything you did in it\./.test(ask) && cleared === '' && (await heard(page)).some(t => t.startsWith('“Period 4” was reset.')) && await pinNames(p4.wid) === 'Ava,Ben,Cy,Dee',
+      `10. Reset…: “Reset “Period 4”?”, “This clears everything you did in it.”; Reset clears it; Undo brings it back (${ask}; ${cleared}; ${await pinNames(p4.wid)})`);
+
+    // 11. Unpin from one window: no question; the others close; Undo; what was typed after it stays.
+    const allWins = wid => B(async wid => (await window.__board21.store.getAll()).filter(r => /^inst:/.test(r.key) && r.value && r.value.pin === wid).length, wid), n11 = await allWins(p4.wid);
+    await hear(page);
+    await openMenu(P3ik); await page.click('#menu [data-act="unpin"]'); await page.waitForTimeout(800);
+    const said11 = (await heard(page)).find(t => t.startsWith('“Period 4” is unpinned.')) || '';
+    const kept = await B(ik => { const i = window.__board21.state.insts.get(ik); return i && !i.pin && document.querySelector(`.win[data-ikey="${ik}"] .win-label .name`).textContent; }, P3ik);
+    await openPicker(); const noSec = !await page.locator('#panel .pin-sec').count(); await closeAll();
+    await openSettings(page); const noGroup = !await page.locator('#settings [data-act="group"][data-val="pinned"]').count(); await closeAll();
+    const noEntry = !(await stored()).some(k => k.startsWith('unpinned:'));
+    ok(/Its other windows closed\.$/.test(said11) && kept === 'Name Picker' && noSec && noGroup && noEntry && await allWins(p4.wid) === 0 && n11 > 2,
+      `11. Unpin from a window: no question, “${said11}”; the window stays, titled Name Picker; the Pinned section and Settings' Pinned group are gone; nothing in Recently unpinned (${kept}; ${noSec}, ${noGroup}, ${noEntry})`);
+    await page.click(`.win[data-ikey="${P3ik}"] .win-label`); await page.click('#menu [data-id="edit"]');
+    await frame(P3ik).locator('#list').fill('Ava\nBen\nCy\nDee\nEli'); await frame(P3ik).locator('#done').click(); await page.waitForTimeout(800);
+    await page.locator('.toast', { hasText: 'is unpinned.' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(1500);
+    const back11 = await allWins(p4.wid);
+    ok(back11 === n11 && /Eli/.test(await pinNames(p4.wid)), `11. Undo: the pin and its windows are back, on both pages, with the name typed after Unpin (${back11} of ${n11}; ${await pinNames(p4.wid)})`);
+
+    // 12. Edit from the right: Settings opens on the right at Pinned.
+    await openPicker('right'); await page.click('#panel [data-pin-edit]'); await page.waitForTimeout(600);
+    const ed = await B(() => { const s = document.getElementById('settings'), g = s.querySelector('[data-act="group"][data-val="pinned"]'); if (!g) return null; const r = g.getBoundingClientRect(), b = s.querySelector('.sheet-body').getBoundingClientRect(); return { right: s.classList.contains('right'), open: g.getAttribute('aria-expanded'), inView: r.top >= b.top - 1 && r.bottom <= b.bottom + 1, panel: document.getElementById('panel').classList.contains('open') }; });
+    ok(ed && ed.right && ed.open === 'true' && ed.inView && !ed.panel, `12. Edit: the picker closes, and Settings opens on the right with Pinned open and in view (${JSON.stringify(ed)})`);
+    await closeAll();
+
+    // 13. A copy pin's tile.
+    const cw = (await B(() => window.__board21.pins.make([{ widgetId: 'notes', name: 'Spelling', copyOf: { wid: 'notes@1', from: 'zzzzzzzzzzzz', name: 'the laptop', at: Date.now() } }])))[0];
+    await openPicker();
+    const ct = (await pinTiles()).find(t => t.wid === cw);
+    ok(ct && /^Copy · /.test(ct.copy) && /^Notes, the laptop’s version from /.test(ct.desc || ''), `13. a copy pin's tile: its second line starts “Copy · ”, and it is described as that version (${JSON.stringify(ct)})`);
+    await closeAll();
+    await B(wid => { const W = window.__board21, x = W.pins.byWid(wid); return Promise.all(['pin', 'pdata', 'pconf'].map(k => W.writer.del(`${k}:${x.ik}`))).then(() => W.rebuildAll()); }, cw); await page.waitForTimeout(500);
+
+    // 14. 18 pins: three rows of six; Pin… greyed with its line.
+    await B(() => window.__board21.pins.make(Array.from({ length: 16 }, (_, i) => ({ widgetId: ['timer', 'notes', 'dice', 'task-timer'][i % 4], name: 'Pin ' + (i + 2) })))); await page.waitForTimeout(500);
+    await openPicker(); await page.click('#panel [data-widget="notes"]'); await page.waitForTimeout(900);
+    const notes = (await keys()).filter(k => k.startsWith('notes:') && +k.split(':')[1] < PIN_N).pop();
+    await openMenu(notes); await page.click('#menu [data-act="pin"]'); await pinBox('Pin 18');
+    await openPicker();
+    const rows14 = await B(() => { const ts = Array.from(document.querySelectorAll('#panel .pin-rows [data-pin]')); const tops = new Map(); for (const t of ts) tops.set(Math.round(t.getBoundingClientRect().top), (tops.get(Math.round(t.getBoundingClientRect().top)) || 0) + 1); return { n: ts.length, rows: Array.from(tops.values()), cols: document.getElementById('panel').style.getPropertyValue('--cols') }; });
+    await page.screenshot({ path: OUT + 'pinned-18-1366.png' });
+    await closeAll();
+    await openPicker(); await page.click('#panel [data-widget="dice"]'); await page.waitForTimeout(900);
+    const dice = (await keys()).filter(k => k.startsWith('dice:') && +k.split(':')[1] < PIN_N).pop();
+    await openMenu(dice);
+    const full = await B(() => { const b = document.querySelector('#menu .pin-full'); return b && { dis: b.getAttribute('aria-disabled'), why: (document.getElementById(b.getAttribute('aria-describedby')) || {}).textContent, name: b.getAttribute('aria-label') }; });
+    await closeAll();
+    ok(rows14.n === 18 && rows14.cols === '6' && rows14.rows.length === 3 && rows14.rows.every(c => c === 6) && full && full.dis === 'true' && full.why === '18 pins is the most. Unpin one first.' && full.name === 'Pin…',
+      `14. 18 pins: three rows of six; Pin… on another window is greyed with “18 pins is the most. Unpin one first.”, read once, as its description (${JSON.stringify(rows14)}; ${JSON.stringify(full)})`);
+
+    // 15. Lock: no Pin… or Unpin rows; ▦ doesn't open.
+    await lockBoard(page);
+    await openMenu(dice); const locked = await menuLabels(); await closeAll();
+    await page.click('.picker-btn.left'); await page.waitForTimeout(300);
+    ok(!locked.includes('Pin…') && !locked.includes('Unpin') && !await page.locator('#panel.open').count(), `15. locked: no Pin… or Unpin rows, and ▦ doesn't open (${locked.join(' | ')})`);
+    await unlockBoard(page);
+
+    // 16. The second size, with the 18 pins: six across, scrolls with the fade and the pill.
+    await page.setViewportSize({ width: 1920, height: 1080 }); await page.evaluate(() => window.__board21.setBoardScale(2)); await setTheme(page, 'dark');
+    await openPicker();
+    const fade = () => B(() => { const P = document.getElementById('panel'), g = P.querySelector('.panel-widgets'), pill = P.querySelector('.pin-below'), m = getComputedStyle(g).webkitMaskImage || getComputedStyle(g).maskImage;
+      return { cols: P.style.getPropertyValue('--cols'), scrolls: g.scrollHeight > g.clientHeight + 1, side: g.scrollWidth - g.clientWidth, top: g.scrollTop, mask: m, below: g.classList.contains('more-below'), above: g.classList.contains('more-above'), pill: pill && !pill.hidden ? pill.textContent.trim() : '', label: pill && pill.getAttribute('aria-label') }; });
+    const f16 = await fade(), k16 = await ink();
+    const n16 = +((f16.pill.match(/^(\d+) more/) || [])[1] || 0);
+    await page.screenshot({ path: OUT + 'pinned-1920-200-dark.png' });
+    await page.click('#panel .pin-below'); await page.waitForTimeout(800);
+    const f16b = await fade();
+    for (let i = 0; i < 6 && (await fade()).pill; i++) { await page.click('#panel .pin-below'); await page.waitForTimeout(700); }
+    const f16c = await fade();
+    ok(f16.cols === '6' && f16.scrolls && f16.below && /gradient/.test(f16.mask || '') && n16 >= 1 && f16.label === `Show ${n16} more` && f16b.top > 0 && !f16c.pill && f16.side <= 0,
+      `16. 1920 × 1080 at 200%: six across; it scrolls with the bottom fade and the “${f16.pill}” pill (${f16.label}); a tap scrolls; at the end no pill; nothing cut sideways (${JSON.stringify([f16, f16b.top, f16c.pill])})`);
+    ok(inkOk(k16), `16. “Pinned” and Edit read 4.5:1 or more on the band (dark, Blue: ${inkSays(k16)})`);
+    await closeAll();
+
+    // 17. The narrowest picker: four columns (the panel's zoom keeps 520 px of room, so three never come at a real size).
+    await page.setViewportSize({ width: 768, height: 1024 }); await setTheme(page, 'light');
+    await openSettings(page);   // (a pale custom accent)
+    await page.locator('#set-accent-custom').evaluate(el => { el.value = '#facc15'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(400); await closeAll();
+    await openPicker();
+    const k17 = await ink();
+    const f17 = await B(() => { const P = document.getElementById('panel'), g = P.querySelector('.panel-widgets'), h = P.querySelector('.pin-head'), e = P.querySelector('[data-pin-edit]'), pill = P.querySelector('.pin-below');
+      const rg = document.createRange(); rg.selectNodeContents(e); const tw = rg.getBoundingClientRect().width;
+      const eb = e.getBoundingClientRect(), hb = h.getBoundingClientRect(); return { cols: P.style.getPropertyValue('--cols'), side: g.scrollWidth - g.clientWidth, head: eb.right <= hb.right + 0.5 && eb.left >= hb.left - 0.5 && tw <= eb.width, pill: pill && !pill.hidden }; });
+    console.log(`  (the narrowest at 768 × 1024, Size 200%: --cols ${f17.cols})`);
+    ok(+f17.cols <= 4 && f17.side <= 0 && f17.head && f17.pill, `17. the narrowest picker: no tile cut off sideways, the header and Edit whole, and the pill shows (${JSON.stringify(f17)})`);
+    ok(inkOk(k17), `17. “Pinned” and Edit read 4.5:1 or more on the band (light, a pale yellow of the teacher's own: ${inkSays(k17)})`);
+    await closeAll();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+
+    // 18. Kiosk: the Pinned section and Edit; a tap opens it.
+    {
+      const kc = await browser.newContext({ viewport: { width: 1366, height: 768 } }), k = await kc.newPage(); watch(k, 'kiosk');
+      await k.goto(BASE + '?kiosk=yes'); await boardUp(k); await freeBoard(k); await k.evaluate(() => window.__board21.setBoardScale(0.8));
+      await k.evaluate(() => window.__board21.pins.make([{ widgetId: 'notes', name: 'Kiosk notes' }])); await k.waitForTimeout(400);
+      await k.click('.picker-btn.left'); await k.waitForSelector('#panel.open'); await k.waitForTimeout(300);
+      const kk = await k.evaluate(() => ({ sec: !!document.querySelector('#panel .pin-sec'), edit: !!document.querySelector('#panel [data-pin-edit]') }));
+      await k.locator('#panel [data-pin]').first().click(); await k.waitForTimeout(900);
+      const opened = await k.evaluate(() => Array.from(window.__board21.state.insts.values()).some(i => i.pin));
+      ok(kk.sec && kk.edit && opened, `18. kiosk: the Pinned section and Edit show, and a tap opens the pin (${JSON.stringify(kk)}, ${opened})`);
+      await kc.close();
+    }
+    // 19. A page from another build: no new CSS, no pill.
+    {
+      const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+      const a = html.indexOf('/* Pinned widgets'), btn = /\s*<button class="pin-below"[^>]*>[\s\S]*?<\/button>/.exec(html);
+      if (a < 0 || !btn) throw new Error('index.html: the Pinned widgets CSS block or the pill button isn’t there');
+      const end = html.indexOf('/*', a + 2), old = (html.slice(0, a) + html.slice(end)).replace(btn[0], '');
+      const oc = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      await oc.route(BASE, r => r.fulfill({ status: 200, contentType: 'text/html', body: old }));
+      const o = await oc.newPage(); const errs = []; o.on('pageerror', e => errs.push(e.message));
+      await o.goto(BASE); await boardUp(o); await freeBoard(o); await o.evaluate(() => window.__board21.setBoardScale(0.8));
+      await o.evaluate(() => window.__board21.pins.make([{ widgetId: 'notes', name: 'Old page' }])); await o.waitForTimeout(400);
+      await o.click('.picker-btn.left'); await o.waitForSelector('#panel.open'); await o.waitForTimeout(300);
+      const op = await o.evaluate(() => { const g = document.querySelector('#panel .panel-widgets'), ts = Array.from(g.querySelectorAll('.widget-tile')), lefts = Array.from(new Set(ts.map(t => Math.round(t.getBoundingClientRect().left))));
+        return { first: ts[0] && ts[0].hasAttribute('data-pin'), sec: !!document.querySelector('#panel .pin-sec'), cols: lefts.length, direct: ts[0] && ts[0].parentElement === g }; });
+      await o.locator('#panel [data-pin]').first().click(); await o.waitForTimeout(900);
+      const oo = await o.evaluate(() => Array.from(window.__board21.state.insts.values()).some(i => i.pin));
+      ok(!errs.length && op.first && op.direct && !op.sec && op.cols === 5 && oo, `19. a page from another build: no error, the pinned tile first in the tiles, no Pinned section, five columns, and a tap opens it (${JSON.stringify(op)}; ${errs.join(' | ')})`);
+      await oc.close();
+    }
+    // 20. Without pins: no fade or pill where it fits; where it scrolls, the fade and the pill.
+    {
+      const nc = await browser.newContext({ viewport: { width: 1366, height: 768 } }), n = await nc.newPage(); watch(n, 'no pins');
+      await n.goto(BASE); await boardUp(n); await freeBoard(n); await n.evaluate(() => window.__board21.setBoardScale(0.8));
+      const look = () => n.evaluate(() => { const P = document.getElementById('panel'), g = P.querySelector('.panel-widgets'), pill = P.querySelector('.pin-below');
+        return { scrolls: g.scrollHeight > g.clientHeight + 1, below: g.classList.contains('more-below'), above: g.classList.contains('more-above'), top: g.scrollTop, pill: pill && !pill.hidden ? pill.textContent.trim() : '', label: pill && pill.getAttribute('aria-label') }; });
+      await n.click('.picker-btn.left'); await n.waitForSelector('#panel.open'); await n.waitForTimeout(300);
+      const a1 = await look(); await n.keyboard.press('Escape');
+      await n.setViewportSize({ width: 1024, height: 768 }); await n.evaluate(() => window.__board21.setBoardScale(2)); await n.waitForTimeout(300);
+      await n.click('.picker-btn.left'); await n.waitForSelector('#panel.open'); await n.waitForTimeout(300);
+      const a2 = await look(), nn = +((a2.pill.match(/^(\d+) more/) || [])[1] || 0);
+      console.log(`  (without pins the picker scrolls at 1024 × 768, Size 200%: ${a2.scrolls})`);
+      await n.screenshot({ path: OUT + 'picker-nopins-scrolls.png' });
+      for (let i = 0; i < 6 && (await look()).pill; i++) { await n.click('#panel .pin-below'); await n.waitForTimeout(700); }
+      const a3 = await look();
+      ok(!a1.scrolls && !a1.below && !a1.pill && a2.scrolls && a2.below && nn >= 1 && a2.label === `Show ${nn} more` && a3.top > 0 && a3.above && !a3.pill,
+        `20. without pins: at 1366 × 768 no fade and no pill; at 1024 × 768, Size 200%, the bottom fade and “${a2.pill}”; taps scroll; at the end the top fade and no pill (${JSON.stringify([a1, a2, a3])})`);
+      await nc.close();
+    }
+    if (errors.length) ok(false, 'no page errors after: ' + errors.join(' | '));
   }],
   ];
 };

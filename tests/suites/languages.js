@@ -70,8 +70,8 @@ module.exports = T => {
     const row = await B(() => { const r = document.querySelector('#menu [data-act="lang"]'), v = r && r.querySelector('.value'), g = r && r.querySelector('.icon-slot svg');
       return r && { label: r.querySelector('.label').textContent, value: v && v.textContent, lang: v && v.lang, popup: r.getAttribute('aria-haspopup'), expanded: r.getAttribute('aria-expanded'), globe: !!g && /<circle cx="12" cy="12" r="9"/.test(g.innerHTML) && /M3 12h18/.test(g.innerHTML) }; });
     const end1 = await menuEnd(page);
-    ok(end1 === 'Zoom to fill | Language | Reset… | Close' && row && row.label === 'Language' && row.value === 'English' && row.lang === 'en' && row.popup === 'menu' && row.expanded === 'false' && row.globe,
-      `a Timer’s menu ends Zoom to fill, Language, Reset…, and Close; the row has the globe, “Language”, and English muted on its right (${end1}; ${JSON.stringify(row)})`);
+    ok(end1 === 'Zoom to fill | Language | Pin… | Reset… | Close' && row && row.label === 'Language' && row.value === 'English' && row.lang === 'en' && row.popup === 'menu' && row.expanded === 'false' && row.globe,
+      `a Timer’s menu ends Zoom to fill, Language, Pin…, Reset…, and Close; the row has the globe, “Language”, and English muted on its right (${end1}; ${JSON.stringify(row)})`);
 
     // 2. A tap on the row opens the four languages beside the menu, each in its own words, English checked.
     await page.click('#menu [data-act="lang"]'); await page.waitForSelector('#menu-sub.open'); await page.waitForTimeout(300);

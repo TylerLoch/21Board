@@ -1579,5 +1579,29 @@ module.exports = T => {
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
+  ['Timer and Task Timer: two windows of one pin ring once', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    // (every frame counts the notes it plays, as the Timer suite does)
+    await ctx.addInitScript(() => { const Real = window.AudioContext || window.webkitAudioContext; if (!Real) return; window.__notes = 0; window.AudioContext = function () { const c = new Real(); const mk = c.createOscillator.bind(c); c.createOscillator = () => { window.__notes++; return mk(); }; return c; }; });
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const notes = ik => page.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('html').evaluate(() => window.__notes || 0);
+    for (const [id, data, config] of [['timer', { duration: 3000, remaining: 3000, endsAt: null }, { sound: 'chime' }], ['task-timer', null, null]]) {
+      const wid = (await page.evaluate(([id, data, config]) => window.__board21.pins.make([{ widgetId: id, name: 'Ring ' + id, data, config }]), [id, data, config]))[0];
+      const a = await page.evaluate(w => window.__board21.pins.open(w, { side: 'left' }), wid); await page.waitForTimeout(1000);
+      const b = await page.evaluate(w => window.__board21.pins.open(w, { side: 'right' }), wid); await page.waitForTimeout(1000);
+      const n0 = [await notes(a), await notes(b)];
+      // Start in one: the pin's content says it ends in 3 s.
+      if (id === 'timer') await page.evaluate(w => window.__board21.pins.save(window.__board21.pins.byWid(w), 'data', { duration: 3000, remaining: 3000, endsAt: Date.now() + 3000 }), wid);
+      else await page.evaluate(w => window.__board21.pins.save(window.__board21.pins.byWid(w), 'data', { tasks: [{ name: 'Read', minutes: 0.05 }], running: true, current: 0, endsAt: Date.now() + 3000, secondsLeft: 3, alarm: true, sound: 'chime' }), wid);
+      await page.waitForTimeout(6000);
+      const n1 = [await notes(a), await notes(b)].map((v, i) => v - n0[i]);
+      ok(n1.filter(v => v > 0).length === 1, `${id === 'timer' ? 'Timer' : 'Task Timer'}: two windows of one pin, started in one: at the end one window's alarm plays and the other's doesn't (${n1})`);
+      for (const k of [a, b]) await page.evaluate(ik => window.__board21.closeWin(ik, { quiet: true }), k);
+      await page.waitForTimeout(400);
+    }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
   ];
 };

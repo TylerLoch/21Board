@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.11.30-1';
-  const BOARD_BUILD = 'adfca317';
+  const BOARD_VERSION = '2026.11.30-2';
+  const BOARD_BUILD = '8ec25d7d';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -277,6 +277,8 @@
     chevRight: '<path d="M9 5l7 7-7 7"/>',
     copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/>',
     pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    pin: '<path d="M8.5 3h7"/><path d="M10 3.5v5.2l-3 3.6v1.2h10v-1.2l-3-3.6V3.5"/><path d="M12 13.5V21"/>',   // a push pin: Pin…, Pinned
+    unpin: '<path d="M8.5 3h7"/><path d="M10 3.5v3.7"/><path d="M14 3.5v5.2l3 3.6v1.2h-3.5"/><path d="M10 10.6l-3 1.7v1.2h3.5"/><path d="M12 16.5V21"/><path d="M4 4l16 16"/>',   // the pin, struck through: Unpin
     widget: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
     windows: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
     quit: '<path d="M18 6L6 18M6 6l12 12"/>',   // a plain X (kiosk mode: Quit)
@@ -371,7 +373,8 @@
   // (LANG_NAMES' keys: the registry is read before the merge region's Merge.LANGS is there)
   const normLangs = v => ['en'].concat(Object.keys(LANG_NAMES).filter(c => c !== 'en' && Array.isArray(v) && v.includes(c)));
   // A window's language: its own if its widget has it, else English.
-  const winLang = w => (w.widget.languages.includes(w.inst && w.inst.language) ? w.inst.language : 'en');
+  // (a window that shows a pin: the pin's language)
+  const winLang = w => { const p = w.inst && w.inst.pin ? Pins.byWid(w.inst.pin) : null, l = p ? p.inst.language : w.inst && w.inst.language; return w.widget.languages.includes(l) ? l : 'en'; };
   function normalizeWidget(a, extra = {}) {
     if (!a || typeof a !== 'object' || !ID_RE.test(a.id || '') || typeof a.entry !== 'string') return null;
     const w = a.window || {};
@@ -603,6 +606,10 @@
   //   inst:<b>:<widgetId>:<n>            window/instance n of a widget (geometry, open/closed, z)
   //   data:<b>:<widgetId>:<n>            that instance's content   (Board21.save)
   //   conf:<b>:<widgetId>:<n>            that instance's config    (Board21.saveConfig)
+  //   pin:<widgetId>:<n>               a pin: a window's content and config with a name, shown in the Widget Picker (Pins)
+  //   pdata:<widgetId>:<n>             that pin's content; every window of it shows and saves it (inst.pin: its wid)
+  //   pconf:<widgetId>:<n>             that pin's config
+  //   unpinned:<wid>:<at>              a pin unpinned on this device, kept 30 days (Recently unpinned; never synced or exported)
   //   devfile:<widgetId>              a test widget uploaded as a file (DevFiles; this device only)
   // =====================================================================
   const Keys = {
@@ -614,9 +621,13 @@
     media: (b, name) => `media:${b}:${name}`,   // big binary-ish things (the background photo), kept apart so sync can skip them
     link: name => `link:${name}`,                // this device's link to a shared folder (section 13b); never exported
     devfile: id => `devfile:${id}`,              // a test widget uploaded as a file (DevFiles); this device only, never exported
+    pin: ik => `pin:${ik}`, pdata: ik => `pdata:${ik}`, pconf: ik => `pconf:${ik}`,   // a pin (Pins), on no page
+    unpinned: (wid, at) => `unpinned:${wid}:${at}`,   // Recently unpinned (Pins): this device only
     parse(key) {
       const p = String(key).split(':');
       if (p[0] === 'settings') return { kind: 'settings' };
+      if ((p[0] === 'pin' || p[0] === 'pdata' || p[0] === 'pconf') && p.length === 3) return { kind: p[0], widgetId: p[1], n: +p[2], ikey: `${p[1]}:${p[2]}` };
+      if (p[0] === 'unpinned' && p.length === 3) return { kind: 'unpinned', wid: p[1], at: +p[2] };
       if (p[0] === 'devfile' && p.length === 2) return { kind: 'devfile', id: p[1] };
       if (p[0] === 'board' && p.length === 2) return { kind: 'board', board: +p[1] };
       if (p[0] === 'media' && p.length === 3) return { kind: 'media', board: +p[1], name: p[2] };
@@ -771,7 +782,7 @@
       for (const key of keys) {
         try { const r = (await this.getMany([key]))[0]; if (r) recs.push(r); } catch (err) { skipped.push(key); }
       }
-      if (skipped.some(k => !/^(media|data|conf|devfile):/.test(k))) throw first;
+      if (skipped.some(k => !/^(media|data|conf|pdata|pconf|unpinned|devfile):/.test(k))) throw first;
       return { recs, skipped };
     }
   };
@@ -991,6 +1002,7 @@
     for (const key of Known.keys()) {
       const k = Keys.parse(key);
       const value = k.kind === 'settings' ? S.settings : k.kind === 'link' ? (k.name === 'folder' ? Link.dir : k.name === 'state' ? Link.st : null) : k.kind === 'devfile' ? S.devFiles.get(k.id)
+        : k.kind === 'pin' || k.kind === 'pdata' || k.kind === 'pconf' ? (S.pins.get(k.ikey) || {})[{ pin: 'inst', pdata: 'data', pconf: 'conf' }[k.kind]] : k.kind === 'unpinned' ? S.unpinned.get(key)
         : k.board !== b ? (Pages.held.get(key) || {}).value : k.kind === 'board' ? S.board : k.kind === 'inst' ? S.insts.get(k.ikey)
         : k.kind === 'data' ? S.data.get(k.ikey) : k.kind === 'conf' ? S.conf.get(k.ikey) : k.kind === 'media' ? S.media.get(k.name) : null;
       if (value !== undefined && value !== null) out.set(key, { type: k.kind, value, absent: true });
@@ -1039,6 +1051,7 @@
         return;
       }
       if (msg.op === 'history') { BoardHistory.reload().then(() => { HistorySheet.refresh(); updateHint(); }); return; }
+      if (msg.op === 'reset' && msg.pin) { Pins.reload(msg.pin); Timers.soon(); }   // (a pin reset in another tab: every window of it here starts again)
       if (msg.op === 'reset' && msg.board === S.boardId && msg.ikey) {
         S.data.delete(msg.ikey); S.conf.delete(msg.ikey);
         const w = S.wins.get(msg.ikey); if (w) w.reload();
@@ -1046,7 +1059,7 @@
       }
       if (Array.isArray(msg.keys) && msg.keys.length) {
         if (Inter.active) msg.keys.forEach(k => Inter.deferredKeys.add(k));
-        else applyKeys(msg.keys);
+        else applyKeys(msg.keys).then(() => Pins.settle());
       }
     }
   };
@@ -1062,6 +1075,8 @@
     data: new Map(),    // ikey -> content
     media: new Map(),   // name -> { data: 'data:image/…', w, h, bytes, name } (the background photo)
     conf: new Map(),    // ikey -> config
+    pins: new Map(),    // pin ikey -> { inst, data, conf }: every pin (Pins), on no page
+    unpinned: new Map(),   // unpinned:<wid>:<at> -> a pin unpinned here, kept 30 days (Pins)
     devFiles: new Map(),   // widget id -> a test widget uploaded as a file (see DevFiles): { id, name, file, src, ... }
     wins: new Map(),    // ikey -> Win
     focused: null,
@@ -1123,7 +1138,7 @@
       recs = recs.filter(Boolean);
     }
     if (opts.pick) S.boardId = Pages.pick(recs);
-    const order = { settings: 0, devfile: 0, board: 1, conf: 2, data: 2, inst: 3 };
+    const order = { settings: 0, devfile: 0, board: 1, conf: 2, data: 2, pin: 2, pdata: 2, pconf: 2, unpinned: 2, inst: 3 };
     recs.sort((a, b) => (order[Keys.parse(a.key).kind] ?? 9) - (order[Keys.parse(b.key).kind] ?? 9));
     const present = new Set(skipped);   // (a record that couldn't be read isn't a deleted one)
     // A record that changed since this tab last saw it is another tab's newer change (not when the whole board
@@ -1143,12 +1158,15 @@
     const names = new Set();
     for (const key of keys) {
       const k = Keys.parse(key);
-      if (k.board === S.boardId) names.add(k.kind === 'media' ? 'the background photo' : instName(k.widgetId, k.n));
+      // (a pinned window by its pin's name; a pin's content that couldn't be read too, while a window of it is here)
+      const pin = (k.kind === 'pdata' || k.kind === 'pconf') ? (S.pins.get(k.ikey) || {}).inst : k.board === S.boardId && k.ikey ? Pins.ofWin(k.ikey) && Pins.ofWin(k.ikey).inst : null;
+      if (pin && Pins.wins(pin.wid).length) names.add(`“${pin.name}”`);
+      else if (k.board === S.boardId) names.add(k.kind === 'media' ? 'the background photo' : instName(k.widgetId, k.n));
     }
     if (!names.size) return;
     const hist = BoardHistory.enabled();
     toast(`Couldn’t show ${andList(Array.from(names))} on this device.` + (hist ? ` Board history may still have ${names.size > 1 ? 'them' : 'it'}.` : ''),
-      hist ? { timeout: 0, action: 'Board history', onAction: () => HistorySheet.open('left'), dismiss: 'OK' } : { timeout: 0, action: 'OK' });
+      Object.assign(hist ? { timeout: 0, action: 'Board history', onAction: () => HistorySheet.open('left'), dismiss: 'OK' } : { timeout: 0, action: 'OK' }, Array.from(names).some(n => n.startsWith('“')) ? { noTranslate: true } : {}));   // (a pin's name isn't translated)
   }
 
   async function rebuildAll(opts = {}) {
@@ -1156,7 +1174,7 @@
     rebuilds++;
     Menu.close();
     for (const w of S.wins.values()) w.destroy();
-    S.wins.clear(); S.insts.clear(); S.data.clear(); S.conf.clear(); S.media.clear(); S.devFiles.clear(); Known.clear(); Pages.info.clear(); Pages.held.clear();
+    S.wins.clear(); S.insts.clear(); S.data.clear(); S.conf.clear(); S.media.clear(); S.devFiles.clear(); S.pins.clear(); S.unpinned.clear(); Known.clear(); Pages.info.clear(); Pages.held.clear();
     S.focused = null;
     S.settings = Object.assign({}, DEFAULT_SETTINGS);
     S.board = defaultBoard(S.boardId);
@@ -1223,21 +1241,29 @@
         break;
       case 'link': Link.applyRecord(k.name, value); break;
       case 'devfile': DevFiles.apply(k.id, value); break;
-      case 'inst':
+      case 'inst': {
         if (k.board !== S.boardId) break;
+        const was = S.insts.get(k.ikey), pinWas = was ? was.pin || null : undefined;
         if (value) S.insts.set(k.ikey, normalizeInst(value, k)); else S.insts.delete(k.ikey);
         reconcileWin(k.ikey);
+        // (a running window's pin changed: another tab, a merge, an import. It shows what it shows now.)
+        const now = S.insts.get(k.ikey), w = S.wins.get(k.ikey);
+        if (w && was && now && (now.pin || null) !== pinWas) Pins.relink(k.ikey);
         break;
+      }
       case 'data':
       case 'conf': {
         if (k.board !== S.boardId) break;
         const map = k.kind === 'data' ? S.data : S.conf;
         if (value === null || value === undefined) map.delete(k.ikey); else map.set(k.ikey, value);
         const w = S.wins.get(k.ikey);
-        if (w) w.post(k.kind === 'data' ? 'data' : 'config', k.kind === 'data' ? { data: value, reason: 'remote' } : { config: value, reason: 'remote' });
+        // (a window that shows a pin shows the pin's, never its own)
+        if (w && !Pins.ofWin(k.ikey)) w.post(k.kind === 'data' ? 'data' : 'config', k.kind === 'data' ? { data: value, reason: 'remote' } : { config: value, reason: 'remote' });
         Timers.soon();
         break;
       }
+      case 'pin': case 'pdata': case 'pconf': Pins.apply(k, value); break;
+      case 'unpinned': if (value && typeof value === 'object') S.unpinned.set(key, value); else S.unpinned.delete(key); Pins.changed(); break;
     }
     return true;
   }
@@ -1248,13 +1274,19 @@
   function applyMerged(keys, recs) {
     if (!Store.loaded) return;
     if (Inter.active) { keys.forEach(k => Inter.deferredKeys.add(k)); return; }
-    const before = new Set(S.insts.keys()), emptied = new Map();
+    const before = new Set(S.insts.keys()), emptied = new Map(), pinsEmptied = new Map();
     keys.forEach((k, i) => {
       const p = Keys.parse(k), rec = recs[i];
-      if (applyNews(k, rec, false) && !rec && p.board === S.boardId && (p.kind === 'data' || p.kind === 'conf')) emptied.set(p.ikey, (emptied.get(p.ikey) || 0) + 1);
+      const wid = (p.kind === 'pdata' || p.kind === 'pconf') && ((S.pins.get(p.ikey) || {}).inst || {}).wid;
+      if (applyNews(k, rec, false) && !rec) {
+        if (p.board === S.boardId && (p.kind === 'data' || p.kind === 'conf')) emptied.set(p.ikey, (emptied.get(p.ikey) || 0) + 1);
+        if (wid) pinsEmptied.set(wid, (pinsEmptied.get(wid) || 0) + 1);
+      }
     });
-    for (const [ik, c] of emptied) { const w = S.wins.get(ik); if (c === 2 && w) w.reload(); }
+    for (const [ik, c] of emptied) { const w = S.wins.get(ik); if (c === 2 && w && !Pins.ofWin(ik)) w.reload(); }
+    for (const [wid, c] of pinsEmptied) if (c === 2) Pins.reload(wid);
     afterBulkApply();
+    Pins.settle();
     Picker.renderControls();
     for (const [ik, inst] of S.insts) { const w = S.wins.get(ik); if (w && inst.copyOf && !before.has(ik)) w.attention(); }
   }
@@ -1286,6 +1318,9 @@
     // Its language (its menu's Language): 'es', 'ru' or 'uk'. English is no field at all.
     const lang = Merge.normLang(v.language);
     if (lang) out.language = lang;
+    // The pin it shows (a pin's wid), or null when the window menu's Unpin took it off (see Merge.read).
+    const pin = Merge.normPin(v.pin);
+    if (pin) out.pin = pin; else if (v.pin === null) out.pin = null;
     return out;
   }
   const copyLabel = c => (c && typeof c === 'object' && typeof c.wid === 'string' && Merge.WID_RE.test(c.wid)
@@ -2052,7 +2087,7 @@
       el.dataset.ikey = this.ikey;
       el.setAttribute('aria-label', this.widget.name);
       el.innerHTML =
-        `<div class="win-title"><button class="win-label" aria-haspopup="menu" title="Window menu"><span class="name"></span><span class="num"></span><span class="copy-label" translate="no" hidden></span><span class="sub" translate="no"></span>${svg('chevron')}</button></div>` +
+        `<div class="win-title"><button class="win-label" aria-haspopup="menu" title="Window menu"><span class="pin-icon" aria-hidden="true" hidden>${svg('pin')}</span><span class="name"></span><span class="num"></span><span class="copy-label" translate="no" hidden></span><span class="sub" translate="no"></span>${svg('chevron')}</button></div>` +
         `<div class="win-body"><div class="win-loading"></div>${this.widget.external ? '<div class="win-shield" hidden></div>' : ''}</div>` +
         ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'].map(h => `<div class="grip ${h}" data-h="${h}"></div>`).join('');
       this.el = el;
@@ -2132,16 +2167,26 @@
     }
 
     renderTitle() {
-      $('.name', this.labelEl).textContent = this.widget.name;
-      $('.num', this.labelEl).textContent = this.inst && this.inst.n > 1 ? String(this.inst.n) : '';
+      // (a window that shows a pin: the pin icon and the pin's name, no number; one numbered from PIN_N shows none either)
+      const pin = Pins.ofWin(this.ikey), nm = $('.name', this.labelEl), pi = $('.pin-icon', this.labelEl), n = this.inst ? this.inst.n : 1;
+      nm.textContent = pin ? pin.inst.name : this.widget.name;
+      if (pin) nm.setAttribute('translate', 'no'); else nm.removeAttribute('translate');
+      if (pi) pi.hidden = !pin;
+      $('.num', this.labelEl).textContent = !pin && this.inst && n > 1 && n < PIN_N ? String(n) : '';
       $('.sub', this.labelEl).textContent = this.subtitle || (this.widget.external && navigator.onLine === false ? 'Offline' : '');   // (AppsOffline)
       // A copy kept from a clash (Board Sync): a short label of its own (.sub is the widget's subtitle), the whole
       // sentence in its title and in the window name's label.
-      const c = this.inst && this.inst.copyOf, cl = $('.copy-label', this.labelEl);
+      const c = pin ? pin.inst.copyOf : this.inst && this.inst.copyOf, cl = $('.copy-label', this.labelEl);
       cl.hidden = !c;
       cl.textContent = c ? `Copy · ${copyWhen(c.at, false)}` : '';
       if (c) cl.title = `${copyWhose(c)} version from ${copyWhen(c.at, true)}. This window was changed on two devices at once.`; else cl.removeAttribute('title');
-      this.labelEl.setAttribute('aria-label', `${this.widget.name}${this.inst && this.inst.n > 1 ? ' ' + this.inst.n : ''}${c ? `, ${copyWhose(c, true)} version from ${copyWhen(c.at, true)},` : ''} window menu`);
+      if (pin) {
+        this.labelEl.setAttribute('aria-label', `${pin.inst.name}${c ? `, ${copyWhose(c, true)} version from ${copyWhen(c.at, true)}` : ''}, pinned ${this.widget.name}, window menu`);
+        this.el.setAttribute('aria-label', `${pin.inst.name}, ${this.widget.name}`);
+        return;
+      }
+      this.el.setAttribute('aria-label', this.widget.name);
+      this.labelEl.setAttribute('aria-label', `${this.widget.name}${this.inst && n > 1 && n < PIN_N ? ' ' + n : ''}${c ? `, ${copyWhose(c, true)} version from ${copyWhen(c.at, true)},` : ''} window menu`);
     }
 
     // One finger / mouse anywhere inside: only for click-only widgets (registry or SDK), never when maximized.
@@ -2258,7 +2303,8 @@
           const context = {
             sdkProtocol: SDK_PROTOCOL, boardVersion: BOARD_VERSION,
             widgetId: this.widget.id, widgetName: this.widget.name, widgetVersion: this.widget.version, instance: inst.n,
-            data: clone(S.data.get(this.ikey)), config: clone(S.conf.get(this.ikey)),
+            // (a window that shows a pin: the pin's content and config, and its wid)
+            data: clone(winData(this.ikey)), config: clone(winConf(this.ikey)), pin: (this.inst.pin && Pins.byWid(this.inst.pin)) ? this.inst.pin : null,
             theme, palette: paletteFor(theme), window: this.info(),
             // The window's language, exactly as its frame's name gave it (frameLang): never worked out again here. Its
             // locale for dates, where the widget has languages; else the device's, as before.
@@ -2316,6 +2362,8 @@
 
     saveContent(kind, value, reqId) {
       this.lastSaveAt = performance.now();   // (Board Sync leaves a window alone while it is being used; a clock that never goes back)
+      const pin = Pins.ofWin(this.ikey);
+      if (pin) { Pins.save(pin, kind, value, this, reqId); return; }   // (a window that shows a pin saves the pin's)
       const map = kind === 'data' ? S.data : S.conf;
       const key = (kind === 'data' ? Keys.data : Keys.conf)(S.boardId, this.ikey);
       const stored = () => { if (kind === 'data') this.filling = 0; };   // (its first content stored: Board Sync no longer waits, see Link.filling)
@@ -2348,6 +2396,7 @@
           const r = resolveMove({ x: at ? at.x - s.w / 2 : inst.rect.x, y: at ? at.y - s.h / 2 : inst.rect.y, w: s.w, h: s.h }, obstacles(this), view, screenPx(RESISTANCE.strong), S.settings.snapping);
           // (Locked: one that fills the board keeps filling it, and gets this size when restored. Section 12b.)
           saveInst(this.ikey, Object.assign({}, inst, { rect: r, maximized: !!inst.maximized && Lock.on() }));
+          Pins.setSize(this.ikey);   // (a pinned window: the pin's size too)
           this.layout(true);
           break;
         }
@@ -2463,7 +2512,7 @@
       const now = Date.now(), out = [];
       for (const [ik, w] of S.wins) {
         const id = w.widget.id;
-        const e = id === 'timer' && !w.widget.sealed ? this.ofTimer(ik, S.data.get(ik), S.conf.get(ik), now) : id === '21timer' && w.widget.external ? this.ofApp(ik, w.app) : null;
+        const e = id === 'timer' && !w.widget.sealed ? this.ofTimer(ik, winData(ik), winConf(ik), now) : id === '21timer' && w.widget.external ? this.ofApp(ik, w.app) : null;
         if (e) out.push(e);
       }
       return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -2572,6 +2621,7 @@
   // Board Sync (section 13d): where a copy kept from a clash goes, beside its window (a free spot on the page shown;
   // otherwise one step down and right, on the board), and the stacking number that puts a window on top of a page.
   function placeCopy(uid, rect, near) {
+    if (uid === Merge.PIN_UID) return rect;   // (a copy pin: the original's size, on no page)
     const step = v => ({ x: near.x + 32, y: near.y + 32, w: rect.w, h: rect.h });
     if (uid === S.board.uid) {
       const view = boundsRect();
@@ -2582,6 +2632,7 @@
     return v && v.shape === 'free' ? step() : clampToView(step(), { x: 0, y: 0, w: C.w, h: C.h });
   }
   function zTop(uid) {
+    if (uid === Merge.PIN_UID) return 0;
     if (uid === S.board.uid) return maxZ() + 1;
     const b = (Array.from(Pages.info).find(([, i]) => i.uid === uid) || [])[0];
     let z = 0;
@@ -2635,7 +2686,8 @@
       return ik;
     }
     // (Not a closed copy kept from a clash: it holds another device's older version.)
-    const closed = !opts.fresh && mine.find(i => !i.open && !i.copyOf);
+    // (Nor a closed window that shows a pin here: its pin's tile opens it. Decision 6.)
+    const closed = !opts.fresh && mine.find(i => !i.open && !i.copyOf && !(i.pin && Pins.byWid(i.pin)));
     let ikey, inst;
     if (closed) {
       ikey = ikeyOf(widgetId, closed.n);
@@ -2650,7 +2702,7 @@
     } else {
       const used = new Set(mine.map(i => i.n));
       let n = 1;
-      while (used.has(n)) n++;
+      while (used.has(n)) n++;   // (below PIN_N: a pinned window's numbers are out of sight)
       ikey = ikeyOf(widgetId, n);
       const rect = placeNew(defaultOuterSize(widget), constraintsFor(widget), opts.side, opts.at), createdAt = Date.now();
       // wid: which window this is on every device (Board Sync)
@@ -2693,6 +2745,7 @@
   async function closeWin(ikey, opts = {}) {
     const inst = S.insts.get(ikey);
     if (!inst || !inst.open) return;
+    if (Pins.ofWin(ikey)) return Pins.close(ikey, opts);   // (a pinned window goes; its pin keeps everything)
     const w = S.wins.get(ikey);
     if (Menu.win === w) Menu.close();
     if (w && w.connected) { w.post('beforeclose'); await sleep(80); }
@@ -2722,13 +2775,500 @@
     focusWin(ikey);
   }
 
-  // An instance's name as the teacher sees it: "Notes", "Notes 2".
-  function instName(widgetId, n) { const w = getWidget(widgetId); return `${w ? w.name : widgetId}${n > 1 || !w ? ' ' + n : ''}`; }
+  // An instance's name as the teacher sees it: "Notes", "Notes 2". A window numbered from PIN_N (a pinned window, or one
+  // unpinned since 21Board started) shows no number.
+  function instName(widgetId, n) { const w = getWidget(widgetId); return `${w ? w.name : widgetId}${(n > 1 && n < Merge.PIN_N) || !w ? ' ' + n : ''}`; }
+
+  // ---------------------------------------------------------------------
+  // Pinned widgets: a window pinned with a name (Pin…) keeps its content and config in a pin of its own (pin:<widgetId>:<n>,
+  // pdata:, pconf:, on no page), shown at the top of the Widget Picker. A tap on it opens a window of that same widget on
+  // the page shown, and every window of a pin, on any page, shows and saves the pin's content: its record's `pin` is the
+  // pin's wid. Closing one keeps everything in the pin. Unpin gives the window it is done from everything (the others
+  // close); Unpin from Settings with no window there keeps the pin in Recently unpinned for 30 days (unpinned:<wid>:<at>,
+  // this device only). Board Sync carries pins as one more page (section 13d, PIN_UID). A window that shows a pin is
+  // numbered from PIN_N, out of sight; one pinned in place keeps its number until 21Board starts again (Numbers).
+  // This release never writes a pinned window's own data: or conf:. Only an older release or tab gives it some
+  // (ownContent): Board history keeps it before it goes, and Board Sync moves it into a copy window beside the pinned one.
+  // ---------------------------------------------------------------------
+  const PIN_N = 1000, UNPIN_KEEP_MS = 30 * 864e5;   // (PIN_N: Merge.PIN_N, defined later)
+  const PIN_SLOT = { pin: 'inst', pdata: 'data', pconf: 'conf' };
+  // What a window shows: its pin's content and config, or its own. Its name: the pin's, or "Name Picker 2".
+  function winData(ikey) { const p = Pins.ofWin(ikey); return p ? p.data : S.data.get(ikey); }
+  function winConf(ikey) { const p = Pins.ofWin(ikey); return p ? p.conf : S.conf.get(ikey); }
+  function winName(ikey, quoted) { const p = Pins.ofWin(ikey), i = S.insts.get(ikey); return p ? (quoted ? `“${p.inst.name}”` : p.inst.name) : i ? instName(i.widgetId, i.n) : ''; }
+  const Pins = {
+    MAX: 18, N: PIN_N,
+    shownList: null,   // the pins the Widget Picker drew when it opened: it never redraws them while open (decision 19)
+    q: name => `“${name}”`,
+    entry(ik) { const e = S.pins.get(ik); return e && e.inst ? { ik, inst: e.inst, data: e.data === undefined ? null : e.data, conf: e.conf === undefined ? null : e.conf } : null; },
+    byWid(wid) { if (!wid) return null; for (const [ik, e] of S.pins) if (e.inst && e.inst.wid === wid) return this.entry(ik); return null; },
+    ofWin(ikey) { const i = S.insts.get(ikey); return i && i.pin ? this.byWid(i.pin) : null; },
+    // Every pin here, in the order pinned; the ones whose widget is installed (the Pinned section's).
+    all() { return Array.from(S.pins.keys()).map(ik => this.entry(ik)).filter(Boolean).sort((a, b) => (a.inst.createdAt - b.inst.createdAt) || (a.inst.wid < b.inst.wid ? -1 : a.inst.wid > b.inst.wid ? 1 : 0)); },
+    shown() { return this.all().filter(p => getWidget(p.inst.widgetId)); },
+    full() { return this.shown().length >= this.MAX; },
+    // The windows of a pin on the page shown (ikeys), and on every page this tab holds ({b, ikey, inst}).
+    wins(wid) { return wid ? Array.from(S.insts.entries()).filter(([, i]) => i.pin === wid).map(([k]) => k) : []; },
+    allWins(wid) {
+      const out = Array.from(S.insts.entries()).filter(([, i]) => i.pin === wid).map(([ikey, inst]) => ({ b: S.boardId, ikey, inst }));
+      for (const [key, r] of Pages.held) { const k = Keys.parse(key); if (k.kind === 'inst' && r.value && r.value.pin === wid && !Pages.gone().has(k.board)) out.push({ b: k.board, ikey: k.ikey, inst: r.value }); }
+      return out;
+    },
+    // A name in use by another pin (case aside).
+    taken(name, except) { const n = String(name || '').trim().toLowerCase(); return !!n && this.all().some(p => p.inst.wid !== except && p.inst.name.trim().toLowerCase() === n); },
+    freeN(widgetId) { const used = new Set(this.all().filter(p => p.inst.widgetId === widgetId).map(p => p.inst.n)); let n = 1; while (used.has(n)) n++; return n; },
+    // A pin's size is kept at Size 100%; a window of it at the page's scale.
+    sizeOf(ikey) { const r = S.insts.get(ikey).rect, sc = boardScale(); return { x: 0, y: 0, w: Math.round(r.w * sc), h: Math.round((r.h - TITLE_H) * sc + TITLE_H) }; },
+    sizeOn(pin) { const sc = boardScale(), r = pin.rect || {}; return { w: Math.max(80, num(r.w, 400) / sc), h: Math.max(TITLE_H + 40, (num(r.h, 340) - TITLE_H) / sc + TITLE_H) }; },
+    // A window's own content: only an older release or tab gives a pinned window some (see above).
+    ownContent(ikey, b = S.boardId) {
+      if (b === S.boardId) return S.data.has(ikey) || S.conf.has(ikey);
+      return ['data', 'conf'].some(k => { const r = Pages.held.get(Keys[k](b, ikey)); return !!r && r.value !== null && r.value !== undefined; });
+    },
+    ownPages(wid) { return Array.from(new Set(this.allWins(wid).filter(x => x.b !== S.boardId && this.ownContent(x.ikey, x.b)).map(x => x.b))); },
+    // ---- a record applied (another tab, a merge, an import, this tab's own write read back)
+    apply(k, value) {
+      const slot = PIN_SLOT[k.kind], e = S.pins.get(k.ikey) || {}, was = e.inst ? e.inst : null;
+      if (value === null || value === undefined) delete e[slot];
+      else e[slot] = slot === 'inst' ? this.norm(value, k) : value;
+      if (e.inst || e.data !== undefined || e.conf !== undefined) S.pins.set(k.ikey, e); else S.pins.delete(k.ikey);
+      const wid = (e.inst || was || {}).wid;
+      if (!wid) return;
+      if (slot === 'inst') {
+        // (a pin here now, or gone: its windows show it, or their own; renamed: their titles; another language: they start again)
+        const there = !!e.inst !== !!was;
+        for (const ik of this.wins(wid)) {
+          const w = S.wins.get(ik);
+          if (!w) continue;
+          if (there) this.relink(ik); else { w.renderTitle(); if (w.frameLang !== Lang.want(w)) Lang.apply(w); }
+        }
+        this.changed();
+      } else this.tell(wid, slot, e[slot] === undefined ? null : e[slot], null, 'remote');
+      Timers.soon();
+    },
+    norm(v, k) {
+      const r = v.rect || {}, out = { widgetId: k.widgetId, n: k.n, wid: typeof v.wid === 'string' && Merge.WID_RE.test(v.wid) ? v.wid : `${k.widgetId}@${num(v.createdAt, 0)}`,
+        name: Merge.normName(v.name) || getWidgetName(k.widgetId), rect: { x: 0, y: 0, w: Math.max(80, num(r.w, 400)), h: Math.max(TITLE_H + 40, num(r.h, 340)) }, open: false, z: 0, maximized: false, createdAt: num(v.createdAt, 0) };
+      const lang = Merge.normLang(v.language); if (lang) out.language = lang;
+      const c = copyLabel(v.copyOf); if (c) out.copyOf = c;
+      return out;
+    },
+    // The pin's content or config to its windows on the page shown: from another tab or a merge, 'remote' to the one on
+    // top and 'window' to the others (a show and its sound once on each screen); from a window, 'window' to the others.
+    tell(wid, slot, value, from, reason = 'window') {
+      const ws = this.wins(wid).map(ik => S.wins.get(ik)).filter(w => w && w !== from);
+      const top = reason === 'remote' ? ws.reduce((a, w) => (!a || (w.inst.z || 0) > (a.inst.z || 0) ? w : a), null) : null;
+      for (const w of ws) w.post(slot === 'data' ? 'data' : 'config', slot === 'data' ? { data: value, reason: w === top ? 'remote' : 'window' } : { config: value, reason: w === top ? 'remote' : 'window' });
+    },
+    // A running window's pin changed, or its pin came or went: it shows what it shows now.
+    relink(ikey) {
+      const w = S.wins.get(ikey), i = S.insts.get(ikey);
+      if (!w || !i) return;
+      const pin = this.ofWin(ikey);
+      w.post('pin', { pin: pin ? pin.inst.wid : null });
+      w.post('data', { data: winData(ikey) === undefined ? null : winData(ikey), reason: 'remote' });
+      w.post('config', { config: winConf(ikey) === undefined ? null : winConf(ikey), reason: 'remote' });
+      w.renderTitle();
+      if (w.frameLang !== Lang.want(w)) Lang.apply(w);
+    },
+    reload(wid) { for (const ik of this.wins(wid)) { const w = S.wins.get(ik); if (w) w.reload(); } },
+    // Something Settings or the Widget Picker shows of the pins changed.
+    changed() { Picker.render(); if (Settings.isOpen) Settings.refresh(); },
+    // ---- Pin…
+    async ask(ikey) {
+      const i = S.insts.get(ikey);
+      if (!i || this.ofWin(ikey) || Lock.on() || this.full()) return;
+      const box = dialog({ title: 'Pin this window', message: 'It shows at the top of the Widget Picker.', input: { label: 'Name', maxlength: 40, html: '<div class="modal-note" id="pin-note" aria-live="polite" hidden></div>' },
+        actions: [{ label: 'Pin', value: true, kind: 'primary' }, { label: 'Cancel', value: null }] });
+      this.guard(instName(i.widgetId, i.n));
+      const r = await box;
+      if (r && r.value && r.text) await this.pin(ikey, r.text);
+    },
+    async askRename(pin) {
+      if (!pin || Lock.on()) return;
+      const box = dialog({ title: 'Rename this pin', input: { label: 'Name', maxlength: 40, html: '<div class="modal-note" id="pin-note" aria-live="polite" hidden></div>' },
+        actions: [{ label: 'Rename', value: true, kind: 'primary' }, { label: 'Cancel', value: null }] });
+      this.guard(pin.inst.name, pin.inst.wid);
+      const r = await box;
+      const cur = r && r.value && r.text && this.byWid(pin.inst.wid);
+      if (cur) await this.rename(cur, r.text);
+    },
+    // The box's field: its name, all selected; Pin (or Rename) waits for a name no other pin has, and says so.
+    guard(value, self) {
+      const card = $('#modal .modal-card'), f = card && $('input', card), b = card && $('.modal-actions .btn', card), note = card && $('#pin-note', card);
+      if (!f || !b || !note) return;
+      f.value = value; f.select();
+      f.setAttribute('aria-describedby', 'pin-note');
+      const check = () => {
+        const t = f.value.trim(), dup = !!t && this.taken(t, self);
+        b.disabled = !t || dup;
+        note.hidden = !dup; note.textContent = dup ? 'A pin already has that name.' : '';
+      };
+      f.addEventListener('input', check);
+      check();
+    },
+    async pin(ikey, name) {
+      const i = S.insts.get(ikey), widget = i && getWidget(i.widgetId);
+      name = Merge.normName(name);
+      if (!i || !widget || widget.external || widget.sealed || LAB || this.ofWin(ikey) || !name || this.taken(name) || this.full() || Lock.on() || !S.wins.has(ikey)) return null;
+      const n = this.freeN(i.widgetId), pk = `${i.widgetId}:${n}`, createdAt = Date.now();
+      const wid = Merge.newWid(i.widgetId, createdAt, new Set(this.all().map(p => p.inst.wid)));
+      const inst = { widgetId: i.widgetId, n, wid, name, rect: this.sizeOf(ikey), open: false, z: 0, maximized: false, createdAt };
+      if (i.language) inst.language = i.language;
+      const data = S.data.has(ikey) ? clone(S.data.get(ikey)) : null, conf = S.conf.has(ikey) ? clone(S.conf.get(ikey)) : null, b = S.boardId;
+      // (one Writer batch: the pin, made from the window, and the window's own content gone: it lives in the pin only)
+      S.pins.set(pk, Object.assign({ inst }, data !== null ? { data } : {}, conf !== null ? { conf } : {}));
+      Writer.put(Keys.pin(pk), 'pin', inst);
+      if (data !== null) Writer.put(Keys.pdata(pk), 'pdata', data);
+      if (conf !== null) Writer.put(Keys.pconf(pk), 'pconf', conf);
+      S.data.delete(ikey); S.conf.delete(ikey);
+      Writer.del(Keys.data(b, ikey)); Writer.del(Keys.conf(b, ikey));
+      const next = Object.assign({}, i, { pin: wid }); delete next.copyOf; delete next.language;
+      const done = saveInst(ikey, next);
+      const w = S.wins.get(ikey);
+      if (w) { w.post('pin', { pin: wid }); w.renderTitle(); }
+      this.changed();
+      toast(`${this.q(name)} is pinned to the Widget Picker.`, { noTranslate: true });
+      await done;
+      return wid;
+    },
+    async rename(pin, name) {
+      name = Merge.normName(name);
+      if (!pin || !name || this.taken(name, pin.inst.wid) || Lock.on()) return;
+      const inst = Object.assign({}, pin.inst, { name }); delete inst.copyOf;
+      this.putInst(pin.ik, inst);
+      for (const ik of this.wins(inst.wid)) { const w = S.wins.get(ik); if (w) w.renderTitle(); }
+      this.changed();
+    },
+    putInst(ik, inst) { const e = S.pins.get(ik) || {}; e.inst = inst; S.pins.set(ik, e); return Writer.put(Keys.pin(ik), 'pin', inst); },
+    // A window resized by the teacher, or by its widget: the pin's size, at Size 100%.
+    setSize(ikey) {
+      const pin = this.ofWin(ikey);
+      if (!pin) return;
+      const r = this.sizeOf(ikey);
+      if (r.w !== pin.inst.rect.w || r.h !== pin.inst.rect.h) this.putInst(pin.ik, Object.assign({}, pin.inst, { rect: r }));
+    },
+    setLanguage(pin, code) {
+      const inst = withLanguage(pin.inst, code);
+      if ((pin.inst.language || 'en') !== (inst.language || 'en')) this.putInst(pin.ik, inst);
+      for (const ik of this.wins(pin.inst.wid)) { const w = S.wins.get(ik); if (w) { w.pseudo = false; Lang.apply(w); } }
+    },
+    // A window's save: the pin's content or config, posted to its other windows here; a copy pin's label goes.
+    save(pin, kind, value, from, reqId) {
+      let v;
+      try { v = clone(value); } catch (err) { if (from) from.ack(reqId, false, null, 'Value is not JSON-serializable'); return Promise.resolve(false); }
+      const slot = kind === 'data' ? 'data' : 'conf', key = (slot === 'data' ? Keys.pdata : Keys.pconf)(pin.ik), e = S.pins.get(pin.ik) || {};
+      const old = e[slot] === undefined ? null : e[slot];
+      const stored = () => { if (slot === 'data' && from) from.filling = 0; };
+      if (sameJSON(old, v) && (v === null || Known.has(key)) && !Writer.pending.has(key)) { stored(); if (from) from.ack(reqId, true); return Promise.resolve(true); }
+      if (slot === 'data' && old !== null) BoardHistory.guardEmptied(from ? from.ikey : this.wins(pin.inst.wid)[0], old, v, pin.inst.wid);   // (a note cleared: a version first)
+      if (v === null) delete e[slot]; else e[slot] = v;
+      S.pins.set(pin.ik, e);
+      const p = v === null ? Writer.del(key) : Writer.put(key, slot === 'data' ? 'pdata' : 'pconf', v);
+      this.tell(pin.inst.wid, slot, v, from, 'window');
+      if (slot === 'data' && pin.inst.copyOf) {   // (a copy whose content is changed is an ordinary pin now)
+        const inst = Object.assign({}, pin.inst); delete inst.copyOf;
+        this.putInst(pin.ik, inst);
+        for (const ik of this.wins(inst.wid)) { const w = S.wins.get(ik); if (w) w.renderTitle(); }
+        this.changed();
+      }
+      Timers.soon();
+      p.then(ok => { if (!from) return; if (ok === false) from.ack(reqId, false, null, 'Not saved yet'); else { stored(); from.ack(reqId, true); } });
+      return p;
+    },
+    // ---- a tap on a pinned tile: a window of it on the page shown, every time (a closed one there opens again)
+    open(wid, opts = {}) {
+      const pin = this.byWid(wid), widget = pin && getWidget(pin.inst.widgetId);
+      if (!pin || !widget || !Store.loaded) return null;
+      const closed = Array.from(S.insts.entries()).find(([, i]) => i.pin === wid && !i.open);
+      if (closed) { openSpecific(closed[0]); return closed[0]; }
+      const used = new Set(Array.from(S.insts.values()).filter(i => i.widgetId === widget.id).map(i => i.n));
+      let n = PIN_N;
+      while (used.has(n)) n++;
+      const ikey = ikeyOf(widget.id, n), createdAt = Date.now();
+      const rect = placeNew(this.sizeOn(pin.inst), constraintsFor(widget), opts.side, opts.at);
+      const inst = { widgetId: widget.id, n, open: true, rect, z: maxZ() + 1, maximized: false, createdAt, wid: Merge.newWid(widget.id, createdAt, new Set(Array.from(S.insts.values(), i => i.wid))), pin: wid };
+      S.deselected = false;
+      saveInst(ikey, inst);
+      reconcileWin(ikey);
+      updateFocus();
+      Picker.render();
+      updateHint();
+      if (Settings.isOpen) Settings.render();
+      return ikey;
+    },
+    // ---- closing a pinned window: it goes, and the pin keeps everything
+    async close(ikey, opts = {}) {
+      const inst = S.insts.get(ikey), pin = this.ofWin(ikey);
+      if (!inst || !pin) return;
+      const w = S.wins.get(ikey), b = S.boardId;
+      if (Menu.win === w) Menu.close();
+      if (w && w.connected) { w.post('beforeclose'); await sleep(80); }
+      if (!S.insts.get(ikey)) return;
+      // (content of its own, from an older release: Board history keeps it first; if it can't, the window stays, closed,
+      // a regular one with that content, as one whose page's version failed does in an Unpin)
+      const own = this.ownContent(ikey), id = own ? await BoardHistory.before('close', `Before closing ${this.q(pin.inst.name)}`, { pins: [pin.inst.wid] }) : null;
+      if (S.boardId !== b || !S.insts.get(ikey)) return;
+      if (own && !id && BoardHistory.enabled()) {
+        await saveInst(ikey, Object.assign({}, S.insts.get(ikey), { pin: null, open: false }));
+        reconcileWin(ikey);
+      } else {
+        const cur = S.wins.get(ikey);
+        if (cur) { cur.destroy(); S.wins.delete(ikey); }
+        S.insts.delete(ikey); S.data.delete(ikey); S.conf.delete(ikey);
+        await Promise.all(['inst', 'data', 'conf'].map(k => Writer.del(Keys[k](b, ikey))));
+      }
+      afterBulkApply();
+      if (opts.quiet) return;
+      let shown = 0;
+      try { shown = +localStorage.getItem('21board-tip-close') || 0; } catch (e) { /* ignore */ }
+      if (shown >= 3) return;
+      toast(`${this.q(pin.inst.name)} closed. ` + (SaveNote.state() ? 'Open it again from the Widget Picker.' : 'It’s saved. Open it again from the Widget Picker.'), { noTranslate: true });
+      try { localStorage.setItem('21board-tip-close', String(shown + 1)); } catch (e) { /* ignore */ }
+    },
+    // ---- Reset…: the pin's content and config cleared; this window to its widget's size, and the pin's size with it
+    async reset(ikey) {
+      const inst = S.insts.get(ikey), pin = this.ofWin(ikey);
+      if (!inst || !pin) return null;
+      const beforeId = await BoardHistory.before('reset', `Before resetting ${this.q(pin.inst.name)}`, { pins: [pin.inst.wid] });
+      const cur = this.byWid(pin.inst.wid), now = S.insts.get(ikey);
+      if (!cur || !now) return beforeId;
+      const widget = getWidget(now.widgetId), def = widget ? defaultOuterSize(widget) : { w: now.rect.w, h: now.rect.h };
+      const e = S.pins.get(cur.ik) || {};
+      delete e.data; delete e.conf;
+      const rect = Object.assign({}, now.rect, { w: def.w, h: def.h });
+      await Promise.all([Writer.del(Keys.pdata(cur.ik)), Writer.del(Keys.pconf(cur.ik)), saveInst(ikey, Object.assign({}, now, { rect, maximized: false }))]);
+      this.setSize(ikey);
+      Sync.announce([], { op: 'reset', pin: cur.inst.wid });
+      this.reload(cur.inst.wid);
+      Timers.soon();
+      return beforeId;
+    },
+    // A window's records as they are (for an Undo), and gone.
+    takeWin(x) {
+      const rec = { b: x.b, ikey: x.ikey, inst: clone(x.inst) };
+      for (const k of ['data', 'conf']) {
+        const v = x.b === S.boardId ? (k === 'data' ? S.data : S.conf).get(x.ikey) : (Pages.held.get(Keys[k](x.b, x.ikey)) || {}).value;
+        if (v !== undefined && v !== null) rec[k] = clone(v);
+      }
+      if (x.b === S.boardId) { const w = S.wins.get(x.ikey); if (w) { if (Menu.win === w) Menu.close(); w.destroy(); S.wins.delete(x.ikey); } S.insts.delete(x.ikey); S.data.delete(x.ikey); S.conf.delete(x.ikey); }
+      for (const k of ['inst', 'data', 'conf']) Writer.del(Keys[k](x.b, x.ikey));
+      return rec;
+    },
+    putWin(rec) {
+      if (rec.b === S.boardId) { S.insts.set(rec.ikey, normalizeInst(rec.inst, Keys.parse(Keys.inst(rec.b, rec.ikey)))); if (rec.data !== undefined) S.data.set(rec.ikey, rec.data); if (rec.conf !== undefined) S.conf.set(rec.ikey, rec.conf); }
+      Writer.put(Keys.inst(rec.b, rec.ikey), 'inst', rec.inst);
+      if (rec.data !== undefined) Writer.put(Keys.data(rec.b, rec.ikey), 'data', rec.data);
+      if (rec.conf !== undefined) Writer.put(Keys.conf(rec.b, rec.ikey), 'conf', rec.conf);
+      if (rec.b === S.boardId) reconcileWin(rec.ikey);
+    },
+    // A window that keeps its own content (its page's version failed): a regular window now.
+    keepWin(x) {
+      const inst = Object.assign({}, x.inst, { pin: null });
+      if (x.b === S.boardId) saveInst(x.ikey, inst); else Writer.put(Keys.inst(x.b, x.ikey), 'inst', inst);
+    },
+    takePin(pin) {
+      const rec = { ik: pin.ik, inst: clone(pin.inst), data: pin.data === null ? null : clone(pin.data), conf: pin.conf === null ? null : clone(pin.conf) };
+      S.pins.delete(pin.ik);
+      for (const k of ['pin', 'pdata', 'pconf']) Writer.del(Keys[k](pin.ik));
+      return rec;
+    },
+    putPin(rec) {
+      const ik = this.byWid(rec.inst.wid) ? null : S.pins.has(rec.ik) && (S.pins.get(rec.ik) || {}).inst ? `${rec.inst.widgetId}:${this.freeN(rec.inst.widgetId)}` : rec.ik;
+      if (!ik) return null;
+      const [, n] = ik.split(':'), inst = Object.assign({}, rec.inst, { n: +n });
+      S.pins.set(ik, Object.assign({ inst }, rec.data !== null && rec.data !== undefined ? { data: rec.data } : {}, rec.conf !== null && rec.conf !== undefined ? { conf: rec.conf } : {}));
+      Writer.put(Keys.pin(ik), 'pin', inst);
+      if (rec.data !== null && rec.data !== undefined) Writer.put(Keys.pdata(ik), 'pdata', rec.data); else Writer.del(Keys.pdata(ik));
+      if (rec.conf !== null && rec.conf !== undefined) Writer.put(Keys.pconf(ik), 'pconf', rec.conf); else Writer.del(Keys.pconf(ik));
+      return ik;
+    },
+    // A version first, when a window of the pin holds content of its own: of the page shown (unless pagesOnly) and of
+    // every other page that holds one. The pages whose version failed.
+    async keepFirst(pin, reason, label, alsoHere) {
+      const wid = pin.inst.wid, here = alsoHere || this.wins(wid).some(ik => this.ownContent(ik)), pages = this.ownPages(wid);
+      if (!here && !pages.length) return new Set();
+      const o = { pins: [wid], pages, pagesOnly: !here, failed: [], timeout: pages.length ? 5000 : undefined };   // (a version of each page: a little longer)
+      const id = await BoardHistory.before(reason, label, o);
+      const failed = new Set(o.failed);
+      if (here && !id && BoardHistory.enabled()) failed.add(S.boardId);
+      return failed;
+    },
+    // ---- Unpin from a window (the window menu, or Settings with a window of it here): this window keeps everything,
+    // the others close, no question; Undo for 15 s re-pins it with what it holds then.
+    async unpin(ikey) {
+      const i0 = S.insts.get(ikey), pin0 = this.ofWin(ikey);
+      if (!i0 || !pin0 || Lock.on()) return;
+      const failed = await this.keepFirst(pin0, 'unpin', `Before unpinning ${this.q(pin0.inst.name)}`, this.ownContent(ikey));
+      const i = S.insts.get(ikey), pin = this.ofWin(ikey);
+      if (!i || !pin || pin.inst.wid !== pin0.inst.wid || Lock.on()) return;
+      // (this window's own content, which step 1 replaces, is in no version: nothing changes)
+      if (failed.has(S.boardId) && this.ownContent(ikey)) { toast(`Couldn’t unpin ${this.q(pin.inst.name)}. Board history may be full.`, { noTranslate: true }); return; }
+      const wid = pin.inst.wid, b = S.boardId, was = clone(i), had = { data: S.data.get(ikey), conf: S.conf.get(ikey) };
+      // (one Writer batch) 1. this window: the pin's content, config, language, and copy label, as its own
+      for (const k of ['data', 'conf']) {
+        const v = pin[k], map = k === 'data' ? S.data : S.conf;
+        if (v !== null) { map.set(ikey, clone(v)); Writer.put(Keys[k](b, ikey), k, v); } else { map.delete(ikey); Writer.del(Keys[k](b, ikey)); }
+      }
+      const next = Object.assign({}, i, { pin: null }); delete next.language; delete next.copyOf;
+      if (pin.inst.language) next.language = pin.inst.language;
+      if (pin.inst.copyOf) next.copyOf = clone(pin.inst.copyOf);
+      saveInst(ikey, next);
+      // 2. every other window of it, on any page (one whose page's version failed stays, regular, with its own content)
+      const others = [];
+      for (const x of this.allWins(wid)) {
+        if (x.b === b && x.ikey === ikey) continue;
+        if (failed.has(x.b) && this.ownContent(x.ikey, x.b)) this.keepWin(x); else others.push(this.takeWin(x));
+      }
+      // 3. the pin
+      const pr = this.takePin(pin);
+      this.relink(ikey);
+      afterBulkApply();
+      const n = others.length;
+      toast(`${this.q(pin.inst.name)} is unpinned.` + (n ? ` Its other ${n === 1 ? 'window' : 'windows'} closed.` : ''), { noTranslate: true, action: 'Undo', timeout: 15000, onAction: async () => {
+        if (Lock.on() || this.byWid(wid)) return;
+        const cur = S.insts.get(ikey), d = S.data.has(ikey) ? clone(S.data.get(ikey)) : null, c = S.conf.has(ikey) ? clone(S.conf.get(ikey)) : null;
+        if (!cur || S.boardId !== b) return;
+        // (what it holds now: what was typed after Unpin stays)
+        const ik = this.putPin(Object.assign({}, pr, { data: d, conf: c }));
+        if (!ik) return;
+        S.data.delete(ikey); S.conf.delete(ikey); Writer.del(Keys.data(b, ikey)); Writer.del(Keys.conf(b, ikey));
+        const back = Object.assign({}, cur, { pin: wid }); delete back.language; delete back.copyOf;
+        if (was.language) back.language = was.language;
+        if (was.copyOf) back.copyOf = was.copyOf;
+        saveInst(ikey, back);
+        for (const r of others) this.putWin(r);
+        void had;
+        this.relink(ikey);
+        afterBulkApply();
+      } });
+    },
+    // ---- Unpin from Settings with no window of it on the page shown (asks first), and Delete this copy: every window of
+    // it goes, on any page, the pin goes, and Recently unpinned keeps it for 30 days.
+    async unpinClosed(wid, opts = {}) {
+      const pin0 = this.byWid(wid);
+      if (!pin0 || Lock.on()) return null;
+      if (opts.ask !== false && !await dialog({ title: `Unpin ${this.q(pin0.inst.name)}?`, message: 'You can bring it back from Settings for 30 days.',
+        actions: [{ label: 'Unpin', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] })) return null;
+      const pin = this.byWid(wid);
+      if (!pin || Lock.on()) return null;
+      return this.drop(pin, 'unpin', `Before unpinning ${this.q(pin.inst.name)}`);
+    },
+    async drop(pin0, reason, label) {
+      const failed = await this.keepFirst(pin0, reason, label);
+      const pin = this.byWid(pin0.inst.wid);
+      if (!pin || Lock.on()) return null;
+      const wid = pin.inst.wid, at = Date.now(), key = Keys.unpinned(wid, at), entry = this.keep(pin, at);
+      const wins = [];
+      for (const x of this.allWins(wid)) { if (failed.has(x.b) && this.ownContent(x.ikey, x.b)) this.keepWin(x); else wins.push(this.takeWin(x)); }
+      const pr = this.takePin(pin);
+      S.unpinned.set(key, entry);
+      Writer.put(key, 'unpinned', entry);
+      afterBulkApply();
+      return { key, wins, pin: pr };
+    },
+    // An entry of Recently unpinned: the pin as it was, with its content and config.
+    keep(pin, at) {
+      const i = pin.inst, e = { wid: i.wid, widgetId: i.widgetId, name: i.name, rect: clone(i.rect), createdAt: i.createdAt, at };
+      if (i.language) e.language = i.language;
+      if (i.copyOf) e.copyOf = clone(i.copyOf);
+      if (pin.data !== null) e.data = clone(pin.data);
+      if (pin.conf !== null) e.conf = clone(pin.conf);
+      return e;
+    },
+    // ---- Delete this copy, on a copy pin's window
+    async deleteCopy(ikey) {
+      const pin0 = this.ofWin(ikey);
+      if (!pin0 || !pin0.inst.copyOf || Lock.on()) return;
+      const name = pin0.inst.name;
+      if (!await dialog({ title: `Delete this copy of ${this.q(name)}?`, message: 'You can bring it back from Settings for 30 days.',
+        actions: [{ label: 'Delete', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] })) return;
+      const pin = this.byWid(pin0.inst.wid);
+      if (!pin) return;
+      const d = await this.drop(pin, 'delete', `Before deleting the copy of ${this.q(name)}`);
+      if (!d) return;
+      toast(`Deleted the copy of ${this.q(name)}.`, { noTranslate: true, action: 'Undo', timeout: 15000, onAction: () => {
+        if (Lock.on() || this.byWid(d.pin.inst.wid)) return;
+        if (!this.putPin(d.pin)) return;
+        for (const r of d.wins) this.putWin(r);
+        S.unpinned.delete(d.key); Writer.del(d.key);
+        afterBulkApply();
+      } });
+    },
+    // ---- Recently unpinned: listed while no pin here with its wid holds the same content; kept 30 days
+    same(e, pin) { return !!pin && hash53(JSON.stringify(e.data === undefined ? null : e.data)) === hash53(JSON.stringify(pin.data)) && hash53(JSON.stringify(e.conf === undefined ? null : e.conf)) === hash53(JSON.stringify(pin.conf)); },
+    listed(now = Date.now()) {
+      return Array.from(S.unpinned.entries()).map(([key, value]) => ({ key, value }))
+        .filter(x => x.value && (now - num(x.value.at, 0) < UNPIN_KEEP_MS) && !this.same(x.value, this.byWid(x.value.wid)))
+        .sort((a, b) => num(b.value.at, 0) - num(a.value.at, 0));
+    },
+    prune(now = Date.now()) { for (const [key, v] of Array.from(S.unpinned)) if (!v || now - num(v.at, 0) >= UNPIN_KEEP_MS) { S.unpinned.delete(key); Writer.del(key); } },
+    // An entry whose pin is here again with the same content (another device's Bring back, a merge, an import, going
+    // back, another tab): it goes.
+    settle() {
+      if (!Store.loaded) return;
+      for (const [key, v] of Array.from(S.unpinned)) if (v && this.same(v, this.byWid(v.wid))) { S.unpinned.delete(key); Writer.del(key); }
+    },
+    async bringBack(key) {
+      const e = S.unpinned.get(key);
+      if (!e || Lock.on()) return null;
+      let wid = e.wid;
+      if (this.byWid(wid)) wid = Merge.newWid(e.widgetId, Date.now(), new Set(this.all().map(p => p.inst.wid)));   // (nothing written over)
+      const inst = { widgetId: e.widgetId, wid, name: Merge.normName(e.name) || getWidgetName(e.widgetId), rect: clone(e.rect) || { x: 0, y: 0, w: 400, h: 340 }, open: false, z: 0, maximized: false, createdAt: num(e.createdAt, Date.now()) };
+      if (e.language) inst.language = e.language;
+      if (e.copyOf) inst.copyOf = clone(e.copyOf);
+      this.putPin({ ik: `${e.widgetId}:${this.freeN(e.widgetId)}`, inst, data: e.data === undefined ? null : e.data, conf: e.conf === undefined ? null : e.conf });
+      S.unpinned.delete(key); Writer.del(key);
+      this.changed();
+      toast(`${this.q(inst.name)} is back.`, { noTranslate: true });
+      return wid;
+    },
+    // ---- Board history: pins named by an action, into a version's pinned (with their content).
+    addTo(exp, wids) {
+      const list = wids === 'all' ? this.all() : (wids || []).map(w => this.byWid(w)).filter(Boolean);
+      if (!list.length) return;
+      const out = (exp.pinned = exp.pinned || { instances: [] }).instances;
+      for (const p of list) {
+        const i = out.find(x => x.wid === p.inst.wid), e = this.fileEntry(p);
+        if (i) Object.assign(i, e); else out.push(e);
+      }
+    },
+    // A pin's entry in a file: { widgetId, instance, wid, name, rect, createdAt, language?, copyOf?, config, data }.
+    fileEntry(p, withContent = true) {
+      const i = p.inst, e = { widgetId: i.widgetId, instance: i.n, wid: i.wid, name: i.name, rect: clone(i.rect), createdAt: i.createdAt };
+      if (i.language) e.language = i.language;
+      if (i.copyOf) e.copyOf = clone(i.copyOf);
+      if (withContent) { e.config = p.conf === null ? null : clone(p.conf); e.data = p.data === null ? null : clone(p.data); }
+      return e;
+    },
+    // ---- for tests: pins with no window, written as Pin… writes one, in one batch. Their wids.
+    async make(list) {
+      const wids = [], taken = new Set(this.all().map(p => p.inst.wid)), done = [];
+      let t = Date.now();
+      for (const x of list || []) {
+        const widgetId = x.widgetId, n = this.freeN(widgetId), ik = `${widgetId}:${n}`, w = getWidget(widgetId), createdAt = t++;
+        const wid = Merge.newWid(widgetId, createdAt, taken); taken.add(wid);
+        const def = w ? defaultOuterSize(w) : { w: 400, h: 340 }, sc = boardScale();
+        const inst = { widgetId, n, wid, name: Merge.normName(x.name) || (w ? w.name : widgetId), rect: { x: 0, y: 0, w: Math.round(def.w * sc), h: Math.round((def.h - TITLE_H) * sc + TITLE_H) }, open: false, z: 0, maximized: false, createdAt };
+        const c = copyLabel(x.copyOf); if (c) inst.copyOf = c;
+        S.pins.set(ik, Object.assign({ inst }, x.data != null ? { data: clone(x.data) } : {}, x.config != null ? { conf: clone(x.config) } : {}));
+        done.push(Writer.put(Keys.pin(ik), 'pin', inst));
+        if (x.data != null) done.push(Writer.put(Keys.pdata(ik), 'pdata', x.data));
+        if (x.config != null) done.push(Writer.put(Keys.pconf(ik), 'pconf', x.config));
+        wids.push(wid);
+      }
+      await Promise.all(done);
+      this.changed();
+      return wids;
+    }
+  };
+  const getWidgetName = id => { const w = getWidget(id); return w ? w.name : id; };
 
   // Returns the id of the Board history version saved first (for Undo), or null.
   async function resetWin(ikey) {
     const inst = S.insts.get(ikey);
     if (!inst) return null;
+    if (Pins.ofWin(ikey)) return Pins.reset(ikey);
     const beforeId = await BoardHistory.before('reset', `Before resetting ${instName(inst.widgetId, inst.n)}`);
     const widget = getWidget(inst.widgetId);
     const b = S.boardId;
@@ -2762,7 +3302,12 @@
     await Promise.all(open.map(k => closeWin(k, { quiet: true })));
     // Undo reopens those windows where they were (their content was never touched; a running timer keeps running).
     if (open.length) toast(`Closed ${open.length} window${open.length === 1 ? '' : 's'}.` + (SaveNote.state() ? '' : ' They’re saved.'), { action: 'Undo', timeout: 20000, onAction: async () => {
-      for (const [k, inst] of was) { const cur = S.insts.get(k); if (cur && !cur.open) await saveInst(k, Object.assign({}, cur, { open: true, rect: inst.rect, maximized: inst.maximized, z: maxZ() + 1 })); reconcileWin(k); }
+      for (const [k, inst] of was) {
+        const cur = S.insts.get(k);
+        if (cur && !cur.open) await saveInst(k, Object.assign({}, cur, { open: true, rect: inst.rect, maximized: inst.maximized, z: maxZ() + 1 }));
+        else if (!cur && inst.pin && Pins.byWid(inst.pin)) await saveInst(k, Object.assign({}, inst, { open: true, z: maxZ() + 1 }));   // (a pinned window: closing removed it)
+        reconcileWin(k);
+      }
       afterBulkApply();
       void beforeId;
     } });
@@ -2780,6 +3325,7 @@
         else w.layout();
       }
       if (Menu.win) Menu.position();
+      if (Picker.side) Picker.fitMore();
     });
   }
 
@@ -2915,7 +3461,7 @@
           else win.lastTitleTap = now;
         }
       }
-      if (it.moved && it.kind === 'resize') win.post('resizeend');   // (after its last size)
+      if (it.moved && it.kind === 'resize') { win.post('resizeend'); Pins.setSize(win.ikey); }   // (after its last size; a pinned window's is its pin's too)
       if (![...this.map.values()].some(o => o.moved && o.type === 'mouse')) document.body.classList.remove('busy-mouse');
       if (!this.active) {
         document.body.classList.remove('busy');
@@ -3244,6 +3790,19 @@
         this.close();
         openWidget(t.dataset.widget, { side });
       });
+      // Pinned: a tap on a pinned tile opens a window of it on the page shown; Edit opens Settings at Pinned; the "6 more"
+      // pill scrolls down. (A page from another build has no pill: null-safe.)
+      this.el.addEventListener('click', e => {
+        if (e.target.closest('[data-pin-edit]')) { const side = this.side || 'left'; this.close(); Settings.open(side, { group: 'pinned' }); return; }
+        if (e.target.closest('[data-pin-below]')) { this.below(); return; }
+        const t = e.target.closest('[data-pin]');
+        if (!t) return;
+        const side = this.side, wid = t.dataset.pin, was = (this.pinned || []).find(p => p.wid === wid);
+        this.close();
+        if (!Pins.byWid(wid)) { if (was) toast(`${Pins.q(was.name)} was unpinned.`, { noTranslate: true }); return; }   // (unpinned while the picker was open)
+        Pins.open(wid, { side });
+      });
+      $('.panel-widgets', this.el).addEventListener('scroll', () => this.fitMore(), { passive: true });
       // Inter can arrive after the first paint, and change where names wrap and the row's width: measure again.
       if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { this.fitRow(); this.fitNames(); });
     },
@@ -3255,6 +3814,8 @@
       if (Lock.on()) return;
       closePopups();
       this.side = side;
+      this.pinned = null;   // (drawn afresh now, then held while open: decision 19)
+      this.el.classList.add('open');   // (drawn as open, so the pins are held from here)
       this.render();
       this.renderControls();
       this.el.classList.remove('left', 'right');
@@ -3263,6 +3824,9 @@
       this.fitRow();
       this.fitNames();
       this.fitCols();
+      this.fitMore();
+      const g = $('.panel-widgets', this.el); if (g) g.scrollTop = 0;
+      this.fitMore();
       for (const s of ['left', 'right']) {
         this.btns[s].classList.toggle('active', s === side);
         this.btns[s].setAttribute('aria-expanded', String(s === side));
@@ -3273,6 +3837,7 @@
       Pages.closeMenu();
       if (!this.side) return;
       this.side = null;
+      this.pinned = null;
       this.el.classList.remove('open');
       document.body.classList.remove('picking');
       for (const s of ['left', 'right']) { this.btns[s].classList.remove('active'); this.btns[s].setAttribute('aria-expanded', 'false'); }
@@ -3280,9 +3845,18 @@
 
     render() {
       if (!this.el) return;
-      const counts = new Map();
-      for (const inst of S.insts.values()) if (inst.open) counts.set(inst.widgetId, (counts.get(inst.widgetId) || 0) + 1);
-      const widgets = pickerWidgets();
+      // (a window that shows a pin counts for its pin's tile, not its widget's)
+      const counts = new Map(), pinCounts = new Map();
+      for (const inst of S.insts.values()) {
+        if (!inst.open) continue;
+        if (inst.pin && Pins.byWid(inst.pin)) pinCounts.set(inst.pin, (pinCounts.get(inst.pin) || 0) + 1);
+        else counts.set(inst.widgetId, (counts.get(inst.widgetId) || 0) + 1);
+      }
+      const widgets = pickerWidgets(), open = this.el.classList.contains('open');
+      // The pins, in the order pinned: while the picker is open, those it opened with (one added, renamed, or removed
+      // meanwhile shows at the next open). Badges still update.
+      if (!open || !this.pinned) this.pinned = Pins.shown().map(p => ({ wid: p.inst.wid, name: p.inst.name, widgetId: p.inst.widgetId, copyOf: p.inst.copyOf || null }));
+      const pins = this.pinned, modern = !!$('[data-pin-below]', this.el);
       // The panel is drawn at Zoom.ui. Five columns where the screen has room for them, else four or three, with
       // ‹ Page › on a row of its own above the controls (narrow). With five, ‹ Page › ends the controls' row where that
       // row clears the other corner's ▦ button (fitRow). Six where five rows wouldn't all fit and six do (fitCols).
@@ -3291,7 +3865,7 @@
       this.el.classList.remove('six');
       this.el.classList.toggle('narrow', cols < 5);
       this.fitRow();
-      $('.panel-widgets', this.el).innerHTML = widgets.map(a => {
+      const g = $('.panel-widgets', this.el), tiles = widgets.map(a => {
         const c = counts.get(a.id) || 0;
         // A long name is cut to two lines (…): the tooltip starts with it in full, and it is what a screen reader says
         // (a list item takes its name only from here), then what the widget does.
@@ -3302,8 +3876,59 @@
           (c ? `<span class="badge" aria-label="${c} open">${c}</span>` : '') +
           (a.dev || a.devOnly ? '<span class="devtag">DEV</span>' : '') + '</button>';
       }).join('') || '<div class="empty-note" style="grid-column:1/-1;padding:16px">No widgets installed.</div>';
+      const pinTiles = pins.map(p => this.pinTile(p, pinCounts.get(p.wid) || 0)).join('');
+      // With pins: the Pinned section (its header with Edit, then its rows on the accent band), then the widgets, both
+      // in .panel-widgets, which scrolls as one list. Without pins, or on a page from another build (none of the new CSS),
+      // the tiles straight in .panel-widgets, pinned ones first.
+      const sec = !!pinTiles && modern;
+      this.el.classList.toggle('has-pins', sec);
+      if (sec) {
+        g.removeAttribute('role');
+        g.innerHTML = `<div class="pin-sec"><div class="pin-head"><span class="pin-title" aria-hidden="true">${svg('pin')}Pinned</span><button class="pin-edit" data-pin-edit aria-label="Edit pinned widgets">Edit</button></div>` +
+          `<div class="tile-grid pin-rows" role="list" aria-label="Pinned">${pinTiles}</div></div><div class="tile-grid" role="list" aria-label="Widgets">${tiles}</div>`;
+      } else { g.setAttribute('role', 'list'); g.innerHTML = pinTiles + tiles; }
       this.fitNames();
       this.fitCols();
+      this.fitMore();
+    },
+    // A pinned tile: the widget's icon and color, and the pin's name, cut to two lines (one, on a copy pin, whose second
+    // line says whose copy it is). Its badge: its windows open on the page shown.
+    pinTile(p, count) {
+      const w = getWidget(p.widgetId);
+      if (!w) return '';
+      const copy = p.copyOf ? `Copy · ${copyWhen(p.copyOf.at, false)}` : '';
+      const desc = p.copyOf ? `${w.name}, ${copyWhose(p.copyOf, true)} version from ${copyWhen(p.copyOf.at, true)}` : w.name;
+      return `<button class="widget-tile pin-tile${copy ? ' copy' : ''}" role="listitem" data-pin="${esc(p.wid)}" aria-label="${esc(p.name)}" aria-description="${esc(desc)}" title="${esc(p.name + '\n' + w.name)}">` +
+        `<span class="widget-icon" style="--c:${esc(w.color)}">${w.icon}</span><span class="widget-name" translate="no">${esc(p.name)}</span>` +
+        (copy ? `<span class="pin-copy" translate="no">${esc(copy)}</span>` : '') + (count ? `<span class="badge" aria-label="${count} open">${count}</span>` : '') + '</button>';
+    },
+    // While open, after drawing: the even space under the last pinned row (one-line names: .end-one), and on any picker
+    // that scrolls, the fades and the "6 more" pill: the tiles whose icons are under the bottom fade or below.
+    fitMore() {
+      const P = this.el, g = P && $('.panel-widgets', P), pill = P && $('.pin-below', P);
+      if (!P || !g || !P.classList.contains('open')) return;
+      const sec = $('.pin-sec', P);
+      if (sec) {
+        const ts = $$('.pin-rows .pin-tile', sec), last = ts.length ? Math.max(...ts.map(t => t.offsetTop)) : 0;
+        sec.classList.toggle('end-one', ts.length > 0 && ts.filter(t => t.offsetTop === last).every(t => !t.classList.contains('copy') && $('.widget-name', t).offsetHeight < 20));
+      }
+      const scrolls = g.scrollHeight > g.clientHeight + 1, below = scrolls && g.scrollTop + g.clientHeight < g.scrollHeight - 2;
+      g.classList.toggle('more-below', below);
+      g.classList.toggle('more-above', scrolls && g.scrollTop > 2);
+      if (!pill) return;
+      const bottom = g.scrollTop + g.clientHeight - 44;
+      const n = below ? $$('.widget-tile', g).filter(t => { let y = t.offsetTop; for (let o = t.offsetParent; o && o !== g; o = o.offsetParent) y += o.offsetTop; return y + 60 > bottom; }).length : 0;   // (an icon, 10 to 64 px down its tile, more than a few px under the fade)
+      pill.hidden = !n;
+      if (!n) return;
+      $('.n', pill).textContent = `${n} more`;
+      pill.setAttribute('aria-label', `Show ${n} more`);
+      const sep = $('.panel-sep', P);
+      if (sep) pill.style.top = (sep.offsetTop + sep.offsetHeight / 2 - pill.offsetHeight / 2) + 'px';
+    },
+    // The pill: down by what shows less one row (a row at least).
+    below() {
+      const g = $('.panel-widgets', this.el);
+      if (g) g.scrollBy({ top: Math.max(104, g.clientHeight - 104), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     },
 
     // Five columns whose rows don't all fit the screen's height (a large size on a short screen): six, a little closer
@@ -3313,10 +3938,14 @@
       const P = this.el;
       if (!P || !P.classList.contains('open') || P.style.getPropertyValue('--cols') !== '5') return;
       const g = $('.panel-widgets', P), fits = () => g.scrollHeight <= g.clientHeight + 1 && g.scrollWidth <= g.clientWidth + 1 && P.scrollWidth <= P.clientWidth + 1;
-      if (fits()) return;
       const six = on => { P.style.setProperty('--cols', on ? '6' : '5'); P.classList.toggle('six', on); this.fitRow(); };
+      // (With pins: six with 16 to 18 of them, so they take three rows at most, and six wherever five don't fit, even
+      // where six still scroll: fewer rows to scroll past.)
+      const pins = $$('.pin-rows .pin-tile', P).length;
+      if (pins > 15) { six(true); return; }
+      if (fits()) return;
       six(true);
-      if (!fits()) six(false);
+      if (!fits() && !pins) six(false);
     },
 
     // Five or six columns: ‹ Page › at the end of the controls' row where the panel then clears the other corner's ▦
@@ -3529,8 +4158,8 @@
       if (this.confirming) {
         this.sub = null;
         this.subEl.classList.remove('open');
-        const name = `${w.widget.name}${w.inst.n > 1 ? ' ' + w.inst.n : ''}`;
-        show(`<div class="menu-confirm"><b>Reset ${esc(name)}?</b><br>This clears everything you did in this window.${BoardHistory.enabled() ? ' Board history keeps a version.' : ''}</div>` +
+        const pin = Pins.ofWin(w.ikey), name = instName(w.inst.widgetId, w.inst.n);
+        show(`<div class="menu-confirm"><b>Reset ${pin ? `<span translate="no">${esc(Pins.q(pin.inst.name))}</span>` : esc(name)}?</b><br>${pin ? 'This clears everything you did in it.' : 'This clears everything you did in this window.'}${BoardHistory.enabled() ? ' Board history keeps a version.' : ''}</div>` +
           item('reset-yes', svg('reset'), 'Reset', '', 'danger') + item('reset-no', '', 'Cancel'));
         return;
       }
@@ -3573,9 +4202,16 @@
         html += item('reload', svg('reload'), `Refresh ${w.widget.name}`);
         if (!KIOSK) html += item('own', svg('external'), 'Open in new tab');
       } else if (!locked) {
+        // Pin… on a window that isn't pinned (greyed at 18 pins, with why under it); Rename… and Unpin on a pinned one.
+        // Not in the widget dev window, nor on a widget uploaded in Developer mode (it lives on one device only).
+        const pin = Pins.ofWin(w.ikey);
+        if (pin) html += item('pin-rename', svg('pencil'), 'Rename…') + item('unpin', svg('unpin'), 'Unpin');
+        else if (!LAB && !w.widget.sealed) html += !Pins.full() ? item('pin', svg('pin'), 'Pin…')
+          : `<button class="menu-item pin-full" role="menuitem" aria-disabled="true" aria-label="Pin…" aria-describedby="pin-full-why"><span class="icon-slot">${svg('pin')}</span>` +
+            `<span class="label"><span class="t">Pin…</span><span class="why" id="pin-full-why">18 pins is the most. Unpin one first.</span></span></button>`;
         if (BoardHistory.hasWindow(w.ikey)) html += item('history', svg('history'), 'Go back…');
         html += item('reset', svg('reset'), 'Reset…');
-        if (w.inst.copyOf) html += item('delete-copy', svg('trash'), 'Delete this copy', '', 'danger');   // (Board Sync: a copy kept from a clash)
+        if (w.inst.copyOf || (pin && pin.inst.copyOf)) html += item('delete-copy', svg('trash'), 'Delete this copy', '', 'danger');   // (Board Sync: a copy kept from a clash, or a copy pin)
       }
       html += locked ? (w.widget.external ? '<div class="menu-sep"></div>' : '') + Lock.menuNote() : item('close', svg('close'), 'Close');
       show(html);
@@ -3696,7 +4332,7 @@
     act(act, id) {
       const w = this.win;
       if (!w) return;
-      if (Lock.on() && /^(maximize|restore|reset|reset-yes|history|close|delete-copy|lang|lang-set)$/.test(act)) { this.close(); return; }   // (locked meanwhile)
+      if (Lock.on() && /^(maximize|restore|reset|reset-yes|history|close|delete-copy|lang|lang-set|pin|pin-rename|unpin)$/.test(act)) { this.close(); return; }   // (locked meanwhile)
       switch (act) {
         case 'lang': this.sub = this.sub ? null : 'lang'; this.render(); this.position(); break;
         case 'lang-set': {
@@ -3705,6 +4341,8 @@
           this.close();
           if (!w.widget.languages.includes(id)) break;
           w.pseudo = false;
+          const pin = Pins.ofWin(w.ikey);
+          if (pin) { Pins.setLanguage(pin, id); break; }   // (a pinned window: its pin's, and every window of it)
           if (id !== winLang(w)) saveInst(w.ikey, withLanguage(w.inst, id));
           Lang.apply(w);
           break;
@@ -3715,8 +4353,8 @@
         case 'reset': this.confirming = true; this.render(); this.position(); break;
         case 'reset-yes': {
           this.close();
-          const ik = w.ikey, name = instName(w.inst.widgetId, w.inst.n);
-          resetWin(ik).then(id => toast(`${name} was reset.`, id ? { action: 'Undo', timeout: 15000, onAction: () => BoardHistory.putBack(id, ik, { exact: true, quiet: true }) } : {}));
+          const ik = w.ikey, name = winName(ik, true), pinned = !!Pins.ofWin(ik);
+          resetWin(ik).then(id => toast(`${name} was reset.`, Object.assign(pinned ? { noTranslate: true } : {}, id ? { action: 'Undo', timeout: 15000, onAction: () => BoardHistory.putBack(id, ik, { exact: true, quiet: true }) } : {})));
           break;
         }
         case 'history': this.close(); HistorySheet.open(Settings.side || 'left', { ikey: w.ikey, back: () => w.labelEl }); break;
@@ -3724,7 +4362,10 @@
         case 'reload': this.close(); if (w.widget.external) { w.reload(); focusWin(w.ikey); } break;
         case 'reset-no': this.confirming = false; this.render(); this.position(); break;
         case 'close': this.close(); closeWin(w.ikey); break;
-        case 'delete-copy': this.close(); deleteCopy(w.ikey); break;
+        case 'delete-copy': this.close(); if (Pins.ofWin(w.ikey)) Pins.deleteCopy(w.ikey); else deleteCopy(w.ikey); break;
+        case 'pin': this.close(); Pins.ask(w.ikey); break;
+        case 'pin-rename': { this.close(); const p = Pins.ofWin(w.ikey); if (p) Pins.askRename(p); break; }
+        case 'unpin': this.close(); Pins.unpin(w.ikey); break;
       }
     }
   };
@@ -3957,7 +4598,7 @@
           const id = await this.create({ after, end: !after, name: p.board.name || null, uid, quiet: true });
           if (!id) break;
           made.push(id); after = id;
-          await applyImport(Object.assign({}, p, { theme: null, accent: null, widgetLanguage: null }), 'replace', { uid, keepCreated: true, photo: 'file', history: false, fresh: true });
+          await applyImport(Object.assign({}, p, { theme: null, accent: null, widgetLanguage: null }), 'replace', { uid, keepCreated: true, photo: 'file', history: false, fresh: true, pins: opts.pins || 'keep', added: opts.added, replaced: opts.replaced });
         }
         return made;
       });
@@ -4221,12 +4862,52 @@
   const allDevices = () => (Link.dir ? 'On all your devices.' : '');
   const labelled = lbl => (Link.dir ? `<div><div class="lbl">${lbl}</div><div class="hint">${allDevices()}</div></div>` : `<div class="lbl">${lbl}</div>`);
   function classroomSettings(sw, seg) {
-    const rows = languageSettings() + historyOpenRow() + closeAllRow() + awakeSettings(sw, seg);
+    const rows = pinnedSettings() + languageSettings() + historyOpenRow() + closeAllRow() + awakeSettings(sw, seg);
     return rows ? `<h3>Classroom</h3>${rows}` : '';
   }
 
   function classroomAct(act, val) {
-    return languageAct(act, val) || awakeAct(act, val) || clockAct(act, val);
+    return pinnedAct(act, val) || languageAct(act, val) || awakeAct(act, val) || clockAct(act, val);
+  }
+
+  // Settings › Classroom › Pinned: every pin (in the Widget Picker's order, its widget installed or not), with Rename… and
+  // Unpin, then Recently unpinned, each kept 30 days with Bring back. Shown while a pin is here or an entry is listed.
+  function pinnedSettings() {
+    if (LAB) return '';
+    Pins.prune();
+    const pins = Pins.all(), gone = Pins.listed();
+    if (!pins.length && !gone.length) return '';
+    const here = new Set(Array.from(S.insts.values()).filter(i => i.open && i.pin).map(i => i.pin)), there = new Set(), deleted = Pages.gone();
+    for (const [key, r] of Pages.held) { const k = Keys.parse(key); if (k.kind === 'inst' && r.value && r.value.open && r.value.pin && !deleted.has(k.board)) there.add(r.value.pin); }
+    const icon = id => { const w = getWidget(id); return `<span class="widget-icon" style="--c:${esc(w ? w.color : '#9ca3af')}">${w ? w.icon : svg('widget')}</span>`; };
+    const what = p => (!getWidget(p.widgetId) ? 'Widget not installed' : p.copyOf ? `Copy · ${copyWhen(p.copyOf.at, false)}` : getWidget(p.widgetId).name);
+    const row = p => {
+      const i = p.inst, st = here.has(i.wid) ? 'Open' : there.has(i.wid) ? 'On another page' : 'Closed';
+      return `<div class="inst pin-row">${icon(i.widgetId)}<div class="meta"><b translate="no">${esc(i.name)}</b><span translate="no">${esc(getWidget(i.widgetId) ? `${what(i)} · ${st}` : what(i))}</span></div>` +
+        `<button class="btn small" data-act="pinned-rename" data-val="${esc(i.wid)}" aria-label="Rename ${esc(i.name)}">Rename…</button>` +
+        `<button class="btn small" data-act="pinned-unpin" data-val="${esc(i.wid)}" aria-label="Unpin ${esc(i.name)}">Unpin</button></div>`;
+    };
+    const when = at => { const d = new Date(at); return d.toDateString() === new Date().toDateString() ? 'Unpinned today' : `Unpinned ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}`; };
+    const back = x => { const e = x.value;
+      return `<div class="inst pin-row">${icon(e.widgetId)}<div class="meta"><b translate="no">${esc(e.name)}</b><span translate="no">${esc(`${what(e)} · ${when(e.at)}`)}</span></div>` +
+        `<button class="btn small" data-act="pinned-back" data-val="${esc(x.key)}" aria-label="Bring back ${esc(e.name)}">Bring back</button></div>`; };
+    const body = '<div class="hint">They open from the top of the Widget Picker.</div>' +
+      (pins.length ? `<div class="inst-list">${pins.map(row).join('')}</div>` : '<div class="empty-note">Nothing pinned.</div>') +
+      (gone.length ? `<h4>Recently unpinned</h4><div class="hint">Each one is kept for 30 days.</div><div class="inst-list">${gone.map(back).join('')}</div>` : '');
+    return settingsGroup('pinned', 'Pinned', pins.length ? `${pins.length} pin${pins.length === 1 ? '' : 's'}` : 'None', body, { sub: pins.length ? allDevices() : '' });
+  }
+  function pinnedAct(act, val) {
+    if (!/^pinned-(rename|unpin|back)$/.test(act)) return false;
+    if (Lock.on()) return true;   // (locked meanwhile: nothing)
+    const keyTo = sel => { if (!Settings.isOpen) return; Settings.render(true); const b = $(sel, Settings.body); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); } };
+    if (act === 'pinned-rename') { const p = Pins.byWid(val); if (p) Pins.askRename(p); }
+    else if (act === 'pinned-unpin') {
+      // (a window of it open here keeps everything, the one on top; else it asks, and Recently unpinned keeps it, in view)
+      const open = Pins.wins(val).filter(ik => (S.insts.get(ik) || {}).open);
+      if (open.length) Pins.unpin(open.reduce((a, k) => ((S.insts.get(k).z || 0) > (S.insts.get(a).z || 0) ? k : a)));
+      else Pins.unpinClosed(val).then(d => { if (d) keyTo(`[data-act="pinned-back"][data-val="${CSS.escape(d.key)}"]`); });
+    } else Pins.bringBack(val).then(wid => { if (wid) keyTo(`[data-act="pinned-unpin"][data-val="${CSS.escape(wid)}"]`); });
+    return true;
   }
 
   // Default widget language: the language new windows start in, where their widget has it (openWidget). Open windows
@@ -5447,12 +6128,14 @@
       this.side = side === 'right' ? 'right' : 'left';
       this.el.classList.remove('left', 'right');
       this.el.classList.add(this.side, 'open');
-      this.groups = opts.again ? groups : new Set();   // (every group starts closed)
+      this.groups = opts.again ? groups : new Set(opts.group ? [opts.group] : []);   // (every group starts closed, but one asked for: Edit, beside Pinned)
       this.isOpen = true;
       this.render();
       this.body.scrollTop = opts.again ? top : 0;
       if (keep) HistorySheet.move(this.side);
-      if (!this.el.contains(document.activeElement)) this.el.focus({ preventScroll: true });
+      const row = opts.group && $(`[data-act="group"][data-val="${CSS.escape(opts.group)}"]`, this.body);
+      if (row) { this.body.scrollTop += (row.getBoundingClientRect().top - this.body.getBoundingClientRect().top) / (Zoom.ui || 1) - 8; row.focus({ preventScroll: true }); }
+      else if (!this.el.contains(document.activeElement)) this.el.focus({ preventScroll: true });
       this.refreshStatus();
     },
 
@@ -5484,7 +6167,10 @@
         return an.localeCompare(bn) || a[1].n - b[1].n;
       });
       const instHTML = insts.length ? insts.map(([ikey, i]) => {
-        const widget = getWidget(i.widgetId);
+        const widget = getWidget(i.widgetId), pinned = Pins.ofWin(ikey);
+        // (a window that shows a pin: the pin's name, Pinned · Open or Closed, Open, and no Delete: Unpin is in Settings › Pinned)
+        if (pinned && widget) return `<div class="inst"><span class="widget-icon" style="--c:${esc(widget.color)}">${widget.icon}</span><div class="meta"><b translate="no">${esc(pinned.inst.name)}</b><span>Pinned · ${i.open ? 'Open' : 'Closed'}</span></div>` +
+          (!i.open ? `<button class="icon" data-act="inst-open" data-val="${esc(ikey)}" title="Open" aria-label="Open ${esc(pinned.inst.name)}">${svg('open')}</button>` : '') + '</div>';
         const name = `${widget ? widget.name : i.widgetId}${i.n > 1 || !widget ? ' ' + i.n : ''}`;
         const status = !widget ? 'Widget not installed' : i.open ? 'Open' : 'Closed';
         const unsaved = Store.failed || (Writer.failing && ['inst', 'data', 'conf'].some(k => Writer.pending.has(Keys[k](S.boardId, ikey))));
@@ -5717,7 +6403,7 @@
         case 'inst-open': { const i = S.insts.get(val); if (i) openSpecific(val); this.render(); break; }
         case 'inst-delete': {
           const i = S.insts.get(val);
-          if (!i) break;
+          if (!i || Pins.ofWin(val)) break;   // (never a pinned window's)
           const widget = getWidget(i.widgetId);
           const name = `${widget ? widget.name : i.widgetId}${i.n > 1 || !widget ? ' ' + i.n : ''}`;
           const ok = await dialog({ title: `Delete ${name}?`, message: (widget && widget.external ? `Its window is deleted from this page. Your work in ${widget.name} isn’t touched. ${widget.name} keeps it on this device. `
@@ -5773,8 +6459,8 @@
           const others = temp ? [] : Pages.ids().filter(b => b !== S.boardId);
           const ok = await dialog(temp ? { title: 'Empty this board?', message: 'The windows, their content, and the settings you see now are cleared.' + saved + apps,
             actions: [{ label: 'Empty this board', value: 'erase', kind: 'danger' }, { label: 'Cancel', value: null }] }
-            : { title: 'Erase everything?', message: (others.length ? `All ${others.length + 1} pages, their windows and content, and your settings are deleted from this device.` + (hist ? ' Board history keeps the page you’re on, so you can still go back to it.' : '')
-                : 'All windows, their content, and your settings are deleted from this device.' + (hist ? ' Board history is kept, so you can still go back.' : '')) + (Link.dir ? ' This device also stops syncing. The board stays in your folder and on your other devices.' : '') + ' To keep what’s here, export a backup first.' + apps,
+            : { title: 'Erase everything?', message: (others.length ? `All ${others.length + 1} pages, their windows and content, ${S.pins.size ? 'your pins, ' : ''}and your settings are deleted from this device.` + (hist ? ' Board history keeps the page you’re on, so you can still go back to it.' : '')
+                : `All windows, their content, ${S.pins.size ? 'your pins, ' : ''}and your settings are deleted from this device.` + (hist ? ' Board history is kept, so you can still go back.' : '')) + (Link.dir ? ' This device also stops syncing. The board stays in your folder and on your other devices.' : '') + ' To keep what’s here, export a backup first.' + apps,
               actions: [{ label: 'Export a backup first', value: 'backup', kind: 'primary' }, { label: 'Erase everything', value: 'erase', kind: 'danger' }]
                 .concat(hist ? [{ label: 'Erase, including Board history', value: 'erase-all', kind: 'danger' }] : []).concat([{ label: 'Cancel', value: null }]) });
           if (ok === 'backup') { await doExport('all'); break; }
@@ -5782,8 +6468,9 @@
           let kept = null;   // (the version from before: Go back, on the message)
           if (ok === 'erase') {
             // (The question promised a way back: if the board as it is couldn't be kept, ask once more.)
-            kept = await BoardHistory.before('erase', temp ? 'Before emptying the board' : 'Before erasing everything', { timeout: 3000 });
-            if (!kept && hist && (S.insts.size || BoardPhoto.media()) && !await dialog({ title: temp ? 'Empty it anyway?' : 'Erase anyway?', message: '21Board couldn’t save the board as it is now, so this can’t be undone.',
+            // (and every pin, and every entry of Recently unpinned: going back to it brings them back)
+            kept = await BoardHistory.before('erase', temp ? 'Before emptying the board' : 'Before erasing everything', { timeout: 3000, pins: 'all', unpinned: Pins.listed() });
+            if (!kept && hist && (S.insts.size || BoardPhoto.media() || S.pins.size || Pins.listed().length) && !await dialog({ title: temp ? 'Empty it anyway?' : 'Erase anyway?', message: '21Board couldn’t save the board as it is now, so this can’t be undone.',
               actions: [{ label: temp ? 'Empty it anyway' : 'Erase anyway', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] })) break;
           } else await BoardHistory.clearAll();
           // (Board Sync: this device's file says it was erased, and no round in another tab writes between that and the clear.)
@@ -5863,10 +6550,29 @@
   }
 
   // The page shown (b: another page, from its stored records). Throws if the page shown changed meanwhile.
-  async function buildExport(kind, b = S.boardId) {
+  async function buildExport(kind, b = S.boardId, opts = {}) {
     const gen = Pages.gen, read = await readForExport();
     if (gen !== Pages.gen) throw new Error('The page changed while it was being read. Try again.');
-    return pageExport(kind, b, read);
+    return pageExport(kind, b, read, opts);
+  }
+  // The pins as they are now: S.pins, with the pin changes not saved yet over it. By wid: { ik, inst, data, conf },
+  // and unread: part of its content couldn't be read.
+  function pinsNow(unread) {
+    const by = new Map(Array.from(S.pins.entries()).map(([ik, e]) => [ik, Object.assign({}, e)]));
+    for (const [key, op] of Writer.pending) {
+      const k = Keys.parse(key);
+      if (k.kind !== 'pin' && k.kind !== 'pdata' && k.kind !== 'pconf') continue;
+      const e = by.get(k.ikey) || {}, slot = PIN_SLOT[k.kind];
+      if (op.del) delete e[slot]; else e[slot] = op.value;
+      by.set(k.ikey, e);
+    }
+    const out = new Map();
+    for (const [ik, e] of by) {
+      if (!e.inst || !e.inst.wid) continue;
+      out.set(e.inst.wid, { ik, inst: e.inst, data: e.data === undefined ? null : e.data, conf: e.conf === undefined ? null : e.conf,
+        unread: !!unread && ['pdata', 'pconf'].some(kd => unread.includes(Keys[kd](ik)) && e[PIN_SLOT[kd]] === undefined) });
+    }
+    return out;
   }
   // The stored records, with what this tab holds for any that can't be read: single ones (unread), or all of
   // them (unread stays null) when storage is in trouble, which is when a backup is wanted most. Not waited
@@ -5877,8 +6583,12 @@
     catch (err) { console.warn('21Board: the stored board can’t be read; exporting what this window holds', err); }
     return { recs, unread };
   }
-  function pageExport(kind, b, { recs, unread }) {
+  // opts.allPins: pinned lists every pin (a backup of the whole board); opts.history: a version saved before an
+  // action, where a pinned window with content of its own is kept as a regular window with it (§4.18); opts.pins: the
+  // pins as they are now (pinsNow), shared by the pages of one file; opts.missing: the names of pins that couldn't be read.
+  function pageExport(kind, b, { recs, unread }, opts = {}) {
     const here = b === S.boardId;
+    const pins = opts.pins || pinsNow(unread), shownPins = new Set();
     const byIkey = new Map();
     let board = here ? S.board : null, photo = null, look = null;
     const get = ik => { if (!byIkey.has(ik)) byIkey.set(ik, {}); return byIkey.get(ik); };
@@ -5907,14 +6617,29 @@
       const [widgetId, nStr] = ik.split(':');
       const inst = parts.inst ? normalizeInst(parts.inst, { widgetId, n: +nStr }) : normalizeInst({ open: false }, { widgetId, n: +nStr });
       if (kind === 'template' && !inst.open) continue;
+      // A pinned window: its pin's content, config, and language (so an older 21Board opens it with everything in it),
+      // and "pin". A template has no pin: the pin's config and language, no content. In a version saved before an
+      // action, a pinned window with content of its own (an older release's) is a regular window with it.
+      const pin = inst.pin ? pins.get(inst.pin) : null;
+      const own = !!pin && opts.history && ((parts.data !== undefined && parts.data !== null) || (parts.conf !== undefined && parts.conf !== null));
+      const usePin = !!pin && !own, lang = usePin ? pin.inst.language : inst.language;
+      if (pin && kind === 'full') shownPins.add(pin.inst.wid);
       instances.push(Object.assign({
         widgetId, instance: +nStr, open: inst.open, maximized: inst.maximized, z: inst.z,
         rect: inst.rect, createdAt: kind === 'full' && inst.createdAt ? inst.createdAt : undefined,   // which window is which (Board history)
         wid: kind === 'full' && inst.wid ? inst.wid : undefined   // (and on every device: Board Sync)
-      }, kind === 'full' && inst.copyOf ? { copyOf: inst.copyOf } : {}, inst.language ? { language: inst.language } : {}, {   // (its language, as its config: a template keeps it)
-        config: parts.conf === undefined ? null : parts.conf,
-        data: kind === 'full' && parts.data !== undefined ? parts.data : null
+      }, kind === 'full' && inst.copyOf ? { copyOf: inst.copyOf } : {}, lang ? { language: lang } : {}, kind === 'full' && usePin ? { pin: pin.inst.wid } : {}, {   // (its language, as its config: a template keeps it)
+        config: usePin ? pin.conf : parts.conf === undefined ? null : parts.conf,
+        data: kind !== 'full' ? null : usePin ? pin.data : parts.data !== undefined ? parts.data : null
       }));
+    }
+    // The pins its windows show (every pin, for a backup of the whole board), with their content when no window here
+    // shows them.
+    let pinned;
+    if (kind === 'full' && (shownPins.size || opts.allPins)) {
+      const list = Array.from(pins.values()).filter(p => opts.allPins || shownPins.has(p.inst.wid)).sort((a, c) => (a.inst.createdAt - c.inst.createdAt) || (a.inst.wid < c.inst.wid ? -1 : 1));
+      if (list.length) pinned = { instances: list.map(p => Pins.fileEntry(p, !shownPins.has(p.inst.wid))) };
+      if (opts.missing) for (const p of list) if (p.unread) opts.missing.push(p.inst.name);
     }
     instances.sort((a, b2) => a.widgetId.localeCompare(b2.widgetId) || a.instance - b2.instance);
     return {
@@ -5932,7 +6657,8 @@
         kind === 'full' && typeof board.pos === 'number' && isFinite(board.pos) ? { pos: board.pos } : {}),   // its place among the pages
       // The background photo: full backups only (a template is for sharing, and a photo may show the class).
       media: kind === 'full' && photo ? { background: photo, look } : undefined,
-      instances
+      instances,
+      pinned
     };
   }
   // exportViewport() for a page that isn't shown: its 16:9 board, or (any shape) the space its windows use.
@@ -5949,10 +6675,12 @@
   // before pages opens it as that one board, and ignores the rest. See docs/DATA-FORMAT.md.
   // The other pages' records that can't be read now come from what this tab holds (Pages.held); a page that
   // still lacks some is named in missing (and the file isn't counted as a backup: see doExport).
-  async function buildAllExport(missing = []) {
+  async function buildAllExport(missing = [], missingPins = []) {
     const ids = Pages.ids(), gen = Pages.gen, read = await readForExport();
     if (gen !== Pages.gen) throw new Error('The page changed while it was being read. Try again.');
-    const main = pageExport('full', S.boardId, read);
+    const pins = pinsNow(read.unread);
+    for (const p of pins.values()) if (p.unread) missingPins.push(p.inst.name);
+    const main = pageExport('full', S.boardId, read, { allPins: true, pins });
     if (ids.length < 2) return main;
     const have = new Set(read.recs.map(r => r.key).concat(Array.from(Writer.pending.keys()))), lacking = new Set();
     for (const key of read.unread || Pages.held.keys()) {
@@ -5964,9 +6692,13 @@
     for (const b of ids) if (b !== S.boardId && (lacking.has(b) || !have.has(Keys.board(b)))) missing.push(b);
     main.pages = ids.map(b => {
       if (b === S.boardId) return { main: true };
-      const e = pageExport('full', b, read);
+      const e = pageExport('full', b, read, { pins });
       return { viewport: e.viewport, board: e.board, media: e.media, instances: e.instances };
     });
+    // (every pin, once, at the top: its content in a window of any page, or in its entry when none shows it)
+    const shown = new Set(main.pages.filter(e => !e.main).concat([main]).flatMap(e => e.instances.filter(i => i.pin).map(i => i.pin)));
+    const list = Array.from(pins.values()).sort((a, c) => (a.inst.createdAt - c.inst.createdAt) || (a.inst.wid < c.inst.wid ? -1 : 1));
+    if (list.length) main.pinned = { instances: list.map(p => Pins.fileEntry(p, !shown.has(p.inst.wid))) }; else delete main.pinned;
     return main;
   }
 
@@ -5992,9 +6724,9 @@
     }
     // A kiosk shows no downloads, so a download would vanish into its Downloads folder unseen: only the Save dialog.
     if (KIOSK && !handle) { toast('Export needs the Save dialog, which this kiosk doesn’t allow.'); return false; }
-    const missing = [];
+    const missing = [], missingPins = [];
     try {
-      const text = JSON.stringify(kind === 'all' ? await buildAllExport(missing) : await buildExport(kind), null, 2);
+      const text = JSON.stringify(kind === 'all' ? await buildAllExport(missing, missingPins) : await buildExport(kind, S.boardId, { allPins: kind === 'full' && pages < 2, missing: kind === 'full' ? missingPins : undefined }), null, 2);
       if (handle) {
         const writable = await handle.createWritable();
         await writable.write(text);
@@ -6013,6 +6745,11 @@
         toast(`Exported, but part of ${missing.length === 1 ? 'the page' : 'the pages'} ${names} couldn’t be read on this device, so ${missing.length === 1 ? 'it isn’t' : 'they aren’t'} all in the file.`, { timeout: 0, action: 'OK', noTranslate: true });
         return true;
       }
+      if (missingPins.length) {   // (pins only)
+        const names = andList(Array.from(new Set(missingPins)).map(n => `“${n}”`));
+        toast(`Exported, but part of ${names} couldn’t be read on this device, so ${missingPins.length === 1 ? 'it isn’t' : 'they aren’t'} all in the file.`, { timeout: 0, action: 'OK', noTranslate: true });
+        return true;
+      }
       if (kind === 'all' || (kind === 'full' && pages < 2)) updateSettings({ lastBackupAt: Date.now() });
       toast(kind === 'template' ? 'Template exported.' : kind === 'all' ? `All ${pages} pages exported.` : pages > 1 ? 'Page exported.' : 'Board exported.');
       return true;
@@ -6027,7 +6764,28 @@
   // The style parts this release shows and changes: Import's.
   const lookParts = () => Merge.STYLE_PARTS.filter(k => k !== 'letters');   // 'letters', the text style, is chosen only by releases up to 2026.11.28-1. Board Sync carries it for them.
 
-  function parseBoardFile(text) {
+  // A widget never pinned: a district app, or a widget file uploaded in Developer mode. A file or a merge that pins one
+  // brings its windows as regular ones (§4.16).
+  const noPin = id => { const w = getWidget(id); return !!w && (w.external || w.sealed); };
+  // A file's pins (its "pinned" entries), normalized: by wid, { widgetId, n, wid, name, rect, createdAt, language,
+  // copyOf, config, data } (config and data undefined when the entry carries none). Entries with "unpinned" (only
+  // "Before erasing everything" has them) go in unpinned.
+  function filePins(j, unpinned) {
+    const out = new Map(), list = j && j.pinned && Array.isArray(j.pinned.instances) ? j.pinned.instances : [];
+    for (const e of list.slice(0, 500)) {
+      if (!e || !ID_RE.test(e.widgetId || '') || typeof e.wid !== 'string' || !Merge.WID_RE.test(e.wid) || out.has(e.wid) || noPin(e.widgetId)) continue;
+      const name = typeof e.name === 'string' ? e.name.trim().slice(0, 40) : '';
+      if (!name) continue;
+      const r = e.rect || {}, rect = { x: 0, y: 0, w: num(r.w, 0) > 0 ? +r.w : 400, h: num(r.h, 0) > 0 ? +r.h : 340 };
+      const x = { widgetId: e.widgetId, n: Number.isInteger(e.instance) && e.instance > 0 ? e.instance : 1, wid: e.wid, name, rect, createdAt: num(e.createdAt, Date.now()),
+        language: Merge.normLang(e.language), copyOf: copyLabel(e.copyOf), config: e.config === undefined ? undefined : e.config, data: e.data === undefined ? undefined : e.data };
+      if (e.unpinned !== undefined) { if (unpinned && num(e.unpinned, 0) > 0) unpinned.push(Object.assign(x, { at: +e.unpinned })); continue; }
+      out.set(e.wid, x);
+    }
+    return out;
+  }
+  // opts.history: a Board history version being gone back to (its Recently unpinned entries are read, §3.4).
+  function parseBoardFile(text, opts = {}) {
     let j;
     try { j = JSON.parse(text); } catch (e) { throw new Error('This file is damaged or isn’t a 21Board file.'); }
     if (!j || typeof j !== 'object' || j.format !== '21board') throw new Error('This isn’t a 21Board file.');
@@ -6047,8 +6805,26 @@
       createdAt: num(i.createdAt, null),   // board history versions keep it (which window is which)
       wid: typeof i.wid === 'string' && Merge.WID_RE.test(i.wid) ? i.wid : null,   // which window this is on every device (Board Sync)
       copyOf: copyLabel(i.copyOf),
-      language: Merge.normLang(i.language)   // its language (none: English)
+      language: Merge.normLang(i.language),   // its language (none: English)
+      pin: typeof i.pin === 'string' && Merge.WID_RE.test(i.pin) ? i.pin : null   // the pin it shows (the file's "pinned" names it)
     }));
+    // The pins (each page of an all-pages file sees the file's): an entry's content wins; without it, the first window
+    // in the file that shows the pin carries it. A window whose pin the file doesn't name is a regular one.
+    const unpinned = [];
+    const pinned = j.kind === 'template' ? new Map() : opts.pinned || filePins(j, opts.history ? unpinned : null);
+    if (!opts.pinned && pinned.size) {
+      const wins = [instances].concat(Array.isArray(j.pages) ? j.pages.filter(e => e && !e.main && Array.isArray(e.instances)).map(e => e.instances) : []);
+      for (const P of pinned.values()) {
+        if (P.config !== undefined || P.data !== undefined) continue;
+        for (const list of wins) { const i = list.find(x => x && x.pin === P.wid); if (i) { P.config = i.config === undefined ? null : i.config; P.data = i.data === undefined ? null : i.data; break; } }
+      }
+    }
+    for (const i of instances) {
+      if (!i.pin) continue;
+      const P = pinned.get(i.pin);
+      if (!P) { i.pin = null; continue; }
+      i.config = P.config === undefined ? null : P.config; i.data = P.data === undefined ? null : P.data; i.language = P.language;
+    }
     const bg = j.board && j.board.background || {};
     const out = {
       kind: j.kind === 'template' ? 'template' : 'full',
@@ -6060,7 +6836,7 @@
         background: { color: bgColor(bg.color), pattern: PATTERN_IDS.includes(bg.pattern) ? bg.pattern : 'none' },
         scale: j.board && j.board.scale !== undefined ? (validScale(j.board.scale) || null) : undefined,   // undefined: file from before board scale
         shape: j.board && j.board.shape === 'free' ? 'free' : '16:9',
-        uid: j.board && UID_RE.test(j.board.uid || '') ? j.board.uid : null,
+        uid: j.board && UID_RE.test(j.board.uid || '') && j.board.uid !== Merge.PIN_UID ? j.board.uid : null,   // (never the pins' own)
         pos: j.board ? num(j.board.pos, null) : null
       },
       viewport: j.viewport && j.viewport.width > 0 && j.viewport.height > 0 ? { w: j.viewport.width, h: j.viewport.height } : null,
@@ -6076,6 +6852,8 @@
       })(),
       photoLook: j.media && j.media.background ? normalizePhotoSettings(j.media.look || {}) : null,
       instances,
+      pinned: Array.from(pinned.values()).map(P => Object.assign({}, P, { config: P.config === undefined ? null : P.config, data: P.data === undefined ? null : P.data })),
+      unpinned,
       pages: null
     };
     // Every page (an all-pages backup, see buildAllExport): each one read as a file of its own; the board above
@@ -6083,7 +6861,7 @@
     if (Array.isArray(j.pages) && j.pages.length > 1 && j.kind !== 'template') {
       out.pages = j.pages.slice(0, 200).map(e => {
         if (e && e.main) return out;
-        try { return parseBoardFile(JSON.stringify({ format: '21board', formatVersion: 1, kind: 'full', viewport: e.viewport, board: e.board, media: e.media, instances: e.instances })); } catch (err) { return null; }
+        try { return parseBoardFile(JSON.stringify({ format: '21board', formatVersion: 1, kind: 'full', viewport: e.viewport, board: e.board, media: e.media, instances: e.instances }), { pinned }); } catch (err) { return null; }
       }).filter(Boolean);
       if (out.pages.length < 2) out.pages = null;
     }
@@ -6128,9 +6906,10 @@
       const replace = mode === 'replace';
       const opened = () => Array.from(S.insts.values()).filter(i => i.open).length, before = opened();   // (Add: a district app's window isn't added twice)
       // (Board Sync: no round runs while it is put on the board, see Link.swap; then one syncs it.)
-      const undoId = await Link.swap(() => applyImport(parsed, mode, { uid: replace ? uid : null, keepCreated: replace, photo: 'file', history: { reason: replace ? 'import' : 'add', label } }));
+      const pins = { added: [], replaced: [] };
+      const undoId = await Link.swap(() => applyImport(parsed, mode, { uid: replace ? uid : null, keepCreated: replace, photo: 'file', history: { reason: replace ? 'import' : 'add', label }, pins: replace ? 'take' : 'keep', added: pins.added, replaced: pins.replaced }));
       if (Link.supported) Link.changed([Keys.board(S.boardId)]);
-      const added = opened() - before, undo = undoAction(undoId, replace ? 'the import' : 'adding windows');
+      const added = opened() - before, undo = undoAction(undoId, replace ? 'the import' : 'adding windows', pins);
       // (its Undo puts back the theme, accent and default widget language the file replaced too, chosen again here, so
       // that with Board Sync it reaches the other devices: going back in Board history never changes them)
       const back = {};
@@ -6168,16 +6947,22 @@
   // left to the caller to say. True once the pages are in.
   async function openAsPages(list, file, replace, quiet = false) {
     if (Pages.busy) return false;
-    const was = Pages.ids(), from = S.boardId, made = [];
+    const was = Pages.ids(), from = S.boardId, made = [], added = [], replaced = [];
+    // (Replace all pages: a version of the page shown first, with every pin it takes, §4.19)
+    if (replace && !quiet && file) {
+      const takes = Array.from(new Set(list.flatMap(x => (x.pinned || []).map(P => P.wid)))).filter(w => Pins.byWid(w));
+      await BoardHistory.before('import', `Before importing “${file.name.replace(/\.21board$/i, '')}”`, takes.length ? { pins: takes } : {});
+    }
     Pages.busy = true;
     let failed = null;
-    try { await Pages.addFrom(list, { end: list.length > 1, made, reuse: replace ? was : [] }); }
+    try { await Pages.addFrom(list, { end: list.length > 1, made, reuse: replace ? was : [], pins: replace ? 'take' : 'keep', added, replaced }); }
     catch (err) { console.error(err); failed = err; }
     finally { Pages.busy = false; }
     // All or nothing: if a page couldn't be added (a window was being moved, say), those that were go again, and
-    // (Replace) the pages here stay.
+    // (Replace) the pages here stay. The pins it added go with them.
     if (made.length < list.length || failed) {
       if (made.length) await Pages.discard(made, from);
+      undoPins(added, replaced);
       if (!quiet) toast((failed ? 'Couldn’t import. ' + ((failed && failed.message) || failed) : 'The import didn’t finish.') + (replace ? ' Your pages are as they were.' : ''));
       Picker.renderControls();
       return false;
@@ -6186,9 +6971,9 @@
     Pages.flash();
     if (quiet) { await Pages.discard(was, made[0]); Picker.renderControls(); return true; }
     const name = file ? file.name.replace(/\.21board$/i, '') : '';
-    if (replace) { Pages.drop(was, `Replaced your pages with the ${made.length} in “${name}”.`, () => Pages.discard(made)); return true; }
+    if (replace) { Pages.drop(was, `Replaced your pages with the ${made.length} in “${name}”.`, async () => { await Pages.discard(made); undoPins(added, replaced); }); return true; }
     const say = made.length > 1 ? `Added ${made.length} pages.` : `Opened “${name}” as a new page.`;
-    toast(say, { action: 'Undo', pages: true, timeout: PAGE_UNDO_MS, onAction: async () => { await Pages.discard(made, from); }, noTranslate: true });
+    toast(say, { action: 'Undo', pages: true, timeout: PAGE_UNDO_MS, onAction: async () => { await Pages.discard(made, from); undoPins(added, []); }, noTranslate: true });
     Picker.renderControls();
     return true;
   }
@@ -6200,6 +6985,9 @@
   //   exactly the file's photo, or none), 'keep' (this page's photo is left as it is).
   // opts.keepCreated: windows keep the file's createdAt. Returns the id of the version saved first (or null),
   // or false if cancelled.
+  // opts.pins: 'take' (Replace this page, Replace all pages, going back: a pin here takes the file's content) or 'keep'
+  // (the default: a pin here keeps its own). Either way a pin the file names that isn't here is added. opts.added gets
+  // the wids of the pins added, and opts.replaced the pin records taken over, as they were (for an Undo).
   async function applyImport(p, mode, opts = {}) {
     // Changes that couldn't be saved yet (or a board that has to be written back first: Writer.restore, found
     // out by opening the database) would be written over the new board later: save them first, or stop.
@@ -6209,7 +6997,8 @@
     let undoId = null;
     if (opts.history !== false) {
       const h = opts.history || (mode === 'add' ? { reason: 'add', label: 'Before adding windows from a file' } : { reason: 'import', label: 'Before importing a board' });
-      undoId = await BoardHistory.before(h.reason, h.label, Object.assign({ target: h.target }, opts.mustSnapshot ? { timeout: 30000 } : {}));
+      const takes = opts.pins === 'take' && p.kind === 'full' ? (p.pinned || []).map(P => P.wid).filter(w => Pins.byWid(w)) : [];
+      undoId = await BoardHistory.before(h.reason, h.label, Object.assign({ target: h.target }, opts.mustSnapshot ? { timeout: 30000 } : {}, takes.length ? { pins: takes } : {}));
       if (!undoId && opts.mustSnapshot && BoardHistory.enabled() && (S.insts.size || BoardPhoto.media())) {   // (an empty board has nothing to lose)
         const go = await dialog({ title: 'Go back anyway?', message: '21Board couldn’t save the board as it is now, so this can’t be undone.', actions: [{ label: 'Go back anyway', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] });
         if (!go) return false;
@@ -6229,15 +7018,56 @@
     // back the same windows); Add makes new ones, each with a createdAt of its own.
     const wids = new Set(mode === 'add' ? Array.from(S.insts.values(), i => i.wid).filter(Boolean) : []);
     let added = 0;
+    // The file's pins (§4.19): one it names that isn't here is added; with 'take', one here takes the file's content,
+    // config, and language. In the same transaction as the page.
+    const pinAdded = opts.added || [], pinReplaced = opts.replaced || [], pinsHere = new Set();
+    if (p.kind === 'full') {
+      const usedN = new Map();
+      for (const x of Pins.all()) { if (!usedN.has(x.inst.widgetId)) usedN.set(x.inst.widgetId, new Set()); usedN.get(x.inst.widgetId).add(x.inst.n); }
+      for (const P of p.pinned || []) {
+        const cur = Pins.byWid(P.wid);
+        let ik, inst;
+        if (cur) {
+          pinsHere.add(P.wid);
+          // (each pin taken once in an import of several pages: as it was before the first took it, or not at all if
+          // this import added it)
+          if (opts.pins !== 'take' || pinAdded.includes(P.wid) || pinReplaced.some(r => r.inst.wid === P.wid)) continue;
+          pinReplaced.push({ ik: cur.ik, inst: clone(cur.inst), data: clone(cur.data), conf: clone(cur.conf) });
+          ik = cur.ik; inst = Object.assign({}, cur.inst); delete inst.language;
+          if (P.language) inst.language = P.language;
+        } else {
+          const set = usedN.get(P.widgetId) || new Set();
+          let n = 1; while (set.has(n)) n++;
+          set.add(n); usedN.set(P.widgetId, set);
+          ik = ikeyOf(P.widgetId, n);
+          inst = Object.assign({ widgetId: P.widgetId, n, wid: P.wid, name: P.name, rect: clone(P.rect), open: false, z: 0, maximized: false, createdAt: P.createdAt }, P.language ? { language: P.language } : {}, P.copyOf ? { copyOf: P.copyOf } : {});
+          pinAdded.push(P.wid); pinsHere.add(P.wid);
+        }
+        out.push(rec(Keys.pin(ik), 'pin', inst));
+        out.push(P.data !== null ? rec(Keys.pdata(ik), 'pdata', P.data) : { del: Keys.pdata(ik) });
+        out.push(P.config !== null ? rec(Keys.pconf(ik), 'pconf', P.config) : { del: Keys.pconf(ik) });
+      }
+      // ("Before erasing everything": its Recently unpinned entries, each with its own at, unless 30 days old by now or
+      // its pin is here with the same content)
+      for (const e of opts.unpinned || []) {
+        if (Date.now() - e.at >= UNPIN_KEEP_MS) continue;
+        const v = Object.assign({ wid: e.wid, widgetId: e.widgetId, name: e.name, rect: clone(e.rect), createdAt: e.createdAt, at: e.at }, e.language ? { language: e.language } : {}, e.copyOf ? { copyOf: e.copyOf } : {},
+          e.data !== undefined && e.data !== null ? { data: e.data } : {}, e.config !== undefined && e.config !== null ? { conf: e.config } : {});
+        const here = (p.pinned || []).find(P => P.wid === e.wid) || Pins.byWid(e.wid);
+        if (here && Pins.same(v, { data: here.data === undefined ? null : here.data, conf: (here.config !== undefined ? here.config : here.conf) === undefined ? null : (here.config !== undefined ? here.config : here.conf) })) continue;
+        out.push(rec(Keys.unpinned(e.wid, e.at), 'unpinned', v));
+      }
+    }
 
     for (const i of p.instances.slice().sort((a, b2) => a.z - b2.z)) {
       let n = i.n;
       const widget = getWidget(i.widgetId);
+      const pinned = !!i.pin && pinsHere.has(i.pin);
       if (mode === 'add') {
         // One window per `single` widget (a district app): a file adds none where the board has one (or added one).
         if (widget && widget.single && used.has(i.widgetId)) continue;
         const set = used.get(i.widgetId) || new Set();
-        n = 1; while (set.has(n)) n++;
+        n = pinned ? PIN_N : 1; while (set.has(n)) n++;   // (a pinned window's number is from 1000, §3.5)
         set.add(n); used.set(i.widgetId, set);
       }
       let rect = convert(i.rect);
@@ -6259,8 +7089,10 @@
       const createdAt = opts.keepCreated && i.createdAt ? i.createdAt : rev + added++;
       const wid = mode !== 'add' && i.wid && !wids.has(i.wid) ? i.wid : Merge.newWid(i.widgetId, createdAt, wids);
       wids.add(wid);
+      // (a pinned window shows its pin's content and language: no records of its own, §3.1)
       out.push(rec(Keys.inst(b, ik), 'inst', Object.assign({ widgetId: i.widgetId, n, open: i.open, rect, z: zBase + i.z, maximized: i.maximized, createdAt, wid },
-        mode !== 'add' && i.copyOf ? { copyOf: i.copyOf } : {}, i.language ? { language: i.language } : {})));
+        mode !== 'add' && i.copyOf ? { copyOf: i.copyOf } : {}, i.language && !pinned ? { language: i.language } : {}, pinned ? { pin: i.pin } : {})));
+      if (pinned) continue;
       if (i.config !== null) out.push(rec(Keys.conf(b, ik), 'conf', i.config));
       if (i.data !== null && p.kind === 'full') out.push(rec(Keys.data(b, ik), 'data', i.data));
     }
@@ -6295,7 +7127,7 @@
         if (mode === 'replace') {
           for (const kind of ['inst', 'data', 'conf'].concat(clearPhoto ? ['media'] : [])) s.delete(IDBKeyRange.bound(`${kind}:${b}:`, `${kind}:${b}:￿`));
         }
-        for (const r of out) s.put(r);
+        for (const r of out) { if (r.del) s.delete(r.del); else s.put(r); }
       });
       // (Only once it is stored: a failed import changed nothing, and other tabs must keep what they hold.)
       Sync.announce([], { op: 'reload', replaced: mode === 'replace' && !opts.fresh });   // (fresh: a new page, nothing of the others' to forget)
@@ -6303,8 +7135,22 @@
       await rebuildAll();
     }
     BoardHistory.changed([Keys.board(b)]);
-    Link.changed(out.map(r => r.key).concat(Keys.board(b)));   // (written around Writer: Board Sync is told)
+    Link.changed(out.map(r => r.key || r.del).concat(Keys.board(b)));   // (written around Writer: Board Sync is told)
+    if (pinAdded.length || pinReplaced.length) { Pins.settle(); Pins.changed(); }
     return undoId;
+  }
+  // An import's or going back's Undo, for the pins: the ones it added go, and the ones it took over are as they were.
+  function undoPins(added, replaced) {
+    for (const wid of added || []) { const pin = Pins.byWid(wid); if (pin) Pins.takePin(pin); }
+    for (const r of replaced || []) {
+      const e = { inst: r.inst }; if (r.data !== null) e.data = r.data; if (r.conf !== null) e.conf = r.conf;
+      S.pins.set(r.ik, e);
+      Writer.put(Keys.pin(r.ik), 'pin', r.inst);
+      if (r.data !== null) Writer.put(Keys.pdata(r.ik), 'pdata', r.data); else Writer.del(Keys.pdata(r.ik));
+      if (r.conf !== null) Writer.put(Keys.pconf(r.ik), 'pconf', r.conf); else Writer.del(Keys.pconf(r.ik));
+      Pins.reload(r.inst.wid);
+    }
+    if ((added || []).length || (replaced || []).length) Pins.changed();
   }
 
   // =====================================================================
@@ -6395,7 +7241,7 @@
   // "The smartboard" at the start of a sentence.
   const cap = s => String(s || '').replace(/^./, c => c.toUpperCase());
   // The pictures a .21board file names in Photos (Merge.refsIn): in its windows' content and their pending versions.
-  const picsOfFile = obj => [obj].concat(Array.isArray(obj.pages) ? obj.pages : []).flatMap(e => (e && Array.isArray(e.instances) ? e.instances : []))
+  const picsOfFile = obj => [obj].concat(Array.isArray(obj.pages) ? obj.pages : [], obj && obj.pinned ? [obj.pinned] : []).flatMap(e => (e && Array.isArray(e.instances) ? e.instances : []))
     .flatMap(i => [i && i.data].concat(i && i.pending && Array.isArray(i.pending.data) ? i.pending.data.map(q => q && q.val) : [])).flatMap(v => Merge.refsIn(v) || []);
   // A picture's size in pixels from its header ({w, h}, or null if it isn't found), so a huge one is turned away before
   // it is decoded. (A copy of the Picture widget's sizeOf, as movesOf is of its moves and Merge.sniff of its kindOf:
@@ -6904,7 +7750,7 @@
         const gone = L.goneThere || [], them = andList(gone.map(n => `“${n}”`)), one = gone.length === 1;
         d.lines.push(board + (!L.switched ? '' : !gone.length ? ` This device’s other pages are still in ${where}. They’re also in Board history › Deleted pages for 30 days.`
           : L.keptThere ? ` This device’s other pages are still in ${where}. ${them} ${one ? 'was' : 'were'} deleted there. All of them are in Board history › Deleted pages for 30 days.`
-          : ` This device’s ${one ? 'page' : 'pages'} ${them} ${one ? 'was' : 'were'} deleted in ${where}. ${one ? 'It’s' : 'They’re'} in Board history › Deleted pages for 30 days.`));
+          : ` This device’s ${one ? 'page' : 'pages'} ${them} ${one ? 'was' : 'were'} deleted in ${where}. ${one ? 'It’s' : 'They’re'} in Board history › Deleted pages for 30 days.`) + (L.pins ? ' Your pins came along.' : ''));
       }
       if (bare) { toast('Board Sync is on.'); return d.kind; }
       // This device's name, as the others say it ("Updated from the laptop."): 21Board's guess (see guess) or the name
@@ -7041,7 +7887,7 @@
         const s = obj && obj.format === '21board' && obj.sync && typeof obj.sync === 'object' ? obj.sync : null;
         if (!s) { if (devish) return fail(file); this.files.set(name, { name, size: file.size, lastModified: file.lastModified, other: true }); return; }
         const meta = { name, size: file.size, lastModified: file.lastModified, readAt: now, dev: String(s.dev || ''), devName: String(s.name || '').slice(0, 60) };
-        const dec = (() => { try { return Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk }); } catch (e) { console.warn('21Board: a device file couldn’t be read', e); return null; } })();
+        const dec = (() => { try { return Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk, noPin }); } catch (e) { console.warn('21Board: a device file couldn’t be read', e); return null; } })();
         if (dec && dec.newer) { this.files.set(name, Object.assign(meta, { newer: true })); changed = true; return; }
         let sum = '';
         try { sum = await this.digest(new TextEncoder().encode(Merge.sumText(obj))); } catch (e) { /* no checksum: not merged */ }
@@ -7124,7 +7970,7 @@
     // and the file is written at once. opts.name: this device was renamed (its file is renamed at the next write).
     changed(keys, opts = {}) {
       if (!this.dir || !this.sync) return;
-      if (!opts.name && !keys.some(k => /^(board|inst|data|conf|media|settings)$/.test(Keys.parse(k).kind))) return;
+      if (!opts.name && !keys.some(k => /^(board|inst|data|conf|media|settings|pin|pdata|pconf)$/.test(Keys.parse(k).kind))) return;   // (never Recently unpinned: this device's alone)
       if (opts.now) { this.urgent = true; this.want('full', 0); return; }
       const now = Date.now(), was = this.syncing();
       if (!this.firstChange) this.firstChange = now;
@@ -7186,8 +8032,8 @@
     // when their revision changed since they were last read (all of them in the first round of a session): they are big.
     async readLocal(all) {
       let recs, skipped = [];
-      try { recs = await Store.getRange(['board:', 'inst:', 'data:', 'conf:', 'settings', 'link:']); }
-      catch (err) { ({ recs, skipped } = await Store.readAll()); recs = recs.filter(r => !/^(media|devfile):/.test(r.key)); skipped = skipped.filter(k => !k.startsWith('media:')); }
+      try { recs = await Store.getRange(['board:', 'inst:', 'data:', 'conf:', 'pin:', 'pdata:', 'pconf:', 'settings', 'link:']); }   // (never unpinned:)
+      catch (err) { ({ recs, skipped } = await Store.readAll()); recs = recs.filter(r => !/^(media|devfile|unpinned):/.test(r.key)); skipped = skipped.filter(k => !/^(media|unpinned):/.test(k)); }
       const keys = [];
       for (const [key, rev] of Known) if (key.startsWith('media:') && (all || (this.media.get(key) || {}).rev !== rev)) keys.push(key);
       for (const key of Array.from(this.media.keys())) if (!Known.has(key)) this.media.delete(key);
@@ -7196,7 +8042,7 @@
         catch (err) { skipped.push(key); this.media.delete(key); }   // (a photo record that can't be read: left out of the file, see Merge.read)
       }
       recs = recs.concat(Array.from(this.media.values()));
-      const by = new Map(recs.map(r => [r.key, r])), mines = recs.filter(r => r.key.startsWith('link:mine-') && r.value && r.value.uid).map(r => r.value);
+      const by = new Map(recs.map(r => [r.key, r])), mines = recs.filter(r => (r.key.startsWith('link:mine-') || r.key === Merge.mineKey(Merge.PIN_UID)) && r.value && r.value.uid).map(r => r.value);
       const sr = by.get(Keys.settings), sync = (by.get(Keys.link('sync')) || {}).value || null;
       return { recs: recs.filter(r => !r.key.startsWith('link:')), by, skipped, settings: Object.assign({}, DEFAULT_SETTINGS, (sr && sr.value) || {}), sync, ledger: Merge.ledger(sync, mines) };
     },
@@ -7245,8 +8091,8 @@
       this.fresh = false;
       // Stamp: what changed here since the last round (not in take: this device's pages aren't the board's).
       const local = this.local(r, now, !!opts.left), dropHere = new Set(mode === 'take' ? [] : sync.dropHere || []);
-      let st = { ledger, ctr: sync.ctr || 0, fixes: [], partsChanged: false };
-      if (mode !== 'take') st = Merge.stamp(ledger, local, { dev: me, ctr: sync.ctr || 0, maxSeen: sync.maxSeen || 0, first: !!sync.first, now, dropHere, mode });
+      // (a take: only the pins' page, so every pin here joins the new board, even one it unpinned)
+      const st = Merge.stamp(ledger, local, { dev: me, ctr: sync.ctr || 0, maxSeen: sync.maxSeen || 0, first: !!sync.first, now, dropHere, mode, only: mode === 'take' ? Merge.PIN_UID : undefined });
       const fixes = { writes: (st.fixes || []).map(f => Object.assign({ type: Keys.parse(f.key).kind }, f)), ifRev: this.ifRevOf(r, st.fixes || []), settings: st.settings ? stored => Merge.patchSettings(stored, st.settings) : null };
       // (the style parts' versions are in link:sync: the stamp's, see Merge.stamp)
       sync = Object.assign({}, sync, { ctr: st.ctr }, (st.ledger.sync || {}).style ? { style: st.ledger.sync.style } : {}, st.partsChanged ? { localAt: now } : {});
@@ -7289,8 +8135,27 @@
         photos, pics, histFailed, dropHere });
       let plan = planOf();
       // Board history keeps a version of each page first, where it must (BoardHistory.beforeMerge).
-      const pages = {};
-      for (const [uid, p] of Object.entries(plan.summary.pages)) if ((p.changed || p.deleted) && !p.added && !p.placeholder) pages[uid] = p;
+      const pages = {}, PU = Merge.PIN_UID;
+      for (const [uid, p] of Object.entries(plan.summary.pages)) if ((p.changed || p.deleted) && !p.added && !p.placeholder && uid !== PU && !p.onlyPinsClosed) pages[uid] = p;
+      // A pin the merge changes: every page here with a window of it gets its version first, with the pin change's risk
+      // (the pins' page itself is never one). A risky change to a pin no window here shows: a version of the page shown
+      // with that pin in it.
+      const ps = plan.summary.pages[PU], pinPages = {};
+      if (ps && ps.wids && ps.wids.length) {
+        const uidOf = new Map();
+        for (const rec of r.recs) { const k = Keys.parse(rec.key); if (k.kind === 'board' && rec.value) uidOf.set(k.board, rec.value.uid); }
+        const shownW = new Set();
+        for (const rec of r.recs) {
+          const k = Keys.parse(rec.key), pin = rec.value && rec.value.pin;
+          if (k.kind !== 'inst' || !pin || !ps.wids.includes(pin) || !uidOf.get(k.board)) continue;
+          shownW.add(pin);
+          const u = uidOf.get(k.board), p = pages[u] || pinPages[u] || (pinPages[u] = { b: k.board, name: (Pages.info.get(k.board) || {}).name || '', changed: true, risky: false, pins: [] });
+          p.risky = p.risky || ps.risky;
+          (p.pins || (p.pins = [])).push(pin);
+        }
+        if (ps.risky) { const lone = ps.wids.filter(w => !shownW.has(w)); if (lone.length) { const u = S.board.uid, p = pages[u] || pinPages[u] || (pinPages[u] = { b: S.boardId, name: S.board.name, changed: true, risky: true, pins: [] }); p.risky = true; (p.pins || (p.pins = [])).push(...lone); } }
+        for (const [u, p] of Object.entries(pinPages)) if (!pages[u]) pages[u] = p;
+      }
       const hist = {};
       if (Object.keys(pages).length) {
         const names = andList(plan.summary.from.map(d => this.names()[d] || 'another device')) || 'another device';   // (never "Before changes from ")
@@ -7308,8 +8173,15 @@
         try { res = await within(BoardHistory.beforeMerge(pages, label, histOf), HIST.mergeTimeout + 2000) || {}; }
         catch (e) { res = Object.fromEntries(Object.keys(pages).map(u => [u, 'failed'])); }
         for (const [uid, x] of Object.entries(res)) { if (x === 'failed') histFailed.add(uid); hist[uid] = x; }
+        // (a page with a pin's change whose version failed: the pins' risky changes wait too)
+        const pinFail = Object.entries(pages).filter(([u, p]) => p.pins && p.pins.length && histFailed.has(u)).flatMap(([, p]) => p.pins);
         this.histWait.clear();
         for (const uid of histFailed) this.histWait.set(uid, { name: (Array.from(Pages.info.values()).find(i => i.uid === uid) || pages[uid]).name, from: names });   // (the page as it is called here)
+        if (pinFail.length && ps && ps.risky) {
+          histFailed.add(PU);
+          const nm = Array.from(new Set(pinFail)).map(w => { const p = Pins.byWid(w); return p ? p.inst.name : ''; }).filter(Boolean);
+          this.histWait.set(PU, { name: nm[0] || '', pins: nm.length, from: names });
+        }
         if (histFailed.size) plan = planOf();
       }
       // Board history may have taken seconds: someone may be using the board now.
@@ -7336,6 +8208,7 @@
       next.sync = sync;
       const seed = {};
       for (const w of plan.writes) seed[w.key] = r.by.get(w.key) || null;   // (the Undo's: the records as they were)
+      plan.unpinned = this.unpinnedOf(r, plan, T);
       const done = await this.commit(gen, r, plan, next, sync, true, T);
       if (done === 'again' || !done) return done;
       // (held back this round: a window being typed in, a photo not here yet, Board history full, a copy waiting for its
@@ -7345,8 +8218,9 @@
       if (this.waits.afterCommit === 'stop') return;   // (tests: as if 21Board closed here)
       // Show it: this tab, the other tabs, the pages deleted or brought back, the message.
       const keys = done.written.map(x => x.key);
+      for (const x of plan.unpinned || []) { S.unpinned.set(x.key, x.value); Known.set(x.key, x.rev); keys.push(x.key); }
       if (keys.length) {
-        applyMerged(keys, done.written.map(x => (x.deleted ? null : x)));
+        applyMerged(keys.filter(k => !k.startsWith('unpinned:')), done.written.map(x => (x.deleted ? null : x)));
         Sync.announce(keys);
         const gone = Object.values(plan.summary.pages).filter(p => p.deleted);
         if (gone.length) Pages.goneByMerge(gone.map(p => p.b), Object.fromEntries(gone.filter(p => !p.here).map(p => [p.b, p.at])));
@@ -7358,7 +8232,9 @@
           // tab shows that, not the merge's, and the next round takes it to the other devices. It isn't said.)
           const was = (r.by.get(Keys.settings) || {}).value || {};
           const style = (plan.summary.style || []).map(x => Object.fromEntries(Object.entries(x).filter(([k]) => k === 'by' || S.settings[k + 'At'] === was[k + 'At']))).filter(x => Merge.STYLE_PARTS.some(k => k in x));
-          try { MergeUI.shown(Object.assign({}, plan.summary, { style }), { at: now, from: plan.summary.from, ops: done.written.filter(x => Keys.parse(x.key).board === S.boardId).map(x => ({ key: x.key, rev: x.rev || 0, prev: seed[x.key] })), swaps: plan.undo.swaps, skip: plan.undo.skip }); }
+          // (and the records of pins a window here shows: a pin it changed has a window here, so the Undo puts it back too)
+          const pinHere = k => /^(pin|pdata|pconf)$/.test(k.kind) && Pins.wins(((S.pins.get(k.ikey) || {}).inst || ((seed[`pin:${k.ikey}`] || {}).value) || {}).wid).length > 0;
+          try { MergeUI.shown(Object.assign({}, plan.summary, { style }), { at: now, from: plan.summary.from, ops: done.written.filter(x => { const k = Keys.parse(x.key); return k.board === S.boardId || pinHere(k); }).map(x => ({ key: x.key, rev: x.rev || 0, prev: seed[x.key] })), swaps: plan.undo.swaps, skip: plan.undo.skip }); }
           catch (err) { console.warn('21Board: the merge message couldn’t be shown', err); }
         }
       }
@@ -7415,21 +8291,22 @@
       if (!all.length) return fresh('seed', { folder: randomId(12) });
       // (Has this device only the untouched placeholder? Stamped with an empty ledger, nothing is in it.)
       const trial = Merge.stamp(Merge.ledger(null, []), this.local(r, now), { dev: me, ctr: 0, maxSeen: 0, first: true, now });
-      const placeholder = !Object.values(trial.ledger.mine).some(p => !p.gone);
+      const placeholder = !Object.entries(trial.ledger.mine).some(([u, p]) => u !== Merge.PIN_UID && !p.gone);   // (pins alone: still a take, and they join the folder's board)
       if (!has || sync.lost) return placeholder ? fresh('take') : fresh('join');
       // (pages shown here that the folder left has as deleted, such as one brought back by its Undo after Unlink: they
       // aren't "still in" that folder, and the last step says so)
-      const shown = Array.from(this.local(r, now).pages.values()).filter(P => !P.gone && !P.held && !P.placeholder);
+      const shown = Array.from(this.local(r, now).pages.values()).filter(P => !P.gone && !P.held && !P.placeholder && !P.pins);
       const goneThere = shown.filter(P => (r.ledger.mine[P.uid] || {}).gone).map(P => P.parts.name.val || 'Page');
       return fresh('take', Object.assign({ other: sync.folderName || null, switched: true }, goneThere.length ? { goneThere, keptThere: shown.length - goneThere.length } : {}));
     },
     // What the set-up's last step says the first round did (see welcome).
     linkedSay(mode, sync, stamped) {
       const others = Object.values(this.good()).filter(f => f.dev !== this.dev()).sort((a, b) => b.at - a.at), top = others[0];
-      const mine = Object.keys(stamped.mine || {}).filter(uid => !stamped.mine[uid].gone);
+      const mine = Object.keys(stamped.mine || {}).filter(uid => !stamped.mine[uid].gone && uid !== Merge.PIN_UID);
+      const PM = (stamped.mine || {})[Merge.PIN_UID], pins = mode === 'take' && PM ? Object.keys(PM.w || {}).length : 0;   // (the pins a take brought)
       const theirs = new Set(others.flatMap(f => (f.uids || []).concat(f.peer ? Array.from(f.peer.gone.pages.keys()) : [])));   // (and pages the folder deleted)
       return { mode, from: top ? top.devName || 'another device' : '', pages: top ? top.pages : 0, empty: !mine.length,
-        added: mode === 'join' ? mine.filter(uid => !theirs.has(uid)).length : 0, other: sync.other || null, switched: !!sync.switched, goneThere: sync.goneThere || [], keptThere: sync.keptThere || 0 };
+        added: mode === 'join' ? mine.filter(uid => !theirs.has(uid)).length : 0, other: sync.other || null, switched: !!sync.switched, goneThere: sync.goneThere || [], keptThere: sync.keptThere || 0, pins };
     },
     // Notes what this look found of each device (for the status and the idle test): its name, when it last
     // changed (this device's clock), whether it left, whether its file is missing.
@@ -7492,7 +8369,7 @@
       for (const rec of r.recs) { const k = Keys.parse(rec.key); if (k.kind === 'board' && rec.value) { uidOf.set(k.board, rec.value.uid); if (!gone.has(k.board)) live.add(rec.value.uid); } }
       // (not a uid a page that is here has too: Import › Replace all pages, whose old pages wait for their Undo)
       for (const b of this.undoPages(r.settings, now)) if (uidOf.get(b) && !live.has(uidOf.get(b))) pages.add(uidOf.get(b));
-      for (const key of this.busyWins(r, now).keys()) { const k = Keys.parse(key); wins.add(`${k.board}:${k.ikey}`); }
+      for (const key of this.busyWins(r, now).keys()) { const k = Keys.parse(key); wins.add(`${/^(pin|pdata|pconf)$/.test(k.kind) ? Merge.PIN_B : k.board}:${k.ikey}`); }
       return { pages, wins, gate: false, photos: null };
     },
     busyWins(r, now) {
@@ -7509,14 +8386,48 @@
         if (saved < this.waits.busy || (w && document.activeElement === w.iframe && saved < this.waits.focus) || typed || keys.some(pending)) {
           const wid = rec.value.wid || `${k.widgetId}@${num(rec.value.createdAt, 0)}`;
           out.set(rec.key, uidOf.get(k.board) + ' ' + wid);
+          // (a pin with a busy window is held too)
+          const pin = rec.value.pin && Pins.byWid(rec.value.pin);
+          if (pin) out.set(Keys.pin(pin.ik), Merge.PIN_UID + ' ' + pin.inst.wid);
         }
+      }
+      // (and a pin whose content another tab wrote just now, or this tab's still waiting to be saved)
+      for (const rec of r.recs) {
+        const k = Keys.parse(rec.key);
+        if (k.kind !== 'pin' || !rec.value) continue;
+        const typed = ['pdata', 'pconf'].some(x => { const y = r.by.get(Keys[x](k.ikey)), age = y ? now - (y.updatedAt || 0) : -1; return y && !y.m && age >= 0 && age < this.waits.busy; });
+        if (typed || ['pin', 'pdata', 'pconf'].some(x => pending(Keys[x](k.ikey)))) out.set(rec.key, Merge.PIN_UID + ' ' + rec.value.wid);
       }
       return out;
     },
     // A window the merge writes became busy while Board history saved: the merge waits for the next round.
     busyChanged(r, plan) {
-      const busy = new Set(Array.from(this.busyWins(r, Date.now()).keys(), k => Keys.parse(k)).map(k => k.board + ':' + k.ikey));
-      return plan.writes.some(w => { const k = Keys.parse(w.key); return /^(inst|data|conf)$/.test(k.kind) && busy.has(k.board + ':' + k.ikey); });
+      const at = k => (/^(pin|pdata|pconf)$/.test(k.kind) ? Merge.PIN_B : k.board) + ':' + k.ikey;
+      const busy = new Set(Array.from(this.busyWins(r, Date.now()).keys(), k => at(Keys.parse(k))));
+      return plan.writes.some(w => { const k = Keys.parse(w.key); return /^(inst|data|conf|pin|pdata|pconf)$/.test(k.kind) && busy.has(at(k)); });
+    },
+    // Recently unpinned (§3.6): an entry for each pin the merge removes here, unless the same merge leaves the pin's content
+    // in a window here (it writes a window that had the pin and has none now: Unpin from a window elsewhere; or adds one
+    // whose pin has a version, null, holding the pin's content: the same, of a window this device never saw).
+    unpinnedOf(r, plan, T) {
+      const out = [], H = v => hash53(JSON.stringify(v === undefined ? null : v)), NULL = H(null), mines = (plan.next && plan.next.mine) || {};
+      for (const w of plan.writes) {
+        const k = Keys.parse(w.key), rec = r.by.get(w.key), pin = rec && rec.value;
+        if (k.kind !== 'pin' || !w.del || !pin || !pin.wid) continue;
+        const d = (r.by.get(Keys.pdata(k.ikey)) || {}).value, c = (r.by.get(Keys.pconf(k.ikey)) || {}).value, dh = H(d === undefined ? null : d);
+        const kept = plan.writes.some(x => {
+          const xk = Keys.parse(x.key);
+          if (xk.kind !== 'inst' || x.del || !x.value) return false;
+          const was = r.by.get(x.key);
+          if (was) return !!was.value && was.value.pin === pin.wid && !x.value.pin;
+          const bd = plan.writes.find(y => y.key === Keys.board(xk.board)) || r.by.get(Keys.board(xk.board)), M = bd && bd.value && mines[bd.value.uid], E = M && M.w && M.w[x.value.wid];
+          return !!E && !!E.p.pin && !!E.p.pin.v && E.p.pin.h === NULL && !!E.p.data && E.p.data.h === dh;
+        });
+        if (kept) continue;
+        const value = Pins.keep({ inst: Pins.norm(pin, k), data: d === undefined ? null : d, conf: c === undefined ? null : c }, T);
+        out.push({ key: Keys.unpinned(pin.wid, T), type: 'unpinned', rev: T, updatedAt: T, by: TAB_ID, value });
+      }
+      return out;
     },
     // New page ids and the lowest free window number of a widget on a page, for the plan.
     freeIds(r, hmax = 0) {
@@ -7562,6 +8473,10 @@
         if (out[file]) continue;
         const k = 'pic ' + file, LP = local.pages.get(uid), w = this.awaiting(k, uid, { file, pic: true });
         live.add(k);
+        if (uid === Merge.PIN_UID) {   // (a pin's picture: named by the pin's name, here or in the folder)
+          const p = Pins.byWid(wid), SW = (state.pages.get(uid) || { wins: new Map() }).wins.get(wid), J = SW && SW.parts.name;
+          w.pin = true; w.page = p ? p.inst.name : J && typeof J.main.val === 'string' ? J.main.val : w.page || '';
+        }
         w.page = w.page || name || '';
         w.here = !!(LP && LP.wins.has(wid));   // (its window is on this device: it keeps what it shows)
       }
@@ -7637,8 +8552,9 @@
                 s.put(rec); out.push(rec);
               }
             }
-            for (const L of puts) s.put({ key: 'link:mine-' + L.uid, type: 'link', rev: T, updatedAt: T, by: TAB_ID, value: L });
-            for (const uid of dels) s.delete('link:mine-' + uid);
+            for (const L of puts) s.put({ key: Merge.mineKey(L.uid), type: 'link', rev: T, updatedAt: T, by: TAB_ID, value: L });
+            for (const uid of dels) s.delete(Merge.mineKey(uid));
+            for (const x of plan.unpinned || []) s.put(x);   // (Recently unpinned: pins a merge removed here)
             const sv = this.keepable(Object.assign({}, sync, { v: 1, dev: this.dev() }));
             const rec = { key: skey, type: 'link', rev: Math.max((((cur[skey] || {}).rev) || 0) + 1, T), updatedAt: T, by: TAB_ID, value: sv };
             s.put(rec);
@@ -7724,7 +8640,7 @@
         await this.noteSync(s => Object.assign(s, { file: name, sum: obj.sync.sum, partsH, wroteAt: Date.now(), left: opts.left || null, refs, pics }), gen);
         await this.noteGone(ledger, seq, gen);
         // (So that the next look doesn't read it back as news.)
-        const dec = Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk });
+        const dec = Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk, noPin });
         this.files.set(name, Object.assign({ name, readAt: Date.now(), dev: me, devName: this.device().label, seq, at: obj.sync.at, folder: sync.folder, left: opts.left || null, write,
           merged: obj.sync.merged, peer: (dec && dec.peer) || null, refs: [], pages: 0 }, stamp || { size: -1, lastModified: -1 }));
         this.unstuck();
@@ -7777,7 +8693,7 @@
       if (!uids.length) return;
       await Store.tx('readwrite', s => {
         for (const uid of uids) {
-          const key = 'link:mine-' + uid, g = s.get(key), M0 = ledger.mine[uid];
+          const key = Merge.mineKey(uid), g = s.get(key), M0 = ledger.mine[uid];
           g.onsuccess = () => {
             const rec = g.result, M = rec && rec.value;
             if (gen !== this.gen || !M) return;
@@ -7824,11 +8740,11 @@
     // A Board history copy for the folder names its windows' pictures in Photos, as this device's file does (each put
     // there first; throws as a write does). Returns how many it names.
     async namePics(exp) {
-      const want = new Set();
-      for (const i of exp.instances || []) Merge.slim(i.data, s => (this.picKind(s) ? (want.add(s), '-') : ''));
+      const want = new Set(), all = (exp.instances || []).concat((exp.pinned && exp.pinned.instances) || []);   // (the pins' entries too)
+      for (const i of all) Merge.slim(i.data, s => (this.picKind(s) ? (want.add(s), '-') : ''));
       if (!want.size) return 0;
       const names = await this.putPics(want, false);
-      for (const i of exp.instances || []) { const sl = Merge.slim(i.data, s => names.get(s) || ''); if (sl) i.data = sl.val; }
+      for (const i of all) { const sl = Merge.slim(i.data, s => names.get(s) || ''); if (sl) i.data = sl.val; }
       return names.size;
     },
     // After a write: the file this device used before (it was renamed) goes, and so do Drive's copies of this
@@ -7928,7 +8844,7 @@
     async picsIn(p) {
       let lost = 0;
       for (const x of [p].concat(p.pages || []).filter((y, k, a) => a.indexOf(y) === k)) {
-        for (const i of x.instances || []) {
+        for (const i of (x.instances || []).concat(x.pinned || [])) {   // (and the file's pins, as each page sees them)
           if (!i.data || typeof i.data !== 'object' || Array.isArray(i.data)) continue;
           for (const [k, v] of Object.entries(i.data)) {
             if (!v || typeof v !== 'object' || Array.isArray(v) || !('b21photo' in v)) continue;
@@ -8108,14 +9024,15 @@
       const pics = new Map();   // (windows' pictures: by page, how many are still arriving, can't be used, and of those for a window not here yet)
       for (const [file, w] of this.waiting) {
         if (now - w.since < this.waits.arrive) continue;
-        if (w.pic) { const c = pics.get(w.page) || { late: 0, bad: 0, away: 0 }, bad = this.badPhotos.has(w.file); c[bad ? 'bad' : 'late']++; if (bad && !w.here) c.away++; pics.set(w.page, c); continue; }
+        if (w.pic) { const pk = (w.pin ? 'in\n' : 'on\n') + w.page, c = pics.get(pk) || { late: 0, bad: 0, away: 0 }, bad = this.badPhotos.has(w.file); c[bad ? 'bad' : 'late']++; if (bad && !w.here) c.away++; pics.set(pk, c); continue; }
         out.push(this.badPhotos.has(file) ? `The background photo of “${w.page}” in your folder can’t be used. This device keeps its own.` : `The background photo of “${w.page}” is still arriving.`);
       }
-      for (const [page, c] of pics) {
-        if (c.late) out.push(c.late === 1 ? `A picture on “${page}” is still arriving.` : `${c.late} pictures on “${page}” are still arriving.`);
-        if (c.bad) out.push((c.bad === 1 ? `A picture on “${page}” can’t be used.` : `${c.bad} pictures on “${page}” can’t be used.`) + (c.away ? '' : c.bad === 1 ? ' Its window keeps what it shows.' : ' Their windows keep what they show.'));
+      for (const [pk, c] of pics) {
+        const [on, page] = pk.split('\n');   // (a picture on a page, or in a pin)
+        if (c.late) out.push(c.late === 1 ? `A picture ${on} “${page}” is still arriving.` : `${c.late} pictures ${on} “${page}” are still arriving.`);
+        if (c.bad) out.push((c.bad === 1 ? `A picture ${on} “${page}” can’t be used.` : `${c.bad} pictures ${on} “${page}” can’t be used.`) + (c.away ? '' : c.bad === 1 ? ' Its window keeps what it shows.' : ' Their windows keep what they show.'));
       }
-      for (const [, h] of this.histWait) out.push(`Changes to “${h.name}” from ${h.from} wait until Board history can save a version on this device. It may be full.`);
+      for (const [, h] of this.histWait) out.push(`Changes to ${h.pins > 1 ? `${h.pins} pins` : `“${h.name}”`} from ${h.from} wait until Board history can save a version on this device. It may be full.`);
       if (this.big) out.push(`At ${fmtBytes(this.big)}, your board file may be slow to reach your other devices.`);
       if (this.checkedAt && !this.problem() && this.running && now - this.lookingSince > 15e3 && now - this.checkedAt > LINK_STALE_MS) out.push(`Folder last checked ${when(this.checkedAt)}.`);
       return out.join(' ');
@@ -8517,7 +9434,10 @@
     return `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${time}`;
   }
   // Toast options with an Undo that goes back to a Board history version.
-  function undoAction(id, what) { return id ? { action: 'Undo', timeout: 20000, onAction: () => BoardHistory.restore(id, { undo: true, what }) } : {}; }
+  // (pins: { added, replaced } by an import or going back, §4.19: its Undo takes the added ones away and puts back the others)
+  function undoAction(id, what, pins) {
+    return id ? { action: 'Undo', timeout: 20000, onAction: async () => { const ok = await BoardHistory.restore(id, { undo: true, what }); if (ok !== false && pins) undoPins(pins.added, pins.replaced); return ok; } } : {};
+  }
   // Readers for each window's line in Board history. strOf gives a string, trimmed, or ''. listOf gives an array,
   // or [].
   const strOf = s => typeof s === 'string' ? s.trim() : '';
@@ -8684,7 +9604,7 @@
     PIC_MIN: 32768,
     pack(exp) {
       const pics = new Map();
-      const instances = exp.instances.map(i => {
+      const one = i => {
         const d = i.data;
         if (!d || typeof d !== 'object' || Array.isArray(d)) return i;
         let out = null;
@@ -8696,24 +9616,35 @@
           out[k] = { b21pic: key };
         }
         return out ? Object.assign({}, i, { data: out }) : i;
-      });
-      return { exp: Object.assign({}, exp, { instances }), pics };
+      };
+      const instances = exp.instances.map(one);
+      // (and the pins' entries: their content too)
+      const pinned = exp.pinned && Array.isArray(exp.pinned.instances) ? { instances: exp.pinned.instances.map(one) } : undefined;
+      return { exp: Object.assign({}, exp, { instances }, pinned ? { pinned } : {}), pics };
     },
+    // A version's windows and pins' entries.
+    allIn(exp) { return ((exp && exp.instances) || []).concat((exp && exp.pinned && Array.isArray(exp.pinned.instances) && exp.pinned.instances) || []); },
     picsIn(exp) {
       const keys = new Set();
-      for (const i of (exp && exp.instances) || []) {
+      for (const i of this.allIn(exp)) {
         if (i.data && typeof i.data === 'object') for (const v of Object.values(i.data)) if (v && typeof v === 'object' && typeof v.b21pic === 'string') keys.add(v.b21pic);
       }
       return Array.from(keys);
     },
     unpack(exp, got) {   // (a picture that is gone: null, which the widget reads as none)
-      for (const i of exp.instances || []) {
+      for (const i of this.allIn(exp)) {
         if (i.data && typeof i.data === 'object') for (const [k, v] of Object.entries(i.data)) if (v && typeof v === 'object' && typeof v.b21pic === 'string') i.data[k] = got.get(v.b21pic) || null;
       }
       return exp;
     },
     async getPhoto(key) { return key ? this.tx(['photo'], 'readonly', (o, set) => { const g = o.photo.get(key); g.onsuccess = () => set(g.result || null); }) : null; },
-    hasWindow(ikey) { return this.metas.some(m => m.wins && m.wins[ikey]); },
+    // Go back… shows while a version has this window (by wid, §4.18), or, for a pinned window, any window of its pin.
+    hasWindow(ikey) {
+      const i = S.insts.get(ikey);
+      if (i && i.pin) return this.metas.some(m => Object.values(m.wins || {}).some(w => w[8] && w[8][0] === i.pin));
+      const me = i ? [i.open ? 1 : 0, i.createdAt || 0, '', '', 0, '', 0, i.wid || ''] : null;
+      return this.metas.some(m => Object.entries(m.wins || {}).some(([k, w]) => (me ? this.same(w, k, me, ikey) : k === ikey)));
+    },
 
     // ---- what a version looks like (kept in its meta, for the list, previews and comparisons)
     thumbOf(exp) {
@@ -8817,49 +9748,71 @@
       for (const g of each || s) { const x = each ? g.segment : g; if (head.length + x.length > 79) break; head += x; }
       return head + '…';
     },
+    // Each window: [open, createdAt, content's hash, config's hash, content's length, excerpt, filled, wid, and for a
+    // pinned window [pin's wid, pin's name]].
     winsOf(exp) {
-      const w = {};
+      const w = {}, names = new Map(((exp.pinned || {}).instances || []).filter(e => e && !e.unpinned).map(e => [e.wid, e.name]));
       for (const i of exp.instances) {
         const d = i.data == null ? '' : JSON.stringify(i.data), c = i.config == null ? '' : JSON.stringify(i.config);
-        w[ikeyOf(i.widgetId, i.instance)] = [i.open ? 1 : 0, i.createdAt || 0, d ? hash53(d) : '', c ? hash53(c) : '', d.length, this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt), i.maximized ? 1 : 0];
+        const row = [i.open ? 1 : 0, i.createdAt || 0, d ? hash53(d) : '', c ? hash53(c) : '', d.length, this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt), i.maximized ? 1 : 0];
+        if (i.wid || i.pin) row.push(i.wid || '');   // (index 7: every window with a wid)
+        if (i.pin) row.push([i.pin, names.get(i.pin) || '']);
+        w[ikeyOf(i.widgetId, i.instance)] = row;
       }
       return w;
     },
+    // Two entries are the same window: by wid where both have one; else (a version from before 2026.11.29-5) by key
+    // and createdAt.
+    same(a, ka, b, kb) { return a[7] && b[7] ? a[7] === b[7] : ka === kb && (a[1] || 0) === (b[1] || 0); },
+    // The key in wins of the window that is the same as entry w (key k), or null.
+    match(wins, k, w) {
+      if (wins[k] && this.same(wins[k], k, w, k)) return k;
+      if (!w[7]) return null;
+      for (const [k2, w2] of Object.entries(wins || {})) if (w2[7] === w[7]) return k2;
+      return null;
+    },
+    // A window's name in Board history: a pinned one by its pin's name then.
+    winName(k, w, quoted) { if (w && w[8] && w[8][1]) return quoted ? `“${w[8][1]}”` : w[8][1]; const [wd, n] = k.split(':'); return instName(wd, +n); },
     photoKeyOf(m) { return m ? `${m.addedAt}-${m.bytes}-${m.w}x${m.h}` : null; },
     // The board's content, without the theme and accent (going back never changes them).
-    sigOf(exp) { return boardSig(Object.assign({}, exp, { theme: null, accent: null })); },
+    // (and the pins a version names, with their content: a version before an action that changes only pins is new)
+    sigOf(exp) { const sg = boardSig(Object.assign({}, exp, { theme: null, accent: null })); return exp.pinned ? sg + ':' + hash53(JSON.stringify(exp.pinned)) : sg; },
     // Version prev already holds everything in cur (each window's content is there, or is gone now).
     holdsAll(prev, cur) {
       const pw = prev.wins || {};
       return Object.keys(cur.wins || {}).every(k => {
-        const c = cur.wins[k], p = pw[k];
+        const c = cur.wins[k], pk = this.match(pw, k, c), p = pk && pw[pk];
         return p ? (c[2] === '' || c[2] === p[2]) && (c[3] === '' || c[3] === p[3]) : (!c[2] && !c[3]);
       }) && (!cur.photo || cur.photo === prev.photo);
     },
     // A big change since the version before: most windows gone, windows deleted, content emptied, the photo gone.
     bigChange(prev, cur) {
-      const pw = prev.wins || {}, cw = cur.wins || {};
+      const pw = prev.wins || {}, cw = cur.wins || {}, to = k => { const k2 = this.match(cw, k, pw[k]); return k2 ? cw[k2] : null; };
       const prevOpen = Object.keys(pw).filter(k => pw[k][0]).length;
-      const gone = Object.keys(pw).filter(k => pw[k][0] && !(cw[k] && cw[k][0])).length;
-      const deleted = Object.keys(pw).filter(k => !cw[k]).length;
-      const emptied = Object.keys(pw).filter(k => cw[k] && pw[k][4] >= HIST.emptyMin && cw[k][4] < pw[k][4] * HIST.emptyRatio).length;
+      const gone = Object.keys(pw).filter(k => pw[k][0] && !(to(k) && to(k)[0])).length;
+      const deleted = Object.keys(pw).filter(k => !to(k) && !pw[k][8]).length;   // (a pinned window removed isn't deleted: its pin keeps it)
+      const emptied = Object.keys(pw).filter(k => to(k) && pw[k][4] >= HIST.emptyMin && to(k)[4] < pw[k][4] * HIST.emptyRatio).length;
       return gone >= 3 || (prevOpen >= 2 && gone >= prevOpen / 2) || deleted >= 2 || emptied >= 1 || (!!prev.photo && prev.photo !== 'gone' && !cur.photo);
     },
     // What changed from version a to version b, in a few words.
     diff(a, b) {
       if (!a || !b) return [];
-      const aw = a.wins || {}, bw = b.wins || {}, items = [];
-      const nm = k => { const [w, n] = k.split(':'); return instName(w, +n); };
+      const aw0 = a.wins || {}, bw = b.wins || {}, items = [];
+      // (a's windows under b's keys, matched by wid: a window whose number moved is the same window)
+      const aw = {}, aKey = {};
+      for (const [k, w] of Object.entries(aw0)) { const k2 = this.match(bw, k, w) || (bw[k] ? `${k}~was` : k); aw[k2] = w; aKey[k2] = k; }
+      const nm = k => this.winName(aKey[k] || k.replace(/~was$/, ''), bw[k] || aw[k], true);
       const keys = Array.from(new Set(Object.keys(aw).concat(Object.keys(bw))));
       const opened = keys.filter(k => bw[k] && bw[k][0] && !(aw[k] && aw[k][0]) && aw[k]);
       const added = keys.filter(k => bw[k] && !aw[k]);
-      const closed = keys.filter(k => aw[k] && aw[k][0] && bw[k] && !bw[k][0]);
-      const deleted = keys.filter(k => aw[k] && !bw[k]);
+      // (a pinned window removed reads closed: its pin keeps it)
+      const closed = keys.filter(k => aw[k] && aw[k][0] && ((bw[k] && !bw[k][0]) || (!bw[k] && aw[k][8])));
+      const deleted = keys.filter(k => aw[k] && !bw[k] && !aw[k][8]);
       const emptied = keys.filter(k => aw[k] && bw[k] && aw[k][4] >= HIST.emptyMin && bw[k][4] < aw[k][4] * HIST.emptyRatio);
       const edited = keys.filter(k => aw[k] && bw[k] && !emptied.includes(k) && (aw[k][2] !== bw[k][2] || aw[k][3] !== bw[k][3]));
       const pos = t => { const o = {}; ((t && t.wins) || []).forEach(r => { o[r[0]] = r.slice(1).join(','); }); return o; };
       const ap = pos(a.thumb), bp = pos(b.thumb);
-      const moved = keys.filter(k => ap[k] && bp[k] && ap[k] !== bp[k]);
+      const moved = keys.filter(k => { const ka = aKey[k] || k; return ap[ka] && bp[k] && ap[ka] !== bp[k]; });
       const say = (list, one, many) => { if (list.length === 1) items.push(one(nm(list[0]))); else if (list.length) items.push(many(list.length)); };
       say(emptied, n => `${n} emptied`, c => `${c} windows emptied`);
       say(deleted, n => `${n} deleted`, c => `${c} windows deleted`);
@@ -8887,14 +9840,26 @@
       // opts.b: a page that isn't shown (Board Sync's versions before a merge), from its stored records (opts.read).
       const b = opts.b || S.boardId, here = b === S.boardId, startedAt = Date.now(), why = opts.why || {};
       let exp;
-      try { exp = here ? await buildExport('full') : pageExport('full', b, opts.read || await readForExport()); } catch (e) { why.failed = true; return null; }
+      // (before an action: a pinned window with content of its own is kept as a regular window with it, §4.18)
+      const ho = { history: kind === 'before' };
+      try { exp = here ? await buildExport('full', b, ho) : pageExport('full', b, opts.read || await readForExport(), ho); } catch (e) { why.failed = true; return null; }
       if (opts.token && opts.token.late) return null;   // gave up waiting (see before()): this would show the board after the action
-      if (opts.patch) { const i = exp.instances.find(x => ikeyOf(x.widgetId, x.instance) === opts.patch.ikey); if (i) i.data = opts.patch.data; }
+      // (the pins the action changes, with their content now; and before Erase, Recently unpinned's entries)
+      if (opts.pins) Pins.addTo(exp, opts.pins);
+      if (opts.unpinned && opts.unpinned.length) {
+        const out = (exp.pinned = exp.pinned || { instances: [] }).instances;
+        for (const x of opts.unpinned) out.push(Object.assign(Pins.fileEntry({ inst: Object.assign({ n: 1 }, x.value), data: x.value.data === undefined ? null : x.value.data, conf: x.value.conf === undefined ? null : x.value.conf }), { unpinned: x.value.at }));
+      }
+      if (opts.patch && opts.patch.pin) {   // (an emptied pin: its old content in every window of it, and in its entry)
+        for (const i of exp.instances) if (i.pin === opts.patch.pin) i.data = opts.patch.data;
+        const e = exp.pinned && exp.pinned.instances.find(x => x.wid === opts.patch.pin && !x.unpinned);
+        if (e && 'data' in e) e.data = opts.patch.data;
+      } else if (opts.patch) { const i = exp.instances.find(x => ikeyOf(x.widgetId, x.instance) === opts.patch.ikey); if (i) i.data = opts.patch.data; }
       // (sigs: also as an older 21Board stored the board, see boardSigs. Reading the old Paper as the new
       // one isn't a change worth a version.)
       const sig = this.sigOf(exp), sigs = boardSigs(exp, e => this.sigOf(e));
       const photoM = exp.media && exp.media.background;
-      if (!exp.instances.length && !photoM && kind !== 'manual') return null;
+      if (!exp.instances.length && !photoM && !(exp.pinned && exp.pinned.instances.length) && kind !== 'manual') return null;
       if (here) for (const i of exp.instances) { const inst = S.insts.get(ikeyOf(i.widgetId, i.instance)); if (inst && inst.createdAt) i.createdAt = inst.createdAt; }
       const photoKey = this.photoKeyOf(photoM);
       if (exp.media) exp.media = photoM ? { ref: photoKey, look: exp.media.look } : undefined;
@@ -8966,12 +9931,31 @@
     },
     // A version from just before a risky action. Never holds the action up for long (opts.timeout).
     // (Saved even with board history Off: Off stops only the automatic versions.)
+    // opts.pins: the pins the action changes (wids, or 'all'), kept with their content now. opts.pages: other pages
+    // (board ids) to keep too, each a version of its own with the same label and pins, from one read; opts.pagesOnly:
+    // not the page shown. The pages whose version failed go in opts.failed. opts.unpinned: Recently unpinned's entries
+    // (Erase everything). Returns the page shown's version's id.
     async before(reason, label, opts = {}) {
       if (!this.enabled()) return null;
-      const token = { late: false };
-      const run = (async () => { await Writer.settled(1000); return this.capture('before', { reason, label, patch: opts.patch, target: opts.target, token }); })().catch(() => null);
+      const token = { late: false }, pages = (opts.pages || []).filter(b => b !== S.boardId), done = new Set();
+      const run = (async () => {
+        await Writer.settled(1000);
+        const id = opts.pagesOnly ? null : await this.capture('before', { reason, label, patch: opts.patch, target: opts.target, token, pins: opts.pins, unpinned: opts.unpinned });
+        if (pages.length) {
+          const read = await readForExport();
+          for (const b of pages) {
+            if (token.late) break;
+            const why = {};
+            await this.capture('before', { b, read, reason, label, pins: opts.pins, token, why }).catch(() => { why.failed = true; });
+            if (why.failed && opts.failed) opts.failed.push(b);
+            done.add(b);
+          }
+        }
+        return id;
+      })().catch(() => null);
+      const late = () => { if (opts.failed) for (const b of pages) if (!done.has(b) && !opts.failed.includes(b)) opts.failed.push(b); };
       if (opts.wait === false) return run;
-      return Promise.race([run, sleep(opts.timeout || HIST.beforeTimeout).then(() => { token.late = true; return null; })]);
+      return Promise.race([run, sleep(opts.timeout || HIST.beforeTimeout).then(() => { token.late = true; late(); return null; })]);
     },
     // Board Sync (section 13d): a version of each page a merge is about to change, before it does. pages: the merge's
     // summary.pages ({ uid: { b, risky } }); hist: each page's ledger note ({ uid: { at, local } }). A risky merge
@@ -8997,7 +9981,7 @@
         for (const [uid, p] of todo) {
           if (token.late) break;
           const why = {};
-          const id = await this.capture('before', { b: p.b, read, reason: 'merge', label, why, token }).catch(() => { why.failed = true; return null; });
+          const id = await this.capture('before', { b: p.b, read, reason: 'merge', label, why, token, pins: p.pins }).catch(() => { why.failed = true; return null; });
           out[uid] = id ? 'saved' : why.failed ? 'failed' : 'none';
         }
       })();
@@ -9007,21 +9991,25 @@
       return out;
     },
     // A widget's content suddenly emptied (a note cleared): keep it first. Not awaited, so saves stay in order.
-    guardEmptied(ikey, old, v) {
+    // (pinWid: a pin's content, shown in every window of it: the version holds the old content in each, and in its entry)
+    guardEmptied(ikey, old, v, pinWid) {
       if (!this.enabled() || !this.every() || old == null) return;
       const oldLen = JSON.stringify(old).length;
       if (oldLen < HIST.emptyMin || (v != null && JSON.stringify(v).length >= oldLen * HIST.emptyRatio)) return;
-      const h = hash53(JSON.stringify(old)), g = this.guardAt.get(ikey);
+      const gk = pinWid ? 'pin:' + pinWid : ikey, h = hash53(JSON.stringify(old)), g = this.guardAt.get(gk);
       if (g && g.h === h && Date.now() - g.t < HIST.emptyEvery) return;   // that same content was just kept
-      this.guardAt.set(ikey, { t: Date.now(), h });
-      const inst = S.insts.get(ikey);
-      this.before('emptied', `Before ${inst ? instName(inst.widgetId, inst.n) : 'a window'} was emptied`, { wait: false, patch: { ikey, data: clone(old) } });
+      this.guardAt.set(gk, { t: Date.now(), h });
+      const inst = S.insts.get(ikey), pin = pinWid ? Pins.byWid(pinWid) : null;
+      const what = pin ? `“${pin.inst.name}”` : inst ? instName(inst.widgetId, inst.n) : 'a window';
+      this.before('emptied', `Before ${what} was emptied`, { wait: false, patch: { ikey, data: clone(old), pin: pinWid || null }, pins: pinWid ? [pinWid] : undefined });
     },
     // The board changed in this tab (other tabs' changes are theirs to save).
     changed(keys) {
       if (!this.enabled()) return;
       const b = S.boardId;
-      if (!keys.some(k => { const p = Keys.parse(k); return p.board === b && /^(board|inst|data|conf|media)$/.test(p.kind); })) return;
+      // (a pin's records count while a window of it is on the page shown: the version holds its content)
+      const pinHere = p => { const wid = /^(pin|pdata|pconf)$/.test(p.kind) && ((S.pins.get(p.ikey) || {}).inst || {}).wid; return !!wid && Pins.wins(wid).length > 0; };
+      if (!keys.some(k => { const p = Keys.parse(k); return (p.board === b && /^(board|inst|data|conf|media)$/.test(p.kind)) || pinHere(p); })) return;
       const now = Date.now();
       this.dirty = true; this.lastChangeAt = now; this.firstDirtyAt = this.firstDirtyAt || now;
       clearTimeout(this.timer);
@@ -9266,7 +10254,7 @@
       if (!opts.undo) this.fix(exp, at);
       const ref = exp.media && exp.media.ref, look = exp.media && exp.media.look;
       delete exp.media;
-      const p = parseBoardFile(JSON.stringify(exp));
+      const p = parseBoardFile(JSON.stringify(exp), { history: true });
       const lost = await Link.picsIn(p);   // (a copy from the folder names its pictures in Photos)
       let photo = 'exact', gone = false;
       if (ref) {
@@ -9276,10 +10264,11 @@
       } else if ((meta && meta.photo === 'gone') || !meta) { photo = 'keep'; gone = !!(meta && meta.photo === 'gone'); }
       // (The version may be another board, e.g. undoing an Import: no Board Sync round runs across the change, see
       // Link.swap. Its windows keep their wid, so going back syncs as edits.)
+      const pins = { added: [], replaced: [] };
       const undoId = await Link.swap(async () => {
         // (this page stays this page, also when the version is of another one: Board Sync would otherwise delete this page
         // and copy that one on every device)
-        return applyImport(p, 'replace', { uid: S.board.uid, photo, keepCreated: true, mustSnapshot: true,
+        return applyImport(p, 'replace', { uid: S.board.uid, photo, keepCreated: true, mustSnapshot: true, pins: 'take', added: pins.added, replaced: pins.replaced, unpinned: p.unpinned,
           history: opts.undo ? { reason: 'undo', label: `Before undoing ${opts.what || 'a change'}` } : { reason: 'restore', label: 'Before going back', target: at } });
       });
       if (undoId === false) return false;
@@ -9288,7 +10277,7 @@
       this.undoable = undoId && !opts.undo ? { id: undoId, label: `Put the board back to how it was ${when(Date.now())}`, until: Date.now() + HIST.undoMs } : null;
       if (opts.undo) toast('Undone. The board is back as it was.');
       else toast(`Your board is back to how it was ${when(at)}.` + (gone ? ' The background photo from then wasn’t kept. Your current photo stays.' : '') +
-        (lost ? (lost === 1 ? ' A picture from then can’t be found.' : ` ${lost} pictures from then can’t be found.`) : ''), undoAction(undoId, 'going back'));
+        (lost ? (lost === 1 ? ' A picture from then can’t be found.' : ` ${lost} pictures from then can’t be found.`) : ''), undoAction(undoId, 'going back', pins));
       HistorySheet.refresh();
       return true;
     },
@@ -9303,14 +10292,22 @@
       if (!r || !this.ours(r.meta)) return false;
       const exp = clone(r.body.exp);
       if (!opts.exact) this.fix(exp, r.meta.at);   // (undoing an action just taken: a running timer keeps running)
-      const src = exp.instances.find(i => ikeyOf(i.widgetId, i.instance) === ikey);
-      if (!src) return false;
-      const widget = getWidget(src.widgetId);
+      const src0 = exp.instances.find(i => ikeyOf(i.widgetId, i.instance) === ikey);
+      if (!src0) return false;
+      const widget = getWidget(src0.widgetId);
       if (!widget) { toast('That widget isn’t installed on this device.'); return false; }
+      // (the version's window, read as a file is: a pinned one with its pin's content then, §3.4)
+      const tmp0 = Object.assign({}, exp); delete tmp0.media;
+      const parsed = parseBoardFile(JSON.stringify(tmp0)), src = Object.assign({}, src0, (parsed.instances.find(i => ikeyOf(i.widgetId, i.n) === ikey) || {}));
+      src.instance = src0.instance;
+      // A pinned window: its pin takes the version's content, config, and language, and the window keeps its pin.
+      const to = opts.to && S.insts.get(opts.to) ? opts.to : null, toPin = to ? Pins.ofWin(to) : null;
+      const pin = src.pin ? Pins.byWid(src.pin) : toPin && opts.here ? toPin : null;
+      if (pin) return this.putPinBack(pin, src, r, opts);
       const beforeId = await this.before('window', `Before putting back ${instName(src.widgetId, src.instance)}`);
-      let target = ikey;
-      const cur = S.insts.get(ikey);
-      if (!opts.exact && !opts.here && cur && !(src.wid ? cur.wid === src.wid : src.createdAt && cur.createdAt === src.createdAt)) {
+      let target = to || ikey;
+      const cur = S.insts.get(target);
+      if (!to && !opts.exact && !opts.here && cur && !(src.wid ? cur.wid === src.wid : src.createdAt && cur.createdAt === src.createdAt)) {
         const used = new Set(Array.from(S.insts.values()).filter(i => i.widgetId === src.widgetId).map(i => i.n));
         let n = 1; while (used.has(n)) n++;
         target = ikeyOf(src.widgetId, n);
@@ -9325,7 +10322,7 @@
       const open = opts.exact ? !!src.open : true;
       // (the same window on every device, unless it goes in beside the one there now: Board Sync)
       const taken = new Set(Array.from(S.insts.entries()).filter(([k]) => k !== target).map(([, i]) => i.wid));
-      const wid = opts.here && cur && cur.wid ? cur.wid : target === ikey && src.wid && !taken.has(src.wid) ? src.wid : Merge.newWid(src.widgetId, src.createdAt || Date.now(), taken);
+      const wid = (opts.here || to) && cur && cur.wid ? cur.wid : target === ikey && src.wid && !taken.has(src.wid) ? src.wid : Merge.newWid(src.widgetId, src.createdAt || Date.now(), taken);
       const language = Merge.normLang(src.language);   // (its language then: src is the version's own record, not checked yet)
       await saveInst(target, Object.assign({ widgetId: src.widgetId, n, open, rect, z: maxZ() + 1, maximized: opts.exact ? !!src.maximized : false, createdAt: src.createdAt || Date.now(), wid }, language ? { language } : {}));
       if (src.data == null) { S.data.delete(target); Writer.del(Keys.data(b, target)); } else { S.data.set(target, clone(src.data)); Writer.put(Keys.data(b, target), 'data', src.data); }
@@ -9342,6 +10339,36 @@
         else deleteInstance(target, { history: false });
       } } : {});
       else toast(`${name} is back.`);
+      HistorySheet.refresh();
+      return true;
+    },
+    // Put back of a pinned window: the pin takes the version's content, config, and language; every window of it shows it.
+    async putPinBack(pin0, src, r, opts) {
+      const q = `“${pin0.inst.name}”`;
+      const beforeId = opts.quiet ? null : await this.before('window', `Before putting back ${q}`, { pins: [pin0.inst.wid] });
+      const pin = Pins.byWid(pin0.inst.wid);
+      if (!pin) return false;
+      const e = S.pins.get(pin.ik) || {}, inst = Object.assign({}, pin.inst);
+      delete inst.language;
+      const language = Merge.normLang(src.language);
+      if (language) inst.language = language;
+      if (src.data == null) { delete e.data; Writer.del(Keys.pdata(pin.ik)); } else { e.data = clone(src.data); Writer.put(Keys.pdata(pin.ik), 'pdata', src.data); }
+      if (src.config == null) { delete e.conf; Writer.del(Keys.pconf(pin.ik)); } else { e.conf = clone(src.config); Writer.put(Keys.pconf(pin.ik), 'pconf', src.config); }
+      S.pins.set(pin.ik, e);
+      if ((pin.inst.language || null) !== (language || null)) Pins.putInst(pin.ik, inst);
+      await Writer.settled(2000);
+      Pins.reload(pin.inst.wid);
+      const ik = Pins.wins(pin.inst.wid)[0];
+      if (ik) { const w = S.wins.get(ik); if (w) { focusWin(ik); w.attention(); } }
+      Pins.changed();
+      afterBulkApply();
+      if (!opts.quiet) toast(`${q} is back as it was ${when(r.meta.at)}.`, beforeId ? { noTranslate: true, action: 'Undo', timeout: 20000, onAction: async () => {
+        const prev = await this.get(beforeId).catch(() => null), x = prev && prev.body.exp.instances.find(i => i.pin === pin.inst.wid);
+        const ent = prev && prev.body.exp.pinned && prev.body.exp.pinned.instances.find(i => i.wid === pin.inst.wid);
+        const cur = Pins.byWid(pin.inst.wid);
+        if (cur && (x || ent)) this.putPinBack(cur, Object.assign({}, ent || {}, x || {}, ent && ent.data !== undefined ? { data: ent.data, config: ent.config } : {}), prev, { quiet: true });
+      } } : { noTranslate: true });
+      else toast(`${q} is back.`, { noTranslate: true });
       HistorySheet.refresh();
       return true;
     },
@@ -9704,13 +10731,14 @@
       if (Link.dir) notes.push('Going back changes this page on your other devices too.');
       const wins = Object.keys(m.wins || {}).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       const rows = wins.map(ik => {
-        const [wid, n] = ik.split(':'), widget = getWidget(wid), w = m.wins[ik], cur = now && now.wins[ik];
+        const [wid] = ik.split(':'), widget = getWidget(wid), w = m.wins[ik], nk = now ? H.match(now.wins, ik, w) : null, cur = nk && now.wins[nk];
         const state = !cur ? 'Not on the board now' : (w[0] && !cur[0]) ? 'Closed now' : (w[2] !== cur[2] || w[3] !== cur[3]) ? 'Different now' : 'Same as now';
         const differs = state !== 'Same as now';
+        // (matched to the window now by wid: Put back writes to it, whatever its number now)
         return `<div class="inst"><span class="widget-icon" style="--c:${esc(widget ? widget.color : '#9ca3af')}">${widget ? widget.icon : svg('widget')}</span>` +
-          `<div class="meta"><b>${esc(instName(wid, +n))}${w[0] ? '' : ' (closed then)'}</b><span>${esc(w[5] || (widget ? '' : 'Widget not installed'))}</span></div>` +
+          `<div class="meta"><b${w[8] ? ' translate="no"' : ''}>${esc(H.winName(ik, w))}${w[0] ? '' : ' (closed then)'}</b><span>${esc(w[5] || (widget ? '' : 'Widget not installed'))}</span></div>` +
           `<span class="pill${differs ? ' diff' : ''}">${state}</span>` +
-          (differs && widget ? `<button class="btn small" data-act="put" data-val="${esc(m.id + '|' + ik)}">Put back</button>` : '') + '</div>';
+          (differs && widget ? `<button class="btn small" data-act="put" data-val="${esc(m.id + '|' + ik + (nk ? '|' + nk : ''))}">Put back</button>` : '') + '</div>';
       }).join('');
       // (The column's heading is its date and time: dayTime.)
       return `<div class="hist-detail"><div class="hist-sum">${this.minimap(m.thumb, { photo: this.photoOf(m), labels: true })}
@@ -9748,17 +10776,23 @@
       return html;
     },
     renderWindow() {
-      const H = BoardHistory, ik = this.ikey, [wid, n] = ik.split(':'), cur = this.now && this.now.wins[ik];
-      let html = `<p class="hist-intro"><b>Earlier versions of ${esc(instName(wid, +n))}</b>. Putting one back changes only this window.</p>`;
+      const H = BoardHistory, ik = this.ikey, [wid, n] = ik.split(':'), cur = this.now && this.now.wins[ik], inst = S.insts.get(ik);
+      // (a pinned window: the versions in which any window showed its pin, under its name; else the versions of this
+      // window, by wid, never another window's that once had its number)
+      const pin = inst && inst.pin ? Pins.byWid(inst.pin) : null;
+      let html = pin ? `<p class="hist-intro" translate="no"><b>Earlier versions of “${esc(pin.inst.name)}”</b>. Putting one back changes only “${esc(pin.inst.name)}”.</p>`
+        : `<p class="hist-intro"><b>Earlier versions of ${esc(instName(wid, +n))}</b>. Putting one back changes only this window.</p>`;
       html += `<div class="inst-list"><div class="inst"><div class="meta"><b>Now</b><span>${esc(cur ? cur[5] || '(empty)' : 'Not on the board')}</span></div></div>`;
       let last = cur ? cur[2] + '|' + cur[3] : null, count = 0;
+      const me = cur || (inst ? [inst.open ? 1 : 0, inst.createdAt || 0, '', '', 0, '', 0, inst.wid || ''] : null);
       for (const m of H.metas) {
-        const w = m.wins && m.wins[ik];
+        const vk = Object.keys(m.wins || {}).find(k => (pin ? m.wins[k][8] && m.wins[k][8][0] === pin.inst.wid : me ? H.same(m.wins[k], k, me, ik) : k === ik));
+        const w = vk && m.wins[vk];
         if (!w) continue;
         const key = w[2] + '|' + w[3];
         if (key === last) continue;
         last = key; count++;
-        html += `<div class="inst"><div class="meta"><b>${esc(dayTime(m.at))}</b><span>${esc(w[5] || '(empty)')}</span></div><button class="btn small" data-act="put-here" data-val="${esc(m.id + '|' + ik)}">Put back this version</button></div>`;
+        html += `<div class="inst"><div class="meta"><b>${esc(dayTime(m.at))}</b><span>${esc(w[5] || '(empty)')}</span></div><button class="btn small" data-act="put-here" data-val="${esc(m.id + '|' + vk + '|' + ik)}">Put back this version</button></div>`;
       }
       html += '</div>';
       if (!count) html += `<p class="hint">${H.unread ? 'Couldn’t read Board history. Close this and try again.' : 'No other versions of this window yet.'}</p>`;
@@ -9772,8 +10806,8 @@
         // (These change the board: every column closes, Settings too, so it can be seen. As before, when Board
         // history took Settings' place.)
         case 'go': closePopups(); await H.restore(val); break;
-        case 'put': { const [id, ik] = val.split('|'); closePopups(); await H.putBack(id, ik); break; }
-        case 'put-here': { const [id, ik] = val.split('|'); closePopups(); await H.putBack(id, ik, { here: true }); break; }
+        case 'put': { const [id, ik, nk] = val.split('|'); closePopups(); await H.putBack(id, ik, nk ? { to: nk } : {}); break; }
+        case 'put-here': { const [id, vk, ik] = val.split('|'); closePopups(); await H.putBack(id, vk, ik ? { here: true, to: ik } : { here: true }); break; }
         case 'undo': if (H.undoable) { const id = H.undoable.id; H.undoable = null; closePopups(); await H.restore(id, { undo: true, what: 'going back' }); } break;
         case 'whole': this.ikey = null; this.render(); break;
         case 'bring': closePopups(); await H.bringBack(val); break;
@@ -9834,11 +10868,32 @@
     // language: the window's language (inst.language, from 2026.11.28-1), the later change winning, as for its name. A
     // version is stamped only for a language chosen, or English chosen after one (Rule 1, see stamp), so a device that
     // updates never stamps English over a language chosen elsewhere.
-    const WIN_PARTS = ['rect', 'open', 'data', 'conf', 'label', 'language'];
+    // pin: the pin a page's window shows (its wid), and name: a pin's name (2026.11.29-5). Both follow the language
+    // rules exactly (Rule 1 and Rule 2).
+    const WIN_PARTS = ['rect', 'open', 'data', 'conf', 'label', 'language', 'pin', 'name'];
     // An unseen edit to one brings a deleted window or page back (its language doesn't: Rule 2). Every window's
     // fingerprint (keepH, winH) is as it was on 2026.11.27-1, whatever its language, and a tombstone that release wrote,
     // whose cover has no language, still covers the window.
-    const WIN_BACK = WIN_PARTS.filter(k => k !== 'language');
+    const WIN_BACK = ['rect', 'open', 'data', 'conf', 'label'];
+    // (a window's parts in its file's fingerprint while it has a version of its language, but none of pin or name: as
+    // 2026.11.29-4 wrote it)
+    const WIN_LANG = ['rect', 'open', 'data', 'conf', 'label', 'language'];
+    // The parts that get no version while null and never chosen (Rule 1).
+    const NULL_PARTS = ['language', 'pin', 'name'];
+    // Pinned widgets (2026.11.29-5): the pins go through the merge as one more page, with this uid and board id, whose
+    // windows are the pins (pin:<widgetId>:<n>, pdata:, pconf:). It never shows and is never a page anywhere. A window
+    // that shows a pin is numbered from PIN_N. SYNC_V: the highest sync.v this release reads and writes (3 once a board in
+    // the folder has had a pin; 2, byte for byte as 2026.11.29-4, before).
+    const PIN_UID = 'pinned-widgets', PIN_B = 0, PIN_N = 1000, SYNC_V = 3;
+    // The parts whose unseen edit brings a deleted unit back: a pin's also its name (renaming a pin unpinned elsewhere
+    // brings it back, as pages do); a page window that shows a pin only its content (a move or resize made before it saw
+    // the close never brings a closed pinned window back, but an older release's typing still does).
+    const backOf = (P, W) => (P && P.pins ? WIN_BACK.concat('name') : W && W.pinSet ? ['data', 'conf'] : WIN_BACK);
+    // A window's record keys: a pin's are pin:, pdata: and pconf:.
+    const keyOf = (kind, b, ik) => (b === PIN_B ? `${{ inst: 'pin', data: 'pdata', conf: 'pconf' }[kind]}:${ik}` : `${kind}:${b}:${ik}`);
+    // The ledger's record of a page: the pins' page is link:pinned (an older tab would read a link:mine-* it can't match
+    // to a page as a page deleted here).
+    const mineKey = uid => (uid === PIN_UID ? 'link:pinned' : `link:mine-${uid}`);
     // The board's theme, accent color, text style and default widget language (settings.theme, settings.accent and
     // settings.accentColor, settings.letters, settings.widgetLanguage): on every device linked to the folder, the later
     // change winning, as for a page's name. (The device's other settings, and the page shown, stay its own.) Everything
@@ -9903,7 +10958,8 @@
         scale: o.defaultScale || DEF.scale,
         accentOk: o.accentOk || (k => typeof k === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(k)),   // (the board passes its own: a key of ACCENTS, 'pink' or 'teal')
         accentColorOk: o.accentColorOk || (k => typeof k === 'string' && /^(?:[a-z][a-z0-9-]{0,23}|#[0-9a-f]{6})$/.test(k)),   // (the board's: a key of ACCENTS or '#rrggbb')
-        UID_RE: o.UID_RE || /^[A-Za-z0-9-]{8,64}$/, PHOTO_FILE_RE: o.PHOTO_FILE_RE || /^[0-9a-f]{32}\.(jpg|png|webp)$/
+        UID_RE: o.UID_RE || /^[A-Za-z0-9-]{8,64}$/, PHOTO_FILE_RE: o.PHOTO_FILE_RE || /^[0-9a-f]{32}\.(jpg|png|webp)$/,
+        noPin: o.noPin || (() => false)   // (the board passes its own: a widget it never pins, a district app)
       };
     }
     // A part's fingerprint. A rect counts at scale 1, in whole px: rescaling a page doesn't move its windows.
@@ -9924,6 +10980,9 @@
     // The languages a window can be in, and a window's saved one: 'es', 'ru' or 'uk', else null (English).
     const LANGS = ['en', 'es', 'ru', 'uk'];
     const normLang = v => (v === 'es' || v === 'ru' || v === 'uk' ? v : null);
+    // A window's pin (a pin's wid), and a pin's name (1 to 40 characters, trimmed); else null.
+    const normPin = v => (typeof v === 'string' && WID_RE.test(v) ? v : null);
+    const normName = v => { const t = typeof v === 'string' ? v.trim() : ''; return t.length >= 1 && t.length <= 40 ? t : null; };
     function pageVals(v, H) {
       const bg = (v && v.background) || {}, scale = vscale(v && v.scale) || H.scale;
       return {
@@ -10042,8 +11101,8 @@
     const own = l => ({ sync: Object.assign({}, l.sync), mine: Object.assign({}, l.mine), base: l.base || Object.assign({}, l.mine) });
     function records(l) {
       const put = [], del = [];
-      for (const [uid, m] of Object.entries(l.mine)) if (m !== l.base[uid]) put.push({ key: `link:mine-${uid}`, value: m });
-      for (const uid of Object.keys(l.base)) if (!l.mine[uid]) del.push(`link:mine-${uid}`);
+      for (const [uid, m] of Object.entries(l.mine)) if (m !== l.base[uid]) put.push({ key: mineKey(uid), value: m });
+      for (const uid of Object.keys(l.base)) if (!l.mine[uid]) del.push(mineKey(uid));
       return { put, del };
     }
     const newMine = (uid, b) => ({ uid, b, p: {}, w: {}, hist: { at: 0, local: false }, quiet: null, gone: null, wgone: {} });
@@ -10093,10 +11152,13 @@
       const skipped = new Set(o.skipped || []), holdB = new Set(Array.from(o.holdPages || [], String));   // (page ids: a list or a Set)
       const boards = new Map(), revs = new Map(), byKey = new Map();
       const slot = b => { if (!boards.has(b)) boards.set(b, { rec: null, inst: new Map(), data: new Map(), conf: new Map(), media: {} }); return boards.get(b); };
+      const pinSlot = { inst: new Map(), data: new Map(), conf: new Map() };   // (the pins: pin:, pdata:, pconf:)
       for (const r of recs || []) {
         if (!r || typeof r.key !== 'string') continue;
         revs.set(r.key, fin(r.rev, 0)); byKey.set(r.key, r);
-        const p = r.key.split(':'), b = +p[1];
+        const p = r.key.split(':');
+        if ((p[0] === 'pin' || p[0] === 'pdata' || p[0] === 'pconf') && p.length === 3) { pinSlot[{ pin: 'inst', pdata: 'data', pconf: 'conf' }[p[0]]].set(`${p[1]}:${p[2]}`, r); continue; }
+        const b = +p[1];
         if (!(b > 0)) continue;
         if (p[0] === 'board' && p.length === 2) slot(b).rec = r;
         else if (p[0] === 'media' && p.length === 3) slot(b).media[p[2]] = r;
@@ -10124,12 +11186,48 @@
         cache.set(k, { rev: rec.rev, h });
         return h;
       };
+      // A window (or a pin, on the pins' page): its parts from its records.
+      const winOf = (P, ik, ir, dr, cr) => {
+        const iv = ir.value && typeof ir.value === 'object' ? ir.value : {}, [widgetId, nStr] = ik.split(':');
+        const W = { wid: typeof iv.wid === 'string' && WID_RE.test(iv.wid) ? iv.wid : null, ikey: ik, widgetId, n: +nStr, createdAt: fin(iv.createdAt, fin(ir.updatedAt, 0)),
+          z: fin(iv.z, 1), inst: iv, keys: { inst: keyOf('inst', P.b, ik), data: keyOf('data', P.b, ik), conf: keyOf('conf', P.b, ik) }, parts: {} };
+        const rv = { rect: normRect(iv.rect), maximized: !!iv.maximized }, label = normLabel(iv.copyOf);
+        W.parts.rect = lp(W.keys.inst, rv, hOf(ir, `rect@${P.scale}`, () => partH('rect', rv, P.scale, H)), ir);
+        W.parts.open = lp(W.keys.inst, !!iv.open, iv.open ? TRUE_H : FALSE_H, ir);
+        W.parts.label = lp(W.keys.inst, label, label ? hOf(ir, 'label', () => hj(label)) : NULL_H, ir);
+        const lang = normLang(iv.language);
+        W.parts.language = lp(W.keys.inst, lang, lang ? hOf(ir, 'language', () => hj(lang)) : NULL_H, ir);
+        // (a page window's pin, a pin's name. A pin explicitly null, as the window menu's Unpin writes it, was chosen: a
+        // window pinned and unpinned between two rounds still gets a version of it, see stamp)
+        const pin = P.pins ? null : normPin(iv.pin), name = P.pins ? normName(iv.name) : null;
+        W.parts.pin = lp(W.keys.inst, pin, pin ? hOf(ir, 'pin', () => hj(pin)) : NULL_H, ir, !P.pins && iv.pin === null ? { was: true } : {});
+        W.parts.name = lp(W.keys.inst, name, name ? hOf(ir, 'name', () => hj(name)) : NULL_H, ir);
+        for (const [kind, r] of [['data', dr], ['conf', cr]]) {
+          const val = r && r.value !== undefined ? r.value : null;
+          W.parts[kind] = lp(W.keys[kind], val, val === null ? NULL_H : hOf(r, kind, () => hj(val)), r);
+        }
+        return W;
+      };
+      const index = P => { const taken = new Set(); for (const W of P.all) if (W.wid && !taken.has(W.wid)) { taken.add(W.wid); P.wins.set(W.wid, W); } };
+      // The pins' page: always there, at scale 1, never held or gone; its page parts are constants, never stamped or
+      // written. A placeholder while it has no pins: an empty one is never stamped into a ledger that hasn't got it.
+      {
+        const P = { uid: PIN_UID, b: PIN_B, key: null, rec: { rev: 0 }, value: {}, scale: 1, held: false, gone: false, pins: true, parts: {}, wins: new Map(), all: [] };
+        const K = (val, h, x) => lp(null, val, h, null, Object.assign({ skipped: true }, x));
+        const look = { color: null, pattern: 'none' }, size = { scale: 1, shape: '16:9' };
+        P.parts = { name: K('Pinned', hj('Pinned')), look: K(look, hj(look)), size: K(size, hj(size)), pos: K(0, hj(0)), photo: K(null, '-', { media: null }), photoLook: K(null, NULL_H) };
+        for (const [ik, ir] of Array.from(pinSlot.inst).sort((a, c) => (a[0] < c[0] ? -1 : 1))) P.all.push(winOf(P, ik, ir, pinSlot.data.get(ik), pinSlot.conf.get(ik)));
+        P.placeholder = !P.all.length;
+        index(P);
+        local.pages.set(PIN_UID, P);
+      }
       for (const b of Array.from(boards.keys()).sort((x, y) => x - y)) {
         const x = boards.get(b);
         if (!x.rec) continue;
         const v = x.rec.value && typeof x.rec.value === 'object' ? x.rec.value : {}, pv = pageVals(v, H);
         const age = now - fin(+at[b], 0), held = holdB.has(String(b)) || (goneB.has(b) && age >= 0 && age < undoMs);   // (a clock set back: not held for hours)
-        const P = { uid: typeof v.uid === 'string' && H.UID_RE.test(v.uid) ? v.uid : null, b, key: `board:${b}`, rec: x.rec, value: v, scale: pv.size.scale,
+        // (a page record whose uid is the pins' page's counts as having none)
+        const P = { uid: typeof v.uid === 'string' && H.UID_RE.test(v.uid) && v.uid !== PIN_UID ? v.uid : null, b, key: `board:${b}`, rec: x.rec, value: v, scale: pv.size.scale,
           held, gone: goneB.has(b) && !held, parts: {}, wins: new Map(), all: [] };
         for (const k of ['name', 'look', 'size', 'pos']) P.parts[k] = lp(P.key, pv[k], hOf(x.rec, k, () => hj(pv[k])), x.rec);
         const ph = x.media.background, pl = x.media['background-look'];
@@ -10137,29 +11235,13 @@
         P.parts.photo = lp(`media:${b}:background`, pkey, pkey || '-', ph, { media });
         const look = pl ? H.look(pl.value) : null;
         P.parts.photoLook = lp(`media:${b}:background-look`, look, pl ? hOf(pl, 'look', () => hj(look)) : NULL_H, pl);
-        for (const [ik, ir] of Array.from(x.inst).sort((a, c) => (a[0] < c[0] ? -1 : 1))) {
-          const iv = ir.value && typeof ir.value === 'object' ? ir.value : {}, [widgetId, nStr] = ik.split(':');
-          const W = { wid: typeof iv.wid === 'string' && WID_RE.test(iv.wid) ? iv.wid : null, ikey: ik, widgetId, n: +nStr, createdAt: fin(iv.createdAt, fin(ir.updatedAt, 0)),
-            z: fin(iv.z, 1), inst: iv, keys: { inst: `inst:${b}:${ik}`, data: `data:${b}:${ik}`, conf: `conf:${b}:${ik}` }, parts: {} };
-          const rv = { rect: normRect(iv.rect), maximized: !!iv.maximized }, label = normLabel(iv.copyOf);
-          W.parts.rect = lp(W.keys.inst, rv, hOf(ir, `rect@${P.scale}`, () => partH('rect', rv, P.scale, H)), ir);
-          W.parts.open = lp(W.keys.inst, !!iv.open, iv.open ? TRUE_H : FALSE_H, ir);
-          W.parts.label = lp(W.keys.inst, label, label ? hOf(ir, 'label', () => hj(label)) : NULL_H, ir);
-          const lang = normLang(iv.language);
-          W.parts.language = lp(W.keys.inst, lang, lang ? hOf(ir, 'language', () => hj(lang)) : NULL_H, ir);
-          for (const kind of ['data', 'conf']) {
-            const r = x[kind].get(ik), val = r && r.value !== undefined ? r.value : null;
-            W.parts[kind] = lp(W.keys[kind], val, val === null ? NULL_H : hOf(r, kind, () => hj(val)), r);
-          }
-          P.all.push(W);
-        }
+        for (const [ik, ir] of Array.from(x.inst).sort((a, c) => (a[0] < c[0] ? -1 : 1))) P.all.push(winOf(P, ik, ir, x.data.get(ik), x.conf.get(ik)));
         // The untouched first page of a new or erased device: never synced (it would be added to every board that joins).
         // "Page 1", or "My Board" on a device set up before 2026.11.18-12. While its welcome is open, or a folder was linked
         // from it, a Size, shape, or background chosen there doesn't count: the folder's board still comes in whole.
         P.placeholder = (pv.name === 'Page 1' || pv.name === 'My Board') && (blankAny || (pv.look.color === null && pv.look.pattern === 'none' && pv.size.scale === H.scale && pv.size.shape === '16:9')) && !pkey &&
           !P.all.some(W => W.parts.open.val || W.parts.data.val !== null || W.parts.conf.val !== null || W.parts.data.skipped || W.parts.conf.skipped);
-        const taken = new Set();
-        for (const W of P.all) if (W.wid && !taken.has(W.wid)) { taken.add(W.wid); P.wins.set(W.wid, W); }
+        index(P);
         // (Import › Replace all pages puts new pages in place of the old ones with their uids, and the old ones wait for
         // their Undo: the page shown is the one that stands for its uid)
         const was = P.uid && local.pages.get(P.uid);
@@ -10178,15 +11260,20 @@
       const fix = new Map();   // record key -> its new value (null: deleted)
       const fixVal = key => (fix.has(key) ? fix.get(key) : (local.recs.get(key) ? clone(local.recs.get(key).value) : null));
       const fixRev = key => Math.max((local.revs.get(key) || 0) + 1, now);
+      // (o.only: only that page is stamped (a take, with the pins' page: every pin joins the new board). The theme,
+      // accent and text style, and every other page, stay as the ledger has them.)
+      const only = o.only || null, mine = uid => !only || uid === only;
       let sp = null;
       // 1. fixes: a page without uid or pos, a window without wid or with another's
-      for (const P of local.nouid) {
-        P.uid = `${dev}-${P.b}-${fin(P.rec.rev, 0).toString(36)}`.slice(0, 64);
-        fix.set(P.key, Object.assign(fixVal(P.key) || {}, { uid: P.uid }));
-        if (!local.pages.has(P.uid)) local.pages.set(P.uid, P);
+      if (!only) {
+        for (const P of local.nouid) {
+          P.uid = `${dev}-${P.b}-${fin(P.rec.rev, 0).toString(36)}`.slice(0, 64);
+          fix.set(P.key, Object.assign(fixVal(P.key) || {}, { uid: P.uid }));
+          if (!local.pages.has(P.uid)) local.pages.set(P.uid, P);
+        }
+        local.nouid = [];
       }
-      local.nouid = [];
-      const live = Array.from(local.pages.values()).filter(P => !P.gone && !P.held);
+      const live = only ? [] : Array.from(local.pages.values()).filter(P => !P.gone && !P.held && !P.pins);
       const order = (Array.isArray(local.settings.boards) ? local.settings.boards : []).map(Number).filter(b => live.some(P => P.b === b));
       live.filter(P => !order.includes(P.b)).forEach(P => order.push(P.b));
       for (const P of live) {
@@ -10196,6 +11283,7 @@
         Object.assign(P.parts.pos, { val: pos, h: hj(pos) });
       }
       for (const P of local.pages.values()) {
+        if (!mine(P.uid)) continue;
         const taken = new Set(P.wins.keys());
         for (const W of P.all) {
           if (W.wid && P.wins.get(W.wid) === W) continue;
@@ -10206,7 +11294,7 @@
       }
       // the order's safety net: settings.boards is only a cache of (pos, uid)
       const byPos = sortBy(live, P => P.parts.pos.val).sort((a, c) => a.parts.pos.val - c.parts.pos.val || (a.uid < c.uid ? -1 : a.uid > c.uid ? 1 : 0)).map(P => P.b);
-      if (!sameJSON(order, byPos)) { sp = { order: {} }; for (const P of live) sp.order[P.b] = [P.parts.pos.val, P.uid]; }
+      if (!only && !sameJSON(order, byPos)) { sp = { order: {} }; for (const P of live) sp.order[P.b] = [P.parts.pos.val, P.uid]; }
 
       // 2. what changed, found first (n is the newest edit time among them), then made into versions
       const items = [];
@@ -10227,7 +11315,9 @@
         // Rule 1: a window's English, never chosen here, gets no version (an updated device, or a window never given a
         // language): only its fingerprint is noted, and a language chosen elsewhere applies. One chosen here has one, and
         // so does English chosen after one (its entry then has a version).
-        if (P.part === 'language' && P.val === null && (!E || !E.v)) { if (!E || E.h !== NULL_H || E.rev !== P.rev) set({ h: NULL_H, rev: P.rev }); return; }
+        // (The same for a window's pin and a pin's name: a window that never showed a pin stamps none. One unpinned before a
+        // round, its pin written as null (was), gets a version.)
+        if (NULL_PARTS.includes(P.part) && P.val === null && !P.was && (!E || !E.v)) { if (!E || E.h !== NULL_H || E.rev !== P.rev) set({ h: NULL_H, rev: P.rev }); return; }
         if (!E || !E.v) { note(P.at); items.push(n => { set(withS1({ h: P.h, v: nv(cover, P.at, P.u)(n), rev: P.rev }, P)); touched.add(M); }); return; }
         // (a place within NEAR_PX of the version's, at scale 1: the same place, rounded another way after a rescale here)
         const near = P.part === 'rect' && E.s1 && E.h !== P.h && E.lh !== P.h && nearS1(E.s1, s1Of(P.val, P.page.scale, H));
@@ -10274,10 +11364,10 @@
         else if (P === P.page.parts.look) out = Object.assign(v || {}, { background: clone(val) });
         else if (P === P.page.parts.size) out = Object.assign(v || {}, { scale: val.scale, shape: val.shape });
         else if (P === P.page.parts.pos) out = Object.assign(v || {}, { pos: val });
-        else if (k === 'inst' && P.part === 'rect') out = Object.assign(v || {}, { rect: clone(val.rect), maximized: !!val.maximized });
-        else if (k === 'inst' && P.part === 'open') out = Object.assign(v || {}, { open: !!val });
-        else if (k === 'inst' && P.part === 'label') out = Object.assign(v || {}, { copyOf: clone(val) });
-        else if (k === 'inst' && P.part === 'language') { out = Object.assign(v || {}); if (val) out.language = val; else delete out.language; }
+        else if ((k === 'inst' || k === 'pin') && P.part === 'rect') out = Object.assign(v || {}, { rect: clone(val.rect), maximized: !!val.maximized });
+        else if ((k === 'inst' || k === 'pin') && P.part === 'open') out = Object.assign(v || {}, { open: !!val });
+        else if ((k === 'inst' || k === 'pin') && P.part === 'label') out = Object.assign(v || {}, { copyOf: clone(val) });
+        else if ((k === 'inst' || k === 'pin') && NULL_PARTS.includes(P.part)) { out = Object.assign(v || {}); if (val) out[P.part] = val; else if (P.part === 'pin') out.pin = null; else delete out[P.part]; }   // (language, pin, name)
         else out = clone(val);
         fix.set(P.key, out);
         P.val = clone(val); P.h = h; P.rev = fixRev(P.key);
@@ -10324,6 +11414,7 @@
         }
       };
       for (const P of Array.from(local.pages.values()).sort((a, c) => a.b - c.b)) {
+        if (!mine(P.uid)) continue;
         // A page deleted here (its Undo still offered, or its records not cleared yet): nothing is stamped but the
         // windows deleted from it before it was, so that if it comes back (an edit made elsewhere), they don't.
         if (P.held || P.gone) {
@@ -10334,7 +11425,8 @@
         const uid = P.uid;
         // never synced; (take: the folder's board replaces this one; dropHere: this device's own pages a take still has to
         // remove here, once another page is shown)
-        if ((!L.mine[uid] && P.placeholder) || o.mode === 'take' || (!L.mine[uid] && o.dropHere && o.dropHere.has(uid))) continue;
+        // (a take stamps the pins' page alone, o.only: every pin joins the new board)
+        if ((!L.mine[uid] && P.placeholder) || (o.mode === 'take' && !(only && uid === only)) || (!L.mine[uid] && o.dropHere && o.dropHere.has(uid))) continue;
         if (L.mine[uid] && L.mine[uid].keep && L.mine[uid].keep === keepH(P)) continue;   // deleted elsewhere, still shown here, and not edited since
         seenPages.add(uid);
         const M = mineOf(uid, P.b);
@@ -10365,7 +11457,7 @@
       }
       // pages in the ledger that aren't here now (deleted here, past their Undo)
       for (const uid of Object.keys(L.mine)) {
-        if (seenPages.has(uid)) continue;
+        if (seenPages.has(uid) || !mine(uid)) continue;
         const P = local.pages.get(uid), M0 = L.mine[uid];
         if (M0.gone || (P && P.held) || o.mode === 'take') continue;
         if (P && !P.gone) continue;   // (here, but not stamped: a placeholder the ledger has, say)
@@ -10404,7 +11496,7 @@
       // other's file, wins on both. (Neither chose one: the tie goes by device id, the same on every device.)
       const style = Object.assign({}, L.sync.style), fresh = o.mode === 'join' || o.mode === 'take';
       let sn = 0, styled = 0;
-      for (const k of STYLE_PARTS) {
+      for (const k of only ? [] : STYLE_PARTS) {
         const lp = local.style && local.style[k], E = style[k];
         if (!lp || (E && E.h === lp.h)) continue;
         if (o.mode !== 'seed' && (!lp.chosen || (!E && fresh))) { style[k] = { h: lp.h }; continue; }
@@ -10564,7 +11656,7 @@
       for (const [uid, p] of views) {
         // 'join' (a device that never synced, joining a folder with a board): for pages both have, the folder's values stay
         const rank = mode === 'join' && p.inPeers ? v => (v.by === dev && (v.src === 'local' || v.src === 'pending') ? 0 : 1) : null;
-        const S = { uid, exists: joinVers(p.exists, 'lww', dev, rank), parts: {}, wins: new Map(), inPeers: p.inPeers };
+        const S = { uid, pins: uid === PIN_UID, exists: joinVers(p.exists, 'lww', dev, rank), parts: {}, wins: new Map(), inPeers: p.inPeers };
         if (!S.exists) continue;
         S.cover = S.exists.cover || null;
         // (and where the folder deleted the page or a window on it, this device's versions of it are its old copy, not
@@ -10612,22 +11704,26 @@
     function shown(state) {
       const pages = new Set(), wins = new Map();
       const out = (J, cover, open) => !!J && [J.main].concat(J.pending).some(v => (!open || v.h === TRUE_H) && !covered(v, cover));
+      // (a window that shows a pin: only content of its own brings it back, an older release's typing. Pin… taking its
+      // content away doesn't, as its pin part doesn't: Rule 2)
+      const backs = (S, W, C, pre = '') => backOf(S, W).some(k => (W.pinSet ? !!W.parts[k] && [W.parts[k].main].concat(W.parts[k].pending).some(v => v.h !== NULL_H && !covered(v, C[pre + k])) : out(W.parts[k], C[pre + k], k === 'open')));
       for (const [uid, S] of state.pages) {
         const alive = new Set();
         // (a window shown beside a deletion its version hadn't seen, brought back on a device whose own deletion hadn't
         // seen an edit, say: still deleted if such deletions had seen every edit that would bring it back, whichever
         // counter is the larger. A page the same way.)
         for (const [wid, W] of S.wins) {
+          W.pinSet = !!W.parts.pin && W.parts.pin.main.h !== NULL_H;   // (a window that shows a pin: see backOf)
           const C = W.exists.main.h === '1' ? W.exists.rival : W.cover;
-          if ((W.exists.main.h === '1' && !C) || (C && WIN_BACK.some(k => out(W.parts[k], C[k], k === 'open')))) alive.add(wid);
+          if ((W.exists.main.h === '1' && !C) || (C && backs(S, W, C))) alive.add(wid);
         }
         const PC = S.exists.main.h === '1' ? S.exists.rival : S.cover;
         let on = S.exists.main.h === '1' && !PC;
         if (!on && PC) {
           on = PAGE_BACK.some(k => out(S.parts[k], PC[k])) ||
-            Array.from(alive).some(wid => { const W = S.wins.get(wid); return !covered(W.exists.main, PC[`${wid}/exists`]) || WIN_BACK.some(k => out(W.parts[k], PC[`${wid}/${k}`], k === 'open')); });
+            Array.from(alive).some(wid => { const W = S.wins.get(wid); return !covered(W.exists.main, PC[`${wid}/exists`]) || backs(S, W, PC, `${wid}/`); });
         }
-        if (on) { pages.add(uid); wins.set(uid, alive); }
+        if (on || S.pins) { pages.add(uid); wins.set(uid, alive); }   // (the pins' page is never deleted)
       }
       return { pages, wins };
     }
@@ -10672,8 +11768,9 @@
       const nv = (base, t) => ({ by: dev, vv: vjoin(base || {}, { [dev]: N() }), t: fin(t, now), u: false });
       const W = new Map(), ifRev = {};
       const revOf = key => local.revs.get(key) || 0;
-      const put = (key, type, value) => { ifRev[key] = revOf(key); const rev = Math.max(revOf(key) + 1, now); W.set(key, { key, type, value, rev }); return rev; };
-      const del = key => { if (local.revs.has(key) || W.has(key)) { ifRev[key] = revOf(key); W.set(key, { key, del: true }); } return -1; };   // (-1: written, as no record)
+      let curW = null;   // (the keys written for the page being planned: see onlyPinsClosed)
+      const put = (key, type, value) => { ifRev[key] = revOf(key); const rev = Math.max(revOf(key) + 1, now); W.set(key, { key, type, value, rev }); if (curW) curW.add(key); return rev; };
+      const del = key => { if (local.revs.has(key) || W.has(key)) { ifRev[key] = revOf(key); W.set(key, { key, del: true }); if (curW) curW.add(key); } return -1; };   // (-1: written, as no record)
       for (const f of local.fixes || []) { ifRev[f.key] = revOf(f.key); W.set(f.key, f.del ? { key: f.key, del: true } : Object.assign({}, f, { rev: Math.max(revOf(f.key) + 1, now) })); }
       // (switching to another folder's board isn't held back by a busy window: what it showed is in the Board history
       // version saved before switching, §3.5)
@@ -10694,7 +11791,9 @@
       const ps = (uid, b) => sum.pages[uid] || (sum.pages[uid] = { b, name: '', changed: false, added: false, deleted: false, back: false, here: false, placeholder: false,
         renamed: null, risky: false, undone: null, mineUndone: null, clashes: [], quiet: false, from: [] });
       const valOf = (V, lp) => (V.src === 'local' ? (lp ? lp.val : null) : V.val);
-      const anyShown = sh.pages.size > 0;
+      const anyShown = Array.from(sh.pages).some(u => u !== PIN_UID);   // (pins alone are no board: a placeholder stays for them)
+      // The pins held back this round, new here and waiting for a picture: a window that shows one keeps what it has.
+      const pinWait = new Set();
       const posOf = S2 => { const J = S2.parts.pos; if (!J) return 0; return fin(J.main.src === 'local' ? (local.pages.get(S2.uid) || { parts: { pos: {} } }).parts.pos.val : J.main.val, 0); };
       let joinTop = null;
       const joinOrder = [];
@@ -10723,11 +11822,14 @@
         } else if (!wrote && oldE && oldE.applied && oldE.h === J.main.h) for (const k of ['applied', 'prevH', 'prevHs', 'prevV', 'prevSc', 'val']) if (k in oldE) e[k] = oldE[k];   // (kept until a write based on it: see stamp)
         return Object.assign(e, extra);
       };
-      const uids = sortBy(Array.from(new Set(Array.from(state.pages.keys()).concat(Array.from(local.pages.keys())))), x => x);
+      // (the pins' page first: a page window then knows which pins wait this round)
+      const uids = sortBy(Array.from(new Set(Array.from(state.pages.keys()).concat(Array.from(local.pages.keys())))), x => (x === PIN_UID ? '' : x));
       for (const uid of uids) {
-        const S0 = state.pages.get(uid), LP = local.pages.get(uid), M = L.mine[uid];
+        const S0 = state.pages.get(uid), LP = local.pages.get(uid), M = L.mine[uid], pins = uid === PIN_UID;
         const S = S0 && Object.assign({}, S0, { parts: Object.assign({}, S0.parts) });
         if ((LP && LP.held) || holdP.has(uid)) { if (LP && !LP.gone) sp.order[LP.b] = [LP.parts.pos.val, uid]; continue; }
+        // (the pins' page with no version anywhere: kept as it is, in every mode)
+        if (!S && pins) continue;
         if (!S) {
           // not in the ledger or the folder: an untouched placeholder (it goes once the folder has a board), or, when
           // switching to another folder's board, this device's own pages (deleted here only, and kept in Board history)
@@ -10739,7 +11841,7 @@
           } else sp.order[LP.b] = [LP.parts.pos.val, uid];
           continue;
         }
-        const show = sh.pages.has(uid);
+        const show = pins || sh.pages.has(uid);   // (the pins' page is never deleted)
         if (!show) {
           const wgone = {};
           for (const [wid, SW] of S.wins) if (SW.exists.main.h === '0') wgone[wid] = tomb(SW.exists, SW.cover, M && M.wgone && M.wgone[wid]);
@@ -10778,10 +11880,12 @@
         else if (LP.gone) { sp.gone.push(['remove', b]); sumP.back = 'returned'; }
         const nm = { uid, b, p: {}, w: {}, hist: (M && M.hist) || { at: 0, local: false }, quiet: (M && M.quiet) || null, gone: null, wgone: {} };
         let pageChanged = !LP || LP.gone;
+        curW = new Set();
+        const pinClosed = new Set(), wids = new Set();   // (pinned windows closed elsewhere, quietly; the pins this round changed here)
         // shown although deleted (an edit its deleter hadn't seen): the deletion's own version, as shown. Every device
         // does the same, and in a file a shown version beats the deletion with the same vector (§4.1: the larger h).
         const ex = S.exists.main;
-        if (S.exists.main.h !== '1') sumP.back = 'edit';
+        if (S.exists.main.h !== '1' && !pins) sumP.back = 'edit';
         const tv = {}, held = {};
         // (a new size rescales every window on the page: it waits while one of them is busy)
         const busyHere = !!LP && !LP.gone && !(M && M.gone) && Array.from(LP.wins.values()).some(W2 => holdW.has(`${b}:${W2.ikey}`));
@@ -10808,7 +11912,7 @@
         // the board record
         let boardRev = 0;
         const oldName = LP ? LP.parts.name.val : null;
-        if (!LP || LP.gone || ['name', 'look', 'size', 'pos'].some(k => S.parts[k] && !held[k] && (!LP.parts[k] || LP.parts[k].h !== S.parts[k].main.h))) {
+        if (!pins && (!LP || LP.gone || ['name', 'look', 'size', 'pos'].some(k => S.parts[k] && !held[k] && (!LP.parts[k] || LP.parts[k].h !== S.parts[k].main.h)))) {
           const base = LP ? clone(LP.value) || {} : {};
           boardRev = put(`board:${b}`, 'board', Object.assign(base, { id: b, uid, name: typeof tv.name === 'string' ? tv.name : 'Page 1', background: clone(tv.look) || { color: null, pattern: 'none' },
             scale: size.scale, shape: size.shape, layout: H.canvasFor(size.scale), pos: fin(tv.pos, 0) }));
@@ -10847,7 +11951,9 @@
         const wins = sortBy(Array.from(new Set(Array.from(S.wins.keys()).concat(LP ? Array.from(LP.wins.keys()) : []))), x => x);
         const shownW = sh.wins.get(uid) || new Set();
         const used = new Map(), useN = (wg, n2) => { if (!used.has(wg)) used.set(wg, new Set()); used.get(wg).add(n2); };
-        const freeN = (wg, want) => { const s = used.get(wg) || new Set(); let k = want && !s.has(want) ? want : 1; while (s.has(k)) k++; useN(wg, k); return k; };
+        // (from PIN_N: a page window that shows a pin. The file's number only on the same side of PIN_N, and free.)
+        const freeN = (wg, want, from = 1) => { const s = used.get(wg) || new Set(); let k = want && !s.has(want) && (from === PIN_N ? want >= PIN_N : want < PIN_N) ? want : from; while (s.has(k)) k++; useN(wg, k); return k; };
+        const pinOf = (SW, LW) => (SW && SW.parts.pin ? valOf(SW.parts.pin.main, LW && LW.parts.pin) : LW ? LW.parts.pin.val : null);
         const zBase = o.zTop ? o.zTop(uid) : 1;
         let zk = 0;
         const targets = [];
@@ -10860,7 +11966,7 @@
             continue;
           }
           if (!SW) {
-            if (LW && !LP.gone && mode !== 'take' && !(M && M.gone)) { useN(LW.widgetId, LW.n); if (mw0) nm.w[wid] = mw0; continue; }
+            if (LW && !LP.gone && (mode !== 'take' || pins) && !(M && M.gone)) { useN(LW.widgetId, LW.n); if (mw0) nm.w[wid] = mw0; continue; }   // (a pin the folder doesn't have is kept, a take too)
             if (LW) { for (const k of ['inst', 'data', 'conf']) del(LW.keys[k]); pageChanged = true; }   // (here only: the folder never had it)
             continue;
           }
@@ -10868,7 +11974,12 @@
             if (LW && histFailed.has(uid) && !LP.gone) { useN(LW.widgetId, LW.n); if (mw0) nm.w[wid] = mw0; sum.held++; continue; }   // waits for a Board history version
             if (LW) {
               for (const k of ['inst', 'data', 'conf']) del(LW.keys[k]);
-              pageChanged = true; sumP.risky = true;
+              pageChanged = true;
+              // (a pinned window closed elsewhere that held nothing of its own is quiet; a pin removed is no risk either: it
+              // goes to Recently unpinned, see Link)
+              if (!pins && LW.parts.pin.val && LW.parts.data.val === null && LW.parts.conf.val === null) for (const k of ['inst', 'data', 'conf']) pinClosed.add(LW.keys[k]);
+              else if (!pins) sumP.risky = true;
+              if (pins) wids.add(wid);
               if (!LP.gone) { acc.applied.push(SW.exists.main); if (mw0 && mw0.p.exists) acc.replaced.push(mw0.p.exists.v); }
             }
             // (one shown beside a deletion that had seen every edit of it too, see shown: as a deletion at the joined
@@ -10878,7 +11989,10 @@
           }
           // (a window new here whose picture isn't here yet waits, whole: it comes with its picture)
           const Jd = SW.parts.data;
-          if (!LW && Jd && Jd.main.src !== 'local' && full(Jd.main.val, Jd.main.h) === undefined) { if (mw0) nm.w[wid] = mw0; sum.held++; continue; }
+          if (!LW && Jd && Jd.main.src !== 'local' && full(Jd.main.val, Jd.main.h) === undefined) { if (mw0) nm.w[wid] = mw0; sum.held++; if (pins) pinWait.add(wid); continue; }
+          // (a window whose pin waits: every part keeps this device's version, and one new here waits with it, so it never
+          // shows empty)
+          if (!pins && pinWait.has(pinOf(SW, LW))) { if (LW) useN(LW.widgetId, LW.n); if (mw0) nm.w[wid] = mw0; sum.held++; continue; }
           if (LW) useN(LW.widgetId, LW.n);
           targets.push({ wid, SW: Object.assign({}, SW, { parts: Object.assign({}, SW.parts) }), LW, mw0 });
         }
@@ -10886,13 +12000,14 @@
         for (const T of targets) {
           const { SW, LW } = T, t = T.t = {}, wg = SW.ident.widgetId;
           T.widgetId = LW ? LW.widgetId : wg;
-          T.n = LW ? LW.n : freeN(wg, SW.ident.n);
+          T.n = LW ? LW.n : freeN(wg, SW.ident.n, !pins && pinOf(SW, null) ? PIN_N : 1);
           T.ikey = `${T.widgetId}:${T.n}`;
           for (const k of WIN_PARTS) {
             const J = SW.parts[k], lp = LW && LW.parts[k];
             // (a window's language no device has a version of is English, Rule 1: a take, whose folder's board replaces
             // this device's, puts it back to English; otherwise it is this device's own)
-            if (!J) { t[k] = k === 'language' && mode === 'take' ? null : lp ? lp.val : k === 'rect' ? { rect: normRect(null), maximized: false } : k === 'open' ? false : null; continue; }
+            // (the same for a page window's pin; a pin keeps this device's language, in every mode)
+            if (!J) { t[k] = (k === 'language' || k === 'pin') && mode === 'take' && !pins ? null : lp ? lp.val : k === 'rect' ? { rect: normRect(null), maximized: false } : k === 'open' ? false : null; continue; }
             if (histFailed.has(uid) && J.clash && J.main.src !== 'local') { (T.held || (T.held = {}))[k] = true; t[k] = lp ? lp.val : null; sum.held++; continue; }
             if (k === 'data' && isLater(T.widgetId) && J.pending.length) {   // Timer, Dice, Traffic light: the later state wins
               SW.parts.data = Object.assign({}, J, { main: Object.assign({}, J.main, { vv: J.pending.reduce((a, v) => vjoin(a, v.vv), J.main.vv) }), pending: [], copy: [] });
@@ -10938,6 +12053,27 @@
           }
           delete J.copy;
         }
+        // Content of its own on a window that shows a pin (an older release's typing, this device's own unseen typing
+        // before the pin arrived, or an older tab's): it goes into a copy window beside it, a regular one with the copy
+        // label of the version's device, whose wid comes from that version, so every device makes the same one, once.
+        // The window's own content and config then get a version, null, built on it, so no device finds that clash again.
+        // (The Timer, Dice, and Traffic Light make no copy: the pin's state is the later one.)
+        for (const T of targets) {
+          if (pins || !T.t.pin) continue;
+          const own = ['data', 'conf'].filter(k => T.SW.parts[k] && T.t[k] !== null && T.t[k] !== undefined && !(T.held && T.held[k]));
+          if (!own.length) continue;
+          const V = T.SW.parts[own[0]].main, cw = copyWid(T.wid, V);
+          if (!isLater(T.widgetId) && !S.wins.has(cw) && !(LP && LP.wins.has(cw)) && !copies.some(c => c.wid === cw)) {
+            copies.push({ wid: cw, T, P: V, val: own.includes('data') ? (T.widgetId === 'task-timer' ? pauseTask(T.t.data, V.t) : T.t.data) : null, conf: own.includes('conf') ? T.t.conf : null, own: true });
+            sumP.clashes.push({ wid: T.wid, widgetId: T.widgetId, mine: V.by === dev, devs: [V.by], pin: T.t.pin });
+            sumP.risky = true;
+          }
+          for (const k of own) {
+            const J = T.SW.parts[k];
+            T.SW.parts[k] = { main: Object.assign(nv(J.main.vv, now), { h: NULL_H, src: 'plan', val: null, has: true }), pending: J.pending || [], clash: false };
+            T.t[k] = null;
+          }
+        }
         // (a version whose copy waits for its author, or for its author to be idle: the round is owed)
         for (const T of targets) if (T.SW.parts.data && T.SW.parts.data.pending.length && !isLater(T.widgetId)) sum.held++;
         // one window only (21Sketch...): the earliest stays open
@@ -10962,22 +12098,27 @@
           const reopened = LW && t.open && !LW.parts.open.val;
           let z = LW ? LW.z : zBase + zk++;
           if (LW && (movedThere || reopened)) z = zBase + zk++;
+          if (pins) z = 0;   // (a pin is never open)
           let instRev = 0;
-          const chLang = !!LW && (LW.parts.language.val || null) !== (t.language || null);
+          // (its language, pin, or name changed)
+          const chLang = !!LW && NULL_PARTS.some(k => (LW.parts[k].val || null) !== (t[k] || null));
           if (created || ch('rect') || ch('open') || ch('label') || chLang || z !== (LW && LW.z)) {
             const iv = Object.assign(LW ? clone(LW.inst) || {} : {}, { widgetId: T.widgetId, n: T.n, open: !!t.open, rect: t.rect.rect, z, maximized: !!t.rect.maximized,
               createdAt: LW ? LW.createdAt : fin(ident.createdAt, now), wid: T.wid, copyOf: t.label || null });
             if (t.language) iv.language = t.language; else delete iv.language;
-            instRev = put(`inst:${b}:${T.ikey}`, 'inst', iv);
+            if (t.pin && !pins) iv.pin = t.pin; else delete iv.pin;
+            if (t.name && pins) iv.name = t.name; else delete iv.name;
+            instRev = put(keyOf('inst', b, T.ikey), pins ? 'pin' : 'inst', iv);
           }
-          const keys = { data: `data:${b}:${T.ikey}`, conf: `conf:${b}:${T.ikey}` };
-          const revs = { rect: instRev, open: instRev, label: instRev, language: instRev };
+          const keys = { data: keyOf('data', b, T.ikey), conf: keyOf('conf', b, T.ikey) };
+          const revs = { rect: instRev, open: instRev, label: instRev, language: instRev, pin: instRev, name: instRev };
           for (const k of ['data', 'conf']) {
             const J = SW.parts[k], lp = LW && LW.parts[k];
             if (!J || (T.held && T.held[k]) || (lp && lp.h === J.main.h) || (!lp && J.main.h === NULL_H)) continue;
             if (lp && lp.skipped && J.main.src === 'local') continue;
-            revs[k] = J.main.h === NULL_H ? del(keys[k]) : put(keys[k], k, clone(t[k]));
+            revs[k] = J.main.h === NULL_H ? del(keys[k]) : put(keys[k], pins ? { data: 'pdata', conf: 'pconf' }[k] : k, clone(t[k]));
           }
+          if (pins && (created || instRev || revs.data || revs.conf)) wids.add(T.wid);
           for (const k of WIN_PARTS) {
             const J = SW.parts[k];
             if (!J) { if (mw0 && mw0.p[k]) mw.p[k] = mw0.p[k]; continue; }
@@ -10990,7 +12131,7 @@
             const wrote = changedHere || (k === 'rect' && ch('rect')) ? revs[k] || 0 : 0;
             // (a window's language with no version here, Rule 1: as if it had no entry, so the English the record held
             // is still found to be an old value when a tab that hadn't seen this write saves it)
-            const oldE = mw0 && mw0.p[k] && (mw0.p[k].v || k !== 'language') ? mw0.p[k] : null;
+            const oldE = mw0 && mw0.p[k] && (mw0.p[k].v || !NULL_PARTS.includes(k)) ? mw0.p[k] : null;
             mw.p[k] = entry(J, lp, oldE, wrote, t[k]);
             if (!wrote) mw.p[k].rev = revs[k] > 0 ? revs[k] : lp ? lp.rev : 0;
             if (k === 'rect') {   // a place converted to this page's scale may round to another fingerprint: noted, so it isn't taken for a move
@@ -11011,24 +12152,29 @@
             if (t.label && t.label.from !== dev) {
               const orig = S.wins.get(t.label.wid), od = orig && orig.parts.data;
               sumP.clashes.push({ wid: t.label.wid, widgetId: T.widgetId, mine: !!(od && od.main.by === dev), devs: [od ? od.main.by : '', t.label.from], arrived: true });
-              undo.skip.push(`inst:${b}:${T.ikey}`, keys.data, keys.conf);
+              undo.skip.push(keyOf('inst', b, T.ikey), keys.data, keys.conf);
             }
           }
         }
         for (const c of copies) {
+          // (a copy pin, a clash on a pin's content: closed, at the original's size, with its name. A copy of a page window
+          // never shows a pin, nor takes a number from PIN_N.)
           const T = c.T, n2 = freeN(T.widgetId), ik = `${T.widgetId}:${n2}`, near = T.t.rect.rect;
-          let rect = o.place ? o.place(uid, clone(near), clone(near)) : { x: near.x + 32, y: near.y + 32, w: near.w, h: near.h };
+          let rect = pins ? clone(near) : o.place ? o.place(uid, clone(near), clone(near)) : { x: near.x + 32, y: near.y + 32, w: near.w, h: near.h };
           rect = normRect(rect);
           const over = Math.min(rect.x + rect.w, near.x + near.w) - Math.max(rect.x, near.x) > 0.5 && Math.min(rect.y + rect.h, near.y + near.h) - Math.max(rect.y, near.y) > 0.5;
           const origZ = T.LW ? T.LW.z : zBase;
           const label = { wid: T.wid, from: c.P.by, name: nameOf(c.P.by), at: c.P.t };
-          const iv = { widgetId: T.widgetId, n: n2, open: true, rect, z: over ? Math.max(0, origZ - 1) : zBase + zk++, maximized: false, createdAt: fin(c.P.t, now), wid: c.wid, copyOf: label };
+          const iv = { widgetId: T.widgetId, n: n2, open: !pins, rect, z: pins ? 0 : over ? Math.max(0, origZ - 1) : zBase + zk++, maximized: false, createdAt: fin(c.P.t, now), wid: c.wid, copyOf: label };
           const lang = normLang(T.t.language);   // (in the original window's language)
           if (lang) iv.language = lang;
-          const instRev = put(`inst:${b}:${ik}`, 'inst', iv);
-          const conf = T.t.conf, dataH = hj(c.val);
-          const dataRev = c.val === null ? 0 : put(`data:${b}:${ik}`, 'data', clone(c.val));
-          const confRev = conf === null || conf === undefined ? 0 : put(`conf:${b}:${ik}`, 'conf', clone(conf));
+          const name = pins ? normName(T.t.name) : null;
+          if (name) iv.name = name;
+          const instRev = put(keyOf('inst', b, ik), pins ? 'pin' : 'inst', iv);
+          const conf = c.own ? c.conf : T.t.conf, dataH = hj(c.val);
+          const dataRev = c.val === null ? 0 : put(keyOf('data', b, ik), pins ? 'pdata' : 'data', clone(c.val));
+          const confRev = conf === null || conf === undefined ? 0 : put(keyOf('conf', b, ik), pins ? 'pconf' : 'conf', clone(conf));
+          if (pins) wids.add(c.wid);
           // (its parts' versions are the copy's own: made by "the copy", a key from its wid that no device has (14
           // characters, a device's are 12), with the copied version's counter and time. So a copy made by the author and
           // one made by a fallback device are one, whatever else each had joined into that version, and no change that
@@ -11037,23 +12183,29 @@
           const cv = arr({ by: cby, vv: { [cby]: Math.max(1, nOf(c.P)) }, t: c.P.t, u: false });
           const mk = (h, val, rev) => Object.assign({ h, v: cv, rev }, rev > 0 ? { applied: rev, val: clone(val === undefined ? null : val) } : {});
           nm.w[c.wid] = { ikey: ik, p: {
-            exists: mk('1', true, instRev), rect: Object.assign(mk(partH('rect', { rect, maximized: false }, tScale, H), null, instRev), { s1: s1Of({ rect, maximized: false }, tScale, H) }), open: mk(TRUE_H, true, instRev),
+            exists: mk('1', true, instRev), rect: Object.assign(mk(partH('rect', { rect, maximized: false }, tScale, H), null, instRev), { s1: s1Of({ rect, maximized: false }, tScale, H) }), open: pins ? mk(FALSE_H, false, instRev) : mk(TRUE_H, true, instRev),
             label: mk(hj(label), label, instRev), conf: mk(hj(conf === undefined ? null : conf), conf, confRev), data: mk(dataH, c.val, dataRev) } };
           if (lang) nm.w[c.wid].p.language = mk(hj(lang), lang, instRev);   // (none for English: Rule 1)
+          if (name) nm.w[c.wid].p.name = mk(hj(name), name, instRev);
           pageChanged = true;
         }
         for (const [wid, T0] of Object.entries((M && M.wgone) || {})) if (!nm.w[wid] && !nm.wgone[wid] && !S.wins.has(wid)) nm.wgone[wid] = T0;
         // (a copy's versions are by "the copy", no device: they are credited to the device whose file brought them)
         const devsHere = Array.from(new Set(acc.applied.map(v => (DEV_RE.test(v.by) ? v.by : v.src)).filter(d => d !== dev && DEV_RE.test(d || ''))));
         // (at: when it was merged here, for "shown since"; t: when the newest of those changes was made, to say)
-        if (pageChanged && uid !== o.pageShown && LP && !LP.gone && devsHere.length) {
+        // (a page whose only changes are pinned windows closed elsewhere gets no note; nor does the pins' page)
+        const onlyPinsClosed = !pins && curW.size > 0 && Array.from(curW).every(k => pinClosed.has(k));
+        curW = null;
+        if (pageChanged && !pins && !onlyPinsClosed && uid !== o.pageShown && LP && !LP.gone && devsHere.length) {
           const t = Math.max(fin(nm.quiet && nm.quiet.t, 0), ...acc.applied.filter(v => v.by !== dev).map(v => fin(v.t, 0)));
           nm.quiet = { from: Array.from(new Set(((nm.quiet && nm.quiet.from) || []).concat(devsHere))), at: now, t: t || now }; sumP.quiet = true;
         }
         setMine(uid, nm);
-        sp.order[b] = [fin(tv.pos, 0), uid];
+        if (!pins) sp.order[b] = [fin(tv.pos, 0), uid];
         // the summary of this page
         sumP.name = typeof tv.name === 'string' ? tv.name : 'Page 1';
+        if (onlyPinsClosed) sumP.onlyPinsClosed = true;
+        if (pins) sumP.wids = Array.from(wids);
         sumP.changed = sumP.changed || pageChanged;
         devsHere.forEach(d => from.add(d));
         sumP.from = devsHere;
@@ -11063,7 +12215,8 @@
         if ((S.parts.photo && !held.photo && LP && LP.parts.photo.h !== '-' && LP.parts.photo.h !== S.parts.photo.main.h) ||
           ['name', 'look', 'size', 'pos', 'photoLook'].some(k => S.parts[k] && S.parts[k].clash && S.parts[k].main.src !== 'local' && !held[k]) ||
           targets.some(T => WIN_PARTS.some(k => T.SW.parts[k] && T.SW.parts[k].clash && T.SW.parts[k].main.src !== 'local')) ||
-          targets.some(T => T.LW && T.LW.parts.data.val !== null && T.t.data === null)) sumP.risky = true;
+          // (emptied: not the Pin… of a window, which takes its content into the pin in the same change)
+          targets.some(T => T.LW && T.LW.parts.data.val !== null && T.t.data === null && !(!T.LW.parts.pin.val && T.t.pin))) sumP.risky = true;
         if (!sumP.changed && !sumP.deleted) delete sum.pages[uid];
       }
       sum.from = Array.from(from);
@@ -11109,7 +12262,40 @@
     function encode(ledger0, local, m = {}) {
       const H = local.H, pages = [], goneP = [], goneW = [], canon = [], named = [];
       const pic = typeof m.pic === 'function' ? m.pic : (s => (picType(s) ? '-' : ''));
+      // The pins: a pinned block once the ledger has a version of their page (sync.v 3), and only then a window's pin.
+      const PM = ledger0.mine[PIN_UID], PP = local.pages.get(PIN_UID), withPins = !!(PM && !PM.gone && PM.p && PM.p.exists && PM.p.exists.v && PP);
+      // A window's instance in the file, with its parts' versions (also a pin's, on the pins' page).
+      const instOf = (P, W, mw, kept) => {
+        const iv = { exists: mw.p.exists.v }, i = { widgetId: W.widgetId, instance: W.n, wid: W.wid, open: W.parts.open.val, maximized: W.parts.rect.val.maximized, z: W.z,
+          rect: W.parts.rect.val.rect, createdAt: W.createdAt };
+        if (W.parts.label.val) i.copyOf = W.parts.label.val;
+        if (W.parts.language.val) i.language = W.parts.language.val;
+        if (withPins && P.pins && W.parts.name.val) i.name = W.parts.name.val;
+        if (withPins && !P.pins && W.parts.pin.val) i.pin = W.parts.pin.val;
+        for (const k of WIN_PARTS) if ((withPins || (k !== 'pin' && k !== 'name')) && mw.p[k] && mw.p[k].v && !W.parts[k].skipped && kept(mw.p[k], W.parts[k])) iv[k] = mw.p[k].v;
+        if (mw.p.rect && mw.p.rect.lh && W.parts.rect.h === mw.p.rect.lh) i.vh = { rect: mw.p.rect.h };   // (the place converted from another scale: still that version)
+        if (iv.conf) i.config = W.parts.conf.val;
+        if (iv.data) {   // (its pictures named: beside them, the fingerprint of the content with them in it)
+          const sl = slim(W.parts.data.val, pic);
+          i.data = sl ? sl.val : W.parts.data.val;
+          if (sl) { i.vh = Object.assign({}, i.vh, { data: W.parts.data.h }); named.push(...sl.files); }
+        }
+        i.v = iv;
+        const pend = mw.p.data && mw.p.data.pending;
+        if (iv.data && pend && pend.length) {
+          i.pending = { data: pend.map(q => {
+            const sl = slim(q.val, pic), r = sl ? sl.files : refsIn(q.val) || [];   // (one from another device may name its pictures already)
+            named.push(...r);
+            return r.length ? { v: q.v, val: sl ? sl.val : q.val, h: q.h } : { v: q.v, val: q.val };
+          }) };
+        }
+        return i;
+      };
+      // (what the parts fingerprint covers of a window: each part's fingerprint and version, not its value again. Its
+      // language only once it has a version, and its pin or name too: otherwise 2026.11.27-1's, Rule 2)
+      const canonOf = (P, i) => { const W2 = P.wins.get(i.wid); return [i.wid, i.widgetId, i.instance, i.createdAt, (i.v.pin || i.v.name ? WIN_PARTS : i.v.language ? WIN_LANG : WIN_BACK).map(k => (i.v[k] ? W2.parts[k].h : 0)), i.v, i.vh || 0, i.pending ? i.pending.data.map(q => (q.h ? [q.v, q.h, 1] : [q.v, hj(q.val)])) : 0]; };
       for (const uid of Object.keys(ledger0.mine).sort()) {
+        if (uid === PIN_UID) continue;
         const M = ledger0.mine[uid];
         if (M.gone) goneP.push({ uid, exists: M.gone.exists, cover: M.gone.cover || {} });
         for (const wid of Object.keys(M.wgone || {}).sort()) goneW.push({ page: uid, wid, exists: M.wgone[wid].exists, cover: M.wgone[wid].cover || {} });
@@ -11131,28 +12317,7 @@
         for (const wid of Array.from(P.wins.keys()).sort()) {
           const W = P.wins.get(wid), mw = M.w[wid];
           if (!mw || !mw.p.exists || !mw.p.exists.v) continue;
-          const iv = { exists: mw.p.exists.v }, i = { widgetId: W.widgetId, instance: W.n, wid, open: W.parts.open.val, maximized: W.parts.rect.val.maximized, z: W.z,
-            rect: W.parts.rect.val.rect, createdAt: W.createdAt };
-          if (W.parts.label.val) i.copyOf = W.parts.label.val;
-          if (W.parts.language.val) i.language = W.parts.language.val;
-          for (const k of WIN_PARTS) if (mw.p[k] && mw.p[k].v && !W.parts[k].skipped && kept(mw.p[k], W.parts[k])) iv[k] = mw.p[k].v;
-          if (mw.p.rect && mw.p.rect.lh && W.parts.rect.h === mw.p.rect.lh) i.vh = { rect: mw.p.rect.h };   // (the place converted from another scale: still that version)
-          if (iv.conf) i.config = W.parts.conf.val;
-          if (iv.data) {   // (its pictures named: beside them, the fingerprint of the content with them in it)
-            const sl = slim(W.parts.data.val, pic);
-            i.data = sl ? sl.val : W.parts.data.val;
-            if (sl) { i.vh = Object.assign({}, i.vh, { data: W.parts.data.h }); named.push(...sl.files); }
-          }
-          i.v = iv;
-          const pend = mw.p.data && mw.p.data.pending;
-          if (iv.data && pend && pend.length) {
-            i.pending = { data: pend.map(q => {
-              const sl = slim(q.val, pic), r = sl ? sl.files : refsIn(q.val) || [];   // (one from another device may name its pictures already)
-              named.push(...r);
-              return r.length ? { v: q.v, val: sl ? sl.val : q.val, h: q.h } : { v: q.v, val: q.val };
-            }) };
-          }
-          instances.push(i);
+          instances.push(instOf(P, W, mw, kept));
         }
         const C = H.canvasFor(size.scale);
         let vw = C.w, vh = C.h;
@@ -11161,8 +12326,19 @@
         pages.push(Object.assign({ viewport: { width: vw, height: vh }, board }, media ? { media } : {}, { instances }));
         // (what the parts fingerprint covers: each part's fingerprint and version, not its value again)
         canon.push([uid, PAGE_PARTS.map(k => (v[k] ? P.parts[k].h : 0)), v, media ? [media.background || null, media.look ? P.parts.photoLook.h : 0] : 0,
-          // (a window's language only once it has a version: an English window's fingerprint is 2026.11.27-1's, Rule 2)
-          instances.map(i => { const W2 = P.wins.get(i.wid); return [i.wid, i.widgetId, i.instance, i.createdAt, (i.v.language ? WIN_PARTS : WIN_BACK).map(k => (i.v[k] ? W2.parts[k].h : 0)), i.v, i.vh || 0, i.pending ? i.pending.data.map(q => (q.h ? [q.v, q.h, 1] : [q.v, hj(q.val)])) : 0]; })]);
+          instances.map(i => canonOf(P, i))]);
+      }
+      // The pins' block (its tombstones in it, never in sync.gone).
+      let pinned = null;
+      if (withPins) {
+        const instances = [], gone = [];
+        for (const wid of Array.from(PP.wins.keys()).sort()) {
+          const W = PP.wins.get(wid), mw = PM.w[wid];
+          if (mw && mw.p.exists && mw.p.exists.v) instances.push(instOf(PP, W, mw, () => true));
+        }
+        for (const wid of Object.keys(PM.wgone || {}).sort()) gone.push({ wid, exists: PM.wgone[wid].exists, cover: PM.wgone[wid].cover || {} });
+        pinned = { v: { exists: PM.p.exists.v }, instances, gone };
+        canon.push([PIN_UID, pinned.v, instances.map(i => canonOf(PP, i)), gone]);
       }
       pages.sort((a, c) => a.board.pos - c.board.pos || (a.board.uid < c.board.uid ? -1 : 1));
       const main = pages[0] || { viewport: { width: 2400, height: 1350 }, board: null, instances: [] };
@@ -11178,7 +12354,10 @@
       if (main.media) obj.media = main.media;
       obj.instances = main.instances;
       if (pages.length > 1) obj.pages = pages.map((p, i) => (i === 0 ? { main: true } : p));
-      obj.sync = { v: 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
+      if (pinned) obj.pinned = pinned;
+      // (sync.v 3 with pins, else 2: byte for byte the file 2026.11.29-4 writes for the same board)
+      const v3 = !!pinned || pages.some(pg => pg.instances.some(i => i.v.pin || i.v.name));
+      obj.sync = { v: v3 ? SYNC_V : 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
         gone: { pages: goneP, windows: goneW }, style, left: m.left || null, sum: '' };
       // Bookkeeping (seq, write, at, merged) and z never make a write: only the parts do.
       const partsH = hash53(JSON.stringify([m.name || '', m.folder || null, m.left || null, goneP, goneW, canon, STYLE_PARTS.map(k => obj[k]).concat([style])]));
@@ -11198,8 +12377,11 @@
       const H = helpers(o);
       if (!obj || typeof obj !== 'object' || obj.format !== '21board' || !obj.sync || typeof obj.sync !== 'object') return null;
       const s = obj.sync;
-      if (s.v !== 1 && s.v !== 2) return typeof s.v === 'number' && s.v > 2 ? { peer: null, skipped: [], newer: true } : null;
-      const v2 = s.v === 2, HASH_RE = /^[0-9a-z]{1,16}$/;
+      // (1 to SYNC_V: one above is a newer 21Board's, merged by none of this release)
+      if (!(Number.isInteger(s.v) && s.v >= 1 && s.v <= SYNC_V)) return typeof s.v === 'number' && s.v > SYNC_V ? { peer: null, skipped: [], newer: true } : null;
+      // (pictures named in Photos from 2 on; the pins, and a window's pin and a pin's name, only from 3: a file that says 2
+      // is read exactly as 2026.11.29-4 reads it)
+      const v2 = s.v >= 2, v3 = s.v >= 3, HASH_RE = /^[0-9a-z]{1,16}$/;
       if (!DEV_RE.test(s.dev || '')) return null;
       const skipped = [];
       let newer = false;
@@ -11210,8 +12392,38 @@
       const V = (a, x) => { const ok = okV(a); if (ok === 2) newer = true; return ok === 1 ? ver(a, Object.assign({ src: s.dev, has: true }, x)) : null; };
       const vvOk = v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 500 && Object.entries(v).every(([k, n]) => KEY_RE.test(k) && typeof n === 'number' && isFinite(n) && n >= 0);
       const cover = c => { const out = {}; if (c && typeof c === 'object') for (const [k, v] of Object.entries(c)) if (/^[\w.@~/-]{1,140}$/.test(k) && vvOk(v)) out[k] = v; return out; };
+      // A window (or a pin) in the file → its versions, into wins.
+      const winIn = (i, sc, pins, wins) => {
+        const iv = i && i.v;
+        if (!i || !WIDGET_RE.test(i.widgetId || '') || !Number.isInteger(i.instance) || i.instance < 1 || !WID_RE.test(i.wid || '') || !iv || typeof iv !== 'object' || wins.has(i.wid)) throw new Error('window');
+        const ex = V(iv.exists, { h: '1', val: true });
+        if (!ex) throw new Error('window');
+        const pw = { wid: i.wid, ident: { widgetId: i.widgetId, n: i.instance, createdAt: fin(i.createdAt, null), z: fin(i.z, 1) }, exists: ex, parts: {}, pending: [] };
+        const rv = { rect: normRect(i.rect), maximized: !!i.maximized }, label = normLabel(i.copyOf);
+        const vals = { rect: rv, open: !!i.open, label, data: i.data === undefined ? null : i.data, conf: i.config === undefined ? null : i.config, language: normLang(i.language),
+          pin: pins ? null : normPin(i.pin), name: pins ? normName(i.name) : null };
+        if (pins && v3 && iv.name && !vals.name) throw new Error('window');   // (a pin's name it can't read: the pin is left out)
+        // (content naming its pictures: only in a sync.v 2 file, and only with its fingerprint beside it)
+        const refs = iv.data && v2 ? refsIn(vals.data) : [], dh = refs && refs.length && i.vh && HASH_RE.test(i.vh.data || '') ? i.vh.data : null;
+        if (!refs || (refs.length && !dh)) throw new Error('window');
+        for (const k of WIN_PARTS) {
+          if (!iv[k] || ((k === 'pin' || k === 'name') && (!v3 || (k === 'pin') === pins))) continue;
+          const fh = k === 'rect' && i.vh && typeof i.vh.rect === 'string' && HASH_RE.test(i.vh.rect) ? i.vh.rect : k === 'data' ? dh : null;
+          const x = V(iv[k], { h: fh || partH(k, vals[k], sc, H), val: vals[k], scale: sc });
+          if (x) pw.parts[k] = x;
+        }
+        const pend = i.pending && Array.isArray(i.pending.data) ? i.pending.data : [];
+        for (const q of pend.slice(0, 50)) {
+          const qv = q && q.val !== undefined ? q.val : null, qr = v2 ? refsIn(qv) : [];
+          const qh = qr && qr.length ? (HASH_RE.test(q.h || '') ? q.h : null) : qr ? hj(qv) : null;
+          const x = q && qh && V(q.v, { h: qh, val: qv });
+          if (x) pw.pending.push(x);
+        }
+        wins.set(i.wid, pw);
+      };
       const pageOf = e => {
         const bd = e && e.board, v = bd && bd.v;
+        if (bd && bd.uid === PIN_UID) return null;   // (no page has the pins' uid)
         if (!bd || typeof bd !== 'object' || !H.UID_RE.test(bd.uid || '') || !v || typeof v !== 'object') throw new Error('page');
         const exists = V(v.exists, { h: '1', val: true });
         if (!exists) throw new Error('page');
@@ -11233,46 +12445,40 @@
         }
         if (v.photoLook) { const look = media.look ? H.look(media.look) : null, x = V(v.photoLook, { h: hj(look), val: look }); if (x) pp.parts.photoLook = x; }
         for (const i of Array.isArray(e.instances) ? e.instances : []) {
-          try {
-            const iv = i && i.v;
-            if (!i || !WIDGET_RE.test(i.widgetId || '') || !Number.isInteger(i.instance) || i.instance < 1 || !WID_RE.test(i.wid || '') || !iv || typeof iv !== 'object' || pp.wins.has(i.wid)) throw new Error('window');
-            const ex = V(iv.exists, { h: '1', val: true });
-            if (!ex) throw new Error('window');
-            const pw = { wid: i.wid, ident: { widgetId: i.widgetId, n: i.instance, createdAt: fin(i.createdAt, null), z: fin(i.z, 1) }, exists: ex, parts: {}, pending: [] };
-            const rv = { rect: normRect(i.rect), maximized: !!i.maximized }, label = normLabel(i.copyOf);
-            const vals = { rect: rv, open: !!i.open, label, data: i.data === undefined ? null : i.data, conf: i.config === undefined ? null : i.config, language: normLang(i.language) };
-            // (content naming its pictures: only in a sync.v 2 file, and only with its fingerprint beside it)
-            const refs = iv.data && v2 ? refsIn(vals.data) : [], dh = refs && refs.length && i.vh && HASH_RE.test(i.vh.data || '') ? i.vh.data : null;
-            if (!refs || (refs.length && !dh)) throw new Error('window');
-            for (const k of WIN_PARTS) {
-              if (!iv[k]) continue;
-              const fh = k === 'rect' && i.vh && typeof i.vh.rect === 'string' && HASH_RE.test(i.vh.rect) ? i.vh.rect : k === 'data' ? dh : null;
-              const x = V(iv[k], { h: fh || partH(k, vals[k], sc, H), val: vals[k], scale: sc });
-              if (x) pw.parts[k] = x;
-            }
-            const pend = i.pending && Array.isArray(i.pending.data) ? i.pending.data : [];
-            for (const q of pend.slice(0, 50)) {
-              const qv = q && q.val !== undefined ? q.val : null, qr = v2 ? refsIn(qv) : [];
-              const qh = qr && qr.length ? (HASH_RE.test(q.h || '') ? q.h : null) : qr ? hj(qv) : null;
-              const x = q && qh && V(q.v, { h: qh, val: qv });
-              if (x) pw.pending.push(x);
-            }
-            pp.wins.set(i.wid, pw);
-          } catch (err) { skipped.push(`window ${i && i.wid}`); }
+          try { winIn(i, sc, false, pp.wins); } catch (err) { skipped.push(`window ${i && i.wid}`); }
         }
         return pp;
       };
       const list = [obj].concat(Array.isArray(obj.pages) ? obj.pages.filter(e => e && !e.main) : []);
       for (const e of list) {
         if (e === obj && !obj.board) continue;
-        try { const pp = pageOf(e); if (!peer.pages.has(pp.uid)) peer.pages.set(pp.uid, pp); } catch (err) { skipped.push(`page ${e && e.board && e.board.uid}`); }
+        try { const pp = pageOf(e); if (pp && !peer.pages.has(pp.uid)) peer.pages.set(pp.uid, pp); } catch (err) { skipped.push(`page ${e && e.board && e.board.uid}`); }
+      }
+      // The pins (a sync.v 3 file only): their page, at scale 1, and their tombstones.
+      const pn = v3 && obj.pinned && typeof obj.pinned === 'object' ? obj.pinned : null;
+      if (pn) {
+        const ex = pn.v && typeof pn.v === 'object' ? V(pn.v.exists, { h: '1', val: true }) : null;
+        if (ex) {
+          const pp = { uid: PIN_UID, scale: 1, exists: ex, parts: {}, wins: new Map() };
+          for (const i of Array.isArray(pn.instances) ? pn.instances : []) {
+            if (i && H.noPin(i.widgetId)) { skipped.push(`pin ${i.wid}`); continue; }   // (a district app's: never a pin here)
+            try { winIn(i, 1, true, pp.wins); } catch (err) { skipped.push(`pin ${i && i.wid}`); }
+          }
+          peer.pages.set(PIN_UID, pp);
+        } else if (pn.v) skipped.push('pins');
+        for (const t of Array.isArray(pn.gone) ? pn.gone : []) {
+          const x = t && WID_RE.test(t.wid || '') ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
+          if (x && !(peer.pages.get(PIN_UID) && peer.pages.get(PIN_UID).wins.has(t.wid))) peer.gone.wins.set(`${PIN_UID} ${t.wid}`, { page: PIN_UID, wid: t.wid, exists: x }); else skipped.push('unpinned');
+        }
       }
       const g = s.gone && typeof s.gone === 'object' ? s.gone : {};
       for (const t of Array.isArray(g.pages) ? g.pages : []) {
+        if (t && t.uid === PIN_UID) continue;   // (never a page)
         const x = t && H.UID_RE.test(t.uid || '') && !peer.pages.has(t.uid) ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
         if (x) peer.gone.pages.set(t.uid, x); else skipped.push('deleted page');
       }
       for (const t of Array.isArray(g.windows) ? g.windows : []) {
+        if (t && t.page === PIN_UID) continue;   // (a pin's tombstone is in the pinned block only)
         const x = t && H.UID_RE.test(t.page || '') && WID_RE.test(t.wid || '') ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
         if (x && !(peer.pages.get(t.page) && peer.pages.get(t.page).wins.has(t.wid))) peer.gone.wins.set(`${t.page} ${t.wid}`, { page: t.page, wid: t.wid, exists: x }); else skipped.push('deleted window');
       }
@@ -11345,7 +12551,7 @@
           for (const [wid, pw] of pp.wins) {
             const T = (M.wgone || {})[wid], under = (vv, k) => leq(vv, C[`${wid}/${k}`] || {}) || (!!T && leq(vv, (k === 'exists' ? T.exists[1] : (T.cover || {})[k]) || {}));
             if (!under(pw.exists.vv, 'exists')) return false;
-            for (const k in pw.parts) if (k !== 'language' && !under(pw.parts[k].vv, k)) return false;   // (a window's language never brings it back: Rule 2)
+            for (const k in pw.parts) if (k !== 'language' && k !== 'pin' && !under(pw.parts[k].vv, k)) return false;   // (a window's language or pin never brings it back: Rule 2)
             for (const q of pw.pending) if (!under(q.vv, 'data')) return false;
           }
           continue;
@@ -11356,7 +12562,7 @@
           const mw = M.w[wid], T = M.wgone && M.wgone[wid];
           if (T) {
             if (!leq(pw.exists.vv, T.exists[1])) return false;
-            for (const k in pw.parts) if (k !== 'language' && !leq(pw.parts[k].vv, (T.cover || {})[k] || {})) return false;
+            for (const k in pw.parts) if (k !== 'language' && k !== 'pin' && !leq(pw.parts[k].vv, (T.cover || {})[k] || {})) return false;
             for (const q of pw.pending) if (!leq(q.vv, (T.cover || {}).data || {})) return false;
             continue;
           }
@@ -11403,7 +12609,8 @@
     }
 
     return { read, stamp, decode, sumText, join, shown, plan, encode, gc, includes, rebuild, photosWanted, picsWanted, ledger, records, patchSettings, joinPatches, newWid, copyWid,
-      partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang };
+      partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
+      PIN_UID, PIN_B, PIN_N, SYNC_V, normPin, normName, mineKey, keyOf };
   })();
   // #endregion
 
@@ -11439,25 +12646,36 @@
       }
       for (const [uid, p] of Object.entries(pages)) if (p.back && uid !== mine && !p.added) this.say(this.back(p, p.from.length ? p.from : summary.from));
       for (const x of summary.style || []) { const t = this.style(x); if (t) this.say(t); }
-      if (!here || !here.changed || here.deleted) return;
-      const by = here.from.length ? here.from : summary.from, ops = (seed.ops || []).filter(o => Keys.parse(o.key).board === S.boardId);
+      // Pins: a clash on a pin's content is said on any page, with the pin's name, and has no Undo (the copy pin keeps the
+      // other version). A pin changed with a window of it here: as if the page shown changed.
+      const pp = pages[Merge.PIN_UID], pinHere = !!pp && (pp.wids || []).some(w => Pins.wins(w).length > 0);
+      for (const c of (pp && pp.clashes) || []) this.say(this.clashLine(c, summary.from));
+      if ((!here || !here.changed || here.deleted || here.onlyPinsClosed) && !(pinHere && pp.changed && !(pp.clashes || []).length)) return;   // (pinned windows closed elsewhere: nothing to say)
+      const pinOps = o => /^(pin|pdata|pconf)$/.test(Keys.parse(o.key).kind);
+      const area = here && here.changed && !here.onlyPinsClosed ? here : pp;
+      const by = area.from.length ? area.from : summary.from, ops = (seed.ops || []).filter(o => Keys.parse(o.key).board === S.boardId || (pinHere && pinOps(o)));
       const skip = new Set((seed.skip || (summary.undo && summary.undo.skip) || []));
       const seedHere = { ops: ops.filter(o => !skip.has(o.key)), swaps: (seed.swaps || []).filter(w => w.page === mine), from: by };
       let text, button = 'Undo';
-      const clash = here.clashes.find(c => !c.arrived) || here.clashes[0];
-      if (here.back) text = this.back(here, by), button = null;
-      else if (here.undone) { text = here.mineUndone ? `${this.names(by, true)} undid the changes from this device.` : `${this.names(by, true)} undid the latest changes.`; button = 'Redo'; }
-      else if (clash) {
-        const w = getWidget(clash.widgetId), name = w ? w.name : 'A window', others = clash.devs.filter(d => d && d !== devKey());
-        const both = Array.from(new Set(clash.devs.filter(Boolean))).map(d => this.nameOf(d));
-        text = clash.mine ? `${name} was changed here and on ${this.names(others.length ? others : by)} at once. Both versions are kept.`
-          : `${name} was changed on ${both.length === 2 ? `${both[0]} and on ${both[1]}` : andList(both)} at once. Both versions are kept.`;
-      } else if (here.renamed) text = `This page was also renamed on ${this.names([here.renamed.by])}. It’s called “${here.renamed.name}” now.`;
+      const hc = area === here ? here.clashes : [], clash = hc.find(c => !c.arrived) || hc[0];
+      if (area.back) text = this.back(area, by), button = null;
+      else if (area.undone) { text = area.mineUndone ? `${this.names(by, true)} undid the changes from this device.` : `${this.names(by, true)} undid the latest changes.`; button = 'Redo'; }
+      else if (clash) text = this.clashLine(clash, by);
+      else if (area.renamed) text = `This page was also renamed on ${this.names([area.renamed.by])}. It’s called “${area.renamed.name}” now.`;
       else text = `Updated from ${this.names(by)}.`;
       // (nothing written here to undo: the device whose text stayed in the window, where the copy arrived made elsewhere)
       if (!seedHere.ops.length && !seedHere.swaps.length) button = null;
       if (locked || !button) { this.merge(text, null, seedHere); return; }   // (locked: no Undo; Board history has it)
       this.merge(text, button, seedHere);
+    },
+    // "Notes was changed here and on the laptop at once. Both versions are kept." A pin's, or an older device's typing in a
+    // window that shows a pin: the pin's name, in quotes.
+    clashLine(c, by) {
+      const pin = c.pin ? Pins.byWid(c.pin) : c.wid && Pins.byWid(c.wid), w = getWidget(c.widgetId);
+      const name = pin ? `“${pin.inst.name}”` : w ? w.name : 'A window', others = (c.devs || []).filter(d => d && d !== devKey());
+      const both = Array.from(new Set((c.devs || []).filter(Boolean))).map(d => this.nameOf(d));
+      return c.mine || both.length < 2 ? `${name} was changed here and on ${this.names(others.length ? others : by)} at once. Both versions are kept.`
+        : `${name} was changed on ${both.length === 2 ? `${both[0]} and on ${both[1]}` : andList(both)} at once. Both versions are kept.`;
     },
     // The theme, accent color or default widget language changed on another device ({by, theme, accent, accentColor,
     // widgetLanguage; an older release's letters says nothing}): they are the whole board's, on every device. No Undo:
@@ -11511,7 +12729,9 @@
       if (Lock.refuse()) return;
       if (!ops.length && !swaps.length) return;
       const b = S.boardId;
-      await BoardHistory.before('undo', `Before undoing the changes from ${this.names(from)}`);
+      // (and the pins among its records: the version holds them, with their content then)
+      const pins = Array.from(new Set(ops.map(o => Keys.parse(o.key)).filter(k => /^(pin|pdata|pconf)$/.test(k.kind)).map(k => ((S.pins.get(k.ikey) || {}).inst || {}).wid).filter(Boolean)));
+      await BoardHistory.before('undo', `Before undoing the changes from ${this.names(from)}`, { pins });
       if (b !== S.boardId) return;
       const keys = Array.from(new Set(ops.map(o => o.key)));
       let cur = [];
@@ -11596,7 +12816,8 @@
       modal.onclick = e => { if (e.target === modal) dialogResolve(null); };
       // (Enter in the field goes no further: dialogKey, on the document, would take it for a new key press after
       // the dialog it has just closed, and let the held key go on to press the button behind the dialog.)
-      if (field) field.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) dialogResolve(actions[0].value); } };
+      // (nor while the first button is disabled: the Pin box waits for a name no other pin has)
+      if (field) field.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const b0 = $('.modal-actions .btn', card); if (!e.repeat && !(b0 && b0.disabled)) dialogResolve(actions[0].value); } };
     });
   }
   // A key that is held down repeats. Enter held a moment too long would answer the dialog it has just opened;
@@ -11612,7 +12833,7 @@
   // While a dialog is open, Tab and Shift+Tab go round its buttons (and its text field). Left to the browser,
   // Tab walks on into the board behind the dialog, where Escape no longer closes it.
   function dialogTab(e) {
-    const items = $$('input, button', $('#modal .modal-card'));
+    const items = $$('input, button:not(:disabled)', $('#modal .modal-card'));
     if (!items.length || e.ctrlKey || e.altKey || e.metaKey) return;
     const i = items.indexOf(document.activeElement);   // (-1: the keyboard is somewhere else: bring it in)
     e.preventDefault();
@@ -12377,7 +13598,7 @@
     on: false, el: null, busy: false, ready: false, timer: 0,
     lockedHere: false,   // the board was locked in this tab (Lock.ask): here the lock ends the welcome, once the notice goes
     linked() { return Known.has(Keys.link('folder')) || !!Link.dir; },
-    blank() { return !Array.from(S.wins.values()).some(Boolean) && Pages.ids().length <= 1 && !BoardPhoto.media(); },
+    blank() { return !Array.from(S.wins.values()).some(Boolean) && Pages.ids().length <= 1 && !BoardPhoto.media() && !S.pins.size; },   // (nor a pin)
     should() { return !LAB && !Store.failed && S.settings.welcome === 'open' && !Lock.on() && !this.linked() && this.blank(); },
     // The tiles: [what, icon, label, line]. Kiosk mode: a board comes from a USB drive (Settings says so too), and no
     // Board Sync.
@@ -12539,6 +13760,77 @@
         this.done();
         toast((list.length > 1 ? `Board opened with ${list.length} pages.` : 'Board opened.') + (missing ? ` ${missing} widget${missing === 1 ? ' isn’t' : 's aren’t'} installed here.` : '') + picsLost(lost));
       } finally { this.busy = false; }
+    }
+  };
+
+
+  // ---------------------------------------------------------------------
+  // Window numbers (pins): a window that shows a pin here is numbered from PIN_N, out of the teacher's sight; one from
+  // PIN_N that shows none (unpinned, or its pin gone for good: link:pinned has its tombstone, or there is no
+  // link:pinned) takes the lowest free number from 1. A number is part of a window's key, so it moves only as 21Board
+  // starts, before anything reads the board, and only while no other tab of 21Board is open or starting (boot: the Web
+  // Lock 21board-tab, which every tab holds shared for its life, taken alone here) and no Board Sync round runs. A window
+  // whose pin may still be arriving (link:pinned has no tombstone for it) keeps its number. One transaction: each moved
+  // window's records are written under the new key with the same values (and updatedAt, base, u, m) and a new revision.
+  // Board Sync knows windows by wid, so a move makes no version.
+  // ---------------------------------------------------------------------
+  const Numbers = {
+    async tidy() {
+      if (LAB || Store.failed || Store.mem) return;
+      try {
+        if (window.__b21TidyHold) await window.__b21TidyHold;   // (tests only: a start held before its commit)
+        const db = await Store.open();
+        const keys = await new Promise((resolve, reject) => {
+          const t = db.transaction(DB_STORE, 'readwrite'), s = t.objectStore(DB_STORE), out = [];
+          t.oncomplete = () => resolve(out);
+          t.onabort = () => reject(t.error || new Error('Transaction aborted'));
+          const range = p => IDBKeyRange.bound(p, p + '￿');
+          const qi = s.getAll(range('inst:')), qp = s.getAll(range('pin:')), ql = s.get('link:pinned');
+          let left = 3;
+          const go = () => {
+            const here = new Set((qp.result || []).map(r => r.value && r.value.wid).filter(Boolean));
+            const L = ql.result && ql.result.value, tomb = L ? L.wgone || {} : null, groups = new Map(), moves = [];
+            for (const r of (qi.result || []).slice().sort((a, b) => (a.key < b.key ? -1 : 1))) {
+              const k = Keys.parse(r.key);
+              if (k.kind !== 'inst' || !r.value) continue;
+              const g = `${k.board}:${k.widgetId}`;
+              if (!groups.has(g)) groups.set(g, []);
+              groups.get(g).push({ r, k });
+            }
+            for (const list of groups.values()) {
+              const used = new Set(list.map(x => x.k.n));
+              for (const { r, k } of list) {
+                const pin = Merge.normPin(r.value.pin);
+                let to = 0;
+                if (pin && here.has(pin) && k.n < PIN_N) { to = PIN_N; while (used.has(to)) to++; }
+                else if (k.n >= PIN_N && (!pin || (!here.has(pin) && (!tomb || tomb[pin])))) { to = 1; while (used.has(to)) to++; }
+                if (!to) continue;
+                used.delete(k.n); used.add(to);
+                moves.push({ b: k.board, from: k.ikey, to: `${k.widgetId}:${to}`, n: to, inst: r });
+              }
+            }
+            if (!moves.length) return;
+            const got = new Map();
+            let wait = moves.length * 2;
+            const write = () => {
+              for (const m of moves) for (const kind of ['inst', 'data', 'conf']) {
+                const r = kind === 'inst' ? m.inst : got.get(`${kind}:${m.b}:${m.from}`);
+                if (!r) continue;
+                const key = `${kind}:${m.b}:${m.to}`;
+                s.put(Object.assign({}, r, { key, rev: Math.max((r.rev || 0) + 1, Date.now()), value: kind === 'inst' ? Object.assign({}, r.value, { n: m.n }) : r.value }));
+                s.delete(r.key);
+                out.push(r.key, key);
+              }
+            };
+            for (const m of moves) for (const kind of ['data', 'conf']) {
+              const q = s.get(`${kind}:${m.b}:${m.from}`);
+              q.onsuccess = () => { if (q.result) got.set(q.result.key, q.result); if (--wait === 0) write(); };
+            }
+          };
+          for (const q of [qi, qp, ql]) q.onsuccess = () => { if (--left === 0) go(); };
+        });
+        if (keys.length) Sync.announce(keys);   // (a tab on an older release, still open, shows them under their new keys)
+      } catch (err) { console.warn('21Board: window numbers weren’t tidied this time', err); }
     }
   };
 
@@ -12772,12 +14064,19 @@
           toast('This browser is blocking storage. Nothing will be saved. Use a normal window, not a private one.', { timeout: 10000 });
         }
       }
+      // (window numbers, while no other tab is open or starting; then this tab holds the lock shared for its life, so a
+      // tab that starts meanwhile reads the board only once that is done)
+      if (!LAB && navigator.locks) {
+        if (!Store.failed && !Store.mem) await navigator.locks.request('21board-tab', { mode: 'exclusive', ifAvailable: true }, async l => { if (l) await Link.locked(async k => { if (k) await Numbers.tidy(); }, true); });
+        await new Promise(granted => navigator.locks.request('21board-tab', { mode: 'shared' }, () => { granted(); return new Promise(() => {}); }));
+      }
       await reloadAll(true, { pick: !LAB });
     } catch (err) {
       await Startup.fail(err, { storage: true });   // comes back only if the teacher carries on without saving
       await reloadAll(true, { pick: !LAB });
     }
     Store.loaded = true;
+    Pins.prune();   // (Recently unpinned: entries 30 days old go)
     const ranBefore = Known.size > 0;   // (before this start writes anything: a new device has no records; see updatedNote)
     // Theme Auto is the default for new devices (since 2026.11.16-1). A device from before that never saved a setting
     // was showing Light: it keeps it. (It has records already; a new device, or one just erased, has none.) The
@@ -12815,7 +14114,8 @@
     // A window in the pseudo language (tests, Developer mode or the dev window only): never saved, kept while the window
     // is open. And the language a window shows.
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },
-    winLang: ikey => { const w = S.wins.get(ikey); return w ? w.frameLang : null; }
+    winLang: ikey => { const w = S.wins.get(ikey); return w ? w.frameLang : null; },
+    pins: Pins, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
   };
 
   // (A problem after the board is up is logged, as before; before that, the teacher is told.)

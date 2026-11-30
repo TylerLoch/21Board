@@ -491,6 +491,25 @@ SCENES.pages = async () => {
   await ctx.close();
 };
 
+// ---- 7b. pinned.jpg: five pins at the top of the Widget Picker, open from the right, and Period 3 open on the page
+SCENES.pinned = async () => {
+  const { ctx, p } = await newBoard();
+  const names = [['Ava', 'Ben', 'Chloe', 'Diego', 'Emma', 'Finn'], ['Grace', 'Hugo', 'Isla', 'Jamal', 'Kai', 'Lena'], ['Mia', 'Noah', 'Olivia', 'Priya', 'Quinn', 'Rosa', 'Sam', 'Tariq']];
+  const wids = await p.evaluate(n => window.__board21.pins.make([
+    { widgetId: 'name-picker', name: 'Period 1', data: { names: n[0] } }, { widgetId: 'name-picker', name: 'Period 2', data: { names: n[1] } },
+    { widgetId: 'name-picker', name: 'Period 3', data: { names: n[2] }, config: { style: 'wheel' } }, { widgetId: 'task-timer', name: 'Morning routine' }, { widgetId: 'timer', name: 'Transition' }]), names);
+  const ik = await p.evaluate(w => window.__board21.pins.open(w, { side: 'right' }), wids[2]);
+  await wait(p, 1500);
+  await setRect(p, ik, { x: 900, y: 400, w: 700, h: 620 });   // (right beside the picker, so the picture is all picker and window)
+  await wait(p, 1200);
+  await deselect(p);
+  await pickerOpen(p, 'right');
+  log('  pinned', JSON.stringify(await p.$$eval('#panel [data-pin] .widget-name', els => els.map(e => e.textContent))));
+  const b = union(await rectOf(p, ik), await p.locator('#panel').boundingBox(), await p.locator('.picker-btn.right').boundingBox());
+  await shot(p, 'pinned.jpg', padded(b, 24));
+  await ctx.close();
+};
+
 // ---- 8. history.jpg: Board history beside Settings, with a version open. The story: the board was set up at 7:45,
 // saved by hand, then a curious student closed every window at 8:05. At 8:20 the teacher opens Board history.
 async function untilQuiet(p, ms = 30000) { for (const end = Date.now() + ms; Date.now() < end; await wait(p, 500)) if (!(await S.toastsShown(p)).length) return true; return false; }

@@ -1409,7 +1409,7 @@ module.exports = T => {
     await syncNow(B.p);
     const took = Date.now() - t1, bj = await ownJSON(B.p);
     ok(!!bj && bj.instances.some(i => i.data && i.data.text === 'One, typed while a read hangs') && took < 9000, `a read that never settles: the smartboard’s own change is still written, and its round gives up in time (${took} ms)`);
-    ok(await B2.evaluate(() => new Promise(r => { const t = Date.now(); setTimeout(() => r(Date.now() - t < 1000), 50); })) && await B2.evaluate(() => navigator.locks.query()).then(q => q.held.length === 0),
+    ok(await B2.evaluate(() => new Promise(r => { const t = Date.now(); setTimeout(() => r(Date.now() - t < 1000), 50); })) && await B2.evaluate(() => navigator.locks.query()).then(q => q.held.filter(l => l.name !== '21board-tab').length === 0),   // (every tab holds 21board-tab, shared, for its life)
       'another tab on the smartboard isn’t held up (the lock is free again)');
     await B2.close();
     await B.p.evaluate(() => { window.__drive = {}; }); await syncWaits(B.p);
@@ -1428,7 +1428,7 @@ module.exports = T => {
 
     // ---- 42. A file from a newer 21Board: the note and the status say so; nothing in it is merged; others still merge.
     const fut = '21Board (new laptop) [zzzz].21board';
-    await putText(B.p, fut, JSON.stringify({ format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Future', uid: 'aaaaaaaa-0000-4000-8000-000000000000' }, instances: [], sync: { v: 3, dev: 'zzzzzzzzzzzz', name: 'the new laptop', seq: Date.now(), sum: '' } }));
+    await putText(B.p, fut, JSON.stringify({ format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Future', uid: 'aaaaaaaa-0000-4000-8000-000000000000' }, instances: [], sync: { v: (await B.p.evaluate(() => window.__board21.SYNC_V || 2)) + 1, dev: 'zzzzzzzzzzzz', name: 'the new laptop', seq: Date.now(), sum: '' } }));
     await syncNow(B.p);
     ok(await B.p.locator('.folder-note:not([hidden])', { hasText: 'Update 21Board' }).count() >= 1 && await B.p.evaluate(() => window.__board21.link.problem()) === 'newer', 'a device with a newer 21Board: the note on the board says “Update 21Board”');
     ok(/The new laptop uses a newer 21Board\. Update 21Board on this device to keep syncing\./.test(await B.p.evaluate(() => window.__board21.link.status())), 'and the status says so');
@@ -2674,6 +2674,184 @@ module.exports = T => {
 
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close();
+  }],
+  ['Board Sync: pinned widgets on every device (sync.v 2 then higher, a round for typing, pin, rename, unpin, another page, closing quietly, a version before a merge, a pin’s picture in Photos, Unpin from Settings and Bring back on the other device, an older device’s file, a switch brings every pin, and a number moved at start)', async (browser) => {
+    const errors = [], crypto = require('crypto');
+    const sha = buf => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 32);
+    const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
+    const E = (p, f, a) => p.evaluate(f, a);
+    const pinBy = (p, name) => E(p, n => { const x = window.__board21.pins.shown().concat(Array.from(window.__board21.state.pins.values()).filter(v => v.inst).map(v => ({ inst: v.inst, data: v.data }))).find(v => v.inst && v.inst.name === n); return x ? { wid: x.inst.wid, data: x.data } : null; }, name);
+    const pinText = async (p, name) => { const x = await pinBy(p, name); return x && x.data ? x.data.text || '' : null; };
+    const winsOfPin = (p, wid) => E(p, async w => (await window.__board21.store.getAll()).filter(r => /^inst:/.test(r.key) && r.value && r.value.pin === w).map(r => r.key), wid);
+    const store = p => E(p, async () => (await window.__board21.store.getAll()).map(r => r.key));
+    const merges = (p, label) => E(p, l => window.__board21.history.metas.filter(m => !l || m.label === l).length, label);
+    const say = p => heard(p);
+    const pagesMenu = p => E(p, () => window.__board21.pages.ids().map(b => window.__board21.pages.name(b)).join(' | '));
+    const go = (p, i) => E(p, i => window.__board21.pages.go(window.__board21.pages.ids()[i]), i);
+    const hereKey = async (p, wid) => { const b = await E(p, () => window.__board21.state.boardId); return ((await winsOfPin(p, wid)).find(k => k.startsWith(`inst:${b}:`)) || '').split(':').slice(2).join(':') || null; };
+    const tapPin = async (p, name) => { await p.click('.picker-btn.left'); await p.waitForSelector('#panel.open'); await p.locator('#panel [data-pin]', { hasText: name }).first().click(); await p.waitForTimeout(1200); };
+    // Two pages on each, the smartboard on page 2.
+    await addNote(A.p, 'x'); await A.p.evaluate(async () => { await window.__board21.pages.create(); }); await A.p.waitForTimeout(500); await go(A.p, 0); await A.p.waitForTimeout(500);
+    await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
+    await go(B.p, 1); await B.p.waitForTimeout(600);
+
+    // 1. sync.v 2 before any pin; Pin… and typing; above 2 for both after; the smartboard is told nothing.
+    const j0 = [await ownJSON(A.p), await ownJSON(B.p)];
+    const old2 = await fileText(B.p, await ownFile(B.p));
+    ok(j0.every(j => j && j.sync.v === 2 && !('pinned' in j)), `1. before any pin both files are sync.v 2 with no pinned block (${j0.map(j => j && j.sync.v)})`);
+    const nik = await addNote(A.p, 'Words'); await exchange(A, B);
+    await hear(B.p); const m0 = await merges(B.p), pages0 = await pagesMenu(B.p);
+    await E(A.p, ik => window.__board21.pins.pin(ik, 'Homework'), nik); await A.p.waitForTimeout(500);
+    await typeNote(A.p, nik, 'Words and more'); await exchange(A, B);
+    const j1 = [await ownJSON(A.p), await ownJSON(B.p)], k1 = [await store(A.p), await store(B.p)];
+    ok(!(await say(B.p)).length && await merges(B.p) === m0, `1. the smartboard shows no merge message and saves no version for it (${(await say(B.p)).join(' | ')})`);
+    ok(j1.every(j => j.sync.v > 2) && k1.every(k => k.includes('link:pinned') && !k.includes('link:mine-pinned-widgets')) && await pagesMenu(B.p) === pages0 && !/Pinned/.test(pages0),
+      `1. both files are now above sync.v 2; both stores have link:pinned and no link:mine-pinned-widgets; the Pages menu is as before (${j1.map(j => j.sync.v)}; ${await pagesMenu(B.p)})`);
+    await tapPin(B.p, 'Homework');
+    const bik = await hereKey(B.p, (await pinBy(B.p, 'Homework')).wid);
+    ok(!!bik && /Words and more/.test(await noteOf(B.p, bik)), '1. the smartboard\'s picker shows Homework, and a tap on its page 2 opens it with the text');
+    await typeNote(A.p, nik, 'Words, more, and most');
+    // (no syncNow: the laptop's own round writes its file)
+    const wanted = await eventually(async () => /most/.test(JSON.stringify((await ownJSON(A.p)).pinned || {})), 20000);
+    await exchange(A, B);
+    ok(wanted && await eventually(async () => /most/.test(await noteOf(B.p, bik))), `1. typing in the laptop's window asks for a round, and the smartboard's window shows it (${wanted})`);
+
+    // 2. Rename: the smartboard's tile and title follow.
+    await E(A.p, () => { const P = window.__board21.pins, x = P.shown().find(v => v.inst.name === 'Homework'); return P.rename(x, 'Spelling'); }); await exchange(A, B);
+    ok(await E(B.p, ik => document.querySelector(`.win[data-ikey="${ik}"] .win-label .name`).textContent, bik) === 'Spelling' && !!(await pinBy(B.p, 'Spelling')), '2. renamed on the laptop: the smartboard\'s tile and window title follow');
+    const SP = (await pinBy(A.p, 'Spelling')).wid;
+
+    // 3. The laptop closes its window of it on page 1 (the one Pin… took the content from): quiet everywhere.
+    await go(B.p, 0); await B.p.waitForTimeout(600);
+    await hear(B.p); const mA = await merges(A.p), mB = await merges(B.p);
+    await E(A.p, ik => window.__board21.closeWin(ik, { quiet: true }), nik); await A.p.waitForTimeout(500);
+    await exchange(A, B);
+    const p1B = await E(B.p, w => Array.from(window.__board21.state.insts.values()).some(i => i.pin === w), SP);
+    ok(await merges(A.p) === mA && await merges(B.p) === mB && !(await say(B.p)).length && !p1B, `3. closing it saves no version on the laptop; the smartboard shows no message, saves none, and its window there is gone (${(await say(B.p)).join(' | ')}; ${[await merges(A.p) - mA, await merges(B.p) - mB, p1B]})`);
+
+    // 4. A version before a merge: the smartboard on page 1, its only window of Spelling on page 2; the laptop resets it.
+    await E(A.p, async () => { await window.__board21.pages.create(); }); await A.p.waitForTimeout(600);
+    await tapPin(A.p, 'Spelling');
+    const a3 = await hereKey(A.p, SP);
+    const textNow = await pinText(A.p, 'Spelling');
+    await E(A.p, ik => window.__board21.pins.reset(ik), a3); await A.p.waitForTimeout(800);
+    await exchange(A, B);
+    const page2 = +((await winsOfPin(B.p, SP))[0] || '').split(':')[1];   // (the page holding the smartboard's window of Spelling: the laptop's new page comes before it)
+    const bWas = await E(B.p, () => window.__board21.state.boardId);
+    await E(B.p, b => window.__board21.pages.go(b), page2); await B.p.waitForTimeout(800);   // (Board history lists the page shown's versions, newest first)
+    const v4 = await E(B.p, async () => { const H = window.__board21.history, m = H.metas.find(x => x.label === 'Before changes from the laptop'); if (!m) return null; const r = await H.get(m.id); return { b: m.b, text: JSON.stringify(r && r.body && r.body.exp) }; });
+    await E(B.p, b => window.__board21.pages.go(b), bWas); await B.p.waitForTimeout(800);
+    ok(!!v4 && v4.b === page2 && v4.text.includes(textNow), `4. the smartboard keeps a version of page 2, “Before changes from the laptop”, whose export holds Spelling's text (${v4 && v4.b}, ${page2})`);
+    await typeNote(A.p, a3, 'Ship'); await exchange(A, B);
+
+    // 5. The smartboard unpins from its window on page 2.
+    await go(B.p, 1); await B.p.waitForTimeout(600); await hear(A.p);
+    await E(B.p, ik => window.__board21.pins.unpin(ik), bik); await B.p.waitForTimeout(600);
+    await exchange(A, B);
+    const k5 = await store(A.p);
+    await openSettings(A.p); const g5 = await A.p.locator('#settings [data-act="group"][data-val="pinned"]').count(); await A.p.keyboard.press('Escape');
+    ok(!(await pinBy(A.p, 'Spelling')) && !(await winsOfPin(A.p, SP)).length && /Ship/.test(await noteOf(B.p, bik)) && !(await say(A.p)).some(t => /deleted|back/i.test(t)) && !g5 && !k5.some(k => k.startsWith('unpinned:')),
+      `5. unpinned from the smartboard's window: on the laptop the pin and its windows go, the smartboard's window is regular with “Ship”, no page message, no Pinned group, and nothing in Recently unpinned (${(await say(A.p)).join(' | ')})`);
+    await B.p.locator('.toast', { hasText: 'is unpinned.' }).locator('button', { hasText: 'Undo' }).click(); await B.p.waitForTimeout(1000);
+    await exchange(A, B);
+    ok(!!(await pinBy(A.p, 'Spelling')), '5. the smartboard\'s Undo, then an exchange: Spelling is back on the laptop');
+
+    // 6. Unpin from Settings on the smartboard, Bring back on the laptop; an older copy comes back.
+    for (const d of [A, B]) {   // (every window of Spelling closed, on every page)
+      for (const b of await E(d.p, () => window.__board21.pages.ids())) {
+        await E(d.p, b => window.__board21.pages.go(b), b); await d.p.waitForTimeout(400);
+        let ik; while ((ik = await hereKey(d.p, SP))) { await E(d.p, ik => window.__board21.closeWin(ik, { quiet: true }), ik); await d.p.waitForTimeout(300); }
+      }
+    }
+    await exchange(A, B);
+    await E(B.p, w => window.__board21.pins.unpinClosed(w, { ask: false }), SP); await B.p.waitForTimeout(600); await exchange(A, B);
+    const listed = () => E(A.p, () => window.__board21.pins.listed().map(e => e.value.name));
+    const l6 = await listed();
+    await openSettings(A.p, ['pinned']); await A.p.click('#settings #grp-pinned [data-act="pinned-back"]'); await A.p.waitForTimeout(600); await A.p.keyboard.press('Escape');
+    await exchange(A, B);
+    ok(l6.includes('Spelling') && /Ship/.test(await pinText(B.p, 'Spelling') || '') && !(await E(B.p, () => window.__board21.pins.listed().length)),
+      `6. unpinned from Settings on the smartboard: the laptop lists it in Recently unpinned; its Bring back brings it back on the smartboard with its text, and the smartboard's entry goes (${l6})`);
+    await tapPin(A.p, 'Spelling');
+    const a6 = await hereKey(A.p, SP);
+    await typeNote(A.p, a6, 'Newer'); await E(A.p, ik => window.__board21.closeWin(ik, { quiet: true }), a6); await A.p.waitForTimeout(400);
+    await E(A.p, w => window.__board21.pins.unpinClosed(w, { ask: false }), SP); await A.p.waitForTimeout(400);
+    await exchange(A, B);
+    await openSettings(B.p, ['pinned']); await B.p.click('#settings #grp-pinned [data-act="pinned-back"]'); await B.p.waitForTimeout(600); await B.p.keyboard.press('Escape');
+    await exchange(A, B);
+    const older = await pinText(A.p, 'Spelling'), still6 = await listed();
+    await openSettings(A.p, ['pinned']); await A.p.click('#settings #grp-pinned [data-act="pinned-back"]'); await A.p.waitForTimeout(600); await A.p.keyboard.press('Escape');
+    const two = await E(A.p, () => window.__board21.pins.shown().filter(v => v.inst.name === 'Spelling').map(v => (v.data || {}).text || ''));
+    ok(/Ship/.test(older || '') && still6.includes('Spelling') && two.length === 2 && two.some(t => /Newer/.test(t)), `6. an older copy comes back: the laptop's Spelling holds the older text, its own entry is still listed, and its Bring back adds a second Spelling with “Newer” (${older}; ${still6}; ${JSON.stringify(two)})`);
+    await E(A.p, () => { const P = window.__board21.pins, x = P.shown().find(v => v.inst.name === 'Spelling' && /Newer/.test((v.data || {}).text || '')); return x && P.unpinClosed(x.inst.wid, { ask: false }); }); await exchange(A, B);
+
+    // 7. A pin's picture in Photos; a closed pin emptied elsewhere.
+    const pk = await addWin(A.p, 'image'); const big = await drawPic(A.p, 900, 700, 'image/png', { noise: 40 });
+    await picOpen(A.p, picFile('Big.png', big, 'image/png'), pk);
+    await E(A.p, ik => window.__board21.pins.pin(ik, 'Our picture'), pk); await A.p.waitForTimeout(400);
+    await E(A.p, ik => window.__board21.closeWin(ik, { quiet: true }), pk); await A.p.waitForTimeout(400); await syncNow(A.p);
+    const f7 = await ownJSON(A.p), e7 = ((f7.pinned || {}).instances || []).find(i => i.name === 'Our picture'), files7 = await E(A.p, o => window.__board21.picsOfFile(o), f7);
+    ok(!!e7 && e7.data && e7.data.src && typeof e7.data.src.b21photo === 'string' && files7.includes(e7.data.src.b21photo), `7. a pinned Picture over 32 KB: the laptop's file names it in Photos under pinned, and picsOfFile lists it (${JSON.stringify(e7 && e7.data && e7.data.src)})`);
+    const qik = await addNote(A.p, 'Quiz text'); await E(A.p, ik => window.__board21.pins.pin(ik, 'Quiz'), qik); await E(A.p, ik => window.__board21.closeWin(ik, { quiet: true }), qik); await A.p.waitForTimeout(400);
+    await exchange(A, B);
+    await tapPin(A.p, 'Quiz');
+    const qa = await hereKey(A.p, (await pinBy(A.p, 'Quiz')).wid);
+    await E(A.p, ik => window.__board21.pins.reset(ik), qa); await A.p.waitForTimeout(600); await E(A.p, ik => window.__board21.closeWin(ik, { quiet: true }), qa); await A.p.waitForTimeout(400);   // (emptied: its content gone, as Reset leaves it)
+    const q0 = await merges(B.p, 'Before changes from the laptop');
+    await exchange(A, B);
+    const q7 = await E(B.p, async () => { const H = window.__board21.history, m = H.metas.find(x => x.label === 'Before changes from the laptop'); const r = m && await H.get(m.id), exp = r && r.body && r.body.exp; return exp && exp.pinned ? JSON.stringify(exp.pinned) : ''; });
+    ok(await merges(B.p, 'Before changes from the laptop') > q0 && /Quiz text/.test(q7), `7. a closed pin emptied on the laptop: the smartboard keeps a version of the page it shows first, whose pinned holds Quiz's text (${q7.slice(0, 120)})`);
+
+    // 8. An older device's sync.v 2 file beside the newer ones: its page comes in, every pin stays, no pin named in a message.
+    const d8 = JSON.parse(old2);
+    d8.sync.dev = 'desk12345678'.slice(0, 12); d8.sync.name = 'the desktop'; d8.sync.seq = Date.now(); d8.board.uid = 'deskdesk-0000-4000-8000-000000000001'; d8.board.name = 'Desktop page'; d8.board.v.name = [d8.sync.dev, { [d8.sync.dev]: Date.now() }, Date.now()];
+    d8.board.v.exists = [d8.sync.dev, { [d8.sync.dev]: Date.now() }, Date.now()]; delete d8.pages; d8.instances = []; d8.sync.gone = { pages: [], windows: [] }; d8.sync.sum = '';
+    d8.sync.sum = sha(Buffer.from(JSON.stringify(Object.assign({}, d8, { sync: Object.assign({}, d8.sync, { sum: '' }) }))));
+    const pinsBefore = await E(A.p, () => window.__board21.pins.shown().length);
+    await hear(A.p);
+    await putText(A.p, '21Board (desktop) [desk].21board', JSON.stringify(d8)); await syncNow(A.p);
+    ok(await eventually(async () => (await pagesMenu(A.p)).includes('Desktop page')) && await E(A.p, () => window.__board21.pins.shown().length) === pinsBefore && !(await say(A.p)).some(t => /Spelling|Quiz|picture/.test(t) && !/is pinned to the Widget Picker/.test(t)),
+      `8. an older device's file: the laptop adds its page, keeps every pin, and names no pin in a message (${await pagesMenu(A.p)}; ${(await say(A.p)).join(' | ')})`);
+
+    // 9. A number moved at start: no version, nothing for the other device; a pin still arriving keeps 1000.
+    await go(A.p, 0); await A.p.waitForTimeout(600);
+    const rik = await addNote(A.p, 'Read'); await E(A.p, ik => window.__board21.pins.pin(ik, 'Reading'), rik); await exchange(A, B);
+    const RD = (await pinBy(A.p, 'Reading')).wid, wB0 = await fileText(A.p, await ownFile(B.p)), seqA = (await ownJSON(A.p)).sync.seq;
+    const mB9 = await merges(B.p); await hear(B.p);
+    await A.p.reload(); await boardUp(A.p); await syncWaits(A.p); await linkFolder(A.p);
+    const moved = (await winsOfPin(A.p, RD)).map(k => +k.split(':')[3]);
+    await exchange(A, B);
+    const seqs = (await ownJSON(A.p)).sync.seq;
+    ok(moved.length === 1 && moved[0] >= await E(A.p, () => window.__board21.PIN_N) && await fileText(A.p, await ownFile(B.p)) === wB0 && !(await say(B.p)).length && await merges(B.p) === mB9 && seqs > seqA,
+      `9. reloaded, the laptop's window of Reading takes a number from 1000; the smartboard writes nothing and says nothing, and the laptop wrote its file (${moved}; ${seqs > seqA})`);
+    const pend = await E(A.p, async () => { const W = window.__board21, n = W.PIN_N + 5, ik = 'notes:' + n; await W.writer.put(`inst:${W.state.boardId}:${ik}`, 'inst', { widgetId: 'notes', n, open: true, rect: { x: 50, y: 50, w: 300, h: 300 }, z: 9, maximized: false, createdAt: Date.now(), wid: 'notes@' + Date.now(), pin: 'notes@123' }); return ik; });
+    await A.p.reload(); await boardUp(A.p); await syncWaits(A.p); await linkFolder(A.p);
+    const kept9 = await E(A.p, ik => window.__board21.state.insts.has(ik), pend);
+    ok(kept9, '9. a window whose pin may still be arriving keeps its number from 1000 at the next start');
+    await E(A.p, ik => window.__board21.deleteInstance(ik, { history: false }), pend);
+
+    // 10. A switch brings every pin: Room 12 gets Spelling; the first folder keeps it.
+    const C = await syncDev(browser, 'Room 12', errors);
+    await renamePage(C.p, 'Room 12 page'); await addNote(C.p, 'Room 12 note');
+    await C.p.evaluate(() => { window.__drive = { pick: 'Room 12' }; }); await linkFolder(C.p);
+    const folderFiles = (p, n) => p.evaluate(async n => { let d = await navigator.storage.getDirectory(); for (const x of n.split('/')) d = await d.getDirectoryHandle(x); const o = {}; for await (const [k, h] of d.entries()) if (h.kind === 'file') o[k] = await (await h.getFile()).text(); return o; }, n);
+    await seedFolder(A.p, 'Room 12', await folderFiles(C.p, 'Room 12'));
+    const firstFile = await ownFile(A.p);
+    await A.p.evaluate(() => { window.__drive = { pick: 'Room 12' }; });
+    await openSettings(A.p); await A.p.click('#settings [data-act="link-choose"]');
+    await setupStep(A.p, 'done', 30000);
+    const last = await setupSaid(A.p);
+    await A.p.screenshot({ path: OUT + 'setup-pins.png' });
+    await A.p.locator('#sync-setup .btn', { hasText: 'Done' }).click(); await A.p.keyboard.press('Escape');
+    await eventually(() => A.p.evaluate(() => { const l = window.__board21.link; return !l.sync.mode && !l.running && !l.timers.full; }), 15000);
+    await syncNow(A.p);
+    await seedFolder(C.p, 'Room 12', await folderFiles(A.p, 'Room 12')); await syncNow(C.p);
+    const farewell = JSON.parse((await folderFiles(A.p, '21Board'))[firstFile] || '{}');
+    ok(/Your pins came along\./.test(last) && (await pagesMenu(A.p)).includes('Room 12 page') && !!(await pinBy(A.p, 'Spelling')) && !!(await pinBy(C.p, 'Spelling')) && ((farewell.pinned || {}).instances || []).some(i => i.name === 'Spelling') && !!(await pinBy(B.p, 'Spelling')),
+      `10. a switch to Room 12's folder: the laptop shows its pages and keeps Spelling; set-up's last step says “Your pins came along.”; Room 12 gets Spelling; the first folder's laptop file still holds it, and the smartboard keeps it (${last})`);
+    await B.p.setViewportSize({ width: 1366, height: 768 }); await B.p.waitForTimeout(300);
+    await B.p.screenshot({ path: OUT + 'sync-pinned-smartboard.png' });
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await A.c.close(); await B.c.close(); await C.c.close();
   }],
   ];
 };

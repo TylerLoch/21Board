@@ -251,7 +251,7 @@ window.NamePicker = {
     <textarea id="list" data-t-placeholder="edit.placeholder" spellcheck="false" aria-label="Names, one per line" data-t-aria-label="edit.label" translate="no"></textarea>
   </section>
 <script>
-  // Content (Board21.save): { names, left, picked, pickId, current, versusLook, groups, groupId, bracket, bracketId }.
+  // Content (Board21.save): { names, left, picked, pickId, current, versusLook, groups, groupId, bracket, bracketId, shown }.
   // Names are content, so templates never carry them.
   //   names   the list. The same name can be in it more than once: two Emmas are two students.
   //   left    with No repeats: the names not picked yet in this round, once for each student still to go (null: all).
@@ -274,6 +274,8 @@ window.NamePicker = {
   //           { seeds, picks, id } (id: its bracketId), or null: Undo brings it back, with its id, once this one has no
   //           taps left. One level only.
   //   bracketId a new one with every draw of a bracket, made as pickId is: a copy that sees a new one plays the draw.
+  //   shown   a pinned Name Picker: the id (pickId, groupId, or bracketId) of the last draw whose show the window that
+  //           made it finished. Its other windows show the result then, never a second show. Null otherwise.
   // Config (Board21.saveConfig): { noRepeats, style: 'name' | 'wheel' | 'spotlight' | 'lotto' | 'versus' | 'groups' |
   //   'bracket', winners: 1-6, groups: 2-6, quick, sound }. Settings, so templates keep them. A new Name Picker starts as the wheel;
   //   one from before styles keeps Big name.
@@ -287,12 +289,16 @@ window.NamePicker = {
   const motion = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   const reduced = () => !!(motion && motion.matches);
 
-  let state = { names: [], left: null, picked: [], pickId: null, current: null, versusLook: null, groups: [], groupId: null, bracket: null, bracketId: null };
+  let state = { names: [], left: null, picked: [], pickId: null, current: null, versusLook: null, groups: [], groupId: null, bracket: null, bracketId: null, shown: null };
   let config = readConfig(null);
   let mounted = null;       // the style on the stage: { id, root, api, live }
   let showing = null;       // the show running: { at (when it started), timer (ends it if the style never says) }
   let editAsked = false;    // the names list was opened here on purpose (Edit names, Add names), not just for a new picker
   let drewAt = -1e9;        // when this copy last drew a pick, groups, or a bracket (performance.now())
+  // A pinned Name Picker shows in every window of its pin. Only the window where it was tapped saves `shown`, once its
+  // show is over: mine is the id it made, until then. held: a pick made in another window of the pin, waiting for that
+  // window's show to end ({ next, id, timer }).
+  let mine = null, held = null;
 
   // How many of each name `list` holds, and taking one of them (false: none left). A long list from a file is read
   // once, not searched again for every name in it.
@@ -314,7 +320,8 @@ window.NamePicker = {
     const picked = among(names, texts(d.picked) || texts([d.current]) || []).slice(0, MOST);
     const groups = readGroups(d.groups, names), bracket = readBracket(d.bracket, true);
     return { names, left: left && without(names, without(names, left)), picked, pickId: id(d.pickId), current: picked[0] || null, versusLook: lookOf(d.versusLook),
-      groups, groupId: groups.length ? id(d.groupId) : null, bracket, bracketId: bracket ? id(d.bracketId) : null };
+      groups, groupId: groups.length ? id(d.groupId) : null, bracket, bracketId: bracket ? id(d.bracketId) : null,
+      shown: typeof d.shown === 'string' && d.shown.length > 0 && d.shown.length <= 64 ? d.shown : null };
   }
   // A look we have, or null (a file may name one we don't).
   const lookOf = v => typeof v === 'string' && Object.prototype.hasOwnProperty.call(NamePicker.looks, v) ? v : null;
@@ -658,6 +665,7 @@ window.NamePicker = {
     state.versusLook = versus() ? dealLook() : null;   // (saved with the pick: every copy plays it in the same look)
     state.pickId = newPickId();
     drewAt = performance.now();
+    if (pinned()) mine = state.pickId;
     save();   // before the show: every copy of the board shows these winners, and a reload shows them too
     startShow();
   }
@@ -669,6 +677,7 @@ window.NamePicker = {
     state.groups = Array.from({ length: k }, (_, g) => order.filter((_, j) => j % k === g).map(i => names[i]));
     state.groupId = newPickId() + '-' + config.groups + k;   // (see drawnAs())
     drewAt = performance.now();
+    if (pinned()) mine = state.groupId;
     save();
     startShow();
   }
@@ -682,6 +691,7 @@ window.NamePicker = {
     state.bracket = { seeds: draw(names.length, names.length).map(i => names[i]), picks: [], before: was ? { seeds: was.seeds, picks: was.picks, id: state.bracketId } : null };
     state.bracketId = newPickId();
     drewAt = performance.now();
+    if (pinned()) mine = state.bracketId;
     save();
     startShow();
   }
@@ -724,9 +734,13 @@ window.NamePicker = {
   function keepKeys(had, inStage) {
     if ((inStage && !$('stage').contains(document.activeElement)) || (had === $('undo') && $('undo').hidden)) $('go').focus({ preventScroll: true });
   }
+  const pinned = () => !!(Board21.context && Board21.context.pin);
+  // The show made here is over: the other windows of the pin may show its result now.
+  function shownMine() { if (!mine) return; state.shown = mine; mine = null; save(); }
   function startShow() {
     say('');
     if (reduced() || document.hidden || !pickVisible() || !mounted || typeof mounted.api.play !== 'function') {
+      shownMine();
       render({ fade: true }); announce();
       // Reduce motion still plays the show's last sound, when Sound is ticked.
       if (reduced() && pickVisible()) Sound.play(ending());
@@ -741,6 +755,7 @@ window.NamePicker = {
     if (!showing) return;
     clearTimeout(showing.timer);
     showing = null;
+    shownMine();
     document.body.classList.remove('showing');
     renderChrome();
     announce();
@@ -972,10 +987,37 @@ window.NamePicker = {
   });
 
   // ---- Changed in another copy of the board (another tab, the smartboard), or by an import.
-  Board21.on('data', d => {
-    const next = readState(d), was = state;
-    if (JSON.stringify(next) === JSON.stringify(state)) return;   // (nothing new: a show running goes on)
+  // A pick held from another window of the pin (see held): shown now, with no sound.
+  function release() {
+    if (!held) return;
+    const h = held;
+    held = null; clearTimeout(h.timer);
+    state = Object.assign(h.next, { shown: state.shown });
+    render({ fade: true }); announce();
+  }
+  const sansShown = x => JSON.stringify(Object.assign({}, x, { shown: null }));
+  Board21.on('data', (d, info) => {
+    mine = null;   // (a data event never saves: only the window where it was tapped says its show is over)
+    const next = readState(d);
+    // (only `shown` changed: stored, and a pick waiting on it is shown. A show running here goes on.)
+    if (sansShown(next) === sansShown(held ? held.next : state)) {
+      state.shown = next.shown;
+      if (held && next.shown === held.id) release();
+      return;
+    }
+    release();
+    const was = state;
+    if (sansShown(next) === sansShown(state)) { state.shown = next.shown; return; }   // (nothing new: a show running goes on)
     const had = document.activeElement, inStage = $('stage').contains(had);
+    // A pick, groups, or a bracket made just now in another window of this pin: its show plays there. This window keeps
+    // its stage and holds the new one until that show is over, or its length and a second at most.
+    const madeNow = x => (grouping() ? x.groupId && x.groupId !== was.groupId && x.groups.length : bracketing() ? x.bracketId && x.bracketId !== was.bracketId && x.bracket : x.pickId && x.pickId !== was.pickId && x.picked.length);
+    const madeId = grouping() ? next.groupId : bracketing() ? next.bracketId : next.pickId;
+    if (info && info.reason === 'window' && madeNow(next) && Math.abs(Date.now() - pickedAt(madeId)) < FRESH && next.shown !== madeId) {
+      if (!grouping() && !bracketing()) lookPlayed(next.versusLook);
+      held = { next, id: madeId, timer: setTimeout(release, config.quick ? 5000 : 11000) };
+      return;
+    }
     skipShow();
     state = next;
     if ($('edit').classList.contains('on')) {

@@ -2038,5 +2038,105 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
+  ['Export and import: pinned widgets (a one-page backup, all pages, a template, the pin’s content in a file, Replace this page, Replace all pages, Add, Open as a new page, Duplicate, numbers, Undo, and never Recently unpinned)', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const E = (p, f, a) => p.evaluate(f, a);
+    const save = async (p, click, name) => { const [dl] = await Promise.all([p.waitForEvent('download'), click()]); const f = OUT + name; await dl.saveAs(f); return JSON.parse(fs.readFileSync(f, 'utf8')); };
+    const pinText = (p, wid) => E(p, w => { const x = window.__board21.pins.byWid(w); return x && x.data ? x.data.text : null; }, wid);
+    const imp = async (p, file, choice) => { await p.setInputFiles('#import-input', file); await p.waitForSelector('#modal.open'); await p.locator('#modal.open .btn', { hasText: choice }).first().click(); await p.waitForTimeout(400);
+      if (await p.locator('#modal.open', { hasText: 'Replace all pages?' }).count()) await p.locator('#modal.open .btn', { hasText: 'Replace all pages' }).click(); await p.waitForTimeout(2500); };
+    // 1. A one-page board with a pinned window and a closed pin: Back up now holds both, the closed one with content.
+    await E(page, () => window.__board21.openWidget('notes')); await page.waitForTimeout(900);
+    await fillNote(page.frameLocator('.win[data-ikey="notes:1"] iframe'), 'Open text'); await page.waitForTimeout(900);
+    const PO = await E(page, () => window.__board21.pins.pin('notes:1', 'Open pin'));
+    const PC = (await E(page, () => window.__board21.pins.make([{ widgetId: 'notes', name: 'Closed pin', data: { text: 'Closed text' } }])))[0];
+    await openSettings(page, ['advanced']);
+    const one = await save(page, () => page.click('#settings [data-act="backup"]'), 'pin-one.21board');
+    await page.keyboard.press('Escape');
+    const entry = (f, w) => ((f.pinned || {}).instances || []).find(i => i.wid === w);
+    ok(!!entry(one, PO) && (entry(one, PC) || {}).data && entry(one, PC).data.text === 'Closed text', `1. a one-page board's backup lists both pins, the closed one with its content (${JSON.stringify((one.pinned || {}).instances || []).slice(0, 200)})`);
+
+    // 2. All pages; This page; the template.
+    await E(page, async () => { await window.__board21.pages.create(); }); await page.waitForTimeout(700);
+    await E(page, b => window.__board21.pages.go(window.__board21.pages.ids()[0])); await page.waitForTimeout(700);
+    await page.click('.picker-btn.left'); await page.click('[data-ctl="export"]'); await page.waitForSelector('#modal.open');
+    const all = await save(page, () => page.locator('#modal.open .btn', { hasText: /^All 2 pages/ }).click(), 'pin-all.21board');
+    await page.click('.picker-btn.left'); await page.click('[data-ctl="export"]'); await page.waitForSelector('#modal.open');
+    const pg = await save(page, () => page.locator('#modal.open .btn[data-i="1"]').click(), 'pin-page.21board');
+    await page.click('.picker-btn.left'); await page.click('[data-ctl="export"]'); await page.waitForSelector('#modal.open');
+    const tpl = await save(page, () => page.locator('#modal.open .btn', { hasText: /blank template/ }).click(), 'pin-tpl.21board');
+    const w0 = all.instances.find(i => i.pin === PO), pgw = pg.instances.find(i => i.pin === PO);
+    ok(!!entry(all, PO) && entry(all, PC) && entry(all, PC).data.text === 'Closed text' && w0 && w0.data && w0.data.text === 'Open text', '2. All pages holds both pins, the closed one with its content, and the window with the pin’s content and its pin');
+    ok(!!entry(pg, PO) && !entry(pg, PC) && !('data' in entry(pg, PO)) && pgw && pgw.data.text === 'Open text', '2. This page holds only the pin its window shows, without content in pinned');
+    const tw = tpl.instances.find(i => i.widgetId === 'notes');
+    ok(!('pinned' in tpl) && !tpl.instances.some(i => 'pin' in i) && tw && tw.data === null, `2. the template has no pinned and no pin; the window's data is empty (${JSON.stringify(tw)})`);
+
+    // 3. A new board: Replace this page with step 1's file.
+    const c2 = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true }), q = await c2.newPage(); q.on('pageerror', e => errors.push('[2] ' + e.message));
+    await q.goto(BASE); await boardUp(q); await freeBoard(q);
+    await imp(q, OUT + 'pin-one.21board', 'Replace this page');
+    ok(await pinText(q, PO) === 'Open text' && await pinText(q, PC) === 'Closed text' && await E(q, w => Array.from(window.__board21.state.insts.values()).some(i => i.pin === w), PO), '3. Replace this page with it: both pins, named and filled; the window pinned');
+
+    // 4. The pin's content in a file wins over a window's.
+    const ed = JSON.parse(JSON.stringify(pg)); ed.instances.find(i => i.pin === PO).data = { text: 'Stale' }; entry(ed, PO).data = { text: 'Fresh' };
+    fs.writeFileSync(OUT + 'pin-fresh.21board', JSON.stringify(ed));
+    await imp(q, OUT + 'pin-fresh.21board', 'Replace this page');
+    ok(await pinText(q, PO) === 'Fresh', `4. a file whose window says “Stale” and whose pinned entry says “Fresh”: the pin shows “Fresh” (${await pinText(q, PO)})`);
+
+    // 5. Open as a new page keeps the pin's content; Replace this page with an older copy takes the file's; Undo.
+    await imp(q, OUT + 'pin-page.21board', 'Open as a new page');
+    const k5 = await pinText(q, PO);
+    const older = JSON.parse(JSON.stringify(pg)); older.instances.find(i => i.pin === PO).data = { text: 'Older copy' };
+    fs.writeFileSync(OUT + 'pin-older.21board', JSON.stringify(older));
+    await imp(q, OUT + 'pin-older.21board', 'Replace this page');
+    const t5 = await pinText(q, PO);
+    await q.locator('.toast', { hasText: 'Board imported.' }).last().locator('button', { hasText: 'Undo' }).click(); await q.waitForTimeout(3000);
+    ok(k5 === 'Fresh' && t5 === 'Older copy' && await pinText(q, PO) === 'Fresh', `5. Open as a new page: the window shows the pin, which keeps its content; Replace this page with an older copy takes the file's; Undo: as before (${k5}, ${t5}, ${await pinText(q, PO)})`);
+
+    // 6. Add these pages keeps the pins' content; Replace all pages takes the file's; Undo.
+    await E(q, w => window.__board21.pins.save(window.__board21.pins.byWid(w), 'data', { text: 'Changed here' }), PO); await q.waitForTimeout(500);
+    await imp(q, OUT + 'pin-all.21board', 'Add these');
+    const k6 = await pinText(q, PO);
+    await imp(q, OUT + 'pin-all.21board', 'Replace all pages');
+    const t6 = await pinText(q, PO);
+    await q.locator('.toast', { hasText: 'Replaced your pages' }).last().locator('button', { hasText: 'Undo' }).click(); await q.waitForTimeout(3000);
+    ok(k6 === 'Changed here' && t6 === 'Open text' && await pinText(q, PO) === 'Changed here', `6. Add these pages: the pins keep their content; Replace all pages takes the file's; Undo puts the pin back as it was (${k6}, ${t6}, ${await pinText(q, PO)})`);
+
+    // 7. Duplicate this page: the copy's window shows the same pin.
+    const dup0 = await E(q, w => Array.from(window.__board21.state.insts.values()).filter(i => i.pin === w).length, PO);
+    await E(q, () => window.__board21.pages.duplicate()); await q.waitForTimeout(1500);
+    ok(await E(q, w => Array.from(window.__board21.state.insts.values()).filter(i => i.pin === w).length, PO) === dup0 && dup0 > 0, '7. Duplicate this page: the copy\'s window shows the same pin');
+
+    // 8. A file whose pinned names a pin not here, added with Add to this page: the pin comes, its window from 1000; Undo.
+    const nw = JSON.parse(JSON.stringify(pg)), NP = 'notes@1790000000001';
+    nw.pinned.instances[0].wid = NP; nw.pinned.instances[0].name = 'Brand new'; nw.pinned.instances[0].data = { text: 'New pin' };
+    nw.instances.forEach(i => { if (i.pin) { i.pin = NP; i.wid = 'notes@1790000000002'; } });
+    fs.writeFileSync(OUT + 'pin-new.21board', JSON.stringify(nw));
+    await imp(q, OUT + 'pin-new.21board', 'Add to this page');
+    const n8 = await E(q, w => Array.from(window.__board21.state.insts.entries()).filter(([, i]) => i.pin === w).map(([k]) => +k.split(':')[1]), NP), N = await E(q, () => window.__board21.PIN_N);
+    const t8 = await pinText(q, NP);
+    await q.locator('.toast', { hasText: /^Added/ }).last().locator('button', { hasText: 'Undo' }).click(); await q.waitForTimeout(3000);
+    ok(t8 === 'New pin' && n8.length === 1 && n8[0] >= N && !(await E(q, w => window.__board21.pins.byWid(w), NP)), `8. Add to this page with a pin not here: the pin comes, its window numbered from ${N}; Undo: the pin is gone (${t8}; ${n8})`);
+
+    // 9. Unpin a closed pin from Settings, then All pages: no such pin anywhere in the file.
+    await E(page, w => window.__board21.pins.unpinClosed(w, { ask: false }), PC); await page.waitForTimeout(600);
+    await page.click('.picker-btn.left'); await page.click('[data-ctl="export"]'); await page.waitForSelector('#modal.open');
+    const all9 = await save(page, () => page.locator('#modal.open .btn', { hasText: /^All 2 pages/ }).click(), 'pin-all9.21board');
+    ok(!JSON.stringify(all9).includes(PC) && !JSON.stringify(all9).includes('unpinned'), '9. a pin unpinned from Settings is in no file: Recently unpinned is never exported');
+
+    // 10. A file that pins a district app: its window comes as a regular one, and no pin.
+    const AP = '21sketch@1790000000011', app = { format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Apps' }, viewport: { width: 1366, height: 768 },
+      instances: [{ widgetId: '21sketch', instance: 1, open: true, maximized: false, z: 1, rect: { x: 40, y: 40, w: 500, h: 400 }, createdAt: 1790000000010, wid: '21sketch@1790000000010', pin: AP, config: null, data: null }],
+      pinned: { instances: [{ widgetId: '21sketch', instance: 1, wid: AP, name: 'App pin', rect: { x: 0, y: 0, w: 500, h: 400 }, createdAt: 1790000000011, config: null, data: null }] } };
+    fs.writeFileSync(OUT + 'pin-app.21board', JSON.stringify(app));
+    await imp(q, OUT + 'pin-app.21board', 'Replace this page');
+    const a10 = await E(q, w => { const i = window.__board21.state.insts.get('21sketch:1'); return { win: !!i, pin: i ? i.pin || null : null, pinned: !!window.__board21.pins.byWid(w) }; }, AP);
+    ok(a10.win && !a10.pin && !a10.pinned, `10. a file that pins 21Sketch: its window comes, regular, and no pin (${JSON.stringify(a10)})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await c2.close(); await ctx.close();
+  }],
   ];
 };
