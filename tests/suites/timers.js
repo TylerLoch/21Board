@@ -528,18 +528,18 @@ module.exports = T => {
 
     // 2. The title bar.
     await put(ttRun(19 * 60000 + 30000));
-    ok(await eventually(async () => /^📚 Reading · \d\d:\d\d$/.test(await title())), `running: “${await title()}”`);
+    ok(await eventually(async () => /^\d\d:\d\d · 📚 Reading$/.test(await title())), `running, the time first: “${await title()}”`);
     const t0 = await title();
-    ok(await eventually(async () => (await title()) !== t0 && /^📚 Reading · \d\d:\d\d$/.test(await title()), 3000), `and a second later another time (“${t0}”, then “${await title()}”)`);
+    ok(await eventually(async () => (await title()) !== t0 && /^\d\d:\d\d · 📚 Reading$/.test(await title()), 3000), `and a second later another time (“${t0}”, then “${await title()}”)`);
     await f.locator('#btn-playpause').click();
-    ok(await eventually(async () => await title() === '📚 Reading · Paused'), `paused partway: “${await title()}”`);
+    ok(await eventually(async () => await title() === 'Paused · 📚 Reading'), `paused partway: “${await title()}”`);
     await put(ttPlan());
     ok(await eventually(async () => await title() === ''), `paused at its full time: nothing (“${await title()}”)`);
     await put(ttRun(1200));
     ok(await eventually(async () => await title() === 'Time’s up'), `the alarm: “${await title()}”`);
     await put(ttRun(10 * 60000, 0, [['📚', 'abcdefghij'.repeat(6), 20, '#ff5e57']]));
-    ok(await eventually(async () => /^📚 abcdefghijabcdef… · \d\d:\d\d$/.test(await title())), `a 60-letter name: its first 16 letters and “…”, then the time (“${await title()}”)`);
-    // Long or wide names in the smallest window and the usual one: the time stays in view, and nothing in the title bar is cut.
+    ok(await eventually(async () => /^\d\d:\d\d · 📚 abcdefghijabcdef…$/.test(await title())), `a 60-letter name: the time, then its first 16 letters and “…” (“${await title()}”)`);
+    // Long or wide names in the smallest window and the usual one: the time first, and nothing in the title bar is cut.
     const bar = () => page.evaluate(ik => { const l = document.querySelector(`.win[data-ikey="${ik}"] .win-label`), whole = e => e.scrollWidth <= e.clientWidth + 1;
       return { sub: l.querySelector('.sub').textContent, whole: whole(l.querySelector('.sub')) && whole(l.querySelector('.name')) }; }, ik);
     for (const [w, h] of [[300, 350], [420, 480]]) {
@@ -547,7 +547,7 @@ module.exports = T => {
       for (const name of ['abcdefghij'.repeat(6), 'W'.repeat(20)]) {
         await put(ttRun(10 * 60000, 0, [['📚', name, 20, '#ff5e57']]));
         let b;
-        ok(await eventually(async () => { b = await bar(); return b.sub.startsWith('📚 ' + name[0]) && / · \d\d:\d\d$/.test(b.sub) && b.whole; }, 2000), `${w} wide, “${name.slice(0, 10)}…” running: the time in view and nothing cut (“${b.sub}”, ${b.whole ? 'whole' : 'cut'})`);
+        ok(await eventually(async () => { b = await bar(); return /^\d\d:\d\d · 📚 /.test(b.sub) && b.sub.startsWith('📚 ' + name[0], 8) && b.whole; }, 2000), `${w} wide, “${name.slice(0, 10)}…” running: the time first, at least a letter of the name, and nothing cut (“${b.sub}”, ${b.whole ? 'whole' : 'cut'})`);
       }
     }
     await put(ttPlan([]));
@@ -627,7 +627,9 @@ module.exports = T => {
     // 6. Each ✕ says which activity it deletes, and the pie is an image with a name.
     await put(ttPlan());
     const pie = () => ttIn(page, ik, () => { const c = document.getElementById('timer-canvas'); return c.getAttribute('role') + ': ' + c.getAttribute('aria-label'); });
-    ok(await eventually(async () => await pie() === 'img: 📚 Reading, 20 min'), `the pie is an image named “${await pie()}”`);
+    ok(await eventually(async () => await pie() === 'img: 📚 Reading, 20 minutes'), `the pie is an image named “${await pie()}”`);
+    await put(ttPlan(TT_RWC, { secondsLeft: 60 }));
+    ok(await eventually(async () => await pie() === 'img: 📚 Reading, 1 minute'), `with a minute left, “minute” (“${await pie()}”)`);
     await f.locator('#btn-edit').click();
     const dels = () => ttIn(page, ik, () => Array.from(document.querySelectorAll('.btn-delete'), b => b.getAttribute('aria-label') + (b.title === b.getAttribute('aria-label') ? '' : ' / ' + b.title)).join(' | '));
     ok(await dels() === 'Delete: Reading | Delete: Writing | Delete: Clean up', `each ✕ names its activity (${await dels()})`);

@@ -55,11 +55,11 @@ Board21.words({
       es: 'Se acabó el tiempo. Siguiente: {name}',
       ru: 'Время вышло. Далее: {name}',
       uk: 'Час сплив. Далі: {name}' },
-    'pie.label': { note: 'Screen readers only: the pie’s name while an activity runs or is paused. {name} is its emoji and name, as the teacher typed it. {n} is the minutes it has left, rounded up. min is short for minutes.',
-      en: '{name}, {n} min',
-      es: '{name}, {n} min',
-      ru: '{name}, {n} мин',
-      uk: '{name}, {n} хв' },
+    'pie.label': { note: 'Screen readers only: the pie’s name while an activity runs or is paused. {name} is its emoji and name, as the teacher typed it. {n} is the whole minutes it has left, rounded up.',
+      en: { one: '{name}, {n} minute', other: '{name}, {n} minutes' },
+      es: { one: '{name}, {n} minuto', other: '{name}, {n} minutos' },
+      ru: { one: '{name}, {n} минута', few: '{name}, {n} минуты', many: '{name}, {n} минут', other: '{name}, {n} минуты' },
+      uk: { one: '{name}, {n} хвилина', few: '{name}, {n} хвилини', many: '{name}, {n} хвилин', other: '{name}, {n} хвилини' } },
 
     'alarm.stop': { note: 'The big button while the alarm rings, after a 🔔. Also a menu row, in English. The button can be narrow.', max: 16,
       en: 'Stop alarm',
@@ -257,7 +257,7 @@ Board21.words({
       uk: 'Нічого не знайдено. Спробуйте «lunch» або вставте емодзі.' }
   },
   board: {
-    'title.paused': { note: 'In the title bar after the activity’s emoji and name, when it stops partway.', en: 'Paused' },
+    'title.paused': { note: 'In the title bar before the activity’s emoji and name, when it stops partway.', en: 'Paused' },
     'title.timesUp': { note: 'Title bar when an activity ends.', en: 'Time’s up' },
     'title.done': { note: 'Title bar after the last activity.', en: 'All done' },
     'toast.max': { note: 'Message on the board when the schedule already has the most activities it can hold, 50.', en: { one: 'At most {n} activity.', other: 'At most {n} activities.' } }

@@ -1303,11 +1303,11 @@
         lock => lock && (speak(), new Promise(r => setTimeout(r, 2000)))).catch(() => {});
     }
 
-    // ---- The title bar: the activity and its time while it runs, Paused partway, Time's up, and All done (English, as every
+    // ---- The title bar: the time and the activity while it runs, Paused partway, Time's up, and All done (English, as every
     // title bar for now). Sent only when its words change.
-    // A typed name there: 16 letters as people see them at most, then "…", and fewer when the window is narrow, so the time
-    // stays in view. The title bar is as wide as the window: the window's name in bold, about 80 px of the board's own,
-    // and these words, all in the board's font at 15 px. With no room for even one letter, the emoji and the time.
+    // The time first, then the emoji and a typed name: 16 letters as people see them at most, then "…", and fewer when the
+    // window is narrow. The title bar is as wide as the window: the window's name in bold, about 80 px of the board's own,
+    // and these words, all in the board's font at 15 px. With no room for even one letter, the time and the emoji.
     let barCtx = null;
     function barWidth(s, bold) {
       barCtx = barCtx || document.createElement('canvas').getContext('2d');
@@ -1323,10 +1323,10 @@
       if (!end) return '';
       const c = Board21.context || {}, room = innerWidth - 82 - barWidth((c.widgetName || '') + (c.instance > 1 && !c.pin ? ' ' + c.instance : ''), true) - (c.pin ? 22 : 0);
       const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(name), x => x.segment) : Array.from(name);
-      const text = n => `${emoji} ${n < seg.length ? seg.slice(0, n).join('') + '…' : name} · ${end}`;
+      const text = n => `${end} · ${emoji} ${n < seg.length ? seg.slice(0, n).join('') + '…' : name}`;
       let n = Math.min(16, seg.length);
       while (n > 0 && barWidth(text(n)) > room) n--;
-      return n ? text(n) : `${emoji} ${end}`;
+      return n ? text(n) : `${end} · ${emoji}`;
     }
 
     // --- 21Board Window Menu ---
