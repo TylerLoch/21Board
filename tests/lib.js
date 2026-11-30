@@ -31,6 +31,7 @@ let BASE;
 // Most suites test window behavior on a board that is simply the screen at 100% (Settings →
 // Board shape: Fill, size 100%), so window px are screen px. The 16:9 board has its own suite.
 async function freeBoard(page) {
+  await endWelcome(page);
   await page.evaluate(() => { window.__board21.setBoardShape('free'); window.__board21.setBoardScale(1); });
   await page.waitForTimeout(100);
 }
@@ -139,7 +140,8 @@ const DEV_ROUTES = {
 // writes, in order; window.__wrote: {name, bytes} for each, the bytes it wrote.
 // The picker gives the folder named by window.__drive.pick: a path in the private file system, 'My Drive' or
 // 'My Drive/21Board' (made if it isn't there; '21Board' when not set). pickFails: the name of the error the picker
-// throws instead ('AbortError': the teacher cancelled). readOnly also stops new folders being made in it.
+// throws instead ('AbortError': the teacher cancelled). readOnly also stops new folders being made in it. mkdirFails:
+// the name of the error that making a folder throws (one that isn't there yet), such as 'QuotaExceededError'.
 // window.__picks: for each time the picker opened, whether it was from a tap (Chrome opens it only then).
 const DRIVE_PICK = () => {
   const F = () => window.__drive || {};
@@ -178,6 +180,7 @@ const DRIVE_PICK = () => {
       getDirectoryHandle: async (n, o) => {
         gone(); bad(n);
         if (o && o.create && F().readOnly) { try { return dir(await d.getDirectoryHandle(n)); } catch (e) { throw new DOMException('An attempt was made to modify an object where modifications are not allowed.', 'NoModificationAllowedError'); } }
+        if (o && o.create && F().mkdirFails) { try { return dir(await d.getDirectoryHandle(n)); } catch (e) { throw new DOMException('The folder couldn’t be made.', F().mkdirFails); } }
         return dir(await d.getDirectoryHandle(n, o));
       },
       removeEntry: (n, o) => d.removeEntry(n, o),
@@ -278,14 +281,20 @@ const seedFolder = (p, at, items = {}) => p.evaluate(async ([at, items]) => {
   for await (const [n] of d.entries()) names.push(n);
   return names.sort();
 }, [at, items]);
-// Board Sync, from Settings (open): Set up…, then Choose folder… (the folder __drive.pick names), then Done.
-const setUpSync = async p => {
+// Board Sync, from Settings (open): Set up…, the first step's tile (first: 'new', Make a 21Board folder; 'have', Already
+// have a folder), Choose folder… (the folder __drive.pick names), the last step, then Done.
+const setUpSync = async (p, first = 'new') => {
   await p.click('#settings [data-act="link-setup"]');
-  await p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
-  await p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
-  await p.locator('#modal.open .btn', { hasText: 'Done' }).click();
+  await setupStep(p, 'start');
+  await p.locator('#sync-setup .ss-tile', { hasText: first === 'have' ? 'Already have a folder' : 'Make a 21Board folder' }).click();
+  await p.locator('#sync-setup .ss-foot .btn', { hasText: 'Choose folder…' }).click();
+  await setupStep(p, 'done');
+  await p.locator('#sync-setup .ss-foot .btn', { hasText: 'Done' }).click();
   await p.waitForTimeout(300);
 };
+// Set-up (board.js SetupUI) on a step: 'start', 'pick', 'picking', 'q', 'look' or 'done'. And all the words it shows.
+const setupStep = (p, step, ms = 20000) => p.waitForSelector(`#sync-setup.open[data-step="${step}"]`, { timeout: ms });
+const setupSaid = async p => (await p.locator('#sync-setup.open').count()) ? (await p.locator('#sync-setup .ss-card').innerText()).replace(/\s+/g, ' ').trim() : '';
 // Short waits for Board Sync (Link.waits), and a device named label, linked to its folder without the dialogs (as
 // Settings › Board Sync › Set up… does once the folder is picked). Resolves once the first round is done.
 const SHORT = { quiet: 300, max: 1500, gap: 600, retry: 1500, idle: 2500, arrive: 2500, hold: 2500, reread: 600, read: 3000, round: 8000, toast: 1000, busy: 800, focus: 2000 };
@@ -499,11 +508,16 @@ const parts = async page => {
   return top.concat(inside).join(' ');
 };
 const updateCheck = page => page.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => true, () => false));
-// The board is up, and its fonts have loaded (fontsIn), unless { fonts: false }.
-const boardUp = async (page, { fonts = true } = {}) => {
+// The board is up, and its fonts have loaded (fontsIn), unless { fonts: false }. A fresh test board is a brand-new
+// device, which opens with the welcome (board.js Welcome): boardUp ends it (endWelcome), as a device from before it
+// never shows it. The suites that test the welcome pass { welcome: true }.
+const boardUp = async (page, { fonts = true, welcome = false } = {}) => {
   await page.waitForFunction(() => window.__board21 && window.__board21.store.loaded && !document.getElementById('startup'), null, { timeout: 20000 });
+  if (!welcome) await endWelcome(page);
   if (fonts) await fontsIn(page);
 };
+// The welcome on a brand-new board, ended as if the teacher had chosen (no keyboard moves). Nothing if it isn't up.
+const endWelcome = page => page.evaluate(() => { const W = window.__board21 && window.__board21.welcome; if (W && W.on) W.done('skip'); });
 // A page or frame's fonts loaded, for at most 2 s. Polled from Node, so it still works under page.clock.
 const fontsIn = f => f.waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: 2000, polling: 100 }).catch(() => {});
 
@@ -1190,10 +1204,10 @@ module.exports = {
   chromium, http, fs, path, ROOT, OUT, TYPES, ghEscape, VERBOSE, ok, freeBoard, openSettings, setTheme, lockBoard,
   unlockBoard, setCornerClock, renamePage, fillNote, DEV_WIDGET, AWAY, DEV_ROUTES, DRIVE_PICK, CLOCK, setClock,
   driveDevice, readFolder, fileText, putText, readPhotos, addPhotos, ownFile, deliver, dupFolder, seedFolder,
-  setUpSync, SHORT, syncWaits, nameDevice, linkFolder, syncNow, shownBoard, sorted, sameBoards, notesText,
+  setUpSync, setupStep, setupSaid, SHORT, syncWaits, nameDevice, linkFolder, syncNow, shownBoard, sorted, sameBoards, notesText,
   loseLedger, typeNote, addNote, noteOf, addWin, winList, copiesOf, ikOf, saveData, syncDev, exchange, ownJSON, hear,
   heard, eventually, readHistory, writeHistory, OLD_NOTE, OLD_HIST_NOTE, STORAGE_FAULTS, storedRecords, release, wordsOf,
-  stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, fontsIn, VID, VID2, YT_TITLES, YT_LABEL, OEMBED,
+  stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, endWelcome, fontsIn, VID, VID2, YT_TITLES, YT_LABEL, OEMBED,
   EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES, DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED,
   DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, VMSG, vidFrames, DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
   ytMenu, ytData, ytChoose, ytShow, ytHistory, ytPick, picWin, picLook, picData, picConf, picMenu, picOpen, picFile,

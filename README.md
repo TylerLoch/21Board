@@ -86,6 +86,7 @@ widget.
 
 | | |
 | --- | --- |
+| **A new board** | Opens with *Welcome to 21Board!* Pick the language widgets use, then *Open an old board*, *Sync your board*, or *Get started*, which opens the Widget Picker. Opening a widget, adding a page or a background photo, or locking the board also ends it. Settings and Full screen don't. A board opened here opens straight in, with no questions and no Undo. It brings its own theme and accent color. The language picked here stays. *Erase everything* brings it back. |
 | **Widget Picker** | The ▦ button in **either** bottom corner, so you can reach it from both sides of the board. Tap a widget to open it. Tap ▦ or anywhere else to close. |
 | **Buttons** | The Widget Picker's bottom row: Export, Import, Lock, Full screen, and Settings. |
 | **Pages** | A page for each lesson or part of the day, with its own windows, content, background, and name. The Widget Picker's bottom row ends with **‹ Page 2 of 3 ›**. ‹ and › go to the page before and after, and on the last page › is **+** for a new page. Tap *Page* for the Pages menu. Tap a page there to go to it, or choose **New page**, **Duplicate this page**, **Rename this page…**, **Move left / right**, or **Delete this page…**, which has Undo. A new page takes this page's size, shape, and background color. Every tab on the device shows the same page, and 21Board opens on the page it last showed. With Board Sync, every device has the same pages in the same order, and each shows its own page. Widgets on other pages don't run. A Timer shows the right time when you come back, but its alarm won't ring on another page. |
@@ -119,10 +120,10 @@ time Settings opens.
 
 - **At the top, when needed:** a save problem with *Back up now*, or *A new version is ready* with *Update now*.
 - **Board Sync**, in Chrome and Edge: one board on all your devices, the smartboard too, through a folder in your
-  school Google Drive. *Set up…* shows how to make the folder, then you pick it. Once linked, it has three rows: the
+  school Google Drive. *Set up…* walks you through it, one step at a time. Once linked, it has three rows: the
   folder and how syncing is going, with *Change…* and *Unlink*; this device's name; and *Keep history copies in the
-  folder*. When the board can't sync, it says what's wrong. Not in kiosk mode, the dev window, or browsers without it.
-  See [Board Sync](#board-sync).
+  folder*. When the board can't sync, it says what's wrong. Not in kiosk mode or the dev window. In Safari, Firefox,
+  and on iPads, it says where it works. See [Board Sync](#board-sync).
 - **Classroom**
   - **Default widget language:** English, Spanish, Russian, or Ukrainian, for windows opened from now on. Open windows
     keep theirs. With Board Sync, on all your devices.
@@ -328,36 +329,45 @@ Build the board on your laptop and show it on the smartboard. Every page stays t
 Board Sync never talks to Google itself. ChromeOS already keeps **Google Drive › My Drive** the same on every
 Chromebook you sign in to, and 21Board keeps its files in a folder there that you choose.
 
-**Set it up once on each device,** laptop and smartboard: Settings → **Board Sync** → *Set up…*. A dialog shows what
-Board Sync does and how to make its folder, with a picture. *Choose folder…* opens Chrome's folder picker:
+**Set it up once on each device,** laptop and smartboard: Settings → **Board Sync** → *Set up…*. Set-up walks you
+through it, one step at a time, with a picture beside each step.
 
-1. Go to **Google Drive › My Drive**.
-2. The first time, tap *New folder* and name it **21Board**. On your other device, pick this same folder. To share a
-   board with a co-teacher, share the folder with them as an Editor. They add a shortcut to it in their My Drive,
-   then pick it.
-3. Open the folder, then tap *Select* or *Open*, and *Allow*.
+1. **Do you already have a 21Board folder?** On your first device, tap *Make a 21Board folder*. On your other
+   devices, or for a co-teacher's folder, tap *Already have a folder*.
+2. **Your folder.** *Choose folder…* opens Chrome's folder window, and the step shows what to do there. Go to
+   **Google Drive › My Drive**. Open your **21Board** folder, or tap *New folder*, name it **21Board**, and open
+   it. Tap *Open*, then *Allow*. For a co-teacher's folder, add a shortcut to it in My Drive first.
+3. **This device's name**, on the last step.
 
-21Board catches the usual slips. Pick My Drive itself, and it offers to make a 21Board folder or use the one there.
-Pick the *Board history* or *Photos* folder inside, and it points to the folder around it. Pick a folder holding two
-21Board folders, such as `21Board` and `21Board (1)` made by two devices at once, and it asks which.
+*Back* goes back a step. × in the corner closes set-up. On the last step it keeps the name, as *Done* does. It's
+dimmed while Chrome's window is open or the folder links. Escape goes back a step, or closes set-up on the first
+and last steps. Close Chrome's window or skip *Allow*, and the step says "No folder yet."
 
-**The last step** says what linking did, then asks for **This device’s name**. 21Board fills in a guess: *the
-smartboard* on a large touch screen, otherwise *a Chromebook* or *a computer*. Tap *Laptop*, *Smartboard*, or
-*Desktop* for *the laptop*, *the smartboard*, or *the desktop*, or type your own, such as "Room 14 smartboard". The
-button that matches the name is selected. Your other devices use the name, as in "Updated from the laptop." If
-another device in the folder already has that name, the step says so. *Done*, Enter, Escape, or a tap outside all
-keep the name in the field. An empty field keeps the old name. This device's file in the folder takes the new name
-the next time it's written. On a touch screen, tap the field to bring up the keyboard. You can change the name later
-in Settings → Board Sync.
+21Board catches the usual slips, each as a step with *Back*. Pick My Drive itself, and it offers to make a 21Board
+folder or use the one there. Pick the *Board history* or *Photos* folder inside, and it points to the folder around
+it. Pick a folder holding two 21Board folders, such as `21Board` and `21Board (1)` made by two devices at once, and it
+asks which.
 
-**What happens when you link a folder.** The last step says which of these happened, and ends with "Changes on any
-of your devices show up on the others, usually within a minute."
+**The last step** says what linking did, then asks for **This device’s name**. 21Board fills in a guess and presses
+its button: *Smartboard* on a 16:9 screen 3,000 pixels wide or more, such as a 4K smartboard, otherwise *Laptop*.
+The picture shows this device. Tap *Laptop*, *Smartboard*, or *Desktop* for *the laptop*, *the smartboard*, or *the
+desktop*, or type your own, such as "Room 14 smartboard". The button that matches the name is selected. Your other
+devices use the name, as in "Updated from the laptop." If another device in the folder already has that name, the
+step says so. *Done*, Enter, Escape, or × all keep the name in the field. An empty field keeps the old name. This
+device's file in the folder takes the new name the next time it's written. On a touch screen, tap the field to
+bring up the keyboard. You can change the name later in Settings → Board Sync.
+
+**For IT:** the guess reads the screen's width in device pixels and its shape, so ChromeOS display scaling doesn't
+change it.
+
+**What happens when you link a folder.** The last step says which of these happened, and, once boards are joined,
+ends with "Changes show up on your other devices in about a minute."
 
 - **An empty folder:** this device's board goes there at once, with its theme, accent color, and default widget
-  language. A device with only its untouched first page, "Page 1", writes nothing yet, and takes the board from
-  your other device. If two or three devices set up the same folder before Google Drive has carried one's file to the
-  others, a theme, accent color, or default widget language chosen on any of them wins on all. The
-  defaults never replace a choice.
+  language. A device with only its untouched first page, "Page 1", writes nothing yet, and takes the board from your
+  other device. On a new board, a Size, shape, or background chosen on the welcome doesn't count as a change. If two
+  or three devices set up the same folder before Google Drive has carried one's file to the others, a theme, accent
+  color, or default widget language chosen on any of them wins on all. The defaults never replace a choice.
 - **A folder with a board, on a device that has never synced:** this device shows the board, in its theme, accent
   color, and default widget language. This device's own pages go after the board's: "This device’s 2
   pages were added at the end." A page both have, from the same import, keeps the folder's values, and this device's
@@ -526,6 +536,7 @@ For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes
   opened from the kiosk's own storage or a USB drive. Export always uses the Save dialog, since a plain download
   would land unseen in the kiosk's Downloads. Settings keeps **Back up now**, and *Erase everything* offers *Export
   a backup first*, as everywhere else. A backup on a USB drive is the only copy off the kiosk.
+- A new kiosk board opens with the welcome's *Open an old board*, from a USB drive, and *Get started*.
 - Links in Notes show as plain text, since a kiosk can't open new windows. For the same reason, the window menus of
   the [district apps](#district-apps) have no *Open in new tab*, the Video Player's has no *Open in …*, and
   Weather's has no *Forecast from Open-Meteo*.
@@ -756,10 +767,10 @@ versions for the past 30 days*, *Weekly versions for the past 12 weeks*. When Bo
 it has used its share of the device's storage or the device is full, the oldest versions go first. Versions you save
 are never deleted to make room. Photos are stored once.
 
-**Going back never changes the theme, accent color, or default widget language.** A running timer comes back paused, and a running
-stopwatch comes back stopped. If going back can't finish, 21Board says why and the board stays as it was. *Erase
-everything* keeps Board history, so it can be undone. If the board as it is can't be kept first, 21Board asks before
-erasing. *Erase, including Board history* erases it too.
+**Going back never changes the theme, accent color, or default widget language.** A running timer comes back paused,
+and a running stopwatch comes back stopped. If going back can't finish, 21Board says why and the board stays as it
+was. *Erase everything* keeps Board history, so *Go back* on its message puts back the page you were on. If the board
+as it is can't be kept first, 21Board asks before erasing. *Erase, including Board history* erases it too.
 
 **When the device runs out of space** and the browser refuses a save, Board history gives up a little at a time, and
 the save is tried again after each step, a few times at most. First go the photos kept with older versions, then the

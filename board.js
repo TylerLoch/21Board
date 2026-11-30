@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.11.29-3';
-  const BOARD_BUILD = 'd9f8eed9';
+  const BOARD_VERSION = '2026.11.29-4';
+  const BOARD_BUILD = 'a466f8c0';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -119,6 +119,9 @@
 
     clock: 'auto',           // Clock in the corner: 'on' | 'off' | 'auto' (only in full screen). An older 'date' (Time and
                              // date, the old default) reads as 'auto', 'time' as 'on' (clockMode).
+
+    // welcome (no default: missing on a device from before the welcome): 'open' | 'synced' | 'done'. The welcome on a
+    // brand-new board, this device only: see Welcome.
 
     // The whole board's, like the theme and accent color: exported, and with Board Sync on every device.
     widgetLanguage: 'en'     // Default widget language: 'en' | 'es' | 'ru' | 'uk', for windows opened from now on
@@ -267,6 +270,7 @@
     check: '<path d="M20 6L9 17l-5-5"/>',
     trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
     open: '<path d="M5 12h14"/><path d="M12 5l7 7-7 7"/>',
+    usb: '<g transform="rotate(45 12 12)"><rect x="7" y="10" width="10" height="12.5" rx="2.2"/><path d="M9 10V4a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 4v6"/><rect x="10.3" y="5" width="1.4" height="2" rx=".4" fill="currentColor" stroke="none"/><rect x="12.3" y="5" width="1.4" height="2" rx=".4" fill="currentColor" stroke="none"/></g>',   // a USB stick, tilted so it never reads as Lock's padlock: the welcome's Open an old board in kiosk mode
     plus: '<path d="M12 5v14M5 12h14"/>',
     back: '<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>',
     chevLeft: '<path d="M15 5l-7 7 7 7"/>',
@@ -1352,6 +1356,7 @@
     Picker.renderControls();
     Picker.render();
     scheduleLayoutAll(); // "Scale the board to fit the screen" may have changed
+    Welcome.sync();      // (its language row; another tab's choice; Erase everything)
   }
 
   function applyBoard() {
@@ -1489,6 +1494,7 @@
       Writer.put(Keys.media(S.boardId, 'background'), 'media', m);
       Writer.put(Keys.media(S.boardId, 'background-look'), 'media', look);
       this.render();
+      Welcome.check();   // (a background photo ends the welcome)
     },
     update(patch) {
       if (!this.media()) return;
@@ -1514,6 +1520,7 @@
     // Windows gone (a student closed everything?): offer Board history.
     const rescue = $('#empty-hint .rescue'), none = !(open === 0 && BoardHistory.metas.some(m => Date.now() - m.at < 7 * 864e5 && m.thumb && m.thumb.wins.length));
     if (rescue && rescue.hidden !== none) rescue.hidden = none;
+    Welcome.check();   // (a window opened, any way, ends the welcome)
   }
 
   // Create, update or remove the window for an instance so it matches S.insts.
@@ -1592,6 +1599,8 @@
     }
     Zoom.ui = uiAt(sc);
     document.documentElement.style.setProperty('--ui', String(Zoom.ui));
+    if (SetupUI.on) requestAnimationFrame(() => SetupUI.fit());   // (Board Sync's set-up, at its new size)
+    if (Welcome.on) requestAnimationFrame(() => Welcome.fit());   // (the welcome, too)
     // Resize handles and the focus ring stay at the board's scale even when the board is drawn
     // smaller (CSS uses --zi), so they stay touchable on a small screen.
     d.style.setProperty('--zi', String(Math.min(2.5, Math.max(1, sc / Zoom.s))));
@@ -3848,10 +3857,10 @@
       return S.boardId === b;
     },
     async leave() {
-      // (A field being typed in, such as this device's name in Settings, is saved first. Not one in a dialog, which
-      // stays open: Board Sync's last step, while the board it took is shown.)
+      // (A field being typed in, such as this device's name in Settings, is saved first. Not one in a dialog or Board
+      // Sync's set-up, which stays open: its last step, while the board it took is shown.)
       const typing = document.activeElement;
-      if (typing && typing.matches('input, textarea, select') && !typing.closest('#modal')) typing.blur();
+      if (typing && typing.matches('input, textarea, select') && !typing.closest('#modal, #sync-setup')) typing.blur();
       Menu.close(); this.closeMenu(); Settings.close(); HistorySheet.close();
       Array.from($('#toasts').children).forEach(t => { if (t.board) t.remove2(); });   // (their Undo was for this page)
       // Each widget saves what it holds, as when its window closes (see closeWin).
@@ -4364,9 +4373,10 @@
       window.addEventListener('pointermove', e => this.slide(e), true);
       window.addEventListener('pointerup', e => { this.ended(e); this.release(e, false); }, true);
       window.addEventListener('pointercancel', e => { this.ended(e); this.release(e, true); }, true);
-      // Lock everything: a tap anywhere else says so. (Not in a dialog: "Unlock the board?" is one.)
+      // Lock everything: a tap anywhere else says so. (Not in a dialog: "Unlock the board?" is one. Nor in Board Sync's
+      // set-up, opened from the folder note on a locked board.)
       document.addEventListener('pointerdown', e => {
-        if (this.mode() === 'all' && e.isTrusted && !(e.target.closest && e.target.closest('.lock-pad, #modal'))) this.refuse();
+        if (this.mode() === 'all' && e.isTrusted && !(e.target.closest && e.target.closest('.lock-pad, #modal, #sync-setup'))) this.refuse();
       }, true);
       // When a finger, pen or mouse last pressed or let go: a Lock chosen without one came from the keyboard
       // (LockNotice.kbd). (Let go too: a slow press on a choice is still a press.)
@@ -4596,7 +4606,8 @@
       el.classList.add('out');
       setTimeout(() => el.remove(), 220);
       if (how === 'cancel' && Lock.on()) Lock.unlock();
-      if (how === 'cancel') dialogHeld = true;   // (Enter held on Cancel: its repeats don't press ▦, where the keyboard goes)
+      if (how === 'cancel') dialogHeld = true;
+      Welcome.check();   // (the board locked, the welcome ends; Cancel unlocked it, and it shows again)   // (Enter held on Cancel: its repeats don't press ▦, where the keyboard goes)
       if (how === 'pad') { if (Lock.pads[side]) Lock.pads[side].focus({ preventScroll: true }); return; }
       if (!onIt && how !== 'cancel') return;
       const to = [...(Lock.on() ? [Lock.pads[this.side], Lock.pads.left, Lock.pads.right] : []), Picker.btns[this.side], Picker.btns.left, Picker.btns.right].find(b => b && !b.hidden);
@@ -5217,6 +5228,12 @@
       ${H.enabled() ? `<div class="row"><div><div class="lbl">Keep history copies in the folder</div><div class="hint">About hourly, so you can go back even if this device is reset.${H.folderStatus ? ' ' + esc(H.folderStatus) : ''}</div></div>${sw('hist-folder', S.settings.historyFolder !== false, 'Keep history copies in the folder')}</div>` : ''}`;
   }
 
+  // Where Board Sync can't work (Safari, Firefox, any browser on an iPad): one row that says where it does.
+  function noSyncSettings() {
+    return `<h3>Board Sync</h3>
+        <div class="row"><div><div class="lbl">Sync your board with your other devices</div><div class="hint">Works in Chrome or Edge on a Chromebook, laptop, or desktop.</div></div></div>`;
+  }
+
   // Settings' HTML without what is put in place: Board Sync's status line and "Syncing…" shown or not (putStatus), and
   // when the last backup was and the amber dot on Advanced (refreshStatus, after every drawing too: each write of this
   // device's file counts as a backup, see writeOwn).
@@ -5501,7 +5518,7 @@
           ${devList ? `<div class="inst-list">${devList}</div>` : ''}</div>` : ''}` : ''}`;
       // The keyboard stays on the control it was on (a group's row, a choice): Settings is drawn afresh below.
       const was = this.body.contains(document.activeElement) && document.activeElement.dataset.act ? document.activeElement : null;
-      const link = this.linkShown = Link.supported ? linkSettings(sw, seg) : '';   // (see linkChanged)
+      const link = this.linkShown = Link.supported ? linkSettings(sw, seg) : !LAB && !KIOSK ? noSyncSettings() : '';   // (see linkChanged)
       const inside = ['Widget Picker'].concat(LAB ? [] : ['clock'], ['size', 'moving windows'], !LAB && BoardHistory.enabled() ? ['history'] : [], LAB ? [] : ['backups'], dev ? ['developer'] : [], ['erase']);
 
       const html = `
@@ -5724,7 +5741,7 @@
           this.render();
           break;
         }
-        case 'link-setup': await Link.setup(); this.render(); break;   // (Board Sync's setup, section 13b)
+        case 'link-setup': await Link.setup('settings'); this.render(); break;   // (Board Sync's set-up, section 13b)
         case 'link-choose': { const got = await Link.choose(); if (got) await Link.welcome(got); this.render(); break; }
         case 'link-unlink': {
           const ok = await dialog({ title: `Unlink the “${Link.dir ? Link.dir.name : ''}” folder?`, message: 'This device keeps its board but stops syncing. Your other devices and the folder keep theirs.', actions: [{ label: 'Unlink', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] });
@@ -5752,9 +5769,10 @@
                 .concat(hist ? [{ label: 'Erase, including Board history', value: 'erase-all', kind: 'danger' }] : []).concat([{ label: 'Cancel', value: null }]) });
           if (ok === 'backup') { await doExport('all'); break; }
           if (ok !== 'erase' && ok !== 'erase-all') break;
+          let kept = null;   // (the version from before: Go back, on the message)
           if (ok === 'erase') {
             // (The question promised a way back: if the board as it is couldn't be kept, ask once more.)
-            const kept = await BoardHistory.before('erase', temp ? 'Before emptying the board' : 'Before erasing everything', { timeout: 3000 });
+            kept = await BoardHistory.before('erase', temp ? 'Before emptying the board' : 'Before erasing everything', { timeout: 3000 });
             if (!kept && hist && (S.insts.size || BoardPhoto.media()) && !await dialog({ title: temp ? 'Empty it anyway?' : 'Erase anyway?', message: '21Board couldn’t save the board as it is now, so this can’t be undone.',
               actions: [{ label: temp ? 'Empty it anyway' : 'Erase anyway', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] })) break;
           } else await BoardHistory.clearAll();
@@ -5769,10 +5787,13 @@
           Link.forget();
           Sync.announce([], { op: 'reload', erased: true });
           await rebuildAll({ pick: true });
-          if (!temp && Pages.enabled()) updateSettings({ boards: [S.boardId], activeBoard: S.boardId });   // (the page shown stays: see Pages.pick)
+          // (the page shown stays: see Pages.pick. A brand-new board again: the welcome shows at once)
+          if (!temp) updateSettings(Object.assign(Pages.enabled() ? { boards: [S.boardId], activeBoard: S.boardId } : {}, { welcome: 'open' }));
           Picker.renderControls();
           this.render();
-          toast(temp ? 'Board emptied.' + (temp === 'unopened' ? ' Your saved board wasn’t touched.' : '') : 'Everything erased.');
+          if (!temp) { this.close(); Welcome.show(); }
+          toast(temp ? 'Board emptied.' + (temp === 'unopened' ? ' Your saved board wasn’t touched.' : '') : 'Everything erased.', !temp && kept ? { action: 'Go back', timeout: 20000,
+            onAction: async () => { if (await BoardHistory.restore(kept, { undo: true, what: 'erasing everything' }) !== false) Welcome.done(); } } : {});
           break;
         }
       }
@@ -6063,11 +6084,12 @@
     if (!await Lock.letIn(file)) return;   // locked: refused, or unlock first (section 12b)
     let parsed;
     try { parsed = parseBoardFile(await file.text()); } catch (err) {
-      await dialog({ title: 'Can’t import this file', message: err.message, actions: [{ label: 'OK', value: true, kind: 'primary' }] });
+      await dialog({ title: Welcome.on ? 'Can’t open this file' : 'Can’t import this file', message: err.message, actions: [{ label: 'OK', value: true, kind: 'primary' }] });
       return;
     }
     // (a device file names its photo and its windows' pictures: this device's own, or the ones in Photos)
     const lost = await Link.picsIn(parsed);
+    if (Welcome.on) return Welcome.openFile(file, parsed, lost);   // (a brand-new board: straight in, no question)
     if (parsed.pages && Pages.enabled()) return importPages(file, parsed, lost);
     if (Link.supported) await Link.photoIn(parsed);
     const openCount = parsed.instances.filter(i => i.open).length;
@@ -6131,9 +6153,11 @@
     return openAsPages(p.pages, file, mode === 'replace');
   }
   // Each page in a file becomes a new page (after this one; or, for several, after the last). replace: then the
-  // pages that were here are deleted, with Undo (it brings them back and takes the new ones away).
-  async function openAsPages(list, file, replace) {
-    if (Pages.busy) return;
+  // pages that were here are deleted, with Undo (it brings them back and takes the new ones away). quiet (the welcome's
+  // Open an old board, Welcome.openFile): the pages that were here go with no message and no Undo, and a failure is
+  // left to the caller to say. True once the pages are in.
+  async function openAsPages(list, file, replace, quiet = false) {
+    if (Pages.busy) return false;
     const was = Pages.ids(), from = S.boardId, made = [];
     Pages.busy = true;
     let failed = null;
@@ -6144,17 +6168,19 @@
     // (Replace) the pages here stay.
     if (made.length < list.length || failed) {
       if (made.length) await Pages.discard(made, from);
-      toast((failed ? 'Couldn’t import. ' + ((failed && failed.message) || failed) : 'The import didn’t finish.') + (replace ? ' Your pages are as they were.' : ''));
+      if (!quiet) toast((failed ? 'Couldn’t import. ' + ((failed && failed.message) || failed) : 'The import didn’t finish.') + (replace ? ' Your pages are as they were.' : ''));
       Picker.renderControls();
-      return;
+      return false;
     }
     if (made[0] !== S.boardId) await Pages.go(made[0], { quiet: true });
     Pages.flash();
+    if (quiet) { await Pages.discard(was, made[0]); Picker.renderControls(); return true; }
     const name = file ? file.name.replace(/\.21board$/i, '') : '';
-    if (replace) { Pages.drop(was, `Replaced your pages with the ${made.length} in “${name}”.`, () => Pages.discard(made)); return; }
+    if (replace) { Pages.drop(was, `Replaced your pages with the ${made.length} in “${name}”.`, () => Pages.discard(made)); return true; }
     const say = made.length > 1 ? `Added ${made.length} pages.` : `Opened “${name}” as a new page.`;
     toast(say, { action: 'Undo', pages: true, timeout: PAGE_UNDO_MS, onAction: async () => { await Pages.discard(made, from); }, noTranslate: true });
     Picker.renderControls();
+    return true;
   }
 
   // opts.uid: the page keeps (or takes) this uid: Replace keeps the page's own, so Board Sync sees edits, not a new page.
@@ -6279,9 +6305,10 @@
   // folder only, and the teacher allows it). ChromeOS (and Drive for desktop on Windows) keeps that folder the same
   // on every device, so Board Sync never talks to Google: no sign-in, API keys, Cloud project or server. Chrome and Edge
   // only (Safari and Firefox keep Export/Import).
-  // Setting up (Settings › Board Sync › Set up…, see setup): what it is and how to make the folder, then Chrome's
-  // folder picker, then a look inside the folder picked (see choose), then the first round and this device's name
-  // (see link and welcome).
+  // Setting up (Settings › Board Sync › Set up…, see setup): one window, a step at a time (SetupUI): one question (a
+  // 21Board folder already, or a new one), the folder step and Chrome's folder window, any question about the folder
+  // picked as a step of its own (see choose), linking, then the last step: what the first round did, and this device's
+  // name (see link and welcome).
   //
   // One file per device, never two writers to one file (Google Drive could drop one of two writes):
   // - "21Board (<this device's name>) [<4 characters of its id>].21board": the whole board as this device has it,
@@ -6349,16 +6376,9 @@
     big: ['the board is too big to sync', 'Remove some long notes, then try again.'],
     other: ['the file couldn’t be saved in the folder', 'If this goes on, check that Google Drive is working on this device.']
   };
-  // Setting up Board Sync (setup): a laptop and a smartboard on either side of the 21Board folder in Google Drive.
-  const SYNC_ART = '<svg class="setup-art" viewBox="0 0 320 104" aria-hidden="true">' +
-    '<rect class="dev" x="20" y="22" width="60" height="40" rx="4"/><path class="dev" d="M10 66h80l-6 8H16z"/>' +
-    '<rect class="dev" x="232" y="14" width="80" height="50" rx="4"/><path class="dev" d="M272 64v12m-14 0h28"/>' +
-    '<path class="fold" d="M124 28a4 4 0 0 1 4-4h17l6 7h37a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4h-60a4 4 0 0 1-4-4z"/>' +
-    '<text class="fold-t" x="158" y="59">21Board</text>' +
-    '<path class="arr" d="M94 50h22M100 44l-6 6 6 6M110 44l6 6-6 6M200 50h22M206 44l-6 6 6 6M216 44l6 6-6 6"/>' +
-    '<text x="50" y="98">Laptop</text><text x="158" y="98">Google Drive</text><text x="272" y="98">Smartboard</text></svg>';
   // Set-up's last step (welcome): the quick names under "This device’s name", and the name each one gives.
   const LINK_NAMES = [['Laptop', 'the laptop'], ['Smartboard', 'the smartboard'], ['Desktop', 'the desktop']];
+  const SMARTBOARD_NATIVE_W = 3000, SMARTBOARD_SHAPE_TOL = 0.05;   // the first name: a 16:9 screen 3,000 device pixels wide or more, as CCSD21's smartboards are, is the smartboard
   // A promise that gives up (rejects with a TimeoutError) after ms.
   const within = (p, ms) => Promise.race([p, sleep(ms).then(() => { throw Object.assign(new Error('Google Drive didn’t answer'), { name: 'TimeoutError' }); })]);
   const randomId = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => '0123456789abcdefghijklmnopqrstuvwxyz'[b % 36]).join('');
@@ -6500,11 +6520,17 @@
     // disturb someone typing this device's name, a screen reader, where it is scrolled and the keyboard.)
     redraw(quiet) { FolderNote.update(); if (Settings.isOpen) { if (quiet) Settings.linkRefresh(); else Settings.render(); } },
     device() {
-      if (!this.st.device) {
-        const touch = navigator.maxTouchPoints > 0, big = Math.max(screen.width, screen.height) >= 1900;
-        this.saveState({ device: { id: newId(), label: touch && big ? 'the smartboard' : /CrOS/.test(navigator.userAgent) ? 'a Chromebook' : 'a computer' } });
-      }
+      if (!this.st.device) this.saveState({ device: { id: newId(), label: this.guess() } });
       return this.st.device;
+    },
+    // This device's first name, from its screen, never the window (Full screen and the teacher change that): "the
+    // smartboard" on a 16:9 screen 3,000 device pixels wide or more, landscape or upright, else "the laptop" (a 3:2 or
+    // 16:10 laptop, a 1920 × 1200 Chromebook, a screen whose size can't be read). ChromeOS display scaling changes
+    // screen.width and devicePixelRatio together, so it changes neither the width in device pixels nor the shape. The
+    // last step opens with its button pressed, and one tap fixes a wrong guess.
+    guess(w = screen.width, h = screen.height, dpr = window.devicePixelRatio) {
+      const long = Math.max(w, h), short = Math.min(w, h), native = long * (dpr || 1), fine = v => Number.isFinite(v) && v > 0;
+      return fine(short) && fine(native) && native >= SMARTBOARD_NATIVE_W && Math.abs(long / short - 16 / 9) <= SMARTBOARD_SHAPE_TOL ? 'the smartboard' : 'the laptop';
     },
     // This device's key in the files and versions: its id without dashes, 12 characters.
     dev() { return this.device().id.replace(/-/g, '').toLowerCase().slice(0, 12).padEnd(12, '0'); },
@@ -6659,73 +6685,119 @@
     },
 
     // ---- linking (from a tap)
-    // Board Sync, the first time (Settings › Board Sync › Set up…). Step 1 says what it is and how to make the
-    // folder; its button opens Chrome's folder picker (choose); the last step says what the first round did, and
-    // asks for this device's name (welcome). True once a folder is linked.
-    async setup() {
-      if (!this.supported) return false;
-      const go = await dialog({
-        title: 'Set up Board Sync', cls: 'setup',
-        message: 'Board Sync keeps your board in your school Google Drive, so your laptop and smartboard share it.',
-        html: SYNC_ART + '<ol class="setup-steps">' +
-          '<li>Tap <b>Choose folder…</b> below. In the window that opens, go to <b>Google Drive › My Drive</b>.</li>' +
-          '<li>The first time, tap <b>New folder</b> and name it <b>21Board</b>. On your other device, pick this same folder. To work on a board with a co-teacher, share this folder with them as an Editor.</li>' +
-          '<li>Open the folder, then tap <b>Select</b> or <b>Open</b>, then <b>Allow</b>.</li></ol>',
-        actions: [{ label: 'Choose folder…', value: true, kind: 'primary' }, { label: 'Cancel', value: false }]
-      });
-      // (Straight on to the picker, with nothing to wait for first: Chrome opens it only from a tap.)
-      const got = go && await this.choose();
-      if (got) await this.welcome(got);
-      return !!got;
+    // Board Sync, the first time (Settings › Board Sync › Set up…, or the welcome's Sync your board): set-up's window
+    // (SetupUI), from its first question to its last step. Chrome's folder window opens from Choose folder…; set-up stays
+    // open behind it, and a Cancel there comes back to the same step, with a note. True once a folder is linked. Set up…
+    // again while it is open does nothing. On a page without set-up's styles (SetupUI.bare), Chrome's window opens
+    // straight away, as for Change…, and any question is a dialog.
+    // While the welcome shows (whatever opened set-up), it waits (Welcome.busy); once a folder links, it ends as 'synced',
+    // and a language chosen on it is chosen again after the first round decides what the folder does (afterDecide).
+    // From its tile, after the last step: the Widget Picker for a new folder, and the keyboard on the board.
+    async setup(from = 'settings') {
+      if (!this.supported || SetupUI.on) return false;
+      const was = Welcome.on, lang = was ? Welcome.chosen() : null;
+      if (was) Welcome.busy = true;
+      this.afterDecide = lang ? () => { if (S.settings.widgetLanguage !== lang) updateSettings({ widgetLanguage: lang }); } : null;
+      let linked = false;
+      try {
+        if (SetupUI.bare()) {
+          const got = await this.choose();
+          if (got) { linked = true; if (was || Welcome.on) Welcome.done('synced'); await this.welcome(got); }
+          return !!got;
+        }
+        SetupUI.open(from);
+        let note = '';
+        for (;;) {
+          const go = await SetupUI.ask({ step: SetupUI.firstStep(), note });
+          if (go === 'new' || go === 'have') { SetupUI.first = go === 'new'; note = ''; continue; }   // (the first question, then its folder step)
+          if (go === 'back') { SetupUI.first = null; note = ''; continue; }
+          if (go !== true) { SetupUI.close(); return false; }   // (×, Escape on the first step)
+          const got = await this.choose();
+          if (got && got.linked) {
+            linked = true;
+            if (was || Welcome.on) Welcome.done('synced');
+            const kind = await this.welcome(got);
+            SetupUI.close();
+            if (from === 'welcome') this.afterWelcome(kind);
+            return true;
+          }
+          if (got === 'cancel' || !SetupUI.on) { SetupUI.close(); return false; }
+          note = got === 'error' ? 'That folder couldn’t be opened. Try again, or choose another folder.' : got === 'abort' ? 'No folder yet. Try again, and tap Allow at the end.' : '';
+        }
+      } finally {
+        if (!linked) this.afterDecide = null;
+        if (was) { Welcome.busy = false; Welcome.check(); }
+      }
+    },
+    // After set-up from the welcome's Sync your board: a new folder (the last step said so) on a page with no window
+    // opens the Widget Picker, as Get started does. A board Google Drive is still bringing, or one that came in, opens
+    // nothing. The keyboard goes to that ▦, else the first window's title, else the ▦ that shows (set-up's own way
+    // back is the welcome's tile, which is gone).
+    afterWelcome(kind) {
+      const side = Picker.btns.right.hidden ? 'left' : 'right';
+      const pick = kind === 'seed' && !Array.from(S.wins.values()).some(Boolean) && !Lock.on();
+      if (pick) Picker.open(side);
+      const t = (pick && Picker.btns[side]) || $('#desk .win .win-label') || [Picker.btns.right, Picker.btns.left].find(b => b && !b.hidden);
+      if (t && !Lock.on()) t.focus({ preventScroll: true });
     },
     // Chrome's folder picker (from a tap: Set up…, Change…, the note on the board), then a quick look inside the
     // folder picked (peek): a 21Board folder inside it is offered instead, and a folder with other things in it (My
-    // Drive itself) can have one made. Then it is linked (link). Returns {readOnly, had (21Board's note was in it)}
-    // once linked; false when nothing changed (cancelled, or the folder couldn't be used).
+    // Drive itself) can have one made. Then it is linked (link). Inside set-up (SetupUI.on), each question is a step of
+    // its own, with Back; it returns {linked, readOnly, had (21Board's note was in it)} once linked, or 'abort'
+    // (Chrome's window closed, or Allow not tapped), 'error', 'back' (a question's Back: the folder step again), or
+    // 'cancel' (× on a question). Outside it (Change…, Settings' or the folder note's Choose the folder again…), each
+    // question is a dialog with Cancel, an error is a message, and it returns {linked, …} once linked, or false.
     async choose() {
+      const inSetup = SetupUI.on;
+      const ask = (q, o) => inSetup ? SetupUI.ask({ step: 'q', q }) : dialog(o);
+      const out = pick => inSetup ? (pick === 'back' ? 'back' : 'cancel') : false;   // (an answer that isn't one of the question's choices)
       for (;;) {
         let h;
+        if (inSetup) SetupUI.show(Object.assign({}, SetupUI.st, { step: 'picking', note: '' }));
         try { h = await window.showDirectoryPicker({ id: '21board', mode: 'readwrite' }); } catch (err) {
-          if (!err || err.name !== 'AbortError') { console.warn('21Board: the folder couldn’t be chosen', err); toast('That folder couldn’t be opened. Try again, or choose another folder.'); }
-          return false;
+          if (!err || err.name !== 'AbortError') { console.warn('21Board: the folder couldn’t be chosen', err); if (!inSetup) toast('That folder couldn’t be opened. Try again, or choose another folder.'); return inSetup ? 'error' : false; }
+          return inSetup ? 'abort' : false;
         }
+        if (inSetup) SetupUI.show({ step: 'look', looking: h.name });
         const look = await this.peek(h);
         if (look.history || look.photos) {   // (a folder can't reach the one it's in: the teacher picks that)
-          const again = await dialog({ title: `“${h.name}” is 21Board’s ${look.history ? 'Board history' : 'Photos'} folder`,
-            message: `It holds ${look.history ? 'earlier versions of your boards' : 'the background photos of your boards'}. Choose the folder it’s in instead, such as 21Board.`,
-            actions: [{ label: 'Choose another…', value: true, kind: 'primary' }, { label: 'Cancel', value: false }] });
-          if (again) continue;   // (this tap opens the picker again)
-          return false;
+          const title = `That’s the ${look.history ? 'Board history' : 'Photos'} folder`, line = 'Choose the folder it’s in, such as 21Board.';
+          const again = await ask({ kind: look.history ? 'history' : 'photos', folder: h.name, title, line, main: { label: 'Choose again…', value: true } },
+            { title, message: line, actions: [{ label: 'Choose again…', value: true, kind: 'primary' }, { label: 'Cancel', value: false }] });
+          if (again === true) continue;   // (this tap opens the picker again)
+          return out(again);
         }
         if (look.subs && look.subs.length > 1) {
           // Two devices each made a 21Board folder before Google Drive brought the other's: the one with device files first.
-          const pick = await dialog({ title: 'This folder has two 21Board folders', message: 'Pick the one your other devices use. You can delete the other in Google Drive.',
-            actions: look.subs.map((s, i) => ({ label: `Use “${s.name}”`, value: i + 1, kind: i ? '' : 'primary' })).concat([{ label: 'Cancel', value: null }]) });
-          if (!pick) return false;
+          const names = look.subs.map(x => x.name), title = 'You have two 21Board folders', line = 'Choose the one your other devices use. You can delete the other in Google Drive.';
+          const pick = await ask({ kind: 'two', folder: h.name, names, marks: look.marks || [], title, line, main: { label: `Use “${names[0]}”`, value: 1 }, alts: names.slice(1).map((n, i) => ({ label: `Use “${n}”`, value: i + 2 })) },
+            { title, message: line, actions: names.map((n, i) => ({ label: `Use “${n}”`, value: i + 1, kind: i ? '' : 'primary' })).concat([{ label: 'Cancel', value: null }]) });
+          if (typeof pick !== 'number') return out(pick);
           h = look.subs[pick - 1];
         } else if (look.sub) {
-          const pick = await dialog({ title: `Use the ${look.sub.name} folder inside “${h.name}”?`, message: 'Pick the same folder on each of your devices.',
-            actions: [{ label: `Use ${look.sub.name} folder`, value: 'sub', kind: 'primary' }, { label: `Use “${h.name}” itself`, value: 'this' }, { label: 'Cancel', value: null }] });
-          if (!pick) return false;
+          const title = `Use the ${look.sub.name} folder inside “${h.name}”?`, line = 'Choose the same folder on each of your devices.';
+          const pick = await ask({ kind: 'inside', folder: h.name, sub: look.sub.name, title, line, main: { label: `Use “${look.sub.name}”`, value: 'sub' }, alts: [{ label: `Use “${h.name}” itself`, value: 'this' }] },
+            { title, message: line, actions: [{ label: `Use “${look.sub.name}”`, value: 'sub', kind: 'primary' }, { label: `Use “${h.name}” itself`, value: 'this' }, { label: 'Cancel', value: null }] });
+          if (pick !== 'sub' && pick !== 'this') return out(pick);
           if (pick === 'sub') h = look.sub;
         } else if (look.other) {
-          const pick = await dialog({ title: `Make a 21Board folder in “${h.name}”?`, message: 'This folder has other files in it. 21Board works best in a folder of its own.',
-            actions: [{ label: 'Make a 21Board folder here', value: 'make', kind: 'primary' }, { label: 'Use this folder anyway', value: 'this' }, { label: 'Choose another…', value: 'again' }, { label: 'Cancel', value: null }] });
-          if (!pick) return false;
+          const title = `Make a 21Board folder in “${h.name}”?`, line = `“${h.name}” has other files in it. Your board works best in a folder of its own.`;
+          const pick = await ask({ kind: 'other', folder: h.name, title, line, main: { label: 'Make a 21Board folder', value: 'make' }, alts: [{ label: `Use “${h.name}” anyway`, value: 'this' }, { label: 'Choose again…', value: 'again' }] },
+            { title, message: line, actions: [{ label: 'Make a 21Board folder', value: 'make', kind: 'primary' }, { label: `Use “${h.name}” anyway`, value: 'this' }, { label: 'Choose again…', value: 'again' }, { label: 'Cancel', value: null }] });
+          if (pick !== 'make' && pick !== 'this' && pick !== 'again') return out(pick);
           if (pick === 'again') continue;   // (this tap opens the picker again)
           if (pick === 'make') {
             try { h = await h.getDirectoryHandle('21Board', { create: true }); } catch (err) {
               console.warn('21Board: couldn’t make a folder in the folder chosen', err);
-              const n = err && err.name, view = /^(NoModificationAllowed|NotAllowed|Security)Error$/.test(n);
-              const again = await dialog({ title: `21Board can’t make a folder in “${h.name}”`,
-                message: view ? 'You can only view this folder, not change it. Choose a folder you can change, such as one in My Drive.' : n === 'QuotaExceededError' ? 'There’s no room left in Google Drive. Make room, or choose another folder.' : 'Something went wrong. Try again, or choose another folder.',
-                actions: [{ label: 'Choose another…', value: true, kind: 'primary' }, { label: 'Cancel', value: false }] });
-              if (again) continue;
-              return false;
+              const n = err && err.name, q = SetupUI.failQ(/^(NoModificationAllowed|NotAllowed|Security)Error$/.test(n) ? 'view' : n === 'QuotaExceededError' ? 'full' : 'fail', h.name);
+              const again = await ask(q, { title: q.title, message: q.line, actions: [{ label: q.main.label, value: true, kind: 'primary' }, { label: 'Cancel', value: false }] });
+              if (again === true) continue;
+              return out(again);
             }
           }
         }
-        return this.link(h);
+        if (inSetup) SetupUI.show({ step: 'look', looking: h.name });
+        return Object.assign({ linked: true }, await this.link(h));
       }
     },
     // A quick look inside a folder just picked: {ours} (21Board's files are in it, or it is called 21Board),
@@ -6755,12 +6827,13 @@
       if (seen.subs.length > 1) {
         const has = async d => { try { for await (const [n] of d.entries()) if (LINK_FILE_RE.test(n)) return 1; } catch (e) { /* not listed yet */ } return 0; };
         const marks = await Promise.race([Promise.all(seen.subs.map(has)), sleep(1500).then(() => seen.subs.map(() => 0))]);
-        seen.subs = seen.subs.map((d, i) => [d, marks[i]]).sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name)).map(x => x[0]);
+        const sorted = seen.subs.map((d, i) => [d, marks[i]]).sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name));
+        seen.subs = sorted.map(x => x[0]); seen.marks = sorted.map(x => x[1]);   // (marks: which have device files, for set-up's picture)
       }
       if (!seen.sub && seen.subs.length) seen.sub = seen.subs[0];
       return seen.ours ? { ours: true } : seen.history || (h.name === 'Board history' && !seen.other && !seen.sub) ? { history: true }
         : (seen.photos || h.name === LINK_PHOTOS) && !seen.other && !seen.sub ? { photos: true }
-        : seen.sub ? { sub: seen.sub, subs: seen.subs } : seen.other || seen.photos ? { other: true } : {};
+        : seen.sub ? { sub: seen.sub, subs: seen.subs, marks: seen.marks } : seen.other || seen.photos ? { other: true } : {};
     },
     // The folder picked is linked (set-up, Change…, linking again after Unlink). The ledger notes it: the first look
     // decides what to do (link:sync.mode, see decide), and a round runs at once. Returns {readOnly, had}.
@@ -6787,61 +6860,72 @@
       await this.check(true, true);
       return { readOnly, had };
     },
-    // The last step of setup (also after Change…): what the first round did (this.linked, see decide), what comes
-    // next, and this device's name.
+    // The last step of setup (also after Change…, and Settings' or the folder note's Choose the folder again…, when
+    // set-up's window opens by itself, at linking): what the first round did (this.linked, see decide), what comes next,
+    // and this device's name. Returns the kind of last step shown, 'seed', 'take', 'join', 'carry', 'readonly', or 'wait',
+    // so a caller acts on what the teacher saw, not on a round that ran after. On a page without set-up's styles
+    // (SetupUI.bare): a message once the first round is done, and no name asked.
     async welcome(got) {
       if (!this.dir) return;   // (unlinked meanwhile)
+      const bare = SetupUI.bare(), alone = !bare && !SetupUI.on;
+      if (alone) SetupUI.open('settings');
+      if (!bare) SetupUI.show({ step: 'look', looking: this.dir.name });
       for (let i = 0; i < 300 && this.running; i++) await sleep(100);
-      const say = [`This device now syncs through your “${this.dir.name}” folder.`], L = this.linked || {};
+      if (!this.dir) { if (alone) SetupUI.close(); return; }
+      const L = this.linked || {}, name = this.dir.name;
       this.welcoming = false;   // (a board that arrives after this is said with a toast)
       const pages = n => `${n} page${n === 1 ? '' : 's'}`;
       const board = L.from ? `The ${L.pages ? `${L.pages}-page ` : ''}board from ${L.from} is here.` : '';
-      if (this.problem() === 'missing') say.push('Google Drive is still bringing the folder to this device. 21Board keeps looking.');
-      else if (got.readOnly) say.push('You can only view this folder. Changes made here stay on this device. Changes from your other devices still show here.');
-      else if (!L.mode || L.mode === 'wait') say.push('Google Drive is still bringing the board in this folder to this device. It shows up here by itself.');
-      else if (L.mode === 'seed') say.push(L.empty ? 'Now set up Board Sync on your other device and pick this same folder. Its board then shows up here.'
-        : 'Now set up Board Sync on your other devices and pick this same folder. This board then shows up there.');
-      else if (L.mode === 'carry') say.push('This device syncs again. Changes made here while it was unlinked are added to the board.');
-      else if (L.mode === 'join') say.push(board + (L.added ? ` This device’s ${L.added === 1 ? 'page was' : pages(L.added) + ' were'} added at the end.` : ''));
+      const d = { kind: 'seed', lines: [], next: '', warn: '', folder: name };
+      if (this.problem() === 'missing') { d.kind = 'wait'; d.lines.push('Google Drive is still bringing the folder to this device. 21Board keeps looking.'); }
+      else if (got.readOnly) { d.kind = 'readonly'; d.warn = 'You can only view this folder. Changes made here stay on this device.'; d.lines.push('Changes from your other devices still show here.'); }
+      else if (!L.mode || L.mode === 'wait') { d.kind = 'wait'; d.lines.push('Google Drive is still bringing your board. It shows up here by itself.'); }
+      else if (L.mode === 'seed') {
+        d.lines.push(L.empty ? `Your “${name}” folder is ready.` : `Your board is in your “${name}” folder now.`);
+        d.next = 'On your other device, set up Board Sync and choose this same folder.' + (L.empty ? ' Its board then shows up here.' : '');
+      }
+      else if (L.mode === 'carry') { d.kind = 'carry'; d.lines.push('This device syncs again. Changes made here while it was unlinked are added to the board.'); }
+      else if (L.mode === 'join') { d.kind = 'join'; d.lines.push(board + (L.added ? ` This device’s ${L.added === 1 ? 'page was' : pages(L.added) + ' were'} added at the end.` : '')); }
       else if (L.mode === 'take') {
+        d.kind = 'take';
         // (both folders are often called 21Board, as set-up suggests: then "the one this device used before")
-        const where = !L.other ? 'your other folder' : L.other === this.dir.name ? `the “${L.other}” folder this device used before` : `your “${L.other}” folder`;
+        const where = !L.other ? 'your other folder' : L.other === name ? `the “${L.other}” folder this device used before` : `your “${L.other}” folder`;
         // (a page deleted there, brought back here by its Undo after Unlink, say: not "still in" it)
         const gone = L.goneThere || [], them = andList(gone.map(n => `“${n}”`)), one = gone.length === 1;
-        say.push(board + (!L.switched ? '' : !gone.length ? ` This device’s other pages are still in ${where}. They’re also in Board history › Deleted pages for 30 days.`
+        d.lines.push(board + (!L.switched ? '' : !gone.length ? ` This device’s other pages are still in ${where}. They’re also in Board history › Deleted pages for 30 days.`
           : L.keptThere ? ` This device’s other pages are still in ${where}. ${them} ${one ? 'was' : 'were'} deleted there. All of them are in Board history › Deleted pages for 30 days.`
           : ` This device’s ${one ? 'page' : 'pages'} ${them} ${one ? 'was' : 'were'} deleted in ${where}. ${one ? 'It’s' : 'They’re'} in Board history › Deleted pages for 30 days.`));
       }
-      say.push('Changes on any of your devices show up on the others, usually within a minute.');
-      // This device's name, as the others say it ("Updated from the laptop."): 21Board's guess (see device) or the name
+      if (bare) { toast('Board Sync is on.'); return d.kind; }
+      // This device's name, as the others say it ("Updated from the laptop."): 21Board's guess (see guess) or the name
       // it has, kept or changed with a tap (LINK_NAMES) or typed. The field gets the keyboard only on a device without
       // a touch screen: on a smartboard or an iPad, that would bring up the on-screen keyboard unasked. A name in the
       // field that another device in the folder has ("Shared with the laptop and the laptop") is said under it, as the
       // teacher types or taps; not the name of a device that left, or of one with no file in this folder (after Change…,
-      // the folder left's devices until this one's board is decided), which the status leaves out too.
+      // the folder left's devices until this one's board is decided), which the status leaves out too. The picture
+      // follows the name.
       const me = this.device(), same = s => String(s || '').trim().toLowerCase(), keys = navigator.maxTouchPoints === 0;
       const sp = (this.sync && this.sync.peers) || {}, seen = new Set(Array.from(this.files.values(), f => f.dev).filter(Boolean));
-      const others = Object.entries(this.names()).filter(([d]) => d !== this.dev() && seen.has(d) && !(sp[d] || {}).left).map(([, n]) => n);
-      const asked = dialog({ title: 'Board Sync is set up', message: say.join(' '), cls: 'setup',
-        input: { label: 'This device’s name', maxlength: 40, focus: keys,
-          html: '<div class="modal-note" id="name-hint">Shown on your other devices.</div><div class="modal-note" id="name-twin" aria-live="polite" hidden></div>' +
-            `<div class="seg name-quick" role="group" aria-label="Pick a name">${LINK_NAMES.map(([l, v]) => `<button type="button" aria-pressed="false" data-name="${v}">${l}</button>`).join('')}</div>` },
-        actions: [{ label: 'Done', value: true, kind: 'primary' }] });
-      const f = $('#modal input'), quick = $$('#modal .name-quick button'), note = $('#name-twin');
+      const others = Object.entries(this.names()).filter(([d0]) => d0 !== this.dev() && seen.has(d0) && !(sp[d0] || {}).left).map(([, n]) => n);
+      d.name = me.label; d.twins = others;   // (twins: the room the line under the field may need, see SetupUI.fit)
+      const asked = SetupUI.ask({ step: 'done', done: d });
+      const f = $('#ss-name'), quick = $$('#sync-setup .name-quick button'), note = $('#ss-twin');
       const mark = () => {   // (as the teacher types too)
         for (const b of quick) b.setAttribute('aria-pressed', String(b.dataset.name === same(f.value)));
         const v = same(f.value), twin = v && others.find(n => same(n) === v), line = twin ? `Another device in this folder is called “${twin}” too.` : '';
         note.hidden = !twin;
         if (note.textContent !== line) note.textContent = line;   // (emptied when hidden: a screen reader reads it with the field even then)
+        SetupUI.devArt(f.value);
       };
       f.value = me.label; mark();
-      if (keys) f.select();
-      f.setAttribute('aria-describedby', 'name-hint name-twin');
+      if (keys) { f.focus({ preventScroll: true }); f.select(); }
       f.addEventListener('input', mark);
       for (const b of quick) b.onclick = () => { f.value = b.dataset.name; mark(); };
-      await asked;   // (Done, Enter, Escape or a tap outside: set-up is over either way, so the name in the field is kept)
+      await asked;   // (Done, Enter, Escape, or ×: set-up is over either way, so the name in the field is kept)
       const label = f.value.trim().slice(0, 40);   // (an empty field keeps the name)
       if (label && label !== this.device().label) this.rename(label);
+      if (alone) SetupUI.close();
+      return d.kind;
     },
     // This device's name changed (Settings, set-up): its file is renamed at the next write.
     rename(label) {
@@ -6851,6 +6935,7 @@
     // Unlink: this device's file is written once more, saying it left (if it can be), then nothing is read or
     // written. The board stays here, and so does the ledger: linking the same folder again carries on (see decide).
     async unlink() {
+      this.afterDecide = null;
       await this.locked(() => this.farewell(false));
       this.gen++;
       this.stopTimers();
@@ -7268,7 +7353,12 @@
         }
       }
       for (const [uid, L] of Object.entries(next.mine)) this.quiet[uid] = L.quiet || null;
-      if (mode) { this.linked = this.linkedSay(mode, sync, st.ledger); this.welcoming = false; }
+      if (mode) {
+        this.linked = this.linkedSay(mode, sync, st.ledger); this.welcoming = false;
+        // (a language chosen on the welcome is chosen again now, as a choice made here: see setup)
+        const f = this.afterDecide; this.afterDecide = null;
+        if (f) setTimeout(f, 0);
+      }
       if (clone) await this.fork();
       const after = await this.afterRound(this.afterOf(r, done), { urgent: !!mode || !!clone || this.urgent, mode });
       // The page shown was deleted (or was a placeholder the board replaces): another page is shown first, then a
@@ -7383,7 +7473,7 @@
       if (!menu) this.gateAt = 0;
       else if (!this.gateAt) this.gateAt = Date.now();
       else if (Date.now() - this.gateAt >= this.waits.hold) { Menu.close(); Pages.closeMenu(); this.gateAt = 0; }
-      return !!(Inter.active || document.querySelector('#modal.open') || Menu.win || Pages.open || Pages.busy);
+      return !!(Inter.active || document.querySelector('#modal.open, #sync-setup.open[data-step="done"]') || Menu.win || Pages.open || Pages.busy);   // (set-up's last step, not while it links: welcome waits for that round)
     },
     // Windows that keep this device's version this round (busy: being typed in, a show running), and pages held
     // whole (their Undo is offered). {pages: Set<page uid>, wins: Set<"<page id>:<ikey>">}.
@@ -7974,7 +8064,7 @@
       this.stopTimers();
       this.dir = null; this.perm = 'none'; this.files.clear(); this.listed = new Set(); this.peers = {}; this.badPhotos.clear(); this.got.clear(); this.media.clear(); this.hcache = new Map(); this.owed = false;
       this.picNames.clear(); this.histPics.clear(); this.notedAt = 0;
-      this.trouble = this.failed = this.newer = this.sync = this.linked = null; this.unsent = this.welcoming = false; this.checkedAt = 0; this.quiet = {}; this.waiting.clear(); this.histWait.clear(); this.slowPhotos.clear(); this.fresh = true;
+      this.trouble = this.failed = this.newer = this.sync = this.linked = this.afterDecide = null; this.unsent = this.welcoming = false; this.checkedAt = 0; this.quiet = {}; this.waiting.clear(); this.histWait.clear(); this.slowPhotos.clear(); this.fresh = true;
       this.st = { device: null, tidy: {}, shown: {} };
       FolderNote.update();
     },
@@ -8049,6 +8139,296 @@
     const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     return d.toDateString() === now.toDateString() ? `at ${time}` : `on ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${time}`;
   }
+
+  // ---- Board Sync set-up: one window, a step at a time (Link.setup, choose and welcome draw their steps here)
+  // A card over a dim, drawn at --ui like a dialog: a tall picture on the left; the progress (Start, Folder, Name) and ×
+  // at the top; Back and the main button at the bottom, in the same places on every step. The steps (data-step):
+  // 'start' (one question: a 21Board folder already, or a new one), 'pick' (what to do in Chrome's folder window, then
+  // Choose folder…), 'picking' (Chrome's window is open), 'q' (a question about the folder picked, see choose), 'look'
+  // (linking), 'done' (what linking did, and this device's name, see welcome). Settings › Board Sync › Set up… and the
+  // welcome's Sync your board open it (Link.setup); after Change…, Settings' Choose the folder again…, and the folder
+  // note's, it opens by itself at linking (Link.welcome). Over Settings and the Widget Picker, under dialogs and messages.
+  // × sits in the same corner on every step: Cancel on start, pick, and q; Close on the last step, where the name is kept
+  // as Done keeps it; dimmed while Chrome's window is open or the folder links. A tap on the dim does nothing. While it is
+  // open it has Escape and Tab (initUI), and a paste or a drop opens nothing.
+  const SS_FOLD = '<svg class="pk-f" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
+  const SS_FOLD_NEW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5.5M9.25 13.75h5.5"/></svg>';
+  const SS_LEAD = 'Use one board on your laptop and smartboard. It’s stored in your Google Drive.';
+  const SS_COTEACH = 'Co-teaching? Share this folder with your co-teacher as an Editor.';
+  const SS_SOON = 'Changes show up on your other devices in about a minute.';
+  const SetupUI = {
+    on: false, el: null, st: { step: 'start' }, first: null, from: 'settings', resolve: null, vals: [], back: null,
+    // first: null until a tile on the first step is chosen; true for Make a 21Board folder, false for Already have a folder.
+    firstStep() { return this.first === null ? 'start' : 'pick'; },
+    build() {
+      const el = this.el = document.createElement('div');
+      el.id = 'sync-setup';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      el.setAttribute('aria-labelledby', 'ss-title');
+      el.addEventListener('click', e => {   // (only its buttons answer: a tap on the dim does nothing)
+        const b = e.target.closest('[data-ss]');
+        if (b && !b.disabled) this.answer(this.vals[+b.dataset.ss]);
+      });
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.escape(); }
+        else if (e.key === 'Enter' && e.target.id === 'ss-name') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) this.answer(true); }
+      });
+      document.body.appendChild(el);
+      window.addEventListener('resize', () => { if (this.on) this.fit(); });
+    },
+    // A page from an older build, which mixedStart can leave for a launch, has no styles for set-up: there it would be
+    // invisible while it holds every key, so it never opens (Link.setup and welcome go on without it).
+    bare() { if (!this.el) this.build(); return getComputedStyle(this.el).position !== 'fixed'; },
+    open(from) {
+      if (!this.el) this.build();
+      if (!this.on) this.back = document.activeElement;   // (the keyboard goes back there afterwards, as after a dialog)
+      closePopups({ keepSettings: true, keepHistory: true });
+      this.from = from || 'settings'; this.first = null; this.on = true;
+      document.body.classList.add('ss-open');
+      this.el.classList.add('open');
+      this.fit();
+    },
+    close() {
+      this.on = false;
+      document.body.classList.remove('ss-open');
+      if (this.el) this.el.classList.remove('open', 'noart');
+      if (this.resolve) this.resolve(null);
+      dialogBack(this.back); this.back = null;   // (Set up… in Settings, or the welcome's Sync your board)
+    },
+    show(st) { this.st = st; this.render(); },
+    ask(st) {
+      if (this.resolve) this.resolve(null);
+      this.show(st);
+      return new Promise(r => { this.resolve = v => { this.resolve = null; r(v); }; });
+    },
+    answer(v) { if (this.resolve) this.resolve(v); },
+    // Escape: Cancel on the first step, Back on the folder step and a question, Done on the last step (the name is kept).
+    // Nothing while Chrome's window is open or the folder links. (Also from the document, if the keyboard left set-up.)
+    escape() {
+      const s = this.st.step;
+      if (s === 'picking' || s === 'look') return;
+      this.answer(s === 'done' ? true : s === 'start' ? 'cancel' : 'back');
+    },
+    // Tab and Shift+Tab go round set-up's buttons, tiles, and field, as in a dialog (dialogTab).
+    tab(e) {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      e.preventDefault();
+      const items = $$('button:not([disabled]), input', this.el).filter(b => b.getClientRects().length);
+      if (!items.length) return;
+      const i = items.indexOf(document.activeElement);
+      items[e.shiftKey ? (i > 0 ? i : items.length) - 1 : (i + 1) % items.length].focus();
+    },
+    // One column where the screen is narrow at its scale; a tighter card where it is short (1366 × 768 at Size 200%). On
+    // a short last step, the picture goes if the step would scroll with it, counting the room the line about another
+    // device with this name needs (the longest name another device here has). Not as the teacher types: the picture
+    // never comes and goes under their fingers.
+    fit() {
+      if (!this.el || !this.on) return;
+      const ui = Zoom.ui || 1, short = (innerHeight - 64) / ui < 460;
+      this.el.classList.toggle('one', innerWidth / ui < 700);
+      this.el.classList.toggle('short', short);
+      this.el.classList.remove('noart');
+      if (!short || this.st.step !== 'done') return;
+      const body = $('.ss-body', this.el), twin = $('#ss-twin', this.el), d = this.st.done || {};
+      if (!body) return;
+      const longest = (d.twins || []).reduce((a, n) => (String(n).length > a.length ? String(n) : a), '');
+      let probe = null;
+      if (twin && longest) {   // (a stand-in for the line: the line itself is read aloud when it changes)
+        twin.style.display = 'none';
+        probe = document.createElement('div'); probe.className = 'ss-twin'; probe.setAttribute('aria-hidden', 'true');
+        probe.textContent = `Another device in this folder is called “${longest}” too.`;
+        twin.after(probe);
+      }
+      if (body.scrollHeight > body.clientHeight + 1) this.el.classList.add('noart');
+      if (probe) { probe.remove(); twin.style.display = ''; }
+    },
+    btn(label, value, cls = '', attrs = '') { this.vals.push(value); return `<button type="button" class="btn ${cls}" data-ss="${this.vals.length - 1}"${attrs}>${label}</button>`; },
+    // The question after a 21Board folder couldn't be made in the folder picked (choose): 'view', 'full', or 'fail'.
+    failQ(kind, folder) {
+      const title = kind === 'view' ? `You can only view “${folder}”` : kind === 'full' ? 'Google Drive is full' : 'Couldn’t make the folder';
+      const line = kind === 'view' ? 'Choose a folder you can change, such as one in My Drive.' : kind === 'full' ? 'Make room in Google Drive, or choose another folder.' : 'Try again, or choose another folder.';
+      return { kind, folder, title, line, main: { label: 'Choose again…', value: true } };
+    },
+    // This device in the picture, from its name: 'laptop', 'desktop', 'smartboard', or '' (another name: "This device").
+    devKind(label) { const l = String(label || ''); return /smartboard/i.test(l) ? 'smartboard' : /laptop/i.test(l) ? 'laptop' : /desktop/i.test(l) ? 'desktop' : ''; },
+    // The last step's picture again, once the name changes (a tap on Laptop, Smartboard, or Desktop, or typing).
+    devArt(label) {
+      if (this.st.step !== 'done' || !this.el) return;
+      this.st.done.name = label;
+      const box = $('.ss-art', this.el);
+      if (box) box.innerHTML = this.art(this.st);
+    },
+
+    // ---- pictures (all aria-hidden)
+    // The laptop (or desktop) at the top, the 21Board folder in Google Drive in the middle, and the smartboard at the
+    // bottom: a large flat panel on the wall, with no stand. Each device's name is on its screen, with "This device" or
+    // "Next" under it. o.me: this device ('laptop', 'desktop', 'smartboard', or '' for another name, drawn as a laptop
+    // called "This device"), ticked. o.both: the other one ticked too. o.next: the other one dashed, "Next". o.wait: both
+    // ticked, the arrows moving (Google Drive is still bringing the board). o.oneway: changes come only toward this device
+    // (a folder it can only view). o.busy: linking.
+    artTall(o = {}) {
+      const me = o.me === undefined ? null : o.me, sb = me === 'smartboard', top = me !== null && !sb;   // (top: this device is the one at the top)
+      const tc = 'dev' + (o.next && sb ? ' next' : ''), bc = 'dev' + (o.next && top ? ' next' : '');
+      const tick = (x, y) => `<g class="tk"><circle cx="${x}" cy="${y}" r="15"/><path d="M${x - 7} ${y + .5}l4.8 4.8 9-9.5"/></g>`;
+      const scr = (cls, x, y, w, h) => cls.includes('next') ? '' : `<rect class="scr" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`;   // (a screen's inner edge; not on a dashed device)
+      const desk = me === 'desktop';
+      const topShape = desk
+        ? `<rect class="${tc}" x="72" y="8" width="156" height="96" rx="7"/>${scr(tc, 81, 17, 138, 78)}<path class="${tc}" d="M150 104v14m-32 0h64"/>`
+        : `<rect class="${tc}" x="72" y="10" width="156" height="98" rx="7"/>${scr(tc, 81, 19, 138, 80)}<path class="${tc}" d="M52 114h196l-12 13H64z"/>`;
+      const sub = (on, other) => on ? 'This device' : o.next && other ? 'Next' : '';
+      const subT = me === '' ? '' : sub(top, sb), subB = me === '' ? (o.next ? 'Next' : '') : sub(sb, top);
+      // (a name in the middle of its screen, with its second line under it)
+      const words = (cy, name, s, cls, big) => {
+        const b = big ? ' big' : '';
+        return s ? `<text class="nm${cls}${b}" x="150" y="${cy - (big ? 8 : 6)}">${name}</text><text class="sub${s === 'Next' ? ' nx' : ''}${b}" x="150" y="${cy + (big ? 24 : 20)}">${s}</text>`
+          : `<text class="nm${cls}${b}" x="150" y="${cy + (big ? 9 : 7)}">${name}</text>`;
+      };
+      // (the arrows: both ways, or toward this device only)
+      const a1 = 'M150 144v30', a2 = 'M150 314v30', up = 'M143 151l7-7 7 7M143 321l7-7 7 7', down = 'M143 167l7 7 7-7M143 337l7 7 7-7';
+      const arr = a1 + a2 + (!o.oneway ? up + down : top ? up : down);
+      const tickT = (top && !o.wait) || ((o.both || o.wait) && sb) ? tick(228, desk ? 8 : 10) : '';
+      const tickB = (sb && !o.wait) || ((o.both || o.wait) && top) ? tick(290, 360) : '';
+      return `<svg class="ss-dev tall${o.busy || o.wait ? ' busy' : ''}" viewBox="-10 -10 320 534" aria-hidden="true">
+        ${topShape}
+        ${words(desk ? 56 : 59, desk ? 'Desktop' : me === '' ? 'This device' : 'Laptop', subT, me === '' ? ' me' : '', false)}
+        <path class="fold" d="M96 199a7 7 0 0 1 7-7h25l9 10h60a7 7 0 0 1 7 7v50a7 7 0 0 1-7 7H103a7 7 0 0 1-7-7z"/>
+        <text class="fold-t" x="150" y="241">21Board</text>
+        <text class="lb" x="150" y="294">Google Drive</text>
+        <rect class="${bc}" x="10" y="360" width="280" height="158" rx="9"/>${scr(bc, 21, 371, 258, 127)}${bc.includes('next') ? '' : '<circle class="dot" cx="150" cy="509" r="2.6"/>'}
+        ${words(435, 'Smartboard', subB, '', true)}
+        <path class="arr" d="${arr}"/>
+        ${tickT}${tickB}
+      </svg>`;
+    },
+    // Chrome's folder window, tall, inside the 21Board folder: where to go (1), the folder (2), and the buttons (3), with
+    // New folder and Open at the bottom, then the Allow it asks for. A new folder is empty (New folder outlined); the
+    // folder made before has the board in it, drawn as plain rows. Chrome's own window differs a little on each computer.
+    artPickTall(first) {
+      const t = n => `<span class="pk-tag">${n}</span>`, made = first === true;
+      const ph = w => `<div class="pk-row ph"><i class="pk-fi"></i><i class="pk-bar ${w}"></i></div>`;
+      return `<div class="ss-pk tall" aria-hidden="true">
+        <div class="pk-top">${t(1)}<span class="pk-c">Google Drive</span><span class="pk-sep">›</span><span class="pk-c">My Drive</span><span class="pk-sep">›</span></div>
+        <div class="pk-here${made ? ' new' : ''}">${SS_FOLD}<span>21Board</span>${made ? '' : t(2)}</div>
+        <div class="pk-list">${first === false ? ph('w1') + ph('w2') + ph('w3') : '<div class="pk-empty">No files</div>'}</div>
+        <div class="pk-foot"><span class="pk-b${made ? ' on' : first === false ? ' off' : ''}">${svg('plus')}New folder</span>${made ? t(2) : ''}<span class="pk-gap"></span><span class="pk-b pri">Open</span>${t(3)}</div>
+      </div>
+      <div class="pk-ask" aria-hidden="true"><span class="pk-then">Then</span><div class="pk-box"><i class="pk-bar w4"></i><i class="pk-bar w2"></i><div class="pk-bfoot"><span class="pk-b pri">Allow</span>${t(3)}</div></div></div>`;
+    },
+    // A folder question's picture, in a tall Google Drive window: the folder picked, and the one to use outlined. Plain
+    // words beside the folders, not buttons.
+    artQ(q) {
+      const tag = w => `<span class="fq-tag">${w}</span>`, ok = tag('This one'), you = tag('You picked');
+      const row = (name, cls, chip, kid, icon = SS_FOLD) => `<div class="fq-row ${cls}${kid ? ' kid' : ''}">${icon}<span class="fq-t"><span class="fq-n">${esc(name)}</span>${chip || ''}</span></div>`;
+      const fnew = SS_FOLD_NEW.replace('<svg', '<svg class="pk-f"'), n = q.folder;
+      let rows = '';
+      if (q.kind === 'history' || q.kind === 'photos') rows = row('21Board', 'good', ok) + row(n, 'bad', you, true);
+      else if (q.kind === 'inside') rows = row(n, 'bad', you) + row(q.sub, 'good', ok, true);
+      else if (q.kind === 'other') rows = row(n, 'bad', you) + row('21Board', 'good new', tag('New'), true, fnew);
+      else if (q.kind === 'two') {
+        const marked = (q.marks || []).filter(Boolean).length === 1;   // (only when exactly one has a device file)
+        rows = row(n, 'plain', '') + q.names.map((x, i) => row(x, i === 0 ? 'good' : 'bad', marked && q.marks[i] ? tag('Has your board') : '', true)).join('');
+      }
+      else if (q.kind === 'view') rows = row(n, 'bad', tag('View only')) + row('My Drive', 'plain', '') + row('21Board', 'good', ok, true);
+      else if (q.kind === 'full') rows = row(n, 'plain', '') + row('21Board', 'bad new', tag('No room'), true, fnew) +
+        '<div class="fq-meter"><div class="fq-mt"><span>Google Drive</span><span>Full</span></div><div class="fq-bar"><i></i></div></div>';
+      else rows = row(n, 'plain', '') + row('21Board', 'bad new', tag('Didn’t work'), true, fnew);
+      return `<div class="ss-pk tall fqw" aria-hidden="true"><div class="pk-top"><span class="pk-c">Google Drive</span></div><div class="ss-fq">${rows}</div></div>`;
+    },
+    art(s) {
+      if (s.step === 'q') return this.artQ(s.q);
+      if (s.step === 'look') return this.artTall({ busy: true });
+      if (s.step === 'start') return this.artTall({});
+      if (s.step === 'done') {
+        const d = s.done;
+        return this.artTall({ me: this.devKind(d.name), both: ['take', 'join', 'carry', 'readonly'].includes(d.kind), next: d.kind === 'seed', wait: d.kind === 'wait', oneway: d.kind === 'readonly' });
+      }
+      return this.artPickTall(this.first);
+    },
+
+    // ---- words
+    steps(first) {
+      const two = first ? 'Tap <b>New folder</b>. Name it <b>21Board</b>, then open it.' : 'Open your <b>21Board</b> folder.';
+      return `<div class="ss-lbl">In the window that opens</div><ol class="ss-steps" id="ss-steps"><li>Go to <b>Google Drive › My Drive</b>.</li><li>${two}</li><li>Tap <b>Open</b>, then <b>Allow</b>.</li></ol>`;
+    },
+    note(s) {
+      if (s.step === 'picking') return '<div class="ss-note wait"><span class="ss-spin sm"></span>Choose your folder in Chrome’s window.</div>';
+      return s.note ? `<div class="ss-note"><span class="status-dot warn"></span>${esc(s.note)}</div>` : '';
+    },
+    // The last step's other lines: what to do next on the first device, or how soon changes show.
+    after(d) {
+      return d.kind === 'seed' ? `<div class="ss-next"><span class="ss-chip">Next</span> ${esc(d.next)}</div><div class="ss-small">${SS_COTEACH}</div>`
+        : ['take', 'join', 'carry'].includes(d.kind) ? `<div class="ss-small">${SS_SOON}</div>` : '';
+    },
+    nameField() {
+      return `<div class="ss-name"><div class="r1"><label for="ss-name">This device’s name</label><span class="h" id="ss-name-hint">Shown on your other devices.</span></div>
+        <input type="text" class="text-input" id="ss-name" maxlength="40" autocomplete="off" aria-describedby="ss-name-hint ss-twin">
+        <div class="seg name-quick" role="group" aria-label="Choose a name">${LINK_NAMES.map(([l, v]) => `<button type="button" aria-pressed="false" data-name="${v}">${l}</button>`).join('')}</div>
+        <div class="ss-twin" id="ss-twin" aria-live="polite" hidden></div></div>`;
+    },
+    // A step's title and words. Its line is #ss-line: the main button is described by the title and the line, so a
+    // screen reader says the question with the button.
+    body(s) {
+      const h2 = t => `<h2 id="ss-title" tabindex="-1">${t}</h2>`;
+      if (s.step === 'start') {
+        const tile = (v, ic, b, sm) => `<button type="button" class="ss-tile" data-ss="${this.vals.push(v) - 1}" aria-labelledby="ss-t-${v}" aria-describedby="ss-d-${v}"><span class="ic">${ic}</span><span class="tx"><b id="ss-t-${v}">${b}</b><small id="ss-d-${v}">${sm}</small></span>${svg('chevRight', 'chev')}</button>`;
+        return `${h2('Set up Board Sync')}<p class="ss-p" id="ss-line">${SS_LEAD}</p>
+        <div class="ss-lbl ask" id="ss-ask">Do you already have a 21Board folder?</div>
+        <div class="ss-tiles" role="group" aria-labelledby="ss-ask">${tile('have', SS_FOLD.replace(' class="pk-f"', ''), 'Already have a folder', 'From your other device or a co-teacher.')}${tile('new', SS_FOLD_NEW, 'Make a 21Board folder', 'For your first device.')}</div>`;
+      }
+      if (s.step === 'pick' || s.step === 'picking') {
+        return `${h2(this.first ? 'Make your folder' : 'Choose your folder')}${this.steps(this.first)}` +
+          `${this.first === false ? '<div class="ss-small">A co-teacher’s folder? Add it to My Drive first.</div>' : ''}${this.note(s)}`;
+      }
+      if (s.step === 'q') {
+        const q = s.q;
+        return `${h2(esc(q.title))}<p class="ss-p" id="ss-line">${esc(q.line)}</p>` +
+          (q.alts && q.alts.length ? `<div class="ss-alts">${q.alts.map(a => this.btn(esc(a.label), a.value, 'ss-alt')).join('')}</div>` : '');
+      }
+      if (s.step === 'look') return `${h2('Setting up Board Sync…')}<p class="ss-p" role="status">This takes a few seconds.</p><div class="ss-spin"></div>`;
+      if (s.step === 'done') {
+        const d = s.done;
+        return `${h2('Board Sync is on')}` + (d.warn ? `<div class="ss-note first"><span class="status-dot warn"></span>${esc(d.warn)}</div>` : '') +
+          `<p class="ss-p strong" id="ss-line">${esc(d.lines.join(' '))}</p>` + this.after(d) + this.nameField();
+      }
+      return '';
+    },
+    foot(s) {
+      const sp = '<span class="sp"></span>', desc = ' aria-describedby="ss-title ss-line"';
+      if (s.step === 'pick' || s.step === 'picking') {
+        const off = s.step === 'picking' ? ' disabled' : '';
+        return this.btn(`${svg('back')}Back`, 'back', '', off) + sp + this.btn('Choose folder…', true, 'primary', off + ' aria-describedby="ss-title ss-steps"');
+      }
+      if (s.step === 'q') return this.btn(`${svg('back')}Back`, 'back') + sp + this.btn(esc(s.q.main.label), s.q.main.value, 'primary', desc);
+      if (s.step === 'done') return sp + this.btn('Done', true, 'primary', desc);
+      return '';   // (the first step: its two tiles are the buttons. Linking: nothing to tap.)
+    },
+    prog(s) {
+      const i = s.step === 'start' ? 1 : s.step === 'done' ? 3 : 2, names = ['Start', 'Folder', 'Name'];
+      return `<div class="ss-prog" role="img" aria-label="Step ${i} of 3, ${names[i - 1]}">${names.map((t, k) => `<span class="${k + 1 < i ? 'on' : k + 1 === i ? 'cur' : ''}">${t}</span>`).join('')}</div>`;
+    },
+    // × on every step, in the same corner: Cancel on start, pick, and q (nothing is linked); Close on the last step
+    // (the name is kept, as Done keeps it). While Chrome's window is open or the folder links, it shows but can't be tapped.
+    x(s) {
+      const done = s.step === 'done', busy = s.step === 'picking' || s.step === 'look';
+      return this.btn(svg('close'), done ? true : 'cancel', 'ss-x', ` aria-label="${done ? 'Close' : 'Cancel'}"${busy ? ' disabled' : ''}`);
+    },
+    render() {
+      if (!this.el) this.build();
+      const s = this.st, keep = document.activeElement && this.el.contains(document.activeElement) && document.activeElement.id === 'ss-name';
+      this.vals = [];
+      this.el.dataset.step = s.step;
+      // (the card itself stays from step to step, so it comes in once, as set-up opens, and nothing moves between steps)
+      const card = $('.ss-card', this.el) || this.el.appendChild(document.createElement('div'));
+      card.className = `ss-card step-${s.step}`;
+      card.innerHTML = `${this.x(s)}<div class="ss-art">${this.art(s)}</div>` +
+        `<div class="ss-main">${this.prog(s)}<div class="ss-body">${this.body(s)}</div><div class="ss-foot">${this.foot(s)}</div></div>`;
+      this.fit();
+      // (the keyboard goes to the main button or the first tile, or the name on a keyboard device (welcome puts it there).
+      // With nothing to tap (Chrome's window, linking), to the title, so a screen reader says the step.)
+      if (!keep) { const m = $('.ss-foot .btn.primary:not([disabled]), .ss-tile', this.el) || $('#ss-title', this.el); if (m) m.focus({ preventScroll: true }); }
+    }
+  };
 
   // =====================================================================
   // 13c. Board history: earlier versions of a board, to go back to
@@ -9694,6 +10074,7 @@
     // ---- read: the records of this device (with rev, updatedAt, base, m, u) → its board as parts, by page uid and wid
     function read(recs, o = {}) {
       const H = helpers(o), st = o.settings || {}, now = fin(o.now, 0), undoMs = fin(o.undoMs, DEF.undoMs);
+      const blankAny = st.welcome === 'open' || st.welcome === 'synced';   // (a new board's welcome: see the placeholder below)
       const goneB = new Set((Array.isArray(st.deletedBoards) ? st.deletedBoards : []).map(Number)), at = st.deletedAt || {};
       const skipped = new Set(o.skipped || []), holdB = new Set(Array.from(o.holdPages || [], String));   // (page ids: a list or a Set)
       const boards = new Map(), revs = new Map(), byKey = new Map();
@@ -9759,8 +10140,9 @@
           P.all.push(W);
         }
         // The untouched first page of a new or erased device: never synced (it would be added to every board that joins).
-        // "Page 1", or "My Board" on a device set up before 2026.11.18-12.
-        P.placeholder = (pv.name === 'Page 1' || pv.name === 'My Board') && pv.look.color === null && pv.look.pattern === 'none' && pv.size.scale === H.scale && pv.size.shape === '16:9' && !pkey &&
+        // "Page 1", or "My Board" on a device set up before 2026.11.18-12. While its welcome is open, or a folder was linked
+        // from it, a Size, shape, or background chosen there doesn't count: the folder's board still comes in whole.
+        P.placeholder = (pv.name === 'Page 1' || pv.name === 'My Board') && (blankAny || (pv.look.color === null && pv.look.pattern === 'none' && pv.size.scale === H.scale && pv.size.shape === '16:9')) && !pkey &&
           !P.all.some(W => W.parts.open.val || W.parts.data.val !== null || W.parts.conf.val !== null || W.parts.data.skipped || W.parts.conf.skipped);
         const taken = new Set();
         for (const W of P.all) if (W.wid && !taken.has(W.wid)) { taken.add(W.wid); P.wins.set(W.wid, W); }
@@ -11952,10 +12334,192 @@
     init() {
       document.addEventListener('paste', e => {
         const t = e.target;
-        if (e.defaultPrevented || $('#modal.open') || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
+        if (e.defaultPrevented || $('#modal.open') || SetupUI.on || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
         const dt = e.clipboardData;
         if (this.open(dt && dt.files, 'paste') || (dt && this.openLink(dt.getData('text/plain'), 'paste'))) e.preventDefault();
       });
+    }
+  };
+
+
+  // =====================================================================
+  // 15d. The welcome on a brand-new board
+  // =====================================================================
+  // "Welcome to 21Board!", the language widgets use, and three big tiles: Open an old board, Sync your board (where Board
+  // Sync works), and Get started. A board panel, not a widget: on the board with no dimming, drawn at --ui like the
+  // board's menus, English like the rest of the board, never a window, never synced, never exported. Fixed in place: no
+  // move, no close, Escape does nothing to it, and a tap around it goes to the board. The ▦ buttons show and work while it
+  // is up, and it ends above their row (fit). settings.welcome: 'open', written at the first start of a device whose
+  // database was empty, and by Erase everything; 'done' once the teacher commits; 'synced' once a Board Sync folder was
+  // linked while it showed (the blank-board rule, see Merge.read's placeholder). A device from before it has no such key
+  // and never shows it.
+  // Keeps it: Full screen; the Widget Picker, Settings, or Board history opened; every preference (theme, accent, text
+  // style, board shape, Size, background color or pattern, Clock in the corner, Stay awake, widget language, Developer
+  // mode, Widget Picker corners); renaming the page; set-up cancelled.
+  // Ends it: a window opened, any way (the Widget Picker, a paste, a drop, another tab, a version put back from Board
+  // history); a page added; a background photo; a board opened or imported (openFile); a folder linked (Link.setup);
+  // Lock, once its notice goes; Get started.
+  const Welcome = {
+    on: false, el: null, busy: false, ready: false, timer: 0,
+    linked() { return Known.has(Keys.link('folder')) || !!Link.dir; },
+    blank() { return !Array.from(S.wins.values()).some(Boolean) && Pages.ids().length <= 1 && !BoardPhoto.media(); },
+    should() { return !LAB && !Store.failed && S.settings.welcome === 'open' && !Lock.on() && !this.linked() && this.blank(); },
+    // The tiles: [what, icon, label, line]. Kiosk mode: a board comes from a USB drive (Settings says so too), and no
+    // Board Sync.
+    acts() {
+      return [['open', KIOSK ? 'usb' : 'import', 'Open an old board', KIOSK ? 'From a USB drive.' : 'From a file you saved.'],
+        ['sync', 'send', 'Sync your board', 'Use one board on all your devices.'],
+        ['start', 'open', 'Get started', 'Start with a blank board.']].filter(x => x[0] !== 'sync' || Link.supported);
+    },
+    lang() { return Merge.LANGS.includes(S.settings.widgetLanguage) ? S.settings.widgetLanguage : 'en'; },
+    langs() {
+      const cur = this.lang();
+      return Merge.LANGS.map(k => `<button type="button" class="wl-opt${k === cur ? ' on' : ''}" role="radio" aria-checked="${k === cur}" data-lang="${k}"><span lang="${k}">${LANG_NAMES[k]}</span>` +
+        `<span class="tick" aria-hidden="true">${svg('check')}</span></button>`).join('');
+    },
+    // The default widget language chosen on this device while the welcome shows (here or in Settings), or null. It wins
+    // over the language of a board opened or synced from here.
+    chosen() { return S.settings.widgetLanguageAt && Merge.LANGS.includes(S.settings.widgetLanguage) ? S.settings.widgetLanguage : null; },
+    build() {
+      const el = this.el = document.createElement('div');
+      el.id = 'welcome';
+      el.hidden = true;
+      el.style.setProperty('--n', String(this.acts().length));
+      el.setAttribute('role', 'region');
+      el.setAttribute('aria-labelledby', 'welcome-title');
+      // (Each tile's name is its label; its line is the description, so a screen reader doesn't run them together.)
+      const acts = `<div class="wl-acts">${this.acts().map(([k, ic, b, s]) => `<button type="button" class="wl-btn${k === 'start' ? ' primary' : ''}" data-welcome="${k}" aria-labelledby="wl-b-${k}" aria-describedby="wl-d-${k}">` +
+        `<span class="ic" data-icon="${ic}">${svg(ic)}</span><span class="tx"><b id="wl-b-${k}">${b}</b><small id="wl-d-${k}">${s}</small></span></button>`).join('')}</div>`;
+      const lang = `<div class="wl-lang"><div class="wl-lbl" id="welcome-lang">Widgets use this language</div><div class="wl-opts" role="radiogroup" aria-labelledby="welcome-lang">${this.langs()}</div></div>`;
+      el.innerHTML = `<div class="wc" tabindex="-1"><img class="wl-icon" src="icons/icon-192.png" alt=""><h2 id="welcome-title">Welcome to 21Board!</h2>${lang}${acts}</div>`;
+      el.addEventListener('click', e => {
+        const l = e.target.closest('[data-lang]');
+        if (l) { this.pick(l.dataset.lang); return; }
+        const b = e.target.closest('[data-welcome]');
+        if (b) this.act(b.dataset.welcome);
+      });
+      document.body.insertBefore(el, Picker.btns.left);   // (before ▦: Tab goes from the tiles to ▦, never out of the page)
+      $('.wc', el).addEventListener('animationend', () => { if (this.on) this.fit(); });   // (again once it has come in)
+      window.addEventListener('resize', () => { if (this.on) this.fit(); });
+      if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { if (this.on) this.fit(); });
+    },
+    // At start-up, once the board is up. A start that finds 'open' and shouldn't show it saves what happened, so 'open'
+    // never lingers on a used board: a folder linked (a reload before set-up's last step ended) is 'synced'; a locked
+    // board, a window, a second page, or a background photo is 'done'.
+    start() {
+      this.ready = true;
+      if (LAB || Store.failed || S.settings.welcome !== 'open') return;
+      if (this.linked()) { updateSettings({ welcome: 'synced' }); return; }
+      if (Lock.on() || !this.blank()) { updateSettings({ welcome: 'done' }); return; }
+      this.show(); this.check();
+    },
+    show() {
+      if (this.on || LAB) return;
+      if (!this.el) this.build();
+      if (getComputedStyle(this.el).position !== 'fixed') return;   // (a page from an older build has no styles for it: it never shows there)
+      this.on = true;
+      this.el.hidden = false;
+      document.body.classList.add('welcoming');
+      $('.wl-opts', this.el).innerHTML = this.langs();
+      this.fit();
+      // (the keyboard and a screen reader start on the welcome itself: no tile looks chosen on a touch screen)
+      $('.wc', this.el).focus({ preventScroll: true });
+    },
+    // Clear of the ▦ buttons and of Clock in the corner beside them: the welcome ends 8 px above their row. The tiles
+    // stack where they don't fit side by side, or on a tall screen (an iPad upright). Where it still doesn't fit, a
+    // smaller icon and title (short), then no icon (tiny), then it scrolls, never under ▦.
+    fit() {
+      if (!this.el || !this.on) return;
+      const ui = Zoom.ui || 1, W = window.innerWidth, H = window.innerHeight;
+      const btn = [Picker.btns.right, Picker.btns.left].find(b => b && !b.hidden && b.offsetWidth);
+      const top = btn ? btn.getBoundingClientRect().top : H;
+      this.el.style.bottom = Math.max(0, Math.round(H - top + 8 * ui)) + 'px';
+      this.el.classList.toggle('narrow', W / ui < (this.acts().length > 2 ? 620 : 460) || H > W * 1.15);
+      this.el.classList.remove('short', 'tiny', 'scroll');
+      const wc = $('.wc', this.el), grown = () => { const t = getComputedStyle(wc).transform; return t && t !== 'none' ? new DOMMatrixReadOnly(t).a || 1 : 1; };
+      const room = () => this.el.clientHeight - 32 - 24 * ui, tall = () => wc.getBoundingClientRect().height / grown();   // (as laid out: it scales in from .85 as it shows)
+      if (tall() > room()) this.el.classList.add('short');
+      if (tall() > room()) this.el.classList.add('tiny');
+      if (tall() > room()) this.el.classList.add('scroll');
+    },
+    hide() { this.on = false; clearTimeout(this.timer); document.body.classList.remove('welcoming'); if (this.el) this.el.hidden = true; },
+    // Committed (how: 'synced', a folder was linked; 'skip', the tests' and the guide's way past it, which moves no
+    // keyboard; or nothing). Saved even when another tab hid it already: a link made from here keeps the blank-board
+    // rule. The keyboard goes on to the first window's title, or to the ▦ that shows, unless a dialog, a menu, the Widget
+    // Picker, or Settings has it, or the board is locked (▦ doesn't open then: it stays where Lock's notice put it).
+    done(how) {
+      const was = this.on;
+      if (was) this.hide();
+      const to = how === 'synced' ? 'synced' : 'done';
+      if (S.settings.welcome === 'open' || (to === 'synced' && S.settings.welcome !== 'synced')) updateSettings({ welcome: to });
+      if (!was || how === 'skip' || Lock.on()) return;
+      requestAnimationFrame(() => {
+        const a = document.activeElement;
+        if ((a && a !== document.body && !this.el.contains(a)) || Lock.on()) return;
+        const t = $('#desk .win .win-label') || [Picker.btns.right, Picker.btns.left].find(b => b && !b.hidden);
+        if (t) t.focus({ preventScroll: true });
+      });
+    },
+    // Something was made, or the board was locked: the welcome goes. Tested once the change that called this has
+    // settled (Lock saves the lock before its notice shows), and never while it opens a board or set-up runs from it.
+    check() {
+      if (!this.on) return;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => {
+        if (!this.on || this.busy) return;
+        if (!this.blank() || (Lock.on() && !LockNotice.open)) this.done();
+      }, 0);
+    },
+    // Settings changed (here, in Settings, or in another tab): the language row follows, another tab's choice ends it,
+    // and Erase everything in another tab shows it.
+    sync() {
+      if (!this.ready) return;
+      if (!this.on) { if (this.should()) { this.show(); this.check(); } return; }
+      if (S.settings.welcome !== 'open') { this.hide(); return; }
+      const on = $('.wl-opt.on', this.el);
+      if (!on || on.dataset.lang !== this.lang()) $('.wl-opts', this.el).innerHTML = this.langs();
+      this.check();
+    },
+    // A language tapped: Settings › Classroom › Default widget language, as Settings saves it. The welcome stays.
+    pick(lang) {
+      if (!Merge.LANGS.includes(lang)) return;
+      updateSettings({ widgetLanguage: lang });
+      $('.wl-opts', this.el).innerHTML = this.langs();
+      const on = $(`.wl-opt[data-lang="${lang}"]`, this.el);
+      if (on) on.focus({ preventScroll: true });
+    },
+    async act(what) {
+      if (this.busy) return;
+      if (what === 'start') {   // (the Widget Picker on the right, or the left if only that ▦ shows; the keyboard on its ▦)
+        const side = Picker.btns.right.hidden ? 'left' : 'right';
+        this.done(); Picker.open(side);
+        return;
+      }
+      if (what === 'open') { $('#import-input').click(); return; }   // (importFile: while the welcome shows, straight in)
+      if (what === 'sync') await Link.setup('welcome');   // (busy while it runs)
+    },
+    // A board file opened while the welcome shows (its Open, the Widget Picker's Import board, a drop, or a file opened
+    // with 21Board): no question, as there's nothing here to lose. A one-page file and a backup of every page open the
+    // same way: their pages come in with their own ids, and the blank page goes, with no message of its own and no Undo.
+    // Then the file's theme, accent color, and default widget language, as a one-page Import takes them, but a language
+    // chosen here wins. If it can't open, the welcome stays.
+    async openFile(file, parsed, lost) {
+      const lang = this.chosen(), list = parsed.pages && Pages.enabled() ? parsed.pages : [parsed];
+      this.busy = true;
+      try {
+        if (Link.supported) for (const x of list) await Link.photoIn(x);   // (a device file names its photos, in Photos)
+        const missing = new Set(list.flatMap(p => p.instances).filter(i => !getWidget(i.widgetId)).map(i => i.widgetId)).size;
+        let ok = false, why = '';
+        try { ok = await openAsPages(list, file, true, true); } catch (err) { console.error(err); why = String((err && err.message) || err); }
+        if (!ok) { toast('Couldn’t open this board. ' + (why || 'Try again.')); return; }
+        const q = Object.assign({}, parsed, parsed.accent ? accentSet(parsed.accent) : {}), look = {};
+        for (const k of lookParts()) if (q[k]) look[k] = q[k];
+        if (lang) look.widgetLanguage = lang;
+        const change = Object.fromEntries(Object.entries(look).filter(([k, v]) => S.settings[k] !== v));
+        if (Object.keys(change).length) updateSettings(change);
+        this.done();
+        toast((list.length > 1 ? `Board opened with ${list.length} pages.` : 'Board opened.') + (missing ? ` ${missing} widget${missing === 1 ? ' isn’t' : 's aren’t'} installed here.` : '') + picsLost(lost));
+      } finally { this.busy = false; }
     }
   };
 
@@ -11995,8 +12559,8 @@
       // (Settings and Board history's columns beside it count as one: a tap in either leaves both open. So does a tap on a
       // message, as for Board history on its own: a merge's Undo while looking through Board history.)
       const cols = HistorySheet.beside && t.closest('#settings, #history, #history-detail, #toasts');
-      if (Settings.isOpen && !cols && !t.closest('#settings') && !t.closest('#modal') && !t.closest('.picker-btn') && !t.closest('#panel')) Settings.close();
-      if (HistorySheet.isOpen && !cols && !t.closest('#history, #history-detail') && !t.closest('#modal') && !t.closest('#toasts') && !t.closest('.picker-btn') && !t.closest('#panel') && !t.closest('#empty-hint')) HistorySheet.close();
+      if (Settings.isOpen && !cols && !t.closest('#settings') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('.picker-btn') && !t.closest('#panel')) Settings.close();
+      if (HistorySheet.isOpen && !cols && !t.closest('#history, #history-detail') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('#toasts') && !t.closest('.picker-btn') && !t.closest('#panel') && !t.closest('#empty-hint')) HistorySheet.close();
     }, true);
     // Focus moving into a widget iframe (a tap inside it) also closes popups. For a district app it's all the board
     // learns of a tap inside (one on its buttons, not on 21Sketch's drawing surface), so its window comes forward.
@@ -12012,6 +12576,8 @@
     document.addEventListener('keydown', e => {
       if (dialogKey(e)) return;
       if (e.key === 'Tab' && dialogResolve) dialogTab(e);
+      // (Board Sync's set-up has Tab and Escape wherever the keyboard is; a dialog over it takes them first)
+      if (SetupUI.on && !dialogResolve) { if (e.key === 'Tab') SetupUI.tab(e); else if (e.key === 'Escape') SetupUI.escape(); return; }
       if (e.key !== 'Escape') return;
       if (dialogResolve) dialogResolve(null);
       else if (Menu.win && Menu.sub) Menu.closeSub(true);   // (the Language flyout first, then the menu)
@@ -12047,6 +12613,8 @@
     window.addEventListener('dragover', e => { if (dropped(e, 'Files') || (dropped(e, 'text/uri-list') && !field(e.target))) e.preventDefault(); });
     window.addEventListener('drop', e => {
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0], at = () => toLayout({ left: e.clientX, top: e.clientY, width: 0, height: 0 });
+      // Board Sync's set-up open: nothing opens, as while a dialog is open. (Still taken: the browser would open it.)
+      if (SetupUI.on) { if (f || !field(e.target)) e.preventDefault(); return; }
       // Lock everything (section 12b): nothing opens, and the board says why. (Still taken: the browser would open it.)
       if (Lock.mode() === 'all' && (f || (dropped(e, 'text/uri-list') && !field(e.target)))) { e.preventDefault(); Lock.refuse(); return; }
       if (!f && dropped(e, 'text/uri-list')) {
@@ -12195,7 +12763,8 @@
     // Theme Auto is the default for new devices (since 2026.11.16-1). A device from before that never saved a setting
     // was showing Light: it keeps it. (It has records already; a new device, or one just erased, has none.) The
     // settings are saved either way, so that the next start can tell.
-    if (!LAB && !Store.failed && !Known.has(Keys.settings)) updateSettings(Known.size ? { theme: 'light' } : {});
+    // A new device (no records at all) opens with the welcome (Welcome.start).
+    if (!LAB && !Store.failed && !Known.has(Keys.settings)) updateSettings(Known.size ? { theme: 'light' } : { welcome: 'open' });
     updateZoom();
     migrateBoard();
     if (!Known.has(Keys.board(S.boardId))) Writer.put(Keys.board(S.boardId), 'board', S.board);
@@ -12204,6 +12773,7 @@
     applyBoard();
     updateHint();
     Startup.done();
+    Welcome.start();
     if (!LAB && S.settings.activeBoard !== S.boardId) updateSettings({ activeBoard: S.boardId });   // (its page was gone)
     if (!LAB) Pages.purgeLater();   // deleted pages whose Undo is (or will soon be) over
     if (LAB) { LabBridge.start(); return; }   // test mode: no offline cache, install, file opening or backup reminders
@@ -12222,7 +12792,7 @@
     buildExport, applyImport: (obj, mode) => applyImport(parseBoardFile(JSON.stringify(obj)), mode), reloadAll, rebuildAll,
     catalog: () => Array.from(catalog.values()), link: Link, history: BoardHistory, historySheet: HistorySheet, historyPlan, pages: Pages, updateBoard,
     merge: Merge, mergeUI: MergeUI, applyMerged, placeCopy, zTop, raced: Raced, writer: Writer, accentNow, lock: Lock,
-    lockNotice: LockNotice, lockNoticeMs: LOCK_NOTICE_MS, lockNoticeWaitMs: LOCK_NOTICE_WAIT_MS,
+    lockNotice: LockNotice, lockNoticeMs: LOCK_NOTICE_MS, lockNoticeWaitMs: LOCK_NOTICE_WAIT_MS, welcome: Welcome,
     // A window in the pseudo language (tests, Developer mode or the dev window only): never saved, kept while the window
     // is open. And the language a window shows.
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },

@@ -98,6 +98,7 @@ device only. Never synced or exported, and not in Board history.
   locked: false,           // Lock in the Widget Picker: false | "all" (Lock everything) | "widgets" (Widgets still work)
   awake: "off",            // Settings → Classroom → Stay awake: "off" | "on" (the screen is kept on while 21Board is showing)
   clock: "auto",           // Settings → Advanced → Clock in the corner: "on" | "off" | "auto" (the default: only in full screen)
+  welcome: "open",         // the welcome on a brand-new board: "open" | "synced" | "done"; missing on a device from before 2026.11.29-4
   letters: "standard",     // the text style, shown and chosen only by releases up to 2026.11.28-1: "standard" | "legible" | "early". Later releases never choose one. They keep it, and take a later one from an older device through Board Sync.
   widgetLanguage: "en",    // Settings → Classroom → Default widget language: "en" | "es" | "ru" | "uk", the language new windows start in
   lastBackupAt: null,      // ms of the last full backup (an export of every page, or Board Sync writing this device's
@@ -118,9 +119,11 @@ of the six, or a custom color. A device file has `accent` and `accentColor` as t
 the board's, on every device linked to the folder, and the later choice wins, as for a page's name (see
 `link:sync.style` below). *Import › Replace this page* takes the file's values as a choice made here, so they sync. A
 file without `widgetLanguage` leaves the default widget language as it is. Its
-Undo puts back the values it replaced, again as a choice made here, so that syncs too. The other ways to import, and
-going back in Board history, never change them. `locked`, `awake`, and `clock` belong to this device. They are never in
-exports, Board history, or the Google Drive folder, and an import leaves them as they are.
+Undo puts back the values it replaced, again as a choice made here, so that syncs too. *Open an old board* on a new
+board's welcome takes them the same way, with no Undo. A default widget language chosen while the welcome showed is
+then chosen again. The other ways to import, and going back in Board history, never change them. `locked`, `awake`,
+`clock`, and `welcome` belong to this device. They are never in exports, Board history, or the Google Drive folder,
+and an import leaves them as they are.
 
 Before 2026.11.18-18, `locked` was a switch in Settings, `true` or `false`, that kept windows in place. A device
 locked then now reads as `"widgets"`, which does the same. So does any other truthy value but `"all"`. An older
@@ -157,7 +160,8 @@ installed*. Test widgets are now uploaded as a file. See [`devfile:<widgetId>`](
 
 A new device's first page is "Page 1". On devices set up before 2026.11.18-12 it's "My Board". Saved pages keep
 their names. Board Sync never sends an untouched first page by either name. That empty page would otherwise be added
-to every board that joins.
+to every board that joins. While `settings.welcome` is "open" or "synced", it counts as untouched at any size, shape, or
+background (color or pattern).
 
 `uid` is which page this is, on every device and in Board history. Board Sync merges pages by it. Two pages on one
 device never share one. `pos` orders the pages. A new or moved page gets a `pos` between its neighbors'. When the
@@ -206,7 +210,9 @@ never in Board history. `link:folder` holds the folder handle Chrome gives 21Boa
 
 ```js
 {
-  device: { id: "…", label: "the laptop" },   // label: "This device's name", shown on the other devices and in this device's file name
+  device: { id: "…", label: "the laptop" },   // label: "This device's name", shown on the other devices and in this device's file name.
+                                              //   21Board's first guess is "the smartboard" on a 16:9 screen 3,000 device pixels
+                                              //   wide or more, otherwise "the laptop". A name given before 2026.11.29-4 stays.
   tidy: { at, seen: { "Photos/<photo file>": <when first found unused> },     // the last tidying of Photos (see below)
           copies: { "Board history/<copy>": { size, lastModified, files } } },   // the pictures each history copy names
   shown: { "<page uid>": <when last shown here> }   // for the note on a page changed while it wasn't shown

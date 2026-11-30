@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     chromium, http, fs, path, ROOT, OUT, TYPES, ok, freeBoard, openSettings, setTheme, lockBoard, unlockBoard,
-    setCornerClock, fillNote, release, marked, boardUp, TESTS_DIR, BASE
+    setCornerClock, fillNote, release, marked, boardUp, endWelcome, TESTS_DIR, BASE
   } = T;
   return [
   ['Kiosk mode (?kiosk=yes)', async (browser) => {
@@ -11,7 +11,7 @@ module.exports = T => {
     await ctx.addInitScript(() => { window.__closed = 0; window.close = () => { window.__closed++; }; });   // (record Quit instead of closing the test page)
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.goto(BASE + '?kiosk=yes'); await page.waitForTimeout(800);
+    await page.goto(BASE + '?kiosk=yes'); await page.waitForTimeout(800); await endWelcome(page);
     await page.click('.picker-btn.left'); await page.waitForTimeout(250);
     const ctl = await page.evaluate(() => Array.from(document.querySelectorAll('.panel-controls .ctl')).filter(b => !b.hidden).map(b => b.dataset.ctl));
     ok(JSON.stringify(ctl) === JSON.stringify(['export', 'import', 'lock', 'settings', 'quit']), `the Widget Picker keeps Export and Import, leaves out Full screen, and ends with Quit after Settings (${ctl.join(', ')})`);
@@ -142,8 +142,9 @@ module.exports = T => {
       if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text);
       return r.result.value;
     };
+    // (The board is up. A fresh one's welcome is ended as boardUp does, without a gesture.)
     const up = async p => {
-      for (let i = 0; i < 200; i++) { if (await quiet(p, () => !!(window.__board21 && window.__board21.store.loaded && !document.getElementById('startup'))).catch(() => false)) return; await p.waitForTimeout(100); }
+      for (let i = 0; i < 200; i++) { if (await quiet(p, () => !!(window.__board21 && window.__board21.store.loaded && !document.getElementById('startup'))).catch(() => false)) return quiet(p, () => { const W = window.__board21.welcome; if (W && W.on) W.done('skip'); return true; }); await p.waitForTimeout(100); }
       throw new Error('the board didn’t start');
     };
     const errors = [];

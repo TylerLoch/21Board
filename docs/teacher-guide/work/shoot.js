@@ -88,7 +88,9 @@ const MORNING = Date.parse('2026-11-20T08:20:00-06:00');
 const SHIFT = () => { const D = Date, real = D.now.bind(D), off = () => +window.__shift || 0; window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(real() + off()); } static now() { return real() + off(); } }; };
 // Moves the board's clock on (in every frame), as if that much time had passed.
 const later = async (p, ms) => { for (const f of p.frames()) await f.evaluate(ms => { window.__shift = (+window.__shift || 0) + ms; }, ms).catch(() => {}); };
-async function newBoard({ query = '', dark = false, camera = false, at = MORNING, weatherDays = 0 } = {}) {
+// A fresh board is a brand-new device, which opens with the welcome: ended as a device from before never shows it, unless
+// welcome (the scene that shows it).
+async function newBoard({ query = '', dark = false, camera = false, at = MORNING, weatherDays = 0, welcome = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', serviceWorkers: 'block', permissions: camera ? ['camera'] : [], timezoneId: 'America/Chicago', locale: 'en-US' });
   if (at) await ctx.addInitScript(`window.__shift = ${at - Date.now()}; (${SHIFT})();`);
   const blocked = [];
@@ -112,6 +114,7 @@ async function newBoard({ query = '', dark = false, camera = false, at = MORNING
   await p.goto(BASE + query);
   await p.waitForFunction(() => window.__board21 && window.__board21.store.loaded && !document.getElementById('startup'), null, { timeout: 20000 });
   await p.waitForTimeout(800);
+  if (!welcome) await p.evaluate(() => { const W = window.__board21.welcome; if (W && W.on) W.done('skip'); });
   return { ctx, p, blocked };
 }
 

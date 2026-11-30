@@ -9,6 +9,8 @@
  *     files from 2026.11.16-3 (no theme or accent version) and 2026.11.16-4 (no text style version), a device
  *     still on 2026.11.16-4 in the folder, and devices updated from it;
  *   - reading a device file: cut, mixed and edited files are refused, a whole one is read, a bad unit is skipped;
+ *   - a new board's "Page 1" while its welcome is open or synced: never stamped at any Size, shape, or background, and
+ *     a folder with a board is taken whole;
  *   - pictures in windows' content: which go to Photos, device files that name them there, a name and its picture one
  *     version on every device, a window that keeps what it has (or waits, if new) while its picture is on its way, a
  *     copy that waits for its picture, files read strictly, and a device still on 2026.11.18-12 (its region, as it
@@ -2378,6 +2380,28 @@ function files() {
   D2.linkTo(F1); D2.round();
   const f2 = F1.files.get(D2.fileName());
   ok(D2.mode === null && (!f2 || !/"Page 1"/.test(f2)) && D2.ids().length === 1 && D2.boardOf(D2.ids()[0]).name === 'Page 1', 'an empty folder: a new device keeps its “Page 1” and sends none of it');
+  // A new board's welcome (settings.welcome): its "Page 1" with a Size, shape, and color chosen on the welcome, and no
+  // window, is untouched while the welcome is open or synced; once done (or on a device from before), it is the teacher's.
+  const COLOR = '#fde68a';
+  const welcomed = (name, welcome) => {
+    const d = new Device(name, { first: 'Page 1' }), b = d.ids()[0], v = clone(d.boardOf(b));
+    Object.assign(v, { scale: 2, shape: 'free', layout: H.canvasFor(2), background: { color: COLOR, pattern: 'none' } });
+    d.put(`board:${b}`, 'board', v);
+    if (welcome) d.put('settings', 'settings', Object.assign({}, d.settings, { welcome }));
+    return d;
+  };
+  for (const [welcome, want] of [['open', 0], ['synced', 0], ['done', 1], [undefined, 1]]) {
+    const d = welcomed('wel' + (welcome || 'none'), welcome);
+    const stw = Merge.stamp(d.ledger(), d.readLocal(), { dev: d.dev, now: d.now(), ctr: 0, maxSeen: 0 });
+    ok(Object.keys(stw.ledger.mine).length === want, `a “Page 1” at Size 2, shape free, with a color, and the welcome ${welcome ? `“${welcome}”` : 'never there'}: ${want ? 'stamped, as the teacher’s own' : 'never stamped'}`);
+  }
+  const F3 = new Folder('Room 16'), O3 = new Device('other16', { first: 'Page 1' }), o3 = O3.addPage('Science');
+  O3.addWindow(o3, W.NOTES); O3.linkTo(F3); O3.round();
+  const D3 = welcomed('welcome16', 'open');
+  D3.linkTo(F3); D3.round(); D3.deliver(O3); D3.round(); D3.round();
+  const uids3 = D3.ids().map(b => D3.boardOf(b).uid), sci = O3.boardOf(o3).uid;
+  ok(D3.mode === null && uids3.length === 1 && uids3[0] === sci && !Array.from(F3.files.values()).some(t => t.includes(COLOR)),
+    `with the welcome open, linking to a folder with a board takes it whole: its own page goes, and no file names a page with its color (${uids3.join()})`);
   // wid defaults and de-duplication
   const E = new Device('wids', { pages: false }); E.addPage('X');
   const eb = E.ids()[0];

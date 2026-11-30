@@ -7,7 +7,8 @@ module.exports = T => {
     seedFolder, syncWaits, nameDevice, linkFolder, syncNow, shownBoard, sorted, sameBoards, notesText, loseLedger,
     typeNote, addNote, noteOf, addWin, winList, copiesOf, ikOf, saveData, syncDev, exchange, ownJSON, hear, heard,
     eventually, readHistory, writeHistory, OLD_NOTE, OLD_HIST_NOTE, release, boardUp, ytChoose, picLook, picData,
-    picConf, picOpen, picFile, FIXTURE, drawPic, padGif, padWebp, pngHeader, copyPic, copyText, BASE
+    picConf, picOpen, picFile, FIXTURE, drawPic, padGif, padWebp, pngHeader, copyPic, copyText, setTheme, setupStep, setupSaid,
+    endWelcome, TESTS_DIR, BASE
   } = T;
   return [
   ['Board Sync: pictures in windows (each kept once in Photos and named by the device file, the other device gets them whole, typing writes no picture again, a write cut off between two pictures, a picture still arriving, a file in Photos that lies, the folder’s note from the release before, a device file from the release before, Export and Import, background photos as before, pictures pasted just before 21Board is hidden)', async (browser) => {
@@ -339,28 +340,35 @@ module.exports = T => {
   }],
   ['Board Sync: setting up (scenarios 1–4: the first device, a fresh smartboard, a device with its own pages, two set up at once)', async (browser) => {
     const errors = [];
-    const said = async p => (await p.locator('#modal.open').count()) ? (await p.locator('#modal.open .modal-card').innerText()).replace(/\s+/g, ' ') : '';
+    const said = setupSaid;
+    // Settings › Board Sync › Set up…, a tile on the first step ('new': Make a 21Board folder, 'have': Already have a
+    // folder), Choose folder…, and the last step.
+    const setUp = async (p, first = 'have') => {
+      await openSettings(p); await p.click('#settings [data-act="link-setup"]'); await setupStep(p, 'start');
+      await p.locator('#sync-setup .ss-tile', { hasText: first === 'new' ? 'Make a 21Board folder' : 'Already have a folder' }).click();
+      await p.locator('#sync-setup .btn', { hasText: 'Choose folder…' }).click(); await setupStep(p, 'done');
+    };
+    const done = p => p.locator('#sync-setup .btn', { hasText: 'Done' }).click();
     const dev = async label => { const d = await driveDevice(browser); d.p.on('pageerror', e => errors.push(label + ': ' + e.message)); await d.p.goto(BASE); await boardUp(d.p); await nameDevice(d.p, label); await syncWaits(d.p); return d; };
     const files = async p => Object.keys(await readFolder(p)).sort();
     const devFiles = async p => (await files(p)).filter(n => /^21Board \(/.test(n));
-    const ENDING = 'Changes on any of your devices show up on the others, usually within a minute.';
+    const ENDING = 'Changes show up on your other devices in about a minute.';
 
     // ---- 1. The first device, an empty folder, a page with a note: its file and the note about the folder, at once.
     const A = await dev('the laptop');
     const nA = await addNote(A.p, 'Spelling words');
     await renamePage(A.p, 'Morning');
     await openSettings(A.p);
-    await A.p.click('#settings [data-act="link-setup"]');
-    const step1 = await said(A.p), steps = await A.p.locator('#modal.open .setup-steps li').allInnerTexts();
-    ok(/Board Sync keeps your board in your school Google Drive, so your laptop and smartboard share it\./.test(step1) && steps.length === 3 &&
-      /The first time, tap New folder and name it 21Board\. On your other device, pick this same folder\. To work on a board with a co-teacher, share this folder with them as an Editor\.$/.test(steps[1]),
-      `step 1 says what Board Sync does, and step 2 to pick the same folder on the other device and how to share it (${steps[1]})`);
-    await A.p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
-    await A.p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
+    await A.p.click('#settings [data-act="link-setup"]'); await setupStep(A.p, 'start');
+    const step1 = await said(A.p);
+    ok(step1.includes('Use one board on your laptop and smartboard. It’s stored in your Google Drive.'), `the first step says what Board Sync does (${step1})`);
+    await A.p.locator('#sync-setup .ss-tile', { hasText: 'Make a 21Board folder' }).click();
+    await A.p.locator('#sync-setup .btn', { hasText: 'Choose folder…' }).click(); await setupStep(A.p, 'done');
     const last = await said(A.p);
-    ok(last.includes('This device now syncs through your “21Board” folder. Now set up Board Sync on your other devices and pick this same folder. This board then shows up there. ' + ENDING) && await A.p.locator('#modal.open .btn').allInnerTexts().then(b => b.join('|') === 'Done'),
-      `the last step says what comes next, with one button, Done (“${last}”)`);
-    await A.p.locator('#modal.open .btn', { hasText: 'Done' }).click();
+    ok(last.includes('Your board is in your “21Board” folder now. Next On your other device, set up Board Sync and choose this same folder. Co-teaching? Share this folder with your co-teacher as an Editor.') && !last.includes(ENDING) &&
+      await A.p.locator('#sync-setup .ss-foot .btn').allInnerTexts().then(b => b.join('|') === 'Done'),
+      `the first device’s last step says what comes next, and how to share the folder with a co-teacher, with one button, Done (“${last}”)`);
+    await done(A.p);
     let fA = await devFiles(A.p);
     ok(fA.length === 1 && /^21Board \(laptop\) \[[0-9a-z]{4}\]\.21board$/.test(fA[0]) && (await files(A.p)).includes('About this folder.txt'),
       `setting up writes this device’s file at once, named after it, beside “About this folder.txt” (${(await files(A.p)).join(', ')})`);
@@ -400,20 +408,18 @@ module.exports = T => {
     ok(await C.p.evaluate(() => window.__board21.state.board.name) === 'Page 1', 'a new device starts with one page, “Page 1”');
     await C.p.evaluate(async () => { window.__board21.openWidget('timer'); await new Promise(r => setTimeout(r, 900)); window.__board21.closeWin('timer:1'); });
     await C.p.evaluate(() => { window.__drive = { pick: 'Empty' }; });
-    await openSettings(C.p); await C.p.click('#settings [data-act="link-setup"]'); await C.p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
-    await C.p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
-    ok((await said(C.p)).includes('Now set up Board Sync on your other device and pick this same folder. Its board then shows up here.'), 'a device with only the untouched first page: “… Its board then shows up here.”');
-    await C.p.locator('#modal.open .btn', { hasText: 'Done' }).click(); await C.p.waitForTimeout(1500);
+    await setUp(C.p, 'new');
+    ok((await said(C.p)).includes('Your “Empty” folder is ready. Next On your other device, set up Board Sync and choose this same folder. Its board then shows up here.'), 'a device with only the untouched first page: “… Its board then shows up here.”');
+    await done(C.p); await C.p.waitForTimeout(1500);
     ok((await seedFolder(C.p, 'Empty')).join() === 'About this folder.txt', 'and it writes no file: an empty “Page 1” would be added to every board that joins');
     await C.c.close();
     // A device set up before 2026.11.18-12 has "My Board" as its untouched first page: that is never sent either.
     const C2 = await dev('an older computer');
     await C2.p.evaluate(() => window.__board21.updateBoard({ name: 'My Board' })); await C2.p.waitForTimeout(400);
     await C2.p.evaluate(() => { window.__drive = { pick: 'Empty' }; });
-    await openSettings(C2.p); await C2.p.click('#settings [data-act="link-setup"]'); await C2.p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
-    await C2.p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
+    await setUp(C2.p, 'new');
     ok((await said(C2.p)).includes('Its board then shows up here.'), 'a device with only an untouched “My Board” is told the board then shows up there');
-    await C2.p.locator('#modal.open .btn', { hasText: 'Done' }).click(); await C2.p.waitForTimeout(1500);
+    await done(C2.p); await C2.p.waitForTimeout(1500);
     ok((await seedFolder(C2.p, 'Empty')).join() === 'About this folder.txt' && await C2.p.evaluate(() => window.__board21.state.board.name) === 'My Board',
       'and it writes no file either, and keeps its page’s name');
     await C2.c.close();
@@ -422,15 +428,13 @@ module.exports = T => {
     const B = await dev('the smartboard');
     const firstB = await B.p.evaluate(() => window.__board21.state.board.name);
     await deliver(A.p, B.p);
-    await openSettings(B.p);
-    await B.p.click('#settings [data-act="link-setup"]'); await B.p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
-    await B.p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
+    await setUp(B.p);
     const lastB = await said(B.p);
-    ok(lastB.includes('This device now syncs through your “21Board” folder. The 1-page board from the laptop is here. ' + ENDING) && await B.p.locator('#modal.open input').inputValue() === 'the smartboard',
+    ok(lastB.includes('The 1-page board from the laptop is here. ' + ENDING) && await B.p.locator('#ss-name').inputValue() === 'the smartboard',
       `the smartboard says the board from the laptop is here, with its name in the field (“${lastB}”)`);
     const setupToasts = await B.p.locator('#toasts .toast span').allInnerTexts();
     ok(!setupToasts.some(t => /added on|is here|Updated from/.test(t)), `and no merge message besides (${setupToasts.join(' | ') || 'none'})`);
-    await B.p.locator('#modal.open .btn', { hasText: 'Done' }).click();
+    await done(B.p);
     ok(await eventually(async () => await B.p.evaluate(() => window.__board21.state.board.name) === 'Morning' && (await notesText(B.p)).includes('Spelling words') && Object.keys(await shownBoard(B.p)).length === 1, 10000),
       'it shows the laptop’s page, and its own untouched first page is gone');
     ok(await eventually(async () => (await devFiles(B.p)).some(n => /^21Board \(smartboard\) \[/.test(n))) && firstB === 'Page 1' && !/"(Page 1|My Board)"/.test(await fileText(B.p, (await devFiles(B.p)).find(n => /smartboard/.test(n)))),
@@ -442,9 +446,8 @@ module.exports = T => {
     await A.p.keyboard.press('Escape');
     // A fresh device set up before the laptop's file arrived: the board that arrives later is taken, and said.
     const Late = await dev('the reading corner');
-    await openSettings(Late.p); await Late.p.click('#settings [data-act="link-setup"]'); await Late.p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
-    await Late.p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
-    await Late.p.locator('#modal.open .btn', { hasText: 'Done' }).click(); await Late.p.keyboard.press('Escape');
+    await setUp(Late.p);
+    await done(Late.p); await Late.p.keyboard.press('Escape');
     await hear(Late.p); await deliver(A.p, Late.p); await syncNow(Late.p);
     ok(await eventually(async () => { await syncNow(Late.p); return await Late.p.evaluate(() => window.__board21.state.board.name) === 'Morning' && Object.keys(await shownBoard(Late.p)).length === 1; }, 10000)
       && (await heard(Late.p)).includes('The board from the laptop is here.'), `the board that arrives after set-up is taken: “The board from the laptop is here.” (${(await heard(Late.p)).join(' | ')})`);
@@ -454,12 +457,11 @@ module.exports = T => {
     await addNote(D.p, 'Twins');
     await linkFolder(D.p);
     await deliver(D.p, F.p);
-    await openSettings(F.p); await F.p.click('#settings [data-act="link-setup"]'); await F.p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
-    await F.p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
-    const twin = await F.p.evaluate(() => { const f = document.querySelector('#modal.open input'), n = (f.getAttribute('aria-describedby') || '').split(/\s+/).includes('name-twin') ? document.getElementById('name-twin') : null; return { note: n ? n.textContent : '', selected: document.activeElement === f && f.selectionStart === 0 && f.selectionEnd === f.value.length, value: f.value }; });
+    await setUp(F.p);
+    const twin = await F.p.evaluate(() => { const f = document.getElementById('ss-name'), n = (f.getAttribute('aria-describedby') || '').split(/\s+/).includes('ss-twin') ? document.getElementById('ss-twin') : null; return { note: n ? n.textContent : '', selected: document.activeElement === f && f.selectionStart === 0 && f.selectionEnd === f.value.length, value: f.value }; });
     ok(twin.value === 'a Chromebook' && twin.selected && twin.note === 'Another device in this folder is called “a Chromebook” too.',
       `when another device in the folder has this device’s name, the last step says so under the field (read with it), its text selected even as the board it took is shown (“${twin.note}”; selected: ${twin.selected})`);
-    await F.p.fill('#modal.open input', 'the reading corner'); await F.p.locator('#modal.open .btn', { hasText: 'Done' }).click();
+    await F.p.fill('#ss-name', 'the reading corner'); await done(F.p);
     ok(await eventually(async () => (await devFiles(F.p)).some(n => n.startsWith('21Board (reading corner) ['))), 'and the name given there names its file');
     await D.c.close(); await F.c.close();
 
@@ -477,11 +479,10 @@ module.exports = T => {
     await G.p.locator('#modal.open .btn', { hasText: 'Open as a new page' }).click(); await G.p.waitForTimeout(1500);
     await fillNote(G.p.frameLocator('.win[data-ikey="notes:1"] iframe'), 'Science, from the projector'); await G.p.waitForTimeout(400);
     await deliver(A.p, G.p);
-    await openSettings(G.p); await G.p.click('#settings [data-act="link-setup"]'); await G.p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
-    await G.p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
+    await setUp(G.p);
     const lastG = await said(G.p);
     ok(/The 2-page board from the laptop is here\. This device’s 2 pages were added at the end\./.test(lastG), `a device with pages of its own: they are added after the board’s, and the last step names both counts (“${lastG}”)`);
-    await G.p.locator('#modal.open .btn', { hasText: 'Done' }).click(); await G.p.waitForTimeout(800);
+    await done(G.p); await G.p.waitForTimeout(800);
     await deliver(G.p, A.p); await syncNow(A.p); await deliver(A.p, G.p); await syncNow(G.p);
     const names = async p => Object.values(await shownBoard(p)).map(x => x.name).sort().join();
     ok(await names(A.p) === 'Art,Morning,Music,Science' && await names(G.p) === 'Art,Morning,Music,Science', `both end with every page (${await names(A.p)} / ${await names(G.p)})`);
@@ -504,89 +505,94 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close();
   }],
-  ['Board Sync: setting up this device’s name on the last step (Laptop, Smartboard, Desktop, typed, Enter, Escape or a tap outside, a name another device has, touch screens, the file renamed)', async (browser) => {
+  ['Board Sync: setting up this device’s name on the last step (Laptop, Smartboard, Desktop, typed, Enter, Escape or ×, a name another device has, touch screens, the file renamed)', async (browser) => {
     const errors = [];
-    // A device with 21Board's own guess at its name (no nameDevice): a laptop screen with no touch, unless opts say otherwise.
-    const device = async (label, opts) => {
-      const c = await browser.newContext(Object.assign({ viewport: { width: 1366, height: 768 } }, opts)); await c.addInitScript(DRIVE_PICK); await c.addInitScript(CLOCK);
+    // A device with 21Board's own guess at its name (no nameDevice): a laptop screen with no touch, unless opts say
+    // otherwise. Its screen is its viewport (the guess reads the screen's size).
+    const device = async (label, opts = {}) => {
+      const vp = opts.viewport || { width: 1366, height: 768 };
+      const c = await browser.newContext(Object.assign({ viewport: vp, screen: vp }, opts)); await c.addInitScript(DRIVE_PICK); await c.addInitScript(CLOCK);
       const p = await c.newPage(); p.on('pageerror', e => errors.push(label + ': ' + e.message)); await p.goto(BASE); await boardUp(p); await syncWaits(p); return { c, p };
     };
     const lastStep = async p => {
-      await openSettings(p); await p.click('#settings [data-act="link-setup"]'); await p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
-      await p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
+      await openSettings(p); await p.click('#settings [data-act="link-setup"]'); await setupStep(p, 'start');
+      await p.locator('#sync-setup .ss-tile', { hasText: 'Already have a folder' }).click();
+      await p.locator('#sync-setup .btn', { hasText: 'Choose folder…' }).click(); await setupStep(p, 'done');
     };
-    const said = async p => (await p.locator('#modal.open .modal-card').innerText()).replace(/\s+/g, ' ');
-    const field = p => p.locator('#modal.open input');
-    const quick = p => p.getByRole('group', { name: 'Pick a name' });
-    const pressed = async p => (await p.locator('#modal.open .name-quick [aria-pressed="true"]').allInnerTexts()).join(',');
+    const said = setupSaid;
+    const field = p => p.locator('#ss-name');
+    const quick = p => p.getByRole('group', { name: 'Choose a name' });
+    const pressed = async p => (await p.locator('#sync-setup .name-quick [aria-pressed="true"]').allInnerTexts()).join(',');
+    const closed = p => p.waitForSelector('#sync-setup.open', { state: 'detached' });
     const keyOn = p => p.evaluate(() => { const a = document.activeElement; return a.tagName === 'INPUT' ? 'the field' : (a.textContent || a.tagName).trim(); });
     const label = p => p.evaluate(() => window.__board21.link.device().label);
     const devFiles = async p => Object.keys(await readFolder(p)).filter(n => /^21Board \(/.test(n)).sort();
     const status = async p => { await openSettings(p); const s = await p.locator('#set-link-status').innerText(); await p.keyboard.press('Escape'); return s; };
     // The line under the field saying another device has the name in it, as shown and read with the field (null: not
     // shown, and nothing hidden left for a screen reader to read with the field).
-    const twinLine = p => p.evaluate(() => { const f = document.querySelector('#modal.open input'), n = (f.getAttribute('aria-describedby') || '').split(/\s+/).includes('name-twin') ? document.getElementById('name-twin') : null;
+    const twinLine = p => p.evaluate(() => { const f = document.getElementById('ss-name'), n = (f.getAttribute('aria-describedby') || '').split(/\s+/).includes('ss-twin') ? document.getElementById('ss-twin') : null;
       return !n ? null : n.offsetParent ? n.textContent : n.textContent ? 'hidden, but read: ' + n.textContent : null; });
     // The card on the screen, top to bottom: the message, the field, the quick names, Done (and its edges).
-    const layout = p => p.evaluate(() => { const r = s => document.querySelector('#modal.open ' + s).getBoundingClientRect(), c = r('.modal-card');
-      return { order: [r('#modal-text').bottom <= r('input').top, r('input').bottom <= r('.name-quick').top, r('.name-quick').bottom <= r('.modal-actions').top], inside: c.top >= 0 && c.left >= 0 && c.bottom <= innerHeight && c.right <= innerWidth, h: Math.round(c.height) }; });
+    const layout = p => p.evaluate(() => { const r = s => document.querySelector('#sync-setup .ss-card ' + s).getBoundingClientRect(), c = document.querySelector('#sync-setup .ss-card').getBoundingClientRect();
+      return { order: [r('#ss-line').bottom <= r('#ss-name').top, r('#ss-name').bottom <= r('.name-quick').top, r('.name-quick').bottom <= r('.ss-foot').top], inside: c.top >= 0 && c.left >= 0 && c.bottom <= innerHeight && c.right <= innerWidth, h: Math.round(c.height) }; });
 
     // ---- A first set-up on a laptop (no touch screen): the field has 21Board's guess, with the keyboard and its text selected.
-    const A = await device('laptop'), B = await device('smartboard', { viewport: { width: 1920, height: 1080 }, hasTouch: true });
+    const A = await device('laptop'), B = await device('smartboard', { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2, hasTouch: true });
     await addNote(A.p, 'Spelling words');
     await lastStep(A.p);
-    ok(await label(A.p) === 'a computer' && await field(A.p).inputValue() === 'a computer' && (await said(A.p)).includes('This device’s name Shown on your other devices.'),
+    ok(await label(A.p) === 'the laptop' && await field(A.p).inputValue() === 'the laptop' && (await said(A.p)).includes('This device’s name Shown on your other devices.'),
       `the last step always has “This device’s name”, filled in with 21Board’s guess (“${await field(A.p).inputValue()}”), and a hint under it`);
-    const hintRead = await A.p.evaluate(() => { const f = document.querySelector('#modal.open input'), h = document.getElementById('name-hint'); return !!h && h.offsetParent !== null && (f.getAttribute('aria-describedby') || '').split(/\s+/)[0] === 'name-hint' && h.textContent === 'Shown on your other devices.' && h.getBoundingClientRect().top >= f.getBoundingClientRect().bottom; });
-    ok(hintRead, 'the hint “Shown on your other devices.” is under the field, not in its label, and a screen reader reads it with the field');
-    ok(await A.p.evaluate(() => { const f = document.querySelector('#modal.open input'); return document.activeElement === f && f.selectionStart === 0 && f.selectionEnd === f.value.length; }),
+    const hintRead = await A.p.evaluate(() => { const f = document.getElementById('ss-name'), h = document.getElementById('ss-name-hint'); return !!h && h.offsetParent !== null && (f.getAttribute('aria-describedby') || '').split(/\s+/)[0] === 'ss-name-hint' && h.textContent === 'Shown on your other devices.' && !document.querySelector('label[for="ss-name"]').contains(h); });
+    ok(hintRead, 'the hint “Shown on your other devices.” is beside the label, not in it, and a screen reader reads it with the field');
+    ok(await A.p.evaluate(() => { const f = document.getElementById('ss-name'); return document.activeElement === f && f.selectionStart === 0 && f.selectionEnd === f.value.length; }),
       'with no touch screen, the field has the keyboard, its text selected to type over');
-    ok((await quick(A.p).getByRole('button').allInnerTexts()).join(',') === 'Laptop,Smartboard,Desktop' && await pressed(A.p) === '' && await twinLine(A.p) === null,
-      'under it, a group of three buttons, Laptop, Smartboard and Desktop: none is pressed for “a computer” (and no other device has that name)');
+    ok((await quick(A.p).getByRole('button').allInnerTexts()).join(',') === 'Laptop,Smartboard,Desktop' && await pressed(A.p) === 'Laptop' && await twinLine(A.p) === null,
+      'under it, a group of three buttons, Laptop, Smartboard and Desktop: Laptop alone is pressed for “the laptop” (and no other device has that name)');
     let look = await layout(A.p);
     ok(look.order.every(Boolean) && look.inside, `the message, then the field and its buttons, then Done, all on a 1366×768 screen (${look.h}px high)`);
-    await quick(A.p).getByRole('button', { name: 'Laptop' }).click();
+    await quick(A.p).getByRole('button', { name: 'Smartboard' }).click(); await quick(A.p).getByRole('button', { name: 'Laptop' }).click();
     ok(await field(A.p).inputValue() === 'the laptop' && await pressed(A.p) === 'Laptop', 'Laptop fills in “the laptop”, and only Laptop is pressed');
     await field(A.p).fill('Room 14 smartboard');
     ok(await pressed(A.p) === '', 'typing “Room 14 smartboard”: none is pressed');
     await field(A.p).fill('  The Desktop ');
     ok(await pressed(A.p) === 'Desktop', 'typing “ The Desktop ” presses Desktop (spaces and capitals don’t count)');
-    await quick(A.p).getByRole('button', { name: 'Laptop' }).click();
+    await field(A.p).fill('Room 14 laptop');
     const oldA = await devFiles(A.p);   // (the first round wrote this device's file under the guess)
     await deliver(A.p, B.p);            // (Google Drive brings it to the smartboard before the laptop is renamed)
     await field(A.p).press('Enter');
-    await A.p.waitForSelector('#modal', { state: 'hidden' });
-    ok(await label(A.p) === 'the laptop', 'Enter in the field saves the name, as Done does');
-    ok(oldA.length === 1 && /^21Board \(computer\) \[[0-9a-z]{4}\]\.21board$/.test(oldA[0]) && await eventually(async () => { await syncNow(A.p); const f = await devFiles(A.p); return f.length === 1 && f[0] === oldA[0].replace('(computer)', '(laptop)'); }, 15000),
+    await closed(A.p);
+    ok(await label(A.p) === 'Room 14 laptop', 'Enter in the field saves the name, as Done does');
+    ok(oldA.length === 1 && /^21Board \(laptop\) \[[0-9a-z]{4}\]\.21board$/.test(oldA[0]) && await eventually(async () => { await syncNow(A.p); const f = await devFiles(A.p); return f.length === 1 && f[0] === oldA[0].replace('(laptop)', '(Room 14 laptop)'); }, 15000),
       `at its next write, its file in the folder takes the new name, and none is left under the old one (${oldA.join()} → ${(await devFiles(A.p)).join()})`);
-    ok(JSON.parse(await fileText(A.p, (await devFiles(A.p))[0])).sync.name === 'the laptop', 'the file says the new name inside too');
+    ok(JSON.parse(await fileText(A.p, (await devFiles(A.p))[0])).sync.name === 'Room 14 laptop', 'the file says the new name inside too');
 
-    // ---- A second device, a smartboard (touch screen, 1920 wide): its guess with Smartboard pressed, and no on-screen keyboard unasked.
+    // ---- A second device, a smartboard (touch screen, 16:9, 3,840 device pixels wide): its guess with Smartboard pressed,
+    // and no on-screen keyboard unasked.
     await lastStep(B.p);
     ok(await label(B.p) === 'the smartboard' && await field(B.p).inputValue() === 'the smartboard' && await pressed(B.p) === 'Smartboard', `a second device: the field has its guess, “the smartboard”, and Smartboard is pressed (${await pressed(B.p)})`);
     ok(await keyOn(B.p) === 'Done', `on a touch screen the field doesn’t take the keyboard by itself (the on-screen keyboard would pop up): Done has it (${await keyOn(B.p)})`);
     look = await layout(B.p);
     ok(look.order.every(Boolean) && look.inside, `it fits a 1920×1080 smartboard (${look.h}px high)`);
-    ok((await said(B.p)).includes('The 1-page board from a computer is here.'), 'the laptop’s old file was all the smartboard had: “The 1-page board from a computer”');
+    ok((await said(B.p)).includes('The 1-page board from the laptop is here.'), 'the laptop’s old file was all the smartboard had: “The 1-page board from the laptop”');
     const ownB = (await devFiles(B.p)).filter(n => /\(smartboard\)/.test(n));   // (written by the first round, or not yet)
     await field(B.p).fill('Room 14 smartboard');
     ok(await pressed(B.p) === '', 'typing “Room 14 smartboard”: none is pressed');
-    await B.p.locator('#modal.open .btn', { hasText: 'Done' }).click();
+    await B.p.locator('#sync-setup .btn', { hasText: 'Done' }).click();
     ok(await label(B.p) === 'Room 14 smartboard', 'Done saves the name typed');
-    ok(await eventually(async () => { await syncNow(B.p); const f = (await devFiles(B.p)).filter(n => !/\((computer|laptop)\)/.test(n)); return f.length === 1 && /^21Board \(Room 14 smartboard\) \[[0-9a-z]{4}\]\.21board$/.test(f[0]); }, 15000),
+    ok(await eventually(async () => { await syncNow(B.p); const f = (await devFiles(B.p)).filter(n => !/\((laptop|Room 14 laptop)\)/.test(n)); return f.length === 1 && /^21Board \(Room 14 smartboard\) \[[0-9a-z]{4}\]\.21board$/.test(f[0]); }, 15000),
       `its file takes that name, and none is left under “smartboard” (${ownB.join() || 'none written yet'} → ${(await devFiles(B.p)).join()})`);
     // The laptop's renamed file reaches the smartboard; the old one is still there until Google Drive removes it.
     await deliver(A.p, B.p); await syncNow(B.p);
     let st = await status(B.p);
-    ok(/Shared with the laptop\. Last change at \d/.test(st) && !/computer/.test(st), `the smartboard’s Settings › Board Sync names the laptop by its new name, once (“${st}”)`);
+    ok(/Shared with Room 14 laptop\. Last change at \d/.test(st) && !/the laptop/.test(st), `the smartboard’s Settings › Board Sync names the laptop by its new name, once (“${st}”)`);
     await deliver(A.p, B.p, { removed: oldA }); await syncNow(B.p);
-    ok(!(await devFiles(B.p)).includes(oldA[0]) && await B.p.evaluate(() => Array.from(window.__board21.link.files.keys()).filter(n => /^21Board \((computer|laptop)\)/.test(n)).length) === 1
-      && await B.p.evaluate(() => { const L = window.__board21.link; return Object.values(L.names()).filter(n => n !== L.device().label).join(); }) === 'the laptop',
-      'once Google Drive removes the old file, the laptop is one device there, called the laptop');
+    ok(!(await devFiles(B.p)).includes(oldA[0]) && await B.p.evaluate(() => Array.from(window.__board21.link.files.keys()).filter(n => /^21Board \((laptop|Room 14 laptop)\)/.test(n)).length) === 1
+      && await B.p.evaluate(() => { const L = window.__board21.link; return Object.values(L.names()).filter(n => n !== L.device().label).join(); }) === 'Room 14 laptop',
+      'once Google Drive removes the old file, the laptop is one device there, called Room 14 laptop');
     // A change on the laptop: the smartboard says where it came from by the new name.
     await hear(B.p);
     await addNote(A.p, 'Homework'); await syncNow(A.p); await deliver(A.p, B.p); await syncNow(B.p);
-    ok(await eventually(async () => (await heard(B.p)).includes('Updated from the laptop.')), `“Updated from the laptop.” (${(await heard(B.p)).join(' | ')})`);
+    ok(await eventually(async () => (await heard(B.p)).includes('Updated from Room 14 laptop.')), `“Updated from Room 14 laptop.” (${(await heard(B.p)).join(' | ')})`);
     // And the smartboard's new name reaches the laptop.
     await deliver(B.p, A.p, { removed: ownB }); await syncNow(A.p);
     st = await status(A.p);
@@ -602,55 +608,350 @@ module.exports = T => {
     await C.p.setViewportSize({ width: 1024, height: 768 }); await C.p.waitForTimeout(200);
     look = await layout(C.p);
     ok(upright && look.order.every(Boolean) && look.inside && await keyOn(C.p) === 'Done', `it fits an iPad upright and on its side (${look.h}px high), with the keyboard on Done`);
-    // The laptop is "the laptop" here: picking or typing that name says so under the field, and a name of its own doesn't.
-    ok(await twinLine(C.p) === null, `“a computer”: no other device here has that name, and nothing says so (${await twinLine(C.p)})`);
-    await quick(C.p).getByRole('button', { name: 'Laptop' }).click();
-    ok(await twinLine(C.p) === 'Another device in this folder is called “the laptop” too.', `tapping Laptop, while the laptop is “the laptop”: the step says so under the field, read with it (${await twinLine(C.p)})`);
+    // The laptop is "Room 14 laptop" here: typing that name says so under the field, and a name of its own doesn't.
+    ok(await twinLine(C.p) === null, `“the laptop”: no other device here has that name, and nothing says so (${await twinLine(C.p)})`);
     await field(C.p).fill('Room 14 laptop');
-    ok(await twinLine(C.p) === null, `typing “Room 14 laptop”: the line goes (${await twinLine(C.p)})`);
+    ok(await twinLine(C.p) === 'Another device in this folder is called “Room 14 laptop” too.', `typing “Room 14 laptop”, while the laptop is called that: the step says so under the field, read with it (${await twinLine(C.p)})`);
+    await field(C.p).fill('Room 15 laptop');
+    ok(await twinLine(C.p) === null, `typing “Room 15 laptop”: the line goes (${await twinLine(C.p)})`);
     await field(C.p).fill('');
-    await C.p.locator('#modal.open .btn', { hasText: 'Done' }).click();
-    ok(await label(C.p) === 'a computer', 'Done with the field emptied keeps the name it had');
+    await C.p.locator('#sync-setup .btn', { hasText: 'Done' }).click();
+    ok(await label(C.p) === 'the laptop', 'Done with the field emptied keeps the name it had');
     // Change… on the laptop to Room 9, whose board is still arriving (Google Drive has only part of its file): the
     // devices of the folder it left aren't in this one, so a name of theirs isn't said under the field.
     await seedFolder(A.p, 'Room 9', { '21Board (desktop) [q7k2].21board': '{"format":"21board","sync":{"v":1,' });
     await A.p.evaluate(() => { window.__drive = { pick: 'Room 9' }; });
     await openSettings(A.p); await A.p.click('#settings [data-act="link-choose"]');
-    await A.p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
+    await setupStep(A.p, 'done');
     await field(A.p).fill('Room 14 smartboard');
-    ok((await said(A.p)).includes('Google Drive is still bringing the board in this folder') && await twinLine(A.p) === null,
+    ok((await said(A.p)).includes('Google Drive is still bringing your board.') && await twinLine(A.p) === null,
       `Change… to a folder whose board is still arriving: the smartboard’s name, typed, isn’t said to be another device’s there (${await twinLine(A.p)})`);
-    await field(A.p).fill('the laptop'); await A.p.locator('#modal.open .btn', { hasText: 'Done' }).click();
+    await field(A.p).fill('Room 14 laptop'); await A.p.locator('#sync-setup .btn', { hasText: 'Done' }).click();
     await A.c.close(); await B.c.close(); await C.c.close();
 
-    // ---- Closing the step without Done (Escape, or a tap outside the card, the usual way to close one on a smartboard):
-    // set-up is over either way, so the name in the field is kept.
+    // ---- Closing the step without Done (Escape, or ×): set-up is over either way, so the name in the field is kept. A
+    // tap outside the card does nothing.
     const D = await device('laptop 2');
     await lastStep(D.p);
-    await quick(D.p).getByRole('button', { name: 'Laptop' }).click();
+    await quick(D.p).getByRole('button', { name: 'Desktop' }).click();
     await D.p.keyboard.press('Escape');
-    await D.p.waitForSelector('#modal', { state: 'hidden' });
-    ok(await label(D.p) === 'the laptop' && await D.p.inputValue('#set-link-label') === 'the laptop', `Laptop, then Escape: “the laptop” is kept, and Settings › Board Sync shows it (${await label(D.p)})`);
+    await closed(D.p);
+    ok(await label(D.p) === 'the desktop' && await D.p.inputValue('#set-link-label') === 'the desktop', `Desktop, then Escape: “the desktop” is kept, and Settings › Board Sync shows it (${await label(D.p)})`);
     await D.p.evaluate(() => { window.__drive = { pick: 'Room 9' }; });
     await openSettings(D.p); await D.p.click('#settings [data-act="link-choose"]');
-    await D.p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
-    ok(await field(D.p).inputValue() === 'the laptop' && await pressed(D.p) === 'Laptop', 'after Change…, the last step has the name the device has, with Laptop pressed');
+    await setupStep(D.p, 'done');
+    ok(await field(D.p).inputValue() === 'the desktop' && await pressed(D.p) === 'Desktop', 'after Change…, the last step has the name the device has, with Desktop pressed');
     await quick(D.p).getByRole('button', { name: 'Smartboard' }).click();
-    await D.p.mouse.click(8, 8);   // (outside the card)
-    await D.p.waitForSelector('#modal', { state: 'hidden' });
-    ok(await label(D.p) === 'the smartboard', `Smartboard, then a tap outside the card: “the smartboard” is kept (${await label(D.p)})`);
+    await D.p.mouse.click(8, 8); await D.p.waitForTimeout(300);   // (outside the card)
+    ok(await D.p.locator('#sync-setup.open[data-step="done"]').count() === 1, 'a tap outside the card does nothing: the last step stays');
+    await D.p.locator('#sync-setup .ss-x').click();
+    await closed(D.p);
+    ok(await label(D.p) === 'the smartboard', `Smartboard, then ×: “the smartboard” is kept (${await label(D.p)})`);
 
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await D.c.close();
+  }],
+  ['Board Sync: set-up, a step at a time (the first question, both folder steps, Chrome’s window closed, failing, or open, every folder question, Back, ×, Escape, the dim, linking, the last step’s picture, a second device, merges waiting under the last step, Change…, the keyboard, a paste or a drop, an older page, browsers without Board Sync, the first name’s screen sizes and shapes, and 1366 × 768 and 1920 × 1080 at Size 200%)', async (browser) => {
+    const errors = [];
+    // A device with 21Board's own guess at its name: its screen is its viewport (Link.guess reads screen and devicePixelRatio).
+    const device = async (label, o = {}, init = [DRIVE_PICK, CLOCK]) => {
+      const c = await browser.newContext(Object.assign({ viewport: o.viewport || { width: 1366, height: 768 }, screen: o.viewport || { width: 1366, height: 768 } }, o));
+      for (const s of init) await c.addInitScript(s);
+      const p = await c.newPage(); p.on('pageerror', e => errors.push(label + ': ' + e.message)); await p.goto(BASE); await boardUp(p);
+      if (init.includes(DRIVE_PICK)) await syncWaits(p);
+      return { c, p };
+    };
+    const step = p => p.evaluate(() => { const e = document.querySelector('#sync-setup.open'); return e ? e.dataset.step : null; });
+    const btn = (p, label) => p.locator('#sync-setup .ss-card .btn', { hasText: label });
+    const tile = (p, label) => p.locator('#sync-setup .ss-tile', { hasText: label });
+    const xBtn = p => p.locator('#sync-setup .ss-x');
+    const still = p => p.locator('#sync-setup .ss-card').evaluate(e => Promise.all(e.getAnimations().map(a => a.finished))).catch(() => {});   // (it comes in as it opens)
+    const xAt = async p => { await still(p); const b = await xBtn(p).boundingBox(); return b ? `${Math.round(b.x)},${Math.round(b.y)}` : 'none'; };
+    const near = (a, b) => { const [ax, ay] = a.split(',').map(Number), [bx, by] = b.split(',').map(Number); return Math.abs(ax - bx) <= 1 && Math.abs(ay - by) <= 1; };
+    const keyOn = p => p.evaluate(() => { const a = document.activeElement; return !a || a === document.body ? 'nothing' : a.id === 'ss-title' ? 'the title' : a.dataset.act || (a.innerText || a.getAttribute('aria-label') || a.tagName).replace(/\s+/g, ' ').trim(); });
+    // A control's name and description, as a screen reader says them.
+    const aria = (p, sel) => p.evaluate(sel => {
+      const txt = ids => (ids || '').split(/\s+/).filter(Boolean).map(i => (document.getElementById(i) || {}).textContent || '').join(' ').replace(/\s+/g, ' ').trim();
+      return Array.from(document.querySelectorAll(sel)).map(e => ({ name: e.getAttribute('aria-labelledby') ? txt(e.getAttribute('aria-labelledby')) : (e.getAttribute('aria-label') || e.innerText).replace(/\s+/g, ' ').trim(), desc: txt(e.getAttribute('aria-describedby')), off: !!e.disabled }));
+    }, sel);
+    const prog = p => p.locator('#sync-setup .ss-prog').getAttribute('aria-label');
+    // Whole: the card on the screen, clear of ▦, nothing scrolling or cut, the main button inside it. art: with its
+    // picture (true), without it (false), or either (undefined). '' when all is well, else what isn't.
+    const whole = async (p, art) => { await still(p); return p.evaluate(art => {
+      const el = document.querySelector('#sync-setup.open'), bad = [];
+      if (!el) return 'set-up isn’t open';
+      const card = el.querySelector('.ss-card').getBoundingClientRect(), r = e => e.getBoundingClientRect();
+      if (card.left < -0.5 || card.top < -0.5 || card.right > innerWidth + 0.5 || card.bottom > innerHeight + 0.5) bad.push('the card is off the screen');
+      for (const b of document.querySelectorAll('.picker-btn')) { if (b.hidden || !b.getClientRects().length) continue; const q = r(b); if (q.left < card.right && q.right > card.left && q.top < card.bottom && q.bottom > card.top) bad.push('the card is over ▦'); }
+      const body = el.querySelector('.ss-body');
+      if (body.scrollHeight > body.clientHeight + 1) bad.push(`it scrolls (${body.scrollHeight} > ${body.clientHeight})`);
+      for (const b of el.querySelectorAll('.btn, .ss-tile, .name-quick button')) if (b.getClientRects().length && b.scrollWidth > b.clientWidth + 1) bad.push('cut: ' + b.innerText.replace(/\s+/g, ' ').trim());
+      const m = el.querySelector('.ss-foot .btn.primary');
+      if (m) { const q = r(m); if (q.left < card.left - 0.5 || q.right > card.right + 0.5 || q.top < card.top - 0.5 || q.bottom > card.bottom + 0.5) bad.push('the main button is outside the card'); }
+      const pic = el.querySelector('.ss-art'), drawn = !!pic && pic.getClientRects().length > 0;
+      if (art === true && !(drawn && r(pic).width >= card.width / 4)) bad.push('no picture');
+      if (art === false && (drawn || !el.classList.contains('noart') || r(el.querySelector('.ss-main')).width < card.width * 0.9)) bad.push('a picture, or the main column not across the card');
+      return bad.join('; ');
+    }, art); };
+    const at200 = async (p, fn) => { await p.evaluate(() => window.__board21.setBoardScale(2)); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); const v = await fn(); await p.evaluate(() => window.__board21.setBoardScale(0.8)); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); return v; };
+    // Chrome's folder window held open: the stand-in answers only once the test settles it (settle).
+    const hold = p => p.evaluate(() => { const real = window.showDirectoryPicker; window.showDirectoryPicker = (...a) => new Promise((res, rej) => { window.__settle = () => { window.showDirectoryPicker = real; real(...a).then(res, rej); }; }); });
+    const settle = p => p.evaluate(() => window.__settle());
+    const dropLink = (p, text, x, y) => p.evaluate(([text, x, y]) => {
+      const dt = new DataTransfer(); dt.setData('text/uri-list', text); dt.setData('text/plain', text);
+      const at = document.elementFromPoint(x, y), o = { dataTransfer: dt, bubbles: true, cancelable: true, clientX: x, clientY: y };
+      at.dispatchEvent(new DragEvent('dragover', o)); at.dispatchEvent(new DragEvent('drop', o));
+    }, [text, x, y]);
+    const openWins = p => p.evaluate(() => Array.from(window.__board21.state.insts.values()).filter(i => i.open).length);
+    const linked = p => p.evaluate(() => window.__board21.link.dir ? window.__board21.link.dir.name : null);
+
+    // ---- Device A, a laptop: 1366 × 768, no touch screen, light.
+    const A = await device('laptop');
+    await addNote(A.p, 'Spelling words');
+    // 1. The first step.
+    await openSettings(A.p); await A.p.click('#settings [data-act="link-setup"]');
+    if (!await A.p.waitForSelector('#sync-setup.open[data-step="start"]', { timeout: 2000 }).then(() => true, () => false)) {
+      ok(false, 'Set up… opens set-up at its first step, “Do you already have a 21Board folder?”');
+      await A.c.close(); return;
+    }
+    const roles = await A.p.evaluate(() => {
+      const el = document.getElementById('sync-setup'), txt = ids => (ids || '').split(/\s+/).filter(Boolean).map(i => (document.getElementById(i) || {}).textContent || '').join(' ').replace(/\s+/g, ' ').trim();
+      const group = el.querySelector('.ss-tiles[role="group"]');
+      return { dialog: el.getAttribute('role') === 'dialog' && el.getAttribute('aria-modal') === 'true' && txt(el.getAttribute('aria-labelledby')), group: group ? txt(group.getAttribute('aria-labelledby')) : null,
+        tiles: Array.from(el.querySelectorAll('.ss-tile')).map(t => `${txt(t.getAttribute('aria-labelledby'))} / ${txt(t.getAttribute('aria-describedby'))}`),
+        prog: (el.querySelector('.ss-prog[role="img"]') || { getAttribute: () => null }).getAttribute('aria-label'),
+        others: Array.from(el.querySelectorAll('button:not(.ss-tile)')).map(b => b.getAttribute('aria-label') || b.innerText.trim()) };
+    });
+    ok(roles.dialog === 'Set up Board Sync' && roles.group === 'Do you already have a 21Board folder?' && roles.tiles.join(' | ') === 'Already have a folder / From your other device or a co-teacher. | Make a 21Board folder / For your first device.' &&
+      roles.prog === 'Step 1 of 3, Start' && roles.others.join() === 'Cancel' && await keyOn(A.p) === 'Already have a folder From your other device or a co-teacher.' && await A.p.locator('#settings.open').count() === 1,
+      `the first step: a dialog named “Set up Board Sync”, the question naming its two tiles, each named and described, “Step 1 of 3, Start”, and × named Cancel; the keyboard on Already have a folder; Settings open behind it (${JSON.stringify(roles)}; ${await keyOn(A.p)})`);
+    let w = await whole(A.p);
+    ok(!w, `whole at 1366 × 768 (${w})`);
+    await A.p.mouse.click(8, 384); await A.p.waitForTimeout(300);
+    ok(await step(A.p) === 'start' && await A.p.locator('#settings.open').count() === 1, 'a tap on the dim does nothing: set-up and Settings stay open');
+    const n0 = await openWins(A.p);
+    await dropLink(A.p, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 8, 384); await A.p.waitForTimeout(800);
+    ok(await openWins(A.p) === n0, 'a video link dropped on set-up opens no window');
+    await A.p.keyboard.press('Escape'); await A.p.waitForTimeout(300);
+    ok(await step(A.p) === null && await keyOn(A.p) === 'link-setup', `Escape on the first step closes set-up, and the keyboard goes back to Set up… (${await keyOn(A.p)})`);
+    await A.p.click('#settings [data-act="link-setup"]'); await setupStep(A.p, 'start');
+    let x200 = '';
+    w = await at200(A.p, async () => { x200 = await xAt(A.p); await A.p.screenshot({ path: OUT + 'setup-start-200.png' }); return whole(A.p, true); });
+    ok(!w, `whole at Size 200%, with its picture (${w})`);
+    const xStart = await xAt(A.p);
+
+    // 2. The folder step, both ways.
+    await tile(A.p, 'Make a 21Board folder').click(); await setupStep(A.p, 'pick');
+    const steps = (await A.p.locator('#ss-steps li').allInnerTexts()).map(s => s.replace(/\s+/g, ' ').trim());
+    const pickBtns = await aria(A.p, '#sync-setup .ss-foot .btn');
+    ok(await A.p.locator('#ss-title').innerText() === 'Make your folder' && await A.p.locator('#sync-setup .ss-lbl').first().innerText() === 'In the window that opens' &&
+      steps.join(' | ') === 'Go to Google Drive › My Drive. | Tap New folder. Name it 21Board, then open it. | Tap Open, then Allow.' && !/co-teacher/.test(await setupSaid(A.p)) &&
+      pickBtns.map(b => b.name).join() === 'Back,Choose folder…',
+      `Make a 21Board folder: “Make your folder”, “In the window that opens”, three steps, no co-teacher line, Back and Choose folder… (${steps.join(' | ')}; ${JSON.stringify(pickBtns)})`);
+    ok(pickBtns[1] && pickBtns[1].desc.startsWith('Make your folder Go to Google Drive › My Drive.') && pickBtns[1].desc.endsWith('Tap Open, then Allow.') && await prog(A.p) === 'Step 2 of 3, Folder' && near(await xAt(A.p), xStart),
+      `Choose folder… is described by the title and the steps, “Step 2 of 3, Folder”, and × where it was (${pickBtns[1] && pickBtns[1].desc}; ${await xAt(A.p)} / ${xStart})`);
+    w = await whole(A.p) || await at200(A.p, () => whole(A.p, true));
+    ok(!w, `whole, and at Size 200% with its picture (${w})`);
+    await btn(A.p, 'Choose folder…').focus(); await A.p.keyboard.press('Tab');
+    const first = await keyOn(A.p); await A.p.keyboard.press('Shift+Tab');
+    ok(first === 'Cancel' && await keyOn(A.p) === 'Choose folder…', `Tab from the last control goes round to the first (×), and Shift+Tab back (${first}, ${await keyOn(A.p)})`);
+    await btn(A.p, 'Back').click(); await setupStep(A.p, 'start');
+    await tile(A.p, 'Already have a folder').click(); await setupStep(A.p, 'pick');
+    ok(await A.p.locator('#ss-title').innerText() === 'Choose your folder' && (await A.p.locator('#ss-steps li').nth(1).innerText()).trim() === 'Open your 21Board folder.' && (await setupSaid(A.p)).includes('A co-teacher’s folder? Add it to My Drive first.'),
+      'Back, then Already have a folder: “Choose your folder”, step 2 “Open your 21Board folder.”, and the co-teacher line');
+
+    // 3. Chrome's window closed, or failing.
+    await A.p.evaluate(() => { window.__drive = { pickFails: 'AbortError' }; });
+    await btn(A.p, 'Choose folder…').click(); await setupStep(A.p, 'pick'); await A.p.waitForTimeout(200);
+    ok(await step(A.p) === 'pick' && (await A.p.locator('#sync-setup .ss-note').innerText()).trim() === 'No folder yet. Try again, and tap Allow at the end.', 'Chrome’s window closed: the same step, with “No folder yet. Try again, and tap Allow at the end.”');
+    await A.p.evaluate(() => { window.__drive = { pickFails: 'SecurityError' }; });
+    await btn(A.p, 'Choose folder…').click(); await A.p.waitForTimeout(400);
+    ok(await step(A.p) === 'pick' && (await A.p.locator('#sync-setup .ss-note').innerText()).trim() === 'That folder couldn’t be opened. Try again, or choose another folder.' && await A.p.locator('#toasts .toast').count() === 0 &&
+      (await A.p.evaluate(() => window.__picks)).every(Boolean), 'another error: the step says “That folder couldn’t be opened…”, with no message besides, and Chrome’s window opened from a tap each time');
+
+    // 4. Chrome's window open, then the other-files question.
+    await seedFolder(A.p, 'My Drive', { 'Lesson plan.txt': 'Read chapter 3.' });
+    await A.p.evaluate(() => { window.__drive = { pick: 'My Drive' }; }); await hold(A.p);
+    await btn(A.p, 'Choose folder…').click(); await setupStep(A.p, 'picking');
+    const busy = await aria(A.p, '#sync-setup .ss-card .btn');
+    ok(near(await xAt(A.p), xStart) && busy.every(b => b.off) && busy.map(b => b.name).join() === 'Cancel,Back,Choose folder…' && (await A.p.locator('#sync-setup .ss-note').innerText()).trim() === 'Choose your folder in Chrome’s window.' && await keyOn(A.p) === 'the title',
+      `Chrome’s window open: × where it was, it, Back, and Choose folder… dimmed, “Choose your folder in Chrome’s window.”, the keyboard on the title (${JSON.stringify(busy)}; ${await keyOn(A.p)})`);
+    await A.p.keyboard.press('Escape'); await A.p.waitForTimeout(200);
+    ok(await step(A.p) === 'picking', 'Escape does nothing while Chrome’s window is open');
+    await settle(A.p); await setupStep(A.p, 'q');
+    const qBtns = await aria(A.p, '#sync-setup .ss-card .btn:not(.ss-x)');
+    ok(await A.p.locator('#ss-title').innerText() === 'Make a 21Board folder in “My Drive”?' && await A.p.locator('#ss-line').innerText() === '“My Drive” has other files in it. Your board works best in a folder of its own.' &&
+      qBtns.map(b => b.name).join(' | ') === 'Use “My Drive” anyway | Choose again… | Back | Make a 21Board folder' && qBtns[3].desc === 'Make a 21Board folder in “My Drive”? “My Drive” has other files in it. Your board works best in a folder of its own.',
+      `a folder with other files: its question, Make a 21Board folder described by it, Use “My Drive” anyway, Choose again…, and Back (${JSON.stringify(qBtns)})`);
+    w = await whole(A.p) || await at200(A.p, () => whole(A.p, true));
+    ok(!w, `whole, and at Size 200% with its picture (${w})`);
+    await A.p.keyboard.press('Escape'); await setupStep(A.p, 'pick');
+    await btn(A.p, 'Choose folder…').click(); await setupStep(A.p, 'q');
+    await xBtn(A.p).click(); await A.p.waitForTimeout(400);
+    ok(await step(A.p) === null && await linked(A.p) === null && await A.p.locator('#settings [data-act="link-setup"]').count() === 1 && await keyOn(A.p) === 'link-setup',
+      `Escape on a question goes back a step; × on it closes set-up, nothing linked, the keyboard on Set up… (${await keyOn(A.p)})`);
+    await A.p.click('#settings [data-act="link-setup"]'); await setupStep(A.p, 'start');
+    await tile(A.p, 'Already have a folder').click(); await setupStep(A.p, 'pick');
+
+    // 5. Every other question, then Back.
+    const ask = async (drive, at, items) => {
+      if (at) await seedFolder(A.p, at, items);
+      await A.p.evaluate(d => { window.__drive = d; }, drive);
+      await btn(A.p, 'Choose folder…').click(); await setupStep(A.p, 'q');
+      return { title: await A.p.locator('#ss-title').innerText(), line: await A.p.locator('#ss-line').innerText(), main: (await A.p.locator('#sync-setup .ss-foot .btn.primary').innerText()).trim(),
+        alts: (await A.p.locator('#sync-setup .ss-alt').allInnerTexts()).map(s => s.trim()).join(' | '), pic: (await A.p.locator('#sync-setup .ss-art').innerText()).replace(/\s+/g, ' ') };
+    };
+    const back = async () => { await btn(A.p, 'Back').click(); await setupStep(A.p, 'pick'); };
+    let q = await ask({ pick: 'Room 3/21Board/Board history' }, 'Room 3/21Board/Board history', { 'About these files.txt': 'Board history' });
+    ok(q.title === 'That’s the Board history folder' && q.line === 'Choose the folder it’s in, such as 21Board.' && q.main === 'Choose again…', `the Board history folder: “${q.title}” (${q.line}; ${q.main})`);
+    const picks = (await A.p.evaluate(() => window.__picks)).length;
+    await seedFolder(A.p, 'Room 3/21Board/Photos', { '0123456789abcdef0123456789abcdef.jpg': 'jpg' });
+    await A.p.evaluate(() => { window.__drive = { pick: 'Room 3/21Board/Photos' }; });
+    await btn(A.p, 'Choose again…').click(); await A.p.waitForFunction(() => document.getElementById('ss-title').textContent === 'That’s the Photos folder', null, { timeout: 5000 }).catch(() => {});
+    ok(await A.p.locator('#ss-title').innerText() === 'That’s the Photos folder' && (await A.p.evaluate(() => window.__picks)).length === picks + 1, 'Choose again… opens Chrome’s window again from that tap: the Photos folder, “That’s the Photos folder”');
+    await back();
+    q = await ask({ pick: 'Room 4' }, 'Room 4', { '21Board': {}, '21Board (1)': { '21Board (laptop) [k3j9].21board': '{}' } });
+    ok(q.title === 'You have two 21Board folders' && q.line === 'Choose the one your other devices use. You can delete the other in Google Drive.' && q.main === 'Use “21Board (1)”' && q.alts === 'Use “21Board”' && q.pic.split('Has your board').length === 2,
+      `two 21Board folders: the one with a device file first, marked “Has your board” in the picture (${JSON.stringify(q)})`);
+    await back();
+    q = await ask({ pick: 'Room 5' }, 'Room 5', { '21Board': {} });
+    ok(q.title === 'Use the 21Board folder inside “Room 5”?' && q.line === 'Choose the same folder on each of your devices.' && q.main === 'Use “21Board”' && q.alts === 'Use “Room 5” itself', `a 21Board folder inside: “${q.title}” (${q.main} | ${q.alts})`);
+    await back();
+    const cant = async drive => {
+      const o = await ask(drive, 'Room 6', { 'notes.txt': 'notes' });
+      if (o.title !== 'Make a 21Board folder in “Room 6”?') return o;
+      await btn(A.p, 'Make a 21Board folder').click();
+      await A.p.waitForFunction(() => !/^Make a 21Board folder in/.test(document.getElementById('ss-title').textContent), null, { timeout: 5000 }).catch(() => {});
+      return { title: await A.p.locator('#ss-title').innerText(), line: await A.p.locator('#ss-line').innerText(), main: (await A.p.locator('#sync-setup .ss-foot .btn.primary').innerText()).trim() };
+    };
+    q = await cant({ pick: 'Room 6', readOnly: true });
+    ok(q.title === 'You can only view “Room 6”' && q.line === 'Choose a folder you can change, such as one in My Drive.' && q.main === 'Choose again…', `a folder that can only be viewed: “${q.title}” (${q.line}; ${q.main})`);
+    await back();
+    q = await cant({ pick: 'Room 6', mkdirFails: 'QuotaExceededError' });
+    ok(q.title === 'Google Drive is full' && q.line === 'Make room in Google Drive, or choose another folder.', `Google Drive full: “${q.title}” (${q.line})`);
+    await back();
+    q = await cant({ pick: 'Room 6', mkdirFails: 'UnknownError' });
+    ok(q.title === 'Couldn’t make the folder' && q.line === 'Try again, or choose another folder.', `the folder couldn’t be made: “${q.title}” (${q.line})`);
+    await back();
+
+    // 6. Linking, then the last step.
+    await A.p.evaluate(() => { window.__drive = { pick: '21Board', slow: 1500 }; });
+    await btn(A.p, 'Choose folder…').click(); await setupStep(A.p, 'look', 5000);
+    const look = await A.p.evaluate(() => { const el = document.getElementById('sync-setup'); return { title: el.querySelector('#ss-title').textContent, status: (el.querySelector('[role="status"]') || {}).textContent, x: el.querySelector('.ss-x').disabled, others: el.querySelectorAll('.btn:not(.ss-x)').length }; });
+    ok(look.title === 'Setting up Board Sync…' && look.status === 'This takes a few seconds.' && look.x && look.others === 0, `linking: “Setting up Board Sync…”, “This takes a few seconds.” as a status, × dimmed, nothing else to tap (${JSON.stringify(look)})`);
+    await setupStep(A.p, 'done');
+    const pic = await A.p.evaluate(() => {
+      const t = Array.from(document.querySelectorAll('#sync-setup svg.ss-dev text')), y = s => { const e = t.find(x => x.textContent === s); return e ? e.getBoundingClientRect().top : NaN; };
+      return { words: t.map(x => x.textContent), me: y('This device'), laptop: y('Laptop'), board: y('Smartboard') };
+    });
+    ok(await prog(A.p) === 'Step 3 of 3, Name' && await xBtn(A.p).getAttribute('aria-label') === 'Close' && near(await xAt(A.p), xStart) && ['Laptop', 'This device', 'Smartboard', 'Next'].every(s => pic.words.includes(s)) &&
+      Math.abs(pic.me - pic.laptop) < Math.abs(pic.me - pic.board),
+      `the last step: “Step 3 of 3, Name”, × named Close where it was, and the picture: the laptop is this device, the smartboard next (${pic.words.join(', ')})`);
+    w = await whole(A.p, true);
+    ok(!w, `the first device’s last step is whole, with its picture (${w})`);
+    let xDone200 = '';
+    w = await at200(A.p, async () => { xDone200 = await xAt(A.p); await A.p.screenshot({ path: OUT + 'setup-done-first-200.png' }); return whole(A.p, false); });
+    ok(!w && near(xDone200, x200), `at Size 200%, set-up’s tightest size, it drops its picture and fits whole, with × where it is on the first step (${w}; ${xDone200} / ${x200})`);
+    ok(!await whole(A.p, true), 'back at the usual Size, the picture is back');
+    await A.p.locator('#sync-setup .name-quick button', { hasText: 'Smartboard' }).click();
+    const moved = await A.p.evaluate(() => { const t = Array.from(document.querySelectorAll('#sync-setup svg.ss-dev text')), y = s => t.find(x => x.textContent === s).getBoundingClientRect().top; return Math.abs(y('This device') - y('Smartboard')) < Math.abs(y('This device') - y('Laptop')); });
+    ok(moved, 'tapping Smartboard: “This device” moves to the smartboard in the picture');
+    await A.p.locator('#sync-setup .name-quick button', { hasText: 'Laptop' }).click();
+    await xBtn(A.p).click(); await A.p.waitForTimeout(300);
+    ok(await step(A.p) === null && await linked(A.p) === '21Board', '× on the last step closes set-up, with the folder linked');
+    await A.p.keyboard.press('Escape');
+
+    // ---- Device B, a smartboard: 1920 × 1080 (16:9), deviceScaleFactor 2, touch, dark.
+    const B = await device('smartboard', { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2, hasTouch: true });
+    await setTheme(B.p, 'dark');
+    await syncNow(A.p); await deliver(A.p, B.p);
+    // 7. At Size 200%, then the take.
+    await B.p.evaluate(() => window.__board21.setBoardScale(2)); await B.p.waitForTimeout(100);
+    await openSettings(B.p); await B.p.click('#settings [data-act="link-setup"]'); await setupStep(B.p, 'start');
+    const wB = await whole(B.p), xB = await xAt(B.p);
+    await tile(B.p, 'Already have a folder').click(); await setupStep(B.p, 'pick');
+    w = wB || await whole(B.p);
+    ok(!w && near(await xAt(B.p), xB), `1920 × 1080 at Size 200%: the first step and the folder step are whole, × in one place (${w})`);
+    // (A test board is past the welcome (boardUp), so a first page at another Size counts as the teacher's own, and the
+    // folder would join, not take: back to the usual Size first.)
+    await B.p.evaluate(() => window.__board21.setBoardScale(0.8)); await B.p.waitForTimeout(100);
+    const aPage = await A.p.evaluate(() => window.__board21.state.board.uid);
+    await btn(B.p, 'Choose folder…').click(); await setupStep(B.p, 'done');
+    const ticks = await B.p.locator('#sync-setup .ss-dev .tk').count();
+    ok(await eventually(() => B.p.evaluate(uid => { const S = window.__board21.state; return S.board.uid === uid && Array.from(S.data.values()).some(v => v && v.text === 'Spelling words'); }, aPage), 10000) && ticks === 2,
+      `a second device: it shows the laptop’s page, and the picture ticks both devices (${ticks} ticks)`);
+    await B.p.evaluate(() => window.__board21.setBoardScale(2)); await B.p.waitForTimeout(100);
+    // (the take may bring the laptop's theme: dark again, from a second tab, as set-up holds the keyboard in this one)
+    const tookLight = !await B.p.evaluate(() => document.body.classList.contains('dark'));
+    if (tookLight) { const B2 = await B.c.newPage(); await B2.goto(BASE); await boardUp(B2); await setTheme(B2, 'dark'); await B2.close(); await B.p.waitForTimeout(400); }
+    w = await whole(B.p, true);
+    ok(!w && await B.p.evaluate(() => document.body.classList.contains('dark')), `its last step at Size 200%, dark, is whole, with its picture (${w}${tookLight ? '; the take brought the light theme' : ''})`);
+    await B.p.screenshot({ path: OUT + 'setup-done-second-200.png' });
+    // 8. Merges wait under the last step.
+    await addNote(A.p, 'Homework'); await syncNow(A.p); await deliver(A.p, B.p);
+    await B.p.waitForTimeout(3000);
+    ok(!(await notesText(B.p)).includes('Homework'), 'a change from the laptop waits while the smartboard’s last step is open');
+    await xBtn(B.p).click();
+    ok(await eventually(async () => { await syncNow(B.p); return (await notesText(B.p)).includes('Homework'); }, 15000), 'and comes in once it closes');
+    await B.p.evaluate(() => window.__board21.setBoardScale(0.8));
+
+    // 9. Change… to an empty folder: set-up opens by itself at linking, then the last step.
+    // (every step drawn, from each change's value before: some come and go within one task)
+    await A.p.evaluate(() => { window.__drive = { pick: 'Room 9' }; window.__olds = []; new MutationObserver(rs => { for (const r of rs) window.__olds.push(r.oldValue); }).observe(document.getElementById('sync-setup'), { attributes: true, attributeFilter: ['data-step'], attributeOldValue: true }); });
+    await openSettings(A.p); await A.p.click('#settings [data-act="link-choose"]'); await setupStep(A.p, 'done');
+    const seen = await A.p.evaluate(() => window.__olds.slice(1).concat([document.getElementById('sync-setup').dataset.step]).filter((s, i, a) => s !== a[i - 1]));
+    ok(await prog(A.p) === 'Step 3 of 3, Name' && seen[0] === 'look' && seen.every(s => s === 'look' || s === 'done'), `Change…: set-up opens by itself at linking, then the last step, with no first or folder step (${seen.join(', ')})`);
+    await btn(A.p, 'Done').click(); await A.p.waitForTimeout(300);
+    // 10. Change… to a folder with other files: the question is a dialog, with Cancel.
+    await A.p.evaluate(() => { window.__drive = { pick: 'My Drive' }; });
+    await A.p.click('#settings [data-act="link-choose"]'); await A.p.waitForSelector('#modal.open', { timeout: 5000 });
+    const dlg = { title: await A.p.locator('#modal-title').innerText(), btns: (await A.p.locator('#modal.open .btn').allInnerTexts()).map(s => s.trim()).join(' | ') };
+    ok(dlg.title === 'Make a 21Board folder in “My Drive”?' && dlg.btns === 'Make a 21Board folder | Use “My Drive” anyway | Choose again… | Cancel', `after Change…, a question is a dialog with the same words, and Cancel (${JSON.stringify(dlg)})`);
+    await A.p.locator('#modal.open .btn', { hasText: 'Cancel' }).click(); await A.p.waitForTimeout(300);
+    ok(await linked(A.p) === 'Room 9', 'Cancel: still linked to Room 9');
+    await A.p.keyboard.press('Escape');
+
+    // 11. The first name's rule: a 16:9 screen 3,000 device pixels wide or more is the smartboard.
+    const guesses = await A.p.evaluate(() => [[3840, 2160, 1], [1920, 1080, 2], [2560, 1440, 1.5], [1080, 1920, 2], [3024, 1964, 1], [1512, 982, 2], [2560, 1600, 2], [1920, 1200, 1], [1280, 800, 1.5], [1366, 768, 1], [0, 0, 1], [NaN, NaN, undefined]]
+      .map(([w, h, d]) => `${w} × ${h} at ${d}: ${window.__board21.link.guess(w, h, d)}`));
+    const want = ['the smartboard', 'the smartboard', 'the smartboard', 'the smartboard', 'the laptop', 'the laptop', 'the laptop', 'the laptop', 'the laptop', 'the laptop', 'the laptop', 'the laptop'];
+    ok(guesses.every((g, i) => g.endsWith(': ' + want[i])), `the first name: the smartboard only on a 16:9 screen 3,000 device pixels wide or more (${guesses.join('; ')})`);
+
+    // ---- Device C, a browser without Board Sync (Safari, Firefox, an iPad).
+    const C = await device('no Board Sync', {}, [() => { window.showDirectoryPicker = undefined; }]);
+    await openSettings(C.p);
+    const row = await C.p.evaluate(() => { const h = [...document.querySelectorAll('#settings h3')].find(x => x.textContent === 'Board Sync'); const r = h && h.nextElementSibling; return r ? r.innerText.replace(/\s+/g, ' ').trim() : null; });
+    ok(row === 'Sync your board with your other devices Works in Chrome or Edge on a Chromebook, laptop, or desktop.' && await C.p.locator('#settings [data-act^="link-"]').count() === 0,
+      `without Board Sync, Settings says where it works, with no button (${row})`);
+    await C.c.close();
+
+    // ---- Device M, a page from an older build (no styles for set-up) with this board.js.
+    const M = await device('older page', { serviceWorkers: 'block' });   // (the offline copy would answer with today's page)
+    const oldPage = fs.readFileSync(path.join(TESTS_DIR, 'fixtures', 'index-2026.11.18-17.html'), 'utf8');
+    await M.p.route(BASE, route => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: oldPage }));
+    await M.p.reload(); await boardUp(M.p); await syncWaits(M.p);
+    await M.p.evaluate(() => { window.__drive = { pick: '21Board' }; window.__picks = []; window.__ssOpened = false; new MutationObserver(() => { if (document.querySelector('#sync-setup.open')) window.__ssOpened = true; }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); });
+    await openSettings(M.p); await M.p.click('#settings [data-act="link-setup"]');
+    const on = await M.p.locator('#toasts .toast', { hasText: 'Board Sync is on.' }).waitFor({ timeout: 20000 }).then(() => true, () => false);
+    await M.p.waitForTimeout(300);
+    ok(on && (await M.p.evaluate(() => window.__picks)).join() === 'true' && !await M.p.evaluate(() => window.__ssOpened) && /Synced through “21Board”/.test((await M.p.locator('#settings').innerText()).replace(/\s+/g, ' ')),
+      'on a page without set-up’s styles, Set up… goes straight to Chrome’s window, from the tap, set-up never shows, and “Board Sync is on.”');
+    await M.p.keyboard.press('Escape'); await M.p.waitForTimeout(300);
+    ok(await M.p.locator('#settings.open').count() === 0, 'and Escape closes Settings: no key is held');
+    await M.c.close();
+
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await A.c.close(); await B.c.close();
   }],
   ['Board Sync: linking again, Change…, Unlink, a lost ledger, Erase, kiosk (scenarios 5–12)', async (browser) => {
     const errors = [], DAY = 864e5;
     const said = async p => (await p.locator('#modal.open').count()) ? (await p.locator('#modal.open .modal-card').innerText()).replace(/\s+/g, ' ') : '';
     const wins = async p => Object.values(await shownBoard(p)).reduce((n, pg) => n + Object.keys(pg.wins).length, 0);
     const setUpAgain = async p => {
-      await openSettings(p); await p.click('#settings [data-act="link-setup"]'); await p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
-      await p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
-      const t = await said(p); await p.locator('#modal.open .btn', { hasText: 'Done' }).click(); await p.keyboard.press('Escape'); return t;
+      await openSettings(p); await p.click('#settings [data-act="link-setup"]'); await setupStep(p, 'start');
+      await p.locator('#sync-setup .ss-tile', { hasText: 'Already have a folder' }).click();
+      await p.locator('#sync-setup .btn', { hasText: 'Choose folder…' }).click(); await setupStep(p, 'done');
+      const t = await setupSaid(p); await p.locator('#sync-setup .btn', { hasText: 'Done' }).click(); await p.keyboard.press('Escape'); return t;
     };
     const unlinkUI = async p => {
       await openSettings(p); await p.click('#settings [data-act="link-unlink"]');
@@ -741,10 +1042,10 @@ module.exports = T => {
     const before = JSON.stringify(sorted(await shownBoard(A.p)));
     await A.p.evaluate(() => { window.__drive = { pick: 'Room 14' }; });
     await openSettings(A.p); await A.p.click('#settings [data-act="link-choose"]');
-    await A.p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
-    const switched = await said(A.p);
+    await setupStep(A.p, 'done');
+    const switched = await setupSaid(A.p);
     ok(switched.includes('The 1-page board from the Room 14 laptop is here. This device’s other pages are still in your “21Board” folder. They’re also in Board history › Deleted pages for 30 days.'), `Change… to a folder with another board switches to that board (“${switched}”)`);
-    await A.p.locator('#modal.open .btn', { hasText: 'Done' }).click(); await A.p.keyboard.press('Escape');
+    await A.p.locator('#sync-setup .btn', { hasText: 'Done' }).click(); await A.p.keyboard.press('Escape');
     ok(await eventually(async () => { const b = await shownBoard(A.p); return Object.keys(b).length === 1 && Object.values(b)[0].name === 'Room 14' && /Room 14 plans/.test(await notesText(A.p)); }, 15000),
       'the laptop shows the Room 14 board: its own pages are deleted here only');
     ok(Object.keys(await shownBoard(B.p)).length === 3, 'the smartboard (in the first folder) loses nothing');
@@ -755,8 +1056,8 @@ module.exports = T => {
     await openSettings(A.p); await A.p.click('#settings [data-act="link-choose"]');
     // (Its pages there were deleted here less than 20 seconds ago: while their Undo is offered the switch waits, and
     // then the folder's come back.)
-    await A.p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 40000 });
-    await A.p.locator('#modal.open .btn', { hasText: 'Done' }).click(); await A.p.keyboard.press('Escape');
+    await setupStep(A.p, 'done', 40000);
+    await A.p.locator('#sync-setup .btn', { hasText: 'Done' }).click(); await A.p.keyboard.press('Escape');
     ok(await eventually(async () => JSON.stringify(sorted(await shownBoard(A.p))) === before, 20000), 'back in the first folder, the laptop shows its board again');
     await deliver(A.p, B.p); await syncNow(B.p);
     ok(await sameBoards(A.p, B.p) && Object.keys(await shownBoard(B.p)).length === 3, 'and nothing is deleted on the smartboard or added to it');
@@ -798,6 +1099,7 @@ module.exports = T => {
     const erase = await said(B.p);
     ok(/This device also stops syncing\. The board stays in your folder and on your other devices\./.test(erase), 'Erase everything says this device stops syncing, and where the board stays');
     await B.p.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click(); await B.p.waitForTimeout(2500);
+    await endWelcome(B.p);   // (an erased board is a brand-new one, with the welcome)
     const ej = JSON.parse(await fileText(B.p, eName));
     ok(!!ej.sync.left && ej.sync.left.erased === true && await B.p.evaluate(() => !window.__board21.link.dir && !window.__board21.link.st.device), 'its last write says it was erased, and the smartboard forgets the folder and its id');
     const kept = JSON.stringify(sorted(await shownBoard(A.p)));
@@ -2017,8 +2319,8 @@ module.exports = T => {
   }],
   ['Board Sync: linking again: a page deleted just before Change…, while its Undo is still offered', async (browser) => {
     const errors = [];
-    const lastStep = p => p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 45000 });
-    const done = async p => { await p.locator('#modal.open .btn', { hasText: 'Done' }).click(); await p.keyboard.press('Escape'); await eventually(() => p.evaluate(() => { const l = window.__board21.link; return !l.sync.mode && !l.running && !l.timers.full; }), 20000); };
+    const lastStep = p => setupStep(p, 'done', 45000);
+    const done = async p => { await p.locator('#sync-setup .btn', { hasText: 'Done' }).click(); await p.keyboard.press('Escape'); await eventually(() => p.evaluate(() => { const l = window.__board21.link; return !l.sync.mode && !l.running && !l.timers.full; }), 20000); };
     const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
     await renamePage(A.p, 'Morning'); await addNote(A.p, 'Morning note');
     await A.p.evaluate(() => window.__board21.pages.create({ end: true, name: 'Math' }));
@@ -2050,14 +2352,14 @@ module.exports = T => {
   }],
   ['Board Sync: linking again: the Undo of a page deleted just before Change… or Unlink, tapped while Change… switches, and what is said', async (browser) => {
     const errors = [];
-    const lastStep = (p, ms = 45000) => p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: ms });
-    const said = async p => (await p.locator('#modal.open .modal-card').innerText()).replace(/\s+/g, ' ');
-    const done = async p => { await p.locator('#modal.open .btn', { hasText: 'Done' }).click(); await p.keyboard.press('Escape'); await eventually(() => p.evaluate(() => { const l = window.__board21.link; return !!l.sync && !l.sync.mode && !l.running && !l.timers.full; }), 30000); };
+    const lastStep = (p, ms = 45000) => setupStep(p, 'done', ms);
+    const said = setupSaid;
+    const done = async p => { await p.locator('#sync-setup .btn', { hasText: 'Done' }).click(); await p.keyboard.press('Escape'); await eventually(() => p.evaluate(() => { const l = window.__board21.link; return !!l.sync && !l.sync.mode && !l.running && !l.timers.full; }), 30000); };
     // Change… (or Set up… after Unlink) to the folder named pick; returns what the last step said
     const change = async (p, pick, act = 'link-choose') => {
       await p.evaluate(pick => { window.__drive = Object.assign({}, window.__drive, { pick }); }, pick);
       await openSettings(p); await p.click(`#settings [data-act="${act}"]`);
-      if (act === 'link-setup') await p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
+      if (act === 'link-setup') { await setupStep(p, 'start'); await p.locator('#sync-setup .ss-tile', { hasText: 'Already have a folder' }).click(); await p.locator('#sync-setup .btn', { hasText: 'Choose folder…' }).click(); }
       await lastStep(p); const t = await said(p); await done(p); return t;
     };
     const names = async p => Object.values(await shownBoard(p)).map(x => x.name).sort().join();

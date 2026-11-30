@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, CLOCK, setClock, driveDevice, linkFolder, heard,
-    eventually, release, stamped, SITES, deploy, marked, parts, boardUp, addWin, contrast, rgbOf, hexOf, mixOf, hslOf,
+    eventually, release, stamped, SITES, deploy, marked, parts, boardUp, endWelcome, addWin, contrast, rgbOf, hexOf, mixOf, hslOf,
     hueGap, BASE
   } = T;
   return [
@@ -11,7 +11,7 @@ module.exports = T => {
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.goto(BASE); await page.waitForTimeout(600);
+    await page.goto(BASE); await page.waitForTimeout(600); await endWelcome(page);
     const view = p => p.evaluate(() => ({ board: window.__board21.state.board, zoom: Object.assign({}, window.__board21.zoom), bounds: window.__board21.boundsRect(),
       frame: !document.getElementById('layout-frame').hidden, hint: !document.getElementById('shape-hint').hidden, ui: getComputedStyle(document.documentElement).getPropertyValue('--ui').trim() }));
     let v = await view(page);
@@ -114,7 +114,7 @@ module.exports = T => {
     const exp = await page.evaluate(() => window.__board21.buildExport('full'));
     ok(exp.board.scale === 0.75 && exp.board.shape === '16:9' && exp.viewport.width === 2560 && exp.viewport.height === 1440, 'exports record the board size and shape');
     const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const b = await ctxB.newPage(); await b.goto(BASE); await b.waitForTimeout(600);
+    const b = await ctxB.newPage(); await b.goto(BASE); await b.waitForTimeout(600); await endWelcome(b);
     await b.evaluate(o => window.__board21.applyImport(o, 'replace'), exp); await b.waitForTimeout(1500);
     const vb = await view(b);
     const rb = await b.evaluate(() => window.__board21.state.insts.get('timer:1').rect);
@@ -154,7 +154,7 @@ module.exports = T => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
     const page = await ctx.newPage(), tab2 = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.goto(BASE); await page.waitForTimeout(600);
+    await page.goto(BASE); await page.waitForTimeout(600); await endWelcome(page);
     await tab2.goto(BASE); await tab2.waitForTimeout(800);
     // A 3000 × 2000 "photo" made in the page (sky, sun top-right, field, house bottom-left).
     const dataUrl = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 3000; c.height = 2000; const g = c.getContext('2d');
@@ -204,7 +204,7 @@ module.exports = T => {
     const full = await page.evaluate(() => window.__board21.buildExport('full')), tpl = await page.evaluate(() => window.__board21.buildExport('template'));
     ok(full.media && full.media.background && full.media.background.data.startsWith('data:image/jpeg') && !tpl.media, 'a full backup includes the photo; a template leaves it out');
     const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const p2 = await ctxB.newPage(); await p2.goto(BASE); await p2.waitForTimeout(600);
+    const p2 = await ctxB.newPage(); await p2.goto(BASE); await p2.waitForTimeout(600); await endWelcome(p2);
     await p2.evaluate(o => window.__board21.applyImport(o, 'replace'), tpl); await p2.waitForTimeout(1200);
     ok(await p2.evaluate(() => document.getElementById('board-bg').hidden), 'a board whose photo is missing on this device just shows its color');
     await p2.evaluate(([t, m]) => window.__board21.applyImport(Object.assign({}, t, { media: m }), 'replace'), [tpl, full.media]); await p2.waitForTimeout(1000);
@@ -219,7 +219,7 @@ module.exports = T => {
     const evil = JSON.parse(JSON.stringify(tpl)); evil.kind = 'full';
     evil.media = { background: { data: 'data:image/png;base64,AAAA"><img src=x onerror="window.__pwned=1">', w: 10, h: 10 } };
     const ctxE = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const pe = await ctxE.newPage(); await pe.goto(BASE); await pe.waitForTimeout(600);
+    const pe = await ctxE.newPage(); await pe.goto(BASE); await pe.waitForTimeout(600); await endWelcome(pe);
     await pe.evaluate(o => window.__board21.applyImport(o, 'replace'), evil); await pe.waitForTimeout(1200);
     await openSettings(pe, ['bg']);
     ok(await pe.evaluate(() => !window.__pwned && !window.__board21.state.media.has('background') && !document.querySelector('#settings img:not(.about-gear):not(.about-goat)')), 'a malformed photo in a file is refused (Settings shows no picture but About’s own two)');
@@ -248,7 +248,7 @@ module.exports = T => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.goto(BASE); await page.waitForTimeout(600);
+    await page.goto(BASE); await page.waitForTimeout(600); await endWelcome(page);
     await openSettings(page, ['bg']);
     const desk = () => page.evaluate(() => { const d = document.getElementById('desk'), cs = getComputedStyle(d); return { color: cs.backgroundColor, img: cs.backgroundImage, cls: d.className }; });
     // What Background's row says, and which choice is marked (a check, not only a ring).
@@ -1014,7 +1014,7 @@ module.exports = T => {
     const ctx = await browser.newContext({ viewport: { width: 768, height: 1024 }, hasTouch: true });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.goto(BASE); await page.waitForTimeout(600);
+    await page.goto(BASE); await page.waitForTimeout(600); await endWelcome(page);
     await page.evaluate(() => window.__board21.setBoardScale(2)); await page.waitForTimeout(300);
     const ui = await page.evaluate(() => +getComputedStyle(document.documentElement).getPropertyValue('--ui'));
     ok(ui < 1.5 && ui > 1.3, `at 200% on a portrait tablet, menus and panels are drawn only as big as fits (${ui.toFixed(2)})`);
