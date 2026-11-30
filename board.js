@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.11.29-4';
-  const BOARD_BUILD = 'a466f8c0';
+  const BOARD_BUILD = 'acfd987f';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -4320,6 +4320,7 @@
         { label: 'Widgets still work', sub: 'Widgets can’t move, but can still be used.', value: 'widgets', choice: true },
         { label: 'Cancel', value: null }] });
       if (mode !== 'all' && mode !== 'widgets') return;
+      Welcome.lockedHere = true;   // (the welcome ends in this tab once the notice goes; other tabs only hide it meanwhile)
       updateSettings({ locked: mode });
       if (LockNotice.show(mode, side)) return;
       toast('Locked.');
@@ -4606,8 +4607,8 @@
       el.classList.add('out');
       setTimeout(() => el.remove(), 220);
       if (how === 'cancel' && Lock.on()) Lock.unlock();
-      if (how === 'cancel') dialogHeld = true;
-      Welcome.check();   // (the board locked, the welcome ends; Cancel unlocked it, and it shows again)   // (Enter held on Cancel: its repeats don't press ▦, where the keyboard goes)
+      if (how === 'cancel') dialogHeld = true;   // (Enter held on Cancel: its repeats don't press ▦, where the keyboard goes)
+      Welcome.check();   // (the board locked, the welcome ends; Cancel unlocked it, and it shows again)
       if (how === 'pad') { if (Lock.pads[side]) Lock.pads[side].focus({ preventScroll: true }); return; }
       if (!onIt && how !== 'cancel') return;
       const to = [...(Lock.on() ? [Lock.pads[this.side], Lock.pads.left, Lock.pads.right] : []), Picker.btns[this.side], Picker.btns.left, Picker.btns.right].find(b => b && !b.hidden);
@@ -8154,7 +8155,7 @@
   const SS_FOLD = '<svg class="pk-f" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
   const SS_FOLD_NEW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5.5M9.25 13.75h5.5"/></svg>';
   const SS_LEAD = 'Use one board on your laptop and smartboard. It’s stored in your Google Drive.';
-  const SS_COTEACH = 'Co-teaching? Share this folder with your co-teacher as an Editor.';
+  const SS_COTEACH = 'Co-teaching? Share this folder with your <span class="nobr">co-teacher</span> as an Editor.';   // (never split at its hyphen)
   const SS_SOON = 'Changes show up on your other devices in about a minute.';
   const SetupUI = {
     on: false, el: null, st: { step: 'start' }, first: null, from: 'settings', resolve: null, vals: [], back: null,
@@ -8171,7 +8172,7 @@
         if (b && !b.disabled) this.answer(this.vals[+b.dataset.ss]);
       });
       el.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.escape(); }
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) this.escape(); }   // (held: one step, as for Enter, dialogKey)
         else if (e.key === 'Enter' && e.target.id === 'ss-name') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) this.answer(true); }
       });
       document.body.appendChild(el);
@@ -8191,8 +8192,9 @@
     },
     close() {
       this.on = false;
+      dialogHeld = true;   // (the key that closed it may still be down: its repeats don't press what the keyboard goes back to)
       document.body.classList.remove('ss-open');
-      if (this.el) this.el.classList.remove('open', 'noart');
+      if (this.el) this.el.classList.remove('open', 'noart', 'tight');
       if (this.resolve) this.resolve(null);
       dialogBack(this.back); this.back = null;   // (Set up… in Settings, or the welcome's Sync your board)
     },
@@ -8219,17 +8221,18 @@
       const i = items.indexOf(document.activeElement);
       items[e.shiftKey ? (i > 0 ? i : items.length) - 1 : (i + 1) % items.length].focus();
     },
-    // One column where the screen is narrow at its scale; a tighter card where it is short (1366 × 768 at Size 200%). On
-    // a short last step, the picture goes if the step would scroll with it, counting the room the line about another
-    // device with this name needs (the longest name another device here has). Not as the teacher types: the picture
-    // never comes and goes under their fingers.
+    // One column where the screen is narrow at its scale; a tighter card where it is short (1366 × 768 at Size 200%). A
+    // last step that would scroll with its picture drops it (the first device's always does where it is short), and one
+    // that still would has tighter gaps, counting the room the line about another device with this name needs (the
+    // longest name another device here has). Not as the teacher types: the picture never comes and goes under their
+    // fingers.
     fit() {
       if (!this.el || !this.on) return;
-      const ui = Zoom.ui || 1, short = (innerHeight - 64) / ui < 460;
-      this.el.classList.toggle('one', innerWidth / ui < 700);
+      const ui = Zoom.ui || 1, one = innerWidth / ui < 700, short = (innerHeight - 64) / ui < 460;
+      this.el.classList.toggle('one', one);
       this.el.classList.toggle('short', short);
-      this.el.classList.remove('noart');
-      if (!short || this.st.step !== 'done') return;
+      this.el.classList.remove('noart', 'tight');
+      if (this.st.step !== 'done') return;
       const body = $('.ss-body', this.el), twin = $('#ss-twin', this.el), d = this.st.done || {};
       if (!body) return;
       const longest = (d.twins || []).reduce((a, n) => (String(n).length > a.length ? String(n) : a), '');
@@ -8240,7 +8243,9 @@
         probe.textContent = `Another device in this folder is called “${longest}” too.`;
         twin.after(probe);
       }
-      if (body.scrollHeight > body.clientHeight + 1) this.el.classList.add('noart');
+      const over = () => body.scrollHeight > body.clientHeight + 1;
+      if (over() && !one) this.el.classList.add('noart');   // (one column: the picture is small, above the words)
+      if (over()) this.el.classList.add('tight');
       if (probe) { probe.remove(); twin.style.display = ''; }
     },
     btn(label, value, cls = '', attrs = '') { this.vals.push(value); return `<button type="button" class="btn ${cls}" data-ss="${this.vals.length - 1}"${attrs}>${label}</button>`; },
@@ -8374,7 +8379,7 @@
         const tile = (v, ic, b, sm) => `<button type="button" class="ss-tile" data-ss="${this.vals.push(v) - 1}" aria-labelledby="ss-t-${v}" aria-describedby="ss-d-${v}"><span class="ic">${ic}</span><span class="tx"><b id="ss-t-${v}">${b}</b><small id="ss-d-${v}">${sm}</small></span>${svg('chevRight', 'chev')}</button>`;
         return `${h2('Set up Board Sync')}<p class="ss-p" id="ss-line">${SS_LEAD}</p>
         <div class="ss-lbl ask" id="ss-ask">Do you already have a 21Board folder?</div>
-        <div class="ss-tiles" role="group" aria-labelledby="ss-ask">${tile('have', SS_FOLD.replace(' class="pk-f"', ''), 'Already have a folder', 'From your other device or a co-teacher.')}${tile('new', SS_FOLD_NEW, 'Make a 21Board folder', 'For your first device.')}</div>`;
+        <div class="ss-tiles" role="group" aria-labelledby="ss-ask">${tile('have', SS_FOLD.replace(' class="pk-f"', ''), 'Already have a folder', 'From your other device or a <span class="nobr">co-teacher</span>.')}${tile('new', SS_FOLD_NEW, 'Make a 21Board folder', 'For your first device.')}</div>`;
       }
       if (s.step === 'pick' || s.step === 'picking') {
         return `${h2(this.first ? 'Make your folder' : 'Choose your folder')}${this.steps(this.first)}` +
@@ -11588,10 +11593,10 @@
   // A key that is held down repeats. Enter held a moment too long would answer the dialog it has just opened;
   // and now that the keyboard goes back to the button behind a dialog, the key that closed the dialog would
   // press that button again (Cancel, held, would open the question again and then say yes to it). So a
-  // repeating Enter answers no dialog, and no repeating key does anything after a dialog until it is let go.
-  // Returns true if the key press is to be ignored.
+  // repeating Enter answers no dialog and no step of Board Sync's set-up, and no repeating key does anything after a
+  // dialog or set-up until it is let go. Returns true if the key press is to be ignored.
   function dialogKey(e) {
-    const ignore = e.repeat && (dialogHeld || (!!dialogResolve && e.key === 'Enter'));
+    const ignore = e.repeat && (dialogHeld || ((!!dialogResolve || SetupUI.on) && e.key === 'Enter'));
     if (ignore) e.preventDefault(); else dialogHeld = false;
     return ignore;
   }
@@ -12361,6 +12366,7 @@
   // Lock, once its notice goes; Get started.
   const Welcome = {
     on: false, el: null, busy: false, ready: false, timer: 0,
+    lockedHere: false,   // the board was locked in this tab (Lock.ask): here the lock ends the welcome, once the notice goes
     linked() { return Known.has(Keys.link('folder')) || !!Link.dir; },
     blank() { return !Array.from(S.wins.values()).some(Boolean) && Pages.ids().length <= 1 && !BoardPhoto.media(); },
     should() { return !LAB && !Store.failed && S.settings.welcome === 'open' && !Lock.on() && !this.linked() && this.blank(); },
@@ -12460,22 +12466,25 @@
         if (t) t.focus({ preventScroll: true });
       });
     },
-    // Something was made, or the board was locked: the welcome goes. Tested once the change that called this has
-    // settled (Lock saves the lock before its notice shows), and never while it opens a board or set-up runs from it.
+    // Something was made, or the board was locked in this tab: the welcome goes. Tested once the change that called this
+    // has settled (Lock saves the lock before its notice shows), and never while it opens a board or set-up runs from it.
     check() {
       if (!this.on) return;
       clearTimeout(this.timer);
       this.timer = setTimeout(() => {
         if (!this.on || this.busy) return;
-        if (!this.blank() || (Lock.on() && !LockNotice.open)) this.done();
+        if (!this.blank() || (Lock.on() && !LockNotice.open && this.lockedHere)) this.done();
       }, 0);
     },
-    // Settings changed (here, in Settings, or in another tab): the language row follows, another tab's choice ends it,
-    // and Erase everything in another tab shows it.
+    // Settings changed (here, in Settings, or in another tab): the language row follows, another tab's choice ends it, a
+    // lock there hides it, and Erase everything there shows it.
     sync() {
       if (!this.ready) return;
+      if (!Lock.on()) this.lockedHere = false;
       if (!this.on) { if (this.should()) { this.show(); this.check(); } return; }
       if (S.settings.welcome !== 'open') { this.hide(); return; }
+      // (locked in another tab: hidden here, still open, until that tab's notice goes; Cancel there shows it again)
+      if (Lock.on() && !this.lockedHere) { this.hide(); return; }
       const on = $('.wl-opt.on', this.el);
       if (!on || on.dataset.lang !== this.lang()) $('.wl-opts', this.el).innerHTML = this.langs();
       this.check();
@@ -12490,6 +12499,7 @@
     },
     async act(what) {
       if (this.busy) return;
+      dialogHeld = true;   // (Enter held on a tile: its repeats don't press what comes next, ▦ or set-up's first tile)
       if (what === 'start') {   // (the Widget Picker on the right, or the left if only that ▦ shows; the keyboard on its ▦)
         const side = Picker.btns.right.hidden ? 'left' : 'right';
         this.done(); Picker.open(side);
@@ -12577,7 +12587,7 @@
       if (dialogKey(e)) return;
       if (e.key === 'Tab' && dialogResolve) dialogTab(e);
       // (Board Sync's set-up has Tab and Escape wherever the keyboard is; a dialog over it takes them first)
-      if (SetupUI.on && !dialogResolve) { if (e.key === 'Tab') SetupUI.tab(e); else if (e.key === 'Escape') SetupUI.escape(); return; }
+      if (SetupUI.on && !dialogResolve) { if (e.key === 'Tab') SetupUI.tab(e); else if (e.key === 'Escape' && !e.repeat) SetupUI.escape(); return; }
       if (e.key !== 'Escape') return;
       if (dialogResolve) dialogResolve(null);
       else if (Menu.win && Menu.sub) Menu.closeSub(true);   // (the Language flyout first, then the menu)

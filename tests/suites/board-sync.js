@@ -675,8 +675,9 @@ module.exports = T => {
       return Array.from(document.querySelectorAll(sel)).map(e => ({ name: e.getAttribute('aria-labelledby') ? txt(e.getAttribute('aria-labelledby')) : (e.getAttribute('aria-label') || e.innerText).replace(/\s+/g, ' ').trim(), desc: txt(e.getAttribute('aria-describedby')), off: !!e.disabled }));
     }, sel);
     const prog = p => p.locator('#sync-setup .ss-prog').getAttribute('aria-label');
-    // Whole: the card on the screen, clear of ▦, nothing scrolling or cut, the main button inside it. art: with its
-    // picture (true), without it (false), or either (undefined). '' when all is well, else what isn't.
+    // Whole: the card on the screen, clear of ▦, nothing scrolling or cut, no word of a sketch past its edge, every
+    // button and the field at least 44 px on screen, the main button inside the card. art: with its picture (true),
+    // without it (false), or either (undefined). '' when all is well, else what isn't.
     const whole = async (p, art) => { await still(p); return p.evaluate(art => {
       const el = document.querySelector('#sync-setup.open'), bad = [];
       if (!el) return 'set-up isn’t open';
@@ -686,6 +687,15 @@ module.exports = T => {
       const body = el.querySelector('.ss-body');
       if (body.scrollHeight > body.clientHeight + 1) bad.push(`it scrolls (${body.scrollHeight} > ${body.clientHeight})`);
       for (const b of el.querySelectorAll('.btn, .ss-tile, .name-quick button')) if (b.getClientRects().length && b.scrollWidth > b.clientWidth + 1) bad.push('cut: ' + b.innerText.replace(/\s+/g, ' ').trim());
+      for (const box of el.querySelectorAll('.ss-art .ss-pk, .ss-art .pk-box')) {
+        const q = r(box);
+        for (const t of box.querySelectorAll('*')) {
+          if (!t.getClientRects().length || !Array.from(t.childNodes).some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+          const s = r(t);
+          if (s.left < q.left - 0.5 || s.right > q.right + 0.5 || s.bottom > q.bottom + 0.5) bad.push('past the sketch’s edge: ' + t.textContent.trim());
+        }
+      }
+      for (const b of el.querySelectorAll('button, input')) { if (!b.getClientRects().length) continue; const q = r(b); if (Math.min(q.width, q.height) < 43.5) bad.push(`under 44 px: ${b.id || b.getAttribute('aria-label') || b.innerText.trim()} (${Math.round(q.width)} × ${Math.round(q.height)})`); }
       const m = el.querySelector('.ss-foot .btn.primary');
       if (m) { const q = r(m); if (q.left < card.left - 0.5 || q.right > card.right + 0.5 || q.top < card.top - 0.5 || q.bottom > card.bottom + 0.5) bad.push('the main button is outside the card'); }
       const pic = el.querySelector('.ss-art'), drawn = !!pic && pic.getClientRects().length > 0;
@@ -734,7 +744,9 @@ module.exports = T => {
     ok(await openWins(A.p) === n0, 'a video link dropped on set-up opens no window');
     await A.p.keyboard.press('Escape'); await A.p.waitForTimeout(300);
     ok(await step(A.p) === null && await keyOn(A.p) === 'link-setup', `Escape on the first step closes set-up, and the keyboard goes back to Set up… (${await keyOn(A.p)})`);
-    await A.p.click('#settings [data-act="link-setup"]'); await setupStep(A.p, 'start');
+    for (let i = 0; i < 4; i++) { await A.p.keyboard.down('Enter'); await A.p.waitForTimeout(150); }   // (held: the key repeats)
+    await A.p.keyboard.up('Enter'); await setupStep(A.p, 'start', 2000).catch(() => {});
+    ok(await step(A.p) === 'start' && !(await A.p.evaluate(() => window.__picks || [])).length, `Enter held on Set up… opens set-up at its first step, and goes no further (${await step(A.p)})`);
     let x200 = '';
     w = await at200(A.p, async () => { x200 = await xAt(A.p); await A.p.screenshot({ path: OUT + 'setup-start-200.png' }); return whole(A.p, true); });
     ok(!w, `whole at Size 200%, with its picture (${w})`);
@@ -755,7 +767,9 @@ module.exports = T => {
     await btn(A.p, 'Choose folder…').focus(); await A.p.keyboard.press('Tab');
     const first = await keyOn(A.p); await A.p.keyboard.press('Shift+Tab');
     ok(first === 'Cancel' && await keyOn(A.p) === 'Choose folder…', `Tab from the last control goes round to the first (×), and Shift+Tab back (${first}, ${await keyOn(A.p)})`);
-    await btn(A.p, 'Back').click(); await setupStep(A.p, 'start');
+    for (let i = 0; i < 4; i++) { await A.p.keyboard.down('Escape'); await A.p.waitForTimeout(150); }
+    await A.p.keyboard.up('Escape'); await A.p.waitForTimeout(200);
+    ok(await step(A.p) === 'start', `Escape held on the folder step goes back one step, no further (${await step(A.p)})`);
     await tile(A.p, 'Already have a folder').click(); await setupStep(A.p, 'pick');
     ok(await A.p.locator('#ss-title').innerText() === 'Choose your folder' && (await A.p.locator('#ss-steps li').nth(1).innerText()).trim() === 'Open your 21Board folder.' && (await setupSaid(A.p)).includes('A co-teacher’s folder? Add it to My Drive first.'),
       'Back, then Already have a folder: “Choose your folder”, step 2 “Open your 21Board folder.”, and the co-teacher line');
@@ -916,6 +930,29 @@ module.exports = T => {
       .map(([w, h, d]) => `${w} × ${h} at ${d}: ${window.__board21.link.guess(w, h, d)}`));
     const want = ['the smartboard', 'the smartboard', 'the smartboard', 'the smartboard', 'the laptop', 'the laptop', 'the laptop', 'the laptop', 'the laptop', 'the laptop', 'the laptop', 'the laptop'];
     ok(guesses.every((g, i) => g.endsWith(': ' + want[i])), `the first name: the smartboard only on a 16:9 screen 3,000 device pixels wide or more (${guesses.join('; ')})`);
+
+    // 12. The longest last steps at 1366 × 768. A join at Size 200%, then the name of the other device, 40 letters long,
+    // typed in the field. Then the longest words a last step says (a take that switched folders, with pages deleted
+    // there), at the usual Size and at Size 200%, with room for the line about that name.
+    const LONG = 'Mrs. Rodriguez-Hernandez room 214 laptop';
+    await nameDevice(B.p, LONG);
+    await eventually(async () => { await syncNow(B.p); return /Rodriguez/.test(await ownFile(B.p) || ''); }, 15000);
+    const J = await device('a laptop that joins');
+    await addNote(J.p, 'Reading list'); await deliver(B.p, J.p);
+    await J.p.evaluate(() => window.__board21.setBoardScale(2)); await J.p.waitForTimeout(100);
+    await openSettings(J.p); await J.p.click('#settings [data-act="link-setup"]'); await setupStep(J.p, 'start');
+    await tile(J.p, 'Already have a folder').click(); await btn(J.p, 'Choose folder…').click(); await setupStep(J.p, 'done');
+    const joined = (await setupSaid(J.p)).includes('This device’s page was added at the end.');
+    await J.p.locator('#ss-name').fill(LONG); await J.p.waitForTimeout(200);
+    w = await whole(J.p, false);
+    ok(joined && !w && await J.p.locator('#ss-twin').isVisible(), `a join at Size 200%, with the other device’s 40-letter name typed: no picture, the line about the name shows, and it’s whole (${w})`);
+    await J.p.locator('#ss-name').fill('the laptop'); await btn(J.p, 'Done').click(); await J.p.evaluate(() => window.__board21.setBoardScale(0.8)); await J.p.keyboard.press('Escape');
+    await J.p.evaluate(() => { const K = window.__board21.link; K.linked = { mode: 'take', from: 'Room 14 smartboard', pages: 12, switched: true, other: '21Board', goneThere: ['Fractions', 'Spelling words'], keptThere: 1 }; K.welcome({ readOnly: false }); });
+    await setupStep(J.p, 'done');
+    w = await whole(J.p) || await at200(J.p, () => whole(J.p, false));
+    ok(/were deleted there/.test(await setupSaid(J.p)) && !w, `the longest last step is whole, and at Size 200% without its picture (${w})`);
+    await btn(J.p, 'Done').click();
+    await J.c.close();
 
     // ---- Device C, a browser without Board Sync (Safari, Firefox, an iPad).
     const C = await device('no Board Sync', {}, [() => { window.showDirectoryPicker = undefined; }]);

@@ -14,14 +14,14 @@
 const VERSION = '2026.11.29-4';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'a466f8c0';
+const BUILD = 'acfd987f';
 const FILES = {
-  './': 'd7277979a64a5783',
-  'index.html': 'd7277979a64a5783',
-  'board.js': '065df027acd0d48e',
+  './': '4b9536c3a22a7dd2',
+  'index.html': '4b9536c3a22a7dd2',
+  'board.js': '4a66866c293eb92c',
   'sdk/board21.js': 'fcfa7a20f7b873dd',
   'sdk/board21-dev.js': '8a581bec97559eaf',
-  'sdk/dev/board-shell.js': '3bf6ae4763d546ec',
+  'sdk/dev/board-shell.js': '6fcd7a4d10d50224',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': 'f82a4a2f4cc0a6a9',
   'manifest.webmanifest': '31bc5d66238072ca',

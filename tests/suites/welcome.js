@@ -100,9 +100,11 @@ module.exports = T => {
     // 4. Two tabs, then Get started.
     const p2 = await D.c.newPage(); p2.on('pageerror', e => errors.push('tab 2: ' + e.message)); await p2.goto(BASE); await boardUp(p2, { welcome: true });
     const both = await isUp(p2);
-    await tile(p, 'Get started').click(); await p.waitForTimeout(400);
+    await tile(p, 'Get started').focus();
+    for (let i = 0; i < 4; i++) { await p.keyboard.down('Enter'); await p.waitForTimeout(150); }   // (held: the key repeats)
+    await p.keyboard.up('Enter'); await p.waitForTimeout(300);
     ok(both && await isGone(p) && await p.locator('#panel.open.right').count() === 1 && await keyOn(p) === 'right ▦' && await stored(p) === 'done',
-      `a second tab shows it too; Get started ends it, opens the Widget Picker on the right, with the keyboard on its ▦, and it is saved (${await keyOn(p)})`);
+      `a second tab shows it too; Enter held on Get started ends it, opens the Widget Picker on the right and leaves it open, with the keyboard on its ▦, and it is saved (${await keyOn(p)})`);
     ok(await eventually(() => isGone(p2), 3000) && await p2.locator('#panel.open').count() === 0, 'the other tab’s welcome goes too, with no Widget Picker there');
     await p.reload(); await boardUp(p, { welcome: true });
     ok(await isGone(p), 'and a reload doesn’t bring it back');
@@ -125,15 +127,19 @@ module.exports = T => {
     await p.setInputFiles('#photo-input', path.join(ROOT, 'icons', 'goat.png'));
     ok(await eventually(() => isGone(p), 6000), 'a background photo ends it');
     await erase(p);
+    const p3 = await D.c.newPage(); p3.on('pageerror', e => errors.push('tab 2: ' + e.message)); await p3.goto(BASE); await boardUp(p3, { welcome: true });   // (a second tab)
+    await p.bringToFront();
     await lockBoard(p, 'all', 'right', true);
-    const under = await seen(p);
+    const under = await seen(p), under2 = await eventually(async () => !(await seen(p3)).shown, 2000), kept = await stored(p);
     await p.locator('.lock-notice .ln-cancel').click(); await p.waitForTimeout(400);
-    ok(under.on && !under.shown && await isUp(p) && !await p.evaluate(() => window.__board21.lock.on()), 'Lock’s notice hides it, still open; Cancel on the notice unlocks, and it shows again');
+    ok(under.on && !under.shown && under2 && kept === 'open' && await isUp(p) && await eventually(() => isUp(p3), 3000) && await stored(p) === 'open' && !await p.evaluate(() => window.__board21.lock.on()),
+      `Lock’s notice hides it in both tabs, still open; Cancel on the notice unlocks, and it shows again in both (${kept}, ${await stored(p)})`);
     await lockBoard(p, 'all', 'right', true);
     const ms = await p.evaluate(() => window.__board21.lockNoticeMs);
     await p.waitForSelector('.lock-notice', { state: 'detached', timeout: ms + 1000 }).catch(() => {});
-    ok(await eventually(() => isGone(p), 1000) && await p.evaluate(() => window.__board21.lock.mode()) === 'all' && await stored(p) === 'done' && await keyOn(p) === 'a padlock',
-      `once the notice goes, the locked board ends it, and the keyboard stays on a padlock (${await keyOn(p)})`);
+    ok(await eventually(() => isGone(p), 1000) && await eventually(() => isGone(p3), 3000) && await p.evaluate(() => window.__board21.lock.mode()) === 'all' && await stored(p) === 'done' && await keyOn(p) === 'a padlock',
+      `once the notice goes, the locked board ends it in both tabs, and the keyboard stays on a padlock (${await keyOn(p)})`);
+    await p3.close();
     await unlockBoard(p);
     await erase(p);
     await fromPicker(p, 'dice');
@@ -284,8 +290,9 @@ module.exports = T => {
     await N.p.locator('#sync-setup .ss-tile', { hasText: 'Make a 21Board folder' }).click(); await N.p.locator('#sync-setup .btn', { hasText: 'Choose folder…' }).click();
     await setupStep(N.p, 'done');
     const ready = (await setupSaid(N.p)).includes('Your “Room 8” folder is ready.');
-    await N.p.locator('#sync-setup .btn', { hasText: 'Done' }).click(); await N.p.waitForTimeout(500);
-    ok(ready && await N.p.locator('#panel.open.right').count() === 1 && await isGone(N.p) && await stored(N.p) === 'synced', 'a new folder: “Your “Room 8” folder is ready.”, then Done opens the Widget Picker on the right');
+    for (let i = 0; i < 4; i++) { await N.p.keyboard.down('Enter'); await N.p.waitForTimeout(150); }   // (held in the name, which has the keyboard)
+    await N.p.keyboard.up('Enter'); await N.p.waitForTimeout(500);
+    ok(ready && await N.p.locator('#panel.open.right').count() === 1 && await isGone(N.p) && await stored(N.p) === 'synced', 'a new folder: “Your “Room 8” folder is ready.”, then Enter held in the name opens the Widget Picker on the right, and leaves it open');
     await N.c.close();
     // 5. A board Google Drive is still bringing: nothing opens.
     const W = await device();
