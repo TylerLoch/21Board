@@ -93,10 +93,11 @@ widget.
 | **Move a window** | Drag its title bar. In widgets without typing, such as Timer, Calendar, and Dice, drag anywhere inside. In widgets with typing, such as Notes, drag inside with two fingers. The Video Player's video takes every tap, so move or bring forward its window by the title bar. Windows snap next to each other and resist overlapping. Keep pushing to overlap anyway. Two people can drag two windows at once. |
 | **Resize** | Tap a window to select it, then drag the handles at its corners and the middle of each side. Edges snap to line up with nearby windows and to match their width or height. Some widgets keep a fixed shape. |
 | **Select a window** | Tap anywhere on it. It comes forward and gets an outline in the accent color, a stronger title bar tint, and resize handles. Tap the empty board to deselect. |
-| **Window menu** | Tap the widget's name ⌄ in the title bar for its own options, **Zoom to fill**, **Language** where the widget has it, **Reset…**, and **Close**. 21Sketch, 21Timer, and 21DocCam swap **Reset…** for **Refresh** and **Open in new tab**. Double-tap the title bar to fill the board or restore the window. A tap that slides a little still counts as a tap. On a keyboard, Enter on the window's name opens the menu, the arrow keys move, Enter chooses, and Escape closes. |
+| **Window menu** | Tap the widget's name ⌄ in the title bar for its own options, **Zoom to fill**, **Language** where the widget has it, **Pin…**, **Reset…**, and **Close**. 21Sketch, 21Timer, and 21DocCam have no **Pin…**, and swap **Reset…** for **Refresh** and **Open in new tab**. Double-tap the title bar to fill the board or restore the window. A tap that slides a little still counts as a tap. On a keyboard, Enter on the window's name opens the menu, the arrow keys move, Enter chooses, and Escape closes. |
+| **Pinned widgets** | Tap the name ⌄, then **Pin…**, and name it. Up to 18 pins show at the top of the Widget Picker. Tap one to open it on the page you're on, with everything in it. Every window of a pin shows the same, and closing one keeps what's inside. **Rename…** and **Unpin** are in its menu. **Edit** beside Pinned opens **Settings → Classroom → Pinned**, with both. Unpin keeps what's inside, in its window or under *Recently unpinned* for 30 days, with *Bring back*. |
 | **Languages** | Every widget but the district apps comes in English, Spanish, Russian, and Ukrainian. Tap the window's name ⌄, then **Language**, and pick one. Only that window changes. **Settings → Classroom → Default widget language** sets the language new windows start in. Title bars and menus stay English. A window that switches starts again and keeps what it saved. Nothing goes online to translate. |
-| **Close a window** | Its content is kept. Open the widget again to pick up where you left off. Several of one widget come back in order: 1, 2, 3. |
-| **Export** | *Full backup* saves everything, closed windows too. *Blank template* saves the layout and widget settings with no content, so it's safe to share with colleagues. With several pages, choose *All pages*, *This page*, or *This page as a blank template*. You get a `.21board` file. In Chrome and Edge on computers and Chromebooks, you choose where it goes, such as Google Drive. *Back up now* in Settings and the backup reminders always save every page. |
+| **Close a window** | Its content is kept. Open the widget again to pick up where you left off. Several of one widget come back in order: 1, 2, 3. A pinned window opens again from Pinned. |
+| **Export** | *Full backup* saves everything, closed windows too. *Blank template* saves the layout and widget settings with no content, so it's safe to share with colleagues. With several pages, choose *All pages*, *This page*, or *This page as a blank template*. You get a `.21board` file. In Chrome and Edge on computers and Chromebooks, you choose where it goes, such as Google Drive. *Back up now* in Settings and the backup reminders always save every page. *All pages* keeps every pin. A *Blank template* leaves pins and their names out. |
 | **Import** | Pick a `.21board` file, or drop it on the board. The suggested choice is *Open as a new page*. The others are *Replace this page* and *Add to this page*. For a file of several pages, choose *Add these pages* or *Replace all pages*, which has Undo. *Replace this page* keeps the page itself and takes the file's theme, accent color, and default widget language, and says so when they differ. With Board Sync, the new windows, content, theme, accent color, and default widget language reach your other devices too. Its Undo puts back the page, theme, accent color, and default widget language it replaced. The other choices leave the theme, accent color, and default widget language alone. A Board Sync device file opens as a backup of every page. |
 | **Paste** | Ctrl+V or ⌘V opens a copied picture in a new Picture window. A copied video link opens in a new Video Player. Dropping either on the board does the same. On a touch screen, open Picture, then tap *Paste*. An animation copied from a web page pastes as a still. Open or drop its file to keep it moving. |
 | **Different screens** | The board is 16:9 and scales like a picture to fit any screen, so your layout looks the same on a laptop and the smartboard. In Settings, *Fill* lets the board take any window's shape, and you can change the size of windows and menus. |
@@ -125,6 +126,8 @@ time Settings opens.
   folder*. When the board can't sync, it says what's wrong. Not in kiosk mode or the dev window. In Safari, Firefox,
   and on iPads, it says where it works. See [Board Sync](#board-sync).
 - **Classroom**
+  - **Pinned:** every pin, with Rename and Unpin. With Board Sync, on all your devices. *Recently unpinned* keeps a
+    pin unpinned here for 30 days, with *Bring back*, on this device only. Shown once you pin a window.
   - **Default widget language:** English, Spanish, Russian, or Ukrainian, for windows opened from now on. Open windows
     keep theirs. With Board Sync, on all your devices.
   - **Go back to an earlier version:** *Board history…* opens beside Settings, which stays open. Tap it again to
@@ -138,7 +141,8 @@ time Settings opens.
     allow it. IT can turn it off by policy. It needs Chrome 84 or later, or Safari 16.4 or later. As a Home Screen
     app, it needs Safari 18.4 or later. This device only. An old *School hours* setting reads as on.
 - **This page ▸ Windows:** how many windows this page has, open or closed. Open the group to see each one, with Open
-  and Delete. To rename the page, use ‹ Page › → *Rename this page…*.
+  and Delete. A pinned window shows its pin's name and Pinned, with no Delete. To rename the page, use ‹ Page › →
+  *Rename this page…*.
 - **Appearance**
   - **Theme:** Light, Dark, or Auto, the default, which follows the device's light or dark setting. With Board Sync,
     on all your devices.
@@ -277,7 +281,8 @@ add `?nodev` to the end of 21Board's address. No test widget starts, and you can
 
 See **[docs/DATA-FORMAT.md](docs/DATA-FORMAT.md)**. In short, one IndexedDB object store holds small JSON records:
 the settings, the board, and for every widget window an instance record with its position, size, and whether it's
-open, plus its content and its config. Each window of a widget has its own instance number and data. Other open
+open, plus its content and its config. Each window of a widget has its own instance number and data. Windows of a
+pin share the pin's. *Recently unpinned* stays on this device. It's never exported or synced. Other open
 copies of 21Board hear of every change and re-read only what changed.
 
 When a device runs low on space, the browser can clear a site's storage unless it has granted *persistent storage*.
@@ -326,6 +331,8 @@ permission ahead of time, so Chrome never asks. Where it's blocked (`DefaultWind
 ## Board Sync
 
 Build the board on your laptop and show it on the smartboard. Every page stays the same on every device, by itself.
+Pins and what's in them reach every device, with or without a window open. A switch to another folder's board brings
+every pin. The old folder keeps its own copy, and from then on the two are separate.
 Board Sync never talks to Google itself. ChromeOS already keeps **Google Drive › My Drive** the same on every
 Chromebook you sign in to, and 21Board keeps its files in a folder there that you choose.
 
@@ -469,7 +476,9 @@ copy written to the folder.
   device shows **Update 21Board** on the board, with an Update button once the update has downloaded. It merges
   nothing from that file until it updates. A folder holding only such a file doesn't get this device's board
   meanwhile, so two boards are never combined. A device on 2026.11.18-14 or earlier shows **Update 21Board** once a
-  device in the folder has 2026.11.18-15.
+  device in the folder has 2026.11.18-15. A device on 2026.11.29-4 or earlier shows **Update 21Board** once the board
+  in the folder has a pin. Until it updates, it takes nothing from the newer devices. Its own changes still reach
+  them. What it types in a window pinned elsewhere shows there as a copy beside it.
 
 **Unlink**, in Settings → Board Sync, writes this device's file once more to say it left, then stops. The board
 stays here, and linking the same folder again carries on. The other devices delete an unlinked device's file two
@@ -729,7 +738,8 @@ hour while nothing changes on that page here, and always before a merge deletes 
 deleted on any device stay 30 days under *Deleted pages*, with *Bring back* and the time they were deleted, by the
 clock of the device that deleted them. They're listed at once, while their Undo is still offered too. Identical
 content is never saved twice. A Picture window's picture is kept once, however many versions show it. *Save
-this version now* keeps a named version until you delete it.
+this version now* keeps a named version until you delete it. A version keeps a pinned window's content. Going back
+brings a pin back.
 
 **Columns.** Opened from Settings → Classroom → *Board history…*, Board history is a column beside Settings, on the
 side away from the screen edge. Settings stays open and usable. Tap a version to open it in a third column, and it

@@ -47,6 +47,10 @@ Keys (`<b>` = board id, one per page; `<n>` = instance number):
 | `media:<b>:background` | `media` | The board's **background photo** on this device (see below). Kept apart from `board:<b>` |
 | `media:<b>:background-look` | `media` | How that photo is shown on this device |
 | `devfile:<widgetId>` | `devfile` | A test widget uploaded as a file in Developer mode (below). This device only |
+| `pin:<widgetId>:<n>` | `pin` | One pin: its name, size, and language, on no page (below) |
+| `pdata:<widgetId>:<n>` | `pdata` | That pin's **content**, shown by every window of it |
+| `pconf:<widgetId>:<n>` | `pconf` | That pin's **config** |
+| `unpinned:<wid>:<at>` | `unpinned` | A pin in *Recently unpinned*, with its content. This device only, 30 days |
 
 Widget ids are limited to `a-z 0-9 -`, so keys can be split on `:`.
 
@@ -202,7 +206,7 @@ by itself.
 }
 ```
 
-### `link:folder`, `link:state`, `link:sync`, and `link:mine-<uid>` (this device only)
+### `link:folder`, `link:state`, `link:sync`, `link:mine-<uid>`, and `link:pinned` (this device only)
 
 Board Sync's link to a shared Google Drive folder, and its bookkeeping (see README, "Board Sync"). Never exported,
 never in Board history. `link:folder` holds the folder handle Chrome gives 21Board (stored as is, not as JSON).
@@ -285,6 +289,34 @@ over a language chosen elsewhere. Rule 2: a window's language never brings back 
 that release wrote, with no `language` in its cover, still covers the window. A device on 2026.11.27-1 reads past the
 part. A lost ledger with no file there also loses an English chosen here that no other device has yet. The folder's
 language applies.
+
+**Pins** (from 2026.11.29-5) go through the merge as one more page, with the reserved uid `pinned-widgets` and board
+id 0, whose windows are the pins. It is never a page anywhere: not in Pages, `settings.boards`, `deletedBoards`, page
+notes, or Board history's page lists, and never in a file's `pages`. Its ledger is `link:pinned`, never
+`link:mine-pinned-widgets`, since an older tab reads every `link:mine-*` it can't match to a page as a page deleted
+here. Every rule a window has, a pin has: a part changed on one side is taken; content changed on both keeps both
+(the later stays in the pin, the other becomes a **copy pin**, with the same name and a copy label, closed, at the
+original's size); other parts take the later change; an edit the deleting device hadn't seen brings a deleted pin
+back; a pin made again over its tombstone (Bring back) comes back on every device; deletions are collected after 30
+days; pictures go through `Photos/`.
+
+Two window parts come after `language`: **`pin`**, on a page's window (its pin's `wid`, or null), and **`name`**, on a
+pin. Both follow `language`'s rules: Rule 1 (a part that is null and never had a version gets none, so the parts
+fingerprint of a board without pins doesn't change) and Rule 2 (neither brings back a deleted window or page). A pin's
+back parts are `rect`, `open`, `data`, `conf`, `label`, and `name`: renaming a pin another device unpinned unseen
+brings it back, as pages do. Its language doesn't. A page window whose `pin` is set comes back only for content of
+its own (`data` or `conf` with a value): a move made elsewhere before the close was seen never brings a closed pinned
+window back, nor does Pin… taking its content away, but an older release's typing does. `keep`, `keepW`, and every
+tombstone from before stay the same.
+
+An older device's typing in a window pinned elsewhere reaches the new devices as that window's own records. Their
+merge moves it into a copy window beside the pinned one: a regular window with that device's copy label, its `wid`
+from that version, so every device makes the same one, once. The pinned window keeps showing its pin. The Timer,
+Dice, and Traffic Light make no copy, as for any clash: the pin's state is the later one.
+
+A **take** (a switch to another folder's board, or set-up picking a folder with a board) stamps the pins' page into
+the new ledger: every pin here joins that board, even one it unpinned, since the device's counters carry over. The
+old folder keeps its own copy. From then on the two are separate.
 
 **The theme, accent, text style, and default widget language** (`settings.theme`, `settings.accent` and
 `settings.accentColor`, `settings.letters`, `settings.widgetLanguage`) are five more parts, of the board as a whole,
@@ -388,8 +420,11 @@ the new name at its next write, then deletes the old one.
 **A device file** is an all-pages backup (see "The .21board file": Import opens it) with, for each page's `board` and
 each instance, `v`: the version of each part; instances also carry `wid` (and `copyOf` on a labeled copy, and `language`
 for a window in another language), boards `pos`; content clash versions not yet settled go in an instance's `pending`;
-and a top-level `sync` block. Pictures of 32,768 characters or more in windows' content are named in `Photos/`, not
-held. Smaller ones stay in the file. See "The .21board file". While a deleted page's Undo is offered, a part changed on
+and a top-level `sync` block. A pinned window carries `pin` and `v.pin`, and a top-level `pinned` block holds the pins,
+each written as a page's instance is, with `name` and its parts' versions, its content always, and the pins'
+page's own version (`v.exists`) and its tombstones (`gone`, never in `sync.gone`). A device whose ledger has no
+version of the pins' page writes no `pinned`, and no `pin` on any window. Pictures of 32,768 characters or more in
+windows' content are named in `Photos/`, not held. Smaller ones stay in the file. See "The .21board file". While a deleted page's Undo is offered, a part changed on
 it since the last round goes in the file with no version.
 
 ```js
@@ -405,10 +440,17 @@ it since the last round goes in the file with no version.
 A device file is merged only if:
 
 - it parses;
-- `sync.v` is 1 or 2. A newer one shows *Update 21Board*. From 2026.11.18-15 every device file is 2, since it may
+- `sync.v` is 1, 2, or 3. A newer one shows *Update 21Board*. From 2026.11.18-15 every device file is 2, since it may
   name pictures in `Photos/`. An earlier release merges only 1, so it shows *Update 21Board*, merges nothing from
   such a file, and never tidies `Photos/` meanwhile. 21Board still reads files from earlier releases, pictures and
-  all;
+  all. From 2026.11.29-5 a file is 3 once the board has had a pin in that folder, and stays 3 there. Otherwise it is
+  2, byte for byte the file 2026.11.29-4 writes. `pinned` and the `pin` and `name` parts are read only from a 3 file.
+  A device on 2026.11.29-4 or earlier shows **Update 21Board** once the board in the folder has a pin. Until it
+  updates, it takes nothing from the newer devices: not the pins, and not their pages or windows. Its own changes
+  still reach them, since they merge its 2 file as before. What it types in a window pinned elsewhere shows there as
+  a copy beside it. It removes nothing it can't read: no tidying of `Photos/`, no tombstone collected, no file
+  deleted. So nothing is lost, and it takes everything once it updates. A device file is no backup of pins for an
+  older release: it can't read a 3 file at all;
 - its parts have the expected shapes (a malformed page or window is skipped, never taken for a deletion);
 - its checksum matches (a file cut short, or mixing old and new bytes, can still parse);
 - its `seq` isn't older than the one merged from that device.
@@ -492,9 +534,15 @@ and let each device set its own photo. The board still works without it.
   createdAt: 1762713600000,
   wid: "timer@1762713600000",               // which window this is, on every device (Board Sync)
   copyOf: null,                             // or, on a copy kept from a clash: { wid, from, name, at } (below)
-  language: "es"                            // optional: "es" | "ru" | "uk". Absent means English
+  language: "es",                           // optional: "es" | "ru" | "uk". Absent means English
+  pin: "name-picker@1794460416170"          // optional: the pin this window shows (below)
 }
 ```
+
+`pin` is the `wid` of the pin the window shows. Its content, config, and language are the pin's, and this release never
+writes its own `data:`, `conf:`, or `language`. Pin… moves them into the pin. An older release may still write them:
+that is the window's own content, and Board Sync and Board history keep it apart (below). A window whose pin isn't
+here (an orphan) shows its own content, as a regular window.
 
 `language` is the window's language, chosen in its menu, or the default widget language when it opened. `"en"` is
 never written. Only a widget that lists the language uses it. Reset keeps it, and so do templates. With Board Sync it
@@ -549,6 +597,10 @@ widget's script. No record means nothing saved (`null` in the SDK).
 Save keys in data and config, never the words shown, so a window shows its words in any language. Two widgets keep
 words for older releases: First/Then saves `label` and `category` in English and draws from `id`, and Weather saves
 `advice` and `label` in English and draws from the tier and the date.
+
+The Name Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made
+it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
+until then, so no window gives away a pick before its show ends.
 
 The Task Timer saves an activity left with no name as its emoji alone. Its window then shows Activity in its own
 language.
@@ -659,6 +711,32 @@ and exports and Board history carry that (with `data` and `config` null), never 
 
 ---
 
+### `pin:…`, `pdata:…`, and `pconf:…`
+
+A pin is a named window kept on no page, shown at the top of the Widget Picker. `<n>` is its own number among pins of
+that widget. Every window that shows it (`inst.pin`, on any page) shows its content and config.
+
+```js
+// pin:name-picker:1
+{ widgetId: "name-picker", n: 1, wid: "name-picker@1794460416170", name: "Period 3",   // 1 to 40 characters
+  rect: { x: 0, y: 0, w: 460, h: 420 },     // its last size, at Size 100%; a new window of it opens at this size
+  open: false, z: 0, maximized: false, createdAt: 1794460416170,
+  copyOf: { … },                            // optional: a pin Board Sync kept from a clash (as on a window)
+  language: "es" }                          // optional
+```
+
+`pdata:` and `pconf:` hold what a window's `data:` and `conf:` would. No record means none. Pin… makes the three in one
+batch with the window's `inst` (now with `pin`) and deletes the window's own `data:` and `conf:`. Unpin from a window
+gives that window the pin's content and deletes the pin. Rename writes `name` and drops `copyOf`. Typing in a copy
+pin's window drops `copyOf` too. At most 18 pins can be made here. Board Sync, an import, or Bring back may bring more.
+
+### `unpinned:<wid>:<at>` (this device only)
+
+*Recently unpinned*: `{ wid, widgetId, name, rect, language?, copyOf?, createdAt, at, data?, conf? }`, the pin as it
+was, with its content. Settings › Pinned lists an entry for 30 days, while no pin here with its `wid` holds the same
+content, and *Bring back* makes the pin again. Older ones go when 21Board starts. Never synced and never exported. The
+one exception is the Board history version "Before erasing everything", which keeps the listed entries.
+
 ## Board history
 
 Earlier versions of each board, in their own IndexedDB database, `21Board-history` (version 1), never mixed
@@ -677,13 +755,26 @@ with the board's records and never exported. Three object stores:
         | "merge" | "undo" | "join" | "take",
   label, sig, uid, name, bytes, photo: "<key>" | null | "gone", pics: ["pic-…"],     // only with pictures
   thumb: { bg, pattern, shape, vw, vh, wins: [[ikey, x, y, w, h], …] },              // open windows, back to front
-  wins: { "<ikey>": [open, createdAt, dataHash, confHash, dataLength, excerpt, maximized] },
+  wins: { "<ikey>": [open, createdAt, dataHash, confHash, dataLength, excerpt, maximized, wid, [pinWid, pinName]] },   // the last for a pinned window
   beforeBig, keepUntil, manual, manualLabel, folder, tab,
   deletedAt }                                                                         // the page was deleted then (ms)
 ```
 
 `excerpt` is a few words about the window's content, such as a Timer's `5 minutes`. A widget that isn't built in
 shows its text.
+
+Two entries are the same window when both have a `wid` and they're equal. When either has none (a version from before
+2026.11.29-5), their keys and `createdAt` must both be equal. So a window whose number moved keeps its history, and a
+new window that took its old number never shows it. A pinned window's history is its pin's: every version in which a
+window showed that pin.
+
+**Pins in versions.** A version is a full export (see "The .21board file"): each pinned window holds its pin's content,
+and `pinned` names its pins. A version saved before an action also holds every pin the action changes, with its
+content: Reset, Close, Unpin, Delete this copy, Put back, Board Sync's Undo, going back, and Replace. Before such an
+action, a pinned window with content of its own (an older release's) is written as a regular window with it, and its
+pin goes in `pinned`. "Before erasing everything" holds every pin and each listed *Recently unpinned* entry, as an
+entry with `unpinned: <at>`. Going back writes each entry back, unless it is 30 days old by then or its pin is here
+with the same content.
 
 Versions before Board Sync merges (`reason: "merge"`, "Before changes from the laptop") may be of a page that isn't
 shown: `uid` and `name` are that page's. A risky merge (deleting or bringing back, emptying content, a clash, a photo
@@ -717,13 +808,19 @@ removed.
 
 - Opening a widget when **no closed instance exists** creates the lowest unused number
   (`timer:1`, then `timer:2`, …).
-- **Closing** a window only sets `open: false`. Its `data`/`conf` stay.
+- **Closing** a window only sets `open: false`. Its `data`/`conf` stay. Closing a pinned window removes it (`inst`,
+  `data`, and `conf`). Its pin keeps everything.
 - Opening the widget again reopens the **lowest-numbered closed instance**, restoring its position,
   size, and content. With `timer:1` and `timer:2` both closed: first open → `timer:1`,
   second → `timer:2`, third → new `timer:3`.
 - **Reset…** (window menu) deletes that instance's `data` and `conf` and restores the default size.
 - **Delete** (Settings → This page → Windows) removes the `inst`, `data`, and `conf` records.
 - Records for a widget that isn't installed are kept (and exported) but not shown.
+- **Pinned windows** take numbers from 1000: a tap on a pin opens a new window of it at the lowest free number from
+  1000. A regular tile skips a closed window whose pin is here, and its new number is the lowest free below 1000. When
+  21Board starts and its tab holds the Web Lock `21board-tab` alone, it moves pinned windows below 1000 up to 1000 and
+  up, and a window numbered 1000 or more that shows no pin down below it. Each moved window keeps its records, under
+  its new key, with a new `rev`. The start tells other tabs the old and new keys. Board Sync makes no version for it.
 - A widget marked `single` in the registry, as the district apps are, has one window. Opening it while it is
   open brings that window forward instead of creating a second instance. *Add to this page* leaves out the
   file's instances of it when the page has one, open or closed. *Replace this page* with a file that has more
@@ -751,7 +848,11 @@ Several tabs or windows of 21Board can be open on one device. All show the same 
    nothing and posts nothing); other tabs rebuild from IndexedDB. With `replaced: true` (the board was
    replaced: Import ▸ Replace, going back) or `erased: true`, they first drop any change of their
    own that wasn't saved yet, so it can't land on the new board.
-   Reset posts `{ op: "reset", board, ikey }`; other tabs reload that window.
+   Reset posts `{ op: "reset", board, ikey }`; other tabs reload that window. Reset of a pinned window posts
+   `{ op: "reset", pin }`, and other tabs restart every window of that pin.
+7. Windows of one pin: a save from one is posted to the others in the tab as `data`/`config` with `reason: "window"`.
+   Every tab holds the Web Lock `21board-tab` in shared mode. A start moves window numbers only when it can take
+   that lock alone (see Instances).
 
 When two copies edit the *same* record at the *same* moment, the later write wins, and both copies
 then show it. A tab that takes over another tab's newer record drops its own change to that record
@@ -885,11 +986,42 @@ once, too. The rule holds for every widget. Anything else stays in the file, a s
 ```
 
 `b21photo` is the picture's file in `Photos/`, the object's only key. A device file or history copy that names one
-is `formatVersion: 2`. One that names none stays 1, as every export is. Every device file's `sync.v` is 2. In a
+is `formatVersion: 2`. One that names none stays 1, as every export is. Every device file's `sync.v` is 2 or 3. In a
 device file, a name counts only as a plain fingerprint with `vh.data` beside it. Otherwise the window is skipped.
 Opened with Import, or with *Go back* in Board history, each picture comes from this device if it has it, or from
 `Photos/`. One that can't be read in time leaves its field empty (`null`), and 21Board says so. An earlier release
 refuses such a file ("made by a newer version of 21Board"). An export always holds its pictures.
+
+**Pins.** A full export writes each pinned window with its pin's content, config, and language, so an older 21Board
+opens it with everything in it, and with `"pin": "<wid>"`. A top-level `pinned` lists pins:
+
+```js
+"pinned": { "instances": [ { "widgetId": "name-picker", "instance": 1, "wid": "name-picker@1794460416170", "name": "Period 3",
+                             "rect": { "x": 0, "y": 0, "w": 460, "h": 420 }, "createdAt": 1794460416170,
+                             "language": "es", "copyOf": { … },      // when set
+                             "config": { … }, "data": { … } } ] }    // when no window in the file shows it
+```
+
+- A backup of the whole board (*All pages*, and a full backup of a board with one page) lists every pin. A page export
+  of a board with several pages, and a Board history version, list the pins its windows show, plus those an action
+  changes (see Board history).
+- An entry carries `config` and `data` when no window in the file shows that pin, when an action named it in a Board
+  history version, and always in a device file. Otherwise its windows carry it.
+- Reading: an entry's `data`/`config`, when present, is the pin's content and wins over any window's. Without them, it
+  is the first window's in the file that shows the pin. A window whose `pin` the file's `pinned` doesn't name comes in
+  as a regular window, with its content as its own. A page whose `board.uid` is `pinned-widgets` gets a new one.
+- A template has no `pinned` and no `pin`: each pinned window is a regular window with the pin's config and language.
+- Entries with `unpinned` (only "Before erasing everything" has them) are read only when going back to that version.
+  Import drops them. *Recently unpinned* is never in a file otherwise.
+- Importing, the pins and the page go in one transaction, and a pinned window gets no `data:` or `conf:` of its own:
+
+| | A pinned window whose pin is here | Whose pin isn't here, named in `pinned` | Pins in `pinned` no window shows |
+| --- | --- | --- | --- |
+| *Replace this page*, *Replace all pages*, going back | pinned; the pin takes the file's content | the pin is added; pinned | taken if here, added if not |
+| *Open as a new page*, *Add to this page*, *Add these pages*, *Duplicate this page*, Board history › *Bring back* | pinned; the pin keeps its content | the pin is added; pinned | added if not here |
+
+  *Add to this page* gives a pinned window the lowest free number from 1000. The import's Undo removes the pins it
+  added and writes back those it took over. Older 21Boards skip `pinned` and `pin`.
 
 Optional, ignored by older readers: `instances[].createdAt` (which window is which, kept by Board history),
 `history: {at, kind, label, by, from}` (a Board history copy), `media.ref` (a photo kept in Board history), and

@@ -535,7 +535,7 @@ module.exports = T => {
       const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
       await renamePage(B.p, 'My lesson'); await addNote(B.p, 'Mine');
       const fut = '21Board (laptop) [fut1].21board';
-      await putText(B.p, fut, JSON.stringify({ format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Future', uid: 'aaaaaaaa-0000-4000-8000-000000000000' }, instances: [], sync: { v: 3, dev: 'futurexxxxxx', name: 'the laptop', seq: 1, at: Date.now(), sum: '' } }));
+      await putText(B.p, fut, JSON.stringify({ format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Future', uid: 'aaaaaaaa-0000-4000-8000-000000000000' }, instances: [], sync: { v: (await B.p.evaluate(() => window.__board21.SYNC_V || 2)) + 1, dev: 'futurexxxxxx', name: 'the laptop', seq: 1, at: Date.now(), sum: '' } }));
       await linkFolder(B.p);
       await B.p.waitForTimeout(1500); await syncNow(B.p);
       const files = await readFolder(B.p), st = await B.p.evaluate(() => ({ mode: window.__board21.link.sync.mode, status: window.__board21.link.status() }));
@@ -786,7 +786,7 @@ module.exports = T => {
       `Bring back tapped just as the Undo ends brings the page back too (${act1}; ${(await heard(B.p)).join(' | ')})`);
 
     // UX-9: another device on a newer 21Board: Settings says to update; its Update button only once the update is here.
-    await putText(B.p, '21Board (laptop) [fut1].21board', JSON.stringify({ format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Future', uid: 'aaaaaaaa-0000-4000-8000-000000000000' }, instances: [], sync: { v: 3, dev: 'futurexxxxxx', name: 'the Chromebook', seq: 1, at: Date.now(), sum: '' } }));
+    await putText(B.p, '21Board (laptop) [fut1].21board', JSON.stringify({ format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Future', uid: 'aaaaaaaa-0000-4000-8000-000000000000' }, instances: [], sync: { v: (await B.p.evaluate(() => window.__board21.SYNC_V || 2)) + 1, dev: 'futurexxxxxx', name: 'the Chromebook', seq: 1, at: Date.now(), sum: '' } }));
     await syncNow(B.p);
     await openSettings(B.p);
     const warn = B.p.locator('#settings .save-warn');

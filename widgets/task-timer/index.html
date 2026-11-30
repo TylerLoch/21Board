@@ -1088,7 +1088,7 @@
     // rings as soon as 21Board is tapped.
     // Several copies of 21Board can be open, and only one should ring: the copy with the alarm set holds a lock
     // (shared by the copies) until its alarm is called off, and another copy rings at the end only if nobody holds it.
-    const LOCK = () => '21Board task timer alarm ' + (Board21.context ? Board21.context.instance : '');
+    const LOCK = () => '21Board task timer alarm ' + (Board21.context ? (Board21.context.pin || Board21.context.instance) : '');
     let audio = null;    // the sound, from the tap on Start until the alarm is stopped
     let alarm = null;    // the alarm that is set (see addAlarm)
     let unlock = null;   // lets go of the lock

@@ -112,9 +112,10 @@ The **context**:
   widgetId: 'timer',            // your registry id
   widgetName: 'Timer',
   widgetVersion: '1.0.0',
-  instance: 2,               // this window's instance number (1, 2, 3...)
-  data: { ... } | null,      // saved content for this instance
-  config: { ... } | null,    // saved config for this instance
+  instance: 2,               // this window's instance number (1, 2, 3…; 1000 and up for a pinned window). It can change when 21Board starts. Key nothing lasting on it.
+  pin: 'timer@1794460416170' | null,   // the pin's wid while this window shows a pin, else null
+  data: { ... } | null,      // saved content for this instance, or its pin's
+  config: { ... } | null,    // saved config for this instance, or its pin's
   theme: 'light' | 'dark',
   palette: { bg, text, accent, ... },   // same values as the --b21-* CSS variables
   window: { width, height, x, y, maximized, focused, zoom, corners },  // content size in CSS px; focused = selected; zoom, corners below
@@ -237,7 +238,7 @@ and links are stripped. Up to 24 items. A row of swatches or choices counts as o
 
 | Event | Handler arguments | When |
 | --- | --- | --- |
-| `data` | `(data, { reason })` | This instance's content changed outside this page: another 21Board tab, an import, or a reset. |
+| `data` | `(data, { reason })` | This instance's content changed outside this page: another 21Board tab, an import, or a reset. `reason` is `'window'` when another window of the same pin saved it, or showed the change first. |
 | `config` | `(config, { reason })` | Same, for config. |
 | `theme` | `(theme, palette)` | The theme or accent color changed. The CSS variables are already updated. |
 | `resize` | `(info)` | The window's content size, maximized or focused state, `zoom`, or `corners` changed. Also fires again once the board's font has loaded, so text can be fitted again. Native `resize` events fire too when the size changes. On the 16:9 board, `zoom` changes at almost every step while the browser window is resized, so keep this handler light, or wait about 150 ms for it to stop. |
@@ -303,7 +304,11 @@ content, never config.** The Name Picker keeps its names in content for this rea
   number (`context.instance`: 1, 2, 3…) and its own saved content and config. You don't need to
   do anything for this.
 - Closing a window **keeps** its data. Opening the widget again reopens the lowest-numbered closed
-  instance with its data. When all are open, it gets a new number.
+  instance with its data. When all are open, it gets a new number. A pinned window's content and config belong to
+  its pin. Closing one removes the window, and the pin keeps them.
+- A pinned widget's windows share content and config. Re-render from `data` as always. One window hears a change
+  from another tab or device as `remote`, the others as `window`. For a sound that must play once, name a Web Lock by
+  `context.pin || context.instance`, as the Timer does.
 - Several 21Board tabs or windows can be open at once, such as the smartboard and the teacher's
   laptop. They all show the same board. When one copy saves, the others get a `data` or `config`
   event with the new value. **Handle `data` by re-rendering from the value you're given.**

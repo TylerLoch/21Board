@@ -193,7 +193,7 @@
   // Several copies of 21Board can be open, and only one should ring: the copy with the alarm set holds a lock
   // (shared by the copies) until its timer is started again or reset, and another copy rings at the end only
   // if nobody holds it.
-  const LOCK = () => '21Board timer alarm ' + (Board21.context ? Board21.context.instance : '');
+  const LOCK = () => '21Board timer alarm ' + (Board21.context ? (Board21.context.pin || Board21.context.instance) : '');
   let audio = null;    // the sound, from the tap on Start until the alarm has rung
   let alarm = null;    // the alarm that is set: { name, at, end, out } (times on the sound's clock)
   let unlock = null;   // lets go of the lock

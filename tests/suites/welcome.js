@@ -158,6 +158,12 @@ module.exports = T => {
     await tx(F.p, 'v.welcome = "open"'); await F.p.reload(); await boardUp(F.p, { welcome: true }); await F.p.waitForTimeout(300);
     ok(done1 && await isGone(F.p) && await stored(F.p) === 'done', 'a board with a window, saved as open, starts without it, and saves it as done');
     await F.c.close();
+    // A board whose only change is a pin (no window) isn't blank: no welcome after a reload.
+    const P = await fresh(browser, errors);
+    await P.p.evaluate(() => window.__board21.pins.make([{ widgetId: 'notes', name: 'Homework' }]));
+    await tx(P.p, 'v.welcome = "open"'); await P.p.reload(); await boardUp(P.p, { welcome: true }); await P.p.waitForTimeout(300);
+    ok(await isGone(P.p), 'a board whose only change is a pin, with no window, shows no welcome after a reload');
+    await P.c.close();
 
     // 11. 1920 × 1080, dark, at Size 200%.
     const G = await fresh(browser, errors, { viewport: { width: 1920, height: 1080 }, colorScheme: 'dark' });

@@ -11,17 +11,17 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.11.29-4';
+const VERSION = '2026.11.29-5';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'acfd987f';
+const BUILD = '64f01ce3';
 const FILES = {
-  './': '4b9536c3a22a7dd2',
-  'index.html': '4b9536c3a22a7dd2',
-  'board.js': '4a66866c293eb92c',
-  'sdk/board21.js': 'fcfa7a20f7b873dd',
+  './': '6bbf47b1482c058a',
+  'index.html': '6bbf47b1482c058a',
+  'board.js': '65e50a5b287ae571',
+  'sdk/board21.js': '985d5ca78b43390e',
   'sdk/board21-dev.js': '8a581bec97559eaf',
-  'sdk/dev/board-shell.js': '6fcd7a4d10d50224',
+  'sdk/dev/board-shell.js': '1a8a140ecb65264f',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': 'f82a4a2f4cc0a6a9',
   'manifest.webmanifest': '31bc5d66238072ca',
@@ -33,11 +33,11 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'widgets/timer/index.html': 'db935fd1273a8f29',
+  'widgets/timer/index.html': 'a65d358174d78d83',
   'widgets/timer/words.js': '16517f04ba8ae70f',
   'widgets/stopwatch/index.html': '3823eb5731f0613c',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': '7846b1d72f33ce19',
+  'widgets/task-timer/index.html': 'e2e2f1ebaa94965b',
   'widgets/task-timer/words.js': '5e49993fabff57c4',
   'widgets/calendar/index.html': '63282c5c81c6ac93',
   'widgets/calendar/words.js': 'e108539c8e753e9f',
@@ -49,7 +49,7 @@ const FILES = {
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
-  'widgets/name-picker/index.html': '5cc28e41085041e8',
+  'widgets/name-picker/index.html': '84d79e16ead30339',
   'widgets/name-picker/style-bigname.js': '6930076736447e0b',
   'widgets/name-picker/style-wheel.js': '0ec5c04897b187bf',
   'widgets/name-picker/style-spotlight.js': '00e098d90792c5e7',

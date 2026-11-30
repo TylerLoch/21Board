@@ -3947,5 +3947,52 @@ module.exports = T => {
     else ok(true, 'no page errors or console errors, in any of it (and none from sound that can’t start)');
     await actx.close();
   }],
+  ['Name Picker: two windows of one pin (the second shows a pick only after the first reveals it, one show and one sound, another tab saves nothing, and Reduce motion)', async (browser) => {
+    const errors = [];
+    // (every frame counts the sounds it starts: AudioContexts, as the Versus suite does)
+    const SOUNDS = () => { if (!window.AudioContext) return; window.__audio = 0; const A = window.AudioContext; window.AudioContext = class extends A { constructor(o) { super(o); window.__audio++; } }; };
+    const run = async reduce => {
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: reduce ? 'reduce' : 'no-preference' });
+      await ctx.addInitScript(SOUNDS);
+      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+      await page.goto(BASE); await boardUp(page); await freeBoard(page); await page.evaluate(() => window.__board21.setBoardScale(0.8));
+      const wid = (await page.evaluate(() => window.__board21.pins.make([{ widgetId: 'name-picker', name: 'Period 3', data: { names: ['Ava', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay'] }, config: { style: 'wheel', sound: true } }])))[0];
+      const L = await page.evaluate(w => window.__board21.pins.open(w, { side: 'left' }), wid); await page.waitForTimeout(800);
+      const R = await page.evaluate(w => window.__board21.pins.open(w, { side: 'right' }), wid); await page.waitForTimeout(800);
+      await page.evaluate(([L, R]) => { window.__board21.setRect(L, { x: 20, y: 40, w: 560, h: 460 }); window.__board21.setRect(R, { x: 620, y: 40, w: 560, h: 460 }); }, [L, R]);
+      const p2 = await ctx.newPage(); p2.on('pageerror', e => errors.push('[p2] ' + e.message)); await p2.goto(BASE); await boardUp(p2);
+      await page.waitForTimeout(1500);
+      const np = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
+      const status = (p, ik) => np(p, ik).locator('#status').textContent();
+      const showingIn = (p, ik) => np(p, ik).locator('body').evaluate(b => b.classList.contains('showing'));
+      const audio = (p, ik) => np(p, ik).locator('html').evaluate(() => window.__audio || 0);
+      const shown = (p, ik) => np(p, ik).locator('html').evaluate(() => Array.from(document.querySelectorAll('#stage .pick, #stage [class*="name"]')).map(e => e.textContent.trim()).filter(Boolean).join(','));
+      const before = { status: await status(page, R), shown: await shown(page, R) };
+      const a0 = [await audio(page, L), await audio(page, R), await audio(p2, L), await audio(p2, R)];
+      const recs = [];
+      const poll = setInterval(async () => { try { recs.push(await page.evaluate(async w => { const W = window.__board21, x = W.pins.byWid(w), r = (await W.store.getMany(['pdata:' + x.ik]))[0]; return r ? { by: r.by, shown: r.value.shown || null, pickId: r.value.pickId || null } : null; }, wid)); } catch (e) {} }, 100);
+      const tab = await page.evaluate(() => window.__board21.tabId || null);
+      await np(page, L).locator('#go').click();
+      await page.waitForTimeout(reduce ? 600 : 700);
+      const mid = { showL: await showingIn(page, L), showR: await showingIn(page, R), status: await status(page, R), shown: await shown(page, R), showP2: [await showingIn(p2, L), await showingIn(p2, R)] };
+      await page.waitForTimeout(reduce ? 1500 : 12000);
+      clearInterval(poll);
+      const after = { L: await shown(page, L), R: await shown(page, R) };
+      const a1 = [await audio(page, L), await audio(page, R), await audio(p2, L), await audio(p2, R)].map((v, i) => v - a0[i]);
+      const last = recs.filter(Boolean).pop(), bys = new Set(recs.filter(Boolean).map(r => r.by));
+      if (!reduce) {
+        ok(mid.showL && !mid.showR && mid.status === before.status, `while the left window's show runs, the right one still shows the last name and count (${JSON.stringify([mid, before])})`);
+        ok(after.L === after.R && !!after.L, `after the left one's reveal, the right one shows the same names (${after.L} / ${after.R})`);
+        ok(mid.showP2.filter(Boolean).length === 1, `one show in each tab: one window shows it in the other tab (${mid.showP2})`);
+        // (the other tab has had no tap, so the browser may let it play none: never two)
+        ok(a1[0] + a1[1] === 1 && a1[2] + a1[3] <= 1, `one window's sound in this tab, and never two in the other (${a1})`);
+        ok(bys.size === 1 && last && last.shown === last.pickId, `the other tab saves nothing: the pin's content is written by this tab only, and its last value's shown is the pick's id (${Array.from(bys)}; ${JSON.stringify(last)})`);
+      } else ok(after.R === after.L && !!after.R && !mid.showR, `with Reduce motion, the right one shows it at once (${JSON.stringify([mid, after])})`);
+      await ctx.close();
+    };
+    await run(false);
+    await run(true);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
   ];
 };
