@@ -1202,7 +1202,8 @@ module.exports = T => {
     // padlocks lit, the lines (one to each lit padlock, from 12 × UI px outside the card's side at 30% of its height to
     // 14 × UI px under the padlock's middle, or from 12 × UI px above the card where its side is past the padlock's
     // middle, and never behind the card), whether it's whole (on screen, no words cut off, over neither padlock nor
-    // either ▦), and Cancel's size as drawn. The dots and the bar are read twice, wait ms apart.
+    // either ▦), Cancel's size as drawn, and the first line's pen (its width, the gap between its dots, and its
+    // arrowhead's width). The dots and the bar are read twice, wait ms apart.
     const look = (wait = 0) => B(async wait => {
       const card = document.querySelector('.lock-notice:not(.out) .ln-card');
       if (!card) return null;
@@ -1238,8 +1239,9 @@ module.exports = T => {
       const scale = () => new DOMMatrix(getComputedStyle(bar).transform).a;
       const d0 = dots(), b0 = scale();
       if (wait) await new Promise(res => setTimeout(res, wait));
-      const cancel = card.querySelector('.ln-cancel');
-      return { role: card.getAttribute('role'), name: read(card.getAttribute('aria-labelledby')), desc: read(card.getAttribute('aria-describedby')),
+      const cancel = card.querySelector('.ln-cancel'), head = document.querySelector('svg.ln-lines .ln-head');
+      const pen = paths[0] && head ? [parseFloat(paths[0].style.strokeWidth), parseFloat((paths[0].style.strokeDasharray.match(/[\d.]+/g) || [])[1]), head.getBBox().width] : null;
+      return { pen, role: card.getAttribute('role'), name: read(card.getAttribute('aria-labelledby')), desc: read(card.getAttribute('aria-describedby')),
         buttons: Array.from(card.querySelectorAll('button')).map(b => b.textContent.trim()), onCard: document.activeElement === card,
         said: Array.from(document.querySelectorAll('#toasts .toast:not(.out) span')).map(s => s.textContent),
         lit: pads.map(b => ({ side: side(b), lit: getComputedStyle(b).backgroundColor === accent, pulse: pulsing.includes(b) })), lines, whole,
@@ -1261,6 +1263,7 @@ module.exports = T => {
       await ctx.close(); return;
     }
     let n = await look(400);
+    const n80 = n;
     ok(n && n.role === 'alertdialog' && n.name === 'Board locked' && n.desc === 'Nothing on the board responds. To unlock, hold the padlock in a top corner for 2 seconds.' && n.buttons.join() === 'Cancel' && n.onCard && !n.said.includes('Locked.'),
       `Lock everything: “Board locked”, “Nothing on the board responds. To unlock, hold 🔒 in a top corner for 2 seconds.”, and Cancel, with the keyboard on it, and no “Locked.” (${JSON.stringify(n && [n.role, n.name, n.desc, n.buttons, n.onCard, n.said])})`);
     ok(n && n.lit.length === 2 && n.lit.every(x => x.lit && x.pulse), `both padlocks lit in the accent color, and pulsing (${JSON.stringify(n && n.lit)})`);
@@ -1327,6 +1330,23 @@ module.exports = T => {
     st = await closed(MS + 1000);
     ok(st.closedAt > 0 && st.closedAt - tapAt < MS + 600 && await locked(), `then a tap on the board: it closes ${st.closedAt ? Math.round(st.closedAt - tapAt) + ' ms' : 'never'} later (under ${MS + 600}), still locked`);
     await unlockBoard(page);
+    // ---- In the browser's full screen, the same until it's left: the browser takes Escape for that, and the countdown
+    // starts. (A stand-in for full screen: fullscreenElement faked, and a fullscreenchange.)
+    const fullScreen = on => B(on => {
+      if (on) Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => document.documentElement });
+      else delete document.fullscreenElement;
+      document.dispatchEvent(new Event('fullscreenchange', { bubbles: true }));
+    }, on);
+    await fullScreen(true); await clearStamps(); await keyLock('all');
+    st = await stamps();
+    await page.waitForTimeout(Math.max(0, st.choseAt + MS + 600 - st.now));
+    const waited = st.choseAt > 0 && await up() && await focusOn('.ln-card');
+    await fullScreen(false);
+    const leftAt = (await stamps()).now;
+    st = await closed(MS + 1000);
+    ok(waited && st.closedAt > 0 && Math.abs(st.closedAt - leftAt - MS) <= 300 && await locked(),
+      `in full screen, chosen with the keyboard: ${MS + 600} ms later still up (${waited}); full screen left, it closes ${st.closedAt ? Math.round(st.closedAt - leftAt) + ' ms' : 'never'} later (${MS} ± 300), still locked`);
+    await unlockBoard(page);
     // ---- A slow press on the choice is a press too: the countdown doesn't wait.
     await clearStamps();
     await page.click('.picker-btn.left'); await page.click('#panel.open [data-ctl="lock"]');
@@ -1360,7 +1380,7 @@ module.exports = T => {
     await lockBoard(page, 'all', 'left', true);
     n = await look();
     await B(() => window.__board21.setBoardScale(0.75)); await page.waitForTimeout(150);
-    const n75 = await look();
+    const n75 = await look(), n50 = n;
     ok(n && n.desc.includes('hold the padlock in the top left corner') && n.lit.length === 1 && n.lit[0].side === 'left' && n.lit[0].lit && !n.lines.length && n.minis.join() === 'left',
       `▦ on the left only: “… in the top left corner …”, one padlock lit, one line, to it, and one padlock in the card’s picture (${JSON.stringify(n && [n.desc, n.lit, n.lines, n.minis])})`);
     ok(n && n75 && !n.whole.length && Math.abs(n.font - n75.font) <= 0.5, `Size 50%: whole, and drawn as at Size 75% (Cancel ${n && n.font.toFixed(1)} px, at 75% ${n75 && n75.font.toFixed(1)} px${n && n.whole.length ? '; ' + n.whole.join('; ') : ''})`);
@@ -1379,6 +1399,11 @@ module.exports = T => {
     await clearStamps(); await keyLock('widgets');
     n = await look();
     ok(n && !n.whole.length && !n.lines.length, `1920 × 1080, Size 200%, dark: whole, with a line to each padlock (${JSON.stringify(n && [n.whole, n.lines, n.ui])})`);
+    // ---- The lines' pen: at Size 50% as at Size 75%, like the card. At the default Size and 200%, 4, 11, and 22 × UI.
+    const pen = m => (m && m.pen ? m.pen.map(v => +v.toFixed(2)).join(', ') : 'none');
+    const near = (a, b) => !!a && !!b && a.length === 3 && a.every((v, i) => Math.abs(v - b[i]) <= 0.2), byUi = m => m && [4, 11, 22].map(k => k * m.ui);
+    ok(near(n50 && n50.pen, n75 && n75.pen) && near(n80 && n80.pen, byUi(n80)) && near(n && n.pen, byUi(n)),
+      `the lines’ width, dots, and arrowhead: at Size 50% as at 75% (${pen(n50)}; ${pen(n75)}); at the default Size and 200%, 4, 11, and 22 × UI (${pen(n80)} at UI ${n80 && n80.ui}; ${pen(n)} at UI ${n && n.ui})`);
     await page.screenshot({ path: OUT + 'lock-notice-1920-200-dark.png' });
     await page.setViewportSize({ width: 1366, height: 768 }); await page.waitForTimeout(100);
     n = await look();
