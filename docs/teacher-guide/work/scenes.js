@@ -606,10 +606,32 @@ SCENES.lock = async () => {
   await ctx.close();
 };
 
-// ---- empty.jpg: a new board, the first thing a teacher sees
-SCENES.empty = async () => {
+// ---- welcome.jpg: a new board, the first thing a teacher sees (the welcome, close enough to read)
+SCENES.welcome = async () => {
+  const { ctx, p } = await newBoard({ welcome: true });
+  if (!await p.evaluate(() => window.__board21.welcome.on)) throw new Error('the welcome isn’t up');
+  await p.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); });
+  log('  tiles', JSON.stringify(await p.locator('#welcome .wl-btn b').allInnerTexts()));
+  await p.locator('#welcome .wc').evaluate(e => Promise.all(e.getAnimations().map(a => a.finished)));   // (it comes in, growing)
+  await wait(p, 300);
+  await shot(p, 'welcome.jpg', padded(await p.locator('#welcome .wc').boundingBox(), 24));
+  await ctx.close();
+};
+
+// ---- sync.jpg: Board Sync's set-up at its folder step, Make your folder
+SCENES.sync = async () => {
   const { ctx, p } = await newBoard();
-  log('  hint', JSON.stringify(await p.locator('#empty-hint').innerText()));
-  await shot(p, 'empty.jpg');
+  await openSettings(p);
+  await p.click('#settings [data-act="link-setup"]');
+  await p.waitForSelector('#sync-setup.open[data-step="start"]');
+  await p.locator('#sync-setup .ss-tile', { hasText: 'Make a 21Board folder' }).click();
+  await p.waitForSelector('#sync-setup.open[data-step="pick"]');
+  await p.locator('#sync-setup .ss-card').evaluate(e => Promise.all(e.getAnimations().map(a => a.finished)));
+  await p.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); });
+  const title = await p.locator('#ss-title').innerText();
+  log('  step', JSON.stringify(title));
+  if (title !== 'Make your folder') throw new Error(`set-up’s folder step says “${title}”`);
+  await p.addStyleTag({ content: '#settings { visibility: hidden; }' });   // (around the card: only the dim, no cut-off Settings)
+  await shot(p, 'sync.jpg', padded(await p.locator('#sync-setup .ss-card').boundingBox(), 28));
   await ctx.close();
 };

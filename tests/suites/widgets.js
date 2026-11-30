@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, driveDevice, linkFolder, addWin, heard, eventually,
-    release, stamped, STAMPED, boardUp, contrast, wordsOf, setLanguage, fillNote, leftovers, BASE
+    release, stamped, STAMPED, boardUp, endWelcome, contrast, wordsOf, setLanguage, fillNote, leftovers, BASE
   } = T;
   return [
   ['Dice roll and Reset icon', async (browser) => {
@@ -709,7 +709,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     const fctx = await browser.newContext({ viewport: { width: 1400, height: 860 } });
     await standIns(fctx);
     const fp = await fctx.newPage();
-    await fp.goto('file://' + path.join(ROOT, 'index.html').split(path.sep).join('/').replace(/^\/?/, '/')); await fp.waitForTimeout(600);
+    await fp.goto('file://' + path.join(ROOT, 'index.html').split(path.sep).join('/').replace(/^\/?/, '/')); await fp.waitForTimeout(600); await endWelcome(fp);
     await fp.evaluate(() => { window.__board21.openWidget('21sketch'); window.__board21.openWidget('notes'); }); await fp.waitForTimeout(2000);
     ok(!!frameOf(fp, '21sketch') && await fp.evaluate(() => { const w = window.__board21.state.wins; return !w.get('21sketch:1').connected && !w.get('21sketch:1').inst.maximized && !window.__board21.state.data.has('21sketch:1') && w.get('notes:1').connected; }),
       'opened from disk, Notes connects as usual but 21Sketch’s hello, save and maximize are ignored');
@@ -930,10 +930,10 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       const D = await driveDevice(browser); D.p.on('pageerror', e => errors.push('[sync] ' + e.message));
       await D.p.goto(BASE); await boardUp(D.p);
       await openSettings(D.p);
-      await D.p.click('#settings [data-act="link-setup"]'); await D.p.waitForSelector('#modal.open');
-      const setup = (await D.p.locator('#modal.open .modal-card').innerText()).replace(/\s+/g, ' ');
-      ok(setup.includes('Board Sync keeps your board in your school Google Drive, so your laptop and smartboard share it.'), `Board Sync’s set-up: “Board Sync keeps your board in your school Google Drive, …” (${setup.slice(0, 160)})`);
-      await D.p.locator('#modal.open .btn', { hasText: 'Cancel' }).click(); await D.p.keyboard.press('Escape'); await D.p.waitForTimeout(300);
+      await D.p.click('#settings [data-act="link-setup"]'); await D.p.waitForSelector('#sync-setup.open[data-step="start"]');
+      const setup = (await D.p.locator('#sync-setup .ss-card').innerText()).replace(/\s+/g, ' ');
+      ok(setup.includes('Use one board on your laptop and smartboard. It’s stored in your Google Drive.'), `Board Sync’s set-up: “Use one board on your laptop and smartboard. It’s stored in your Google Drive.” (${setup.slice(0, 160)})`);
+      await D.p.locator('#sync-setup .ss-x').click(); await D.p.keyboard.press('Escape'); await D.p.waitForTimeout(300);
       // Settings › About, once linked.
       await linkFolder(D.p, 'the laptop');
       await openSettings(D.p, ['about']);

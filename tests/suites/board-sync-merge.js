@@ -5,7 +5,7 @@ module.exports = T => {
     fs, path, OUT, ok, freeBoard, openSettings, lockBoard, unlockBoard, renamePage, fillNote, DRIVE_PICK, CLOCK,
     setClock, readFolder, putText, deliver, seedFolder, syncWaits, nameDevice, linkFolder, syncNow, shownBoard,
     sameBoards, notesText, typeNote, addNote, noteOf, winList, copiesOf, ikOf, syncDev, exchange, ownJSON, hear,
-    heard, eventually, marked, boardUp, TESTS_DIR, BASE
+    heard, eventually, marked, boardUp, setupStep, setupSaid, TESTS_DIR, BASE
   } = T;
   return [
   // (end of classroom features)
@@ -293,8 +293,8 @@ module.exports = T => {
   ['Board Sync review: a take’s second round, Change… writes to the folder it leaves, the same folder name twice (CORR-2, CORR-5, UX-5, UX-6)', async (browser) => {
     const errors = [];
     const folderFiles = (p, n) => p.evaluate(async n => { let d = await navigator.storage.getDirectory(); for (const x of n.split('/')) d = await d.getDirectoryHandle(x); const o = {}; for await (const [k, h] of d.entries()) if (h.kind === 'file') o[k] = await (await h.getFile()).text(); return o; }, n);
-    const lastStep = async (p, ms = 20000) => { await p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: ms }); return (await p.locator('#modal.open .modal-card').innerText()).replace(/\s+/g, ' '); };
-    const done = async p => { await p.locator('#modal.open .btn', { hasText: 'Done' }).click(); await p.keyboard.press('Escape'); await eventually(() => p.evaluate(() => { const l = window.__board21.link; return !l.sync.mode && !l.running && !l.timers.full; }), 15000); };
+    const lastStep = async (p, ms = 20000) => { await setupStep(p, 'done', ms); return setupSaid(p); };
+    const done = async p => { await p.locator('#sync-setup .btn', { hasText: 'Done' }).click(); await p.keyboard.press('Escape'); await eventually(() => p.evaluate(() => { const l = window.__board21.link; return !l.sync.mode && !l.running && !l.timers.full; }), 15000); };
 
     // A fresh smartboard set up with the real LINK_QUIET_MS: a note opened and typed in a second after Done is kept
     // (the second round of a take stamps: it is this device's board now).
@@ -303,7 +303,8 @@ module.exports = T => {
       await renamePage(A.p, 'Morning'); await addNote(A.p, 'Hello');
       await linkFolder(A.p); await deliver(A.p, B.p);
       await syncWaits(B.p, { quiet: 3000 });
-      await openSettings(B.p); await B.p.click('#settings [data-act="link-setup"]'); await B.p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
+      await openSettings(B.p); await B.p.click('#settings [data-act="link-setup"]'); await setupStep(B.p, 'start');
+      await B.p.locator('#sync-setup .ss-tile', { hasText: 'Already have a folder' }).click(); await B.p.locator('#sync-setup .btn', { hasText: 'Choose folder…' }).click();
       await lastStep(B.p);
       ok(await eventually(() => B.p.evaluate(() => window.__board21.state.board.name === 'Morning')) && await B.p.evaluate(() => !window.__board21.link.sync.mode),
         'a fresh smartboard takes the board; once its first round is done, the mode is applied (not kept for the next round)');
@@ -500,10 +501,11 @@ module.exports = T => {
         await G.p.locator('#modal.open .btn', { hasText: 'Open as a new page' }).click(); await G.p.waitForTimeout(1500);
       }
       await deliver(A.p, G.p);
-      await openSettings(G.p); await G.p.click('#settings [data-act="link-setup"]'); await G.p.locator('#modal.open .btn', { hasText: 'Choose folder…' }).click();
-      await G.p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 20000 });
-      const said = (await G.p.locator('#modal.open .modal-card').innerText()).replace(/\s+/g, ' ');
-      await G.p.locator('#modal.open .btn', { hasText: 'Done' }).click(); await G.p.waitForTimeout(800);
+      await openSettings(G.p); await G.p.click('#settings [data-act="link-setup"]'); await setupStep(G.p, 'start');
+      await G.p.locator('#sync-setup .ss-tile', { hasText: 'Already have a folder' }).click(); await G.p.locator('#sync-setup .btn', { hasText: 'Choose folder…' }).click();
+      await setupStep(G.p, 'done');
+      const said = await setupSaid(G.p);
+      await G.p.locator('#sync-setup .btn', { hasText: 'Done' }).click(); await G.p.waitForTimeout(800);
       await syncNow(G.p); await deliver(G.p, A.p); await syncNow(A.p);
       const names = async p => Object.values(await shownBoard(p)).map(x => x.name).sort().join();
       ok(!/Old spelling list/.test(await notesText(A.p)) && !/Old spelling list/.test(await notesText(G.p)), 'joining with an old copy: the window deleted on the laptop stays deleted, on both');
@@ -807,8 +809,8 @@ module.exports = T => {
 
   ['Board Sync merge: a save of what the other folder showed, just after Change… back (a take)', async (browser) => {
     const errors = [];
-    const lastStep = p => p.locator('#modal.open', { hasText: 'Board Sync is set up' }).waitFor({ timeout: 45000 });
-    const done = async p => { await p.locator('#modal.open .btn', { hasText: 'Done' }).click(); await p.keyboard.press('Escape'); await eventually(() => p.evaluate(() => { const l = window.__board21.link; return !l.sync.mode && !l.running && !l.timers.full; }), 20000); };
+    const lastStep = p => setupStep(p, 'done', 45000);
+    const done = async p => { await p.locator('#sync-setup .btn', { hasText: 'Done' }).click(); await p.keyboard.press('Escape'); await eventually(() => p.evaluate(() => { const l = window.__board21.link; return !l.sync.mode && !l.running && !l.timers.full; }), 20000); };
     const change = async (p, pick) => { await p.evaluate(pick => { window.__drive = { pick }; }, pick); await openSettings(p); await p.click('#settings [data-act="link-choose"]'); await lastStep(p); await done(p); };
     for (const what of ['name', 'text']) {
       const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);

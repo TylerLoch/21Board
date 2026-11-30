@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="d9f8eed9">
+<html lang="en" data-build="acfd987f">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -637,21 +637,203 @@
     .modal-actions .btn { height: 46px; font-size: 15px; justify-content: center; }
     .modal-actions .choice { height: auto; min-height: 60px; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 16px; text-align: left; }
     .modal-actions .choice small { font-weight: 400; font-size: 13px; opacity: .8; white-space: normal; line-height: 1.35; }
-    /* Setting up Board Sync (Link.setup in board.js): a picture of the folder between two devices, and numbered steps.
-       The last step (Link.welcome): this device's name, with three quick names under the field. */
-    .modal-card.setup { width: min(460px, 100%); max-height: calc((100vh - 32px) / var(--ui, 1)); overflow-y: auto; }   /* (large sizes of windows and menus: it scrolls) */
-    .modal-note { margin: -8px 0 12px; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
-    .modal-card .name-quick { display: flex; margin: -4px 0 22px; }
-    .modal-card .name-quick button { flex: 1; height: 40px; }
-    .setup-art { display: block; width: 100%; max-width: 320px; height: auto; margin: 0 auto 16px; stroke: none; }
-    .setup-art .dev { fill: var(--hover-bg); stroke: var(--icon-color); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-    .setup-art .fold { fill: var(--primary-soft); stroke: var(--primary); stroke-width: 2.5; stroke-linejoin: round; }
-    .setup-art .arr { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-    .setup-art text { font-size: 12.5px; font-weight: 600; fill: var(--muted); text-anchor: middle; }
-    .setup-art .fold-t { font-size: 12px; font-weight: 700; fill: var(--primary); }
-    .setup-steps { list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 10px; margin: 0 0 22px; padding: 0; }
-    .setup-steps li { counter-increment: step; position: relative; padding-left: 36px; font-size: 15px; line-height: 1.45; }
-    .setup-steps li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 25px; height: 25px; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-size: 13.5px; font-weight: 700; line-height: 25px; text-align: center; }
+    /* Board Sync set-up (board.js SetupUI): one window from the first step to the last, drawn at --ui like a dialog, with
+       a tall picture on the left, the progress and × at the top, and its buttons at the bottom. Over Settings and the
+       Widget Picker, under dialogs and messages. (position: fixed is on #sync-setup itself: SetupUI.bare reads it.) */
+    #sync-setup { position: fixed; inset: 0; z-index: 1990; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .45); }
+    #sync-setup.open { display: flex; }
+    #sync-setup b { font-weight: 650; }
+    #sync-setup h2:focus { outline: none; }
+    #sync-setup h2 { font-size: 26px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; margin-bottom: 10px; text-wrap: balance; color: var(--text); }
+    .ss-card { zoom: var(--ui, 1); position: relative; display: grid; grid-template-columns: 38% minmax(0, 1fr); width: min(860px, calc((100vw - 48px) / var(--ui, 1) - 128px)); height: min(520px, calc((100vh - 64px) / var(--ui, 1))); background: var(--surface); color: var(--text); border-radius: 24px; box-shadow: 0 25px 60px rgba(0, 0, 0, .3); overflow: hidden; animation: panel-in .16s ease-out; }
+    .ss-art { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 22px 18px; background: var(--hover-bg); min-height: 0; min-width: 0; }
+    .ss-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 30px 32px 0; }
+    .ss-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }   /* (a safety net: no step scrolls at the sizes 21Board is made for) */
+    .ss-foot { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 14px 0 26px; }
+    .ss-foot .sp { flex: 1; }
+    .ss-foot:empty { display: none; }
+    .ss-card:not(:has(.ss-foot:not(:empty))) .ss-main { padding-bottom: 26px; }
+    #sync-setup .btn { height: max(50px, calc(44px / var(--ui, 1))); padding: 0 22px; font-size: 16px; justify-content: center; border-radius: 12px; }
+    #sync-setup .btn svg { width: 18px; height: 18px; }
+    .ss-foot .btn { min-width: 120px; }
+    .ss-foot .btn.primary { min-width: 190px; }
+    #sync-setup .btn[disabled] { opacity: .45; }
+    .ss-p { font-size: 16px; line-height: 1.45; color: var(--muted); margin-bottom: 18px; }
+    .ss-p.strong { color: var(--text); }
+    .ss-lbl { font-size: 14px; font-weight: 650; color: var(--title-muted); margin-bottom: 10px; }
+    .ss-lbl.ask { margin-top: -4px; font-size: 15px; color: var(--text); }
+    .ss-steps { list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; }
+    .ss-steps li { counter-increment: step; position: relative; padding-left: 40px; font-size: 16px; line-height: 1.45; min-height: 28px; text-wrap: pretty; }
+    .ss-steps li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-size: 15px; font-weight: 700; line-height: 28px; text-align: center; }
+    .ss-note { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 14px; border-radius: 12px; background: var(--hover-bg); font-size: 15px; line-height: 1.4; color: var(--text); }
+    .ss-note .status-dot { flex: 0 0 auto; }
+    .ss-note.first { margin: 0 0 12px; }
+    .ss-small { margin-top: 14px; font-size: 15px; line-height: 1.4; color: var(--muted); }
+    .ss-spin { width: 34px; height: 34px; border-radius: 50%; border: 4px solid var(--primary-soft); border-top-color: var(--primary); animation: ss-spin .9s linear infinite; }
+    .ss-spin.sm { flex: 0 0 auto; width: 20px; height: 20px; border-width: 3px; }
+    @keyframes ss-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .ss-spin { display: none; } }
+    .ss-x { position: absolute; top: 14px; right: 14px; z-index: 1; width: max(44px, calc(44px / var(--ui, 1))) !important; height: max(44px, calc(44px / var(--ui, 1))) !important; padding: 0 !important; border-radius: 50% !important; color: var(--icon-color); background: var(--hover-bg); }
+    .ss-x svg { width: 20px !important; height: 20px !important; }
+
+    /* The first step: a 21Board folder already, or a new one. */
+    .ss-tiles { display: flex; flex-direction: column; gap: 12px; }
+    .ss-tile { display: flex; align-items: center; gap: 16px; min-height: 82px; padding: 14px 16px 14px 18px; border-radius: 16px; background: var(--surface); border: 1.5px solid var(--border); text-align: left; color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, .05); }
+    .ss-tile .ic { flex: 0 0 auto; width: 50px; height: 50px; border-radius: 13px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
+    .ss-tile .ic svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+    .ss-tile .tx { min-width: 0; }
+    .ss-tile b { display: block; font-size: 18px; line-height: 1.25; }
+    .ss-tile small { display: block; margin-top: 3px; font-size: 15px; line-height: 1.35; color: var(--title-muted); text-wrap: pretty; }
+    .ss-card .nobr { white-space: nowrap; }
+    .ss-tile .chev { flex: 0 0 auto; width: 22px; height: 22px; margin-left: auto; color: var(--title-muted); }
+    @media (hover: hover) { .ss-tile:hover { border-color: var(--primary); } }
+
+    /* The progress: Start, Folder, Name. */
+    .ss-prog { display: flex; gap: 8px; margin: 0 56px 20px 0; }
+    .ss-prog span { position: relative; flex: 1; padding-top: 11px; font-size: 14px; font-weight: 650; color: var(--title-muted); }
+    .ss-prog span::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 5px; border-radius: 3px; background: var(--border); }
+    .ss-prog span.on::before, .ss-prog span.cur::before { background: var(--primary); }
+    .ss-prog span.cur { color: var(--text); }
+
+    /* A question's other choices. */
+    .ss-alts { display: flex; flex-direction: column; gap: 10px; }
+    #sync-setup .ss-alt { width: 100%; justify-content: flex-start; background: var(--hover-bg); border: 1px solid var(--border); }
+
+    /* The last step: what linking did, then this device's name. */
+    .ss-chip { display: inline-block; margin-right: 3px; padding: 1px 8px; border-radius: 6px; background: var(--primary-soft); color: var(--text); font-size: 14px; font-weight: 700; vertical-align: 1px; }
+    .ss-card.step-done .ss-p.strong { margin-bottom: 12px; }
+    .ss-card.step-done .ss-next { margin: 0 0 6px; font-size: 16px; line-height: 1.45; }
+    .ss-card.step-done .ss-small { margin: 0 0 14px; }
+    .ss-name .r1 { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 8px; }
+    .ss-name label { font-size: 15px; font-weight: 650; color: var(--text); }
+    .ss-name .h { font-size: 14px; color: var(--muted); }
+    #ss-name { height: max(48px, calc(44px / var(--ui, 1))); font-size: 17px; color: var(--text); }
+    #sync-setup .name-quick { display: flex; margin-top: 10px; }
+    #sync-setup .name-quick button { flex: 1; height: max(44px, calc(44px / var(--ui, 1))); font-size: 15px; }
+    .ss-twin { margin-top: 8px; font-size: 14px; line-height: 1.4; color: var(--text); }
+    .ss-twin[hidden] { display: none; }
+
+    /* The sketch of Chrome's folder window, tall: inside the 21Board folder, then the Allow it asks for. */
+    .ss-pk { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, .10); font-size: 15px; color: var(--text); }
+    .ss-pk.tall { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .pk-top { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); font-weight: 650; white-space: nowrap; }
+    .pk-c { color: var(--title-muted); }
+    .pk-sep { color: var(--title-muted); font-weight: 600; }
+    .pk-list { flex: 1 1 auto; min-height: 0; padding: 8px 6px; display: flex; flex-direction: column; gap: 4px; }
+    .pk-row { display: flex; align-items: center; color: var(--title-muted); }
+    .pk-row.ph { height: 40px; gap: 12px; padding: 0 12px; border-radius: 9px; }
+    .pk-fi { flex: 0 0 auto; width: 17px; height: 21px; border-radius: 3px; border: 2px solid var(--grip); }
+    .pk-bar { display: block; height: 10px; border-radius: 5px; background: var(--border); }
+    .pk-bar.w1 { width: 62%; } .pk-bar.w2 { width: 44%; } .pk-bar.w3 { width: 54%; } .pk-bar.w4 { width: 80%; }
+    .pk-here { display: flex; align-items: center; gap: 9px; height: 42px; margin: 6px 6px 0; padding: 0 9px; border-radius: 9px; background: var(--primary-soft); color: var(--text); font-weight: 700; box-shadow: inset 0 0 0 2px var(--primary); }
+    .pk-here .pk-f { fill: var(--primary-soft); stroke: var(--primary); }
+    .pk-here .pk-tag { margin-left: auto; }
+    .pk-here.new { box-shadow: none; outline: 2px dashed var(--primary); outline-offset: -2px; }
+    .pk-empty { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 12px; color: var(--title-muted); font-size: 14px; }
+    .pk-f { width: 21px; height: 21px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+    .pk-foot { display: flex; align-items: center; gap: 7px; padding: 10px 12px; border-top: 1px solid var(--border); }
+    .pk-gap { flex: 1; }
+    .pk-b { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px; border-radius: 8px; background: var(--hover-bg); color: var(--text); font-weight: 650; font-size: 14px; white-space: nowrap; }
+    .pk-b svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+    .pk-b.on { box-shadow: inset 0 0 0 2px var(--primary); }
+    .pk-b.off { color: var(--title-muted); background: none; }
+    .pk-b.pri { background: var(--primary); color: var(--on-primary); }
+    .pk-tag { display: inline-grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-size: 14.5px; font-weight: 750; flex: 0 0 auto; box-shadow: 0 0 0 2px var(--surface); }
+    .pk-then { font-size: 14px; font-weight: 650; color: var(--title-muted); }
+    .pk-ask { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; }
+    .pk-box { display: flex; flex-direction: column; gap: 9px; padding: 14px 12px 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, .10); }
+    .pk-bfoot { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin-top: 3px; }
+    .step-pick .ss-art, .step-picking .ss-art, .step-q .ss-art { align-items: stretch; justify-content: flex-start; gap: 12px; }
+
+    /* A folder question's picture, in a tall Google Drive window. */
+    .ss-fq { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 12px; }
+    .fq-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-size: 16px; font-weight: 650; color: var(--text); }
+    .fq-row.kid { margin-left: 30px; }
+    .fq-row.kid::before { content: ''; position: absolute; left: -20px; top: -11px; width: 16px; height: 42px; border-left: 2px solid var(--grip); border-bottom: 2px solid var(--grip); border-bottom-left-radius: 7px; }
+    .fq-row .pk-f { width: 24px; height: 24px; }
+    .fq-row.good { box-shadow: inset 0 0 0 2px var(--primary); }
+    .fq-row.good .pk-f { fill: var(--primary-soft); stroke: var(--primary); }
+    .fq-row.new { border: 2px dashed var(--primary); box-shadow: none; }
+    .fq-row.bad { color: var(--title-muted); }
+    .fq-row.plain { color: var(--text); }
+    .fq-t { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+    .fq-n { max-width: 100%; overflow-wrap: anywhere; line-height: 1.25; }
+    .fq-tag { font-size: 14px; font-weight: 550; color: var(--title-muted); white-space: nowrap; }
+    .fq-meter { margin: 4px 0 0 30px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+    .fq-mt { display: flex; justify-content: space-between; font-size: 14px; font-weight: 650; color: var(--title-muted); margin-bottom: 7px; }
+    .fq-bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+    .fq-bar i { display: block; height: 100%; width: 100%; background: var(--title-muted); }
+
+    /* The laptop, the 21Board folder, and the smartboard on the wall, stacked to fill the picture's height. */
+    .ss-dev { display: block; width: 100%; height: auto; stroke: none; }
+    .ss-dev.tall { flex: 1 1 0; min-height: 0; height: 100%; }
+    .ss-dev text { stroke: none; font-size: 19px; font-weight: 600; fill: var(--title-muted); text-anchor: middle; }
+    .ss-dev .dev { fill: var(--surface); stroke: var(--icon-color); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+    .ss-dev .dev.next { fill: none; stroke: var(--icon-color); stroke-dasharray: 5 5; }
+    .ss-dev .scr { fill: none; stroke: var(--grip); stroke-width: 1.5; }
+    .ss-dev .dot { fill: var(--grip); }
+    .ss-dev .fold { fill: var(--primary-soft); stroke: var(--primary); stroke-width: 2.5; stroke-linejoin: round; }
+    .ss-dev .arr { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .ss-dev.busy .arr { animation: ss-pulse 1.2s ease-in-out infinite; }
+    @keyframes ss-pulse { 50% { opacity: .3; } }
+    .ss-dev text.nm { font-size: 20px; font-weight: 650; }
+    .ss-dev text.nm.big { font-size: 24px; }
+    .ss-dev text.nm.me { font-weight: 750; fill: var(--primary); }
+    .ss-dev text.sub { font-size: 18px; font-weight: 750; fill: var(--primary); }
+    .ss-dev text.sub.big { font-size: 21px; }
+    .ss-dev text.sub.nx { fill: var(--title-muted); }
+    .ss-dev .fold-t { font-size: 20px; font-weight: 750; fill: var(--text); }
+    .ss-dev .tk circle { fill: var(--primary); }
+    .ss-dev .tk path { fill: none; stroke: var(--on-primary); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* One column where the screen is narrow at its scale, with a smaller picture (none on the folder step and questions). */
+    #sync-setup.one .ss-card { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: auto; max-height: calc((100vh - 32px) / var(--ui, 1)); }
+    #sync-setup.one .ss-art { padding: 14px; }
+    #sync-setup.one .ss-art .ss-dev.tall { flex: none; width: auto; height: 180px; margin: 0 auto; }
+    #sync-setup.one .step-pick .ss-art, #sync-setup.one .step-picking .ss-art, #sync-setup.one .step-q .ss-art { display: none; }
+    /* Short (1366 × 768 at Size 200%): a narrower picture and a tighter card. Buttons stay at least 44 px on screen. */
+    #sync-setup.short .ss-card { grid-template-columns: 34% minmax(0, 1fr); }
+    #sync-setup.short .ss-art { padding: 16px 14px; gap: 10px; }
+    #sync-setup.short .ss-art .ss-pk, #sync-setup.short .ss-art .pk-ask { zoom: .72; }   /* (the sketches, smaller, so their words fit the narrower picture) */
+    #sync-setup.short .pk-foot { gap: 5px; padding: 10px 8px; }
+    #sync-setup.short .pk-b { padding: 0 8px; }
+    #sync-setup.short .ss-main { padding: 22px 26px 0; }
+    #sync-setup.short h2 { font-size: 22px; margin-bottom: 8px; }
+    #sync-setup.short .ss-p, #sync-setup.short .ss-steps li, #sync-setup.short .ss-small, #sync-setup.short .ss-note, #sync-setup.short .ss-tile small, #sync-setup.short .ss-card.step-done .ss-next { font-size: 15px; }
+    #sync-setup.short .ss-p { margin-bottom: 12px; }
+    #sync-setup.short .ss-prog { margin-bottom: 12px; }
+    #sync-setup.short .ss-foot { padding: 10px 0 18px; }
+    #sync-setup.short .ss-card:not(:has(.ss-foot:not(:empty))) .ss-main { padding-bottom: 18px; }
+    #sync-setup.short .btn { height: max(40px, calc(44px / var(--ui, 1))); }
+    #sync-setup.short .ss-steps { gap: 8px; }
+    #sync-setup.short .ss-lbl { margin-bottom: 8px; }
+    #sync-setup.short .ss-note { margin-top: 10px; padding: 8px 12px; }
+    #sync-setup.short .ss-tiles { gap: 8px; }
+    #sync-setup.short .ss-tile { min-height: 64px; padding: 8px 14px 8px 14px; gap: 12px; }
+    #sync-setup.short .ss-tile .ic { width: 42px; height: 42px; }
+    #sync-setup.short .ss-tile b { font-size: 17px; }
+    #sync-setup.short .ss-alts { gap: 8px; }
+    #sync-setup.short .fq-row { min-height: 50px; }
+    #sync-setup.short .ss-name .r1 { margin: 2px 0 6px; }
+    #sync-setup.short #ss-name { height: max(42px, calc(44px / var(--ui, 1))); }
+    #sync-setup.short .name-quick { margin-top: 8px; }
+    #sync-setup.short .ss-card.step-done .ss-small { margin-bottom: 10px; }
+    /* A last step whose middle would scroll with its picture (board.js SetupUI.fit): no picture, the main column across
+       the whole card, which keeps its size. One that still would: tighter gaps between its lines. */
+    #sync-setup.noart .ss-art { display: none; }
+    #sync-setup.noart .ss-card { grid-template-columns: minmax(0, 1fr); }
+    #sync-setup.tight .ss-main { padding-top: 14px; }
+    #sync-setup.tight .ss-prog { margin-bottom: 8px; }
+    #sync-setup.tight .ss-prog span { padding-top: 9px; }
+    #sync-setup.tight h2 { margin-bottom: 4px; }
+    #sync-setup.tight .ss-card.step-done .ss-p.strong { margin-bottom: 8px; line-height: 1.4; }
+    #sync-setup.tight .ss-card.step-done .ss-next { line-height: 1.4; }
+    #sync-setup.tight .ss-card.step-done .ss-small { margin-bottom: 6px; }
+    #sync-setup.tight .ss-note.first { margin-bottom: 8px; }
+    #sync-setup.tight .ss-name .r1 { margin: 0 0 4px; }
+    #sync-setup.tight .name-quick { margin-top: 6px; }
+    #sync-setup.tight .ss-twin { margin-top: 4px; line-height: 1.3; }
+    #sync-setup.tight .ss-foot { padding: 6px 0 12px; }
 
     /* -------------------------------------------------------------- Toast */
     #toasts { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3000; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw / var(--ui, 1) - 180px); }
@@ -863,6 +1045,68 @@
     .lang-opt .tick svg { width: 13px; height: 13px; stroke-width: 3.5; }
 
     /* (end of classroom features) */
+
+    /* ------------------------------------------------------- The welcome on a brand-new board (board.js Welcome) */
+    /* On the board with no dimming, under the ▦ buttons, the Widget Picker, Settings, menus, and dialogs. It ends above the
+       ▦ row (board.js sets bottom), so a tap on ▦ never lands on a tile, and the reverse. Taps around it go to the board. */
+    #welcome { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 960; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; }
+    #welcome[hidden] { display: none; }
+    #welcome.scroll { overflow: auto; pointer-events: auto; }
+    /* (a dialog, Board Sync's set-up, or Lock's notice takes its place; it comes back after) */
+    body:has(#modal.open) #welcome, body.ss-open #welcome, body.ln-lit #welcome { visibility: hidden; }
+    body.welcoming #empty-hint, body.welcoming .save-note, body.welcoming .folder-note, body.welcoming #shape-hint { visibility: hidden; }
+    body.ss-open #empty-hint { visibility: hidden; }   /* (once Sync links, the welcome ends: the empty board's words don't show around set-up) */
+    body.welcoming #layout-frame { box-shadow: none; }   /* (the shade past the 16:9 board explains where windows stop: none yet) */
+    #welcome .wc { zoom: var(--ui, 1); pointer-events: auto; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--text); margin: auto; animation: panel-in .2s ease-out; width: 760px; max-width: 100%; }
+    #welcome .wc:focus { outline: none; }
+    #welcome h2 { font-size: 42px; font-weight: 750; letter-spacing: -.015em; line-height: 1.2; text-wrap: balance; margin-bottom: 20px; }
+    .wl-icon { display: block; width: 76px; height: 76px; border-radius: 18px; margin-bottom: 16px; }
+    .wl-lang { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 28px; }
+    .wl-lbl { font-size: 15px; font-weight: 600; color: var(--title-muted); }
+    .wl-opts { display: flex; gap: 6px; padding: 5px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+    .wl-opt { position: relative; flex: 0 0 auto; height: 42px; padding: 0 16px; border-radius: 12px; background: none; color: var(--text); font-size: 16px; font-weight: 600; white-space: nowrap; }
+    .wl-opt .tick { display: none; position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); color: var(--on-primary); box-shadow: 0 0 0 2px var(--surface); place-items: center; pointer-events: none; }
+    .wl-opt .tick svg { width: 13px; height: 13px; stroke-width: 3.5; }
+    .wl-opt.on { background: var(--primary-soft); color: var(--text); box-shadow: inset 0 0 0 2px var(--primary); }   /* (--text: the accent on its soft tint is 4.4:1; the ring and tick show the choice) */
+    .wl-opt.on .tick { display: grid; }
+    .wl-acts { width: 100%; display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 18px; }
+    .wl-btn { width: 100%; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; gap: 12px; min-height: 200px; padding: 26px 18px 22px; border-radius: 22px; text-align: center; color: var(--text); background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0, 0, 0, .08); }
+    .wl-btn .ic { flex: 0 0 auto; display: grid; place-items: center; color: var(--primary); width: 64px; height: 64px; border-radius: 50%; background: var(--primary-soft); margin-bottom: 2px; }
+    .wl-btn .ic svg { width: 32px; height: 32px; }
+    .wl-btn .tx { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+    .wl-btn b { font-size: 20px; font-weight: 650; line-height: 1.2; }
+    .wl-btn small { font-size: 15px; line-height: 1.3; color: var(--title-muted); text-wrap: balance; }   /* (not --muted: 4.5:1 on the tiles and the board too) */
+    body:not(.dark) .wl-btn:not(.primary) { border-color: #cbd5e1; }   /* (an edge on a projector: #e5e7eb on the board is 1.1:1) */
+    .wl-btn.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+    .wl-btn.primary .ic { color: inherit; background: rgba(255, 255, 255, .2); }
+    body.dark .wl-btn.primary .ic { background: rgba(0, 0, 0, .14); }
+    .wl-btn.primary small { color: inherit; }   /* (full white: 5.2:1 on the accent) */
+    @media (hover: hover) { .wl-btn:hover { filter: brightness(.97); } .wl-btn.primary:hover { background: var(--primary); filter: brightness(1.08); } }
+    /* Short: Size 200% on 1920 × 1080, where the ▦ row takes a fifth of the height. */
+    #welcome.short .wl-icon { width: 56px; height: 56px; border-radius: 14px; margin-bottom: 10px; }
+    #welcome.short h2 { font-size: 36px; margin-bottom: 14px; }
+    #welcome.short .wl-lang { margin-bottom: 18px; }
+    #welcome.short .wl-btn { min-height: 176px; padding: 20px 18px 18px; gap: 10px; }
+    #welcome.short .wl-btn .ic { width: 56px; height: 56px; }
+    #welcome.short .wl-btn .ic svg { width: 28px; height: 28px; }
+    /* Tiny: a short screen at a large Size (an iPad on its side at 200%, a short window). */
+    #welcome.tiny .wl-icon { display: none; }
+    #welcome.tiny h2 { font-size: 30px; margin-bottom: 12px; }
+    #welcome.tiny .wl-lang { margin-bottom: 14px; }
+    #welcome.tiny .wl-btn { min-height: 0; padding: 16px 14px 14px; gap: 8px; }
+    #welcome.tiny .wl-btn .ic { width: 48px; height: 48px; }
+    #welcome.tiny .wl-btn .ic svg { width: 24px; height: 24px; }
+    /* Narrow or tall (an iPad upright): the tiles stack, as rows. */
+    #welcome.narrow .wc { width: 520px; }
+    #welcome.narrow .wl-acts { grid-template-columns: 1fr; gap: 12px; }
+    #welcome.narrow .wl-btn { flex-direction: row; min-height: 84px; padding: 14px 20px 14px 16px; text-align: left; border-radius: 18px; gap: 16px; }
+    #welcome.narrow .wl-btn .tx { align-items: flex-start; gap: 3px; }
+    #welcome.narrow .wl-btn .ic { width: 52px; height: 52px; margin: 0; }
+    #welcome.narrow .wl-btn .ic svg { width: 26px; height: 26px; }
+    #welcome.narrow .wl-btn b { font-size: 19px; }
+    #welcome.narrow .wl-lang { flex-direction: column; gap: 10px; }
+    #welcome.narrow.tiny .wl-btn { min-height: 64px; padding: 10px 16px 10px 12px; }
+    #welcome.narrow.tiny .wl-lang { flex-direction: row; }
   </style>
 </head>
 <body>

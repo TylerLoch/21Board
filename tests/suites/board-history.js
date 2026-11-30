@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     path, OUT, ok, freeBoard, openSettings, fillNote, driveDevice, readFolder, seedFolder, linkFolder, syncNow,
-    eventually, readHistory, writeHistory, STORAGE_FAULTS, storedRecords, marked, parts, boardUp, D1, stubVideos,
+    eventually, readHistory, writeHistory, STORAGE_FAULTS, storedRecords, marked, parts, boardUp, endWelcome, D1, stubVideos,
     ytShow, TESTS_DIR, BASE
   } = T;
   return [
@@ -162,6 +162,7 @@ module.exports = T => {
     // ---- Erase everything keeps board history; going back undoes it.
     await openSettings(page, ['advanced']);
     await page.click('#settings [data-act="erase"]'); await page.waitForTimeout(300); await modal('Erase everything'); await page.waitForTimeout(4000);
+    await endWelcome(page);   // (an erased board is a brand-new one, with the welcome)
     m = await metas();
     const erased = m.find(x => x.kept && x.open > 0);
     ok(await page.locator('.win').count() === 0 && !!erased, '“Erase everything” keeps board history (a version from just before)');
@@ -191,7 +192,7 @@ module.exports = T => {
     const c2 = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     await c2.addInitScript(() => { const open = indexedDB.open.bind(indexedDB); indexedDB.open = (name, v) => { if (name === '21Board-history') throw new Error('blocked'); return open(name, v); }; });
     const pu = await c2.newPage(); const eu = []; pu.on('pageerror', e => eu.push(e.message));
-    await pu.goto(BASE); await pu.waitForTimeout(800);
+    await pu.goto(BASE); await pu.waitForTimeout(800); await endWelcome(pu);
     await pu.evaluate(() => window.__board21.openWidget('notes')); await pu.waitForTimeout(1200);
     await fillNote(pu.frameLocator('.win[data-ikey="notes:1"] iframe'), 'still saves'); await pu.waitForTimeout(800);
     await pu.click('.picker-btn.left'); await pu.click('[data-ctl="settings"]'); await pu.waitForTimeout(300);
@@ -449,7 +450,7 @@ module.exports = T => {
     const errors = [];
     const A = await driveDevice(browser);
     A.p.on('pageerror', e => errors.push(e.message));
-    await A.p.goto(BASE); await A.p.waitForTimeout(600);
+    await A.p.goto(BASE); await A.p.waitForTimeout(600); await endWelcome(A.p);
     await L(A.p, () => window.__board21.history.cfg({ quiet: 300, every: 900, skipOpen: true }));
     await L(A.p, () => window.__board21.openWidget('notes')); await A.p.waitForTimeout(1200);
     await fillNote(A.p.frameLocator('.win[data-ikey="notes:1"] iframe'), 'Lesson plan'); await A.p.waitForTimeout(400);
@@ -488,7 +489,7 @@ module.exports = T => {
       `old copies are thinned (${own.length} of 41 of this device’s kept), and other devices’, other boards’, saved and unrelated files are left alone`);
     // A device that was reset gets its board back from the folder's copies.
     const C = await driveDevice(browser); C.p.on('pageerror', e => errors.push(e.message));
-    await C.p.goto(BASE); await C.p.waitForTimeout(600);
+    await C.p.goto(BASE); await C.p.waitForTimeout(600); await endWelcome(C.p);
     await seedFolder(C.p, '21Board', await readFolder(A.p)); await writeHistory(C.p, await readHistory(A.p));
     await L(C.p, () => window.__board21.link.choose()); await C.p.waitForTimeout(500);
     await C.p.click('.picker-btn.left'); await C.p.click('[data-ctl="settings"]'); await C.p.waitForTimeout(300);

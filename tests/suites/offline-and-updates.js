@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, fillNote, DEV_WIDGET, eventually, STORAGE_FAULTS, NP_STYLES,
-    storedRecords, release, stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, TESTS_DIR, BASE
+    storedRecords, release, stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, endWelcome, TESTS_DIR, BASE
   } = T;
   return [
   ['Offline', async (browser) => {
@@ -71,7 +71,7 @@ module.exports = T => {
     const until = async (fn, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; await page.waitForTimeout(100)) if (await fn().catch(() => false)) return true; return false; };
     const noteIs = text => until(async () => await note.locator('#t').inputValue() === text);
     const faults = v => page.evaluate(v => { if (v) localStorage.setItem('test-faults', JSON.stringify(v)); else localStorage.removeItem('test-faults'); }, v);
-    const started = (p = page) => p.waitForFunction(() => window.__board21 && window.__board21.store.loaded && !document.getElementById('startup'));
+    const started = async (p = page) => { await p.waitForFunction(() => window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')); await endWelcome(p); };
     const failed = () => page.waitForSelector('#startup .modal-card', { timeout: 20000 });
     const B = fn => page.evaluate(fn);
     const stored = async () => JSON.stringify(await storedRecords(page));
