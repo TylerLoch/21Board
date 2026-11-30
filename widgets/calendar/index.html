@@ -90,6 +90,7 @@
   .its > .it:not(.ico) { display: block; text-align: center; overflow-wrap: anywhere; }
   .its > .it:not(.ico) svg.i { vertical-align: baseline; margin: -.25em 2px -.25em 0; }
   .its > .it .nm { white-space: normal; }
+  .its > .it.bare svg.i { display: none; }
   .it.im { color: var(--b21-muted); }
   .it.im .nm { color: var(--b21-muted); font-weight: 600; }
   .it.ico .nm { display: none; }
@@ -613,15 +614,15 @@
     if (ch < 44) return;
     for (const c of grid.querySelectorAll('.day')) { const its = c.querySelector('.its'); if (its) fitItems(c, its, itf); }
   }
-  // A cell's items, in order: each gets a line, then the lines left go to the names that need more. A name cut short ends
-  // in "…" on its last line. One with no line of its own, or that would show under 3 letters, is its icon alone, on one
-  // line at the bottom with the others.
+  // A cell's items, in order: each gets a line, then the lines left go to the names that need more. A name that fits whole
+  // only without its icon drops the icon. A name cut short ends in "…" on its last line. One with no line of its own, or
+  // that would show under 3 letters, is its icon alone, on one line at the bottom with the others.
   function fitItems(cell, its, itf) {
     for (const r of its.querySelectorAll('.irow')) { while (r.firstChild) its.insertBefore(r.firstChild, r); r.remove(); }
     const all = [...its.querySelectorAll('.it')];
     for (const it of all) {
       const nm = it.querySelector('.nm');
-      it.classList.remove('ico'); it.hidden = false;
+      it.classList.remove('ico', 'bare'); it.hidden = false;
       if (nm.dataset.name === undefined) nm.dataset.name = nm.textContent; else nm.textContent = nm.dataset.name;
     }
     // In a run with a bar, its own day off is named by the bar.
@@ -636,12 +637,12 @@
     while (named.length && tall(named.map(() => 1), shown.length - named.length) > room) named.pop();
     const ks = named.map(() => 1);
     named.forEach((it, i) => { while (ks[i] < need.get(it)) { ks[i]++; if (tall(ks, shown.length - named.length) > room) { ks[i]--; break; } } });
-    const cut = named.filter((it, i) => ks[i] < need.get(it) && !shorten(it, ks[i] * line));
+    const cut = named.filter((it, i) => ks[i] < need.get(it) && !bare(it, ks[i] * line) && !shorten(it, ks[i] * line));
     named = named.filter(it => !cut.includes(it));
     const place = () => {
       for (const r of its.querySelectorAll('.irow')) { while (r.firstChild) its.insertBefore(r.firstChild, r); r.remove(); }
       const icons = shown.filter(it => !named.includes(it));
-      for (const it of shown) { it.classList.toggle('ico', icons.includes(it)); it.hidden = false; }
+      for (const it of shown) { it.classList.toggle('ico', icons.includes(it)); if (icons.includes(it)) it.classList.remove('bare'); it.hidden = false; }
       if (!icons.length) return;
       if (tall([], 1) > room) { for (const it of icons) it.hidden = true; return; }
       const r = h('span', { class: 'irow' });
@@ -655,11 +656,20 @@
     const row = its.querySelector('.irow');
     for (let i = row ? row.children.length - 1 : -1; i > 0 && its.scrollHeight > its.clientHeight + 0.5; i--) row.children[i].hidden = true;
   }
-  // A name cut to the most that fits in max px of lines, then "…". False when that's under 3 letters.
+  // The whole name without its icon, when that fits in max px of lines.
+  function bare(it, max) {
+    it.classList.add('bare');
+    if (it.getBoundingClientRect().height <= max + 0.5) return true;
+    it.classList.remove('bare');
+    return false;
+  }
+  // A name cut to the most letters that fit in max px of lines, then "…". An emoji is one letter, never cut in half. False
+  // when that's under 3 letters.
   function shorten(it, max) {
     const nm = it.querySelector('.nm'), full = nm.dataset.name;
-    const fits = n => { nm.textContent = full.slice(0, n).replace(/[\s,.;:\-–—]+$/, '') + '…'; return it.getBoundingClientRect().height <= max + 0.5; };
-    let lo = Math.min(3, full.length - 1), hi = full.length - 1;
+    const gs = typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter().segment(full)].map(x => x.segment) : Array.from(full);
+    const fits = n => { nm.textContent = gs.slice(0, n).join('').replace(/[\s,.;:\-–—]+$/, '') + '…'; return it.getBoundingClientRect().height <= max + 0.5; };
+    let lo = Math.min(3, gs.length - 1), hi = gs.length - 1;
     if (lo < 1 || !fits(lo)) { nm.textContent = full; return false; }
     while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; }
     fits(lo);
@@ -729,14 +739,17 @@
     const tile = wk.querySelector('.tile'), w = tile ? tile.clientWidth : 0;
     wk.classList.toggle('w-mid', w >= 60 && w < 90);
     wk.classList.toggle('w-narrow', w < 60);
-    // The weekday names: their form chosen at a third of the date's size, then as big as they fit, up to 0.45 of it
-    // (never under 11 px).
+    // The weekday names: their form chosen at the Week's own text size (School, Today), or a third of the date's size when
+    // that's smaller, never under 11 px. Then as big as they fit with a quarter of their size clear on each side, up to
+    // 0.45 of the date.
     const wds = [...wk.querySelectorAll('.wd')], dn = wk.querySelector('.dn'), big = dn ? parseFloat(getComputedStyle(dn).fontSize) : 0;
-    const lo = Math.max(11, big / 3), hi = Math.max(lo, big * 0.45);
-    const at = f => { wk.style.setProperty('--wdf', f + 'px'); return wds.every(e => spareIn(e) + 0.5 >= 0); };
+    const lo = Math.max(11, Math.min(parseFloat(getComputedStyle(wk).fontSize), big / 3)), hi = Math.max(lo, big * 0.45);
+    const at = (f, clear = 0) => { wk.style.setProperty('--wdf', f + 'px'); return wds.every(e => spareIn(e) + 0.5 >= f * clear * 2); };
     at(lo);
     weekdayNames(wds, 'week');
-    if (!at(hi)) { let a = lo, b = hi; for (let i = 0; i < 6; i++) { const c = (a + b) / 2; if (at(c)) a = c; else b = c; } at(a); }
+    let a = lo;
+    if (at(hi, 0.25)) a = hi; else for (let i = 0, b = hi; i < 6; i++) { const c = (a + b) / 2; if (at(c, 0.25)) a = c; else b = c; }
+    at(a);
     // Yesterday, Today, and Tomorrow under their tiles: smaller letters before they touch, down to 10 px; then only Today.
     const rels = [...wk.querySelectorAll('.rel')];
     rels.forEach(r => { r.style.fontSize = ''; r.hidden = false; });
