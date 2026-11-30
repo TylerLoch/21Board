@@ -1387,7 +1387,6 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await hc.close();
   }],
 
-  // Release 2026.11.18-20: no browser menu on a right-click or a long press, except in text boxes and Developer mode.
   ['Window menu: a widget’s submenus (open and choose, values, the keyboard and screen readers, Lock, two columns, the 24 and 16 limits, the dev window, and standalone)', async (browser) => {
     const errors = [];
     const SUB = [{ id: 'to:a', label: 'Winter break', value: 'Dec 21', checked: true }, { id: 'to:none', label: 'None yet', disabled: true }, { separator: true },
@@ -1473,12 +1472,13 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       fl = await flyout();
       ok(cols === 1 && !!fl && fl.beside && fl.onScreen, `${S}: a menu of 24 rows in two columns places the flyout beside it, on screen (${cols}; ${JSON.stringify(fl)})`);
       await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.setViewportSize(screen.viewport); await page.waitForTimeout(300);
-      // The 16 limit, a nested sub, and a 40-letter row with its date.
+      // The 16 limit, a nested sub, swatches, and a 40-letter row with its date.
       const LONG = 'A forty-letter name for a field trip day';   // (40 letters)
       const big = Array.from({ length: 17 }, (_, i) => ({ id: 's' + i, label: 'Item ' + (i + 1) })); big[1] = { id: 'long', label: LONG, value: 'Dec 21' }; big[2] = { id: 'nest', label: 'Nested', sub: [{ id: 'n1', label: 'N1' }] };
+      big[3] = { id: 'sw', label: 'Colors', swatches: [{ id: 'red', label: 'Red', color: '#ff0000' }] };
       await setMenu([{ id: 'count', label: 'Count down to', value: 'Dec 21', sub: big }]); await page.waitForTimeout(250);
-      const kept = await page.evaluate(() => { const r = window.__board21.state.wins.get('notes:1').menuItems.find(i => i.id === 'count'); return { n: r.sub.length, nested: r.sub.some(i => i.sub) || r.sub.some(i => i.id === 'nest'), last: r.sub[r.sub.length - 1].id }; });
-      ok(kept.n === 15 && !kept.nested && kept.last === 's15', `${S}: a 17th submenu item and a nested sub are left out (${JSON.stringify(kept)})`);
+      const kept = await page.evaluate(() => { const r = window.__board21.state.wins.get('notes:1').menuItems.find(i => i.id === 'count'); return { n: r.sub.length, nested: r.sub.some(i => i.sub) || r.sub.some(i => i.id === 'nest' || i.id === 'sw'), last: r.sub[r.sub.length - 1].id }; });
+      ok(kept.n === 14 && !kept.nested && kept.last === 's15', `${S}: a 17th submenu item, a nested sub, and swatches are left out (${JSON.stringify(kept)})`);
       await openMenu(); await row('count').click(); await page.waitForTimeout(250);
       const whole = await page.locator('#menu-sub [data-id="long"]').evaluate(b => { const l = b.querySelector('.label'), v = b.querySelector('.value'), cs = getComputedStyle(l);
         return { label: l.textContent, wrapped: l.getBoundingClientRect().height > parseFloat(cs.lineHeight || '18') * 1.4 || l.scrollWidth <= l.clientWidth, cut: l.scrollWidth > l.clientWidth + 1 || cs.textOverflow === 'ellipsis' && l.scrollWidth > l.clientWidth, value: v.textContent, vcut: v.scrollWidth > v.clientWidth + 1 }; });
@@ -1505,11 +1505,11 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       ok(value === 'Dec 4' && it.label === LONG && !it.cut && it.value === 'Dec 4' && it.on === 'true', `the Calendar’s Count down to row shows Dec 4 for a 40-letter mark, and its flyout row shows every letter (${value}; ${JSON.stringify(it)})`);
       await ctx.close();
     }
-    // The dev window's Checks name a submenu over 16 items and one nested inside another.
+    // The dev window's Checks name a submenu over 16 items and one holding swatches, which the board leaves out.
     {
       const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
       const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
-      const items = JSON.stringify([{ id: 'count', label: 'Count to', sub: Array.from({ length: 17 }, (_, i) => i === 3 ? { id: 'nest', label: 'Nested', sub: [{ id: 'n1', label: 'N1' }] } : { id: 's' + i, label: 'Item ' + i }) }]);
+      const items = JSON.stringify([{ id: 'count', label: 'Count to', sub: Array.from({ length: 17 }, (_, i) => i === 3 ? { id: 'sw', label: 'Colors', swatches: [{ id: 'red', label: 'Red', color: '#ff0000' }] } : { id: 's' + i, label: 'Item ' + i }) }]);
       await ctx.route(BASE + 'test-submenu.html', r => r.fulfill({ status: 200, contentType: 'text/html', body: `<!DOCTYPE html><html lang="en"><head><script src="${BASE}sdk/board21.js"></script><meta charset="utf-8"><title>Submenu</title></head><body>x<script>Board21.ready().then(() => Board21.menu.set(${items}));</script></body></html>` }));
       await page.goto(BASE + 'test-submenu.html');
       const titles = await eventually(async () => (await page.evaluate(() => window.__board21DevWindow && window.__board21DevWindow.state().checks.map(c => c.title))).some(t => /submenu/i.test(t)), 15000)
@@ -1553,6 +1553,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
+  // Release 2026.11.18-20: no browser menu on a right-click or a long press, except in text boxes and Developer mode.
   ['Right-click: no browser menu', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     await stubVideos(ctx);

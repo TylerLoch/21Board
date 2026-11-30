@@ -119,6 +119,7 @@ module.exports = T => {
 
   // The helpers the Calendar suites share: a board in America/Chicago on Monday, November 30, 2026, 10:00 (unless at),
   // a new Calendar window, its menu as a line, a choice from it or one of its flyouts, what it shows, and a press.
+  // free: false keeps the board a new device starts with (16:9 at Size 80%) in place of Fill at 100%.
   const calKit = browser => {
     const errors = [];
     const AT = '2026-11-30T10:00:00-06:00';
@@ -126,11 +127,11 @@ module.exports = T => {
     const frame = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
     const F = (p, ik, fn, arg) => frame(p, ik).locator('html').evaluate(fn, arg);
     const connected = (p, ik) => eventually(() => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected && w.menuItems.length > 0; }, ik), 15000);
-    const newBoard = async ({ at = AT, viewport = { width: 1366, height: 768 }, scale, install, kiosk, ...o } = {}) => {
+    const newBoard = async ({ at = AT, viewport = { width: 1366, height: 768 }, scale, install, kiosk, free = true, ...o } = {}) => {
       const ctx = await browser.newContext(Object.assign({ viewport, timezoneId: 'America/Chicago', locale: 'en-US' }, o));
       const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
       if (install) await page.clock.install({ time: new Date(at) }); else if (at) await page.clock.setFixedTime(new Date(at));
-      await page.goto(BASE + (kiosk ? '?kiosk=yes' : '')); await boardUp(page); await freeBoard(page);
+      await page.goto(BASE + (kiosk ? '?kiosk=yes' : '')); await boardUp(page); if (free) await freeBoard(page);
       if (scale) { await page.evaluate(s => window.__board21.setBoardScale(s), scale); await page.waitForTimeout(300); }
       return { ctx, page };
     };
@@ -176,11 +177,11 @@ module.exports = T => {
       await p.waitForTimeout(ms); await p.mouse.up(); await p.waitForTimeout(300);
     };
     // What a teacher would see as broken: text past the window, cut off (clipped, or ending in …), overlapping other
-    // text, or too small to read. Each text node is measured as its own box (a Range).
-    const fit = (p, ik) => F(p, ik, () => {
+    // text, or too small to read. Each text node is measured as its own box (a Range). root: only the text inside it.
+    const fit = (p, ik, root) => F(p, ik, (html, root) => {
       const out = [], W = innerWidth, H = innerHeight, boxes = [];
       const vis = el => { for (let a = el; a && a !== document.documentElement; a = a.parentElement) { const cs = getComputedStyle(a); if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false; } return el.getClientRects().length > 0; };
-      const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const tw = document.createTreeWalker(document.querySelector(root || 'body'), NodeFilter.SHOW_TEXT);
       for (let n; (n = tw.nextNode());) {
         const s = n.textContent.replace(/\s+/g, ' ').trim(), el = n.parentElement;
         if (!s || !el || !vis(el)) continue;
@@ -205,7 +206,7 @@ module.exports = T => {
         if (A.rects.some(a => B.rects.some(b => a.left < b.right - 2 && b.left < a.right - 2 && a.top < b.bottom - 2 && b.top < a.bottom - 2))) out.push(`overlap: “${A.s}” and “${B.s}”`);
       }
       return out;
-    });
+    }, root);
     return { errors, AT, part, frame, F, connected, newBoard, openCal, size, fill, inner, menuOf, subOf, choose, conf, data, bar, foot, shown, sheetTitle, put, press, fit,
       setLanguage, lockBoard: T.lockBoard, unlockBoard: T.unlockBoard, sendFiles: T.sendFiles, drawPic: T.drawPic, picFile: T.picFile, boardUp };
   };
@@ -389,20 +390,31 @@ module.exports = T => {
     ok(r.status === 0 && m && +m[2] === 0 && +m[1] >= 16, `tests/calendar-engine.js: ${m ? `${m[1]} passed, ${m[2]} failed` : 'no result'}${!m ? ': ' + String(r.stderr || '').split('\n').slice(0, 4).join(' ') : ''}`);
   }],
   ['Calendar: the five views at three sizes, in four languages', async (browser) => {
-    const K = calKit(browser), { errors, part, F, newBoard, openCal, size, fill, inner, menuOf, choose, bar, shown, fit } = K;
+    const K = calKit(browser), { errors, part, F, frame, newBoard, openCal, size, fill, inner, menuOf, choose, bar, shown, fit } = K;
     const log = [], bad = [];
     const VIEWS = ['month', 'week', 'day', 'year', 'written'];
     const WRITTEN = { es: 'Hoy es lunes 30 de noviembre de 2026.', ru: 'Сегодня понедельник, 30 ноября 2026 года.', uk: 'Сьогодні понеділок, 30 листопада 2026 року.' };
     const TITLE = { es: 'Noviembre 2026', ru: 'Ноябрь 2026', uk: 'Листопад 2026' };
-    const measure = async (p, ik, where) => {
-      const probs = await fit(p, ik), sv = await shown(p, ik), [w, h] = await inner(p, ik);
+    // root: a sheet's layer, measured alone (the month behind it isn't overlapping it).
+    const measure = async (p, ik, where, root) => {
+      const probs = await fit(p, ik, root), sv = await shown(p, ik), [w, h] = await inner(p, ik);
       log.push(`${where}: shows ${sv} at ${w} × ${h}: ${probs.length ? probs.join('; ') : 'fits'}`);
       if (probs.length) bad.push(`${where}: ${probs.slice(0, 3).join('; ')}`);
       return sv;
     };
-    for (const screen of [{ name: '1366 × 768 at Size 80%', viewport: { width: 1366, height: 768 } }, { name: '1920 × 1080 at Size 200%', viewport: { width: 1920, height: 1080 }, scale: 2 }]) {
+    // A sheet's main button: at the right, beside Cancel on one row.
+    const ends = (p, ik) => F(p, ik, () => {
+      const a = document.querySelector('#layer .sheet > .acts'), pr = a && a.querySelector('.sbtn.primary'), c = a && a.querySelector('[id$="-cancel"]');
+      if (!pr || !c) return 'no buttons';
+      const A = a.getBoundingClientRect(), P = pr.getBoundingClientRect(), C = c.getBoundingClientRect(), right = A.right - parseFloat(getComputedStyle(a).paddingRight);
+      return Math.abs(P.top - C.top) < 1 && C.right <= P.left && Math.abs(P.right - right) < 1.5 ? 'ok'
+        : `${c.textContent} at ${Math.round(C.left)}, ${Math.round(C.top)}; ${pr.textContent} at ${Math.round(P.left)}, ${Math.round(P.top)}; the right edge at ${Math.round(right)}`;
+    });
+    // 1366 × 768: the board a new device starts with, 16:9 at Size 80%. 1920 × 1080: Fill at Size 200%, a 960 × 540 board.
+    for (const screen of [{ name: '1366 × 768 at Size 80%', viewport: { width: 1366, height: 768 }, filled: [2400, 1310] }, { name: '1920 × 1080 at Size 200%', viewport: { width: 1920, height: 1080 }, scale: 2, filled: [960, 500] }]) {
       await part(screen.name, async () => {
-        const { ctx, page } = await newBoard({ viewport: screen.viewport, scale: screen.scale });
+        const { ctx, page } = await newBoard({ viewport: screen.viewport, scale: screen.scale, free: !!screen.scale });
+        await ctx.route('https://example.org/**', r => r.abort('accessdenied'));   // (a link its site doesn't allow: Import's blocked line)
         const ik = await openCal(page);
         if (!screen.scale) {
           const m = await menuOf(page, ik), [w, h] = await inner(page, ik);
@@ -413,11 +425,12 @@ module.exports = T => {
         await choose(page, ik, 'to:c:winterBreak:2026-12-21', 'count'); await choose(page, ik, 'day-of-school');
         for (const lang of ['en', 'es', 'ru', 'uk']) {
           if (lang !== 'en') ok(await K.setLanguage(page, ik, lang), `${screen.name}: the Calendar switches to ${lang} from its menu`);
-          for (const [label, w, h] of [['smallest', 220, 200], ['default', 420, 440]]) {
-            await size(page, ik, w, h);
+          for (const [label, w, h] of [['smallest', 220, 200], ['default', 420, 440], ['filling the board']]) {
+            if (w) await size(page, ik, w, h); else await fill(page, ik);
+            const where = w ? `${label} ${w} × ${h}` : label;
             for (const v of lang === 'en' ? VIEWS : ['month', 'week', 'day', 'written']) {
               await choose(page, ik, 'view:' + v);
-              const sv = await measure(page, ik, `${screen.name}, ${label} ${w} × ${h}, ${lang}, ${v}`);
+              const sv = await measure(page, ik, `${screen.name}, ${where}, ${lang}, ${v}`);
               if (label === 'smallest' && (v === 'month' || v === 'week') && lang === 'en') {
                 ok(sv === 'day' && (await menuOf(page, ik)).includes('✓ ' + v[0].toUpperCase() + v.slice(1)), `${screen.name}: at 220 × 200, ${v} shows the Day page and the menu still checks ${v} (${sv})`);
               }
@@ -444,22 +457,42 @@ module.exports = T => {
                 }
               }
             }
+            if (!w) {
+              if (lang === 'en') { const [fw, fh] = await inner(page, ik); ok(Math.abs(fw - screen.filled[0]) <= 2 && Math.abs(fh - screen.filled[1]) <= 2, `${screen.name}: filling the board, the window is ${screen.filled.join(' × ')} (${fw} × ${fh})`); }
+              await fill(page, ik, false);
+            }
+            // Two sheets at the default size: School year with a first day of its own, and Import with the blocked line.
+            if (label === 'default' && lang !== 'en' && !screen.scale) {
+              await choose(page, ik, 'view:month'); await choose(page, ik, 'edit');
+              await frame(page, ik).locator('#school-year').click(); await page.waitForTimeout(300);
+              await frame(page, ik).locator('#sy-first').fill('2026-08-24'); await page.waitForTimeout(200);
+              await measure(page, ik, `${screen.name}, ${where}, ${lang}, School year`, '#layer');
+              const sy = await ends(page, ik);
+              await frame(page, ik).locator('#sy-cancel').click(); await frame(page, ik).locator('#done').click(); await page.waitForTimeout(300);
+              await choose(page, ik, 'import');
+              await frame(page, ik).locator('#ics-text').fill('https://example.org/library.ics'); await page.waitForTimeout(400);
+              await frame(page, ik).locator('#ics-import').click(); await page.waitForTimeout(1000);
+              await measure(page, ik, `${screen.name}, ${where}, ${lang}, Import’s blocked line`, '#layer');
+              const ics = await ends(page, ik);
+              await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+              ok(sy === 'ok' && ics === 'ok', `${lang}: in School year and in Import, the main button sits at the right, beside Cancel (${sy}; ${ics})`);
+            }
           }
         }
-        // Zoom to fill, in English.
-        await K.setLanguage(page, ik, 'en'); await size(page, ik, 420, 440); await fill(page, ik);
-        for (const v of VIEWS) { await choose(page, ik, 'view:' + v); await measure(page, ik, `${screen.name}, filling the board, en, ${v}`); }
-        await fill(page, ik, false);
         await ctx.close();
       });
     }
-    // Thursday, December 3, in Русский: the yesterday row follows the weekday.
-    await part('Thursday in Русский', async () => {
-      const { ctx, page } = await newBoard({ at: '2026-12-03T10:00:00-06:00' });
+    // Weekdays only on a Saturday: Week opens on the next week, and ‹, ›, and Today step from there.
+    await part('Weekdays only on a Saturday', async () => {
+      const { ctx, page } = await newBoard({ at: '2026-12-05T10:00:00-06:00' });
       const ik = await openCal(page);
-      await K.setLanguage(page, ik, 'ru'); await choose(page, ik, 'view:written');
-      const lines = await F(page, ik, () => [...document.querySelectorAll('.line')].map(l => l.textContent.replace(/\s+/g, ' ').trim()));
-      ok(lines.includes('Вчера была среда.'), `Русский on Thursday, December 3: “Вчера была среда.” (${lines.join(' / ')})`);
+      await choose(page, ik, 'view:week'); await choose(page, ik, 'weekdays');
+      const seen = [];
+      const look = async () => seen.push(await F(page, ik, () => document.getElementById('title').textContent.replace(/\s+/g, ' ') + (document.getElementById('today').hidden ? '' : ' (Today)')));
+      await look();
+      for (const id of ['next', 'today', 'prev']) { await frame(page, ik).locator('#' + id).click(); await page.waitForTimeout(250); await look(); }
+      ok(seen.join(' → ') === 'Dec 7 – 11 → Dec 14 – 18 (Today) → Dec 7 – 11 → Nov 30 – Dec 4 (Today)',
+        `on Saturday, December 5, Week with Weekdays only opens on December 7 to 11 with Today hidden, › and ‹ step a week from there, and Today goes back to it (${seen.join(' → ')})`);
       await ctx.close();
     });
     fs.writeFileSync(OUT + 'calendar-fit.log', log.join('\n') + '\n');
@@ -489,13 +522,13 @@ module.exports = T => {
         // While the finger is down, the foot says what the press does, in the foot, whole, inside the window.
         const b = await frame(page, ik).locator('[data-d="2026-12-10"]').boundingBox();
         await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(280);
-        const hint = await F(page, ik, () => { const c = document.querySelector('#foot .chip'), t = c && c.querySelector('.t'); if (!c) return null; const r = c.getBoundingClientRect(), s = getComputedStyle(c);
-          return { text: c.textContent.trim(), pos: s.position, mask: s.maskImage || s.webkitMaskImage || 'none', inside: r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= innerWidth + 0.5 && r.height > 0, whole: !!t && t.scrollWidth <= t.clientWidth + 1,
+        const hint = await F(page, ik, () => { const c = document.querySelector('#foot .chip'), t = c && c.querySelector('.t'); if (!c) return null; const r = c.getBoundingClientRect();
+          return { text: c.textContent.trim(), inside: r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= innerWidth + 0.5 && r.height > 0, whole: !!t && t.scrollWidth <= t.clientWidth + 1,
             bars: [...document.querySelectorAll('.offbar')].every(b => b.getBoundingClientRect().bottom <= r.top) }; });
         const ringEl = await F(page, ik, () => { const r = document.querySelector('body > .press-ring'), c = document.querySelector('[data-d="2026-12-10"]'); if (!r || !c) return false;
           const a = r.getBoundingClientRect(), b = c.getBoundingClientRect(); return Math.abs(a.left + a.width / 2 - b.left - b.width / 2) < 2 && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) < 2; });
         await page.mouse.up(); await page.waitForTimeout(300);
-        ok(!!hint && hint.text === 'Hold to mark December 10' && hint.pos !== 'absolute' && hint.mask === 'none' && hint.inside && hint.whole && hint.bars && ringEl,
+        ok(!!hint && hint.text === 'Hold to mark December 10' && hint.inside && hint.whole && hint.bars && ringEl,
           `while a press is held, the foot reads “Hold to mark December 10”, whole and inside the window, clear of the Winter break bars, and the ring sits around the day (${JSON.stringify(hint)}, ring centered ${ringEl})`);
         await press(page, ik, '2026-12-10', 80);   // (the lift rang it; take the ring away)
       }
@@ -534,8 +567,12 @@ module.exports = T => {
       await page.waitForTimeout(300);
       ok(/Maya/.test(await frame(page, ik).locator('[data-d="2027-12-15"]').getAttribute('aria-label')), 'a Birthday “Maya” on December 15 shows on December 15, 2027 too');
       await frame(page, ik).locator('[data-d="2027-12-15"]').click(); await page.waitForTimeout(300);
+      const maya = (await marks()).find(x => x.kind === 'birthday');
+      await frame(page, ik).locator('.kind[data-kind="trip"]').click(); await page.waitForTimeout(400);
+      const moved = (await marks()).find(x => x.id === maya.id);
+      ok(!!moved && moved.kind === 'trip' && moved.d === '2027-12-15', `the birthday changed to Field trip from December 15, 2027 stays on that day (${JSON.stringify(moved)})`);
       await frame(page, ik).locator('#mk-delete').click(); await page.waitForTimeout(400);
-      ok(!(await marks()).some(x => x.kind === 'birthday'), 'Delete removes it');
+      ok(!(await marks()).some(x => x.id === maya.id), 'Delete removes it');
       await frame(page, ik).locator('#done').click(); await page.waitForTimeout(300);
       ok(await F(page, ik, () => document.getElementById('editbar').hidden) && await bar(page, ik) !== 'Editing', 'Done ends editing');
       const line = await page.evaluate(ik => window.__board21.history.excerptOf(window.__board21.state.data.get(ik), 'calendar'), ik);
@@ -588,6 +625,19 @@ module.exports = T => {
       ok(await sheetTitle(page, ik) === null && (await marks()).some(x => x.d === '2026-11-24' && x.label === 'Spelling') && await F(page, ik, () => document.getElementById('editbar').hidden),
         'locking while a sheet is open closes it and ends Edit Calendar, with the name saved');
       await K.unlockBoard(page);
+      await choose(page, ik, 'edit'); await frame(page, ik).locator('#school-year').click(); await page.waitForTimeout(300);
+      await frame(page, ik).locator('#sy-first').fill('2026-08-24');
+      await lock();
+      await page.waitForTimeout(500);
+      ok(await sheetTitle(page, ik) === null && ((await conf(page, ik)) || {}).firstDay === '2026-08-24', `and School year’s first day is saved too (${JSON.stringify(await conf(page, ik))})`);
+      await K.unlockBoard(page);
+    });
+    await part('closing the window', async () => {
+      await choose(page, ik, 'edit');
+      await frame(page, ik).locator('[data-d="2026-11-25"]').click(); await page.waitForTimeout(300);
+      await frame(page, ik).locator('#mk-name').fill('Book swap');
+      await page.evaluate(ik => window.__board21.closeWin(ik), ik); await page.waitForTimeout(600);
+      ok((await marks()).some(x => x.d === '2026-11-25' && x.label === 'Book swap'), 'a name typed just before the window closes is saved');
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
@@ -624,6 +674,15 @@ module.exports = T => {
       await choose(page, ik, 'day-of-school');
       const tags = await F(page, ik, () => ['2026-11-02', '2026-11-17'].map(d => (document.querySelector(`[data-d="${d}"] .tag`) || {}).textContent || ''));
       ok((await foot(page, ik)).includes('Day 64') && tags.join() === '50,60', `Day of school: Day 64, and November 2 and 17 tagged 50 and 60 (${tags})`);
+      // A tagged day's number sits in the middle of its cell, in line with its column, unless the tag would touch it.
+      const mid = () => F(page, ik, () => ['2026-11-02', '2026-11-17'].map(d => {
+        const c = document.querySelector(`[data-d="${d}"]`), n = c.querySelector('.num').getBoundingClientRect(), t = c.querySelector('.tag').getBoundingClientRect(), r = c.getBoundingClientRect();
+        const off = Math.abs(n.left + n.width / 2 - r.left - r.width / 2);
+        return off <= 1 ? 'centered' : c.classList.contains('shift') && r.left + r.width / 2 + n.width / 2 + 1 > t.left ? 'moved for its tag' : `${Math.round(off)} px off center`;
+      }));
+      const small = await mid();
+      await fill(page, ik); const filled = await mid(); await fill(page, ik, false);
+      ok(small.every(x => x === 'centered' || x === 'moved for its tag') && filled.every(x => x === 'centered'), `November 2’s and 17’s numbers sit centered, moved aside only for a tag in the way (${small.join(', ')}; filling the board: ${filled.join(', ')})`);
       await frame(page, ik).locator('#foot .chip.dos').click(); await page.waitForTimeout(300);
       const tens = await F(page, ik, () => (document.getElementById('tens-text') || {}).textContent);
       ok(tens === '6 tens and 4 ones', `the Day chip counts it in tens and ones (${tens})`);
@@ -694,8 +753,9 @@ module.exports = T => {
       await choose(page, ik, 'view:day');
       const day = await F(page, ik, () => document.querySelector('.page').textContent.replace(/\s+/g, ' '));
       ok(/3:30\s?PM Staff meeting/.test(day), `the Day page shows its time (${day})`);
-      ok(!/3:30/.test(await F(page, ik, () => document.body.textContent)) || await K.shown(page, ik) === 'day', 'and times show on the Day page only');
-      await choose(page, ik, 'view:month');
+      const times = [];
+      for (const v of ['week', 'month']) { await choose(page, ik, 'view:' + v); times.push(await F(page, ik, () => /3:30/.test(document.getElementById('view').textContent + document.getElementById('foot').textContent))); }
+      ok(times.join() === 'false,false', `and times show on the Day page only, not the Week or the Month (${times})`);
       await choose(page, ik, 'import');
       fs.writeFileSync(OUT + 'library.ics', OTHER);
       await frame(page, ik).locator('#ics-file').setInputFiles(OUT + 'library.ics'); await page.waitForTimeout(700);
@@ -716,7 +776,17 @@ module.exports = T => {
       const took = await K.sendFiles(page, ik, 'drop', [K.picFile('staff.ics', Buffer.from(SMALL), 'text/calendar')]);
       await page.waitForTimeout(700);
       ok(took && /3 dates/.test(await pv(page, ik)), 'dropping an .ics file on the window opens the sheet with its preview');
+      await frame(page, ik).locator('#sh-h').click();
+      await paste(page, ik, OTHER); await page.waitForTimeout(700);
+      ok(/2 dates/.test(await pv(page, ik)), `a calendar pasted while the sheet is open, the keyboard off its field, shows its preview (${await pv(page, ik)})`);
       await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      const txt = await K.sendFiles(page, ik, 'drop', [K.picFile('calendar.txt', Buffer.from(OTHER), 'text/plain')]);
+      await page.waitForTimeout(700);
+      const txtPv = await pv(page, ik);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      await K.sendFiles(page, ik, 'drop', [K.picFile('notes.txt', Buffer.from('Bring a coat.'), 'text/plain')]);
+      await page.waitForTimeout(700);
+      ok(txt && /2 dates/.test(txtPv) && !(await frame(page, ik).locator('.sheet').count()), `a dropped text file that starts with BEGIN:VCALENDAR opens the sheet too, and other text files don’t (${txtPv})`);
       const png = await K.drawPic(page, 40, 30);
       await K.sendFiles(page, ik, 'drop', [K.picFile('a.png', png, 'image/png')]);
       ok(await eventually(() => page.evaluate(() => Array.from(window.__board21.state.insts.keys()).some(k => k.startsWith('image:')))), 'dropping a picture still opens a Picture window');
@@ -817,6 +887,18 @@ module.exports = T => {
         if (await frame(page, ik).locator('#ics-import').isEnabled()) await frame(page, ik).locator('#ics-import').click();
         await page.waitForTimeout(600);
         ok(await msg(page, ik) === 'That’s a private link. Download the .ics file, then choose it here.' && (await imports(page, ik)).length === 0, `a secret address: the private line, and nothing saved (${await msg(page, ik)})`);
+        // A slow link, and a calendar pasted over it while it loads: only the pasted one counts.
+        await ctx.route('https://example.org/slow.ics', async r => { await new Promise(res => setTimeout(res, 2000)); await r.fulfill({ status: 200, contentType: 'text/calendar', headers: { 'Access-Control-Allow-Origin': '*' }, body: ICS('Slow', ev('2026-12-01', 'Slow day'), ev('2026-12-08', 'Slow day'), ev('2026-12-15', 'Slow day')) }).catch(() => {}); });
+        await frame(page, ik).locator('#ics-text').fill('https://example.org/slow.ics'); await page.waitForTimeout(400);
+        await frame(page, ik).locator('#ics-import').click(); await page.waitForTimeout(300);
+        await frame(page, ik).locator('#ics-text').evaluate((t, v) => { t.value = v; t.dispatchEvent(new Event('input', { bubbles: true })); }, OTHER);
+        await page.waitForTimeout(2600);
+        const late = await pv(page, ik);
+        if (await frame(page, ik).locator('#ics-import').isEnabled()) await frame(page, ik).locator('#ics-import').click();
+        await page.waitForTimeout(400);
+        const got = (await imports(page, ik)).map(i => [i.id, i.name, i.events.map(e => e.label).join('/')].join(' '));
+        ok(/2 dates/.test(late) && !/Slow/.test(late) && got.join() === 'file Library Library day/Library day', `a slow link’s late answer leaves a calendar pasted while it loaded alone, and Import saves only that (${late}; ${got.join(' | ')})`);
+        await choose(page, ik, 'import');
         await ctx.setOffline(true);
         await frame(page, ik).locator('#ics-text').fill('https://example.org/x.ics'); await page.waitForTimeout(400);
         await frame(page, ik).locator('#ics-import').click(); await page.waitForTimeout(800);

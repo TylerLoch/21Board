@@ -195,8 +195,8 @@ const W = {
   stopwatch: { r: { w: 1100, h: 660 }, set: async (p, ik) => { await choose(p, ik, 'Lap list', { exact: true }); await lapsRun(p, ik, [5200, 4600, 3900, 5300, 4400], 2600); } },
   'task-timer': { r: { w: 760, h: 1000 }, set: async (p, ik) => { await taskSchedule(p, ik, [{ name: 'Reading', min: 20, emoji: 'book' }, { name: 'Writing', min: 15, emoji: 'pencil' }, { name: 'Clean up', min: 5, emoji: 'broom' }]); await frame(p, ik).locator('#btn-playpause').click(); await wait(p, 5000); } },
   // On the guide's Friday, through its own menu and taps: a Field trip on December 3 (from November's last row), Count down
-  // to › Winter break, and Day of school.
-  calendar: { r: { w: 840, h: 760 }, set: async (p, ik) => {
+  // to › Winter break, and Day of school. (A window this size keeps the days' names readable at the card's size.)
+  calendar: { r: { w: 560, h: 520 }, set: async (p, ik) => {
     const f = frame(p, ik);
     const menu = async (id, sub) => {
       await p.click(`.win[data-ikey="${ik}"] .win-label`); await wait(p, 300);

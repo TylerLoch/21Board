@@ -651,7 +651,7 @@ the theme, accent, and size of windows and menus in Settings.
 | **Language** | English, Español, Русский, Українська, or Pseudo, for every window. *⋯ ▸ Open in every language* opens one window in each. |
 | **Data** | The window's saved content and config as JSON. Edit it and *Send as a change from another tab* to test your `data` and `config` handlers. Copy it or clear it. |
 | **Events** | Every message between the widget and the board, and the widget's errors in red. |
-| **Checks** | Common problems: the SDK not first, files loaded from the Internet, localStorage, `alert()`, menu items the board will drop (more than 24, more than 16 in a submenu, a submenu inside a submenu, swatches that aren't `#hex`), a words table with no `"languages"`, `words.js` in a file that can't load it, and words missing from the table. Each has *Copy fix request*, a sentence to paste back to the AI tool. |
+| **Checks** | Common problems: the SDK not first, files loaded from the Internet, localStorage, `alert()`, menu items the board will drop (more than 24, more than 16 in a submenu, swatches or another submenu inside a submenu, swatches that aren't `#hex`), a words table with no `"languages"`, `words.js` in a file that can't load it, and words missing from the table. Each has *Copy fix request*, a sentence to paste back to the AI tool. |
 | **⋯** | Reload the widget, reset its window, open another window, open one in every language, switch the board shape, show the widget on its own, and *Copy for 21Board* (the HTML with its SDK path set for the `widgets/` folder, plus a `widgets/registry.js` entry). |
 
 The footer shows the window's content size, shape lock, minimum size, and board size.

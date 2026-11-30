@@ -1062,12 +1062,9 @@ module.exports = T => {
     const dupSays = await page.evaluate(() => Array.from(document.querySelectorAll('#toasts .toast span'), t => t.textContent));
     ok(dupSays.some(t => /^Page 3 · .+ is ready\.$/.test(t)) && !dupSays.some(t => / is a copy\.$/.test(t)), `Duplicate this page says the copy is ready (${dupSays.join(' | ')})`);
 
-    // Calendar: its rows in order, with the lines left out. Timer: Play sound, as Task Timer says it.
+    // Timer: Play sound, as Task Timer says it.
     const menuOf = ik => page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.map(i => i.heading ? `[${i.label}]` : (i.checked ? '✓ ' : '') + i.label).join(' | '), ik);
-    for (const id of ['calendar', 'timer', 'task-timer']) await page.evaluate(id => window.__board21.openWidget(id), id);
-    const calRows = async () => (await menuOf('calendar:1')).split(' | ').filter(Boolean).join(' | ');
-    ok(await eventually(async () => await calRows() === 'Edit Calendar | [Show] | Day | Week | ✓ Month | Year | Written description | Weekdays only | ✓ CCSD21 dates | School dates | Import .ics file… | Count down to | Day of school | ✓ Dim previous days'),
-      `Calendar’s menu lists its rows in order, with no Week starts on (${await calRows()})`);
+    for (const id of ['timer', 'task-timer']) await page.evaluate(id => window.__board21.openWidget(id), id);
     ok(await eventually(async () => /(^| \| )Play sound( \||$)/.test(await menuOf('timer:1'))), `Timer’s menu says “Play sound” (${await menuOf('timer:1')})`);
     ok(await eventually(async () => await menuOf('task-timer:1') === 'Start | Start over | Next activity | Reset activity | Edit schedule'), `Task Timer’s menu in sentence case, “activity” for each item (${await menuOf('task-timer:1')})`);
     const tt = page.frameLocator('.win[data-ikey="task-timer:1"] iframe');

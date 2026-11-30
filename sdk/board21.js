@@ -987,14 +987,15 @@
           }) };
           var item = { id: String(i.id || ''), label: String(i.label || ''), icon: i.icon || '', checked: i.checked == null ? undefined : !!i.checked, disabled: !!i.disabled, separator: !!i.separator };
           if (i.value != null && i.value !== '') item.value = String(i.value);
-          // A submenu's items as they are (the board cuts to 16 and leaves a nested one out; the dev window's Checks name both).
+          // A submenu's items as they are (the board cuts to 16 and leaves out a nested one, swatches, and choices, marked as
+          // sub; the dev window's Checks name them).
           if (Array.isArray(i.sub)) item.sub = i.sub.map(function (x) {
             x = x || {};
             if (x.separator) return { separator: true };
             if (x.heading) return { heading: true, label: String(x.label || '') };
             var o = { id: String(x.id || ''), label: String(x.label || ''), checked: x.checked == null ? undefined : !!x.checked, disabled: !!x.disabled };
             if (x.value != null && x.value !== '') o.value = String(x.value);
-            if (x.sub) o.sub = true;
+            if (x.sub || Array.isArray(x.swatches) || Array.isArray(x.choices)) o.sub = true;
             return o;
           });
           return item;

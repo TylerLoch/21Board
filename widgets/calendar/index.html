@@ -78,7 +78,7 @@
   .day.today.rung { background: var(--b21-accent); }
   .day:focus-visible { z-index: 4; }
   .day.tenth::after { content: ""; position: absolute; inset: 1px; border: 2px solid var(--gold); border-radius: inherit; pointer-events: none; }
-  .day.tenth .num { align-self: flex-start; padding-left: 3px; }
+  .day.tenth.shift .num { align-self: flex-start; padding-left: 3px; }
   .day .tag { position: absolute; z-index: 1; top: 0; right: 0; display: flex; align-items: center; gap: 1px; padding: 1px 4px 1px 3px; border-radius: 0 clamp(6px, 1.6vmin, 12px) 0 6px; background: var(--gold); color: var(--b21-bg); font-size: var(--tagf, 10px); font-weight: 800; line-height: 1.15; }
   .day .tag svg.i { width: 1.05em; height: 1.05em; fill: currentColor; stroke: none; }
   .day.tight .tag { font-size: 0; padding: 4px; }
@@ -221,7 +221,7 @@
   .note { margin: 0; font-size: 13.5px; color: var(--b21-muted); }
   .msg { margin: 0; font-size: 14px; font-weight: 600; color: var(--b21-danger); }
   .acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 2px; }
-  .acts .sp { flex: 1; }
+  .acts .end { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   /* A sheet taller than the window scrolls under its buttons, which stay at the bottom. */
   .sheet > .acts { position: sticky; bottom: -12px; z-index: 1; margin: 0 -16px -12px; padding: 2px 16px 12px; background: var(--b21-bg); }
   .sbtn { min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--b21-surface-2); font-weight: 700; font-size: 15px; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
@@ -578,14 +578,17 @@
     grid.style.setProperty('--tagf', Math.max(10, Math.min(16, cw / 12)) + 'px');
     grid.classList.toggle('noitems', ch < 44);
     bars(grid);
-    if (ch < 44) return;
-    for (const c of grid.querySelectorAll('.day')) {
-      const its = c.querySelector('.its');
-      if (its) fitItems(c, its, itf);
+    // A tagged day's number stays in the middle. Where its tag touches it, the number moves left, and if the tag still
+    // touches it, the tag shrinks to a dot.
+    for (const c of grid.querySelectorAll('.day.tenth')) {
       const tag = c.querySelector('.tag'), num = c.querySelector('.num');
-      c.classList.remove('tight');
-      if (tag && num) { const a = tag.getBoundingClientRect(), b = num.getBoundingClientRect(); if (a.left < b.right + 1 && a.bottom > b.top) c.classList.add('tight'); }
+      c.classList.remove('shift', 'tight');
+      if (!tag || !num) continue;
+      const hits = () => { const a = tag.getBoundingClientRect(), b = num.getBoundingClientRect(); return a.left < b.right + 1 && a.bottom > b.top; };
+      if (hits()) { c.classList.add('shift'); if (hits()) c.classList.add('tight'); }
     }
+    if (ch < 44) return;
+    for (const c of grid.querySelectorAll('.day')) { const its = c.querySelector('.its'); if (its) fitItems(c, its, itf); }
   }
   function fitItems(cell, its, itf) {
     for (const r of its.querySelectorAll('.irow')) { while (r.firstChild) its.insertBefore(r.firstChild, r); r.remove(); }
@@ -637,14 +640,13 @@
   }
 
   // ---- Week -------------------------------------------------------------------------------------------------------
+  // The day a week is shown from: with Weekdays only, a Saturday or Sunday stands for the next week.
+  const weekBase = d => (config.weekdays && Cal.isWeekend(d) ? Cal.addDays(d, d.getDay() === 6 ? 2 : 1) : d);
   function weekView(view) {
     const t = m.today, wd = config.weekdays;
-    let base = m.week;
-    if (wd && Cal.isWeekend(base) && Cal.same(base, t)) base = Cal.addDays(base, base.getDay() === 6 ? 2 : 1);
-    const days = Cal.weekCells(base, wd);
+    const days = Cal.weekCells(weekBase(m.week), wd);
     $('title').textContent = new Intl.DateTimeFormat(Board21.locale, { month: 'short', day: 'numeric' }).formatRange(days[0], days[days.length - 1]);
-    const cur = days.some(d => Cal.same(d, t));
-    $('today').hidden = cur;
+    $('today').hidden = Cal.same(days[0], Cal.weekCells(weekBase(t), wd)[0]);   // (the week Today goes to)
     const wk = h('div', { class: 'week', style: `--cols:${days.length}` });
     for (const d of days) {
       const k = Cal.ymd(d), school = ix.isSchool(d), diff = Cal.dayDiff(t, d), items = itemsOf(d);
@@ -872,7 +874,7 @@
   function step(n) {
     const v = shownView();
     clearRing(true);
-    if (v === 'week') m.week = Cal.addDays(m.week, 7 * n);
+    if (v === 'week') m.week = Cal.addDays(weekBase(m.week), 7 * n);
     else if (v === 'year') m.year += n;
     else { const d = new Date(m.month.y, m.month.m + n, 1); m.month = { y: d.getFullYear(), m: d.getMonth() }; }
     render();
@@ -1002,6 +1004,12 @@
     if (s.type !== 'count' && node.querySelector('#mk-name') && s.id) node.focus({ preventScroll: true });
     else f.focus({ preventScroll: true });
   }
+  // What the open sheet holds, saved now: a mark, or School year's days once changed and in order.
+  function keepSheet() {
+    const s = m.sheet;
+    if (s && s.type === 'mark') { clearTimeout(s.nameT); commitMark(s, true); }
+    if (s && s.keep) s.keep();
+  }
   function closeSheet(keepFocus) {
     const s = m.sheet;
     if (!s) return;
@@ -1045,13 +1053,13 @@
       icon(mk.kind), h('span', { class: 'nm', text: markName(mk) }), mk.to ? h('span', { class: 'dates', text: runDates(mk) }) : null));
     openSheet({ type: 'list', d: k }, sheetBox(head(d, { weekday: 'long', month: 'long', day: 'numeric' }), [
       h('div', { class: 'imps' }, rows),
-      h('div', { class: 'acts' }, h('span', { class: 'sp' }), h('button', { class: 'sbtn', type: 'button', id: 'mk-add', onclick: () => openMark(null, k) }, icon('plus'), Board21.t('sheet.add')),
-        h('button', { class: 'sbtn primary', type: 'button', id: 'mk-done', onclick: closeSheet }, Board21.t('b21.done')))]));
+      h('div', { class: 'acts' }, h('span', { class: 'end' }, h('button', { class: 'sbtn', type: 'button', id: 'mk-add', onclick: () => openMark(null, k) }, icon('plus'), Board21.t('sheet.add')),
+        h('button', { class: 'sbtn primary', type: 'button', id: 'mk-done', onclick: closeSheet }, Board21.t('b21.done'))))]));
   }
   // The mark sheet. Changes save as you go: a kind or Days at once, the name 500 ms after the last key and on Done.
   function openMark(mk, k) {
     const full = !mk && content.marks.length >= Cal.MAX_MARKS;
-    const s = mk ? { type: 'mark', id: mk.id, d: mk.kind === 'birthday' ? mk.d : mk.d, tapped: k, kind: mk.kind, label: mk.label || '', days: mk.to ? Cal.dayDiff(Cal.parse(mk.d), Cal.parse(mk.to)) + 1 : 1, saved: true, touched: false }
+    const s = mk ? { type: 'mark', id: mk.id, d: mk.d, born: mk.kind === 'birthday' ? mk.d : null, tapped: k, kind: mk.kind, label: mk.label || '', days: mk.to ? Cal.dayDiff(Cal.parse(mk.d), Cal.parse(mk.to)) + 1 : 1, saved: true, touched: false }
       : { type: 'mark', id: null, d: k, tapped: k, kind: 'event', label: '', days: 1, saved: false, touched: false, full };
     const titleDay = Cal.parse(mk && mk.kind !== 'birthday' ? mk.d : k);
     const name = h('input', { id: 'mk-name', maxlength: '40', autocomplete: 'off', enterkeyhint: 'done', placeholder: Board21.t('kind.' + s.kind), 'aria-label': Board21.t('sheet.name') });
@@ -1059,7 +1067,7 @@
     name.addEventListener('input', () => { s.label = name.value; s.touched = true; clearTimeout(s.nameT); s.nameT = setTimeout(() => commitMark(s), 500); });
     name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); closeSheet(); } });
     const kinds = h('div', { class: 'chips', role: 'radiogroup', 'aria-label': Board21.t('sheet.kind') }, Cal.KINDS.map(kd => h('button', { class: 'kind k-' + kd, type: 'button', role: 'radio', 'aria-checked': String(s.kind === kd), 'data-kind': kd,
-      onclick: () => { s.kind = kd; s.touched = true; if (kd === 'birthday') s.days = 1; name.placeholder = Board21.t('kind.' + kd); commitMark(s); drawSteps(); kinds.querySelectorAll('.kind').forEach(b => b.setAttribute('aria-checked', String(b.dataset.kind === kd))); } }, icon(kd), Board21.t('kind.' + kd))));
+      onclick: () => { if (s.kind === 'birthday' && kd !== 'birthday') s.d = s.tapped; else if (kd === 'birthday' && s.born) s.d = s.born; s.kind = kd; s.touched = true; if (kd === 'birthday') s.days = 1; name.placeholder = Board21.t('kind.' + kd); commitMark(s); drawSteps(); kinds.querySelectorAll('.kind').forEach(b => b.setAttribute('aria-checked', String(b.dataset.kind === kd))); } }, icon(kd), Board21.t('kind.' + kd))));
     const steps = h('div', {});
     function drawSteps() {
       steps.replaceChildren(s.kind === 'birthday' ? h('p', { class: 'note', id: 'mk-yearly', text: Board21.t('sheet.yearly') })
@@ -1071,9 +1079,9 @@
     drawSteps();
     const acts = h('div', { class: 'acts' },
       h('button', { class: 'sbtn danger', type: 'button', id: 'mk-delete', hidden: !mk && !s.label, onclick: () => deleteMark(s) }, icon('trash'), Board21.t('sheet.delete')),
-      h('span', { class: 'sp' }),
-      mk ? h('button', { class: 'sbtn', type: 'button', id: 'mk-add', onclick: () => { commitMark(s, true); openMark(null, s.tapped); } }, icon('plus'), Board21.t('sheet.add')) : null,
-      h('button', { class: 'sbtn primary', type: 'button', id: 'mk-done', onclick: closeSheet }, Board21.t('b21.done')));
+      h('span', { class: 'end' },
+        mk ? h('button', { class: 'sbtn', type: 'button', id: 'mk-add', onclick: () => { commitMark(s, true); openMark(null, s.tapped); } }, icon('plus'), Board21.t('sheet.add')) : null,
+        h('button', { class: 'sbtn primary', type: 'button', id: 'mk-done', onclick: closeSheet }, Board21.t('b21.done'))));
     openSheet(s, sheetBox(head(titleDay, { weekday: 'long', month: 'long', day: 'numeric' }), [
       full ? h('p', { class: 'msg', id: 'mk-full', text: Board21.t('sheet.full') }) : null,
       h('label', { class: 'fld' }, h('span', { text: Board21.t('sheet.name') }), name), kinds, steps, acts]));
@@ -1121,31 +1129,35 @@
     f.value = inYear(config.firstDay) || cf; l.value = inYear(config.lastDay) || cl;
     const msg = h('p', { class: 'msg', id: 'sy-msg', hidden: true, text: Board21.t('year.order') });
     const useC = h('button', { class: 'sbtn', type: 'button', id: 'sy-ccsd', onclick: () => { config.firstDay = null; config.lastDay = null; closeSheet(); changed(); } }, Board21.t('year.useCcsd'));
+    const s = { type: 'school', touched: false };
     const differs = () => { useC.hidden = !blk || (f.value === cf && l.value === cl); };
-    f.addEventListener('input', differs); l.addEventListener('input', differs);
+    f.addEventListener('input', () => { s.touched = true; differs(); }); l.addEventListener('input', () => { s.touched = true; differs(); });
     differs();
     if (blk && (config.firstDay || config.lastDay)) useC.hidden = false;
-    const save = () => {
+    // The days into config, unless the last comes before the first.
+    const take = () => {
       const a = Cal.parse(f.value), b = Cal.parse(l.value);
-      if (a && b && b <= a) { msg.hidden = false; return; }
+      if (a && b && b <= a) return false;
       config.firstDay = a && f.value !== cf ? f.value : null;
       config.lastDay = b && l.value !== cl ? l.value : null;
-      closeSheet(); changed();
+      return true;
     };
-    openSheet({ type: 'school' }, sheetBox(Board21.t('edit.year'), [
+    const save = () => { if (!take()) { msg.hidden = false; return; } closeSheet(); changed(); };
+    s.keep = () => { if (s.touched && take()) saveConfig(); };
+    openSheet(s, sheetBox(Board21.t('edit.year'), [
       h('label', { class: 'fld' }, h('span', { text: Board21.t('year.first') }), f),
       h('label', { class: 'fld' }, h('span', { text: Board21.t('year.last') }), l),
       h('p', { class: 'note', id: 'sy-note', text: Board21.t(blk ? 'year.noteCcsd' : 'year.note') }), msg,
-      h('div', { class: 'acts' }, useC, h('span', { class: 'sp' }), h('button', { class: 'sbtn', type: 'button', id: 'sy-cancel', onclick: closeSheet }, Board21.t('b21.cancel')),
-        h('button', { class: 'sbtn primary', type: 'button', id: 'sy-save', onclick: save }, Board21.t('sheet.save')))]));
+      h('div', { class: 'acts' }, useC, h('span', { class: 'end' }, h('button', { class: 'sbtn', type: 'button', id: 'sy-cancel', onclick: closeSheet }, Board21.t('b21.cancel')),
+        h('button', { class: 'sbtn primary', type: 'button', id: 'sy-save', onclick: save }, Board21.t('sheet.save'))))]));
   }
   // Count down to › Choose a day…: tomorrow to two years ahead. Only the date is saved.
   function openChoose() {
     const t = m.today, f = h('input', { type: 'date', id: 'ch-day', min: Cal.ymd(Cal.addDays(t, 1)), max: Cal.ymd(new Date(t.getFullYear() + 2, t.getMonth(), t.getDate())) });
     f.value = config.countTo && config.countTo.day ? config.countTo.day : Cal.ymd(Cal.addDays(t, 1));
     const done = () => { const d = Cal.parse(f.value); if (d && d > t) { config.countTo = { day: f.value }; closeSheet(); changed(); } else closeSheet(); };
-    openSheet({ type: 'choose' }, sheetBox(Board21.t('choose.title'), [f, h('div', { class: 'acts' }, h('span', { class: 'sp' }),
-      h('button', { class: 'sbtn', type: 'button', id: 'ch-cancel', onclick: closeSheet }, Board21.t('b21.cancel')), h('button', { class: 'sbtn primary', type: 'button', id: 'ch-done', onclick: done }, Board21.t('b21.done')))]));
+    openSheet({ type: 'choose' }, sheetBox(Board21.t('choose.title'), [f, h('div', { class: 'acts' }, h('span', { class: 'end' },
+      h('button', { class: 'sbtn', type: 'button', id: 'ch-cancel', onclick: closeSheet }, Board21.t('b21.cancel')), h('button', { class: 'sbtn primary', type: 'button', id: 'ch-done', onclick: done }, Board21.t('b21.done'))))]));
   }
   // Today's day of school, big, in tens and ones for the class to count.
   function tensAndOnes(n) {
@@ -1201,7 +1213,7 @@
     return L.read(link, Object.assign({ fetch: (u, o) => fetch(u, o), key, cap: 100000, today: Cal.ymd(m.today) }, icsWindow()));
   }
   function openIcs(start) {
-    const s = { type: 'ics', mode: null, link: null, parsed: null, name: '', src: 'paste', msg: null, msgUrl: null, busy: false };
+    const s = { type: 'ics', mode: null, link: null, parsed: null, name: '', src: 'paste', msg: null, msgUrl: null, busy: false, seq: 0 };
     const text = h('textarea', { id: 'ics-text', spellcheck: 'false', 'aria-label': Board21.t('ics.paste') });
     const file = h('input', { type: 'file', id: 'ics-file', accept: '.ics,text/calendar', hidden: true });
     const list = h('div', { class: 'imps', id: 'ics-list' });
@@ -1250,13 +1262,13 @@
       const ready = s.mode === 'link' ? !s.busy && !(s.msg && s.msg !== 'later' && s.msg !== 'offline') : !!(s.parsed && s.parsed.events.length);
       imp.disabled = !ready;
       const active = s.mode || text.value.trim();
-      acts.replaceChildren(dl, h('span', { class: 'sp' }), ...(active ? [cancel, imp] : [done]));
+      acts.replaceChildren(dl, h('span', { class: 'end' }, ...(active ? [cancel, imp] : [done])));
     };
     // The field: text that starts with BEGIN:VCALENDAR, or a link.
-    const look = () => {
+    const look = s.look = () => {
       clearTimeout(s.readT);
       const v = text.value.trim();
-      s.parsed = null; s.msg = null; s.msgUrl = null; s.link = null; s.mode = null;
+      s.seq++; s.busy = false; s.parsed = null; s.msg = null; s.msgUrl = null; s.link = null; s.mode = null;
       if (!v) return s.draw();
       if (/^BEGIN:VCALENDAR/i.test(v)) { s.mode = 'text'; s.src = 'paste'; s.name = ''; preview(Ics.parse(v, cap('file'))); return; }
       const n = L.normalize(v, { bare: true });
@@ -1275,10 +1287,12 @@
     file.addEventListener('change', () => { if (file.files && file.files[0]) takeFile(file.files[0]); file.value = ''; });
     s.takeFile = async f => {
       text.value = '';
-      s.mode = 'file'; s.src = 'file'; s.link = null; s.parsed = null; s.msg = null; s.msgUrl = null;
+      clearTimeout(s.readT);
+      s.seq++; s.busy = false; s.mode = 'file'; s.src = 'file'; s.link = null; s.parsed = null; s.msg = null; s.msgUrl = null;
       s.name = String(f.name || '').replace(/\.ics$/i, '').slice(0, 60);
       if (f.size > Ics.MAX_BYTES) { s.msg = 'tooBig'; return s.draw(); }
-      const r = Ics.parse(new Uint8Array(await f.arrayBuffer()), cap('file'));
+      const seq = s.seq, r = Ics.parse(new Uint8Array(await f.arrayBuffer()), cap('file'));
+      if (m.sheet !== s || s.seq !== seq) return;
       if (r.name) s.name = r.name;
       preview(r);
     };
@@ -1287,8 +1301,8 @@
       if (s.mode === 'link' && !s.parsed) {
         if (s.msg === 'maxLinks') return;
         s.busy = true; s.msg = null; s.draw();
-        const link = s.link, id = Cal.linkId(link.url), r = await readLinkNow(link);
-        if (m.sheet !== s) return;
+        const link = s.link, seq = s.seq, id = Cal.linkId(link.url), r = await readLinkNow(link);
+        if (m.sheet !== s || s.seq !== seq || s.link !== link) return;   // (closed, or the field changed meanwhile)
         s.busy = false;
         if (r.error) { s.msg = r.error; s.msgUrl = link.url; return s.draw(); }
         if (!r.events.length) { s.msg = 'none'; return s.draw(); }
@@ -1339,13 +1353,17 @@
   });
   document.addEventListener('drop', e => {
     if (locked || e.defaultPrevented || !e.dataTransfer) return;
-    const f = [...e.dataTransfer.files].find(x => /\.ics$/i.test(x.name || '') || /text\/calendar/i.test(x.type || ''));
-    if (!f) return;
+    const files = [...e.dataTransfer.files], f = files.find(x => /\.ics$/i.test(x.name || '') || /text\/calendar/i.test(x.type || ''));
+    if (f) { e.preventDefault(); return startIcs({ file: f }); }
+    // One text file, up to 5 MB, that may be a calendar: its first bytes say. Anything else it could be (a picture, a
+    // .21board or .json file) still goes to the board, which does nothing with other text.
+    const t = files.length === 1 ? files[0] : null;
+    if (!t || t.size > Ics.MAX_BYTES || !(t.type === '' || /^text\//i.test(t.type)) || /\.(21board|json|png|jpe?g|jfif|gif|webp|avif|svgz?|hei[cf]|bmp|tiff?)$/i.test(t.name || '')) return;
     e.preventDefault();
-    startIcs({ file: f });
+    t.slice(0, 64).text().then(head => { if (/^\uFEFF?\s*BEGIN:VCALENDAR/i.test(head) && !locked) startIcs({ file: t }); }, () => {});
   });
   function startIcs(what) {
-    if (m.sheet && m.sheet.type === 'ics') { if (what.file) m.sheet.takeFile(what.file); else { const t = $('ics-text'); t.value = what.text; t.dispatchEvent(new Event('input')); clearTimeout(m.sheet.readT); setTimeout(() => t.dispatchEvent(new Event('change')), 0); } return; }
+    if (m.sheet && m.sheet.type === 'ics') { if (what.file) m.sheet.takeFile(what.file); else { $('ics-text').value = what.text; m.sheet.look(); } return; }
     if (m.sheet) closeSheet();
     openIcs(what);
   }
@@ -1397,7 +1415,7 @@
     locked = !!v;
     if (locked) {
       endPress(true);
-      if (m.sheet) closeSheet(true);   // (what was typed is saved first)
+      if (m.sheet) { keepSheet(); closeSheet(true); }   // (what was typed is saved first)
       if (m.editing) m.editing = false;
     }
     applyMin(); setMenu(); render();
@@ -1434,6 +1452,7 @@
     setMenu(); render();
   });
   Board21.on('lock', v => setLocked(v));
+  Board21.on('beforeclose', keepSheet);   // (the window closing, or starting again in another language)
 
   // Day 100: confetti falls once, the first time a view shows it in this window, or holds still for 3 s with Reduce motion.
   function party() {
