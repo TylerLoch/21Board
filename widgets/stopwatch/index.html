@@ -111,16 +111,16 @@
   .face.cueing .note, .face.cueing .rec { visibility: hidden; }
 
   /* Beat the record: a line above the time, and a track under it with the record's mark. The mark is one color
-     wherever it shows: the line's flag, the pole, and the pennant. The line is as tall as its capitals, so the tails
-     of g, р, and у reach into the gap under it. */
+     wherever it shows: the checkered flag on the line, and the same flag on a post at the record on the track. The
+     line is as tall as its capitals, so the tails of g, р, and у reach into the gap under it. */
   .rec {
     display: flex; align-items: center; justify-content: center; gap: .34em; white-space: nowrap; overflow-x: clip; overflow-y: visible;
     line-height: 1; font-weight: 500; color: var(--b21-muted); font-variant-numeric: tabular-nums;
   }
   .rec > span, .rec > b { text-box: trim-both cap alphabetic; }
   .rec svg { flex: none; width: 1em; height: 1em; }
-  .rec .flag { color: var(--b21-text); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .rec .flag .pen { fill: currentColor; }
+  .rec .flag { color: var(--b21-text); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .rec .flag .sq { fill: currentColor; stroke: none; }
   .rec .star { fill: currentColor; }
   .rec b { color: var(--b21-text); font-weight: 650; }
   .rec .diff::before { content: "\00b7"; margin: 0 .34em 0 .1em; opacity: .7; }
@@ -139,7 +139,6 @@
     --rail: color-mix(in srgb, var(--b21-text) 16%, var(--b21-bg));
     --run-a: var(--b21-accent); --run-b: color-mix(in srgb, var(--b21-muted) 42%, var(--b21-bg));
     --mark: var(--b21-text);
-    --pen: max(calc(var(--th) * 1.05), var(--penmin, 0px));
   }
   .face.long .track { --run-b: var(--b21-success); }
   .face.best .track { --run-a: var(--b21-success); --run-b: var(--b21-success); --mark: var(--b21-success); }
@@ -149,11 +148,16 @@
   .track.nofill .fill { opacity: 0; }
   .gain { left: var(--lop, 0px); width: calc(var(--hip, 0px) - var(--lop, 0px)); border-radius: 0; opacity: 0;
     background: color-mix(in srgb, var(--b21-success) 30%, var(--b21-bg)); }
-  .pole, .was { position: absolute; left: var(--flagp, 0px); width: max(2px, calc(var(--th) * .26)); transform: translateX(-50%); border-radius: 99px; background: var(--mark); }
-  .pole { top: 0; bottom: 0; transition: opacity .3s ease; }
-  .pole::after { content: ""; position: absolute; left: 50%; top: 0; width: calc(var(--pen) * 1.3); height: var(--pen); background: var(--mark); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  /* The record's mark: a post at its place on the track, through the rail, with the line's checkered flag at its top,
+     standing on the rail. The script sets every size in whole pixels, and draws the flag. */
+  .pole { position: absolute; left: calc(var(--flagp, 0px) - var(--pl, 1px)); top: var(--pt, 0px); width: var(--pw, 2px); height: var(--ph, 0px);
+    border-radius: 0 0 99px 99px; background: var(--mark); transition: opacity .3s ease; }
+  .pole svg { position: absolute; overflow: visible; }
+  .pole .on { fill: var(--mark); }
+  .pole .off { fill: var(--b21-bg); }
   .track.noflag .pole { opacity: 0; }
-  .was { left: var(--ghostp, 0px); top: calc(var(--th) * 1.15); height: calc(var(--th) * 1.8); opacity: 0; background: var(--b21-muted); }
+  .was { position: absolute; left: var(--ghostp, 0px); top: calc(var(--th) * 1.15); width: max(2px, calc(var(--th) * .26)); height: calc(var(--th) * 1.8);
+    transform: translateX(-50%); border-radius: 99px; opacity: 0; background: var(--b21-muted); }
   .face.best.has-ghost .gain { opacity: 1; }
   .face.best.has-ghost .was { opacity: .6; }
   .face.glide .fill { transition: width .8s var(--ease), opacity .4s ease; }
@@ -261,7 +265,7 @@
         class="slot dig frac" data-k="f2" aria-hidden="true"><i></i></span>
     </div>
   </div>
-  <div class="track box none" id="track" aria-hidden="true"><div class="rail"></div><div class="gain"></div><div class="fill"></div><div class="was"></div><div class="pole"></div></div>
+  <div class="track box none" id="track" aria-hidden="true"><div class="rail"></div><div class="gain"></div><div class="fill"></div><div class="was"></div><div class="pole"><svg aria-hidden="true"><path class="off"/><path class="on" fill-rule="evenodd"/></svg></div></div>
   <p class="note box" id="note"><svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 4M6.6 6.6C3.7 8.5 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span
     class="lbl" id="noteLbl"></span><span class="val" id="noteVal"></span><span class="lbl lbl2" id="noteLbl2" data-t="total">Total</span><span class="val val2" id="noteVal2"></span></p>
   <p class="cue box" id="cue" aria-hidden="true" data-t="cue">Let go to stop</p>
@@ -693,8 +697,8 @@
     for (d = 0; d < 10; d++) { probe.textContent = String(d); dw = Math.max(dw, probe.getBoundingClientRect().width); }
     var c = document.createElement('canvas').getContext('2d');
     c.font = wt + ' ' + R + 'px ' + fam;
-    var dh = 0;
-    for (d = 0; d < 10; d++) dh = Math.max(dh, c.measureText(String(d)).actualBoundingBoxAscent);
+    var dh = 0, dn = 0, ink;
+    for (d = 0; d < 10; d++) { ink = c.measureText(String(d)); dh = Math.max(dh, ink.actualBoundingBoxAscent); dn = Math.max(dn, ink.actualBoundingBoxDescent); }
     var cap = c.measureText('H').actualBoundingBoxAscent || dh;
     var col = c.measureText(':'), dot = c.measureText('.');
     var colInk = col.actualBoundingBoxLeft + col.actualBoundingBoxRight;
@@ -712,6 +716,7 @@
     var m = {
       dw: dw / R * 0.97,                       // a touch tighter than the font's own figure width
       dh: (dh || R * 0.72) / R,
+      dn: dn / R,                              // how far a round digit reaches under the line
       cap: (cap || R * 0.72) / R,
       side: side / R,                          // a round digit's side bearing in its slot
       cw: (colInk / R) + 0.17,                 // colon: its ink plus a little air each side
@@ -761,9 +766,10 @@
   var cur = { mode: '', klass: -1, hund: null, key: '', noteShort: false, noRoom: false, L: null };
 
   // Where everything goes, from the window alone. The buttons have one place for each window size, worked out from
-  // the face with the line under the time: the time, the line, and the buttons, centred together as one group. Every
-  // mode lays itself out around them: Laps, Hide time, and Beat the record above them, and the Lap list beside the
-  // time, or under the buttons in a window taller than it is wide. So no setting, mid-run or not, moves Lap or Stop.
+  // Beat the record's face and the face with the line under the time: low enough for each to sit centred, with as much
+  // room under the buttons as over its top line. Every mode lays itself out around them: Laps, Hide time, and Beat the
+  // record above them, and the Lap list beside the time, or under the buttons in a window taller than it is wide. So no
+  // setting, mid-run or not, moves Lap or Stop.
   // Within a run only the time's digits and the list's rows change, past ten minutes and past an hour.
   // With probeOnly set, it only answers whether the Lap list fits with room to read, for the window's minimum size.
   // Mx: other words' metrics, such as English's (wordsMin).
@@ -803,9 +809,48 @@
     var gapF = Math.round(clamp(Fsolo * 0.13, gap, 96));   // big type gets more air above the buttons
     if (gapF > gap) { timeH -= gapF - gap; gap = gapF; Fsolo = fitW(wAnc, innerW, timeH); }
 
-    // The buttons' place: the face with the line under the time, centred a whisker above the middle. A fifth of
-    // the time's size, so the latest lap reads from the room. At the very smallest sizes the line would squeeze
-    // the time against the title bar: then there is no line at that size, and no Lap either. Laps are kept.
+    // The room above the top line and below the buttons, at least: half again the padding, so a face never crowds
+    // the title bar or piles its room up under the buttons.
+    var edge = Math.round(clamp(short * 0.105, 20, 96)), Mt = Math.max(padT, edge), Mb = Math.max(padB, edge);
+    // Beat the record's face: the line, the time, and the track, each with room that grows with the time. The track's
+    // rail sits more than a quarter of the time's height under the digits, and 16 px or more: room for the record's
+    // flag on its post, with cells of 3 px or more. recSize sets the parts' sizes for a time of Fx px, and gives the
+    // height of all but the time, down to the buttons.
+    var recSize = function (RP, Fx) {
+      RP.sf = RP.line ? Math.floor(clamp(Fx * 0.21, minText, 80)) : 0;
+      RP.th = RP.track ? Math.round(clamp(Fx * 0.045, Math.max(4, 3 / z), 22)) : 0;
+      RP.gS = RP.line ? Math.round(RP.sf * 0.8) : 0;
+      RP.gT = RP.track ? Math.round(Math.max(Fx * hEm * 0.28, 16) + Fx * M.dn - RP.th * 1.55) : 0;
+      RP.gB = RP.track ? Math.round(gap * 1.15) : gap;
+      return Math.round(RP.sf * M.cap) + RP.gS + RP.gT + 3 * RP.th + RP.gB;
+    };
+    // The biggest face for a time w ems wide in room px above the buttons. If the time would get too small on the
+    // screen, the track steps aside, then the line. The record still counts.
+    var recPlan = function (w, room) {
+      var RP = { line: true, track: true };
+      var recFit = function () {
+        var Fr = Fsolo, size = function (Fx) { return fitW(w, innerW, room - recSize(RP, Fx)); };
+        for (var it = 0; it < 12; it++) Fr = (Fr + size(Fr)) / 2;
+        // The size that the parts were laid out for must fit: step down until it does.
+        while (Fr > 1 && size(Fr) < Fr - 0.5) Fr = Math.max(1, size(Fr));
+        return Fr;
+      };
+      var F = recFit();
+      if (F * hEm * z < 34) { RP.track = false; F = recFit(); }
+      // The line is the point of the mode, so it stays down to smaller digits (24 px on the screen).
+      if (F * hEm * z < 24) { RP.line = false; F = recFit(); }
+      RP.F = Math.floor(F * 0.995);
+      RP.h = recSize(RP, RP.F) + Math.round(RP.F * hEm);
+      return RP;
+    };
+    // The buttons sit as low as Beat the record's face needs to be centred, with as much room under the buttons as
+    // over its line. Its time is sized for M:SS.cc, as the buttons are.
+    var RA = recPlan(wAnc, H - Mt - Mb - bh);
+    var recBot = Mb + Math.max(0, Math.round((H - Mt - Mb - RA.h - bh) / 2));
+
+    // The face with the line under the time: a fifth of the time's size, so the latest lap reads from the room. It
+    // sits centred, or lower if the buttons are. At the very smallest sizes the line would squeeze the time against
+    // the title bar: then there is no line at that size, and no Lap either. Laps are kept.
     var gapN = Math.round(gap * 0.78), sf = 0, Fn = Fsolo, Fc = Fsolo, budget = timeH;
     for (var it = 0; it < 4; it++) {
       sf = Math.floor(clamp(Math.min(Fn * 0.2, innerW / M.noteEm), minText, 72));
@@ -813,68 +858,60 @@
       Fn = fitW(wAnc, innerW, budget);
     }
     var noRoom = Fn < 110 && Fn < 0.95 * Fsolo && innerH - (Fn * hEm + bh + 2 * gapN + sf * M.cap) < pad * 0.5;
-    var A = {};
+    var A = {}, bot;
+    // In a window taller than it is wide, where the Lap list's columns fit under the buttons' row, the buttons leave
+    // room under them for three of its rows at its smallest type, as long as the face above still fits. A window too
+    // narrow for the list beside the time (listAny) grows for it, wider than tall, so there it never goes under.
+    var underRoom = function (gapL) {
+      if (H <= W) return 0;
+      var g = listType({ z: z }, Math.max(15, 14 / z)), cols = listCols(M, g.lf, g.tf, 2, 'fastest');
+      var padL = Math.round(clamp(Math.min(H, W * 380 / 600) * 0.07, 14, 64));
+      return cols.w > cw || cols.w > (W - 2 * padL) * 0.56 ? 0 : gapL + g.head + 3 * g.rh + padB;
+    };
     if (!noRoom) {
       var Fa = Math.floor(Fn * 0.995), capA = Math.round(Fa * hEm), noteH = Math.round(sf * M.cap);
       var usedA = capA + bh + 2 * gapN + noteH;
       var moreA = Math.round(clamp((innerH - usedA) * 0.22, 0, gap * 0.6)), m6 = Math.round(moreA * 0.6);
       gapN += m6; usedA += 2 * m6;
-      var liftA = Math.round(Math.min(Math.max(0, innerH - usedA) * 0.08, 24));
-      // The empty line's drop, and a little more lift so the face sits balanced both with and without it.
-      var drop = Math.round((gapN + noteH) * 0.45);
-      liftA = Math.min(liftA + Math.round(drop * 0.8), Math.max(0, innerH - usedA));
-      var yA = Math.round(padT + (innerH - usedA - liftA) / 2);
-      A = { y: yA + capA + 2 * gapN + noteH, F: Fa, noteY: yA + capA + gapN, noteH: noteH, gapN: gapN, drop: drop };
+      var noteBot = Math.round(padB + (innerH - usedA) / 2);
+      bot = Math.max(Math.min(recBot, noteBot), Math.min(underRoom(gapN), padB + innerH - usedA));
+      // Set lower than centred, the face shares a little of the extra room between its parts. The Lap list under the
+      // buttons keeps the gap the room was reserved with (gapL).
+      var gapL = gapN;
+      if (noteBot > bot) gapN += Math.round((noteBot - bot) * 0.3);
+      A = { y: H - bot - bh, F: Fa, noteH: noteH, gapN: gapN, gapL: gapL };
+      A.noteY = A.y - gapN - noteH;
+      // With no line, the time drops to the middle of the room above the buttons.
+      A.drop = Math.round(clamp((A.y - capA) / 2 - (A.noteY - gapN - capA), 0, gapN + noteH));
       // With Hundredths off the digits are bigger, as far as the same room allows.
-      Fc = cfg.hundredths ? Fa : Math.max(Fa, Math.floor(Math.min(innerW / wRef, budget / hEm, (A.noteY - gapN - padT) / hEm) * 0.995));
+      Fc = cfg.hundredths ? Fa : Math.max(Fa, Math.floor(Math.min(innerW / wRef, budget / hEm, (A.noteY - gapN - Mt) / hEm) * 0.995));
     } else {
       var Fs = Math.floor(Fsolo * 0.995), capS = Math.round(Fs * hEm), usedS = capS + gap + bh;
       var moreS = Math.round(clamp((innerH - usedS) * 0.22, 0, gap * 0.6)), gS = gap + moreS;
       usedS += moreS;
-      var liftS = Math.round(Math.min(Math.max(0, innerH - usedS) * 0.08, 24));
-      var yS = Math.round(padT + (innerH - usedS - liftS) / 2);
-      A = { y: yS + capS + gS, F: Fs, timeY: yS, gS: gS };
-      Fc = cfg.hundredths ? Fs : Math.max(Fs, Math.floor(Math.min(innerW / wRef, (A.y - gS - padT) / hEm) * 0.995));
+      bot = Math.min(recBot, Math.round(padB + (innerH - usedS) / 2));
+      A = { y: H - bot - bh, F: Fs, gS: gS };
+      A.timeY = A.y - gS - capS;
+      Fc = cfg.hundredths ? Fs : Math.max(Fs, Math.floor(Math.min(innerW / wRef, (A.y - gS - Mt) / hEm) * 0.995));
       sf = 0;
     }
     var ctl = { x: Math.round((W - cw) / 2), y: A.y, w: Math.round(cw), h: bh };
-    // Everything else sits in the band above the buttons.
-    var bandH = ctl.y - gap - padT;
+    // Everything else sits in the band above the buttons, under the room at the top: at least two thirds of the room
+    // under the buttons.
+    var bandT = Math.max(Mt, Math.round(bot / 1.5)), bandH = ctl.y - gap - bandT;
 
     var mode = noRoom ? 'solo' : 'note', F = Fc;
     var RP = null, LP = null;
     if (cfg.record) {
-      // Beat the record: the record line above the time and the track under it, in the band. If the time would get
-      // too small on the screen, the track steps aside, then the line. The record still counts.
-      RP = { line: true, track: true };
-      // The line gets a little air under the title bar.
-      var recTop = Math.round(pad * 0.35), bandR = bandH - recTop;
-      var recFit = function () {
-        // The line and the track grow with the time, so settle on a size where all three fit.
-        var Fr = Fsolo, size = function (Fx) {
-          RP.sf = RP.line ? Math.floor(clamp(Fx * 0.21, minText, 80)) : 0;
-          RP.th = RP.track ? Math.round(clamp(Fx * 0.045, Math.max(4, 3 / z), 22)) : 0;
-          RP.gS = RP.line ? Math.round(RP.sf * 0.7) : 0;
-          RP.gT = RP.track ? Math.round(Math.max(Fx * 0.08, RP.th * 1.2)) : 0;
-          return fit(innerW, bandR - (RP.sf * M.cap + RP.gS) - (RP.gT + 3 * RP.th));
-        };
-        for (var it = 0; it < 12; it++) Fr = (Fr + size(Fr)) / 2;
-        // The size that the parts were laid out for must fit: step down until it does.
-        while (Fr > 1 && size(Fr) < Fr - 0.5) Fr = Math.max(1, size(Fr));
-        size(Fr);
-        return Fr;
-      };
-      F = recFit();
-      if (F * hEm * z < 34 && RP.track) { RP.track = false; F = recFit(); }
-      // The line is the point of the mode, so it stays down to smaller digits (24 px on the screen).
-      if (F * hEm * z < 24 && RP.line) { RP.line = false; F = recFit(); }
-      F = Math.floor(F * 0.995);
+      // Beat the record: the record line above the time and the track under it, sitting on the buttons.
+      RP = recPlan(wRef, ctl.y - Mt);
+      F = RP.F;
       mode = 'record';
     } else if (listOn()) {
       // Lap list: beside the time, or under the buttons in a tall window, with room to read. The board grows a
       // smaller window until it fits (syncMin). Until then, the latest lap shows on the line.
       var E = { W: W, H: H, z: z, M: M, pad: pad, padB: padB, innerW: innerW, ctl: ctl, bandH: bandH, hEm: hEm, fit: fit,
-        Fbase: A.F, Fc: Fc, gapL: noRoom ? 0 : A.gapN, noRoom: noRoom, probe: !!probeOnly };
+        Fbase: A.F, Fc: Fc, gapL: noRoom ? 0 : A.gapL, noRoom: noRoom, probe: !!probeOnly };
       LP = listPlan(E);
       if (probeOnly) return !!LP;
       if (LP) { mode = LP.mode; F = LP.mode === 'list' ? Math.floor(LP.F * 0.995) : Fc; noRoom = false; }
@@ -885,8 +922,8 @@
 
     if (mode === 'list') {
       // The time sits in the middle of the band, beside the list, which runs from the top down.
-      L.time = { x: LP.x0, y: Math.round(padT + (bandH - capH) * 0.46), w: LP.lW, h: capH };
-      L.list = listOut(LP, LP.x0 + LP.lW + LP.gx, padT);
+      L.time = { x: LP.x0, y: Math.round(bandT + (bandH - capH) * 0.46), w: LP.lW, h: capH };
+      L.list = listOut(LP, LP.x0 + LP.lW + LP.gx, bandT);
     } else if (mode === 'liststack') {
       // The time where the plain face has it, with no line under it, and the list under the buttons, on their edges.
       L.drop = A.drop;
@@ -894,15 +931,15 @@
       L.list = listOut(LP, ctl.x, LP.top);
     } else if (mode === 'record') {
       var lineH = RP.line ? Math.round(RP.sf * M.cap) : 0, trH = RP.track ? 3 * RP.th : 0;
-      var usedR = (RP.line ? lineH + RP.gS : 0) + capH + (RP.track ? RP.gT + trH : 0);
-      var y0 = Math.round(padT + recTop + Math.max(0, bandR - usedR) * 0.45);
+      // The face sits on the buttons. The room left over is above its line.
+      var y0 = ctl.y - RP.gB - (RP.track ? trH + RP.gT : 0) - capH - (RP.line ? lineH + RP.gS : 0);
       var ty = y0 + (RP.line ? lineH + RP.gS : 0);
       if (RP.line) { L.rec = { x: padX, y: y0, w: innerW, h: lineH }; L.sf = RP.sf; }
       L.time = { x: padX, y: ty, w: innerW, h: capH };
       if (RP.track) {
         // The track spans the time's digits, from the first digit's ink to the hundredths'.
         var trW = Math.round(F * (wRef - M.side * (1 + (cfg.hundredths ? HUND : 1))));
-        L.track = { x: Math.round((W - trW) / 2), y: ty + capH + RP.gT, w: trW, h: trH, th: RP.th, pen: Math.min(trH, (RP.sf || F * 0.17) * 0.62) };
+        L.track = { x: Math.round((W - trW) / 2), y: ty + capH + RP.gT, w: trW, h: trH, th: RP.th };
       }
     } else if (mode === 'note') {
       // The time, the line under it, and the buttons. With no line to show, the time drops to the middle.
@@ -942,9 +979,10 @@
   }
   // The Lap list's geometry, with room to read: every word 14 px on the screen, digits 34 px, and "Fastest lap".
   // In a window taller than it is wide with room for 3 rows there, under the buttons on their own edges, down to the
-  // bottom, and in a square one with room for UNDER_ROWS. Otherwise beside the time in the band above the buttons. Rows get smaller until a class fits in columns,
-  // but only while the type stays readable; more columns are kept only when they hold a whole class, so wide windows
-  // keep a bigger time. In a window the usual layouts don't suit, one column beside a smaller time, so any window at
+  // bottom, and in a square one with room for UNDER_ROWS. There, rows get smaller until a class fits in columns, but
+  // only while the type stays readable; more columns are kept only when they hold a whole class. Otherwise beside the
+  // time in the band above the buttons: one column at the biggest type that fits, so a big window gives its room to
+  // the time. In a window the usual layouts don't suit, one column beside a smaller time, so any window at
   // least the minimum shows the list. Past lap 99 the numbers take a third digit, and the tag may say "Fastest", so the
   // minimum never changes mid-run. Null if it won't fit.
   function listPlan(E) {
@@ -980,12 +1018,11 @@
           g.F = E.Fc;
           g.mode = 'liststack';
         } else {
+          // Beside the time, one column at the biggest type that fits: as many rows as fit, and the time takes the rest.
           g.R = Math.floor((E.bandH - g.head) / g.rh);
-          kMax = Math.floor(((W - 2 * E.pad) * 0.56 + g.cg) / (cols.w + g.cg));
-          if (g.R < 3 || kMax < 1) continue;
-          need = Math.max(1, Math.ceil(CLASS / g.R));
-          g.k = need <= kMax ? need : 1;
-          g.lw = g.k * cols.w + (g.k - 1) * g.cg;
+          if (g.R < 3 || cols.w > (W - 2 * E.pad) * 0.56) continue;
+          g.k = 1;
+          g.lw = cols.w;
           g.gx = Math.round(Math.max(E.pad, W * 0.04));
           g.x0 = E.pad; g.lW = W - 2 * E.pad - g.lw - g.gx;
           g.F = E.fit(g.lW, E.bandH);
@@ -993,7 +1030,7 @@
           if (g.F < 0.4 * E.Fbase) continue;
         }
         if (g.F * E.hEm < capMin) continue;
-        if (g.k * g.R >= CLASS) return g;
+        if (!under || g.k * g.R >= CLASS) return g;
         // Under the buttons, the rows get smaller until UNDER_ROWS show. A window taller than it is wide with room for
         // only 3 takes the biggest type that has them. A square one puts the list beside the time.
         if (under && g.R < UNDER_ROWS) { if (H > W && (!spare || g.R > spare.R)) spare = g; continue; }
@@ -1072,7 +1109,10 @@
     recEl.classList.toggle('none', !L.rec);
     if (L.rec) { put(recEl, L.rec); recEl.style.fontSize = L.sf + 'px'; recKey = ''; }
     track.classList.toggle('none', !L.track);
-    if (L.track) { put(track, L.track); track.style.setProperty('--th', L.track.th + 'px'); track.style.setProperty('--penmin', Math.round(L.track.pen) + 'px'); trackKey = ''; }
+    if (L.track) {
+      put(track, L.track); track.style.setProperty('--th', L.track.th + 'px'); trackKey = '';
+      drawFlag(L, M);
+    }
     // The Lap list
     var G = L.list;
     llist.classList.toggle('off', !G);
@@ -1286,8 +1326,8 @@
   }
 
   /* ---------- Beat the record ---------- */
-  var recKey = '', trackKey = '';
-  var FLAG = '<svg class="flag" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 21.5V3"/><path class="pen" d="M6.5 3.2L19.5 8.4 6.5 13.6z"/></svg>';
+  var recKey = '', trackKey = '', flagSvg = track.querySelector('.pole svg');
+  var FLAG = '<svg class="flag" viewBox="0 0 24 24" aria-hidden="true"><path class="sq" d="M5 3.6C7.25 2.85 9.63 3.22 12.19 3.6L12.19 9.6C9.63 9.22 7.25 8.85 5 9.6ZM12.19 9.6C14.75 9.97 17.5 10.35 20.5 9.6L20.5 15.6C17.5 16.35 14.75 15.97 12.19 15.6Z"/><path d="M5 3.6C9.5 2.1 14.5 5.1 20.5 3.6L20.5 15.6C14.5 17.1 9.5 14.1 5 15.6Z"/><path d="M5 21.5V2.6"/></svg>';
   var STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.85 6.05 6.6.8-4.87 4.53 1.27 6.53L12 17.27 6.15 20.5l1.27-6.53L2.55 9.45l6.6-.8z"/></svg>';
   function drawRecord() {
     var L = cur.L;
@@ -1350,6 +1390,47 @@
     // Layout widths, not drawn ones: the star and the line may be mid-animation.
     for (var i = 0; i < kids.length; i++) if (kids[i].style.display !== 'none') w += (parseFloat(getComputedStyle(kids[i]).width) || 0) + (i ? gapPx : 0);
     return Math.ceil(w);
+  }
+  // The record's mark on the track: the line's flag, two cells by two, on a post at the record's place. The flag flies
+  // to the right of the post and stands on the rail, as big as the room between the digits and the rail allows, 6 px
+  // under their ink, or 5% of their height for big digits. Its sizes and corners are whole pixels, so its straight edges
+  // stay sharp.
+  function drawFlag(L, M) {
+    var T = L.track, th = T.th, z = zoom || 1;
+    // The digits' line sits half their height below the middle of the time's box, and a round digit reaches a little
+    // below it.
+    var ink = L.time.y + (L.time.h + M.cap * L.Fdraw) / 2 + M.dn * L.Fdraw;
+    var top = Math.ceil(ink + Math.max(6.5, L.Fdraw * M.dh * 0.05)) - T.y, rail = Math.floor(th * 1.55), room = rail - top;   // (half a pixel for rounding)
+    // It waves only where the wave is 1.5 px or more on the screen. A smaller one would only blur its edges.
+    var waveOf = function (c) { return c * 0.072 * z < 1.5 ? 0 : c * 0.072; };
+    var c, e, a, A;
+    for (c = Math.max(2, Math.floor(room / 2)); c > 2; c--) {
+      e = Math.max(1, Math.round(c * 0.3)); a = waveOf(c);
+      if (2 * c + 2 * e + a + Math.ceil(a) <= room) break;
+    }
+    e = Math.max(1, Math.round(c * 0.3)); a = waveOf(c); A = Math.ceil(a);
+    var w1 = Math.round(c * 1.2), w2 = Math.round(c * 1.385), fw = e + w1 + w2 + e, fh = 2 * c + 2 * e;
+    var pw = Math.max(2, e), y0 = rail - A - fh;   // its bottom corners sit on the rail, or a wave's height above it
+    var wave = function (x) { return -a * Math.sin(2 * Math.PI * x / fw); };
+    // An edge across the flag from x0 to x1 at height y (back the other way when x1 < x0), as points to draw through.
+    var edge = function (x0, x1, y) {
+      var n = Math.max(2, Math.ceil(Math.abs(x1 - x0) / 2)), out = [];
+      for (var i = 0; i <= n; i++) { var x = x0 + (x1 - x0) * i / n; out.push(x.toFixed(2) + ' ' + (A + y + wave(x)).toFixed(2)); }
+      return out;
+    };
+    var shape = function (x0, x1, yT, yB) { return 'M' + edge(x0, x1, yT).concat(edge(x1, x0, yB)).join('L') + 'Z'; };
+    // The two light cells in the background's color, under the mark's color in one shape with those cells cut out, so no
+    // two edges meet on one line and leave a seam.
+    var paths = flagSvg.querySelectorAll('path'), mid = e + c, light = shape(e + w1, fw - e, e, mid) + shape(e, e + w1, mid, fh - e);
+    paths[0].setAttribute('d', light);
+    paths[1].setAttribute('d', shape(0, fw, 0, fh) + light);
+    flagSvg.setAttribute('viewBox', '0 0 ' + fw + ' ' + (fh + 2 * A));
+    flagSvg.setAttribute('width', fw); flagSvg.setAttribute('height', fh + 2 * A);
+    flagSvg.style.left = (pw - e) + 'px'; flagSvg.style.top = -A + 'px';
+    // The post runs from the flag's top through the rail, at least the track's height.
+    var s = track.style;
+    s.setProperty('--pw', pw + 'px'); s.setProperty('--pl', Math.floor(pw / 2) + 'px');
+    s.setProperty('--pt', y0 + 'px'); s.setProperty('--ph', Math.max(T.h - y0, T.h) + 'px');
   }
   function drawTrack(t) {
     var L = cur.L;
