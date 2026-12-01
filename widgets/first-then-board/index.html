@@ -941,8 +941,8 @@
         undo: []
       };
       // The window's settings (Board21.saveConfig): { theme, sound }, theme left out until one is chosen. A template keeps
-      // them. Sound starts off, and Classic is the theme until one is chosen.
-      let config = { theme: undefined, sound: false };
+      // them. Sound starts on, and Classic is the theme until one is chosen.
+      let config = { theme: undefined, sound: true };
       const KEEP = 20;     // changes Undo can take back
       const GUARD = 350;   // ms: a second Undo this soon is the same tap (a double touch)
 
@@ -1487,13 +1487,15 @@
           undo: ok && Array.isArray(d.undo) ? d.undo.filter(step).slice(-KEEP).map(u => u.slice()) : []
         };
       }
-      // Settings that aren't a plain object (null, a list, text) are none: Classic, and Sound off.
+      // Sound is on unless the settings say false. Settings that aren't a plain object (null, a list, text) are none:
+      // Classic, and Sound on.
       function readConfig(c) {
         c = c && typeof c === 'object' && !Array.isArray(c) ? c : {};
-        return { theme: own(THEME_NAMES, c.theme) ? c.theme : undefined, sound: c.sound === true };
+        return { theme: own(THEME_NAMES, c.theme) ? c.theme : undefined, sound: c.sound !== false };
       }
       // A window saved by an earlier release keeps its theme in its content: the first time it's read here, the theme moves
-      // to the window's settings, which win from then on. Sound doesn't: every window starts quiet.
+      // to the window's settings, which win from then on. The Sound in its content isn't read, so until its settings say
+      // otherwise, it has Sound on, as a new window does.
       function themeFrom(d) {
         if (config.theme || !d || typeof d !== 'object' || !own(THEME_NAMES, d.theme)) return;
         config.theme = d.theme;

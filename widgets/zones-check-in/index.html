@@ -257,7 +257,8 @@
   //   day     the date of the last change ('2026-11-20'). With Clear each day, counts from an earlier day show as none.
   //   undo    the counts before each of the last changes, oldest first, each as [blue, green, yellow, red].
   //   Counts are how the class feels, so they are content: templates never carry them.
-  // Config (Board21.saveConfig): { classSize, showCounts, daily, sound }. Setup that names no student.
+  // Config (Board21.saveConfig): { classSize, showCounts, daily, sound }. Setup that names no student. Sound is on unless
+  // it's saved off (false).
   // Each zone: its big face, its feelings (a face and a word each, the words of the page this widget came from), and
   // its ideas (a picture, a title, and a hint). Its words are keys in words.js, shown in the window's language.
   const ZONES = [
@@ -312,7 +313,7 @@
   }
   function readConfig(c) {
     c = c && typeof c === 'object' ? c : {};
-    return { classSize: whole(c.classSize, MOST_CLASS), showCounts: c.showCounts !== false, daily: c.daily !== false, sound: c.sound === true };
+    return { classSize: whole(c.classSize, MOST_CLASS), showCounts: c.showCounts !== false, daily: c.daily !== false, sound: c.sound !== false };
   }
   const save = () => Promise.resolve(Board21.save(state)).catch(() => {});   // (21Board keeps trying by itself)
   const saveConfig = () => Promise.resolve(Board21.saveConfig(config)).catch(() => {});
@@ -635,7 +636,7 @@
     if (key !== breathWas) { breathWas = key; $('breath-word').textContent = Board21.t(word); $('breath-count').textContent = left; }
   }
 
-  // ---- Sound: off until a teacher ticks it. A soft two-note chime for each check-in, higher from blue to red.
+  // ---- Sound: on until a teacher unticks it. A soft two-note chime for each check-in, higher from blue to red.
   // Made here with Web Audio, and started by the first tap in the window (browsers allow sound only after one).
   const Sound = (() => {
     const AC = window.AudioContext || window.webkitAudioContext;

@@ -345,7 +345,7 @@ module.exports = T => {
       return s && s.first.id === 'math' && s.firstDone === true && s.thenDone === false && !['sound', 'theme', 'motion', 'themeTrayOpen', 'doneTrayOpen'].some(k => k in s) && !!c && c.theme === 'winter'; }),
       'the chosen card and its done mark are saved, and the theme in the window’s settings, not with the cards');
     a = await look(page);
-    ok(a.first === 'Math' && a.firstDone && a.theme === 'theme-winter' && a.chimes === 0, `and shown: Math, done, Winter, and no chime, as Sound starts off (${a.chimes})`);
+    ok(a.first === 'Math' && a.firstDone && a.theme === 'theme-winter' && a.chimes === 1, `and shown: Math, done, Winter, and a chime, as Sound starts on (${a.chimes})`);
     // What a screen reader hears: each card by its place, its picture's name and whether it is done; the buttons by
     // what they do. The done buttons in sentence case.
     const words = await f.locator('html').evaluate(() => {
@@ -356,8 +356,6 @@ module.exports = T => {
     const pressed = () => f.locator('html').evaluate(() => ['btn-toggle-first', 'btn-toggle-then'].map(id => document.getElementById(id).getAttribute('aria-pressed')).join(' | '));
     ok(await pressed() === 'true | false', `First done and Then done are heard as pressed or not (${await pressed()})`);
     // A second tab shows the same board; a change there comes back here, and the chime plays only where it was tapped.
-    // (Sound on first, from the window menu: it starts off.)
-    await page.click(`.win[data-ikey="${KEY}"] .win-label`); await page.click('#menu [data-id="toggle_sound"]');
     const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push(e.message));
     await page2.goto(BASE); await boardUp(page2);
     ok(await connected(page2), 'the board opens in a second tab');
@@ -369,7 +367,7 @@ module.exports = T => {
     const s2 = JSON.stringify(await saved(page)), s3 = JSON.stringify(await saved(page2));
     ok(s1 === s2 && s2 === s3 && JSON.parse(s2).thenDone === true, 'the two tabs agree and stay that way (no saving back and forth)');
     a = await look(page); const b2 = await look(page2);
-    ok(a.chimes === 0 && b2.chimes === 1, `the chime plays once, in the tab where it was tapped (this tab ${a.chimes}, other tab ${b2.chimes})`);
+    ok(a.chimes === 1 && b2.chimes === 1, `the chime plays once, in the tab where it was tapped (this tab still ${a.chimes}, other tab ${b2.chimes})`);
     await page2.close();
     // Loaded again, and closed and opened again: still the same.
     await page.reload(); await boardUp(page);
@@ -534,10 +532,10 @@ module.exports = T => {
     const finite = k => inFrame(k, () => document.getAnimations().every(a => a.effect.getComputedTiming().iterations !== Infinity));
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
 
-    // ---- 1. A new window: Undo greyed, Sound off, Classic, and where the class is in the title bar.
+    // ---- 1. A new window: Undo greyed, Sound on, Classic, and where the class is in the title bar.
     let k = await open();
     const m1 = await ftMenuOf(page, k);
-    ok(m1.startsWith('Undo (off) | — | First done | Then done | Mark both done | Clear done marks | Swap First and Then | Sound | [Theme] | ✓ 🌈 Classic |'), `a new window’s menu: Undo greyed, then a line, Sound off, Classic (${m1})`);
+    ok(m1.startsWith('Undo (off) | — | First done | Then done | Mark both done | Clear done marks | Swap First and Then | ✓ Sound | [Theme] | ✓ 🌈 Classic |'), `a new window’s menu: Undo greyed, then a line, Sound on, Classic (${m1})`);
     ok(await eventually(async () => await status(k) === 'First: Classwork'), `its title bar says “${await status(k)}”`);
     // In the smallest window the status gives way, and the name shows whole beside it.
     const bar = () => B(k => { const w = document.querySelector(`.win[data-ikey="${k}"]`), n = w.querySelector('.win-label .name'), s = w.querySelector('.win-label .sub'), r = document.createRange(); r.selectNodeContents(n);
@@ -599,18 +597,18 @@ module.exports = T => {
 
     // ---- 7. Sound and Theme are the window’s settings, kept in step, and a template keeps them, never the cards.
     await choose(k, 'toggle_sound');
-    ok(await eventually(async () => { const c = await conf(k); return !!c && c.sound === true && !('theme' in c); }), `Sound: the window’s settings have Sound on and no theme yet (${JSON.stringify(await conf(k))})`);
+    ok(await eventually(async () => { const c = await conf(k); return !!c && c.sound === false && !('theme' in c); }), `Sound: the window’s settings have Sound off and no theme yet (${JSON.stringify(await conf(k))})`);
     const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push(e.message));
     await page2.goto(BASE); await boardUp(page2); await connected(k, page2);
     await choose(k, 'theme_autumn');
-    ok(await eventually(async () => JSON.stringify(Object.entries(await conf(k) || {}).sort()) === '[["sound",true],["theme","autumn"]]'), `Autumn: the settings are Sound and Autumn (${JSON.stringify(await conf(k))})`);
+    ok(await eventually(async () => JSON.stringify(Object.entries(await conf(k) || {}).sort()) === '[["sound",false],["theme","autumn"]]'), `Autumn: the settings are Sound off and Autumn (${JSON.stringify(await conf(k))})`);
     ok(await eventually(async () => await inFrame(k, () => document.body.className, null, page2) === 'theme-autumn' && (await ftMenuOf(page2, k)).includes('✓ 🍂 Autumn')), 'and the other tab shows Autumn, ticked in its menu');
     await page2.close();
     ok(JSON.stringify(Object.keys(await saved(k)).sort()) === '["first","firstDone","then","thenDone","undo"]', `the cards are saved with their checks and Undo, nothing else (${Object.keys(await saved(k)).join(', ')})`);
     const tpl = await B(k => { const n = +k.split(':')[1]; return window.__board21.buildExport('template').then(e => e.instances.find(i => i.widgetId === 'first-then-board' && i.instance === n)); }, k);
-    ok(!!tpl && tpl.data === null && JSON.stringify(Object.entries(tpl.config || {}).sort()) === '[["sound",true],["theme","autumn"]]', `a template keeps Autumn and Sound, never the cards (${JSON.stringify(tpl && { data: tpl.data, config: tpl.config })})`);
+    ok(!!tpl && tpl.data === null && JSON.stringify(Object.entries(tpl.config || {}).sort()) === '[["sound",false],["theme","autumn"]]', `a template keeps Autumn and Sound off, never the cards (${JSON.stringify(tpl && { data: tpl.data, config: tpl.config })})`);
 
-    // ---- 8. A window saved by an earlier release: its theme, and Sound off.
+    // ---- 8. A window saved by an earlier release: its theme, and Sound on.
     const MATH = { id: 'math', label: 'Math', icon: '🔢', category: 'Academic' }, PLAY = { id: 'playground', label: 'Playground / swings', icon: '🛝', category: 'Reward' };
     const before = { format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Before' }, instances: [{ widgetId: 'first-then-board', instance: 1, open: true, z: 1, rect: { x: 40, y: 40, w: 540, h: 400 }, config: null,
       data: { first: MATH, then: PLAY, firstDone: true, thenDone: false, sound: true, theme: 'spring', motion: false, themeTrayOpen: true, doneTrayOpen: true } }] };
@@ -620,8 +618,8 @@ module.exports = T => {
     k = 'first-then-board:1';
     ok(await connected(k) && await shows(k, 'Math', true, 'Playground / swings', false) && (await look(k)).theme === 'theme-spring', 'a window saved by an earlier release shows Math, done, and Spring');
     const m8 = await ftMenuOf(page, k);
-    ok(m8.startsWith('Undo (off) |') && /\| Sound \|/.test(m8), `with Undo greyed and Sound off (${m8})`);
-    ok(await eventually(async () => JSON.stringify(Object.entries(await conf(k) || {}).sort()) === '[["sound",false],["theme","spring"]]'), `its settings keep Spring, with Sound off (${JSON.stringify(await conf(k))})`);
+    ok(m8.startsWith('Undo (off) |') && /\| ✓ Sound \|/.test(m8), `with Undo greyed and Sound on (${m8})`);
+    ok(await eventually(async () => JSON.stringify(Object.entries(await conf(k) || {}).sort()) === '[["sound",true],["theme","spring"]]'), `its settings keep Spring, with Sound on (${JSON.stringify(await conf(k))})`);
     await choose(k, 'toggle_then');
     ok(await eventually(async () => { const s = await saved(k); return !!s && s.thenDone === true && !('theme' in s); }), 'once it changes, its cards are saved without the theme');
     await page.reload(); await boardUp(page); await connected(k);

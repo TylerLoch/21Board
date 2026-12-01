@@ -278,7 +278,7 @@ window.NamePicker = {
   //           made it finished. Its other windows show the result then, never a second show. Null otherwise.
   // Config (Board21.saveConfig): { noRepeats, style: 'name' | 'wheel' | 'spotlight' | 'lotto' | 'versus' | 'groups' |
   //   'bracket', winners: 1-6, groups: 2-6, quick, sound }. Settings, so templates keep them. A new Name Picker starts as the wheel;
-  //   one from before styles keeps Big name.
+  //   one from before styles keeps Big name. Sound is on unless it's saved off (false).
   const STYLES = ['name', 'wheel', 'spotlight', 'lotto', 'versus', 'groups', 'bracket'];   // (their names: style.<id> in words.js)
   const MOST = 6;           // names at a time
   const MOST_GROUPS = 6;    // groups (2 at least)
@@ -357,7 +357,7 @@ window.NamePicker = {
       winners: Number.isInteger(c.winners) && c.winners >= 1 && c.winners <= MOST ? c.winners : 1,
       groups: Number.isInteger(c.groups) && c.groups >= 2 && c.groups <= MOST_GROUPS ? c.groups : 4,
       quick: c.quick === true,
-      sound: c.sound === true
+      sound: c.sound !== false
     };
   }
   const save = () => Promise.resolve(Board21.save(state)).catch(() => {});        // (21Board keeps trying by itself)
@@ -810,7 +810,7 @@ window.NamePicker = {
   $('list').oninput = readList;
   $('done').onclick = () => { const had = document.activeElement === $('done'); readList(); setView('pick'); if (had) $('go').focus(); };
 
-  // ---- Sound: off until a teacher ticks it. Made here with Web Audio (no sound files); the sound is started by
+  // ---- Sound: on until a teacher unticks it. Made here with Web Audio (no sound files); the sound is started by
   // the first tap in the window (browsers allow sound only after one), and stays silent wherever it can't be.
   const Sound = (() => {
     const AC = window.AudioContext || window.webkitAudioContext;

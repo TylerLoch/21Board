@@ -606,9 +606,10 @@ The First/Then Board (`first-then-board`) saves `{ first, then, firstDone, thenD
 `{ id, label, icon, category }`, drawn from `id`. `undo` is the cards and checks before each of the last 20 changes,
 oldest first, each as `[first id, then id, firstDone, thenDone]`. Its config is `{ theme, sound }`. `theme` is
 `classic`, `autumn`, `winter`, `spring`, `summer`, or `calm`, and is left out until one is chosen, which reads as
-`classic`. A window saved by an earlier release also has `sound`, `theme`, `motion`, `themeTrayOpen`, and `doneTrayOpen`
-in its content. Its first open copies `theme` into its config, with Sound off. Old First/Then (`first-then-board-old`)
-saves what an earlier release did. It's temporary.
+`classic`. `sound` is on unless it's `false`. A window saved by an earlier release also has `sound`, `theme`, `motion`,
+`themeTrayOpen`, and `doneTrayOpen` in its content. Its first open copies `theme` into its config, with Sound on. The
+`sound` in its content isn't read. Old First/Then (`first-then-board-old`) saves what an earlier release did. It's
+temporary.
 
 The Name Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made
 it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
@@ -661,7 +662,7 @@ reads as `false`.
 
 The Zones Check-In (`zones-check-in`) saves `{ day, counts: { blue, green, yellow, red }, undo }`. `day` is the date of
 the last change, `YYYY-MM-DD`. `undo` is up to 20 earlier counts, each `[blue, green, yellow, red]`. Its config is
-`{ classSize, showCounts, daily, sound }`.
+`{ classSize, showCounts, daily, sound }`. `sound` is on unless it's `false`.
 
 The Timer (`timer`) saves `{ duration, remaining, endsAt }`, in ms. `endsAt` is when it ends while running, else
 `null`. Its config is `{ sound, warn }`. `warn` is how many minutes before the end it turns amber. It's `0` for Off,
@@ -749,7 +750,7 @@ with a bracket. When read, seeds that aren't text or are blank are dropped, and 
 more than 64 seeds, or fewer than 2 left, is dropped. Its taps stop at the first one that can't be made. `before` is
 read the same way, with no `before` of its own. Its config is `{ noRepeats, style, winners, groups, quick, sound }`.
 `style` is `"name"`, `"wheel"`, `"spotlight"`, `"lotto"`, `"versus"`, `"groups"`, or `"bracket"`. `winners` is 1 to 6
-and `groups` is 2 to 6. A bad one takes its default, 1 or 4.
+and `groups` is 2 to 6. A bad one takes its default, 1 or 4. `sound` is on unless it's `false`.
 
 Weather (`weather`) saves `{ saved: { at, place, days, wear } }`, the last forecast it showed, for offline. `at` is when
 that last changed, in ms. `place` is its place's GeoNames `id`. `days` is the 7 days as drawn, each `{ date, code,
