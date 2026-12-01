@@ -2009,7 +2009,8 @@ module.exports = T => {
     };
     // What the window shows, measured here: each part's box in its CSS px (the time by its ink, the chips and buttons by
     // their boxes), the size of every text, any other words on the face, the pause sign (null while it's hidden) and the
-    // time's row, the zoom k (screen px for each CSS px), and the window's place on the board's screen.
+    // time's row, the time's letter-spacing ls, the zoom k (screen px for each CSS px), and the window's place on the
+    // board's screen.
     const look = (k = ik) => page.evaluate(k => {
       const f = document.querySelector(`.win[data-ikey="${k}"] iframe`), fr = f.getBoundingClientRect(), d = f.contentDocument, w = f.contentWindow;
       const vis = e => { if (!e) return false; for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const cs = w.getComputedStyle(x); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
@@ -2036,7 +2037,7 @@ module.exports = T => {
       const sg = d.getElementById('sign');
       let op = 1; for (let x = sg; x && x.nodeType === 1; x = x.parentElement) op *= +w.getComputedStyle(x).opacity;
       const sign = vis(sg) && op > 0 ? Object.assign(box(sg.getBoundingClientRect()), { op, hidden: sg.getAttribute('aria-hidden') }) : null;
-      return { W: w.innerWidth, H: w.innerHeight, k: fr.width / f.clientWidth, fr: { x: fr.left, y: fr.top }, parts, sizes, words, sign, row: box(time.getBoundingClientRect()), timeSize: parseFloat(w.getComputedStyle(time).fontSize), bar: box(d.getElementById('barWrap').getBoundingClientRect()),
+      return { W: w.innerWidth, H: w.innerHeight, k: fr.width / f.clientWidth, fr: { x: fr.left, y: fr.top }, parts, sizes, words, sign, row: box(time.getBoundingClientRect()), timeSize: parseFloat(w.getComputedStyle(time).fontSize), ls: parseFloat(w.getComputedStyle(time).letterSpacing) || 0, bar: box(d.getElementById('barWrap').getBoundingClientRect()),
         scrollX: d.documentElement.scrollWidth - d.documentElement.clientWidth, cut: w.Board21.__audit().cut, time: time.textContent,
         chips: Array.from(d.querySelectorAll('#chips button')).filter(vis).map(b => b.textContent.trim()), names: Array.from(d.querySelectorAll('#chips button'), b => b.getAttribute('aria-label')) };
     }, k);
@@ -2087,7 +2088,7 @@ module.exports = T => {
       // No words on the face but the time, the chips, and the buttons, in every state. The pause sign only while paused:
       // over the digits, as tall as their ink and centered on it, inside the time's row, and faint.
       const words = [], sign = [], bad = [];
-      for (const s of SIZES.slice(0, 2)) {
+      for (const s of SIZES) {
         await size(s);
         for (const st of ['set', 'run', 'warn', 'paused', 'pausedWarn', 'up']) {
           await show(st);
@@ -2096,8 +2097,9 @@ module.exports = T => {
           if (!!g !== st.startsWith('paused')) sign.push(`${at}: ${g ? 'shown' : 'hidden'}`);
           if (!st.startsWith('paused')) continue;
           if (!g) { bad.push(`${at}: no sign`); continue; }
+          // (Across, the digits run from their box's left to its right less the letter-spacing after the last one.)
           const t = L.parts.find(([n]) => n === 'time')[1], r = L.row;
-          const dx = (g.x + g.w / 2) - (t.x + t.w / 2), dy = (g.y + g.h / 2) - (t.y + t.h / 2);
+          const dx = (g.x + g.w / 2) - (t.x + (t.w - L.ls) / 2), dy = (g.y + g.h / 2) - (t.y + t.h / 2);
           if (g.hidden !== 'true') bad.push(`${at}: aria-hidden is ${g.hidden}`);
           if (Math.abs(dx) > 4 || Math.abs(dy) > 4) bad.push(`${at}: ${dx.toFixed(1)}, ${dy.toFixed(1)} px off the digits' middle`);
           if (Math.abs(g.h - t.h) > t.h * 0.1) bad.push(`${at}: ${g.h.toFixed(1)} px tall, the digits ${t.h.toFixed(1)}`);
@@ -2105,9 +2107,9 @@ module.exports = T => {
           if (!(g.op < 0.35)) bad.push(`${at}: opacity ${g.op}`);
         }
       }
-      ok(!words.length, `no line under the time, and no words on the face but the time, the chips, and the buttons: set, running, in the warning, paused, paused in the warning, and at time's up, at 300 × 240 and 520 × 360${words.length ? ': ' + words.join(' | ') : ''}`);
+      ok(!words.length, `no line under the time, and no words on the face but the time, the chips, and the buttons: set, running, in the warning, paused, paused in the warning, and at time's up, at 300 × 240, at 520 × 360, and filling the board${words.length ? ': ' + words.join(' | ') : ''}`);
       ok(!sign.length, `the pause sign shows while paused, in the warning too, and never while set, running, or at time's up${sign.length ? ': ' + sign.join(' | ') : ''}`);
-      ok(!bad.length, `paused, and paused in the warning, at 300 × 240 and 520 × 360: the pause sign is hidden from screen readers, centered on the digits within 4 px, as tall as them within 10%, inside the time's row, and faint (opacity under 0.35)${bad.length ? ': ' + bad.join(' | ') : ''}`);
+      ok(!bad.length, `paused, and paused in the warning, at 300 × 240, at 520 × 360, and filling the board: the pause sign is hidden from screen readers, centered on the digits within 4 px (their ink top to bottom, their box across), as tall as them within 10%, inside the time's row, and faint (opacity under 0.35)${bad.length ? ': ' + bad.join(' | ') : ''}`);
       await size([520, 360]); await show('paused');
       const L = await look(), go = (await lit()).go;
       ok(L.chips.length > 0 && go === W.en.t('b21.start'), `paused: the chips, and ▶ Start (${L.chips.length} chips, ${go})`);
@@ -2123,6 +2125,16 @@ module.exports = T => {
         const near = x => hueGap(hue(x).h, hue(c.amber).h) <= 10 && hue(x).s > 0.3;
         ok(near(c.digits) && contrast(c.digits, c.bg) >= 4.5 && c.bar === c.amber,
           `${theme}, running at 0:30: the digits in the warning's hue at 4.5:1 or more, and the bar in the warning color (${JSON.stringify(c)}, ${contrast(c.digits, c.bg).toFixed(2)}:1)`);
+        // Under the pause sign, the amber digits still keep 4.5:1 against the sign over the window.
+        await show('pausedWarn');
+        const u = await F(() => {
+          const probe = document.createElement('i'); probe.style.color = 'var(--b21-text)'; document.body.appendChild(probe);
+          const text = getComputedStyle(probe).color; probe.remove();
+          let op = 1; for (let e = document.getElementById('sign'); e; e = e.parentElement) op *= +getComputedStyle(e).opacity;
+          return { text, op, digits: getComputedStyle(document.getElementById('display')).color, bg: getComputedStyle(document.body).backgroundColor };
+        });
+        const under = x => rgbOf(mixOf(hexOf(x), hexOf(u.text), u.op)), cu = contrast(under(u.digits), under(u.bg));
+        ok(u.op > 0 && cu >= 4.5, `${theme}, paused at 0:30: the amber digits under the pause sign at 4.5:1 or more (${cu.toFixed(2)}:1, ${JSON.stringify(u)})`);
       }
       await setTheme(page, 'light');
     });

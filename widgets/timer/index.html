@@ -16,8 +16,9 @@
     background: var(--b21-bg); color: var(--b21-text); font-family: var(--b21-font);
     overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation;
     -webkit-tap-highlight-color: transparent; transition: background-color .3s;
-    --ink-warn: var(--b21-warning); --ink-accent: var(--b21-accent);
+    --ink-warn: var(--b21-warning); --ink-warn-paused: var(--ink-warn); --ink-accent: var(--b21-accent); --sign: .2;
   }
+  :root[data-b21-theme="dark"] body { --sign: .22; }
   button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   :focus { outline: none; }
   :focus-visible { outline: 3px solid var(--ink-accent); outline-offset: 2px; }
@@ -47,16 +48,16 @@
   .btns svg { width: 1.15em; height: 1.15em; fill: currentColor; flex: none; }
   .btns svg.line { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
-  /* Paused: the Pause button's two bars, faint, over the time and as tall as its digits (placeSign). They fade in and out,
-     and stay in the text color in the warning. */
+  /* Paused: the Pause button's two bars, faint (--sign), over the time and as tall as its digits (placeSign). They fade
+     in and out, and stay in the text color in the warning. */
   .sign { position: absolute; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
   .sign svg { display: block; width: 100%; height: 100%; fill: var(--b21-text); }
-  .sign.on { opacity: .2; visibility: visible; }
-  :root[data-b21-theme="dark"] .sign.on { opacity: .22; }
+  .sign.on { opacity: var(--sign); visibility: visible; }
   /* Near the end (Warning in the menu): the bar turns amber, and the digits amber dark enough to read (--ink-warn, see
-     inks). */
+     inks). Paused, a little darker in light, so they read under the pause sign too. */
   body.warn .bar > div { background: var(--b21-warning); }
   body.warn .time { color: var(--ink-warn); }
+  body.warn.paused .time { color: var(--ink-warn-paused); }
   /* Finished: flashes for 10 seconds, then stays red (and doesn't flash at all when the device asks for less motion). */
   body.done { background: var(--b21-danger); color: #fff; animation: flash 1s steps(2) 10; }
   body.done .bar { visibility: hidden; }
@@ -289,6 +290,7 @@
       const sign = $('sign'), first = signOn === null;
       if (first) sign.style.transition = 'none';
       sign.classList.toggle('on', p === 'pause');
+      document.body.classList.toggle('paused', p === 'pause');
       if (first) { void getComputedStyle(sign).opacity; sign.style.transition = ''; }   // (shown before the fade comes back)
       signOn = p === 'pause';
     }
@@ -589,18 +591,22 @@
   addEventListener('resize', () => layout());
 
   // Text in the warning color and the accent keeps 4.5:1 against the window: a light theme's amber is darkened for it.
-  // (In dark, the warning color already reaches it.)
+  // Paused, the amber digits keep it under the pause sign too, where the sign's faint text color lies over them and the
+  // window (--ink-warn-paused). (In dark, the warning color already reaches both.)
   function inks() {
     const css = getComputedStyle(document.body), back = rgbOf(css.getPropertyValue('--b21-bg').trim());
-    const fix = c => {
+    const text = rgbOf(css.getPropertyValue('--b21-text').trim()), a = parseFloat(css.getPropertyValue('--sign')) || 0;
+    const under = c => (text ? c.map((v, i) => v * (1 - a) + text[i] * a) : c);   // (a color under the pause sign)
+    const fix = (c, signed) => {
       const rgb = rgbOf(c);
       if (!rgb || !back) return c;
-      const dark = lum(back) < 0.3;
+      const dark = lum(back) < 0.3, reads = x => contrast(x, back) >= 4.6 && (!signed || contrast(under(x), under(back)) >= 4.6);
       let k = 0, cur = rgb;
-      while (contrast(cur, back) < 4.6 && k < 40) { k++; cur = rgb.map(v => dark ? v + (255 - v) * k / 40 : v * (1 - k / 40)); }
+      while (!reads(cur) && k < 40) { k++; cur = rgb.map(v => dark ? v + (255 - v) * k / 40 : v * (1 - k / 40)); }
       return `rgb(${cur.map(Math.round).join(',')})`;
     };
     document.body.style.setProperty('--ink-warn', fix(css.getPropertyValue('--b21-warning').trim()));
+    document.body.style.setProperty('--ink-warn-paused', fix(css.getPropertyValue('--b21-warning').trim(), true));
     document.body.style.setProperty('--ink-accent', fix(css.getPropertyValue('--b21-accent').trim()));
   }
   function rgbOf(c) {
