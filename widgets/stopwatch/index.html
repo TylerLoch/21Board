@@ -977,9 +977,10 @@
   }
   // The Lap list's geometry, with room to read: every word 14 px on the screen, digits 34 px, and "Fastest lap".
   // In a window taller than it is wide with room for 3 rows there, under the buttons on their own edges, down to the
-  // bottom, and in a square one with room for UNDER_ROWS. Otherwise beside the time in the band above the buttons. Rows get smaller until a class fits in columns,
-  // but only while the type stays readable; more columns are kept only when they hold a whole class, so wide windows
-  // keep a bigger time. In a window the usual layouts don't suit, one column beside a smaller time, so any window at
+  // bottom, and in a square one with room for UNDER_ROWS. There, rows get smaller until a class fits in columns, but
+  // only while the type stays readable; more columns are kept only when they hold a whole class. Otherwise beside the
+  // time in the band above the buttons: one column at the biggest type that fits, so a big window gives its room to
+  // the time. In a window the usual layouts don't suit, one column beside a smaller time, so any window at
   // least the minimum shows the list. Past lap 99 the numbers take a third digit, and the tag may say "Fastest", so the
   // minimum never changes mid-run. Null if it won't fit.
   function listPlan(E) {
@@ -1015,12 +1016,11 @@
           g.F = E.Fc;
           g.mode = 'liststack';
         } else {
+          // Beside the time, one column at the biggest type that fits: as many rows as fit, and the time takes the rest.
           g.R = Math.floor((E.bandH - g.head) / g.rh);
-          kMax = Math.floor(((W - 2 * E.pad) * 0.56 + g.cg) / (cols.w + g.cg));
-          if (g.R < 3 || kMax < 1) continue;
-          need = Math.max(1, Math.ceil(CLASS / g.R));
-          g.k = need <= kMax ? need : 1;
-          g.lw = g.k * cols.w + (g.k - 1) * g.cg;
+          if (g.R < 3 || cols.w > (W - 2 * E.pad) * 0.56) continue;
+          g.k = 1;
+          g.lw = cols.w;
           g.gx = Math.round(Math.max(E.pad, W * 0.04));
           g.x0 = E.pad; g.lW = W - 2 * E.pad - g.lw - g.gx;
           g.F = E.fit(g.lW, E.bandH);
@@ -1028,7 +1028,7 @@
           if (g.F < 0.4 * E.Fbase) continue;
         }
         if (g.F * E.hEm < capMin) continue;
-        if (g.k * g.R >= CLASS) return g;
+        if (!under || g.k * g.R >= CLASS) return g;
         // Under the buttons, the rows get smaller until UNDER_ROWS show. A window taller than it is wide with room for
         // only 3 takes the biggest type that has them. A square one puts the list beside the time.
         if (under && g.R < UNDER_ROWS) { if (H > W && (!spare || g.R > spare.R)) spare = g; continue; }

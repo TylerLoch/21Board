@@ -1407,19 +1407,21 @@ module.exports = T => {
         `at 999 laps, the most a run holds, Lap leaves the face, Stop stays put, and no lap 1000 counts up (${L.on}${ghost ? ', a lap 1000 row' : ''})`);
       await ctx.close();
 
-      // Fill the board on a 1920 × 1080 board: a class of 30 and the end of the run show at once.
-      const ctx2 = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
-      const q = await ctx2.newPage(); q.on('pageerror', e => errors.push(e.message));
-      await q.goto(BASE); await boardUp(q); await freeBoard(q);
-      const ik2 = await addWin(q, 'stopwatch'); await connected(q, ik2);
+      // Filling the board on a 1366 × 768 Chromebook, at its default size: the list beside the time stays one column, the
+      // time takes the room and spans more than half the window, and the end of the run shows, with Fastest lap.
+      const { ctx: ctx2, p: q, ik: ik2 } = await board({}, true);
       await q.evaluate(ik => window.__board21.setMaximized(ik, true), ik2); await q.waitForTimeout(600);
       await set(q, ik2, { banked: 200000, laps: Array.from({ length: 30 }, (_, i) => 60000 + i * 4500) }, C({ list: true }));
       const fit = await F(q, ik2, () => {
-        const box = document.getElementById('llist').getBoundingClientRect(), rows = [...document.querySelectorAll('#lrows .lrow[aria-label]')];
-        const scrolls = [document.getElementById('lrows'), document.getElementById('lscroll')].some(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1);
-        return { n: rows.length, all: rows.every(r => { const b = r.getBoundingClientRect(); return b.left >= box.left - 1 && b.right <= box.right + 1 && b.top >= box.top - 1 && b.bottom <= box.bottom + 1; }), scrolls, W: innerWidth, H: innerHeight };
+        const box = document.getElementById('lrows').getBoundingClientRect(), rows = [...document.querySelectorAll('#lrows .lrow[aria-label]')];
+        const seen = rows.filter(r => { const b = r.getBoundingClientRect(); return b.top >= box.top - 1 && b.bottom <= box.bottom + 1; });
+        const digs = [...document.querySelectorAll('.slot.dig:not(.off)')].map(s => s.getBoundingClientRect());
+        return { mode: document.getElementById('face').dataset.mode, cols: new Set(rows.map(r => Math.round(r.getBoundingClientRect().left))).size, seen: seen.length,
+          end: seen.includes(rows[rows.length - 1]), fastest: seen.some(r => r.querySelector('.tag').textContent === 'Fastest lap'),
+          time: +((Math.max(...digs.map(r => r.right)) - Math.min(...digs.map(r => r.left))) / innerWidth).toFixed(2) };
       });
-      ok(fit.n === 31 && fit.all && !fit.scrolls, `filling the board, 30 laps and the end of the run all show at once (${JSON.stringify(fit)})`);
+      ok(fit.mode === 'list' && fit.cols === 1 && fit.seen >= 3 && fit.end && fit.fastest && fit.time > 0.5,
+        `filling the board, the Lap list beside the time is one column, the time spans more than half the window, and the end of the run shows with Fastest lap (${JSON.stringify(fit)})`);
       await ctx2.close();
     });
 
