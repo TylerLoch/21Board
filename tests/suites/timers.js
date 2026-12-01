@@ -1456,18 +1456,23 @@ module.exports = T => {
         }
       }
       await ctx.close();
-      // Tall windows: Lap list goes under the buttons, on the row’s own edges, and Lap and Stop stay put.
+      // Tall windows: Lap list goes under the buttons, on the row’s own edges, Lap and Stop stay put, and the time spans more
+      // than half the window.
       const T = await board({ viewport: { width: 1000, height: 1000 } });
-      for (const [w, h] of [[520, 860], [600, 684]]) {
+      for (const [w, h] of [[520, 860], [600, 684], [580, 720]]) {
         await size(T.p, T.ik, w, h);
         await set(T.p, T.ik, { banked: 0, ago: 70000, laps: [20000, 35000, 52000] }, C());
         const row = await boxOf(T.p, T.ik, '#controls'), lapT = await boxOf(T.p, T.ik, '#lap'), stopT = await boxOf(T.p, T.ik, '#stop');
         await choose(T.p, T.ik, 'list');
         const list = await boxOf(T.p, T.ik, '#llist'), win = await boxOf(T.p, T.ik, 'html');
-        const under = await F(T.p, T.ik, () => ({ mode: document.getElementById('face').dataset.mode, rows: +getComputedStyle(document.getElementById('llist')).getPropertyValue('--R') }));
+        const under = await F(T.p, T.ik, () => {
+          const digs = [...document.querySelectorAll('.slot.dig:not(.off)')].map(s => s.getBoundingClientRect());
+          return { mode: document.getElementById('face').dataset.mode, rows: +getComputedStyle(document.getElementById('llist')).getPropertyValue('--R'),
+            time: +((Math.max(...digs.map(r => r.right)) - Math.min(...digs.map(r => r.left))) / innerWidth).toFixed(2) };
+        });
         ok(under.mode === 'liststack' && same(await boxOf(T.p, T.ik, '#lap'), lapT) && same(await boxOf(T.p, T.ik, '#stop'), stopT) && list.y >= row.y + row.h &&
-          Math.abs(list.x - row.x) <= 1 && Math.abs(list.w - row.w) <= 1 && list.y + list.h <= win.y + win.h && under.rows >= 3,
-          `${w} × ${h}: Lap list goes under Lap and Stop, which stay put, on their edges, with room for ${under.rows} rows (${JSON.stringify({ mode: under.mode, row, list, win })})`);
+          Math.abs(list.x - row.x) <= 1 && Math.abs(list.w - row.w) <= 1 && list.y + list.h <= win.y + win.h && under.rows >= 3 && under.time > 0.5,
+          `${w} × ${h}: Lap list goes under Lap and Stop, which stay put, on their edges, with room for ${under.rows} rows, and the time spans more than half the window (${JSON.stringify({ mode: under.mode, time: under.time, row, list, win })})`);
         await set(T.p, T.ik, null, C());
       }
       await T.ctx.close();
@@ -1606,8 +1611,9 @@ module.exports = T => {
       // The record's mark on the track, as the screen shows it from the digits' ink down to the buttons. Each pixel is the
       // mark's color (m), the background's (b), or another. Its rows three times as wide as the post are the flag: how
       // tall the post runs down the mark's left edge, and the flag's four cells, read at their middles.
-      // Then, in the mark's own box, the share in the success color and the pixels in the text's.
-      const markOf = async () => {
+      // In the flag's rows, the pixels in neither color. Then, in the mark's own box, the share in the success color and
+      // the pixels in the text's.
+      const markOf = async (p, ik) => {
         const g = await p.evaluate(ik => {
           const f = window.__board21.state.wins.get(ik).iframe, fr = f.getBoundingClientRect(), cw = f.contentWindow, doc = f.contentDocument, k = fr.width / cw.innerWidth;
           const track = doc.getElementById('track'), dot = track.appendChild(doc.createElement('i')), c = doc.createElement('canvas').getContext('2d');
@@ -1644,45 +1650,55 @@ module.exports = T => {
         for (const r of rows) if (r.a === x0 && at(x0, r.y) === 'm') post++;
         const fl = wide.length ? { t: wide[0].y, b: wide[wide.length - 1].y, l: Math.min(...wide.map(r => r.a)), r: Math.max(...wide.map(r => r.z)) } : null;
         const cell = (fx, fy) => at(Math.round(fl.l + (fl.r - fl.l) * fx), Math.round(fl.t + (fl.b - fl.t) * fy));
+        let soft = 0;
+        for (const r of wide) for (let x = fl.l; x <= fl.r; x++) if (!at(x, r.y)) soft++;
         const B = await shot(Math.round(g.box.x), Math.round(g.box.y), Math.round(g.box.w), Math.round(g.box.h));
         let good = 0, text = 0;
         for (let i = 0; i < B.w * B.h; i++) { good += near(B, i, g.C.good); text += near(B, i, g.C.text); }
-        return { track: Math.round(g.trackH), post, thin, flag: fl && [fl.r - fl.l + 1, fl.b - fl.t + 1], cells: fl ? [cell(0.3, 0.3), cell(0.7, 0.3), cell(0.3, 0.7), cell(0.7, 0.7)].join('') : '',
+        return { track: Math.round(g.trackH), post, thin, flag: fl && [fl.r - fl.l + 1, fl.b - fl.t + 1], cells: fl ? [cell(0.3, 0.3), cell(0.7, 0.3), cell(0.3, 0.7), cell(0.7, 0.7)].join('') : '', soft,
           above: !!fl && Y + fl.b + 1 <= g.rail + 0.5, gap: rows.length ? +(Y + rows[0].y - g.ink).toFixed(1) : null,
           place: +((g.run - g.left) - (g.post - g.left) * g.t / 8350).toFixed(1), good: +(good / (B.w * B.h)).toFixed(2), text };
       };
       // While racing a record of 0:08.35, the mark is a checkered flag on a post at the record: the run has come its share
       // of the way to the post. The post is narrow and at least as tall as the track. The flag, wider, stands above the
-      // track, its cells the mark's color and the background's in turn. All of it 6 px or more under the digits. A new
-      // record turns it green, and the line shows the star.
-      for (const [w, h] of [[280, 200], [728, 396]]) {
-        await size(p, ik, w, h);
-        await set(p, ik, { banked: 0, ago: 5000, laps: [], records: { short: 8350, long: null }, earlier: { short: [], long: [] }, race: 'short' }, C({ record: true }));
-        const m = await markOf();
-        ok(m.post >= m.track && m.thin <= 6 && !!m.flag && m.flag[0] >= 3 * m.thin && m.cells === 'mbbm' && m.above && m.gap >= 6 && Math.abs(m.place) <= 4,
-          `${w} × ${h}, racing a record: the track's mark is a checkered flag on a narrow post at the record, the post at least as tall as the track, the flag above the track, and 6 px or more under the digits (${JSON.stringify(m)})`);
-        await press(p, ik, 'stop'); await p.waitForTimeout(1200);
-        const b = await markOf(), title = (await look(p, ik)).title, star = await F(p, ik, () => !!document.querySelector('#rec svg.star'));
-        ok(title === 'New record' && star && b.good >= 0.25 && !b.text, `${w} × ${h}, a new record: the flag and post take the success color, and the line shows the star (${title}, ${star}, ${JSON.stringify(b)})`);
+      // track, its cells the mark's color and the background's in turn, crisp on a board at 100%. All of it 6 px or more
+      // under the digits on the screen. A new record turns it green, and the line shows the star. At the smallest window,
+      // Tyler's, and filling the 16:9 board on a 1366 × 768 Chromebook (zoom 0.57).
+      const race = (p, ik) => set(p, ik, { banked: 0, ago: 5000, laps: [], records: { short: 8350, long: null }, earlier: { short: [], long: [] }, race: 'short' }, C({ record: true }));
+      const full = await board({}, true);
+      await full.p.evaluate(ik => window.__board21.setMaximized(ik, true), full.ik); await full.p.waitForTimeout(600);
+      const where = async wh => { if (wh) await size(p, ik, wh[0], wh[1]); return wh ? { p, ik, name: `${wh[0]} × ${wh[1]}` } : { p: full.p, ik: full.ik, name: 'filling the board' }; };
+      for (const wh of [[280, 200], [728, 396], null]) {
+        const P = await where(wh);
+        await race(P.p, P.ik);
+        const m = await markOf(P.p, P.ik);
+        ok(m.post >= m.track && !!m.flag && m.flag[0] >= 3 * m.thin && m.cells === 'mbbm' && (!wh || m.soft === 0) && m.above && m.gap >= 6 && Math.abs(m.place) <= 4,
+          `${P.name}, racing a record: the track's mark is a checkered flag on a narrow post at the record, the post at least as tall as the track, the flag above the track${wh ? ' and crisp' : ''}, and 6 px or more under the digits (${JSON.stringify(m)})`);
+        await press(P.p, P.ik, 'stop'); await P.p.waitForTimeout(1200);
+        const b = await markOf(P.p, P.ik), title = (await look(P.p, P.ik)).title, star = await F(P.p, P.ik, () => !!document.querySelector('#rec svg.star'));
+        ok(title === 'New record' && star && b.good >= 0.25 && !b.text, `${P.name}, a new record: the flag and post take the success color, and the line shows the star (${title}, ${star}, ${JSON.stringify(b)})`);
       }
-      // Room all around, racing a record and with the Lap line: under the buttons no more than half again the room over
-      // the top line, and the track's rail a quarter of the time's height or more under its ink.
-      const roomOf = () => F(p, ik, () => {
+      // Room all around. Beat the record's face sits balanced: the room over its line and under the buttons within half again
+      // of each other. With the Lap line, under the buttons is no more than half again the room over the time. The track's
+      // rail sits a quarter of the time's height or more under its ink. At the smallest window, Tyler's, and filling the
+      // board.
+      const roomOf = (p, ik) => F(p, ik, () => {
         const c = document.createElement('canvas').getContext('2d'), digs = [...document.querySelectorAll('.slot.dig:not(.off)')], rec = document.getElementById('rec');
         const ink = Math.max(...digs.map(s => { const i = s.firstElementChild, cs = getComputedStyle(i); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; return s.getBoundingClientRect().bottom + c.measureText(i.textContent).actualBoundingBoxDescent; }));
         const tops = digs.map(s => s.getBoundingClientRect().top).concat(rec.classList.contains('none') ? [] : [rec.getBoundingClientRect().top]), rail = document.querySelector('#track:not(.none) .rail');
         return { above: Math.round(Math.min(...tops)), below: Math.round(innerHeight - Math.max(...[...document.querySelectorAll('.btn.on')].map(b => b.getBoundingClientRect().bottom))),
           cap: Math.round(digs[0].getBoundingClientRect().height), track: rail ? Math.round(rail.getBoundingClientRect().top - ink) : null };
       });
-      for (const [w, h] of [[280, 200], [600, 380], [728, 396]]) {
-        await size(p, ik, w, h);
-        await set(p, ik, { banked: 0, ago: 5000, laps: [], records: { short: 8350, long: null }, earlier: { short: [], long: [] }, race: 'short' }, C({ record: true }));
-        const r = await roomOf();
-        await set(p, ik, { banked: 0, ago: 75000, laps: [20110, 41500], race: null }, C());
-        const n = await roomOf();
-        ok(r.below <= 1.5 * r.above && n.below <= 1.5 * n.above && r.track >= 0.25 * r.cap,
-          `${w} × ${h}: under the buttons no more than half again the room over the top line, racing a record and with the Lap line, and the track a quarter of the time's height under it (${JSON.stringify({ record: r, laps: n })})`);
+      for (const wh of [[280, 200], [728, 396], null]) {
+        const P = await where(wh);
+        await race(P.p, P.ik);
+        const r = await roomOf(P.p, P.ik);
+        await set(P.p, P.ik, { banked: 0, ago: 75000, laps: [20110, 41500], race: null }, C());
+        const n = await roomOf(P.p, P.ik);
+        ok(Math.max(r.above, r.below) <= 1.5 * Math.min(r.above, r.below) && n.below <= 1.5 * n.above && r.track >= 0.25 * r.cap,
+          `${P.name}: Beat the record's face sits balanced, the Lap line's face has no more than half again the room under the buttons as over the time, and the track sits a quarter of the time's height under it (${JSON.stringify({ record: r, laps: n })})`);
       }
+      await full.ctx.close();
       await ctx.close();
     });
 

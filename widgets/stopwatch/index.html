@@ -265,7 +265,7 @@
         class="slot dig frac" data-k="f2" aria-hidden="true"><i></i></span>
     </div>
   </div>
-  <div class="track box none" id="track" aria-hidden="true"><div class="rail"></div><div class="gain"></div><div class="fill"></div><div class="was"></div><div class="pole"><svg aria-hidden="true"><path class="on"/><path class="off"/><path class="on"/></svg></div></div>
+  <div class="track box none" id="track" aria-hidden="true"><div class="rail"></div><div class="gain"></div><div class="fill"></div><div class="was"></div><div class="pole"><svg aria-hidden="true"><path class="off"/><path class="on" fill-rule="evenodd"/></svg></div></div>
   <p class="note box" id="note"><svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 4M6.6 6.6C3.7 8.5 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span
     class="lbl" id="noteLbl"></span><span class="val" id="noteVal"></span><span class="lbl lbl2" id="noteLbl2" data-t="total">Total</span><span class="val val2" id="noteVal2"></span></p>
   <p class="cue box" id="cue" aria-hidden="true" data-t="cue">Let go to stop</p>
@@ -875,9 +875,11 @@
       gapN += m6; usedA += 2 * m6;
       var noteBot = Math.round(padB + (innerH - usedA) / 2);
       bot = Math.max(Math.min(recBot, noteBot), Math.min(underRoom(gapN), padB + innerH - usedA));
-      // Set lower than centred, the face shares a little of the extra room between its parts.
+      // Set lower than centred, the face shares a little of the extra room between its parts. The Lap list under the
+      // buttons keeps the gap the room was reserved with (gapL).
+      var gapL = gapN;
       if (noteBot > bot) gapN += Math.round((noteBot - bot) * 0.3);
-      A = { y: H - bot - bh, F: Fa, noteH: noteH, gapN: gapN };
+      A = { y: H - bot - bh, F: Fa, noteH: noteH, gapN: gapN, gapL: gapL };
       A.noteY = A.y - gapN - noteH;
       // With no line, the time drops to the middle of the room above the buttons.
       A.drop = Math.round(clamp((A.y - capA) / 2 - (A.noteY - gapN - capA), 0, gapN + noteH));
@@ -909,7 +911,7 @@
       // Lap list: beside the time, or under the buttons in a tall window, with room to read. The board grows a
       // smaller window until it fits (syncMin). Until then, the latest lap shows on the line.
       var E = { W: W, H: H, z: z, M: M, pad: pad, padB: padB, innerW: innerW, ctl: ctl, bandH: bandH, hEm: hEm, fit: fit,
-        Fbase: A.F, Fc: Fc, gapL: noRoom ? 0 : A.gapN, noRoom: noRoom, probe: !!probeOnly };
+        Fbase: A.F, Fc: Fc, gapL: noRoom ? 0 : A.gapL, noRoom: noRoom, probe: !!probeOnly };
       LP = listPlan(E);
       if (probeOnly) return !!LP;
       if (LP) { mode = LP.mode; F = LP.mode === 'list' ? Math.floor(LP.F * 0.995) : Fc; noRoom = false; }
@@ -1391,19 +1393,22 @@
   }
   // The record's mark on the track: the line's flag, two cells by two, on a post at the record's place. The flag flies
   // to the right of the post and stands on the rail, as big as the room between the digits and the rail allows, 6 px
-  // under their ink. Its sizes and corners are whole pixels, so its straight edges stay sharp.
+  // under their ink, or 5% of their height for big digits. Its sizes and corners are whole pixels, so its straight edges
+  // stay sharp.
   function drawFlag(L, M) {
-    var T = L.track, th = T.th;
+    var T = L.track, th = T.th, z = zoom || 1;
     // The digits' line sits half their height below the middle of the time's box, and a round digit reaches a little
     // below it.
     var ink = L.time.y + (L.time.h + M.cap * L.Fdraw) / 2 + M.dn * L.Fdraw;
-    var top = Math.ceil(ink + 6.5) - T.y, rail = Math.floor(th * 1.55), room = rail - top;   // (half a pixel for rounding)
+    var top = Math.ceil(ink + Math.max(6.5, L.Fdraw * M.dh * 0.05)) - T.y, rail = Math.floor(th * 1.55), room = rail - top;   // (half a pixel for rounding)
+    // It waves only where the wave is 1.5 px or more on the screen. A smaller one would only blur its edges.
+    var waveOf = function (c) { return c * 0.072 * z < 1.5 ? 0 : c * 0.072; };
     var c, e, a, A;
     for (c = Math.max(2, Math.floor(room / 2)); c > 2; c--) {
-      e = Math.max(1, Math.round(c * 0.3)); a = c < 6 ? 0 : c * 0.072;
+      e = Math.max(1, Math.round(c * 0.3)); a = waveOf(c);
       if (2 * c + 2 * e + a + Math.ceil(a) <= room) break;
     }
-    e = Math.max(1, Math.round(c * 0.3)); a = c < 6 ? 0 : c * 0.072; A = Math.ceil(a);
+    e = Math.max(1, Math.round(c * 0.3)); a = waveOf(c); A = Math.ceil(a);
     var w1 = Math.round(c * 1.2), w2 = Math.round(c * 1.385), fw = e + w1 + w2 + e, fh = 2 * c + 2 * e;
     var pw = Math.max(2, e), y0 = rail - A - fh;   // its bottom corners sit on the rail, or a wave's height above it
     var wave = function (x) { return -a * Math.sin(2 * Math.PI * x / fw); };
@@ -1414,10 +1419,11 @@
       return out;
     };
     var shape = function (x0, x1, yT, yB) { return 'M' + edge(x0, x1, yT).concat(edge(x1, x0, yB)).join('L') + 'Z'; };
-    var paths = flagSvg.querySelectorAll('path'), mid = e + c;
-    paths[0].setAttribute('d', shape(0, fw, 0, fh));
-    paths[1].setAttribute('d', shape(e, fw - e, e, fh - e));
-    paths[2].setAttribute('d', shape(e, e + w1, e, mid) + shape(e + w1, fw - e, mid, fh - e));
+    // The two light cells in the background's color, under the mark's color in one shape with those cells cut out, so no
+    // two edges meet on one line and leave a seam.
+    var paths = flagSvg.querySelectorAll('path'), mid = e + c, light = shape(e + w1, fw - e, e, mid) + shape(e, e + w1, mid, fh - e);
+    paths[0].setAttribute('d', light);
+    paths[1].setAttribute('d', shape(0, fw, 0, fh) + light);
     flagSvg.setAttribute('viewBox', '0 0 ' + fw + ' ' + (fh + 2 * A));
     flagSvg.setAttribute('width', fw); flagSvg.setAttribute('height', fh + 2 * A);
     flagSvg.style.left = (pw - e) + 'px'; flagSvg.style.top = -A + 'px';

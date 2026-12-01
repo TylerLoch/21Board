@@ -14,11 +14,11 @@
 const VERSION = '2026.12.01-1';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '0828d37c';
+const BUILD = 'cd35caed';
 const FILES = {
-  './': 'a82a447ca346b080',
-  'index.html': 'a82a447ca346b080',
-  'board.js': 'dddbf5482e81d15f',
+  './': '05fcb7ac88f03d9e',
+  'index.html': '05fcb7ac88f03d9e',
+  'board.js': 'f5101172991d93f9',
   'sdk/board21.js': 'c8c5664392c30a77',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
@@ -35,7 +35,7 @@ const FILES = {
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
   'widgets/timer/index.html': 'a65d358174d78d83',
   'widgets/timer/words.js': '16517f04ba8ae70f',
-  'widgets/stopwatch/index.html': 'c221cbdefe91d4d7',
+  'widgets/stopwatch/index.html': '45c894eb21c5b981',
   'widgets/stopwatch/words.js': '991e6326020a861a',
   'widgets/task-timer/index.html': '9bd5b50576a0d2e2',
   'widgets/task-timer/words.js': 'a7d5a59b93f3c49d',
