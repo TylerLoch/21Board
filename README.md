@@ -360,7 +360,7 @@ in its own window.
   title bar arrow puts it in the title bar. An iPad, a panel in full screen, and a browser tab have no title bar. There
   21Timer, Weather, and Name Picker show the small tab. The Calculator shows a slim strip above it, so nothing covers
   Hide the answer.
-- **The list.** The name ⌄ opens the widget's own first rows, **Mini window** where it helps, and **Settings**. With
+- **The list.** The name ⌄ opens the widget's quick choices, **Mini window** where it helps, and **Settings**. With
   nothing else to list, as for 21Timer on an iPad, it opens Settings.
 - **Settings** turns the window over to every other setting, then Language and Theme. **Install** shows there while
   Chrome offers it, and **Update** when a new version is ready. **Reset…** is at the bottom. **Done** turns it back.

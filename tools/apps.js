@@ -101,7 +101,7 @@ function manifest(w) {
       { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
       { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
     ],
-    // Opening the app again brings its window forward. New window, in its list, opens a second one on purpose.
+    // Opening the app again brings its window forward. A second window opens only if its address is opened twice.
     launch_handler: { client_mode: 'focus-existing' }
   }, null, 2) + '\n';
 }

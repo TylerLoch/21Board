@@ -17,7 +17,7 @@ Board21.words({
   },
   board: {
     menu: { note: 'Tooltip on the app\'s name ⌄, which opens the list. The board\'s windows say the same.', en: 'Window menu' },
-    settings: { note: 'The last row of the list, and the title of the back. Turns the app over to every setting. An app with nothing else in its list opens it from its name ⌄, which screen readers then call 21Timer Settings.', max: 16, en: 'Settings' },
+    settings: { note: 'The last row of the list, and the title of the back. Turns the app over to every other setting. An app with nothing else in its list opens it from its name ⌄, which screen readers then call 21Timer Settings.', max: 16, en: 'Settings' },
     done: { note: 'Button at the top of Settings. Turns the app back over. As the common word Done (glossary: done).', max: 12, en: 'Done' },
     back: { note: 'Button with ‹ at the top of the Language and Theme pages. Goes back to Settings (glossary: back).', max: 10, en: 'Back' },
     language: { note: 'Row on Settings that opens the four languages, and that page\'s title. The window\'s language (glossary: language).', max: 14, en: 'Language' },

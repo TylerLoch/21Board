@@ -221,8 +221,8 @@ module.exports = T => {
     // 2. Each app entry is one the board reads.
     for (const w of APPS) {
       const a = w.app;
-      ok(['tab', 'strip'].includes(a.menu) && (a.name === undefined || typeof a.name === 'string') && ['first', 'undo', 'switches'].every(k => a[k] === undefined || (Array.isArray(a[k]) && a[k].every(x => typeof x === 'string'))) && (a.pip === undefined || a.pip === true) && a.settings === undefined,
-        `${w.id}: its app has a menu of tab or strip, a name or none, lists of ids, pip or none, and no settings (${JSON.stringify(a)})`);
+      ok(['tab', 'strip'].includes(a.menu) && (a.name === undefined || typeof a.name === 'string') && ['first', 'undo', 'switches'].every(k => a[k] === undefined || (Array.isArray(a[k]) && a[k].every(x => typeof x === 'string'))) && (a.pip === undefined || a.pip === true),
+        `${w.id}: its app has a menu of tab or strip, a name or none, lists of ids, and pip or none (${JSON.stringify(a)})`);
     }
     // 3. Each manifest.
     for (const w of APPS) {
@@ -475,8 +475,9 @@ module.exports = T => {
         p = await openApp(ctx, w.id);
         if (w.id === 'weather') await p.waitForTimeout(800);
         await openList(p);
-        const got = await listRows(p), want = await firstMenu(p, w.id);
-        ok(JSON.stringify(got) === JSON.stringify(want), `${w.id}’s first menu: ${want.join(' | ')} (${got.join(' | ')})`);
+        const got = await listRows(p), want = await firstMenu(p, w.id), sent = await p.evaluate(() => (window.__wmenu || []).map(i => i && i.id));
+        const missing = (w.app.first || []).filter(id => !sent.includes(id));
+        ok(JSON.stringify(got) === JSON.stringify(want) && !missing.length, `${w.id}’s first menu: ${want.join(' | ')} (${got.join(' | ')}${missing.length ? '; first names rows its widget doesn’t send: ' + missing.join(', ') : ''})`);
         await p.close();
       }
       // Hide the answer, tapped in the Calculator's first menu, turns on and shows its check.
@@ -484,10 +485,18 @@ module.exports = T => {
       await openList(p);
       if (await p.locator('#pop [data-id="hide"]').count()) await p.locator('#pop [role^="menuitem"]', { hasText: wordsOf('calculator', 'en').ui('hide') }).click(); else await p.keyboard.press('Escape');
       await p.waitForTimeout(500);
+      const sums = async () => (((await records(p))['data:calculator:1'] || {}).history || []).length, h0 = await sums();
+      for (const k of ['Digit2', 'Shift+Equal', 'Digit3', 'Enter']) { await p.keyboard.press(k); await p.waitForTimeout(80); }
+      await p.waitForTimeout(600);
+      const h1 = await sums();
       await openList(p);
       const hide = await p.evaluate(() => { const b = document.querySelector('#pop [data-id="hide"]'); return b && { role: b.getAttribute('role'), on: b.getAttribute('aria-checked'), check: !!b.querySelector('.tick svg') }; });
       const hid = (await records(p))['conf:calculator:1'] || {};
       ok(hid.hide === true && hide && hide.role === 'menuitemcheckbox' && hide.on === 'true' && hide.check, `Hide the answer, tapped in the Calculator’s first menu, turns on and shows its check (${JSON.stringify(hide)}, ${JSON.stringify(hid)})`);
+      // After a first row, the keyboard goes back: a tap gives it to the widget, Enter to the name ⌄, as the board's.
+      await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+      const kb = await p.evaluate(() => document.activeElement && document.activeElement.id);
+      ok(h1 === h0 + 1 && kb === 'barbtn', `after a row in the first menu, a typed sum reaches the Calculator, and from Enter the keyboard is on the name ⌄ (${h0} → ${h1}; ${kb})`);
       await p.close();
       // Nothing up front (an app with no first rows, in a browser with no mini window): one tap on the name ⌄ turns the
       // window over to Settings, and Escape turns it back.
@@ -504,6 +513,22 @@ module.exports = T => {
         ok(over && !list && back && !said.pop && said.name.includes(aw('settings')), `${bare.id} with no mini window on ${dev}: one tap on its name ⌄ turns the window over to Settings, and Escape turns it back (${JSON.stringify({ over, list, back, said })})`);
         await nctx.close();
       }
+      // Before its widget sends its menu, an app with first rows still opens its list, and the rows come in when it does.
+      // (A stand-in that sends its menu when told.)
+      {
+        const host = APPS.find(w => (w.app.first || []).length) || appOf('name-picker'), f1 = (host.app.first || ['a'])[0];
+        const sctx = await appContext(browser, { bar: true });
+        await sctx.route(new RegExp('/widgets/' + host.id + '/index\\.html'), r => r.fulfill({ contentType: 'text/html', body: `<!DOCTYPE html><html><head><script src="../../sdk/board21.js"></script></head><body>Stand-in<script>
+          window.__go = () => Board21.menu.set([{ id: '${f1}', label: 'One' }]);</script></body></html>` }));
+        const q = await openApp(sctx, host.id);
+        const early = await q.evaluate(() => document.getElementById('barbtn').getAttribute('aria-haspopup'));
+        await openList(q);
+        const opened = await popOpen(q), turned = await isFlipped(q);
+        await wframe(q).evaluate(() => window.__go()); await q.waitForTimeout(300);
+        const rows = await listRows(q);
+        ok(early === 'menu' && opened && !turned && rows[0] === 'One', `${host.id}, before its widget sends its menu: the name ⌄ opens the list, and its rows come in when the menu does (${JSON.stringify({ early, opened, turned, rows })})`);
+        await sctx.close();
+      }
       p = await openApp(ctx, 'timer');
       const tm = wordsOf('timer', 'en');
       // 2. Settings turns the window over; the title bar stays.
@@ -516,19 +541,33 @@ module.exports = T => {
       const iP = items.findIndex(x => x.row === tm.ui('sound.test')), iW = items.findIndex(x => x.radio === tm.ui('warn') && x.on.length === 1);
       const iL = items.findIndex(x => x.row === aw('language'));
       ok(iS >= 0 && iP > iS && iW > iP && iL > iW && (items[iL + 1] || {}).row === aw('theme'), '21Timer’s Settings: its sounds as one row of choices, Play sound, Warning as one row of choices, then Language and Theme: ' + JSON.stringify(items));
+      // Reset… sits below every other group, in one column or several, and is no wider than one.
+      const foot = [];
+      for (const [vw, vh] of [[500, 400], [1366, 720], [1920, 1080]]) {
+        await p.setViewportSize({ width: vw, height: vh }); await p.waitForTimeout(300);
+        foot.push(await p.evaluate(() => {
+          const end = document.querySelector('#rows [data-id="app:reset"]').closest('.sec'), e = end.getBoundingClientRect();
+          const others = Array.from(document.querySelectorAll('#rows .sec')).filter(s => s !== end).map(s => s.getBoundingClientRect());
+          return { below: others.every(o => e.top >= o.bottom - 0.5), wide: e.width <= Math.max(...others.map(o => o.width)) + 0.5, cols: new Set(others.map(o => Math.round(o.left))).size };
+        }));
+      }
+      await p.setViewportSize(DEV.chromebook.viewport); await p.waitForTimeout(300);
+      ok(foot.every(f => f.below && f.wide) && foot.some(f => f.cols > 1), `Reset… sits below every other group on Settings, no wider than one, at 500 × 400, 1366 × 720, and 1920 × 1080 (${JSON.stringify(foot)})`);
       const done = await rect(p, '#done');
       ok(await isFlipped(p) && await shown(p) === 'bar' && done && near(done.h, 44) && done.w >= 76, `Settings turns the window over, our title bar stays, and Done is 44 px tall (${JSON.stringify(done)})`);
       // 3. Install, on Settings while Chrome offers it.
       const offer = () => p.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => { window.__prompted = (window.__prompted || 0) + 1; return Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: 'dismissed' }); dispatchEvent(e); });
       await offer(); await p.waitForTimeout(150);
       const withInstall = await backLabels(p);
-      if (await backRow(p, aw('install')).count()) await backRow(p, aw('install')).click();
+      if (await backRow(p, aw('install')).count()) { await backRow(p, aw('install')).focus(); await p.keyboard.press('Enter'); }
       await p.waitForTimeout(150);
       const prompted = await p.evaluate(() => window.__prompted || 0);
+      const kbRow = await p.evaluate(() => { const a = document.activeElement; return a && a.closest('#rows') ? a.dataset.id || '?' : a && a.tagName; });
       await offer();
       await p.evaluate(() => dispatchEvent(new Event('appinstalled'))); await p.waitForTimeout(150);
       const after = await backLabels(p);
       ok(withInstall.includes(aw('install')) && prompted === 1 && !after.includes(aw('install')) && await isFlipped(p), `Install shows on Settings while Chrome offers it, shows Chrome’s prompt, and goes once the app is installed (${prompted}; ${after.join(' | ')})`);
+      ok(kbRow === 'app:reset', `Install, chosen from the keyboard, hands the keyboard to the row now in its place (${kbRow})`);
       // 4. A choice saves; Play sound acts here.
       await p.locator('#rows [role="radio"]', { hasText: tm.ui('sound.chime') }).click(); await p.waitForTimeout(600);
       const conf = (await records(p))['conf:timer:1'] || {};
@@ -885,11 +924,6 @@ module.exports = T => {
       await p.reload(); await connected(p);
       ok(!!mini2 && await eventually(async () => mini2.isClosed(), 5000), 'a reload of the app’s page closes its mini window, so its widget never runs twice');
       await ctx.close();
-      const nctx = await appContext(browser, { bar: true, pip: false });
-      const n = await openApp(nctx, 'timer');
-      await openList(n);
-      ok(!(await listRows(n)).includes(aw('pip')), 'with no mini window in the browser, no Mini window row');
-      await nctx.close();
     }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
@@ -940,8 +974,7 @@ module.exports = T => {
       await p.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => Promise.resolve(); dispatchEvent(e); });
       await settings(p);
       const rows = await backLabels(p), want = [aw('language'), aw('theme'), aw('install'), aw('update'), aw('reset')];
-      const noNew = !APPW().board.newWindow && !await p.$('[data-id="app:new"]');
-      ok(offered && said === aw('update.ready', nameOf('timer')) && JSON.stringify(rows.slice(-5)) === JSON.stringify(want) && noNew, `a new version waiting: “${said}”, and Settings ends with Language, Theme, Install, Update, and Reset…, and no New window anywhere (${rows.join(' | ')})`);
+      ok(offered && said === aw('update.ready', nameOf('timer')) && JSON.stringify(rows.slice(-5)) === JSON.stringify(want), `a new version waiting: “${said}”, and Settings ends with Language, Theme, Install, Update, and Reset… (${rows.join(' | ')})`);
       const nav = p.waitForEvent('framenavigated', { timeout: 15000 }).catch(() => null);
       if (await backRow(p, aw('update')).count()) await backRow(p, aw('update')).click();
       await nav; await p.waitForLoadState(); await connected(p); await p.waitForTimeout(500);
@@ -962,7 +995,9 @@ module.exports = T => {
         deploy('both', { version, change });
         await updateCheck(board);
         await board.waitForSelector('#toasts .toast button:has-text("Update")', { timeout: 20000 }).catch(() => {});
+        const anew = board.waitForEvent('domcontentloaded', { timeout: 15000 }).catch(() => {});   // (the board starts again)
         await board.locator('#toasts .toast button', { hasText: 'Update' }).first().click().catch(() => {});
+        await anew;
       };
       await upgrade('TEST-2', v2);
       const again = await eventually(async () => await isConnected(app) && await rel(app) === 'v2 v2', 20000);

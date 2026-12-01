@@ -32,7 +32,7 @@
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
   const APP_VERSION = '2026.12.01-8';
-  const APP_BUILD = 'd51099cd';
+  const APP_BUILD = '5771e478';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -275,7 +275,7 @@
   // ------------------------------------------------------------------ state
   var S = {
     n: 0, data: null, conf: null, lang: 'en', look: 'auto', accent: 'blue', theme: 'light', menu: [], status: '', rt: {},
-    connected: false, flipped: false, popOpen: false, busy: false, turn: null, loaded: false, lastInfo: '', installEvent: null, installed: false, page: 'main',
+    connected: false, menuIn: false, flipped: false, popOpen: false, busy: false, turn: null, loaded: false, lastInfo: '', installEvent: null, installed: false, page: 'main',
     focused: true, geo: null, edges: null, update: null, toastAction: null, anchor: null
   };
   var K = { data: function () { return 'data:' + ID + ':' + S.n; }, conf: function () { return 'conf:' + ID + ':' + S.n; }, app: function () { return 'app:' + ID + ':' + S.n; } };
@@ -387,7 +387,8 @@
     '#rows.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }',
     '@media (max-height: 460px) { #back header { min-height: 50px; padding-top: 6px; padding-bottom: 4px; } #back .row { min-height: 46px; padding-top: 6px; padding-bottom: 6px; } .chips { padding: 9px 10px; gap: 7px; } .sec { margin-bottom: 10px; } .rowlab { padding-top: 9px; } }',
     '.sec { break-inside: avoid; margin: 0 0 14px; container-type: inline-size; }',
-    '.sec.end { margin-top: 28px; }',   // (Reset…, on its own)
+    // Reset…, on its own: in a column flow of its own below every column, one column wide, 28 px under the lowest.
+    '.sec.end { margin-top: 28px; } #rows .cols:not(:last-child) > .sec:last-child { margin-bottom: 0; }',
     // A long run of switches (Weather's Show) takes two columns where they fit.
     '@container (min-width: 500px) { .box.many { display: grid; grid-template-columns: 1fr 1fr; } .box.many > :nth-child(2) { box-shadow: none; } .box.many > :nth-child(odd) { border-right: 1px solid var(--sep); } }',
     '.sec h2 { margin: 6px 4px 6px; font-size: 13px; font-weight: 600; color: var(--head); letter-spacing: .01em; }',
@@ -694,7 +695,7 @@
   function dropFrame() { if (frame) { frame.remove(); frame = null; } S.connected = false; }
   function makeFrame() {
     dropFrame();
-    S.menu = []; S.status = ''; S.rt = {}; S.lastInfo = '';
+    S.menu = []; S.menuIn = false; S.status = ''; S.rt = {}; S.lastInfo = '';
     var f = document.createElement('iframe');
     f.id = 'frame';
     f.title = NAME;
@@ -781,7 +782,7 @@
       case 'getInfo': ack(m.reqId, true, info()); break;
       case 'window': windowOp(String(m.op), Array.isArray(m.args) ? m.args : []); break;
       case 'menu':
-        S.menu = cleanMenu(m.items);
+        S.menu = cleanMenu(m.items); S.menuIn = true;
         labelSay();
         if (S.flipped || S.busy) renderBack();
         if (S.popOpen) { if (direct()) closePop(true); else renderPop(); }
@@ -954,15 +955,16 @@
   function firstRows(peek) { var a = []; sections(peek).forEach(function (sec) { sec.rows.forEach(function (r) { if (upFront(r)) a.push(r); }); }); return a; }
   var pipRow = function () { return PIP && Pip.ok(); };
   // Nothing up front (21Timer on an iPad, with no mini window): the name ⌄ turns the window over to Settings at once, so
-  // there's never a list of one row.
-  var direct = function () { return !pipRow() && !firstRows(true).length; };
+  // there's never a list of one row. An app with first rows keeps its list until its widget's menu says otherwise.
+  var direct = function () { return !pipRow() && (!FIRST.length || S.menuIn) && !firstRows(true).length; };
   // The app's own rows at the foot of Settings: Install while Chrome offers it, and Update while a new version waits.
-  // Then, last and on its own after a gap, Reset… in red.
+  // Then, last and on its own after a gap, Reset… in red: in a column flow of its own, so it sits below every column.
   var appRow = function (id, label2, icon, cls) { return '<button class="row act' + (cls || '') + '" type="button" data-id="' + id + '"><span class="ic">' + svg(icon) + '</span><span class="lab">' + esc(label2) + '</span></button>'; };
   function appRowsHTML() {
     var rows = (S.installEvent && !installed() ? appRow('app:install', ui('install'), 'install') : '') + (S.update ? appRow('app:update', ui('update'), 'update') : '');
-    return (rows ? '<div class="sec"><div class="box">' + rows + '</div></div>' : '') + '<div class="sec end"><div class="box">' + appRow('app:reset', ui('reset'), 'reset', ' danger') + '</div></div>';
+    return rows ? '<div class="sec"><div class="box">' + rows + '</div></div>' : '';
   }
+  var resetHTML = function () { return '<div class="cols"><div class="sec end"><div class="box">' + appRow('app:reset', ui('reset'), 'reset', ' danger') + '</div></div></div>'; };
   var installed = function () { return S.installed || DM.standalone.matches || DM.wco.matches || navigator.standalone === true; };
   // Language and Theme, each a row that opens its own page. (One more tap keeps a stray tap from changing the language.)
   function windowRowsHTML() {
@@ -993,9 +995,12 @@
   }
 
   // ---- The back: every row the first menu doesn't show, then Language and Theme, Install and Update, and Reset… last.
+  // The keyboard stays on its row. If that row went (Install, once used), on the row now in its place.
   function renderBack() {
-    var html = '';
-    var focusId = document.activeElement && el.rows.contains(document.activeElement) && document.activeElement.dataset ? document.activeElement.dataset.id : null;
+    var html = '', foot = '';
+    var live = function () { return Array.prototype.filter.call(el.rows.querySelectorAll('button'), function (b) { return !b.disabled; }); };
+    var cur = document.activeElement && el.rows.contains(document.activeElement) ? document.activeElement : null;
+    var focusId = cur && cur.dataset ? cur.dataset.id : null, at = cur ? live().indexOf(cur) : -1;
     var sub = S.page !== 'main';
     el.backbtn.hidden = !sub;
     el.back.querySelector('header .appicon').hidden = sub;
@@ -1010,10 +1015,11 @@
         html += '<div class="sec">' + (sec.heading ? '<h2>' + esc(sec.heading) + '</h2>' : '') + '<div class="box' + (many ? ' many' : '') + '">' + rows.map(rowHTML).join('') + '</div></div>';
       });
       html += windowRowsHTML() + appRowsHTML();
+      foot = resetHTML();
     }
-    el.rows.innerHTML = '<div class="cols">' + html + '</div>';
+    el.rows.innerHTML = '<div class="cols">' + html + '</div>' + foot;
     moreBelow();
-    if (focusId) { var b = el.rows.querySelector('[data-id="' + CSS.escape(focusId) + '"]'); if (b) b.focus({ preventScroll: true }); }
+    if (cur) { var bs = live(), b = (focusId && el.rows.querySelector('[data-id="' + CSS.escape(focusId) + '"]:not([disabled])')) || bs[Math.min(Math.max(at, 0), bs.length - 1)]; if (b) b.focus({ preventScroll: true }); }
   }
   // A fade at the foot while there's more to scroll to.
   function moreBelow() { var r = el.rows; r.classList.toggle('more', r.scrollTop + r.clientHeight < r.scrollHeight - 4); }
@@ -1081,8 +1087,8 @@
       var i = r.item, sw = r.kind === 'toggle';
       return '<button class="row act" type="button" role="' + (sw ? 'menuitemcheckbox" aria-checked="' + !!i.checked : 'menuitem') + '" data-id="' + esc(i.id) + '"' + (i.disabled ? ' disabled' : '') + '><span class="ic">' + (i.icon || '') + '</span><span class="lab">' + esc(i.label) + '</span>' + (sw && i.checked ? '<span class="tick">' + svg('check') + '</span>' : '') + '</button>';
     };
-    el.pop.innerHTML = acts.map(row).join('') +
-      '<hr><button class="row act set" type="button" role="menuitem" data-id="app:settings"><span class="ic">' + svg('gear') + '</span><span class="lab">' + esc(ui('settings')) + '</span><span class="more">' + svg('chevRight') + '</span></button>';
+    el.pop.innerHTML = acts.map(row).join('') + (acts.length ? '<hr>' : '') +
+      '<button class="row act set" type="button" role="menuitem" data-id="app:settings"><span class="ic">' + svg('gear') + '</span><span class="lab">' + esc(ui('settings')) + '</span><span class="more">' + svg('chevRight') + '</span></button>';
     // The keyboard stays on its row. If that row went or turned grey, on the row now in its place.
     if (cur) { var bs = live(), b = el.pop.querySelector('[data-id="' + CSS.escape(had || '') + '"]:not([disabled])') || bs[Math.min(Math.max(at, 0), bs.length - 1)]; if (b) b.focus({ preventScroll: true }); }
     placePop();
@@ -1118,14 +1124,17 @@
   function onPop(e) {
     var b = e.target.closest('button');
     if (!b || b.disabled) return;
-    var id = b.dataset.id;
+    var id = b.dataset.id, how = e.detail === 0 ? 'key' : 'tap';   // (0: Enter or Space, not a tap)
     // Mini window asks for its window straight from the tap, before anything else, so the tap still counts.
     if (id === 'app:pip') { Pip.open(); closePop(); if (S.flipped) flip(false, 'tap'); return; }
     closePop();
     if (id === 'app:settings') { if (S.flipped) showPage('main'); else flip(true); return; }
     if (/^app:/.test(id)) { appAct(id); return; }
-    // A widget's action runs on the front: from Settings, the window turns back first.
-    if (S.flipped) flip(false, 'tap').then(function () { act(id); }); else act(id);
+    // A widget's row runs on the front: from Settings, the window turns back first. Then the keyboard goes where it goes
+    // after Done.
+    if (S.flipped) { flip(false, how).then(function () { act(id); }); return; }
+    act(id);
+    home(how);
   }
 
   function appAct(id) {
@@ -1200,9 +1209,7 @@
       el.back.setAttribute('aria-hidden', String(!toBack)); el.back.inert = !toBack;
       layout();
       metaColor();
-      if (toBack) { el.done.focus({ preventScroll: true }); poke(); }
-      else if (how === 'key') { var b = label(); if (b) b.focus({ preventScroll: true }); }
-      else if (frame && !Pip.win) { frame.focus({ preventScroll: true }); try { frame.contentWindow.focus(); } catch (e) { /* ignore */ } }
+      if (toBack) { el.done.focus({ preventScroll: true }); poke(); } else home(how);
     };
     if (rm.matches) {
       inn.classList.remove('away'); inn.style.opacity = '0'; inn.style.zIndex = '2';
@@ -1216,6 +1223,11 @@
       out.classList.add('away'); inn.classList.remove('away');
       return inn.animate([{ transform: 'rotateY(' + (-90 * dir) + 'deg) scale(.84)' }, { transform: 'rotateY(0deg) scale(1)' }], { duration: 230, easing: 'cubic-bezier(.15,.55,.45,1)' }).finished;
     }).then(function () { el.stage.classList.remove('turning'); done(); }));
+  }
+  // Where the keyboard goes on the front: 'key' the name ⌄, 'tap' the widget.
+  function home(how) {
+    if (how === 'key') { var b = label(); if (b) b.focus({ preventScroll: true }); }
+    else if (frame && !Pip.win) { frame.focus({ preventScroll: true }); try { frame.contentWindow.focus(); } catch (e) { /* ignore */ } }
   }
   // The back turns itself over after 30 seconds untouched, so the class sees the widget again. Never while Reset's
   // question shows.
