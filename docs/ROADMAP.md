@@ -16,6 +16,16 @@ Next:
 
 Dropped: naming a window without pinning it. Pin covers it.
 
+## The Player
+
+Done:
+- Videos from YouTube, Google Drive, and Vimeo, Google Slides, and pictures, in one window.
+- Saved Picture windows open as Players, with their pictures.
+
+Next:
+- More sources in the row under the link box.
+- Old Picture goes once no device runs a release from before 2026.12.01-12.
+
 ## 21Board in other languages
 
 Done:

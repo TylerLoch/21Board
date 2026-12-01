@@ -52,7 +52,7 @@ module.exports = T => {
     ok(reg && reg.name === 'Player' && reg.version === '1.0.0' && reg.entry === 'widgets/youtube-player/index.html' && JSON.stringify(reg.files) === '["widgets/youtube-player/index.html","widgets/youtube-player/video-links.js","widgets/youtube-player/words.js"]' &&
       reg.clash === 'later' && reg.permissions.length === 0 && !reg.external && reg.win.width === 480 && reg.win.height === 270 && reg.win.minWidth >= 200 && reg.win.minHeight >= 200 && !reg.win.aspectRatio && reg.description,
       `it is in the registry as the Player (its id still youtube-player): version 1.0.0, three files (the page, video-links.js, and words.js), clash 'later', no extra permissions, 480 × 270, at least 200 × 200, no shape lock (${JSON.stringify(reg && reg.win)})`);
-    ok(reg && reg.description === 'Play a video or Google Slides.' && /<title>Player<\/title>/.test(src), `its description and page title (${reg && reg.description})`);
+    ok(reg && reg.description === 'Show a video, Google Slides, or a picture.' && /<title>Player<\/title>/.test(src), `its description and page title (${reg && reg.description})`);
     const manifest = JSON.parse(/<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src)[1]);
     ok(manifest.id === 'youtube-player' && manifest.name === reg.name && manifest.version === reg.version && ['width', 'height', 'minWidth', 'minHeight'].every(k => manifest.window[k] === reg.win[k]) &&
       JSON.stringify(manifest.languages) === JSON.stringify(reg.languages), 'its manifest block matches the registry entry');
@@ -259,7 +259,7 @@ module.exports = T => {
     await send({ videoId: VID2, videoUrl: '', start: 1e9 }); await A.waitForTimeout(300);
     ok((await ytLook(A)).src === EMBED(VID2), 'and so is one longer than a day');
     await send({ videoId: VID, videoUrl: evil, start: 75 }); await A.waitForTimeout(300);
-    ok((await ytLook(A)).src === EMBED(VID, '&start=75') && await ytWin(A).locator('html').evaluate(() => document.querySelectorAll('img, [onerror]').length === 0), 'a saved start time is used, and a saved link makes no markup');
+    ok((await ytLook(A)).src === EMBED(VID, '&start=75') && await ytWin(A).locator('html').evaluate(() => document.querySelectorAll('img:not(#img), [onerror]').length === 0), 'a saved start time is used, and a saved link makes no markup');
     // The same from a file: it opens with the link box.
     const file = { format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Crafted' }, instances: [
       { widgetId: 'youtube-player', instance: 1, open: true, z: 1, rect: { x: 40, y: 40, w: 480, h: 310 }, config: null, data: { videoId: VID + '"><script>top.document.title="PWNED"</script>', videoUrl: evil } },
@@ -1223,18 +1223,20 @@ module.exports = T => {
     // embed code.
     for (const [text, what] of [['Spelling words', 'words'], ['https://www.example.com/watch?v=dQw4w9WgXcQ', 'a link to another site'], [`https://drive.google.com/drive/folders/${D1}`, 'a Drive folder'],
       [PLAYLIST_EMBED, 'a playlist'], [VID, 'a YouTube id on its own'], [`Watch this tonight: https://youtu.be/${VID}`, 'a sentence with a link in it'], [EMBED_CODE, 'an embed code']]) {
-      const n = [(await wins('youtube-player')).length, (await wins('image')).length];
+      const n = (await wins('youtube-player')).length;
       await pasteOnBoard(text); await page.waitForTimeout(900);
-      ok(JSON.stringify([(await wins('youtube-player')).length, (await wins('image')).length]) === JSON.stringify(n), `${what}: Ctrl+V opens nothing`);
+      ok((await wins('youtube-player')).length === n, `${what}: Ctrl+V opens nothing`);
     }
     // A picture and a link on the clipboard together: the picture wins.
     const png = await drawPic(page, 90, 60, 'image/png');
     const both = await page.evaluate(async ([b64, link]) => { await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([Uint8Array.from(atob(b64), x => x.charCodeAt(0))], { type: 'image/png' }), 'text/plain': new Blob([link], { type: 'text/plain' }) })]); return (await navigator.clipboard.read()).map(i => i.types.join(' ')).join(', '); }, [png.toString('base64'), `https://youtu.be/${VID}`]).catch(e => 'not written: ' + e.message);
-    let n = [(await wins('youtube-player')).length, (await wins('image')).length];
+    let n = (await wins('youtube-player')).length;
     await tapBoard(); await page.keyboard.press('Control+V');
-    ok(/image\/png/.test(both) && /text\/plain/.test(both) && await eventually(async () => (await wins('image')).length === n[1] + 1) && (await wins('youtube-player')).length === n[0],
-      `with a picture and a link on the clipboard (${both}), Ctrl+V opens a Picture window, not a Video Player`);
-    await closeAll('image');
+    await eventually(async () => { const w = await wins('youtube-player'); return w.length === n + 1 && !!((await ytData(page, w[w.length - 1])) || {}).picture; });
+    const pw = (await wins('youtube-player')).slice(-1)[0], pd = pw ? await ytData(page, pw) : null;
+    ok(/image\/png/.test(both) && /text\/plain/.test(both) && !!pd && !!pd.picture && !pd.videoId && (await wins('youtube-player')).length === n + 1,
+      `with a picture and a link on the clipboard (${both}), Ctrl+V opens one Player, with the picture, not the video`);
+    await closeAll('youtube-player');
     // In Notes, the paste is the note's.
     const note = await addNote(page, 'Watch: ');
     const nf = page.frame({ name: 'b21-board:' + note });
@@ -1678,6 +1680,69 @@ module.exports = T => {
       `and the smartboard’s deck isn’t loaded again (${yb.loads(/^https:\/\/docs\.google\.com\/presentation\//) - hits} more)`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close();
+  }],
+  ['Player: the empty window’s row of sources (YouTube, Drive, Vimeo, Slides, and Picture…, the one button), the quiet line under it, and what gives way: the line, then the names, a message in place of the row; on a Chromebook and the panel, English and Русский)', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    // What the empty window shows: the names in view, every name a screen reader hears, the quiet line, the row, a
+    // message; and anything scrolled, cut off, overlapping, or under 14 px.
+    const look = ik => ytWin(page, ik).locator('html').evaluate(async () => {
+      await document.fonts.ready;
+      const $ = id => document.getElementById(id), ask = $('ask'), row = $('sources');
+      const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+      const inside = e => { const b = e.getBoundingClientRect(); return b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5; };
+      const names = row ? [...row.querySelectorAll('.nm')] : [], seen = names.filter(n => n.getBoundingClientRect().width > 2);
+      const blocks = ['#ask h1', '#link', '#err', '.buttons', '#sources', '#picHint'].map(q => document.querySelector(q)).filter(vis).map(e => e.getBoundingClientRect());
+      const texts = [...document.querySelectorAll('#ask h1, #link, #go, #err, #picHint')].concat(seen).filter(vis);
+      return { size: innerWidth + ' × ' + innerHeight, scrolls: ask.scrollHeight > ask.clientHeight + 1, row: vis(row), hint: vis($('picHint')), err: vis($('err')) ? $('err').textContent : '',
+        names: seen.map(n => n.textContent.trim()), heard: names.map(n => n.textContent.trim()), icons: row ? [...row.querySelectorAll('.ic')].filter(vis).length : 0,
+        buttons: row ? [...row.querySelectorAll('button')].map(b => b.id + ':' + b.textContent.trim()) : [], spans: row ? row.querySelectorAll('span.src').length : 0,
+        cut: ['link', 'go', 'err', 'sources', 'picHint'].map($).filter(vis).filter(e => !inside(e)).map(e => e.id), wide: seen.some(n => n.scrollWidth > n.clientWidth + 1),
+        overlap: blocks.some((a, i) => blocks.some((b, j) => j > i && a.bottom > b.top + 0.5 && b.bottom > a.top + 0.5 && a.right > b.left + 0.5 && b.right > a.left + 0.5)),
+        small: texts.filter(e => parseFloat(getComputedStyle(e).fontSize) < 13.95).map(e => e.id || e.textContent.trim()) };
+    }).catch(e => ({ crashed: String(e) }));
+    const clean = x => !x.scrolls && !x.cut.length && !x.overlap && !x.small.length && !x.wide;
+    const FIVE = ['YouTube', 'Drive', 'Vimeo', 'Slides', 'Picture…'], smallest = ik => page.evaluate(ik => window.__board21.setRect(ik, { x: 20, y: 20, w: 50, h: 60 }), ik);
+    const RU = wordsOf('youtube-player', 'ru'), FIVE_RU = ['YouTube', 'Drive', 'Vimeo', 'Slides', RU.t('src.picture')];
+
+    // The Chromebook board: a new Player, and its smallest window, in English; the smallest in Русский too.
+    const ik = await addWin(page, 'youtube-player');
+    let x = await look(ik);
+    ok(x.row && x.hint && JSON.stringify(x.names) === JSON.stringify(FIVE) && x.spans === 4 && JSON.stringify(x.buttons) === '["openPic:Picture…"]' && clean(x),
+      `Chromebook, a new Player (${x.size}): the row names YouTube, Drive, Vimeo, Slides, and Picture…, the one button, with the quiet line under it, and nothing cut off, overlapping, or under 14 px (${JSON.stringify(x)})`);
+    await page.screenshot({ path: OUT + 'player-empty-row.png', clip: await page.locator(`.win[data-ikey="${ik}"]`).boundingBox() });
+    await smallest(ik); await page.waitForTimeout(500);
+    x = await look(ik);
+    ok(x.row && x.hint && JSON.stringify(x.names) === JSON.stringify(FIVE) && clean(x), `Chromebook, the smallest window (${x.size}): the same, all of it in view (${JSON.stringify(x)})`);
+    ok(await setLanguage(page, ik, 'ru'), 'the Player switches to Русский from its menu');
+    await smallest(ik); await page.waitForTimeout(500);
+    x = await look(ik);
+    ok(x.row && JSON.stringify(x.heard) === JSON.stringify(FIVE_RU) && clean(x) && (x.hint || x.names.length === 5), `Русский, the smallest window (${x.size}): the four names and ${RU.t('src.picture')}, all of it in view (${JSON.stringify(x)})`);
+
+    // The panel at Size 200%: a new Player keeps the row and leaves out the quiet line; the smallest shows the icons,
+    // and a screen reader still hears every name. A message takes the row's place until the box changes.
+    await page.setViewportSize({ width: 1920, height: 1080 }); await page.evaluate(() => window.__board21.setBoardScale(2)); await page.waitForTimeout(500);
+    const pk = await addWin(page, 'youtube-player');
+    x = await look(pk);
+    ok(x.row && !x.hint && JSON.stringify(x.names) === JSON.stringify(FIVE) && clean(x), `panel, a new Player (${x.size}): the row with its names, and no room for the quiet line (${JSON.stringify(x)})`);
+    await smallest(pk); await page.waitForTimeout(500);
+    x = await look(pk);
+    ok(x.row && !x.hint && !x.names.length && x.icons === 5 && JSON.stringify(x.heard) === JSON.stringify(FIVE) && clean(x), `panel, the smallest window (${x.size}): the five icons, every name still heard, nothing cut off (${JSON.stringify(x)})`);
+    await page.screenshot({ path: OUT + 'player-empty-row-small.png', clip: await page.locator(`.win[data-ikey="${pk}"]`).boundingBox() });
+    await ytWin(page, pk).locator('#link').fill('https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345'); await ytWin(page, pk).locator('#go').click(); await page.waitForTimeout(400);
+    x = await look(pk);
+    ok(x.err === VMSG.folder && !x.row && clean(x), `a message in the smallest window takes the row’s place (${JSON.stringify(x)})`);
+    await ytWin(page, pk).locator('#link').fill('https://'); await page.waitForTimeout(300);
+    x = await look(pk);
+    ok(!x.err && x.row && x.icons === 5 && clean(x), `the box changes: the message goes, and the row comes back (${JSON.stringify(x)})`);
+    ok(await setLanguage(page, pk, 'ru'), 'Русский on the panel');
+    await smallest(pk); await page.waitForTimeout(500);
+    x = await look(pk);
+    ok(x.row && x.icons === 5 && JSON.stringify(x.heard) === JSON.stringify(FIVE_RU) && clean(x), `Русский, the panel’s smallest window (${x.size}): the icons, every name heard (${JSON.stringify(x)})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
   }],
   ];
 };

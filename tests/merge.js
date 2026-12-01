@@ -40,7 +40,9 @@
  *     (its region, as it shipped, in tests/fixtures) forced to update, a take that brings every pin, a lost ledger, and
  *     window numbers moved at start;
  *   - a saved 21Timer window that becomes a Timer as 21Board starts: two devices make one Timer with the same wid, and a
- *     device on an older release that moves its 21Timer meanwhile ends with the others' one Timer too;
+ *     device on an older release that moves its 21Timer meanwhile ends with the others' one Timer too; and the same for a
+ *     saved Picture window that becomes a Player, with its picture, fit, and language;
+ *   - a Player's picture, one field down in its content (picture.src), named in Photos like any other;
  *   - that the oracle bites: the same run with plain "later wins" content, and with the first draft's rules for
  *     removing old device files and tombstones, must fail.
  * The randomized run also pins, types in pins, renames, unpins, deletes copy pins, brings them back, writes a pinned
@@ -114,7 +116,7 @@ const ok = (cond, msg) => { if (cond) passes++; else fails++; if (!cond || proce
 // ---------------------------------------------------------------------
 const DAY = 864e5, MIN = 60e3, IDLE = 2 * MIN, UNDO = 20000, KEEP = 60 * DAY;
 const W = { NOTES: 'notes', TIMER: 'timer', TASK: 'task-timer', SKETCH: '21sketch' };
-const isLater = w => w === 'timer' || w === 'dice' || w === 'traffic-light' || w === 'image';
+const isLater = w => w === 'timer' || w === 'dice' || w === 'traffic-light' || w === 'image' || w === 'youtube-player';
 const isSingle = w => w === '21sketch';
 let NOW = Date.UTC(2026, 10, 2, 13);
 let rnd = () => Math.random();
@@ -1140,20 +1142,26 @@ function tidyNums(d) {
   d.stale = new Map();   // (the start: no other tab is open)
   if (Merge.stamp(L, d.readLocal(), o).stamped !== before) LOG.numVersions = (LOG.numVersions || 0) + 1;
 }
-// 21Board starting on device d (Numbers.tidy): each 21Timer window becomes a Timer on its page, with the wid the region
-// makes (Merge.timerWid), the lowest free Timer number, the same place, and no content, and its own records go. One
-// whose wid the page already has just goes.
-function timer21Start(d) {
-  for (const b of d.ids()) for (const x of d.insts(b).filter(r => r.value.widgetId === '21timer')) {
-    const v = x.value, wid = Merge.timerWid(v, x.updatedAt);
-    for (const k of ['inst', 'data', 'conf']) d.del(`${k}:${b}:21timer:${v.n}`);
+// 21Board starting on device d (Numbers.tidy): each window of a widget another took over (Merge.MOVED: a 21Timer, a
+// Picture) becomes that widget's on its page, with the wid the region makes (Merge.movedWid), the lowest free number,
+// the same place, and its own records go. A 21Timer keeps no content; a Picture keeps its picture, its fit, and its
+// language (Merge.movedData, movedConf). One whose wid the page already has just goes.
+function movedStart(d) {
+  for (const b of d.ids()) for (const x of d.insts(b).filter(r => Object.prototype.hasOwnProperty.call(Merge.MOVED, r.value.widgetId))) {
+    const v = x.value, from = v.widgetId, M = Merge.MOVED[from], wid = Merge.movedWid(from, v, x.updatedAt);
+    const data = (d.recs.get(`data:${b}:${from}:${v.n}`) || {}).value, conf = (d.recs.get(`conf:${b}:${from}:${v.n}`) || {}).value;
+    for (const k of ['inst', 'data', 'conf']) d.del(`${k}:${b}:${from}:${v.n}`);
     const here = d.insts(b);
     if (here.some(r => r.value.wid === wid)) continue;
-    const used = new Set(here.filter(r => r.value.widgetId === 'timer').map(r => r.value.n));
+    const used = new Set(here.filter(r => r.value.widgetId === M.to).map(r => r.value.n));
     let n = 1; while (used.has(n)) n++;
-    d.put(`inst:${b}:timer:${n}`, 'inst', { widgetId: 'timer', n, open: !!v.open, rect: clone(v.rect), z: v.z, maximized: !!v.maximized, createdAt: v.createdAt, wid });
+    d.put(`inst:${b}:${M.to}:${n}`, 'inst', Object.assign({ widgetId: M.to, n, open: !!v.open, rect: clone(v.rect), z: v.z, maximized: !!v.maximized, createdAt: v.createdAt, wid }, M.keep && v.language ? { language: v.language } : {}));
+    const md = M.keep ? Merge.movedData(from, data) : null, mc = M.keep ? Merge.movedConf(from, conf) : null;
+    if (md) d.put(`data:${b}:${M.to}:${n}`, 'data', md);
+    if (mc) d.put(`conf:${b}:${M.to}:${n}`, 'conf', mc);
   }
 }
+const timer21Start = movedStart;
 // A window's language chosen on device d: any window on any page, any of the four.
 function langEdit(d, r) {
   if (d.away) return;
@@ -2759,6 +2767,24 @@ function pictures() {
       'the same picture chosen on both devices: one version, no copy');
   });
   block(() => {
+    // The Player's picture, one field down (picture.src): named in Photos and filled in the same way.
+    const { A, B, b, sync } = pair();
+    const uid = A.boardOf(b).uid;
+    const jpg = picURL('jpeg', 50000, 41), icon = picURL('png', 3000, 42);
+    const i1 = A.addWindow(b, 'youtube-player'), i2 = A.addWindow(b, 'youtube-player');
+    A.put(`data:${b}:${i1}`, 'data', { videoId: null, videoUrl: '', picture: { src: jpg, w: 400, h: 300, name: 'Lake.jpg', bytes: 50000 }, history: [] });
+    A.put(`data:${b}:${i2}`, 'data', { videoId: null, videoUrl: '', picture: { src: icon, w: 16, h: 16, name: '', bytes: 3000 }, history: [] });
+    const w1 = A.winVal(b, i1).wid, w2 = A.winVal(b, i2).wid;
+    sync();
+    const text = A.folder.files.get(A.fileName()), ins = instsOf(JSON.parse(text)), f1 = ins.find(i => i.wid === w1), f2 = ins.find(i => i.wid === w2);
+    const ref = i => i && i.data && i.data.picture && i.data.picture.src && i.data.picture.src.b21photo;
+    ok(!bigURL(text) && /^[0-9a-f]{32}\.jpg$/.test(ref(f1) || '') && PICS.get(ref(f1)) === jpg && f1.data.picture.name === 'Lake.jpg' && f1.vh && f1.vh.data && f2.data.picture.src === icon,
+      `a Player’s picture is named in Photos too, with the fingerprint beside it; one under 32,768 characters stays in the file (${ref(f1)})`);
+    ok(dataOf(B, uid, w1).picture.src === jpg && dataOf(B, uid, w1).picture.name === 'Lake.jpg' && dataOf(B, uid, w2).picture.src === icon, 'the other device gets it whole');
+    const wa = A.writes, wb = B.writes; sync(2);
+    ok(A.canon() === B.canon() && A.writes === wa && B.writes === wb, 'and the devices agree, with nothing written again');
+  });
+  block(() => {
     // A picture still on its way: the device file arrives before the picture.
     const { A, B, b, sync } = pair();
     const uid = A.boardOf(b).uid;
@@ -3505,7 +3531,7 @@ function pins() {
 // A saved 21Timer window becomes a Timer as 21Board starts (timer21Start), with a wid every device makes the same
 // ---------------------------------------------------------------------
 function timers() {
-  console.log('21Timer windows that become Timers');
+  console.log('21Timer windows that become Timers, and Picture windows that become Players');
   const T21 = (c, o = {}) => Object.assign({ widgetId: '21timer', n: 1, open: true, rect: { x: 100, y: 100, w: 420, h: 330 }, z: 3, maximized: false, createdAt: c, wid: `21timer@${c}` }, o);
   const kinds = (d, uid) => ({ timers: winsOf(d, uid).filter(v => v.widgetId === 'timer'), old: winsOf(d, uid).filter(v => v.widgetId === '21timer'), copies: winsOf(d, uid).filter(v => v.copyOf) });
   block(() => {
@@ -3532,6 +3558,40 @@ function timers() {
     const wid = Merge.timerWid(T21(c)), k = [A, B, C].map(d => kinds(d, uid));
     ok(k.every(x => x.timers.length === 1 && x.timers[0].wid === wid && !x.old.length && !x.copies.length) && A.canon() === B.canon() && B.canon() === C.canon(),
       `[2] an older device moved its 21Timer meanwhile: after the exchange (it came back: ${back}) and the new devices' next start, every device shows one Timer and no 21Timer (${JSON.stringify(k.map(x => [x.timers.map(v => v.wid), x.old.length, x.copies.length]))})`);
+  });
+  const PIC = (c, o = {}) => Object.assign({ widgetId: 'image', n: 1, open: true, rect: { x: 300, y: 200, w: 360, h: 310 }, z: 4, maximized: false, createdAt: c, wid: `image@${c}`, language: 'uk' }, o);
+  const pics = (d, uid) => ({ players: winsOf(d, uid).filter(v => v.widgetId === 'youtube-player'), old: winsOf(d, uid).filter(v => v.widgetId === 'image'), copies: winsOf(d, uid).filter(v => v.copyOf) });
+  const photo = picURL('jpeg', 45000, 61);
+  block(() => {
+    // 3. Two devices on this release each turn the same Picture window into a Player
+    const { A, B, b, sync } = pair();
+    const uid = A.boardOf(b).uid, c = NOW - 5000;
+    A.put(`inst:${b}:image:1`, 'inst', PIC(c)); A.put(`data:${b}:image:1`, 'data', { src: photo, w: 400, h: 300, name: 'Lake.jpg', bytes: 45000 }); A.put(`conf:${b}:image:1`, 'conf', { fit: 'fill' });
+    NOW += 1000; sync();
+    const had = pics(B, uid).old.length === 1;
+    movedStart(A); movedStart(B); NOW += 1000; sync(4);
+    const wid = Merge.movedWid('image', PIC(c)), k = [A, B].map(d => pics(d, uid)), dd = [A, B].map(d => dataOf(d, uid, wid) || {});
+    ok(had && wid === `youtube-player@${c}.image` && k.every(x => x.players.length === 1 && x.players[0].wid === wid && x.players[0].language === 'uk' && !x.old.length && !x.copies.length) &&
+      dd.every(x => x.picture && x.picture.src === photo && x.picture.name === 'Lake.jpg' && x.videoId === null) && A.canon() === B.canon(),
+      `[3] the same Picture window turned into a Player on two devices: after an exchange, both show one Player with the same wid, picture, and language, no copy, and no Picture (${JSON.stringify(k.map(x => [x.players.map(v => v.wid), x.old.length, x.copies.length]))})`);
+    const conf = [A, B].map(d => { const bb = bOf(d, uid), i = d.insts(bb).find(r => r.value.wid === wid); return i && (d.recs.get(`conf:${bb}:youtube-player:${i.value.n}`) || {}).value; });
+    ok(conf.every(x => x && x.fit === 'fill'), `[3] and its Crop to fill (${JSON.stringify(conf)})`);
+  });
+  block(() => {
+    // 4. A device on an older release moves its Picture window after the others turned it into a Player, unseen
+    const { A, B, C, b, sync } = pair(3);
+    const uid = A.boardOf(b).uid, c = NOW - 5000;
+    A.put(`inst:${b}:image:1`, 'inst', PIC(c)); A.put(`data:${b}:image:1`, 'data', { src: photo, w: 400, h: 300, name: 'Lake.jpg', bytes: 45000 });
+    NOW += 1000; sync();
+    movedStart(A); movedStart(B);
+    C.moveWin(bOf(C, uid), 'image:1');   // (an older release: no Player for it there)
+    NOW += 1000; sync(4);
+    const back = [A, B].every(d => pics(d, uid).old.length === 1);
+    movedStart(A); movedStart(B); NOW += 1000; sync(4);
+    const wid = Merge.movedWid('image', PIC(c)), k = [A, B, C].map(d => pics(d, uid));
+    ok(k.every(x => x.players.length === 1 && x.players[0].wid === wid && !x.old.length && !x.copies.length) && [A, B, C].every(d => ((dataOf(d, uid, wid) || {}).picture || {}).src === photo) &&
+      A.canon() === B.canon() && B.canon() === C.canon(),
+      `[4] an older device moved its Picture window meanwhile: after the exchange (it came back: ${back}) and the new devices' next start, every device shows one Player with the picture, and no Picture (${JSON.stringify(k.map(x => [x.players.map(v => v.wid), x.old.length, x.copies.length]))})`);
   });
 }
 

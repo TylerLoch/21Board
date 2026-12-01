@@ -662,25 +662,27 @@ const ytPick = async (p, label, ik = 'youtube-player:1') => {
   if (!await b.count()) { await p.click(`.win[data-ikey="${ik}"] .win-label`); return false; }
   await b.click(); await p.waitForTimeout(400); return true;
 };
-// The Picture widget (widgets/image, id 'image'): its window's frame, what it shows (the empty window with its title,
-// Open… and Paste and a message; or the picture, where it is drawn in the window, and the colors behind and around it),
-// its saved content and settings, its window menu ("✓ " before a checked item), and a file opened in it as a teacher
-// does (Open…'s file input), waiting until the window has taken it or said why not.
-const picWin = (p, ik = 'image:1') => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
-const picLook = (p, ik = 'image:1') => picWin(p, ik).locator('html').evaluate(() => {
+// Pictures in the Player (widgets/youtube-player): its window's frame, what it shows (the empty window with its
+// heading, Picture… and the quiet line under the row of sources, and a message; or the picture, where it is drawn in
+// the window, and the colors behind and around it), its picture and settings as saved, its window menu ("✓ " before a
+// checked item), and a file opened in it as a teacher does (Picture…'s file input), waiting until the window has taken
+// it or said why not.
+const picWin = (p, ik = 'youtube-player:1') => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
+const picLook = (p, ik = 'youtube-player:1') => picWin(p, ik).locator('html').evaluate(() => {
   const $ = id => document.getElementById(id), shown = id => !!$(id) && !$(id).hidden && getComputedStyle($(id)).display !== 'none';
   const img = $('img'), r = img ? img.getBoundingClientRect() : { x: 0, y: 0, width: 0, height: 0 }, h1 = document.querySelector('#ask h1');
-  return { ask: shown('ask'), pic: shown('pic'), err: shown('err') ? $('err').textContent : '', paste: shown('paste'),
-    title: h1 ? h1.textContent : '', open: $('open') ? $('open').textContent : '', pasteLabel: $('paste') ? $('paste').textContent : '',
+  return { ask: shown('ask'), pic: shown('pic'), err: shown('err') ? $('err').textContent : '',
+    title: h1 ? h1.textContent : '', open: $('openPic') ? $('openPic').textContent.trim() : '', hint: shown('picHint') ? $('picHint').textContent : '',
     src: img ? img.getAttribute('src') || '' : '', alt: img ? img.alt : '', nw: img ? img.naturalWidth : 0, nh: img ? img.naturalHeight : 0,
     box: { x: r.x, y: r.y, w: r.width, h: r.height }, vw: innerWidth, vh: innerHeight,
     behind: img ? getComputedStyle(img).backgroundColor : '', around: getComputedStyle(document.body).backgroundColor,
-    font: getComputedStyle(document.body).fontFamily, buttonFont: $('open') ? getComputedStyle($('open')).fontFamily : '' };
+    font: getComputedStyle(document.body).fontFamily, buttonFont: $('openPic') ? getComputedStyle($('openPic')).fontFamily : '' };
 }).catch(() => ({}));
-const picData = (p, ik = 'image:1') => p.evaluate(ik => window.__board21.state.data.get(ik) || null, ik);
-const picConf = (p, ik = 'image:1') => p.evaluate(ik => window.__board21.state.conf.get(ik) || null, ik);
-const picMenu = (p, ik = 'image:1') => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return w ? w.menuItems.map(i => i.separator ? '—' : (i.checked ? '✓ ' : '') + i.label).join(' | ') : null; }, ik);
-const picOpen = async (p, file, ik = 'image:1', want) => {
+// (the picture the window saved, { src, w, h, name, bytes }, or null: no picture)
+const picData = (p, ik = 'youtube-player:1') => p.evaluate(ik => { const d = window.__board21.state.data.get(ik); return d && d.picture ? d.picture : null; }, ik);
+const picConf = (p, ik = 'youtube-player:1') => p.evaluate(ik => window.__board21.state.conf.get(ik) || null, ik);
+const picMenu = (p, ik = 'youtube-player:1') => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return w ? w.menuItems.map(i => i.separator ? '—' : (i.checked ? '✓ ' : '') + i.label).join(' | ') : null; }, ik);
+const picOpen = async (p, file, ik = 'youtube-player:1', want) => {
   const before = JSON.stringify(await picData(p, ik));
   await picWin(p, ik).locator('#file').setInputFiles(file);
   await eventually(async () => { const l = await picLook(p, ik); return want ? l.err === want : l.err || (JSON.stringify(await picData(p, ik)) !== before && l.pic && l.nw > 0); }, 10000);
@@ -689,8 +691,8 @@ const picOpen = async (p, file, ik = 'image:1', want) => {
 // A file for setInputFiles (or, with dropFiles and pasteFiles, for a drop or a paste made in the page).
 const picFile = (name, buffer, mimeType = '') => ({ name, mimeType, buffer });
 const FIXTURE = n => fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', n));
-// The Picture windows on the page shown: { ik, open } in order.
-const picWins = p => p.evaluate(() => Array.from(window.__board21.state.insts.entries()).filter(([k]) => k.startsWith('image:')).map(([k, i]) => ({ ik: k, open: !!i.open })).sort((a, b) => +a.ik.split(':')[1] - +b.ik.split(':')[1]));
+// The Players on the page shown: { ik, open } in order.
+const picWins = p => p.evaluate(() => Array.from(window.__board21.state.insts.entries()).filter(([k]) => k.startsWith('youtube-player:')).map(([k, i]) => ({ ik: k, open: !!i.open })).sort((a, b) => +a.ik.split(':')[1] - +b.ik.split(':')[1]));
 // A picture drawn in the page with a canvas: w × h, as type, returned as a Buffer. noise: random bits in each color (so
 // it doesn't compress); alpha: its top-left quarter transparent; round: its corners rounded, clear outside, by this
 // radius; margin: a clear border this wide; q: the encoder's quality.
@@ -718,7 +720,7 @@ const drawPic = async (p, w, h, type = 'image/png', o = {}) => Buffer.from(await
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
   return btoa(s);
 }, [w, h, type, o]), 'base64');
-// The Picture widget's messages, word for word.
+// The Player's messages about a picture, word for word (Picture's, as they were).
 const PMSG = {
   type: 'Can’t show that file. Choose a PNG, JPEG, GIF, WebP, AVIF, or SVG.',
   svgBroken: 'That SVG couldn’t be drawn. Save it as a PNG first.',

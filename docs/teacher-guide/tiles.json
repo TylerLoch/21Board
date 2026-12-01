@@ -81,14 +81,7 @@
   "name": "Player",
   "color": "#b91c1c",
   "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"2.5\" y=\"4.5\" width=\"19\" height=\"15\" rx=\"3.5\"/><path d=\"M10 9.2v5.6l4.8-2.8z\" fill=\"currentColor\"/></svg>",
-  "description": "Play a video or Google Slides."
- },
- {
-  "id": "image",
-  "name": "Picture",
-  "color": "#86198f",
-  "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"4.5\" width=\"18\" height=\"15\" rx=\"2.5\"/><circle cx=\"8.8\" cy=\"9.8\" r=\"1.7\"/><path d=\"M3.5 17.5l5.2-5.2 3.8 3.8 2.6-2.6 5.4 5.4\"/></svg>",
-  "description": "Show a picture you open or paste."
+  "description": "Show a video, Google Slides, or a picture."
  },
  {
   "id": "calculator",

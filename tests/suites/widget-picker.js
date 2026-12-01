@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, lockBoard, unlockBoard, addWin, heard, eventually, boardUp,
-    picLook, drawPic, copyPic, BASE, hear, setLanguage, frameNamed, contrast
+    picLook, picOpen, picFile, picMenu, drawPic, copyPic, BASE, hear, setLanguage, frameNamed, contrast
   } = T;
   return [
   ['Widget Picker: icons in line whatever the name, two lines of room, a longer name cut with … (5 and 3 columns, 100–150%, both corners, badges and DEV, 200%, four rows of tiles, a ring in dark mode)', async (browser) => {
@@ -211,7 +211,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Widget Picker: its bottom row (no Paste, Export first and closed up to ▦: both corners at 1366 × 768 with one page, and with 12 at Size 50%, 80%, and 200%, every widget in view, six columns at 200%; an iPad, ‹ Page › beside the buttons, and on a row of its own where they need the room; windows locked; kiosk; a Picture window with no clipboard to read; the README)', async (browser) => {
+  ['Widget Picker: its bottom row (no Paste, Export first and closed up to ▦: both corners at 1366 × 768 with one page, and with 12 at Size 50%, 80%, and 200%, every widget in view, six columns at 200%; an iPad, ‹ Page › beside the buttons, and on a row of its own where they need the room; windows locked; kiosk; a Player showing a picture with no clipboard to read; the README)', async (browser) => {
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').replace(/\s+/g, ' ');
     ok(/\| \*\*Paste\*\* \|/.test(readme), 'the README has a Paste row');
 
@@ -304,22 +304,24 @@ module.exports = T => {
     const noToasts = () => page.locator('.toast').evaluateAll(ts => ts.forEach(t => t.remove())).catch(() => {});
     const pic = await drawPic(page, 90, 60, 'image/png');
     await lockBoard(page, 'widgets'); await copyPic(page, pic); await noToasts();
-    const n = (await wins('image')).length;
+    const n = (await wins('youtube-player')).length;
     await page.click('.picker-btn.left'); await page.waitForTimeout(300);
     ok(!await page.locator('#panel.open').count() && await toastSays('The board is locked.'), 'locked: ▦ opens no Widget Picker, and the board says it’s locked');
     await page.evaluate(() => { window.__board21.lock.toldAt = 0; }); await noToasts();
     await page.keyboard.press('Control+V'); await page.waitForTimeout(800);
-    ok((await wins('image')).length === n && await toastSays('The board is locked.'), 'and Ctrl+V opens no window: “The board is locked.”');
+    ok((await wins('youtube-player')).length === n && await toastSays('The board is locked.'), 'and Ctrl+V opens no window: “The board is locked.”');
     await unlockBoard(page);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
 
-    // No clipboard to read (a browser without navigator.clipboard.read): a Picture window has no Paste.
+    // No clipboard to read (a browser without navigator.clipboard.read): a Player showing a picture has no Paste.
     const ctx2 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     await ctx2.addInitScript(() => { if (window.Clipboard) Object.defineProperty(Clipboard.prototype, 'read', { value: undefined, configurable: true }); });
     const p2 = await ctx2.newPage();
     await p2.goto(BASE); await boardUp(p2);
-    const pk = await addWin(p2, 'image');
-    ok(!(await picLook(p2, pk)).paste, 'where the clipboard can’t be read, a Picture window has no Paste');
+    const pk = await addWin(p2, 'youtube-player');
+    await picOpen(p2, picFile('Frog.png', pic, 'image/png'), pk);
+    const pm = await picMenu(p2, pk);
+    ok((await picLook(p2, pk)).pic && /^Open… \| — \| ✓ Whole picture/.test(pm), `where the clipboard can’t be read, a Player showing a picture has no Paste in its menu (${pm})`);
     await ctx2.close();
 
     // Kiosk mode: no Paste there either.
