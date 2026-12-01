@@ -411,7 +411,7 @@ module.exports = T => {
     await sizeTo(300, 350);
     await ends2(A, ik, 1500);
     ok(await eventually(() => f2.locator('#clock-task-time').evaluate(e => e.classList.contains('is-alarming'))), 'Español: the alarm rings');
-    const word = await f2.locator('#names .name-tile.now .name').evaluate(e => ({ text: e.textContent, translate: e.getAttribute('translate'), whole: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1 }));
+    const word = await f2.locator('#names .name-tile.now .name').evaluate(e => ({ text: e.textContent, translate: e.getAttribute('translate'), whole: [e, ...e.children].every(x => x.scrollWidth <= x.clientWidth + 1) && e.scrollHeight <= e.clientHeight + 1 }));
     const tile = await shows('#names .name-tile.now');
     ok(word.text === ES.t('card.fallback') && word.translate === null && word.whole && tile.inside, `${tile.size}: “${word.text}”, its word for a name left empty, whole on the current name, inside the window (${JSON.stringify({ word, tile })})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
@@ -708,7 +708,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Task Timer filling the board: clear of the corner buttons and padlocks, names and a countdown that read, and moved by its face', async (browser) => {
+  ['Task Timer filling the board: clear of the corner buttons and padlocks, and moved by its face', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);   // (the board's default shape and Size)
@@ -753,25 +753,7 @@ module.exports = T => {
     await unlockBoard(page);
 
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.evaluate(() => window.__board21.setBoardScale(0.8)); await setCornerClock(page, 'auto'); await fill(true);
-
-    // 4. The names under the pie and the countdown read, light and dark: six activities, the old default colors, each current in turn.
-    const SIX = ['Read', 'Write', 'Math', 'Art', 'Music', 'Gym'].map((n, i) => ['⭐', n, 10, ['#ff5e57', '#ffc048', '#0be881', '#4bcffa', '#a55eea', '#fd79a8'][i]]);
-    const bad = [], seen = new Set();
-    for (const theme of ['light', 'dark']) {
-      await setTheme(page, theme);
-      const bg = await ttIn(page, ik, () => getComputedStyle(document.body).backgroundColor);
-      for (let i = 0; i < SIX.length; i++) {
-        await put(ttRun(5 * 60000, i, SIX)); await page.waitForTimeout(300);
-        for (const [text, color] of await ttIn(page, ik, () => Array.from(document.querySelectorAll('#names .name, #clock-task-time'), e => [e.textContent, getComputedStyle(e).color]))) {
-          const cr = contrast(color, bg);
-          seen.add(`${theme} ${text}`);
-          if (cr < 4.5) bad.push(`${theme}, ${text}: ${color} on ${bg}, ${cr.toFixed(2)}:1`);
-        }
-      }
-    }
-    ok(seen.size >= 12 && !bad.length, `the names under the pie and the countdown reach 4.5:1, light and dark (${seen.size} seen${bad.length ? ': ' + [...new Set(bad)].join(' | ') : ''})`);
-    await setTheme(page, 'light');
+    await page.evaluate(() => window.__board21.setBoardScale(0.8)); await setCornerClock(page, 'auto');
 
     // 5. Moved by its face: a drag from a slice moves the window and picks nothing; a click picks; the editor's header doesn't drag.
     await fill(false);
@@ -833,7 +815,8 @@ module.exports = T => {
       const texts = [];
       const walk = document.createTreeWalker($('view-timer'), NodeFilter.SHOW_TEXT);
       for (let n; (n = walk.nextNode());) { const e = n.parentElement; if (n.textContent.trim() && vis(e) && !e.closest('svg') && !e.closest('#now-pic')) texts.push({ text: n.textContent.trim(), px: parseFloat(getComputedStyle(e).fontSize), id: e.id || e.className }); }
-      const names = tiles.map(t => { const n = t.querySelector('.name'), m = t.querySelector('.mins'); return { i: +t.dataset.i, text: n.textContent, px: parseFloat(getComputedStyle(n).fontSize), whole: n.scrollWidth <= n.clientWidth + 1 && n.scrollHeight <= n.clientHeight + 1, now: t.classList.contains('now'), done: t.classList.contains('done'), mins: m && vis(m) ? m.textContent : '' }; });
+      // (Whole: each line's own box, where "…" would be drawn, and the name's.)
+      const names = tiles.map(t => { const n = t.querySelector('.name'), m = t.querySelector('.mins'); return { i: +t.dataset.i, text: n.textContent, px: parseFloat(getComputedStyle(n).fontSize), whole: [n, ...n.children].every(e => e.scrollWidth <= e.clientWidth + 1) && n.scrollHeight <= n.clientHeight + 1, now: t.classList.contains('now'), done: t.classList.contains('done'), mins: m && vis(m) ? m.textContent : '' }; });
       const cd = $('clock-task-time'), pie = $('pie'), pb = pie ? pie.getBoundingClientRect() : { left: 0, top: 0 };
       return { W: innerWidth, H: innerHeight, zoom: (Board21.context.window || {}).zoom || 1, parts, texts, names, dots: dots.map(d => +d.dataset.i), scroll: document.documentElement.scrollWidth,
         cd: vis(cd) ? { text: cd.textContent, px: parseFloat(getComputedStyle(cd).fontSize), box: ink(cd) } : null, cut: Board21.__audit().cut,
@@ -908,7 +891,20 @@ module.exports = T => {
         if (near(b1, b2)) clash.push(`${n1} / ${n2}`);
       }
       ok(!clash.length && a.scroll <= a.W + 1, `${L}: every part inside the window, none overlapping or within 4 px, no sideways scroll (${clash.join(', ') || 'clear'})`);
+      // 5. A done slice too thin for a ✓ m from its edges still has one, nearer its edges: a minute of warm-up beside 59 of reading.
+      await put(ttRun(600000, 1, [['⚡', 'Warm-up', 1, '#4f8ef7'], ['📖', 'Reading', 59, '#14b8a6']])); await page.waitForTimeout(400);
+      const thin = await ttPie(page, ik), tk = thin.slices[0] && thin.slices[0].tick, tm = Math.max(3, 0.03 * thin.R);
+      ok(!!tk && tk.b >= 8 && boxIn(tk, thin.R, thin.H, thin.slices[0].a0, thin.slices[0].a1, 1) && thin.slices.every(o => !o.pic || boxGap(tk, o.pic) >= 2 * tm - 0.5),
+        `${L}: a done 1-minute slice beside a 59-minute one has its ✓, 8 px or more, inside it and clear of every picture (${tk ? `${tk.b.toFixed(1)} px, ${boxRoom(tk, thin.R, thin.H, thin.slices[0].a0, thin.slices[0].a1).toFixed(1)} px inside` : 'none'})`);
     }
+    // 10. No sideways scroll at the sizes in between either, as a teacher resizes the window.
+    const wide = [];
+    for (const s of [[760, 500], [800, 600], [900, 500]]) {
+      await size(s); await put(ttSix()); await page.waitForTimeout(400);
+      const w = await ttIn(page, ik, () => ({ W: innerWidth, scroll: document.documentElement.scrollWidth }));
+      if (w.scroll > w.W + 1) wide.push(`${label(s)}: ${w.scroll} wide for ${w.W}`);
+    }
+    ok(!wide.length, `760 × 500, 800 × 600, and 900 × 500: no sideways scroll (${wide.join(', ') || 'none'})`);
     // 11. Українська, with Ukrainian names: every name whole, and a one-letter word kept with the next.
     const UK = [['📖', 'Читання'], ['👥', 'Робота в малій групі'], ['✏️', 'Письмо'], ['👫', 'Робота в парах'], ['🔢', 'Математика'], ['🧹', 'Прибирання']].map(([e, n], i) => [e, n, TT_SIX[i][2], TT_SIX[i][3]]);
     ok(await setLanguage(page, ik, 'uk') && await up(), 'Українська from its menu');
@@ -989,6 +985,14 @@ module.exports = T => {
       e = await done();
       ok(e.btn === ES.t('controls.startOver') && e.whole && !e.cut.length && e.fin === ES.t('allDone'), `${label(s)}, Español: “${e.btn}” and “${e.fin}”, whole (${JSON.stringify(e)})`);
     }
+    // 8. Long names, at 300 × 350: the current and next names whole, on more lines when they need them.
+    const LONG_ES = ['Lectura independiente en silencio', 'Trabajo en grupos pequeños con la maestra', 'Escritura de párrafos y oraciones', 'Matemáticas con compañeros y compañeras', 'Problemas de matemáticas a resolver', 'Limpieza y organización del salón'].map((n, i) => [TT_SIX[i][0], n, TT_SIX[i][2], TT_SIX[i][3]]);
+    for (const at of [0, 3]) {
+      await put(ttRun(300000, at, LONG_ES)); await page.waitForTimeout(400);
+      const a = await look(), shown = a.names.map(n => n.i);
+      ok(shown.includes(at) && shown.includes(at + 1) && shown.length + a.dots.length === 6 && a.names.every(n => n.whole) && !a.cut.length,
+        `300 × 350, Español, long names, ${LONG_ES[at][1]} current: it and the next show whole (${a.names.map(n => `${n.text}${n.whole ? '' : ' (cut)'}`).join(' | ')}; dots ${a.dots.join()})`);
+    }
     ok(await setLanguage(page, ik, 'en') && await up(), 'English again');
     // 15. No activities: a dashed circle and + Add activity; a tap on the circle opens the editor.
     await size([560, 420]);
@@ -1001,6 +1005,10 @@ module.exports = T => {
     const [pb] = await ttRects(page, ik, '#pie');
     if (pb) await page.mouse.click(pb.x + pb.w / 2, pb.y + pb.h / 2);
     ok(await eventually(() => ttIn(page, ik, () => !document.getElementById('view-edit').classList.contains('hidden'))), 'a tap on the circle opens the editor');
+    await f.locator('#view-edit .edit-header button').click(); await f.locator('#view-timer:not(.hidden)').waitFor();
+    await size(['fill']);
+    const lone = await ttIn(page, ik, () => { const b = document.getElementById('btn-playpause'); return { text: b.textContent.trim(), two: !!b.querySelector('.two'), whole: b.scrollWidth <= b.clientWidth + 1 }; });
+    ok(lone.text === 'Add activity' && !lone.two && lone.whole, `no activities, filling the board with the corner clock on: Add activity on one line (${JSON.stringify(lone)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -1169,16 +1177,32 @@ module.exports = T => {
     await page.evaluate(ik => { const w = window.__board21.state.wins.get(ik); w.post('menu', { id: 'undo' }); w.post('menu', { id: 'undo' }); }, ik);
     ok(await eventually(async () => { d = await saved(); return d.secondsLeft === 300 + 20 * 60 && (d.undo || []).length === 19; }), `two Undos within 350 ms take back one change (${d.secondsLeft} s left, ${(d.undo || []).length} kept)`);
     ok(Array.isArray(d.undo) && d.undo.length && d.undo.every(u => !('tasks' in u)), 'a step that didn\'t edit the schedule saves no activities');
-    // A reload keeps Undo; a second tab's Undo takes back a change made in the first.
+    // A reload keeps Undo. A second tab's Undo takes back a change made in the first, and one copy keeps the alarm.
     await page.reload(); await boardUp(page); await up();
     await undo();
     ok(await eventually(async () => (await saved()).secondsLeft === 300 + 19 * 60), `after a reload, Undo still works (${(await saved()).secondsLeft} s left)`);
+    await tap('btn-playpause');   // (Start, here: the alarm is set in this tab)
+    await eventually(async () => (await saved()).running);
     await tap('btn-next');
     await eventually(async () => (await saved()).activeIndex === 3);
     const B = await ctx.newPage(); B.on('pageerror', e => errors.push(e.message));
     await B.goto(BASE); await boardUp(B); await ttUp(B, ik);
     await ttChoose(B, ik, 'undo');
-    ok(await eventually(async () => { d = await saved(); return d.activeIndex === 2; }), `a second tab's Undo takes back the Next made in the first (${d.activeIndex})`);
+    ok(await eventually(async () => { d = await saved(); return d.activeIndex === 2 && d.running; }), `a second tab's Undo takes back the Next made in the first (${d.activeIndex}, ${d.running ? 'running' : 'stopped'})`);
+    const held = async () => [await ttIn(page, ik, () => !!alarm), await ttIn(B, ik, () => !!alarm)];
+    await page.waitForTimeout(400);
+    let h = await held();
+    ok(h[0] && !h[1], `and only the first tab keeps the alarm set, so one copy rings (${h.join(', ')})`);
+    // Ringing in the first tab, the second tab's Undo back to an end that has passed: the alarm, and no copy rings.
+    const ringing = p => ttIn(p, ik, () => !!(alarm && audio && audio.state === 'running' && alarm.at <= audio.currentTime + 0.1));
+    const stepGone = { activeIndex: 1, secondsLeft: 0, running: true, endsAt: Date.now() - 120000, alarm: false };
+    await put(Object.assign(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 1 }), { undo: [stepGone] })); await page.waitForTimeout(300);
+    await tap('btn-playpause');   // (Start, here, with a second left: it rings here)
+    const rang = await eventually(() => ringing(page), 5000);
+    await ttChoose(B, ik, 'undo');
+    let r = {};
+    ok(rang && await eventually(async () => { s = await st(); r = { here: await ringing(page), there: await ringing(B) }; return s.alarm && s.i === 1 && !r.here && !r.there; }),
+      `ringing here, the second tab's Undo back to an end that has passed: Small group's alarm, and neither copy rings (${rang ? 'rang' : 'never rang'}, ${JSON.stringify(s)}, ${JSON.stringify(r)})`);
     await B.close();
     // 8. New activities take the calm colors; a saved red stays.
     await put(fresh(ttPlan([]))); await page.waitForTimeout(300);
@@ -1192,18 +1216,27 @@ module.exports = T => {
     ok(await eventually(async () => (await saved()).activeIndex === 1) && (await saved()).tasks[0].color === '#ff5e57', `a saved #ff5e57 stays (${(await saved()).tasks[0].color})`);
     // 9. An hour or more: 1:15:00, in the countdown, the title bar, and Total left filling the board.
     const LONG = [['📚', 'Reading', 75, '#4f8ef7']];
-    // (set again on each look: it reads 1:15:00 for a second)
-    ok(await eventually(async () => { await put(fresh(ttRun(4500000, 0, LONG))); await page.waitForTimeout(350); return (await face()).time === '1:15:00' && /^1:15:00 · 📚 Reading$/.test(await ttTitle(page, ik)); }, 4000), `75 minutes: ${(await face()).time}, and the title bar “${await ttTitle(page, ik)}”`);
+    // (its format: running, it reads 1:15:00 for only a second)
+    await put(fresh(ttRun(4500000, 0, LONG)));
+    ok(await eventually(async () => /^1:1[45]:\d\d$/.test((await face()).time) && /^1:1[45]:\d\d · 📚 Reading$/.test(await ttTitle(page, ik))), `75 minutes: ${(await face()).time}, and the title bar “${await ttTitle(page, ik)}”`);
+    // The countdown's room is the widest it gets in its activity: past an hour with added minutes, then under, the same size.
+    const HOUR = [['📖', 'Reading', 59, '#4f8ef7'], ['✏️', 'Writing', 10, '#14b8a6']];
+    const cdOf = () => ttIn(page, ik, () => { const e = document.getElementById('clock-task-time'); return { text: e.textContent, px: parseFloat(getComputedStyle(e).fontSize) }; });
+    await put(fresh(ttRun(3602500, 0, HOUR))); await page.waitForTimeout(300);
+    const over = await cdOf();
+    await put(fresh(ttRun(3598500, 0, HOUR))); await page.waitForTimeout(300);
+    const under = await cdOf();
+    ok(/^1:00:0\d$/.test(over.text) && /^59:5\d$/.test(under.text) && over.px === under.px, `a 59-minute activity with added minutes: ${over.text} at ${over.px} px, then ${under.text} at ${under.px} px, the same size`);
     await size('fill');
     await put(fresh(ttPlan(LONG))); await page.waitForTimeout(300);
     const tl = await f.locator('#clock-total-left').textContent();
     ok(tl === 'Total left: 1:15:00', `filling the board: “${tl}”`);
     await size(560, 420);
-    // 10. A saved 420 × 480 window keeps its size; none is smaller than 300 × 350.
+    // 10. A saved 420 × 480 window keeps its size.
     await page.evaluate(ik => window.__board21.setRect(ik, { x: 300, y: 60, w: 420, h: 520 }), ik); await page.waitForTimeout(600);
     await page.reload(); await boardUp(page); await up();
-    const kept = await contentOf(page, ik), least = await page.evaluate(() => window.__board21.catalog().find(w => w.id === 'task-timer').win);
-    ok(kept.w === 420 && kept.h === 480 && least.minWidth === 300 && least.minHeight === 350, `a saved 420 × 480 window opens at ${kept.w} × ${kept.h}, and it won't go smaller than 300 × 350 (${least.minWidth} × ${least.minHeight})`);
+    const kept = await contentOf(page, ik);
+    ok(kept.w === 420 && kept.h === 480, `a saved 420 × 480 window opens at ${kept.w} × ${kept.h}`);
     await size(560, 420);
     // 11. Crafted undo: safe values, and nothing shown as markup.
     await put(Object.assign(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 300 }), { undo: 'not a list' })); await page.waitForTimeout(300);

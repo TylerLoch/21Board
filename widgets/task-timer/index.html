@@ -1117,13 +1117,14 @@
 
       // Another 21Board tab (or an import) changed this timer.
       Board21.on('data', incoming => {
-        const was = state.running, wasAlarm = state.alarm, before = state.tasks, ended = was && state.endsAt <= Date.now() + 1000;
+        const was = state.running, wasAlarm = state.alarm, before = state.tasks, ended = was && state.endsAt <= Date.now() + 1000, steps = state.undo.length;
         state = readState(incoming);
         owed = 0;
         if (!state.alarm) finishedAlerted = false;
         if (state.running && !was) closeAudio();   // started in the other copy: the alarm is set there
         else if (ended && state.alarm && !wasAlarm) alertDone();   // the other copy saw it end first
-        else if (state.alarm && !wasAlarm) { finishedAlerted = true; setAlarm(null); }   // an Undo there brought the alarm back: no ring
+        // An Undo there brought an alarm back, even while this copy rang for another: no ring.
+        else if (state.alarm && (!wasAlarm || (!ended && state.undo.length < steps))) { finishedAlerted = true; setAlarm(null); }
         plan();
         announce();
         syncEditor(true, before);
@@ -1404,13 +1405,13 @@
       if (now - undoneAt < 350) return;   // (a second tap at once is the same tap)
       undoneAt = now;
       if (state.view === 'edit' || !state.undo.length) return;
-      const step = state.undo.pop();
+      const step = state.undo.pop(), was = state.running;
       state = readState(Object.assign(content(), step, { undo: state.undo }));
       // An end that has already passed comes back as the alarm, at 00:00, and an alarm brought back doesn't ring.
       if (state.running && leftMs() <= 0) Object.assign(state, { running: false, endsAt: null, secondsLeft: 0, alarm: true });
       finishedAlerted = state.alarm;
       if (state.alarm) setAlarm(null);
-      if (state.running) arm();   // (it runs again: the alarm is set, as Start sets it)
+      if (state.running && !was) arm();   // (it runs again from a stop: the alarm is set here, as Start sets it)
       persistState();
     }
 
@@ -1472,8 +1473,14 @@
       return secsLeft() !== fullOf(cur()) ? 'paused' : 'ready';
     }
     const hasTime = k => k !== 'empty' && k !== 'done';
-    // The countdown's room: the widest it gets in this activity, counting any added minutes.
-    const cdPat = () => { const s = Math.max(fullOf(cur()), secsLeft()); return s >= 36000 ? '00:00:00' : s >= 3600 ? '0:00:00' : '00:00'; };
+    // The countdown's room: the widest it gets in this activity, counting any added minutes. It only grows while the activity
+    // lasts, so the countdown never jumps as the digits change, and starts again from its full time.
+    let cdWide = null;
+    function cdPat() {
+      const full = fullOf(cur()), s = Math.max(full, secsLeft()), p = s >= 36000 ? '00:00:00' : s >= 3600 ? '0:00:00' : '00:00', key = state.activeIndex + '|' + full;
+      if (!cdWide || cdWide.key !== key || secsLeft() === full || p.length > cdWide.p.length) cdWide = { key, p };
+      return cdWide.p;
+    }
     const totPat = () => fmt(totalLeft()).replace(/\d/g, '0');
 
     // ---- Words measured in the window's font, at a size and weight. Measured again once the board's font arrives.
@@ -1487,6 +1494,7 @@
       if (widths.has(key)) return widths.get(key);
       meas.style.fontWeight = weight; meas.style.fontSize = px + 'px'; meas.textContent = text;
       const w = meas.getBoundingClientRect().width;
+      meas.textContent = '';   // (so a big word measured here never makes the page wider than the window)
       if (w || !text) widths.set(key, w);   // (nothing measures while the window is hidden: measured again once it shows)
       return w;
     }
@@ -1501,6 +1509,15 @@
         if (!best || w < best.w) best = { a, b, w };
       }
       return best;
+    }
+    // Words on as many lines as they need, none wider than w at px, unless a single word is. (w: the widest line's width.)
+    function splitN(text, w, px, weight) {
+      const lines = [];
+      for (const word of String(text).split(' ')) {
+        const n = lines.length, joined = n ? lines[n - 1] + ' ' + word : '';
+        if (n && textW(joined, px, weight) <= w) lines[n - 1] = joined; else lines.push(word);
+      }
+      return { lines, w: Math.max(...lines.map(l => textW(l, px, weight))) };
     }
 
     const r2 = v => Math.round(v * 100) / 100;
@@ -1553,7 +1570,8 @@
           now: hasTime(k) && i === state.activeIndex, sub: k !== 'done' && i > state.activeIndex ? Board21.t('edit.minutes', { n: t.minutes }) : '' };
       });
     }
-    // One plan for the row A px wide (o: f, side, mins, wrap, and clip, the most a name may take), or null when even the
+    // One plan for the row A px wide (o: f, side, mins, wrap, and cap: names on as many lines as they need, none wider than
+    // that unless a single word is, which shows its start and "…"), or null when even the
     // current and next names don't fit.
     function rowPlan(k, A, o) {
       const f = o.f, mf = Math.max(11, Math.round(f * 0.75 * 10) / 10), zh = Math.max(11, Math.round(f * 0.85));
@@ -1562,11 +1580,12 @@
       for (const it of items) {
         const wt = it.now ? 800 : 750;
         it.one = textW(it.label, f, wt);
-        it.two = o.wrap ? split2(it.label, f, wt) : null;
+        it.two = o.wrap && !o.cap ? split2(it.label, f, wt) : null;
+        it.many = o.cap ? splitN(it.label, o.cap, f, wt) : null;
         it.subW = o.mins && it.sub ? textW(it.sub, mf, 600) : 0;
-        it.lines = 1;
+        it.lines = it.many ? it.many.lines.length : 1;
       }
-      const nameW = it => Math.min(it.lines === 2 ? it.two.w : it.one, o.clip || Infinity);
+      const nameW = it => it.many ? Math.min(it.many.w, o.cap) : it.lines === 2 ? it.two.w : it.one;
       const q = dotOf(f), dotsW = n => Math.min(Math.ceil(n * q.d + (n - 1) * q.g + 2 * p), o.dots || Infinity);
       // (Dots wrap onto more lines when o.dots holds them narrower: dotsH is their height.)
       const dotsH = n => Math.ceil(n / Math.max(1, Math.floor((dotsW(n) - 2 * p + q.g) / (q.d + q.g)))) * (q.d + q.g);
@@ -1605,23 +1624,27 @@
     function bestRow(k, A, f, side, opts = {}) {
       const cands = [];
       for (const mins of new Set([!!(opts.mins !== false && filled)])) for (const wrap of [false, true]) {
-        const r = rowPlan(k, A, { f, side, mins, wrap, clip: opts.clip, dots: opts.dots });
+        const r = rowPlan(k, A, { f, side, mins, wrap, cap: opts.cap, dots: opts.dots });
         if (r) cands.push(r);
       }
       if (!cands.length) return null;
       cands.sort((x, y) => (opts.wantAll ? (y.all - x.all) || (y.names - x.names) : 0) || (x.T - y.T) || (y.names - x.names));
       return cands[0];
     }
-    // A row always: smaller names, down to 11 px, then many dots on more lines, then, for a single word too long for the
-    // row, its start and "…".
+    // A row always: smaller names, down to 11 px, then many dots on more lines, then names on more lines, as wide as the row
+    // allows. Only a single word too long for that shows its start and "…".
     function anyRow(k, A, f0, side, opts) {
       for (let f = f0; ; f = Math.max(11, f - 1)) {
         const r = bestRow(k, A, f, side, opts);
         if (r || f <= 11) { if (r) return r; break; }
       }
-      const dots = Math.max(30, Math.round(A * 0.18));
-      return bestRow(k, A, 11, side, Object.assign({}, opts, { dots })) ||
-        bestRow(k, A, 11, side, Object.assign({}, opts, { dots, clip: Math.max(22, (A - 2 * dots - 40) / 2 - 12) }));
+      const dots = Math.max(30, Math.round(A * 0.18)), at = cap => bestRow(k, A, 11, side, Object.assign({}, opts, { dots, cap }));
+      let r = at(0);
+      if (r) return r;
+      let lo = 22, hi = A;
+      r = at(lo);
+      while (r && hi - lo > 2) { const m = (lo + hi) / 2, x = at(m); if (x) { lo = m; r = x; } else hi = m; }
+      return r;
     }
 
     // ---- Placing the face. Every size comes from the window's own size, and the board's corners stay clear.
@@ -1676,7 +1699,7 @@
       if (!row) return null;
       // Room to spare under a pie as wide as the window: bigger names.
       const spare = H - fixed - row.T - Math.min(A, H - fixed - row.T);
-      if (spare > 2 && !row.o.clip && row.T) {
+      if (spare > 2 && !row.o.cap && row.T) {
         let lo = 1, hi = 4;
         for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2, r = rowPlan(k, RA, Object.assign({}, row.o, { f: row.f * m })); if (r && r.T <= row.T + spare && r.names >= row.names) lo = m; else hi = m; }
         row = rowPlan(k, RA, Object.assign({}, row.o, { f: row.f * lo })) || row;
@@ -1805,12 +1828,14 @@
       for (const s of G.slices) s.tick = s.done ? placeTick(s, G) : null;
     }
     // A done slice's ✓: the largest square inside the slice, m from every side and 2m from its picture, up to half the
-    // picture's box, and at least 8 px. With no such spot, its picture shrinks until there is one.
+    // picture's box, and at least 8 px. With no such spot, its picture shrinks until there is one. A slice too thin for an
+    // 8 px ✓ m from its sides, even with no picture, has its ✓ nearer them, down to 1 px.
     function placeTick(s, G) {
-      const { R, H, m } = G.pie;
-      for (let tries = 0; tries < 16; tries++) {
+      const { R, H } = G.pie, m0 = G.pie.m;
+      let m = m0;
+      for (let tries = 0; tries < 32; tries++) {
         const pic = s.drawn ? s.pic : null, most = Math.max(8, s.pic.b / 2);
-        const fit = (x, y) => largest(b => boxRoom(x, y, b, s, R, H) >= m && (!pic || boxGap(x, y, b, pic) >= 2 * m), most);
+        const fit = (x, y) => largest(b => boxRoom(x, y, b, s, R, H) >= m && (!pic || boxGap(x, y, b, pic) >= 2 * m0), most);
         let best = { b: 0 };
         for (let ri = 0; ri <= 14; ri++) {
           const t = H + (R - H) * ri / 14;
@@ -1823,9 +1848,9 @@
           if (!moved) step /= 2;
         }
         if (best.b >= 8) return best;
-        if (!pic) return null;
-        s.pic.b *= 0.9;
-        s.drawn = s.pic.b / INK >= 12;
+        if (pic) { s.pic.b *= 0.9; s.drawn = s.pic.b / INK >= 12; continue; }
+        if (m <= 1) return null;
+        m = Math.max(1, m * 0.7);
       }
       return null;
     }
@@ -1921,8 +1946,9 @@
           if (off) e.setAttribute('aria-disabled', 'true');
           nm.className = 'name'; nm.style.fontSize = R.f + 'px';
           if (it.typed) nm.setAttribute('translate', 'no');
-          if (it.lines === 2) nm.append(line(it.two.a + ' '), line(it.two.b)); else nm.append(line(it.label));
-          if (R.o.clip) nm.style.maxWidth = r2(R.nameW(it) + 1) + 'px';
+          if (it.many) it.many.lines.forEach((l, j, all) => nm.append(line(j < all.length - 1 ? l + ' ' : l)));
+          else if (it.lines === 2) nm.append(line(it.two.a + ' '), line(it.two.b)); else nm.append(line(it.label));
+          if (R.o.cap) nm.style.maxWidth = r2(R.nameW(it) + 1) + 'px';
           put(e, x0, y, tw, h);
           if (it.now) {
             e.style.borderRadius = Math.round(Math.min(R.f * 0.7, 18)) + 'px';
@@ -1981,8 +2007,10 @@
       }
       const { oneRow, b1, x, y, w } = G.btnPlan;
       if (list.length === 1) {   // Add activity or Start over, alone: the column's width, then two lines, then smaller
-        const wAll = Math.max(w, G.sw), fit = pillFit(list[0], wAll, b1.bh, b1.f, b1.pad), ww = Math.min(wAll, Math.max(fit.w, b1.bh * 2.2));
-        set(list[0], 0, b1, G.sx + (G.sw - ww) / 2, y, ww, fit);
+        // (The whole column when it sits above the corner clock: the clock takes room only where it reaches.)
+        const room = corner.low && y + b1.bh > G.H - corner.low ? G.sw : G.W - G.pad - G.sx;
+        const wAll = Math.max(w, room), fit = pillFit(list[0], wAll, b1.bh, b1.f, b1.pad), ww = Math.min(wAll, Math.max(fit.w, b1.bh * 2.2));
+        set(list[0], 0, b1, Math.min(G.sx + Math.max(0, (G.sw - ww) / 2), G.sx + room - ww), y, ww, fit);
         return;
       }
       if (oneRow) {
