@@ -79,7 +79,7 @@ module.exports = T => {
       inFrame('traffic-light', () => document.querySelectorAll('.lamp.on').length)
     ]);
     ok(shown[0] === evil + ' | 0 | 1 of 2 left' && shown[1] === evil, 'Name Picker and Notes show such text as plain text (a name is whatever was typed)');
-    ok(shown[2] === '05:00' && /^\d\d?:\d\d[AP]M$/.test(shown[3]) && /^Sun/.test(shown[4]) && shown[5] === 0, `Timer, Clock, Calendar and Traffic Light fall back to their usual settings (${shown.slice(2).join(', ')})`);
+    ok(shown[2] === '5:00' && /^\d\d?:\d\d[AP]M$/.test(shown[3]) && /^Sun/.test(shown[4]) && shown[5] === 0, `Timer, Clock, Calendar and Traffic Light fall back to their usual settings (${shown.slice(2).join(', ')})`);
     const calNow = await inFrame('calendar', () => ({ label: (document.querySelector('.day.today') || {}).getAttribute ? document.querySelector('.day.today').getAttribute('aria-label') : '', view: document.body.dataset.view,
       links: Array.from(document.querySelectorAll('a, [href]')).length, download: !!document.getElementById('ics-download') && !document.getElementById('ics-download').hidden }));
     ok(calNow.label.includes(evil.slice(0, 40)) && calNow.view === 'month' && !calNow.download && calNow.links === 0,   // (a mark's name keeps 40 characters)
@@ -739,17 +739,17 @@ module.exports = T => {
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
   }],
-  ['District apps (21Sketch, 21Timer, 21DocCam)', async (browser) => {
+  ['District apps (21Sketch, 21DocCam)', async (browser) => {
     // The tests never reach the real sites: every ccsd21.org address gets a stand-in from here, or nothing (and is
     // counted in `stray`). Each stand-in counts the taps that reach it and, on loading, tries what any page from
     // another site could: the SDK's "hello" and a "save" to the board. 21Sketch's (like the real one) keeps every
-    // press on its drawing surface to itself, so the keyboard focus never moves into it; 21Timer's 'load' never
-    // comes (an image that never answers; the real one waits on a video of its own).
-    const APPS = { '21sketch': ['21Sketch', 'https://sketchapp.ccsd21.org/'], '21timer': ['21Timer', 'https://timerapp.ccsd21.org/'], '21doccam': ['21DocCam', 'https://doccamapp.ccsd21.org/'] };
+    // press on its drawing surface to itself, so the keyboard focus never moves into it; 21DocCam's 'load' never
+    // comes (an image that never answers, as a page that waits on a video of its own).
+    const APPS = { '21sketch': ['21Sketch', 'https://sketchapp.ccsd21.org/'], '21doccam': ['21DocCam', 'https://doccamapp.ccsd21.org/'] };
     const SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads';
     const STANDIN = name => `<!doctype html><html><head><meta charset="utf-8"><title>${name} stand-in</title>
 <style>html,body{margin:0;height:100%;background:#fde68a;font:700 24px system-ui;color:#1f2937}body{display:grid;place-items:center}canvas{position:fixed;inset:0;width:100%;height:100%}</style></head>
-<body><div>${name} stand-in</div>${name === '21Sketch' ? '<canvas id="board"></canvas>' : ''}${name === '21Timer' ? '<img src="slow.png" alt="">' : ''}${name === '21DocCam' ? '<button style="position:fixed;left:8px;top:8px;width:140px;height:48px">Take a picture</button>' : ''}<script>
+<body><div>${name} stand-in</div>${name === '21Sketch' ? '<canvas id="board"></canvas>' : ''}${name === '21DocCam' ? '<img src="slow.png" alt=""><button style="position:fixed;left:8px;top:8px;width:140px;height:48px">Take a picture</button>' : ''}<script>
 window.__taps = 0; addEventListener('pointerdown', e => { window.__taps++; if (e.target.id === 'board') e.preventDefault(); }, true);
 try { localStorage.setItem('standin', '${name}'); } catch (e) { /* ignore */ }
 parent.postMessage({ b21: 1, type: 'hello' }, '*');
@@ -781,7 +781,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
 
     // ---- In the Widget Picker, each opens a window showing its own site, sandboxed as any widget is.
     await page.click('.picker-btn.left'); await page.waitForTimeout(200);
-    ok(await B(names => names.every(n => Array.from(document.querySelectorAll('.widget-tile')).some(t => t.textContent.trim() === n)), Object.values(APPS).map(a => a[0])), 'the Widget Picker lists 21Sketch, 21Timer and 21DocCam');
+    ok(await B(names => names.every(n => Array.from(document.querySelectorAll('.widget-tile')).some(t => t.textContent.trim() === n)), Object.values(APPS).map(a => a[0])), 'the Widget Picker lists 21Sketch and 21DocCam');
     await page.keyboard.press('Escape');
     for (const id of Object.keys(APPS)) { await page.click('.picker-btn.left'); await page.click(`[data-widget="${id}"]`); await page.waitForTimeout(250); }
     await page.waitForTimeout(1500);
@@ -789,10 +789,10 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     ok(Object.entries(APPS).every(([id, [, url]]) => { const f = frames[id + ':1']; return f && f.src === url && f.sandbox === SANDBOX && f.allow.includes('camera') === (id === '21doccam') && f.allow.includes('fullscreen') && f.allow.includes('clipboard-write') && f.name === ''; }),
       'each opens at its live address, in the same sandbox as every widget, with the camera allowed for 21DocCam only: ' + JSON.stringify(frames));
     ok(await Promise.all(Object.keys(APPS).map(id => frameOf(page, id) && frameOf(page, id).title())).then(t => t.every((x, i) => x === Object.values(APPS)[i][0] + ' stand-in')), 'the windows show the apps (stand-ins here)');
-    // No endless loading: the page goes over the spinner, even though 21Timer's 'load' never comes.
-    await B(() => { const b = window.__board21; b.setRect('21sketch:1', { x: 20, y: 20, w: 720, h: 500 }); b.setRect('21timer:1', { x: 760, y: 20, w: 420, h: 330 }); b.setRect('21doccam:1', { x: 760, y: 370, w: 600, h: 440 }); b.focusWin('21timer:1'); });
+    // No endless loading: the page goes over the spinner, even though 21DocCam's 'load' never comes.
+    await B(() => { const b = window.__board21; b.setRect('21sketch:1', { x: 20, y: 20, w: 720, h: 500 }); b.setRect('21doccam:1', { x: 760, y: 370, w: 600, h: 440 }); b.focusWin('21doccam:1'); });
     await page.waitForTimeout(400);
-    ok(!(await B(() => document.querySelector('.win[data-ikey="21timer:1"] .win-loading').classList.contains('done'))) && await onTop('21timer:1'),
+    ok(!(await B(() => document.querySelector('.win[data-ikey="21doccam:1"] .win-loading').classList.contains('done'))) && await onTop('21doccam:1'),
       'a page whose ‘load’ never comes still shows: the spinner is under it, not over it');
     ok(await B(() => document.querySelector('.win[data-ikey="21sketch:1"] .win-loading').classList.contains('done')) && !(await page.locator('.toast').count()), 'no error, and the spinner goes once a page has loaded');
     // The board takes nothing from them (they posted hello, save and maximize when they loaded) and sends them nothing.
@@ -804,9 +804,9 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     // Nothing over it: every tap reaches the app at once (two people can draw in 21Sketch and use another window).
     let c = await center('21sketch:1');
     await page.mouse.click(c.x, c.y); await page.waitForTimeout(300);
-    ok(await taps('21sketch') === 1 && await onTop('21sketch:1') && await focused() === '21timer:1', 'a tap inside 21Sketch, behind but with nothing over it, reaches the app at once (the board doesn’t see it)');
+    ok(await taps('21sketch') === 1 && await onTop('21sketch:1') && await focused() === '21doccam:1', 'a tap inside 21Sketch, behind but with nothing over it, reaches the app at once (the board doesn’t see it)');
     // A tap on one of its buttons moves the focus into it: that the board sees, and brings its window forward.
-    await B(() => document.activeElement && document.activeElement.blur());
+    await B(() => { window.__board21.focusWin('21sketch:1'); if (document.activeElement) document.activeElement.blur(); }); await page.waitForTimeout(200);
     const btn = await page.locator('.win[data-ikey="21doccam:1"] iframe').boundingBox();
     await page.mouse.click(btn.x + 60, btn.y + 30); await page.waitForTimeout(300);
     ok(await focused() === '21doccam:1' && await taps('21doccam') === 1, 'a tap on a button in 21DocCam reaches it and brings its window to the front');
@@ -844,30 +844,30 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     ok(!!pop && pop.url() === APPS['21sketch'][1] && await pop.evaluate(() => window.opener === null), '“Open in new tab” opens its site in a new tab, cut off from the board');
     if (pop) await pop.close();
     // A window that opened while its site couldn't be reached stays on the browser's error page: Reload loads it again.
-    down.add('21timer');
-    await page.click('.win[data-ikey="21timer:1"] .win-label'); await page.click('#menu [data-act="reload"]'); await page.waitForTimeout(800);
-    ok(!frameOf(page, '21timer') && page.frames().some(f => /^chrome-error:/.test(f.url())), '(while 21Timer’s site can’t be reached, its window shows the browser’s error page)');
-    down.delete('21timer');
-    await page.click('.win[data-ikey="21timer:1"] .win-label'); await page.click('#menu [data-act="reload"]'); await page.waitForTimeout(800);
-    ok(!!frameOf(page, '21timer') && await frameOf(page, '21timer').title() === '21Timer stand-in' && await focused() === '21timer:1', '“Refresh 21Timer” in its menu loads it again once the site answers');
+    down.add('21doccam');
+    await page.click('.win[data-ikey="21doccam:1"] .win-label'); await page.click('#menu [data-act="reload"]'); await page.waitForTimeout(800);
+    ok(!frameOf(page, '21doccam') && page.frames().some(f => /^chrome-error:/.test(f.url())), '(while 21DocCam’s site can’t be reached, its window shows the browser’s error page)');
+    down.delete('21doccam');
+    await page.click('.win[data-ikey="21doccam:1"] .win-label'); await page.click('#menu [data-act="reload"]'); await page.waitForTimeout(800);
+    ok(!!frameOf(page, '21doccam') && await frameOf(page, '21doccam').title() === '21DocCam stand-in' && await focused() === '21doccam:1', '“Refresh 21DocCam” in its menu loads it again once the site answers');
 
     // ---- Settings says the app keeps its own work; deleting the window leaves that work alone.
     await openSettings(page, ['saved', 'advanced']);
     const row = await page.locator('#settings .inst', { hasText: '21Sketch' }).first().innerText();
     ok(/21Sketch keeps its own work on this device/.test(row) && !/\d B|saved/.test(row), 'Settings’ window list says 21Sketch keeps its own work on this device (no size, no “saved”): ' + row.replace(/\n/g, ' '));
-    await page.locator('#settings .inst', { hasText: '21Timer' }).locator('[data-act="inst-delete"]').click(); await page.waitForTimeout(300);
+    await page.locator('#settings .inst', { hasText: '21DocCam' }).locator('[data-act="inst-delete"]').click(); await page.waitForTimeout(300);
     const delApp = (await page.locator('#modal.open p').innerText()).replace(/\s+/g, ' ');
-    ok(/^Its window is deleted from this page\. Your work in 21Timer isn’t touched\. 21Timer keeps it on this device\. /.test(delApp), `deleting its window says the window is deleted and the work in 21Timer isn’t touched (${delApp})`);
+    ok(/^Its window is deleted from this page\. Your work in 21DocCam isn’t touched\. 21DocCam keeps it on this device\. /.test(delApp), `deleting its window says the window is deleted and the work in 21DocCam isn’t touched (${delApp})`);
     await page.locator('#modal.open .btn', { hasText: 'Cancel' }).click(); await page.waitForTimeout(200);
     // Erase everything and Export don't reach the apps' work, and say so.
     const allNamed = t => Object.values(APPS).every(([name]) => t.includes(name));
     await page.click('#settings [data-act="erase"]'); await page.waitForTimeout(300);
     let said = await page.locator('#modal.open').innerText();
-    ok(allNamed(said) && /Work in 21Sketch, 21Timer, and 21DocCam isn’t erased here\. Clear it in each app\./.test(said), 'Erase everything says the apps keep their own work, which it doesn’t erase: ' + said.replace(/\n/g, ' '));
+    ok(allNamed(said) && /Work in 21Sketch and 21DocCam isn’t erased here\. Clear it in each app\./.test(said), 'Erase everything says the apps keep their own work, which it doesn’t erase: ' + said.replace(/\n/g, ' '));
     await page.locator('#modal.open .btn', { hasText: 'Cancel' }).click(); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     await page.click('.picker-btn.left'); await page.click('[data-ctl="export"]'); await page.waitForTimeout(300);
     said = await page.locator('#modal.open').innerText();
-    ok(allNamed(said) && /Work in 21Sketch, 21Timer, and 21DocCam isn’t in the file\. Save it in each app\./.test(said), 'so does Export: their work isn’t in the file');
+    ok(allNamed(said) && /Work in 21Sketch and 21DocCam isn’t in the file\. Save it in each app\./.test(said), 'so does Export: their work isn’t in the file');
     await page.locator('#modal.open .btn', { hasText: 'Cancel' }).click(); await page.waitForTimeout(200);
 
     // ---- Exports and Board history keep the window, never content.
@@ -891,13 +891,13 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
 
     // ---- "Add to this page" adds no second window of an app the board has.
     const addFile = JSON.parse(JSON.stringify(tpl));
-    addFile.instances.push(Object.assign({}, inExp(tpl, '21doccam'), { widgetId: 'dice', n: 1 }));
+    addFile.instances.push(Object.assign({}, inExp(tpl, '21doccam'), { widgetId: 'dice', n: 1 }), Object.assign({}, inExp(tpl, '21doccam'), { widgetId: '21timer', instance: 1, wid: '21timer@1794460416170', createdAt: 1794460416170 }));
     fs.writeFileSync(OUT + 'district-apps-add.21board', JSON.stringify(addFile));
     await page.setInputFiles('#import-input', OUT + 'district-apps-add.21board'); await page.waitForTimeout(300);
     await page.locator('#modal.open .btn', { hasText: 'Add to this page' }).click(); await page.waitForTimeout(1500);
     const keys = await B(() => Array.from(window.__board21.state.insts.keys()).sort().join());
-    ok(keys === '21doccam:1,21sketch:1,21timer:1,dice:1' && await page.locator('.toast', { hasText: 'Added 1 window.' }).count() === 1, 'adding a file with the three apps and Dice adds only Dice (“Added 1 window.”): ' + keys);
-    await B(() => window.__board21.closeWin('dice:1', { quiet: true })); await page.waitForTimeout(300);
+    ok(keys === '21doccam:1,21sketch:1,dice:1,timer:1' && await page.locator('.toast', { hasText: 'Added 2 windows.' }).count() === 1, 'adding a file with the three apps and Dice adds a Timer and Dice (“Added 2 windows.”): ' + keys);
+    await B(() => { window.__board21.closeWin('dice:1', { quiet: true }); window.__board21.closeWin('timer:1', { quiet: true }); }); await page.waitForTimeout(300);
 
     // ---- Offline: a hint beside the name and once in a toast, never over the app; gone when back online.
     await B(() => { const b = window.__board21; b.openWidget('dice'); b.setRect('dice:1', { x: 1200, y: 20, w: 360, h: 280 }); b.focusWin('21sketch:1'); });
@@ -905,7 +905,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     const subs = () => B(() => Object.fromEntries(Array.from(document.querySelectorAll('.win')).map(w => [w.dataset.ikey, w.querySelector('.sub').textContent])));
     await ctx.setOffline(true); await page.waitForTimeout(800);
     let s = await subs();
-    ok(s['21sketch:1'] === 'Offline' && s['21timer:1'] === 'Offline' && s['21doccam:1'] === 'Offline' && s['dice:1'] === '', 'offline, each district app’s title bar says Offline (not other widgets’): ' + JSON.stringify(s));
+    ok(s['21sketch:1'] === 'Offline' && s['21doccam:1'] === 'Offline' && s['dice:1'] === '', 'offline, each district app’s title bar says Offline (not other widgets’): ' + JSON.stringify(s));
     const told = page.locator('.toast', { hasText: 'work only if they’re saved on this device' });
     const toldText = await told.count() === 1 ? await told.locator('span').innerText() : '';
     ok(Object.values(APPS).every(([name]) => toldText.includes(name)) && / and /.test(toldText) && /^You’re offline\. .+ work only if they’re saved on this device\.$/.test(toldText), 'and one toast says you’re offline, and they work only if they’re saved on this device: ' + toldText);

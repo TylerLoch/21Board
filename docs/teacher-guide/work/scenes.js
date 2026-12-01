@@ -175,7 +175,7 @@ SCENES.heroDark = async () => {
   await ctx.close();
 };
 
-// ---- 3. picker.jpg: the Widget Picker, all 18 tiles
+// ---- 3. picker.jpg: the Widget Picker, all 17 tiles
 SCENES.picker = async () => {
   const { ctx, p } = await newBoard();
   await pickerOpen(p, 'left');
@@ -190,7 +190,7 @@ SCENES.picker = async () => {
 
 // ---- 4. w-<id>.jpg: one window each
 const W = {
-  timer: { r: { w: 760, h: 560 }, set: async (p, ik) => { await startTimer(p, ik); await wait(p, 6000); } },
+  timer: { r: { w: 1040, h: 760 }, set: async (p, ik) => { await startTimer(p, ik); await wait(p, 6000); } },
   // Running with Lap list on, after a lap for each of five runners. (The 16:9 board's default window grows for the list.)
   stopwatch: { r: { w: 1100, h: 660 }, set: async (p, ik) => { await choose(p, ik, 'Lap list', { exact: true }); await lapsRun(p, ik, [5200, 4600, 3900, 5300, 4400], 2600); } },
   'task-timer': { r: { w: 760, h: 1000 }, set: async (p, ik) => { await taskSchedule(p, ik, [{ name: 'Reading', min: 20, emoji: 'book' }, { name: 'Writing', min: 15, emoji: 'pencil' }, { name: 'Clean up', min: 5, emoji: 'broom' }]); await frame(p, ik).locator('#btn-playpause').click(); await wait(p, 5000); } },
@@ -222,7 +222,6 @@ const W = {
   image: { r: { w: 1080, h: 760 }, set: async (p, ik) => { await openPicture(p, ik, path.join(HERE, 'water-cycle.svg')); await setRect(p, ik, { x: 660, y: 245, w: 1080, h: 760 }); await wait(p, 800); } },
   calculator: { r: { w: 900, h: 640 }, at: { x: 200, y: 120 }, set: async (p, ik) => { await choose(p, ik, 'History', { exact: true }); await calcType(p, ik, ['Digit2', 'Digit5', 'Shift+Equal', 'Digit1', 'Digit7', 'Enter']); await calcType(p, ik, ['Digit1', 'Digit2', 'Shift+Digit8', 'Digit4', 'Enter']); } },
   '21sketch': { r: { w: 1400, h: 900 }, ext: true, set: async (p, ik) => { await wait(p, 4000); await sketch(p, ik); } },
-  '21timer': { r: { w: 820, h: 600 }, ext: true, set: async (p, ik) => { await wait(p, 4000); await timer21(p, ik); } },
   '21doccam': { r: { w: 1280, h: 760 }, ext: true, camera: true, set: async p => { await wait(p, 6000); } }
 };
 // A few strokes in 21Sketch with its pen: a triangle, a square and a circle (rough, as a hand draws them).
@@ -241,13 +240,6 @@ async function sketch(p, ik) {
   await stroke([[0.46, 0.32], [0.6, 0.32], [0.6, 0.7], [0.46, 0.7], [0.46, 0.32]]);
   const circle = []; for (let i = 0; i <= 36; i++) { const a = i / 36 * Math.PI * 2; circle.push([0.75 + 0.075 * Math.cos(a), 0.5 + 0.19 * Math.sin(a)]); }
   await stroke(circle);
-}
-async function timer21(p, ik) {
-  const f = frame(p, ik);
-  const play = f.locator('button[aria-label="Start"], button[title="Start"]').first();
-  log('  21Timer buttons', JSON.stringify(await f.locator('button').evaluateAll(bs => bs.map(b => (b.getAttribute('aria-label') || b.title || b.textContent || '').trim()))));
-  await play.click().catch(e => log('  21Timer play failed', e.message));
-  await wait(p, 4000);
 }
 for (const [id, cfg] of Object.entries(W)) {
   SCENES['w-' + id] = async () => {

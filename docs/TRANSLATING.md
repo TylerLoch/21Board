@@ -10,11 +10,11 @@ Use the words in [GLOSSARY.md](GLOSSARY.md). They're the ones CCSD21 uses.
 Change only the text in quotes for your language. Never change a key, `{n}`, a `note`, or the English.
 
 ```js
-    minus: { note: 'Screen reader name of the −1:00 button.',
-      en: 'Subtract one minute',
-      es: 'Restar un minuto',
-      ru: 'Убавить минуту',
-      uk: 'Відняти хвилину' },
+    plus: { note: 'Screen reader name of the +1:00 button, one of the three big buttons.',
+      en: 'Add one minute',
+      es: 'Sumar un minuto',
+      ru: 'Добавить минуту',
+      uk: 'Додати хвилину' },
 ```
 
 Type ’ for an apostrophe. A straight `'` ends the text early.

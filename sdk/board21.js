@@ -707,7 +707,7 @@
         if ((listeners.file || []).length) emit('file', f[0], f[1]); else heldFiles.push(f);
         break;
       }
-      // The Timers and 21Timer on the page, for the built-in Traffic Light and Clock: [{ id, endsAt, remaining, warnMs }].
+      // The Timers on the page, for the built-in Traffic Light and Clock: [{ id, endsAt, remaining, warnMs }].
       case 'timers':
         if (context) context.timers = m.timers;
         emit('timers', clone(m.timers));

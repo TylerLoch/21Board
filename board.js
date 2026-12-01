@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.11.30-8';
-  const BOARD_BUILD = '1693203f';
+  const BOARD_VERSION = '2026.12.01-3';
+  const BOARD_BUILD = '96d41863';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -397,12 +397,12 @@
       dev: !!extra.dev,
       sealed: !!extra.sealed,   // an uploaded file (see DevFiles): runs sealed off from the board
       single: !!a.single,   // one window only (see openWidget)
+      several: !!a.several,   // opened several times side by side (see placeNew)
       // Board Sync: content changed on two devices at once keeps the later (a Timer's, Dice's, Traffic light's content is
       // only a setting); otherwise both are kept, the other as a labelled copy (section 13d).
       clash: a.clash === 'later' ? 'later' : null,
       // A district app from its own site (registry only: a test widget never is). Its address comes from the
-      // registry and nowhere else. It has no SDK: the board sends it nothing, and reads one message only, 21Timer's
-      // time left for the Traffic Light (Timers.fromApp), which it never stores.
+      // registry and nowhere else. It has no SDK: the board sends it nothing and takes nothing from it.
       external: a.external === true && !extra.dev && /^https:\/\//i.test(a.entry),
       win: {
         width: pos(w.width, 400), height: pos(w.height, 300),
@@ -1574,7 +1574,7 @@
       S.wins.delete(ikey);
       if (Menu.win === w) Menu.close();
     }
-    Timers.soon();   // (a Timer or 21Timer window opened or closed)
+    Timers.soon();   // (a Timer window opened or closed)
   }
 
   // =====================================================================
@@ -2043,6 +2043,15 @@
     const view = boundsRect();
     const obs = obstacles(null);
     const anchor = at || { x: view.x + view.w * (side === 'left' ? 0.32 : side === 'right' ? 0.68 : 0.5), y: view.y + view.h * 0.42 };
+    // A widget opened several times side by side (registry `several`, the Timer): a new window is at most half the
+    // board wide, keeping its shape, so two sit side by side on a panel at Size 200%. Where three don't fit across, the
+    // first goes in the left half, leaving the right half for the next.
+    if (c && c.several) {
+      const half = (view.w - 3 * GAP) / 2;
+      if (size.w > half) { const k = half / size.w; size = { w: Math.round(half), h: Math.round(TITLE_H + (size.h - TITLE_H) * k) }; }
+      const mine = Array.from(S.insts.values()).some(i => i.open && i.widgetId === c.widgetId);
+      if (!at && !mine && view.w < 3 * size.w + 4 * GAP) anchor.x = view.x + view.w * 0.25;
+    }
     let prev = null;
     for (const scale of [1, 0.85, 0.7, 0.55]) {
       const s = fitSize(size.w * scale, size.h * scale, c, view);
@@ -2107,7 +2116,6 @@
 
     createFrame() {
       if (this.iframe) this.iframe.remove();
-      if (this.app) { this.app = null; Timers.soon(); }   // (21Timer's last message was from the page that was here)
       const f = document.createElement('iframe');
       const sealed = this.widget.sealed;
       f.title = this.widget.name;
@@ -2131,7 +2139,7 @@
         return;
       }
       // (A district app's page goes over the spinner, not under it: the board can't see when it is drawn, and its
-      // 'load' can come very late or not at all: 21Timer's waits on a hidden video of its own.)
+      // 'load' can come very late or not at all, as for a page that waits on a video of its own.)
       this.bodyEl.insertBefore(f, this.widget.external ? this.shieldEl : this.loadingEl);
       this.iframe = f;
       this.loadingEl.classList.remove('done');
@@ -2162,7 +2170,6 @@
 
     destroy() {
       Inter.forget(this, false);
-      if (this.app) { this.app = null; Timers.soon(); }
       if (this.iframe) this.iframe.src = 'about:blank';
       this.el.remove();
     }
@@ -2454,8 +2461,6 @@
   window.addEventListener('message', e => {
     const m = e.data;
     if (LAB) LabBridge.relayUp(e);
-    // 21Timer's one message, how much time is left, for the Traffic Light. Not an SDK message: Timers.fromApp checks it.
-    if (m && typeof m === 'object' && m.type === '21timer:status' && !('b21' in m)) { Timers.fromApp(e, m); return; }
     if (!m || m.b21 !== SDK_PROTOCOL || typeof m.type !== 'string') return;
     // An uploaded file's window (sealed off, see DevFiles) has an opaque origin, 'null': heard only from its own frame.
     const sealed = ORIGIN !== '*' && e.origin === 'null';
@@ -2467,13 +2472,12 @@
   });
 
   // ---------------------------------------------------------------------
-  // The timers a Traffic Light follows (and the Clock, from its next release): each Timer and 21Timer window open on
-  // the page shown that is running, paused, or done, as [{ id, endsAt, remaining, warnMs }], sorted by id. id is the
-  // window's ikey; endsAt the wall-clock end while running, else null; remaining the ms left while paused, 0 when done,
-  // else null; warnMs the warning in ms, or 0. It goes to those two widgets only, as the SDK event 'timers' and in
-  // their init context, and again whenever it changes. A Timer's entry comes from its content and config, which sync
-  // already, and 21Timer's from its last message, held on its window only. So nothing new is saved, and every tab and
-  // device works out the same colors.
+  // The timers a Traffic Light follows (and the Clock): each Timer window open on the page shown that is running,
+  // paused, or done, as [{ id, endsAt, remaining, warnMs }], sorted by id. id is the window's ikey; endsAt the wall-clock
+  // end while running, else null; remaining the ms left while paused, 0 when done, else null; warnMs the warning in ms,
+  // or 0. It goes to those two widgets only, as the SDK event 'timers' and in their init context, and again whenever it
+  // changes. A Timer's entry comes from its content and config, which sync already. So nothing new is saved, and every
+  // tab and device works out the same colors.
   // ---------------------------------------------------------------------
   const TIMER_FOLLOWERS = new Set(['traffic-light', 'clock']);
   const Timers = {
@@ -2496,41 +2500,11 @@
       if (remaining > 0 && remaining < duration) return { id, endsAt: null, remaining, warnMs };
       return null;
     },
-    // 21Timer's message, from its 2.0 release, when it opens and on every change:
-    //   { type: '21timer:status', version: 1, state: 'idle' | 'running' | 'paused' | 'done', endsAt, remaining, warnMs }
-    // Taken only from the frame of an open 21Timer window, from 21Timer's own origin, with every field checked as the
-    // Timer checks its content (ms from 0 to a day, an end within a day of now). Anything else is ignored.
-    fromApp(e, m) {
-      for (const w of S.wins.values()) {
-        if (!w.iframe || w.iframe.contentWindow !== e.source) continue;
-        let origin = null;
-        try { origin = new URL(w.widget.entry).origin; } catch (err) { /* no address */ }
-        if (w.widget.id !== '21timer' || !w.widget.external || e.origin !== origin) return;
-        const a = this.readApp(m, Date.now());
-        if (a) { w.app = a; this.soon(); }
-        return;
-      }
-    },
-    readApp(m, now) {
-      const ms = v => typeof v === 'number' && v >= 0 && v <= 864e5;
-      if (m.version !== 1 || !['idle', 'running', 'paused', 'done'].includes(m.state) || !ms(m.warnMs)) return null;
-      if (m.endsAt !== null && !(typeof m.endsAt === 'number' && Math.abs(m.endsAt - now) <= 864e5)) return null;
-      if (m.remaining !== null && !ms(m.remaining)) return null;
-      if ((m.state === 'running' && m.endsAt === null) || (m.state === 'paused' && m.remaining === null)) return null;
-      return { state: m.state, endsAt: m.endsAt, remaining: m.remaining, warnMs: m.warnMs };
-    },
-    ofApp(id, a) {
-      if (!a) return null;
-      if (a.state === 'running') return { id, endsAt: a.endsAt, remaining: null, warnMs: a.warnMs };
-      if (a.state === 'paused') return { id, endsAt: null, remaining: a.remaining, warnMs: a.warnMs };
-      if (a.state === 'done') return { id, endsAt: null, remaining: 0, warnMs: a.warnMs };
-      return null;
-    },
     list() {
       const now = Date.now(), out = [];
       for (const [ik, w] of S.wins) {
         const id = w.widget.id;
-        const e = id === 'timer' && !w.widget.sealed ? this.ofTimer(ik, winData(ik), winConf(ik), now) : id === '21timer' && w.widget.external ? this.ofApp(ik, w.app) : null;
+        const e = id === 'timer' && !w.widget.sealed ? this.ofTimer(ik, winData(ik), winConf(ik), now) : null;
         if (e) out.push(e);
       }
       return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -2572,7 +2546,7 @@
     if (w) w.renderTitle();
   }
 
-  // "21Sketch", "21Sketch and 21Timer", "21DocCam, 21Sketch, and 21Timer".
+  // "21Sketch", "21Sketch and 21DocCam", "Dice, Notes, and Timer".
   const andList = names => names.length > 2 ? `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}` : names.join(' and ');
 
   // District apps (registry `external`) come from their own sites. Without a connection, a window shows one only if
@@ -2741,7 +2715,7 @@
 
   function constraintsFor(widget) {
     const w = widget.win;
-    return { minW: w.minWidth, minH: w.minHeight + TITLE_H, maxW: w.maxWidth, maxH: w.maxHeight + TITLE_H, ratio: w.aspectRatio, resizable: w.resizable };
+    return { minW: w.minWidth, minH: w.minHeight + TITLE_H, maxW: w.maxWidth, maxH: w.maxHeight + TITLE_H, ratio: w.aspectRatio, resizable: w.resizable, several: widget.several, widgetId: widget.id };
   }
 
   // A window's language changed (its menu, another tab, a merge, an import, Put back, the dev window): the window starts
@@ -6842,12 +6816,39 @@
     }
     return out;
   }
+  // A saved 21Timer window (the district's timer app, whose tile the Timer took in 2026.12.01-3) reads as a Timer, as
+  // it does at start (Numbers.tidy): in its place on its page, open or closed as it was, with the lowest Timer number
+  // free there, the wid every device makes the same (Merge.timerWid), the board's default widget language, and no
+  // content, copy label, or pin. One whose wid the page already has is left out, and one with no wid or createdAt
+  // gets a new wid as it comes in. list: a page's windows, as a file holds them.
+  const timer21Wid = i => ((typeof i.wid === 'string' && Merge.WID_RE.test(i.wid)) || typeof i.createdAt === 'number' ? Merge.timerWid(i) : null);
+  function fromTimer21(list) {
+    if (!Array.isArray(list) || !list.some(i => i && i.widgetId === '21timer')) return list;
+    const out = list.filter(i => !(i && i.widgetId === '21timer'));
+    const wids = new Set(out.map(i => i && i.wid).filter(Boolean)), used = new Set(out.filter(i => i && i.widgetId === 'timer').map(i => i.instance));
+    const lang = Merge.normLang(S.settings.widgetLanguage), timer = getWidget('timer');
+    for (const i of list) {
+      if (!i || i.widgetId !== '21timer') continue;
+      const wid = timer21Wid(i);
+      if (wid && wids.has(wid)) continue;
+      let n = 1;
+      while (used.has(n)) n++;
+      used.add(n); if (wid) wids.add(wid);
+      const t = { widgetId: 'timer', instance: n, open: !!i.open, maximized: !!i.maximized, z: i.z, rect: i.rect, createdAt: i.createdAt, config: null, data: null };
+      if (wid) t.wid = wid;
+      if (lang && timer && timer.languages.includes(lang)) t.language = lang;
+      out.push(t);
+    }
+    return out;
+  }
   // opts.history: a Board history version being gone back to (its Recently unpinned entries are read, §3.4).
   function parseBoardFile(text, opts = {}) {
     let j;
     try { j = JSON.parse(text); } catch (e) { throw new Error('This file is damaged or isn’t a 21Board file.'); }
     if (!j || typeof j !== 'object' || j.format !== '21board') throw new Error('This isn’t a 21Board file.');
     if (typeof j.formatVersion === 'number' && j.formatVersion > FORMAT_READ) throw new Error('This file was made by a newer version of 21Board. Update 21Board and try again.');
+    j.instances = fromTimer21(j.instances);
+    if (Array.isArray(j.pages)) for (const e of j.pages) if (e && typeof e === 'object' && !e.main) e.instances = fromTimer21(e.instances);
     const seen = new Set();
     const instances = (Array.isArray(j.instances) ? j.instances : []).filter(i => {
       if (!i || !ID_RE.test(i.widgetId || '') || !Number.isInteger(i.instance) || i.instance < 1) return false;
@@ -9750,6 +9751,7 @@
         const s = Math.ceil(d.duration / 1000), m = Math.floor(s / 60);
         return s % 60 ? `${m}:${String(s % 60).padStart(2, '0')}` : m === 1 ? '1 minute' : `${m} minutes`;
       },
+      'timer-old': d => BoardHistory.lines.timer(d),   // TEMPORARY: timer-old
       // The time on it, as it shows it, and its laps ("1:13.90, 2 laps"). Running, the time when the version was saved.
       stopwatch: (d, c, at) => {
         const num = v => typeof v === 'number' && isFinite(v), t = typeof at === 'string' || typeof at === 'number' ? new Date(at).getTime() : NaN;
@@ -10300,7 +10302,7 @@
     // Stopwatch: a running one comes back stopped at the time it showed.
     fix(exp, at) {
       for (const i of exp.instances || []) {
-        if (i.widgetId === 'timer' && i.data && typeof i.data.endsAt === 'number') i.data = Object.assign({}, i.data, { remaining: Math.max(0, i.data.endsAt - at), endsAt: null });
+        if ((i.widgetId === 'timer' || i.widgetId === 'timer-old') && i.data && typeof i.data.endsAt === 'number') i.data = Object.assign({}, i.data, { remaining: Math.max(0, i.data.endsAt - at), endsAt: null });   // TEMPORARY: timer-old
         if (i.widgetId === 'stopwatch' && i.data && typeof i.data.startedAt === 'number' && typeof i.data.banked === 'number') i.data = Object.assign({}, i.data, { banked: i.data.banked + Math.max(0, at - i.data.startedAt), startedAt: null });
       }
       return exp;
@@ -10363,6 +10365,10 @@
       if (!r || !this.ours(r.meta)) return false;
       const exp = clone(r.body.exp);
       if (!opts.exact) this.fix(exp, r.meta.at);   // (undoing an action just taken: a running timer keeps running)
+      // (a 21Timer window in the version: the Timer it reads as, see fromTimer21)
+      const was21 = /^21timer:/.test(ikey) && (exp.instances || []).find(i => i && ikeyOf(i.widgetId, i.instance) === ikey);
+      exp.instances = fromTimer21(exp.instances);
+      if (was21) { const t = exp.instances.find(i => i.widgetId === 'timer' && i.wid && i.wid === timer21Wid(was21)); if (t) ikey = ikeyOf('timer', t.instance); }
       const src0 = exp.instances.find(i => ikeyOf(i.widgetId, i.instance) === ikey);
       if (!src0) return false;
       const widget = getWidget(src0.widgetId);
@@ -11083,6 +11089,14 @@
       for (let k = 2; taken && taken.has(w); k++) w = `${base}.${k}`;
       return w;
     }
+    // A saved 21Timer window becomes a Timer (2026.12.01-3: Numbers.tidy at start, and fromTimer21 for a file) under this
+    // wid: its own, or <21timer>@<createdAt> as winOf reads one with none (at: its record's time, for one with no
+    // createdAt), with 21timer swapped for timer at the start and .21timer added at the end. Every device makes the same
+    // one, so two devices make one Timer, never two.
+    const timerWid = (v, at) => {
+      const w = v && typeof v.wid === 'string' && WID_RE.test(v.wid) ? v.wid : newWid('21timer', fin(v && v.createdAt, fin(at, 0)));
+      return ((w.startsWith('21timer') ? 'timer' + w.slice(7) : w) + '.21timer').slice(0, 120);
+    };
     // A running Task Timer kept as a copy is paused, the same way on every device, so a copy never rings a second alarm.
     const pauseTask = (v, t) => (v && typeof v === 'object' && v.running && typeof v.endsAt === 'number' ? Object.assign({}, v, { running: false, secondsLeft: Math.max(0, Math.ceil((v.endsAt - t) / 1000)), endsAt: null, alarm: false }) : v);
 
@@ -12679,7 +12693,7 @@
       return L;
     }
 
-    return { read, stamp, decode, sumText, join, shown, plan, encode, gc, includes, rebuild, photosWanted, picsWanted, ledger, records, patchSettings, joinPatches, newWid, copyWid,
+    return { read, stamp, decode, sumText, join, shown, plan, encode, gc, includes, rebuild, photosWanted, picsWanted, ledger, records, patchSettings, joinPatches, newWid, copyWid, timerWid,
       partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
       PIN_UID, PIN_B, PIN_N, SYNC_V, normPin, normName, mineKey, keyOf };
   })();
@@ -13844,6 +13858,11 @@
   // whose pin may still be arriving (link:pinned has no tombstone for it) keeps its number. One transaction: each moved
   // window's records are written under the new key with the same values (and updatedAt, base, u, m) and a new revision.
   // Board Sync knows windows by wid, so a move makes no version.
+  // In the same transaction, first, each saved 21Timer window becomes a Timer (2026.12.01-3, see fromTimer21): its
+  // records go, and a Timer takes its place on its page, open or closed as it was, with the lowest Timer number free
+  // there, the wid every device makes the same (Merge.timerWid), the default widget language, and no content. One whose
+  // wid its page already has just goes. Board Sync shares both changes as this device's own. A 21Timer window that
+  // Board Sync brings later, from a device on an older release, waits for the next start.
   // ---------------------------------------------------------------------
   const Numbers = {
     async tidy() {
@@ -13856,14 +13875,34 @@
           t.oncomplete = () => resolve(out);
           t.onabort = () => reject(t.error || new Error('Transaction aborted'));
           const range = p => IDBKeyRange.bound(p, p + '￿');
-          const qi = s.getAll(range('inst:')), qp = s.getAll(range('pin:')), ql = s.get('link:pinned');
-          let left = 3;
+          const qi = s.getAll(range('inst:')), qp = s.getAll(range('pin:')), ql = s.get('link:pinned'), qs = s.get('settings');
+          let left = 4;
           const go = () => {
             const here = new Set((qp.result || []).map(r => r.value && r.value.wid).filter(Boolean));
             const L = ql.result && ql.result.value, tomb = L ? L.wgone || {} : null, groups = new Map(), moves = [];
-            for (const r of (qi.result || []).slice().sort((a, b) => (a.key < b.key ? -1 : 1))) {
-              const k = Keys.parse(r.key);
-              if (k.kind !== 'inst' || !r.value) continue;
+            const all = (qi.result || []).slice().sort((a, b) => (a.key < b.key ? -1 : 1)).map(r => ({ r, k: Keys.parse(r.key) })).filter(x => x.k.kind === 'inst' && x.r.value);
+            // The 21Timer windows first.
+            const lang = Merge.normLang(qs.result && qs.result.value && qs.result.value.widgetLanguage), timer = getWidget('timer'), pages = new Map();
+            const pageOf = b => {
+              if (!pages.has(b)) { const list = all.filter(x => x.k.board === b); pages.set(b, { wids: new Set(list.map(x => x.r.value.wid).filter(Boolean)), used: new Set(list.filter(x => x.k.widgetId === 'timer').map(x => x.k.n)) }); }
+              return pages.get(b);
+            };
+            for (const x of all.filter(y => y.k.widgetId === '21timer')) {
+              const P = pageOf(x.k.board), v = x.r.value, wid = Merge.timerWid(v, x.r.updatedAt), now = Date.now();
+              for (const kind of ['inst', 'data', 'conf']) { s.delete(`${kind}:${x.k.board}:${x.k.ikey}`); out.push(`${kind}:${x.k.board}:${x.k.ikey}`); }
+              if (P.wids.has(wid)) continue;
+              let n = 1;
+              while (P.used.has(n)) n++;
+              P.used.add(n); P.wids.add(wid);
+              const value = { widgetId: 'timer', n, open: !!v.open, rect: v.rect, z: v.z, maximized: !!v.maximized, createdAt: v.createdAt, wid };
+              if (lang && timer && timer.languages.includes(lang)) value.language = lang;
+              const key = `inst:${x.k.board}:timer:${n}`;
+              s.put({ key, type: 'inst', rev: now, updatedAt: now, by: TAB_ID, base: 0, value });
+              out.push(key);
+              all.push({ r: { key, value }, k: Keys.parse(key) });   // (a Timer like any other for the numbers below)
+            }
+            for (const { r, k } of all) {
+              if (k.widgetId === '21timer') continue;
               const g = `${k.board}:${k.widgetId}`;
               if (!groups.has(g)) groups.set(g, []);
               groups.get(g).push({ r, k });
@@ -13898,7 +13937,7 @@
               q.onsuccess = () => { if (q.result) got.set(q.result.key, q.result); if (--wait === 0) write(); };
             }
           };
-          for (const q of [qi, qp, ql]) q.onsuccess = () => { if (--left === 0) go(); };
+          for (const q of [qi, qp, ql, qs]) q.onsuccess = () => { if (--left === 0) go(); };
         });
         if (keys.length) Sync.announce(keys);   // (a tab on an older release, still open, shows them under their new keys)
       } catch (err) { console.warn('21Board: window numbers weren’t tidied this time', err); }

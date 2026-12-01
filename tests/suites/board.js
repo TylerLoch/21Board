@@ -396,31 +396,34 @@ module.exports = T => {
 
     // ---- #2 size snapping while resizing
     await setRect(page, 'notes:1', { x: 100, y: 100, w: 320, h: 300 });
-    await setRect(page, 'timer:1', { x: 500, y: 120, w: 380, h: 240 });
+    // (a Timer is at least 300 × 240 inside: 280 tall with its title bar)
+    await setRect(page, 'timer:1', { x: 500, y: 80, w: 380, h: 280 });
     await page.waitForTimeout(200);
     // timer bottom 360 -> drag down 33px to 393 (within 12 of notes bottom 400) => snaps to 400
     await gripDrag(page, 'timer:1', 's', 0, 33);
     let t = await disp(page, 'timer:1');
     ok(t.y + t.h === 400, `bottom edge snaps to neighbour's bottom edge (bottom=${t.y + t.h}, expected 400)`);
     // top edge: timer top 120 -> drag up 15 -> 105, within 12 of notes top 100 => snaps to 100
+    await setRect(page, 'timer:1', { x: 500, y: 120, w: 380, h: 280 });
+    await page.waitForTimeout(200);
     await gripDrag(page, 'timer:1', 'n', 0, -15);
     t = await disp(page, 'timer:1');
     ok(t.y === 100, `top edge snaps to neighbour's top edge (top=${t.y})`);
     // width match: put timer below notes, resize its right edge to near notes' width 320
-    await setRect(page, 'timer:1', { x: 100, y: 450, w: 380, h: 240 });
+    await setRect(page, 'timer:1', { x: 100, y: 450, w: 380, h: 280 });
     await page.waitForTimeout(200);
     await gripDrag(page, 'timer:1', 'e', -54, 0); // 380 -> 326, within 12 of 320 and of notes right edge 420
     t = await disp(page, 'timer:1');
     ok(t.w === 320, `width snaps to match the window above (w=${t.w})`);
     // snapping must not create overlap: timer to the right of notes; drag W edge toward notes right edge 420 -> snaps to 428 (gap)
-    await setRect(page, 'timer:1', { x: 470, y: 100, w: 380, h: 240 });
+    await setRect(page, 'timer:1', { x: 470, y: 100, w: 380, h: 280 });
     await page.waitForTimeout(200);
     await gripDrag(page, 'timer:1', 'w', -36, 0); // left 470 -> 434, near 428 (gap line) and 420 (edge, would overlap)
     t = await disp(page, 'timer:1');
     ok(t.x === 428, `left edge snaps beside the neighbour with a gap, not into it (x=${t.x})`);
     // snapping off
     await page.evaluate(() => { const s = window.__board21.state; s.settings.snapping = false; });
-    await setRect(page, 'timer:1', { x: 500, y: 120, w: 380, h: 240 });
+    await setRect(page, 'timer:1', { x: 500, y: 80, w: 380, h: 280 });
     await gripDrag(page, 'timer:1', 's', 0, 33);
     t = await disp(page, 'timer:1');
     ok(t.y + t.h === 393, `no snapping when snapping is turned off (bottom=${t.y + t.h})`);
@@ -1030,7 +1033,7 @@ module.exports = T => {
       clock: 'Show the time, analog or digital, and the date.', notes: 'Write directions, reminders, or the day’s agenda.', 'name-picker': 'Pick names at random, or make groups and brackets.',
       'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll one to six dice.', 'traffic-light': 'Show noise level or work time in red, yellow, and green.',
       'youtube-player': 'Play a video from YouTube, Google Drive, or Vimeo.', image: 'Show a picture you open or paste.', '21sketch': 'Draw with the district’s whiteboard app.',
-      '21timer': 'Run the district’s classroom timer app.', '21doccam': 'Show work with the district’s document camera app.', 'zones-check-in': 'Check in on how your class feels.',
+      '21doccam': 'Show work with the district’s document camera app.', 'zones-check-in': 'Check in on how your class feels.',
       weather: 'See the weather and what to wear.' };
     const offTips = Object.keys(want).filter(id => tips[id] !== want[id]);
     ok(!offTips.length, `each widget’s tooltip says what it does in one sentence that starts with a verb${offTips.length ? ': ' + offTips.map(id => `${id} “${tips[id]}”`).join(', ') : ''}`);
@@ -1763,7 +1766,7 @@ module.exports = T => {
     add('the Widget Picker (tooltips)', (await page.locator('#panel').evaluate(r => Array.from(r.querySelectorAll('[title], [aria-label], [aria-description]'), e => ['title', 'aria-label', 'aria-description'].map(a => e.getAttribute(a) || '').join('\n')))).join('\n'));
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     // Each built-in widget as it opens (district apps are other sites), and its window menu.
-    const built = (await B(() => window.__board21.catalog().filter(w => !w.external && !w.dev).map(w => w.id))).filter(id => !OLD_WIDGETS.includes(id));   // TEMPORARY: task-timer-old, first-then-board-old (not the Old widgets)
+    const built = (await B(() => window.__board21.catalog().filter(w => !w.external && !w.dev).map(w => w.id))).filter(id => !OLD_WIDGETS.includes(id));   // TEMPORARY: task-timer-old, first-then-board-old, timer-old (not the Old widgets)
     for (const id of built) {
       const ik = await B(new Function(`return window.__board21.openWidget(${JSON.stringify(id)}, { fresh: true })`));
       if (!await connected(ik)) { ok(false, `${id} opens`); continue; }

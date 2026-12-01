@@ -6,64 +6,84 @@
 <title>Timer</title>
 <script src="../../sdk/board21.js"></script>
 <script src="words.js"></script>
+<!-- The Timer: the time as big as the window allows, three big buttons, presets while set or
+     paused, and Almost done and Paused in words. Every size comes from the window's own size in layout(), so it fits at
+     any size the board allows, clear of ▦, the corner clock, and the padlocks while it fills the board. -->
 <style>
+  * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
     background: var(--b21-bg); color: var(--b21-text); font-family: var(--b21-font);
-    display: flex; flex-direction: column; overflow: hidden;
-    user-select: none; -webkit-user-select: none; touch-action: manipulation;
-    transition: background-color .3s;
+    overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent; transition: background-color .3s;
+    --ink-warn: var(--b21-warning); --ink-accent: var(--b21-accent);
   }
-  .bar { height: max(6px, 1.6vh); background: var(--b21-surface-2); flex: 0 0 auto; }
-  .bar > div { height: 100%; width: 100%; background: var(--b21-accent); transform-origin: left; transition: transform .25s linear, background-color .3s; }
-  .display {
-    flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 0;
-    font-size: min(27vw, 44vh); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1;
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :focus { outline: none; }
+  :focus-visible { outline: 3px solid var(--ink-accent); outline-offset: 2px; }
+  .sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #meas { position: absolute; left: -9999px; top: 0; visibility: hidden; white-space: pre; }
+
+  /* The face: the bar, the time, the line under it, the presets, and three buttons. layout() places each row. */
+  .bar { position: absolute; left: 0; right: 0; top: 0; background: var(--b21-surface-2); }
+  .bar > div { height: 100%; width: 100%; background: var(--b21-accent); transform-origin: left; transition: transform 1s linear, background-color .3s; }
+  .row { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; }
+  .time { font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
+  .status { font-weight: 650; white-space: nowrap; overflow: hidden; }
+  .chips { gap: 8px; }
+  .chips button {
+    flex: none; border-radius: 999px; background: transparent; box-shadow: inset 0 0 0 2px var(--b21-border); font-weight: 650;
+    white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; padding: 0 .7em; font-variant-numeric: tabular-nums;
   }
-  .controls { flex: 0 0 auto; display: flex; flex-direction: column; gap: min(2vh, 10px); padding: 0 min(3vw, 14px) min(3vh, 14px); }
-  .row { display: flex; gap: min(2vw, 8px); justify-content: center; }
-  button {
-    font: inherit; color: var(--b21-text); background: var(--b21-surface-2); border: 0; cursor: pointer;
-    border-radius: 999px; height: clamp(34px, 11vh, 64px); min-width: clamp(34px, 11vh, 64px); padding: 0 clamp(8px, 3vw, 22px);
-    font-size: clamp(13px, 4.2vh, 22px); font-weight: 600; display: inline-flex; align-items: center; justify-content: center;
+  .chips button.on { box-shadow: inset 0 0 0 3px var(--b21-accent); color: var(--ink-accent); }
+  .chips button[hidden] { display: none; }
+  .btns { gap: 10px; }
+  .btns button {
+    flex: none; border-radius: 999px; background: var(--b21-surface-2); font-weight: 700; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: .4em; padding: 0 .9em; font-variant-numeric: tabular-nums;
   }
-  button:active { filter: brightness(.92); }
-  button.primary { background: var(--b21-accent); color: var(--b21-on-accent); min-width: clamp(70px, 26vw, 160px); }
-  button svg { width: 1.1em; height: 1.1em; fill: currentColor; }
-  button svg.line { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .chips button { height: clamp(28px, 8vh, 44px); font-size: clamp(12px, 3.4vh, 17px); padding: 0 clamp(6px, 2vw, 14px); background: transparent; box-shadow: inset 0 0 0 1.5px var(--b21-border); white-space: nowrap; }
-  .chips button.on { box-shadow: inset 0 0 0 2px var(--b21-accent); color: var(--b21-accent); }
-  @media (max-height: 210px) { .chips { display: none; } }
-  @media (max-height: 130px) { .controls { display: none; } }
+  .btns button.primary { background: var(--b21-accent); color: var(--b21-on-accent); }
+  .btns button:active, .chips button:active { filter: brightness(.93); }
+  .btns button[aria-disabled="true"] { opacity: .45; cursor: default; filter: none; }
+  .btns svg { width: 1.15em; height: 1.15em; fill: currentColor; flex: none; }
+  .btns svg.line { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Near the end (Warning in the menu): the bar turns amber, and the digits and Almost done in amber dark enough to read
+     (--ink-warn, see inks). Paused stays in the text color. */
+  body.warn .bar > div { background: var(--b21-warning); }
+  body.warn .time, .status.warn { color: var(--ink-warn); }
   /* Finished: flashes for 10 seconds, then stays red (and doesn't flash at all when the device asks for less motion). */
   body.done { background: var(--b21-danger); color: #fff; animation: flash 1s steps(2) 10; }
   body.done .bar { visibility: hidden; }
   @keyframes flash { 50% { background: var(--b21-bg); color: var(--b21-danger); } }
-  @media (prefers-reduced-motion: reduce) { body.done { animation: none; } }
-  body.done button { background: rgba(255,255,255,.25); color: inherit; }
-  body.done .chips button { box-shadow: inset 0 0 0 1.5px currentColor; background: transparent; }
-  /* Near the end (Warning in the menu): the bar and the digits turn amber. */
-  body.warn .bar > div { background: var(--b21-warning); }
-  body.warn .display { color: var(--b21-warning); }
+  body.done .btns button { background: rgba(255,255,255,.25); color: inherit; }
+  @media (forced-colors: active) {
+    .btns button, .chips button { border: 2px solid ButtonText; }
+    .bar > div { background: Highlight; }
+  }
+  @media (prefers-reduced-motion: reduce) { body.done { animation: none; } .bar > div { transition: none; } }
 </style>
 </head>
 <body>
-  <div class="bar"><div id="bar"></div></div>
-  <div class="display" id="display">05:00</div>
-  <div class="controls">
-    <div class="row chips" id="chips"></div>
-    <div class="row">
-      <button id="minus" aria-label="Subtract one minute" data-t-aria-label="minus">−1:00</button>
-      <button id="go" class="primary"></button>
-      <button id="reset" aria-label="Reset" data-t-aria-label="b21.reset"><svg class="line" viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg></button>
-      <button id="plus" aria-label="Add one minute" data-t-aria-label="plus">+1:00</button>
-    </div>
+  <div class="bar" id="barWrap"><div id="bar"></div></div>
+  <div class="row time display" id="display" role="timer">5:00</div>
+  <div class="row status" id="status"></div>
+  <div class="row chips" id="chips"></div>
+  <div class="row btns" id="btns">
+    <button id="reset" aria-label="Reset" data-t-aria-label="b21.reset"><svg class="line" viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg></button>
+    <button id="go" class="primary"></button>
+    <button id="plus" aria-label="Add one minute" data-t-aria-label="plus">+1:00</button>
   </div>
+  <div id="said" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
+  <span id="meas" aria-hidden="true"></span>
 <script>
   const PRESETS = [1, 2, 3, 5, 10, 15];
+  const DROP = [15, 2, 3, 10];   // presets that step aside, in this order, when even bare numbers don't fit (1 and 5 stay)
   const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
   const PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+  const MINUS = '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>';   // (the menu draws it as a line)
   const $ = id => document.getElementById(id);
+  const clamp = (lo, v, hi) => Math.max(lo, Math.min(hi, v));
 
   // Content (saved with Board21.save):  { duration, remaining, endsAt }
   //   endsAt is a wall-clock time while running, so every open copy of 21Board shows the same countdown.
@@ -93,31 +113,215 @@
 
   const running = () => state.endsAt !== null;
   const left = () => running() ? Math.max(0, state.endsAt - Date.now()) : state.remaining;
+  // set: at its full time; run; pause: stopped partway; up: the time is up.
+  function phase() {
+    const ms = left();
+    if (state.duration > 0 && ms <= 0) return 'up';
+    if (running()) return 'run';
+    return ms < state.duration ? 'pause' : 'set';
+  }
+  // The warning: in its last minutes, running or paused, for a timer longer than the warning. Worked out on every render
+  // and never saved, so every copy agrees. (board.js, Timers.ofTimer, has the same rule.)
+  const inWarn = () => { const W = warnMin() * 60000, p = phase(); return (p === 'run' || p === 'pause') && W > 0 && state.duration > W && left() <= W; };
 
+  // 4:36, with no leading zero, and hours only from an hour.
   function fmt(ms) {
     const total = Math.ceil(ms / 1000);
     const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
-    return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(s).padStart(2, '0');
+    return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0');
+  }
+  // The line under the time: Paused, or Almost done while it runs in the warning.
+  function statusText() {
+    const p = phase();
+    if (p === 'pause') return Board21.t('paused');
+    if (p === 'run' && inWarn()) return Board21.t('almost');
+    return '';
   }
 
   function save() { Board21.save(state); }
 
-  function render() {
-    const ms = left();
-    const done = ms <= 0 && state.duration > 0;
-    $('display').textContent = fmt(ms);
-    $('bar').style.transform = `scaleX(${state.duration ? ms / state.duration : 0})`;
-    // Only touch the button when it changes: replacing its icon under a finger would lose the press.
-    const label = Board21.t(running() ? 'b21.pause' : 'b21.start');
-    if ($('go').getAttribute('aria-label') !== label || !$('go').firstChild) { $('go').innerHTML = running() ? PAUSE : PLAY; $('go').setAttribute('aria-label', label); }
-    // The warning: in its last minutes, running or paused, for a timer longer than the warning. Worked out on every
-    // render and never saved, so every copy agrees. (board.js, Timers.ofTimer, has the same rule.)
-    const W = warnMin() * 60000;
-    const warn = !done && (running() || ms < state.duration) && W > 0 && state.duration > W && ms <= W;
-    document.body.classList.toggle('done', done);
-    document.body.classList.toggle('warn', warn);
-    document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', +b.dataset.min * 60000 === state.duration));
-    Board21.window.setTitle(done ? Board21.ui('title.done') : warn ? Board21.ui('title.warn') : running() ? Board21.ui('title.running') : (ms < state.duration ? Board21.ui('title.paused') : ''));
+  // ---- Measuring text in the page's own font.
+  function textW(text, px, weight, tab) {
+    const m = $('meas');
+    m.style.fontSize = px + 'px'; m.style.fontWeight = weight || 700;
+    m.style.fontVariantNumeric = tab ? 'tabular-nums' : 'normal';
+    m.style.letterSpacing = tab ? '-0.02em' : 'normal';
+    m.textContent = text;
+    return m.getBoundingClientRect().width;
+  }
+
+  // ---- The board's own buttons over this window while it fills the board: ▦ and the clock over its bottom corners,
+  // and the padlocks over its top ones while the board is locked. A window that doesn't fill the board stays as it is.
+  let corners = null;
+  function readInfo(info) {
+    const w = info || (Board21.context && Board21.context.window) || {};
+    const c = w.maximized && w.corners && typeof w.corners === 'object' ? w.corners : null;
+    const px = v => Math.min(4000, Math.max(0, Number(v) || 0));
+    const reach = r => (r && typeof r === 'object' && (px(r.left) > 0 || px(r.right) > 0) && px(r.height) > 0 ? { left: px(r.left), right: px(r.right), height: px(r.height) } : null);
+    corners = c ? { low: reach(c), top: reach(c.top) } : null;
+  }
+
+  // ---- Layout: every size from the window's size. Rows from the bottom up: the buttons, the presets, the line under
+  // the time, then the time in all the room left under the bar. A row beside ▦ or the clock moves into the room between
+  // them; only when that fails does the face move up.
+  let L = null, chipFit = null;
+  function layout() {
+    const W = innerWidth, H = innerHeight, p = phase();
+    if (!W || !H) return;
+    const s = Math.min(W / 520, H / 360);
+    const pad = clamp(10, Math.round(14 * s), 40), gap = clamp(8, Math.round(10 * s), 28);   // (8 CSS px: 4.5 px on a Chromebook board)
+    const barH = clamp(6, Math.round(8 * s), 18);
+    const btnH = clamp(48, Math.round(62 * s), 140), btnF = clamp(17, Math.round(btnH * 0.36), 52);
+    const chipH = clamp(48, Math.round(48 * s), 104), chipF = clamp(15, Math.round(chipH * 0.36), 40);
+    const statF = clamp(15, Math.round(21 * s), 64), statH = Math.round(statF * 1.3);
+    const showChips = p === 'set' || p === 'pause', st = statusText();
+    const keepStatus = H >= 300 || !!st;   // (small windows give its room to the time while it has nothing to say)
+
+    // The buttons. The main one is as wide as the wider of Start and Pause, so nothing moves when it changes. Its word
+    // shows after the icon where the row has room for it.
+    const BG = 10, iconW = btnF * 1.15, padX = btnF * 0.9 * 2;
+    const resetW = Math.round(btnH * 1.25), plusW = Math.max(btnH, Math.round(textW('+1:00', btnF, 700, true) + padX));
+    const word = Math.max(textW(Board21.t('b21.start'), btnF, 700), textW(Board21.t('b21.pause'), btnF, 700));
+    const wordW = word + iconW + btnF * 0.4 + padX, room = W - 2 * pad - resetW - plusW - 2 * BG;
+    const goWordOn = wordW <= room;
+    const goW = Math.round(goWordOn ? Math.max(btnH * 2.1, wordW) : Math.max(btnH, Math.min(btnH * 2.1, room)));
+    const btnRowW = resetW + goW + plusW + 2 * BG;
+
+    // The presets: words, or bare numbers, then fewer, until they fit in avail.
+    const cw = t => Math.max(chipH, Math.round(textW(t, chipF, 650, true) + chipF * 1.4));
+    const rowW = (mode, list) => list.reduce((a, m) => a + cw(mode === 'words' ? Board21.t('chip.min', { n: m }) : String(m)), 0) + 8 * (list.length - 1);
+    const fitChips = avail => {
+      let mode = 'words', show = PRESETS.slice();
+      if (rowW('words', show) > avail) mode = 'num';
+      for (const d of DROP) if (mode === 'num' && rowW('num', show) > avail) show = show.filter(m => m !== d);
+      return { mode, show, w: rowW(mode, show) };
+    };
+    chipFit = fitChips(W - 2 * pad);
+
+    // Under the padlocks (locked, filling the board): the face starts below them.
+    const top = Math.max(barH + Math.round(pad * 0.7), corners && corners.top ? corners.top.height + 4 : 0);
+    const rows = low => {
+      const R = {};
+      let y = H - pad - low;
+      R.btns = { top: y - btnH, h: btnH, w: btnRowW }; y -= btnH + gap;
+      if (showChips) { R.chips = { top: y - chipH, h: chipH, w: chipFit.w }; y -= chipH + gap; }
+      if (keepStatus) { R.status = { top: y - statH, h: statH, w: st ? textW(st, statF, 650) : 0 }; y -= statH; }
+      R.time = { top, h: Math.max(0, y - top - gap) };
+      return R;
+    };
+    // The time: as tall as its row allows and as wide as the window allows, for the longest time this timer shows, so it
+    // never changes size as it counts. (Its digits' ink is about 0.73 of their type size, centered in a row 0.78 of it.)
+    const pattern = fmt(Math.max(state.duration, left())).replace(/\d/g, '0');
+    const perPx = textW(pattern, 100, 700, true) / 100;
+    const timeFont = R => Math.max(10, Math.floor(Math.min(R.time.h / 0.78, (W - 2 * pad) / perPx)));
+    let R = rows(0);
+    const low = corners && corners.low;
+    if (low) {
+      const zoneTop = H - low.height;
+      const L0 = low.left ? low.left + 6 : pad, R0 = low.right ? W - low.right - 6 : W - pad, span = R0 - L0;
+      const clear = (q, w) => q.top + q.h <= zoneTop || ((W - w) / 2 >= L0 && (W + w) / 2 <= R0);
+      const sideways = () => {
+        R.time.w = timeFont(R) * perPx;
+        for (const k of ['btns', 'chips', 'status', 'time']) {
+          const q = R[k];
+          if (!q || clear(q, q.w)) continue;
+          if (k === 'chips' && q.w > span) { const c = fitChips(span); if (c.w <= span) { chipFit = c; q.w = c.w; } }
+          if (q.w <= span && k !== 'time') { q.padL = L0; q.padR = W - R0; continue; }
+          return false;
+        }
+        return true;
+      };
+      if (!sideways()) { chipFit = fitChips(W - 2 * pad); R = rows(low.height + 4 - Math.min(pad, 4)); }
+    }
+    const tf = timeFont(R);
+    L = { goWordOn };
+
+    // ---- Apply.
+    $('barWrap').style.height = barH + 'px';
+    const place = (el, q, lh) => {
+      if (!q) { el.style.display = 'none'; return; }
+      el.style.display = '';
+      el.style.top = q.top + 'px'; el.style.height = q.h + 'px';
+      el.style.padding = `0 ${q.padR != null ? q.padR : pad}px 0 ${q.padL != null ? q.padL : pad}px`;
+      if (lh) el.style.lineHeight = q.h + 'px';
+    };
+    place($('display'), R.time, true);
+    $('display').style.fontSize = tf + 'px';
+    place($('status'), R.status, true);
+    $('status').style.fontSize = statF + 'px';
+    place($('chips'), R.chips);
+    chips.forEach(b => {
+      const m = +b.dataset.min;
+      b.hidden = !chipFit.show.includes(m);
+      b.textContent = chipFit.mode === 'words' ? Board21.t('chip.min', { n: m }) : String(m);
+      b.style.height = chipH + 'px'; b.style.minWidth = chipH + 'px'; b.style.fontSize = chipF + 'px';
+    });
+    place($('btns'), R.btns);
+    for (const b of [$('reset'), $('go'), $('plus')]) { b.style.height = btnH + 'px'; b.style.fontSize = btnF + 'px'; }
+    $('reset').style.width = resetW + 'px';
+    $('plus').style.width = plusW + 'px';
+    $('go').style.width = goW + 'px';
+    goSig = '';
+    render(true);
+  }
+
+  // ---- Drawing: only what changed. The time and the bar once a second.
+  let shownSig = '', goSig = '', titleWas = null, layoutSig = '';
+  function render(force) {
+    const ms = left(), p = phase(), warn = inWarn(), st = statusText();
+    // A change that moves rows (the presets coming or going, the line under the time, a longer time) lays the face out again.
+    const lsig = [p === 'set' || p === 'pause' ? 'c' : p, !!st, fmt(Math.max(state.duration, ms)).replace(/\d/g, '0')].join('|');
+    if (!force && lsig !== layoutSig) { layoutSig = lsig; layout(); return; }
+    layoutSig = lsig;
+    const text = fmt(ms), sig = [text, p, warn, st].join('|');
+    if (sig !== shownSig || force) {
+      shownSig = sig;
+      $('display').textContent = text;
+      $('status').textContent = st;
+      $('status').classList.toggle('warn', p === 'run' && warn);
+      document.body.classList.toggle('warn', warn);
+      document.body.classList.toggle('done', p === 'up');
+      chips.forEach(b => b.classList.toggle('on', +b.dataset.min * 60000 === state.duration));
+      // The bar: running, where it will be when this second ends, reached over the second (a 1-second transition).
+      const at = p === 'run' ? Math.max(0, (Math.ceil(ms / 1000) - 1) * 1000) : ms;
+      $('bar').style.transform = `scaleX(${state.duration ? Math.min(1, at / state.duration) : 0})`;
+      setMenu();
+    }
+    // The main button: only touched when it changes, so a finger on it keeps its press, and the keyboard its focus.
+    const g = [p === 'run', L && L.goWordOn].join('|');
+    if (g !== goSig) {
+      goSig = g;
+      const word = p === 'run' ? Board21.t('b21.pause') : Board21.t('b21.start');
+      $('go').innerHTML = (p === 'run' ? PAUSE : PLAY) + (L && L.goWordOn ? '<span></span>' : '');
+      if (L && L.goWordOn) $('go').querySelector('span').textContent = word;
+      $('go').setAttribute('aria-label', word);
+    }
+    // Reset greys out at the full time, in its place, so no button moves. (aria-disabled: the keyboard keeps it.)
+    const off = String(p === 'set');
+    if ($('reset').getAttribute('aria-disabled') !== off) $('reset').setAttribute('aria-disabled', off);
+    const title = p === 'up' ? Board21.ui('title.done') : warn ? Board21.ui('title.warn') : p === 'run' ? Board21.ui('title.running') : p === 'pause' ? Board21.ui('title.paused') : '';
+    if (title !== titleWas) { titleWas = title; Board21.window.setTitle(title); }
+    announce(p, warn);
+  }
+
+  // ---- What screen readers hear: Running, Paused, Almost done as the warning starts, and Time's up!, each once. Never
+  // every second, and never when the window opens.
+  let heard = null, sayTimer = 0;
+  function announce(p, warn) {
+    const now = p + (warn ? '+w' : '');
+    if (heard === null) { heard = now; return; }
+    if (now === heard) return;
+    const was = heard;
+    heard = now;
+    let key = null;
+    if (p === 'up') key = 'timesUp';
+    else if (p === 'run' && warn && !was.endsWith('+w')) key = 'almost';
+    else if (p === 'run' && !was.startsWith('run')) key = 'running';
+    else if (p === 'pause' && !was.startsWith('pause')) key = 'paused';
+    if (!key) return;
+    const el = $('said');
+    clearTimeout(sayTimer); el.textContent = '';
+    sayTimer = setTimeout(() => { el.textContent = Board21.t(key); }, 80);
   }
 
   function tick() {
@@ -215,7 +419,7 @@
     if (audio) audio.close().catch(() => {});
     audio = null;
   }
-  // The tap on Start, in this copy of 21Board.
+  // The tap on Start (or Space), in this copy of 21Board.
   function arm() {
     if (!openAudio()) return;
     // (Taken from whoever has it: Start was tapped here last.)
@@ -239,14 +443,15 @@
   }
   addEventListener('pointerdown', () => { if (audio && audio.state !== 'running') audio.resume().catch(() => {}); }, true);
 
+  // ---- Changes.
   function setDuration(ms) {
     ms = Math.max(0, Math.min(ms, DAY));
     finishedAlerted = false;
     state = { duration: ms, remaining: ms, endsAt: null };
     save(); plan(); render();
   }
-
-  $('go').onclick = () => {
+  // ▶ Start, ⏸ Pause, and at time's up, ▶ Start runs the same time again.
+  function go() {
     if (running()) state = { duration: state.duration, remaining: left(), endsAt: null };
     else {
       if (left() <= 0) state.remaining = state.duration;
@@ -256,57 +461,74 @@
       arm();
     }
     save(); plan(); render();
-  };
-  $('reset').onclick = () => setDuration(state.duration);
-  $('plus').onclick = () => adjust(60000);
-  $('minus').onclick = () => adjust(-60000);
-
+  }
+  // Reset: back to the full time. At the full time already, it does nothing.
+  function resetTime() { if (phase() !== 'set') setDuration(state.duration); }
+  // +1:00 (and ↑), Subtract one minute (and ↓): running, it ends a minute later or sooner; set or paused, a minute more
+  // or less. A day at most.
   function adjust(delta) {
     finishedAlerted = false;
     if (running()) {
-      state.endsAt = Math.max(Date.now(), state.endsAt + delta);
-      state.duration = Math.max(state.duration + delta, left());
+      state.endsAt = Math.min(Date.now() + DAY, Math.max(Date.now(), state.endsAt + delta));
+      state.duration = Math.min(DAY, Math.max(state.duration + delta, left()));
     } else {
       const fresh = state.remaining === state.duration || state.remaining <= 0;
-      const r = Math.max(0, (state.remaining <= 0 ? state.duration : state.remaining) + delta);
-      state = { duration: fresh ? r : Math.max(state.duration + delta, r), remaining: r, endsAt: null };
+      const r = Math.min(DAY, Math.max(0, (state.remaining <= 0 ? state.duration : state.remaining) + delta));
+      state = { duration: fresh ? r : Math.min(DAY, Math.max(state.duration + delta, r)), remaining: r, endsAt: null };
     }
     save(); plan(); render();
   }
+  const minus = () => { if (left() > 60000) adjust(-60000); };   // (never to 0:00)
 
-  // The presets: each chip's words in the window's language, and its full name for a screen reader.
+  $('go').onclick = go;
+  $('reset').onclick = resetTime;
+  $('plus').onclick = () => adjust(60000);
+
+  // The presets: each chip's words in the window's language (or its bare number, see layout), and its full name for a
+  // screen reader.
   const chips = PRESETS.map(m => {
     const b = document.createElement('button');
     b.dataset.min = m;
+    b.textContent = Board21.t('chip.min', { n: m });
     b.setAttribute('aria-label', Board21.t('chip.label', { n: m }));
     return b;
   });
   $('chips').append(...chips);
-  // A chip whose words spill past it shows the bare number instead, in all six. (Its name keeps the words.)
-  function fitChips() {
-    chips.forEach(b => { b.textContent = Board21.t('chip.min', { n: +b.dataset.min }); });
-    if (chips.some(b => b.scrollWidth > b.clientWidth)) chips.forEach(b => { b.textContent = String(b.dataset.min); });
-  }
-  fitChips();
-  Board21.ready().then(fitChips);   // (again in the window's font: on its own, the SDK sets it after this script)
-  addEventListener('resize', fitChips);   // (also once a font has loaded)
   $('chips').onclick = e => { const b = e.target.closest('button'); if (b) setDuration(+b.dataset.min * 60000); };
 
-  // Window menu: pick the alarm sound (picking one plays it), or turn it off; then the warning near the end.
+  // ---- Keys, in the window that has the keyboard: Space starts and pauses, R resets, ↑ adds a minute, ↓ takes one away.
+  // Not with Ctrl, ⌘, or Alt, nor a key held down. A focused button takes Space and Enter itself.
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.target && e.target.closest && e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
+    if (e.key === ' ') go();
+    else if (e.key === 'r' || e.key === 'R') resetTime();
+    else if (e.key === 'ArrowUp') adjust(60000);
+    else if (e.key === 'ArrowDown') minus();
+    else return;
+    e.preventDefault();
+  });
+
+  // ---- Window menu: Subtract one minute (with more than a minute left), the alarm sound (picking one plays it), Play
+  // sound, and the warning near the end. Sent only when it changes.
+  let menuSig = '';
   function setMenu() {
-    const cur = soundName(), w = warnMin();
-    Board21.menu.set([
-      ...Object.keys(SOUNDS).map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: cur === k })),
+    const cur = soundName(), w = warnMin(), items = [];
+    if (left() > 60000) items.push({ id: 'minus', label: Board21.ui('menu.minus'), icon: MINUS }, { separator: true });
+    items.push(...Object.keys(SOUNDS).map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: cur === k })),
       { id: 'sound:off', label: Board21.ui('sound.off'), checked: cur === 'off' },
       { separator: true },
       { id: 'test', label: Board21.ui('sound.test'), disabled: cur === 'off' },
       { separator: true },
       { heading: true, label: Board21.ui('warn') },
-      ...WARNS.map(m => ({ id: 'warn:' + m, label: m === 0 ? Board21.ui('warn.off') : Board21.ui('warn.minutes', { n: m }), checked: w === m }))
-    ]);
+      // Off, 1m, 2m, and 5m: the presets' words, so the row says minutes.
+      { id: 'warn', label: Board21.ui('warn'), choices: WARNS.map(m => ({ id: 'warn:' + m, label: m === 0 ? Board21.ui('warn.off') : Board21.ui('chip.min', { n: m }), checked: w === m })) });
+    const sig = JSON.stringify(items);
+    if (sig !== menuSig) { menuSig = sig; Board21.menu.set(items); }
   }
 
   Board21.on('menu', id => {
+    if (id === 'minus') minus();
     if (id.startsWith('sound:')) {
       config.sound = id.slice(6);
       Board21.saveConfig(config); setMenu(); plan();
@@ -333,13 +555,42 @@
     render();
   });
   Board21.on('config', c => { config = readConfig(c); setMenu(); plan(); render(); });
+  Board21.on('resize', info => { readInfo(info); layout(); });
+  Board21.on('theme', () => inks());
+  addEventListener('resize', () => layout());
+
+  // Text in the warning color and the accent keeps 4.5:1 against the window: a light theme's amber is darkened for it.
+  // (In dark, the warning color already reaches it.)
+  function inks() {
+    const css = getComputedStyle(document.body), back = rgbOf(css.getPropertyValue('--b21-bg').trim());
+    const fix = c => {
+      const rgb = rgbOf(c);
+      if (!rgb || !back) return c;
+      const dark = lum(back) < 0.3;
+      let k = 0, cur = rgb;
+      while (contrast(cur, back) < 4.6 && k < 40) { k++; cur = rgb.map(v => dark ? v + (255 - v) * k / 40 : v * (1 - k / 40)); }
+      return `rgb(${cur.map(Math.round).join(',')})`;
+    };
+    document.body.style.setProperty('--ink-warn', fix(css.getPropertyValue('--b21-warning').trim()));
+    document.body.style.setProperty('--ink-accent', fix(css.getPropertyValue('--b21-accent').trim()));
+  }
+  function rgbOf(c) {
+    const m = /^#([0-9a-f]{6})$/i.exec(c) || /^#([0-9a-f]{3})$/i.exec(c);
+    if (m) { let h = m[1]; if (h.length === 3) h = h.replace(/./g, x => x + x); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+    const r = /rgba?\(([^)]+)\)/.exec(c);
+    return r ? r[1].split(',').slice(0, 3).map(Number) : null;
+  }
+  function lum(rgb) { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]); }
+  function contrast(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
 
   Board21.ready().then(ctx => {
     if (ctx.data) state = readState(ctx.data);
     if (ctx.config) config = readConfig(ctx.config);
-    if (left() <= 0 && state.duration > 0) finishedAlerted = true; // finished while closed
+    if (left() <= 0 && state.duration > 0) finishedAlerted = true;   // finished while closed
+    readInfo(ctx.window);
+    inks();
     setMenu();
-    render();
+    layout();
     setInterval(tick, 200);
   });
 </script>

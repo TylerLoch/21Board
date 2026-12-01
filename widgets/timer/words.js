@@ -4,7 +4,7 @@
 // Change any text in quotes. Keep {n} as it is. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {
-    'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. The m means minutes. All six share one small row.', max: 6, fill: { n: '15' },
+    'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. They show while the timer is set or paused. The m means minutes. In English, also the choices 1m, 2m, and 5m under Warning in the menu.', max: 6, fill: { n: '15' },
       en: '{n}m',
       es: '{n} min',
       ru: '{n} мин',
@@ -15,22 +15,40 @@ Board21.words({
       ru: { one: '{n} минута', few: '{n} минуты', many: '{n} минут', other: '{n} минуты' },
       uk: { one: '{n} хвилина', few: '{n} хвилини', many: '{n} хвилин', other: '{n} хвилини' } },
 
-    minus: { note: 'Screen reader name of the −1:00 button.',
-      en: 'Subtract one minute',
-      es: 'Restar un minuto',
-      ru: 'Убавить минуту',
-      uk: 'Відняти хвилину' },
-    plus: { note: 'Screen reader name of the +1:00 button.',
+    plus: { note: 'Screen reader name of the +1:00 button, one of the three big buttons.',
       en: 'Add one minute',
       es: 'Sumar un minuto',
       ru: 'Добавить минуту',
-      uk: 'Додати хвилину' }
+      uk: 'Додати хвилину' },
+
+    almost: { note: 'Under the time in its warning minutes, in amber. The time, not a task, is nearly up. Glossary: almost done.', max: 20,
+      en: 'Almost done',
+      es: 'Queda poco tiempo',
+      ru: 'Осталось немного',
+      uk: 'Залишилося трохи' },
+    paused: { note: 'Under the time when it stops partway. The state, never the button. Glossary: running; paused.', max: 16,
+      en: 'Paused',
+      es: 'En pausa',
+      ru: 'На паузе',
+      uk: 'На паузі' },
+    running: { note: 'Screen readers only, when the timer starts. Glossary: running; paused.',
+      en: 'Running',
+      es: 'En marcha',
+      ru: 'Идёт',
+      uk: 'Триває' },
+    timesUp: { note: 'Screen readers only, when the time is up. Glossary: time’s up.',
+      en: 'Time’s up!',
+      es: '¡Se acabó el tiempo!',
+      ru: 'Время вышло!',
+      uk: 'Час сплив!' }
   },
   board: {
     'title.done': { note: 'Title bar when the time is up.', en: 'Done!' },
     'title.warn': { note: 'Title bar in the warning minutes, when time is almost up.', en: 'Almost done' },
     'title.running': { note: 'Title bar while it counts down.', en: 'Running' },
     'title.paused': { note: 'Title bar when it stops partway.', en: 'Paused' },
+
+    'menu.minus': { note: 'Menu row. Takes one minute off the time. Shows only with more than a minute left. It was the −1:00 button.', en: 'Subtract one minute' },
 
     'sound.beep': { note: 'Menu rows from Beep to Alarm are the alarm sounds. Picking one plays it.', en: 'Beep' },
     'sound.chime': { en: 'Chime' },
@@ -41,9 +59,8 @@ Board21.words({
     'sound.off': { note: 'Menu row. No sound at the end.', en: 'No sound' },
     'sound.test': { note: 'Menu row. Plays the chosen sound once.', en: 'Play sound' },
 
-    warn: { note: 'Menu heading over the warning choices. In its last minutes the timer turns amber.', en: 'Warning' },
-    'warn.off': { note: 'Menu row under Warning. No warning.', en: 'Off' },
-    'warn.minutes': { note: 'Menu rows under Warning. Counts are 1, 2, and 5.', en: { one: '{n} minute', other: '{n} minutes' } }
+    warn: { note: 'Menu heading over the warning choices: Off, 1m, 2m, and 5m. Also the row’s name for screen readers. In its last minutes the timer turns amber and says Almost done.', en: 'Warning' },
+    'warn.off': { note: 'A choice under Warning, three letters at most. No warning.', en: 'Off' }
   },
   dynamic: ['sound.']
 });

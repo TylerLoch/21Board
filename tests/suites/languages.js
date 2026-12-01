@@ -91,11 +91,11 @@ module.exports = T => {
     ok(await eventually(async () => frameName(page, 'timer:1') === 'b21-board:timer:1;es') && await up(page, 'timer:1'), `(the Timer starts again as b21-board:timer:1;es: ${frameName(page, 'timer:1')})`);
     await page.waitForTimeout(400);
     const es = await inWin(page, 'timer:1', () => ({ language: Board21.language, context: Board21.context && Board21.context.language, name: window.name, html: document.documentElement.lang,
-      chips: Array.from(document.querySelectorAll('#chips button'), b => b.textContent).join(), go: document.getElementById('go').getAttribute('aria-label') }));
+      chips: Array.from(document.querySelectorAll('#chips button'), b => b.getAttribute('aria-label')).join(), go: document.getElementById('go').getAttribute('aria-label') }));
     const after = await B(() => ({ inst: window.__board21.state.insts.get('timer:1').language, data: window.__board21.state.data.get('timer:1'), fresh: !window.__board21.state.wins.get('timer:1').iframe.dataset.old,
       title: document.querySelector('.win[data-ikey="timer:1"] .win-label .name').textContent }));
     ok(closed && after.inst === 'es' && after.fresh && es.language === 'es' && es.context === 'es' && es.name === 'b21-board:timer:1;es' && es.html === 'es-US' &&
-      es.chips === MINS.map(n => ES.t('chip.min', { n })).join() && es.go === ES.t('b21.pause') && after.data.endsAt === ends && after.title === 'Timer',
+      es.chips === MINS.map(n => ES.t('chip.label', { n })).join() && es.go === ES.t('b21.pause') && after.data.endsAt === ends && after.title === 'Timer',
       `Español: the menu closes, the window starts again in Spanish (its name, Board21.language, and the context agree), still running, and its title bar stays “Timer” (${JSON.stringify({ es, after })})`);
 
     // 4. Its own language again: nothing starts again.
@@ -292,7 +292,7 @@ module.exports = T => {
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     // Every built-in widget with a words.js in its folder, as tests/words.js finds them.
     const cat = await B(() => window.__board21.catalog().filter(w => !w.external).map(w => ({ id: w.id, win: w.win, languages: w.languages })));
-    const conv = cat.filter(w => fs.existsSync(path.join(TESTS_DIR, '..', 'widgets', w.id, 'words.js')) && !OLD_WIDGETS.includes(w.id));   // TEMPORARY: task-timer-old, first-then-board-old (not the Old widgets)
+    const conv = cat.filter(w => fs.existsSync(path.join(TESTS_DIR, '..', 'widgets', w.id, 'words.js')) && !OLD_WIDGETS.includes(w.id));   // TEMPORARY: task-timer-old, first-then-board-old, timer-old (not the Old widgets)
     const ATTRS = [['data-t', null], ['data-t-aria-label', 'aria-label'], ['data-t-title', 'title'], ['data-t-placeholder', 'placeholder'], ['data-t-alt', 'alt'], ['data-t-aria-description', 'aria-description']];
     const rows = ik => B(ik => { const w = window.__board21.state.wins.get(ik), one = i => [i.label, ...(i.choices || []).map(c => c.label), ...(i.swatches || []).map(c => c.label)];
       return w ? w.menuItems.flatMap(i => i.separator ? ['—'] : one(i)) : null; }, ik);

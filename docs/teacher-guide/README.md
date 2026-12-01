@@ -16,7 +16,7 @@ It's published at https://claude.ai/artifact/2vXnMT4JJAkm5y6dnjC8YG.
 ## For IT
 
 - The screenshots come from this checkout of 21Board, served on this computer. Nothing reaches YouTube, Vimeo, or
-  Google. 21Sketch, 21Timer, and 21DocCam are fetched from their sites. Weather gets the tests' saved answers, so
+  Google. 21Sketch and 21DocCam are fetched from their sites. Weather gets the tests' saved answers, so
   nothing reaches Open-Meteo or the National Weather Service.
 - 21DocCam films `work/worksheet.png`. To change that picture, run `work/worksheet.py` (Python with Pillow), then make
   5 frames at 5 fps and gzip them:
