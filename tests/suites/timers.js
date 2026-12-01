@@ -1601,9 +1601,10 @@ module.exports = T => {
       ok(await choose(p, ik, 'restore') && (await saved(p, ik)).records.short === 48550 && /Bring back 0:42\.10/.test(await menuOf(p, ik)) && await choose(p, ik, 'restore') && (await saved(p, ik)).records.short === real,
         'with two records, Bring back is a swap: picking it again swaps them back');
       ok((await confOf(p, ik)).record === true && !('records' in (await confOf(p, ik))), 'records are content, never config');
-      // The record's mark on the track, as the screen shows it from the digits' ink down to the buttons: its size, how
-      // often its two colors take turns down each half, how often the halves differ, and the room over it. Then, in its
-      // own box, the share in the success color and the pixels in the text's.
+      // The record's mark on the track, as the screen shows it from the digits' ink down to the buttons. Each pixel is the
+      // mark's color (m), the background's (b), or another. Its rows three times as wide as the post are the flag: how
+      // tall the post runs down the mark's left edge, and the flag's four cells, read at their middles.
+      // Then, in the mark's own box, the share in the success color and the pixels in the text's.
       const markOf = async () => {
         const g = await p.evaluate(ik => {
           const f = window.__board21.state.wins.get(ik).iframe, fr = f.getBoundingClientRect(), cw = f.contentWindow, doc = f.contentDocument, k = fr.width / cw.innerWidth;
@@ -1616,9 +1617,12 @@ module.exports = T => {
             const cs = cw.getComputedStyle(i); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
             return i.parentNode.getBoundingClientRect().bottom + c.measureText(i.textContent).actualBoundingBoxDescent;
           }));
-          const r = track.querySelector('.pole').getBoundingClientRect();
-          return { C, trackH: track.getBoundingClientRect().height * k, pole: { x: fr.left + r.left * k, y: fr.top + r.top * k, w: r.width * k, h: r.height * k },
-            ink: fr.top + ink * k, under: fr.top + doc.getElementById('controls').getBoundingClientRect().top * k };
+          const pole = track.querySelector('.pole'), rs = [pole, ...pole.querySelectorAll('svg')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+          const L = Math.min(...rs.map(r => r.left)), T = Math.min(...rs.map(r => r.top)), R = Math.max(...rs.map(r => r.right)), B = Math.max(...rs.map(r => r.bottom));
+          const tr = track.getBoundingClientRect(), pr = pole.getBoundingClientRect(), ms = [...doc.querySelectorAll('.slot:not(.off) > i')].map(i => i.textContent).join('').split(/[:.]/).map(Number);
+          return { C, trackH: tr.height * k, left: fr.left + tr.left * k, run: fr.left + track.querySelector('.fill').getBoundingClientRect().right * k, post: fr.left + (pr.left + pr.width / 2) * k,
+            t: (ms[0] * 60 + ms[1]) * 1000 + ms[2] * 10, rail: fr.top + track.querySelector('.rail').getBoundingClientRect().top * k,
+            box: { x: fr.left + L * k, y: fr.top + T * k, w: (R - L) * k, h: (B - T) * k }, ink: fr.top + ink * k, under: fr.top + doc.getElementById('controls').getBoundingClientRect().top * k };
         }, ik);
         const shot = async (x, y, w, h) => p.evaluate(async b64 => {
           const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
@@ -1627,31 +1631,55 @@ module.exports = T => {
           return { w: cv.width, h: cv.height, d: Array.from(x.getImageData(0, 0, cv.width, cv.height).data) };
         }, (await p.screenshot({ clip: { x, y, width: Math.max(1, w), height: Math.max(1, h) } })).toString('base64'));
         const near = (P, i, rgb) => rgb.every((v, j) => Math.abs(P.d[i * 4 + j] - v) <= 24);
-        const X = Math.floor(g.pole.x + g.pole.w / 2 - 2 * g.trackH), Y = Math.ceil(g.ink), P = await shot(X, Y, Math.ceil(4 * g.trackH), Math.floor(g.under) - Y);
+        const X = Math.floor(g.box.x - g.trackH), Y = Math.ceil(g.ink), P = await shot(X, Y, Math.ceil(g.box.w + 2 * g.trackH), Math.floor(g.under) - Y);
         const at = (x, y) => near(P, y * P.w + x, g.C.mark) ? 'm' : near(P, y * P.w + x, g.C.bg) ? 'b' : '';
-        let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
-        for (let y = 0; y < P.h; y++) for (let x = 0; x < P.w; x++) if (at(x, y) === 'm') { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-        const down = f => { const x = Math.round(x0 + (x1 - x0) * f), s = []; for (let y = y0; y <= y1; y++) s.push(at(x, y)); return s; };
-        const turns = s => s.filter(Boolean).filter((v, i, a) => i && v !== a[i - 1]).length;
-        const L = down(0.25), R = down(0.75), both = L.map((v, i) => v && R[i] ? +(v !== R[i]) : null).filter(v => v != null);
-        const B = await shot(Math.round(g.pole.x), Math.round(g.pole.y), Math.round(g.pole.w), Math.round(g.pole.h));
+        const rows = [];
+        for (let y = 0; y < P.h; y++) { let a = -1, z = -1; for (let x = 0; x < P.w; x++) if (at(x, y) === 'm') { if (a < 0) a = x; z = x; } if (a >= 0) rows.push({ y, a, z, w: z - a + 1 }); }
+        // The post's width: the middle one of the mark's lowest quarter of rows.
+        const low = rows.slice(-Math.max(1, Math.floor(rows.length / 4))).map(r => r.w).sort((a, b) => a - b), thin = low[Math.floor(low.length / 2)];
+        const wide = rows.filter(r => r.w >= 3 * thin), x0 = Math.min(...rows.map(r => r.a));
+        let post = 0;
+        for (const r of rows) if (r.a === x0 && at(x0, r.y) === 'm') post++;
+        const fl = wide.length ? { t: wide[0].y, b: wide[wide.length - 1].y, l: Math.min(...wide.map(r => r.a)), r: Math.max(...wide.map(r => r.z)) } : null;
+        const cell = (fx, fy) => at(Math.round(fl.l + (fl.r - fl.l) * fx), Math.round(fl.t + (fl.b - fl.t) * fy));
+        const B = await shot(Math.round(g.box.x), Math.round(g.box.y), Math.round(g.box.w), Math.round(g.box.h));
         let good = 0, text = 0;
         for (let i = 0; i < B.w * B.h; i++) { good += near(B, i, g.C.good); text += near(B, i, g.C.text); }
-        return { w: x1 - x0 + 1, h: y1 - y0 + 1, track: g.trackH, turns: [turns(L), turns(R)], across: +(both.reduce((a, b) => a + b, 0) / both.length).toFixed(2),
-          gap: +(Y + y0 - g.ink).toFixed(1), good: +(good / (B.w * B.h)).toFixed(2), text };
+        return { track: Math.round(g.trackH), post, thin, flag: fl && [fl.r - fl.l + 1, fl.b - fl.t + 1], cells: fl ? [cell(0.3, 0.3), cell(0.7, 0.3), cell(0.3, 0.7), cell(0.7, 0.7)].join('') : '',
+          above: !!fl && Y + fl.b + 1 <= g.rail + 0.5, gap: rows.length ? +(Y + rows[0].y - g.ink).toFixed(1) : null,
+          place: +((g.run - g.left) - (g.post - g.left) * g.t / 8350).toFixed(1), good: +(good / (B.w * B.h)).toFixed(2), text };
       };
-      // While racing a record, the mark is a checkered finish line, not a pennant: narrower than it is tall, at least as
-      // tall as the track, squares of its color and the background's, and 6 px or more under the digits. A new record
-      // turns it green.
+      // While racing a record of 0:08.35, the mark is a checkered flag on a post at the record: the run has come its share
+      // of the way to the post. The post is narrow and at least as tall as the track. The flag, wider, stands above the
+      // track, its cells the mark's color and the background's in turn. All of it 6 px or more under the digits. A new
+      // record turns it green, and the line shows the star.
       for (const [w, h] of [[280, 200], [728, 396]]) {
         await size(p, ik, w, h);
         await set(p, ik, { banked: 0, ago: 5000, laps: [], records: { short: 8350, long: null }, earlier: { short: [], long: [] }, race: 'short' }, C({ record: true }));
         const m = await markOf();
-        ok(m.w < m.h && m.h >= m.track && m.turns.every(n => n >= 3) && m.across >= 0.75 && m.gap >= 6,
-          `${w} × ${h}, racing a record: the track's mark is a checkered finish line, narrower than tall, at least as tall as the track, and 6 px or more under the digits (${JSON.stringify(m)})`);
+        ok(m.post >= m.track && m.thin <= 6 && !!m.flag && m.flag[0] >= 3 * m.thin && m.cells === 'mbbm' && m.above && m.gap >= 6 && Math.abs(m.place) <= 4,
+          `${w} × ${h}, racing a record: the track's mark is a checkered flag on a narrow post at the record, the post at least as tall as the track, the flag above the track, and 6 px or more under the digits (${JSON.stringify(m)})`);
         await press(p, ik, 'stop'); await p.waitForTimeout(1200);
-        const b = await markOf(), title = (await look(p, ik)).title;
-        ok(title === 'New record' && b.good >= 0.25 && !b.text, `${w} × ${h}, a new record: the finish line takes the success color (${title}, ${JSON.stringify(b)})`);
+        const b = await markOf(), title = (await look(p, ik)).title, star = await F(p, ik, () => !!document.querySelector('#rec svg.star'));
+        ok(title === 'New record' && star && b.good >= 0.25 && !b.text, `${w} × ${h}, a new record: the flag and post take the success color, and the line shows the star (${title}, ${star}, ${JSON.stringify(b)})`);
+      }
+      // Room all around, racing a record and with the Lap line: under the buttons no more than half again the room over
+      // the top line, and the track's rail a quarter of the time's height or more under its ink.
+      const roomOf = () => F(p, ik, () => {
+        const c = document.createElement('canvas').getContext('2d'), digs = [...document.querySelectorAll('.slot.dig:not(.off)')], rec = document.getElementById('rec');
+        const ink = Math.max(...digs.map(s => { const i = s.firstElementChild, cs = getComputedStyle(i); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; return s.getBoundingClientRect().bottom + c.measureText(i.textContent).actualBoundingBoxDescent; }));
+        const tops = digs.map(s => s.getBoundingClientRect().top).concat(rec.classList.contains('none') ? [] : [rec.getBoundingClientRect().top]), rail = document.querySelector('#track:not(.none) .rail');
+        return { above: Math.round(Math.min(...tops)), below: Math.round(innerHeight - Math.max(...[...document.querySelectorAll('.btn.on')].map(b => b.getBoundingClientRect().bottom))),
+          cap: Math.round(digs[0].getBoundingClientRect().height), track: rail ? Math.round(rail.getBoundingClientRect().top - ink) : null };
+      });
+      for (const [w, h] of [[280, 200], [600, 380], [728, 396]]) {
+        await size(p, ik, w, h);
+        await set(p, ik, { banked: 0, ago: 5000, laps: [], records: { short: 8350, long: null }, earlier: { short: [], long: [] }, race: 'short' }, C({ record: true }));
+        const r = await roomOf();
+        await set(p, ik, { banked: 0, ago: 75000, laps: [20110, 41500], race: null }, C());
+        const n = await roomOf();
+        ok(r.below <= 1.5 * r.above && n.below <= 1.5 * n.above && r.track >= 0.25 * r.cap,
+          `${w} × ${h}: under the buttons no more than half again the room over the top line, racing a record and with the Lap line, and the track a quarter of the time's height under it (${JSON.stringify({ record: r, laps: n })})`);
       }
       await ctx.close();
     });
