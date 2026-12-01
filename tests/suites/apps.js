@@ -81,6 +81,8 @@ module.exports = T => {
   const HOME_SCREEN = () => { if (window.top !== window) return; delete Navigator.prototype.windowControlsOverlay; Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); };
   // A browser with no mini window.
   const NO_PIP = () => { try { delete window.documentPictureInPicture; } catch (e) { /* (none) */ } };
+  // The widget's menu as it last sent it, in window.__wmenu.
+  const MENU_SPY = () => { if (window.top !== window) return; addEventListener('message', e => { const m = e.data; if (m && m.b21 && m.type === 'menu' && Array.isArray(m.items)) window.__wmenu = m.items; }); };
   // The devices' sizes and safe areas [top, right, bottom, left].
   const DEV = {
     chromebook: { viewport: { width: 500, height: 400 }, ins: [0, 0, 0, 0] },
@@ -99,6 +101,7 @@ module.exports = T => {
     if (display) await ctx.addInitScript(DISPLAY);
     if (home) await ctx.addInitScript(HOME_SCREEN);
     if (!pip) await ctx.addInitScript(NO_PIP);
+    await ctx.addInitScript(MENU_SPY);
     return ctx;
   }
   const errors = [];
@@ -133,7 +136,18 @@ module.exports = T => {
   const openList = async p => { const b = await label(p); await p.click('#' + b); await p.waitForTimeout(250); };
   const listRows = p => p.evaluate(() => Array.from(document.querySelectorAll('#pop > *')).map(e => e.matches('hr, [role="separator"]') ? '—' : (e.disabled ? '(off) ' : '') + e.innerText.replace(/\s+/g, ' ').trim()));
   const pick = async (p, text) => { await p.locator('#pop [role="menuitem"]', { hasText: text }).first().click(); await p.waitForTimeout(150); };
-  const settings = async p => { await openList(p); await pick(p, aw('settings')); await eventually(() => isFlipped(p), 3000); await p.waitForTimeout(150); };
+  const settings = async p => { await openList(p); if (await popOpen(p)) await pick(p, aw('settings')); await eventually(() => isFlipped(p), 3000); await p.waitForTimeout(150); };
+  // Reset…, at the foot of Settings: its question.
+  const askReset = async p => { if (!await isFlipped(p)) await settings(p); const r = p.locator('#rows [data-id="app:reset"]'); if (await r.count()) await r.click(); await p.waitForTimeout(150); };
+  const backLabels = p => p.$$eval('#rows button.row', bs => bs.map(b => (b.querySelector('.lab') || b).innerText.trim()));
+  // The first menu the registry asks for: the widget's rows that app.first names and it shows now, in its order, greyed
+  // ones greyed; Mini window where app.pip asks and the browser has one; a line; and Settings.
+  const firstMenu = async (p, id) => {
+    const a = appOf(id).app, first = a.first || [], items = await p.evaluate(() => window.__wmenu || []);
+    const pip = !!a.pip && await p.evaluate(() => 'documentPictureInPicture' in window);
+    return items.filter(i => i && first.includes(i.id) && !i.separator && !i.heading && !i.choices && !i.swatches && !i.sub)
+      .map(i => (i.disabled ? '(off) ' : '') + i.label).concat(pip ? [aw('pip')] : [], ['—', aw('settings')]);
+  };
   const backRow = (p, text) => p.locator('#rows button', { hasText: text }).first();
   const doneFlip = async p => { await p.click('#done'); await eventually(async () => !await isFlipped(p), 3000); await p.waitForTimeout(150); };
   // The app's database, read straight from IndexedDB. (Opened as the app opens it, so a read never leaves a database
@@ -207,8 +221,8 @@ module.exports = T => {
     // 2. Each app entry is one the board reads.
     for (const w of APPS) {
       const a = w.app;
-      ok(['tab', 'strip'].includes(a.menu) && (a.name === undefined || typeof a.name === 'string') && ['settings', 'undo', 'switches'].every(k => a[k] === undefined || (Array.isArray(a[k]) && a[k].every(x => typeof x === 'string'))),
-        `${w.id}: its app has a menu of tab or strip, a name or none, and lists of ids (${JSON.stringify(a)})`);
+      ok(['tab', 'strip'].includes(a.menu) && (a.name === undefined || typeof a.name === 'string') && ['first', 'undo', 'switches'].every(k => a[k] === undefined || (Array.isArray(a[k]) && a[k].every(x => typeof x === 'string'))) && (a.pip === undefined || a.pip === true) && a.settings === undefined,
+        `${w.id}: its app has a menu of tab or strip, a name or none, lists of ids, pip or none, and no settings (${JSON.stringify(a)})`);
     }
     // 3. Each manifest.
     for (const w of APPS) {
@@ -389,9 +403,9 @@ module.exports = T => {
         await openList(p); got.list = await rect(p, '#pop');
         await p.keyboard.press('Escape'); await p.waitForTimeout(150);
         await settings(p); got.done = await rect(p, '#done'); got.rows = await rect(p, '#rows');
-        await doneFlip(p);
-        await openList(p); await pick(p, aw('reset')); got.ask = await rect(p, '#ask .card');
+        await askReset(p); got.ask = await rect(p, '#ask .card');
         await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+        await doneFlip(p);
         await wframe(p).evaluate(() => Board21.toast('Hello.')); await p.waitForTimeout(500); got.toast = await rect(p, '#toast');
         const out = Object.keys(got).filter(k => !inside(got[k]));
         ok(!out.length, `${id} with the ${m} on ${dev} (${vw} × ${vh}): the name ⌄, the list, Settings, Reset’s question, a message, and the widget sit inside the safe area (${out.map(k => k + ' ' + JSON.stringify(got[k])).join('; ') || 'all inside'})`);
@@ -453,42 +467,46 @@ module.exports = T => {
     const B = boardColors();
     const ctx = await appContext(browser, { bar: true });
     await stubWeather(ctx);
-    const appRows = [aw('pip'), aw('newWindow'), aw('reset')];
-    // 1. The list.
+    // 1. The first menu: each app's registry `first` rows that it's showing, Mini window where `pip` asks for it, a line,
+    // and Settings. No New window, and no Reset….
     {
-      let p = await openApp(ctx, 'weather');
-      await p.waitForTimeout(800);
+      let p;
+      for (const w of APPS) {
+        p = await openApp(ctx, w.id);
+        if (w.id === 'weather') await p.waitForTimeout(800);
+        await openList(p);
+        const got = await listRows(p), want = await firstMenu(p, w.id);
+        ok(JSON.stringify(got) === JSON.stringify(want), `${w.id}’s first menu: ${want.join(' | ')} (${got.join(' | ')})`);
+        await p.close();
+      }
+      // Hide the answer, tapped in the Calculator's first menu, turns on and shows its check.
+      p = await openApp(ctx, 'calculator');
       await openList(p);
-      const wxRows = await listRows(p);
-      ok(JSON.stringify(wxRows) === JSON.stringify([wordsOf('weather', 'en').ui('menu.date'), '—'].concat(appRows, ['—', aw('settings')])), 'Weather’s list: On a date…, a line, Mini window, New window, Reset…, a line, and Settings: ' + wxRows.join(' | '));
-      await p.close();
-      p = await openApp(ctx, 'name-picker');
+      if (await p.locator('#pop [data-id="hide"]').count()) await p.locator('#pop [role^="menuitem"]', { hasText: wordsOf('calculator', 'en').ui('hide') }).click(); else await p.keyboard.press('Escape');
+      await p.waitForTimeout(500);
       await openList(p);
-      const np = wordsOf('name-picker', 'en'), npRows = await listRows(p);
-      ok(JSON.stringify(npRows) === JSON.stringify([np.ui('editNames'), '(off) ' + np.ui('startOver'), '—'].concat(appRows, ['—', aw('settings')])), 'the Name Picker’s list: Edit names, Start over greyed, a line, then the app’s rows: ' + npRows.join(' | '));
+      const hide = await p.evaluate(() => { const b = document.querySelector('#pop [data-id="hide"]'); return b && { role: b.getAttribute('role'), on: b.getAttribute('aria-checked'), check: !!b.querySelector('.tick svg') }; });
+      const hid = (await records(p))['conf:calculator:1'] || {};
+      ok(hid.hide === true && hide && hide.role === 'menuitemcheckbox' && hide.on === 'true' && hide.check, `Hide the answer, tapped in the Calculator’s first menu, turns on and shows its check (${JSON.stringify(hide)}, ${JSON.stringify(hid)})`);
       await p.close();
+      // Nothing up front (an app with no first rows, in a browser with no mini window): one tap on the name ⌄ turns the
+      // window over to Settings, and Escape turns it back.
+      const bare = APPS.find(w => !(w.app.first || []).length) || appOf('timer');
+      for (const dev of ['chromebook', 'ipad']) {
+        const nctx = await appContext(browser, dev === 'ipad' ? { dev, home: true, pip: false } : { dev, bar: true, pip: false });
+        const q = await openApp(nctx, bare.id, '', { ins: DEV[dev].ins });
+        const b = '#' + await label(q);
+        const said = await q.evaluate(b => { const e = document.querySelector(b); return { pop: e.getAttribute('aria-haspopup'), name: e.getAttribute('aria-label') || e.innerText.trim() }; }, b);
+        if (dev === 'ipad') await q.tap(b); else await q.click(b);
+        const over = await eventually(() => isFlipped(q), 3000), list = await popOpen(q);
+        await q.keyboard.press('Escape');
+        const back = await eventually(async () => !await isFlipped(q), 3000);
+        ok(over && !list && back && !said.pop && said.name.includes(aw('settings')), `${bare.id} with no mini window on ${dev}: one tap on its name ⌄ turns the window over to Settings, and Escape turns it back (${JSON.stringify({ over, list, back, said })})`);
+        await nctx.close();
+      }
       p = await openApp(ctx, 'timer');
-      await openList(p);
-      const tm = wordsOf('timer', 'en'), rows = await listRows(p);
-      const settingsWords = Object.keys(tm.table.board).filter(k => /^(sound\.|warn)/.test(k)).map(k => tm.ui(k, { n: 1 })).concat(tm.ui('warn.minutes', { n: 2 }));
-      const at = appRows.map(x => rows.indexOf(x)), first = at[0];
-      ok(!rows.some(r => settingsWords.includes(r.replace(/^\(off\) /, ''))) && at.every((x, i) => x >= 0 && (!i || x > at[i - 1])) && rows[rows.length - 1] === aw('settings') && rows[rows.length - 2] === '—' && (first === 0 || rows[first - 1] === '—'),
-        '21Timer’s list: none of its sounds, Play sound, or Warning, then Mini window, New window, and Reset…, and Settings last: ' + rows.join(' | '));
-      // 2. Install, while Chrome offers it.
-      await p.keyboard.press('Escape');
-      const offer = () => p.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => { window.__prompted = (window.__prompted || 0) + 1; return Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: 'dismissed' }); dispatchEvent(e); });
-      await offer();
-      await openList(p);
-      const withInstall = await listRows(p);
-      await pick(p, aw('install'));
-      const prompted = await p.evaluate(() => window.__prompted || 0);
-      await offer();
-      await p.evaluate(() => dispatchEvent(new Event('appinstalled')));
-      await openList(p);
-      const after = await listRows(p);
-      await p.keyboard.press('Escape');
-      ok(withInstall.includes(aw('install')) && prompted === 1 && !after.includes(aw('install')), `Install shows while Chrome offers it, shows Chrome’s prompt, and goes once the app is installed (${prompted}; ${after.join(' | ')})`);
-      // 3. Settings turns the window over; the title bar stays.
+      const tm = wordsOf('timer', 'en');
+      // 2. Settings turns the window over; the title bar stays.
       await settings(p);
       const items = await p.evaluate(() => Array.from(document.querySelectorAll('#rows .chips[role="radiogroup"], #rows button.row')).map(e => e.matches('.chips')
         ? { radio: e.getAttribute('aria-label') || '', chips: Array.from(e.querySelectorAll('[role="radio"]')).map(c => c.innerText.trim()), on: Array.from(e.querySelectorAll('[aria-checked="true"]')).map(c => c.innerText.trim()) }
@@ -496,10 +514,21 @@ module.exports = T => {
       const sounds = ['beep', 'chime', 'bell', 'marimba', 'gentle', 'alarm', 'off'].map(k => tm.ui('sound.' + k));
       const iS = items.findIndex(x => x.radio !== undefined && JSON.stringify(x.chips) === JSON.stringify(sounds) && x.on.length === 1);
       const iP = items.findIndex(x => x.row === tm.ui('sound.test')), iW = items.findIndex(x => x.radio === tm.ui('warn') && x.on.length === 1);
-      const tail = items.slice(-2).map(x => x.row);
-      ok(iS >= 0 && iP > iS && iW > iP && JSON.stringify(tail) === JSON.stringify([aw('language'), aw('theme')]), '21Timer’s Settings: its sounds as one row of choices, Play sound, Warning as one row of choices, then Language and Theme: ' + JSON.stringify(items));
+      const iL = items.findIndex(x => x.row === aw('language'));
+      ok(iS >= 0 && iP > iS && iW > iP && iL > iW && (items[iL + 1] || {}).row === aw('theme'), '21Timer’s Settings: its sounds as one row of choices, Play sound, Warning as one row of choices, then Language and Theme: ' + JSON.stringify(items));
       const done = await rect(p, '#done');
       ok(await isFlipped(p) && await shown(p) === 'bar' && done && near(done.h, 44) && done.w >= 76, `Settings turns the window over, our title bar stays, and Done is 44 px tall (${JSON.stringify(done)})`);
+      // 3. Install, on Settings while Chrome offers it.
+      const offer = () => p.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => { window.__prompted = (window.__prompted || 0) + 1; return Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: 'dismissed' }); dispatchEvent(e); });
+      await offer(); await p.waitForTimeout(150);
+      const withInstall = await backLabels(p);
+      if (await backRow(p, aw('install')).count()) await backRow(p, aw('install')).click();
+      await p.waitForTimeout(150);
+      const prompted = await p.evaluate(() => window.__prompted || 0);
+      await offer();
+      await p.evaluate(() => dispatchEvent(new Event('appinstalled'))); await p.waitForTimeout(150);
+      const after = await backLabels(p);
+      ok(withInstall.includes(aw('install')) && prompted === 1 && !after.includes(aw('install')) && await isFlipped(p), `Install shows on Settings while Chrome offers it, shows Chrome’s prompt, and goes once the app is installed (${prompted}; ${after.join(' | ')})`);
       // 4. A choice saves; Play sound acts here.
       await p.locator('#rows [role="radio"]', { hasText: tm.ui('sound.chime') }).click(); await p.waitForTimeout(600);
       const conf = (await records(p))['conf:timer:1'] || {};
@@ -568,9 +597,7 @@ module.exports = T => {
       const at49 = await isFlipped(cp);
       await cp.clock.runFor(1500); await cp.waitForTimeout(800);
       ok(at49 && !await isFlipped(cp), 'a tap at 20 s holds it until 50 s');
-      await settings(cp);
-      await cp.click('#barbtn'); await cp.waitForTimeout(150);
-      await pick(cp, aw('reset'));
+      await askReset(cp);
       await cp.clock.runFor(45000); await cp.waitForTimeout(500);
       ok(await isFlipped(cp) && await cp.evaluate(() => !document.getElementById('ask').hidden), 'never while Reset’s question shows');
       await cctx.close();
@@ -660,15 +687,16 @@ module.exports = T => {
       ok(mid.back === 'true' && !mid.frontInert && mid.att, `and one that comes while Settings is still turning over (${JSON.stringify(mid)})`);
       await p.close();
     }
-    // 13. Menu icons are cleaned as the board cleans them.
+    // 13. Menu icons are cleaned as the board cleans them. (A stand-in for an app with two first rows, with their ids.)
     {
+      const host = APPS.find(w => (w.app.first || []).length >= 2) || appOf('name-picker'), [f1, f2] = host.app.first || ['a', 'b'];
       const mctx = await appContext(browser, { bar: true });
-      await mctx.route(/\/widgets\/timer\/index\.html/, r => r.fulfill({ contentType: 'text/html', body: `<!DOCTYPE html><html><head><script src="../../sdk/board21.js"></script></head><body>Stand-in<script>
+      await mctx.route(new RegExp('/widgets/' + host.id + '/index\\.html'), r => r.fulfill({ contentType: 'text/html', body: `<!DOCTYPE html><html><head><script src="../../sdk/board21.js"></script></head><body>Stand-in<script>
         Board21.ready().then(() => Board21.menu.set([
-          { id: 'a', label: 'Frame', icon: '<svg viewBox="0 0 24 24"><foreignObject width="24" height="24"><iframe src="about:blank" onload="parent.parent.__pwned = 1"></iframe></foreignObject><path d="M2 2h20"/></svg>' },
-          { id: 'b', label: 'Load', icon: '<svg viewBox="0 0 24 24" onload="parent.parent.__pwned = 2"><path d="M2 2h20"/></svg>' }
+          { id: '${f1}', label: 'Frame', icon: '<svg viewBox="0 0 24 24"><foreignObject width="24" height="24"><iframe src="about:blank" onload="parent.parent.__pwned = 1"></iframe></foreignObject><path d="M2 2h20"/></svg>' },
+          { id: '${f2}', label: 'Load', icon: '<svg viewBox="0 0 24 24" onload="parent.parent.__pwned = 2"><path d="M2 2h20"/></svg>' }
         ]));</script></body></html>` }));
-      const p = await openApp(mctx, 'timer');
+      const p = await openApp(mctx, host.id);
       await p.waitForTimeout(400);
       await openList(p);
       await p.waitForTimeout(300);
@@ -678,11 +706,11 @@ module.exports = T => {
       await p.keyboard.press('Escape'); await p.waitForTimeout(150);
       const set = rows => wframe(p).evaluate(rows => Board21.menu.set(rows), rows).then(() => p.waitForTimeout(250));
       const kb = () => p.evaluate(() => { const a = document.activeElement; return a && a.closest('#pop') ? a.innerText.trim() : null; });
-      await set([{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }]);
+      await set([{ id: f1, label: 'One' }, { id: f2, label: 'Two' }]);
       await openList(p);
       const k = [await kb()];
-      await set([{ id: 'two', label: 'Two' }]); k.push(await kb());
-      await set([{ id: 'two', label: 'Two', disabled: true }]); k.push(await kb());
+      await set([{ id: f2, label: 'Two' }]); k.push(await kb());
+      await set([{ id: f1, label: 'One' }, { id: f2, label: 'Two', disabled: true }]); k.push(await kb());
       await p.keyboard.press('ArrowDown'); k.push(await kb());
       ok(k[0] === 'One' && k[1] === 'Two' && k[2] && k[2] !== 'Two' && k[3] && k[3] !== k[2], `the keyboard stays in the open list when its row leaves it or turns grey, and ↓ still moves (${JSON.stringify(k)})`);
       await mctx.close();
@@ -692,7 +720,7 @@ module.exports = T => {
   }],
 
   // ======================================================================================================================
-  ['Apps: each window’s own work, Reset… and Undo, Mini window, and New window', async (browser) => {
+  ['Apps: each window’s own work, Reset… and Undo, and Mini window', async (browser) => {
     errors.length = 0;
     // 1. Its own database, never the board's.
     {
@@ -739,7 +767,7 @@ module.exports = T => {
       await doneFlip(p);
       await startTimer(p); await p.waitForTimeout(800);
       const before = await records(p);
-      await openList(p); await pick(p, aw('reset'));
+      await askReset(p);
       const ask = await p.evaluate(() => { const a = document.getElementById('ask'); return { shown: !a.hidden, role: a.getAttribute('role'), q: document.getElementById(a.getAttribute('aria-labelledby')).innerText.trim(), line: document.getElementById(a.getAttribute('aria-describedby')).innerText.trim(), yes: a.querySelector('.yes').innerText.trim(), no: a.querySelector('.no').innerText.trim(), kb: document.activeElement === a.querySelector('.no') }; });
       ok(ask.shown && ask.role === 'alertdialog' && ask.q === aw('reset.ask', nameOf('timer')) && ask.line === aw('reset.what') && ask.yes === aw('reset.yes') && ask.no === aw('cancel') && ask.kb, 'Reset… asks first, with the keyboard on Cancel: ' + JSON.stringify(ask));
       await p.click('#ask .no'); await p.waitForTimeout(300);
@@ -747,7 +775,7 @@ module.exports = T => {
       ok(JSON.stringify(kept['conf:timer:1']) === JSON.stringify(before['conf:timer:1']) && !!kept['data:timer:1'], 'Cancel changes nothing');
       // The old widget saves as it closes: that save never lands over the reset.
       await wframe(p).evaluate(() => Board21.on('beforeclose', () => { Board21.save({ late: true }); Board21.saveConfig({ late: true }); }));
-      await openList(p); await pick(p, aw('reset'));
+      await askReset(p);
       await p.click('#ask .yes');
       await connected(p); await p.waitForTimeout(1200);
       const reset = await records(p), msg = await p.evaluate(() => { const t = document.getElementById('toast'); return [t.classList.contains('on'), t.querySelector('span').innerText.trim(), t.querySelector('button').innerText.trim(), t.getAttribute('role')]; });
@@ -759,14 +787,14 @@ module.exports = T => {
       await connected(p); await p.waitForTimeout(800);
       const undone = await records(p), back = await ctxOf(p);
       ok((undone['conf:timer:1'] || {}).sound === 'chime' && (back.config || {}).sound === 'chime' && JSON.stringify(undone['data:timer:1']) === JSON.stringify(before['data:timer:1']), 'Undo puts both back, and the widget starts again with them');
-      await openList(p); await pick(p, aw('reset')); await p.click('#ask .yes'); await connected(p); await p.waitForTimeout(600);
+      await askReset(p); await p.click('#ask .yes'); await connected(p); await p.waitForTimeout(600);
       const toastUp = await p.evaluate(() => document.getElementById('toast').classList.contains('on'));
-      await openList(p); await pick(p, aw('reset'));
+      await askReset(p);
       ok(toastUp && await p.evaluate(() => !document.getElementById('toast').classList.contains('on') && !document.getElementById('ask').hidden), 'Reset… opened while a message with Undo shows closes the message first');
       await p.keyboard.press('Escape');
       await ctx.close();
     }
-    // 4. The Calculator's Clear history, on Settings: Cleared., with Undo.
+    // 4. The Calculator's Clear history, in its first menu: Cleared., with Undo.
     {
       const ctx = await appContext(browser, { bar: true });
       const p = await openApp(ctx, 'calculator');
@@ -774,12 +802,11 @@ module.exports = T => {
       for (const k of ['Digit2', 'Shift+Equal', 'Digit3', 'Enter']) { await p.keyboard.press(k); await p.waitForTimeout(80); }
       await p.waitForTimeout(800);
       const had = ((await records(p))['data:calculator:1'] || {}).history || [];
-      await settings(p);
-      await backRow(p, wordsOf('calculator', 'en').ui('menu.clearHistory')).click();
+      await openList(p); await pick(p, wordsOf('calculator', 'en').ui('menu.clearHistory'));
       await p.waitForTimeout(1200);
       const msg = await p.evaluate(() => { const t = document.getElementById('toast'); return [t.classList.contains('on'), t.querySelector('span').innerText.trim(), t.querySelector('button').innerText.trim()]; });
       const cleared = ((await records(p))['data:calculator:1'] || {}).history || [];
-      ok(had.length > 0 && !cleared.length && msg[0] && msg[1] === aw('cleared') && msg[2] === aw('undo') && await isFlipped(p), `the Calculator’s Clear history, on Settings, says Cleared. with Undo, and Settings stays (${had.length} → ${cleared.length}; ${msg.join(' / ')})`);
+      ok(had.length > 0 && !cleared.length && msg[0] && msg[1] === aw('cleared') && msg[2] === aw('undo'), `the Calculator’s Clear history, in its first menu, says Cleared. with Undo (${had.length} → ${cleared.length}; ${msg.join(' / ')})`);
       await p.click('#toast button');
       await connected(p); await p.waitForTimeout(800);
       ok((((await ctxOf(p)).data || {}).history || []).length === had.length, 'Undo brings the history back');
@@ -812,7 +839,7 @@ module.exports = T => {
       // Reset while writes fail: the old work goes once they work again, so a reload never brings it back.
       const old = (await records(q))['data:timer:1'];
       await q.evaluate(() => { window.__failTx = true; });
-      await openList(q); await pick(q, aw('reset')); await q.click('#ask .yes');
+      await askReset(q); await q.click('#ask .yes');
       await connected(q); await q.waitForTimeout(600);
       await q.evaluate(() => { window.__failTx = false; });
       const gone = await eventually(async () => !(await records(q))['data:timer:1'], 8000);
@@ -864,24 +891,6 @@ module.exports = T => {
       ok(!(await listRows(n)).includes(aw('pip')), 'with no mini window in the browser, no Mini window row');
       await nctx.close();
     }
-    // 7. New window.
-    {
-      const ctx = await appContext(browser);
-      const p = await openApp(ctx, 'timer', '?menu=strip');
-      await openList(p);
-      const next = ctx.waitForEvent('page', { timeout: 6000 }).catch(() => null);
-      await pick(p, aw('newWindow'));
-      const q = await next;
-      if (q) { watch(q); await q.waitForLoadState(); await connected(q); }
-      const c = q ? await ctxOf(q) : null;
-      ok(!!q && q.url() === appUrl('timer', '?menu=strip') && c && c.instance === 2002, `New window opens the same address, ?menu= kept, as window 2 (${q && q.url()}, ${c && c.instance})`);
-      await ctx.close();
-      const hctx = await appContext(browser, { dev: 'ipad', home: true });
-      const h = await openApp(hctx, 'timer');
-      await openList(h);
-      ok(!(await listRows(h)).includes(aw('newWindow')), 'an iPad Home Screen app has no New window');
-      await hctx.close();
-    }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
 
@@ -928,11 +937,13 @@ module.exports = T => {
       await updateCheck(p);
       const offered = await eventually(() => p.evaluate(() => document.getElementById('toast').classList.contains('on') && document.querySelector('#toast span').innerText.trim()), 20000);
       const said = await p.evaluate(() => document.querySelector('#toast span').innerText.trim());
-      await openList(p);
-      const rows = await listRows(p);
-      ok(offered && said === aw('update.ready', nameOf('timer')) && rows[0] === aw('update'), `a new version waiting: “${said}”, and Update first in the list (${rows.join(' | ')})`);
+      await p.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => Promise.resolve(); dispatchEvent(e); });
+      await settings(p);
+      const rows = await backLabels(p), want = [aw('language'), aw('theme'), aw('install'), aw('update'), aw('reset')];
+      const noNew = !APPW().board.newWindow && !await p.$('[data-id="app:new"]');
+      ok(offered && said === aw('update.ready', nameOf('timer')) && JSON.stringify(rows.slice(-5)) === JSON.stringify(want) && noNew, `a new version waiting: “${said}”, and Settings ends with Language, Theme, Install, Update, and Reset…, and no New window anywhere (${rows.join(' | ')})`);
       const nav = p.waitForEvent('framenavigated', { timeout: 15000 }).catch(() => null);
-      await pick(p, aw('update'));
+      if (await backRow(p, aw('update')).count()) await backRow(p, aw('update')).click();
       await nav; await p.waitForLoadState(); await connected(p); await p.waitForTimeout(500);
       ok(await rel(p) === 'v2 v2', 'Update starts the app again: its page and its widget are both the new version (' + await rel(p) + ')');
       await ctx.close();

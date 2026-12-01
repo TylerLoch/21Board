@@ -19,9 +19,10 @@
  *     the name shows: the widget's status (setTitle) is the button's description, for screen readers.
  *   - Notches, islands, cameras, and rounded corners: every control and the widget sit inside env(safe-area-inset-*).
  *     The widget's own background runs to every edge (sampleEdges), and theme-color follows it.
- *   - The list: the widget's actions, then Update, Mini window, New window, Install, Reset…, and Settings. Settings
- *     turns the window over to the widget's settings, Language, and Theme. Done turns it back. No corner button, no
- *     long-press, no right-click. F10 or the menu key puts the keyboard on the name ⌄.
+ *   - The list: the widget's rows that the registry's app.first names (the menus Sheet's App menu column), Mini window
+ *     where app.pip asks for it, and Settings. Settings turns the window over to every other row, Language, Theme,
+ *     Install, Update, and last Reset…. Done turns it back. With nothing up front, the name ⌄ turns it over at once.
+ *     No corner button, no long-press, no right-click. F10 or the menu key puts the keyboard on the name ⌄.
  *   - Its own work: IndexedDB 21Board-apps, apart from the board's (docs/DATA-FORMAT.md, "21Board apps"). Each window
  *     holds a Web Lock for its number, so a second window takes the next free number and its own work.
  *   - The board's one service worker, for the offline copy and updates.
@@ -31,7 +32,7 @@
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
   const APP_VERSION = '2026.12.01-8';
-  const APP_BUILD = 'd7318b7c';
+  const APP_BUILD = 'd51099cd';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -46,9 +47,10 @@
   // Where the name ⌄ goes with no title bar: ?menu=tab or ?menu=strip for this address, else the registry's. Never saved.
   var ASKED = new URLSearchParams(location.search).get('menu');
   var CHOICE = ASKED === 'tab' || ASKED === 'strip' ? ASKED : APP.menu === 'strip' ? 'strip' : 'tab';
-  // Plain rows that belong with the settings (Weather's Location…), rows that erase work at once (the Calculator's Clear
-  // history: Undo follows them), and id starts whose checked rows are always switches (Weather's Show).
-  var AS_SETTING = list(APP.settings), UNDO = list(APP.undo), SWITCHES = list(APP.switches);
+  // The widget's rows for the first menu (the menus Sheet's App menu column; every other row goes on Settings), rows that
+  // erase work at once (the Calculator's Clear history: Undo follows them), id starts whose checked rows are always
+  // switches (Weather's Show), and whether Mini window helps (21Timer).
+  var FIRST = list(APP.first), UNDO = list(APP.undo), SWITCHES = list(APP.switches), PIP = APP.pip === true;
   var PROTOCOL = 1;
   var STRIP_H = 44;   // the strip's height, and every touch target's
   var LANGS = Array.isArray(W.languages) && W.languages.length ? W.languages : ['en'];
@@ -76,7 +78,6 @@
     chevLeft: '<path d="M15 5l-7 7 7 7"/>',
     check: '<path d="M20 6L9 17l-5-5"/>',
     reset: '<path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>',
     install: '<path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/>',
     update: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
     pip: '<rect x="2.5" y="4" width="19" height="16" rx="2.5"/><rect x="12" y="11.5" width="7" height="5.5" rx="1.2" fill="currentColor" stroke="none"/>'
@@ -386,6 +387,7 @@
     '#rows.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }',
     '@media (max-height: 460px) { #back header { min-height: 50px; padding-top: 6px; padding-bottom: 4px; } #back .row { min-height: 46px; padding-top: 6px; padding-bottom: 6px; } .chips { padding: 9px 10px; gap: 7px; } .sec { margin-bottom: 10px; } .rowlab { padding-top: 9px; } }',
     '.sec { break-inside: avoid; margin: 0 0 14px; container-type: inline-size; }',
+    '.sec.end { margin-top: 28px; }',   // (Reset…, on its own)
     // A long run of switches (Weather's Show) takes two columns where they fit.
     '@container (min-width: 500px) { .box.many { display: grid; grid-template-columns: 1fr 1fr; } .box.many > :nth-child(2) { box-shadow: none; } .box.many > :nth-child(odd) { border-right: 1px solid var(--sep); } }',
     '.sec h2 { margin: 6px 4px 6px; font-size: 13px; font-weight: 600; color: var(--head); letter-spacing: .01em; }',
@@ -473,9 +475,14 @@
       '<div id="ring"></div><div id="toast" role="status"><span></span><button type="button" hidden></button></div>';
     ['probe', 'bar', 'barbtn', 'tab', 'tabbtn', 'stage', 'front', 'back', 'rows', 'done', 'backbtn', 'pop', 'ask', 'ring', 'toast', 'backname', 'away', 'awaytext', 'awayback'].forEach(function (k) { el[k] = document.getElementById(k); });
     [el.barbtn, el.tabbtn].forEach(function (b) {
-      b.addEventListener('click', function () { togglePop(b); });
+      // Its list. With nothing up front, Settings at once, and a second tap turns it back, as Done does.
+      b.addEventListener('click', function (e) {
+        if (!direct()) { togglePop(b); return; }
+        if (S.popOpen) closePop();
+        flip(!S.flipped, e.detail === 0 ? 'key' : 'tap');
+      });
       // A menu button: the arrow keys open its list too.
-      b.addEventListener('keydown', function (e) { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !S.popOpen) { e.preventDefault(); openPop(b); } });
+      b.addEventListener('keydown', function (e) { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !S.popOpen && !direct()) { e.preventDefault(); openPop(b); } });
     });
     // Done: from the keyboard (a click with no detail), the keyboard goes to the name ⌄; a tap gives it to the widget.
     el.done.addEventListener('click', function (e) { flip(false, e.detail === 0 ? 'key' : 'tap'); });
@@ -518,7 +525,6 @@
     el.backname.textContent = S.page === 'language' ? ui('language') : S.page === 'theme' ? ui('theme') : ui('settings');
     el.backbtn.querySelector('span').textContent = ui('back');
     el.done.textContent = ui('done');
-    [el.barbtn, el.tabbtn].forEach(function (b) { b.title = ui('menu'); });
     el.ask.querySelector('.no').textContent = ui('cancel');
     el.ask.querySelector('.yes').textContent = ui('reset.yes');
     document.getElementById('askq').textContent = ui('reset.ask');
@@ -735,6 +741,18 @@
       b.querySelector('.name').textContent = NAME;
       if (S.status) b.setAttribute('aria-description', S.status); else b.removeAttribute('aria-description');
     });
+    labelSay();
+  }
+  // What the name ⌄ does, for its tooltip and screen readers: the window menu, or with nothing up front "21Timer
+  // Settings", no list, and expanded while Settings shows.
+  function labelSay() {
+    if (!el.barbtn) return;
+    var d = direct();
+    [el.barbtn, el.tabbtn].forEach(function (b) {
+      b.title = d ? ui('settings') : ui('menu');
+      if (d) { b.setAttribute('aria-label', NAME + ' ' + ui('settings')); b.removeAttribute('aria-haspopup'); b.setAttribute('aria-expanded', String(S.flipped)); }
+      else { b.removeAttribute('aria-label'); b.setAttribute('aria-haspopup', 'menu'); if (!S.popOpen) b.setAttribute('aria-expanded', 'false'); }
+    });
   }
 
   // ------------------------------------------------------------------ the SDK's messages
@@ -764,8 +782,9 @@
       case 'window': windowOp(String(m.op), Array.isArray(m.args) ? m.args : []); break;
       case 'menu':
         S.menu = cleanMenu(m.items);
+        labelSay();
         if (S.flipped || S.busy) renderBack();
-        if (S.popOpen) renderPop();
+        if (S.popOpen) { if (direct()) closePop(true); else renderPop(); }
         break;
       case 'toast': toast(String(m.text || '').slice(0, 200)); break;
       // 'paste' and 'drop': there's no board here to open a picture or a video in.
@@ -878,22 +897,22 @@
     b.focus();
   }
 
-  // ------------------------------------------------------------------ the widget's actions and settings
+  // ------------------------------------------------------------------ the widget's rows: the first menu and Settings
   // The menu, read as the back shows it. A section runs from a heading or a line to the next. In each:
   //   choices, swatches    a setting: number or color circles
   //   checked rows         a setting. Two or more in a row whose ids share a start (sound:beep, sound:chime), with
   //                        exactly one checked, are one row of choices. Any other checked row is a switch, and so is
   //                        any whose id starts with one of the registry's switches (Weather's Show).
   //   a submenu            a setting: its rows as choices under its label
-  //   a plain row          an action: in the list. Greyed, with no icon and more than 24 letters, it's a note (a
-  //                        credit): small text on the back. In a section of notes, it's a link with them.
-  //   app.settings         plain rows the registry names: shown with the settings (Weather's Location…).
+  //   a plain row          an action. Greyed, with no icon and more than 24 letters, it's a note (a credit): small
+  //                        text on the back. In a section of notes, it's a link with them.
   // The protocol has no word for "one of these": the rule guesses it from the ids. A start once seen with more or fewer
-  // than one checked stays switches.
+  // than one checked stays switches (peek: only look, so the name ⌄ can ask without deciding that). An action, link,
+  // note, or switch that app.first names goes in the first menu; every other row goes on the back.
   var prefixOf = function (id) { var m = /^(.+)[:-][^:-]+$/.exec(id || ''); return m ? m[1] : ''; };
   var isSwitch = function (id) { return SWITCHES.some(function (s) { return String(id || '').indexOf(s) === 0; }); };
   var notRadio = {};
-  function sections() {
+  function sections(peek) {
     var out = [], cur = null;
     var start = function (lab) { cur = { heading: lab || '', items: [] }; out.push(cur); };
     start('');
@@ -911,7 +930,7 @@
         if (i.sub) { rows.push({ kind: 'sub', item: i }); k++; continue; }
         if (i.checked === undefined) {
           var note = i.disabled && !i.icon && Array.from(i.label).length > 24;
-          rows.push({ kind: note ? 'info' : 'action', item: i, setting: AS_SETTING.indexOf(i.id) >= 0 }); k++; continue;
+          rows.push({ kind: note ? 'info' : 'action', item: i }); k++; continue;
         }
         if (isSwitch(i.id)) { rows.push({ kind: 'toggle', item: i }); k++; continue; }
         var p = prefixOf(i.id), run = [i];
@@ -921,7 +940,7 @@
           run.push(nx);
         }
         var on = run.filter(function (x) { return x.checked; }).length;
-        if (run.length >= 2 && on !== 1) notRadio[p] = true;
+        if (run.length >= 2 && on !== 1 && !peek) notRadio[p] = true;
         if (run.length >= 2 && on === 1 && !notRadio[p]) { rows.push({ kind: 'radio', items: run, label: sec.heading }); k += run.length; continue; }
         rows.push({ kind: 'toggle', item: i }); k++;
       }
@@ -930,18 +949,19 @@
     });
     return out.filter(function (s) { return s.rows.length; });
   }
-  var quick = function (r) { return r.kind === 'action' && !r.setting; };
-  // The app's own rows: Update, Mini window, New window, and Install. Reset… comes last.
-  var appRow = function (id, label2, icon) { return { kind: 'action', item: { id: id, label: label2, icon: svg(icon) }, app: true }; };
-  function appRows() {
-    var a = [];
-    if (S.update) a.push(appRow('app:update', ui('update'), 'update'));
-    if (Pip.ok()) a.push(appRow('app:pip', ui('pip'), 'pip'));
-    // (A Home Screen app on an iPad or iPhone can't open a second window of itself.)
-    if (navigator.standalone !== true) a.push(appRow('app:new', ui('newWindow'), 'plus'));
-    if (S.installEvent && !installed()) a.push(appRow('app:install', ui('install'), 'install'));
-    a.push(Object.assign(appRow('app:reset', ui('reset'), 'reset'), { danger: true }));
-    return a;
+  var upFront = function (r) { return !!r.item && /^(action|link|info|toggle)$/.test(r.kind) && FIRST.indexOf(r.item.id) >= 0; };
+  // The first menu's own rows, in the widget's order. A row the widget isn't showing now isn't there.
+  function firstRows(peek) { var a = []; sections(peek).forEach(function (sec) { sec.rows.forEach(function (r) { if (upFront(r)) a.push(r); }); }); return a; }
+  var pipRow = function () { return PIP && Pip.ok(); };
+  // Nothing up front (21Timer on an iPad, with no mini window): the name ⌄ turns the window over to Settings at once, so
+  // there's never a list of one row.
+  var direct = function () { return !pipRow() && !firstRows(true).length; };
+  // The app's own rows at the foot of Settings: Install while Chrome offers it, and Update while a new version waits.
+  // Then, last and on its own after a gap, Reset… in red.
+  var appRow = function (id, label2, icon, cls) { return '<button class="row act' + (cls || '') + '" type="button" data-id="' + id + '"><span class="ic">' + svg(icon) + '</span><span class="lab">' + esc(label2) + '</span></button>'; };
+  function appRowsHTML() {
+    var rows = (S.installEvent && !installed() ? appRow('app:install', ui('install'), 'install') : '') + (S.update ? appRow('app:update', ui('update'), 'update') : '');
+    return (rows ? '<div class="sec"><div class="box">' + rows + '</div></div>' : '') + '<div class="sec end"><div class="box">' + appRow('app:reset', ui('reset'), 'reset', ' danger') + '</div></div>';
   }
   var installed = function () { return S.installed || DM.standalone.matches || DM.wco.matches || navigator.standalone === true; };
   // Language and Theme, each a row that opens its own page. (One more tap keeps a stray tap from changing the language.)
@@ -972,7 +992,7 @@
     (f || (p === 'main' ? el.done : el.backbtn)).focus({ preventScroll: true });
   }
 
-  // ---- The back: every setting, then Language and Theme. The actions are in the list.
+  // ---- The back: every row the first menu doesn't show, then Language and Theme, Install and Update, and Reset… last.
   function renderBack() {
     var html = '';
     var focusId = document.activeElement && el.rows.contains(document.activeElement) && document.activeElement.dataset ? document.activeElement.dataset.id : null;
@@ -983,13 +1003,13 @@
     else if (S.page === 'theme') html = themePageHTML();
     else {
       sections().forEach(function (sec) {
-        var rows = sec.rows.filter(function (r) { return !quick(r); });
+        var rows = sec.rows.filter(function (r) { return !upFront(r); });
         if (!rows.length) return;
         rows.forEach(function (r) { r.under = sec.heading; });
         var many = rows.length >= 4 && rows.every(function (r) { return r.kind === 'toggle'; });
         html += '<div class="sec">' + (sec.heading ? '<h2>' + esc(sec.heading) + '</h2>' : '') + '<div class="box' + (many ? ' many' : '') + '">' + rows.map(rowHTML).join('') + '</div></div>';
       });
-      html += windowRowsHTML();
+      html += windowRowsHTML() + appRowsHTML();
     }
     el.rows.innerHTML = '<div class="cols">' + html + '</div>';
     moreBelow();
@@ -1036,7 +1056,7 @@
     if (/^app:page:/.test(id)) { showPage(id.slice(9)); return; }
     if (/^app:/.test(id)) { appAct(id); return; }
     // A settings row whose label ends in "…" opens something in the widget: the window turns back over first. Any other
-    // (Play sound, Clear history, a link) acts here, and Settings stays.
+    // (Play sound, a link) acts here, and Settings stays.
     if (b.dataset.kind === 'action' && /…$/.test(b.querySelector('.lab').textContent)) { flip(false, 'tap').then(function () { act(id); }); return; }
     act(id);
   }
@@ -1049,18 +1069,19 @@
     }, 700);
   }
 
-  // ---- The list under the name ⌄: the widget's actions, a line, the app's rows, a line, and Settings.
+  // ---- The list under the name ⌄: the widget's first rows, Mini window, a line, and Settings. As the board's window
+  // menu draws them: an action with its icon, an on/off row with a check while it's on.
   function renderPop() {
     var live = function () { return Array.prototype.filter.call(el.pop.querySelectorAll('button'), function (b) { return !b.disabled; }); };
     var cur = document.activeElement && el.pop.contains(document.activeElement) ? document.activeElement : null;
     var had = cur ? cur.dataset.id : null, at = cur ? live().indexOf(cur) : -1;
-    var acts = [];
-    sections().forEach(function (sec) { sec.rows.forEach(function (r) { if (quick(r)) acts.push(r); }); });
+    var acts = firstRows();
+    if (pipRow()) acts.push({ kind: 'action', item: { id: 'app:pip', label: ui('pip'), icon: svg('pip') } });
     var row = function (r) {
-      var i = r.item;
-      return '<button class="row act' + (r.danger ? ' danger' : '') + '" type="button" role="menuitem" data-id="' + esc(i.id) + '"' + (i.disabled ? ' disabled' : '') + '><span class="ic">' + (i.icon || '') + '</span><span class="lab">' + esc(i.label) + '</span></button>';
+      var i = r.item, sw = r.kind === 'toggle';
+      return '<button class="row act" type="button" role="' + (sw ? 'menuitemcheckbox" aria-checked="' + !!i.checked : 'menuitem') + '" data-id="' + esc(i.id) + '"' + (i.disabled ? ' disabled' : '') + '><span class="ic">' + (i.icon || '') + '</span><span class="lab">' + esc(i.label) + '</span>' + (sw && i.checked ? '<span class="tick">' + svg('check') + '</span>' : '') + '</button>';
     };
-    el.pop.innerHTML = acts.map(row).join('') + (acts.length ? '<hr>' : '') + appRows().map(row).join('') +
+    el.pop.innerHTML = acts.map(row).join('') +
       '<hr><button class="row act set" type="button" role="menuitem" data-id="app:settings"><span class="ic">' + svg('gear') + '</span><span class="lab">' + esc(ui('settings')) + '</span><span class="more">' + svg('chevRight') + '</span></button>';
     // The keyboard stays on its row. If that row went or turned grey, on the row now in its place.
     if (cur) { var bs = live(), b = el.pop.querySelector('[data-id="' + CSS.escape(had || '') + '"]:not([disabled])') || bs[Math.min(Math.max(at, 0), bs.length - 1)]; if (b) b.focus({ preventScroll: true }); }
@@ -1113,8 +1134,7 @@
     if (m && m[1] === 'look' && /^(auto|light|dark)$/.test(m[2])) { S.look = m[2]; saveApp(); themeChanged(); renderBack(); return; }
     if (m && m[1] === 'accent' && ACCENTS[m[2]]) { S.accent = m[2]; saveApp(); themeChanged(); renderBack(); return; }
     if (id === 'app:reset') { openAsk(); return; }
-    if (id === 'app:new') { window.open(location.pathname + location.search, '_blank'); return; }
-    if (id === 'app:install' && S.installEvent) { var ev = S.installEvent; S.installEvent = null; try { ev.prompt(); } catch (e) { /* (used) */ } return; }
+    if (id === 'app:install' && S.installEvent) { var ev = S.installEvent; S.installEvent = null; try { ev.prompt(); } catch (e) { /* (used) */ } renderBack(); return; }
     if (id === 'app:update') applyUpdate();
   }
   // Reset's question, as the board's window menu asks it. Any message with Undo goes first, so Cancel and Undo never
@@ -1124,7 +1144,8 @@
     el.ask.hidden = false;
     el.ask.querySelector('.no').focus();
   }
-  function closeAsk() { el.ask.hidden = true; var b = label() || (S.flipped ? el.done : null); if (b) b.focus({ preventScroll: true }); }
+  // (The keyboard goes back to Reset… on Settings, where the question came from.)
+  function closeAsk() { el.ask.hidden = true; var b = (S.flipped && el.rows.querySelector('[data-id="app:reset"]')) || label() || (S.flipped ? el.done : null); if (b) b.focus({ preventScroll: true }); }
   // Reset: the old widget goes first (nothing it still sends can save over this), then its content and settings in this
   // window. Its Language and Theme stay. Undo, for 15 seconds, puts both back.
   function resetWindow() {
@@ -1174,6 +1195,7 @@
     var out = toBack ? el.front : el.back, inn = toBack ? el.back : el.front;
     var done = function () {
       S.flipped = !!toBack; S.busy = false;
+      labelSay();
       el.front.setAttribute('aria-hidden', String(!!toBack)); el.front.inert = !!toBack;
       el.back.setAttribute('aria-hidden', String(!toBack)); el.back.inert = !toBack;
       layout();
@@ -1220,7 +1242,7 @@
           relay = new pw.Function('f', 'm', 'o', 'f.contentWindow.postMessage(m, o)');
         } catch (e) {
           // No relay into it: the widget stays here, and Mini window goes from the list.
-          relay = null; Pip.broken = true; try { pw.close(); } catch (err) { /* ignore */ } return;
+          relay = null; Pip.broken = true; labelSay(); try { pw.close(); } catch (err) { /* ignore */ } return;
         }
         Pip.win = pw;
         pw.addEventListener('message', onMessage);
@@ -1269,7 +1291,7 @@
   function offer(update) {
     var first = !S.update;
     S.update = update;
-    if (S.popOpen) renderPop();
+    if (S.flipped || S.busy) renderBack();
     if (first) toast(ui('update.ready'), { label: ui('update'), run: applyUpdate }, 20000);
   }
   function restart() {
@@ -1334,8 +1356,8 @@
     // An app window may stay open all day: look for a new version every hour.
     setInterval(function () { if (reg) reg.update().catch(function () {}); else if (failed) start(); }, 60 * 60 * 1000);
   }
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.installEvent = e; if (S.popOpen) renderPop(); });
-  window.addEventListener('appinstalled', function () { S.installed = true; S.installEvent = null; if (S.popOpen) renderPop(); });
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.installEvent = e; if (S.flipped || S.busy) renderBack(); });
+  window.addEventListener('appinstalled', function () { S.installed = true; S.installEvent = null; if (S.flipped || S.busy) renderBack(); });
 
   // ------------------------------------------------------------------ start
   function start() {

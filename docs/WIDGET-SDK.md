@@ -637,16 +637,20 @@ A widget can also run as an app of its own, one widget in its own window with no
 entry:
 
 ```js
-app: { name: '21Timer', menu: 'tab', settings: ['test'] },
+app: { menu: 'strip', first: ['hide', 'clear-history'], undo: ['clear-history'] },
 ```
 
 - `name`: the app's name, if it isn't the widget's.
 - `menu`: where the app's name ⌄ goes when there's no title bar to draw in. `'tab'` is a small tab over the widget's
   top edge. `'strip'` is a slim bar above the widget. Anything else reads as `'tab'`.
-- `settings`: menu rows that act but go on Settings, such as Weather's Location…
-- `undo`: menu rows that erase work at once, such as the Calculator's Clear history. The app offers Undo after them.
+- `first`: menu rows that go in the app's first menu, such as the Calculator's Hide the answer and Clear history. They
+  show in the widget's order. The
+  [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet's
+  App menu column marks them. Every other row goes on Settings.
+- `pip`: `true` where Mini window helps, such as 21Timer.
 - `switches`: id starts whose checked rows are always switches, such as Weather's `show`. Without it, a run of checked
   rows that share an id start, with one checked, is one row of choices.
+- `undo`: menu rows that erase work at once, such as the Calculator's Clear history. The app offers Undo after them.
 
 Then run `node tools/apps.js`. It writes `widgets/<id>/app/`, the app's page, manifest, and icons. Never edit that
 folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/release.js` runs that check first.
@@ -659,8 +663,9 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
   `setDragFromContent`, `maximize`, and `restore` do nothing. The teacher owns the window.
 - `setMinSize` and `setAspectRatio` lay the widget out. A window smaller than its minimum draws it smaller to fit.
 - `setTitle` reaches screen readers only. `requestAttention` turns Settings back over and flashes the title bar.
-- Plain menu rows go in the list under the app's name ⌄. Checked rows, choices, swatches, and submenus go on
-  Settings.
+- The rows `first` names go in the list under the app's name ⌄. An action shows its icon, and an on/off row shows a
+  check. Every other row goes on Settings, drawn by its kind. Choices, colors, and submenus always do. With no first
+  rows and no Mini window, the name ⌄ opens Settings.
 - `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `timers`, or `file`.
 
 ---

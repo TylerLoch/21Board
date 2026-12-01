@@ -353,20 +353,20 @@ in its own window.
 | Calculator | `https://boardapp.ccsd21.org/widgets/calculator/app/` |
 | Name Picker | `https://boardapp.ccsd21.org/widgets/name-picker/app/` |
 
-- **Install.** Open the address in Chrome. Tap the app's name ⌄, then **Install**. On an iPad, open it in Safari, tap
-  Share, then **Add to Home Screen**.
+- **Install.** Open the address in Chrome. Tap the app's name ⌄, then **Settings**, then **Install**. On an iPad, open it
+  in Safari, tap Share, then **Add to Home Screen**.
 - **Its name ⌄.** On a Chromebook or a computer, it sits in the window's own title bar. Chrome first opens an
   installed app with Chrome's title bar, so the name ⌄ starts as a small tab at the top. One tap on Chrome's Hide
   title bar arrow puts it in the title bar. An iPad, a panel in full screen, and a browser tab have no title bar. There
   21Timer, Weather, and Name Picker show the small tab. The Calculator shows a slim strip above it, so nothing covers
   Hide the answer.
-- **The list.** The name ⌄ opens the widget's own actions, then **Mini window**, **New window**, **Reset…**, and
-  **Settings**. **Update** shows there when a new version is ready, and **Install** while Chrome offers it.
-- **Settings** turns the window over to every setting, then Language and Theme. **Done** turns it back. It turns
-  back by itself after 30 seconds untouched.
-- **Mini window** keeps the widget on top of every other window, in Chrome on Chromebooks and computers. **Show here**
+- **The list.** The name ⌄ opens the widget's own first rows, **Mini window** where it helps, and **Settings**. With
+  nothing else to list, as for 21Timer on an iPad, it opens Settings.
+- **Settings** turns the window over to every other setting, then Language and Theme. **Install** shows there while
+  Chrome offers it, and **Update** when a new version is ready. **Reset…** is at the bottom. **Done** turns it back.
+  It turns back by itself after 30 seconds untouched.
+- **Mini window** keeps 21Timer on top of every other window, in Chrome on Chromebooks and computers. **Show here**
   brings it back.
-- **New window** opens another, such as a second timer, with its own work.
 - **Its own work.** Each window keeps its work on this device, apart from your board, Board Sync, Board history, and
   backups. **Reset…** clears it. The board's *Erase everything* doesn't.
 - **Offline.** Once 21Board or any app has opened online, every app opens offline too.
@@ -380,6 +380,8 @@ in its own window.
   timerapp.ccsd21.org at `https://boardapp.ccsd21.org/widgets/timer/app/` with a 301 redirect, where its host or DNS
   can set one. A GitHub Pages site can't, so then the old 21Timer's last update sends teachers on, in its own repo.
   The old app's installs and saved settings stay with the old address, so swap the installed app in the Admin console.
+- The [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet's
+  App menu column picks each app's first rows. The registry's `first` follows it.
 - `?menu=tab` or `?menu=strip` on an app's address tries the other one. It's never saved.
 - An app works offline once this version has taken over the device.
 
