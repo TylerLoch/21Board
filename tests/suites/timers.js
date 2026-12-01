@@ -1601,6 +1601,58 @@ module.exports = T => {
       ok(await choose(p, ik, 'restore') && (await saved(p, ik)).records.short === 48550 && /Bring back 0:42\.10/.test(await menuOf(p, ik)) && await choose(p, ik, 'restore') && (await saved(p, ik)).records.short === real,
         'with two records, Bring back is a swap: picking it again swaps them back');
       ok((await confOf(p, ik)).record === true && !('records' in (await confOf(p, ik))), 'records are content, never config');
+      // The record's mark on the track, as the screen shows it from the digits' ink down to the buttons: its size, how
+      // often its two colors take turns down each half, how often the halves differ, and the room over it. Then, in its
+      // own box, the share in the success color and the pixels in the text's.
+      const markOf = async () => {
+        const g = await p.evaluate(ik => {
+          const f = window.__board21.state.wins.get(ik).iframe, fr = f.getBoundingClientRect(), cw = f.contentWindow, doc = f.contentDocument, k = fr.width / cw.innerWidth;
+          const track = doc.getElementById('track'), dot = track.appendChild(doc.createElement('i')), c = doc.createElement('canvas').getContext('2d');
+          const color = v => { dot.style.color = v; return cw.getComputedStyle(dot).color.match(/[\d.]+/g).slice(0, 3).map(Number); };
+          const C = { mark: color('var(--mark)'), bg: color('var(--b21-bg)'), text: color('var(--b21-text)'), good: color('var(--b21-success)') };
+          dot.remove();
+          // The digits' ink reaches a little under their line, at the bottom of a round 0.
+          const ink = Math.max(...[...doc.querySelectorAll('.slot.dig:not(.off) > i')].map(i => {
+            const cs = cw.getComputedStyle(i); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+            return i.parentNode.getBoundingClientRect().bottom + c.measureText(i.textContent).actualBoundingBoxDescent;
+          }));
+          const r = track.querySelector('.pole').getBoundingClientRect();
+          return { C, trackH: track.getBoundingClientRect().height * k, pole: { x: fr.left + r.left * k, y: fr.top + r.top * k, w: r.width * k, h: r.height * k },
+            ink: fr.top + ink * k, under: fr.top + doc.getElementById('controls').getBoundingClientRect().top * k };
+        }, ik);
+        const shot = async (x, y, w, h) => p.evaluate(async b64 => {
+          const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+          const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+          const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
+          return { w: cv.width, h: cv.height, d: Array.from(x.getImageData(0, 0, cv.width, cv.height).data) };
+        }, (await p.screenshot({ clip: { x, y, width: Math.max(1, w), height: Math.max(1, h) } })).toString('base64'));
+        const near = (P, i, rgb) => rgb.every((v, j) => Math.abs(P.d[i * 4 + j] - v) <= 24);
+        const X = Math.floor(g.pole.x + g.pole.w / 2 - 2 * g.trackH), Y = Math.ceil(g.ink), P = await shot(X, Y, Math.ceil(4 * g.trackH), Math.floor(g.under) - Y);
+        const at = (x, y) => near(P, y * P.w + x, g.C.mark) ? 'm' : near(P, y * P.w + x, g.C.bg) ? 'b' : '';
+        let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+        for (let y = 0; y < P.h; y++) for (let x = 0; x < P.w; x++) if (at(x, y) === 'm') { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        const down = f => { const x = Math.round(x0 + (x1 - x0) * f), s = []; for (let y = y0; y <= y1; y++) s.push(at(x, y)); return s; };
+        const turns = s => s.filter(Boolean).filter((v, i, a) => i && v !== a[i - 1]).length;
+        const L = down(0.25), R = down(0.75), both = L.map((v, i) => v && R[i] ? +(v !== R[i]) : null).filter(v => v != null);
+        const B = await shot(Math.round(g.pole.x), Math.round(g.pole.y), Math.round(g.pole.w), Math.round(g.pole.h));
+        let good = 0, text = 0;
+        for (let i = 0; i < B.w * B.h; i++) { good += near(B, i, g.C.good); text += near(B, i, g.C.text); }
+        return { w: x1 - x0 + 1, h: y1 - y0 + 1, track: g.trackH, turns: [turns(L), turns(R)], across: +(both.reduce((a, b) => a + b, 0) / both.length).toFixed(2),
+          gap: +(Y + y0 - g.ink).toFixed(1), good: +(good / (B.w * B.h)).toFixed(2), text };
+      };
+      // While racing a record, the mark is a checkered finish line, not a pennant: narrower than it is tall, at least as
+      // tall as the track, squares of its color and the background's, and 6 px or more under the digits. A new record
+      // turns it green.
+      for (const [w, h] of [[280, 200], [728, 396]]) {
+        await size(p, ik, w, h);
+        await set(p, ik, { banked: 0, ago: 5000, laps: [], records: { short: 8350, long: null }, earlier: { short: [], long: [] }, race: 'short' }, C({ record: true }));
+        const m = await markOf();
+        ok(m.w < m.h && m.h >= m.track && m.turns.every(n => n >= 3) && m.across >= 0.75 && m.gap >= 6,
+          `${w} × ${h}, racing a record: the track's mark is a checkered finish line, narrower than tall, at least as tall as the track, and 6 px or more under the digits (${JSON.stringify(m)})`);
+        await press(p, ik, 'stop'); await p.waitForTimeout(1200);
+        const b = await markOf(), title = (await look(p, ik)).title;
+        ok(title === 'New record' && b.good >= 0.25 && !b.text, `${w} × ${h}, a new record: the finish line takes the success color (${title}, ${JSON.stringify(b)})`);
+      }
       await ctx.close();
     });
 

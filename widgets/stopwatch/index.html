@@ -111,16 +111,16 @@
   .face.cueing .note, .face.cueing .rec { visibility: hidden; }
 
   /* Beat the record: a line above the time, and a track under it with the record's mark. The mark is one color
-     wherever it shows: the line's flag, the pole, and the pennant. The line is as tall as its capitals, so the tails
-     of g, р, and у reach into the gap under it. */
+     wherever it shows: the line's checkered flag and the track's checkered finish line. The line is as tall as its
+     capitals, so the tails of g, р, and у reach into the gap under it. */
   .rec {
     display: flex; align-items: center; justify-content: center; gap: .34em; white-space: nowrap; overflow-x: clip; overflow-y: visible;
     line-height: 1; font-weight: 500; color: var(--b21-muted); font-variant-numeric: tabular-nums;
   }
   .rec > span, .rec > b { text-box: trim-both cap alphabetic; }
   .rec svg { flex: none; width: 1em; height: 1em; }
-  .rec .flag { color: var(--b21-text); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .rec .flag .pen { fill: currentColor; }
+  .rec .flag { color: var(--b21-text); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .rec .flag .sq { fill: currentColor; stroke: none; }
   .rec .star { fill: currentColor; }
   .rec b { color: var(--b21-text); font-weight: 650; }
   .rec .diff::before { content: "\00b7"; margin: 0 .34em 0 .1em; opacity: .7; }
@@ -139,7 +139,6 @@
     --rail: color-mix(in srgb, var(--b21-text) 16%, var(--b21-bg));
     --run-a: var(--b21-accent); --run-b: color-mix(in srgb, var(--b21-muted) 42%, var(--b21-bg));
     --mark: var(--b21-text);
-    --pen: max(calc(var(--th) * 1.05), var(--penmin, 0px));
   }
   .face.long .track { --run-b: var(--b21-success); }
   .face.best .track { --run-a: var(--b21-success); --run-b: var(--b21-success); --mark: var(--b21-success); }
@@ -149,11 +148,16 @@
   .track.nofill .fill { opacity: 0; }
   .gain { left: var(--lop, 0px); width: calc(var(--hip, 0px) - var(--lop, 0px)); border-radius: 0; opacity: 0;
     background: color-mix(in srgb, var(--b21-success) 30%, var(--b21-bg)); }
-  .pole, .was { position: absolute; left: var(--flagp, 0px); width: max(2px, calc(var(--th) * .26)); transform: translateX(-50%); border-radius: 99px; background: var(--mark); }
-  .pole { top: 0; bottom: 0; transition: opacity .3s ease; }
-  .pole::after { content: ""; position: absolute; left: 50%; top: 0; width: calc(var(--pen) * 1.3); height: var(--pen); background: var(--mark); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  /* The finish line: a checkered band standing across the rail at the record, two squares wide and four tall, in a
+     ring of the mark's color. Squares and ring are whole pixels, so the edges stay sharp. The script sets their sizes
+     (--sq, --ring) and the band's top. */
+  .pole { position: absolute; left: var(--flagp, 0px); top: var(--sqtop, 0px); width: calc(var(--sq, 0px) * 2); height: calc(var(--sq, 0px) * 4);
+    transform: translateX(-50%); border-radius: clamp(1px, calc(var(--sq, 0px) * .15), 2px); transition: opacity .3s ease;
+    background: repeating-conic-gradient(var(--mark) 0 25%, var(--b21-bg) 0 50%) 0 0 / calc(var(--sq, 0px) * 2) calc(var(--sq, 0px) * 2);
+    box-shadow: 0 0 0 var(--ring, 1px) var(--mark); }
   .track.noflag .pole { opacity: 0; }
-  .was { left: var(--ghostp, 0px); top: calc(var(--th) * 1.15); height: calc(var(--th) * 1.8); opacity: 0; background: var(--b21-muted); }
+  .was { position: absolute; left: var(--ghostp, 0px); top: calc(var(--th) * 1.15); width: max(2px, calc(var(--th) * .26)); height: calc(var(--th) * 1.8);
+    transform: translateX(-50%); border-radius: 99px; opacity: 0; background: var(--b21-muted); }
   .face.best.has-ghost .gain { opacity: 1; }
   .face.best.has-ghost .was { opacity: .6; }
   .face.glide .fill { transition: width .8s var(--ease), opacity .4s ease; }
@@ -693,8 +697,8 @@
     for (d = 0; d < 10; d++) { probe.textContent = String(d); dw = Math.max(dw, probe.getBoundingClientRect().width); }
     var c = document.createElement('canvas').getContext('2d');
     c.font = wt + ' ' + R + 'px ' + fam;
-    var dh = 0;
-    for (d = 0; d < 10; d++) dh = Math.max(dh, c.measureText(String(d)).actualBoundingBoxAscent);
+    var dh = 0, dn = 0, ink;
+    for (d = 0; d < 10; d++) { ink = c.measureText(String(d)); dh = Math.max(dh, ink.actualBoundingBoxAscent); dn = Math.max(dn, ink.actualBoundingBoxDescent); }
     var cap = c.measureText('H').actualBoundingBoxAscent || dh;
     var col = c.measureText(':'), dot = c.measureText('.');
     var colInk = col.actualBoundingBoxLeft + col.actualBoundingBoxRight;
@@ -712,6 +716,7 @@
     var m = {
       dw: dw / R * 0.97,                       // a touch tighter than the font's own figure width
       dh: (dh || R * 0.72) / R,
+      dn: dn / R,                              // how far a round digit reaches under the line
       cap: (cap || R * 0.72) / R,
       side: side / R,                          // a round digit's side bearing in its slot
       cw: (colInk / R) + 0.17,                 // colon: its ink plus a little air each side
@@ -902,7 +907,7 @@
       if (RP.track) {
         // The track spans the time's digits, from the first digit's ink to the hundredths'.
         var trW = Math.round(F * (wRef - M.side * (1 + (cfg.hundredths ? HUND : 1))));
-        L.track = { x: Math.round((W - trW) / 2), y: ty + capH + RP.gT, w: trW, h: trH, th: RP.th, pen: Math.min(trH, (RP.sf || F * 0.17) * 0.62) };
+        L.track = { x: Math.round((W - trW) / 2), y: ty + capH + RP.gT, w: trW, h: trH, th: RP.th };
       }
     } else if (mode === 'note') {
       // The time, the line under it, and the buttons. With no line to show, the time drops to the middle.
@@ -1072,7 +1077,16 @@
     recEl.classList.toggle('none', !L.rec);
     if (L.rec) { put(recEl, L.rec); recEl.style.fontSize = L.sf + 'px'; recKey = ''; }
     track.classList.toggle('none', !L.track);
-    if (L.track) { put(track, L.track); track.style.setProperty('--th', L.track.th + 'px'); track.style.setProperty('--penmin', Math.round(L.track.pen) + 'px'); trackKey = ''; }
+    if (L.track) {
+      put(track, L.track); track.style.setProperty('--th', L.track.th + 'px'); trackKey = '';
+      // The finish line stands centred on the rail. When the digits are close above, it moves down to keep its ring
+      // 6 px under their ink. Their line sits half their height below the middle of the time's box, and a round digit
+      // reaches a little below it.
+      var th = L.track.th, sq = Math.max(2, Math.round(th * 1.25)), ring = Math.max(1, Math.round(sq * 0.12));
+      var ink = L.time.y + (L.time.h + M.cap * L.Fdraw) / 2 + M.dn * L.Fdraw;
+      track.style.setProperty('--sq', sq + 'px'); track.style.setProperty('--ring', ring + 'px');
+      track.style.setProperty('--sqtop', Math.max(Math.round(th * 2.05 - sq * 2), Math.ceil(ink + 6) + ring - L.track.y) + 'px');
+    }
     // The Lap list
     var G = L.list;
     llist.classList.toggle('off', !G);
@@ -1287,7 +1301,7 @@
 
   /* ---------- Beat the record ---------- */
   var recKey = '', trackKey = '';
-  var FLAG = '<svg class="flag" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 21.5V3"/><path class="pen" d="M6.5 3.2L19.5 8.4 6.5 13.6z"/></svg>';
+  var FLAG = '<svg class="flag" viewBox="0 0 24 24" aria-hidden="true"><path class="sq" d="M5 3.6C7.25 2.85 9.63 3.22 12.19 3.6L12.19 9.6C9.63 9.22 7.25 8.85 5 9.6ZM12.19 9.6C14.75 9.97 17.5 10.35 20.5 9.6L20.5 15.6C17.5 16.35 14.75 15.97 12.19 15.6Z"/><path d="M5 3.6C9.5 2.1 14.5 5.1 20.5 3.6L20.5 15.6C14.5 17.1 9.5 14.1 5 15.6Z"/><path d="M5 21.5V2.6"/></svg>';
   var STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.85 6.05 6.6.8-4.87 4.53 1.27 6.53L12 17.27 6.15 20.5l1.27-6.53L2.55 9.45l6.6-.8z"/></svg>';
   function drawRecord() {
     var L = cur.L;
@@ -1383,7 +1397,7 @@
     track.classList.toggle('nofill', flagPx < 0);
     face.classList.toggle('has-ghost', ghost != null);
   }
-  // The new-record moment: the line rises in with a star, the time turns green for two seconds, and the flag
+  // The new-record moment: the line rises in with a star, the time turns green for two seconds, and the finish line
   // glides to the new time. Nothing flashes.
   var cheerTimer = 0, glideTimer = 0;
   function cheer() {
