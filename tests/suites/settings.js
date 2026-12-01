@@ -1488,7 +1488,9 @@ module.exports = T => {
     await page.waitForTimeout(600);
     const ru = await notIn('timer:1'), ruWords = await win(page, 'timer:1').evaluate(() => /[А-я]/.test(document.body.innerText));
     ok(ruWords && !ru.length, `a Timer in Русский: its chips and buttons are in Inter${ru.length ? ': ' + ru.join(', ') : ''}`);
-    // A Chalkboard note: Crayon Libre first, then Inter before the device's font.
+    // A Chalkboard note: Crayon Libre first, then Inter before the device's font. (In front: the Task Timer can reach
+    // over its title bar now that new windows sit side by side.)
+    await page.evaluate(() => window.__board21.focusWin('notes:1'));
     await page.click('.win[data-ikey="notes:1"] .win-label'); await page.click('#menu [data-id="theme:chalkboard"]'); await page.waitForTimeout(800);
     const chalk = await win(page, 'notes:1').evaluate(() => getComputedStyle(document.getElementById('view')).fontFamily);
     ok(/^"?Crayon Libre"?,/.test(chalk) && /"?Inter"?, system-ui/.test(chalk), `a Chalkboard note keeps Crayon Libre first, with Inter before system-ui (${chalk})`);
