@@ -78,13 +78,13 @@ self.BOARD21_WIDGETS = [
     id: 'task-timer',
     name: 'Task Timer',
     description: 'Count down a schedule of activities on a pie, with an alarm.',
-    version: '1.0.0',
+    version: '2.0.0',
     entry: 'widgets/task-timer/index.html',
     files: ['widgets/task-timer/index.html', 'widgets/task-timer/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#155e75',
     icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12V3.5a8.5 8.5 0 0 1 8.5 8.5z" fill="currentColor"/><path d="M12 12l-6 6"/></svg>',
-    window: { width: 420, height: 480, minWidth: 300, minHeight: 350 }, // its editor turns drags from inside off while open (setDragFromContent)
+    window: { width: 560, height: 420, minWidth: 300, minHeight: 350 }, // its editor turns drags from inside off while open (setDragFromContent)
     permissions: []
   },
   {

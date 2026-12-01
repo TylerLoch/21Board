@@ -1066,12 +1066,13 @@ module.exports = T => {
     const menuOf = ik => page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.map(i => i.heading ? `[${i.label}]` : (i.checked ? '✓ ' : '') + i.label).join(' | '), ik);
     for (const id of ['timer', 'task-timer']) await page.evaluate(id => window.__board21.openWidget(id), id);
     ok(await eventually(async () => /(^| \| )Play sound( \||$)/.test(await menuOf('timer:1'))), `Timer’s menu says “Play sound” (${await menuOf('timer:1')})`);
-    ok(await eventually(async () => await menuOf('task-timer:1') === 'Start | Start over | Next activity | Reset activity | Edit schedule'), `Task Timer’s menu in sentence case, “activity” for each item (${await menuOf('task-timer:1')})`);
+    ok(await eventually(async () => await menuOf('task-timer:1') === 'Undo | Start over | Reset activity | Edit schedule…'), `Task Timer’s menu in sentence case, and nothing a button on its face does (${await menuOf('task-timer:1')})`);
     const tt = page.frameLocator('.win[data-ikey="task-timer:1"] iframe');
-    // With no activities: one name for the action, as in the editor, and “Tap to add one” once, on the dial.
-    const emptyTT = () => tt.locator('html').evaluate(() => [document.getElementById('btn-playpause').textContent, document.getElementById('clock-next-task').textContent].join(' | '));
-    ok(await eventually(async () => await emptyTT() === '➕ Add activity | '), `Task Timer with no activities says “Add activity” and its hint once (${await emptyTT()})`);
-    await tt.locator('#btn-edit').click();
+    // With no activities: one name for the action, as in the editor, and no hint. Its button opens the editor.
+    const emptyTT = () => tt.locator('html').evaluate(() => document.getElementById('btn-playpause').textContent.trim());
+    ok(await eventually(async () => await emptyTT() === 'Add activity'), `Task Timer with no activities says “Add activity”, with no hint (${await emptyTT()})`);
+    await tt.locator('#btn-playpause').click();
+    await tt.locator('#view-edit:not(.hidden)').waitFor();
     const ed = await tt.locator('html').evaluate(() => { const b = document.querySelector('.btn-test-sound'); return [document.querySelector('.edit-header-title').textContent, document.querySelector('.total-time-label').textContent, document.getElementById('btn-mode-sum').textContent.replace(/:.*/, ''), document.getElementById('btn-mode-custom').textContent, document.querySelector('.editor-footer .primary').textContent, b.textContent, b.title, b.getAttribute('aria-label')].join(' | '); });
     ok(ed === '📅 Schedule | ⏱ Total time | Σ Activities | ⏱ Fixed time | + Add activity | 🔊 Play sound | Play sound | Play sound', `Task Timer’s editor: short labels, and “Play sound” as on the Timer (${ed})`);
 

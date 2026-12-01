@@ -40,7 +40,7 @@ async function lapsRun(p, ik, waits, last) {
 async function light(p, ik, c) { await frame(p, ik).locator(`.lamp.${c}`).click(); await wait(p, 200); }
 async function taskSchedule(p, ik, tasks) {
   const f = frame(p, ik);
-  await f.locator('#btn-edit').click();
+  await choose(p, ik, 'Edit schedule…', { exact: true });
   await wait(p, 300);
   for (let i = 0; i < tasks.length; i++) {
     await f.locator('button', { hasText: '+ Add activity' }).click();
@@ -193,7 +193,7 @@ const W = {
   timer: { r: { w: 760, h: 560 }, set: async (p, ik) => { await startTimer(p, ik); await wait(p, 6000); } },
   // Running with Lap list on, after a lap for each of five runners. (The 16:9 board's default window grows for the list.)
   stopwatch: { r: { w: 1100, h: 660 }, set: async (p, ik) => { await choose(p, ik, 'Lap list', { exact: true }); await lapsRun(p, ik, [5200, 4600, 3900, 5300, 4400], 2600); } },
-  'task-timer': { r: { w: 760, h: 1000 }, set: async (p, ik) => { await taskSchedule(p, ik, [{ name: 'Reading', min: 20, emoji: 'book' }, { name: 'Writing', min: 15, emoji: 'pencil' }, { name: 'Clean up', min: 5, emoji: 'broom' }]); await frame(p, ik).locator('#btn-playpause').click(); await wait(p, 5000); } },
+  'task-timer': { r: { w: 1120, h: 840 }, set: async (p, ik) => { await taskSchedule(p, ik, [{ name: 'Reading', min: 20, emoji: 'book' }, { name: 'Writing', min: 15, emoji: 'pencil' }, { name: 'Clean up', min: 5, emoji: 'broom' }]); await frame(p, ik).locator('#btn-playpause').click(); await wait(p, 5000); } },
   // On the guide's Friday, through its own menu and taps: a Field trip on December 3 (from November's last row), Count down
   // to › Winter break, and Day of school. (A window this size keeps the days' names readable at the card's size.)
   calendar: { r: { w: 560, h: 520 }, set: async (p, ik) => {

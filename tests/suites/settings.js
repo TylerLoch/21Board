@@ -1481,7 +1481,8 @@ module.exports = T => {
     }
     ok(!off.length, `every word in Clock, Timer, Notes, Task Timer, and First/Then is in Inter, buttons, boxes, and the countdown included${off.length ? ': ' + off.join(' | ') : ''}`);
     ok(!unloaded.length, `and Inter is loaded in each of their frames${unloaded.length ? ' but ' + unloaded.join(', ') : ''}`);
-    // A Timer in Русский: its chips and buttons too.
+    // A Timer in Русский: its chips and buttons too. (In front: a new Task Timer is wide enough to reach over it.)
+    await page.evaluate(() => window.__board21.focusWin('timer:1'));
     await page.click('.win[data-ikey="timer:1"] .win-label'); await page.click('#menu [data-act="lang"]'); await page.waitForSelector('#menu-sub.open'); await page.click('#menu-sub [data-id="ru"]');
     ok(await eventually(async () => await page.evaluate(() => window.__board21.state.insts.get('timer:1').language) === 'ru' && await win(page, 'timer:1').evaluate(() => document.documentElement.lang.startsWith('ru'))), 'the Timer starts again in Русский');
     await page.waitForTimeout(600);
@@ -1491,13 +1492,16 @@ module.exports = T => {
     await page.click('.win[data-ikey="notes:1"] .win-label'); await page.click('#menu [data-id="theme:chalkboard"]'); await page.waitForTimeout(800);
     const chalk = await win(page, 'notes:1').evaluate(() => getComputedStyle(document.getElementById('view')).fontFamily);
     ok(/^"?Crayon Libre"?,/.test(chalk) && /"?Inter"?, system-ui/.test(chalk), `a Chalkboard note keeps Crayon Libre first, with Inter before system-ui (${chalk})`);
-    // Ticking digits keep their width: Task Timer's countdown and Total left.
+    // Ticking digits keep their width: Task Timer's countdown, and Total left with the window filling the board.
+    await page.evaluate(() => { const b = window.__board21; b.state.wins.get('task-timer:1').post('data', { data: { totalMode: 'sum', totalMinutes: 60, tasks: [{ emoji: '📚', name: '📚 Reading', minutes: 20, color: '#4f8ef7' }], activeIndex: 0, secondsLeft: 600, running: false, endsAt: null, alarm: false }, reason: 'remote' }); b.setMaximized('task-timer:1', true); });
+    await page.waitForTimeout(800);
     const widths = await win(page, 'task-timer:1').evaluate(() => ['clock-task-time', 'clock-total-left'].map(id => {
       const el = document.getElementById(id), was = el.textContent, w = t => { el.textContent = t; const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
       const out = [w(id === 'clock-total-left' ? 'Total left: 00:00' : '00:00'), w(id === 'clock-total-left' ? 'Total left: 11:11' : '11:11')];
       el.textContent = was; return out;
     }));
     ok(widths.every(([a, b]) => a > 0 && Math.abs(a - b) < 0.5), `Task Timer’s countdown and Total left keep their width as the digits change (${widths.map(w => w.map(x => x.toFixed(1)).join(' → ')).join(', ')})`);
+    await page.evaluate(() => window.__board21.setMaximized('task-timer:1', false)); await page.waitForTimeout(400);
 
     // 5. Nothing from another site; every font file from the board's site and in the offline copy.
     const away = asked.filter(u => !u.startsWith(BASE) && !/^(data|blob|about):/.test(u));
@@ -1527,7 +1531,7 @@ module.exports = T => {
     await offc.close();
 
     // 7. A late font: every .woff2 held until the gate opens. Once Inter arrives, text fitted to its window fits again,
-    // the Task Timer draws its pie in Inter, Board21's 'resize' fires, and the Widget Picker measures its names again.
+    // the Task Timer lays out again in Inter, Board21's 'resize' fires, and the Widget Picker measures its names again.
     let open; const gate = new Promise(r => { open = r; });
     const slow = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     await slow.route(/\.woff2$/, async r => { await gate; await r.continue().catch(() => {}); });
@@ -1559,6 +1563,8 @@ module.exports = T => {
       s.get('name-picker:1').post('config', { config: { style: 'name' }, reason: 'remote' });
       s.get('name-picker:1').post('data', { data: { names: ['Maximiliana-Guadalupe'], left: null, current: 'Maximiliana-Guadalupe' }, reason: 'remote' });
       s.get('name-picker:2').post('data', { data: { names: ['Maximiliana-Guadalupe', 'Іванна Ґонтаренко', 'Ana', 'Dvořák'], left: null, current: null }, reason: 'remote' });
+      const tasks = [['📖', 'Reading'], ['👥', 'Small group'], ['✏️', 'Writing'], ['👫', 'Partner work']].map(([e, n], i) => ({ emoji: e, name: e + ' ' + n, minutes: 12, color: ['#4f8ef7', '#14b8a6', '#a78bfa', '#34d399'][i] }));
+      s.get('task-timer:1').post('data', { data: { totalMode: 'sum', totalMinutes: 60, tasks, activeIndex: 1, secondsLeft: 552, running: false, endsAt: null, alarm: false }, reason: 'remote' });
     });
     await sp.waitForTimeout(1000);
     await sp.click('.picker-btn.left'); await sp.waitForSelector('#panel.open'); await sp.waitForTimeout(300);
@@ -1589,7 +1595,12 @@ module.exports = T => {
     const drewInter = ik => w(ik).evaluate(() => { const t = Math.min(...window.__fontsIn.filter(x => x > 0)); return window.__drawn.some(d => d.at >= t && /"?Inter"?/.test(d.font)); });
     if (!await drewInter(iks.wheel)) bad.push('the Spinning wheel didn’t draw its names again in Inter');
     ok(!bad.length, `once Inter arrives, the Clock, Timer, Calendar, a note, Name Picker, and the Spinning wheel fit their windows${bad.length ? ': ' + bad.join(' | ') : ''}`);
-    ok(await drewInter('task-timer:1'), 'the Task Timer draws its pie again in Inter once it has loaded');
+    // The Task Timer: its countdown and names in Inter, each inside its box, measured with Inter's widths.
+    const tt = await w('task-timer:1').evaluate(() => Array.from(document.querySelectorAll('#clock-task-time, #names .name'), e => {
+      const r = document.createRange(); r.selectNodeContents(e); const t = r.getBoundingClientRect(), b = e.getBoundingClientRect();
+      return { text: e.textContent, inter: /^"?Inter"?,/.test(getComputedStyle(e).fontFamily), fits: t.width <= b.width + 1 && e.scrollWidth <= e.clientWidth + 1 };
+    }));
+    ok(tt.length === 5 && tt.every(x => x.inter && x.fits), `the Task Timer lays out again in Inter once it has loaded: its countdown and names fit their boxes (${tt.map(x => `${x.text} ${x.inter ? 'Inter' : 'not Inter'} ${x.fits ? 'fits' : 'cut'}`).join(', ')})`);
     const heard = await w('clock:1').evaluate(() => ({ fontAt: Math.min(...window.__fontsIn), resized: window.__resized }));
     ok(isFinite(heard.fontAt) && heard.resized.some(t => t >= heard.fontAt), `a widget’s Board21.on('resize') fires once Inter has arrived (font at ${Math.round(heard.fontAt)}, resizes ${heard.resized.map(Math.round).join(', ')})`);
     const names = p => p.evaluate(() => Array.from(document.querySelectorAll('#panel .widget-tile')).map(t => { const n = t.querySelector('.widget-name'); return `${t.dataset.widget}:${n.classList.contains('fits') ? 'fits' : 'cut'}:${n.scrollWidth <= n.clientWidth + 1 ? 'in' : 'past'}`; }).join(' '));

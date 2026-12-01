@@ -8,10 +8,10 @@
     {
       "id": "task-timer",
       "name": "Task Timer",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "window": {
-        "width": 420,
-        "height": 480,
+        "width": 560,
+        "height": 420,
         "minWidth": 300,
         "minHeight": 350
       },
@@ -58,114 +58,69 @@
       display: none !important;
     }
 
-    /* While the window fills the board, its content keeps clear of the board's own buttons: --low is how far up ▦ and the
-       clock reach over its bottom corners, and --top how far down the padlocks reach over its top ones (fitCorners). */
-    .view, .emoji-keyboard-overlay { padding-bottom: var(--low, 0px); }
+    /* While the window fills the board, the editor keeps clear of the board's own buttons: --low is how far up ▦ and the
+       clock reach over its bottom corners, and --top how far down the padlocks reach over its top ones (fitCorners). The
+       face is placed clear of them by layout(). */
+    #view-edit, .emoji-keyboard-overlay { padding-bottom: var(--low, 0px); }
     #view-edit, .emoji-keyboard-overlay { padding-top: var(--top, 0px); }
 
     /* Words for screen readers only: the live region, out of sight in the corner. */
     .sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .sr span { clip-path: inset(50%); }
 
-    /* Canvas View */
-    #canvas-wrapper {
-      flex: 1;
-      width: 100%;
-      min-height: 0;
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
+    /* ---- The face: every part placed by layout(), in the window's own px. --gray is time used and done slices; --tick
+       is the ✓ on them. */
+    body { --gray: #d4d7dd; --tick: #166534; }
+    body.dark { --gray: #4a4a4a; --tick: #4ade80; }
+    #view-timer { display: block; position: relative; overflow: hidden; }
+    #view-timer > * { position: absolute; }
+    #view-timer.faceless > * { visibility: hidden; }
+    #pie { overflow: visible; cursor: pointer; }
+    /* Done pictures fade, and lighten in dark, so finished activities stay quieter than what's next. */
+    #pie .pic.done { opacity: 0.55; filter: grayscale(0.35); }
+    body.dark #pie .pic.done { opacity: 0.85; filter: grayscale(0.3) brightness(1.45); }
+    /* The countdown: the biggest words in the window, in the board's accent. Paused, it turns muted. */
+    #clock-task-time { font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; color: var(--b21-accent); white-space: nowrap; text-align: center; }
+    #view-timer.paused #clock-task-time { color: var(--b21-muted); }
+    /* Side by side: the current picture, big, over the countdown, with a ⏸ badge while paused. */
+    #now-pic { text-align: center; white-space: nowrap; line-height: 1; }
+    #now-badge { border-radius: 50%; background: var(--b21-text); color: var(--b21-bg); display: grid; place-items: center; }
+    #now-badge svg { width: 46%; height: 46%; }
+    #all-done { font-weight: 800; white-space: nowrap; line-height: 1.1; display: flex; align-items: center; justify-content: center; }
+    #clock-total-left { color: var(--b21-muted); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; align-items: center; }
 
-    /* Taps land on the wrapper: the board never starts a drag on a canvas, and the window moves by its pie. */
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
+    /* The names under the pie. */
+    #names { inset: 0; pointer-events: none; }
+    .name-tile { position: absolute; pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      min-width: 0; min-height: 0; margin: 0; padding: 0; border: none; border-radius: 0; background: none; color: var(--b21-text);
+      font: inherit; white-space: nowrap; cursor: pointer; transition: none; }
+    .name-tile:active { transform: none; background: none; }
+    .name-tile[aria-disabled="true"] { cursor: default; }
+    .name-tile .stripe { position: relative; width: 100%; flex: none; display: block; }
+    .name-tile .stripe > i { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); border-radius: 99px; display: block; }
+    .name-tile .stripe svg { position: absolute; top: 0; left: 50%; transform: translateX(-50%); }
+    .name-tile .name { display: block; max-width: 100%; font-weight: 750; line-height: 1.12; text-align: center; }
+    .name-tile .name > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .name-tile .mins { display: block; margin-top: 2px; color: var(--b21-muted); font-weight: 600; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .name-tile.done .name { color: var(--b21-muted); font-weight: 650; }
+    .name-tile.now { border: 2px solid var(--b21-text); background: var(--b21-bg); justify-content: center; overflow: hidden; }
+    .name-tile.now .name { font-weight: 800; }
+    .name-tile .bar { position: absolute; left: 0; right: 0; bottom: 0; display: block; background: var(--gray); overflow: hidden; }
+    .name-tile .bar > i { position: absolute; left: 0; top: 0; bottom: 0; display: block; }
+    /* Hidden names: one dot each. No box, so they don't look like buttons. */
+    .name-dots { position: absolute; display: flex; flex-flow: row wrap; justify-content: center; align-content: center; align-items: center; pointer-events: none; }
+    .name-dots i { display: block; flex: none; border-radius: 50%; }
 
-    /* Running Clock & Task Title Bar Underneath Canvas - Slimmed Down */
-    .running-clock-bar {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: clamp(2px, 0.7vmin, 5px) clamp(8px, 2vmin, 16px);
-      background: var(--b21-surface);
-      border-top: 1px solid var(--b21-border);
-      gap: clamp(1px, 0.3vmin, 3px);
-      flex-shrink: 0;
-    }
-
-    .clock-main {
-      display: flex;
-      align-items: baseline;
-      justify-content: center;
-      gap: clamp(4px, 1.5vmin, 12px);
-      width: 100%;
-    }
-
-    .clock-task-name {
-      font-size: clamp(0.84rem, 2.4vmin, 1.15rem);
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 55%;
-    }
-
-    /* Its parts in a row: our words whole, and the teacher's name shortened with "…" if it must be. While the alarm
-       rings, "Time's up!" and the name take the room up to the clock. */
-    .clock-task-name { display: flex; }
-    .clock-task-name > span { flex: none; white-space: pre; }   /* (pre: the space beside the name stays) */
-    .clock-task-name > .task-name-shown { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .clock-task-name.ringing { max-width: none; min-width: 0; }
-
-    .digital-clock-time {
-      flex: none;
-      font-size: clamp(1.15rem, 3.8vmin, 1.85rem);
-      font-weight: 800;
-      font-family: inherit;
-      font-variant-numeric: tabular-nums;   /* (every digit as wide: the time doesn't jiggle as it ticks) */
-      letter-spacing: 0.05em;
-      color: var(--b21-accent);
-    }
-
-    .clock-sub {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      font-size: clamp(0.66rem, 1.7vmin, 0.82rem);
-      color: var(--b21-muted);
-    }
-
-    #clock-total-left { font-variant-numeric: tabular-nums; }
-
-    .clock-sub { flex-wrap: wrap; column-gap: 8px; }
-    #clock-next-task { margin-left: auto; text-align: right; }
-
-    .clock-sub-badge {
-      background: var(--b21-bg);
-      padding: clamp(1px, 0.3vmin, 3px) clamp(5px, 1.2vmin, 10px);
-      border-radius: clamp(3px, 0.8vmin, 6px);
-      border: 1px solid var(--b21-border);
-    }
-
-    /* Bottom Control Bar - Fluid scaling & spacing */
-    .controls-bar {
-      display: flex;
-      gap: clamp(4px, 1.5vmin, 10px);
-      padding: clamp(6px, 1.8vmin, 12px) clamp(8px, 2.5vmin, 16px);
-      background: var(--b21-surface);
-      border-top: 1px solid var(--b21-border);
-      align-items: center;
-      justify-content: space-between;
-      flex-shrink: 0;
-    }
+    /* The buttons: the big one in the accent, then Next and +1:00. */
+    .pill { min-width: 0; min-height: 0; border: none; border-radius: 999px; padding: 0; font-weight: 750; gap: 0.35em; color: var(--b21-text); transition: none; }
+    .pill .ic { width: 1.15em; height: 1.15em; flex: none; }
+    .pill .two { display: flex; flex-direction: column; line-height: 1.08; text-align: left; }
+    .pill .two > span { display: block; white-space: nowrap; }
+    .pill.main { background: var(--b21-accent); color: var(--b21-on-accent); }
+    .pill.alt { background: var(--b21-surface); box-shadow: inset 0 0 0 1.5px var(--b21-border); }
+    .pill.main:active { background: var(--b21-accent); opacity: 0.9; }
+    .pill.alt:active { background: var(--b21-border); }
+    .pill:disabled { opacity: 0.4; cursor: default; transform: none; }
 
     /* Standardized Touch Targets (>= 48px) with dynamic scaling */
     button {
@@ -217,7 +172,6 @@
       flex-shrink: 0;
     }
 
-    #btn-skip:disabled { opacity: 0.35; cursor: default; }
 
     /* Schedule Editor View - Responsive Inputs */
     #view-edit {
@@ -611,34 +565,23 @@
       flex-shrink: 0;
     }
 
-    /* In a very wide window (filling the board) the buttons stay together in the middle, clear of the
+    /* In a very wide window (filling the board) the editor's buttons stay together in the middle, clear of the
        board's ▦ buttons in the bottom corners. */
-    .controls-bar, .editor-footer { justify-content: center; }
-    .controls-bar button.primary, .editor-footer button.primary { max-width: 36rem; }
+    .editor-footer { justify-content: center; }
+    .editor-footer button.primary { max-width: 36rem; }
 
-    /* Repeating Alarm Animations & Styles: it pulses for about 10 seconds, then stays red
-       (and doesn't pulse at all when the device asks for less motion). */
+    /* The alarm: the countdown and the big button pulse in the accent for about 10 seconds (and not at all when the device
+       asks for less motion). No red. */
     @keyframes alarmPulse {
-      0% { transform: scale(1); filter: drop-shadow(0 0 0px #ff3b30); }
-      50% { transform: scale(1.05); filter: drop-shadow(0 0 10px #ff3b30); }
-      100% { transform: scale(1); filter: drop-shadow(0 0 0px #ff3b30); }
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); }
+      50% { transform: scale(1.05); filter: drop-shadow(0 0 10px var(--b21-accent)); }
     }
-
-    .is-alarming {
-      animation: alarmPulse 0.75s 13 ease-in-out;
-      color: var(--b21-danger) !important;
-    }
-
-    button.btn-alarming {
-      background: #ff3b30 !important;
-      color: #ffffff !important;
-      border-color: #ff453a !important;
-      animation: alarmPulse 0.75s 13 ease-in-out;
-    }
+    #clock-task-time.is-alarming, #btn-playpause.btn-alarming { animation: alarmPulse 0.75s 13 ease-in-out; }
 
     @media (prefers-reduced-motion: reduce) {
-      .is-alarming, button.btn-alarming { animation: none; }
+      #clock-task-time.is-alarming, #btn-playpause.btn-alarming { animation: none; }
     }
+
 
     .btn-test-sound {
       background: var(--b21-surface);
@@ -651,32 +594,19 @@
 <body>
   <div id="said" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
   <div id="app-container">
-    <!-- View 1: Canvas Circular Timer -->
+    <!-- View 1: the pie, the names under it, the countdown, and three buttons (placed by layout()) -->
     <div id="view-timer" class="view">
-      <div id="canvas-wrapper">
-        <canvas id="timer-canvas" role="img"></canvas>
-      </div>
-
-      <!-- Running Clock Dashboard Underneath the Whole Pie -->
-      <div id="running-clock-container" class="running-clock-bar">
-        <div class="clock-main">
-          <div id="clock-task-name" class="clock-task-name">--</div>
-          <div id="clock-task-time" class="digital-clock-time">00:00</div>
-        </div>
-        <div class="clock-sub">
-          <span id="clock-total-left" class="clock-sub-badge"></span>
-          <span id="clock-next-task"></span>
-        </div>
-      </div>
-
-      <div class="controls-bar">
-        <button id="btn-playpause" class="primary" onclick="togglePlay()"><span>▶ <span data-t="b21.start">Start</span></span></button>
-        <button id="btn-start-over" class="icon-btn" onclick="startOver()" title="Start over" aria-label="Start over" data-t-title="controls.startOver" data-t-aria-label="controls.startOver">⏮</button>
-        <button id="btn-skip" class="icon-btn" onclick="skipToNext()" title="Next activity" aria-label="Next activity" data-t-title="controls.skip" data-t-aria-label="controls.skip">⏭</button>
-        <button id="btn-reset" class="icon-btn" onclick="resetCurrentTask()" title="Reset activity" aria-label="Reset activity" data-t-title="controls.reset" data-t-aria-label="controls.reset">↺</button>
-        <button id="btn-edit" class="icon-btn" onclick="showEditView()" title="Edit schedule" aria-label="Edit schedule" data-t-title="controls.edit" data-t-aria-label="controls.edit">⚙</button>
-      </div>
+      <svg id="pie" role="img" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="now-pic" class="hidden" aria-hidden="true"></div>
+      <div id="clock-task-time" class="hidden"></div>
+      <div id="all-done" class="hidden"></div>
+      <div id="names"></div>
+      <div id="clock-total-left" class="hidden"></div>
+      <button id="btn-playpause" class="pill main" type="button"></button>
+      <button id="btn-next" class="pill alt hidden" type="button"></button>
+      <button id="btn-plus" class="pill alt hidden" type="button"></button>
     </div>
+
 
     <!-- View 2: Schedule & Time Editor -->
     <div id="view-edit" class="view hidden">
@@ -726,9 +656,9 @@
 
   <script>
     // --- Application State ---
-    // Saved with Board21.save (all but `view`). While an activity runs, endsAt is the wall-clock time (ms)
-    // when it ends, so every open copy of 21Board shows the same countdown and a reload carries on.
-    // alarm is true from the end of an activity until someone stops the alarm.
+    // Saved with Board21.save (all but `view`). While an activity runs, endsAt is the wall-clock time (ms) when it ends, so
+    // every open copy of 21Board shows the same countdown and a reload carries on. alarm is true from the end of an activity
+    // until someone stops the alarm. undo is the content before each of the last 20 changes, oldest first (Undo).
     let state = {
       totalMode: 'sum', // 'sum' (sum of all activities) or 'custom' (fixed total time)
       totalMinutes: 60, // Customizable total session time (when totalMode === 'custom')
@@ -738,13 +668,14 @@
       running: false,
       endsAt: null,     // while running
       alarm: false,
+      undo: [],
       view: 'timer'
     };
 
-    let canvas, ctx;
     let finishedAlerted = false;
     let lastTickSecs = null;
-    let zoom = 1;          // how much bigger the board draws the window than its CSS size (its window info)
+    let corner = { low: 0, cl: 0, cr: 0, top: 0 };   // the board's own buttons over the window, while it fills the board (fitCorners)
+    let filled = false;    // the window fills the board
     let owed = 0;          // time used (s) that a shorter Time hid, while the editor is open (readEditForm)
     let owedAt = -1;       // the activity it was owed for
     let saveTimer = 0;     // the editor's save, 300 ms after the last change
@@ -753,13 +684,20 @@
     let heard = null;      // the schedule as screen readers last heard about it (announce)
     let sayTimer = 0;
     let leftMinWas = null; // the current activity's minutes left, as the editor's Time left box shows them
+    let editStep = null;   // the content when the editor opened, until its first change puts it on Undo (a visit is one step)
+    let undoneAt = 0;      // when Undo was last chosen: a second Undo within 350 ms is the same tap
+    let menuWas = '';      // the menu last sent to the board
 
     // Saved content can come from an imported file, so it is checked before it is used: anything
     // the wrong type, too long or out of range falls back to the usual value.
     const MAX_TASKS = 50;
     const MAX_MINUTES = 720;
+    const MORE = 3600;        // +1:00 adds up to 60 minutes to an activity
+    const MAX_UNDO = 20;
+    const MAX_SAVED = 65536;  // the content as JSON: the oldest Undo steps go first past this
     const HEX = /^#[0-9a-f]{6}$/i;
-    const TASK_COLORS = ["#ff5e57", "#ffc048", "#0be881", "#4bcffa", "#a55eea", "#fd79a8"];
+    // Calm colors, blue first and no red (TT-11). Amber is left for a warning.
+    const TASK_COLORS = ['#4f8ef7', '#14b8a6', '#a78bfa', '#34d399', '#38bdf8', '#f472b6'];
     const whole = (v, lo, hi, or) => Number.isInteger(v) && v >= lo && v <= hi ? v : or;
     const isEmoji = v => typeof v === 'string' && v.length <= 16 && /\p{Extended_Pictographic}/u.test(v);
     function readTask(t, i) {
@@ -776,26 +714,40 @@
       d = d && typeof d === 'object' ? d : {};
       const tasks = Array.isArray(d.tasks) ? d.tasks.slice(0, MAX_TASKS).map(readTask) : [];
       const activeIndex = whole(d.activeIndex, 0, Math.max(0, tasks.length - 1), 0);
-      const full = tasks.length ? tasks[activeIndex].minutes * 60 : 0;
-      const running = d.running === true && typeof d.endsAt === 'number' && isFinite(d.endsAt) && d.endsAt - Date.now() <= full * 1000 + 1000;
+      const full = tasks.length ? tasks[activeIndex].minutes * 60 : 0, most = tasks.length ? full + MORE : 0;
+      const running = d.running === true && typeof d.endsAt === 'number' && isFinite(d.endsAt) && d.endsAt - Date.now() <= most * 1000 + 1000;
       const alarm = !running && d.alarm === true && tasks.length > 0;
       return {
         totalMode: d.totalMode === 'custom' ? 'custom' : 'sum',
         totalMinutes: whole(d.totalMinutes, 1, MAX_TASKS * MAX_MINUTES, 60),
         tasks,
         activeIndex,
-        secondsLeft: alarm ? 0 : whole(d.secondsLeft, 0, full, full),
+        secondsLeft: alarm ? 0 : whole(d.secondsLeft, 0, most, full),
         running,
         endsAt: running ? d.endsAt : null,
         alarm,
+        undo: Array.isArray(d.undo) ? d.undo.filter(u => u && typeof u === 'object' && !Array.isArray(u)).slice(-MAX_UNDO).map(readStep) : [],
         view: state.view
       };
+    }
+    // An Undo step: only its own keys, each of the right kind. (Undo reads it again, whole, as content.)
+    function readStep(u) {
+      const s = { activeIndex: whole(u.activeIndex, 0, MAX_TASKS - 1, 0), secondsLeft: whole(u.secondsLeft, 0, MAX_MINUTES * 60 + MORE, 0), running: u.running === true,
+        endsAt: typeof u.endsAt === 'number' && isFinite(u.endsAt) ? u.endsAt : null, alarm: u.alarm === true };
+      if (Array.isArray(u.tasks)) Object.assign(s, { tasks: u.tasks.slice(0, MAX_TASKS).map(readTask), totalMode: u.totalMode === 'custom' ? 'custom' : 'sum', totalMinutes: whole(u.totalMinutes, 1, MAX_TASKS * MAX_MINUTES, 60) });
+      return s;
     }
 
     // Time left in the current activity, in ms and in whole seconds.
     const leftMs = () => state.running ? Math.max(0, state.endsAt - Date.now()) : state.secondsLeft * 1000;
     const secsLeft = () => Math.ceil(leftMs() / 1000);
-    const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    // Every time it shows, as the Timer shows it: 09:12 under an hour, 1:05:00 from an hour.
+    function fmt(s) {
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, '0');
+      return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${String(m).padStart(2, '0')}:${x}`;
+    }
+    const cur = () => state.tasks[state.activeIndex];
+    const fullOf = t => t ? t.minutes * 60 : 0;
     // All done: the last activity at 0, paused, with no alarm. The schedule ends there. (Nothing new is saved for it.)
     const allDone = () => state.tasks.length > 0 && !state.running && !state.alarm && state.activeIndex === state.tasks.length - 1 && state.secondsLeft === 0;
     // Sets the time left in the current activity (it keeps running if it was).
@@ -803,9 +755,6 @@
       state.secondsLeft = secs;
       if (state.running) state.endsAt = Date.now() + secs * 1000;
     }
-
-    // Cache of current slice geometry for click collision detection
-    let sliceSectors = [];
 
     // Google Emoji Keyboard Categories & Data
     let currentEditingTaskIndex = -1;
@@ -1014,54 +963,23 @@
     function getCleanTaskName(task) {
       return typedTaskName(task) || Board21.t('card.fallback');
     }
+    // A one-letter word (в, у, з, a…) keeps to the next word with a no-break space, whatever the window's language.
+    const glue = s => String(s).replace(/(?<=^|\s)(\p{L})\s+(?=\S)/gu, '$1 ');
 
-    // An activity's emoji and name, in a span. A typed name is marked translate="no": a browser never translates it, and
-    // the pseudo language's check skips it. A name left empty shows the table's word, which the check reads.
-    const MARK = '\u2063';
+    // An activity's emoji and name, in a span, for what screen readers hear. A typed name is marked translate="no": a
+    // browser never translates it, and the pseudo language's check skips it.
+    const MARK = '⁣';
     function nameSpan(task) {
       const span = document.createElement('span'), typed = typedTaskName(task);
-      span.className = 'task-name-shown';
       if (typed) span.setAttribute('translate', 'no');
       span.textContent = `${getTaskEmoji(task)} ${typed || Board21.t('card.fallback')}`.trim();
       return span;
     }
-    // Puts a row from the words table in el, with the activity where {name} goes. before: text in front, such as an icon.
-    function showWithName(el, key, task, before = '') {
+    // Puts a row from the words table in el, with the activity where {name} goes.
+    function showWithName(el, key, task) {
       const [a, b = ''] = Board21.t(key, { name: MARK }).split(MARK);
       const words = text => { const w = document.createElement('span'); w.textContent = text; return w; };
-      el.replaceChildren(...[before + a && words(before + a), nameSpan(task), b && words(b)].filter(Boolean));
-    }
-    // The line under the pie: a typed name gets "…" where it must, but the table's word for a name left empty is never
-    // cut. Its letters shrink until it fits, down to 10 px.
-    function fitName(el) {
-      el.style.fontSize = '';
-      const word = el.querySelector('.task-name-shown:not([translate])');
-      if (!word || !el.clientWidth) return;
-      let px = parseFloat(getComputedStyle(el).fontSize);
-      while (word.scrollWidth > word.clientWidth + 1 && px > 10) el.style.fontSize = (px -= 0.5) + 'px';
-    }
-
-    // The big button's icon and words, always whole: on one line, else on two, else on two without the icon, then
-    // smaller, down to 10 px.
-    function setMain(btn, icon, words) {
-      btn.dataset.icon = icon;
-      btn.dataset.words = words;
-      fit(btn);
-    }
-    function fit(btn) {
-      const { icon, words } = btn.dataset;
-      if (words === undefined) return;
-      const lines = () => { const r = document.createRange(); r.selectNodeContents(btn); return new Set(Array.from(r.getClientRects(), x => Math.round(x.bottom))).size; };
-      const fits = () => btn.scrollWidth <= btn.clientWidth + 1 && lines() <= (btn.classList.contains('two-lines') ? 2 : 1);
-      btn.classList.remove('two-lines');
-      btn.style.fontSize = '';
-      btn.textContent = icon ? icon + ' ' + words : words;
-      if (!btn.clientWidth || fits()) return;
-      btn.classList.add('two-lines');
-      if (fits()) return;
-      btn.textContent = words;
-      let px = parseFloat(getComputedStyle(btn).fontSize);
-      while (!fits() && px > 10) btn.style.fontSize = (px -= 0.5) + 'px';
+      el.replaceChildren(...[a && words(a), nameSpan(task), b && words(b)].filter(Boolean));
     }
 
     // --- Audio Feedback & Repeating Timer Alarm ---
@@ -1097,7 +1015,7 @@
       }
     }
 
-    // Plays one cycle now (🔔 Test Alarm).
+    // Plays one cycle now (Play sound, in the editor).
     function testAlarmSound() {
       try {
         const ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -1187,14 +1105,8 @@
       finishedAlerted = false;
     }
 
-    document.getElementById('clock-total-left').textContent = Board21.t('clock.totalLeft', { time: '--:--' });
-    document.getElementById('clock-next-task').textContent = Board21.t('clock.next', { name: '--' });
-
     // --- 21Board SDK Initialization ---
     async function init() {
-      canvas = document.getElementById('timer-canvas');
-      ctx = canvas.getContext('2d');
-
       const appData = await Board21.ready();
       state = readState(appData && appData.data);
       // Ended while 21Board was closed (or the alarm was already going): show it, but don't ring.
@@ -1205,69 +1117,75 @@
 
       // Another 21Board tab (or an import) changed this timer.
       Board21.on('data', incoming => {
-        const was = state.running, wasAlarm = state.alarm, before = state.tasks;
+        const was = state.running, wasAlarm = state.alarm, before = state.tasks, ended = was && state.endsAt <= Date.now() + 1000;
         state = readState(incoming);
         owed = 0;
         if (!state.alarm) finishedAlerted = false;
         if (state.running && !was) closeAudio();   // started in the other copy: the alarm is set there
-        else if (was && state.alarm && !wasAlarm) alertDone();   // the other copy saw it end first
+        else if (ended && state.alarm && !wasAlarm) alertDone();   // the other copy saw it end first
+        else if (state.alarm && !wasAlarm) { finishedAlerted = true; setAlarm(null); }   // an Undo there brought the alarm back: no ring
         plan();
-        updateMenu();
-        drawCanvas();
         announce();
         syncEditor(true, before);
+        render(true);
       });
 
       Board21.on('menu', handleMenuAction);
-      Board21.on('theme', () => drawCanvas());
+      Board21.on('theme', () => render(true));
       // Closing the window keeps a change still waiting to be saved.
-      Board21.on('beforeclose', () => { if (state.view === 'edit') { clearTimeout(saveTimer); saveTimer = 0; readEditForm(true); persistState(); } });
+      Board21.on('beforeclose', () => { if (state.view === 'edit') { clearTimeout(saveTimer); saveTimer = 0; const b = snapshot(true); readEditForm(true); persistState(edited(b)); } });
 
-      window.addEventListener('resize', () => { handleResize(); fit(document.getElementById('btn-playpause')); });
-      // The board's own buttons came or went, the window filled the board, or the board's Size changed. (It can come with
-      // no resize of the page, such as when the corner clock appears: the pie is measured again.)
-      Board21.on('resize', info => { fitCorners(info); handleResize(); });
-      setupCanvasInteractions();
+      window.addEventListener('resize', () => render(true));
+      // The board's own buttons came or went, the window filled the board, the board's Size changed, or the board's font
+      // arrived. (It can come with no resize of the page, such as when the corner clock appears.)
+      Board21.on('resize', info => { fitCorners(info); widths.clear(); render(true); });
+      // Words are measured in the board's font, so the face is laid out again once it has loaded.
+      if (document.fonts) {
+        document.fonts.ready.then(() => { widths.clear(); render(true); });
+        document.fonts.addEventListener('loadingdone', () => { widths.clear(); render(true); });
+      }
+      setupFace();
       setupEditor();
+      Board21.window.setDragFromContent(true);
 
-      updateMenu();
-      handleResize();
-
+      render(true);
       setInterval(tick, 250);
     }
 
-    // Four times a second: notices the end of the activity, keeps the alarm set, and redraws when the time shown changes.
+    // Four times a second: notices the end of the activity, keeps the alarm set, and draws the face again when the time
+    // shown changes.
     function tick() {
       if (state.running && leftMs() <= 0) {
-        // Activity reached 00:00 - trigger repeating alarm!
+        // The activity reached 00:00: the alarm rings until someone stops it.
         state.running = false;
         state.endsAt = null;
         state.secondsLeft = 0;
         state.alarm = state.tasks.length > 0;
         persistState();
         alertDone();
-        updateMenu();
       }
       plan();
       const s = secsLeft();
       if (s !== lastTickSecs) {
         lastTickSecs = s;
-        drawCanvas();
+        render();
         if (Math.ceil(s / 60) !== leftMinWas) { leftMinWas = Math.ceil(s / 60); syncEditor(false); }
       }
     }
 
     // While the window fills the board, its content keeps clear of the board's own buttons: ▦ and the clock over its
-    // bottom corners (--low), and the padlocks over its top ones while the board is locked (--top). A window that doesn't
-    // fill the board is told about them too, and stays as it is. Also the board's zoom, for a sharp pie.
+    // bottom corners (low: how far up, cl and cr: how far in), and the padlocks over its top ones while the board is
+    // locked (top). A window that doesn't fill the board is told about them too, and stays as it is.
     function fitCorners(info) {
       const w = info || (Board21.context && Board21.context.window) || {};
-      zoom = typeof w.zoom === 'number' && w.zoom > 0 && isFinite(w.zoom) ? w.zoom : 1;
+      filled = !!w.maximized;
       const c = w.maximized && w.corners && typeof w.corners === 'object' ? w.corners : null;
       const px = v => Math.min(2000, Math.max(0, Number(v) || 0));
       const reach = r => (r && (px(r.left) > 0 || px(r.right) > 0) ? px(r.height) : 0);
-      document.documentElement.style.setProperty('--low', reach(c) + 'px');
-      document.documentElement.style.setProperty('--top', reach(c && c.top) + 'px');
+      const low = reach(c);
+      corner = { low, cl: low ? px(c.left) : 0, cr: low ? px(c.right) : 0, top: reach(c && c.top) };
+      document.documentElement.style.setProperty('--low', low + 'px');
+      document.documentElement.style.setProperty('--top', corner.top + 'px');
     }
 
     // ---- What screen readers hear: worked out in one place, by comparing the schedule before and after each change made
@@ -1319,7 +1237,7 @@
       if (allDone()) return Board21.ui('title.done');
       if (state.alarm) return Board21.ui('title.timesUp');
       const t = state.tasks[state.activeIndex], name = typedTaskName(t) || Board21.ui('card.fallback'), emoji = getTaskEmoji(t);
-      const end = state.running ? mmss(secsLeft()) : secsLeft() < t.minutes * 60 ? Board21.ui('title.paused') : '';
+      const end = state.running ? fmt(secsLeft()) : secsLeft() !== t.minutes * 60 ? Board21.ui('title.paused') : '';
       if (!end) return '';
       const c = Board21.context || {}, room = innerWidth - 82 - barWidth((c.widgetName || '') + (c.instance > 1 && !c.pin ? ' ' + c.instance : ''), true) - (c.pin ? 22 : 0);
       const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(name), x => x.segment) : Array.from(name);
@@ -1330,111 +1248,62 @@
     }
 
     // --- 21Board Window Menu ---
+    // Nothing a button on the face does: Undo, Start over, Reset activity, and Edit schedule…. In the editor, Done, and Stop
+    // alarm while the alarm rings. Sent only when it changes.
+    const ICON_RESET = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';
+    const ICON_PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
     function updateMenu() {
+      let items;
       if (state.view === 'edit') {
         // (an activity that ends while the editor is open: Stop alarm there too)
-        Board21.menu.set([
-          { id: 'done_edit', label: Board21.ui('b21.done'), color: '#30d158' }
-        ].concat(state.alarm ? [{ id: 'stop_alarm', label: Board21.ui('alarm.stop'), color: '#ff3b30' }] : []));
-      } else if (state.alarm) {
-        Board21.menu.set([
-          { id: 'stop_alarm', label: Board21.ui('alarm.stop'), color: '#ff3b30' },
-          { id: 'skip_next', label: Board21.ui('controls.skip'), color: '#0a84ff' },
-          { id: 'start_over', label: Board21.ui('controls.startOver'), color: '#8e8e93' }
-        ]);
+        items = [{ id: 'done_edit', label: Board21.ui('b21.done') }].concat(state.alarm ? [{ id: 'stop_alarm', label: Board21.ui('alarm.stop') }] : []);
       } else {
-        // All done: Start over is the big button, so there's no Start. Next activity is off then, and with no activities.
-        const done = allDone();
-        Board21.menu.set([
-          ...(done ? [] : [{ id: 'play_pause', label: Board21.ui(state.running ? 'b21.pause' : 'b21.start'), color: state.running ? '#ff9f0a' : '#30d158' }]),
-          { id: 'start_over', label: Board21.ui('controls.startOver'), color: '#ff453a' },
-          { id: 'skip_next', label: Board21.ui('controls.skip'), color: '#0a84ff', disabled: done || !state.tasks.length },
-          { id: 'reset_task', label: Board21.ui('controls.reset'), color: '#8e8e93' },
-          { id: 'open_edit', label: Board21.ui('controls.edit'), color: '#5856d6' }
-        ]);
+        const n = state.tasks.length, left = secsLeft();
+        const atStart = !n || (state.activeIndex === 0 && !state.running && !state.alarm && left === fullOf(state.tasks[0]));
+        items = [
+          { id: 'undo', label: Board21.ui('menu.undo'), disabled: !state.undo.length },
+          { id: 'start_over', label: Board21.ui('controls.startOver'), icon: ICON_RESET, disabled: atStart },
+          { id: 'reset_task', label: Board21.ui('menu.reset'), disabled: !n || left === fullOf(cur()) },
+          { id: 'open_edit', label: Board21.ui('menu.edit'), icon: ICON_PENCIL }
+        ];
       }
-
-      // Update in-app play/pause / stop alarm button state
-      const playBtn = document.getElementById('btn-playpause');
-      if (playBtn) {
-        if (state.alarm) {
-          setMain(playBtn, '🔔', Board21.t('alarm.stop'));
-          playBtn.className = 'primary btn-alarming';
-          playBtn.style.background = '#ff3b30';
-          playBtn.style.color = '#ffffff';
-        } else if (state.tasks.length === 0) {
-          setMain(playBtn, '➕', Board21.t('add'));
-          playBtn.className = 'primary';
-          playBtn.style.background = 'var(--b21-accent)';
-          playBtn.style.color = 'var(--b21-on-accent)';
-        } else if (allDone()) {
-          setMain(playBtn, '', Board21.t('controls.startOver'));   // (the small ⏮ beside it says it with its icon)
-          playBtn.className = 'primary';
-          playBtn.style.background = 'var(--b21-accent)';
-          playBtn.style.color = 'var(--b21-on-accent)';
-        } else if (state.running) {
-          setMain(playBtn, '⏸', Board21.t('b21.pause'));
-          playBtn.className = 'primary';
-          playBtn.style.background = 'var(--b21-surface)';
-          playBtn.style.color = 'var(--b21-text)';
-        } else {
-          setMain(playBtn, '▶', Board21.t('b21.start'));
-          playBtn.className = 'primary';
-          playBtn.style.background = 'var(--b21-accent)';
-          playBtn.style.color = 'var(--b21-on-accent)';
-        }
-        fit(playBtn);   // (again, with its class: it changes the padding)
-      }
+      const json = JSON.stringify(items);
+      if (json !== menuWas) { menuWas = json; Board21.menu.set(items); }
     }
 
     function handleMenuAction(id) {
-      if (id === 'stop_alarm') dismissAlarm();
-      else if (id === 'play_pause') togglePlay();
+      if (id === 'undo') undo();
+      else if (id === 'stop_alarm') dismissAlarm();
       else if (id === 'start_over') startOver();
-      else if (id === 'skip_next') skipToNext();
       else if (id === 'reset_task') resetCurrentTask();
       else if (id === 'open_edit') showEditView();
       else if (id === 'done_edit') saveAndCloseEditor();
     }
 
     // --- Timer Engine ---
+    // The big button: Start or Pause, Stop alarm while it rings, Add activity with none, and Start over at All done.
     function togglePlay() {
-      if (state.alarm) {
-        dismissAlarm();
-        return;
-      }
-      if (state.tasks.length === 0) {
-        showEditView();
-        return;
-      }
-      if (allDone()) {
-        startOver();
-        return;
-      }
-      if (state.running) {
-        pauseTimer();
-      } else {
-        startTimer();
-      }
-      updateMenu();
-      drawCanvas();
+      if (state.alarm) dismissAlarm();
+      else if (!state.tasks.length) showEditView();
+      else if (allDone()) startOver();
+      else if (state.running) pauseTimer();
+      else startTimer();
     }
 
+    // Stop alarm: on to the next activity, paused at its full time. After the last one, All done.
     function dismissAlarm() {
+      const step = snapshot();
       stopAlarm();
-      // If there are more tasks, advance to next, otherwise stay finished
-      if (state.tasks.length > 1 && state.activeIndex < state.tasks.length - 1) {
-        skipToNext();
-      } else {
-        persistState();
-        updateMenu();
-        drawCanvas();
+      if (state.activeIndex < state.tasks.length - 1) {
+        state.activeIndex++;
+        state.secondsLeft = fullOf(cur());
       }
+      persistState(step);
     }
 
     function startTimer() {
       stopAlarm();
-      if (secsLeft() <= 0) state.secondsLeft = state.tasks[state.activeIndex].minutes * 60;   // finished: run it again
+      if (secsLeft() <= 0) state.secondsLeft = fullOf(cur());   // finished: run it again
       state.running = true;
       state.endsAt = Date.now() + state.secondsLeft * 1000;
       arm();
@@ -1448,562 +1317,794 @@
       persistState();
     }
 
-    // On to the next activity, at its full time. On the last one, running or paused, the schedule ends: All done. It
-    // never goes back to the first.
+    // Next: on to the next activity at its full time, running if it was. On the last one the schedule ends: All done. While
+    // the alarm rings, it does what Stop alarm does.
     function skipToNext() {
-      if (state.tasks.length === 0 || allDone()) return;
-      stopAlarm();
+      if (!state.tasks.length || allDone()) return;
+      if (state.alarm) { dismissAlarm(); return; }
+      const step = snapshot();
       if (state.activeIndex >= state.tasks.length - 1) {
         state.running = false;
         state.endsAt = null;
         state.secondsLeft = 0;
       } else {
         state.activeIndex++;
-        setLeft(state.tasks[state.activeIndex].minutes * 60);
+        setLeft(fullOf(cur()));
       }
-      drawCanvas();
-      persistState();
-      updateMenu();
+      persistState(step);
+    }
+
+    // +1:00: one more minute for this activity, up to 60 more than its own. Its saved minutes never change. While the alarm
+    // rings, the activity that ended runs again for a minute.
+    const canAddMinute = () => state.tasks.length > 0 && !allDone() && (state.alarm || secsLeft() + 60 <= fullOf(cur()) + MORE);
+    function addMinute() {
+      if (!canAddMinute()) return;
+      const step = snapshot();
+      if (state.alarm) {
+        stopAlarm();
+        state.running = true;
+        state.secondsLeft = 60;
+        state.endsAt = Date.now() + 60000;
+        arm();
+      } else if (state.running) state.endsAt += 60000;
+      else state.secondsLeft += 60;
+      persistState(step);
     }
 
     function resetCurrentTask() {
+      if (!state.tasks.length) return;
+      const step = snapshot();
       stopAlarm();
-      if (state.tasks.length === 0) return;
-      setLeft(state.tasks[state.activeIndex].minutes * 60);
-      drawCanvas();
-      persistState();
-      updateMenu();
+      setLeft(fullOf(cur()));
+      persistState(step);
     }
 
     function startOver() {
+      if (!state.tasks.length) return;
+      const step = snapshot();
       stopAlarm();
-      if (state.tasks.length === 0) return;
-      pauseTimer();
+      state.running = false;
+      state.endsAt = null;
       state.activeIndex = 0;
-      state.secondsLeft = state.tasks[0].minutes * 60;
-      drawCanvas();
-      persistState();
-      updateMenu();
+      state.secondsLeft = fullOf(state.tasks[0]);
+      persistState(step);
     }
 
-    function persistState() {
-      Board21.save({
-        totalMode: state.totalMode || 'sum',
-        totalMinutes: state.totalMinutes,
-        tasks: state.tasks,
-        activeIndex: state.activeIndex,
-        secondsLeft: state.secondsLeft,
-        running: state.running,
-        endsAt: state.endsAt,
-        alarm: state.alarm
-      });
+    // A slice or a name tapped while paused: that activity, at its full time.
+    function selectTask(index) {
+      if (state.running || state.alarm || index === state.activeIndex || index < 0 || index >= state.tasks.length) return;
+      const step = snapshot();
+      state.activeIndex = index;
+      state.secondsLeft = fullOf(cur());
+      persistState(step);
+    }
+
+    // ---- Undo: the last 20 changes, saved with the content, so a reload or another copy of 21Board can take one back.
+    // Next, +1:00, Stop alarm, Start over, Reset activity, an activity picked, and each visit to the editor that changes
+    // something. Start and Pause don't, and neither does an activity ending.
+    // snapshot: the content now, as a step (schedule: with the activities, for the editor).
+    function snapshot(schedule) {
+      const s = { activeIndex: state.activeIndex, secondsLeft: secsLeft(), running: state.running, endsAt: state.endsAt, alarm: state.alarm };
+      if (schedule) Object.assign(s, { tasks: JSON.parse(JSON.stringify(state.tasks)), totalMode: state.totalMode, totalMinutes: state.totalMinutes });
+      return s;
+    }
+    // Does the content now match step s? (A running activity by its end time, a paused one by its time left.)
+    const sameAs = s => s.activeIndex === state.activeIndex && s.running === state.running && s.alarm === state.alarm &&
+      (state.running ? s.endsAt === state.endsAt : s.secondsLeft === state.secondsLeft) &&
+      (!s.tasks || (s.totalMode === state.totalMode && s.totalMinutes === state.totalMinutes && JSON.stringify(s.tasks) === JSON.stringify(state.tasks)));
+    // The editor's step, once a change made there (from before) has happened: the content when it opened.
+    function edited(before) {
+      if (!editStep || sameAs(before)) return null;
+      const s = editStep;
+      editStep = null;
+      return s;
+    }
+    function undo() {
+      const now = Date.now();
+      if (now - undoneAt < 350) return;   // (a second tap at once is the same tap)
+      undoneAt = now;
+      if (state.view === 'edit' || !state.undo.length) return;
+      const step = state.undo.pop();
+      state = readState(Object.assign(content(), step, { undo: state.undo }));
+      // An end that has already passed comes back as the alarm, at 00:00, and an alarm brought back doesn't ring.
+      if (state.running && leftMs() <= 0) Object.assign(state, { running: false, endsAt: null, secondsLeft: 0, alarm: true });
+      finishedAlerted = state.alarm;
+      if (state.alarm) setAlarm(null);
+      if (state.running) arm();   // (it runs again: the alarm is set, as Start sets it)
+      persistState();
+    }
+
+    // The content as saved. Past 64 KB as JSON, the oldest Undo steps go first.
+    function content() {
+      const c = { totalMode: state.totalMode || 'sum', totalMinutes: state.totalMinutes, tasks: state.tasks, activeIndex: state.activeIndex,
+        secondsLeft: state.secondsLeft, running: state.running, endsAt: state.endsAt, alarm: state.alarm, undo: state.undo };
+      while (state.undo.length && JSON.stringify(c).length > MAX_SAVED) state.undo.shift();
+      return c;
+    }
+
+    // Saves the content, with step on Undo first when the change made something different. Then the alarm, what screen
+    // readers hear, the editor, the menu, and the face follow it.
+    function persistState(step) {
+      if (step && !sameAs(step)) {
+        state.undo.push(step);
+        if (state.undo.length > MAX_UNDO) state.undo.splice(0, state.undo.length - MAX_UNDO);
+      }
+      Board21.save(content());
       plan();
       announce();
       syncEditor(false);
+      render();
     }
 
-    // Helper: Compute cumulative session times
-    function getScheduleMetrics() {
-      if (state.tasks.length === 0) {
-        return {
-          totalMinutes: 0,
-          totalSessionSec: 0,
-          tasksSum: 0,
-          totalElapsedSec: 0,
-          totalRemainingSec: 0
-        };
-      }
-
-      const tasksSum = state.tasks.reduce((sum, t) => sum + Math.max(1, Number(t.minutes) || 1), 0);
-      const totalMinutes = state.totalMode === 'sum'
-        ? Math.max(1, tasksSum)
-        : Math.max(tasksSum, Number(state.totalMinutes) || tasksSum || 60);
-      const totalSessionSec = totalMinutes * 60;
-
-      // Calculate elapsed seconds prior to the current active task
-      let priorElapsedSec = 0;
-      for (let i = 0; i < state.activeIndex && i < state.tasks.length; i++) {
-        priorElapsedSec += Math.max(1, Number(state.tasks[i].minutes) || 1) * 60;
-      }
-
-      const currentTask = state.tasks[state.activeIndex];
-      const currentTaskTotalSec = currentTask ? Math.max(1, Number(currentTask.minutes) || 1) * 60 : 0;
-      const currentTaskElapsedSec = Math.max(0, currentTaskTotalSec - secsLeft());
-
-      const totalElapsedSec = Math.min(totalSessionSec, priorElapsedSec + currentTaskElapsedSec);
-      const totalRemainingSec = Math.max(0, totalSessionSec - totalElapsedSec);
-
-      return {
-        totalMinutes,
-        totalSessionSec,
-        tasksSum,
-        totalElapsedSec,
-        totalRemainingSec
-      };
+    // Time left in the whole schedule (s): the current activity's time left, the activities after it, and a Fixed time's
+    // spare minutes. (0 at All done: the schedule is over.)
+    function totalLeft() {
+      if (!state.tasks.length || allDone()) return 0;
+      const sum = state.tasks.reduce((a, t) => a + t.minutes, 0);
+      let s = secsLeft() + (state.totalMode === 'custom' ? Math.max(0, state.totalMinutes - sum) * 60 : 0);
+      for (let i = state.activeIndex + 1; i < state.tasks.length; i++) s += fullOf(state.tasks[i]);
+      return s;
     }
 
-    // --- Canvas Resize & Rendering ---
-    // The pie's canvas measured again and drawn, sharp: as many pixels for each CSS pixel as the screen shows (the
-    // device's and the board's zoom), 1 to 3. Its pixels change only when that count does (a resize comes at almost every
-    // step while the browser window is resized).
-    function handleResize() {
-      const wrapper = document.getElementById('canvas-wrapper');
-      if (!wrapper || !canvas) return;
+    // ---- The face: the pie, the names under it, the countdown, and three buttons. layout() places every part in the
+    // window's own px, stacked or side by side, whichever gives the bigger pie; paint() draws the time again each second.
+    const NS = 'http://www.w3.org/2000/svg';
+    const $ = id => document.getElementById(id);
+    const css = v => getComputedStyle(document.body).getPropertyValue(v).trim();
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    // Line icons, in the house style.
+    const ICON = {
+      play: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6v14.8L19.4 12z" fill="currentColor"/></svg>',
+      pause: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z" fill="currentColor"/></svg>',
+      next: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 5.5l9.5 6.5L5 18.5z"/><path d="M19 5.5v13"/></svg>',
+      plus: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+      bell: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.1H4.4z"/><path d="M10 20.6a2 2 0 0 0 4 0"/></svg>'
+    };
+    const TICK = 'M4.5 12.8l4.6 4.6L19.5 6.9';   // the ✓, in a box of 24
+    const INK = 1.15, INK_DY = 0.035;   // an emoji's picture is 1.15 of its font size, and Noto draws it 3.5% of that low
 
-      const rect = wrapper.getBoundingClientRect();
-      const k = Math.min(3, Math.max(1, (window.devicePixelRatio || 1) * (zoom || 1)));
+    // What the face shows: empty, done (All done), alarm, run, paused (stopped partway), or ready (at its full time).
+    function kind() {
+      if (!state.tasks.length) return 'empty';
+      if (allDone()) return 'done';
+      if (state.alarm) return 'alarm';
+      if (state.running) return 'run';
+      return secsLeft() !== fullOf(cur()) ? 'paused' : 'ready';
+    }
+    const hasTime = k => k !== 'empty' && k !== 'done';
+    // The countdown's room: the widest it gets in this activity, counting any added minutes.
+    const cdPat = () => { const s = Math.max(fullOf(cur()), secsLeft()); return s >= 36000 ? '00:00:00' : s >= 3600 ? '0:00:00' : '00:00'; };
+    const totPat = () => fmt(totalLeft()).replace(/\d/g, '0');
 
-      canvas.style.width = rect.width + 'px';
-      canvas.style.height = rect.height + 'px';
-      const w = Math.floor(rect.width * k), h = Math.floor(rect.height * k);
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      ctx.setTransform(k, 0, 0, k, 0, 0);
-
-      drawCanvas();
+    // ---- Words measured in the window's font, at a size and weight. Measured again once the board's font arrives.
+    const meas = document.createElement('span');
+    meas.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:pre;font-variant-numeric:tabular-nums;pointer-events:none';
+    meas.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(meas);
+    const widths = new Map();
+    function textW(text, px, weight = 750) {
+      const key = text + '|' + px + '|' + weight;
+      if (widths.has(key)) return widths.get(key);
+      meas.style.fontWeight = weight; meas.style.fontSize = px + 'px'; meas.textContent = text;
+      const w = meas.getBoundingClientRect().width;
+      if (w || !text) widths.set(key, w);   // (nothing measures while the window is hidden: measured again once it shows)
+      return w;
+    }
+    // The size at which text fits w, from most down to least.
+    function fitPx(text, w, most, least = 10, weight = 750) { const tw = textW(text, most, weight); return Math.max(least, tw <= w * 0.97 ? most : Math.floor(most * w * 0.97 / tw * 10) / 10); }
+    // Words on two lines: the split that makes the wider line narrowest (w: its width at px).
+    function split2(text, px, weight) {
+      const parts = String(text).split(' ');
+      let best = null;
+      for (let s = 1; s < parts.length; s++) {
+        const a = parts.slice(0, s).join(' '), b = parts.slice(s).join(' '), w = Math.max(textW(a, px, weight), textW(b, px, weight));
+        if (!best || w < best.w) best = { a, b, w };
+      }
+      return best;
     }
 
-    function drawCanvas() {
-      if (!ctx || !canvas) return;
+    const r2 = v => Math.round(v * 100) / 100;
+    const put = (e, x, y, w, h) => { const s = e.style; s.left = r2(x) + 'px'; s.top = r2(y) + 'px'; s.width = r2(w) + 'px'; if (h !== undefined) s.height = r2(h) + 'px'; };
+    const show = (e, on) => e.classList.toggle('hidden', !on);
 
-      const rect = canvas.getBoundingClientRect();
-      const width = rect.width;
-      const height = rect.height;
-      const metrics = getScheduleMetrics();
+    // ---- The buttons: the big one, then Next and +1:00. Next shows its word when the row has 400 px or more.
+    function buttonsFor(k) {
+      if (k === 'empty') return [{ id: 'btn-playpause', icon: ICON.plus, word: Board21.t('add') }];
+      if (k === 'done') return [{ id: 'btn-playpause', icon: '', word: Board21.t('controls.startOver') }];
+      const main = k === 'alarm' ? { icon: ICON.bell, word: Board21.t('alarm.stop') } : state.running ? { icon: ICON.pause, word: Board21.t('b21.pause') } : { icon: ICON.play, word: Board21.t('b21.start') };
+      return [Object.assign({ id: 'btn-playpause' }, main), { id: 'btn-next', icon: ICON.next, word: Board21.t('next'), aria: Board21.t('next') }, { id: 'btn-plus', icon: '', word: '+1:00', aria: Board21.t('plus') }];
+    }
+    // The big button's words in w px: on one line after its icon, else on two, else on two without the icon, then smaller,
+    // down to 11 px. { f, lines (two, or null), icon, w (the width it needs) }
+    function pillFit(b, w, bh, f0, pad) {
+      const iw = f => f * 1.5, one = (f, ic) => (ic ? iw(f) : 0) + textW(b.word, f) + pad;
+      if (one(f0, !!b.icon) <= w + 0.5) return { f: f0, lines: null, icon: !!b.icon, w: one(f0, !!b.icon) };
+      const best = split2(glue(b.word), 100, 750), f2 = Math.min(f0, Math.floor((bh - 6) / 2.2 * 10) / 10);
+      const two = (f, ic) => (ic ? iw(f) : 0) + best.w * f / 100 + pad;
+      if (best) for (const ic of b.icon ? [true, false] : [false]) if (two(f2, ic) <= w + 0.5) return { f: f2, lines: [best.a, best.b], icon: ic, w: two(f2, ic) };
+      const at = f => best ? two(f, false) : one(f, false);
+      let f = best ? f2 : f0;
+      while (at(f) > w + 0.5 && f > 11) f = Math.max(11, Math.round((f - 0.5) * 10) / 10);
+      return { f, lines: best ? [best.a, best.b] : null, icon: false, w: at(f) };
+    }
+    function sizeButtons(avail, bh, list, stretch) {
+      const f = Math.round(Math.max(15, bh * 0.36)), gap = Math.max(6, Math.round(bh * 0.14)), words = avail >= 400, plF = words ? f * 0.92 : f * 0.85;
+      const secs = list.slice(1), pad = bh * 0.5;
+      const secW = secs.map(s => s.id === 'btn-plus' ? Math.max(bh, textW('+1:00', plF) + (words ? bh * 0.6 : innerWidth < 400 ? 8 : 18))
+        : words ? f * 1.5 + textW(s.word, f * 0.92) + bh * 0.6 : bh);
+      const secSum = secW.reduce((a, b) => a + b, 0) + secs.length * gap;
+      const nat = pillFit(list[0], 1e6, bh, f, pad).w;
+      let mainW = Math.max(nat, bh * 2.2);
+      if (stretch) mainW = Math.max(mainW, Math.min(bh * 4.2, avail - secSum));
+      if (mainW + secSum > avail) mainW = Math.max(bh * 1.2, avail - secSum);
+      return { f, plF, gap, bh, pad, mainW, nat, main: pillFit(list[0], mainW, bh, f, pad), words, secW, secSum, rowW: mainW + secSum, list };
+    }
 
-      // (first: the line under the pie, the title bar and the pie's name follow the schedule while the editor hides it)
-      updateRunningClock(metrics);
-
-      ctx.clearRect(0, 0, width, height);
-
-      if (width <= 0 || height <= 0) return;
-
-      const cx = width / 2;
-      const cy = height / 2;
-      const outerRadius = Math.min(width, height) * 0.44;
-
-      sliceSectors = [];
-
-      if (state.tasks.length === 0) {
-        drawEmptyState(cx, cy, outerRadius);
-        return;
-      }
-
-      let startAngle = -Math.PI / 2; // 12 o'clock start
-
-      // 1. Draw Whole Pie Slices (Splitting the Total Session Time)
-      state.tasks.forEach((task, index) => {
-        const sliceMinutes = Math.max(1, Number(task.minutes) || 1);
-        const sliceAngle = (sliceMinutes / metrics.totalMinutes) * (Math.PI * 2);
-        const endAngle = startAngle + sliceAngle;
-        const isActive = index === state.activeIndex;
-
-        sliceSectors.push({
-          index,
-          startAngle,
-          endAngle,
-          cx,
-          cy,
-          outerRadius
-        });
-
-        ctx.save();
-
-        // Draw solid whole pie wedge (from center cx, cy to edge)
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, outerRadius, startAngle, endAngle);
-        ctx.closePath();
-
-        // Wedge fill
-        ctx.fillStyle = task.color;
-        ctx.globalAlpha = isActive ? 1.0 : 0.45;
-        ctx.fill();
-
-        // Crisp wedge boundary
-        ctx.strokeStyle = getThemeColor('--b21-bg', '#1c1c1e');
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        // Active task highlight rim (white in the dark theme, dark in the light one)
-        if (isActive) {
-          ctx.beginPath();
-          ctx.arc(cx, cy, outerRadius + 1, startAngle, endAngle);
-          ctx.strokeStyle = getThemeColor('--b21-text', '#ffffff');
-          ctx.lineWidth = 3.5;
-          ctx.stroke();
-        }
-
-        ctx.restore();
-
-        // Draw adaptive fitted emoji and text label for this section
-        drawSectionLabel(ctx, task, startAngle, endAngle, sliceAngle, outerRadius, cx, cy, isActive);
-
-        startAngle = endAngle;
+    // ---- The names under the pie: a tile for each activity, in schedule order. The current tile is bold and outlined,
+    // with a bar in its color that drains with its time. The others have a stripe in their slice's color, gray with a ✓
+    // when done, and their minutes under upcoming names while the window fills the board. Names that don't fit become one
+    // dot each, upcoming names showing before done ones; the current and next names always show.
+    const nameMin = u => Math.max(11, Math.ceil(u * 0.0357 * 10) / 10);
+    const dotOf = f => ({ d: Math.max(5, Math.round(f * 0.5)), g: Math.max(3, Math.round(f * 0.28)) });
+    function rowItems(k) {
+      return state.tasks.map((t, i) => {
+        const typed = typedTaskName(t);
+        return { i, t, label: glue(typed || Board21.t('card.fallback')), typed: !!typed, done: k === 'done' || i < state.activeIndex,
+          now: hasTime(k) && i === state.activeIndex, sub: k !== 'done' && i > state.activeIndex ? Board21.t('edit.minutes', { n: t.minutes }) : '' };
       });
-
-      // 2. Unassigned / Buffer Time Slice (if tasks sum to less than total time)
-      if (metrics.tasksSum < metrics.totalMinutes) {
-        const remainingBufferAngle = ((metrics.totalMinutes - metrics.tasksSum) / metrics.totalMinutes) * (Math.PI * 2);
-        const bufferEnd = startAngle + remainingBufferAngle;
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, outerRadius, startAngle, bufferEnd);
-        ctx.closePath();
-        ctx.fillStyle = getThemeColor('--b21-surface', '#2c2c2e');
-        ctx.globalAlpha = 0.6;
-        ctx.fill();
-        ctx.strokeStyle = getThemeColor('--b21-bg', '#1c1c1e');
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.restore();
+    }
+    // One plan for the row A px wide (o: f, side, mins, wrap, and clip, the most a name may take), or null when even the
+    // current and next names don't fit.
+    function rowPlan(k, A, o) {
+      const f = o.f, mf = Math.max(11, Math.round(f * 0.75 * 10) / 10), zh = Math.max(11, Math.round(f * 0.85));
+      const bw = 2, p = Math.max(3, Math.round(f * 0.27)), pv = o.side === 'stacked' ? p : Math.max(1, Math.round(f * 0.12)), g = Math.max(6, Math.round(f * 0.65)), pbH = Math.max(4, Math.round(f * 0.34));
+      const items = rowItems(k), N = items.length;
+      for (const it of items) {
+        const wt = it.now ? 800 : 750;
+        it.one = textW(it.label, f, wt);
+        it.two = o.wrap ? split2(it.label, f, wt) : null;
+        it.subW = o.mins && it.sub ? textW(it.sub, mf, 600) : 0;
+        it.lines = 1;
       }
-
-      // 3. Clock Dial Rim & Minute Ticks
-      drawClockTicks(cx, cy, outerRadius);
-
-      // 4. Clock Hand: Line showing exact progress & remaining total time
-      drawClockProgressHand(cx, cy, outerRadius, metrics);
+      const nameW = it => Math.min(it.lines === 2 ? it.two.w : it.one, o.clip || Infinity);
+      const q = dotOf(f), dotsW = n => Math.min(Math.ceil(n * q.d + (n - 1) * q.g + 2 * p), o.dots || Infinity);
+      // (Dots wrap onto more lines when o.dots holds them narrower: dotsH is their height.)
+      const dotsH = n => Math.ceil(n / Math.max(1, Math.floor((dotsW(n) - 2 * p + q.g) / (q.d + q.g)))) * (q.d + q.g);
+      const widthOf = it => {
+        if (it.more) return dotsW(it.more);
+        if (it.now) return Math.ceil(nameW(it) + 2 * (bw + p) + 0.5);
+        return Math.ceil(Math.max(nameW(it), it.subW, zh) + 0.5);
+      };
+      const sumW = list => list.reduce((s, it) => s + widthOf(it), 0) + Math.max(0, list.length - 1) * g;
+      // Two lines for the names that gain the most, until the row fits.
+      if (o.wrap && sumW(items) > A) {
+        const gain = it => { it.lines = 2; const w2 = widthOf(it); it.lines = 1; return widthOf(it) - w2; };
+        for (const it of items.filter(it => it.two && gain(it) > 0.5).sort((a, b) => gain(b) - gain(a))) { if (sumW(items) <= A) break; it.lines = 2; }
+      }
+      let shown = items, a = 0, b = N;
+      if (sumW(items) > A) {
+        const at = k === 'done' ? N - 1 : state.activeIndex;
+        a = at; b = Math.min(N, at + 2); if (b - a < 2 && a > 0) a -= 1;
+        const build = (a, b) => [...(a > 0 ? [{ more: a, from: 0 }] : []), ...items.slice(a, b), ...(b < N ? [{ more: N - b, from: b }] : [])];
+        if (sumW(build(a, b)) > A) return null;
+        while (b < N && sumW(build(a, b + 1)) <= A) b += 1;   // what comes next first,
+        while (a > 0 && sumW(build(a - 1, b)) <= A) a -= 1;   // then back over the done ones
+        shown = build(a, b);
+      }
+      const names = shown.filter(it => !it.more);
+      const lines = Math.max(1, ...names.filter(it => !it.now).map(it => it.lines));
+      const mins = o.mins && names.some(it => it.sub);
+      const nowIt = names.find(it => it.now);
+      const otherH = zh + lines * 1.12 * f + (mins ? 2 + mf * 1.15 : 0);
+      const nowH = nowIt ? 2 * (bw + pv) + nowIt.lines * 1.12 * f + 3 + pbH : 0;
+      const dotH = Math.max(0, ...shown.filter(it => it.more).map(it => zh + dotsH(it.more)));
+      const T = N ? Math.ceil(Math.max(otherH, nowH, dotH, f * 1.6) + 2) : 0;   // (+2: line boxes round up)
+      return { o, f, mf, zh, bw, p, pv, g, pbH, items: shown, all: shown.length === N && names.length === N, names: names.length, T, width: sumW(shown), widthOf, nameW };
+    }
+    // The best row for width A: all the names when the window is 400 px wide or more and they fit, then the lowest row.
+    function bestRow(k, A, f, side, opts = {}) {
+      const cands = [];
+      for (const mins of new Set([!!(opts.mins !== false && filled)])) for (const wrap of [false, true]) {
+        const r = rowPlan(k, A, { f, side, mins, wrap, clip: opts.clip, dots: opts.dots });
+        if (r) cands.push(r);
+      }
+      if (!cands.length) return null;
+      cands.sort((x, y) => (opts.wantAll ? (y.all - x.all) || (y.names - x.names) : 0) || (x.T - y.T) || (y.names - x.names));
+      return cands[0];
+    }
+    // A row always: smaller names, down to 11 px, then many dots on more lines, then, for a single word too long for the
+    // row, its start and "…".
+    function anyRow(k, A, f0, side, opts) {
+      for (let f = f0; ; f = Math.max(11, f - 1)) {
+        const r = bestRow(k, A, f, side, opts);
+        if (r || f <= 11) { if (r) return r; break; }
+      }
+      const dots = Math.max(30, Math.round(A * 0.18));
+      return bestRow(k, A, 11, side, Object.assign({}, opts, { dots })) ||
+        bestRow(k, A, 11, side, Object.assign({}, opts, { dots, clip: Math.max(22, (A - 2 * dots - 40) / 2 - 12) }));
     }
 
-    // --- Adaptive Section Label Fitting ---
-    function drawSectionLabel(ctx, task, startAngle, endAngle, sliceAngle, outerRadius, cx, cy, isActive) {
-      if (sliceAngle < 0.14) return; // Too narrow to fit content
-
-      const midAngle = startAngle + sliceAngle / 2;
-      const isWholeCircle = sliceAngle >= Math.PI * 1.95;
-
-      // Position label at optimal radius (widest safe area of the wedge)
-      const halfAngle = Math.min(Math.PI / 2, sliceAngle / 2);
-      const sinHalf = Math.sin(halfAngle);
-      const rRatio = isWholeCircle ? 0.52 : Math.min(0.72, Math.max(0.52, 1 / (1 + sinHalf * 1.1)));
-      const labelDist = outerRadius * rRatio;
-
-      const lx = isWholeCircle ? cx : cx + Math.cos(midAngle) * labelDist;
-      const ly = isWholeCircle ? cy - outerRadius * 0.28 : cy + Math.sin(midAngle) * labelDist;
-
-      // Safe bounds strictly inside the slice geometry
-      const chord = isWholeCircle ? outerRadius * 1.6 : 2 * labelDist * sinHalf;
-      const radialSpace = outerRadius - 16;
-      const maxSafeWidth = Math.max(16, Math.min(chord * 0.86, outerRadius * 0.85));
-      const maxSafeHeight = Math.max(16, Math.min(chord * 0.86, radialSpace * 0.65));
-
-      const emoji = getTaskEmoji(task);
-      const cleanName = getCleanTaskName(task);
-
-      ctx.save();
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      // Dark letters or white, whichever reads better on the slice as it's drawn: its colour while it's the current
-      // activity, or faded over the window's background.
-      const shown = blend(task.color, getThemeColor('--b21-bg', '#ffffff'), isActive ? 1 : 0.45);
-      const dark = contrastOf(shown, [17, 24, 39]) >= contrastOf(shown, [255, 255, 255]);
-      ctx.fillStyle = dark ? '#111827' : '#ffffff';
-      ctx.shadowColor = dark ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.35)';
-      ctx.shadowBlur = 3;
-
-      // Compute fitted text layout
-      let textLayout = null;
-      const minTextSize = 9;
-      const maxTextSize = Math.max(minTextSize, Math.min(20, Math.floor(maxSafeWidth * 0.24), Math.floor(maxSafeHeight * 0.28)));
-
-      if (cleanName && maxSafeWidth >= 32 && maxSafeHeight >= 24 && sliceAngle >= 0.28) {
-        textLayout = computeFittedTextLayout(ctx, cleanName, maxSafeWidth, maxSafeHeight, maxTextSize, minTextSize);
-      }
-
-      // Compute emoji size and total vertical span
-      let emojiSize;
-      let totalContentHeight;
-      const gap = 3;
-
-      if (textLayout) {
-        const availForEmoji = Math.max(12, maxSafeHeight - textLayout.totalHeight - gap);
-        emojiSize = Math.max(12, Math.min(32, availForEmoji, maxSafeWidth * 0.5));
-        totalContentHeight = emojiSize + gap + textLayout.totalHeight;
-      } else {
-        emojiSize = Math.max(12, Math.min(36, maxSafeHeight * 0.75, maxSafeWidth * 0.75));
-        totalContentHeight = emojiSize;
-      }
-
-      // Draw Emoji
-      const topY = ly - totalContentHeight / 2;
-      const emojiCenterY = topY + emojiSize / 2;
-
-      ctx.font = `${Math.round(emojiSize)}px -apple-system, "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
-      ctx.fillText(emoji || '⭐', lx, emojiCenterY);
-
-      // Draw Fitted Text
-      if (textLayout && textLayout.lines.length > 0) {
-        ctx.font = `700 ${textLayout.fontSize}px ${textFont()}`;
-        let curLineY = topY + emojiSize + gap + textLayout.fontSize / 2;
-        const lineSpacing = textLayout.fontSize + 2;
-
-        for (let i = 0; i < textLayout.lines.length; i++) {
-          ctx.fillText(textLayout.lines[i], lx, curLineY);
-          curLineY += lineSpacing;
-        }
-      }
-
-      ctx.restore();
+    // ---- Placing the face. Every size comes from the window's own size, and the board's corners stay clear.
+    let L = null, layoutKey = '';
+    function render(force) {
+      const k = kind();
+      updateMenu();
+      const title = titleText();
+      if (title !== titleWas) { titleWas = title; Board21.window.setTitle(title); }
+      if (state.view !== 'timer') return;
+      const W = innerWidth, H = innerHeight;
+      const key = [W, H, corner.low, corner.cl, corner.cr, corner.top, filled, k, state.activeIndex, hasTime(k) ? cdPat() : '', totPat(), JSON.stringify(state.tasks),
+        Board21.language, Board21.theme, state.totalMode, state.totalMinutes].join('|');
+      if (force || key !== layoutKey) { layoutKey = key; layout(k, W, H); }
+      paint(k);
     }
 
-    function computeFittedTextLayout(ctx, text, maxWidth, maxHeight, maxTextSize, minTextSize) {
-      if (!text) return null;
+    function layout(k, W, H) {
+      document.body.classList.toggle('dark', Board21.theme === 'dark');
+      const list = buttonsFor(k);
+      const S = planStacked(k, W, H, list), B = planSide(k, W, H, list);
+      // Side by side when the pie gets bigger that way.
+      const G = !S ? B : !B ? S : (B.D > S.D + 0.5 ? B : S);
+      L = G;
+      $('view-timer').classList.toggle('faceless', !G);   // (too small for any face: only while a window is being resized)
+      if (!G) return;
+      Object.assign(G, { list, k });
+      placeDial(k, G);
+      placeRow(k, G);
+      placeTime(k, G);
+      placeButtons(k, G);
+    }
 
-      const family = textFont();
-      const fontFor = (sz) => `700 ${sz}px ${family}`;
-      const availHeight = Math.max(minTextSize, maxHeight - 16);
+    function planStacked(k, W, H, list) {
+      const c = corner, u = Math.min(W, H), pad = Math.max(6, Math.round(u * 0.02)), gap = Math.max(5, Math.round(u * 0.015));
+      const bh = Math.max(48, Math.round(u * 0.11)), A = W - 2 * pad;
+      // The buttons sit between the board's corners when they reach into the window, above them when they don't fit there.
+      let bx = pad, bw = A, lift = 0, btn = sizeButtons(A, bh, list, true);
+      if (c.low) {
+        const l0 = Math.max(pad, c.cl + pad), w0 = Math.min(W - pad, W - c.cr - pad) - l0, b2 = sizeButtons(w0, bh, list, true);
+        const fits = k === 'done' ? textW(Board21.t('allDone'), 16, 800) + gap * 2 + b2.nat <= w0 : b2.rowW <= w0 + 0.5 && !b2.main.lines;
+        if (fits) { bx = l0; bw = w0; btn = b2; } else lift = c.low;
+      }
+      const finF = k === 'done' ? Math.round(Math.min(bh * 0.62, fitPx(Board21.t('allDone'), Math.max(40, bw - pillFit(list[0], bw * 0.6, bh, btn.f, btn.pad).w - gap * 2), bh * 0.62, 11, 800))) : 0;
+      // The names stay clear of the corners too: a little higher when that costs the pie little, else between them.
+      const over = c.low ? (H - pad - bh - lift - gap) - (H - c.low) : 0;
+      const raise = over > 0 && over <= 24 ? over : 0, inBand = over > 24;
+      const fixed = c.top + 2 * pad + bh + lift + 2 * gap + raise;
+      const RX = inBand ? Math.max(pad, c.cl + pad) : pad, RA = inBand ? Math.min(W - pad, W - c.cr - pad) - RX : A;
+      const f0 = nameMin(u);
+      let row = anyRow(k, RA, f0, 'stacked', { wantAll: W >= 400 });
+      if (!row) return null;
+      // Room to spare under a pie as wide as the window: bigger names.
+      const spare = H - fixed - row.T - Math.min(A, H - fixed - row.T);
+      if (spare > 2 && !row.o.clip && row.T) {
+        let lo = 1, hi = 4;
+        for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2, r = rowPlan(k, RA, Object.assign({}, row.o, { f: row.f * m })); if (r && r.T <= row.T + spare && r.names >= row.names) lo = m; else hi = m; }
+        row = rowPlan(k, RA, Object.assign({}, row.o, { f: row.f * lo })) || row;
+      }
+      const D = Math.min(A, H - fixed - row.T);
+      if (D < 60) return null;
+      const btnY = H - pad - bh - lift, rowY = btnY - gap - raise - row.T;
+      const dialY = c.top + pad + Math.max(0, (rowY - gap - pad - c.top - D) / 2);
+      // Total left, filling the board: at the end of the names when there's room.
+      const totF = Math.round(row.f * 0.9), totW = filled && hasTime(k) ? Math.ceil(textW(Board21.t('clock.totalLeft', { time: totPat() }), totF, 650)) + 2 : 0;
+      return { wide: false, W, H, pad, gap, D, dial: { x: (W - D) / 2, y: dialY }, row, rowBox: [RX, rowY, RA, row.T], btn, finF, btnBox: [bx, btnY, bw, bh],
+        cdFloor: hasTime(k) ? Math.ceil(u * 0.0935 * 10) / 10 : 0, totF, totW, totInRow: !!totW && RA - row.width >= totW + row.g * 3 };
+    }
 
-      // 1. Single line: try font sizes from max down to min
-      for (let sz = Math.min(maxTextSize, Math.floor(availHeight)); sz >= minTextSize; sz--) {
-        ctx.font = fontFor(sz);
-        if (ctx.measureText(text).width <= maxWidth) {
-          return { lines: [text], fontSize: sz, totalHeight: sz };
+    function planSide(k, W, H, list) {
+      const c = corner, u = Math.min(W, H), pad = Math.max(6, Math.round(u * 0.02)), gap = Math.max(6, Math.round(u * 0.02));
+      const f0 = nameMin(u), A = W - 2 * pad, inBand = c.low && c.low > pad;
+      const RX = inBand ? Math.max(pad, c.cl + pad) : pad, RA = inBand ? Math.min(W - pad, W - c.cr - pad) - RX : A;
+      // Names and minutes; names alone when the minutes would cost the pie more than a fifth of the window's height.
+      let row = anyRow(k, RA, f0, 'side', { wantAll: W >= 400, mins: true });
+      if (!row || H - c.top - 2 * pad - gap - row.T < H * 0.8) { const r2 = anyRow(k, RA, f0, 'side', { wantAll: W >= 400, mins: false }); if (r2 && (!row || r2.T < row.T)) row = r2; }
+      if (!row) return null;
+      // Total left, at the end of the names, only when the window fills the board: names on two lines to make room.
+      let totF = 0, totW = 0, totInRow = false;
+      if (filled && hasTime(k)) {
+        totF = Math.round(row.f * 0.9);
+        totW = Math.ceil(textW(Board21.t('clock.totalLeft', { time: totPat() }), totF, 650)) + 2;
+        const need = totW + row.g * 3;
+        if (RA - row.width < need) { const r3 = bestRow(k, RA - need, row.f, 'side', { wantAll: true, mins: row.o.mins }); if (r3 && r3.all) row = r3; }
+        totInRow = RA - row.width >= need;
+      }
+      const pieH = H - c.top - 2 * pad - gap - row.T;
+      const bh = Math.max(48, Math.round(Math.min(u * 0.115, pieH * 0.17)));
+      const b1 = sizeButtons(300, bh, list, false);
+      const btnMin = list.length > 1 ? b1.secSum - b1.gap : bh * 2.2;   // two rows: Next and +1:00 under the big button
+      const colMin = Math.max(hasTime(k) ? textW(cdPat(), Math.max(21, W * 0.115), 800) / 0.97 + 2 : textW(Board21.t('allDone'), Math.max(16, u * 0.08), 800), btnMin);
+      const pg = W < 400 ? pad : Math.round(gap * 1.5);   // between the pie and the column
+      const D = Math.min(pieH, W - 2 * pad - pg - colMin);
+      if (D < 60) return null;
+      // Clear of the board's corners: the pie moves right of ▦ when it reaches down into them.
+      const px = c.low && c.top + pad + pieH > H - c.low - 0.5 ? Math.max(pad, c.cl + pad) : pad;
+      const dial = { x: px, y: c.top + pad + (pieH - D) / 2 };
+      const sx = px + D + pg, sw = W - pad - sx - (c.low && dial.y + D > H - c.low ? c.cr : 0);
+      return { wide: true, W, H, pad, gap, D, dial, row, rowBox: [RX, H - pad - row.T, RA, row.T], bh, sx, sw, pieH, totF, totW, totInRow };
+    }
+
+    // ---- The pie: every slice's true share from 12 o'clock, clockwise. No words in it. In its own px, from its middle:
+    // angles from 12 o'clock, clockwise, and y down.
+    const P = (cx, cy, rr, a) => [cx + rr * Math.sin(a), cy - rr * Math.cos(a)];
+    function placeDial(k, G) {
+      const { D, dial } = G, svg = $('pie');
+      put(svg, dial.x, dial.y, D, D);
+      svg.setAttribute('width', r2(D)); svg.setAttribute('height', r2(D)); svg.setAttribute('viewBox', `0 0 ${r2(D)} ${r2(D)}`);
+      const r = r2(D) / 2, band = hasTime(k) ? Math.max(2.5, r * 0.03) : 0, bandGap = band ? Math.max(1, r * 0.012) : 0;
+      const R = r - band - bandGap - 0.5, sep = Math.max(1.5, R * 0.012);
+      const sum = state.tasks.reduce((a, t) => a + t.minutes, 0) || 1;
+      const total = state.totalMode === 'custom' ? Math.max(sum, state.totalMinutes) : sum;
+      // Stacked: the countdown sits in a circle in the middle, in the same place for every activity, big enough for it.
+      let H0 = 0, holeF = 0;
+      if (!G.wide && hasTime(k)) {
+        const kk = textW(cdPat(), 100, 800) / 100, diag = Math.hypot(kk / 2, 0.727 / 2);
+        H0 = Math.min(R * 0.5, Math.max(R * 0.34, G.cdFloor * diag + 4));
+        holeF = Math.floor((H0 - 4) / diag * 10) / 10;
+      }
+      // The current slice pops out by the band's room, less its outline.
+      const ol = band ? Math.max(2, Math.round(r * 0.014 * 2) / 2) : 0, pop = band ? Math.max(0, band + bandGap - ol) : 0;
+      G.pie = { r, R, H: H0, holeF, sep, total, sum, ol, pop };
+      svg.setAttribute('data-cx', r2(r)); svg.setAttribute('data-cy', r2(r)); svg.setAttribute('data-r', r2(R)); svg.setAttribute('data-hole', r2(H0));
+      let a = 0;
+      G.slices = state.tasks.map((t, i) => { const a0 = a; a += t.minutes / total * Math.PI * 2; return { i, t, a0, a1: a, done: k === 'done' || i < state.activeIndex, now: hasTime(k) && i === state.activeIndex }; });
+      placePictures(G);
+    }
+
+    // How far a square box (middle x, y from the pie's middle, side b) stays inside slice s: its least room to the pie's
+    // edge, the middle circle, and both straight edges (their lines, under half the pie; their segments, over half).
+    function boxRoom(x, y, b, s, R, H) {
+      const h = b / 2, cs = [[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h]], th = s.a1 - s.a0;
+      let room = Infinity;
+      for (const [px, py] of cs) room = Math.min(room, R - Math.hypot(px, py));
+      if (H) room = Math.min(room, Math.hypot(Math.max(Math.abs(x) - h, 0), Math.max(Math.abs(y) - h, 0)) - H);
+      if (th >= Math.PI * 2 - 1e-9) return room;
+      if (th <= Math.PI) {
+        for (const [a, sg] of [[s.a0, 1], [s.a1, -1]]) for (const [px, py] of cs) room = Math.min(room, sg * (px * Math.cos(a) + py * Math.sin(a)));
+        return room;
+      }
+      const ang = (Math.atan2(x, -y) + Math.PI * 2) % (Math.PI * 2);
+      if (ang < s.a0 - 1e-9 || ang > s.a1 + 1e-9) return -1;
+      for (const a of [s.a0, s.a1]) {
+        const ex = Math.sin(a) * R, ey = -Math.cos(a) * R;
+        for (let i = 0; i <= 40; i++) { const px = ex * i / 40, py = ey * i / 40; room = Math.min(room, Math.hypot(Math.max(x - h - px, 0, px - x - h), Math.max(y - h - py, 0, py - y - h))); }
+      }
+      return room;
+    }
+    const boxGap = (x, y, b, o) => Math.hypot(Math.max(0, Math.abs(x - o.x) - (b + o.b) / 2), Math.max(0, Math.abs(y - o.y) - (b + o.b) / 2));
+    // The largest b (up to most) for which ok(b) holds, or 0.
+    function largest(ok, most) {
+      if (!ok(0.5)) return 0;
+      if (ok(most)) return most;
+      let lo = 0.5, hi = most;
+      for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
+      return lo;
+    }
+
+    // Each slice's picture, as Tyler asked: centered in its slice with room all around, as big as it can be. It sits in the
+    // middle of the largest circle inside the slice, m from every side, at most that circle's width less m on each side
+    // and 0.6 R. Slices with the same minutes take the same size, so a slice's angle sets its size, never its place on the
+    // clock. A picture under 12 px isn't drawn. A done slice's ✓ goes in its biggest free spot (placeTick).
+    function placePictures(G) {
+      const { R, H } = G.pie, m = Math.max(3, 0.03 * R), whole = G.slices.length === 1 && G.slices[0].a1 - G.slices[0].a0 >= Math.PI * 2 - 1e-9;
+      G.pie.m = m;
+      for (const s of G.slices) {
+        const th = s.a1 - s.a0, sn = Math.sin(Math.min(th, Math.PI) / 2), room = t => Math.min(R - t, H ? t - H : Infinity, th < Math.PI ? t * sn : t);
+        let t, ang = (s.a0 + s.a1) / 2, rho;
+        if (whole) { t = H ? (R + H) / 2 : 0; ang = 0; rho = H ? (R - H) / 2 : R; }
+        else {
+          if (th >= Math.PI) t = (R + H) / 2;
+          else if (!H) t = R / (1 + sn);
+          else t = [R / (1 + sn), (R + H) / 2].map(x => Math.min(R, Math.max(H, x))).reduce((b, x) => room(x) > room(b) ? x : b);
+          rho = room(t);
         }
+        const x = t * Math.sin(ang), y = -t * Math.cos(ang);
+        s.pic = { x, y, b: largest(b => boxRoom(x, y, b, s, R, H) >= m, Math.max(0.5, Math.min(2 * (rho - m), 0.6 * R))) };
       }
-
-      // 2. Two lines: split words evenly if there is vertical room
-      const words = text.split(/\s+/).filter(Boolean);
-      if (words.length >= 2 && availHeight >= minTextSize * 2 + 2) {
-        let bestSplit = 1;
-        let minDiff = Infinity;
-        for (let i = 1; i < words.length; i++) {
-          const l1 = words.slice(0, i).join(' ');
-          const l2 = words.slice(i).join(' ');
-          const diff = Math.abs(l1.length - l2.length);
-          if (diff < minDiff) {
-            minDiff = diff;
-            bestSplit = i;
-          }
+      const sizes = G.slices.map(s => s.pic.b);
+      G.slices.forEach(s => { s.pic.b = Math.min(...G.slices.filter(o => o.t.minutes === s.t.minutes).map(o => sizes[o.i])); s.drawn = s.pic.b / INK >= 12; });
+      for (const s of G.slices) s.tick = s.done ? placeTick(s, G) : null;
+    }
+    // A done slice's ✓: the largest square inside the slice, m from every side and 2m from its picture, up to half the
+    // picture's box, and at least 8 px. With no such spot, its picture shrinks until there is one.
+    function placeTick(s, G) {
+      const { R, H, m } = G.pie;
+      for (let tries = 0; tries < 16; tries++) {
+        const pic = s.drawn ? s.pic : null, most = Math.max(8, s.pic.b / 2);
+        const fit = (x, y) => largest(b => boxRoom(x, y, b, s, R, H) >= m && (!pic || boxGap(x, y, b, pic) >= 2 * m), most);
+        let best = { b: 0 };
+        for (let ri = 0; ri <= 14; ri++) {
+          const t = H + (R - H) * ri / 14;
+          for (let ai = 1; ai < 12; ai++) { const a = s.a0 + (s.a1 - s.a0) * ai / 12, x = t * Math.sin(a), y = -t * Math.cos(a), b = fit(x, y); if (b > best.b) best = { x, y, b }; }
         }
-        const line1 = words.slice(0, bestSplit).join(' ');
-        const line2 = words.slice(bestSplit).join(' ');
-
-        const max2LineSize = Math.min(maxTextSize, Math.floor((availHeight - 2) / 2));
-        for (let sz = max2LineSize; sz >= minTextSize; sz--) {
-          ctx.font = fontFor(sz);
-          const w1 = ctx.measureText(line1).width;
-          const w2 = ctx.measureText(line2).width;
-          if (w1 <= maxWidth && w2 <= maxWidth) {
-            return { lines: [line1, line2], fontSize: sz, totalHeight: sz * 2 + 2 };
-          }
+        // then a closer look around the best spot
+        for (let step = (R - H) / 28; best.b && best.b < most && step > 0.25;) {
+          let moved = false;
+          for (const [dx, dy] of [[step, 0], [-step, 0], [0, step], [0, -step]]) { const b = fit(best.x + dx, best.y + dy); if (b > best.b + 1e-6) { best = { x: best.x + dx, y: best.y + dy, b }; moved = true; } }
+          if (!moved) step /= 2;
         }
+        if (best.b >= 8) return best;
+        if (!pic) return null;
+        s.pic.b *= 0.9;
+        s.drawn = s.pic.b / INK >= 12;
       }
-
-      // 3. Fallback: single line truncated with ellipsis at minTextSize measured precisely
-      const sz = minTextSize;
-      ctx.font = fontFor(sz);
-      let truncated = text;
-      while (truncated.length > 1 && ctx.measureText(truncated + '…').width > maxWidth) {
-        truncated = truncated.slice(0, -1);
-      }
-      if (truncated.length > 0 && ctx.measureText(truncated + '…').width <= maxWidth) {
-        return { lines: [truncated + '…'], fontSize: sz, totalHeight: sz };
-      }
-
       return null;
     }
 
-    // Draw clock minute tick marks around the perimeter
-    function drawClockTicks(cx, cy, radius) {
-      ctx.save();
-      ctx.strokeStyle = getThemeColor('--b21-border', '#3a3a3c');
-      ctx.lineWidth = 1;
-
-      // 12 clock hour/section marks
-      for (let i = 0; i < 12; i++) {
-        const angle = -Math.PI / 2 + (i / 12) * (Math.PI * 2);
-        const innerTick = radius * 0.94;
-        const x1 = cx + Math.cos(angle) * innerTick;
-        const y1 = cy + Math.sin(angle) * innerTick;
-        const x2 = cx + Math.cos(angle) * radius;
-        const y2 = cy + Math.sin(angle) * radius;
-
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-      }
-
-      // Outer bezel line
-      ctx.beginPath();
-      ctx.arc(cx, cy, outerRadiusBound(radius), 0, Math.PI * 2);
-      ctx.strokeStyle = getThemeColor('--b21-border', '#3a3a3c');
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    function outerRadiusBound(r) {
-      return r + 2;
-    }
-
-    // Draw the clock hand as a red arrow showing current session position and remaining time
-    function drawClockProgressHand(cx, cy, radius, metrics) {
-      const progressFraction = Math.min(1, Math.max(0, metrics.totalElapsedSec / (metrics.totalSessionSec || 1)));
-      const handAngle = -Math.PI / 2 + progressFraction * (Math.PI * 2);
-
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(handAngle);
-
-      // Shadow for depth above the pie chart
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-      ctx.shadowBlur = 6;
-      ctx.shadowOffsetX = 1;
-      ctx.shadowOffsetY = 2;
-
-      const handLength = radius * 0.95;
-      const headLength = Math.max(16, radius * 0.16);
-      const headWidth = Math.max(14, radius * 0.12);
-      const shaftWidth = Math.max(4, radius * 0.035);
-
-      // Red Arrow Shape with arrowhead and counterweight tail
-      ctx.beginPath();
-      ctx.moveTo(-radius * 0.08, -shaftWidth / 2);
-      ctx.lineTo(handLength - headLength, -shaftWidth / 2);
-      ctx.lineTo(handLength - headLength, -headWidth / 2);
-      ctx.lineTo(handLength, 0); // Arrow tip
-      ctx.lineTo(handLength - headLength, headWidth / 2);
-      ctx.lineTo(handLength - headLength, shaftWidth / 2);
-      ctx.lineTo(-radius * 0.08, shaftWidth / 2);
-      ctx.closePath();
-
-      // Bold red fill
-      ctx.fillStyle = '#ff3b30';
-      ctx.fill();
-
-      // High-contrast white border to stay distinct across all slice colors
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.8;
-      ctx.lineJoin = 'round';
-      ctx.stroke();
-
-      // Center Pivot Pin
-      ctx.beginPath();
-      ctx.arc(0, 0, Math.max(6, radius * 0.055), 0, Math.PI * 2);
-      ctx.fillStyle = '#ff3b30';
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Center pivot highlight
-      ctx.beginPath();
-      ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-
-      ctx.restore();
-    }
-
-    // Update the running clock underneath the canvas
-    function updateRunningClock(metrics) {
-      const taskNameEl = document.getElementById('clock-task-name');
-      const taskTimeEl = document.getElementById('clock-task-time');
-      const totalLeftEl = document.getElementById('clock-total-left');
-      const nextTaskEl = document.getElementById('clock-next-task');
-
-      if (!taskNameEl) return;
-
-      const done = allDone();
-      const title = titleText();
-      if (title !== titleWas) { titleWas = title; Board21.window.setTitle(title); }
-      // The pie, for screen readers: the activity and its minutes left (rounded up), Time's up, All done, or empty.
-      const named = t => `${getTaskEmoji(t)} ${getCleanTaskName(t)}`, cur = state.tasks[state.activeIndex] || state.tasks[0];
-      const label = !state.tasks.length ? Board21.t('empty') : done ? Board21.t('allDone') : state.alarm ? Board21.t('clock.timesUp', { name: named(cur) })
-        : Board21.t('pie.label', { name: named(cur), n: Math.ceil(secsLeft() / 60) });
-      if (label !== pieLabel) { pieLabel = label; canvas.setAttribute('aria-label', label); }
-      document.getElementById('btn-skip').disabled = done || !state.tasks.length;
-
-      if (state.tasks.length === 0) {
-        taskNameEl.classList.remove('ringing');
-        taskNameEl.textContent = Board21.t('clock.none');
-        fitName(taskNameEl);
-        taskNameEl.style.color = 'var(--b21-muted)';
-        taskTimeEl.innerText = "00:00";
-        taskTimeEl.classList.remove('is-alarming');
-        totalLeftEl.textContent = Board21.t('clock.totalLeft', { time: '00:00' });
-        nextTaskEl.textContent = '';   // (the dial says "Tap to add one")
+    function placeTime(k, G) {
+      const tm = $('clock-task-time'), fin = $('all-done'), np = $('now-pic'), total = $('clock-total-left');
+      show(tm, hasTime(k)); show(fin, k === 'done'); show(np, false); G.cp = null;
+      const old = $('now-badge'); if (old) old.remove();
+      const totCol = filled && hasTime(k) && !G.totInRow && G.wide;
+      show(total, filled && hasTime(k) && (G.totInRow || G.wide));
+      if (!G.wide) {
+        if (G.pie.H) {   // the countdown in the middle circle
+          const f = G.pie.holeF, cx = G.dial.x + G.D / 2, cy = G.dial.y + G.D / 2;
+          tm.style.fontSize = f + 'px'; tm.style.lineHeight = f + 'px';
+          put(tm, cx - G.pie.H, cy - f / 2 + (0.5 - (0.864 - 0.727 / 2)) * f, 2 * G.pie.H, f);
+        }
+        if (k === 'done') { fin.textContent = Board21.t('allDone'); fin.style.fontSize = G.finF + 'px'; }
         return;
       }
-
-      const activeTask = state.tasks[state.activeIndex] || state.tasks[0];
-
-      if (done) {
-        // After the last activity: All done!, in the text colour (a word of ours: never cut, smaller if it must be).
-        const words = document.createElement('span');
-        words.className = 'task-name-shown';
-        words.textContent = Board21.t('allDone');
-        taskNameEl.classList.remove('ringing');
-        taskNameEl.replaceChildren(words);
-        fitName(taskNameEl);
-        taskNameEl.style.color = 'var(--b21-text)';
-        taskTimeEl.innerText = '00:00';
-        taskTimeEl.classList.remove('is-alarming');
-      } else if (state.alarm) {
-        taskNameEl.classList.add('ringing');
-        showWithName(taskNameEl, 'clock.timesUp', activeTask, '🔔 ');
-        fitName(taskNameEl);
-        taskNameEl.style.color = 'var(--b21-danger)';
-        taskTimeEl.innerText = "00:00";
-        taskTimeEl.classList.add('is-alarming');
-      } else {
-        taskNameEl.classList.remove('ringing');
-        taskNameEl.replaceChildren(nameSpan(activeTask));
-        fitName(taskNameEl);
-        taskNameEl.style.color = textColor(activeTask.color);
-        taskTimeEl.classList.remove('is-alarming');
-
-        // Active task digital countdown
-        const left = secsLeft();
-        const actM = Math.floor(left / 60);
-        const actS = left % 60;
-        taskTimeEl.innerText = `${String(actM).padStart(2, '0')}:${String(actS).padStart(2, '0')}`;
+      const { sx, sw, D, dial, gap, bh, list } = G;
+      const b1 = sizeButtons(sw, bh, list, false);
+      const oneRow = list.length > 1 && b1.rowW <= sw && !b1.main.lines && b1.main.icon === !!list[0].icon;
+      const btnH = list.length > 1 && !oneRow ? bh * 2 + b1.gap : bh;
+      let topF = 0;
+      if (hasTime(k)) {
+        topF = Math.floor(Math.min(fitPx(cdPat(), sw, 600, 10, 800), D * 0.32, (D - btnH - gap * 1.5) / 1.05));
+        tm.style.fontSize = topF + 'px'; tm.style.lineHeight = topF + 'px';
+      } else if (k === 'done') {
+        topF = Math.floor(Math.min(fitPx(Board21.t('allDone'), sw, 400, 11, 800), D * 0.16, (D - btnH - gap * 1.5) / 1.05));
+        fin.style.fontSize = topF + 'px'; fin.textContent = Board21.t('allDone');
       }
+      let colH = (topF ? topF * 1.05 + gap * 1.5 : 0) + btnH;
+      const totF = G.totF;
+      if (totCol) colH += gap + totF * 1.3;
+      // The current picture over the countdown: at least as big as the biggest in the pie when there's room, and only when
+      // it can be 18 px and 0.6 of the countdown or more.
+      let cpF = 0;
+      if (hasTime(k)) {
+        const biggest = Math.max(0, ...G.slices.filter(s => s.drawn).map(s => s.pic.b / INK));
+        cpF = Math.floor(Math.min(Math.max(topF * 1.4, biggest), (D - colH - gap) / INK) * 10) / 10;
+        if (cpF < Math.max(18, topF * 0.6)) cpF = 0;
+      }
+      if (cpF) colH += cpF * INK + gap;
+      let y = dial.y + Math.max(0, (D - colH) / 2);
+      if (cpF) {
+        show(np, true); np.textContent = getTaskEmoji(cur()); np.style.fontSize = cpF + 'px'; np.style.lineHeight = (cpF * INK) + 'px';
+        put(np, sx, y, sw, cpF * INK);
+        G.cp = { F: cpF, x: sx + sw / 2 };
+        if (k === 'paused') {   // a ⏸ badge on its upper right, half its size
+          const d = Math.round(Math.max(18, cpF * INK * 0.5)), ring = Math.max(2, Math.round(d * 0.09)), e = document.createElement('div');
+          e.id = 'now-badge'; e.className = 'pause-badge'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = ICON.pause;
+          e.style.boxShadow = `0 0 0 ${ring}px var(--b21-bg)`;
+          put(e, G.cp.x + cpF * 0.5 - d * 0.5, y + cpF * 0.05, d, d);
+          np.after(e);
+        }
+        y += cpF * INK + gap;
+      }
+      const tw = hasTime(k) ? textW(cdPat(), topF, 800) : k === 'done' ? textW(Board21.t('allDone'), topF, 800) : 0;
+      const colW = Math.min(sw, Math.max(tw, oneRow ? b1.rowW : Math.max(b1.nat, b1.secSum - b1.gap, bh * 2.2)));
+      const x0 = sx + Math.max(0, (sw - colW) / 2);
+      if (hasTime(k)) put(tm, x0, y, colW, topF);
+      if (k === 'done') put(fin, x0, y, colW, topF * 1.1);
+      if (topF) y += topF * 1.05 + gap * 1.5;
+      G.btnPlan = { oneRow, b1, x: x0, y, w: colW };
+      if (totCol) { total.style.fontSize = totF + 'px'; total.style.justifyContent = 'center'; put(total, sx, y + btnH + gap, sw, Math.round(totF * 1.3)); }
+    }
 
-      // Total session countdown (00:00 at All done, even with a Fixed time's spare minutes: the schedule is over)
-      totalLeftEl.textContent = Board21.t('clock.totalLeft', { time: mmss(done ? 0 : metrics.totalRemainingSec) });
+    function placeRow(k, G) {
+      const box = $('names'), R = G.row, total = $('clock-total-left');
+      box.replaceChildren();
+      let [x, y, w, h] = G.rowBox;
+      if (corner.low && y + h > G.H - corner.low) { const l = Math.max(x, corner.cl + G.pad), rr = Math.min(x + w, G.W - corner.cr - G.pad); x = l; w = rr - l; }
+      const groupW = R.width + (G.totInRow ? G.totW + R.g * 3 : 0);
+      let x0 = x + Math.max(0, (w - groupW) / 2);
+      const off = state.running || state.alarm;   // (taps on names do nothing then)
+      const line = text => { const s = document.createElement('span'); s.textContent = text; return s; };
+      for (const it of R.items) {
+        const tw = R.widthOf(it);
+        if (it.more) {   // a dot for each hidden name, in its slice's color, gray when done
+          const e = document.createElement('div'), q = dotOf(R.f);
+          e.className = 'name-dots'; e.setAttribute('aria-hidden', 'true'); e.style.gap = q.g + 'px';
+          for (let j = it.from; j < it.from + it.more; j++) {
+            const d = document.createElement('i'); d.dataset.i = j; d.style.width = d.style.height = q.d + 'px';
+            d.style.background = k === 'done' || j < state.activeIndex ? 'var(--b21-muted)' : state.tasks[j].color;
+            e.append(d);
+          }
+          put(e, x0, y + R.zh, tw, R.o.dots ? h - R.zh : Math.min(h - R.zh, Math.round(R.f * 1.12 + 2 * (R.bw + R.p))));
+          box.append(e);
+        } else {
+          const t = it.t, e = document.createElement('button'), nm = document.createElement('span');
+          e.type = 'button'; e.className = 'name-tile' + (it.now ? ' now' : '') + (it.done ? ' done' : ''); e.dataset.i = it.i;
+          e.setAttribute('aria-label', Board21.t('pie.label', { name: `${getTaskEmoji(t)} ${getCleanTaskName(t)}`, n: t.minutes }));
+          if (off) e.setAttribute('aria-disabled', 'true');
+          nm.className = 'name'; nm.style.fontSize = R.f + 'px';
+          if (it.typed) nm.setAttribute('translate', 'no');
+          if (it.lines === 2) nm.append(line(it.two.a + ' '), line(it.two.b)); else nm.append(line(it.label));
+          if (R.o.clip) nm.style.maxWidth = r2(R.nameW(it) + 1) + 'px';
+          put(e, x0, y, tw, h);
+          if (it.now) {
+            e.style.borderRadius = Math.round(Math.min(R.f * 0.7, 18)) + 'px';
+            e.style.padding = `${R.pv}px ${R.p}px ${R.pv + R.pbH + 3}px`;
+            const pb = document.createElement('span'), fill = document.createElement('i');
+            pb.className = 'bar'; pb.style.height = R.pbH + 'px'; fill.id = 'bar-fill'; fill.style.background = t.color;
+            pb.append(fill); e.append(nm, pb);
+          } else {
+            const z = document.createElement('span'), bar = document.createElement('i');
+            z.className = 'stripe'; z.style.height = R.zh + 'px';
+            bar.style.height = Math.max(3, Math.round(R.zh * 0.32)) + 'px'; bar.style.background = it.done ? 'var(--gray)' : t.color;
+            z.append(bar);
+            if (it.done) {   // ✓ on the stripe, over a disc of the window's color
+              const sv = document.createElementNS(NS, 'svg');
+              sv.setAttribute('width', R.zh); sv.setAttribute('height', R.zh); sv.setAttribute('viewBox', '0 0 24 24'); sv.setAttribute('aria-hidden', 'true');
+              sv.innerHTML = `<circle cx="12" cy="12" r="12" fill="var(--b21-bg)"/><path d="${TICK}" fill="none" stroke="var(--tick)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+              z.append(sv);
+            }
+            e.append(z, nm);
+            if (R.o.mins && it.sub) { const mn = document.createElement('span'); mn.className = 'mins'; mn.style.fontSize = R.mf + 'px'; mn.textContent = it.sub; e.append(mn); }
+          }
+          box.append(e);
+        }
+        x0 += tw + R.g;
+      }
+      if (G.totInRow) { total.style.fontSize = G.totF + 'px'; total.style.justifyContent = 'flex-start'; put(total, x0 + R.g * 2, y + R.zh, G.totW, Math.round(G.totF * 1.3)); }
+    }
 
-      // Next task or status. Next never goes back to the first activity: nothing on the last one, or at All done.
-      if (state.alarm) {
-        nextTaskEl.textContent = Board21.t('clock.stopFirst');
-      } else if (done) {
-        nextTaskEl.textContent = '';
-      } else if (state.tasks.length > 1) {
-        if (state.activeIndex >= state.tasks.length - 1) nextTaskEl.textContent = '';
-        else showWithName(nextTaskEl, 'clock.next', state.tasks[state.activeIndex + 1]);
-      } else {
-        nextTaskEl.textContent = Board21.t(state.running ? 'clock.running' : 'clock.paused');
+    function placeButtons(k, G) {
+      const list = G.list;
+      show($('btn-next'), list.length > 1); show($('btn-plus'), list.length > 1);
+      $('btn-playpause').classList.toggle('btn-alarming', k === 'alarm');
+      const html = (b, i, B, fit) => i === 0
+        ? (fit.icon ? b.icon : '') + (fit.lines ? `<span class="two"><span>${esc(fit.lines[0])} </span><span>${esc(fit.lines[1])}</span></span>` : `<span>${esc(b.word)}</span>`)
+        : b.id === 'btn-plus' ? '<span>+1:00</span>' : (B.words ? `${b.icon}<span>${esc(b.word)}</span>` : b.icon);
+      const set = (b, i, B, x, y, w, fit) => {
+        const e = $(b.id);
+        put(e, x, y, w, B.bh);
+        e.style.fontSize = (i === 0 ? fit.f : b.id === 'btn-plus' ? Math.round(B.plF * 10) / 10 : Math.round(B.f * 0.92)) + 'px';
+        const hh = html(b, i, B, fit);
+        if (e.dataset.html !== hh) { e.dataset.html = hh; e.innerHTML = hh; }
+        if (b.aria) e.setAttribute('aria-label', b.aria); else e.removeAttribute('aria-label');
+      };
+      if (!G.wide) {
+        const B = G.btn, [bx, by, bw] = G.btnBox;
+        if (k === 'done') {   // All done!, then Start over
+          const fin = $('all-done'), fw = textW(Board21.t('allDone'), G.finF, 800), fit = pillFit(list[0], bw - fw - G.gap * 2, B.bh, B.f, B.pad);
+          const gw = fw + G.gap * 2 + fit.w, x = bx + Math.max(0, (bw - gw) / 2);
+          put(fin, x, by, fw + 2, B.bh);
+          set(list[0], 0, B, x + fw + G.gap * 2, by, fit.w, fit);
+          return;
+        }
+        let x = bx + (bw - B.rowW) / 2;
+        list.forEach((b, i) => { const w = i === 0 ? B.mainW : B.secW[i - 1]; set(b, i, B, x, by, w, B.main); x += w + B.gap; });
+        return;
+      }
+      const { oneRow, b1, x, y, w } = G.btnPlan;
+      if (list.length === 1) {   // Add activity or Start over, alone: the column's width, then two lines, then smaller
+        const wAll = Math.max(w, G.sw), fit = pillFit(list[0], wAll, b1.bh, b1.f, b1.pad), ww = Math.min(wAll, Math.max(fit.w, b1.bh * 2.2));
+        set(list[0], 0, b1, G.sx + (G.sw - ww) / 2, y, ww, fit);
+        return;
+      }
+      if (oneRow) {
+        let xx = x + (w - b1.rowW) / 2;
+        list.forEach((b, i) => { const ww = i === 0 ? b1.mainW : b1.secW[i - 1]; set(b, i, b1, xx, y, ww, b1.main); xx += ww + b1.gap; });
+        return;
+      }
+      // Two rows: the big button, then Next and +1:00.
+      const mainW = Math.min(w, Math.max(b1.nat, b1.secSum - b1.gap)), fit = pillFit(list[0], mainW, b1.bh, b1.f, b1.pad);
+      set(list[0], 0, b1, x + (w - mainW) / 2, y, mainW, fit);
+      let xx = x + (w - (b1.secSum - b1.gap)) / 2;
+      list.slice(1).forEach((b, j) => { set(b, j + 1, b1, xx, y + b1.bh + b1.gap, b1.secW[j]); xx += b1.secW[j] + b1.gap; });
+    }
+
+    // ---- Each second: the time, the pie, the bar, Total left, and the pie's name.
+    function paint(k) {
+      const G = L;
+      if (!G) return;
+      const t = cur(), left = secsLeft(), full = fullOf(t), tm = $('clock-task-time');
+      if (hasTime(k)) tm.textContent = fmt(k === 'alarm' ? 0 : left);
+      tm.classList.toggle('is-alarming', k === 'alarm');
+      $('view-timer').classList.toggle('paused', k === 'paused');
+      drawPie(k, G);
+      const bar = $('bar-fill');
+      if (bar) bar.style.width = (hasTime(k) && k !== 'alarm' ? Math.min(1, left / Math.max(full, left, 1)) * 100 : 0) + '%';
+      const total = $('clock-total-left');
+      if (!total.classList.contains('hidden')) total.textContent = Board21.t('clock.totalLeft', { time: fmt(totalLeft()) });
+      $('btn-plus').disabled = !canAddMinute();
+      // The pie, for screen readers: the activity and its minutes left (rounded up), Time's up, All done, or empty.
+      const named = x => `${getTaskEmoji(x)} ${getCleanTaskName(x)}`;
+      const label = k === 'empty' ? Board21.t('empty') : k === 'done' ? Board21.t('allDone') : k === 'alarm' ? Board21.t('clock.timesUp', { name: named(t) })
+        : Board21.t('pie.label', { name: named(t), n: Math.ceil(left / 60) });
+      if (label !== pieLabel) { pieLabel = label; $('pie').setAttribute('aria-label', label); }
+    }
+
+    function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); if (parent) parent.append(e); return e; }
+    function wedge(R, cx, cy, a0, a1) {
+      if (a1 - a0 >= Math.PI * 2 - 1e-6) return `M ${cx} ${cy - R} A ${R} ${R} 0 1 1 ${cx - 0.01} ${cy - R} Z`;
+      const [x0, y0] = P(cx, cy, R, a0), [x1, y1] = P(cx, cy, R, a1);
+      return `M ${cx} ${cy} L ${x0} ${y0} A ${R} ${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1} Z`;
+    }
+    // Time used is gray, through the current slice too, so the color is always the time left. Done slices are gray, with a
+    // ✓. While the alarm rings, the current slice is all gray, still outlined.
+    function drawPie(k, G) {
+      const svg = $('pie'), { r, R, H, sep, total, sum, ol, pop } = G.pie, gray = css('--gray'), bg = css('--b21-bg');
+      svg.replaceChildren();
+      if (k === 'empty') {   // a faint dashed circle with a + in it
+        el('circle', { cx: r, cy: r, r: R * 0.9, fill: 'none', stroke: css('--b21-border'), 'stroke-width': 2.5, 'stroke-dasharray': `${r2(G.D * 0.03)} ${r2(G.D * 0.025)}` }, svg);
+        const a = G.D * 0.09;
+        el('path', { d: `M ${r - a} ${r} H ${r + a} M ${r} ${r - a} V ${r + a}`, stroke: css('--b21-muted'), 'stroke-width': Math.max(3, G.D * 0.025), 'stroke-linecap': 'round', fill: 'none' }, svg);
+        return;
+      }
+      const nowS = G.slices.find(s => s.now), mid = nowS ? (nowS.a0 + nowS.a1) / 2 : 0;
+      const shift = nowS && pop ? [r2(pop * Math.sin(mid)), r2(-pop * Math.cos(mid))] : [0, 0];
+      const slice = s => {
+        const g = el('g', { class: 'slice' + (s.now ? ' now' : ''), 'data-i': s.i }, svg), { t, a0, a1 } = s;
+        if (s.now && (shift[0] || shift[1])) g.setAttribute('transform', `translate(${shift[0]} ${shift[1]})`);
+        if (s.now) {
+          const used = k === 'alarm' ? a1 - a0 : Math.max(0, Math.min(1, 1 - secsLeft() / fullOf(t))) * (a1 - a0);
+          el('path', { d: wedge(R, r, r, a0, a1), fill: used >= a1 - a0 - 1e-9 ? gray : t.color }, g);
+          if (used > 0 && used < a1 - a0 - 1e-9) el('path', { d: wedge(R, r, r, a0, a0 + used), fill: gray }, g);
+        } else el('path', { d: wedge(R, r, r, a0, a1), fill: s.done ? gray : t.color }, g);
+        return g;
+      };
+      const pictures = (g, s) => {
+        if (s.drawn) {
+          const f = r2(s.pic.b / INK), tx = el('text', { x: r2(r + s.pic.x), y: r2(r + s.pic.y - INK_DY * f), 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': f,
+            class: 'pic' + (s.done ? ' done' : ''), 'data-cx': r2(r + s.pic.x), 'data-cy': r2(r + s.pic.y), 'data-box': r2(f * INK) }, g);
+          tx.textContent = getTaskEmoji(s.t);
+        }
+        if (s.tick) {
+          const q = r2(s.tick.b), x = r + s.tick.x, y = r + s.tick.y;
+          el('path', { d: TICK, class: 'tick', transform: `translate(${r2(x - q / 2)} ${r2(y - q / 2)}) scale(${q / 24})`, fill: 'none', stroke: css('--tick'), 'stroke-width': 3.6,
+            'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'data-cx': r2(x), 'data-cy': r2(y), 'data-box': q }, g);
+        }
+      };
+      for (const s of G.slices) if (!s.now) pictures(slice(s), s);
+      // Fixed time's spare minutes: a dashed edge, with no fill, no picture, and no name.
+      if (total > sum) el('path', { class: 'spare', d: wedge(R - 1, r, r, sum / total * Math.PI * 2, Math.PI * 2), fill: 'none', stroke: css('--b21-muted'), 'stroke-width': 2, 'stroke-dasharray': '6 5' }, svg);
+      // The lines between slices, in the window's color.
+      if (G.slices.length > 1 || total > sum) for (const s of G.slices) { const [x, y] = P(r, r, R, s.a0); el('line', { x1: r, y1: r, x2: x, y2: y, stroke: bg, 'stroke-width': sep }, svg); }
+      // The current slice pops out from the middle, with an outline in the text color just outside it.
+      if (nowS) {
+        const g = slice(nowS);
+        if (ol && G.slices.length > 1) {
+          const d = wedge(R, r, r, nowS.a0, nowS.a1), defs = el('defs', {}, svg), mask = el('mask', { id: 'tt-now', maskUnits: 'userSpaceOnUse', x: -G.D, y: -G.D, width: 3 * G.D, height: 3 * G.D }, defs);
+          el('rect', { x: -G.D, y: -G.D, width: 3 * G.D, height: 3 * G.D, fill: 'white' }, mask);
+          el('path', { d, fill: 'black' }, mask);
+          el('path', { d, class: 'outline', fill: 'none', stroke: css('--b21-text'), 'stroke-width': 2 * ol, 'stroke-linejoin': 'round', mask: 'url(#tt-now)' }, g);
+        }
+        pictures(g, nowS);
+      }
+      // Stacked: the middle circle for the countdown.
+      if (H) el('circle', { class: 'hole', cx: r, cy: r, r: H, fill: bg, stroke: css('--b21-border'), 'stroke-width': 2 }, svg);
+      // Paused, with no picture beside the countdown: a ⏸ badge on the current slice's picture, half its size, in the pie.
+      if (k === 'paused' && nowS && !G.cp) {
+        const p = nowS.pic, d = Math.max(14, p.b * 0.5), ring = Math.max(2, d * 0.09);
+        let bx = p.x + p.b * 0.36, by = p.y + p.b * 0.36;
+        const dd = Math.hypot(bx, by), out = dd + d / 2 + ring - R;
+        if (out > 0 && dd) { bx *= (dd - out) / dd; by *= (dd - out) / dd; }
+        bx += r + shift[0]; by += r + shift[1];
+        const g = el('g', { class: 'pause-badge', 'aria-hidden': 'true' }, svg), w = d * 0.13, hh = d * 0.42;
+        el('circle', { cx: r2(bx), cy: r2(by), r: r2(d / 2 + ring), fill: bg }, g);
+        el('circle', { cx: r2(bx), cy: r2(by), r: r2(d / 2), fill: css('--b21-text') }, g);
+        el('rect', { x: r2(bx - d * 0.17), y: r2(by - hh / 2), width: r2(w), height: r2(hh), rx: r2(w * 0.3), fill: bg }, g);
+        el('rect', { x: r2(bx + d * 0.04), y: r2(by - hh / 2), width: r2(w), height: r2(hh), rx: r2(w * 0.3), fill: bg }, g);
       }
     }
 
-    function drawEmptyState(cx, cy, radius) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.fillStyle = getThemeColor('--b21-surface', '#2c2c2e');
-      ctx.fill();
-      ctx.strokeStyle = getThemeColor('--b21-border', '#3a3a3c');
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = getThemeColor('--b21-muted', '#8e8e93');
-      // (Each line at its size, or smaller if it is wider than the pie.)
-      const line = (text, weight, px, y) => {
-        ctx.font = `${weight} ${px}px ${textFont()}`;
-        const w = ctx.measureText(text).width, room = radius * 1.8;
-        if (w > room) ctx.font = `${weight} ${Math.max(9, Math.floor(px * room / w))}px ${textFont()}`;
-        ctx.fillText(text, cx, y);
-      };
-      line(Board21.t('empty'), 'bold', 16, cy - 14);
-      line(Board21.t('pie.tap'), 'normal', 13, cy + 10);
-      ctx.font = '22px -apple-system, sans-serif';
-      ctx.fillText('➕', cx, cy + 38);
-      ctx.restore();
+    // The face's taps. The big button, Next, and +1:00. With no activities, a tap on the pie opens the editor; while the
+    // alarm rings, it stops it; paused, a slice or a name picks its activity. While it runs, taps on the face do nothing.
+    function setupFace() {
+      $('btn-playpause').addEventListener('click', togglePlay);
+      $('btn-next').addEventListener('click', skipToNext);
+      $('btn-plus').addEventListener('click', addMinute);
+      $('pie').addEventListener('click', e => {
+        if (!state.tasks.length) { showEditView(); return; }
+        if (state.alarm) { dismissAlarm(); return; }
+        const g = e.target.closest && e.target.closest('g.slice');
+        if (g) selectTask(+g.dataset.i);
+      });
+      $('names').addEventListener('click', e => { const b = e.target.closest && e.target.closest('.name-tile'); if (b) selectTask(+b.dataset.i); });
     }
 
     function extractFirstEmoji(str) {
@@ -2012,109 +2113,15 @@
       return match ? match[0] : '';
     }
 
-    // Colours for the names on the pie: '#rgb', '#rrggbb' or 'rgb(…)' as [r, g, b], one over another, and their contrast as
-    // WCAG counts it.
-    function rgbOf(c) {
-      c = String(c || '').trim();
-      let m = /^#([0-9a-f]{3})$/i.exec(c);
-      if (m) return m[1].split('').map(h => parseInt(h + h, 16));
-      m = /^#([0-9a-f]{6})/i.exec(c);
-      if (m) return [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
-      m = c.match(/[\d.]+/g);
-      return m && m.length >= 3 ? m.slice(0, 3).map(Number) : [0, 0, 0];
-    }
-    const blend = (top, under, alpha) => { const a = rgbOf(top), b = rgbOf(under); return a.map((v, i) => v * alpha + b[i] * (1 - alpha)); };
-    const luminance = rgb => rgb.reduce((sum, v, i) => { v /= 255; return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); }, 0);
-    const contrastOf = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-
-    function getThemeColor(varName, fallback) {
-      const val = getComputedStyle(document.body).getPropertyValue(varName).trim();
-      return val || fallback;
-    }
-
-    // The letters for text drawn on the pie: the board's font (--b21-font). A font that is still loading draws in the
-    // device's own; the SDK fires a resize once it's in, and the pie is drawn again.
-    function textFont() {
-      return getThemeColor('--b21-font', '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif');
-    }
-
-    // An activity's colour (#rrggbb) as text: as it is in the dark theme, darker in the light one so it stays readable.
-    function textColor(hex) {
-      if (Board21.theme !== 'light') return hex;
-      const n = parseInt(hex.slice(1), 16), dim = c => Math.round(c * 0.55);
-      return `rgb(${dim((n >> 16) & 255)}, ${dim((n >> 8) & 255)}, ${dim(n & 255)})`;
-    }
-
-    // --- Interactive Canvas Events ---
-    // (The canvas takes no pointer: a press on the pie can move the window. Its taps land on the wrapper.)
-    function setupCanvasInteractions() {
-      document.getElementById('canvas-wrapper').addEventListener('click', (e) => {
-        // If the alarm is currently ringing, any tap on the canvas silences it
-        if (state.alarm) {
-          dismissAlarm();
-          return;
-        }
-
-        const rect = canvas.getBoundingClientRect();
-        const clickX = e.clientX - rect.left;
-        const clickY = e.clientY - rect.top;
-
-        const cx = rect.width / 2;
-        const cy = rect.height / 2;
-        const dx = clickX - cx;
-        const dy = clickY - cy;
-        const dist = Math.hypot(dx, dy);
-        const outerR = Math.min(rect.width, rect.height) * 0.44;
-
-        // If no tasks exist, tapping the canvas opens the creator
-        if (state.tasks.length === 0) {
-          if (dist <= outerR * 1.05) {
-            showEditView();
-          }
-          return;
-        }
-
-        // Center tap -> Play / Pause
-        if (dist <= 22) {
-          togglePlay();
-          return;
-        }
-
-        // While it runs, a tap on a slice does nothing: one tap mustn't move the whole class on.
-        if (state.running) return;
-
-        // Paused: a tap on a slice picks that activity
-        if (dist <= outerR * 1.05) {
-          let angle = Math.atan2(dy, dx);
-          if (angle < -Math.PI / 2) angle += Math.PI * 2;
-
-          for (const sector of sliceSectors) {
-            if (angle >= sector.startAngle && angle < sector.endAngle) {
-              selectTask(sector.index);
-              break;
-            }
-          }
-        }
-      });
-    }
-
-    function selectTask(index) {
-      if (index === state.activeIndex || index < 0 || index >= state.tasks.length) return;
-      stopAlarm();
-      state.activeIndex = index;
-      setLeft(state.tasks[index].minutes * 60);
-      drawCanvas();
-      persistState();
-      updateMenu();
-    }
-
     // --- Schedule & Time Editor Logic ---
     // Each change saves 300 ms after the last keystroke, and the timer keeps going. The buttons save at once, and Done saves
     // and closes. A box left empty or out of range saves nothing: what's saved stands until it holds a whole number again.
+    // A visit to the editor is one step on Undo: the content when it opened, kept at its first change.
     function showEditView() {
       if (state.alarm) dismissAlarm();   // (opening it while the alarm rings stops the alarm, as Stop alarm does, in every copy)
       state.view = 'edit';
       owed = 0;
+      editStep = snapshot(true);
       renderEditForm();
       document.getElementById('view-timer').classList.add('hidden');
       document.getElementById('view-edit').classList.remove('hidden');
@@ -2125,24 +2132,25 @@
     function saveAndCloseEditor() {
       clearTimeout(saveTimer); saveTimer = 0;
       closeEmojiKeyboard();
+      const before = snapshot(true);
       readEditForm(true);
       state.view = 'timer';
       owed = 0;
       document.getElementById('view-edit').classList.add('hidden');
       document.getElementById('view-timer').classList.remove('hidden');
       Board21.window.setDragFromContent(true);
-      handleResize();
-      updateMenu();
-      persistState();
+      persistState(edited(before));
+      editStep = null;
+      render(true);
     }
 
     // The editor's changes, saved (a change typed, 300 ms on, or a button).
     function saveEdits() {
       clearTimeout(saveTimer); saveTimer = 0;
       if (state.view !== 'edit') return;
+      const before = snapshot(true);
       readEditForm(false);
-      persistState();
-      drawCanvas();   // (the title bar and the line under the pie)
+      persistState(edited(before));
     }
     // A name saves at once too, as a note does, so a reload right after keeps it. (The minutes wait: "1" on the way to
     // "10" isn't saved to every copy.)
@@ -2375,15 +2383,16 @@
 
     function setTotalMode(mode) {
       clearTimeout(saveTimer); saveTimer = 0;
+      const before = snapshot(true);
       readEditForm(false);
       state.totalMode = mode;
       renderEditForm();
-      persistState();
-      drawCanvas();
+      persistState(edited(before));
     }
 
     function addNewTask() {
       clearTimeout(saveTimer); saveTimer = 0;
+      const before = snapshot(true);
       readEditForm(false);
       if (state.tasks.length >= MAX_TASKS) {
         Board21.toast(Board21.ui('toast.max', { n: MAX_TASKS }));
@@ -2402,14 +2411,14 @@
       });
       if (state.tasks.length === 1) setLeft(15 * 60);   // the first activity starts full
       renderEditForm();
-      persistState();
-      drawCanvas();
+      persistState(edited(before));
     }
 
     // ✕: another activity goes and the current one keeps its time left. The current one: the one that takes its place
     // starts at its full time (and an alarm ringing for it stops).
     function removeTask(index) {
       clearTimeout(saveTimer); saveTimer = 0;
+      const before = snapshot(true);
       readEditForm(false);
       if (index >= 0 && index < state.tasks.length) {
         state.tasks.splice(index, 1);
@@ -2429,9 +2438,7 @@
         }
         renderEditForm();
       }
-      persistState();
-      updateMenu();
-      drawCanvas();
+      persistState(edited(before));
     }
 
     // --- Google Emoji Keyboard Controller ---
@@ -2547,6 +2554,8 @@
     }
 
     function selectEmoji(emojiChar) {
+      clearTimeout(saveTimer); saveTimer = 0;
+      const before = snapshot(true);
       if (currentEditingTaskIndex >= 0 && currentEditingTaskIndex < state.tasks.length) {
         state.tasks[currentEditingTaskIndex].emoji = emojiChar;
         
@@ -2559,7 +2568,9 @@
         }
       }
       closeEmojiKeyboard();
-      saveEdits();
+      if (state.view !== 'edit') return;
+      readEditForm(false);
+      persistState(edited(before));
     }
 
     // Launch Widget

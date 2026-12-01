@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage,
-    wordsOf, leftovers, BASE, hexOf, mixOf, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed
+    wordsOf, leftovers, BASE, hexOf, mixOf, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf
   } = T;
   // The Task Timer's suites: its frame, its content as the board keeps it, content set as another tab would set it (no
   // check waits on the clock), a schedule (Reading, Writing, and Clean up unless given), and where things are on screen.
@@ -24,15 +24,17 @@ module.exports = T => {
     const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
     return Array.from(f.contentDocument.querySelectorAll(sel), e => e.getBoundingClientRect()).filter(b => b.width && b.height).map(b => ({ x: r.left + b.left * k, y: r.top + b.top * k, w: b.width * k, h: b.height * k }));
   }, [ik, sel]);
-  // A point on the board's screen in slice i of the pie, r of the way out from its middle.
+  // A point on the board's screen in slice i of the pie, r of the way out from the middle circle (or the middle) to its edge.
   const ttSlice = async (p, ik, i, r = 0.6) => {
     const at = await ttIn(p, ik, ([i, r]) => {
-      const c = document.getElementById('timer-canvas').getBoundingClientRect(), sum = state.tasks.reduce((a, t) => a + t.minutes, 0);
-      let a = -Math.PI / 2;
-      state.tasks.slice(0, i).forEach(t => { a += t.minutes / sum * 2 * Math.PI; });
-      a += state.tasks[i].minutes / sum * Math.PI;
-      const R = Math.min(c.width, c.height) * 0.44 * r;
-      return { x: c.left + c.width / 2 + Math.cos(a) * R, y: c.top + c.height / 2 + Math.sin(a) * R };
+      const s = document.getElementById('pie');
+      if (!s) return { x: innerWidth / 2, y: innerHeight / 2 };
+      const b = s.getBoundingClientRect(), d = k => parseFloat(s.getAttribute('data-' + k)) || 0;
+      const sum = state.tasks.reduce((a, t) => a + t.minutes, 0), total = state.totalMode === 'custom' ? Math.max(sum, state.totalMinutes) : sum;
+      let a = state.tasks[i].minutes / total * Math.PI;
+      state.tasks.slice(0, i).forEach(t => { a += t.minutes / total * 2 * Math.PI; });
+      const t = d('hole') + (d('r') - d('hole')) * r;
+      return { x: b.left + d('cx') + Math.sin(a) * t, y: b.top + d('cy') - Math.cos(a) * t };
     }, [i, r]);
     return p.evaluate(([ik, at]) => { const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth; return { x: r.left + at.x * k, y: r.top + at.y * k }; }, [ik, at]);
   };
@@ -46,6 +48,55 @@ module.exports = T => {
     await it.click(); return true;
   };
   const meets = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+  // Six activities, as the brief's scenes: five of 12 minutes and Clean up at 3, in the calm colors. Running: Writing with
+  // 09:12 left, two done.
+  const TT_SIX = [['📖', 'Reading', 12, '#4f8ef7'], ['👥', 'Small group', 12, '#14b8a6'], ['✏️', 'Writing', 12, '#a78bfa'], ['👫', 'Partner work', 12, '#34d399'], ['🔢', 'Math', 12, '#38bdf8'], ['🧹', 'Clean up', 3, '#f472b6']];
+  const ttSix = (o = {}) => ttRun(552000, 2, TT_SIX, o);
+  // The test's own geometry, in px from the pie's middle (y down, angles from 12 o'clock, clockwise). inCircle: the largest
+  // circle inside a slice (radius R, middle circle H, a0 to a1), by a grid along its middle line, then refined. boxRoom: how
+  // far a square box ({ x, y, b }: its middle and side) stays inside the slice, to the pie's edge, the middle circle, and
+  // both straight edges. boxIn: at least m.
+  const inCircle = (R, H, a0, a1) => {
+    const th = a1 - a0, mid = (a0 + a1) / 2, room = t => Math.min(R - t, H ? t - H : Infinity, th < Math.PI ? t * Math.sin(th / 2) : t);
+    let best = H, lo = H, hi = R;
+    for (let k = 0; k < 5; k++) { const step = (hi - lo) / 40; for (let t = lo; t <= hi + 1e-9; t += step) if (room(t) > room(best)) best = t; lo = Math.max(H, best - step); hi = Math.min(R, best + step); }
+    return { x: best * Math.sin(mid), y: -best * Math.cos(mid), rho: room(best) };
+  };
+  const boxRoom = (bx, R, H, a0, a1) => {
+    const h = bx.b / 2, cs = [[bx.x - h, bx.y - h], [bx.x + h, bx.y - h], [bx.x + h, bx.y + h], [bx.x - h, bx.y + h]];
+    let r = Math.min(...cs.map(([x, y]) => R - Math.hypot(x, y)));
+    if (H) r = Math.min(r, Math.hypot(Math.max(Math.abs(bx.x) - h, 0), Math.max(Math.abs(bx.y) - h, 0)) - H);
+    if (a1 - a0 <= Math.PI) for (const [a, s] of [[a0, 1], [a1, -1]]) r = Math.min(r, ...cs.map(([x, y]) => s * (x * Math.cos(a) + y * Math.sin(a))));
+    return r;
+  };
+  const boxIn = (bx, R, H, a0, a1, m) => boxRoom(bx, R, H, a0, a1) >= m - 0.5;
+  const boxGap = (a, b) => Math.hypot(Math.max(0, Math.abs(a.x - b.x) - (a.b + b.b) / 2), Math.max(0, Math.abs(a.y - b.y) - (a.b + b.b) / 2));
+  // The pie as drawn (#pie), in its own px (CSS px), from its middle: R, the middle circle H, whether they match the slices'
+  // drawn box (1 px), and each slice's angles (from the content's minutes and Fixed time), its picture and ✓ boxes from
+  // their data, its pop, and whether its picture is drawn where its data says (0.5 px).
+  const ttPie = async (p, ik) => {
+    const d = await ttIn(p, ik, () => ({ tasks: state.tasks.map(t => ({ minutes: t.minutes })), totalMode: state.totalMode, totalMinutes: state.totalMinutes }));
+    const sum = d.tasks.reduce((a, t) => a + t.minutes, 0), total = d.totalMode === 'custom' ? Math.max(sum, d.totalMinutes) : sum;
+    const pie = await ttIn(p, ik, () => {
+      const svg = document.getElementById('pie'), num = (e, k) => parseFloat(e.getAttribute('data-' + k)), zoom = (Board21.context.window || {}).zoom || 1;
+      if (!svg) return { cx: 0, cy: 0, R: 0, H: 0, drawn: false, box: [], slices: [], zoom };
+      const cx = num(svg, 'cx'), cy = num(svg, 'cy'), R = num(svg, 'r');
+      const u = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const e of svg.querySelectorAll('g.slice path:not(.tick):not(.outline), .spare')) { const b = e.getBBox(); u[0] = Math.min(u[0], b.x); u[1] = Math.min(u[1], b.y); u[2] = Math.max(u[2], b.x + b.width); u[3] = Math.max(u[3], b.y + b.height); }
+      const at = (e, dx = 0, dy = 0) => e && { x: num(e, 'cx') - cx + dx, y: num(e, 'cy') - cy + dy, b: num(e, 'box') };
+      const slices = Array.from(svg.querySelectorAll('g.slice'), g => {
+        const m = g.transform.baseVal.consolidate(), pop = m ? [m.matrix.e, m.matrix.f] : [0, 0], t = g.querySelector('text.pic');
+        const fs = t && parseFloat(t.getAttribute('font-size')), pic = at(t);
+        const placed = !t || (Math.abs(+t.getAttribute('x') - num(t, 'cx')) <= 0.5 && Math.abs(+t.getAttribute('y') + 0.035 * fs - num(t, 'cy')) <= 0.5 && Math.abs(fs * 1.15 - num(t, 'box')) <= 0.5);
+        return { i: +g.dataset.i, now: g.classList.contains('now'), outline: !!g.querySelector('.outline'), pop, pic, tick: at(g.querySelector('path.tick')), placed };
+      });
+      return { cx, cy, R, H: num(svg, 'hole') || 0, drawn: [cx - R, cy - R, cx + R, cy + R].every((v, i) => Math.abs(v - u[i]) <= 1), box: u.map(Math.round), slices, zoom };
+    });
+    const at = i => d.tasks.slice(0, i).reduce((a, t) => a + t.minutes / total * 2 * Math.PI, 0);
+    for (const s of pie.slices) Object.assign(s, { a0: at(s.i), a1: at(s.i + 1), minutes: d.tasks[s.i].minutes });
+    pie.slices.sort((x, y) => x.i - y.i);
+    return pie;
+  };
   return [
   ['Timer sounds', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
@@ -184,15 +235,16 @@ module.exports = T => {
     await A.evaluate(() => window.__board21.openWidget('task-timer'));
     const tt = page => page.frameLocator('.win[data-ikey="task-timer:1"] iframe');
     const started = f => f.locator('html').evaluate(() => typeof lastTickSecs !== 'undefined' && lastTickSecs !== null);   // (its first tick has run)
-    const look = f => f.locator('html').evaluate(() => ({ name: document.getElementById('clock-task-name').textContent, time: document.getElementById('clock-task-time').textContent,
-      btn: document.getElementById('btn-playpause').textContent, alarm: document.getElementById('clock-task-time').classList.contains('is-alarming') }));
+    const look = f => f.locator('html').evaluate(() => { const n = document.querySelector('#names .name-tile.now .name'), pie = document.getElementById('pie');
+      return { name: n ? n.textContent : '', time: document.getElementById('clock-task-time').textContent, btn: document.getElementById('btn-playpause').textContent,
+        alarm: document.getElementById('clock-task-time').classList.contains('is-alarming'), pie: pie ? pie.getAttribute('aria-label') : '' }; });
     const secs = t => +t.split(':')[0] * 60 + +t.split(':')[1];
     const audio = f => f.locator('html').evaluate(() => (window.__audio || []).map(r => ({ state: r.ctx.state, ahead: r.ahead })));
     const saved = page => page.evaluate(() => JSON.stringify(window.__board21.state.data.get('task-timer:1')));
     const fA = tt(A);
     ok(await eventually(() => started(fA)) && await A.evaluate(() => window.__board21.state.wins.get('task-timer:1').connected), 'Task Timer opens and connects');
     // A schedule, made in its editor: Reading (1 min), Snack (2 min).
-    await fA.locator('#btn-edit').click();
+    await ttChoose(A, 'task-timer:1', 'open_edit');
     await fA.locator('.editor-footer button.primary').click();
     await fA.locator('.editor-footer button.primary').click();
     await fA.locator('.task-name').nth(0).fill('Reading'); await fA.locator('.task-mins').nth(0).fill('1');
@@ -233,20 +285,20 @@ module.exports = T => {
     await ends(A, 1500); await ends(B, 1500);
     ok(await eventually(async () => (await look(fA)).alarm && (await look(fB)).alarm), 'when the activity ends, both copies show the alarm');
     a = await look(fA);
-    ok(/^🔔 Time’s up! /.test(a.name) && a.time === '00:00' && a.btn.includes('Stop alarm'), `it says so (${a.name}; ${a.btn})`);
-    ok(await A.evaluate(() => { const m = window.__board21.state.wins.get('task-timer:1').menuItems; return m.length <= 24 && m[0].id === 'stop_alarm' && m[0].label === 'Stop alarm'; }), 'the window menu offers Stop alarm');
+    ok(/^Time’s up! .*Reading$/.test(a.pie) && a.time === '00:00' && a.btn.includes('Stop alarm'), `it says so (${a.pie}; ${a.time}; ${a.btn})`);
+    ok(await A.evaluate(() => !window.__board21.state.wins.get('task-timer:1').menuItems.some(i => i.id === 'stop_alarm')), 'the big button offers Stop alarm, and the window menu doesn’t repeat it');
     await A.waitForTimeout(1500);
     au = await audio(fA);
     const auB = await audio(fB);
     ok(au.length === 1 && au[0].state === 'running' && au[0].ahead.length === 4 && au[0].ahead.slice(2).every(s => s > 0.5 && s <= 1.5), `the alarm had been set ahead for that moment in the copy where Start was tapped, and is ringing (${au[0] && au[0].ahead.join(', ')} s ahead)`);
     ok(auB.length === 0, 'the other copy leaves the ringing to it (one alarm per board)');
-    // The alarm pulses for a short while (not at all with "reduce motion"), and stays red.
-    const pulse = () => fA.locator('#clock-task-time').evaluate(e => { const c = getComputedStyle(e); return { anim: c.animationName, secs: parseFloat(c.animationDuration) * +c.animationIterationCount, color: c.color }; });
+    // The alarm pulses for a short while (not at all with "reduce motion"), and stays in the accent.
+    const pulse = () => fA.locator('#clock-task-time').evaluate(e => { const c = getComputedStyle(e), probe = document.createElement('i'); probe.style.color = 'var(--b21-accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return { anim: c.animationName, secs: parseFloat(c.animationDuration) * +c.animationIterationCount, color: c.color, accent }; });
     let p = await pulse();
     ok(p.anim === 'alarmPulse' && p.secs <= 12, `the alarm pulses for about 10 seconds, not for ever (${p.secs} s)`);
     await A.emulateMedia({ reducedMotion: 'reduce' });
     p = await pulse();
-    ok(p.anim === 'none' && p.color === 'rgb(220, 38, 38)', `with “reduce motion” on it doesn't pulse, and the time stays red (${p.color})`);
+    ok(p.anim === 'none' && p.color === p.accent, `with “reduce motion” on it doesn't pulse, and the time stays in the accent (${p.color})`);
     await A.emulateMedia({ reducedMotion: 'no-preference' });
     // Stopped in the other copy: the alarm stops, and both go on to the next activity.
     await fB.locator('#btn-playpause').click();
@@ -268,12 +320,13 @@ module.exports = T => {
     await A.setInputFiles('#import-input', OUT + 'crafted-task-timer.21board'); await A.waitForTimeout(300);
     await A.click('#modal .btn:has-text("Replace this page")');   // Replace this page
     ok(await eventually(() => fA.locator('html').evaluate(() => typeof lastTickSecs !== 'undefined' && lastTickSecs !== null && state.tasks.length > 2)), 'a crafted file opens: the Task Timer starts');
-    const marks = () => fA.locator('html').evaluate(() => document.querySelectorAll('img, svg, b, [onerror], [onload], [src^="javascript"], [href^="javascript"]').length + (document.title === 'PWNED' ? 100 : 0));
+    // (The face draws with SVG of its own: a file's <svg> would come with its onload.)
+    const marks = () => fA.locator('html').evaluate(() => document.querySelectorAll('img, b, [onerror], [onload], [src^="javascript"], [href^="javascript"]').length + (document.title === 'PWNED' ? 100 : 0));
     a = await look(fA);
     ok(await A.title() !== 'PWNED' && await marks() === 0, `nothing in the file runs as script or becomes markup (page title: ${await A.title()})`);
-    ok(a.name === '⭐ ' + evil.slice(0, 100) && a.time === '05:00' && a.btn.includes('Start') && !a.alarm, `names are shown as plain text (100 characters at most), and the rest falls back to the usual values (${a.time})`);
+    ok(a.name === evil.slice(0, 100) && a.time === '05:00' && a.btn.includes('Start') && !a.alarm, `names are shown as plain text (100 characters at most), and the rest falls back to the usual values (${a.time})`);
     ok(await fA.locator('html').evaluate(() => state.tasks.length === 50 && state.tasks.every(t => /^#[0-9a-f]{6}$/i.test(t.color) && Number.isInteger(t.minutes) && t.minutes >= 1 && t.minutes <= 720) && state.view === 'timer'), 'at most 50 activities are kept, each with a #hex colour and 1 to 720 minutes');
-    await fA.locator('#btn-edit').click();   // the editor builds a card for each activity
+    await ttChoose(A, 'task-timer:1', 'open_edit'); await fA.locator('#view-edit:not(.hidden)').waitFor();   // the editor builds a card for each activity
     ok(await marks() === 0 && await A.title() !== 'PWNED', 'the editor shows them without making markup either');
     ok(await fA.locator('.task-name').first().inputValue() === evil.slice(0, 100) && (await fA.locator('.task-color').evaluateAll(els => els.every(e => /^#[0-9a-f]{6}$/.test(e.value)))) && await fA.locator('.btn-emoji-picker').first().textContent() === '⭐',
       'the editor shows the name as typed text, and ordinary colours and emoji');
@@ -287,13 +340,13 @@ module.exports = T => {
     // (Clear of the first window, and in front: a tap goes to the window on top.)
     const sizeTo = async (w, h) => { await A.evaluate(([k, w, h]) => { window.__board21.setRect(k, { x: 480, y: 40, w, h: h + 40 }); window.__board21.focusWin(k); }, [ik, w, h]); await A.waitForTimeout(600); };
     // An element's words, and whether they are whole and inside the window.
-    const shows = sel => f2.locator(sel).first().evaluate(e => { const r = e.getBoundingClientRect(); return { text: e.textContent, whole: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1,
+    const shows = sel => f2.locator(sel).first().evaluate(e => { const r = e.getBoundingClientRect(); return { text: e.textContent, icon: !!e.querySelector('svg'), whole: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1,
       inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, size: innerWidth + ' × ' + innerHeight }; });
-    const editor = async () => { await f2.locator('#btn-edit').click(); await A.waitForTimeout(300); }, done = async () => { await f2.locator('#view-edit .edit-header button').click(); await A.waitForTimeout(300); };
+    const editor = async () => { await ttChoose(A, ik, 'open_edit'); await A.waitForTimeout(300); }, done = async () => { await f2.locator('#view-edit .edit-header button').click(); await A.waitForTimeout(300); };
     ok(await eventually(() => started(f2)), `a new Task Timer opens (${ik})`);
     await sizeTo(300, 350);
     let big = await shows('#btn-playpause');
-    ok(big.text === '➕ Add activity' && big.whole && big.inside, `${big.size}: the big button reads “${big.text}”, whole and inside the window (${JSON.stringify(big)})`);
+    ok(big.text === 'Add activity' && big.icon && big.whole && big.inside, `${big.size}: the big button reads “${big.text}” after a + icon, whole and inside the window (${JSON.stringify(big)})`);
     await sizeTo(420, 480);
     await editor();
     await f2.locator('.editor-footer button.primary').click();
@@ -339,14 +392,11 @@ module.exports = T => {
     await ends2(A, ik, 1500);
     ok(await eventually(() => f2.locator('#clock-task-time').evaluate(e => e.classList.contains('is-alarming'))), 'Русский: the alarm rings');
     big = await shows('#btn-playpause');
-    const stopFirst = await shows('#clock-next-task'), line = await shows('#clock-task-name'), cutTT = await f2.locator('html').evaluate(() => Board21.__audit().cut);
-    const timesUp = '🔔 ' + RU.t('clock.timesUp', { name: '✨ ' + RU.t('card.fallback') });
-    ok(big.text.includes(RU.t('alarm.stop')) && big.whole && big.inside, `${big.size}: the big button reads “${big.text}”, whole and inside the window (${JSON.stringify(big)})`);
-    ok(stopFirst.text === RU.t('clock.stopFirst') && stopFirst.whole && stopFirst.inside && line.text === timesUp && line.whole && !cutTT.length,
-      `under the pie: “${line.text}” and “${stopFirst.text}”, each whole, and nothing cut off (${JSON.stringify({ line, stopFirst, cut: cutTT })})`);
+    const cutTT = await f2.locator('html').evaluate(() => Board21.__audit().cut);
+    ok(big.text.replace(/\s+/g, ' ').trim() === RU.t('alarm.stop') && big.whole && big.inside && !cutTT.length, `${big.size}: the big button reads “${big.text}”, whole and inside the window, and nothing is cut off (${JSON.stringify({ big, cut: cutTT })})`);
     await sizeTo(420, 480);
     big = await shows('#btn-playpause');
-    ok(big.text.startsWith('🔔') && big.whole, `${big.size}: the big button keeps its 🔔, whole (${JSON.stringify(big)})`);
+    ok(big.icon && big.text.replace(/\s+/g, ' ').trim() === RU.t('alarm.stop') && big.whole, `${big.size}: the big button keeps its bell icon, whole (${JSON.stringify(big)})`);
     await f2.locator('#btn-playpause').click(); await A.waitForTimeout(300);
     await editor();
     await f2.locator('.btn-delete').nth(1).click();
@@ -361,9 +411,9 @@ module.exports = T => {
     await sizeTo(300, 350);
     await ends2(A, ik, 1500);
     ok(await eventually(() => f2.locator('#clock-task-time').evaluate(e => e.classList.contains('is-alarming'))), 'Español: the alarm rings');
-    const word = await f2.locator('#clock-task-name .task-name-shown').evaluate(e => ({ text: e.textContent, translate: e.getAttribute('translate'), whole: e.scrollWidth <= e.clientWidth + 1 }));
-    const line2 = await shows('#clock-task-name');
-    ok(word.text === '✨ ' + ES.t('card.fallback') && word.translate === null && word.whole && line2.whole && line2.inside, `${line2.size}: “${line2.text}”, its word for a name left empty whole, and the line inside the window (${JSON.stringify({ word, line2 })})`);
+    const word = await f2.locator('#names .name-tile.now .name').evaluate(e => ({ text: e.textContent, translate: e.getAttribute('translate'), whole: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1 }));
+    const tile = await shows('#names .name-tile.now');
+    ok(word.text === ES.t('card.fallback') && word.translate === null && word.whole && tile.inside, `${tile.size}: “${word.text}”, its word for a name left empty, whole on the current name, inside the window (${JSON.stringify({ word, tile })})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -374,7 +424,7 @@ module.exports = T => {
     const ik = await addWin(page, 'task-timer');
     await page.evaluate(ik => window.__board21.setRect(ik, { x: 300, y: 60, w: 420, h: 520 }), ik);
     const f = ttFrame(page, ik), saved = () => ttSaved(page, ik), put = d => ttPut(page, ik, d), up = () => ttUp(page, ik);
-    const editor = async () => { await f.locator('#btn-edit').click(); await f.locator('#view-edit:not(.hidden)').waitFor(); };
+    const editor = async () => { await ttChoose(page, ik, 'open_edit'); await f.locator('#view-edit:not(.hidden)').waitFor(); };
     const done = async () => { await f.locator('#view-edit .edit-header button').click(); await f.locator('#view-timer:not(.hidden)').waitFor(); };
     const left = d => (d.running ? (d.endsAt - Date.now()) / 1000 : d.secondsLeft);   // seconds left in saved content
     const RWC30 = [['📚', 'Reading', 30, '#ff5e57']].concat(TT_RWC.slice(1));
@@ -388,8 +438,8 @@ module.exports = T => {
     ok(await eventually(async () => { d = await saved(); return !!d && d.tasks.length === 1 && d.tasks[0].minutes === 30 && d.secondsLeft === 1800; }, 2000),
       `a new activity set to 30 minutes is saved with 30:00 left, with no Done (${JSON.stringify(d && { minutes: d.tasks.map(t => t.minutes), secondsLeft: d.secondsLeft })})`);
     await done();
-    const face = await ttIn(page, ik, () => [document.getElementById('clock-task-time').textContent, document.getElementById('clock-total-left').textContent]);
-    ok(face[0] === '30:00' && /30:00/.test(face[1]), `after Done it shows 30:00 and Total left 30:00 (${face.join(', ')})`);
+    const face = await ttIn(page, ik, () => document.getElementById('clock-task-time').textContent);
+    ok(face === '30:00', `after Done it shows 30:00 (${face})`);
 
     // 2. Opening the editor keeps it running.
     await f.locator('#btn-playpause').click();
@@ -420,7 +470,8 @@ module.exports = T => {
     await f.locator('.task-name').first().fill('Reading aloud');
     await page.waitForTimeout(100);
     await page.reload(); await boardUp(page);
-    ok(await up() && await eventually(async () => /Reading aloud$/.test(await f.locator('#clock-task-name').textContent())), `a name typed, and the board reloaded 100 ms later: it shows the name (${await f.locator('#clock-task-name').textContent()})`);
+    const nowName = () => ttIn(page, ik, () => { const n = document.querySelector('#names .name-tile.now .name'); return n ? n.textContent : ''; });
+    ok(await up() && await eventually(async () => /Reading aloud$/.test(await nowName())), `a name typed, and the board reloaded 100 ms later: it shows the name (${await nowName()})`);
 
     // 6. Time left typed is saved once: a name typed after it keeps the same end time.
     await editor();
@@ -493,9 +544,9 @@ module.exports = T => {
     d = await saved();
     ok(d.activeIndex === 1 && d.secondsLeft === 900 && !d.running && !d.alarm, `opening the editor stops the alarm: Writing at 15:00, paused (${JSON.stringify({ i: d.activeIndex, left: d.secondsLeft, running: d.running, alarm: d.alarm })})`);
 
-    // 13. Nothing new is saved.
-    ok(Object.keys(d).sort().join() === 'activeIndex,alarm,endsAt,running,secondsLeft,tasks,totalMinutes,totalMode' && d.tasks.every(t => Object.keys(t).sort().join() === 'color,emoji,minutes,name'),
-      `the saved content keeps its keys, and each activity its four (${Object.keys(d).sort().join()})`);
+    // 13. The saved content: today's keys, and Undo.
+    ok(Object.keys(d).sort().join() === 'activeIndex,alarm,endsAt,running,secondsLeft,tasks,totalMinutes,totalMode,undo' && d.tasks.every(t => Object.keys(t).sort().join() === 'color,emoji,minutes,name'),
+      `the saved content keeps its keys and adds undo, and each activity keeps its four (${Object.keys(d).sort().join()})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -565,12 +616,12 @@ module.exports = T => {
     ok((await said()).length === 1, `resumed a second in, then an activity added while Reading runs at its full time: nothing more (${(await said()).join(' | ')})`);
     await put(ttRun(15 * 60000, 1));
     ok(await eventually(async () => (await said()).join(' | ') === 'Now: 📚 Reading | Now: ✏️ Writing'), `another tab starts Writing from its full time: “${await last()}”`);
-    await f.locator('#btn-reset').click(); await page.waitForTimeout(500);
-    ok((await said()).length === 2, `↺ Reset activity while it runs: nothing more (${(await said()).join(' | ')})`);
+    await ttChoose(page, ik, 'reset_task'); await page.waitForTimeout(500);
+    ok((await said()).length === 2, `Reset activity while it runs: nothing more (${(await said()).join(' | ')})`);
     await put(ttRun(1200));
     ok(await eventually(async () => (await said()).length === 3 && await last() === 'Time’s up. Next: ✏️ Writing'), `Reading ends: “${await last()}”`);
     await f.locator('#btn-playpause').click();   // (Stop alarm: on to Writing)
-    await f.locator('#btn-edit').click();
+    await ttChoose(page, ik, 'open_edit');
     await put(ttRun(1200));
     ok(await eventually(async () => (await said()).length === 4 && await last() === 'Time’s up. Next: ✏️ Writing'), `with the editor open too (${(await said()).join(' | ')})`);
     await ttChoose(page, ik, 'stop_alarm'); await page.waitForTimeout(300);
@@ -600,37 +651,35 @@ module.exports = T => {
       const b = document.getElementById('btn-playpause'), probe = document.createElement('i');
       probe.style.color = getComputedStyle(document.body).getPropertyValue('--b21-accent'); document.body.append(probe);
       const accent = getComputedStyle(probe).color; probe.remove();
-      return { name: document.getElementById('clock-task-name').textContent, time: document.getElementById('clock-task-time').textContent, btn: b.textContent.trim(), bg: getComputedStyle(b).backgroundColor, accent,
-        skip: document.getElementById('btn-skip').disabled, next: document.getElementById('clock-next-task').textContent };
+      const vis = e => !!e && !e.closest('.hidden') && e.getBoundingClientRect().width > 0;
+      return { name: vis(document.getElementById('all-done')) ? document.getElementById('all-done').textContent.trim() : '', btn: b.textContent.trim(), bg: getComputedStyle(b).backgroundColor, accent,
+        next: vis(document.getElementById('btn-next')) };
     });
     let e;
-    ok(await eventually(async () => (e = await end()).name === 'All done!' && e.bg === e.accent) && e.time === '00:00' && e.btn === 'Start over' && e.bg === e.accent && e.skip && e.next === '',
-      `Stop alarm: “All done!” under the pie, the big button Start over in the accent color, ⏭ off, and no Next line (${JSON.stringify(e)})`);
-    ok(await ttMenu(page, ik) === 'Start over | Next activity (off) | Reset activity | Edit schedule' && await title() === 'All done', `its menu: ${await ttMenu(page, ik)}; the title bar: “${await title()}”`);
+    ok(await eventually(async () => (e = await end()).name === 'All done!' && e.bg === e.accent) && e.btn === 'Start over' && e.bg === e.accent && !e.next,
+      `Stop alarm: “All done!”, the big button Start over in the accent color, and no Next (${JSON.stringify(e)})`);
+    ok(await ttMenu(page, ik) === 'Undo | Start over | Reset activity | Edit schedule…' && await title() === 'All done', `its menu: ${await ttMenu(page, ik)}; the title bar: “${await title()}”`);
     ok((await said()).length === 1, `Stop alarm then says nothing more (${(await said()).join(' | ')})`);
     await f.locator('#btn-playpause').click();   // (Start over)
-    ok(await eventually(async () => { s = await st(); return s.i === 0 && s.left === 1200 && !s.running; }) && !await f.locator('#btn-skip').isDisabled(), `Start over: Reading at 20:00, paused, ⏭ on (${JSON.stringify(s)})`);
+    ok(await eventually(async () => { s = await st(); return s.i === 0 && s.left === 1200 && !s.running; }) && await f.locator('#btn-next').isVisible(), `Start over: Reading at 20:00, paused, Next shown again (${JSON.stringify(s)})`);
     await put(ttRun(4 * 60000, 2));
     await page.waitForTimeout(300);
-    await f.locator('#btn-skip').click();
+    await f.locator('#btn-next').click();
     ok(await eventually(async () => { s = await st(); return s.i === 2 && s.left === 0 && !s.running && !s.alarm && (await said()).length === 2 && await last() === 'All done!'; }),
-      `⏭ on the last activity while it runs: All done, and “All done!” is said (${JSON.stringify(s)}, ${(await said()).join(' | ')})`);
+      `Next on the last activity while it runs: All done, and “All done!” is said (${JSON.stringify(s)}, ${(await said()).join(' | ')})`);
 
     // 5. Content saved as the last activity at 0 with no alarm, as an older 21Board saves it, opens on All done.
     await store(ttPlan(TT_RWC, { activeIndex: 2, secondsLeft: 0 }));
     await page.reload(); await boardUp(page); await up();
-    ok(await eventually(async () => (await f.locator('#clock-task-name').textContent()) === 'All done!'), `saved after the last activity, it opens on All done (${await f.locator('#clock-task-name').textContent()})`);
-    await put(ttPlan(TT_RWC, { totalMode: 'custom', totalMinutes: 60, activeIndex: 2, secondsLeft: 0 }));
-    let tl;
-    ok(await eventually(async () => { tl = await ttIn(page, ik, () => [state.totalMode, document.getElementById('clock-total-left').textContent]); return tl[0] === 'custom' && /00:00/.test(tl[1]); }), `Fixed time 60 with 40 minutes planned, at All done: ${tl[1]}`);
+    ok(await eventually(async () => (await f.locator('#all-done').textContent()) === 'All done!'), `saved after the last activity, it opens on All done (${await f.locator('#all-done').textContent()})`);
 
     // 6. Each ✕ says which activity it deletes, and the pie is an image with a name.
     await put(ttPlan());
-    const pie = () => ttIn(page, ik, () => { const c = document.getElementById('timer-canvas'); return c.getAttribute('role') + ': ' + c.getAttribute('aria-label'); });
+    const pie = () => ttIn(page, ik, () => { const c = document.getElementById('pie'); return c.getAttribute('role') + ': ' + c.getAttribute('aria-label'); });
     ok(await eventually(async () => await pie() === 'img: 📚 Reading, 20 minutes'), `the pie is an image named “${await pie()}”`);
     await put(ttPlan(TT_RWC, { secondsLeft: 60 }));
     ok(await eventually(async () => await pie() === 'img: 📚 Reading, 1 minute'), `with a minute left, “minute” (“${await pie()}”)`);
-    await f.locator('#btn-edit').click();
+    await ttChoose(page, ik, 'open_edit'); await f.locator('#view-edit:not(.hidden)').waitFor();
     const dels = () => ttIn(page, ik, () => Array.from(document.querySelectorAll('.btn-delete'), b => b.getAttribute('aria-label') + (b.title === b.getAttribute('aria-label') ? '' : ' / ' + b.title)).join(' | '));
     ok(await dels() === 'Delete: Reading | Delete: Writing | Delete: Clean up', `each ✕ names its activity (${await dels()})`);
     await f.locator('.task-name').first().fill('Story');
@@ -646,12 +695,12 @@ module.exports = T => {
       const W = wordsOf('task-timer', lang);
       const a = await ttIn(page, ik, () => {
         const one = sel => { const el = document.querySelector(sel), r = el.getBoundingClientRect(); return { text: el.textContent.trim(), whole: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1, inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 }; };
-        return { size: innerWidth + ' × ' + innerHeight, name: one('#clock-task-name'), btn: one('#btn-playpause'), cut: Board21.__audit().cut };
+        return { size: innerWidth + ' × ' + innerHeight, name: one('#all-done'), btn: one('#btn-playpause'), cut: Board21.__audit().cut };
       });
-      ok(a.name.text === W.t('allDone') && a.btn.text === W.t('controls.startOver') && a.name.whole && a.name.inside && a.btn.whole && a.btn.inside && !a.cut.length,
+      ok(a.name.text === W.t('allDone') && a.btn.text.replace(/\s+/g, ' ') === W.t('controls.startOver') && a.name.whole && a.name.inside && a.btn.whole && a.btn.inside && !a.cut.length,
         `${a.size}, ${lang}: “${a.name.text}” and “${a.btn.text}”, whole and inside the window, nothing cut off (${JSON.stringify(a)})`);
       // The editor in the same window: each box and its words inside its card.
-      await f.locator('#btn-edit').click(); await f.locator('#view-edit:not(.hidden)').waitFor();
+      await ttChoose(page, ik, 'open_edit'); await f.locator('#view-edit:not(.hidden)').waitFor();
       const out = await ttIn(page, ik, () => Array.from(document.querySelectorAll('.task-card'), c => { const cr = c.getBoundingClientRect(); return Array.from(c.querySelectorAll('.task-row-details *'), e => [e.textContent || e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < cr.left - 0.5 || r.right > cr.right + 0.5)).map(([t]) => t); }).flat());
       ok(!out.length, `${a.size}, ${lang}: the editor’s boxes and their words inside each card (${out.length ? 'outside: ' + out.join(', ') : 'all inside'})`);
       await f.locator('#view-edit .edit-header button').click();
@@ -659,7 +708,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Task Timer filling the board: clear of the corner buttons and padlocks, sharp at Size 200%, names that read on every slice, and moved by its face', async (browser) => {
+  ['Task Timer filling the board: clear of the corner buttons and padlocks, names and a countdown that read, and moved by its face', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);   // (the board's default shape and Size)
@@ -669,19 +718,19 @@ module.exports = T => {
     // The board's own buttons in the bottom corners, and which of the window's elements (sel) sit under them.
     const corners = sel => page.evaluate(sel => Array.from(document.querySelectorAll(sel), e => e.getBoundingClientRect()).filter(r => r.width).map(r => ({ x: r.left, y: r.top, w: r.width, h: r.height })), sel);
     const under = async (sel, of = '.picker-btn:not([hidden]), .corner-clock:not([hidden])') => { const c = await corners(of), m = await ttRects(page, ik, sel); return { n: m.length, c: c.length, hits: m.filter(x => c.some(y => meets(x, y))).length }; };
-    const editor = async () => { await f.locator('#btn-edit').click(); await f.locator('#view-edit:not(.hidden)').waitFor(); };
+    const editor = async () => { await ttChoose(page, ik, 'open_edit'); await f.locator('#view-edit:not(.hidden)').waitFor(); };
     const done = async () => { await f.locator('#view-edit .edit-header button').click(); await f.locator('#view-timer:not(.hidden)').waitFor(); };
     ok(await up(), '(the Task Timer starts)');
     await put(ttRun(10 * 60000, 1));
 
-    // 1. Filling the board: the buttons, Total left, and the Next line clear of ▦ and the clock. The editor's too.
+    // 1. Filling the board: the buttons, the names, Total left, the countdown, and the current picture clear of ▦ and the clock. The editor's too.
     for (const [vw, vh, sc, clock, label] of [[1366, 768, null, null, '1366 × 768, default Size'], [1920, 1080, 2, 'on', '1920 × 1080, Size 200%, the corner clock On']]) {
       await page.setViewportSize({ width: vw, height: vh });
       if (sc) await page.evaluate(sc => window.__board21.setBoardScale(sc), sc);
       if (clock) await setCornerClock(page, clock);
       await fill(true);
-      const face = await under('.controls-bar button, #clock-total-left, #clock-next-task');
-      ok(face.n > 0 && face.c >= (clock ? 3 : 2) && !face.hits, `${label}, filling the board: the buttons, Total left, and the Next line clear of ▦${clock ? ' and the clock' : ''} (${face.hits} of ${face.n} under ${face.c})`);
+      const face = await under('#btn-playpause, #btn-next, #btn-plus, #names .name-tile, #names .name-dots, #clock-total-left, #clock-task-time, #now-pic');
+      ok(face.n >= 8 && face.c >= (clock ? 3 : 2) && !face.hits, `${label}, filling the board: the buttons, the names, Total left, the countdown, and the current picture clear of ▦${clock ? ' and the clock' : ''} (${face.hits} of ${face.n} under ${face.c})`);
       await editor();
       const ed = await under('.editor-footer button');
       ok(ed.n > 0 && !ed.hits, `and the editor’s Add activity and Play sound (${ed.hits} of ${ed.n} under ${ed.c})`);
@@ -703,36 +752,25 @@ module.exports = T => {
     await f.locator('#view-edit .edit-header button').dispatchEvent('click');
     await unlockBoard(page);
 
-    // 3. A sharp pie: as many pixels as the screen shows, 1 to 3 for each CSS pixel.
-    const sharp = () => ttIn(page, ik, () => { const c = document.getElementById('timer-canvas'), z = (Board21.context.window || {}).zoom || 1; return { k: c.width / c.getBoundingClientRect().width, want: Math.min(3, Math.max(1, devicePixelRatio * z)), z }; });
-    let k = await sharp();
-    ok(k.z >= 1.9 && Math.abs(k.k - k.want) < 0.05, `1920 × 1080, Size 200%: the pie draws ${k.k.toFixed(2)} pixels per CSS pixel (zoom ${k.z})`);
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.evaluate(() => window.__board21.setBoardScale(0.8)); await setCornerClock(page, 'auto'); await fill(true);
-    k = await sharp();
-    ok(Math.abs(k.k - 1) < 0.05 && Math.abs(k.want - 1) < 0.01, `1366 × 768, default Size: ${k.k.toFixed(2)} (zoom ${k.z})`);
 
-    // 4. Names that read on every slice: six activities, the default colors, light and dark, each one current in turn.
+    // 4. The names under the pie and the countdown read, light and dark: six activities, the old default colors, each current in turn.
     const SIX = ['Read', 'Write', 'Math', 'Art', 'Music', 'Gym'].map((n, i) => ['⭐', n, 10, ['#ff5e57', '#ffc048', '#0be881', '#4bcffa', '#a55eea', '#fd79a8'][i]]);
-    await ttIn(page, ik, () => { window.__drawn = []; const real = ctx.fillText; ctx.fillText = function (t) { window.__drawn.push([String(t), String(this.fillStyle)]); return real.apply(this, arguments); }; });
     const bad = [], seen = new Set();
     for (const theme of ['light', 'dark']) {
       await setTheme(page, theme);
-      const bg = hexOf(await ttIn(page, ik, () => getComputedStyle(document.body).getPropertyValue('--b21-bg').trim()));
+      const bg = await ttIn(page, ik, () => getComputedStyle(document.body).backgroundColor);
       for (let i = 0; i < SIX.length; i++) {
-        await ttIn(page, ik, () => { window.__drawn = []; });
-        await put(ttPlan(SIX, { activeIndex: i }));
-        await eventually(() => ttIn(page, ik, n => window.__drawn.filter(([t]) => n.includes(t)).length >= n.length, SIX.map(x => x[1])), 2000);
-        for (const [text, fill] of await ttIn(page, ik, () => window.__drawn)) {
-          const j = SIX.findIndex(x => x[1] === text);
-          if (j < 0) continue;
-          const slice = j === i ? SIX[j][3] : mixOf(SIX[j][3], bg, 0.55), cr = contrast(rgbOf(hexOf(fill)), rgbOf(slice));
-          seen.add(`${theme} ${j} ${j === i}`);
-          if (cr < 4.5) bad.push(`${theme}, ${text}${j === i ? ' (current)' : ''}: ${fill} on ${slice}, ${cr.toFixed(2)}:1`);
+        await put(ttRun(5 * 60000, i, SIX)); await page.waitForTimeout(300);
+        for (const [text, color] of await ttIn(page, ik, () => Array.from(document.querySelectorAll('#names .name, #clock-task-time'), e => [e.textContent, getComputedStyle(e).color]))) {
+          const cr = contrast(color, bg);
+          seen.add(`${theme} ${text}`);
+          if (cr < 4.5) bad.push(`${theme}, ${text}: ${color} on ${bg}, ${cr.toFixed(2)}:1`);
         }
       }
     }
-    ok(seen.size === 24 && !bad.length, `every name on a slice reaches 4.5:1, light and dark, current or not (${seen.size} of 24 drawn${bad.length ? ': ' + [...new Set(bad)].join(' | ') : ''})`);
+    ok(seen.size >= 12 && !bad.length, `the names under the pie and the countdown reach 4.5:1, light and dark (${seen.size} seen${bad.length ? ': ' + [...new Set(bad)].join(' | ') : ''})`);
     await setTheme(page, 'light');
 
     // 5. Moved by its face: a drag from a slice moves the window and picks nothing; a click picks; the editor's header doesn't drag.
@@ -762,6 +800,421 @@ module.exports = T => {
     r1 = await where();
     ok(r1.x === r0.x && r1.y === r0.y, `in the editor, a drag from its header doesn’t move the window (${Math.round(r1.x - r0.x)}, ${Math.round(r1.y - r0.y)})`);
     await done();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Task Timer: the pie, its pictures centered in their slices, and the names under it', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);   // (the board's default shape and Size)
+    await setCornerClock(page, 'on');
+    const ik = await addWin(page, 'task-timer');
+    const f = ttFrame(page, ik), put = d => ttPut(page, ik, d), up = () => ttUp(page, ik);
+    ok(await up(), '(the Task Timer starts)');
+    const EN = wordsOf('task-timer', 'en');
+    // The Chromebook board at its default Size: the smallest window, a new one, and one filling the board, corner clock on.
+    const SIZES = [[300, 350], [560, 420], ['fill']];
+    const size = async ([w, h]) => {
+      if (w === 'fill') await page.evaluate(ik => window.__board21.setMaximized(ik, true), ik);
+      else await page.evaluate(([ik, w, h]) => { const B = window.__board21; B.setMaximized(ik, false); B.setRect(ik, { x: 300, y: 60, w, h: h + 40 }); B.focusWin(ik); }, [ik, w, h]);
+      await page.waitForTimeout(600);
+    };
+    const label = s => s[0] === 'fill' ? 'filling the board' : `${s[0]} × ${s[1]}`;
+    // What the face shows, in CSS px: each part's box (the countdown and Total left by their words), every word's size, the
+    // names and dots under the pie, and the buttons.
+    const look = () => ttIn(page, ik, () => {
+      const $ = id => document.getElementById(id), vis = e => !!e && !e.closest('.hidden') && e.getBoundingClientRect().width > 0;
+      const box = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+      const ink = e => { const g = document.createRange(); g.selectNodeContents(e); const q = g.getBoundingClientRect(), r = e.getBoundingClientRect(); return { x: q.left, y: r.top, w: q.width, h: r.height }; };
+      const tiles = Array.from(document.querySelectorAll('#names .name-tile')).filter(vis), dots = Array.from(document.querySelectorAll('#names .name-dots i[data-i]'));
+      const parts = [['pie', $('pie')], ['picture', $('now-pic')], ['countdown', $('clock-task-time')], ['big button', $('btn-playpause')], ['Next', $('btn-next')], ['+1:00', $('btn-plus')], ['Total left', $('clock-total-left')],
+        ...tiles.map(t => ['name ' + t.dataset.i, t]), ...Array.from(document.querySelectorAll('#names .name-dots')).filter(vis).map((e, i) => ['dots ' + i, e])]
+        .filter(([, e]) => vis(e)).map(([n, e]) => [n, n === 'countdown' || n === 'Total left' ? ink(e) : box(e)]);
+      const texts = [];
+      const walk = document.createTreeWalker($('view-timer'), NodeFilter.SHOW_TEXT);
+      for (let n; (n = walk.nextNode());) { const e = n.parentElement; if (n.textContent.trim() && vis(e) && !e.closest('svg') && !e.closest('#now-pic')) texts.push({ text: n.textContent.trim(), px: parseFloat(getComputedStyle(e).fontSize), id: e.id || e.className }); }
+      const names = tiles.map(t => { const n = t.querySelector('.name'), m = t.querySelector('.mins'); return { i: +t.dataset.i, text: n.textContent, px: parseFloat(getComputedStyle(n).fontSize), whole: n.scrollWidth <= n.clientWidth + 1 && n.scrollHeight <= n.clientHeight + 1, now: t.classList.contains('now'), done: t.classList.contains('done'), mins: m && vis(m) ? m.textContent : '' }; });
+      const cd = $('clock-task-time'), pie = $('pie'), pb = pie ? pie.getBoundingClientRect() : { left: 0, top: 0 };
+      return { W: innerWidth, H: innerHeight, zoom: (Board21.context.window || {}).zoom || 1, parts, texts, names, dots: dots.map(d => +d.dataset.i), scroll: document.documentElement.scrollWidth,
+        cd: vis(cd) ? { text: cd.textContent, px: parseFloat(getComputedStyle(cd).fontSize), box: ink(cd) } : null, cut: Board21.__audit().cut,
+        center: pie ? { x: pb.left + +pie.getAttribute('data-cx'), y: pb.top + +pie.getAttribute('data-cy') } : { x: 0, y: 0 }, nowPic: vis($('now-pic')) ? { text: $('now-pic').textContent, px: parseFloat(getComputedStyle($('now-pic')).fontSize) } : null,
+        total: vis($('clock-total-left')) };
+    });
+    const near = (a, b, g = 4) => a.x < b.x + b.w + g && b.x < a.x + a.w + g && a.y < b.y + b.h + g && b.y < a.y + a.h + g;
+    // The 12-minute pictures' floors, in screen px, from the spec's rule (calc/final.py on the bigpie mock's pies, margin
+    // max(3, 3% of R)), and the 3-minute picture's.
+    const FLOOR = { '300 × 350': [23, 9], '560 × 420': [37, 12], 'filling the board': [115, 39] };
+    for (const s of SIZES) {
+      await size(s);
+      await put(ttSix());
+      await page.waitForTimeout(400);
+      const L = label(s), pie = await ttPie(page, ik), a = await look(), m = Math.max(3, 0.03 * pie.R), z = pie.zoom;
+      // 1. Stacked or side by side.
+      const stacked = s[0] === 300;
+      const inHole = b => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].every(([x, y]) => Math.hypot(x - a.center.x, y - a.center.y) <= pie.H);
+      ok(stacked ? pie.H > 0 && a.cd && inHole(a.cd.box) : pie.H === 0 && pie.R > 0 && !!a.nowPic,
+        `${L}: ${stacked ? 'stacked, the countdown inside the middle circle' : 'side by side, the current picture beside the pie'} (middle circle ${pie.H.toFixed(1)}, countdown ${JSON.stringify(a.cd && a.cd.box)})`);
+      ok(pie.drawn, `${L}: #pie's middle and R match the slices as drawn (${pie.box.join(', ')} for R ${pie.R.toFixed(1)})`);
+      // 2. Every slice has its picture, m inside its slice, centered on its largest inside circle.
+      const bad = [];
+      for (const sl of pie.slices) {
+        if (!sl.pic) { bad.push(`${sl.i}: no picture`); continue; }
+        if (!sl.placed) bad.push(`${sl.i}: drawn away from its data`);
+        if (!boxIn(sl.pic, pie.R, pie.H, sl.a0, sl.a1, m)) bad.push(`${sl.i}: ${boxRoom(sl.pic, pie.R, pie.H, sl.a0, sl.a1).toFixed(1)} px inside, under ${m.toFixed(1)}`);
+        const c = inCircle(pie.R, pie.H, sl.a0, sl.a1);
+        if (Math.hypot(c.x - sl.pic.x, c.y - sl.pic.y) > 2) bad.push(`${sl.i}: ${Math.hypot(c.x - sl.pic.x, c.y - sl.pic.y).toFixed(1)} px from its inside circle's middle`);
+      }
+      ok(pie.slices.length === 6 && !bad.length, `${L}: every slice has its picture, at least ${m.toFixed(1)} px inside it, centered in its largest inside circle (${bad.join(' | ') || 'all six'})`);
+      // 3. Equal minutes, equal size; 2m between any two, as drawn.
+      const twelve = pie.slices.filter(sl => sl.minutes === 12 && sl.pic).map(sl => sl.pic.b), drawnAt = sl => ({ x: sl.pic.x + sl.pop[0], y: sl.pic.y + sl.pop[1], b: sl.pic.b });
+      let gap = Infinity;
+      for (const p1 of pie.slices) for (const p2 of pie.slices) if (p1.i < p2.i && p1.pic && p2.pic) gap = Math.min(gap, boxGap(drawnAt(p1), drawnAt(p2)));
+      ok(twelve.length === 5 && Math.max(...twelve) - Math.min(...twelve) <= 0.5 && gap >= 2 * m - 0.5, `${L}: the five 12-minute pictures are one size (${twelve.map(b => b.toFixed(1)).join(', ')}), and no two are closer than ${(2 * m).toFixed(1)} px (${gap.toFixed(1)})`);
+      // 4. As big as the rule allows: the floors, in screen px (the font size is the box / 1.15).
+      const big = Math.min(...twelve) / 1.15 * z, three = pie.slices[5] && pie.slices[5].pic ? pie.slices[5].pic.b / 1.15 * z : 0;
+      ok(big >= FLOOR[L][0] && three >= FLOOR[L][1], `${L}: the 12-minute pictures ${big.toFixed(1)} screen px (at least ${FLOOR[L][0]}), and Clean up's ${three.toFixed(1)} (at least ${FLOOR[L][1]})`);
+      // 5. A ✓ on each done slice: 8 px or more, m inside it, 2m from every picture.
+      const ticks = pie.slices.filter(sl => sl.tick), tickBad = [];
+      for (const sl of ticks) {
+        if (sl.tick.b < 8) tickBad.push(`${sl.i}: ${sl.tick.b.toFixed(1)} px`);
+        if (!boxIn(sl.tick, pie.R, pie.H, sl.a0, sl.a1, m)) tickBad.push(`${sl.i}: outside its slice`);
+        for (const o of pie.slices) if (o.pic && boxGap(sl.tick, o.pic) < 2 * m - 0.5) tickBad.push(`${sl.i}: ${boxGap(sl.tick, o.pic).toFixed(1)} px from picture ${o.i}`);
+      }
+      ok(ticks.map(sl => sl.i).join() === '0,1' && !tickBad.length, `${L}: Reading and Small group each have a ✓ of 8 px or more, inside their slice and clear of every picture, and no other slice has one (${ticks.map(sl => `${sl.i}: ${sl.tick.b.toFixed(1)}`).join(', ')}${tickBad.length ? '; ' + tickBad.join(' | ') : ''})`);
+      // 6. The current slice and name.
+      const now = pie.slices.filter(sl => sl.now), nowName = a.names.filter(n => n.now);
+      const picOk = stacked || (a.nowPic && a.nowPic.text === '✏️' && a.nowPic.px * 1.15 >= Math.max(...pie.slices.map(sl => sl.pic ? sl.pic.b : 0)) - 0.5);
+      ok(now.length === 1 && now[0].i === 2 && now[0].outline && nowName.length === 1 && nowName[0].i === 2 && picOk, `${L}: Writing's slice is current, with an outline, and its name too${stacked ? '' : ', and its picture beside the pie is the biggest'} (${JSON.stringify({ now: now.map(sl => sl.i), name: nowName.map(n => n.i), pic: a.nowPic })})`);
+      // 7. The countdown: 09:12, the biggest words in the window.
+      await put(ttSix()); await page.waitForTimeout(300);
+      const cd = (await look()).cd, bigger = a.texts.filter(t => t.id !== 'clock-task-time' && a.cd && t.px > a.cd.px);
+      const cdOk = s[0] === 300 ? cd.px >= 28 : s[0] === 560 ? cd.px >= 63 : cd.px * z >= 55;
+      ok(cd && cd.text === '09:12' && cdOk && !bigger.length, `${L}: the countdown reads ${cd && cd.text}, ${cd && cd.px.toFixed(1)} CSS px (${cd && (cd.px * z).toFixed(1)} screen px), and nothing is bigger (${bigger.map(t => t.text).join(', ') || 'none'})`);
+      // 8. The names under the pie: whole, readable, and dots for the hidden ones.
+      const shown = a.names.map(n => n.i), small = a.names.filter(n => n.px < 11 - 0.01 || (s[0] === 'fill' && n.px * z < 24 - 0.01));
+      const nameOk = s[0] === 300 ? shown.includes(2) && shown.includes(3) && shown.length + a.dots.length === 6 && !(a.dots.some(i => i > 2) && shown.some(i => i < 2)) : shown.length === 6 && !a.dots.length;
+      ok(nameOk && a.names.every(n => n.whole && !/…/.test(n.text)) && !a.cut.length && !small.length,
+        `${L}: ${s[0] === 300 ? 'the current and next names, a dot for each hidden one, upcoming names before done ones' : 'all six names'}, each whole, at least 11 CSS px${s[0] === 'fill' ? ' and 24 screen px' : ''} (${a.names.map(n => `${n.text} ${n.px}`).join(', ')}; dots ${a.dots.join()}; cut ${a.cut.join(', ') || 'none'})`);
+      // 9. Minutes under upcoming names, and Total left, only filling the board.
+      const mins = a.names.filter(n => n.mins), fill = s[0] === 'fill';
+      ok(fill ? mins.length && mins.every(n => n.i > 2 && n.mins === EN.t('edit.minutes', { n: n.i === 5 ? 3 : 12 })) && mins.length === a.names.filter(n => n.i > 2).length && a.total : !mins.length && !a.total,
+        `${L}: ${fill ? 'minutes under each upcoming name, and Total left' : 'no minutes under the names, and no Total left'} (${mins.map(n => n.mins).join(', ') || 'no minutes'}; Total left ${a.total ? 'shown' : 'hidden'})`);
+      // 10. Inside the window, nothing overlapping or within 4 px, no sideways scroll.
+      const clash = [];
+      for (const [n, b] of a.parts) if (b.x < -0.5 || b.y < -0.5 || b.x + b.w > a.W + 0.5 || b.y + b.h > a.H + 0.5) clash.push(`${n} outside`);
+      for (let i = 0; i < a.parts.length; i++) for (let j = i + 1; j < a.parts.length; j++) {
+        const [n1, b1] = a.parts[i], [n2, b2] = a.parts[j];
+        if (stacked && n1 === 'pie' && n2 === 'countdown') continue;
+        if (near(b1, b2)) clash.push(`${n1} / ${n2}`);
+      }
+      ok(!clash.length && a.scroll <= a.W + 1, `${L}: every part inside the window, none overlapping or within 4 px, no sideways scroll (${clash.join(', ') || 'clear'})`);
+    }
+    // 11. Українська, with Ukrainian names: every name whole, and a one-letter word kept with the next.
+    const UK = [['📖', 'Читання'], ['👥', 'Робота в малій групі'], ['✏️', 'Письмо'], ['👫', 'Робота в парах'], ['🔢', 'Математика'], ['🧹', 'Прибирання']].map(([e, n], i) => [e, n, TT_SIX[i][2], TT_SIX[i][3]]);
+    ok(await setLanguage(page, ik, 'uk') && await up(), 'Українська from its menu');
+    for (const s of SIZES.slice(1)) {
+      await size(s);
+      await put(ttRun(552000, 2, UK)); await page.waitForTimeout(400);
+      const a = await look(), glued = a.names.filter(n => / в |в /.test(n.text.replace(/ /g, ' ')));
+      ok(a.names.length + a.dots.length === 6 && a.names.every(n => n.whole && !/…/.test(n.text)) && !a.cut.length && glued.every(n => /в /.test(n.text) && !/в /.test(n.text)) && (s[0] !== 'fill' || a.total),
+        `${label(s)}, Українська: every name whole, “в” kept with the next word${s[0] === 'fill' ? ', and Total left' : ''} (${a.names.map(n => n.text.replace(/ /g, '⍽')).join(', ')}; cut ${a.cut.join(', ') || 'none'})`);
+    }
+    ok(await setLanguage(page, ik, 'en') && await up(), 'English again');
+    // 12. Paused on Partner work: the countdown muted, a ⏸ badge half its picture's size or more, and ▶ Start.
+    for (const s of [[560, 420], [300, 350]]) {
+      await size(s);
+      await put(ttPlan(TT_SIX, { activeIndex: 3, secondsLeft: 460 })); await page.waitForTimeout(400);
+      const p = await ttIn(page, ik, () => {
+        const $ = id => document.getElementById(id), probe = document.createElement('i'); probe.style.color = 'var(--b21-muted)'; document.body.append(probe);
+        const muted = getComputedStyle(probe).color; probe.remove();
+        const badge = document.querySelector('.pause-badge'), bb = badge && badge.getBoundingClientRect(), pie = $('pie'), pb = pie ? pie.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+        const np = $('now-pic'), side = np && !np.closest('.hidden') && np.getBoundingClientRect().width > 0;
+        const t = document.querySelector('g.slice.now text.pic'), pic = side ? parseFloat(getComputedStyle(np).fontSize) * 1.15 : t ? parseFloat(t.getAttribute('data-box')) : 0;
+        const c = bb && { x: bb.left + bb.width / 2, y: bb.top + bb.height / 2 };
+        return { color: getComputedStyle($('clock-task-time')).color, muted, d: bb ? bb.width : 0, pic, side, inPie: !!c && Math.hypot(c.x - pb.left - pb.width / 2, c.y - pb.top - pb.height / 2) + bb.width / 2 <= pb.width / 2 + 0.5,
+          btn: $('btn-playpause').textContent.trim(), icon: !!$('btn-playpause').querySelector('svg'), text: $('clock-task-time').textContent };
+      });
+      ok(p.color === p.muted && p.d >= p.pic / 2 - 0.5 && (p.side || p.inPie) && p.btn === 'Start' && p.icon && p.text === '07:40',
+        `${label(s)}, paused on Partner work at 07:40: the countdown muted, a ⏸ badge ${p.d.toFixed(1)} px on a ${p.pic.toFixed(1)} px picture${p.side ? '' : ', inside the pie'}, and ▶ ${p.btn} (${JSON.stringify(p)})`);
+    }
+    // 13. No red on the face, light and dark, running, paused, ringing, and All done; names and the countdown 4.5:1, each ✓ 3:1.
+    await size([560, 420]);
+    const colors = () => ttIn(page, ik, () => {
+      const rgb = s => { const m = String(s).match(/[\d.]+/g); return m && m.length >= 3 && !/^none|url/.test(s) && (m.length < 4 || +m[3] > 0) ? m.slice(0, 3).map(Number) : null; };
+      const hs = ([r, g, b]) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2; if (!d) return { h: 0, s: 0 }; const s = d / (1 - Math.abs(2 * l - 1)); const h = 60 * (mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4); return { h, s }; };
+      const red = c => { const q = c && hs(c); return !!q && q.s > 0.4 && (q.h <= 15 || q.h >= 345); };
+      const lum = c => c.reduce((s, v, i) => { v /= 255; return s + [0.2126, 0.7152, 0.0722][i] * (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); }, 0);
+      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+      const behind = e => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor, v = rgb(c); if (v && !/rgba\(.*, 0\)$/.test(c)) return v; } return rgb(getComputedStyle(document.body).backgroundColor); };
+      const vis = e => !e.closest('.hidden') && e.getBoundingClientRect().width > 0;
+      const reds = [];
+      for (const e of document.querySelectorAll('#view-timer, #view-timer *')) {
+        if (!vis(e)) continue;
+        const cs = getComputedStyle(e), own = Array.from(e.childNodes).some(n => n.nodeType === 3 && n.textContent.trim());
+        for (const [k, on] of [['fill', e instanceof SVGElement], ['stroke', e instanceof SVGElement], ['color', own], ['backgroundColor', true]]) if (on && red(rgb(cs[k]))) reds.push(`${e.id || e.getAttribute('class') || e.tagName} ${k} ${cs[k]}`);
+      }
+      const low = [];
+      for (const e of document.querySelectorAll('#names .name, #clock-task-time, #all-done, #clock-total-left')) if (vis(e)) { const q = ratio(rgb(getComputedStyle(e).color), behind(e)); if (q < 4.5) low.push(`${e.textContent.trim()} ${q.toFixed(2)}`); }
+      for (const t of document.querySelectorAll('g.slice path.tick')) { const w = t.closest('g.slice').querySelector('path:not(.tick):not(.outline)'), q = ratio(rgb(getComputedStyle(t).stroke), rgb(getComputedStyle(w).fill)); if (q < 3) low.push(`✓ ${t.closest('g.slice').dataset.i} ${q.toFixed(2)}`); }
+      return { reds, low, ticks: document.querySelectorAll('g.slice path.tick').length };
+    });
+    const STATES = [['running', ttSix()], ['paused', ttPlan(TT_SIX, { activeIndex: 3, secondsLeft: 460 })], ['ringing', ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 0, alarm: true })], ['All done', ttPlan(TT_SIX, { activeIndex: 5, secondsLeft: 0 })]];
+    const off = [];
+    for (const theme of ['light', 'dark']) {
+      await setTheme(page, theme);
+      for (const [what, d] of STATES) {
+        await put(d); await page.waitForTimeout(400);
+        const c = await colors();
+        if (c.reds.length || c.low.length || !c.ticks) off.push(`${theme} ${what}: ${[...c.reds, ...c.low].join(', ') || 'no ✓'}`);
+      }
+    }
+    ok(!off.length, `light and dark, running, paused, ringing, and All done: no red on the face, names and the countdown 4.5:1 or more, each ✓ 3:1 on its gray (${off.join(' | ') || 'all clear'})`);
+    await setTheme(page, 'light');
+    // 14. All done: every slice gray with its ✓, All done!, and one button, Start over. In Español, whole.
+    const done = () => ttIn(page, ik, () => {
+      const $ = id => document.getElementById(id), vis = e => !!e && !e.closest('.hidden') && e.getBoundingClientRect().width > 0, b = $('btn-playpause'), r = b.getBoundingClientRect();
+      const fills = new Set(Array.from(document.querySelectorAll('g.slice'), g => getComputedStyle(g.querySelector('path:not(.tick):not(.outline)')).fill));
+      return { ticks: document.querySelectorAll('g.slice path.tick').length, slices: document.querySelectorAll('g.slice').length, fills: fills.size, fin: vis($('all-done')) ? $('all-done').textContent.trim() : '',
+        buttons: ['btn-playpause', 'btn-next', 'btn-plus'].filter(id => vis($(id))).length, btn: b.textContent.replace(/\s+/g, ' ').trim(), icon: !!b.querySelector('svg'),
+        whole: b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1 && r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, cut: Board21.__audit().cut };
+    });
+    await put(ttPlan(TT_SIX, { activeIndex: 5, secondsLeft: 0 })); await page.waitForTimeout(400);
+    let e = await done();
+    ok(e.ticks === 6 && e.slices === 6 && e.fills === 1 && e.fin === 'All done!' && e.buttons === 1 && e.btn === 'Start over' && !e.icon, `All done: every slice gray with its ✓, “${e.fin}”, and one button, “${e.btn}”, with no icon (${JSON.stringify(e)})`);
+    const ES = wordsOf('task-timer', 'es');
+    ok(await setLanguage(page, ik, 'es') && await up(), 'Español from its menu');
+    for (const s of [[560, 420], [300, 350]]) {
+      await size(s);
+      await put(ttPlan(TT_SIX, { activeIndex: 5, secondsLeft: 0 })); await page.waitForTimeout(400);
+      e = await done();
+      ok(e.btn === ES.t('controls.startOver') && e.whole && !e.cut.length && e.fin === ES.t('allDone'), `${label(s)}, Español: “${e.btn}” and “${e.fin}”, whole (${JSON.stringify(e)})`);
+    }
+    ok(await setLanguage(page, ik, 'en') && await up(), 'English again');
+    // 15. No activities: a dashed circle and + Add activity; a tap on the circle opens the editor.
+    await size([560, 420]);
+    await put(ttPlan([])); await page.waitForTimeout(400);
+    const empty = await ttIn(page, ik, () => {
+      const $ = id => document.getElementById(id), vis = e => !!e && !e.closest('.hidden') && e.getBoundingClientRect().width > 0;
+      return { dashed: !!document.querySelector('#pie circle[stroke-dasharray]'), buttons: ['btn-playpause', 'btn-next', 'btn-plus'].filter(id => vis($(id))).length, btn: $('btn-playpause').textContent.trim(), icon: !!$('btn-playpause').querySelector('svg') };
+    });
+    ok(empty.dashed && empty.buttons === 1 && empty.btn === 'Add activity' && empty.icon, `no activities: a dashed circle and one button, + ${empty.btn} (${JSON.stringify(empty)})`);
+    const [pb] = await ttRects(page, ik, '#pie');
+    if (pb) await page.mouse.click(pb.x + pb.w / 2, pb.y + pb.h / 2);
+    ok(await eventually(() => ttIn(page, ik, () => !document.getElementById('view-edit').classList.contains('hidden'))), 'a tap on the circle opens the editor');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Task Timer: Start, Next, and +1:00 on the face, the rest in its menu, and Undo', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    // Every oscillator the widget starts, counted: an alarm set or rung starts two.
+    await ctx.addInitScript(() => {
+      const Real = window.AudioContext; window.__starts = 0;
+      window.AudioContext = function () { const c = new Real(), mk = c.createOscillator.bind(c); c.createOscillator = () => { const o = mk(), s = o.start.bind(o); o.start = at => { window.__starts++; return s(at); }; return o; }; return c; };
+    });
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);   // (the board's default shape and Size)
+    const ik = await addWin(page, 'task-timer');
+    const f = ttFrame(page, ik), saved = async () => (await ttSaved(page, ik)) || { tasks: [] }, put = d => ttPut(page, ik, d), up = () => ttUp(page, ik);
+    ok(await up(), '(the Task Timer starts)');
+    // 10. A new window opens at 560 × 420.
+    const first = await contentOf(page, ik);
+    ok(first.w === 560 && first.h === 420, `a new window opens at 560 × 420 (${first.w} × ${first.h})`);
+    const size = async (w, h) => {
+      if (w === 'fill') await page.evaluate(ik => window.__board21.setMaximized(ik, true), ik);
+      else await page.evaluate(([ik, w, h]) => { const B = window.__board21; B.setMaximized(ik, false); B.setRect(ik, { x: 300, y: 60, w, h: h + 40 }); B.focusWin(ik); }, [ik, w, h]);
+      await page.waitForTimeout(500);
+    };
+    const st = () => ttIn(page, ik, () => ({ i: state.activeIndex, running: state.running, alarm: state.alarm, left: secsLeft(), endsAt: state.endsAt, undo: (state.undo || []).length }));
+    // (A tap on something the face doesn't have taps nothing.)
+    const click = async sel => { const l = f.locator(sel); if (await l.count()) await l.first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(150); };
+    const tap = id => click('#' + id);
+    const undo = async () => { await ttChoose(page, ik, 'undo'); await page.waitForTimeout(400); };   // (more than 350 ms apart)
+    const face = () => ttIn(page, ik, () => {
+      const $ = id => document.getElementById(id), vis = e => !!e && !e.closest('.hidden') && e.getBoundingClientRect().width > 0;
+      const bs = ['btn-playpause', 'btn-next', 'btn-plus'].filter(id => vis($(id))).map(id => { const r = $(id).getBoundingClientRect(); return { id, x: r.left, y: r.top, w: r.width, h: r.height, text: $(id).textContent.trim(), aria: $(id).getAttribute('aria-label'), off: $(id).disabled }; });
+      return { bs, time: $('clock-task-time').textContent };
+    });
+    const btnRules = (a, wide) => {
+      const [big, nx, pl] = a.bs, apart = (p, q) => Math.max(p.x - q.x - q.w, q.x - p.x - p.w, p.y - q.y - q.h, q.y - p.y - p.h);
+      return a.bs.length === 3 && big.id === 'btn-playpause' && big.h >= 48 - 0.01 && nx.w >= 48 - 0.01 && nx.h >= 48 - 0.01 && pl.w >= (wide ? 56 : 48) - 0.01 && pl.h >= 48 - 0.01 &&
+        apart(big, nx) >= 4 - 0.01 && apart(nx, pl) >= 4 - 0.01 && apart(big, pl) >= 4 - 0.01 && nx.aria === 'Next' && pl.text === '+1:00' && pl.aria === 'Add one minute';
+    };
+    // 1. Running, paused, and ringing: three buttons, 48 px or more, 4 px apart. Next by its icon alone in a narrow window.
+    for (const [what, d] of [['running', ttSix()], ['paused', ttPlan(TT_SIX, { activeIndex: 3, secondsLeft: 460 })], ['ringing', ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 0, alarm: true })]]) {
+      await put(d); await page.waitForTimeout(300);
+      const a = await face();
+      ok(btnRules(a, true), `560 × 420, ${what}: the big button, Next, and +1:00, 48 px or more and 4 px or more apart (${JSON.stringify(a.bs)})`);
+    }
+    await put(ttSix());
+    await size(300, 350);
+    let a = await face();
+    ok(btnRules(a, false) && a.bs[1].text === '', `300 × 350: Next is its icon alone, named Next (${JSON.stringify(a.bs)})`);
+    await size('fill');
+    a = await face();
+    ok(btnRules(a, true) && a.bs[1].text === 'Next', `filling the board: Next shows its word (${JSON.stringify(a.bs)})`);
+    await size(560, 420);
+    // 2. Next.
+    let s, d;
+    await put(ttSix()); await tap('btn-next');
+    ok(await eventually(async () => { s = await st(); return s.i === 3 && s.running && Math.abs(s.left - 720) <= 1; }), `Next while running: Partner work at 12:00, running (${JSON.stringify(s)})`);
+    await put(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 300 })); await tap('btn-next');
+    ok(await eventually(async () => { s = await st(); return s.i === 3 && !s.running && s.left === 720; }), `Next while paused: Partner work at 12:00, paused (${JSON.stringify(s)})`);
+    await put(ttRun(60000, 5, TT_SIX)); await tap('btn-next');
+    ok(await eventually(async () => { s = await st(); return s.i === 5 && !s.running && !s.alarm && s.left === 0; }) && await f.locator('#all-done').isVisible(), `Next on the last: All done (${JSON.stringify(s)})`);
+    // 3. +1:00.
+    await put(ttSix()); await page.waitForTimeout(200);
+    const e0 = (await st()).endsAt;
+    await tap('btn-plus');
+    ok(await eventually(async () => Math.abs((d = await saved()).endsAt - e0 - 60000) <= 1000), `+1:00 while running: it ends 60 s later (${d.endsAt - e0} ms)`);
+    await put(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 720 })); await tap('btn-plus');
+    const used = () => ttIn(page, ik, () => { const done = getComputedStyle(document.querySelector('g.slice[data-i="0"] path')).fill; return Array.from(document.querySelectorAll('g.slice.now path:not(.tick):not(.outline)')).some(p => getComputedStyle(p).fill === done); });
+    ok(await eventually(async () => (await face()).time === '13:00') && !await used(), `+1:00 paused at 12:00: 13:00, and no gray in its slice (${(await face()).time})`);
+    await put(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 720 + 3600 })); await page.waitForTimeout(300);
+    a = await face();
+    ok(a.bs[2] && a.bs[2].off && a.time === '1:12:00', `at 60 added minutes, +1:00 is greyed out (${a.time}, ${a.bs[2] && a.bs[2].off ? 'off' : 'on'})`);
+    // 4. Ringing: Stop alarm; Next does what it does; +1:00 runs the ended activity for 1:00.
+    const RING = ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 0, alarm: true });
+    await put(RING); await page.waitForTimeout(300);
+    a = await face();
+    ok(a.bs[0].text === 'Stop alarm' && a.time === '00:00', `ringing: the big button reads “${a.bs[0].text}” (${a.time})`);
+    await tap('btn-next');
+    ok(await eventually(async () => { s = await st(); return !s.alarm && s.i === 3 && !s.running && s.left === 720; }), `ringing, Next stops the alarm: Partner work at 12:00, paused, as Stop alarm (${JSON.stringify(s)})`);
+    await put(RING); await page.waitForTimeout(300); await tap('btn-plus');
+    ok(await eventually(async () => { d = await saved(); return !d.alarm && d.activeIndex === 2 && d.running && Math.abs(d.endsAt - Date.now() - 60000) <= 1500; }), `ringing, +1:00 stops the alarm and runs Writing with 01:00 left (${JSON.stringify({ i: d.activeIndex, running: d.running, left: d.endsAt && d.endsAt - Date.now() })})`);
+    // 5. Taps on the face.
+    await put(ttSix()); await page.waitForTimeout(300);
+    const [pb = { x: 0, y: 0, w: 0, h: 0 }] = await ttRects(page, ik, '#pie');
+    const mid = await ttIn(page, ik, () => { const p = document.getElementById('pie'), b = p && p.getBoundingClientRect(); return p ? { x: +p.getAttribute('data-cx') / b.width, y: +p.getAttribute('data-cy') / b.height } : { x: 0.5, y: 0.5 }; });
+    await page.mouse.click(pb.x + pb.w * mid.x, pb.y + pb.h * mid.y); await page.waitForTimeout(300);
+    s = await st();
+    ok(s.running && s.i === 2, `running, a tap in the middle of the pie doesn't pause (${JSON.stringify(s)})`);
+    const p4 = await ttSlice(page, ik, 4);
+    await page.mouse.click(p4.x, p4.y); await click('#names .name-tile[data-i="4"]'); await page.waitForTimeout(300);
+    s = await st();
+    const dis = await ttIn(page, ik, () => { const t = document.querySelector('#names .name-tile[data-i="4"]'); return t && t.getAttribute('aria-disabled'); });
+    ok(s.running && s.i === 2 && dis === 'true', `running, a tap on Math's slice or name does nothing, and names are aria-disabled (${JSON.stringify(s)}, ${dis})`);
+    await put(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 300 })); await page.waitForTimeout(300);
+    await page.mouse.click(pb.x + pb.w * mid.x, pb.y + pb.h * mid.y); await page.waitForTimeout(300);
+    ok(!(await st()).running, 'paused, a tap in the middle of the pie doesn\'t start it');
+    await put(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 300 })); await page.waitForTimeout(300);
+    await click('#names .name-tile[data-i="4"]');
+    ok(await eventually(async () => { s = await st(); return s.i === 4 && !s.running && s.left === 720; }), `paused, a tap on Math's name picks it, at 12:00 (${JSON.stringify(s)})`);
+    await put(RING); await page.waitForTimeout(300);
+    const p1 = await ttSlice(page, ik, 1);
+    await page.mouse.click(p1.x, p1.y);
+    ok(await eventually(async () => !(await st()).alarm), 'ringing, a tap on the pie stops the alarm');
+    // 6. The menu.
+    await put(ttPlan(TT_SIX)); await page.waitForTimeout(300);
+    let menu = await ttMenu(page, ik);
+    ok(menu === 'Undo (off) | Start over (off) | Reset activity (off) | Edit schedule…', `at the first activity's full time: ${menu}`);
+    await put(ttSix()); await tap('btn-next');
+    await eventually(async () => (await saved()).activeIndex === 3);
+    await put(Object.assign({}, await saved(), { endsAt: Date.now() + 600000 })); await page.waitForTimeout(300);
+    menu = await ttMenu(page, ik);
+    ok(menu === 'Undo | Start over | Reset activity | Edit schedule…', `running partway, after a Next: ${menu}`);
+    const e6 = (await st()).endsAt;
+    await ttChoose(page, ik, 'open_edit'); await page.waitForTimeout(400);
+    s = await st();
+    ok(await f.locator('#view-edit').isVisible() && s.running && s.endsAt === e6 && await ttMenu(page, ik) === 'Done', `Edit schedule… opens the editor, it keeps running, and its menu is Done (${await ttMenu(page, ik)})`);
+    await put(Object.assign({}, await saved(), { running: false, endsAt: null, secondsLeft: 0, alarm: true }));
+    ok(await eventually(async () => await ttMenu(page, ik) === 'Done | Stop alarm'), `ringing in the editor: ${await ttMenu(page, ik)}`);
+    await ttChoose(page, ik, 'done_edit'); await page.waitForTimeout(300);
+    // 7. Undo.
+    const fresh = o => Object.assign(o, { undo: [] });
+    await put(fresh(ttSix())); await page.waitForTimeout(200);
+    const e7 = (await st()).endsAt;
+    await tap('btn-next');
+    const moved = (await st()).i === 3;
+    await undo();
+    ok(moved && await eventually(async () => { s = await st(); return s.i === 2 && s.running && s.endsAt === e7; }), `Next, then Undo: Writing again, running, with its old end time (${moved ? 'moved on' : 'Next did nothing'}, then ${s.endsAt - e7} ms)`);
+    await tap('btn-plus'); await tap('btn-plus');
+    const later = (await st()).endsAt - e7;
+    await undo(); await undo();
+    ok(later === 120000 && await eventually(async () => (await st()).endsAt === e7), `+1:00 twice, then Undo twice: back to the first end time (${later} ms later, then ${(await st()).endsAt - e7} ms)`);
+    const back = [];
+    for (const [what, act] of [['Start over', () => ttChoose(page, ik, 'start_over')], ['Reset activity', () => ttChoose(page, ik, 'reset_task')], ['a name picked', () => click('#names .name-tile[data-i="4"]')]]) {
+      await put(fresh(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 300 }))); await page.waitForTimeout(300);
+      await act(); await page.waitForTimeout(300);
+      const mid7 = await st();
+      await undo();
+      s = await st();
+      if (!(mid7.i !== 2 || mid7.left !== 300) || s.i !== 2 || s.left !== 300 || s.running) back.push(`${what}: ${JSON.stringify(mid7)} then ${JSON.stringify(s)}`);
+    }
+    ok(!back.length, `Start over, Reset activity, and a name picked: each taken back by Undo (${back.join(' | ') || 'all three'})`);
+    await put(fresh(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 300 }))); await page.waitForTimeout(300);
+    const before = JSON.stringify(ttPlan(TT_SIX).tasks);
+    await ttChoose(page, ik, 'open_edit'); await f.locator('#view-edit:not(.hidden)').waitFor();
+    await f.locator('.task-name').first().fill('Story'); await page.waitForTimeout(500);
+    await f.locator('.btn-delete').nth(4).click(); await page.waitForTimeout(300);
+    await ttChoose(page, ik, 'done_edit'); await page.waitForTimeout(400);
+    d = await saved();
+    const mid7 = d.tasks.map(t => t.name).join(', ');
+    await undo();
+    d = await saved();
+    ok(mid7.startsWith('📖 Story') && !mid7.includes('Math') && JSON.stringify(d.tasks) === before && d.activeIndex === 2 && d.secondsLeft === 300, `an editor visit that renames one activity and deletes another, then one Undo: the whole schedule back (${mid7} → ${d.tasks.map(t => t.name).join(', ')})`);
+    // A restored end that has passed: the alarm at 00:00, and no new sound.
+    await put(fresh(ttPlan(TT_SIX, { activeIndex: 3, secondsLeft: 600 }))); await page.waitForTimeout(300);
+    await tap('btn-playpause');   // (Start: the sound gets ready)
+    await eventually(async () => (await saved()).running);
+    await put(Object.assign({}, await saved(), { undo: [{ activeIndex: 2, secondsLeft: 100, running: true, endsAt: Date.now() - 5000, alarm: false }] })); await page.waitForTimeout(300);
+    const n0 = await ttIn(page, ik, () => window.__starts);
+    await undo(); await page.waitForTimeout(800);
+    s = await st();
+    const n1 = await ttIn(page, ik, () => window.__starts);
+    ok(s.alarm && s.i === 2 && (await face()).time === '00:00' && n1 === n0, `an end that has passed comes back as the alarm at 00:00, with no new sound (${JSON.stringify(s)}, ${n1 - n0} oscillators started)`);
+    // Two Undos within 350 ms are one tap. After 21 changes, 20 are kept.
+    await put(fresh(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 300 }))); await page.waitForTimeout(300);
+    for (let i = 0; i < 21; i++) await click('#btn-plus');
+    ok(await eventually(async () => { d = await saved(); return d.secondsLeft === 300 + 21 * 60 && (d.undo || []).length === 20; }), `after 21 changes, 20 are kept (${(d.undo || []).length})`);
+    await page.evaluate(ik => { const w = window.__board21.state.wins.get(ik); w.post('menu', { id: 'undo' }); w.post('menu', { id: 'undo' }); }, ik);
+    ok(await eventually(async () => { d = await saved(); return d.secondsLeft === 300 + 20 * 60 && (d.undo || []).length === 19; }), `two Undos within 350 ms take back one change (${d.secondsLeft} s left, ${(d.undo || []).length} kept)`);
+    ok(Array.isArray(d.undo) && d.undo.length && d.undo.every(u => !('tasks' in u)), 'a step that didn\'t edit the schedule saves no activities');
+    // A reload keeps Undo; a second tab's Undo takes back a change made in the first.
+    await page.reload(); await boardUp(page); await up();
+    await undo();
+    ok(await eventually(async () => (await saved()).secondsLeft === 300 + 19 * 60), `after a reload, Undo still works (${(await saved()).secondsLeft} s left)`);
+    await tap('btn-next');
+    await eventually(async () => (await saved()).activeIndex === 3);
+    const B = await ctx.newPage(); B.on('pageerror', e => errors.push(e.message));
+    await B.goto(BASE); await boardUp(B); await ttUp(B, ik);
+    await ttChoose(B, ik, 'undo');
+    ok(await eventually(async () => { d = await saved(); return d.activeIndex === 2; }), `a second tab's Undo takes back the Next made in the first (${d.activeIndex})`);
+    await B.close();
+    // 8. New activities take the calm colors; a saved red stays.
+    await put(fresh(ttPlan([]))); await page.waitForTimeout(300);
+    await ttChoose(page, ik, 'open_edit'); await f.locator('#view-edit:not(.hidden)').waitFor();
+    for (let i = 0; i < 7; i++) await f.locator('.editor-footer button.primary').click();
+    await ttChoose(page, ik, 'done_edit');
+    const CALM = ['#4f8ef7', '#14b8a6', '#a78bfa', '#34d399', '#38bdf8', '#f472b6', '#4f8ef7'];
+    ok(await eventually(async () => (await saved()).tasks.map(t => t.color).join() === CALM.join()), `new activities take the calm colors, then blue again (${(await saved()).tasks.map(t => t.color).join(', ')})`);
+    await put(fresh(ttPlan())); await page.waitForTimeout(300);
+    await tap('btn-next');
+    ok(await eventually(async () => (await saved()).activeIndex === 1) && (await saved()).tasks[0].color === '#ff5e57', `a saved #ff5e57 stays (${(await saved()).tasks[0].color})`);
+    // 9. An hour or more: 1:15:00, in the countdown, the title bar, and Total left filling the board.
+    const LONG = [['📚', 'Reading', 75, '#4f8ef7']];
+    // (set again on each look: it reads 1:15:00 for a second)
+    ok(await eventually(async () => { await put(fresh(ttRun(4500000, 0, LONG))); await page.waitForTimeout(350); return (await face()).time === '1:15:00' && /^1:15:00 · 📚 Reading$/.test(await ttTitle(page, ik)); }, 4000), `75 minutes: ${(await face()).time}, and the title bar “${await ttTitle(page, ik)}”`);
+    await size('fill');
+    await put(fresh(ttPlan(LONG))); await page.waitForTimeout(300);
+    const tl = await f.locator('#clock-total-left').textContent();
+    ok(tl === 'Total left: 1:15:00', `filling the board: “${tl}”`);
+    await size(560, 420);
+    // 10. A saved 420 × 480 window keeps its size; none is smaller than 300 × 350.
+    await page.evaluate(ik => window.__board21.setRect(ik, { x: 300, y: 60, w: 420, h: 520 }), ik); await page.waitForTimeout(600);
+    await page.reload(); await boardUp(page); await up();
+    const kept = await contentOf(page, ik), least = await page.evaluate(() => window.__board21.catalog().find(w => w.id === 'task-timer').win);
+    ok(kept.w === 420 && kept.h === 480 && least.minWidth === 300 && least.minHeight === 350, `a saved 420 × 480 window opens at ${kept.w} × ${kept.h}, and it won't go smaller than 300 × 350 (${least.minWidth} × ${least.minHeight})`);
+    await size(560, 420);
+    // 11. Crafted undo: safe values, and nothing shown as markup.
+    await put(Object.assign(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 300 }), { undo: 'not a list' })); await page.waitForTimeout(300);
+    const u1 = await ttIn(page, ik, () => (state.undo || []).length);
+    await put(Object.assign(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 300 }), { undo: ['x', 7, null, [1], { tasks: [{ emoji: '<b>⭐</b>', name: '<b>bold</b>', minutes: 1e9, color: 'red' }], totalMode: '<b>', totalMinutes: 1e9, activeIndex: 9, secondsLeft: 1e9, running: 'yes', endsAt: '<b>', alarm: 'yes' }] }));
+    await page.waitForTimeout(300);
+    const u2 = await ttIn(page, ik, () => (state.undo || []).length);
+    await undo();
+    const safe = await ttIn(page, ik, () => ({ marks: document.querySelectorAll('#view-timer b, #view-timer img').length, tasks: state.tasks.map(t => [t.name, t.minutes, t.color].join(' ')), i: state.activeIndex, left: secsLeft(), running: state.running, alarm: state.alarm, mode: state.totalMode, names: Array.from(document.querySelectorAll('#names .name'), n => n.textContent) }));
+    ok(u1 === 0 && u2 === 1 && !safe.marks && safe.tasks.length === 1 && /^<b>bold<\/b> 5 #[0-9a-f]{6}$/i.test(safe.tasks[0]) && safe.i === 0 && safe.left <= 300 && !safe.running && !safe.alarm && safe.mode === 'sum',
+      `crafted Undo steps: a string and steps that aren't objects go, and the rest reads as safe values, shown as text (${u1}, ${u2}, ${JSON.stringify(safe)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

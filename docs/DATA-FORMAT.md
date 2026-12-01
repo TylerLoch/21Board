@@ -614,8 +614,18 @@ The Name Picker's content has `shown` too: the id of the last pick, groups, or b
 it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
 until then, so no window gives away a pick before its show ends.
 
-The Task Timer saves an activity left with no name as its emoji alone. Its window then shows Activity in its own
-language. All done is the last activity at 0 with no alarm. Nothing new is saved.
+The Task Timer saves `{ totalMode, totalMinutes, tasks, activeIndex, secondsLeft, running, endsAt, alarm, undo }`. An
+activity is `{ emoji, name, minutes, color }`, its name saved with its emoji in front, such as `📚 Reading`. An activity
+left with no name is saved as its emoji alone. Its window then shows Activity in its own language. All done is the last
+activity at 0 with no alarm. +1:00 gives an activity up to 60 minutes more than its own, so `secondsLeft`, and a running
+`endsAt`, can reach that far. Its saved minutes never change.
+
+`undo` is the content before each of the last 20 changes, oldest first, `[]` when empty. A step has `activeIndex`,
+`secondsLeft`, `running`, `endsAt`, and `alarm`, plus `tasks`, `totalMode`, and `totalMinutes` when the change edited
+the schedule. Past 64 KB as JSON, the oldest steps go first. A step is read as carefully as the rest of a file.
+
+An older release, the Old Task Timer too, ignores `undo` and drops it when it saves. It shows an activity with added
+minutes as paused until that device updates.
 
 The Old Task Timer (`task-timer-old`) saves the same content. It's temporary.
 

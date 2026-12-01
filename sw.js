@@ -11,19 +11,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.11.30-8';
+const VERSION = '2026.12.01-2';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '1693203f';
+const BUILD = '9b2a1487';
 const FILES = {
-  './': '46cfdfb9a212a761',
-  'index.html': '46cfdfb9a212a761',
-  'board.js': '6f2198b15dacadc2',
+  './': 'fbbba92cd839acb5',
+  'index.html': 'fbbba92cd839acb5',
+  'board.js': '6643123773471a46',
   'sdk/board21.js': 'c8c5664392c30a77',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'd98a0201e318ecb3',
+  'widgets/registry.js': '373f1620292e76ac',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -37,8 +37,8 @@ const FILES = {
   'widgets/timer/words.js': '16517f04ba8ae70f',
   'widgets/stopwatch/index.html': 'd237f153cb5fe885',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': '9bd5b50576a0d2e2',
-  'widgets/task-timer/words.js': 'a7d5a59b93f3c49d',
+  'widgets/task-timer/index.html': '2b3d84f9c49d4e08',
+  'widgets/task-timer/words.js': 'a9ac5322753202ec',
   'widgets/task-timer-old/index.html': '942a84d270fd33b1',
   'widgets/task-timer-old/words.js': '316edf69ebd23962',
   'widgets/calendar/index.html': 'cd5af9224165e539',
