@@ -27,3 +27,15 @@ Done:
 
 Next:
 - The board's own words. Its menus and Settings stay English for now.
+
+## 21Board apps
+
+Done:
+- 21Timer, Weather, Calculator, and Name Picker as apps of their own, with the title bar, the tab or the strip,
+  Settings on the back, a mini window, and themes.
+
+Next:
+- Open as app in the board's window menu.
+- Moving a widget's work between the board and its app.
+- The list and Settings in the window's language.
+- More widgets as apps.

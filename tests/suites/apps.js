@@ -1,0 +1,921 @@
+// 21Board apps: a widget in a window of its own (sdk/app.js), its folder (tools/apps.js), and the offline copy.
+// The helpers and stand-ins are kept here, not in tests/lib.js.
+'use strict';
+module.exports = T => {
+  const { fs, path, ROOT, ok, eventually, stubWeather, deploy, updateCheck, stamped, STAMPED, SITES, boardUp, contrast, wordsOf, BASE } = T;
+  const vm = require('vm'), child = require('child_process');
+  const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+  // ---- The registry's apps, and what each one's menu is (no check names which app uses which).
+  const registry = () => { const box = { self: {} }; vm.runInNewContext(read('widgets/registry.js'), box); return Array.from(box.self.BOARD21_WIDGETS || []); };
+  const APPS = registry().filter(w => w.app && !w.external);
+  const appOf = id => APPS.find(w => w.id === id) || registry().find(w => w.id === id);
+  const menuOf = id => ((appOf(id) || {}).app || {}).menu === 'strip' ? 'strip' : 'tab';
+  const otherMenu = m => (m === 'tab' ? 'strip' : 'tab');
+  const nameOf = id => { const w = appOf(id) || {}; return (w.app && w.app.name) || w.name; };
+  const appsTool = () => require(path.join(ROOT, 'tools', 'apps.js'));
+  const wordsTool = require(path.join(ROOT, 'tools', 'words.js'));
+
+  // ---- The app's own words (sdk/app-words.js), as the page shows them: board rows in English, window rows in a language.
+  const APPW = () => wordsTool.parse('sdk/app-words.js', read('sdk/app-words.js'));
+  const aw = (key, name) => { const t = APPW(), row = (t.board && t.board[key]) || (t.window && t.window[key]); if (!row) throw new Error('no app word ' + key); return String(row.en).replace(/\{name\}/g, name || ''); };
+  const awIn = (key, lang) => APPW().window[key][lang];
+  // The SDK's four language names, each in its own words.
+  const SDK_NAMES = () => vm.runInNewContext('(' + /var NAMES = (\{[^}]*\});/.exec(read('sdk/board21.js'))[1] + ')');
+
+  // ---- The board's colors, from board.js and index.html themselves.
+  function boardColors() {
+    const b = read('board.js'), html = read('index.html');
+    const fn = name => { const s = b.indexOf('  function ' + name + '('); return b.slice(s, b.indexOf('\n  }\n', s) + 4); };
+    const PALETTES = /const PALETTES = (\{[\s\S]*?\n {2}\});/.exec(b)[1], ACCENTS = /const ACCENTS = (\{[\s\S]*?\n {2}\});/.exec(b)[1];
+    const src = [fn('mixHex'), fn('luminance'), /const contrast = [^\n]*/.exec(b)[0], /const TITLE_INK = [^\n]*/.exec(b)[0], fn('focusTint'),
+      `({ mixHex, focusTint, PALETTES: ${PALETTES}, ACCENTS: ${ACCENTS} })`].join('\n');
+    const C = vm.runInNewContext(src);
+    const vars = n => Array.from(html.matchAll(new RegExp('--' + n + ':\\s*(#[0-9a-f]{6})', 'gi')), m => m[1].toLowerCase());
+    const bt = vars('titlebar'), bf = vars('focus-title');
+    C.blue = { light: { faint: bt[0], focus: bf[0] }, dark: { faint: bt[1], focus: bf[1] } };
+    // A title bar's tint, as the board draws it: faint, or stronger while focused.
+    C.tint = (accent, dark, focused) => {
+      if (accent === 'blue') return C.blue[dark ? 'dark' : 'light'][focused ? 'focus' : 'faint'];
+      const c = C.ACCENTS[accent][dark ? 1 : 0];
+      return focused ? C.focusTint(c, dark) : C.mixHex(c, dark ? '#1e1e1e' : '#ffffff', dark ? 0.8 : 0.92);
+    };
+    return C;
+  }
+  const hex = c => { const m = String(c).match(/[\d.]+/g); return /^#/.test(String(c).trim()) ? String(c).trim().toLowerCase() : '#' + m.slice(0, 3).map(v => (+v).toString(16).padStart(2, '0')).join(''); };
+
+  // ---- Stand-ins (each checked in headless Chromium).
+  // Our title bar: navigator.windowControlsOverlay on navigator itself, which hides the real one on Navigator.prototype
+  // (headless Chromium has one that's never visible). Its area: the window's width less 138 by 33, all 0 while not
+  // visible. geometrychange on resize, and window.__tb(visible) switches it.
+  const TITLE_BAR = visible => {
+    if (window.top !== window) return;
+    let vis = visible;
+    const o = new EventTarget();
+    Object.defineProperty(o, 'visible', { get: () => vis });
+    o.getTitlebarAreaRect = () => (vis ? new DOMRect(0, 0, Math.max(0, innerWidth - 138), 33) : new DOMRect(0, 0, 0, 0));
+    Object.defineProperty(navigator, 'windowControlsOverlay', { value: o, configurable: true });
+    const fire = () => o.dispatchEvent(new Event('geometrychange'));
+    addEventListener('resize', fire);
+    window.__tb = v => { vis = !!v; fire(); };
+  };
+  // An installed window: the (display-mode: …) queries answer from a list, standalone at first, and window.__display(mode,
+  // on) switches one and fires every listener. Every other query goes to the real matchMedia.
+  const DISPLAY = () => {
+    if (window.top !== window) return;
+    const real = window.matchMedia.bind(window), modes = { standalone: true }, lists = [];
+    window.matchMedia = q => {
+      const m = /^\s*\(\s*display-mode\s*:\s*([a-z-]+)\s*\)\s*$/i.exec(String(q));
+      if (!m) return real(q);
+      const l = new EventTarget(), k = m[1].toLowerCase();
+      Object.defineProperty(l, 'matches', { get: () => !!modes[k] });
+      l.media = String(q); l.onchange = null;
+      l.addListener = f => l.addEventListener('change', f);
+      l.removeListener = f => l.removeEventListener('change', f);
+      lists.push(l);
+      return l;
+    };
+    window.__display = (k, on) => { modes[k] = !!on; for (const l of lists) { const e = new Event('change'); e.matches = l.matches; e.media = l.media; l.dispatchEvent(e); if (typeof l.onchange === 'function') l.onchange(e); } };
+  };
+  // An iPad or iPhone Home Screen app: navigator.standalone, and no window controls overlay, as in Safari.
+  const HOME_SCREEN = () => { if (window.top !== window) return; delete Navigator.prototype.windowControlsOverlay; Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); };
+  // A browser with no mini window.
+  const NO_PIP = () => { try { delete window.documentPictureInPicture; } catch (e) { /* (none) */ } };
+  // The devices' sizes and safe areas [top, right, bottom, left].
+  const DEV = {
+    chromebook: { viewport: { width: 500, height: 400 }, ins: [0, 0, 0, 0] },
+    max: { viewport: { width: 1366, height: 720 }, ins: [0, 0, 0, 0] },
+    panel: { viewport: { width: 1920, height: 1080 }, ins: [0, 0, 0, 0] },
+    ipad: { viewport: { width: 820, height: 1180 }, ins: [24, 0, 20, 0] },
+    ipadL: { viewport: { width: 1180, height: 820 }, ins: [24, 0, 20, 0] },
+    iphone: { viewport: { width: 393, height: 852 }, ins: [59, 0, 34, 0] },
+    iphoneL: { viewport: { width: 852, height: 393 }, ins: [0, 59, 21, 59] }
+  };
+
+  // A context for apps: no service worker (suites 2 to 4), Chicago's time, and what it stands in for.
+  async function appContext(browser, { dev = 'chromebook', bar, display, home, pip = true, opts = {} } = {}) {
+    const ctx = await browser.newContext(Object.assign({ viewport: DEV[dev].viewport, serviceWorkers: 'block', timezoneId: 'America/Chicago', locale: 'en-US' }, home ? { hasTouch: true } : {}, opts));
+    if (bar !== undefined) await ctx.addInitScript(TITLE_BAR, bar);
+    if (display) await ctx.addInitScript(DISPLAY);
+    if (home) await ctx.addInitScript(HOME_SCREEN);
+    if (!pip) await ctx.addInitScript(NO_PIP);
+    return ctx;
+  }
+  const errors = [];
+  const watch = p => { p.on('pageerror', e => { if (!/Not saved yet/.test(e.message)) errors.push(e.message); }); return p; };   // (the Timer doesn't catch a failed save())
+  const appUrl = (id, q = '', base = BASE) => `${base}widgets/${id}/app/${q}`;
+  // The widget's frame in a page (or the mini window), and whether its SDK is connected to the app.
+  const wframe = p => p.frames().find(f => /^b21-board:app-/.test(f.name())) || null;
+  const isConnected = async p => { const f = wframe(p); return !!f && await f.evaluate(() => !!(window.Board21 && Board21.context && Board21.context.host === 'app')).catch(() => false); };
+  const connected = (p, ms = 10000) => eventually(() => isConnected(p), ms);
+  const ctxOf = async p => { const f = wframe(p); return f ? f.evaluate(() => JSON.parse(JSON.stringify(Board21.context))) : null; };
+  // Opens an app's address, with the safe-area insets set first (CDP), and waits for its widget.
+  async function openApp(ctx, id, q = '', { ins, base, wait = true } = {}) {
+    const p = watch(await ctx.newPage());
+    if (ins && ins.some(Boolean)) { const cdp = await ctx.newCDPSession(p); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: ins[0], right: ins[1], bottom: ins[2], left: ins[3] } }); }
+    const res = await p.goto(appUrl(id, q, base));
+    if (wait && res && res.ok()) { await connected(p); await p.waitForTimeout(400); }
+    return p;
+  }
+  // Which of the three draws the name ⌄: 'bar' (our title bar), 'strip', 'tab', or 'none'.
+  const shown = p => p.evaluate(() => {
+    const bar = document.getElementById('bar'), tab = document.getElementById('tab');
+    if (!bar || !tab) return 'none';
+    const on = e => !e.hidden && getComputedStyle(e).display !== 'none';
+    return on(bar) && on(tab) ? 'two' : on(bar) ? (bar.classList.contains('strip') ? 'strip' : 'bar') : on(tab) ? 'tab' : 'none';
+  });
+  const rect = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, sel);
+  const near = (a, b, d = 1) => Math.abs(a - b) <= d;
+  const label = p => p.evaluate(() => { const g = id => document.getElementById(id); const b = [g('barbtn'), g('tabbtn')].find(x => x && !x.closest('[hidden]')); return b ? b.id : null; });
+  // Settings shows, once it has turned (its face stops being hidden from screen readers when the turn ends).
+  const isFlipped = p => p.evaluate(() => { const b = document.getElementById('back'); return !!b && b.getAttribute('aria-hidden') === 'false'; });
+  const popOpen = p => p.evaluate(() => { const e = document.getElementById('pop'); return !!e && !e.hidden; });
+  const openList = async p => { const b = await label(p); await p.click('#' + b); await p.waitForTimeout(250); };
+  const listRows = p => p.evaluate(() => Array.from(document.querySelectorAll('#pop > *')).map(e => e.matches('hr, [role="separator"]') ? '—' : (e.disabled ? '(off) ' : '') + e.innerText.replace(/\s+/g, ' ').trim()));
+  const pick = async (p, text) => { await p.locator('#pop [role="menuitem"]', { hasText: text }).first().click(); await p.waitForTimeout(150); };
+  const settings = async p => { await openList(p); await pick(p, aw('settings')); await eventually(() => isFlipped(p), 3000); await p.waitForTimeout(150); };
+  const backRow = (p, text) => p.locator('#rows button', { hasText: text }).first();
+  const doneFlip = async p => { await p.click('#done'); await eventually(async () => !await isFlipped(p), 3000); await p.waitForTimeout(150); };
+  // The app's database, read straight from IndexedDB (once the app has opened it).
+  const records = p => p.evaluate(() => new Promise((res, rej) => {
+    const o = indexedDB.open('21Board-apps');
+    o.onerror = () => rej(o.error);
+    o.onsuccess = () => {
+      const db = o.result, out = {};
+      if (!db.objectStoreNames.contains('records')) { db.close(); res(out); return; }
+      const c = db.transaction('records').objectStore('records').openCursor();
+      c.onsuccess = () => { const cur = c.result; if (cur) { out[cur.key] = cur.value; cur.continue(); } else { db.close(); res(out); } };
+      c.onerror = () => rej(c.error);
+    };
+  }));
+  const putRecord = (p, key, value) => p.evaluate(([key, value]) => new Promise((res, rej) => {
+    const o = indexedDB.open('21Board-apps', 1);
+    o.onupgradeneeded = () => o.result.createObjectStore('records');
+    o.onerror = () => rej(o.error);
+    o.onsuccess = () => { const db = o.result, t = db.transaction('records', 'readwrite'); t.objectStore('records').put(value, key); t.oncomplete = () => { db.close(); res(); }; t.onerror = () => rej(t.error); };
+  }), [key, value]);
+  // A pixel of the page, as drawn: [r, g, b].
+  const pixel = async (p, x, y) => {
+    const png = await p.screenshot({ clip: { x, y, width: 1, height: 1 } });
+    return p.evaluate(async b64 => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return Array.from(g.getImageData(0, 0, 1, 1).data.slice(0, 3)); }, png.toString('base64'));
+  };
+  const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const sameColor = (a, b, d = 4) => a.every((v, i) => Math.abs(v - b[i]) <= d);
+  // The widget's own background at its top or bottom edge, read in its frame: the biggest thing there.
+  const widgetEdge = (p, where) => wframe(p).evaluate(where => {
+    const fw = document.documentElement.clientWidth, fh = document.documentElement.clientHeight;
+    let e = document.elementFromPoint(fw / 2, where === 'top' ? 1 : fh - 1);
+    for (; e && e.nodeType === 1; e = e.parentElement) {
+      const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+      if (r.width < fw * 0.9 || r.height < fh * 0.5) continue;
+      const img = cs.backgroundImage, cols = /^linear-gradient/.test(img || '') ? (img.match(/rgba?\([^)]*\)/g) || []) : [];
+      if (cols.length) return (where === 'top' ? cols[0] : cols[cols.length - 1]);
+      const m = (cs.backgroundColor.match(/[\d.]+/g) || []).map(Number);
+      if (m.length >= 3 && (m.length < 4 || m[3] > 0.5)) return cs.backgroundColor;
+    }
+    return 'rgb(255, 255, 255)';
+  }, where).then(c => c.match(/[\d.]+/g).slice(0, 3).map(v => Math.round(+v)));
+  // Starts the Timer in its frame (its own Start button).
+  const startTimer = async p => { await wframe(p).locator('#go').click(); await p.waitForTimeout(400); };
+
+  return [
+  // ======================================================================================================================
+  ['Apps: each app’s folder, manifest, and icons come from the registry, and the offline copy holds them', async (browser) => {
+    errors.length = 0;
+    ok(APPS.length === 4 && ['timer', 'weather', 'calculator', 'name-picker'].every(id => APPS.some(w => w.id === id)), `four widgets are apps (${APPS.map(w => w.id).join(', ') || 'none'})`);
+    // 1. The folders are the registry's.
+    let r;
+    const run = child.spawnSync(process.execPath, [path.join(ROOT, 'tools', 'apps.js'), '--check'], { encoding: 'utf8' });
+    r = (run.stdout + run.stderr).trim();
+    ok(run.status === 0, 'node tools/apps.js --check finds every app folder as the registry gives it ' + r);
+    let tool = null;
+    try { tool = appsTool(); } catch (e) { ok(false, 'tools/apps.js loads as a module: ' + e.message); }
+    if (tool) {
+      const reg = read('widgets/registry.js'), renamed = reg.replace("name: '21Timer'", "name: '21Timer Two'");
+      const p1 = tool.check({ root: ROOT, files: { 'widgets/registry.js': renamed } });
+      ok(renamed !== reg && p1.some(x => x.includes('widgets/timer/app/index.html')) && p1.some(x => x.includes('widgets/timer/app/manifest.webmanifest')), 'a renamed app makes its page and manifest stale: ' + p1.join(' | '));
+      const one = (files, what) => { const p = tool.check({ root: ROOT, files }); ok(p.length === 1, `${what} is one problem: ${p.join(' | ') || 'none'}`); };
+      one({ 'widgets/timer/app/icon-192.png': null }, 'a missing icon');
+      one({ 'widgets/weather/app/notes.txt': 'hello' }, 'another file in an app folder');
+      one({ 'widgets/dice/app/index.html': '<!DOCTYPE html>' }, 'an app folder for a widget with no app');
+      ok(tool.check({ root: ROOT }).length === 0, 'and the folders as they are have none');
+    }
+    // 2. Each app entry is one the board reads.
+    for (const w of APPS) {
+      const a = w.app;
+      ok(['tab', 'strip'].includes(a.menu) && (a.name === undefined || typeof a.name === 'string') && ['settings', 'undo', 'switches'].every(k => a[k] === undefined || (Array.isArray(a[k]) && a[k].every(x => typeof x === 'string'))),
+        `${w.id}: its app has a menu of tab or strip, a name or none, and lists of ids (${JSON.stringify(a)})`);
+    }
+    // 3. Each manifest.
+    for (const w of APPS) {
+      let m = null;
+      try { m = JSON.parse(read(`widgets/${w.id}/app/manifest.webmanifest`)); } catch (e) { /* (none) */ }
+      ok(!!m && m.id === '21board-' + w.id && m.name === nameOf(w.id) && m.short_name === nameOf(w.id) && m.start_url === './' && m.scope === './' && (m.display_override || [])[0] === 'window-controls-overlay' &&
+        m.launch_handler && m.launch_handler.client_mode === 'focus-existing' && Array.isArray(m.icons) && m.icons.length === 3,
+      `${w.id}: its manifest names the app, starts and stays in its folder, asks for our title bar first, brings its window forward, and has three icons`);
+    }
+    // 4. Each icon is the registry's, drawn at its size.
+    const ctx = await browser.newContext({ viewport: { width: 600, height: 600 } });
+    const page = watch(await ctx.newPage());
+    await page.goto(BASE + 'widgets/registry.js');
+    if (tool) {
+      for (const w of APPS) for (const [file, shape, size] of tool.PNGS) {
+        let png = null;
+        try { png = fs.readFileSync(path.join(ROOT, 'widgets', w.id, 'app', file)).toString('base64'); } catch (e) { /* (none) */ }
+        const diff = png && await page.evaluate(async ([svg, png, size]) => {
+          const draw = async src => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.drawImage(i, 0, 0, size, size); return g.getImageData(0, 0, size, size).data; };
+          if ((await new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = 'data:image/png;base64,' + png; })) !== size) return 1;
+          const a = await draw('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)), b = await draw('data:image/png;base64,' + png);
+          let off = 0;
+          for (let k = 0; k < a.length; k += 4) if (Math.max(Math.abs(a[k] - b[k]), Math.abs(a[k + 1] - b[k + 1]), Math.abs(a[k + 2] - b[k + 2]), Math.abs(a[k + 3] - b[k + 3])) > 48) off++;
+          return off / (size * size);
+        }, [tool.iconSVG(w, shape, size), png, size]);
+        ok(png && diff < 0.01, `${w.id}: ${file} is its registry icon on its color, ${size} × ${size} (${png ? (diff * 100).toFixed(2) + '% of pixels off' : 'missing'})`);
+      }
+    }
+    // 5. The offline copy's list.
+    const box = { addEventListener() {} };
+    box.self = box;
+    box.importScripts = f => vm.runInContext(read(f), box);
+    vm.createContext(box);
+    let PRECACHE = [];
+    try { PRECACHE = vm.runInContext(read('sw.js') + '\n;PRECACHE;', box); } catch (e) { ok(false, 'sw.js runs: ' + e.message); }
+    ok(PRECACHE.includes('sdk/app.js') && PRECACHE.includes('sdk/app-words.js'), 'the offline copy has the app host and its words');
+    for (const w of APPS) {
+      const under = PRECACHE.filter(f => f.startsWith(`widgets/${w.id}/app/`)).map(f => f.slice(`widgets/${w.id}/app/`.length)).sort();
+      const want = tool ? [''].concat(tool.FILES).sort() : ['?'];
+      ok(JSON.stringify(under) === JSON.stringify(want), `${w.id}: the offline copy has its app’s address and its files, as tools/apps.js writes them (${under.join(', ')})`);
+      const page = (() => { try { return read(`widgets/${w.id}/app/index.html`); } catch (e) { return ''; } })();
+      const loads = Array.from(page.matchAll(/\s(?:src|href)="([^"#?]+)"/g), m => path.posix.normalize(path.posix.join(`widgets/${w.id}/app/`, m[1])));
+      const man = (() => { try { return JSON.parse(read(`widgets/${w.id}/app/manifest.webmanifest`)).icons.map(i => `widgets/${w.id}/app/${i.src}`); } catch (e) { return []; } })();
+      const font = (/\b(fonts\/[\w.-]+\.woff2)/.exec((() => { try { return read('sdk/app.js'); } catch (e) { return ''; } })()) || [])[1];
+      const all = loads.concat(man, font ? [font] : []);
+      const missing = all.filter(f => !PRECACHE.includes(f));
+      ok(loads.length >= 5 && font && !missing.length, `${w.id}: every file its page loads is in the offline copy (${missing.join(', ') || all.length + ' files'})`);
+    }
+    const strays = PRECACHE.filter(f => /^widgets\/[^/]+\/app\/./.test(f) && !fs.existsSync(path.join(ROOT, f)));
+    ok(!strays.length, 'nothing in an app folder is listed that isn’t there ' + strays.join(', '));
+    // 6. Chromium reads each manifest and can install each app.
+    for (const w of APPS) {
+      const res = await page.goto(appUrl(w.id));
+      if (!res || !res.ok()) { ok(false, `${w.id}: its app’s page is there`); continue; }
+      await connected(page);
+      const cdp = await ctx.newCDPSession(page);
+      const man = await cdp.send('Page.getAppManifest').catch(e => ({ errors: [{ message: e.message }] }));
+      const inst = await cdp.send('Page.getInstallabilityErrors').catch(e => ({ installabilityErrors: [{ errorId: e.message }] }));
+      ok(!(man.errors || []).length && !(inst.installabilityErrors || []).length, `${w.id}: Chromium reads its manifest and can install it (${JSON.stringify((man.errors || []).concat(inst.installabilityErrors || []))})`);
+      await cdp.detach();
+    }
+    await ctx.close();
+    // 7.
+    ok(stamped(), STAMPED);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+
+  // ======================================================================================================================
+  ['Apps: the title bar, the tab, and the strip, clear of notches and rounded corners', async (browser) => {
+    errors.length = 0;
+    const B = boardColors();
+    // 1. Our title bar: the bar from 0 to 33, the widget below it, the name alone, clear of Chrome's 138 px.
+    for (const dev of ['chromebook', 'max']) {
+      const ctx = await appContext(browser, { dev, bar: true });
+      const { width: vw, height: vh } = DEV[dev].viewport;
+      for (const w of APPS) {
+        if (w.id === 'weather') await stubWeather(ctx);
+        const p = await openApp(ctx, w.id);
+        const bar = await rect(p, '#bar'), fr = await rect(p, '#frame'), btn = await rect(p, '#barbtn');
+        ok(await shown(p) === 'bar' && bar && bar.y === 0 && near(bar.h, 33) && fr && near(fr.y, 33) && near(fr.x, 0) && near(fr.w, vw) && near(fr.b, vh),
+          `${w.id} at ${vw} × ${vh}: our title bar is 0 to 33 and the widget fills the window below it (${JSON.stringify({ bar, fr })})`);
+        const over = await p.evaluate(([vw, vh]) => [[vw / 2, 40], [8, vh - 8], [vw - 8, vh / 2], [vw / 2, vh - 8]].every(([x, y]) => document.elementFromPoint(x, y) === document.getElementById('frame')), [vw, vh]);
+        ok(over, `${w.id} at ${vw} × ${vh}: nothing of the app’s sits over the widget`);
+        ok(btn && btn.x >= 0 && btn.r <= vw - 138 && btn.y >= 0 && btn.b <= 33, `${w.id} at ${vw} × ${vh}: the name ⌄ sits in the title bar area, clear of the 138 px (${JSON.stringify(btn)})`);
+        if (w.id === 'timer' || dev === 'chromebook') {
+          const look = await p.evaluate(() => {
+            const g = e => getComputedStyle(e).getPropertyValue('-webkit-app-region') || getComputedStyle(e).getPropertyValue('app-region');
+            const bar = document.getElementById('bar'), b = document.getElementById('barbtn');
+            return { drag: g(bar), nodrag: g(b), bg: getComputedStyle(bar).backgroundColor, ink: getComputedStyle(b.querySelector('.name') || b).color, meta: (document.querySelector('meta[name="theme-color"]') || {}).content || '' };
+          });
+          ok(look.drag === 'drag' && look.nodrag === 'no-drag', `${w.id}: the bar moves the window and the button doesn’t (${look.drag}, ${look.nodrag})`);
+          ok(contrast(look.ink, look.bg) >= 4.5 && hex(look.meta) === hex(look.bg), `${w.id}: its name reads at 4.5:1 or more (${contrast(look.ink, look.bg).toFixed(2)}), and theme-color is the bar’s (${look.meta}, ${hex(look.bg)})`);
+        }
+        if (w.id === 'timer') {
+          await startTimer(p);
+          await p.waitForTimeout(1200);
+          const said = await p.evaluate(() => [document.getElementById('barbtn').innerText.replace(/\s+/g, ' ').trim(), document.title]);
+          ok(said[0] === nameOf('timer') && said[1] === nameOf('timer'), `21Timer running: the name ⌄ and the window’s title read the app’s name alone (${JSON.stringify(said)})`);
+          if (dev === 'chromebook') {
+            const tints = await p.evaluate(async () => {
+              const bg = () => getComputedStyle(document.getElementById('bar')).backgroundColor;
+              const on = bg();
+              document.hasFocus = () => false; dispatchEvent(new Event('blur'));
+              await new Promise(r => setTimeout(r, 300));
+              const off = bg();
+              document.hasFocus = () => true; dispatchEvent(new Event('focus'));
+              await new Promise(r => setTimeout(r, 300));
+              return [on, off, bg()];
+            });
+            ok(hex(tints[0]) === B.tint('blue', false, true) && hex(tints[1]) === B.tint('blue', false, false) && tints[2] === tints[0],
+              `the bar takes the board’s stronger tint while the window has focus, and its faint tint while it hasn’t (${tints.map(hex).join(', ')})`);
+          }
+        }
+        await p.close();
+      }
+      await ctx.close();
+    }
+    // 2. Our title bar switched off, in an installed window: the small tab, whatever the app's menu.
+    for (const touch of [false, true]) {
+      const ctx = await appContext(browser, { bar: true, display: true, opts: touch ? { hasTouch: true } : {} });
+      for (const w of APPS) {
+        if (w.id === 'weather') await stubWeather(ctx);
+        for (const q of ['', '?menu=strip']) {
+          if (touch && q) continue;
+          const p = await openApp(ctx, w.id, q);
+          const before = await shown(p);
+          await p.evaluate(() => window.__tb(false)); await p.waitForTimeout(200);
+          const off = await shown(p);
+          await p.evaluate(() => window.__display('fullscreen', true)); await p.waitForTimeout(200);
+          const full = await shown(p);
+          await p.evaluate(() => { window.__display('fullscreen', false); window.__tb(true); }); await p.waitForTimeout(200);
+          const back = await shown(p);
+          const choice = q ? 'strip' : menuOf(w.id);
+          ok(before === 'bar' && off === 'tab' && full === choice && back === 'bar', `${w.id}${q}${touch ? ' with touch' : ''}: our title bar, switched off the small tab, full screen the app’s ${choice}, on again our title bar (${[before, off, full, back].join(', ')})`);
+          await p.close();
+        }
+      }
+      await ctx.close();
+    }
+    // 3. No title bar (a browser tab): the app's own choice, or ?menu='s; under our title bar ?menu= changes nothing.
+    {
+      const ctx = await appContext(browser);
+      await stubWeather(ctx);
+      for (const w of APPS) {
+        const m = menuOf(w.id), got = {};
+        for (const q of ['', '?menu=' + otherMenu(m), '?menu=Strip', '?menu=x']) { const p = await openApp(ctx, w.id, q); got[q] = await shown(p); await p.close(); }
+        ok(got[''] === m && got['?menu=' + otherMenu(m)] === otherMenu(m) && got['?menu=Strip'] === m && got['?menu=x'] === m, `${w.id}: with no title bar its own choice, ${m}; ?menu=${otherMenu(m)} swaps it; ?menu=Strip and ?menu=x don’t (${JSON.stringify(got)})`);
+      }
+      await ctx.close();
+      const ctx2 = await appContext(browser, { bar: true });
+      const p = await openApp(ctx2, 'timer', '?menu=' + otherMenu(menuOf('timer')));
+      ok(await shown(p) === 'bar', 'under our title bar, ?menu= changes nothing');
+      await ctx2.close();
+    }
+    // 4. Nothing pushed down but the strip.
+    {
+      const ctx = await appContext(browser);
+      let p = await openApp(ctx, 'timer', '?menu=tab');
+      const fr = await rect(p, '#frame'), tap = await rect(p, '#tabbtn'), pill = await rect(p, '#tabbtn .pill');
+      ok(fr && near(fr.x, 0) && near(fr.y, 0) && near(fr.w, 500) && near(fr.h, 400), `with the tab, the widget gets the whole window (${JSON.stringify(fr)})`);
+      ok(tap && pill && near(tap.y, 0) && near(tap.h, 44) && near(pill.h, 32) && near(tap.x + tap.w / 2, 250), `the tab: top center, 44 px to tap and 32 drawn (${JSON.stringify({ tap, pill })})`);
+      await p.close();
+      p = await openApp(ctx, 'timer', '?menu=strip');
+      const fr2 = await rect(p, '#frame'), bar = await rect(p, '#bar'), btn = await rect(p, '#barbtn');
+      ok(fr2 && near(fr2.y, 44) && near(fr2.w, 500) && near(fr2.b, 400) && bar && near(bar.h, 44) && btn && near(btn.x + btn.w / 2, 250), `with the strip, the widget starts below its 44 px, its button centered (${JSON.stringify({ fr2, bar, btn })})`);
+      await ctx.close();
+    }
+    // 5. Safe areas: every control and the widget inside them, and the widget's color to the edges.
+    for (const dev of ['iphone', 'iphoneL', 'ipadL']) {
+      const ctx = await appContext(browser, { dev, home: true });
+      const { width: vw, height: vh } = DEV[dev].viewport, ins = DEV[dev].ins;
+      for (const [id, m] of [['timer', 'tab'], ['calculator', 'strip']]) {
+        const p = await openApp(ctx, id, '?menu=' + m, { ins });
+        const inside = r => !!r && r.w > 0 && r.x >= ins[3] - 0.5 && r.y >= ins[0] - 0.5 && r.r <= vw - ins[1] + 0.5 && r.b <= vh - ins[2] + 0.5;
+        const got = {};
+        got.name = await rect(p, m === 'tab' ? '#tabbtn' : '#barbtn');
+        got.frame = await rect(p, '#frame');
+        await openList(p); got.list = await rect(p, '#pop');
+        await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+        await settings(p); got.done = await rect(p, '#done'); got.rows = await rect(p, '#rows');
+        await doneFlip(p);
+        await openList(p); await pick(p, aw('reset')); got.ask = await rect(p, '#ask .card');
+        await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+        await wframe(p).evaluate(() => Board21.toast('Hello.')); await p.waitForTimeout(500); got.toast = await rect(p, '#toast');
+        const out = Object.keys(got).filter(k => !inside(got[k]));
+        ok(!out.length, `${id} with the ${m} on ${dev} (${vw} × ${vh}): the name ⌄, the list, Settings, Reset’s question, a message, and the widget sit inside the safe area (${out.map(k => k + ' ' + JSON.stringify(got[k])).join('; ') || 'all inside'})`);
+        const bottom = await pixel(p, vw - 2, vh - 2), wb = await widgetEdge(p, 'bottom');
+        const top = m === 'tab' ? await pixel(p, 1, 1) : null, wt = m === 'tab' ? await widgetEdge(p, 'top') : null;
+        ok(sameColor(bottom, wb) && (!top || sameColor(top, wt)), `${id} on ${dev}: the widget’s own color runs to the edges (${JSON.stringify({ top, wt, bottom, wb })})`);
+        await p.close();
+      }
+      await ctx.close();
+    }
+    // 6. The panel: the tab and the strip grow.
+    {
+      const ctx = await appContext(browser, { dev: 'panel' });
+      let p = await openApp(ctx, 'timer', '?menu=tab');
+      const tap = await rect(p, '#tabbtn'), pill = await rect(p, '#tabbtn .pill');
+      await p.close();
+      p = await openApp(ctx, 'timer', '?menu=strip');
+      const bar = await rect(p, '#bar');
+      ok(tap && pill && bar && near(pill.h, 48) && near(tap.h, 66) && near(bar.h, 66), `on a 1920 × 1080 panel the tab is 48 px drawn and 66 to tap, the strip 66 (${[pill && pill.h, tap && tap.h, bar && bar.h].join(', ')})`);
+      await ctx.close();
+    }
+    // 7. The Calculator's Hide the answer, clear of the strip.
+    for (const dev of ['ipadL', 'panel', 'iphoneL']) {
+      const ctx = await appContext(browser, { dev, home: dev !== 'panel' });
+      const p = await openApp(ctx, 'calculator', '?menu=strip', { ins: DEV[dev].ins });
+      const fr = await p.$eval('#frame', f => { const r = f.getBoundingClientRect(); return { x: r.x, y: r.y, s: r.width / f.offsetWidth }; }).catch(() => null);
+      const h = await wframe(p).evaluate(() => { const r = document.getElementById('hide').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width }; }).catch(() => null);
+      const clear = fr && h && h.w > 0 && await p.evaluate(([x, y]) => document.elementFromPoint(x, y) === document.getElementById('frame'), [fr.x + h.x * fr.s, fr.y + h.y * fr.s]);
+      ok(clear, `the Calculator’s Hide the answer is clear of the strip on ${dev}`);
+      await ctx.close();
+    }
+    // 8. Dark and Purple: the bar, the tab, and the strip take the accent's dark tint, and read at 4.5:1.
+    {
+      const ctx = await appContext(browser, { bar: true, opts: { colorScheme: 'dark' } });
+      let p = await openApp(ctx, 'timer');
+      await putRecord(p, 'app:timer:1', { lang: 'en', look: 'dark', accent: 'purple' });
+      await p.reload(); await connected(p); await p.waitForTimeout(400);
+      const barLook = await p.evaluate(() => { const b = document.getElementById('bar'), n = document.querySelector('#barbtn .name'); return [getComputedStyle(b).backgroundColor, getComputedStyle(n).color]; });
+      const pal = (await ctxOf(p) || {}).palette || {};
+      ok(hex(barLook[0]) === B.tint('purple', true, true) && contrast(barLook[1], barLook[0]) >= 4.5, `Dark and Purple: our title bar takes the board’s dark purple tint and reads at 4.5:1 (${hex(barLook[0])}, ${contrast(barLook[1], barLook[0]).toFixed(2)})`);
+      const P = Object.assign({}, B.PALETTES.dark), c = B.ACCENTS.purple[1];
+      ok(pal.accent === c && pal.bg === P.bg && pal['accent-soft'] === `rgba(${parseInt(c.slice(1, 3), 16)}, ${parseInt(c.slice(3, 5), 16)}, ${parseInt(c.slice(5, 7), 16)}, 0.18)` && /^"Inter", /.test(pal.font || ''), `and the widget gets the board’s dark palette with purple (${JSON.stringify(pal)})`);
+      await ctx.close();
+      const ctx2 = await appContext(browser, { opts: { colorScheme: 'dark' } });
+      for (const m of ['tab', 'strip']) {
+        p = await openApp(ctx2, 'timer', '?menu=' + m);
+        await putRecord(p, 'app:timer:1', { lang: 'en', look: 'dark', accent: 'purple' });
+        await p.reload(); await connected(p); await p.waitForTimeout(400);
+        const l = await p.evaluate(m => { const e = m === 'tab' ? document.querySelector('#tabbtn .pill') : document.getElementById('bar'), n = document.querySelector(m === 'tab' ? '#tabbtn .name' : '#barbtn .name'); return [getComputedStyle(e).backgroundColor, getComputedStyle(n).color]; }, m);
+        const want = m === 'tab' ? B.tint('purple', true, false) : B.tint('purple', true, true);
+        ok(hex(l[0]) === want && contrast(l[1], l[0]) >= 4.5, `Dark and Purple: the ${m} takes the dark purple tint and reads at 4.5:1 (${hex(l[0])}, want ${want}, ${contrast(l[1], l[0]).toFixed(2)})`);
+        await p.close();
+      }
+      await ctx2.close();
+    }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+
+  // ======================================================================================================================
+  ['Apps: the list, Settings on the back, Language, Theme, keys, and screen readers', async (browser) => {
+    errors.length = 0;
+    const B = boardColors();
+    const ctx = await appContext(browser, { bar: true });
+    const wx = await stubWeather(ctx);
+    ok(!!wx, '(Weather’s sites answer with the tests’ forecast)');
+    const appRows = [aw('pip'), aw('newWindow'), aw('reset')];
+    // 1. The list.
+    {
+      let p = await openApp(ctx, 'weather');
+      await p.waitForTimeout(800);
+      await openList(p);
+      const wxRows = await listRows(p);
+      ok(JSON.stringify(wxRows) === JSON.stringify([wordsOf('weather', 'en').ui('menu.date'), '—'].concat(appRows, ['—', aw('settings')])), 'Weather’s list: On a date…, a line, Mini window, New window, Reset…, a line, and Settings: ' + wxRows.join(' | '));
+      await p.close();
+      p = await openApp(ctx, 'name-picker');
+      await openList(p);
+      const np = wordsOf('name-picker', 'en'), npRows = await listRows(p);
+      ok(JSON.stringify(npRows) === JSON.stringify([np.ui('editNames'), '(off) ' + np.ui('startOver'), '—'].concat(appRows, ['—', aw('settings')])), 'the Name Picker’s list: Edit names, Start over greyed, a line, then the app’s rows: ' + npRows.join(' | '));
+      await p.close();
+      p = await openApp(ctx, 'timer');
+      await openList(p);
+      const tm = wordsOf('timer', 'en'), rows = await listRows(p);
+      const settingsWords = Object.keys(tm.table.board).filter(k => /^(sound\.|warn)/.test(k)).map(k => tm.ui(k, { n: 1 })).concat(tm.ui('warn.minutes', { n: 2 }));
+      const at = appRows.map(x => rows.indexOf(x)), first = at[0];
+      ok(!rows.some(r => settingsWords.includes(r.replace(/^\(off\) /, ''))) && at.every((x, i) => x >= 0 && (!i || x > at[i - 1])) && rows[rows.length - 1] === aw('settings') && rows[rows.length - 2] === '—' && (first === 0 || rows[first - 1] === '—'),
+        '21Timer’s list: none of its sounds, Play sound, or Warning, then Mini window, New window, and Reset…, and Settings last: ' + rows.join(' | '));
+      // 2. Install, while Chrome offers it.
+      await p.keyboard.press('Escape');
+      const offer = () => p.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => { window.__prompted = (window.__prompted || 0) + 1; return Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: 'dismissed' }); dispatchEvent(e); });
+      await offer();
+      await openList(p);
+      const withInstall = await listRows(p);
+      await pick(p, aw('install'));
+      const prompted = await p.evaluate(() => window.__prompted || 0);
+      await offer();
+      await p.evaluate(() => dispatchEvent(new Event('appinstalled')));
+      await openList(p);
+      const after = await listRows(p);
+      await p.keyboard.press('Escape');
+      ok(withInstall.includes(aw('install')) && prompted === 1 && !after.includes(aw('install')), `Install shows while Chrome offers it, shows Chrome’s prompt, and goes once the app is installed (${prompted}; ${after.join(' | ')})`);
+      // 3. Settings turns the window over; the title bar stays.
+      await settings(p);
+      const items = await p.evaluate(() => Array.from(document.querySelectorAll('#rows .chips[role="radiogroup"], #rows button.row')).map(e => e.matches('.chips')
+        ? { radio: e.getAttribute('aria-label') || '', chips: Array.from(e.querySelectorAll('[role="radio"]')).map(c => c.innerText.trim()), on: Array.from(e.querySelectorAll('[aria-checked="true"]')).map(c => c.innerText.trim()) }
+        : { [e.getAttribute('role') === 'switch' ? 'sw' : 'row']: (e.querySelector('.lab') || e).innerText.trim() }));
+      const sounds = ['beep', 'chime', 'bell', 'marimba', 'gentle', 'alarm', 'off'].map(k => tm.ui('sound.' + k));
+      const iS = items.findIndex(x => x.radio !== undefined && JSON.stringify(x.chips) === JSON.stringify(sounds) && x.on.length === 1);
+      const iP = items.findIndex(x => x.row === tm.ui('sound.test')), iW = items.findIndex(x => x.radio === tm.ui('warn') && x.on.length === 1);
+      const tail = items.slice(-2).map(x => x.row);
+      ok(iS >= 0 && iP > iS && iW > iP && JSON.stringify(tail) === JSON.stringify([aw('language'), aw('theme')]), '21Timer’s Settings: its sounds as one row of choices, Play sound, Warning as one row of choices, then Language and Theme: ' + JSON.stringify(items));
+      const done = await rect(p, '#done');
+      ok(await isFlipped(p) && await shown(p) === 'bar' && done && near(done.h, 44) && done.w >= 76, `Settings turns the window over, our title bar stays, and Done is 44 px tall (${JSON.stringify(done)})`);
+      // 4. A choice saves; Play sound acts here.
+      await p.locator('#rows [role="radio"]', { hasText: tm.ui('sound.chime') }).click(); await p.waitForTimeout(600);
+      const conf = (await records(p))['conf:timer:1'] || {};
+      await backRow(p, tm.ui('sound.test')).click(); await p.waitForTimeout(400);
+      ok(conf.sound === 'chime' && await isFlipped(p), `a tap on Chime saves it in conf:timer:1 (${JSON.stringify(conf)}), and Play sound leaves Settings showing`);
+      // 5. Theme: Dark and Green reach the widget and the bar, and are saved.
+      await backRow(p, aw('theme')).click(); await p.waitForTimeout(200);
+      await p.click('#rows [data-id="app:look:dark"]'); await p.waitForTimeout(300);
+      const dark = await p.evaluate(() => getComputedStyle(document.getElementById('bar')).backgroundColor);
+      const palDark = (await ctxOf(p)).palette;
+      await p.click('#rows [data-id="app:accent:green"]'); await p.waitForTimeout(300);
+      const green = await p.evaluate(() => getComputedStyle(document.getElementById('bar')).backgroundColor);
+      const c2 = await ctxOf(p), saved = (await records(p))['app:timer:1'] || {};
+      const swatches = await p.$$eval('#rows .swatch', s => s.map(x => x.getAttribute('aria-label')));
+      ok(palDark.bg === B.PALETTES.dark.bg && hex(dark) === B.tint('blue', true, true), `Theme’s Dark reaches the widget’s palette and the bar’s tint (${palDark.bg}, ${hex(dark)})`);
+      ok(c2.theme === 'dark' && c2.palette.accent === B.ACCENTS.green[1] && hex(green) === B.tint('green', true, true) && saved.look === 'dark' && saved.accent === 'green', `Green tints both, and both are saved in app:timer:1 (${c2.palette.accent}, ${hex(green)}, ${JSON.stringify(saved)})`);
+      const six = ['blue', 'purple', 'red', 'orange', 'green', 'slate'].map(k => aw('color.' + k));
+      ok(swatches.length === 6 && swatches.every((s, i) => s === six[i]), 'each color circle is named by its color: ' + swatches.join(', '));
+      await p.click('#rows [data-id="app:look:light"]'); await p.click('#rows [data-id="app:accent:blue"]'); await p.waitForTimeout(200);
+      // 6. Language: the SDK's four names; Українська starts the widget again in it; the app stays English.
+      await p.click('#backbtn'); await p.waitForTimeout(200);
+      await backRow(p, aw('language')).click(); await p.waitForTimeout(200);
+      const names = await p.$$eval('#rows [role="radio"]', s => s.map(x => x.innerText.trim()));
+      ok(JSON.stringify(names) === JSON.stringify(Object.values(SDK_NAMES())), 'Language lists the SDK’s four names, each in its own words: ' + names.join(', '));
+      await p.locator('#rows [role="radio"]', { hasText: SDK_NAMES().uk }).click();
+      const uk = await eventually(async () => (wframe(p) || { name: () => '' }).name().endsWith(';uk') && await isConnected(p), 6000);
+      const english = await p.evaluate(() => [document.getElementById('done').innerText.trim(), document.getElementById('backname').innerText.trim()]);
+      await p.click('#barbtn'); await p.waitForTimeout(200);
+      const ukRows = await listRows(p);
+      ok(uk && english[0] === aw('done') && english[1] === aw('language') && ukRows.includes(aw('settings')) && ukRows.includes(aw('pip')), `Українська starts the widget again in Ukrainian, and the list and Settings stay English (${JSON.stringify(english)}; ${ukRows.join(' | ')})`);
+      const pipPage = ctx.waitForEvent('page', { timeout: 6000 }).catch(() => null);
+      await pick(p, aw('pip'));
+      const mini = await pipPage;
+      await p.waitForTimeout(800);
+      const note = await p.evaluate(() => [document.getElementById('awaytext').innerText.trim(), document.getElementById('awayback').innerText.trim()]);
+      ok(!!mini && note[0] === awIn('pip.away', 'uk') && note[1] === awIn('pip.back', 'uk'), 'then the mini window’s note is in Ukrainian: ' + note.join(' / '));
+      if (mini) await mini.close();
+      await p.waitForTimeout(500);
+      await p.close();
+    }
+    // 7. Turning back, and where the keyboard goes.
+    {
+      let p = await openApp(ctx, 'timer');
+      await settings(p);
+      await p.keyboard.press('Escape'); await eventually(async () => !await isFlipped(p), 3000);
+      const afterEsc = await p.evaluate(() => document.activeElement && document.activeElement.id);
+      await settings(p);
+      await doneFlip(p);
+      const afterTap = await p.evaluate(() => document.activeElement && document.activeElement.id);
+      ok(afterEsc === 'barbtn' && afterTap === 'frame', `Escape turns Settings back with the keyboard on the name ⌄, a tapped Done with it in the widget (${afterEsc}, ${afterTap})`);
+      await p.close();
+      const cctx = await appContext(browser, { bar: true });
+      const cp = watch(await cctx.newPage());
+      await cp.clock.install();
+      await cp.goto(appUrl('timer')); await connected(cp); await cp.waitForTimeout(400);
+      await settings(cp);
+      await cp.clock.runFor(29000); await cp.waitForTimeout(500);
+      const at29 = await isFlipped(cp);
+      await cp.clock.runFor(1500); await cp.waitForTimeout(800);
+      const at30 = !await isFlipped(cp), kb = await cp.evaluate(() => document.activeElement && document.activeElement.id);
+      ok(at29 && at30 && kb === 'frame', `untouched, Settings turns back after 30 s, not at 29 s, with the keyboard in the widget (${at29}, ${at30}, ${kb})`);
+      await settings(cp);
+      await cp.clock.runFor(20000);
+      await cp.click('#backname'); await cp.waitForTimeout(100);
+      await cp.clock.runFor(29000); await cp.waitForTimeout(500);
+      const at49 = await isFlipped(cp);
+      await cp.clock.runFor(1500); await cp.waitForTimeout(800);
+      ok(at49 && !await isFlipped(cp), 'a tap at 20 s holds it until 50 s');
+      await settings(cp);
+      await cp.click('#barbtn'); await cp.waitForTimeout(150);
+      await pick(cp, aw('reset'));
+      await cp.clock.runFor(45000); await cp.waitForTimeout(500);
+      ok(await isFlipped(cp) && await cp.evaluate(() => !document.getElementById('ask').hidden), 'never while Reset’s question shows');
+      await cctx.close();
+      // 8. Reduce Motion: a fade, never a turn.
+      const rctx = await appContext(browser, { bar: true, opts: { reducedMotion: 'reduce' } });
+      p = await openApp(rctx, 'timer');
+      await openList(p);
+      const turned = await p.evaluate(async label => {
+        let rot = false;
+        const t0 = performance.now();
+        const look = () => { for (const a of document.getAnimations()) for (const k of a.effect.getKeyframes()) if (/rotateY/.test(k.transform || '')) rot = true; for (const id of ['front', 'back']) if (/matrix3d/.test(getComputedStyle(document.getElementById(id)).transform)) rot = true; };
+        Array.from(document.querySelectorAll('#pop [role="menuitem"]')).find(b => b.innerText.trim() === label).click();
+        let up = 0;
+        while (performance.now() - t0 < 300) { look(); const b = document.getElementById('back'); if (!up && !b.classList.contains('away') && getComputedStyle(b).opacity === '1' && b.getAttribute('aria-hidden') === 'false') up = performance.now() - t0; await new Promise(r => setTimeout(r, 12)); }
+        return { rot, up };
+      }, aw('settings'));
+      ok(!turned.rot && turned.up > 0 && turned.up <= 300, `with Reduce Motion, Settings fades in within 300 ms and never turns (${JSON.stringify(turned)})`);
+      await rctx.close();
+    }
+    // 9. Keys.
+    {
+      let p = await openApp(ctx, 'timer');
+      await p.evaluate(() => document.activeElement && document.activeElement.blur());
+      await p.keyboard.press('Tab');
+      const tab1 = await p.evaluate(() => document.activeElement.id);
+      await wframe(p).click('body', { position: { x: 30, y: 120 } }); await p.waitForTimeout(150);
+      await p.keyboard.press('F10'); await p.waitForTimeout(150);
+      const f10 = await p.evaluate(() => [document.activeElement.id, document.getElementById('pop').hidden]);
+      await wframe(p).click('body', { position: { x: 30, y: 120 } }); await p.waitForTimeout(150);
+      await p.keyboard.press('ContextMenu'); await p.waitForTimeout(150);
+      const cm = await p.evaluate(() => [document.activeElement.id, document.getElementById('pop').hidden]);
+      ok(tab1 === 'barbtn' && f10[0] === 'barbtn' && f10[1] && cm[0] === 'barbtn' && cm[1], `one Tab reaches the name ⌄; F10 and the menu key from inside the widget put the keyboard on it and open nothing (${tab1}, ${f10}, ${cm})`);
+      await p.keyboard.press('Enter'); await p.waitForTimeout(250);
+      const first = await p.evaluate(() => { const b = Array.from(document.querySelectorAll('#pop [role="menuitem"]')).filter(x => !x.disabled); return document.activeElement === b[0]; });
+      await p.keyboard.press('ArrowDown');
+      const second = await p.evaluate(() => { const b = Array.from(document.querySelectorAll('#pop [role="menuitem"]')).filter(x => !x.disabled); return document.activeElement === b[1]; });
+      await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+      const esc = await p.evaluate(() => [document.getElementById('pop').hidden, document.activeElement.id]);
+      await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+      await p.keyboard.press('Tab'); await p.waitForTimeout(150);
+      const tabbed = await p.evaluate(() => document.getElementById('pop').hidden);
+      ok(first && second && esc[0] && esc[1] === 'barbtn' && tabbed, `Enter opens the list on its first row, ↓ moves, Escape closes it and gives the name ⌄ the keyboard, Tab closes it (${first}, ${second}, ${esc}, ${tabbed})`);
+      await p.close();
+      const nctx = await appContext(browser);
+      p = await openApp(nctx, 'timer', '?menu=tab');
+      await wframe(p).click('body', { position: { x: 30, y: 200 } }); await p.waitForTimeout(150);
+      await p.keyboard.press('F10'); await p.waitForTimeout(150);
+      ok(await p.evaluate(() => document.activeElement.id) === 'tabbtn', 'with the tab, F10 reaches the tab');
+      await nctx.close();
+    }
+    // 10. Screen readers. 11. No right-click menu or long press. 12. A call for attention.
+    {
+      const p = await openApp(ctx, 'timer');
+      const tm = wordsOf('timer', 'en');
+      await startTimer(p); await p.waitForTimeout(800);
+      const a = await p.evaluate(() => { const b = document.getElementById('barbtn'); return { pop: b.getAttribute('aria-haspopup'), exp: b.getAttribute('aria-expanded'), desc: b.getAttribute('aria-description'), title: b.title }; });
+      await openList(p);
+      const b = await p.evaluate(() => ({ exp: document.getElementById('barbtn').getAttribute('aria-expanded'), role: document.getElementById('pop').getAttribute('role'), items: Array.from(document.querySelectorAll('#pop > button')).every(x => x.getAttribute('role') === 'menuitem') }));
+      await p.keyboard.press('Escape');
+      ok(a.pop === 'menu' && a.exp === 'false' && b.exp === 'true' && a.desc === tm.ui('title.running') && a.title === aw('menu') && b.role === 'menu' && b.items,
+        `the name ⌄ is a menu button that says when its list is open, with the Timer’s status as its description; the list is a menu of menuitems (${JSON.stringify([a, b])})`);
+      await settings(p);
+      const back = await p.evaluate(() => { const s = document.getElementById('back'), n = document.getElementById(s.getAttribute('aria-labelledby') || ''); return { name: n ? n.innerText.trim() : '', frontInert: document.getElementById('front').inert }; });
+      let reached = false;
+      for (let i = 0; i < 40 && !reached; i++) { await p.keyboard.press('Tab'); reached = await p.evaluate(() => document.activeElement === document.getElementById('frame') || !!document.activeElement.closest('#front')); }
+      await doneFlip(p);
+      const backInert = await p.evaluate(() => document.getElementById('back').inert);
+      ok(back.name === aw('settings') && back.frontInert && !reached && backInert, `Settings is named Settings; while it shows the front is inert and Tab never reaches the widget; while the front shows the back is inert (${JSON.stringify(back)}, ${reached}, ${backInert})`);
+      // 11.
+      const menuEvents = await p.evaluate(() => ['bar', 'barbtn'].map(id => { const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); document.getElementById(id).dispatchEvent(e); return e.defaultPrevented; }));
+      const bar = await rect(p, '#bar');
+      await p.mouse.click(bar.w - 60, 16, { button: 'right' });
+      await p.mouse.move(bar.w - 70, 16); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up();
+      ok(menuEvents.every(Boolean) && !await popOpen(p) && !await isFlipped(p), 'a right-click or a long press on the app’s parts opens nothing');
+      // 12.
+      await settings(p);
+      await wframe(p).evaluate(() => Board21.window.requestAttention());
+      const turnedBack = await eventually(async () => !await isFlipped(p), 3000);
+      ok(turnedBack && await p.evaluate(() => document.getElementById('bar').classList.contains('att')), 'a call for attention from the widget turns Settings back, then flashes the title bar');
+      await p.close();
+    }
+    // 13. Menu icons are cleaned as the board cleans them.
+    {
+      const mctx = await appContext(browser, { bar: true });
+      await mctx.route(/\/widgets\/timer\/index\.html/, r => r.fulfill({ contentType: 'text/html', body: `<!DOCTYPE html><html><head><script src="../../sdk/board21.js"></script></head><body>Stand-in<script>
+        Board21.ready().then(() => Board21.menu.set([
+          { id: 'a', label: 'Frame', icon: '<svg viewBox="0 0 24 24"><foreignObject width="24" height="24"><iframe src="about:blank" onload="parent.parent.__pwned = 1"></iframe></foreignObject><path d="M2 2h20"/></svg>' },
+          { id: 'b', label: 'Load', icon: '<svg viewBox="0 0 24 24" onload="parent.parent.__pwned = 2"><path d="M2 2h20"/></svg>' }
+        ]));</script></body></html>` }));
+      const p = await openApp(mctx, 'timer');
+      await p.waitForTimeout(400);
+      await openList(p);
+      await p.waitForTimeout(300);
+      const bad = await p.evaluate(() => ({ count: document.querySelectorAll('#pop svg').length, bad: document.querySelectorAll('foreignObject, #pop iframe, [onload]').length, pwned: window.__pwned || 0 }));
+      ok(bad.count >= 2 && bad.bad === 0 && !bad.pwned, `a widget’s menu icons with a foreignObject, an iframe, or an onload reach the page cleaned (${JSON.stringify(bad)})`);
+      await mctx.close();
+    }
+    await ctx.close();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+
+  // ======================================================================================================================
+  ['Apps: each window’s own work, Reset… and Undo, Mini window, and New window', async (browser) => {
+    errors.length = 0;
+    // 1. Its own database, never the board's.
+    {
+      const ctx = await appContext(browser, { bar: true });
+      const a = await openApp(ctx, 'timer');
+      await startTimer(a); await a.waitForTimeout(800);
+      const recs = await records(a);
+      const board = watch(await ctx.newPage());
+      await board.goto(BASE); await boardUp(board);
+      const boardKeys = await board.evaluate(() => new Promise(res => { const o = indexedDB.open('21Board'); o.onsuccess = () => { const db = o.result; if (!db.objectStoreNames.contains('records')) { db.close(); return res([]); } const q = db.transaction('records').objectStore('records').getAllKeys(); q.onsuccess = () => { db.close(); res(q.result.map(String)); }; }; }));
+      const boardTimers = await board.evaluate(() => Array.from(window.__board21.state.insts.keys()).filter(k => k.startsWith('timer:')));
+      ok(!!recs['data:timer:1'] && !boardKeys.some(k => /timer/.test(k)) && !boardTimers.length, `a running 21Timer is saved in 21Board-apps as data:timer:1, and the board has nothing of it (${Object.keys(recs).join(', ')}; ${boardTimers.join(', ')})`);
+      await board.close();
+      // 2. A second window is window 2, with its own work; a reload keeps its number and its settings.
+      const b = await openApp(ctx, 'timer');
+      const ia = (await ctxOf(a)).instance, ib = (await ctxOf(b)).instance;
+      await wframe(b).locator('#chips button[data-min="1"]').click(); await b.waitForTimeout(800);
+      const recs2 = await records(b);
+      ok(ia === 2001 && ib === 2002 && !!recs2['data:timer:2'] && JSON.stringify(recs2['data:timer:2']) !== JSON.stringify(recs2['data:timer:1']), `a second window is window 2 (instance ${ia}, ${ib}), with its own work in data:timer:2`);
+      await b.close();
+      const c = await openApp(ctx, 'timer');
+      const cc = await ctxOf(c);
+      ok(cc.instance === 2002 && JSON.stringify(cc.data) === JSON.stringify(recs2['data:timer:2']), `closed and opened again, it is window 2 with window 2’s work (${cc.instance})`);
+      await c.close();
+      await settings(a);
+      await a.locator('#rows [role="radio"]', { hasText: wordsOf('timer', 'en').ui('sound.bell') }).click(); await a.waitForTimeout(300);
+      await backRow(a, aw('theme')).click(); await a.click('#rows [data-id="app:look:dark"]'); await a.waitForTimeout(200);
+      await a.click('#backbtn'); await backRow(a, aw('language')).click();
+      await a.locator('#rows [role="radio"]', { hasText: SDK_NAMES().es }).click();
+      await eventually(async () => (wframe(a) || { name: () => '' }).name().endsWith(';es') && await isConnected(a), 6000);
+      await a.waitForTimeout(500);
+      await a.reload(); await connected(a); await a.waitForTimeout(400);
+      const ra = await ctxOf(a);
+      ok(ra.instance === 2001 && ra.language === 'es' && ra.theme === 'dark' && (ra.config || {}).sound === 'bell', `a reload keeps the window’s number, language, theme, and settings (${ra.instance}, ${ra.language}, ${ra.theme}, ${JSON.stringify(ra.config)})`);
+      await ctx.close();
+    }
+    // 3. Reset… asks, clears the window's work, and Undo puts it back.
+    {
+      const ctx = await appContext(browser, { bar: true });
+      const p = await openApp(ctx, 'timer');
+      await settings(p);
+      await p.locator('#rows [role="radio"]', { hasText: wordsOf('timer', 'en').ui('sound.chime') }).click(); await p.waitForTimeout(300);
+      await backRow(p, aw('theme')).click(); await p.click('#rows [data-id="app:look:dark"]'); await p.waitForTimeout(300);
+      await doneFlip(p);
+      await startTimer(p); await p.waitForTimeout(800);
+      const before = await records(p);
+      await openList(p); await pick(p, aw('reset'));
+      const ask = await p.evaluate(() => { const a = document.getElementById('ask'); return { shown: !a.hidden, role: a.getAttribute('role'), q: document.getElementById(a.getAttribute('aria-labelledby')).innerText.trim(), line: document.getElementById(a.getAttribute('aria-describedby')).innerText.trim(), yes: a.querySelector('.yes').innerText.trim(), no: a.querySelector('.no').innerText.trim(), kb: document.activeElement === a.querySelector('.no') }; });
+      ok(ask.shown && ask.role === 'alertdialog' && ask.q === aw('reset.ask', nameOf('timer')) && ask.line === aw('reset.what') && ask.yes === aw('reset.yes') && ask.no === aw('cancel') && ask.kb, 'Reset… asks first, with the keyboard on Cancel: ' + JSON.stringify(ask));
+      await p.click('#ask .no'); await p.waitForTimeout(300);
+      const kept = await records(p);
+      ok(JSON.stringify(kept['conf:timer:1']) === JSON.stringify(before['conf:timer:1']) && !!kept['data:timer:1'], 'Cancel changes nothing');
+      // The old widget saves as it closes: that save never lands over the reset.
+      await wframe(p).evaluate(() => Board21.on('beforeclose', () => { Board21.save({ late: true }); Board21.saveConfig({ late: true }); }));
+      await openList(p); await pick(p, aw('reset'));
+      await p.click('#ask .yes');
+      await connected(p); await p.waitForTimeout(1200);
+      const reset = await records(p), msg = await p.evaluate(() => { const t = document.getElementById('toast'); return [t.classList.contains('on'), t.querySelector('span').innerText.trim(), t.querySelector('button').innerText.trim(), t.getAttribute('role')]; });
+      const fresh = await ctxOf(p);
+      ok(!(reset['conf:timer:1'] || {}).sound && !(reset['data:timer:1'] || {}).late && !(reset['conf:timer:1'] || {}).late && !fresh.config && JSON.stringify(reset['data:timer:1'] || null) !== JSON.stringify(before['data:timer:1']) && (reset['app:timer:1'] || {}).look === 'dark' && fresh.theme === 'dark',
+        `Reset clears the window’s content and settings, keeps its language and theme, and nothing the old widget sends lands (${JSON.stringify(reset)})`);
+      ok(msg[0] && msg[1] === aw('reset.done', nameOf('timer')) && msg[2] === aw('undo') && msg[3] === 'status', 'and says so, with Undo: ' + msg.join(' / '));
+      await p.click('#toast button');
+      await connected(p); await p.waitForTimeout(800);
+      const undone = await records(p), back = await ctxOf(p);
+      ok((undone['conf:timer:1'] || {}).sound === 'chime' && (back.config || {}).sound === 'chime' && JSON.stringify(undone['data:timer:1']) === JSON.stringify(before['data:timer:1']), 'Undo puts both back, and the widget starts again with them');
+      await openList(p); await pick(p, aw('reset')); await p.click('#ask .yes'); await connected(p); await p.waitForTimeout(600);
+      const toastUp = await p.evaluate(() => document.getElementById('toast').classList.contains('on'));
+      await openList(p); await pick(p, aw('reset'));
+      ok(toastUp && await p.evaluate(() => !document.getElementById('toast').classList.contains('on') && !document.getElementById('ask').hidden), 'Reset… opened while a message with Undo shows closes the message first');
+      await p.keyboard.press('Escape');
+      await ctx.close();
+    }
+    // 4. The Calculator's Clear history, on Settings: Cleared., with Undo.
+    {
+      const ctx = await appContext(browser, { bar: true });
+      const p = await openApp(ctx, 'calculator');
+      await wframe(p).locator('#app').click({ position: { x: 5, y: 5 } }).catch(() => {});
+      for (const k of ['Digit2', 'Shift+Equal', 'Digit3', 'Enter']) { await p.keyboard.press(k); await p.waitForTimeout(80); }
+      await p.waitForTimeout(800);
+      const had = ((await records(p))['data:calculator:1'] || {}).history || [];
+      await settings(p);
+      await backRow(p, wordsOf('calculator', 'en').ui('menu.clearHistory')).click();
+      await p.waitForTimeout(1200);
+      const msg = await p.evaluate(() => { const t = document.getElementById('toast'); return [t.classList.contains('on'), t.querySelector('span').innerText.trim(), t.querySelector('button').innerText.trim()]; });
+      const cleared = ((await records(p))['data:calculator:1'] || {}).history || [];
+      ok(had.length > 0 && !cleared.length && msg[0] && msg[1] === aw('cleared') && msg[2] === aw('undo') && await isFlipped(p), `the Calculator’s Clear history, on Settings, says Cleared. with Undo, and Settings stays (${had.length} → ${cleared.length}; ${msg.join(' / ')})`);
+      await p.click('#toast button');
+      await connected(p); await p.waitForTimeout(800);
+      ok((((await ctxOf(p)).data || {}).history || []).length === had.length, 'Undo brings the history back');
+      await ctx.close();
+    }
+    // 5. Storage that's blocked, and writes that fail once it's open.
+    {
+      const ctx = await appContext(browser, { bar: true });
+      await ctx.addInitScript(() => { if (window.top !== window) return; const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (name) { if (name === '21Board-apps') throw new DOMException('The user denied permission to access the database.', 'UnknownError'); return open.apply(this, arguments); }; });
+      const p = await openApp(ctx, 'timer');
+      await p.evaluate(() => { window.__said = []; const t = document.getElementById('toast'); new MutationObserver(() => { const s = t.querySelector('span').textContent; if (t.classList.contains('on') && window.__said[window.__said.length - 1] !== s) window.__said.push(s); }).observe(t, { subtree: true, childList: true, characterData: true, attributes: true }); });
+      await startTimer(p); await p.waitForTimeout(600);
+      const shownNow = await p.evaluate(() => document.getElementById('toast').innerText.trim());
+      const said = await p.evaluate(() => window.__said);
+      ok(await isConnected(p) && (shownNow.includes(aw('notStored')) || said.includes(aw('notStored'))) && !said.slice(1).includes(aw('notStored')), `storage blocked: the app works and says “${aw('notStored')}” once (${shownNow}; ${said.join(' | ')})`);
+      await ctx.close();
+      const ctx2 = await appContext(browser, { bar: true });
+      await ctx2.addInitScript(() => { if (window.top !== window) return; window.__tx = { rw: 0 }; const tx = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = function (s, mode) { if (this.name === '21Board-apps' && mode === 'readwrite') { window.__tx.rw++; if (window.__failTx) throw new DOMException('The transaction was aborted.', 'AbortError'); } return tx.apply(this, arguments); }; });
+      const q = await openApp(ctx2, 'timer');
+      await q.evaluate(() => { window.__failTx = true; });
+      const rw0 = await q.evaluate(() => window.__tx.rw);
+      await startTimer(q); await q.waitForTimeout(500);
+      const said2 = await q.evaluate(() => document.getElementById('toast').innerText.trim());
+      await q.waitForTimeout(5600);
+      const tries = await q.evaluate(() => window.__tx.rw);
+      await q.evaluate(() => { window.__failTx = false; });
+      const want = (await ctxOf(q)).data;
+      const landed = await eventually(async () => JSON.stringify((await records(q))['data:timer:1']) === JSON.stringify(want), 8000);
+      ok(said2.includes(aw('notSaved')) && tries >= rw0 + 2 && landed, `a write that throws says “${aw('notSaved')}”, tries the database again, and the value lands once writes work (${said2}; ${tries - rw0} tries; ${landed})`);
+      await ctx2.close();
+    }
+    // 6. Mini window.
+    {
+      const ctx = await appContext(browser, { bar: true });
+      const p = await openApp(ctx, 'timer');
+      await startTimer(p); await p.waitForTimeout(600);
+      const work = (await ctxOf(p)).data;
+      await openList(p);
+      const pipPage = ctx.waitForEvent('page', { timeout: 6000 }).catch(() => null);
+      await pick(p, aw('pip'));
+      const mini = await pipPage;
+      const there = mini ? await connected(mini, 8000) : false;
+      const note = await p.evaluate(() => [!document.getElementById('away').hidden, document.getElementById('awaytext').innerText.trim(), document.getElementById('awayback').innerText.trim()]);
+      ok(there && note[0] && note[1] === awIn('pip.away', 'en') && note[2] === awIn('pip.back', 'en'), `Mini window opens with the widget there, connected; the app’s window says ${note.slice(1).join(' / ')}`);
+      await p.click('#awayback');
+      const home = await connected(p, 8000), d2 = home ? (await ctxOf(p)).data : null;
+      ok(home && JSON.stringify(d2 && d2.state || d2) !== 'null' && (d2 || {}).duration === (work || {}).duration && await p.evaluate(() => document.getElementById('away').hidden), 'Show here brings the widget back, connected, with its work');
+      await ctx.close();
+      const nctx = await appContext(browser, { bar: true, pip: false });
+      const n = await openApp(nctx, 'timer');
+      await openList(n);
+      ok(!(await listRows(n)).includes(aw('pip')), 'with no mini window in the browser, no Mini window row');
+      await nctx.close();
+    }
+    // 7. New window.
+    {
+      const ctx = await appContext(browser);
+      const p = await openApp(ctx, 'timer', '?menu=strip');
+      await openList(p);
+      const next = ctx.waitForEvent('page', { timeout: 6000 }).catch(() => null);
+      await pick(p, aw('newWindow'));
+      const q = await next;
+      if (q) { watch(q); await q.waitForLoadState(); await connected(q); }
+      const c = q ? await ctxOf(q) : null;
+      ok(!!q && q.url() === appUrl('timer', '?menu=strip') && c && c.instance === 2002, `New window opens the same address, ?menu= kept, as window 2 (${q && q.url()}, ${c && c.instance})`);
+      await ctx.close();
+      const hctx = await appContext(browser, { dev: 'ipad', home: true });
+      const h = await openApp(hctx, 'timer');
+      await openList(h);
+      ok(!(await listRows(h)).includes(aw('newWindow')), 'an iPad Home Screen app has no New window');
+      await hctx.close();
+    }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+
+  // ======================================================================================================================
+  ['Apps: offline and updates', async (browser) => {
+    errors.length = 0;
+    ok(stamped(), STAMPED);
+    const controlled = p => p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 20000 }).then(() => true, () => false);
+    // 1 and 2. A first visit is taken over; then offline, every app's address opens its app, and nearby ones go to it.
+    {
+      deploy('apps', { version: 'TEST-1' });
+      const base = BASE + '__site/apps/';
+      const ctx = await browser.newContext({ viewport: { width: 500, height: 400 } });
+      await stubWeather(ctx);
+      const p = watch(await ctx.newPage());
+      await p.goto(appUrl('timer', '', base)); await connected(p);
+      ok(await controlled(p), 'an app’s first visit is taken over by the board’s worker once it has the same build');
+      await ctx.setOffline(true);
+      for (const w of APPS) {
+        await p.goto(appUrl(w.id, '', base));
+        ok(await connected(p) && await p.title() === nameOf(w.id), `offline, ${w.id}’s address opens its app with its widget (${await p.title()})`);
+      }
+      for (const tail of ['widgets/timer/app', 'widgets/timer/app/anything', 'widgets/timer/app?menu=strip']) {
+        await p.goto(base + tail);
+        ok(p.url().startsWith(appUrl('timer', '', base)) && await connected(p) && await p.title() === nameOf('timer'), `offline, ${tail} lands on 21Timer (${p.url()})`);
+      }
+      ok(new URL(p.url()).search === '?menu=strip' && await shown(p) === 'strip', 'with its ?menu=');
+      await p.goto(base); await boardUp(p);
+      ok(await p.locator('.picker-btn.left').isVisible(), 'offline, the board’s address still opens the board');
+      await ctx.close();
+    }
+    // 3. Update in the app: the message and the list's Update; Update starts it again, page and widget new.
+    const v2 = { 'sdk/app.js': t => t + "\nwindow.__appRel = 'v2';\n", 'widgets/timer/index.html': t => t.replace('<head>', '<head><meta name="rel" content="v2">') };
+    const v3 = { 'sdk/app.js': t => t + "\nwindow.__appRel = 'v3';\n", 'widgets/timer/index.html': t => t.replace('<head>', '<head><meta name="rel" content="v3">') };
+    const rel = async p => [await p.evaluate(() => window.__appRel || 'v1'), await wframe(p).evaluate(() => (document.querySelector('meta[name="rel"]') || { content: 'v1' }).content)].join(' ');
+    {
+      deploy('appup', { version: 'TEST-1' });
+      const base = BASE + '__site/appup/';
+      const ctx = await browser.newContext({ viewport: { width: 500, height: 400 } });
+      await ctx.addInitScript(TITLE_BAR, true);
+      const p = watch(await ctx.newPage());
+      await p.goto(appUrl('timer', '', base)); await connected(p); await controlled(p);
+      deploy('appup', { version: 'TEST-2', change: v2 });
+      await updateCheck(p);
+      const offered = await eventually(() => p.evaluate(() => document.getElementById('toast').classList.contains('on') && document.querySelector('#toast span').innerText.trim()), 20000);
+      const said = await p.evaluate(() => document.querySelector('#toast span').innerText.trim());
+      await openList(p);
+      const rows = await listRows(p);
+      ok(offered && said === aw('update.ready', nameOf('timer')) && rows[0] === aw('update'), `a new version waiting: “${said}”, and Update first in the list (${rows.join(' | ')})`);
+      const nav = p.waitForEvent('framenavigated', { timeout: 15000 }).catch(() => null);
+      await pick(p, aw('update'));
+      await nav; await p.waitForLoadState(); await connected(p); await p.waitForTimeout(500);
+      ok(await rel(p) === 'v2 v2', 'Update starts the app again: its page and its widget are both the new version (' + await rel(p) + ')');
+      await ctx.close();
+    }
+    // 4. Update in the board starts the app again too; with a write failing, the app offers Update instead.
+    {
+      deploy('both', { version: 'TEST-1' });
+      const base = BASE + '__site/both/';
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      await ctx.addInitScript(() => { if (window.top !== window) return; const tx = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = function (s, mode) { if (this.name === '21Board-apps' && mode === 'readwrite' && window.__failTx) throw new DOMException('The transaction was aborted.', 'AbortError'); return tx.apply(this, arguments); }; });
+      const board = watch(await ctx.newPage());
+      await board.goto(base); await boardUp(board); await controlled(board);
+      const app = watch(await ctx.newPage());
+      await app.goto(appUrl('timer', '', base)); await connected(app); await controlled(app);
+      const upgrade = async (version, change) => {
+        deploy('both', { version, change });
+        await updateCheck(board);
+        await board.waitForSelector('#toasts .toast button:has-text("Update")', { timeout: 20000 }).catch(() => {});
+        await board.locator('#toasts .toast button', { hasText: 'Update' }).first().click().catch(() => {});
+      };
+      await upgrade('TEST-2', v2);
+      const again = await eventually(async () => await isConnected(app) && await rel(app) === 'v2 v2', 20000);
+      ok(again, 'Update in the board starts an open app again too, on the new version (' + await rel(app).catch(() => '?') + ')');
+      await app.evaluate(() => { window.__failTx = true; window.__stay = 1; });
+      await wframe(app).locator('#go').click(); await app.waitForTimeout(600);
+      await upgrade('TEST-3', v3);
+      await boardUp(board);
+      const offered = await eventually(() => app.evaluate(() => document.querySelector('#toast span').innerText.trim()).then(t => t === aw('update.ready', nameOf('timer'))), 15000);
+      ok(offered && await app.evaluate(() => window.__stay === 1), 'with a write failing, the app offers Update instead of starting again');
+      await ctx.close();
+    }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }]
+  ];
+};

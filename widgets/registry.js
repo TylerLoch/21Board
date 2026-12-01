@@ -35,6 +35,12 @@
  *                                      text, drawing...): then it moves by its title bar or with
  *                                      two fingers. Default true: drag from anywhere inside.
  *   permissions  Browser features the iframe may use, e.g. ["microphone"].
+ *   app          Optional. The widget also runs as an app of its own, at widgets/<id>/app/, which tools/apps.js
+ *                writes from this entry. name: the app's name, if not the widget's. menu: where its name ⌄ goes when
+ *                it has no title bar to draw in, 'tab' (a small tab over the top edge) or 'strip' (a slim bar above
+ *                the widget). settings: menu rows that act but belong with the settings. undo: menu rows that erase
+ *                work at once, so the app offers Undo after them. switches: id starts whose checked rows are always
+ *                switches, never one choice. See sdk/app.js and README, "21Board apps".
  *   devOnly      true = only listed when Developer mode is on (Settings).
  *   single       true = one window only. The Widget Picker brings it to the front, or opens it again, instead
  *                of opening a second one. Adding a file's windows skips it when the board already has one.
@@ -54,6 +60,7 @@ self.BOARD21_WIDGETS = [
     entry: 'widgets/timer/index.html',
     files: ['widgets/timer/index.html', 'widgets/timer/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],
+    app: { name: '21Timer', menu: 'tab', settings: ['test'] },   // 21Timer as an app. Play sound stays with the sounds.
     color: '#ef4444',
     icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5"/><path d="M10 2.5h4"/><path d="M12 2.5V6"/><path d="M18.5 6.5l1.5-1.5"/></svg>',
     window: { width: 380, height: 260, minWidth: 240, minHeight: 170 },
@@ -159,6 +166,7 @@ self.BOARD21_WIDGETS = [
       'widgets/name-picker/vs-lightning.js', 'widgets/name-picker/vs-forged.js', 'widgets/name-picker/vs-crest.js', 'widgets/name-picker/vs-comic.js', 'widgets/name-picker/vs-flame.js',
       'widgets/name-picker/style-groups.js', 'widgets/name-picker/style-bracket.js', 'widgets/name-picker/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],
+    app: { menu: 'tab' },
     color: '#a855f7',
     icon: '<svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21v-1a7 7 0 0 1 11-5.7"/><path d="M17 14l1.2 2.6 2.8.4-2 2 .5 2.8-2.5-1.3-2.5 1.3.5-2.8-2-2 2.8-.4z"/></svg>',
     window: { width: 420, height: 320, minWidth: 260, minHeight: 200 },
@@ -283,6 +291,7 @@ self.BOARD21_WIDGETS = [
     entry: 'widgets/calculator/index.html',
     files: ['widgets/calculator/index.html', 'widgets/calculator/words.js', 'widgets/calculator/calc-engine.js', 'widgets/calculator/fonts/InterItalic-21Board.woff2', 'widgets/calculator/fonts/Inter-OFL.txt'],
     languages: ['en', 'es', 'ru', 'uk'],
+    app: { menu: 'strip', settings: ['clear-history'], undo: ['clear-history'] },   // the tab would sit on Hide the answer
     color: '#ea580c',
     icon: '<svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7v3h-7z"/><circle cx="9" cy="13.5" r=".9" fill="currentColor" stroke="none"/><circle cx="12" cy="13.5" r=".9" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r=".9" fill="currentColor" stroke="none"/><circle cx="9" cy="17" r=".9" fill="currentColor" stroke="none"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/><circle cx="15" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>',
     // 900 × 600: the canvas beside the keys from the start, its problem big enough to read from the back of the room,
@@ -304,6 +313,7 @@ self.BOARD21_WIDGETS = [
     entry: 'widgets/weather/index.html',
     files: ['widgets/weather/index.html', 'widgets/weather/calendar.js', 'widgets/weather/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],
+    app: { menu: 'tab', settings: ['place'], switches: ['show'] },   // Location… goes with the settings. Show's parts are switches.
     color: '#0395db',
     icon: '<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><path d="M9 2.8v1.4M2.8 9h1.4M4.6 4.6l1 1M13.4 4.6l-1 1"/><path d="M8.5 19.5h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1 3 3 0 0 0 .2 6z"/></svg>',
     window: { width: 480, height: 360, minWidth: 260, minHeight: 220 },

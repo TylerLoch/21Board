@@ -88,6 +88,9 @@ node tools/build-sdk.js --check && node tools/release.js --check
 The stamp keeps a device from ever running half of one version and half of another. The Teacher Guide reads its
 version from `sw.js`.
 
+An app's folder comes from the registry. After a change to an `app` entry, or to its widget's name, description, color,
+or icon, run `node tools/apps.js` before the stamp.
+
 ## 4. Test everything
 
 Push the release branch. GitHub runs the whole of `tests/run.js` in 15 parts at once, in about 9 minutes.
@@ -118,8 +121,8 @@ git merge --no-ff --no-commit <key>
 
 Resolve each conflict hunk by hunk. Never take a whole file from one side.
 
-If the main branch moved since the branch was made, the stamp's lines in `sw.js` and `index.html` conflict. Never fix
-them by hand. Stamp again instead. Then commit with the spec's trailers.
+If the main branch moved since the branch was made, the stamp's lines in `sw.js`, `index.html`, and `sdk/app.js`
+conflict. Never fix them by hand. Stamp again instead. Then commit with the spec's trailers.
 
 If the main branch moved, test the merge before you push it:
 

@@ -16,7 +16,9 @@
  *   board.js     BOARD_VERSION (VERSION in sw.js, the release's name, which is changed by hand) and BOARD_BUILD:
  *                Settings → About shows both, and exported files carry them
  *   index.html   data-build on <html>, so board.js can tell that the page it runs in is the same build
- * sdk/dev/board-shell.js is one of the files, so tools/build-sdk.js is run first.
+ *   sdk/app.js   APP_VERSION and APP_BUILD, the same two for 21Board apps (a widget in a window of its own)
+ * sdk/dev/board-shell.js is one of the files, so tools/build-sdk.js is run first. An app's folder comes from the
+ * registry, so node tools/apps.js --check runs first too, and nothing is stamped while one is stale.
  *
  * Both also check that no file git tracks holds a Google API key (AIza and 35 more letters): the Calendar's key lives
  * only in keys.json on the host, which git ignores (README, "Calendar"). Without git, that check is skipped.
@@ -36,6 +38,8 @@ const SLOTS = {
   version: ['board.js', /(\bconst BOARD_VERSION = ')([^']*)(';)/],
   board: ['board.js', /(\bconst BOARD_BUILD = ')([^']*)(';)/],
   page: ['index.html', /(<html\b[^>]*\sdata-build=")([^"]*)(")/],
+  appVersion: ['sdk/app.js', /(\bconst APP_VERSION = ')([^']*)(';)/],
+  app: ['sdk/app.js', /(\bconst APP_BUILD = ')([^']*)(';)/],
   build: ['sw.js', /(\bconst BUILD = ')([^']*)(';)/],
   files: ['sw.js', /(\bconst FILES = )(\{[^}]*\})(;)/]
 };
@@ -54,7 +58,7 @@ function offlineFiles(read) {
 
 /*
  * read(file) returns a file's bytes (a Buffer). Returns the stamp for those files:
- *   { version, build, out: { 'sw.js', 'board.js', 'index.html': the three files as they should be }, changed: [...] }
+ *   { version, build, out: { 'sw.js', 'board.js', 'index.html', 'sdk/app.js': the files as they should be }, changed: [...] }
  * `changed` lists the files that are not the ones the stamp in sw.js was made for.
  */
 function stamp(read) {
@@ -70,23 +74,24 @@ function stamp(read) {
   const version = (/\bconst VERSION = '([^']+)';/.exec(out['sw.js']) || [])[1];
   if (!version) throw new Error('sw.js: can’t find VERSION');
   const list = offlineFiles(read);
-  const bytes = url => { const f = url === './' ? 'index.html' : url; return f in out ? Buffer.from(out[f]) : read(f); };
+  const page = url => (url === './' ? 'index.html' : url.endsWith('/') ? url + 'index.html' : url);   // (an app's address is its page)
+  const bytes = url => { const f = page(url); return f in out ? Buffer.from(out[f]) : read(f); };
 
   // The build: every file with the stamp taken out (it can't be part of its own fingerprint).
-  set('version', version);
-  set('board', ''); set('page', ''); set('build', '');
+  set('version', version); set('appVersion', version);
+  set('board', ''); set('page', ''); set('app', ''); set('build', '');
   const before = set('files', '{}');
   const build = sha(['sw.js'].concat(list).map(url => `${url} ${sha(bytes(url))}\n`).join('')).slice(0, 8);
 
   // Each file as it will be served, stamp included: what the service worker checks its downloads against.
-  set('board', build); set('page', build); set('build', build);
+  set('board', build); set('page', build); set('app', build); set('build', build);
   const files = {};
   for (const url of list) files[url] = sha(bytes(url)).slice(0, 16);
   set('files', '{\n' + list.map(url => `  '${url}': '${files[url]}'`).join(',\n') + '\n}');
 
   let old = {};
   try { old = vm.runInNewContext('(' + before + ')'); } catch (e) { /* no stamp yet */ }
-  const changed = Array.from(new Set(list.concat(Object.keys(old)))).filter(url => old[url] !== (list.includes(url) ? sha(read(url === './' ? 'index.html' : url)).slice(0, 16) : undefined));
+  const changed = Array.from(new Set(list.concat(Object.keys(old)))).filter(url => old[url] !== (list.includes(url) ? sha(read(page(url))).slice(0, 16) : undefined));
   return { version, build, out, changed };
 }
 
@@ -112,7 +117,12 @@ if (require.main === module) {
   const ROOT = path.join(__dirname, '..');
   const check = process.argv.includes('--check');
   const read = file => fs.readFileSync(path.join(ROOT, file));
-  if (!check) require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-sdk.js')], { stdio: 'inherit' });
+  if (!check) {
+    require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-sdk.js')], { stdio: 'inherit' });
+    // (An app's folder is written from the registry: a stale one stops the stamp.)
+    const apps = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'apps.js'), '--check'], { encoding: 'utf8' });
+    if (apps.status !== 0) { process.stderr.write(apps.stdout + apps.stderr); console.error('The release wasn’t stamped.'); process.exit(1); }
+  }
   let r;
   try { r = stamp(read); } catch (e) { console.error('The release can’t be stamped: ' + (e.code === 'ENOENT' ? `${path.relative(ROOT, e.path)} is listed for offline use but doesn’t exist` : e.message)); process.exit(1); }
   const keys = keyCheck(ROOT);

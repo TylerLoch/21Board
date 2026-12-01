@@ -11,7 +11,8 @@
  *   node tools/words.js --apply <file.tsv>    brings Sheet edits back into the files, then checks
  *
  * A table is a widget's words.js (or an inline <script> that is one Board21.words(…) call in its page), the common
- * words in sdk/board21.js, and the starter's (widgets/_template/index.html, inline). A widget with a table lists its
+ * words in sdk/board21.js, the starter's (widgets/_template/index.html, inline), and the words around a widget running
+ * as its own app (sdk/app-words.js, id app, shown by sdk/app.js). A widget with a table lists its
  * languages in the registry (the starter, in its manifest). The rules: docs/WIDGET-SDK.md, "Languages", and
  * docs/TRANSLATING.md.
  * It reads the SDK's own "// #region Words" (as tests/words.js does), so the two never disagree.
@@ -296,8 +297,10 @@ function registry(r) {
   return Array.from(box.BOARD21_WIDGETS || []).filter(w => w && !w.external);
 }
 // Every table: { id, file, files (the widget's own, with its table taken out), text, offset, langs (the languages it
-// lists), read: readTable's result }. Last, the starter's (id _template), with its manifest's languages.
+// lists), read: readTable's result }. Then the starter's (id _template), with its manifest's languages, and last the
+// apps' (id app), whose words sdk/app.js shows.
 const TEMPLATE = 'widgets/_template/index.html';
+const APP_WORDS = 'sdk/app-words.js';
 function inlineTable(r, id, entry, files, langs) {
   const html = r.read(entry);
   for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
@@ -323,6 +326,7 @@ function tables(r) {
     const t = inlineTable(r, '_template', TEMPLATE, [TEMPLATE], langs);
     if (t) out.push(Object.assign(t, { template: true }));
   }
+  if (r.has(APP_WORDS)) out.push({ id: 'app', file: APP_WORDS, files: ['sdk/app.js'].filter(f => r.has(f)), text: r.read(APP_WORDS), offset: 0, langs: ['en', 'es', 'ru', 'uk'] });
   return out;
 }
 

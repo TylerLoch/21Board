@@ -670,3 +670,34 @@ SCENES.sync = async () => {
   await shot(p, 'sync.jpg', padded(await p.locator('#sync-setup .ss-card').boundingBox(), 28));
   await ctx.close();
 };
+
+// ---- apps.jpg: 21Timer on its own in a 520 × 400 Chromebook window, its name ⌄ in the window's title bar (a stand-in
+// for Chrome's, 33 px tall, with the space where Chrome draws its buttons left empty), a 5-minute Timer running, and its
+// list open.
+SCENES.apps = async () => {
+  const { ctx, p } = await newBoard();
+  const base = new URL('./', p.url()).href;
+  await p.close();
+  await ctx.addInitScript(() => {
+    if (window.top !== window) return;
+    const o = new EventTarget();
+    Object.defineProperty(o, 'visible', { get: () => true });
+    o.getTitlebarAreaRect = () => new DOMRect(0, 0, Math.max(0, innerWidth - 138), 33);
+    Object.defineProperty(navigator, 'windowControlsOverlay', { value: o, configurable: true });
+  });
+  const a = await ctx.newPage();
+  a.on('pageerror', e => log('  pageerror:', e.message));
+  await a.setViewportSize({ width: 520, height: 400 });
+  await a.goto(base + 'widgets/timer/app/');
+  await a.waitForFunction(() => { const f = document.getElementById('frame'); try { return !!(f && f.contentWindow.Board21 && f.contentWindow.Board21.context); } catch (e) { return false; } }, null, { timeout: 15000 });
+  const f = a.frameLocator('#frame');
+  await f.locator('#chips button[data-min="5"]').click();
+  await f.locator('#go').click();
+  await wait(a, 3000);
+  await a.click('#barbtn');
+  await wait(a, 500);
+  const rows = await a.$$eval('#pop > *', els => els.map(e => (e.tagName === 'HR' ? '—' : e.innerText.trim())));
+  log('  list', JSON.stringify(rows));
+  await shot(a, 'apps.jpg');
+  await ctx.close();
+};

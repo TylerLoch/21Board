@@ -35,8 +35,8 @@ You don't need a server to try 21Board:
 A release is a complete set of files with one name and one fingerprint. Before each upload:
 
 1. **Change `VERSION` in `sw.js`.** It names the release with the date and a counter, such as `2026.11.12-1`.
-2. **Run `node tools/release.js`.** It stamps `sw.js`, `board.js`, and `index.html` with the name and the *build*, a
-   fingerprint of every file. Run it again after any change.
+2. **Run `node tools/release.js`.** It stamps `sw.js`, `board.js`, `index.html`, and `sdk/app.js` with the name and
+   the *build*, a fingerprint of every file. It stops if an app's folder is stale. Run it again after any change.
 3. **Run the tests** with `node tests/run.js`. They fail if a file changed after the stamp.
 4. **Upload every file together** to the static host.
    - **Leave out** `.git/`, `.claude/`, `.gitattributes`, `.gitignore`, `README.md`, `docs/`, `tests/`, `tools/`,
@@ -203,9 +203,12 @@ sdk/board21.js          The SDK every widget includes (window.Board21)
 sdk/board21-dev.js      The dev window: a widget opened outside 21Board runs in the real board
 sdk/dev/board-shell.js  index.html's markup for the dev window (made by tools/build-sdk.js)
 sdk/lab.html            Widget lab: paste a widget's HTML and try it in a real window
+sdk/app.js              The app host: a widget in a window of its own. See 21Board apps.
+sdk/app-words.js        The apps' words
 widgets/registry.js     The list of widgets, for the Widget Picker and the offline copy
 widgets/<id>/index.html One folder per widget
 widgets/<id>/words.js   A widget's words in English, Spanish, Russian, and Ukrainian
+widgets/<id>/app/       An app's page, manifest, and icons, written by tools/apps.js, never by hand
 widgets/_template/      Starter for new widgets, not registered
 widgets/calendar/ccsd21.js   CCSD21's school years for the Calendar: days off and the first and last day
 keys.example.json       The shape of keys.json, the Google Calendar key (never in the repo). See Calendar.
@@ -220,6 +223,7 @@ LICENSE                 Apache License 2.0 (the code)
 LICENSE-DOCS            CC BY 4.0 (the documentation)
 NOTICE                  Copyright and credits that copies keep
 tools/release.js        Stamps a release with its name and build. See Deploying.
+tools/apps.js           Writes each app's folder from the registry. --check finds a stale one.
 tools/words.js          Checks every words table, and moves words to and from the review Sheet
 tools/ccsd21.js         Checks the CCSD21 dates. See Calendar.
 tools/make-glossary.py  Builds docs/GLOSSARY.md and tools/glossary.json from one list
@@ -334,6 +338,50 @@ permission ahead of time, so Chrome never asks. Where it's blocked (`DefaultWind
   backups, bring it back.
 - **The browser blocks storage,** as some private windows do, or with site data turned off. The board works for that
   session, **Not saved** stays on, and Export still saves a backup file.
+
+---
+
+## 21Board apps
+
+21Timer, Weather, Calculator, and Name Picker also open as apps of their own, without the board. Each is one widget
+in its own window.
+
+| App | Address |
+| --- | --- |
+| 21Timer | `https://boardapp.ccsd21.org/widgets/timer/app/` |
+| Weather | `https://boardapp.ccsd21.org/widgets/weather/app/` |
+| Calculator | `https://boardapp.ccsd21.org/widgets/calculator/app/` |
+| Name Picker | `https://boardapp.ccsd21.org/widgets/name-picker/app/` |
+
+- **Install.** Open the address in Chrome. Tap the app's name ⌄, then **Install**. On an iPad, open it in Safari, tap
+  Share, then **Add to Home Screen**.
+- **Its name ⌄.** On a Chromebook or a computer, it sits in the window's own title bar. Chrome first opens an
+  installed app with its own title bar, so the name ⌄ starts as a small tab at the top. One tap on Chrome's Hide title
+  bar arrow puts it in the title bar. An iPad, a panel in full screen, and a browser tab have no title bar. There
+  21Timer, Weather, and Name Picker show the small tab. The Calculator shows a slim strip above it, so nothing covers
+  Hide the answer.
+- **The list.** The name ⌄ opens the widget's own actions, then **Mini window**, **New window**, **Reset…**, and
+  **Settings**. **Update** shows there when a new version is ready, and **Install** while Chrome offers it.
+- **Settings** turns the window over to every setting, then Language and Theme. **Done** turns it back. It turns
+  back by itself after 30 seconds untouched.
+- **Mini window** keeps the widget on top of every other window, in Chrome on Chromebooks and computers. **Show here**
+  brings it back.
+- **New window** opens another, such as a second timer, with its own work.
+- **Its own work.** Each window keeps its work on this device, apart from your board, Board Sync, Board history, and
+  backups. **Reset…** clears it. The board's *Erase everything* doesn't.
+- **Offline.** Once 21Board or any app has opened online, every app opens offline too.
+- **Phones and iPads.** The name ⌄, the list, and Settings stay clear of notches, cameras, and rounded corners. A Home
+  Screen app keeps its own storage and offline copy, so open it once online after you add it.
+
+**For IT:**
+
+- Force-install an app in the Google Admin console by its address.
+- **21Timer replaces the old 21Timer**, in this order. Once 21Timer 2.0 takes the 21Timer tile off the board, point
+  timerapp.ccsd21.org at `https://boardapp.ccsd21.org/widgets/timer/app/` with a 301 redirect, where its host or DNS
+  can set one. A GitHub Pages site can't, so then the old 21Timer's last update sends teachers on, in its own repo.
+  The old app's installs and saved settings stay with the old address, so swap the installed app in the Admin console.
+- `?menu=tab` or `?menu=strip` on an app's address tries the other one. It's never saved.
+- An app works offline once this version has taken over the device.
 
 ---
 
