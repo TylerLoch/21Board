@@ -741,10 +741,10 @@
     // Time left in the current activity, in ms and in whole seconds.
     const leftMs = () => state.running ? Math.max(0, state.endsAt - Date.now()) : state.secondsLeft * 1000;
     const secsLeft = () => Math.ceil(leftMs() / 1000);
-    // Every time it shows, as the Timer shows it: 09:12 under an hour, 1:05:00 from an hour.
+    // Every time it shows: 9:12 under an hour, with no leading zero, and 1:05:00 from an hour.
     function fmt(s) {
       const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, '0');
-      return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${String(m).padStart(2, '0')}:${x}`;
+      return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
     }
     const cur = () => state.tasks[state.activeIndex];
     const fullOf = t => t ? t.minutes * 60 : 0;
@@ -1157,7 +1157,7 @@
     // shown changes.
     function tick() {
       if (state.running && leftMs() <= 0) {
-        // The activity reached 00:00: the alarm rings until someone stops it.
+        // The activity reached 0:00: the alarm rings until someone stops it.
         state.running = false;
         state.endsAt = null;
         state.secondsLeft = 0;
@@ -1407,7 +1407,7 @@
       if (state.view === 'edit' || !state.undo.length) return;
       const step = state.undo.pop(), was = state.running;
       state = readState(Object.assign(content(), step, { undo: state.undo }));
-      // An end that has already passed comes back as the alarm, at 00:00, and an alarm brought back doesn't ring.
+      // An end that has already passed comes back as the alarm, at 0:00, and an alarm brought back doesn't ring.
       if (state.running && leftMs() <= 0) Object.assign(state, { running: false, endsAt: null, secondsLeft: 0, alarm: true });
       finishedAlerted = state.alarm;
       if (state.alarm) setAlarm(null);
@@ -1474,7 +1474,8 @@
     }
     const hasTime = k => k !== 'empty' && k !== 'done';
     // The countdown's room: the widest it gets in this activity, counting any added minutes. It only grows while the activity
-    // lasts, so the countdown never jumps as the digits change, and starts again from its full time.
+    // lasts, so the countdown never jumps as the digits change, and starts again from its full time. Under an hour the room is
+    // 00:00, so 9:59 keeps the size 10:00 had.
     let cdWide = null;
     function cdPat() {
       const full = fullOf(cur()), s = Math.max(full, secsLeft()), p = s >= 36000 ? '00:00:00' : s >= 3600 ? '0:00:00' : '00:00', key = state.activeIndex + '|' + full;

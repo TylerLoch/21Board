@@ -251,7 +251,7 @@ module.exports = T => {
     await fA.locator('.task-name').nth(1).fill('Snack'); await fA.locator('.task-mins').nth(1).fill('2');
     await fA.locator('#view-edit .edit-header button').click();
     let a = await look(fA);
-    ok(/Reading$/.test(a.name) && a.time === '01:00' && a.btn.includes('Start'), `the schedule is made in its editor (${a.name}, ${a.time})`);
+    ok(/Reading$/.test(a.name) && a.time === '1:00' && a.btn.includes('Start'), `the schedule is made in its editor (${a.name}, ${a.time})`);
     ok(await audio(fA).then(au => au.length === 0), 'no sound is prepared before Start');
     await fA.locator('#btn-playpause').click();
     // (The save reaches the board a moment after the tap: wait for it.)
@@ -285,7 +285,7 @@ module.exports = T => {
     await ends(A, 1500); await ends(B, 1500);
     ok(await eventually(async () => (await look(fA)).alarm && (await look(fB)).alarm), 'when the activity ends, both copies show the alarm');
     a = await look(fA);
-    ok(/^Time’s up! .*Reading$/.test(a.pie) && a.time === '00:00' && a.btn.includes('Stop alarm'), `it says so (${a.pie}; ${a.time}; ${a.btn})`);
+    ok(/^Time’s up! .*Reading$/.test(a.pie) && a.time === '0:00' && a.btn.includes('Stop alarm'), `it says so (${a.pie}; ${a.time}; ${a.btn})`);
     ok(await A.evaluate(() => !window.__board21.state.wins.get('task-timer:1').menuItems.some(i => i.id === 'stop_alarm')), 'the big button offers Stop alarm, and the window menu doesn’t repeat it');
     await A.waitForTimeout(1500);
     au = await audio(fA);
@@ -304,7 +304,7 @@ module.exports = T => {
     await fB.locator('#btn-playpause').click();
     ok(await eventually(async () => (await audio(fA))[0].state === 'closed'), 'stopping the alarm in one copy silences the copy that rang');
     [a, b] = [await look(fA), await look(fB)];
-    ok(/Snack$/.test(a.name) && /Snack$/.test(b.name) && a.time === '02:00' && !a.alarm && !b.alarm && a.btn.includes('Start'), `both go on to the next activity (${a.name} ${a.time} / ${b.name} ${b.time})`);
+    ok(/Snack$/.test(a.name) && /Snack$/.test(b.name) && a.time === '2:00' && !a.alarm && !b.alarm && a.btn.includes('Start'), `both go on to the next activity (${a.name} ${a.time} / ${b.name} ${b.time})`);
     await B.close();
 
     // A file made on purpose: whatever it says the Task Timer saved, nothing becomes markup or runs as script.
@@ -324,7 +324,7 @@ module.exports = T => {
     const marks = () => fA.locator('html').evaluate(() => document.querySelectorAll('img, b, [onerror], [onload], [src^="javascript"], [href^="javascript"]').length + (document.title === 'PWNED' ? 100 : 0));
     a = await look(fA);
     ok(await A.title() !== 'PWNED' && await marks() === 0, `nothing in the file runs as script or becomes markup (page title: ${await A.title()})`);
-    ok(a.name === evil.slice(0, 100) && a.time === '05:00' && a.btn.includes('Start') && !a.alarm, `names are shown as plain text (100 characters at most), and the rest falls back to the usual values (${a.time})`);
+    ok(a.name === evil.slice(0, 100) && a.time === '5:00' && a.btn.includes('Start') && !a.alarm, `names are shown as plain text (100 characters at most), and the rest falls back to the usual values (${a.time})`);
     ok(await fA.locator('html').evaluate(() => state.tasks.length === 50 && state.tasks.every(t => /^#[0-9a-f]{6}$/i.test(t.color) && Number.isInteger(t.minutes) && t.minutes >= 1 && t.minutes <= 720) && state.view === 'timer'), 'at most 50 activities are kept, each with a #hex colour and 1 to 720 minutes');
     await ttChoose(A, 'task-timer:1', 'open_edit'); await fA.locator('#view-edit:not(.hidden)').waitFor();   // the editor builds a card for each activity
     ok(await marks() === 0 && await A.title() !== 'PWNED', 'the editor shows them without making markup either');
@@ -579,9 +579,9 @@ module.exports = T => {
 
     // 2. The title bar.
     await put(ttRun(19 * 60000 + 30000));
-    ok(await eventually(async () => /^\d\d:\d\d · 📚 Reading$/.test(await title())), `running, the time first: “${await title()}”`);
+    ok(await eventually(async () => /^[1-9]?\d:\d\d · 📚 Reading$/.test(await title())), `running, the time first: “${await title()}”`);
     const t0 = await title();
-    ok(await eventually(async () => (await title()) !== t0 && /^\d\d:\d\d · 📚 Reading$/.test(await title()), 3000), `and a second later another time (“${t0}”, then “${await title()}”)`);
+    ok(await eventually(async () => (await title()) !== t0 && /^[1-9]?\d:\d\d · 📚 Reading$/.test(await title()), 3000), `and a second later another time (“${t0}”, then “${await title()}”)`);
     await f.locator('#btn-playpause').click();
     ok(await eventually(async () => await title() === 'Paused · 📚 Reading'), `paused partway: “${await title()}”`);
     await put(ttPlan());
@@ -589,7 +589,7 @@ module.exports = T => {
     await put(ttRun(1200));
     ok(await eventually(async () => await title() === 'Time’s up'), `the alarm: “${await title()}”`);
     await put(ttRun(10 * 60000, 0, [['📚', 'abcdefghij'.repeat(6), 20, '#ff5e57']]));
-    ok(await eventually(async () => /^\d\d:\d\d · 📚 abcdefghijabcdef…$/.test(await title())), `a 60-letter name: the time, then its first 16 letters and “…” (“${await title()}”)`);
+    ok(await eventually(async () => /^[1-9]?\d:\d\d · 📚 abcdefghijabcdef…$/.test(await title())), `a 60-letter name: the time, then its first 16 letters and “…” (“${await title()}”)`);
     // Long or wide names in the smallest window and the usual one: the time first, and nothing in the title bar is cut.
     const bar = () => page.evaluate(ik => { const l = document.querySelector(`.win[data-ikey="${ik}"] .win-label`), whole = e => e.scrollWidth <= e.clientWidth + 1;
       return { sub: l.querySelector('.sub').textContent, whole: whole(l.querySelector('.sub')) && whole(l.querySelector('.name')) }; }, ik);
@@ -598,7 +598,7 @@ module.exports = T => {
       for (const name of ['abcdefghij'.repeat(6), 'W'.repeat(20)]) {
         await put(ttRun(10 * 60000, 0, [['📚', name, 20, '#ff5e57']]));
         let b;
-        ok(await eventually(async () => { b = await bar(); return /^\d\d:\d\d · 📚 /.test(b.sub) && b.sub.startsWith('📚 ' + name[0], 8) && b.whole; }, 2000), `${w} wide, “${name.slice(0, 10)}…” running: the time first, at least a letter of the name, and nothing cut (“${b.sub}”, ${b.whole ? 'whole' : 'cut'})`);
+        ok(await eventually(async () => { b = await bar(); return /^[1-9]?\d:\d\d · 📚 /.test(b.sub) && b.sub.startsWith('📚 ' + name[0], 8) && b.whole; }, 2000), `${w} wide, “${name.slice(0, 10)}…” running: the time first, at least a letter of the name, and nothing cut (“${b.sub}”, ${b.whole ? 'whole' : 'cut'})`);
       }
     }
     await put(ttPlan([]));
@@ -868,11 +868,11 @@ module.exports = T => {
       const now = pie.slices.filter(sl => sl.now), nowName = a.names.filter(n => n.now);
       const picOk = stacked || (a.nowPic && a.nowPic.text === '✏️' && a.nowPic.px * 1.15 >= Math.max(...pie.slices.map(sl => sl.pic ? sl.pic.b : 0)) - 0.5);
       ok(now.length === 1 && now[0].i === 2 && now[0].outline && nowName.length === 1 && nowName[0].i === 2 && picOk, `${L}: Writing's slice is current, with an outline, and its name too${stacked ? '' : ', and its picture beside the pie is the biggest'} (${JSON.stringify({ now: now.map(sl => sl.i), name: nowName.map(n => n.i), pic: a.nowPic })})`);
-      // 7. The countdown: 09:12, the biggest words in the window.
+      // 7. The countdown: 9:12, the biggest words in the window.
       await put(ttSix()); await page.waitForTimeout(300);
       const cd = (await look()).cd, bigger = a.texts.filter(t => t.id !== 'clock-task-time' && a.cd && t.px > a.cd.px);
       const cdOk = s[0] === 300 ? cd.px >= 28 : s[0] === 560 ? cd.px >= 63 : cd.px * z >= 55;
-      ok(cd && cd.text === '09:12' && cdOk && !bigger.length, `${L}: the countdown reads ${cd && cd.text}, ${cd && cd.px.toFixed(1)} CSS px (${cd && (cd.px * z).toFixed(1)} screen px), and nothing is bigger (${bigger.map(t => t.text).join(', ') || 'none'})`);
+      ok(cd && cd.text === '9:12' && cdOk && !bigger.length, `${L}: the countdown reads ${cd && cd.text}, ${cd && cd.px.toFixed(1)} CSS px (${cd && (cd.px * z).toFixed(1)} screen px), and nothing is bigger (${bigger.map(t => t.text).join(', ') || 'none'})`);
       // 8. The names under the pie: whole, readable, and dots for the hidden ones.
       const shown = a.names.map(n => n.i), small = a.names.filter(n => n.px < 11 - 0.01 || (s[0] === 'fill' && n.px * z < 24 - 0.01));
       const nameOk = s[0] === 300 ? shown.includes(2) && shown.includes(3) && shown.length + a.dots.length === 6 && !(a.dots.some(i => i > 2) && shown.some(i => i < 2)) : shown.length === 6 && !a.dots.length;
@@ -930,7 +930,7 @@ module.exports = T => {
         return { color: getComputedStyle($('clock-task-time')).color, muted, d: bb ? bb.width : 0, pic, side, inPie: !!c && Math.hypot(c.x - pb.left - pb.width / 2, c.y - pb.top - pb.height / 2) + bb.width / 2 <= pb.width / 2 + 0.5,
           btn: $('btn-playpause').textContent.trim(), icon: !!$('btn-playpause').querySelector('svg'), text: $('clock-task-time').textContent };
       });
-      ok(p.color === p.muted && p.d >= p.pic / 2 - 0.5 && (p.side || p.inPie) && p.btn === 'Start' && p.icon && p.text === '07:40',
+      ok(p.color === p.muted && p.d >= p.pic / 2 - 0.5 && (p.side || p.inPie) && p.btn === 'Start' && p.icon && p.text === '7:40',
         `${label(s)}, paused on Partner work at 07:40: the countdown muted, a ⏸ badge ${p.d.toFixed(1)} px on a ${p.pic.toFixed(1)} px picture${p.side ? '' : ', inside the pie'}, and ▶ ${p.btn} (${JSON.stringify(p)})`);
     }
     // 13. No red on the face, light and dark, running, paused, ringing, and All done; names and the countdown 4.5:1, each ✓ 3:1.
@@ -1084,7 +1084,7 @@ module.exports = T => {
     const RING = ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 0, alarm: true });
     await put(RING); await page.waitForTimeout(300);
     a = await face();
-    ok(a.bs[0].text === 'Stop alarm' && a.time === '00:00', `ringing: the big button reads “${a.bs[0].text}” (${a.time})`);
+    ok(a.bs[0].text === 'Stop alarm' && a.time === '0:00', `ringing: the big button reads “${a.bs[0].text}” (${a.time})`);
     await tap('btn-next');
     ok(await eventually(async () => { s = await st(); return !s.alarm && s.i === 3 && !s.running && s.left === 720; }), `ringing, Next stops the alarm: Partner work at 12:00, paused, as Stop alarm (${JSON.stringify(s)})`);
     await put(RING); await page.waitForTimeout(300); await tap('btn-plus');
@@ -1160,7 +1160,7 @@ module.exports = T => {
     await undo();
     d = await saved();
     ok(mid7.startsWith('📖 Story') && !mid7.includes('Math') && JSON.stringify(d.tasks) === before && d.activeIndex === 2 && d.secondsLeft === 300, `an editor visit that renames one activity and deletes another, then one Undo: the whole schedule back (${mid7} → ${d.tasks.map(t => t.name).join(', ')})`);
-    // A restored end that has passed: the alarm at 00:00, and no new sound.
+    // A restored end that has passed: the alarm at 0:00, and no new sound.
     await put(fresh(ttPlan(TT_SIX, { activeIndex: 3, secondsLeft: 600 }))); await page.waitForTimeout(300);
     await tap('btn-playpause');   // (Start: the sound gets ready)
     await eventually(async () => (await saved()).running);
@@ -1169,7 +1169,7 @@ module.exports = T => {
     await undo(); await page.waitForTimeout(800);
     s = await st();
     const n1 = await ttIn(page, ik, () => window.__starts);
-    ok(s.alarm && s.i === 2 && (await face()).time === '00:00' && n1 === n0, `an end that has passed comes back as the alarm at 00:00, with no new sound (${JSON.stringify(s)}, ${n1 - n0} oscillators started)`);
+    ok(s.alarm && s.i === 2 && (await face()).time === '0:00' && n1 === n0, `an end that has passed comes back as the alarm at 0:00, with no new sound (${JSON.stringify(s)}, ${n1 - n0} oscillators started)`);
     // Two Undos within 350 ms are one tap. After 21 changes, 20 are kept.
     await put(fresh(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 300 }))); await page.waitForTimeout(300);
     for (let i = 0; i < 21; i++) await click('#btn-plus');
@@ -1227,6 +1227,13 @@ module.exports = T => {
     await put(fresh(ttRun(3598500, 0, HOUR))); await page.waitForTimeout(300);
     const under = await cdOf();
     ok(/^1:00:0\d$/.test(over.text) && /^59:5\d$/.test(under.text) && over.px === under.px, `a 59-minute activity with added minutes: ${over.text} at ${over.px} px, then ${under.text} at ${under.px} px, the same size`);
+    // Under 10 minutes, no leading zero (9:58), and the countdown keeps its size.
+    const TEN = [['📖', 'Reading', 15, '#4f8ef7'], ['✏️', 'Writing', 10, '#14b8a6']];
+    await put(fresh(ttRun(602500, 0, TEN))); await page.waitForTimeout(300);
+    const ten = await cdOf();
+    await put(fresh(ttRun(598500, 0, TEN))); await page.waitForTimeout(300);
+    const nine = await cdOf();
+    ok(/^10:0\d$/.test(ten.text) && /^9:5\d$/.test(nine.text) && ten.px === nine.px, `a 15-minute activity: ${ten.text} at ${ten.px} px, then ${nine.text} at ${nine.px} px, the same size`);
     await size('fill');
     await put(fresh(ttPlan(LONG))); await page.waitForTimeout(300);
     const tl = await f.locator('#clock-total-left').textContent();
