@@ -18,8 +18,8 @@ module.exports = T => {
     ok(await connected(page), 'the Zones Check-In opens from the board and connects');
     await page.evaluate(k => window.__board21.setRect(k, { x: 60, y: 60, w: 560, h: 460 }), K); await page.waitForTimeout(500);
     const z = zf(page);
-    const MENU0 = 'Undo (off) | Start over (off) | Edit… | — | ✓ Show counts | ✓ Clear each day | ☐ Sound';
-    ok(await eventually(async () => await menuOf(page) === MENU0), `its menu: Undo, Start over, Edit…, then Show counts (on), Clear each day (on), Sound (off) (${await menuOf(page)})`);
+    const MENU0 = 'Undo (off) | Start over (off) | Edit… | — | ✓ Show counts | ✓ Clear each day | ✓ Sound';
+    ok(await eventually(async () => await menuOf(page) === MENU0), `its menu: Undo, Start over, Edit…, then Show counts (on), Clear each day (on), Sound (on) (${await menuOf(page)})`);
     // Start over's picture is the board's Reset picture, the circle arrow. Edit…'s is the board's pencil.
     await page.click(`.win[data-ikey="${K}"] .win-label`); await page.waitForTimeout(250);
     const pics = await page.evaluate(() => { const draw = s => s ? Array.from(s.children).map(e => e.outerHTML).join('') : ''; return { start: draw(document.querySelector('#menu [data-id="clear"] .icon-slot svg')), reset: draw(document.querySelector('#menu [data-act="reset"] svg')),
@@ -320,14 +320,14 @@ module.exports = T => {
     // A Blank template keeps the window and its settings, never the counts.
     const full = await page.evaluate(() => window.__board21.buildExport('full')), tpl = await page.evaluate(() => window.__board21.buildExport('template'));
     const fi = full.instances.find(i => i.widgetId === 'zones-check-in'), ti = tpl.instances.find(i => i.widgetId === 'zones-check-in');
-    const CONF = '{"classSize":25,"showCounts":true,"daily":false,"sound":true}';
+    const CONF = '{"classSize":25,"showCounts":true,"daily":false,"sound":false}';
     ok(!!fi && JSON.stringify(fi.data.counts) === '{"blue":2,"green":9,"yellow":4,"red":1}' && JSON.stringify(fi.config) === CONF, `a full export has the counts and the settings (${JSON.stringify(fi && fi.data && fi.data.counts)})`);
     ok(!!ti && ti.data === null && JSON.stringify(ti.config) === CONF && !JSON.stringify(tpl).includes('"counts"'), `a Blank template has the settings and no counts (${JSON.stringify(ti)})`);
     await page.evaluate(f => window.__board21.applyImport(f, 'add'), tpl);
     ok(await eventually(() => connected(page, 'zones-check-in:2', 300)), '(the template, added to the page)');
     await page.waitForTimeout(500);
     const t2 = await look(page, 'zones-check-in:2');
-    ok(t2.counts.join() === '0,0,0,0' && t2.status === 'Tap your zone to check in' && /✓ Sound/.test(await ZC.menuOf(page, 'zones-check-in:2')), `its window starts at none, with the template’s settings (${t2.counts}; ${await ZC.menuOf(page, 'zones-check-in:2')})`);
+    ok(t2.counts.join() === '0,0,0,0' && t2.status === 'Tap your zone to check in' && /☐ Sound/.test(await ZC.menuOf(page, 'zones-check-in:2')), `its window starts at none, with the template’s settings (${t2.counts}; ${await ZC.menuOf(page, 'zones-check-in:2')})`);
     await page.evaluate(() => window.__board21.closeWin('zones-check-in:2')); await page.waitForTimeout(300);
 
     // Board history: the window's line names the zones with check-ins.

@@ -513,7 +513,7 @@ Board21.words({
   board: {
     'menu.undo': { note: 'Menu row. Takes back the last change to the cards or their checks. Greyed when there is nothing to undo.', en: 'Undo' },
     'menu.markBoth': { note: 'Menu row. Marks both cards done.', en: 'Mark both done' },
-    'menu.sound': { note: 'Menu row with a check. A chime when a card is marked done. Off at first.', en: 'Sound' },
+    'menu.sound': { note: 'Menu row with a check. A chime when a card is marked done. On at first.', en: 'Sound' },
     'title.first': { note: 'The title bar while the First card isn’t done. {card} is its name.', en: 'First: {card}' },
     'title.then': { note: 'The title bar once First is done. {card} is the Then card’s name.', en: 'Then: {card}' },
     'title.done': { note: 'The title bar once both cards are done.', en: 'All done' },

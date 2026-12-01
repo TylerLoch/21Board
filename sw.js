@@ -11,14 +11,14 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-11';
+const VERSION = '2026.12.01-14';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '1065b6c7';
+const BUILD = '8051e623';
 const FILES = {
-  './': '34cd876bfe03ffee',
-  'index.html': '34cd876bfe03ffee',
-  'board.js': 'caf18d82cd721c35',
+  './': '63a4d1cd8c857232',
+  'index.html': '63a4d1cd8c857232',
+  'board.js': '3473d3a8e1b528ea',
   'sdk/board21.js': '537e787cc0afe726',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
@@ -33,7 +33,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'b471ff6a11d022ae',
+  'sdk/app.js': '97ce1a2d27808624',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': '5ddf1392f0c6b5cc',
   'widgets/timer/words.js': '898c35eca6953149',
@@ -59,7 +59,7 @@ const FILES = {
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
-  'widgets/name-picker/index.html': '84d79e16ead30339',
+  'widgets/name-picker/index.html': 'a6b0e4f4c398d6d2',
   'widgets/name-picker/style-bigname.js': '6930076736447e0b',
   'widgets/name-picker/style-wheel.js': '0ec5c04897b187bf',
   'widgets/name-picker/style-spotlight.js': '00e098d90792c5e7',
@@ -72,12 +72,12 @@ const FILES = {
   'widgets/name-picker/vs-flame.js': 'f7f0828ff757f68c',
   'widgets/name-picker/style-groups.js': '5971b5b9cb40ba48',
   'widgets/name-picker/style-bracket.js': 'f156084fd455d96d',
-  'widgets/name-picker/words.js': '01fdb1ce528c1cd9',
+  'widgets/name-picker/words.js': 'f2c50691a0b0fdef',
   'widgets/first-then-board-old/index.html': 'd9c092b50565387e',
   'widgets/first-then-board-old/words.js': '0f0b49bae2afc122',
-  'widgets/first-then-board/index.html': '03b91114f9eee7e8',
-  'widgets/first-then-board/words.js': 'ba47e9a59820414a',
-  'widgets/zones-check-in/index.html': '51126d6190617bd4',
+  'widgets/first-then-board/index.html': '3128a8fb2b9e2ab8',
+  'widgets/first-then-board/words.js': 'eea8984de90cebe9',
+  'widgets/zones-check-in/index.html': '1b4619460b5adc46',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
   'widgets/dice/index.html': '9683c85b2ed4ca37',
   'widgets/dice/words.js': '6943019d7028e8fa',
