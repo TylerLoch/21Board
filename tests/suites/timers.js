@@ -894,8 +894,7 @@ module.exports = T => {
         const probe = document.createElement('i'); probe.style.color = 'var(--b21-warning)'; document.body.appendChild(probe);
         const amber = getComputedStyle(probe).color; probe.remove();
         return { amber, bar: getComputedStyle(document.getElementById('bar')).backgroundColor, digits: getComputedStyle(document.getElementById('display')).color,
-          done: document.body.classList.contains('done'), bg: getComputedStyle(document.body).backgroundColor, text: document.getElementById('display').textContent,
-          line: (document.getElementById('status') || {}).textContent || '' };
+          done: document.body.classList.contains('done'), bg: getComputedStyle(document.body).backgroundColor, text: document.getElementById('display').textContent };
       });
       // Amber: the bar in the warning color, and the digits in its hue (darkened for text in a light theme).
       const hued = (c, a) => { const x = hslOf(hexOf(c)), y = hslOf(hexOf(a)); return x.s > 0.3 && hueGap(x.h, y.h) <= 10; };
@@ -948,7 +947,7 @@ module.exports = T => {
       ok(a.no && await subOf(page, ik) === 'Running', `a 1-minute Timer with a 1-minute warning never warns (${JSON.stringify(a.l)})`);
       await remote({ duration: 300000, remaining: 30000, endsAt: null });
       a = await amber();
-      ok(a.yes && await subOf(page, ik) === 'Almost done' && a.l.line === wordsOf('timer', 'en').t('paused'), `paused with 30 seconds left: amber, the title says Almost done, and the line under the time says Paused (${JSON.stringify(a.l)}, ${await subOf(page, ik)})`);
+      ok(a.yes && await subOf(page, ik) === 'Almost done', `paused with 30 seconds left: amber, and the title says Almost done (${JSON.stringify(a.l)}, ${await subOf(page, ik)})`);
       await remote({ duration: 300000, remaining: 0, endsAt: null });
       await page.waitForTimeout(300);
       await F(page, ik, () => document.getAnimations().forEach(x => x.finish()));
@@ -1979,7 +1978,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Timer: three big buttons, Almost done and Paused in words, readable at every size and in every language, keys, and screen readers', async (browser) => {
+  ['Timer: three big buttons, the pause sign, readable at every size and in every language, keys, and screen readers', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);   // (the Chromebook board: 16:9 at the default Size)
@@ -1993,7 +1992,7 @@ module.exports = T => {
     const connected = k => eventually(() => page.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!w && w.connected; }, k));
     const M5 = 300000, SET = { duration: M5, remaining: M5, endsAt: null };
     const run = ms => ({ duration: M5, remaining: M5, endsAt: Date.now() + ms }), paused = ms => ({ duration: M5, remaining: ms, endsAt: null });
-    const STATE = { set: () => SET, warn: () => run(30000), run: () => run(276000), paused: () => paused(125000) };
+    const STATE = { set: () => SET, warn: () => run(30000), run: () => run(276000), paused: () => paused(125000), pausedWarn: () => paused(30000), up: () => ({ duration: M5, remaining: 0, endsAt: null }) };
     const show = async (st, k = ik) => { await put(STATE[st](), k); await page.waitForTimeout(300); };
     const W = { en: wordsOf('timer', 'en'), es: wordsOf('timer', 'es'), ru: wordsOf('timer', 'ru'), uk: wordsOf('timer', 'uk') };
     // The sizes: the smallest, the usual, and filling the board (null).
@@ -2008,9 +2007,9 @@ module.exports = T => {
       await eventually(() => ttIn(page, k, s => (s ? innerWidth === s[0] && innerHeight === s[1] : innerWidth > 1000), s), 3000);
       await page.waitForTimeout(250);
     };
-    // What the window shows, measured here: each part's box in its CSS px (the time and the line under it by their ink,
-    // the chips and buttons by their boxes), the size of every text, the zoom k (screen px for each CSS px), and the
-    // window's place on the board's screen.
+    // What the window shows, measured here: each part's box in its CSS px (the time by its ink, the chips and buttons by
+    // their boxes), the size of every text, any other words on the face, the pause sign (null while it's hidden) and the
+    // time's row, the zoom k (screen px for each CSS px), and the window's place on the board's screen.
     const look = (k = ik) => page.evaluate(k => {
       const f = document.querySelector(`.win[data-ikey="${k}"] iframe`), fr = f.getBoundingClientRect(), d = f.contentDocument, w = f.contentWindow;
       const vis = e => { if (!e) return false; for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const cs = w.getComputedStyle(x); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
@@ -2022,19 +2021,23 @@ module.exports = T => {
         const m = c.measureText(e.textContent), base = b.top + m.fontBoundingBoxAscent;
         return { x: b.left, y: base - m.actualBoundingBoxAscent, w: b.width, h: m.actualBoundingBoxAscent + m.actualBoundingBoxDescent };
       };
-      const parts = [], time = d.getElementById('display'), st = d.getElementById('status');
+      const parts = [], time = d.getElementById('display');
       if (vis(time)) parts.push(['time', ink(time)]);
-      if (st && vis(st) && st.textContent.trim()) parts.push(['status', ink(st)]);
       d.querySelectorAll('#chips button').forEach(b => { if (vis(b)) parts.push(['chip ' + b.dataset.min, box(b.getBoundingClientRect())]); });
       for (const id of ['reset', 'go', 'plus']) { const b = d.getElementById(id); if (vis(b)) parts.push([id, box(b.getBoundingClientRect())]); }
-      const sizes = [];
+      const sizes = [], words = [];
       d.querySelectorAll('body *').forEach(e => {
         if (!vis(e) || e.closest('[role="status"]')) return;
         let own = ''; for (const c of e.childNodes) if (c.nodeType === 3) own += c.nodeValue;
-        if (own.trim()) sizes.push([e.id || e.tagName.toLowerCase(), parseFloat(w.getComputedStyle(e).fontSize)]);
+        if (!own.trim()) return;
+        sizes.push([e.id || e.tagName.toLowerCase(), parseFloat(w.getComputedStyle(e).fontSize)]);
+        if (!e.closest('#display, #chips, #btns')) words.push(`${e.id || e.tagName.toLowerCase()}: ${own.trim()}`);
       });
-      return { W: w.innerWidth, H: w.innerHeight, k: fr.width / f.clientWidth, fr: { x: fr.left, y: fr.top }, parts, sizes, timeSize: parseFloat(w.getComputedStyle(time).fontSize), bar: box(d.getElementById('barWrap').getBoundingClientRect()),
-        scrollX: d.documentElement.scrollWidth - d.documentElement.clientWidth, cut: w.Board21.__audit().cut, time: time.textContent, status: st ? st.textContent.trim() : null,
+      const sg = d.getElementById('sign');
+      let op = 1; for (let x = sg; x && x.nodeType === 1; x = x.parentElement) op *= +w.getComputedStyle(x).opacity;
+      const sign = vis(sg) && op > 0 ? Object.assign(box(sg.getBoundingClientRect()), { op, hidden: sg.getAttribute('aria-hidden') }) : null;
+      return { W: w.innerWidth, H: w.innerHeight, k: fr.width / f.clientWidth, fr: { x: fr.left, y: fr.top }, parts, sizes, words, sign, row: box(time.getBoundingClientRect()), timeSize: parseFloat(w.getComputedStyle(time).fontSize), bar: box(d.getElementById('barWrap').getBoundingClientRect()),
+        scrollX: d.documentElement.scrollWidth - d.documentElement.clientWidth, cut: w.Board21.__audit().cut, time: time.textContent,
         chips: Array.from(d.querySelectorAll('#chips button')).filter(vis).map(b => b.textContent.trim()), names: Array.from(d.querySelectorAll('#chips button'), b => b.getAttribute('aria-label')) };
     }, k);
     const apart = (a, b) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
@@ -2043,7 +2046,7 @@ module.exports = T => {
     // of different kinds within 4 screen px, words cut off, or a sideways scroll.
     const faults = L => {
       const bad = [];
-      for (const [n, b] of L.parts) if (n !== 'time' && n !== 'status' && (b.w < 47.5 || b.h < 47.5)) bad.push(`${n} is ${Math.round(b.w)} × ${Math.round(b.h)}`);
+      for (const [n, b] of L.parts) if (n !== 'time' && (b.w < 47.5 || b.h < 47.5)) bad.push(`${n} is ${Math.round(b.w)} × ${Math.round(b.h)}`);
       for (const [n, s] of L.sizes) if (s < 14) bad.push(`${n} at ${s} px`);
       for (const [n, b] of L.parts) if (b.x < -0.5 || b.y < -0.5 || b.x + b.w > L.W + 0.5 || b.y + b.h > L.H + 0.5) bad.push(`${n} outside`);
       for (let i = 0; i < L.parts.length; i++) for (let j = i + 1; j < L.parts.length; j++) {
@@ -2064,9 +2067,13 @@ module.exports = T => {
       await ttFrame(page, ik).locator('#reset').click({ force: true });   // (greyed: a tap still lands on it)
       await page.waitForTimeout(300);
       const L2 = await look();
-      ok(L.time === '5:00' && L.chips.length > 0 && b.reset === 'true' && b.go === W.en.t('b21.start') && L.parts.some(([n]) => n === 'plus') && !L.status &&
+      ok(L.time === '5:00' && L.chips.length > 0 && b.reset === 'true' && b.go === W.en.t('b21.start') && L.parts.some(([n]) => n === 'plus') &&
         !await F(() => !!document.getElementById('minus')) && JSON.stringify(await saved()) === before && L2.time === '5:00',
-        `set: 5:00, the chips, Reset greyed (aria-disabled) and a tap on it changes nothing, ▶ Start, +1:00, no −1:00, and no line under the time (${JSON.stringify([L.time, L.chips.length, b, L.status, L2.time])})`);
+        `set: 5:00, the chips, Reset greyed (aria-disabled) and a tap on it changes nothing, ▶ Start, +1:00, and no −1:00 (${JSON.stringify([L.time, L.chips.length, b, L2.time])})`);
+      // Balanced: as much room above the digits' ink, to the bar, as below it, to the presets.
+      const ink = L.parts.find(([n]) => n === 'time')[1], chipTop = Math.min(...L.parts.filter(([n]) => n.startsWith('chip')).map(([, q]) => q.y));
+      const above = ink.y - (L.bar.y + L.bar.h), below = chipTop - (ink.y + ink.h);
+      ok(Math.abs(above - below) <= 8, `set at 520 × 360: the time balanced between the bar and the presets (${above.toFixed(1)} px above its digits, ${below.toFixed(1)} px below)`);
       await show('run');
       L = await look(); b = await lit();
       ok(!L.chips.length && b.go === W.en.t('b21.pause') && b.reset !== 'true' && /^[1-9]?\d:\d\d$/.test(L.time) && !/^0/.test(L.time), `running: the chips step aside, ⏸ Pause, Reset works, and the time has no leading zero (${L.time}, ${JSON.stringify(b)})`);
@@ -2077,34 +2084,45 @@ module.exports = T => {
     });
 
     await part('Paused and the warning', async () => {
-      await show('paused');
-      let L = await look();
-      const p = await F(() => {
-        const s = document.getElementById('status');
-        if (!s) return null;
-        const probe = document.createElement('i'); probe.style.color = 'var(--b21-text)'; document.body.appendChild(probe);
-        const text = getComputedStyle(probe).color; probe.remove();
-        let op = 1; for (let e = s; e; e = e.parentElement) op *= +getComputedStyle(e).opacity;
-        return { color: getComputedStyle(s).color, text, op, anim: getComputedStyle(s).animationName, go: document.getElementById('go').getAttribute('aria-label') };
-      });
-      ok(!!p && L.status === W.en.t('paused') && p.color === p.text && p.op === 1 && p.anim === 'none' && L.chips.length > 0 && p.go === W.en.t('b21.start'),
-        `paused: Paused under the time in the text color at full strength, the chips, and ▶ Start (${JSON.stringify([L.status, p, L.chips.length])})`);
+      // No words on the face but the time, the chips, and the buttons, in every state. The pause sign only while paused:
+      // over the digits, as tall as their ink and centered on it, inside the time's row, and faint.
+      const words = [], sign = [], bad = [];
+      for (const s of SIZES.slice(0, 2)) {
+        await size(s);
+        for (const st of ['set', 'run', 'warn', 'paused', 'pausedWarn', 'up']) {
+          await show(st);
+          const L = await look(), g = L.sign, at = `${sizeName(s)}, ${st}`;
+          if (L.words.length) words.push(`${at}: ${L.words.join(', ')}`);
+          if (!!g !== st.startsWith('paused')) sign.push(`${at}: ${g ? 'shown' : 'hidden'}`);
+          if (!st.startsWith('paused')) continue;
+          if (!g) { bad.push(`${at}: no sign`); continue; }
+          const t = L.parts.find(([n]) => n === 'time')[1], r = L.row;
+          const dx = (g.x + g.w / 2) - (t.x + t.w / 2), dy = (g.y + g.h / 2) - (t.y + t.h / 2);
+          if (g.hidden !== 'true') bad.push(`${at}: aria-hidden is ${g.hidden}`);
+          if (Math.abs(dx) > 4 || Math.abs(dy) > 4) bad.push(`${at}: ${dx.toFixed(1)}, ${dy.toFixed(1)} px off the digits' middle`);
+          if (Math.abs(g.h - t.h) > t.h * 0.1) bad.push(`${at}: ${g.h.toFixed(1)} px tall, the digits ${t.h.toFixed(1)}`);
+          if (g.x < r.x - 0.5 || g.y < r.y - 0.5 || g.x + g.w > r.x + r.w + 0.5 || g.y + g.h > r.y + r.h + 0.5) bad.push(`${at}: outside the time's row`);
+          if (!(g.op < 0.35)) bad.push(`${at}: opacity ${g.op}`);
+        }
+      }
+      ok(!words.length, `no line under the time, and no words on the face but the time, the chips, and the buttons: set, running, in the warning, paused, paused in the warning, and at time's up, at 300 × 240 and 520 × 360${words.length ? ': ' + words.join(' | ') : ''}`);
+      ok(!sign.length, `the pause sign shows while paused, in the warning too, and never while set, running, or at time's up${sign.length ? ': ' + sign.join(' | ') : ''}`);
+      ok(!bad.length, `paused, and paused in the warning, at 300 × 240 and 520 × 360: the pause sign is hidden from screen readers, centered on the digits within 4 px, as tall as them within 10%, inside the time's row, and faint (opacity under 0.35)${bad.length ? ': ' + bad.join(' | ') : ''}`);
+      await size([520, 360]); await show('paused');
+      const L = await look(), go = (await lit()).go;
+      ok(L.chips.length > 0 && go === W.en.t('b21.start'), `paused: the chips, and ▶ Start (${L.chips.length} chips, ${go})`);
       const hue = c => hslOf(hexOf(c));
       for (const theme of ['light', 'dark']) {
         if (theme === 'dark') await setTheme(page, 'dark');
         await show('warn');
-        L = await look();
         const c = await F(() => {
           const probe = document.createElement('i'); probe.style.color = 'var(--b21-warning)'; document.body.appendChild(probe);
           const amber = getComputedStyle(probe).color; probe.remove();
-          return { amber, digits: getComputedStyle(document.getElementById('display')).color, words: getComputedStyle(document.getElementById('status') || document.body).color, bar: getComputedStyle(document.getElementById('bar')).backgroundColor, bg: getComputedStyle(document.body).backgroundColor };
+          return { amber, digits: getComputedStyle(document.getElementById('display')).color, bar: getComputedStyle(document.getElementById('bar')).backgroundColor, bg: getComputedStyle(document.body).backgroundColor };
         });
         const near = x => hueGap(hue(x).h, hue(c.amber).h) <= 10 && hue(x).s > 0.3;
-        ok(L.status === W.en.t('almost') && near(c.digits) && near(c.words) && contrast(c.digits, c.bg) >= 4.5 && contrast(c.words, c.bg) >= 4.5 && c.bar === c.amber,
-          `${theme}, running at 0:30: Almost done, the digits and the words in the warning's hue at 4.5:1 or more, and the bar in the warning color (${JSON.stringify(c)}, ${contrast(c.digits, c.bg).toFixed(2)}:1)`);
-        await put(paused(30000)); await page.waitForTimeout(300);
-        L = await look();
-        ok(L.status === W.en.t('paused'), `${theme}, paused at 0:30: the line reads Paused (${L.status})`);
+        ok(near(c.digits) && contrast(c.digits, c.bg) >= 4.5 && c.bar === c.amber,
+          `${theme}, running at 0:30: the digits in the warning's hue at 4.5:1 or more, and the bar in the warning color (${JSON.stringify(c)}, ${contrast(c.digits, c.bg).toFixed(2)}:1)`);
       }
       await setTheme(page, 'light');
     });

@@ -21,12 +21,12 @@ Board21.words({
       ru: 'Добавить минуту',
       uk: 'Додати хвилину' },
 
-    almost: { note: 'Under the time in its warning minutes, in amber. The time, not a task, is nearly up. Glossary: almost done.', max: 20,
+    almost: { note: 'Screen readers only, as the warning starts. The time, not a task, is nearly up. Glossary: almost done.', max: 20,
       en: 'Almost done',
       es: 'Queda poco tiempo',
       ru: 'Осталось немного',
       uk: 'Залишилося трохи' },
-    paused: { note: 'Under the time when it stops partway. The state, never the button. Glossary: running; paused.', max: 16,
+    paused: { note: 'Screen readers only, when the timer stops partway. The state, never the button. Glossary: running; paused.', max: 16,
       en: 'Paused',
       es: 'En pausa',
       ru: 'На паузе',
@@ -59,7 +59,7 @@ Board21.words({
     'sound.off': { note: 'Menu row. No sound at the end.', en: 'No sound' },
     'sound.test': { note: 'Menu row. Plays the chosen sound once.', en: 'Play sound' },
 
-    warn: { note: 'Menu heading over the warning choices: Off, 1m, 2m, and 5m. Also the row’s name for screen readers. In its last minutes the timer turns amber and says Almost done.', en: 'Warning' },
+    warn: { note: 'Menu heading over the warning choices: Off, 1m, 2m, and 5m. Also the row’s name for screen readers. In its last minutes the timer turns amber.', en: 'Warning' },
     'warn.off': { note: 'A choice under Warning, three letters at most. No warning.', en: 'Off' }
   },
   dynamic: ['sound.']
