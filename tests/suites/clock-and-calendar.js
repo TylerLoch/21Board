@@ -2090,31 +2090,6 @@ module.exports = T => {
       await ctx.close();
     });
 
-    // ---- 7b. A 21Timer in the list works the same way.
-    await part('Mark a time: 21Timer', async () => {
-      const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, timezoneId: 'America/Chicago', locale: 'en-US' });
-      await ctx.route(/^https?:\/\/([^/]*\.)?ccsd21\.org(:\d+)?\//, route => {
-        const u = new URL(route.request().url());
-        if (u.origin === 'https://timerapp.ccsd21.org' && u.pathname === '/') return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>21Timer stand-in</title><body>21Timer stand-in<script>window.__up = 1;</script></body>' });
-        return route.fulfill({ status: 404, body: '' });
-      });
-      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
-      await page.clock.setFixedTime(AT('10:20'));
-      await page.goto(BASE); await boardUp(page); await freeBoard(page);
-      const ik = await openClock(page, 500, 500);
-      await choose(page, ik, 'mark');
-      await page.evaluate(() => window.__board21.openWidget('21timer'));
-      await page.evaluate(() => window.__board21.setRect('21timer:1', { x: 600, y: 40, w: 420, h: 330 }));
-      const app = () => page.frames().find(f => f.url() === 'https://timerapp.ccsd21.org/');
-      ok(await eventually(async () => !!app() && await app().evaluate(() => window.__up === 1)), '(the 21Timer stand-in is up)');
-      const send = m => app().evaluate(m => parent.postMessage(m, '*'), Object.assign({ type: '21timer:status', version: 1, state: 'running', endsAt: null, remaining: null, warnMs: 60000 }, m));
-      await send({ endsAt: ms('10:24') });
-      ok(await eventually(async () => { const w = await wedgeOf(page, ik); return wedgeIs(w, 120, 24) && !!w.warn && Math.abs(w.warn.span - 6) <= 1; }), `21Timer running to 10:24: the wedge ends there, its last minute in the warning color (${said(await wedgeOf(page, ik))})`);
-      await send({ state: 'paused', remaining: 120000 });
-      ok(await eventually(async () => { const w = await wedgeOf(page, ik); return !!w && !w.shown; }), `paused: no wedge (${said(await wedgeOf(page, ik))})`);
-      await ctx.close();
-    });
-
     // ---- 7c. A mark tapped on a set time belongs to that set time.
     await part('Mark a time: on a set time', async () => {
       const { ctx, page } = await newBoard('09:00');

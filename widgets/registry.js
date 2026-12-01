@@ -38,27 +38,49 @@
  *   devOnly      true = only listed when Developer mode is on (Settings).
  *   single       true = one window only. The Widget Picker brings it to the front, or opens it again, instead
  *                of opening a second one. Adding a file's windows skips it when the board already has one.
+ *   several      true = opened several times side by side. A new window opens at most half the board wide, and the
+ *                first one in the left half where three don't fit across.
  *   clash        'later' = when two devices change the same window at once, Board Sync keeps the later change.
  *                Use it when the content is only a setting, such as a timer's time. Otherwise both are kept, one as a copy.
  *   external     true = one of the district's own apps, loaded from its own site. `entry` is its https address
  *                and `files` is empty. The app keeps its own work, and its own offline copy once it has one.
- *                21Board saves only where its window is. No SDK. For the Traffic Light, the board reads how much
- *                time 21Timer has left. It stores nothing. See README, "District apps".
+ *                21Board saves only where its window is. No SDK. See README, "District apps".
  */
 self.BOARD21_WIDGETS = [
   {
     id: 'timer',
     name: 'Timer',
     description: 'Count down with presets and an alarm.',
-    version: '1.0.0',
+    version: '2.0.0',
     entry: 'widgets/timer/index.html',
     files: ['widgets/timer/index.html', 'widgets/timer/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#ef4444',
     icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5"/><path d="M10 2.5h4"/><path d="M12 2.5V6"/><path d="M18.5 6.5l1.5-1.5"/></svg>',
-    window: { width: 380, height: 260, minWidth: 240, minHeight: 170 },
+    window: { width: 520, height: 360, minWidth: 300, minHeight: 240 },
+    several: true,
     clash: 'later',
     permissions: []
+  },
+  {
+    // TEMPORARY: timer-old, the Timer before 21Timer 2.0, for the team to compare. Remove before the official release:
+    // this entry, widgets/timer-old/, and every line that names timer-old (grep -rn timer-old): board.js,
+    // docs/DATA-FORMAT.md, README.md, tests/lib.js, tests/suites/board.js, and tests/suites/languages.js. sortAs stays:
+    // it's a general field.
+    id: 'timer-old',
+    name: 'Old Timer',
+    sortAs: 'Timer 2',   // (its tile right after the Timer's)
+    description: 'Try the Timer as it was.',
+    version: '1.0.0',
+    entry: 'widgets/timer-old/index.html',
+    files: ['widgets/timer-old/index.html', 'widgets/timer-old/words.js'],
+    languages: ['en', 'es', 'ru', 'uk'],
+    color: '#6b7280',
+    icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5"/><path d="M10 2.5h4"/><path d="M12 2.5V6"/><path d="M18.5 6.5l1.5-1.5"/></svg>',
+    window: { width: 380, height: 260, minWidth: 240, minHeight: 170 },
+    clash: 'later',
+    permissions: [],
+    devOnly: true   // (only for the team: listed in Developer mode, with the DEV tag)
   },
   {
     id: 'stopwatch',
@@ -321,19 +343,6 @@ self.BOARD21_WIDGETS = [
     color: '#312e81',
     icon: '<svg viewBox="0 0 24 24"><path d="M4.5 19.5l.8-4.3L15.6 4.9a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.8 18.7z"/><path d="M13.8 6.7l3.5 3.5"/><path d="M12.5 20.5h7"/></svg>',
     window: { width: 900, height: 560, minWidth: 520, minHeight: 360, dragFromContent: false }, // room for its two toolbars (taller than wide, it hides one)
-    permissions: [],
-    single: true,
-    external: true
-  },
-  {
-    id: '21timer',
-    name: '21Timer',
-    description: 'Run the district’s classroom timer app.',
-    entry: 'https://timerapp.ccsd21.org/',
-    files: [],
-    color: '#881337',
-    icon: '<svg viewBox="0 0 24 24"><path d="M6 3h12"/><path d="M6 21h12"/><path d="M7.5 3c0 4.5 4.5 5.5 4.5 9s-4.5 4.5-4.5 9"/><path d="M16.5 3c0 4.5-4.5 5.5-4.5 9s4.5 4.5 4.5 9"/></svg>',
-    window: { width: 400, height: 300, minWidth: 200, minHeight: 170, dragFromContent: false }, // (the minimum is its own manifest's)
     permissions: [],
     single: true,
     external: true

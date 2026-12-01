@@ -298,8 +298,8 @@ here. Every rule a window has, a pin has: a part changed on one side is taken; c
 (the later stays in the pin, the other becomes a **copy pin**, with the same name and a copy label, closed, at the
 original's size); other parts take the later change; an edit the deleting device hadn't seen brings a deleted pin
 back; a pin made again over its tombstone (Bring back) comes back on every device; deletions are collected after 30
-days; pictures go through `Photos/`. A pin of 21Sketch, 21Timer, or 21DocCam in a device file is skipped, so a merge
-never pins one.
+days; pictures go through `Photos/`. A pin of 21Sketch or 21DocCam in a device file is skipped, so a merge never pins
+one.
 
 Two window parts come after `language`: **`pin`**, on a page's window (its pin's `wid`, or null), and **`name`**, on a
 pin. Both follow `language`'s rules: Rule 1 (a part that is null and never had a version gets none, so the parts
@@ -665,7 +665,8 @@ the last change, `YYYY-MM-DD`. `undo` is up to 20 earlier counts, each `[blue, g
 
 The Timer (`timer`) saves `{ duration, remaining, endsAt }`, in ms. `endsAt` is when it ends while running, else
 `null`. Its config is `{ sound, warn }`. `warn` is how many minutes before the end it turns amber. It's `0` for Off,
-`1`, `2`, or `5`, and a missing or unknown one reads as `1`. Whether it is amber is never saved.
+`1`, `2`, or `5`, and a missing or unknown one reads as `1`. Whether it is amber is never saved. The Old Timer
+(`timer-old`) saves the same content and config. It's temporary.
 
 The Stopwatch (`stopwatch`) saves `{ v, startedAt, banked, laps, undo, records, earlier, beat, race }`, with times in
 ms. `v` is `1`. `startedAt` is when the run last started while it runs, else `null`. `banked` is the time before that.
@@ -763,9 +764,18 @@ units, hide, simple, still, date }`. `units` is `"f"` or `"c"`. `hide` lists the
 `"YYYY-MM-DD"` while On a date is open, else `null`. Each key is checked when read. A bad one takes its default:
 Wheeling, °F, nothing hidden, and the rest off.
 
-The district apps (`external` in the registry: `21sketch`, `21timer`, `21doccam`) never have these: they keep
+The district apps (`external` in the registry: `21sketch` and `21doccam`) never have these: they keep
 their own work in their own site's storage on the device. Their windows have an `inst` record like any other,
 and exports and Board history carry that (with `data` and `config` null), never an address.
+
+A 21Timer window (`21timer`), from before the Timer took its tile in 2026.12.01-3, becomes a Timer. That happens as
+21Board starts, in the tab that tidies window numbers, and when a file or a Board history version is read. The Timer
+takes its place on its page, with the same `rect`, `open`, `z`, `maximized`, and `createdAt`, the lowest Timer number
+free there, the default widget language, and no content. Its `wid` swaps `21timer` for `timer` at the start and adds
+`.21timer` at the end, so `21timer@1794460416170` becomes `timer@1794460416170.21timer`. One with no `wid` reads as
+`21timer@<createdAt>` first. Every device makes the same `wid`, so two devices make one Timer. Where the page has that
+`wid` already, the 21Timer window just goes. Its records go, and Board Sync shares both changes. One that Board Sync
+brings later, from a device on an older release, waits for the next start.
 
 ---
 
@@ -1017,6 +1027,9 @@ on Chrome) reads it.
 | `data` (content) | ✅ | ❌ always `null` |
 | `media.background` (photo) | ✅ | ❌ (a template is for sharing; a photo may show the class) |
 
+A file's `21timer` window reads as a Timer, as under `data:…` above. *Add to this page* gives it a new `wid`, as it
+does every window.
+
 **A device file** (Board Sync, see `link:sync` above) names each page's photo in the folder's `Photos/` instead of
 holding it, so it stays small (a page with no photo has no `media`):
 
@@ -1069,7 +1082,7 @@ opens it with everything in it, and with `"pin": "<wid>"`. A top-level `pinned` 
   history version, and always in a device file. Otherwise its windows carry it.
 - Reading: an entry's `data`/`config`, when present, is the pin's content and wins over any window's. Without them, it
   is the first window's in the file that shows the pin. A window whose `pin` the file's `pinned` doesn't name comes in
-  as a regular window, with its content as its own. A file never pins 21Sketch, 21Timer, or 21DocCam, so their windows
+  as a regular window, with its content as its own. A file never pins 21Sketch or 21DocCam, so their windows
   come in as regular ones too. A page whose `board.uid` is `pinned-widgets` gets a new one.
 - A template has no `pinned` and no `pin`: each pinned window is a regular window with the pin's config and language.
 - Entries with `unpinned` (only "Before erasing everything" has them) are read only when going back to that version.

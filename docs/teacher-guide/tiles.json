@@ -112,13 +112,6 @@
   "description": "Draw with the district’s whiteboard app."
  },
  {
-  "id": "21timer",
-  "name": "21Timer",
-  "color": "#881337",
-  "icon": "<svg viewBox=\"0 0 24 24\"><path d=\"M6 3h12\"/><path d=\"M6 21h12\"/><path d=\"M7.5 3c0 4.5 4.5 5.5 4.5 9s-4.5 4.5-4.5 9\"/><path d=\"M16.5 3c0 4.5-4.5 5.5-4.5 9s4.5 4.5 4.5 9\"/></svg>",
-  "description": "Run the district’s classroom timer app."
- },
- {
   "id": "21doccam",
   "name": "21DocCam",
   "color": "#0e1130",

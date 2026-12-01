@@ -950,7 +950,7 @@ module.exports = T => {
   ['Lock: Lock everything and Widgets still work (taps and keys on windows, a district app, ▦, the notes, the shape tip, messages and their buttons; a timer keeps going; moves refused; files, Paste; an empty page; a widget in full screen; the top corners for widgets)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 860 }, hasTouch: true });
     // (District apps: a stand-in page here, never the real site. It counts the presses it gets.)
-    await ctx.route(/^https?:\/\/([^/]*\.)?ccsd21\.org(:\d+)?\//, route => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>21Timer stand-in</title><body style="margin:0;height:100vh" onpointerdown="window.__taps = (window.__taps || 0) + 1">21Timer stand-in</body>' }));
+    await ctx.route(/^https?:\/\/([^/]*\.)?ccsd21\.org(:\d+)?\//, route => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>21DocCam stand-in</title><body style="margin:0;height:100vh" onpointerdown="window.__taps = (window.__taps || 0) + 1">21DocCam stand-in</body>' }));
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
@@ -974,9 +974,9 @@ module.exports = T => {
     const count = id => B(id => Array.from(window.__board21.state.insts.values()).filter(i => i.widgetId === id && i.open).length, id);
 
     await B(async () => { await window.__board21.pages.add(); await window.__board21.pages.go(1); });
-    await B(() => { for (const id of ['clock', 'dice', 'notes', 'timer', '21timer']) window.__board21.openWidget(id); });
+    await B(() => { for (const id of ['clock', 'dice', 'notes', 'timer', '21doccam']) window.__board21.openWidget(id); });
     await page.waitForTimeout(1500);
-    const place = { 'clock:1': { x: 40, y: 100, w: 260, h: 300 }, 'dice:1': { x: 360, y: 100, w: 360, h: 280 }, 'notes:1': { x: 780, y: 100, w: 320, h: 300 }, 'timer:1': { x: 40, y: 460, w: 380, h: 300 }, '21timer:1': { x: 500, y: 460, w: 460, h: 300 } };
+    const place = { 'clock:1': { x: 40, y: 100, w: 260, h: 300 }, 'dice:1': { x: 360, y: 100, w: 360, h: 280 }, 'notes:1': { x: 780, y: 100, w: 320, h: 300 }, 'timer:1': { x: 40, y: 460, w: 380, h: 300 }, '21doccam:1': { x: 500, y: 460, w: 460, h: 300 } };
     await B(place => { window.__board21.state.settings.snapping = false; for (const [ik, r] of Object.entries(place)) window.__board21.setRect(ik, r); }, place);
     await page.waitForTimeout(300);
     await fillNote(frame('notes:1'), 'Before'); await page.waitForTimeout(600);
@@ -1058,7 +1058,7 @@ module.exports = T => {
     let p = await center('.win[data-ikey="dice:1"] iframe');
     await page.mouse.click(p.x, p.y + 60); await page.waitForTimeout(1500);
     ok(await rolls() === before && await said('The board is locked.') === 1, 'a tap on a widget does nothing, and the message says “The board is locked.”');
-    p = await center('.win[data-ikey="21timer:1"] iframe');
+    p = await center('.win[data-ikey="21doccam:1"] iframe');
     await page.touchscreen.tap(p.x, p.y); await page.mouse.click(p.x, p.y + 20); await page.waitForTimeout(400);
     const app = page.frames().find(f => /ccsd21\.org/.test(f.url()));
     ok(app && await app.evaluate(() => window.__taps || 0) === 0, 'nor on a district app');

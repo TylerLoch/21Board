@@ -97,7 +97,7 @@ async function newBoard({ query = '', dark = false, camera = false, at = MORNING
   await ctx.route('**/*', async r => {
     const u = r.request().url();
     if (u.startsWith(BASE) || u.startsWith('data:') || u.startsWith('blob:')) return r.continue();
-    if (/^https:\/\/(sketchapp|timerapp|doccamapp)\.ccsd21\.org\//.test(u)) {
+    if (/^https:\/\/(sketchapp|doccamapp)\.ccsd21\.org\//.test(u)) {
       const got = await curl(u);
       return r.fulfill({ status: got.status, contentType: got.type, body: got.body });
     }

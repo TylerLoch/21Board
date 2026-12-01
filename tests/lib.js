@@ -1225,9 +1225,9 @@ const WXT = {
   }, null, k)
 };
 
-// TEMPORARY: task-timer-old, first-then-board-old. The Old widgets: copies kept only for the team to compare, in Developer
+// TEMPORARY: task-timer-old, first-then-board-old, timer-old. The Old widgets: copies kept only for the team to compare, in Developer
 // mode. They have no tests of their own, and the per-widget sweeps leave them out. Remove this and its uses with them.
-const OLD_WIDGETS = ['task-timer-old', 'first-then-board-old'];
+const OLD_WIDGETS = ['task-timer-old', 'first-then-board-old', 'timer-old'];
 // The folder this file is in, for a suite's fixtures: path.join(TESTS_DIR, 'fixtures', …).
 const TESTS_DIR = __dirname;
 // For tests/run.js: the board's address once its server is up, the suite running, and the counts so far.

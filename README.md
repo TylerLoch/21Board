@@ -96,7 +96,7 @@ widget.
 | **Move a window** | Drag its title bar. In widgets without typing, such as Timer, Calendar, and Dice, drag anywhere inside. In widgets with typing, such as Notes, drag inside with two fingers. The Player's video or slides take every tap, so move or bring forward its window by the title bar. Windows snap next to each other and resist overlapping. Keep pushing to overlap anyway. Two people can drag two windows at once. |
 | **Resize** | Tap a window to select it, then drag the handles at its corners and the middle of each side. Edges snap to line up with nearby windows and to match their width or height. Some widgets keep a fixed shape. |
 | **Select a window** | Tap anywhere on it. It comes forward and gets an outline in the accent color, a stronger title bar tint, and resize handles. Tap the empty board to deselect. |
-| **Window menu** | Tap the widget's name ⌄ in the title bar for its own options, **Zoom to fill**, **Language** where the widget has it, **Pin…**, **Reset…**, and **Close**. 21Sketch, 21Timer, and 21DocCam have no **Pin…**, and swap **Reset…** for **Refresh** and **Open in new tab**. Double-tap the title bar to fill the board or restore the window. A tap that slides a little still counts as a tap. On a keyboard, Enter on the window's name opens the menu, the arrow keys move, Enter chooses, and Escape closes. |
+| **Window menu** | Tap the widget's name ⌄ in the title bar for its own options, **Zoom to fill**, **Language** where the widget has it, **Pin…**, **Reset…**, and **Close**. 21Sketch and 21DocCam have no **Pin…**, and swap **Reset…** for **Refresh** and **Open in new tab**. Double-tap the title bar to fill the board or restore the window. A tap that slides a little still counts as a tap. On a keyboard, Enter on the window's name opens the menu, the arrow keys move, Enter chooses, and Escape closes. |
 | **Pinned widgets** | Tap the name ⌄, then **Pin…**, and name it. Up to 18 pins show at the top of the Widget Picker. Tap one to open it on the page you're on, with everything in it. Every window of a pin shows the same, and closing one keeps what's inside. **Rename…** and **Unpin** are in its menu. **Edit** beside Pinned opens **Settings → Classroom → Pinned**, with both. Unpin keeps what's inside, in its window or under *Recently unpinned* for 30 days, with *Bring back*. |
 | **Languages** | Every widget but the district apps comes in English, Spanish, Russian, and Ukrainian. Tap the window's name ⌄, then **Language**, and pick one. Only that window changes. **Settings → Classroom → Default widget language** sets the language new windows start in. Title bars and menus stay English. A window that switches starts again and keeps what it saved. Nothing goes online to translate. |
 | **Close a window** | Its content is kept. Open the widget again to pick up where you left off. Several of one widget come back in order: 1, 2, 3. A pinned window opens again from Pinned. |
@@ -240,7 +240,8 @@ tests/timings.json      How long each suite takes, to split the tests evenly
 
 | Widget | Shows off |
 | --- | --- |
-| **Timer** | Wall-clock state that stays in sync across tabs, `requestAttention`, checkable menu items; six alarm sounds made with Web Audio, with no sound files. It turns amber near the end, 1 minute by default. The warning is worked out on every render and never saved |
+| **Timer** | Wall-clock state that stays in sync across tabs, `requestAttention`, checkable menu items; six alarm sounds made with Web Audio, with no sound files. Three big buttons: Reset, Start or Pause, and +1:00. Presets while set or paused, and Subtract one minute in its menu. It turns amber near the end, 1 minute by default. The warning is worked out on every render and never saved. While paused, a faint pause sign sits over the time. Space, R, ↑, and ↓ on a keyboard, and a polite live region for screen readers. New windows open at 520 × 360, side by side (`several`). It draws only when the second changes |
+| **Old Timer** | Temporary, in Developer mode only. The Timer before 21Timer 2.0 (`timer-old`), so the team can compare the two. Removed before the official release, with every line that names `timer-old` |
 | **Stopwatch** | Wall-clock time and laps kept in step across tabs. Start, Stop, and Lap act when the finger lands and never move the window. A Start held 2 seconds stops the run when the finger lifts. No setting moves Lap or Stop. Lap list grows a small window with `setMinSize` and scrolls by touch. Beat the record keeps the earlier records, so Bring back never loses one. A run races the best time chosen at Start. Records are content, so templates never carry them |
 | **Task Timer** | A schedule of activities as a pie, each picture centered in its slice and the names under it, with a countdown kept in step across tabs. Three buttons: Start or Pause, Next, and +1:00. Undo takes back the last 20 changes, from its menu, and is saved with its content. Times read as the Timer's do, such as 09:12 or 1:05:00. A repeating alarm set ahead on the sound's own clock, rung by one copy of the board. The schedule ends on All done. Edits save as you type, and it keeps running. The title bar shows the time, then the activity, such as 12:34 · 📚 Reading (`setTitle`). New windows open at 560 × 420. Sharp at every Size, and clear of `corners` when it fills the board. A polite live region for screen readers. Moves from inside, but not while its editor is open (`setDragFromContent`) |
 | **Old Task Timer** | Temporary, in Developer mode only. The Task Timer before its revamp (`task-timer-old`), so the team can compare the two. Removed before the official release, with every line that names `task-timer-old` |
@@ -252,13 +253,12 @@ tests/timings.json      How long each suite takes, to split the tests evenly
 | **Old First/Then** | Temporary, in Developer mode only. The First/Then Board before its revamp, for the team to compare. Removed before the official release, with every line that names `first-then-board-old` |
 | **Zones Check-In** | Check-ins kept as *content*, so templates never carry them. A tap counts when the finger lifts, so two students tapping at once both count. "−" and Undo, the last 20 changes. Clear each day, by the device's date. A face beside each feeling word, and an Ideas view with a breathing circle. The four zones sit in one row once the window is about 830 px wide and wider than it is tall, and always when it fills a board at least 850 × 480 px. The cards keep clear of the board's own buttons |
 | **Dice** | Responsive SVG sizing; blank dice tumble in 3D and land on the saved values in every open copy |
-| **Traffic Light** | Turns sideways in a window wider than tall, and keeps its shape in any window. Follow timers shows the color of the Timer or 21Timer closest to ending, from the board's `timers` event. That color is worked out in every tab and never saved. Title status text |
+| **Traffic Light** | Turns sideways in a window wider than tall, and keeps its shape in any window. Follow timers shows the color of the Timer closest to ending, from the board's `timers` event. That color is worked out in every tab and never saved. Title status text |
 | **Player** | A YouTube, Google Drive, or Vimeo video, or Google Slides, from its link. Slides fill the window at 16:9, with Auto-advance, Loop slides, and Seconds per slide in its menu. Switching pages starts the slides over. A link pasted or dropped on the board opens one too. The board reads it with the widget's own `video-links.js`. YouTube, Google Drive, and Vimeo see what they would on their own sites: the video, the device, and any account signed in. YouTube and Vimeo also see the board's address. Google sees what it would on its own site: the slides, the device, and any account signed in. It doesn't see the board's address. Controls in the window menu, since nothing may cover the player. A History of the last 5 videos or slides, kept in the content and titled by YouTube's and Vimeo's oEmbed without cookies. Clear of the board's corner buttons when it fills the board (`corners`). Never under 200 × 200 px on screen (`zoom`). A message when offline |
 | **Picture** | A picture opened, pasted, or dropped on the board. PNG, JPEG, GIF, WebP, or AVIF, animations too. An SVG is drawn as a picture, so nothing in it runs. Kept in the window's content. A still over 1 MB or 3840 px is redrawn as a WebP, 2560 px at most. An animation is kept as it is, up to 5 MB. The window takes the picture's shape. *Whole picture* or *Crop to fill* in its menu. Board history keeps each picture once |
 | **Calculator** | Its math in one engine, `calc-engine.js`, with its own Node tests. Every menu setting kept in the window's config. The window widens for History, grows for Advanced keys, and gives the room back (`setSize`). The canvas sits beside the keys or above them, and History beside them or across the top, whichever makes the keys bigger. See [Calculator](#calculator) |
 | **Weather** | Forecast and air quality from Open-Meteo, and the weather right now, watches, and warnings from the National Weather Service, with plain `fetch()`. They see the place, the device's Internet address, and the board's address. No cookies. Each part asks on its own clock, only while the window shows, and never on a timer from 8 PM to 6 AM. Sun, moon, and school days worked out on the device. Four layouts by the window's size. Every menu setting and the place kept in the window's config. The 7 days and what to wear from the last forecast kept as content, saved only when they'd look different, and shown offline (`clash: 'later'`). See [Weather](#weather) |
 | **21Sketch** | The district's drawing app, live from sketchapp.ccsd21.org: a window that points to another site (`external`), one window only (`single`). See [District apps](#district-apps) |
-| **21Timer** | The district's classroom timer, live from timerapp.ccsd21.org, with its own themes and sounds |
 | **21DocCam** | The district's document camera, live from doccamapp.ccsd21.org: the one window allowed the camera |
 | **SDK Playground** | Developer mode only. Run any SDK call with your own values and copy its code. Watch the window's state, the palette, and every event |
 
@@ -705,17 +705,16 @@ only. Notes, places, and guests are never read.
 
 ## District apps
 
-21Sketch, 21Timer, and 21DocCam are the district's own apps, each its own website. They open from the Widget Picker
+21Sketch and 21DocCam are the district's own apps, each its own website. They open from the Widget Picker
 in a window like any widget, and the window shows the live site, such as `https://sketchapp.ccsd21.org/`. 21Board
 doesn't copy the apps or their work.
 
 **For teachers**
 
-- **Each app keeps its own work on the device:** the drawing in 21Sketch, 21Timer's settings and running timer,
-  21DocCam's camera choice. 21Board keeps only where the window is and whether it's open. Closing or deleting the
-  window doesn't touch the app's work, and neither does *Erase everything* in 21Board's Settings, which says so.
-  Whether the window shares work with the app opened on its own depends on the browser. See *Production and the test
-  site* below.
+- **Each app keeps its own work on the device:** 21Sketch's drawing and 21DocCam's camera choice. 21Board
+  keeps only where the window is and whether it's open. Closing or deleting the window doesn't touch the app's work,
+  and neither does *Erase everything* in 21Board's Settings, which says so. Whether the window shares work with the
+  app opened on its own depends on the browser. See *Production and the test site* below.
 - **One window per app.** Choosing it again in the Widget Picker brings its window forward, or opens it again. *Add
   to this page* doesn't add a second one from a file. A second 21Sketch window would only show the same drawing, and
   a second 21DocCam would start the camera again.
@@ -742,13 +741,13 @@ first visit online inside 21Board before it can work offline.
 
 **Offline.** 21Board saves its own offline copy, but it can't save another site's pages. An app's window works
 offline only once **that app saves its own offline copy** with a service worker of its own, and the device has
-opened it online since. **None of the three has one yet.** 21Board won't need to change when they do. Tested with a
+opened it online since. **Neither has one yet.** 21Board won't need to change when they do. Tested with a
 copy of 21Sketch and a test worker. Offline, the window opened 21Sketch with the same drawing.
 
 - Offline, the window's title says **Offline**, and a message says once that you're offline and the app works only
   if it's saved on this device. 21Board can't see into another site's page, so it can't tell whether the app
   loaded, and covers nothing. An app with its own offline copy works as usual. One without shows the browser's "no
-  connection" page. When the connection is back, choose *Refresh 21Sketch*, *Refresh 21Timer*, or *Refresh 21DocCam* in
+  connection" page. When the connection is back, choose *Refresh 21Sketch* or *Refresh 21DocCam* in
   the window's menu. The same goes for a window that opened while the site was out of reach, such as before Wi-Fi
   was up, at a sign-in page, or with the server down. 21Board can't tell, so it doesn't reload the window by itself.
   *Ready to work offline* in Settings is about 21Board itself.
@@ -756,11 +755,11 @@ copy of 21Sketch and a test worker. Offline, the window opened 21Sketch with the
 
 **For IT**
 
-- **Framing.** The three sites send no `X-Frame-Options` and no `Content-Security-Policy` today, so 21Board can show
+- **Framing.** Neither site sends `X-Frame-Options` or `Content-Security-Policy` today, so 21Board can show
   them. If they ever do, they must allow 21Board with `Content-Security-Policy: frame-ancestors 'self'
   https://boardapp.ccsd21.org`, plus `https://tylerloch.github.io` for the test site. They must not send
   `X-Frame-Options`, which can't name another site. If 21Board's own host ever sends a CSP, it needs `frame-src
-  https://sketchapp.ccsd21.org https://timerapp.ccsd21.org https://doccamapp.ccsd21.org`.
+  https://sketchapp.ccsd21.org https://doccamapp.ccsd21.org`.
 - **Player.** A CSP for its page, `widgets/youtube-player/index.html`, needs `frame-src
   https://www.youtube.com https://drive.google.com https://player.vimeo.com https://docs.google.com`, plus `connect-src
   https://www.youtube.com https://vimeo.com` for titles. Drive plays what the signed-in account can open. In a
@@ -781,8 +780,7 @@ copy of 21Sketch and a test worker. Offline, the window opened 21Sketch with the
   alerts and printing, pop-ups, and downloads. They also allow full screen, the clipboard, sound, and the camera
   for 21DocCam. Tested with copies of the apps, all of this works: saving PNG and project files, full screen,
   copying a picture, the camera, sound, alerts, printing, and the app's own offline copy. The sandbox stops an app
-  from sending 21Board's tab elsewhere. 21Board sends the apps nothing. For the Traffic Light, it reads how much time
-  21Timer has left. It stores nothing. 21Timer sends this from its 2.0 release.
+  from sending 21Board's tab elsewhere. 21Board sends the apps nothing.
 - **Kiosk.** The apps work in a kiosk like any widget, without *Open in new tab*, since a kiosk can't open tabs.
   An app saves its offline copy only when its page loads, and in a kiosk that happens only in its window. For a
   kiosk to use the apps offline, launch it online once **with each app's window open**, after that app's offline
@@ -893,11 +891,10 @@ node tests/run.js offline --verbose   # every check, not only the failures
 Each suite prints its failures and how many checks passed. The suites are in `tests/suites/`, one file per area,
 and `tests/run.js` runs every file there. A new suite goes in its area's file. A new area gets a file of its own.
 
-The *District apps* suite uses stand-ins for 21Sketch, 21Timer, and 21DocCam. The *Traffic Light sideways* suite has its
-own stand-ins for 21Timer and 21Sketch. The *Video Player* and *Player* suites use stand-ins for YouTube, Google Drive,
-Google Slides, and Vimeo. The *Weather* suites answer for Open-Meteo and the National Weather Service with saved answers
-from `tests/fixtures/weather/`. The *Calendar* suites use stand-ins for calendar links, Google's Calendar API, and
-`keys.json`. The tests never reach the real sites.
+The *District apps* suite uses stand-ins for 21Sketch and 21DocCam. The *Video Player* and *Player* suites use
+stand-ins for YouTube, Google Drive, Google Slides, and Vimeo. The *Weather* suites answer for Open-Meteo and the
+National Weather Service with saved answers from `tests/fixtures/weather/`. The *Calendar* suites use stand-ins for
+calendar links, Google's Calendar API, and `keys.json`. The tests never reach the real sites.
 
 The second *Opens maximized* suite installs 21Board as an app in a real Chrome window, on an Xvfb screen of its own,
 and in Chrome's headless mode. It needs Xvfb, the package with `xvfb-run`, and the full Chromium that `npx

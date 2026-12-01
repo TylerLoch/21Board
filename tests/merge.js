@@ -39,6 +39,8 @@
  *     above 2 (Merge.SYNC_V) from a board's first pin and 2 byte for byte without one, a device still on 2026.11.29-4
  *     (its region, as it shipped, in tests/fixtures) forced to update, a take that brings every pin, a lost ledger, and
  *     window numbers moved at start;
+ *   - a saved 21Timer window that becomes a Timer as 21Board starts: two devices make one Timer with the same wid, and a
+ *     device on an older release that moves its 21Timer meanwhile ends with the others' one Timer too;
  *   - that the oracle bites: the same run with plain "later wins" content, and with the first draft's rules for
  *     removing old device files and tombstones, must fail.
  * The randomized run also pins, types in pins, renames, unpins, deletes copy pins, brings them back, writes a pinned
@@ -1137,6 +1139,20 @@ function tidyNums(d) {
   if (!moved) return;
   d.stale = new Map();   // (the start: no other tab is open)
   if (Merge.stamp(L, d.readLocal(), o).stamped !== before) LOG.numVersions = (LOG.numVersions || 0) + 1;
+}
+// 21Board starting on device d (Numbers.tidy): each 21Timer window becomes a Timer on its page, with the wid the region
+// makes (Merge.timerWid), the lowest free Timer number, the same place, and no content, and its own records go. One
+// whose wid the page already has just goes.
+function timer21Start(d) {
+  for (const b of d.ids()) for (const x of d.insts(b).filter(r => r.value.widgetId === '21timer')) {
+    const v = x.value, wid = Merge.timerWid(v, x.updatedAt);
+    for (const k of ['inst', 'data', 'conf']) d.del(`${k}:${b}:21timer:${v.n}`);
+    const here = d.insts(b);
+    if (here.some(r => r.value.wid === wid)) continue;
+    const used = new Set(here.filter(r => r.value.widgetId === 'timer').map(r => r.value.n));
+    let n = 1; while (used.has(n)) n++;
+    d.put(`inst:${b}:timer:${n}`, 'inst', { widgetId: 'timer', n, open: !!v.open, rect: clone(v.rect), z: v.z, maximized: !!v.maximized, createdAt: v.createdAt, wid });
+  }
 }
 // A window's language chosen on device d: any window on any page, any of the four.
 function langEdit(d, r) {
@@ -3486,6 +3502,40 @@ function pins() {
 }
 
 // ---------------------------------------------------------------------
+// A saved 21Timer window becomes a Timer as 21Board starts (timer21Start), with a wid every device makes the same
+// ---------------------------------------------------------------------
+function timers() {
+  console.log('21Timer windows that become Timers');
+  const T21 = (c, o = {}) => Object.assign({ widgetId: '21timer', n: 1, open: true, rect: { x: 100, y: 100, w: 420, h: 330 }, z: 3, maximized: false, createdAt: c, wid: `21timer@${c}` }, o);
+  const kinds = (d, uid) => ({ timers: winsOf(d, uid).filter(v => v.widgetId === 'timer'), old: winsOf(d, uid).filter(v => v.widgetId === '21timer'), copies: winsOf(d, uid).filter(v => v.copyOf) });
+  block(() => {
+    // 1. Two devices on this release each turn the same 21Timer window into a Timer
+    const { A, B, b, sync } = pair();
+    const uid = A.boardOf(b).uid, c = NOW - 5000;
+    A.put(`inst:${b}:21timer:1`, 'inst', T21(c)); NOW += 1000; sync();
+    const had = kinds(B, uid).old.length === 1;
+    timer21Start(A); timer21Start(B); NOW += 1000; sync(4);
+    const wid = Merge.timerWid(T21(c)), k = [A, B].map(d => kinds(d, uid));
+    ok(had && wid === `timer@${c}.21timer` && k.every(x => x.timers.length === 1 && x.timers[0].wid === wid && !x.old.length && !x.copies.length) && A.canon() === B.canon(),
+      `[1] the same 21Timer window turned into a Timer on two devices: after an exchange, both show one Timer with the same wid, no copy, and no 21Timer (${JSON.stringify(k.map(x => [x.timers.map(v => v.wid), x.old.length, x.copies.length]))})`);
+  });
+  block(() => {
+    // 2. A device on an older release moves its 21Timer window after the others turned it into a Timer, unseen
+    const { A, B, C, b, sync } = pair(3);
+    const uid = A.boardOf(b).uid, c = NOW - 5000;
+    A.put(`inst:${b}:21timer:1`, 'inst', T21(c)); NOW += 1000; sync();
+    timer21Start(A); timer21Start(B);
+    C.moveWin(bOf(C, uid), '21timer:1');   // (an older release: no Timer for it there)
+    NOW += 1000; sync(4);
+    const back = [A, B].every(d => kinds(d, uid).old.length === 1);
+    timer21Start(A); timer21Start(B); NOW += 1000; sync(4);
+    const wid = Merge.timerWid(T21(c)), k = [A, B, C].map(d => kinds(d, uid));
+    ok(k.every(x => x.timers.length === 1 && x.timers[0].wid === wid && !x.old.length && !x.copies.length) && A.canon() === B.canon() && B.canon() === C.canon(),
+      `[2] an older device moved its 21Timer meanwhile: after the exchange (it came back: ${back}) and the new devices' next start, every device shows one Timer and no 21Timer (${JSON.stringify(k.map(x => [x.timers.map(v => v.wid), x.old.length, x.copies.length]))})`);
+  });
+}
+
+// ---------------------------------------------------------------------
 // 3. The randomized run, and the proof that its oracle bites
 // ---------------------------------------------------------------------
 // Runs are shared out between worker threads (MERGE_THREADS, default: the CPUs, at most 4), each running a range of seeds.
@@ -3615,6 +3665,7 @@ else (async () => {
   pictures();
   languages();
   pins();
+  timers();
   await randomized(scale);
   await bites(scale);
   console.log(`\n${passes} passed, ${fails} failed`);

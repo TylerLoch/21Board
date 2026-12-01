@@ -273,7 +273,7 @@ and links are stripped. Up to 24 items. A row of swatches or choices counts as o
 | `beforeclose` | — | The window is about to close. Save anything pending *synchronously* (call `save()`). |
 | `lock` | `(locked)` | The board was locked or unlocked. `context.locked` has it from the start. An older 21Board doesn't send it. |
 | `file` | `(file, { reason })` | A picture or a link to a video or slides pasted or dropped on the board, for the window the board opened for it. A link comes as a `text/uri-list` file. `reason` is `'paste'` or `'drop'`. Only the built-in Picture and Player widgets get it. |
-| `timers` | `(timers)` | The Timers and 21Timer on the page shown that are running, paused, or done, each `{ id, endsAt, remaining, warnMs }`. `endsAt` is the end while running, else `null`. `remaining` is the time left while paused, `0` when done, else `null`. `warnMs` is the warning, or `0`. Times are in ms. Fires when the list changes. `context.timers` has it from the start. Only the built-in Traffic Light and Clock get it. |
+| `timers` | `(timers)` | The Timers on the page shown that are running, paused, or done, each `{ id, endsAt, remaining, warnMs }`. `endsAt` is the end while running, else `null`. `remaining` is the time left while paused, `0` when done, else `null`. `warnMs` is the warning, or `0`. Times are in ms. Fires when the list changes. `context.timers` has it from the start. Only the built-in Traffic Light and Clock get it. |
 
 ### Other
 
@@ -445,16 +445,16 @@ It holds one call. Three of the Timer's rows:
 ```js
 Board21.words({
   window: {
-    'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. The m means minutes. All six share one small row.', max: 6, fill: { n: '15' },
+    'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. They show while the timer is set or paused. The m means minutes. In English, also the choices 1m, 2m, and 5m under Warning in the menu.', max: 6, fill: { n: '15' },
       en: '{n}m',
       es: '{n} min',
       ru: '{n} мин',
       uk: '{n} хв' },
-    minus: { note: 'Screen reader name of the −1:00 button.',
-      en: 'Subtract one minute',
-      es: 'Restar un minuto',
-      ru: 'Убавить минуту',
-      uk: 'Відняти хвилину' }
+    plus: { note: 'Screen reader name of the +1:00 button, one of the three big buttons.',
+      en: 'Add one minute',
+      es: 'Sumar un minuto',
+      ru: 'Добавить минуту',
+      uk: 'Додати хвилину' }
   },
   board: {
     'title.done': { note: 'Title bar when the time is up.', en: 'Done!' }
@@ -493,7 +493,7 @@ Language row and stays English.
   English in the markup too:
 
   ```html
-  <button id="minus" aria-label="Subtract one minute" data-t-aria-label="minus">−1:00</button>
+  <button id="plus" aria-label="Add one minute" data-t-aria-label="plus">+1:00</button>
   ```
 
 - For markup you add later, call `Board21.applyWords(element)`.
@@ -573,6 +573,7 @@ Add an entry to `widgets/registry.js`:
   // devOnly: true                     only listed when Developer mode is on
   // single: true                      one window only: the Widget Picker brings it forward (or opens it again)
   //                                   instead of opening a second one, and "Add to this page" adds none
+  // several: true                     opened several times side by side: a new window is at most half the board wide
   // clash: 'later'                    Board Sync: see below
 }
 ```
@@ -590,7 +591,7 @@ changed without a new release never reaches them.
 
 ### The district's own apps (`external`)
 
-21Sketch, 21Timer, and 21DocCam are separate websites, each with its own data on the device. They appear in
+21Sketch and 21DocCam are separate websites, each with its own data on the device. They appear in
 21Board as windows that show the live site, not as copies:
 
 ```js
@@ -611,11 +612,6 @@ What `external: true` changes:
 - **No SDK.** The page belongs to another site, and the board never connects to it. It sends the page nothing,
   not even the theme. Nothing is saved for it on the board. The app keeps its own work on the device (IndexedDB,
   localStorage), as it does when opened on its own.
-- **One message, from 21Timer.** For the Traffic Light, the board reads how much time 21Timer has left. It stores
-  nothing. 21Timer sends it from its 2.0 release:
-  `{ type: '21timer:status', version: 1, state, endsAt, remaining, warnMs }`. The board takes it only from the frame
-  of an open 21Timer window, from 21Timer's own origin, with every number checked. It ignores everything else from
-  the apps.
 - **Not in 21Board's offline copy or release stamp.** `sw.js` leaves it out. Offline, the window shows the app
   only if the app keeps its own offline copy, with its own service worker. 21Board shows "Offline" beside the
   window's name and says so once in a toast. It can't tell whether the app loaded.
@@ -626,8 +622,8 @@ What `external: true` changes:
   *Open in new tab* (not in kiosk mode), and no *Reset…* or *Go back…*. Settings says the app keeps its
   own work, and *Erase everything* and *Export* say they don't reach it.
 - **Same sandbox** as every widget (scripts, its own storage, forms, alerts and printing, pop-ups, downloads),
-  and the same `allow` list plus `permissions`. That is everything the three apps use. The sandbox still keeps
-  the page from navigating the board away.
+  and the same `allow` list plus `permissions`. That is everything 21Sketch and 21DocCam use. The sandbox still
+  keeps the page from navigating the board away.
 - The address comes from the registry only: a `.21board` file names the widget (`21sketch`), never an address.
 - Only for `https` addresses in the registry. A test widget uploaded in Developer mode can't be external.
 

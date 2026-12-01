@@ -98,19 +98,22 @@ module.exports = T => {
     const timerWords = p => p.evaluate(() => {
       const chips = [...document.querySelectorAll('#chips button')];
       return { html: document.documentElement.lang, chips: chips.map(b => b.textContent).join(), names: chips.map(b => b.getAttribute('aria-label')).join(), spill: chips.filter(b => b.scrollWidth > b.clientWidth).map(b => b.textContent),
-        buttons: ['minus', 'go', 'reset', 'plus'].map(id => document.getElementById(id).getAttribute('aria-label')).join(), words: Board21.__words() };
+        shown: chips.filter(b => b.offsetParent).map(b => [+b.dataset.min, b.textContent]),
+        buttons: ['go', 'reset', 'plus'].map(id => document.getElementById(id).getAttribute('aria-label')).join(), words: Board21.__words() };
     });
     const MINS = [1, 2, 3, 5, 10, 15], NUMBERS = MINS.join();
     const timerIn = lang => { const w = wordsOf('timer', lang);
-      return { chips: MINS.map(n => w.t('chip.min', { n })).join(), names: MINS.map(n => w.t('chip.label', { n })).join(), buttons: ['minus', 'b21.start', 'b21.reset', 'plus'].map(k => w.t(k)).join(), pause: w.t('b21.pause'), minus: w.t('minus') }; };
+      return { chips: MINS.map(n => w.t('chip.min', { n })).join(), names: MINS.map(n => w.t('chip.label', { n })).join(), buttons: ['b21.start', 'b21.reset', 'plus'].map(k => w.t(k)).join(), pause: w.t('b21.pause'), plus: w.t('plus'), word: n => w.t('chip.min', { n }) }; };
+    // The chips shown in a small window: all words or all bare numbers, with 1 and 5 among them (others may step aside).
+    const alike = (tw, W) => tw.shown.length >= 2 && [1, 5].every(n => tw.shown.some(([m]) => m === n)) && (tw.shown.every(([n, t]) => t === W.word(n)) || tw.shown.every(([n, t]) => t === String(n)));
     const EN = timerIn('en'), RU = timerIn('ru'), ES = timerIn('es');
     const clean = w => !!w && !w.missing.length && !w.fallback.length;
     let tw = await timerWords(sp);
     ok(tw.html === 'en-US' && tw.chips === EN.chips && tw.names === EN.names && tw.buttons === EN.buttons && clean(tw.words),
       `the Timer on its own, in English: its chips, their names, and its buttons (${JSON.stringify(tw)})`);
-    await sp.setViewportSize({ width: 240, height: 214 }); await sp.waitForTimeout(200);
+    await sp.setViewportSize({ width: 300, height: 240 }); await sp.waitForTimeout(200);
     tw = await timerWords(sp);
-    ok(tw.chips === EN.chips && !tw.spill.length, `at 240 × 214 the English chips keep their words (${tw.chips})`);
+    ok(alike(tw, EN) && !tw.spill.length && tw.names === EN.names, `at 300 × 240 the English chips are all words or all numbers, with their names (${JSON.stringify(tw.shown)})`);
     await sp.setViewportSize({ width: 1400, height: 860 });
     await sp.click('#go'); await sp.waitForTimeout(300); await sp.reload(); await sp.waitForTimeout(500);
     ok(await sp.evaluate(() => (JSON.parse(localStorage.getItem('21board:standalone:timer')) || {}).data.endsAt > 0), 'standalone save persists to localStorage (by widget id)');
@@ -122,7 +125,7 @@ module.exports = T => {
       await p.goto(BASE + url); await p.waitForFunction(() => window.Board21 && Board21.context, null, { timeout: 3000 }); await p.waitForTimeout(150);
       return p;
     };
-    const rp = await own('widgets/timer/index.html#b21-bare&b21-lang=ru', 380, 260);
+    const rp = await own('widgets/timer/index.html#b21-bare&b21-lang=ru', 520, 360);
     tw = await timerWords(rp);
     ok(tw.html === 'ru-RU' && tw.buttons === RU.buttons && tw.chips === RU.chips && tw.names === RU.names && clean(tw.words),
       `with #b21-lang=ru the Timer is in Russian: its buttons, chips, and their names (${JSON.stringify(tw)})`);
@@ -130,27 +133,29 @@ module.exports = T => {
     const ru = await rp.evaluate(() => ({ go: document.getElementById('go').getAttribute('aria-label'), n: Board21.format.number(1234.5),
       times: [[9, 5], [15, 5], [20, 5], [12, 0]].map(([h, m]) => Board21.format.date(new Date(2026, 10, 27, h, m), { hour: 'numeric', minute: '2-digit' }).replace(/[  ]/g, ' ')).join(), words: Board21.__words() }));
     ok(ru.go === RU.pause && ru.times === '9:05 утра,3:05 дня,8:05 вечера,12:00 дня' && ru.n === '1,234.5' && clean(ru.words), `a tap names it ${RU.pause}; times of day in words, and numbers in English form (${JSON.stringify(ru)})`);
-    // The chip fallback, at 240 × 214: the words if they fit, else the bare numbers, all six alike, names kept. Then
-    // words three times as long, so they spill whatever the words file holds; then the real words again at 380 × 260.
-    await rp.setViewportSize({ width: 240, height: 214 }); await rp.waitForTimeout(200);
+    // The chip fallback, at 300 × 240: the words if they fit, else the bare numbers, all alike, names kept. Then
+    // words three times as long, so they spill whatever the words file holds; then the real words again at 520 × 360.
+    // (Reset first: the chips show only while it's set or paused.)
+    await rp.click('#reset'); await rp.waitForTimeout(200);
+    await rp.setViewportSize({ width: 300, height: 240 }); await rp.waitForTimeout(200);
     const small = await timerWords(rp);
     await rp.evaluate(() => { Board21.words({ window: { 'chip.min': { en: '{n} minutes long', es: '{n} minutos largos', ru: '{n} долгих минут', uk: '{n} довгих хвилин' } } }); dispatchEvent(new Event('resize')); });
     await rp.waitForTimeout(100);
     const long = await timerWords(rp);
     await rp.evaluate(row => { Board21.words({ window: { 'chip.min': row } }); }, wordsOf('timer', 'ru').table.window['chip.min']);
-    await rp.setViewportSize({ width: 380, height: 260 }); await rp.waitForTimeout(200);
+    await rp.setViewportSize({ width: 520, height: 360 }); await rp.waitForTimeout(200);
     tw = await timerWords(rp);
-    ok([RU.chips, NUMBERS].includes(small.chips) && !small.spill.length && small.names === RU.names && long.chips === NUMBERS && !long.spill.length && long.names === RU.names && tw.chips === RU.chips,
-      `at 240 × 214 a chip whose words spill shows its bare number, all six alike, with the same names; at 380 × 260 the words come back (${small.chips}; ${long.chips}; ${tw.chips})`);
+    ok(alike(small, RU) && !small.spill.length && small.names === RU.names && alike(long, { word: () => '' }) && !long.spill.length && long.names === RU.names && tw.chips === RU.chips,
+      `at 300 × 240 chips whose words spill show their bare numbers, all alike, with the same names; at 520 × 360 the words come back (${JSON.stringify(small.shown)}; ${JSON.stringify(long.shown)}; ${tw.chips})`);
     // A frame the board names for Spanish: the SDK reads the language from the name, before the board says anything.
-    await rp.evaluate(() => { const fr = document.createElement('iframe'); fr.name = 'b21-board:timer:1;es'; fr.src = 'index.html'; fr.style.cssText = 'position:fixed;left:0;top:0;width:380px;height:260px;border:0'; document.body.append(fr); });
+    await rp.evaluate(() => { const fr = document.createElement('iframe'); fr.name = 'b21-board:timer:1;es'; fr.src = 'index.html'; fr.style.cssText = 'position:fixed;left:0;top:0;width:520px;height:360px;border:0'; document.body.append(fr); });
     await rp.waitForFunction(() => { try { const w = document.querySelector('iframe').contentWindow; return !!w.Board21 && w.document.readyState !== 'loading'; } catch (e) { return false; } }, null, { timeout: 3000 });
     const es = await rp.evaluate(() => { const fr = document.querySelector('iframe'), w = fr.contentWindow, d = w.document;
-      const r = { language: w.Board21.language, context: w.Board21.context, minus: d.getElementById('minus').getAttribute('aria-label'), chips: [...d.querySelectorAll('#chips button')].map(b => b.textContent).join() }; fr.remove(); return r; });
-    ok(es.language === 'es' && es.context === null && es.minus === ES.minus && es.chips === ES.chips, `a frame named b21-board:timer:1;es is in Spanish before the board says anything (${JSON.stringify(es)})`);
+      const r = { language: w.Board21.language, context: w.Board21.context, plus: d.getElementById('plus').getAttribute('aria-label'), chips: [...d.querySelectorAll('#chips button')].map(b => b.textContent).join() }; fr.remove(); return r; });
+    ok(es.language === 'es' && es.context === null && es.plus === ES.plus && es.chips === ES.chips, `a frame named b21-board:timer:1;es is in Spanish before the board says anything (${JSON.stringify(es)})`);
     await rp.close();
     // Opened straight at a small size, the chips fit at once, as after a resize: the first fit waits for the window's font.
-    for (const [w, h] of [[240, 400], [260, 214]]) {
+    for (const [w, h] of [[300, 400], [300, 240]]) {
       const p = await own('widgets/timer/index.html#b21-bare&b21-lang=ru', w, h);
       const atLoad = await timerWords(p);
       await p.evaluate(() => dispatchEvent(new Event('resize'))); await p.waitForTimeout(100);
@@ -189,8 +194,8 @@ module.exports = T => {
     };
     const qp = await own('widgets/timer/index.html#b21-bare&b21-lang=qps', 380, 260);
     await audit(qp, 'the Timer at 380 × 260');
-    await qp.setViewportSize({ width: 240, height: 214 }); await qp.waitForTimeout(200);
-    await audit(qp, 'the Timer at 240 × 214');
+    await qp.setViewportSize({ width: 300, height: 240 }); await qp.waitForTimeout(200);
+    await audit(qp, 'the Timer at 300 × 240');
     await qp.close();
     const ql = await own('widgets/traffic-light/index.html#b21-bare&b21-lang=qps', 170, 380);
     await audit(ql, 'the Traffic Light at 170 × 380');
@@ -1344,7 +1349,7 @@ module.exports = T => {
     // (The registry's other sites are in the list too: the district apps.)
     const policy = await rp.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]').content.split(' '));
     ok(await eventually(async () => AWAY.length > seen) && policy[0] === 'frame-src' && policy[1] === "'self'" && policy.includes(new URL(away).origin) &&
-      ['https://sketchapp.ccsd21.org', 'https://timerapp.ccsd21.org', 'https://doccamapp.ccsd21.org'].every(o => policy.includes(o)),
+      ['https://sketchapp.ccsd21.org', 'https://doccamapp.ccsd21.org'].every(o => policy.includes(o)),
       'a registered widget from another site still opens: the board allows its own site and the sites in its registry');
     await rc.close();
 
