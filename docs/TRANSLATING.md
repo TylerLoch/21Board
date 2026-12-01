@@ -1,7 +1,8 @@
 # Translating 21Board
 
 For translators and reviewers. Each widget's words are in its `words.js`, with all four languages side by side. The
-common words, such as Start and Reset, are in `sdk/board21.js`.
+common words, such as Start and Reset, are in `sdk/board21.js`. The words around a widget running as its own app are
+in `sdk/app-words.js`.
 
 Use the words in [GLOSSARY.md](GLOSSARY.md). They're the ones CCSD21 uses.
 

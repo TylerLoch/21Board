@@ -11,19 +11,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-9';
+const VERSION = '2026.12.01-11';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'd740d512';
+const BUILD = 'd0dd12bd';
 const FILES = {
-  './': 'b4dc5514734590ce',
-  'index.html': 'b4dc5514734590ce',
-  'board.js': '357f4dbb2c0d7d07',
+  './': 'b5c9ae5f9c4c85fd',
+  'index.html': 'b5c9ae5f9c4c85fd',
+  'board.js': '926cac3f951ebdc4',
   'sdk/board21.js': '537e787cc0afe726',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'd4ac43dc19aa406e',
+  'widgets/registry.js': '9efa76bbea1120c7',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -33,6 +33,8 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
+  'sdk/app.js': '1e8766a11b4f8218',
+  'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': '5ddf1392f0c6b5cc',
   'widgets/timer/words.js': '898c35eca6953149',
   'widgets/timer-old/index.html': 'a65d358174d78d83',
@@ -94,7 +96,35 @@ const FILES = {
   'widgets/weather/index.html': '85d35170a92d3780',
   'widgets/weather/calendar.js': '6b801ee9abb6d70d',
   'widgets/weather/words.js': '6442ee3b1c8c4cde',
-  'widgets/sdk-playground/index.html': 'b31c6ee1e3889855'
+  'widgets/sdk-playground/index.html': 'b31c6ee1e3889855',
+  'widgets/timer/app/': 'e1874cd3098aa1bf',
+  'widgets/timer/app/index.html': 'e1874cd3098aa1bf',
+  'widgets/timer/app/manifest.webmanifest': '59762237de8e023b',
+  'widgets/timer/app/icon-192.png': 'd7805475aea2ace5',
+  'widgets/timer/app/icon-512.png': 'ca2204cfc7f6765e',
+  'widgets/timer/app/icon-maskable-512.png': '8bffee9088f0271f',
+  'widgets/timer/app/apple-touch-icon.png': '9c85eb45c5eddfe1',
+  'widgets/name-picker/app/': '93858846be908a31',
+  'widgets/name-picker/app/index.html': '93858846be908a31',
+  'widgets/name-picker/app/manifest.webmanifest': 'ba9395b4be2bb0ec',
+  'widgets/name-picker/app/icon-192.png': '8928cd5692a22d83',
+  'widgets/name-picker/app/icon-512.png': 'dd07e88096474a8e',
+  'widgets/name-picker/app/icon-maskable-512.png': '20d4098f431b53f8',
+  'widgets/name-picker/app/apple-touch-icon.png': 'c20d3e22cf05179a',
+  'widgets/calculator/app/': '7725b54081072639',
+  'widgets/calculator/app/index.html': '7725b54081072639',
+  'widgets/calculator/app/manifest.webmanifest': 'eb0f7822d1ba6d9a',
+  'widgets/calculator/app/icon-192.png': '155ac0ed6abce6fe',
+  'widgets/calculator/app/icon-512.png': 'e4516245ec8da673',
+  'widgets/calculator/app/icon-maskable-512.png': '12cdec3e13a8d9b3',
+  'widgets/calculator/app/apple-touch-icon.png': '126ee0f49a690693',
+  'widgets/weather/app/': '5845255796882fa8',
+  'widgets/weather/app/index.html': '5845255796882fa8',
+  'widgets/weather/app/manifest.webmanifest': '8be0cb889bf14918',
+  'widgets/weather/app/icon-192.png': '90d4522c6d2e668f',
+  'widgets/weather/app/icon-512.png': '5a591bb4e34188f5',
+  'widgets/weather/app/icon-maskable-512.png': 'ca14f943078d3661',
+  'widgets/weather/app/apple-touch-icon.png': 'ecbc571f24744379'
 };
 const CACHE_PREFIX = '21board-';
 const CACHE = CACHE_PREFIX + VERSION + '-' + BUILD;
@@ -120,14 +150,21 @@ const SHELL_FILES = [
   'LICENSE-DOCS',
   // The board's font, Inter (board.js, "The board's font"), and its license
   'fonts/Inter-21Board.woff2',
-  'fonts/Inter-OFL.txt'
+  'fonts/Inter-OFL.txt',
+  // 21Board apps: the host that runs a widget in a window of its own, and its words
+  'sdk/app.js',
+  'sdk/app-words.js'
 ];
 
 // (Not the district's own apps, `external`: they come from their own sites, which keep their own offline copies.
 // Another site's page can't be part of this copy, and a window couldn't be given it from here anyway.)
 const WIDGET_FILES = (self.BOARD21_WIDGETS || []).filter(widget => !widget.external)
   .flatMap(widget => (Array.isArray(widget.files) && widget.files.length ? widget.files : [widget.entry]));
-const PRECACHE = Array.from(new Set(SHELL_FILES.concat(WIDGET_FILES)));
+// 21Board apps (README, "21Board apps"): each one's folder, written by tools/apps.js, at its own address and as its six
+// files (tools/apps.js FILES). Offline, an app's address opens its app, not the board.
+const APP_FILES = (self.BOARD21_WIDGETS || []).filter(widget => widget.app && !widget.external)
+  .flatMap(widget => ['', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'].map(f => `widgets/${widget.id}/app/${f}`));
+const PRECACHE = Array.from(new Set(SHELL_FILES.concat(WIDGET_FILES, APP_FILES)));
 
 const fingerprint = async buf => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf)), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 
@@ -229,6 +266,14 @@ self.addEventListener('fetch', event => {
       return await fetch(req);
     } catch (err) {
       if (req.mode !== 'navigate') return new Response('', { status: 504, statusText: 'Offline' });
+      // Offline, an address near an app (its folder without the slash, or anything deeper) goes to the app's own
+      // address, so the page's relative addresses work. Only when the copy has it.
+      const near = req.destination === 'document' && /^(.*\/widgets\/([a-z0-9-]+)\/app)(\/.+)?$/.exec(url.pathname);
+      const scope = new URL(self.registration.scope);
+      if (near && (near[3] || url.pathname === near[1]) && near[1].startsWith(scope.pathname)) {
+        const to = url.origin + near[1] + '/';
+        if (await cache.match(to)) return Response.redirect(to + url.search, 302);
+      }
       // Offline: a page address inside the board's scope gets the board itself; a widget window says why it is empty.
       const board = req.destination === 'document' && await cache.match('index.html');
       if (board) return board;

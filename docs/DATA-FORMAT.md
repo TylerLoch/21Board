@@ -9,6 +9,7 @@ the teacher's Google Drive folder. 21Board has no servers.
 - [Instances: numbering, closing, reopening](#instances-numbering-closing-reopening)
 - [Keeping several open copies in sync](#keeping-several-open-copies-in-sync)
 - [The .21board file](#the-21board-file)
+- [21Board apps](#21board-apps)
 
 ---
 
@@ -1156,3 +1157,36 @@ The theme, accent color, and default widget language stay as they are.
 `shape`, so the board looks exactly as it did, zoomed to fit this screen. A file from before board sizes existed is
 fitted into the 16:9 board. *Add to this page* fits the file's whole board into this one with one uniform factor,
 keeping shapes and spacing.
+
+---
+
+## 21Board apps
+
+A widget running as an app of its own (README, "21Board apps") keeps its work in a database of its own.
+
+| | |
+| --- | --- |
+| Database | `21Board-apps` (version 1) |
+| Object store | `records`, each value under its key |
+
+| Key | `value` |
+| --- | --- |
+| `data:<id>:<n>` | The window's content, in the widget's own shape, as on the board |
+| `conf:<id>:<n>` | The window's config, the same |
+| `app:<id>:<n>` | `{ lang, look, accent }`. `look` is `"auto"`, `"light"`, or `"dark"`. `accent` is one of the board's six. |
+
+- **Numbers.** `<n>` is the window's number, 1 and up. Each open window holds the Web Lock `21Board app <id> <n>`. A
+  new window takes the lowest number no window holds, with that number's work, as reopening a closed window on the
+  board does. A tab keeps its number in sessionStorage (`21app:<id>`), so a reload keeps it. The widget's `instance`
+  is 2000 + `<n>`.
+- **Reset…** deletes the window's `data:` and `conf:` records and keeps `app:`. Undo writes them back. The board's
+  *Erase everything* leaves this database alone.
+- **Reading with care.** A missing or unreadable record is none. A `lang` the widget doesn't have, any other `look`,
+  or an unknown `accent` reads as the device's language, `"auto"`, and `"blue"`.
+- **Storage.** Blocked, or not open in 5 seconds, the work stays in memory until the window closes. Once open, a write
+  that fails is tried again every 5 seconds with the latest value. If the database closes under an open window, the
+  app opens it again and writes the window's work back.
+- **Never saved.** The widget's status, the window's size and place, the tab or strip and `?menu=`, which page of
+  Settings is open, the list, the mini window, and the update offer.
+- **Never anywhere else.** The board's database, Board Sync, Board history, exports, and backups never hold it.
+  Clearing the site's data in Chrome clears both.

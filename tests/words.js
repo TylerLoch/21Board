@@ -136,8 +136,9 @@ try {
     [FIX_PAGE]: FIX_HTML
   };
 } catch (e) { loadError = loadError || e.message; }
-// (the real starter, widgets/_template/index.html, left out: tools/words.js checks it with the widgets)
-const fixture = (changes = {}) => Object.assign({ 'widgets/_template/index.html': null }, FIXTURE, changes);
+// (the real starter, widgets/_template/index.html, and the apps' words, sdk/app-words.js, left out: tools/words.js checks
+// them with the widgets)
+const fixture = (changes = {}) => Object.assign({ 'widgets/_template/index.html': null, 'sdk/app-words.js': null }, FIXTURE, changes);
 const fixTable = () => W.parse(FIX, FIXTURE[FIX]);
 
 // ---- 1. The real tables pass.
@@ -145,7 +146,7 @@ test('the real tables: every widget with a words.js, and the common words, with 
   need();
   const box = { self: {} };
   vm.runInNewContext(read('widgets/registry.js'), box);
-  const want = box.self.BOARD21_WIDGETS.filter(w => !w.external && fs.existsSync(path.join(ROOT, path.dirname(w.entry), 'words.js'))).map(w => w.id).concat('common', '_template');
+  const want = box.self.BOARD21_WIDGETS.filter(w => !w.external && fs.existsSync(path.join(ROOT, path.dirname(w.entry), 'words.js'))).map(w => w.id).concat('common', '_template', 'app');
   const r = W.check();
   eq(r.tables.map(t => t.id).sort(), want.sort(), 'tables');
   eq(r.problems, [], 'problems');
@@ -229,6 +230,16 @@ test('never words: only at a word’s start, in their own language', () => {
   const r = W.check({ files: fixture({ [FIX]: t }) });
   const hit = r.problems.filter(p => /Never use it/.test(p));
   yes(!hit.length, hit.join('\n'));
+});
+// The apps' words (sdk/app-words.js) are a table too: a board row there takes English only, as a widget's does.
+test('the apps’ words: a board row with Spanish is turned away, with its file and line', () => {
+  need();
+  const file = 'sdk/app-words.js', text = read(file), at = text.indexOf("en: 'Window menu'");
+  yes(at > 0, `${file} has its menu row`);
+  const broken = text.slice(0, at) + "es: 'Menú de la ventana', " + text.slice(at);
+  const r = W.check({ files: { [file]: broken } });
+  const want = `${file} line ${lineOf(broken, "es: 'Menú de la ventana'")}: menu is a menu or title bar row. It takes English only for now.`;
+  yes(r.problems.includes(want), `want “${want}” in:\n${r.problems.join('\n') || '(no problems)'}`);
 });
 // The languages a widget lists (its registry entry, or the starter's manifest) and its table go together.
 const REG = FIXTURE['widgets/registry.js'] || '';
