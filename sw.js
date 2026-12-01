@@ -14,11 +14,11 @@
 const VERSION = '2026.12.01-4';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '5f58c48d';
+const BUILD = '5e53d139';
 const FILES = {
-  './': 'c186919da16097ca',
-  'index.html': 'c186919da16097ca',
-  'board.js': 'daffe725db4d0992',
+  './': '29b497295b68e709',
+  'index.html': '29b497295b68e709',
+  'board.js': 'df551173e8ff9fb2',
   'sdk/board21.js': 'f56febfc0eb95a44',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
@@ -79,7 +79,7 @@ const FILES = {
   'widgets/dice/words.js': '6943019d7028e8fa',
   'widgets/traffic-light/index.html': 'aef3d9ed351ee704',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
-  'widgets/youtube-player/index.html': 'c5550b4ae8024c12',
+  'widgets/youtube-player/index.html': 'f81c0e594da19b3a',
   'widgets/youtube-player/video-links.js': '393d75a845b6649d',
   'widgets/youtube-player/words.js': '1bb9ad250d65ed90',
   'widgets/image/index.html': '09c3cab749591419',

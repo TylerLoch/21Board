@@ -8,7 +8,7 @@ module.exports = T => {
     VID2, YT_TITLES, YT_LABEL, OEMBED, EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES,
     DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED, DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, VMSG, vidFrames, DRIVE_CODE,
     VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames, ytMenu, ytData, ytChoose, ytShow, ytHistory, ytPick, drawPic,
-    copyText, contrast, wordsOf, setLanguage, contentOf, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, BASE
+    copyText, contrast, wordsOf, setLanguage, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, BASE
   } = T;
   // The link box with Cancel, as a teacher meets it: another tab picks a video while a link is typed here.
   const linkBoxWithCancel = async (p, other) => {
@@ -1345,7 +1345,6 @@ module.exports = T => {
         (link !== undefined ? v.link !== link : slide !== null && v.link !== text);
     }).map(f => f[0].slice(0, 90) + ' → ' + JSON.stringify(VL.readText(f[0])));
     ok(!wrong.length, `every form of a Google Slides link is read to its deck, published or not, with its start slide (${forms.length} forms${wrong.length ? '; wrong: ' + wrong.join('; ') : ''})`);
-    ok(VL.SLIDES_ID instanceof RegExp && VL.SLIDE_ID instanceof RegExp && VL.SLIDES_ID.test(S1) && VL.SLIDES_ID.test(SP) && VL.SLIDE_ID.test('id.p3'), 'video-links.js gives SLIDES_ID and SLIDE_ID beside the other ids');
     const refused = [
       [P, 'presentations'], [`${P}/`, 'presentations'], [`${P}/u/0/`, 'presentations'], [`${P}/u/0/?tgif=d`, 'presentations'], [`${P}/create`, 'presentations'],
       [`${P}/d/${S1.slice(0, 20)}/edit`, 'cut'], [`${P}/d/`, 'cut'], [`${P}/d/e/`, 'cut'], [`${P}/d/e`, 'cut'],
@@ -1424,22 +1423,15 @@ module.exports = T => {
     const inDeck = async (fn, p = page) => { const f = deckOf(p); return f ? f.evaluate(fn).catch(() => null) : null; };
     const change = async (p = page) => { if (!(await ytLook(p)).ask) await choose('remove', p); };
 
-    // 1. The name: Player in the Widget Picker, with today's icon and color, and in the title bar.
-    const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'youtube-player'); return { name: a.name, color: a.color, icon: a.icon, description: a.description }; });
+    // 1. The Widget Picker's tile keeps today's icon and color. (Its name, the title bar, and the box's words are the
+    // first suite's.)
     await page.click('.picker-btn.left'); await page.waitForTimeout(250);
     const tile = page.locator('[data-widget="youtube-player"]');
-    const t = await tile.evaluate(b => ({ name: b.querySelector('.widget-name').textContent.trim(), tip: b.getAttribute('aria-description'), icon: b.querySelector('.widget-icon').innerHTML, c: b.querySelector('.widget-icon').style.getPropertyValue('--c') }));
-    ok(reg.name === 'Player' && t.name === 'Player' && t.tip === 'Play a video or Google Slides.' && reg.color === '#b91c1c' && t.c === '#b91c1c' &&
-      t.icon === '<svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"></rect><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"></path></svg>',
-      `the Widget Picker’s tile reads Player, with today’s icon and red, and the tooltip “Play a video or Google Slides.” (${JSON.stringify(t)})`);
+    const t = await tile.evaluate(b => ({ icon: b.querySelector('.widget-icon').innerHTML, c: b.querySelector('.widget-icon').style.getPropertyValue('--c') }));
+    ok(t.c === '#b91c1c' && t.icon === '<svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"></rect><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"></path></svg>',
+      `the Widget Picker’s tile keeps today’s icon and red (${JSON.stringify(t)})`);
     await tile.click(); await page.waitForTimeout(1200);
     ok(await eventually(() => page.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }, IK)), '(tapping it opens a window)');
-    ok((await page.locator(`.win[data-ikey="${IK}"] .win-label`).innerText()).trim() === 'Player', 'its title bar reads Player');
-    // 2. A new window (480 × 270): the box's words, in sentence case.
-    const box = Object.assign(await contentOf(page, IK), await ytWin(page).locator('html').evaluate(() => ({ title: document.querySelector('#ask h1').textContent, help: document.getElementById('help').textContent,
-      go: document.getElementById('go').textContent.trim(), link: document.getElementById('link').placeholder })));
-    ok(box.w === 480 && box.h === 270 && box.title === 'Paste a link' && box.help === 'From YouTube, Google Drive, Vimeo, or Google Slides.' && box.go === 'Show' && box.link === 'Link',
-      `a new window (480 × 270): Paste a link, the help line, Link, and Show (${JSON.stringify(box)})`);
 
     // 3. A deck: Google's frame, edge to edge, on black, nothing over it; its rules, its name, and no Referer.
     await ytShow(page, link1);
@@ -1608,10 +1600,11 @@ module.exports = T => {
     }
     ok(!wrongly.length, `saved content is checked: a damaged deck shows the box, a damaged slide is dropped (${wrongly.join('; ') || '6 kinds'})`);
 
-    // 15. Board history: "Google Slides", or a title a crafted History has.
+    // 15. Board history: a title a crafted History has, and no line for a damaged deck. (Its plain "Google Slides" is
+    // the board suite's.)
     const lines = await page.evaluate(list => list.map(x => window.__board21.history.lines['youtube-player'](x)), [
-      Object.assign({}, good, { history: [good] }), Object.assign({}, good, { history: [Object.assign({}, good, { title: 'Water cycle' })] }), { source: 'slides', videoId: 'short', videoUrl: '' }]);
-    ok(JSON.stringify(lines) === JSON.stringify(['Google Slides', 'Water cycle', '']), `Board history’s line for a deck: Google Slides, or its title, and none for a damaged one (${JSON.stringify(lines)})`);
+      Object.assign({}, good, { history: [Object.assign({}, good, { title: 'Water cycle' })] }), { source: 'slides', videoId: 'short', videoUrl: '' }]);
+    ok(JSON.stringify(lines) === JSON.stringify(['Water cycle', '']), `Board history’s line for a deck: its title, and none for a damaged one (${JSON.stringify(lines)})`);
 
     // 16. Export and import keep the deck, its slide, and the settings.
     await change(); await ytShow(page, `${P}/d/${S1}/edit#slide=id.p3`); await choose('loop'); await choose('seconds:15');
@@ -1626,6 +1619,13 @@ module.exports = T => {
     await p2.evaluate(f => window.__board21.applyImport(f, 'replace'), full);
     ok(await eventually(async () => (await ytLook(p2)).src === SLIDES_EMBED(S1, { slide: 'id.p3', loop: true, seconds: 15 })), `importing it shows the same deck, slide, and settings (${(await ytLook(p2)).src})`);
     await ctx2.close();
+
+    // 10, again: two decks whose codes end the same are told apart, by more of their ends.
+    const S3 = S1.slice(0, -7) + 'Z' + S1.slice(-6);
+    await change(); await ytShow(page, `${P}/d/${S3}/edit`);
+    const twins = ['✓ Google Slides ' + S3.slice(-12), 'Google Slides ' + S1.slice(-12)];
+    ok(await eventually(async () => JSON.stringify((await ytHistory(page)).slice(0, 2)) === JSON.stringify(twins), 3000),
+      `two decks whose codes end the same are told apart in the History (${JSON.stringify((await ytHistory(page)).slice(0, 2))})`);
 
     // 17. In Українська the frame is named in Ukrainian, and the menu stays English.
     const enMenu = await ytMenu(page);

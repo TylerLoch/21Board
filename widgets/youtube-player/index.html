@@ -330,11 +330,12 @@
   // dQw4w9WgXcQ", "Vimeo video 76979871", "Google Drive video" and the end of its id; a deck's: "Google Slides" and the
   // end of its id), shortened to two lines of the board's menu, with its start time after it ("(from 1:30)": the same
   // video from another time is listed apart).
-  // both: keep the title's end as well (its label would be the same as another's: ends).
+  // both: keep the title's end as well, and twice as much of a Drive or deck id (its label would be the same as
+  // another's: ends).
   // (from: the row's words around the title, " (from 1:30)", whose length the title gives way to.)
   function labelOf(e, both) {
     const time = e.start ? clock(e.start) : '', from = time ? Board21.ui('menu.from', { title: '', time }) : '';
-    const id = e.source === 'drive' || isDeck(e) ? e.videoId.slice(-6) : e.videoId;   // (a Drive or deck id's end: enough to tell two apart)
+    const id = e.source === 'drive' || isDeck(e) ? e.videoId.slice(both ? -12 : -6) : e.videoId;   // (a Drive or deck id's end: enough to tell two apart, longer if two ends match)
     const name = e.title || titles.get(titleKey(e)) || (isDeck(e) ? Board21.ui('menu.untitledSlides', { id }) : Board21.ui('menu.untitled', { site: SOURCES[e.source].name, id }));
     const short = (both ? ends : shorten)(name, LABEL_MAX - from.length, LABEL_UNITS - from.length);
     return time ? Board21.ui('menu.from', { title: short, time }) : short;

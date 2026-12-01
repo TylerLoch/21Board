@@ -518,9 +518,9 @@ add(C, 'MB (megabytes)', 'MB', 'МБ', 'МБ', [],
 add(C, 'can’t; couldn’t (a message)', 'No se puede; No se pudo', 'Не удаётся; Не удалось', 'Не вдається; Не вдалося', [],
     'How an error message opens, as Chrome and the OS say it: "No se puede mostrar ese archivo", "Не удаётся показать этот файл", "Не вдається показати цей файл"; "No se pudo abrir esa imagen", "Не удалось открыть эту картинку", "Не вдалося відкрити цю картинку". ru "Не получается" and "Не получилось" are spoken. Weather uses it too.')
 add(C, 'video', 'video', 'видео', 'відео', ['NL-2023-10-ES p4', 'NL-2023-10-RU p4', 'NL-2023-10-UK p4'],
-    'Mexico and the US write "video" with no accent. Spain writes "vídeo". The district writes "video" far more often. ru and uk never decline it: "это видео", "одне відео". "Show a video": "Mostrar un video", "Показать видео", "Показати відео".')
+    'Mexico and the US write "video" with no accent. Spain writes "vídeo". The district writes "video" far more often. ru and uk never decline it: "это видео", "одне відео". "The video comes back when you’re online": "El video regresa cuando haya internet", "Видео вернётся, когда появится интернет", "Відео повернеться, коли з’явиться інтернет".')
 add(C, 'link', 'enlace', 'ссылка', 'посилання', ['NL-2023-10-ES p6', 'NL-2023-10-RU p6', 'NL-2023-10-UK p6'],
-    'District: "haga clic en los enlaces", "нажмите на ссылку", "натисніть на посилання". Write "enlace", not "liga", which Mexicans say aloud, or Google\'s "vínculo". "Video link": "Enlace de video", "Ссылка на видео", "Посилання на відео". To the teacher: "Pega un enlace de video", "Вставьте ссылку", "Вставте посилання". The Player\'s heading, "Paste a link": "Pegar un enlace", "Вставить ссылку", "Вставити посилання". A link from a site: "ссылка с YouTube", "посилання з YouTube". uk "посилання" is neuter and never declines: "Потрібне посилання". Brands never decline.')
+    'District: "haga clic en los enlaces", "нажмите на ссылку", "натисніть на посилання". Write "enlace", not "liga", which Mexicans say aloud, or Google\'s "vínculo". To the teacher: "Pega un enlace de video", "Вставьте ссылку", "Вставте посилання". The Player\'s heading, "Paste a link": "Pegar un enlace", "Вставить ссылку", "Вставити посилання". A link from a site: "ссылка с YouTube", "посилання з YouTube". uk "посилання" is neuter and never declines: "Потрібне посилання". Brands never decline.')
 add(C, 'offline; no Internet', 'No hay internet', 'Нет интернета', 'Немає інтернету', ['HB-ES p7', 'HB-RU p4'],
     'Said with no "you", so it fits one student, the class, or the teacher. "…when you’re online": "cuando haya internet", "когда появится интернет", "коли з’явиться інтернет". Lowercase "internet" in all three, as HB-ES p7 "del internet" and HB-RU p4. Weather uses it too.')
 add(C, 'folder', 'carpeta', 'папка', 'папка', ['HB-RU p34'],
@@ -528,7 +528,7 @@ add(C, 'folder', 'carpeta', 'папка', 'папка', ['HB-RU p34'],
 add(C, 'document; spreadsheet; presentation', 'documento; hoja de cálculo; presentación', 'документ; таблица; презентация', 'документ; таблиця; презентація', ['HB-ES p10', 'NL-2023-10-RU p7', 'NL-2023-10-UK p7'],
     'Google\'s own names for Docs, Sheets, and Slides in each language: Documentos, Hojas de cálculo, Presentaciones; Документы, Таблицы, Презентации; Документи, Таблиці, Презентації.')
 add(C, 'slides', 'diapositivas', 'слайды', 'слайди', [],
-    'A Google Slides presentation in a short label, such as "The slides come back…" and "Change slides". Google\'s own name, Google Slides, stays as it is.')
+    'A Google Slides presentation in a short label, such as "The slides come back…" and "Change slides". The Player keeps Google\'s English names, Google Slides and Google Drive, in every language. The presentation row has the names in Google\'s own menus.')
 add(C, 'list of videos; playlist', 'lista de videos', 'список видео', 'список відео', [],
     'A YouTube playlist or channel, a Vimeo showcase. Plain words, not "lista de reproducción" or "плейлист".')
 add(C, 'video player', 'reproductor de video', 'видеоплеер', 'відеоплеєр', [],

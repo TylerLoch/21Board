@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-4';
-  const BOARD_BUILD = '5f58c48d';
+  const BOARD_BUILD = '5e53d139';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -5902,7 +5902,7 @@
       ${ABOUT_LICENSES.map(([key, label, name, file]) => settingsGroup(key, label, esc(name), `<div class="license-text" data-file="${file}"><p class="hint">Loading…</p></div>`)).join('')}
       <h4>Credits</h4>
       <ul class="about-credits">${ABOUT_FONTS.map(([font, maker, license]) => `<li><b>${font}</b> ${maker} <span>${license}</span></li>`).join('')}
-        <li>YouTube and Google Drive are trademarks of Google LLC. Vimeo is a trademark of Vimeo.com, Inc.</li></ul>
+        <li>YouTube, Google Drive, and Google Slides are trademarks of Google LLC. Vimeo is a trademark of Vimeo.com, Inc.</li></ul>
       <img class="about-goat" src="icons/goat.png" alt="Goat">`;
     return settingsGroup('about', 'About', '', content, { sub: `Version ${esc(BOARD_VERSION)}`, inset: true });
   }

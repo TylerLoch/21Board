@@ -558,7 +558,7 @@ const DRIVE_OPEN = (id, key) => `https://drive.google.com/file/d/${id}/view${key
 const VIMEO_OPEN = (id, hash, start) => `https://vimeo.com/${id}${hash ? '/' + hash : ''}${start ? '#t=' + start + 's' : ''}`;
 // A Drive file's label in the History (Drive gives no title without signing in): "Google Drive video" and its id's end.
 const DRIVE_LABEL = id => `Google Drive video ${id.slice(-6)}`;
-// Google Slides for the Player suites: made-up deck ids of 44 characters (S1, S2, and E, whose own id starts with "e"),
+// Google Slides for the Player suites: made-up deck ids of 44 characters (S1, S2, and SE, whose own id starts with "e"),
 // and a published one (SP: "2PACX-1v" and 78 more).
 const S1 = '1qR7xYc2kLmN0pR5sT8vWzA3bD6eF9gJ4K-_uOiEaBcd', S2 = '1Zp4QwErTyUiOp_aSdFgHjKlZxCvBnM-12345q7Lm9Xs', SE = 'eW3rT5yU7iO9pA1sD3fG5hJ7kL9zX1cV3bN5mQ7wE9rT';
 const SP = '2PACX-1vRk3xVq9mT1bW5nY8cH2jL6pD0fG4sZ7aE3uK9oI1wQ5rT8yU2vB6nM0xC4zL7hJ1gF5dS9aP3qW6eR';

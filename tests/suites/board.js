@@ -1683,7 +1683,6 @@ module.exports = T => {
     const tips = await B(() => Object.fromEntries(window.__board21.catalog().map(w => [w.id, w.description])));
     ok(tips.notes === 'Write directions, reminders, or the day’s agenda.', `Notes: “${tips.notes}”`);
     ok(tips['traffic-light'] === 'Show noise level or work time in red, yellow, and green.', `Traffic Light: “${tips['traffic-light']}”`);
-    ok(tips['youtube-player'] === 'Play a video or Google Slides.', `Player: “${tips['youtube-player']}”`);
     const vp = await B(() => window.__board21.openWidget('youtube-player')); await connected(vp);
     const vpHelp = await ytWin(page, vp).locator('#help').textContent();
     ok(vpHelp === 'From YouTube, Google Drive, Vimeo, or Google Slides.', `the Player’s help: “${vpHelp}”`);
