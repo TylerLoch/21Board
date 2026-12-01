@@ -2600,9 +2600,9 @@ module.exports = T => {
       await page.waitForTimeout(250);
     };
     // What the window shows, measured here: each part's box in its CSS px (the time by its ink, the chips and buttons by
-    // their boxes), the size of every text, any other words on the face, the pause sign (null while it's hidden) and the
-    // time's row, the time's letter-spacing ls, the zoom k (screen px for each CSS px), and the window's place on the
-    // board's screen.
+    // their boxes), the size of every text, any other words on the face, the pause sign (null while it's hidden: its box,
+    // its color and alpha, and whether it lies behind the digits) and the accent, the time's row, the time's
+    // letter-spacing ls, the zoom k (screen px for each CSS px), and the window's place on the board's screen.
     const look = (k = ik) => page.evaluate(k => {
       const f = document.querySelector(`.win[data-ikey="${k}"] iframe`), fr = f.getBoundingClientRect(), d = f.contentDocument, w = f.contentWindow;
       const vis = e => { if (!e) return false; for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const cs = w.getComputedStyle(x); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
@@ -2626,10 +2626,25 @@ module.exports = T => {
         sizes.push([e.id || e.tagName.toLowerCase(), parseFloat(w.getComputedStyle(e).fontSize)]);
         if (!e.closest('#display, #chips, #btns')) words.push(`${e.id || e.tagName.toLowerCase()}: ${own.trim()}`);
       });
-      const sg = d.getElementById('sign');
+      const sg = d.getElementById('sign'), shape = sg && sg.querySelector('rect, path');
       let op = 1; for (let x = sg; x && x.nodeType === 1; x = x.parentElement) op *= +w.getComputedStyle(x).opacity;
-      const sign = vis(sg) && op > 0 ? Object.assign(box(sg.getBoundingClientRect()), { op, hidden: sg.getAttribute('aria-hidden') }) : null;
-      return { W: w.innerWidth, H: w.innerHeight, k: fr.width / f.clientWidth, fr: { x: fr.left, y: fr.top }, parts, sizes, words, sign, row: box(time.getBoundingClientRect()), timeSize: parseFloat(w.getComputedStyle(time).fontSize), ls: parseFloat(w.getComputedStyle(time).letterSpacing) || 0, bar: box(d.getElementById('barWrap').getBoundingClientRect()),
+      let sign = null;
+      if (vis(sg) && op > 0) {
+        sign = Object.assign(box(sg.getBoundingClientRect()), { hidden: sg.getAttribute('aria-hidden') });
+        sign.color = shape ? w.getComputedStyle(shape).fill : '';
+        sign.alpha = op * (shape ? +w.getComputedStyle(shape).fillOpacity : 1);
+        // (Behind the digits: what the window paints at the sign's middle, the topmost first, with the sign hit-tested.)
+        sg.style.pointerEvents = 'auto';
+        const at = d.elementsFromPoint(sign.x + sign.w / 2, sign.y + sign.h / 2);
+        sg.style.pointerEvents = '';
+        const iT = at.indexOf(time), iS = at.findIndex(e => sg.contains(e));
+        sign.behind = iT >= 0 && iS > iT;
+      }
+      const probe = d.createElement('i'); probe.style.color = 'var(--b21-accent)'; d.body.appendChild(probe);
+      const accent = w.getComputedStyle(probe).color; probe.remove();
+      const go = d.getElementById('go');
+      return { W: w.innerWidth, H: w.innerHeight, k: fr.width / f.clientWidth, fr: { x: fr.left, y: fr.top }, parts, sizes, words, sign, accent, row: box(time.getBoundingClientRect()), timeSize: parseFloat(w.getComputedStyle(time).fontSize), ls: parseFloat(w.getComputedStyle(time).letterSpacing) || 0, bar: box(d.getElementById('barWrap').getBoundingClientRect()),
+        goWord: go.textContent.trim(), goIcon: (go.querySelector('svg') || {}).innerHTML || '',
         scrollX: d.documentElement.scrollWidth - d.documentElement.clientWidth, cut: w.Board21.__audit().cut, time: time.textContent,
         chips: Array.from(d.querySelectorAll('#chips button')).filter(vis).map(b => b.textContent.trim()), names: Array.from(d.querySelectorAll('#chips button'), b => b.getAttribute('aria-label')) };
     }, k);
@@ -2677,35 +2692,49 @@ module.exports = T => {
     });
 
     await part('Paused and the warning', async () => {
-      // No words on the face but the time, the chips, and the buttons, in every state. The pause sign only while paused:
-      // over the digits, as tall as their ink and centered on it, inside the time's row, and faint.
-      const words = [], sign = [], bad = [];
+      // No words on the face but the time, the chips, and the buttons, in every state. The presets only while set, and
+      // the time one size from Start to the end. The pause sign only while paused: behind the digits, in the accent,
+      // plainly visible, 1.2 times as tall as their ink and centered on it, and never past the bar or the row below.
+      const words = [], sign = [], bad = [], presets = [], one = [];
       for (const s of SIZES) {
         await size(s);
+        const px = {};
         for (const st of ['set', 'run', 'warn', 'paused', 'pausedWarn', 'up']) {
           await show(st);
           const L = await look(), g = L.sign, at = `${sizeName(s)}, ${st}`;
+          px[st] = L.timeSize;
           if (L.words.length) words.push(`${at}: ${L.words.join(', ')}`);
           if (!!g !== st.startsWith('paused')) sign.push(`${at}: ${g ? 'shown' : 'hidden'}`);
+          if ((L.chips.length > 0) !== (st === 'set')) presets.push(`${at}: ${L.chips.length} shown`);
           if (!st.startsWith('paused')) continue;
           if (!g) { bad.push(`${at}: no sign`); continue; }
           // (Across, the digits run from their box's left to its right less the letter-spacing after the last one.)
-          const t = L.parts.find(([n]) => n === 'time')[1], r = L.row;
+          const t = L.parts.find(([n]) => n === 'time')[1], below = Math.min(L.H, ...L.parts.filter(([n]) => n !== 'time').map(([, q]) => q.y));
           const dx = (g.x + g.w / 2) - (t.x + (t.w - L.ls) / 2), dy = (g.y + g.h / 2) - (t.y + t.h / 2);
           if (g.hidden !== 'true') bad.push(`${at}: aria-hidden is ${g.hidden}`);
           if (Math.abs(dx) > 4 || Math.abs(dy) > 4) bad.push(`${at}: ${dx.toFixed(1)}, ${dy.toFixed(1)} px off the digits' middle`);
-          if (Math.abs(g.h - t.h) > t.h * 0.1) bad.push(`${at}: ${g.h.toFixed(1)} px tall, the digits ${t.h.toFixed(1)}`);
-          if (g.x < r.x - 0.5 || g.y < r.y - 0.5 || g.x + g.w > r.x + r.w + 0.5 || g.y + g.h > r.y + r.h + 0.5) bad.push(`${at}: outside the time's row`);
-          if (!(g.op < 0.35)) bad.push(`${at}: opacity ${g.op}`);
+          if (Math.abs(g.h - 1.2 * t.h) > 1.2 * t.h * 0.1) bad.push(`${at}: ${g.h.toFixed(1)} px tall, the digits ${t.h.toFixed(1)}`);
+          if (g.y < L.bar.y + L.bar.h - 0.5 || g.y + g.h > below + 0.5) bad.push(`${at}: past the bar or the row below`);
+          if (!g.behind) bad.push(`${at}: over the digits`);
+          if (g.color !== L.accent) bad.push(`${at}: ${g.color}, the accent ${L.accent}`);
+          if (!(g.alpha > 0.15)) bad.push(`${at}: alpha ${g.alpha}`);
         }
+        const run = ['run', 'warn', 'paused', 'pausedWarn', 'up'].map(st => px[st]);
+        if (run.some(v => v !== run[0])) one.push(`${sizeName(s)}: ${run.join(', ')}`);
       }
       ok(!words.length, `no line under the time, and no words on the face but the time, the chips, and the buttons: set, running, in the warning, paused, paused in the warning, and at time's up, at 300 × 240, at 520 × 360, and filling the board${words.length ? ': ' + words.join(' | ') : ''}`);
+      ok(!presets.length && !one.length, `the presets show only while set, and hide while running, paused, and at time's up, and the time is one size from Start to the end, at 300 × 240, at 520 × 360, and filling the board${presets.length || one.length ? ': ' + presets.concat(one).join(' | ') : ''}`);
       ok(!sign.length, `the pause sign shows while paused, in the warning too, and never while set, running, or at time's up${sign.length ? ': ' + sign.join(' | ') : ''}`);
-      ok(!bad.length, `paused, and paused in the warning, at 300 × 240, at 520 × 360, and filling the board: the pause sign is hidden from screen readers, centered on the digits within 4 px (their ink top to bottom, their box across), as tall as them within 10%, inside the time's row, and faint (opacity under 0.35)${bad.length ? ': ' + bad.join(' | ') : ''}`);
-      await size([520, 360]); await show('paused');
+      ok(!bad.length, `paused, and paused in the warning, at 300 × 240, at 520 × 360, and filling the board: the pause sign is hidden from screen readers, centered on the digits within 4 px (their ink top to bottom, their box across), 1.2 times as tall as them within 10%, never past the bar or the row below, behind the digits, in the accent, and plainly visible (alpha over 0.15)${bad.length ? ': ' + bad.join(' | ') : ''}`);
+      await size([520, 360]); await show('set');
+      const S = await look();
+      await show('paused');
       const L = await look(), go = (await lit()).go;
-      ok(L.chips.length > 0 && go === W.en.t('b21.start'), `paused: the chips, and ▶ Start (${L.chips.length} chips, ${go})`);
+      ok(go === W.en.t('resume') && L.goWord === W.en.t('resume') && L.goIcon === S.goIcon && S.goWord === W.en.t('b21.start'),
+        `paused partway: ▶ Resume, and screen readers hear Resume; set: ▶ Start (${S.goWord}; ${L.goWord}, named ${go})`);
       const hue = c => hslOf(hexOf(c));
+      const setAccent = async a => { await openSettings(page, ['bg']); await page.click(`#settings [data-act="accent"][data-val="${a}"]`); await page.keyboard.press('Escape'); await page.waitForTimeout(400); };
+      const over = [];
       for (const theme of ['light', 'dark']) {
         if (theme === 'dark') await setTheme(page, 'dark');
         await show('warn');
@@ -2717,18 +2746,19 @@ module.exports = T => {
         const near = x => hueGap(hue(x).h, hue(c.amber).h) <= 10 && hue(x).s > 0.3;
         ok(near(c.digits) && contrast(c.digits, c.bg) >= 4.5 && c.bar === c.amber,
           `${theme}, running at 0:30: the digits in the warning's hue at 4.5:1 or more, and the bar in the warning color (${JSON.stringify(c)}, ${contrast(c.digits, c.bg).toFixed(2)}:1)`);
-        // Under the pause sign, the amber digits still keep 4.5:1 against the sign over the window.
-        await show('pausedWarn');
-        const u = await F(() => {
-          const probe = document.createElement('i'); probe.style.color = 'var(--b21-text)'; document.body.appendChild(probe);
-          const text = getComputedStyle(probe).color; probe.remove();
-          let op = 1; for (let e = document.getElementById('sign'); e; e = e.parentElement) op *= +getComputedStyle(e).opacity;
-          return { text, op, digits: getComputedStyle(document.getElementById('display')).color, bg: getComputedStyle(document.body).backgroundColor };
-        });
-        const under = x => rgbOf(mixOf(hexOf(x), hexOf(u.text), u.op)), cu = contrast(under(u.digits), under(u.bg));
-        ok(u.op > 0 && cu >= 4.5, `${theme}, paused at 0:30: the amber digits under the pause sign at 4.5:1 or more (${cu.toFixed(2)}:1, ${JSON.stringify(u)})`);
+        // Over the pause sign, the digits keep 4.5:1 against the sign over the window, in the text color and in amber.
+        for (const accent of ['blue', 'green']) {
+          await setAccent(accent);
+          for (const st of ['paused', 'pausedWarn']) {
+            await show(st);
+            const L = await look(), u = await F(() => ({ digits: getComputedStyle(document.getElementById('display')).color, bg: getComputedStyle(document.body).backgroundColor }));
+            const back = L.sign ? rgbOf(mixOf(hexOf(u.bg), hexOf(L.sign.color || u.bg), L.sign.alpha)) : u.bg, cu = contrast(u.digits, back);
+            over.push(`${theme} ${accent} ${st === 'paused' ? 'text' : 'amber'} ${cu.toFixed(2)}:1${L.sign && cu >= 4.5 ? '' : ' ✗'}`);
+          }
+        }
       }
-      await setTheme(page, 'light');
+      ok(!over.some(x => x.endsWith('✗')), `paused, the digits over the pause sign at 4.5:1 or more, in the text color and in amber, light and dark, in Blue and Green (${over.join(', ')})`);
+      await setAccent('blue'); await setTheme(page, 'light');
     });
 
     await part('Time\'s up', async () => {
@@ -2863,9 +2893,9 @@ module.exports = T => {
       await page.evaluate(k => window.__board21.closeWin(k, { quiet: true }), T2); await page.waitForTimeout(300);
     });
 
-    // Every size, every language, set, running in the warning, and paused. The buttons' boxes, the type sizes, the
-    // chips, and the corners are read from the same looks.
-    const boxes = {}, chipLooks = {};
+    // Every size, every language, set, running in the warning, and paused. The buttons' boxes and words, the type sizes,
+    // the chips, and the corners are read from the same looks.
+    const boxes = {}, goWords = {}, chipLooks = {};
     await part('Sizes and languages', async () => {
       for (const lang of ['en', 'es', 'ru', 'uk']) {
         if (lang !== 'en') ok(await setLanguage(page, ik, lang), `(the window in ${lang})`);
@@ -2877,6 +2907,7 @@ module.exports = T => {
             const L = await look();
             bad.push(...faults(L).map(x => `${sizeName(s)}, ${st}: ${x}`));
             boxes[`${lang} ${sizeName(s)} ${st}`] = btnBoxes(L);
+            goWords[`${lang} ${sizeName(s)} ${st}`] = L.goWord;
             if (st === 'set') chipLooks[`${lang} ${sizeName(s)}`] = L;
           }
         }
@@ -2890,8 +2921,11 @@ module.exports = T => {
           const b = boxes[`${lang} ${sizeName(s)} ${st}`];
           for (const id of ['reset', 'go', 'plus']) if (!ref[id] || !b[id] || ['x', 'y', 'w', 'h'].some(q => Math.abs(ref[id][q] - b[id][q]) > 1)) moved.push(`${lang} ${sizeName(s)} ${st}: ${id}`);
         }
+        // (At 520 × 360 the main button shows each word, so its width is held across them.)
+        const said = ['set', 'warn', 'paused'].map(st => goWords[`${lang} ${sizeName(s)} ${st}`]), want = ['b21.start', 'b21.pause', 'resume'].map(x => W[lang].t(x));
+        if (s[0] === 520 && JSON.stringify(said) !== JSON.stringify(want)) moved.push(`${lang} ${sizeName(s)}: ${said.join(', ')}`);
       }
-      ok(!moved.length, `Reset, the main button, and +1:00 keep their boxes across set, running, and paused, at 300 × 240 and 520 × 360, in English and Русский${moved.length ? ': ' + moved.join(', ') : ''}`);
+      ok(!moved.length, `Reset, the main button, and +1:00 keep their boxes across Start, Pause, and Resume, at 300 × 240 and 520 × 360, in English and Русский${moved.length ? ': ' + moved.join(', ') : ''}`);
       const en = chipLooks['en 520 × 360'], small = chipLooks['en 300 × 240'], N = [1, 2, 3, 5, 10, 15];
       const words = N.map(n => W.en.t('chip.min', { n })), names = N.map(n => W.en.t('chip.label', { n }));
       const allWords = small.chips.every(c => words.includes(c)), allNumbers = small.chips.every(c => /^\d+$/.test(c));
@@ -2911,7 +2945,7 @@ module.exports = T => {
     });
 
     await part('Corners', async () => {
-      const screen = L => L.parts.concat([['bar', L.bar]]).map(([n, b]) => [n, { x: L.fr.x + b.x * L.k, y: L.fr.y + b.y * L.k, w: b.w * L.k, h: b.h * L.k }]);
+      const screen = L => L.parts.concat([['bar', L.bar]], L.sign ? [['sign', L.sign]] : []).map(([n, b]) => [n, { x: L.fr.x + b.x * L.k, y: L.fr.y + b.y * L.k, w: b.w * L.k, h: b.h * L.k }]);
       const boxesOf = sel => page.evaluate(sel => Array.from(document.querySelectorAll(sel), e => e.getBoundingClientRect()).filter(r => r.width).map(r => ({ x: r.left, y: r.top, w: r.width, h: r.height })), sel);
       const under = async sel => {
         const c = await boxesOf(sel), hits = [];

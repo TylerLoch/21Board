@@ -445,7 +445,7 @@ It holds one call. Three of the Timer's rows:
 ```js
 Board21.words({
   window: {
-    'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. They show while the timer is set or paused. The m means minutes. In English, also the choices 1m, 2m, and 5m under Warning in the menu.', max: 6, fill: { n: '15' },
+    'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. They show while the timer is set. The m means minutes. In English, also the choices 1m, 2m, and 5m under Warning in the menu.', max: 6, fill: { n: '15' },
       en: '{n}m',
       es: '{n} min',
       ru: '{n} мин',

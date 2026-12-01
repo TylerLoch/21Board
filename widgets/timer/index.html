@@ -6,9 +6,9 @@
 <title>Timer</title>
 <script src="../../sdk/board21.js"></script>
 <script src="words.js"></script>
-<!-- The Timer: the time as big as the window allows, three big buttons, presets while set or
-     paused, and a faint pause sign over the time while paused. Every size comes from the window's own size in layout(),
-     so it fits at any size the board allows, clear of ▦, the corner clock, and the padlocks while it fills the board. -->
+<!-- The Timer: the time as big as the window allows, three big buttons, presets while set, and a pause sign in the
+     accent behind the time while paused. Every size comes from the window's own size in layout(), so it fits at any size
+     the board allows, clear of ▦, the corner clock, and the padlocks while it fills the board. -->
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -16,9 +16,9 @@
     background: var(--b21-bg); color: var(--b21-text); font-family: var(--b21-font);
     overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation;
     -webkit-tap-highlight-color: transparent; transition: background-color .3s;
-    --ink-warn: var(--b21-warning); --ink-warn-paused: var(--ink-warn); --ink-accent: var(--b21-accent); --sign: .2;
+    --ink-warn: var(--b21-warning); --ink-warn-paused: var(--ink-warn); --ink-accent: var(--b21-accent); --sign: .25;
   }
-  :root[data-b21-theme="dark"] body { --sign: .22; }
+  :root[data-b21-theme="dark"] body { --sign: .3; }
   button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   :focus { outline: none; }
   :focus-visible { outline: 3px solid var(--ink-accent); outline-offset: 2px; }
@@ -48,13 +48,13 @@
   .btns svg { width: 1.15em; height: 1.15em; fill: currentColor; flex: none; }
   .btns svg.line { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
-  /* Paused: the Pause button's two bars, faint (--sign), over the time and as tall as its digits (placeSign). They fade
-     in and out, and stay in the text color in the warning. */
+  /* Paused: two rounded bars in a light tint of the accent (--sign, its alpha), behind the time and a little taller than
+     its digits, so they show above and below them (placeSign). They fade in and out. */
   .sign { position: absolute; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
-  .sign svg { display: block; width: 100%; height: 100%; fill: var(--b21-text); }
+  .sign svg { display: block; width: 100%; height: 100%; fill: var(--b21-accent); }
   .sign.on { opacity: var(--sign); visibility: visible; }
   /* Near the end (Warning in the menu): the bar turns amber, and the digits amber dark enough to read (--ink-warn, see
-     inks). Paused, a little darker in light, so they read under the pause sign too. */
+     inks). Paused, dark enough to read over the pause sign too. */
   body.warn .bar > div { background: var(--b21-warning); }
   body.warn .time { color: var(--ink-warn); }
   body.warn.paused .time { color: var(--ink-warn-paused); }
@@ -73,8 +73,8 @@
 </head>
 <body>
   <div class="bar" id="barWrap"><div id="bar"></div></div>
-  <div class="row time display" id="display" role="timer">5:00</div>
   <div class="sign" id="sign" aria-hidden="true"></div>
+  <div class="row time display" id="display" role="timer">5:00</div>
   <div class="row chips" id="chips"></div>
   <div class="row btns" id="btns">
     <button id="reset" aria-label="Reset" data-t-aria-label="b21.reset"><svg class="line" viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg></button>
@@ -88,6 +88,7 @@
   const DROP = [15, 2, 3, 10];   // presets that step aside, in this order, when even bare numbers don't fit (1 and 5 stay)
   const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
   const PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+  const GO_WORDS = ['b21.start', 'b21.pause', 'resume'];   // the main button's words: set, running, and paused partway
   const MINUS = '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>';   // (the menu draws it as a line)
   const $ = id => document.getElementById(id);
   const clamp = (lo, v, hi) => Math.max(lo, Math.min(hi, v));
@@ -172,13 +173,13 @@
     const barH = clamp(6, Math.round(8 * s), 18);
     const btnH = clamp(48, Math.round(62 * s), 140), btnF = clamp(17, Math.round(btnH * 0.36), 52);
     const chipH = clamp(48, Math.round(48 * s), 104), chipF = clamp(15, Math.round(chipH * 0.36), 40);
-    const showChips = p === 'set' || p === 'pause';
+    const showChips = p === 'set';
 
-    // The buttons. The main one is as wide as the wider of Start and Pause, so nothing moves when it changes. Its word
-    // shows after the icon where the row has room for it.
+    // The buttons. The main one is as wide as the widest of Start, Pause, and Resume, so nothing moves when it changes.
+    // Its word shows after the icon where the row has room for it.
     const BG = 10, iconW = btnF * 1.15, padX = btnF * 0.9 * 2;
     const resetW = Math.round(btnH * 1.25), plusW = Math.max(btnH, Math.round(textW('+1:00', btnF, 700, true) + padX));
-    const word = Math.max(textW(Board21.t('b21.start'), btnF, 700), textW(Board21.t('b21.pause'), btnF, 700));
+    const word = Math.max(...GO_WORDS.map(k => textW(Board21.t(k), btnF, 700)));
     const wordW = word + iconW + btnF * 0.4 + padX, room = W - 2 * pad - resetW - plusW - 2 * BG;
     const goWordOn = wordW <= room;
     const goW = Math.round(goWordOn ? Math.max(btnH * 2.1, wordW) : Math.max(btnH, Math.min(btnH * 2.1, room)));
@@ -231,7 +232,8 @@
       if (!sideways()) { chipFit = fitChips(W - 2 * pad); R = rows(low.height + 4 - Math.min(pad, 4)); }
     }
     const tf = timeFont(R);
-    L = { goWordOn };
+    // (The pause sign's room: from under the bar to the row below the time, half a gap from each.)
+    L = { goWordOn, signTop: barH + gap / 2, signBottom: (R.chips || R.btns).top - gap / 2 };
 
     // ---- Apply.
     $('barWrap').style.height = barH + 'px';
@@ -269,7 +271,7 @@
   function render(force) {
     const ms = left(), p = phase(), warn = inWarn();
     // A change that moves rows (the presets coming or going, a longer time) lays the face out again.
-    const lsig = [p === 'set' || p === 'pause' ? 'c' : p, fmt(Math.max(state.duration, ms)).replace(/\d/g, '0')].join('|');
+    const lsig = [p === 'set' ? 'c' : '', fmt(Math.max(state.duration, ms)).replace(/\d/g, '0')].join('|');
     if (!force && lsig !== layoutSig) { layoutSig = lsig; layout(); return; }
     layoutSig = lsig;
     const text = fmt(ms), sig = [text, p, warn].join('|');
@@ -294,11 +296,13 @@
       if (first) { void getComputedStyle(sign).opacity; sign.style.transition = ''; }   // (shown before the fade comes back)
       signOn = p === 'pause';
     }
-    // The main button: only touched when it changes, so a finger on it keeps its press, and the keyboard its focus.
-    const g = [p === 'run', L && L.goWordOn].join('|');
+    // The main button: ▶ Start, ⏸ Pause, and ▶ Resume while paused partway. Only touched when it changes, so a finger on
+    // it keeps its press, and the keyboard its focus.
+    const goKey = GO_WORDS[p === 'run' ? 1 : p === 'pause' ? 2 : 0];
+    const g = [goKey, L && L.goWordOn].join('|');
     if (g !== goSig) {
       goSig = g;
-      const word = p === 'run' ? Board21.t('b21.pause') : Board21.t('b21.start');
+      const word = Board21.t(goKey);
       $('go').innerHTML = (p === 'run' ? PAUSE : PLAY) + (L && L.goWordOn ? '<span></span>' : '');
       if (L && L.goWordOn) $('go').querySelector('span').textContent = word;
       $('go').setAttribute('aria-label', word);
@@ -311,10 +315,11 @@
     announce(p, warn);
   }
 
-  // The pause sign over the digits: as tall as their ink and centered on it. The ink is found from the digits' box, the
-  // font's ascent, and how far the digits reach above and below their baseline. (The box ends short by the letter-spacing
-  // after the last digit, so that is given back. Across, it centers on the digits' even widths, about 2% of the type
-  // size at most from their ink.)
+  // The pause sign behind the digits: 1.2 times as tall as their ink and centered on it, so its ends show above and below
+  // them. Where the bar above or the row below leaves less room, it's as tall as that room, but never shorter than the
+  // ink. The ink is found from the digits' box, the font's ascent, and how far the digits reach above and below their
+  // baseline. (The box ends short by the letter-spacing after the last digit, so that is given back. Across, it centers
+  // on the digits' even widths, about 2% of the type size at most from their ink.)
   let inkCtx = null;
   function placeSign() {
     const e = $('display'), sign = $('sign'), cs = getComputedStyle(e), px = parseFloat(cs.fontSize);
@@ -324,8 +329,10 @@
     inkCtx = inkCtx || document.createElement('canvas').getContext('2d');
     inkCtx.font = `${cs.fontWeight} 1000px ${cs.fontFamily}`;
     const m = inkCtx.measureText(e.textContent), k = px / 1000;
-    const h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) * k, w = h * 12 / 14;   // (the bars: 12 × 14)
+    const ink = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) * k;
     const mid = b.top + m.fontBoundingBoxAscent * k - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) * k / 2;
+    const room = L ? 2 * Math.min(mid - L.signTop, L.signBottom - mid) : ink;
+    const h = Math.max(ink, Math.min(ink * 1.2, room)), w = h * 12 / 14;   // (the bars: 12 × 14)
     const cx = b.left + (b.width - (parseFloat(cs.letterSpacing) || 0)) / 2;
     Object.assign(sign.style, { left: cx - w / 2 + 'px', top: mid - h / 2 + 'px', width: w + 'px', height: h + 'px' });
   }
@@ -509,7 +516,8 @@
   const canMinus = () => left() > (running() ? 61000 : 60000);
   const minus = () => { if (canMinus()) adjust(-60000); };
 
-  $('sign').innerHTML = PAUSE.replace('0 0 24 24', '6 5 12 14');   // (the two bars and nothing round them)
+  // Two bars 4 wide and 14 tall, 4 apart, with corners a quarter of their width.
+  $('sign').innerHTML = '<svg viewBox="0 0 12 14"><rect width="4" height="14" rx="1"/><rect x="8" width="4" height="14" rx="1"/></svg>';
   $('go').onclick = go;
   $('reset').onclick = resetTime;
   $('plus').onclick = () => adjust(60000);
@@ -591,16 +599,16 @@
   addEventListener('resize', () => layout());
 
   // Text in the warning color and the accent keeps 4.5:1 against the window: a light theme's amber is darkened for it.
-  // Paused, the amber digits keep it under the pause sign too, where the sign's faint text color lies over them and the
-  // window (--ink-warn-paused). (In dark, the warning color already reaches both.)
+  // Paused, the amber digits keep it over the pause sign too, where the accent's tint lies on the window
+  // (--ink-warn-paused): darker in light, lighter in dark, as far as it needs.
   function inks() {
     const css = getComputedStyle(document.body), back = rgbOf(css.getPropertyValue('--b21-bg').trim());
-    const text = rgbOf(css.getPropertyValue('--b21-text').trim()), a = parseFloat(css.getPropertyValue('--sign')) || 0;
-    const under = c => (text ? c.map((v, i) => v * (1 - a) + text[i] * a) : c);   // (a color under the pause sign)
-    const fix = (c, signed) => {
+    const tint = rgbOf(css.getPropertyValue('--b21-accent').trim()), a = parseFloat(css.getPropertyValue('--sign')) || 0;
+    const signed = back && tint ? back.map((v, i) => v * (1 - a) + tint[i] * a) : back;   // (the window under the pause sign)
+    const fix = (c, paused) => {
       const rgb = rgbOf(c);
       if (!rgb || !back) return c;
-      const dark = lum(back) < 0.3, reads = x => contrast(x, back) >= 4.6 && (!signed || contrast(under(x), under(back)) >= 4.6);
+      const dark = lum(back) < 0.3, reads = x => contrast(x, back) >= 4.6 && (!paused || contrast(x, signed) >= 4.6);
       let k = 0, cur = rgb;
       while (!reads(cur) && k < 40) { k++; cur = rgb.map(v => dark ? v + (255 - v) * k / 40 : v * (1 - k / 40)); }
       return `rgb(${cur.map(Math.round).join(',')})`;

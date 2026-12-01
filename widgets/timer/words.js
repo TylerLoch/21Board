@@ -4,7 +4,7 @@
 // Change any text in quotes. Keep {n} as it is. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {
-    'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. They show while the timer is set or paused. The m means minutes. In English, also the choices 1m, 2m, and 5m under Warning in the menu.', max: 6, fill: { n: '15' },
+    'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. They show while the timer is set. The m means minutes. In English, also the choices 1m, 2m, and 5m under Warning in the menu.', max: 6, fill: { n: '15' },
       en: '{n}m',
       es: '{n} min',
       ru: '{n} мин',
@@ -20,6 +20,11 @@ Board21.words({
       es: 'Sumar un minuto',
       ru: 'Добавить минуту',
       uk: 'Додати хвилину' },
+    resume: { note: 'The main button while the timer is paused partway, and its screen reader name. The time goes on from where it stopped. Glossary: resume.',
+      en: 'Resume',
+      es: 'Reanudar',
+      ru: 'Продолжить',
+      uk: 'Продовжити' },
 
     almost: { note: 'Screen readers only, as the warning starts. The time, not a task, is nearly up. Glossary: almost done.',
       en: 'Almost done',
