@@ -639,8 +639,9 @@ app: { menu: 'strip', first: ['hide', 'clear-history'], undo: ['clear-history'] 
 - `name`: the app's name, if it isn't the widget's.
 - `menu`: where the app's name ⌄ goes when there's no title bar to draw in. `'tab'` is a small tab over the widget's
   top edge. `'strip'` is a slim bar above the widget. Anything else reads as `'tab'`.
-- `first`: menu rows that go in the app's first menu, such as the Calculator's Hide the answer and Clear history. They
-  show in the widget's order. The
+- `first`: menu rows that go in the app's first menu, such as the Calculator's Hide the answer and Clear history. An
+  action, an on/off row, a number row, or a run of choices, by any of its ids. They show in the widget's order, each
+  group under its heading. The
   [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet's
   App menu column marks them. Every other row goes on Settings.
 - `pip`: `true` where Mini window helps, such as 21Timer.
@@ -659,9 +660,11 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
   `setDragFromContent`, `maximize`, and `restore` do nothing. The teacher owns the window.
 - `setMinSize` and `setAspectRatio` lay the widget out. A window smaller than its minimum draws it smaller to fit.
 - `setTitle` reaches screen readers only. `requestAttention` turns Settings back over and flashes the title bar.
-- The rows `first` names go in the list under the app's name ⌄. An action shows its icon, and an on/off row shows a
-  check. Every other row goes on Settings, drawn by its kind. Choices, colors, and submenus always do. With no first
-  rows and no Mini window, the name ⌄ opens Settings.
+- The rows `first` names go in the list under the app's name ⌄, as the board's window menu draws them. A heading
+  shows over its group, an action shows its icon, an on/off row or a choice shows a check, and a number row shows its
+  circles. Lines fall between groups. Every other row goes on Settings, drawn by its kind, with its heading if any of
+  its group is left. Colors and submenus always go there. With no first rows and no Mini window, the name ⌄ opens
+  Settings.
 - `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `timers`, or `file`.
 
 ---

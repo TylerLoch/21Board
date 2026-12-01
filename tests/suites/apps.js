@@ -134,19 +134,50 @@ module.exports = T => {
   const isFlipped = p => p.evaluate(() => { const b = document.getElementById('back'); return !!b && b.getAttribute('aria-hidden') === 'false'; });
   const popOpen = p => p.evaluate(() => { const e = document.getElementById('pop'); return !!e && !e.hidden; });
   const openList = async p => { const b = await label(p); await p.click('#' + b); await p.waitForTimeout(250); };
-  const listRows = p => p.evaluate(() => Array.from(document.querySelectorAll('#pop > *')).map(e => e.matches('hr, [role="separator"]') ? '—' : (e.disabled ? '(off) ' : '') + e.innerText.replace(/\s+/g, ' ').trim()));
+  // The list as drawn: '—' a line, '# Warning' a heading, '(Off 1m 2m 5m)' a number row, and each row's words.
+  const listRows = p => p.evaluate(() => {
+    const out = [], walk = e => {
+      if (e.matches('hr, [role="separator"]')) out.push('—');
+      else if (e.matches('[role="group"]') && !e.querySelector(':scope > [role="menuitemradio"]')) Array.from(e.children).forEach(walk);
+      else if (e.matches('[role="group"]')) out.push('(' + Array.from(e.querySelectorAll('button')).map(b => b.innerText.trim()).join(' ') + ')');
+      else if (e.matches('button')) out.push((e.disabled ? '(off) ' : '') + e.innerText.replace(/\s+/g, ' ').trim());
+      else out.push('# ' + e.innerText.trim());
+    };
+    Array.from(document.querySelectorAll('#pop > *')).forEach(walk);
+    return out;
+  });
   const pick = async (p, text) => { await p.locator('#pop [role="menuitem"]', { hasText: text }).first().click(); await p.waitForTimeout(150); };
   const settings = async p => { await openList(p); if (await popOpen(p)) await pick(p, aw('settings')); await eventually(() => isFlipped(p), 3000); await p.waitForTimeout(150); };
   // Reset…, at the foot of Settings: its question.
   const askReset = async p => { if (!await isFlipped(p)) await settings(p); const r = p.locator('#rows [data-id="app:reset"]'); if (await r.count()) await r.click(); await p.waitForTimeout(150); };
   const backLabels = p => p.$$eval('#rows button.row', bs => bs.map(b => (b.querySelector('.lab') || b).innerText.trim()));
-  // The first menu the registry asks for: the widget's rows that app.first names and it shows now, in its order, greyed
-  // ones greyed; Mini window where app.pip asks and the browser has one; a line; and Settings.
+  // The first menu the registry asks for, as listRows reads it: the widget's rows that app.first names and it shows now,
+  // in its order, greyed ones greyed, a number row as its choices, each group under its heading, and a line where the
+  // widget has one between them; then Mini window where app.pip asks and the browser has one, and Settings, with a line
+  // between each part. (A group runs from a line or a heading to the next.)
   const firstMenu = async (p, id) => {
     const a = appOf(id).app, first = a.first || [], items = await p.evaluate(() => window.__wmenu || []);
     const pip = !!a.pip && await p.evaluate(() => 'documentPictureInPicture' in window);
-    return items.filter(i => i && first.includes(i.id) && !i.separator && !i.heading && !i.choices && !i.swatches && !i.sub)
-      .map(i => (i.disabled ? '(off) ' : '') + i.label).concat(pip ? [aw('pip')] : [], ['—', aw('settings')]);
+    const groups = [{ line: false, head: '', any: false, rows: [] }];
+    for (const i of items.filter(Boolean)) {
+      const g = groups[groups.length - 1];
+      if (i.separator) groups.push({ line: true, head: '', any: false, rows: [] });
+      else if (i.heading && (g.any || g.head)) groups.push({ line: false, head: i.label, any: false, rows: [] });
+      else if (i.heading) g.head = i.label;
+      else {
+        g.any = true;
+        if (first.includes(i.id) && !i.swatches && !i.sub) g.rows.push(i.choices ? '(' + i.choices.map(c => c.label).join(' ') + ')' : (i.disabled ? '(off) ' : '') + i.label);
+      }
+    }
+    const widget = [];
+    let gap = false;
+    for (const g of groups) {
+      gap = gap || g.line;
+      if (!g.rows.length) continue;
+      widget.push(...(widget.length && gap ? ['—'] : []), ...(g.head ? ['# ' + g.head] : []), ...g.rows);
+      gap = false;
+    }
+    return [widget, pip ? [aw('pip')] : [], [aw('settings')]].filter(x => x.length).reduce((all, x) => (all.length ? all.concat('—', x) : x), []);
   };
   const backRow = (p, text) => p.locator('#rows button', { hasText: text }).first();
   const doneFlip = async p => { await p.click('#done'); await eventually(async () => !await isFlipped(p), 3000); await p.waitForTimeout(150); };
@@ -467,8 +498,8 @@ module.exports = T => {
     const B = boardColors();
     const ctx = await appContext(browser, { bar: true });
     await stubWeather(ctx);
-    // 1. The first menu: each app's registry `first` rows that it's showing, Mini window where `pip` asks for it, a line,
-    // and Settings. No New window, and no Reset….
+    // 1. The first menu: each app's registry `first` rows that it's showing, under their headings, Mini window where `pip`
+    // asks for it, and Settings. No New window, and no Reset….
     {
       let p;
       for (const w of APPS) {
@@ -478,6 +509,50 @@ module.exports = T => {
         const got = await listRows(p), want = await firstMenu(p, w.id), sent = await p.evaluate(() => (window.__wmenu || []).map(i => i && i.id));
         const missing = (w.app.first || []).filter(id => !sent.includes(id));
         ok(JSON.stringify(got) === JSON.stringify(want) && !missing.length, `${w.id}’s first menu: ${want.join(' | ')} (${got.join(' | ')}${missing.length ? '; first names rows its widget doesn’t send: ' + missing.join(', ') : ''})`);
+        await p.close();
+      }
+      // 21Timer's: Subtract one minute, then Warning over its number row, drawn as circles. A tap on 2m there sets the
+      // warning to 2 minutes.
+      {
+        const tm = wordsOf('timer', 'en'), two = tm.ui('chip.min', { n: 2 });
+        p = await openApp(ctx, 'timer');
+        await openList(p);
+        const got = await listRows(p), warn = (await p.evaluate(() => window.__wmenu || [])).find(i => i && i.choices) || { choices: [] };
+        const iM = got.indexOf(tm.ui('menu.minus')), iH = got.indexOf('# ' + tm.ui('warn')), nums = '(' + warn.choices.map(c => c.label).join(' ') + ')';
+        const circles = await p.$$eval('#pop [role="menuitemradio"]', bs => bs.map(b => Math.round(b.getBoundingClientRect().width) + 'x' + Math.round(b.getBoundingClientRect().height)));
+        await p.locator('#pop [role="menuitemradio"]', { hasText: two }).click();
+        await p.waitForTimeout(500);
+        const set = ((await records(p))['conf:timer:1'] || {}).warn, closed = !await popOpen(p);
+        await openList(p);
+        const on = await p.$$eval('#pop [role="menuitemradio"][aria-checked="true"]', bs => bs.map(b => b.innerText.trim()));
+        ok(iM >= 0 && iH > iM && got[iH + 1] === nums && warn.choices.length >= 2 && circles.length === warn.choices.length && circles.every(c => c === circles[0] && c.split('x')[0] === c.split('x')[1]) && set === 2 && closed && JSON.stringify(on) === JSON.stringify([two]),
+          `21Timer’s first menu shows ${tm.ui('menu.minus')}, then ${tm.ui('warn')} over its number row as circles, and a tap on ${two} there sets the warning to 2 minutes and closes the list (${got.join(' | ')}; ${circles.join(' ')}; warn ${set}; ${on})`);
+        await p.close();
+      }
+      // The Calculator's: Show over its five switches, Hide the answer, and Clear history. A tap on History switches it,
+      // and its check follows.
+      {
+        const cw = wordsOf('calculator', 'en');
+        p = await openApp(ctx, 'calculator');
+        await openList(p);
+        const got = (await listRows(p)).map(x => x.replace(/^\(off\) /, '')), show = ['menu.canvas', 'history', 'steps', 'menu.words', 'menu.swap'].map(k => cw.ui(k));
+        const roles = await p.$$eval('#pop [role="group"] button', bs => bs.map(b => b.getAttribute('role')));
+        const iS = got.indexOf('# ' + cw.ui('menu.show')), five = got.slice(iS + 1, iS + 6);
+        const hist = async () => p.evaluate(() => { const b = document.querySelector('#pop [data-id="history"]'); return b && { on: b.getAttribute('aria-checked'), check: !!b.querySelector('.tick svg') }; });
+        const h0 = await hist(), c0 = !!((await records(p))['conf:calculator:1'] || {}).history;
+        await p.locator('#pop [data-id="history"]').click(); await p.waitForTimeout(600);
+        const c1 = !!((await records(p))['conf:calculator:1'] || {}).history;
+        await openList(p);
+        const h1 = await hist();
+        await p.locator('#pop [data-id="history"]').click(); await p.waitForTimeout(600);
+        const c2 = !!((await records(p))['conf:calculator:1'] || {}).history;
+        await openList(p);
+        const h2 = await hist();
+        await p.keyboard.press('Escape');
+        ok(iS >= 0 && JSON.stringify(five) === JSON.stringify(show) && roles.length === 5 && roles.every(r => r === 'menuitemcheckbox') && got.indexOf(cw.ui('hide')) > iS + 5 && got.indexOf(cw.ui('menu.clearHistory')) > got.indexOf(cw.ui('hide')),
+          `the Calculator’s first menu shows ${cw.ui('menu.show')} over its five switches, then ${cw.ui('hide')} and ${cw.ui('menu.clearHistory')} (${got.join(' | ')})`);
+        ok(c1 === !c0 && c2 === c0 && h1.on === String(c1) && h1.check === c1 && h2.on === String(c2) && h2.check === c2 && h0.on === String(c0),
+          `a tap on ${cw.ui('history')} there switches it, and another switches it back, its check following (${c0} → ${c1} → ${c2}; ${JSON.stringify([h0, h1, h2])})`);
         await p.close();
       }
       // Hide the answer, tapped in the Calculator's first menu, turns on and shows its check.
@@ -498,11 +573,13 @@ module.exports = T => {
       const kb = await p.evaluate(() => document.activeElement && document.activeElement.id);
       ok(h1 === h0 + 1 && kb === 'barbtn', `after a row in the first menu, a typed sum reaches the Calculator, and from Enter the keyboard is on the name ⌄ (${h0} → ${h1}; ${kb})`);
       await p.close();
-      // Nothing up front (an app with no first rows, in a browser with no mini window): one tap on the name ⌄ turns the
-      // window over to Settings, and Escape turns it back.
-      const bare = APPS.find(w => !(w.app.first || []).length) || appOf('timer');
+      // Nothing up front (a stand-in for 21Timer whose menu has none of its first rows, in a browser with no mini window):
+      // one tap on the name ⌄ turns the window over to Settings, and Escape turns it back.
+      const bare = appOf('timer');
       for (const dev of ['chromebook', 'ipad']) {
         const nctx = await appContext(browser, dev === 'ipad' ? { dev, home: true, pip: false } : { dev, bar: true, pip: false });
+        await nctx.route(new RegExp('/widgets/' + bare.id + '/index\\.html'), r => r.fulfill({ contentType: 'text/html', body: `<!DOCTYPE html><html><head><script src="../../sdk/board21.js"></script></head><body>Stand-in<script>
+          Board21.ready().then(() => Board21.menu.set([{ id: 'not-first', label: 'Not first' }]));</script></body></html>` }));
         const q = await openApp(nctx, bare.id, '', { ins: DEV[dev].ins });
         const b = '#' + await label(q);
         const said = await q.evaluate(b => { const e = document.querySelector(b); return { pop: e.getAttribute('aria-haspopup'), name: e.getAttribute('aria-label') || e.innerText.trim() }; }, b);
@@ -510,7 +587,7 @@ module.exports = T => {
         const over = await eventually(() => isFlipped(q), 3000), list = await popOpen(q);
         await q.keyboard.press('Escape');
         const back = await eventually(async () => !await isFlipped(q), 3000);
-        ok(over && !list && back && !said.pop && said.name.includes(aw('settings')), `${bare.id} with no mini window on ${dev}: one tap on its name ⌄ turns the window over to Settings, and Escape turns it back (${JSON.stringify({ over, list, back, said })})`);
+        ok(over && !list && back && !said.pop && said.name.includes(aw('settings')), `with nothing up front and no mini window on ${dev}: one tap on the name ⌄ turns the window over to Settings, and Escape turns it back (${JSON.stringify({ over, list, back, said })})`);
         await nctx.close();
       }
       // Before its widget sends its menu, an app with first rows still opens its list, and the rows come in when it does.
@@ -538,9 +615,10 @@ module.exports = T => {
         : { [e.getAttribute('role') === 'switch' ? 'sw' : 'row']: (e.querySelector('.lab') || e).innerText.trim() }));
       const sounds = ['beep', 'chime', 'bell', 'marimba', 'gentle', 'alarm', 'off'].map(k => tm.ui('sound.' + k));
       const iS = items.findIndex(x => x.radio !== undefined && JSON.stringify(x.chips) === JSON.stringify(sounds) && x.on.length === 1);
-      const iP = items.findIndex(x => x.row === tm.ui('sound.test')), iW = items.findIndex(x => x.radio === tm.ui('warn') && x.on.length === 1);
-      const iL = items.findIndex(x => x.row === aw('language'));
-      ok(iS >= 0 && iP > iS && iW > iP && iL > iW && (items[iL + 1] || {}).row === aw('theme'), '21Timer’s Settings: its sounds as one row of choices, Play sound, Warning as one row of choices, then Language and Theme: ' + JSON.stringify(items));
+      const iP = items.findIndex(x => x.row === tm.ui('sound.test')), iL = items.findIndex(x => x.row === aw('language'));
+      const heads = await p.$$eval('#rows h2', hs => hs.map(h => h.innerText.trim()));
+      const twice = items.some(x => x.radio === tm.ui('warn') || x.row === tm.ui('menu.minus')) || heads.includes(tm.ui('warn'));
+      ok(iS >= 0 && iP > iS && iL === iP + 1 && (items[iL + 1] || {}).row === aw('theme') && !twice, '21Timer’s Settings: its sounds as one row of choices, Play sound, then Language and Theme, and not the rows its first menu shows, nor their heading: ' + JSON.stringify({ items, heads }));
       // Reset… sits below every other group, in one column or several, and is no wider than one.
       const foot = [];
       for (const [vw, vh] of [[500, 400], [1366, 720], [1920, 1080]]) {
@@ -670,9 +748,9 @@ module.exports = T => {
       const cm = await p.evaluate(() => [document.activeElement.id, document.getElementById('pop').hidden]);
       ok(tab1 === 'barbtn' && f10[0] === 'barbtn' && f10[1] && cm[0] === 'barbtn' && cm[1], `one Tab reaches the name ⌄; F10 and the menu key from inside the widget put the keyboard on it and open nothing (${tab1}, ${f10}, ${cm})`);
       await p.keyboard.press('Enter'); await p.waitForTimeout(250);
-      const first = await p.evaluate(() => { const b = Array.from(document.querySelectorAll('#pop [role="menuitem"]')).filter(x => !x.disabled); return document.activeElement === b[0]; });
+      const first = await p.evaluate(() => { const b = Array.from(document.querySelectorAll('#pop button')).filter(x => !x.disabled); return document.activeElement === b[0]; });
       await p.keyboard.press('ArrowDown');
-      const second = await p.evaluate(() => { const b = Array.from(document.querySelectorAll('#pop [role="menuitem"]')).filter(x => !x.disabled); return document.activeElement === b[1]; });
+      const second = await p.evaluate(() => { const b = Array.from(document.querySelectorAll('#pop button')).filter(x => !x.disabled); return document.activeElement === b[1]; });
       await p.keyboard.press('Escape'); await p.waitForTimeout(150);
       const esc = await p.evaluate(() => [document.getElementById('pop').hidden, document.activeElement.id]);
       await p.keyboard.press('Enter'); await p.waitForTimeout(200);
@@ -694,7 +772,7 @@ module.exports = T => {
       await startTimer(p); await p.waitForTimeout(800);
       const a = await p.evaluate(() => { const b = document.getElementById('barbtn'); return { pop: b.getAttribute('aria-haspopup'), exp: b.getAttribute('aria-expanded'), desc: b.getAttribute('aria-description'), title: b.title }; });
       await openList(p);
-      const b = await p.evaluate(() => ({ exp: document.getElementById('barbtn').getAttribute('aria-expanded'), role: document.getElementById('pop').getAttribute('role'), items: Array.from(document.querySelectorAll('#pop > button')).every(x => x.getAttribute('role') === 'menuitem') }));
+      const b = await p.evaluate(() => ({ exp: document.getElementById('barbtn').getAttribute('aria-expanded'), role: document.getElementById('pop').getAttribute('role'), items: Array.from(document.querySelectorAll('#pop button')).every(x => /^menuitem(radio|checkbox)?$/.test(x.getAttribute('role'))) }));
       await p.keyboard.press('Escape');
       ok(a.pop === 'menu' && a.exp === 'false' && b.exp === 'true' && a.desc === tm.ui('title.running') && a.title === aw('menu') && b.role === 'menu' && b.items,
         `the name ⌄ is a menu button that says when its list is open, with the Timer’s status as its description; the list is a menu of menuitems (${JSON.stringify([a, b])})`);

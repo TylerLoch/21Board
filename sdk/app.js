@@ -19,9 +19,10 @@
  *     the name shows: the widget's status (setTitle) is the button's description, for screen readers.
  *   - Notches, islands, cameras, and rounded corners: every control and the widget sit inside env(safe-area-inset-*).
  *     The widget's own background runs to every edge (sampleEdges), and theme-color follows it.
- *   - The list: the widget's rows that the registry's app.first names (the menus Sheet's App menu column), Mini window
- *     where app.pip asks for it, and Settings. Settings turns the window over to every other row, Language, Theme,
- *     Install, Update, and last Reset…. Done turns it back. With nothing up front, the name ⌄ turns it over at once.
+ *   - The list: the widget's rows that the registry's app.first names (the menus Sheet's App menu column), each group
+ *     under its heading, Mini window where app.pip asks for it, and Settings. Settings turns the window over to every
+ *     other row, Language, Theme, Install, Update, and last Reset…. Done turns it back. With nothing up front, the name
+ *     ⌄ turns it over at once.
  *     No corner button, no long-press, no right-click. F10 or the menu key puts the keyboard on the name ⌄.
  *   - Its own work: IndexedDB 21Board-apps, apart from the board's (docs/DATA-FORMAT.md, "21Board apps"). Each window
  *     holds a Web Lock for its number, so a second window takes the next free number and its own work.
@@ -32,7 +33,7 @@
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
   const APP_VERSION = '2026.12.01-11';
-  const APP_BUILD = 'd0dd12bd';
+  const APP_BUILD = '1065b6c7';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -435,6 +436,16 @@
     '#pop .row:focus-visible { outline-offset: -2px; border-radius: 9px; }',
     '#pop hr { border: 0; border-top: 1px solid var(--border); margin: 5px 6px; }',
     '#pop .row.set { font-weight: 600; color: var(--text); } #pop .row.set .ic { color: var(--text); }',
+    // A heading over its group, and a number row's circles, as the board's window menu draws them (36 px).
+    '#pop .grp { display: contents; }',
+    '#pop .head { padding: 8px 10px 2px; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }',
+    '#pop .mchoices { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 8px 8px; max-width: 300px; }',
+    '#pop .mchoice { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; overflow: hidden; white-space: nowrap; background: var(--surface-2); box-shadow: inset 0 0 0 1px rgba(128,128,128,.35); color: var(--text); font-size: calc(16px * var(--fit, 1)); font-weight: 650; cursor: pointer; }',
+    '#pop .mchoice[aria-checked="true"] { color: var(--accent); box-shadow: inset 0 0 0 1px rgba(0,0,0,.2), 0 0 0 2px var(--surface), 0 0 0 5px var(--accent); }',
+    '#pop .mchoice:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; } #pop .mchoice[aria-checked="true"]:focus-visible { outline-offset: 7px; }',
+    // A list too tall for the window: tighter rows, then tighter still.
+    '#pop.compact .row { min-height: 38px; padding-top: 4px; padding-bottom: 4px; font-size: 15px; } #pop.compact hr { margin: 3px 6px; } #pop.compact .head { padding-top: 4px; } #pop.compact .mchoice { width: 32px; height: 32px; }',
+    '#pop.tight { padding: 4px; } #pop.tight .row { min-height: 30px; padding-top: 2px; padding-bottom: 2px; font-size: 14px; } #pop.tight hr { margin: 2px 6px; } #pop.tight .head { padding: 2px 8px 0; font-size: 12px; } #pop.tight .mchoice { width: 26px; height: 26px; font-size: calc(13px * var(--fit, 1)); }',
     // Reset's question, a message, and the ring of a call for attention.
     '#ask { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: max(16px, var(--sa-t)) max(16px, var(--sa-r)) max(16px, var(--sa-b)) max(16px, var(--sa-l)); background: rgba(0,0,0,.35); }',
     '#ask[hidden] { display: none; }',
@@ -908,17 +919,19 @@
   //   a plain row          an action. Greyed, with no icon and more than 24 letters, it's a note (a credit): small
   //                        text on the back. In a section of notes, it's a link with them.
   // The protocol has no word for "one of these": the rule guesses it from the ids. A start once seen with more or fewer
-  // than one checked stays switches (peek: only look, so the name ⌄ can ask without deciding that). An action, link,
-  // note, or switch that app.first names goes in the first menu; every other row goes on the back.
+  // than one checked stays switches (peek: only look, so the name ⌄ can ask without deciding that). A row that app.first
+  // names goes in the first menu, under its section's heading: an action, link, note, switch, or number row, or a run of
+  // choices (by any of its ids, or the start they share). Every other row goes on the back, and colors and submenus
+  // always do. line: a line comes before the section.
   var prefixOf = function (id) { var m = /^(.+)[:-][^:-]+$/.exec(id || ''); return m ? m[1] : ''; };
   var isSwitch = function (id) { return SWITCHES.some(function (s) { return String(id || '').indexOf(s) === 0; }); };
   var notRadio = {};
   function sections(peek) {
-    var out = [], cur = null;
-    var start = function (lab) { cur = { heading: lab || '', items: [] }; out.push(cur); };
+    var out = [], cur = null, line = false;
+    var start = function (lab, ln) { cur = { heading: lab || '', line: !!ln, items: [] }; out.push(cur); };
     start('');
     S.menu.forEach(function (i) {
-      if (i.separator) { start(''); return; }
+      if (i.separator) { start('', true); return; }
       if (i.heading) { if (cur.items.length || cur.heading) start(i.label); else cur.heading = i.label; return; }
       cur.items.push(i);
     });
@@ -948,15 +961,31 @@
       if (rows.some(function (r) { return r.kind === 'info'; })) rows.forEach(function (r) { if (r.kind === 'action') r.kind = 'link'; });
       sec.rows = rows;
     });
-    return out.filter(function (s) { return s.rows.length; });
+    // (An empty section's line goes to the next one.)
+    return out.filter(function (s) { s.line = s.line || line; line = !s.rows.length && s.line; return s.rows.length; });
   }
-  var upFront = function (r) { return !!r.item && /^(action|link|info|toggle)$/.test(r.kind) && FIRST.indexOf(r.item.id) >= 0; };
-  // The first menu's own rows, in the widget's order. A row the widget isn't showing now isn't there.
-  function firstRows(peek) { var a = []; sections(peek).forEach(function (sec) { sec.rows.forEach(function (r) { if (upFront(r)) a.push(r); }); }); return a; }
+  var inFirst = function (id) { return FIRST.indexOf(id) >= 0; };
+  var upFront = function (r) {
+    if (r.kind === 'radio') return inFirst(prefixOf(r.items[0].id)) || r.items.some(function (x) { return inFirst(x.id); });
+    return /^(action|link|info|toggle|choices)$/.test(r.kind) && inFirst(r.item.id);
+  };
+  // The first menu's own sections, each with only its first rows, in the widget's order, and a line before one where the
+  // widget has a line between them. A row the widget isn't showing now isn't there.
+  function firstGroups(peek) {
+    var out = [], gap = false;
+    sections(peek).forEach(function (sec) {
+      var rows = sec.rows.filter(upFront);
+      gap = gap || sec.line;
+      if (!rows.length) return;
+      out.push({ heading: sec.heading, line: gap && out.length > 0, rows: rows });
+      gap = false;
+    });
+    return out;
+  }
   var pipRow = function () { return PIP && Pip.ok(); };
-  // Nothing up front (21Timer on an iPad, with no mini window): the name ⌄ turns the window over to Settings at once, so
-  // there's never a list of one row. An app with first rows keeps its list until its widget's menu says otherwise.
-  var direct = function () { return !pipRow() && (!FIRST.length || S.menuIn) && !firstRows(true).length; };
+  // Nothing up front (an app with no first rows, and no mini window): the name ⌄ turns the window over to Settings at
+  // once, so there's never a list of one row. An app with first rows keeps its list until its widget's menu says otherwise.
+  var direct = function () { return !pipRow() && (!FIRST.length || S.menuIn) && !firstGroups(true).length; };
   // The app's own rows at the foot of Settings: Install while Chrome offers it, and Update while a new version waits.
   // Then, last and on its own after a gap, Reset… in red: in a column flow of its own, so it sits below every column.
   var appRow = function (id, label2, icon, cls) { return '<button class="row act' + (cls || '') + '" type="button" data-id="' + id + '"><span class="ic">' + svg(icon) + '</span><span class="lab">' + esc(label2) + '</span></button>'; };
@@ -1075,34 +1104,57 @@
     }, 700);
   }
 
-  // ---- The list under the name ⌄: the widget's first rows, Mini window, a line, and Settings. As the board's window
-  // menu draws them: an action with its icon, an on/off row with a check while it's on.
+  // ---- The list under the name ⌄: the widget's first rows, a line, Mini window, a line, and Settings. As the board's
+  // window menu draws them: a heading over its group, an action with its icon, an on/off row (or one of a run of
+  // choices) with a check while it's on, a number row as circles, and a line where the widget has one.
   function renderPop() {
     var live = function () { return Array.prototype.filter.call(el.pop.querySelectorAll('button'), function (b) { return !b.disabled; }); };
     var cur = document.activeElement && el.pop.contains(document.activeElement) ? document.activeElement : null;
     var had = cur ? cur.dataset.id : null, at = cur ? live().indexOf(cur) : -1;
-    var acts = firstRows();
-    if (pipRow()) acts.push({ kind: 'action', item: { id: 'app:pip', label: ui('pip'), icon: svg('pip') } });
     var row = function (r) {
-      var i = r.item, sw = r.kind === 'toggle';
+      var i = r.item, sw = i.checked !== undefined;
       return '<button class="row act" type="button" role="' + (sw ? 'menuitemcheckbox" aria-checked="' + !!i.checked : 'menuitem') + '" data-id="' + esc(i.id) + '"' + (i.disabled ? ' disabled' : '') + '><span class="ic">' + (i.icon || '') + '</span><span class="lab">' + esc(i.label) + '</span>' + (sw && i.checked ? '<span class="tick">' + svg('check') + '</span>' : '') + '</button>';
     };
-    el.pop.innerHTML = acts.map(row).join('') + (acts.length ? '<hr>' : '') +
-      '<button class="row act set" type="button" role="menuitem" data-id="app:settings"><span class="ic">' + svg('gear') + '</span><span class="lab">' + esc(ui('settings')) + '</span><span class="more">' + svg('chevRight') + '</span></button>';
+    var nums = function (i) {
+      return '<div class="mchoices" role="group" aria-label="' + esc(i.label) + '">' + i.choices.map(function (c) {
+        return '<button class="mchoice" type="button" role="menuitemradio" aria-checked="' + c.checked + '" aria-label="' + esc(c.label) + '" data-id="' + esc(c.id) + '">' + esc(c.label) + '</button>';
+      }).join('') + '</div>';
+    };
+    var widget = firstGroups().map(function (g) {
+      var rows = g.rows.map(function (r) { return r.kind === 'choices' ? nums(r.item) : r.kind === 'radio' ? r.items.map(function (x) { return row({ item: x }); }).join('') : row(r); }).join('');
+      return (g.line ? '<hr>' : '') + (g.heading ? '<div class="grp" role="group" aria-label="' + esc(g.heading) + '"><div class="head" aria-hidden="true">' + esc(g.heading) + '</div>' + rows + '</div>' : rows);
+    }).join('');
+    var mini = pipRow() ? row({ item: { id: 'app:pip', label: ui('pip'), icon: svg('pip') } }) : '';
+    var set = '<button class="row act set" type="button" role="menuitem" data-id="app:settings"><span class="ic">' + svg('gear') + '</span><span class="lab">' + esc(ui('settings')) + '</span><span class="more">' + svg('chevRight') + '</span></button>';
+    el.pop.innerHTML = [widget, mini, set].filter(Boolean).join('<hr>');
     // The keyboard stays on its row. If that row went or turned grey, on the row now in its place.
     if (cur) { var bs = live(), b = el.pop.querySelector('[data-id="' + CSS.escape(had || '') + '"]:not([disabled])') || bs[Math.min(Math.max(at, 0), bs.length - 1)]; if (b) b.focus({ preventScroll: true }); }
     placePop();
   }
-  // Under its button, centered on it, 4 px below, kept 8 px inside the safe area, and never past its bottom. (Its
-  // offsets are in its own zoomed px.)
+  // A number too wide for its circle is drawn smaller, as the board's fitChoices does.
+  function fitChoices() {
+    Array.prototype.forEach.call(el.pop.querySelectorAll('.mchoice'), function (b) {
+      b.style.setProperty('--fit', '1');
+      var r = document.createRange(); r.selectNodeContents(b);
+      var text = r.getBoundingClientRect().width, room = b.getBoundingClientRect().width * 0.78;
+      if (text > room && room > 0) b.style.setProperty('--fit', (room / text).toFixed(3));
+    });
+  }
+  // Under its button, centered on it, 4 px below, kept 8 px inside the safe area, and never past its bottom. Too tall for
+  // that, its rows get tighter first, as the board's menu does. (Its offsets are in its own zoomed px.)
   function placePop() {
     if (!S.popOpen || !S.anchor) return;
     var g = S.geo, a = S.anchor.querySelector('.pill') || S.anchor;
     var r = a.getBoundingClientRect(), p = el.pop, z = lay.up || 1;
-    var room = g.vw - g.sa.l - g.sa.r - 16, top = r.bottom + 4;
+    var room = g.vw - g.sa.l - g.sa.r - 16, top = r.bottom + 4, tall = Math.max(120, g.vh - g.sa.b - 8 - top);
     p.style.maxWidth = room / z + 'px';
-    p.style.maxHeight = Math.max(120, g.vh - g.sa.b - 8 - top) / z + 'px';
+    p.style.maxHeight = 'none'; p.style.left = '0px';   // (measured at the left, where nothing squeezes it)
+    p.classList.remove('compact', 'tight');
+    if (p.getBoundingClientRect().height > tall) p.classList.add('compact');
+    if (p.getBoundingClientRect().height > tall) p.classList.add('tight');
+    p.style.maxHeight = tall / z + 'px';
     p.style.top = top / z + 'px';
+    fitChoices();
     var w = p.getBoundingClientRect().width;
     var left = Math.min(Math.max(r.left + r.width / 2 - w / 2, g.sa.l + 8), g.vw - g.sa.r - 8 - w);
     p.style.left = left / z + 'px';

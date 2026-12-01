@@ -62,7 +62,7 @@ self.BOARD21_WIDGETS = [
     entry: 'widgets/timer/index.html',
     files: ['widgets/timer/index.html', 'widgets/timer/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],
-    app: { name: '21Timer', menu: 'tab', first: [], pip: true },   // first mirrors the menus Sheet's App menu column.
+    app: { name: '21Timer', menu: 'tab', first: ['minus', 'warn'], pip: true },   // first mirrors the menus Sheet's App menu column.
     color: '#ef4444',
     icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5"/><path d="M10 2.5h4"/><path d="M12 2.5V6"/><path d="M18.5 6.5l1.5-1.5"/></svg>',
     window: { width: 520, height: 360, minWidth: 300, minHeight: 240 },
@@ -314,7 +314,7 @@ self.BOARD21_WIDGETS = [
     entry: 'widgets/calculator/index.html',
     files: ['widgets/calculator/index.html', 'widgets/calculator/words.js', 'widgets/calculator/calc-engine.js', 'widgets/calculator/fonts/InterItalic-21Board.woff2', 'widgets/calculator/fonts/Inter-OFL.txt'],
     languages: ['en', 'es', 'ru', 'uk'],
-    app: { menu: 'strip', first: ['hide', 'clear-history'], undo: ['clear-history'] },   // first mirrors the menus Sheet's App menu column. The strip: the tab would sit on Hide the answer.
+    app: { menu: 'strip', first: ['canvas', 'history', 'steps', 'words', 'swap', 'hide', 'clear-history'], undo: ['clear-history'] },   // first mirrors the menus Sheet's App menu column. The strip: the tab would sit on Hide the answer.
     color: '#ea580c',
     icon: '<svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7v3h-7z"/><circle cx="9" cy="13.5" r=".9" fill="currentColor" stroke="none"/><circle cx="12" cy="13.5" r=".9" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r=".9" fill="currentColor" stroke="none"/><circle cx="9" cy="17" r=".9" fill="currentColor" stroke="none"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/><circle cx="15" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>',
     // 900 × 600: the canvas beside the keys from the start, its problem big enough to read from the back of the room,
