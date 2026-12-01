@@ -78,10 +78,10 @@
  },
  {
   "id": "youtube-player",
-  "name": "Video Player",
+  "name": "Player",
   "color": "#b91c1c",
   "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"2.5\" y=\"4.5\" width=\"19\" height=\"15\" rx=\"3.5\"/><path d=\"M10 9.2v5.6l4.8-2.8z\" fill=\"currentColor\"/></svg>",
-  "description": "Play a video from YouTube, Google Drive, or Vimeo."
+  "description": "Play a video or Google Slides."
  },
  {
   "id": "image",

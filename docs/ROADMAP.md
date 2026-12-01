@@ -11,7 +11,7 @@ Done:
 - Settings › Pinned renames and unpins. Unpin keeps what's inside, in its window or in Settings for 30 days.
 
 Next:
-- A Video Player’s History shared by all its windows, pinned or not.
+- A Player’s History shared by all its windows, pinned or not.
 - Finding a closed window that isn't pinned, and telling Board Sync's copies apart.
 
 Dropped: naming a window without pinning it. Pin covers it.

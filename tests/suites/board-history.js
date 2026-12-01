@@ -409,7 +409,7 @@ module.exports = T => {
     ok(np === NAMES.join(', ') && NAMES.every(n => np.split(n).length === 2), `Windows in this version: the Name Picker’s line has each name once (${np})`);
     ok(rows.Timer === '5 minutes', `the Timer’s says 5 minutes (${rows.Timer})`);
     ok(rows.Dice === `${rolled[0]} and ${rolled[1]}`, `the Dice’s says what they rolled, ${rolled.join(' and ')} (${rows.Dice})`);
-    ok(rows['Video Player'] === 'Google Drive video', `a Video Player with no title: its site’s name, “Google Drive video” (${rows['Video Player']})`);
+    ok(rows['Player'] === 'Google Drive video', `a Player with no title: its site’s name, “Google Drive video” (${rows['Player']})`);
     const fits = () => page.$$eval('.open .inst .meta', els => els.map(m => {
       const row = m.closest('.inst').getBoundingClientRect(), s = m.querySelector('span').getBoundingClientRect();
       return s.right <= row.right + 0.5 && m.scrollWidth <= m.clientWidth ? '' : m.querySelector('b').textContent;

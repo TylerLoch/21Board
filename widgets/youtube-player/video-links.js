@@ -1,8 +1,8 @@
 /*
- * 21Board Video Player: reading a video's link (video-links.js)
- * ===============================================================
- * The one place that knows what a YouTube, Google Drive or Vimeo link looks like. The Video Player reads the link box
- * with it, and the board uses it to tell whether text pasted or dropped on the board is a video's link (board.js,
+ * 21Board Player: reading a video's or a deck's link (video-links.js)
+ * ====================================================================
+ * The one place that knows what a YouTube, Google Drive, Vimeo or Google Slides link looks like. The Player reads the
+ * link box with it, and the board uses it to tell whether text pasted or dropped on the board is such a link (board.js,
  * section 15c), so the two never disagree. Plain JavaScript, no dependencies: load it with <script src> (it defines
  * self.B21VideoLinks) or require() it from Node.
  */
@@ -20,6 +20,9 @@
   // today, 44 for some), its resource key; Vimeo's number, an unlisted video's hash (10 hex digits today).
   const DRIVE_ID = /^[A-Za-z0-9_-]{25,50}$/, DRIVE_KEY = /^[A-Za-z0-9_-]{8,64}$/;
   const VIMEO_ID = /^[1-9][0-9]{0,11}$/, VIMEO_HASH = /^[0-9a-f]{8,16}$/;
+  // A Google Slides deck's id (44 characters today; a deck published to the web, "2PACX-1v" and more, about 86), and a
+  // slide's (id.p3, id.g2a3b4c5d6e_0_12).
+  const SLIDES_ID = /^[A-Za-z0-9_-]{25,150}$/, SLIDE_ID = /^id\.[A-Za-z0-9_-]{1,100}$/;
 
   // "1h2m3s", "1m30s", "90s" or "90" → seconds (0: none, or not a time).
   function seconds(t) {
@@ -28,10 +31,10 @@
     const s = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
     return s > 0 && s <= MAX_START ? s : 0;
   }
-  // Text with a link to a video in it → { video: { source, id, hash, resourceKey, start, link } } (link: the part of
-  // the text that is the link, so a sentence, quotes or brackets around it are left out, as is the rest of an embed
-  // code), or { why } if there is none: what the link box says (the Video Player's say.* words), from the first link that told
-  // what it is.
+  // Text with a link to a video or a deck in it → { video: { source, id, hash, resourceKey, start, link } }, for a deck
+  // { video: { source: 'slides', id, published, slide, start: 0, link } } (link: the part of the text that is the link,
+  // so a sentence, quotes or brackets around it are left out, as is the rest of an embed code), or { why } if there is
+  // none: what the link box says (the Player's say.* words), from the first link that told what it is.
   function readText(text) {
     const all = String(text == null ? '' : text).replace(/&amp;/gi, '&').trim();   // (an embed code writes & as &amp;)
     if (!all) return { why: 'empty' };
@@ -45,7 +48,7 @@
     }
     return { why: why || 'none' };
   }
-  // Text that is just one link to a video, pasted or dropped on the board → that link (trimmed), else ''. Not a
+  // Text that is just one link to a video or a deck, pasted or dropped on the board → that link (trimmed), else ''. Not a
   // sentence with a link in it, an embed code, an id on its own (eleven letters could be anything) or a link to a
   // folder or a list: those do nothing on the board.
   function oneLink(text) {
@@ -78,10 +81,11 @@
   }
   // drive.google.com/file/d/<id>/… (also /file/u/<n>/d/<id>/…, and a school's older /a/<domain>/file/d/<id>/…),
   // /open?id=<id>, /uc?id=<id>; docs.google.com/file/d/<id>/…; with the resource key, if any. Drive's player has no
-  // start time. A folder, or a Google Doc, Sheet or Slides, is not a video.
-  const DOCS = { document: 'doc', spreadsheets: 'sheet', presentation: 'slides' };
+  // start time. A folder, or a Google Doc or Sheet, is not a video. Google Slides is a deck (fromSlides).
+  const DOCS = { document: 'doc', spreadsheets: 'sheet' };
   function fromDrive(u, host, path) {
     const p = path[0] === 'a' && path.length > 2 ? path.slice(2) : path;
+    if (host === 'docs.google.com' && p[0] === 'presentation') return fromSlides(u, p);
     let id = null;
     if (p[0] === 'file') { const q = p[1] === 'u' && /^\d+$/.test(p[2] || '') ? p.slice(3) : p.slice(1); if (q[0] === 'd') id = q[1] || null; }
     else if (host === 'drive.google.com' && p.length === 1 && (p[0] === 'open' || p[0] === 'uc')) id = u.searchParams.get('id');
@@ -90,6 +94,19 @@
     const key = u.searchParams.get('resourcekey');
     if (!id || !DRIVE_ID.test(id) || (key !== null && !DRIVE_KEY.test(key))) return null;
     return { video: { source: 'drive', id, resourceKey: key || '', start: 0 } };
+  }
+  // docs.google.com/presentation/d/<id>/… (edit, present, preview, view, copy, embed, pub, or nothing), and one published
+  // to the web, /d/e/<id>/… (d, then e, then an id, read first: a deck whose own id starts with "e" isn't published);
+  // after /u/<n>/, as Google writes it for a second account. The start slide: ?slide= or #slide=, if it is a slide's id.
+  // The link's own start, loop, delayms and rm are left out: the window's settings decide. With no d, it's the list of
+  // presentations; an id too short, or none, was cut off.
+  function fromSlides(u, p) {
+    const q = p[1] === 'u' && /^\d+$/.test(p[2] || '') ? p.slice(3) : p.slice(1);
+    if (q[0] !== 'd') return { why: 'presentations' };
+    const published = q[1] === 'e', id = q[published ? 2 : 1] || '';
+    if (!SLIDES_ID.test(id)) return /^[A-Za-z0-9_-]{0,24}$/.test(id) ? { why: 'cut' } : null;
+    const slide = u.searchParams.get('slide') || new URLSearchParams(u.hash.slice(1)).get('slide') || '';
+    return { video: { source: 'slides', id, published, slide: SLIDE_ID.test(slide) ? slide : '', start: 0 } };
   }
   // vimeo.com/<id>, /<id>/<hash> (unlisted), /channels/<name>/<id>, /groups/<name>/videos/<id>,
   // /showcase/<n>/video/<id>, /manage/videos/<id>(/<hash>) (the uploader's own address for it);
@@ -109,5 +126,5 @@
     return { video: { source: 'vimeo', id, hash, start: timeIn(u, 't') } };
   }
 
-  return Object.freeze({ readText, oneLink, isId, DRIVE_ID, DRIVE_KEY, VIMEO_ID, VIMEO_HASH, MAX_LINK, MAX_START });
+  return Object.freeze({ readText, oneLink, isId, DRIVE_ID, DRIVE_KEY, VIMEO_ID, VIMEO_HASH, SLIDES_ID, SLIDE_ID, MAX_LINK, MAX_START });
 }));

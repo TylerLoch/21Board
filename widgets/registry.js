@@ -239,20 +239,20 @@ self.BOARD21_WIDGETS = [
     permissions: []
   },
   {
-    // Its window plays a video from another company's site: YouTube, Google Drive or Vimeo (README). Its id is from
-    // when it played YouTube only, kept so saved boards and files still open it.
+    // Its window plays a video from another company's site, YouTube, Google Drive, or Vimeo, or Google Slides (README).
+    // Its id is from when it played YouTube only, kept so saved boards and files still open it.
     id: 'youtube-player',
-    name: 'Video Player',
-    description: 'Play a video from YouTube, Google Drive, or Vimeo.',
+    name: 'Player',
+    description: 'Play a video or Google Slides.',
     version: '1.0.0',
     entry: 'widgets/youtube-player/index.html',
     files: ['widgets/youtube-player/index.html', 'widgets/youtube-player/video-links.js', 'widgets/youtube-player/words.js'],   // (the board loads video-links.js too)
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#b91c1c',
     icon: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>',
-    // YouTube's player must be at least 200 × 200 px (kept for all three): where the board draws the window smaller
+    // YouTube's player must be at least 200 × 200 px (kept for all four): where the board draws the window smaller
     // than its CSS size, the widget raises its minimum to match (Board21.window.setMinSize). No shape lock: Shorts are
-    // tall.
+    // tall. A deck locks it to 16:9 itself (Lock 16:9 shape).
     window: { width: 480, height: 270, minWidth: 200, minHeight: 200 },
     clash: 'later',   // its content is which video, like a timer's time
     permissions: []

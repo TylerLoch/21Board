@@ -625,6 +625,16 @@ URL, its type checked by its bytes. `w` and `h` are its size in pixels, `name` t
 In a Board Sync device file or a Board history copy in the folder, a `src` of 32,768 characters or more is
 `{ "b21photo": … }`, naming its picture in `Photos/`. A smaller one stays in the file. See "The .21board file".
 
+The Player (`youtube-player`) saves a video or a Google Slides deck: `{ source, videoId, hash?, resourceKey?,
+published?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, or `"slides"`. Content
+with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash` is an unlisted Vimeo video's key, and
+`resourceKey` the key an older Drive file needs. A video may have `start`, in seconds. A deck has `published: true` when
+it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `videoUrl` is the link as pasted.
+`{ videoId: null, videoUrl: "", history }` is neither. `history` is the last 5 videos and decks shown, newest first,
+each with the same fields and a `title` when YouTube or Vimeo gave one. Its config is `{ lock16x9, toolbar, advance,
+loop, seconds }`, for decks: `true`, `false`, `false`, `false`, and `5` at first. `seconds` is 3, 5, 10, or 15. An older
+release reads a deck as no video. It shows the empty box, and its History leaves decks out.
+
 The Calculator (`calculator`) saves its engine's `serialize()`: `{ v: 2, expr, mode, pct?, closed?, frac?, history }`.
 `expr` is the problem on the canvas, as its keys were pressed. `mode` is `"edit"`, `"done"`, or `"error"`, `pct` the
 percent rule it was worked out with, `closed` the number of `)` and box ends that = added, and `frac: true` that ⇄

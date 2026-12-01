@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, renamePage, fillNote, DEV_WIDGET, DRIVE_PICK,
     readFolder, setUpSync, linkFolder, syncDev, hear, eventually, stamped, STAMPED, SITES, marked, parts, boardUp,
-    VID2, YT_TITLES, D1, RK, V1, VH, VIMEO_TITLES, VMSG, stubVideos, ytWin, ytLook, ytShow, picLook, picOpen,
+    VID2, YT_TITLES, D1, RK, V1, VH, VIMEO_TITLES, S1, VMSG, stubVideos, ytWin, ytLook, ytShow, picLook, picOpen,
     picFile, PMSG, BASE, OLD_WIDGETS
   } = T;
   return [
@@ -1029,7 +1029,7 @@ module.exports = T => {
     const want = { timer: 'Count down with presets and an alarm.', 'task-timer': 'Count down a schedule of activities on a pie, with an alarm.', calendar: 'See the month, mark days, and count down.',
       clock: 'Show the time, analog or digital, and the date.', notes: 'Write directions, reminders, or the day’s agenda.', 'name-picker': 'Pick names at random, or make groups and brackets.',
       'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll one to six dice.', 'traffic-light': 'Show noise level or work time in red, yellow, and green.',
-      'youtube-player': 'Play a video from YouTube, Google Drive, or Vimeo.', image: 'Show a picture you open or paste.', '21sketch': 'Draw with the district’s whiteboard app.',
+      'youtube-player': 'Play a video or Google Slides.', image: 'Show a picture you open or paste.', '21sketch': 'Draw with the district’s whiteboard app.',
       '21timer': 'Run the district’s classroom timer app.', '21doccam': 'Show work with the district’s document camera app.', 'zones-check-in': 'Check in on how your class feels.',
       weather: 'See the weather and what to wear.' };
     const offTips = Object.keys(want).filter(id => tips[id] !== want[id]);
@@ -1683,13 +1683,13 @@ module.exports = T => {
     const tips = await B(() => Object.fromEntries(window.__board21.catalog().map(w => [w.id, w.description])));
     ok(tips.notes === 'Write directions, reminders, or the day’s agenda.', `Notes: “${tips.notes}”`);
     ok(tips['traffic-light'] === 'Show noise level or work time in red, yellow, and green.', `Traffic Light: “${tips['traffic-light']}”`);
-    ok(tips['youtube-player'] === 'Play a video from YouTube, Google Drive, or Vimeo.', `Video Player: “${tips['youtube-player']}”`);
+    ok(tips['youtube-player'] === 'Play a video or Google Slides.', `Player: “${tips['youtube-player']}”`);
     const vp = await B(() => window.__board21.openWidget('youtube-player')); await connected(vp);
     const vpHelp = await ytWin(page, vp).locator('#help').textContent();
-    ok(vpHelp === 'Paste a link from YouTube, Google Drive, or Vimeo.', `the Video Player’s help: “${vpHelp}”`);
+    ok(vpHelp === 'From YouTube, Google Drive, Vimeo, or Google Slides.', `the Player’s help: “${vpHelp}”`);
     await ytShow(page, 'hello there', vp);
     const vpErr = (await ytLook(page, vp)).err;
-    ok(vpErr === 'Paste a YouTube, Google Drive, or Vimeo link.' && vpErr === VMSG.none, `the Video Player’s error: “${vpErr}”`);
+    ok(vpErr === 'Paste a YouTube, Drive, Vimeo, or Slides link.' && vpErr === VMSG.none, `the Player’s error: “${vpErr}”`);
     const pic = await B(() => window.__board21.openWidget('image')); await connected(pic);
     await picOpen(page, picFile('notes.txt', Buffer.from('hello'), 'text/plain'), pic, PMSG.type);
     const picErr = (await picLook(page, pic)).err;
@@ -1955,16 +1955,17 @@ module.exports = T => {
     VIDEOS.forEach(([, want, what], k) => ok(got[k][0] === want && got[k][1] === shown(want), `BoardHistory.lines: ${what}: “${shown(want)}” (${JSON.stringify(got[k]).slice(0, 300)})`));
     // The sites' names are the widget's own (its SOURCES), which the board keeps a copy of.
     const SITES = [...fs.readFileSync(path.join(ROOT, 'widgets', 'youtube-player', 'index.html'), 'utf8').matchAll(/(\w+): \{\s*name: '([^']+)', isId\b/g)].map(m => [m[1], m[2]]);
-    const plain = { youtube: yt, drive: dr, vimeo: vi };
-    ok(SITES.length === 3 && SITES.every(([s]) => plain[s]), `(the widget’s three sites: ${JSON.stringify(SITES)})`);
+    const sl = { source: 'slides', videoId: S1, videoUrl: `https://docs.google.com/presentation/d/${S1}/edit` };
+    const plain = { youtube: yt, drive: dr, vimeo: vi, slides: sl };
+    ok(SITES.length === 4 && SITES.every(([s]) => plain[s]), `(the widget’s four sites: ${JSON.stringify(SITES)})`);
     const named = await B(list => list.map(d => window.__board21.history.lines['youtube-player'](d)), SITES.map(([s]) => listed(plain[s] || yt)));
-    SITES.forEach(([s, name], k) => ok(named[k] === `${name} video`, `the site’s name is the widget’s: “${name} video” (${named[k]})`));
+    SITES.forEach(([s, name], k) => { const want = s === 'slides' ? name : `${name} video`; ok(named[k] === want, `the site’s name is the widget’s: “${want}” (${named[k]})`); });
     // In the widget dev window, which doesn't load video-links.js, the line skips the checks that need it.
     const bare = await B(list => { const L = self.B21VideoLinks; self.B21VideoLinks = undefined; try { return list.map(d => window.__board21.history.lines['youtube-player'](d)); } finally { self.B21VideoLinks = L; } },
       [listed(yt), listed(dr), { source: 'youtube', videoId: VID2 }]);
     ok(JSON.stringify(bare) === JSON.stringify(['YouTube video', 'Google Drive video', '']), `without video-links.js, as in the dev window: the site’s name, and no line for no link (${JSON.stringify(bare)})`);
     const NOTE_LINK = 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefghij/edit?usp=sharing', NOTE_LINE = NOTE_LINK.slice(0, 79) + '…';
-    const WINS = VIDEOS.slice(0, 9), vk = k => 'youtube-player:' + (k + 1), nameOf = k => 'Video Player' + (k ? ' ' + (k + 1) : '');
+    const WINS = VIDEOS.slice(0, 9), vk = k => 'youtube-player:' + (k + 1), nameOf = k => 'Player' + (k ? ' ' + (k + 1) : '');
     const at = k => ({ x: 8 + 270 * (k % 5), y: 8 + 300 * Math.floor(k / 5), w: 262, h: 280 });
     const exp = { format: '21board', formatVersion: 1, kind: 'full', exportedAt: new Date().toISOString(), board: { name: 'Videos' },
       instances: WINS.map(([data], k) => ({ widgetId: 'youtube-player', instance: k + 1, open: true, z: k + 1, rect: at(k), data, config: null }))

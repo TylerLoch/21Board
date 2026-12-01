@@ -11,19 +11,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.11.30-8';
+const VERSION = '2026.12.01-4';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '1693203f';
+const BUILD = '5f58c48d';
 const FILES = {
-  './': '46cfdfb9a212a761',
-  'index.html': '46cfdfb9a212a761',
-  'board.js': '6f2198b15dacadc2',
-  'sdk/board21.js': 'c8c5664392c30a77',
+  './': 'c186919da16097ca',
+  'index.html': 'c186919da16097ca',
+  'board.js': 'daffe725db4d0992',
+  'sdk/board21.js': 'f56febfc0eb95a44',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'd98a0201e318ecb3',
+  'widgets/registry.js': '56db8d5f85ed419d',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -79,9 +79,9 @@ const FILES = {
   'widgets/dice/words.js': '6943019d7028e8fa',
   'widgets/traffic-light/index.html': 'aef3d9ed351ee704',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
-  'widgets/youtube-player/index.html': '86dd5685aede0767',
-  'widgets/youtube-player/video-links.js': 'ecbaaaedf678b5ce',
-  'widgets/youtube-player/words.js': '365ff08430efeaf4',
+  'widgets/youtube-player/index.html': 'c5550b4ae8024c12',
+  'widgets/youtube-player/video-links.js': '393d75a845b6649d',
+  'widgets/youtube-player/words.js': '1bb9ad250d65ed90',
   'widgets/image/index.html': '09c3cab749591419',
   'widgets/image/words.js': 'a1ec67b2f97a73f9',
   'widgets/calculator/index.html': 'd8b44c0061c17f57',

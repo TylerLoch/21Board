@@ -1,4 +1,5 @@
-// The Video Player: YouTube, Google Drive, and Vimeo links, its History, and Board Sync.
+// The Player (its suites from before Google Slides keep the name Video Player): YouTube, Google Drive, Vimeo, and
+// Google Slides links, its History, and Board Sync.
 'use strict';
 module.exports = T => {
   const {
@@ -7,7 +8,7 @@ module.exports = T => {
     VID2, YT_TITLES, YT_LABEL, OEMBED, EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES,
     DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED, DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, VMSG, vidFrames, DRIVE_CODE,
     VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames, ytMenu, ytData, ytChoose, ytShow, ytHistory, ytPick, drawPic,
-    copyText, contrast, wordsOf, setLanguage, BASE
+    copyText, contrast, wordsOf, setLanguage, contentOf, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, BASE
   } = T;
   // The link box with Cancel, as a teacher meets it: another tab picks a video while a link is typed here.
   const linkBoxWithCancel = async (p, other) => {
@@ -26,14 +27,14 @@ module.exports = T => {
     // needed), what the video sites see, kiosk mode's menu and Drive there, and what IT needs to know.
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').replace(/\s+/g, ' '), registrySrc = fs.readFileSync(path.join(ROOT, 'widgets', 'registry.js'), 'utf8');
     ok(!/sends nothing|nothing anywhere|All data stays/.test(readme), 'and no longer says 21Board sends nothing anywhere');
-    const row = readme.slice(readme.indexOf('| **Video Player**'), readme.indexOf('| **21Sketch**'));
-    ok(/^\| \*\*Video Player\*\* \|.*History/.test(row) && row.includes('oEmbed without cookies') && !/YouTube Player/.test(readme), 'its row in Included widgets names the History and asks for titles without cookies, and the README calls it the Video Player');
+    const row = readme.slice(readme.indexOf('| **Player**'), readme.indexOf('| **21Sketch**'));
+    ok(/^\| \*\*Player\*\* \|.*History/.test(row) && row.includes('oEmbed without cookies') && !/YouTube Player/.test(readme), 'its row in Included widgets names the History and asks for titles without cookies, and the README calls it the Player');
     ok(!/widget that goes online/.test(readme + registrySrc), 'the README and registry don’t call it the one built-in widget that goes online (the district apps’ windows do too)');
     const kioskDoc = readme.slice(readme.indexOf('## Kiosk mode'), readme.indexOf('## District apps'));
-    ok(/Video Player/.test(kioskDoc) && /\*Open in …\*/.test(kioskDoc) && /Anyone with the link/.test(kioskDoc), 'the README’s Kiosk mode section says the Video Player’s menu has no Open in … there, and that a Drive video plays there only if it’s shared with Anyone with the link');
+    ok(/Player/.test(kioskDoc) && /\*Open in …\*/.test(kioskDoc) && /Anyone with the link/.test(kioskDoc), 'the README’s Kiosk mode section says the Player’s menu has no Open in … there, and that a Drive video plays there only if it’s shared with Anyone with the link');
     const it = readme.slice(readme.lastIndexOf('**For IT**'));
-    ok(it.includes('A CSP for its page, `widgets/youtube-player/index.html`, needs `frame-src https://www.youtube.com https://drive.google.com https://player.vimeo.com`') && it.includes('connect-src https://www.youtube.com https://vimeo.com'),
-      'the README’s note for IT names the Video Player’s page (its folder keeps the old name) and the CSP it needs: frame-src for the three players, connect-src for the titles');
+    ok(it.includes('A CSP for its page, `widgets/youtube-player/index.html`, needs `frame-src https://www.youtube.com https://drive.google.com https://player.vimeo.com https://docs.google.com`') && it.includes('connect-src https://www.youtube.com https://vimeo.com'),
+      'the README’s note for IT names the Player’s page (its folder keeps the old name) and the CSP it needs: frame-src for the three players and Google Slides, connect-src for the titles');
     ok(it.includes('YouTube\'s player also contacts Google\'s ad servers.') && it.includes('Drive plays what the signed-in account can open. In a kiosk, or with third-party cookies blocked, only files shared with *Anyone with the link* play.'),
       'and the ad servers, and plainly which Drive videos play in a kiosk or with third-party cookies blocked');
     // The data format guide opens with the same value.
@@ -48,10 +49,10 @@ module.exports = T => {
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);
     const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'youtube-player'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, languages: a.languages, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: a.external, description: a.description }; });
-    ok(reg && reg.name === 'Video Player' && reg.version === '1.0.0' && reg.entry === 'widgets/youtube-player/index.html' && JSON.stringify(reg.files) === '["widgets/youtube-player/index.html","widgets/youtube-player/video-links.js","widgets/youtube-player/words.js"]' &&
+    ok(reg && reg.name === 'Player' && reg.version === '1.0.0' && reg.entry === 'widgets/youtube-player/index.html' && JSON.stringify(reg.files) === '["widgets/youtube-player/index.html","widgets/youtube-player/video-links.js","widgets/youtube-player/words.js"]' &&
       reg.clash === 'later' && reg.permissions.length === 0 && !reg.external && reg.win.width === 480 && reg.win.height === 270 && reg.win.minWidth >= 200 && reg.win.minHeight >= 200 && !reg.win.aspectRatio && reg.description,
-      `it is in the registry as the Video Player (its id still youtube-player): version 1.0.0, three files (the page, video-links.js, and words.js), clash 'later', no extra permissions, 480 × 270, at least 200 × 200, no shape lock (${JSON.stringify(reg && reg.win)})`);
-    ok(reg && reg.description === 'Play a video from YouTube, Google Drive, or Vimeo.' && /<title>Video Player<\/title>/.test(src), `its description and page title (${reg && reg.description})`);
+      `it is in the registry as the Player (its id still youtube-player): version 1.0.0, three files (the page, video-links.js, and words.js), clash 'later', no extra permissions, 480 × 270, at least 200 × 200, no shape lock (${JSON.stringify(reg && reg.win)})`);
+    ok(reg && reg.description === 'Play a video or Google Slides.' && /<title>Player<\/title>/.test(src), `its description and page title (${reg && reg.description})`);
     const manifest = JSON.parse(/<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src)[1]);
     ok(manifest.id === 'youtube-player' && manifest.name === reg.name && manifest.version === reg.version && ['width', 'height', 'minWidth', 'minHeight'].every(k => manifest.window[k] === reg.win[k]) &&
       JSON.stringify(manifest.languages) === JSON.stringify(reg.languages), 'its manifest block matches the registry entry');
@@ -60,16 +61,16 @@ module.exports = T => {
     // In the Widget Picker; opening it shows the link box and asks YouTube for nothing.
     await page.click('.picker-btn.left'); await page.waitForTimeout(250);
     const tile = page.locator('[data-widget="youtube-player"]');
-    ok(await tile.count() === 1 && (await tile.innerText()).trim() === 'Video Player', `the Widget Picker’s tile reads “Video Player” (${await tile.count() && (await tile.innerText()).trim()})`);
+    ok(await tile.count() === 1 && (await tile.innerText()).trim() === 'Player', `the Widget Picker’s tile reads “Player” (${await tile.count() && (await tile.innerText()).trim()})`);
     await tile.click(); await page.waitForTimeout(1200);
     ok(await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('youtube-player:1'); return !!w && w.connected; })), 'tapping it opens a window, which connects');
-    ok((await page.locator('.win[data-ikey="youtube-player:1"] .win-label').innerText()).trim() === 'Video Player', 'its window’s title is “Video Player”');
+    ok((await page.locator('.win[data-ikey="youtube-player:1"] .win-label').innerText()).trim() === 'Player', 'its window’s title is “Player”');
     let a = await ytLook(page);
     ok(a.ask && !a.player && !a.offline && a.frames === 0 && yt.hits.length === 0, 'a new window shows the link box, and nothing is asked of YouTube yet');
     ok(await ytMenu(page) === '', `the link box has no window menu items of its own (${await ytMenu(page)})`);
     const box = await ytWin(page).locator('html').evaluate(() => ({ title: document.querySelector('#ask h1').textContent, help: document.getElementById('help').textContent, go: document.getElementById('go').textContent.trim(),
       label: document.getElementById('link').getAttribute('aria-label'), focused: document.activeElement === document.getElementById('link') }));
-    ok(box.title === 'Show a video' && box.help === 'Paste a link from YouTube, Google Drive, or Vimeo.' && box.go === 'Show video' && box.label === 'Video link' && !box.focused,
+    ok(box.title === 'Paste a link' && box.help === 'From YouTube, Google Drive, Vimeo, or Google Slides.' && box.go === 'Show' && box.label === 'Link' && !box.focused,
       `the link box: a short title, one line of help, a field and a button, in sentence case, and the field isn't focused by itself (no keyboard popping up): ${JSON.stringify(box)}`);
 
     // Links: every form it reads, and what it turns away.
@@ -348,7 +349,7 @@ module.exports = T => {
     const tight = [], fitted = [], said = new Set();
     // (text that gets each of the link box's messages)
     const G = '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms', texts = ['not a link', '', 'https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345', 'https://vimeo.com/showcase/11223344',
-      `https://docs.google.com/document/d/${G}/edit`, `https://docs.google.com/spreadsheets/d/${G}/edit`, `https://docs.google.com/presentation/d/${G}/edit`];
+      `https://docs.google.com/document/d/${G}/edit`, `https://docs.google.com/spreadsheets/d/${G}/edit`, 'https://docs.google.com/presentation/u/0/', `https://docs.google.com/presentation/d/${G.slice(0, 20)}/edit`];
     {
       for (const text of texts) {
         await ytWin(page).locator('#link').fill(text); await ytWin(page).locator('#go').click(); await page.waitForTimeout(300);
@@ -368,9 +369,9 @@ module.exports = T => {
       `the smallest link box fits, title on one line, with each of its ${Object.keys(VMSG).length} messages (${tight.length ? 'not: ' + tight.join('; ') : fitted.length + ' fitted, 200 × 200'})`);
     await ytWin(page).locator('#cancel').click(); await page.waitForTimeout(400);
     // The same in Українська, whose words are longer: each message from its table, nothing scrolls or is cut off, and
-    // Cancel and Show video keep one row, their words whole, with or without a message. Then at 281 × 231, where the
+    // Cancel and Show keep one row, their words whole, with or without a message. Then at 281 × 231, where the
     // small-window rules stop. The heading gives way only to a message with no room.
-    const UK = wordsOf('youtube-player', 'uk'), keys = ['none', 'empty', 'folder', 'list', 'doc', 'sheet', 'slides'];
+    const UK = wordsOf('youtube-player', 'uk'), keys = ['none', 'empty', 'folder', 'list', 'doc', 'sheet', 'presentations', 'cut'];
     ok(await setLanguage(page, 'youtube-player:1', 'uk') && await eventually(async () => (await ytLook(page)).player), 'the Video Player switches to Українська from its menu, back on its video');
     await linkBoxWithCancel(page, other);
     const ukBox = () => ytWin(page).locator('html').evaluate(async () => {
@@ -382,14 +383,14 @@ module.exports = T => {
     });
     const ukFits = (b, key) => b.err === (key ? UK.t('say.' + key) : '') && b.scrolls <= 1 && !b.off.length && b.cancel && b.row && b.whole;
     let ukPlain = await ukBox();
-    ok(ukPlain.w <= 202 && ukPlain.h <= 202 && ukFits(ukPlain, '') && ukPlain.heading, `Українська at 200 × 200 with Cancel and no message: the heading shows, and Cancel and Show video share a row (${JSON.stringify(ukPlain)})`);
+    ok(ukPlain.w <= 202 && ukPlain.h <= 202 && ukFits(ukPlain, '') && ukPlain.heading, `Українська at 200 × 200 with Cancel and no message: the heading shows, and Cancel and Show share a row (${JSON.stringify(ukPlain)})`);
     const ukBad = [];
     for (const [i, text] of texts.entries()) {
       await ytWin(page).locator('#link').fill(text); await ytWin(page).locator('#go').click(); await page.waitForTimeout(300);
       const b = await ukBox();
       if (!ukFits(b, keys[i]) || b.w > 202 || b.h > 202) ukBad.push(JSON.stringify(b));
     }
-    ok(!ukBad.length, `Українська at 200 × 200 with Cancel: each of the ${texts.length} messages from its table, nothing scrolls or is cut off, and Cancel and Show video share a row, their words whole${ukBad.length ? ' (not: ' + ukBad.join('; ') + ')' : ''}`);
+    ok(!ukBad.length, `Українська at 200 × 200 with Cancel: each of the ${texts.length} messages from its table, nothing scrolls or is cut off, and Cancel and Show share a row, their words whole${ukBad.length ? ' (not: ' + ukBad.join('; ') + ')' : ''}`);
     await page.evaluate(() => window.__board21.setRect('youtube-player:1', { x: 20, y: 20, w: 281, h: 271 })); await page.waitForTimeout(600);
     await ytWin(page).locator('#link').fill(''); await page.waitForTimeout(300);
     ukPlain = await ukBox();
@@ -927,7 +928,8 @@ module.exports = T => {
       ['', VMSG.empty], ['   ', VMSG.empty], ['hello there', VMSG.none], ['javascript:alert(1)', VMSG.none], ['https://www.dailymotion.com/video/x8abc12', VMSG.none],
       [`https://drive.google.com/drive/folders/${F}`, VMSG.folder], [`https://drive.google.com/drive/folders/${F}?usp=sharing`, VMSG.folder], [`https://drive.google.com/drive/u/0/folders/${F}`, VMSG.folder],
       ['https://drive.google.com/drive/my-drive', VMSG.folder], [`https://drive.google.com/folderview?id=${F}`, VMSG.folder], [`https://drive.google.com/embeddedfolderview?id=${F}#grid`, VMSG.folder],
-      [`https://docs.google.com/document/d/${G}/edit`, VMSG.doc], [`https://docs.google.com/spreadsheets/d/${G}/edit#gid=0`, VMSG.sheet], [`https://docs.google.com/presentation/d/${G}/edit?usp=sharing`, VMSG.slides],
+      [`https://docs.google.com/document/d/${G}/edit`, VMSG.doc], [`https://docs.google.com/spreadsheets/d/${G}/edit#gid=0`, VMSG.sheet], ['https://docs.google.com/presentation/u/0/', VMSG.presentations],
+      [`https://docs.google.com/presentation/d/${G.slice(0, 20)}/edit?usp=sharing`, VMSG.cut],
       [`https://docs.google.com/forms/d/${G}/viewform`, VMSG.none],
       [`https://drive.google.com/file/d/short/view`, VMSG.none], [`https://drive.google.com/file/d/${D1}%22%3E%3Cimg/view`, VMSG.none], [`https://drive.google.com/file/d/${'x'.repeat(80)}/view`, VMSG.none],
       [`https://drive.google.com.example.org/file/d/${D1}/view`, VMSG.none], [`https://example.org/drive.google.com/file/d/${D1}/view`, VMSG.none], [`https://drive.google.com/open?id=${D1}&resourcekey=%3Cscript%3E`, VMSG.none],
@@ -1318,6 +1320,364 @@ module.exports = T => {
     ok(yt.hits.every(u => /^https:\/\/(www\.youtube\.com|drive\.google\.com|player\.vimeo\.com|vimeo\.com\/api\/oembed\.json)/.test(u)), `only the video sites’ players and titles were asked for (${yt.hits.length})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
+  }],
+  ['Player: Google Slides links (every form, published or not, the start slide, what is turned away and why, pasted on the board)', async (browser) => {
+    // The link reader, from Node, as the board and the widget load it.
+    const VL = require(path.join(ROOT, 'widgets', 'youtube-player', 'video-links.js'));
+    const P = 'https://docs.google.com/presentation';
+    // [text, deck id, published, start slide, the link in it (left out: the text itself, if it is only a link)]
+    const forms = [
+      [`${P}/d/${S1}/edit?usp=sharing`, S1, false, ''], [`${P}/d/${S1}/edit#slide=id.p3`, S1, false, 'id.p3'],
+      [`${P}/d/${S1}/edit?slide=id.g2a3b4c5d6e_0_12`, S1, false, 'id.g2a3b4c5d6e_0_12'],
+      [`${P}/d/${S1}/present`, S1, false, ''], [`${P}/d/${S1}/preview`, S1, false, ''], [`${P}/d/${S1}/view`, S1, false, ''], [`${P}/d/${S1}/copy`, S1, false, ''],
+      [`${P}/d/${S1}/embed?start=false&loop=false&delayms=3000`, S1, false, ''], [`${P}/u/1/d/${S1}/edit`, S1, false, ''],
+      [`https://docs.google.com/a/ccsd21.org/presentation/d/${S1}/edit`, S1, false, ''], [`docs.google.com/presentation/d/${S1}/edit`, S1, false, ''],
+      [`http://docs.google.com/presentation/d/${S1}/edit`, S1, false, ''],
+      [`${P}/d/e/${SP}/pub?start=false&loop=false&delayms=3000`, SP, true, ''], [`${P}/u/0/d/e/${SP}/pub`, SP, true, ''],
+      [`${P}/d/e/${SP}/embed?start=true&loop=true&delayms=10000&slide=id.p5`, SP, true, 'id.p5'],
+      [SLIDES_CODE, SP, true, '', `${P}/d/e/${SP}/embed?start=false&loop=false&delayms=3000`],
+      [`Today’s slides: “${P}/d/${S2}/edit?usp=sharing” for the warm-up.`, S2, false, '', `${P}/d/${S2}/edit?usp=sharing`],
+      [`${P}/d/${SE}/edit`, SE, false, ''], [`${P}/d/${S1}/edit#slide=<script>`, S1, false, null]
+    ];
+    const wrong = forms.filter(([text, id, published, slide, link]) => {
+      const v = VL.readText(text).video;
+      return !v || v.source !== 'slides' || v.id !== id || v.published !== published || v.start !== 0 || (slide !== null && v.slide !== slide) || (slide === null && v.slide !== '') ||
+        (link !== undefined ? v.link !== link : slide !== null && v.link !== text);
+    }).map(f => f[0].slice(0, 90) + ' → ' + JSON.stringify(VL.readText(f[0])));
+    ok(!wrong.length, `every form of a Google Slides link is read to its deck, published or not, with its start slide (${forms.length} forms${wrong.length ? '; wrong: ' + wrong.join('; ') : ''})`);
+    ok(VL.SLIDES_ID instanceof RegExp && VL.SLIDE_ID instanceof RegExp && VL.SLIDES_ID.test(S1) && VL.SLIDES_ID.test(SP) && VL.SLIDE_ID.test('id.p3'), 'video-links.js gives SLIDES_ID and SLIDE_ID beside the other ids');
+    const refused = [
+      [P, 'presentations'], [`${P}/`, 'presentations'], [`${P}/u/0/`, 'presentations'], [`${P}/u/0/?tgif=d`, 'presentations'], [`${P}/create`, 'presentations'],
+      [`${P}/d/${S1.slice(0, 20)}/edit`, 'cut'], [`${P}/d/`, 'cut'], [`${P}/d/e/`, 'cut'], [`${P}/d/e`, 'cut'],
+      [`${P}/d/${S1}%22%3E%3Cimg/edit`, 'none'], [`${P}/d/${S1}<script>/edit`, 'none'], [`${P}/d/${'a'.repeat(151)}/edit`, 'none'],
+      [`https://docs.google.com.example.org/presentation/d/${S1}/edit`, 'none'], [`https://example.org/docs.google.com/presentation/d/${S1}/edit`, 'none'],
+      [`ftp://docs.google.com/presentation/d/${S1}/edit`, 'none'],
+      [`https://docs.google.com/document/d/${S1}/edit`, 'doc'], [`https://docs.google.com/spreadsheets/d/${S1}/edit`, 'sheet']
+    ];
+    const why = refused.filter(([t, w]) => { const r = VL.readText(t); return r.video || r.why !== w; }).map(([t, w]) => `${t.slice(0, 80)} → ${JSON.stringify(VL.readText(t))}, not ${w}`);
+    ok(!why.length, `what is turned away says why: the Slides home page, a cut-off link, an id it can’t use, another site, a Doc and a Sheet (${refused.length} kinds${why.length ? '; wrong: ' + why.join('; ') : ''})`);
+    const one = [[`${P}/d/${S1}/edit#slide=id.p3`, true], [SLIDES_CODE, false], [`See ${P}/d/${S1}/edit today`, false], [`${P}/u/0/`, false]].filter(([t, opens]) => VL.oneLink(t) !== (opens ? t : ''));
+    ok(!one.length, `oneLink: a Slides link alone is one link; its embed code, a sentence with one, and the Slides home page aren’t (${one.map(([t]) => t.slice(0, 60)).join('; ')})`);
+
+    // On the board: Ctrl+V with a Slides link opens a Player on that deck, as for a video.
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const yt = await stubVideos(ctx);
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const wins = () => page.evaluate(() => Array.from(window.__board21.state.insts.entries()).filter(([k, i]) => k.startsWith('youtube-player:') && i.open).map(([k]) => k).sort((a, b) => +a.split(':')[1] - +b.split(':')[1]));
+    const pasteOnBoard = async text => { await copyText(page, text); await page.mouse.click(30, 330); await page.keyboard.press('Control+V'); };
+    for (const [text, want, src, what] of [
+      [`${P}/d/${S1}/edit#slide=id.p3`, { source: 'slides', videoId: S1, slide: 'id.p3' }, SLIDES_EMBED(S1, { slide: 'id.p3' }), 'a Slides link with a start slide'],
+      [`${P}/d/e/${SP}/pub?start=false&loop=false&delayms=3000`, { source: 'slides', videoId: SP, published: true }, SLIDES_EMBED(SP, { published: true }), 'a published Slides link']]) {
+      const n = (await wins()).length;
+      await pasteOnBoard(text);
+      ok(await eventually(async () => (await wins()).length === n + 1), `${what}: Ctrl+V on the board opens a Player`);
+      const ik = (await wins()).slice(-1)[0];
+      ok(!!ik && await eventually(async () => (await ytLook(page, ik)).src === src), `${what}: it shows that deck (${ik && (await ytLook(page, ik)).src})`);
+      const d = ik ? await ytData(page, ik) : null, bb = await page.evaluate(() => window.__board21.boundsRect());
+      const m = ik ? await page.evaluate(ik => { const r = window.__board21.state.insts.get(ik).rect; return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }, ik) : { x: 0, y: 0 };
+      ok(!!d && Object.entries(want).every(([k, v]) => d[k] === v) && d.videoUrl === text && (d.history || []).length === 1 && !('start' in d) && await page.evaluate(() => window.__board21.state.focused) === ik &&
+        Math.abs(m.x - (bb.x + bb.w / 2)) < 40 && Math.abs(m.y - (bb.y + bb.h * 0.42)) < 40,
+        `${what}: saved as if pasted into it, in the middle of the board, in front and selected (${JSON.stringify(d && Object.assign({}, d, { history: (d.history || []).length }))})`);
+      for (const k of await wins()) await page.evaluate(k => window.__board21.closeWin(k, { quiet: true }), k);
+      await page.waitForTimeout(300);
+    }
+    for (const [text, what] of [[`${P}/u/0/`, 'the Slides home page'], [SLIDES_CODE, 'a Slides embed code']]) {
+      const n = (await wins()).length;
+      await pasteOnBoard(text); await page.waitForTimeout(900);
+      ok((await wins()).length === n, `${what}: Ctrl+V opens nothing`);
+    }
+    await lockBoard(page, 'widgets');
+    const n = (await wins()).length;
+    await pasteOnBoard(`${P}/d/${S1}/edit`); await page.waitForTimeout(900);
+    ok((await wins()).length === n && await page.locator('.toast', { hasText: 'The board is locked.' }).count() > 0, 'locked: a Slides link opens nothing, and the board says it’s locked');
+    await unlockBoard(page);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Player: Google Slides in the window (edge to edge, 16:9, the menu and its settings, nothing reloads mid-lesson, taps and keys, History, offline, Board history)', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const yt = await stubVideos(ctx);
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const IK = 'youtube-player:1', P = 'https://docs.google.com/presentation', link1 = `${P}/d/${S1}/edit?usp=sharing`;
+    const DEFAULTS = { lock16x9: true, toolbar: false, advance: false, loop: false, seconds: 5 };
+    const decks = () => yt.loads(/^https:\/\/docs\.google\.com\/presentation\//);
+    const deckOf = p => vidFrames(p).find(f => /^https:\/\/docs\.google\.com\/presentation\//.test(f.url()));
+    const conf = (p = page, ik = IK) => p.evaluate(ik => { const c = window.__board21.state.conf.get(ik); return c === undefined ? null : c; }, ik);
+    const rect = (ik = IK) => page.evaluate(ik => Object.assign({}, window.__board21.state.insts.get(ik).rect), ik);
+    const setRect = (w, h) => page.evaluate(([ik, w, h]) => window.__board21.setRect(ik, { x: 40, y: 40, w, h: h + 40 }), [IK, w, h]);
+    // The window's content as drawn (its frame's CSS size), and the slide's box in the deck's frame.
+    const shape = () => ytWin(page).locator('html').evaluate(() => ({ w: innerWidth, h: innerHeight }));
+    const slideBox = () => inDeck(() => window.__box());
+    const fills = b => !!b && Math.abs(b.w - b.iw) <= 1 && Math.abs(b.h - b.ih) <= 1 && b.x <= 0.5 && b.y <= 0.5;
+    const is169 = s => Math.abs(s.w / s.h / (16 / 9) - 1) <= 0.01;
+    // The menu's checks: each row with a check, and each number, by its label (the History left out).
+    const checks = () => page.evaluate(ik => Object.fromEntries(window.__board21.state.wins.get(ik).menuItems.flatMap(i => i.choices ? i.choices.map(c => [c.label, !!c.checked])
+      : i.checked !== undefined && !/^history:/.test(i.id) ? [[i.label, i.checked]] : [])), IK);
+    // A row of the window menu tapped, by its id (false, and the menu closed again, if there is none).
+    const choose = async (id, p = page) => { await p.click(`.win[data-ikey="${IK}"] .win-label`); const b = p.locator(`#menu [data-act="widget"][data-id="${id}"]`);
+      if (!await b.count()) { await p.keyboard.press('Escape'); return false; } await b.click(); await p.waitForTimeout(400); return true; };
+    // Something read in the deck's frame (null: no deck).
+    const inDeck = async (fn, p = page) => { const f = deckOf(p); return f ? f.evaluate(fn).catch(() => null) : null; };
+    const change = async (p = page) => { if (!(await ytLook(p)).ask) await choose('remove', p); };
+
+    // 1. The name: Player in the Widget Picker, with today's icon and color, and in the title bar.
+    const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'youtube-player'); return { name: a.name, color: a.color, icon: a.icon, description: a.description }; });
+    await page.click('.picker-btn.left'); await page.waitForTimeout(250);
+    const tile = page.locator('[data-widget="youtube-player"]');
+    const t = await tile.evaluate(b => ({ name: b.querySelector('.widget-name').textContent.trim(), tip: b.getAttribute('aria-description'), icon: b.querySelector('.widget-icon').innerHTML, c: b.querySelector('.widget-icon').style.getPropertyValue('--c') }));
+    ok(reg.name === 'Player' && t.name === 'Player' && t.tip === 'Play a video or Google Slides.' && reg.color === '#b91c1c' && t.c === '#b91c1c' &&
+      t.icon === '<svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"></rect><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"></path></svg>',
+      `the Widget Picker’s tile reads Player, with today’s icon and red, and the tooltip “Play a video or Google Slides.” (${JSON.stringify(t)})`);
+    await tile.click(); await page.waitForTimeout(1200);
+    ok(await eventually(() => page.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }, IK)), '(tapping it opens a window)');
+    ok((await page.locator(`.win[data-ikey="${IK}"] .win-label`).innerText()).trim() === 'Player', 'its title bar reads Player');
+    // 2. A new window (480 × 270): the box's words, in sentence case.
+    const box = Object.assign(await contentOf(page, IK), await ytWin(page).locator('html').evaluate(() => ({ title: document.querySelector('#ask h1').textContent, help: document.getElementById('help').textContent,
+      go: document.getElementById('go').textContent.trim(), link: document.getElementById('link').placeholder })));
+    ok(box.w === 480 && box.h === 270 && box.title === 'Paste a link' && box.help === 'From YouTube, Google Drive, Vimeo, or Google Slides.' && box.go === 'Show' && box.link === 'Link',
+      `a new window (480 × 270): Paste a link, the help line, Link, and Show (${JSON.stringify(box)})`);
+
+    // 3. A deck: Google's frame, edge to edge, on black, nothing over it; its rules, its name, and no Referer.
+    await ytShow(page, link1);
+    let a = await ytLook(page);
+    ok(a.player && a.frames === 1 && a.src === SLIDES_EMBED(S1), `Show puts the deck in the window: ${a.src}`);
+    ok(JSON.stringify(await ytData(page)) === JSON.stringify({ source: 'slides', videoId: S1, videoUrl: link1, history: [{ source: 'slides', videoId: S1, videoUrl: link1 }] }) && await conf() === null,
+      `saved as { source, videoId, videoUrl, history }, and no settings saved (${JSON.stringify(await ytData(page))}; ${JSON.stringify(await conf())})`);
+    const cover = await ytWin(page).locator('html').evaluate(() => { const f = document.querySelector('#player iframe'), out = [];
+      for (const fx of [0.02, 0.25, 0.5, 0.75, 0.98]) for (const fy of [0.02, 0.25, 0.5, 0.75, 0.98]) out.push(document.elementFromPoint(innerWidth * fx, innerHeight * fy) === f);
+      const r = f.getBoundingClientRect(); return { all: out.every(Boolean), fills: r.left === 0 && r.top === 0 && Math.abs(r.width - innerWidth) < 1 && Math.abs(r.height - innerHeight) < 1, bg: getComputedStyle(document.getElementById('player')).backgroundColor,
+        allow: f.getAttribute('allow'), fs: f.hasAttribute('allowfullscreen'), ref: f.getAttribute('referrerpolicy'), sandbox: f.hasAttribute('sandbox'), title: f.title }; });
+    ok(cover.all && cover.fills && cover.bg === 'rgb(0, 0, 0)', 'the frame fills the window on black, and nothing of the widget’s is drawn over any part of it');
+    ok(cover.allow.split(/;\s*/).sort().join() === 'autoplay,fullscreen' && cover.fs && cover.ref === 'no-referrer' && !cover.sandbox && cover.title === 'Google Slides presentation',
+      `allow="${cover.allow}", allowfullscreen, referrerpolicy="${cover.ref}", no sandbox, named “${cover.title}”`);
+    ok(await eventually(async () => await inDeck(() => window.__ref) === ''), 'the stand-in loads, and Google isn’t told where the board is (no Referer)');
+    ok(is169(await shape()) && await eventually(async () => fills(await slideBox()), 3000), `a new window takes the 16:9 shape, and the slide fills its frame, with no bars (${JSON.stringify(await slideBox())})`);
+
+    // 4. 16:9: a tall window takes the deck's shape; Lock 16:9 shape off lets it be 4:3; a video is never locked.
+    await setRect(270, 480); await page.waitForTimeout(600);
+    let s = await shape();
+    ok(is169(s) && await eventually(async () => fills(await slideBox()), 3000), `a window made tall (270 × 480) takes the 16:9 shape, and the slide fills it (${s.w} × ${s.h}; ${JSON.stringify(await slideBox())})`);
+    await choose('lock');
+    ok(JSON.stringify(await conf()) === JSON.stringify(Object.assign({}, DEFAULTS, { lock16x9: false })), `Lock 16:9 shape off is saved (${JSON.stringify(await conf())})`);
+    await setRect(480, 360); await page.waitForTimeout(600); s = await shape();
+    ok(Math.abs(s.w / s.h / (4 / 3) - 1) <= 0.01, `with it off, a resize to 4:3 holds (${s.w} × ${s.h})`);
+    await choose('lock'); await page.waitForTimeout(400); s = await shape();
+    ok(is169(s) && JSON.stringify(await conf()) === JSON.stringify(DEFAULTS), `on again: 16:9 again (${s.w} × ${s.h})`);
+    // (On the Chromebook board at the default Size the window is drawn at least 354 px each way, to keep 200 on screen.)
+    await change(); await setRect(270, 480); await page.waitForTimeout(600); s = await shape();
+    ok(s.h === 480 && s.w < s.h, `Change slides: the shape lock is gone, and the window stays tall (${s.w} × ${s.h})`);
+    await ytShow(page, `https://youtu.be/${VID}`); await page.waitForTimeout(300); s = await shape();
+    ok((await ytLook(page)).src === EMBED(VID) && s.h === 480 && s.w < s.h, `a YouTube video in a tall window stays tall (${s.w} × ${s.h})`);
+    // The smallest box: Size 200% on the 1920 × 1080 panel, the window at its smallest.
+    await change(); await ytShow(page, link1);
+    await page.setViewportSize({ width: 1920, height: 1080 }); await page.evaluate(ik => { window.__board21.setBoardScale(2); window.__board21.setRect(ik, { x: 20, y: 20, w: 50, h: 60 }); }, IK); await page.waitForTimeout(800);
+    s = await shape();
+    ok(is169(s) && s.h >= 200 && s.h <= 203 && await eventually(async () => fills(await slideBox()), 3000), `the smallest window at Size 200% on 1920 × 1080: 16:9, at least 200 px tall, the slide filling it (${s.w} × ${s.h})`);
+    await page.setViewportSize({ width: 1366, height: 768 }); await page.evaluate(ik => { window.__board21.setBoardScale(0.8); }, IK);
+    await setRect(480, 270); await page.waitForTimeout(600);
+
+    // 5. The menu, with a deck and a video in the History; with the video; in kiosk mode.
+    let menu = `Open in Google Slides | — | Change slides | Refresh slides | — | Lock 16:9 shape | Show slide toolbar | — | Auto-advance | Loop slides | Seconds per slide | Seconds per slide | — | History | ${SLIDES_LABEL(S1)} | ${YT_LABEL[VID]}`;
+    ok(await eventually(async () => await ytMenu(page) === menu, 3000), `with a deck, the menu has its rows, then the History (${await ytMenu(page)})`);
+    ok(JSON.stringify(await checks()) === JSON.stringify({ 'Lock 16:9 shape': true, 'Show slide toolbar': false, 'Auto-advance': false, 'Loop slides': false, 3: false, 5: true, 10: false, 15: false }),
+      `checked: Lock 16:9 shape and 5 (${JSON.stringify(await checks())})`);
+    ok(await ytPick(page, YT_LABEL[VID]) && await ytMenu(page) === `Open in YouTube | — | Change video | — | History | ${YT_LABEL[VID]} | ${SLIDES_LABEL(S1)}`, `with a video, today’s menu (${await ytMenu(page)})`);
+    ok(await ytPick(page, SLIDES_LABEL(S1)) && (await ytLook(page)).src === SLIDES_EMBED(S1), 'the deck again, from the History');
+    const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
+    await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
+    ok(await eventually(async () => (await ytLook(k)).src === SLIDES_EMBED(S1)) && await eventually(async () => await ytMenu(k) === menu.replace('Open in Google Slides | — | ', '')), `kiosk mode leaves out Open in Google Slides and its line (${await ytMenu(k)})`);
+    await k.close();
+
+    // 6. Settings: each one is saved and gives its address; a reload keeps them; another tab shows them at once.
+    let o = {};
+    for (const [id, more] of [['toolbar', { toolbar: true }], ['advance', { advance: true }], ['loop', { loop: true }], ['seconds:10', { seconds: 10 }]]) {
+      Object.assign(o, more);
+      await choose(id);
+      const c = await conf(), src = (await ytLook(page)).src;
+      ok(JSON.stringify(c) === JSON.stringify(Object.assign({}, DEFAULTS, o)) && src === SLIDES_EMBED(S1, o), `${id}: saved, and the frame’s address follows (${JSON.stringify(c)}; ${src})`);
+      if (id === 'toolbar') ok(await eventually(async () => { const b = await slideBox(); return !!b && b.bar && Math.abs(b.h - (b.ih - 36)) <= 1; }, 3000), 'Show slide toolbar: no rm=minimal, so the stand-in draws its bar under the slide');
+    }
+    await page.reload(); await boardUp(page);
+    ok(await eventually(async () => (await ytLook(page)).src === SLIDES_EMBED(S1, o)) && JSON.stringify(await conf()) === JSON.stringify(Object.assign({}, DEFAULTS, o)), `a reload keeps them (${(await ytLook(page)).src})`);
+    const B = await ctx.newPage(); B.on('pageerror', e => errors.push('[B] ' + e.message));
+    await B.goto(BASE); await boardUp(B);
+    ok(await eventually(async () => (await ytLook(B)).src === SLIDES_EMBED(S1, o)), 'a second tab shows them');
+    for (const [id, back] of [['toolbar', { toolbar: false }], ['advance', { advance: false }], ['loop', { loop: false }], ['seconds:5', { seconds: 5 }]]) {
+      Object.assign(o, back);
+      await choose(id);
+      ok(await eventually(async () => (await ytLook(B)).src === SLIDES_EMBED(S1, o), 3000), `${id} changed here: the other tab shows it at once (${(await ytLook(B)).src})`);
+    }
+
+    // 8. Taps and keys go to the slides, and the window never moves from inside.
+    await page.bringToFront();
+    const r0 = await rect(), fb = await page.locator(`.win[data-ikey="${IK}"] iframe`).boundingBox(), mid = { x: fb.x + fb.width / 2, y: fb.y + fb.height / 2 };
+    await eventually(async () => await inDeck(() => typeof window.__box === 'function'));
+    await page.mouse.click(mid.x, mid.y); await page.waitForTimeout(300);
+    let st = await inDeck(() => ({ clicks: window.__clicks, slide: window.__slide, keys: window.__keys })) || {};
+    ok(st.clicks === 1 && st.slide === 2 && JSON.stringify(await rect()) === JSON.stringify(r0), `a click on the deck reaches the slides (Slide ${st.slide}), and the window doesn’t move`);
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200);
+    st = await inDeck(() => ({ slide: window.__slide, keys: window.__keys })) || {};
+    ok(st.keys === 1 && st.slide === 3, `then ArrowRight reaches them too (Slide ${st.slide})`);
+    await page.mouse.move(mid.x, mid.y); await page.mouse.down(); await page.mouse.move(mid.x + 120, mid.y + 70, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(300);
+    ok(JSON.stringify(await rect()) === JSON.stringify(r0), `a drag that starts on the deck doesn’t move the window (${JSON.stringify(await rect())})`);
+
+    // 7. Nothing reloads the deck mid-lesson: not one more request for it, the same frame, the same slide.
+    const s0 = await inDeck(() => window.__slide), h0 = decks();
+    await ytWin(page).locator('#player iframe').evaluate(f => { f.__mark = 1; }).catch(() => {});
+    const reloaded = [];
+    const still = async what => { await page.waitForTimeout(500);
+      const same = s0 !== null && decks() === h0 && await ytWin(page).locator('#player iframe').evaluate(f => f.__mark === 1).catch(() => false) && await inDeck(() => window.__slide) === s0;
+      if (!same) reloaded.push(what); };
+    await setRect(640, 360); await still('a resize');
+    await page.evaluate(ik => window.__board21.setMaximized(ik, true), IK); await page.waitForTimeout(400); await page.evaluate(ik => window.__board21.setMaximized(ik, false), IK); await still('filling the board and back');
+    await lockBoard(page, 'all'); await still('Lock everything'); await unlockBoard(page); await still('unlocking');
+    await choose('lock'); await still('Lock 16:9 shape off'); await choose('lock'); await still('Lock 16:9 shape on');
+    const d0 = await ytData(page);
+    await saveData(B, IK, d0); await still('the same deck saved again by another tab');
+    await saveData(B, IK, Object.assign({}, d0, { history: d0.history.map(e => e.source === 'youtube' ? Object.assign({}, e, { title: 'Our class video' }) : e) })); await still('a History title arriving for the video');
+    ok(await eventually(async () => (await ytHistory(page)).includes('Our class video'), 3000), '(that title shows in the History)');
+    await choose('lock', B); await still('Lock 16:9 shape off in another tab');
+    ok(await eventually(async () => (await conf()).lock16x9 === false, 3000), '(that reached this tab)');
+    await choose('lock', B); await still('Lock 16:9 shape on in another tab');
+    ok(!reloaded.length, `none of these loads the deck again or changes the slide${reloaded.length ? ': not ' + reloaded.join(', ') : ''}`);
+    await choose('refresh');
+    ok(await eventually(async () => decks() === h0 + 1 && (await ytLook(page)).src === SLIDES_EMBED(S1) && await inDeck(() => window.__slide === 1 && window.__clicks === 0) === true, 3000),
+      `Refresh slides loads it once more, at the same address, back at Slide 1 (${decks() - h0} more)`);
+    await B.close();
+
+    // 9. Open in Google Slides: a new tab, with no opener; a published deck opens its /pub address.
+    for (const [text, want] of [[`${P}/d/${S1}/edit#slide=id.p3`, SLIDES_OPEN(S1, { slide: 'id.p3' })], [`${P}/d/e/${SP}/pub`, SLIDES_OPEN(SP, { published: true })]]) {
+      await change(); await ytShow(page, text);
+      const [tab] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), choose('open')]);
+      ok(!!tab && tab.url() === want && await tab.evaluate(() => window.opener === null), `Open in Google Slides opens ${want} in a new tab the board can’t reach (${tab && tab.url()})`);
+      if (tab) await tab.close();
+    }
+
+    // 10. History: one entry per deck, whatever its slide; tapping one; never asked for a title.
+    await page.click(`.win[data-ikey="${IK}"] .win-label`); await page.click('#menu [data-act="reset"]'); await page.click('#menu [data-act="reset-yes"]');
+    ok(await eventually(async () => (await ytLook(page)).ask && await ytData(page) === null && await conf() === null), 'Reset: no deck, no History, no settings');
+    for (const text of [`https://youtu.be/${VID}`, `${P}/d/${S1}/edit`, `${P}/d/${S2}/edit`, `${P}/d/${S1}/edit#slide=id.p5`]) { await change(); await ytShow(page, text); }
+    let d = await ytData(page);
+    ok(await eventually(async () => JSON.stringify(await ytHistory(page)) === JSON.stringify(['✓ ' + SLIDES_LABEL(S1), SLIDES_LABEL(S2), YT_LABEL[VID]]), 3000) &&
+      d.history[0].slide === 'id.p5' && d.history[0].videoUrl === `${P}/d/${S1}/edit#slide=id.p5` && d.slide === 'id.p5',
+      `a deck shown again from another slide is listed once, at the top, with that slide (${JSON.stringify(await ytHistory(page))})`);
+    ok(await ytPick(page, SLIDES_LABEL(S2)) && await eventually(async () => (await ytLook(page)).src === SLIDES_EMBED(S2)), `tapping another deck shows it (${(await ytLook(page)).src})`);
+    ok(!yt.asked.some(x => x.id === S1 || x.id === S2) && yt.hits.filter(u => /docs\.google\.com/.test(u)).every(u => /^https:\/\/docs\.google\.com\/presentation\/d\/(e\/)?[\w-]+\/(embed\?|edit|pub)/.test(u)),
+      'nothing is asked about a deck: Google gets only the slides');
+
+    // 11. Filling the board, the corner clock on: the frame ends above ▦ and the clock.
+    await setCornerClock(page, 'on');
+    await page.evaluate(ik => window.__board21.setMaximized(ik, true), IK); await page.waitForTimeout(800);
+    const clear = await (async () => {
+      const top = await page.evaluate(ik => { const vis = e => { const s = getComputedStyle(e), b = e.getBoundingClientRect(); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && b.width > 0; };
+        const r = document.querySelector(`.win[data-ikey="${ik}"] iframe`).getBoundingClientRect();
+        return { x: r.left, y: r.top, w: r.width, h: r.height, marks: Array.from(document.querySelectorAll('.picker-btn, .corner-clock')).filter(vis).map(e => { const b = e.getBoundingClientRect(); return { name: e.className, x: b.left, y: b.top, w: b.width, h: b.height }; }) }; }, IK);
+      const f = await ytWin(page).locator('html').evaluate(() => { const r = document.querySelector('#player iframe').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, iw: innerWidth, ih: innerHeight }; });
+      const sx = top.w / f.iw, sy = top.h / f.ih, fr = { x: top.x + f.x * sx, y: top.y + f.y * sy, w: f.w * sx, h: f.h * sy };
+      return { hit: top.marks.filter(c => Math.min(c.x + c.w, fr.x + fr.w) - Math.max(c.x, fr.x) > 0.5 && Math.min(c.y + c.h, fr.y + fr.h) - Math.max(c.y, fr.y) > 0.5).map(c => c.name), marks: top.marks.length };
+    })();
+    ok(clear.marks >= 3 && !clear.hit.length, `in a window that fills the board, ▦ and the clock never cover the slides (${clear.hit.join(', ') || clear.marks + ' marks clear'})`);
+    await page.evaluate(ik => window.__board21.setMaximized(ik, false), IK); await page.waitForTimeout(400);
+
+    // 13. Offline: the slides' own line; back online, the deck again.
+    await ytPick(page, SLIDES_LABEL(S1));
+    await eventually(async () => (await ytLook(page)).src === SLIDES_EMBED(S1, { slide: 'id.p5' }) && await inDeck(() => window.__slide) === 1, 3000);
+    const h1 = decks();
+    await ctx.setOffline(true); await page.waitForTimeout(500);
+    a = await ytLook(page);
+    ok(a.offline && a.frames === 0 && a.text === 'You’re offline. The slides come back when you’re online.', `offline: “${a.text}”`);
+    await ctx.setOffline(false);
+    ok(await eventually(async () => (await ytLook(page)).src === SLIDES_EMBED(S1, { slide: 'id.p5' }) && decks() === h1 + 1), `online again: the deck, loaded once more (${decks() - h1})`);
+
+    // 14. Saved content checked, by a deck's own rules.
+    const send = x => page.evaluate(([ik, x]) => window.__board21.state.wins.get(ik).post('data', { data: x, reason: 'remote' }), [IK, x]);
+    const good = { source: 'slides', videoId: S2, videoUrl: `${P}/d/${S2}/edit` };
+    const wrongly = [];
+    for (const [x, want, what] of [
+      [{ source: 'slides', videoId: S1.slice(0, 20), videoUrl: '' }, null, 'an id too short'], [{ source: 'slides', videoId: S1 + '<', videoUrl: '' }, null, 'an id with <'],
+      [{ source: 'slides', videoId: S1, published: 'yes', videoUrl: '' }, null, 'a published of “yes”'], [{ source: 'slides', videoId: S1, slide: '<b>', videoUrl: '' }, SLIDES_EMBED(S1), 'a slide of <b>'],
+      [{ source: 'slides', videoId: S1 }, null, 'no link'], [{ source: 'slides', videoId: SP, published: true, slide: 'id.p2', videoUrl: '' }, SLIDES_EMBED(SP, { published: true, slide: 'id.p2' }), 'a published deck from a slide']]) {
+      await send(good); await page.waitForTimeout(250);
+      await send(x); await page.waitForTimeout(300);
+      const l = await ytLook(page);
+      if (want ? l.src !== want : !(l.ask && l.frames === 0)) wrongly.push(`${what}: ${l.ask ? 'the box' : l.src}`);
+    }
+    ok(!wrongly.length, `saved content is checked: a damaged deck shows the box, a damaged slide is dropped (${wrongly.join('; ') || '6 kinds'})`);
+
+    // 15. Board history: "Google Slides", or a title a crafted History has.
+    const lines = await page.evaluate(list => list.map(x => window.__board21.history.lines['youtube-player'](x)), [
+      Object.assign({}, good, { history: [good] }), Object.assign({}, good, { history: [Object.assign({}, good, { title: 'Water cycle' })] }), { source: 'slides', videoId: 'short', videoUrl: '' }]);
+    ok(JSON.stringify(lines) === JSON.stringify(['Google Slides', 'Water cycle', '']), `Board history’s line for a deck: Google Slides, or its title, and none for a damaged one (${JSON.stringify(lines)})`);
+
+    // 16. Export and import keep the deck, its slide, and the settings.
+    await change(); await ytShow(page, `${P}/d/${S1}/edit#slide=id.p3`); await choose('loop'); await choose('seconds:15');
+    const full = await page.evaluate(() => window.__board21.buildExport('full')), tpl = await page.evaluate(() => window.__board21.buildExport('template'));
+    const fi = full.instances.find(i => i.widgetId === 'youtube-player'), ti = tpl.instances.find(i => i.widgetId === 'youtube-player'), wantConf = Object.assign({}, DEFAULTS, { loop: true, seconds: 15 });
+    ok(fi && fi.data.source === 'slides' && fi.data.videoId === S1 && fi.data.slide === 'id.p3' && JSON.stringify(fi.config) === JSON.stringify(wantConf) && ti && ti.data === null && JSON.stringify(ti.config) === JSON.stringify(wantConf),
+      `a full export has the deck, its slide, and the settings; a blank template keeps the settings (${JSON.stringify(fi && fi.config)}; ${JSON.stringify(ti && ti.config)})`);
+    const ctx2 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await stubVideos(ctx2);
+    const p2 = await ctx2.newPage(); p2.on('pageerror', e => errors.push('[2] ' + e.message));
+    await p2.goto(BASE); await boardUp(p2);
+    await p2.evaluate(f => window.__board21.applyImport(f, 'replace'), full);
+    ok(await eventually(async () => (await ytLook(p2)).src === SLIDES_EMBED(S1, { slide: 'id.p3', loop: true, seconds: 15 })), `importing it shows the same deck, slide, and settings (${(await ytLook(p2)).src})`);
+    await ctx2.close();
+
+    // 17. In Українська the frame is named in Ukrainian, and the menu stays English.
+    const enMenu = await ytMenu(page);
+    ok(await setLanguage(page, IK, 'uk'), 'the Player switches to Українська from its menu');
+    const name = wordsOf('youtube-player', 'uk').t('slidesFrame');
+    ok(name !== 'Google Slides presentation' && await eventually(async () => await ytWin(page).locator('html').evaluate(() => (document.querySelector('#player iframe') || {}).title) === name) && await eventually(async () => await ytMenu(page) === enMenu),
+      `Українська: the slides are named “${name}”, and the menu stays English (${await ytMenu(page)})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Player: Board Sync with Google Slides (a deck on one device and a video on the other: the later one wins; a setting reaches the other device; Lock 16:9 there doesn’t restart it)', async (browser) => {
+    const errors = [];
+    const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
+    await stubVideos(A.c); const yb = await stubVideos(B.c);
+    const P = 'https://docs.google.com/presentation';
+    const ik = await addWin(A.p, 'youtube-player');
+    await ytShow(A.p, `https://youtu.be/${VID}`, ik);
+    await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
+    const ikB = await ikOf(B.p, await A.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik));
+    ok(!!ikB && await eventually(async () => (await ytLook(B.p, ikB)).src === EMBED(VID)), 'the smartboard shows the laptop’s video');
+    const k = d => d === A ? ik : ikB;
+    const choose = async (d, id) => { await d.p.click(`.win[data-ikey="${k(d)}"] .win-label`); const b = d.p.locator(`#menu [data-act="widget"][data-id="${id}"]`);
+      if (!await b.count()) { await d.p.keyboard.press('Escape'); return false; } await b.click(); await d.p.waitForTimeout(400); return true; };
+    const pick = async (d, link) => { if (!(await ytLook(d.p, k(d))).ask) await choose(d, 'remove'); await ytShow(d.p, link, k(d)); };
+    const look = async d => { const l = await ytLook(d.p, k(d)), data = await ytData(d.p, k(d));
+      return { src: l.src, source: data && data.source, video: data && data.videoId, top: ((await ytHistory(d.p, k(d))) || [])[0], wins: (await winList(d.p)).filter(x => x.widgetId === 'youtube-player').length }; };
+    // 1. A deck and a video picked on the two devices before they sync: the later one wins, with its History.
+    for (const [first, firstLink, then, thenLink, label, want] of [
+      [A, `${P}/d/${S1}/edit`, B, `https://youtu.be/${VID2}`, 'a deck on the laptop, then a video on the smartboard', { src: EMBED(VID2), source: 'youtube', video: VID2, top: '✓ ' + YT_LABEL[VID2] }],
+      [A, `https://youtu.be/${VID}`, B, `${P}/d/${S1}/edit`, 'a video on the laptop, then a deck on the smartboard', { src: SLIDES_EMBED(S1), source: 'slides', video: S1, top: '✓ ' + SLIDES_LABEL(S1) }]]) {
+      await pick(first, firstLink); await syncNow(first.p); await first.p.waitForTimeout(1500);
+      await pick(then, thenLink); await then.p.waitForTimeout(300); await syncNow(then.p);
+      await exchange(A, B); await A.p.waitForTimeout(800);
+      const good = x => x.wins === 1 && x.src === want.src && x.source === want.source && x.video === want.video && x.top === want.top;
+      let a, b;
+      await eventually(async () => { a = await look(A); b = await look(B); return good(a) && good(b); }, 4000);
+      ok(good(a) && good(b), `${label} (later): that one on both, with its History, and no copy (laptop ${JSON.stringify(a)}; smartboard ${JSON.stringify(b)})`);
+    }
+    // 2. Auto-advance on the laptop reaches the smartboard's frame.
+    await choose(A, 'advance'); await syncNow(A.p); await exchange(A, B);
+    ok(await eventually(async () => (await ytLook(B.p, ikB)).src === SLIDES_EMBED(S1, { advance: true }), 4000), `Auto-advance on the laptop: the smartboard’s frame gets start=true (${(await ytLook(B.p, ikB)).src})`);
+    // 3. Lock 16:9 shape off on the laptop: the smartboard has it, and its deck isn't loaded again.
+    await B.p.waitForTimeout(500);
+    const hits = yb.loads(/^https:\/\/docs\.google\.com\/presentation\//);
+    await ytWin(B.p, ikB).locator('#player iframe').evaluate(f => { f.__mark = 1; }).catch(() => {});
+    await choose(A, 'lock'); await syncNow(A.p); await exchange(A, B);
+    ok(await eventually(async () => ((await B.p.evaluate(ik => window.__board21.state.conf.get(ik), ikB)) || {}).lock16x9 === false, 4000), 'Lock 16:9 shape off on the laptop reaches the smartboard’s settings');
+    await B.p.waitForTimeout(800);
+    ok(yb.loads(/^https:\/\/docs\.google\.com\/presentation\//) === hits && await ytWin(B.p, ikB).locator('#player iframe').evaluate(f => f.__mark === 1).catch(() => false),
+      `and the smartboard’s deck isn’t loaded again (${yb.loads(/^https:\/\/docs\.google\.com\/presentation\//) - hits} more)`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await A.c.close(); await B.c.close();
   }],
   ];
 };

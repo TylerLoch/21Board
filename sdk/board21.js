@@ -188,7 +188,7 @@
         es: 'Restablecer',
         ru: 'Сбросить',
         uk: 'Скинути' },
-      'b21.cancel': { note: 'Button that closes what is open and changes nothing. In the Video Player, it puts back the video that was showing.',
+      'b21.cancel': { note: 'Button that closes what is open and changes nothing. In the Player it puts back the video or slides that were showing.',
         en: 'Cancel',
         es: 'Cancelar',
         ru: 'Отмена',
@@ -871,7 +871,7 @@
     });
     // A paste or a drop of files that the widget didn't take (preventDefault() on the document or an element) goes to the
     // board, which opens the pictures in new Picture windows. So does a paste of one link (no spaces): the board opens a
-    // Video Player for a video's. A paste in a text field is the field's. A dropped file never opens in place of the
+    // Player for a video's or a deck's. A paste in a text field is the field's. A dropped file never opens in place of the
     // widget.
     var filesOf = function (dt) { var out = []; for (var i = 0; dt && dt.files && i < dt.files.length && i < 100; i++) out.push(dt.files[i]); return out; };   // (the board opens 10 and asks for the rest again)
     var hasFiles = function (dt) { return !!dt && Array.prototype.indexOf.call(dt.types || [], 'Files') >= 0; };

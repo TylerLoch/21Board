@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.11.30-8';
-  const BOARD_BUILD = '1693203f';
+  const BOARD_VERSION = '2026.12.01-4';
+  const BOARD_BUILD = '5f58c48d';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -9731,19 +9731,20 @@
       'first-then-board-old': d => BoardHistory.lines['first-then-board'](d),   // TEMPORARY: first-then-board-old
       'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : n; }).filter(Boolean).join(', '),
       'task-timer-old': d => BoardHistory.lines['task-timer'](d),   // TEMPORARY: task-timer-old
-      // The video's title. Without one, the site's name and "video", such as "Vimeo video". The names are a copy of the
-      // widget's SOURCES. A Drive video never has a title. Content saved before Drive and Vimeo has no source, so it's
-      // YouTube's. Content the widget reads as no video gives no line, by video-links.js's checks. The dev window
-      // doesn't load video-links.js, so there only the types are checked.
+      // The Player's video's title. Without one, the site's name and "video", such as "Vimeo video". A Google Slides
+      // deck's: its title, or "Google Slides". The names are a copy of the widget's SOURCES. A Drive video or a deck
+      // never has a title. Content saved before Drive and Vimeo has no source, so it's YouTube's. Content the widget
+      // reads as no video gives no line, by video-links.js's checks. The dev window doesn't load video-links.js, so
+      // there only the types are checked.
       'youtube-player': d => {
         const L = self.B21VideoLinks, s = d.source === undefined ? 'youtube' : d.source;
         const sites = { youtube: ['YouTube', v => L.isId(v)], drive: ['Google Drive', v => L.DRIVE_ID.test(v), 'resourceKey', v => L.DRIVE_KEY.test(v)],
-          vimeo: ['Vimeo', v => L.VIMEO_ID.test(v), 'hash', v => L.VIMEO_HASH.test(v)] };
+          vimeo: ['Vimeo', v => L.VIMEO_ID.test(v), 'hash', v => L.VIMEO_HASH.test(v)], slides: ['Google Slides', v => L.SLIDES_ID.test(v)] };
         const [name, isId, key, isKey] = Object.prototype.hasOwnProperty.call(sites, s) ? sites[s] : [];
-        if (!name || typeof d.videoId !== 'string' || typeof d.videoUrl !== 'string') return '';
+        if (!name || typeof d.videoId !== 'string' || typeof d.videoUrl !== 'string' || (s === 'slides' && d.published !== undefined && d.published !== true)) return '';
         if (L && (!isId(d.videoId) || d.videoUrl.length > L.MAX_LINK || (key && d[key] !== undefined && d[key] !== '' && !(typeof d[key] === 'string' && isKey(d[key]))))) return '';
         const e = listOf(d.history).find(e => e && e.videoId === d.videoId);
-        return strOf(e && e.title) || `${name} video`;
+        return strOf(e && e.title) || (s === 'slides' ? name : `${name} video`);
       },
       timer: d => {
         if (typeof d.duration !== 'number' || !(d.duration >= 0 && d.duration <= 864e5)) return '';   // a day at most, as the Timer allows
@@ -13584,10 +13585,10 @@
   // there imports, as on the board), except from a widget uploaded in Developer mode. A paste in the board's own text
   // fields, or while a dialog is open, is theirs. Not while the board is locked (section 12b): it says so, as it does
   // for a window moved.
-  // A video link pasted or dropped on the board opens in a new Video Player (widgets/youtube-player) the same way, as if
-  // pasted into its link box: text that is one link (no other words) to a YouTube, Google Drive or Vimeo video, as the
-  // Video Player's own reader sees it (video-links.js, which index.html loads, so the two never disagree). Other text,
-  // and other links, do nothing. A picture on the clipboard wins over text.
+  // A video or Google Slides link pasted or dropped on the board opens in a new Player (widgets/youtube-player) the same
+  // way, as if pasted into its link box: text that is one link (no other words) to a YouTube, Google Drive or Vimeo
+  // video, or a Google Slides deck, as the Player's own reader sees it (video-links.js, which index.html loads, so the
+  // two never disagree). Other text, and other links, do nothing. A picture on the clipboard wins over text.
   // =====================================================================
   const PICTURE_ID = 'image', VIDEO_ID = 'youtube-player';
   const Pictures = {
@@ -13618,8 +13619,8 @@
       if (reason === 'drop' && f && typeof f.text === 'function' && /\.21board$|\.json$/i.test(f.name || '')) importFile(f);
       else if (!this.open(files, reason, reason === 'drop' ? w.middle() : null) && reason === 'paste' && typeof text === 'string') this.openLink(text, 'paste');
     },
-    // A Video Player for text that is one video link, in the middle of the board or near at, on that video. False when
-    // the text isn't one.
+    // A Player for text that is one video or deck link, in the middle of the board or near at, on that video or deck.
+    // False when the text isn't one.
     openLink(text, reason, at) {
       const L = self.B21VideoLinks, link = L && typeof L.oneLink === 'function' ? L.oneLink(text) : '';   // (not in the widget dev window: the dev page doesn't load it)
       if (!link || !getWidget(VIDEO_ID) || !Store.loaded) return false;
