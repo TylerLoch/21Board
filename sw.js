@@ -11,19 +11,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-16';
+const VERSION = '2026.12.01-20';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'e18dbb2c';
+const BUILD = '279fc182';
 const FILES = {
-  './': 'ca9f9eebad1bbf60',
-  'index.html': 'ca9f9eebad1bbf60',
-  'board.js': 'fda54336b5205ccd',
-  'sdk/board21.js': '537e787cc0afe726',
+  './': '3786a76835aeb409',
+  'index.html': '3786a76835aeb409',
+  'board.js': '57dd9870a94f5a43',
+  'sdk/board21.js': 'aaae7d09cbba76a6',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '92eb220172b90d2e',
+  'widgets/registry.js': '1e893576e6effcc5',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -33,7 +33,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '7fafab6d781d3316',
+  'sdk/app.js': '6a8bb9532598dbb3',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': '11edca7e390ac931',
   'widgets/timer/words.js': 'b29418ecee5d4da8',
@@ -83,10 +83,10 @@ const FILES = {
   'widgets/dice/words.js': '6943019d7028e8fa',
   'widgets/traffic-light/index.html': 'edd2db5d97e99a16',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
-  'widgets/youtube-player/index.html': 'f81c0e594da19b3a',
+  'widgets/youtube-player/index.html': '0e16bd46d135a4d3',
   'widgets/youtube-player/video-links.js': '393d75a845b6649d',
-  'widgets/youtube-player/words.js': '1bb9ad250d65ed90',
-  'widgets/image/index.html': '09c3cab749591419',
+  'widgets/youtube-player/words.js': '79967a0deeb1f5bb',
+  'widgets/image/index.html': '68cb3be3189cde86',
   'widgets/image/words.js': 'a1ec67b2f97a73f9',
   'widgets/calculator/index.html': 'd8b44c0061c17f57',
   'widgets/calculator/words.js': 'f310145fc3ba80bc',

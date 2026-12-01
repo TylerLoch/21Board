@@ -631,21 +631,33 @@ minutes as paused until that device updates.
 
 The Old Task Timer (`task-timer-old`) saves the same content. It's temporary.
 
-The Picture widget (`image`) saves `{ src, w, h, name, bytes }`. `src` is a PNG, JPEG, GIF, WebP, or AVIF `data:`
-URL, its type checked by its bytes. `w` and `h` are its size in pixels, `name` the file's name, `""` when pasted, and
-`bytes` its size. `{ src: null }` is no picture, after *Remove picture*. Its config is `{ fit: "whole" | "fill" }`.
-In a Board Sync device file or a Board history copy in the folder, a `src` of 32,768 characters or more is
-`{ "b21photo": … }`, naming its picture in `Photos/`. A smaller one stays in the file. See "The .21board file".
-
 The Player (`youtube-player`) saves a video or a Google Slides deck: `{ source, videoId, hash?, resourceKey?,
 published?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, or `"slides"`. Content
 with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash` is an unlisted Vimeo video's key, and
 `resourceKey` the key an older Drive file needs. A video may have `start`, in seconds. A deck has `published: true` when
 it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `videoUrl` is the link as pasted.
-`{ videoId: null, videoUrl: "", history }` is neither. `history` is the last 5 videos and decks shown, newest first,
-each with the same fields and a `title` when YouTube or Vimeo gave one. Its config is `{ lock16x9, toolbar, advance,
-loop, seconds }`, for decks: `true`, `false`, `false`, `false`, and `5` at first. `seconds` is 3, 5, 10, or 15. An older
-release reads a deck as no video. It shows the empty box, and its History leaves decks out.
+`{ videoId: null, videoUrl: "", history }` is none. `history` is the last 5 videos and decks shown, newest first,
+each with the same fields and a `title` when YouTube or Vimeo gave one. It never lists a picture. Its config is
+`{ lock16x9, toolbar, advance, loop, seconds, fit }`, for decks: `true`, `false`, `false`, `false`, and `5` at first.
+`seconds` is 3, 5, 10, or 15. An older release reads a deck as no video. It shows the empty box, and its History leaves
+decks out.
+
+A Player showing a picture saves `{ videoId: null, videoUrl: "", picture: { src, w, h, name, bytes }, history }`.
+`picture` is what the Picture widget saved, before the Player took its work in 2026.12.01-12. `src` is a PNG, JPEG,
+GIF, WebP, or AVIF `data:` URL, its type checked by its bytes. `w` and `h` are its size in pixels, `name` the file's
+name, `""` when pasted, and `bytes` its size. Its config's `fit` is `"whole"`, the default, or `"fill"`. In a Board
+Sync device file or a Board history copy in the folder, a `src` of 32,768 characters or more is `{ "b21photo": … }`,
+naming its picture in `Photos/`. A smaller one stays in the file. See "The .21board file".
+
+A Picture window (`image`) saved `{ src, w, h, name, bytes }`, or `{ src: null }` for no picture, with the config
+`{ fit }`. In Developer mode, Old Picture still opens one.
+
+**Older devices.** A device on a release before 2026.12.01-12 reads a Player showing a picture as no video. It shows
+the empty link box and keeps the picture as it came, unless the teacher shows a video there. Its own device file then
+holds the picture's name in `Photos/` without its fingerprint, so the other devices skip that window in its file, and a
+move made there doesn't reach them. Its tidy of `Photos/` doesn't see that name, so it may delete the picture a week
+on. A device on this release that names it puts it back at its next daily look, and the others wait for it meanwhile.
+This stops once that device updates.
 
 The Calculator (`calculator`) saves its engine's `serialize()`: `{ v: 2, expr, mode, pct?, closed?, frac?, history }`.
 `expr` is the problem on the canvas, as its keys were pressed. `mode` is `"edit"`, `"done"`, or `"error"`, `pct` the
@@ -770,14 +782,23 @@ The district apps (`external` in the registry: `21sketch` and `21doccam`) never 
 their own work in their own site's storage on the device. Their windows have an `inst` record like any other,
 and exports and Board history carry that (with `data` and `config` null), never an address.
 
-A 21Timer window (`21timer`), from before the Timer took its tile in 2026.12.01-3, becomes a Timer. That happens as
-21Board starts, in the tab that tidies window numbers, and when a file or a Board history version is read. The Timer
-takes its place on its page, with the same `rect`, `open`, `z`, `maximized`, and `createdAt`, the lowest Timer number
-free there, the default widget language, and no content. Its `wid` swaps `21timer` for `timer` at the start and adds
-`.21timer` at the end, so `21timer@1794460416170` becomes `timer@1794460416170.21timer`. One with no `wid` reads as
-`21timer@<createdAt>` first. Every device makes the same `wid`, so two devices make one Timer. Where the page has that
-`wid` already, the 21Timer window just goes. Its records go, and Board Sync shares both changes. One that Board Sync
-brings later, from a device on an older release, waits for the next start.
+A window of a widget whose work another took becomes that widget's window: a 21Timer window (`21timer`) a Timer, from
+2026.12.01-3, and a Picture window (`image`) a Player, from 2026.12.01-12. That happens as 21Board starts, in the tab
+that tidies window numbers, and when a file, a template, or a Board history version is read. The new window takes its
+place on its page, with the same `rect`, `open`, `z`, `maximized`, and `createdAt`, and the lowest number free there
+for its widget. Its `wid` swaps the old widget's id for the new one's at the start and adds `.` and the old id at the
+end, so `21timer@1794460416170` becomes `timer@1794460416170.21timer`, and `image@1794460416170` becomes
+`youtube-player@1794460416170.image`. One with no `wid` reads as `<old id>@<createdAt>` first. Every device makes the
+same `wid`, so two devices make one window. Where the page has that `wid` already, the old window just goes. If its
+picture or `fit` changed later than that Player's, the Player takes them first and keeps its `history`. Its records
+go, and Board Sync shares both changes. One that Board Sync brings later, from a device on an older release, waits for
+the next start. Until then a Picture window opens as Old Picture.
+
+A Timer made this way has the default widget language and no content. A Player keeps the Picture window's language,
+copy label, and pin, its picture as `picture`, `{ videoId: null, videoUrl: "", picture, history: [] }`, and its `fit`
+as `{ fit }`. Both keep the time they were chosen, so a later change on another device still wins. A window with no
+picture has no content, and a template's has none either. A Picture pin becomes a Player
+pin the same way, with the same name and the new `wid`, and the windows that show it show the new pin.
 
 ---
 
@@ -855,7 +876,7 @@ over, its versions stay for 30 days, marked with `deletedAt`. Board history › 
 back* adds the page again from its newest version, under its old `uid`. Then they go.
 
 **Pictures in windows' content** are kept once, not in every version. A `data:` URL over 32 KB in a top-level field
-of an instance's `data` goes into `photo` as `{ key: "pic-<hash>-<length>", data, pic: true, bytes, lastUsed }`, and
+of an instance's `data`, or one field down, such as a Player's `picture.src`, goes into `photo` as `{ key: "pic-<hash>-<length>", data, pic: true, bytes, lastUsed }`, and
 the body holds `{ "b21pic": "<key>" }` in its place. `pics` lists the keys. Reading a version puts the pictures back.
 A picture stays while any version names it. A version of a page with pictures costs what the page costs without
 them, usually a few KB.
@@ -1029,8 +1050,8 @@ on Chrome) reads it.
 | `data` (content) | ✅ | ❌ always `null` |
 | `media.background` (photo) | ✅ | ❌ (a template is for sharing; a photo may show the class) |
 
-A file's `21timer` window reads as a Timer, as under `data:…` above. *Add to this page* gives it a new `wid`, as it
-does every window.
+A file's `21timer` window reads as a Timer, and its `image` window as a Player, as under `data:…` above. So does a
+Picture pin in its `pinned`. *Add to this page* gives it a new `wid`, as it does every window.
 
 **A device file** (Board Sync, see `link:sync` above) names each page's photo in the folder's `Photos/` instead of
 holding it, so it stays small (a page with no photo has no `media`):
@@ -1049,13 +1070,13 @@ Otherwise the device keeps its own. To give a board to someone, use Export, sinc
 don't hold their photos. Exports, backups, and Board history work as before, with the photo inside or left out.
 
 **Pictures in windows.** A device file, and a Board history copy in the folder, names each picture in a window's
-content in `Photos/` instead of holding it. A picture is a base64 `data:` URL in a top-level field of `data`, at least
-32,768 and under 16e6 characters long. Its first bytes make it a PNG, JPEG, GIF, WebP, or AVIF. Its base64 is
+content in `Photos/` instead of holding it. A picture is a base64 `data:` URL in a top-level field of `data`, or one
+field down, such as a Player's `picture.src`, at least 32,768 and under 16e6 characters long. Its first bytes make it a PNG, JPEG, GIF, WebP, or AVIF. Its base64 is
 standard, so the picture read back is the same string. Board history keeps each picture of 32,768 characters or more
 once, too. The rule holds for every widget. Anything else stays in the file, a small icon too.
 
 ```js
-"data": { "src": { "b21photo": "3fa9c1d2e4b5a6f70123456789abcdef.gif" }, "w": 480, "h": 360, "name": "Volcano.gif", "bytes": 61234 },
+"data": { "videoId": null, "videoUrl": "", "picture": { "src": { "b21photo": "3fa9c1d2e4b5a6f70123456789abcdef.gif" }, "w": 480, "h": 360, "name": "Volcano.gif", "bytes": 61234 }, "history": [] },
 "vh": { "data": "k2j3h4a9b0" },        // device files only: the fingerprint of the content with its pictures in it
 "pending": { "data": [{ "v": […], "val": { … }, "h": "…" }] }   // a pending version that names a picture has its fingerprint too
 ```

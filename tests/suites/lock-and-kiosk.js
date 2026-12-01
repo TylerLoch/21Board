@@ -1005,9 +1005,9 @@ module.exports = T => {
     await frame('dice:1').locator('html').evaluate(() => { Board21.window.maximize(); Board21.window.close(); }); await page.waitForTimeout(500);
     ok((await inst('dice:1')).open && !(await inst('dice:1')).maximized, 'a widget can’t close or fill its own window');
     // Paste: refused and said. No new page.
-    await fresh(); let n = await count('image');
+    await fresh(); let n = await count('youtube-player');
     await paste(); await page.waitForTimeout(500);
-    ok(await count('image') === n && await said('The board is locked.') === 1, 'a picture pasted opens nothing, and the message says why');
+    ok(await count('youtube-player') === n && await said('The board is locked.') === 1, 'a picture pasted opens nothing, and the message says why');
     await B(() => window.__board21.pages.go(2)); await page.waitForFunction(() => window.__board21.state.boardId === 2 && !window.__board21.pages.busy, null, { timeout: 8000 }).catch(() => {});
     await B(() => window.__board21.pages.step(1)); await page.waitForTimeout(400);
     ok(await B(() => window.__board21.pages.ids().length === 2), 'no new page');
@@ -1091,8 +1091,8 @@ module.exports = T => {
     // Files and Paste: refused, and said. Never opened.
     await fresh(); await drop('Science.21board'); await page.waitForTimeout(400);
     ok(!await page.locator('#modal.open').count() && await said('The board is locked.') === 1 && await B(() => window.__board21.pages.ids().length === 3), 'a .21board file dropped: refused, “The board is locked.”, no question');
-    await fresh(); n = await count('image'); await drop('Frog.png', 'image/png'); await paste(); await page.waitForTimeout(500);
-    ok(await count('image') === n && await said('The board is locked.') === 1, 'a picture dropped or pasted: refused, and said');
+    await fresh(); n = await count('youtube-player'); await drop('Frog.png', 'image/png'); await paste(); await page.waitForTimeout(500);
+    ok(await count('youtube-player') === n && await said('The board is locked.') === 1, 'a picture dropped or pasted: refused, and said');
     const dragOk = await B(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'Science.21board')); const e = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
     ok(dragOk, 'the drop is still taken, so the browser doesn’t open the file in place of 21Board');
     // A timer keeps running.
