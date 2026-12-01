@@ -125,7 +125,7 @@ module.exports = T => {
       await p.goto(BASE + url); await p.waitForFunction(() => window.Board21 && Board21.context, null, { timeout: 3000 }); await p.waitForTimeout(150);
       return p;
     };
-    const rp = await own('widgets/timer/index.html#b21-bare&b21-lang=ru', 800, 460);
+    const rp = await own('widgets/timer/index.html#b21-bare&b21-lang=ru', 520, 360);
     tw = await timerWords(rp);
     ok(tw.html === 'ru-RU' && tw.buttons === RU.buttons && tw.chips === RU.chips && tw.names === RU.names && clean(tw.words),
       `with #b21-lang=ru the Timer is in Russian: its buttons, chips, and their names (${JSON.stringify(tw)})`);
@@ -134,7 +134,7 @@ module.exports = T => {
       times: [[9, 5], [15, 5], [20, 5], [12, 0]].map(([h, m]) => Board21.format.date(new Date(2026, 10, 27, h, m), { hour: 'numeric', minute: '2-digit' }).replace(/[  ]/g, ' ')).join(), words: Board21.__words() }));
     ok(ru.go === RU.pause && ru.times === '9:05 утра,3:05 дня,8:05 вечера,12:00 дня' && ru.n === '1,234.5' && clean(ru.words), `a tap names it ${RU.pause}; times of day in words, and numbers in English form (${JSON.stringify(ru)})`);
     // The chip fallback, at 300 × 240: the words if they fit, else the bare numbers, all alike, names kept. Then
-    // words three times as long, so they spill whatever the words file holds; then the real words again at 800 × 460.
+    // words three times as long, so they spill whatever the words file holds; then the real words again at 520 × 360.
     // (Reset first: the chips show only while it's set or paused.)
     await rp.click('#reset'); await rp.waitForTimeout(200);
     await rp.setViewportSize({ width: 300, height: 240 }); await rp.waitForTimeout(200);
@@ -143,10 +143,10 @@ module.exports = T => {
     await rp.waitForTimeout(100);
     const long = await timerWords(rp);
     await rp.evaluate(row => { Board21.words({ window: { 'chip.min': row } }); }, wordsOf('timer', 'ru').table.window['chip.min']);
-    await rp.setViewportSize({ width: 800, height: 460 }); await rp.waitForTimeout(200);
+    await rp.setViewportSize({ width: 520, height: 360 }); await rp.waitForTimeout(200);
     tw = await timerWords(rp);
     ok(alike(small, RU) && !small.spill.length && small.names === RU.names && alike(long, { word: () => '' }) && !long.spill.length && long.names === RU.names && tw.chips === RU.chips,
-      `at 300 × 240 chips whose words spill show their bare numbers, all alike, with the same names; at 800 × 460 the words come back (${JSON.stringify(small.shown)}; ${JSON.stringify(long.shown)}; ${tw.chips})`);
+      `at 300 × 240 chips whose words spill show their bare numbers, all alike, with the same names; at 520 × 360 the words come back (${JSON.stringify(small.shown)}; ${JSON.stringify(long.shown)}; ${tw.chips})`);
     // A frame the board names for Spanish: the SDK reads the language from the name, before the board says anything.
     await rp.evaluate(() => { const fr = document.createElement('iframe'); fr.name = 'b21-board:timer:1;es'; fr.src = 'index.html'; fr.style.cssText = 'position:fixed;left:0;top:0;width:520px;height:360px;border:0'; document.body.append(fr); });
     await rp.waitForFunction(() => { try { const w = document.querySelector('iframe').contentWindow; return !!w.Board21 && w.document.readyState !== 'loading'; } catch (e) { return false; } }, null, { timeout: 3000 });
@@ -1349,7 +1349,7 @@ module.exports = T => {
     // (The registry's other sites are in the list too: the district apps.)
     const policy = await rp.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]').content.split(' '));
     ok(await eventually(async () => AWAY.length > seen) && policy[0] === 'frame-src' && policy[1] === "'self'" && policy.includes(new URL(away).origin) &&
-      ['https://sketchapp.ccsd21.org', 'https://doccamapp.ccsd21.org'].every(o => policy.includes(o)) && !policy.includes('https://timerapp.ccsd21.org'),
+      ['https://sketchapp.ccsd21.org', 'https://doccamapp.ccsd21.org'].every(o => policy.includes(o)),
       'a registered widget from another site still opens: the board allows its own site and the sites in its registry');
     await rc.close();
 

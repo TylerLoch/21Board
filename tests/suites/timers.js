@@ -2033,7 +2033,7 @@ module.exports = T => {
         let own = ''; for (const c of e.childNodes) if (c.nodeType === 3) own += c.nodeValue;
         if (own.trim()) sizes.push([e.id || e.tagName.toLowerCase(), parseFloat(w.getComputedStyle(e).fontSize)]);
       });
-      return { W: w.innerWidth, H: w.innerHeight, k: fr.width / f.clientWidth, fr: { x: fr.left, y: fr.top }, parts, sizes, timeSize: parseFloat(w.getComputedStyle(time).fontSize),
+      return { W: w.innerWidth, H: w.innerHeight, k: fr.width / f.clientWidth, fr: { x: fr.left, y: fr.top }, parts, sizes, timeSize: parseFloat(w.getComputedStyle(time).fontSize), bar: box(d.getElementById('barWrap').getBoundingClientRect()),
         scrollX: d.documentElement.scrollWidth - d.documentElement.clientWidth, cut: w.Board21.__audit().cut, time: time.textContent, status: st ? st.textContent.trim() : null,
         chips: Array.from(d.querySelectorAll('#chips button')).filter(vis).map(b => b.textContent.trim()), names: Array.from(d.querySelectorAll('#chips button'), b => b.getAttribute('aria-label')) };
     }, k);
@@ -2135,6 +2135,13 @@ module.exports = T => {
       const r = run(200000);
       await put(r); await page.waitForTimeout(300);
       ok(await ttChoose(page, ik, 'minus') && await eventually(async () => ((await saved()) || {}).endsAt === r.endsAt - 60000, 2000), `running, it ends 60 s sooner (${((await saved()) || {}).endsAt - r.endsAt} ms)`);
+      // (1:01 running is 60 to 61 s left: a minute less would end it at once.)
+      const r1 = run(60900);
+      await put(r1); await page.waitForTimeout(300);
+      const m3 = await menu();
+      await ttFrame(page, ik).locator('#display').click(); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(250);
+      const end = await F(() => state.endsAt);
+      ok(!m3.startsWith('Subtract') && end === r1.endsAt, `running at 1:01: no Subtract one minute, and ↓ changes nothing (${m3.split(' | ')[0]}; ${end - r1.endsAt} ms)`);
       ok(await ttChoose(page, ik, 'warn:2') && await eventually(async () => ((await page.evaluate(k => window.__board21.state.conf.get(k) || null, ik)) || {}).warn === 2, 2000), 'tapping 2m saves warn: 2');
       await ttChoose(page, ik, 'warn:1');
     });
@@ -2219,6 +2226,14 @@ module.exports = T => {
       const alt = await t();
       await page.keyboard.down('ArrowUp'); await page.waitForTimeout(100); await page.keyboard.down('ArrowUp'); await page.keyboard.down('ArrowUp'); await page.keyboard.up('ArrowUp'); await page.waitForTimeout(300);
       ok(alt === '5:00' && await t() === '6:00', `Alt+↑ changes nothing, and a held ↑ adds one minute, not one for each repeat (${alt}, ${await t()})`);
+      await show('set');
+      await ttFrame(page, ik).locator('#plus').focus();
+      await page.keyboard.down('Enter'); await page.waitForTimeout(100); await page.keyboard.down('Enter'); await page.keyboard.down('Enter'); await page.keyboard.up('Enter'); await page.waitForTimeout(300);
+      const held = await t();
+      await show('set');
+      await ttFrame(page, ik).locator('#go').focus(); await key('Control+Space');
+      const ctrl = await saved();
+      ok(held === '6:00' && !!ctrl && ctrl.endsAt === null, `Enter held on a focused +1:00 adds one minute, and Ctrl+Space on a focused Start does nothing (${held}, ${JSON.stringify(ctrl)})`);
       await put(paused(120000)); await page.waitForTimeout(250);
       await ttFrame(page, ik).locator('#reset').focus(); await key('Space');
       const s5 = await saved();
@@ -2274,7 +2289,7 @@ module.exports = T => {
     });
 
     await part('Corners', async () => {
-      const screen = L => L.parts.map(([n, b]) => [n, { x: L.fr.x + b.x * L.k, y: L.fr.y + b.y * L.k, w: b.w * L.k, h: b.h * L.k }]);
+      const screen = L => L.parts.concat([['bar', L.bar]]).map(([n, b]) => [n, { x: L.fr.x + b.x * L.k, y: L.fr.y + b.y * L.k, w: b.w * L.k, h: b.h * L.k }]);
       const boxesOf = sel => page.evaluate(sel => Array.from(document.querySelectorAll(sel), e => e.getBoundingClientRect()).filter(r => r.width).map(r => ({ x: r.left, y: r.top, w: r.width, h: r.height })), sel);
       const under = async sel => {
         const c = await boxesOf(sel), hits = [];
@@ -2401,6 +2416,21 @@ module.exports = T => {
       await page.evaluate(exp => window.__board21.history.restore({ exp }), exp); await page.waitForTimeout(2500);
       const insts = await page.evaluate(() => Array.from(window.__board21.state.insts.values()));
       ok(insts.some(i => i.widgetId === 'timer' && i.wid === 'timer@42.21timer') && !insts.some(i => i.widgetId === '21timer'), `going back to a Board history version with a 21Timer window gives a Timer (${insts.map(i => i.wid).join(', ')})`);
+      // The same version as an older release kept it: its list of windows names the 21Timer.
+      const vid = await page.evaluate(async exp => {
+        const B = window.__board21, H = B.history, b = B.state.boardId, at = Date.now() - 3600000, id = `${b}:${String(at).padStart(13, '0')}:older`;
+        const meta = { v: 1, id, b, at, kind: 'manual', reason: null, label: 'Older', sig: 'older', uid: B.state.board.uid || null, name: B.state.board.name, bytes: 1, photo: null,
+          thumb: H.thumbOf(exp), wins: H.winsOf(exp), target: null, beforeBig: false, keepUntil: 0, manual: true, folder: null, tab: 'older' };
+        await H.tx(['meta', 'body'], 'readwrite', o => { o.meta.put(meta); o.body.put({ id, exp }); });
+        await H.reload(); return id;
+      }, exp);
+      await openSettings(page);
+      await page.click('#settings [data-act="hist-open"]'); await page.waitForSelector('#history.open .hist-row');
+      await page.locator(`#history .hist-row[data-val="${vid}"]`).click(); await page.waitForSelector('#history-detail.open .inst');
+      const rows = await page.$$eval('#history-detail.open .inst', els => els.map(e => [e.querySelector('b').textContent, e.querySelector('.meta span').textContent, e.querySelector('.pill').textContent]));
+      ok(rows.some(([n, , s]) => /^Timer( \d+)?$/.test(n) && s !== 'Not on the board now') && !rows.some(([n, x]) => /21timer/i.test(n) || x === 'Widget not installed'),
+        `Board history lists the version's 21Timer as a Timer, matched to the one on the board (${rows.map(r => r.join(' · ')).join(' | ')})`);
+      for (let k = 0; k < 4 && await page.locator('#settings.open, #history.open, #history-detail.open').count(); k++) { await page.keyboard.press('Escape'); await page.waitForTimeout(250); }
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

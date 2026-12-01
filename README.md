@@ -710,7 +710,7 @@ doesn't copy the apps or their work.
 
 **For teachers**
 
-- **Each app keeps its own work on the device:** the drawing in 21Sketch and 21DocCam's camera choice. 21Board
+- **Each app keeps its own work on the device:** 21Sketch's drawing and 21DocCam's camera choice. 21Board
   keeps only where the window is and whether it's open. Closing or deleting the window doesn't touch the app's work,
   and neither does *Erase everything* in 21Board's Settings, which says so. Whether the window shares work with the
   app opened on its own depends on the browser. See *Production and the test site* below.
@@ -754,7 +754,7 @@ copy of 21Sketch and a test worker. Offline, the window opened 21Sketch with the
 
 **For IT**
 
-- **Framing.** Both sites send no `X-Frame-Options` and no `Content-Security-Policy` today, so 21Board can show
+- **Framing.** Neither site sends `X-Frame-Options` or `Content-Security-Policy` today, so 21Board can show
   them. If they ever do, they must allow 21Board with `Content-Security-Policy: frame-ancestors 'self'
   https://boardapp.ccsd21.org`, plus `https://tylerloch.github.io` for the test site. They must not send
   `X-Frame-Options`, which can't name another site. If 21Board's own host ever sends a CSP, it needs `frame-src

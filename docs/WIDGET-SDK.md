@@ -622,8 +622,8 @@ What `external: true` changes:
   *Open in new tab* (not in kiosk mode), and no *Reset…* or *Go back…*. Settings says the app keeps its
   own work, and *Erase everything* and *Export* say they don't reach it.
 - **Same sandbox** as every widget (scripts, its own storage, forms, alerts and printing, pop-ups, downloads),
-  and the same `allow` list plus `permissions`. That is everything the three apps use. The sandbox still keeps
-  the page from navigating the board away.
+  and the same `allow` list plus `permissions`. That is everything 21Sketch and 21DocCam use. The sandbox still
+  keeps the page from navigating the board away.
 - The address comes from the registry only: a `.21board` file names the widget (`21sketch`), never an address.
 - Only for `https` addresses in the registry. A test widget uploaded in Developer mode can't be external.
 

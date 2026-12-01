@@ -435,13 +435,13 @@ SCENES.menu = async () => {
   await ctx.close();
 };
 
-// ---- 5b. language.jpg: a Timer switched to Español through its menu, wide enough that its digits and Spanish chips
-// show on both sides of the menu, with room on its right; its menu open again with Language tapped and the four
-// languages beside it
+// ---- 5b. language.jpg: a Timer switched to Español through its menu; its menu open again with Language tapped and the
+// four languages beside it. The window sits low enough that the menu opens beside its title, so the Spanish chips and
+// Iniciar show on its left.
 SCENES.language = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'timer');
-  await setRect(p, ik, { x: 440, y: 120, w: 760, h: 440 });
+  await setRect(p, ik, { x: 160, y: 300, w: 1240, h: 520 });
   await wait(p, 800);
   await deselect(p);
   await p.click(`.win[data-ikey="${ik}"] .win-label`); await wait(p, 400);

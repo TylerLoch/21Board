@@ -33,7 +33,7 @@
   .chips { gap: 8px; }
   .chips button {
     flex: none; border-radius: 999px; background: transparent; box-shadow: inset 0 0 0 2px var(--b21-border); font-weight: 650;
-    white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; padding: 0 .7em; font-variant-numeric: tabular-nums;
+    white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; padding: 0 .6em; font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
   }
   .chips button.on { box-shadow: inset 0 0 0 3px var(--b21-accent); color: var(--ink-accent); }
   .chips button[hidden] { display: none; }
@@ -188,7 +188,7 @@
     const btnRowW = resetW + goW + plusW + 2 * BG;
 
     // The presets: words, or bare numbers, then fewer, until they fit in avail.
-    const cw = t => Math.max(chipH, Math.round(textW(t, chipF, 650, true) + chipF * 1.4));
+    const cw = t => Math.max(chipH, Math.round(textW(t, chipF, 650, true) + chipF * 1.2));
     const rowW = (mode, list) => list.reduce((a, m) => a + cw(mode === 'words' ? Board21.t('chip.min', { n: m }) : String(m)), 0) + 8 * (list.length - 1);
     const fitChips = avail => {
       let mode = 'words', show = PRESETS.slice();
@@ -238,6 +238,10 @@
 
     // ---- Apply.
     $('barWrap').style.height = barH + 'px';
+    // (Locked, filling the board: the bar runs between the padlocks.)
+    const pads = corners && corners.top;
+    $('barWrap').style.left = pads && pads.left ? pads.left + 4 + 'px' : '';
+    $('barWrap').style.right = pads && pads.right ? pads.right + 4 + 'px' : '';
     const place = (el, q, lh) => {
       if (!q) { el.style.display = 'none'; return; }
       el.style.display = '';
@@ -478,7 +482,10 @@
     }
     save(); plan(); render();
   }
-  const minus = () => { if (left() > 60000) adjust(-60000); };   // (never to 0:00)
+  // Subtract one minute (and ↓) only while more than a minute is left, never to 0:00. Running, at least a second stays:
+  // the time shown rounds up, so 1:01 can be 60.001 s.
+  const canMinus = () => left() > (running() ? 61000 : 60000);
+  const minus = () => { if (canMinus()) adjust(-60000); };
 
   $('go').onclick = go;
   $('reset').onclick = resetTime;
@@ -497,9 +504,10 @@
   $('chips').onclick = e => { const b = e.target.closest('button'); if (b) setDuration(+b.dataset.min * 60000); };
 
   // ---- Keys, in the window that has the keyboard: Space starts and pauses, R resets, ↑ adds a minute, ↓ takes one away.
-  // Not with Ctrl, ⌘, or Alt, nor a key held down. A focused button takes Space and Enter itself.
+  // Not with Ctrl, ⌘, or Alt, nor a key held down, and then a focused button isn't pressed either. A focused button
+  // takes Space and Enter itself, once.
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) { if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); return; }
     if (e.target && e.target.closest && e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
     if (e.key === ' ') go();
     else if (e.key === 'r' || e.key === 'R') resetTime();
@@ -514,7 +522,7 @@
   let menuSig = '';
   function setMenu() {
     const cur = soundName(), w = warnMin(), items = [];
-    if (left() > 60000) items.push({ id: 'minus', label: Board21.ui('menu.minus'), icon: MINUS }, { separator: true });
+    if (canMinus()) items.push({ id: 'minus', label: Board21.ui('menu.minus'), icon: MINUS }, { separator: true });
     items.push(...Object.keys(SOUNDS).map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: cur === k })),
       { id: 'sound:off', label: Board21.ui('sound.off'), checked: cur === 'off' },
       { separator: true },

@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-3';
-  const BOARD_BUILD = '96d41863';
+  const BOARD_BUILD = '72846e16';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -9632,6 +9632,7 @@
       try { this.metas = (await this.tx(['meta'], 'readonly', (o, set) => { const q = o.meta.getAll(this.range(S.boardId)); q.onsuccess = () => set(q.result); })) || []; }
       catch (e) { this.metas = []; this.unread = true; console.warn('21Board: could not read board history', e); return; }
       this.unread = false;
+      for (const m of this.metas) m.wins = this.wins21(m.wins);
       this.metas.sort((a, b) => b.at - a.at);
     },
     // A version of another page is never put on this one (an Undo offered there, say): false after saying so.
@@ -9837,6 +9838,24 @@
     // Two entries are the same window: by wid where both have one; else (a version from before 2026.11.29-5) by key
     // and createdAt.
     same(a, ka, b, kb) { return a[7] && b[7] ? a[7] === b[7] : ka === kb && (a[1] || 0) === (b[1] || 0); },
+    // A version from before 2026.12.01-3 can hold 21Timer windows. Each reads as the Timer it becomes (fromTimer21): the
+    // Timer number and wid fromTimer21 gives it in that version, and no content. So Board history matches it to the
+    // board's Timer, and Put back brings in that Timer. (Read so, never saved so.)
+    wins21(wins) {
+      const keys = Object.keys(wins || {}), old = k => k.startsWith('21timer:');
+      if (!keys.some(old)) return wins;
+      const out = {}, used = new Set(), wids = new Set();
+      for (const k of keys) if (!old(k)) { out[k] = wins[k]; if (wins[k][7]) wids.add(wins[k][7]); if (k.startsWith('timer:')) used.add(+k.slice(6)); }
+      for (const k of keys.filter(old)) {
+        const w = wins[k], wid = w[7] || w[1] ? Merge.timerWid({ wid: w[7], createdAt: w[1] }) : '';
+        if (wid && wids.has(wid)) continue;
+        let n = 1;
+        while (used.has(n)) n++;
+        used.add(n); if (wid) wids.add(wid);
+        out['timer:' + n] = [w[0], w[1], '', '', 0, this.excerptOf(null, 'timer', null), w[6]].concat(wid ? [wid] : []);
+      }
+      return out;
+    },
     // The key in wins of the window that is the same as entry w (key k), or null.
     match(wins, k, w) {
       if (wins[k] && this.same(wins[k], k, w, k)) return k;
@@ -9954,7 +9973,7 @@
         id = await this.tx(['meta', 'body', 'photo'], 'readwrite', (o, set) => {
           const c = o.meta.openCursor(this.range(b), 'prev');
           c.onsuccess = () => {
-            const newest = c.result && c.result.value;
+            const newest = c.result && c.result.value, prev = newest && Object.assign({}, newest, { wins: this.wins21(newest.wins) });   // (prev: as reload reads it)
             if (newest && sigs.includes(newest.sig)) {   // the same as the newest version: nothing new to save
               if (kind === 'before') { newest.keepUntil = Math.max(newest.keepUntil || 0, at + HIST.safetyKeep); o.meta.put(newest); }
               if (kind === 'manual') { newest.manual = true; newest.manualLabel = meta.label; o.meta.put(newest); }
@@ -9963,10 +9982,10 @@
             // A burst of the same risky action (30 resets): one version, from before the burst.
             // (Only if that version already holds everything on the board now: nothing typed since is lost. Not for
             // merges, which bring new content each time: Board Sync decides itself, see beforeMerge.)
-            if (newest && kind === 'before' && meta.reason !== 'merge' && newest.kind === 'before' && newest.reason === meta.reason && at - newest.at < HIST.coalesce && this.holdsAll(newest, meta)) { set(newest.id); return; }
+            if (newest && kind === 'before' && meta.reason !== 'merge' && newest.kind === 'before' && newest.reason === meta.reason && at - newest.at < HIST.coalesce && this.holdsAll(prev, meta)) { set(newest.id); return; }
             // Another tab just saved one.
             if (newest && kind === 'auto' && (newest.kind === 'auto' || newest.kind === 'open') && every && at - newest.at < 0.9 * every) { set(null); return; }
-            if (newest && this.bigChange(newest, meta)) { newest.beforeBig = true; o.meta.put(newest); }
+            if (newest && this.bigChange(prev, meta)) { newest.beforeBig = true; o.meta.put(newest); }
             o.body.put({ id: meta.id, exp: packed.exp });
             o.meta.put(meta);
             for (const [key, data] of packed.pics) {
