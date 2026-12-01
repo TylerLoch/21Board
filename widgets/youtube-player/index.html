@@ -5,11 +5,11 @@
 <script src="../../sdk/board21.js"></script>
 <script src="words.js"></script>
 <script type="application/json" id="board21-widget">
-  {"id": "youtube-player", "name": "Video Player", "version": "1.0.0", "window": {"width": 480, "height": 270, "minWidth": 200, "minHeight": 200}, "languages": ["en", "es", "ru", "uk"]}
+  {"id": "youtube-player", "name": "Player", "version": "1.0.0", "window": {"width": 480, "height": 270, "minWidth": 200, "minHeight": 200}, "languages": ["en", "es", "ru", "uk"]}
 </script>
 <script src="video-links.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Video Player</title>
+<title>Player</title>
 <style>
   html, body { margin: 0; height: 100%; }
   body {
@@ -43,17 +43,17 @@
     #ask { padding: 8px 10px; }
     #ask .box { gap: .4em; }
     h1 { font-size: 1em; }   /* (one line at 200 px) */
-    button { padding: 0 .5em; font-size: 14px; }   /* (Cancel and Show video side by side at 200 px) */
+    button { padding: 0 .5em; font-size: 14px; }   /* (Cancel and Show side by side at 200 px) */
     #err { letter-spacing: -.01em; }   /* (the longest message on two lines at 200 px) */
   }
-  /* A longer language than English in a small window (fitAsk): Cancel and Show video keep one row, a long label on two
+  /* A longer language than English in a small window (fitAsk): Cancel and Show keep one row, a long label on two
      lines inside its button, and where the link box still has no room, the heading gives way. */
   #ask.tight h1 { display: none; }
   #ask.tighter .buttons { flex-wrap: nowrap; gap: .4em; }
   #ask.tighter button { padding: 0 .3em; line-height: 1.15; }   /* (never narrower than its longest word) */
-  /* The player: the video site's own page, filling the window on black. Nothing is drawn over it (YouTube's rules), so
-     in a window that fills the board it ends above the board's own buttons and clock in the bottom corners (--clear),
-     and, while the board is locked, starts below the padlocks in the top ones (--clear-top). */
+  /* The player: the video site's or Google Slides' own page, filling the window on black. Nothing is drawn over it
+     (YouTube's rules), so in a window that fills the board it ends above the board's own buttons and clock in the
+     bottom corners (--clear), and, while the board is locked, starts below the padlocks in the top ones (--clear-top). */
   #player { position: fixed; inset: 0; background: #000; }
   #player iframe { position: absolute; inset: var(--clear-top, 0px) 0 auto; width: 100%; height: calc(100% - var(--clear, 0px) - var(--clear-top, 0px)); border: 0; display: block; }
   #offline { position: fixed; inset: 0; box-sizing: border-box; padding: 1em; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4em; text-align: center; }
@@ -65,46 +65,60 @@
 <body>
   <form id="ask" novalidate autocomplete="off" hidden>
     <div class="box">
-      <h1 data-t="ask.title">Show a video</h1>
-      <p id="help" data-t="ask.help">Paste a link from YouTube, Google Drive, or Vimeo.</p>
-      <input id="link" type="url" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Video link" aria-label="Video link" data-t-placeholder="ask.link" data-t-aria-label="ask.link" aria-describedby="help err">
+      <h1 data-t="ask.title">Paste a link</h1>
+      <p id="help" data-t="ask.help">From YouTube, Google Drive, Vimeo, or Google Slides.</p>
+      <input id="link" type="url" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Link" aria-label="Link" data-t-placeholder="ask.link" data-t-aria-label="ask.link" aria-describedby="help err">
       <p id="err" role="alert" hidden></p>
-      <div class="buttons"><button type="button" id="cancel" data-t="b21.cancel" hidden>Cancel</button><button type="submit" id="go" class="primary" data-t="show">Show video</button></div>
+      <div class="buttons"><button type="button" id="cancel" data-t="b21.cancel" hidden>Cancel</button><button type="submit" id="go" class="primary" data-t="show">Show</button></div>
     </div>
   </form>
   <div id="player" hidden></div>
-  <div id="offline" role="status" hidden><p data-t="offline.title">You’re offline.</p><p data-t="offline.body">The video comes back when you’re online.</p></div>
+  <div id="offline" role="status" hidden><p data-t="offline.title">You’re offline.</p><p id="offbody" data-t="offline.body">The video comes back when you’re online.</p></div>
 <script>
-  // Content (Board21.save): { source, videoId, hash or resourceKey, videoUrl, start, history }, or
-  // { videoId: null, videoUrl: '', history } for no video.
-  //   source: where the video is, 'youtube', 'drive' (Google Drive) or 'vimeo'. Content saved before Drive and Vimeo
-  //   (no source) is YouTube's. videoId: the video's id there (SOURCES: YouTube's 11 characters, a Drive file's id,
-  //   Vimeo's number). hash: an unlisted Vimeo video's key. resourceKey: the key older Drive files shared by link need.
-  //   videoUrl: its link as it was pasted.
+  // Content (Board21.save): { source, videoId, hash or resourceKey, videoUrl, start, history }, for a Google Slides deck
+  // { source: 'slides', videoId, published, videoUrl, slide, history }, or { videoId: null, videoUrl: '', history } for
+  // neither.
+  //   source: where the video is, 'youtube', 'drive' (Google Drive) or 'vimeo', or 'slides' for a deck. Content saved
+  //   before Drive and Vimeo (no source) is YouTube's. videoId: the video's id there (SOURCES: YouTube's 11 characters,
+  //   a Drive file's id, Vimeo's number), or the deck's. hash: an unlisted Vimeo video's key. resourceKey: the key older
+  //   Drive files shared by link need. published: true for a deck published to the web (left out: not). slide: the
+  //   deck's start slide, such as id.p3 (left out: its first). videoUrl: its link as it was pasted.
   //   start: where the video starts, in whole seconds, from the link's time (left out: from the beginning; Drive's player
   //   has none, so a Drive video never has one).
-  //   history: the window menu's History, the last 5 different videos shown in this window, newest first, the one
-  //   showing among them: [{ source, videoId, hash or resourceKey, videoUrl, start, title }], each as above, and title:
-  //   the video's title from YouTube or Vimeo (cleaned, at most 200 characters; left out until it is known, and saved
-  //   with the window's next change: see Titles). A video is listed once (the same source, videoId, hash or
-  //   resourceKey, and start). Change video keeps the history; a Reset clears it. Content from before the History (no
-  //   history) is read as a history of just its video (or, arriving while the window is open, keeps the history it has,
-  //   its video moved to the top).
+  //   history: the window menu's History, the last 5 different videos and decks shown in this window, newest first, the
+  //   one showing among them: [{ source, videoId, hash or resourceKey, published, videoUrl, start, slide, title }], each
+  //   as above, and title: the video's title from YouTube or Vimeo (cleaned, at most 200 characters; left out until it
+  //   is known, and saved with the window's next change: see Titles). A video is listed once (the same source, videoId,
+  //   hash or resourceKey, and start; a deck once, published or not, whatever its slide). Change video keeps the
+  //   history; a Reset clears it. Content from before the History (no history) is read as a history of just its video
+  //   (or, arriving while the window is open, keeps the history it has, its video moved to the top).
   //   No video is saved as content of its own, not cleared: in Board Sync, content cleared (null) gives way to a video
   //   picked on another device at the same time, so a later Change video would lose. (A Reset, or a window from a
   //   blank template, has null: no video either.)
-  // No config.
+  // Config (Board21.saveConfig), the window's settings for a deck: { lock16x9, toolbar, advance, loop, seconds }, read
+  // with defaults (readConfig: true, false, false, false, 5), and saved only once one is changed. lock16x9: the window
+  // keeps the 16:9 shape most decks have, so the slides fill it (Board21.window.setAspectRatio: keepShape). toolbar:
+  // Google's bar under the slides (off: rm=minimal). advance: the next slide comes by itself, after seconds (3, 5, 10 or
+  // 15). loop: it starts again after the last slide. A video ignores them. A blank template keeps them.
   //
   // The video is the site's own embedded player, in a frame that fills the window. YouTube's rules for embeds, kept for
-  // all three: nothing drawn over any part of the player (so its controls are in the window menu, and in a window that
+  // all four: nothing drawn over any part of the player (so its controls are in the window menu, and in a window that
   // fills the board it ends above the board's own buttons and clock: keepClear), at least 200 × 200 px (keepMinimum),
-  // a Referer (YouTube's and Vimeo's: a Vimeo video can be limited to some sites; Drive gets none), no autoplay, and no
-  // playing out of sight. The frame is removed whenever the link box or the offline message takes its place (Remove
-  // video here or anywhere else, a Reset, going offline), so nothing goes on playing behind them. (A
+  // a Referer (YouTube's and Vimeo's: a Vimeo video can be limited to some sites; Drive and Google Slides get none), no
+  // autoplay, and no playing out of sight. The frame is removed whenever the link box or the offline message takes its
+  // place (Change video here or anywhere else, a Reset, going offline), so nothing goes on playing behind them. (A
   // window that is closed, or on a page that isn't shown, has no frame at all: the board removes it.) Taps on the video
   // go to the site's page and never reach this one or the board, so they don't bring the window forward or move it: that
   // is done by its title bar. A Drive video plays only if the account signed in on the device can open it (in a kiosk,
   // where no one is signed in, only a file shared with "Anyone with the link").
+  //
+  // A deck is Google Slides' embed page in the same frame, with no Referer, its address built from the deck and the
+  // window's settings (SOURCES.slides). Google gives other sites no way to change those in the page, so a setting that
+  // changes the address (toolbar, advance, loop, seconds) starts the deck again, at its start slide. Nothing else loads
+  // it again: the frame's address is set only when it changes (show), so a resize, Lock 16:9 shape, locking the board,
+  // or content and settings that arrive the same leave the slide where it is. Refresh slides loads it again on purpose.
+  // Taps and keys on it go to Google's page, so they change the slide and never move the window. It shows what the
+  // account signed in on the device can open (in a kiosk, a deck shared with "Anyone with the link", or published).
 
   // Titles, for the History. When a YouTube or Vimeo video is shown here (from the link box or the History), the widget
   // asks that site's oEmbed for its title, with no cookies and no Referer (both answer the board's site: they allow it
@@ -116,7 +130,8 @@
   // online, when content without them arrives, and when the device comes back online; once per video per page load,
   // and MAX_ASKING requests at most at a time in each window. Until a title is known (not yet, offline, a private or
   // removed video, the school's filter, no answer within TITLE_WAIT), the label is the site's name and the video's id
-  // (a Drive video's: the end of its id, enough to tell two apart).
+  // (a Drive video's: the end of its id, enough to tell two apart). A deck has no title either: Google Slides has no
+  // oEmbed, and asks for a sign-in, so it is never asked about. Its label is "Google Slides" and the end of its id.
 
   // Where YouTube's player comes from. www.youtube.com, so that on a Chromebook the school's YouTube settings for the
   // signed-in student (Restricted Mode) apply to it. To use youtube-nocookie.com instead, change this one line to
@@ -124,12 +139,12 @@
   // not reach it).
   const EMBED_HOST = 'https://www.youtube.com';
 
-  // Reading a link: video-links.js, which the board uses too, to open a Video Player for a video link pasted or
-  // dropped on it.
-  const { readText, isId, DRIVE_ID, DRIVE_KEY, VIMEO_ID, VIMEO_HASH, MAX_LINK, MAX_START } = B21VideoLinks;
+  // Reading a link: video-links.js, which the board uses too, to open a Player for a link pasted or dropped on it.
+  const { readText, isId, DRIVE_ID, DRIVE_KEY, VIMEO_ID, VIMEO_HASH, SLIDES_ID, SLIDE_ID, MAX_LINK, MAX_START } = B21VideoLinks;
   const parseLink = text => readText(text).video || null;
-  // The three sites: their name (a brand: it stays as it is in every language), ids, whether a video can start from a
-  // time, the player's address and frame, where the video opens on its own, and its oEmbed for titles (none for Drive).
+  // The four sites: their name (a brand: it stays as it is in every language), ids, whether a video can start from a
+  // time, the player's address (c: the window's settings, for a deck) and frame, where the video or deck opens on its
+  // own, and its oEmbed for titles (none for Drive or Google Slides).
   const SOURCES = {
     youtube: {
       name: 'YouTube', isId, starts: true,
@@ -154,6 +169,16 @@
       page: v => `https://vimeo.com/${v.videoId}${v.hash ? '/' + v.hash : ''}${v.start ? '#t=' + v.start + 's' : ''}`,
       frame: { allow: 'autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media', referrer: 'strict-origin-when-cross-origin' },
       oembed: v => 'https://vimeo.com/api/oembed.json?url=' + encodeURIComponent(`https://vimeo.com/${v.videoId}${v.hash ? '/' + v.hash : ''}`)
+    },
+    // Google Slides' embed page, at its start slide, with the window's settings (rm=minimal: no toolbar, so the slides
+    // fill the frame). A deck opens in Google Slides to edit, or, published, as the page Google publishes. No Referer.
+    slides: {
+      name: 'Google Slides', isId: s => SLIDES_ID.test(s), starts: false,
+      embed: (v, c) => `https://docs.google.com/presentation/d/${v.published ? 'e/' : ''}${v.videoId}/embed?start=${c.advance}&loop=${c.loop}&delayms=${c.seconds * 1000}${c.toolbar ? '' : '&rm=minimal'}${v.slide ? '&slide=' + v.slide : ''}`,
+      page: v => (v.published ? `https://docs.google.com/presentation/d/e/${v.videoId}/pub${v.slide ? '?slide=' + v.slide : ''}`
+        : `https://docs.google.com/presentation/d/${v.videoId}/edit${v.slide ? '#slide=' + v.slide : ''}`),
+      frame: { allow: 'autoplay; fullscreen', referrer: 'no-referrer' },
+      oembed: null
     }
   };
   const isSource = s => typeof s === 'string' && Object.prototype.hasOwnProperty.call(SOURCES, s);
@@ -163,9 +188,11 @@
   const TITLE_WAIT = 5000, MAX_ASKING = 5;   // ms; requests
   const $ = id => document.getElementById(id);
   const ask = $('ask'), link = $('link'), err = $('err'), cancel = $('cancel'), player = $('player'), offline = $('offline');
+  const SECONDS = [3, 5, 10, 15];   // Seconds per slide
 
-  let video = null;       // the saved video: { source, videoId, hash, resourceKey, videoUrl, start } (readVideo), or null
-  let history = [];       // the History, newest first: [{ source, videoId, hash, resourceKey, videoUrl, start, title }]
+  let video = null;       // the saved video or deck: { source, videoId, hash, resourceKey, published, videoUrl, start, slide } (readVideo), or null
+  let history = [];       // the History, newest first: [{ source, videoId, hash, resourceKey, published, videoUrl, start, slide, title }]
+  let config = readConfig(null);   // the window's settings for a deck (see the top)
   const titles = new Map();   // titleKey → the title YouTube or Vimeo gave this page (see Titles, above)
   let changing = false;   // the link box shows in place of a saved video (see useLink and 'data'): Cancel puts the video back
   let frame = null;       // the player's frame, while it shows
@@ -174,7 +201,8 @@
 
   // Saved content can come from an imported file or another device, so it is checked before it is used, by its
   // site's own rules: anything else is no video. A damaged entry of the history is left out (the rest is kept), as is a
-  // damaged start or title. (A start with a Drive video is left out too: Drive's player has none.)
+  // damaged start or title. (A start with a Drive video or a deck is left out too: they have none.) A deck's published
+  // is true or left out (anything else: no deck); a damaged slide is left out, and the deck starts from its first.
   function readEntry(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
     const source = d.source === undefined ? 'youtube' : d.source;   // (content from before Drive and Vimeo)
@@ -184,6 +212,11 @@
     if (key && d[key[0]] !== undefined && d[key[0]] !== '') {
       if (typeof d[key[0]] !== 'string' || !key[1].test(d[key[0]])) return null;
       e[key[0]] = d[key[0]];
+    }
+    if (source === 'slides') {
+      if (d.published !== undefined && d.published !== true) return null;
+      if (d.published) e.published = true;
+      if (typeof d.slide === 'string' && SLIDE_ID.test(d.slide)) e.slide = d.slide;
     }
     e.videoUrl = d.videoUrl;
     e.start = SOURCES[source].starts && Number.isInteger(d.start) && d.start > 0 && d.start <= MAX_START ? d.start : 0;
@@ -212,18 +245,26 @@
     const c = Array.from(s).slice(0, MAX_TITLE).join('').trim();
     return /[^\p{Cf}\p{Mn}\p{Me}\p{Z}\u115f\u1160\u2800\u3164\uffa0]/u.test(c) ? c : '';
   }
-  // The same video: the same site, id, key and start (in the History); and the same link (the saved video).
-  const keyOf = e => [e.source, e.videoId, e.hash || e.resourceKey || '', e.start].join(':');
+  // The same video: the same site, id, key and start (in the History); and the same link (the saved video). A deck: the
+  // same id, published or not, whatever its slide.
+  const keyOf = e => [e.source, e.videoId, e.hash || e.resourceKey || (e.published ? 'e' : ''), e.start].join(':');
   const sameEntry = (a, b) => keyOf(a) === keyOf(b);
   const sameVideo = (a, b) => !!a && !!b && sameEntry(a, b) && a.videoUrl === b.videoUrl;
   const titleKey = e => e.source + ':' + e.videoId + (e.hash ? '/' + e.hash : '');   // (a video's title, whatever its start)
   // A History item's menu id (at most 64 characters: a Drive id and key are longer, so a short hash of keyOf).
   const itemId = e => { let h = 0x811c9dc5; for (const c of keyOf(e)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193); return 'history:' + (h >>> 0).toString(36); };
-  const embedUrl = v => SOURCES[v.source].embed(v);
+  const embedUrl = v => SOURCES[v.source].embed(v, config);
   const pageUrl = v => SOURCES[v.source].page(v);
-  // An entry as content: its site, id and key, link, start (and title).
+  // An entry as content: its site, id and key (or published), link, start or slide (and title).
   const entryOf = e => Object.assign({ source: e.source, videoId: e.videoId }, e.hash ? { hash: e.hash } : {}, e.resourceKey ? { resourceKey: e.resourceKey } : {},
-    { videoUrl: e.videoUrl }, e.start ? { start: e.start } : {});
+    e.published ? { published: true } : {}, { videoUrl: e.videoUrl }, e.start ? { start: e.start } : {}, e.slide ? { slide: e.slide } : {});
+  const isDeck = v => !!v && v.source === 'slides';
+
+  // The settings saved, each checked (see the top): anything else, or none (a new window, a Reset), is its default.
+  function readConfig(c) {
+    const o = c && typeof c === 'object' && !Array.isArray(c) ? c : {}, yes = (v, d) => (typeof v === 'boolean' ? v : d);
+    return { lock16x9: yes(o.lock16x9, true), toolbar: yes(o.toolbar, false), advance: yes(o.advance, false), loop: yes(o.loop, false), seconds: SECONDS.includes(o.seconds) ? o.seconds : 5 };
+  }
 
   function save() {
     const d = video ? entryOf(video) : { videoId: null, videoUrl: '' };
@@ -238,8 +279,10 @@
   function show() {
     const view = !video || changing ? 'ask' : navigator.onLine === false ? 'offline' : 'player';
     if (view !== 'player') dropFrame();
-    else if (!frame || frame.dataset.src !== embedUrl(video)) startPlayer();   // (the same video goes on playing)
+    else if (!frame || frame.dataset.src !== embedUrl(video)) startPlayer();   // (the same video or slide goes on playing)
+    keepShape();
     ask.hidden = view !== 'ask';
+    if (view === 'offline') $('offbody').textContent = Board21.t(isDeck(video) ? 'offline.slides' : 'offline.body');
     offline.hidden = view !== 'offline';
     player.hidden = view !== 'player';
     cancel.hidden = !(view === 'ask' && video);
@@ -249,7 +292,7 @@
   function startPlayer() {
     dropFrame();
     const f = document.createElement('iframe'), how = SOURCES[video.source].frame;
-    f.title = Board21.t('player', { site: SOURCES[video.source].name });
+    f.title = isDeck(video) ? Board21.t('slidesFrame') : Board21.t('player', { site: SOURCES[video.source].name });
     f.setAttribute('allow', how.allow);
     f.setAttribute('allowfullscreen', '');
     f.setAttribute('referrerpolicy', how.referrer);   // (YouTube's and Vimeo's: the browser's default, stated; their embeds use the Referer)
@@ -262,12 +305,18 @@
 
   // Window menu: the player's controls (nothing may be drawn over the player itself), then the History, the video
   // showing checked. (The link box: just the History.) Change video removes the video and shows the link box, ready
-  // for another.
+  // for another. With a deck, Change slides does the same, and the deck's settings follow (see the top).
   let menuNow = null;
   function setMenu() {
+    const deck = isDeck(video);
     const items = !video || changing ? [] : [
       ...(kiosk ? [] : [{ id: 'open', label: Board21.ui('menu.open', { site: SOURCES[video.source].name }) }, { separator: true }]),
-      { id: 'remove', label: Board21.ui('menu.change') }
+      { id: 'remove', label: Board21.ui(deck ? 'menu.changeSlides' : 'menu.change') },
+      ...(deck ? [{ id: 'refresh', label: Board21.ui('menu.refresh') }, { separator: true },
+        { id: 'lock', label: Board21.ui('menu.lock'), checked: config.lock16x9 }, { id: 'toolbar', label: Board21.ui('menu.toolbar'), checked: config.toolbar }, { separator: true },
+        { id: 'advance', label: Board21.ui('menu.advance'), checked: config.advance }, { id: 'loop', label: Board21.ui('menu.loop'), checked: config.loop },
+        { heading: true, label: Board21.ui('menu.seconds') },
+        { id: 'seconds', label: Board21.ui('menu.seconds'), choices: SECONDS.map(n => ({ id: 'seconds:' + n, label: String(n), checked: config.seconds === n })) }] : [])
     ];
     if (history.length) {
       if (items.length) items.push({ separator: true });
@@ -278,14 +327,16 @@
     if (sig !== menuNow) { menuNow = sig; Board21.menu.set(items); }
   }
   // A History item's label: the video's title (until it is known, the site's name and the video's id: "YouTube video
-  // dQw4w9WgXcQ", "Vimeo video 76979871", "Google Drive video" and the end of its id), shortened to two lines of the
-  // board's menu, with its start time after it ("(from 1:30)": the same video from another time is listed apart).
-  // both: keep the title's end as well (its label would be the same as another's: ends).
+  // dQw4w9WgXcQ", "Vimeo video 76979871", "Google Drive video" and the end of its id; a deck's: "Google Slides" and the
+  // end of its id), shortened to two lines of the board's menu, with its start time after it ("(from 1:30)": the same
+  // video from another time is listed apart).
+  // both: keep the title's end as well, and twice as much of a Drive or deck id (its label would be the same as
+  // another's: ends).
   // (from: the row's words around the title, " (from 1:30)", whose length the title gives way to.)
   function labelOf(e, both) {
     const time = e.start ? clock(e.start) : '', from = time ? Board21.ui('menu.from', { title: '', time }) : '';
-    const id = e.source === 'drive' ? e.videoId.slice(-6) : e.videoId;   // (a Drive id's end: enough to tell two apart)
-    const name = e.title || titles.get(titleKey(e)) || Board21.ui('menu.untitled', { site: SOURCES[e.source].name, id });
+    const id = e.source === 'drive' || isDeck(e) ? e.videoId.slice(both ? -12 : -6) : e.videoId;   // (a Drive or deck id's end: enough to tell two apart, longer if two ends match)
+    const name = e.title || titles.get(titleKey(e)) || (isDeck(e) ? Board21.ui('menu.untitledSlides', { id }) : Board21.ui('menu.untitled', { site: SOURCES[e.source].name, id }));
     const short = (both ? ends : shorten)(name, LABEL_MAX - from.length, LABEL_UNITS - from.length);
     return time ? Board21.ui('menu.from', { title: short, time }) : short;
   }
@@ -334,6 +385,14 @@
     if (!video) return;
     if (id === 'open' && !kiosk) window.open(pageUrl(video), '_blank', 'noopener,noreferrer');
     else if (id === 'remove') { video = null; changing = false; link.value = ''; say(''); save(); show(); }
+    else if (id === 'refresh') { if (isDeck(video) && !changing) { dropFrame(); show(); } }   // (loaded again, from its start slide, with any edits)
+    else if (/^(lock|toolbar|advance|loop|seconds:\d+)$/.test(id)) {
+      const n = +id.split(':')[1];
+      if (id.startsWith('seconds:')) { if (!SECONDS.includes(n)) return; config.seconds = n; }
+      else config[id === 'lock' ? 'lock16x9' : id] = !config[id === 'lock' ? 'lock16x9' : id];
+      Board21.saveConfig(Object.assign({}, config));
+      setMenu(); show();
+    }
   });
 
   function say(text) { err.textContent = text; err.hidden = !text; fitAsk(); }
@@ -350,14 +409,15 @@
   addEventListener('resize', fitAsk);
   link.addEventListener('input', () => { if (!err.hidden) say(''); });
   ask.addEventListener('submit', ev => { ev.preventDefault(); go(); });
-  // Show video: the link box's video, or what the box needs: the message for readText's why (say.empty … say.slides).
+  // Show: the link box's video or deck, or what the box needs: the message for readText's why (say.empty … say.cut).
   function go() {
     const r = readText(link.value), v = r.video;
     if (!v) { say(Board21.t('say.' + r.why)); return; }
-    const e = Object.assign({ source: v.source, videoId: v.id }, v.hash ? { hash: v.hash } : {}, v.resourceKey ? { resourceKey: v.resourceKey } : {}, { start: v.start });
+    const e = Object.assign({ source: v.source, videoId: v.id }, v.hash ? { hash: v.hash } : {}, v.resourceKey ? { resourceKey: v.resourceKey } : {},
+      v.published ? { published: true } : {}, v.slide ? { slide: v.slide } : {}, { start: v.start });
     choose(Object.assign(e, { videoUrl: v.link.length <= MAX_LINK ? v.link : pageUrl(e) }));
   }
-  // Text pasted in this window outside the link box while it shows, or a video link pasted or dropped on the board,
+  // Text pasted in this window outside the link box while it shows, or a link pasted or dropped on the board,
   // which opened this window for it: in the link box and shown, as if pasted there.
   function useLink(text) {
     changing = !!video;   // (a video showing: Cancel puts it back if the link isn't one)
@@ -413,10 +473,23 @@
     show();
   });
 
+  // From another tab or device (or imported, or a Reset): the deck shows with them at once, and is loaded again only
+  // if its address changed.
+  Board21.on('config', c => { config = readConfig(c); setMenu(); if (started) show(); });
+
   addEventListener('online', () => { if (started) { show(); askMissing(); } });
   addEventListener('offline', () => { if (started) show(); });
 
-  // YouTube's player must be at least 200 × 200 px (kept for all three sites). The board draws this window `zoom`
+  // A deck saved here, with Lock 16:9 shape on: the window keeps its 16:9 shape (also while it is offline, or the link
+  // box shows in its place). Otherwise no shape lock: a video never has one. Sent only when it changes: each call
+  // refits and saves the window. (A new page, or a language, starts with none: the registry's.)
+  let ratioNow = null;
+  function keepShape() {
+    const r = isDeck(video) && config.lock16x9 ? 16 / 9 : null;
+    if (r !== ratioNow) { ratioNow = r; Board21.window.setAspectRatio(r); }
+  }
+
+  // YouTube's player must be at least 200 × 200 px (kept for all four sites). The board draws this window `zoom`
   // times its CSS size (the size of windows and menus in Settings, and how far the screen shrinks the 16:9 board: 0.36
   // at 50% on a 1366 × 768 Chromebook, 0.57 at the usual 80%), so where it is drawn smaller the minimum is raised to
   // keep the player 200 px on screen as well as in its own frame. (The board sends zoom rounded to 0.01, hence the
@@ -472,6 +545,7 @@
 
   Board21.ready().then(ctx => {
     kiosk = !!ctx.kiosk;
+    config = readConfig(ctx.config);
     video = readVideo(ctx.data);
     history = readHistory(ctx.data, video);
     started = true;

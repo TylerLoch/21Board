@@ -521,7 +521,7 @@ const endWelcome = page => page.evaluate(() => { const W = window.__board21 && w
 // A page or frame's fonts loaded, for at most 2 s. Polled from Node, so it still works under page.clock.
 const fontsIn = f => f.waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: 2000, polling: 100 }).catch(() => {});
 
-// The Video Player suites never reach YouTube, Google Drive or Vimeo: their sites answer with a stand-in page
+// The Video Player suites never reach YouTube, Google Drive, Google Slides, or Vimeo: their sites answer with a stand-in page
 // (stubVideos) that notes each address asked for (yt.hits) and keeps the Referer the site would see (window.__ref in its
 // frame). YouTube's oEmbed and Vimeo's, where the widget asks for a video's title, answer as theirs do (JSON, the asking
 // site allowed), from yt.titles (YouTube's, by id) and yt.vimeo (Vimeo's, by its number, or "number/hash" for an
@@ -558,14 +558,45 @@ const DRIVE_OPEN = (id, key) => `https://drive.google.com/file/d/${id}/view${key
 const VIMEO_OPEN = (id, hash, start) => `https://vimeo.com/${id}${hash ? '/' + hash : ''}${start ? '#t=' + start + 's' : ''}`;
 // A Drive file's label in the History (Drive gives no title without signing in): "Google Drive video" and its id's end.
 const DRIVE_LABEL = id => `Google Drive video ${id.slice(-6)}`;
-// What the link box says to text that isn't a video's link.
-const VMSG = { empty: 'Paste a link first.', none: 'Paste a YouTube, Google Drive, or Vimeo link.', folder: 'That’s a folder. Paste a link to one video.', list: 'That’s a list of videos. Paste a link to one.',
-  doc: 'That’s a document. Paste a link to a video.', sheet: 'That’s a spreadsheet. Paste a link to a video.', slides: 'That’s a presentation. Paste a link to a video.' };
-// The tab's live player frames from any of the three sites.
-const vidFrames = p => p.frames().filter(f => /^https:\/\/(www\.youtube(-nocookie)?\.com\/embed\/|drive\.google\.com\/file\/d\/|player\.vimeo\.com\/video\/)/.test(f.url()));
+// Google Slides for the Player suites: made-up deck ids of 44 characters (S1, S2, and SE, whose own id starts with "e"),
+// and a published one (SP: "2PACX-1v" and 78 more).
+const S1 = '1qR7xYc2kLmN0pR5sT8vWzA3bD6eF9gJ4K-_uOiEaBcd', S2 = '1Zp4QwErTyUiOp_aSdFgHjKlZxCvBnM-12345q7Lm9Xs', SE = 'eW3rT5yU7iO9pA1sD3fG5hJ7kL9zX1cV3bN5mQ7wE9rT';
+const SP = '2PACX-1vRk3xVq9mT1bW5nY8cH2jL6pD0fG4sZ7aE3uK9oI1wQ5rT8yU2vB6nM0xC4zL7hJ1gF5dS9aP3qW6eR';
+// The address a deck's frame gets, with the window's settings; where Open in Google Slides goes; its History label.
+const SLIDES_EMBED = (id, { published, slide, advance, loop, seconds = 5, toolbar } = {}) =>
+  `https://docs.google.com/presentation/d/${published ? 'e/' : ''}${id}/embed?start=${!!advance}&loop=${!!loop}&delayms=${seconds * 1000}${toolbar ? '' : '&rm=minimal'}${slide ? '&slide=' + slide : ''}`;
+const SLIDES_OPEN = (id, { published, slide } = {}) => published ? `https://docs.google.com/presentation/d/e/${id}/pub${slide ? '?slide=' + slide : ''}`
+  : `https://docs.google.com/presentation/d/${id}/edit${slide ? '#slide=' + slide : ''}`;
+const SLIDES_LABEL = id => `Google Slides ${id.slice(-6)}`;
+// What Google Slides' File › Share › Publish to web › Embed gives.
+const SLIDES_CODE = `<iframe src="https://docs.google.com/presentation/d/e/${SP}/embed?start=false&amp;loop=false&amp;delayms=3000" frameborder="0" width="960" height="569" allowfullscreen="true" mozallowfullscreen="true" webkitallowfullscreen="true"></iframe>`;
+// What the link box says to text that isn't a link it can show.
+const VMSG = { empty: 'Paste a link first.', none: 'Paste a YouTube, Drive, Vimeo, or Slides link.', folder: 'That’s a folder. Paste a link to one video.', list: 'That’s a list of videos. Paste a link to one.',
+  doc: 'That’s a document. Paste a link to a video.', sheet: 'That’s a spreadsheet. Paste a link to a video.', presentations: 'That’s a list. Paste a link to one presentation.',
+  cut: 'That link is cut off. Copy all of it.' };
+// The tab's live player frames from any of the four sites.
+const vidFrames = p => p.frames().filter(f => /^https:\/\/(www\.youtube(-nocookie)?\.com\/embed\/|drive\.google\.com\/file\/d\/|player\.vimeo\.com\/video\/|docs\.google\.com\/presentation\/)/.test(f.url()));
 // What Drive's "Embed item…" and Vimeo's Share › Embed give.
 const DRIVE_CODE = `<iframe src="https://drive.google.com/file/d/${D1}/preview" width="640" height="480" allow="autoplay"></iframe>`;
 const VIMEO_CODE = `<div style="padding:56.25% 0 0 0;position:relative;"><iframe src="https://player.vimeo.com/video/${V2}?h=${VH}&amp;badge=0&amp;autopause=0&amp;player_id=0&amp;app_id=58479" frameborder="0" allow="autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share" referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;top:0;left:0;width:100%;height:100%;" title="Big Buck Bunny"></iframe></div><script src="https://player.vimeo.com/api/player.js"></script>`;
+// Google Slides' stand-in: one white 16:9 slide, as big as fits, centered on black, reading "Slide 1", with a 36 px dark
+// bar at the bottom, as Google's toolbar, when its address has no rm=minimal. A click or ArrowRight goes to the next
+// slide, ArrowLeft back. It keeps window.__ref (the Referer), __clicks, __keys, __slide, and __box() (the slide's box
+// and the page's size), for the tests to read.
+const SLIDES_STAND_IN = `<!doctype html><title>Google Slides stand-in</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}#s{position:absolute;display:flex;align-items:center;justify-content:center;background:#fff;color:#000;font:700 32px system-ui}#bar{position:absolute;left:0;right:0;bottom:0;height:36px;background:#202124}</style>
+<body><div id="s">Slide 1</div><div id="bar" hidden></div><script>
+window.__ref = document.referrer; window.__clicks = 0; window.__keys = 0; window.__slide = 1;
+const s = document.getElementById('s'), bar = !/[?&]rm=minimal(&|$)/.test(location.search);
+document.getElementById('bar').hidden = !bar;
+function fit() { const W = innerWidth, H = innerHeight - (bar ? 36 : 0), w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
+  Object.assign(s.style, { left: (W - w) / 2 + 'px', top: (H - h) / 2 + 'px', width: w + 'px', height: h + 'px' }); }
+fit(); addEventListener('resize', fit);
+window.__box = () => { const r = s.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, iw: innerWidth, ih: innerHeight, bar }; };
+const go = d => { window.__slide = Math.max(1, window.__slide + d); s.textContent = 'Slide ' + window.__slide; };
+addEventListener('click', () => { window.__clicks++; go(1); });
+addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { window.__keys++; go(e.key === 'ArrowRight' ? 1 : -1); } });
+</script></body>`;
 async function stubVideos(ctx) {
   const yt = { hits: [], asked: [], titles: Object.assign({}, YT_TITLES), vimeo: Object.assign({}, VIMEO_TITLES), embeds: () => yt.hits.filter(u => /\/embed\//.test(u)).length,
     oembeds: id => yt.asked.filter(a => !id || a.id === id).length, loads: re => yt.hits.filter(u => re.test(u)).length };
@@ -591,8 +622,9 @@ async function stubVideos(ctx) {
     return r.fulfill({ status: 200, contentType: 'text/html', body: standIn('YouTube') });
   });
   await ctx.route(/^https?:\/\/([^/?#]*\.)?(drive|docs)\.google\.com(:\d+)?([/?#]|$)/i, async r => {
-    yt.hits.push(r.request().url());
-    return r.fulfill({ status: 200, contentType: 'text/html', body: standIn('Google Drive') });
+    const url = r.request().url();
+    yt.hits.push(url);
+    return r.fulfill({ status: 200, contentType: 'text/html', body: /^https?:\/\/docs\.google\.com\/presentation\//i.test(url) ? SLIDES_STAND_IN : standIn('Google Drive') });
   });
   await ctx.route(/^https?:\/\/([^/?#]*\.)?(vimeo\.com|vimeocdn\.com)(:\d+)?([/?#]|$)/i, async r => {
     const url = r.request().url();
@@ -1212,7 +1244,8 @@ module.exports = {
   heard, eventually, readHistory, writeHistory, OLD_NOTE, OLD_HIST_NOTE, STORAGE_FAULTS, storedRecords, release, wordsOf,
   stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, endWelcome, fontsIn, VID, VID2, YT_TITLES, YT_LABEL, OEMBED,
   EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES, DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED,
-  DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, VMSG, vidFrames, DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
+  DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, VMSG, vidFrames,
+  DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
   ytMenu, ytData, ytChoose, ytShow, ytHistory, ytPick, picWin, picLook, picData, picConf, picMenu, picOpen, picFile,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,

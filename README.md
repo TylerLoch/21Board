@@ -93,7 +93,7 @@ widget.
 | **Widget Picker** | The ▦ button in **either** bottom corner, so you can reach it from both sides of the board. Tap a widget to open it. Tap ▦ or anywhere else to close. |
 | **Buttons** | The Widget Picker's bottom row: Export, Import, Lock, Full screen, and Settings. |
 | **Pages** | A page for each lesson or part of the day, with its own windows, content, background, and name. The Widget Picker's bottom row ends with **‹ Page 2 of 3 ›**. ‹ and › go to the page before and after, and on the last page › is **+** for a new page. Tap *Page* for the Pages menu. Tap a page there to go to it, or choose **New page**, **Duplicate this page**, **Rename this page…**, **Move left / right**, or **Delete this page…**, which has Undo. A new page takes this page's size, shape, and background color. Every tab on the device shows the same page, and 21Board opens on the page it last showed. With Board Sync, every device has the same pages in the same order, and each shows its own page. Widgets on other pages don't run. A Timer shows the right time when you come back, but its alarm won't ring on another page. |
-| **Move a window** | Drag its title bar. In widgets without typing, such as Timer, Calendar, and Dice, drag anywhere inside. In widgets with typing, such as Notes, drag inside with two fingers. The Video Player's video takes every tap, so move or bring forward its window by the title bar. Windows snap next to each other and resist overlapping. Keep pushing to overlap anyway. Two people can drag two windows at once. |
+| **Move a window** | Drag its title bar. In widgets without typing, such as Timer, Calendar, and Dice, drag anywhere inside. In widgets with typing, such as Notes, drag inside with two fingers. The Player's video or slides take every tap, so move or bring forward its window by the title bar. Windows snap next to each other and resist overlapping. Keep pushing to overlap anyway. Two people can drag two windows at once. |
 | **Resize** | Tap a window to select it, then drag the handles at its corners and the middle of each side. Edges snap to line up with nearby windows and to match their width or height. Some widgets keep a fixed shape. |
 | **Select a window** | Tap anywhere on it. It comes forward and gets an outline in the accent color, a stronger title bar tint, and resize handles. Tap the empty board to deselect. |
 | **Window menu** | Tap the widget's name ⌄ in the title bar for its own options, **Zoom to fill**, **Language** where the widget has it, **Pin…**, **Reset…**, and **Close**. 21Sketch, 21Timer, and 21DocCam have no **Pin…**, and swap **Reset…** for **Refresh** and **Open in new tab**. Double-tap the title bar to fill the board or restore the window. A tap that slides a little still counts as a tap. On a keyboard, Enter on the window's name opens the menu, the arrow keys move, Enter chooses, and Escape closes. |
@@ -102,7 +102,7 @@ widget.
 | **Close a window** | Its content is kept. Open the widget again to pick up where you left off. Several of one widget come back in order: 1, 2, 3. A pinned window opens again from Pinned. |
 | **Export** | *Full backup* saves everything, closed windows too. *Blank template* saves the layout and widget settings with no content, so it's safe to share with colleagues. With several pages, choose *All pages*, *This page*, or *This page as a blank template*. You get a `.21board` file. In Chrome and Edge on computers and Chromebooks, you choose where it goes, such as Google Drive. *Back up now* in Settings and the backup reminders always save every page. *All pages* keeps every pin. A *Blank template* leaves pins and their names out. |
 | **Import** | Pick a `.21board` file, or drop it on the board. The suggested choice is *Open as a new page*. The others are *Replace this page* and *Add to this page*. For a file of several pages, choose *Add these pages* or *Replace all pages*, which has Undo. *Replace this page* keeps the page itself and takes the file's theme, accent color, and default widget language, and says so when they differ. With Board Sync, the new windows, content, theme, accent color, and default widget language reach your other devices too. Its Undo puts back the page, theme, accent color, and default widget language it replaced. The other choices leave the theme, accent color, and default widget language alone. A Board Sync device file opens as a backup of every page. |
-| **Paste** | Ctrl+V or ⌘V opens a copied picture in a new Picture window. A copied video link opens in a new Video Player. Dropping either on the board does the same. An animation copied from a web page pastes as a still. Open or drop its file to keep it moving. |
+| **Paste** | Ctrl+V or ⌘V opens a copied picture in a new Picture window. A copied video or Google Slides link opens in a new Player. Dropping either on the board does the same. An animation copied from a web page pastes as a still. Open or drop its file to keep it moving. |
 | **Different screens** | The board is 16:9 and scales like a picture to fit any screen, so your layout looks the same on a laptop and the smartboard. In Settings, *Fill* lets the board take any window's shape, and you can change the size of windows and menus. |
 | **Board history** | Undo a big change, or recover from a curious student. Settings → Classroom → **Board history…** lists earlier versions in a column beside Settings. Tap one to see it in a third column, with a small preview and what changed. *Go back* restores the whole board, and can be undone. *Put back* brings back one window. Undo also appears after Reset, Delete, Close all, and Import. An empty board offers *Go back to an earlier version*. Each window's menu has *Go back…*, for that window's earlier versions. |
 | **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in the top corner above each ▦. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
@@ -253,7 +253,7 @@ tests/timings.json      How long each suite takes, to split the tests evenly
 | **Zones Check-In** | Check-ins kept as *content*, so templates never carry them. A tap counts when the finger lifts, so two students tapping at once both count. "−" and Undo, the last 20 changes. Clear each day, by the device's date. A face beside each feeling word, and an Ideas view with a breathing circle. The four zones sit in one row once the window is about 830 px wide and wider than it is tall, and always when it fills a board at least 850 × 480 px. The cards keep clear of the board's own buttons |
 | **Dice** | Responsive SVG sizing; blank dice tumble in 3D and land on the saved values in every open copy |
 | **Traffic Light** | Turns sideways in a window wider than tall, and keeps its shape in any window. Follow timers shows the color of the Timer or 21Timer closest to ending, from the board's `timers` event. That color is worked out in every tab and never saved. Title status text |
-| **Video Player** | A YouTube, Google Drive, or Vimeo video from its link. A link pasted or dropped on the board opens one too. The board reads it with the widget's own `video-links.js`. YouTube, Google Drive, and Vimeo see what they would on their own sites: the video, the device, and any account signed in. YouTube and Vimeo also see the board's address. Controls in the window menu, since nothing may cover the player. A History of the last 5 videos, kept in the content and titled by YouTube's and Vimeo's oEmbed without cookies. Clear of the board's corner buttons when it fills the board (`corners`). Never under 200 × 200 px on screen (`zoom`). A message when offline |
+| **Player** | A YouTube, Google Drive, or Vimeo video, or Google Slides, from its link. Slides fill the window at 16:9, with Auto-advance, Loop slides, and Seconds per slide in its menu. Switching pages starts the slides over. A link pasted or dropped on the board opens one too. The board reads it with the widget's own `video-links.js`. YouTube, Google Drive, and Vimeo see what they would on their own sites: the video, the device, and any account signed in. YouTube and Vimeo also see the board's address. Google sees what it would on its own site: the slides, the device, and any account signed in. It doesn't see the board's address. Controls in the window menu, since nothing may cover the player. A History of the last 5 videos or slides, kept in the content and titled by YouTube's and Vimeo's oEmbed without cookies. Clear of the board's corner buttons when it fills the board (`corners`). Never under 200 × 200 px on screen (`zoom`). A message when offline |
 | **Picture** | A picture opened, pasted, or dropped on the board. PNG, JPEG, GIF, WebP, or AVIF, animations too. An SVG is drawn as a picture, so nothing in it runs. Kept in the window's content. A still over 1 MB or 3840 px is redrawn as a WebP, 2560 px at most. An animation is kept as it is, up to 5 MB. The window takes the picture's shape. *Whole picture* or *Crop to fill* in its menu. Board history keeps each picture once |
 | **Calculator** | Its math in one engine, `calc-engine.js`, with its own Node tests. Every menu setting kept in the window's config. The window widens for History, grows for Advanced keys, and gives the room back (`setSize`). The canvas sits beside the keys or above them, and History beside them or across the top, whichever makes the keys bigger. See [Calculator](#calculator) |
 | **Weather** | Forecast and air quality from Open-Meteo, and the weather right now, watches, and warnings from the National Weather Service, with plain `fetch()`. They see the place, the device's Internet address, and the board's address. No cookies. Each part asks on its own clock, only while the window shows, and never on a timer from 8 PM to 6 AM. Sun, moon, and school days worked out on the device. Four layouts by the window's size. Every menu setting and the place kept in the window's config. The 7 days and what to wear from the last forecast kept as content, saved only when they'd look different, and shown offline (`clash: 'later'`). See [Weather](#weather) |
@@ -417,7 +417,7 @@ being typed in, is due again.
   change, and never brings back a deleted window or page.
 - **The same content changed on both,** such as two edits to one note: both are kept. The later one stays in the
   window, and the other appears beside it as a labeled copy, "Copy · 9:41 AM". For the Timer, Stopwatch, Clock, Dice,
-  Traffic Light, Video Player, Picture, Calculator, and Weather, the later one wins. For the Video Player that includes
+  Traffic Light, Player, Picture, Calculator, and Weather, the later one wins. For the Player that includes
   its History, so a video added on the other device meanwhile drops out, and Board history keeps it. Anything else
   changed on both, such as a window moved on both, takes the later change, and Board history keeps a version from
   before it.
@@ -556,9 +556,10 @@ For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes
   a backup first*, as everywhere else. A backup on a USB drive is the only copy off the kiosk.
 - A new kiosk board opens with the welcome's *Open an old board*, from a USB drive, and *Get started*.
 - Links in Notes show as plain text, since a kiosk can't open new windows. For the same reason, the window menus of
-  the [district apps](#district-apps) have no *Open in new tab*, the Video Player's has no *Open in …*, and
+  the [district apps](#district-apps) have no *Open in new tab*, the Player's has no *Open in …*, and
   Weather's has no *Forecast from Open-Meteo*.
-- No one is signed in, so a Google Drive video plays only if it's shared with *Anyone with the link*.
+- No one is signed in, so a Google Drive video or Google Slides plays only if it's shared with *Anyone with the link*,
+  or the slides are published to the web.
 - Everything else works as usual: widgets, saving on the device, Board history, and Undo. Widgets can check
   `Board21.context.kiosk`. Without the parameter, or with `?kiosk=no`, nothing changes.
 - Updates arrive as everywhere else. The board offers *Update* or *Later*, and the new version takes over by itself
@@ -760,11 +761,12 @@ copy of 21Sketch and a test worker. Offline, the window opened 21Sketch with the
   https://boardapp.ccsd21.org`, plus `https://tylerloch.github.io` for the test site. They must not send
   `X-Frame-Options`, which can't name another site. If 21Board's own host ever sends a CSP, it needs `frame-src
   https://sketchapp.ccsd21.org https://timerapp.ccsd21.org https://doccamapp.ccsd21.org`.
-- **Video Player.** A CSP for its page, `widgets/youtube-player/index.html`, needs `frame-src
-  https://www.youtube.com https://drive.google.com https://player.vimeo.com`, plus `connect-src
+- **Player.** A CSP for its page, `widgets/youtube-player/index.html`, needs `frame-src
+  https://www.youtube.com https://drive.google.com https://player.vimeo.com https://docs.google.com`, plus `connect-src
   https://www.youtube.com https://vimeo.com` for titles. Drive plays what the signed-in account can open. In a
-  kiosk, or with third-party cookies blocked, only files shared with *Anyone with the link* play. YouTube's player
-  also contacts Google's ad servers.
+  kiosk, or with third-party cookies blocked, only files shared with *Anyone with the link* play. Google Slides shows
+  what the signed-in account can open. In a kiosk, or with third-party cookies blocked, only slides shared with *Anyone
+  with the link* or published to the web show. YouTube's player also contacts Google's ad servers.
 - **Weather.** A CSP for its page, `widgets/weather/index.html`, needs `connect-src https://api.open-meteo.com
   https://air-quality-api.open-meteo.com https://archive-api.open-meteo.com https://geocoding-api.open-meteo.com
   https://api.weather.gov`. A web filter must allow those five sites too. No cookies, sign-in, or key. Open-Meteo
@@ -891,10 +893,10 @@ node tests/run.js offline --verbose   # every check, not only the failures
 Each suite prints its failures and how many checks passed. The suites are in `tests/suites/`, one file per area,
 and `tests/run.js` runs every file there. A new suite goes in its area's file. A new area gets a file of its own.
 
-The *District apps* suite uses stand-ins for 21Sketch, 21Timer, and 21DocCam. The *Traffic Light sideways* suite has
-its own stand-ins for 21Timer and 21Sketch. The *Video Player* suites use stand-ins for YouTube, Google Drive, and
-Vimeo. The *Weather* suites answer for Open-Meteo and the National Weather Service with saved answers from
-`tests/fixtures/weather/`. The *Calendar* suites use stand-ins for calendar links, Google's Calendar API, and
+The *District apps* suite uses stand-ins for 21Sketch, 21Timer, and 21DocCam. The *Traffic Light sideways* suite has its
+own stand-ins for 21Timer and 21Sketch. The *Video Player* and *Player* suites use stand-ins for YouTube, Google Drive,
+Google Slides, and Vimeo. The *Weather* suites answer for Open-Meteo and the National Weather Service with saved answers
+from `tests/fixtures/weather/`. The *Calendar* suites use stand-ins for calendar links, Google's Calendar API, and
 `keys.json`. The tests never reach the real sites.
 
 The second *Opens maximized* suite installs 21Board as an app in a real Chrome window, on an Xvfb screen of its own,
