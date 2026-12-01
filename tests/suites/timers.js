@@ -2914,18 +2914,17 @@ module.exports = T => {
         ok(!bad.length, `${lang}: every button and chip 48 × 48 or more, no text under 14 px, nothing outside the window, nothing within 4 screen px of another part, nothing cut, and no sideways scroll, at 300 × 240, 520 × 360, and filling the board${bad.length ? ': ' + bad.join(' | ') : ''}`);
       }
       ok(await setLanguage(page, ik, 'en'), '(back in English)');
-      const moved = [];
+      const moved = [], bare = [];
       for (const lang of ['en', 'ru']) for (const s of SIZES.slice(0, 2)) {
         const ref = boxes[`${lang} ${sizeName(s)} set`];
         for (const st of ['warn', 'paused']) {
           const b = boxes[`${lang} ${sizeName(s)} ${st}`];
           for (const id of ['reset', 'go', 'plus']) if (!ref[id] || !b[id] || ['x', 'y', 'w', 'h'].some(q => Math.abs(ref[id][q] - b[id][q]) > 1)) moved.push(`${lang} ${sizeName(s)} ${st}: ${id}`);
         }
-        // (At 520 × 360 the main button shows each word, so its width is held across them.)
-        const said = ['set', 'warn', 'paused'].map(st => goWords[`${lang} ${sizeName(s)} ${st}`]), want = ['b21.start', 'b21.pause', 'resume'].map(x => W[lang].t(x));
-        if (s[0] === 520 && JSON.stringify(said) !== JSON.stringify(want)) moved.push(`${lang} ${sizeName(s)}: ${said.join(', ')}`);
       }
       ok(!moved.length, `Reset, the main button, and +1:00 keep their boxes across Start, Pause, and Resume, at 300 × 240 and 520 × 360, in English and Русский${moved.length ? ': ' + moved.join(', ') : ''}`);
+      for (const lang of ['en', 'es', 'ru', 'uk']) for (const s of SIZES.slice(0, 2)) for (const st of ['set', 'warn', 'paused']) if (!goWords[`${lang} ${sizeName(s)} ${st}`]) bare.push(`${lang} ${sizeName(s)} ${st}`);
+      ok(!bare.length, `the main button shows its word set, running, and paused, at 300 × 240 and 520 × 360, in all four languages${bare.length ? ': icon alone ' + bare.join(', ') : ''}`);
       const en = chipLooks['en 520 × 360'], small = chipLooks['en 300 × 240'], N = [1, 2, 3, 5, 10, 15];
       const words = N.map(n => W.en.t('chip.min', { n })), names = N.map(n => W.en.t('chip.label', { n }));
       const allWords = small.chips.every(c => words.includes(c)), allNumbers = small.chips.every(c => /^\d+$/.test(c));

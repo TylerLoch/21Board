@@ -18,7 +18,7 @@
     -webkit-tap-highlight-color: transparent; transition: background-color .3s;
     --ink-warn: var(--b21-warning); --ink-warn-paused: var(--ink-warn); --ink-accent: var(--b21-accent); --sign: .25;
   }
-  :root[data-b21-theme="dark"] body { --sign: .3; }
+  :root[data-b21-theme="dark"] body { --sign: .36; }
   button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   :focus { outline: none; }
   :focus-visible { outline: 3px solid var(--ink-accent); outline-offset: 2px; }
@@ -176,14 +176,19 @@
     const showChips = p === 'set';
 
     // The buttons. The main one is as wide as the widest of Start, Pause, and Resume, so nothing moves when it changes.
-    // Its word shows after the icon where the row has room for it.
-    const BG = 10, iconW = btnF * 1.15, padX = btnF * 0.9 * 2;
-    const resetW = Math.round(btnH * 1.25), plusW = Math.max(btnH, Math.round(textW('+1:00', btnF, 700, true) + padX));
+    // Its word shows after the icon where the row has room for it. Short of room, the buttons first draw in, a step at a
+    // time (t from 0 to 1): narrower sides on the main button and +1:00, a round Reset, and smaller gaps. Only where the
+    // word still doesn't fit, the icon alone.
+    const iconW = btnF * 1.15, plusText = textW('+1:00', btnF, 700, true);
     const word = Math.max(...GO_WORDS.map(k => textW(Board21.t(k), btnF, 700)));
-    const wordW = word + iconW + btnF * 0.4 + padX, room = W - 2 * pad - resetW - plusW - 2 * BG;
-    const goWordOn = wordW <= room;
-    const goW = Math.round(goWordOn ? Math.max(btnH * 2.1, wordW) : Math.max(btnH, Math.min(btnH * 2.1, room)));
-    const btnRowW = resetW + goW + plusW + 2 * BG;
+    const drawn = t => {
+      const side = btnF * (0.9 - 0.4 * t), BG = 10 - 4 * t, resetW = Math.round(btnH * (1.25 - 0.25 * t));
+      const plusW = Math.max(btnH, Math.round(plusText + 2 * side)), wordW = word + iconW + btnF * 0.4 + 2 * side;
+      return { side, BG, resetW, plusW, wordW, room: W - 2 * pad - resetW - plusW - 2 * BG };
+    };
+    const fit = [0, 0.25, 0.5, 0.75, 1].map(drawn).find(b => b.wordW <= b.room), goWordOn = !!fit, B = fit || drawn(0);
+    const goW = Math.round(goWordOn ? Math.max(btnH * 2.1, B.wordW) : Math.max(btnH, Math.min(btnH * 2.1, B.room)));
+    const btnRowW = B.resetW + goW + B.plusW + 2 * B.BG;
 
     // The presets: words, or bare numbers, then fewer, until they fit in avail.
     const cw = t => Math.max(chipH, Math.round(textW(t, chipF, 650, true) + chipF * 1.2));
@@ -259,9 +264,11 @@
     });
     place($('btns'), R.btns);
     for (const b of [$('reset'), $('go'), $('plus')]) { b.style.height = btnH + 'px'; b.style.fontSize = btnF + 'px'; }
-    $('reset').style.width = resetW + 'px';
-    $('plus').style.width = plusW + 'px';
+    $('reset').style.width = B.resetW + 'px';
+    $('plus').style.width = B.plusW + 'px';
     $('go').style.width = goW + 'px';
+    $('go').style.padding = $('plus').style.padding = `0 ${B.side}px`;
+    $('btns').style.gap = B.BG + 'px';
     goSig = '';
     render(true);
   }
