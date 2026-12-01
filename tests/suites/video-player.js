@@ -50,8 +50,8 @@ module.exports = T => {
     await page.goto(BASE); await boardUp(page);
     const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'youtube-player'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, languages: a.languages, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: a.external, description: a.description }; });
     ok(reg && reg.name === 'Player' && reg.version === '1.0.0' && reg.entry === 'widgets/youtube-player/index.html' && JSON.stringify(reg.files) === '["widgets/youtube-player/index.html","widgets/youtube-player/video-links.js","widgets/youtube-player/words.js"]' &&
-      reg.clash === 'later' && reg.permissions.length === 0 && !reg.external && reg.win.width === 480 && reg.win.height === 270 && reg.win.minWidth >= 200 && reg.win.minHeight >= 200 && !reg.win.aspectRatio && reg.description,
-      `it is in the registry as the Player (its id still youtube-player): version 1.0.0, three files (the page, video-links.js, and words.js), clash 'later', no extra permissions, 480 × 270, at least 200 × 200, no shape lock (${JSON.stringify(reg && reg.win)})`);
+      reg.clash === 'later' && reg.permissions.length === 0 && !reg.external && reg.win.width === 480 && reg.win.height === 270 && reg.win.minWidth === 160 && reg.win.minHeight === 120 && !reg.win.aspectRatio && reg.description,
+      `it is in the registry as the Player (its id still youtube-player): version 1.0.0, three files (the page, video-links.js, and words.js), clash 'later', no extra permissions, 480 × 270, at least 160 × 120 (a picture’s; the widget raises it for a video), no shape lock (${JSON.stringify(reg && reg.win)})`);
     ok(reg && reg.description === 'Show a video, Google Slides, or a picture.' && /<title>Player<\/title>/.test(src), `its description and page title (${reg && reg.description})`);
     const manifest = JSON.parse(/<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src)[1]);
     ok(manifest.id === 'youtube-player' && manifest.name === reg.name && manifest.version === reg.version && ['width', 'height', 'minWidth', 'minHeight'].every(k => manifest.window[k] === reg.win[k]) &&
@@ -1681,7 +1681,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close();
   }],
-  ['Player: the empty window’s row of sources (YouTube, Drive, Vimeo, Slides, and Picture…, the one button), the quiet line under it, and what gives way: the line, then the names, a message in place of the row; on a Chromebook and the panel, English and Русский)', async (browser) => {
+  ['Player: the empty window’s row of sources (YouTube, Drive, Vimeo, Slides, and Picture…, the one button), the quiet line under it, and what gives way: the line, then the names, a message in place of the row; on a Chromebook and the panel, English and Русский', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));

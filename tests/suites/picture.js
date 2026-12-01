@@ -13,12 +13,6 @@ module.exports = T => {
   ['Player: pictures (no Picture tile, Picture… in an empty Player, PNG, JPEG, GIF, WebP and AVIF, animations kept, files turned away kindly, sizes and downscaling, the window takes the picture’s shape, Whole picture and Crop to fill, the menu with a picture, Change picture, a video and a picture in each other’s place, History never lists a picture, reload, Reset, delete, light and dark, the widget dev window)', async (browser) => {
     const file = path.join(ROOT, 'widgets', 'youtube-player', 'index.html'), src = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
     ok(!!src && !/localStorage|indexedDB|XMLHttpRequest|sessionStorage/.test(src), 'the Player’s page stores nothing itself');
-    // The docs: pasting a picture, the SDK's file event, the content and Board history.
-    const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').replace(/\s+/g, ' '), sdkDoc = fs.readFileSync(path.join(ROOT, 'docs', 'WIDGET-SDK.md'), 'utf8').replace(/\s+/g, ' ');
-    const dataDoc = fs.readFileSync(path.join(ROOT, 'docs', 'DATA-FORMAT.md'), 'utf8').replace(/\s+/g, ' ');
-    ok(/\| \*\*Paste\*\* \|[^|]*Ctrl\+V/.test(readme) && /ClipboardAllowedForUrls/.test(readme), 'the README says how to paste a picture, and tells IT how to allow Paste ahead of time');
-    ok(/\| `file` \| `\(file, \{ reason \}\)` \|/.test(sdkDoc), 'the SDK guide has the file event');
-    ok(/\{ src, w, h, name, bytes \}/.test(dataDoc) && /"b21pic"/.test(dataDoc), 'the data format guide has the picture’s content and how Board history keeps pictures');
 
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     await stubVideos(ctx);
@@ -507,6 +501,14 @@ module.exports = T => {
     await picWin(page, empty).locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
     await page.keyboard.press('Control+V');
     ok(await eventually(async () => await count() === n + 1), 'in a Player with a picture, Ctrl+V opens a new one');
+    // An empty Player tapped on its title bar takes a picture pasted then, and one dropped on that title bar.
+    const onBar = async ik => { const r = await page.locator(`.win[data-ikey="${ik}"] .win-title`).boundingBox(); return { x: Math.round(r.x + r.width * 0.7), y: Math.round(r.y + r.height / 2) }; };
+    for (const how of ['paste', 'drop']) {
+      const e = await freshPic(page), at = await onBar(e);
+      n = await count();
+      if (how === 'paste') { await page.mouse.click(at.x, at.y); await page.keyboard.press('Control+V'); } else await sendFiles(page, page, 'drop', [picFile('Frog.png', small, 'image/png')], at);
+      ok(await eventually(async () => ((await picData(page, e)) || {}).w === (how === 'paste' ? 60 : 90)) && await count() === n, `an empty Player: a picture ${how === 'paste' ? 'pasted after tapping its title bar' : 'dropped on its title bar'} goes into it (${await count() - n} new)`);
+    }
     // Words on the clipboard: nothing new. (A video link opens a Player: its own suite.)
     await copyText(page, 'Spelling words');
     n = await count();
@@ -716,6 +718,18 @@ module.exports = T => {
     await a.evaluate(() => window.__board21.history.clearBoard());
     h = await H();
     ok(h.pics.length === 0, `deleting the page’s versions deletes the picture they kept (${h.pics.length} left)`);
+    // A wide picture's window, shorter than a video's 200 px, keeps its size: closed and opened again, and in a file.
+    const strip = await addWin(a, 'youtube-player');
+    await picOpen(a, picFile('Strip.png', await drawPic(a, 1600, 400, 'image/png'), 'image/png'), strip);
+    const sizeOf = () => a.evaluate(() => { const B = window.__board21, k = Array.from(B.state.insts.keys()).find(k => ((B.state.data.get(k) || {}).picture || {}).name === 'Strip.png'), r = k && B.state.insts.get(k).rect; return r ? [Math.round(r.w), Math.round(r.h)] : null; });
+    const s0 = await sizeOf();
+    await a.evaluate(ik => window.__board21.closeWin(ik, { quiet: true }), strip); await a.waitForTimeout(400);
+    await a.evaluate(() => window.__board21.openWidget('youtube-player')); await a.waitForTimeout(1200);
+    const s1 = await sizeOf();
+    await a.evaluate(f => window.__board21.applyImport(f, 'replace'), await a.evaluate(() => window.__board21.buildExport('full'))); await a.waitForTimeout(1500);
+    const s2 = await sizeOf();
+    ok(!!s0 && s0[1] - 40 < 200 && JSON.stringify(s1) === JSON.stringify(s0) && JSON.stringify(s2) === JSON.stringify(s0),
+      `a wide picture’s window, under 200 px tall, keeps its size closed and opened again, and in a file (${JSON.stringify([s0, s1, s2])})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

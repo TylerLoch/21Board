@@ -787,13 +787,15 @@ place on its page, with the same `rect`, `open`, `z`, `maximized`, and `createdA
 for its widget. Its `wid` swaps the old widget's id for the new one's at the start and adds `.` and the old id at the
 end, so `21timer@1794460416170` becomes `timer@1794460416170.21timer`, and `image@1794460416170` becomes
 `youtube-player@1794460416170.image`. One with no `wid` reads as `<old id>@<createdAt>` first. Every device makes the
-same `wid`, so two devices make one window. Where the page has that `wid` already, the old window just goes. Its records
+same `wid`, so two devices make one window. Where the page has that `wid` already, the old window just goes. If its
+picture or `fit` changed later than that Player's, the Player takes them first and keeps its `history`. Its records
 go, and Board Sync shares both changes. One that Board Sync brings later, from a device on an older release, waits for
 the next start. Until then a Picture window opens as Old Picture.
 
 A Timer made this way has the default widget language and no content. A Player keeps the Picture window's language,
 copy label, and pin, its picture as `picture`, `{ videoId: null, videoUrl: "", picture, history: [] }`, and its `fit`
-as `{ fit }`. A window with no picture has no content, and a template's has none either. A Picture pin becomes a Player
+as `{ fit }`. Both keep the time they were chosen, so a later change on another device still wins. A window with no
+picture has no content, and a template's has none either. A Picture pin becomes a Player
 pin the same way, with the same name and the new `wid`, and the windows that show it show the new pin.
 
 ---

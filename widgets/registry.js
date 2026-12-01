@@ -273,11 +273,12 @@ self.BOARD21_WIDGETS = [
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#b91c1c',
     icon: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>',
-    // YouTube's player must be at least 200 × 200 px (kept for all four): where the board draws the window smaller
-    // than its CSS size, the widget raises its minimum to match (Board21.window.setMinSize). No shape lock: Shorts are
-    // tall. A deck locks it to 16:9 itself (Lock 16:9 shape). A picture brings the minimum down to 160 × 120 and gives
-    // the window its own shape.
-    window: { width: 480, height: 270, minWidth: 200, minHeight: 200 },
+    // Picture's least size, 160 × 120, so a picture's window keeps its shape when it opens again, from a file too.
+    // With a video, slides, or the link box, the widget raises it (Board21.window.setMinSize): YouTube's player must be
+    // at least 200 × 200 px (kept for all four), more where the board draws the window smaller than its CSS size. No
+    // shape lock: Shorts are tall. A deck locks it to 16:9 itself (Lock 16:9 shape). A picture gives the window its own
+    // shape.
+    window: { width: 480, height: 270, minWidth: 160, minHeight: 120 },
     clash: 'later',   // its content is which video, like a timer's time
     permissions: []
   },

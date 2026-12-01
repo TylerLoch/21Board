@@ -19,7 +19,7 @@ Dropped: naming a window without pinning it. Pin covers it.
 ## The Player
 
 Done:
-- Videos from YouTube, Google Drive, and Vimeo, Google Slides, and pictures, in one window.
+- Videos, Google Slides, and pictures in one window.
 - Saved Picture windows open as Players, with their pictures.
 
 Next:

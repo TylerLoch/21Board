@@ -272,7 +272,7 @@ and links are stripped. Up to 24 items. A row of swatches or choices counts as o
 | `menu` | `(id, item)` | One of your menu items was tapped. |
 | `beforeclose` | — | The window is about to close. Save anything pending *synchronously* (call `save()`). |
 | `lock` | `(locked)` | The board was locked or unlocked. `context.locked` has it from the start. An older 21Board doesn't send it. |
-| `file` | `(file, { reason })` | A picture or a link to a video or slides pasted or dropped on the board, for the window the board opened for it. A link comes as a `text/uri-list` file. `reason` is `'paste'` or `'drop'`. Only the built-in Player gets it. |
+| `file` | `(file, { reason })` | A picture or a link to a video or slides pasted or dropped on the board, for the window the board opened for it. An empty Player that's selected, or whose title bar a picture is dropped on, gets the picture too. A link comes as a `text/uri-list` file. `reason` is `'paste'` or `'drop'`. Only the built-in Player gets it. |
 | `timers` | `(timers)` | The Timers on the page shown that are running, paused, or done, each `{ id, endsAt, remaining, warnMs }`. `endsAt` is the end while running, else `null`. `remaining` is the time left while paused, `0` when done, else `null`. `warnMs` is the warning, or `0`. Times are in ms. Fires when the list changes. `context.timers` has it from the start. Only the built-in Traffic Light and Clock get it. |
 
 ### Other

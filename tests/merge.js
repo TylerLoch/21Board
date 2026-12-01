@@ -41,7 +41,8 @@
  *     window numbers moved at start;
  *   - a saved 21Timer window that becomes a Timer as 21Board starts: two devices make one Timer with the same wid, and a
  *     device on an older release that moves its 21Timer meanwhile ends with the others' one Timer too; and the same for a
- *     saved Picture window that becomes a Player, with its picture, fit, and language;
+ *     saved Picture window that becomes a Player, with its picture, fit, and language, where the later change wins
+ *     between a Picture window a device on an older release changed and the Player it became;
  *   - a Player's picture, one field down in its content (picture.src), named in Photos like any other;
  *   - that the oracle bites: the same run with plain "later wins" content, and with the first draft's rules for
  *     removing old device files and tombstones, must fail.
@@ -1145,20 +1146,27 @@ function tidyNums(d) {
 // 21Board starting on device d (Numbers.tidy): each window of a widget another took over (Merge.MOVED: a 21Timer, a
 // Picture) becomes that widget's on its page, with the wid the region makes (Merge.movedWid), the lowest free number,
 // the same place, and its own records go. A 21Timer keeps no content; a Picture keeps its picture, its fit, and its
-// language (Merge.movedData, movedConf). One whose wid the page already has just goes.
+// language (Merge.movedData, movedConf), as old as the change they came from (Merge.changedAt). One whose wid the page
+// already has just goes, but its picture or fit, if changed later, becomes that Player's (Merge.movedOnto).
 function movedStart(d) {
-  for (const b of d.ids()) for (const x of d.insts(b).filter(r => Object.prototype.hasOwnProperty.call(Merge.MOVED, r.value.widgetId))) {
+  for (const b of d.ids()) for (const x of d.insts(b).filter(r => Merge.isMoved(r.value.widgetId))) {
     const v = x.value, from = v.widgetId, M = Merge.MOVED[from], wid = Merge.movedWid(from, v, x.updatedAt);
-    const data = (d.recs.get(`data:${b}:${from}:${v.n}`) || {}).value, conf = (d.recs.get(`conf:${b}:${from}:${v.n}`) || {}).value;
+    const mine = d.link ? d.link.mines.get(d.pageUnit(b)) : null, old = { data: d.recs.get(`data:${b}:${from}:${v.n}`), conf: d.recs.get(`conf:${b}:${from}:${v.n}`) };
+    const put = (key, type, value, at) => { const r = d.put(key, type, value); if (at > 0) r.updatedAt = at; };
     for (const k of ['inst', 'data', 'conf']) d.del(`${k}:${b}:${from}:${v.n}`);
-    const here = d.insts(b);
-    if (here.some(r => r.value.wid === wid)) continue;
+    const here = d.insts(b), y = here.find(r => r.value.wid === wid);
+    if (y) {
+      const k = `${b}:${y.value.widgetId}:${y.value.n}`, c = Merge.movedOnto(from, mine, v.wid, wid, old, { data: d.recs.get('data:' + k), conf: d.recs.get('conf:' + k) });
+      if (c.data) put('data:' + k, 'data', c.data.value, c.data.at);
+      if (c.conf) put('conf:' + k, 'conf', c.conf.value, c.conf.at);
+      continue;
+    }
     const used = new Set(here.filter(r => r.value.widgetId === M.to).map(r => r.value.n));
     let n = 1; while (used.has(n)) n++;
     d.put(`inst:${b}:${M.to}:${n}`, 'inst', Object.assign({ widgetId: M.to, n, open: !!v.open, rect: clone(v.rect), z: v.z, maximized: !!v.maximized, createdAt: v.createdAt, wid }, M.keep && v.language ? { language: v.language } : {}));
-    const md = M.keep ? Merge.movedData(from, data) : null, mc = M.keep ? Merge.movedConf(from, conf) : null;
-    if (md) d.put(`data:${b}:${M.to}:${n}`, 'data', md);
-    if (mc) d.put(`conf:${b}:${M.to}:${n}`, 'conf', mc);
+    const md = M.keep ? Merge.movedData(from, old.data && old.data.value) : null, mc = M.keep ? Merge.movedConf(from, old.conf && old.conf.value) : null;
+    if (md) put(`data:${b}:${M.to}:${n}`, 'data', md, Merge.changedAt(mine, v.wid, 'data', old.data));
+    if (mc) put(`conf:${b}:${M.to}:${n}`, 'conf', mc, Merge.changedAt(mine, v.wid, 'conf', old.conf));
   }
 }
 const timer21Start = movedStart;
@@ -3528,7 +3536,8 @@ function pins() {
 }
 
 // ---------------------------------------------------------------------
-// A saved 21Timer window becomes a Timer as 21Board starts (timer21Start), with a wid every device makes the same
+// A saved 21Timer window becomes a Timer as 21Board starts (timer21Start), with a wid every device makes the same; a
+// saved Picture window a Player (movedStart)
 // ---------------------------------------------------------------------
 function timers() {
   console.log('21Timer windows that become Timers, and Picture windows that become Players');
@@ -3592,6 +3601,43 @@ function timers() {
     ok(k.every(x => x.players.length === 1 && x.players[0].wid === wid && !x.old.length && !x.copies.length) && [A, B, C].every(d => ((dataOf(d, uid, wid) || {}).picture || {}).src === photo) &&
       A.canon() === B.canon() && B.canon() === C.canon(),
       `[4] an older device moved its Picture window meanwhile: after the exchange (it came back: ${back}) and the new devices' next start, every device shows one Player with the picture, and no Picture (${JSON.stringify(k.map(x => [x.players.map(v => v.wid), x.old.length, x.copies.length]))})`);
+  });
+  // The later change wins between a Picture window an older device changed and the Player it became elsewhere.
+  const volcano = picURL('jpeg', 46000, 77), VID = 'dQw4w9WgXcQ';
+  const showing = (d, uid, wid) => { const x = dataOf(d, uid, wid) || {}; return x.picture ? x.picture.name : x.videoId || null; };
+  for (const [n, what, want] of [[5, 'picks another picture after', 'Volcano.jpg'], [6, 'only moves its Picture window after a video was shown in', VID]]) block(() => {
+    // 5. A device on an older release picks another picture in its Picture window after the others turned it into a
+    // Player, unseen. 6. It only moves the window, after a video was shown in that Player: the video stays.
+    const { A, B, C, b, sync } = pair(3);
+    const uid = A.boardOf(b).uid, c = NOW - 5000, wid = Merge.movedWid('image', PIC(c));
+    A.put(`inst:${b}:image:1`, 'inst', PIC(c)); A.put(`data:${b}:image:1`, 'data', { src: photo, w: 400, h: 300, name: 'Lake.jpg', bytes: 45000 });
+    NOW += 1000; sync();
+    movedStart(A); movedStart(B); NOW += MIN;
+    if (n === 6) { const i = A.insts(b).find(r => r.value.wid === wid).value; A.put(`data:${b}:youtube-player:${i.n}`, 'data', { videoId: VID, videoUrl: `https://youtu.be/${VID}`, history: [] }); NOW += MIN; }
+    const bc = bOf(C, uid);
+    if (n === 5) { C.put(`data:${bc}:image:1`, 'data', { src: volcano, w: 400, h: 300, name: 'Volcano.jpg', bytes: 46000 }); C.touchWin(bc, 'image:1'); } else C.moveWin(bc, 'image:1');
+    NOW += 1000; sync(4);
+    movedStart(A); movedStart(B); NOW += 1000; sync(4);
+    const k = [A, B, C].map(d => pics(d, uid)), got = [A, B, C].map(d => showing(d, uid, wid));
+    ok(k.every(x => x.players.length === 1 && x.players[0].wid === wid && !x.old.length && !x.copies.length) && got.every(x => x === want) && A.canon() === B.canon() && B.canon() === C.canon(),
+      `[${n}] an older device ${what} the Player: after the exchange and the new devices' next start, every device shows one Player, with ${want}, and no Picture (${JSON.stringify(got)})`);
+  });
+  block(() => {
+    // 7. A device away since its Picture window showed Lake updates and starts before it hears that an older device
+    // picked Volcano there meanwhile: its Player's Lake is as old as Lake, and Volcano, picked later, wins.
+    const { A, B, C, b, sync } = pair(3);
+    const uid = A.boardOf(b).uid, c = NOW - 5000, wid = Merge.movedWid('image', PIC(c));
+    A.put(`inst:${b}:image:1`, 'inst', PIC(c)); A.put(`data:${b}:image:1`, 'data', { src: photo, w: 400, h: 300, name: 'Lake.jpg', bytes: 45000 });
+    NOW += 1000; sync();
+    A.away = true; NOW += DAY;
+    const bc = bOf(C, uid);
+    C.put(`data:${bc}:image:1`, 'data', { src: volcano, w: 400, h: 300, name: 'Volcano.jpg', bytes: 46000 }); C.touchWin(bc, 'image:1');
+    NOW += 1000; sync(2);
+    A.away = false; NOW += DAY; movedStart(A); NOW += 1000; sync(4);
+    movedStart(A); NOW += 1000; sync(4);
+    const k = [A, B, C].map(d => pics(d, uid)), got = [A, B, C].map(d => showing(d, uid, wid));
+    ok(k.every(x => x.players.length === 1 && x.players[0].wid === wid && !x.old.length && !x.copies.length) && got.every(x => x === 'Volcano.jpg') && A.canon() === B.canon() && B.canon() === C.canon(),
+      `[7] a device that was away starts before it hears of a picture an older device picked meanwhile: after its next start, every device shows one Player, with Volcano.jpg, and no Picture (${JSON.stringify(got)})`);
   });
 }
 
