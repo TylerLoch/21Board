@@ -1171,8 +1171,9 @@ A widget running as an app of its own (README, "21Board apps") keeps its work in
 - **Reading with care.** A missing or unreadable record is none. A `lang` the widget doesn't have, any other `look`,
   or an unknown `accent` reads as the device's language, `"auto"`, and `"blue"`.
 - **Storage.** Blocked, or not open in 5 seconds, the work stays in memory until the window closes. Once open, a write
-  that fails is tried again every 5 seconds with the latest value.
-- **Never saved:** the widget's status, the window's size and place, the tab or strip and `?menu=`, which page of
+  that fails is tried again every 5 seconds with the latest value. If the database closes under an open window, the
+  app opens it again and writes the window's work back.
+- **Never saved.** The widget's status, the window's size and place, the tab or strip and `?menu=`, which page of
   Settings is open, the list, the mini window, and the update offer.
-- **Never anywhere else:** the board's database, Board Sync, Board history, exports, and backups never hold it.
+- **Never anywhere else.** The board's database, Board Sync, Board history, exports, and backups never hold it.
   Clearing the site's data in Chrome clears both.

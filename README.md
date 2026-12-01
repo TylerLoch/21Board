@@ -356,8 +356,8 @@ in its own window.
 - **Install.** Open the address in Chrome. Tap the app's name ⌄, then **Install**. On an iPad, open it in Safari, tap
   Share, then **Add to Home Screen**.
 - **Its name ⌄.** On a Chromebook or a computer, it sits in the window's own title bar. Chrome first opens an
-  installed app with its own title bar, so the name ⌄ starts as a small tab at the top. One tap on Chrome's Hide title
-  bar arrow puts it in the title bar. An iPad, a panel in full screen, and a browser tab have no title bar. There
+  installed app with Chrome's title bar, so the name ⌄ starts as a small tab at the top. One tap on Chrome's Hide
+  title bar arrow puts it in the title bar. An iPad, a panel in full screen, and a browser tab have no title bar. There
   21Timer, Weather, and Name Picker show the small tab. The Calculator shows a slim strip above it, so nothing covers
   Hide the answer.
 - **The list.** The name ⌄ opens the widget's own actions, then **Mini window**, **New window**, **Reset…**, and

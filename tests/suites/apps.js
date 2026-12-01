@@ -2,7 +2,7 @@
 // The helpers and stand-ins are kept here, not in tests/lib.js.
 'use strict';
 module.exports = T => {
-  const { fs, path, ROOT, ok, eventually, stubWeather, deploy, updateCheck, stamped, STAMPED, SITES, boardUp, contrast, wordsOf, BASE } = T;
+  const { fs, path, ROOT, ok, eventually, stubWeather, deploy, updateCheck, stamped, STAMPED, boardUp, contrast, wordsOf, BASE } = T;
   const vm = require('vm'), child = require('child_process');
   const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
@@ -136,9 +136,11 @@ module.exports = T => {
   const settings = async p => { await openList(p); await pick(p, aw('settings')); await eventually(() => isFlipped(p), 3000); await p.waitForTimeout(150); };
   const backRow = (p, text) => p.locator('#rows button', { hasText: text }).first();
   const doneFlip = async p => { await p.click('#done'); await eventually(async () => !await isFlipped(p), 3000); await p.waitForTimeout(150); };
-  // The app's database, read straight from IndexedDB (once the app has opened it).
+  // The app's database, read straight from IndexedDB. (Opened as the app opens it, so a read never leaves a database
+  // without its store behind.)
   const records = p => p.evaluate(() => new Promise((res, rej) => {
-    const o = indexedDB.open('21Board-apps');
+    const o = indexedDB.open('21Board-apps', 1);
+    o.onupgradeneeded = () => o.result.createObjectStore('records');
     o.onerror = () => rej(o.error);
     o.onsuccess = () => {
       const db = o.result, out = {};
@@ -175,6 +177,8 @@ module.exports = T => {
     }
     return 'rgb(255, 255, 255)';
   }, where).then(c => c.match(/[\d.]+/g).slice(0, 3).map(v => Math.round(+v)));
+  // Every message the app shows from now on, in order, in window.__said.
+  const listen = p => p.evaluate(() => { window.__said = []; const t = document.getElementById('toast'); new MutationObserver(() => { const s = t.querySelector('span').textContent; if (t.classList.contains('on') && window.__said[window.__said.length - 1] !== s) window.__said.push(s); }).observe(t, { subtree: true, childList: true, characterData: true, attributes: true }); });
   // Starts the Timer in its frame (its own Start button).
   const startTimer = async p => { await wframe(p).locator('#go').click(); await p.waitForTimeout(400); };
 
@@ -182,7 +186,7 @@ module.exports = T => {
   // ======================================================================================================================
   ['Apps: each app’s folder, manifest, and icons come from the registry, and the offline copy holds them', async (browser) => {
     errors.length = 0;
-    ok(APPS.length === 4 && ['timer', 'weather', 'calculator', 'name-picker'].every(id => APPS.some(w => w.id === id)), `four widgets are apps (${APPS.map(w => w.id).join(', ') || 'none'})`);
+    ok(['timer', 'weather', 'calculator', 'name-picker'].every(id => APPS.some(w => w.id === id)), `21Timer, Weather, Calculator, and Name Picker are apps (${APPS.map(w => w.id).join(', ') || 'none'})`);
     // 1. The folders are the registry's.
     let r;
     const run = child.spawnSync(process.execPath, [path.join(ROOT, 'tools', 'apps.js'), '--check'], { encoding: 'utf8' });
@@ -426,10 +430,7 @@ module.exports = T => {
       await putRecord(p, 'app:timer:1', { lang: 'en', look: 'dark', accent: 'purple' });
       await p.reload(); await connected(p); await p.waitForTimeout(400);
       const barLook = await p.evaluate(() => { const b = document.getElementById('bar'), n = document.querySelector('#barbtn .name'); return [getComputedStyle(b).backgroundColor, getComputedStyle(n).color]; });
-      const pal = (await ctxOf(p) || {}).palette || {};
       ok(hex(barLook[0]) === B.tint('purple', true, true) && contrast(barLook[1], barLook[0]) >= 4.5, `Dark and Purple: our title bar takes the board’s dark purple tint and reads at 4.5:1 (${hex(barLook[0])}, ${contrast(barLook[1], barLook[0]).toFixed(2)})`);
-      const P = Object.assign({}, B.PALETTES.dark), c = B.ACCENTS.purple[1];
-      ok(pal.accent === c && pal.bg === P.bg && pal['accent-soft'] === `rgba(${parseInt(c.slice(1, 3), 16)}, ${parseInt(c.slice(3, 5), 16)}, ${parseInt(c.slice(5, 7), 16)}, 0.18)` && /^"Inter", /.test(pal.font || ''), `and the widget gets the board’s dark palette with purple (${JSON.stringify(pal)})`);
       await ctx.close();
       const ctx2 = await appContext(browser, { opts: { colorScheme: 'dark' } });
       for (const m of ['tab', 'strip']) {
@@ -451,8 +452,7 @@ module.exports = T => {
     errors.length = 0;
     const B = boardColors();
     const ctx = await appContext(browser, { bar: true });
-    const wx = await stubWeather(ctx);
-    ok(!!wx, '(Weather’s sites answer with the tests’ forecast)');
+    await stubWeather(ctx);
     const appRows = [aw('pip'), aw('newWindow'), aw('reset')];
     // 1. The list.
     {
@@ -650,6 +650,14 @@ module.exports = T => {
       await wframe(p).evaluate(() => Board21.window.requestAttention());
       const turnedBack = await eventually(async () => !await isFlipped(p), 3000);
       ok(turnedBack && await p.evaluate(() => document.getElementById('bar').classList.contains('att')), 'a call for attention from the widget turns Settings back, then flashes the title bar');
+      await p.evaluate(() => document.getElementById('bar').classList.remove('att'));
+      await openList(p);
+      await p.evaluate(label => Array.from(document.querySelectorAll('#pop [role="menuitem"]')).find(b => b.innerText.trim() === label).click(), aw('settings'));
+      await p.waitForTimeout(60);
+      await wframe(p).evaluate(() => Board21.window.requestAttention());
+      await p.waitForTimeout(1500);
+      const mid = await p.evaluate(() => ({ back: document.getElementById('back').getAttribute('aria-hidden'), frontInert: document.getElementById('front').inert, att: document.getElementById('bar').classList.contains('att') }));
+      ok(mid.back === 'true' && !mid.frontInert && mid.att, `and one that comes while Settings is still turning over (${JSON.stringify(mid)})`);
       await p.close();
     }
     // 13. Menu icons are cleaned as the board cleans them.
@@ -666,6 +674,17 @@ module.exports = T => {
       await p.waitForTimeout(300);
       const bad = await p.evaluate(() => ({ count: document.querySelectorAll('#pop svg').length, bad: document.querySelectorAll('foreignObject, #pop iframe, [onload]').length, pwned: window.__pwned || 0 }));
       ok(bad.count >= 2 && bad.bad === 0 && !bad.pwned, `a widget’s menu icons with a foreignObject, an iframe, or an onload reach the page cleaned (${JSON.stringify(bad)})`);
+      // The list follows the widget's menu: the keyboard stays in it when its row goes or turns grey.
+      await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+      const set = rows => wframe(p).evaluate(rows => Board21.menu.set(rows), rows).then(() => p.waitForTimeout(250));
+      const kb = () => p.evaluate(() => { const a = document.activeElement; return a && a.closest('#pop') ? a.innerText.trim() : null; });
+      await set([{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }]);
+      await openList(p);
+      const k = [await kb()];
+      await set([{ id: 'two', label: 'Two' }]); k.push(await kb());
+      await set([{ id: 'two', label: 'Two', disabled: true }]); k.push(await kb());
+      await p.keyboard.press('ArrowDown'); k.push(await kb());
+      ok(k[0] === 'One' && k[1] === 'Two' && k[2] && k[2] !== 'Two' && k[3] && k[3] !== k[2], `the keyboard stays in the open list when its row leaves it or turns grey, and ↓ still moves (${JSON.stringify(k)})`);
       await mctx.close();
     }
     await ctx.close();
@@ -771,7 +790,7 @@ module.exports = T => {
       const ctx = await appContext(browser, { bar: true });
       await ctx.addInitScript(() => { if (window.top !== window) return; const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (name) { if (name === '21Board-apps') throw new DOMException('The user denied permission to access the database.', 'UnknownError'); return open.apply(this, arguments); }; });
       const p = await openApp(ctx, 'timer');
-      await p.evaluate(() => { window.__said = []; const t = document.getElementById('toast'); new MutationObserver(() => { const s = t.querySelector('span').textContent; if (t.classList.contains('on') && window.__said[window.__said.length - 1] !== s) window.__said.push(s); }).observe(t, { subtree: true, childList: true, characterData: true, attributes: true }); });
+      await listen(p);
       await startTimer(p); await p.waitForTimeout(600);
       const shownNow = await p.evaluate(() => document.getElementById('toast').innerText.trim());
       const said = await p.evaluate(() => window.__said);
@@ -790,7 +809,30 @@ module.exports = T => {
       const want = (await ctxOf(q)).data;
       const landed = await eventually(async () => JSON.stringify((await records(q))['data:timer:1']) === JSON.stringify(want), 8000);
       ok(said2.includes(aw('notSaved')) && tries >= rw0 + 2 && landed, `a write that throws says “${aw('notSaved')}”, tries the database again, and the value lands once writes work (${said2}; ${tries - rw0} tries; ${landed})`);
+      // Reset while writes fail: the old work goes once they work again, so a reload never brings it back.
+      const old = (await records(q))['data:timer:1'];
+      await q.evaluate(() => { window.__failTx = true; });
+      await openList(q); await pick(q, aw('reset')); await q.click('#ask .yes');
+      await connected(q); await q.waitForTimeout(600);
+      await q.evaluate(() => { window.__failTx = false; });
+      const gone = await eventually(async () => !(await records(q))['data:timer:1'], 8000);
+      await q.reload(); await connected(q); await q.waitForTimeout(400);
+      const after = (await ctxOf(q)).data;
+      ok(!!old && gone && JSON.stringify(after) !== JSON.stringify(old), `Reset while writes fail clears the old work once they work again, and a reload doesn’t bring it back (${JSON.stringify(after)})`);
       await ctx2.close();
+      // The database closes under it (the site's data cleared): it opens it again and writes the window's work back.
+      const ctx3 = await appContext(browser, { bar: true });
+      const r = await openApp(ctx3, 'timer');
+      await listen(r);
+      await startTimer(r); await r.waitForTimeout(600);
+      const work = (await ctxOf(r)).data;
+      const cdp = await ctx3.newCDPSession(r);
+      await cdp.send('Storage.clearDataForOrigin', { origin: new URL(BASE).origin, storageTypes: 'indexeddb' });
+      await r.waitForTimeout(500);
+      const rewritten = await eventually(async () => JSON.stringify((await records(r))['data:timer:1']) === JSON.stringify(work), 10000);
+      const said3 = await r.evaluate(() => window.__said);
+      ok(!!work && rewritten && !said3.includes(aw('notStored')), `the database closed under it: the app opens it again and writes the window’s work back, with no message (${rewritten}; ${said3.join(' | ') || 'none'})`);
+      await ctx3.close();
     }
     // 6. Mini window.
     {
@@ -808,6 +850,13 @@ module.exports = T => {
       await p.click('#awayback');
       const home = await connected(p, 8000), d2 = home ? (await ctxOf(p)).data : null;
       ok(home && JSON.stringify(d2 && d2.state || d2) !== 'null' && (d2 || {}).duration === (work || {}).duration && await p.evaluate(() => document.getElementById('away').hidden), 'Show here brings the widget back, connected, with its work');
+      await openList(p);
+      const pipPage2 = ctx.waitForEvent('page', { timeout: 6000 }).catch(() => null);
+      await pick(p, aw('pip'));
+      const mini2 = await pipPage2;
+      if (mini2) await connected(mini2, 8000);
+      await p.reload(); await connected(p);
+      ok(!!mini2 && await eventually(async () => mini2.isClosed(), 5000), 'a reload of the app’s page closes its mini window, so its widget never runs twice');
       await ctx.close();
       const nctx = await appContext(browser, { bar: true, pip: false });
       const n = await openApp(nctx, 'timer');

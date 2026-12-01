@@ -31,7 +31,7 @@
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
   const APP_VERSION = '2026.12.01-8';
-  const APP_BUILD = '6e6eb6cc';
+  const APP_BUILD = 'd7318b7c';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -209,12 +209,22 @@
       });
     },
     open: function () { return Store.connect().then(function (db) { Store.db = db; }, function () { Store.memory(); }); },
-    // The database closed under it (another tab upgraded it, or the browser shut it): open it again, else memory.
+    // The database closed under it (another tab upgraded it, or the site's data was cleared): open it again, trying
+    // three times, and write the window's work back in it. If it won't open, memory.
     reopening: null,
     lost: function (db) {
       if (Store.db !== db || Store.mem) return;
       Store.db = null;
-      Store.reopening = Store.connect().then(function (d) { Store.db = d; Store.reopening = null; }, function () { Store.reopening = null; Store.memory(); });
+      var waits = [250, 1000, 3000];
+      var again = function () {
+        return new Promise(function (r) { setTimeout(r, waits.shift()); }).then(Store.connect).then(function (d) {
+          Store.db = d; Store.reopening = null; restore();
+        }, function () {
+          if (waits.length) return again();
+          Store.reopening = null; Store.memory();
+        });
+      };
+      Store.reopening = again();
     },
     tx: function (mode, fn) {
       if (Store.mem) return Promise.resolve(fn(null));
@@ -264,7 +274,7 @@
   // ------------------------------------------------------------------ state
   var S = {
     n: 0, data: null, conf: null, lang: 'en', look: 'auto', accent: 'blue', theme: 'light', menu: [], status: '', rt: {},
-    connected: false, flipped: false, popOpen: false, busy: false, lastInfo: '', installEvent: null, installed: false, page: 'main',
+    connected: false, flipped: false, popOpen: false, busy: false, turn: null, loaded: false, lastInfo: '', installEvent: null, installed: false, page: 'main',
     focused: true, geo: null, edges: null, update: null, toastAction: null, anchor: null
   };
   var K = { data: function () { return 'data:' + ID + ':' + S.n; }, conf: function () { return 'conf:' + ID + ':' + S.n; }, app: function () { return 'app:' + ID + ':' + S.n; } };
@@ -791,6 +801,12 @@
     }, 5000);
   }
   var failing = function () { return !!(retrying.data || retrying.conf); };
+  // The database came back after it closed: the window's work goes in it again, as the board writes back what it holds.
+  function restore() {
+    if (!S.loaded) return;   // (nothing read yet: the start reads it from the new database)
+    ['data', 'conf'].forEach(function (k) { if (!retrying[k]) write(k).catch(function () { retry(k); }); });
+    saveApp();
+  }
   var stopRetries = function () { ['data', 'conf'].forEach(function (k) { clearTimeout(retrying[k]); retrying[k] = 0; }); };
   // Until the writes have settled, or ms pass.
   function settled(ms) {
@@ -814,12 +830,15 @@
   // flashes the accent 5 times in 5 seconds and a ring pulses inside the widget's box, as on the board. Behind other
   // windows, a dot on the app's icon until the window is used again.
   function attention() {
-    (S.flipped || S.busy ? flip(false, 'tap') : Promise.resolve()).then(function () {
+    var front = function () { return S.flipped ? flip(false, 'tap') : null; };
+    var flash = function () {
       [el.ring, el.bar, el.tab].forEach(function (x) { x.classList.remove('on', 'att'); });
       void el.ring.offsetWidth;
       el.ring.classList.add('on'); el.bar.classList.add('att'); el.tab.classList.add('att');
       clearTimeout(S.ringT); S.ringT = setTimeout(function () { el.ring.classList.remove('on'); el.bar.classList.remove('att'); el.tab.classList.remove('att'); }, 5200);
-    });
+    };
+    // (A turn under way ends first, either way.)
+    (S.busy && S.turn ? S.turn.then(front, front) : Promise.resolve().then(front)).then(flash, flash);
     if (!S.focused && navigator.setAppBadge) navigator.setAppBadge().catch(function () {});
   }
   // Focus: the bar takes the stronger tint while the window has it. (Focus in the widget's frame counts.)
@@ -839,7 +858,13 @@
   document.addEventListener('fullscreenchange', layout);
   Object.keys(DM).forEach(function (k) { var q = DM[k]; if (q.addEventListener) q.addEventListener('change', layout); else if (q.addListener) q.addListener(layout); });
   if (navigator.windowControlsOverlay && navigator.windowControlsOverlay.addEventListener) navigator.windowControlsOverlay.addEventListener('geometrychange', function () { layout(); });
-  window.addEventListener('pagehide', function () { post('beforeclose'); });
+  // The page is going (a reload, an update, or the window closing): the mini window goes with it, so an old widget
+  // never runs on beside a new one.
+  window.addEventListener('pagehide', function (e) {
+    post('beforeclose');
+    var pw = Pip.win;
+    if (pw && !e.persisted) { Pip.win = null; relay = null; try { pw.close(); } catch (err) { /* gone */ } }
+  });
 
   // F10 (no modifier) or the menu key puts the keyboard on the name ⌄ (on Done while Settings shows with the tab
   // stepped aside), and opens nothing.
@@ -1026,7 +1051,9 @@
 
   // ---- The list under the name ⌄: the widget's actions, a line, the app's rows, a line, and Settings.
   function renderPop() {
-    var had = document.activeElement && el.pop.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    var live = function () { return Array.prototype.filter.call(el.pop.querySelectorAll('button'), function (b) { return !b.disabled; }); };
+    var cur = document.activeElement && el.pop.contains(document.activeElement) ? document.activeElement : null;
+    var had = cur ? cur.dataset.id : null, at = cur ? live().indexOf(cur) : -1;
     var acts = [];
     sections().forEach(function (sec) { sec.rows.forEach(function (r) { if (quick(r)) acts.push(r); }); });
     var row = function (r) {
@@ -1035,7 +1062,8 @@
     };
     el.pop.innerHTML = acts.map(row).join('') + (acts.length ? '<hr>' : '') + appRows().map(row).join('') +
       '<hr><button class="row act set" type="button" role="menuitem" data-id="app:settings"><span class="ic">' + svg('gear') + '</span><span class="lab">' + esc(ui('settings')) + '</span><span class="more">' + svg('chevRight') + '</span></button>';
-    if (had) { var b = el.pop.querySelector('[data-id="' + CSS.escape(had) + '"]:not([disabled])'); if (b) b.focus({ preventScroll: true }); }
+    // The keyboard stays on its row. If that row went or turned grey, on the row now in its place.
+    if (cur) { var bs = live(), b = el.pop.querySelector('[data-id="' + CSS.escape(had || '') + '"]:not([disabled])') || bs[Math.min(Math.max(at, 0), bs.length - 1)]; if (b) b.focus({ preventScroll: true }); }
     placePop();
   }
   // Under its button, centered on it, 4 px below, kept 8 px inside the safe area, and never past its bottom. (Its
@@ -1105,7 +1133,7 @@
     dropFrame();
     stopRetries();
     S.data = null; S.conf = null;
-    Promise.all([Store.del(K.data()), Store.del(K.conf())]).catch(function () { /* (memory: nothing to clear) */ }).then(function () {
+    Promise.all([Store.del(K.data()), Store.del(K.conf())]).catch(function () { ['data', 'conf'].forEach(retry); }).then(function () {
       makeFrame();
       toast(ui('reset.done'), { label: ui('undo'), run: function () { putBack(before); } });
     });
@@ -1156,16 +1184,16 @@
     };
     if (rm.matches) {
       inn.classList.remove('away'); inn.style.opacity = '0'; inn.style.zIndex = '2';
-      return inn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }).finished.then(function () {
+      return (S.turn = inn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }).finished.then(function () {
         inn.style.opacity = ''; inn.style.zIndex = ''; out.classList.add('away'); done();
-      });
+      }));
     }
     var dir = toBack ? 1 : -1;
     el.stage.classList.add('turning');
-    return out.animate([{ transform: 'rotateY(0deg) scale(1)' }, { transform: 'rotateY(' + (90 * dir) + 'deg) scale(.84)' }], { duration: 190, easing: 'cubic-bezier(.55,0,.85,.45)' }).finished.then(function () {
+    return (S.turn = out.animate([{ transform: 'rotateY(0deg) scale(1)' }, { transform: 'rotateY(' + (90 * dir) + 'deg) scale(.84)' }], { duration: 190, easing: 'cubic-bezier(.55,0,.85,.45)' }).finished.then(function () {
       out.classList.add('away'); inn.classList.remove('away');
       return inn.animate([{ transform: 'rotateY(' + (-90 * dir) + 'deg) scale(.84)' }, { transform: 'rotateY(0deg) scale(1)' }], { duration: 230, easing: 'cubic-bezier(.15,.55,.45,1)' }).finished;
-    }).then(function () { el.stage.classList.remove('turning'); done(); });
+    }).then(function () { el.stage.classList.remove('turning'); done(); }));
   }
   // The back turns itself over after 30 seconds untouched, so the class sees the widget again. Never while Reset's
   // question shows.
@@ -1325,7 +1353,7 @@
       S.n = n;
       return Promise.all([read(K.data()), read(K.conf()), read(K.app())]);
     }).then(function (r) {
-      S.data = r[0]; S.conf = r[1];
+      S.data = r[0]; S.conf = r[1]; S.loaded = true;
       var a = r[2] && typeof r[2] === 'object' ? r[2] : {};
       S.lang = LANGS.indexOf(a.lang) >= 0 ? a.lang : deviceLang();
       S.look = /^(auto|light|dark)$/.test(a.look || '') ? a.look : 'auto';
