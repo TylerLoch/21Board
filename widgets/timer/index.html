@@ -100,7 +100,7 @@
   <span id="meas" aria-hidden="true"></span>
 <script>
   const PRESETS = [1, 2, 3, 5, 10, 15];
-  const DROP = [15, 2, 3, 10];   // presets that step aside, in this order, when even bare numbers don't fit (1 and 5 stay)
+  const DROP = [15, 2, 3, 10];   // presets that step aside, in this order, when the row doesn't fit (1 and 5 stay)
   const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
   const PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
   const GO_WORDS = ['b21.start', 'b21.pause', 'resume'];   // the main button's words: set, running, and paused partway
@@ -321,13 +321,14 @@
     const goW = Math.round(goWordOn ? Math.max(btnH * 2.1, B.wordW) : Math.max(btnH, Math.min(btnH * 2.1, B.room)));
     const btnRowW = B.resetW + goW + B.plusW + 2 * B.BG;
 
-    // The presets, then ⌨: words, or bare numbers, then fewer, until they fit in avail. ⌨ always stays.
+    // The presets, then ⌨: words, then fewer of them, until they fit in avail. Where even 1 and 5 don't fit with their
+    // words, bare numbers, then fewer again. ⌨ always stays.
     const cw = t => Math.max(chipH, Math.round(textW(t, chipF, 650, true) + chipF * 1.2));
     const rowW = (mode, list) => list.reduce((a, n) => a + cw(mode === 'words' ? Board21.t('chip.min', { n }) : String(n)), 0) + 8 * list.length + chipH;
+    const fewer = (mode, avail) => DROP.reduce((show, d) => (rowW(mode, show) > avail ? show.filter(n => n !== d) : show), PRESETS.slice());
     const fitChips = avail => {
-      let mode = 'words', show = PRESETS.slice();
-      if (rowW('words', show) > avail) mode = 'num';
-      for (const d of DROP) if (mode === 'num' && rowW('num', show) > avail) show = show.filter(n => n !== d);
+      let mode = 'words', show = fewer('words', avail);
+      if (rowW('words', show) > avail) { mode = 'num'; show = fewer('num', avail); }
       return { mode, show, w: rowW(mode, show) };
     };
     chipFit = fitChips(W - 2 * pad);
