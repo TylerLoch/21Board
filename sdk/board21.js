@@ -33,7 +33,7 @@
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
 
-  var SDK_VERSION = '1.11.0';
+  var SDK_VERSION = '1.12.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -712,6 +712,12 @@
         if (context) context.timers = m.timers;
         emit('timers', clone(m.timers));
         break;
+      // Board Sync's ring device, for the built-in Timer: { device, smartboard }, this device's key and the smartboard's
+      // in the folder (either null). context.ring has it from the start.
+      case 'ring':
+        if (context) context.ring = m.ring && typeof m.ring === 'object' ? m.ring : null;
+        emit('ring', clone(context ? context.ring : null));
+        break;
     }
   });
 
@@ -916,7 +922,7 @@
     /** 'light' or 'dark'. */
     get theme() { return context ? context.theme : 'light'; },
 
-    /** Subscribe: 'data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Picture widget's), 'timers' (the Traffic Light's and the Clock's). Returns an unsubscribe function. */
+    /** Subscribe: 'data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Picture widget's), 'timers' (the Traffic Light's and the Clock's), 'ring' (the Timer's). Returns an unsubscribe function. */
     on: function (event, fn) {
       (listeners[event] = listeners[event] || []).push(fn);
       if (event === 'file' && heldFiles.length) {

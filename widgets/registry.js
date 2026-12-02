@@ -58,7 +58,7 @@ self.BOARD21_WIDGETS = [
     id: 'timer',
     name: 'Timer',
     description: 'Count down with presets and an alarm.',
-    version: '2.0.0',
+    version: '2.1.0',
     entry: 'widgets/timer/index.html',
     files: ['widgets/timer/index.html', 'widgets/timer/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],

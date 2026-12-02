@@ -617,8 +617,9 @@ module.exports = T => {
       const iS = items.findIndex(x => x.radio !== undefined && JSON.stringify(x.chips) === JSON.stringify(sounds) && x.on.length === 1);
       const iP = items.findIndex(x => x.row === tm.ui('sound.test')), iL = items.findIndex(x => x.row === aw('language'));
       const heads = await p.$$eval('#rows h2', hs => hs.map(h => h.innerText.trim()));
-      const twice = items.some(x => x.radio === tm.ui('warn') || x.row === tm.ui('menu.minus')) || heads.includes(tm.ui('warn'));
-      ok(iS >= 0 && iP > iS && iL === iP + 1 && (items[iL + 1] || {}).row === aw('theme') && !twice, '21Timer’s Settings: its sounds as one row of choices, Play sound, then Language and Theme, and not the rows its first menu shows, nor their heading: ' + JSON.stringify({ items, heads }));
+      const twice = items.some(x => x.radio === tm.ui('warn') || x.row === tm.ui('menu.minus'));
+      ok(iS >= 0 && iP > iS && (items[iP + 1] || {}).sw === tm.ui('warn.sound') && heads.join() === tm.ui('warn') && iL === iP + 2 && (items[iL + 1] || {}).row === aw('theme') && !twice,
+        '21Timer’s Settings: its sounds as one row of choices, Play sound, Warning sound under Warning, then Language and Theme, and not the rows its first menu shows: ' + JSON.stringify({ items, heads }));
       // Reset… sits below every other group, in one column or several, and is no wider than one.
       const foot = [];
       for (const [vw, vh] of [[500, 400], [1366, 720], [1920, 1080]]) {

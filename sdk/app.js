@@ -32,8 +32,8 @@
 (function () {
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.01-18';
-  const APP_BUILD = '6213a3b4';
+  const APP_VERSION = '2026.12.01-24';
+  const APP_BUILD = '97d1f1d5';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -1073,10 +1073,14 @@
         return '<button class="swatch" type="button" role="radio" data-id="' + esc(s.id) + '" aria-checked="' + s.checked + '" aria-label="' + esc(s.label) + '" title="' + esc(s.label) + '" style="--sw:' + s.color + ';--swbg:' + (s.background || 'transparent') + '"><i></i></button>';
       }).join('') + '</div>';
     }
+    // A submenu: its checked rows as choices, and any other row (the Timer's Play sound) as an action after them.
     if (r.kind === 'sub') {
-      return '<div class="rowlab" aria-hidden="true">' + esc(i.label) + (i.value ? ' <span class="val">' + esc(i.value) + '</span>' : '') + '</div><div class="chips" role="radiogroup" aria-label="' + esc(i.label) + '">' + i.sub.filter(function (x) { return !x.separator && !x.heading; }).map(function (x) {
+      var rows = i.sub.filter(function (x) { return !x.separator && !x.heading; });
+      return '<div class="rowlab" aria-hidden="true">' + esc(i.label) + (i.value ? ' <span class="val">' + esc(i.value) + '</span>' : '') + '</div><div class="chips" role="radiogroup" aria-label="' + esc(i.label) + '">' + rows.filter(function (x) { return x.checked !== undefined; }).map(function (x) {
         return '<button class="chip" type="button" role="radio" data-id="' + esc(x.id) + '" aria-checked="' + !!x.checked + '"' + (x.disabled ? ' disabled' : '') + '>' + esc(x.label) + '</button>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' + rows.filter(function (x) { return x.checked === undefined; }).map(function (x) {
+        return '<button class="row act" type="button" data-id="' + esc(x.id) + '" data-kind="action"' + (x.disabled ? ' disabled' : '') + '><span class="lab">' + esc(x.label) + '</span></button>';
+      }).join('');
     }
     if (r.kind === 'info') return '<div class="row info">' + esc(i.label) + '</div>';
     // An action or a link: a button. One that opens something in the widget ("…") shows a chevron.
