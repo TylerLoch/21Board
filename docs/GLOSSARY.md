@@ -195,7 +195,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | reset | Restablecer | Сбросить | Скинути | — | es "Reiniciar" means restart; Apple es-MX stopwatch uses "Restablecer". uk "Скинути", not "Сбросить". |
 | undo | Deshacer | Отменить | Скасувати | — | uk "Скасувати" is also "Cancel"; if both sit on one screen, make Cancel "Закрити" or rephrase. Avoid "Відмінити" (a Russism in this sense). Said after it happens: "Se deshizo el cambio", "Отменено", "Скасовано". The button stays "Deshacer". |
 | cancel | Cancelar | Отмена | Скасувати | — |  |
-| start over | Empezar de nuevo | Начать заново | Почати знову | — | Name Picker and Zones "Start over". |
+| start over | Empezar de nuevo | Начать заново | Почати знову | — | Name Picker, Zones, Task Timer, and First/Then "Start over". |
 | tap | tocar; Toca | нажать; Нажми; Нажмите | натиснути; Натисни; Натисніть | — | One student: "Toca", "Нажми", "Натисни". The teacher, or anyone at a mouse: "Toca", "Нажмите", "Натисніть". The whole class: "Toquen", "Нажмите", "Натисніть". Not Spain's "Pulsa". A title tooltip shows only with a mouse, so it takes the teacher form: "Toca para lanzar", "Нажмите, чтобы бросить", "Натисніть, щоб кинути". Notes too: "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". Phones say "Коснитесь" and "Торкніться"; children know "нажми" and "натисни" better. |
 | press (a key) | Presiona | Нажми | Натисни | — | "Press = to work it out.": "Presiona = para resolver la operación.", "Нажми =, чтобы решить.", "Натисни =, щоб розв’язати." On-screen buttons still take "Toca" (see tap). |
 | edit | editar | изменить | змінити | — | "Tap to edit": "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". ru "редактировать" and uk "редагувати" are longer and bookish. "Edit schedule": "Editar horario", "Изменить расписание", "Змінити розклад". "Edit names": "Editar nombres", "Изменить имена", "Змінити імена". |
@@ -304,8 +304,8 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | English | Español (MX/US) | Русский | Українська | Source | Note |
 | --- | --- | --- | --- | --- | --- |
 | card (picture card) | tarjeta | карточка | картка | — | First/Then Board's picture cards. Not es "carta", nor ru "карта", a map or a playing card. |
-| theme (colors) | tema | тема | тема | — | A widget's set of colors. es masculine: "🌈 Clásico". |
-| mark done (a card or a task) | marcar como listo | отметить, что готово | позначити як готове | — | First/Then Board's ⭐. ru not "как готовое", which reads as ready-made. |
+| theme (colors) | tema | тема | тема | — | A widget's set of colors. es masculine: "Clásico". |
+| mark done (a card or a task) | marcar como listo | отметить, что готово | позначити як готове | — | Old First/Then's ⭐. First/Then Board marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made. |
 | swap (trade places) | intercambiar | поменять местами | поміняти місцями | — | ru and uk need "местами", "місцями": without it, "поменять X и Y" reads as replace them. |
 | routine (card group) | Rutina | Режим | Режим дня | — | uk "Режим" alone reads as a mode or a setting. |
 | reward | premio | награда | нагорода | — | First/Then Board's card group. |

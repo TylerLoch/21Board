@@ -405,7 +405,7 @@
   "ru": "Начать заново",
   "uk": "Почати знову",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Name Picker and Zones \"Start over\"."
+  "note": "Name Picker, Zones, Task Timer, and First/Then \"Start over\"."
  },
  {
   "en": "tap",
@@ -1077,7 +1077,7 @@
   "ru": "тема",
   "uk": "тема",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "A widget's set of colors. es masculine: \"🌈 Clásico\"."
+  "note": "A widget's set of colors. es masculine: \"Clásico\"."
  },
  {
   "en": "mark done (a card or a task)",
@@ -1085,7 +1085,7 @@
   "ru": "отметить, что готово",
   "uk": "позначити як готове",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "First/Then Board's ⭐. ru not \"как готовое\", which reads as ready-made."
+  "note": "Old First/Then's ⭐. First/Then Board marks a card with a tap and shows no words for it. ru not \"как готовое\", which reads as ready-made."
  },
  {
   "en": "swap (trade places)",
