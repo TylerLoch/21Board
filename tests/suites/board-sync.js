@@ -19,15 +19,15 @@ module.exports = T => {
     const status = p => p.evaluate(() => window.__board21.link.status());
     const writes = p => p.evaluate(() => { (window.__writes || []).splice(0); return (window.__wrote || []).splice(0); });   // ([{name, bytes}])
     const pagesOf = j => [j].concat((j.pages || []).filter(x => !x.main));
-    const refsIn = j => pagesOf(j).flatMap(pg => pg.instances || []).map(i => i.data && i.data.src && i.data.src.b21photo).filter(Boolean);
+    const refsIn = j => pagesOf(j).flatMap(pg => pg.instances || []).map(i => i.data && i.data.picture && i.data.picture.src && i.data.picture.src.b21photo).filter(Boolean);
     const bigIn = text => /"data:[^"]{32768,}"/.test(text);
     const widOf = (p, ik) => p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik);
     const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
 
-    // ---- Two Picture windows: a JPEG photo (kept as it is, under 1 MB) and an animated GIF (kept byte for byte).
+    // ---- Two Players with pictures: a JPEG photo (kept as it is, under 1 MB) and an animated GIF (kept byte for byte).
     const jpg = await drawPic(A.p, 1400, 1000, 'image/jpeg', { noise: 15, q: 0.85 }), gif = padGif(FIXTURE('picture-animated.gif'), 60000);
-    const k1 = await addWin(A.p, 'image'); await picOpen(A.p, picFile('Volcano.jpg', jpg, 'image/jpeg'), k1);
-    const k2 = await addWin(A.p, 'image'); await picOpen(A.p, picFile('Spinning.gif', gif, 'image/gif'), k2);
+    const k1 = await addWin(A.p, 'youtube-player'); await picOpen(A.p, picFile('Volcano.jpg', jpg, 'image/jpeg'), k1);
+    const k2 = await addWin(A.p, 'youtube-player'); await picOpen(A.p, picFile('Spinning.gif', gif, 'image/gif'), k2);
     await ytChoose(A.p, 'Crop to fill', k2);
     const s1 = ((await picData(A.p, k1)) || {}).src || '', s2 = ((await picData(A.p, k2)) || {}).src || '';
     const exportedBefore = JSON.stringify(await A.p.evaluate(() => window.__board21.buildExport('full'))).length;
@@ -63,7 +63,7 @@ module.exports = T => {
     // (first the write is cut off before the second picture is in Photos, as when the device sleeps: its put fails once)
     await A.p.evaluate(n => { window.__drive = { failWrite: [n] }; }, `${sha(png3)}.png`);
     await picOpen(A.p, picFile('Lake.jpg', jpg2, 'image/jpeg'), k1);
-    const k3 = await addWin(A.p, 'image'); await picOpen(A.p, picFile('Map.png', png3, 'image/png'), k3);
+    const k3 = await addWin(A.p, 'youtube-player'); await picOpen(A.p, picFile('Map.png', png3, 'image/png'), k3);
     const s1b = (await picData(A.p, k1)).src, s3 = (await picData(A.p, k3)).src, w3 = await widOf(A.p, k3);
     await A.p.waitForTimeout(700); await syncNow(A.p);
     const noted = () => A.p.evaluate(() => (window.__board21.link.sync || {}).pics || []);
@@ -136,7 +136,7 @@ module.exports = T => {
     // ---- A device file from the release before (sync.v 1, its pictures inside it): read as it is, with no Photos.
     const old = JSON.parse(await fileText(A.p, await ownFile(A.p))), srcs = {};
     for (const ik of [k1, k2, k3]) srcs[await widOf(A.p, ik)] = (await picData(A.p, ik)).src;
-    for (const pg of pagesOf(old)) for (const i of pg.instances || []) if (i.data && i.data.src && i.data.src.b21photo) { i.data.src = srcs[i.wid]; delete i.vh; }
+    for (const pg of pagesOf(old)) for (const i of pg.instances || []) if (i.data && i.data.picture && i.data.picture.src && i.data.picture.src.b21photo) { i.data.picture.src = srcs[i.wid]; delete i.vh; }
     old.formatVersion = 1; old.sync.v = 1; old.sync.sum = '';
     old.sync.sum = sha(Buffer.from(JSON.stringify(Object.assign({}, old, { sync: Object.assign({}, old.sync, { sum: '' }) }))));
     const D = await syncDev(browser, 'the desktop', errors);
@@ -150,14 +150,14 @@ module.exports = T => {
 
     // ---- Export is whole, as before. Import: an export; a device file from the folder; the same file on a device with no folder.
     const exp = await A.p.evaluate(() => window.__board21.buildExport('full'));
-    const ei = exp.instances.filter(i => i.widgetId === 'image');
-    ok(exp.formatVersion === 1 && !JSON.stringify(exp).includes('b21photo') && ei.length === 3 && ei.every(i => /^data:image\//.test(i.data.src)), 'an export holds its pictures (formatVersion 1), as before');
+    const ei = exp.instances.filter(i => i.widgetId === 'youtube-player');
+    ok(exp.formatVersion === 1 && !JSON.stringify(exp).includes('b21photo') && ei.length === 3 && ei.every(i => /^data:image\//.test(i.data.picture.src)), 'an export holds its pictures (formatVersion 1), as before');
     fs.writeFileSync(OUT + 'pictures-export.21board', JSON.stringify(exp));
     fs.writeFileSync(OUT + 'pictures-device-file.21board', await fileText(A.p, await ownFile(A.p)));
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), E = await ctx.newPage();
     E.on('pageerror', e => errors.push('the computer: ' + e.message));
     await E.goto(BASE); await boardUp(E);
-    const shown = async (p, want) => { const got = []; for (const [k] of await p.evaluate(() => Array.from(window.__board21.state.insts.entries()).filter(([k]) => k.startsWith('image:')))) got.push(((await picData(p, k)) || {}).src || ''); return got.sort().join() === want.slice().sort().join(); };
+    const shown = async (p, want) => { const got = []; for (const [k] of await p.evaluate(() => Array.from(window.__board21.state.insts.entries()).filter(([k]) => k.startsWith('youtube-player:')))) got.push(((await picData(p, k)) || {}).src || ''); return got.sort().join() === want.slice().sort().join(); };
     const want = Object.values(srcs);
     await E.setInputFiles('#import-input', OUT + 'pictures-export.21board');
     await E.locator('#modal.open .btn', { hasText: 'Replace this page' }).click({ timeout: 5000 }).catch(() => {});
@@ -167,7 +167,7 @@ module.exports = T => {
     const say = (await E.locator('#modal.open .modal-card').innerText().catch(() => '')).replace(/\s+/g, ' ');
     ok(/3 pictures can’t be found\. Their windows open empty\./.test(say), `a device file opened where its folder isn’t: the dialog says its pictures can’t be found (“${say}”)`);
     await E.locator('#modal.open .btn', { hasText: 'Replace this page' }).click({ timeout: 5000 }).catch(() => {});
-    ok(await eventually(async () => { const ks = await E.evaluate(() => Array.from(window.__board21.state.insts.keys()).filter(k => k.startsWith('image:'))); return ks.length === 3 && (await Promise.all(ks.map(k => picLook(E, k)))).every(l => l.ask); }),
+    ok(await eventually(async () => { const ks = await E.evaluate(() => Array.from(window.__board21.state.insts.keys()).filter(k => k.startsWith('youtube-player:'))); return ks.length === 3 && (await Promise.all(ks.map(k => picLook(E, k)))).every(l => l.ask); }),
       'and its windows open empty, nothing else in their place');
     await ctx.close();
     await B.p.setInputFiles('#import-input', OUT + 'pictures-device-file.21board');
@@ -182,21 +182,21 @@ module.exports = T => {
     ok(/^[0-9a-f]{32}\.(jpg|png|webp)$/.test(bgFile || '') && !!(await readPhotos(A.p))[bgFile] && !refsIn(jA3).includes(bgFile), `a background photo is still put in Photos and named by the file, as before (${bgFile})`);
     await A.c.close(); await B.c.close();
 
-    // ---- Pictures pasted on a slow laptop (the Picture window's page held back), then 21Board hidden at once: the
+    // ---- Pictures pasted on a slow laptop (the Player's page held back), then 21Board hidden at once: the
     // laptop's file waits for the pictures, so the smartboard never shows a new window empty, ready for another picture.
     // Two, each with Ctrl+V. A window whose widget never saves holds the file back only a while.
     const held = { on: false, wait: Promise.resolve(), go: null };
     const hold = on => { held.on = on; if (on) held.wait = new Promise(r => { held.go = r; }); else if (held.go) held.go(); };
     const lc = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });   // (no service worker: the route sees the widget's page)
     await lc.addInitScript(DRIVE_PICK); await lc.addInitScript(CLOCK);
-    await lc.route('**/widgets/image/index.html', async r => { if (held.on) await held.wait; await r.continue().catch(() => {}); });
+    await lc.route('**/widgets/youtube-player/index.html', async r => { if (held.on) await held.wait; await r.continue().catch(() => {}); });
     const L = { c: lc, p: await lc.newPage() };
     L.p.on('pageerror', e => errors.push('the slow laptop: ' + e.message));
     await L.p.goto(BASE); await boardUp(L.p); await nameDevice(L.p, 'the slow laptop'); await syncWaits(L.p);
     const SB = await syncDev(browser, 'the smartboard', errors);
     await linkFolder(L.p); await deliver(L.p, SB.p); await linkFolder(SB.p); await exchange(L, SB);
     const hide = (p, on) => p.evaluate(on => { if (on) Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); else delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); }, on);
-    const picKeys = () => L.p.evaluate(() => Array.from(window.__board21.state.insts.keys()).filter(k => k.startsWith('image:')));
+    const picKeys = () => L.p.evaluate(() => Array.from(window.__board21.state.insts.keys()).filter(k => k.startsWith('youtube-player:')));
     const newPic = async before => { let ks = []; await eventually(async () => (ks = (await picKeys()).filter(k => !before.includes(k))).length > 0, 5000); return ks[0] || null; };
     const instsIn = j => (j ? pagesOf(j) : []).flatMap(pg => pg.instances || []);
     const pa = await drawPic(L.p, 400, 300, 'image/png', { noise: 63 }), pb = await drawPic(L.p, 360, 280, 'image/png', { noise: 31 });
@@ -209,16 +209,16 @@ module.exports = T => {
     const kq = await newPic(before);
     await hide(L.p, true); await L.p.waitForTimeout(2500);
     const wids = kp && kq ? [await widOf(L.p, kp), await widOf(L.p, kq)] : [];
-    const emptyIn = j => instsIn(j).filter(i => wids.includes(i.wid) && !(i.data && i.data.src));
+    const emptyIn = j => instsIn(j).filter(i => wids.includes(i.wid) && !(i.data && i.data.picture));
     const hist = Object.values(await readHistory(L.p)).map(t => { try { return JSON.parse(t); } catch (e) { return null; } });
     const jL1 = await ownJSON(L.p);
     ok(wids.length === 2 && !emptyIn(jL1).length && !hist.some(h => emptyIn(h).length),
       `two pasted with Ctrl+V, then hidden before their widget has them: the laptop’s file and its Board history copies name neither window empty (${instsIn(jL1).filter(i => wids.includes(i.wid)).map(i => JSON.stringify(i.data)).join(', ') || 'not in the file yet'})`);
-    const emptyOn = async p => (await winList(p)).some(x => wids.includes(x.wid) && !(x.data && x.data.src));   // (from its records: a window it has, empty)
+    const emptyOn = async p => (await winList(p)).some(x => wids.includes(x.wid) && !(x.data && x.data.picture));   // (from its records: a window it has, empty)
     await deliver(L.p, SB.p, { photos: false }); await syncNow(SB.p);
     ok(!await emptyOn(SB.p), 'that file reaches the smartboard: no empty window there');
     hold(false);
-    ok(await eventually(async () => { const ins = instsIn(await ownJSON(L.p)); return wids.every(w => { const i = ins.find(x => x.wid === w); return !!(i && i.data && i.data.src && i.data.src.b21photo); }); }, 10000),
+    ok(await eventually(async () => { const ins = instsIn(await ownJSON(L.p)); return wids.every(w => { const i = ins.find(x => x.wid === w); return !!(i && i.data && i.data.picture && i.data.picture.src && i.data.picture.src.b21photo); }); }, 10000),
       'once the widget has the pictures, the laptop’s file names both, still hidden');
     await hide(L.p, false);
     await deliver(L.p, SB.p, { photos: false }); await syncNow(SB.p);
@@ -241,11 +241,11 @@ module.exports = T => {
     const errors = [], crypto = require('crypto'), DAY = 864e5;
     const sha = buf => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 32);
     const nameOf = src => `${sha(Buffer.from(src.slice(src.indexOf(',') + 1), 'base64'))}.${{ jpeg: 'jpg', png: 'png', gif: 'gif', webp: 'webp' }[/^data:image\/([a-z]+);/.exec(src)[1]]}`;
-    const refsIn = j => [j].concat((j.pages || []).filter(x => !x.main)).flatMap(pg => pg.instances || []).map(i => i.data && i.data.src && i.data.src.b21photo).filter(Boolean);
+    const refsIn = j => [j].concat((j.pages || []).filter(x => !x.main)).flatMap(pg => pg.instances || []).map(i => i.data && i.data.picture && i.data.picture.src && i.data.picture.src.b21photo).filter(Boolean);
     const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
     await A.p.evaluate(() => window.__board21.history.cfg({ quiet: 300, every: 900, skipOpen: true }));
     const pHist = await drawPic(A.p, 700, 500, 'image/jpeg', { noise: 15, q: 0.9 }), pKeep = await drawPic(A.p, 640, 480, 'image/png', { noise: 63 }), pNone = await drawPic(A.p, 600, 400, 'image/jpeg', { noise: 31, q: 0.9 });
-    const k1 = await addWin(A.p, 'image'); await picOpen(A.p, picFile('Map.jpg', pHist, 'image/jpeg'), k1);
+    const k1 = await addWin(A.p, 'youtube-player'); await picOpen(A.p, picFile('Map.jpg', pHist, 'image/jpeg'), k1);
     const sHist = (await picData(A.p, k1)).src;
     await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
 
@@ -263,7 +263,7 @@ module.exports = T => {
     // ---- The window then shows another picture. A third, put in a window and deleted, is named by nobody.
     await picOpen(A.p, picFile('Kite.png', pKeep, 'image/png'), k1);
     const sKeep = (await picData(A.p, k1)).src;
-    const k2 = await addWin(A.p, 'image'); await picOpen(A.p, picFile('Gone.jpg', pNone, 'image/jpeg'), k2);
+    const k2 = await addWin(A.p, 'youtube-player'); await picOpen(A.p, picFile('Gone.jpg', pNone, 'image/jpeg'), k2);
     const sNone = (await picData(A.p, k2)).src;
     await A.p.waitForTimeout(700); await syncNow(A.p);
     ok(!!(await readPhotos(A.p) || {})[nameOf(sNone)], 'the third picture went to Photos');
@@ -2785,12 +2785,13 @@ module.exports = T => {
     await E(A.p, () => { const P = window.__board21.pins, x = P.shown().find(v => v.inst.name === 'Spelling' && /Newer/.test((v.data || {}).text || '')); return x && P.unpinClosed(x.inst.wid, { ask: false }); }); await exchange(A, B);
 
     // 7. A pin's picture in Photos; a closed pin emptied elsewhere.
-    const pk = await addWin(A.p, 'image'); const big = await drawPic(A.p, 900, 700, 'image/png', { noise: 40 });
+    const pk = await addWin(A.p, 'youtube-player'); const big = await drawPic(A.p, 900, 700, 'image/png', { noise: 40 });
     await picOpen(A.p, picFile('Big.png', big, 'image/png'), pk);
     await E(A.p, ik => window.__board21.pins.pin(ik, 'Our picture'), pk); await A.p.waitForTimeout(400);
     await E(A.p, ik => window.__board21.closeWin(ik, { quiet: true }), pk); await A.p.waitForTimeout(400); await syncNow(A.p);
     const f7 = await ownJSON(A.p), e7 = ((f7.pinned || {}).instances || []).find(i => i.name === 'Our picture'), files7 = await E(A.p, o => window.__board21.picsOfFile(o), f7);
-    ok(!!e7 && e7.data && e7.data.src && typeof e7.data.src.b21photo === 'string' && files7.includes(e7.data.src.b21photo), `7. a pinned Picture over 32 KB: the laptop's file names it in Photos under pinned, and picsOfFile lists it (${JSON.stringify(e7 && e7.data && e7.data.src)})`);
+    const s7 = e7 && e7.data && e7.data.picture && e7.data.picture.src;
+    ok(!!s7 && typeof s7.b21photo === 'string' && files7.includes(s7.b21photo), `7. a pinned Player’s picture over 32 KB: the laptop's file names it in Photos under pinned, and picsOfFile lists it (${JSON.stringify(s7)})`);
     const qik = await addNote(A.p, 'Quiz text'); await E(A.p, ik => window.__board21.pins.pin(ik, 'Quiz'), qik); await E(A.p, ik => window.__board21.closeWin(ik, { quiet: true }), qik); await A.p.waitForTimeout(400);
     await exchange(A, B);
     await tapPin(A.p, 'Quiz');
@@ -2985,8 +2986,21 @@ module.exports = T => {
     await menu(A.p, ika, 'view:week'); await exchange(A, B);
     const ikB4 = await calIk(B.p);
     ok(await B.p.evaluate(ik => (window.__board21.state.conf.get(ik) || {}).view, ikB4) === 'week' && await F(B.p, ikB4, () => document.body.dataset.view) === 'week', 'a view changed on the laptop shows on the smartboard');
+    // November's color changed on the laptop: Background › Change color…, Lime, Done.
+    const recolored = await (async () => {
+      try {
+        await A.p.click(`.win[data-ikey="${ika}"] .win-label`); await A.p.waitForSelector('#menu.open');
+        await A.p.click('#menu [data-act="sub"][data-sub="bg"]', { timeout: 3000 }); await A.p.waitForSelector('#menu-sub.open'); await A.p.click('#menu-sub [data-id="bg:change"]'); await A.p.waitForTimeout(400);
+        await frame(A.p, ika).locator('#drawer .sw[aria-label="Lime"]').click({ timeout: 3000 }); await frame(A.p, ika).locator('#dr-done').click(); await A.p.waitForTimeout(400);
+        return true;
+      } catch (e) { for (let i = 0; i < 2; i++) await A.p.keyboard.press('Escape'); return false; }
+    })();
+    await exchange(A, B);
     const tpl = await B.p.evaluate(() => window.__board21.buildExport('template')), ti = tpl.instances.find(i => i.widgetId === 'calendar');
     ok(!!ti && ti.config && ti.config.view === 'week' && ti.config.ccsd === true && !ti.data, `a template from the smartboard has the view and CCSD21 dates, and no marks (${JSON.stringify(ti && [ti.config, ti.data])})`);
+    const bc = await B.p.evaluate(ik => window.__board21.state.conf.get(ik) || {}, ikB4);
+    ok(recolored && bc.background === 'colors' && (bc.colors || [])[10] === 'lime' && !!ti && ti.config.background === 'colors' && (ti.config.colors || [])[10] === 'lime',
+      `November’s color changed on the laptop reaches the smartboard, and its template keeps it (${JSON.stringify([bc.background, bc.colors, ti && ti.config.colors])})`);
     const full = await B.p.evaluate(() => window.__board21.buildExport('full'));
     const C = await calDev('a third board');
     await C.p.evaluate(f => window.__board21.applyImport(f, 'replace'), full); await C.p.waitForTimeout(1500);

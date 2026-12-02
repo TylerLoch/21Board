@@ -699,7 +699,7 @@
         break;
       }
       case 'beforeclose': emit('beforeclose'); break;
-      // A picture pasted or dropped on the board, sent to the Picture window the board opened for it. (Held until the
+      // A picture or a link pasted or dropped on the board, sent to the Player the board opened for it. (Held until the
       // widget listens: it may come before the widget's own script has run.)
       case 'file': {
         if (!m.file || typeof m.file.arrayBuffer !== 'function') break;
@@ -876,7 +876,7 @@
       e.preventDefault();
     });
     // A paste or a drop of files that the widget didn't take (preventDefault() on the document or an element) goes to the
-    // board, which opens the pictures in new Picture windows. So does a paste of one link (no spaces): the board opens a
+    // board, which opens the pictures in new Players. So does a paste of one link (no spaces): the board opens a
     // Player for a video's or a deck's. A paste in a text field is the field's. A dropped file never opens in place of the
     // widget.
     var filesOf = function (dt) { var out = []; for (var i = 0; dt && dt.files && i < dt.files.length && i < 100; i++) out.push(dt.files[i]); return out; };   // (the board opens 10 and asks for the rest again)
@@ -922,7 +922,7 @@
     /** 'light' or 'dark'. */
     get theme() { return context ? context.theme : 'light'; },
 
-    /** Subscribe: 'data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Picture widget's), 'timers' (the Traffic Light's and the Clock's), 'ring' (the Timer's). Returns an unsubscribe function. */
+    /** Subscribe: 'data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Player's), 'timers' (the Traffic Light's and the Clock's), 'ring' (the Timer's). Returns an unsubscribe function. */
     on: function (event, fn) {
       (listeners[event] = listeners[event] || []).push(fn);
       if (event === 'file' && heldFiles.length) {

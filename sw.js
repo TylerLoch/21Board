@@ -11,19 +11,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-24';
+const VERSION = '2026.12.01-22';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '08052881';
+const BUILD = '26ae1268';
 const FILES = {
-  './': 'e5bacb7d0bc93b02',
-  'index.html': 'e5bacb7d0bc93b02',
-  'board.js': '6dbe2419697a76d8',
-  'sdk/board21.js': 'd59d08a41f451793',
+  './': '7dcb240564d1cd57',
+  'index.html': '7dcb240564d1cd57',
+  'board.js': '6768f121099500b2',
+  'sdk/board21.js': '2b69a2f6112b69b1',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'a81f5af9d8c36122',
+  'widgets/registry.js': '55a0f7a7fd3668b6',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -33,7 +33,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '4660fc8c2bec76c3',
+  'sdk/app.js': '555defce189c10c2',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': 'df75c83a85fb0d79',
   'widgets/timer/words.js': '4fc40d05013376ee',
@@ -45,9 +45,9 @@ const FILES = {
   'widgets/task-timer/words.js': 'a9ac5322753202ec',
   'widgets/task-timer-old/index.html': '942a84d270fd33b1',
   'widgets/task-timer-old/words.js': '316edf69ebd23962',
-  'widgets/calendar/index.html': 'cd5af9224165e539',
-  'widgets/calendar/words.js': '95e243f02cd29107',
-  'widgets/calendar/cal-core.js': '7b5f17f999960b51',
+  'widgets/calendar/index.html': 'b86358c3674abf77',
+  'widgets/calendar/words.js': '2b08920694f79b02',
+  'widgets/calendar/cal-core.js': 'a4294a005c7669ae',
   'widgets/calendar/ccsd21.js': '5c56b2d6a1c6cd87',
   'widgets/calendar/ics.js': '975865f63b69a2da',
   'widgets/calendar/links.js': '57fecf07cc94471c',
@@ -75,18 +75,18 @@ const FILES = {
   'widgets/name-picker/words.js': 'f2c50691a0b0fdef',
   'widgets/first-then-board-old/index.html': 'd9c092b50565387e',
   'widgets/first-then-board-old/words.js': '0f0b49bae2afc122',
-  'widgets/first-then-board/index.html': '3128a8fb2b9e2ab8',
-  'widgets/first-then-board/words.js': 'eea8984de90cebe9',
+  'widgets/first-then-board/index.html': 'e0f9aea57cbad3f1',
+  'widgets/first-then-board/words.js': 'f101cb10b68e42c9',
   'widgets/zones-check-in/index.html': '1b4619460b5adc46',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
   'widgets/dice/index.html': '9683c85b2ed4ca37',
   'widgets/dice/words.js': '6943019d7028e8fa',
   'widgets/traffic-light/index.html': 'edd2db5d97e99a16',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
-  'widgets/youtube-player/index.html': 'f81c0e594da19b3a',
+  'widgets/youtube-player/index.html': 'f98ea70d0e2f7642',
   'widgets/youtube-player/video-links.js': '393d75a845b6649d',
-  'widgets/youtube-player/words.js': '1bb9ad250d65ed90',
-  'widgets/image/index.html': '09c3cab749591419',
+  'widgets/youtube-player/words.js': '49e0e47d4602710e',
+  'widgets/image/index.html': '68cb3be3189cde86',
   'widgets/image/words.js': 'a1ec67b2f97a73f9',
   'widgets/calculator/index.html': 'd8b44c0061c17f57',
   'widgets/calculator/words.js': 'f310145fc3ba80bc',

@@ -62,12 +62,17 @@ async function taskSchedule(p, ik, tasks) {
 }
 async function ftCard(p, ik, which, search, label) {
   const f = frame(p, ik);
-  await f.locator(which === 'first' ? '#btn-first' : '#btn-then').click();
+  await f.locator(`.pen[data-pen="${which}"]`).click();   // (the card's pencil opens the picker)
   await wait(p, 300);
   await f.locator('#search-input').fill(search);
   await wait(p, 300);
   await f.locator('.aac-tile-btn', { hasText: label }).first().click();
   await wait(p, 500);
+}
+// A tap on the FIRST or THEN card marks it done, then the settle.
+async function ftTap(p, ik, which) {
+  await frame(p, ik).locator('#' + which).click();
+  await wait(p, 800);
 }
 // Rolls until the dice don't all match (a first roll of all 1s looks like dice that never rolled). With `want`, one
 // roll that lands on those values, so the shot keeps matching its alt text.
@@ -97,12 +102,6 @@ async function calcType(p, ik, keys) {
   await f.locator('#app').click({ position: { x: 5, y: 5 } }).catch(() => {});
   for (const k of keys) { await p.keyboard.press(k); await wait(p, 60); }
   await wait(p, 600);
-}
-async function openPicture(p, ik, file) {
-  const f = frame(p, ik);
-  const [fc] = await Promise.all([p.waitForEvent('filechooser'), f.locator('#open').click()]);
-  await fc.setFiles(file);
-  await wait(p, 1500);
 }
 async function pickerOpen(p, side = 'left') { if (await p.locator(`#panel.open.${side}`).count()) return; await p.click(`.picker-btn.${side}`); await wait(p, 500); }
 async function pickerClose(p) { await p.keyboard.press('Escape'); await wait(p, 300); if (await p.locator('#panel.open').count()) { await p.mouse.click(683, 300); await wait(p, 300); } }
@@ -175,7 +174,7 @@ SCENES.heroDark = async () => {
   await ctx.close();
 };
 
-// ---- 3. picker.jpg: the Widget Picker, all 17 tiles
+// ---- 3. picker.jpg: the Widget Picker, all 16 tiles
 SCENES.picker = async () => {
   const { ctx, p } = await newBoard();
   await pickerOpen(p, 'left');
@@ -215,11 +214,10 @@ const W = {
   // (The wheel lands on Eli, as the guide's alt text says: its fair draw takes this random number.)
   'name-picker': { r: { w: 900, h: 700 }, set: async (p, ik) => { await addNames(p, ik); await choose(p, ik, 'Spinning wheel', { exact: true });
     await frame(p, ik).locator('html').evaluate(() => { crypto.getRandomValues = a => { a[0] = 4; return a; }; }); await pickName(p, ik); } },
-  'first-then-board': { r: { w: 1080, h: 760 }, set: async (p, ik) => { await ftCard(p, ik, 'first', 'math', 'Math'); await ftCard(p, ik, 'then', 'play', 'Playground'); } },
+  'first-then-board': { r: { w: 1080, h: 760 }, set: async (p, ik) => { await ftCard(p, ik, 'first', 'math', 'Math'); await ftCard(p, ik, 'then', 'play', 'Playground'); await ftTap(p, ik, 'first'); } },
   'zones-check-in': { r: { w: 560, h: 460 }, set: (p, ik) => zonesCounts(p, ik, { blue: 2, green: 9, yellow: 4, red: 1 }) },   // (the size it opens at)
   dice: { r: { w: 820, h: 560 }, set: (p, ik) => rollDice(p, ik, 3, [5, 6, 1]) },   // (the alt text says 5, 6, and 1)
   'youtube-player': { r: { w: 960, h: 580 } },
-  image: { r: { w: 1080, h: 760 }, set: async (p, ik) => { await openPicture(p, ik, path.join(HERE, 'water-cycle.svg')); await setRect(p, ik, { x: 660, y: 245, w: 1080, h: 760 }); await wait(p, 800); } },
   calculator: { r: { w: 900, h: 640 }, at: { x: 200, y: 120 }, set: async (p, ik) => { await choose(p, ik, 'History', { exact: true }); await calcType(p, ik, ['Digit2', 'Digit5', 'Shift+Equal', 'Digit1', 'Digit7', 'Enter']); await calcType(p, ik, ['Digit1', 'Digit2', 'Shift+Digit8', 'Digit4', 'Enter']); } },
   '21sketch': { r: { w: 1400, h: 900 }, ext: true, set: async (p, ik) => { await wait(p, 4000); await sketch(p, ik); } },
   '21doccam': { r: { w: 1280, h: 760 }, ext: true, camera: true, set: async p => { await wait(p, 6000); } }
@@ -484,7 +482,7 @@ SCENES.pages = async () => {
   const rename = async name => { await p.evaluate(() => { window.__board21.pages.rename(); }); await p.waitForSelector('#modal.open input'); await p.fill('#modal.open input', name); await p.click('#modal.open .btn.primary', { timeout: 8000 }); await wait(p, 400); log('  renamed', name); };
   const n1 = await addWin(p, 'notes'); await setRect(p, n1, { x: 700, y: 100, w: 1000, h: 640 }); await typeNote(p, n1, AGENDA);
   await rename('Morning');
-  for (const [name, id, text] of [['Math', 'calculator'], ['Science', 'image']]) {
+  for (const [name, id, text] of [['Math', 'calculator'], ['Science', 'youtube-player']]) {
     await pickerOpen(p); await p.click('#panel [data-ctl="next"]'); await wait(p, 1500);   // + on the last page: a new page
     await rename(name);
     const w = await addWin(p, id); await setRect(p, w, { x: 1400, y: 60, w: 900, h: 640 });

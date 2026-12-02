@@ -248,6 +248,8 @@ module.exports = T => {
       ['notes', SAVED.notes, 'Friday 1. Morning meeting 2. Reading groups 3. Math: fractions 4. Lunch at…', 'Notes: its text, cut at a space'],
       ['image', { src: PNG, w: 1, h: 1, name: 'photo.jpg', bytes: 70 }, 'photo.jpg', 'a Picture with a name'],
       ['image', { src: null }, '', 'a Picture with no picture: no line'],
+      ['youtube-player', { videoId: null, videoUrl: '', picture: { src: PNG, w: 1, h: 1, name: 'photo.jpg', bytes: 70 }, history: [] }, 'photo.jpg', 'a Player with a picture: its name'],
+      ['youtube-player', { videoId: null, videoUrl: '', picture: { src: PNG, w: 1, h: 1, name: '', bytes: 70 }, history: [] }, 'Pasted picture', 'a Player with a pasted picture'],
       ['timer', { duration: 150000, remaining: 150000, endsAt: null }, '2:30', 'a Timer at 2½ minutes'],
       ['timer', { duration: 60000, remaining: 60000, endsAt: null }, '1 minute', 'a Timer at 1 minute'],
       ['timer', { duration: 45000, remaining: 45000, endsAt: null }, '0:45', 'a Timer at 45 seconds'],
@@ -355,7 +357,7 @@ module.exports = T => {
     // What the widget itself wouldn't show gives no line: a Timer over a day, a die that isn't 1 to 6, a picture that isn't one.
     // A Zones Check-In count over 9999 shows as 9999, in the window and in its line.
     for (const [id, data, want] of [['timer', { duration: 1e300 }, ''], ['timer', { duration: 2 * 864e5 }, ''], ['timer', { duration: -1 }, ''], ['dice', { values: [9, -1, 2.5] }, ''],
-      ['dice', { values: [1, 2, 3, 4, 5, 6, 1] }, '1, 2, 3, 4, 5, and 6'], ['dice', { values: [6, 0, 2] }, '6 and 2'], ['image', { src: {} }, ''], ['image', { src: PNG, name: 5 }, 'Pasted picture'],
+      ['dice', { values: [1, 2, 3, 4, 5, 6, 1] }, '1, 2, 3, 4, 5, and 6'], ['dice', { values: [6, 0, 2] }, '6 and 2'], ['image', { src: {} }, ''], ['image', { src: PNG, name: 5 }, 'Pasted picture'], ['youtube-player', { videoId: null, picture: { src: {} } }, ''],
       ['zones-check-in', { counts: { blue: '2', green: 2.5, yellow: -1, red: 1e9 } }, 'Red 9999'], ['zones-check-in', { counts: { blue: 10000, green: 9999, yellow: null, red: true } }, 'Blue 9999, Green 9999'],
       ['zones-check-in', { counts: { blue: 12, green: 1e300, yellow: 9999, red: 10000 } }, 'Blue 12, Green 9999, Yellow 9999, Red 9999'],
       ['zones-check-in', { counts: [2, 9, 4, 1] }, ''], ['zones-check-in', { counts: 'Blue 2' }, ''], ['zones-check-in', { counts: { blue: 1, green: { n: 3 }, yellow: [4], red: 1 } }, 'Blue 1, Red 1']]) {

@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-24';
-  const BOARD_BUILD = '08052881';
+  const BOARD_VERSION = '2026.12.01-22';
+  const BOARD_BUILD = '26ae1268';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -2816,7 +2816,7 @@
 
   // Open a widget: reopen its lowest-numbered closed instance (restoring its data),
   // or create the next instance number if every existing one is already open.
-  // opts.fresh: always a new window (a picture pasted on the board: a closed Picture window keeps its own, section 15c);
+  // opts.fresh: always a new window (a picture pasted on the board: a closed Player keeps its own, section 15c);
   // opts.at: near this point (layout px) instead of the middle of the board.
   function openWidget(widgetId, opts = {}) {
     const widget = getWidget(widgetId);
@@ -6975,30 +6975,45 @@
     }
     return out;
   }
-  // A saved 21Timer window (the district's timer app, whose tile the Timer took in 2026.12.01-3) reads as a Timer, as
-  // it does at start (Numbers.tidy): in its place on its page, open or closed as it was, with the lowest Timer number
-  // free there, the wid every device makes the same (Merge.timerWid), the board's default widget language, and no
-  // content, copy label, or pin. One whose wid the page already has is left out, and one with no wid or createdAt
-  // gets a new wid as it comes in. list: a page's windows, as a file holds them.
-  const timer21Wid = i => ((typeof i.wid === 'string' && Merge.WID_RE.test(i.wid)) || typeof i.createdAt === 'number' ? Merge.timerWid(i) : null);
-  function fromTimer21(list) {
-    if (!Array.isArray(list) || !list.some(i => i && i.widgetId === '21timer')) return list;
-    const out = list.filter(i => !(i && i.widgetId === '21timer'));
-    const wids = new Set(out.map(i => i && i.wid).filter(Boolean)), used = new Set(out.filter(i => i && i.widgetId === 'timer').map(i => i.instance));
-    const lang = Merge.normLang(S.settings.widgetLanguage), timer = getWidget('timer');
+  // A saved window of a widget whose work another took (Merge.MOVED: a 21Timer, whose tile the Timer took in
+  // 2026.12.01-3; a Picture, whose work the Player took in 2026.12.01-12) reads as that widget's, as it does at start
+  // (Numbers.tidy): in its place on its page, open or closed and filling the board as it was, at its size, with the
+  // lowest number free there for the new widget, and the wid every device makes the same (Merge.movedWid). A Picture
+  // keeps its picture, as the Player's, its fit, language, copy label, and pin (movedPin, for the pin itself); a 21Timer
+  // none of them, with the board's default widget language. One whose wid the page already has is left out, and one
+  // with no wid or createdAt gets a new wid as it comes in. list: a page's windows, as a file holds them.
+  const movedWidOf = i => ((typeof i.wid === 'string' && Merge.WID_RE.test(i.wid)) || typeof i.createdAt === 'number' ? Merge.movedWid(i.widgetId, i) : null);
+  function fromMoved(list) {
+    if (!Array.isArray(list) || !list.some(i => i && Merge.isMoved(i.widgetId))) return list;
+    const out = list.filter(i => !(i && Merge.isMoved(i.widgetId)));
+    const wids = new Set(out.map(i => i && i.wid).filter(Boolean)), used = new Map();
+    const usedOf = to => { if (!used.has(to)) used.set(to, new Set(out.filter(i => i && i.widgetId === to).map(i => i.instance))); return used.get(to); };
+    const dflt = Merge.normLang(S.settings.widgetLanguage);
     for (const i of list) {
-      if (!i || i.widgetId !== '21timer') continue;
-      const wid = timer21Wid(i);
+      if (!i || !Merge.isMoved(i.widgetId)) continue;
+      const M = Merge.MOVED[i.widgetId], wid = movedWidOf(i), to = getWidget(M.to), u = usedOf(M.to);
       if (wid && wids.has(wid)) continue;
       let n = 1;
-      while (used.has(n)) n++;
-      used.add(n); if (wid) wids.add(wid);
-      const t = { widgetId: 'timer', instance: n, open: !!i.open, maximized: !!i.maximized, z: i.z, rect: i.rect, createdAt: i.createdAt, config: null, data: null };
+      while (u.has(n)) n++;
+      u.add(n); if (wid) wids.add(wid);
+      const t = { widgetId: M.to, instance: n, open: !!i.open, maximized: !!i.maximized, z: i.z, rect: i.rect, createdAt: i.createdAt,
+        config: M.keep ? Merge.movedConf(i.widgetId, i.config) : null, data: M.keep ? Merge.movedData(i.widgetId, i.data) : null };
       if (wid) t.wid = wid;
-      if (lang && timer && timer.languages.includes(lang)) t.language = lang;
+      const lang = M.keep ? Merge.normLang(i.language) : dflt;
+      if (lang && to && to.languages.includes(lang)) t.language = lang;
+      if (M.keep && i.copyOf) t.copyOf = i.copyOf;
+      if (M.keep && typeof i.pin === 'string' && Merge.WID_RE.test(i.pin)) t.pin = Merge.movedWid(i.widgetId, { wid: i.pin });
       out.push(t);
     }
     return out;
+  }
+  // A file's pin of a moved widget that keeps its content (a Picture pin): the new widget's pin, with the wid every
+  // device makes the same, the same name, and its content and config made the new widget's.
+  function movedPin(e) {
+    if (!e || !Merge.isMoved(e.widgetId) || !Merge.MOVED[e.widgetId].keep || typeof e.wid !== 'string' || !Merge.WID_RE.test(e.wid)) return e;
+    const from = e.widgetId;
+    return Object.assign({}, e, { widgetId: Merge.MOVED[from].to, wid: Merge.movedWid(from, e) }, e.config !== undefined ? { config: Merge.movedConf(from, e.config) } : {},
+      e.data !== undefined ? { data: Merge.movedData(from, e.data) } : {});
   }
   // opts.history: a Board history version being gone back to (its Recently unpinned entries are read, §3.4).
   function parseBoardFile(text, opts = {}) {
@@ -7006,8 +7021,9 @@
     try { j = JSON.parse(text); } catch (e) { throw new Error('This file is damaged or isn’t a 21Board file.'); }
     if (!j || typeof j !== 'object' || j.format !== '21board') throw new Error('This isn’t a 21Board file.');
     if (typeof j.formatVersion === 'number' && j.formatVersion > FORMAT_READ) throw new Error('This file was made by a newer version of 21Board. Update 21Board and try again.');
-    j.instances = fromTimer21(j.instances);
-    if (Array.isArray(j.pages)) for (const e of j.pages) if (e && typeof e === 'object' && !e.main) e.instances = fromTimer21(e.instances);
+    j.instances = fromMoved(j.instances);
+    if (Array.isArray(j.pages)) for (const e of j.pages) if (e && typeof e === 'object' && !e.main) e.instances = fromMoved(e.instances);
+    if (j.pinned && Array.isArray(j.pinned.instances)) j.pinned = Object.assign({}, j.pinned, { instances: j.pinned.instances.map(movedPin) });
     const seen = new Set();
     const instances = (Array.isArray(j.instances) ? j.instances : []).filter(i => {
       if (!i || !ID_RE.test(i.widgetId || '') || !Number.isInteger(i.instance) || i.instance < 1) return false;
@@ -7437,7 +7453,7 @@
   const LINK_README = 'About this folder.txt';
   const LINK_PHOTOS = 'Photos';              // the pictures: background photos (see putPhoto) and windows' (see putPics)
   const LINK_PHOTO_KEEP_MS = 7 * 864e5;      // a picture nothing names is deleted once it is this old (see tidyPhotos)
-  const LINK_PIC_PIXELS = 50e6, LINK_PIC_ANIM = 5 * 1048576;   // a window's picture read from Photos: at most this many pixels, and bytes if it moves (the Picture widget's)
+  const LINK_PIC_PIXELS = 50e6, LINK_PIC_ANIM = 5 * 1048576;   // a window's picture read from Photos: at most this many pixels, and bytes if it moves (the Player's, as the Picture widget's)
   const LINK_LOCK = '21board-link';          // the Web Lock: rounds, Unlink's and Erase's last writes
   // A device file's name, and Google Drive's copies of it ("… (1).21board").
   const LINK_FILE_RE = /^21Board \((.{0,60})\) \[([0-9a-z]{4,8})\]( \(\d+\))?\.21board$/i;
@@ -7462,7 +7478,7 @@
   const picsOfFile = obj => [obj].concat(Array.isArray(obj.pages) ? obj.pages : [], obj && obj.pinned ? [obj.pinned] : []).flatMap(e => (e && Array.isArray(e.instances) ? e.instances : []))
     .flatMap(i => [i && i.data].concat(i && i.pending && Array.isArray(i.pending.data) ? i.pending.data.map(q => q && q.val) : [])).flatMap(v => Merge.refsIn(v) || []);
   // A picture's size in pixels from its header ({w, h}, or null if it isn't found), so a huge one is turned away before
-  // it is decoded. (A copy of the Picture widget's sizeOf, as movesOf is of its moves and Merge.sniff of its kindOf:
+  // it is decoded. (A copy of the Player's sizeOf, as movesOf is of its moves and Merge.sniff of its kindOf:
   // a change to one is made to both.)
   function pixelsOf(b, kind) {
     const u16 = i => b[i] << 8 | b[i + 1], u32 = i => (b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]) >>> 0;
@@ -7491,7 +7507,7 @@
     return null;
   }
   // Whether a picture moves: a GIF of more than one frame, a PNG whose acTL chunk (before its first IDAT) says more than
-  // one frame, a WebP with its animation flag, an AVIF image sequence. (The Picture widget's moves: see pixelsOf.)
+  // one frame, a WebP with its animation flag, an AVIF image sequence. (The Player's moves: see pixelsOf.)
   function movesOf(b, kind) {
     const u32 = i => (b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]) >>> 0, t4 = i => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
     if (kind === 'png') {
@@ -9058,18 +9074,24 @@
     },
     // An imported file names its windows' pictures (a device file or a Board history copy from the folder): each is this
     // device's own if it has it, or the one in Photos (readPhoto's checks, within LINK_READ_MS). One that can't be had
-    // leaves its field empty (null). Returns how many couldn't.
+    // leaves its field empty (null). Returns how many couldn't. (A content's fields, and one field down: the Player's
+    // picture.src, as Merge.refsIn reads them.)
     async picsIn(p) {
       let lost = 0;
+      const isRef = v => !!v && typeof v === 'object' && !Array.isArray(v) && 'b21photo' in v;
+      const one = async v => {
+        let d = null;
+        try { if (Merge.PIC_FILE_RE.test(v.b21photo || '')) d = await within(this.picFor(v.b21photo), this.waits.read); } catch (e) { console.warn('21Board: a picture couldn’t be read', e); }
+        if (!d) lost++;
+        return d || null;
+      };
       for (const x of [p].concat(p.pages || []).filter((y, k, a) => a.indexOf(y) === k)) {
         for (const i of (x.instances || []).concat(x.pinned || [])) {   // (and the file's pins, as each page sees them)
           if (!i.data || typeof i.data !== 'object' || Array.isArray(i.data)) continue;
           for (const [k, v] of Object.entries(i.data)) {
-            if (!v || typeof v !== 'object' || Array.isArray(v) || !('b21photo' in v)) continue;
-            let d = null;
-            try { if (Merge.PIC_FILE_RE.test(v.b21photo || '')) d = await within(this.picFor(v.b21photo), this.waits.read); } catch (e) { console.warn('21Board: a picture couldn’t be read', e); }
-            i.data = Object.assign({}, i.data, { [k]: d || null });
-            if (!d) lost++;
+            if (isRef(v)) { i.data = Object.assign({}, i.data, { [k]: await one(v) }); continue; }
+            if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+            for (const [k2, v2] of Object.entries(v)) if (isRef(v2)) i.data = Object.assign({}, i.data, { [k]: Object.assign({}, i.data[k], { [k2]: await one(v2) }) });
           }
         }
       }
@@ -9791,7 +9813,7 @@
       try { this.metas = (await this.tx(['meta'], 'readonly', (o, set) => { const q = o.meta.getAll(this.range(S.boardId)); q.onsuccess = () => set(q.result); })) || []; }
       catch (e) { this.metas = []; this.unread = true; console.warn('21Board: could not read board history', e); return; }
       this.unread = false;
-      for (const m of this.metas) m.wins = this.wins21(m.wins);
+      for (const m of this.metas) m.wins = this.winsMoved(m.wins);
       this.metas.sort((a, b) => b.at - a.at);
     },
     // A version of another page is never put on this one (an Undo offered there, say): false after saying so.
@@ -9816,24 +9838,31 @@
         };
       });
     },
-    // Pictures in windows' content (the Picture widget's, usually 0.2–0.8 MB each) are kept once, in the photo store, not
-    // in every version: a string in a window's content over 32 KB that is a data: URL goes there under a fingerprint
-    // (pic-<hash>-<length>), and the version holds { b21pic: key } in its place (meta.pics lists them). get() puts them
-    // back; prune and thin keep a picture while a version names it. pack returns { exp, pics: key -> data }.
+    // Pictures in windows' content (the Player's, usually 0.2–0.8 MB each) are kept once, in the photo store, not in every
+    // version: a string in a window's content over 32 KB that is a data: URL (in a top-level field, or one field down: the
+    // Player's picture.src) goes there under a fingerprint (pic-<hash>-<length>), and the version holds { b21pic: key } in
+    // its place (meta.pics lists them). get() puts them back; prune and thin keep a picture while a version names it. pack
+    // returns { exp, pics: key -> data }.
     PIC_MIN: 32768,
     pack(exp) {
-      const pics = new Map();
-      const one = i => {
-        const d = i.data;
-        if (!d || typeof d !== 'object' || Array.isArray(d)) return i;
+      const pics = new Map(), obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+      const fields = (d, deep) => {
         let out = null;
         for (const [k, v] of Object.entries(d)) {
-          if (typeof v !== 'string' || v.length < this.PIC_MIN || !v.startsWith('data:')) continue;
+          const sub = deep && obj(v) ? fields(v, false) : null;
+          if (!sub && (typeof v !== 'string' || v.length < this.PIC_MIN || !v.startsWith('data:'))) continue;
+          out = out || Object.assign({}, d);
+          if (sub) { out[k] = sub; continue; }
           const key = `pic-${hash53(v)}-${v.length}`;
           pics.set(key, v);
-          out = out || Object.assign({}, d);
           out[k] = { b21pic: key };
         }
+        return out;
+      };
+      const one = i => {
+        const d = i.data;
+        if (!obj(d)) return i;
+        const out = fields(d, true);
         return out ? Object.assign({}, i, { data: out }) : i;
       };
       const instances = exp.instances.map(one);
@@ -9843,17 +9872,21 @@
     },
     // A version's windows and pins' entries.
     allIn(exp) { return ((exp && exp.instances) || []).concat((exp && exp.pinned && Array.isArray(exp.pinned.instances) && exp.pinned.instances) || []); },
+    // A version's { b21pic } names: in its windows' content and one field down, as pack puts them.
+    picRefs(d, fn, deep = true) {
+      if (!d || typeof d !== 'object' || Array.isArray(d)) return;
+      for (const [k, v] of Object.entries(d)) {
+        if (v && typeof v === 'object' && typeof v.b21pic === 'string') fn(d, k, v.b21pic);
+        else if (deep) this.picRefs(v, fn, false);
+      }
+    },
     picsIn(exp) {
       const keys = new Set();
-      for (const i of this.allIn(exp)) {
-        if (i.data && typeof i.data === 'object') for (const v of Object.values(i.data)) if (v && typeof v === 'object' && typeof v.b21pic === 'string') keys.add(v.b21pic);
-      }
+      for (const i of this.allIn(exp)) this.picRefs(i.data, (d, k, key) => keys.add(key));
       return Array.from(keys);
     },
     unpack(exp, got) {   // (a picture that is gone: null, which the widget reads as none)
-      for (const i of this.allIn(exp)) {
-        if (i.data && typeof i.data === 'object') for (const [k, v] of Object.entries(i.data)) if (v && typeof v === 'object' && typeof v.b21pic === 'string') i.data[k] = got.get(v.b21pic) || null;
-      }
+      for (const i of this.allIn(exp)) this.picRefs(i.data, (d, k, key) => { d[k] = got.get(key) || null; });
       return exp;
     },
     async getPhoto(key) { return key ? this.tx(['photo'], 'readonly', (o, set) => { const g = o.photo.get(key); g.onsuccess = () => set(g.result || null); }) : null; },
@@ -9897,7 +9930,9 @@
       // never has a title. Content saved before Drive and Vimeo has no source, so it's YouTube's. Content the widget
       // reads as no video gives no line, by video-links.js's checks. The dev window doesn't load video-links.js, so
       // there only the types are checked.
+      // A picture's: Picture's line, its name or "Pasted picture".
       'youtube-player': d => {
+        if (d.picture && typeof d.picture === 'object' && typeof d.picture.src === 'string' && d.picture.src && typeof d.videoId !== 'string') return BoardHistory.lines.image(d.picture);
         const L = self.B21VideoLinks, s = d.source === undefined ? 'youtube' : d.source;
         const sites = { youtube: ['YouTube', v => L.isId(v)], drive: ['Google Drive', v => L.DRIVE_ID.test(v), 'resourceKey', v => L.DRIVE_KEY.test(v)],
           vimeo: ['Vimeo', v => L.VIMEO_ID.test(v), 'hash', v => L.VIMEO_HASH.test(v)], slides: ['Google Slides', v => L.SLIDES_ID.test(v)] };
@@ -9943,7 +9978,7 @@
         return [['blue', 'Blue'], ['green', 'Green'], ['yellow', 'Yellow'], ['red', 'Red']]
           .filter(([k]) => Object.prototype.hasOwnProperty.call(n, k) && Number.isInteger(n[k]) && n[k] >= 1).map(([k, name]) => `${name} ${Math.min(n[k], 9999)}`).join(', ');
       },
-      image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || 'Pasted picture' : '',
+      image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || 'Pasted picture' : '',   // (Old Picture's, and the Player's picture)
       // The place and the day its forecast arrived ("Wheeling forecast, Nov 23"), not the forecast's numbers. A window
       // with no settings saved is on Wheeling. A saved forecast for another place than the window's says nothing.
       weather: (d, c) => {
@@ -9998,21 +10033,26 @@
     // Two entries are the same window: by wid where both have one; else (a version from before 2026.11.29-5) by key
     // and createdAt.
     same(a, ka, b, kb) { return a[7] && b[7] ? a[7] === b[7] : ka === kb && (a[1] || 0) === (b[1] || 0); },
-    // A version from before 2026.12.01-3 can hold 21Timer windows. Each reads as the Timer it becomes (fromTimer21): the
-    // Timer number and wid fromTimer21 gives it in that version, and no content. So Board history matches it to the
-    // board's Timer, and Put back brings in that Timer. (Read so, never saved so.)
-    wins21(wins) {
-      const keys = Object.keys(wins || {}), old = k => k.startsWith('21timer:');
+    // A version can hold windows of a widget whose work another took (Merge.MOVED: 21Timer before 2026.12.01-3,
+    // Picture before 2026.12.01-12). Each reads as the window it becomes (fromMoved): the number and wid fromMoved gives
+    // it in that version; a Picture window its line (its picture's name) and its pin; a 21Timer none. So Board history
+    // matches it to the board's window, and Put back brings in that one. (Read so, never saved so.)
+    winsMoved(wins) {
+      const keys = Object.keys(wins || {}), idOf = k => k.split(':')[0], old = k => Merge.isMoved(idOf(k));
       if (!keys.some(old)) return wins;
-      const out = {}, used = new Set(), wids = new Set();
-      for (const k of keys) if (!old(k)) { out[k] = wins[k]; if (wins[k][7]) wids.add(wins[k][7]); if (k.startsWith('timer:')) used.add(+k.slice(6)); }
+      const out = {}, used = new Map(), wids = new Set();
+      const usedOf = to => { if (!used.has(to)) used.set(to, new Set(keys.filter(k => !old(k) && idOf(k) === to).map(k => +k.split(':')[1]))); return used.get(to); };
+      for (const k of keys) if (!old(k)) { out[k] = wins[k]; if (wins[k][7]) wids.add(wins[k][7]); }
       for (const k of keys.filter(old)) {
-        const w = wins[k], wid = w[7] || w[1] ? Merge.timerWid({ wid: w[7], createdAt: w[1] }) : '';
+        const from = idOf(k), M = Merge.MOVED[from], w = wins[k], wid = w[7] || w[1] ? Merge.movedWid(from, { wid: w[7], createdAt: w[1] }) : '';
         if (wid && wids.has(wid)) continue;
+        const u = usedOf(M.to);
         let n = 1;
-        while (used.has(n)) n++;
-        used.add(n); if (wid) wids.add(wid);
-        out['timer:' + n] = [w[0], w[1], '', '', 0, this.excerptOf(null, 'timer', null), w[6]].concat(wid ? [wid] : []);
+        while (u.has(n)) n++;
+        u.add(n); if (wid) wids.add(wid);
+        const row = [w[0], w[1], '', '', 0, M.keep ? w[5] : this.excerptOf(null, M.to, null), w[6]].concat(wid || (M.keep && w[8]) ? [wid] : []);
+        if (M.keep && Array.isArray(w[8])) row.push([Merge.movedWid(from, { wid: w[8][0] }), w[8][1]]);
+        out[M.to + ':' + n] = row;
       }
       return out;
     },
@@ -10133,7 +10173,7 @@
         id = await this.tx(['meta', 'body', 'photo'], 'readwrite', (o, set) => {
           const c = o.meta.openCursor(this.range(b), 'prev');
           c.onsuccess = () => {
-            const newest = c.result && c.result.value, prev = newest && Object.assign({}, newest, { wins: this.wins21(newest.wins) });   // (prev: as reload reads it)
+            const newest = c.result && c.result.value, prev = newest && Object.assign({}, newest, { wins: this.winsMoved(newest.wins) });   // (prev: as reload reads it)
             if (newest && sigs.includes(newest.sig)) {   // the same as the newest version: nothing new to save
               if (kind === 'before') { newest.keepUntil = Math.max(newest.keepUntil || 0, at + HIST.safetyKeep); o.meta.put(newest); }
               if (kind === 'manual') { newest.manual = true; newest.manualLabel = meta.label; o.meta.put(newest); }
@@ -10544,10 +10584,10 @@
       if (!r || !this.ours(r.meta)) return false;
       const exp = clone(r.body.exp);
       if (!opts.exact) this.fix(exp, r.meta.at);   // (undoing an action just taken: a running timer keeps running)
-      // (a 21Timer window in the version: the Timer it reads as, see fromTimer21)
-      const was21 = /^21timer:/.test(ikey) && (exp.instances || []).find(i => i && ikeyOf(i.widgetId, i.instance) === ikey);
-      exp.instances = fromTimer21(exp.instances);
-      if (was21) { const t = exp.instances.find(i => i.widgetId === 'timer' && i.wid && i.wid === timer21Wid(was21)); if (t) ikey = ikeyOf('timer', t.instance); }
+      // (a moved widget's window in the version, a 21Timer or a Picture: the one it reads as, see fromMoved)
+      const was = Merge.isMoved(ikey.split(':')[0]) && (exp.instances || []).find(i => i && ikeyOf(i.widgetId, i.instance) === ikey);
+      exp.instances = fromMoved(exp.instances);
+      if (was) { const to = Merge.MOVED[was.widgetId].to, w = movedWidOf(was), t = exp.instances.find(i => i.widgetId === to && i.wid && i.wid === w); if (t) ikey = ikeyOf(to, t.instance); }
       const src0 = exp.instances.find(i => ikeyOf(i.widgetId, i.instance) === ikey);
       if (!src0) return false;
       const widget = getWidget(src0.widgetId);
@@ -11268,14 +11308,58 @@
       for (let k = 2; taken && taken.has(w); k++) w = `${base}.${k}`;
       return w;
     }
-    // A saved 21Timer window becomes a Timer (2026.12.01-3: Numbers.tidy at start, and fromTimer21 for a file) under this
-    // wid: its own, or <21timer>@<createdAt> as winOf reads one with none (at: its record's time, for one with no
-    // createdAt), with 21timer swapped for timer at the start and .21timer added at the end. Every device makes the same
-    // one, so two devices make one Timer, never two.
-    const timerWid = (v, at) => {
-      const w = v && typeof v.wid === 'string' && WID_RE.test(v.wid) ? v.wid : newWid('21timer', fin(v && v.createdAt, fin(at, 0)));
-      return ((w.startsWith('21timer') ? 'timer' + w.slice(7) : w) + '.21timer').slice(0, 120);
+    // Saved windows of a widget whose work another took read as that one's: as 21Board starts (board.js, Numbers.tidy),
+    // and in a file, a Board history version, or a pin (fromMoved). to: the widget they become. keep: they keep their
+    // content and config, made the new widget's (movedData, movedConf), their language, copy label, and pin; without it
+    // they keep none of them, and take the board's default widget language.
+    //   21timer, the district's timer app: a Timer (2026.12.01-3).
+    //   image, the Picture widget: a Player with the same picture, as its picture, and its fit (2026.12.01-12).
+    const MOVED = { '21timer': { to: 'timer', keep: false }, image: { to: 'youtube-player', keep: true } };
+    const isMoved = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(MOVED, id);
+    // The wid a moved window (or pin) takes: its own, or <old id>@<createdAt> as winOf reads one with none (at: its
+    // record's time, for one with no createdAt), with the old widget's id swapped for the new one's at the start and
+    // .<old id> added at the end. Every device makes the same one, so two devices make one window, never two.
+    const movedWid = (from, v, at) => {
+      const w = v && typeof v.wid === 'string' && WID_RE.test(v.wid) ? v.wid : newWid(from, fin(v && v.createdAt, fin(at, 0)));
+      return ((w.startsWith(from) ? MOVED[from].to + w.slice(from.length) : w) + '.' + from).slice(0, 120);
     };
+    const timerWid = (v, at) => movedWid('21timer', v, at);
+    // A Picture window's content as the Player's: { videoId: null, videoUrl: '', picture: { src, w, h, name, bytes },
+    // history: [] }, or null for no picture. Its config: { fit }, or null. (The fields as they are: the Player checks
+    // them, as Picture did. src may still be a picture's name in Photos or Board history: filled in later.)
+    function movedData(from, d) {
+      if (from !== 'image' || !d || typeof d !== 'object' || Array.isArray(d) || !d.src || (typeof d.src !== 'string' && (typeof d.src !== 'object' || Array.isArray(d.src)))) return null;
+      const picture = {};
+      for (const k of ['src', 'w', 'h', 'name', 'bytes']) if (d[k] !== undefined) picture[k] = d[k];
+      return { videoId: null, videoUrl: '', picture, history: [] };
+    }
+    const movedConf = (from, c) => (from === 'image' && c && typeof c === 'object' && (c.fit === 'fill' || c.fit === 'whole') ? { fit: c.fit } : null);
+    // When a window's content (part: 'data' or 'conf') was last changed: the time of the version the page's ledger
+    // (mine: link:mine-<uid>'s value) has for it while its record (rec) is as the ledger saw it; else the record's own
+    // time (changed here since, or no Board Sync). 0 for no record. A moved window's content keeps its time (see below).
+    function changedAt(mine, wid, part, rec) {
+      if (!rec) return 0;
+      const mw = mine && mine.w && typeof wid === 'string' ? mine.w[wid] : null, E = mw && mw.p ? mw.p[part] : null;
+      return E && Array.isArray(E.v) && (rec.rev === E.rev || rec.rev === E.applied) ? fin(E.v[2], fin(rec.updatedAt, 0)) : fin(rec.updatedAt, 0);
+    }
+    // A moved window that keeps its content (a Picture) becomes a new one on a page that already has it, by its wid:
+    // Board Sync brought it back from a device on an older release. The later change wins (changedAt; the new window's
+    // content, made at start, is as old as the change it came from). Its picture, or none, is the Player's if it was
+    // changed later (the Player keeps its History), and its fit likewise (with the Player's other settings). old, cur:
+    // { data, conf } records (or none) of the moved window and the new one, oldWid and newWid theirs. Returns { data,
+    // conf }: { value, at } to write, at: the time of the change it carries, or null to leave it.
+    function movedOnto(from, mine, oldWid, newWid, old, cur) {
+      const out = { data: null, conf: null };
+      if (!isMoved(from) || !MOVED[from].keep) return out;
+      const at = (wid, part, r) => changedAt(mine, wid, part, r), val = r => (r ? r.value : null);
+      if (old.data && at(oldWid, 'data', old.data) > at(newWid, 'data', cur.data)) {
+        const was = val(cur.data), keep = { history: was && Array.isArray(was.history) ? was.history : [] };
+        out.data = { value: Object.assign(movedData(from, val(old.data)) || { videoId: null, videoUrl: '' }, keep), at: at(oldWid, 'data', old.data) };
+      }
+      const c = old.conf ? movedConf(from, val(old.conf)) : null, cc = val(cur.conf);
+      if (c && at(oldWid, 'conf', old.conf) > at(newWid, 'conf', cur.conf)) out.conf = { value: Object.assign(cc && typeof cc === 'object' && !Array.isArray(cc) ? Object.assign({}, cc) : {}, c), at: at(oldWid, 'conf', old.conf) };
+      return out;
+    }
     // Which device rings a Timer (TM2-10): the device named Smartboard while it's in the folder (its file there, not
     // unlinked or missing), else the one where Start was tapped. ringer: the smartboard's key, from this device's name
     // (label) and the ledger's other devices (sync.peers), or null. ringsHere: whether this device rings a Timer started on
@@ -11289,13 +11373,14 @@
     const pauseTask = (v, t) => (v && typeof v === 'object' && v.running && typeof v.endsAt === 'number' ? Object.assign({}, v, { running: false, secondsLeft: Math.max(0, Math.ceil((v.endsAt - t) / 1000)), endsAt: null, alarm: false }) : v);
 
     // ---- pictures in windows' content: a device file names each one by its file in the folder's Photos (Link.putPics)
-    // instead of holding it. A picture is a string in a top-level field of a window's content that is a base64 data: URL
-    // of a PNG, JPEG, GIF, WebP or AVIF, of 32,768 characters or more (as Board history keeps them once) and under 16e6,
-    // whose first bytes are that type, written as an encoder writes it: the data URL made again from the file's bytes is
-    // then this very string. Anything else stays in the file. See docs/DATA-FORMAT.md, "A device file".
+    // instead of holding it. A picture is a string in a top-level field of a window's content, or one field down in an
+    // object there (the Player's picture.src), that is a base64 data: URL of a PNG, JPEG, GIF, WebP or AVIF, of 32,768
+    // characters or more (as Board history keeps them once) and under 16e6, whose first bytes are that type, written as
+    // an encoder writes it: the data URL made again from the file's bytes is then this very string. Anything else stays
+    // in the file. See docs/DATA-FORMAT.md, "A device file".
     const PIC_MIN = 32768, PIC_MAX = 16e6, PIC_HEAD = /^data:image\/(png|jpeg|gif|webp|avif);base64,/, B64 = /^[A-Za-z0-9+/]*={0,2}$/;
     const PIC_FILE_RE = /^[0-9a-f]{32}\.(jpg|png|webp|gif|avif)$/, PIC_EXT = { jpeg: 'jpg', png: 'png', gif: 'gif', webp: 'webp', avif: 'avif' };
-    // A picture's type by its first bytes ('png', 'jpeg', 'gif', 'webp' or 'avif'), or '' (as the Picture widget's kindOf).
+    // A picture's type by its first bytes ('png', 'jpeg', 'gif', 'webp' or 'avif'), or '' (as the Player's kindOf).
     function sniff(b) {
       if (!b || b.length < 12) return '';
       const t4 = i => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
@@ -11322,13 +11407,21 @@
       return m[1];
     }
     // In a file, { "b21photo": "<SHA-256>.<ext>" } stands for a picture. refsIn: the files a content names, or null if one
-    // of its fields is such an object but not exactly that.
+    // of its fields is such an object but not exactly that. (A content's top-level fields, and the fields of an object
+    // in one: see above.)
     const isRef = v => !!v && typeof v === 'object' && !Array.isArray(v) && 'b21photo' in v;
-    function refsIn(val) {
+    const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    function refsIn(val, deep = true) {
       const out = [];
-      if (!val || typeof val !== 'object' || Array.isArray(val)) return out;
+      if (!isObj(val)) return out;
       for (const v of Object.values(val)) {
-        if (!isRef(v)) continue;
+        if (!isRef(v)) {
+          if (!deep || !isObj(v)) continue;
+          const r = refsIn(v, false);
+          if (!r) return null;
+          out.push(...r);
+          continue;
+        }
         if (Object.keys(v).length !== 1 || typeof v.b21photo !== 'string' || !PIC_FILE_RE.test(v.b21photo)) return null;
         out.push(v.b21photo);
       }
@@ -11336,27 +11429,33 @@
     }
     // A content with each picture named (pic(s): its file in Photos, or '' for one that stays): {val, files}, or null if
     // it has none.
-    function slim(val, pic) {
-      if (!val || typeof val !== 'object' || Array.isArray(val)) return null;
+    function slim(val, pic, deep = true) {
+      if (!isObj(val)) return null;
       let out = null;
       const files = [];
       for (const [k, v] of Object.entries(val)) {
-        const f = typeof v === 'string' && v.length >= PIC_MIN ? pic(v) : '';
-        if (!f) continue;
+        const sub = deep && isObj(v) && !isRef(v) ? slim(v, pic, false) : null;
+        const f = !sub && typeof v === 'string' && v.length >= PIC_MIN ? pic(v) : '';
+        if (!sub && !f) continue;
         out = out || Object.assign({}, val);
-        out[k] = { b21photo: f };
-        files.push(f);
+        if (sub) { out[k] = sub.val; files.push(...sub.files); } else { out[k] = { b21photo: f }; files.push(f); }
       }
       return out ? { val: out, files } : null;
     }
     // The content again, its pictures put back from pics ({file: data URL}); undefined while one isn't there.
-    function fill(val, pics) {
-      const files = refsIn(val);
+    function fill(val, pics, deep = true) {
+      const files = refsIn(val, deep);
       if (!files) return undefined;
       if (!files.length) return val;
       const out = Object.assign({}, val);
       for (const [k, v] of Object.entries(val)) {
-        if (!isRef(v)) continue;
+        if (!isRef(v)) {
+          if (!deep || !isObj(v)) continue;
+          const f = fill(v, pics, false);
+          if (f === undefined) return undefined;
+          out[k] = f;
+          continue;
+        }
         const d = pics && pics[v.b21photo];
         if (typeof d !== 'string') return undefined;
         out[k] = d;
@@ -12882,6 +12981,7 @@
     }
 
     return { read, stamp, decode, sumText, join, shown, plan, encode, gc, includes, rebuild, photosWanted, picsWanted, ledger, records, patchSettings, joinPatches, newWid, copyWid, timerWid, ringer, ringsHere,
+      MOVED, isMoved, movedWid, movedData, movedConf, changedAt, movedOnto,
       partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
       PIN_UID, PIN_B, PIN_N, SYNC_V, normPin, normName, mineKey, keyOf };
   })();
@@ -13777,34 +13877,44 @@
   // =====================================================================
   // 15c. Pictures and video links pasted or dropped onto the board
   // ---------------------------------------------------------------------
-  // A picture pasted (Ctrl+V, ⌘V) or dropped onto the board opens in a new Picture window (widgets/image): in the middle
-  // of the board, or where it was dropped, one window for each picture, which keeps its middle there as it takes the
-  // picture's shape. The window opens first; once its page has started (hello), the board sends it the file ('file'),
+  // A picture pasted (Ctrl+V, ⌘V) or dropped onto the board opens in a new Player (widgets/youtube-player; before
+  // 2026.12.01-12, a Picture window): in the middle of the board, or where it was dropped, one window for each picture,
+  // which keeps its middle there as it takes the picture's shape. The window opens first; once its page has started (hello), the board sends it the file ('file'),
   // and the widget checks it, shrinks it if it must and saves it as its content, as it does for its own Open…. Board
   // Sync holds this device's file back until then, so other devices never get the window empty (Link.filling). A paste
   // or drop inside a widget that the widget didn't take comes here too (the SDK passes it on; a .21board file dropped
-  // there imports, as on the board), except from a widget uploaded in Developer mode. A paste in the board's own text
-  // fields, or while a dialog is open, is theirs. Not while the board is locked (section 12b): it says so, as it does
-  // for a window moved.
+  // there imports, as on the board), except from a widget uploaded in Developer mode. An empty Player takes one picture
+  // pasted while it is selected (its title bar tapped), or dropped on its title bar, itself, as it does one pasted or
+  // dropped inside it. A paste in the board's own text fields, or while a dialog is open, is theirs. Not while the board
+  // is locked (section 12b): it says so, as it does for a window moved.
   // A video or Google Slides link pasted or dropped on the board opens in a new Player (widgets/youtube-player) the same
-  // way, as if pasted into its link box: text that is one link (no other words) to a YouTube, Google Drive or Vimeo
-  // video, or a Google Slides deck, as the Player's own reader sees it (video-links.js, which index.html loads, so the
-  // two never disagree). Other text, and other links, do nothing. A picture on the clipboard wins over text.
+  // way, as if pasted into it: text that is one link (no other words) to a YouTube, Google Drive or Vimeo video, or a
+  // Google Slides deck, as the Player's own reader sees it (video-links.js, which index.html loads, so the two never
+  // disagree). An empty Player selected then takes the link itself, as it does a picture. Other text, and other links,
+  // do nothing. A picture on the clipboard wins over text.
   // =====================================================================
-  const PICTURE_ID = 'image', VIDEO_ID = 'youtube-player';
+  const VIDEO_ID = 'youtube-player';   // (the Player: videos, slides, and pictures)
   const Pictures = {
     // A file that may be a picture, by its type or name. (Its bytes are checked by the widget, which says what's wrong:
     // a HEIC photo, an SVG it can't draw, a file that isn't a picture at all.)
     is(f) { return !!f && typeof f.arrayBuffer === 'function' && (/^image\//i.test(f.type || '') || /\.(png|jpe?g|jfif|gif|webp|avif|svgz?|hei[cf]|bmp|tiff?)$/i.test(f.name || '')); },
-    // A Picture window for each picture among files (10 at most, and the rest asked for again), near at (layout px) or
-    // in the middle of the board. reason: 'paste' or 'drop'. False when there was no picture to open.
-    open(files, reason, at) {
+    // A Player for each picture among files (10 at most, and the rest asked for again), near at (layout px) or in the
+    // middle of the board. reason: 'paste' or 'drop'. False when there was no picture to open. into: the window it was
+    // pasted or dropped for (the one selected, or the one whose title bar it was dropped on): an empty Player there
+    // takes one picture itself, as it does one pasted or dropped inside it ("Or paste or drag a picture here.").
+    open(files, reason, at, into) {
       const all = Array.from(files || []).filter(f => this.is(f)), pics = all.slice(0, 10);
-      if (!pics.length || !getWidget(PICTURE_ID) || !Store.loaded) return false;
+      if (!pics.length || !getWidget(VIDEO_ID) || !Store.loaded) return false;
       if (Lock.refuse()) return true;
+      const empty = all.length === 1 && this.empty(into);
+      if (empty) {
+        empty.files = (empty.files || []).concat({ file: pics[0], reason: reason === 'paste' ? 'paste' : 'drop' });
+        if (empty.connected) this.deliver(empty);
+        return true;
+      }
       if (all.length > pics.length) toast(reason === 'paste' ? 'Opened 10 pictures. Paste the rest again.' : 'Opened 10 pictures. Drop the rest again.');
       for (const file of pics) {
-        const ik = openWidget(PICTURE_ID, { fresh: true, at: at || undefined }), w = ik && S.wins.get(ik);
+        const ik = openWidget(VIDEO_ID, { fresh: true, at: at || undefined }), w = ik && S.wins.get(ik);
         if (!w) continue;
         w.keepAt = w.middle();   // (taking the picture's shape, it stays where it opened: windowOp setSize)
         w.filling = performance.now();   // (Board Sync waits for its picture: Link.filling)
@@ -13814,25 +13924,33 @@
       return true;
     },
     // What a window's widget didn't take (the SDK passes it on): as on the board. A picture dropped opens beside that
-    // window; a .21board file dropped imports. A link pasted there (text: the SDK passes one only) may be a video's.
+    // window; a .21board file dropped imports. A link pasted there (text: the SDK passes one only) may be a video's. (A
+    // paste is for the window selected: a tap on a title bar leaves the keyboard where it was.)
     fromWin(w, files, reason, text) {
       const f = files[0];
       if (reason === 'drop' && f && typeof f.text === 'function' && /\.21board$|\.json$/i.test(f.name || '')) importFile(f);
-      else if (!this.open(files, reason, reason === 'drop' ? w.middle() : null) && reason === 'paste' && typeof text === 'string') this.openLink(text, 'paste');
+      else if (!this.open(files, reason, reason === 'drop' ? w.middle() : null, reason === 'drop' ? w : S.focused && S.wins.get(S.focused)) && reason === 'paste' && typeof text === 'string') this.openLink(text, 'paste', null, S.focused && S.wins.get(S.focused));
     },
     // A Player for text that is one video or deck link, in the middle of the board or near at, on that video or deck.
-    // False when the text isn't one.
-    openLink(text, reason, at) {
+    // False when the text isn't one. into: the window it was pasted for (the one selected): an empty Player there takes
+    // it itself.
+    openLink(text, reason, at, into) {
       const L = self.B21VideoLinks, link = L && typeof L.oneLink === 'function' ? L.oneLink(text) : '';   // (not in the widget dev window: the dev page doesn't load it)
       if (!link || !getWidget(VIDEO_ID) || !Store.loaded) return false;
       if (Lock.refuse()) return true;
-      const ik = openWidget(VIDEO_ID, { fresh: true, at: at || undefined }), w = ik && S.wins.get(ik);
+      const empty = this.empty(into), ik = empty ? empty.ikey : openWidget(VIDEO_ID, { fresh: true, at: at || undefined }), w = ik && S.wins.get(ik);
       if (!w) return true;
-      // (Sent as the 'file' event, as a picture is: a text/uri-list file. The widget shows it as if pasted into its box.)
-      w.filling = performance.now();   // (Board Sync waits for its video: Link.filling)
+      // (Sent as the 'file' event, as a picture is: a text/uri-list file. The widget shows it as if pasted into it.)
+      if (!empty) w.filling = performance.now();   // (Board Sync waits for its video: Link.filling)
       w.files = (w.files || []).concat({ file: new File([link], 'link.uri', { type: 'text/uri-list' }), reason: reason === 'paste' ? 'paste' : 'drop' });
       if (w.connected) this.deliver(w);
       return true;
+    },
+    // w, if it is an open Player that is empty (no video, slides, picture, or video file saved), else null.
+    empty(w) {
+      const inst = w && S.insts.get(w.ikey), d = inst && S.data.get(w.ikey);
+      if (!inst || !inst.open || inst.widgetId !== VIDEO_ID || S.wins.get(w.ikey) !== w) return null;
+      return !d || (!(typeof d.videoId === 'string' && d.videoId) && !(d.picture && typeof d.picture === 'object' && d.picture.src) && !(d.file && typeof d.file === 'object' && d.file.name)) ? w : null;
     },
     deliver(w) {
       const list = w.files;
@@ -13844,7 +13962,7 @@
         const t = e.target;
         if (e.defaultPrevented || $('#modal.open') || SetupUI.on || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
         const dt = e.clipboardData;
-        if (this.open(dt && dt.files, 'paste') || (dt && this.openLink(dt.getData('text/plain'), 'paste'))) e.preventDefault();
+        if (this.open(dt && dt.files, 'paste', null, S.focused && S.wins.get(S.focused)) || (dt && this.openLink(dt.getData('text/plain'), 'paste', null, S.focused && S.wins.get(S.focused)))) e.preventDefault();
       });
     }
   };
@@ -14046,11 +14164,16 @@
   // whose pin may still be arriving (link:pinned has no tombstone for it) keeps its number. One transaction: each moved
   // window's records are written under the new key with the same values (and updatedAt, base, u, m) and a new revision.
   // Board Sync knows windows by wid, so a move makes no version.
-  // In the same transaction, first, each saved 21Timer window becomes a Timer (2026.12.01-3, see fromTimer21): its
-  // records go, and a Timer takes its place on its page, open or closed as it was, with the lowest Timer number free
-  // there, the wid every device makes the same (Merge.timerWid), the default widget language, and no content. One whose
-  // wid its page already has just goes. Board Sync shares both changes as this device's own. A 21Timer window that
-  // Board Sync brings later, from a device on an older release, waits for the next start.
+  // In the same transaction, first, each saved window of a widget whose work another took becomes that widget's
+  // (Merge.MOVED, see fromMoved): a 21Timer a Timer (2026.12.01-3), a Picture a Player (2026.12.01-12). Its records go,
+  // and the new window takes its place on its page, open or closed and filling the board as it was, at its size, with
+  // the lowest number free there and the wid every device makes the same (Merge.movedWid). A Timer gets the default
+  // widget language and no content; a Player the Picture's picture (Merge.movedData), fit, language, copy label, and
+  // pin. A Picture pin becomes a Player pin the same way, with the same name. One whose wid its page (or the pins)
+  // already has just goes, except that a Picture window's picture or fit, changed later than that Player's, becomes
+  // the Player's (Merge.movedOnto: the later change wins). A Player's picture and fit are as old as the change they came
+  // from. Board Sync shares the changes as this device's own. A Picture or 21Timer window that Board Sync brings later,
+  // from a device on an older release, waits for the next start (a Picture window opens as Old Picture until then).
   // ---------------------------------------------------------------------
   const Numbers = {
     async tidy() {
@@ -14065,32 +14188,94 @@
           const range = p => IDBKeyRange.bound(p, p + '￿');
           const qi = s.getAll(range('inst:')), qp = s.getAll(range('pin:')), ql = s.get('link:pinned'), qs = s.get('settings');
           let left = 4;
+          // (the moved windows' and pins' records first, where they keep their content, with the records of a window one
+          // already became and its page's ledger: then go2)
+          const got = new Map();   // key -> record
+          const fetch = (keys, then) => {
+            let wait = keys.length;
+            if (!wait) { then(); return; }
+            for (const key of keys) { const q = s.get(key); q.onsuccess = () => { if (q.result) got.set(key, q.result); if (--wait === 0) then(); }; }
+          };
           const go = () => {
-            const here = new Set((qp.result || []).map(r => r.value && r.value.wid).filter(Boolean));
-            const L = ql.result && ql.result.value, tomb = L ? L.wgone || {} : null, groups = new Map(), moves = [];
             const all = (qi.result || []).slice().sort((a, b) => (a.key < b.key ? -1 : 1)).map(r => ({ r, k: Keys.parse(r.key) })).filter(x => x.k.kind === 'inst' && x.r.value);
-            // The 21Timer windows first.
-            const lang = Merge.normLang(qs.result && qs.result.value && qs.result.value.widgetLanguage), timer = getWidget('timer'), pages = new Map();
+            const pins = (qp.result || []).filter(r => r.value && Merge.isMoved(r.value.widgetId) && Merge.MOVED[r.value.widgetId].keep), want = [];
+            const kept = all.filter(x => Merge.isMoved(x.k.widgetId) && Merge.MOVED[x.k.widgetId].keep);
+            for (const x of kept) {
+              const b = x.k.board, wid = Merge.movedWid(x.k.widgetId, x.r.value, x.r.updatedAt), y = all.find(o => o.k.board === b && o.r.value.wid === wid);
+              want.push(`data:${b}:${x.k.ikey}`, `conf:${b}:${x.k.ikey}`, Keys.board(b));
+              if (y) want.push(`data:${b}:${y.k.ikey}`, `conf:${b}:${y.k.ikey}`);
+            }
+            for (const r of pins) want.push('pdata' + r.key.slice(3), 'pconf' + r.key.slice(3));
+            fetch(Array.from(new Set(want)), () => {
+              const uids = new Set(kept.map(x => (got.get(Keys.board(x.k.board)) || {}).value).map(v => v && v.uid).filter(u => typeof u === 'string'));
+              fetch(Array.from(uids).map(Merge.mineKey), () => go2(all, pins));
+            });
+          };
+          const go2 = (all, movedPins) => {
+            const pinsNow = (qp.result || []).map(r => r.value).filter(Boolean), here = new Set(pinsNow.map(v => v.wid).filter(Boolean));
+            const L = ql.result && ql.result.value, tomb = L ? L.wgone || {} : null, groups = new Map(), moves = [], now = Date.now();
+            const val = key => (got.get(key) || {}).value;
+            // (at: when the change it carries was made, Merge.changedAt; a record already there is replaced, based on it)
+            const put = (key, value, at) => {
+              const was = got.get(key), r = { key, type: key.split(':')[0], rev: Math.max(now, was ? (was.rev || 0) + 1 : 0), updatedAt: at > 0 ? at : now, by: TAB_ID, base: was ? was.rev || 0 : 0, value };
+              s.put(r); out.push(key); return r;
+            };
+            const mineOf = b => { const v = val(Keys.board(b)); return v && typeof v.uid === 'string' ? val(Merge.mineKey(v.uid)) || null : null; };
+            // The moved pins first (a Picture pin: a Player pin).
+            const pinUsed = new Map(), pinUsedOf = to => { if (!pinUsed.has(to)) pinUsed.set(to, new Set(pinsNow.filter(v => v.widgetId === to).map(v => v.n))); return pinUsed.get(to); };
+            for (const r of movedPins) {
+              const v = r.value, from = v.widgetId, M = Merge.MOVED[from], ik = r.key.slice(4), wid = Merge.movedWid(from, v, r.updatedAt);
+              for (const kind of ['pin', 'pdata', 'pconf']) { s.delete(`${kind}:${ik}`); out.push(`${kind}:${ik}`); }
+              here.delete(v.wid);
+              if (here.has(wid)) continue;
+              const u = pinUsedOf(M.to);
+              let n = 1;
+              while (u.has(n)) n++;
+              u.add(n); here.add(wid);
+              put(`pin:${M.to}:${n}`, Object.assign({}, v, { widgetId: M.to, n, wid }));
+              const d = Merge.movedData(from, val(`pdata:${ik}`)), c = Merge.movedConf(from, val(`pconf:${ik}`));
+              if (d) put(`pdata:${M.to}:${n}`, d);
+              if (c) put(`pconf:${M.to}:${n}`, c);
+            }
+            // Then the moved windows.
+            const lang = Merge.normLang(qs.result && qs.result.value && qs.result.value.widgetLanguage), pages = new Map();
             const pageOf = b => {
-              if (!pages.has(b)) { const list = all.filter(x => x.k.board === b); pages.set(b, { wids: new Set(list.map(x => x.r.value.wid).filter(Boolean)), used: new Set(list.filter(x => x.k.widgetId === 'timer').map(x => x.k.n)) }); }
+              if (!pages.has(b)) { const list = all.filter(x => x.k.board === b); pages.set(b, { wids: new Set(list.map(x => x.r.value.wid).filter(Boolean)), used: new Map(), list }); }
               return pages.get(b);
             };
-            for (const x of all.filter(y => y.k.widgetId === '21timer')) {
-              const P = pageOf(x.k.board), v = x.r.value, wid = Merge.timerWid(v, x.r.updatedAt), now = Date.now();
-              for (const kind of ['inst', 'data', 'conf']) { s.delete(`${kind}:${x.k.board}:${x.k.ikey}`); out.push(`${kind}:${x.k.board}:${x.k.ikey}`); }
-              if (P.wids.has(wid)) continue;
+            const usedOf = (P, to) => { if (!P.used.has(to)) P.used.set(to, new Set(P.list.filter(x => x.k.widgetId === to).map(x => x.k.n))); return P.used.get(to); };
+            for (const x of all.filter(y => Merge.isMoved(y.k.widgetId))) {
+              const P = pageOf(x.k.board), v = x.r.value, from = x.k.widgetId, M = Merge.MOVED[from], to = getWidget(M.to), wid = Merge.movedWid(from, v, x.r.updatedAt);
+              const b = x.k.board, mine = M.keep ? mineOf(b) : null, old = { data: got.get(`data:${b}:${x.k.ikey}`), conf: got.get(`conf:${b}:${x.k.ikey}`) };
+              for (const kind of ['inst', 'data', 'conf']) { s.delete(`${kind}:${b}:${x.k.ikey}`); out.push(`${kind}:${b}:${x.k.ikey}`); }
+              if (P.wids.has(wid)) {
+                // (brought back by Board Sync from a device on an older release: its content, if changed later, is the new one's)
+                const y = M.keep && P.list.find(o => o.r.value.wid === wid && !Merge.isMoved(o.k.widgetId));
+                if (y) {
+                  const dk = `data:${b}:${y.k.ikey}`, ck = `conf:${b}:${y.k.ikey}`, c = Merge.movedOnto(from, mine, v.wid, wid, old, { data: got.get(dk), conf: got.get(ck) });
+                  if (c.data) put(dk, c.data.value, c.data.at);
+                  if (c.conf) put(ck, c.conf.value, c.conf.at);
+                }
+                continue;
+              }
+              const u = usedOf(P, M.to);
               let n = 1;
-              while (P.used.has(n)) n++;
-              P.used.add(n); P.wids.add(wid);
-              const value = { widgetId: 'timer', n, open: !!v.open, rect: v.rect, z: v.z, maximized: !!v.maximized, createdAt: v.createdAt, wid };
-              if (lang && timer && timer.languages.includes(lang)) value.language = lang;
-              const key = `inst:${x.k.board}:timer:${n}`;
-              s.put({ key, type: 'inst', rev: now, updatedAt: now, by: TAB_ID, base: 0, value });
-              out.push(key);
-              all.push({ r: { key, value }, k: Keys.parse(key) });   // (a Timer like any other for the numbers below)
+              while (u.has(n)) n++;
+              u.add(n); P.wids.add(wid);
+              const value = { widgetId: M.to, n, open: !!v.open, rect: v.rect, z: v.z, maximized: !!v.maximized, createdAt: v.createdAt, wid }, wl = M.keep ? Merge.normLang(v.language) : lang;
+              if (wl && to && to.languages.includes(wl)) value.language = wl;
+              if (M.keep && v.copyOf) value.copyOf = v.copyOf;
+              if (M.keep && Merge.normPin(v.pin)) value.pin = Merge.movedWid(from, { wid: v.pin });
+              const key = `${b}:${M.to}:${n}`, r = put('inst:' + key, value);
+              if (M.keep) {   // (as old as the change it came from: Merge.movedOnto)
+                const d = Merge.movedData(from, old.data && old.data.value), c = Merge.movedConf(from, old.conf && old.conf.value);
+                if (d) put('data:' + key, d, Merge.changedAt(mine, v.wid, 'data', old.data));
+                if (c) put('conf:' + key, c, Merge.changedAt(mine, v.wid, 'conf', old.conf));
+              }
+              all.push({ r, k: Keys.parse(r.key) });   // (a window like any other for the numbers below)
             }
             for (const { r, k } of all) {
-              if (k.widgetId === '21timer') continue;
+              if (Merge.isMoved(k.widgetId)) continue;
               const g = `${k.board}:${k.widgetId}`;
               if (!groups.has(g)) groups.set(g, []);
               groups.get(g).push({ r, k });
@@ -14108,11 +14293,11 @@
               }
             }
             if (!moves.length) return;
-            const got = new Map();
+            const recs = new Map();
             let wait = moves.length * 2;
             const write = () => {
               for (const m of moves) for (const kind of ['inst', 'data', 'conf']) {
-                const r = kind === 'inst' ? m.inst : got.get(`${kind}:${m.b}:${m.from}`);
+                const r = kind === 'inst' ? m.inst : recs.get(`${kind}:${m.b}:${m.from}`);
                 if (!r) continue;
                 const key = `${kind}:${m.b}:${m.to}`;
                 s.put(Object.assign({}, r, { key, rev: Math.max((r.rev || 0) + 1, Date.now()), value: kind === 'inst' ? Object.assign({}, r.value, { n: m.n }) : r.value }));
@@ -14122,7 +14307,7 @@
             };
             for (const m of moves) for (const kind of ['data', 'conf']) {
               const q = s.get(`${kind}:${m.b}:${m.from}`);
-              q.onsuccess = () => { if (q.result) got.set(q.result.key, q.result); if (--wait === 0) write(); };
+              q.onsuccess = () => { if (q.result) recs.set(q.result.key, q.result); if (--wait === 0) write(); };
             }
           };
           for (const q of [qi, qp, ql, qs]) q.onsuccess = () => { if (--left === 0) go(); };
@@ -14214,7 +14399,7 @@
       if (f) importFile(f);
     });
 
-    // Dropping a .21board file onto the board imports it. Pictures open in Picture windows, and a video link in a Video
+    // Dropping a .21board file onto the board imports it. Pictures open in Players, and a video link in a
     // Player, where they were dropped (section 15c). Any other link dropped does nothing: the browser never goes to it.
     // A link dropped in one of the board's text fields is the field's, and one dropped while a dialog is open opens
     // nothing, as for a paste.
@@ -14237,7 +14422,7 @@
       if (!f) return;
       e.preventDefault();
       if (/\.21board$|\.json$/i.test(f.name)) importFile(f);
-      else Pictures.open(e.dataTransfer.files, 'drop', at());
+      else { const win = e.target && e.target.closest && e.target.closest('.win[data-ikey]'); Pictures.open(e.dataTransfer.files, 'drop', at(), win && S.wins.get(win.dataset.ikey)); }
     });
     Pictures.init();
 

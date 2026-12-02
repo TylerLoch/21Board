@@ -1,6 +1,6 @@
-// The Calendar's date engine: dates, marks, CCSD21's school years, school days, counts, and the shapes of what the window
-// saves. Plain date math, with no page and no words in it: self.B21Cal in the page, module.exports in Node
-// (tests/calendar-engine.js). Dates are local Date objects at midnight. Saved dates are 'YYYY-MM-DD' strings.
+// The Calendar's date engine: dates, marks, CCSD21's school years, school days, counts, the month colors, and the shapes
+// of what the window saves. Plain date and color math, with no page and no words in it: self.B21Cal in the page,
+// module.exports in Node (tests/calendar-engine.js). Dates are local Date objects at midnight. Saved dates are 'YYYY-MM-DD' strings.
 // Everything read from saved data is checked (docs/WIDGET-SDK.md, rule 9): what fails is dropped or takes its default.
 (function () {
   'use strict';
@@ -9,7 +9,17 @@
   const VIEWS = ['day', 'week', 'month', 'year', 'written'];
   const MAX_MARKS = 500, MAX_EVENTS = 1000, MAX_LINKS = 5, MAX_RUN = 31;
   const ID = /^[A-Za-z0-9]{1,40}$/;
-  const DEFAULTS = { v: 2, view: 'month', weekdays: false, ccsd: true, countTo: null, countAll: false, dayOfSchool: false, dim: true, firstDay: null, lastDay: null };
+  // A config without background is from a Calendar already on a board: Off. One with nothing saved, such as a new one,
+  // saves 'colors' as it opens.
+  const DEFAULTS = { v: 2, view: 'month', weekdays: false, ccsd: true, countTo: null, countAll: false, dayOfSchool: false, dim: true, firstDay: null, lastDay: null, background: 'off', colors: null };
+  // The month colors, January's first, each saved by its id and drawn from its base (shades).
+  const COLORS = [
+    { id: 'ice', base: '#4a9fe0' }, { id: 'valentine', base: '#e0457b' }, { id: 'clover', base: '#34a853' },
+    { id: 'rain', base: '#5b6ee1' }, { id: 'lilac', base: '#a35bd6' }, { id: 'sunshine', base: '#f2c230' },
+    { id: 'ocean', base: '#1fb2c4' }, { id: 'lime', base: '#8cc63f' }, { id: 'apple', base: '#d9412e' },
+    { id: 'pumpkin', base: '#f07c1e' }, { id: 'cranberry', base: '#a3304f' }, { id: 'pine', base: '#2e8b57' }
+  ];
+  const BACKGROUNDS = ['off', 'colors'];
 
   const pad = n => String(n).padStart(2, '0');
   const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -117,7 +127,15 @@
     out.countTo = readCountTo(c.countTo);
     if (parse(c.firstDay)) out.firstDay = c.firstDay;
     if (parse(c.lastDay)) out.lastDay = c.lastDay;
+    if (BACKGROUNDS.indexOf(c.background) >= 0) out.background = c.background;
+    out.colors = readColors(c.colors);
     return out;
+  }
+  // Each month's color id, January's first: twelve, or null when every month has its own. A bad one is its month's own.
+  function readColors(list) {
+    if (!Array.isArray(list) || list.length !== 12) return null;
+    const out = COLORS.map((c, i) => (COLORS.some(x => x.id === list[i]) ? list[i] : c.id));
+    return out.every((id, i) => id === COLORS[i].id) ? null : out;
   }
   // How many dates an import may hold when it's written: 1,000 less what the others hold.
   const share = (content, importId) => Math.max(0, MAX_EVENTS - content.imports.filter(i => i.id !== importId).reduce((n, i) => n + i.events.length, 0));
@@ -253,6 +271,28 @@
     return r && r.d && dayDiff(today, r.d) >= 0 ? r : null;
   }
 
+  // ---- Month colors ------------------------------------------------------------------------------------------------
+  // WCAG 2 contrast, and a color mixed with another ('#rrggbb', t of a).
+  const rgb = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16));
+  const hex = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+  const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v * t + y[i] * (1 - t))); };
+  const lum = c => { const [r, g, b] = rgb(c).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  // A color's shades on the window's background bg ('#rrggbb'): wash behind Month view, soft for its Year tile, ink for
+  // its title, weekdays, and month name (4.6:1 on all three), muted for a tile's weekends and letters (4.6:1 on soft), and
+  // band for its swatch.
+  function shades(base, bg, dark) {
+    const toward = dark ? '#ffffff' : '#000000';
+    const wash = mix(base, bg, dark ? 0.36 : 0.42), soft = mix(base, bg, dark ? 0.24 : 0.17);
+    const worst = c => Math.min(contrast(c, wash), contrast(c, soft), contrast(c, bg));
+    let ink = base, muted = base, band = base;
+    for (let k = 0.04; k <= 1 && worst(ink) < 4.6; k += 0.04) ink = mix(toward, base, k);
+    for (let k = 0.04; k <= 1 && contrast(muted, soft) < 4.6; k += 0.04) muted = mix(toward, base, k);
+    const W = '#ffffff', K = '#111827', on = contrast(W, base) >= contrast(K, base) ? W : K;
+    for (let k = 0.05; k <= 1 && contrast(on, band) < 4.6; k += 0.05) band = mix(on === W ? '#000000' : '#ffffff', base, k);
+    return { wash, soft, ink, muted, band };
+  }
+
   // ---- Seasons and grids ------------------------------------------------------------------------------------------
   function season(d) {
     const v = (d.getMonth() + 1) * 100 + d.getDate();
@@ -279,7 +319,7 @@
     return Array.from({ length: weekdays ? 5 : 7 }, (_, i) => addDays(start, i));
   }
 
-  const Cal = { KINDS, SHOW, VIEWS, DEFAULTS, MAX_MARKS, MAX_EVENTS, MAX_LINKS, MAX_RUN, ymd, parse, addDays, dayDiff, same, isWeekend, isLeap,
+  const Cal = { KINDS, SHOW, VIEWS, DEFAULTS, COLORS, BACKGROUNDS, readColors, mix, contrast, shades, MAX_MARKS, MAX_EVENTS, MAX_LINKS, MAX_RUN, ymd, parse, addDays, dayDiff, same, isWeekend, isLeap,
     fnv1a, linkId, newMarkId, goodUrl, readMarks, readEvent, readImports, readContent, readCountTo, readConfig, share, schoolYear, blockFor,
     firstLast, offEntries, index, schoolDaysBetween, daysUntil, when, distance, dayOfSchool, occurrence, targets, resolveCount, season,
     monthCells, weekCells };
