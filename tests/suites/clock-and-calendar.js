@@ -16,14 +16,20 @@ module.exports = T => {
     const connected = (p, ik) => eventually(() => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }, ik));
     // The window menu as a line: [Heading], ✓ checked, (off) disabled, — a line.
     const menuOf = (p, ik) => p.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.map(i => i.separator ? '—' : i.heading ? `[${i.label}]` : (i.checked ? '✓ ' : '') + i.label + (i.disabled ? ' (off)' : '')).join(' | '), ik);
-    const showOf = async (p, ik) => (await menuOf(p, ik)).split(/ \| (?:\[(?:Analog clock face|Clock face)\]|—)/)[0];   // (the views: up to the clock face items, or the line when they're gone)
-    // A window's ⌄ menu, and the item with this id in it, as a teacher taps it. False when there's no such item, or it's off.
+    const showOf = async (p, ik) => (await menuOf(p, ik)).split(/ \| (?:\[(?:Analog clock face|Clock face)\]|—|Words)/)[0];   // (the views: up to Words, the clock face items, or the line)
+    // A window's ⌄ menu, and the item with this id in it, as a teacher taps it: in the menu, or in its Look › flyout (Level ›
+    // for a Level). False when there's no such item, or it's off.
     const choose = async (p, ik, id) => {
       await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.waitForTimeout(200);
-      const it = p.locator(`#menu [data-id="${id}"]`);
-      if (!await it.count() || await it.isDisabled()) { await p.keyboard.press('Escape'); await p.waitForTimeout(150); return false; }
+      let it = p.locator(`#menu [data-id="${id}"]`);
+      const row = p.locator(`#menu [data-act="sub"][data-sub="${/^lv:/.test(id) ? 'level' : 'look'}"]`);
+      if (!await it.count() && await row.count()) { await row.click(); await p.waitForSelector('#menu-sub.open'); it = p.locator(`#menu-sub [data-id="${id}"]`); }
+      if (!await it.count() || await it.isDisabled() || await it.getAttribute('aria-disabled') === 'true') { for (let i = 0; i < 2; i++) await p.keyboard.press('Escape'); await p.waitForTimeout(150); return false; }
       await it.click(); await p.waitForTimeout(350); return true;
     };
+    // A flyout's rows as a line, as menuOf writes the menu.
+    const subOf = (p, ik, id) => p.evaluate(([ik, id]) => { const r = window.__board21.state.wins.get(ik).menuItems.find(i => i.id === id);
+      return r && r.sub ? r.sub.map(i => i.separator ? '—' : i.heading ? `[${i.label}]` : (i.checked ? '✓ ' : '') + i.label + (i.disabled ? ' (off)' : '')).join(' | ') : null; }, [ik, id]);
     const confOf = (p, ik) => p.evaluate(ik => window.__board21.state.conf.get(ik) || null, ik);
     const ratioOf = (p, ik) => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return w.rt.ratio === undefined ? w.widget.win.aspectRatio : w.rt.ratio; }, ik);
     const rectOf = (p, ik) => p.evaluate(ik => Object.assign({}, window.__board21.state.insts.get(ik).rect), ik);
@@ -114,7 +120,7 @@ module.exports = T => {
       return out;
     };
     const said = l => `${l.W} × ${l.H}: ${l.where}, ${l.stack ? 'stack' : l.line ? 'line' : 'none'}, ${l.sizes ? [l.sizes.big, l.sizes.md, l.sizes.yr].map(v => v && Math.round(v * 10) / 10).join('/') : '-'} px, time ${l.t && Math.round(l.t * 10) / 10}, dial ${l.dial && Math.round(l.dial.w)}`;
-    return { errors, part, frameL, F, connected, menuOf, showOf, choose, confOf, ratioOf, rectOf, size, put, FRI, WED, newBoard, openClock, MIX, NAME, mix, look, clashes, said };
+    return { errors, part, frameL, F, connected, menuOf, showOf, choose, subOf, confOf, ratioOf, rectOf, size, put, FRI, WED, newBoard, openClock, MIX, NAME, mix, look, clashes, said };
   };
 
   // The helpers the Calendar suites share: a board in America/Chicago on Monday, November 30, 2026, 10:00 (unless at),
@@ -346,8 +352,12 @@ module.exports = T => {
     await page.evaluate(() => window.__board21.openWidget('clock'));
     const dig = page.frameLocator('.win[data-ikey="clock:1"] iframe');
     await dig.locator('#analog').waitFor();
-    // (Digital alone: Digital, then Analog off. Seconds are off until Show seconds.)
-    for (const id of ['digital', 'analog', 'seconds']) { await page.click('.win[data-ikey="clock:1"] .win-label'); await page.click(`#menu [data-id="${id}"]`); await page.waitForTimeout(300); }
+    // (Digital alone: Digital, then Analog off. Seconds are off until Show seconds, in Look ›.)
+    for (const id of ['digital', 'analog', 'seconds']) {
+      await page.click('.win[data-ikey="clock:1"] .win-label');
+      if (id === 'seconds') { await page.click('#menu [data-act="sub"][data-sub="look"]'); await page.click(`#menu-sub [data-id="${id}"]`); } else await page.click(`#menu [data-id="${id}"]`);
+      await page.waitForTimeout(300);
+    }
     const timeBox = () => dig.locator('#time').evaluate(el => { const r = el.getBoundingClientRect(); return { text: el.textContent, vw: innerWidth, fits: r.width > 0 && r.left >= 0 && r.right <= innerWidth }; });
     const cut = [];
     for (const [iso, text] of [['2026-11-09T10:05:13', '10:05:13AM'], ['2026-11-09T11:38:52', '11:38:52AM'], ['2026-11-09T12:59:59', '12:59:59PM']]) {
@@ -1595,11 +1605,17 @@ module.exports = T => {
     const connected = (p, ik) => eventually(() => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }, ik));
     // The window menu as a line: [Heading], ✓ checked, (off) disabled, — a line.
     const menuOf = (p, ik) => p.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.map(i => i.separator ? '—' : i.heading ? `[${i.label}]` : (i.checked ? '✓ ' : '') + i.label + (i.disabled ? ' (off)' : '')).join(' | '), ik);
-    // A window's ⌄ menu, and the item with this id in it, as a teacher taps it. False when there's no such item, or it's off.
+    // A flyout's rows as a line, as menuOf writes the menu.
+    const subOf = (p, ik, id) => p.evaluate(([ik, id]) => { const r = window.__board21.state.wins.get(ik).menuItems.find(i => i.id === id);
+      return r && r.sub ? r.sub.map(i => i.separator ? '—' : i.heading ? `[${i.label}]` : (i.checked ? '✓ ' : '') + i.label + (i.disabled ? ' (off)' : '')).join(' | ') : null; }, [ik, id]);
+    // A window's ⌄ menu, and the item with this id in it, as a teacher taps it: in the menu, or in its Look › flyout (Level ›
+    // for a Level). False when there's no such item, or it's off.
     const choose = async (p, ik, id) => {
       await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.waitForTimeout(200);
-      const it = p.locator(`#menu [data-id="${id}"]`);
-      if (!await it.count() || await it.isDisabled()) { await p.keyboard.press('Escape'); await p.waitForTimeout(150); return false; }
+      let it = p.locator(`#menu [data-id="${id}"]`);
+      const row = p.locator(`#menu [data-act="sub"][data-sub="${/^lv:/.test(id) ? 'level' : 'look'}"]`);
+      if (!await it.count() && await row.count()) { await row.click(); await p.waitForSelector('#menu-sub.open'); it = p.locator(`#menu-sub [data-id="${id}"]`); }
+      if (!await it.count() || await it.isDisabled() || await it.getAttribute('aria-disabled') === 'true') { for (let i = 0; i < 2; i++) await p.keyboard.press('Escape'); await p.waitForTimeout(150); return false; }
       await it.click(); await p.waitForTimeout(350); return true;
     };
     const confOf = (p, ik) => p.evaluate(ik => window.__board21.state.conf.get(ik) || null, ik);
@@ -1694,63 +1710,106 @@ module.exports = T => {
       ok(!!reg && reg.clash === 'later' && reg.description === 'Show the time, analog or digital, and the date.' && !reg.win.aspectRatio && reg.win.width === 300 && reg.win.height === 300,
         `the registry: clash 'later', as for the Timer's time; its description; 300 × 300 to start, with no shape lock, as the Clock sets its own for each mix (${JSON.stringify(reg)})`);
       const ik = await openClock(page);
-      let m = await menuOf(page, ik);
-      ok(m === '[Style] | ✓ Analog | Digital | Date | [Analog clock face] | ✓ Simple | Old | Teaching | — | LCD look (off) | Show seconds | 24-hour time (off) | Time written out as words | — | Mark a time | Choose the time',
-        `a new Clock: Style (Analog, Digital, Date), Analog clock face (Simple, Old, Teaching), a line, LCD look, Show seconds, 24-hour time, Time written out as words, a line, Mark a time, Choose the time; LCD and 24-hour off without Digital (${m})`);
-      // The items with a picture, in the open menu.
+      let m = await menuOf(page, ik), lk = await subOf(page, ik, 'look');
+      ok(m === '[Style] | ✓ Analog | Digital | Date | Words | Look | — | [Teacher] | Choose the time | Follow timers' && lk === '[Analog clock face] | ✓ Simple | Old | Teaching | — | [Digital clock] | LCD look (off) | Show seconds | 24-hour time (off)',
+        `a new Clock: Style (Analog, Digital, Date), Words, and Look ›, a line, then Teacher (Choose the time, Follow timers); Look › has the faces, then Digital clock with LCD look and 24-hour off without Digital (${m}; Look › ${lk})`);
+      // The items with a picture, in the open menu, and whether each picture is its own.
       const picsOf = async () => {
         await page.click(`.win[data-ikey="${ik}"] .win-label`); await page.waitForTimeout(200);
-        const ids = await page.evaluate(() => Array.from(document.querySelectorAll('#menu [data-act="widget"]')).filter(b => b.querySelector('.icon-slot svg')).map(b => b.dataset.id).join());
+        const got = await page.evaluate(() => { const rows = Array.from(document.querySelectorAll('#menu [data-act="widget"], #menu [data-act="sub"]')).filter(b => b.querySelector('.icon-slot svg'));
+          const svgs = rows.map(b => b.querySelector('.icon-slot svg').innerHTML); return { ids: rows.map(b => b.dataset.id || b.dataset.sub).join(), own: new Set(svgs).size === svgs.length }; });
         await page.keyboard.press('Escape'); await page.waitForTimeout(150);
-        return ids;
+        return got;
       };
       let pics = await picsOf();
-      ok(pics === 'analog,digital,date,set', `Analog, Digital, Date, and Choose the time each have a picture, and no other item does (${pics})`);
+      ok(pics.ids === 'analog,digital,date,words,look,set' && pics.own, `Analog, Digital, Date, Words, Look, and Choose the time each have a picture of their own, and no other item does (${JSON.stringify(pics)})`);
       await choose(page, ik, 'face:old');
-      m = await menuOf(page, ik);
-      ok(m.includes('[Analog clock face] | Simple | ✓ Old | Teaching | Upright numerals | IV for four | —') && !m.includes('Hour hand only'), `Old: Upright numerals and IV for four right after the faces (${m})`);
+      lk = await subOf(page, ik, 'look');
+      ok(lk.startsWith('[Analog clock face] | Simple | ✓ Old | Teaching | Upright numerals | IV for four | —') && !lk.includes('Hour hand only'), `Old: Upright numerals and IV for four right after the faces in Look › (${lk})`);
       await choose(page, ik, 'face:teaching');
-      m = await menuOf(page, ik);
-      ok(m.includes('[Analog clock face] | Simple | Old | ✓ Teaching | Hour hand only | —') && !m.includes('Upright numerals') && !m.includes('IV for four'), `Teaching: Hour hand only right after the faces (${m})`);
+      lk = await subOf(page, ik, 'look');
+      ok(lk.startsWith('[Analog clock face] | Simple | Old | ✓ Teaching | Hour hand only | —') && !lk.includes('Upright numerals') && !lk.includes('IV for four'), `Teaching: Hour hand only right after the faces in Look › (${lk})`);
       await choose(page, ik, 'digital');
-      m = await menuOf(page, ik);
-      ok(m.startsWith('[Style] | ✓ Analog | ✓ Digital | Date |') && m.includes('— | LCD look | Show seconds | 24-hour time | Time written out as words | — | Mark a time | Quiz | Choose the time'),
-        `Digital too: both checked, LCD and 24-hour on, and Quiz between Mark a time and Set the time (${m})`);
+      m = await menuOf(page, ik); lk = await subOf(page, ik, 'look');
+      ok(m === '[Style] | ✓ Analog | ✓ Digital | Date | Words | Look | — | [Practice] | Read the clock | Set the clock | — | [Teacher] | Choose the time | Follow timers' && lk.endsWith('[Digital clock] | LCD look | Show seconds | 24-hour time'),
+        `Digital too: Practice (Read the clock, Set the clock) between Look › and Teacher, and LCD and 24-hour on in Look › (${m}; ${lk})`);
       pics = await picsOf();
-      ok(pics === 'analog,digital,date,quiz,set', `Quiz has a picture too (${pics})`);
-      await choose(page, ik, 'analog');
+      ok(pics.ids === 'analog,digital,date,words,look,quiz,setClock,set' && pics.own, `Read the clock and Set the clock have pictures of their own too (${JSON.stringify(pics)})`);
+      await choose(page, ik, 'setClock');
       m = await menuOf(page, ik);
-      ok(m.startsWith('[Style] | Analog | ✓ Digital | Date | — | LCD look |') && !/clock face|Simple|Old|Teaching|Hour hand only|Mark a time/.test(m) && m.includes('— | Choose the time') && !m.includes('Quiz'),
-        `Analog off: the clock face items, Mark a time, and Quiz are gone (${m})`);
+      ok(m.endsWith('| [Practice] | Read the clock | ✓ Set the clock | Level | ✓ Sound | — | [Teacher] | Choose the time | Follow timers (off)') && await subOf(page, ik, 'level') === '✓ Hours | Half hours | Quarter hours | 5 minutes | Any minute',
+        `Set the clock: Level › (Hours to Any minute, no grades) and Sound under it, and Follow timers greyed (${m}; Level › ${await subOf(page, ik, 'level')})`);
+      await choose(page, ik, 'setClock');
+      await choose(page, ik, 'analog');
+      m = await menuOf(page, ik); lk = await subOf(page, ik, 'look');
+      ok(m === '[Style] | Analog | ✓ Digital | Date | Words | Look | — | [Teacher] | Choose the time' && lk === '[Digital clock] | LCD look | Show seconds | 24-hour time',
+        `Analog off: the clock faces, Practice, and Follow timers are gone (${m}; ${lk})`);
       ok(await choose(page, ik, 'digital') && (await menuOf(page, ik)).startsWith('[Style] | Analog | ✓ Digital |') && (await confOf(page, ik)).digital === true, 'unchecking the last one shown does nothing');
       await choose(page, ik, 'date');
       m = await menuOf(page, ik);
       ok(m.startsWith('[Style] | Analog | ✓ Digital | ✓ Date |'), `Date adds the date to Digital (${m})`);
       await choose(page, ik, 'digital');
-      m = await menuOf(page, ik);
-      ok(m.startsWith('[Style] | Analog | Digital | ✓ Date | — | LCD look (off) | Show seconds (off) | 24-hour time (off) | Time written out as words (off)') && !/clock face|Teaching|Mark a time/.test(m),
-        `the date alone: no clock face items or Mark a time, and LCD, seconds, 24-hour, and words are off (${m})`);
+      m = await menuOf(page, ik); lk = await subOf(page, ik, 'look');
+      ok(m === '[Style] | Analog | Digital | ✓ Date | Words (off) | Look | — | [Teacher] | Choose the time (off)' && lk === '[Digital clock] | LCD look (off) | Show seconds (off) | 24-hour time (off)',
+        `the date alone: no clock faces or Follow timers, and Words, LCD, seconds, and 24-hour are off (${m}; ${lk})`);
       await choose(page, ik, 'analog');
-      m = await menuOf(page, ik);
-      ok(m.startsWith('[Style] | ✓ Analog | Digital | ✓ Date | [Analog clock face] | Simple | Old | ✓ Teaching | Hour hand only | —'), `Analog joins the date, and its clock face items come back (${m})`);
+      lk = await subOf(page, ik, 'look');
+      ok(lk.startsWith('[Analog clock face] | Simple | Old | ✓ Teaching | Hour hand only | —'), `Analog joins the date, and its clock faces come back to Look › (${lk})`);
       await choose(page, ik, 'set');
       m = await menuOf(page, ik);
-      ok(m.endsWith('| Mark a time | ✓ Choose the time | Snap to 5-minute steps'), `Set the time: 5-minute steps shows after it, unchecked (${m})`);
+      ok(m.endsWith('| [Teacher] | ✓ Choose the time | Snap to 5-minute steps | Follow timers'), `Choose the time: 5-minute steps shows under it, unchecked (${m})`);
       await choose(page, ik, 'set');
-      ok(!(await menuOf(page, ik)).includes('5-minute steps'), 'and goes when Set the time is unchecked');
-      // Never more than 24, in every combination: what the Clock sends, before the board's own limit.
+      ok(!(await menuOf(page, ik)).includes('5-minute steps'), 'and goes when Choose the time is unchecked');
+      // Never more than 24, nor 16 in a flyout, in every combination: what the Clock sends, before the board's own limit.
+      // The old names are gone.
       await F(page, ik, () => { const o = Board21.menu.set.bind(Board21.menu); window.__menus = []; Board21.menu.set = items => { window.__menus.push(items.length); return o(items); }; });
       let most = 0, where = '', over = [];
+      const old = new Set();
       // (Each of the seven mixes of Analog, Digital, and Date.)
       for (const show of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, 0, 1], [0, 1, 1], [1, 1, 1]].map(([a, d, y]) => ({ analog: !!a, digital: !!d, dateView: !!y })))
-        for (const face of ['simple', 'old', 'teaching']) for (const set of [null, { at: 600 }]) for (const quiz of [false, true]) {
-          const c = Object.assign({ face, led: true, seconds: true, hour24: true, words: true, upright: true, iv: true, hourOnly: true, mark: true, quiz, snap5: true }, show);
+        for (const face of ['simple', 'old', 'teaching']) for (const set of [null, { at: 600 }]) for (const practice of ['', 'quiz', 'setClock']) {
+          const c = Object.assign({ face, led: true, seconds: true, hour24: true, words: true, upright: true, iv: true, hourOnly: true, mark: true, quiz: practice === 'quiz', setClock: practice === 'setClock', snap5: true }, show);
           await put(page, ik, 'data', { set, markAt: null }); await put(page, ik, 'config', c); await page.waitForTimeout(120);
-          const n = await F(page, ik, () => window.__menus[window.__menus.length - 1]), board = (await page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.length, ik));
-          if (n > most) { most = n; where = JSON.stringify(show) + ' ' + face + (set ? ' set' : ''); }
-          if (!(n <= 24) || board !== n) over.push(`${JSON.stringify(show)} ${face}${set ? ' set' : ''}${quiz ? ' quiz' : ''}: ${n}`);
+          const n = await F(page, ik, () => window.__menus[window.__menus.length - 1]), board = (await page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.map(i => [i.label, i.sub ? i.sub.map(x => x.label) : []]), ik));
+          board.forEach(([l, sub]) => [l, ...sub].filter(x => /Quiz|Mark a time|Time written out as words/.test(x)).forEach(x => old.add(x)));
+          if (n > most) { most = n; where = JSON.stringify(show) + ' ' + face + (set ? ' set' : '') + (practice ? ' ' + practice : ''); }
+          if (!(n <= 24) || board.length !== n || board.some(([, sub]) => sub.length > 16)) over.push(`${JSON.stringify(show)} ${face}${set ? ' set' : ''}${practice ? ' ' + practice : ''}: ${n}`);
         }
-      ok(!over.length && most === 20, `never more than 24 items in any combination; the most is 20, Old with both clocks shown while setting the time (${most}: ${where}${over.length ? '; over: ' + over.join(', ') : ''})`);
+      ok(!over.length && most === 16, `never more than 24 items in any combination, nor 16 in Look › or Level ›; the most is 16, both clocks with Set the clock and Choose the time (${most}: ${where}${over.length ? '; over: ' + over.join(', ') : ''})`);
+      ok(!old.size, `Quiz, Mark a time, and Time written out as words are gone from the menu and its flyouts${old.size ? ': ' + [...old].join(', ') : ''}`);
+      await ctx.close();
+    });
+
+    // ---- 1b. The menu fits a 1366 × 768 laptop's board at Size 80% (the default) with full-size rows, whatever is on.
+    await part('Menu: fits at Size 80%', async () => {
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'America/Chicago', locale: 'en-US' });
+      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+      await page.clock.setFixedTime(AT('14:50'));
+      await page.goto(BASE); await boardUp(page);
+      const ik = await openClock(page);
+      await page.evaluate(ik => window.__board21.setRect(ik, { x: 900, y: 200, w: 760, h: 600 }), ik); await page.waitForTimeout(400);
+      // The menu open: its classes (compact, tight, and cols shrink it or split it), and each box on the screen. With a
+      // flyout open, its box too.
+      const opened = async sub => {
+        await page.click(`.win[data-ikey="${ik}"] .win-label`); await page.waitForTimeout(250);
+        if (sub) { await page.click(`#menu [data-act="sub"][data-sub="${sub}"]`); await page.waitForSelector('#menu-sub.open'); await page.waitForTimeout(150); }
+        const r = await page.evaluate(() => { const box = el => { const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)]; };
+          const m = document.querySelector('#menu'), f = document.querySelector('#menu-sub.open');
+          return { cls: m.className, menu: box(m), sub: f ? box(f) : null, rowH: Math.round(m.querySelector('[data-id="analog"]').getBoundingClientRect().height), vw: innerWidth, vh: innerHeight }; });
+        for (let i = 0; i < 2; i++) await page.keyboard.press('Escape');
+        await page.waitForTimeout(150);
+        return r;
+      };
+      const inside = (b, r) => !!b && b[0] >= 0 && b[1] >= 0 && b[2] <= r.vw && b[3] <= r.vh;
+      const out = [], seen = [];
+      for (const [what, ids, sub] of [['both clocks, Set the clock, and Choose the time, Level › open', ['digital', 'setClock', 'set'], 'level'],
+        ['the Old face and Choose the time, Look › open', ['setClock', 'face:old'], 'look'], ['every view and Words', ['date', 'words', 'set'], null]]) {
+        for (const id of ids) await choose(page, ik, id);
+        const r = await opened(sub);
+        seen.push(`${what}: ${r.cls}, rows ${r.rowH} px`);
+        if (/compact|tight|cols/.test(r.cls) || !inside(r.menu, r) || (sub && !inside(r.sub, r))) out.push(`${what}: ${JSON.stringify(r)}`);
+      }
+      ok(!out.length, `on a 1366 × 768 board at Size 80%, the Clock's menu keeps full-size rows in one column, and Look › and Level › stay on the screen (${out.length ? out.join('; ') : seen.join('; ')})`);
       await ctx.close();
     });
 
@@ -1763,7 +1822,7 @@ module.exports = T => {
         { style: 'digital', hour24: true, seconds: false, date: true },
         { style: 'date', hour24: false, seconds: true, date: false },
         null,
-        { style: 'weird', face: 'fancy', analog: 'yes', led: 1, seconds: 'true', quiz: null, snap5: {}, mark: [], words: 'on', hour24: 'x' },
+        { style: 'weird', face: 'fancy', analog: 'yes', led: 1, seconds: 'true', quiz: null, snap5: {}, mark: [], words: 'on', hour24: 'x', setClock: 'x', level: 'grade 1', sound: 'no' },
         { analog: false, digital: false, dateOnly: false, face: 'old', iv: true },
         { analog: 'yes', digital: true }
       ];
@@ -1771,18 +1830,19 @@ module.exports = T => {
       const iks = configs.map((c, i) => 'clock:' + (i + 1));
       ok(await eventually(async () => (await Promise.all(iks.map(ik => connected(page, ik)))).every(Boolean)), '(the seven Clocks are up)');
       await page.waitForTimeout(800);
-      const [m0, m1, m2, m3, m4, m5, m6] = await Promise.all(iks.map(ik => menuOf(page, ik)));
+      // (Each menu as a line, then its Look › flyout.)
+      const [m0, m1, m2, m3, m4, m5, m6] = await Promise.all(iks.map(async ik => `${await menuOf(page, ik)} › ${await subOf(page, ik, 'look')}`));
       const [l0, l1, l2, l3, l4, l5, l6] = await Promise.all(iks.map(ik => look(page, ik)));
-      ok(m0.startsWith('[Style] | ✓ Analog | Digital | Date | [Analog clock face] | ✓ Simple |') && m0.includes('✓ Show seconds') && l0.analog && !l0.digital && !l0.day && l0.secondHand, `an older 'analog': analog only, Simple, its seconds kept (${m0})`);
+      ok(m0.startsWith('[Style] | ✓ Analog | Digital | Date |') && m0.includes('[Analog clock face] | ✓ Simple |') && m0.includes('✓ Show seconds') && l0.analog && !l0.digital && !l0.day && l0.secondHand, `an older 'analog': analog only, Simple, its seconds kept (${m0})`);
       ok(m1.startsWith('[Style] | Analog | ✓ Digital | ✓ Date |') && m1.includes('✓ 24-hour time') && l1.digital && !l1.analog && l1.time === '14:50' && !!l1.day, `an older 'digital' with the date: Digital and Date, 24-hour time (${m1}; ${l1.time}; ${l1.day})`);
       ok(m2.startsWith('[Style] | Analog | Digital | ✓ Date |') && !!l2.day && !l2.analog && !l2.digital, `an older 'date': the date alone (${m2})`);
-      ok(m3 === '[Style] | ✓ Analog | Digital | Date | [Analog clock face] | ✓ Simple | Old | Teaching | — | LCD look (off) | Show seconds | 24-hour time (off) | Time written out as words | — | Mark a time | Choose the time' && l3.analog && !l3.secondHand && !l3.day,
+      ok(m3 === '[Style] | ✓ Analog | Digital | Date | Words | Look | — | [Teacher] | Choose the time | Follow timers › [Analog clock face] | ✓ Simple | Old | Teaching | — | [Digital clock] | LCD look (off) | Show seconds | 24-hour time (off)' && l3.analog && !l3.secondHand && !l3.day,
         `none saved: analog only, the Simple face, everything else off (${m3})`);
       ok(m4 === m3 && l4.face === 'simple', `bad values fall back, each to its own default (${m4})`);
-      ok(m5.startsWith('[Style] | ✓ Analog | Digital | Date | [Analog clock face] | Simple | ✓ Old | Teaching | Upright numerals | ✓ IV for four |') && l5.analog, `nothing shown: analog shows, and the rest is kept (${m5})`);
+      ok(m5.startsWith('[Style] | ✓ Analog | Digital | Date |') && m5.includes('[Analog clock face] | Simple | ✓ Old | Teaching | Upright numerals | ✓ IV for four |') && l5.analog, `nothing shown: analog shows, and the rest is kept (${m5})`);
       ok(m6.startsWith('[Style] | ✓ Analog | ✓ Digital | Date |') && l6.analog && l6.digital, `a bad Analog takes its own default, on, beside a good Digital (${m6})`);
       // style is written with every change, for a device on an older 21Board.
-      const ik = iks[3], keys = 'analog,digital,dateView,face,led,seconds,hour24,words,upright,iv,hourOnly,mark,quiz,snap5,dateOnly,date,style';
+      const ik = iks[3], keys = 'analog,digital,dateView,face,led,seconds,hour24,words,upright,iv,hourOnly,mark,quiz,snap5,setClock,level,sound,dateOnly,date,style';
       const styles = [];
       for (const id of ['digital', 'analog', 'date', 'digital', 'analog', 'date']) { await choose(page, ik, id); const c = await confOf(page, ik); styles.push(c && c.style); }
       ok(styles.join() === 'digital,digital,digital,date,analog,analog', `style is still written: 'digital' with digital, 'date' for the date alone, 'analog' otherwise (${styles.join()})`);
@@ -1880,22 +1940,24 @@ module.exports = T => {
       const sh = s ? shadows(s.filter) : [];
       ok(!!s && sh.length >= 1 && sh.every(d => d.a > 0 && d.a <= .3 && d.blur <= s.u + .01 && d.x > 0 && d.y > 0 && far(d.rgb, rgbIn(s.accent))) && s.panel !== s.bg,
         `light theme is an LCD on a tinted panel: lit segments cast a faint shadow, and nothing glows in the accent (${s && s.filter}; --u ${s && s.u}; ${s && s.panel})`);
-      let m = await menuOf(page, ik);
+      let m = await subOf(page, ik, 'look');   // (in Look ›)
       ok(m.includes('| ✓ LCD look |') && !m.includes('LED look'), `light theme: the menu says LCD look (${m})`);
       await setTheme(page, 'dark');
       s = await seg();
       ok(!!s && s.offOp > 0.02 && s.offOp <= 0.05 && s.onOp === 1, `LED: unlit segments are faint but visible, 2 to 5% (${s && s.offOp})`);
       ok(!!s && /drop-shadow/.test(s.filter) && /rgb/.test(s.filter) && !/^(drop-shadow\(rgba\(0, 0, 0, 0\)[^)]*\)\s*)+$/.test(s.filter), `dark theme is an LED with a soft glow (${s && s.filter})`);
-      m = await menuOf(page, ik);
+      m = await subOf(page, ik, 'look');   // (in Look ›)
       ok(m.includes('| ✓ LED look |') && !m.includes('LCD look'), `dark theme: the menu says LED look, with the window still open (${m})`);
       await setTheme(page, 'light');
-      m = await menuOf(page, ik);
+      m = await subOf(page, ik, 'look');   // (in Look ›)
       ok(m.includes('| ✓ LCD look |') && !m.includes('LED look'), `back to light: LCD look again (${m})`);
-      // Auto, the menu open from the keyboard on LCD look, and the system turns dark: the keyboard stays on it.
+      // Auto, the menu open from the keyboard on LCD look in Look ›, and the system turns dark: the keyboard stays on it.
       await setTheme(page, 'system');
       await page.focus(`.win[data-ikey="${ik}"] .win-label`); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
-      const kb = () => page.evaluate(() => { const a = document.activeElement, l = document.querySelector('#menu [data-id="led"] .label');
-        return { open: !!document.querySelector('#menu.open'), inMenu: !!a.closest('#menu'), id: a.dataset.id || a.dataset.act || a.tagName, label: l && l.textContent }; });
+      const kb = () => page.evaluate(() => { const a = document.activeElement, l = document.querySelector('#menu-sub [data-id="led"] .label');
+        return { open: !!document.querySelector('#menu.open'), inMenu: !!a.closest('#menu, #menu-sub'), id: a.dataset.id || a.dataset.sub || a.dataset.act || a.tagName, label: l && l.textContent }; });
+      for (let i = 0; i < 12 && (await kb()).id !== 'look'; i++) await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200);
       for (let i = 0; i < 12 && (await kb()).id !== 'led'; i++) await page.keyboard.press('ArrowDown');
       const k0 = await kb();
       await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(500);
@@ -1952,7 +2014,7 @@ module.exports = T => {
       ok(l.label === 'Choose the time. Drag a hand or use the arrow keys.' && l.valuetext === '2:50 p.m.' && l.valuenow === '890' && l.valuemin === '0' && l.valuemax === '1439',
         `a screen reader hears “${l.label}” and “${l.valuetext}”, a slider from 0 to 1439 at 890 (${l.valuemin}, ${l.valuemax}, ${l.valuenow})`);
       const c0 = await confOf(page, ik);
-      ok(!(c0 && c0.snap5) && (await menuOf(page, ik)).endsWith('| ✓ Choose the time | Snap to 5-minute steps'), '5-minute steps is off by default');
+      ok(!(c0 && c0.snap5) && (await menuOf(page, ik)).includes('| ✓ Choose the time | Snap to 5-minute steps'), '5-minute steps is off by default');
       // The minute hand past 12 carries the hour: 2:50 → 3:10.
       await dragFace(page, ik, 300, 420, 70);
       d = await dataOf(page, ik); l = await look(page, ik);
@@ -2013,7 +2075,7 @@ module.exports = T => {
       ok(JSON.stringify(d) === '{"set":{"at":null},"markAt":null}' && l.badge === 'Set' && l.now === 'Now' && l.settable && l.time === '2:50p.m.' && near(l.m, 300), `Now: the real time, and still setting it (${JSON.stringify(d)}; ${l.time}; ${l.badge})`);
       await page.clock.setFixedTime(AT('14:53'));
       ok(await eventually(async () => { const v = await look(page, ik); return v.time === '2:53p.m.' && near(v.m, 318); }, 3000), `and it keeps time: 2:53 (${(await look(page, ik)).time})`);
-      ok((await menuOf(page, ik)).endsWith('| ✓ Choose the time | Snap to 5-minute steps') && (await look(page, ik)).arrows.length === 4, 'the menu still says Choose the time, and the arrows stay');
+      ok((await menuOf(page, ik)).includes('| ✓ Choose the time | Snap to 5-minute steps') && (await look(page, ik)).arrows.length === 4, 'the menu still says Choose the time, and the arrows stay');
       // The next drag sets a time again.
       await dragFace(page, ik, 318, 378, 70);
       d = await dataOf(page, ik);
@@ -2086,7 +2148,7 @@ module.exports = T => {
       ok(await eventually(async () => { const w = await wedgeOf(page, ik); return !!w && w.full; }), `more than an hour away: the whole ring (${said(await wedgeOf(page, ik))})`);
       // No analog face, no wedge.
       await choose(page, ik, 'digital'); await choose(page, ik, 'analog');
-      ok(!(await menuOf(page, ik)).includes('Mark a time') && (await confOf(page, ik)).mark === true, 'digital alone: Mark a time leaves the menu, and stays on for when Analog comes back');
+      ok(!(await menuOf(page, ik)).includes('Follow timers') && (await confOf(page, ik)).mark === true, 'digital alone: Follow timers leaves the menu, and stays on for when Analog comes back');
       await ctx.close();
     });
 
@@ -2202,7 +2264,7 @@ module.exports = T => {
     await part('Quiz', async () => {
       const { ctx, page } = await newBoard('14:50');
       const ik = await openClock(page, 700, 360);
-      ok(!(await menuOf(page, ik)).includes('Quiz'), 'analog alone: no Quiz');
+      ok(!(await menuOf(page, ik)).includes('Read the clock'), 'analog alone: no Read the clock');
       await choose(page, ik, 'digital'); await size(page, ik, 700, 360); await page.waitForTimeout(400);
       ok(await choose(page, ik, 'quiz') && (await confOf(page, ik)).quiz === true, 'Quiz, with both shown');
       let l = await look(page, ik);
@@ -2251,13 +2313,13 @@ module.exports = T => {
       // Never saved.
       await tapDigital();
       const d = await dataOf(page, ik), c = await confOf(page, ik);
-      ok(d && Object.keys(d).sort().join() === 'markAt,set' && !('revealed' in c) && Object.keys(c).length === 17, `whether it shows ? is never saved (${JSON.stringify(d)})`);
+      ok(d && Object.keys(d).sort().join() === 'markAt,set' && !('revealed' in c) && Object.keys(c).length === 20, `whether it shows ? is never saved (${JSON.stringify(d)})`);
       await page.reload(); await boardUp(page); await connected(page, ik); await page.waitForTimeout(1200);
       l = await look(page, ik);
       ok(l.q === '?', `after a reload: ? (${l.q})`);
       await choose(page, ik, 'analog');
       l = await look(page, ik); k = await keys();
-      ok(l.q === null && !!l.time && !(await menuOf(page, ik)).includes('Quiz') && !k.role && k.tab === -1 && !k.label, `digital alone: no Quiz, the time shows, and it's no button (${l.time}; ${JSON.stringify(k)})`);
+      ok(l.q === null && !!l.time && !(await menuOf(page, ik)).includes('Read the clock') && !k.role && k.tab === -1 && !k.label, `digital alone: no Read the clock, the time shows, and it's no button (${l.time}; ${JSON.stringify(k)})`);
       await ctx.close();
     });
 
@@ -2265,7 +2327,7 @@ module.exports = T => {
     await part('Hour hand only and Time in words', async () => {
       const { ctx, page } = await newBoard('10:15');
       const ik = await openClock(page, 500, 500);
-      ok(!(await menuOf(page, ik)).includes('Hour hand only'), 'Simple: no Hour hand only');
+      ok(!(await subOf(page, ik, 'look')).includes('Hour hand only'), 'Simple: no Hour hand only');
       await choose(page, ik, 'face:teaching');
       ok(await choose(page, ik, 'hourOnly') && (await confOf(page, ik)).hourOnly === true, 'Teaching: Hour hand only');
       let l = await look(page, ik);
@@ -2273,7 +2335,7 @@ module.exports = T => {
       ok(!l.minuteHand && minutes === 12 && l.analog, `the minute hand is hidden; the minute numbers stay (${minutes})`);
       await choose(page, ik, 'face:simple');
       l = await look(page, ik);
-      ok(l.minuteHand && !(await menuOf(page, ik)).includes('Hour hand only'), 'another face: the minute hand is back');
+      ok(l.minuteHand && !(await subOf(page, ik, 'look')).includes('Hour hand only'), 'another face: the minute hand is back');
       await choose(page, ik, 'words'); await page.waitForTimeout(300);
       l = await look(page, ik);
       ok(l.words === 'ten fifteen a.m.', `Time in words: “${l.words}” at 10:15`);
@@ -2420,20 +2482,206 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
 
+  // Set the clock: the digital clock shows a time, and students drag the hands to match it, at a Level. It checks live,
+  // and the hands stay where the students left them. With the dateView helpers at the top of this file.
+  ['Clock: Set the clock (New time at each Level, a live match, hands that stay, Choose the time, Sound, and next to Read the clock and Follow timers)', async (browser) => {
+    const { errors, part, frameL, F, connected, menuOf, choose, confOf, size, newBoard, openClock } = dateView(browser);
+    const AT = '2026-11-20T14:50:00-06:00';   // a Friday at 2:50 p.m. in Chicago
+    const LEVELS = [['hours', 60], ['half', 30], ['quarter', 15], ['five', 5], ['any', 1]];
+    const dataOf = (p, ik) => p.evaluate(ik => window.__board21.state.data.get(ik) || null, ik);
+    // Counts, in every frame, the sounds a page starts (AudioContexts) and the notes it plays.
+    const AUDIO_SPY = () => {
+      if (!window.AudioContext) return;
+      window.__audio = 0; window.__notes = 0;
+      const A = window.AudioContext, base = (window.BaseAudioContext || A).prototype, f = base.createOscillator;
+      window.AudioContext = class extends A { constructor(o) { super(o); window.__audio++; } };
+      base.createOscillator = function () { window.__notes++; return f.apply(this, arguments); };
+    };
+    // What the window shows: the time to match, whether it's green, the ✓ on the rim, New time and whether it's lit, the
+    // hands' angles, what a screen reader hears, and Choose the time's arrows, badge, and Now.
+    const seen = (p, ik) => F(p, ik, () => {
+      const q = s => document.querySelector(s);
+      const vis = el => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none';
+      const rot = el => { const m = /rotate\(\s*([-\d.]+)/.exec((el && el.getAttribute('transform')) || ''); return m ? Math.round(+m[1] * 10) / 10 : 0; };
+      const probe = v => { const i = document.createElement('i'); i.style.color = v; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; };
+      const t = q('#time'), b = q('#newtime'), ok = q('#analog .ok-badge'), green = probe('var(--b21-success)');
+      return { time: vis(t) ? t.textContent : null, green: !!t && [t, ...t.querySelectorAll('span')].every(e => getComputedStyle(e).color === green),
+        check: !!ok && +getComputedStyle(ok).opacity > .9, button: vis(b) ? b.textContent : null, lit: !!b && b.classList.contains('lit'),
+        h: rot(q('#analog .hand-h')), m: rot(q('#analog .hand-m')), said: q('#sr').textContent,
+        label: q('#analog').getAttribute('aria-label'), valuetext: q('#analog').getAttribute('aria-valuetext'), q: vis(q('#q')),
+        arrows: Array.from(document.querySelectorAll('#dig .arrow')).filter(vis).length, badge: vis(q('#badge')), now: vis(q('#now')) };
+    });
+    const mins = s => { const [h, m] = String(s).split(':').map(Number); return (h % 12) * 60 + m; };   // 4:30 → 270
+    // The next new time, as the Level's step picks it: Math.random lands on that step.
+    const nextIs = (p, ik, level, at) => F(p, ik, (html, [step, at]) => { const v = (at / step + .5) / (720 / step); Math.random = () => v; }, [LEVELS.find(l => l[0] === level)[1], at]);
+    const newTime = async (p, ik) => { await frameL(p, ik).locator('#newtime').click(); await p.waitForTimeout(600); return seen(p, ik); };
+    // A point on the face, r of its 100 units out at deg degrees (0 is 12 o'clock), and a drag along the rim, as a mouse does it.
+    const faceAt = async (p, ik) => {
+      const b = await frameL(p, ik).locator('#analog').boundingBox(), s = b.width / 200, cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      return (deg, r) => [cx + r * s * Math.sin(deg * Math.PI / 180), cy - r * s * Math.cos(deg * Math.PI / 180)];
+    };
+    const dragFace = async (p, ik, from, to, r) => {
+      const at = await faceAt(p, ik);
+      await p.mouse.move(...at(from, r)); await p.mouse.down();
+      const n = Math.max(2, Math.ceil(Math.abs(to - from) / 3));
+      for (let i = 1; i <= n; i++) await p.mouse.move(...at(from + (to - from) * i / n, r));
+      await p.mouse.up(); await p.waitForTimeout(800);
+    };
+    const start = async (o = {}) => {
+      const b = await newBoard(AT, o), ik = await openClock(b.page, 520, 360);
+      await choose(b.page, ik, 'digital');
+      return Object.assign(b, { ik });
+    };
+
+    // ---- 1. A new time at each Level, on its step, and the hands stay where they are. They start where the clock showed.
+    await part('New time at each Level', async () => {
+      const { ctx, page, ik } = await start();
+      const before = await seen(page, ik);
+      await choose(page, ik, 'setClock');
+      let s = await seen(page, ik), c = await confOf(page, ik);
+      ok(c.setClock === true && c.level === 'hours' && c.sound === true && s.button === 'New time' && s.h === before.h && s.m === before.m && s.h === 85 && s.m === 300,
+        `Set the clock comes on at Hours with Sound on; New time shows, and the hands start at 2:50, where the clock showed (${JSON.stringify({ c, s, before: [before.h, before.m] })})`);
+      ok(s.label === `Set the clock to ${s.time}. Drag a hand or use the arrow keys.` && s.valuetext === '2:50', `a screen reader hears “${s.label}” and “${s.valuetext}”`);
+      const off = [];
+      for (const [level, step] of LEVELS) {
+        if (level !== 'hours') await choose(page, ik, 'lv:' + level);
+        const got = [mins((await seen(page, ik)).time)];
+        for (let i = 0; i < 10; i++) {
+          s = await newTime(page, ik);
+          got.push(mins(s.time));
+          if (s.h !== 85 || s.m !== 300) off.push(`${level}: the hands moved to ${s.h}°, ${s.m}°`);
+        }
+        const c = await confOf(page, ik);
+        if (c.level !== level || got.some(g => g % step) || got.some((g, i) => i && g === got[i - 1]) || got.includes(170) || (level === 'any' && got.every(g => g % 5 === 0)))
+          off.push(`${level}: ${got.join(', ')} (saved ${c.level})`);
+      }
+      s = await seen(page, ik);
+      ok(!off.length, `New time at Hours, Half hours, Quarter hours, 5 minutes, and Any minute: each a time on its step, never the one before nor where the hands are, and the hands stay${off.length ? ': ' + off.join('; ') : ''}`);
+      ok(s.said === `Set the clock to ${s.time}.`, `after New time a screen reader hears “${s.said}”`);
+      await ctx.close();
+    });
+
+    // ---- 2. A drag that settles on the time asked matches; a step off doesn't. Then Choose the time sets the time to match.
+    await part('A match', async () => {
+      const { ctx, page, ik } = await start();
+      await choose(page, ik, 'setClock'); await choose(page, ik, 'lv:half');
+      await nextIs(page, ik, 'half', 270);
+      let s = await newTime(page, ik);
+      ok(s.time === '4:30' && !s.green && !s.check && !s.lit, `4:30 to match, not yet (${JSON.stringify(s)})`);
+      // 2:50 to 4:31½, the minute hand dragged round: on letting go the hands settle on 4:30, the nearest 5 minutes.
+      await dragFace(page, ik, 300, 300 + 101.5 * 6, 70);
+      s = await seen(page, ik);
+      ok(s.m === 180 && s.h === 135 && s.green && s.check && s.lit && s.said === 'Yes! The clock shows 4:30.' && s.valuetext === '4:30',
+        `the hands settle on 4:30: the time turns green, a ✓ shows, New time lights up, and a screen reader hears “${s.said}” (${JSON.stringify(s)})`);
+      await dragFace(page, ik, 180, 210, 70);
+      s = await seen(page, ik);
+      ok(s.m === 210 && !s.green && !s.check && !s.lit && s.said === '' && s.valuetext === '4:35', `a step off, 4:35: no match (${JSON.stringify(s)})`);
+      const d = await dataOf(page, ik);
+      ok(d === null || JSON.stringify(d) === '{"set":null,"markAt":null}', `the time to match, the hands, and a match are never saved (${JSON.stringify(d)})`);
+      // Choose the time: ▲ and ▼ set the time to match. The hands stay the students'.
+      await choose(page, ik, 'set');
+      s = await seen(page, ik);
+      ok(s.arrows === 4 && !s.badge && !s.now && s.m === 210 && s.time === '4:30', `Choose the time: ▲ and ▼ around the time to match, no Set badge or Now, and the hands stay at 4:35 (${JSON.stringify(s)})`);
+      await frameL(page, ik).locator('#dig .arrow[data-k="mu"]').click(); await page.waitForTimeout(700);
+      s = await seen(page, ik);
+      ok(s.time === '4:35' && s.green && s.check && s.lit && s.m === 210, `▲ on the minutes: 4:35, which the hands show, so it matches (${JSON.stringify(s)})`);
+      await frameL(page, ik).locator('#dig .arrow[data-k="hu"]').click(); await page.waitForTimeout(700);
+      s = await seen(page, ik);
+      ok(s.time === '5:35' && !s.green && s.m === 210 && s.said === 'Set the clock to 5:35.', `▲ on the hours: 5:35, and a screen reader hears “${s.said}” (${JSON.stringify(s)})`);
+      await ctx.close();
+    });
+
+    // ---- 3. Sound: off plays nothing; on, a match plays a chime.
+    await part('Sound', async () => {
+      const { ctx, page, ik } = await start();
+      await F(page, ik, AUDIO_SPY);
+      await choose(page, ik, 'setClock'); await choose(page, ik, 'sound'); await choose(page, ik, 'set');
+      const sound = () => F(page, ik, () => [window.__audio, window.__notes]);
+      // (The time to match two steps from the hands, 2:50, so two taps on ▼ make a match.)
+      const match = async () => {
+        await nextIs(page, ik, 'hours', 180); await newTime(page, ik);
+        for (const k of ['md', 'md']) { await frameL(page, ik).locator(`#dig .arrow[data-k="${k}"]`).click(); await page.waitForTimeout(500); }
+        return seen(page, ik);
+      };
+      let s = await match(), n = await sound();
+      ok((await confOf(page, ik)).sound === false && s.check && n[0] === 0 && n[1] === 0, `Sound off: a match plays nothing (${JSON.stringify({ check: s.check, audio: n })})`);
+      await choose(page, ik, 'sound');
+      s = await match(); n = await sound();
+      ok(s.check && n[1] >= 2, `Sound on: a match plays a chime (${JSON.stringify({ check: s.check, audio: n })})`);
+      await ctx.close();
+    });
+
+    // ---- 4. Read the clock and Set the clock are never on together. Follow timers is greyed under Set the clock. A reload
+    // keeps Set the clock and its Level, with a new time and the hands at the clock's time.
+    await part('Read the clock, Follow timers, and a reload', async () => {
+      const { ctx, page, ik } = await start();
+      await choose(page, ik, 'mark'); await choose(page, ik, 'setClock'); await choose(page, ik, 'lv:quarter');
+      ok((await menuOf(page, ik)).includes('| ✓ Follow timers (off)'), `Follow timers, checked, is greyed under Set the clock (${await menuOf(page, ik)})`);
+      await choose(page, ik, 'quiz');
+      let c = await confOf(page, ik), s = await seen(page, ik);
+      ok(c.quiz && !c.setClock && s.q && !s.button && (await menuOf(page, ik)).endsWith('| ✓ Read the clock | Set the clock | — | [Teacher] | Choose the time | ✓ Follow timers'),
+        `Read the clock turns Set the clock off: ? shows, no New time, and Follow timers is back (${JSON.stringify(c)}; ${await menuOf(page, ik)})`);
+      await choose(page, ik, 'setClock');
+      c = await confOf(page, ik); s = await seen(page, ik);
+      ok(!c.quiz && c.setClock && !s.q && s.button === 'New time', `and Set the clock turns Read the clock off (${JSON.stringify(c)})`);
+      await page.reload(); await boardUp(page); await connected(page, ik); await page.waitForTimeout(1200);
+      c = await confOf(page, ik); s = await seen(page, ik);
+      ok(c.setClock && c.level === 'quarter' && s.button === 'New time' && mins(s.time) % 15 === 0 && s.h === 85 && s.m === 300,
+        `after a reload: Set the clock at Quarter hours, a time to match on its step, and the hands at 2:50 (${JSON.stringify({ c, s })})`);
+      await ctx.close();
+    });
+
+    // ---- 5. Nothing cut off or overlapping, with and without Choose the time's arrows: the smallest window, 520 × 360,
+    // and filling the board.
+    await part('Fits', async () => {
+      const { ctx, page, ik } = await start();
+      await choose(page, ik, 'setClock');
+      const fits = () => F(page, ik, () => {
+        const box = el => { const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+        const hit = (a, b) => a.x < b.r - 1 && b.x < a.r - 1 && a.y < b.b - 1 && b.y < a.b - 1, inWin = a => a.x >= -1 && a.y >= -1 && a.r <= innerWidth + 1 && a.b <= innerHeight + 1;
+        // (The time's box is its digits' em box: digits have no part above or below it.)
+        const t = box(document.getElementById('time')), b = box(document.getElementById('newtime')), d = box(document.getElementById('analog'));
+        const arrows = Array.from(document.querySelectorAll('#dig .arrow')).filter(a => a.offsetWidth).map(box);
+        const bad = [];
+        if (!inWin(t) || !inWin(b) || arrows.some(a => !inWin(a))) bad.push('past the window');
+        if (hit(t, b) || hit(t, d) || hit(b, d)) bad.push('the time, New time, and the dial overlap');
+        if (arrows.some(a => hit(a, t) || hit(a, b) || hit(a, d)) || arrows.some((a, i) => arrows.some((c, j) => i < j && hit(a, c)))) bad.push('an arrow overlaps');
+        if (b.h < 44 || arrows.some(a => a.w < 44)) bad.push('smaller than a finger');
+        return { size: innerWidth + ' × ' + innerHeight, bad: bad.concat(Board21.__audit().cut.map(c => 'cut off: ' + c)), time: Math.round(t.h), button: Math.round(b.h), arrows: arrows.length };
+      });
+      const out = [], all = [];
+      for (const pick of [false, true]) {
+        if (pick) await choose(page, ik, 'set');
+        for (const where of ['smallest', '520 × 360', 'filling the board']) {
+          if (where === 'filling the board') { await page.evaluate(ik => window.__board21.setMaximized(ik, true), ik); await page.waitForTimeout(800); }
+          else await size(page, ik, where === 'smallest' ? 200 : 520, where === 'smallest' ? 140 : 360);
+          const f = await fits();
+          all.push(`${where}${pick ? ' with ▲ and ▼' : ''}: ${f.size}, time ${f.time} px, New time ${f.button} px`);
+          if (f.bad.length || f.arrows !== (pick ? 4 : 0)) out.push(`${where}${pick ? ' with ▲ and ▼' : ''}: ${JSON.stringify(f)}`);
+          if (where === 'filling the board') { await page.evaluate(ik => window.__board21.setMaximized(ik, false), ik); await page.waitForTimeout(600); }
+        }
+      }
+      ok(!out.length, `the time, New time, the dial, and the arrows fit without overlapping, and stay at least 44 px (${out.length ? out.join('; ') : all.join('; ')})`);
+      await ctx.close();
+    });
+
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+
   // Release 2026.11.24-6: the Clock's Date view. Show has Analog, Digital, and Date, in any mix, and one always stays
   // on. The date goes beside the clocks, under them, or under the digital time beside the dial, as a stack (the weekday;
   // the month and day; the year) or one line, wherever the clocks stay biggest. With room to spare it grows. The time
   // always leads.
   // The suites below share dateView, at the top of this file.
   ['Clock: the Date view, the Show menu, places and sizes, looks, and saved settings', async (browser) => {
-    const { errors, part, frameL, F, connected, menuOf, showOf, choose, confOf, ratioOf, size, put, FRI, WED, newBoard, openClock, NAME, mix, look, clashes, said } = dateView(browser);
+    const { errors, part, frameL, F, connected, menuOf, showOf, choose, subOf, confOf, ratioOf, size, put, FRI, WED, newBoard, openClock, NAME, mix, look, clashes, said } = dateView(browser);
 
     // ---- 1. Show: Analog, Digital, and Date, in any mix.
     await part('Show', async () => {
       const { ctx, page } = await newBoard(FRI);
       const ik = await openClock(page);
       const m0 = await menuOf(page, ik);
-      ok(m0 === '[Style] | ✓ Analog | Digital | Date | [Analog clock face] | ✓ Simple | Old | Teaching | — | LCD look (off) | Show seconds | 24-hour time (off) | Time written out as words | — | Mark a time | Choose the time',
+      ok(m0 === '[Style] | ✓ Analog | Digital | Date | Words | Look | — | [Teacher] | Choose the time | Follow timers',
         `a new Clock’s menu: Show has Analog, Digital, and Date, and Show date is gone (${m0})`);
       const shown = async () => { const l = await look(page, ik); return [l.dial ? 'Analog' : '', l.time ? 'Digital' : '', l.text ? 'Date' : ''].filter(Boolean).join(' + '); };
       // Each tap, the Show items after it, and what shows. A tap on the last view shown changes nothing.
@@ -2459,18 +2707,18 @@ module.exports = T => {
         `Show date is gone, with Digital and Date shown (${items.map(i => i[1]).filter(Boolean).join(', ')})`);
       await choose(page, ik, 'digital');
       let m = await menuOf(page, ik);
-      ok(m === '[Style] | Analog | Digital | ✓ Date | — | LCD look (off) | Show seconds (off) | 24-hour time (off) | Time written out as words (off) | — | Choose the time (off)',
-        `the date alone: no clock face items or Mark a time, and the rest is off (${m})`);
+      ok(m === '[Style] | Analog | Digital | ✓ Date | Words (off) | Look | — | [Teacher] | Choose the time (off)',
+        `the date alone: no Follow timers, and the rest is off (${m})`);
       // Setting the time with Analog and Date, then Analog off: Set the time stays on, without 5-minute steps.
       await choose(page, ik, 'analog'); await choose(page, ik, 'set');
       m = await menuOf(page, ik);
-      ok(m.endsWith('| Mark a time | ✓ Choose the time | Snap to 5-minute steps'), `Analog and Date, setting the time: 5-minute steps shows (${m})`);
+      ok(m.endsWith('| ✓ Choose the time | Snap to 5-minute steps | Follow timers'), `Analog and Date, setting the time: 5-minute steps shows (${m})`);
       await choose(page, ik, 'analog');
       m = await menuOf(page, ik);
-      ok(m.endsWith('| — | ✓ Choose the time') && !m.includes('5-minute steps'), `then the date alone: Set the time stays on to uncheck, and 5-minute steps goes (${m})`);
+      ok(m.endsWith('| [Teacher] | ✓ Choose the time') && !m.includes('5-minute steps'), `then the date alone: Set the time stays on to uncheck, and 5-minute steps goes (${m})`);
       await choose(page, ik, 'set');
       m = await menuOf(page, ik);
-      ok(m.endsWith('| — | Choose the time (off)'), `unchecked, Choose the time is off with the date alone (${m})`);
+      ok(m.endsWith('| [Teacher] | Choose the time (off)'), `unchecked, Choose the time is off with the date alone (${m})`);
       await ctx.close();
     });
 
@@ -2571,7 +2819,7 @@ module.exports = T => {
         `Digital + Date with the LCD look: the panel covers the window, and the date and Time in words take the segments’ color (${l.clockBg}; ${l.dayColor}, ${l.wordsColor}, segments ${l.seg})`);
       await setTheme(page, 'dark'); await page.waitForTimeout(300);
       l = await look(page, ik);
-      ok(l.panel && l.clockBg === l.panelBg && l.dayColor === l.seg && (await menuOf(page, ik)).includes('✓ LED look'), `dark: the LED look, the same (${l.clockBg}; ${l.dayColor}, segments ${l.seg})`);
+      ok(l.panel && l.clockBg === l.panelBg && l.dayColor === l.seg && (await subOf(page, ik, 'look')).includes('✓ LED look'), `dark: the LED look, the same (${l.clockBg}; ${l.dayColor}, segments ${l.seg})`);
       await choose(page, ik, 'words'); await choose(page, ik, 'analog'); await size(page, ik, 1000, 480);
       l = await look(page, ik);
       ok(!l.panel && l.clockBg === 'rgba(0, 0, 0, 0)' && l.dayColor === l.ink && l.where === 'under the digital time', `with Analog the date is plain text, under the LED panel (${l.dayColor}, text ${l.ink}; ${said(l)})`);
@@ -2670,7 +2918,7 @@ module.exports = T => {
       }
       ok(!off.length, `each config shows what it says: dateView as is; dateOnly the date alone; date only with Digital; an older style; bad values their defaults; nothing shown, Analog${off.length ? ': ' + off.join('; ') : ''}`);
       // Written with every change, for an older 21Board: dateOnly for the date alone, date for Digital with the date, style.
-      const KEYS = 'analog,date,dateOnly,dateView,digital,face,hour24,hourOnly,iv,led,mark,quiz,seconds,snap5,style,upright,words';
+      const KEYS = 'analog,date,dateOnly,dateView,digital,face,hour24,hourOnly,iv,led,level,mark,quiz,seconds,setClock,snap5,sound,style,upright,words';
       const wrote = [];
       for (const [i, id, want] of [[0, 'face:old', { analog: true, digital: false, dateView: true, dateOnly: false, date: false, style: 'analog' }],
         [3, 'seconds', { analog: false, digital: true, dateView: true, dateOnly: false, date: true, style: 'digital' }],

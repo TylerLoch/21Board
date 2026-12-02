@@ -357,7 +357,7 @@ SCENES['w-clock'] = async () => {
   const ik = await addWin(p, 'clock');
   await setRect(p, ik, { x: 700, y: 365, w: 1000, h: 560 });
   await wait(p, 800);
-  await choose(p, ik, 'Teaching', { exact: true });
+  await choose(p, ik, 'Teaching', { exact: true, sub: 'look' });
   await choose(p, ik, 'Digital', { exact: true });
   await choose(p, ik, 'Choose the time', { exact: true });
   await choose(p, ik, 'Snap to 5-minute steps', { exact: true });
@@ -369,6 +369,33 @@ SCENES['w-clock'] = async () => {
   await shot(p, 'w-clock.jpg', await around(p, ik, 24));
   await ctx.close();
 };
+// Set the clock at Half hours: 4:30 to match, and the hands dragged there by a student. The time is green, with a ✓
+// on the rim, and New time is lit. (New time lands on 4:30: its pick takes this random number.)
+SCENES['w-clock-set'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'clock');
+  await setRect(p, ik, { x: 700, y: 365, w: 1000, h: 560 });
+  await wait(p, 800);
+  await choose(p, ik, 'Digital', { exact: true });
+  await choose(p, ik, 'Set the clock', { exact: true });
+  await choose(p, ik, 'Half hours', { exact: true, sub: 'level' });
+  const f = frame(p, ik);
+  await f.locator('html').evaluate(() => { Math.random = () => 9.5 / 24; });
+  await f.locator('#newtime').click(); await wait(p, 600);
+  // The minute hand, from where it stands round to 4:30, as a finger drags it.
+  const b = await f.locator('#analog').boundingBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2, r = b.width * .35;
+  const at = deg => [cx + r * Math.sin(deg * Math.PI / 180), cy - r * Math.cos(deg * Math.PI / 180)];
+  const now = await f.locator('#analog').evaluate(svg => +svg.getAttribute('aria-valuenow'));
+  const from = (now % 60) * 6, to = from + ((((270 - now) % 720) + 1080) % 720 - 360) * 6, n = Math.ceil(Math.abs(to - from) / 3);   // (the shorter way round)
+  await p.mouse.move(...at(from)); await p.mouse.down();
+  for (let i = 1; i <= n; i++) await p.mouse.move(...at(from + (to - from) * i / n));
+  await p.mouse.up(); await wait(p, 900);
+  await deselect(p);
+  await wait(p, 600);
+  log('  set', JSON.stringify(await f.locator('html').evaluate(() => ({ time: document.querySelector('#time').textContent, ok: document.getElementById('clock').classList.contains('ok') }))));
+  await shot(p, 'w-clock-set.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
 // The three faces at 8:20: Simple, Old, and Teaching.
 SCENES['w-clock-faces'] = async () => {
   const { ctx, p } = await newBoard();
@@ -377,7 +404,7 @@ SCENES['w-clock-faces'] = async () => {
     const ik = await addWin(p, 'clock');
     await setRect(p, ik, { x: 380 + i * 560, y: 365, w: 520, h: 560 });
     await wait(p, 500);
-    if (face !== 'Simple') await choose(p, ik, face, { exact: true });
+    if (face !== 'Simple') await choose(p, ik, face, { exact: true, sub: 'look' });
     iks.push(ik);
   }
   await deselect(p);
@@ -394,8 +421,8 @@ SCENES['w-clock-led'] = async () => {
   await wait(p, 800);
   await choose(p, ik, 'Digital', { exact: true });
   await choose(p, ik, 'Analog', { exact: true });
-  await choose(p, ik, 'LED look', { exact: true });
-  await choose(p, ik, 'Show seconds', { exact: true });
+  await choose(p, ik, 'LED look', { exact: true, sub: 'look' });
+  await choose(p, ik, 'Show seconds', { exact: true, sub: 'look' });
   await choose(p, ik, 'Date', { exact: true });
   await deselect(p);
   await wait(p, 800);

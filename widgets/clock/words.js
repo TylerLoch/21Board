@@ -1,7 +1,7 @@
 // Clock: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window’s language.
 // board: menu rows. English for now.
-// Time written out as words is built from the rows that start with words., hour., hour24., min., and ap.
+// The Words line under the clock is built from the rows that start with words., hour., hour24., min., and ap.
 // The weekday, the month, and the year come from the browser, in the window’s language.
 // Change any text in quotes. Keep {h}, {m}, {time}, and {ap} as they are. Rules: docs/TRANSLATING.md.
 Board21.words({
@@ -49,13 +49,34 @@ Board21.words({
       es: 'Elige la hora. Arrastra una manecilla o usa las teclas de flecha.',
       ru: 'Выберите время. Перетащите стрелку часов или нажимайте клавиши со стрелками.',
       uk: 'Виберіть час. Перетягніть стрілку годинника або натискайте клавіші зі стрілками.' },
+    'set.new': { note: 'Set the clock: the button under the time to match. Students drag the clock hands to show that time. A tap picks another one. It lights up when the hands match.',
+      en: 'New time',
+      es: 'Nueva hora',
+      ru: 'Новое время',
+      uk: 'Новий час' },
+    'set.face': { note: 'Set the clock: what a screen reader says on the analog clock. {time} is the time to match, such as 4:30, with no a.m. or p.m. A hand means a clock hand. The count is the hour, 1 to 12, for Spanish: a la 1:30, a las 4:30.',
+      en: { one: 'Set the clock to {time}. Drag a hand or use the arrow keys.', other: 'Set the clock to {time}. Drag a hand or use the arrow keys.' },
+      es: { one: 'Pon el reloj a la {time}. Arrastra una manecilla o usa las teclas de flecha.', other: 'Pon el reloj a las {time}. Arrastra una manecilla o usa las teclas de flecha.' },
+      ru: { one: 'Покажи на часах {time}. Перетащи стрелку часов или нажимай клавиши со стрелками.', few: 'Покажи на часах {time}. Перетащи стрелку часов или нажимай клавиши со стрелками.', many: 'Покажи на часах {time}. Перетащи стрелку часов или нажимай клавиши со стрелками.', other: 'Покажи на часах {time}. Перетащи стрелку часов или нажимай клавиши со стрелками.' },
+      uk: { one: 'Покажи на годиннику {time}. Перетягни стрілку годинника або натискай клавіші зі стрілками.', few: 'Покажи на годиннику {time}. Перетягни стрілку годинника або натискай клавіші зі стрілками.', many: 'Покажи на годиннику {time}. Перетягни стрілку годинника або натискай клавіші зі стрілками.', other: 'Покажи на годиннику {time}. Перетягни стрілку годинника або натискай клавіші зі стрілками.' } },
+    'set.goal': { note: 'Set the clock: what a screen reader says after New time. {time} is the new time to match, such as 7:00. The count is the hour, as in set.face.',
+      en: { one: 'Set the clock to {time}.', other: 'Set the clock to {time}.' },
+      es: { one: 'Pon el reloj a la {time}.', other: 'Pon el reloj a las {time}.' },
+      ru: { one: 'Покажи на часах {time}.', few: 'Покажи на часах {time}.', many: 'Покажи на часах {time}.', other: 'Покажи на часах {time}.' },
+      uk: { one: 'Покажи на годиннику {time}.', few: 'Покажи на годиннику {time}.', many: 'Покажи на годиннику {time}.', other: 'Покажи на годиннику {time}.' } },
+    'set.match': { note: 'Set the clock: what a screen reader says when the hands match. A short cheer, then the time. {time} is the time, such as 4:30. The count is the hour, as in set.face.',
+      en: { one: 'Yes! The clock shows {time}.', other: 'Yes! The clock shows {time}.' },
+      es: { one: '¡Sí! El reloj marca la {time}.', other: '¡Sí! El reloj marca las {time}.' },
+      ru: { one: 'Верно! Часы показывают {time}.', few: 'Верно! Часы показывают {time}.', many: 'Верно! Часы показывают {time}.', other: 'Верно! Часы показывают {time}.' },
+      uk: { one: 'Правильно! Годинник показує {time}.', few: 'Правильно! Годинник показує {time}.', many: 'Правильно! Годинник показує {time}.', other: 'Правильно! Годинник показує {time}.' } },
+
     'face.showing': { note: 'Screen reader name of the analog clock. {time} is the time with its time of day, such as 2:50 p.m. or 2:50 дня.',
       en: 'Clock showing {time}',
       es: 'Reloj: {time}',
       ru: 'Часы показывают {time}',
       uk: 'Годинник показує {time}' },
 
-    'ap.night': { note: 'The time of day after a 12-hour time, such as 2:50 p.m. It shows on the Teaching face, beside the digital time when the Teaching face shows too, at the end of Time written out as words, and in what a screen reader hears. English and Spanish say a.m. or p.m. Russian and Ukrainian say it in words. Midnight to 3:59. The face has room for 6 letters.', max: 6,
+    'ap.night': { note: 'The time of day after a 12-hour time, such as 2:50 p.m. It shows on the Teaching face, beside the digital time when the Teaching face shows too, at the end of the Words line under the clock, and in what a screen reader hears. English and Spanish say a.m. or p.m. Russian and Ukrainian say it in words. Midnight to 3:59. The face has room for 6 letters.', max: 6,
       en: 'a.m.',
       es: 'a.m.',
       ru: 'ночи',
@@ -108,7 +129,7 @@ Board21.words({
       ru: 'PM',
       uk: 'PM' },
 
-    'words.midnight': { note: 'Time written out as words, a line under the clock. It says the time as a digital clock does. This row is 12:00 at night. All lowercase, as in English. The class reads it.',
+    'words.midnight': { note: 'The Words line under the clock. It says the time as a digital clock does. This row is 12:00 at night. All lowercase, as in English. The class reads it.',
       en: 'midnight',
       es: 'medianoche',
       ru: 'полночь',
@@ -627,8 +648,10 @@ Board21.words({
     'menu.analog': { note: 'Menu row with a check. A clock with hands.', en: 'Analog' },
     'menu.digital': { note: 'Menu row with a check. The time in numbers.', en: 'Digital' },
     'menu.date': { note: 'Menu row with a check. Today’s date.', en: 'Date' },
+    'menu.words': { note: 'Menu row with a check and an Aa picture, just above Look. A line under the clock, such as five twenty-seven p.m. Was Time written out as words.', en: 'Words' },
+    'menu.look': { note: 'Menu row that opens a submenu: the analog clock faces, and how the digital clock looks. The face shows at its right.', en: 'Look' },
 
-    'menu.face': { note: 'Menu heading over the three kinds of analog clock.', en: 'Analog clock face' },
+    'menu.face': { note: 'Heading in Look, over the three kinds of analog clock.', en: 'Analog clock face' },
     'menu.face.simple': { note: 'Menu row. A plain face with numbers.', en: 'Simple' },
     'menu.face.old': { note: 'Menu row. An old-fashioned face with Roman numerals.', en: 'Old' },
     'menu.face.teaching': { note: 'Menu row. Big orange hours, small blue minutes, and a.m. or p.m. on the face.', en: 'Teaching' },
@@ -636,18 +659,29 @@ Board21.words({
     'menu.iv': { note: 'Menu row with a check, on the Old face. Four is IV, not IIII.', en: 'IV for four' },
     'menu.hourOnly': { note: 'Menu row with a check, on the Teaching face. It hides the minute hand.', en: 'Hour hand only' },
 
-    'menu.lcd': { note: 'Menu row with a check, in light theme. The digital time looks like an alarm clock’s screen.', en: 'LCD look' },
+    'menu.look.digital': { note: 'Heading in Look, over LCD look, Show seconds, and 24-hour time.', en: 'Digital clock' },
+    'menu.lcd': { note: 'Row with a check in Look, in light theme. The digital time looks like an alarm clock’s screen.', en: 'LCD look' },
     'menu.led': { note: 'The same row in dark theme. The digits glow.', en: 'LED look' },
-    'menu.seconds': { note: 'Menu row with a check.', en: 'Show seconds' },
-    'menu.hour24': { note: 'Menu row with a check. 13:00 instead of 1:00 PM.', en: '24-hour time' },
-    'menu.words': { note: 'Menu row with a check. A line under the clock, such as five twenty-seven p.m.', en: 'Time written out as words' },
+    'menu.seconds': { note: 'Row with a check in Look.', en: 'Show seconds' },
+    'menu.hour24': { note: 'Row with a check in Look. 13:00 instead of 1:00 PM.', en: '24-hour time' },
 
-    'menu.mark': { note: 'Menu row with a check. A tap on the face shades the minutes until that time.', en: 'Mark a time' },
-    'menu.quiz': { note: 'Menu row with a check. It shows when both Analog and Digital do. The digital time hides behind ? until a tap.', en: 'Quiz' },
-    'menu.set': { note: 'Menu row with a check. The teacher picks a time to show.', en: 'Choose the time' },
-    'menu.snap5': { note: 'Menu row with a check, while choosing the time. Hands and arrows move 5 minutes at a time.', en: 'Snap to 5-minute steps' }
+    'menu.practice': { note: 'Menu heading over what students do: Read the clock and Set the clock. It shows when Analog and Digital both do.', en: 'Practice' },
+    'menu.quiz': { note: 'Menu row with a check, under Practice. The digital time hides behind ? until a tap. Was Quiz.', en: 'Read the clock' },
+    'menu.setClock': { note: 'Menu row with a check, under Practice. The digital clock shows a time, and students drag the hands to match it. Never on with Read the clock.', en: 'Set the clock' },
+    'menu.level': { note: 'Menu row that opens a submenu, while Set the clock is on. How hard the new times are. The Level shows at its right.', en: 'Level' },
+    'menu.level.hours': { note: 'Choice in Level. Times on the hour, such as 4:00. The easiest.', en: 'Hours' },
+    'menu.level.half': { note: 'Choice in Level. On the hour or the half hour, such as 4:30.', en: 'Half hours' },
+    'menu.level.quarter': { note: 'Choice in Level. Every 15 minutes, such as 4:45.', en: 'Quarter hours' },
+    'menu.level.five': { note: 'Choice in Level. Every 5 minutes, such as 4:35.', en: '5 minutes' },
+    'menu.level.any': { note: 'Choice in Level. Any minute, such as 4:37.', en: 'Any minute' },
+    'menu.sound': { note: 'Menu row with a check and a speaker, while Set the clock is on. A soft chime when the hands match. On at first.', en: 'Sound' },
+
+    'menu.teacher': { note: 'Menu heading over what the teacher does: Choose the time and Follow timers.', en: 'Teacher' },
+    'menu.set': { note: 'Menu row with a check, under Teacher. The teacher picks a time to show. In Set the clock, the time to match.', en: 'Choose the time' },
+    'menu.snap5': { note: 'Menu row with a check, while choosing the time. Hands and arrows move 5 minutes at a time.', en: 'Snap to 5-minute steps' },
+    'menu.mark': { note: 'Menu row with a check, under Teacher, as the Traffic Light says it. The face shades the time left on the Timer that ends next. A tap on the face shades up to that time. Greyed while Set the clock is on. Was Mark a time.', en: 'Follow timers' }
   },
-  dynamic: ['ap.', 'apCaps.', 'hour.', 'hour24.', 'min.']
+  dynamic: ['ap.', 'apCaps.', 'hour.', 'hour24.', 'min.', 'menu.level.']
 });
 // Common words used here (edit them in sdk/board21.js):
 // b21.now  Now | Ahora | Сейчас | Зараз

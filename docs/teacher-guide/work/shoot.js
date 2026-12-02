@@ -123,10 +123,11 @@ const addWin = (p, id) => p.evaluate(async id => { const before = new Set(window
 const frame = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
 const setRect = (p, ik, r) => p.evaluate(([ik, r]) => window.__board21.setRect(ik, r), [ik, r]);
 const deselect = async p => { await p.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); }); await p.mouse.click(683, 5); await p.waitForTimeout(250); };
-// Chooses an item in a window's ⌄ menu, as a teacher does.
-async function choose(p, ik, label, { exact = false } = {}) {
+// Chooses an item in a window's ⌄ menu, as a teacher does. sub: the id of the flyout it's in, such as the Clock's 'look'.
+async function choose(p, ik, label, { exact = false, sub = null } = {}) {
   await p.click(`.win[data-ikey="${ik}"] .win-label`);
-  const items = p.locator('#menu [data-act="widget"]');
+  if (sub) { await p.click(`#menu [data-act="sub"][data-sub="${sub}"]`); await p.waitForSelector('#menu-sub.open'); }
+  const items = p.locator(`${sub ? '#menu-sub' : '#menu'} [data-act="widget"]`);
   const it = exact ? items.filter({ hasText: new RegExp('^\\s*' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$') }) : items.filter({ hasText: label });
   await it.first().click();
   await p.waitForTimeout(400);
