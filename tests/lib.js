@@ -570,9 +570,9 @@ const SLIDES_OPEN = (id, { published, slide } = {}) => published ? `https://docs
 const SLIDES_LABEL = id => `Google Slides ${id.slice(-6)}`;
 // What Google Slides' File › Share › Publish to web › Embed gives.
 const SLIDES_CODE = `<iframe src="https://docs.google.com/presentation/d/e/${SP}/embed?start=false&amp;loop=false&amp;delayms=3000" frameborder="0" width="960" height="569" allowfullscreen="true" mozallowfullscreen="true" webkitallowfullscreen="true"></iframe>`;
-// What the link box says to text that isn't a link it can show.
-const VMSG = { empty: 'Paste a link first.', none: 'Paste a YouTube, Drive, Vimeo, or Slides link.', folder: 'That’s a folder. Paste a link to one video.', list: 'That’s a list of videos. Paste a link to one.',
-  doc: 'That’s a document. Paste a link to a video.', sheet: 'That’s a spreadsheet. Paste a link to a video.', presentations: 'That’s a list. Paste a link to one presentation.',
+// What the Player says to text that isn't a link it can show (empty: Show with nothing in the link box).
+const VMSG = { empty: 'Paste a link first.', none: 'That’s not a video link. Copy a YouTube, Drive, Vimeo, or Slides link.', folder: 'That’s a folder. Copy a link to one video.', list: 'That’s a list of videos. Copy a link to one.',
+  doc: 'That’s a document. Copy a link to a video.', sheet: 'That’s a spreadsheet. Copy a link to a video.', presentations: 'That’s a list. Copy a link to one presentation.',
   cut: 'That link is cut off. Copy all of it.' };
 // The tab's live player frames from any of the four sites.
 const vidFrames = p => p.frames().filter(f => /^https:\/\/(www\.youtube(-nocookie)?\.com\/embed\/|drive\.google\.com\/file\/d\/|player\.vimeo\.com\/video\/|docs\.google\.com\/presentation\/)/.test(f.url()));
@@ -647,9 +647,24 @@ const ytLook = (p, ik = 'youtube-player:1') => ytWin(p, ik).locator('html').eval
 const ytFrames = p => p.frames().filter(f => /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\//.test(f.url()));
 const ytMenu = (p, ik = 'youtube-player:1') => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return w ? w.menuItems.map(i => i.separator ? '—' : i.label).join(' | ') : null; }, ik);
 const ytData = (p, ik = 'youtube-player:1') => p.evaluate(ik => window.__board21.state.data.get(ik) || null, ik);
-// A widget item in the window menu, chosen as a teacher does; a link typed in the link box and shown.
+// A widget item in the window menu, chosen as a teacher does; a link given to an empty Player as a teacher does: typed
+// in the link box and shown where the box shows (after the clipboard was refused), else pasted on the window (Ctrl+V).
 const ytChoose = async (p, label, ik = 'youtube-player:1') => { await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.locator('#menu [data-act="widget"]', { hasText: label }).click(); await p.waitForTimeout(400); };
-const ytShow = async (p, text, ik) => { const f = ytWin(p, ik); await f.locator('#link').fill(text); await f.locator('#go').click(); await p.waitForTimeout(500); };
+const ytShow = async (p, text, ik = 'youtube-player:1') => {
+  const f = ytWin(p, ik);
+  if (await f.locator('#link').isVisible().catch(() => false)) { await f.locator('#link').fill(text); await f.locator('#go').click(); }
+  else await sendFiles(p, ik, 'paste', [], { text });
+  await p.waitForTimeout(500);
+};
+// The link box with Show, as a teacher meets it where the browser won't let Paste link read the clipboard: Paste link,
+// refused. True once it shows.
+const ytBox = async (p, ik = 'youtube-player:1') => {
+  const f = ytWin(p, ik);
+  if (await f.locator('#link').isVisible().catch(() => false)) return true;
+  await f.locator('html').evaluate(() => { const no = () => Promise.reject(new DOMException('Read permission denied.', 'NotAllowedError')); navigator.clipboard.read = no; navigator.clipboard.readText = no; });
+  await f.locator('#paste').click();
+  return f.locator('#link').waitFor({ timeout: 3000 }).then(() => true, () => false);
+};
 // The window menu's History: its labels, newest first, the checked one marked "✓ " (null: no History in the menu).
 const ytHistory = (p, ik = 'youtube-player:1') => p.evaluate(ik => {
   const w = window.__board21.state.wins.get(ik), i = w ? w.menuItems.findIndex(x => x.heading && x.label === 'History') : -1;
@@ -662,25 +677,66 @@ const ytPick = async (p, label, ik = 'youtube-player:1') => {
   if (!await b.count()) { await p.click(`.win[data-ikey="${ik}"] .win-label`); return false; }
   await b.click(); await p.waitForTimeout(400); return true;
 };
-// The Picture widget (widgets/image, id 'image'): its window's frame, what it shows (the empty window with its title,
-// Open… and Paste and a message; or the picture, where it is drawn in the window, and the colors behind and around it),
-// its saved content and settings, its window menu ("✓ " before a checked item), and a file opened in it as a teacher
-// does (Open…'s file input), waiting until the window has taken it or said why not.
-const picWin = (p, ik = 'image:1') => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
-const picLook = (p, ik = 'image:1') => picWin(p, ik).locator('html').evaluate(() => {
+// Pictures in the Player (widgets/youtube-player): its window's frame, what it shows (the empty window with Paste link
+// and Select file…, and a message; or the picture, where it is drawn in the window, and the colors behind and around
+// it), its picture and settings as saved, its window menu ("✓ " before a checked item), and a file opened in it as a
+// teacher does (Select file…'s file input), waiting until the window has taken it or said why not.
+const picWin = (p, ik = 'youtube-player:1') => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
+const picLook = (p, ik = 'youtube-player:1') => picWin(p, ik).locator('html').evaluate(() => {
   const $ = id => document.getElementById(id), shown = id => !!$(id) && !$(id).hidden && getComputedStyle($(id)).display !== 'none';
-  const img = $('img'), r = img ? img.getBoundingClientRect() : { x: 0, y: 0, width: 0, height: 0 }, h1 = document.querySelector('#ask h1');
-  return { ask: shown('ask'), pic: shown('pic'), err: shown('err') ? $('err').textContent : '', paste: shown('paste'),
-    title: h1 ? h1.textContent : '', open: $('open') ? $('open').textContent : '', pasteLabel: $('paste') ? $('paste').textContent : '',
+  const img = $('img'), r = img ? img.getBoundingClientRect() : { x: 0, y: 0, width: 0, height: 0 }, text = id => (shown(id) ? $(id).textContent.trim() : '');
+  return { ask: shown('ask'), pic: shown('pic'), err: shown('err') ? $('err').textContent : '', paste: text('paste'), select: text('select'),
     src: img ? img.getAttribute('src') || '' : '', alt: img ? img.alt : '', nw: img ? img.naturalWidth : 0, nh: img ? img.naturalHeight : 0,
     box: { x: r.x, y: r.y, w: r.width, h: r.height }, vw: innerWidth, vh: innerHeight,
     behind: img ? getComputedStyle(img).backgroundColor : '', around: getComputedStyle(document.body).backgroundColor,
-    font: getComputedStyle(document.body).fontFamily, buttonFont: $('open') ? getComputedStyle($('open')).fontFamily : '' };
+    font: getComputedStyle(document.body).fontFamily, buttonFont: $('select') ? getComputedStyle($('select')).fontFamily : '' };
 }).catch(() => ({}));
-const picData = (p, ik = 'image:1') => p.evaluate(ik => window.__board21.state.data.get(ik) || null, ik);
-const picConf = (p, ik = 'image:1') => p.evaluate(ik => window.__board21.state.conf.get(ik) || null, ik);
-const picMenu = (p, ik = 'image:1') => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return w ? w.menuItems.map(i => i.separator ? '—' : (i.checked ? '✓ ' : '') + i.label).join(' | ') : null; }, ik);
-const picOpen = async (p, file, ik = 'image:1', want) => {
+// Video files in the Player: what its window shows for one (the video, with its big Play while it waits; or, when it
+// can't play it yet, its name and Play, or a message and Select file…), and the file it saved ({ name, size, w, h }, or
+// null).
+const vfLook = (p, ik = 'youtube-player:1') => picWin(p, ik).locator('html').evaluate(() => {
+  const $ = id => document.getElementById(id), shown = id => !!$(id) && !$(id).hidden && getComputedStyle($(id)).display !== 'none', v = $('video');
+  return { vid: shown('vid'), state: shown('fstate'), ask: shown('ask'), name: shown('fname') ? $('fname').textContent : '', msg: shown('fmsg') ? $('fmsg').textContent : '',
+    play: shown('fplay'), select: shown('fselect'), big: shown('bigplay'), src: v ? v.currentSrc || v.getAttribute('src') || '' : '', paused: v ? v.paused : true,
+    t: v ? v.currentTime : 0, vw: v ? v.videoWidth : 0, vh: v ? v.videoHeight : 0, loop: v ? v.loop : false, err: shown('err') ? $('err').textContent : '' };
+}).catch(() => ({}));
+const vfData = (p, ik = 'youtube-player:1') => p.evaluate(ik => { const d = window.__board21.state.data.get(ik); return d && d.file ? d.file : null; }, ik);
+// Select file… where the browser has file handles (Chromebooks, Chrome, Edge), answered as the device's chooser would
+// (an init script): the file named by localStorage test-pick, from the origin's private files (putFile, dropFile). Each
+// call's options go to top.__picks. Chrome asks again to view a file after a reload: test-perm 'prompt' makes
+// queryPermission say so, and requestPermission answers test-grant ('granted' at first).
+const PICKER = () => {
+  if (typeof FileSystemHandle !== 'function') return;
+  window.showOpenFilePicker = async opts => {
+    (top.__picks = top.__picks || []).push(JSON.stringify(opts || {}));
+    const name = localStorage.getItem('test-pick');
+    if (!name) throw new DOMException('The user aborted a request.', 'AbortError');
+    localStorage.removeItem('test-pick');
+    return [await (await navigator.storage.getDirectory()).getFileHandle(name)];
+  };
+  const q = FileSystemHandle.prototype.queryPermission;
+  FileSystemHandle.prototype.queryPermission = function (o) { return localStorage.getItem('test-perm') ? Promise.resolve(localStorage.getItem('test-perm')) : q.call(this, o); };
+  FileSystemHandle.prototype.requestPermission = function () { const g = localStorage.getItem('test-grant') || 'granted'; if (g === 'granted') localStorage.removeItem('test-perm'); return Promise.resolve(g); };
+};
+const putFile = (p, name, buf) => p.evaluate(async ([name, b64]) => { const h = await (await navigator.storage.getDirectory()).getFileHandle(name, { create: true }), w = await h.createWritable(); await w.write(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); await w.close(); }, [name, buf.toString('base64')]);
+const dropFile = (p, name) => p.evaluate(name => navigator.storage.getDirectory().then(d => d.removeEntry(name)), name);
+// A device with a profile of its own, for what an off-the-record context can't do: Chromium there can't read a file
+// handle back from IndexedDB. Its storage is kept, as Chrome keeps an installed 21Board's (navigator.storage.persist).
+// Set up as the run's contexts are (no save dialog, no weather sites). { ctx, page, close }.
+const ownProfile = async (o = {}) => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'b21-profile-'));
+  const ctx = await chromium.launchPersistentContext(dir, Object.assign({ viewport: { width: 1366, height: 768 }, args: ['--font-render-hinting=full'] }, o));
+  await ctx.addInitScript(() => { window.showSaveFilePicker = undefined; });
+  await ctx.route(WX_HOSTS, r => r.abort('internetdisconnected').catch(() => {}));
+  const page = ctx.pages()[0] || await ctx.newPage();
+  await (await ctx.newCDPSession(page)).send('Browser.grantPermissions', { origin: new URL(BASE).origin, permissions: ['durableStorage'] });   // (while its session lasts)
+  return { ctx, page, close: async () => { await ctx.close().catch(() => {}); fs.rmSync(dir, { recursive: true, force: true }); } };
+};
+// (the picture the window saved, { src, w, h, name, bytes }, or null: no picture)
+const picData = (p, ik = 'youtube-player:1') => p.evaluate(ik => { const d = window.__board21.state.data.get(ik); return d && d.picture ? d.picture : null; }, ik);
+const picConf = (p, ik = 'youtube-player:1') => p.evaluate(ik => window.__board21.state.conf.get(ik) || null, ik);
+const picMenu = (p, ik = 'youtube-player:1') => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return w ? w.menuItems.map(i => i.separator ? '—' : (i.checked ? '✓ ' : '') + i.label).join(' | ') : null; }, ik);
+const picOpen = async (p, file, ik = 'youtube-player:1', want) => {
   const before = JSON.stringify(await picData(p, ik));
   await picWin(p, ik).locator('#file').setInputFiles(file);
   await eventually(async () => { const l = await picLook(p, ik); return want ? l.err === want : l.err || (JSON.stringify(await picData(p, ik)) !== before && l.pic && l.nw > 0); }, 10000);
@@ -689,8 +745,8 @@ const picOpen = async (p, file, ik = 'image:1', want) => {
 // A file for setInputFiles (or, with dropFiles and pasteFiles, for a drop or a paste made in the page).
 const picFile = (name, buffer, mimeType = '') => ({ name, mimeType, buffer });
 const FIXTURE = n => fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', n));
-// The Picture windows on the page shown: { ik, open } in order.
-const picWins = p => p.evaluate(() => Array.from(window.__board21.state.insts.entries()).filter(([k]) => k.startsWith('image:')).map(([k, i]) => ({ ik: k, open: !!i.open })).sort((a, b) => +a.ik.split(':')[1] - +b.ik.split(':')[1]));
+// The Players on the page shown: { ik, open } in order.
+const picWins = p => p.evaluate(() => Array.from(window.__board21.state.insts.entries()).filter(([k]) => k.startsWith('youtube-player:')).map(([k, i]) => ({ ik: k, open: !!i.open })).sort((a, b) => +a.ik.split(':')[1] - +b.ik.split(':')[1]));
 // A picture drawn in the page with a canvas: w × h, as type, returned as a Buffer. noise: random bits in each color (so
 // it doesn't compress); alpha: its top-left quarter transparent; round: its corners rounded, clear outside, by this
 // radius; margin: a clear border this wide; q: the encoder's quality.
@@ -718,9 +774,9 @@ const drawPic = async (p, w, h, type = 'image/png', o = {}) => Buffer.from(await
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
   return btoa(s);
 }, [w, h, type, o]), 'base64');
-// The Picture widget's messages, word for word.
+// The Player's messages about a picture, word for word (Picture's, as they were).
 const PMSG = {
-  type: 'Can’t show that file. Choose a PNG, JPEG, GIF, WebP, AVIF, or SVG.',
+  type: 'Can’t show that file. Choose a picture or a video.',
   svgBroken: 'That SVG couldn’t be drawn. Save it as a PNG first.',
   svgBig: 'That SVG is over 5 MB. Save it as a PNG first.',
   heic: 'Can’t show a HEIC photo. Save it as a JPEG first.',
@@ -728,7 +784,7 @@ const PMSG = {
   pixels: 'That picture is too large. Choose a smaller one.',
   anim: 'That animation is over 5 MB. Choose a smaller one.',
   broken: 'Couldn’t open that picture. Try another one.',
-  empty: 'No picture to paste. Copy one first.',
+  empty: 'Nothing to paste. Copy a link or a picture first.',
   blocked: 'Pasting is blocked. Allow the clipboard for 21Board.'
 };
 // A GIF or WebP made bigger with filler that browsers skip (a GIF comment; a WebP chunk of its own): the same pictures,
@@ -1246,7 +1302,7 @@ module.exports = {
   EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES, DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED,
   DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, VMSG, vidFrames,
   DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
-  ytMenu, ytData, ytChoose, ytShow, ytHistory, ytPick, picWin, picLook, picData, picConf, picMenu, picOpen, picFile,
+  ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
   stubWeather, WXT, TESTS_DIR, OLD_WIDGETS, setBase, setSuite, counts

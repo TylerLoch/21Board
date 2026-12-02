@@ -896,7 +896,7 @@ module.exports = T => {
       ok(txt && /2 dates/.test(txtPv) && !(await frame(page, ik).locator('.sheet').count()), `a dropped text file that starts with BEGIN:VCALENDAR opens the sheet too, and other text files don’t (${txtPv})`);
       const png = await K.drawPic(page, 40, 30);
       await K.sendFiles(page, ik, 'drop', [K.picFile('a.png', png, 'image/png')]);
-      ok(await eventually(() => page.evaluate(() => Array.from(window.__board21.state.insts.keys()).some(k => k.startsWith('image:')))), 'dropping a picture still opens a Picture window');
+      ok(await eventually(() => page.evaluate(() => Array.from(window.__board21.state.insts.keys()).some(k => k.startsWith('youtube-player:')))), 'dropping a picture still opens a Player');
       await page.click(`.win[data-ikey="${ik}"] .win-label`); await page.keyboard.press('Escape');
       await frame(page, ik).locator('#title').click();
       await paste(page, ik, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');

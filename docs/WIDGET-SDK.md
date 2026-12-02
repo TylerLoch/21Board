@@ -272,7 +272,7 @@ and links are stripped. Up to 24 items. A row of swatches or choices counts as o
 | `menu` | `(id, item)` | One of your menu items was tapped. |
 | `beforeclose` | — | The window is about to close. Save anything pending *synchronously* (call `save()`). |
 | `lock` | `(locked)` | The board was locked or unlocked. `context.locked` has it from the start. An older 21Board doesn't send it. |
-| `file` | `(file, { reason })` | A picture or a link to a video or slides pasted or dropped on the board, for the window the board opened for it. A link comes as a `text/uri-list` file. `reason` is `'paste'` or `'drop'`. Only the built-in Picture and Player widgets get it. |
+| `file` | `(file, { reason })` | A picture or a link to a video or slides pasted or dropped on the board, for the window the board opened for it. An empty Player that's selected, or whose title bar a picture is dropped on, gets the picture too. A link comes as a `text/uri-list` file. `reason` is `'paste'` or `'drop'`. Only the built-in Player gets it. |
 | `timers` | `(timers)` | The Timers on the page shown that are running, paused, or done, each `{ id, endsAt, remaining, warnMs }`. `endsAt` is the end while running, else `null`. `remaining` is the time left while paused, `0` when done, else `null`. `warnMs` is the warning, or `0`. Times are in ms. Fires when the list changes. `context.timers` has it from the start. Only the built-in Traffic Light and Clock get it. |
 
 ### Other
@@ -284,8 +284,8 @@ and links are stripped. Up to 24 items. A row of swatches or choices counts as o
 Tapping anywhere in your widget brings its window to the front.
 
 **Pasting and dropping files.** In a built-in widget, a paste your widget doesn't take, outside a text field, goes to
-the board. So does a dropped file. A picture opens in a new Picture window, and a `.21board` file imports. A video or
-Google Slides link opens a new Player. In a widget uploaded in Developer mode, they do nothing. A dropped file never
+the board. So does a dropped file. A picture, video link, or Google Slides link opens in a new Player, and a `.21board`
+file imports. In a widget uploaded in Developer mode, they do nothing. A dropped file never
 opens in place of your widget. To take them yourself, call `preventDefault()` in a `paste` or `drop` listener on the
 document or an element.
 
@@ -579,8 +579,8 @@ Add an entry to `widgets/registry.js`:
 ```
 
 `clash: 'later'` is for a widget whose content is only a setting or scratch work: the Timer's time, the Stopwatch's
-run and records, the Clock's set time and mark, the Dice faces, the Traffic Light's light, the Player's video or slides
-and History, which picture a Picture window shows, the Calculator's problem and History, and the forecast a Weather
+run and records, the Clock's set time and mark, the Dice faces, the Traffic Light's light, the Player's video, slides, or
+picture and its History, the Calculator's problem and History, and the forecast a Weather
 window saved. When Board Sync finds a window's content changed on two devices at once, it keeps the later change, and
 Board history keeps the other. Without `clash`, it keeps both, the other as a labeled copy beside the window. Leave it
 out when the content holds anything typed, such as notes, names, or a task list, so nothing anyone typed is lost.
