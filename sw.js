@@ -14,14 +14,14 @@
 const VERSION = '2026.12.01-26';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'b01f55ad';
+const BUILD = '25338f46';
 const FILES = {
-  './': 'b38012fb8b91071d',
-  'index.html': 'b38012fb8b91071d',
-  'board.js': '90811bb0200d3947',
+  './': 'a711f338c968f549',
+  'index.html': 'a711f338c968f549',
+  'board.js': 'f132e8de8d765673',
   'sdk/board21.js': '0063154ffc30d36c',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
-  'sdk/dev/board-shell.js': '9b8741775de10290',
+  'sdk/dev/board-shell.js': '66f08fd9190f8a95',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': '0576b2aae834a785',
   'manifest.webmanifest': '31bc5d66238072ca',
@@ -33,7 +33,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '5c984567f94c845a',
+  'sdk/app.js': '4e8b1c07f061d53f',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': 'cddeea3f7f8d1db5',
   'widgets/timer/words.js': '28fd81de022e34eb',
@@ -41,7 +41,7 @@ const FILES = {
   'widgets/timer-old/words.js': 'fc1f860589e446b1',
   'widgets/stopwatch/index.html': '45c894eb21c5b981',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': '7963c5fd54a9c74c',
+  'widgets/task-timer/index.html': 'ed0d47d99b9d1cad',
   'widgets/task-timer/words.js': 'a9ac5322753202ec',
   'widgets/task-timer-old/index.html': '942a84d270fd33b1',
   'widgets/task-timer-old/words.js': '316edf69ebd23962',
@@ -51,8 +51,8 @@ const FILES = {
   'widgets/calendar/ccsd21.js': '5c56b2d6a1c6cd87',
   'widgets/calendar/ics.js': '975865f63b69a2da',
   'widgets/calendar/links.js': '57fecf07cc94471c',
-  'widgets/clock/index.html': '92e7fff9fce48ace',
-  'widgets/clock/words.js': 'd218908ce7cf3043',
+  'widgets/clock/index.html': 'eb390f392ccbe6de',
+  'widgets/clock/words.js': '7e344e98c1a7b53a',
   'widgets/notes/index.html': 'c41de1e44b4f1214',
   'widgets/notes/words.js': '9c9ba72be2083e8f',
   'widgets/notes/fonts/CrayonLibre-21Board.woff2': '7456bd198b414e6c',

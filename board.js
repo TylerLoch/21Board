@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-26';
-  const BOARD_BUILD = 'b01f55ad';
+  const BOARD_BUILD = '25338f46';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -286,7 +286,8 @@
     send: '<path d="M7 18.5H6.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.6 8.1 4.5 4.5 0 0 1 17.5 18.5H17"/><path d="M12 20.5v-8"/><path d="M8.8 15.2L12 12l3.2 3.2"/>', // cloud with an arrow going up
     external: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>', // a box with an arrow out: open in its own tab
     reload: '<path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M21 4.5v4h-4"/>', // a clockwise arrow (history's, mirrored)
-    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13 13 0 0 1 0 18a13 13 0 0 1 0-18z"/>'   // a globe: Language
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13 13 0 0 1 0 18a13 13 0 0 1 0-18z"/>',   // a globe: Language
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.4a2.7 2.7 0 1 1 3.8 2.5c-.7.3-1.2 1-1.2 1.8v.5"/><path d="M12 17.2h.01"/>'   // a circled question mark: Help, the Teacher Guide
   };
   const svg = (name, cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${cls ? ` class="${cls}"` : ''}>${ICONS[name] || ''}</svg>`;
 
@@ -3914,6 +3915,9 @@
   // =====================================================================
   // 10. Widget Picker panel
   // =====================================================================
+  // Help, first in the row of buttons, opens the Teacher Guide in a new tab. Not in kiosk mode (a kiosk can't open a tab),
+  // and never while the board is locked: ▦ doesn't open, and no control works (control).
+  const GUIDE_URL = 'https://static.ccsd21.org/21boardguide';
   const Picker = {
     side: null,
     btns: {},
@@ -4130,6 +4134,7 @@
       // (A control the page doesn't have, from another build: nothing to draw.)
       const set = (ctl, icon, label) => { const b = $(`[data-ctl="${ctl}"]`, this.el); if (!b) return {}; b.innerHTML = svg(icon); b.title = label; b.setAttribute('aria-label', label); return b; };
       Pages.renderControls(this.el);
+      set('help', 'help', 'Help').hidden = KIOSK;
       set('export', 'export', 'Export board');
       set('import', 'import', 'Import board');
       set('quit', 'quit', 'Quit 21Board').hidden = !KIOSK;
@@ -4151,8 +4156,10 @@
     },
 
     control(ctl) {
+      if (Lock.refuse()) { this.close(); return; }   // (locked, the picker can't be open: nothing here works, Help included)
       const side = this.side || 'left';
       switch (ctl) {
+        case 'help': this.close(); window.open(GUIDE_URL, '_blank', 'noopener'); break;
         case 'export': this.close(); exportFlow(); break;
         case 'quit': this.close(); quitApp(); break;
         case 'import': this.close(); $('#import-input').click(); break;

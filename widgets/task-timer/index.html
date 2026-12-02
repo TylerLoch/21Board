@@ -1851,14 +1851,16 @@
       G.slices.forEach(s => { s.drawn = s.pic.b / INK >= 12; });
       for (const s of G.slices) if (s.done && s.short) s.tick = placeTick(s, G, s.hold);
     }
-    // A short slice's picture, under 0.2 R by the rule above, may grow to 0.2 R: past the slice's straight edges by up to a
-    // third of its width on each side, still on its middle line, as near its old spot as it fits. It stays m inside the pie's
-    // edge and the middle circle, and 2m from every other picture and ✓, as drawn and as either slice pops out. Same minutes,
-    // same size. The thinnest grow first, clear of the others' old spots. A done one's ✓ is held first, so it's never smaller
-    // than before: where it goes with the pictures grown as if none were done, when it's as big there and clear of the
-    // pictures as they were, or else where it goes with them as they were. Then the pictures grow clear of it, those not done
-    // before the done ones, and a done one may move its ✓ along its middle line to make room.
-    const SHORT = 0.2;
+    // A short slice's picture, under 0.2 R by the rule above, may grow to 0.2 R: past the slice's straight edges by up
+    // to a third of its width on each side, still on its middle line, as near its old spot as it fits. Then it may grow
+    // past 0.2 R by moving up to 5 px either way along that line, up to 0.6 R and the smallest picture of a slice with
+    // more minutes. It stays m inside the pie's edge and the middle circle, and 2m from every other picture and ✓, as
+    // drawn and as either slice pops out. Same minutes, same size. The thinnest grow first, clear of the others' old
+    // spots. A done one's ✓ is held first, so it's never smaller than before: where it goes with the pictures grown as
+    // if none were done, when it's as big there and clear of the pictures as they were, or else where it goes with them
+    // as they were. Then the pictures grow clear of it, those not done before the done ones, and a done one may move
+    // its ✓ along its middle line to make room.
+    const SHORT = 0.2, MOVE = 5;
     function growShort(G) {
       const { R, H, m, pop } = G.pie, most = SHORT * R, step = (R - H) / 120, still = [0, 0];
       const short = G.slices.filter(s => s.short), done = short.filter(s => s.done), base = new Map(short.map(s => [s, s.pic]));
@@ -1869,14 +1871,14 @@
           if (g) g.push(s); else groups.push([s]);
         }
         for (const mine of groups) {
-          // Each of them b wide on its middle line, as near its old spot as it fits, with room for its held ✓; null when one
-          // doesn't fit.
-          const place = b => {
+          // Each of them b wide on its middle line, as near its old spot as it fits and within reach of it when given, with
+          // room for its held ✓; null when one doesn't fit.
+          const place = (b, reach) => {
             const at = new Map(), held = new Map(), hold = o => held.get(o) || o.tick || o.hold;
             for (const s of mine) {
               const mid = (s.a0 + s.a1) / 2, sx = Math.sin(mid), sy = -Math.cos(mid), t0 = s.pic.t, k = s.hold && s.hold.b;
               const others = [...G.slices.filter(o => o !== s && (at.has(o) || !mine.includes(o))).map(o => [at.get(o) || o.pic, o.out]),
-                ...G.slices.filter(o => o !== s && hold(o)).map(o => [hold(o), still])].filter(([q]) => near(s, R, q, most + 2 * m + 2 * pop));
+                ...G.slices.filter(o => o !== s && hold(o)).map(o => [hold(o), still])].filter(([q]) => near(s, R, q, Math.max(b, most) + 2 * m + 2 * pop));
               const clear = (x, y, w, out) => others.every(([q, oo]) => popGap(x, y, w, out, q, oo) >= 2 * m);
               // its ✓, k wide, clear of its picture at t: where it's held, or the first spot along its middle line
               const tick = t => {
@@ -1890,7 +1892,8 @@
               };
               const fits = t => edgeRoom(t * sx, t * sy, b, R, H) >= m && sideRoom(t * sx, t * sy, b, s) >= -b / 3 && clear(t * sx, t * sy, b, s.out) && (!s.hold || !!tick(t));
               let t = null;
-              for (let j = 0; j <= 120 && t === null; j++) for (const u of [t0 - j * step, t0 + j * step]) if (u > H && u < R && fits(u)) { t = u; break; }
+              const n = reach ? 20 : 120, st = reach ? reach / n : step;
+              for (let j = 0; j <= n && t === null; j++) for (const u of [t0 - j * st, t0 + j * st]) if (u > H && u < R && fits(u)) { t = u; break; }
               if (t === null) return null;
               for (let no = t0, i = 0; i < 10; i++) { const md = (t + no) / 2; if (fits(md)) t = md; else no = md; }   // then nearer t0
               at.set(s, { x: t * sx, y: t * sy, t, b });
@@ -1898,9 +1901,18 @@
             }
             return { at, held };
           };
+          const use = got => { for (const s of mine) { s.pic = got.at.get(s); if (s.hold) s.hold = got.held.get(s); } };
           let lo = Math.max(...mine.map(s => s.pic.b)), hi = most, best = place(most);
+          const full = !!best;
           if (!best && (best = place(lo))) for (let i = 0; i < 14; i++) { const md = (lo + hi) / 2, got = place(md); if (got) { lo = md; best = got; } else hi = md; }
-          if (best) for (const s of mine) { s.pic = best.at.get(s); if (s.hold) s.hold = best.held.get(s); }
+          if (best) use(best);
+          // At 0.2 R, then bigger within MOVE of that spot.
+          const top = Math.min(0.6 * R, ...G.slices.filter(o => o.t.minutes > mine[0].t.minutes).map(o => o.pic.b));
+          if (full && top > most) {
+            lo = most; hi = top; best = place(top, MOVE);
+            if (!best) for (let i = 0; i < 14; i++) { const md = (lo + hi) / 2, got = place(md, MOVE); if (got) { lo = md; best = got; } else hi = md; }
+            if (best) use(best);
+          }
         }
       };
       const put = pics => { for (const s of short) { s.pic = pics.get(s); s.drawn = s.pic.b / INK >= 12; } };

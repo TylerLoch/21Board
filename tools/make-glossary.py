@@ -125,15 +125,17 @@ add(C, 'clock', 'reloj', 'часы', 'годинник', [], 'ru "часы" is p
 add(C, 'time on a clock; how long', 'la hora; el tiempo', 'время', 'час', [],
     '"Show the time": "Mostrar la hora", "Показать время", "Показати час". "Choose the time": "Elige la hora". How long is el tiempo: Stopwatch "Tiempo oculto". Russian and Ukrainian use one word for both.')
 add(C, 'hide (the time)', 'ocultar', 'скрыть', 'сховати', [],
-    'Clock Quiz "Hide the time": "Ocultar la hora", "Скрыть время", "Сховати час". Stopwatch "Time hidden": "Tiempo oculto", "Время скрыто", "Час сховано". One verb for hide in every widget.')
+    'Clock\'s Read the clock "Hide the time": "Ocultar la hora", "Скрыть время", "Сховати час". Stopwatch "Time hidden": "Tiempo oculto", "Время скрыто", "Час сховано". One verb for hide in every widget.')
 add(C, 'noon; midnight', 'mediodía; medianoche', 'полдень; полночь', 'полудень; північ', [],
-    'Clock\'s Time in words, lowercase. uk північ also means north.')
+    'The Clock\'s Words line, lowercase. uk північ also means north.')
 add(C, 'o\'clock', 'en punto', 'час; часа; часов', 'година', [],
     '"las diez en punto", "la una en punto". Hours take the article: la una, las dos. ru 1:00 is "час", as in "час ночи"; два, три, четыре часа; пять to одиннадцать часов. uk uses the feminine order word: "перша година", "десята година".')
 add(C, 'quarter past; half past; quarter to', 'y cuarto; y media; cuarto para', 'четверть; половина; без четверти', 'чверть на; пів на; за чверть', [],
     'Mexico says "cuarto para las once", not Spain\'s "las once menos cuarto". After the hour, ru and uk name the hour under way: 10:15 "четверть одиннадцатого", "чверть на одинадцяту"; 10:30 "половина одиннадцатого", "пів на одинадцяту"; 12:30 "половина первого". Before it: 9:45 "без четверти десять"; 10:45 "за чверть одинадцята".')
 add(C, 'five twenty-seven', 'las cinco veintisiete', 'пять двадцать семь', 'п’ята двадцять сім', [],
-    'The time as a digital clock says it, in the Clock\'s Time in words. The hour, the minutes, and the part of the day: "five twenty-seven p.m.", "las cinco veintisiete p.m.", "пять двадцать семь дня", "п’ята двадцять сім дня". Minutes 1 to 9: "five oh five", "las cinco y cinco", "пять ноль пять", "п’ята нуль п’ять". ru and uk minutes take the feminine, for минута and хвилина: "час двадцать одна", "перша двадцять одна". With 24-hour time: "seventeen hundred", "las diecisiete en punto", "семнадцать часов", "сімнадцята година".')
+    'The time as a digital clock says it, in the Clock\'s Words line. The hour, the minutes, and the part of the day: "five twenty-seven p.m.", "las cinco veintisiete p.m.", "пять двадцать семь дня", "п’ята двадцять сім дня". Minutes 1 to 9: "five oh five", "las cinco y cinco", "пять ноль пять", "п’ята нуль п’ять". ru and uk minutes take the feminine, for минута and хвилина: "час двадцать одна", "перша двадцять одна". With 24-hour time: "seventeen hundred", "las diecisiete en punto", "семнадцать часов", "сімнадцята година".')
+add(C, 'set the clock to (a time); yes!', 'pon el reloj a las; ¡Sí!', 'покажи на часах; Верно!', 'покажи на годиннику; Правильно!', [],
+    'The Clock\'s Set the clock, to students: tú, ты, and ти. es takes la for 1 o\'clock: "Pon el reloj a la 1:30", "a las 4:30". The cheer, then the time: "¡Sí! El reloj marca las 4:30", "Верно! Часы показывают 4:30", "Правильно! Годинник показує 4:30".')
 add(C, 'clock hand', 'manecilla', 'стрелка', 'стрілка', [],
     '"Arrastra una manecilla". ru and uk also mean an arrow, so next to arrow keys say "стрелку часов", "стрілку годинника".')
 add(C, 'arrow keys', 'teclas de flecha', 'клавиши со стрелками', 'клавіші зі стрілками', [],
@@ -496,7 +498,7 @@ add(C, 'stop / slow / go', 'Alto / Despacio / Siga', 'Стоп / Медленн�
 
 C = 'Pictures and files'
 add(C, 'show (button or heading)', 'Mostrar', 'Показать', 'Показати', [],
-    'The heading of an empty Picture window names what to do, like a button: "Mostrar una imagen", "Показать картинку", "Показати картинку". The Player\'s link box has the button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock Quiz: "Mostrar la hora", "Показать время", "Показати час".')
+    'The heading of an empty Picture window names what to do, like a button: "Mostrar una imagen", "Показать картинку", "Показати картинку". The Player\'s link box has the button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock\'s Read the clock: "Mostrar la hora", "Показать время", "Показати час".')
 add(C, 'picture', 'imagen', 'картинка', 'картинка', [],
     'The everyday word a child reads aloud, as in picture-in-picture: "Imagen dentro de imagen", "Картинка в картинке", "Картинка в картинці". ru "изображение" and uk "зображення" are correct but formal. A pasted picture\'s screen reader name: "Imagen", "Картинка", "Картинка". "That picture is too large": "Esa imagen es demasiado grande", "Эта картинка слишком большая", "Ця картинка завелика".')
 add(C, 'photo', 'foto', 'фото', 'фото', [],

@@ -617,9 +617,14 @@ const TIME_IN_WORDS = {
     '12:00': ['noon', null, null, null],
     '0:00': ['midnight', null, null, null],
     '21:00': [null, null, 'двадцать один час', 'двадцять перша година']
+  },
+  // Set the clock's time to match: 12-hour, with no part of the day, and 12:00 is twelve o'clock.
+  'Set the clock': {
+    '0:00': ['twelve o’clock', 'las doce en punto', 'двенадцать часов', 'дванадцята година'],
+    '16:30': ['four thirty', 'las cuatro treinta', 'четыре тридцать', 'четверта тридцять']
   }
 };
-test('Time in words: the Clock’s builder in four languages, with 12-hour and 24-hour time, case by case, and every minute of the day', () => {
+test('Time in words: the Clock’s builder in four languages, with 12-hour time, 24-hour time, and Set the clock’s, case by case, and every minute of the day', () => {
   need();
   const page = read('widgets/clock/index.html'), a = page.indexOf('// #region Time in words'), b = page.indexOf('// #endregion Time in words', a);
   yes(a >= 0 && b > a, 'widgets/clock/index.html: the "Time in words" region is missing');
@@ -629,7 +634,7 @@ test('Time in words: the Clock’s builder in four languages, with 12-hour and 2
   LANGS.forEach((lang, i) => {
     const w = engine(lang, table);
     for (const [clock, cases] of Object.entries(TIME_IN_WORDS)) {
-      const h24 = clock === '24-hour', say = (hh, mm) => inWords(hh, mm, w.t, h24);
+      const h24 = clock === '24-hour', bare = clock === 'Set the clock', say = (hh, mm) => inWords(hh, mm, w.t, h24, bare);
       for (const [at, want] of Object.entries(cases)) {
         if (want[i] == null) continue;
         const [hh, mm] = at.split(':').map(Number), got = say(hh, mm);
