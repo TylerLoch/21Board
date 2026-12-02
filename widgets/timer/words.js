@@ -52,7 +52,7 @@ Board21.words({
       ru: 'Время вышло!',
       uk: 'Час сплив!' },
 
-    type: { note: 'Screen reader name of the ⌨ button after the presets. It opens a keypad to type any time, such as 7 3 0 for 7:30. Glossary: type.',
+    type: { note: 'Screen reader name of the dial pad button after the presets. It opens a keypad to type any time, such as 7 3 0 for 7:30. Glossary: type.',
       en: 'Type a time',
       es: 'Escribir el tiempo',
       ru: 'Написать время',

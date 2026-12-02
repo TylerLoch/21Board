@@ -96,7 +96,7 @@ module.exports = T => {
     // ---- The Timer's words: its chips, their names, and its buttons' names, in English and in Russian, each as its
     // words.js has them (wordsOf).
     const timerWords = p => p.evaluate(() => {
-      const chips = [...document.querySelectorAll('#chips button[data-min]')];   // (the presets, before ⌨)
+      const chips = [...document.querySelectorAll('#chips button[data-min]')];   // (the presets, before the dial pad)
       return { html: document.documentElement.lang, chips: chips.map(b => b.textContent).join(), names: chips.map(b => b.getAttribute('aria-label')).join(), spill: chips.filter(b => b.scrollWidth > b.clientWidth).map(b => b.textContent),
         shown: chips.filter(b => b.offsetParent).map(b => [+b.dataset.min, b.textContent]),
         buttons: ['go', 'reset', 'plus'].map(id => document.getElementById(id).getAttribute('aria-label')).join(), words: Board21.__words() };

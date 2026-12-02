@@ -7,10 +7,10 @@
 <script src="../../sdk/board21.js"></script>
 <script src="words.js"></script>
 <!-- The Timer: the time as big as the window allows, three big buttons, presets while set, and a pause sign in the
-     accent behind the time while paused. At the end, Time's up! in the time's place and 30 seconds of sound. ⌨ after the
-     presets opens a keypad beside the time, and End time shows when it ends under the time while it runs. Every size
-     comes from the window's own size in layout(), so it fits at any size the board allows, clear of ▦, the corner clock,
-     and the padlocks while it fills the board. -->
+     accent behind the time while paused. At the end, Time's up! in the time's place and 30 seconds of sound. The dial
+     pad after the presets opens a keypad beside the time, and End time shows when it ends under the time while it runs.
+     Every size comes from the window's own size in layout(), so it fits at any size the board allows, clear of ▦, the
+     corner clock, and the padlocks while it fills the board. -->
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -107,7 +107,8 @@
   // (At time's up it reads Start over, with no icon.)
   const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a1.6 1.6 0 0 0-1.6 1.6v.5A6.6 6.6 0 0 0 5.4 10.5v4.3l-1.6 2.3a.9.9 0 0 0 .7 1.4h15a.9.9 0 0 0 .7-1.4l-1.6-2.3v-4.3a6.6 6.6 0 0 0-5-6.4v-.5A1.6 1.6 0 0 0 12 2zM9.3 19.6a2.7 2.7 0 0 0 5.4 0z"/></svg>';
   const MINUS = '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>';   // (the menu draws it as a line)
-  const KEYBOARD = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.2"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M6.5 13.5h.01M17.5 13.5h.01M9.5 14h5"/></svg>';
+  // A phone's dial pad, in filled dots where the other icons are lines.
+  const DIALPAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5.8" cy="2.7" r="2.2"/><circle cx="12" cy="2.7" r="2.2"/><circle cx="18.2" cy="2.7" r="2.2"/><circle cx="5.8" cy="8.9" r="2.2"/><circle cx="12" cy="8.9" r="2.2"/><circle cx="18.2" cy="8.9" r="2.2"/><circle cx="5.8" cy="15.1" r="2.2"/><circle cx="12" cy="15.1" r="2.2"/><circle cx="18.2" cy="15.1" r="2.2"/><circle cx="12" cy="21.3" r="2.2"/></g></svg>';
   const BACKSPACE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5.5H9L3 12l6 6.5h12z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg>';
   const $ = id => document.getElementById(id);
   const clamp = (lo, v, hi) => Math.max(lo, Math.min(hi, v));
@@ -272,7 +273,7 @@
   // tab, which sits over the window's top edge.
   function keypad(W, top0, y, m) {
     const top = Board21.context && Board21.context.host === 'app' ? Math.max(top0, 50) : top0;
-    const room = y - top, across = W - 2 * m.pad, least = 3 * m.chipH + 16;   // (the presets' least: 1, 5, and ⌨)
+    const room = y - top, across = W - 2 * m.pad, least = 3 * m.chipH + 16;   // (the presets' least: 1, 5, and the dial pad)
     const most = (across - m.gap - least - 2 * m.kg) / 3;
     const sideK = Math.floor(Math.min((room - 3 * m.kg) / 4, Math.max((across * 0.45 - 2 * m.kg) / 3, Math.min(48, most)), 130));
     const stackK = Math.floor(Math.min((room - 2 * m.gap - m.chipH - Math.max(56, room * 0.2) - 3 * m.kg) / 4, (across - 2 * m.kg) / 3, 130));   // (a fifth of the room stays for the time)
@@ -321,8 +322,8 @@
     const goW = Math.round(goWordOn ? Math.max(btnH * 2.1, B.wordW) : Math.max(btnH, Math.min(btnH * 2.1, B.room)));
     const btnRowW = B.resetW + goW + B.plusW + 2 * B.BG;
 
-    // The presets, then ⌨: words, then fewer of them, until they fit in avail. Where even 1 and 5 don't fit with their
-    // words, bare numbers, then fewer again. ⌨ always stays.
+    // The presets, then the dial pad: words, then fewer of them, until they fit in avail. Where even 1 and 5 don't fit
+    // with their words, bare numbers, then fewer again. The dial pad always stays.
     const cw = t => Math.max(chipH, Math.round(textW(t, chipF, 650, true) + chipF * 1.2));
     const rowW = (mode, list) => list.reduce((a, n) => a + cw(mode === 'words' ? Board21.t('chip.min', { n }) : String(n)), 0) + 8 * list.length + chipH;
     const fewer = (mode, avail) => DROP.reduce((show, d) => (rowW(mode, show) > avail ? show.filter(n => n !== d) : show), PRESETS.slice());
@@ -868,11 +869,11 @@
   const canMinus = () => left() > (running() ? 61000 : 60000);
   const minus = () => { if (canMinus()) adjust(-60000); };
 
-  // ---- Typing a time (⌨, or a number key with the window chosen, but not while it runs). The keypad's digits fill from
-  // the right: 7 3 0 is 7:30, as h:mm:ss up to 23:59:59. Each digit sets the time at once, and the whole typed time is
-  // one step on Undo. Delete takes the last digit back, and with none left the time is what it was. The keypad closes on
-  // Start, a chip, Escape, Enter, or a tap outside it, here or on the board. A window too small for it grows while it's
-  // open and gets its own size back after (keypadMin, setMinSize).
+  // ---- Typing a time (the dial pad, or a number key with the window chosen, but not while it runs). The keypad's digits
+  // fill from the right: 7 3 0 is 7:30, as h:mm:ss up to 23:59:59. Each digit sets the time at once, and the whole typed
+  // time is one step on Undo. Delete takes the last digit back, and with none left the time is what it was. The keypad
+  // closes on Start, a chip, Escape, Enter, or a tap outside it, here or on the board. A window too small for it grows
+  // while it's open and gets its own size back after (keypadMin, setMinSize).
   const MAX_TYPED = 86399000;   // (23:59:59)
   let kp = null;   // the keypad while it's open: { digits, step } (step: the state before its first digit)
   const typedMs = d => { const t = d.padStart(6, '0'); return (+t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4)) * 1000; };
@@ -925,7 +926,7 @@
   $('plus').onclick = () => adjust(60000);
 
   // The presets: each chip's words in the window's language (or its bare number, see layout), and its full name for a
-  // screen reader. Then ⌨, which opens and closes the keypad.
+  // screen reader. Then the dial pad, which opens and closes the keypad.
   const chips = PRESETS.map(m => {
     const b = document.createElement('button');
     b.dataset.min = m;
@@ -934,7 +935,7 @@
     return b;
   });
   const typeChip = document.createElement('button');
-  typeChip.id = 'typeChip'; typeChip.innerHTML = KEYBOARD;
+  typeChip.id = 'typeChip'; typeChip.innerHTML = DIALPAD;
   typeChip.setAttribute('aria-label', Board21.t('type')); typeChip.setAttribute('aria-expanded', 'false');
   $('chips').append(...chips, typeChip);
   $('chips').onclick = e => {
@@ -962,7 +963,7 @@
   // ---- Keys, in the window that has the keyboard: Space starts and pauses, R resets, ↑ adds a minute, ↓ takes one away,
   // and number keys type a time (Backspace takes a digit back, and Escape or Enter closes the keypad). Not with Ctrl, ⌘,
   // or Alt, nor a key held down, and then a focused button isn't pressed either. A focused button takes Space and Enter
-  // itself, once, but Space on ⌨ while the keypad is open starts.
+  // itself, once, but Space on the dial pad while the keypad is open starts.
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) { if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); return; }
     if (e.key === ' ' && kp && e.target === typeChip) { go(); e.preventDefault(); return; }
