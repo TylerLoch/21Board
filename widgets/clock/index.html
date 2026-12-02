@@ -202,26 +202,24 @@
   const hm = T => { const t = mod(Math.round(T), DAY); return [Math.floor(t / 60), t % 60]; };
   const nowMinutes = d => d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 + d.getMilliseconds() / 60000;
   // The time of day after a 12-hour time: a.m. or p.m. (AM or PM on a digital clock), or in Russian and Ukrainian the
-  // part of the day in words (утра, дня). dots: the Teaching face's style, and what a screen reader hears. t: the words'
-  // language (Board21.ui for English's).
-  const dayPart = hh => hh < 4 ? 'night' : hh < 12 ? 'morning' : hh < 18 ? 'afternoon' : 'evening';
+  // part of the day in words (утра, дня). dots: the Teaching face's style, what a screen reader hears, and Time in words.
+  // t: the words' language (Board21.ui for English's). (dayPart is in the Time in words region below.)
   const apOf = (hh, dots, t = Board21.t) => t((dots ? 'ap.' : 'apCaps.') + dayPart(hh));
   const dayWords = (dots, t) => [0, 4, 12, 18].map(h => apOf(h, dots, t));   // (night, morning, afternoon, evening)
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
   // #region Time in words
-  // 10:15 is "quarter past ten", 5:34 "twenty-six minutes to six", and 12:00 "noon" or "midnight". Every word is in
-  // words.js, so one builder serves all four languages: its rows hold each language’s cases (Russian and Ukrainian name
-  // the hour under way in their hourPast rows), and plurals give минута, минуты, минут. tests/words.js loads this region.
-  function inWords(hh, mm, t) {
-    const h = hh % 12 || 12, next = (hh + 1) % 12 || 12, hour = n => t(`hour.h${n}`), past = n => t(`hourPast.h${n}`);
-    if (mm === 0) return hh === 0 ? t('words.midnight') : hh === 12 ? t('words.noon') : t('words.oclock', { n: h, h: hour(h) });
-    if (mm === 15) return t('words.quarterPast', { h: past(h) });
-    if (mm === 30) return t('words.halfPast', { h: past(h) });
-    if (mm === 45) return t('words.quarterTo', { h: hour(next) });
-    if (mm < 30) return t(mm % 5 ? 'words.past' : 'words.pastFive', { n: mm, m: t(`minPast.m${mm}`), h: past(h) });
-    const n = 60 - mm;
-    return t(n % 5 ? 'words.to' : 'words.toFive', { n, m: t(`minTo.m${n}`), h: hour(next) });
+  // The part of the day an hour is in, for its ap. and apCaps. rows.
+  const dayPart = hh => hh < 4 ? 'night' : hh < 12 ? 'morning' : hh < 18 ? 'afternoon' : 'evening';
+  // The time as a digital clock says it: 5:27 p.m. is "five twenty-seven p.m.", 5:05 "five oh five p.m.", 5:00 "five
+  // o'clock p.m.", and 12:00 "noon" or "midnight". h24: 24-hour time, with the hour as its 24-hour number and no part of
+  // the day, as in "seventeen twenty-seven" and "seventeen hundred". Every word is in words.js, so one builder serves all
+  // four languages. tests/words.js loads this region.
+  function inWords(hh, mm, t, h24) {
+    if (mm === 0 && hh % 12 === 0) return t(hh ? 'words.noon' : 'words.midnight');
+    const n = h24 ? hh : hh % 12 || 12, h = t(h24 ? `hour24.h${n}` : `hour.h${n}`);
+    const time = mm === 0 ? t(h24 ? 'words.hundred' : 'words.oclock', { n, h }) : t(mm < 10 ? 'words.oh' : 'words.time', { h, m: t(`min.m${mm}`) });
+    return h24 ? time : t('words.ap', { time, ap: t('ap.' + dayPart(hh)) });
   }
   // #endregion Time in words
 
@@ -724,14 +722,16 @@
     }
     return { tops, low, emW, vb, dm, wl: config.words && timeOn ? widestWords(en) : 0 };
   }
+  // Time in words with 24-hour time: only while 24-hour time is on and Digital shows, as its menu row says.
+  const words24 = () => config.hour24 && showD;
   // Time in words: the day's widest phrase at 8 px, so a window gives it two lines all day where it needs them. (At 8 px,
   // since letters snap to whole pixels. The longest phrases by letters are the widest.) en: English's.
   const wlCache = {};
   function widestWords(en) {
-    const key = getComputedStyle(document.body).fontFamily + (en ? '|en' : '');
+    const key = getComputedStyle(document.body).fontFamily + (en ? '|en' : '') + (words24() ? '|24' : '');
     if (key in wlCache) return wlCache[key];
     const t = en ? Board21.ui : Board21.t, all = [];
-    for (let i = 0; i < DAY; i++) all.push(inWords(Math.floor(i / 60), i % 60, t));
+    for (let i = 0; i < DAY; i++) all.push(inWords(Math.floor(i / 60), i % 60, t, words24()));
     const s = document.createElement('span');
     Object.assign(s.style, { fontSize: '8px', fontWeight: getComputedStyle(wordsEl).fontWeight });
     ruler.append(s);
@@ -1231,7 +1231,7 @@
     return {
       t: !o.D || !disp ? 0 : disp.vb ? parseFloat(disp.el.style.getPropertyValue('--u')) * 100 || 0 : parseFloat(getComputedStyle(disp.el).fontSize),
       stack, md: f ? Math.max(8, stack ? f.size * ST.md : f.size) : 0,
-      w: !o.L ? mins.map(() => 0) : mins.map(i => { wordsEl.firstChild.textContent = inWords(Math.floor(i / 60), i % 60, t); fitWords(); return parseFloat(wordsEl.style.fontSize) || 0; })
+      w: !o.L ? mins.map(() => 0) : mins.map(i => { wordsEl.firstChild.textContent = inWords(Math.floor(i / 60), i % 60, t, words24()); fitWords(); return parseFloat(wordsEl.style.fontSize) || 0; })
     };
   }
   // The minutes Time in words is compared at: those where no other minute has a wider phrase in the window's language and a
@@ -1246,11 +1246,11 @@
   // once, so a slow Chromebook measures them in one go.
   const wwCache = {};
   function wordWidths(en) {
-    const key = getComputedStyle(document.body).fontFamily + (en ? '|en' : '');
+    const key = getComputedStyle(document.body).fontFamily + (en ? '|en' : '') + (words24() ? '|24' : '');
     if (key in wwCache) return wwCache[key];
     const t = en ? Board21.ui : Board21.t, box = document.createElement('div'), all = [];
     Object.assign(box.style, { fontSize: '8px', fontWeight: getComputedStyle(wordsEl).fontWeight });
-    for (let i = 0; i < DAY; i++) { const s = document.createElement('span'); s.textContent = inWords(Math.floor(i / 60), i % 60, t); box.append(s); all.push(s); }
+    for (let i = 0; i < DAY; i++) { const s = document.createElement('span'); s.textContent = inWords(Math.floor(i / 60), i % 60, t, words24()); box.append(s); all.push(s); }
     ruler.append(box);
     const out = all.map(s => s.getBoundingClientRect().width);
     box.remove();
@@ -1513,7 +1513,7 @@
         wordsEl.style.visibility = ask ? 'hidden' : '';
         wordsEl.innerHTML = '';
         const span = document.createElement('span');
-        span.textContent = inWords(hh, mm, Board21.t);
+        span.textContent = inWords(hh, mm, Board21.t, words24());
         wordsEl.append(span);
         fitWords();
       }

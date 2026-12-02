@@ -596,35 +596,30 @@ test('the common words: b21.start, b21.pause, b21.reset, and b21.now in all four
 });
 
 // ---- 13. The Clock's Time in words: its page's builder (the "// #region Time in words" region) with its table, in each
-// language. The cases are typed here on purpose: they are the grammar check. A reviewer's edit to a number row changes
-// its case in the same change.
+// language, with 12-hour and 24-hour time. The cases are typed here on purpose: they are the grammar check. A reviewer's
+// edit to a number row changes its case in the same change. null: that language isn't checked at that time.
 const TIME_IN_WORDS = {
-  '0:00': ['midnight', 'medianoche', 'полночь', 'північ'],
-  '12:00': ['noon', 'mediodía', 'полдень', 'полудень'],
-  '1:00': ["one o'clock", 'la una en punto', 'час', 'перша година'],
-  '3:00': ["three o'clock", 'las tres en punto', 'три часа', 'третя година'],
-  '10:00': ["ten o'clock", 'las diez en punto', 'десять часов', 'десята година'],
-  '23:00': ["eleven o'clock", 'las once en punto', 'одиннадцать часов', 'одинадцята година'],
-  '1:01': ['one minute past one', 'la una y un minuto', 'одна минута второго', 'одна хвилина на другу'],
-  '5:02': ['two minutes past five', 'las cinco y dos minutos', 'две минуты шестого', 'дві хвилини на шосту'],
-  '5:05': ['five past five', 'las cinco y cinco', 'пять минут шестого', 'п’ять хвилин на шосту'],
-  '5:17': ['seventeen minutes past five', 'las cinco y diecisiete minutos', 'семнадцать минут шестого', 'сімнадцять хвилин на шосту'],
-  '5:21': ['twenty-one minutes past five', 'las cinco y veintiún minutos', 'двадцать одна минута шестого', 'двадцять одна хвилина на шосту'],
-  '5:34': ['twenty-six minutes to six', 'veintiséis minutos para las seis', 'без двадцати шести минут шесть', 'за двадцять шість хвилин шоста'],
-  '5:35': ['twenty-five to six', 'veinticinco para las seis', 'без двадцати пяти шесть', 'за двадцять п’ять хвилин шоста'],
-  '5:39': ['twenty-one minutes to six', 'veintiún minutos para las seis', 'без двадцати одной минуты шесть', 'за двадцять одну хвилину шоста'],
-  '5:58': ['two minutes to six', 'dos minutos para las seis', 'без двух минут шесть', 'за дві хвилини шоста'],
-  '9:45': ['quarter to ten', 'cuarto para las diez', 'без четверти десять', 'за чверть десята'],
-  '10:15': ['quarter past ten', 'las diez y cuarto', 'четверть одиннадцатого', 'чверть на одинадцяту'],
-  '10:30': ['half past ten', 'las diez y media', 'половина одиннадцатого', 'пів на одинадцяту'],
-  '12:15': ['quarter past twelve', 'las doce y cuarto', 'четверть первого', 'чверть на першу'],
-  '0:30': ['half past twelve', 'las doce y media', 'половина первого', 'пів на першу'],
-  '12:45': ['quarter to one', 'cuarto para la una', 'без четверти час', 'за чверть перша'],
-  '12:59': ['one minute to one', 'un minuto para la una', 'без одной минуты час', 'за одну хвилину перша'],
-  '23:55': ['five to twelve', 'cinco para las doce', 'без пяти двенадцать', 'за п’ять хвилин дванадцята'],
-  '11:40': ['twenty to twelve', 'veinte para las doce', 'без двадцати двенадцать', 'за двадцять хвилин дванадцята']
+  '12-hour': {
+    '17:27': ['five twenty-seven p.m.', 'las cinco veintisiete p.m.', 'пять двадцать семь дня', 'п’ята двадцять сім дня'],
+    '17:05': ['five oh five p.m.', 'las cinco y cinco p.m.', 'пять ноль пять дня', 'п’ята нуль п’ять дня'],
+    '5:10': ['five ten a.m.', null, null, null],
+    '17:00': ["five o'clock p.m.", 'las cinco en punto p.m.', 'пять часов дня', 'п’ята година дня'],
+    '12:00': ['noon', null, null, null],
+    '0:00': ['midnight', null, null, null],
+    '0:30': ['twelve thirty a.m.', null, null, null],
+    '1:00': [null, 'la una en punto a.m.', 'час ночи', 'перша година ночі'],
+    '22:41': [null, null, 'десять сорок одна вечера', 'десята сорок одна вечора']
+  },
+  '24-hour': {
+    '17:27': ['seventeen twenty-seven', 'las diecisiete veintisiete', 'семнадцать двадцать семь', 'сімнадцята двадцять сім'],
+    '17:00': ['seventeen hundred', 'las diecisiete en punto', 'семнадцать часов', 'сімнадцята година'],
+    '0:05': ['zero oh five', 'las cero y cinco', 'ноль ноль пять', 'нуль нуль п’ять'],
+    '12:00': ['noon', null, null, null],
+    '0:00': ['midnight', null, null, null],
+    '21:00': [null, null, 'двадцать один час', 'двадцять перша година']
+  }
 };
-test('Time in words: the Clock’s builder in four languages, case by case, and every minute of the day', () => {
+test('Time in words: the Clock’s builder in four languages, with 12-hour and 24-hour time, case by case, and every minute of the day', () => {
   need();
   const page = read('widgets/clock/index.html'), a = page.indexOf('// #region Time in words'), b = page.indexOf('// #endregion Time in words', a);
   yes(a >= 0 && b > a, 'widgets/clock/index.html: the "Time in words" region is missing');
@@ -632,14 +627,18 @@ test('Time in words: the Clock’s builder in four languages, case by case, and 
   const table = W.parse('widgets/clock/words.js', read('widgets/clock/words.js')), LANGS = ['en', 'es', 'ru', 'uk'];
   const off = [];
   LANGS.forEach((lang, i) => {
-    const w = engine(lang, table), say = (hh, mm) => inWords(hh, mm, w.t);
-    for (const [at, want] of Object.entries(TIME_IN_WORDS)) {
-      const [hh, mm] = at.split(':').map(Number), got = say(hh, mm);
-      if (got !== want[i]) off.push(`${lang} ${at}: “${got}”, want “${want[i]}”`);
-    }
-    for (let t = 0; t < 1440; t++) {
-      const got = say(Math.floor(t / 60), t % 60);
-      if (/[{}]/.test(got)) off.push(`${lang} ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}: “${got}”`);
+    const w = engine(lang, table);
+    for (const [clock, cases] of Object.entries(TIME_IN_WORDS)) {
+      const h24 = clock === '24-hour', say = (hh, mm) => inWords(hh, mm, w.t, h24);
+      for (const [at, want] of Object.entries(cases)) {
+        if (want[i] == null) continue;
+        const [hh, mm] = at.split(':').map(Number), got = say(hh, mm);
+        if (got !== want[i]) off.push(`${lang} ${at}, ${clock}: “${got}”, want “${want[i]}”`);
+      }
+      for (let t = 0; t < 1440; t++) {
+        const got = say(Math.floor(t / 60), t % 60);
+        if (/[{}]/.test(got)) off.push(`${lang} ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}, ${clock}: “${got}”`);
+      }
     }
     if (w.said.length) off.push(`${lang}: ${w.said.slice(0, 3).map(s => s.join(' ')).join(' | ')}`);
   });
