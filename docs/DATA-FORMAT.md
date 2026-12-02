@@ -667,7 +667,7 @@ the last change, `YYYY-MM-DD`. `undo` is up to 20 earlier counts, each `[blue, g
 
 The Timer (`timer`) saves `{ duration, remaining, endsAt, endedAt, startedOn }`, in ms. `endsAt` is when it ends while
 running, else `null`. `endedAt` is when its time ran out, at time's up. `startedOn` is the device where Start was tapped,
-its Board Sync key, while it runs with Board Sync on. A time's up from before today, by `endedAt` or an `endsAt` that
+its Board Sync key, while it runs or shows Time's up with Board Sync on. A time's up from before today, by `endedAt` or an `endsAt` that
 has passed, opens ready at its full time, and the board's `timers` leave it out. An older release ignores `endedAt` and
 `startedOn` and drops them when it saves. Its config is `{ sound, warn, warnSound }`. `warn` is how many minutes before
 the end it turns amber. It's `0` for Off, `1`, `2`, or `5`, and a missing or unknown one reads as `1`. `warnSound` is

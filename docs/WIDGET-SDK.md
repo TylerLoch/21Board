@@ -459,7 +459,7 @@ Board21.words({
       uk: 'Додати хвилину' }
   },
   board: {
-    'title.done': { note: 'Title bar when the time is up.', en: 'Done!' }
+    'title.timesUp': { note: 'Title bar when the time is up. The title bar pulses then.', en: 'Time’s up' }
   }
 });
 ```

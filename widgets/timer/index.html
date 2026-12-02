@@ -99,7 +99,8 @@
 
   // Content (saved with Board21.save):  { duration, remaining, endsAt, endedAt, startedOn }
   //   endsAt is a wall-clock time while running, so every open copy of 21Board shows the same countdown. endedAt: when its
-  //   time ran out, at time's up. startedOn: with Board Sync, the device where Start was tapped (context.ring.device).
+  //   time ran out, at time's up. startedOn: with Board Sync, the device where Start was tapped (context.ring.device), kept
+  //   while it runs and at time's up.
   // Config (Board21.saveConfig):          { sound: 'beep' | 'chime' | 'bell' | 'marimba' | 'gentle' | 'alarm' | 'off', warn, warnSound }
   //   (older timers saved sound: true/false, read as 'beep'/'off')
   //   warn: the warning near the end, in minutes: 0 (Off), 1, 2, or 5. Older timers have none: 1. warnSound: true for a
@@ -121,7 +122,7 @@
     const duration = ms(d && d.duration, state.duration);
     const s = { duration, remaining: ms(d && d.remaining, duration), endsAt: d && typeof d.endsAt === 'number' && d.endsAt - Date.now() <= DAY ? d.endsAt : null };
     if (d && typeof d.endedAt === 'number' && isFinite(d.endedAt) && s.endsAt === null && s.remaining <= 0) s.endedAt = d.endedAt;
-    if (d && typeof d.startedOn === 'string' && DEV_RE.test(d.startedOn) && s.endsAt !== null) s.startedOn = d.startedOn;
+    if (d && typeof d.startedOn === 'string' && DEV_RE.test(d.startedOn) && (s.endsAt !== null || s.endedAt !== undefined)) s.startedOn = d.startedOn;
     const end = s.endsAt !== null ? (s.endsAt <= Date.now() ? s.endsAt : null) : s.endedAt;
     return typeof end === 'number' && end < midnight() && duration > 0 ? { duration, remaining: duration, endsAt: null } : s;
   }
@@ -410,9 +411,14 @@
   function tick() {
     if (running() && left() <= 0) {
       const end = state.endsAt;
-      state = { duration: state.duration, remaining: 0, endsAt: null, endedAt: end };
-      save();
-      alertDone(end);
+      // (An end before today, as on a laptop that slept with the window open: over, as readState has it. Ready, with no
+      // pulse and no sound.)
+      if (end < midnight()) { state = { duration: state.duration, remaining: state.duration, endsAt: null }; finishedAlerted = false; }
+      else {
+        state = Object.assign({ duration: state.duration, remaining: 0, endsAt: null, endedAt: end }, state.startedOn ? { startedOn: state.startedOn } : {});
+        save();
+        alertDone(end);
+      }
     }
     // (A window left open overnight: yesterday's time's up is over at midnight, as readState has it.)
     if (phase() === 'up' && typeof state.endedAt === 'number' && state.endedAt < midnight()) { state = { duration: state.duration, remaining: state.duration, endsAt: null }; finishedAlerted = false; }
@@ -520,18 +526,20 @@
   }
 
   // ---- One Timer alarm at a time (TM2-9): every Timer window on this device, in every tab, hears the others on one
-  // channel. A window that starts ringing says so ({ kind: 'ring', at: its end, id }), and one ringing for an older end
-  // stops after its first time through (once). Any tap at time's up stops it everywhere ({ kind: 'stop' }): one in this
-  // window, Space, Start over, Reset, and +1:00 here, or, from the board, a tap anywhere else. (An alarm that can't be
-  // heard yet, after a reload, rings from the first tap here instead, and the next tap stops it.)
+  // channel. A window that starts ringing says so ({ kind: 'ring', at: its end, id }), and one ringing for an older end,
+  // or for the same end with an id before the other's, stops after its first time through (once). Any tap at time's up
+  // stops it everywhere ({ kind: 'stop' }): one in this window, Space, Start over, Reset, and +1:00 here, a tap in another
+  // Timer, or, from the board, a tap anywhere else. (An alarm that can't be heard yet, after a reload, rings from the
+  // first tap here instead, and the next tap stops it.)
   const RING = typeof BroadcastChannel === 'function' ? new BroadcastChannel('21Board timer ringing') : null;
   const ME = Math.random().toString(36).slice(2);
   let ringEnd = null;   // the end this window rings for
-  let newer = null;     // the latest end another window rang for: { at, heard }
+  let newer = null;     // the latest end another window rang for: { at, id, heard }
+  const later = (at, id, than, thanId) => at > than || (at === than && String(id) > String(thanId));
   function rang(end) {
     ringEnd = end;
     if (RING) RING.postMessage({ kind: 'ring', at: end, id: ME });
-    if (newer && newer.at > end && Date.now() - newer.heard < RING_S * 1000) once();
+    if (newer && later(newer.at, newer.id, end, ME) && Date.now() - newer.heard < RING_S * 1000) once();
   }
   function once() { if (alarm && alarm.more) { alarm.more.disconnect(); alarm.more = null; alarm.end = alarm.firstEnd; } }
   function stopRing(tell) {
@@ -544,14 +552,18 @@
     const m = e.data || {};
     if (m.kind === 'stop') { if (audible()) stopRing(false); }
     else if (m.kind === 'ring' && m.id !== ME && typeof m.at === 'number') {
-      if (!newer || m.at > newer.at) newer = { at: m.at, heard: Date.now() };
-      if (ringEnd !== null && (m.at > ringEnd || (m.at === ringEnd && String(m.id) > ME))) once();
+      if (!newer || later(m.at, m.id, newer.at, newer.id)) newer = { at: m.at, id: m.id, heard: Date.now() };
+      if (ringEnd !== null && later(m.at, m.id, ringEnd, ME)) once();
     }
   };
 
   function openAudio() {
     try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (!audio) {
+        const a = audio = new (window.AudioContext || window.webkitAudioContext)();
+        // (A ring that couldn't be heard yet, after a reload, says so again once it can, so a tap on the board stops it.)
+        a.addEventListener('statechange', () => { if (a === audio && a.state === 'running' && alarm && ringEnd !== null && phase() === 'up' && RING) RING.postMessage({ kind: 'ring', at: ringEnd, id: ME }); });
+      }
       if (audio.state !== 'running') audio.resume().catch(() => {});
     } catch (e) { audio = null; /* audio unavailable */ }
     return !!audio;
@@ -603,11 +615,11 @@
     navigator.locks.request(LOCK(), { ifAvailable: true }, lock => lock ? (playSound(TONE), new Promise(r => setTimeout(r, 3000))) : null).catch(() => {});
   }
   // A tap anywhere in the window: at time's up its ringing stops, or, if it couldn't be heard yet (after a reload), it
-  // starts. Any other Timer's ringing stops too. (The board leaves a Timer window's taps to it.)
+  // starts. Otherwise any other Timer's ringing stops. (The board leaves a Timer window's taps to it.)
   addEventListener('pointerdown', () => {
-    const was = audible();
+    const was = audible(), mine = was && phase() === 'up' && !!alarm;
     if (audio && !was) audio.resume().catch(() => {});
-    if (was) hush(); else if (RING) RING.postMessage({ kind: 'stop' });
+    if (mine) hush(); else if (RING) RING.postMessage({ kind: 'stop' });
   }, true);
 
   // ---- Changes.

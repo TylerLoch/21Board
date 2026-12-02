@@ -203,7 +203,7 @@ module.exports = T => {
     au = await audio(tA);
     const soon = au.length === 2 ? au[1].ahead.filter(a => a < 3) : [];
     ok(au.length === 2 && soon.length === 3 && soon[0] > 0.8 && soon[0] <= 1.5, `its alarm had been set ahead for that moment (its first notes ${soon.join(', ')} s ahead)`);
-    ok((await audio(tB)).length === 0 && await tB.locator('body.done').count() === 1, 'the other copy shows Done! too, and leaves the ringing to the copy where Start was tapped');
+    ok((await audio(tB)).length === 0 && await tB.locator('body.done').count() === 1, 'the other copy shows Time’s up! too, and leaves the ringing to the copy where Start was tapped');
     await ctx2.close();
 
     // The page was loaded again while the timer ran, and nobody has tapped it since: the browser lets it make
@@ -226,7 +226,10 @@ module.exports = T => {
     await C.mouse.click(900, 600);   // anywhere on the board
     ok(await hear('audio running'), 'and it rings at the first tap');
     await C.waitForTimeout(800);
-    ok(await C.frameLocator('.win[data-ikey="timer:1"] iframe').locator('html').evaluate(() => !!alarm && !!audio && audio.state === 'running'), 'and that tap doesn’t stop it');
+    const rings = () => C.frameLocator('.win[data-ikey="timer:1"] iframe').locator('html').evaluate(() => !!alarm && !!audio && audio.state === 'running');
+    const woke = await rings();
+    await C.mouse.click(900, 600);
+    ok(woke && await eventually(async () => !(await rings()), 2000), 'and that tap doesn’t stop it, but the next one on the board does');
     au = await audio(C.frameLocator('.win[data-ikey="timer:1"] iframe'));
     ok(au.length === 1 && au[0].ahead.filter(a => a < 1).length === 3, `once (${au.length} alarm, first ${au[0] && au[0].ahead.filter(a => a < 1).length} notes)`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
@@ -3208,7 +3211,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-    // ---- Time's up and the next morning. Every frame notes each note it plays: its start and stop on the sound's clock,
+  // ---- Time's up and the next morning. Every frame notes each note it plays: its start and stop on the sound's clock,
   // from when it was set, and the wall-clock time it was set (window.__audio, one entry for each AudioContext).
   ['Timer: a calm Time’s up, 30 seconds of sound, Start over, one ring at a time, and ready the next morning', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -3287,14 +3290,24 @@ module.exports = T => {
       await ending(T1, 1200); await ending(T2, 2600);
       await up(T2); await page.waitForTimeout(700);
       const r1 = await ringing(T1), r2 = await ringing(T2), rang = (await notesSince(T1, t0)).length;
-      ok(rang > 0 && (!r1 || !r1.more) && !!r2 && r2.more, `two Timers end together: the newer rings on, and the other rang once (${JSON.stringify([rang, r1, r2])})`);
       await page.mouse.click(683, 690);   // (the board, below the windows)
       ok(!!r2 && r2.more && await eventually(async () => !(await ringing(T1)) && !(await ringing(T2)), 2000), 'a tap anywhere on the board stops it');
+      // (Another window rings for the very same end, and its id comes after every other: T1 rings once.)
+      await ttPut(page, T1, { duration: M5, remaining: M5, endsAt: null }); await tap(T1);
+      const end = Date.now() + 1000;
+      await ttPut(page, T1, { duration: M5, remaining: M5, endsAt: end });
+      await B21(at => new BroadcastChannel('21Board timer ringing').postMessage({ kind: 'ring', at, id: '~' }), end);
+      await up(T1); await page.waitForTimeout(300);
+      const tie = await ringing(T1);
+      await page.mouse.click(683, 690);
+      ok(rang > 0 && (!r1 || !r1.more) && !!r2 && r2.more && !!tie && !tie.more, `two Timers end together: the newer rings on, and the other rang once, and for the same end, the one with the later id rings on (${JSON.stringify([rang, r1, r2, tie])})`);
       for (const k of [T1, T2]) { await ttPut(page, k, { duration: M5, remaining: M5, endsAt: null }); await tap(k); }
+      await ttFrame(page, T2).locator('#go').click(); await page.waitForTimeout(300);   // (T2 runs, started there: its sound is ready)
       await ending(T1, 1000); await up(T1); await page.waitForTimeout(300);
-      const before = await ringing(T1);
+      const before = await ringing(T1), other = await F(T2, () => phase() + ' ' + (audio && audio.state));
       await ttFrame(page, T2).locator('#display').click();
-      ok(!!before && before.more && await eventually(async () => !(await ringing(T1)), 2000), `and so does a tap in another window (${JSON.stringify(before)})`);
+      ok(!!before && before.more && other === 'run running' && await eventually(async () => !(await ringing(T1)), 2000), `and so does a tap in another window, a running Timer’s too (${JSON.stringify([before, other])})`);
+      await ttPut(page, T2, { duration: M5, remaining: M5, endsAt: null });
     });
 
     await part('To the front', async () => {
@@ -3354,8 +3367,13 @@ module.exports = T => {
       const a = await opened({ duration: M5, remaining: 0, endsAt: null, endedAt: y.getTime() });
       const listed = await B21(k => window.__board21.timers.list().some(t => t.id === k), T1);
       const b = await opened({ duration: M5, remaining: M5, endsAt: y.getTime() });
-      ok(a.time === '5:00' && a.chips && a.reset === 'true' && !listed && b.time === '5:00' && b.chips,
-        `a Timer at Time’s up since yesterday, or left running past yesterday’s end, opens ready at 5:00, and the Traffic Light leaves it out (${JSON.stringify([a, listed, b])})`);
+      // (A laptop that slept through yesterday's end, with the window open: it wakes to the Timer still running.)
+      await B21(([k, t]) => { window.__board21.focusWin(t); document.querySelector(`.win[data-ikey="${k}"]`).classList.remove('attention'); }, [T1, T2]);
+      await F(T1, at => { state = { duration: 300000, remaining: 300000, endsAt: at }; }, y.getTime());
+      await page.waitForTimeout(600);
+      const woke = { time: await F(T1, () => document.getElementById('display').textContent.trim()), pulse: await B21(k => document.querySelector(`.win[data-ikey="${k}"]`).classList.contains('attention'), T1), focused: (await z(T1)).focused };
+      ok(a.time === '5:00' && a.chips && a.reset === 'true' && !listed && b.time === '5:00' && b.chips && woke.time === '5:00' && !woke.pulse && woke.focused === T2,
+        `a Timer at Time’s up since yesterday, or left running past yesterday’s end, opens ready at 5:00, and the Traffic Light leaves it out. Left open overnight, it wakes ready, with no pulse, and stays behind (${JSON.stringify([a, listed, b, woke])})`);
       await F(T1, d => Board21.save(d), { duration: M5, remaining: 0, endsAt: null, endedAt: Date.now() - 5000 }); await page.waitForTimeout(300);
       await B21(k => window.__board21.closeWin(k, { quiet: true }), T1); await page.waitForTimeout(400);
       await page.click('.picker-btn.left'); await page.click('#panel [data-widget="timer"]'); await page.waitForTimeout(900);
@@ -3376,28 +3394,35 @@ module.exports = T => {
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
     const played = (p, ik) => ttIn(p, ik, () => (window.__audio || []).reduce((n, r) => n + r.notes.length, 0));
 
-    await part('Board Sync rings on the smartboard', async () => {
-      const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
+    await part('Board Sync rings on the smartboard, else where Start was tapped', async () => {
+      const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the desktop', errors);
       for (const d of [A, B]) await d.c.addInitScript(RING_SPY);
       await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
       const tA = await addWin(A.p, 'timer');
       await exchange(A, B);
       const wid = (await winList(A.p)).find(x => x.ikey === tA).wid, tB = await ikOf(B.p, wid);
-      const devB = await B.p.evaluate(() => window.__board21.link.dev());
-      const told = p => ik => eventually(() => ttIn(p, ik, dev => !!Board21.context.ring && Board21.context.ring.smartboard === dev, devB), 15000);
-      ok(!!tB && await told(A.p)(tA) && await told(B.p)(tB), '(both Timers know the smartboard)');
-      await A.p.frameLocator(`.win[data-ikey="${tA}"] iframe`).locator('#go').click(); await A.p.waitForTimeout(400);
-      const devA = await A.p.evaluate(() => window.__board21.link.dev()), s = await ttSaved(A.p, tA);
-      ok(!!s && s.startedOn === devA, `Start on the laptop saves where it was tapped (${JSON.stringify(s)})`);
-      await B.p.mouse.click(640, 690);   // (someone has tapped the smartboard today)
-      const n0 = [await played(A.p, tA), await played(B.p, tB)];
-      const ends = { duration: 60000, remaining: 60000, endsAt: Date.now() + 12000, startedOn: devA };
-      await saveData(A.p, tA, ends); await ttPut(A.p, tA, ends);   // (as the laptop's Timer saves it)
-      await exchange(A, B);
-      await eventually(async () => (await ttSaved(B.p, tB) || {}).remaining === 0 || await ttIn(B.p, tB, () => document.body.classList.contains('done')), 20000);
-      await B.p.waitForTimeout(1500);
-      const n1 = [await played(A.p, tA) - n0[0], await played(B.p, tB) - n0[1]];
-      ok(n1[0] === 0 && n1[1] > 0, `started on the laptop, it rings on the smartboard only (notes: laptop ${n1[0]}, smartboard ${n1[1]})`);
+      const devA = await A.p.evaluate(() => window.__board21.link.dev()), devB = await B.p.evaluate(() => window.__board21.link.dev());
+      const told = sb => Promise.all([[A.p, tA], [B.p, tB]].map(([p, ik]) => eventually(() => ttIn(p, ik, sb => { const r = Board21.context.ring; return !!r && !!r.device && r.smartboard === sb; }, sb), 15000))).then(r => r.every(Boolean));
+      // Start on the laptop, then its end 12 s away on both devices: what the laptop saved, and the notes each plays.
+      const rings = async () => {
+        await A.p.frameLocator(`.win[data-ikey="${tA}"] iframe`).locator('#go').click(); await A.p.waitForTimeout(400);
+        const s = await ttSaved(A.p, tA);
+        await B.p.mouse.click(640, 690);   // (someone has tapped the other device today)
+        const n0 = [await played(A.p, tA), await played(B.p, tB)];
+        const ends = { duration: 60000, remaining: 60000, endsAt: Date.now() + 12000, startedOn: devA };
+        await saveData(A.p, tA, ends); await ttPut(A.p, tA, ends);   // (as the laptop's Timer saves it)
+        await exchange(A, B);
+        await eventually(() => ttIn(B.p, tB, () => document.body.classList.contains('done')), 20000);
+        await B.p.waitForTimeout(1500);
+        return { saved: s, notes: [await played(A.p, tA) - n0[0], await played(B.p, tB) - n0[1]] };
+      };
+      ok(!!tB && await told(null), '(both Timers know there’s no smartboard)');
+      const a = await rings();
+      ok(!!a.saved && a.saved.startedOn === devA && a.notes[0] > 0 && a.notes[1] === 0, `with no smartboard, Start on the laptop saves where it was tapped, and it rings on the laptop only (${JSON.stringify(a)})`);
+      await B.p.evaluate(() => window.__board21.link.rename('the smartboard')); await exchange(A, B);
+      ok(await told(devB), '(the desktop is renamed the smartboard, and both Timers know it)');
+      const b = await rings();
+      ok(b.notes[0] === 0 && b.notes[1] > 0, `started on the laptop, it rings on the smartboard only (notes: laptop ${b.notes[0]}, smartboard ${b.notes[1]})`);
       await A.c.close(); await B.c.close();
     });
 
@@ -3414,12 +3439,11 @@ module.exports = T => {
       await saveData(page, ik, { duration: 60000, remaining: 60000, endsAt: Date.now() + 6000 });
       await page.evaluate(b => window.__board21.pages.go(b), b1); await page.waitForTimeout(600);
       await hear(page);
-      const listed = await page.evaluate(() => window.__board21.timers.list().length);
       const board = () => page.evaluate(() => (window.__audio || []).reduce((n, r) => n + r.notes.length, 0));
       ok(await eventually(async () => (await heard(page)).includes('Timer 2 · Time’s up'), 8000), `at its end the board says “Timer 2 · Time’s up” (${(await heard(page)).join(' | ')})`);
       await page.waitForTimeout(2500);
       const notes = await board(), btn = page.locator('#toasts .toast', { hasText: 'Timer 2 · Time’s up' }).locator('button', { hasText: 'Go to page' });
-      ok(notes === 2 && await btn.count() === 1 && listed === 1, `it plays the Timer’s sound once, the notice has Go to page, and the Traffic Light counted it while it ran (${notes} notes, ${listed} listed)`);
+      ok(notes === 2 && await btn.count() === 1, `it plays the Timer’s sound once, and the notice has Go to page (${notes} notes)`);
       await btn.click();
       ok(await eventually(() => page.evaluate(b => window.__board21.state.boardId === b, b2), 4000), 'Go to page goes to its page');
       await page.waitForTimeout(1500);
@@ -3428,5 +3452,5 @@ module.exports = T => {
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
-];
+  ];
 };

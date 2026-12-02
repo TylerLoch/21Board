@@ -441,7 +441,7 @@ SCENES.menu = async () => {
 SCENES.language = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'timer');
-  await setRect(p, ik, { x: 160, y: 300, w: 1240, h: 520 });
+  await setRect(p, ik, { x: 160, y: 640, w: 1240, h: 400 });
   await wait(p, 800);
   await deselect(p);
   await p.click(`.win[data-ikey="${ik}"] .win-label`); await wait(p, 400);
