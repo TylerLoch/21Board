@@ -205,6 +205,7 @@ sdk/dev/board-shell.js  index.html's markup for the dev window (made by tools/bu
 sdk/lab.html            Widget lab: paste a widget's HTML and try it in a real window
 sdk/app.js              The app host: a widget in a window of its own. See 21Board apps.
 sdk/app-words.js        The apps' words
+sdk/emoji/              The emoji picker every widget shares (Board21.pickEmoji), its data, and the data's licenses
 widgets/registry.js     The list of widgets, for the Widget Picker and the offline copy
 widgets/<id>/index.html One folder per widget
 widgets/<id>/words.js   A widget's words in English, Spanish, Russian, and Ukrainian
@@ -226,6 +227,7 @@ tools/release.js        Stamps a release with its name and build. See Deploying.
 tools/apps.js           Writes each app's folder from the registry. --check finds a stale one.
 tools/words.js          Checks every words table, and moves words to and from the review Sheet
 tools/ccsd21.js         Checks the CCSD21 dates. See Calendar.
+tools/emoji.js          Builds sdk/emoji/ from emojibase-data and tools/emoji-school.js, the School tab's pictures and words
 tools/make-glossary.py  Builds docs/GLOSSARY.md and tools/glossary.json from one list
 tools/test-halves.js    Runs tests/run.js as two halves at once. See Tests.
 tools/ci-wait.js        Waits for GitHub to test a push and prints the failures. See Tests.
@@ -264,7 +266,7 @@ tests/timings.json      How long each suite takes, to split the tests evenly
 | **Weather** | Forecast and air quality from Open-Meteo, and the weather right now, watches, and warnings from the National Weather Service, with plain `fetch()`. They see the place, the device's Internet address, and the board's address. No cookies. Each part asks on its own clock, only while the window shows, and never on a timer from 8 PM to 6 AM. Sun, moon, and school days worked out on the device. Four layouts by the window's size. Every menu setting and the place kept in the window's config. The 7 days and what to wear from the last forecast kept as content, saved only when they'd look different, and shown offline (`clash: 'later'`). See [Weather](#weather) |
 | **21Sketch** | The district's drawing app, live from sketchapp.ccsd21.org: a window that points to another site (`external`), one window only (`single`). See [District apps](#district-apps) |
 | **21DocCam** | The district's document camera, live from doccamapp.ccsd21.org: the one window allowed the camera |
-| **SDK Playground** | Developer mode only. Run any SDK call with your own values and copy its code. Watch the window's state, the palette, and every event |
+| **SDK Playground** | Developer mode only. Run any SDK call with your own values and copy its code. Watch the window's state, the palette, and every event. Pick emoji tries the emoji picker every widget shares (`pickEmoji`), beside a name it follows (`suggestEmoji`) |
 
 ---
 
@@ -1011,6 +1013,11 @@ Firefox. Full screen is hidden where the browser doesn't support it.
   English, Spanish, Russian, Ukrainian, and Greek. About 64 KB.
 - `widgets/calculator/fonts/InterItalic-21Board.woff2`: *Inter* Italic, the same, cut down to the Calculator's letters
   a, b, n, and x, and the word "of" in all four languages. About 5 KB.
+
+- `sdk/emoji/`: the emoji picker's data, from *emojibase-data* 18.0.0 by Miles Johnson, under the MIT License. Its
+  emoji names and search words are Unicode CLDR's, under the Unicode License v3. Both are in `sdk/emoji/LICENSE.txt`.
+  `tools/emoji.js` builds it from that version only, leaving out 14 grown-up emoji. The School tab's names and words are ours, in
+  `tools/emoji-school.js`. No emoji font is bundled: each device draws its own.
 
 **For IT:** The tool checks each original's SHA-256 before it builds. `tools/build-inter.py --check` rebuilds and
 compares the bytes.

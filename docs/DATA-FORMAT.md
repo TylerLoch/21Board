@@ -74,6 +74,12 @@ Outside the database, `localStorage["21board-last-release"]` notes the last rele
 `{"version":"2026.11.12-1","build":"3fa9c1d2"}`. When another one opens, the board says "Updated to …" once. This
 device only. Never synced or exported, and not in Board history.
 
+The emoji picker (Board21.pickEmoji, docs/WIDGET-SDK.md, "Emoji") keeps two things in `localStorage` too, shared by
+every widget, window, and 21Board app on this device: `21board-emoji-recent`, the last 24 emoji picked, newest first,
+such as `["🌈","📚"]`, and `21board-emoji-tone`, the skin tone, `0` (yellow) to `5`. This device only. Never in a board,
+Board Sync, a file, or Board history. A widget saves the emoji picked in its own content: the emoji itself, never its
+name.
+
 ---
 
 ## Record types

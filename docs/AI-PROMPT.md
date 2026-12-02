@@ -299,6 +299,9 @@ content. Keep your buttons out of them.
   clears it; hidden in narrow windows).
 - `Board21.window.requestAttention()`: pulses the title bar, e.g. when a timer ends.
 - `Board21.toast('Copied!')`: a short message at the bottom of the board. Use rarely.
+- `const emoji = await Board21.pickEmoji({ value: item.emoji, title: Board21.t('emoji') })`: 21Board's emoji picker, from
+  your own button. It resolves with the emoji, or `null` when closed. Save the emoji itself. Never build an emoji list of
+  your own. `await Board21.suggestEmoji(name)` gives the emoji for a typed name, or `null`.
 - `Board21.on('theme', (theme, palette) => …)`: the CSS variables are already updated; redraw only
   canvases (take colors from `palette` or `getComputedStyle`).
 - `Board21.on('focus' | 'blur', …)`: the window was selected or deselected. **`blur` also fires when the

@@ -33,7 +33,7 @@
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
 
-  var SDK_VERSION = '1.12.0';
+  var SDK_VERSION = '1.13.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -207,7 +207,167 @@
         en: 'Now',
         es: 'Ahora',
         ru: 'Сейчас',
-        uk: 'Зараз' }
+        uk: 'Зараз' },
+      'b21.emoji.title': { note: 'The emoji picker’s name for screen readers, when the widget gives none. It never shows.',
+        en: 'Choose emoji',
+        es: 'Elegir emoji',
+        ru: 'Выбрать эмодзи',
+        uk: 'Вибрати емодзі' },
+      'b21.emoji.search': { note: 'The emoji picker’s search box: its gray words and its name for screen readers.',
+        en: 'Search emoji',
+        es: 'Buscar emoji',
+        ru: 'Поиск эмодзи',
+        uk: 'Пошук емодзі' },
+      'b21.emoji.clear': { note: 'The ✕ inside the emoji picker’s search box. Screen readers and a mouse’s tooltip only.',
+        en: 'Clear search',
+        es: 'Borrar búsqueda',
+        ru: 'Очистить поиск',
+        uk: 'Очистити пошук' },
+      'b21.emoji.close': { note: 'The ✕ that closes the emoji picker. Screen readers and a mouse’s tooltip only.',
+        en: 'Close',
+        es: 'Cerrar',
+        ru: 'Закрыть',
+        uk: 'Закрити' },
+      'b21.emoji.tone': { note: 'The ✋ button that opens the emoji picker’s skin tones, and the name of that row.',
+        en: 'Skin tone',
+        es: 'Tono de piel',
+        ru: 'Тон кожи',
+        uk: 'Тон шкіри' },
+      'b21.emoji.tone0': { note: 'The first hand in the skin tones: the yellow one, with no skin tone.',
+        en: 'Yellow',
+        es: 'Amarillo',
+        ru: 'Жёлтый',
+        uk: 'Жовтий' },
+      'b21.emoji.tone1': { note: 'The second hand in the skin tones. Also added to a toned emoji’s name, as in “Waving hand, light skin tone”. CLDR’s words.',
+        en: 'Light skin tone',
+        es: 'Tono de piel claro',
+        ru: 'Очень светлый тон кожи',
+        uk: 'Світлий тон шкіри' },
+      'b21.emoji.tone2': { note: 'The third hand in the skin tones. CLDR’s words.',
+        en: 'Medium-light skin tone',
+        es: 'Tono de piel claro medio',
+        ru: 'Светлый тон кожи',
+        uk: 'Помірно світлий тон шкіри' },
+      'b21.emoji.tone3': { note: 'The fourth hand in the skin tones. CLDR’s words.',
+        en: 'Medium skin tone',
+        es: 'Tono de piel medio',
+        ru: 'Средний тон кожи',
+        uk: 'Помірний тон шкіри' },
+      'b21.emoji.tone4': { note: 'The fifth hand in the skin tones. CLDR’s words.',
+        en: 'Medium-dark skin tone',
+        es: 'Tono de piel oscuro medio',
+        ru: 'Тёмный тон кожи',
+        uk: 'Помірно темний тон шкіри' },
+      'b21.emoji.tone5': { note: 'The sixth hand in the skin tones. CLDR’s words.',
+        en: 'Dark skin tone',
+        es: 'Tono de piel oscuro',
+        ru: 'Очень тёмный тон кожи',
+        uk: 'Темний тон шкіри' },
+      'b21.emoji.recent': { note: 'The heading over the emoji picked last, first on the School tab.',
+        en: 'Recent',
+        es: 'Recientes',
+        ru: 'Недавние',
+        uk: 'Нещодавні' },
+      'b21.emoji.results': { note: 'The search results’ name for screen readers. It never shows.',
+        en: 'Search results',
+        es: 'Resultados',
+        ru: 'Результаты поиска',
+        uk: 'Результати пошуку' },
+      'b21.emoji.found': { note: 'Screen readers, after each search: how many emoji it found. It never shows.',
+        en: { one: '{n} emoji', other: '{n} emoji' },
+        es: { one: '{n} emoji', other: '{n} emoji' },
+        ru: { one: '{n} эмодзи', few: '{n} эмодзи', many: '{n} эмодзи', other: '{n} эмодзи' },
+        uk: { one: '{n} емодзі', few: '{n} емодзі', many: '{n} емодзі', other: '{n} емодзі' } },
+      'b21.emoji.none': { note: 'When a search finds no emoji. A student may read it.',
+        en: 'No matches. Try another word.',
+        es: 'Sin resultados. Prueba con otra palabra.',
+        ru: 'Ничего не найдено. Попробуй другое слово.',
+        uk: 'Нічого не знайдено. Спробуй інше слово.' },
+      'b21.emoji.failed': { note: 'When the emoji can’t load, such as from a page opened from disk.',
+        en: 'The emoji didn’t load. Try again later.',
+        es: 'Los emoji no se cargaron. Inténtalo más tarde.',
+        ru: 'Эмодзи не загрузились. Попробуй позже.',
+        uk: 'Емодзі не завантажилися. Спробуй пізніше.' },
+      'b21.emoji.tab.school': { note: 'The emoji picker’s first tab: class pictures. A word under a small picture, about 7 letters at most.',
+        en: 'School',
+        es: 'Escuela',
+        ru: 'Школа',
+        uk: 'Школа' },
+      'b21.emoji.tab.faces': { note: 'A tab: faces, people, and hands.',
+        en: 'Faces',
+        es: 'Caritas',
+        ru: 'Смайлики',
+        uk: 'Смайлики' },
+      'b21.emoji.tab.nature': { note: 'A tab: animals, plants, and weather.',
+        en: 'Nature',
+        es: 'Naturaleza',
+        ru: 'Природа',
+        uk: 'Природа' },
+      'b21.emoji.tab.food': { note: 'A tab: food and drink.',
+        en: 'Food',
+        es: 'Comida',
+        ru: 'Еда',
+        uk: 'Їжа' },
+      'b21.emoji.tab.places': { note: 'A tab: places and ways to travel.',
+        en: 'Places',
+        es: 'Lugares',
+        ru: 'Места',
+        uk: 'Місця' },
+      'b21.emoji.tab.play': { note: 'A tab: sports, games, and parties.',
+        en: 'Play',
+        es: 'Juegos',
+        ru: 'Игры',
+        uk: 'Ігри' },
+      'b21.emoji.tab.objects': { note: 'A tab: things, such as tools, clothes, and books.',
+        en: 'Objects',
+        es: 'Objetos',
+        ru: 'Предметы',
+        uk: 'Предмети' },
+      'b21.emoji.tab.symbols': { note: 'A tab: hearts, arrows, signs, and flags.',
+        en: 'Symbols',
+        es: 'Símbolos',
+        ru: 'Символы',
+        uk: 'Символи' },
+      'b21.emoji.group.subjects': { note: 'A heading on the School tab: reading, math, science, and more.',
+        en: 'Subjects',
+        es: 'Materias',
+        ru: 'Уроки',
+        uk: 'Уроки' },
+      'b21.emoji.group.supplies': { note: 'A heading on the School tab: crayons, scissors, folders, and more.',
+        en: 'Supplies',
+        es: 'Útiles',
+        ru: 'Принадлежности',
+        uk: 'Приладдя' },
+      'b21.emoji.group.routines': { note: 'A heading on the School tab: parts of the day, such as line up, clean up, or a bathroom break.',
+        en: 'Routines',
+        es: 'Rutinas',
+        ru: 'Режим дня',
+        uk: 'Режим дня' },
+      'b21.emoji.group.feelings': { note: 'A heading on the School tab: feelings, as in the Zones Check-in.',
+        en: 'Feelings',
+        es: 'Emociones',
+        ru: 'Эмоции',
+        uk: 'Емоції' },
+      'b21.emoji.group.food': { note: 'A heading on the School tab: snack and lunch.',
+        en: 'Food',
+        es: 'Comida',
+        ru: 'Еда',
+        uk: 'Їжа' },
+      'b21.emoji.group.play': { note: 'A heading on the School tab: recess, PE, and games.',
+        en: 'Play',
+        es: 'Juegos',
+        ru: 'Игры',
+        uk: 'Ігри' },
+      'b21.emoji.group.places': { note: 'A heading on the School tab: places in and out of school.',
+        en: 'Places',
+        es: 'Lugares',
+        ru: 'Места',
+        uk: 'Місця' },
+      'b21.emoji.group.people': { note: 'A heading on the School tab: teachers, students, and friends.',
+        en: 'People',
+        es: 'Personas',
+        ru: 'Люди',
+        uk: 'Люди' }
     }
   };
   // #endregion Common words
@@ -872,7 +1032,7 @@
     post('hello', { sdkVersion: SDK_VERSION, protocol: PROTOCOL });
     // Tapping anywhere in the widget brings its window to the front.
     window.addEventListener('pointerdown', function () { post('activate'); }, true);
-    window.addEventListener('keydown', function (e) { if (e.key === 'Escape') post('key', { key: 'Escape' }); }, true);
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !emojiLayer) post('key', { key: 'Escape' }); }, true);
     // No browser menu on a right-click or a long press, as on the board. Links and text boxes keep it, even inside a web
     // component. So does Developer mode, for Inspect. A widget can still listen for 'contextmenu' to show a menu of its
     // own.
@@ -907,6 +1067,93 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startStandalone);
     else startStandalone();
   }
+
+  // ---------------------------------------------------------- the emoji picker
+  // Board21.pickEmoji() and Board21.suggestEmoji(): one picker for every widget (docs/WIDGET-SDK.md, "Emoji"). Its code
+  // and data are sdk/emoji/, loaded the first time a picker opens or a name is matched. Inside 21Board the board draws
+  // it as a sheet beside the window (init context.emojiSheet), and this asks it to. Anywhere else, and with an older
+  // board, this draws the same picker in the page, at a size that keeps its emoji 48 px or more on the screen. Its words
+  // are the common words b21.emoji.*, in the window's language. It never opens while the board is locked.
+  var emojiBase = /sdk\/board21(\.min)?\.js$/.test(sdkFile) ? sdkFile.replace(/board21(\.min)?\.js$/, '') + 'emoji/' : '';
+  var emojiScript = null, emojiLayer = null, emojiAsk = null;
+  function loadEmoji() {
+    if (window.Board21Emoji) return Promise.resolve(window.Board21Emoji);
+    if (emojiScript) return emojiScript;
+    emojiScript = new Promise(function (resolve, reject) {
+      if (!emojiBase) { reject(new Error('21Board: the emoji picker is next to sdk/board21.js, in sdk/emoji/.')); return; }
+      var s = document.createElement('script');
+      s.charset = 'utf-8';
+      s.src = emojiBase + 'picker.js';
+      s.onload = function () { if (window.Board21Emoji) resolve(window.Board21Emoji); else reject(new Error('21Board: sdk/emoji/picker.js did not load.')); };
+      s.onerror = function () { reject(new Error('21Board: could not load ' + s.src)); };
+      (document.head || document.documentElement).appendChild(s);
+    });
+    emojiScript.catch(function () { emojiScript = null; });
+    return emojiScript;
+  }
+  // The picker's words in the window's language, without b21.emoji.: a text, or a plural row's forms.
+  function emojiWords() {
+    var out = {};
+    Object.keys(COMMON_WORDS.window).forEach(function (k) {
+      if (!/^b21\.emoji\./.test(k)) return;
+      var row = COMMON_WORDS.window[k], v = language === PSEUDO ? Words.pseudo(row) : row[language];
+      out[k.slice(10)] = blank(v) ? row.en : v;
+    });
+    return out;
+  }
+  // In the page: over the widget, centered, at its own size (the board's sheet's, 520 × 600), or the whole page if
+  // that's smaller. A tap outside closes it. Resolves with { emoji, focus }.
+  function pickInPage(value, title) {
+    if (emojiLayer) emojiLayer.close(null, 'outside');
+    return loadEmoji().then(function (E) {
+      return new Promise(function (resolve) {
+        var zoom = (context && context.window && context.window.zoom) || 1;
+        var z = Math.max(0.8, 0.8 / zoom), M = 8;
+        var host = document.createElement('div');
+        host.setAttribute('data-b21-emoji', '');
+        host.setAttribute('data-b21-chrome', '');
+        host.style.cssText = 'position:fixed;inset:0;z-index:2147483646;margin:0;padding:0;border:0;background:none';
+        var shadow = host.attachShadow({ mode: 'open' });
+        var box = document.createElement('div');
+        shadow.appendChild(box);
+        var place = function () {
+          var w = Math.min(520, Math.max(160, (window.innerWidth - 2 * M) / z)), h = Math.min(600, Math.max(160, (window.innerHeight - 2 * M) / z));
+          box.style.cssText = 'position:absolute;zoom:' + z + ';width:' + w + 'px;height:' + h + 'px;left:' + Math.max(0, (window.innerWidth / z - w) / 2) + 'px;top:' + Math.max(0, (window.innerHeight / z - h) / 2) + 'px';
+          if (handle && handle.fit) handle.fit();
+        };
+        var handle = null;
+        place();
+        (document.body || document.documentElement).appendChild(host);
+        var done = function (ch, how) {
+          window.removeEventListener('resize', place);
+          if (host.parentNode) host.parentNode.removeChild(host);
+          emojiLayer = null;
+          resolve({ emoji: ch, focus: how !== 'outside' });
+        };
+        handle = E.open({ mount: box, kind: 'page', lang: language, locale: currentLocale(), words: emojiWords(), value: value, title: title, done: done });
+        place();
+        window.addEventListener('resize', place);
+        host.addEventListener('pointerdown', function (e) { if (e.composedPath && e.composedPath()[0] === host) handle.close(null, 'outside'); });
+        emojiLayer = handle;
+      });
+    }, function (err) { console.warn(err.message); return { emoji: null, focus: true }; });
+  }
+  // On the board: its sheet. No time limit: the teacher may take a while. The board answers { emoji, focus }.
+  function pickOnBoard(value, title) {
+    return new Promise(function (resolve) {
+      var id = ++reqSeq;
+      if (emojiAsk) emojiAsk.resolve({ emoji: null, focus: false });
+      emojiAsk = { id: id, resolve: resolve };
+      pending[id] = {
+        resolve: function (r) { if (emojiAsk && emojiAsk.id === id) emojiAsk = null; resolve(r && typeof r === 'object' ? r : { emoji: null, focus: false }); },
+        reject: function () { if (emojiAsk && emojiAsk.id === id) emojiAsk = null; resolve({ emoji: null, focus: false }); }
+      };
+      post('emoji', { reqId: id, value: value, title: title, language: language, locale: currentLocale(), words: emojiWords() });
+    });
+  }
+  // The emoji itself, never longer than one emoji can be.
+  var EMOJI_RE = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+  function emojiOrNull(v) { return typeof v === 'string' && v.length <= 32 && EMOJI_RE.test(v) ? v : null; }
 
   // ---------------------------------------------------------- public API
   function windowOp(op, args) {
@@ -1022,6 +1269,28 @@
       return readyPromise.then(function () {
         if (standalone) console.info('[21Board toast] ' + text); else post('toast', { text: String(text) });
       });
+    },
+
+    // ---- Emoji (docs/WIDGET-SDK.md, "Emoji").
+    /** Opens the emoji picker. options: { value: the emoji it has now, title: the picker's name for screen readers }.
+     *  Resolves with the emoji picked, or null when it's closed. The keyboard goes back where it was. */
+    pickEmoji: function (options) {
+      options = options || {};
+      var value = emojiOrNull(options.value), title = options.title == null ? '' : String(options.title).slice(0, 80);
+      var from = document.activeElement;
+      return readyPromise.then(function () {
+        if (context && context.locked) return { emoji: null, focus: false };
+        return !standalone && context && context.emojiSheet && context.host === 'board' ? pickOnBoard(value, title) : pickInPage(value, title);
+      }).then(function (r) {
+        if (r.focus && from && from !== document.body && from.isConnected && from.focus) { try { from.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+        return emojiOrNull(r.emoji);
+      });
+    },
+    /** The emoji for a name a teacher types, such as "Story time" 📖, or null: whole words only, from 3 letters on, in the
+     *  window's language and the School tab's class words in any language. */
+    suggestEmoji: function (text) {
+      return loadEmoji().then(function (E) { return E.load().then(function () { return E.suggest(String(text == null ? '' : text), language); }); })
+        .then(emojiOrNull, function () { return null; });
     },
 
     // ---- Words: your table, in English, Spanish, Russian, and Ukrainian (docs/WIDGET-SDK.md, "Languages").

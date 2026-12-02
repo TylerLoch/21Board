@@ -11,15 +11,15 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-28';
+const VERSION = '2026.12.01-32';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'a3d74c37';
+const BUILD = 'c1c0ead6';
 const FILES = {
-  './': '4d0f62de349a29eb',
-  'index.html': '4d0f62de349a29eb',
-  'board.js': '18e0cbc11180eac3',
-  'sdk/board21.js': 'fa79ad4c15815e90',
+  './': 'b6ed2e656f5ca196',
+  'index.html': 'b6ed2e656f5ca196',
+  'board.js': 'a2034394a3975633',
+  'sdk/board21.js': 'ddf571f884b48e68',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '66f08fd9190f8a95',
   'sdk/lab.html': '0f64e592aad54c02',
@@ -33,8 +33,16 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'c7c0e6c5dd2b54f1',
+  'sdk/app.js': '8ddd562ccc624489',
   'sdk/app-words.js': 'c66249d9b037dfff',
+  'sdk/emoji/picker.js': 'd6588136e85f6455',
+  'sdk/emoji/emoji.json': '22c2fcf5c35db711',
+  'sdk/emoji/school.json': 'be88605b9410dcc1',
+  'sdk/emoji/words-en.json': '4522c2ed73e74b6b',
+  'sdk/emoji/words-es.json': '5524f1192cec0921',
+  'sdk/emoji/words-ru.json': '33ca7575d11097bd',
+  'sdk/emoji/words-uk.json': '77f7da70afe9ca52',
+  'sdk/emoji/LICENSE.txt': '17d2c0aac30505d4',
   'widgets/timer/index.html': 'fb83a4214418e91a',
   'widgets/timer/words.js': '803b204fe0fbc1d5',
   'widgets/timer-old/index.html': 'a65d358174d78d83',
@@ -96,7 +104,7 @@ const FILES = {
   'widgets/weather/index.html': '85d35170a92d3780',
   'widgets/weather/calendar.js': '6b801ee9abb6d70d',
   'widgets/weather/words.js': '6442ee3b1c8c4cde',
-  'widgets/sdk-playground/index.html': '0b3079afeddc859f',
+  'widgets/sdk-playground/index.html': '5900911a8e0b9cc6',
   'widgets/timer/app/': 'e1874cd3098aa1bf',
   'widgets/timer/app/index.html': 'e1874cd3098aa1bf',
   'widgets/timer/app/manifest.webmanifest': '59762237de8e023b',
@@ -153,7 +161,16 @@ const SHELL_FILES = [
   'fonts/Inter-OFL.txt',
   // 21Board apps: the host that runs a widget in a window of its own, and its words
   'sdk/app.js',
-  'sdk/app-words.js'
+  'sdk/app-words.js',
+  // The emoji picker (Board21.pickEmoji): its code, its data, and the data's licenses, loaded when it first opens
+  'sdk/emoji/picker.js',
+  'sdk/emoji/emoji.json',
+  'sdk/emoji/school.json',
+  'sdk/emoji/words-en.json',
+  'sdk/emoji/words-es.json',
+  'sdk/emoji/words-ru.json',
+  'sdk/emoji/words-uk.json',
+  'sdk/emoji/LICENSE.txt'
 ];
 
 // (Not the district's own apps, `external`: they come from their own sites, which keep their own offline copies.

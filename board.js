@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-28';
-  const BOARD_BUILD = 'a3d74c37';
+  const BOARD_VERSION = '2026.12.01-32';
+  const BOARD_BUILD = 'c1c0ead6';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -1656,6 +1656,7 @@
     BoardPhoto.place();
     CornerClock.place();   // section 12b: beside a Widget Picker button, at --ui
     HistorySheet.place();  // section 13c: Board history's columns, at --ui
+    EmojiSheet.place();    // section 11a: beside its window, at --ui
   }
 
   // The visible screen expressed in layout space (may extend past the 16:9 board on one axis).
@@ -2162,6 +2163,7 @@
 
     reload(left = false) {
       Inter.forget(this, true);
+      EmojiSheet.forget(this);
       this.rt = {}; this.menuItems = []; this.subtitle = ''; this.connected = false; this.lastInfo = ''; this.left = left;
       if (Menu.win === this) Menu.close();
       this.renderTitle();
@@ -2171,6 +2173,7 @@
 
     destroy() {
       Inter.forget(this, false);
+      EmojiSheet.forget(this);
       if (this.iframe) this.iframe.src = 'about:blank';
       this.el.remove();
     }
@@ -2321,7 +2324,8 @@
             locale: this.widget.languages.length > 1 ? LANG_LOCALES[this.frameLang] : navigator.language || 'en-US', devMode: !!S.settings.devMode || !!LAB,
             host: LAB ? 'dev' : 'board',  // 'dev': the widget dev window (the SDK then reports errors to it)
             kiosk: KIOSK,                 // ChromeOS kiosk: links can't open new windows, no file access by default
-            locked: !!Lock.mode()         // the board is locked (section 12b): a widget can hold back its own editing
+            locked: !!Lock.mode(),        // the board is locked (section 12b): a widget can hold back its own editing
+            emojiSheet: !LAB && !this.widget.sealed   // Board21.pickEmoji() asks the board for its sheet (section 11a)
           };
           if (Timers.follows(this)) context.timers = Timers.forInit(this);   // (the Traffic Light and the Clock only)
           if (Timers.rings(this)) { context.ring = Timers.ringInfo(); this.ringSig = JSON.stringify(context.ring); }   // (Board Sync's ring device: the Timer and the Task Timer)
@@ -2383,6 +2387,7 @@
           if (Menu.win === this) { Menu.render(); Menu.position(); }   // (placed again: its size, and in two columns where each column starts, may change)
           break;
         case 'toast': toast(String(m.text || '').slice(0, 200)); break;
+        case 'emoji': EmojiSheet.open(this, m); break;
         case 'devLog': if (LAB) LabBridge.post('log', { level: String(m.level || 'error'), text: String(m.text || '').slice(0, 4000) }); break;
       }
     }
@@ -4609,6 +4614,108 @@
   }
 
   // =====================================================================
+  // 11a. The emoji sheet: one emoji picker for the whole board
+  // ---------------------------------------------------------------------
+  // A widget's Board21.pickEmoji() asks for it (the SDK's 'emoji' message). The board draws sdk/emoji/picker.js's picker
+  // beside the window, on its right, else its left, else over it, at the size of its menus (--ui): a small window never
+  // squeezes it. It closes on a pick, Escape, or its ✕, and the keyboard goes back to the window (the SDK puts it on the
+  // widget's button). A tap anywhere outside closes it too and goes where it was tapped, as do Lock, another widget asking,
+  // a page switch, and its window closing. The widget sends the picker's words in the window's language (the common
+  // words b21.emoji.*). Not in the dev window, nor for an uploaded file: there the SDK draws it in the widget's page
+  // (init context.emojiSheet). Recent picks and the skin tone are the picker's, on this device only.
+  const EmojiSheet = {
+    win: null,      // the window it's open for
+    req: null,      // { win, reqId }: the widget's request, from asking until it's answered
+    handle: null,   // the picker (Board21Emoji.open)
+    host: null,     // #emoji-sheet, with the picker in its shadow root
+    script: null,
+
+    load() {
+      if (window.Board21Emoji) return Promise.resolve(window.Board21Emoji);
+      if (!this.script) {
+        this.script = new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.charset = 'utf-8';
+          s.src = 'sdk/emoji/picker.js';
+          s.onload = () => (window.Board21Emoji ? resolve(window.Board21Emoji) : reject(new Error('no picker')));
+          s.onerror = () => reject(new Error('sdk/emoji/picker.js did not load'));
+          document.head.appendChild(s);
+        });
+        this.script.catch(() => { this.script = null; });
+      }
+      return this.script;
+    },
+    // The words the widget sent: texts, or a plural row's forms, each one short. Shown only as text.
+    words(w) {
+      const out = {}, text = v => (typeof v === 'string' ? v.slice(0, 200) : '');
+      if (!w || typeof w !== 'object') return out;
+      for (const k of Object.keys(w).slice(0, 80)) {
+        if (!/^[a-z][a-zA-Z0-9.]{0,40}$/.test(k)) continue;
+        const v = w[k];
+        if (typeof v === 'string') out[k] = text(v);
+        else if (v && typeof v === 'object') { const f = {}; for (const c of ['zero', 'one', 'two', 'few', 'many', 'other']) if (typeof v[c] === 'string') f[c] = text(v[c]); out[k] = f; }
+      }
+      return out;
+    },
+    async open(win, m) {
+      const answer = r => win.ack(m.reqId, true, r);
+      if (Lock.on() || S.wins.get(win.ikey) !== win) { answer({ emoji: null, focus: false }); return; }
+      closePopups();   // (the menus, and the sheet if another window, or this one, asked before)
+      const req = this.req = { win, reqId: m.reqId };
+      let E;
+      try { E = await this.load(); } catch (e) { E = null; }
+      if (this.req !== req) return;   // (closed while it loaded: answered then)
+      if (!E || Lock.on() || S.wins.get(win.ikey) !== win) { this.req = null; answer({ emoji: null, focus: !!E }); return; }
+      const host = this.host = document.createElement('div');
+      host.id = 'emoji-sheet';
+      host.style.cssText = 'position:fixed;z-index:1100;left:0;top:0;zoom:var(--ui, 1)';
+      const box = document.createElement('div');
+      box.style.cssText = 'width:100%;height:100%';
+      host.attachShadow({ mode: 'open' }).appendChild(box);
+      document.body.appendChild(host);
+      this.win = win;
+      const lang = Lang.want(win);
+      this.handle = E.open({
+        mount: box, kind: 'board', lang, locale: LANG_LOCALES[lang], words: this.words(m.words),
+        value: typeof m.value === 'string' ? m.value.slice(0, 32) : null, title: String(m.title || '').slice(0, 80),
+        done: (ch, how) => this.done(req, ch, how)
+      });
+      this.place();
+      document.addEventListener('pointerdown', this.away, true);
+    },
+    // A tap outside it, on the board (a tap in a window's widget closes it through closePopups).
+    away: e => { if (EmojiSheet.host && !EmojiSheet.host.contains(e.target)) EmojiSheet.close(); },
+    done(req, ch, how) {
+      document.removeEventListener('pointerdown', this.away, true);
+      if (this.host) this.host.remove();
+      this.host = this.handle = this.win = null;
+      if (this.req === req) this.req = null;
+      const back = how !== 'outside', w = req.win;
+      if (back && S.wins.get(w.ikey) === w && w.iframe) { try { w.iframe.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+      w.ack(req.reqId, true, { emoji: typeof ch === 'string' ? ch : null, focus: back });
+    },
+    // Closed with nothing picked; the keyboard stays where it went.
+    close() {
+      if (this.handle) this.handle.close(null, 'outside');
+      else if (this.req) { const r = this.req; this.req = null; r.win.ack(r.reqId, true, { emoji: null, focus: false }); }
+    },
+    forget(win) { if (this.win === win || (this.req && this.req.win === win)) this.close(); },
+    // Beside the window: right, else left, else over it, level with its top, all of it on the screen.
+    place() {
+      const w = this.win, host = this.host;
+      if (!w || !host) return;
+      const ui = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 10;
+      const W = Math.min(520, (vw - 2 * M) / ui), H = Math.min(600, (vh - 2 * M) / ui), sw = W * ui, sh = H * ui;
+      const r = w.el.getBoundingClientRect();
+      const x = vw - r.right - GAP - M >= sw ? r.right + GAP : r.left - GAP - M >= sw ? r.left - GAP - sw : clamp(r.left + r.width / 2 - sw / 2, M, vw - M - sw);
+      const y = clamp(r.top, M, Math.max(M, vh - M - sh));
+      host.style.width = W + 'px'; host.style.height = H + 'px';
+      host.style.left = x / ui + 'px'; host.style.top = y / ui + 'px';
+      if (this.handle && this.handle.fit) this.handle.fit();
+    }
+  };
+
+  // =====================================================================
   // 11b. Pages: more than one board
   // ---------------------------------------------------------------------
   // Each page is a board of its own (board:<b>, inst:<b>:…, see section 3); the teacher flips between them with
@@ -6057,7 +6164,8 @@
   const OFL = 'SIL Open Font License 1.1';
   const ABOUT_FONTS = [['Inter', 'by Rasmus Andersson and the Inter Project Authors', OFL],
     ['Excalifont', 'by Excalidraw', OFL], ['Crayon Libre', 'by GGBotNet', 'CC0 1.0'],
-    ['Weather data', 'by Open-Meteo', 'CC BY 4.0'], ['Weather data', 'by the National Weather Service', 'Public domain']];   // (the fonts, then the Weather widget's two sources)
+    ['Weather data', 'by Open-Meteo', 'CC BY 4.0'], ['Weather data', 'by the National Weather Service', 'Public domain'],
+    ['Emoji data', 'by emojibase-data', 'MIT'], ['Emoji names', 'by Unicode CLDR', 'Unicode License v3']];   // (the fonts, the Weather widget's two sources, then the emoji picker's data: sdk/emoji/LICENSE.txt)
   function aboutSettings(note) {
     // (Each on a line of its own: the release, the offline copy when it is another build (refreshStatus), where work is stored.)
     const release = `<div class="about"><span>21Board <span id="st-version">${esc(RELEASE)}</span> · Widget SDK protocol ${SDK_PROTOCOL}</span><span id="st-cache"></span>${note ? '' : `
@@ -13427,6 +13535,7 @@
   };
 
   function closePopups(opts = {}) {
+    EmojiSheet.close();
     Picker.close();
     Pages.closeMenu();
     Menu.close();
