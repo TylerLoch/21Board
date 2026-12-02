@@ -835,7 +835,11 @@ const oneFile = id => {
   const read = f => fs.readFileSync(path.join(ROOT, 'widgets', id, f), 'utf8'), tag = '<script src="words.js"></script>', src = read('index.html');
   if (!src.includes(tag)) throw new Error(`widgets/${id}/index.html has no ${tag}`);
   const out = OUT + id + '-one-file.html';
-  fs.writeFileSync(out, src.replace(tag, () => '<script>\n' + read('words.js') + '</script>'));
+  // A widget that uses the shared picture cards (widgets/cards.js) carries them inside the one file too.
+  const cards = '<script src="../cards.js"></script>';
+  const one = src.replace(tag, () => '<script>\n' + read('words.js') + '</script>')
+    .replace(cards, () => '<script>\n' + fs.readFileSync(path.join(ROOT, 'widgets', 'cards.js'), 'utf8') + '</script>');
+  fs.writeFileSync(out, one);
   return out;
 };
 // A window's language, chosen as a teacher does: its menu's Language, then the language. Resolves true once the window has

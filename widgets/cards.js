@@ -11,7 +11,7 @@
 //   and its words in English, Spanish, Russian, and Ukrainian.
 // A card's name shows under its picture. Students read them. A thing or an action, never a command: a noun or an
 // infinitive. Short words a young student knows.
-// Load it after the SDK, with a relative path: <script src="../cards.js"></script>. It adds the cards' words, so
+// Load it after the SDK, with a relative path: a script tag with src="../cards.js". It adds the cards' words, so
 // Board21.t(card.word) shows a card's name in the window's language. node tools/words.js checks it.
 // Change any text in quotes. Keep each emoji as it is. Rules: docs/TRANSLATING.md.
 var BOARD21_CARDS = [
