@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-26';
-  const BOARD_BUILD = '6a628fb8';
+  const BOARD_BUILD = 'b01f55ad';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -4272,7 +4272,7 @@
       this.render();
       this.el.classList.add('open');
       this.position();
-      const first = $('button', this.el);
+      const first = $('button:not(:disabled)', this.el);
       if (first && document.activeElement === win.labelEl) first.focus();
     },
 

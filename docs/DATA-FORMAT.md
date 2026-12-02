@@ -695,13 +695,14 @@ its Board Sync key, while it runs or shows Time's up with Board Sync on. A time'
 has passed, opens ready at its full time, and the board's `timers` leave it out. `undo` is there while Undo has
 something to take back: up to 20 earlier states, oldest first, each `{ duration, remaining, endsAt, endedAt, startedOn,
 then }` and never with `undo` inside. A step's `remaining` is its time left when the change was made, also while it ran.
-`then` is `{ left, run }`, the time left just after the change and whether it ran then. Undo puts back the step's time
-left less the time that ran since, so time that has passed never comes back. Each step is checked when read, and one
+`then` is `{ left, run, at }`, the time left just after the change, whether it ran then, and when. Undo puts back the
+step's time left less the time that ran since, so time that has passed never comes back. After a Reset that stopped it,
+all the time since `at` has passed. Each step is checked when read, and one
 that doesn't fit is dropped. An older release ignores `endedAt`, `startedOn`, and `undo` and drops them when it saves.
 Its config is `{ sound, warn, warnSound, endTime }`. `warn` is how many minutes before
 the end it turns amber. It's `0` for Off, `1`, `2`, or `5`, and a missing or unknown one reads as `1`. `warnSound` is
-`true` for a soft tone as the warning starts, and off when missing. `endTime` is `true` for End time, when it ends shown
-under the time while it runs, and off when missing. Whether it is amber is never saved. A new Timer
+`true` for a soft tone as the warning starts, and off when missing. `endTime` is `true` while End time is on, and off
+when missing. Whether it is amber is never saved. A new Timer
 starts with the `sound`, `warn`, and `warnSound` of the Timer on its page whose config changed last. The Old Timer
 (`timer-old`) saves `{ duration, remaining, endsAt }` and `{ sound, warn }`. It's temporary.
 
@@ -720,9 +721,9 @@ goal }`. `goal` is `"short"` or `"long"`, and the rest are `true` or `false`. A 
 Hundredths and Laps on, the rest off, and Shortest. Records are content, so a template never carries them.
 
 The Traffic Light (`traffic-light`) saves `{ active: "red" | "yellow" | "green" | null }`, the color the teacher
-chose. Its config is `{ follow: true }` while Follow timers is on. Following, a time's up less than 30 seconds old, by
-its `endedAt` in the board's `timers`, keeps it red. Then it follows the running or paused Timer with the least time
-left, and with none, a time's up keeps it red. The color it follows is never saved. A color
+chose. Its config is `{ follow: true }` while Follow timers is on. While it follows timers, a time's up keeps it red for
+30 seconds, by its `endedAt` in the board's `timers`. Then it follows the running or paused Timer with the least time
+left. With none, it stays red. The color it follows is never saved. A color
 tapped while following is kept as the window closes, with `over` naming the window and color it followed then, such as
 `"timer:1 green"`. The window drops `over` when it starts again, and the tap shows until that color changes.
 

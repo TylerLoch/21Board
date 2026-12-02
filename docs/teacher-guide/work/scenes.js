@@ -189,8 +189,7 @@ SCENES.picker = async () => {
 
 // ---- 4. w-<id>.jpg: one window each
 const W = {
-  // Running, with End time on: Ends at … under the time.
-  timer: { r: { w: 1040, h: 760 }, set: async (p, ik) => { await choose(p, ik, 'End time', { exact: true }); await startTimer(p, ik); await wait(p, 6000); log('  ends', JSON.stringify(await frame(p, ik).locator('#ends').innerText())); } },
+  timer: { r: { w: 1040, h: 760 }, set: async (p, ik) => { await startTimer(p, ik); await wait(p, 6000); } },
   // Running with Lap list on, after a lap for each of five runners. (The 16:9 board's default window grows for the list.)
   stopwatch: { r: { w: 1100, h: 660 }, set: async (p, ik) => { await choose(p, ik, 'Lap list', { exact: true }); await lapsRun(p, ik, [5200, 4600, 3900, 5300, 4400], 2600); } },
   'task-timer': { r: { w: 1120, h: 840 }, set: async (p, ik) => { await taskSchedule(p, ik, [{ name: 'Reading', min: 20, emoji: 'book' }, { name: 'Writing', min: 15, emoji: 'pencil' }, { name: 'Clean up', min: 5, emoji: 'broom' }]); await frame(p, ik).locator('#btn-playpause').click(); await wait(p, 5000); } },
@@ -256,6 +255,22 @@ for (const [id, cfg] of Object.entries(W)) {
     await ctx.close();
   };
 }
+
+// ---- 4a. w-timer-keypad.jpg: the Timer card. ⌨ tapped and 7 3 0 typed on the keypad, in the window w-timer.jpg shows.
+// (The window stays chosen: the keypad closes when another window is.)
+SCENES['w-timer-keypad'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'timer');
+  await setRect(p, ik, { x: Math.round((2400 - W.timer.r.w) / 2), y: Math.round((1290 - W.timer.r.h) / 2), w: W.timer.r.w, h: W.timer.r.h });
+  await wait(p, 800);
+  const f = frame(p, ik);
+  await f.locator('#typeChip').click();
+  for (const k of ['7', '3', '0']) await f.locator(`#keys [data-k="${k}"]`).click();
+  await wait(p, 500);
+  log('  shown', JSON.stringify(await f.locator('#display').innerText()));
+  await shot(p, 'w-timer-keypad.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
 
 // ---- 4b. w-name-picker-groups.jpg: the guide's eight names in two groups, beside the wheel in the Name Picker's card.
 SCENES['w-name-picker-groups'] = async () => {

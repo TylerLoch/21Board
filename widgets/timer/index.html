@@ -146,9 +146,11 @@
   // ---- Undo: the last 20 changes to the time, saved with it, so they live through a reload, a language change, and
   // Board Sync. A picked or typed time, Reset, +1:00, Subtract one minute, and Start over are changes; Start and Pause
   // aren't. Each step is the state before a change, its time left then as remaining (also while it ran), and then: the
-  // time left just after the change and whether it ran. Undo puts back the time left before the change, less the time
-  // that ran since, so time that has passed never comes back. It keeps a Start or a Pause made since the change, and
-  // otherwise puts back whether it ran: an undone Reset runs on, and an undone Start over is Time's up! again, quietly.
+  // time left just after the change, whether it ran, and when (at). Undo puts back the time left before the change, less
+  // the time that ran since, so time that has passed never comes back. A Reset that stopped it counts all the time since
+  // as passed, unless it was started and paused again since: an undone Reset ends when it would have. Undo keeps a Start
+  // or a Pause made since the change, and otherwise puts back whether it ran: an undone Reset runs on, and an undone Start
+  // over is Time's up! again, quietly.
   const MAX_UNDO = 20;
   function readUndo(l) {
     const ms = v => typeof v === 'number' && v >= 0 && v <= DAY;
@@ -158,6 +160,7 @@
       if (typeof u.startedOn === 'string' && DEV_RE.test(u.startedOn)) s.startedOn = u.startedOn;
       const t = u.then && typeof u.then === 'object' ? u.then : {};
       s.then = { left: ms(t.left) ? t.left : s.remaining, run: t.run === true };
+      if (typeof t.at === 'number' && isFinite(t.at)) s.then.at = t.at;
       return s;
     });
   }
@@ -172,7 +175,7 @@
   // After a change: its step goes on Undo, unless nothing changed.
   function changed(s) {
     if (s.duration === state.duration && s.endsAt === state.endsAt && (s.endsAt !== null || s.remaining === state.remaining)) return;
-    s.then = { left: left(), run: running() };
+    s.then = { left: left(), run: running(), at: Date.now() };
     undo.push(s);
     if (undo.length > MAX_UNDO) undo.splice(0, undo.length - MAX_UNDO);
   }
@@ -182,7 +185,10 @@
     if (!s) return;
     hush();
     const now = Date.now(), runNow = running(), startedOn = state.startedOn || s.startedOn;
-    const run = runNow !== s.then.run ? runNow : s.endsAt !== null, ms = s.remaining - Math.max(0, s.then.left - left());
+    const run = runNow !== s.then.run ? runNow : s.endsAt !== null;
+    let ran = Math.max(0, s.then.left - left());
+    if (s.endsAt !== null && !s.then.run && typeof s.then.at === 'number' && (runNow || ran === 0)) ran = Math.max(ran, now - s.then.at);   // (a Reset that stopped it)
+    const ms = s.remaining - ran;
     if (ms <= 0 && s.duration > 0) {
       state = { duration: s.duration, remaining: 0, endsAt: null, endedAt: typeof s.endedAt === 'number' ? s.endedAt : now + ms };
       finishedAlerted = true;
@@ -260,7 +266,8 @@
       barH: clamp(6, Math.round(8 * s), 18), btnH, btnF: clamp(17, Math.round(btnH * 0.36), 52), chipH, chipF: clamp(15, Math.round(chipH * 0.36), 40), kg: clamp(6, Math.round(8 * s), 16) };
   };
   // The keypad's 12 keys, k px each, 48 at least: at the right of the time and the presets, as tall as both and at most
-  // 45% of the width (side), or where that leaves them under 48 px, under the time with the presets below them. y is the
+  // 45% of the width (side), or under the time with the presets below them where that makes them a quarter bigger, as in
+  // a tall, narrow window, or where side leaves them under 48 px. y is the
   // top of the buttons' row less a gap, so the room is from top to y. In the 21Timer app the keys start below its name
   // tab, which sits over the window's top edge.
   function keypad(W, top0, y, m) {
@@ -268,8 +275,8 @@
     const room = y - top, across = W - 2 * m.pad, least = 3 * m.chipH + 16;   // (the presets' least: 1, 5, and ⌨)
     const most = (across - m.gap - least - 2 * m.kg) / 3;
     const sideK = Math.floor(Math.min((room - 3 * m.kg) / 4, Math.max((across * 0.45 - 2 * m.kg) / 3, Math.min(48, most)), 130));
-    const stackK = Math.floor(Math.min((room - 2 * m.gap - m.chipH - 56 - 3 * m.kg) / 4, (across - 2 * m.kg) / 3, 130));
-    const side = sideK >= 48 || sideK >= stackK, k = Math.max(20, side ? sideK : stackK);
+    const stackK = Math.floor(Math.min((room - 2 * m.gap - m.chipH - Math.max(56, room * 0.2) - 3 * m.kg) / 4, (across - 2 * m.kg) / 3, 130));   // (a fifth of the room stays for the time)
+    const side = sideK >= 48 ? sideK * 1.25 >= stackK : sideK >= stackK, k = Math.max(20, side ? sideK : stackK);
     const w = 3 * k + 2 * m.kg, h = 4 * k + 3 * m.kg;
     if (side) {
       const leftW = across - m.gap - w;
@@ -356,7 +363,7 @@
     // never changes size as it counts. (Its digits' ink is about 0.73 of their type size, centered in its row, which is at
     // least 0.78 of it: with the row as its line height, Inter's digits sit in the middle.) While typing, the longest time
     // the digits typed so far can show.
-    const pattern = kp ? (kp.digits.length > 4 ? '00:00:00' : '00:00') : fmt(Math.max(state.duration, left())).replace(/\d/g, '0');
+    const pattern = kp ? (typedText().text.length > 5 ? '00:00:00' : '00:00') : fmt(Math.max(state.duration, left())).replace(/\d/g, '0');
     const perPx = textW(pattern, 100, 700, true) / 100;
     const timeFont = R => Math.max(10, Math.floor(Math.min(R.time.h / 0.78, (R.time.w || W - 2 * pad) / perPx)));
     const low = corners && corners.low;
@@ -464,7 +471,7 @@
     const ms = left(), p = phase(), warn = inWarn();
     // A change that moves rows (the presets coming or going, the keypad, End time, a longer time) lays the face out again.
     const ends = !kp && p === 'run' && endTimeOn() ? endsText() : '';
-    const lsig = [p === 'set' ? 'c' : '', kp ? 'k' + (kp.digits.length > 4) : '', ends, fmt(Math.max(state.duration, ms)).replace(/\d/g, '0')].join('|');
+    const lsig = [p === 'set' ? 'c' : '', kp ? 'k' + (typedText().text.length > 5) : '', ends, fmt(Math.max(state.duration, ms)).replace(/\d/g, '0')].join('|');
     if (!force && lsig !== layoutSig) { layoutSig = lsig; layout(); return; }
     layoutSig = lsig;
     const text = fmt(ms), sig = [text, p, warn, kp ? kp.digits : '-'].join('|');
@@ -474,20 +481,21 @@
       if (force || p === 'pause') placeSign();   // (always with a new layout, so it never sits outside the window)
       document.body.classList.toggle('warn', warn);
       document.body.classList.toggle('done', p === 'up');
-      chips.forEach(b => b.classList.toggle('on', +b.dataset.min * 60000 === state.duration));
+      chips.forEach(b => b.classList.toggle('on', !kp && +b.dataset.min * 60000 === state.duration));
       // The bar: running, where it will be when this second ends, reached over the second (a 1-second transition).
       const at = p === 'run' ? Math.max(0, (Math.ceil(ms / 1000) - 1) * 1000) : ms;
       $('bar').style.transform = `scaleX(${state.duration ? Math.min(1, at / state.duration) : 0})`;
       setMenu();
     }
-    // The pause sign, only while paused. Opening paused, it shows at once, with no fade.
-    if ((p === 'pause') !== signOn) {
+    // The pause sign, only while paused, and not while typing. Opening paused, it shows at once, with no fade.
+    const paused = p === 'pause' && !kp;
+    if (paused !== signOn) {
       const sign = $('sign'), first = signOn === null;
       if (first) sign.style.transition = 'none';
-      sign.classList.toggle('on', p === 'pause');
-      document.body.classList.toggle('paused', p === 'pause');
+      sign.classList.toggle('on', paused);
+      document.body.classList.toggle('paused', paused);
       if (first) { void getComputedStyle(sign).opacity; sign.style.transition = ''; }   // (shown before the fade comes back)
-      signOn = p === 'pause';
+      signOn = paused;
     }
     // The main button: ▶ Start, ⏸ Pause, ▶ Resume while paused partway, and Start over at time's up, with no icon (▶
     // alone where its word has no room). Only touched when it changes, so a finger on it keeps its press, and the keyboard
@@ -510,11 +518,17 @@
   }
 
   // While typing, the digits typed so far in the time's place, from the right: 7 3 0 shows 7:30. The digits still to come
-  // are faint, so no digits typed shows a faint 0:00. As typed: 9 0 shows 0:90, and runs as 1:30.
-  function showTyped() {
+  // are faint. Before the first digit, the time Start would run shows, all faint. As typed: 9 0 shows 0:90, and runs as
+  // 1:30.
+  const ownTime = () => fmt(left() > 0 ? left() : state.duration);
+  function typedText() {
     const d = kp.digits, full = d.padStart(Math.max(3, d.length), '0');
+    if (!d) { const t = ownTime(); return { text: t, faint: t.replace(/:/g, '').length }; }
     const text = full.length > 4 ? `${full.slice(0, -4)}:${full.slice(-4, -2)}:${full.slice(-2)}` : `${full.slice(0, -2)}:${full.slice(-2)}`;
-    let faint = full.length - d.length;
+    return { text, faint: full.length - d.length };
+  }
+  function showTyped() {
+    let { text, faint } = typedText();
     const out = [];
     for (const ch of text) {
       if (faint > 0) { const sp = document.createElement('span'); sp.className = 'dim'; sp.textContent = ch; out.push(sp); } else out.push(document.createTextNode(ch));
@@ -898,7 +912,7 @@
       const ms = Math.min(typedMs(d), MAX_TYPED);
       finishedAlerted = false;
       state = { duration: ms, remaining: ms, endsAt: null };
-      if (top) s.then = { left: ms, run: false }; else changed(s);
+      if (top) s.then = { left: ms, run: false, at: Date.now() }; else changed(s);
     }
     save(); plan(); render();
   }
@@ -937,6 +951,9 @@
     return b;
   }));
   $('keys').onclick = e => { const b = e.target.closest('button'); if (b) typeKey(b.dataset.k); };
+  // (A tapped key leaves the keyboard where it was, so Enter then closes the keypad and Space starts. Tab still reaches
+  // the keys.)
+  $('keys').addEventListener('mousedown', e => e.preventDefault());
   // A tap anywhere else closes it, once the tap has done its own work. So does the window losing the keyboard.
   document.addEventListener('click', e => { if (kp && !(e.target.closest && e.target.closest('#keys, #typeChip'))) closePad(); });
   Board21.on('blur', () => closePad());
@@ -944,9 +961,10 @@
   // ---- Keys, in the window that has the keyboard: Space starts and pauses, R resets, ↑ adds a minute, ↓ takes one away,
   // and number keys type a time (Backspace takes a digit back, and Escape or Enter closes the keypad). Not with Ctrl, ⌘,
   // or Alt, nor a key held down, and then a focused button isn't pressed either. A focused button takes Space and Enter
-  // itself, once.
+  // itself, once, but Space on ⌨ while the keypad is open starts.
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) { if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); return; }
+    if (e.key === ' ' && kp && e.target === typeChip) { go(); e.preventDefault(); return; }
     if (e.target && e.target.closest && e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
     if (/^[0-9]$/.test(e.key)) { if (kp) typeKey(e.key); else openPad(e.key); }
     else if (e.key === 'Backspace' && kp) typeKey('del');
