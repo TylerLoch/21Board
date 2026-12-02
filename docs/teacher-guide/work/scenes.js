@@ -256,7 +256,7 @@ for (const [id, cfg] of Object.entries(W)) {
   };
 }
 
-// ---- 4a. w-timer-keypad.jpg: the Timer card. ⌨ tapped and 7 3 0 typed on the keypad, in the window w-timer.jpg shows.
+// ---- 4a. w-timer-keypad.jpg: the Timer card. The dial pad tapped and 7 3 0 typed, in the window w-timer.jpg shows.
 // (The window stays chosen: the keypad closes when another window is.)
 SCENES['w-timer-keypad'] = async () => {
   const { ctx, p } = await newBoard();

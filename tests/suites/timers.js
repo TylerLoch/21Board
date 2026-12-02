@@ -3291,6 +3291,13 @@ module.exports = T => {
       const has = n => small.chips.includes(String(n)) || small.chips.includes(W.en.t('chip.min', { n }));
       ok(JSON.stringify(en.chips) === JSON.stringify(words) && (allWords || allNumbers) && has(1) && has(5) && JSON.stringify(small.names) === JSON.stringify(names),
         `English: 1m to 15m at 520 × 360; at 300 × 240 all words or all numbers, with 1 and 5, and each named "N minutes" (${en.chips.join(' ')}; ${small.chips.join(' ')})`);
+      // Spanish and Russian need more room beside the dial pad: 15 steps aside before the words give way to bare numbers.
+      const kept = ['es', 'ru'].map(lang => {
+        const L = chipLooks[`${lang} 520 × 360`], want = [1, 2, 3, 5, 10].map(n => W[lang].t('chip.min', { n })), type = L.parts.some(([n]) => n === 'chip type');
+        const good = JSON.stringify(L.chips) === JSON.stringify(want) && type && !L.cut.length;
+        return `${lang}: ${L.chips.join(' ')}${type ? ' ⌨' : ''}${L.cut.length ? ', cut: ' + L.cut.join('; ') : ''}${good ? '' : ' ✗'}`;
+      });
+      ok(!kept.some(x => x.endsWith('✗')), `Español and Русский at 520 × 360: the presets keep their words beside ⌨, with 15 stepping aside, and nothing cut (${kept.join(' | ')})`);
     });
 
     await part('Type sizes', async () => {
