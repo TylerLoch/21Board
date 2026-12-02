@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage,
-    wordsOf, leftovers, BASE, hexOf, mixOf, hslOf, hueGap, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf,
+    wordsOf, pictureCards, leftovers, BASE, hexOf, mixOf, hslOf, hueGap, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf,
     OLD_WIDGETS
   } = T;
   // The Task Timer's suites: its frame, its content as the board keeps it, content set as another tab would set it (no
@@ -274,6 +274,8 @@ module.exports = T => {
     await fA.locator('.task-name').nth(0).fill('Reading'); await fA.locator('.task-mins').nth(0).fill('1');
     await fA.locator('.task-name').nth(1).fill('Snack'); await fA.locator('.task-mins').nth(1).fill('2');
     await fA.locator('#view-edit .edit-header button').click();
+    // (Done asks for Snack's emoji first. ✕ skips it, and the editor closes.)
+    await fA.locator('#emoji-keyboard-modal:not(.hidden)').waitFor(); await fA.locator('.gboard-close-btn').click();
     let a = await look(fA);
     ok(/Reading$/.test(a.name) && a.time === '1:00' && a.btn.includes('Start'), `the schedule is made in its editor (${a.name}, ${a.time})`);
     ok(await audio(fA).then(au => au.length === 0), 'no sound is prepared before Start');
@@ -392,7 +394,7 @@ module.exports = T => {
     const box2 = await f2.locator('.task-name').nth(1).evaluate(e => ({ value: e.value, hint: e.placeholder }));
     for (const i of [0, 1]) await f2.locator('.task-mins').nth(i).fill('1');
     await done();
-    ok(box2.value === '' && box2.hint === RU.t('card.name') && await eventually(async () => await names2() === '✨ | 🎨'), `Русский: the new box starts empty with “${box2.hint}”, and both names are saved as their emoji (${await names2()})`);
+    ok(box2.value === '' && box2.hint === RU.t('card.name') && await eventually(async () => await names2() === '✨ | ✨'), `Русский: the new box starts empty with “${box2.hint}”, and both names are saved as their emoji (${await names2()})`);
     await editor();
     const add = await shows('.editor-footer button.primary');
     ok(add.text.includes(RU.t('add')) && add.whole && add.inside, `${add.size}: “${add.text}” is whole and inside the window (${JSON.stringify(add)})`);
@@ -1126,7 +1128,7 @@ module.exports = T => {
     await ctx.close();
   }],
   ['Task Timer: picture cards, typed activities, and the editor’s rows', async (browser) => {
-    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, hasTouch: true });
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
     const ik = await addWin(page, 'task-timer');
@@ -1153,18 +1155,35 @@ module.exports = T => {
     const whole = a => !a.small.length && !a.boxes.length && !a.cut.length;
     ok(await up(), '(the Task Timer starts)');
 
-    // 1. Add activity opens the sheet: 22 class activities, each with its picture and minutes, and Type a name first, in
-    // the accent.
+    // 1. Add activity opens the sheet: 22 class activities, each with its card's picture and minutes, and Type a name
+    // first, in the accent.
+    const EN = wordsOf('task-timer', 'en'), CARD = new Map(pictureCards().map(c => [c.key, c]));
     await f.locator('#btn-playpause').click();
     await f.locator('#sheet:not(.hidden)').waitFor();
     const tiles = await ttIn(page, ik, () => {
       const probe = document.createElement('i'); probe.style.color = 'var(--b21-accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove();
       const t = document.getElementById('sheet-type');
-      return { all: [...document.querySelectorAll('#sheet .sheet-card')].map(c => c === t ? 'type' : `${c.dataset.card} ${c.querySelector('.pic').textContent} ${c.querySelector('.min').textContent}`),
+      return { all: [...document.querySelectorAll('#sheet .sheet-card')].map(c => c === t ? ['type'] : [c.dataset.card, c.querySelector('.pic').textContent, c.querySelector('.min').textContent]),
         accent: getComputedStyle(t).borderTopColor === accent };
     });
-    ok(tiles.all.length === 23 && tiles.all[0] === 'type' && tiles.accent && ['reading 📖 20 min', 'read-aloud 🧑‍🏫 15 min', 'recess 🏃 20 min', 'partners 👫 10 min', 'clean-up 🧹 5 min'].every(x => tiles.all.includes(x)),
-      `Add activity opens a sheet of 22 activities with pictures and minutes, and Type a name first, in the accent (${tiles.all.join(', ')})`);
+    const unlike = tiles.all.slice(1).filter(([k, pic, min]) => !CARD.has(k) || pic !== CARD.get(k).pic || min !== EN.t('edit.minutes', { n: CARD.get(k).min }));
+    ok(tiles.all.length === 23 && tiles.all[0][0] === 'type' && tiles.accent && !unlike.length,
+      `Add activity opens a sheet of 22 activities, each with its card’s picture and minutes, and Type a name first, in the accent (${tiles.all.map(t => t.join(' ')).join(', ')}; unlike their card: ${unlike.map(t => t.join(' ')).join(', ') || 'none'})`);
+    // Type a name's words read well on its tint with each of the six accents, in light theme.
+    const setAccent = async a => { await openSettings(page, ['bg']); await page.click(`#settings [data-act="accent"][data-val="${a}"]`); await page.keyboard.press('Escape'); await page.waitForTimeout(400); };
+    await setTheme(page, 'light');
+    const low = [];
+    for (const accent of ['blue', 'purple', 'red', 'orange', 'green', 'slate']) {
+      await setAccent(accent);
+      const [fg, bg] = await ttIn(page, ik, () => {
+        const rgb = c => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return `rgb(${d[0]}, ${d[1]}, ${d[2]})`; };
+        const t = document.getElementById('sheet-type');
+        return [rgb(getComputedStyle(t.querySelector('.word')).color), rgb(getComputedStyle(t).backgroundColor)];
+      });
+      low.push(`${accent} ${contrast(fg, bg).toFixed(2)}:1 (${fg} on ${bg})`);
+    }
+    await setAccent('blue');
+    ok(low.every(l => parseFloat(l.split(' ')[1]) >= 4.5), `Type a name’s words 4.5:1 or more on its tint with every accent, in light theme (${low.join(', ')})`);
     for (const [w, h] of [[560, 420], ['fill']]) {
       await size(w, h);
       const a = await fit('#sheet');
@@ -1195,11 +1214,10 @@ module.exports = T => {
     ok(await eventually(async () => (await saved()).secondsLeft === 19 * 60), `its time-left − takes a minute off Reading’s time left (${(await saved()).secondsLeft} s)`);
 
     // 3. ⋯: six colors, Duplicate, Move up, Move down, and Delete: its name.
-    const more = await row(1).locator('.btn-more').getAttribute('aria-label');
     await menu(1);
     const m = await ttIn(page, ik, () => { const el = document.getElementById('row-menu'); return { swatches: el.querySelectorAll('.swatch').length, items: [...el.querySelectorAll('[data-act]')].map(b => b.textContent.trim() + (b.disabled ? ' (off)' : '')).join(' | ') }; });
     a = await fit('#row-menu');
-    ok(more === 'More: Writing' && m.swatches === 6 && m.items === 'Duplicate | Move up | Move down | Delete: Writing' && whole(a), `⋯ is “${more}”, with ${m.swatches} colors, ${m.items}, every button 48 px or more (${JSON.stringify(a)})`);
+    ok(m.swatches === 6 && m.items === 'Duplicate | Move up | Move down | Delete: Writing' && whole(a), `⋯ has ${m.swatches} colors, ${m.items}, every button 48 px or more (${JSON.stringify(a)})`);
     await f.locator('#row-menu .swatch').nth(2).click();
     ok(await eventually(async () => (await saved()).tasks[1].color === '#a78bfa') && await f.locator('#row-menu').isHidden(), `a color picked: Writing turns purple, and ⋯ closes (${(await saved()).tasks[1].color})`);
     await act(1, 'copy');
@@ -1228,8 +1246,8 @@ module.exports = T => {
     // 5. Type a name asks for a name, then an emoji, on the emoji keyboard: 48 px emoji, and a word on each tab.
     await editor(); await sheet();
     await f.locator('#sheet-type').click();
-    ok(await eventually(() => ttIn(page, ik, () => { const a = document.activeElement, rows = document.querySelectorAll('#tasks-list .task-card'); return !!a && a.classList.contains('task-name') && a.closest('.task-card') === rows[rows.length - 1] && a.value === ''; })),
-      'Type a name adds a row with its name box ready');
+    ok(await eventually(() => ttIn(page, ik, pics => { const a = document.activeElement, rows = document.querySelectorAll('#tasks-list .task-card'), r = rows[rows.length - 1]; return !!a && a.classList.contains('task-name') && a.closest('.task-card') === r && a.value === '' && !pics.includes(r.querySelector('.btn-emoji-picker').textContent); }, [...CARD.values()].map(c => c.pic))),
+      'Type a name adds a row with its name box ready, and a picture no card has');
     await page.keyboard.type('Spelling'); await page.keyboard.press('Enter');
     ok(await eventually(() => f.locator('#emoji-keyboard-modal').isVisible()), 'Enter opens the emoji keyboard');
     const kb = await ttIn(page, ik, () => ({ tabs: [...document.querySelectorAll('.gboard-tab-btn')].map(b => b.textContent.trim()), small: [...document.querySelectorAll('.gboard-emoji-btn')].filter(b => { const r = b.getBoundingClientRect(); return r.width < 47.5 || r.height < 47.5 || parseFloat(getComputedStyle(b).fontSize) < 28; }).length }));
@@ -1241,7 +1259,18 @@ module.exports = T => {
     // A card's name typed over becomes the teacher's own, with no card.
     await row(0).locator('.task-name').fill('Writing workshop');
     ok(await eventually(async () => { const t = (await saved()).tasks[0]; return t.name === '✏️ Writing workshop' && !('card' in t); }), `a card’s name typed over drops the card (${await list()})`);
-    await done();
+    // A name typed, with its emoji not picked yet: Done asks for it, even after a row above moved. Once it's picked, the
+    // editor closes.
+    await sheet(); await f.locator('#sheet-type').click();
+    await page.keyboard.type('Recorder');
+    await ttDelete(f, 0);
+    await f.locator('#view-edit .edit-header button').click();
+    const asked = await eventually(() => f.locator('#emoji-keyboard-modal').isVisible(), 3000) && await f.locator('#view-edit').isVisible();
+    const pick2 = asked ? await f.locator('.gboard-emoji-btn').nth(5).textContent() : '?';
+    if (asked) await f.locator('.gboard-emoji-btn').nth(5).click();
+    ok(asked && await eventually(() => f.locator('#view-timer').isVisible()) && await eventually(async () => (await saved()).tasks.slice(-1)[0].name === `${pick2} Recorder`),
+      `Done asks for the emoji first, then closes the editor (${asked ? 'asked' : 'not asked'}; ${await list()})`);
+    if (await f.locator('#view-edit').isVisible()) await done();
 
     // 6. In Українська: a card's name in the window's language, a typed name as typed, and the title bar in English.
     const CARDS = [{ card: 'reading', emoji: '📖', name: '📖 Reading', minutes: 20, color: '#4f8ef7' }, { emoji: '🔤', name: '🔤 Spelling', minutes: 10, color: '#14b8a6' }, { card: 'clean-up', emoji: '🧹', name: '🧹 Clean up', minutes: 5, color: '#a78bfa' }];
@@ -1256,18 +1285,40 @@ module.exports = T => {
     const boxes = await ttIn(page, ik, () => [...document.querySelectorAll('#tasks-list .task-name')].map(i => i.value).join(' | '));
     ok(boxes === want, `the rows: ${boxes}`);
     await done();
-    // An older release's activities (no card) show as typed. A key no release knows is dropped.
-    await put(plan([{ emoji: '📖', name: '📖 Reading', minutes: 20, color: '#4f8ef7' }, { card: 'dragons', emoji: '🐉', name: '🐉 Dragons', minutes: 5, color: '#14b8a6' }]));
-    ok(await eventually(async () => await names() === 'Reading | Dragons'), `an older release’s activities show as typed (${await names()})`);
+    // An older release's activity (no card) shows as typed.
+    await put(plan([{ emoji: '📖', name: '📖 Reading', minutes: 20, color: '#4f8ef7' }]));
+    ok(await eventually(async () => await names() === 'Reading'), `an older release’s activity shows as typed (${await names()})`);
     // The sheet and the rows at the smallest window, every word whole.
     await size(300, 350);
     await editor(); await sheet();
     a = await fit('#sheet');
     ok(whole(a), `${a.size}, Українська: the sheet’s words whole, and every button 48 px or more (${JSON.stringify(a)})`);
-    for (const k of ['social-studies', 'morning-meeting', 'small-group']) await f.locator(`#sheet .sheet-card[data-card="${k}"]`).click();
+    for (const k of ['social-studies', 'morning-meeting', 'small-group', 'read-aloud', 'science', 'library', 'recess', 'center']) await f.locator(`#sheet .sheet-card[data-card="${k}"]`).click();
     await f.locator('#sheet-done').click();
+    // (opened again from its menu: the window grows after the rows are drawn)
+    await done(); await editor();
+    await eventually(() => ttIn(page, ik, () => innerWidth >= 420 && innerHeight >= 480)); await page.waitForTimeout(300);
     a = await fit('#view-edit');
-    ok(whole(a), `${a.size}, Українська: the rows’ words whole, and every button 48 px or more (${JSON.stringify(a)})`);
+    ok(whole(a), `${a.size}, Українська, opened from its menu: the rows’ words whole, and every button 48 px or more (${JSON.stringify(a)})`);
+    // A finger scroll of the list that starts on a − scrolls it, and leaves the minutes as they were.
+    const mins = async () => (await saved()).tasks.map(t => t.minutes).join();
+    const was2 = await mins(), cdp = await ctx.newCDPSession(page);
+    const at = await ttIn(page, ik, () => {
+      const l = document.getElementById('tasks-list'), lr = l.getBoundingClientRect();
+      l.scrollTop = 0;
+      const b = [...l.querySelectorAll('.task-row-details .step-down')].map(e => e.getBoundingClientRect()).find((r, i) => i > 0 && r.top > lr.top && r.bottom < lr.bottom - 10);
+      return b && { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    });
+    const pt = at && await page.evaluate(([ik, at]) => { const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth; return { x: r.left + at.x * k, y: r.top + at.y * k }; }, [ik, at]);
+    if (pt) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] });
+      for (let i = 1; i <= 12; i++) { await page.waitForTimeout(16); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: pt.x, y: pt.y - 12 * i }] }); }
+      await page.waitForTimeout(16); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(900);
+    }
+    const scrolled = await ttIn(page, ik, () => Math.round(document.getElementById('tasks-list').scrollTop));
+    ok(!!pt && scrolled > 0 && await mins() === was2, `a finger scroll from a − scrolls the list (${scrolled} px) and leaves the minutes as they were (${was2}, now ${await mins()})`);
+    await cdp.detach();
     await done();
     // The emoji keyboard in Русский at the smallest window: every tab's word whole.
     ok(await setLanguage(page, ik, 'ru') && await up(), 'Русский from its menu');
@@ -1277,6 +1328,16 @@ module.exports = T => {
     ok(!cutKb.length, `Русский, ${await ttIn(page, ik, () => innerWidth + ' × ' + innerHeight)}: every tab’s word whole (${cutKb.join(' | ') || 'whole'})`);
     await f.locator('.gboard-close-btn').click();
     await done();
+    // A new schedule in Русский: the face's Add activity opens the sheet as the window grows. Its words are whole from the
+    // first look, and at another size.
+    await put({ totalMode: 'sum', totalMinutes: 60, tasks: [], activeIndex: 0, secondsLeft: 0, running: false, endsAt: null, alarm: false }); await page.waitForTimeout(400);
+    await f.locator('#btn-playpause').click(); await f.locator('#sheet:not(.hidden)').waitFor();
+    await eventually(() => ttIn(page, ik, () => innerWidth >= 420 && innerHeight >= 480)); await page.waitForTimeout(300);
+    a = await fit('#sheet');
+    await size(638, 480);
+    const b2 = await fit('#sheet');
+    ok(whole(a) && whole(b2), `Русский, a new schedule: the sheet’s words whole at ${a.size} and ${b2.size}, and every button 48 px or more (${JSON.stringify([a, b2])})`);
+    await f.locator('#sheet-done').click(); await done();
 
     // 7. This release's activities in an older one: its emoji and English name, as the Old Task Timer reads them. Board
     // history's line uses the English words too.

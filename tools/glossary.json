@@ -973,7 +973,7 @@
   "ru": "рисование",
   "uk": "малювання",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "K-5 art class is drawing class in ru/uk. Middle school: \"ИЗО\", \"образотворче мистецтво\". \"Art & coloring\": \"Arte y colorear\", \"Рисование и раскраски\", \"Малювання й розмальовки\"."
+  "note": "K-5 art class is drawing class in ru/uk. Middle school: \"ИЗО\", \"образотворче мистецтво\"."
  },
  {
   "en": "music",
@@ -1009,9 +1009,9 @@
  },
  {
   "en": "read aloud",
-  "es": "Lectura en voz alta",
-  "ru": "Чтение вслух",
-  "uk": "Читання вголос",
+  "es": "lectura en voz alta",
+  "ru": "чтение вслух",
+  "uk": "читання вголос",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
   "note": "The teacher reads a book to the class."
  },
@@ -1025,9 +1025,9 @@
  },
  {
   "en": "partner work",
-  "es": "Trabajo en parejas",
-  "ru": "Работа в парах",
-  "uk": "Робота в парах",
+  "es": "trabajo en parejas",
+  "ru": "работа в парах",
+  "uk": "робота в парах",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
   "note": ""
  },
@@ -1041,9 +1041,9 @@
  },
  {
   "en": "morning meeting",
-  "es": "Reunión de la mañana",
-  "ru": "Утренний круг",
-  "uk": "Ранкова зустріч",
+  "es": "reunión de la mañana",
+  "ru": "утренний круг",
+  "uk": "ранкова зустріч",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
   "note": "uk \"Ранкова зустріч\" is the New Ukrainian School’s own name for it."
  },

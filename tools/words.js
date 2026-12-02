@@ -250,6 +250,12 @@ function parseCards(rel, text) {
   const pick = v => Object.fromEntries(Object.keys(v).filter(f => !CARD_FIELDS.includes(f)).map(f => [f, v[f]]));
   return { window: Object.fromEntries(t.model.sections[0].rows.map(r => [r.key, pick(r.value)])) };
 }
+// The picture cards themselves, as the file lists them: { key, word, pic, group, min, only, en, es, ru, uk }.
+function cards(rel, text) {
+  const t = readCards(rel, text);
+  if (t.problem) throw new Error(t.problem);
+  return t.model.sections[0].rows.map(r => r.value);
+}
 // The picture cards laid out: each card's fields on its first line (key, word, pic, group, min, only, then note, max,
 // fill, and to), then each language on its own line; a blank line between groups, as the file had.
 function cardsText(t, LANGS) {
@@ -779,7 +785,7 @@ function apply(tsv, opts = {}) {
   return { writes, messages, changes, conflicts };
 }
 
-module.exports = { ROOT, HINTS, COLUMNS, loadRegion, parse, parseCards, check, summary, layout, list, glossary, sheet, apply };
+module.exports = { ROOT, HINTS, COLUMNS, loadRegion, parse, parseCards, cards, check, summary, layout, list, glossary, sheet, apply };
 
 // ---- The command line.
 if (require.main === module) {

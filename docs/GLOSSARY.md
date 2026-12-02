@@ -286,16 +286,16 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | note (written) | nota | заметка | нотатка | — | The Notes widget, as in the phone apps "Notas", "Заметки", "Нотатки". ru and uk "записка" is a note left for someone. |
 | math | matemáticas | математика | математика | HB-ES p3, HB-RU p4, NL-2024-02-UK p4 |  |
 | science | ciencias | естествознание | природознавство | NL-2024-04-ES p4, NL-2024-04-RU p4 | NL: "Evaluación de ciencias", "естественных наук". ru "наука" alone is wrong for the school subject. For middle school "естественные науки", "природничі науки". |
-| art | arte | рисование | малювання | — | K-5 art class is drawing class in ru/uk. Middle school: "ИЗО", "образотворче мистецтво". "Art & coloring": "Arte y colorear", "Рисование и раскраски", "Малювання й розмальовки". |
+| art | arte | рисование | малювання | — | K-5 art class is drawing class in ru/uk. Middle school: "ИЗО", "образотворче мистецтво". |
 | music | música | музыка | музика | NL-2023-12-RU p2 | "Music class": "Clase de música", "Урок музыки", "Урок музики". |
 | PE; gym | educación física; gimnasio | физкультура; спортзал | фізкультура; спортзал | HB-ES p40, HB-RU p39, NL-2023-10-UK p6, NL-2023-11-ES p4, NL-2023-11-UK p4 | Class: "educación física", "физкультура" (HB-RU p39), "фізкультура". Room: "gimnasio", "спортзал". |
 | library | biblioteca | библиотека | бібліотека | NL-2023-10-ES p6, NL-2023-10-RU p6, NL-2023-10-UK p6 |  |
 | social studies | estudios sociales | обществознание | суспільствознавство | — | The school subject. ru "окружающий мир" is the elementary subject in Russia; a reviewer may prefer it for K-5. |
-| read aloud | Lectura en voz alta | Чтение вслух | Читання вголос | — | The teacher reads a book to the class. |
+| read aloud | lectura en voz alta | чтение вслух | читання вголос | — | The teacher reads a book to the class. |
 | small group | grupo pequeño | работа в малой группе | робота в малій групі | — | A few students work with the teacher. As a picture card, ru and uk name the work. |
-| partner work | Trabajo en parejas | Работа в парах | Робота в парах | — |  |
+| partner work | trabajo en parejas | работа в парах | робота в парах | — |  |
 | center (learning station) | centro | станция | станція | — | A station students move through in turn. ru and uk "станция", "станція", as in station rotation. |
-| morning meeting | Reunión de la mañana | Утренний круг | Ранкова зустріч | — | uk "Ранкова зустріч" is the New Ukrainian School’s own name for it. |
+| morning meeting | reunión de la mañana | утренний круг | ранкова зустріч | — | uk "Ранкова зустріч" is the New Ukrainian School’s own name for it. |
 | nurse; nurse’s office | enfermería | медпункт | медпункт | — | A picture card names the place: "Enfermería", "Медпункт". The person: "enfermera", "медсестра", "медсестра". |
 | clean up | Recoger | Уборка | Прибирання | — | Mexican teachers: "¡A recoger!". "Limpiar" means to wipe clean. |
 | line up | Hacer fila | Построиться | Шикуватися | — | Mexican classrooms say "Formarse" ("¡Fórmense!"); "hacer fila" is understood everywhere. |

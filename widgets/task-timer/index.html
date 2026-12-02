@@ -374,7 +374,7 @@
       font-variant-numeric: tabular-nums;
     }
     /* (dashed: an action, not a card already chosen) */
-    #sheet-type { border-color: var(--b21-accent); border-style: dashed; background: color-mix(in srgb, var(--b21-accent) 10%, var(--b21-bg)); color: var(--b21-accent); }
+    #sheet-type { border-color: var(--b21-accent); border-style: dashed; background: color-mix(in srgb, var(--b21-accent) 10%, var(--b21-bg)); color: var(--b21-text); }
 
     /* Total Time Setting Card */
     .total-time-card {
@@ -730,7 +730,7 @@
     <div id="view-edit" class="view hidden">
       <div class="edit-header">
         <div class="edit-header-title"><span>📅 <span data-t="edit.title">Schedule</span></span></div>
-        <button type="button" class="done-pill" onclick="saveAndCloseEditor()" data-t="b21.done">Done</button>
+        <button type="button" class="done-pill" onclick="doneEditor()" data-t="b21.done">Done</button>
       </div>
 
       <!-- Total Time Setting with Mode Option -->
@@ -776,7 +776,7 @@
       <div class="emoji-keyboard-panel" onclick="event.stopPropagation()">
         <div class="gboard-search-bar">
           <input type="text" id="gboard-search-input" placeholder="🔍 Search emoji" oninput="filterEmojiKeyboard()" aria-label="Search emoji" data-t-placeholder="search.hint" data-t-aria-label="search">
-          <button type="button" class="gboard-close-btn" onclick="closeEmojiKeyboard()" aria-label="Close" data-t-aria-label="close">✕</button>
+          <button type="button" class="gboard-close-btn" onclick="dismissEmojiKeyboard()" aria-label="Close" data-t-aria-label="close">✕</button>
         </div>
         <div class="gboard-tabs" id="gboard-tabs"></div>
         <div class="gboard-grid" id="gboard-grid"></div>
@@ -828,6 +828,7 @@
     const HEX = /^#[0-9a-f]{6}$/i;
     // Calm colors, blue first and no red (TT-11). Amber is left for a warning.
     const TASK_COLORS = ['#4f8ef7', '#14b8a6', '#a78bfa', '#34d399', '#38bdf8', '#f472b6'];
+    const COLOR_WORDS = ['color.blue', 'color.teal', 'color.purple', 'color.green', 'color.lightBlue', 'color.pink'];   // (their names, in order)
     const whole = (v, lo, hi, or) => Number.isInteger(v) && v >= lo && v <= hi ? v : or;
     const isEmoji = v => typeof v === 'string' && v.length <= 16 && /\p{Extended_Pictographic}/u.test(v);
     // The picture cards (widgets/cards.js), shared with First/Then, by key. An activity from one saves its key as card,
@@ -1276,7 +1277,7 @@
       // Closing the window keeps a change still waiting to be saved.
       Board21.on('beforeclose', () => { if (state.view === 'edit') { clearTimeout(saveTimer); saveTimer = 0; const b = snapshot(true); readEditForm(true); persistState(edited(b)); } });
 
-      window.addEventListener('resize', () => render(true));
+      window.addEventListener('resize', () => { render(true); refitEditor(); });
       // The board's own buttons came or went, the window filled the board, the board's Size changed, or the board's font
       // arrived. (It can come with no resize of the page, such as when the corner clock appears.)
       Board21.on('resize', info => { fitCorners(info); widths.clear(); render(true); });
@@ -1418,7 +1419,7 @@
       else if (id === 'start_over') startOver();
       else if (id === 'reset_task') resetCurrentTask();
       else if (id === 'open_edit') showEditView();
-      else if (id === 'done_edit') saveAndCloseEditor();
+      else if (id === 'done_edit') doneEditor();
     }
 
     // --- Timer Engine ---
@@ -2416,19 +2417,34 @@
     // and closes. A box left empty or out of range saves nothing: what's saved stands until it holds a whole number again.
     // A visit to the editor is one step on Undo: the content when it opened, kept at its first change. The window grows
     // to 420 × 480 while it's open, then goes back. With no activities, Add activity's sheet opens at once.
-    let asking = -1;   // the row Type a name just added: Enter in its name box opens the emoji keyboard, once
+    // Type a name's activity (its object in state.tasks), until its emoji is asked for: Enter in its name box, a tap away,
+    // or Done asks once. thenClose: Done asked, so the editor closes once the emoji is picked or the keyboard closes.
+    let asking = null, thenClose = false;
     function showEditView() {
       if (state.alarm) dismissAlarm();   // (opening it while the alarm rings stops the alarm, as Stop alarm does, in every copy)
       state.view = 'edit';
       owed = 0;
       editStep = snapshot(true);
-      renderEditForm();
       document.getElementById('view-timer').classList.add('hidden');
       document.getElementById('view-edit').classList.remove('hidden');
       Board21.window.setDragFromContent(false);   // (typing: it moves by its title bar or two fingers)
       Board21.window.setMinSize(420, 480);
+      renderEditForm();   // (shown first: each name box is fitted to its name)
       updateMenu();
       if (!state.tasks.length) openSheet();
+    }
+    // The window's size changed while editing (it grows once the editor opens): each name box and the sheet's words, fitted again.
+    function refitEditor() {
+      if (state.view !== 'edit') return;
+      document.querySelectorAll('#tasks-list .task-name').forEach(fitName);
+      if (!document.getElementById('sheet').classList.contains('hidden')) fitSheet();
+    }
+
+    // Done. A name typed in Type a name's row, with its emoji not asked for yet, asks for it first.
+    function doneEditor() {
+      const i = asking ? state.tasks.indexOf(asking) : -1, box = i >= 0 && document.querySelector(`.task-card[data-index="${i}"] .task-name`);
+      if (state.view === 'edit' && box && box.value.trim()) { closeRowMenu(); closeSheet(); thenClose = true; openEmojiKeyboard(i); return; }
+      saveAndCloseEditor();
     }
 
     function saveAndCloseEditor() {
@@ -2436,7 +2452,7 @@
       closeEmojiKeyboard();
       closeRowMenu();
       closeSheet();
-      asking = -1;
+      asking = null;
       const before = snapshot(true);
       readEditForm(true);
       state.view = 'timer';
@@ -2476,27 +2492,33 @@
       // Type a name's row, once its name is typed: Enter, or a tap away from any button, asks for its emoji.
       edit.addEventListener('focusout', e => {
         const card = e.target.closest && e.target.closest('.task-card');
-        if (!card || !e.target.classList.contains('task-name') || Number(card.dataset.index) !== asking || !e.target.value.trim() || e.relatedTarget) return;
-        asking = -1;
+        if (!card || !e.target.classList.contains('task-name') || !asking || state.tasks[Number(card.dataset.index)] !== asking || !e.target.value.trim() || e.relatedTarget) return;
         openEmojiKeyboard(Number(card.dataset.index));
       });
       // (a box tapped: its number chosen, ready to type over)
       edit.addEventListener('focusin', e => { if (e.target.type === 'number') e.target.select(); });
+      // A tap steps once as it lifts. A hold steps from 420 ms, faster and faster. A finger that scrolls the list instead
+      // (pointercancel) changes nothing.
       let hold = null;
-      const stop = () => { if (!hold) return; clearTimeout(hold.t); hold = null; saveEdits(); };
+      const stop = lift => {
+        if (!hold) return;
+        const h = hold;
+        clearTimeout(h.t); hold = null;
+        if (lift && !h.n) stepBox(h.box, h.d);
+        if (lift || h.n) saveEdits();
+      };
       list.addEventListener('pointerdown', e => {
         const b = e.target.closest && e.target.closest('.step-down, .step-up');
         if (!b || e.button > 0) return;
         e.preventDefault();
-        stop();
-        const d = b.classList.contains('step-up') ? 1 : -1, box = b.parentElement.querySelector('input');
-        hold = { n: 0, t: 0 };
-        const go = () => { stepBox(box, d); hold.n++; hold.t = setTimeout(go, Math.max(45, 160 - hold.n * 12)); };
-        stepBox(box, d);
-        hold.t = setTimeout(go, 420);
+        stop(false);
+        const h = hold = { n: 0, t: 0, d: b.classList.contains('step-up') ? 1 : -1, box: b.parentElement.querySelector('input') };
+        const go = () => { stepBox(h.box, h.d); h.n++; h.t = setTimeout(go, Math.max(45, 160 - h.n * 12)); };
+        h.t = setTimeout(go, 420);
         b.setPointerCapture && b.setPointerCapture(e.pointerId);
       });
-      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => list.addEventListener(t, stop));
+      list.addEventListener('pointerup', () => stop(true));
+      ['pointercancel', 'lostpointercapture'].forEach(t => list.addEventListener(t, () => stop(false)));
       // A − or + from the keyboard steps once.
       list.addEventListener('click', e => {
         const b = e.target.closest && e.target.closest('.step-down, .step-up, .btn-more');
@@ -2731,7 +2753,9 @@
           }
         }
 
-        updatedTasks.push(mkTask(emoji, name, minutes, color, keepCard ? was.card : null));
+        const t = mkTask(emoji, name, minutes, color, keepCard ? was.card : null);
+        if (was === asking) asking = t;
+        updatedTasks.push(t);
       });
 
       state.tasks = updatedTasks;
@@ -2776,8 +2800,8 @@
     function openSheet() {
       chosen = [];
       closeRowMenu();
-      renderSheet();
       document.getElementById('sheet').classList.remove('hidden');
+      renderSheet();   // (shown first: its words are fitted)
       document.getElementById('sheet-grid').scrollTop = 0;
       document.getElementById('view-edit').inert = true;   // (the editor behind it can't be reached)
     }
@@ -2827,10 +2851,9 @@
         state.tasks.push(mkTask(c.pic, `${c.pic} ${Board21.ui(c.word)}`, c.min, TASK_COLORS[state.tasks.length % TASK_COLORS.length], k));
       });
       let mine = -1;
-      if (typed && state.tasks.length < MAX_TASKS) {
-        const e = ['✨', '🎨', '⚽', '📖', '🥪', '🔬'][state.tasks.length % 6];
+      if (typed && state.tasks.length < MAX_TASKS) {   // (✨ until its emoji is picked: no card has it)
         mine = state.tasks.length;
-        state.tasks.push(mkTask(e, e, 15, TASK_COLORS[mine % TASK_COLORS.length]));
+        state.tasks.push(asking = mkTask('✨', '✨', 15, TASK_COLORS[mine % TASK_COLORS.length]));
       }
       if (keys.length + (typed ? 1 : 0) > room) Board21.toast(Board21.ui('toast.max', { n: MAX_TASKS }));
       if (!was && state.tasks.length) setLeft(fullOf(state.tasks[0]));   // (the first activity starts full)
@@ -2838,7 +2861,6 @@
       renderEditForm();
       persistState(edited(before));
       if (mine >= 0) {
-        asking = mine;
         const box = document.querySelector(`.task-card[data-index="${mine}"] .task-name`);
         if (box) { box.scrollIntoView({ block: 'nearest' }); box.focus(); }
       }
@@ -2854,13 +2876,14 @@
       const name = (document.querySelector(`.task-card[data-index="${i}"] .task-name`) || {}).value || '';
       const sw = document.createElement('div');
       sw.className = 'swatches';
-      for (const c of TASK_COLORS) {
+      sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', Board21.t('card.color'));
+      TASK_COLORS.forEach((c, j) => {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'swatch'; b.style.setProperty('--sw', c);
-        b.setAttribute('aria-label', Board21.t('card.color')); b.setAttribute('aria-pressed', String(c === t.color));
+        b.setAttribute('aria-label', Board21.t(COLOR_WORDS[j])); b.setAttribute('aria-pressed', String(c === t.color));
         b.onclick = () => rowAct(i, 'color', c);
         sw.append(b);
-      }
+      });
       const item = (act, key, off) => {
         const b = document.createElement('button');
         b.type = 'button'; b.dataset.act = act; b.disabled = !!off;
@@ -2927,6 +2950,7 @@
 
     // --- Google Emoji Keyboard Controller ---
     function openEmojiKeyboard(taskIndex) {
+      if (asking && state.tasks[taskIndex] === asking) asking = null;   // (asked)
       currentEditingTaskIndex = taskIndex;
       const searchInput = document.getElementById('gboard-search-input');
       if (searchInput) searchInput.value = '';
@@ -2945,17 +2969,21 @@
       }
     }
 
+    // The keyboard closed. True when Done had asked for the emoji, so the editor closes next.
     function closeEmojiKeyboard() {
       const modal = document.getElementById('emoji-keyboard-modal');
       if (modal) modal.classList.add('hidden');
       document.getElementById('tasks-list').style.paddingBottom = '';
       currentEditingTaskIndex = -1;
+      const then = thenClose;
+      thenClose = false;
+      return then;
     }
+    // ✕, or a tap beside the keyboard.
+    function dismissEmojiKeyboard() { if (closeEmojiKeyboard() && state.view === 'edit') saveAndCloseEditor(); }
 
     function handleKeyboardOverlayClick(e) {
-      if (e.target.id === 'emoji-keyboard-modal') {
-        closeEmojiKeyboard();
-      }
+      if (e.target.id === 'emoji-keyboard-modal') dismissEmojiKeyboard();
     }
 
     function renderEmojiTabs() {
@@ -3061,10 +3089,11 @@
           if (btn) btn.innerText = emojiChar;
         }
       }
-      closeEmojiKeyboard();
+      const then = closeEmojiKeyboard();
       if (state.view !== 'edit') return;
       readEditForm(false);
       persistState(edited(before));
+      if (then) saveAndCloseEditor();
     }
 
     // Launch Widget

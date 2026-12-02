@@ -620,14 +620,14 @@ First/Then's cards are the picture cards, `widgets/cards.js`, which the Task Tim
 "Picture cards"). Content saves the key, never the words. A First/Then card's `id` is its key. A card saved by an
 earlier release keeps its key and shows today's picture and name, so a saved Quiet corner, Reading book, or Art &
 coloring shows Calm corner, Reading, or Art. Its `label` takes the new English name the next time it's saved. An older
-release shows a card it doesn't know, such as Nurse, as Classwork, or Free choice on Then.
+release shows a card it doesn't know, such as Nurse, as Classwork on First and Free choice on Then.
 
 The Name Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made
 it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
 until then, so no window gives away a pick before its show ends.
 
 The Task Timer saves `{ totalMode, totalMinutes, tasks, activeIndex, secondsLeft, running, endsAt, alarm, undo }`. An
-activity is `{ emoji, name, minutes, color }`, its name saved with its emoji in front, such as `📚 Reading`. An activity
+activity is `{ emoji, name, minutes, color }`, its name saved with its emoji in front, such as `📖 Reading`. An activity
 left with no name is saved as its emoji alone. Its window then shows Activity in its own language. All done is the last
 activity at 0 with no alarm. +1:00 gives an activity up to 60 minutes more than its own, so `secondsLeft`, and a running
 `endsAt`, can reach that far. Its saved minutes never change.

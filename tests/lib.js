@@ -477,6 +477,8 @@ const wordsOf = (id, lang) => {
   if (wordsTool.parseCards && /<script src="\.\.\/cards\.js"><\/script>/.test(read(`widgets/${id}/index.html`))) w.add(wordsTool.parseCards('widgets/cards.js', read('widgets/cards.js')));
   return Object.assign(w, { table });
 };
+// The picture cards (widgets/cards.js), as the file lists them: { key, word, pic, group, min, only, en, es, ru, uk }.
+const pictureCards = () => wordsTool.cards('widgets/cards.js', fs.readFileSync(path.join(ROOT, 'widgets', 'cards.js'), 'utf8'));
 // Does the release stamp in sw.js, board.js and index.html match the files? (A device saves its offline copy only if it does.)
 const stamped = () => { try { require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'tools', 'release.js'), '--check'], { stdio: 'pipe' }); return true; } catch (e) { return false; } };
 const STAMPED = 'the release stamp matches the files (after changing a file the app ships: node tools/release.js)';
@@ -1299,7 +1301,7 @@ module.exports = {
   driveDevice, readFolder, fileText, putText, readPhotos, addPhotos, ownFile, deliver, dupFolder, seedFolder,
   setUpSync, setupStep, setupSaid, SHORT, syncWaits, nameDevice, linkFolder, syncNow, shownBoard, sorted, sameBoards, notesText,
   loseLedger, typeNote, addNote, noteOf, addWin, winList, copiesOf, ikOf, saveData, syncDev, exchange, ownJSON, hear,
-  heard, eventually, readHistory, writeHistory, OLD_NOTE, OLD_HIST_NOTE, STORAGE_FAULTS, storedRecords, release, wordsOf,
+  heard, eventually, readHistory, writeHistory, OLD_NOTE, OLD_HIST_NOTE, STORAGE_FAULTS, storedRecords, release, wordsOf, pictureCards,
   stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, endWelcome, fontsIn, VID, VID2, YT_TITLES, YT_LABEL, OEMBED,
   EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES, DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED,
   DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, VMSG, vidFrames,
