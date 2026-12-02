@@ -313,15 +313,16 @@ module.exports = T => {
     await unlockBoard(page);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
 
-    // No clipboard to read (a browser without navigator.clipboard.read): a Player showing a picture has no Paste.
+    // No clipboard to read (a browser without navigator.clipboard.read or readText): a Player showing a picture has no
+    // Paste link.
     const ctx2 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
-    await ctx2.addInitScript(() => { if (window.Clipboard) Object.defineProperty(Clipboard.prototype, 'read', { value: undefined, configurable: true }); });
+    await ctx2.addInitScript(() => { if (window.Clipboard) for (const k of ['read', 'readText']) Object.defineProperty(Clipboard.prototype, k, { value: undefined, configurable: true }); });
     const p2 = await ctx2.newPage();
     await p2.goto(BASE); await boardUp(p2);
     const pk = await addWin(p2, 'youtube-player');
     await picOpen(p2, picFile('Frog.png', pic, 'image/png'), pk);
     const pm = await picMenu(p2, pk);
-    ok((await picLook(p2, pk)).pic && /^Open… \| — \| ✓ Whole picture/.test(pm), `where the clipboard can’t be read, a Player showing a picture has no Paste in its menu (${pm})`);
+    ok((await picLook(p2, pk)).pic && /^Select file… \| — \| ✓ Whole picture/.test(pm), `where the clipboard can’t be read, a Player showing a picture has no Paste link in its menu (${pm})`);
     await ctx2.close();
 
     // Kiosk mode: no Paste there either.

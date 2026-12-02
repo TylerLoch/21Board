@@ -1643,7 +1643,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     ok(await menuAt(ntf, '#t') === 'menu', 'Notes’ text keeps its menu');
     const vp = await B(() => window.__board21.openWidget('youtube-player')); await connected(page, vp);
     ok(await menuAt(frameOf(page, vp), '#link') === 'menu', 'the Video Player’s link box keeps its menu');
-    ok(await menuAt(frameOf(page, vp), '#ask h1') === 'prevented', 'and the Video Player’s title doesn’t');
+    ok(await menuAt(frameOf(page, vp), '#paste') === 'prevented', 'and its Paste link button doesn’t');
 
     // ---- 2 (in widgets). A real right-click inside a widget, and in a text box there.
     await B(() => window.__board21.focusWin('timer:1')); await page.waitForTimeout(300);

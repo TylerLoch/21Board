@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-20';
-  const BOARD_BUILD = 'd86355e7';
+  const BOARD_BUILD = 'b1b05976';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -13776,11 +13776,11 @@
       if (w.connected) this.deliver(w);
       return true;
     },
-    // w, if it is an open Player showing its empty link box (no video, slides, or picture saved), else null.
+    // w, if it is an open Player that is empty (no video, slides, picture, or video file saved), else null.
     empty(w) {
       const inst = w && S.insts.get(w.ikey), d = inst && S.data.get(w.ikey);
       if (!inst || !inst.open || inst.widgetId !== VIDEO_ID || S.wins.get(w.ikey) !== w) return null;
-      return !d || (!(typeof d.videoId === 'string' && d.videoId) && !(d.picture && typeof d.picture === 'object' && d.picture.src)) ? w : null;
+      return !d || (!(typeof d.videoId === 'string' && d.videoId) && !(d.picture && typeof d.picture === 'object' && d.picture.src) && !(d.file && typeof d.file === 'object' && d.file.name)) ? w : null;
     },
     deliver(w) {
       const list = w.files;

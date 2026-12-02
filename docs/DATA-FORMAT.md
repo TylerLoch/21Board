@@ -637,9 +637,9 @@ with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash`
 `resourceKey` the key an older Drive file needs. A video may have `start`, in seconds. A deck has `published: true` when
 it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `videoUrl` is the link as pasted.
 `{ videoId: null, videoUrl: "", history }` is none. `history` is the last 5 videos and decks shown, newest first,
-each with the same fields and a `title` when YouTube or Vimeo gave one. It never lists a picture. Its config is
-`{ lock16x9, toolbar, advance, loop, seconds, fit }`, for decks: `true`, `false`, `false`, `false`, and `5` at first.
-`seconds` is 3, 5, 10, or 15. An older release reads a deck as no video. It shows the empty box, and its History leaves
+each with the same fields and a `title` when YouTube or Vimeo gave one. It never lists a picture or a video file. Its
+config is `{ lock16x9, toolbar, advance, loop, seconds, fit, loopVideo }`, for decks: `true`, `false`, `false`, `false`,
+and `5` at first. `seconds` is 3, 5, 10, or 15. `loopVideo` is a video file's *Loop video*, saved once chosen. An older release reads a deck as no video. It shows the empty box, and its History leaves
 decks out.
 
 A Player showing a picture saves `{ videoId: null, videoUrl: "", picture: { src, w, h, name, bytes }, history }`.
@@ -648,6 +648,13 @@ GIF, WebP, or AVIF `data:` URL, its type checked by its bytes. `w` and `h` are i
 name, `""` when pasted, and `bytes` its size. Its config's `fit` is `"whole"`, the default, or `"fill"`. In a Board
 Sync device file or a Board history copy in the folder, a `src` of 32,768 characters or more is `{ "b21photo": … }`,
 naming its picture in `Photos/`. A smaller one stays in the file. See "The .21board file".
+
+A Player showing a video file saves `{ videoId: null, videoUrl: "", file: { name, size, w, h }, history }`. `name` is
+the file's name, `size` its size in bytes, and `w` and `h` its shape in pixels. That's all. The file is never copied or
+stored, and the window's content never holds it or its handle. On a device whose browser has file handles (Chromebooks,
+Chrome, and Edge), the Player keeps the file's handle in its own IndexedDB database, `21Board files`, store `handles`,
+keyed by the file's name and size, on that device only. Board Sync, exports, and Board history carry only `file`, so on
+another device the window asks for the file. An older release reads it as no video.
 
 A Picture window (`image`) saved `{ src, w, h, name, bytes }`, or `{ src: null }` for no picture, with the config
 `{ fit }`. In Developer mode, Old Picture still opens one.

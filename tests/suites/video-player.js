@@ -7,12 +7,14 @@ module.exports = T => {
     syncNow, addNote, noteOf, addWin, winList, ikOf, saveData, syncDev, exchange, eventually, release, boardUp, VID,
     VID2, YT_TITLES, YT_LABEL, OEMBED, EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES,
     DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED, DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, VMSG, vidFrames, DRIVE_CODE,
-    VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames, ytMenu, ytData, ytChoose, ytShow, ytHistory, ytPick, drawPic,
-    copyText, contrast, wordsOf, setLanguage, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, BASE
+    VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames, ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, drawPic,
+    copyText, copyPic, contrast, wordsOf, setLanguage, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, BASE,
+    picData, picLook, picMenu, picConf, picWins, picFile, sendFiles, contentOf, FIXTURE, vfLook, vfData, PICKER, putFile, dropFile, ownProfile
   } = T;
   // The link box with Cancel, as a teacher meets it: another tab picks a video while a link is typed here.
   const linkBoxWithCancel = async (p, other) => {
-    if (!(await ytLook(p)).ask) await ytChoose(p, 'Change video');
+    if (!(await ytLook(p)).ask) await ytChoose(p, 'Remove video');
+    await ytBox(p);
     await ytWin(p).locator('#link').fill('https://youtu.be/');
     await ytShow(other, `https://youtu.be/${VID}`);
     return eventually(async () => (await ytLook(p)).cancel);
@@ -68,10 +70,10 @@ module.exports = T => {
     let a = await ytLook(page);
     ok(a.ask && !a.player && !a.offline && a.frames === 0 && yt.hits.length === 0, 'a new window shows the link box, and nothing is asked of YouTube yet');
     ok(await ytMenu(page) === '', `the link box has no window menu items of its own (${await ytMenu(page)})`);
-    const box = await ytWin(page).locator('html').evaluate(() => ({ title: document.querySelector('#ask h1').textContent, help: document.getElementById('help').textContent, go: document.getElementById('go').textContent.trim(),
-      label: document.getElementById('link').getAttribute('aria-label'), focused: document.activeElement === document.getElementById('link') }));
-    ok(box.title === 'Paste a link' && box.help === 'From YouTube, Google Drive, Vimeo, or Google Slides.' && box.go === 'Show' && box.label === 'Link' && !box.focused,
-      `the link box: a short title, one line of help, a field and a button, in sentence case, and the field isn't focused by itself (no keyboard popping up): ${JSON.stringify(box)}`);
+    const box = await ytWin(page).locator('html').evaluate(() => ({ help: document.getElementById('help').textContent, go: document.getElementById('go').textContent.trim(),
+      label: document.getElementById('link').getAttribute('aria-label'), focused: document.activeElement !== document.body }));
+    ok(box.help === 'From YouTube, Google Drive, Vimeo, or Google Slides.' && box.go === 'Show' && box.label === 'Link' && !box.focused,
+      `the link box, where it shows: a field named Link, the sources as its description, and Show; nothing takes the focus by itself (no keyboard popping up): ${JSON.stringify(box)}`);
 
     // Links: every form it reads, and what it turns away.
     const forms = [
@@ -99,9 +101,10 @@ module.exports = T => {
     ok(!wrong.length, `every form of link is read, with its start time (${forms.length} forms${wrong.length ? '; wrong: ' + wrong.join('; ') : ''})`);
     const let_ = bad.filter((t, i) => parsed.bad[i] !== null);
     ok(!let_.length, `text that isn't a link to a YouTube video is turned away (${bad.length} kinds${let_.length ? '; let through: ' + let_.join(', ') : ''})`);
+    ok(await ytBox(page), 'Paste link refused: the link box shows');
     await ytWin(page).locator('#go').click(); await page.waitForTimeout(200);
     a = await ytLook(page);
-    ok(a.ask && a.err === VMSG.empty && a.frames === 0, `Show video with nothing typed says what to do (${a.err})`);
+    ok(a.ask && a.err === VMSG.empty && a.frames === 0, `Show with nothing typed says what to do (${a.err})`);
     await ytShow(page, 'https://www.dailymotion.com/video/x8abc12');
     a = await ytLook(page);
     ok(a.ask && a.err === VMSG.none && a.frames === 0 && await ytData(page) === null && yt.hits.length === 0, `a link to a video on another site gets a clear message, and nothing is saved or loaded (${a.err})`);
@@ -128,21 +131,21 @@ module.exports = T => {
       for (const fx of [0.02, 0.25, 0.5, 0.75, 0.98]) for (const fy of [0.02, 0.25, 0.5, 0.75, 0.98]) out.push(document.elementFromPoint(innerWidth * fx, innerHeight * fy) === f);
       const r = f.getBoundingClientRect(); return { all: out.every(Boolean), fills: r.left === 0 && r.top === 0 && Math.abs(r.width - innerWidth) < 1 && Math.abs(r.height - innerHeight) < 1, bg: getComputedStyle(document.getElementById('player')).backgroundColor }; });
     ok(cover.all && cover.fills && cover.bg === 'rgb(0, 0, 0)', 'the frame fills the window on black, and nothing of the widget’s is drawn over any part of it');
-    ok(await ytMenu(page) === `Open in YouTube | — | Change video | — | History | ${YT_LABEL[VID]}`, `with a video, the window menu has the controls, then the History (${await ytMenu(page)})`);
+    ok(await ytMenu(page) === `Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]}`, `with a video, the window menu has the controls, then the History (${await ytMenu(page)})`);
     // Open in YouTube: the watch page in a new tab.
     const [tab] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), ytChoose(page, 'Open in YouTube')]);
     ok(!!tab && tab.url() === `https://www.youtube.com/watch?v=${VID}`, `Open in YouTube opens the video’s watch page in a new tab (${tab && tab.url()})`);
     if (tab) { ok(await tab.evaluate(() => window.opener === null), 'the new tab can’t reach the board (noopener)'); await tab.close(); }
     ok((await ytLook(page)).player, 'and the video stays in its window');
     // A start time from the link goes into the saved content and the player's address (and the watch page's).
-    await ytChoose(page, 'Change video'); await ytShow(page, `https://youtu.be/${VID2}?t=1m30s`);
+    await ytChoose(page, 'Remove video'); await ytShow(page, `https://youtu.be/${VID2}?t=1m30s`);
     a = await ytLook(page);
     ok(a.src === EMBED(VID2, '&start=90') && (await ytData(page)).start === 90, `a start time in the link (t=1m30s) is kept and passed to the player (${a.src})`);
     const [tab2] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), ytChoose(page, 'Open in YouTube')]);
     ok(!!tab2 && tab2.url() === `https://www.youtube.com/watch?v=${VID2}&t=90s`, `Open in YouTube starts there too (${tab2 && tab2.url()})`);
     if (tab2) await tab2.close();
     // YouTube's embed code, pasted whole: the video shows, and only its link is kept.
-    await ytChoose(page, 'Change video'); await ytShow(page, EMBED_CODE);
+    await ytChoose(page, 'Remove video'); await ytShow(page, EMBED_CODE);
     a = await ytLook(page);
     ok(a.player && a.src === EMBED(VID) && (await ytData(page)).videoUrl === `https://www.youtube.com/embed/${VID}?si=AbCdEf123`, `YouTube’s Share › Embed code, pasted whole, shows the video and keeps just its link (${a.src}; ${(await ytData(page)).videoUrl})`);
 
@@ -150,7 +153,7 @@ module.exports = T => {
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
     ok(await eventually(async () => (await ytLook(k)).player), 'kiosk mode shows the video too');
-    ok(await ytMenu(k) === `Change video | — | History | ${YT_LABEL[VID]} | Big Buck Bunny 60fps 4K - Official… (from 1:30)`, `in kiosk mode the menu leaves out Open in YouTube, and keeps the History (${await ytMenu(k)})`);
+    ok(await ytMenu(k) === `Remove video | — | History | ${YT_LABEL[VID]} | Big Buck Bunny 60fps 4K - Official… (from 1:30)`, `in kiosk mode the menu leaves out Open in YouTube, and keeps the History (${await ytMenu(k)})`);
     await k.close();
     // Settings → About says where the work is stored.
     await openSettings(page, ['about']);
@@ -159,7 +162,7 @@ module.exports = T => {
     await page.keyboard.press('Escape');
     // In Русский the player's frame is named in Russian, and the window menu, its History included, stays English.
     const enMenu = await ytMenu(page);
-    ok(enMenu === `Open in YouTube | — | Change video | — | History | ${YT_LABEL[VID]} | Big Buck Bunny 60fps 4K - Official… (from 1:30)`, `the window menu with a video and a History (${enMenu})`);
+    ok(enMenu === `Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]} | Big Buck Bunny 60fps 4K - Official… (from 1:30)`, `the window menu with a video and a History (${enMenu})`);
     ok(await setLanguage(page, 'youtube-player:1', 'ru'), 'the Video Player switches to Русский from its menu');
     const player = wordsOf('youtube-player', 'ru').t('player', { site: 'YouTube' });
     ok(await eventually(async () => await ytWin(page).locator('html').evaluate(() => { const f = document.querySelector('#player iframe'); return f && f.title; }) === player) && await eventually(async () => await ytMenu(page) === enMenu),
@@ -167,7 +170,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Video Player: nothing plays behind the link box (Change video here and in another tab, Cancel, Reset, another page), reload, saved data checked, offline', async (browser) => {
+  ['Video Player: nothing plays behind the link box (Remove video here and in another tab, Cancel, Reset, another page), reload, saved data checked, offline', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const yt = await stubVideos(ctx);
     const errors = [];
@@ -184,21 +187,22 @@ module.exports = T => {
 
     // Another video, from the link box: both tabs show it.
     let loads, a;
-    await ytChoose(A, 'Change video'); await ytShow(A, `https://www.youtube.com/watch?v=${VID2}`);
+    await ytChoose(A, 'Remove video'); await ytShow(A, `https://www.youtube.com/watch?v=${VID2}`);
     ok(await eventually(async () => (await ytLook(A)).src === EMBED(VID2) && (await ytLook(B)).src === EMBED(VID2) && ytFrames(A).length === 1 && ytFrames(B).length === 1), 'a new video shows in both tabs, one frame in each');
-    // Change video, here: both tabs drop the frame.
-    await ytChoose(A, 'Change video');
+    // Remove video, here: both tabs drop the frame.
+    await ytChoose(A, 'Remove video');
     a = await ytLook(A);
     const removed = { videoId: null, videoUrl: '', history: [{ source: 'youtube', videoId: VID2, videoUrl: `https://www.youtube.com/watch?v=${VID2}`, title: YT_TITLES[VID2] }, { source: 'youtube', videoId: VID, videoUrl: `https://youtu.be/${VID}`, title: YT_TITLES[VID] }] };
     ok(a.ask && a.frames === 0 && ytFrames(A).length === 0 && a.link === '' && !a.cancel && JSON.stringify(await ytData(A)) === JSON.stringify(removed),
-      `Change video: the frame is removed, an empty link box shows, and the content says there is no video, as a change of its own (Board Sync: a later Change video wins), its History kept (${JSON.stringify(await ytData(A))})`);
+      `Remove video: the frame is removed, an empty link box shows, and the content says there is no video, as a change of its own (Board Sync: a later Remove video wins), its History kept (${JSON.stringify(await ytData(A))})`);
     ok(await eventually(async () => { const b = await ytLook(B); return b.ask && b.frames === 0 && ytFrames(B).length === 0; }), 'the other tab removes its frame too (no sound left playing there)');
-    // Change video in the other tab.
+    // Remove video in the other tab.
     await ytShow(A, VID);
     ok(await eventually(async () => (await ytLook(B)).player), 'a video again (typed as its id)');
-    await ytChoose(B, 'Change video');
-    ok(await eventually(async () => { const x = await ytLook(A); return x.ask && x.frames === 0 && ytFrames(A).length === 0 && x.link === ''; }), 'Change video in the other tab removes the frame here');
+    await ytChoose(B, 'Remove video');
+    ok(await eventually(async () => { const x = await ytLook(A); return x.ask && x.frames === 0 && ytFrames(A).length === 0 && x.link === ''; }), 'Remove video in the other tab removes the frame here');
     // Typing in the box here while the other tab picks a video: what's typed stays, Cancel then shows that video.
+    await ytBox(A);
     await ytWin(A).locator('#link').fill('https://youtu.be/');
     await ytShow(B, `https://youtu.be/${VID2}`);
     await A.waitForTimeout(600);
@@ -232,9 +236,9 @@ module.exports = T => {
     ok(a.text === 'You’re offline. The video comes back when you’re online.', `the message: “${a.text}”`);
     const kept = await ytData(A);
     ok(kept && kept.videoId === VID, `the saved video is kept (${kept ? kept.videoId : 'nothing saved'})`);
-    ok(await ytMenu(A) === `Open in YouTube | — | Change video | — | History | ${YT_LABEL[VID]}`, `the menu still has the controls and the History (${await ytMenu(A)})`);
+    ok(await ytMenu(A) === `Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]}`, `the menu still has the controls and the History (${await ytMenu(A)})`);
     loads = yt.embeds();
-    await ytChoose(A, 'Change video'); await ytShow(A, `https://youtu.be/${VID2}`);
+    await ytChoose(A, 'Remove video'); await ytShow(A, `https://youtu.be/${VID2}`);
     a = await ytLook(A);
     ok(a.offline && a.frames === 0 && (await ytData(A)).videoId === VID2 && yt.embeds() === loads, 'a video chosen while offline is saved, and shows the message instead of loading');
     await ctx.setOffline(false); await A.waitForTimeout(600);
@@ -286,17 +290,17 @@ module.exports = T => {
       await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(500);
       const c = await ytWin(page).locator('html').evaluate(() => {
         const cs = e => getComputedStyle(e), bg = cs(document.body).backgroundColor, $ = id => document.getElementById(id);
-        const pairs = { title: [document.querySelector('#ask h1'), bg], help: [$('help'), bg], field: [$('link'), cs($('link')).backgroundColor], error: [$('err'), bg],
-          show: [$('go'), cs($('go')).backgroundColor], cancel: [$('cancel'), cs($('cancel')).backgroundColor] };
+        const pairs = { field: [$('link'), cs($('link')).backgroundColor], error: [$('err'), bg], show: [$('go'), cs($('go')).backgroundColor], cancel: [$('cancel'), cs($('cancel')).backgroundColor],
+          select: [$('select'), cs($('select')).backgroundColor], name: [document.querySelector('#fileSrcs .src'), bg] };
         const out = {};
         for (const [k, [el, back]] of Object.entries(pairs)) out[k] = [cs(el).color, back, cs(el).fontSize, cs(el).fontFamily];
         const v = n => getComputedStyle(document.documentElement).getPropertyValue('--b21-' + n).trim();
         return { out, bg, palette: { bg: v('bg'), accent: v('accent') }, goBg: cs($('go')).backgroundColor, theme: document.documentElement.getAttribute('data-b21-theme'),
-          big: ['link', 'go', 'cancel'].every(id => $(id).getBoundingClientRect().height >= 44), font: (() => { const t = document.createElement('span'); t.style.fontFamily = 'var(--b21-font)'; document.body.append(t);
-            const want = cs(t).fontFamily; t.remove(); return [document.body, $('link'), $('go'), $('cancel')].every(e => cs(e).fontFamily === want); })() };
+          big: ['link', 'go', 'cancel', 'select'].every(id => $(id).getBoundingClientRect().height >= 44), font: (() => { const t = document.createElement('span'); t.style.fontFamily = 'var(--b21-font)'; document.body.append(t);
+            const want = cs(t).fontFamily; t.remove(); return [document.body, $('link'), $('go'), $('cancel'), $('select')].every(e => cs(e).fontFamily === want); })() };
       });
       const low = Object.entries(c.out).map(([k, [fg, back]]) => [k, contrast(fg, back)]).filter(([, r]) => r < 4.5);
-      ok(c.theme === scheme && !low.length, `${scheme}: every text in the link box is readable, 4.5:1 or more (${Object.entries(c.out).map(([k, [fg, back]]) => k + ' ' + contrast(fg, back).toFixed(1)).join(', ')})`);
+      ok(c.theme === scheme && !low.length, `${scheme}: every text in the link box, and Select file… with its names, is readable, 4.5:1 or more (${Object.entries(c.out).map(([k, [fg, back]]) => k + ' ' + contrast(fg, back).toFixed(1)).join(', ')})`);
       const hex = h => `rgb(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(', ')})`;
       ok(c.bg === hex(c.palette.bg) && c.goBg === hex(c.palette.accent) && c.font, `${scheme}: it takes the board’s colors (background ${c.bg}, Show video in the accent ${c.goBg}) and its font`);
       ok(c.big && Object.values(c.out).every(([, , size]) => parseFloat(size) >= 14), `${scheme}: field and buttons at least 44 px tall, no text under 14 px`);
@@ -341,8 +345,7 @@ module.exports = T => {
     await page.setViewportSize({ width: 1920, height: 1080 }); await page.evaluate(() => { window.__board21.setBoardShape('16:9'); window.__board21.setBoardScale(0.8); });
 
     // The link box at its smallest where the board draws it no smaller than its CSS size (Size 200% on a 1920 × 1080
-    // panel: the window's own 200 × 200 minimum), with Cancel and either message: all of it fits without scrolling and
-    // the title stays on one line.
+    // panel: the window's own 200 × 200 minimum), with Cancel and either message: all of it fits without scrolling.
     await page.evaluate(() => { window.__board21.setBoardScale(2); window.__board21.setRect('youtube-player:1', { x: 20, y: 20, w: 50, h: 60 }); }); await page.waitForTimeout(600);
     other = await ctx.newPage(); await other.goto(BASE); await boardUp(other);
     await linkBoxWithCancel(page, other);
@@ -355,22 +358,22 @@ module.exports = T => {
         await ytWin(page).locator('#link').fill(text); await ytWin(page).locator('#go').click(); await page.waitForTimeout(300);
         const r = await ytWin(page).locator('html').evaluate(async () => {
           await document.fonts.ready;
-          const $ = id => document.getElementById(id), h1 = document.querySelector('#ask h1');
+          const $ = id => document.getElementById(id);
           const off = ['link', 'err', 'cancel', 'go'].filter(id => { const b = $(id).getBoundingClientRect(); return b.bottom > innerHeight + 0.5 || b.right > innerWidth + 0.5; });
-          return { w: innerWidth, h: innerHeight, scrolls: $('ask').scrollHeight > $('ask').clientHeight + 1, lines: Math.round(h1.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).lineHeight)), off, err: $('err').textContent, cancel: !$('cancel').hidden };
+          return { w: innerWidth, h: innerHeight, scrolls: $('ask').scrollHeight > $('ask').clientHeight + 1, off, err: $('err').textContent, cancel: !$('cancel').hidden };
         });
         const label = `“${r.err}”, ${r.w} × ${r.h}`;
         said.add(r.err);
-        if (r.scrolls || r.lines !== 1 || r.off.length || !r.cancel || !r.err || r.w > 202 || r.h > 202) tight.push(`${label}: ${r.scrolls ? 'scrolls, ' : ''}title on ${r.lines} line(s)${r.off.length ? ', cut off: ' + r.off.join(' ') : ''}`);
+        if (r.scrolls || r.off.length || !r.cancel || !r.err || r.w > 202 || r.h > 202) tight.push(`${label}: ${r.scrolls ? 'scrolls' : ''}${r.off.length ? ', cut off: ' + r.off.join(' ') : ''}`);
         else fitted.push(label);
       }
     }
     ok(!tight.length && fitted.length === texts.length && Object.values(VMSG).every(m => said.has(m)),
-      `the smallest link box fits, title on one line, with each of its ${Object.keys(VMSG).length} messages (${tight.length ? 'not: ' + tight.join('; ') : fitted.length + ' fitted, 200 × 200'})`);
+      `the smallest link box fits, with each of its ${Object.keys(VMSG).length} messages (${tight.length ? 'not: ' + tight.join('; ') : fitted.length + ' fitted, 200 × 200'})`);
     await ytWin(page).locator('#cancel').click(); await page.waitForTimeout(400);
     // The same in Українська, whose words are longer: each message from its table, nothing scrolls or is cut off, and
     // Cancel and Show keep one row, their words whole, with or without a message. Then at 281 × 231, where the
-    // small-window rules stop. The heading gives way only to a message with no room.
+    // small-window rules stop.
     const UK = wordsOf('youtube-player', 'uk'), keys = ['none', 'empty', 'folder', 'list', 'doc', 'sheet', 'presentations', 'cut'];
     ok(await setLanguage(page, 'youtube-player:1', 'uk') && await eventually(async () => (await ytLook(page)).player), 'the Video Player switches to Українська from its menu, back on its video');
     await linkBoxWithCancel(page, other);
@@ -379,11 +382,11 @@ module.exports = T => {
       const $ = id => document.getElementById(id), r = id => $(id).getBoundingClientRect(), c = r('cancel'), g = r('go'), whole = id => $(id).scrollWidth <= $(id).clientWidth && $(id).scrollHeight <= $(id).clientHeight;
       const off = ['link', 'err', 'cancel', 'go'].filter(id => { const b = r(id); return b.left < -0.5 || b.top < -0.5 || b.bottom > innerHeight + 0.5 || b.right > innerWidth + 0.5; });
       return { w: innerWidth, h: innerHeight, err: $('err').textContent, scrolls: $('ask').scrollHeight - $('ask').clientHeight, off, cancel: !$('cancel').hidden,
-        row: Math.abs((c.top + c.bottom) / 2 - (g.top + g.bottom) / 2) <= 4, whole: whole('cancel') && whole('go'), heading: getComputedStyle(document.querySelector('#ask h1')).display !== 'none' };
+        row: Math.abs((c.top + c.bottom) / 2 - (g.top + g.bottom) / 2) <= 4, whole: whole('cancel') && whole('go') };
     });
     const ukFits = (b, key) => b.err === (key ? UK.t('say.' + key) : '') && b.scrolls <= 1 && !b.off.length && b.cancel && b.row && b.whole;
     let ukPlain = await ukBox();
-    ok(ukPlain.w <= 202 && ukPlain.h <= 202 && ukFits(ukPlain, '') && ukPlain.heading, `Українська at 200 × 200 with Cancel and no message: the heading shows, and Cancel and Show share a row (${JSON.stringify(ukPlain)})`);
+    ok(ukPlain.w <= 202 && ukPlain.h <= 202 && ukFits(ukPlain, ''), `Українська at 200 × 200 with Cancel and no message: Cancel and Show share a row (${JSON.stringify(ukPlain)})`);
     const ukBad = [];
     for (const [i, text] of texts.entries()) {
       await ytWin(page).locator('#link').fill(text); await ytWin(page).locator('#go').click(); await page.waitForTimeout(300);
@@ -394,10 +397,10 @@ module.exports = T => {
     await page.evaluate(() => window.__board21.setRect('youtube-player:1', { x: 20, y: 20, w: 281, h: 271 })); await page.waitForTimeout(600);
     await ytWin(page).locator('#link').fill(''); await page.waitForTimeout(300);
     ukPlain = await ukBox();
-    ok(ukPlain.w === 281 && ukPlain.h === 231 && ukFits(ukPlain, '') && ukPlain.heading, `Українська at 281 × 231 with Cancel and no message: the same (${JSON.stringify(ukPlain)})`);
+    ok(ukPlain.w === 281 && ukPlain.h === 231 && ukFits(ukPlain, ''), `Українська at 281 × 231 with Cancel and no message: the same (${JSON.stringify(ukPlain)})`);
     await ytWin(page).locator('#link').fill(texts[0]); await ytWin(page).locator('#go').click(); await page.waitForTimeout(300);
     const uk281 = await ukBox();
-    ok(uk281.w === 281 && uk281.h === 231 && ukFits(uk281, keys[0]) && uk281.heading, `Українська at 281 × 231 with Cancel and a message: the same, the heading still showing (${JSON.stringify(uk281)})`);
+    ok(uk281.w === 281 && uk281.h === 231 && ukFits(uk281, keys[0]), `Українська at 281 × 231 with Cancel and a message: the same (${JSON.stringify(uk281)})`);
     await ytWin(page).locator('#cancel').click(); await page.waitForTimeout(400);
     ok(await setLanguage(page, 'youtube-player:1', 'en'), 'and back to English');
     await page.evaluate(() => window.__board21.setRect('youtube-player:1', { x: 20, y: 20, w: 50, h: 60 })); await page.waitForTimeout(400);
@@ -435,7 +438,7 @@ module.exports = T => {
     // Export and import carry the video and its History; a template leaves them out (they are content). (Another video
     // and back to this one from the History first: the titles found go into the content with those changes.)
     await page.evaluate(() => window.__board21.setRect('youtube-player:1', { x: 40, y: 40, w: 640, h: 400 })); await page.waitForTimeout(300);
-    await ytChoose(page, 'Change video'); await ytShow(page, `https://youtu.be/${VID2}`); await page.waitForTimeout(300);
+    await ytChoose(page, 'Remove video'); await ytShow(page, `https://youtu.be/${VID2}`); await page.waitForTimeout(300);
     ok(await ytPick(page, YT_LABEL[VID]), 'back to the first video, from the History');
     const full = await page.evaluate(() => window.__board21.buildExport('full')), tpl = await page.evaluate(() => window.__board21.buildExport('template'));
     const fi = full.instances.find(i => i.widgetId === 'youtube-player'), ti = tpl.instances.find(i => i.widgetId === 'youtube-player');
@@ -465,9 +468,9 @@ module.exports = T => {
     const ikB = await ikOf(B.p, await A.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik));
     ok(!!ikB && await eventually(async () => (await ytLook(B.p, ikB)).src === EMBED(VID)), 'the smartboard shows the laptop’s video');
     const k = d => d === A ? ik : ikB;
-    // (Change video and a new link, or Change video alone, as the teacher does it)
-    const pick = async (d, id) => { if (!(await ytLook(d.p, k(d))).ask) await ytChoose(d.p, 'Change video', k(d)); await ytShow(d.p, `https://youtu.be/${id}`, k(d)); };
-    const remove = d => ytChoose(d.p, 'Change video', k(d));
+    // (Remove video and a new link, or Remove video alone, as the teacher does it)
+    const pick = async (d, id) => { if (!(await ytLook(d.p, k(d))).ask) await ytChoose(d.p, 'Remove video', k(d)); await ytShow(d.p, `https://youtu.be/${id}`, k(d)); };
+    const remove = d => ytChoose(d.p, 'Remove video', k(d));
     const look = async d => { const l = await ytLook(d.p, k(d)), data = await ytData(d.p, k(d));
       return { view: l.ask ? 'ask' : l.player ? 'player ' + l.src.replace(/^.*embed\/([^?]*).*$/, '$1') : l.offline ? 'offline' : '?', frames: l.frames, video: data && data.videoId, wins: (await winList(d.p)).filter(x => x.widgetId === 'youtube-player').length }; };
     for (const [first, firstDo, then, thenDo, label, want] of [
@@ -486,7 +489,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close();
   }],
-  ['Video Player: History in the window menu (the last five YouTube videos by their titles, the same video again, tapping one, Change video, Reset, kiosk, reload, two tabs, an older release saving, content from before, saved history checked)', async (browser) => {
+  ['Video Player: History in the window menu (the last five YouTube videos by their titles, the same video again, tapping one, Remove video, Reset, kiosk, reload, two tabs, an older release saving, content from before, saved history checked)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const yt = await stubVideos(ctx);
     // A YouTube cookie in this browser (as a signed-in student's would be): the request for a title must not carry it.
@@ -503,7 +506,7 @@ module.exports = T => {
     // One video: the History, by the title YouTube's oEmbed gives, checked.
     await ytShow(A, `https://www.youtube.com/watch?v=${VID}`);
     ok(await same(L([VID])), `after one video the menu has a History of it, by its title, checked (${(await hist()).join(' | ')})`);
-    ok(await ytMenu(A) === `Open in YouTube | — | Change video | — | History | ${YT_LABEL[VID]}`, `the controls first, then the History under its heading (${await ytMenu(A)})`);
+    ok(await ytMenu(A) === `Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]}`, `the controls first, then the History under its heading (${await ytMenu(A)})`);
     const q = yt.asked[0] || {};
     ok(yt.oembeds() === 1 && q.url === OEMBED(VID), `its title was asked for once, from YouTube’s oEmbed (${q.url})`);
     ok(q.cookie === '' && q.referer === '' && q.origin === new URL(BASE).origin, `with no cookie and no Referer: only the Origin, which YouTube needs to answer (cookie “${q.cookie}”, Referer “${q.referer}”, Origin ${q.origin})`);
@@ -517,7 +520,7 @@ module.exports = T => {
 
     // Five more: the last five are kept, newest first, the one showing checked.
     const week = ['w4tErCyc1e0', 'mU1t1pl1c8n', 'pLaNtsGr0w5', 'S0larSyst3m', 'r3adAl0udPd'];
-    for (const id of week) { await ytChoose(A, 'Change video'); await ytShow(A, `https://youtu.be/${id}`); }
+    for (const id of week) { await ytChoose(A, 'Remove video'); await ytShow(A, `https://youtu.be/${id}`); }
     let five = week.slice().reverse();
     ok(await same(L(five)), `after six videos the History keeps the last five, newest first, the one showing checked (${(await hist()).join(' | ')})`);
     ok(yt.oembeds() === 6 && week.every(id => yt.oembeds(id) === 1), `each title was asked for once (${yt.oembeds()} requests)`);
@@ -525,13 +528,13 @@ module.exports = T => {
     ok(d.videoId === 'r3adAl0udPd' && (d.history || []).length === 5 && (d.history || []).every((e, i) => e.videoId === five[i] && e.videoUrl === `https://youtu.be/${five[i]}` && e.title === (i ? YT_TITLES[five[i]] : undefined) && !('start' in e)),
       'the content’s history: those five, each with its link as pasted and its title, saved with the next change (the newest one’s not yet)');
     // The same video again, from another form of its link: to the top, listed once, its title not asked for again.
-    await ytChoose(A, 'Change video'); await ytShow(A, 'https://www.youtube.com/watch?v=mU1t1pl1c8n&feature=share');
+    await ytChoose(A, 'Remove video'); await ytShow(A, 'https://www.youtube.com/watch?v=mU1t1pl1c8n&feature=share');
     five = ['mU1t1pl1c8n', 'r3adAl0udPd', 'S0larSyst3m', 'pLaNtsGr0w5', 'w4tErCyc1e0'];
     ok(JSON.stringify(await hist()) === JSON.stringify(L(five)) && yt.oembeds() === 6, `a video shown again moves to the top, listed once, its title not asked for again (${(await hist()).join(' | ')})`);
     ok(((await ytData(A)).history || [])[0]?.videoUrl === 'https://www.youtube.com/watch?v=mU1t1pl1c8n&feature=share' && ((await ytData(A)).history || [])[1]?.title === YT_TITLES.r3adAl0udPd,
       'with the link it was shown from this time (and the title found for the one before is saved now)');
     // The same video from a start time: listed apart, its start in its label.
-    await ytChoose(A, 'Change video'); await ytShow(A, 'https://youtu.be/mU1t1pl1c8n?t=90');
+    await ytChoose(A, 'Remove video'); await ytShow(A, 'https://youtu.be/mU1t1pl1c8n?t=90');
     const from90 = 'Multiplication Song: The 3 Times… (from 1:30)';
     ok(JSON.stringify(await hist()) === JSON.stringify(['✓ ' + from90, ...five.slice(0, 4).map(id => YT_LABEL[id])]) && yt.oembeds() === 6,
       `the same video from a start time is listed apart, “(from 1:30)” after its title, shortened to fit (${(await hist()).join(' | ')})`);
@@ -550,12 +553,12 @@ module.exports = T => {
     loads = yt.embeds(); const before = JSON.stringify(await ytData(A));
     ok(await ytPick(A, from90) && await ytWin(A).locator('#player iframe').evaluate(f => f.__mark === 1) && yt.embeds() === loads && JSON.stringify(await ytData(A)) === before,
       'tapping the video already showing does nothing (it doesn’t start again)');
-    // Change video keeps the History, nothing checked; from the link box, a tap shows that video.
-    await ytChoose(A, 'Change video');
+    // Remove video keeps the History, nothing checked; from the link box, a tap shows that video.
+    await ytChoose(A, 'Remove video');
     a = await ytLook(A); d = await ytData(A);
     five = ['mU1t1pl1c8n', 'S0larSyst3m', 'mU1t1pl1c8n', 'r3adAl0udPd', 'pLaNtsGr0w5'];
     const labels5 = [from90, ...five.slice(1).map(id => YT_LABEL[id])];
-    ok(a.ask && a.frames === 0 && d.videoId === null && (d.history || []).length === 5 && JSON.stringify(await hist()) === JSON.stringify(labels5), `Change video keeps the History, with nothing checked (${(await hist()).join(' | ')})`);
+    ok(a.ask && a.frames === 0 && d.videoId === null && (d.history || []).length === 5 && JSON.stringify(await hist()) === JSON.stringify(labels5), `Remove video keeps the History, with nothing checked (${(await hist()).join(' | ')})`);
     ok(await ytMenu(A) === 'History | ' + labels5.join(' | '), 'with the link box, the menu has just the History');
     ok(await ytPick(A, YT_LABEL['pLaNtsGr0w5']), 'an item can be tapped from the link box');
     a = await ytLook(A);
@@ -568,7 +571,7 @@ module.exports = T => {
     // Kiosk mode: the History, but no Open in YouTube.
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
-    ok(await eventually(async () => await ytMenu(k) === 'Change video | — | History | ' + now5.map(l => l.replace('✓ ', '')).join(' | ')), `in kiosk mode the menu keeps the History, without Open in YouTube (${await ytMenu(k)})`);
+    ok(await eventually(async () => await ytMenu(k) === 'Remove video | — | History | ' + now5.map(l => l.replace('✓ ', '')).join(' | ')), `in kiosk mode the menu keeps the History, without Open in YouTube (${await ytMenu(k)})`);
     await k.close();
     // Reload: the History and its titles are kept, and YouTube isn't asked again.
     await A.reload(); await boardUp(A);
@@ -580,7 +583,7 @@ module.exports = T => {
     await B.goto(BASE); await boardUp(B);
     ok(await same(now5, B, 8000), 'a second tab shows the same History');
     yt.titles['M7lc1UVf-VE'] = { delay: 1500, json: { title: YT_TITLES['M7lc1UVf-VE'] } };   // (an answer that takes a moment)
-    await ytChoose(A, 'Change video'); await ytShow(A, 'https://youtu.be/M7lc1UVf-VE');
+    await ytChoose(A, 'Remove video'); await ytShow(A, 'https://youtu.be/M7lc1UVf-VE');
     ok(await eventually(async () => (await hist(B))[0] === '✓ YouTube video M7lc1UVf-VE' && (await ytLook(B)).src === EMBED('M7lc1UVf-VE'), 1200),
       `until its title is known, the video’s label says what it is: “YouTube video” and its id (${(await hist(B))[0]})`);
     await ytWin(B).locator('#player iframe').evaluate(f => { f.__mark = 1; }).catch(() => {});
@@ -591,7 +594,7 @@ module.exports = T => {
     await ytWin(B).locator('html').evaluate(() => Board21.save({ videoId: 'pLaNtsGr0w5', videoUrl: 'https://youtu.be/pLaNtsGr0w5' }));
     const kept = ['✓ ' + YT_LABEL.pLaNtsGr0w5, YT_LABEL['M7lc1UVf-VE'], YT_LABEL.r3adAl0udPd, from90, YT_LABEL.S0larSyst3m];
     ok(await same(kept) && (await ytLook(A)).src === EMBED('pLaNtsGr0w5'), `content saved by an older release (no history) keeps the History, its video moved to the top (${(await hist()).join(' | ')})`);
-    await ytChoose(A, 'Change video'); await ytShow(A, `https://youtu.be/${VID}`);
+    await ytChoose(A, 'Remove video'); await ytShow(A, `https://youtu.be/${VID}`);
     ok(JSON.stringify(((await ytData(A)).history || []).map(e => e.videoId)) === JSON.stringify([VID, 'pLaNtsGr0w5', 'M7lc1UVf-VE', 'r3adAl0udPd', 'mU1t1pl1c8n']), 'and the next change here saves that History');
     // Reset clears the History, in both tabs; a video after it starts a History of its own.
     await A.click('.win[data-ikey="youtube-player:1"] .win-label'); await A.click('#menu [data-act="reset"]'); await A.click('#menu [data-act="reset-yes"]');
@@ -605,7 +608,7 @@ module.exports = T => {
     await A.reload(); await boardUp(A);
     ok(await same(['✓ Fractions for Kids | Halves, Thirds… (from 0:45)'], A, 8000) && yt.oembeds('fR4ct10nsK1') === 1 && (await ytLook(A)).src === EMBED('fR4ct10nsK1', '&start=45'),
       `content from before the History: the video shows, with a History of just it, by its title (${(await hist()).join(' | ')})`);
-    await ytChoose(A, 'Change video'); await ytShow(A, `https://youtu.be/${VID}`);
+    await ytChoose(A, 'Remove video'); await ytShow(A, `https://youtu.be/${VID}`);
     d = await ytData(A);
     ok(await same(L([VID]).concat(['Fractions for Kids | Halves, Thirds… (from 0:45)'])) && JSON.stringify((await ytData(A)).history) === JSON.stringify([{ source: 'youtube', videoId: VID, videoUrl: `https://youtu.be/${VID}` },
       { source: 'youtube', videoId: 'fR4ct10nsK1', videoUrl: 'https://youtu.be/fR4ct10nsK1?t=45', start: 45, title: YT_TITLES['fR4ct10nsK1'] }]), 'the next video goes above it, and the History is saved, with the title found when the window opened');
@@ -633,7 +636,8 @@ module.exports = T => {
     ok(JSON.stringify(await hist()) === JSON.stringify(['YouTube video aqz-KE-bpKQ']) && (await ytLook(A)).ask, 'no video and a History: the link box, the History in the menu, nothing checked');
     // A link typed in the link box and not shown yet stays when only the History changes (no video before or after),
     // even with the keyboard gone from the box.
-    await ytWin(A).locator('#link').fill('https://youtu.be/r3adAl0udPd'); await ytWin(A).locator('h1').click();
+    await ytBox(A);
+    await ytWin(A).locator('#link').fill('https://youtu.be/r3adAl0udPd'); await ytWin(A).locator('body').click({ position: { x: 3, y: 3 } });
     await send({ videoId: null, videoUrl: '', history: [{ videoId: VID2, videoUrl: 'x', title: YT_TITLES[VID2] }, { videoId: VID, videoUrl: 'y' }] }); await A.waitForTimeout(300);
     ok((await ytLook(A)).link === 'https://youtu.be/r3adAl0udPd' && JSON.stringify(await hist()) === JSON.stringify([YT_LABEL[VID2], YT_LABEL[VID]]),
       `a change to the History alone, with no video, keeps a link being typed (“${(await ytLook(A)).link}”)`);
@@ -649,7 +653,7 @@ module.exports = T => {
     await A.goto(BASE); await boardUp(A);
     await addWin(A, 'youtube-player');
     const hist = async () => (await ytHistory(A)) || [];
-    const show = async id => { if (!(await ytLook(A)).ask) await ytChoose(A, 'Change video'); await ytShow(A, `https://youtu.be/${id}`); };
+    const show = async id => { if (!(await ytLook(A)).ask) await ytChoose(A, 'Remove video'); await ytShow(A, `https://youtu.be/${id}`); };
     const titleOf = async id => { const e = (((await ytData(A)) || {}).history || []).find(x => x.videoId === id); return e ? e.title : null; };
 
     // YouTube gives no title: a private or removed video (404), a request that can't get through (a school's filter),
@@ -768,7 +772,7 @@ module.exports = T => {
       for (const sc of [0.5, 2]) {
         await A.evaluate(sc => window.__board21.setBoardScale(sc), sc); await A.waitForTimeout(500);
         seen.push(await menuFits(A, `${w} × ${h} ${sc * 100}%, a video`));
-        await ytChoose(A, 'Change video');
+        await ytChoose(A, 'Remove video');
         seen.push(await menuFits(A, `${w} × ${h} ${sc * 100}%, the link box`));
         await ytPick(A, (await hist())[0]); await A.waitForTimeout(300);
       }
@@ -799,7 +803,7 @@ module.exports = T => {
     const look = async d => ({ video: ((await ytData(d.p, k(d))) || {}).videoId, src: (await ytLook(d.p, k(d))).src, history: await hist(d), wins: (await winList(d.p)).filter(x => x.widgetId === 'youtube-player').length });
     ok(!!ikB && await eventually(async () => JSON.stringify(await hist(B)) === JSON.stringify(['✓ ' + YT_LABEL[VID]])) && yb.oembeds() === 1,
       `the smartboard gets the laptop’s History; the newest video’s title isn’t saved yet (it goes with the next change), so the smartboard asks for it, once (${(await hist(B)).join(' | ')}; ${yb.oembeds()} requests)`);
-    const pick = async (d, link) => { if (!(await ytLook(d.p, k(d))).ask) await ytChoose(d.p, 'Change video', k(d)); await ytShow(d.p, link, k(d)); };
+    const pick = async (d, link) => { if (!(await ytLook(d.p, k(d))).ask) await ytChoose(d.p, 'Remove video', k(d)); await ytShow(d.p, link, k(d)); };
 
     // A title found on one device arrives on the other with the content, saved with the next change.
     await pick(A, `https://youtu.be/${VID2}`);
@@ -836,13 +840,13 @@ module.exports = T => {
     ok(good(b, 'r3adAl0udPd', want) && a.video === 'r3adAl0udPd' && a.src === EMBED('r3adAl0udPd') && a.history[0] === want[0] && a.wins === 1,
       `the smartboard’s newer video stays on both: the title found later didn’t count as a newer change (laptop ${JSON.stringify(a)}; smartboard ${JSON.stringify(b)})`);
     ok(a.history[1] === YT_LABEL.fR4ct10nsK1, 'the laptop still shows the title it found');
-    // Change video, later, still wins over a video picked at the same time, its History kept.
+    // Remove video, later, still wins over a video picked at the same time, its History kept.
     await pick(A, `https://youtu.be/${VID}`); await syncNow(A.p); await A.p.waitForTimeout(1500);
-    await ytChoose(B.p, 'Change video', ikB); await B.p.waitForTimeout(300); await syncNow(B.p);
+    await ytChoose(B.p, 'Remove video', ikB); await B.p.waitForTimeout(300); await syncNow(B.p);
     await exchange(A, B); await A.p.waitForTimeout(800);
     a = await look(A); b = await look(B);
     ok(a.video === null && b.video === null && !a.src && !b.src && a.history.length === 5 && JSON.stringify(a.history) === JSON.stringify(b.history) && !b.history.some(l => l.startsWith('✓')),
-      `a later Change video wins on both, the History kept, nothing checked (laptop ${JSON.stringify(a)}; smartboard ${JSON.stringify(b)})`);
+      `a later Remove video wins on both, the History kept, nothing checked (laptop ${JSON.stringify(a)}; smartboard ${JSON.stringify(b)})`);
 
     // Picked on both within a moment, the laptop's title slow to come (a slow network): when it comes, the title isn't
     // a change of its own, so the smartboard's pick, made after the laptop's, wins on both.
@@ -914,7 +918,7 @@ module.exports = T => {
     const embedOf = ([, source, id, start, extra]) => source === 'drive' ? DRIVE_EMBED(id, extra) : VIMEO_EMBED(id, extra, start);
     const shownWrong = [];
     for (const f of forms) {
-      if (!(await ytLook(page)).ask) await ytChoose(page, 'Change video');
+      if (!(await ytLook(page)).ask) await ytChoose(page, 'Remove video');
       await ytShow(page, f[0]);
       const want = embedOf(f);
       const good = await eventually(async () => (await ytLook(page)).src === want && vidFrames(page).length === 1 && vidFrames(page)[0].url() === want && await vidFrames(page)[0].evaluate(() => /stand-in/.test(document.title)), 3000);
@@ -950,7 +954,8 @@ module.exports = T => {
     const players = () => yt.hits.filter(u => !/oembed/.test(u));
     yt.hits.length = 0;
     for (const [text, msg] of refused) {
-      if (!(await ytLook(page)).ask) await ytChoose(page, 'Change video');
+      if (!(await ytLook(page)).ask) await ytChoose(page, 'Remove video');
+      await ytBox(page);
       const before = JSON.stringify(await ytData(page));
       await ytWin(page).locator('#link').fill(text); await ytWin(page).locator('#go').click(); await page.waitForTimeout(150);
       const l = await ytLook(page);
@@ -962,9 +967,9 @@ module.exports = T => {
     // (a fresh start: Reset, then four videos)
     await page.click('.win[data-ikey="youtube-player:1"] .win-label'); await page.click('#menu [data-act="reset"]'); await page.click('#menu [data-act="reset-yes"]');
     ok(await eventually(async () => (await ytLook(page)).ask && await ytData(page) === null), 'Reset');
-    for (const t of [`https://vimeo.com/${V1}`, `https://drive.google.com/file/d/${D1}/view`, `https://vimeo.com/${V2}/${VH}`]) { if (!(await ytLook(page)).ask) await ytChoose(page, 'Change video'); await ytShow(page, t); }
+    for (const t of [`https://vimeo.com/${V1}`, `https://drive.google.com/file/d/${D1}/view`, `https://vimeo.com/${V2}/${VH}`]) { if (!(await ytLook(page)).ask) await ytChoose(page, 'Remove video'); await ytShow(page, t); }
     // A Drive video: Drive's own preview page, no Referer, the menu's Open in Google Drive.
-    await ytChoose(page, 'Change video'); await ytShow(page, `https://drive.google.com/open?id=${D2}&resourcekey=${RK}`);
+    await ytChoose(page, 'Remove video'); await ytShow(page, `https://drive.google.com/open?id=${D2}&resourcekey=${RK}`);
     let a = await ytLook(page);
     ok(a.player && a.src === DRIVE_EMBED(D2, RK), `a Drive file shows Drive’s own preview page, its resource key passed on (${a.src})`);
     let d = await ytData(page);
@@ -973,13 +978,13 @@ module.exports = T => {
     let fr = await ytWin(page).locator('#player iframe').evaluate(f => ({ allow: f.getAttribute('allow'), fs: f.hasAttribute('allowfullscreen'), ref: f.getAttribute('referrerpolicy'), title: f.title, sandbox: f.hasAttribute('sandbox') }));
     ok(fr.allow.split(/;\s*/).sort().join() === 'autoplay,fullscreen' && fr.fs && fr.ref === 'no-referrer' && fr.title === 'Google Drive video player' && !fr.sandbox, `Drive’s frame: allow="${fr.allow}", allowfullscreen, referrerpolicy="${fr.ref}", title “${fr.title}”`);
     ok(await eventually(async () => vidFrames(page).length === 1 && await vidFrames(page)[0].evaluate(() => window.__ref) === ''), 'Drive isn’t told where the board is (no Referer)');
-    ok(await eventually(async () => await ytMenu(page) === `Open in Google Drive | — | Change video | — | History | ${DRIVE_LABEL(D2)} | ${VIMEO_TITLES[`${V2}/${VH}`]} | ${DRIVE_LABEL(D1)} | ${VIMEO_TITLES[V1]}`, 3000),
+    ok(await eventually(async () => await ytMenu(page) === `Open in Google Drive | — | Remove video | — | History | ${DRIVE_LABEL(D2)} | ${VIMEO_TITLES[`${V2}/${VH}`]} | ${DRIVE_LABEL(D1)} | ${VIMEO_TITLES[V1]}`, 3000),
       `the menu: Open in Google Drive, and a History of Drive and Vimeo videos (${await ytMenu(page)})`);
     let [tab] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), ytChoose(page, 'Open in Google Drive')]);
     ok(!!tab && tab.url() === DRIVE_OPEN(D2, RK) && await tab.evaluate(() => window.opener === null), `Open in Google Drive opens the file in Drive, in a new tab the board can’t reach (${tab && tab.url()})`);
     if (tab) await tab.close();
     // A Vimeo video, unlisted, from a time: Vimeo's player with "do not track" and its overlays quiet; Open in Vimeo.
-    await ytChoose(page, 'Change video'); await ytShow(page, `https://vimeo.com/${V2}/${VH}#t=1m30s`);
+    await ytChoose(page, 'Remove video'); await ytShow(page, `https://vimeo.com/${V2}/${VH}#t=1m30s`);
     a = await ytLook(page); d = await ytData(page);
     ok(a.player && a.src === VIMEO_EMBED(V2, VH, 90) && d.source === 'vimeo' && d.videoId === V2 && d.hash === VH && d.start === 90 && !('resourceKey' in d),
       `an unlisted Vimeo video from 1:30: Vimeo’s player, its hash, dnt=1, no title, byline or portrait over it, from 1:30 (${a.src}; ${JSON.stringify(d).slice(0, 160)})`);
@@ -987,7 +992,7 @@ module.exports = T => {
     ok(fr.allow.split(/;\s*/).sort().join() === 'autoplay,clipboard-write,encrypted-media,fullscreen,picture-in-picture' && fr.fs && fr.ref === 'strict-origin-when-cross-origin' && fr.title === 'Vimeo video player',
       `Vimeo’s frame: allow="${fr.allow}" (no web-share), allowfullscreen, referrerpolicy="${fr.ref}", title “${fr.title}”`);
     ok(await eventually(async () => vidFrames(page).length === 1 && await vidFrames(page)[0].evaluate(() => window.__ref) === BASE), 'Vimeo is told the board’s site (Referer), as a video limited to some sites needs');
-    ok(await eventually(async () => await ytMenu(page) === `Open in Vimeo | — | Change video | — | History | ${VIMEO_TITLES[`${V2}/${VH}`]} (from 1:30) | ${DRIVE_LABEL(D2)} | ${VIMEO_TITLES[`${V2}/${VH}`]} | ${DRIVE_LABEL(D1)} | ${VIMEO_TITLES[V1]}`, 3000),
+    ok(await eventually(async () => await ytMenu(page) === `Open in Vimeo | — | Remove video | — | History | ${VIMEO_TITLES[`${V2}/${VH}`]} (from 1:30) | ${DRIVE_LABEL(D2)} | ${VIMEO_TITLES[`${V2}/${VH}`]} | ${DRIVE_LABEL(D1)} | ${VIMEO_TITLES[V1]}`, 3000),
       `the menu: Open in Vimeo; the same video from a time is listed apart (${await ytMenu(page)})`);
     [tab] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), ytChoose(page, 'Open in Vimeo')]);
     ok(!!tab && tab.url() === VIMEO_OPEN(V2, VH, 90) && await tab.evaluate(() => window.opener === null), `Open in Vimeo opens the video on Vimeo, from its time (${tab && tab.url()})`);
@@ -998,7 +1003,7 @@ module.exports = T => {
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
     ok(await eventually(async () => (await ytLook(k)).src === VIMEO_EMBED(V2, VH, 90)), 'kiosk mode shows the Vimeo video too');
-    ok(!/Open in/.test(await ytMenu(k)) && /^Change video \| — \| History/.test(await ytMenu(k)), `in kiosk mode the menu has no Open in Vimeo (${await ytMenu(k)})`);
+    ok(!/Open in/.test(await ytMenu(k)) && /^Remove video \| — \| History/.test(await ytMenu(k)), `in kiosk mode the menu has no Open in Vimeo (${await ytMenu(k)})`);
     await ytPick(k, DRIVE_LABEL(D2));
     ok(await eventually(async () => (await ytLook(k)).src === DRIVE_EMBED(D2, RK)) && !/Open in/.test(await ytMenu(k)), `nor Open in Google Drive (${await ytMenu(k)})`);
     await k.close();
@@ -1016,7 +1021,7 @@ module.exports = T => {
     await addWin(A, 'youtube-player');
     const hist = async (p = A) => (await ytHistory(p)) || [];
     const same = async (want, p = A, ms = 3000) => eventually(async () => JSON.stringify(await hist(p)) === JSON.stringify(want), ms);
-    const show = async text => { if (!(await ytLook(A)).ask) await ytChoose(A, 'Change video'); await ytShow(A, text); };
+    const show = async text => { if (!(await ytLook(A)).ask) await ytChoose(A, 'Remove video'); await ytShow(A, text); };
     // Five videos from the three sites.
     await show(`https://youtu.be/${VID}`); await show(`https://vimeo.com/${V1}`); await show(`https://drive.google.com/file/d/${D1}/view?usp=sharing`);
     await show(`https://vimeo.com/${V2}/${VH}`); await show(`https://drive.google.com/open?id=${D2}&resourcekey=${RK}`);
@@ -1040,7 +1045,7 @@ module.exports = T => {
       ok3 = ok3 && await ytPick(A, label) && await eventually(async () => (await ytLook(A)).src === want && vidFrames(A).length === 1 && (await hist())[0] === '✓ ' + label, 3000);
     }
     ok(ok3, `tapping a History item shows that video, whatever its site, in place of the other (${(await hist()).join(' | ')})`);
-    ok(/^Open in YouTube \| — \| Change video \| — \| History \| /.test(await ytMenu(A)), `the menu follows the site: Open in YouTube (${await ytMenu(A)})`);
+    ok(/^Open in YouTube \| — \| Remove video \| — \| History \| /.test(await ytMenu(A)), `the menu follows the site: Open in YouTube (${await ytMenu(A)})`);
     // Two Vimeo videos without a title (private: 404; blocked): "Vimeo video" and the number.
     Object.assign(yt.vimeo, { '22222222': { status: 404 }, '33333333': { abort: true } });
     await show('https://vimeo.com/22222222'); await show('https://vimeo.com/33333333');
@@ -1111,7 +1116,7 @@ module.exports = T => {
     ok(await eventually(async () => (await ytLook(A)).src === DRIVE_EMBED(D1)), 'a Drive video');
     for (const [label, want, go] of [['Drive', DRIVE_EMBED(D1), null], ['Vimeo', VIMEO_EMBED(V2, VH), `https://vimeo.com/${V2}/${VH}`]]) {
       await ctx.setOffline(true); await A.waitForTimeout(500);
-      if (go) { await ytChoose(A, 'Change video'); await ytShow(A, go); }
+      if (go) { await ytChoose(A, 'Remove video'); await ytShow(A, go); }
       const x = await ytLook(A);
       ok(x.offline && x.frames === 0 && vidFrames(A).length === 0 && x.text === 'You’re offline. The video comes back when you’re online.', `${label}, offline: the frame goes and the message shows (“${x.text}”)`);
       await ctx.setOffline(false);
@@ -1148,8 +1153,8 @@ module.exports = T => {
     const ikB = await ikOf(B.p, await A.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik));
     ok(!!ikB && await eventually(async () => (await ytLook(B.p, ikB)).src === DRIVE_EMBED(D1)), 'the smartboard shows the laptop’s Drive video');
     const k = d => d === A ? ik : ikB;
-    const pick = async (d, link) => { if (!(await ytLook(d.p, k(d))).ask) await ytChoose(d.p, 'Change video', k(d)); await ytShow(d.p, link, k(d)); };
-    const remove = d => ytChoose(d.p, 'Change video', k(d));
+    const pick = async (d, link) => { if (!(await ytLook(d.p, k(d))).ask) await ytChoose(d.p, 'Remove video', k(d)); await ytShow(d.p, link, k(d)); };
+    const remove = d => ytChoose(d.p, 'Remove video', k(d));
     const look = async d => { const l = await ytLook(d.p, k(d)), data = await ytData(d.p, k(d));
       return { src: l.ask ? 'ask' : l.src, frames: l.frames, video: data && data.videoId, source: data && data.source, top: ((await ytHistory(d.p, k(d))) || [])[0], wins: (await winList(d.p)).filter(x => x.widgetId === 'youtube-player').length }; };
     const vim = `https://vimeo.com/${V2}/${VH}`, drv = `https://drive.google.com/open?id=${D2}&resourcekey=${RK}`;
@@ -1257,18 +1262,18 @@ module.exports = T => {
         opens ? 'after tapping a Timer, Ctrl+V with a video link opens a Video Player (the widget passes it to the board)' : 'after tapping a Timer, Ctrl+V with words opens nothing');
     }
     await closeAll('youtube-player');
-    // An empty Video Player that has the keyboard (not in its link box) takes the link itself, as if pasted into its box.
+    // An empty Player that has the keyboard takes the link itself.
     const empty = await page.evaluate(async () => { const ik = window.__board21.openWidget('youtube-player', { fresh: true }); await new Promise(r => setTimeout(r, 900)); return ik; });
-    await ytWin(page, empty).locator('h1').click().catch(() => {});
+    await ytWin(page, empty).locator('body').click({ position: { x: 3, y: 3 } }).catch(() => {});
     await copyText(page, `https://vimeo.com/${V1}`);
     n = (await wins('youtube-player')).length;
     await page.keyboard.press('Control+V');
     ok(await eventually(async () => (await ytLook(page, empty)).src === VIMEO_EMBED(V1)) && (await wins('youtube-player')).length === n, 'an empty Video Player with the keyboard takes the link itself: no new window');
-    await ytChoose(page, 'Change video', empty).catch(() => {});   // (a missing item fails the check below, not the suite)
-    await ytWin(page, empty).locator('h1').click().catch(() => {});
+    await ytChoose(page, 'Remove video', empty).catch(() => {});   // (a missing item fails the check below, not the suite)
+    await ytWin(page, empty).locator('body').click({ position: { x: 3, y: 3 } }).catch(() => {});
     await copyText(page, 'Spelling words');
     await page.keyboard.press('Control+V');
-    ok(await eventually(async () => (await ytLook(page, empty)).err === VMSG.none) && (await ytLook(page, empty)).link === 'Spelling words', `words pasted there go into its link box, which says what it needs (${(await ytLook(page, empty)).err})`);
+    ok(await eventually(async () => (await ytLook(page, empty)).err === VMSG.none), `words pasted there: it says what to copy (${(await ytLook(page, empty)).err})`);
     await closeAll('youtube-player');
 
     // A link dropped on the board: a Video Player where it was dropped. Another link dropped there does nothing (and the
@@ -1463,7 +1468,7 @@ module.exports = T => {
     ok(is169(s) && JSON.stringify(await conf()) === JSON.stringify(DEFAULTS), `on again: 16:9 again (${s.w} × ${s.h})`);
     // (On the Chromebook board at the default Size the window is drawn at least 354 px each way, to keep 200 on screen.)
     await change(); await setRect(270, 480); await page.waitForTimeout(600); s = await shape();
-    ok(s.h === 480 && s.w < s.h, `Change slides: the shape lock is gone, and the window stays tall (${s.w} × ${s.h})`);
+    ok(s.h === 480 && s.w < s.h, `Remove slides: the shape lock is gone, and the window stays tall (${s.w} × ${s.h})`);
     await ytShow(page, `https://youtu.be/${VID}`); await page.waitForTimeout(300); s = await shape();
     ok((await ytLook(page)).src === EMBED(VID) && s.h === 480 && s.w < s.h, `a YouTube video in a tall window stays tall (${s.w} × ${s.h})`);
     // The smallest box: Size 200% on the 1920 × 1080 panel, the window at its smallest.
@@ -1475,11 +1480,11 @@ module.exports = T => {
     await setRect(480, 270); await page.waitForTimeout(600);
 
     // 5. The menu, with a deck and a video in the History; with the video; in kiosk mode.
-    let menu = `Open in Google Slides | — | Change slides | Refresh slides | — | Lock 16:9 shape | Show slide toolbar | — | Auto-advance | Loop slides | Seconds per slide | Seconds per slide | — | History | ${SLIDES_LABEL(S1)} | ${YT_LABEL[VID]}`;
+    let menu = `Open in Google Slides | — | Remove slides | Refresh slides | — | Lock 16:9 shape | Show slide toolbar | — | Auto-advance | Loop slides | Seconds per slide | Seconds per slide | — | History | ${SLIDES_LABEL(S1)} | ${YT_LABEL[VID]}`;
     ok(await eventually(async () => await ytMenu(page) === menu, 3000), `with a deck, the menu has its rows, then the History (${await ytMenu(page)})`);
     ok(JSON.stringify(await checks()) === JSON.stringify({ 'Lock 16:9 shape': true, 'Show slide toolbar': false, 'Auto-advance': false, 'Loop slides': false, 3: false, 5: true, 10: false, 15: false }),
       `checked: Lock 16:9 shape and 5 (${JSON.stringify(await checks())})`);
-    ok(await ytPick(page, YT_LABEL[VID]) && await ytMenu(page) === `Open in YouTube | — | Change video | — | History | ${YT_LABEL[VID]} | ${SLIDES_LABEL(S1)}`, `with a video, today’s menu (${await ytMenu(page)})`);
+    ok(await ytPick(page, YT_LABEL[VID]) && await ytMenu(page) === `Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]} | ${SLIDES_LABEL(S1)}`, `with a video, today’s menu (${await ytMenu(page)})`);
     ok(await ytPick(page, SLIDES_LABEL(S1)) && (await ytLook(page)).src === SLIDES_EMBED(S1), 'the deck again, from the History');
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
@@ -1681,68 +1686,214 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close();
   }],
-  ['Player: the empty window’s row of sources (YouTube, Drive, Vimeo, Slides, and Picture…, the one button), the quiet line under it, and what gives way: the line, then the names, a message in place of the row; on a Chromebook and the panel, English and Русский', async (browser) => {
+  ['Player: the empty window (Paste link and Select file…, one above the other, each with the icons and names of what it takes, more space between the two, and what gives way: the names, then the icons’ gap, never the buttons’ words; a Chromebook and the panel, English and Русский)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);
-    // What the empty window shows: the names in view, every name a screen reader hears, the quiet line, the row, a
-    // message; and anything scrolled, cut off, overlapping, or under 14 px.
+    // What the empty window shows: its two buttons and their words, the names under each (seen, and heard by a screen
+    // reader), the space between a button and its icons and between the two, and anything scrolled, cut off,
+    // overlapping, or under 14 px. No link box, Show, or quiet line.
     const look = ik => ytWin(page, ik).locator('html').evaluate(async () => {
       await document.fonts.ready;
-      const $ = id => document.getElementById(id), ask = $('ask'), row = $('sources');
-      const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-      const inside = e => { const b = e.getBoundingClientRect(); return b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5; };
-      const names = row ? [...row.querySelectorAll('.nm')] : [], seen = names.filter(n => n.getBoundingClientRect().width > 2);
-      const blocks = ['#ask h1', '#link', '#err', '.buttons', '#sources', '#picHint'].map(q => document.querySelector(q)).filter(vis).map(e => e.getBoundingClientRect());
-      const texts = [...document.querySelectorAll('#ask h1, #link, #go, #err, #picHint')].concat(seen).filter(vis);
-      return { size: innerWidth + ' × ' + innerHeight, scrolls: ask.scrollHeight > ask.clientHeight + 1, row: vis(row), hint: vis($('picHint')), err: vis($('err')) ? $('err').textContent : '',
-        names: seen.map(n => n.textContent.trim()), heard: names.map(n => n.textContent.trim()), icons: row ? [...row.querySelectorAll('.ic')].filter(vis).length : 0,
-        buttons: row ? [...row.querySelectorAll('button')].map(b => b.id + ':' + b.textContent.trim()) : [], spans: row ? row.querySelectorAll('span.src').length : 0,
-        cut: ['link', 'go', 'err', 'sources', 'picHint'].map($).filter(vis).filter(e => !inside(e)).map(e => e.id), wide: seen.some(n => n.scrollWidth > n.clientWidth + 1),
+      const $ = id => document.getElementById(id), r = e => e.getBoundingClientRect();
+      const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && r(e).width > 2;
+      const inside = e => { const b = r(e); return b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5; };
+      const paste = $('paste'), select = $('select'), links = $('linkSrcs'), files = $('fileSrcs');
+      if (!paste || !select || !links || !files) return { crashed: 'no Paste link, Select file…, or their icons', links: {}, files: {}, buttons: [] };
+      const row = el => ({ heard: [...el.querySelectorAll('.nm')].map(n => n.textContent.trim()), seen: [...el.querySelectorAll('.nm')].filter(vis).map(n => n.textContent.trim()), icons: [...el.querySelectorAll('.ic')].filter(vis).length });
+      const top = el => Math.min(...[...el.querySelectorAll('.ic')].map(x => r(x).top)), foot = el => Math.max(...[...el.querySelectorAll('.ic, .nm')].filter(vis).map(x => r(x).bottom));
+      const blocks = [paste, links, select, files].filter(vis).map(r), texts = [paste, select, ...document.querySelectorAll('.nm')].filter(vis);
+      return { size: innerWidth + ' × ' + innerHeight, buttons: [paste, select].filter(vis).map(b => b.textContent.trim()), links: row(links), files: row(files),
+        whole: [paste, select].every(b => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1),
+        order: r(paste).bottom <= top(links) + 0.5 && foot(links) <= r(select).top + 0.5 && r(select).bottom <= top(files) + 0.5,
+        gap: Math.round(top(links) - r(paste).bottom), apart: Math.round(r(select).top - foot(links)),
+        box: vis($('link')) || vis($('go')), quiet: [...document.querySelectorAll('#ask p')].filter(vis).map(e => e.textContent),
+        scrolls: $('ask').scrollHeight > $('ask').clientHeight + 1, cut: [paste, select, links, files].filter(vis).filter(e => !inside(e)).map(e => e.id),
         overlap: blocks.some((a, i) => blocks.some((b, j) => j > i && a.bottom > b.top + 0.5 && b.bottom > a.top + 0.5 && a.right > b.left + 0.5 && b.right > a.left + 0.5)),
-        small: texts.filter(e => parseFloat(getComputedStyle(e).fontSize) < 13.95).map(e => e.id || e.textContent.trim()) };
-    }).catch(e => ({ crashed: String(e) }));
-    const clean = x => !x.scrolls && !x.cut.length && !x.overlap && !x.small.length && !x.wide;
-    const FIVE = ['YouTube', 'Drive', 'Vimeo', 'Slides', 'Picture…'], smallest = ik => page.evaluate(ik => window.__board21.setRect(ik, { x: 20, y: 20, w: 50, h: 60 }), ik);
-    const RU = wordsOf('youtube-player', 'ru'), FIVE_RU = ['YouTube', 'Drive', 'Vimeo', 'Slides', RU.t('src.picture')];
+        small: texts.filter(e => parseFloat(getComputedStyle(e).fontSize) < 13.95).map(e => e.textContent.trim()) };
+    }).catch(e => ({ crashed: String(e), links: {}, files: {}, buttons: [] }));
+    // Clean: nothing scrolls, is cut off, overlaps, or is under 14 px; the buttons' words whole; Paste link, its icons,
+    // Select file…, its icons, in that order, with about twice the space between the two as between a button and its icons.
+    const clean = x => !x.crashed && !x.scrolls && !x.cut.length && !x.overlap && !x.small.length && x.whole && x.order && !x.box && !x.quiet.length && x.apart >= 1.8 * x.gap && x.apart <= 3.2 * x.gap;
+    const RU = wordsOf('youtube-player', 'ru'), FOUR = ['YouTube', 'Drive', 'Vimeo', 'Slides'], TWO = ['Pictures', 'Videos'], TWO_RU = [RU.t('src.pictures'), RU.t('src.videos')];
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), smallest = ik => page.evaluate(ik => window.__board21.setRect(ik, { x: 20, y: 20, w: 50, h: 60 }), ik);
 
-    // The Chromebook board: a new Player, and its smallest window, in English; the smallest in Русский too.
+    // The Chromebook board: a new Player and its smallest window, in English; the smallest in Русский, as Tyler's
+    // screenshot shows it.
     const ik = await addWin(page, 'youtube-player');
     let x = await look(ik);
-    ok(x.row && x.hint && JSON.stringify(x.names) === JSON.stringify(FIVE) && x.spans === 4 && JSON.stringify(x.buttons) === '["openPic:Picture…"]' && clean(x),
-      `Chromebook, a new Player (${x.size}): the row names YouTube, Drive, Vimeo, Slides, and Picture…, the one button, with the quiet line under it, and nothing cut off, overlapping, or under 14 px (${JSON.stringify(x)})`);
-    await page.screenshot({ path: OUT + 'player-empty-row.png', clip: await page.locator(`.win[data-ikey="${ik}"]`).boundingBox() });
+    ok(same(x.buttons, ['Paste link', 'Select file…']) && same(x.links.seen, FOUR) && same(x.files.seen, TWO) && clean(x),
+      `Chromebook, a new Player (${x.size}): Paste link with YouTube, Drive, Vimeo, and Slides under it, then Select file… with Pictures and Videos, farther apart, and nothing cut off (${JSON.stringify(x)})`);
+    await page.screenshot({ path: OUT + 'player-empty.png', clip: await page.locator(`.win[data-ikey="${ik}"]`).boundingBox() });
     await smallest(ik); await page.waitForTimeout(500);
     x = await look(ik);
-    ok(x.row && x.hint && JSON.stringify(x.names) === JSON.stringify(FIVE) && clean(x), `Chromebook, the smallest window (${x.size}): the same, all of it in view (${JSON.stringify(x)})`);
+    ok(same(x.links.seen, FOUR) && same(x.files.seen, TWO) && clean(x), `Chromebook, the smallest window (${x.size}): the same, every name in view (${JSON.stringify(x)})`);
     ok(await setLanguage(page, ik, 'ru'), 'the Player switches to Русский from its menu');
     await smallest(ik); await page.waitForTimeout(500);
     x = await look(ik);
-    ok(x.row && JSON.stringify(x.heard) === JSON.stringify(FIVE_RU) && clean(x) && (x.hint || x.names.length === 5), `Русский, the smallest window (${x.size}): the four names and ${RU.t('src.picture')}, all of it in view (${JSON.stringify(x)})`);
+    ok(same(x.buttons, [RU.t('paste'), RU.t('select')]) && same(x.links.seen, FOUR) && same(x.files.seen, TWO_RU) && clean(x),
+      `Русский, the smallest window (${x.size}): ${RU.t('paste')} and ${RU.t('select')} whole, and every name in view (${JSON.stringify(x)})`);
+    await page.screenshot({ path: OUT + 'player-empty-small-ru.png', clip: await page.locator(`.win[data-ikey="${ik}"]`).boundingBox() });
 
-    // The panel at Size 200%: a new Player keeps the row and leaves out the quiet line; the smallest shows the icons,
-    // and a screen reader still hears every name. A message takes the row's place until the box changes.
+    // The panel at Size 200%: in the smallest window the names give way to their icons first, still heard, and the
+    // buttons keep their words.
     await page.setViewportSize({ width: 1920, height: 1080 }); await page.evaluate(() => window.__board21.setBoardScale(2)); await page.waitForTimeout(500);
     const pk = await addWin(page, 'youtube-player');
     x = await look(pk);
-    ok(x.row && !x.hint && JSON.stringify(x.names) === JSON.stringify(FIVE) && clean(x), `panel, a new Player (${x.size}): the row with its names, and no room for the quiet line (${JSON.stringify(x)})`);
+    ok(same(x.buttons, ['Paste link', 'Select file…']) && x.links.icons === 4 && x.files.icons === 2 && same(x.links.heard, FOUR) && same(x.files.heard, TWO) && clean(x), `panel, a new Player (${x.size}): both buttons, every icon, nothing cut off (${JSON.stringify(x)})`);
     await smallest(pk); await page.waitForTimeout(500);
     x = await look(pk);
-    ok(x.row && !x.hint && !x.names.length && x.icons === 5 && JSON.stringify(x.heard) === JSON.stringify(FIVE) && clean(x), `panel, the smallest window (${x.size}): the five icons, every name still heard, nothing cut off (${JSON.stringify(x)})`);
-    await page.screenshot({ path: OUT + 'player-empty-row-small.png', clip: await page.locator(`.win[data-ikey="${pk}"]`).boundingBox() });
-    await ytWin(page, pk).locator('#link').fill('https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345'); await ytWin(page, pk).locator('#go').click(); await page.waitForTimeout(400);
-    x = await look(pk);
-    ok(x.err === VMSG.folder && !x.row && clean(x), `a message in the smallest window takes the row’s place (${JSON.stringify(x)})`);
-    await ytWin(page, pk).locator('#link').fill('https://'); await page.waitForTimeout(300);
-    x = await look(pk);
-    ok(!x.err && x.row && x.icons === 5 && clean(x), `the box changes: the message goes, and the row comes back (${JSON.stringify(x)})`);
+    ok(!x.links.seen.length && !x.files.seen.length && x.links.icons === 4 && x.files.icons === 2 && same(x.links.heard, FOUR) && same(x.files.heard, TWO) && clean(x),
+      `panel, the smallest window (${x.size}): the names give way to the icons, every name still heard, the buttons whole (${JSON.stringify(x)})`);
     ok(await setLanguage(page, pk, 'ru'), 'Русский on the panel');
     await smallest(pk); await page.waitForTimeout(500);
     x = await look(pk);
-    ok(x.row && x.icons === 5 && JSON.stringify(x.heard) === JSON.stringify(FIVE_RU) && clean(x), `Русский, the panel’s smallest window (${x.size}): the icons, every name heard (${JSON.stringify(x)})`);
+    ok(same(x.buttons, [RU.t('paste'), RU.t('select')]) && x.links.icons === 4 && x.files.icons === 2 && same(x.files.heard, TWO_RU) && clean(x), `Русский, the panel’s smallest window (${x.size}): the icons, every name heard, the buttons whole (${JSON.stringify(x)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
+  }],
+  ['Player: Paste link (a video link plays, a picture shows, other text and nothing say what to copy, Chrome asking, refused: the link box and Show in its place; Ctrl+V on the window)', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    await stubVideos(ctx);
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const ik = await addWin(page, 'youtube-player'), f = ytWin(page, ik);
+    const tip = () => f.locator('html').evaluate(() => { const t = document.getElementById('tip'); return t && !t.hidden ? t.textContent : ''; }).catch(() => '');
+    const shown = sel => f.locator(sel).isVisible().catch(() => false);
+    const tap = () => f.locator('#paste').click();
+    // A video link (in a sentence, as a teacher copies one): it plays. A picture: it shows.
+    await copyText(page, `Watch this: https://youtu.be/${VID}`); await tap();
+    ok(await eventually(async () => (await ytLook(page, ik)).src === EMBED(VID)), 'a video link copied: Paste link plays it');
+    await ytChoose(page, 'Remove video', ik);
+    await copyPic(page, await drawPic(page, 90, 60)); await tap();
+    ok(await eventually(async () => ((await picData(page, ik)) || {}).w === 90 && (await picLook(page, ik)).pic), 'a picture copied: it shows');
+    await ytChoose(page, 'Remove picture', ik);
+    // Other text, and nothing: a short message, and nothing saved.
+    await copyText(page, 'Bring your library book tomorrow.'); await tap();
+    ok(await eventually(async () => (await ytLook(page, ik)).err === VMSG.none) && !((await ytData(page, ik)) || {}).videoId, `other text: “${(await ytLook(page, ik)).err}”`);
+    await copyText(page, ''); await tap();
+    ok(await eventually(async () => (await ytLook(page, ik)).err === 'Nothing to paste. Copy a link or a picture first.'), `nothing copied: “${(await ytLook(page, ik)).err}”`);
+    // Ctrl+V on the window pastes too.
+    await copyText(page, `https://youtu.be/${VID2}`);
+    await f.locator('body').click({ position: { x: 5, y: 5 } }); await page.keyboard.press('Control+V');
+    ok(await eventually(async () => (await ytLook(page, ik)).src === EMBED(VID2)), 'Ctrl+V on the window plays a copied link');
+    await ytChoose(page, 'Remove video', ik);
+    // Chrome asking: “Tap Allow at the top.” until Allow, then the link plays.
+    await f.locator('html').evaluate((html, VID) => {
+      const q = navigator.permissions.query.bind(navigator.permissions);
+      navigator.permissions.query = d => (d && d.name === 'clipboard-read' ? Promise.resolve({ state: 'prompt', addEventListener() {} }) : q(d));
+      navigator.clipboard.read = () => new Promise(res => { window.__allow = () => res([new ClipboardItem({ 'text/plain': new Blob([`https://youtu.be/${VID}`], { type: 'text/plain' }) })]); });
+    }, VID);
+    await tap();
+    ok(await eventually(async () => await tip() === 'Tap Allow at the top.'), `while Chrome asks: “${await tip()}”`);
+    await f.locator('html').evaluate(() => window.__allow && window.__allow());
+    ok(await eventually(async () => (await ytLook(page, ik)).src === EMBED(VID)) && await tip() === '', 'after Allow, the line goes and the link plays');
+    // Refused: the link box and Show take Paste link's place, with the line about Ctrl+V, at the size it opens at and
+    // the smallest. Ctrl+V into it, then Show, plays. After Block (reading denied), a new Player opens with the box.
+    await page.reload(); await boardUp(page);
+    await ytChoose(page, 'Remove video', ik);
+    await copyText(page, `https://youtu.be/${VID2}`);
+    await ctx.clearPermissions();
+    await tap();
+    const box = async (k = ik) => { const g = ytWin(page, k), on = s => g.locator(s).isVisible().catch(() => false), t = await g.locator('#tip').textContent().catch(() => '');
+      return (await ytLook(page, k)).ask && await on('#link') && await on('#go') && !await on('#paste') && await on('#select') && t === 'Press Ctrl+V to paste.'; };
+    const fits = () => f.locator('html').evaluate(() => { const a = document.getElementById('ask'), out = ['link', 'go', 'tip', 'select'].map(id => document.getElementById(id)).filter(e => { const b = e.getBoundingClientRect(); return b.bottom > innerHeight + 0.5 || b.right > innerWidth + 0.5 || b.left < -0.5; }); return a.scrollHeight <= a.clientHeight + 1 && !out.length; });
+    ok(await eventually(box) && await fits(), `refused: the link box and Show in Paste link’s place, with “${await tip()}”, nothing cut off`);
+    await page.screenshot({ path: OUT + 'player-paste-refused.png', clip: await page.locator(`.win[data-ikey="${ik}"]`).boundingBox() });
+    await page.evaluate(ik => window.__board21.setRect(ik, { x: 20, y: 20, w: 50, h: 60 }), ik); await page.waitForTimeout(500);
+    ok(await box() && await fits(), 'the same in the smallest window');
+    await f.locator('#link').click(); await page.keyboard.press('Control+V'); await f.locator('#go').click();
+    ok(await eventually(async () => (await ytLook(page, ik)).src === EMBED(VID2)), 'Ctrl+V into the box, then Show: it plays');
+    await ctx.grantPermissions(['clipboard-write']);   // (reading denied, as after Chrome's Block)
+    const k2 = await addWin(page, 'youtube-player');
+    ok(await eventually(() => box(k2)), 'after Block, a new Player opens with the link box');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Player: video files (Select file… with a picture and a video; a video waits on its first frame with Play, takes its shape, plays from where it is, and only its name, size, and shape are saved; its file handle kept on this device and asked for again after a reload; moved; another device; no file handles; Start over, Loop video, and Remove video)', async (browser) => {
+    const VIDEO = FIXTURE('video.webm'), NAME = 'Volcano.webm', errors = [];
+    // A device with a profile of its own, where Select file… gets file handles from the stand-in chooser (PICKER).
+    const me = await ownProfile(), page = me.page;
+    page.on('pageerror', e => errors.push(e.message));
+    await me.ctx.addInitScript(PICKER);
+    await page.goto(BASE); await boardUp(page);
+    const ik = await addWin(page, 'youtube-player'), f = ytWin(page, ik);
+    await putFile(page, NAME, VIDEO); await putFile(page, 'Map.png', await drawPic(page, 80, 60));
+    const pickNext = name => page.evaluate(n => localStorage.setItem('test-pick', n), name);
+    // A picture from Select file…: it shows, kept with the board as before. The chooser takes pictures and videos.
+    await pickNext('Map.png'); await f.locator('#select').click();
+    ok(await eventually(async () => ((await picData(page, ik)) || {}).w === 80 && (await picLook(page, ik)).pic), 'Select file… with a picture: it shows, saved with the board');
+    const asked = JSON.parse((await page.evaluate(() => window.__picks || []))[0] || '{}'), types = JSON.stringify(asked.types || []);
+    ok(['.png', '.jpg', '.gif', '.webp', '.avif', '.svg', '.mp4', '.webm', '.mov'].every(e => types.includes(e)) && !asked.multiple, `its chooser takes pictures, and MP4, WebM, and MOV videos (${types})`);
+    ok(await picMenu(page, ik) === 'Select file… | Paste link | — | ✓ Whole picture | Crop to fill | — | Remove picture', `a picture’s menu (${await picMenu(page, ik)})`);
+    // A video, from the menu's Select file…: in the picture's place, waiting on its first frame, from the file itself.
+    await pickNext(NAME); await ytChoose(page, 'Select file…', ik);
+    ok(await eventually(async () => (await vfLook(page, ik)).vw === 160), 'Select file… in the menu with a video: it takes the picture’s place');
+    let v = await vfLook(page, ik), d = await ytData(page, ik);
+    ok(v.vid && v.big && v.paused && v.t < 0.2 && /^blob:/.test(v.src), `it waits on its first frame with a big Play, never playing by itself, from the file where it is (${JSON.stringify(v)})`);
+    ok(!!d && JSON.stringify(d.file) === JSON.stringify({ name: NAME, size: VIDEO.length, w: 160, h: 90 }) && Object.keys(d).sort().join() === 'file,history,videoId,videoUrl' && !d.history.length && !/blob:|base64/.test(JSON.stringify(d)),
+      `only its name, size, and shape are saved, and History doesn’t list it (${JSON.stringify(d)})`);
+    const c = await contentOf(page, ik);
+    ok(Math.abs(c.w / c.h - 16 / 9) < 0.03, `the window takes the video’s shape (${c.w} × ${c.h})`);
+    ok(await picMenu(page, ik) === 'Select file… | Paste link | — | Start over | Loop video | — | Remove video', `a video file’s menu, Loop video off at first (${await picMenu(page, ik)})`);
+    await f.locator('#bigplay').click();
+    ok(await eventually(async () => { const x = await vfLook(page, ik); return !x.paused && x.t > 0.3 && !x.big; }), 'Play: it plays');
+    await eventually(async () => (await vfLook(page, ik)).t > 1.2, 3000);
+    await ytChoose(page, 'Start over', ik);
+    ok(await eventually(async () => { const x = await vfLook(page, ik); return !x.paused && x.t < 1; }, 3000), 'Start over: it plays from the start');
+    await ytChoose(page, 'Loop video', ik);
+    ok((await vfLook(page, ik)).loop && ((await picConf(page, ik)) || {}).loopVideo === true && /✓ Loop video/.test(await picMenu(page, ik)), 'Loop video: on, and saved with the window’s settings');
+    // Nothing of the video is stored: the board's records name it only, and this device's own list keeps one file handle.
+    const kept = await page.evaluate(async () => {
+      const open = n => new Promise((res, rej) => { const o = indexedDB.open(n); o.onsuccess = () => res(o.result); o.onerror = () => rej(o.error); });
+      const all = (db, s) => new Promise(res => { const q = db.transaction(s).objectStore(s).getAll(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); });
+      const board = await open('21Board'), recs = await all(board, 'records');
+      const bytes = recs.filter(r => JSON.stringify(r).length > 200000 || /blob:|data:video/.test(JSON.stringify(r))).length;
+      const names = (await indexedDB.databases()).map(x => x.name), mine = names.includes('21Board files') ? await open('21Board files') : null;
+      const handles = mine ? (await all(mine, 'handles')).map(h => Object.prototype.toString.call(h) + ' ' + h.name) : [];
+      return { bytes, handles };
+    });
+    ok(!kept.bytes && JSON.stringify(kept.handles) === JSON.stringify(['[object FileSystemFileHandle] ' + NAME]), `no video bytes stored anywhere: only its file handle, on this device (${JSON.stringify(kept)})`);
+    // A picture pasted while it is selected opens a new Player: the video stays.
+    const n = (await picWins(page)).length;
+    await page.evaluate(ik => window.__board21.focusWin(ik), ik);
+    await sendFiles(page, page, 'paste', [picFile('Frog.png', await drawPic(page, 40, 30), 'image/png')]);
+    ok(await eventually(async () => (await picWins(page)).length === n + 1) && ((await vfData(page, ik)) || {}).name === NAME, 'a picture pasted while it is selected opens a new Player, and the video stays');
+    // After a reload Chrome asks again: its name and Play; the tap asks, then it plays from the file handle.
+    await page.evaluate(() => localStorage.setItem('test-perm', 'prompt'));
+    await page.reload(); await boardUp(page);
+    ok(await eventually(async () => { const x = await vfLook(page, ik); return x.state && x.name === NAME && x.play && !x.vid; }), `after a reload: its name and Play (${JSON.stringify(await vfLook(page, ik))})`);
+    await page.screenshot({ path: OUT + 'player-video-ask.png', clip: await page.locator(`.win[data-ikey="${ik}"]`).boundingBox() });
+    await f.locator('#fplay').click();
+    ok(await eventually(async () => { const x = await vfLook(page, ik); return x.vid && x.vw === 160 && /^blob:/.test(x.src) && x.loop; }), 'Play asks, then it plays from the file handle kept on this device, still looping');
+    // Moved or deleted: a calm message, and Select file….
+    await dropFile(page, NAME); await page.reload(); await boardUp(page);
+    ok(await eventually(async () => { const x = await vfLook(page, ik); return x.state && x.msg === `Can’t find ${NAME}. It may have moved.` && x.select && !x.vid; }), `moved or deleted: “${(await vfLook(page, ik)).msg}”`);
+    await page.screenshot({ path: OUT + 'player-video-missing.png', clip: await page.locator(`.win[data-ikey="${ik}"]`).boundingBox() });
+    // Another device, from a file: “… is on another device.” Then a browser with no file handles: it plays for this
+    // session only, and after a reload asks for the file again.
+    const full = await page.evaluate(() => window.__board21.buildExport('full'));
+    await me.close();
+    const ctx2 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const p2 = await ctx2.newPage(); p2.on('pageerror', e => errors.push('[2] ' + e.message));
+    await p2.goto(BASE); await boardUp(p2);
+    await p2.evaluate(f => window.__board21.applyImport(f, 'replace'), full);
+    ok(await eventually(async () => { const x = await vfLook(p2, ik); return x.state && x.msg === `${NAME} is on another device.` && x.select; }), `from another device: “${(await vfLook(p2, ik)).msg}”`);
+    await ctx2.addInitScript(() => { window.showOpenFilePicker = undefined; });
+    await p2.reload(); await boardUp(p2);
+    ok(await eventually(async () => (await vfLook(p2, ik)).msg === `Select ${NAME} again to play it.`), `no file handles: “${(await vfLook(p2, ik)).msg}”`);
+    const [chooser] = await Promise.all([p2.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), ytWin(p2, ik).locator('#fselect').click({ timeout: 3000 }).catch(() => {})]);
+    ok(!!chooser && /video\/webm/.test(await chooser.element().getAttribute('accept')), 'its Select file… shows the file dialog, for pictures and videos');
+    if (chooser) await chooser.setFiles(picFile(NAME, VIDEO, 'video/webm'));
+    ok(await eventually(async () => { const x = await vfLook(p2, ik); return x.vid && x.vw === 160 && /^blob:/.test(x.src); }), 'it plays from the file, for this session');
+    await p2.reload(); await boardUp(p2);
+    ok(await eventually(async () => (await vfLook(p2, ik)).msg === `Select ${NAME} again to play it.`), 'after a reload it asks for the file again');
+    await ytChoose(p2, 'Remove video', ik);
+    ok(await eventually(async () => (await ytLook(p2, ik)).ask) && !(await vfData(p2, ik)), 'Remove video: the empty Player, and no file saved');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx2.close();
   }],
   ];
 };

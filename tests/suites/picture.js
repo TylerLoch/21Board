@@ -6,22 +6,23 @@ module.exports = T => {
     addNote, noteOf, addWin, winList, ikOf, syncDev, exchange, ownJSON, eventually, release, stamped, STAMPED,
     boardUp, ytChoose, picWin, picLook, picData, picConf, picMenu, picOpen, picFile, FIXTURE, picWins, drawPic, PMSG,
     padGif, padWebp, pngHeader, apng, alphaAt, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, wordsOf, setLanguage,
-    frameNamed, stubVideos, ytShow, ytHistory, ytPick, ytData, ytLook, VID, S1, BASE
+    frameNamed, stubVideos, ytShow, ytHistory, ytPick, ytData, ytLook, VID, S1, VMSG, BASE
   } = T;
   return [
   // ---- Board Sync suites ----
-  ['Player: pictures (no Picture tile, Picture… in an empty Player, PNG, JPEG, GIF, WebP and AVIF, animations kept, files turned away kindly, sizes and downscaling, the window takes the picture’s shape, Whole picture and Crop to fill, the menu with a picture, Change picture, a video and a picture in each other’s place, History never lists a picture, reload, Reset, delete, light and dark, the widget dev window)', async (browser) => {
+  ['Player: pictures (no Picture tile, Select file… in an empty Player, PNG, JPEG, GIF, WebP and AVIF, animations kept, files turned away kindly, sizes and downscaling, the window takes the picture’s shape, Whole picture and Crop to fill, the menu with a picture, Remove picture, a video and a picture in each other’s place, History never lists a picture, reload, Reset, delete, light and dark, the widget dev window)', async (browser) => {
     const file = path.join(ROOT, 'widgets', 'youtube-player', 'index.html'), src = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    ok(!!src && !/localStorage|indexedDB|XMLHttpRequest|sessionStorage/.test(src), 'the Player’s page stores nothing itself');
+    ok(!!src && !/localStorage|XMLHttpRequest|sessionStorage/.test(src) && (src.match(/\bindexedDB\b/g) || []).length === 1, 'the Player’s page stores nothing itself, but a video file’s handle in IndexedDB');
 
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.addInitScript(() => { window.showOpenFilePicker = undefined; });   // (Select file… then uses its file input, whose dialog a test can answer)
     await stubVideos(ctx);
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);
     const P = 'youtube-player:1';
 
-    // No Picture tile; the Player's tile opens an empty Player, with Picture… in its row of sources.
+    // No Picture tile; the Player's tile opens an empty Player, with Select file….
     await page.click('.picker-btn.left'); await page.waitForTimeout(250);
     const tiles = await page.evaluate(() => Array.from(document.querySelectorAll('#panel .widget-tile'), t => [t.dataset.widget || '', t.textContent.trim()]));
     ok(!tiles.some(([id, n]) => id === 'image' || /Picture/.test(n)) && tiles.some(([id]) => id === 'youtube-player'), `the Widget Picker has no Picture tile (${tiles.map(t => t[1]).join(', ')})`);
@@ -29,16 +30,16 @@ module.exports = T => {
     if (await tile.count()) await tile.click();
     ok(await eventually(() => page.evaluate(P => { const w = window.__board21.state.wins.get(P); return !!w && w.connected; }, P)), 'the Player’s tile opens a window, which connects');
     let L = await picLook(page);
-    ok(L.ask && !L.pic && L.title === 'Paste a link' && L.open === 'Picture…' && L.hint === 'Or paste or drag a picture here.' && !L.err,
-      `an empty Player: “Paste a link”, Picture… in its row, and “Or paste or drag a picture here.” (${JSON.stringify([L.title, L.open, L.hint, L.err])})`);
+    ok(L.ask && !L.pic && L.paste === 'Paste link' && L.select === 'Select file…' && !L.err, `an empty Player: Paste link and Select file… (${JSON.stringify([L.paste, L.select, L.err])})`);
     ok(await picMenu(page) === '', `no window menu items of its own while it is empty (${await picMenu(page)})`);
     ok(await picWin(page).locator('html').evaluate(() => document.activeElement === document.body).catch(() => false), 'nothing in it takes the focus by itself (no keyboard popping up)');
-    ok(!!L.font && L.buttonFont === L.font, `Picture… is in the board’s font (${L.buttonFont})`);
+    ok(!!L.font && L.buttonFont === L.font, `Select file… is in the board’s font (${L.buttonFont})`);
 
-    // Picture… shows the file dialog, for the five kinds and SVG; a small PNG is kept exactly as it is.
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), picWin(page).locator('#openPic').click({ timeout: 3000 }).catch(() => {})]);
+    // Select file… shows the file dialog, for the five kinds, SVG, and video files; a small PNG is kept exactly as it is.
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), picWin(page).locator('#select').click({ timeout: 3000 }).catch(() => {})]);
     const accept = chooser ? await chooser.element().getAttribute('accept') : '';
-    ok(!!chooser && !chooser.isMultiple() && ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/svg+xml'].every(t => accept.includes(t)) && !/heic/i.test(accept), `Picture… shows the file dialog, for PNG, JPEG, GIF, WebP, AVIF and SVG (${accept})`);
+    ok(!!chooser && !chooser.isMultiple() && ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/svg+xml', 'video/mp4', 'video/webm', 'video/quicktime'].every(t => accept.includes(t)) && !/heic/i.test(accept),
+      `Select file… shows the file dialog, for PNG, JPEG, GIF, WebP, AVIF, and SVG, and MP4, WebM, and MOV videos (${accept})`);
     const small = await drawPic(page, 64, 48, 'image/png');
     if (chooser) await chooser.setFiles(picFile('Field trip.png', small, 'image/png'));
     ok(await eventually(async () => (await picLook(page)).pic), 'the picture shows');
@@ -60,16 +61,16 @@ module.exports = T => {
     L = await picLook(page); let f = fits(L);
     ok(f.inside && f.touches && !f.covers && Math.abs(f.ratio - 64 / 48) < 0.02, `Whole picture: all of it shows, as large as fits, in its own shape (${JSON.stringify(L.box)} in ${L.vw} × ${L.vh})`);
     ok(L.behind === 'rgba(0, 0, 0, 0)' && L.around === 'rgb(255, 255, 255)', `nothing behind the picture: the window’s own color shows behind it and around it (${L.behind} / ${L.around})`);
-    ok(await picMenu(page) === 'Open… | Paste | — | ✓ Whole picture | Crop to fill | — | Change picture', `the window menu: Open…, Paste, Whole picture checked, Crop to fill, and Change picture (${await picMenu(page)})`);
+    ok(await picMenu(page) === 'Select file… | Paste link | — | ✓ Whole picture | Crop to fill | — | Remove picture', `the window menu: Select file…, Paste link, Whole picture checked, Crop to fill, and Remove picture (${await picMenu(page)})`);
     await ytChoose(page, 'Crop to fill', P);
     L = await picLook(page); f = fits(L);
     ok(f.covers && Math.abs(f.ratio - 64 / 48) < 0.02 && (await picConf(page) || {}).fit === 'fill', `Crop to fill: the picture covers the window in its own shape, saved as a setting (${JSON.stringify(await picConf(page))})`);
-    ok(await picMenu(page) === 'Open… | Paste | — | Whole picture | ✓ Crop to fill | — | Change picture', `and the menu shows it (${await picMenu(page)})`);
+    ok(await picMenu(page) === 'Select file… | Paste link | — | Whole picture | ✓ Crop to fill | — | Remove picture', `and the menu shows it (${await picMenu(page)})`);
     await ytChoose(page, 'Whole picture', P);
     ok(fits(await picLook(page)).inside && (await picConf(page) || {}).fit === 'whole', 'Whole picture again');
-    // Open… from the window menu shows the file dialog too.
-    const [chooser2] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), ytChoose(page, 'Open…', P).catch(() => {})]);
-    ok(!!chooser2, 'Open… in the window menu shows the file dialog');
+    // Select file… in the window menu shows the file dialog too.
+    const [chooser2] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), ytChoose(page, 'Select file…', P).catch(() => {})]);
+    ok(!!chooser2, 'Select file… in the window menu shows the file dialog');
     if (chooser2) await chooser2.setFiles(picFile('Field trip.png', small, 'image/png'));
     await page.waitForTimeout(500);
 
@@ -185,7 +186,7 @@ module.exports = T => {
     await picWin(page, ik7).locator('html').evaluate(() => { const make = window.createImageBitmap; window.createImageBitmap = (...a) => new Promise(r => setTimeout(r, 1500)).then(() => make.apply(window, a)); });
     await picWin(page, ik7).locator('#file').setInputFiles(picFile('Slow.png', small, 'image/png'));
     ok(await eventually(async () => await picWin(page, ik7).locator('#wait').textContent() === RU.t('pic.wait'), 1300), `while a picture takes a while, the window says “${RU.t('pic.wait')}”`);
-    ok(await eventually(async () => (await picLook(page, ik7)).pic) && await picMenu(page, ik7) === 'Open… | Paste | — | ✓ Whole picture | Crop to fill | — | Change picture', `then the picture shows, and its menu stays English (${await picMenu(page, ik7)})`);
+    ok(await eventually(async () => (await picLook(page, ik7)).pic) && await picMenu(page, ik7) === 'Select file… | Paste link | — | ✓ Whole picture | Crop to fill | — | Remove picture', `then the picture shows, and its menu stays English (${await picMenu(page, ik7)})`);
     await picWin(page, ik7).locator('#file').setInputFiles(picFile('notes.png', Buffer.from('These are my notes, not a picture.'), 'image/png'));
     ok(await eventually(async () => await page.locator('.toast', { hasText: PMSG.type }).count() > 0) && (await picLook(page, ik7)).pic && (await picData(page, ik7) || {}).name === 'Slow.png',
       'with a picture showing, a file it can’t show is a toast on the board, in English, and the picture stays');
@@ -213,10 +214,10 @@ module.exports = T => {
 
     // A video and a picture take each other's place. History keeps videos and slides only, never a picture.
     await page.evaluate(P => window.__board21.focusWin(P), P); await page.waitForTimeout(200);
-    await ytChoose(page, 'Change picture', P);
+    await ytChoose(page, 'Remove picture', P);
     L = await picLook(page); d = await ytData(page);
-    ok(L.ask && !L.pic && L.title === 'Paste a link' && L.open === 'Picture…' && !!d && d.videoId === null && !d.picture && await picMenu(page) === '',
-      `Change picture: the empty window comes back, saved with no picture (${JSON.stringify(d)})`);
+    ok(L.ask && !L.pic && L.paste === 'Paste link' && !!d && d.videoId === null && !d.picture && await picMenu(page) === '',
+      `Remove picture: the empty window comes back, saved with no picture (${JSON.stringify(d)})`);
     await ytShow(page, `https://youtu.be/${VID}`, P);
     ok(await eventually(async () => (await ytLook(page, P)).player), 'a video in its place shows');
     await picOpen(page, picFile('Map.jpg', kinds[0][1], 'image/jpeg'), P);
@@ -226,7 +227,7 @@ module.exports = T => {
     let hist = await ytHistory(page, P);
     ok(!!hist && hist.length === 1 && !hist[0].startsWith('✓') && d.history.length === 1 && d.history[0].videoId === VID, `History lists the video, unchecked, and no picture (${JSON.stringify(hist)})`);
     ok(await ytPick(page, hist[0], P) && await eventually(async () => (await ytLook(page, P)).player) && !(await picData(page)) && !(await picLook(page)).pic, 'the video from History takes the picture’s place');
-    await ytChoose(page, 'Change video', P);
+    await ytChoose(page, 'Remove video', P);
     await ytShow(page, `https://docs.google.com/presentation/d/${S1}/edit`, P);
     ok(await eventually(async () => (await ytLook(page, P)).player) && await page.evaluate(P => Math.abs((window.__board21.state.wins.get(P).rt.ratio || 0) - 16 / 9) < 0.01, P), 'slides lock the window to 16:9');
     await picOpen(page, picFile('Map.jpg', kinds[0][1], 'image/jpeg'), P);
@@ -247,7 +248,7 @@ module.exports = T => {
     const dev = await ctx.newPage(); dev.on('pageerror', e => errors.push('[dev] ' + e.message));
     await dev.goto(BASE + 'widgets/youtube-player/index.html'); await dev.waitForTimeout(3000);
     const devBoard = dev.mainFrame().childFrames()[0], devPic = devBoard && devBoard.childFrames()[0];
-    ok(!!devPic && await devPic.evaluate(() => document.querySelector('#ask h1').textContent === 'Paste a link' && Board21.context.host === 'dev').catch(() => false), 'in the widget dev window, it runs in a real board window');
+    ok(!!devPic && await devPic.evaluate(() => document.getElementById('paste').textContent === 'Paste link' && Board21.context.host === 'dev').catch(() => false), 'in the widget dev window, it runs in a real board window');
     if (devPic) await devPic.locator('#file').setInputFiles(picFile('Dev.png', small, 'image/png')).catch(() => {});
     ok(!!devPic && await eventually(() => devPic.evaluate(() => !document.getElementById('pic').hidden && document.getElementById('img').naturalWidth === 64).catch(() => false)), 'and a picture opened there shows');
     await dev.close();
@@ -359,7 +360,7 @@ module.exports = T => {
     await sendFiles(page, ik2, 'drop', [picFile('Leaf.svg', drawing('width="16" height="16"'), 'image/svg+xml')], { x: 20, y: 20 });
     ok(await eventually(async () => ((await picData(page, ik2)) || {}).name === 'Leaf.svg' && raster(((await picData(page, ik2)) || {}).src)), 'an SVG dropped on a Player showing a picture goes into that window, drawn');
     const copied = await page.evaluate(async svg => { await navigator.clipboard.write([new ClipboardItem({ 'image/svg+xml': new Blob([svg], { type: 'image/svg+xml' }) })]); return (await navigator.clipboard.read()).map(i => i.types.join(' ')).join(', '); }, svg1.toString()).catch(e => 'not written: ' + e.message);
-    await ytChoose(page, 'Paste', ik2).catch(() => page.keyboard.press('Escape'));
+    await ytChoose(page, 'Paste link', ik2).catch(() => page.keyboard.press('Escape'));
     ok(/image\/svg\+xml/.test(copied) && await eventually(async () => raster(((await picData(page, ik2)) || {}).src) && ((await picData(page, ik2)) || {}).w === 2560 && ((await picData(page, ik2)) || {}).name === ''),
       `with only an SVG on the clipboard (${copied}), Paste in the menu draws it (${(await picLook(page, ik2)).err || 'no message'})`);
     ok(await ran(ik2) === 0 && await page.locator('.toast', { hasText: 'The SVG ran' }).count() === 0 && !fetched().length, `and still nothing ran or was fetched (${fetched().join(', ') || 'none'})`);
@@ -440,8 +441,9 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Player: pictures pasted and dropped on the board (Ctrl+V, after tapping a widget, Notes keeps its paste, an empty Player, text, Paste in the menu, locked windows, drops on the board and on windows, kiosk, offline)', async (browser) => {
+  ['Player: pictures pasted and dropped on the board (Ctrl+V, after tapping a widget, Notes keeps its paste, an empty Player, text, Paste link in the menu, locked windows, drops on the board and on windows, kiosk, offline)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    await ctx.addInitScript(() => { window.showOpenFilePicker = undefined; });   // (Select file… then uses its file input, whose dialog a test can answer)
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);
@@ -515,17 +517,17 @@ module.exports = T => {
     await tapBoard(); await page.keyboard.press('Control+V'); await page.waitForTimeout(1000);
     ok(await count() === n, 'pasting text on the board opens nothing');
 
-    // On a touch screen, the Player's tile brings back a closed Player with its picture. Paste in its menu puts the
+    // On a touch screen, the Player's tile brings back a closed Player with its picture. Paste link in its menu puts the
     // clipboard's picture in place of the old one, or says what to do.
     await copyPic(page, tall);
     await page.click('.picker-btn.left'); await page.waitForTimeout(250); await page.click('[data-widget="youtube-player"]');
     ok(await eventually(async () => (await picLook(page, P)).pic) && ((await picData(page, P)) || {}).w === 90, 'the Player’s tile brings back the closed Player, with its picture');
-    const menuPaste = (ik = P) => ytChoose(page, 'Paste', ik).catch(() => page.keyboard.press('Escape'));
+    const menuPaste = (ik = P) => ytChoose(page, 'Paste link', ik).catch(() => page.keyboard.press('Escape'));
     await menuPaste();
-    ok(await eventually(async () => ((await picData(page, P)) || {}).w === 60), 'Paste in the menu puts the clipboard’s picture in its place');
+    ok(await eventually(async () => ((await picData(page, P)) || {}).w === 60), 'Paste link in the menu puts the clipboard’s picture in its place');
     await copyText(page, 'Spelling words');
     await menuPaste();
-    ok(await eventually(async () => await page.locator('.toast', { hasText: PMSG.empty }).count() > 0) && ((await picData(page, P)) || {}).w === 60, 'with no picture on the clipboard, it says so, and the picture stays');
+    ok(await eventually(async () => await page.locator('.toast', { hasText: VMSG.none }).count() > 0) && ((await picData(page, P)) || {}).w === 60, 'with words on the clipboard, it says what to copy, and the picture stays');
     await ctx.clearPermissions();
     await page.locator('.toast').evaluateAll(ts => ts.forEach(t => t.remove())).catch(() => {});
     await menuPaste();
@@ -610,12 +612,12 @@ module.exports = T => {
     await page.keyboard.press('Control+V'); await page.waitForTimeout(1200);
     ok(await count() === n, 'a paste in a widget uploaded in Developer mode isn’t passed on: no Player');
 
-    // Kiosk mode: Picture… and Ctrl+V work there too.
+    // Kiosk mode: Select file… and Ctrl+V work there too.
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
     const kk = await freshPic(k);
-    const [kc] = await Promise.all([k.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), picWin(k, kk).locator('#openPic').click({ timeout: 3000 }).catch(() => {})]);
-    ok(!!kc, 'kiosk: Picture… shows the file dialog (ChromeOS’s Files)');
+    const [kc] = await Promise.all([k.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), picWin(k, kk).locator('#select').click({ timeout: 3000 }).catch(() => {})]);
+    ok(!!kc, 'kiosk: Select file… shows the file dialog (ChromeOS’s Files)');
     if (kc) await kc.setFiles(picFile('Kiosk.png', small, 'image/png'));
     ok(await eventually(async () => (await picLook(k, kk)).pic), 'and the picture shows');
     n = (await picWins(k)).length;
@@ -658,8 +660,8 @@ module.exports = T => {
     ok(await eventually(async () => await rect(a) === await rect(b)), 'and the window has the picture’s shape there too');
     await ytChoose(b, 'Crop to fill', ik);
     ok(await eventually(async () => ((await picConf(a, ik)) || {}).fit === 'fill'), 'Crop to fill in one tab is Crop to fill in the other');
-    await ytChoose(b, 'Change picture', ik);
-    ok(await eventually(async () => (await picLook(a, ik)).ask), 'Change picture in one tab empties the window in the other');
+    await ytChoose(b, 'Remove picture', ik);
+    ok(await eventually(async () => (await picLook(a, ik)).ask), 'Remove picture in one tab empties the window in the other');
     await picOpen(a, picFile('Volcano.jpg', photo, 'image/jpeg'), ik);
     ok(await eventually(async () => (await picLook(b, ik)).src === pic), 'a picture opened again shows in both');
 
@@ -707,8 +709,8 @@ module.exports = T => {
     });
     h = await H();
     ok(read.length === 0 && h.pics.length === 1, `tidying board history reads no picture (${read.length} read), and keeps the one its versions name (${h.pics.length})`);
-    // Going back after Change picture, and putting back a deleted window.
-    await ytChoose(a, 'Change picture', ik);
+    // Going back after Remove picture, and putting back a deleted window.
+    await ytChoose(a, 'Remove picture', ik);
     await a.evaluate(id => window.__board21.history.restore(id), v1);
     ok(await eventually(async () => (await picLook(a, ik)).src === pic && (await picLook(b, ik)).src === pic), 'going back to a version brings the picture back, in both tabs');
     await a.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), ik); await a.waitForTimeout(600);
@@ -733,7 +735,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Player: pictures in Board Sync on two devices (a picture added on the laptop shows on the smartboard, changed on both: the later one wins, Crop to fill, Change picture, the picture inside the device file)', async (browser) => {
+  ['Player: pictures in Board Sync on two devices (a picture added on the laptop shows on the smartboard, changed on both: the later one wins, Crop to fill, Remove picture, the picture inside the device file)', async (browser) => {
     const errors = [];
     const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
     const ik = await addWin(A.p, 'youtube-player');
@@ -755,8 +757,8 @@ module.exports = T => {
       `a picture changed on both devices: the later one shows on both, and no copy is kept (laptop ${sa.src.slice(0, 20)}, smartboard ${sb.src.slice(0, 20)})`);
     await ytChoose(B.p, 'Crop to fill', ikB); await B.p.waitForTimeout(300); await syncNow(B.p); await exchange(A, B);
     ok(await eventually(async () => ((await picConf(A.p, ik)) || {}).fit === 'fill'), 'Crop to fill reaches the other device');
-    await ytChoose(A.p, 'Change picture', ik); await A.p.waitForTimeout(300); await syncNow(A.p); await exchange(A, B);
-    ok(await eventually(async () => (await picLook(B.p, ikB)).ask), 'Change picture reaches the other device');
+    await ytChoose(A.p, 'Remove picture', ik); await A.p.waitForTimeout(300); await syncNow(A.p); await exchange(A, B);
+    ok(await eventually(async () => (await picLook(B.p, ikB)).ask), 'Remove picture reaches the other device');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close();
   }],

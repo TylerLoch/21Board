@@ -18,12 +18,13 @@
     user-select: none; -webkit-user-select: none; touch-action: manipulation;
   }
   [hidden] { display: none !important; }
-  /* The link box, and under it a row of sources and a quiet line about pictures. (In a small window the rest packs
-     closer.) */
+  svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  /* The empty window: Paste link with the icons of what it takes under it, then Select file… with its own, one above
+     the other, the two groups about twice as far apart as a button and its icons. */
   #ask { box-sizing: border-box; height: 100%; overflow: auto; display: flex; padding: clamp(12px, 5vmin, 32px); }
-  #ask .box { margin: auto; width: 100%; max-width: 28em; display: flex; flex-direction: column; gap: .6em; }
-  h1 { margin: 0; font-size: 1.25em; font-weight: 700; line-height: 1.25; }
-  #help { display: none; }   /* (the row names the sources: the line is the link box's description, for screen readers) */
+  #ask .box { margin: auto; width: 100%; min-width: 0; max-width: 24em; display: flex; flex-direction: column; gap: .85em; }
+  .group { display: flex; flex-direction: column; gap: .2em; min-width: 0; }
+  #help { display: none; }   /* (the icons name the sources: the line is the link box's description, for screen readers) */
   input {
     box-sizing: border-box; width: 100%; min-width: 0; height: clamp(48px, 13vmin, 60px); padding: 0 .7em;
     font: inherit; color: var(--b21-text); background: var(--b21-surface); border: 2px solid var(--b21-border); border-radius: var(--b21-radius);
@@ -31,26 +32,47 @@
   }
   input::placeholder { color: var(--b21-muted); opacity: 1; }
   input:focus { border-color: var(--b21-accent); box-shadow: 0 0 0 3px var(--b21-accent-soft); }
-  #err { margin: 0; color: var(--b21-danger); font-weight: 600; line-height: 1.3; }
-  .buttons { display: flex; flex-wrap: wrap; gap: .5em; }
+  #err { margin: 0; color: var(--b21-danger); font-weight: 600; line-height: 1.3; text-align: center; text-wrap: balance; }
+  .hint { margin: 0; color: var(--b21-muted); line-height: 1.35; text-align: center; font-size: max(14px, .9em); text-wrap: balance; }
   button {
-    flex: 1 1 auto; height: clamp(48px, 13vmin, 60px); padding: 0 1.1em; border: 0; border-radius: 999px; cursor: pointer;
-    font: inherit; font-weight: 700; color: var(--b21-text); background: var(--b21-surface-2);
+    flex: 1 1 auto; min-width: 0; height: clamp(48px, 13vmin, 60px); padding: 0 1em; border: 0; border-radius: 999px; cursor: pointer;
+    font: inherit; font-weight: 700; line-height: 1.15; color: var(--b21-text); background: var(--b21-surface-2); white-space: nowrap; overflow: hidden;
   }
   button:active { filter: brightness(.92); }
   button.primary { background: var(--b21-accent); color: var(--b21-on-accent); }
+  /* The link box, in Paste link's place where the browser won't read the clipboard: the box, then Show (and Cancel)
+     beside it, or under it where there is no room. */
+  .boxrow { display: flex; flex-wrap: wrap; gap: .5em; }
+  .boxrow input { flex: 1 1 8em; }
+  .buttons { display: flex; gap: .5em; flex: 1 1 auto; min-width: 0; }
+  .buttons button { padding: 0 1.1em; }
+  /* The icons of what each button takes, with their names: quieter and smaller than the buttons. */
+  .sources { display: flex; align-items: stretch; justify-content: center; gap: .1em; }
+  .src { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .25em; padding: .3em; color: var(--b21-muted); font-weight: 600; }
+  .src .ic { width: 1.45em; height: 1.45em; flex: none; }
+  .src .nm { font-size: max(14px, .78em); line-height: 1.2; white-space: nowrap; }
   @media (max-width: 280px), (max-height: 230px) {
     #ask { padding: 8px 10px; }
-    #ask .box { gap: .4em; }
-    h1 { font-size: 1em; }   /* (one line at 200 px) */
     button { padding: 0 .5em; font-size: 14px; }   /* (Cancel and Show side by side at 200 px) */
-    #err { letter-spacing: -.01em; }   /* (the longest message on two lines at 200 px) */
+    .src .nm, .hint { font-size: 14px; }
+    .hint { line-height: 1.25; }
   }
-  /* A longer language than English in a small window (fitAsk): Cancel and Show keep one row, a long label on two
-     lines inside its button, and where the link box still has no room, the heading gives way. */
-  #ask.tight h1 { display: none; }
-  #ask.tighter .buttons { flex-wrap: nowrap; gap: .4em; }
-  #ask.tighter button { padding: 0 .3em; line-height: 1.15; }   /* (never narrower than its longest word) */
+  /* No room (fitAsk), in this order: a label too long for its button takes two lines inside it (never cut); the names
+     give way to their icons, each still named for screen readers; then the icons' gap; then, with the link box, the
+     line under it; then, while a message or the link box shows, the rows, and with the link box Select file… too.
+     Cancel and Show keep one row. */
+  #ask.wrap button { white-space: normal; height: auto; min-height: clamp(48px, 13vmin, 60px); padding-block: .25em; }
+  #ask.icons .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #ask.snug .sources { gap: 0; }
+  #ask.snug .src { padding-inline: .15em; }
+  #ask.tight .box { gap: .55em; }
+  #ask.tight .group { gap: .1em; }
+  #ask.tight .src { padding-block: .2em; }
+  #ask.quiet #tip { display: none; }
+  #ask.bare .sources { display: none; }
+  #ask.bare.boxed #gFile { display: none; }
+  #ask.tighter .buttons { gap: .4em; }
+  #ask.tighter .buttons button { padding: 0 .3em; }   /* (never narrower than its longest word) */
   /* The player: the video site's or Google Slides' own page, filling the window on black. Nothing is drawn over it
      (YouTube's rules), so in a window that fills the board it ends above the board's own buttons and clock in the
      bottom corners (--clear), and, while the board is locked, starts below the padlocks in the top ones (--clear-top). */
@@ -60,68 +82,105 @@
   #offline p { margin: 0; max-width: 24em; line-height: 1.35; }
   #offline p:first-child { font-weight: 700; font-size: 1.1em; }
   #offline p + p { color: var(--b21-muted); }
-  /* The sources under the box: the four names say what a link can be, and Picture… is the one button. With no room
-     for the names, the icons stay, each still named for screen readers (fitAsk). */
-  .hint { margin: 0; color: var(--b21-muted); line-height: 1.35; text-align: center; }
-  svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-  .sources { display: flex; align-items: stretch; justify-content: center; gap: .25em; margin-top: .25em; padding-top: .7em; border-top: 1px solid var(--b21-border); }
-  .src { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .25em; padding: .35em .45em; color: var(--b21-muted); font-weight: 600; }
-  .src .ic { width: 1.55em; height: 1.55em; flex: none; }
-  .src .nm { font-size: max(14px, .78em); line-height: 1.2; white-space: nowrap; }
-  .sources .sep { flex: none; width: 1px; margin: .3em .25em; background: var(--b21-border); }
-  button.src { height: auto; flex: 0 1 auto; border-radius: 14px; background: var(--b21-surface); border: 2px solid var(--b21-border); color: var(--b21-text); padding: .3em .75em; }
-  button.src .ic { color: var(--b21-accent); }
-  .sources.icons .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .sources.icons .src { padding: .3em .35em; }
-  .sources.icons button.src { padding: .3em .6em; }
-  /* No room (fitAsk), in this order: the quiet line goes first; then, while a message shows, the row, until the link
-     box changes; last, the heading. */
-  #ask.quiet .hint { display: none; }
-  #ask.bare #sources { display: none; }
-  @media (max-width: 280px), (max-height: 230px) {
-    .src .nm { font-size: 14px; }
-    .hint { font-size: 14px; line-height: 1.25; }
-    .sources { padding-top: .4em; margin-top: 0; }
-  }
-  /* A picture being opened: no box flashing first, and after a moment, Opening…. */
+  /* A picture or a video file being opened: no empty window flashing first, and after a moment, Opening…. */
   body.busy #ask .box { visibility: hidden; }
-  #wait { position: fixed; inset: 0; margin: 0; padding: 8px; display: flex; align-items: center; justify-content: center; text-align: center; opacity: .75; }
+  #wait { position: fixed; inset: 0; margin: 0; padding: 8px; display: flex; align-items: center; justify-content: center; text-align: center; opacity: .75; pointer-events: none; }
   #wait:empty { display: none; }
   /* The picture: the whole window, nothing drawn over it. The window's own color around it, and behind it where it is
      see-through, light or dark. */
   #pic { position: fixed; inset: 0; overflow: hidden; }
   #img { position: absolute; display: block; max-width: none; -webkit-user-drag: none; }
+  /* A video file, on black: a big Play while it waits on its first frame, and a bar of simple controls (play and pause,
+     the time, a bar to skip, sound), which hides while it plays and comes back with a tap. */
+  #vid { position: fixed; inset: 0; background: #000; overflow: hidden; }
+  #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; }
+  .round { position: absolute; left: 50%; top: 50%; flex: none; width: 3.6em; height: 3.6em; margin: -1.8em 0 0 -1.8em; padding: 0; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(0, 0, 0, .55); color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
+  .round svg, .vbtn svg.fl { stroke: none; fill: currentColor; }
+  .round svg { width: 1.6em; height: 1.6em; margin-left: .15em; }
+  .vbar { position: absolute; left: 0; right: 0; bottom: var(--clear, 0px); display: flex; align-items: center; gap: .5em; padding: 1.6em .6em .5em; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); color: #fff; transition: opacity .25s; }
+  #vid.playing:not(.show) .vbar { opacity: 0; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .vbar { transition: none; } }
+  .vbtn { flex: none; width: max(48px, 2.4em); height: max(48px, 2.4em); padding: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .16); color: #fff; }
+  .vbtn svg { width: max(22px, 1.15em); height: max(22px, 1.15em); }
+  .vbtn.off { opacity: .55; }
+  .tm { flex: none; font-weight: 600; font-size: max(14px, .78em); font-variant-numeric: tabular-nums; }
+  .trk { flex: 1; min-width: 2em; height: 48px; position: relative; display: flex; align-items: center; }
+  .trk .rail, .trk .fill { position: absolute; left: 0; height: .3em; border-radius: 1em; background: rgba(255, 255, 255, .35); }
+  .trk .rail { right: 0; }
+  .trk .fill { background: #fff; width: 0; }
+  .trk .knob { position: absolute; left: 0; width: .9em; height: .9em; margin-left: -.45em; border-radius: 50%; background: #fff; }
+  .trk input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+  @media (max-width: 300px) { .tm { display: none; } }
+  @media (max-width: 200px) { #vsnd { display: none; } }
+  /* A video file it can't play yet: its name and Play (Chrome asks again to view it), or what happened and Select file…. */
+  #fstate { position: fixed; inset: 0; box-sizing: border-box; overflow: auto; display: flex; padding: clamp(12px, 5vmin, 32px); }
+  #fstate .fbox { margin: auto; width: 100%; max-width: 22em; display: flex; flex-direction: column; align-items: center; gap: .7em; text-align: center; }
+  #fstate .ic { width: 2em; height: 2em; color: var(--b21-muted); }
+  #fname { margin: 0; max-width: 100%; font-weight: 700; overflow-wrap: anywhere; line-height: 1.3; }
+  #fmsg { margin: 0; font-weight: 600; line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; }
+  #fplay { position: static; margin: .2em 0 0; background: var(--b21-accent); color: var(--b21-on-accent); box-shadow: none; }
+  #fselect { flex: none; width: 100%; max-width: 16em; }
 </style>
 </head>
 <body>
   <form id="ask" novalidate autocomplete="off" hidden>
     <div class="box">
-      <h1 data-t="ask.title">Paste a link</h1>
       <p id="help" data-t="ask.help">From YouTube, Google Drive, Vimeo, or Google Slides.</p>
-      <input id="link" type="url" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Link" aria-label="Link" data-t-placeholder="ask.link" data-t-aria-label="ask.link" aria-describedby="help err">
-      <p id="err" role="alert" hidden></p>
-      <div class="buttons"><button type="button" id="cancel" data-t="b21.cancel" hidden>Cancel</button><button type="submit" id="go" class="primary" data-t="show">Show</button></div>
-      <div class="sources" id="sources">
-        <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.2 9.4v5.2l4.4-2.6z" fill="currentColor"/></svg><span class="nm" data-t="src.youtube" translate="no">YouTube</span></span>
-        <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3.8h6.8l6 10.4-3.4 5.9H6l-3.4-5.9z"/><path d="M8.6 3.8l6 10.4h6.8M2.6 14.2h12M15.4 3.8L9.4 14.2"/></svg><span class="nm" data-t="src.drive" translate="no">Drive</span></span>
-        <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><path d="M7 9.2c1.6-1.3 2.6-1.6 3 .2l1.3 5.4c.4 1.4 1 1.3 2-.3 1.9-3 2.6-5.6.9-5.6-.8 0-1.4.3-2 .8"/></svg><span class="nm" data-t="src.vimeo" translate="no">Vimeo</span></span>
-        <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M12 16.5v4M8.5 20.5h7M6.5 8h7M6.5 11.5h4.5"/></svg><span class="nm" data-t="src.slides" translate="no">Slides</span></span>
-        <span class="sep" aria-hidden="true"></span>
-        <button type="button" class="src" id="openPic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.8" cy="9.8" r="1.7"/><path d="M3.5 17.5l5.2-5.2 3.8 3.8 2.6-2.6 5.4 5.4"/></svg><span class="nm" data-t="src.picture">Picture…</span></button>
+      <div class="group" id="gLink">
+        <button type="button" id="paste" class="primary" data-t="paste">Paste link</button>
+        <div class="boxrow" id="boxrow" hidden>
+          <input id="link" type="url" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Link" aria-label="Link" data-t-placeholder="ask.link" data-t-aria-label="ask.link" aria-describedby="help err">
+          <div class="buttons"><button type="button" id="cancel" data-t="b21.cancel" hidden>Cancel</button><button type="submit" id="go" class="primary" data-t="show">Show</button></div>
+        </div>
+        <div class="sources" id="linkSrcs">
+          <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.2 9.4v5.2l4.4-2.6z" fill="currentColor"/></svg><span class="nm" data-t="src.youtube" translate="no">YouTube</span></span>
+          <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3.8h6.8l6 10.4-3.4 5.9H6l-3.4-5.9z"/><path d="M8.6 3.8l6 10.4h6.8M2.6 14.2h12M15.4 3.8L9.4 14.2"/></svg><span class="nm" data-t="src.drive" translate="no">Drive</span></span>
+          <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><path d="M7 9.2c1.6-1.3 2.6-1.6 3 .2l1.3 5.4c.4 1.4 1 1.3 2-.3 1.9-3 2.6-5.6.9-5.6-.8 0-1.4.3-2 .8"/></svg><span class="nm" data-t="src.vimeo" translate="no">Vimeo</span></span>
+          <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M12 16.5v4M8.5 20.5h7M6.5 8h7M6.5 11.5h4.5"/></svg><span class="nm" data-t="src.slides" translate="no">Slides</span></span>
+        </div>
       </div>
-      <p class="hint" id="picHint" data-t="pic.hint">Or paste or drag a picture here.</p>
+      <div class="group" id="gFile">
+        <button type="button" id="select" data-t="select">Select file…</button>
+        <div class="sources" id="fileSrcs">
+          <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.8" cy="9.8" r="1.7"/><path d="M3.5 17.5l5.2-5.2 3.8 3.8 2.6-2.6 5.4 5.4"/></svg><span class="nm" data-t="src.pictures">Pictures</span></span>
+          <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/></svg><span class="nm" data-t="src.videos">Videos</span></span>
+        </div>
+      </div>
+      <p id="err" role="alert" hidden></p>
+      <p id="tip" class="hint" role="status" hidden></p>
     </div>
-    <p id="wait" role="status"></p>
   </form>
+  <p id="wait" role="status"></p>
   <div id="player" hidden></div>
   <div id="offline" role="status" hidden><p data-t="offline.title">You’re offline.</p><p id="offbody" data-t="offline.body">The video comes back when you’re online.</p></div>
   <div id="pic" hidden><img id="img" alt="" draggable="false"></div>
-  <input id="file" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml,.png,.jpg,.jpeg,.gif,.webp,.avif,.svg" hidden>
+  <div id="vid" hidden>
+    <video id="video" playsinline preload="metadata"></video>
+    <button type="button" class="round" id="bigplay" aria-label="Play" data-t-aria-label="video.play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg></button>
+    <div class="vbar">
+      <button type="button" class="vbtn" id="vpp" aria-label="Play" data-t-aria-label="video.play"><svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg></button>
+      <span class="tm" id="vcur">0:00</span>
+      <span class="trk"><span class="rail"></span><span class="fill" id="vfill"></span><span class="knob" id="vknob"></span><input type="range" id="vseek" min="0" max="1000" value="0" step="1" aria-label="Time" data-t-aria-label="video.time"></span>
+      <span class="tm" id="vdur">0:00</span>
+      <button type="button" class="vbtn" id="vsnd" aria-label="Sound" data-t-aria-label="video.sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+    </div>
+  </div>
+  <div id="fstate" hidden>
+    <div class="fbox">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/></svg>
+      <p id="fname" translate="no"></p>
+      <p id="fmsg" role="status"></p>
+      <button type="button" class="round" id="fplay" aria-label="Play" data-t-aria-label="video.play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg></button>
+      <button type="button" id="fselect" data-t="select">Select file…</button>
+    </div>
+  </div>
+  <input id="file" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml,video/mp4,video/webm,video/quicktime,.png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.mp4,.m4v,.webm,.mov" hidden>
 <script>
   // Content (Board21.save): { source, videoId, hash or resourceKey, videoUrl, start, history }, for a Google Slides deck
   // { source: 'slides', videoId, published, videoUrl, slide, history }, for a picture { videoId: null, videoUrl: '',
-  // picture, history }, or { videoId: null, videoUrl: '', history } for none. One shows at a time: a picture takes a
-  // video's or a deck's place, and the other way round.
+  // picture, history }, for a video file { videoId: null, videoUrl: '', file, history }, or { videoId: null, videoUrl:
+  // '', history } for none. One shows at a time: each takes the others' place.
   //   source: where the video is, 'youtube', 'drive' (Google Drive) or 'vimeo', or 'slides' for a deck. Content saved
   //   before Drive and Vimeo (no source) is YouTube's. videoId: the video's id there (SOURCES: YouTube's 11 characters,
   //   a Drive file's id, Vimeo's number), or the deck's. hash: an unlisted Vimeo video's key. resourceKey: the key older
@@ -133,27 +192,30 @@
   //   one showing among them: [{ source, videoId, hash or resourceKey, published, videoUrl, start, slide, title }], each
   //   as above, and title: the video's title from YouTube or Vimeo (cleaned, at most 200 characters; left out until it
   //   is known, and saved with the window's next change: see Titles). A video is listed once (the same source, videoId,
-  //   hash or resourceKey, and start; a deck once, published or not, whatever its slide). Change video keeps the
+  //   hash or resourceKey, and start; a deck once, published or not, whatever its slide). Remove video keeps the
   //   history; a Reset clears it. Content from before the History (no history) is read as a history of just its video
   //   (or, arriving while the window is open, keeps the history it has, its video moved to the top).
   //   picture: the picture showing, { src, w, h, name, bytes }, as the Picture widget saved it (see Pictures, below).
   //   History never lists a picture: one can be over 1 MB.
+  //   file: the video file showing, { name, size, w, h }: its name, its size in bytes, and its shape in pixels. Never
+  //   the file, and never its handle (see Video files, below). History never lists one.
   //   No video is saved as content of its own, not cleared: in Board Sync, content cleared (null) gives way to a video
-  //   picked on another device at the same time, so a later Change video would lose. (A Reset, or a window from a
+  //   picked on another device at the same time, so a later Remove video would lose. (A Reset, or a window from a
   //   blank template, has null: no video either.)
-  // Config (Board21.saveConfig), the window's settings: { lock16x9, toolbar, advance, loop, seconds, fit }, read with
-  // defaults (readConfig: true, false, false, false, 5, none: 'whole'), and saved only once one is changed. lock16x9: the
-  // window keeps the 16:9 shape most decks have, so the slides fill it (Board21.window.setAspectRatio: keepShape).
+  // Config (Board21.saveConfig), the window's settings: { lock16x9, toolbar, advance, loop, seconds, fit, loopVideo }, read
+  // with defaults (readConfig: true, false, false, false, 5, none: 'whole', none: off), and saved only once one is
+  // changed. loopVideo: a video file plays again and again (Loop video). lock16x9: the window keeps the 16:9 shape most
+  // decks have, so the slides fill it (Board21.window.setAspectRatio: keepShape).
   // toolbar: Google's bar under the slides (off: rm=minimal). advance: the next slide comes by itself, after seconds (3,
   // 5, 10 or 15). loop: it starts again after the last slide. fit: a picture's Whole picture ('whole') or Crop to fill
-  // ('fill'). A video ignores them, and a picture all but fit. A blank template keeps them.
+  // ('fill'). A video ignores them, a picture all but fit, and a video file all but loopVideo. A blank template keeps them.
   //
   // The video is the site's own embedded player, in a frame that fills the window. YouTube's rules for embeds, kept for
   // all four: nothing drawn over any part of the player (so its controls are in the window menu, and in a window that
   // fills the board it ends above the board's own buttons and clock: keepClear), at least 200 × 200 px (keepMinimum),
   // a Referer (YouTube's and Vimeo's: a Vimeo video can be limited to some sites; Drive and Google Slides get none), no
-  // autoplay, and no playing out of sight. The frame is removed whenever the link box or the offline message takes its
-  // place (Change video here or anywhere else, a Reset, going offline), so nothing goes on playing behind them. (A
+  // autoplay, and no playing out of sight. The frame is removed whenever the empty window or the offline message takes its
+  // place (Remove video here or anywhere else, a Reset, going offline), so nothing goes on playing behind them. (A
   // window that is closed, or on a page that isn't shown, has no frame at all: the board removes it.) Taps on the video
   // go to the site's page and never reach this one or the board, so they don't bring the window forward or move it: that
   // is done by its title bar. A Drive video plays only if the account signed in on the device can open it (in a kiosk,
@@ -167,11 +229,11 @@
   // Taps and keys on it go to Google's page, so they change the slide and never move the window. It shows what the
   // account signed in on the device can open (in a kiosk, a deck shared with "Anyone with the link", or published).
 
-  // Titles, for the History. When a YouTube or Vimeo video is shown here (from the link box or the History), the widget
-  // asks that site's oEmbed for its title, with no cookies and no Referer (both answer the board's site: they allow it
+  // Titles, for the History. When a YouTube or Vimeo video is shown here (from Paste link, Ctrl+V, the link box, or the
+  // History), the widget asks that site's oEmbed for its title, with no cookies and no Referer (both answer the board's site: they allow it
   // by CORS). Drive has no title for a page that isn't signed in to it, so a Drive video is never asked about. The
   // video never waits for it. A title is shown as soon as it comes, and saved with the window's next change (another
-  // video, Change video), so other tabs and devices, a reload and an export then have it without asking. It is never
+  // video, Remove video), so other tabs and devices, a reload and an export then have it without asking. It is never
   // saved by itself: Board Sync would count that as a newer change, and it would win over a video picked on another
   // device in the meantime. So each tab and device asks for the titles its History is missing: when the window opens
   // online, when content without them arrives, and when the device comes back online; once per video per page load,
@@ -195,8 +257,8 @@
   // SVG drawing is drawn as a picture, 2560 px on its long side, and saved as a still: nothing in it ever runs or loads,
   // and it is never kept as SVG (drawSvg). Board history keeps each picture once (board.js, BoardHistory.pack), and so
   // does Board Sync's Photos folder (Merge.picType).
-  // A picture chosen here (Picture…, the menu's Open… or Paste, a file pasted or dropped on the empty window or on a
-  // picture, or one pasted or dropped on the board, which opens a new window for it and sends it here: the 'file'
+  // A picture chosen here (Select file…, Paste link here or in the menu, a file pasted or dropped on the empty window or
+  // on a picture, or one pasted or dropped on the board, which opens a new window for it and sends it here: the 'file'
   // event) gives the window its shape, unless it fills the board. A paste here with a picture or a video showing isn't
   // taken: the SDK passes it on to the board, which opens a new window. Nor are several pictures pasted or dropped at
   // once: the board opens a window for each, as when they're dropped on it.
@@ -205,7 +267,21 @@
   // in all four languages: change them too.)
   const MAX_FILE = 25 * 1048576, MAX_PIXELS = 50e6, MAX_ANIM = 5 * 1048576, MAX_SVG = 5 * 1048576;   // turned away above these
   const KEEP_BYTES = 1048576, KEEP_SIDE = 3840, DRAW_SIDE = 2560;            // kept as they are / drawn again at most
-  const BOX = { w: 720, h: 540, least: 360, minW: 160, minH: 120 };   // a new picture's window: within 720 × 540, at least 360 on its long side (and, with a picture, the window's least size: minW, minH)
+  const BOX = { w: 720, h: 540, least: 360, minW: 160, minH: 120 };   // a new picture's or video file's window: within 720 × 540, at least 360 on its long side (and, with one, the window's least size: minW, minH)
+
+  // Video files (MP4, WebM, MOV), from Select file…. A video file is never copied or stored: it plays from where it is.
+  // A page can't keep a file's path, so where the browser offers one (Chromebooks, Chrome, and Edge: showOpenFilePicker)
+  // the window keeps the browser's own pointer to it, its file handle, in IndexedDB on this device (HANDLE_DB, by the
+  // file's name and size: fileKey). The window's content holds only the file's name, size, and shape. After a reload
+  // the handle opens it again: Chrome may ask again to view it, so the window shows its name and Play, and the tap asks
+  // (requestPermission). It plays from a blob: URL for this page only. Where the browser has no file handles (iPad
+  // Safari, Firefox), it plays for this page only, from the file input, and after a reload asks for the file again.
+  // From another device (Board Sync, a file) there is no handle here: the window says so. Each of these has Select
+  // file… to choose it again. Nothing is uploaded, and Board Sync, exports, and Board history carry only the content.
+  const HANDLES = typeof window.showOpenFilePicker === 'function';
+  const HANDLE_DB = '21Board files';   // (its one store, 'handles': fileKey → FileSystemFileHandle)
+  const VIDEO_TYPES = { 'video/mp4': ['.mp4', '.m4v'], 'video/webm': ['.webm'], 'video/quicktime': ['.mov'] };
+  const PICTURE_TYPES = { 'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/gif': ['.gif'], 'image/webp': ['.webp'], 'image/avif': ['.avif'], 'image/svg+xml': ['.svg'] };
 
   // Reading a link: video-links.js, which the board uses too, to open a Player for a link pasted or dropped on it.
   const { readText, isId, DRIVE_ID, DRIVE_KEY, VIMEO_ID, VIMEO_HASH, SLIDES_ID, SLIDE_ID, MAX_LINK, MAX_START } = B21VideoLinks;
@@ -256,17 +332,21 @@
   const TITLE_WAIT = 5000, MAX_ASKING = 5;   // ms; requests
   const $ = id => document.getElementById(id);
   const ask = $('ask'), link = $('link'), err = $('err'), cancel = $('cancel'), player = $('player'), offline = $('offline');
-  const sources = $('sources'), pic = $('pic'), img = $('img'), input = $('file'), wait = $('wait');
-  const canPaste = !!(navigator.clipboard && typeof navigator.clipboard.read === 'function');
+  const pic = $('pic'), img = $('img'), input = $('file'), wait = $('wait'), tipEl = $('tip'), pasteBtn = $('paste'), boxrow = $('boxrow');
+  const vid = $('vid'), vel = $('video'), fstate = $('fstate');
+  // Paste link reads the clipboard where the browser lets a button do it (read: pictures and text; readText: text).
+  const clip = navigator.clipboard, canPaste = !!(clip && (typeof clip.read === 'function' || typeof clip.readText === 'function'));
   const SECONDS = [3, 5, 10, 15];   // Seconds per slide
 
   let video = null;       // the saved video or deck: { source, videoId, hash, resourceKey, published, videoUrl, start, slide } (readVideo), or null
   let picture = null;     // the saved picture: { src, w, h, name, bytes } (readPicture), or null. Never with a video.
-  let busy = 0, waitT = 0;   // a picture being opened (take), and Opening…'s timer
+  let vfile = null;       // the saved video file: { name, size, w, h } (readFile), or null. Never with a video or a picture.
+  let busy = 0, waitT = 0;   // a picture or video file being opened (take, openVideo), and Opening…'s timer
+  let boxed = !canPaste;  // the link box shows in Paste link's place: the browser can't read the clipboard, or said no (pasteLink)
   let history = [];       // the History, newest first: [{ source, videoId, hash, resourceKey, published, videoUrl, start, slide, title }]
   let config = readConfig(null);   // the window's settings for a deck (see the top)
   const titles = new Map();   // titleKey → the title YouTube or Vimeo gave this page (see Titles, above)
-  let changing = false;   // the link box shows in place of a saved video or picture (see useLink and 'data'): Cancel puts it back
+  let changing = false;   // the link box shows in place of a saved video, picture, or video file (see 'data'): Cancel puts it back
   let frame = null;       // the player's frame, while it shows
   let kiosk = false;      // ChromeOS kiosk: no new windows, so no Open in …
   let started = false;
@@ -336,12 +416,13 @@
   function readConfig(c) {
     const o = c && typeof c === 'object' && !Array.isArray(c) ? c : {}, yes = (v, d) => (typeof v === 'boolean' ? v : d);
     return { lock16x9: yes(o.lock16x9, true), toolbar: yes(o.toolbar, false), advance: yes(o.advance, false), loop: yes(o.loop, false), seconds: SECONDS.includes(o.seconds) ? o.seconds : 5,
-      fit: o.fit === 'fill' || o.fit === 'whole' ? o.fit : undefined };   // (fit: saved once chosen; none is Whole picture)
+      fit: o.fit === 'fill' || o.fit === 'whole' ? o.fit : undefined, loopVideo: yes(o.loopVideo, undefined) };   // (fit and loopVideo: saved once chosen; none is Whole picture, and no loop)
   }
 
   function save() {
     const d = video ? entryOf(video) : { videoId: null, videoUrl: '' };
-    if (!video && picture) d.picture = Object.assign({}, picture);
+    if (!video && vfile) d.file = { name: vfile.name, size: vfile.size, w: vfile.w, h: vfile.h };
+    else if (!video && picture) d.picture = Object.assign({}, picture);
     d.history = history.map(e => {
       const title = e.title || titles.get(titleKey(e));
       return Object.assign(entryOf(e), title ? { title } : {});
@@ -349,15 +430,18 @@
     Board21.save(d).catch(() => {});   // (not stored yet: the board keeps it, says so and tries again)
   }
 
-  // What the window shows: the link box (nothing, or the box in place of a video or picture), the picture (offline
-  // too: it is saved here), the offline message, or the player.
+  // What the window shows: the empty window (or the link box in place of a video, picture, or video file), the picture
+  // (offline too: it is saved here), the video file (offline too: it's on this device), the offline message, or the
+  // player.
   function show() {
-    const view = changing || !(video || picture) ? 'ask' : picture ? 'picture' : navigator.onLine === false ? 'offline' : 'player';
+    const view = changing || !(video || picture || vfile) ? 'ask' : picture ? 'picture' : vfile ? 'file' : navigator.onLine === false ? 'offline' : 'player';
     if (view !== 'player') dropFrame();
     else if (!frame || frame.dataset.src !== embedUrl(video)) startPlayer();   // (the same video or slide goes on playing)
+    if (view !== 'file') dropVideo();
     keepShape();
     keepMinimum();
     ask.hidden = view !== 'ask';
+    face();
     if (view === 'offline') $('offbody').textContent = Board21.t(isDeck(video) ? 'offline.slides' : 'offline.body');
     offline.hidden = view !== 'offline';
     player.hidden = view !== 'player';
@@ -367,9 +451,23 @@
       img.alt = altOf(picture.name);
       place();
     } else img.removeAttribute('src');   // (its memory goes)
-    cancel.hidden = !(view === 'ask' && (video || picture));
+    vid.hidden = !(view === 'file' && fview === 'play');
+    fstate.hidden = !(view === 'file' && FSTATES.includes(fview));
+    if (view === 'file') showFile();
+    cancel.hidden = !(view === 'ask' && (video || picture || vfile));
     fitAsk();
     setMenu();
+  }
+  // The empty window: Paste link, or the link box in its place (boxed), with the line about Ctrl+V or ⌘V under it. A
+  // message goes under the box there, else under both groups.
+  function face() {
+    pasteBtn.hidden = boxed;
+    boxrow.hidden = !boxed;
+    ask.classList.toggle('boxed', boxed);
+    const g = $('gLink'), box = ask.querySelector('.box');
+    if (boxed && err.parentNode !== g) { g.insertBefore(err, $('linkSrcs')); g.insertBefore(tipEl, $('linkSrcs')); }
+    if (!boxed && err.parentNode !== box) { box.appendChild(err); box.appendChild(tipEl); }
+    tips();
   }
   function startPlayer() {
     dropFrame();
@@ -386,24 +484,28 @@
   function dropFrame() { if (frame) { frame.remove(); frame = null; } }
 
   // Window menu: the player's controls (nothing may be drawn over the player itself), then the History, the video
-  // showing checked. (The link box: just the History.) Change video removes the video and shows the link box, ready
-  // for another. With a deck, Change slides does the same, and the deck's settings follow (see the top). With a
-  // picture, Picture's rows: Open…, Paste (where the browser can read a copied picture), Whole picture and Crop to fill,
-  // and Change picture.
+  // showing checked. (The empty window: just the History.) Remove video takes the video out, back to the empty window.
+  // With a deck, Remove slides does the same, and the deck's settings follow (see the top). With a picture: Select
+  // file…, Paste link (where the browser can read the clipboard), Whole picture and Crop to fill, and Remove picture.
+  // With a video file: Select file…, Paste link, Start over (greyed out until it can play), Loop video, and Remove video.
   let menuNow = null;
   function setMenu() {
-    const deck = isDeck(video);
+    const deck = isDeck(video), more = [{ id: 'select', label: Board21.ui('menu.select') }, ...(canPaste ? [{ id: 'paste', label: Board21.ui('menu.paste') }] : []), { separator: true }];
     const items = picture && !changing ? [
-      { id: 'picture.open', label: Board21.ui('pic.open') },
-      ...(canPaste ? [{ id: 'picture.paste', label: Board21.ui('pic.paste') }] : []),
-      { separator: true },
+      ...more,
       { id: 'fit:whole', label: Board21.ui('fit.whole'), checked: config.fit !== 'fill' },
       { id: 'fit:fill', label: Board21.ui('fit.fill'), checked: config.fit === 'fill' },
       { separator: true },
-      { id: 'change.picture', label: Board21.ui('menu.changePicture') }
+      { id: 'remove', label: Board21.ui('menu.removePicture') }
+    ] : vfile && !changing ? [
+      ...more,
+      { id: 'restart', label: Board21.ui('menu.restart'), disabled: fview !== 'play' },
+      { id: 'loopVideo', label: Board21.ui('menu.loopVideo'), checked: !!config.loopVideo },
+      { separator: true },
+      { id: 'remove', label: Board21.ui('menu.remove') }
     ] : !video || changing ? [] : [
       ...(kiosk ? [] : [{ id: 'open', label: Board21.ui('menu.open', { site: SOURCES[video.source].name }) }, { separator: true }]),
-      { id: 'remove', label: Board21.ui(deck ? 'menu.changeSlides' : 'menu.change') },
+      { id: 'remove', label: Board21.ui(deck ? 'menu.removeSlides' : 'menu.remove') },
       ...(deck ? [{ id: 'refresh', label: Board21.ui('menu.refresh') }, { separator: true },
         { id: 'lock', label: Board21.ui('menu.lock'), checked: config.lock16x9 }, { id: 'toolbar', label: Board21.ui('menu.toolbar'), checked: config.toolbar }, { separator: true },
         { id: 'advance', label: Board21.ui('menu.advance'), checked: config.advance }, { id: 'loop', label: Board21.ui('menu.loop'), checked: config.loop },
@@ -474,11 +576,13 @@
   Board21.on('menu', id => {
     const e = /^history:/.test(id) ? history.find(x => itemId(x) === id) : null;
     if (e) { if (!video || changing || !sameEntry(e, video)) choose(e); return; }   // (the video showing: it goes on as it is)
-    if (picture && !changing) {
-      if (id === 'picture.open') input.click();
-      else if (id === 'picture.paste') pasteNow();
-      else if (id === 'fit:whole' || id === 'fit:fill') { config.fit = id.slice(4); Board21.saveConfig(Object.assign({}, config)).catch(() => {}); place(); setMenu(); }
-      else if (id === 'change.picture') { picture = null; link.value = ''; say(''); save(); show(); }
+    if ((picture || vfile) && !changing) {
+      if (id === 'select') selectFile();
+      else if (id === 'paste') pasteLink();
+      else if (picture && (id === 'fit:whole' || id === 'fit:fill')) { config.fit = id.slice(4); Board21.saveConfig(Object.assign({}, config)).catch(() => {}); place(); setMenu(); }
+      else if (vfile && id === 'restart') { if (fview === 'play') { vel.currentTime = 0; playVideo(); } }
+      else if (vfile && id === 'loopVideo') { config.loopVideo = !config.loopVideo; vel.loop = !!config.loopVideo; Board21.saveConfig(Object.assign({}, config)).catch(() => {}); setMenu(); }
+      else if (id === 'remove') { picture = null; vfile = null; link.value = ''; say(''); save(); show(); }
       return;
     }
     if (!video) return;
@@ -494,44 +598,66 @@
     }
   });
 
-  function say(text) { err.textContent = text; err.hidden = !text; fitAsk(); }
-  // The link box with no room: see the CSS. Measured, so a window with room looks as it always did: the sources'
-  // names give way to their icons where they don't fit across; then, where it is too short, the quiet line, the row
-  // while a message shows (until the box changes), and last the heading.
+  function say(text) { err.textContent = text; err.hidden = !text; tips(); fitAsk(); }
+  // The line under Paste link or the link box: what to do while the browser asks (tipKey: paste.allow, paste.tap), else
+  // with the link box, how to paste into it (Ctrl+V, ⌘V, or touch and hold). A message takes its place.
+  let tipKey = '';
+  const APPLE = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '') || /Mac OS X/.test(navigator.userAgent || '');
+  const TOUCH_ONLY = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches);
+  const keyHint = () => (TOUCH_ONLY ? 'paste.hold' : APPLE ? 'paste.cmd' : 'paste.ctrl');
+  function tips() {
+    const key = !err.hidden ? '' : tipKey || (boxed ? keyHint() : '');
+    tipEl.textContent = key ? Board21.t(key) : '';
+    tipEl.hidden = !key;
+  }
+  function tip(key) { tipKey = key || ''; tips(); fitAsk(); }
+  // The empty window with no room: see the CSS. Measured, so a window with room looks as it always did: a label too
+  // long for its button takes two lines inside it; the names give way to their icons where they don't fit across, then
+  // the icons' gap; where it is too short, the names, then the gaps, then the line under the link box, then the rows
+  // while a message or the link box shows.
   function fitAsk() {
-    ask.classList.remove('tight', 'tighter', 'bare', 'quiet');
-    sources.classList.remove('icons');
+    ask.classList.remove('wrap', 'icons', 'snug', 'tight', 'quiet', 'bare', 'tighter');
     if (ask.hidden) return;
-    if (sources.scrollWidth > sources.clientWidth + 1) sources.classList.add('icons');   // (the names with no room: icons, named for screen readers)
-    if (!cancel.hidden && cancel.offsetTop !== $('go').offsetTop) {   // (Show video went under Cancel)
-      ask.classList.add('tighter');
-      if (cancel.parentNode.scrollWidth > cancel.parentNode.clientWidth) ask.classList.remove('tighter');   // (a word too long for one row)
-    }
+    const rows = [$('linkSrcs'), $('fileSrcs')];
+    const wide = () => rows.some(r => r.offsetParent && r.scrollWidth > r.clientWidth + 1);
+    const cuts = b => !!b.offsetParent && b.scrollWidth > b.clientWidth + 1, cut = () => [pasteBtn, $('select'), $('go'), cancel].some(cuts);
     const over = () => ask.scrollHeight > ask.clientHeight;
-    if (over()) ask.classList.add('quiet');
-    if (over() && !err.hidden) ask.classList.add('bare');   // (a message with no room: it takes the row's place until the box changes)
+    if (!cancel.hidden && (cuts(cancel) || cuts($('go')))) ask.classList.add('tighter');   // (Cancel and Show keep one row, closer)
+    if (cut()) ask.classList.add('wrap');
+    if (wide()) ask.classList.add('icons');
+    if (wide()) ask.classList.add('snug');
+    if (over()) ask.classList.add('icons');
     if (over()) ask.classList.add('tight');
+    if (over() && boxed) ask.classList.add('quiet');
+    if (over() && (!err.hidden || boxed)) ask.classList.add('bare');
   }
   addEventListener('resize', fitAsk);
   link.addEventListener('input', () => { if (!err.hidden) say(''); });
   ask.addEventListener('submit', ev => { ev.preventDefault(); go(); });
   // Show: the link box's video or deck, or what the box needs: the message for readText's why (say.empty … say.cut).
   function go() {
-    const r = readText(link.value), v = r.video;
-    if (!v) { say(Board21.t('say.' + r.why)); return; }
+    const r = readText(link.value);
+    if (r.video) choose(entryFrom(r.video)); else say(Board21.t('say.' + r.why));
+  }
+  // readText's video, as the window keeps it.
+  function entryFrom(v) {
     const e = Object.assign({ source: v.source, videoId: v.id }, v.hash ? { hash: v.hash } : {}, v.resourceKey ? { resourceKey: v.resourceKey } : {},
       v.published ? { published: true } : {}, v.slide ? { slide: v.slide } : {}, { start: v.start });
-    choose(Object.assign(e, { videoUrl: v.link.length <= MAX_LINK ? v.link : pageUrl(e) }));
+    return Object.assign(e, { videoUrl: v.link.length <= MAX_LINK ? v.link : pageUrl(e) });
   }
-  // Text pasted in this window outside the link box while it shows, or a link pasted or dropped on the board,
-  // which opened this window for it: in the link box and shown, as if pasted there.
+  // Text pasted in this window while it is empty (Ctrl+V or ⌘V), copied (Paste link), or a link pasted or dropped on
+  // the board, which opened this window for it: shown if it is a link it can play, else what to copy instead. Where the
+  // link box shows, into the box and shown, as if pasted there. With something showing (Paste link in the menu), a link
+  // takes its place, and anything else leaves it, said on the board.
   function useLink(text) {
-    changing = !!(video || picture);   // (a video or picture showing: Cancel puts it back if the link isn't one)
-    link.value = String(text == null ? '' : text).trim();
-    say(''); show(); go();
+    const s = String(text == null ? '' : text).trim();
+    if (boxed && !ask.hidden) { link.value = s; say(''); go(); return; }
+    const r = readText(s);
+    if (r.video) choose(entryFrom(r.video));
+    else tell(r.why === 'empty' ? 'paste.nothing' : 'say.' + r.why);
   }
-  // A picture pasted while the link box shows (in the box too) goes here, as if opened (take). With a picture or a video
-  // showing, it is left to the board, which opens a new window for it.
+  // A picture pasted while the empty window shows (in the link box too) goes here, as if opened (take). With a picture,
+  // a video, or a video file showing, it is left to the board, which opens a new window for it.
   document.addEventListener('paste', e => {
     if (ask.hidden || e.defaultPrevented) return;
     const f = oneOf(e.clipboardData);
@@ -548,11 +674,11 @@
     if (/^text\/uri-list\b/i.test(f.type || '') && typeof f.text === 'function') { Promise.all([f.text(), Board21.ready()]).then(([text]) => useLink(text)).catch(() => {}); return; }
     if (typeof f.arrayBuffer === 'function') take(f, o && o.reason === 'paste' ? 'paste' : 'drop');
   });
-  // A video chosen here, from the link box or the History: it shows (in place of the link box, if that showed), goes
-  // to the top of the History, and is saved.
+  // A video chosen here, from the empty window or the History: it shows (in place of what showed), goes to the top of
+  // the History, and is saved.
   function choose(v) {
     say('');
-    picture = null;
+    picture = null; vfile = null;
     video = Object.assign(entryOf(v), { start: v.start || 0 });
     changing = false;
     link.blur();   // (the on-screen keyboard goes away)
@@ -575,21 +701,23 @@
   // the new video or picture. Content saved by a release from before the History (no history: a tab or device not
   // updated yet) keeps the History here, with its video at the top; null (a Reset) clears it.
   Board21.on('data', d => {
-    const v = readVideo(d), p = v ? null : readPicture(d && d.picture), older = !!d && typeof d === 'object' && !Array.isArray(d) && d.history === undefined;
+    const v = readVideo(d), f = v ? null : readFile(d && d.file), p = v || f ? null : readPicture(d && d.picture), older = !!d && typeof d === 'object' && !Array.isArray(d) && d.history === undefined;
     history = older ? (v ? toTop(history, v) : history) : readHistory(d, v);
     askMissing();
-    if (sameVideo(v, video) || (!v && !video && samePicture(p, picture) && d)) { setMenu(); return; }   // (the same video or picture, or still none: the History alone)
+    if (sameVideo(v, video) || (!v && !video && sameFile(f, vfile) && samePicture(p, picture) && d)) { setMenu(); return; }   // (the same video, picture, or video file, or still none: the History alone)
     const typing = !ask.hidden && document.activeElement === link;
     video = v; picture = p;
-    if (p) say('');
-    changing = !!(v || p) && typing;
+    if (!sameFile(f, vfile)) { vfile = f; fview = ''; }
+    if (p || f) say('');
+    changing = !!(v || p || f) && typing;
     if (!typing) { link.value = ''; say(''); }
     show();
+    if (vfile && !fview) loadFile();
   });
 
   // From another tab or device (or imported, or a Reset): the deck shows with them at once, and is loaded again only
   // if its address changed.
-  Board21.on('config', c => { config = readConfig(c); setMenu(); if (started) show(); });   // (a picture's fit too: show places it)
+  Board21.on('config', c => { config = readConfig(c); vel.loop = !!config.loopVideo; setMenu(); if (started) show(); });   // (a picture's fit too: show places it)
 
   addEventListener('online', () => { if (started) { show(); askMissing(); } });
   addEventListener('offline', () => { if (started) show(); });
@@ -607,7 +735,8 @@
   // times its CSS size (the size of windows and menus in Settings, and how far the screen shrinks the 16:9 board: 0.36
   // at 50% on a 1366 × 768 Chromebook, 0.57 at the usual 80%), so where it is drawn smaller the minimum is raised to
   // keep the player 200 px on screen as well as in its own frame. (The board sends zoom rounded to 0.01, hence the
-  // 0.005.) A picture showing has Picture's least size instead, 160 × 120, so its window can take its shape. info: the
+  // 0.005.) A picture or a video file showing has Picture's least size instead, 160 × 120, so its window can take its
+  // shape. info: the
   // window's, as the board last sent it (none: the last one).
   const MIN_PX = 200;
   let minNow = '', winInfo = null;
@@ -615,7 +744,7 @@
     if (info) winInfo = info;
     const zoom = winInfo && typeof winInfo.zoom === 'number' && winInfo.zoom > 0 ? winInfo.zoom : 1;   // (an older board sends none)
     const min = Math.max(MIN_PX, Math.ceil(MIN_PX / Math.max(0.1, zoom - 0.005)));
-    const [w, h] = picture && !changing ? [BOX.minW, BOX.minH] : [min, min];
+    const [w, h] = (picture || vfile) && !changing ? [BOX.minW, BOX.minH] : [min, min];
     if (w + 'x' + h !== minNow) { minNow = w + 'x' + h; Board21.window.setMinSize(w, h); }
   }
   // In a window that fills the board, the board's own buttons (▦, and the clock beside one) sit over its bottom
@@ -623,8 +752,10 @@
   // board is locked, its padlocks sit over the top corners (corners.top.height): the player starts below them.
   function keepClear(info) {
     const c = info && info.maximized && info.corners, px = v => Math.min(1000, Math.max(0, Number(v) || 0));
-    player.style.setProperty('--clear', (c ? px(c.height) : 0) + 'px');
-    player.style.setProperty('--clear-top', (c && c.top ? px(c.top.height) : 0) + 'px');
+    for (const el of [player, vid]) {   // (a video file's controls too)
+      el.style.setProperty('--clear', (c ? px(c.height) : 0) + 'px');
+      el.style.setProperty('--clear-top', (c && c.top ? px(c.top.height) : 0) + 'px');
+    }
   }
   Board21.on('resize', info => { keepMinimum(info); keepClear(info); });
 
@@ -877,16 +1008,16 @@
       await Board21.ready();   // (a file from the board can come before what was saved: see the 'file' event)
       if (n !== busy) return;   // (another file since: that one wins)
       picture = { src: out.src, w: out.w, h: out.h, name: how === 'paste' ? '' : String(file.name || '').slice(0, 120), bytes: out.bytes };
-      video = null; changing = false; link.value = ''; link.blur();   // (in a video's or a deck's place; the History stays)
-      save(); show(); takeShape();
+      video = null; vfile = null; changing = false; link.value = ''; link.blur();   // (in a video's, a deck's, or a video file's place; the History stays)
+      save(); show(); takeShape(picture);
     } catch (e) {
       if (n !== busy) return;
       tell((e && e.say) || 'pic.broken');
     } finally { if (n === busy) { document.body.classList.remove('busy'); clearTimeout(waitT); wait.textContent = ''; } }
   }
-  // A message about a picture, by its key: in the window, in its language; or with a picture showing, a toast, on the
-  // board, in English.
-  function tell(key) { if (picture && !changing) Board21.toast(Board21.ui(key)); else say(Board21.t(key)); }
+  // A message, by its key: in the empty window, in its language; or with something showing in its place, a toast, on
+  // the board, in English.
+  function tell(key) { if (ask.hidden) Board21.toast(Board21.ui(key)); else say(Board21.t(key)); }
   const altOf = name => String(name || '').replace(/\.[a-z0-9]{1,5}$/i, '').trim() || Board21.t('pic.alt');
   // Whole picture: all of it, as large as fits. Crop to fill: it covers the window. Centered, in its own shape.
   function place() {
@@ -897,13 +1028,13 @@
   }
   img.addEventListener('load', place);
   addEventListener('resize', place);
-  // The window takes the picture's shape (within the board: the board fits it), unless it fills the board. A picture
-  // too tall or too wide for that within 720 × 540 gets the window's least size on its short side instead, and shows
-  // whole inside it.
-  function takeShape() {
+  // The window takes the shape of what it shows, a picture or a video file ({ w, h }), within the board (the board fits
+  // it), unless it fills the board. One too tall or too wide for that within 720 × 540 gets the window's least size on
+  // its short side instead, and shows whole inside it.
+  function takeShape(o) {
     const info = Board21.context && Board21.context.window;
-    if (!picture || (info && info.maximized)) return;
-    const { w, h } = picture, k = Math.min(BOX.w / w, BOX.h / h, Math.max(1, BOX.least / Math.max(w, h)));
+    if (!o || (info && info.maximized)) return;
+    const { w, h } = o, k = Math.min(BOX.w / w, BOX.h / h, Math.max(1, BOX.least / Math.max(w, h)));
     let cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
     const exact = cw >= BOX.minW && ch >= BOX.minH;
     cw = Math.max(BOX.minW, cw); ch = Math.max(BOX.minH, ch);
@@ -913,22 +1044,67 @@
     if (exact) Board21.window.setAspectRatio(null);
   }
 
-  // Picture…, and Paste
-  $('openPic').addEventListener('click', () => input.click());
-  input.addEventListener('change', () => { const f = input.files && input.files[0]; input.value = ''; if (f) take(f, 'open'); });
-  // Paste (the window menu's, with a picture showing): the clipboard's picture, in place of the one here. One of the five
-  // kinds first, where the clipboard has another kind too (a drawing app may put an SVG first).
-  async function pasteNow() {
-    say('');
+  // ---- Paste link: what was copied. A link it can play plays; a picture shows (one of the five kinds first, where the
+  // clipboard has another kind too: a drawing app may put an SVG first); anything else, or nothing, says what to copy.
+  // The read starts at once, inside the tap: Safari and Firefox show their own Paste only while a tap is fresh. While
+  // Chrome asks to allow it the first time, the window says to tap Allow (paste.allow); where the browser shows its own
+  // Paste, to tap it (paste.tap). Refused, or after Block (the permission's state 'denied', known at the start), the link
+  // box takes Paste link's place while the page is open, and Ctrl+V or ⌘V pastes into it or on the window. Chosen in
+  // the menu with something showing, what it says goes to the board (tell).
+  let refused = false, readState = '';
+  function reBox() { const b = !canPaste || refused || readState === 'denied'; if (b !== boxed) { boxed = b; if (started) show(); } }
+  async function pasteLink() {
+    say(''); tip('');
+    if (!canPaste) { reBox(); return; }
     if (!document.hasFocus()) window.focus();   // (chosen in the window menu, which is the board's: Chrome reads the clipboard only for the page with focus)
-    let items;
-    try { items = await navigator.clipboard.read(); } catch (e) { tell(e && e.name === 'NotAllowedError' ? 'pic.blocked' : 'pic.empty'); return; }
-    for (const it of items || []) {
+    let p, done = false, state = '';
+    try { p = typeof clip.read === 'function' ? clip.read() : clip.readText(); } catch (e) { p = Promise.reject(e); }
+    try { navigator.permissions.query({ name: 'clipboard-read' }).then(st => { state = st.state; if (!done && state === 'prompt') tip('paste.allow'); }, () => {}); } catch (e) { /* none (Safari): the timer */ }
+    const later = setTimeout(() => { if (!done && state !== 'granted' && state !== 'prompt') tip('paste.tap'); }, 250);
+    const settled = () => { done = true; clearTimeout(later); tip(''); };
+    let got;
+    try { got = await p; } catch (e) {
+      settled();
+      if (e && (e.name === 'DataError' || e.name === 'NotFoundError')) { tell('paste.nothing'); return; }
+      if (ask.hidden) tell('pic.blocked');
+      refused = true; reBox();
+      if (!ask.hidden && !TOUCH_ONLY) link.focus();   // (ready for Ctrl+V or ⌘V; a touch screen's keyboard stays away)
+      return;
+    }
+    settled();
+    if (typeof got === 'string') { useLink(got); return; }
+    for (const it of got || []) {
       const t = it.types.find(x => /^image\/(png|jpeg|gif|webp|avif)$/i.test(x)) || it.types.find(x => /^image\//i.test(x));
       if (t) { take(new File([await it.getType(t)], '', { type: t }), 'paste'); return; }
     }
-    tell('pic.empty');
+    for (const it of got || []) if (it.types.includes('text/plain')) { useLink(await (await it.getType('text/plain')).text()); return; }
+    tell('paste.nothing');
   }
+  pasteBtn.addEventListener('click', () => pasteLink());
+  try {
+    if (canPaste && navigator.permissions) navigator.permissions.query({ name: 'clipboard-read' }).then(st => {
+      const now = () => { readState = st.state; if (readState === 'granted') refused = false; reBox(); };
+      now();
+      if (typeof st.addEventListener === 'function') st.addEventListener('change', now);
+    }, () => {});
+  } catch (e) { /* no permissions API */ }
+
+  // ---- Select file…: a picture (it shows, saved with the board, as before) or a video file (it plays from where it
+  // is). Where the browser has file handles, its own chooser, whose handle a video file keeps; else the file input (and
+  // where the chooser isn't allowed, as in a sealed frame). Cancelled, nothing changes.
+  async function selectFile() {
+    say('');
+    if (!HANDLES) { input.click(); return; }
+    let h;
+    try { [h] = await window.showOpenFilePicker({ id: 'player', multiple: false, excludeAcceptAllOption: true, types: [{ accept: Object.assign({}, PICTURE_TYPES, VIDEO_TYPES) }] }); } catch (e) { if (!e || e.name !== 'AbortError') input.click(); return; }
+    let f;
+    try { f = await h.getFile(); } catch (e) { tell('pic.broken'); return; }
+    if (isVideoFile(f)) openVideo(f, h); else take(f, 'open');
+  }
+  const isVideoFile = f => /^video\//i.test(f.type || '') || /\.(mp4|m4v|webm|mov)$/i.test(f.name || '');
+  $('select').addEventListener('click', selectFile);
+  $('fselect').addEventListener('click', selectFile);
+  input.addEventListener('change', () => { const f = input.files && input.files[0]; input.value = ''; if (!f) return; if (isVideoFile(f)) openVideo(f, null); else take(f, 'open'); });
   // A file that may be a picture (its bytes decide): by its type or name, or with neither.
   const maybe = f => /^image\//i.test(f.type || '') || /\.(png|jpe?g|jfif|gif|webp|avif|svgz?|hei[cf]|bmp|tiff?)$/i.test(f.name || '') || (!f.type && !/\.[a-z0-9]+$/i.test(f.name || ''));
   // The one picture pasted or dropped, or null: none, or several (left to the board, which opens a window for each).
@@ -944,16 +1120,172 @@
     take(f, 'drop');
   });
 
+  // ---- Video files (see the top)
+  // fview: what the window shows for vfile: 'play' (the video), 'wait' (finding it), 'ask' (its name and Play), 'again',
+  // 'missing', 'away', 'denied', 'cant' (a message and Select file…), or '' (not looked for yet).
+  let fview = '', vurl = '', vkey = '', vhandle = null, fgen = 0, muted = false, hideT = 0;   // (vurl: the blob: URL playing it, this page only, for vkey)
+  const FSTATES = ['ask', 'again', 'missing', 'away', 'denied', 'cant'];
+  const FMSG = { again: 'file.again', missing: 'file.missing', away: 'file.away', denied: 'file.denied', cant: 'file.cant' };
+  const opened = new Map();   // fileKey → File: files chosen or opened in this page, to play again without asking
+  const fileKey = f => f.name + '\n' + f.size;
+  const cleanName = n => String(n || '').replace(/[\p{Cc}‪-‮⁦-⁩]/gu, '').trim().slice(0, 255);
+  // The saved file, checked (it may come from an imported file): its name, as text only; its size; its shape.
+  function readFile(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    const name = cleanName(d.name), size = +d.size, w = Math.round(+d.w), h = Math.round(+d.h);
+    if (!name || !(Number.isSafeInteger(size) && size >= 0) || !(w > 0 && h > 0 && w <= 1e5 && h <= 1e5)) return null;
+    return { name, size, w, h };
+  }
+  const sameFile = (a, b) => (!a && !b) || (!!a && !!b && a.name === b.name && a.size === b.size && a.w === b.w && a.h === b.h);
+  // The file handles kept on this device (HANDLE_DB), by fileKey. Where they can't be kept, nothing is.
+  const handleDb = () => new Promise((res, rej) => { const q = indexedDB.open(HANDLE_DB, 1); q.onupgradeneeded = () => q.result.createObjectStore('handles'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+  async function keepHandle(key, h) {
+    try {
+      const db = await handleDb();
+      await new Promise((res, rej) => { const tx = db.transaction('handles', 'readwrite'); tx.objectStore('handles').put(h, key); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
+      db.close();
+    } catch (e) { /* not kept: after a reload it is asked for again */ }
+  }
+  async function findHandle(key) {
+    try {
+      const db = await handleDb();
+      const h = await new Promise((res, rej) => { const q = db.transaction('handles').objectStore('handles').get(key); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+      db.close();
+      return h && h.kind === 'file' && typeof h.getFile === 'function' ? h : null;
+    } catch (e) { return null; }
+  }
+  // A video file chosen here, with its handle where the browser gives one: once the browser can play it (it has its
+  // shape), it takes the place of what showed and is saved, only its name, size, and shape. One it can't play says so.
+  function openVideo(f, h) {
+    const n = ++busy, url = URL.createObjectURL(f), probe = document.createElement('video');
+    say('');
+    document.body.classList.add('busy');
+    clearTimeout(waitT);
+    waitT = setTimeout(() => { if (n === busy) wait.textContent = Board21.t('pic.wait'); }, 300);
+    let stop = 0;
+    const end = good => {
+      clearTimeout(stop);
+      probe.onloadedmetadata = probe.onerror = null;
+      const w = probe.videoWidth, vh = probe.videoHeight;
+      probe.removeAttribute('src'); probe.load();
+      if (n !== busy) { URL.revokeObjectURL(url); return; }
+      document.body.classList.remove('busy'); clearTimeout(waitT); wait.textContent = '';
+      if (!good || !w || !vh) { URL.revokeObjectURL(url); tell('file.cant'); return; }
+      const name = cleanName(f.name) || 'video', key = fileKey({ name, size: f.size });
+      opened.set(key, f);
+      if (h) keepHandle(key, h);
+      video = null; picture = null; changing = false; link.value = ''; link.blur();   // (in the place of what showed; the History stays)
+      dropVideo();
+      vfile = { name, size: f.size, w, h: vh };
+      setUrl(url, key); fview = 'play'; ++fgen;
+      save(); show(); takeShape(vfile);
+    };
+    probe.muted = true; probe.preload = 'metadata';
+    probe.onloadedmetadata = () => end(true);
+    probe.onerror = () => end(false);
+    stop = setTimeout(() => end(false), 20000);
+    probe.src = url;
+  }
+  // A saved video file, opened again: this page's own copy of it, else its handle on this device (where Chrome asks
+  // again: its name and Play), else what happened and Select file….
+  async function loadFile() {
+    const f = vfile, key = fileKey(f), n = ++fgen;
+    if (vurl && vkey === key) { fview = 'play'; show(); return; }
+    const mine = opened.get(key);
+    if (mine) { setUrl(URL.createObjectURL(mine), key); fview = 'play'; show(); return; }
+    if (!HANDLES) { fview = 'again'; show(); return; }
+    fview = 'wait'; show();
+    const h = await findHandle(key);
+    if (n !== fgen || vfile !== f) return;
+    if (!h) { fview = 'away'; show(); return; }
+    let state = 'granted';
+    try { state = await h.queryPermission({ mode: 'read' }); } catch (e) { /* (no permissions on handles) */ }
+    if (n !== fgen || vfile !== f) return;
+    if (state === 'granted') { openHandle(h, n); return; }
+    vhandle = h; fview = 'ask'; show();
+  }
+  async function openHandle(h, n) {
+    const f = vfile;
+    let file;
+    try { file = await h.getFile(); } catch (e) {
+      if (n !== fgen || vfile !== f) return;
+      fview = e && e.name === 'NotAllowedError' ? 'denied' : 'missing'; show(); return;
+    }
+    if (n !== fgen || vfile !== f) return;
+    opened.set(fileKey(f), file);
+    setUrl(URL.createObjectURL(file), fileKey(f)); fview = 'play'; show();
+  }
+  // Play, where Chrome asks again to view the file: the tap asks, then it plays.
+  $('fplay').addEventListener('click', async () => {
+    const h = vhandle, n = fgen;
+    if (!h || fview !== 'ask') return;
+    let state = 'denied';
+    try { state = await h.requestPermission({ mode: 'read' }); } catch (e) { /* refused */ }
+    if (n !== fgen) return;
+    if (state === 'granted') openHandle(h, n); else { fview = 'denied'; show(); }
+  });
+  function setUrl(url, key) { if (vurl && vurl !== url) URL.revokeObjectURL(vurl); vurl = url; vkey = key; }
+  // The video goes: it stops, and its blob: URL with it.
+  function dropVideo() {
+    if (vel.getAttribute('src')) { try { vel.pause(); } catch (e) { /* gone */ } vel.removeAttribute('src'); vel.load(); }
+    if (vurl) { URL.revokeObjectURL(vurl); vurl = ''; vkey = ''; }
+    vhandle = null;
+    if (!vfile) fview = '';
+  }
+  // The video file's view: the video, or its name and Play, or a message and Select file….
+  function showFile() {
+    const asking = fview === 'ask', key = FMSG[fview];
+    $('fname').textContent = vfile.name; $('fname').hidden = !asking;
+    $('fmsg').textContent = key ? Board21.t(key, { name: vfile.name }) : ''; $('fmsg').hidden = !key;
+    $('fplay').hidden = !asking; $('fselect').hidden = asking;
+    if (fview === 'play' && vel.getAttribute('src') !== vurl) {
+      vel.loop = !!config.loopVideo; vel.muted = muted;
+      vel.src = vurl;
+      vid.classList.add('show');
+      paint();
+    }
+  }
+  // Its simple controls. It waits on its first frame, never playing by itself; a tap on it plays or pauses it.
+  const PLAY_SVG = '<svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>';
+  const PAUSE_SVG = '<svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
+  function paint() {
+    const d = vel.duration, t = vel.currentTime || 0, known = d > 0 && isFinite(d), pct = known ? Math.min(100, 100 * t / d) : 0, playing = !vel.paused && !vel.ended;
+    vid.classList.toggle('playing', playing);
+    $('vcur').textContent = clock(Math.floor(t));
+    $('vdur').textContent = known ? clock(Math.floor(d)) : '0:00';
+    $('vfill').style.width = pct + '%'; $('vknob').style.left = pct + '%';
+    $('vseek').value = String(Math.round(pct * 10));
+    const b = $('vpp'), key = playing ? 'video.pause' : 'video.play';
+    if (b.dataset.tAriaLabel !== key) { b.dataset.tAriaLabel = key; b.setAttribute('aria-label', Board21.t(key)); b.innerHTML = playing ? PAUSE_SVG : PLAY_SVG; }
+    $('bigplay').hidden = playing;
+  }
+  function playVideo() { const p = vel.play(); if (p && p.catch) p.catch(() => {}); }
+  function showBar() { vid.classList.add('show'); clearTimeout(hideT); hideT = setTimeout(() => { if (!vel.paused) vid.classList.remove('show'); }, 2500); }
+  vel.addEventListener('loadedmetadata', () => { try { if (!vel.currentTime) vel.currentTime = 0.001; } catch (e) { /* not yet */ } paint(); setMenu(); });   // (Safari shows the first frame once one is asked for)
+  for (const ev of ['timeupdate', 'durationchange', 'seeked']) vel.addEventListener(ev, paint);
+  vel.addEventListener('play', () => { paint(); showBar(); });
+  vel.addEventListener('pause', () => { paint(); vid.classList.add('show'); });
+  vel.addEventListener('ended', () => { paint(); vid.classList.add('show'); });
+  vel.addEventListener('error', () => { if (vfile && fview === 'play' && vel.getAttribute('src')) { dropVideo(); fview = 'cant'; show(); } });
+  vel.addEventListener('click', () => (vel.paused || vel.ended ? playVideo() : vel.pause()));
+  $('bigplay').addEventListener('click', playVideo);
+  $('vpp').addEventListener('click', () => (vel.paused || vel.ended ? playVideo() : vel.pause()));
+  $('vsnd').addEventListener('click', () => { muted = !muted; vel.muted = muted; $('vsnd').classList.toggle('off', muted); $('vsnd').setAttribute('aria-pressed', String(!muted)); });
+  $('vseek').addEventListener('input', () => { if (vel.duration > 0 && isFinite(vel.duration)) { vel.currentTime = vel.duration * $('vseek').value / 1000; paint(); } });
+  vid.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') showBar(); });
+
   Board21.ready().then(ctx => {
     kiosk = !!ctx.kiosk;
     config = readConfig(ctx.config);
     video = readVideo(ctx.data);
-    picture = video ? null : readPicture(ctx.data && ctx.data.picture);
+    vfile = video ? null : readFile(ctx.data && ctx.data.file);
+    picture = video || vfile ? null : readPicture(ctx.data && ctx.data.picture);
     history = readHistory(ctx.data, video);
     started = true;
     keepMinimum(ctx.window);
     keepClear(ctx.window);
     show();
+    if (vfile) loadFile();
     askMissing();
   });
 </script>

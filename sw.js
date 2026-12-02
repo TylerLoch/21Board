@@ -14,11 +14,11 @@
 const VERSION = '2026.12.01-20';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'd86355e7';
+const BUILD = 'b1b05976';
 const FILES = {
-  './': '89a6a7a6a2084886',
-  'index.html': '89a6a7a6a2084886',
-  'board.js': 'af074e457f98f923',
+  './': '31f17d1d9bb18937',
+  'index.html': '31f17d1d9bb18937',
+  'board.js': '8cfa6f435eaf7c1c',
   'sdk/board21.js': 'aaae7d09cbba76a6',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
@@ -33,7 +33,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'dcad103fed784483',
+  'sdk/app.js': 'e45a44a85a53c133',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': '11edca7e390ac931',
   'widgets/timer/words.js': 'b29418ecee5d4da8',
@@ -83,9 +83,9 @@ const FILES = {
   'widgets/dice/words.js': '6943019d7028e8fa',
   'widgets/traffic-light/index.html': 'edd2db5d97e99a16',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
-  'widgets/youtube-player/index.html': '0e16bd46d135a4d3',
+  'widgets/youtube-player/index.html': '2e1058b04cd25ece',
   'widgets/youtube-player/video-links.js': '393d75a845b6649d',
-  'widgets/youtube-player/words.js': '79967a0deeb1f5bb',
+  'widgets/youtube-player/words.js': 'ec6fcd7929a33fd2',
   'widgets/image/index.html': '68cb3be3189cde86',
   'widgets/image/words.js': 'a1ec67b2f97a73f9',
   'widgets/calculator/index.html': 'd8b44c0061c17f57',

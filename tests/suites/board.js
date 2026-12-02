@@ -1692,11 +1692,11 @@ module.exports = T => {
     ok(vpHelp === 'From YouTube, Google Drive, Vimeo, or Google Slides.', `the Player’s help: “${vpHelp}”`);
     await ytShow(page, 'hello there', vp);
     const vpErr = (await ytLook(page, vp)).err;
-    ok(vpErr === 'Paste a YouTube, Drive, Vimeo, or Slides link.' && vpErr === VMSG.none, `the Player’s error: “${vpErr}”`);
+    ok(vpErr === 'That’s not a video link. Copy a YouTube, Drive, Vimeo, or Slides link.' && vpErr === VMSG.none, `the Player’s error: “${vpErr}”`);
     const pic = await B(() => window.__board21.openWidget('youtube-player', { fresh: true })); await connected(pic);
     await picOpen(page, picFile('notes.txt', Buffer.from('hello'), 'text/plain'), pic, PMSG.type);
     const picErr = (await picLook(page, pic)).err;
-    ok(picErr === 'Can’t show that file. Choose a PNG, JPEG, GIF, WebP, AVIF, or SVG.' && picErr === PMSG.type, `the Player’s error for a file that isn’t a picture: “${picErr}”`);
+    ok(picErr === 'Can’t show that file. Choose a picture or a video.' && picErr === PMSG.type, `the Player’s error for a file that isn’t a picture or a video: “${picErr}”`);
     await page.setInputFiles('#photo-input', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await page.waitForSelector('#modal.open');
     const photoErr = (await page.locator('#modal.open p').innerText()).replace(/\s+/g, ' ');
     await page.locator('#modal.open .btn', { hasText: 'OK' }).click(); await page.waitForTimeout(200);
