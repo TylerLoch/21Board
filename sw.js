@@ -14,11 +14,11 @@
 const VERSION = '2026.12.01-24';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '78b96791';
+const BUILD = '08052881';
 const FILES = {
-  './': '07c10c1820076f0b',
-  'index.html': '07c10c1820076f0b',
-  'board.js': 'e31bccc213da4ad2',
+  './': 'e5bacb7d0bc93b02',
+  'index.html': 'e5bacb7d0bc93b02',
+  'board.js': '6dbe2419697a76d8',
   'sdk/board21.js': 'd59d08a41f451793',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
@@ -33,7 +33,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'd42f777c30543d61',
+  'sdk/app.js': '4660fc8c2bec76c3',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': 'df75c83a85fb0d79',
   'widgets/timer/words.js': '4fc40d05013376ee',
@@ -96,7 +96,7 @@ const FILES = {
   'widgets/weather/index.html': '85d35170a92d3780',
   'widgets/weather/calendar.js': '6b801ee9abb6d70d',
   'widgets/weather/words.js': '6442ee3b1c8c4cde',
-  'widgets/sdk-playground/index.html': 'b31c6ee1e3889855',
+  'widgets/sdk-playground/index.html': '0b3079afeddc859f',
   'widgets/timer/app/': 'e1874cd3098aa1bf',
   'widgets/timer/app/index.html': 'e1874cd3098aa1bf',
   'widgets/timer/app/manifest.webmanifest': '59762237de8e023b',
