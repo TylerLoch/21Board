@@ -1624,12 +1624,12 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     ok(await menuAt(page, '.lock-pad.left') === 'prevented', 'a padlock');
     await unlockBoard(page);
 
-    // ---- 1 (in widgets). Off inside every widget that uses the SDK: a Timer's digits, a Picture's picture, and the
+    // ---- 1 (in widgets). Off inside every widget that uses the SDK: a Timer's digits, a Player's picture, and the
     // Name Picker's wheel.
     ok(await menuAt(frameOf(page, 'timer:1'), '#display') === 'prevented', 'inside a Timer: its digits');
-    const pic = await B(() => window.__board21.openWidget('image')); await connected(page, pic);
+    const pic = await B(() => window.__board21.openWidget('youtube-player', { fresh: true })); await connected(page, pic);
     await picOpen(page, picFile('pic.png', await drawPic(page, 320, 200)), pic);
-    ok(await menuAt(frameOf(page, pic), '#img') === 'prevented', 'inside a Picture: the picture');
+    ok(await menuAt(frameOf(page, pic), '#img') === 'prevented', 'inside a Player: its picture');
     const np = await B(() => window.__board21.openWidget('name-picker')); await connected(page, np);
     const npf = frameOf(page, np);
     // ---- 3 (in widgets). The Name Picker's list keeps its menu, then its wheel doesn't.
@@ -1643,7 +1643,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     ok(await menuAt(ntf, '#t') === 'menu', 'Notes’ text keeps its menu');
     const vp = await B(() => window.__board21.openWidget('youtube-player')); await connected(page, vp);
     ok(await menuAt(frameOf(page, vp), '#link') === 'menu', 'the Video Player’s link box keeps its menu');
-    ok(await menuAt(frameOf(page, vp), '#ask h1') === 'prevented', 'and the Video Player’s title doesn’t');
+    ok(await menuAt(frameOf(page, vp), '#paste') === 'prevented', 'and its Paste link button doesn’t');
 
     // ---- 2 (in widgets). A real right-click inside a widget, and in a text box there.
     await B(() => window.__board21.focusWin('timer:1')); await page.waitForTimeout(300);

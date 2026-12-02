@@ -496,7 +496,7 @@ add(C, 'stop / slow / go', 'Alto / Despacio / Siga', 'Стоп / Медленн�
 
 C = 'Pictures and files'
 add(C, 'show (button or heading)', 'Mostrar', 'Показать', 'Показати', [],
-    'The heading of an empty Picture window names what to do, like a button: "Mostrar una imagen", "Показать картинку", "Показати картинку". The Player\'s empty window is "Paste a link" now, and its button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock Quiz: "Mostrar la hora", "Показать время", "Показати час".')
+    'The heading of an empty Picture window names what to do, like a button: "Mostrar una imagen", "Показать картинку", "Показати картинку". The Player\'s link box has the button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock Quiz: "Mostrar la hora", "Показать время", "Показати час".')
 add(C, 'picture', 'imagen', 'картинка', 'картинка', [],
     'The everyday word a child reads aloud, as in picture-in-picture: "Imagen dentro de imagen", "Картинка в картинке", "Картинка в картинці". ru "изображение" and uk "зображення" are correct but formal. A pasted picture\'s screen reader name: "Imagen", "Картинка", "Картинка". "That picture is too large": "Esa imagen es demasiado grande", "Эта картинка слишком большая", "Ця картинка завелика".')
 add(C, 'photo', 'foto', 'фото', 'фото', [],
@@ -520,15 +520,15 @@ add(C, 'can’t; couldn’t (a message)', 'No se puede; No se pudo', 'Не уд�
 add(C, 'video', 'video', 'видео', 'відео', ['NL-2023-10-ES p4', 'NL-2023-10-RU p4', 'NL-2023-10-UK p4'],
     'Mexico and the US write "video" with no accent. Spain writes "vídeo". The district writes "video" far more often. ru and uk never decline it: "это видео", "одне відео". "The video comes back when you’re online": "El video regresa cuando haya internet", "Видео вернётся, когда появится интернет", "Відео повернеться, коли з’явиться інтернет".')
 add(C, 'link', 'enlace', 'ссылка', 'посилання', ['NL-2023-10-ES p6', 'NL-2023-10-RU p6', 'NL-2023-10-UK p6'],
-    'District: "haga clic en los enlaces", "нажмите на ссылку", "натисніть на посилання". Write "enlace", not "liga", which Mexicans say aloud, or Google\'s "vínculo". To the teacher: "Pega un enlace de video", "Вставьте ссылку", "Вставте посилання". The Player\'s heading, "Paste a link": "Pegar un enlace", "Вставить ссылку", "Вставити посилання". A link from a site: "ссылка с YouTube", "посилання з YouTube". uk "посилання" is neuter and never declines: "Потрібне посилання". Brands never decline.')
+    'District: "haga clic en los enlaces", "нажмите на ссылку", "натисніть на посилання". Write "enlace", not "liga", which Mexicans say aloud, or Google\'s "vínculo". To the teacher: "Copia un enlace de video", "Скопируйте ссылку на видео", "Скопіюйте посилання на відео". The Player\'s button "Paste link": "Pegar enlace", "Вставить ссылку", "Вставити посилання". A link from a site: "ссылка с YouTube", "посилання з YouTube". uk "посилання" is neuter: "Це не посилання на відео", "одне посилання". Brands never decline.')
 add(C, 'offline; no Internet', 'No hay internet', 'Нет интернета', 'Немає інтернету', ['HB-ES p7', 'HB-RU p4'],
     'Said with no "you", so it fits one student, the class, or the teacher. "…when you’re online": "cuando haya internet", "когда появится интернет", "коли з’явиться інтернет". Lowercase "internet" in all three, as HB-ES p7 "del internet" and HB-RU p4. Weather uses it too.')
 add(C, 'folder', 'carpeta', 'папка', 'папка', ['HB-RU p34'],
-    'A Google Drive folder. "That’s a folder. Paste a link to one video.": "Es una carpeta. Pega el enlace de un solo video.", "Это папка. Вставьте ссылку на одно видео.", "Це папка. Вставте посилання на одне відео."')
+    'A Google Drive folder. "That’s a folder. Copy a link to one video.": "Es una carpeta. Copia el enlace de un solo video.", "Это папка. Скопируйте ссылку на одно видео.", "Це папка. Скопіюйте посилання на одне відео."')
 add(C, 'document; spreadsheet; presentation', 'documento; hoja de cálculo; presentación', 'документ; таблица; презентация', 'документ; таблиця; презентація', ['HB-ES p10', 'NL-2023-10-RU p7', 'NL-2023-10-UK p7'],
     'Google\'s own names for Docs, Sheets, and Slides in each language: Documentos, Hojas de cálculo, Presentaciones; Документы, Таблицы, Презентации; Документи, Таблиці, Презентації.')
 add(C, 'slides', 'diapositivas', 'слайды', 'слайди', [],
-    'A Google Slides presentation in a short label, such as "The slides come back…" and "Change slides". The Player keeps Google\'s English names, Google Slides and Google Drive, in every language. The presentation row has the names in Google\'s own menus.')
+    'A Google Slides presentation in a short label, such as "The slides come back…" and "Remove slides". The Player keeps Google\'s English names, Google Slides and Google Drive, in every language. The presentation row has the names in Google\'s own menus.')
 add(C, 'list of videos; playlist', 'lista de videos', 'список видео', 'список відео', [],
     'A YouTube playlist or channel, a Vimeo showcase. Plain words, not "lista de reproducción" or "плейлист".')
 add(C, 'video player', 'reproductor de video', 'видеоплеер', 'відеоплеєр', [],
