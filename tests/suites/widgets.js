@@ -3,10 +3,114 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, driveDevice, linkFolder, addWin, heard, eventually,
-    release, stamped, STAMPED, boardUp, endWelcome, contrast, wordsOf, setLanguage, fillNote, leftovers, BASE, setCornerClock
+    release, stamped, STAMPED, boardUp, endWelcome, contrast, wordsOf, setLanguage, fillNote, leftovers, BASE, setCornerClock, lockBoard, unlockBoard
   } = T;
-  // A window's menu as one line: a line as —, a heading in [ ], ✓ where ticked, (off) where greyed.
-  const ftMenuOf = (p, k) => p.evaluate(k => window.__board21.state.wins.get(k).menuItems.map(i => i.separator ? '—' : i.heading ? `[${i.label}]` : (i.checked ? '✓ ' : '') + i.label + (i.disabled ? ' (off)' : '')).join(' | '), k);
+  // A window's menu as one line: a line as —, a heading in [ ], a row of swatches in { }, ✓ where ticked, (off) where greyed.
+  const ftMenuOf = (p, k) => p.evaluate(k => window.__board21.state.wins.get(k).menuItems.map(i => i.separator ? '—' : i.heading ? `[${i.label}]`
+    : i.swatches ? `{${i.swatches.map(s => (s.checked ? '✓ ' : '') + s.label).join(', ')}}` : (i.checked ? '✓ ' : '') + i.label + (i.disabled ? ' (off)' : '')).join(' | '), k);
+  // First/Then content, as another tab saves it: the board keeps it, and the window shows it.
+  const ftPut = (p, k, data) => p.evaluate(([k, d]) => { const B = window.__board21; B.state.data.set(k, d); B.writer.put(`data:${B.state.boardId}:${k}`, 'data', d); B.state.wins.get(k).post('data', { data: d, reason: 'remote' }); }, [k, data]);
+  // Counts the chimes a copy plays (each chime makes one AudioContext): window.__chimes in its frame.
+  const FT_CHIMES = () => { const A = window.AudioContext; if (A) window.AudioContext = class extends A { constructor(...a) { super(...a); window.__chimes = (window.__chimes || 0) + 1; } }; };
+  // What a First/Then window shows, measured in it, in CSS px of the window (zoom turns them into screen px): the layout,
+  // each card (its name and lines, the picture's em and ink, the check, FIRST or THEN, the pencil, and what a screen reader
+  // hears), All done, and the question at All done. Colors as rgb(), over white where they're see-through.
+  const ftFace = async (p, k) => Object.assign(await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => {
+    const $ = id => document.getElementById(id), body = document.body;
+    const R = e => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, w: q.width, h: q.height }; };
+    const css = (e, prop) => getComputedStyle(e)[prop], px = (e, prop = 'fontSize') => parseFloat(css(e, prop)) || 0;
+    const shown = e => !!e && e.getClientRects().length > 0 && css(e, 'visibility') !== 'hidden';
+    const boxes = e => { const g = document.createRange(); g.selectNodeContents(e); return [...g.getClientRects()].filter(q => q.width > 0.5); };
+    const lines = e => new Set(boxes(e).map(q => Math.round(q.top))).size;
+    const spreads = e => (css(e, 'boxShadow').match(/(?:-?[\d.]+px\s+){3}-?[\d.]+px/g) || []).map(s => parseFloat(s.trim().split(/\s+/)[3]));
+    const g2 = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    const rgb = c => { g2.fillStyle = '#fff'; g2.fillRect(0, 0, 1, 1); g2.fillStyle = c; g2.fillRect(0, 0, 1, 1); const d = g2.getImageData(0, 0, 1, 1).data; return `rgb(${d[0]}, ${d[1]}, ${d[2]})`; };
+    const probe = v => { const i = document.createElement('i'); i.style.color = `var(${v})`; body.appendChild(i); const c = rgb(css(i, 'color')); i.remove(); return c; };
+    // (a word broken across lines: a letter on another line than the one before it, unless right after a hyphen or a soft hyphen)
+    const broken = e => {
+      const t = e.firstChild, out = []; let at = 0;
+      if (!t || t.nodeType !== 3) return out;
+      for (const w of t.data.split(' ')) {
+        let top = null;
+        for (let i = 0; i < w.length; i++) {
+          if (w[i] === '\u00AD') continue;
+          const g = document.createRange(); g.setStart(t, at + i); g.setEnd(t, at + i + 1);
+          const q = [...g.getClientRects()].filter(x => x.width > 0.5).pop();
+          if (!q) continue;
+          if (top !== null && Math.abs(q.top - top) > 2 && !/[-\u00AD]$/.test(w.slice(0, i))) { out.push(w.replace(/\u00AD/g, '')); break; }
+          top = q.top;
+        }
+        at += w.length + 1;
+      }
+      return out;
+    };
+    // (whole: nothing cut sideways, and every letter inside its box, but for the font's own room above and below its line)
+    const text = e => ({ text: e.textContent.replace(/\u00AD/g, '').trim(), fs: px(e), weight: css(e, 'fontWeight'), lines: lines(e), rect: R(e), color: rgb(css(e, 'color')),
+      whole: e.scrollWidth <= e.clientWidth + 1 && boxes(e).every(q => q.left >= R(e).l - 0.5 && q.right <= R(e).r + 0.5 && q.top >= R(e).t - 0.1 * px(e) && q.bottom <= R(e).b + 0.1 * px(e)) });
+    const cardOf = id => {
+      const c = $(id), slot = $('slot-' + id);
+      if (!c || !slot) return null;
+      const word = c.querySelector('.band .word'), band = c.querySelector('.band'), name = c.querySelector('.name'), e = c.querySelector('.pic .glyph .e'), ck = c.querySelector('.check'), pen = slot.querySelector(`.pen[data-pen="${id}"]`);
+      const box = R(c), bw = px(c, 'borderTopWidth'), eb = R(e), em = px(e), mid = (eb.t + eb.b) / 2, ends = boxes(word).map(q => q.right);
+      return { id, rect: box, inner: { l: box.l + bw, t: box.t + bw, r: box.r - bw, b: box.b - bw }, edge: rgb(css(c, 'borderTopColor')), shadow: css(c, 'boxShadow'), surface: rgb(css(c, 'backgroundColor')),
+        band: Object.assign(R(band), { bg: rgb(css(band, 'backgroundColor')) }),
+        word: { text: word.innerText, fs: px(word), lines: lines(word), cut: word.scrollWidth > word.clientWidth + 1, end: ends.length ? Math.max(...ends) : 0, color: rgb(css(word, 'color')) },
+        name: Object.assign(text(name), { cut: name.scrollWidth > name.clientWidth + 1 || R(name).b > box.b - bw + 0.5 || boxes(name).some(q => q.left < R(name).l + px(name, 'paddingLeft') - 0.5 || q.right > R(name).r - px(name, 'paddingRight') + 1), broken: broken(name) }),   // (a word that runs into the name's side room is cut too: scrollWidth can't see it)
+        em, ink: { l: eb.l, r: eb.r, t: mid - 0.6 * em, b: mid + 0.6 * em }, fade: { opacity: css(e, 'opacity'), filter: css(e, 'filter') },
+        check: shown(ck) ? Object.assign(R(ck), { ring: spreads(ck).pop() || 0, bg: rgb(css(ck, 'backgroundColor')), tick: rgb(css(ck.querySelector('svg'), 'stroke')), path: ck.querySelector('path').getAttribute('d') }) : null,
+        pen: shown(pen) ? { rect: R(pen), chip: R(pen.querySelector('.chip')), label: pen.getAttribute('aria-label') } : null,
+        now: c.classList.contains('now'), done: c.classList.contains('done'), role: c.getAttribute('role'), pressed: c.getAttribute('aria-pressed'), disabled: c.getAttribute('aria-disabled'), label: c.getAttribute('aria-label') };
+    };
+    const ad = document.querySelector('.alldone'), ask = $('ask'), face = $('face');
+    const button = id => { const b = $(id); return b && shown(b) ? Object.assign(text(b), { bg: rgb(css(b, 'backgroundColor')) }) : null; };
+    // The words the face shows outside the pictures, and its controls in order.
+    const words = [];
+    if (face) for (const w = document.createTreeWalker(face, NodeFilter.SHOW_TEXT); w.nextNode();) { const n = w.currentNode; if (n.data.trim() && shown(n.parentElement) && !n.parentElement.closest('.pic')) words.push(n.parentElement.innerText.trim()); }
+    return { W: innerWidth, H: innerHeight, scroll: document.scrollingElement.scrollWidth, layout: body.classList.contains('stack') ? 'stack' : body.classList.contains('side') ? 'side' : '',
+      nopens: body.classList.contains('nopens'), theme: body.dataset.theme, bg: rgb(css(body, 'backgroundColor')), anims: document.getAnimations().length,
+      vars: { accent: probe('--b21-accent'), onAccent: probe('--b21-on-accent'), surface2: probe('--b21-surface-2'), bg: probe('--b21-bg') },
+      cards: ['first', 'then'].map(cardOf), words, arrow: shown(document.querySelector('.arrow')),
+      controls: face ? [...face.querySelectorAll('button, [role="button"]')].filter(shown).map(b => b.id ? '#' + b.id : '.pen ' + (b.dataset.pen || b.textContent)) : [],
+      allDone: shown(ad) ? (() => { const q = R(ad), g = spreads(ad)[0] || 0; return Object.assign(text(ad), { rect: { l: q.l - g, t: q.t - g, r: q.r + g, b: q.b + g }, hidden: [...ad.querySelectorAll('[aria-hidden="true"]')].map(x => x.textContent).join(''), bg: rgb(css(ad, 'backgroundColor')) }); })() : null,
+      ask: ask && shown(ask) ? { role: ask.getAttribute('role'), modal: ask.getAttribute('aria-modal'), name: (ask.getAttribute('aria-labelledby') || '').split(' ').map(i => ($(i) || {}).textContent || '').join(' ').trim(),
+        box: Object.assign(R($('ask-box')), { bg: rgb(css($('ask-box'), 'backgroundColor')) }), line: text($('ask-line')), start: button('ask-start'), cancel: button('ask-cancel'), tab: [...ask.querySelectorAll('button')].map(b => b.id) } : null,
+      inert: !!(face && face.inert), focus: document.activeElement ? document.activeElement.id || document.activeElement.tagName : '', said: ($('said') || {}).textContent || '', chimes: window.__chimes || 0 };
+  }), { zoom: await p.evaluate(k => { const f = document.querySelector(`.win[data-ikey="${k}"] iframe`); return f.getBoundingClientRect().width / f.clientWidth; }, k) });
+  // A real tap in a First/Then window, at the middle of what sel finds, in the board's coordinates, so the board's drag from
+  // inside and its focus run. over: only where it lies under this other element (the middle of the two's overlap).
+  const ftTap = async (p, k, sel, over) => {
+    const at = await p.evaluate(([k, sel, over]) => {
+      const f = document.querySelector(`.win[data-ikey="${k}"] iframe`), r = f.getBoundingClientRect(), z = r.width / f.clientWidth, d = f.contentDocument;
+      let b = d.querySelector(sel).getBoundingClientRect();
+      if (over) { const o = d.querySelector(over).getBoundingClientRect(); b = { left: Math.max(b.left, o.left), top: Math.max(b.top, o.top), width: Math.min(b.right, o.right) - Math.max(b.left, o.left), height: Math.min(b.bottom, o.bottom) - Math.max(b.top, o.top) }; }
+      return b.width > 0 && b.height > 0 ? { x: r.left + (b.left + b.width / 2) * z, y: r.top + (b.top + b.height / 2) * z } : null;
+    }, [k, sel, over || null]);
+    if (!at) return false;
+    await p.mouse.click(at.x, at.y);
+    return true;
+  };
+  // Tyler's boards: a Chromebook, 1366 × 768 with the default 16:9 board at Size 80% (zoom about 0.57), or the panel, 1920 ×
+  // 1080 at Size 200% (zoom 2). A First/Then window opens on it, with its chimes counted.
+  const ftBoard = async (browser, errors, panel = false) => {
+    const ctx = await browser.newContext({ viewport: panel ? { width: 1920, height: 1080 } : { width: 1366, height: 768 } });
+    await ctx.addInitScript(FT_CHIMES);
+    const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
+    await p.goto(BASE); await boardUp(p);
+    if (panel) { await p.evaluate(() => window.__board21.setBoardScale(2)); await p.waitForTimeout(300); }
+    const k = await addWin(p, 'first-then-board');
+    await eventually(() => p.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected && w.menuItems.length); }, k));
+    return { ctx, p, k };
+  };
+  // A First/Then window's content size, w × h in CSS px, or 'fill' to fill the board. Waits until its frame has it (the
+  // panel's board holds 500 CSS px at most: a taller window stops there).
+  const ftSize = async (p, k, w, h) => {
+    await p.evaluate(([k, w, h]) => { const B = window.__board21; if (w === 'fill') { B.setMaximized(k, true); return; } B.setMaximized(k, false); B.setRect(k, { x: 40, y: 40, w, h: h + 40 }); B.focusWin(k); }, [k, w, h]);
+    let was = '';
+    await eventually(async () => { const s = await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => innerWidth + ' × ' + innerHeight); const same = s === was; was = s; return s === `${w} × ${h}` || (same && w === 'fill') || (same && s.startsWith(w + ' ')); }, 4000);
+    await p.mouse.move(1, 1); await p.waitForTimeout(200);
+  };
+  // Today on this computer, as '2026-12-01', and n days from it.
+  const ftDay = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   return [
   ['Dice roll and Reset icon', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
@@ -300,25 +404,29 @@ module.exports = T => {
     const connected = (p, k = KEY) => eventually(() => p.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected); }, k));
     const saved = p => p.evaluate(k => window.__board21.state.data.get(k) || null, KEY);
     const look = (p, k) => ft(p, k).locator('html').evaluate(() => {
-      const $ = id => document.getElementById(id);
-      return { first: $('first-label').textContent, then: $('then-label').textContent, badge: $('first-badge').textContent, firstDone: $('first-done-overlay').classList.contains('visible'),
-        thenDone: $('then-done-overlay').classList.contains('visible'), theme: document.body.className, chimes: window.__chimes || 0 };
+      const one = sel => document.querySelector(sel);
+      return { first: one('#first .name').textContent, then: one('#then .name').textContent, firstDone: one('#first').classList.contains('done'),
+        thenDone: one('#then').classList.contains('done'), theme: document.body.dataset.theme, chimes: window.__chimes || 0 };
     });
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
     await page.evaluate(() => window.__board21.openWidget('first-then-board'));
     ok(await connected(page), 'the First/Then Board opens and connects');
-    ok(await eventually(async () => { const x = await look(page); return x.first === 'Classwork' && x.then === 'Free choice' && x.theme === 'theme-classic' && !x.firstDone; }), 'it starts with Classwork, then Free choice');
-    // For children: the cards in sentence case (iPad keeps its capital), their category too, FIRST and THEN in
-    // capitals, the stamp “All done!”.
-    const caps = await ft(page).locator('html').evaluate(() => ({ title: document.querySelector('.board-title-pill').innerText, first: document.getElementById('first-heading').innerText,
-      then: document.getElementById('then-heading').innerText, stamps: [...document.querySelectorAll('.done-stamp-text')].map(s => s.textContent + '/' + getComputedStyle(s).textTransform),
-      badges: ['first-badge', 'then-badge'].map(id => document.getElementById(id).innerText) }));
-    ok(caps.title === '⭐ FIRST ➔ THEN' && caps.first === 'FIRST' && caps.then === 'THEN' && caps.stamps.join() === 'All done!/none,All done!/none' && caps.badges.join() === 'Academic,Reward',
-      `FIRST and THEN stay in capitals; the cards’ categories and the done stamp (“All done!”) don’t (${JSON.stringify(caps)})`);
+    ok(await eventually(async () => { const x = await look(page); return x.first === 'Classwork' && x.then === 'Free choice' && x.theme === 'classic' && !x.firstDone; }), 'it starts with Classwork, then Free choice');
+    // For children: the cards in sentence case (iPad keeps its capital), FIRST and THEN in capitals on the bands, and
+    // “All done!” as it is. No pill at the top, and no badge.
+    await ftPut(page, KEY, { first: { id: 'classwork' }, then: { id: 'free-play' }, firstDone: true, thenDone: true, undo: [] });
+    await eventually(async () => (await look(page)).thenDone);
+    const caps = await ft(page).locator('html').evaluate(() => ({ first: document.querySelector('#first .band .word').innerText, then: document.querySelector('#then .band .word').innerText,
+      stamp: (e => e.textContent + '/' + getComputedStyle(e).textTransform)(document.querySelector('.alldone [data-t="stamp"]')),
+      extra: document.querySelectorAll('.board-title-pill, [id$="-badge"], .badge').length }));
+    ok(caps.first === 'FIRST' && caps.then === 'THEN' && caps.stamp === 'All done!/none' && caps.extra === 0,
+      `FIRST and THEN in capitals on the bands, “All done!” as it is, and no pill or badge (${JSON.stringify(caps)})`);
+    await ftPut(page, KEY, { first: { id: 'classwork' }, then: { id: 'free-play' }, firstDone: false, thenDone: false, undo: [] });
+    await eventually(async () => !(await look(page)).firstDone);
     let a;
     // Pick a card, mark it done, change the theme.
     const f = ft(page);
-    await f.locator('#btn-first').click();
+    await f.locator('.pen[data-pen="first"]').click();
     // The card picker: in every row the pictures share one top, whether a label takes one line or two.
     await page.mouse.move(1, 1); await page.waitForTimeout(400);
     const cards = await f.locator('html').evaluate(() => {
@@ -339,28 +447,26 @@ module.exports = T => {
     ok(pickerSays === 'Choose a First card | 🔍 Search cards | Search cards | No cards match.', `the card picker’s words (${pickerSays})`);
     await f.locator('#search-input').fill('math');
     await f.locator('.aac-tile-btn', { hasText: 'Math' }).click();
-    await f.locator('#btn-done-icon').click(); await f.locator('#btn-toggle-first').click();
-    await f.locator('#btn-theme-icon').click(); await f.locator('.theme-pill[data-theme="winter"]').click();
+    await page.waitForTimeout(400);
+    await f.locator('#first').click();
+    await page.click(`.win[data-ikey="${KEY}"] .win-label`); await page.click('#menu [data-id="theme_winter"]');
     ok(await eventually(async () => { const s = await saved(page), c = await page.evaluate(k => window.__board21.state.conf.get(k) || null, KEY);
-      return s && s.first.id === 'math' && s.firstDone === true && s.thenDone === false && !['sound', 'theme', 'motion', 'themeTrayOpen', 'doneTrayOpen'].some(k => k in s) && !!c && c.theme === 'winter'; }),
-      'the chosen card and its done mark are saved, and the theme in the window’s settings, not with the cards');
+      return s && s.first.id === 'math' && s.firstDone === true && s.thenDone === false && !['sound', 'theme', 'motion', 'themeTrayOpen', 'doneTrayOpen'].some(k => k in s) && /^\d{4}-\d{2}-\d{2}$/.test(s.day) && !!c && c.theme === 'winter'; }),
+      'the chosen card and its done mark are saved with the day, and the theme in the window’s settings, not with the cards');
     a = await look(page);
-    ok(a.first === 'Math' && a.firstDone && a.theme === 'theme-winter' && a.chimes === 1, `and shown: Math, done, Winter, and a chime, as Sound starts on (${a.chimes})`);
-    // What a screen reader hears: each card by its place, its picture's name and whether it is done; the buttons by
-    // what they do. The done buttons in sentence case.
-    const words = await f.locator('html').evaluate(() => {
-      const $ = id => document.getElementById(id), al = id => $(id).getAttribute('aria-label');
-      return [al('btn-first'), al('btn-then'), al('btn-theme-icon'), al('btn-done-icon'), al('btn-swap'), $('first-done-text').textContent, $('then-done-text').textContent, $('both-done-text').textContent].join(' | ');
-    });
-    ok(words === 'First, Math, done | Then, Free choice | Theme | Mark done | Swap First and Then | First done | Then done | Both done', `each card is heard by its place, its picture and whether it’s done; the buttons say what they do (${words})`);
-    const pressed = () => f.locator('html').evaluate(() => ['btn-toggle-first', 'btn-toggle-then'].map(id => document.getElementById(id).getAttribute('aria-pressed')).join(' | '));
-    ok(await pressed() === 'true | false', `First done and Then done are heard as pressed or not (${await pressed()})`);
+    ok(a.first === 'Math' && a.firstDone && a.theme === 'winter' && a.chimes === 1, `and shown: Math, done, Winter, and a chime, as Sound starts on (${a.chimes})`);
+    // What a screen reader hears: each card by its place, its picture's name and whether it is done; each pencil by the
+    // picker it opens.
+    const words = await f.locator('html').evaluate(() => ['#first', '#then', '.pen[data-pen="first"]', '.pen[data-pen="then"]'].map(sel => document.querySelector(sel).getAttribute('aria-label')).join(' | '));
+    ok(words === 'First, Math, done | Then, Free choice | Choose a First card | Choose a Then card', `each card is heard by its place, its picture and whether it’s done, and each pencil by what it opens (${words})`);
+    const pressed = () => f.locator('html').evaluate(() => ['first', 'then'].map(id => document.getElementById(id).getAttribute('aria-pressed')).join(' | '));
+    ok(await pressed() === 'true | false', `each card is heard as pressed or not (${await pressed()})`);
     // A second tab shows the same board; a change there comes back here, and the chime plays only where it was tapped.
     const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push(e.message));
     await page2.goto(BASE); await boardUp(page2);
     ok(await connected(page2), 'the board opens in a second tab');
-    ok(await eventually(async () => { const b = await look(page2); return b.first === 'Math' && b.firstDone && b.theme === 'theme-winter'; }), 'the second tab shows the same cards, done mark and theme');
-    await ft(page2).locator('#btn-done-icon').click(); await ft(page2).locator('#btn-toggle-then').click();
+    ok(await eventually(async () => { const b = await look(page2); return b.first === 'Math' && b.firstDone && b.theme === 'winter'; }), 'the second tab shows the same cards, done mark and theme');
+    await ft(page2).locator('#then').click();
     ok(await eventually(async () => (await look(page)).thenDone), 'marking Then done in one tab shows it done in the other');
     ok(await eventually(async () => await pressed() === 'true | true'), `and Then done is heard as pressed there too (${await pressed()})`);
     const s1 = JSON.stringify(await saved(page)); await page.waitForTimeout(1200);
@@ -372,41 +478,36 @@ module.exports = T => {
     // Loaded again, and closed and opened again: still the same.
     await page.reload(); await boardUp(page);
     ok(await connected(page), 'after the page is loaded again the widget connects');
-    ok(await eventually(async () => { const x = await look(page); return x.first === 'Math' && x.firstDone && x.thenDone && x.theme === 'theme-winter'; }), 'and shows the saved board (Math, both done, Winter)');
+    ok(await eventually(async () => { const x = await look(page); return x.first === 'Math' && x.firstDone && x.thenDone && x.theme === 'winter'; }), 'and shows the saved board (Math, both done, Winter)');
     await page.evaluate(k => window.__board21.closeWin(k), KEY); await page.waitForTimeout(500);
     await page.evaluate(() => window.__board21.openWidget('first-then-board'));
-    ok(await connected(page) && await eventually(async () => { const x = await look(page); return x.first === 'Math' && x.thenDone && x.theme === 'theme-winter'; }), 'closing the window and opening it again keeps the board');
-    // The window menu: within the board's limit, and Swap works.
+    ok(await connected(page) && await eventually(async () => { const x = await look(page); return x.first === 'Math' && x.thenDone && x.theme === 'winter'; }), 'closing the window and opening it again keeps the board');
+    // The window menu: within the board's limit.
     await page.click(`.win[data-ikey="${KEY}"] .win-label`); await page.waitForTimeout(200);
     const items = await page.locator('#menu [data-id]').count();
     ok(items > 0 && items <= 24, `the window menu has ${items} of the widget's items (24 at most)`);
-    // The menu's words, with a tick where something is on: Undo, First done and Then done, Sound, and the theme.
-    // Themes and presets each under one heading, the themes in the pills' order.
+    // The menu's words, with a tick where something is on: Undo, Change cards…, and Start over first, the presets and
+    // the themes each under one heading, the themes as a row of swatches, then Clear each day, Show pencils, and Sound.
     const ftMenu = () => ftMenuOf(page, KEY);
-    ok(await ftMenu() === 'Undo | — | ✓ First done | ✓ Then done | Mark both done | Clear done marks | Swap First and Then | ✓ Sound | [Theme] | 🌈 Classic | 🍂 Autumn | ✓ ❄️ Winter | 🌸 Spring | ☀️ Summer | 💜 Calm | [Presets] | Classwork ➔ Free choice | Classwork ➔ iPad | Sit at table ➔ Quiet corner | Clean up ➔ Playground | Math ➔ Snack time',
+    ok(await ftMenu() === 'Undo | Change cards… | Start over | — | [Presets] | Classwork ➔ Free choice | Classwork ➔ iPad | Sit at table ➔ Quiet corner | Clean up ➔ Playground | Math ➔ Snack time | — | [Theme] | {Classic, Autumn, ✓ Winter, Spring, Summer, Calm} | — | ✓ Clear each day | ✓ Show pencils | ✓ Sound',
       `the window menu says each thing once, with ticks where something is on (${await ftMenu()})`);
-    await page.click('#menu [data-id="toggle_sound"]');
+    await page.click('#menu [data-id="sound"]');
     await page.click(`.win[data-ikey="${KEY}"] .win-label`); await page.waitForTimeout(200);
     await page.click('#menu [data-id="theme_calm"]');
-    ok(await eventually(async () => { const m = await ftMenu(); return /\| Sound \|/.test(m) && /✓ 💜 Calm/.test(m) && !/✓ ❄️ Winter/.test(m); }) && await eventually(async () => (await look(page)).theme === 'theme-calm'),
+    ok(await eventually(async () => { const m = await ftMenu(); return /\| Sound$/.test(m) && /✓ Calm\}/.test(m) && !/✓ Winter/.test(m); }) && await eventually(async () => (await look(page)).theme === 'calm'),
       `the ticks follow: Sound off, Calm on (${await ftMenu()})`);
-    await page.click(`.win[data-ikey="${KEY}"] .win-label`); await page.waitForTimeout(200);
-    await page.click('#menu [data-id="swap"]');
-    ok(await eventually(async () => { const x = await look(page); const s = await saved(page); return x.first === 'Free choice' && x.then === 'Math' && s.first.id === 'free-play'; }), 'Swap First and Then swaps the cards and saves');
-    ok(await eventually(() => ft(page).locator('html').evaluate(() => document.getElementById('btn-first').getAttribute('aria-label') === 'First, Free choice, done' && document.getElementById('btn-then').getAttribute('aria-label') === 'Then, Math, done')),
-      'and each card is heard by its new place');
-    // The smallest window: the buttons and both cards fit.
+    // The smallest window: both cards fit.
     await page.evaluate(k => window.__board21.setRect(k, { x: 40, y: 40, w: 100, h: 100 }), KEY);
-    ok(await eventually(() => ft(page).locator('html').evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return innerWidth <= 300 && innerHeight <= 220 && r('btn-swap').right <= innerWidth && r('btn-then').right <= innerWidth && r('btn-then').bottom <= innerHeight; })), 'in the smallest window the buttons and both cards fit');
+    ok(await eventually(() => ft(page).locator('html').evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return innerWidth <= 300 && innerHeight <= 220 && ['first', 'then'].every(id => r(id).left >= 0 && r(id).right <= innerWidth && r(id).bottom <= innerHeight); })), 'in the smallest window both cards fit');
 
     // A file made on purpose: markup and javascript: addresses in every saved field. Nothing runs, no element is
     // made, and damaged values fall back to the usual board.
     const evil = '"><img src=x onerror="top.document.title=\'PWNED\'"><svg onload="top.document.title=\'PWNED\'">';
     const js = 'javascript:top.document.title=\'PWNED\'';
-    const win = (instance, data, config = { theme: evil, sound: js }) => ({ widgetId: 'first-then-board', instance, open: true, z: instance, rect: { x: 20 + (instance - 1) * 300, y: 20, w: 290, h: 300 }, data, config });
+    const win = (instance, data, config = { theme: evil, sound: js, daily: evil, pencils: js }) => ({ widgetId: 'first-then-board', instance, open: true, z: instance, rect: { x: 20 + (instance - 1) * 300, y: 20, w: 290, h: 300 }, data, config });
     const crafted = { format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Schedules' }, instances: [
       win(1, { first: { id: evil, label: evil, icon: evil, category: evil }, then: { id: js, label: js, icon: js, category: '__proto__' }, firstDone: evil, thenDone: js, isDone: true,
-        sound: evil, theme: evil, motion: evil, themeTrayOpen: evil, doneTrayOpen: js }),
+        sound: evil, theme: evil, motion: evil, themeTrayOpen: evil, doneTrayOpen: js, day: evil }),
       win(2, { first: evil, then: [evil], firstDone: 1, theme: 'constructor', sound: js,
         undo: [evil, { first: 'math' }, ['math', js, true, false], ['math', 'snack', 'yes', false], ['__proto__', 'constructor', true, true], ['desk', 'snack', true, false], 7] }, [evil]),
       win(3, { first: { id: 'math', label: evil, icon: evil, category: 'toString' }, then: { id: 'snack', label: js, icon: js, category: js }, theme: 'calm', firstDone: true })
@@ -417,13 +518,18 @@ module.exports = T => {
     const keys = [1, 2, 3].map(i => 'first-then-board:' + i);
     ok(await eventually(async () => (await Promise.all(keys.map(k => connected(page, k)))).every(Boolean)), 'a crafted file opens: all its windows start');
     await page.waitForTimeout(500);
-    const made = () => Promise.all(keys.map(k => ft(page, k).locator('html').evaluate(() => document.querySelectorAll('img, svg, iframe, object, embed, a, [onerror], [onload]').length)));
+    const made = () => Promise.all(keys.map(k => ft(page, k).locator('html').evaluate(() => [...document.querySelectorAll('img, svg, iframe, object, embed, a, [onerror], [onload]')].filter(e => !e.closest('.arrow, .check, .chip')).length)));   // (the face's own arrow, checks, and pencils aside)
     let marks = await made();
     ok(await page.title() !== 'PWNED' && marks.every(n => n === 0), `nothing in the file runs as script or becomes markup (page title: ${await page.title()}; elements made: ${marks.join(',')})`);
     const shown = await Promise.all(keys.map(k => look(page, k)));
-    ok(shown.slice(0, 2).every(x => x.first === 'Classwork' && x.then === 'Free choice' && x.badge === 'Academic' && x.theme === 'theme-classic' && !x.firstDone && !x.thenDone),
+    ok(shown.slice(0, 2).every(x => x.first === 'Classwork' && x.then === 'Free choice' && x.theme === 'classic' && !x.firstDone && !x.thenDone),
       `damaged cards, done marks and themes fall back to the usual board (${shown.slice(0, 2).map(x => [x.first, x.then, x.theme, x.firstDone].join('/')).join('; ')})`);
-    ok(shown[2].first === 'Math' && shown[2].then === 'Snack time' && shown[2].theme === 'theme-calm' && shown[2].firstDone, `a card is drawn from the card library, not from the file's text (${shown[2].first}, ${shown[2].then})`);
+    ok(shown[2].first === 'Math' && shown[2].then === 'Snack time' && shown[2].theme === 'calm' && shown[2].firstDone, `a card is drawn from the card library, not from the file's text (${shown[2].first}, ${shown[2].then})`);
+    // A damaged Clear each day and Show pencils read as on, and a damaged day as none: checks with it still show.
+    const m1 = await ftMenuOf(page, keys[0]), pens1 = await ft(page, keys[0]).locator('html').evaluate(() => [...document.querySelectorAll('.pen')].filter(e => e.getClientRects().length).length);
+    await ftPut(page, keys[0], { first: { id: 'math' }, then: { id: 'snack' }, firstDone: true, thenDone: true, undo: [], day: evil });
+    ok(/✓ Clear each day \| ✓ Show pencils/.test(m1) && pens1 === 2 && await eventually(async () => (await look(page, keys[0])).thenDone),
+      `a damaged Clear each day and Show pencils read as on, and a damaged day as none (${m1.split(' | ').slice(-3).join(' | ')}; ${pens1} pencils)`);
     // Undo keeps only the good change in the file: Sit at table, done, then Snack time.
     await page.click(`.win[data-ikey="${keys[1]}"] .win-label`); await page.click('#menu [data-id="undo"]');
     ok(await eventually(async () => { const x = await look(page, keys[1]); return x.first === 'Sit at table' && x.firstDone && x.then === 'Snack time' && !x.thenDone; }),
@@ -432,52 +538,36 @@ module.exports = T => {
     await page.evaluate(k => window.__board21.state.wins.get(k).post('data', { data: { first: { id: 'desk', label: 'Sit at Table', icon: '🪑', category: 'Academic' },
       then: { id: 'free-play', label: 'Free Choice', icon: '🧩', category: 'Reward' }, firstDone: true }, reason: 'remote' }), keys[2]);
     ok(await eventually(async () => { const x = await look(page, keys[2]); return x.first === 'Sit at table' && x.then === 'Free choice'; }) &&
-      await ft(page, keys[2]).locator('html').evaluate(() => document.getElementById('btn-first').getAttribute('aria-label')) === 'First, Sit at table, done',
+      await ft(page, keys[2]).locator('html').evaluate(() => document.getElementById('first').getAttribute('aria-label')) === 'First, Sit at table, done',
       'a window saved with the old labels shows the new ones, and is heard by them');
     // The same through a change from another tab (the 'data' event).
     await page.evaluate(([k, d]) => window.__board21.state.wins.get(k).post('data', { data: d, reason: 'remote' }), [keys[2], crafted.instances[0].data]);
-    ok(await eventually(async () => { const x = await look(page, keys[2]); return x.first === 'Classwork' && x.then === 'Free choice' && x.theme === 'theme-calm'; }), 'a damaged change from another tab falls back to the usual cards too, and the window keeps its own theme');
+    ok(await eventually(async () => { const x = await look(page, keys[2]); return x.first === 'Classwork' && x.then === 'Free choice' && x.theme === 'calm'; }), 'a damaged change from another tab falls back to the usual cards too, and the window keeps its own theme');
     // The card picker draws its cards as text.
-    await ft(page, keys[0]).locator('#btn-first').click({ force: true });
+    await ft(page, keys[0]).locator('.pen[data-pen="first"]').click({ force: true });
     ok(await ft(page, keys[0]).locator('html').evaluate(() => { const t = [...document.querySelectorAll('.aac-tile-btn')]; return t.length > 50 && t.every(b => b.children.length === 2 && [...b.children].every(c => c.tagName === 'SPAN')); }), 'the card picker shows its cards (icon and label as text)');
     marks = await made();
     ok(await page.title() !== 'PWNED' && marks.every(n => n === 0), 'still nothing made after the change and with the picker open');
 
-    // ---- In Українська, a new window: Classwork, then Free choice. In the smallest window the pill steps aside and the
-    // pictures never cover the badge. Every word from the table; what it saves stays English.
+    // ---- In Українська, a new window: Classwork, then Free choice. In the smallest window both cards are whole and
+    // inside. Every word from the table; what it saves stays English.
     const UK = wordsOf('first-then-board', 'uk'), cap = k => UK.t(k).toLocaleUpperCase('uk');
     const K4 = await page.evaluate(() => window.__board21.openWidget('first-then-board'));
     ok(await connected(page, K4), `a new First/Then Board opens (${K4})`);
     const f4 = ft(page, K4), savedOf = () => page.evaluate(k => window.__board21.state.data.get(k) || null, K4);
     const sizeTo = async (w, h) => { await page.evaluate(([k, w, h]) => { window.__board21.setRect(k, { x: 40, y: 40, w, h: h + 40 }); window.__board21.focusWin(k); }, [K4, w, h]); await page.waitForTimeout(600); };   // (in front: a tap goes to the window on top)
-    const inside = r => r.left >= -0.5 && r.top >= -0.5 && r.right <= r.iw + 0.5 && r.bottom <= r.ih + 0.5;
-    const boxOf = sel => f4.locator(sel).evaluate(e => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, iw: innerWidth, ih: innerHeight }; });
-    // Each card: its name, and how far its picture reaches into its badge.
-    const cardsNow = () => f4.locator('html').evaluate(() => ['first', 'then'].map(t => {
-      const $ = id => document.getElementById(id), icon = $(t + '-icon'), badge = $(t + '-badge'), label = $(t + '-label');
-      const a = icon.getBoundingClientRect(), b = badge.getBoundingClientRect(), l = label.getBoundingClientRect(), c = $('btn-' + t).getBoundingClientRect();
-      return { t, label: label.textContent, whole: label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1,
-        above: +(c.bottom - l.bottom).toFixed(1), overBadge: getComputedStyle(badge).display === 'none' ? 0 : +(b.bottom - a.top).toFixed(1) };
-    }));
-    await sizeTo(280, 200);
-    await f4.locator('#btn-theme-icon').click(); await page.waitForTimeout(400);
-    const pop = await boxOf('#theme-popover'), en4 = await cardsNow();
-    ok(inside(pop), `English at ${pop.iw} × ${pop.ih}: the theme popover lies inside the window (${JSON.stringify({ pop, cards: en4 })})`);
-    await f4.locator('#btn-theme-icon').click(); await page.waitForTimeout(300);
     ok(await setLanguage(page, K4, 'uk'), 'it switches to Українська from its menu');
     await sizeTo(280, 200);
-    const small = await f4.locator('html').evaluate(() => ({ pill: getComputedStyle(document.querySelector('.board-title-pill')).display, heading: document.getElementById('first-heading').innerText }));
-    const swap = await boxOf('#btn-swap'), uk4 = await cardsNow();
-    ok(small.pill === 'none' && inside(swap), `Українська at ${swap.iw} × ${swap.ih}: the pill steps aside, and ⇄ is inside the window (${JSON.stringify({ pill: small.pill, swap })})`);
-    ok(small.heading.includes(cap('first')) && uk4[0].label === UK.t('card.classwork') && uk4[0].whole && uk4[0].above >= 6 - 0.5 && uk4.every(c => c.overBadge <= 2.5),
-      `“${small.heading}” over “${uk4[0].label}”, whole and at least 6 px above its card's bottom, and no picture over its badge (${JSON.stringify(uk4)})`);
+    const small = await f4.locator('html').evaluate(() => ({ word: document.querySelector('#first .band .word').innerText, cards: ['first', 'then'].map(id => {
+      const c = document.getElementById(id), n = c.querySelector('.name'), r = c.getBoundingClientRect();
+      return { name: n.textContent, whole: n.scrollWidth <= n.clientWidth + 1 && n.getBoundingClientRect().bottom <= r.bottom + 0.5, inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 };
+    }) }));
+    ok(small.word === cap('first') && small.cards[0].name === UK.t('card.classwork') && small.cards.every(c => c.whole && c.inside), `Українська at 280 × 200: “${small.word}” on First’s band, and both cards whole and inside the window (${JSON.stringify(small)})`);
     await sizeTo(540, 360);
-    const pill = await f4.locator('.board-title-pill').evaluate(e => ({ display: getComputedStyle(e).display, text: e.innerText }));
-    ok(pill.display !== 'none' && pill.text === `⭐ ${cap('first')} ➔ ${cap('then')}`, `at 540 × 360 the pill shows “${pill.text}”`);
     const sub4 = await page.locator(`.win[data-ikey="${K4}"] .win-label .sub`).textContent();
     ok(sub4 === 'First: Classwork', `and its title bar says “${sub4}”, in English as title bars are`);
     // The picker: its title, a long name inside its tile, and a search in English or Ukrainian.
-    await f4.locator('#btn-first').click({ force: true }); await page.waitForTimeout(400);
+    await f4.locator('.pen[data-pen="first"]').click({ force: true }); await page.waitForTimeout(400);
     const pick4 = await f4.locator('html').evaluate((h, want) => {
       const tile = [...document.querySelectorAll('.aac-tile-btn')].find(b => b.querySelector('.aac-tile-label').textContent === want), cs = tile && getComputedStyle(tile);
       return { title: document.getElementById('picker-title').textContent, label: tile ? tile.querySelector('.aac-tile-label').offsetWidth : null, room: tile ? tile.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) : null };
@@ -488,21 +578,19 @@ module.exports = T => {
     ok(byUk.includes(UK.t('card.ball')) && byEn.includes(UK.t('card.math')), `“${q2}” finds ${UK.t('card.ball')}, and “math” finds ${UK.t('card.math')} (${byUk.join(', ')}; ${byEn.join(', ')})`);
     await f4.locator('.aac-tile-btn', { hasText: UK.t('card.math') }).first().click();
     ok(await eventually(async () => JSON.stringify((await savedOf() || {}).first) === '{"id":"math","label":"Math","icon":"🔢","category":"Academic"}'), `the card is saved in English, as before (${JSON.stringify((await savedOf() || {}).first)})`);
-    // The sweep: the picker for First and for Then, a search with no match, the done popover, both cards done, the themes.
+    // The sweep: the picker for First and for Then, a search with no match, both cards done, and the question at All done.
     const swept = [], sweep = async what => swept.push(...(await leftovers(page, K4, { allow: ['iPad'] })).map(x => `${what}: ${x}`));
     for (const t of ['first', 'then']) {
-      await f4.locator('#btn-' + t).click({ force: true }); await page.waitForTimeout(400);
+      await f4.locator(`.pen[data-pen="${t}"]`).click({ force: true }); await page.waitForTimeout(400);
       await sweep('the picker for ' + t);
       if (t === 'then') { await found('zzz'); await sweep('no match'); }
       await f4.locator('.close-btn').click(); await page.waitForTimeout(300);
     }
-    await f4.locator('#btn-done-icon').click(); await page.waitForTimeout(400);
-    await sweep('the done popover');
-    await f4.locator('#btn-toggle-both').click(); await page.waitForTimeout(400);
+    await ftPut(page, K4, { first: { id: 'math' }, then: { id: 'free-play' }, firstDone: true, thenDone: true, undo: [] }); await page.waitForTimeout(600);
     await sweep('both done');
-    await f4.locator('#btn-theme-icon').click(); await page.waitForTimeout(400);
-    await sweep('the themes');
-    ok(!swept.length, `Українська, the picker, the done popover, both cards done, and the themes: no English left and no word missing (${swept.join(' | ') || 'clean'})`);
+    await f4.locator('#first').click(); await page.waitForTimeout(400);
+    await sweep('the question at All done');
+    ok(!swept.length && await f4.locator('#ask-line').isVisible(), `Українська, the picker, both cards done, and the question at All done: no English left and no word missing (${swept.join(' | ') || 'clean'})`);
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
   }],
@@ -521,8 +609,8 @@ module.exports = T => {
     const status = k => page.locator(`.win[data-ikey="${k}"] .win-label .sub`).textContent();
     const look = (k, p = page) => inFrame(k, () => {
       const $ = id => document.getElementById(id);
-      return { first: $('first-label').textContent, then: $('then-label').textContent, firstDone: $('first-done-overlay').classList.contains('visible'), thenDone: $('then-done-overlay').classList.contains('visible'),
-        theme: document.body.className, picker: $('picker-modal').classList.contains('active'), chimes: window.__chimes || 0 };
+      return { first: $('first').querySelector('.name').textContent, then: $('then').querySelector('.name').textContent, firstDone: $('first').classList.contains('done'), thenDone: $('then').classList.contains('done'),
+        theme: document.body.dataset.theme, picker: $('picker-modal').classList.contains('active'), chimes: window.__chimes || 0 };
     }, null, p);
     const shows = async (k, first, firstDone, then, thenDone) => eventually(async () => { const x = await look(k); return x.first === first && x.firstDone === firstDone && x.then === then && x.thenDone === thenDone; });
     const choose = async (k, id) => { await page.click(`.win[data-ikey="${k}"] .win-label`); await page.click(`#menu [data-id="${id}"]`); };   // (from the window menu, as a teacher does)
@@ -535,7 +623,7 @@ module.exports = T => {
     // ---- 1. A new window: Undo greyed, Sound on, Classic, and where the class is in the title bar.
     let k = await open();
     const m1 = await ftMenuOf(page, k);
-    ok(m1.startsWith('Undo (off) | — | First done | Then done | Mark both done | Clear done marks | Swap First and Then | ✓ Sound | [Theme] | ✓ 🌈 Classic |'), `a new window’s menu: Undo greyed, then a line, Sound on, Classic (${m1})`);
+    ok(m1.startsWith('Undo (off) | Change cards… | Start over (off) | — |') && m1.includes('{✓ Classic,') && m1.endsWith('| ✓ Sound'), `a new window’s menu: Undo and Start over greyed, Classic, and Sound on (${m1})`);
     ok(await eventually(async () => await status(k) === 'First: Classwork'), `its title bar says “${await status(k)}”`);
     // In the smallest window the status gives way, and the name shows whole beside it.
     const bar = () => B(k => { const w = document.querySelector(`.win[data-ikey="${k}"]`), n = w.querySelector('.win-label .name'), s = w.querySelector('.win-label .sub'), r = document.createRange(); r.selectNodeContents(n);
@@ -544,36 +632,48 @@ module.exports = T => {
     let b1 = null;
     ok(await eventually(async () => { b1 = await bar(); return b1.w === 280 && b1.sub === 'First: Classwork' && b1.short <= 0.01; }), `at 280 × 200, “${b1 && b1.name}” shows whole beside “${b1 && b1.sub}” (${JSON.stringify(b1)})`);
     await B(k => window.__board21.setRect(k, { x: 40, y: 40, w: 540, h: 400 }), k);
-    await ft(k).locator('#btn-done-icon').click(); await ft(k).locator('#btn-toggle-first').click();
-    ok(await eventually(async () => await status(k) === 'Then: Free choice' && (await ftMenuOf(page, k)).startsWith('Undo | —')), `⭐ › First done: “${await status(k)}”, and Undo can be chosen`);
-    await ft(k).locator('#btn-toggle-then').click();
-    ok(await eventually(async () => await status(k) === 'All done'), `⭐ › Then done: “${await status(k)}”`);
+    await ft(k).locator('#first').click();
+    ok(await eventually(async () => await status(k) === 'Then: Free choice' && (await ftMenuOf(page, k)).startsWith('Undo | Change cards…')), `a tap on First: “${await status(k)}”, and Undo can be chosen`);
+    await ft(k).locator('#then').click();
+    ok(await eventually(async () => await status(k) === 'All done'), `a tap on Then: “${await status(k)}”`);
     await choose(k, 'undo');
     ok(await eventually(async () => await status(k) === 'Then: Free choice'), `Undo: “${await status(k)}” again`);
 
-    // ---- 2. Still pictures: nothing repeats, and the Then card glows once and stays lit.
-    await post(k, ['clear_both', 'toggle_first']);
+    // ---- 2. Still pictures: nothing repeats, and the Then card takes the ring once First is done.
+    const CW = { id: 'classwork', label: 'Classwork', icon: '📝', category: 'Academic' }, FC = { id: 'free-play', label: 'Free choice', icon: '🧩', category: 'Reward' };
+    const fresh = async () => { await ftPut(page, k, { first: CW, then: FC, firstDone: false, thenDone: false, undo: [] }); await shows(k, 'Classwork', false, 'Free choice', false); await page.waitForTimeout(400); };
+    await fresh();
+    await ft(k).locator('#first').click();
     await shows(k, 'Classwork', true, 'Free choice', false);
-    const lit = await inFrame(k, () => { const t = document.getElementById('btn-then'); return { pulse: t.classList.contains('ready-pulse'), shadow: getComputedStyle(t).boxShadow }; });
-    ok(await finite(k) && lit.pulse && lit.shadow !== 'none', `First done: every animation ends, and the Then card glows (${JSON.stringify(lit)}; ${await inFrame(k, () => document.getAnimations().filter(a => a.effect.getComputedTiming().iterations === Infinity).map(a => a.animationName).join(', ')) || 'none repeats'})`);
-    await ft(k).locator('#btn-first').hover();
+    await eventually(() => inFrame(k, () => document.getAnimations().length === 0));
+    const lit = await inFrame(k, () => { const t = document.getElementById('then'); return { now: t.classList.contains('now'), shadow: getComputedStyle(t).boxShadow }; });
+    ok(await finite(k) && lit.now && lit.shadow !== 'none', `First done: every animation ends, and the Then card is current, with its ring (${JSON.stringify(lit)}; ${await inFrame(k, () => document.getAnimations().filter(a => a.effect.getComputedTiming().iterations === Infinity).map(a => a.animationName).join(', ')) || 'none repeats'})`);
+    await ft(k).locator('#first').hover();
     ok(await finite(k), 'over the First card, every animation still ends');
     await page.mouse.move(1, 1);
 
-    // ---- 3. Reduce motion: nothing moves at all.
+    // ---- 3. Reduce motion: nothing moves at all. A tap on the waiting Then widens First's ring for about 0.8 s instead.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await post(k, ['clear_both', 'toggle_first']);
+    await fresh();
+    await ft(k).locator('#then').click({ force: true });   // (the waiting Then is aria-disabled, which Playwright won't tap unless told)
+    const still = await inFrame(k, () => ({ moving: document.getAnimations().length, ring: document.getElementById('first').classList.contains('cue-still') }));
+    await page.waitForTimeout(1100);
+    const back = await inFrame(k, () => !document.getElementById('first').classList.contains('cue-still'));
+    await ft(k).locator('#first').click();
     await shows(k, 'Classwork', true, 'Free choice', false);
     const moving = await inFrame(k, () => document.getAnimations().length);
-    ok(moving === 0, `with Reduce motion, First done moves nothing (${moving} animations)`);
+    ok(still.moving === 0 && still.ring && back && moving === 0, `with Reduce motion, a tap on the waiting Then and one on First move nothing, and First’s ring steps wider for about 0.8 s (${JSON.stringify({ still, back, moving })})`);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await close(k);
 
     // ---- 4. Undo takes back one change at a time, the cards and their checks, and a reload keeps it.
     k = await open();
-    await ft(k).locator('#btn-done-icon').click(); await ft(k).locator('#btn-toggle-first').click();
-    await choose(k, 'preset_work_snack'); await choose(k, 'swap');
-    await shows(k, 'Snack time', false, 'Math', false);
+    await ft(k).locator('#first').click();
+    await choose(k, 'preset_work_snack');
+    await shows(k, 'Math', false, 'Snack time', false);
+    const BUBBLES = wordsOf('first-then-board', 'en').t('card.bubbles');
+    await ft(k).locator('.pen[data-pen="then"]').click(); await ft(k).locator('.aac-tile-btn', { hasText: BUBBLES }).first().click();
+    await shows(k, 'Math', false, BUBBLES, false);
     await choose(k, 'undo');
     ok(await shows(k, 'Math', false, 'Snack time', false), 'Undo: Math, then Snack time, no checks');
     await page.waitForTimeout(400);   // (GUARD: a second Undo within 350 ms is one double touch)
@@ -584,29 +684,30 @@ module.exports = T => {
     ok(await shows(k, 'Classwork', false, 'Free choice', false) && await eventually(async () => (await ftMenuOf(page, k)).startsWith('Undo (off) |')), 'after a reload, Undo takes back the first change too, and then has nothing left');
 
     // ---- 5. A double touch on Undo takes back one change.
-    await choose(k, 'toggle_first'); await choose(k, 'toggle_then');
+    await ft(k).locator('#first').click(); await ft(k).locator('#then').click();
     await shows(k, 'Classwork', true, 'Free choice', true);
     await page.waitForTimeout(400);   // (GUARD)
     await post(k, ['undo', 'undo']);
     ok(await shows(k, 'Classwork', true, 'Free choice', false) && await eventually(async () => ((await saved(k)) || {}).undo.length === 1), `two Undos at once take back one change (${JSON.stringify(((await saved(k)) || {}).undo)})`);
 
     // ---- 6. Undo keeps the last 20 changes.
-    await post(k, Array(22).fill('toggle_first'));
+    await post(k, Array.from({ length: 22 }, (x, i) => i % 2 ? 'reset_default' : 'preset_work_snack'));
     await inFrame(k, () => 0);   // (the widget has had all 22)
     ok(await eventually(async () => ((await saved(k)) || {}).undo.length === 20), `22 changes: Undo keeps the last 20 (${((await saved(k)) || {}).undo.length})`);
 
     // ---- 7. Sound and Theme are the window’s settings, kept in step, and a template keeps them, never the cards.
-    await choose(k, 'toggle_sound');
-    ok(await eventually(async () => { const c = await conf(k); return !!c && c.sound === false && !('theme' in c); }), `Sound: the window’s settings have Sound off and no theme yet (${JSON.stringify(await conf(k))})`);
+    await choose(k, 'sound');
+    ok(await eventually(async () => JSON.stringify(Object.entries(await conf(k) || {}).sort()) === '[["daily",true],["pencils",true],["sound",false]]'), `Sound: the window’s settings have Clear each day and Show pencils on, Sound off, and no theme yet (${JSON.stringify(await conf(k))})`);
     const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push(e.message));
     await page2.goto(BASE); await boardUp(page2); await connected(k, page2);
     await choose(k, 'theme_autumn');
-    ok(await eventually(async () => JSON.stringify(Object.entries(await conf(k) || {}).sort()) === '[["sound",false],["theme","autumn"]]'), `Autumn: the settings are Sound off and Autumn (${JSON.stringify(await conf(k))})`);
-    ok(await eventually(async () => await inFrame(k, () => document.body.className, null, page2) === 'theme-autumn' && (await ftMenuOf(page2, k)).includes('✓ 🍂 Autumn')), 'and the other tab shows Autumn, ticked in its menu');
+    const four = '[["daily",true],["pencils",true],["sound",false],["theme","autumn"]]';
+    ok(await eventually(async () => JSON.stringify(Object.entries(await conf(k) || {}).sort()) === four), `Autumn: the settings add Autumn (${JSON.stringify(await conf(k))})`);
+    ok(await eventually(async () => await inFrame(k, () => document.body.dataset.theme, null, page2) === 'autumn' && (await ftMenuOf(page2, k)).includes('✓ Autumn')), 'and the other tab shows Autumn, ticked in its swatches');
     await page2.close();
-    ok(JSON.stringify(Object.keys(await saved(k)).sort()) === '["first","firstDone","then","thenDone","undo"]', `the cards are saved with their checks and Undo, nothing else (${Object.keys(await saved(k)).join(', ')})`);
+    ok(JSON.stringify(Object.keys(await saved(k)).sort()) === '["day","first","firstDone","then","thenDone","undo"]', `the cards are saved with their checks, Undo, and the day, nothing else (${Object.keys(await saved(k)).join(', ')})`);
     const tpl = await B(k => { const n = +k.split(':')[1]; return window.__board21.buildExport('template').then(e => e.instances.find(i => i.widgetId === 'first-then-board' && i.instance === n)); }, k);
-    ok(!!tpl && tpl.data === null && JSON.stringify(Object.entries(tpl.config || {}).sort()) === '[["sound",false],["theme","autumn"]]', `a template keeps Autumn and Sound off, never the cards (${JSON.stringify(tpl && { data: tpl.data, config: tpl.config })})`);
+    ok(!!tpl && tpl.data === null && JSON.stringify(Object.entries(tpl.config || {}).sort()) === four, `a template keeps all four settings, never the cards (${JSON.stringify(tpl && { data: tpl.data, config: tpl.config })})`);
 
     // ---- 8. A window saved by an earlier release: its theme, and Sound on.
     const MATH = { id: 'math', label: 'Math', icon: '🔢', category: 'Academic' }, PLAY = { id: 'playground', label: 'Playground / swings', icon: '🛝', category: 'Reward' };
@@ -616,17 +717,17 @@ module.exports = T => {
     await page.setInputFiles('#import-input', OUT + 'first-then-before.21board');
     await page.click('#modal .btn:has-text("Replace this page")');
     k = 'first-then-board:1';
-    ok(await connected(k) && await shows(k, 'Math', true, 'Playground / swings', false) && (await look(k)).theme === 'theme-spring', 'a window saved by an earlier release shows Math, done, and Spring');
+    ok(await connected(k) && await shows(k, 'Math', true, 'Playground / swings', false) && (await look(k)).theme === 'spring', 'a window saved by an earlier release shows Math, done, and Spring');
     const m8 = await ftMenuOf(page, k);
-    ok(m8.startsWith('Undo (off) |') && /\| ✓ Sound \|/.test(m8), `with Undo greyed and Sound on (${m8})`);
-    ok(await eventually(async () => JSON.stringify(Object.entries(await conf(k) || {}).sort()) === '[["sound",true],["theme","spring"]]'), `its settings keep Spring, with Sound on (${JSON.stringify(await conf(k))})`);
-    await choose(k, 'toggle_then');
+    ok(m8.startsWith('Undo (off) |') && m8.endsWith('| ✓ Sound'), `with Undo greyed and Sound on (${m8})`);
+    ok(await eventually(async () => JSON.stringify(Object.entries(await conf(k) || {}).sort()) === '[["daily",true],["pencils",true],["sound",true],["theme","spring"]]'), `its settings keep Spring, with Sound on (${JSON.stringify(await conf(k))})`);
+    await ft(k).locator('#then').click();
     ok(await eventually(async () => { const s = await saved(k); return !!s && s.thenDone === true && !('theme' in s); }), 'once it changes, its cards are saved without the theme');
     await page.reload(); await boardUp(page); await connected(k);
-    ok(await eventually(async () => (await look(k)).theme === 'theme-spring'), 'and after a reload it is still Spring');
+    ok(await eventually(async () => (await look(k)).theme === 'spring'), 'and after a reload it is still Spring');
 
-    // ---- 9. Dragging: the cards move the window, and a tap still opens the picker. Not while it is open.
-    await choose(k, 'clear_both');   // (a tap on a card that is done takes its mark off instead)
+    // ---- 9. Dragging: the cards move the window and mark nothing, and a tap on a pencil still opens the picker. Not while it is open.
+    await choose(k, 'startOver');
     const frameIs = (w, h) => eventually(() => inFrame(k, (html, [w, h]) => innerWidth === w && innerHeight === h, [w, h]));
     await B(k => { window.__board21.setRect(k, { x: 40, y: 40, w: 540, h: 400 }); window.__board21.focusWin(k); }, k); await frameIs(540, 360);
     const winAt = () => page.locator(`.win[data-ikey="${k}"]`).boundingBox();
@@ -636,11 +737,12 @@ module.exports = T => {
       for (let i = 1; i <= 10; i++) { await page.mouse.move(p.x + dx * i / 10, p.y); await page.waitForTimeout(16); }   // (paced as tests/suites/board.js's mouseDrag)
       await page.mouse.up(); };
     let r0 = await winAt();
-    await drag('#btn-first', 120);
+    await drag('#first', 120);
     let r1 = null;
-    ok(await eventually(async () => { r1 = await winAt(); return Math.abs(r1.x - r0.x - 120) <= 14 && Math.abs(r1.y - r0.y) <= 14; }) && !(await look(k)).picker, `a drag on the First card moves the window ${Math.round(r1.x - r0.x)} px and opens no picker`);
-    await ft(k).locator('#btn-first').click();
-    ok(await eventually(async () => (await look(k)).picker), 'a tap on it opens the picker');
+    ok(await eventually(async () => { r1 = await winAt(); return Math.abs(r1.x - r0.x - 120) <= 14 && Math.abs(r1.y - r0.y) <= 14; }) && !(await look(k)).picker && !(await look(k)).firstDone && !(await saved(k)).firstDone,
+      `a drag on the First card moves the window ${Math.round(r1.x - r0.x)} px, opens no picker, and marks nothing`);
+    await ft(k).locator('.pen[data-pen="first"]').click();
+    ok(await eventually(async () => (await look(k)).picker), 'a tap on its pencil opens the picker');
     r0 = await winAt();
     await drag('#picker-title', 120);
     r1 = await winAt();
@@ -658,7 +760,7 @@ module.exports = T => {
         whole: [...document.querySelectorAll('.aac-tile-btn')].filter(t => { const b = box(t); return b.top >= g.top - 0.5 && b.bottom <= g.bottom + 0.5 && b.left >= g.left - 0.5 && b.right <= g.right + 0.5; }).length };
     });
     const roomy = r => r.w >= 560 && r.h >= 440 && r.tabsIn && !r.rowScrolls && r.whole >= 10;
-    await ft(k).locator('#btn-first').click();
+    await ft(k).locator('.pen[data-pen="first"]').click();
     let r10 = null;
     ok(await eventually(async () => roomy(r10 = await room())), `in a 280 × 200 window the picker has ${r10 && r10.w} × ${r10 && r10.h}: every tab inside, no sideways scroll, ${r10 && r10.whole} whole cards (${JSON.stringify(r10)})`);
     const hints = ['en', 'es', 'ru', 'uk'].map(l => wordsOf('first-then-board', l).t('search.hint'));
@@ -669,7 +771,7 @@ module.exports = T => {
       return hints.map(h => ({ h, w: Math.ceil(c.measureText(h).width), room }));
     }, hints);
     ok(fits.every(x => x.w <= x.room), `the search hint fits its box in all four languages (${fits.map(x => `${x.h}: ${x.w} of ${x.room}`).join('; ')})`);
-    const a11y = await inFrame(k, () => ({ name: document.getElementById('picker-modal').getAttribute('aria-labelledby'), inert: document.querySelector('.schedule-board').inert }));
+    const a11y = await inFrame(k, () => ({ name: document.getElementById('picker-modal').getAttribute('aria-labelledby'), inert: document.getElementById('face').inert }));
     ok(a11y.name === 'picker-title' && a11y.inert, `the picker is named by its title, and the board behind it can’t be reached (${JSON.stringify(a11y)})`);
     const focus = () => inFrame(k, () => { const a = document.activeElement, t = [...document.querySelectorAll('.aac-tile-btn')]; return a === t[t.length - 1] ? 'last card' : a.id || a.className; });
     const keys10 = [await focus()];
@@ -681,44 +783,58 @@ module.exports = T => {
     ok(group === 'the chosen group', `Enter on a group shows it and keeps the focus there (${group})`);
     await inFrame(k, () => document.querySelector('.filter-tab-btn').click());   // (back to All)
     await page.keyboard.press('Escape');
-    ok(await eventually(async () => { const x = await inFrame(k, () => ({ w: innerWidth, h: innerHeight, open: document.getElementById('picker-modal').classList.contains('active'), at: document.activeElement.id })); return !x.open && x.w === 280 && x.h === 200 && x.at === 'btn-first'; }) &&
-      await B(k => JSON.stringify(window.__board21.state.insts.get(k).rect), k) === rect0, 'Escape closes it: back to 280 × 200, the saved size the same, and focus on the First card');
+    ok(await eventually(async () => { const x = await inFrame(k, () => ({ w: innerWidth, h: innerHeight, open: document.getElementById('picker-modal').classList.contains('active'), at: document.activeElement.matches('.pen[data-pen="first"]') })); return !x.open && x.w === 280 && x.h === 200 && x.at; }) &&
+      await B(k => JSON.stringify(window.__board21.state.insts.get(k).rect), k) === rect0, 'Escape closes it: back to 280 × 200, the saved size the same, and focus on the pencil that opened it');
     await setLanguage(page, k, 'uk');
-    await ft(k).locator('#btn-first').click();
-    ok(await eventually(async () => roomy(r10 = await room())), `in Українська the picker has every tab inside, no sideways scroll, and ${r10 && r10.whole} whole cards (${JSON.stringify(r10)})`);
+    await choose(k, 'change');
+    ok(await eventually(async () => roomy(r10 = await room())), `in Українська, from Change cards…, the picker has every tab inside, no sideways scroll, and ${r10 && r10.whole} whole cards (${JSON.stringify(r10)})`);
     await ft(k).locator('#picker-close').click();
     await setLanguage(page, k, 'es');
-    await ft(k).locator('#btn-then').click();
+    await B(k => { window.__board21.setRect(k, { x: 40, y: 40, w: 540, h: 400 }); window.__board21.focusWin(k); }, k); await frameIs(540, 360);
+    await ft(k).locator('.pen[data-pen="then"]').click();
     let top10 = null;
     ok(await eventually(async () => { top10 = await inFrame(k, () => { const t = document.getElementById('picker-title'), b = document.querySelector('.picker-topbar'); return { title: t.textContent, whole: t.scrollWidth <= t.clientWidth, bar: b.scrollWidth <= b.clientWidth }; }); return top10.title !== '' && top10.whole && top10.bar; }),
       `in Español “${top10 && top10.title}” shows whole, and ✕ stays inside (${JSON.stringify(top10)})`);
     await page.keyboard.press('Escape');
 
-    // ---- 11. Filling the board, the cards and the picker keep clear of ▦ and the clock.
+    // ---- 11. Filling the board, the face and the picker keep clear of ▦, the clock, and the padlocks.
     await setCornerClock(page, 'on');
-    const clear = sel => B(([k, sel]) => {
+    // Each part of the face that shows (or the picker), against the board's corner buttons that show: under one, or within
+    // air CSS px of one.
+    const clear = (sel, air) => B(([k, sel, air]) => {
       const vis = e => { const s = getComputedStyle(e), b = e.getBoundingClientRect(); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && b.width > 0; };
-      const f = document.querySelector(`.win[data-ikey="${k}"] iframe`), r = f.getBoundingClientRect(), z = r.width / f.clientWidth, el = f.contentDocument.querySelector(sel);
+      const f = document.querySelector(`.win[data-ikey="${k}"] iframe`), r = f.getBoundingClientRect(), z = r.width / f.clientWidth, els = [...f.contentDocument.querySelectorAll(sel)].filter(vis);
       const d = document.getElementById('desk').getBoundingClientRect(), full = r.left <= d.left + 1 && r.right >= d.right - 1 && r.bottom >= d.bottom - 1;   // (the window has filled the board)
-      const marks = [...document.querySelectorAll('.picker-btn, .corner-clock')].filter(vis).map(e => { const b = e.getBoundingClientRect(); return { name: e.className, x: b.left, y: b.top, w: b.width, h: b.height }; });
-      if (!el || !vis(el)) return { full, marks: marks.length, hit: ['nothing to see'] };
-      const b = el.getBoundingClientRect(), x = r.left + b.left * z, y = r.top + b.top * z, w = b.width * z, h = b.height * z;
-      return { full, marks: marks.length, hit: marks.filter(m => Math.min(m.x + m.w, x + w) - Math.max(m.x, x) > 0.5 && Math.min(m.y + m.h, y + h) - Math.max(m.y, y) > 0.5).map(m => m.name) };
-    }, [k, sel]);
-    const covered = [], seen = [];
+      const marks = [...document.querySelectorAll('.picker-btn, .corner-clock, .lock-pad')].filter(vis).map(e => { const b = e.getBoundingClientRect(); return { name: e.className, x: b.left, y: b.top, w: b.width, h: b.height }; });
+      if (!els.length) return { full, marks: marks.length, hit: ['nothing to see'] };
+      const a = air * z, hit = [];
+      for (const el of els) {
+        const b = el.getBoundingClientRect(), x = r.left + b.left * z, y = r.top + b.top * z, w = b.width * z, h = b.height * z;
+        for (const m of marks) if (Math.min(m.x + m.w + a, x + w) - Math.max(m.x - a, x) > 0.5 && Math.min(m.y + m.h + a, y + h) - Math.max(m.y - a, y) > 0.5) hit.push(`${el.id || el.className} by ${m.name}`);
+      }
+      return { full, marks: marks.length, hit };
+    }, [k, sel, air]);
+    const covered = [], seen = [], face = '#first, #then, .band, .pen, .name, .check, .alldone';
     for (const [w, h, sc] of [[1366, 768, 0.8], [1920, 1080, 2]]) {
       await page.setViewportSize({ width: w, height: h });
       await B(([k, sc]) => { window.__board21.setBoardScale(sc); window.__board21.setMaximized(k, true); }, [k, sc]);
-      for (const [what, sel] of [['the cards', '.board-strip'], ['the picker', '.picker-box']]) {
-        if (sel === '.picker-box') await ft(k).locator('#btn-first').click();
-        let c = null;
-        await eventually(async () => { c = await clear(sel); return c.full && c.marks >= 3 && !c.hit.length; }, 4000);
-        (c.full && c.marks >= 3 && !c.hit.length ? seen : covered).push(`${w} × ${h} at ${sc * 100}%, ${what}: ${!c.full ? 'not filling the board' : c.hit.length ? 'under ' + c.hit.join(', ') : c.marks + ' buttons clear'}`);
+      for (const locked of [false, true]) {
+        if (locked) await lockBoard(page, 'widgets');
+        const checks = [['First current', face, 4, false], ['All done', face, 4, true]].concat(locked ? [] : [['the picker', '.picker-box', 0, false]]);
+        for (const [what, sel, air, done] of checks) {
+          await ftPut(page, k, { first: MATH, then: PLAY, firstDone: done, thenDone: done, undo: [] });
+          if (sel === '.picker-box') await ft(k).locator('.pen[data-pen="first"]').click();
+          let c = null;
+          const want = locked ? 5 : 3, at = `${w} × ${h} at ${sc * 100}%${locked ? ', locked' : ''}, ${what}`;
+          await eventually(async () => { c = await clear(sel, air); return c.full && c.marks >= want && !c.hit.length; }, 4000);
+          (c.full && c.marks >= want && !c.hit.length ? seen : covered).push(`${at}: ${!c.full ? 'not filling the board' : c.marks < want ? c.marks + ' buttons seen' : c.hit.length ? c.hit.join(', ') : c.marks + ' buttons clear'}`);
+          if (sel === '.picker-box') { await ft(k).locator('#picker-close').click(); await page.waitForTimeout(300); }
+        }
+        if (locked) await unlockBoard(page);
       }
-      await page.keyboard.press('Escape');
       await B(k => window.__board21.setMaximized(k, false), k);
     }
-    ok(!covered.length, `filling the board, the cards and the picker are under none of ▦ and the clock (${covered.concat(seen).join('; ')})`);
+    ok(!covered.length, `filling the board, unlocked and locked: no card, band, pencil, name, check, or All done under or within 4 px of ▦, the clock, or the padlocks, and the picker under none (${covered.concat(seen).join('; ')})`);
 
     // ---- 12. On a touch board, a tap leaves no button lifted.
     const tctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, hasTouch: true, isMobile: true });
@@ -726,14 +842,676 @@ module.exports = T => {
     await tp.goto(BASE); await boardUp(tp); await freeBoard(tp);
     const tk = await tp.evaluate(() => window.__board21.openWidget('first-then-board', { fresh: true })); await connected(tk, tp);
     const lifted = [];
-    for (const id of ['btn-swap', 'btn-done-icon', 'btn-theme-icon']) {
-      await ft(tk, tp).locator('#' + id).tap();
+    for (const which of ['first', 'then']) {
+      await ft(tk, tp).locator(`.pen[data-pen="${which}"]`).tap();
       let t = null;
-      await eventually(async () => (t = await inFrame(tk, (html, id) => document.getAnimations().length ? null : getComputedStyle(document.getElementById(id)).transform, id, tp)) !== null);   // (once it has settled)
-      if (t !== 'none') lifted.push(`${id}: ${t}`);
+      await eventually(async () => (t = await inFrame(tk, (html, which) => document.getAnimations().length ? null : getComputedStyle(document.querySelector(`.pen[data-pen="${which}"] .chip`)).transform, which, tp)) !== null);   // (once it has settled)
+      if (t !== 'none') lifted.push(`${which}: ${t}`);
+      await inFrame(tk, () => document.getElementById('picker-close').click(), null, tp); await tp.waitForTimeout(300);
     }
-    ok(!lifted.length, `on a touch board, ⇄, ⭐, and 🌈 aren’t left lifted after a tap (${lifted.join('; ') || 'none'})`);
+    ok(!lifted.length, `on a touch board, a tap on each pencil leaves no chip pressed (${lifted.join('; ') || 'none'})`);
+    await ft(tk, tp).locator('#first').tap();
+    let ts = null;
+    ok(await eventually(async () => (ts = await tp.evaluate(k => window.__board21.state.data.get(k) || null, tk)) && ts.firstDone === true) && (await tp.waitForTimeout(500), ts = await tp.evaluate(k => window.__board21.state.data.get(k), tk), ts.firstDone === true && ts.undo.length === 1),
+      `a touch tap on First marks it once (${JSON.stringify(ts && [ts.firstDone, ts.undo.length])})`);
     await tctx.close();
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['First/Then Board: two big cards the back row can read, at every size and in every language', async (browser) => {
+    const errors = [];
+    // Each part runs on its own: one that stops early is reported, and the next still runs.
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const EN = wordsOf('first-then-board', 'en');
+    // Every card by its id: its words key in kebab case (card.freePlay is free-play), saved with its English name.
+    const IDS = Object.keys(EN.table.window).filter(k => k.startsWith('card.')).map(k => k.slice(5).replace(/[A-Z]/g, c => '-' + c.toLowerCase()));
+    const keyOf = id => 'card.' + id.replace(/-(\w)/g, (m, c) => c.toUpperCase());
+    const content = (first, then, firstDone = false, thenDone = false) => ({ first: { id: first, label: EN.t(keyOf(first)) }, then: { id: then, label: EN.t(keyOf(then)) }, firstDone, thenDone, undo: [] });
+    // The face once it shows these cards and checks, and nothing moves.
+    const settled = (p, k, fd, td, names) => { let f = null; return eventually(async () => { f = await ftFace(p, k); return !!f.cards[0] && f.cards[0].done === fd && f.cards[1].done === td && !f.anims && (!names || f.cards.map(c => c.name.text).join(' ➔ ') === names); }).then(() => f); };
+    const gap = (a, b) => Math.max(b.l - a.r, a.l - b.r, b.t - a.b, a.t - b.b);
+    // What's wrong with a face, by section 6: FIRST and THEN on one line, whole, 14 px or more, and 6 px from the pencil's
+    // chip; both pencils or neither, each a 44 px target; the names on one or two lines, 14 px or more, no "…", nothing cut,
+    // and no word broken but after its hyphen or at its soft hyphen; no sideways scroll; and 4 px of air between the
+    // picture's ink and the band and name, the check and the card's edges, the two cards, the cards and the window's edge,
+    // and All done and the bands, checks, names, and pencils. Both cards the same size.
+    const wrong = f => {
+      const out = [], [a, b] = f.cards, air = (d, what) => { if (d < 4 - 0.05) out.push(`${what} ${d.toFixed(1)} px`); };
+      if (!a || !b) return ['no cards'];
+      if (f.scroll > f.W + 1) out.push('sideways scroll');
+      if (!!a.pen !== !!b.pen) out.push('one pencil shows, the other hides');
+      if (Math.abs(a.rect.w - b.rect.w) > 0.5 || Math.abs(a.rect.h - b.rect.h) > 0.5) out.push(`cards differ in size (${a.rect.w.toFixed(1)} × ${a.rect.h.toFixed(1)}, ${b.rect.w.toFixed(1)} × ${b.rect.h.toFixed(1)})`);
+      air(gap(a.rect, b.rect), 'card to card');
+      for (const c of f.cards) {
+        const id = c.id;
+        if (c.word.lines !== 1 || c.word.cut) out.push(`${id}: “${c.word.text}” ${c.word.cut ? 'cut' : 'on ' + c.word.lines + ' lines'}`);
+        if (c.word.fs < 14 - 0.01) out.push(`${id}: “${c.word.text}” ${c.word.fs} px`);
+        if (c.pen) {
+          if (c.pen.rect.w < 44 - 0.5 || c.pen.rect.h < 44 - 0.5) out.push(`${id}: pencil ${c.pen.rect.w.toFixed(0)} × ${c.pen.rect.h.toFixed(0)}`);
+          if (c.pen.chip.l - c.word.end < 6 - 0.05) out.push(`${id}: “${c.word.text}” ${(c.pen.chip.l - c.word.end).toFixed(1)} px from the pencil’s chip`);
+        }
+        if (c.name.lines < 1 || c.name.lines > 2 || c.name.cut || /…/.test(c.name.text)) out.push(`${id}: “${c.name.text}” ${c.name.cut ? 'cut' : c.name.lines + ' lines'}`);
+        if (c.name.fs < 14 - 0.01) out.push(`${id}: “${c.name.text}” ${c.name.fs} px`);
+        if (c.name.broken.length) out.push(`${id}: “${c.name.broken.join(', ')}” broken across lines`);
+        air(c.ink.t - c.band.b, `${id}: picture to band`); air(c.name.rect.t - c.ink.b, `${id}: picture to name`);
+        air(Math.min(c.ink.l - c.inner.l, c.inner.r - c.ink.r), `${id}: picture to the card’s side`);
+        if (c.check) {
+          air(Math.min(c.check.l - c.inner.l, c.inner.r - c.check.r, c.check.t - c.inner.t, c.inner.b - c.check.b), `${id}: check to the card’s edge`);
+          if (c.check.t < c.band.b - 0.5 || c.check.b > c.name.rect.t + 0.5) out.push(`${id}: check on the band or the name`);
+        } else if (c.done) out.push(`${id}: done, with no check`);
+        air(Math.min(c.rect.l, c.rect.t, f.W - c.rect.r, f.H - c.rect.b), `${id}: card to the window’s edge`);
+        if (f.allDone) {
+          const ring = c.check ? { l: c.check.l - c.check.ring, t: c.check.t - c.check.ring, r: c.check.r + c.check.ring, b: c.check.b + c.check.ring } : null;
+          for (const [what, r] of [['band', c.band], ['name', c.name.rect], ['check', ring], ['pencil', c.pen && c.pen.chip]]) if (r) air(gap(f.allDone.rect, r), `All done to ${id}’s ${what}`);
+        }
+      }
+      if (f.allDone) { const r = f.allDone.rect; if (r.l < -0.5 || r.t < -0.5 || r.r > f.W + 0.5 || r.b > f.H + 0.5) out.push('All done outside the window'); }
+      return out;
+    };
+    const STATES = [['First current', false, false], ['First done', true, false], ['All done', true, true]];
+
+    // ---- The Chromebook board (zoom about 0.57): the layout, the face, nothing wrong, and no cap filling the board.
+    const C = await ftBoard(browser, errors);
+    await part('the Chromebook board', async () => {
+      const { p, k } = C;
+      await setCornerClock(p, 'on');
+      const misses = [], layouts = [], checks = [], dones = [];
+      let zoom = 0, controls = '', words = '', fill = null;
+      for (const [w, h] of [[280, 200], [540, 360], [300, 600], ['fill']]) {
+        await ftSize(p, k, w, h);
+        for (const [st, fd, td] of STATES) {
+          await ftPut(p, k, content('math', 'snack', fd, td));
+          const f = await settled(p, k, fd, td, 'Math ➔ Snack time'), at = `${w === 'fill' ? 'filling' : w + ' × ' + h}, ${st}`;
+          zoom = f.zoom;
+          misses.push(...wrong(f).map(m => `${at}: ${m}`));
+          if (st === 'First current') {
+            if (w !== 280) layouts.push(`${w === 'fill' ? 'filling' : w + ' × ' + h}: ${f.layout}`);
+            if (w === 540) { controls = f.controls.join(' '); words = f.words.join(' | '); }
+            if (w === 'fill') fill = f;
+          }
+          for (const c of f.cards.filter(c => c.check)) checks.push({ at, size: c.check.w, screen: c.check.w * f.zoom });
+          if (st === 'All done') dones.push({ at, ad: f.allDone, words: Math.max(...f.cards.map(c => c.word.fs)), now: f.cards.filter(c => c.now).map(c => c.id), plain: f.cards.every(c => c.band.bg === f.vars.surface2) });
+        }
+      }
+      ok(Math.abs(zoom - 0.57) < 0.03, `the Chromebook board’s zoom is about 0.57 (${zoom.toFixed(3)})`);
+      ok(layouts.join('; ') === '540 × 360: side; 300 × 600: stack; filling: side', `side by side at 540 × 360 and filling, stacked at 300 × 600 (${layouts.join('; ')})`);
+      ok(controls === '#first .pen first #then .pen then' && words === 'FIRST | Math | THEN | Snack time', `the face is two cards, each with its pencil, and no ⭐, ⇄, 🌈, or badge (${controls}; ${words})`);
+      ok(!misses.length, `at 280 × 200, 540 × 360, 300 × 600, and filling, at First current, First done, and All done: nothing cut, overlapping, or outside, and 4 px of air (${misses.slice(0, 12).join(' | ') || 'none'}${misses.length > 12 ? ` and ${misses.length - 12} more` : ''})`);
+      const pic = fill ? Math.min(...fill.cards.map(c => c.em)) * fill.zoom : 0, name = fill ? Math.min(...fill.cards.map(c => c.name.fs)) * fill.zoom : 0;
+      ok(pic >= 318, `filling the board, the smaller picture is ${pic.toFixed(1)} screen px, 318 or more: no cap`);
+      ok(name >= 24, `filling the board, the names are ${name.toFixed(1)} screen px, 24 or more`);
+      const small = checks.filter(c => c.size < 25 - 0.05 || c.screen < 14 - 0.05);
+      ok(checks.length >= 12 && !small.length, `every check is 25 CSS px and 14 screen px or more (${small.map(c => `${c.at}: ${c.size.toFixed(1)} CSS, ${c.screen.toFixed(1)} screen`).join('; ') || checks.length + ' checks'})`);
+      const badDone = dones.filter(d => !d.ad || d.ad.text !== '🎉All done!' || d.ad.hidden !== '🎉' || d.ad.fs < Math.max(14, d.words) - 0.05 || d.now.length || !d.plain);
+      ok(dones.length === 4 && !badDone.length, `All done: “All done!” after a 🎉 screen readers skip, as big as FIRST and THEN and 14 px or more, no card current, both bands plain (${JSON.stringify(badDone.map(d => ({ at: d.at, text: d.ad && d.ad.text, hidden: d.ad && d.ad.hidden, fs: d.ad && d.ad.fs, words: d.words, now: d.now, plain: d.plain })))})`);
+      // Long names filling the board, the brief's floor for the middle of the room.
+      const longs = [];
+      for (const [lang, a, b] of [['es', 'computer', 'sticker'], ['uk', 'science', 'fidget']]) {
+        await setLanguage(p, k, lang); await ftSize(p, k, 'fill');
+        await ftPut(p, k, content(a, b));
+        const f = await settled(p, k, false, false);
+        longs.push({ lang, names: f.cards.map(c => c.name.text).join(' ➔ '), px: Math.min(...f.cards.map(c => c.name.fs)) * f.zoom });
+      }
+      await setLanguage(p, k, 'en');
+      ok(longs.length === 2 && longs.every(l => l.px >= 24), `filling the board, long names are 24 screen px or more (${longs.map(l => `${l.names}: ${l.px.toFixed(1)}`).join('; ')})`);
+    });
+
+    // ---- Colors at 540 × 360: First current, text on color, the done check and fade, and a season.
+    await part('colors', async () => {
+      const { p, k } = C;
+      await ftSize(p, k, 540, 360);
+      await ftPut(p, k, content('math', 'snack'));
+      let f = await settled(p, k, false, false);
+      const [a, b] = f.cards;
+      ok(a.now && !b.now && a.band.bg === f.vars.accent && a.word.color === f.vars.onAccent && a.shadow.includes(f.vars.accent) && a.edge === 'rgb(37, 99, 235)' && b.edge === 'rgb(147, 51, 234)',
+        `First current: the accent band with its word in the accent’s letters, a ring in the accent, and each card’s edge in its group’s color (${JSON.stringify({ now: [a.now, b.now], band: a.band.bg, word: a.word.color, vars: f.vars, shadow: a.shadow, edges: [a.edge, b.edge] })})`);
+      const low = [], post = ids => p.evaluate(([k, ids]) => { const w = window.__board21.state.wins.get(k); for (const id of ids) w.post('menu', { id }); }, [k, ids]);
+      const done = [];
+      for (const theme of ['light', 'dark']) {
+        await setTheme(p, theme);
+        for (const accent of ['blue', 'purple', 'red', 'orange', 'green', 'slate']) {
+          await openSettings(p, ['bg']); await p.click(`#settings [data-act="accent"][data-val="${accent}"]`); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+          await ftPut(p, k, content('math', 'snack'));
+          f = await settled(p, k, false, false);
+          const c = f.cards[0], r = contrast(c.word.color, c.band.bg);
+          if (r < 4.5) low.push(`${theme} ${accent}: FIRST ${r.toFixed(2)}:1`);
+          if (accent === 'blue') {
+            const plain = contrast(f.cards[1].word.color, f.cards[1].band.bg), names = Math.min(...f.cards.map(c => contrast(c.name.color, c.surface)));
+            if (plain < 4.5) low.push(`${theme}: the plain band’s THEN ${plain.toFixed(2)}:1`);
+            if (names < 4.5) low.push(`${theme}: a name ${names.toFixed(2)}:1`);
+            await ftPut(p, k, content('math', 'snack', true, true));
+            f = await settled(p, k, true, true);
+            const all = f.allDone ? contrast(f.allDone.color, f.allDone.bg) : 0;
+            if (all < 4.5) low.push(`${theme}: All done ${all.toFixed(2)}:1`);
+            done.push({ theme, cards: f.cards.map(c => ({ fade: c.fade, check: c.check })), zoom: f.zoom });
+          }
+        }
+        await openSettings(p, ['bg']); await p.click('#settings [data-act="accent"][data-val="blue"]'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+        await ftPut(p, k, content('math', 'snack', true, false));
+        for (const season of ['autumn', 'winter', 'spring', 'summer', 'calm']) {
+          await post(['theme_' + season]);
+          await eventually(async () => (f = await ftFace(p, k)).theme === season && f.cards[1].now && !f.anims);
+          const c = f.cards[1], r = contrast(c.word.color, c.band.bg);
+          if (r < 4.5) low.push(`${theme} ${season}: THEN ${r.toFixed(2)}:1`);
+        }
+        await post(['theme_classic']);
+      }
+      ok(!low.length, `text on color reaches 4.5:1: FIRST on each of the six accents and THEN on each season, light and dark; the plain band, the names, and All done (${low.join('; ') || 'all'})`);
+      // Done: the Task Timer's fade, and its check on a disc in the family green.
+      const bad = [];
+      for (const d of done) for (const c of d.cards) {
+        const want = d.theme === 'light' ? 'rgb(22, 101, 52)' : 'rgb(74, 222, 128)';
+        if (c.fade.opacity !== '0.55' || c.fade.filter !== 'grayscale(0.35)') bad.push(`${d.theme}: fade ${c.fade.opacity}, ${c.fade.filter}`);
+        if (!c.check) { bad.push(`${d.theme}: no check`); continue; }
+        if (c.check.bg !== want || c.check.path !== 'M4.5 12.8l4.6 4.6L19.5 6.9' || contrast(c.check.tick, c.check.bg) < 3) bad.push(`${d.theme}: disc ${c.check.bg}, ✓ ${c.check.path}, ${contrast(c.check.tick, c.check.bg).toFixed(2)}:1`);
+      }
+      ok(done.length === 2 && !bad.length, `done, light and dark: the picture at opacity 0.55 and grayscale 0.35, a disc of #166534 or #4ade80, and the Task Timer’s ✓ at 3:1 on it (${bad.join('; ') || 'both'})`);
+      // The disc against what's around it, in the screen's pixels: the mean of a 3 CSS px ring just outside it.
+      const around = [];
+      for (const theme of ['light', 'dark']) {
+        await setTheme(p, theme);
+        await ftPut(p, k, content('math', 'snack', true, true));
+        f = await settled(p, k, true, true);
+        const fr = await p.evaluate(k => { const q = document.querySelector(`.win[data-ikey="${k}"] iframe`).getBoundingClientRect(); return { x: q.left, y: q.top }; }, k);
+        for (const c of f.cards.filter(c => c.check)) {
+          const z = f.zoom, pad = 6, ck = c.check, png = await p.screenshot({ clip: { x: fr.x + (ck.l - pad) * z, y: fr.y + (ck.t - pad) * z, width: (ck.w + 2 * pad) * z, height: (ck.h + 2 * pad) * z } });
+          const ring = await p.evaluate(async ([b64, r, pad]) => {
+            const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode();
+            const cv = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }), g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0);
+            const d = g.getImageData(0, 0, i.width, i.height).data, s = i.width / (2 * r + 2 * pad), sum = [0, 0, 0];
+            let n = 0;
+            for (let y = 0; y < i.height; y++) for (let x = 0; x < i.width; x++) { const dd = Math.hypot(x + 0.5 - i.width / 2, y + 0.5 - i.height / 2) / s; if (dd > r + 0.5 && dd <= r + 3) { const o = (y * i.width + x) * 4; sum[0] += d[o]; sum[1] += d[o + 1]; sum[2] += d[o + 2]; n++; } }
+            return `rgb(${sum.map(v => Math.round(v / n)).join(', ')})`;
+          }, [png.toString('base64'), ck.w / 2, pad]);
+          around.push({ theme, id: c.id, r: contrast(ck.bg, ring) });
+        }
+      }
+      ok(around.length === 4 && around.every(x => x.r >= 3), `each check’s disc reaches 3:1 on what’s around it, light and dark (${around.map(x => `${x.theme} ${x.id} ${x.r.toFixed(2)}:1`).join('; ')})`);
+      await setTheme(p, 'light');
+      // Autumn at First done: the window tinted, the lit band in Autumn's color, and no emoji but the pictures.
+      await ftPut(p, k, content('math', 'snack', true, false));
+      await post(['theme_autumn']);
+      await eventually(async () => (f = await ftFace(p, k)).theme === 'autumn' && f.cards[1].now);
+      const emoji = f.words.filter(w => /\p{Extended_Pictographic}/u.test(w));
+      ok(f.bg !== f.vars.bg && f.cards[1].band.bg === 'rgb(194, 65, 12)' && !emoji.length, `Autumn: the window’s background tinted (${f.bg}), THEN’s band ${f.cards[1].band.bg}, and no emoji but the pictures (${emoji.join(' ') || 'none'})`);
+      await post(['theme_classic']);
+    });
+
+    // ---- Every card's name, two at a time, in all four languages at 280 × 200 and 540 × 360: one or two lines, 14 px
+    // or more, nothing cut, no word broken but at a hyphen; FIRST and THEN in capitals, whole; the pencils together.
+    await part('every name', async () => {
+      const { p, k } = C;
+      const misses = [], seen = { pairs: 0 }, uk540 = [], ruSmall = [], pics = [];
+      for (const lang of ['en', 'es', 'ru', 'uk']) {
+        await setLanguage(p, k, lang);
+        const W = wordsOf('first-then-board', lang), F = W.t('first').toLocaleUpperCase(lang), T = W.t('then').toLocaleUpperCase(lang);
+        for (const [w, h] of [[280, 200], [540, 360]]) {
+          await ftSize(p, k, w, h);
+          for (let i = 0; i < IDS.length; i += 2) {
+            const a = IDS[i], b = IDS[i + 1] || IDS[0], want = [a, b].map(id => W.t(keyOf(id)).replace(/\u00AD/g, '')).join(' ➔ ');
+            await ftPut(p, k, content(a, b));
+            const f = await settled(p, k, false, false, want), at = `${lang} ${w} × ${h}, ${want}`;
+            const cut = await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => Board21.__audit().cut);
+            seen.pairs++;
+            misses.push(...wrong(f).map(m => `${at}: ${m}`), ...cut.map(c => `${at}: cut ${c}`));
+            if (f.cards[0].word.text !== F || f.cards[1].word.text !== T) misses.push(`${at}: “${f.cards[0].word.text}”, “${f.cards[1].word.text}”`);
+            if (lang === 'uk' && w === 540 && a === 'science') uk540.push(f.cards[0].name);
+          }
+        }
+      }
+      ok(seen.pairs === 4 * 2 * Math.ceil(IDS.length / 2) && !misses.length, `all ${IDS.length} names, two at a time, in English, Español, Русский, and Українська at 280 × 200 and 540 × 360: whole, on one or two lines, 14 px or more, nothing cut, FIRST and THEN in capitals, and both pencils or neither (${misses.slice(0, 12).join(' | ') || seen.pairs + ' pairs'}${misses.length > 12 ? ` and ${misses.length - 12} more` : ''})`);
+      ok(uk540.length === 1 && uk540[0].text === 'Природознавство' && uk540[0].lines === 1, `at 540 × 360, Природознавство is whole on one line (${JSON.stringify(uk540.map(n => [n.text, n.lines]))})`);
+      // Russian long names in the smallest window: both pencils step aside. At 540 × 360 both show.
+      await setLanguage(p, k, 'ru');
+      for (const [w, h] of [[280, 200], [540, 360]]) {
+        await ftSize(p, k, w, h);
+        await ftPut(p, k, content('computer', 'sticker'));
+        const f = await settled(p, k, false, false);
+        ruSmall.push(`${w} × ${h}: ${f.cards.map(c => c.pen ? 'pencil' : 'none').join(', ')}`);
+      }
+      ok(ruSmall.join('; ') === '280 × 200: none, none; 540 × 360: pencil, pencil', `Работа за компьютером ➔ Наклейка-звёздочка: both pencils step aside at 280 × 200, both show at 540 × 360 (${ruSmall.join('; ')})`);
+      // The distance floors with the longest names: pictures 26 screen px at 280 × 200, and 40 at 540 × 360 and 300 × 600.
+      for (const [lang, a, b] of [['es', 'computer', 'sticker'], ['uk', 'science', 'fidget']]) {
+        await setLanguage(p, k, lang);
+        for (const [w, h, floor] of [[280, 200, 26], [540, 360, 40], [300, 600, 40]]) {
+          await ftSize(p, k, w, h);
+          await ftPut(p, k, content(a, b));
+          const f = await settled(p, k, false, false), px = Math.min(...f.cards.map(c => c.em)) * f.zoom;
+          pics.push({ at: `${lang} ${w} × ${h}`, px, floor, wrong: wrong(f) });
+        }
+      }
+      await setLanguage(p, k, 'en');
+      ok(pics.length === 6 && pics.every(x => x.px >= x.floor && !x.wrong.length), `long names: pictures 26 screen px or more at 280 × 200, and 40 or more at 540 × 360 and 300 × 600 (${pics.map(x => `${x.at}: ${x.px.toFixed(1)}${x.wrong.length ? ' ' + x.wrong.join(', ') : ''}`).join('; ')})`);
+    });
+    await C.ctx.close();
+
+    // ---- The panel (zoom 2): filling the board, nothing wrong, and no cap. (A smaller window's CSS layout is the same as
+    // on the Chromebook board, so it isn't checked again.)
+    const P = await ftBoard(browser, errors, true);
+    await part('the panel', async () => {
+      const { p, k } = P;
+      await setCornerClock(p, 'on');
+      const misses = [];
+      let zoom = 0, fill = null;
+      await ftSize(p, k, 'fill');
+      for (const [st, fd, td] of STATES) {
+        await ftPut(p, k, content('math', 'snack', fd, td));
+        const f = await settled(p, k, fd, td, 'Math ➔ Snack time');
+        zoom = f.zoom;
+        misses.push(...wrong(f).map(m => `${st}: ${m}`));
+        if (!fd) fill = f;
+      }
+      ok(Math.abs(zoom - 2) < 0.02, `the panel’s zoom is 2 (${zoom.toFixed(3)})`);
+      ok(!misses.length, `filling the panel: nothing cut, overlapping, or outside, and 4 px of air (${misses.slice(0, 12).join(' | ') || 'none'})`);
+      const pic = fill ? Math.min(...fill.cards.map(c => c.em)) * fill.zoom : 0, names = [fill ? Math.min(...fill.cards.map(c => c.name.fs)) * fill.zoom : 0];
+      ok(pic >= 355, `filling the panel, the smaller picture is ${pic.toFixed(1)} screen px, 355 or more: no cap`);
+      for (const [lang, a, b] of [['es', 'computer', 'sticker'], ['uk', 'science', 'fidget']]) {
+        await setLanguage(p, k, lang); await ftSize(p, k, 'fill');
+        await ftPut(p, k, content(a, b));
+        const f = await settled(p, k, false, false);
+        names.push(Math.min(...f.cards.map(c => c.name.fs)) * f.zoom);
+      }
+      ok(names.length === 3 && names.every(n => n >= 33), `filling the panel, the names are 33 screen px or more, long ones too (${names.map(n => n.toFixed(1)).join(', ')})`);
+    });
+    await P.ctx.close();
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+  }],
+  ['First/Then Board: one tap marks a card done, Then waits for First, Start over asks first, and Clear each day', async (browser) => {
+    const errors = [];
+    // Each part runs on its own: one that stops early is reported, and the next still runs.
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const MATH = { id: 'math', label: 'Math', icon: '🔢', category: 'Academic' }, SNACK = { id: 'snack', label: 'Snack time', icon: '🍎', category: 'Snack' };
+    const at = (firstDone, thenDone, more = {}) => Object.assign({ first: MATH, then: SNACK, firstDone, thenDone, undo: [], day: ftDay() }, more);
+    const STEPS = [['math', 'snack', false, false], ['math', 'snack', true, false]];
+    // The Chromebook board (zoom about 0.57), a 540 × 360 window, English, light.
+    const { ctx, p, k } = await ftBoard(browser, errors);
+    const F = (fn, arg) => p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(fn, arg);
+    const saved = () => p.evaluate(k => window.__board21.state.data.get(k) || null, k);
+    const title = () => p.locator(`.win[data-ikey="${k}"] .win-label .sub`).textContent();
+    const choose = async id => { await p.click(`.win[data-ikey="${k}"] .win-label`); await p.waitForSelector('#menu.open'); await p.click(`#menu [data-id="${id}"]`); await p.waitForTimeout(300); };
+    const post = id => p.evaluate(([k, id]) => window.__board21.state.wins.get(k).post('menu', { id }), [k, id]);
+    const picker = () => F(() => document.getElementById('picker-modal').classList.contains('active') ? document.getElementById('picker-title').textContent : '');
+    // Content as another tab saves it, then the face once it shows these checks and nothing moves. (Then 400 ms, so the
+    // next tap on a card isn't a double touch.)
+    const put = async (d, fd = d.firstDone, td = d.firstDone && d.thenDone) => {
+      await ftPut(p, k, d);
+      let f = null;
+      await eventually(async () => { f = await ftFace(p, k); return !!f.cards[0] && f.cards[0].done === fd && f.cards[1].done === td && !f.ask && !f.anims; });
+      await p.waitForTimeout(400);
+      return f;
+    };
+    const asking = async (yes = true) => { let f = null; await eventually(async () => !!(f = await ftFace(p, k)).ask === yes, 3000); return f; };
+    const middle = sel => p.evaluate(([k, sel]) => { const f = document.querySelector(`.win[data-ikey="${k}"] iframe`), r = f.getBoundingClientRect(), z = r.width / f.clientWidth, b = f.contentDocument.querySelector(sel).getBoundingClientRect(); return { x: r.left + (b.left + b.width / 2) * z, y: r.top + (b.top + b.height / 2) * z }; }, [k, sel]);
+    const holdEnter = async () => { await p.keyboard.down('Enter'); for (let i = 0; i < 10; i++) { await p.waitForTimeout(100); await p.keyboard.down('Enter'); } await p.keyboard.up('Enter'); await p.waitForTimeout(300); };
+    await ftSize(p, k, 540, 360);
+    const zoom = (await ftFace(p, k)).zoom;
+    ok(Math.abs(zoom - 0.57) < 0.03, `the Chromebook board’s zoom is about 0.57 (${zoom.toFixed(3)})`);
+
+    // ---- 1. A tap on First marks it done.
+    await part('a tap on First', async () => {
+      await put(at(false, false));
+      await ftTap(p, k, '#first');
+      let s = null, f = null;
+      const marked = await eventually(async () => { s = await saved(); f = await ftFace(p, k); return !!s && s.firstDone === true && f.cards[0].done && f.cards[1].now && f.said === 'Then, Snack time'; });
+      ok(marked && s.undo.length === 1 && !!f.cards[0].check && await title() === 'Then: Snack time' && f.cards[0].pressed === 'true' && f.cards[0].label === 'First, Math, done',
+        `a tap on First: saved done with one Undo step, its check shows, Then is current, the title bar says “${await title()}”, screen readers hear “${f && f.said}”, and First is pressed, “${f && f.cards[0] && f.cards[0].label}” (${JSON.stringify(s && { firstDone: s.firstDone, undo: s.undo.length })})`);
+    });
+
+    // ---- 2. Then waits for First: a tap on it too soon changes nothing, and points to First.
+    await part('Then waits for First', async () => {
+      let f = await put(at(false, false));
+      const before = JSON.stringify(await saved()), chimes = f.chimes, waiting = f.cards[1].disabled;
+      // (the animations the tap starts, read in the frame at the next frame)
+      await F(() => { window.__cue = null; document.getElementById('then').addEventListener('click', () => requestAnimationFrame(() => { window.__cue = document.getAnimations().map(a => ({ on: a.effect.target.id, name: a.animationName || a.transitionProperty, end: a.effect.getComputedTiming().endTime })); }), { once: true }); });
+      await ftTap(p, k, '#then');
+      let cue = null;
+      await eventually(async () => !!(cue = await F(() => window.__cue)));
+      await p.waitForTimeout(800);
+      f = await ftFace(p, k);
+      ok(waiting === 'true' && JSON.stringify(await saved()) === before && f.chimes === chimes && f.said === 'First, Math' && !f.cards[1].done,
+        `a tap on the waiting Then, which is aria-disabled (${waiting}): nothing saved, no Undo step, no chime, and screen readers hear “${f.said}”`);
+      const names = (cue || []).map(a => `${a.on} ${a.name}`).sort().join(', ');
+      ok(names === 'first cue, slot-then shake' && cue.every(a => a.end <= 700) && f.anims === 0, `Then shakes and First’s ring lights, both over within 0.7 s (${JSON.stringify(cue)}; ${f.anims} left after 0.8 s)`);
+      await ftTap(p, k, '#first');
+      await eventually(async () => (f = await ftFace(p, k)).cards[0].done);
+      ok(f.cards[1].disabled === null, `once First is done, Then isn’t aria-disabled (${f.cards[1].disabled})`);
+    });
+
+    // ---- 3. A second tap on a done First takes its check back.
+    await part('a second tap', async () => {
+      await put(at(true, false));
+      await ftTap(p, k, '#first');
+      let s = null, f = null;
+      ok(await eventually(async () => { s = await saved(); f = await ftFace(p, k); return !!s && s.firstDone === false && s.thenDone === false && !f.cards[0].done && f.cards[0].now; }),
+        `a second tap on a done First takes its check back, saved, and First is current (${JSON.stringify(s && [s.firstDone, s.thenDone])})`);
+    });
+
+    // ---- 4. A double touch counts once, on each card. (Both taps from the frame, so the gap is its own.)
+    await part('double touches', async () => {
+      await put(at(false, false));
+      await F(() => new Promise(r => { const c = document.getElementById('first'); c.click(); setTimeout(() => { c.click(); r(); }, 100); }));
+      await p.waitForTimeout(500);
+      let s = await saved();
+      ok(s.firstDone === true && s.undo.length === 1, `two taps on First 100 ms apart: one change (${JSON.stringify([s.firstDone, s.undo.length])})`);
+      await put(at(false, false));
+      await F(() => new Promise(r => { document.getElementById('first').click(); setTimeout(() => { document.getElementById('then').click(); r(); }, 200); }));
+      await p.waitForTimeout(500);
+      s = await saved();
+      const f = await ftFace(p, k);
+      ok(s.firstDone === true && s.thenDone === true && s.undo.length === 2 && !!f.allDone, `a tap on First, then one on Then 200 ms later: both count, All done (${JSON.stringify([s.firstDone, s.thenDone, s.undo.length])})`);
+    });
+
+    // ---- 5. A held key counts once.
+    await part('a held key', async () => {
+      await put(at(false, false));
+      await F(() => document.getElementById('first').focus());
+      await holdEnter();
+      const s = await saved();
+      ok(s.firstDone === true && s.undo.length === 1, `Enter held on First for about 1 s marks it once, with one Undo step (${JSON.stringify([s.firstDone, s.undo.length])})`);
+    });
+
+    // ---- 6. A long hold counts once, on the lift, and a window in front doesn't stop a tap.
+    await part('a long hold, and a window in front', async () => {
+      await put(at(false, false));
+      const m = await middle('#first');
+      await p.mouse.move(m.x, m.y); await p.mouse.down(); await p.waitForTimeout(800);
+      const during = await saved();
+      await p.mouse.up(); await p.waitForTimeout(400);
+      const after = await saved();
+      ok(during.firstDone === false && after.firstDone === true && after.undo.length === 1, `a 0.8 s hold on First marks it once, after the lift (${JSON.stringify([during.firstDone, after.firstDone, after.undo.length])})`);
+      await put(at(false, false));
+      const other = await addWin(p, 'notes');
+      await p.evaluate(([k, o]) => { const B = window.__board21, r = B.state.insts.get(k).rect; B.setRect(o, { x: r.x + r.w / 2 + 20, y: r.y, w: r.w / 2, h: r.h }); B.focusWin(o); }, [k, other]);
+      await p.waitForTimeout(500);
+      const front = await p.evaluate(([k, o]) => window.__board21.state.insts.get(o).z > window.__board21.state.insts.get(k).z, [k, other]);
+      await ftTap(p, k, '#first');
+      await p.waitForTimeout(400);
+      const s = await saved();
+      ok(front && s.firstDone === true, `a tap on First while another window covers Then still counts (${JSON.stringify({ front, firstDone: s.firstDone })})`);
+      await p.evaluate(o => window.__board21.closeWin(o, { quiet: true }), other);
+      await p.evaluate(k => window.__board21.focusWin(k), k); await p.waitForTimeout(300);
+    });
+
+    // ---- 7. Each pencil opens the picker for its card, and a pick changes that card.
+    await part('the pencils', async () => {
+      await put(at(true, true));
+      const titles = [];
+      for (const which of ['first', 'then']) {
+        await ftTap(p, k, `.pen[data-pen="${which}"]`);
+        let t = '';
+        await eventually(async () => !!(t = await picker()));
+        titles.push(t);
+        if (which === 'first') { await F(() => document.getElementById('picker-close').click()); await p.waitForTimeout(300); }
+      }
+      let s = await saved();
+      ok(titles.join(' | ') === 'Choose a First card | Choose a Then card' && s.firstDone && s.thenDone, `each pencil opens the picker for its card and marks nothing (${titles.join(' | ')})`);
+      const EN = wordsOf('first-then-board', 'en'), tile = name => p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('.aac-tile-btn', { hasText: name }).first().click();
+      await tile(EN.t('card.bubbles'));
+      ok(await eventually(async () => { s = await saved(); return s.then.id === 'bubbles' && s.thenDone === false && s.firstDone === true && !await picker(); }), `a pick on Then changes Then and takes its check off (${JSON.stringify(s && [s.then.id, s.firstDone, s.thenDone])})`);
+      await ftTap(p, k, '.pen[data-pen="first"]');
+      await eventually(async () => !!await picker());
+      await tile(EN.t('card.juice'));
+      ok(await eventually(async () => { s = await saved(); return s.first.id === 'juice' && s.firstDone === false && s.thenDone === false; }), `a pick on First takes both checks off (${JSON.stringify(s && [s.first.id, s.firstDone, s.thenDone])})`);
+    });
+
+    // ---- 8. Show pencils off hides both; Change cards… still opens the picker on First.
+    await part('Show pencils', async () => {
+      await put(at(true, false));
+      await choose('pencils');
+      let f = null;
+      ok(await eventually(async () => (f = await ftFace(p, k)).cards.every(c => !c.pen)), 'Show pencils off: no pencil on either card');
+      await choose('change');
+      let t = '';
+      ok(await eventually(async () => (t = await picker()) === 'Choose a First card'), `Change cards… opens the picker on First (${t})`);
+      await F(() => document.getElementById('picker-close').click()); await p.waitForTimeout(300);
+      await choose('pencils');
+      ok(await eventually(async () => (f = await ftFace(p, k)).cards.every(c => !!c.pen)), 'Show pencils on: both pencils again');
+    });
+
+    // ---- 9. At All done, a tap on First asks first.
+    await part('Start over asks first', async () => {
+      const allDone = () => put(at(true, true, { undo: STEPS }));
+      let f = await allDone();
+      const before = JSON.stringify(await saved()), chimes = f.chimes;
+      await ftTap(p, k, '#first');
+      f = await asking();
+      const a = f.ask;
+      ok(!!a && a.role === 'alertdialog' && a.modal === 'true' && a.name === 'Start over?' && !!a.start && a.start.text === 'Start over' && !!a.cancel && a.cancel.text === 'Cancel' && f.focus === 'ask-cancel' && f.inert,
+        `at All done, a tap on First asks “${a && a.name}” with ${a && a.cancel && a.cancel.text} and ${a && a.start && a.start.text}, focus on Cancel, and the face behind can’t be reached (${JSON.stringify(a && { role: a.role, modal: a.modal, focus: f.focus, inert: f.inert })})`);
+      ok(JSON.stringify(await saved()) === before && f.chimes === chimes && await title() === 'All done' && f.anims === 0, `opening it saves nothing, adds no Undo step, plays nothing, moves nothing, and the title bar still says “${await title()}” (${f.anims} animations)`);
+      await p.waitForTimeout(400);   // (nothing in it takes a tap for 350 ms)
+      await ftTap(p, k, '#ask-cancel');
+      f = await asking(false);
+      ok(!f.ask && !!f.allDone && f.focus === 'first' && JSON.stringify(await saved()) === before, `Cancel closes it: still All done, nothing saved, and focus on the First card (${f.focus})`);
+      await p.waitForTimeout(400);
+      await ftTap(p, k, '#first'); await asking(); await p.waitForTimeout(400);
+      await p.keyboard.press('Escape');
+      f = await asking(false);
+      ok(!f.ask && !!f.allDone && f.focus === 'first' && JSON.stringify(await saved()) === before, `Escape does the same (${f.focus})`);
+      // A tap on the box, away from its buttons, leaves it open with the focus on Cancel, so Enter still answers it.
+      await p.waitForTimeout(400);
+      await ftTap(p, k, '#first'); await asking(); await p.waitForTimeout(400);
+      await ftTap(p, k, '#ask-line'); await p.waitForTimeout(300);
+      const onBox = await ftFace(p, k);
+      await p.keyboard.press('Enter');
+      f = await asking(false);
+      ok(!!onBox.ask && onBox.focus === 'ask-cancel' && !f.ask && !!f.allDone && f.focus === 'first' && JSON.stringify(await saved()) === before,
+        `a tap on the box, away from its buttons, leaves it open with the focus on Cancel, and Enter then cancels (${JSON.stringify({ open: !!onBox.ask, focus: onBox.focus, then: f.focus })})`);
+      // Reduce motion, and a tap where All done's pill covers First.
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      await allDone();
+      await ftTap(p, k, '#first');
+      f = await asking();
+      ok(!!f.ask && f.anims === 0, `with Reduce motion it opens with nothing moving (${f.anims} animations)`);
+      await p.keyboard.press('Escape'); await asking(false);
+      await p.emulateMedia({ reducedMotion: 'no-preference' });
+      await allDone();
+      const overPill = await ftTap(p, k, '#first', '.alldone');
+      f = await asking();
+      ok(overPill && !!f.ask, 'a tap on the part of First that All done’s pill covers asks too');
+      // A tap on the dim over Then closes it, and Then keeps its check.
+      await p.waitForTimeout(400);
+      await ftTap(p, k, '#then .band');
+      f = await asking(false);
+      ok(!f.ask && f.cards[1].done && JSON.stringify(await saved()) === before, 'a tap on the dim over Then closes it, and Then keeps its check');
+      // Start over: both checks off, one Undo step, no chime, and the First card takes the focus.
+      await p.waitForTimeout(400);
+      await ftTap(p, k, '#first'); await asking(); await p.waitForTimeout(400);
+      await ftTap(p, k, '#ask-start');
+      let s = null;
+      await eventually(async () => { s = await saved(); return s.firstDone === false && s.thenDone === false; });
+      await p.waitForTimeout(400);
+      f = await ftFace(p, k);
+      ok(!f.ask && s.firstDone === false && s.thenDone === false && s.undo.length === STEPS.length + 1 && await title() === 'First: Math' && f.chimes === chimes && f.focus === 'first' && f.cards[0].label === 'First, Math' && f.cards[0].now && f.said === '',
+        `Start over: both checks off with one Undo step, the title bar “${await title()}”, no chime, focus on the First card, “${f.cards[0] && f.cards[0].label}”, and nothing more said (${JSON.stringify({ undo: s.undo.length, chimes: f.chimes - chimes, focus: f.focus, said: f.said })})`);
+      await choose('undo');
+      ok(await eventually(async () => !!(f = await ftFace(p, k)).allDone), 'Undo brings All done back');
+      // A double touch never starts over: a tap on Start over 100 ms after it opens does nothing. 500 ms after, it does.
+      await allDone();
+      await F(() => new Promise(r => { document.getElementById('first').click(); setTimeout(() => { const b = document.getElementById('ask-start'); if (b) b.click(); r(); }, 100); }));
+      f = await ftFace(p, k);
+      ok(!!f.ask && JSON.stringify(await saved()) === before, 'a tap on Start over 100 ms after it opens does nothing, and the question stays');
+      await p.waitForTimeout(500);
+      await ftTap(p, k, '#ask-start');
+      ok(await eventually(async () => { s = await saved(); return s.firstDone === false && s.thenDone === false; }), 'a real tap on Start over 500 ms after it opens starts over');
+      // The keyboard: Enter on First asks, Tab and Shift+Tab stay on its two buttons, and a held Enter asks once.
+      await allDone();
+      await F(() => document.getElementById('first').focus());
+      await p.keyboard.press('Enter');
+      const tabs = [(await asking()).focus];
+      for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) { await p.keyboard.press(key); tabs.push((await ftFace(p, k)).focus); }
+      ok(tabs.join(' › ') === 'ask-cancel › ask-start › ask-cancel › ask-start › ask-cancel', `Enter on the First card asks, and Tab and Shift+Tab stay on its two buttons (${tabs.join(' › ')})`);
+      await p.keyboard.press('Escape'); await asking(false); await p.waitForTimeout(400);
+      await F(() => document.getElementById('first').focus());
+      await holdEnter();
+      f = await ftFace(p, k);
+      ok(!!f.ask && JSON.stringify(await saved()) === before, 'Enter held on First asks once, and its repeats neither close it nor start over');
+      await p.keyboard.press('Escape'); await asking(false);
+      // From the menu: a theme and Sound leave it open, and so does the same content from another tab. Undo closes it.
+      await p.waitForTimeout(400);
+      await ftTap(p, k, '#first'); await asking();
+      await choose('theme_autumn'); const t1 = !!(await ftFace(p, k)).ask;
+      await choose('sound'); const t2 = !!(await ftFace(p, k)).ask;
+      await ftPut(p, k, await saved()); await p.waitForTimeout(400); const t3 = !!(await ftFace(p, k)).ask;
+      ok(t1 && t2 && t3, `a theme and Sound from the menu, and the same content from another tab, leave it open (${[t1, t2, t3].join(', ')})`);
+      await choose('undo');
+      ok(await eventually(async () => { f = await ftFace(p, k); return !f.ask && !f.allDone && f.cards[0].done; }), 'Undo from the menu closes it, and takes back the last change');
+      await post('theme_classic'); await post('sound');
+      // The menu's Start over asks nothing, nor does a tap on Then at All done, which takes only Then's check.
+      await allDone();
+      await choose('startOver');
+      ok(await eventually(async () => { s = await saved(); f = await ftFace(p, k); return s.firstDone === false && s.thenDone === false && !f.ask; }), 'the menu’s Start over takes both checks off with no question');
+      await allDone();
+      await ftTap(p, k, '#then');
+      ok(await eventually(async () => { s = await saved(); f = await ftFace(p, k); return s.firstDone === true && s.thenDone === false && !f.ask; }), 'a tap on Then at All done takes its check off with no question');
+      // A second tab: All done, no question. Its Start over closes this tab's question, and the focus stays on the board.
+      await allDone();
+      await ftTap(p, k, '#first'); await asking();
+      const p2 = await ctx.newPage(); p2.on('pageerror', e => errors.push('second tab: ' + e.message));
+      await p2.goto(BASE); await boardUp(p2);
+      let f2 = null;
+      await eventually(async () => !!(f2 = await ftFace(p2, k)).allDone);
+      ok(!!f2.allDone && !f2.ask, 'a second tab shows All done, and no question');
+      await p.mouse.click(1100, 600); await p.waitForTimeout(300);   // (the board, away from the window)
+      const outside = await p.evaluate(() => document.activeElement.tagName);
+      await p2.click(`.win[data-ikey="${k}"] .win-label`); await p2.waitForSelector('#menu.open'); await p2.click('#menu [data-id="startOver"]');
+      f = await asking(false);
+      const focus = await p.evaluate(k => document.activeElement === document.querySelector(`.win[data-ikey="${k}"] iframe`), k);
+      ok(outside !== 'IFRAME' && !f.ask && !f.allDone && !focus, `the second tab’s Start over closes this tab’s question, and the focus stays on the board (${outside}, ${focus ? 'moved into the window' : 'stayed'})`);
+      await p2.close();
+    });
+
+    // ---- 10. The question's room: every word whole and inside, big buttons, clear of the board's corners.
+    await part('the question’s room', async () => {
+      const looks = [], bad = [], low = [];
+      let asked = 0;
+      // (look: record side by side or stacked, where a rule sets it)
+      const ask = async (where, lang, look = true) => {
+        await put(at(true, true));
+        await ftTap(p, k, '#first');
+        const f = await asking(), a = f.ask, W = wordsOf('first-then-board', lang);
+        if (!a || !a.start || !a.cancel) { bad.push(`${where}: no question`); return f; }
+        asked++;
+        const s = a.start.rect, c = a.cancel.rect, gap = Math.max(s.l - c.r, c.l - s.r, s.t - c.b, c.t - s.b);
+        const side = Math.abs(s.t - c.t) < 1 && c.r <= s.l, stacked = s.b <= c.t && a.tab.join() === 'ask-cancel,ask-start';
+        if (look) looks.push(`${where}: ${side ? 'side by side' : stacked ? 'stacked, Start over on top' : 'neither'}`);
+        if (a.line.text !== W.t('ask.startOver') || a.start.text !== W.t('startOver') || a.cancel.text !== W.t('b21.cancel')) bad.push(`${where}: words ${a.line.text} | ${a.cancel.text} | ${a.start.text}`);
+        for (const [what, x] of [['the line', a.line], ['Start over', a.start], ['Cancel', a.cancel]]) {
+          if (!x.whole || x.lines !== 1) bad.push(`${where}: ${what} not whole on one line (${JSON.stringify({ whole: x.whole, lines: x.lines, rect: x.rect })})`);
+          if (x.rect.l < -0.5 || x.rect.t < -0.5 || x.rect.r > f.W + 0.5 || x.rect.b > f.H + 0.5) bad.push(`${where}: ${what} outside the window`);
+        }
+        for (const [what, r] of [['Start over', s], ['Cancel', c]]) if (r.w < 48 - 0.5 || r.h < 48 - 0.5) bad.push(`${where}: ${what} ${r.w.toFixed(0)} × ${r.h.toFixed(0)}`);
+        if (gap < 4 - 0.05) bad.push(`${where}: the buttons ${gap.toFixed(1)} px apart`);
+        const under = await p.evaluate(([k, b]) => {
+          const f = document.querySelector(`.win[data-ikey="${k}"] iframe`), r = f.getBoundingClientRect(), z = r.width / f.clientWidth, x = r.left + b.l * z, y = r.top + b.t * z, w = b.w * z, h = b.h * z;
+          return [...document.querySelectorAll('.picker-btn, .corner-clock, .lock-pad')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
+            .filter(e => { const m = e.getBoundingClientRect(); return Math.min(m.right, x + w) - Math.max(m.left, x) > 0.5 && Math.min(m.bottom, y + h) - Math.max(m.top, y) > 0.5; }).map(e => e.className);
+        }, [k, a.box]);
+        if (under.length) bad.push(`${where}: under ${under.join(', ')}`);
+        return f;
+      };
+      const close = async () => { await p.keyboard.press('Escape'); await asking(false); };
+      for (const theme of ['light', 'dark']) {
+        await setTheme(p, theme);
+        const f = await ask(`540 × 360, ${theme}`, 'en', theme === 'light'), a = f.ask;
+        if (a && a.start && a.cancel) for (const [what, x, bg] of [['the line', a.line, a.box.bg], ['Start over', a.start, a.start.bg], ['Cancel', a.cancel, a.cancel.bg]]) { const r = contrast(x.color, bg); if (r < 4.5) low.push(`${theme}: ${what} ${r.toFixed(2)}:1`); }
+        await close();
+      }
+      await setTheme(p, 'light');
+      await ftSize(p, k, 280, 200); await ask('280 × 200, English', 'en'); await close();
+      await setLanguage(p, k, 'es'); await ftSize(p, k, 280, 200); await ask('280 × 200, Español', 'es'); await close();
+      await setLanguage(p, k, 'en');
+      await setCornerClock(p, 'on'); await ftSize(p, k, 'fill'); await ask('filling the board', 'en', false); await close();
+      await ftSize(p, k, 540, 360);
+      ok(looks.join('; ') === '540 × 360, light: side by side; 280 × 200, English: side by side; 280 × 200, Español: stacked, Start over on top',
+        `side by side in English, stacked in Español at 280 × 200 with Start over on top and Cancel first for Tab (${looks.join('; ')})`);
+      ok(asked === 5 && !bad.length, `at 540 × 360, 280 × 200 in English and Español, and filling the board with the clock on: the line and both labels whole on one line and inside the window, both buttons 48 × 48 or more and 4 px apart, and nothing under ▦ or the clock (${bad.join('; ') || 'all'})`);
+      ok(!low.length, `the line and both labels reach 4.5:1, light and dark (${low.join('; ') || 'all'})`);
+    });
+
+    // ---- 11. Clear each day: an earlier day's checks show as none, Undo starts empty, and the first change saves today.
+    await part('Clear each day', async () => {
+      let f = await put(at(true, true, { day: ftDay(-1), undo: STEPS }), false, false);
+      const m = await ftMenuOf(p, k);
+      ok(f.cards.every(c => !c.done) && f.cards[0].now && /^Undo \(off\) \| Change cards… \| Start over \(off\) \|/.test(m) && await title() === 'First: Math',
+        `yesterday’s content, both checked, with 2 Undo steps: no checks show, First is current, Undo and Start over are greyed, and the title bar says “${await title()}” (${m.split(' | ').slice(0, 3).join(' | ')})`);
+      const was = JSON.stringify(await saved());
+      await post('startOver'); await p.waitForTimeout(400);
+      ok(JSON.stringify(await saved()) === was, 'the menu’s Start over, sent anyway, changes nothing and saves nothing');
+      await choose('daily');
+      ok(await eventually(async () => !!(f = await ftFace(p, k)).allDone), 'Clear each day off: the same content shows All done again');
+      await choose('daily');
+      await eventually(async () => { f = await ftFace(p, k); return !f.allDone && !f.anims; });
+      await p.waitForTimeout(400);
+      await ftTap(p, k, '#first');
+      let s = null;
+      ok(await eventually(async () => { s = await saved(); return s.day === ftDay() && s.firstDone === true; }) && s.thenDone === false && s.undo.length === 1 && JSON.stringify(s.undo[0]) === '["math","snack",false,false]',
+        `Clear each day on, a tap on First saves today, First done, and one Undo step with both checks off (${JSON.stringify(s && { day: s.day, firstDone: s.firstDone, thenDone: s.thenDone, undo: s.undo })})`);
+      const old = at(true, true); delete old.day;
+      f = await put(old);
+      ok(!!f.allDone, 'content with no day shows its checks');
+    });
+
+    // ---- 12. A board left open overnight clears on its own, and saves nothing.
+    await part('overnight', async () => {
+      await put(at(true, true));
+      const was = JSON.stringify(await saved());
+      await F(() => { const D = window.__RealDate = Date, ahead = 864e5; window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + ahead); } static now() { return D.now() + ahead; } }; document.dispatchEvent(new Event('visibilitychange')); });
+      let f = null;
+      const cleared = await eventually(async () => (f = await ftFace(p, k)).cards.every(c => !c.done), 3000);
+      await p.waitForTimeout(300);
+      ok(cleared && JSON.stringify(await saved()) === was, 'the next day, when the board shows again, no checks show, and nothing is saved');
+      await F(() => { window.Date = window.__RealDate; document.dispatchEvent(new Event('visibilitychange')); });
+    });
+
+    // ---- 13. Then checked alone (release 1 allowed it) waits for First.
+    await part('Then checked alone', async () => {
+      const f = await put(at(false, true), false, false);
+      ok(!f.cards[1].done && f.cards[1].disabled === 'true' && f.cards[0].now, 'Then checked and First not: Then waits, with no check');
+      await ftTap(p, k, '#first');
+      let s = null;
+      ok(await eventually(async () => { s = await saved(); return s.firstDone === true && s.thenDone === false; }), `the next tap on First saves Then’s check off (${JSON.stringify(s && [s.firstDone, s.thenDone])})`);
+    });
+
+    // ---- 14. A hand resting on the board: a tap still counts when the finger lifts. (The browser sends no click while
+    // another finger is down.) Real touches, through Chromium's own input: touchEnd lists the fingers that lift.
+    await part('a hand resting on the board', async () => {
+      const cdp = await ctx.newCDPSession(p);
+      const T = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+      const rest = { x: 1250, y: 650, id: 7 };   // (the empty board, beside the window)
+      const touch = async (sel, hand = true) => {
+        const m = await middle(sel), pt = { x: Math.round(m.x), y: Math.round(m.y), id: 8 };
+        if (hand) { await T('touchStart', [rest]); await p.waitForTimeout(150); }
+        await T('touchStart', hand ? [rest, pt] : [pt]); await p.waitForTimeout(80);
+        await T('touchEnd', [pt]); await p.waitForTimeout(150);
+        if (hand) await T('touchEnd', []);
+        await p.waitForTimeout(450);
+      };
+      await put(at(false, false));
+      await touch('#first');
+      let s = await saved(), f = await ftFace(p, k);
+      ok(s.firstDone === true && s.undo.length === 1 && f.cards[0].done, `a tap on First while a hand rests on the board marks it once (${JSON.stringify([s.firstDone, s.undo.length])})`);
+      f = await put(at(false, false));
+      const was = JSON.stringify(await saved());
+      await touch('#then');
+      f = await ftFace(p, k);
+      ok(f.said === 'First, Math' && JSON.stringify(await saved()) === was, `a tap on the waiting Then while a hand rests on the board points to First, and changes nothing (“${f.said}”)`);
+      await put(at(true, true));
+      await touch('#first'); f = await asking();
+      await p.waitForTimeout(400);
+      await touch('#ask-start');
+      s = await saved(); f = await ftFace(p, k);
+      ok(!!f.cards[0] && !f.ask && s.firstDone === false && s.thenDone === false && s.undo.length === 1 && f.focus === 'first',
+        `at All done with a hand resting on the board, a tap on First asks, and a tap on Start over starts over, with the focus on the First card (${JSON.stringify({ ask: !!f.ask, done: [s.firstDone, s.thenDone], undo: s.undo.length, focus: f.focus })})`);
+      // With no hand: the question closes under the finger, and the card under Start over (THEN) doesn't take the tap.
+      await put(at(true, true));
+      await touch('#first', false); await asking(); await p.waitForTimeout(400);
+      await touch('#ask-start', false);
+      s = await saved(); f = await ftFace(p, k);
+      ok(!f.ask && f.focus === 'first' && s.firstDone === false && s.thenDone === false && s.undo.length === 1,
+        `a touch on Start over starts over once, nothing under it takes the tap, and the focus is on the First card (${JSON.stringify({ ask: !!f.ask, focus: f.focus, saved: [s.firstDone, s.thenDone, s.undo.length] })})`);
+      await cdp.detach();
+    });
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
   }],

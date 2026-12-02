@@ -154,7 +154,7 @@ add(C, 'reset', 'Restablecer', 'Сбросить', 'Скинути', [],
 add(C, 'undo', 'Deshacer', 'Отменить', 'Скасувати', [],
     'uk "Скасувати" is also "Cancel"; if both sit on one screen, make Cancel "Закрити" or rephrase. Avoid "Відмінити" (a Russism in this sense). Said after it happens: "Se deshizo el cambio", "Отменено", "Скасовано". The button stays "Deshacer".')
 add(C, 'cancel', 'Cancelar', 'Отмена', 'Скасувати', [], '')
-add(C, 'start over', 'Empezar de nuevo', 'Начать заново', 'Почати знову', [], 'Name Picker and Zones "Start over".')
+add(C, 'start over', 'Empezar de nuevo', 'Начать заново', 'Почати знову', [], 'Name Picker, Zones, Task Timer, and First/Then "Start over".')
 add(C, 'tap', 'tocar; Toca', 'нажать; Нажми; Нажмите', 'натиснути; Натисни; Натисніть', [],
     'One student: "Toca", "Нажми", "Натисни". The teacher, or anyone at a mouse: "Toca", "Нажмите", "Натисніть". The whole class: "Toquen", "Нажмите", "Натисніть". Not Spain\'s "Pulsa". A title tooltip shows only with a mouse, so it takes the teacher form: "Toca para lanzar", "Нажмите, чтобы бросить", "Натисніть, щоб кинути". Notes too: "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". Phones say "Коснитесь" and "Торкніться"; children know "нажми" and "натисни" better.')
 add(C, 'press (a key)', 'Presiona', 'Нажми', 'Натисни', [],
@@ -300,9 +300,9 @@ add(C, 'language', 'idioma', 'язык', 'мова', [], 'uk "мова", never "
 C = 'Picture cards'
 add(C, 'card (picture card)', 'tarjeta', 'карточка', 'картка', [],
     'First/Then Board\'s picture cards. Not es "carta", nor ru "карта", a map or a playing card.')
-add(C, 'theme (colors)', 'tema', 'тема', 'тема', [], 'A widget\'s set of colors. es masculine: "🌈 Clásico".')
+add(C, 'theme (colors)', 'tema', 'тема', 'тема', [], 'A widget\'s set of colors. es masculine: "Clásico".')
 add(C, 'mark done (a card or a task)', 'marcar como listo', 'отметить, что готово', 'позначити як готове', [],
-    'First/Then Board\'s ⭐. ru not "как готовое", which reads as ready-made.')
+    'Old First/Then\'s ⭐. First/Then Board marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made.')
 add(C, 'swap (trade places)', 'intercambiar', 'поменять местами', 'поміняти місцями', [],
     'ru and uk need "местами", "місцями": without it, "поменять X и Y" reads as replace them.')
 add(C, 'routine (card group)', 'Rutina', 'Режим', 'Режим дня', [], 'uk "Режим" alone reads as a mode or a setting.')

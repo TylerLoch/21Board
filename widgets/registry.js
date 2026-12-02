@@ -218,7 +218,7 @@ self.BOARD21_WIDGETS = [
     id: 'first-then-board',
     name: 'First/Then Board',
     description: 'Pick a First card and a Then card, and mark each one done.',
-    version: '1.0.0',
+    version: '2.0.0',
     entry: 'widgets/first-then-board/index.html',
     files: ['widgets/first-then-board/index.html', 'widgets/first-then-board/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],

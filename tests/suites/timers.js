@@ -663,7 +663,8 @@ module.exports = T => {
     let e;
     ok(await eventually(async () => (e = await end()).name === 'All done!' && e.bg === e.accent) && e.btn === 'Start over' && e.bg === e.accent && !e.next,
       `Stop alarm: “All done!”, the big button Start over in the accent color, and no Next (${JSON.stringify(e)})`);
-    ok(await ttMenu(page, ik) === 'Undo | Start over | Reset activity | Edit schedule…' && await title() === 'All done', `its menu: ${await ttMenu(page, ik)}; the title bar: “${await title()}”`);
+    // (The window posts its menu after the alarm stops, so wait for it.)
+    ok(await eventually(async () => await ttMenu(page, ik) === 'Undo | Start over | Reset activity | Edit schedule…' && await title() === 'All done'), `its menu: ${await ttMenu(page, ik)}; the title bar: “${await title()}”`);
     ok((await said()).length === 1, `Stop alarm then says nothing more (${(await said()).join(' | ')})`);
     await f.locator('#btn-playpause').click();   // (Start over)
     ok(await eventually(async () => { s = await st(); return s.i === 0 && s.left === 1200 && !s.running; }) && await f.locator('#btn-next').isVisible(), `Start over: Reading at 20:00, paused, Next shown again (${JSON.stringify(s)})`);

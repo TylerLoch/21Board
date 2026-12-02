@@ -14,16 +14,16 @@
 const VERSION = '2026.12.01-20';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'f1b4836e';
+const BUILD = '25bb2292';
 const FILES = {
-  './': 'c532d19351990281',
-  'index.html': 'c532d19351990281',
-  'board.js': 'bbda9d20c90860cf',
+  './': '64858650da92d91e',
+  'index.html': '64858650da92d91e',
+  'board.js': 'e98f15a446339606',
   'sdk/board21.js': 'aaae7d09cbba76a6',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '1e893576e6effcc5',
+  'widgets/registry.js': '24996da8db0171ef',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -33,7 +33,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '7d8612e39dca6259',
+  'sdk/app.js': 'b5cd21299ac65c6c',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': '11edca7e390ac931',
   'widgets/timer/words.js': 'b29418ecee5d4da8',
@@ -75,8 +75,8 @@ const FILES = {
   'widgets/name-picker/words.js': 'f2c50691a0b0fdef',
   'widgets/first-then-board-old/index.html': 'd9c092b50565387e',
   'widgets/first-then-board-old/words.js': '0f0b49bae2afc122',
-  'widgets/first-then-board/index.html': '3128a8fb2b9e2ab8',
-  'widgets/first-then-board/words.js': 'eea8984de90cebe9',
+  'widgets/first-then-board/index.html': 'e0f9aea57cbad3f1',
+  'widgets/first-then-board/words.js': 'f101cb10b68e42c9',
   'widgets/zones-check-in/index.html': '1b4619460b5adc46',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
   'widgets/dice/index.html': '9683c85b2ed4ca37',

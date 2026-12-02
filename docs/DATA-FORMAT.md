@@ -603,14 +603,17 @@ Save keys in data and config, never the words shown, so a window shows its words
 words for older releases: First/Then saves `label` and `category` in English and draws from `id`, and Weather saves
 `advice` and `label` in English and draws from the tier and the date.
 
-The First/Then Board (`first-then-board`) saves `{ first, then, firstDone, thenDone, undo }`. A card is
+The First/Then Board (`first-then-board`) saves `{ first, then, firstDone, thenDone, undo, day }`. A card is
 `{ id, label, icon, category }`, drawn from `id`. `undo` is the cards and checks before each of the last 20 changes,
-oldest first, each as `[first id, then id, firstDone, thenDone]`. Its config is `{ theme, sound }`. `theme` is
-`classic`, `autumn`, `winter`, `spring`, `summer`, or `calm`, and is left out until one is chosen, which reads as
-`classic`. `sound` is on unless it's `false`. A window saved by an earlier release also has `sound`, `theme`, `motion`,
-`themeTrayOpen`, and `doneTrayOpen` in its content. Its first open copies `theme` into its config, with Sound on. The
-`sound` in its content isn't read. Old First/Then (`first-then-board-old`) saves what an earlier release did. It's
-temporary.
+oldest first, each as `[first id, then id, firstDone, thenDone]`. `day` is the date of the last change,
+`YYYY-MM-DD`. Then waits for First, so a `thenDone` without `firstDone` shows as not done until the next change saves
+it as `false`. Its config is `{ theme, sound, daily, pencils }`. `theme` is `classic`, `autumn`, `winter`, `spring`,
+`summer`, or `calm`, and is left out until one is chosen, which reads as `classic`. `sound`, `daily`, and `pencils` are
+on unless they're `false`. `daily` is Clear each day. While it's on, checks from an earlier `day` show as none, and Undo
+starts empty. Each device compares `day` with its own date. A window saved by an earlier release also has `sound`,
+`theme`, `motion`, `themeTrayOpen`, and `doneTrayOpen` in its content. Its first open copies `theme` into its config,
+with Sound on. The `sound` in its content isn't read. An older release ignores `day`, `daily`, and `pencils`, and drops
+them when it saves. Old First/Then (`first-then-board-old`) saves what an earlier release did. It's temporary.
 
 The Name Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made
 it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed

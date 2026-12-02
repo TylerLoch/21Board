@@ -62,12 +62,17 @@ async function taskSchedule(p, ik, tasks) {
 }
 async function ftCard(p, ik, which, search, label) {
   const f = frame(p, ik);
-  await f.locator(which === 'first' ? '#btn-first' : '#btn-then').click();
+  await f.locator(`.pen[data-pen="${which}"]`).click();   // (the card's pencil opens the picker)
   await wait(p, 300);
   await f.locator('#search-input').fill(search);
   await wait(p, 300);
   await f.locator('.aac-tile-btn', { hasText: label }).first().click();
   await wait(p, 500);
+}
+// A tap on the FIRST or THEN card marks it done, then the settle.
+async function ftTap(p, ik, which) {
+  await frame(p, ik).locator('#' + which).click();
+  await wait(p, 800);
 }
 // Rolls until the dice don't all match (a first roll of all 1s looks like dice that never rolled). With `want`, one
 // roll that lands on those values, so the shot keeps matching its alt text.
@@ -209,7 +214,7 @@ const W = {
   // (The wheel lands on Eli, as the guide's alt text says: its fair draw takes this random number.)
   'name-picker': { r: { w: 900, h: 700 }, set: async (p, ik) => { await addNames(p, ik); await choose(p, ik, 'Spinning wheel', { exact: true });
     await frame(p, ik).locator('html').evaluate(() => { crypto.getRandomValues = a => { a[0] = 4; return a; }; }); await pickName(p, ik); } },
-  'first-then-board': { r: { w: 1080, h: 760 }, set: async (p, ik) => { await ftCard(p, ik, 'first', 'math', 'Math'); await ftCard(p, ik, 'then', 'play', 'Playground'); } },
+  'first-then-board': { r: { w: 1080, h: 760 }, set: async (p, ik) => { await ftCard(p, ik, 'first', 'math', 'Math'); await ftCard(p, ik, 'then', 'play', 'Playground'); await ftTap(p, ik, 'first'); } },
   'zones-check-in': { r: { w: 560, h: 460 }, set: (p, ik) => zonesCounts(p, ik, { blue: 2, green: 9, yellow: 4, red: 1 }) },   // (the size it opens at)
   dice: { r: { w: 820, h: 560 }, set: (p, ik) => rollDice(p, ik, 3, [5, 6, 1]) },   // (the alt text says 5, 6, and 1)
   'youtube-player': { r: { w: 960, h: 580 } },
