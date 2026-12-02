@@ -481,8 +481,8 @@ test('format: numbers in English form, the time of day in words, weekdays, lists
   const F = Words.format;
   for (const loc of Object.values(Words.LOCALES)) eq([F.number(1234.5), F.number(1234.5, { minimumFractionDigits: 2 })], ['1,234.5', '1,234.50'], `number in a ${loc} window`);
   const at = (h, m) => new Date(2026, 10, 27, h, m), T = { hour: 'numeric', minute: '2-digit' };
-  const WANT = { 'en-US': ['9:05 AM', '3:05 PM', '8:05 PM', '12:00 PM'], 'es-US': ['9:05 a.m.', '3:05 p.m.', '8:05 p.m.', '12:00 p.m.'], 'ru-RU': ['9:05 утра', '3:05 дня', '8:05 вечера', '12:00 дня'], 'uk-UA': ['9:05 ранку', '3:05 дня', '8:05 вечора', '12:00 дня'] };
-  for (const [loc, want] of Object.entries(WANT)) eq([at(9, 5), at(15, 5), at(20, 5), at(12, 0)].map(d => sp(F.date(d, T, loc))), want, loc);
+  const WANT = { 'en-US': ['9:05 AM', '3:05 PM', '8:05 PM', '10:05 PM', '12:00 PM'], 'es-US': ['9:05 a.m.', '3:05 p.m.', '8:05 p.m.', '10:05 p.m.', '12:00 p.m.'], 'ru-RU': ['9:05 утра', '3:05 дня', '8:05 вечера', '10:05 вечера', '12:00 дня'], 'uk-UA': ['9:05 ранку', '3:05 дня', '8:05 вечора', '10:05 вечора', '12:00 дня'] };
+  for (const [loc, want] of Object.entries(WANT)) eq([at(9, 5), at(15, 5), at(20, 5), at(22, 5), at(12, 0)].map(d => sp(F.date(d, T, loc))), want, loc);
   eq([sp(F.date(at(15, 5), Object.assign({ hourCycle: 'h23' }, T), 'en-US')), sp(F.date(at(15, 5), Object.assign({ hourCycle: 'h23' }, T), 'ru-RU'))], ['15:05', '15:05'], '24-hour');
   eq(F.date(at(9, 0), { weekday: 'long' }, 'uk-UA'), 'п’ятниця', 'uk weekday with ’');
   eq([F.list(['red', 'yellow', 'green'], 'and', 'en-US'), F.list(['rojo', 'amarillo', 'verde'], 'and', 'es-US'), F.list(['español', 'inglés'], 'and', 'es-US'), F.list(['siete', 'ocho'], 'or', 'es-US')],

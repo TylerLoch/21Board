@@ -304,8 +304,13 @@
         o.hourCycle = 'h12';
         if (lang === 'ru' || lang === 'uk') o.dayPeriod = 'short';
       }
-      var s = new Intl.DateTimeFormat(locale, o).format(new Date(date));
+      var d = new Date(date), s = new Intl.DateTimeFormat(locale, o).format(d);
       if (lang === 'ru') s = s.replace(/полд\./g, 'дня');   // (noon: a word a child can read)
+      // (ICU says ночи from 22:00. Russian says вечера until midnight, as the Clock and the Weather do.)
+      if (lang === 'ru' && o.dayPeriod && s.indexOf('ночи') >= 0) {
+        var h = new Intl.DateTimeFormat(locale, { hour: 'numeric', hourCycle: 'h23', timeZone: o.timeZone }).formatToParts(d).filter(function (p) { return p.type === 'hour'; })[0];
+        if (h && +h.value >= 18) s = s.replace(/ночи/g, 'вечера');
+      }
       if (lang === 'uk') s = s.replace(/ʼ/g, '’');   // (the apostrophe the tables use)
       return s;
     },

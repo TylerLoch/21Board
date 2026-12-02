@@ -11,19 +11,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-25';
+const VERSION = '2026.12.01-26';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'ac29adb5';
+const BUILD = '07ef1e7f';
 const FILES = {
-  './': '0069979a97e2cd80',
-  'index.html': '0069979a97e2cd80',
-  'board.js': '29798f593f7b98c4',
-  'sdk/board21.js': '2b69a2f6112b69b1',
+  './': '8a7bea16e2168ad1',
+  'index.html': '8a7bea16e2168ad1',
+  'board.js': '3e45d7ed342b1720',
+  'sdk/board21.js': '0063154ffc30d36c',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '66f08fd9190f8a95',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '55a0f7a7fd3668b6',
+  'widgets/registry.js': '0576b2aae834a785',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -33,10 +33,10 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'e9a2b8bcc8b8a357',
+  'sdk/app.js': '443d70de7f25c524',
   'sdk/app-words.js': 'c66249d9b037dfff',
-  'widgets/timer/index.html': 'df75c83a85fb0d79',
-  'widgets/timer/words.js': '4fc40d05013376ee',
+  'widgets/timer/index.html': '6bd4025d67071771',
+  'widgets/timer/words.js': '28fd81de022e34eb',
   'widgets/timer-old/index.html': 'a65d358174d78d83',
   'widgets/timer-old/words.js': 'fc1f860589e446b1',
   'widgets/stopwatch/index.html': '45c894eb21c5b981',
@@ -81,7 +81,7 @@ const FILES = {
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
   'widgets/dice/index.html': '9683c85b2ed4ca37',
   'widgets/dice/words.js': '6943019d7028e8fa',
-  'widgets/traffic-light/index.html': 'edd2db5d97e99a16',
+  'widgets/traffic-light/index.html': '90a02e45b8a20b3a',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
   'widgets/youtube-player/index.html': 'f98ea70d0e2f7642',
   'widgets/youtube-player/video-links.js': '393d75a845b6649d',

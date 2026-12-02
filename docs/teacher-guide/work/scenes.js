@@ -256,6 +256,22 @@ for (const [id, cfg] of Object.entries(W)) {
   };
 }
 
+// ---- 4a. w-timer-keypad.jpg: the Timer card. ⌨ tapped and 7 3 0 typed on the keypad, in the window w-timer.jpg shows.
+// (The window stays chosen: the keypad closes when another window is.)
+SCENES['w-timer-keypad'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'timer');
+  await setRect(p, ik, { x: Math.round((2400 - W.timer.r.w) / 2), y: Math.round((1290 - W.timer.r.h) / 2), w: W.timer.r.w, h: W.timer.r.h });
+  await wait(p, 800);
+  const f = frame(p, ik);
+  await f.locator('#typeChip').click();
+  for (const k of ['7', '3', '0']) await f.locator(`#keys [data-k="${k}"]`).click();
+  await wait(p, 500);
+  log('  shown', JSON.stringify(await f.locator('#display').innerText()));
+  await shot(p, 'w-timer-keypad.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+
 // ---- 4b. w-name-picker-groups.jpg: the guide's eight names in two groups, beside the wheel in the Name Picker's card.
 SCENES['w-name-picker-groups'] = async () => {
   const { ctx, p } = await newBoard();

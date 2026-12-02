@@ -96,7 +96,7 @@ module.exports = T => {
     // ---- The Timer's words: its chips, their names, and its buttons' names, in English and in Russian, each as its
     // words.js has them (wordsOf).
     const timerWords = p => p.evaluate(() => {
-      const chips = [...document.querySelectorAll('#chips button')];
+      const chips = [...document.querySelectorAll('#chips button[data-min]')];   // (the presets, before ⌨)
       return { html: document.documentElement.lang, chips: chips.map(b => b.textContent).join(), names: chips.map(b => b.getAttribute('aria-label')).join(), spill: chips.filter(b => b.scrollWidth > b.clientWidth).map(b => b.textContent),
         shown: chips.filter(b => b.offsetParent).map(b => [+b.dataset.min, b.textContent]),
         buttons: ['go', 'reset', 'plus'].map(id => document.getElementById(id).getAttribute('aria-label')).join(), words: Board21.__words() };
@@ -151,7 +151,7 @@ module.exports = T => {
     await rp.evaluate(() => { const fr = document.createElement('iframe'); fr.name = 'b21-board:timer:1;es'; fr.src = 'index.html'; fr.style.cssText = 'position:fixed;left:0;top:0;width:520px;height:360px;border:0'; document.body.append(fr); });
     await rp.waitForFunction(() => { try { const w = document.querySelector('iframe').contentWindow; return !!w.Board21 && w.document.readyState !== 'loading'; } catch (e) { return false; } }, null, { timeout: 3000 });
     const es = await rp.evaluate(() => { const fr = document.querySelector('iframe'), w = fr.contentWindow, d = w.document;
-      const r = { language: w.Board21.language, context: w.Board21.context, plus: d.getElementById('plus').getAttribute('aria-label'), chips: [...d.querySelectorAll('#chips button')].map(b => b.textContent).join() }; fr.remove(); return r; });
+      const r = { language: w.Board21.language, context: w.Board21.context, plus: d.getElementById('plus').getAttribute('aria-label'), chips: [...d.querySelectorAll('#chips button[data-min]')].map(b => b.textContent).join() }; fr.remove(); return r; });
     ok(es.language === 'es' && es.context === null && es.plus === ES.plus && es.chips === ES.chips, `a frame named b21-board:timer:1;es is in Spanish before the board says anything (${JSON.stringify(es)})`);
     await rp.close();
     // Opened straight at a small size, the chips fit at once, as after a resize: the first fit waits for the window's font.

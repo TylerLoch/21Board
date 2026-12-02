@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-25';
-  const BOARD_BUILD = 'ac29adb5';
+  const BOARD_VERSION = '2026.12.01-26';
+  const BOARD_BUILD = '07ef1e7f';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -2475,9 +2475,10 @@
 
   // ---------------------------------------------------------------------
   // The timers a Traffic Light follows (and the Clock): each Timer window open on the page shown that is running,
-  // paused, or done, and each Timer running on another page (see away), as [{ id, endsAt, remaining, warnMs }], sorted by
-  // id. id is the window's ikey (on another page, "<page id>/<ikey>"); endsAt the wall-clock end while running, else
-  // null; remaining the ms left while paused, 0 when done, else null; warnMs the warning in ms, or 0. It goes to those two
+  // paused, or done, and each Timer running on another page (see away), as [{ id, endsAt, remaining, warnMs, endedAt }],
+  // sorted by id. id is the window's ikey (on another page, "<page id>/<ikey>"); endsAt the wall-clock end while running,
+  // else null; remaining the ms left while paused, 0 when done, else null; warnMs the warning in ms, or 0; endedAt when a
+  // done one's time ran out, else null (the Traffic Light stays red 30 seconds after it, TM2-15). It goes to those two
   // widgets only, as the SDK event 'timers' and in their init context, and again whenever it changes. A Timer's entry
   // comes from its content and config, which sync already. So nothing new is saved, and every tab and device works out
   // the same colors.
@@ -2520,9 +2521,9 @@
       const duration = ms(d.duration, 5 * 60000), remaining = ms(d.remaining, duration);
       const endsAt = typeof d.endsAt === 'number' && d.endsAt - now <= 864e5 ? d.endsAt : null;
       const W = this.warnMin(c) * 60000, warnMs = duration > W ? W : 0;   // (none for a timer no longer than its warning)
-      if (endsAt !== null) return { id, endsAt, remaining: null, warnMs };
-      if (remaining <= 0 && duration > 0) return { id, endsAt: null, remaining: 0, warnMs };
-      if (remaining > 0 && remaining < duration) return { id, endsAt: null, remaining, warnMs };
+      if (endsAt !== null) return { id, endsAt, remaining: null, warnMs, endedAt: null };
+      if (remaining <= 0 && duration > 0) return { id, endsAt: null, remaining: 0, warnMs, endedAt: typeof d.endedAt === 'number' && isFinite(d.endedAt) ? d.endedAt : null };
+      if (remaining > 0 && remaining < duration) return { id, endsAt: null, remaining, warnMs, endedAt: null };
       return null;
     },
     list() {
@@ -4278,7 +4279,7 @@
       this.render();
       this.el.classList.add('open');
       this.position();
-      const first = $('button', this.el);
+      const first = $('button:not(:disabled)', this.el);
       if (first && document.activeElement === win.labelEl) first.focus();
     },
 

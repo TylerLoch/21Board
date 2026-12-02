@@ -1,7 +1,7 @@
 // Timer: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
 // board: menu rows and the title bar. English for now.
-// Change any text in quotes. Keep {n} as it is. Rules: docs/TRANSLATING.md.
+// Change any text in quotes. Keep {n} and {time} as they are. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {
     'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. They show while the timer is set. The m means minutes. In English, also the choices 1m, 2m, and 5m under Warning in the menu.', max: 6, fill: { n: '15' },
@@ -50,7 +50,23 @@ Board21.words({
       en: 'Time’s up!',
       es: '¡Se acabó el tiempo!',
       ru: 'Время вышло!',
-      uk: 'Час сплив!' }
+      uk: 'Час сплив!' },
+
+    type: { note: 'Screen reader name of the ⌨ button after the presets. It opens a keypad to type any time, such as 7 3 0 for 7:30. Glossary: type.',
+      en: 'Type a time',
+      es: 'Escribir el tiempo',
+      ru: 'Написать время',
+      uk: 'Написати час' },
+    'key.del': { note: 'Screen reader name of the ⌫ key on the keypad. It takes back the last digit typed.',
+      en: 'Delete',
+      es: 'Borrar',
+      ru: 'Стереть',
+      uk: 'Стерти' },
+    endsAt: { note: 'Shown small under the time while it runs, when End time is on in the menu. {time} is the time of day it ends, such as 10:42 AM, written the window’s way.', fill: { time: '10:42 AM' },
+      en: 'Ends at {time}',
+      es: 'Termina: {time}',
+      ru: 'Закончится: {time}',
+      uk: 'Закінчиться: {time}' }
   },
   board: {
     'title.timesUp': { note: 'Title bar when the time is up. The title bar pulses then.', en: 'Time’s up' },
@@ -58,7 +74,9 @@ Board21.words({
     'title.running': { note: 'Title bar while it counts down.', en: 'Running' },
     'title.paused': { note: 'Title bar when it stops partway.', en: 'Paused' },
 
+    'menu.undo': { note: 'Menu row. Takes back the last change to the time, such as a preset, Reset, or +1:00. Greyed when there is nothing to undo.', en: 'Undo' },
     'menu.minus': { note: 'Menu row. Takes one minute off the time. Shows only with more than a minute left. It was the −1:00 button.', en: 'Subtract one minute' },
+    'menu.endTime': { note: 'Menu row with a check. While the timer runs, the time of day it ends shows under it, such as Ends at 10:42 AM. Off at first.', en: 'End time' },
 
     sound: { note: 'Menu row that opens the alarm sounds beside the menu. The chosen sound shows at its right. At time’s up the sound rings for 30 seconds.', en: 'Sound' },
     'sound.beep': { note: 'Rows beside Sound, from Beep to Alarm, are the alarm sounds. Picking one plays it.', en: 'Beep' },

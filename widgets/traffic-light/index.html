@@ -37,28 +37,38 @@
   // Content: { active: 'red' | 'yellow' | 'green' | null }, the color the teacher chose. A tap while following is also
   //   kept as the window closes, as over (see tapped), so it still shows when the window starts again (a language
   //   switch starts it again). The window drops over once it has it.
-  // Config:  { follow: true } while Follow timers is on: the light shows the color of the Timer on the page
-  //   that is closest to ending (the board's 'timers'). That color is worked out here, the same in every tab and on
-  //   every device, from what the board sends. It is never saved.
+  // Config:  { follow: true } while Follow timers is on: the light follows the board's Timers ('timers', followed). That
+  //   color is worked out here, the same in every tab and on every device, from what the board sends. It is never saved.
   const COLORS = ['red', 'yellow', 'green'];
   let state = { active: null };
   let config = {};
-  let timers = [];     // [{ id, endsAt, remaining, warnMs }]: endsAt while running, else remaining (0 when done)
+  let timers = [];     // [{ id, endsAt, remaining, warnMs, endedAt }]: endsAt while running, else remaining (0 when done)
   let tapped = null;   // a tap while following, here or in another tab: what was followed then ('' for nothing). Its color
                        // shows until that changes.
   let drawn = null;
   const following = () => config.follow === true;
 
-  // The timer with the least time left (a finished one has none, so it wins), and its color: red at the end, yellow in
-  // its warning, green before. A paused timer keeps its color. null when there is none.
+  // The light while following (TM2-15): a new time's up keeps it red for 30 seconds, while its sound rings. Then it
+  // follows the running or paused Timer with the least time left: yellow in its warning, green before. A paused Timer
+  // keeps its color. With none, a time's up keeps it red until that Timer is reset, or the next morning, when the board
+  // leaves it out. null when there's no Timer. (A Timer whose end has passed is at time's up, even before it says so.)
+  const NEW_MS = 30000;
+  const endOf = (t, now) => (t.endsAt !== null ? (t.endsAt <= now ? t.endsAt : null) : t.remaining === 0 ? (t.endedAt === null ? -Infinity : t.endedAt) : null);
   function followed(now) {
-    let best = null, left = Infinity;
+    let fresh = null, up = null, best = null, left = Infinity;
     for (const t of timers) {
+      const end = endOf(t, now);
+      if (end !== null) {
+        if (now - end < NEW_MS && (!fresh || end > fresh.end)) fresh = { t, end };
+        if (!up) up = t;
+        continue;
+      }
       const l = t.endsAt !== null ? t.endsAt - now : t.remaining;
       if (l < left) { best = t; left = l; }
     }
-    if (!best) return null;
-    return { id: best.id, color: left <= 0 ? 'red' : best.warnMs > 0 && left <= best.warnMs ? 'yellow' : 'green' };
+    if (fresh) return { id: fresh.t.id, color: 'red' };
+    if (best) return { id: best.id, color: best.warnMs > 0 && left <= best.warnMs ? 'yellow' : 'green' };
+    return up ? { id: up.id, color: 'red' } : null;
   }
   const followKey = f => (f ? f.id + ' ' + f.color : '');
   // The color on screen: the teacher's, unless it follows a timer and nothing was tapped since that timer's color changed.
@@ -84,8 +94,8 @@
     }
     plan();
   }
-  // Wakes for the next change of color: a timer reaching its warning or its end, or a running one overtaking a paused
-  // or finished one. (render also runs every second, in case a sleeping device missed one.)
+  // Wakes for the next change of color: a timer reaching its warning or its end, a time's up 30 seconds old, or a running
+  // one overtaking a paused one. (render also runs every second, in case a sleeping device missed one.)
   let wake = 0;
   function plan() {
     clearTimeout(wake);
@@ -94,8 +104,10 @@
     let next = Infinity;
     const at = t => { if (t > now && t < next) next = t; };
     for (const t of timers) {
+      const end = endOf(t, now);
+      if (end !== null) at(end + NEW_MS);
       if (t.endsAt === null) continue;
-      at(t.endsAt - t.warnMs); at(t.endsAt);
+      at(t.endsAt - t.warnMs); at(t.endsAt); at(t.endsAt + NEW_MS);
       for (const o of timers) if (o.endsAt === null) at(t.endsAt - o.remaining);
     }
     if (next < Infinity) wake = setTimeout(render, Math.min(next - now + 20, 60000));
@@ -126,7 +138,7 @@
   const readConfig = c => (c && typeof c === 'object' && !Array.isArray(c) ? c : {});
   const num = v => typeof v === 'number' && isFinite(v);
   const readTimers = l => (Array.isArray(l) ? l : []).filter(t => t && typeof t.id === 'string' && (num(t.endsAt) || num(t.remaining)))
-    .map(t => ({ id: t.id, endsAt: num(t.endsAt) ? t.endsAt : null, remaining: num(t.endsAt) ? null : t.remaining, warnMs: num(t.warnMs) && t.warnMs > 0 ? t.warnMs : 0 }));
+    .map(t => ({ id: t.id, endsAt: num(t.endsAt) ? t.endsAt : null, remaining: num(t.endsAt) ? null : t.remaining, warnMs: num(t.warnMs) && t.warnMs > 0 ? t.warnMs : 0, endedAt: num(t.endedAt) ? t.endedAt : null }));
   // The teacher's color from another tab or device. While following, it shows here too until the followed color next
   // changes, as it does where it was tapped.
   Board21.on('data', d => {
