@@ -14,11 +14,11 @@
 const VERSION = '2026.12.01-20';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '279fc182';
+const BUILD = 'd86355e7';
 const FILES = {
-  './': '3786a76835aeb409',
-  'index.html': '3786a76835aeb409',
-  'board.js': '57dd9870a94f5a43',
+  './': '89a6a7a6a2084886',
+  'index.html': '89a6a7a6a2084886',
+  'board.js': 'af074e457f98f923',
   'sdk/board21.js': 'aaae7d09cbba76a6',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
@@ -33,7 +33,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '6a8bb9532598dbb3',
+  'sdk/app.js': 'dcad103fed784483',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': '11edca7e390ac931',
   'widgets/timer/words.js': 'b29418ecee5d4da8',
@@ -41,7 +41,7 @@ const FILES = {
   'widgets/timer-old/words.js': 'fc1f860589e446b1',
   'widgets/stopwatch/index.html': '45c894eb21c5b981',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': 'de2f2dc9924a7631',
+  'widgets/task-timer/index.html': '7963c5fd54a9c74c',
   'widgets/task-timer/words.js': 'a9ac5322753202ec',
   'widgets/task-timer-old/index.html': '942a84d270fd33b1',
   'widgets/task-timer-old/words.js': '316edf69ebd23962',
@@ -51,8 +51,8 @@ const FILES = {
   'widgets/calendar/ccsd21.js': '5c56b2d6a1c6cd87',
   'widgets/calendar/ics.js': '975865f63b69a2da',
   'widgets/calendar/links.js': '57fecf07cc94471c',
-  'widgets/clock/index.html': 'ef353285f2e96216',
-  'widgets/clock/words.js': 'fab9a5e7661ba4c8',
+  'widgets/clock/index.html': '92e7fff9fce48ace',
+  'widgets/clock/words.js': 'd218908ce7cf3043',
   'widgets/notes/index.html': 'c41de1e44b4f1214',
   'widgets/notes/words.js': '9c9ba72be2083e8f',
   'widgets/notes/fonts/CrayonLibre-21Board.woff2': '7456bd198b414e6c',

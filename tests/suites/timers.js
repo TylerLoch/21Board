@@ -56,7 +56,8 @@ module.exports = T => {
   // The test's own geometry, in px from the pie's middle (y down, angles from 12 o'clock, clockwise). inCircle: the largest
   // circle inside a slice (radius R, middle circle H, a0 to a1), by a grid along its middle line, then refined. boxRoom: how
   // far a square box ({ x, y, b }: its middle and side) stays inside the slice, to the pie's edge, the middle circle, and
-  // both straight edges. boxIn: at least m.
+  // both straight edges. boxIn: at least m. edgeRoom: to the pie's edge and the middle circle alone; sideRoom: to the straight
+  // edges alone, under 0 past them. offLine: how far its middle is from the slice's middle line.
   const inCircle = (R, H, a0, a1) => {
     const th = a1 - a0, mid = (a0 + a1) / 2, room = t => Math.min(R - t, H ? t - H : Infinity, th < Math.PI ? t * Math.sin(th / 2) : t);
     let best = H, lo = H, hi = R;
@@ -71,10 +72,13 @@ module.exports = T => {
     return r;
   };
   const boxIn = (bx, R, H, a0, a1, m) => boxRoom(bx, R, H, a0, a1) >= m - 0.5;
+  const edgeRoom = (bx, R, H) => boxRoom(bx, R, H, 0, 2 * Math.PI), sideRoom = (bx, a0, a1) => boxRoom(bx, Infinity, 0, a0, a1);
+  const offLine = (bx, a0, a1) => Math.abs(bx.x * Math.cos((a0 + a1) / 2) + bx.y * Math.sin((a0 + a1) / 2));
   const boxGap = (a, b) => Math.hypot(Math.max(0, Math.abs(a.x - b.x) - (a.b + b.b) / 2), Math.max(0, Math.abs(a.y - b.y) - (a.b + b.b) / 2));
   // The pie as drawn (#pie), in its own px (CSS px), from its middle: R, the middle circle H, whether they match the slices'
   // drawn box (1 px), and each slice's angles (from the content's minutes and Fixed time), its picture and ✓ boxes from
-  // their data, its pop, and whether its picture is drawn where its data says (0.5 px).
+  // their data (found by the slice's data-i, as they draw above every slice), its pop, and whether its picture is drawn
+  // where its data says (0.5 px).
   const ttPie = async (p, ik) => {
     const d = await ttIn(p, ik, () => ({ tasks: state.tasks.map(t => ({ minutes: t.minutes })), totalMode: state.totalMode, totalMinutes: state.totalMinutes }));
     const sum = d.tasks.reduce((a, t) => a + t.minutes, 0), total = d.totalMode === 'custom' ? Math.max(sum, d.totalMinutes) : sum;
@@ -86,10 +90,10 @@ module.exports = T => {
       for (const e of svg.querySelectorAll('g.slice path:not(.tick):not(.outline), .spare')) { const b = e.getBBox(); u[0] = Math.min(u[0], b.x); u[1] = Math.min(u[1], b.y); u[2] = Math.max(u[2], b.x + b.width); u[3] = Math.max(u[3], b.y + b.height); }
       const at = (e, dx = 0, dy = 0) => e && { x: num(e, 'cx') - cx + dx, y: num(e, 'cy') - cy + dy, b: num(e, 'box') };
       const slices = Array.from(svg.querySelectorAll('g.slice'), g => {
-        const m = g.transform.baseVal.consolidate(), pop = m ? [m.matrix.e, m.matrix.f] : [0, 0], t = g.querySelector('text.pic');
+        const m = g.transform.baseVal.consolidate(), pop = m ? [m.matrix.e, m.matrix.f] : [0, 0], t = svg.querySelector(`[data-i="${g.dataset.i}"] text.pic`);
         const fs = t && parseFloat(t.getAttribute('font-size')), pic = at(t);
         const placed = !t || (Math.abs(+t.getAttribute('x') - num(t, 'cx')) <= 0.5 && Math.abs(+t.getAttribute('y') + 0.035 * fs - num(t, 'cy')) <= 0.5 && Math.abs(fs * 1.15 - num(t, 'box')) <= 0.5);
-        return { i: +g.dataset.i, now: g.classList.contains('now'), outline: !!g.querySelector('.outline'), pop, pic, tick: at(g.querySelector('path.tick')), placed };
+        return { i: +g.dataset.i, now: g.classList.contains('now'), outline: !!g.querySelector('.outline'), pop, pic, tick: at(svg.querySelector(`[data-i="${g.dataset.i}"] path.tick`)), placed };
       });
       return { cx, cy, R, H: num(svg, 'hole') || 0, drawn: [cx - R, cy - R, cx + R, cy + R].every((v, i) => Math.abs(v - u[i]) <= 1), box: u.map(Math.round), slices, zoom };
     });
@@ -826,8 +830,36 @@ module.exports = T => {
     });
     const near = (a, b, g = 4) => a.x < b.x + b.w + g && b.x < a.x + a.w + g && a.y < b.y + b.h + g && b.y < a.y + a.h + g;
     // The 12-minute pictures' floors, in screen px, from the spec's rule (calc/final.py on the bigpie mock's pies, margin
-    // max(3, 3% of R)), and the 3-minute picture's.
-    const FLOOR = { '300 × 350': [23, 9], '560 × 420': [37, 12], 'filling the board': [115, 39] };
+    // max(3, 3% of R)), and the 3-minute picture's, which may reach past its slice's edges. THIN: Clean up's ✓ at All done
+    // was this big, in CSS px, when it had to stay inside its slice.
+    const FLOOR = { '300 × 350': [23, 11], '560 × 420': [37, 16], 'filling the board': [115, 49] };
+    const THIN = { '300 × 350': 10, '560 × 420': 14, 'filling the board': 45 };
+    // The size a slice's rule gives its picture: the largest box at the middle of its largest inside circle, m inside it,
+    // no more than that circle's width less m on each side, and 0.6 R.
+    const ruleBox = (R, H, a0, a1, m) => {
+      const c = inCircle(R, H, a0, a1);
+      let lo = 0, hi = Math.min(2 * (c.rho - m), 0.6 * R);
+      for (let k = 0; k < 30; k++) { const b = (lo + hi) / 2; if (boxRoom({ x: c.x, y: c.y, b }, R, H, a0, a1) >= m) lo = b; else hi = b; }
+      return lo;
+    };
+    // The ✓ a slice's rule gives it: the largest square m inside it and 2m from its picture, up to half the picture and at
+    // least 8 px, by a grid, then a closer look.
+    const ruleTick = (sl, R, H, m) => {
+      const most = Math.max(8, sl.pic ? sl.pic.b / 2 : 0), fit = (x, y) => {
+        let lo = 0, hi = most;
+        for (let k = 0; k < 20; k++) { const b = (lo + hi) / 2, bx = { x, y, b }; if (boxRoom(bx, R, H, sl.a0, sl.a1) >= m && (!sl.pic || boxGap(bx, sl.pic) >= 2 * m)) lo = b; else hi = b; }
+        return lo;
+      };
+      let best = { b: 0 };
+      for (let i = 0; i <= 30; i++) for (let j = 1; j < 24; j++) { const t = H + (R - H) * i / 30, a = sl.a0 + (sl.a1 - sl.a0) * j / 24, x = t * Math.sin(a), y = -t * Math.cos(a), b = fit(x, y); if (b > best.b) best = { x, y, b }; }
+      for (let st = (R - H) / 60; st > 0.1; st /= 2) for (const [dx, dy] of [[st, 0], [-st, 0], [0, st], [0, -st]]) { const b = fit(best.x + dx, best.y + dy); if (b > best.b) best = { x: best.x + dx, y: best.y + dy, b }; }
+      return best.b;
+    };
+    const edges = sd => sd >= 0 ? `${sd.toFixed(1)} px inside its edges` : `${(-sd).toFixed(1)} px past its edges`;
+    // Done in a longer routine: 3 minutes of warm-up; and three 1-minute slices before 30 minutes of reading.
+    const G7 = [3, 1, 15, 12, 8, 12, 2].map((n, i) => [['⚡', '🧘', '📖', '✏️', '🔢', '🎨', '🧹'][i], 'A' + i, n, TT_SIX[i % 6][3]]);
+    const ONES = [['🎒', 'Unpack', 1, '#4f8ef7'], ['📋', 'Attendance', 1, '#f472b6'], ['🍎', 'Snack', 1, '#38bdf8'], ['📖', 'Reading', 30, '#a78bfa']];
+    const TWELVE = [5, 3, 8, 1, 10, 4, 6, 2, 9, 5, 7, 2].map((n, i) => [TT_SIX[i % 6][0], 'A' + i, n, TT_SIX[i % 6][3]]);
     for (const s of SIZES) {
       await size(s);
       await put(ttSix());
@@ -839,21 +871,30 @@ module.exports = T => {
       ok(stacked ? pie.H > 0 && a.cd && inHole(a.cd.box) : pie.H === 0 && pie.R > 0 && !!a.nowPic,
         `${L}: ${stacked ? 'stacked, the countdown inside the middle circle' : 'side by side, the current picture beside the pie'} (middle circle ${pie.H.toFixed(1)}, countdown ${JSON.stringify(a.cd && a.cd.box)})`);
       ok(pie.drawn, `${L}: #pie's middle and R match the slices as drawn (${pie.box.join(', ')} for R ${pie.R.toFixed(1)})`);
-      // 2. Every slice has its picture, m inside its slice, centered on its largest inside circle.
+      // 2. Every slice has its picture. The 12-minute ones m inside their slice, centered on its largest inside circle. Clean
+      // up's, in a short slice, on its middle line, m inside the pie's edge and the middle circle, and past its straight edges
+      // by at most a third of its width.
       const bad = [];
       for (const sl of pie.slices) {
         if (!sl.pic) { bad.push(`${sl.i}: no picture`); continue; }
         if (!sl.placed) bad.push(`${sl.i}: drawn away from its data`);
+        if (sl.minutes === 3) {
+          const e = edgeRoom(sl.pic, pie.R, pie.H), sd = sideRoom(sl.pic, sl.a0, sl.a1), off = offLine(sl.pic, sl.a0, sl.a1);
+          if (e < m - 0.5 || sd < -sl.pic.b / 3 - 0.5 || off > 0.5) bad.push(`${sl.i}: ${e.toFixed(1)} px inside the pie, ${edges(sd)}, ${off.toFixed(1)} px off its middle line`);
+          continue;
+        }
         if (!boxIn(sl.pic, pie.R, pie.H, sl.a0, sl.a1, m)) bad.push(`${sl.i}: ${boxRoom(sl.pic, pie.R, pie.H, sl.a0, sl.a1).toFixed(1)} px inside, under ${m.toFixed(1)}`);
         const c = inCircle(pie.R, pie.H, sl.a0, sl.a1);
         if (Math.hypot(c.x - sl.pic.x, c.y - sl.pic.y) > 2) bad.push(`${sl.i}: ${Math.hypot(c.x - sl.pic.x, c.y - sl.pic.y).toFixed(1)} px from its inside circle's middle`);
       }
-      ok(pie.slices.length === 6 && !bad.length, `${L}: every slice has its picture, at least ${m.toFixed(1)} px inside it, centered in its largest inside circle (${bad.join(' | ') || 'all six'})`);
-      // 3. Equal minutes, equal size; 2m between any two, as drawn.
+      ok(pie.slices.length === 6 && !bad.length, `${L}: every slice has its picture, the 12-minute ones at least ${m.toFixed(1)} px inside it and centered in its largest inside circle, Clean up's on its middle line, ${m.toFixed(1)} px inside the pie, and past its edges by at most a third of its width (${bad.join(' | ') || 'all six'})`);
+      // 3. Equal minutes, equal size, the 12-minute ones the size their slices give them (1 px); 2m between any two, as drawn.
       const twelve = pie.slices.filter(sl => sl.minutes === 12 && sl.pic).map(sl => sl.pic.b), drawnAt = sl => ({ x: sl.pic.x + sl.pop[0], y: sl.pic.y + sl.pop[1], b: sl.pic.b });
+      const rule = Math.min(...pie.slices.filter(sl => sl.minutes === 12).map(sl => ruleBox(pie.R, pie.H, sl.a0, sl.a1, m)));
       let gap = Infinity;
       for (const p1 of pie.slices) for (const p2 of pie.slices) if (p1.i < p2.i && p1.pic && p2.pic) gap = Math.min(gap, boxGap(drawnAt(p1), drawnAt(p2)));
-      ok(twelve.length === 5 && Math.max(...twelve) - Math.min(...twelve) <= 0.5 && gap >= 2 * m - 0.5, `${L}: the five 12-minute pictures are one size (${twelve.map(b => b.toFixed(1)).join(', ')}), and no two are closer than ${(2 * m).toFixed(1)} px (${gap.toFixed(1)})`);
+      ok(twelve.length === 5 && Math.max(...twelve) - Math.min(...twelve) <= 0.5 && Math.abs(Math.min(...twelve) - rule) <= 1 && gap >= 2 * m - 0.5,
+        `${L}: the five 12-minute pictures are one size (${twelve.map(b => b.toFixed(1)).join(', ')}), the size their slices give them (${rule.toFixed(1)}), and no two pictures are closer than ${(2 * m).toFixed(1)} px (${gap.toFixed(1)})`);
       // 4. As big as the rule allows: the floors, in screen px (the font size is the box / 1.15).
       const big = Math.min(...twelve) / 1.15 * z, three = pie.slices[5] && pie.slices[5].pic ? pie.slices[5].pic.b / 1.15 * z : 0;
       ok(big >= FLOOR[L][0] && three >= FLOOR[L][1], `${L}: the 12-minute pictures ${big.toFixed(1)} screen px (at least ${FLOOR[L][0]}), and Clean up's ${three.toFixed(1)} (at least ${FLOOR[L][1]})`);
@@ -892,11 +933,41 @@ module.exports = T => {
         if (near(b1, b2)) clash.push(`${n1} / ${n2}`);
       }
       ok(!clash.length && a.scroll <= a.W + 1, `${L}: every part inside the window, none overlapping or within 4 px, no sideways scroll (${clash.join(', ') || 'clear'})`);
-      // 5. A done slice too thin for a ✓ m from its edges still has one, nearer its edges: a minute of warm-up beside 59 of reading.
-      await put(ttRun(600000, 1, [['⚡', 'Warm-up', 1, '#4f8ef7'], ['📖', 'Reading', 59, '#14b8a6']])); await page.waitForTimeout(400);
-      const thin = await ttPie(page, ik), tk = thin.slices[0] && thin.slices[0].tick, tm = Math.max(3, 0.03 * thin.R);
-      ok(!!tk && tk.b >= 8 && boxIn(tk, thin.R, thin.H, thin.slices[0].a0, thin.slices[0].a1, 1) && thin.slices.every(o => !o.pic || boxGap(tk, o.pic) >= 2 * tm - 0.5),
-        `${L}: a done 1-minute slice beside a 59-minute one has its ✓, 8 px or more, inside it and clear of every picture (${tk ? `${tk.b.toFixed(1)} px, ${boxRoom(tk, thin.R, thin.H, thin.slices[0].a0, thin.slices[0].a1).toFixed(1)} px inside` : 'none'})`);
+      // 5. A thin done slice's ✓, as big as before or bigger: on its middle line, m inside the pie's edge and the middle circle,
+      // past its straight edges by at most a third of its width, and 2m from every picture and ✓. Clean up at All done, a
+      // minute of warm-up beside 59 of reading, 3 minutes of warm-up done in a longer routine (its picture kept, at least its
+      // rule's size, and its ✓ at least half that), and three 1-minute slices done (their pictures alike: one size, or none).
+      const thinBad = [], thinSaw = [];
+      for (const [d, is, least, kept] of [[ttPlan(TT_SIX, { activeIndex: 5, secondsLeft: 0 }), [5], () => THIN[L]], [ttRun(600000, 1, [['⚡', 'Warm-up', 1, '#4f8ef7'], ['📖', 'Reading', 59, '#14b8a6']]), [0], () => 8],
+        [ttRun(30000, 1, G7), [0], r => r / 2, true], [ttRun(600000, 3, ONES), [0, 1, 2], () => 8]]) {
+        await put(d); await page.waitForTimeout(400);
+        const p = await ttPie(page, ik), tm = Math.max(3, 0.03 * p.R);
+        for (const i of is) {
+          const sl = p.slices[i], tk = sl && sl.tick, rule = ruleBox(p.R, p.H, sl.a0, sl.a1, tm), most = least(rule);
+          if (!tk) { thinBad.push(`${d.tasks[i].name}: no ✓`); continue; }
+          const e = edgeRoom(tk, p.R, p.H), sd = sideRoom(tk, sl.a0, sl.a1), off = offLine(tk, sl.a0, sl.a1);
+          thinSaw.push(`${d.tasks[i].name}: ${tk.b.toFixed(1)} px, ${off.toFixed(1)} px off its middle line, ${e.toFixed(1)} px inside the pie, ${edges(sd)}${sl.pic ? `, picture ${sl.pic.b.toFixed(1)}` : ''}`);
+          if (tk.b < most - 0.01 || off > 0.5 || e < tm - 0.5 || sd < -tk.b / 3 - 0.5) thinBad.push(`${d.tasks[i].name}: not ${most.toFixed(1)} px or not in place`);
+          if (kept && !(sl.pic && sl.pic.b >= rule - 0.5)) thinBad.push(`${d.tasks[i].name}: its picture under ${rule.toFixed(1)} px`);
+          for (const o of p.slices) {
+            if (o.pic && boxGap(tk, drawnAt(o)) < 2 * tm - 0.5) thinBad.push(`${d.tasks[i].name}: ${boxGap(tk, drawnAt(o)).toFixed(1)} px from picture ${o.i}`);
+            if (o !== sl && o.tick && boxGap(tk, o.tick) < 2 * tm - 0.5) thinBad.push(`${d.tasks[i].name}: ${boxGap(tk, o.tick).toFixed(1)} px from ✓ ${o.i}`);
+          }
+        }
+        const pics = is.map(i => p.slices[i].pic ? p.slices[i].pic.b.toFixed(1) : 'none');
+        if (new Set(pics).size > 1) thinBad.push(`pictures ${pics.join(', ')}`);
+      }
+      ok(!thinBad.length, `${L}: a thin done slice's ✓, Clean up's at All done (${THIN[L]} px or more), a 1-minute warm-up's (8 px or more), a 3-minute warm-up's (half its picture's rule size or more, its picture kept), and three 1-minute slices' (8 px or more, their pictures alike), on its middle line, inside the pie, past its edges by at most a third of its width, and clear of every picture and ✓ (${thinSaw.join(' | ')}${thinBad.length ? '; ' + thinBad.join(' | ') : ''})`);
+      // 5. A bigger done slice's ✓ is as big as its own rule gives it (1 px), whatever its short neighbors do: twelve
+      // activities, All done.
+      await put(ttPlan(TWELVE, { activeIndex: 11, secondsLeft: 0 })); await page.waitForTimeout(400);
+      const tw = await ttPie(page, ik), twm = Math.max(3, 0.03 * tw.R), twBad = [], twSaw = [];
+      for (const sl of tw.slices.filter(sl => ruleBox(tw.R, tw.H, sl.a0, sl.a1, twm) >= 0.2 * tw.R)) {
+        const want = ruleTick(sl, tw.R, tw.H, twm);
+        twSaw.push(`${sl.i}: ${sl.tick ? sl.tick.b.toFixed(1) : 'none'} for ${want.toFixed(1)}`);
+        if (!sl.tick || sl.tick.b < want - 1) twBad.push(sl.i);
+      }
+      ok(twSaw.length && !twBad.length, `${L}: twelve activities, All done: each bigger slice's ✓ as big as its rule gives it, m inside its slice and 2m from its picture (${twSaw.join(', ')})`);
     }
     // 10. No sideways scroll at the sizes in between either, as a teacher resizes the window.
     const wide = [];
@@ -926,13 +997,33 @@ module.exports = T => {
         const muted = getComputedStyle(probe).color; probe.remove();
         const badge = document.querySelector('.pause-badge'), bb = badge && badge.getBoundingClientRect(), pie = $('pie'), pb = pie ? pie.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
         const np = $('now-pic'), side = np && !np.closest('.hidden') && np.getBoundingClientRect().width > 0;
-        const t = document.querySelector('g.slice.now text.pic'), pic = side ? parseFloat(getComputedStyle(np).fontSize) * 1.15 : t ? parseFloat(t.getAttribute('data-box')) : 0;
+        const t = document.querySelector('#pie .now text.pic'), pic = side ? parseFloat(getComputedStyle(np).fontSize) * 1.15 : t ? parseFloat(t.getAttribute('data-box')) : 0;
         const c = bb && { x: bb.left + bb.width / 2, y: bb.top + bb.height / 2 };
         return { color: getComputedStyle($('clock-task-time')).color, muted, d: bb ? bb.width : 0, pic, side, inPie: !!c && Math.hypot(c.x - pb.left - pb.width / 2, c.y - pb.top - pb.height / 2) + bb.width / 2 <= pb.width / 2 + 0.5,
           btn: $('btn-playpause').textContent.trim(), icon: !!$('btn-playpause').querySelector('svg'), text: $('clock-task-time').textContent };
       });
       ok(p.color === p.muted && p.d >= p.pic / 2 - 0.5 && (p.side || p.inPie) && p.btn === 'Start' && p.icon && p.text === '7:40',
         `${label(s)}, paused on Partner work at 07:40: the countdown muted, a ⏸ badge ${p.d.toFixed(1)} px on a ${p.pic.toFixed(1)} px picture${p.side ? '' : ', inside the pie'}, and ▶ ${p.btn} (${JSON.stringify(p)})`);
+    }
+    // 12. Paused, a tap on a short slice's picture picks its activity, even 0.4 of its width either side of its middle line,
+    // where it reaches past its edges: a minute of stretching between 30 of reading and 30 of writing.
+    const STRETCH = [['📖', 'Reading', 30, '#4f8ef7'], ['🤸', 'Stretch', 1, '#f472b6'], ['✏️', 'Writing', 30, '#a78bfa']];
+    for (const s of [[560, 420], [300, 350]]) {
+      await size(s);
+      const got = [];
+      for (const side of [-0.4, 0.4]) {
+        await put(ttPlan(STRETCH, { secondsLeft: 1500 })); await page.waitForTimeout(400);
+        const p = await ttPie(page, ik), sl = p.slices[1];
+        if (!sl.pic) { got.push('no picture'); continue; }
+        const mid = (sl.a0 + sl.a1) / 2, x = sl.pic.x + side * sl.pic.b * Math.cos(mid), y = sl.pic.y + side * sl.pic.b * Math.sin(mid);
+        const pt = await page.evaluate(([ik, x, y]) => {
+          const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth, svg = f.contentDocument.getElementById('pie'), b = svg.getBoundingClientRect();
+          return { x: r.left + (b.left + +svg.getAttribute('data-cx') + x) * k, y: r.top + (b.top + +svg.getAttribute('data-cy') + y) * k };
+        }, [ik, x, y]);
+        await page.mouse.click(pt.x, pt.y);
+        got.push(await eventually(() => ttIn(page, ik, () => state.activeIndex === 1), 1500) ? 'Stretch' : (['Reading', 'Stretch', 'Writing'])[await ttIn(page, ik, () => state.activeIndex)]);
+      }
+      ok(got.join() === 'Stretch,Stretch', `${label(s)}, paused: taps on Stretch's picture, 0.4 of its width either side of its middle line, pick Stretch (${got.join(', ')})`);
     }
     // 13. No red on the face, light and dark, running, paused, ringing, and All done; names and the countdown 4.5:1, each ✓ 3:1.
     await size([560, 420]);
@@ -952,8 +1043,8 @@ module.exports = T => {
       }
       const low = [];
       for (const e of document.querySelectorAll('#names .name, #clock-task-time, #all-done, #clock-total-left')) if (vis(e)) { const q = ratio(rgb(getComputedStyle(e).color), behind(e)); if (q < 4.5) low.push(`${e.textContent.trim()} ${q.toFixed(2)}`); }
-      for (const t of document.querySelectorAll('g.slice path.tick')) { const w = t.closest('g.slice').querySelector('path:not(.tick):not(.outline)'), q = ratio(rgb(getComputedStyle(t).stroke), rgb(getComputedStyle(w).fill)); if (q < 3) low.push(`✓ ${t.closest('g.slice').dataset.i} ${q.toFixed(2)}`); }
-      return { reds, low, ticks: document.querySelectorAll('g.slice path.tick').length };
+      for (const t of document.querySelectorAll('#pie path.tick')) { const i = t.closest('[data-i]').dataset.i, w = document.querySelector(`g.slice[data-i="${i}"] path:not(.tick):not(.outline)`), q = ratio(rgb(getComputedStyle(t).stroke), rgb(getComputedStyle(w).fill)); if (q < 3) low.push(`✓ ${i} ${q.toFixed(2)}`); }
+      return { reds, low, ticks: document.querySelectorAll('#pie path.tick').length };
     });
     const STATES = [['running', ttSix()], ['paused', ttPlan(TT_SIX, { activeIndex: 3, secondsLeft: 460 })], ['ringing', ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 0, alarm: true })], ['All done', ttPlan(TT_SIX, { activeIndex: 5, secondsLeft: 0 })]];
     const off = [];
@@ -971,7 +1062,7 @@ module.exports = T => {
     const done = () => ttIn(page, ik, () => {
       const $ = id => document.getElementById(id), vis = e => !!e && !e.closest('.hidden') && e.getBoundingClientRect().width > 0, b = $('btn-playpause'), r = b.getBoundingClientRect();
       const fills = new Set(Array.from(document.querySelectorAll('g.slice'), g => getComputedStyle(g.querySelector('path:not(.tick):not(.outline)')).fill));
-      return { ticks: document.querySelectorAll('g.slice path.tick').length, slices: document.querySelectorAll('g.slice').length, fills: fills.size, fin: vis($('all-done')) ? $('all-done').textContent.trim() : '',
+      return { ticks: document.querySelectorAll('#pie path.tick').length, slices: document.querySelectorAll('g.slice').length, fills: fills.size, fin: vis($('all-done')) ? $('all-done').textContent.trim() : '',
         buttons: ['btn-playpause', 'btn-next', 'btn-plus'].filter(id => vis($(id))).length, btn: b.textContent.replace(/\s+/g, ' ').trim(), icon: !!b.querySelector('svg'),
         whole: b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1 && r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, cut: Board21.__audit().cut };
     });

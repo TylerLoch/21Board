@@ -129,11 +129,11 @@ add(C, 'hide (the time)', 'ocultar', 'скрыть', 'сховати', [],
 add(C, 'noon; midnight', 'mediodía; medianoche', 'полдень; полночь', 'полудень; північ', [],
     'Clock\'s Time in words, lowercase. uk північ also means north.')
 add(C, 'o\'clock', 'en punto', 'час; часа; часов', 'година', [],
-    '"las diez en punto", "la una en punto". Hours take the article: la una, las dos. ru 1:00 is "час", also in "без пяти час"; два, три, четыре часа; пять to одиннадцать часов. uk uses the feminine order word: "перша година", "десята година".')
+    '"las diez en punto", "la una en punto". Hours take the article: la una, las dos. ru 1:00 is "час", as in "час ночи"; два, три, четыре часа; пять to одиннадцать часов. uk uses the feminine order word: "перша година", "десята година".')
 add(C, 'quarter past; half past; quarter to', 'y cuarto; y media; cuarto para', 'четверть; половина; без четверти', 'чверть на; пів на; за чверть', [],
     'Mexico says "cuarto para las once", not Spain\'s "las once menos cuarto". After the hour, ru and uk name the hour under way: 10:15 "четверть одиннадцатого", "чверть на одинадцяту"; 10:30 "половина одиннадцатого", "пів на одинадцяту"; 12:30 "половина первого". Before it: 9:45 "без четверти десять"; 10:45 "за чверть одинадцята".')
-add(C, 'minutes past; minutes to', 'y … minutos; … minutos para', '… минут шестого; без … минут шесть', '… хвилин на шосту; за … хвилин шоста', [],
-    'Clock\'s Time in words. 5:17 "las cinco y diecisiete minutos", "семнадцать минут шестого", "сімнадцять хвилин на шосту". 5:34 "veintiséis minutos para las seis", "без двадцати шести минут шесть", "за двадцять шість хвилин шоста". 5:40 "veinte para las seis". ru takes the genitive after без: без одной минуты, без двух минут. uk takes the accusative after за: за одну хвилину.')
+add(C, 'five twenty-seven', 'las cinco veintisiete', 'пять двадцать семь', 'п’ята двадцять сім', [],
+    'The time as a digital clock says it, in the Clock\'s Time in words. The hour, the minutes, and the part of the day: "five twenty-seven p.m.", "las cinco veintisiete p.m.", "пять двадцать семь дня", "п’ята двадцять сім дня". Minutes 1 to 9: "five oh five", "las cinco y cinco", "пять ноль пять", "п’ята нуль п’ять". ru and uk minutes take the feminine, for минута and хвилина: "час двадцать одна", "перша двадцять одна". With 24-hour time: "seventeen hundred", "las diecisiete en punto", "семнадцать часов", "сімнадцята година".')
 add(C, 'clock hand', 'manecilla', 'стрелка', 'стрілка', [],
     '"Arrastra una manecilla". ru and uk also mean an arrow, so next to arrow keys say "стрелку часов", "стрілку годинника".')
 add(C, 'arrow keys', 'teclas de flecha', 'клавиши со стрелками', 'клавіші зі стрілками', [],
