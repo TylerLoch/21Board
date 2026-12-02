@@ -36,6 +36,7 @@ module.exports = T => {
       { what: 'Analog, Digital, and Date, the Teaching face, Time in words', config: { analog: true, digital: true, dateView: true, face: 'teaching', words: true }, sizes: [[600, 400]] },
       { what: 'Digital, choosing the time', config: { analog: false, digital: true, dateView: false }, data: { set: { at: 1356 } }, sizes: [[440, 200]] },
       { what: 'the LCD look and Quiz', config: { analog: true, digital: true, dateView: false, led: true, quiz: true }, sizes: [[300, 300]] },
+      { what: 'Set the clock, with Choose the time', config: { analog: true, digital: true, dateView: false, led: false, quiz: false, setClock: true }, data: { set: { at: 1356 } }, sizes: [[520, 360], [360, 220]] },
       { what: 'Digital and Date', config: { analog: false, digital: true, dateView: true, led: false, quiz: false }, sizes: [[300, 300]] }].map(s => Object.assign(s, { at: [22, 36] })),
     calculator: [
       { what: 'History, In words, and Advanced keys', config: { history: true, words: true, advanced: true }, sizes: [[900, 600], [280, 400]],
@@ -250,11 +251,11 @@ module.exports = T => {
     await page.screenshot({ path: OUT + 'language-flyout-edge.png' });
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     // At Size 200%, the menu in two columns: the flyout beside it, as compact and tight as the menu, fully on screen. (A
-    // Clock's menu is long enough for two columns.)
+    // Calendar's menu is long enough for two columns.)
     await B(() => window.__board21.setBoardScale(2)); await page.waitForTimeout(400);
-    await B(() => window.__board21.openWidget('clock')); await up(page, 'clock:1');
-    await B(() => window.__board21.setRect('clock:1', { x: 10, y: 10, w: 300, h: 250 })); await page.waitForTimeout(400); await up(page, 'clock:1');
-    await openMenu(page, 'clock:1'); await page.click('#menu [data-act="lang"]'); await page.waitForSelector('#menu-sub.open'); await page.waitForTimeout(300);
+    await B(() => window.__board21.openWidget('calendar')); await up(page, 'calendar:1');
+    await B(() => window.__board21.setRect('calendar:1', { x: 10, y: 10, w: 300, h: 250 })); await page.waitForTimeout(400); await up(page, 'calendar:1');
+    await openMenu(page, 'calendar:1'); await page.click('#menu [data-act="lang"]'); await page.waitForSelector('#menu-sub.open'); await page.waitForTimeout(300);
     fl = await flyout(page);
     const cls = await B(() => ['menu', 'menu-sub'].map(id => ['compact', 'tight', 'cols'].filter(c => document.getElementById(id).classList.contains(c)).join(' ')));
     ok(cls[0] === 'compact tight cols' && cls[1] === 'compact tight' && (fl.sub.l >= fl.menu.r - 0.5 || fl.sub.r <= fl.menu.l + 0.5) && fl.sub.l >= 0 && fl.sub.t >= 0 && fl.sub.r <= fl.vw && fl.sub.b <= fl.vh,

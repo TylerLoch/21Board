@@ -269,7 +269,7 @@
   "ru": "скрыть",
   "uk": "сховати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Clock Quiz \"Hide the time\": \"Ocultar la hora\", \"Скрыть время\", \"Сховати час\". Stopwatch \"Time hidden\": \"Tiempo oculto\", \"Время скрыто\", \"Час сховано\". One verb for hide in every widget."
+  "note": "Clock's Read the clock \"Hide the time\": \"Ocultar la hora\", \"Скрыть время\", \"Сховати час\". Stopwatch \"Time hidden\": \"Tiempo oculto\", \"Время скрыто\", \"Час сховано\". One verb for hide in every widget."
  },
  {
   "en": "noon; midnight",
@@ -277,7 +277,7 @@
   "ru": "полдень; полночь",
   "uk": "полудень; північ",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Clock's Time in words, lowercase. uk північ also means north."
+  "note": "The Clock's Words line, lowercase. uk північ also means north."
  },
  {
   "en": "o'clock",
@@ -301,7 +301,15 @@
   "ru": "пять двадцать семь",
   "uk": "п’ята двадцять сім",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The time as a digital clock says it, in the Clock's Time in words. The hour, the minutes, and the part of the day: \"five twenty-seven p.m.\", \"las cinco veintisiete p.m.\", \"пять двадцать семь дня\", \"п’ята двадцять сім дня\". Minutes 1 to 9: \"five oh five\", \"las cinco y cinco\", \"пять ноль пять\", \"п’ята нуль п’ять\". ru and uk minutes take the feminine, for минута and хвилина: \"час двадцать одна\", \"перша двадцять одна\". With 24-hour time: \"seventeen hundred\", \"las diecisiete en punto\", \"семнадцать часов\", \"сімнадцята година\"."
+  "note": "The time as a digital clock says it, in the Clock's Words line. The hour, the minutes, and the part of the day: \"five twenty-seven p.m.\", \"las cinco veintisiete p.m.\", \"пять двадцать семь дня\", \"п’ята двадцять сім дня\". Minutes 1 to 9: \"five oh five\", \"las cinco y cinco\", \"пять ноль пять\", \"п’ята нуль п’ять\". ru and uk minutes take the feminine, for минута and хвилина: \"час двадцать одна\", \"перша двадцять одна\". With 24-hour time: \"seventeen hundred\", \"las diecisiete en punto\", \"семнадцать часов\", \"сімнадцята година\"."
+ },
+ {
+  "en": "set the clock to (a time); yes!",
+  "es": "pon el reloj a las; ¡Sí!",
+  "ru": "покажи на часах; Верно!",
+  "uk": "покажи на годиннику; Правильно!",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The Clock's Set the clock, to students: tú, ты, and ти. es takes la for 1 o'clock: \"Pon el reloj a la 1:30\", \"a las 4:30\". The cheer, then the time: \"¡Sí! El reloj marca las 4:30\", \"Верно! Часы показывают 4:30\", \"Правильно! Годинник показує 4:30\"."
  },
  {
   "en": "clock hand",
@@ -2013,7 +2021,7 @@
   "ru": "Показать",
   "uk": "Показати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The heading of an empty Picture window names what to do, like a button: \"Mostrar una imagen\", \"Показать картинку\", \"Показати картинку\". The Player's link box has the button \"Show\": \"Mostrar\", \"Показать\", \"Показати\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock Quiz: \"Mostrar la hora\", \"Показать время\", \"Показати час\"."
+  "note": "The heading of an empty Picture window names what to do, like a button: \"Mostrar una imagen\", \"Показать картинку\", \"Показати картинку\". The Player's link box has the button \"Show\": \"Mostrar\", \"Показать\", \"Показати\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock's Read the clock: \"Mostrar la hora\", \"Показать время\", \"Показати час\"."
  },
  {
   "en": "picture",
