@@ -619,18 +619,32 @@ The Name Picker's content has `shown` too: the id of the last pick, groups, or b
 it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
 until then, so no window gives away a pick before its show ends.
 
-The Task Timer saves `{ totalMode, totalMinutes, tasks, activeIndex, secondsLeft, running, endsAt, alarm, undo }`. An
-activity is `{ emoji, name, minutes, color }`, its name saved with its emoji in front, such as `📚 Reading`. An activity
-left with no name is saved as its emoji alone. Its window then shows Activity in its own language. All done is the last
-activity at 0 with no alarm. +1:00 gives an activity up to 60 minutes more than its own, so `secondsLeft`, and a running
-`endsAt`, can reach that far. Its saved minutes never change.
+The Task Timer saves `{ totalMode, totalMinutes, tasks, activeIndex, secondsLeft, running, endsAt, alarm, undo }`,
+with `endedAt` and `startedOn` when they're set. An activity is `{ emoji, name, minutes, color }`, its name saved with
+its emoji in front, such as `📚 Reading`. An activity left with no name is saved as its emoji alone. Its window then shows
+Activity in its own language. All done is the last activity at 0 with no alarm. +1:00 gives an activity up to 60 minutes
+more than its own, so `secondsLeft`, and a running `endsAt`, can reach that far. Its saved minutes never change.
+
+`alarm: true` is time's up: the activity at `activeIndex` has ended, and the next one waits for Start. It's never on the
+last activity, which ends on All done. An older release's time's up there opens on All done. `endedAt` is when an
+activity's time last ran out: at time's up, at All done, and while a next activity Keep going started runs. It goes once
+the teacher changes something. Time's up! shows for 10 seconds from it. At time's up and All done, a Traffic Light turns
+red from it. With Keep going, the light follows the next activity. `startedOn` is the Board Sync device where Start was
+tapped, while it runs and at time's up, as the Timer's.
+
+Its config is `{ sound, warn, warnSound, autoNext }`. `sound` is `chime`, `beep`, `bell`, `marimba`, `gentle`, `alarm`,
+or `off`, and Chime when none is saved. `warn` is the warning in minutes, 0, 1, 2, or 5, and 2 when none is saved.
+`warnSound` is the warning's soft tone, and `autoNext` is Keep going. Both are off at first. A Task Timer from before has
+no config, and reads each default.
 
 `undo` is the content before each of the last 20 changes, oldest first, `[]` when empty. A step has `activeIndex`,
-`secondsLeft`, `running`, `endsAt`, and `alarm`, plus `tasks`, `totalMode`, and `totalMinutes` when the change edited
-the schedule. Past 64 KB as JSON, the oldest steps go first. A step is read as carefully as the rest of a file.
+`secondsLeft`, `running`, `endsAt`, and `alarm`, plus `endedAt` when it was set, and `tasks`, `totalMode`, and
+`totalMinutes` when the change edited the schedule. Past 64 KB as JSON, the oldest steps go first. A step is read as
+carefully as the rest of a file.
 
-An older release, the Old Task Timer too, ignores `undo` and drops it when it saves. It shows an activity with added
-minutes as paused until that device updates.
+An older release, the Old Task Timer too, ignores `undo`, `endedAt`, and `startedOn`, and drops them when it saves. It
+leaves the config alone. At time's up it shows its own alarm. It shows an activity with added minutes as paused until that device
+updates.
 
 The Old Task Timer (`task-timer-old`) saves the same content. It's temporary.
 
