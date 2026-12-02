@@ -20,9 +20,9 @@
   [hidden] { display: none !important; }
   svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   /* The empty window: Paste link with the icons of what it takes under it, then Select file… with its own, one above
-     the other, the two groups about twice as far apart as a button and its icons. */
+     the other, the two groups three or four times as far apart as a button and its icons. */
   #ask { box-sizing: border-box; height: 100%; overflow: auto; display: flex; padding: clamp(12px, 5vmin, 32px); }
-  #ask .box { margin: auto; width: 100%; min-width: 0; max-width: 24em; display: flex; flex-direction: column; gap: .85em; }
+  #ask .box { margin: auto; width: 100%; min-width: 0; max-width: 24em; display: flex; flex-direction: column; gap: 1.4em; }
   .group { display: flex; flex-direction: column; gap: .2em; min-width: 0; }
   #help { display: none; }   /* (the icons name the sources: the line is the link box's description, for screen readers) */
   input {
@@ -59,18 +59,20 @@
   }
   /* No room (fitAsk), in this order: a label too long for its button takes two lines inside it (never cut); the names
      give way to their icons, each still named for screen readers; then the icons' gap; then, with the link box, the
-     line under it; then, while a message or the link box shows, the rows, and with the link box Select file… too.
-     Cancel and Show keep one row. */
+     line under it; then, while a message, the line, or the link box shows, the rows (and the buttons a little lower),
+     and with the link box Select file… too. Cancel and Show keep one row. */
   #ask.wrap button { white-space: normal; height: auto; min-height: clamp(48px, 13vmin, 60px); padding-block: .25em; }
   #ask.icons .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   #ask.snug .sources { gap: 0; }
   #ask.snug .src { padding-inline: .15em; }
-  #ask.tight .box { gap: .55em; }
+  #ask.tight .box { gap: .9em; }
   #ask.tight .group { gap: .1em; }
   #ask.tight .src { padding-block: .2em; }
   #ask.quiet #tip { display: none; }
   #ask.bare .sources { display: none; }
   #ask.bare.boxed #gFile { display: none; }
+  #ask.bare:not(.boxed) .box { gap: .5em; }
+  #ask.bare:not(.boxed) button { height: 44px; }
   #ask.tighter .buttons { gap: .4em; }
   #ask.tighter .buttons button { padding: 0 .3em; }   /* (never narrower than its longest word) */
   /* The player: the video site's or Google Slides' own page, filling the window on black. Nothing is drawn over it
@@ -98,6 +100,7 @@
     background: rgba(0, 0, 0, .55); color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
   .round svg, .vbtn svg.fl { stroke: none; fill: currentColor; }
   .round svg { width: 1.6em; height: 1.6em; margin-left: .15em; }
+  #bigplay { top: min(50%, calc(100% - var(--clear, 0px) - max(48px, 2.4em) - 2.3em - 6px)); }   /* (in a short window, above the bar's controls) */
   .vbar { position: absolute; left: 0; right: 0; bottom: var(--clear, 0px); display: flex; align-items: center; gap: .5em; padding: 1.6em .6em .5em; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); color: #fff; transition: opacity .25s; }
   #vid.playing:not(.show) .vbar { opacity: 0; pointer-events: none; }
   @media (prefers-reduced-motion: reduce) { .vbar { transition: none; } }
@@ -121,6 +124,14 @@
   #fmsg { margin: 0; font-weight: 600; line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; }
   #fplay { position: static; margin: .2em 0 0; background: var(--b21-accent); color: var(--b21-on-accent); box-shadow: none; }
   #fselect { flex: none; width: 100%; max-width: 16em; }
+  /* No room (fitFile): the icon goes, and the words, Play, and Select file… draw closer and smaller. */
+  #fstate.tight { padding: 6px 8px; }
+  #fstate.tight .ic { display: none; }
+  #fstate.tight .fbox { gap: .35em; }
+  #fstate.tight #fname, #fstate.tight #fmsg { font-size: 14px; line-height: 1.25; }
+  #fstate.tight #fplay { width: 48px; height: 48px; margin: 0; }
+  #fstate.tight #fplay svg { width: 22px; height: 22px; }
+  #fstate.tight #fselect { height: 48px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -267,19 +278,23 @@
   // in all four languages: change them too.)
   const MAX_FILE = 25 * 1048576, MAX_PIXELS = 50e6, MAX_ANIM = 5 * 1048576, MAX_SVG = 5 * 1048576;   // turned away above these
   const KEEP_BYTES = 1048576, KEEP_SIDE = 3840, DRAW_SIDE = 2560;            // kept as they are / drawn again at most
-  const BOX = { w: 720, h: 540, least: 360, minW: 160, minH: 120 };   // a new picture's or video file's window: within 720 × 540, at least 360 on its long side (and, with one, the window's least size: minW, minH)
+  const BOX = { w: 720, h: 540, least: 360, minW: 160, minH: 120, fileLong: 240, fileShort: 135 };   // a new picture's or video file's window: within 720 × 540, at least 360 on its long side (and, with one, the window's least size: a picture's minW × minH, a video file's fileLong × fileShort, standing up for a tall one)
 
-  // Video files (MP4, WebM, MOV), from Select file…. A video file is never copied or stored: it plays from where it is.
-  // A page can't keep a file's path, so where the browser offers one (Chromebooks, Chrome, and Edge: showOpenFilePicker)
-  // the window keeps the browser's own pointer to it, its file handle, in IndexedDB on this device (HANDLE_DB, by the
-  // file's name and size: fileKey). The window's content holds only the file's name, size, and shape. After a reload
-  // the handle opens it again: Chrome may ask again to view it, so the window shows its name and Play, and the tap asks
-  // (requestPermission). It plays from a blob: URL for this page only. Where the browser has no file handles (iPad
-  // Safari, Firefox), it plays for this page only, from the file input, and after a reload asks for the file again.
-  // From another device (Board Sync, a file) there is no handle here: the window says so. Each of these has Select
-  // file… to choose it again. Nothing is uploaded, and Board Sync, exports, and Board history carry only the content.
+  // Video files (MP4, WebM, MOV), from Select file…, or dropped on the empty window. A video file is never copied or
+  // stored: it plays from where it is. A page can't keep a file's path, so where the browser offers one (Chromebooks,
+  // Chrome, and Edge: showOpenFilePicker, or a drop's getAsFileSystemHandle) and keeps this site's storage
+  // (navigator.storage.persisted: an installed 21Board; never Incognito or Guest mode, where reading a handle back
+  // brings Chrome down), the window keeps the browser's own pointer to it, its file handle, in IndexedDB on this device
+  // (HANDLE_DB, by the file's name and size: fileKey). Elsewhere that list keeps only that the file was opened here.
+  // The window's content holds only the file's name, size, and shape. After a reload the handle opens it again: Chrome
+  // may ask again to view it, so the window shows its name and Play, and one tap asks (requestPermission) and plays. It
+  // plays from a blob: URL for this tab only, and the board's page keeps the files opened in the tab (opened), so
+  // another page, a language, or the window closed and opened again plays it without asking. With no handle, after a
+  // reload the window asks for the file again; from another device (Board Sync, a file, a template), it says so. Each
+  // of these has Select file… to choose it again. Nothing is uploaded, and Board Sync, exports, and Board history carry
+  // only the content.
   const HANDLES = typeof window.showOpenFilePicker === 'function';
-  const HANDLE_DB = '21Board files';   // (its one store, 'handles': fileKey → FileSystemFileHandle)
+  const HANDLE_DB = '21Board files';   // (its one store, 'handles': fileKey → its FileSystemFileHandle, or true: opened here, no handle kept)
   const VIDEO_TYPES = { 'video/mp4': ['.mp4', '.m4v'], 'video/webm': ['.webm'], 'video/quicktime': ['.mov'] };
   const PICTURE_TYPES = { 'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/gif': ['.gif'], 'image/webp': ['.webp'], 'image/avif': ['.avif'], 'image/svg+xml': ['.svg'] };
 
@@ -614,7 +629,7 @@
   // The empty window with no room: see the CSS. Measured, so a window with room looks as it always did: a label too
   // long for its button takes two lines inside it; the names give way to their icons where they don't fit across, then
   // the icons' gap; where it is too short, the names, then the gaps, then the line under the link box, then the rows
-  // while a message or the link box shows.
+  // while a message, the line under the buttons, or the link box shows.
   function fitAsk() {
     ask.classList.remove('wrap', 'icons', 'snug', 'tight', 'quiet', 'bare', 'tighter');
     if (ask.hidden) return;
@@ -629,7 +644,7 @@
     if (over()) ask.classList.add('icons');
     if (over()) ask.classList.add('tight');
     if (over() && boxed) ask.classList.add('quiet');
-    if (over() && (!err.hidden || boxed)) ask.classList.add('bare');
+    if (over() && (!err.hidden || !tipEl.hidden || boxed)) ask.classList.add('bare');
   }
   addEventListener('resize', fitAsk);
   link.addEventListener('input', () => { if (!err.hidden) say(''); });
@@ -735,16 +750,16 @@
   // times its CSS size (the size of windows and menus in Settings, and how far the screen shrinks the 16:9 board: 0.36
   // at 50% on a 1366 × 768 Chromebook, 0.57 at the usual 80%), so where it is drawn smaller the minimum is raised to
   // keep the player 200 px on screen as well as in its own frame. (The board sends zoom rounded to 0.01, hence the
-  // 0.005.) A picture or a video file showing has Picture's least size instead, 160 × 120, so its window can take its
-  // shape. info: the
-  // window's, as the board last sent it (none: the last one).
+  // 0.005.) A picture showing has Picture's least size instead, 160 × 120, so its window can take its shape, and a video
+  // file 240 × 135 (135 × 240 standing up), room for its messages and Select file… (least). info: the window's, as the
+  // board last sent it (none: the last one).
   const MIN_PX = 200;
   let minNow = '', winInfo = null;
   function keepMinimum(info) {
     if (info) winInfo = info;
     const zoom = winInfo && typeof winInfo.zoom === 'number' && winInfo.zoom > 0 ? winInfo.zoom : 1;   // (an older board sends none)
     const min = Math.max(MIN_PX, Math.ceil(MIN_PX / Math.max(0.1, zoom - 0.005)));
-    const [w, h] = (picture || vfile) && !changing ? [BOX.minW, BOX.minH] : [min, min];
+    const [w, h] = (picture || vfile) && !changing ? least() : [min, min];
     if (w + 'x' + h !== minNow) { minNow = w + 'x' + h; Board21.window.setMinSize(w, h); }
   }
   // In a window that fills the board, the board's own buttons (▦, and the clock beside one) sit over its bottom
@@ -757,6 +772,7 @@
       el.style.setProperty('--clear-top', (c && c.top ? px(c.top.height) : 0) + 'px');
     }
   }
+  const least = () => (vfile ? (vfile.w >= vfile.h ? [BOX.fileLong, BOX.fileShort] : [BOX.fileShort, BOX.fileLong]) : [BOX.minW, BOX.minH]);
   Board21.on('resize', info => { keepMinimum(info); keepClear(info); });
 
   // Titles (see the top). asked: the videos asked for in this page load, by titleKey (queue: not sent yet).
@@ -1036,8 +1052,8 @@
     if (!o || (info && info.maximized)) return;
     const { w, h } = o, k = Math.min(BOX.w / w, BOX.h / h, Math.max(1, BOX.least / Math.max(w, h)));
     let cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
-    const exact = cw >= BOX.minW && ch >= BOX.minH;
-    cw = Math.max(BOX.minW, cw); ch = Math.max(BOX.minH, ch);
+    const [lw, lh] = least(), exact = cw >= lw && ch >= lh;
+    cw = Math.max(lw, cw); ch = Math.max(lh, ch);
     // (Its shape kept while the board fits it in, then free again: the teacher can make it any shape.)
     if (exact) Board21.window.setAspectRatio(cw / ch);
     Board21.window.setSize(cw, ch);
@@ -1109,12 +1125,22 @@
   const maybe = f => /^image\//i.test(f.type || '') || /\.(png|jpe?g|jfif|gif|webp|avif|svgz?|hei[cf]|bmp|tiff?)$/i.test(f.name || '') || (!f.type && !/\.[a-z0-9]+$/i.test(f.name || ''));
   // The one picture pasted or dropped, or null: none, or several (left to the board, which opens a window for each).
   const oneOf = dt => { const fs = Array.from((dt && dt.files) || []).filter(maybe); return fs.length === 1 ? fs[0] : null; };
-  // Dropped on the empty window or on a picture: it goes here. (Anything else, a .21board file say, or several
+  // Dropped on the empty window or on a picture: a picture, or a video file, with its handle where the browser gives
+  // one (asked for at once, while the drop's files are there). (Anything else, a .21board file say, or several
   // pictures: the SDK passes them on to the board.)
   const dropHere = () => !ask.hidden || !pic.hidden;
   document.addEventListener('dragover', e => { if (dropHere() && e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
   document.addEventListener('drop', e => {
-    const f = dropHere() ? oneOf(e.dataTransfer) : null;
+    if (!dropHere()) return;
+    const dt = e.dataTransfer, all = Array.from((dt && dt.files) || []);
+    if (all.length === 1 && isVideoFile(all[0])) {
+      e.preventDefault();
+      let h = null;
+      try { const it = dt.items && dt.items[0]; if (HANDLES && it && typeof it.getAsFileSystemHandle === 'function') h = it.getAsFileSystemHandle(); } catch (err) { /* none */ }
+      Promise.resolve(h).then(x => openVideo(all[0], x && x.kind === 'file' ? x : null), () => openVideo(all[0], null));
+      return;
+    }
+    const f = oneOf(dt);
     if (!f) return;
     e.preventDefault();
     take(f, 'drop');
@@ -1126,7 +1152,13 @@
   let fview = '', vurl = '', vkey = '', vhandle = null, fgen = 0, muted = false, hideT = 0;   // (vurl: the blob: URL playing it, this page only, for vkey)
   const FSTATES = ['ask', 'again', 'missing', 'away', 'denied', 'cant'];
   const FMSG = { again: 'file.again', missing: 'file.missing', away: 'file.away', denied: 'file.denied', cant: 'file.cant' };
-  const opened = new Map();   // fileKey → File: files chosen or opened in this page, to play again without asking
+  // fileKey → File: the files chosen or opened in this tab, kept in memory by the board's page (this frame's parent, on
+  // the same site) while it is open, never stored, so a new frame plays one without asking (in the widget dev window,
+  // this frame's own list). Each is made in the board's page, from the file, not a copy of it, so it outlives this frame.
+  const opened = (() => { try { const b = window.parent; if (b !== window && b.__board21Host) return b.__b21PlayerFiles || (b.__b21PlayerFiles = new Map()); } catch (e) { /* another site */ } return new Map(); })();
+  function keepOpened(key, f) {
+    try { const F = window.parent !== window && window.parent.__b21PlayerFiles === opened ? window.parent.File : File; opened.set(key, new F([f], f.name, { type: f.type, lastModified: f.lastModified })); } catch (e) { opened.set(key, f); }
+  }
   const fileKey = f => f.name + '\n' + f.size;
   const cleanName = n => String(n || '').replace(/[\p{Cc}‪-‮⁦-⁩]/gu, '').trim().slice(0, 255);
   // The saved file, checked (it may come from an imported file): its name, as text only; its size; its shape.
@@ -1137,22 +1169,27 @@
     return { name, size, w, h };
   }
   const sameFile = (a, b) => (!a && !b) || (!!a && !!b && a.name === b.name && a.size === b.size && a.w === b.w && a.h === b.h);
-  // The file handles kept on this device (HANDLE_DB), by fileKey. Where they can't be kept, nothing is.
+  // The video files opened on this device (HANDLE_DB), by fileKey: each one's handle where it can be kept (see the top),
+  // else true.
   const handleDb = () => new Promise((res, rej) => { const q = indexedDB.open(HANDLE_DB, 1); q.onupgradeneeded = () => q.result.createObjectStore('handles'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-  async function keepHandle(key, h) {
+  async function keepFile(key, h) {
+    let v = true;
+    try { if (h && navigator.storage && await navigator.storage.persisted()) v = h; } catch (e) { /* no handle kept */ }
     try {
       const db = await handleDb();
-      await new Promise((res, rej) => { const tx = db.transaction('handles', 'readwrite'); tx.objectStore('handles').put(h, key); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
+      await new Promise((res, rej) => { const tx = db.transaction('handles', 'readwrite'); tx.objectStore('handles').put(v, key); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
       db.close();
     } catch (e) { /* not kept: after a reload it is asked for again */ }
   }
-  async function findHandle(key) {
+  // What this device kept for a file: its handle; true (opened here with no handle kept, or the list can't be read); or
+  // null (never opened here).
+  async function findFile(key) {
     try {
       const db = await handleDb();
-      const h = await new Promise((res, rej) => { const q = db.transaction('handles').objectStore('handles').get(key); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+      const v = await new Promise((res, rej) => { const q = db.transaction('handles').objectStore('handles').get(key); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
       db.close();
-      return h && h.kind === 'file' && typeof h.getFile === 'function' ? h : null;
-    } catch (e) { return null; }
+      return v === undefined ? null : v && v.kind === 'file' && typeof v.getFile === 'function' ? v : true;
+    } catch (e) { return true; }
   }
   // A video file chosen here, with its handle where the browser gives one: once the browser can play it (it has its
   // shape), it takes the place of what showed and is saved, only its name, size, and shape. One it can't play says so.
@@ -1172,8 +1209,8 @@
       document.body.classList.remove('busy'); clearTimeout(waitT); wait.textContent = '';
       if (!good || !w || !vh) { URL.revokeObjectURL(url); tell('file.cant'); return; }
       const name = cleanName(f.name) || 'video', key = fileKey({ name, size: f.size });
-      opened.set(key, f);
-      if (h) keepHandle(key, h);
+      keepOpened(key, f);
+      keepFile(key, h);
       video = null; picture = null; changing = false; link.value = ''; link.blur();   // (in the place of what showed; the History stays)
       dropVideo();
       vfile = { name, size: f.size, w, h: vh };
@@ -1186,25 +1223,25 @@
     stop = setTimeout(() => end(false), 20000);
     probe.src = url;
   }
-  // A saved video file, opened again: this page's own copy of it, else its handle on this device (where Chrome asks
+  // A saved video file, opened again: the file opened in this tab, else its handle on this device (where Chrome asks
   // again: its name and Play), else what happened and Select file….
   async function loadFile() {
     const f = vfile, key = fileKey(f), n = ++fgen;
     if (vurl && vkey === key) { fview = 'play'; show(); return; }
     const mine = opened.get(key);
     if (mine) { setUrl(URL.createObjectURL(mine), key); fview = 'play'; show(); return; }
-    if (!HANDLES) { fview = 'again'; show(); return; }
     fview = 'wait'; show();
-    const h = await findHandle(key);
+    const h = await findFile(key);
     if (n !== fgen || vfile !== f) return;
     if (!h) { fview = 'away'; show(); return; }
+    if (h === true) { fview = 'again'; show(); return; }
     let state = 'granted';
     try { state = await h.queryPermission({ mode: 'read' }); } catch (e) { /* (no permissions on handles) */ }
     if (n !== fgen || vfile !== f) return;
     if (state === 'granted') { openHandle(h, n); return; }
     vhandle = h; fview = 'ask'; show();
   }
-  async function openHandle(h, n) {
+  async function openHandle(h, n, go) {
     const f = vfile;
     let file;
     try { file = await h.getFile(); } catch (e) {
@@ -1212,8 +1249,9 @@
       fview = e && e.name === 'NotAllowedError' ? 'denied' : 'missing'; show(); return;
     }
     if (n !== fgen || vfile !== f) return;
-    opened.set(fileKey(f), file);
+    keepOpened(fileKey(f), file);
     setUrl(URL.createObjectURL(file), fileKey(f)); fview = 'play'; show();
+    if (go) playVideo();
   }
   // Play, where Chrome asks again to view the file: the tap asks, then it plays.
   $('fplay').addEventListener('click', async () => {
@@ -1222,7 +1260,7 @@
     let state = 'denied';
     try { state = await h.requestPermission({ mode: 'read' }); } catch (e) { /* refused */ }
     if (n !== fgen) return;
-    if (state === 'granted') openHandle(h, n); else { fview = 'denied'; show(); }
+    if (state === 'granted') openHandle(h, n, true); else { fview = 'denied'; show(); }
   });
   function setUrl(url, key) { if (vurl && vurl !== url) URL.revokeObjectURL(vurl); vurl = url; vkey = key; }
   // The video goes: it stops, and its blob: URL with it.
@@ -1244,7 +1282,14 @@
       vid.classList.add('show');
       paint();
     }
+    fitFile();
   }
+  // No room for the message or the name and Play: see the CSS.
+  function fitFile() {
+    fstate.classList.remove('tight');
+    if (!fstate.hidden && fstate.scrollHeight > fstate.clientHeight + 1) fstate.classList.add('tight');
+  }
+  addEventListener('resize', fitFile);
   // Its simple controls. It waits on its first frame, never playing by itself; a tap on it plays or pauses it.
   const PLAY_SVG = '<svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>';
   const PAUSE_SVG = '<svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';

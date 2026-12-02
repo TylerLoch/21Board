@@ -2013,7 +2013,7 @@
   "ru": "Показать",
   "uk": "Показати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The heading of an empty Picture window names what to do, like a button: \"Mostrar una imagen\", \"Показать картинку\", \"Показати картинку\". The Player's empty window is \"Paste a link\" now, and its button \"Show\": \"Mostrar\", \"Показать\", \"Показати\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock Quiz: \"Mostrar la hora\", \"Показать время\", \"Показати час\"."
+  "note": "The heading of an empty Picture window names what to do, like a button: \"Mostrar una imagen\", \"Показать картинку\", \"Показати картинку\". The Player's link box has the button \"Show\": \"Mostrar\", \"Показать\", \"Показати\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock Quiz: \"Mostrar la hora\", \"Показать время\", \"Показати час\"."
  },
  {
   "en": "picture",
@@ -2109,7 +2109,7 @@
   "ru": "ссылка",
   "uk": "посилання",
   "source": "NL-2023-10-ES p6 (https://drive.google.com/file/d/1kF_RBmMaYG7osDDYSBVjl7au_G3iJ5em/view); NL-2023-10-RU p6 (https://drive.google.com/file/d/1UA0htY37lz7dwua55YO33E-od4WvlykI/view); NL-2023-10-UK p6 (https://drive.google.com/file/d/16jX2LXH6mrKVl5c2JmJ44TH_0A0i4r1i/view)",
-  "note": "District: \"haga clic en los enlaces\", \"нажмите на ссылку\", \"натисніть на посилання\". Write \"enlace\", not \"liga\", which Mexicans say aloud, or Google's \"vínculo\". To the teacher: \"Pega un enlace de video\", \"Вставьте ссылку\", \"Вставте посилання\". The Player's heading, \"Paste a link\": \"Pegar un enlace\", \"Вставить ссылку\", \"Вставити посилання\". A link from a site: \"ссылка с YouTube\", \"посилання з YouTube\". uk \"посилання\" is neuter and never declines: \"Потрібне посилання\". Brands never decline."
+  "note": "District: \"haga clic en los enlaces\", \"нажмите на ссылку\", \"натисніть на посилання\". Write \"enlace\", not \"liga\", which Mexicans say aloud, or Google's \"vínculo\". To the teacher: \"Pega un enlace de video\", \"Вставьте ссылку\", \"Вставте посилання\". The Player's button \"Paste link\": \"Pegar enlace\", \"Вставить ссылку\", \"Вставити посилання\". A link from a site: \"ссылка с YouTube\", \"посилання з YouTube\". uk \"посилання\" is neuter and never declines: \"Це не посилання на відео\". Brands never decline."
  },
  {
   "en": "offline; no Internet",
@@ -2125,7 +2125,7 @@
   "ru": "папка",
   "uk": "папка",
   "source": "HB-RU p34 (https://ccsd21.org/wp-content/uploads/2017/04/1617ParentStudentHandbookRussian.pdf)",
-  "note": "A Google Drive folder. \"That’s a folder. Paste a link to one video.\": \"Es una carpeta. Pega el enlace de un solo video.\", \"Это папка. Вставьте ссылку на одно видео.\", \"Це папка. Вставте посилання на одне відео.\""
+  "note": "A Google Drive folder. \"That’s a folder. Copy a link to one video.\": \"Es una carpeta. Copia el enlace de un solo video.\", \"Это папка. Скопируйте ссылку на одно видео.\", \"Це папка. Скопіюйте посилання на одне відео.\""
  },
  {
   "en": "document; spreadsheet; presentation",
@@ -2141,7 +2141,7 @@
   "ru": "слайды",
   "uk": "слайди",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "A Google Slides presentation in a short label, such as \"The slides come back…\" and \"Change slides\". The Player keeps Google's English names, Google Slides and Google Drive, in every language. The presentation row has the names in Google's own menus."
+  "note": "A Google Slides presentation in a short label, such as \"The slides come back…\" and \"Remove slides\". The Player keeps Google's English names, Google Slides and Google Drive, in every language. The presentation row has the names in Google's own menus."
  },
  {
   "en": "list of videos; playlist",

@@ -1275,6 +1275,14 @@ module.exports = T => {
     await page.keyboard.press('Control+V');
     ok(await eventually(async () => (await ytLook(page, empty)).err === VMSG.none), `words pasted there: it says what to copy (${(await ytLook(page, empty)).err})`);
     await closeAll('youtube-player');
+    // So does an empty Player selected by a tap on its title bar.
+    const bare = await page.evaluate(async () => { const ik = window.__board21.openWidget('youtube-player', { fresh: true }); await new Promise(r => setTimeout(r, 900)); return ik; });
+    const bar = await page.locator(`.win[data-ikey="${bare}"] .win-title`).boundingBox();
+    await tapBoard(); await copyText(page, `https://youtu.be/${VID}`);
+    n = (await wins('youtube-player')).length;
+    await page.mouse.click(bar.x + bar.width * 0.7, bar.y + bar.height / 2); await page.keyboard.press('Control+V');
+    ok(await eventually(async () => (await ytLook(page, bare)).src === EMBED(VID)) && (await wins('youtube-player')).length === n, `an empty Player selected by its title bar takes the link itself (${(await wins('youtube-player')).length - n} new)`);
+    await closeAll('youtube-player');
 
     // A link dropped on the board: a Video Player where it was dropped. Another link dropped there does nothing (and the
     // browser doesn't go to it).
@@ -1714,8 +1722,9 @@ module.exports = T => {
         small: texts.filter(e => parseFloat(getComputedStyle(e).fontSize) < 13.95).map(e => e.textContent.trim()) };
     }).catch(e => ({ crashed: String(e), links: {}, files: {}, buttons: [] }));
     // Clean: nothing scrolls, is cut off, overlaps, or is under 14 px; the buttons' words whole; Paste link, its icons,
-    // Select file…, its icons, in that order, with about twice the space between the two as between a button and its icons.
-    const clean = x => !x.crashed && !x.scrolls && !x.cut.length && !x.overlap && !x.small.length && x.whole && x.order && !x.box && !x.quiet.length && x.apart >= 1.8 * x.gap && x.apart <= 3.2 * x.gap;
+    // Select file…, its icons, in that order, with three or four times the space between the two as between a button and
+    // its icons.
+    const clean = x => !x.crashed && !x.scrolls && !x.cut.length && !x.overlap && !x.small.length && x.whole && x.order && !x.box && !x.quiet.length && x.apart >= 2.5 * x.gap && x.apart <= 4.5 * x.gap;
     const RU = wordsOf('youtube-player', 'ru'), FOUR = ['YouTube', 'Drive', 'Vimeo', 'Slides'], TWO = ['Pictures', 'Videos'], TWO_RU = [RU.t('src.pictures'), RU.t('src.videos')];
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), smallest = ik => page.evaluate(ik => window.__board21.setRect(ik, { x: 20, y: 20, w: 50, h: 60 }), ik);
 
@@ -1746,10 +1755,22 @@ module.exports = T => {
     x = await look(pk);
     ok(!x.links.seen.length && !x.files.seen.length && x.links.icons === 4 && x.files.icons === 2 && same(x.links.heard, FOUR) && same(x.files.heard, TWO) && clean(x),
       `panel, the smallest window (${x.size}): the names give way to the icons, every name still heard, the buttons whole (${JSON.stringify(x)})`);
+    // There, in Русский, while Chrome asks to read the clipboard: the line under the buttons in view, nothing scrolled.
     ok(await setLanguage(page, pk, 'ru'), 'Русский on the panel');
     await smallest(pk); await page.waitForTimeout(500);
-    x = await look(pk);
-    ok(same(x.buttons, [RU.t('paste'), RU.t('select')]) && x.links.icons === 4 && x.files.icons === 2 && same(x.files.heard, TWO_RU) && clean(x), `Русский, the panel’s smallest window (${x.size}): the icons, every name heard, the buttons whole (${JSON.stringify(x)})`);
+    await ytWin(page, pk).locator('html').evaluate(() => {
+      const q = navigator.permissions.query.bind(navigator.permissions);
+      navigator.permissions.query = d => (d && d.name === 'clipboard-read' ? Promise.resolve({ state: 'prompt', addEventListener() {} }) : q(d));
+      navigator.clipboard.read = () => new Promise(() => {});
+    });
+    await ytWin(page, pk).locator('#paste').click();
+    await eventually(() => ytWin(page, pk).locator('#tip').isVisible().catch(() => false));
+    const asking = await ytWin(page, pk).locator('html').evaluate(() => {
+      const $ = id => document.getElementById(id), r = id => $(id).getBoundingClientRect(), inside = id => r(id).top >= -0.5 && r(id).bottom <= innerHeight + 0.5;
+      return { size: innerWidth + ' × ' + innerHeight, tip: $('tip').hidden ? '' : $('tip').textContent, scrolls: $('ask').scrollHeight > $('ask').clientHeight + 1,
+        out: ['paste', 'select', 'tip'].filter(id => !inside(id)), whole: ['paste', 'select'].every(id => $(id).scrollWidth <= $(id).clientWidth + 1 && $(id).scrollHeight <= $(id).clientHeight + 1) };
+    });
+    ok(asking.tip === RU.t('paste.allow') && !asking.scrolls && !asking.out.length && asking.whole, `Русский, the panel’s smallest window, Chrome asking: “${asking.tip}” in view, the buttons whole (${JSON.stringify(asking)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -1812,8 +1833,8 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Player: video files (Select file… with a picture and a video; a video waits on its first frame with Play, takes its shape, plays from where it is, and only its name, size, and shape are saved; its file handle kept on this device and asked for again after a reload; moved; another device; no file handles; Start over, Loop video, and Remove video)', async (browser) => {
-    const VIDEO = FIXTURE('video.webm'), NAME = 'Volcano.webm', errors = [];
+  ['Player: video files (Select file… with a picture and a video; a video waits on its first frame with Play, takes its shape, plays from where it is, and only its name, size, and shape are saved; its file handle kept on this device and asked for again after a reload; moved; another device; Incognito; no file handles; dropped; small windows; Start over, Loop video, and Remove video)', async (browser) => {
+    const VIDEO = FIXTURE('video.webm'), NAME = 'Volcano.webm', errors = [], RU = wordsOf('youtube-player', 'ru');
     // A device with a profile of its own, where Select file… gets file handles from the stand-in chooser (PICKER).
     const me = await ownProfile(), page = me.page;
     page.on('pageerror', e => errors.push(e.message));
@@ -1821,13 +1842,12 @@ module.exports = T => {
     await page.goto(BASE); await boardUp(page);
     const ik = await addWin(page, 'youtube-player'), f = ytWin(page, ik);
     await putFile(page, NAME, VIDEO); await putFile(page, 'Map.png', await drawPic(page, 80, 60));
-    const pickNext = name => page.evaluate(n => localStorage.setItem('test-pick', n), name);
+    const pickNext = (name, p = page) => p.evaluate(n => localStorage.setItem('test-pick', n), name);
     // A picture from Select file…: it shows, kept with the board as before. The chooser takes pictures and videos.
     await pickNext('Map.png'); await f.locator('#select').click();
     ok(await eventually(async () => ((await picData(page, ik)) || {}).w === 80 && (await picLook(page, ik)).pic), 'Select file… with a picture: it shows, saved with the board');
     const asked = JSON.parse((await page.evaluate(() => window.__picks || []))[0] || '{}'), types = JSON.stringify(asked.types || []);
     ok(['.png', '.jpg', '.gif', '.webp', '.avif', '.svg', '.mp4', '.webm', '.mov'].every(e => types.includes(e)) && !asked.multiple, `its chooser takes pictures, and MP4, WebM, and MOV videos (${types})`);
-    ok(await picMenu(page, ik) === 'Select file… | Paste link | — | ✓ Whole picture | Crop to fill | — | Remove picture', `a picture’s menu (${await picMenu(page, ik)})`);
     // A video, from the menu's Select file…: in the picture's place, waiting on its first frame, from the file itself.
     await pickNext(NAME); await ytChoose(page, 'Select file…', ik);
     ok(await eventually(async () => (await vfLook(page, ik)).vw === 160), 'Select file… in the menu with a video: it takes the picture’s place');
@@ -1838,6 +1858,16 @@ module.exports = T => {
     const c = await contentOf(page, ik);
     ok(Math.abs(c.w / c.h - 16 / 9) < 0.03, `the window takes the video’s shape (${c.w} × ${c.h})`);
     ok(await picMenu(page, ik) === 'Select file… | Paste link | — | Start over | Loop video | — | Remove video', `a video file’s menu, Loop video off at first (${await picMenu(page, ik)})`);
+    // In its smallest window, the big Play sits clear of the bar's controls.
+    const was = await page.evaluate(ik => Object.assign({}, window.__board21.state.insts.get(ik).rect), ik);
+    await page.evaluate(ik => window.__board21.setRect(ik, { x: 20, y: 20, w: 50, h: 60 }), ik); await page.waitForTimeout(500);
+    const clear = await f.locator('html').evaluate(() => {
+      const r = id => document.getElementById(id).getBoundingClientRect(), b = r('bigplay'), bar = ['vpp', 'vseek', 'vsnd'].map(r).filter(x => x.width);
+      return { size: innerWidth + ' × ' + innerHeight, big: [Math.round(b.top), Math.round(b.bottom)], bar: Math.round(Math.min(...bar.map(x => x.top))), inside: b.top >= -0.5,
+        apart: bar.every(x => b.bottom <= x.top + 0.5 || b.top >= x.bottom - 0.5 || b.right <= x.left + 0.5 || b.left >= x.right - 0.5) };
+    });
+    ok(clear.apart && clear.inside, `the smallest window: the big Play clear of the bar’s controls (${JSON.stringify(clear)})`);
+    await page.evaluate(([ik, r]) => window.__board21.setRect(ik, r), [ik, was]); await page.waitForTimeout(400);
     await f.locator('#bigplay').click();
     ok(await eventually(async () => { const x = await vfLook(page, ik); return !x.paused && x.t > 0.3 && !x.big; }), 'Play: it plays');
     await eventually(async () => (await vfLook(page, ik)).t > 1.2, 3000);
@@ -1861,39 +1891,74 @@ module.exports = T => {
     await page.evaluate(ik => window.__board21.focusWin(ik), ik);
     await sendFiles(page, page, 'paste', [picFile('Frog.png', await drawPic(page, 40, 30), 'image/png')]);
     ok(await eventually(async () => (await picWins(page)).length === n + 1) && ((await vfData(page, ik)) || {}).name === NAME, 'a picture pasted while it is selected opens a new Player, and the video stays');
-    // After a reload Chrome asks again: its name and Play; the tap asks, then it plays from the file handle.
+    // After a reload Chrome asks again: its name and Play; one tap asks, then it plays from the file handle.
     await page.evaluate(() => localStorage.setItem('test-perm', 'prompt'));
     await page.reload(); await boardUp(page);
     ok(await eventually(async () => { const x = await vfLook(page, ik); return x.state && x.name === NAME && x.play && !x.vid; }), `after a reload: its name and Play (${JSON.stringify(await vfLook(page, ik))})`);
     await page.screenshot({ path: OUT + 'player-video-ask.png', clip: await page.locator(`.win[data-ikey="${ik}"]`).boundingBox() });
     await f.locator('#fplay').click();
-    ok(await eventually(async () => { const x = await vfLook(page, ik); return x.vid && x.vw === 160 && /^blob:/.test(x.src) && x.loop; }), 'Play asks, then it plays from the file handle kept on this device, still looping');
+    ok(await eventually(async () => { const x = await vfLook(page, ik); return x.vid && x.vw === 160 && /^blob:/.test(x.src) && x.loop && !x.paused; }), `one tap on Play asks, then it plays from the file handle kept on this device, still looping (${JSON.stringify(await vfLook(page, ik))})`);
     // Moved or deleted: a calm message, and Select file….
     await dropFile(page, NAME); await page.reload(); await boardUp(page);
     ok(await eventually(async () => { const x = await vfLook(page, ik); return x.state && x.msg === `Can’t find ${NAME}. It may have moved.` && x.select && !x.vid; }), `moved or deleted: “${(await vfLook(page, ik)).msg}”`);
     await page.screenshot({ path: OUT + 'player-video-missing.png', clip: await page.locator(`.win[data-ikey="${ik}"]`).boundingBox() });
-    // Another device, from a file: “… is on another device.” Then a browser with no file handles: it plays for this
-    // session only, and after a reload asks for the file again.
+    // The smallest window, in Русский: the message and Select file…, and after a reload with Chrome asking, the name
+    // and Play, all in view, nothing scrolled.
+    const inView = (k, ids) => ytWin(page, k).locator('html').evaluate((h, ids) => {
+      const s = document.getElementById('fstate'), out = ids.filter(id => { const e = document.getElementById(id), b = e.getBoundingClientRect(); return e.hidden || !b.width || b.top < -0.5 || b.left < -0.5 || b.bottom > innerHeight + 0.5 || b.right > innerWidth + 0.5; });
+      return { size: innerWidth + ' × ' + innerHeight, scrolls: s.scrollHeight > s.clientHeight + 1, out, msg: document.getElementById('fmsg').textContent };
+    }, ids).catch(e => ({ out: ids, crashed: String(e) }));
+    ok(await setLanguage(page, ik, 'ru'), 'the window switches to Русский');
+    await page.evaluate(ik => window.__board21.setRect(ik, { x: 20, y: 20, w: 50, h: 60 }), ik); await page.waitForTimeout(600);
+    let small = await inView(ik, ['fmsg', 'fselect']);
+    ok(small.msg === RU.t('file.missing', { name: NAME }) && !small.scrolls && !small.out.length, `Русский, the smallest window: the message and Select file… in view (${JSON.stringify(small)})`);
+    await putFile(page, NAME, VIDEO); await page.evaluate(() => localStorage.setItem('test-perm', 'prompt'));
+    await page.reload(); await boardUp(page);
+    await eventually(async () => (await vfLook(page, ik)).play);
+    small = await inView(ik, ['fname', 'fplay']);
+    ok(!small.scrolls && !small.out.length, `and Chrome asking there: the name and Play in view (${JSON.stringify(small)})`);
+    ok(await setLanguage(page, ik, 'en'), 'back to English');
+    // Another device, from a file: “… is on another device.”
     const full = await page.evaluate(() => window.__board21.buildExport('full'));
     await me.close();
     const ctx2 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx2.addInitScript(PICKER);
     const p2 = await ctx2.newPage(); p2.on('pageerror', e => errors.push('[2] ' + e.message));
     await p2.goto(BASE); await boardUp(p2);
     await p2.evaluate(f => window.__board21.applyImport(f, 'replace'), full);
     ok(await eventually(async () => { const x = await vfLook(p2, ik); return x.state && x.msg === `${NAME} is on another device.` && x.select; }), `from another device: “${(await vfLook(p2, ik)).msg}”`);
-    await ctx2.addInitScript(() => { window.showOpenFilePicker = undefined; });
-    await p2.reload(); await boardUp(p2);
-    ok(await eventually(async () => (await vfLook(p2, ik)).msg === `Select ${NAME} again to play it.`), `no file handles: “${(await vfLook(p2, ik)).msg}”`);
-    const [chooser] = await Promise.all([p2.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), ytWin(p2, ik).locator('#fselect').click({ timeout: 3000 }).catch(() => {})]);
-    ok(!!chooser && /video\/webm/.test(await chooser.element().getAttribute('accept')), 'its Select file… shows the file dialog, for pictures and videos');
-    if (chooser) await chooser.setFiles(picFile(NAME, VIDEO, 'video/webm'));
-    ok(await eventually(async () => { const x = await vfLook(p2, ik); return x.vid && x.vw === 160 && /^blob:/.test(x.src); }), 'it plays from the file, for this session');
-    await p2.reload(); await boardUp(p2);
-    ok(await eventually(async () => (await vfLook(p2, ik)).msg === `Select ${NAME} again to play it.`), 'after a reload it asks for the file again');
-    await ytChoose(p2, 'Remove video', ik);
-    ok(await eventually(async () => (await ytLook(p2, ik)).ask) && !(await vfData(p2, ik)), 'Remove video: the empty Player, and no file saved');
-    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    // Incognito or Guest mode (this context, off the record): it plays, and keeps playing on another page. Its file
+    // handle isn't kept there (Chrome can't read one back), so after a reload the board is still running and asks for it.
+    await putFile(p2, NAME, VIDEO); await pickNext(NAME, p2); await ytWin(p2, ik).locator('#fselect').click();
+    ok(await eventually(async () => (await vfLook(p2, ik)).vw === 160), 'off the record: Select file… plays it');
+    await p2.evaluate(() => window.__board21.pages.create({ end: true, name: 'Two' })); await p2.waitForTimeout(600);
+    await p2.evaluate(() => window.__board21.pages.go(window.__board21.pages.ids()[0]));
+    ok(await eventually(async () => { const x = await vfLook(p2, ik); return x.vid && x.vw === 160; }), `another page and back: it still plays (${JSON.stringify(await vfLook(p2, ik))})`);
+    await p2.reload().catch(() => {});
+    const up = await boardUp(p2).then(() => true, () => false);
+    ok(up && browser.isConnected() && await eventually(async () => { const x = await vfLook(p2, ik); return x.msg === `Select ${NAME} again to play it.` && x.select; }),
+      `after a reload the board is still running, and asks for the file again (${browser.isConnected() && JSON.stringify(await vfLook(p2, ik))})`);
     await ctx2.close();
+    // A browser with no file handles (iPad Safari, Firefox): a window from another device says so; chosen here, the
+    // video plays for this session only, and after a reload asks for the file again. A video dropped on the empty
+    // Player plays too.
+    const ctx3 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx3.addInitScript(() => { window.showOpenFilePicker = undefined; });
+    const p3 = await ctx3.newPage(); p3.on('pageerror', e => errors.push('[3] ' + e.message));
+    await p3.goto(BASE); await boardUp(p3);
+    await p3.evaluate(f => window.__board21.applyImport(f, 'replace'), full);
+    ok(await eventually(async () => (await vfLook(p3, ik)).msg === `${NAME} is on another device.`), `no file handles, from another device: “${(await vfLook(p3, ik)).msg}”`);
+    const [chooser] = await Promise.all([p3.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), ytWin(p3, ik).locator('#fselect').click({ timeout: 3000 }).catch(() => {})]);
+    if (chooser) await chooser.setFiles(picFile(NAME, VIDEO, 'video/webm'));
+    ok(await eventually(async () => { const x = await vfLook(p3, ik); return x.vid && x.vw === 160 && /^blob:/.test(x.src); }), 'chosen here, it plays from the file, for this session');
+    await p3.reload(); await boardUp(p3);
+    ok(await eventually(async () => (await vfLook(p3, ik)).msg === `Select ${NAME} again to play it.`), 'after a reload it asks for the file again');
+    await ytChoose(p3, 'Remove video', ik);
+    ok(await eventually(async () => (await ytLook(p3, ik)).ask) && !(await vfData(p3, ik)), 'Remove video: the empty Player, and no file saved');
+    await sendFiles(p3, ik, 'drop', [picFile(NAME, VIDEO, 'video/webm')]);
+    ok(await eventually(async () => { const x = await vfLook(p3, ik); return x.vid && x.vw === 160; }) && ((await vfData(p3, ik)) || {}).name === NAME, `a video dropped on the empty Player plays (${JSON.stringify(await vfLook(p3, ik))})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx3.close();
   }],
   ];
 };

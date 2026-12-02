@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-20';
-  const BOARD_BUILD = 'b1b05976';
+  const BOARD_BUILD = '21d3368e';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -13720,9 +13720,10 @@
   // dropped inside it. A paste in the board's own text fields, or while a dialog is open, is theirs. Not while the board
   // is locked (section 12b): it says so, as it does for a window moved.
   // A video or Google Slides link pasted or dropped on the board opens in a new Player (widgets/youtube-player) the same
-  // way, as if pasted into its link box: text that is one link (no other words) to a YouTube, Google Drive or Vimeo
-  // video, or a Google Slides deck, as the Player's own reader sees it (video-links.js, which index.html loads, so the
-  // two never disagree). Other text, and other links, do nothing. A picture on the clipboard wins over text.
+  // way, as if pasted into it: text that is one link (no other words) to a YouTube, Google Drive or Vimeo video, or a
+  // Google Slides deck, as the Player's own reader sees it (video-links.js, which index.html loads, so the two never
+  // disagree). An empty Player selected then takes the link itself, as it does a picture. Other text, and other links,
+  // do nothing. A picture on the clipboard wins over text.
   // =====================================================================
   const VIDEO_ID = 'youtube-player';   // (the Player: videos, slides, and pictures)
   const Pictures = {
@@ -13760,18 +13761,19 @@
     fromWin(w, files, reason, text) {
       const f = files[0];
       if (reason === 'drop' && f && typeof f.text === 'function' && /\.21board$|\.json$/i.test(f.name || '')) importFile(f);
-      else if (!this.open(files, reason, reason === 'drop' ? w.middle() : null, reason === 'drop' ? w : S.focused && S.wins.get(S.focused)) && reason === 'paste' && typeof text === 'string') this.openLink(text, 'paste');
+      else if (!this.open(files, reason, reason === 'drop' ? w.middle() : null, reason === 'drop' ? w : S.focused && S.wins.get(S.focused)) && reason === 'paste' && typeof text === 'string') this.openLink(text, 'paste', null, S.focused && S.wins.get(S.focused));
     },
     // A Player for text that is one video or deck link, in the middle of the board or near at, on that video or deck.
-    // False when the text isn't one.
-    openLink(text, reason, at) {
+    // False when the text isn't one. into: the window it was pasted for (the one selected): an empty Player there takes
+    // it itself.
+    openLink(text, reason, at, into) {
       const L = self.B21VideoLinks, link = L && typeof L.oneLink === 'function' ? L.oneLink(text) : '';   // (not in the widget dev window: the dev page doesn't load it)
       if (!link || !getWidget(VIDEO_ID) || !Store.loaded) return false;
       if (Lock.refuse()) return true;
-      const ik = openWidget(VIDEO_ID, { fresh: true, at: at || undefined }), w = ik && S.wins.get(ik);
+      const empty = this.empty(into), ik = empty ? empty.ikey : openWidget(VIDEO_ID, { fresh: true, at: at || undefined }), w = ik && S.wins.get(ik);
       if (!w) return true;
-      // (Sent as the 'file' event, as a picture is: a text/uri-list file. The widget shows it as if pasted into its box.)
-      w.filling = performance.now();   // (Board Sync waits for its video: Link.filling)
+      // (Sent as the 'file' event, as a picture is: a text/uri-list file. The widget shows it as if pasted into it.)
+      if (!empty) w.filling = performance.now();   // (Board Sync waits for its video: Link.filling)
       w.files = (w.files || []).concat({ file: new File([link], 'link.uri', { type: 'text/uri-list' }), reason: reason === 'paste' ? 'paste' : 'drop' });
       if (w.connected) this.deliver(w);
       return true;
@@ -13792,7 +13794,7 @@
         const t = e.target;
         if (e.defaultPrevented || $('#modal.open') || SetupUI.on || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
         const dt = e.clipboardData;
-        if (this.open(dt && dt.files, 'paste', null, S.focused && S.wins.get(S.focused)) || (dt && this.openLink(dt.getData('text/plain'), 'paste'))) e.preventDefault();
+        if (this.open(dt && dt.files, 'paste', null, S.focused && S.wins.get(S.focused)) || (dt && this.openLink(dt.getData('text/plain'), 'paste', null, S.focused && S.wins.get(S.focused)))) e.preventDefault();
       });
     }
   };

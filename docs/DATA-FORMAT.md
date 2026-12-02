@@ -651,9 +651,11 @@ naming its picture in `Photos/`. A smaller one stays in the file. See "The .21bo
 
 A Player showing a video file saves `{ videoId: null, videoUrl: "", file: { name, size, w, h }, history }`. `name` is
 the file's name, `size` its size in bytes, and `w` and `h` its shape in pixels. That's all. The file is never copied or
-stored, and the window's content never holds it or its handle. On a device whose browser has file handles (Chromebooks,
-Chrome, and Edge), the Player keeps the file's handle in its own IndexedDB database, `21Board files`, store `handles`,
-keyed by the file's name and size, on that device only. Board Sync, exports, and Board history carry only `file`, so on
+stored, and the window's content never holds it or its handle. The Player lists the video files opened on a device in
+its own IndexedDB database there, `21Board files`, store `handles`, keyed by the file's name and size. On Chromebooks,
+Chrome, and Edge, when `navigator.storage.persisted()` is true, as it is for an installed 21Board, the value is the
+file's handle. Elsewhere it is `true`, so the window knows the file was opened here. Incognito and Guest mode never keep
+a handle, because Chrome there can't read one back. Board Sync, exports, and Board history carry only `file`, so on
 another device the window asks for the file. An older release reads it as no video.
 
 A Picture window (`image`) saved `{ src, w, h, name, bytes }`, or `{ src: null }` for no picture, with the config

@@ -721,13 +721,15 @@ const PICKER = () => {
 const putFile = (p, name, buf) => p.evaluate(async ([name, b64]) => { const h = await (await navigator.storage.getDirectory()).getFileHandle(name, { create: true }), w = await h.createWritable(); await w.write(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); await w.close(); }, [name, buf.toString('base64')]);
 const dropFile = (p, name) => p.evaluate(name => navigator.storage.getDirectory().then(d => d.removeEntry(name)), name);
 // A device with a profile of its own, for what an off-the-record context can't do: Chromium there can't read a file
-// handle back from IndexedDB. Set up as the run's contexts are (no save dialog, no weather sites). { ctx, page, close }.
+// handle back from IndexedDB. Its storage is kept, as Chrome keeps an installed 21Board's (navigator.storage.persist).
+// Set up as the run's contexts are (no save dialog, no weather sites). { ctx, page, close }.
 const ownProfile = async (o = {}) => {
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'b21-profile-'));
   const ctx = await chromium.launchPersistentContext(dir, Object.assign({ viewport: { width: 1366, height: 768 }, args: ['--font-render-hinting=full'] }, o));
   await ctx.addInitScript(() => { window.showSaveFilePicker = undefined; });
   await ctx.route(WX_HOSTS, r => r.abort('internetdisconnected').catch(() => {}));
   const page = ctx.pages()[0] || await ctx.newPage();
+  await (await ctx.newCDPSession(page)).send('Browser.grantPermissions', { origin: new URL(BASE).origin, permissions: ['durableStorage'] });   // (while its session lasts)
   return { ctx, page, close: async () => { await ctx.close().catch(() => {}); fs.rmSync(dir, { recursive: true, force: true }); } };
 };
 // (the picture the window saved, { src, w, h, name, bytes }, or null: no picture)
