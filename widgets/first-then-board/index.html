@@ -4,524 +4,139 @@
   <meta charset="utf-8">
   <script src="../../sdk/board21.js"></script>
   <script src="words.js"></script>
-  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"1.0.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
+  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"2.0.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>First/Then Board</title>
   <style>
-    * {
-      box-sizing: border-box;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      /* --b21-font: the board's font, Inter, then the device's own */
-      font-family: var(--b21-font, system-ui, -apple-system, "Comic Sans MS", "Chalkboard SE", "Comic Neue", cursive, sans-serif);
-      background: var(--b21-bg, #f0f7ff);
-      color: var(--b21-text, #0f172a);
-      transition: background 0.3s ease, color 0.3s ease;
-      touch-action: manipulation;
-    }
-    /* (iPad Safari won't type into a box that can't be selected) */
-    input {
-      user-select: text;
-      -webkit-user-select: text;
-    }
-    /* Buttons don't take the page's font by themselves: the cards' labels are in the board's font too */
-    button {
-      font-family: inherit;
-    }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+    body { --bg: var(--b21-bg, #ffffff); --band: var(--b21-accent, #2563eb); --on-band: var(--b21-on-accent, #ffffff); --ring: var(--b21-accent, #2563eb);
+           --ok: #166534;                        /* the family green: the Task Timer's ✓ (r-tt2 spec, section 4) */
+           --gap: clamp(2px, .45vmin, 5px);       /* the ring's gap, in the window's color */
+           --rw: clamp(5px, 1.1vmin, 12px);       /* the ring's outer edge */
+           --rwpk: calc(var(--gap) + (var(--rw) - var(--gap)) * 1.6);   /* the ring at its brightest: 1.6 times as wide */
+           --cue-in: clamp(6px, 2.2vmin, 24px);   /* ... and the accent frame it lays inside the card's edge, over the group color */
+           --glow: color-mix(in srgb, var(--ring) 70%, transparent);
+           background: var(--bg); color: var(--b21-text, #1f2937); font-family: var(--b21-font, system-ui, sans-serif);
+           touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    [data-b21-theme="dark"] body { --ok: #4ade80; }
+    input { user-select: text; -webkit-user-select: text; }
+    button { font-family: inherit; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-    /* Seasonal & Playful Kid Themes */
-    body.theme-classic {
-      background: radial-gradient(circle at 50% 20%, #e0f2fe 0%, #dbeafe 50%, #eff6ff 100%);
-      --strip-border: #3b82f6;
-      --strip-bg: rgba(255, 255, 255, 0.7);
-      --first-head-bg: #2563eb;
-      --then-head-bg: #10b981;
-    }
-    body.theme-autumn {
-      background: radial-gradient(circle at 50% 20%, #ffedd5 0%, #fed7aa 50%, #fff7ed 100%);
-      --strip-border: #f97316;
-      --strip-bg: rgba(255, 255, 255, 0.75);
-      --first-head-bg: #ea580c;
-      --then-head-bg: #d97706;
-    }
-    body.theme-winter {
-      background: radial-gradient(circle at 50% 20%, #e0f2fe 0%, #bae6fd 50%, #f0f9ff 100%);
-      --strip-border: #0ea5e9;
-      --strip-bg: rgba(255, 255, 255, 0.8);
-      --first-head-bg: #0284c7;
-      --then-head-bg: #0d9488;
-    }
-    body.theme-spring {
-      background: radial-gradient(circle at 50% 20%, #fce7f3 0%, #dcfce7 60%, #f0fdf4 100%);
-      --strip-border: #ec4899;
-      --strip-bg: rgba(255, 255, 255, 0.75);
-      --first-head-bg: #db2777;
-      --then-head-bg: #16a34a;
-    }
-    body.theme-summer {
-      background: radial-gradient(circle at 50% 20%, #fef08a 0%, #fed7aa 60%, #fffbeb 100%);
-      --strip-border: #f59e0b;
-      --strip-bg: rgba(255, 255, 255, 0.75);
-      --first-head-bg: #ea580c;
-      --then-head-bg: #0284c7;
-    }
-    body.theme-calm {
-      background: radial-gradient(circle at 50% 20%, #f3e8ff 0%, #e9d5ff 50%, #faf5ff 100%);
-      --strip-border: #a855f7;
-      --strip-bg: rgba(255, 255, 255, 0.8);
-      --first-head-bg: #7c3aed;
-      --then-head-bg: #6366f1;
-    }
-    /* The same themes when the board is dark: deep colors behind dark cards */
-    [data-b21-theme="dark"] body[class] { --strip-bg: rgba(38, 38, 38, 0.75); }
-    [data-b21-theme="dark"] body.theme-classic { background: radial-gradient(circle at 50% 20%, #1e3a5f 0%, #172033 55%, #1e1e1e 100%); }
-    [data-b21-theme="dark"] body.theme-autumn { background: radial-gradient(circle at 50% 20%, #4a2a12 0%, #2f1f14 55%, #1e1e1e 100%); }
-    [data-b21-theme="dark"] body.theme-winter { background: radial-gradient(circle at 50% 20%, #0c3a52 0%, #132a36 55%, #1e1e1e 100%); }
-    [data-b21-theme="dark"] body.theme-spring { background: radial-gradient(circle at 50% 20%, #4a1d3a 0%, #1d3326 60%, #1e1e1e 100%); }
-    [data-b21-theme="dark"] body.theme-summer { background: radial-gradient(circle at 50% 20%, #4a3d0d 0%, #3d2a12 60%, #1e1e1e 100%); }
-    [data-b21-theme="dark"] body.theme-calm { background: radial-gradient(circle at 50% 20%, #3b2160 0%, #2a1f3d 55%, #1e1e1e 100%); }
+    /* A season tints the background and the band of the card that's now. Classic follows the board's accent. */
+    body[data-theme="autumn"] { --season: #c2410c; } body[data-theme="winter"] { --season: #0369a1; } body[data-theme="spring"] { --season: #be185d; }
+    body[data-theme="summer"] { --season: #b45309; } body[data-theme="calm"] { --season: #6d28d9; }
+    body[data-theme]:not([data-theme="classic"]) { --bg: color-mix(in srgb, var(--season) 14%, var(--b21-bg, #ffffff)); --band: var(--season); --on-band: #fff; --ring: var(--season); }
+    [data-b21-theme="dark"] body[data-theme]:not([data-theme="classic"]) { --bg: color-mix(in srgb, var(--season) 24%, var(--b21-bg, #1e1e1e)); --ring: color-mix(in srgb, var(--season) 70%, #fff); }
 
-    .schedule-board {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      height: 100%;
-      padding: 1.2vmin;
-      /* (Filling the board: --clear-top, how far its padlocks reach down while it is locked, so the buttons start below
-         them; --clear-bottom, how far ▦ and the clock reach up, so the cards end above them.) */
-      padding-top: calc(1.2vmin + var(--clear-top, 0px));
-      padding-bottom: calc(1.2vmin + var(--clear-bottom, 0px));
-      gap: 1vmin;
-      position: relative;
-    }
+    /* ---- Two big cards and a plain arrow. --top: the padlocks of a locked board over the top corners. --lowpad: room
+       above ▦ and the clock, ring and all, when the window fills the board. */
+    #face { position: absolute; inset: 0; display: flex; flex-direction: column; box-sizing: border-box; --pad: clamp(8px, 2.2vmin, 24px);
+            padding: calc(var(--pad) + var(--top, 0px)) var(--pad) max(var(--pad), var(--lowpad, 0px)); }
+    #cards { position: relative; flex: 1; min-height: 0; display: grid; --arr: clamp(26px, 7vmin, 96px); }
+    .side #cards { grid-template-columns: minmax(0, 1fr) var(--arr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+    .stack #cards { grid-template-rows: minmax(0, 1fr) var(--arr) minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+    .arrow { display: grid; place-items: center; color: var(--b21-muted, #6b7280); min-width: 0; min-height: 0; }
+    .arrow svg { width: 86%; max-width: 64px; height: auto; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    .stack .arrow svg { transform: rotate(90deg); width: auto; height: 86%; max-height: 64px; }
 
-    /* Compact Top Navigation with Small Icon Controls */
-    .top-nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      min-height: 48px;
-      padding: 0 4px;
-      flex-shrink: 0;
-      position: relative;
-      z-index: 30;
+    /* A slot holds a card (the toggle) and its pencil (a button of its own), so a screen reader reaches both. */
+    .slot { position: relative; min-width: 0; min-height: 0; container: card / size; --bw: clamp(3px, .55vmin, 7px); --bandh: clamp(34px, min(17cqh, 24cqw), 150px); }
+    .card { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; cursor: pointer; outline: none;
+            border-radius: clamp(10px, 2.4vmin, 30px); background: var(--b21-surface, #f9fafb); border: var(--bw) solid var(--group, #64748b); transition: box-shadow .2s; }
+    /* The card that's now: the accent band and a ring with a gap of the window's color. The band's word and the check say it
+       too, so color is never the only cue. */
+    .card.now { box-shadow: 0 0 0 var(--gap) var(--bg), 0 0 0 var(--rw) var(--ring); }
+    /* A tap on a waiting Then lights First's ring once. Its gap fills, it widens to 1.6 times, it glows, and an accent
+       frame covers the card's edge, so First's accent edge grows from 3 to about 15 px in the default window. It holds from
+       0.18 to 0.36 s and settles back by 0.6 s. Then shakes side to side where the finger is (below). */
+    .card.now.cue { animation: cue .6s ease-out 1; }
+    @keyframes cue {
+      0%, 100% { box-shadow: 0 0 0 var(--gap) var(--bg), 0 0 0 var(--rw) var(--ring), 0 0 0 var(--rw) transparent;
+                 outline: 0 solid transparent; outline-offset: 0px; }
+      30%, 60% { box-shadow: 0 0 0 0 var(--bg), 0 0 0 var(--rwpk) var(--ring), 0 0 calc(var(--rw) * 1.4) calc(var(--rwpk) - var(--rw) / 2) var(--glow);
+                 outline: var(--cue-in) solid var(--ring); outline-offset: calc(-1 * var(--cue-in)); }
     }
-    .board-title-pill {
-      font-size: clamp(13px, 2.4vmin, 16px);
-      font-weight: 900;
-      letter-spacing: 0.05em;
-      color: var(--b21-text, #1e293b);
-      background: var(--b21-surface, rgba(255, 255, 255, 0.85));
-      border: 2px solid var(--b21-border, #cbd5e1);
-      padding: 6px 14px;
-      border-radius: 20px;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      text-transform: uppercase;   /* (First and Then in capitals, in every language) */
+    /* (reduce motion: no shake, and First's ring steps wider for 0.8 s and back, frame and all, with no movement) */
+    .card.now.cue-still { box-shadow: 0 0 0 0 var(--bg), 0 0 0 var(--rwpk) var(--ring), 0 0 calc(var(--rw) * 1.4) calc(var(--rwpk) - var(--rw) / 2) var(--glow);
+                          outline: var(--cue-in) solid var(--ring); outline-offset: calc(-1 * var(--cue-in)); }
+    /* Then's shake: 0.4 s, toward First first. shakeRoom() sets how far (4% of the card, 6 to 40 px) and how much it shrinks
+       meanwhile (to 0.92 at most), so it stays 4 px from the window's edge, the arrow, and First. */
+    #slot-then.shake { animation: shake .4s ease-in-out 1; }
+    @keyframes shake {
+      0%, 100% { transform: none; }
+      25% { transform: translateX(calc(-1 * var(--shake-a, 8px))) scale(var(--shake-s, 1)); }
+      50% { transform: translateX(calc(.7 * var(--shake-a, 8px))) scale(var(--shake-s, 1)); }
+      75% { transform: translateX(calc(-.35 * var(--shake-a, 8px))) scale(var(--shake-s, 1)); }
     }
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-left: auto;   /* (on the right, with or without the pill) */
-    }
+    .slot.settle { animation: settle .45s ease-out 1; }
+    @keyframes settle { 40% { transform: scale(1.025); } }
+    .card:focus-visible { outline: 4px solid var(--b21-text, #111); outline-offset: 4px; }
+    .band { flex: none; display: flex; align-items: center; box-sizing: border-box; height: var(--bandh);
+            padding: 0 var(--pen-room, 8px) 0 clamp(10px, 5cqw, 40px);
+            background: var(--b21-surface-2, #f3f4f6); color: color-mix(in srgb, var(--b21-text, #1f2937) 75%, var(--b21-surface-2, #f3f4f6)); }
+    .now .band { background: var(--band); color: var(--on-band); }
+    .word { flex: 1; min-width: 0; font-size: clamp(15px, min(9.4cqh, 12.5cqw), 88px); font-weight: 800; letter-spacing: .03em; line-height: 1.25;   /* (tall enough for the font's letters: the box clips) */
+            text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+    /* The pencil: white, in the band's corner, a 48 px target at least (as Zones' pills are) */
+    .pen { position: absolute; top: var(--bw); right: var(--bw); height: max(48px, var(--bandh)); min-width: 48px; padding: 0 clamp(4px, 2.4cqw, 18px);
+           border: 0; background: none; display: flex; align-items: flex-start; justify-content: center; z-index: 2; cursor: pointer; }
+    .chip { display: grid; place-items: center; width: var(--chip); height: var(--chip); border-radius: 50%; background: #fff; color: #1f2937;
+            box-shadow: 0 1px 3px rgb(0 0 0 / .28); --chip: clamp(26px, min(11.5cqh, 16cqw), 100px); transition: transform .08s;
+            margin-top: calc((var(--bandh) - var(--chip)) / 2); }
+    .chip svg { width: 50%; height: 50%; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+    .pen:active .chip { transform: scale(.92); }
+    .pen:focus-visible { outline: none; } .pen:focus-visible .chip { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
+    .nopens .pen { display: none; }
+    .pic { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; }
+    .glyph { position: relative; display: grid; place-items: center; line-height: 1; }
+    .glyph .e { display: block; line-height: 1.2; }
+    /* Done is a check on the faded picture, as the Task Timer's: opacity 0.55 and grayscale 0.35. The name stays. */
+    .done .glyph .e { opacity: .55; filter: grayscale(.35); }
+    .check { display: none; position: absolute; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 var(--ck-ring, 3px) var(--b21-surface, #f9fafb); }
+    .check svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--b21-bg, #ffffff); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+    .done .check { display: block; }
+    .name { flex: none; text-align: center; font-weight: 700; line-height: 1.12; padding: 0 5cqw clamp(6px, 4cqh, 40px);
+            overflow-wrap: normal; word-break: normal; hyphens: none; }
+    /* (a soft hyphen, as in the Ukrainian Природознавство, is a place the name may break, only when it can't fit whole) */
+    .name.shy { hyphens: manual; }
+    /* A name too long for its card at 14 px: the face tightens (a narrower arrow, less side room, letters a little closer),
+       and only if a single word still can't fit does it break inside that word, so it shows whole. */
+    .tight.side #cards { --arr: 18px; }
+    .tight .name { padding-left: 2px; padding-right: 2px; letter-spacing: -.03em; }
+    .name.wrap { overflow-wrap: anywhere; }
+    /* Both done. A pill across the middle, just under the bands: the card's surface, a ring in the family green. A tap goes
+       through it to the card under it. */
+    .alldone { position: absolute; left: 50%; top: var(--pill-top, 50%); transform: translateX(-50%); z-index: 3; display: none; align-items: center; gap: .3em; pointer-events: none;
+               padding: .28em .8em .32em .6em; border-radius: 999px; white-space: nowrap; font-weight: 800; line-height: 1.15; font-size: var(--pill-fs, 24px);
+               background: var(--b21-surface, #f9fafb); color: var(--b21-text, #1f2937);
+               box-shadow: 0 0 0 var(--pill-ring, 4px) var(--ok), 0 6px 18px rgb(0 0 0 / .18); }
+    .all .alldone { display: flex; }
+    .asking .alldone { visibility: hidden; }
 
-    /* Small 48px Icon Buttons */
-    .icon-menu-wrap {
-      position: relative;
-    }
-    .mini-icon-btn {
-      width: 48px;
-      height: 48px;
-      min-width: 48px;
-      min-height: 48px;
-      border-radius: 50%;
-      background: var(--b21-surface, #ffffff);
-      border: 2px solid var(--b21-border, #cbd5e1);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
-      cursor: pointer;
-      color: var(--b21-text, #1e293b);
-      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
-      position: relative;
-      outline: none;
-      transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-    }
-    @media (hover: hover) {   /* (only with a mouse: a tap on a touch board would leave it lifted) */
-      .mini-icon-btn:hover {
-        transform: translateY(-2px) scale(1.05);
-        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.14);
-        border-color: var(--b21-accent, #2563eb);
-      }
-    }
-    .mini-icon-btn:active {
-      transform: translateY(1px) scale(0.97);
-    }
-    .mini-icon-btn:focus-visible {
-      outline: 3px solid var(--b21-accent, #2563eb);
-      outline-offset: 2px;
-    }
-    .mini-icon-btn.is-active {
-      border-color: var(--b21-accent, #2563eb);
-      background: var(--b21-accent-soft, #eff6ff);
-    }
-    .status-badge-dot {
-      position: absolute;
-      top: -2px;
-      right: -2px;
-      font-size: 14px;
-      line-height: 1;
-      filter: drop-shadow(0 1px 2px rgba(0,0,0,0.25));
-    }
+    /* At All done, a tap on FIRST asks before it starts over: one line over two buttons, in a box in the middle of the
+       cards, over a dim of the window's own color, so the celebration still shows faintly. placeAsk() sets the sizes:
+       --ask-fs, All done's size, and --ask-label for the buttons. No motion. */
+    #ask { position: absolute; inset: 0; z-index: 50; background: color-mix(in srgb, var(--bg) 72%, transparent); }
+    #ask[hidden] { display: none; }
+    #ask-box { position: absolute; box-sizing: border-box; width: max-content; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%);
+               padding: max(12px, calc(.75 * var(--ask-fs, 24px))); gap: max(8px, calc(.5 * var(--ask-fs, 24px)));
+               background: var(--b21-surface, #f9fafb); color: var(--b21-text, #1f2937); border: 2px solid var(--b21-border, #d1d5db);
+               border-radius: clamp(10px, 2.4vmin, 30px); box-shadow: 0 10px 28px rgb(0 0 0 / .22); }
+    #ask-line { margin: 0; font-size: var(--ask-fs, 24px); font-weight: 800; line-height: 1.2; white-space: nowrap; text-align: center; }
+    .ask-btns { display: flex; gap: max(8px, .5em); font-size: var(--ask-label, 16px); }
+    .ask-btns.stack { flex-direction: column-reverse; align-items: stretch; }
+    .ask-btns button { box-sizing: border-box; min-width: 48px; min-height: max(48px, calc(2.2 * var(--ask-label, 16px))); padding: 0 1em; border-radius: 999px;
+                       font: inherit; font-weight: 700; line-height: 1.15; white-space: nowrap; cursor: pointer; border: 2px solid var(--b21-border, #d1d5db);
+                       background: var(--b21-surface-2, #f3f4f6); color: var(--b21-text, #1f2937); }
+    .ask-btns #ask-start { background: var(--band); color: var(--on-band); border-color: var(--band); }
+    .ask-btns button:focus-visible { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
 
-    /* Floating Popovers for Themes and Done Controls */
-    .popover-menu {
-      position: absolute;
-      top: calc(100% + 8px);
-      right: 0;
-      background: var(--b21-surface, #ffffff);
-      border: 2px solid var(--b21-border, #cbd5e1);
-      border-radius: 18px;
-      padding: 10px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
-      z-index: 50;
-      display: none;
-      animation: popIn 0.18s ease-out;
-      max-height: calc(100vh - 64px);  /* scrolls in a short window instead of being cut off */
-      overflow-y: auto;
-    }
-    .popover-menu.open {
-      display: flex;
-    }
-    #theme-popover {
-      flex-direction: column;
-      gap: 6px;
-      min-width: 175px;
-    }
-    #done-popover {
-      flex-direction: column;
-      gap: 8px;
-      min-width: 190px;
-    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+    @media (forced-colors: active) { .card { border: 3px solid; } .card.now { outline: 4px solid Highlight; } .check, .alldone { forced-color-adjust: none; } }
 
-    /* Seasonal Pills in Popover */
-    .theme-pill-group {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .theme-pill {
-      min-height: 48px;
-      padding: 0 14px;
-      border-radius: 24px;
-      border: 2px solid transparent;
-      background: var(--b21-bg, #f1f5f9);
-      font-size: clamp(12px, 1.9vmin, 14px);
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--b21-text, #1e293b);
-      box-shadow: 0 2px 4px rgba(0,0,0,0.04);
-      transition: transform 0.12s ease, background 0.15s ease;
-      width: 100%;
-    }
-    @media (hover: hover) {
-      .theme-pill:hover {
-        transform: translateX(3px);
-      }
-    }
-    .theme-pill.active {
-      background: var(--b21-accent, #2563eb);
-      color: var(--b21-on-accent, #ffffff);
-      border-color: var(--b21-accent, #2563eb);
-      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.35);
-    }
-
-    /* Playful Felt Schedule Board */
-    .board-strip {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      gap: 1.6vmin;
-      min-height: 0;
-      align-items: stretch;
-      background: var(--strip-bg, rgba(255, 255, 255, 0.8));
-      border: 3px dashed var(--strip-border, #3b82f6);
-      border-radius: 20px;
-      padding: 1.5vmin;
-      position: relative;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
-      transition: background 0.3s ease, border-color 0.3s ease;
-    }
-
-    /* Column Panels */
-    .panel-column {
-      display: flex;
-      flex-direction: column;
-      gap: 1vmin;
-      min-height: 0;
-      position: relative;
-    }
-    .panel-heading {
-      padding: 0.9vmin 1.4vmin;
-      font-weight: 900;
-      font-size: clamp(15px, 3.6vmin, 24px);
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      text-align: center;
-      border-radius: 14px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.12);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.8vmin;
-      flex-shrink: 0;
-      transition: background 0.3s ease;
-    }
-    .first-heading {
-      background: var(--first-head-bg, #2563eb);
-      color: #ffffff;
-      text-shadow: 0 2px 4px rgba(0,0,0,0.25);
-    }
-    .then-heading {
-      background: var(--then-head-bg, #10b981);
-      color: #ffffff;
-      text-shadow: 0 2px 4px rgba(0,0,0,0.25);
-    }
-
-    /* Playful Center Transition Arrow */
-    .arrow-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 0 0.2vmin;
-      gap: 0.5vmin;
-    }
-    .arrow-sparkle {
-      font-size: clamp(14px, 3vmin, 24px);
-    }
-    .arrow-symbol {
-      font-size: clamp(28px, 7vmin, 54px);
-      font-weight: 900;
-      color: var(--b21-accent, #2563eb);
-      line-height: 1;
-      filter: drop-shadow(0 3px 6px rgba(0,0,0,0.15));
-    }
-
-    /* Kid-Friendly Tactile Card */
-    .pecs-card {
-      flex: 1;
-      background: var(--b21-surface, #ffffff);
-      border: 5px solid var(--pecs-border, #3b82f6);
-      border-radius: 18px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      padding: 1.4vmin;
-      cursor: pointer;
-      position: relative;
-      box-shadow: 0 8px 0 rgba(0, 0, 0, 0.08), 0 16px 24px rgba(0, 0, 0, 0.1);
-      outline: none;
-      min-height: 48px;
-      transition: transform 0.12s ease, box-shadow 0.12s ease;
-    }
-    /* (Only where there is a mouse: a tap on a touch board would leave the card lifted.) */
-    @media (hover: hover) {
-      .pecs-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 12px 0 rgba(0, 0, 0, 0.09), 0 20px 30px rgba(0, 0, 0, 0.14);
-      }
-    }
-    .pecs-card:focus-visible {
-      outline: 4px solid var(--b21-accent, #2563eb);
-      outline-offset: 3px;
-    }
-
-    .pecs-category-badge {
-      font-size: clamp(10px, 1.8vmin, 13px);
-      font-weight: 900;
-      letter-spacing: 0.02em;
-      padding: 4px 12px;
-      border-radius: 14px;
-      background: var(--pecs-badge-bg, #eff6ff);
-      color: var(--pecs-border, #1e40af);
-      margin-top: 4px;
-      margin-bottom: 0.5vmin;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.04);
-    }
-    .pecs-icon-wrap {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      min-height: 0;
-    }
-    .pecs-icon {
-      font-size: clamp(32px, 19vmin, 128px);  /* (smaller in a small window, so it fits between the badge and the label) */
-      line-height: 1;
-      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.18));
-      display: inline-block;
-      transform-origin: center center;
-    }
-    .pecs-label {
-      font-size: clamp(15px, 3.4vmin, 26px);
-      font-weight: 900;
-      text-align: center;
-      color: var(--b21-text, #0f172a);
-      line-height: 1.15;
-      margin-top: 0.5vmin;
-      word-break: break-word;
-      padding: 0 0.5vmin;
-    }
-    .pecs-label.measuring {
-      word-break: normal;
-      overflow-wrap: normal;
-    }
-    .pecs-tap-hint {
-      font-size: clamp(10px, 1.6vmin, 12px);
-      font-weight: 800;
-      color: var(--b21-muted, #64748b);
-      margin-top: 0.4vmin;
-      background: rgba(0, 0, 0, 0.04);
-      padding: 2px 8px;
-      border-radius: 8px;
-    }
-
-    /* "All Done" Celebration Stamp */
-    .done-overlay {
-      position: absolute;
-      inset: 0;
-      background: rgba(16, 185, 129, 0.94);
-      border-radius: 13px;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      color: #ffffff;
-      z-index: 5;
-      backdrop-filter: blur(2px);
-      cursor: pointer;
-    }
-    #then-done-overlay {
-      background: rgba(13, 148, 136, 0.94);
-    }
-    .done-overlay.visible {
-      display: flex;
-      animation: popIn 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-    @keyframes popIn {
-      0% { transform: scale(0.7) rotate(-4deg); opacity: 0; }
-      100% { transform: scale(1) rotate(0deg); opacity: 1; }
-    }
-    .done-stamp-icon {
-      font-size: clamp(28px, 12vmin, 80px);
-      line-height: 1;
-      margin-bottom: 0.4vmin;
-      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.25));
-    }
-    .done-stamp-text {
-      font-size: clamp(18px, 4vmin, 30px);
-      font-weight: 900;
-      letter-spacing: 0.02em;
-      text-shadow: 0 2px 6px rgba(0,0,0,0.3);
-    }
-    .done-tap-hint {
-      font-size: clamp(10px, 1.6vmin, 12px);
-      opacity: 0.9;
-      margin-top: 6px;
-      font-weight: 800;
-      background: rgba(0, 0, 0, 0.18);
-      padding: 3px 10px;
-      border-radius: 12px;
-    }
-
-    /* When First is done and Then isn't: the Then card pulses once, and its glow stays */
-    .then-card.ready-pulse {
-      animation: thenPulse 1.6s ease-in-out 1;
-      border-color: #10b981 !important;
-      box-shadow: 0 0 20px rgba(16, 185, 129, 0.5), 0 8px 0 rgba(0,0,0,0.08);
-    }
-    @keyframes thenPulse {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.03); }
-    }
-
-    /* Popover Action Buttons */
-    .action-btn {
-      min-height: 48px;
-      padding: 0 14px;
-      border-radius: 14px;
-      font-size: clamp(12px, 2vmin, 15px);
-      font-weight: 900;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      border: 2px solid transparent;
-      outline: none;
-      transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
-      white-space: nowrap;
-      box-shadow: 0 3px 6px rgba(0,0,0,0.08);
-      width: 100%;
-    }
-    @media (hover: hover) {
-      .action-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 12px rgba(0,0,0,0.12);
-      }
-    }
-    .action-btn:active {
-      transform: translateY(1px);
-    }
-    .action-btn:focus-visible {
-      outline: 3px solid var(--b21-accent, #2563eb);
-    }
-    .btn-done-toggle {
-      background: var(--b21-surface, #ffffff);
-      color: var(--b21-text, #1e293b);
-      border-color: var(--b21-border, #cbd5e1);
-    }
-    .btn-done-toggle.is-done {
-      background: #10b981;
-      color: #ffffff;
-      border-color: #059669;
-      box-shadow: 0 4px 10px rgba(16, 185, 129, 0.35);
-    }
-    #btn-toggle-then.is-done {
-      background: #0d9488;
-      border-color: #0f766e;
-      box-shadow: 0 4px 10px rgba(13, 148, 136, 0.35);
-    }
-    .btn-both-done {
-      background: #8b5cf6;
-      color: #ffffff;
-      border-color: #7c3aed;
-      box-shadow: 0 4px 10px rgba(139, 92, 246, 0.3);
-    }
-    .btn-both-done.all-done {
-      background: #f59e0b;
-      border-color: #d97706;
-      box-shadow: 0 4px 10px rgba(245, 158, 11, 0.35);
-    }
-
+    /* ---- The card picker */
+    #picker-modal, #picker-modal * { box-sizing: border-box; }
     /* AAC Picker Modal Drawer */
     .modal-overlay {
       position: absolute;
@@ -531,7 +146,7 @@
       display: none;
       flex-direction: column;
       z-index: 99;
-      /* (Filling the board, clear of the padlocks and of ▦ and the clock too: see .schedule-board.) */
+      /* (Filling the board, clear of the padlocks and of ▦ and the clock too: see keepClear.) */
       padding: calc(1.5vmin + var(--clear-top, 0px)) 1.5vmin calc(1.5vmin + var(--clear-bottom, 0px));
     }
     .modal-overlay.active {
@@ -702,111 +317,39 @@
       overflow-wrap: anywhere;   /* (a long word breaks inside its card instead of spilling out) */
     }
 
-    /* Reduce motion: nothing moves at all */
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation: none !important; transition: none !important; }
-    }
   </style>
 </head>
-<body>
-  <div class="schedule-board">
-    <!-- COMPACT TOP NAVIGATION WITH SMALL ICON BUTTONS -->
-    <div class="top-nav">
-      <div class="board-title-pill">
-        <span>⭐ <span data-t="first">First</span> ➔ <span data-t="then">Then</span></span>
-      </div>
-      <div class="nav-actions">
-        <!-- THEME ICON & POPOVER -->
-        <div class="icon-menu-wrap">
-          <button type="button" class="mini-icon-btn" id="btn-theme-icon" aria-label="Theme" title="Theme" data-t-aria-label="theme" data-t-title="theme">
-            <span id="theme-season-icon">🍂</span>
-          </button>
-          <div class="popover-menu" id="theme-popover">
-            <div class="theme-pill-group">
-              <button type="button" class="theme-pill" data-theme="classic" data-t="theme.classic">🌈 Classic</button>
-              <button type="button" class="theme-pill" data-theme="autumn" data-t="theme.autumn">🍂 Autumn</button>
-              <button type="button" class="theme-pill" data-theme="winter" data-t="theme.winter">❄️ Winter</button>
-              <button type="button" class="theme-pill" data-theme="spring" data-t="theme.spring">🌸 Spring</button>
-              <button type="button" class="theme-pill" data-theme="summer" data-t="theme.summer">☀️ Summer</button>
-              <button type="button" class="theme-pill" data-theme="calm" title="Low-stim colors" data-t-title="theme.calmHint" data-t="theme.calm">💜 Calm</button>
-            </div>
-          </div>
+<body class="side">
+  <main id="face">
+    <div id="cards">
+      <div class="slot" id="slot-first">
+        <div class="card" id="first" role="button" tabindex="0" aria-pressed="false">
+          <div class="band"><span class="word" data-t="first">First</span></div>
+          <div class="pic"><span class="glyph"><span class="e"></span></span><span class="check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 12.8l4.6 4.6L19.5 6.9"/></svg></span></div>
+          <div class="name"></div>
         </div>
-
-        <!-- DONE CONTROLS ICON & POPOVER -->
-        <div class="icon-menu-wrap">
-          <button type="button" class="mini-icon-btn" id="btn-done-icon" aria-label="Mark done" title="Mark done" data-t-aria-label="done" data-t-title="done">
-            <span>⭐</span>
-            <span class="status-badge-dot" id="done-status-badge"></span>
-          </button>
-          <div class="popover-menu" id="done-popover">
-            <button type="button" class="action-btn btn-done-toggle" id="btn-toggle-first">
-              <span id="first-done-icon">✔️</span>
-              <span id="first-done-text" data-t="done.first">First done</span>
-            </button>
-            <button type="button" class="action-btn btn-done-toggle" id="btn-toggle-then">
-              <span id="then-done-icon">🌟</span>
-              <span id="then-done-text" data-t="done.then">Then done</span>
-            </button>
-            <button type="button" class="action-btn btn-both-done" id="btn-toggle-both">
-              <span id="both-done-icon">🎉</span>
-              <span id="both-done-text"></span>
-            </button>
-          </div>
-        </div>
-
-        <!-- SWAP ICON BUTTON -->
-        <button type="button" class="mini-icon-btn" id="btn-swap" aria-label="Swap First and Then" title="Swap First and Then" data-t-aria-label="swap" data-t-title="swap">
-          <span>⇄</span>
-        </button>
+        <button type="button" class="pen" data-pen="first" aria-label="Choose a First card" data-t-aria-label="picker.first"><span class="chip"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button>
       </div>
+      <div class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg></div>
+      <div class="slot" id="slot-then">
+        <div class="card" id="then" role="button" tabindex="0" aria-pressed="false">
+          <div class="band"><span class="word" data-t="then">Then</span></div>
+          <div class="pic"><span class="glyph"><span class="e"></span></span><span class="check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 12.8l4.6 4.6L19.5 6.9"/></svg></span></div>
+          <div class="name"></div>
+        </div>
+        <button type="button" class="pen" data-pen="then" aria-label="Choose a Then card" data-t-aria-label="picker.then"><span class="chip"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button>
+      </div>
+      <div class="alldone"><span aria-hidden="true">🎉</span><span data-t="stamp">All done!</span></div>
     </div>
+  </main>
 
-    <!-- Visual schedule area with simulated felt board -->
-    <div class="board-strip">
-      <!-- FIRST COLUMN (NO NUMBER) -->
-      <div class="panel-column">
-        <div class="panel-heading first-heading" id="first-heading"></div>
-        <button type="button" class="pecs-card first-card" id="btn-first">
-          <div class="pecs-category-badge" id="first-badge"></div>
-          <div class="pecs-icon-wrap">
-            <span class="pecs-icon" id="first-icon">📝</span>
-          </div>
-          <div class="pecs-label" id="first-label"></div>
-
-          <!-- First Checkmark Stamp Overlay -->
-          <div class="done-overlay" id="first-done-overlay">
-            <span class="done-stamp-icon">✔️</span>
-            <span class="done-stamp-text" data-t="stamp">All done!</span>
-            <span class="done-tap-hint" data-t="stamp.undo">Tap to undo</span>
-          </div>
-        </button>
-      </div>
-
-      <!-- CENTER TRANSITION ARROW WITH SPARKLES -->
-      <div class="arrow-container" aria-hidden="true">
-        <span class="arrow-sparkle">✨</span>
-        <span class="arrow-symbol">➔</span>
-        <span class="arrow-sparkle">⭐</span>
-      </div>
-
-      <!-- THEN COLUMN (NO NUMBER) -->
-      <div class="panel-column">
-        <div class="panel-heading then-heading" id="then-heading"></div>
-        <button type="button" class="pecs-card then-card" id="btn-then">
-          <div class="pecs-category-badge" id="then-badge"></div>
-          <div class="pecs-icon-wrap">
-            <span class="pecs-icon" id="then-icon">🧩</span>
-          </div>
-          <div class="pecs-label" id="then-label"></div>
-
-          <!-- Then Checkmark Stamp Overlay -->
-          <div class="done-overlay" id="then-done-overlay">
-            <span class="done-stamp-icon">🌟</span>
-            <span class="done-stamp-text" data-t="stamp">All done!</span>
-            <span class="done-tap-hint" data-t="stamp.undo">Tap to undo</span>
-          </div>
-        </button>
+  <!-- At All done, a tap on FIRST asks first. Never saved. -->
+  <div id="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-line" hidden>
+    <div id="ask-box">
+      <p id="ask-line" data-t="ask.startOver">Start over?</p>
+      <div class="ask-btns">
+        <button type="button" id="ask-cancel" data-t="b21.cancel">Cancel</button>
+        <button type="button" id="ask-start" data-t="startOver">Start over</button>
       </div>
     </div>
   </div>
@@ -825,23 +368,27 @@
       <div class="aac-grid" id="aac-grid"></div>
     </div>
   </div>
+  <div id="said" class="sr" aria-live="polite"></div>
 
   <script>
     (async () => {
+      'use strict';
+      const $ = id => document.getElementById(id);
       // Only real entries count ("constructor", "__proto__" etc. from a crafted file must not).
       const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
       // AAC Fitzgerald-Key standard color coding for visual supports:
       // Blue = Academic/Work, Pink = Sensory/Regulation, Yellow = Routines/Self-Care,
       // Purple = Food/Snacks, Green = Rewards/Fun, Orange = Social/Communication
       const CAT_CONFIG = {
-        'Academic': { border: '#2563eb', badgeBg: '#dbeafe', word: 'cat.academic' },
-        'Sensory':  { border: '#db2777', badgeBg: '#fce7f3', word: 'cat.sensory' },
-        'Routine':  { border: '#d97706', badgeBg: '#fef3c7', word: 'cat.routine' },
-        'Snack':    { border: '#9333ea', badgeBg: '#f3e8ff', word: 'cat.snack' },
-        'Reward':   { border: '#16a34a', badgeBg: '#dcfce7', word: 'cat.reward' },
-        'Social':   { border: '#ea580c', badgeBg: '#ffedd5', word: 'cat.social' },
-        'Seasonal': { border: '#e11d48', badgeBg: '#ffe4e6', word: 'cat.seasonal' }
+        'Academic': { border: '#2563eb', word: 'cat.academic' },
+        'Sensory':  { border: '#db2777', word: 'cat.sensory' },
+        'Routine':  { border: '#d97706', word: 'cat.routine' },
+        'Snack':    { border: '#9333ea', word: 'cat.snack' },
+        'Reward':   { border: '#16a34a', word: 'cat.reward' },
+        'Social':   { border: '#ea580c', word: 'cat.social' },
+        'Seasonal': { border: '#e11d48', word: 'cat.seasonal' }
       };
 
       // Comprehensive library of 50+ PECS & AAC visual supports including seasonal activities
@@ -924,397 +471,357 @@
       ];
 
       const CATEGORIES = ['All', 'Academic', 'Sensory', 'Routine', 'Snack', 'Reward', 'Social', 'Seasonal'];
+      const THEMES = ['classic', 'autumn', 'winter', 'spring', 'summer', 'calm'];
+      const SEASON = { classic: null, autumn: '#c2410c', winter: '#0369a1', spring: '#be185d', summer: '#b45309', calm: '#6d28d9' };
+      const THEME_WORD = { classic: 'theme.classic', autumn: 'theme.autumn', winter: 'theme.winter', spring: 'theme.spring', summer: 'theme.summer', calm: 'theme.calm' };
 
       // A card as it is saved: its id, then its name and group in English, never in the window's language, so every copy
       // saves the same (older copies of 21Board and the board's history read the name). It is drawn from its id.
       const cardOf = e => ({ id: e.id, label: Board21.ui(e.word), icon: e.icon, category: e.category });
       const entryOf = c => AAC_LIBRARY.find(i => i.id === (c && c.id)) || AAC_LIBRARY[0];
       const nameOf = c => Board21.t(entryOf(c).word);
-
-      // The content: the cards, their checks, and Undo (the cards and checks before each of the last 20 changes, oldest
-      // first, as [first id, then id, firstDone, thenDone]). Every copy of the board shares it, and a template never keeps it.
-      let state = {
-        first: cardOf(AAC_LIBRARY[0]), // Classwork
-        then: cardOf(AAC_LIBRARY.find(i => i.id === 'free-play') || AAC_LIBRARY[37]),
-        firstDone: false,
-        thenDone: false,
-        undo: []
-      };
-      // The window's settings (Board21.saveConfig): { theme, sound }, theme left out until one is chosen. A template keeps
-      // them. Sound starts on, and Classic is the theme until one is chosen.
-      let config = { theme: undefined, sound: true };
       const KEEP = 20;     // changes Undo can take back
-      const GUARD = 350;   // ms: a second Undo this soon is the same tap (a double touch)
+      const GUARD = 350;   // ms: a second tap this soon is the same tap (a double touch)
 
-      let activeTarget = 'first';
-      let activeCategory = 'All';
-      let searchQuery = '';
-
-      // Elements
-      const btnFirst = document.getElementById('btn-first');
-      const btnThen = document.getElementById('btn-then');
-      const btnToggleFirst = document.getElementById('btn-toggle-first');
-      const btnToggleThen = document.getElementById('btn-toggle-then');
-      const btnToggleBoth = document.getElementById('btn-toggle-both');
-      const firstDoneOverlay = document.getElementById('first-done-overlay');
-      const thenDoneOverlay = document.getElementById('then-done-overlay');
-      const firstDoneIcon = document.getElementById('first-done-icon');
-      const firstDoneText = document.getElementById('first-done-text');
-      const thenDoneIcon = document.getElementById('then-done-icon');
-      const thenDoneText = document.getElementById('then-done-text');
-      const bothDoneIcon = document.getElementById('both-done-icon');
-      const bothDoneText = document.getElementById('both-done-text');
-      const btnSwap = document.getElementById('btn-swap');
-      const modal = document.getElementById('picker-modal');
-      const modalClose = document.getElementById('picker-close');
-      const modalTitle = document.getElementById('picker-title');
-      const filterTabs = document.getElementById('filter-tabs');
-      const aacGrid = document.getElementById('aac-grid');
-      const searchInput = document.getElementById('search-input');
-      const themePills = document.querySelectorAll('.theme-pill');
-      const themeSeasonIcon = document.getElementById('theme-season-icon');
-      const firstHeading = document.getElementById('first-heading');
-      const thenHeading = document.getElementById('then-heading');
-      const btnThemeIcon = document.getElementById('btn-theme-icon');
-      const themePopover = document.getElementById('theme-popover');
-      const btnDoneIcon = document.getElementById('btn-done-icon');
-      const donePopover = document.getElementById('done-popover');
-      const doneStatusBadge = document.getElementById('done-status-badge');
-
-      const THEME_NAMES = {
-        classic: { icon: '🌈' },
-        autumn:  { icon: '🍂' },
-        winter:  { icon: '❄️' },
-        spring:  { icon: '🌸' },
-        summer:  { icon: '☀️' },
-        calm:    { icon: '💜' }
-      };
-
-      // A popover opens under its button, moved left or right just enough to stay inside the window.
-      function keepInside(pop) {
-        pop.style.right = '';
-        const left = pop.parentElement.getBoundingClientRect().right - pop.offsetWidth;   // (its edge once it has popped in)
-        if (left < 8) pop.style.right = (left - 8) + 'px';
-      }
-
-      function closeAllPopovers() {
-        themePopover.classList.remove('open');
-        btnThemeIcon.classList.remove('is-active');
-        donePopover.classList.remove('open');
-        btnDoneIcon.classList.remove('is-active');
-      }
-
-      btnThemeIcon.onclick = (e) => {
-        e.stopPropagation();
-        const isOpen = themePopover.classList.contains('open');
-        closeAllPopovers();
-        if (!isOpen) {
-          themePopover.classList.add('open');
-          btnThemeIcon.classList.add('is-active');
-          keepInside(themePopover);
-        }
-      };
-
-      btnDoneIcon.onclick = (e) => {
-        e.stopPropagation();
-        const isOpen = donePopover.classList.contains('open');
-        closeAllPopovers();
-        if (!isOpen) {
-          donePopover.classList.add('open');
-          btnDoneIcon.classList.add('is-active');
-          keepInside(donePopover);
-        }
-      };
-
-      themePopover.onclick = (e) => e.stopPropagation();
-      donePopover.onclick = (e) => e.stopPropagation();
-
-      document.addEventListener('click', () => {
-        closeAllPopovers();
-      });
-
-      // The theme shown: the window's own, else Classic.
+      // The content: the cards, their checks, Undo (the cards and checks before each of the last 20 changes, oldest first,
+      // as [first id, then id, firstDone, thenDone]), and day, the date of the last change. Every copy of the board shares
+      // it, and a template never keeps it.
+      let state = { first: cardOf(AAC_LIBRARY[0]), then: cardOf(AAC_LIBRARY.find(i => i.id === 'free-play')), firstDone: false, thenDone: false, undo: [], day: null };
+      // The window's settings (Board21.saveConfig): { theme, sound, daily, pencils }, theme left out until one is chosen. A
+      // template keeps them. Classic is the theme until one is chosen, and Sound, Clear each day, and Show pencils start on.
+      let config = { theme: undefined, sound: true, daily: true, pencils: true };
       const themeNow = () => config.theme || 'classic';
-      function applyTheme() {
-        const theme = themeNow();
-        document.body.className = `theme-${theme}`;
 
-        themePills.forEach(pill => {
-          pill.classList.toggle('active', pill.getAttribute('data-theme') === theme);
-        });
-
-        const meta = THEME_NAMES[theme] || { icon: '🌈' };
-        themeSeasonIcon.textContent = meta.icon;
-
-        // Clean headings without numbers 1 and 2 (in capitals, from the page's style)
-        const F = Board21.t('first'), T = Board21.t('then');
-        if (theme === 'autumn') {
-          firstHeading.textContent = '🍂 ' + F;
-          thenHeading.textContent = '🍁 ' + T;
-        } else if (theme === 'winter') {
-          firstHeading.textContent = '❄️ ' + F;
-          thenHeading.textContent = '⛄ ' + T;
-        } else if (theme === 'spring') {
-          firstHeading.textContent = '🌸 ' + F;
-          thenHeading.textContent = '🌱 ' + T;
-        } else if (theme === 'summer') {
-          firstHeading.textContent = '☀️ ' + F;
-          thenHeading.textContent = '🏖️ ' + T;
-        } else if (theme === 'calm') {
-          firstHeading.textContent = '💜 ' + F;
-          thenHeading.textContent = '✨ ' + T;
-        } else {
-          firstHeading.textContent = F;
-          thenHeading.textContent = T;
-        }
-        setMenu();
+      // Today on this device, as '2026-12-01'.
+      const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+      // What shows now. With Clear each day, checks from an earlier day show as none, and there is nothing to undo, as in
+      // Zones Check-In. Content with no day (saved before it was kept) shows its checks. Then waits for First: a Then
+      // checked alone (an earlier release allowed it) shows as waiting, and the next change saves it off.
+      const stale = () => config.daily && !!state.day && state.day !== today();
+      function shown() {
+        if (stale()) return { first: state.first, then: state.then, firstDone: false, thenDone: false, undo: [] };
+        return { first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.firstDone && state.thenDone, undo: state.undo };
       }
 
-      // A theme is the window's setting: saved with its settings, never with the cards, and not a change for Undo.
-      function setTheme(name) {
-        if (!own(THEME_NAMES, name)) return;
-        config.theme = name;
-        applyTheme();
-        saveConfig();
+      // ---- Saving: the content is exactly { first, then, firstDone, thenDone, undo, day }, and the settings { theme, sound,
+      // daily, pencils }, theme left out until one is chosen. (21Board keeps trying by itself.)
+      const save = () => Promise.resolve(Board21.save({ first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.thenDone, undo: state.undo, day: state.day })).catch(() => {});
+      const saveConfig = () => Promise.resolve(Board21.saveConfig(config.theme ? { theme: config.theme, sound: config.sound, daily: config.daily, pencils: config.pencils } : { sound: config.sound, daily: config.daily, pencils: config.pencils })).catch(() => {});
+      // Every change to the cards or their checks starts from what shows, puts what it was on Undo (the last 20), and is
+      // saved with today's date. A change that changes nothing keeps nothing. Returns whether it changed.
+      function change(fn) {
+        const cur = shown(), before = [cur.first.id, cur.then.id, cur.firstDone, cur.thenDone];
+        const next = { first: cur.first, then: cur.then, firstDone: cur.firstDone, thenDone: cur.thenDone };
+        fn(next);
+        if ([next.first.id, next.then.id, next.firstDone, next.thenDone].every((v, i) => v === before[i])) return false;
+        state = { first: next.first, then: next.then, firstDone: next.firstDone, thenDone: next.thenDone, undo: cur.undo.concat([before]).slice(-KEEP), day: today() };
+        render(); save();
+        return true;
+      }
+      let undoAt = -Infinity;
+      function undo() {
+        const cur = shown(), t = performance.now();
+        if (!cur.undo.length || t - undoAt < GUARD) return;   // (a double touch takes back one change, not two)
+        undoAt = t;
+        const rest = cur.undo.slice(), [f, th, fd, td] = rest.pop();
+        state = { first: cardOf(entryOf({ id: f })), then: cardOf(entryOf({ id: th })), firstDone: fd, thenDone: td, undo: rest, day: today() };
+        render(); save();
       }
 
-      themePills.forEach(pill => {
-        pill.onclick = () => {
-          setTheme(pill.getAttribute('data-theme'));
-          closeAllPopovers();
-        };
-      });
-
-      // Synthesized gentle Web Audio chime
-      function playChime(type = 'first') {
+      // ---- Sound: on at first. One soft chime, only on the device that was tapped, and three notes when both are done.
+      function chime(both) {
         if (!config.sound) return;
         try {
-          const AudioContext = window.AudioContext || window.webkitAudioContext;
-          if (!AudioContext) return;
-          const ctx = new AudioContext();
-          const notes = type === 'celebration'
-            ? [523.25, 659.25, 783.99, 1046.50] // C5, E5, G5, C6 fanfare
-            : (type === 'then' ? [587.33, 739.99, 880.00] : [523.25, 659.25, 783.99]);
-
-          notes.forEach((freq, index) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, ctx.currentTime + index * 0.11);
-            gain.gain.setValueAtTime(0, ctx.currentTime + index * 0.11);
-            gain.gain.linearRampToValueAtTime(0.22, ctx.currentTime + index * 0.11 + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + index * 0.11 + 0.38);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(ctx.currentTime + index * 0.11);
-            osc.stop(ctx.currentTime + index * 0.11 + 0.42);
+          const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+          const ctx = new AC();
+          (both ? [523.25, 659.25, 783.99] : [659.25]).forEach((f, i) => {
+            const o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + i * 0.12;
+            o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.16, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.5);
+            o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + 0.55);
           });
           setTimeout(() => ctx.close().catch(() => {}), 1500);   // let the sound go once it has played (as the Timer does)
-        } catch (e) {
-          // Audio safe catch
-        }
+        } catch (e) { /* (no sound on this device) */ }
+      }
+      // What changes, said once to screen readers.
+      let sayT = 0;
+      const say = text => { clearTimeout(sayT); $('said').textContent = ''; sayT = setTimeout(() => { $('said').textContent = text; }, 80); };
+      const hush = () => { clearTimeout(sayT); $('said').textContent = ''; };
+
+      // ---- One tap marks a card done, on lift (a drag moves the window instead: the board keeps the click). Then waits for
+      // First: a tap on a waiting Then shakes Then where the finger is, and First's ring lights once. At All done, a tap on
+      // First asks first. Each card has its own guard, so a tap on First and then on Then a moment later both count.
+      const tapAt = { first: -Infinity, then: -Infinity };
+      function tapCard(slot) {
+        const t = performance.now(); if (t - tapAt[slot] < GUARD) return; tapAt[slot] = t;   // (a double touch counts once)
+        const cur = shown();
+        if (slot === 'then' && !cur.firstDone) { cue(); say(Board21.t('say.first', { card: nameOf(state.first) })); return; }
+        if (slot === 'first' && cur.firstDone && cur.thenDone) { openAsk(); return; }
+        const was = cur[slot + 'Done'];
+        change(s => { s[slot + 'Done'] = !was; if (slot === 'first' && was) s.thenDone = false; });
+        if (!was) {
+          chime(state.firstDone && state.thenDone);
+          if (slot === 'first') { settle($('slot-then')); say(Board21.t('say.then', { card: nameOf(state.then) })); }
+          else say(Board21.t('stamp'));
+        } else say(Board21.t(slot === 'first' ? 'say.first' : 'say.then', { card: nameOf(state[slot]) }));
+      }
+      let cueT = 0;
+      function cue() {
+        const el = $('first'), th = $('slot-then');
+        clearTimeout(cueT); el.classList.remove('cue', 'cue-still');
+        if (reduce.matches) { el.classList.add('cue-still'); cueT = setTimeout(() => el.classList.remove('cue-still'), 800); return; }
+        shakeRoom(); th.classList.remove('shake', 'settle');
+        void el.offsetWidth; el.classList.add('cue'); th.classList.add('shake');
+      }
+      // How far Then shakes: 4% of the card, 6 to 40 px. Where the window's edge, the arrow, or First's ring is closer than
+      // that plus 4 px, Then shrinks a little while it shakes, so it keeps 4 px from each.
+      function shakeRoom() {
+        const slot = $('slot-then'), first = $('slot-first'), W = slot.offsetWidth, cards = $('cards').getBoundingClientRect();
+        const vmin = Math.min(innerWidth, innerHeight) / 100, clamp = (lo, v, hi) => Math.max(lo, Math.min(v, hi));
+        const gap = clamp(2, 0.45 * vmin, 5), ring = gap + (clamp(5, 1.1 * vmin, 12) - gap) * 1.6;   // (--rwpk: First's ring at its widest)
+        const left = cards.left + slot.offsetLeft, right = left + W;
+        const arrow = document.querySelector('.arrow svg').getBoundingClientRect();
+        const roomL = document.body.classList.contains('stack') ? left - 4 : left - Math.max(arrow.right, cards.left + first.offsetLeft + first.offsetWidth + ring) - 4;
+        const roomR = innerWidth - right - 4, room = Math.max(0, Math.min(roomL, roomR));
+        // (it never shrinks under 0.92, so its pencil stays a 44 px target; where that isn't room enough, it shakes less)
+        const want = Math.max(6, Math.min(40, 0.04 * W)), sc = Math.max(0.92, 1 - 2 * Math.max(0, want - room) / W), a = Math.min(want, room + (1 - sc) * W / 2);
+        slot.style.setProperty('--shake-a', a.toFixed(1) + 'px');
+        slot.style.setProperty('--shake-s', sc.toFixed(4));
+      }
+      $('first').addEventListener('animationend', e => { if (e.animationName === 'cue') $('first').classList.remove('cue'); });
+      function settle(el) { if (reduce.matches) return; el.classList.remove('settle', 'shake'); void el.offsetWidth; el.classList.add('settle'); }
+      for (const s of ['first', 'then']) $('slot-' + s).addEventListener('animationend', e => { if (e.animationName === 'settle' || e.animationName === 'shake') e.currentTarget.classList.remove(e.animationName); });
+      for (const slot of ['first', 'then']) {
+        const card = $(slot);
+        card.addEventListener('click', () => tapCard(slot));
+        // (a held key counts once: its repeats do nothing, as on Zones Check-In's cards)
+        card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) tapCard(slot); } });
+        document.querySelector(`.pen[data-pen="${slot}"]`).addEventListener('click', e => { e.stopPropagation(); openPicker(slot, e.currentTarget); });
       }
 
-      // The window menu, with a tick on what is on: set again whenever the board changes (renderBoard, applyTheme,
-      // Sound), once 21Board has answered. And the title bar says where the class is, in English as title bars are.
+      // ---- At All done, a tap on FIRST asks before it takes both checks off: Start over? over Cancel and Start over. It's
+      // this window's own, for this moment: never saved or synced. For 350 ms after it opens nothing in it takes a tap, so
+      // the second touch of a double touch, wherever it lands, leaves it open.
+      const ask = $('ask'), askBox = $('ask-box'), askLine = $('ask-line'), askBtns = askBox.querySelector('.ask-btns'), askStart = $('ask-start'), askCancel = $('ask-cancel');
+      let askAt = -Infinity, askSig = '';
+      const sigOf = cur => [cur.first.id, cur.then.id, cur.firstDone, cur.thenDone].join();
+      function openAsk() {
+        askAt = performance.now(); askSig = sigOf(shown());
+        hush();   // (the First card reads its own name once it's answered)
+        ask.hidden = false; face.inert = true; document.body.classList.add('asking');
+        placeAsk();
+        document.addEventListener('keydown', askKeys);
+        askCancel.focus();   // (the safe answer)
+      }
+      // Closed by the student (Start over, Cancel, Escape, or a tap outside the box): focus goes back to the FIRST card. Closed
+      // by itself (the menu, another device, a new day): focus moves there only if it was in the question and this window
+      // has the focus, so it never leaves Settings or another window.
+      function closeAsk(focus) {
+        if (ask.hidden) return;
+        const had = ask.contains(document.activeElement) && document.hasFocus();
+        ask.hidden = true; face.inert = false; document.body.classList.remove('asking');
+        document.removeEventListener('keydown', askKeys);
+        if (focus === true || (focus === 'auto' && had)) $('first').focus();
+      }
+      const askReady = () => performance.now() - askAt >= GUARD;
+      function askKeys(e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.repeat) { e.preventDefault(); return; }   // (a held key never answers it)
+        if (e.key === 'Escape') { e.preventDefault(); closeAsk(true); }
+        else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === askCancel ? askStart : askCancel).focus(); }   // (Tab stays on its two buttons)
+      }
+      askCancel.addEventListener('click', () => { if (askReady()) closeAsk(true); });
+      askStart.addEventListener('click', () => {
+        if (!askReady()) return;
+        closeAsk(false);
+        change(s => { s.firstDone = false; s.thenDone = false; });
+        $('first').focus();   // (now "First, Math": no sound, and nothing more said)
+      });
+      ask.addEventListener('click', e => { if (!askBox.contains(e.target) && askReady()) closeAsk(true); });
+      // The box: in the middle of the cards, so it's clear of the board's corner buttons whenever they are. Its line at All
+      // done's size, its buttons' words 0.6 of it (16 px at least). The buttons side by side when both fit in one row,
+      // else stacked with Start over on top; where even that is too tall for the cards, the words step down together, to
+      // 14 px at the least.
+      function placeAsk() {
+        if (ask.hidden) return;
+        const r = $('cards').getBoundingClientRect(), most = r.width - 8, tall = r.height - 8;
+        const L = Math.max(14, parseFloat(getComputedStyle(document.querySelector('.alldone')).fontSize) || 24), B = Math.max(16, 0.6 * L);
+        Object.assign(askBox.style, { left: (r.left + r.width / 2) + 'px', top: (r.top + r.height / 2) + 'px', maxWidth: most + 'px' });
+        const size = f => { askBox.style.setProperty('--ask-fs', f + 'px'); askBox.style.setProperty('--ask-label', Math.max(14, B * f / L) + 'px'); };
+        const fits = () => askBox.scrollWidth <= askBox.clientWidth + 1 && askLine.scrollWidth <= askLine.clientWidth + 1 && askBtns.scrollWidth <= askBtns.clientWidth + 1 && askBox.offsetHeight <= tall;
+        let f = L;
+        size(f); askBtns.classList.remove('stack');
+        if (fits()) return;
+        askBtns.classList.add('stack');
+        while (f > 14 && !fits()) size(f = Math.max(14, f - 1));
+      }
+
+      // ---- Drawing the face
+      function fillCard(slot, cur) {
+        const card = $(slot), item = entryOf(cur[slot]);
+        card.style.setProperty('--group', own(CAT_CONFIG, item.category) ? CAT_CONFIG[item.category].border : '#64748b');
+        const e = card.querySelector('.glyph .e');
+        if (e.textContent !== item.icon) e.textContent = item.icon;
+        const name = Board21.t(item.word);
+        card.querySelector('.name').textContent = name;
+        const done = !!cur[slot + 'Done'];
+        card.classList.toggle('done', done);
+        // (each card is a toggle: "First, Math" or "First, Math, done")
+        card.setAttribute('aria-label', Board21.t(done ? (slot === 'first' ? 'say.firstDone' : 'say.thenDone') : (slot === 'first' ? 'say.first' : 'say.then'), { card: name }));
+        card.setAttribute('aria-pressed', String(done));
+      }
+
+      // Fit one card: the name as big as the card allows in two lines with no word broken, never under 14 px. The picture
+      // takes the rest, with no cap. The First/Then word and the pencil share the band. The check sits on the picture's
+      // bottom-right corner, 40% of it and 25 px at least (14 px on the Chromebook board's screen).
+      function fitCard(slotEl) {
+        const card = slotEl.querySelector('.card'), word = card.querySelector('.word'), name = card.querySelector('.name'), pic = card.querySelector('.pic');
+        word.style.fontSize = '';
+        let ws = parseFloat(getComputedStyle(word).fontSize); const floor = Math.max(14, ws * 0.82);
+        while (ws > floor && word.scrollWidth > word.clientWidth + 1) word.style.fontSize = --ws + 'px';
+        const wordFits = word.scrollWidth <= word.clientWidth + 1;
+        while (ws > 14 && word.scrollWidth > word.clientWidth + 1) word.style.fontSize = --ws + 'px';
+        const cw = card.clientWidth, ch = card.clientHeight;
+        let fs = Math.round(Math.max(14, Math.min(0.125 * ch, 0.115 * cw, 130)));
+        name.style.fontSize = fs + 'px';
+        const pb = () => parseFloat(getComputedStyle(name).paddingBottom);
+        const lines = () => (name.getBoundingClientRect().height - pb()) / (fs * 1.12);
+        const fits = most => name.scrollWidth <= name.clientWidth + 1 && lines() <= most + 0.05;
+        name.classList.remove('wrap', 'shy');
+        const most = fs;
+        while (fs > 14 && !fits(2)) { fs -= 1; name.style.fontSize = fs + 'px'; }
+        // (a word with a soft hyphen breaks there only when the name can't fit whole, and then as big as it fits)
+        if (!fits(2) && name.textContent.includes('\u00AD')) {
+          name.classList.add('shy'); fs = most; name.style.fontSize = fs + 'px';
+          while (fs > 14 && !fits(2)) { fs -= 1; name.style.fontSize = fs + 'px'; }
+        }
+        const nameFits = fits(2);
+        if (!nameFits && document.body.classList.contains('tight')) name.classList.add('wrap');   // (the last resort: whole, broken inside a word)
+        // (air above and below the picture: a tenth of its space, 16 px at least, and 8 px or more at each side)
+        const e = card.querySelector('.glyph .e');
+        const ph = pic.clientHeight, pw = pic.clientWidth, side = Math.max(8, pw * 0.06);
+        let room = Math.max(24, Math.min(ph - Math.max(16, ph * 0.1), pw * 0.8));
+        e.style.fontSize = (room / 1.2) + 'px';
+        if (e.offsetWidth > pw - 2 * side) { room = Math.max(24, room * (pw - 2 * side) / e.offsetWidth); e.style.fontSize = (room / 1.2) + 'px'; }
+        placeCheck(card);
+        return { wordFits, nameFits, picture: room / 1.2 };
+      }
+      function placeCheck(card) {
+        const pic = card.querySelector('.pic'), e = card.querySelector('.glyph .e'), ck = card.querySelector('.check');
+        const pr = pic.getBoundingClientRect(), er = e.getBoundingClientRect(), em = parseFloat(e.style.fontSize) || 0;
+        const s = Math.max(25, 0.4 * em), ring = Math.max(3, Math.round(s * 0.09));   // (25 px: 14 px on the Chromebook board)
+        const cx = er.left + er.width / 2 - pr.left, cy = er.top + er.height / 2 - pr.top;
+        // (on the em box's bottom-right corner, kept 4 px and its ring inside the card, and off the name)
+        const x = Math.max(0, Math.min(cx + em / 2 - s, pic.clientWidth - s - ring - 4));
+        const y = Math.max(0, Math.min(cy + em / 2 - s, pic.clientHeight - s - ring - 4));
+        Object.assign(ck.style, { left: x + 'px', top: y + 'px', width: s + 'px', height: s + 'px' });
+        ck.style.setProperty('--ck-ring', ring + 'px');
+      }
+      function layout() {
+        const slots = [$('slot-first'), $('slot-then')], body = document.body;
+        const room = () => { for (const s of slots) s.style.setProperty('--pen-room', body.classList.contains('nopens') ? 'clamp(8px, 4cqw, 30px)' : (s.querySelector('.pen').offsetWidth + 4) + 'px'); };
+        const tryIt = cls => {
+          body.classList.remove('side', 'stack'); body.classList.add(cls);
+          body.classList.toggle('nopens', !config.pencils); room();
+          let r = slots.map(fitCard);
+          // (where either card has no room for the word and its pencil, both pencils step aside)
+          if (config.pencils && r.some(x => !x.wordFits)) { body.classList.add('nopens'); room(); r = slots.map(fitCard); }
+          return { cls, picture: Math.min(...r.map(x => x.picture)), namesFit: r.every(x => x.nameFits) };
+        };
+        // Side by side or stacked, whichever gives the bigger picture (as Zones picks its row). Where only one of them
+        // fits both names whole, that one, unless its picture is under half the other's.
+        const choose = () => {
+          const a = tryIt('side'), b = tryIt('stack');
+          if (a.namesFit !== b.namesFit) { const fit = a.namesFit ? a : b, other = a.namesFit ? b : a; return fit.picture >= 0.5 * other.picture ? fit : other; }
+          return a.picture >= b.picture ? a : b;
+        };
+        body.classList.remove('tight');
+        let pick = choose();
+        if (!pick.namesFit) { body.classList.add('tight'); pick = choose(); }
+        tryIt(pick.cls);
+        placePill();
+        placeAsk();
+      }
+      // All done: across the middle, just under the bands, never smaller than FIRST and THEN, never under 14 px.
+      function placePill() {
+        const pill = document.querySelector('.alldone'), cards = $('cards'), first = $('slot-first');
+        const band = first.querySelector('.band'), bw = parseFloat(getComputedStyle(first.querySelector('.card')).borderTopWidth);
+        const words = [...document.querySelectorAll('.word')].map(w => parseFloat(getComputedStyle(w).fontSize));
+        const least = Math.max(14, ...words);
+        let fs = Math.max(least, Math.min(110, Math.max(17, 0.07 * Math.min(innerWidth, innerHeight))));
+        const ring = Math.max(3, Math.min(7, 0.006 * Math.min(innerWidth, innerHeight) * 1.0 + 2));
+        cards.style.setProperty('--pill-ring', ring + 'px');
+        cards.style.setProperty('--pill-fs', fs + 'px');
+        cards.style.setProperty('--pill-top', (first.offsetTop + bw + band.offsetHeight + ring + Math.max(6, band.offsetHeight * 0.18)) + 'px');
+        if (!document.body.classList.contains('all')) return;
+        const most = cards.clientWidth - 2 * ring - 8;
+        while (fs > least && pill.offsetWidth > most) { fs -= 1; cards.style.setProperty('--pill-fs', fs + 'px'); }
+      }
+
+      // ---- The window menu, with a tick on what is on, set again whenever the board changes, once 21Board has answered. And
+      // the title bar says where the class is, in English as title bars are.
       let menuReady = false, menuNow = '', titleNow = null;
-      function setMenu() {
+      const START_OVER = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';   // (the board's Reset picture)
+      const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+      function setMenu(cur) {
         if (!menuReady) return;
+        const root = getComputedStyle(document.documentElement);
+        const accent = root.getPropertyValue('--b21-accent').trim() || '#2563eb', plain = root.getPropertyValue('--b21-bg').trim() || '#ffffff';
         const theme = themeNow();
         const items = [
-          { id: 'undo', label: Board21.ui('menu.undo'), disabled: !state.undo.length },
+          { id: 'undo', label: Board21.ui('menu.undo'), disabled: !cur.undo.length },
+          { id: 'change', label: Board21.ui('menu.change'), icon: PENCIL },
+          { id: 'startOver', label: Board21.ui('startOver'), icon: START_OVER, disabled: !cur.firstDone && !cur.thenDone },
           { separator: true },
-          { id: 'toggle_first', label: Board21.ui('done.first'), checked: state.firstDone },
-          { id: 'toggle_then', label: Board21.ui('done.then'), checked: state.thenDone },
-          { id: 'mark_both', label: Board21.ui('menu.markBoth') },
-          { id: 'clear_both', label: Board21.ui('done.clear') },
-          { id: 'swap', label: Board21.ui('swap') },
-          { id: 'toggle_sound', label: Board21.ui('menu.sound'), checked: config.sound },
-          { heading: true, label: Board21.ui('theme') },
-          { id: 'theme_classic', label: Board21.ui('theme.classic'), checked: theme === 'classic' },
-          { id: 'theme_autumn', label: Board21.ui('theme.autumn'), checked: theme === 'autumn' },
-          { id: 'theme_winter', label: Board21.ui('theme.winter'), checked: theme === 'winter' },
-          { id: 'theme_spring', label: Board21.ui('theme.spring'), checked: theme === 'spring' },
-          { id: 'theme_summer', label: Board21.ui('theme.summer'), checked: theme === 'summer' },
-          { id: 'theme_calm', label: Board21.ui('theme.calm'), checked: theme === 'calm' },
           { heading: true, label: Board21.ui('preset') },
           { id: 'reset_default', label: Board21.ui('preset.default') },
           { id: 'preset_work_ipad', label: Board21.ui('preset.workIpad') },
           { id: 'preset_desk_break', label: Board21.ui('preset.deskBreak') },
           { id: 'preset_clean_recess', label: Board21.ui('preset.cleanRecess') },
-          { id: 'preset_work_snack', label: Board21.ui('preset.workSnack') }
+          { id: 'preset_work_snack', label: Board21.ui('preset.workSnack') },
+          { separator: true },
+          { heading: true, label: Board21.ui('theme') },
+          // (Classic: the board's accent as a dot on the window's own background, so it never looks like a season, even
+          // on an Orange board, whose accent is Autumn's color)
+          { id: 'theme', label: Board21.ui('theme'), swatches: THEMES.map(k => Object.assign({ id: 'theme_' + k, label: Board21.ui(THEME_WORD[k]), color: SEASON[k] || accent, checked: theme === k }, SEASON[k] ? {} : { background: plain })) },
+          { separator: true },
+          { id: 'daily', label: Board21.ui('menu.daily'), checked: config.daily },
+          { id: 'pencils', label: Board21.ui('menu.pencils'), checked: config.pencils },
+          { id: 'sound', label: Board21.ui('menu.sound'), checked: config.sound }
         ];
         const sig = JSON.stringify(items);
         if (sig !== menuNow) { menuNow = sig; Board21.menu.set(items); }
-        const name = c => Board21.ui(entryOf(c).word);
-        const title = state.firstDone && state.thenDone ? Board21.ui('title.done')
-          : state.firstDone ? Board21.ui('title.then', { card: name(state.then) }) : Board21.ui('title.first', { card: name(state.first) });
+        const en = c => Board21.ui(entryOf(c).word);
+        const title = cur.firstDone && cur.thenDone ? Board21.ui('title.done') : cur.firstDone ? Board21.ui('title.then', { card: en(cur.then) }) : Board21.ui('title.first', { card: en(cur.first) });
         if (title !== titleNow) { titleNow = title; Board21.window.setTitle(title); }
       }
 
-      function updateCardDisplay(target, saved) {
-        const item = entryOf(saved);
-        const card = document.getElementById(`btn-${target}`);
-        const badge = document.getElementById(`${target}-badge`);
-        const icon = document.getElementById(`${target}-icon`);
-        const label = document.getElementById(`${target}-label`);
-        const conf = own(CAT_CONFIG, item.category) ? CAT_CONFIG[item.category] : { border: '#64748b', badgeBg: '#f1f5f9', word: '' };
-
-        card.style.setProperty('--pecs-border', conf.border);
-        card.style.setProperty('--pecs-badge-bg', conf.badgeBg);
-        badge.textContent = conf.word ? Board21.t(conf.word) : '';
-        icon.textContent = item.icon;
-        label.textContent = Board21.t(item.word);
-        fitLabel(target);
+      function render() {
+        const cur = shown();
+        // (the question closes by itself once the cards or the checks that show change: another device, a new day)
+        if (!ask.hidden && sigOf(cur) !== askSig) closeAsk('auto');
+        document.body.dataset.theme = themeNow();
+        fillCard('first', cur); fillCard('then', cur);
+        const all = cur.firstDone && cur.thenDone;
+        $('first').classList.toggle('now', !cur.firstDone);
+        $('then').classList.toggle('now', cur.firstDone && !cur.thenDone);
+        document.body.classList.toggle('all', all);
+        if (!$('first').classList.contains('now')) { clearTimeout(cueT); $('first').classList.remove('cue', 'cue-still'); $('slot-then').classList.remove('shake'); }
+        // (a waiting Then: screen readers add dimmed or unavailable. It still takes the tap, for the cue.)
+        if (cur.firstDone) $('then').removeAttribute('aria-disabled'); else $('then').setAttribute('aria-disabled', 'true');
+        layout();
+        setMenu(cur);
       }
 
-      // A card's name fits its card, in any language: smaller letters, down to 11 px, before a word breaks in two or
-      // the name runs past the card's bottom edge.
-      function fitLabel(target) {
-        const card = document.getElementById(`btn-${target}`), label = document.getElementById(`${target}-label`);
-        label.style.fontSize = '';
-        label.classList.add('measuring');
-        const over = () => label.scrollWidth > label.clientWidth + 1 || label.getBoundingClientRect().bottom > card.getBoundingClientRect().bottom - 6;
-        for (let px = parseFloat(getComputedStyle(label).fontSize); px > 11 && over(); ) label.style.fontSize = --px + 'px';
-        label.classList.remove('measuring');
-        // The picture stands still between the badge and the name. With almost no room (a long name on three lines), it
-        // shrinks and the badge steps aside.
-        const icon = document.getElementById(`${target}-icon`), badge = document.getElementById(`${target}-badge`), wrap = icon.parentElement;
-        icon.style.fontSize = ''; badge.style.display = '';
-        const px = parseFloat(getComputedStyle(icon).fontSize), room = () => wrap.clientHeight;
-        if (icon.offsetHeight > room() + 5) {
-          if (room() < 24) badge.style.display = 'none';
-          icon.style.fontSize = Math.max(16, Math.min(px, Math.floor(room() + 5))) + 'px';
-        }
+      function setPreset(firstId, thenId) {
+        const f = AAC_LIBRARY.find(i => i.id === firstId), t = AAC_LIBRARY.find(i => i.id === thenId);
+        change(s => { if (f) s.first = cardOf(f); if (t) s.then = cardOf(t); s.firstDone = false; s.thenDone = false; });
       }
 
-      // The pill at the top says First ➔ Then, as the headings do. When its words would stand taller than the buttons or
-      // push them out of a narrow window, it steps aside.
-      const pill = document.querySelector('.board-title-pill');
-      function fitPill() {
-        pill.style.display = '';
-        const nav = pill.parentElement;
-        if (pill.offsetHeight > 48 || nav.scrollWidth > nav.clientWidth + 1) pill.style.display = 'none';
-      }
-      addEventListener('resize', () => { fitPill(); fitLabel('first'); fitLabel('then'); });   // (also when a font loads: the SDK sends resize)
-
-      function renderBoard() {
-        if (state.first) updateCardDisplay('first', state.first);
-        if (state.then) updateCardDisplay('then', state.then);
-
-        applyTheme();
-
-        // First Done status
-        if (state.firstDone) {
-          firstDoneOverlay.classList.add('visible');
-          btnToggleFirst.classList.add('is-done');
-          firstDoneIcon.textContent = '✔️';
-        } else {
-          firstDoneOverlay.classList.remove('visible');
-          btnToggleFirst.classList.remove('is-done');
-          firstDoneIcon.textContent = '⭕';
-        }
-
-        // Then Done status
-        if (state.thenDone) {
-          thenDoneOverlay.classList.add('visible');
-          btnToggleThen.classList.add('is-done');
-          thenDoneIcon.textContent = '🌟';
-        } else {
-          thenDoneOverlay.classList.remove('visible');
-          btnToggleThen.classList.remove('is-done');
-          thenDoneIcon.textContent = '⭕';
-        }
-
-        // Pulse Then Card when First is Done and waiting for Then
-        if (state.firstDone && !state.thenDone) {
-          btnThen.classList.add('ready-pulse');
-        } else {
-          btnThen.classList.remove('ready-pulse');
-        }
-
-        // Both Done button & icon badge indicator
-        const bothDone = state.firstDone && state.thenDone;
-        if (bothDone) {
-          btnToggleBoth.classList.add('all-done');
-          bothDoneIcon.textContent = '↺';
-          bothDoneText.textContent = Board21.t('done.clear');
-          doneStatusBadge.textContent = '🎉';
-        } else if (state.firstDone || state.thenDone) {
-          btnToggleBoth.classList.remove('all-done');
-          bothDoneIcon.textContent = '🎉';
-          bothDoneText.textContent = Board21.t('done.both');
-          doneStatusBadge.textContent = '✔️';
-        } else {
-          btnToggleBoth.classList.remove('all-done');
-          bothDoneIcon.textContent = '🎉';
-          bothDoneText.textContent = Board21.t('done.both');
-          doneStatusBadge.textContent = '';
-        }
-
-        // What a screen reader hears for each card: its place, its picture and whether it is done ("First, Math, done").
-        // The done buttons say the same either way, so they are heard as pressed or not.
-        btnFirst.setAttribute('aria-label', Board21.t(state.firstDone ? 'say.firstDone' : 'say.first', { card: nameOf(state.first) }));
-        btnThen.setAttribute('aria-label', Board21.t(state.thenDone ? 'say.thenDone' : 'say.then', { card: nameOf(state.then) }));
-        btnToggleFirst.setAttribute('aria-pressed', String(!!state.firstDone));
-        btnToggleThen.setAttribute('aria-pressed', String(!!state.thenDone));
-        setMenu();
-      }
-
-      // Saving: the content is exactly { first, then, firstDone, thenDone, undo }, and the settings { theme, sound }, theme
-      // left out until one is chosen. (21Board keeps trying by itself.)
-      const save = () => Promise.resolve(Board21.save({ first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.thenDone, undo: state.undo })).catch(() => {});
-      const saveConfig = () => Promise.resolve(Board21.saveConfig(config.theme ? { theme: config.theme, sound: config.sound } : { sound: config.sound })).catch(() => {});
-
-      // Every change to the cards or their checks: what they were goes on Undo (the last 20), then it shows and is saved.
-      // Nothing that changes nothing is kept. Returns whether it changed, so a chime plays only then.
-      const snap = () => [state.first.id, state.then.id, state.firstDone, state.thenDone];
-      function change(fn) {
-        const before = snap();
-        fn();
-        if (snap().every((v, i) => v === before[i])) return false;
-        state.undo = state.undo.concat([before]).slice(-KEEP);
-        renderBoard();
-        save();
-        return true;
-      }
-      let undoAt = -Infinity;
-      function undo() {
-        const t = performance.now();
-        if (!state.undo.length || t - undoAt < GUARD) return;   // (a double touch takes back one change, not two)
-        undoAt = t;
-        const rest = state.undo.slice(), [f, th, fd, td] = rest.pop();
-        state = { first: cardOf(entryOf({ id: f })), then: cardOf(entryOf({ id: th })), firstDone: fd, thenDone: td, undo: rest };
-        renderBoard();
-        save();
-      }
-
-      function toggleFirstDone() {
-        change(() => { state.firstDone = !state.firstDone; });
-        if (state.firstDone) playChime(state.thenDone ? 'celebration' : 'first');
-      }
-
-      function toggleThenDone() {
-        change(() => { state.thenDone = !state.thenDone; });
-        if (state.thenDone) playChime(state.firstDone ? 'celebration' : 'then');
-      }
-
-      function markBoth() {
-        if (change(() => { state.firstDone = true; state.thenDone = true; })) playChime('celebration');
-      }
-
-      function clearBoth() {
-        change(() => { state.firstDone = false; state.thenDone = false; });
-      }
-
-      function toggleBothDone() {
-        if (state.firstDone && state.thenDone) clearBoth(); else markBoth();
-      }
-
-      // The card picker. The window grows to give it room (its saved size stays), and doesn't move by a drag inside it
-      // while it's open. The board behind can't be reached, Tab stays inside, and Escape closes it.
-      const pickerBox = document.querySelector('.picker-box'), board = document.querySelector('.schedule-board');
-      let opener = null;
+      // ---- The card picker, opened by a card's pencil or Change cards…. The window grows to give it room (its saved size
+      // stays), and doesn't move by a drag inside it while it's open. The face behind can't be reached, Tab stays inside,
+      // and Escape closes it, giving the focus back to what opened it.
+      const modal = $('picker-modal'), modalTitle = $('picker-title'), modalClose = $('picker-close'), filterTabs = $('filter-tabs'), aacGrid = $('aac-grid'), searchInput = $('search-input');
+      const pickerBox = document.querySelector('.picker-box'), face = $('face');
+      let activeTarget = 'first', activeCategory = 'All', searchQuery = '', opener = null;
       const pickerStops = () => [searchInput, modalClose, ...filterTabs.querySelectorAll('button'), ...aacGrid.querySelectorAll('button')];
       function pickerKeys(e) {
         if (e.key === 'Escape') { e.preventDefault(); closePicker(); return; }
@@ -1323,88 +830,36 @@
         if (e.shiftKey && (at === first || at === pickerBox || !modal.contains(at))) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && (at === last || !modal.contains(at))) { e.preventDefault(); first.focus(); }
       }
-
-      function openPicker(target) {
+      function openPicker(target, from) {
         activeTarget = target;
-        opener = target === 'first' ? btnFirst : btnThen;
+        opener = from || $(target);
         modalTitle.textContent = Board21.t(target === 'first' ? 'picker.first' : 'picker.then');
         modal.classList.add('active');
-        board.inert = true;
-        searchInput.value = '';
-        searchQuery = '';
-        renderCategories();
-        renderGrid();
+        face.inert = true;
+        searchInput.value = ''; searchQuery = '';
+        renderCategories(); renderGrid();
         Board21.window.setMinSize(560, 440);
         Board21.window.setDragFromContent(false);
         document.addEventListener('keydown', pickerKeys);
         pickerBox.focus();   // (never the search box: a touch screen's keyboard would pop up)
       }
-
       function closePicker() {
         if (!modal.classList.contains('active')) return;
         const was = document.activeElement;
         modal.classList.remove('active');
-        board.inert = false;
+        face.inert = false;
         Board21.window.setMinSize(null, null);
         Board21.window.setDragFromContent(true);
         document.removeEventListener('keydown', pickerKeys);
-        if (opener && (modal.contains(was) || was === document.body || !was)) opener.focus();
+        if (opener && opener.isConnected && opener.offsetParent && (modal.contains(was) || was === document.body || !was)) opener.focus();
       }
-
+      // A new First takes both checks off (Then waits for First). A new Then takes its own off.
       function selectItem(item) {
-        change(() => {
-          state[activeTarget] = cardOf(item);
-          if (activeTarget === 'first') state.firstDone = false; else state.thenDone = false;
-        });
+        change(s => { s[activeTarget] = cardOf(item); if (activeTarget === 'first') s.firstDone = false; s.thenDone = false; });
         closePicker();
       }
-
-      function swapCards() {
-        change(() => {
-          [state.first, state.then] = [state.then, state.first];
-          [state.firstDone, state.thenDone] = [state.thenDone, state.firstDone];
-        });
-      }
-
-      function setPreset(firstId, thenId) {
-        const f = AAC_LIBRARY.find(i => i.id === firstId);
-        const t = AAC_LIBRARY.find(i => i.id === thenId);
-        change(() => {
-          if (f) state.first = cardOf(f);
-          if (t) state.then = cardOf(t);
-          state.firstDone = false;
-          state.thenDone = false;
-        });
-      }
-
-      // Card clicks: tapping when stamped done untoggles completion; otherwise opens symbol picker
-      btnFirst.onclick = () => {
-        if (state.firstDone) {
-          toggleFirstDone();
-        } else {
-          openPicker('first');
-        }
-      };
-
-      btnThen.onclick = () => {
-        if (state.thenDone) {
-          toggleThenDone();
-        } else {
-          openPicker('then');
-        }
-      };
-
-      btnToggleFirst.onclick = toggleFirstDone;
-      btnToggleThen.onclick = toggleThenDone;
-      btnToggleBoth.onclick = toggleBothDone;
-      btnSwap.onclick = swapCards;
       modalClose.onclick = closePicker;
-
-      searchInput.oninput = (e) => {
-        searchQuery = e.target.value;
-        renderGrid();
-      };
-
+      searchInput.oninput = e => { searchQuery = e.target.value; renderGrid(); };
       function renderCategories() {
         const had = filterTabs.contains(document.activeElement);   // (a group chosen from the keyboard keeps the focus)
         filterTabs.innerHTML = '';
@@ -1413,64 +868,43 @@
           btn.type = 'button';
           btn.className = `filter-tab-btn ${cat === activeCategory ? 'active' : ''}`;
           btn.textContent = Board21.t(cat === 'All' ? 'cat.all' : CAT_CONFIG[cat].word);
-          btn.onclick = () => {
-            activeCategory = cat;
-            renderCategories();
-            renderGrid();
-          };
+          btn.onclick = () => { activeCategory = cat; renderCategories(); renderGrid(); };
           filterTabs.appendChild(btn);
         });
         if (had) filterTabs.querySelector('.filter-tab-btn.active').focus();
       }
-
       function renderGrid() {
         aacGrid.innerHTML = '';
-        // A card is found by its name or its group, in the window's language or in English, whatever the case, accents, or
-        // apostrophes (a keyboard types ' where the words have ’, as in м’яч).
-        const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['`\u02bc\u2019]/g, '').toLowerCase();
+        // A card is found by its name or its group, in the window's language or in English, whatever the case, accents,
+        // apostrophes (a keyboard types ' where the words have ’, as in м’яч), or soft hyphens (as in Природознавство).
+        const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['`\u02bc\u2019\u00AD]/g, '').toLowerCase();
         const q = fold(searchQuery.trim());
         let items = AAC_LIBRARY;
-
-        if (activeCategory !== 'All') {
-          items = items.filter(i => i.category === activeCategory);
-        }
-
-        if (q) {
-          items = items.filter(i => [Board21.t(i.word), Board21.ui(i.word), Board21.t(CAT_CONFIG[i.category].word), i.category].some(w => fold(w).includes(q)));
-        }
-
+        if (activeCategory !== 'All') items = items.filter(i => i.category === activeCategory);
+        if (q) items = items.filter(i => [Board21.t(i.word), Board21.ui(i.word), Board21.t(CAT_CONFIG[i.category].word), i.category].some(w => fold(w).includes(q)));
         if (items.length === 0) {
           const empty = document.createElement('div');
-          empty.style.gridColumn = '1 / -1';
-          empty.style.textAlign = 'center';
-          empty.style.padding = '20px';
-          empty.style.color = 'var(--b21-muted, #64748b)';
+          empty.style.gridColumn = '1 / -1'; empty.style.textAlign = 'center'; empty.style.padding = '20px'; empty.style.color = 'var(--b21-muted, #64748b)';
           empty.textContent = Board21.t('search.none');
           aacGrid.appendChild(empty);
           return;
         }
-
         items.forEach(item => {
-          const conf = CAT_CONFIG[item.category] || { border: '#cbd5e1' };
           const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'aac-tile-btn';
-          btn.style.setProperty('--tile-border', conf.border);
-          const tileIcon = document.createElement('span');
-          tileIcon.className = 'aac-tile-icon';
-          tileIcon.textContent = item.icon;
-          const tileLabel = document.createElement('span');
-          tileLabel.className = 'aac-tile-label';
-          tileLabel.textContent = Board21.t(item.word);
+          btn.type = 'button'; btn.className = 'aac-tile-btn';
+          btn.style.setProperty('--tile-border', CAT_CONFIG[item.category].border);
+          const tileIcon = document.createElement('span'); tileIcon.className = 'aac-tile-icon'; tileIcon.textContent = item.icon;
+          const tileLabel = document.createElement('span'); tileLabel.className = 'aac-tile-label'; tileLabel.textContent = Board21.t(item.word);
           btn.append(tileIcon, tileLabel);
           btn.onclick = () => selectItem(item);
           aacGrid.appendChild(btn);
         });
       }
 
-      // Saved content and settings can come from an imported file, so they are checked before they are used: a card is
+      // ---- Saved content and settings can come from an imported file, so they are checked before they are used: a card is
       // one from the library (found by its id), the done marks are true/false, an Undo step is two cards' ids and two
-      // true/false marks, the theme is one of the six. Anything else falls back to the usual board, or is dropped.
+      // true/false marks, the day is a date, the theme is one of the six. Anything else falls back to the usual board, or
+      // is dropped.
       const IDS = new Set(AAC_LIBRARY.map(i => i.id)), known = id => typeof id === 'string' && IDS.has(id);
       function readState(d) {
         const ok = !!d && typeof d === 'object';
@@ -1484,98 +918,78 @@
           then: card(ok && d.then, 'free-play'),
           firstDone: ok && (d.firstDone !== undefined ? d.firstDone === true : d.isDone === true),
           thenDone: ok && d.thenDone === true,
-          undo: ok && Array.isArray(d.undo) ? d.undo.filter(step).slice(-KEEP).map(u => u.slice()) : []
+          undo: ok && Array.isArray(d.undo) ? d.undo.filter(step).slice(-KEEP).map(u => u.slice()) : [],
+          day: ok && typeof d.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.day) ? d.day : null
         };
       }
-      // Sound is on unless the settings say false. Settings that aren't a plain object (null, a list, text) are none:
-      // Classic, and Sound on.
+      // Sound, Clear each day, and Show pencils are on unless the settings say false. Settings that aren't a plain object
+      // (null, a list, text) are none: Classic, and all three on.
       function readConfig(c) {
         c = c && typeof c === 'object' && !Array.isArray(c) ? c : {};
-        return { theme: own(THEME_NAMES, c.theme) ? c.theme : undefined, sound: c.sound !== false };
+        return { theme: THEMES.includes(c.theme) ? c.theme : undefined, sound: c.sound !== false, daily: c.daily !== false, pencils: c.pencils !== false };
       }
       // A window saved by an earlier release keeps its theme in its content: the first time it's read here, the theme moves
-      // to the window's settings, which win from then on. The Sound in its content isn't read, so until its settings say
-      // otherwise, it has Sound on, as a new window does.
+      // to the window's settings, which win from then on. A saved emoji theme reads as its season (the keys are the same).
+      // The Sound in its content isn't read, so until its settings say otherwise, it has Sound on, as a new window does.
       function themeFrom(d) {
-        if (config.theme || !d || typeof d !== 'object' || !own(THEME_NAMES, d.theme)) return;
+        if (config.theme || !d || typeof d !== 'object' || !THEMES.includes(d.theme)) return;
         config.theme = d.theme;
         saveConfig();
       }
 
-      // The usual board at once, in the window's language, until 21Board sends the saved one.
-      fitPill();
-      renderBoard();
-
-      // Initialize 21Board SDK
-      const ctx = await Board21.ready();
-
-      // Filling the board, the board's own buttons sit over its corners: the padlocks at the top while it is locked
-      // (corners.top), so everything starts below them and Mark done and Swap stay in reach, and ▦ and the clock at the
-      // bottom, so the cards end above them.
+      // ---- Filling the board, the board's own buttons sit over its corners: the padlocks at the top while it is locked
+      // (corners.top), so everything starts below them, and ▦ and the clock at the bottom, so the cards end above them, the
+      // cue's widest ring and all. Read only while the window fills the board.
       let clearNow = '';
       function keepClear(info) {
         const c = info && info.maximized && info.corners, t = c && c.top;
         const h = t && (Number(t.left) > 0 || Number(t.right) > 0) ? Math.min(1000, Math.max(0, Number(t.height) || 0)) : 0;
         const low = c && (Number(c.left) > 0 || Number(c.right) > 0) ? Math.min(1000, Math.max(0, Number(c.height) || 0)) : 0;
-        if (h) document.body.style.setProperty('--clear-top', h + 'px'); else document.body.style.removeProperty('--clear-top');
-        if (low) document.body.style.setProperty('--clear-bottom', low + 'px'); else document.body.style.removeProperty('--clear-bottom');
-        if (h + ',' + low !== clearNow) { clearNow = h + ',' + low; fitLabel('first'); fitLabel('then'); }   // (the frame may keep its size: no resize)
+        const s = document.body.style;   // (on body, where --rwpk is: --lowpad uses it)
+        s.setProperty('--top', h + 'px'); s.setProperty('--clear-top', h + 'px');
+        s.setProperty('--lowpad', low ? `calc(${low}px + var(--rwpk) + 5px)` : '0px'); s.setProperty('--clear-bottom', low + 'px');
+        if (h + ',' + low !== clearNow) { clearNow = h + ',' + low; layout(); }   // (the frame may keep its size: no resize)
       }
+      addEventListener('resize', layout);   // (also when a font loads: the SDK sends resize)
+
+      // The usual board at once, in the window's language, until 21Board sends the saved one.
+      render();
+      const ctx = await Board21.ready();
       keepClear(ctx && ctx.window);
       Board21.on('resize', keepClear);
-
       config = readConfig(ctx && ctx.config);
       state = readState(ctx && ctx.data);
       themeFrom(ctx && ctx.data);
-      renderBoard();
-
-      // Configure Window Menu Items
       menuReady = true;
-      setMenu();
+      render();
 
+      // Undo, Change cards…, Start over, and a Preset close the question first. A theme, Clear each day, Show pencils, and
+      // Sound leave it open, unless the checks that show change. An id from an earlier release does nothing.
       Board21.on('menu', id => {
-        if (id === 'undo') {
-          undo();
-        } else if (id === 'toggle_first') {
-          toggleFirstDone();
-        } else if (id === 'toggle_then') {
-          toggleThenDone();
-        } else if (id === 'mark_both') {
-          markBoth();
-        } else if (id === 'clear_both') {
-          clearBoth();
-        } else if (id === 'swap') {
-          swapCards();
-        } else if (id === 'toggle_sound') {
-          config.sound = !config.sound;
-          saveConfig();
-          setMenu();
-        } else if (typeof id === 'string' && id.startsWith('theme_')) {
-          setTheme(id.slice(6));
-        } else if (id === 'preset_work_ipad') {
-          setPreset('classwork', 'tablet');
-        } else if (id === 'preset_desk_break') {
-          setPreset('desk', 'quiet-corner');
-        } else if (id === 'preset_clean_recess') {
-          setPreset('clean-up', 'playground');
-        } else if (id === 'preset_work_snack') {
-          setPreset('math', 'snack');
-        } else if (id === 'reset_default') {
-          setPreset('classwork', 'free-play');
-        }
+        id = String(id);
+        if (['undo', 'change', 'startOver', 'reset_default'].includes(id) || id.startsWith('preset_')) closeAsk('auto');
+        if (id === 'undo') undo();
+        else if (id === 'change') openPicker('first', $('first'));
+        else if (id === 'startOver') change(s => { s.firstDone = false; s.thenDone = false; });
+        else if (id.startsWith('theme_') && THEMES.includes(id.slice(6))) { config.theme = id.slice(6); saveConfig(); render(); }
+        else if (id === 'daily' || id === 'pencils' || id === 'sound') { config[id] = !config[id]; saveConfig(); render(); }
+        else if (id === 'preset_work_ipad') setPreset('classwork', 'tablet');
+        else if (id === 'preset_desk_break') setPreset('desk', 'quiet-corner');
+        else if (id === 'preset_clean_recess') setPreset('clean-up', 'playground');
+        else if (id === 'preset_work_snack') setPreset('math', 'snack');
+        else if (id === 'reset_default') setPreset('classwork', 'free-play');
       });
-
       // Changed in another copy of 21Board (or an import): show it. (The chime plays only where it was tapped.)
-      Board21.on('data', data => {
-        state = readState(data);
-        themeFrom(data);
-        renderBoard();
-      });
+      Board21.on('data', data => { state = readState(data); themeFrom(data); render(); });
       // The window's settings changed in another copy, by an import, or by Reset….
-      Board21.on('config', c => {
-        config = readConfig(c);
-        applyTheme();
-      });
+      Board21.on('config', c => { config = readConfig(c); render(); });
+      // (The board's accent changed: Classic's swatch follows it.)
+      new MutationObserver(() => setMenu(shown())).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-b21-theme'] });
+      // A new day: with Clear each day, an earlier day's checks show as none, checked every 20 seconds and whenever the board
+      // shows again, so a board left open overnight clears on its own. Nothing is saved until someone changes something.
+      let dayWas = today();
+      setInterval(() => { if (today() !== dayWas) { dayWas = today(); render(); } }, 20000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) { dayWas = today(); render(); } });
     })();
   </script>
 </body>
