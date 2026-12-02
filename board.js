@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-26';
-  const BOARD_BUILD = '25338f46';
+  const BOARD_VERSION = '2026.12.01-27';
+  const BOARD_BUILD = 'f58ff277';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -2324,13 +2324,13 @@
             locked: !!Lock.mode()         // the board is locked (section 12b): a widget can hold back its own editing
           };
           if (Timers.follows(this)) context.timers = Timers.forInit(this);   // (the Traffic Light and the Clock only)
-          if (Timers.isTimer(this)) { context.ring = Timers.ringInfo(); this.ringSig = JSON.stringify(context.ring); }   // (Board Sync's ring device: the Timer only)
+          if (Timers.rings(this)) { context.ring = Timers.ringInfo(); this.ringSig = JSON.stringify(context.ring); }   // (Board Sync's ring device: the Timer and the Task Timer)
           this.post('init', { context });
           this.loadingEl.classList.add('done');
           Pictures.deliver(this);   // (a picture pasted or dropped on the board, for this new window: section 15c)
           break;
         }
-        case 'activate': focusWin(this.ikey); closePopups(); if (!Timers.isTimer(this)) Timers.tapped(); break;   // (a Timer stops a ring itself)
+        case 'activate': focusWin(this.ikey); closePopups(); if (!Timers.rings(this)) Timers.tapped(); break;   // (a Timer or a Task Timer stops a ring itself)
         // A paste or drop the widget didn't take, as if on the board (section 15c). Not from a widget uploaded in
         // Developer mode: it is sealed off, and opens nothing.
         case 'paste': case 'drop': if (!this.widget.sealed && Array.isArray(m.files)) Pictures.fromWin(this, m.files, m.type, m.text); break;
@@ -2475,17 +2475,18 @@
 
   // ---------------------------------------------------------------------
   // The timers a Traffic Light follows (and the Clock): each Timer window open on the page shown that is running,
-  // paused, or done, and each Timer running on another page (see away), as [{ id, endsAt, remaining, warnMs, endedAt }],
+  // paused, or done, each Task Timer window there by its current activity (ofTask), and each Timer running on another
+  // page (see away), as [{ id, endsAt, remaining, warnMs, endedAt }],
   // sorted by id. id is the window's ikey (on another page, "<page id>/<ikey>"); endsAt the wall-clock end while running,
   // else null; remaining the ms left while paused, 0 when done, else null; warnMs the warning in ms, or 0; endedAt when a
   // done one's time ran out, else null (the Traffic Light stays red 30 seconds after it, TM2-15). It goes to those two
   // widgets only, as the SDK event 'timers' and in their init context, and again whenever it changes. A Timer's entry
   // comes from its content and config, which sync already. So nothing new is saved, and every tab and device works out
   // the same colors.
-  // Timers also ring (TM2-9 to TM2-11): a tap anywhere stops a Timer's ringing (tapped), a Timer at time's up comes to
-  // the front (front), a new Timer takes the sound and warning of the last one changed (seed), one closed at time's up
-  // opens ready (fresh), Board Sync's one ring device goes to each Timer window (ring), and a Timer on a page that isn't
-  // shown still ends here (away).
+  // Timers also ring (TM2-9 to TM2-11): a tap anywhere stops a Timer's or a Task Timer's ringing (tapped), a Timer at
+  // time's up comes to the front (front), a new Timer takes the sound and warning of the last one changed (seed), one
+  // closed at time's up opens ready (fresh), Board Sync's one ring device goes to each Timer and Task Timer window (ring),
+  // and a Timer on a page that isn't shown still ends here (away).
   // ---------------------------------------------------------------------
   const TIMER_FOLLOWERS = new Set(['traffic-light', 'clock']);
   // A Timer's sounds, for one on another page: a copy of widgets/timer/index.html's SOUNDS (keep the two in step).
@@ -2502,6 +2503,9 @@
     t: 0,
     follows: w => TIMER_FOLLOWERS.has(w.widget.id) && !w.widget.sealed,
     isTimer: w => !!w && w.widget.id === 'timer' && !w.widget.sealed,
+    isTask: w => !!w && w.widget.id === 'task-timer' && !w.widget.sealed,
+    // The windows that ring at an end, by Board Sync's one ring and one at a time: the Timer's and the Task Timer's.
+    rings(w) { return this.isTimer(w) || this.isTask(w); },
     // The Timer's warning in minutes: 0, 1, 2, or 5; missing or unknown is 1. The Timer's own rules
     // (widgets/timer/index.html: warnMin, readState, render): keep the two in step.
     warnMin: c => (c && [0, 1, 2, 5].includes(c.warn) ? c.warn : 1),
@@ -2526,10 +2530,29 @@
       if (remaining > 0 && remaining < duration) return { id, endsAt: null, remaining, warnMs, endedAt: null };
       return null;
     },
+    // A Task Timer's entry: its current activity, from its content read as the Task Timer's readState reads it (minutes
+    // that aren't 1 to 720 are 5, and an activeIndex outside the schedule is the first). Running while it
+    // has an end within its time and an hour more; done at time's up and at All done, from its endedAt today; paused
+    // partway. warnMs is its warning, 0 for an activity no longer than twice the warning. Ready at its full time, empty, a
+    // time's up with no endedAt, and one from before today give none. The Task Timer's own rules
+    // (widgets/task-timer/index.html: warnMin, readState, inWarn): keep the two in step.
+    taskWarnMin: c => (c && [0, 1, 2, 5].includes(c.warn) ? c.warn : 2),
+    ofTask(id, d, c, now) {
+      const tasks = d && typeof d === 'object' && Array.isArray(d.tasks) ? d.tasks.slice(0, 50) : [];
+      if (!tasks.length) return null;
+      const i = Number.isInteger(d.activeIndex) && d.activeIndex >= 0 && d.activeIndex < tasks.length ? d.activeIndex : 0, t = tasks[i];
+      const full = (t && Number.isInteger(t.minutes) && t.minutes >= 1 && t.minutes <= 720 ? t.minutes : 5) * 60000;
+      const W = this.taskWarnMin(c) * 60000, warnMs = full > 2 * W ? W : 0, midnight = new Date(now).setHours(0, 0, 0, 0);
+      if (d.running === true && typeof d.endsAt === 'number' && isFinite(d.endsAt) && d.endsAt - now <= full + 3601000) return d.endsAt < midnight ? null : { id, endsAt: d.endsAt, remaining: null, warnMs, endedAt: null };
+      const ended = typeof d.endedAt === 'number' && isFinite(d.endedAt) && d.endedAt >= midnight && d.endedAt <= now + 1000 ? d.endedAt : null;
+      const left = Number.isInteger(d.secondsLeft) && d.secondsLeft >= 0 ? d.secondsLeft * 1000 : full;
+      if (d.alarm === true || (i === tasks.length - 1 && left === 0)) return ended === null ? null : { id, endsAt: null, remaining: 0, warnMs, endedAt: ended };
+      return left > 0 && left !== full ? { id, endsAt: null, remaining: left, warnMs, endedAt: null } : null;
+    },
     list() {
       const now = Date.now(), out = [];
       for (const [ik, w] of S.wins) {
-        const e = this.isTimer(w) ? this.ofTimer(ik, winData(ik), winConf(ik), now) : null;
+        const e = this.isTimer(w) ? this.ofTimer(ik, winData(ik), winConf(ik), now) : this.isTask(w) ? this.ofTask(ik, winData(ik), winConf(ik), now) : null;
         if (e) out.push(e);
       }
       for (const a of this.away()) { const e = this.ofTimer(a.id, a.d, a.c, now); if (e) out.push(e); }
@@ -2543,7 +2566,7 @@
       const ring = this.ringInfo(), rsig = JSON.stringify(ring);
       for (const w of S.wins.values()) {
         if (!w.connected) continue;
-        if (this.isTimer(w) && w.ringSig !== rsig) { w.ringSig = rsig; w.post('ring', { ring }); }
+        if (this.rings(w) && w.ringSig !== rsig) { w.ringSig = rsig; w.post('ring', { ring }); }
         if (!this.follows(w)) continue;
         if (!list) { list = this.list(); sig = JSON.stringify(list); }
         if (w.timersSig !== sig) { w.timersSig = sig; w.post('timers', { timers: list }); }
@@ -2552,15 +2575,17 @@
     },
 
     // ---- Board Sync's one ring (TM2-10): this device's key and the smartboard's in the folder (Merge.ringer), for each
-    // Timer window (context.ring, and the SDK event 'ring'). null without Board Sync: every device rings, as before.
+    // Timer and Task Timer window (context.ring, and the SDK event 'ring'). null without Board Sync: every device rings,
+    // as before.
     ringInfo() {
       if (!Link.dir || !Link.st.device || !Link.sync) return null;
       const me = Link.dev();
       return { device: me, smartboard: Merge.ringer((Link.sync && Link.sync.peers) || {}, me, Link.st.device.label) };
     },
 
-    // ---- One ring at a time (TM2-9): every Timer window on this device hears the others on one channel (see the Timer).
-    // The board hears when one rings, and a tap anywhere on the board or in another window stops it.
+    // ---- One ring at a time (TM2-9): every Timer and Task Timer window on this device hears the others on one channel
+    // (see the Timer). The board hears when one rings, and a tap anywhere on the board or in another window stops it, on
+    // a locked board too.
     ch: null, rangAt: 0,
     start() {
       if (typeof BroadcastChannel === 'function') {
@@ -5150,7 +5175,7 @@
   // Lock everything also makes the board inert (applyLock): windows (district apps too), the notes above ▦ and the
   // shape tip take no tap, focus or key. inert, not a see-through cover over the board: a cover stops taps, but Tab
   // and keys would still reach the windows behind it. A tap anywhere says the board is locked. Timers, videos, the
-  // clock, Stay awake and Board Sync keep going (a ringing Task Timer: unlock to stop it), a widget in full screen
+  // clock, Stay awake and Board Sync keep going (a tap still stops a ringing Timer or Task Timer), a widget in full screen
   // leaves it, so the padlocks show, and a file is refused. Widgets still work asks before opening a file (letIn).
   // To unlock: hold 🔒 in a top corner (a padlock above each ▦: place) for 2 seconds while a ring fills (let go
   // sooner: "Hold to unlock" beside it; slide off: nothing). A click with no press (the keyboard, a screen reader,
