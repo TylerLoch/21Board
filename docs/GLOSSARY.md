@@ -290,6 +290,13 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | music | música | музыка | музика | NL-2023-12-RU p2 | "Music class": "Clase de música", "Урок музыки", "Урок музики". |
 | PE; gym | educación física; gimnasio | физкультура; спортзал | фізкультура; спортзал | HB-ES p40, HB-RU p39, NL-2023-10-UK p6, NL-2023-11-ES p4, NL-2023-11-UK p4 | Class: "educación física", "физкультура" (HB-RU p39), "фізкультура". Room: "gimnasio", "спортзал". |
 | library | biblioteca | библиотека | бібліотека | NL-2023-10-ES p6, NL-2023-10-RU p6, NL-2023-10-UK p6 |  |
+| social studies | estudios sociales | обществознание | суспільствознавство | — | The school subject. ru "окружающий мир" is the elementary subject in Russia; a reviewer may prefer it for K-5. |
+| read aloud | Lectura en voz alta | Чтение вслух | Читання вголос | — | The teacher reads a book to the class. |
+| small group | grupo pequeño | работа в малой группе | робота в малій групі | — | A few students work with the teacher. As a picture card, ru and uk name the work. |
+| partner work | Trabajo en parejas | Работа в парах | Робота в парах | — |  |
+| center (learning station) | centro | станция | станція | — | A station students move through in turn. ru and uk "станция", "станція", as in station rotation. |
+| morning meeting | Reunión de la mañana | Утренний круг | Ранкова зустріч | — | uk "Ранкова зустріч" is the New Ukrainian School’s own name for it. |
+| nurse; nurse’s office | enfermería | медпункт | медпункт | — | A picture card names the place: "Enfermería", "Медпункт". The person: "enfermera", "медсестра", "медсестра". |
 | clean up | Recoger | Уборка | Прибирання | — | Mexican teachers: "¡A recoger!". "Limpiar" means to wipe clean. |
 | line up | Hacer fila | Построиться | Шикуватися | — | Mexican classrooms say "Formarse" ("¡Fórmense!"); "hacer fila" is understood everywhere. |
 | quiet | silencio | тишина | тиша | — | "Quiet corner": "Rincón tranquilo", "Тихий уголок", "Тихий куточок". "Calm corner": "Rincón de la calma", "Уголок спокойствия", "Куточок спокою". Sending a student there: "Ve al rincón de la calma", "Сходи в уголок спокойствия", "Піди в куточок спокою". Not ru "Иди в уголок…", which echoes the punishment "Иди в угол!". |

@@ -38,25 +38,18 @@ async function lapsRun(p, ik, waits, last) {
   await wait(p, last);
 }
 async function light(p, ik, c) { await frame(p, ik).locator(`.lamp.${c}`).click(); await wait(p, 200); }
+// A schedule from Add activity's sheet: each card tapped in turn, then Done, then each one's minutes typed, then Done.
 async function taskSchedule(p, ik, tasks) {
   const f = frame(p, ik);
   await choose(p, ik, 'Edit schedule…', { exact: true });
   await wait(p, 300);
-  for (let i = 0; i < tasks.length; i++) {
-    await f.locator('button', { hasText: '+ Add activity' }).click();
-    await wait(p, 200);
-    const card = f.locator('.task-card').nth(i);
-    await card.locator('.task-name').fill(tasks[i].name);
-    await card.locator('.task-mins').fill(String(tasks[i].min));
-    if (tasks[i].emoji) {
-      await card.locator('.btn-emoji-picker').click();
-      await wait(p, 300);
-      await f.locator('#gboard-search-input').fill(tasks[i].emoji);
-      await wait(p, 300);
-      await f.locator('#gboard-grid button').first().click();
-      await wait(p, 300);
-    }
-  }
+  if (!await f.locator('#sheet:not(.hidden)').count()) await f.locator('.editor-footer button.primary').click();   // (an empty schedule opens it)
+  await wait(p, 300);
+  for (const t of tasks) await f.locator(`#sheet .sheet-card[data-card="${t.card}"]`).click();
+  await f.locator('#sheet-done').click();
+  await wait(p, 300);
+  for (let i = 0; i < tasks.length; i++) await f.locator('.task-card').nth(i).locator('.task-mins').fill(String(tasks[i].min));
+  await wait(p, 400);
   await f.locator('button', { hasText: /^Done$/ }).first().click();
   await wait(p, 400);
 }
@@ -163,7 +156,7 @@ SCENES.heroDark = async () => {
   await choose(p, ik.clock, 'Analog', { exact: true });   // (digital alone)
   await choose(p, ik.notes, 'Chalkboard', { exact: true });
   await typeNote(p, ik.notes, 'Do now\nWrite three words that rhyme with cat.');
-  await taskSchedule(p, ik['task-timer'], [{ name: 'Reading', min: 20, emoji: 'book' }, { name: 'Writing', min: 15, emoji: 'pencil' }, { name: 'Clean up', min: 5, emoji: 'broom' }]);
+  await taskSchedule(p, ik['task-timer'], [{ card: 'reading', min: 20 }, { card: 'writing', min: 15 }, { card: 'clean-up', min: 5 }]);
   await ftCard(p, ik['first-then-board'], 'first', 'math', 'Math');
   await ftCard(p, ik['first-then-board'], 'then', 'play', 'Playground');
   await rollDice(p, ik.dice, 2);
@@ -192,7 +185,7 @@ const W = {
   timer: { r: { w: 1040, h: 760 }, set: async (p, ik) => { await startTimer(p, ik); await wait(p, 6000); } },
   // Running with Lap list on, after a lap for each of five runners. (The 16:9 board's default window grows for the list.)
   stopwatch: { r: { w: 1100, h: 660 }, set: async (p, ik) => { await choose(p, ik, 'Lap list', { exact: true }); await lapsRun(p, ik, [5200, 4600, 3900, 5300, 4400], 2600); } },
-  'task-timer': { r: { w: 1120, h: 840 }, set: async (p, ik) => { await taskSchedule(p, ik, [{ name: 'Reading', min: 20, emoji: 'book' }, { name: 'Writing', min: 15, emoji: 'pencil' }, { name: 'Clean up', min: 5, emoji: 'broom' }]); await frame(p, ik).locator('#btn-playpause').click(); await wait(p, 5000); } },
+  'task-timer': { r: { w: 1120, h: 840 }, set: async (p, ik) => { await taskSchedule(p, ik, [{ card: 'reading', min: 20 }, { card: 'writing', min: 15 }, { card: 'clean-up', min: 5 }]); await frame(p, ik).locator('#btn-playpause').click(); await wait(p, 5000); } },
   // On the guide's Friday, through its own menu and taps: a Field trip on December 3 (from November's last row), Count down
   // to › Winter break, and Day of school. (A window this size keeps the days' names readable at the card's size.)
   calendar: { r: { w: 560, h: 520 }, set: async (p, ik) => {

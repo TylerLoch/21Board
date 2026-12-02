@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <script src="../../sdk/board21.js"></script>
   <script src="words.js"></script>
+  <script src="../cards.js"></script>
   <script type="application/json" id="board21-widget">
     {
       "id": "task-timer",
@@ -205,31 +206,175 @@
       min-height: 0;
     }
 
+    /* A row for each activity: its picture, its name, − minutes +, and ⋯. Its color down its left edge. The current
+       activity has a ring and its own time-left stepper. In a narrow window the stepper and ⋯ go under the name, so a
+       name is never cut. Every button is 48 px. */
     .task-card {
       background: var(--b21-bg);
       border: 1px solid var(--b21-border);
-      border-radius: clamp(8px, 1.8vmin, 12px);
-      padding: clamp(8px, 1.8vmin, 12px);
+      border-left: 7px solid var(--c, var(--b21-accent));
+      border-radius: 12px;
+      padding: 6px;
       display: flex;
       flex-direction: column;
-      gap: clamp(6px, 1.5vmin, 10px);
+      gap: 6px;
     }
+    .task-card.now { box-shadow: 0 0 0 2px var(--b21-text); }
 
     .task-row-main {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: clamp(4px, 1.5vmin, 10px);
+      gap: 6px;
       width: 100%;
     }
-
+    .task-row-main .task-name {
+      flex: 1 1 6em;
+      min-height: 48px;
+      border-color: transparent;
+      background: transparent;
+      font-size: 17px;
+      font-weight: 700;
+      padding: 0 6px;
+    }
+    .task-row-main .task-name:focus { border-color: var(--b21-accent); background: var(--b21-surface); }
     .task-row-details {
       display: flex;
       align-items: center;
-      flex-wrap: wrap;
-      gap: clamp(6px, 1.8vmin, 12px);
-      font-size: clamp(0.75rem, 2vmin, 0.95rem);
+      gap: 6px;
+      margin-left: auto;
+      flex: none;
+    }
+    .stepper { display: flex; align-items: center; gap: 2px; flex: none; }
+    .stepper button, .btn-more {
+      width: 48px;
+      height: 48px;
+      min-width: 48px;
+      min-height: 48px;
+      padding: 0;
+      border-radius: 12px;
+      background: var(--b21-surface);
+      flex: none;
+    }
+    .stepper svg, .btn-more svg { width: 22px; height: 22px; }
+    /* The number: tap it to type it. "min" under it. */
+    .stepper .num { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 52px; height: 48px; flex: none; }
+    .stepper input {
+      width: 52px;
+      height: 30px;
+      min-height: 30px;
+      border-color: transparent;
+      background: transparent;
+      text-align: center;
+      font-size: 19px;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      padding: 0;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .stepper input:focus { border-color: var(--b21-accent); background: var(--b21-surface); }
+    .stepper .unit { font-size: 12px; line-height: 1; font-weight: 600; color: var(--b21-muted); }
+    .task-left-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      border-top: 1px dashed var(--b21-border);
+      padding-top: 6px;
+      font-size: 14px;
+      font-weight: 650;
       color: var(--b21-muted);
     }
+    .task-left-row label { margin-right: auto; padding-left: 6px; white-space: nowrap; }
+
+    /* Done: the accent pill. */
+    .done-pill {
+      background: var(--b21-accent);
+      color: var(--b21-on-accent);
+      border: none;
+      border-radius: 999px;
+      min-height: 48px;
+      padding: 0 22px;
+      font-weight: 750;
+    }
+    .done-pill:active { background: var(--b21-accent); opacity: 0.9; }
+
+    /* ⋯: six colors, then Duplicate, Move up, Move down, and Delete, beside the button that opened it. */
+    #row-menu {
+      position: absolute;
+      z-index: 60;
+      background: var(--b21-bg);
+      border: 1px solid var(--b21-border);
+      border-radius: 14px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      max-width: calc(100% - 12px);
+    }
+    #row-menu .swatches { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 8px; border-bottom: 1px solid var(--b21-border); margin-bottom: 4px; }
+    #row-menu .swatch { width: 48px; height: 48px; min-width: 48px; min-height: 48px; border-radius: 50%; border: 3px solid transparent; padding: 0; background: var(--sw); }
+    #row-menu .swatch[aria-pressed="true"] { border-color: var(--b21-text); box-shadow: inset 0 0 0 2px var(--b21-bg); }
+    #row-menu [data-act] { justify-content: flex-start; border: none; background: transparent; font-size: 16px; padding: 0 12px; border-radius: 10px; }
+    #row-menu [data-act]:disabled { opacity: 0.4; cursor: default; }
+    #row-menu [data-act="delete"] { color: var(--b21-danger); }
+
+    /* Add activity: a sheet of class activities, each with its picture and minutes. Type a name comes first, in the
+       accent. A card's words take two lines, and get smaller rather than being cut (fitSheet). */
+    #sheet {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      background: var(--b21-surface);
+      padding-top: var(--top, 0px);
+      padding-bottom: var(--low, 0px);
+    }
+    #sheet-grid {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 8px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+      gap: 8px;
+      align-content: start;
+    }
+    .sheet-card {
+      position: relative;
+      min-height: 92px;
+      border-radius: 14px;
+      border: 2px solid var(--b21-border);
+      background: var(--b21-bg);
+      flex-direction: column;
+      gap: 3px;
+      padding: 8px 3px;
+      white-space: normal;
+    }
+    .sheet-card .pic { font-size: 32px; line-height: 1; }
+    .sheet-card .word { font-size: 14px; font-weight: 700; line-height: 1.15; text-align: center; max-width: 100%; overflow-wrap: normal; }
+    .sheet-card .min { font-size: 12px; font-weight: 600; color: var(--b21-muted); }
+    .sheet-card.on { border-color: var(--b21-accent); background: color-mix(in srgb, var(--b21-accent) 10%, var(--b21-bg)); }
+    .sheet-card .turn {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--b21-accent);
+      color: var(--b21-on-accent);
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    /* (dashed: an action, not a card already chosen) */
+    #sheet-type { border-color: var(--b21-accent); border-style: dashed; background: color-mix(in srgb, var(--b21-accent) 10%, var(--b21-bg)); color: var(--b21-accent); }
 
     /* Total Time Setting Card */
     .total-time-card {
@@ -316,28 +461,6 @@
       border-color: var(--b21-accent);
     }
 
-    input[type="color"] {
-      width: clamp(30px, 4vmin, 36px);
-      height: clamp(30px, 4vmin, 36px);
-      min-width: clamp(30px, 4vmin, 36px);
-      min-height: clamp(30px, 4vmin, 36px);
-      padding: 1px;
-      cursor: pointer;
-      flex-shrink: 0;
-      border-radius: clamp(6px, 1.2vmin, 8px);
-      background: var(--b21-surface);
-    }
-
-    input[type="color"]::-webkit-color-swatch-wrapper {
-      padding: 0;
-      border-radius: clamp(4px, 1vmin, 6px);
-    }
-
-    input[type="color"]::-webkit-color-swatch {
-      border: none;
-      border-radius: clamp(4px, 1vmin, 6px);
-    }
-
     input[type="text"] {
       flex: 1;
       min-width: 0;
@@ -364,29 +487,17 @@
       flex-shrink: 0;
     }
 
-    .btn-delete {
-      color: var(--b21-danger);
-      width: clamp(30px, 4vmin, 36px);
-      height: clamp(30px, 4vmin, 36px);
-      min-width: clamp(30px, 4vmin, 36px);
-      min-height: clamp(30px, 4vmin, 36px);
-      padding: 0;
-      flex-shrink: 0;
-      font-size: clamp(0.9rem, 2.3vmin, 1.1rem);
-      border-radius: clamp(6px, 1.2vmin, 8px);
-    }
-
-    /* Google Emoji Keyboard & Trigger Button */
+    /* An activity's picture: tap it for the emoji keyboard. */
     .btn-emoji-picker {
-      width: clamp(30px, 4vmin, 36px);
-      height: clamp(30px, 4vmin, 36px);
-      min-width: clamp(30px, 4vmin, 36px);
-      min-height: clamp(30px, 4vmin, 36px);
+      width: 48px;
+      height: 48px;
+      min-width: 48px;
+      min-height: 48px;
       padding: 0;
-      font-size: clamp(1rem, 2.7vmin, 1.25rem);
-      background: var(--b21-surface);
+      font-size: 28px;
+      background: var(--b21-bg);
       border: 1px solid var(--b21-border);
-      border-radius: clamp(6px, 1.2vmin, 8px);
+      border-radius: 12px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -474,22 +585,28 @@
       display: none;
     }
 
+    /* Each tab: its picture over its word, in the window's language. */
     .gboard-tab-btn {
-      min-width: clamp(36px, 5vmin, 42px);
-      min-height: clamp(34px, 4.8vmin, 38px);
-      height: clamp(34px, 4.8vmin, 38px);
-      padding: 0 clamp(4px, 1vmin, 8px);
-      font-size: clamp(0.95rem, 2.6vmin, 1.25rem);
+      min-width: 56px;
+      min-height: 48px;
+      height: auto;
+      padding: 4px 8px 7px;
+      font-size: 20px;
+      line-height: 1;
       border: none;
       border-radius: clamp(5px, 1.2vmin, 8px);
       background: transparent;
       color: var(--b21-muted);
       cursor: pointer;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 3px;
+      flex: none;
       position: relative;
     }
+    .gboard-tab-btn .tab-word { font-size: 12px; font-weight: 650; white-space: nowrap; }
 
     .gboard-tab-btn.active {
       color: var(--b21-text);
@@ -512,17 +629,18 @@
       overflow-y: auto;
       padding: clamp(4px, 1vmin, 10px);
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(clamp(34px, 4.8vmin, 42px), 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
       gap: clamp(2px, 0.8vmin, 6px);
       align-content: start;
     }
 
+    /* 48 px emoji. */
     .gboard-emoji-btn {
-      min-width: clamp(34px, 4.8vmin, 42px);
-      min-height: clamp(34px, 4.8vmin, 42px);
+      min-width: 48px;
+      min-height: 48px;
       width: 100%;
-      height: clamp(34px, 4.8vmin, 42px);
-      font-size: clamp(1.1rem, 3vmin, 1.4rem);
+      height: 48px;
+      font-size: 30px;
       border: 1px solid transparent;
       border-radius: clamp(5px, 1.2vmin, 8px);
       background: transparent;
@@ -612,7 +730,7 @@
     <div id="view-edit" class="view hidden">
       <div class="edit-header">
         <div class="edit-header-title"><span>📅 <span data-t="edit.title">Schedule</span></span></div>
-        <button onclick="saveAndCloseEditor()" style="min-height: max(48px, 5.5vmin); padding: 0 clamp(8px, 2vmin, 14px);" data-t="b21.done">Done</button>
+        <button type="button" class="done-pill" onclick="saveAndCloseEditor()" data-t="b21.done">Done</button>
       </div>
 
       <!-- Total Time Setting with Mode Option -->
@@ -640,6 +758,18 @@
         <button type="button" class="btn-test-sound" onclick="testAlarmSound()" title="Play sound" aria-label="Play sound" data-t-title="sound.test" data-t-aria-label="sound.test"><span>🔊 <span data-t="sound.test">Play sound</span></span></button>
       </div>
     </div>
+
+    <!-- Add activity: the sheet of class activities, and Type a name (renderSheet) -->
+    <div id="sheet" class="hidden">
+      <div class="edit-header">
+        <div class="edit-header-title"><span>+ <span data-t="add">Add activity</span></span></div>
+        <button type="button" id="sheet-done" class="done-pill" data-t="b21.done">Done</button>
+      </div>
+      <div id="sheet-grid"></div>
+    </div>
+
+    <!-- ⋯ on a row (openRowMenu) -->
+    <div id="row-menu" class="hidden"></div>
 
     <!-- Google Emoji Keyboard Modal Sheet -->
     <div id="emoji-keyboard-modal" class="emoji-keyboard-overlay hidden" onclick="handleKeyboardOverlayClick(event)">
@@ -700,15 +830,22 @@
     const TASK_COLORS = ['#4f8ef7', '#14b8a6', '#a78bfa', '#34d399', '#38bdf8', '#f472b6'];
     const whole = (v, lo, hi, or) => Number.isInteger(v) && v >= lo && v <= hi ? v : or;
     const isEmoji = v => typeof v === 'string' && v.length <= 16 && /\p{Extended_Pictographic}/u.test(v);
+    // The picture cards (widgets/cards.js), shared with First/Then, by key. An activity from one saves its key as card,
+    // with its emoji and English name as before, so an older release shows "🧹 Clean up". Its name shows in the window's
+    // language. A name typed over it drops the card.
+    const CARDS = new Map((typeof BOARD21_CARDS !== 'undefined' ? BOARD21_CARDS : []).map(c => [c.key, c]));
+    const cardOf = t => (t && typeof t.card === 'string' && CARDS.get(t.card)) || null;
+    // Add activity's sheet, in this order: each with its minutes from the file.
+    const SHEET = ['reading', 'writing', 'math', 'science', 'social-studies', 'read-aloud', 'classwork', 'small-group', 'partners', 'center',
+      'morning-meeting', 'unpack', 'snack', 'lunch-time', 'recess', 'break', 'clean-up', 'line-up', 'art', 'music', 'pe', 'library'].filter(k => CARDS.has(k) && CARDS.get(k).min);
+    // An activity as saved, its fields always in this order (card only when it has one).
+    const mkTask = (emoji, name, minutes, color, card) => Object.assign({ emoji, name, minutes, color }, card ? { card } : {});
     function readTask(t, i) {
       t = t && typeof t === 'object' ? t : {};
       const name = typeof t.name === 'string' && t.name.trim() ? t.name.slice(0, 100) : '';
-      return {
-        emoji: isEmoji(t.emoji) ? t.emoji : extractFirstEmoji(name) || '⭐',
-        name,
-        minutes: whole(t.minutes, 1, MAX_MINUTES, 5),
-        color: typeof t.color === 'string' && HEX.test(t.color) ? t.color : TASK_COLORS[i % TASK_COLORS.length]
-      };
+      const card = typeof t.card === 'string' && CARDS.has(t.card) ? t.card : null;
+      return mkTask(isEmoji(t.emoji) ? t.emoji : extractFirstEmoji(name) || (card ? CARDS.get(card).pic : '⭐'), name, whole(t.minutes, 1, MAX_MINUTES, 5),
+        typeof t.color === 'string' && HEX.test(t.color) ? t.color : TASK_COLORS[i % TASK_COLORS.length], card);
     }
     function readState(d) {
       d = d && typeof d === 'object' ? d : {};
@@ -950,8 +1087,11 @@
       return "⭐";
     }
 
-    // The name the teacher typed, without its emoji (empty if none), and the name to show: that, or the table's word.
-    function typedTaskName(task) {
+    // An activity's own name: its card's word in the window's language (ui: in English, for the title bar), or the name
+    // the teacher typed, without its emoji. Empty for neither. And the name to show: that, or the table's word.
+    function typedTaskName(task, ui) {
+      const c = cardOf(task);
+      if (c) return ui ? Board21.ui(c.word) : Board21.t(c.word);
       if (!task || !task.name) return '';
       const em = getTaskEmoji(task);
       let n = task.name;
@@ -1237,7 +1377,7 @@
       if (!state.tasks.length) return '';
       if (allDone()) return Board21.ui('title.done');
       if (state.alarm) return Board21.ui('title.timesUp');
-      const t = state.tasks[state.activeIndex], name = typedTaskName(t) || Board21.ui('card.fallback'), emoji = getTaskEmoji(t);
+      const t = state.tasks[state.activeIndex], name = typedTaskName(t, true) || Board21.ui('card.fallback'), emoji = getTaskEmoji(t);
       const end = state.running ? fmt(secsLeft()) : secsLeft() !== t.minutes * 60 ? Board21.ui('title.paused') : '';
       if (!end) return '';
       const c = Board21.context || {}, room = innerWidth - 82 - barWidth((c.widgetName || '') + (c.instance > 1 && !c.pin ? ' ' + c.instance : ''), true) - (c.pin ? 22 : 0);
@@ -2274,7 +2414,9 @@
     // --- Schedule & Time Editor Logic ---
     // Each change saves 300 ms after the last keystroke, and the timer keeps going. The buttons save at once, and Done saves
     // and closes. A box left empty or out of range saves nothing: what's saved stands until it holds a whole number again.
-    // A visit to the editor is one step on Undo: the content when it opened, kept at its first change.
+    // A visit to the editor is one step on Undo: the content when it opened, kept at its first change. The window grows
+    // to 420 × 480 while it's open, then goes back. With no activities, Add activity's sheet opens at once.
+    let asking = -1;   // the row Type a name just added: Enter in its name box opens the emoji keyboard, once
     function showEditView() {
       if (state.alarm) dismissAlarm();   // (opening it while the alarm rings stops the alarm, as Stop alarm does, in every copy)
       state.view = 'edit';
@@ -2284,12 +2426,17 @@
       document.getElementById('view-timer').classList.add('hidden');
       document.getElementById('view-edit').classList.remove('hidden');
       Board21.window.setDragFromContent(false);   // (typing: it moves by its title bar or two fingers)
+      Board21.window.setMinSize(420, 480);
       updateMenu();
+      if (!state.tasks.length) openSheet();
     }
 
     function saveAndCloseEditor() {
       clearTimeout(saveTimer); saveTimer = 0;
       closeEmojiKeyboard();
+      closeRowMenu();
+      closeSheet();
+      asking = -1;
       const before = snapshot(true);
       readEditForm(true);
       state.view = 'timer';
@@ -2297,6 +2444,7 @@
       document.getElementById('view-edit').classList.add('hidden');
       document.getElementById('view-timer').classList.remove('hidden');
       Board21.window.setDragFromContent(true);
+      Board21.window.setMinSize(null, null);
       persistState(edited(before));
       editStep = null;
       render(true);
@@ -2311,16 +2459,74 @@
       persistState(edited(before));
     }
     // A name saves at once too, as a note does, so a reload right after keeps it. (The minutes wait: "1" on the way to
-    // "10" isn't saved to every copy.)
+    // "10" isn't saved to every copy.) − and + step the box beside them, and faster while held. Enter leaves a name box.
     function setupEditor() {
-      const edit = document.getElementById('view-edit');
+      const edit = document.getElementById('view-edit'), list = document.getElementById('tasks-list');
       edit.addEventListener('input', e => {
         const card = e.target.closest && e.target.closest('.task-card');
-        if (card && e.target.classList.contains('task-name')) { nameDelete(card); saveEdits(); }   // (its ✕ follows the name at once)
+        if (card && e.target.classList.contains('task-name')) { nameMore(card); fitName(e.target); saveEdits(); }   // (its ⋯ follows the name at once)
         clearTimeout(saveTimer);
         saveTimer = setTimeout(saveEdits, 300);   // (after a name too: it carries what another copy changed meanwhile)
       });
-      edit.addEventListener('change', e => { if (e.target.classList.contains('task-color')) saveEdits(); });   // (a colour picked)
+      edit.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || !e.target.classList || !e.target.classList.contains('task-name')) return;
+        e.preventDefault();
+        e.target.blur();
+      });
+      // Type a name's row, once its name is typed: Enter, or a tap away from any button, asks for its emoji.
+      edit.addEventListener('focusout', e => {
+        const card = e.target.closest && e.target.closest('.task-card');
+        if (!card || !e.target.classList.contains('task-name') || Number(card.dataset.index) !== asking || !e.target.value.trim() || e.relatedTarget) return;
+        asking = -1;
+        openEmojiKeyboard(Number(card.dataset.index));
+      });
+      // (a box tapped: its number chosen, ready to type over)
+      edit.addEventListener('focusin', e => { if (e.target.type === 'number') e.target.select(); });
+      let hold = null;
+      const stop = () => { if (!hold) return; clearTimeout(hold.t); hold = null; saveEdits(); };
+      list.addEventListener('pointerdown', e => {
+        const b = e.target.closest && e.target.closest('.step-down, .step-up');
+        if (!b || e.button > 0) return;
+        e.preventDefault();
+        stop();
+        const d = b.classList.contains('step-up') ? 1 : -1, box = b.parentElement.querySelector('input');
+        hold = { n: 0, t: 0 };
+        const go = () => { stepBox(box, d); hold.n++; hold.t = setTimeout(go, Math.max(45, 160 - hold.n * 12)); };
+        stepBox(box, d);
+        hold.t = setTimeout(go, 420);
+        b.setPointerCapture && b.setPointerCapture(e.pointerId);
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => list.addEventListener(t, stop));
+      // A − or + from the keyboard steps once.
+      list.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('.step-down, .step-up, .btn-more');
+        if (!b) return;
+        if (b.classList.contains('btn-more')) { openRowMenu(Number(b.closest('.task-card').dataset.index), b, e.detail === 0); return; }
+        if (e.detail === 0) { stepBox(b.parentElement.querySelector('input'), b.classList.contains('step-up') ? 1 : -1); saveEdits(); }
+      });
+      document.getElementById('sheet-done').addEventListener('click', () => doneSheet(false));
+      document.getElementById('sheet-grid').addEventListener('click', e => {
+        const c = e.target.closest && e.target.closest('.sheet-card');
+        if (!c) return;
+        if (c.id === 'sheet-type') { doneSheet(true); return; }
+        const k = c.dataset.card, j = chosen.indexOf(k);
+        if (j < 0) chosen.push(k); else chosen.splice(j, 1);
+        renderSheet();
+      });
+      // ⋯ closes on a tap elsewhere, or Escape.
+      document.addEventListener('pointerdown', e => { if (!e.target.closest('#row-menu, .btn-more')) closeRowMenu(); }, true);
+      document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || menuFor < 0) return;
+        const back = document.querySelector(`.task-card[data-index="${menuFor}"] .btn-more`), was = document.getElementById('row-menu').contains(document.activeElement);
+        closeRowMenu();
+        if (was && back) back.focus();
+      });
+    }
+    // One step of − or + on a box: its minutes from 1 to 720, or the minutes left, from 1 to the activity's own.
+    function stepBox(box, d) {
+      if (!box) return;
+      const n = Number(box.value), hi = Number(box.max) || MAX_MINUTES;
+      box.value = Math.max(1, Math.min(hi, (Number.isInteger(n) ? n : 1) + d));
     }
 
     // A box's whole number from lo to hi, or null (empty, a fraction, or out of range).
@@ -2329,12 +2535,14 @@
       const v = box.value.trim(), n = Number(v);
       return v !== '' && Number.isInteger(n) && n >= lo && n <= hi ? n : null;
     }
-    // An activity's ✕ says which one it deletes, by the name in its box (or Activity).
-    function nameDelete(card) {
-      const name = card.querySelector('.task-name').value.trim(), btn = card.querySelector('.btn-delete');
-      const label = Board21.t('card.delete', { name: name || Board21.t('card.fallback') });
-      btn.title = label;
-      btn.setAttribute('aria-label', label);
+    // An activity's ⋯ says which one it's for, by the name in its box (or Activity): "More: Writing".
+    function nameMore(card) {
+      const name = card.querySelector('.task-name').value.trim(), btn = card.querySelector('.btn-more');
+      btn.setAttribute('aria-label', Board21.t('card.more', { name: name || Board21.t('card.fallback') }));
+    }
+    // A name box is never narrower than its name, up to the row's width: the stepper goes under it instead.
+    function fitName(box) {
+      box.style.minWidth = Math.min(box.parentElement.clientWidth - 54, Math.max(96, Math.ceil(textW(box.value || box.placeholder, 17, 700)) + 16)) + 'px';
     }
 
     // The editor's head: Σ Activities, Fixed time and its box, and the total beside Total time.
@@ -2353,9 +2561,13 @@
       if (all && totalInput !== document.activeElement) totalInput.value = state.totalMinutes || Math.max(60, tasksSum);
     }
 
-    // The cards drawn again. The box being typed in keeps its text, caret, and focus, on the card of the same activity: by
-    // default the card at its place, or card moveTo (-1: that activity is gone, and so is the text).
+    // The rows drawn again. The box being typed in keeps its text, caret, and focus, on the row of the same activity: by
+    // default the row at its place, or row moveTo (-1: that activity is gone, and so is the text).
+    const ICON_MINUS = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14"/></svg>';
+    const ICON_PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+    const ICON_MORE = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
     function renderEditForm(moveTo) {
+      closeRowMenu();   // (its row may have moved)
       const a = document.activeElement, at = a && a.tagName === 'INPUT' && a.closest('.task-card');
       const keep = at ? { i: moveTo === undefined ? at.dataset.index : moveTo, cls: a.classList[0], value: a.value, from: a.selectionStart, to: a.selectionEnd } : null;
       renderEditHead(true);
@@ -2379,46 +2591,50 @@
         container.appendChild(emptyNotice);
       }
 
-      // Each card is built from elements, with the saved name, emoji and colour set as text and attributes
-      // (never as HTML: they can come from an imported file).
+      // Each row is built from elements, with the saved name, emoji and colour set as text and attributes (never as
+      // HTML: they can come from an imported file).
       const make = (tag, attrs, text) => {
         const el = document.createElement(tag);
         for (const k in attrs) el.setAttribute(k, attrs[k]);
         if (text !== undefined) el.textContent = text;
         return el;
       };
-      const minutesInput = (label, cls, value, max, aria) => {
-        const wrap = make('div', { class: 'number-input-wrap' });
-        wrap.append(make('label', {}, label), make('input', { type: 'number', class: cls, value, min: 1, max, 'aria-label': aria }), make('span', {}, Board21.t('edit.min')));
+      // − minutes +: the number is a box to type in, with min under it.
+      const stepper = (cls, value, max, aria) => {
+        const wrap = make('div', { class: 'stepper' }), num = make('div', { class: 'num' });
+        const down = make('button', { type: 'button', class: 'step-down', 'aria-label': Board21.t('minus') }), up = make('button', { type: 'button', class: 'step-up', 'aria-label': Board21.t('plus') });
+        down.innerHTML = ICON_MINUS; up.innerHTML = ICON_PLUS;
+        num.append(make('input', { type: 'number', class: cls, value, min: 1, max, inputmode: 'numeric', 'aria-label': aria }), make('span', { class: 'unit', 'aria-hidden': 'true' }, Board21.t('edit.min')));
+        wrap.append(down, num, up);
         return wrap;
       };
 
       state.tasks.forEach((task, index) => {
         const card = document.createElement('div');
-        card.className = 'task-card';
+        const isCurrent = index === state.activeIndex;
+        card.className = 'task-card' + (isCurrent ? ' now' : '');
         card.dataset.index = index;
         card.dataset.emoji = getTaskEmoji(task);
-
-        const isCurrent = index === state.activeIndex;
-        const emoji = getTaskEmoji(task);
+        card.style.setProperty('--c', task.color);
 
         const main = make('div', { class: 'task-row-main' });
-        const emojiBtn = make('button', { type: 'button', class: 'btn-emoji-picker', id: 'emoji-btn-' + index, title: Board21.t('card.emoji'), 'aria-label': Board21.t('card.emoji') }, emoji);
+        const emojiBtn = make('button', { type: 'button', class: 'btn-emoji-picker', id: 'emoji-btn-' + index, title: Board21.t('card.emoji'), 'aria-label': Board21.t('card.emoji') }, getTaskEmoji(task));
         emojiBtn.onclick = () => openEmojiKeyboard(index);
-        const delBtn = make('button', { class: 'btn-delete' }, '✕');
-        delBtn.onclick = () => removeTask(index);
-        main.append(
-          emojiBtn,
-          make('input', { type: 'color', class: 'task-color', value: task.color, title: Board21.t('card.color'), 'aria-label': Board21.t('card.color') }),
-          make('input', { type: 'text', class: 'task-name', value: typedTaskName(task), maxlength: 80, placeholder: Board21.t('card.name'), 'aria-label': Board21.t('card.name') }),
-          delBtn
-        );
-        const details = make('div', { class: 'task-row-details' });
-        details.append(minutesInput(Board21.t('card.time'), 'task-mins', task.minutes, MAX_MINUTES, Board21.t('card.minutes')));
-        if (isCurrent) details.append(minutesInput(Board21.t('card.left'), 'task-left-mins', Math.ceil(secsLeft() / 60), task.minutes, Board21.t('card.minutesLeft')));
-        card.append(main, details);
-        nameDelete(card);
+        const name = make('input', { type: 'text', class: 'task-name', value: typedTaskName(task), maxlength: 80, placeholder: Board21.t('card.name'), 'aria-label': Board21.t('card.name') });
+        if (!cardOf(task) && typedTaskName(task)) name.setAttribute('translate', 'no');
+        const details = make('div', { class: 'task-row-details' }), more = make('button', { type: 'button', class: 'btn-more' });
+        more.innerHTML = ICON_MORE;
+        details.append(stepper('task-mins', task.minutes, MAX_MINUTES, Board21.t('card.minutes')), more);
+        main.append(emojiBtn, name, details);
+        card.append(main);
+        if (isCurrent) {
+          const left = make('div', { class: 'task-left-row' });
+          left.append(make('label', {}, Board21.t('card.left')), stepper('task-left-mins', Math.ceil(secsLeft() / 60), task.minutes, Board21.t('card.minutesLeft')));
+          card.append(left);
+        }
+        nameMore(card);
         container.appendChild(card);
+        fitName(name);
       });
       leftMinWas = Math.ceil(secsLeft() / 60);
 
@@ -2432,7 +2648,7 @@
 
     // The editor follows the schedule without touching the box being typed in: after each save, on a change from another
     // copy (all: every box; before: the activities until then), and as the current activity's minutes left go down. When
-    // the activities or the current one changed, the cards are drawn again, the box being typed in on its activity's card.
+    // the activities or the current one changed, the rows are drawn again, the box being typed in on its activity's row.
     function syncEditor(all, before) {
       if (state.view !== 'edit') return;
       const cards = Array.from(document.querySelectorAll('.task-card')), focus = document.activeElement;
@@ -2447,11 +2663,11 @@
         if (all) {
           card.dataset.emoji = getTaskEmoji(task);
           card.querySelector('.btn-emoji-picker').textContent = getTaskEmoji(task);
-          put(card.querySelector('.task-color'), task.color);
+          card.style.setProperty('--c', task.color);
           put(card.querySelector('.task-name'), typedTaskName(task));
           put(card.querySelector('.task-mins'), task.minutes);
         }
-        nameDelete(card);
+        nameMore(card);
         const left = card.querySelector('.task-left-mins');
         if (left && left !== focus) {
           const v = String(Math.ceil(secsLeft() / 60));
@@ -2476,7 +2692,8 @@
     }
 
     // The editor's boxes into the schedule (the caller saves). final: Done or closing, when a Fixed time shorter than the
-    // activities is raised to their sum (never while typing, so "100" on the way to "10" doesn't raise it for good).
+    // activities is raised to their sum (never while typing, so "100" on the way to "10" doesn't raise it for good). A
+    // card's name left as it shows, or emptied, keeps the card, saved with its English name. Another name drops it.
     function readEditForm(final) {
       const total = wholeIn(document.getElementById('edit-total-time'), 1, MAX_TASKS * MAX_MINUTES);
       if (total !== null) state.totalMinutes = total;
@@ -2486,10 +2703,11 @@
 
       cards.forEach((card, i) => {
         const was = state.tasks[i] || {};
-        const color = card.querySelector('.task-color').value;
+        const color = was.color || TASK_COLORS[i % TASK_COLORS.length];
         const emoji = card.dataset.emoji || getTaskEmoji(was) || '⭐';
         const rawName = card.querySelector('.task-name').value.trim().slice(0, 80);
-        const name = `${emoji} ${rawName}`.trim();
+        const c = cardOf(was), keepCard = !!c && (!rawName || rawName === typedTaskName(was).trim());
+        const name = keepCard ? `${emoji} ${Board21.ui(c.word)}` : `${emoji} ${rawName}`.trim();
         const minutes = wholeIn(card.querySelector('.task-mins'), 1, MAX_MINUTES) || was.minutes || 15;
 
         if (i === state.activeIndex) {
@@ -2513,7 +2731,7 @@
           }
         }
 
-        updatedTasks.push({ emoji, name, minutes, color });
+        updatedTasks.push(mkTask(emoji, name, minutes, color, keepCard ? was.card : null));
       });
 
       state.tasks = updatedTasks;
@@ -2548,31 +2766,139 @@
       persistState(edited(before));
     }
 
-    function addNewTask() {
+    // Add activity: the sheet, over the editor.
+    function addNewTask() { openSheet(); }
+
+    // ---- The sheet: Type a name first, then the class activities. Tap several, each showing its turn, then Done adds
+    // them in that order, each with its picture and minutes. Type a name adds them too, then a row of its own, its name box
+    // ready: Enter there opens the emoji keyboard.
+    let chosen = [];
+    function openSheet() {
+      chosen = [];
+      closeRowMenu();
+      renderSheet();
+      document.getElementById('sheet').classList.remove('hidden');
+      document.getElementById('sheet-grid').scrollTop = 0;
+      document.getElementById('view-edit').inert = true;   // (the editor behind it can't be reached)
+    }
+    function closeSheet() { document.getElementById('sheet').classList.add('hidden'); document.getElementById('view-edit').inert = false; chosen = []; }
+    function renderSheet() {
+      const grid = document.getElementById('sheet-grid'), top = grid.scrollTop;
+      const tile = (cls, pic, word, min) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'sheet-card ' + cls;
+        const p = document.createElement('span'), w = document.createElement('span');
+        p.className = 'pic'; p.setAttribute('aria-hidden', 'true'); p.textContent = pic;
+        w.className = 'word'; w.textContent = word;
+        b.append(p, w);
+        if (min) { const m = document.createElement('span'); m.className = 'min'; m.textContent = Board21.t('edit.minutes', { n: min }); b.append(m); }
+        return b;
+      };
+      const type = tile('type', '✍️', Board21.t('add.type'));
+      type.id = 'sheet-type';
+      const list = [type];
+      for (const k of SHEET) {
+        const c = CARDS.get(k), b = tile('', c.pic, Board21.t(c.word), c.min), turn = chosen.indexOf(k);
+        b.dataset.card = k;
+        b.setAttribute('aria-pressed', String(turn >= 0));
+        if (turn >= 0) { b.classList.add('on'); const n = document.createElement('span'); n.className = 'turn'; n.setAttribute('aria-hidden', 'true'); n.textContent = turn + 1; b.append(n); }
+        list.push(b);
+      }
+      grid.replaceChildren(...list);
+      grid.scrollTop = top;
+      fitSheet();
+    }
+    // A card's words: as big as fits on two lines, from 14 px down to 11, with no word broken.
+    function fitSheet() {
+      for (const w of document.querySelectorAll('#sheet-grid .word')) {
+        let px = 14;
+        w.style.fontSize = px + 'px';
+        const over = () => w.scrollWidth > w.clientWidth + 1 || w.getBoundingClientRect().height > px * 1.15 * 2 + 1;
+        while (over() && px > 11) { px -= 0.5; w.style.fontSize = px + 'px'; }
+      }
+    }
+    function doneSheet(typed) {
+      clearTimeout(saveTimer); saveTimer = 0;
+      const before = snapshot(true), keys = chosen.slice();
+      readEditForm(false);
+      const was = state.tasks.length, room = MAX_TASKS - was;
+      keys.slice(0, room).forEach(k => {
+        const c = CARDS.get(k);
+        state.tasks.push(mkTask(c.pic, `${c.pic} ${Board21.ui(c.word)}`, c.min, TASK_COLORS[state.tasks.length % TASK_COLORS.length], k));
+      });
+      let mine = -1;
+      if (typed && state.tasks.length < MAX_TASKS) {
+        const e = ['✨', '🎨', '⚽', '📖', '🥪', '🔬'][state.tasks.length % 6];
+        mine = state.tasks.length;
+        state.tasks.push(mkTask(e, e, 15, TASK_COLORS[mine % TASK_COLORS.length]));
+      }
+      if (keys.length + (typed ? 1 : 0) > room) Board21.toast(Board21.ui('toast.max', { n: MAX_TASKS }));
+      if (!was && state.tasks.length) setLeft(fullOf(state.tasks[0]));   // (the first activity starts full)
+      closeSheet();
+      renderEditForm();
+      persistState(edited(before));
+      if (mine >= 0) {
+        asking = mine;
+        const box = document.querySelector(`.task-card[data-index="${mine}"] .task-name`);
+        if (box) { box.scrollIntoView({ block: 'nearest' }); box.focus(); }
+      }
+    }
+
+    // ---- ⋯ on a row: six colors, Duplicate, Move up, Move down, and Delete: its name. Each saves at once and closes it.
+    let menuFor = -1;
+    function openRowMenu(i, from, keys) {
+      const t = state.tasks[i], m = document.getElementById('row-menu');
+      if (!t) return;
+      if (menuFor === i && !m.classList.contains('hidden')) { closeRowMenu(); return; }
+      menuFor = i;
+      const name = (document.querySelector(`.task-card[data-index="${i}"] .task-name`) || {}).value || '';
+      const sw = document.createElement('div');
+      sw.className = 'swatches';
+      for (const c of TASK_COLORS) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'swatch'; b.style.setProperty('--sw', c);
+        b.setAttribute('aria-label', Board21.t('card.color')); b.setAttribute('aria-pressed', String(c === t.color));
+        b.onclick = () => rowAct(i, 'color', c);
+        sw.append(b);
+      }
+      const item = (act, key, off) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dataset.act = act; b.disabled = !!off;
+        b.textContent = Board21.t(key, { name: name.trim() || Board21.t('card.fallback') });
+        b.onclick = () => rowAct(i, act);
+        return b;
+      };
+      m.replaceChildren(sw, item('copy', 'card.copy', state.tasks.length >= MAX_TASKS), item('up', 'card.up', i === 0), item('down', 'card.down', i === state.tasks.length - 1), item('delete', 'card.delete'));
+      m.classList.remove('hidden');
+      // Beside ⋯: under it, its right edges together, or above it when there's no room below. Always inside the window.
+      const box = document.getElementById('app-container').getBoundingClientRect(), a = from.getBoundingClientRect(), r = m.getBoundingClientRect();
+      const x = Math.max(6, Math.min(box.width - r.width - 6, a.right - box.left - r.width));
+      const y = a.bottom + 4 + r.height <= box.height - 6 ? a.bottom + 4 : Math.max(6, a.top - 4 - r.height);
+      m.style.left = x + 'px'; m.style.top = (y - box.top) + 'px';
+      if (keys) m.querySelector('button:not(:disabled)').focus();   // (from the keyboard: its first color)
+    }
+    function closeRowMenu() { const m = document.getElementById('row-menu'); if (m) m.classList.add('hidden'); menuFor = -1; }
+    function rowAct(i, what, color) {
+      closeRowMenu();
+      if (what === 'delete') { removeTask(i); return; }
       clearTimeout(saveTimer); saveTimer = 0;
       const before = snapshot(true);
       readEditForm(false);
-      if (state.tasks.length >= MAX_TASKS) {
-        Board21.toast(Board21.ui('toast.max', { n: MAX_TASKS }));
-        persistState();
-        return;
-      }
-      const palette = TASK_COLORS;
-      const defaultEmojis = ["✨", "🎨", "⚽", "📖", "🥪", "🔬"];
-      const randomColor = palette[state.tasks.length % palette.length];
-      const randomEmoji = defaultEmojis[state.tasks.length % defaultEmojis.length];
-      state.tasks.push({
-        emoji: randomEmoji,
-        name: randomEmoji,
-        minutes: 15,
-        color: randomColor
-      });
-      if (state.tasks.length === 1) setLeft(15 * 60);   // the first activity starts full
+      const n = state.tasks.length, swap = (a, b) => {
+        const [t] = state.tasks.splice(a, 1);
+        state.tasks.splice(b, 0, t);
+        if (state.activeIndex === a) state.activeIndex = b; else if (state.activeIndex === b) state.activeIndex = a;
+      };
+      if (i < 0 || i >= n) return;
+      if (what === 'color') state.tasks[i].color = color;
+      else if (what === 'copy' && n < MAX_TASKS) { state.tasks.splice(i + 1, 0, Object.assign({}, state.tasks[i])); if (state.activeIndex > i) state.activeIndex++; }
+      else if (what === 'up' && i > 0) swap(i, i - 1);
+      else if (what === 'down' && i < n - 1) swap(i, i + 1);
       renderEditForm();
       persistState(edited(before));
     }
 
-    // ✕: another activity goes and the current one keeps its time left. The current one: the one that takes its place
+    // Delete: another activity goes and the current one keeps its time left. The current one: the one that takes its place
     // starts at its full time (and an alarm ringing for it stops).
     function removeTask(index) {
       clearTimeout(saveTimer); saveTimer = 0;
@@ -2610,11 +2936,19 @@
 
       renderEmojiTabs();
       renderEmojiGrid();
+      // (its row in sight, above the keyboard)
+      const row = document.querySelector(`.task-card[data-index="${taskIndex}"]`), panel = modal && modal.querySelector('.emoji-keyboard-panel'), list = document.getElementById('tasks-list');
+      if (row && panel && list) {
+        const top = panel.getBoundingClientRect().top, over = row.getBoundingClientRect().bottom + 8 - top;
+        list.style.paddingBottom = Math.max(0, list.getBoundingClientRect().bottom - top) + 16 + 'px';   // (room to scroll the last row up)
+        if (over > 0) list.scrollTop += over;
+      }
     }
 
     function closeEmojiKeyboard() {
       const modal = document.getElementById('emoji-keyboard-modal');
       if (modal) modal.classList.add('hidden');
+      document.getElementById('tasks-list').style.paddingBottom = '';
       currentEditingTaskIndex = -1;
     }
 
@@ -2633,8 +2967,10 @@
         const tabBtn = document.createElement('button');
         tabBtn.type = 'button';
         tabBtn.className = `gboard-tab-btn ${cat.id === activeEmojiTab ? 'active' : ''}`;
-        tabBtn.title = Board21.t(cat.label);
-        tabBtn.innerText = cat.icon;
+        const pic = document.createElement('span'), word = document.createElement('span');
+        pic.setAttribute('aria-hidden', 'true'); pic.textContent = cat.icon;
+        word.className = 'tab-word'; word.textContent = Board21.t(cat.label);
+        tabBtn.append(pic, word);
         tabBtn.onclick = () => {
           activeEmojiTab = cat.id;
           const searchInput = document.getElementById('gboard-search-input');

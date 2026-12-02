@@ -136,9 +136,9 @@ try {
     [FIX_PAGE]: FIX_HTML
   };
 } catch (e) { loadError = loadError || e.message; }
-// (the real starter, widgets/_template/index.html, and the apps' words, sdk/app-words.js, left out: tools/words.js checks
-// them with the widgets)
-const fixture = (changes = {}) => Object.assign({ 'widgets/_template/index.html': null, 'sdk/app-words.js': null }, FIXTURE, changes);
+// (the real starter, widgets/_template/index.html, the apps' words, sdk/app-words.js, and the picture cards,
+// widgets/cards.js, left out: tools/words.js checks them with the widgets)
+const fixture = (changes = {}) => Object.assign({ 'widgets/_template/index.html': null, 'sdk/app-words.js': null, 'widgets/cards.js': null }, FIXTURE, changes);
 const fixTable = () => W.parse(FIX, FIXTURE[FIX]);
 
 // ---- 1. The real tables pass.
@@ -146,7 +146,7 @@ test('the real tables: every widget with a words.js, and the common words, with 
   need();
   const box = { self: {} };
   vm.runInNewContext(read('widgets/registry.js'), box);
-  const want = box.self.BOARD21_WIDGETS.filter(w => !w.external && fs.existsSync(path.join(ROOT, path.dirname(w.entry), 'words.js'))).map(w => w.id).concat('common', '_template', 'app');
+  const want = box.self.BOARD21_WIDGETS.filter(w => !w.external && fs.existsSync(path.join(ROOT, path.dirname(w.entry), 'words.js'))).map(w => w.id).concat('common', '_template', 'app', 'cards');
   const r = W.check();
   eq(r.tables.map(t => t.id).sort(), want.sort(), 'tables');
   eq(r.problems, [], 'problems');
@@ -239,6 +239,16 @@ test('the apps’ words: a board row with Spanish is turned away, with its file 
   const broken = text.slice(0, at) + "es: 'Menú de la ventana', " + text.slice(at);
   const r = W.check({ files: { [file]: broken } });
   const want = `${file} line ${lineOf(broken, "es: 'Menú de la ventana'")}: menu is a menu or title bar row. It takes English only for now.`;
+  yes(r.problems.includes(want), `want “${want}” in:\n${r.problems.join('\n') || '(no problems)'}`);
+});
+// The picture cards (widgets/cards.js) are a table too, checked once for every widget that loads them.
+test('the picture cards: a card with no Ukrainian is turned away, with its file and line', () => {
+  need();
+  const file = 'widgets/cards.js', text = read(file), at = text.indexOf("key: 'math'"), uk = text.indexOf("uk: 'Математика'", at), ru = text.lastIndexOf("',", uk);
+  yes(at > 0 && uk > at, `${file} has Math, in Ukrainian`);
+  const broken = text.slice(0, ru) + "' }" + text.slice(text.indexOf(' }', uk) + 2);
+  const r = W.check({ files: { [file]: broken } });
+  const want = `${file} line ${lineOf(broken, "key: 'math'")}: card.math has no Ukrainian.`;
   yes(r.problems.includes(want), `want “${want}” in:\n${r.problems.join('\n') || '(no problems)'}`);
 });
 // The languages a widget lists (its registry entry, or the starter's manifest) and its table go together.
@@ -538,7 +548,7 @@ const allWords = () => {
     if (t.id === 'common') continue;
     let text = read(t.file);
     if (t.inline) text = /<script>\s*(Board21\.words\([\s\S]*?)<\/script>/.exec(text)[1];
-    const table = W.parse(t.file, text);
+    const table = t.id === 'cards' ? W.parseCards(t.file, text) : W.parse(t.file, text);   // (the picture cards: a list of cards)
     out.push([t.id, Object.values(table.window || {}).concat(Object.values(table.board || {}))]);
     out.push([t.id + ' (pseudo)', Object.values(table.window || {}).map(row => ({ qps: Words.pseudo(row) }))]);
   }

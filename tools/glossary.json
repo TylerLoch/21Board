@@ -1000,6 +1000,62 @@
   "note": ""
  },
  {
+  "en": "social studies",
+  "es": "estudios sociales",
+  "ru": "обществознание",
+  "uk": "суспільствознавство",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The school subject. ru \"окружающий мир\" is the elementary subject in Russia; a reviewer may prefer it for K-5."
+ },
+ {
+  "en": "read aloud",
+  "es": "Lectura en voz alta",
+  "ru": "Чтение вслух",
+  "uk": "Читання вголос",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The teacher reads a book to the class."
+ },
+ {
+  "en": "small group",
+  "es": "grupo pequeño",
+  "ru": "работа в малой группе",
+  "uk": "робота в малій групі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A few students work with the teacher. As a picture card, ru and uk name the work."
+ },
+ {
+  "en": "partner work",
+  "es": "Trabajo en parejas",
+  "ru": "Работа в парах",
+  "uk": "Робота в парах",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": ""
+ },
+ {
+  "en": "center (learning station)",
+  "es": "centro",
+  "ru": "станция",
+  "uk": "станція",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A station students move through in turn. ru and uk \"станция\", \"станція\", as in station rotation."
+ },
+ {
+  "en": "morning meeting",
+  "es": "Reunión de la mañana",
+  "ru": "Утренний круг",
+  "uk": "Ранкова зустріч",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "uk \"Ранкова зустріч\" is the New Ukrainian School’s own name for it."
+ },
+ {
+  "en": "nurse; nurse’s office",
+  "es": "enfermería",
+  "ru": "медпункт",
+  "uk": "медпункт",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A picture card names the place: \"Enfermería\", \"Медпункт\". The person: \"enfermera\", \"медсестра\", \"медсестра\"."
+ },
+ {
   "en": "clean up",
   "es": "Recoger",
   "ru": "Уборка",

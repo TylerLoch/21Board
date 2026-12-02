@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <script src="../../sdk/board21.js"></script>
   <script src="words.js"></script>
+  <script src="../cards.js"></script>
   <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"2.0.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>First/Then Board</title>
@@ -391,84 +392,9 @@
         'Seasonal': { border: '#e11d48', word: 'cat.seasonal' }
       };
 
-      // Comprehensive library of 50+ PECS & AAC visual supports including seasonal activities
-      const AAC_LIBRARY = [
-        // ACADEMIC & SCHOOL WORK
-        { id: 'classwork', word: 'card.classwork', icon: '📝', category: 'Academic' },
-        { id: 'math', word: 'card.math', icon: '🔢', category: 'Academic' },
-        { id: 'reading', word: 'card.reading', icon: '📖', category: 'Academic' },
-        { id: 'writing', word: 'card.writing', icon: '✏️', category: 'Academic' },
-        { id: 'circle-time', word: 'card.circleTime', icon: '⭕', category: 'Academic' },
-        { id: 'desk', word: 'card.desk', icon: '🪑', category: 'Academic' },
-        { id: 'art', word: 'card.art', icon: '🎨', category: 'Academic' },
-        { id: 'music', word: 'card.music', icon: '🎵', category: 'Academic' },
-        { id: 'science', word: 'card.science', icon: '🔬', category: 'Academic' },
-        { id: 'computer', word: 'card.computer', icon: '💻', category: 'Academic' },
-        { id: 'speech', word: 'card.speech', icon: '🗣️', category: 'Academic' },
-        { id: 'listen', word: 'card.listen', icon: '👂', category: 'Academic' },
-
-        // SENSORY & EMOTIONAL REGULATION
-        { id: 'quiet-corner', word: 'card.quietCorner', icon: '🛋️', category: 'Sensory' },
-        { id: 'headphones', word: 'card.headphones', icon: '🎧', category: 'Sensory' },
-        { id: 'deep-breaths', word: 'card.deepBreaths', icon: '🌬️', category: 'Sensory' },
-        { id: 'fidget', word: 'card.fidget', icon: '🌀', category: 'Sensory' },
-        { id: 'trampoline', word: 'card.trampoline', icon: '🤸', category: 'Sensory' },
-        { id: 'heavy-work', word: 'card.heavyWork', icon: '🛏️', category: 'Sensory' },
-        { id: 'dim-lights', word: 'card.dimLights', icon: '💡', category: 'Sensory' },
-        { id: 'calm-walk', word: 'card.calmWalk', icon: '👣', category: 'Sensory' },
-        { id: 'chewelry', word: 'card.chewelry', icon: '📿', category: 'Sensory' },
-        { id: 'stress-ball', word: 'card.stressBall', icon: '🏐', category: 'Sensory' },
-
-        // ROUTINES & SELF-CARE
-        { id: 'wash-hands', word: 'card.washHands', icon: '🧼', category: 'Routine' },
-        { id: 'restroom', word: 'card.restroom', icon: '🚻', category: 'Routine' },
-        { id: 'unpack', word: 'card.unpack', icon: '🎒', category: 'Routine' },
-        { id: 'clean-up', word: 'card.cleanUp', icon: '🧹', category: 'Routine' },
-        { id: 'shoes', word: 'card.shoes', icon: '👟', category: 'Routine' },
-        { id: 'coat', word: 'card.coat', icon: '🧥', category: 'Routine' },
-        { id: 'line-up', word: 'card.lineUp', icon: '🚶', category: 'Routine' },
-        { id: 'bus', word: 'card.bus', icon: '🚌', category: 'Routine' },
-
-        // FOOD & SNACKS
-        { id: 'snack', word: 'card.snack', icon: '🍎', category: 'Snack' },
-        { id: 'lunch', word: 'card.lunch', icon: '🥪', category: 'Snack' },
-        { id: 'water', word: 'card.water', icon: '💧', category: 'Snack' },
-        { id: 'juice', word: 'card.juice', icon: '🧃', category: 'Snack' },
-        { id: 'crackers', word: 'card.crackers', icon: '🍘', category: 'Snack' },
-        { id: 'fruit', word: 'card.fruit', icon: '🍌', category: 'Snack' },
-
-        // REWARDS & REINFORCERS
-        { id: 'tablet', word: 'card.tablet', icon: '📱', category: 'Reward' },
-        { id: 'free-play', word: 'card.freePlay', icon: '🧩', category: 'Reward' },
-        { id: 'playground', word: 'card.playground', icon: '🛝', category: 'Reward' },
-        { id: 'blocks', word: 'card.blocks', icon: '🧱', category: 'Reward' },
-        { id: 'bubbles', word: 'card.bubbles', icon: '🫧', category: 'Reward' },
-        { id: 'ball', word: 'card.ball', icon: '⚽', category: 'Reward' },
-        { id: 'sticker', word: 'card.sticker', icon: '⭐', category: 'Reward' },
-        { id: 'trains', word: 'card.trains', icon: '🚂', category: 'Reward' },
-        { id: 'playdough', word: 'card.playdough', icon: '🟣', category: 'Reward' },
-        { id: 'video', word: 'card.video', icon: '🎬', category: 'Reward' },
-
-        // SOCIAL & COMMUNICATION
-        { id: 'ask-help', word: 'card.askHelp', icon: '🙋', category: 'Social' },
-        { id: 'wait', word: 'card.wait', icon: '⏳', category: 'Social' },
-        { id: 'share', word: 'card.share', icon: '🤝', category: 'Social' },
-        { id: 'high-five', word: 'card.highFive', icon: '✋', category: 'Social' },
-        { id: 'stop', word: 'card.stop', icon: '🛑', category: 'Social' },
-        { id: 'gentle', word: 'card.gentle', icon: '🤲', category: 'Social' },
-
-        // SEASONAL THEMED ACTIVITIES & SUPPORTS
-        { id: 'pumpkin', word: 'card.pumpkin', icon: '🎃', category: 'Seasonal' },
-        { id: 'leaves', word: 'card.leaves', icon: '🍂', category: 'Seasonal' },
-        { id: 'snowman', word: 'card.snowman', icon: '⛄', category: 'Seasonal' },
-        { id: 'hot-cocoa', word: 'card.hotCocoa', icon: '☕', category: 'Seasonal' },
-        { id: 'mittens', word: 'card.mittens', icon: '🧤', category: 'Seasonal' },
-        { id: 'plant-seed', word: 'card.plantSeed', icon: '🌱', category: 'Seasonal' },
-        { id: 'puddle-boots', word: 'card.puddleBoots', icon: '🌧️', category: 'Seasonal' },
-        { id: 'sunhat', word: 'card.sunhat', icon: '👒', category: 'Seasonal' },
-        { id: 'beach', word: 'card.beach', icon: '🏖️', category: 'Seasonal' },
-        { id: 'swimming', word: 'card.swimming', icon: '🏊', category: 'Seasonal' }
-      ];
+      // The cards: the picture cards both widgets load (widgets/cards.js), but for those only another widget shows. Each has
+      // its id (the key saved), its words' key, its picture, and its group.
+      const AAC_LIBRARY = BOARD21_CARDS.filter(c => !c.only || c.only.includes('first-then-board')).map(c => ({ id: c.key, word: c.word, icon: c.pic, category: c.group }));
 
       const CATEGORIES = ['All', 'Academic', 'Sensory', 'Routine', 'Snack', 'Reward', 'Social', 'Seasonal'];
       const THEMES = ['classic', 'autumn', 'winter', 'spring', 'summer', 'calm'];

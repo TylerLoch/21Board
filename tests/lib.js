@@ -467,12 +467,14 @@ const storedRecords = page => page.evaluate(() => new Promise((res, rej) => {
 const release = require(path.join(ROOT, 'tools', 'release.js'));
 // The words a built-in widget shows in a window's language, from its words.js through the SDK's own engine:
 // wordsOf('timer', 'ru').t('minus'), and .table, the file's table. A check compares a page with these, so it holds no
-// words of its own and a reviewer's edit to a words file never breaks it.
+// words of its own and a reviewer's edit to a words file never breaks it. A widget whose page loads the picture cards
+// (widgets/cards.js) gets their words too.
 const wordsTool = require(path.join(ROOT, 'tools', 'words.js'));
 const wordsOf = (id, lang) => {
   const file = `widgets/${id}/words.js`, read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const w = wordsTool.loadRegion(read('sdk/board21.js')).create({ lang: () => lang }), table = wordsTool.parse(file, read(file));
   w.add(table);
+  if (wordsTool.parseCards && /<script src="\.\.\/cards\.js"><\/script>/.test(read(`widgets/${id}/index.html`))) w.add(wordsTool.parseCards('widgets/cards.js', read('widgets/cards.js')));
   return Object.assign(w, { table });
 };
 // Does the release stamp in sw.js, board.js and index.html match the files? (A device saves its offline copy only if it does.)
