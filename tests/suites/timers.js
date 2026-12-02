@@ -847,9 +847,9 @@ module.exports = T => {
     });
     const near = (a, b, g = 4) => a.x < b.x + b.w + g && b.x < a.x + a.w + g && a.y < b.y + b.h + g && b.y < a.y + a.h + g;
     // The 12-minute pictures' floors, in screen px, from the spec's rule (calc/final.py on the bigpie mock's pies, margin
-    // max(3, 3% of R)), and the 3-minute picture's, which may reach past its slice's edges. THIN: Clean up's ✓ at All done
-    // was this big, in CSS px, when it had to stay inside its slice.
-    const FLOOR = { '300 × 350': [23, 11], '560 × 420': [37, 16], 'filling the board': [115, 49] };
+    // max(3, 3% of R)), and the 3-minute picture's, which may reach past its slice's edges and move 5 px along its middle
+    // line to grow. THIN: Clean up's ✓ at All done was this big, in CSS px, when it had to stay inside its slice.
+    const FLOOR = { '300 × 350': [23, 15], '560 × 420': [37, 19], 'filling the board': [115, 53] };
     const THIN = { '300 × 350': 10, '560 × 420': 14, 'filling the board': 45 };
     // The size a slice's rule gives its picture: the largest box at the middle of its largest inside circle, m inside it,
     // no more than that circle's width less m on each side, and 0.6 R.
