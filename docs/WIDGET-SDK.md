@@ -132,6 +132,7 @@ The **context**:
   kiosk: false,              // ChromeOS kiosk mode (?kiosk=yes): links can't open new windows
   locked: false,             // the board is locked (Lock in the Widget Picker): hold back editing
   timers: [ ... ],           // the built-in Traffic Light and Clock only (see Events); [] standalone
+  ring: { device, smartboard } | null,   // the built-in Timer only (see Events)
   standalone: false
 }
 ```
@@ -273,7 +274,8 @@ and links are stripped. Up to 24 items. A row of swatches or choices counts as o
 | `beforeclose` | — | The window is about to close. Save anything pending *synchronously* (call `save()`). |
 | `lock` | `(locked)` | The board was locked or unlocked. `context.locked` has it from the start. An older 21Board doesn't send it. |
 | `file` | `(file, { reason })` | A picture or a link to a video or slides pasted or dropped on the board, for the window the board opened for it. An empty Player that's selected, or whose title bar a picture is dropped on, gets the picture too. A link comes as a `text/uri-list` file. `reason` is `'paste'` or `'drop'`. Only the built-in Player gets it. |
-| `timers` | `(timers)` | The Timers on the page shown that are running, paused, or done, each `{ id, endsAt, remaining, warnMs }`. `endsAt` is the end while running, else `null`. `remaining` is the time left while paused, `0` when done, else `null`. `warnMs` is the warning, or `0`. Times are in ms. Fires when the list changes. `context.timers` has it from the start. Only the built-in Traffic Light and Clock get it. |
+| `timers` | `(timers)` | The Timers on the page shown that are running, paused, or done, and those running on other pages, each `{ id, endsAt, remaining, warnMs }`. `endsAt` is the end while running, else `null`. `remaining` is the time left while paused, `0` when done, else `null`. `warnMs` is the warning, or `0`. Times are in ms. A time's up from before today isn't listed. Fires when the list changes. `context.timers` has it from the start. Only the built-in Traffic Light and Clock get it. |
+| `ring` | `(ring)` | Board Sync's ring device: `{ device, smartboard }`, this device's key and the smartboard's in the folder, or `null` without Board Sync. One device rings a Timer: the smartboard, else the one where Start was tapped. Fires when it changes. `context.ring` has it from the start. Only the built-in Timer gets it. |
 
 ### Other
 
@@ -457,7 +459,7 @@ Board21.words({
       uk: 'Додати хвилину' }
   },
   board: {
-    'title.done': { note: 'Title bar when the time is up.', en: 'Done!' }
+    'title.timesUp': { note: 'Title bar when the time is up. The title bar pulses then.', en: 'Time’s up' }
   }
 });
 ```
@@ -665,7 +667,7 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
   circles. Lines fall between groups. Every other row goes on Settings, drawn by its kind, with its heading if any of
   its group is left. Colors and submenus always go there. With no first rows and no Mini window, the name ⌄ opens
   Settings.
-- `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `timers`, or `file`.
+- `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `timers`, `ring`, or `file`.
 
 ---
 

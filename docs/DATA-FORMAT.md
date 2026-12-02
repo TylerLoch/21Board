@@ -689,10 +689,15 @@ The Zones Check-In (`zones-check-in`) saves `{ day, counts: { blue, green, yello
 the last change, `YYYY-MM-DD`. `undo` is up to 20 earlier counts, each `[blue, green, yellow, red]`. Its config is
 `{ classSize, showCounts, daily, sound }`. `sound` is on unless it's `false`.
 
-The Timer (`timer`) saves `{ duration, remaining, endsAt }`, in ms. `endsAt` is when it ends while running, else
-`null`. Its config is `{ sound, warn }`. `warn` is how many minutes before the end it turns amber. It's `0` for Off,
-`1`, `2`, or `5`, and a missing or unknown one reads as `1`. Whether it is amber is never saved. The Old Timer
-(`timer-old`) saves the same content and config. It's temporary.
+The Timer (`timer`) saves `{ duration, remaining, endsAt, endedAt, startedOn }`, in ms. `endsAt` is when it ends while
+running, else `null`. `endedAt` is when its time ran out, at time's up. `startedOn` is the device where Start was tapped,
+its Board Sync key, while it runs or shows Time's up with Board Sync on. A time's up from before today, by `endedAt` or an `endsAt` that
+has passed, opens ready at its full time, and the board's `timers` leave it out. An older release ignores `endedAt` and
+`startedOn` and drops them when it saves. Its config is `{ sound, warn, warnSound }`. `warn` is how many minutes before
+the end it turns amber. It's `0` for Off, `1`, `2`, or `5`, and a missing or unknown one reads as `1`. `warnSound` is
+`true` for a soft tone as the warning starts, and off when missing. Whether it is amber is never saved. A new Timer
+starts with the `sound`, `warn`, and `warnSound` of the Timer on its page whose config changed last. The Old Timer
+(`timer-old`) saves `{ duration, remaining, endsAt }` and `{ sound, warn }`. It's temporary.
 
 The Stopwatch (`stopwatch`) saves `{ v, startedAt, banked, laps, undo, records, earlier, beat, race }`, with times in
 ms. `v` is `1`. `startedAt` is when the run last started while it runs, else `null`. `banked` is the time before that.

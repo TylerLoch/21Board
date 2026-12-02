@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-21';
-  const BOARD_BUILD = '7d5bf171';
+  const BOARD_VERSION = '2026.12.01-22';
+  const BOARD_BUILD = '26ae1268';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -2323,12 +2323,13 @@
             locked: !!Lock.mode()         // the board is locked (section 12b): a widget can hold back its own editing
           };
           if (Timers.follows(this)) context.timers = Timers.forInit(this);   // (the Traffic Light and the Clock only)
+          if (Timers.isTimer(this)) { context.ring = Timers.ringInfo(); this.ringSig = JSON.stringify(context.ring); }   // (Board Sync's ring device: the Timer only)
           this.post('init', { context });
           this.loadingEl.classList.add('done');
           Pictures.deliver(this);   // (a picture pasted or dropped on the board, for this new window: section 15c)
           break;
         }
-        case 'activate': focusWin(this.ikey); closePopups(); break;
+        case 'activate': focusWin(this.ikey); closePopups(); if (!Timers.isTimer(this)) Timers.tapped(); break;   // (a Timer stops a ring itself)
         // A paste or drop the widget didn't take, as if on the board (section 15c). Not from a widget uploaded in
         // Developer mode: it is sealed off, and opens nothing.
         case 'paste': case 'drop': if (!this.widget.sealed && Array.isArray(m.files)) Pictures.fromWin(this, m.files, m.type, m.text); break;
@@ -2435,7 +2436,7 @@
         case 'maximize': setMaximized(this.ikey, true); break;
         case 'restore': setMaximized(this.ikey, false); break;
         case 'close': closeWin(this.ikey); break;
-        case 'attention': this.attention(); break;
+        case 'attention': this.attention(); Timers.front(this); break;   // (a Timer at time's up comes to the front too)
       }
     }
 
@@ -2473,24 +2474,47 @@
 
   // ---------------------------------------------------------------------
   // The timers a Traffic Light follows (and the Clock): each Timer window open on the page shown that is running,
-  // paused, or done, as [{ id, endsAt, remaining, warnMs }], sorted by id. id is the window's ikey; endsAt the wall-clock
-  // end while running, else null; remaining the ms left while paused, 0 when done, else null; warnMs the warning in ms,
-  // or 0. It goes to those two widgets only, as the SDK event 'timers' and in their init context, and again whenever it
-  // changes. A Timer's entry comes from its content and config, which sync already. So nothing new is saved, and every
-  // tab and device works out the same colors.
+  // paused, or done, and each Timer running on another page (see away), as [{ id, endsAt, remaining, warnMs }], sorted by
+  // id. id is the window's ikey (on another page, "<page id>/<ikey>"); endsAt the wall-clock end while running, else
+  // null; remaining the ms left while paused, 0 when done, else null; warnMs the warning in ms, or 0. It goes to those two
+  // widgets only, as the SDK event 'timers' and in their init context, and again whenever it changes. A Timer's entry
+  // comes from its content and config, which sync already. So nothing new is saved, and every tab and device works out
+  // the same colors.
+  // Timers also ring (TM2-9 to TM2-11): a tap anywhere stops a Timer's ringing (tapped), a Timer at time's up comes to
+  // the front (front), a new Timer takes the sound and warning of the last one changed (seed), one closed at time's up
+  // opens ready (fresh), Board Sync's one ring device goes to each Timer window (ring), and a Timer on a page that isn't
+  // shown still ends here (away).
   // ---------------------------------------------------------------------
   const TIMER_FOLLOWERS = new Set(['traffic-light', 'clock']);
+  // A Timer's sounds, for one on another page: a copy of widgets/timer/index.html's SOUNDS (keep the two in step).
+  const TIMER_SOUNDS = {
+    beep:    { notes: [[0, 880, 0.28, 'sine', 0.4], [0.35, 880, 0.28, 'sine', 0.4], [0.7, 880, 0.28, 'sine', 0.4]] },
+    chime:   { notes: [[0, 1318.5, 1.2, 'sine', 0.3], [0.45, 1046.5, 1.6, 'sine', 0.3]] },
+    bell:    { notes: [[0, 660, 2.2, 'sine', 0.35], [0, 1821.6, 1.2, 'sine', 0.12], [0, 3564, 0.6, 'sine', 0.06]] },
+    marimba: { notes: [[0, 523.25, 0.4, 'triangle', 0.45], [0.15, 659.25, 0.4, 'triangle', 0.45], [0.3, 783.99, 0.4, 'triangle', 0.45], [0.45, 1046.5, 0.7, 'triangle', 0.45]] },
+    gentle:  { notes: [[0, 392, 1.4, 'sine', 0.22], [0.6, 523.25, 1.6, 'sine', 0.22]], slowAttack: true },
+    alarm:   { notes: [0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75].map((t, i) => [t, i % 2 ? 660 : 880, 0.22, 'square', 0.12]) }
+  };
+  const TIMER_LATE_MS = 60000, TIMER_RING_MS = 30000;   // (a sound this late doesn't ring; how long a Timer rings)
   const Timers = {
     t: 0,
     follows: w => TIMER_FOLLOWERS.has(w.widget.id) && !w.widget.sealed,
+    isTimer: w => !!w && w.widget.id === 'timer' && !w.widget.sealed,
     // The Timer's warning in minutes: 0, 1, 2, or 5; missing or unknown is 1. The Timer's own rules
     // (widgets/timer/index.html: warnMin, readState, render): keep the two in step.
     warnMin: c => (c && [0, 1, 2, 5].includes(c.warn) ? c.warn : 1),
+    // A time's up from before today (its endedAt, or an end that has passed): over. The Timer opens ready (TM2-7).
+    stale(d, now) {
+      const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
+      const end = typeof d.endsAt === 'number' ? (d.endsAt <= now ? d.endsAt : null) : typeof d.endedAt === 'number' && d.remaining === 0 ? d.endedAt : null;
+      return end !== null && end < midnight.getTime();
+    },
     // A Timer's entry, from its content read as the Timer's readState reads it: a length that isn't 0 to a day is the
     // Timer's 5 minutes, such a time left is the whole length, and an end that isn't a number within a day isn't
-    // running. Then running while it has an end; done at 0 left; paused partway. Idle gives none.
+    // running. Then running while it has an end; done at 0 left; paused partway. Idle gives none, and so does a time's
+    // up from before today: the Traffic Light isn't red overnight.
     ofTimer(id, d, c, now) {
-      if (!d || typeof d !== 'object') return null;
+      if (!d || typeof d !== 'object' || this.stale(d, now)) return null;
       const ms = (v, or) => (typeof v === 'number' && v >= 0 && v <= 864e5 ? v : or);
       const duration = ms(d.duration, 5 * 60000), remaining = ms(d.remaining, duration);
       const endsAt = typeof d.endsAt === 'number' && d.endsAt - now <= 864e5 ? d.endsAt : null;
@@ -2503,10 +2527,10 @@
     list() {
       const now = Date.now(), out = [];
       for (const [ik, w] of S.wins) {
-        const id = w.widget.id;
-        const e = id === 'timer' && !w.widget.sealed ? this.ofTimer(ik, winData(ik), winConf(ik), now) : null;
+        const e = this.isTimer(w) ? this.ofTimer(ik, winData(ik), winConf(ik), now) : null;
         if (e) out.push(e);
       }
+      for (const a of this.away()) { const e = this.ofTimer(a.id, a.d, a.c, now); if (e) out.push(e); }
       return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     },
     forInit(w) { const l = this.list(); w.timersSig = JSON.stringify(l); return l; },
@@ -2514,11 +2538,141 @@
     soon() { if (!this.t) this.t = setTimeout(() => { this.t = 0; this.send(); }, 0); },
     send() {
       let list = null, sig = '';
+      const ring = this.ringInfo(), rsig = JSON.stringify(ring);
       for (const w of S.wins.values()) {
-        if (!w.connected || !this.follows(w)) continue;
+        if (!w.connected) continue;
+        if (this.isTimer(w) && w.ringSig !== rsig) { w.ringSig = rsig; w.post('ring', { ring }); }
+        if (!this.follows(w)) continue;
         if (!list) { list = this.list(); sig = JSON.stringify(list); }
         if (w.timersSig !== sig) { w.timersSig = sig; w.post('timers', { timers: list }); }
       }
+      this.plan();
+    },
+
+    // ---- Board Sync's one ring (TM2-10): this device's key and the smartboard's in the folder (Merge.ringer), for each
+    // Timer window (context.ring, and the SDK event 'ring'). null without Board Sync: every device rings, as before.
+    ringInfo() {
+      if (!Link.dir || !Link.st.device || !Link.sync) return null;
+      const me = Link.dev();
+      return { device: me, smartboard: Merge.ringer((Link.sync && Link.sync.peers) || {}, me, Link.st.device.label) };
+    },
+
+    // ---- One ring at a time (TM2-9): every Timer window on this device hears the others on one channel (see the Timer).
+    // The board hears when one rings, and a tap anywhere on the board or in another window stops it.
+    ch: null, rangAt: 0,
+    start() {
+      if (typeof BroadcastChannel === 'function') {
+        this.ch = new BroadcastChannel('21Board timer ringing');
+        this.ch.onmessage = e => { const m = e.data || {}; if (m.kind === 'ring') this.rangAt = Date.now(); else if (m.kind === 'stop') this.rangAt = 0; };
+      }
+      document.addEventListener('pointerdown', () => this.tapped(), true);
+      setInterval(() => this.send(), 5000);   // (Board Sync's devices, and Timers on other pages changed by another tab or a merge)
+    },
+    tapped() { if (this.ch && this.rangAt && Date.now() - this.rangAt < TIMER_RING_MS + 1000) { this.rangAt = 0; this.ch.postMessage({ kind: 'stop' }); } },
+
+    // ---- At time's up a Timer window comes to the front (its requestAttention). Not while a menu, a dialog, the Widget
+    // Picker, or a drag is open, nor while someone types in another window. The keyboard stays where it is.
+    front(w) {
+      if (!this.isTimer(w) || Menu.win || Pages.open || Picker.side || Inter.active || Settings.isOpen) return;
+      if (document.querySelector('#modal.open, #sync-setup.open, #history.open, #history-detail.open')) return;
+      const a = document.activeElement, typing = e => !!e && (e.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName));
+      if (typing(a)) return;
+      if (a && a.tagName === 'IFRAME' && a !== w.iframe) { try { if (typing(a.contentDocument && a.contentDocument.activeElement)) return; } catch (e) { return; } }
+      focusWin(w.ikey);
+    },
+
+    // ---- A new Timer starts with the sound and warning of the Timer whose settings changed last on this page.
+    seed() {
+      let best = null, rev = -1;
+      for (const [ik, i] of S.insts) {
+        if (i.widgetId !== 'timer') continue;
+        const pin = Pins.ofWin(ik), c = winConf(ik), r = Known.get(pin ? Keys.pconf(pin.ik) : Keys.conf(S.boardId, ik)) || 0;
+        if (c && typeof c === 'object' && r > rev) { rev = r; best = c; }
+      }
+      if (!best) return null;
+      const out = {};
+      for (const k of ['sound', 'warn', 'warnSound']) if (best[k] !== undefined) out[k] = best[k];
+      return Object.keys(out).length ? out : null;
+    },
+
+    // ---- A Timer closed at time's up opens ready from the Widget Picker (its tile, or its pin's while no window of the
+    // pin is open): its content goes back to its full time.
+    ready(d) {
+      if (!d || typeof d !== 'object') return null;
+      const now = Date.now(), e = this.ofTimer('', d, null, now);
+      if (!e || !(e.remaining === 0 || (e.endsAt !== null && e.endsAt <= now))) return null;
+      const duration = typeof d.duration === 'number' && d.duration > 0 && d.duration <= 864e5 ? d.duration : 5 * 60000;
+      return { duration, remaining: duration, endsAt: null };
+    },
+    fresh(ikey) {
+      const v = this.ready(S.data.get(ikey));
+      if (v) { S.data.set(ikey, v); Writer.put(Keys.data(S.boardId, ikey), 'data', v); }
+    },
+    freshPin(pin) {
+      if (pin.inst.widgetId !== 'timer' || Pins.allWins(pin.inst.wid).some(x => x.inst.open)) return;
+      const v = this.ready(pin.data);
+      if (v) Pins.save(pin, 'data', v);
+    },
+
+    // ---- Timers on other pages (TM2-11). A widget on a page that isn't shown doesn't run, so the board keeps the end of
+    // each Timer running there: at its end it plays that Timer's sound once (on this device, where Board Sync's rule
+    // rings it, and not more than a minute late) and says "Timer 2 · Time's up", with Go to page. The Timer shows Time's
+    // up! when its page comes back, and doesn't ring again. A pinned Timer shown on this page rings here instead.
+    away() {
+      const out = [], seen = new Set(), gone = Pages.gone();
+      for (const ik of S.wins.keys()) { const p = Pins.ofWin(ik); if (p) seen.add(p.inst.wid); }
+      for (const [key, r] of Pages.held) {
+        const k = Keys.parse(key), v = r.value;
+        if (k.kind !== 'inst' || k.widgetId !== 'timer' || !v || !v.open || gone.has(k.board)) continue;
+        const pin = v.pin ? Pins.byWid(v.pin) : null;
+        if (v.pin && (!pin || seen.has(v.pin))) continue;
+        const d = pin ? pin.data : (Pages.held.get(Keys.data(k.board, k.ikey)) || {}).value;
+        if (!d || typeof d.endsAt !== 'number') continue;
+        if (pin) seen.add(v.pin);
+        out.push({ id: `${k.board}/${k.ikey}`, b: k.board, d, c: pin ? pin.conf : (Pages.held.get(Keys.conf(k.board, k.ikey)) || {}).value, name: pin ? pin.inst.name : instName('timer', v.n), pinned: !!pin });
+      }
+      return out;
+    },
+    told: new Set(), awayT: 0,
+    plan() {
+      clearTimeout(this.awayT);
+      const now = Date.now();
+      let next = Infinity;
+      for (const a of this.away()) {
+        const at = a.d.endsAt, key = a.id + '@' + at;
+        if (this.told.has(key) || at < now - TIMER_LATE_MS) continue;
+        if (at <= now) { this.told.add(key); this.ended(a); } else next = Math.min(next, at);
+      }
+      if (next < Infinity) this.awayT = setTimeout(() => this.plan(), Math.min(next - now + 50, 6e4));
+    },
+    // The Timer's sound, as its soundName reads its config: none for false or 'off', else the one named, else Beep.
+    soundOf(c) {
+      const v = c && typeof c === 'object' ? c.sound : undefined;
+      return v === false || v === 'off' ? null : typeof v === 'string' && Object.prototype.hasOwnProperty.call(TIMER_SOUNDS, v) ? TIMER_SOUNDS[v] : TIMER_SOUNDS.beep;
+    },
+    ended(a) {
+      const snd = this.soundOf(a.c);
+      if (snd && Merge.ringsHere(this.ringInfo(), a.d.startedOn) && navigator.locks) {
+        // (once on this device: a tab that plays it holds the lock for the minute after)
+        navigator.locks.request(`21Board timer away ${a.id}@${a.d.endsAt}`, { ifAvailable: true }, lock => lock ? (this.play(snd), sleep(TIMER_LATE_MS)) : null).catch(() => {});
+      }
+      toast(`${a.name} · Time’s up`, Object.assign({ action: 'Go to page', timeout: TIMER_LATE_MS, onAction: () => { if (S.boardId !== a.b) Pages.go(a.b); } }, a.pinned ? { noTranslate: true } : {}));
+    },
+    play(snd) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)(), at0 = ctx.currentTime + 0.05;
+        let end = 0;
+        for (const [t, f, len, wave, vol] of snd.notes) {
+          const o = ctx.createOscillator(), g = ctx.createGain(), at = at0 + t;
+          o.type = wave; o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, at);
+          g.gain.exponentialRampToValueAtTime(vol, at + (snd.slowAttack ? 0.25 : 0.015));
+          g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+          o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + len + 0.05);
+          end = Math.max(end, t + len);
+        }
+        setTimeout(() => ctx.close().catch(() => {}), (end + 0.6) * 1000);
+      } catch (e) { /* no sound here */ }
     }
   };
 
@@ -2691,6 +2845,7 @@
         if (spot) rect = spot;
       }
       inst = Object.assign({}, closed, { open: true, rect, z: maxZ() + 1 });
+      if (widgetId === 'timer') Timers.fresh(ikey);   // (closed at time's up: it opens ready)
     } else {
       const used = new Set(mine.map(i => i.n));
       let n = 1;
@@ -2702,6 +2857,9 @@
       // Settings › Classroom › Default widget language, where the widget has it. (A window opened again keeps its own.)
       const d = S.settings.widgetLanguage;
       if (d && d !== 'en' && widget.languages.includes(d)) inst.language = d;
+      // (a new Timer: the sound and warning of the Timer changed last here)
+      const seed = widgetId === 'timer' ? Timers.seed() : null;
+      if (seed) { S.conf.set(ikey, seed); Writer.put(Keys.conf(S.boardId, ikey), 'conf', seed); }
     }
     S.deselected = false;
     saveInst(ikey, inst);
@@ -2972,6 +3130,7 @@
     open(wid, opts = {}) {
       const pin = this.byWid(wid), widget = pin && getWidget(pin.inst.widgetId);
       if (!pin || !widget || !Store.loaded) return null;
+      Timers.freshPin(pin);   // (a Timer closed at time's up opens ready)
       const closed = Array.from(S.insts.entries()).find(([, i]) => i.pin === wid && !i.open);
       if (closed) { openSpecific(closed[0]); return closed[0]; }
       const used = new Set(Array.from(S.insts.values()).filter(i => i.widgetId === widget.id).map(i => i.n));
@@ -11201,6 +11360,15 @@
       if (c && at(oldWid, 'conf', old.conf) > at(newWid, 'conf', cur.conf)) out.conf = { value: Object.assign(cc && typeof cc === 'object' && !Array.isArray(cc) ? Object.assign({}, cc) : {}, c), at: at(oldWid, 'conf', old.conf) };
       return out;
     }
+    // Which device rings a Timer (TM2-10): the device named Smartboard while it's in the folder (its file there, not
+    // unlinked or missing), else the one where Start was tapped. ringer: the smartboard's key, from this device's name
+    // (label) and the ledger's other devices (sync.peers), or null. ringsHere: whether this device rings a Timer started on
+    // startedOn, from { device, smartboard } (null without Board Sync: every device does; a Timer with no startedOn, from
+    // before, too). The Timer has the same rule (widgets/timer/index.html, ringsHere).
+    const smartboard = n => /smartboard/i.test(String(n || ''));
+    const ringer = (peers, me, label) => (smartboard(label) ? me
+      : Object.keys(peers || {}).sort().find(d => d !== me && DEV_RE.test(d) && peers[d] && smartboard(peers[d].name) && !peers[d].left && !peers[d].missingSince) || null);
+    const ringsHere = (r, startedOn) => !r || !r.device || (r.smartboard ? r.smartboard === r.device : !startedOn || startedOn === r.device);
     // A running Task Timer kept as a copy is paused, the same way on every device, so a copy never rings a second alarm.
     const pauseTask = (v, t) => (v && typeof v === 'object' && v.running && typeof v.endsAt === 'number' ? Object.assign({}, v, { running: false, secondsLeft: Math.max(0, Math.ceil((v.endsAt - t) / 1000)), endsAt: null, alarm: false }) : v);
 
@@ -12812,7 +12980,7 @@
       return L;
     }
 
-    return { read, stamp, decode, sumText, join, shown, plan, encode, gc, includes, rebuild, photosWanted, picsWanted, ledger, records, patchSettings, joinPatches, newWid, copyWid, timerWid,
+    return { read, stamp, decode, sumText, join, shown, plan, encode, gc, includes, rebuild, photosWanted, picsWanted, ledger, records, patchSettings, joinPatches, newWid, copyWid, timerWid, ringer, ringsHere,
       MOVED, isMoved, movedWid, movedData, movedConf, changedAt, movedOnto,
       partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
       PIN_UID, PIN_B, PIN_N, SYNC_V, normPin, normName, mineKey, keyOf };
@@ -14159,6 +14327,7 @@
     Menu.init();
     Settings.init();
     AppsOffline.init();
+    Timers.start();
     HistorySheet.init();
     ShapeHint.init();
     const rescueBtn = $('#empty-hint .rescue button');
@@ -14430,7 +14599,7 @@
     // is open. And the language a window shows.
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },
     winLang: ikey => { const w = S.wins.get(ikey); return w ? w.frameLang : null; },
-    pins: Pins, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
+    pins: Pins, timers: Timers, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
   };
 
   // (A problem after the board is up is logged, as before; before that, the teacher is told.)

@@ -354,6 +354,7 @@ The teacher can move the window by dragging anywhere inside it; a tap is still a
 - **Motion**: short and purposeful; none under `@media (prefers-reduced-motion: reduce)`.
 - **Sound on at first**, with a checkmark menu item to turn it off, saved in config. Make it with the
   Web Audio API (no sound files), and create the `AudioContext` on a tap: browsers block sound before one.
+  A timer's end sound is on at first. Its warning sound is off.
 - Plain, short, friendly words a K–8 student or busy teacher understands. No jargon. English lists of three or more
   take the Oxford comma. Spanish, Russian, and Ukrainian lists don't.
 

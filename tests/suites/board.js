@@ -1066,7 +1066,7 @@ module.exports = T => {
     ok(dupSays.some(t => /^Page 3 · .+ is ready\.$/.test(t)) && !dupSays.some(t => / is a copy\.$/.test(t)), `Duplicate this page says the copy is ready (${dupSays.join(' | ')})`);
 
     // Timer: Play sound, as Task Timer says it.
-    const menuOf = ik => page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.map(i => i.heading ? `[${i.label}]` : (i.checked ? '✓ ' : '') + i.label).join(' | '), ik);
+    const menuOf = ik => page.evaluate(ik => { const row = i => i.heading ? `[${i.label}]` : i.sub ? `${i.label} › ` + i.sub.map(row).join(' | ') : (i.checked ? '✓ ' : '') + i.label; return window.__board21.state.wins.get(ik).menuItems.map(row).join(' | '); }, ik);
     for (const id of ['timer', 'task-timer']) await page.evaluate(id => window.__board21.openWidget(id), id);
     ok(await eventually(async () => /(^| \| )Play sound( \||$)/.test(await menuOf('timer:1'))), `Timer’s menu says “Play sound” (${await menuOf('timer:1')})`);
     ok(await eventually(async () => await menuOf('task-timer:1') === 'Undo | Start over | Reset activity | Edit schedule…'), `Task Timer’s menu in sentence case, and nothing a button on its face does (${await menuOf('task-timer:1')})`);

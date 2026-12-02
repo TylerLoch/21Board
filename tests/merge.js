@@ -3761,6 +3761,30 @@ function runWith(v, seed, nDev, steps) {
 }
 
 // ---------------------------------------------------------------------
+// Which device rings a Timer with Board Sync (Merge.ringer, Merge.ringsHere): the device named Smartboard while it's in
+// the folder, else the one where Start was tapped
+// ---------------------------------------------------------------------
+function ringing() {
+  console.log('One Timer ring with Board Sync');
+  const L = 'aaaaaaaaaaaa', S = 'bbbbbbbbbbbb', D = 'cccccccccccc';
+  const room = o => Object.assign({ [L]: { name: 'the laptop' }, [S]: { name: 'the smartboard' }, [D]: { name: 'the desktop' } }, o);
+  // (each device sees the others in its ledger, never itself)
+  const rings = (me, label, peers, startedOn) => { const p = Object.assign({}, peers); delete p[me]; return Merge.ringsHere({ device: me, smartboard: Merge.ringer(p, me, label) }, startedOn); };
+  const cases = [
+    ['the laptop, with the smartboard in the folder, Start tapped on the laptop', rings(L, 'the laptop', room(), L), false],
+    ['the smartboard, Start tapped on the laptop', rings(S, 'the smartboard', room(), L), true],
+    ['the desktop, Start tapped on the laptop, the smartboard in the folder', rings(D, 'the desktop', room(), L), false],
+    ['the laptop, the smartboard unlinked', rings(L, 'the laptop', room({ [S]: { name: 'the smartboard', left: 1794460416170 } }), L), true],
+    ['the laptop, the smartboard’s file missing', rings(L, 'the laptop', room({ [S]: { name: 'the smartboard', missingSince: 1794460416170 } }), L), true],
+    ['no smartboard: the laptop, where Start was tapped', rings(L, 'the laptop', room({ [S]: undefined }), L), true],
+    ['no smartboard: the desktop, Start tapped on the laptop', rings(D, 'the desktop', room({ [S]: undefined }), L), false],
+    ['no smartboard: a Timer started before this release, with no startedOn, on every device', rings(D, 'the desktop', room({ [S]: undefined }), undefined), true],
+    ['without Board Sync, on every device', Merge.ringsHere(null, L), true]
+  ];
+  for (const [what, got, want] of cases) ok(got === want, `${what}: ${want ? 'rings' : 'stays quiet'}`);
+}
+
+// ---------------------------------------------------------------------
 if (!isMainThread) parentPort.postMessage(runRange(workerData));
 else (async () => {
   const scale = +process.argv[2] || 1;
@@ -3772,6 +3796,7 @@ else (async () => {
   languages();
   pins();
   timers();
+  ringing();
   await randomized(scale);
   await bites(scale);
   console.log(`\n${passes} passed, ${fails} failed`);

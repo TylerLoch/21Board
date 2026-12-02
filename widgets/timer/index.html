@@ -7,8 +7,9 @@
 <script src="../../sdk/board21.js"></script>
 <script src="words.js"></script>
 <!-- The Timer: the time as big as the window allows, three big buttons, presets while set, and a pause sign in the
-     accent behind the time while paused. Every size comes from the window's own size in layout(), so it fits at any size
-     the board allows, clear of ▦, the corner clock, and the padlocks while it fills the board. -->
+     accent behind the time while paused. At the end, Time's up! in the time's place and 30 seconds of sound. Every size
+     comes from the window's own size in layout(), so it fits at any size the board allows, clear of ▦, the corner clock,
+     and the padlocks while it fills the board. -->
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -58,17 +59,18 @@
   body.warn .bar > div { background: var(--b21-warning); }
   body.warn .time { color: var(--ink-warn); }
   body.warn.paused .time { color: var(--ink-warn-paused); }
-  /* Finished: flashes for 10 seconds, then stays red (and doesn't flash at all when the device asks for less motion). */
-  body.done { background: var(--b21-danger); color: #fff; animation: flash 1s steps(2) 10; }
+  /* Time's up: the words in the time's place, with a bell, in the board's colors. Nothing flashes: the title bar pulses
+     (requestAttention). layout() sizes them (upFit), on one line or two. */
   body.done .bar { visibility: hidden; }
-  @keyframes flash { 50% { background: var(--b21-bg); color: var(--b21-danger); } }
-  body.done .btns button { background: rgba(255,255,255,.25); color: inherit; }
+  .time .up { display: inline-block; white-space: nowrap; text-align: center; letter-spacing: 0; line-height: 1.12; vertical-align: middle; }
+  .time .up svg { width: .8em; height: .8em; margin-right: .2em; vertical-align: -.08em; fill: var(--ink-accent); }
+  .time .up.above svg { display: block; margin: 0 auto .12em; }
   @media (forced-colors: active) {
     .btns button, .chips button { border: 2px solid ButtonText; }
     .bar > div { background: Highlight; }
     .sign { display: none; }
   }
-  @media (prefers-reduced-motion: reduce) { body.done { animation: none; } .bar > div, .sign { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .bar > div, .sign { transition: none; } }
 </style>
 </head>
 <body>
@@ -89,28 +91,40 @@
   const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
   const PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
   const GO_WORDS = ['b21.start', 'b21.pause', 'resume'];   // the main button's words: set, running, and paused partway
+  // (At time's up it reads Start over, with no icon.)
+  const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a1.6 1.6 0 0 0-1.6 1.6v.5A6.6 6.6 0 0 0 5.4 10.5v4.3l-1.6 2.3a.9.9 0 0 0 .7 1.4h15a.9.9 0 0 0 .7-1.4l-1.6-2.3v-4.3a6.6 6.6 0 0 0-5-6.4v-.5A1.6 1.6 0 0 0 12 2zM9.3 19.6a2.7 2.7 0 0 0 5.4 0z"/></svg>';
   const MINUS = '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>';   // (the menu draws it as a line)
   const $ = id => document.getElementById(id);
   const clamp = (lo, v, hi) => Math.max(lo, Math.min(hi, v));
 
-  // Content (saved with Board21.save):  { duration, remaining, endsAt }
-  //   endsAt is a wall-clock time while running, so every open copy of 21Board shows the same countdown.
-  // Config (Board21.saveConfig):          { sound: 'beep' | 'chime' | 'bell' | 'marimba' | 'gentle' | 'alarm' | 'off', warn }
+  // Content (saved with Board21.save):  { duration, remaining, endsAt, endedAt, startedOn }
+  //   endsAt is a wall-clock time while running, so every open copy of 21Board shows the same countdown. endedAt: when its
+  //   time ran out, at time's up. startedOn: with Board Sync, the device where Start was tapped (context.ring.device), kept
+  //   while it runs and at time's up.
+  // Config (Board21.saveConfig):          { sound: 'beep' | 'chime' | 'bell' | 'marimba' | 'gentle' | 'alarm' | 'off', warn, warnSound }
   //   (older timers saved sound: true/false, read as 'beep'/'off')
-  //   warn: the warning near the end, in minutes: 0 (Off), 1, 2, or 5. Older timers have none: 1. Every key is kept, and
-  //   each is checked when it is read (soundName, warnMin).
+  //   warn: the warning near the end, in minutes: 0 (Off), 1, 2, or 5. Older timers have none: 1. warnSound: true for a
+  //   soft tone as the warning starts, off at first. Every key is kept, and each is checked when it is read (soundName,
+  //   warnMin, warnSoundOn).
   let state = { duration: 5 * 60000, remaining: 5 * 60000, endsAt: null };
   let config = { sound: 'beep' };
   let finishedAlerted = false;
   const DAY = 24 * 3600000;
+  const DEV_RE = /^[0-9a-z]{12}$/;   // (a Board Sync device's key)
+  const midnight = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
   // Saved content can come from an imported file, so it is checked before it is used: times are numbers of
-  // milliseconds, a day at most. (board.js reads it the same way for the Traffic Light, in Timers.ofTimer: keep the two
-  // in step.)
+  // milliseconds, a day at most. A time's up from before today is over: the Timer opens ready at its full time, as one
+  // left running past yesterday's end does. (board.js reads it the same way for the Traffic Light, in Timers.ofTimer:
+  // keep the two in step.)
   function readState(d) {
     const ms = (v, or) => typeof v === 'number' && v >= 0 && v <= DAY ? v : or;
     const duration = ms(d && d.duration, state.duration);
-    return { duration, remaining: ms(d && d.remaining, duration), endsAt: d && typeof d.endsAt === 'number' && d.endsAt - Date.now() <= DAY ? d.endsAt : null };
+    const s = { duration, remaining: ms(d && d.remaining, duration), endsAt: d && typeof d.endsAt === 'number' && d.endsAt - Date.now() <= DAY ? d.endsAt : null };
+    if (d && typeof d.endedAt === 'number' && isFinite(d.endedAt) && s.endsAt === null && s.remaining <= 0) s.endedAt = d.endedAt;
+    if (d && typeof d.startedOn === 'string' && DEV_RE.test(d.startedOn) && (s.endsAt !== null || s.endedAt !== undefined)) s.startedOn = d.startedOn;
+    const end = s.endsAt !== null ? (s.endsAt <= Date.now() ? s.endsAt : null) : s.endedAt;
+    return typeof end === 'number' && end < midnight() && duration > 0 ? { duration, remaining: duration, endsAt: null } : s;
   }
 
   // The warning, in minutes. Missing or unknown reads as 1. (board.js reads it the same way for the Traffic Light, in
@@ -118,6 +132,7 @@
   const WARNS = [0, 1, 2, 5];
   const warnMin = () => WARNS.includes(config.warn) ? config.warn : 1;
   const readConfig = c => (c && typeof c === 'object' && !Array.isArray(c) ? Object.assign({}, c) : { sound: 'beep' });
+  const warnSoundOn = () => config.warnSound === true;
 
   const running = () => state.endsAt !== null;
   const left = () => running() ? Math.max(0, state.endsAt - Date.now()) : state.remaining;
@@ -175,18 +190,20 @@
     const chipH = clamp(48, Math.round(48 * s), 104), chipF = clamp(15, Math.round(chipH * 0.36), 40);
     const showChips = p === 'set';
 
-    // The buttons. The main one is as wide as the widest of Start, Pause, and Resume, so nothing moves when it changes.
-    // Its word shows after the icon where the row has room for it. Short of room, the buttons first draw in, a step at a
-    // time (t from 0 to 1): narrower sides on the main button and +1:00, a round Reset, and smaller gaps. Only where the
-    // word still doesn't fit, the icon alone.
+    // The buttons. The main one is as wide as the widest of Start, Pause, Resume, and Start over, so nothing moves when it
+    // changes. Its word shows after the icon where the row has room for it, and Start over on its own. Short of room, the
+    // buttons first draw in, a step at a time (t from 0 to 1): narrower sides on the main button and +1:00, a round Reset,
+    // and smaller gaps. Where Start over still doesn't fit, its icon shows alone, ▶, and where Start, Pause, and Resume
+    // don't either, theirs do.
     const iconW = btnF * 1.15, plusText = textW('+1:00', btnF, 700, true);
-    const word = Math.max(...GO_WORDS.map(k => textW(Board21.t(k), btnF, 700)));
-    const drawn = t => {
+    const word = Math.max(...GO_WORDS.map(k => textW(Board21.t(k), btnF, 700))) + iconW + btnF * 0.4, over = textW(Board21.t('startOver'), btnF, 700);
+    const drawn = (t, w) => {
       const side = btnF * (0.9 - 0.4 * t), BG = 10 - 4 * t, resetW = Math.round(btnH * (1.25 - 0.25 * t));
-      const plusW = Math.max(btnH, Math.round(plusText + 2 * side)), wordW = word + iconW + btnF * 0.4 + 2 * side;
+      const plusW = Math.max(btnH, Math.round(plusText + 2 * side)), wordW = w + 2 * side;
       return { side, BG, resetW, plusW, wordW, room: W - 2 * pad - resetW - plusW - 2 * BG };
     };
-    const fit = [0, 0.25, 0.5, 0.75, 1].map(drawn).find(b => b.wordW <= b.room), goWordOn = !!fit, B = fit || drawn(0);
+    const steps = w => [0, 0.25, 0.5, 0.75, 1].map(t => drawn(t, w)).find(b => b.wordW <= b.room);
+    const all = steps(Math.max(word, over)), fit = all || steps(word), goWordOn = !!fit, overOn = !!all, B = fit || drawn(0, word);
     const goW = Math.round(goWordOn ? Math.max(btnH * 2.1, B.wordW) : Math.max(btnH, Math.min(btnH * 2.1, B.room)));
     const btnRowW = B.resetW + goW + B.plusW + 2 * B.BG;
 
@@ -237,8 +254,22 @@
       if (!sideways()) { chipFit = fitChips(W - 2 * pad); R = rows(low.height + 4 - Math.min(pad, 4)); }
     }
     const tf = timeFont(R);
+    // Time's up!, with its bell: as big as the time's row allows, never bigger than the time. The bell above the words on
+    // one line, or on two, or beside them in a wide, low row: whichever is biggest. (Each line is 1.12 em; the bell above
+    // takes 0.92 em, and beside them about 1 em across.)
+    const upFit = () => {
+      const words = Board21.t('timesUp'), parts = words.split(' '), w = t => textW(t, 100, 700) / 100, across = W - 2 * pad, H = R.time.h;
+      let best = { f: Math.min(across / (w(words) + 1), H / 1.3), lines: [words], above: false };
+      const f1 = Math.min(across / w(words), H / 2.2);
+      if (f1 > best.f) best = { f: f1, lines: [words], above: true };
+      for (let i = 1; i < parts.length; i++) {
+        const a = parts.slice(0, i).join(' '), b = parts.slice(i).join(' '), f = Math.min(across / Math.max(w(a), w(b)), H / 3.35);
+        if (f > best.f) best = { f, lines: [a, b], above: true };
+      }
+      return { f: Math.max(10, Math.floor(Math.min(best.f, tf))), lines: best.lines, above: best.above };
+    };
     // (The pause sign's room: from under the bar to the row below the time, half a gap from each.)
-    L = { goWordOn, signTop: barH + gap / 2, signBottom: (R.chips || R.btns).top - gap / 2 };
+    L = { goWordOn, overOn, up: upFit(), signTop: barH + gap / 2, signBottom: (R.chips || R.btns).top - gap / 2 };
 
     // ---- Apply.
     $('barWrap').style.height = barH + 'px';
@@ -284,7 +315,7 @@
     const text = fmt(ms), sig = [text, p, warn].join('|');
     if (sig !== shownSig || force) {
       shownSig = sig;
-      $('display').textContent = text;
+      if (p === 'up') showUp(); else $('display').textContent = text;
       if (force || p === 'pause') placeSign();   // (always with a new layout, so it never sits outside the window)
       document.body.classList.toggle('warn', warn);
       document.body.classList.toggle('done', p === 'up');
@@ -303,23 +334,35 @@
       if (first) { void getComputedStyle(sign).opacity; sign.style.transition = ''; }   // (shown before the fade comes back)
       signOn = p === 'pause';
     }
-    // The main button: ▶ Start, ⏸ Pause, and ▶ Resume while paused partway. Only touched when it changes, so a finger on
-    // it keeps its press, and the keyboard its focus.
-    const goKey = GO_WORDS[p === 'run' ? 1 : p === 'pause' ? 2 : 0];
-    const g = [goKey, L && L.goWordOn].join('|');
+    // The main button: ▶ Start, ⏸ Pause, ▶ Resume while paused partway, and Start over at time's up, with no icon (▶
+    // alone where its word has no room). Only touched when it changes, so a finger on it keeps its press, and the keyboard
+    // its focus.
+    const goKey = p === 'up' ? 'startOver' : GO_WORDS[p === 'run' ? 1 : p === 'pause' ? 2 : 0], wordOn = !!L && (p === 'up' ? L.overOn : L.goWordOn);
+    const g = [goKey, wordOn].join('|');
     if (g !== goSig) {
       goSig = g;
       const word = Board21.t(goKey);
-      $('go').innerHTML = (p === 'run' ? PAUSE : PLAY) + (L && L.goWordOn ? '<span></span>' : '');
-      if (L && L.goWordOn) $('go').querySelector('span').textContent = word;
+      $('go').innerHTML = (p === 'up' ? (wordOn ? '' : PLAY) : p === 'run' ? PAUSE : PLAY) + (wordOn ? '<span></span>' : '');
+      if (wordOn) $('go').querySelector('span').textContent = word;
       $('go').setAttribute('aria-label', word);
     }
     // Reset greys out at the full time, in its place, so no button moves. (aria-disabled: the keyboard keeps it.)
     const off = String(p === 'set');
     if ($('reset').getAttribute('aria-disabled') !== off) $('reset').setAttribute('aria-disabled', off);
-    const title = p === 'up' ? Board21.ui('title.done') : warn ? Board21.ui('title.warn') : p === 'run' ? Board21.ui('title.running') : p === 'pause' ? Board21.ui('title.paused') : '';
+    const title = p === 'up' ? Board21.ui('title.timesUp') : warn ? Board21.ui('title.warn') : p === 'run' ? Board21.ui('title.running') : p === 'pause' ? Board21.ui('title.paused') : '';
     if (title !== titleWas) { titleWas = title; Board21.window.setTitle(title); }
     announce(p, warn);
+  }
+
+  // Time's up! in the time's place: a bell, then the words on one line or two (layout, upFit). Read whole, the words are
+  // the window's own, with a space between the lines.
+  function showUp() {
+    const u = document.createElement('span'), lines = L ? L.up.lines : [Board21.t('timesUp')];
+    u.className = 'up' + (L && L.up.above ? ' above' : '');
+    u.innerHTML = BELL;
+    lines.forEach((line, i) => { if (i) u.appendChild(document.createElement('br')); u.appendChild(document.createTextNode(line + (i < lines.length - 1 ? ' ' : ''))); });
+    if (L) u.style.fontSize = L.up.f + 'px';
+    $('display').replaceChildren(u);
   }
 
   // The pause sign behind the digits: 1.2 times as tall as their ink and centered on it, so its ends show above and below
@@ -362,26 +405,40 @@
     const el = $('said');
     clearTimeout(sayTimer); el.textContent = '';
     sayTimer = setTimeout(() => { el.textContent = Board21.t(key); }, 80);
+    if (key === 'almost') toneHere();
   }
 
   function tick() {
     if (running() && left() <= 0) {
-      state = { duration: state.duration, remaining: 0, endsAt: null };
-      save();
-      alertDone();
+      const end = state.endsAt;
+      // (An end before today, as on a laptop that slept with the window open: over, as readState has it. Ready, with no
+      // pulse and no sound.)
+      if (end < midnight()) { state = { duration: state.duration, remaining: state.duration, endsAt: null }; finishedAlerted = false; }
+      else {
+        state = Object.assign({ duration: state.duration, remaining: 0, endsAt: null, endedAt: end }, state.startedOn ? { startedOn: state.startedOn } : {});
+        save();
+        alertDone(end);
+      }
     }
+    // (A window left open overnight: yesterday's time's up is over at midnight, as readState has it.)
+    if (phase() === 'up' && typeof state.endedAt === 'number' && state.endedAt < midnight()) { state = { duration: state.duration, remaining: state.duration, endsAt: null }; finishedAlerted = false; }
     plan();
     render();
   }
 
-  function alertDone() {
+  // Time's up, seen here as it happens (end: when the time ran out). The title bar pulses, and the board brings the window
+  // to the front. Then the sound, unless none is picked, another device rings it (ringsHere), or it is more than a minute
+  // late, as after a laptop slept.
+  const RING_S = 30, LATE_MS = 60000;
+  function alertDone(end) {
     if (finishedAlerted) return;
     finishedAlerted = true;
     Board21.window.requestAttention();
-    if (soundName() === 'off' || (alarm && alarm.at <= audio.currentTime + 0.5)) return;   // silent, or ringing already
+    if (soundName() === 'off' || !ringsHere() || Date.now() - end > LATE_MS) { setAlarm(null); plan(); return; }
+    if (alarm && alarm.at <= audio.currentTime + 0.5) { rang(end); return; }   // ringing already: set ahead at Start
     // The alarm wasn't set ahead here (Start was tapped in another copy of 21Board, or before the page was
     // loaded again), or the sound's clock fell behind: ring now, unless another copy is the one to ring.
-    const ring = () => { if (running() || left() > 0 || !openAudio()) return false; setAlarm(soundName(), audio.currentTime + 0.05); return true; };
+    const ring = () => { if (running() || left() > 0 || !openAudio()) return false; setAlarm(soundName(), audio.currentTime + 0.05); rang(end); return true; };
     const ask = () => navigator.locks.request(LOCK(), { ifAvailable: true }, lock => lock && ring() ? new Promise(r => { unlock = r; }) : null).catch(() => {});
     if (audio || unlock || !navigator.locks) ring();
     else if (tapped()) ask();
@@ -389,7 +446,8 @@
   }
 
   // Alarm sounds, made with Web Audio (no sound files, so they work offline).
-  // Each note: [start (s), frequency (Hz), length (s), wave, volume].
+  // Each note: [start (s), frequency (Hz), length (s), wave, volume]. (board.js plays them for a Timer on another page:
+  // its TIMER_SOUNDS is a copy, keep the two in step.)
   const SOUNDS = {
     beep:    { notes: [[0, 880, 0.28, 'sine', 0.4], [0.35, 880, 0.28, 'sine', 0.4], [0.7, 880, 0.28, 'sine', 0.4]] },
     chime:   { notes: [[0, 1318.5, 1.2, 'sine', 0.3], [0.45, 1046.5, 1.6, 'sine', 0.3]] },
@@ -398,13 +456,15 @@
     gentle:  { notes: [[0, 392, 1.4, 'sine', 0.22], [0.6, 523.25, 1.6, 'sine', 0.22]], slowAttack: true },
     alarm:   { notes: [0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75].map((t, i) => [t, i % 2 ? 660 : 880, 0.22, 'square', 0.12]) }
   };
+  // The warning sound: one soft tone (Warning sound in the menu).
+  const TONE = { notes: [[0, 784, 1.2, 'sine', 0.16]], slowAttack: true };
   const soundName = () => config.sound === true || config.sound === undefined ? 'beep' : config.sound === false ? 'off'
     : (Object.prototype.hasOwnProperty.call(SOUNDS, config.sound) || config.sound === 'off') ? config.sound : 'beep';
 
-  // Puts a sound's notes on `ctx`, to start at its time `when`. Answers { name, at, end, out }: `out` carries
-  // the notes to the speakers (disconnect it to call the sound off).
-  function addNotes(ctx, name, when) {
-    const snd = SOUNDS[name], out = ctx.createGain();
+  // Puts a sound's notes on `ctx`, to start at its time `when`, out through `to` (the speakers, by default). Answers
+  // { at, end, out }: `out` carries the notes on (disconnect it to call the sound off).
+  function addNotes(ctx, snd, when, to) {
+    const out = ctx.createGain();
     let end = 0;
     for (const [t, f, len, wave, vol] of snd.notes) {
       const o = ctx.createOscillator(), g = ctx.createGain(), at = when + t;
@@ -415,17 +475,26 @@
       o.connect(g).connect(out); o.start(at); o.stop(at + len + 0.05);
       end = Math.max(end, t + len);
     }
-    out.connect(ctx.destination);
-    return { name, at: when, end: when + end, out };
+    out.connect(to || ctx.destination);
+    return { at: when, end: when + end, out };
+  }
+  // The alarm: the sound, then again and again until RING_S seconds after its start. The first time and the rest go out
+  // through two nodes, so the rest can be called off alone (once: a newer time's up rings) or both (a tap).
+  function addRing(ctx, name, when) {
+    const snd = SOUNDS[name], first = addNotes(ctx, snd, when), more = ctx.createGain(), len = first.end - when;
+    more.connect(ctx.destination);
+    let end = first.end;
+    for (let t = when + len + 0.6; t + len <= when + RING_S; t += len + 0.6) end = addNotes(ctx, snd, t, more).end;
+    return { name, at: when, end, firstEnd: first.end, first: first.out, more };
   }
 
-  // Plays a sound now (picking one in the menu).
-  function playSound(name) {
-    if (!SOUNDS[name]) return;
+  // Plays a sound once now (picking one in the menu, Play sound, the warning sound in a copy that didn't set it ahead).
+  function playSound(snd) {
+    if (!snd) return;
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const snd = addNotes(ctx, name, ctx.currentTime);
-      setTimeout(() => ctx.close(), (snd.end - snd.at + 0.5) * 1000);
+      const n = addNotes(ctx, snd, ctx.currentTime);
+      setTimeout(() => ctx.close(), (n.end - n.at + 0.5) * 1000);
     } catch (e) { /* audio unavailable */ }
   }
 
@@ -439,23 +508,76 @@
   // if nobody holds it.
   const LOCK = () => '21Board timer alarm ' + (Board21.context ? (Board21.context.pin || Board21.context.instance) : '');
   let audio = null;    // the sound, from the tap on Start until the alarm has rung
-  let alarm = null;    // the alarm that is set: { name, at, end, out } (times on the sound's clock)
+  let alarm = null;    // the alarm that is set: { name, at, end, firstEnd, first, more } (times on the sound's clock)
+  let tone = null;     // the warning sound that is set: { at, out }
   let unlock = null;   // lets go of the lock
   const tapped = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
 
+  // ---- Board Sync's one ring (TM2-10): the board names this device and the smartboard in the folder (context.ring, and
+  // the ring event). One device rings: the smartboard; with none, the device where Start was tapped (startedOn); a timer
+  // started before there was a startedOn, every device. Without Board Sync, or in the 21Timer app, every copy may ring and
+  // the lock picks one. (board.js, Merge.ringsHere: the same rule.)
+  const ringInfo = () => (Board21.context && Board21.context.ring) || null;
+  function ringsHere() {
+    const r = ringInfo();
+    if (!r || !r.device) return true;
+    if (r.smartboard) return r.smartboard === r.device;
+    return !state.startedOn || state.startedOn === r.device;
+  }
+
+  // ---- One Timer alarm at a time (TM2-9): every Timer window on this device, in every tab, hears the others on one
+  // channel. A window that starts ringing says so ({ kind: 'ring', at: its end, id }), and one ringing for an older end,
+  // or for the same end with an id before the other's, stops after its first time through (once). Any tap at time's up
+  // stops it everywhere ({ kind: 'stop' }): one in this window, Space, Start over, Reset, and +1:00 here, a tap in another
+  // Timer, or, from the board, a tap anywhere else. (An alarm that can't be heard yet, after a reload, rings from the
+  // first tap here instead, and the next tap stops it.)
+  const RING = typeof BroadcastChannel === 'function' ? new BroadcastChannel('21Board timer ringing') : null;
+  const ME = Math.random().toString(36).slice(2);
+  let ringEnd = null;   // the end this window rings for
+  let newer = null;     // the latest end another window rang for: { at, id, heard }
+  const later = (at, id, than, thanId) => at > than || (at === than && String(id) > String(thanId));
+  function rang(end) {
+    ringEnd = end;
+    if (RING) RING.postMessage({ kind: 'ring', at: end, id: ME });
+    if (newer && later(newer.at, newer.id, end, ME) && Date.now() - newer.heard < RING_S * 1000) once();
+  }
+  function once() { if (alarm && alarm.more) { alarm.more.disconnect(); alarm.more = null; alarm.end = alarm.firstEnd; } }
+  function stopRing(tell) {
+    if (tell && RING) RING.postMessage({ kind: 'stop' });
+    if (phase() === 'up' && alarm) { setAlarm(null); plan(); }
+  }
+  const hush = () => { if (phase() === 'up' && alarm) stopRing(true); };
+  const audible = () => !!audio && audio.state === 'running';
+  if (RING) RING.onmessage = e => {
+    const m = e.data || {};
+    if (m.kind === 'stop') { if (audible()) stopRing(false); }
+    else if (m.kind === 'ring' && m.id !== ME && typeof m.at === 'number') {
+      if (!newer || later(m.at, m.id, newer.at, newer.id)) newer = { at: m.at, id: m.id, heard: Date.now() };
+      if (ringEnd !== null && later(m.at, m.id, ringEnd, ME)) once();
+    }
+  };
+
   function openAudio() {
     try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (!audio) {
+        const a = audio = new (window.AudioContext || window.webkitAudioContext)();
+        // (A ring that couldn't be heard yet, after a reload, says so again once it can, so a tap on the board stops it.)
+        a.addEventListener('statechange', () => { if (a === audio && a.state === 'running' && alarm && ringEnd !== null && phase() === 'up' && RING) RING.postMessage({ kind: 'ring', at: ringEnd, id: ME }); });
+      }
       if (audio.state !== 'running') audio.resume().catch(() => {});
     } catch (e) { audio = null; /* audio unavailable */ }
     return !!audio;
   }
   function setAlarm(name, at) {
-    if (alarm) alarm.out.disconnect();
-    alarm = SOUNDS[name] ? addNotes(audio, name, at) : null;
+    if (alarm) { alarm.first.disconnect(); if (alarm.more) alarm.more.disconnect(); }
+    alarm = name && SOUNDS[name] && audio ? addRing(audio, name, at) : null;
+  }
+  function setTone(at) {
+    if (tone) tone.out.disconnect();
+    tone = at !== null && audio ? { at, out: addNotes(audio, TONE, at).out } : null;
   }
   function closeAudio() {
-    setAlarm(null);
+    setAlarm(null); setTone(null);
     if (audio) audio.close().catch(() => {});
     audio = null;
   }
@@ -466,38 +588,59 @@
     if (!unlock && navigator.locks) navigator.locks.request(LOCK(), { steal: true }, () => audio && new Promise(r => { unlock = r; })).catch(() => {});
     plan();
   }
-  // Keeps the alarm set for the moment the countdown ends. Called after every change and on every tick: the
-  // sound's clock stops while the device sleeps, so it can fall behind.
+  // Keeps the alarm, and the warning sound, set for their moments. Called after every change and on every tick: the
+  // sound's clock stops while the device sleeps, so it can fall behind. Nothing is set where another device rings.
   function plan() {
     if (audio) {
-      const now = audio.currentTime, name = soundName();
+      const now = audio.currentTime, name = soundName(), here = name !== 'off' && ringsHere();
       if (audio.state === 'suspended' && navigator.userActivation && navigator.userActivation.hasBeenActive) audio.resume().catch(() => {});
       if (running() && left() > 0) {
-        if (!alarm || alarm.name !== name || Math.abs(alarm.at - now - left() / 1000) > 0.5) setAlarm(name, now + left() / 1000);
+        if (!here) { if (alarm) setAlarm(null); }
+        else if (!alarm || alarm.name !== name || Math.abs(alarm.at - now - left() / 1000) > 0.5) setAlarm(name, now + left() / 1000);
+        const W = warnMin() * 60000, at = here && warnSoundOn() && W > 0 && state.duration > W && left() > W ? now + (left() - W) / 1000 : null;
+        if (at === null ? tone : !tone || Math.abs(tone.at - at) > 0.5) setTone(at);
       } else if (!running()) {
+        if (tone) setTone(null);
         if (alarm && (left() > 0 || now > alarm.end)) setAlarm(null);   // paused or reset, or it has rung
         if (!alarm) closeAudio();
       }
     }
-    if (unlock && !audio && (running() || left() > 0 || !state.duration)) { unlock(); unlock = null; }   // (kept while it says Done)
+    if (!alarm) ringEnd = null;
+    if (unlock && !audio && (running() || left() > 0 || !state.duration)) { unlock(); unlock = null; }   // (kept while it says Time's up!)
   }
-  addEventListener('pointerdown', () => { if (audio && audio.state !== 'running') audio.resume().catch(() => {}); }, true);
+  // The warning sound where it wasn't set ahead (Start was tapped in another copy, or on another device), as the warning
+  // starts: once on this device, unless a copy has the alarm set.
+  function toneHere() {
+    if (audio || !warnSoundOn() || soundName() === 'off' || !ringsHere() || !navigator.locks || !tapped()) return;
+    navigator.locks.request(LOCK(), { ifAvailable: true }, lock => lock ? (playSound(TONE), new Promise(r => setTimeout(r, 3000))) : null).catch(() => {});
+  }
+  // A tap anywhere in the window: at time's up its ringing stops, or, if it couldn't be heard yet (after a reload), it
+  // starts. Otherwise any other Timer's ringing stops. (The board leaves a Timer window's taps to it.)
+  addEventListener('pointerdown', () => {
+    const was = audible(), mine = was && phase() === 'up' && !!alarm;
+    if (audio && !was) audio.resume().catch(() => {});
+    if (mine) hush(); else if (RING) RING.postMessage({ kind: 'stop' });
+  }, true);
 
   // ---- Changes.
   function setDuration(ms) {
+    hush();
     ms = Math.max(0, Math.min(ms, DAY));
     finishedAlerted = false;
     state = { duration: ms, remaining: ms, endsAt: null };
     save(); plan(); render();
   }
-  // ▶ Start, ⏸ Pause, and at time's up, ▶ Start runs the same time again.
+  // ▶ Start, ⏸ Pause, and at time's up, Start over runs the same time again. With Board Sync, Start notes this device.
   function go() {
+    hush();
     if (running()) state = { duration: state.duration, remaining: left(), endsAt: null };
     else {
       if (left() <= 0) state.remaining = state.duration;
       if (state.remaining <= 0) return;
       finishedAlerted = false;
+      const dev = (ringInfo() || {}).device;
       state = { duration: state.duration, remaining: state.remaining, endsAt: Date.now() + state.remaining };
+      if (typeof dev === 'string' && DEV_RE.test(dev)) state.startedOn = dev;
       arm();
     }
     save(); plan(); render();
@@ -507,6 +650,7 @@
   // +1:00 (and ↑), Subtract one minute (and ↓): running, it ends a minute later or sooner; set or paused, a minute more
   // or less. A day at most.
   function adjust(delta) {
+    hush();
     finishedAlerted = false;
     if (running()) {
       state.endsAt = Math.min(Date.now() + DAY, Math.max(Date.now(), state.endsAt + delta));
@@ -555,32 +699,34 @@
     e.preventDefault();
   });
 
-  // ---- Window menu: Subtract one minute (with more than a minute left), the alarm sound (picking one plays it), Play
-  // sound, and the warning near the end. Sent only when it changes.
+  // ---- Window menu: Subtract one minute (with more than a minute left), Sound (a flyout of the alarm sounds, picking one
+  // plays it, and Play sound while one is picked), and the warning near the end, with Warning sound while a warning and a
+  // sound are picked. Sent only when it changes.
   let menuSig = '';
   function setMenu() {
     const cur = soundName(), w = warnMin(), items = [];
     if (canMinus()) items.push({ id: 'minus', label: Board21.ui('menu.minus'), icon: MINUS }, { separator: true });
-    items.push(...Object.keys(SOUNDS).map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: cur === k })),
-      { id: 'sound:off', label: Board21.ui('sound.off'), checked: cur === 'off' },
-      { separator: true },
-      { id: 'test', label: Board21.ui('sound.test'), disabled: cur === 'off' },
+    const sounds = Object.keys(SOUNDS).concat('off').map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: cur === k }));
+    if (cur !== 'off') sounds.push({ separator: true }, { id: 'test', label: Board21.ui('sound.test') });
+    items.push({ id: 'sound', label: Board21.ui('sound'), value: Board21.ui('sound.' + cur), sub: sounds },
       { separator: true },
       { heading: true, label: Board21.ui('warn') },
       // Off, 1m, 2m, and 5m: the presets' words, so the row says minutes.
       { id: 'warn', label: Board21.ui('warn'), choices: WARNS.map(m => ({ id: 'warn:' + m, label: m === 0 ? Board21.ui('warn.off') : Board21.ui('chip.min', { n: m }), checked: w === m })) });
+    if (w > 0 && cur !== 'off') items.push({ id: 'warnsound', label: Board21.ui('warn.sound'), checked: warnSoundOn() });
     const sig = JSON.stringify(items);
     if (sig !== menuSig) { menuSig = sig; Board21.menu.set(items); }
   }
 
   Board21.on('menu', id => {
     if (id === 'minus') minus();
-    if (id.startsWith('sound:')) {
+    if (id.startsWith('sound:') && (SOUNDS[id.slice(6)] || id === 'sound:off')) {
       config.sound = id.slice(6);
       Board21.saveConfig(config); setMenu(); plan();
-      if (config.sound !== 'off') playSound(config.sound);
+      if (config.sound !== 'off') playSound(SOUNDS[config.sound]);
     }
-    if (id === 'test') playSound(soundName());
+    if (id === 'test') playSound(SOUNDS[soundName()]);
+    if (id === 'warnsound') { config.warnSound = !warnSoundOn(); Board21.saveConfig(config); setMenu(); plan(); }
     const w = /^warn:(\d)$/.exec(id);
     if (w && WARNS.includes(+w[1])) {
       config.warn = +w[1];
@@ -595,12 +741,13 @@
       state = readState(data);
       if (left() > 0) finishedAlerted = false;
       if (running() && !was) closeAudio();   // started in the other copy: the alarm is set there
-      else if (was && !running() && left() <= 0 && state.duration > 0) alertDone();   // the other copy saw it end first
+      else if (was && !running() && left() <= 0 && state.duration > 0) alertDone(state.endedAt || Date.now());   // the other copy saw it end first
       plan();
     }
     render();
   });
   Board21.on('config', c => { config = readConfig(c); setMenu(); plan(); render(); });
+  Board21.on('ring', () => plan());   // (Board Sync's ring device changed: context.ring)
   Board21.on('resize', info => { readInfo(info); layout(); });
   Board21.on('theme', () => inks());
   addEventListener('resize', () => layout());
