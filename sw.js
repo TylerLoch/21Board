@@ -11,19 +11,20 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-28';
+const VERSION = '2026.12.01-29';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'a3d74c37';
+const BUILD = '4b345444';
 const FILES = {
-  './': '4d0f62de349a29eb',
-  'index.html': '4d0f62de349a29eb',
-  'board.js': '18e0cbc11180eac3',
+  './': '42948f51894c03aa',
+  'index.html': '42948f51894c03aa',
+  'board.js': 'bf3e524b379e253b',
   'sdk/board21.js': 'fa79ad4c15815e90',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '66f08fd9190f8a95',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': '0576b2aae834a785',
+  'widgets/cards.js': '2be08e0599b5fa5e',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -33,7 +34,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'c7c0e6c5dd2b54f1',
+  'sdk/app.js': '2ce61b3429f66995',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': 'fb83a4214418e91a',
   'widgets/timer/words.js': '803b204fe0fbc1d5',
@@ -41,8 +42,8 @@ const FILES = {
   'widgets/timer-old/words.js': 'fc1f860589e446b1',
   'widgets/stopwatch/index.html': '45c894eb21c5b981',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': '4eca4fbf6fc668a8',
-  'widgets/task-timer/words.js': 'fcbad637a85e2409',
+  'widgets/task-timer/index.html': '10110526b7ffcf40',
+  'widgets/task-timer/words.js': '825d22f6ee70c878',
   'widgets/task-timer-old/index.html': '942a84d270fd33b1',
   'widgets/task-timer-old/words.js': '316edf69ebd23962',
   'widgets/calendar/index.html': 'b86358c3674abf77',
@@ -75,8 +76,8 @@ const FILES = {
   'widgets/name-picker/words.js': 'f2c50691a0b0fdef',
   'widgets/first-then-board-old/index.html': 'd9c092b50565387e',
   'widgets/first-then-board-old/words.js': '0f0b49bae2afc122',
-  'widgets/first-then-board/index.html': 'e0f9aea57cbad3f1',
-  'widgets/first-then-board/words.js': 'f101cb10b68e42c9',
+  'widgets/first-then-board/index.html': '3ff8abeadaa67b53',
+  'widgets/first-then-board/words.js': '8af43e4fa32a3a53',
   'widgets/zones-check-in/index.html': '1b4619460b5adc46',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
   'widgets/dice/index.html': '9683c85b2ed4ca37',
@@ -140,6 +141,7 @@ const SHELL_FILES = [
   'sdk/dev/board-shell.js',
   'sdk/lab.html',
   'widgets/registry.js',
+  'widgets/cards.js',          // the picture cards the Task Timer and First/Then share (any widget may load them)
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',

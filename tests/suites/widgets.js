@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, driveDevice, linkFolder, addWin, heard, eventually,
-    release, stamped, STAMPED, boardUp, endWelcome, contrast, wordsOf, setLanguage, fillNote, leftovers, BASE, setCornerClock, lockBoard, unlockBoard
+    release, stamped, STAMPED, boardUp, endWelcome, contrast, wordsOf, pictureCards, setLanguage, fillNote, leftovers, BASE, setCornerClock, lockBoard, unlockBoard
   } = T;
   // A window's menu as one line: a line as —, a heading in [ ], a row of swatches in { }, ✓ where ticked, (off) where greyed.
   const ftMenuOf = (p, k) => p.evaluate(k => window.__board21.state.wins.get(k).menuItems.map(i => i.separator ? '—' : i.heading ? `[${i.label}]`
@@ -489,7 +489,7 @@ module.exports = T => {
     // The menu's words, with a tick where something is on: Undo, Change cards…, and Start over first, the presets and
     // the themes each under one heading, the themes as a row of swatches, then Clear each day, Show pencils, and Sound.
     const ftMenu = () => ftMenuOf(page, KEY);
-    ok(await ftMenu() === 'Undo | Change cards… | Start over | — | [Presets] | Classwork ➔ Free choice | Classwork ➔ iPad | Sit at table ➔ Quiet corner | Clean up ➔ Playground | Math ➔ Snack time | — | [Theme] | {Classic, Autumn, ✓ Winter, Spring, Summer, Calm} | — | ✓ Clear each day | ✓ Show pencils | ✓ Sound',
+    ok(await ftMenu() === 'Undo | Change cards… | Start over | — | [Presets] | Classwork ➔ Free choice | Classwork ➔ iPad | Sit at table ➔ Calm corner | Clean up ➔ Playground | Math ➔ Snack time | — | [Theme] | {Classic, Autumn, ✓ Winter, Spring, Summer, Calm} | — | ✓ Clear each day | ✓ Show pencils | ✓ Sound',
       `the window menu says each thing once, with ticks where something is on (${await ftMenu()})`);
     await page.click('#menu [data-id="sound"]');
     await page.click(`.win[data-ikey="${KEY}"] .win-label`); await page.waitForTimeout(200);
@@ -863,8 +863,9 @@ module.exports = T => {
     // Each part runs on its own: one that stops early is reported, and the next still runs.
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
     const EN = wordsOf('first-then-board', 'en');
-    // Every card by its id: its words key in kebab case (card.freePlay is free-play), saved with its English name.
-    const IDS = Object.keys(EN.table.window).filter(k => k.startsWith('card.')).map(k => k.slice(5).replace(/[A-Z]/g, c => '-' + c.toLowerCase()));
+    // Every card First/Then shows, by its id, from the picture cards (widgets/cards.js): its words key in camel case
+    // (free-play is card.freePlay), saved with its English name.
+    const IDS = pictureCards().filter(c => !c.only || c.only.includes('first-then-board')).map(c => c.key);
     const keyOf = id => 'card.' + id.replace(/-(\w)/g, (m, c) => c.toUpperCase());
     const content = (first, then, firstDone = false, thenDone = false) => ({ first: { id: first, label: EN.t(keyOf(first)) }, then: { id: then, label: EN.t(keyOf(then)) }, firstDone, thenDone, undo: [] });
     // The face once it shows these cards and checks, and nothing moves.
@@ -1055,12 +1056,13 @@ module.exports = T => {
             seen.pairs++;
             misses.push(...wrong(f).map(m => `${at}: ${m}`), ...cut.map(c => `${at}: cut ${c}`));
             if (f.cards[0].word.text !== F || f.cards[1].word.text !== T) misses.push(`${at}: “${f.cards[0].word.text}”, “${f.cards[1].word.text}”`);
-            if (lang === 'uk' && w === 540 && a === 'science') uk540.push(f.cards[0].name);
+            const j = [a, b].indexOf('science');
+            if (lang === 'uk' && w === 540 && j >= 0) uk540.push(f.cards[j].name);
           }
         }
       }
       ok(seen.pairs === 4 * 2 * Math.ceil(IDS.length / 2) && !misses.length, `all ${IDS.length} names, two at a time, in English, Español, Русский, and Українська at 280 × 200 and 540 × 360: whole, on one or two lines, 14 px or more, nothing cut, FIRST and THEN in capitals, and both pencils or neither (${misses.slice(0, 12).join(' | ') || seen.pairs + ' pairs'}${misses.length > 12 ? ` and ${misses.length - 12} more` : ''})`);
-      ok(uk540.length === 1 && uk540[0].text === 'Природознавство' && uk540[0].lines === 1, `at 540 × 360, Природознавство is whole on one line (${JSON.stringify(uk540.map(n => [n.text, n.lines]))})`);
+      ok(uk540.length && uk540.every(n => n.text === 'Природознавство' && n.lines === 1), `at 540 × 360, Природознавство is whole on one line (${JSON.stringify(uk540.map(n => [n.text, n.lines]))})`);
       // Russian long names in the smallest window: both pencils step aside. At 540 × 360 both show.
       await setLanguage(p, k, 'ru');
       for (const [w, h] of [[280, 200], [540, 360]]) {
@@ -1513,6 +1515,47 @@ module.exports = T => {
       await cdp.detach();
     });
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['First/Then Board: the picture cards it shares with the Task Timer', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.goto(BASE); await boardUp(p); await freeBoard(p);
+    const k = await addWin(p, 'first-then-board');
+    const f = p.frameLocator(`.win[data-ikey="${k}"] iframe`), saved = () => p.evaluate(k => window.__board21.state.data.get(k) || null, k);
+    const connected = () => eventually(() => p.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected); }, k));
+    ok(await connected(), '(the First/Then Board opens)');
+    // 1. The picker: the new cards in their groups, the three new pictures, and the three new names. The Task Timer's own
+    // activities stay out.
+    await f.locator('.pen[data-pen="first"]').click(); await f.locator('#picker-modal.active').waitFor();
+    const tab = async name => {
+      await f.locator('.filter-tab-btn', { hasText: name }).first().click();
+      return f.locator('html').evaluate(() => [...document.querySelectorAll('.aac-tile-btn')].map(t => t.querySelector('.aac-tile-icon').textContent + ' ' + t.querySelector('.aac-tile-label').textContent));
+    };
+    const groups = { Academic: ['🏀 PE', '📚 Library', '📖 Reading', '🎨 Art', '🧑‍🤝‍🧑 Circle time'], Sensory: ['🧘 Break', '🛋️ Calm corner', '🔅 Dim lights'], Routine: ['🩺 Nurse', '🏠 Go home'],
+      Snack: ['🍽️ Lunch', '🥪 Lunch box'], Reward: ['🏃 Recess', '🎁 Surprise'], Social: ['👫 Partner work'], Seasonal: ['🥾 Rain boots'] };
+    const missing = [];
+    for (const [g, want] of Object.entries(groups)) { const got = await tab(g); for (const w of want) if (!got.includes(w)) missing.push(`${g}: ${w}`); }
+    const all = await tab('All');
+    const gone = ['Reading book', 'Art & coloring', 'Quiet corner', 'Social studies', 'Read aloud', 'Small group', 'Center', 'Morning meeting'].filter(n => all.some(t => t.endsWith(' ' + n)));
+    const shown = pictureCards().filter(c => !c.only || c.only.includes('first-then-board')).length;
+    ok(!missing.length && !gone.length && all.length === shown, `the picker shows the 9 new cards in their groups, the new pictures and names, and none of the Task Timer’s own (${all.length} of ${shown} cards; missing ${missing.join(', ') || 'none'}; left ${gone.join(', ') || 'none'})`);
+    await f.locator('#picker-close').click();
+    // 2. An older release's cards: shown by their key, with today's name and picture. A change saves the new English name.
+    await p.evaluate(([k, d]) => { const B = window.__board21; B.state.wins.get(k).post('data', { data: d, reason: 'remote' }); }, [k, { first: { id: 'quiet-corner', label: 'Quiet corner', icon: '🛋️', category: 'Sensory' }, then: { id: 'circle-time', label: 'Circle time', icon: '⭕', category: 'Academic' }, firstDone: false, thenDone: false, undo: [] }]);
+    const card = slot => f.locator('html').evaluate((html, slot) => { const c = document.getElementById(slot); return c.querySelector('.glyph .e').textContent + ' ' + c.querySelector('.name').textContent; }, slot);
+    ok(await eventually(async () => await card('first') === '🛋️ Calm corner' && await card('then') === '🧑‍🤝‍🧑 Circle time'), `an older release’s cards show today’s name and picture (${await card('first')}, ${await card('then')})`);
+    await f.locator('#first').click();
+    ok(await eventually(async () => { const s = await saved(); return !!s && s.firstDone && s.first.label === 'Calm corner' && s.first.id === 'quiet-corner'; }), `marked done, it saves its key with the new English name (${JSON.stringify((await saved() || {}).first)})`);
+    // 3. The same key, the same picture and words, in First/Then and in the Task Timer.
+    const tt = await addWin(p, 'task-timer');
+    ok(await setLanguage(p, k, 'uk') && await setLanguage(p, tt, 'uk'), 'both in Українська from their menus');
+    await p.evaluate(([k, d]) => window.__board21.state.wins.get(k).post('data', { data: d, reason: 'remote' }), [k, { first: { id: 'clean-up', label: 'Clean up', icon: '🧹', category: 'Routine' }, then: { id: 'free-play' }, firstDone: false, thenDone: false, undo: [] }]);
+    await p.evaluate(([k, d]) => window.__board21.state.wins.get(k).post('data', { data: d, reason: 'remote' }), [tt, { totalMode: 'sum', totalMinutes: 60, tasks: [{ card: 'clean-up', emoji: '🧹', name: '🧹 Clean up', minutes: 5, color: '#4f8ef7' }], activeIndex: 0, secondsLeft: 300, running: false, endsAt: null, alarm: false }]);
+    const inTT = () => p.frameLocator(`.win[data-ikey="${tt}"] iframe`).locator('html').evaluate(() => { const t = document.querySelector('#names .name-tile .name'); return state.tasks[0] && t ? state.tasks[0].emoji + ' ' + t.textContent.trim() : ''; });
+    const UK = wordsOf('first-then-board', 'uk');
+    ok(await eventually(async () => await card('first') === '🧹 ' + UK.t('card.cleanUp') && await inTT() === await card('first')), `Clean up: “${await card('first')}” in First/Then, “${await inTT()}” in the Task Timer`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
   ['District apps (21Sketch, 21DocCam)', async (browser) => {

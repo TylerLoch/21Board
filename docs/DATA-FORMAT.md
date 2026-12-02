@@ -615,13 +615,20 @@ starts empty. Each device compares `day` with its own date. A window saved by an
 with Sound on. The `sound` in its content isn't read. An older release ignores `day`, `daily`, and `pencils`, and drops
 them when it saves. Old First/Then (`first-then-board-old`) saves what an earlier release did. It's temporary.
 
+First/Then's cards are the picture cards, `widgets/cards.js`, which the Task Timer loads too. Each card there has a
+`key`, its picture, its group, its usual minutes for the Task Timer, and its words in four languages (WIDGET-SDK.md,
+"Picture cards"). Content saves the key, never the words. A First/Then card's `id` is its key. A card saved by an
+earlier release keeps its key and shows today's picture and name, so a saved Quiet corner, Reading book, or Art &
+coloring shows Calm corner, Reading, or Art. Its `label` takes the new English name the next time it's saved. An older
+release shows a card it doesn't know, such as Nurse, as Classwork on First and Free choice on Then.
+
 The Name Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made
 it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
 until then, so no window gives away a pick before its show ends.
 
 The Task Timer saves `{ totalMode, totalMinutes, tasks, activeIndex, secondsLeft, running, endsAt, alarm, undo }`,
 with `endedAt` and `startedOn` when they're set. An activity is `{ emoji, name, minutes, color }`, its name saved with
-its emoji in front, such as `📚 Reading`. An activity left with no name is saved as its emoji alone. Its window then shows
+its emoji in front, such as `📖 Reading`. An activity left with no name is saved as its emoji alone. Its window then shows
 Activity in its own language. All done is the last activity at 0 with no alarm. +1:00 gives an activity up to 60 minutes
 more than its own, so `secondsLeft`, and a running `endsAt`, can reach that far. Its saved minutes never change.
 
@@ -647,6 +654,12 @@ leaves the config alone. At time's up it shows its own alarm. It shows an activi
 updates.
 
 The Old Task Timer (`task-timer-old`) saves the same content. It's temporary.
+
+A Task Timer activity from a picture card (`widgets/cards.js`) also saves `card`, the card's key, such as `{ emoji: '🧹',
+name: '🧹 Clean up', minutes: 5, color: '#4f8ef7', card: 'clean-up' }`. Its window shows the card's name in its own
+language, and Board history uses the English name. The name is saved in English, so an older release, the Old Task Timer
+too, shows 🧹 Clean up, and drops `card` when it saves. A name the teacher types over it drops `card`. A key no release
+knows is dropped too, and the activity shows its saved name.
 
 The Player (`youtube-player`) saves a video or a Google Slides deck: `{ source, videoId, hash?, resourceKey?,
 published?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, or `"slides"`. Content
