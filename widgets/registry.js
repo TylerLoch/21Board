@@ -58,11 +58,11 @@ self.BOARD21_WIDGETS = [
     id: 'timer',
     name: 'Timer',
     description: 'Count down with presets and an alarm.',
-    version: '2.1.0',
+    version: '2.2.0',
     entry: 'widgets/timer/index.html',
     files: ['widgets/timer/index.html', 'widgets/timer/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],
-    app: { name: '21Timer', menu: 'tab', first: ['minus', 'warn'], pip: true },   // first mirrors the menus Sheet's App menu column.
+    app: { name: '21Timer', menu: 'tab', first: ['undo', 'minus', 'endtime', 'warn'], pip: true },   // first mirrors the menus Sheet's App menu column.
     color: '#ef4444',
     icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5"/><path d="M10 2.5h4"/><path d="M12 2.5V6"/><path d="M18.5 6.5l1.5-1.5"/></svg>',
     window: { width: 520, height: 360, minWidth: 300, minHeight: 240 },

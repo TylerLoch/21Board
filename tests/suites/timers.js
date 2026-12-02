@@ -1512,7 +1512,7 @@ module.exports = T => {
       const bg0 = (await look()).bg;
       const items = await page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.flatMap(i => i.choices || [i]).filter(i => /^warn:/.test(i.id)).map(i => i.id).join(), ik);
       const menu = await menuOf(page, ik);
-      ok(menu === 'Subtract one minute | — | Sound › ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | Play sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && items === 'warn:0,warn:1,warn:2,warn:5',
+      ok(menu === 'Undo | Subtract one minute | End time | — | Sound › ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | Play sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && items === 'warn:0,warn:1,warn:2,warn:5',
         `the menu: after Sound, a line, then Warning with Off, 1m, 2m, and 5m; 1m is checked (${menu}; ${items})`);
       ok(await choose(page, ik, 'warn:2') && ((await confOf(page, ik)) || {}).warn === 2 && /✓ 2m\b/.test(await menuOf(page, ik)), `2m is saved with the Timer and checked (${JSON.stringify(await confOf(page, ik))})`);
       // A config saved before this release has no warn: 1 minute.
@@ -1669,6 +1669,15 @@ module.exports = T => {
       await choose(page, T1, 'warn:1');
       await setTimer(page, T2, { duration: 60000, remaining: 60000, endsAt: Date.now() + 30000 }); warns.push(await eventually(async () => await warnIn('timer:2') === 0, 2000));
       ok(warns.every(Boolean), `the list’s warnMs follows each Timer’s warning: 2 minutes, Off, an unknown one as 1 minute, and none for a 1-minute Timer (${warns.join(', ')})`);
+      // A new time's up keeps it red for 30 seconds, while its sound rings. Then it follows the running or paused Timer
+      // with the least time left. With nothing else running or paused, it stays red.
+      await setTimer(page, T1, { duration: 300000, remaining: 0, endsAt: null, endedAt: Date.now() - 27500 });
+      await setTimer(page, T2, run(200000));
+      const red30 = await still(page, L, 'red', 700), seen30 = await said(page, L);
+      const next = await shows(page, L, 'green', 5000), seenNext = await said(page, L);
+      await setTimer(page, T2, { duration: 300000, remaining: 300000, endsAt: null });
+      const alone = await shows(page, L, 'red', 2000) && await still(page, L, 'red', 1000);
+      ok(red30 && next && alone, `a time’s up 27.5 s ago beside a running Timer: red until 30 s have passed, then the running Timer’s green; with nothing else running, red stays (${seen30} | ${seenNext} | ${await said(page, L)})`);
       // Following writes nothing: through green, yellow, and red, the light's records don't change.
       await page.evaluate(ik => window.__board21.closeWin(ik, { quiet: true }), T2);
       // A Timer from a crafted file: the board reads it as the Timer does, so the light agrees with the Timer's amber.
@@ -2694,7 +2703,7 @@ module.exports = T => {
     const ik = await addWin(page, 'timer');
     const F = (fn, arg, k = ik) => ttIn(page, k, fn, arg);
     const put = (d, k = ik) => ttPut(page, k, d);
-    const saved = (k = ik) => ttSaved(page, k);
+    const saved = (k = ik) => ttSaved(page, k).then(s => { if (s) delete s.undo; return s; });   // (the time, without Undo's steps)
     const connected = k => eventually(() => page.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!w && w.connected; }, k));
     const M5 = 300000, SET = { duration: M5, remaining: M5, endsAt: null };
     const run = ms => ({ duration: M5, remaining: M5, endsAt: Date.now() + ms }), paused = ms => ({ duration: M5, remaining: ms, endsAt: null });
@@ -2730,7 +2739,7 @@ module.exports = T => {
       };
       const parts = [], time = d.getElementById('display');
       if (vis(time)) parts.push(['time', ink(time)]);
-      d.querySelectorAll('#chips button').forEach(b => { if (vis(b)) parts.push(['chip ' + b.dataset.min, box(b.getBoundingClientRect())]); });
+      d.querySelectorAll('#chips button').forEach(b => { if (vis(b)) parts.push(['chip ' + (b.dataset.min || 'type'), box(b.getBoundingClientRect())]); });
       for (const id of ['reset', 'go', 'plus']) { const b = d.getElementById(id); if (vis(b)) parts.push([id, box(b.getBoundingClientRect())]); }
       const sizes = [], words = [];
       d.querySelectorAll('body *').forEach(e => {
@@ -2760,7 +2769,7 @@ module.exports = T => {
       return { W: w.innerWidth, H: w.innerHeight, k: fr.width / f.clientWidth, fr: { x: fr.left, y: fr.top }, parts, sizes, words, sign, accent, row: box(time.getBoundingClientRect()), timeSize: parseFloat(w.getComputedStyle(time).fontSize), ls: parseFloat(w.getComputedStyle(time).letterSpacing) || 0, bar: box(d.getElementById('barWrap').getBoundingClientRect()),
         goWord: go.textContent.trim(), goIcon: (go.querySelector('svg') || {}).innerHTML || '',
         scrollX: d.documentElement.scrollWidth - d.documentElement.clientWidth, cut: w.Board21.__audit().cut, time: time.textContent,
-        chips: Array.from(d.querySelectorAll('#chips button')).filter(vis).map(b => b.textContent.trim()), names: Array.from(d.querySelectorAll('#chips button'), b => b.getAttribute('aria-label')) };
+        chips: Array.from(d.querySelectorAll('#chips button[data-min]')).filter(vis).map(b => b.textContent.trim()), names: Array.from(d.querySelectorAll('#chips button[data-min]'), b => b.getAttribute('aria-label')) };
     }, k);
     const apart = (a, b) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
     const group = n => (/^(reset|go|plus)$/.test(n) ? 'buttons' : n.split(' ')[0]);
@@ -2893,11 +2902,11 @@ module.exports = T => {
       const m = await menu();
       const flyout = () => page.evaluate(k => { const i = window.__board21.state.wins.get(k).menuItems.find(x => x.id === 'sound'); return i ? `${i.value}: ` + i.sub.map(x => x.separator ? '—' : (x.checked ? '✓ ' : '') + x.label).join(' | ') : ''; }, ik);
       const f = await flyout();
-      ok(m === 'Subtract one minute | — | Sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && f === 'Beep: ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | Play sound',
+      ok(m === 'Undo | Subtract one minute | End time | — | Sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && f === 'Beep: ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | Play sound',
         `the menu at 5:00, with the sounds in Sound’s flyout (${m}; ${f})`);
       await put(paused(45000)); await page.waitForTimeout(300);
       const m2 = await menu();
-      ok(m2.startsWith('Sound |'), `at 0:45: no Subtract one minute and no line above Sound (${m2})`);
+      ok(m2.startsWith('Undo | End time | — | Sound |'), `at 0:45: no Subtract one minute (${m2})`);
       await show('set');
       ok(await ttChoose(page, ik, 'minus') && await eventually(async () => JSON.stringify(await saved()) === JSON.stringify({ duration: 240000, remaining: 240000, endsAt: null }), 2000), `Subtract one minute at 5:00 sets 4:00 (${JSON.stringify(await saved())})`);
       const r = run(200000);
@@ -2909,7 +2918,7 @@ module.exports = T => {
       const m3 = await menu();
       await ttFrame(page, ik).locator('#display').click(); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(250);
       const end = await F(() => state.endsAt);
-      ok(!m3.startsWith('Subtract') && end === r1.endsAt, `running at 1:01: no Subtract one minute, and ↓ changes nothing (${m3.split(' | ')[0]}; ${end - r1.endsAt} ms)`);
+      ok(!m3.includes('Subtract one minute') && end === r1.endsAt, `running at 1:01: no Subtract one minute, and ↓ changes nothing (${m3.split(' | ').slice(0, 3).join(' | ')}; ${end - r1.endsAt} ms)`);
       ok(await ttChoose(page, ik, 'warn:2') && await eventually(async () => ((await page.evaluate(k => window.__board21.state.conf.get(k) || null, ik)) || {}).warn === 2, 2000), 'tapping 2m saves warn: 2');
       await ttChoose(page, ik, 'warn:0'); await page.waitForTimeout(300);
       const m4 = await menu();
@@ -3452,6 +3461,195 @@ module.exports = T => {
       await ctx.close();
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  // ---- Undo, typing a time, and End time, each changed as a teacher changes it: on the face, with keys, and in the menu.
+  ['Timer: Undo, typing a time on a keypad, and End time', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    await setCornerClock(page, 'on');
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const ik = await addWin(page, 'timer');
+    const F = (fn, arg) => ttIn(page, ik, fn, arg);
+    const saved = () => ttSaved(page, ik);
+    const put = async d => { await ttPut(page, ik, d); await page.waitForTimeout(300); };
+    const conf = () => page.evaluate(k => window.__board21.state.conf.get(k) || null, ik);
+    const connected = () => eventually(() => page.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!w && w.connected; }, ik));
+    const M5 = 300000, SET = { duration: M5, remaining: M5, endsAt: null };
+    const tap = async sel => { await ttFrame(page, ik).locator(sel).click(); await page.waitForTimeout(200); };
+    const keys = async list => { for (const k of list) await tap(`#keys [data-k="${k}"]`); };
+    const press = async k => { await page.keyboard.press(k); await page.waitForTimeout(150); };
+    const shown = () => F(() => document.getElementById('display').textContent.trim());
+    const typing = () => F(() => { const k = document.getElementById('keys'); return !!k && getComputedStyle(k).display !== 'none' && k.getBoundingClientRect().height > 0; });
+    const undo = async () => { await ttChoose(page, ik, 'undo'); await page.waitForTimeout(300); };
+    const W = { en: wordsOf('timer', 'en'), es: wordsOf('timer', 'es'), uk: wordsOf('timer', 'uk') };
+    // The sizes: the smallest, the usual, and filling the board (null).
+    let filled = false;
+    const size = async s => {
+      if (!s) { await page.evaluate(k => window.__board21.setMaximized(k, true), ik); filled = true; }
+      else {
+        if (filled) { await page.evaluate(k => window.__board21.setMaximized(k, false), ik); filled = false; }
+        await page.evaluate(([k, w, h]) => { const B = window.__board21, v = B.boundsRect(); B.setRect(k, { x: v.x + 400, y: v.y + 200, w, h: h + 40 }); }, [ik, s[0], s[1]]);
+      }
+      await eventually(() => F(s => (s ? innerWidth === s[0] && innerHeight === s[1] : innerWidth > 1000), s), 3000);
+      await page.waitForTimeout(250);
+    };
+    const choose = async () => { await ttFrame(page, ik).locator('#display').click(); await page.waitForTimeout(150); };   // (the window chosen, the keyboard in it)
+
+    await part('Undo', async () => {
+      await size([520, 360]);
+      const m0 = await ttMenu(page, ik);
+      ok(m0.startsWith('Undo (off) |'), `a new Timer’s menu starts with Undo, greyed (${m0})`);
+      // Each kind of change, then Undo: back to what it was, one step each.
+      const got = [], is = d => s => !!s && s.duration === d.duration && s.remaining === d.remaining && s.endsAt === d.endsAt;
+      const back = async (what, change, want) => {
+        await change(); const mid = await saved();
+        await undo(); const s = await saved();
+        got.push(`${what}: ${mid && mid.duration / 1000} s, then ${s && [s.duration, s.remaining, s.endsAt].join('/')}${want(s) ? '' : ' ✗'}`);
+      };
+      await back('a picked time', () => tap('#chips button[data-min="10"]'), is(SET));
+      await back('a typed time', async () => { await tap('#typeChip'); await keys(['7', '3', '0']); await press('Escape'); }, is(SET));
+      await back('+1:00', () => tap('#plus'), is(SET));
+      await back('Subtract one minute', async () => { await ttChoose(page, ik, 'minus'); await page.waitForTimeout(300); }, is(SET));
+      await put({ duration: M5, remaining: 125000, endsAt: null });
+      await back('Reset', () => tap('#reset'), is({ duration: M5, remaining: 125000, endsAt: null }));
+      const end = Date.now() - 5000;
+      await put({ duration: M5, remaining: 0, endsAt: null, endedAt: end });
+      await back('Start over', () => tap('#go'), s => !!s && s.remaining === 0 && s.endsAt === null && s.endedAt === end);
+      const quiet = await F(() => document.body.classList.contains('done') && !alarm);
+      ok(!got.some(x => x.endsWith('✗')) && quiet, `Undo takes back each kind of change: ${got.join('; ')}; and Start over taken back shows Time’s up! again, with no sound (${quiet})`);
+      // 22 changes keep the last 20, newest last, each without Undo's steps inside.
+      await put(SET);
+      await choose();
+      for (let i = 0; i < 22; i++) await press('ArrowUp');
+      const s22 = await saved(), list = (s22 && s22.undo) || [];
+      ok(!!s22 && s22.duration === 27 * 60000 && list.length === 20 && list[0].duration === 7 * 60000 && list[19].duration === 26 * 60000 && !list.some(u => 'undo' in u),
+        `22 changes: Undo keeps the last 20 in the content, newest last, none with Undo inside (${list.length}: ${list.map(u => u.duration / 60000).join(', ')} minutes)`);
+      await page.evaluate(k => window.__board21.state.wins.get(k).reload(), ik); await connected(); await page.waitForTimeout(800);
+      await undo();
+      const r1 = ((await saved()) || {}).duration;
+      ok(await setLanguage(page, ik, 'es'), '(the window in Español)');
+      await page.waitForTimeout(500);
+      await undo();
+      const r2 = ((await saved()) || {}).duration;
+      ok(r1 === 26 * 60000 && r2 === 25 * 60000, `Undo lives through a reload and a language change (${r1 / 60000}, then ${r2 / 60000} minutes)`);
+      ok(await setLanguage(page, ik, 'en'), '(back in English)');
+    });
+
+    await part('Time that ran never comes back', async () => {
+      const r = { duration: M5, remaining: M5, endsAt: Date.now() + 180000 };
+      await put(r);
+      await tap('#plus'); await page.waitForTimeout(1500);
+      await undo();
+      const a = await saved();
+      await put(SET);
+      await tap('#chips button[data-min="10"]'); await tap('#go'); await page.waitForTimeout(1500);
+      await undo();
+      const b = await saved(), leftB = b && typeof b.endsAt === 'number' ? b.endsAt - Date.now() : null;
+      ok(!!a && Math.abs(a.endsAt - r.endsAt) < 100 && !!b && b.duration === M5 && leftB !== null && leftB < M5 - 1000 && leftB > M5 - 10000,
+        `running, +1:00 then Undo ends when it would have (${a && a.endsAt - r.endsAt} ms off); 10m, Start, then Undo runs on, 5 minutes less the time that ran (${leftB === null ? 'not running' : Math.round(leftB / 1000) + ' s left'})`);
+      await tap('#reset');
+    });
+
+    await part('The keypad', async () => {
+      await put(SET);
+      await tap('#typeChip');
+      const open = await typing();
+      await keys(['7', '3', '0']);
+      const t730 = await shown(), s730 = await saved();
+      await keys(['del', '5']);
+      const t735 = await shown();
+      await keys(['del', 'del', 'del', '2', '3', '5', '9', '5', '9', '9']);
+      const tMax = await shown(), sMax = await saved();
+      await keys(['del', 'del', 'del', 'del', 'del', 'del', '9', '9', '9', '9', '9', '9', '9']);
+      const t9 = await shown(), s9 = await saved();
+      ok(open && t730 === '7:30' && s730.duration === 450000 && t735 === '7:35' && tMax === '23:59:59' && sMax.duration === 86399000 && t9 === '23:59:59' && s9.duration === 86399000,
+        `⌨ opens the keypad: 7 3 0 is 7:30, Delete takes the last digit back, and it stops at 23:59:59 (${[open, t730, s730 && s730.duration, t735, tMax, sMax && sMax.duration, t9, s9 && s9.duration].join(', ')})`);
+      // It closes on Escape, a chip, Start, and a tap outside it.
+      await press('Escape');
+      const esc = !(await typing()) && ((await saved()) || {}).duration === 86399000;
+      await tap('#typeChip'); await tap('#chips button[data-min="5"]');
+      const chip = !(await typing()) && ((await saved()) || {}).duration === M5;
+      await tap('#typeChip'); await keys(['2', '0', '0']); await tap('#go');
+      const start = !(await typing()) && typeof ((await saved()) || {}).endsAt === 'number';
+      await tap('#reset');
+      await tap('#typeChip'); await page.mouse.click(683, 690); await page.waitForTimeout(300);   // (the board, below the window)
+      const outside = !(await typing());
+      ok(esc && chip && start && outside, `the keypad closes on Escape, a chip, Start, and a tap outside it (${[esc, chip, start, outside]})`);
+      // With the window chosen, number keys type a time straight away, and Backspace takes a digit back.
+      await put(SET);
+      await choose();
+      await press('4'); await press('5');
+      const o45 = await typing(), t45 = await shown();
+      await press('Backspace');
+      const t4 = await shown(), s4 = await saved();
+      await press('Escape');
+      ok(o45 && t45 === '0:45' && t4 === '0:04' && !!s4 && s4.duration === 4000 && !(await typing()), `with the window chosen, 4 5 types 0:45 straight away, and Backspace takes the 5 back (${[o45, t45, t4, s4 && s4.duration]})`);
+      // A small window grows while the keypad is open, and gives its size back when it closes. Its 12 keys are 48 × 48 or
+      // more, inside the window and clear of the presets and the buttons, and nothing is cut.
+      const kp = () => F(() => {
+        const keys = Array.from(document.querySelectorAll('#keys button')).map(b => b.getBoundingClientRect());
+        const others = Array.from(document.querySelectorAll('#chips button:not([hidden]), #btns button')).map(b => b.getBoundingClientRect());
+        const inside = r => r.width > 0 && r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5;
+        const meet = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+        return { W: innerWidth, H: innerHeight, n: keys.length, small: keys.filter(r => r.width < 47.5 || r.height < 47.5).length, out: keys.concat(others).filter(r => !inside(r)).length,
+          hit: keys.filter(k => others.some(o => meet(k, o))).length, cut: Board21.__audit().cut };
+      });
+      const bad = [];
+      for (const [lang, s] of [['uk', [300, 240]], ['en', [520, 360]], ['en', null]]) {
+        if (lang !== 'en') ok(await setLanguage(page, ik, lang), `(the window in ${lang})`);
+        await size(s);
+        const rect0 = await page.evaluate(k => JSON.stringify(window.__board21.state.insts.get(k).rect), ik);
+        await tap('#typeChip'); await page.waitForTimeout(500);
+        const a = await kp();
+        await press('Escape'); await page.waitForTimeout(500);
+        const b = await F(() => [innerWidth, innerHeight]), rect1 = await page.evaluate(k => JSON.stringify(window.__board21.state.insts.get(k).rect), ik);
+        const at = `${lang} ${s ? s.join(' × ') : 'filling the board'}`;
+        if (a.n !== 12 || a.small || a.out || a.hit || a.cut.length) bad.push(`${at}: ${JSON.stringify(a)}`);
+        if (s && s[0] === 300 && !(a.W > 300 && a.H > 240)) bad.push(`${at}: didn’t grow (${a.W} × ${a.H})`);
+        if (s && (b[0] !== s[0] || b[1] !== s[1] || rect1 !== rect0)) bad.push(`${at}: ${b.join(' × ')} after, saved ${rect1}, was ${rect0}`);
+        if (lang !== 'en') ok(await setLanguage(page, ik, 'en'), '(back in English)');
+      }
+      ok(!bad.length, `the keypad at 300 × 240 in Українська, 520 × 360, and filling the board: the smallest window grows to fit, 12 keys of 48 × 48 or more, inside the window and clear of the presets and buttons, nothing cut, and the window back at its size once it closes${bad.length ? ': ' + bad.join(' | ') : ''}`);
+      await size([520, 360]);
+    });
+
+    await part('End time', async () => {
+      const row = () => page.evaluate(k => { const i = window.__board21.state.wins.get(k).menuItems.find(x => x.id === 'endtime'); return i ? (i.checked ? '✓ ' : '') + i.label : 'none'; }, ik);
+      const r0 = await row(), c0 = await conf();
+      ok(r0 === 'End time' && !(c0 && c0.endTime), `End time is in the menu, off at first (${r0}, ${JSON.stringify(c0)})`);
+      ok(await ttChoose(page, ik, 'endtime') && await eventually(async () => ((await conf()) || {}).endTime === true, 2000) && await row() === '✓ End time', `End time is saved with the Timer as endTime: true, and checked (${JSON.stringify(await conf())})`);
+      const ends = () => F(() => {
+        const e = document.getElementById('ends'), on = !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0, r = e && e.getBoundingClientRect();
+        const btns = ['reset', 'go', 'plus'].map(id => document.getElementById(id).getBoundingClientRect());
+        return { on, text: on ? e.textContent.trim() : '', px: on ? parseFloat(getComputedStyle(e).fontSize) : 0, time: parseFloat(getComputedStyle(document.getElementById('display')).fontSize),
+          inside: btns.concat(on ? [r] : []).every(b => b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5), cut: Board21.__audit().cut,
+          want: state.endsAt === null ? '' : Board21.format.date(state.endsAt, { hour: 'numeric', minute: '2-digit' }) };
+      });
+      const running = () => put({ duration: M5, remaining: M5, endsAt: Date.now() + 276000 });
+      const got = [];
+      for (const [lang, s] of [['en', [520, 360]], ['es', [520, 360]], ['uk', [300, 240]], ['uk', null]]) {
+        if (lang !== 'en') ok(await setLanguage(page, ik, lang), `(the window in ${lang})`);
+        await size(s); await running();
+        const e = await ends(), want = W[lang].t('endsAt', { time: e.want }), at = `${lang} ${s ? s.join(' × ') : 'filling the board'}`;
+        got.push(`${at}: “${e.text}”${e.on && e.text === want && e.px < e.time && e.inside && !e.cut.length ? '' : ` ✗ (want “${want}”, ${e.px} px under ${e.time} px, inside ${e.inside}, cut ${e.cut.join('; ')})`}`);
+      }
+      ok(!got.some(x => x.includes('✗')), `running with End time on: “Ends at …” under the time, smaller than it, in the window’s language, the buttons inside the window and nothing cut, at 520 × 360, 300 × 240, and filling the board (${got.join('; ')})`);
+      ok(await setLanguage(page, ik, 'en'), '(back in English)');
+      await size([520, 360]);
+      await put({ duration: M5, remaining: 125000, endsAt: null });
+      const paused = (await ends()).on;
+      await put({ duration: M5, remaining: 0, endsAt: null, endedAt: Date.now() });
+      const up = (await ends()).on;
+      await running();
+      const on = (await ends()).on;
+      await ttChoose(page, ik, 'endtime'); await page.waitForTimeout(300);
+      const off = (await ends()).on;
+      ok(on && !paused && !up && !off, `End time hides when paused, at time’s up, and when off (${JSON.stringify({ on, paused, up, off })})`);
+      await tap('#reset');
+    });
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
   }],
   ];
 };

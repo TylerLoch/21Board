@@ -189,7 +189,8 @@ SCENES.picker = async () => {
 
 // ---- 4. w-<id>.jpg: one window each
 const W = {
-  timer: { r: { w: 1040, h: 760 }, set: async (p, ik) => { await startTimer(p, ik); await wait(p, 6000); } },
+  // Running, with End time on: Ends at … under the time.
+  timer: { r: { w: 1040, h: 760 }, set: async (p, ik) => { await choose(p, ik, 'End time', { exact: true }); await startTimer(p, ik); await wait(p, 6000); log('  ends', JSON.stringify(await frame(p, ik).locator('#ends').innerText())); } },
   // Running with Lap list on, after a lap for each of five runners. (The 16:9 board's default window grows for the list.)
   stopwatch: { r: { w: 1100, h: 660 }, set: async (p, ik) => { await choose(p, ik, 'Lap list', { exact: true }); await lapsRun(p, ik, [5200, 4600, 3900, 5300, 4400], 2600); } },
   'task-timer': { r: { w: 1120, h: 840 }, set: async (p, ik) => { await taskSchedule(p, ik, [{ name: 'Reading', min: 20, emoji: 'book' }, { name: 'Writing', min: 15, emoji: 'pencil' }, { name: 'Clean up', min: 5, emoji: 'broom' }]); await frame(p, ik).locator('#btn-playpause').click(); await wait(p, 5000); } },

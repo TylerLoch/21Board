@@ -91,7 +91,7 @@ module.exports = T => {
     ok(await eventually(async () => frameName(page, 'timer:1') === 'b21-board:timer:1;es') && await up(page, 'timer:1'), `(the Timer starts again as b21-board:timer:1;es: ${frameName(page, 'timer:1')})`);
     await page.waitForTimeout(400);
     const es = await inWin(page, 'timer:1', () => ({ language: Board21.language, context: Board21.context && Board21.context.language, name: window.name, html: document.documentElement.lang,
-      chips: Array.from(document.querySelectorAll('#chips button'), b => b.getAttribute('aria-label')).join(), go: document.getElementById('go').getAttribute('aria-label') }));
+      chips: Array.from(document.querySelectorAll('#chips button[data-min]'), b => b.getAttribute('aria-label')).join(), go: document.getElementById('go').getAttribute('aria-label') }));
     const after = await B(() => ({ inst: window.__board21.state.insts.get('timer:1').language, data: window.__board21.state.data.get('timer:1'), fresh: !window.__board21.state.wins.get('timer:1').iframe.dataset.old,
       title: document.querySelector('.win[data-ikey="timer:1"] .win-label .name').textContent }));
     ok(closed && after.inst === 'es' && after.fresh && es.language === 'es' && es.context === 'es' && es.name === 'b21-board:timer:1;es' && es.html === 'es-US' &&

@@ -527,6 +527,8 @@ module.exports = T => {
         const on = await p.$$eval('#pop [role="menuitemradio"][aria-checked="true"]', bs => bs.map(b => b.innerText.trim()));
         ok(iM >= 0 && iH > iM && got[iH + 1] === nums && warn.choices.length >= 2 && circles.length === warn.choices.length && circles.every(c => c === circles[0] && c.split('x')[0] === c.split('x')[1]) && set === 2 && closed && JSON.stringify(on) === JSON.stringify([two]),
           `21Timer’s first menu shows ${tm.ui('menu.minus')}, then ${tm.ui('warn')} over its number row as circles, and a tap on ${two} there sets the warning to 2 minutes and closes the list (${got.join(' | ')}; ${circles.join(' ')}; warn ${set}; ${on})`);
+        const iU = got.indexOf('(off) ' + tm.ui('menu.undo')), iE = got.indexOf(tm.ui('menu.endTime'));
+        ok(iU === 0 && iE > iM && iE < iH, `and ${tm.ui('menu.undo')} first, greyed, and ${tm.ui('menu.endTime')} after ${tm.ui('menu.minus')} (${got.join(' | ')})`);
         await p.close();
       }
       // The Calculator's: Show over its five switches, Hide the answer, and Clear history. A tap on History switches it,

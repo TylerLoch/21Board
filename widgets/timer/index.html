@@ -7,7 +7,8 @@
 <script src="../../sdk/board21.js"></script>
 <script src="words.js"></script>
 <!-- The Timer: the time as big as the window allows, three big buttons, presets while set, and a pause sign in the
-     accent behind the time while paused. At the end, Time's up! in the time's place and 30 seconds of sound. Every size
+     accent behind the time while paused. At the end, Time's up! in the time's place and 30 seconds of sound. ⌨ after the
+     presets opens a keypad beside the time, and End time shows when it ends under the time while it runs. Every size
      comes from the window's own size in layout(), so it fits at any size the board allows, clear of ▦, the corner clock,
      and the padlocks while it fills the board. -->
 <style>
@@ -38,6 +39,16 @@
   }
   .chips button.on { box-shadow: inset 0 0 0 3px var(--b21-accent); color: var(--ink-accent); }
   .chips button[hidden] { display: none; }
+  .chips svg, .keys svg { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  /* The keypad: 3 × 4 keys beside the time and the presets, or under the time in a narrow window (layout, keypad).
+     The digits not typed yet show faint in the time's place. */
+  .keys { position: absolute; display: none; grid-template-columns: repeat(3, 1fr); }
+  body.typing .keys { display: grid; }
+  .keys button { border-radius: 14px; background: var(--b21-surface-2); font-weight: 700; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+  .keys button:active { filter: brightness(.93); }
+  .time .dim { opacity: .35; }
+  /* End time: when it ends, under the time while it runs. */
+  .ends { position: absolute; left: 0; right: 0; display: none; text-align: center; white-space: nowrap; font-weight: 600; color: var(--b21-muted); font-variant-numeric: tabular-nums; }
   .btns { gap: 10px; }
   .btns button {
     flex: none; border-radius: 999px; background: var(--b21-surface-2); font-weight: 700; white-space: nowrap;
@@ -66,7 +77,7 @@
   .time .up svg { width: .8em; height: .8em; margin-right: .2em; vertical-align: -.08em; fill: var(--ink-accent); }
   .time .up.above svg { display: block; margin: 0 auto .12em; }
   @media (forced-colors: active) {
-    .btns button, .chips button { border: 2px solid ButtonText; }
+    .btns button, .chips button, .keys button { border: 2px solid ButtonText; }
     .bar > div { background: Highlight; }
     .sign { display: none; }
   }
@@ -77,7 +88,9 @@
   <div class="bar" id="barWrap"><div id="bar"></div></div>
   <div class="sign" id="sign" aria-hidden="true"></div>
   <div class="row time display" id="display" role="timer">5:00</div>
+  <div class="ends" id="ends"></div>
   <div class="row chips" id="chips"></div>
+  <div class="keys" id="keys"></div>
   <div class="row btns" id="btns">
     <button id="reset" aria-label="Reset" data-t-aria-label="b21.reset"><svg class="line" viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg></button>
     <button id="go" class="primary"></button>
@@ -94,19 +107,22 @@
   // (At time's up it reads Start over, with no icon.)
   const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a1.6 1.6 0 0 0-1.6 1.6v.5A6.6 6.6 0 0 0 5.4 10.5v4.3l-1.6 2.3a.9.9 0 0 0 .7 1.4h15a.9.9 0 0 0 .7-1.4l-1.6-2.3v-4.3a6.6 6.6 0 0 0-5-6.4v-.5A1.6 1.6 0 0 0 12 2zM9.3 19.6a2.7 2.7 0 0 0 5.4 0z"/></svg>';
   const MINUS = '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>';   // (the menu draws it as a line)
+  const KEYBOARD = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.2"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M6.5 13.5h.01M17.5 13.5h.01M9.5 14h5"/></svg>';
+  const BACKSPACE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5.5H9L3 12l6 6.5h12z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg>';
   const $ = id => document.getElementById(id);
   const clamp = (lo, v, hi) => Math.max(lo, Math.min(hi, v));
 
-  // Content (saved with Board21.save):  { duration, remaining, endsAt, endedAt, startedOn }
+  // Content (saved with Board21.save):  { duration, remaining, endsAt, endedAt, startedOn, undo }
   //   endsAt is a wall-clock time while running, so every open copy of 21Board shows the same countdown. endedAt: when its
   //   time ran out, at time's up. startedOn: with Board Sync, the device where Start was tapped (context.ring.device), kept
-  //   while it runs and at time's up.
-  // Config (Board21.saveConfig):          { sound: 'beep' | 'chime' | 'bell' | 'marimba' | 'gentle' | 'alarm' | 'off', warn, warnSound }
+  //   while it runs and at time's up. undo: the last 20 changes, oldest first, while there are any (Undo, below).
+  // Config (Board21.saveConfig):          { sound: 'beep' | 'chime' | 'bell' | 'marimba' | 'gentle' | 'alarm' | 'off', warn, warnSound, endTime }
   //   (older timers saved sound: true/false, read as 'beep'/'off')
   //   warn: the warning near the end, in minutes: 0 (Off), 1, 2, or 5. Older timers have none: 1. warnSound: true for a
-  //   soft tone as the warning starts, off at first. Every key is kept, and each is checked when it is read (soundName,
-  //   warnMin, warnSoundOn).
+  //   soft tone as the warning starts, off at first. endTime: true for Ends at … under the time while it runs, off at
+  //   first. Every key is kept, and each is checked when it is read (soundName, warnMin, warnSoundOn, endTimeOn).
   let state = { duration: 5 * 60000, remaining: 5 * 60000, endsAt: null };
+  let undo = [];
   let config = { sound: 'beep' };
   let finishedAlerted = false;
   const DAY = 24 * 3600000;
@@ -127,12 +143,70 @@
     return typeof end === 'number' && end < midnight() && duration > 0 ? { duration, remaining: duration, endsAt: null } : s;
   }
 
+  // ---- Undo: the last 20 changes to the time, saved with it, so they live through a reload, a language change, and
+  // Board Sync. A picked or typed time, Reset, +1:00, Subtract one minute, and Start over are changes; Start and Pause
+  // aren't. Each step is the state before a change, its time left then as remaining (also while it ran), and then: the
+  // time left just after the change and whether it ran. Undo puts back the time left before the change, less the time
+  // that ran since, so time that has passed never comes back. It keeps a Start or a Pause made since the change, and
+  // otherwise puts back whether it ran: an undone Reset runs on, and an undone Start over is Time's up! again, quietly.
+  const MAX_UNDO = 20;
+  function readUndo(l) {
+    const ms = v => typeof v === 'number' && v >= 0 && v <= DAY;
+    return (Array.isArray(l) ? l : []).filter(u => u && typeof u === 'object' && ms(u.duration) && ms(u.remaining)).slice(-MAX_UNDO).map(u => {
+      const s = { duration: u.duration, remaining: u.remaining, endsAt: typeof u.endsAt === 'number' && isFinite(u.endsAt) ? u.endsAt : null };
+      if (typeof u.endedAt === 'number' && isFinite(u.endedAt)) s.endedAt = u.endedAt;
+      if (typeof u.startedOn === 'string' && DEV_RE.test(u.startedOn)) s.startedOn = u.startedOn;
+      const t = u.then && typeof u.then === 'object' ? u.then : {};
+      s.then = { left: ms(t.left) ? t.left : s.remaining, run: t.run === true };
+      return s;
+    });
+  }
+  function readContent(d) { state = readState(d); undo = readUndo(d && d.undo); }
+  // The state now, as a step: taken before a change.
+  function before() {
+    const s = { duration: state.duration, remaining: left(), endsAt: state.endsAt };
+    if (state.endedAt !== undefined) s.endedAt = state.endedAt;
+    if (state.startedOn) s.startedOn = state.startedOn;
+    return s;
+  }
+  // After a change: its step goes on Undo, unless nothing changed.
+  function changed(s) {
+    if (s.duration === state.duration && s.endsAt === state.endsAt && (s.endsAt !== null || s.remaining === state.remaining)) return;
+    s.then = { left: left(), run: running() };
+    undo.push(s);
+    if (undo.length > MAX_UNDO) undo.splice(0, undo.length - MAX_UNDO);
+  }
+  function undoLast() {
+    closePad();
+    const s = undo.pop();
+    if (!s) return;
+    hush();
+    const now = Date.now(), runNow = running(), startedOn = state.startedOn || s.startedOn;
+    const run = runNow !== s.then.run ? runNow : s.endsAt !== null, ms = s.remaining - Math.max(0, s.then.left - left());
+    if (ms <= 0 && s.duration > 0) {
+      state = { duration: s.duration, remaining: 0, endsAt: null, endedAt: typeof s.endedAt === 'number' ? s.endedAt : now + ms };
+      finishedAlerted = true;
+    } else {
+      const r = Math.max(0, ms);
+      state = { duration: Math.max(s.duration, r), remaining: r, endsAt: run ? now + r : null };
+      finishedAlerted = false;
+      if (run) {
+        const dev = (ringInfo() || {}).device;
+        if (startedOn) state.startedOn = startedOn; else if (typeof dev === 'string' && DEV_RE.test(dev)) state.startedOn = dev;
+        if (!runNow) arm();   // (it runs again: the alarm is set here, as Start sets it)
+      }
+    }
+    if (state.endsAt === null && left() <= 0 && state.duration > 0) setAlarm(null);
+    save(); plan(); render();
+  }
+
   // The warning, in minutes. Missing or unknown reads as 1. (board.js reads it the same way for the Traffic Light, in
   // Timers.warnMin: keep the two in step.)
   const WARNS = [0, 1, 2, 5];
   const warnMin = () => WARNS.includes(config.warn) ? config.warn : 1;
   const readConfig = c => (c && typeof c === 'object' && !Array.isArray(c) ? Object.assign({}, c) : { sound: 'beep' });
   const warnSoundOn = () => config.warnSound === true;
+  const endTimeOn = () => config.endTime === true;
 
   const running = () => state.endsAt !== null;
   const left = () => running() ? Math.max(0, state.endsAt - Date.now()) : state.remaining;
@@ -153,7 +227,7 @@
     const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
     return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0');
   }
-  function save() { Board21.save(state); }
+  function save() { Board21.save(undo.length ? Object.assign({}, state, { undo }) : state); setMenu(); }
 
   // ---- Measuring text in the page's own font.
   function textW(text, px, weight, tab) {
@@ -176,19 +250,52 @@
     corners = c ? { low: reach(c), top: reach(c.top) } : null;
   }
 
-  // ---- Layout: every size from the window's size. Rows from the bottom up: the buttons, the presets, then the time in
-  // all the room left under the bar. A row beside ▦ or the clock moves into the room between them; only when that fails
-  // does the face move up.
+  // ---- Layout: every size from the window's size. Rows from the bottom up: the buttons, the presets, End time while it
+  // runs, then the time in all the room left under the bar. A row beside ▦ or the clock moves into the room between them;
+  // only when that fails does the face move up. With the keypad open, its keys sit beside the time and the presets
+  // (keypad), and the whole face stays above ▦ and the clock.
+  const sizes = (W, H) => {
+    const s = Math.min(W / 520, H / 360), btnH = clamp(48, Math.round(62 * s), 140), chipH = clamp(48, Math.round(48 * s), 104);
+    return { s, pad: clamp(10, Math.round(14 * s), 40), gap: clamp(8, Math.round(10 * s), 28),   // (8 CSS px: 4.5 px on a Chromebook board)
+      barH: clamp(6, Math.round(8 * s), 18), btnH, btnF: clamp(17, Math.round(btnH * 0.36), 52), chipH, chipF: clamp(15, Math.round(chipH * 0.36), 40), kg: clamp(6, Math.round(8 * s), 16) };
+  };
+  // The keypad's 12 keys, k px each, 48 at least: at the right of the time and the presets, as tall as both and at most
+  // 45% of the width (side), or where that leaves them under 48 px, under the time with the presets below them. y is the
+  // top of the buttons' row less a gap, so the room is from top to y. In the 21Timer app the keys start below its name
+  // tab, which sits over the window's top edge.
+  function keypad(W, top0, y, m) {
+    const top = Board21.context && Board21.context.host === 'app' ? Math.max(top0, 50) : top0;
+    const room = y - top, across = W - 2 * m.pad, least = 3 * m.chipH + 16;   // (the presets' least: 1, 5, and ⌨)
+    const most = (across - m.gap - least - 2 * m.kg) / 3;
+    const sideK = Math.floor(Math.min((room - 3 * m.kg) / 4, Math.max((across * 0.45 - 2 * m.kg) / 3, Math.min(48, most)), 130));
+    const stackK = Math.floor(Math.min((room - 2 * m.gap - m.chipH - 56 - 3 * m.kg) / 4, (across - 2 * m.kg) / 3, 130));
+    const side = sideK >= 48 || sideK >= stackK, k = Math.max(20, side ? sideK : stackK);
+    const w = 3 * k + 2 * m.kg, h = 4 * k + 3 * m.kg;
+    if (side) {
+      const leftW = across - m.gap - w;
+      return { side, k, keys: { left: W - m.pad - w, top: top + Math.max(0, (room - h) / 2), w, h }, leftW,
+        chips: { top: y - m.chipH, h: m.chipH, padL: m.pad, padR: W - m.pad - leftW }, time: { top: top0, h: Math.max(0, y - m.chipH - m.gap - top0), padR: W - m.pad - leftW, w: leftW } };
+    }
+    const kt = y - m.chipH - m.gap - h;
+    return { side, k, keys: { left: (W - w) / 2, top: kt, w, h }, leftW: across, chips: { top: y - m.chipH, h: m.chipH }, time: { top: top0, h: Math.max(0, kt - m.gap - top0) } };
+  }
+  // The smallest window the keypad fits in with 48 px keys beside the time: as wide as the presets' least and the keys,
+  // and as tall as the keys and the buttons need at that width. A smaller window grows to it while the keypad is open.
+  function keypadMin() {
+    const W = Math.max(innerWidth, 344);
+    for (let H = 240; H < 1200; H += 2) {
+      const m = sizes(W, H), g = keypad(W, m.barH + Math.round(m.pad * 0.7), H - m.pad - m.btnH - m.gap, m);
+      if (g.side && g.k >= 48) return [344, H];
+    }
+    return [344, 1200];
+  }
+
   let L = null, chipFit = null;
   function layout() {
     const W = innerWidth, H = innerHeight, p = phase();
     if (!W || !H) return;
-    const s = Math.min(W / 520, H / 360);
-    const pad = clamp(10, Math.round(14 * s), 40), gap = clamp(8, Math.round(10 * s), 28);   // (8 CSS px: 4.5 px on a Chromebook board)
-    const barH = clamp(6, Math.round(8 * s), 18);
-    const btnH = clamp(48, Math.round(62 * s), 140), btnF = clamp(17, Math.round(btnH * 0.36), 52);
-    const chipH = clamp(48, Math.round(48 * s), 104), chipF = clamp(15, Math.round(chipH * 0.36), 40);
-    const showChips = p === 'set';
+    const m = sizes(W, H), { pad, gap, barH, btnH, btnF, chipH, chipF } = m;
+    const showChips = p === 'set' || !!kp;
 
     // The buttons. The main one is as wide as the widest of Start, Pause, Resume, and Start over, so nothing moves when it
     // changes. Its word shows after the icon where the row has room for it, and Start over on its own. Short of room, the
@@ -207,53 +314,84 @@
     const goW = Math.round(goWordOn ? Math.max(btnH * 2.1, B.wordW) : Math.max(btnH, Math.min(btnH * 2.1, B.room)));
     const btnRowW = B.resetW + goW + B.plusW + 2 * B.BG;
 
-    // The presets: words, or bare numbers, then fewer, until they fit in avail.
+    // The presets, then ⌨: words, or bare numbers, then fewer, until they fit in avail. ⌨ always stays.
     const cw = t => Math.max(chipH, Math.round(textW(t, chipF, 650, true) + chipF * 1.2));
-    const rowW = (mode, list) => list.reduce((a, m) => a + cw(mode === 'words' ? Board21.t('chip.min', { n: m }) : String(m)), 0) + 8 * (list.length - 1);
+    const rowW = (mode, list) => list.reduce((a, n) => a + cw(mode === 'words' ? Board21.t('chip.min', { n }) : String(n)), 0) + 8 * list.length + chipH;
     const fitChips = avail => {
       let mode = 'words', show = PRESETS.slice();
       if (rowW('words', show) > avail) mode = 'num';
-      for (const d of DROP) if (mode === 'num' && rowW('num', show) > avail) show = show.filter(m => m !== d);
+      for (const d of DROP) if (mode === 'num' && rowW('num', show) > avail) show = show.filter(n => n !== d);
       return { mode, show, w: rowW(mode, show) };
     };
     chipFit = fitChips(W - 2 * pad);
 
+    // End time, under the time while it runs: smaller than the time, and dropped before anything else is cut (below).
+    let endsOn = !kp && p === 'run' && endTimeOn(), endF = clamp(14, Math.round(22 * m.s), 56), endH = 0, endW = 0;
+    if (endsOn) {
+      const text = endsText();
+      while (endF > 14 && textW(text, endF, 600) > W - 2 * pad) endF--;
+      endW = textW(text, endF, 600); endH = Math.round(endF * 1.3) + Math.round(gap / 2);
+      if (endW > W - 2 * pad) endsOn = false;
+    }
+
     // Under the padlocks (locked, filling the board): the face starts below them.
     const top = Math.max(barH + Math.round(pad * 0.7), corners && corners.top ? corners.top.height + 4 : 0);
-    const rows = low => {
+    let K = null;
+    const rows = (low, ends) => {
       const R = {};
       let y = H - pad - low;
       R.btns = { top: y - btnH, h: btnH, w: btnRowW }; y -= btnH + gap;
+      if (kp) {
+        K = keypad(W, top, y, m);
+        chipFit = fitChips(K.leftW);
+        R.chips = Object.assign({ w: chipFit.w }, K.chips); R.time = K.time;
+        return R;
+      }
       if (showChips) { R.chips = { top: y - chipH, h: chipH, w: chipFit.w }; y -= chipH + gap; }
+      if (ends) { R.ends = { top: y - endH, h: endH, w: endW }; y -= endH; }
       R.time = { top, h: Math.max(0, y - top) };
       return R;
     };
     // The time: as tall as its row allows and as wide as the window allows, for the longest time this timer shows, so it
     // never changes size as it counts. (Its digits' ink is about 0.73 of their type size, centered in its row, which is at
-    // least 0.78 of it: with the row as its line height, Inter's digits sit in the middle.)
-    const pattern = fmt(Math.max(state.duration, left())).replace(/\d/g, '0');
+    // least 0.78 of it: with the row as its line height, Inter's digits sit in the middle.) While typing, the longest time
+    // the digits typed so far can show.
+    const pattern = kp ? (kp.digits.length > 4 ? '00:00:00' : '00:00') : fmt(Math.max(state.duration, left())).replace(/\d/g, '0');
     const perPx = textW(pattern, 100, 700, true) / 100;
-    const timeFont = R => Math.max(10, Math.floor(Math.min(R.time.h / 0.78, (W - 2 * pad) / perPx)));
-    let R = rows(0);
+    const timeFont = R => Math.max(10, Math.floor(Math.min(R.time.h / 0.78, (R.time.w || W - 2 * pad) / perPx)));
     const low = corners && corners.low;
-    if (low) {
-      const zoneTop = H - low.height;
-      const L0 = low.left ? low.left + 6 : pad, R0 = low.right ? W - low.right - 6 : W - pad, span = R0 - L0;
-      const clear = (q, w) => q.top + q.h <= zoneTop || ((W - w) / 2 >= L0 && (W + w) / 2 <= R0);
-      const sideways = () => {
-        R.time.w = timeFont(R) * perPx;
-        for (const k of ['btns', 'chips', 'time']) {
-          const q = R[k];
-          if (!q || clear(q, q.w)) continue;
-          if (k === 'chips' && q.w > span) { const c = fitChips(span); if (c.w <= span) { chipFit = c; q.w = c.w; } }
-          if (q.w <= span && k !== 'time') { q.padL = L0; q.padR = W - R0; continue; }
-          return false;
-        }
-        return true;
-      };
-      if (!sideways()) { chipFit = fitChips(W - 2 * pad); R = rows(low.height + 4 - Math.min(pad, 4)); }
+    const place0 = ends => {
+      let R = rows(0, ends);
+      if (low && kp) R = rows(low.height + 4 - Math.min(pad, 4), ends);
+      else if (low) {
+        const zoneTop = H - low.height;
+        const L0 = low.left ? low.left + 6 : pad, R0 = low.right ? W - low.right - 6 : W - pad, span = R0 - L0;
+        const clear = (q, w) => q.top + q.h <= zoneTop || ((W - w) / 2 >= L0 && (W + w) / 2 <= R0);
+        const sideways = () => {
+          R.time.w = timeFont(R) * perPx;
+          for (const k of ['btns', 'chips', 'ends', 'time']) {
+            const q = R[k];
+            if (!q || clear(q, q.w)) continue;
+            if (k === 'chips' && q.w > span) { const c = fitChips(span); if (c.w <= span) { chipFit = c; q.w = c.w; } }
+            if (q.w <= span && k !== 'time') { q.padL = L0; q.padR = W - R0; continue; }
+            return false;
+          }
+          return true;
+        };
+        const ok = sideways();
+        delete R.time.w;
+        if (!ok) { chipFit = fitChips(W - 2 * pad); R = rows(low.height + 4 - Math.min(pad, 4), ends); }
+      }
+      return R;
+    };
+    let R = place0(endsOn), tf = timeFont(R);
+    // End time goes first: where the time would be under three times its size with it, it's dropped.
+    if (endsOn && tf < endF * 3) { endsOn = false; R = place0(false); tf = timeFont(R); }
+    // With End time, the time and the line under it sit together in the middle of the room.
+    if (endsOn) {
+      const room = R.ends.top + R.ends.h - R.time.top, group = Math.min(room, Math.ceil(tf * 0.78) + endH);
+      R.time.top += (room - group) / 2; R.time.h = group - endH; R.ends.top = R.time.top + R.time.h;
     }
-    const tf = timeFont(R);
     // Time's up!, with its bell: as big as the time's row allows, never bigger than the time. The bell above the words on
     // one line, or on two, or beside them in a wide, low row: whichever is biggest. (Each line is 1.12 em; the bell above
     // takes 0.92 em, and beside them about 1 em across.)
@@ -288,11 +426,26 @@
     $('display').style.fontSize = tf + 'px';
     place($('chips'), R.chips);
     chips.forEach(b => {
-      const m = +b.dataset.min;
-      b.hidden = !chipFit.show.includes(m);
-      b.textContent = chipFit.mode === 'words' ? Board21.t('chip.min', { n: m }) : String(m);
+      const n = +b.dataset.min;
+      b.hidden = !chipFit.show.includes(n);
+      b.textContent = chipFit.mode === 'words' ? Board21.t('chip.min', { n }) : String(n);
       b.style.height = chipH + 'px'; b.style.minWidth = chipH + 'px'; b.style.fontSize = chipF + 'px';
     });
+    Object.assign(typeChip.style, { height: chipH + 'px', minWidth: chipH + 'px', fontSize: chipF + 'px' });
+    typeChip.classList.toggle('on', !!kp);
+    typeChip.setAttribute('aria-expanded', String(!!kp));
+    // The keypad's keys, and End time.
+    const kq = K && K.keys;
+    if (kq) {
+      Object.assign($('keys').style, { left: kq.left + 'px', top: kq.top + 'px', width: kq.w + 'px', height: kq.h + 'px', gap: m.kg + 'px', gridTemplateRows: `repeat(4, ${K.k}px)` });
+      $('keys').querySelectorAll('button').forEach(b => { b.style.fontSize = Math.round(K.k * 0.42) + 'px'; });
+    }
+    const e = $('ends');
+    if (endsOn) {
+      Object.assign(e.style, { display: 'block', top: R.ends.top + Math.round(gap / 2) + 'px', height: Math.round(endF * 1.3) + 'px', lineHeight: Math.round(endF * 1.3) + 'px', fontSize: endF + 'px',
+        paddingLeft: (R.ends.padL != null ? R.ends.padL : pad) + 'px', paddingRight: (R.ends.padR != null ? R.ends.padR : pad) + 'px' });
+      e.textContent = endsText();
+    } else { e.style.display = 'none'; e.textContent = ''; }
     place($('btns'), R.btns);
     for (const b of [$('reset'), $('go'), $('plus')]) { b.style.height = btnH + 'px'; b.style.fontSize = btnF + 'px'; }
     $('reset').style.width = B.resetW + 'px';
@@ -307,15 +460,17 @@
   // ---- Drawing: only what changed. The time and the bar once a second.
   let shownSig = '', goSig = '', titleWas = null, layoutSig = '', signOn = null;
   function render(force) {
+    if (kp && running()) { closePad(); return; }   // (started in another copy of 21Board)
     const ms = left(), p = phase(), warn = inWarn();
-    // A change that moves rows (the presets coming or going, a longer time) lays the face out again.
-    const lsig = [p === 'set' ? 'c' : '', fmt(Math.max(state.duration, ms)).replace(/\d/g, '0')].join('|');
+    // A change that moves rows (the presets coming or going, the keypad, End time, a longer time) lays the face out again.
+    const ends = !kp && p === 'run' && endTimeOn() ? endsText() : '';
+    const lsig = [p === 'set' ? 'c' : '', kp ? 'k' + (kp.digits.length > 4) : '', ends, fmt(Math.max(state.duration, ms)).replace(/\d/g, '0')].join('|');
     if (!force && lsig !== layoutSig) { layoutSig = lsig; layout(); return; }
     layoutSig = lsig;
-    const text = fmt(ms), sig = [text, p, warn].join('|');
+    const text = fmt(ms), sig = [text, p, warn, kp ? kp.digits : '-'].join('|');
     if (sig !== shownSig || force) {
       shownSig = sig;
-      if (p === 'up') showUp(); else $('display').textContent = text;
+      if (kp) showTyped(); else if (p === 'up') showUp(); else $('display').textContent = text;
       if (force || p === 'pause') placeSign();   // (always with a new layout, so it never sits outside the window)
       document.body.classList.toggle('warn', warn);
       document.body.classList.toggle('done', p === 'up');
@@ -352,6 +507,30 @@
     const title = p === 'up' ? Board21.ui('title.timesUp') : warn ? Board21.ui('title.warn') : p === 'run' ? Board21.ui('title.running') : p === 'pause' ? Board21.ui('title.paused') : '';
     if (title !== titleWas) { titleWas = title; Board21.window.setTitle(title); }
     announce(p, warn);
+  }
+
+  // While typing, the digits typed so far in the time's place, from the right: 7 3 0 shows 7:30. The digits still to come
+  // are faint, so no digits typed shows a faint 0:00. As typed: 9 0 shows 0:90, and runs as 1:30.
+  function showTyped() {
+    const d = kp.digits, full = d.padStart(Math.max(3, d.length), '0');
+    const text = full.length > 4 ? `${full.slice(0, -4)}:${full.slice(-4, -2)}:${full.slice(-2)}` : `${full.slice(0, -2)}:${full.slice(-2)}`;
+    let faint = full.length - d.length;
+    const out = [];
+    for (const ch of text) {
+      if (faint > 0) { const sp = document.createElement('span'); sp.className = 'dim'; sp.textContent = ch; out.push(sp); } else out.push(document.createTextNode(ch));
+      if (ch !== ':') faint--;
+    }
+    $('display').replaceChildren(...out);
+  }
+
+  // End time: "Ends at 10:42 AM", in the window's language, 12-hour as every widget shows the time of day.
+  let endsMemo = { at: null, text: '' };
+  function endsText() {
+    if (endsMemo.at !== state.endsAt) {
+      const time = state.endsAt === null ? '' : Board21.format.date(state.endsAt, { hour: 'numeric', minute: '2-digit' });
+      endsMemo = { at: state.endsAt, text: time && Board21.t('endsAt', { time }) };
+    }
+    return endsMemo.text;
   }
 
   // Time's up! in the time's place: a bell, then the words on one line or two (layout, upFit). Read whole, the words are
@@ -622,17 +801,21 @@
     if (mine) hush(); else if (RING) RING.postMessage({ kind: 'stop' });
   }, true);
 
-  // ---- Changes.
+  // ---- Changes. Each one but Start and Pause goes on Undo (before, changed).
   function setDuration(ms) {
+    const s = before();
     hush();
     ms = Math.max(0, Math.min(ms, DAY));
     finishedAlerted = false;
     state = { duration: ms, remaining: ms, endsAt: null };
+    changed(s);
     save(); plan(); render();
   }
   // ▶ Start, ⏸ Pause, and at time's up, Start over runs the same time again. With Board Sync, Start notes this device.
   function go() {
+    closePad();
     hush();
+    const s = phase() === 'up' ? before() : null;
     if (running()) state = { duration: state.duration, remaining: left(), endsAt: null };
     else {
       if (left() <= 0) state.remaining = state.duration;
@@ -643,6 +826,7 @@
       if (typeof dev === 'string' && DEV_RE.test(dev)) state.startedOn = dev;
       arm();
     }
+    if (s) changed(s);
     save(); plan(); render();
   }
   // Reset: back to the full time. At the full time already, it does nothing.
@@ -650,6 +834,7 @@
   // +1:00 (and ↑), Subtract one minute (and ↓): running, it ends a minute later or sooner; set or paused, a minute more
   // or less. A day at most.
   function adjust(delta) {
+    const s = before();
     hush();
     finishedAlerted = false;
     if (running()) {
@@ -660,12 +845,63 @@
       const r = Math.min(DAY, Math.max(0, (state.remaining <= 0 ? state.duration : state.remaining) + delta));
       state = { duration: fresh ? r : Math.min(DAY, Math.max(state.duration + delta, r)), remaining: r, endsAt: null };
     }
+    changed(s);
     save(); plan(); render();
   }
   // Subtract one minute (and ↓) only while more than a minute is left, never to 0:00. Running, at least a second stays:
   // the time shown rounds up, so 1:01 can be 60.001 s.
   const canMinus = () => left() > (running() ? 61000 : 60000);
   const minus = () => { if (canMinus()) adjust(-60000); };
+
+  // ---- Typing a time (⌨, or a number key with the window chosen, but not while it runs). The keypad's digits fill from
+  // the right: 7 3 0 is 7:30, as h:mm:ss up to 23:59:59. Each digit sets the time at once, and the whole typed time is
+  // one step on Undo. Delete takes the last digit back, and with none left the time is what it was. The keypad closes on
+  // Start, a chip, Escape, Enter, or a tap outside it, here or on the board. A window too small for it grows while it's
+  // open and gets its own size back after (keypadMin, setMinSize).
+  const MAX_TYPED = 86399000;   // (23:59:59)
+  let kp = null;   // the keypad while it's open: { digits, step } (step: the state before its first digit)
+  const typedMs = d => { const t = d.padStart(6, '0'); return (+t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4)) * 1000; };
+  function openPad(first) {
+    if (kp || running()) return;
+    kp = { digits: '', step: null };
+    document.body.classList.add('typing');
+    const info = Board21.context && Board21.context.window;
+    if (!(info && info.maximized)) Board21.window.setMinSize(...keypadMin());
+    if (first) typeKey(first);
+    layout();
+  }
+  function closePad() {
+    if (!kp) return;
+    const had = $('keys').contains(document.activeElement);
+    kp = null;
+    document.body.classList.remove('typing');
+    Board21.window.setMinSize(null, null);
+    layout();
+    if (had) (typeChip.offsetParent ? typeChip : document.body).focus({ preventScroll: true });
+  }
+  function typeKey(k) {
+    if (!kp) return;
+    let d = k === 'del' ? kp.digits.slice(0, -1) : (kp.digits + k).replace(/^0+/, '').slice(0, 6);
+    if (typedMs(d) > MAX_TYPED) d = '235959';
+    if (d === kp.digits) return;
+    kp.digits = d;
+    const s = kp.step || (kp.step = before()), top = undo[undo.length - 1] === s;
+    hush();
+    if (!d) {
+      // (every digit deleted: the time it had, and no step)
+      if (top) undo.pop();
+      state = { duration: s.duration, remaining: s.remaining, endsAt: null };
+      if (typeof s.endedAt === 'number' && s.remaining <= 0) state.endedAt = s.endedAt;
+      finishedAlerted = state.remaining <= 0 && state.duration > 0;
+      kp.step = null;
+    } else {
+      const ms = Math.min(typedMs(d), MAX_TYPED);
+      finishedAlerted = false;
+      state = { duration: ms, remaining: ms, endsAt: null };
+      if (top) s.then = { left: ms, run: false }; else changed(s);
+    }
+    save(); plan(); render();
+  }
 
   // Two bars 4 wide and 14 tall, 4 apart, with corners a quarter of their width.
   $('sign').innerHTML = '<svg viewBox="0 0 12 14"><rect width="4" height="14" rx="1"/><rect x="8" width="4" height="14" rx="1"/></svg>';
@@ -674,7 +910,7 @@
   $('plus').onclick = () => adjust(60000);
 
   // The presets: each chip's words in the window's language (or its bare number, see layout), and its full name for a
-  // screen reader.
+  // screen reader. Then ⌨, which opens and closes the keypad.
   const chips = PRESETS.map(m => {
     const b = document.createElement('button');
     b.dataset.min = m;
@@ -682,30 +918,55 @@
     b.setAttribute('aria-label', Board21.t('chip.label', { n: m }));
     return b;
   });
-  $('chips').append(...chips);
-  $('chips').onclick = e => { const b = e.target.closest('button'); if (b) setDuration(+b.dataset.min * 60000); };
+  const typeChip = document.createElement('button');
+  typeChip.id = 'typeChip'; typeChip.innerHTML = KEYBOARD;
+  typeChip.setAttribute('aria-label', Board21.t('type')); typeChip.setAttribute('aria-expanded', 'false');
+  $('chips').append(...chips, typeChip);
+  $('chips').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b === typeChip) { if (kp) closePad(); else openPad(); return; }
+    setDuration(+b.dataset.min * 60000);
+    closePad();
+  };
+  // The keys: 1 to 9, then Delete, 0, and 00.
+  $('keys').append(...['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', '00'].map(k => {
+    const b = document.createElement('button');
+    b.dataset.k = k;
+    if (k === 'del') { b.innerHTML = BACKSPACE; b.setAttribute('aria-label', Board21.t('key.del')); } else b.textContent = k;
+    return b;
+  }));
+  $('keys').onclick = e => { const b = e.target.closest('button'); if (b) typeKey(b.dataset.k); };
+  // A tap anywhere else closes it, once the tap has done its own work. So does the window losing the keyboard.
+  document.addEventListener('click', e => { if (kp && !(e.target.closest && e.target.closest('#keys, #typeChip'))) closePad(); });
+  Board21.on('blur', () => closePad());
 
-  // ---- Keys, in the window that has the keyboard: Space starts and pauses, R resets, ↑ adds a minute, ↓ takes one away.
-  // Not with Ctrl, ⌘, or Alt, nor a key held down, and then a focused button isn't pressed either. A focused button
-  // takes Space and Enter itself, once.
+  // ---- Keys, in the window that has the keyboard: Space starts and pauses, R resets, ↑ adds a minute, ↓ takes one away,
+  // and number keys type a time (Backspace takes a digit back, and Escape or Enter closes the keypad). Not with Ctrl, ⌘,
+  // or Alt, nor a key held down, and then a focused button isn't pressed either. A focused button takes Space and Enter
+  // itself, once.
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) { if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); return; }
     if (e.target && e.target.closest && e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
-    if (e.key === ' ') go();
-    else if (e.key === 'r' || e.key === 'R') resetTime();
-    else if (e.key === 'ArrowUp') adjust(60000);
-    else if (e.key === 'ArrowDown') minus();
+    if (/^[0-9]$/.test(e.key)) { if (kp) typeKey(e.key); else openPad(e.key); }
+    else if (e.key === 'Backspace' && kp) typeKey('del');
+    else if ((e.key === 'Escape' || e.key === 'Enter') && kp) closePad();
+    else if (e.key === ' ') go();
+    else if (e.key === 'r' || e.key === 'R') { closePad(); resetTime(); }
+    else if (e.key === 'ArrowUp') { closePad(); adjust(60000); }
+    else if (e.key === 'ArrowDown') { closePad(); minus(); }
     else return;
     e.preventDefault();
   });
 
-  // ---- Window menu: Subtract one minute (with more than a minute left), Sound (a flyout of the alarm sounds, picking one
-  // plays it, and Play sound while one is picked), and the warning near the end, with Warning sound while a warning and a
-  // sound are picked. Sent only when it changes.
+  // ---- Window menu: Undo (greyed with nothing to undo), Subtract one minute (with more than a minute left), End time,
+  // Sound (a flyout of the alarm sounds, picking one plays it, and Play sound while one is picked), and the warning near
+  // the end, with Warning sound while a warning and a sound are picked. Sent only when it changes.
   let menuSig = '';
   function setMenu() {
-    const cur = soundName(), w = warnMin(), items = [];
-    if (canMinus()) items.push({ id: 'minus', label: Board21.ui('menu.minus'), icon: MINUS }, { separator: true });
+    const cur = soundName(), w = warnMin(), items = [{ id: 'undo', label: Board21.ui('menu.undo'), disabled: !undo.length }];
+    if (canMinus()) items.push({ id: 'minus', label: Board21.ui('menu.minus'), icon: MINUS });
+    items.push({ id: 'endtime', label: Board21.ui('menu.endTime'), checked: endTimeOn() }, { separator: true });
     const sounds = Object.keys(SOUNDS).concat('off').map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: cur === k }));
     if (cur !== 'off') sounds.push({ separator: true }, { id: 'test', label: Board21.ui('sound.test') });
     items.push({ id: 'sound', label: Board21.ui('sound'), value: Board21.ui('sound.' + cur), sub: sounds },
@@ -719,7 +980,10 @@
   }
 
   Board21.on('menu', id => {
+    closePad();
+    if (id === 'undo') undoLast();
     if (id === 'minus') minus();
+    if (id === 'endtime') { config.endTime = !endTimeOn(); Board21.saveConfig(config); setMenu(); render(); }
     if (id.startsWith('sound:') && (SOUNDS[id.slice(6)] || id === 'sound:off')) {
       config.sound = id.slice(6);
       Board21.saveConfig(config); setMenu(); plan();
@@ -738,13 +1002,13 @@
   Board21.on('data', data => {
     if (data) {
       const was = running();
-      state = readState(data);
+      readContent(data);
       if (left() > 0) finishedAlerted = false;
       if (running() && !was) closeAudio();   // started in the other copy: the alarm is set there
       else if (was && !running() && left() <= 0 && state.duration > 0) alertDone(state.endedAt || Date.now());   // the other copy saw it end first
       plan();
     }
-    render();
+    setMenu(); render();
   });
   Board21.on('config', c => { config = readConfig(c); setMenu(); plan(); render(); });
   Board21.on('ring', () => plan());   // (Board Sync's ring device changed: context.ring)
@@ -781,7 +1045,7 @@
   function contrast(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
 
   Board21.ready().then(ctx => {
-    if (ctx.data) state = readState(ctx.data);
+    if (ctx.data) readContent(ctx.data);
     if (ctx.config) config = readConfig(ctx.config);
     if (left() <= 0 && state.duration > 0) finishedAlerted = true;   // finished while closed
     readInfo(ctx.window);
