@@ -1116,6 +1116,8 @@
     function getCleanTaskName(task) {
       return typedTaskName(task) || Board21.t('card.fallback');
     }
+    // A name the teacher typed, not a card's: it shows as typed in every language, so it is marked translate="no".
+    const ownName = task => !cardOf(task) && !!typedTaskName(task);
     // A one-letter word (в, у, з, a…) keeps to the next word with a no-break space, whatever the window's language.
     const glue = s => String(s).replace(/(?<=^|\s)(\p{L})\s+(?=\S)/gu, '$1 ');
 
@@ -1124,7 +1126,7 @@
     const MARK = '⁣';
     function nameSpan(task) {
       const span = document.createElement('span'), typed = typedTaskName(task);
-      if (typed) span.setAttribute('translate', 'no');
+      if (ownName(task)) span.setAttribute('translate', 'no');
       span.textContent = `${getTaskEmoji(task)} ${typed || Board21.t('card.fallback')}`.trim();
       return span;
     }
@@ -1743,6 +1745,9 @@
     // Saves the content, with step on Undo first when the change made something different. Then the alarm, what screen
     // readers hear, the editor, the menu, and the face follow it.
     function persistState(step) {
+      // Time's up shows what's next, so an editor change that leaves it on the last activity ends the schedule: All done,
+      // as every other copy reads it (readState).
+      if (state.alarm && state.activeIndex >= state.tasks.length - 1) { state.alarm = false; state.secondsLeft = 0; }
       if (step && !sameAs(step)) {
         state.undo.push(step);
         if (state.undo.length > MAX_UNDO) state.undo.splice(0, state.undo.length - MAX_UNDO);
@@ -1887,7 +1892,7 @@
       const at = shownIdx();
       return state.tasks.map((t, i) => {
         const typed = typedTaskName(t);
-        return { i, t, label: glue(typed || Board21.t('card.fallback')), typed: !!typed, done: k === 'done' || i < at,
+        return { i, t, label: glue(typed || Board21.t('card.fallback')), typed: ownName(t), done: k === 'done' || i < at,
           now: hasTime(k) && i === at, sub: k !== 'done' && i > at ? Board21.t('edit.minutes', { n: t.minutes }) : '' };
       });
     }
@@ -2045,7 +2050,7 @@
       else if (h.id === 'next') {
         const t = shownTask(), line = text => { const sp = document.createElement('span'); sp.textContent = text; return sp; };
         e.replaceChildren(...h.lines.map((l, i) => line(i < h.lines.length - 1 ? l + ' ' : l)));
-        if (typedTaskName(t)) e.setAttribute('translate', 'no'); else e.removeAttribute('translate');
+        if (ownName(t)) e.setAttribute('translate', 'no'); else e.removeAttribute('translate');
         e.style.color = inkOf(t.color);
       } else e.textContent = Board21.t('almost');
       put(e, x, y, w, h.h);
@@ -2948,7 +2953,7 @@
         const emojiBtn = make('button', { type: 'button', class: 'btn-emoji-picker', id: 'emoji-btn-' + index, title: Board21.t('card.emoji'), 'aria-label': Board21.t('card.emoji') }, getTaskEmoji(task));
         emojiBtn.onclick = () => openEmojiKeyboard(index);
         const name = make('input', { type: 'text', class: 'task-name', value: typedTaskName(task), maxlength: 80, placeholder: Board21.t('card.name'), 'aria-label': Board21.t('card.name') });
-        if (!cardOf(task) && typedTaskName(task)) name.setAttribute('translate', 'no');
+        if (ownName(task)) name.setAttribute('translate', 'no');
         const details = make('div', { class: 'task-row-details' }), more = make('button', { type: 'button', class: 'btn-more' });
         more.innerHTML = ICON_MORE;
         details.append(stepper('task-mins', task.minutes, MAX_MINUTES, Board21.t('card.minutes')), more);
@@ -3043,6 +3048,7 @@
           const leftInput = card.querySelector('.task-left-mins');
           const typed = leftInput && leftInput.value !== leftInput.defaultValue ? wholeIn(leftInput, 1, minutes) : null;
           if (typed !== null) {
+            if (state.alarm) leave();   // (at time's up: the activity that ended gets that time, paused, and time's up goes)
             setLeft(Math.min(minutes * 60, typed * 60));
             leftInput.defaultValue = leftInput.value;
             owed = 0;

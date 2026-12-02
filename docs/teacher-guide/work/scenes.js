@@ -272,7 +272,7 @@ SCENES['w-task-timer-up'] = async () => {
   const ik = await addWin(p, 'task-timer');
   await setRect(p, ik, { x: Math.round((2400 - W['task-timer'].r.w) / 2), y: Math.round((1290 - W['task-timer'].r.h) / 2), w: W['task-timer'].r.w, h: W['task-timer'].r.h });
   await wait(p, 800);
-  await taskSchedule(p, ik, [{ name: 'Reading', min: 20, emoji: 'book' }, { name: 'Writing', min: 15, emoji: 'pencil' }, { name: 'Clean up', min: 5, emoji: 'broom' }]);
+  await taskSchedule(p, ik, [{ card: 'reading', min: 20 }, { card: 'writing', min: 15 }, { card: 'clean-up', min: 5 }]);
   await frame(p, ik).locator('#btn-playpause').click();
   await wait(p, 1000);
   await S.later(p, 20 * 60000 - 1500);

@@ -1272,6 +1272,46 @@ module.exports = T => {
     const boxes = await ttIn(page, ik, () => [...document.querySelectorAll('#tasks-list .task-name')].map(i => i.value).join(' | '));
     ok(boxes === want, `the rows: ${boxes}`);
     await done();
+    // Time's up in Українська: the next card's name in the window's language. Only a typed name is kept from a browser's
+    // translation (translate="no"): over the face, under the pie, and in what screen readers hear.
+    await ttIn(page, ik, () => { window.__said = []; const el = document.getElementById('said'); new MutationObserver(() => { if (el.textContent) window.__said.push(el.innerHTML); }).observe(el, { childList: true, subtree: true, characterData: true }); });
+    const ended = async () => { const e0 = (await saved()).endedAt; return () => eventually(async () => { const x = await saved(); return x.alarm === true && x.endedAt !== e0; }, 5000); };
+    let upNow = await ended();
+    await put(plan(CARDS, { activeIndex: 1, running: true, endsAt: Date.now() + 1000, secondsLeft: 1 }));
+    await upNow(); await page.waitForTimeout(400);
+    const kept = await ttIn(page, ik, () => {
+      const marked = el => [...el.childNodes].map(n => (n.nodeType === 1 && n.getAttribute('translate') === 'no' ? `[${n.textContent}]` : n.textContent)).join('');
+      const next = document.getElementById('up-next');
+      return { next: next.textContent.replace(/\s+/g, ' ').trim() + (next.getAttribute('translate') === 'no' ? ' (kept)' : ''),
+        names: [...document.querySelectorAll('#names .name-tile .name')].map(e => e.textContent.trim() + (e.getAttribute('translate') === 'no' ? ' (kept)' : '')).join(' | '),
+        said: window.__said.map(h => { const d = document.createElement('div'); d.innerHTML = h; return marked(d); }).join(' / ') };
+    });
+    ok(kept.next.endsWith(UK.t('card.cleanUp')) && kept.names === `${UK.t('card.reading')} | Spelling (kept) | ${UK.t('card.cleanUp')}` && kept.said.includes(UK.t('card.cleanUp')) && !kept.said.includes('['),
+      `time’s up: the next card’s name in Українська, and only the typed name kept from translation (${JSON.stringify(kept)})`);
+    // An activity that ends while the editor is open: + on its time left gives it that time, paused, and time's up goes.
+    // Moved to the end, it ends the schedule: All done, as a reload shows it. Undo brings back the order and time's up.
+    const local = () => ttIn(page, ik, () => ({ alarm: state.alarm, left: state.secondsLeft, running: state.running, i: state.activeIndex }));
+    upNow = await ended();
+    await put(plan(CARDS, { running: true, endsAt: Date.now() + 2500, secondsLeft: 3 }));
+    await editor(); await upNow(); await page.waitForTimeout(300);
+    await row(0).locator('.task-left-row .step-up').click();
+    let mine2;
+    ok(await eventually(async () => { d = await saved(); mine2 = await local(); return !d.alarm && !d.running && d.activeIndex === 0 && d.secondsLeft === 60 && !('endedAt' in d) && !mine2.alarm && mine2.left === 60; }),
+      `at time’s up in the editor, + on its time left: Reading gets 1 minute, paused, and time’s up goes (${JSON.stringify({ i: d.activeIndex, alarm: d.alarm, running: d.running, left: d.secondsLeft, endedAt: d.endedAt, here: mine2 })})`);
+    await done();
+    const TWO = [CARDS[0], CARDS[2]];
+    upNow = await ended();
+    await put(plan(TWO, { running: true, endsAt: Date.now() + 2500, secondsLeft: 3 }));
+    await editor(); await upNow(); await page.waitForTimeout(300);
+    await act(0, 'down'); await done();
+    const fin = await ttIn(page, ik, () => ({ done: !!document.getElementById('all-done') && !document.getElementById('all-done').closest('.hidden') && document.getElementById('all-done').getBoundingClientRect().width > 0,
+      up: !!document.getElementById('times-up') && !document.getElementById('times-up').closest('.hidden') && document.getElementById('times-up').getBoundingClientRect().width > 0 }));
+    d = await saved(); mine2 = await local();
+    ok(d.tasks.map(t => t.card).join() === 'clean-up,reading' && d.activeIndex === 1 && !d.alarm && d.secondsLeft === 0 && !mine2.alarm && mine2.left === 0 && fin.done && !fin.up,
+      `at time’s up in the editor, Move down on Reading, the last but one: All done here, as a reload shows it (${JSON.stringify({ tasks: d.tasks.map(t => t.card), i: d.activeIndex, alarm: d.alarm, left: d.secondsLeft, here: mine2, fin })})`);
+    await ttChoose(page, ik, 'undo');
+    ok(await eventually(async () => { d = await saved(); return d.tasks.map(t => t.card).join() === 'reading,clean-up' && d.alarm === true && d.activeIndex === 0; }),
+      `Undo brings back the order and time’s up (${JSON.stringify({ tasks: d.tasks.map(t => t.card), i: d.activeIndex, alarm: d.alarm })})`);
     // An older release's activity (no card) shows as typed.
     await put(plan([{ emoji: '📖', name: '📖 Reading', minutes: 20, color: '#4f8ef7' }]));
     ok(await eventually(async () => await names() === 'Reading'), `an older release’s activity shows as typed (${await names()})`);
