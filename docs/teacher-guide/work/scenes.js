@@ -265,6 +265,24 @@ SCENES['w-timer-keypad'] = async () => {
   await ctx.close();
 };
 
+// ---- 4a. w-task-timer-up.jpg: the Task Timer card. Reading's 20 minutes run out (the board's clock moved on), and time's
+// up shows Writing next, waiting for Start, in the window w-task-timer.jpg shows.
+SCENES['w-task-timer-up'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'task-timer');
+  await setRect(p, ik, { x: Math.round((2400 - W['task-timer'].r.w) / 2), y: Math.round((1290 - W['task-timer'].r.h) / 2), w: W['task-timer'].r.w, h: W['task-timer'].r.h });
+  await wait(p, 800);
+  await taskSchedule(p, ik, [{ name: 'Reading', min: 20, emoji: 'book' }, { name: 'Writing', min: 15, emoji: 'pencil' }, { name: 'Clean up', min: 5, emoji: 'broom' }]);
+  await frame(p, ik).locator('#btn-playpause').click();
+  await wait(p, 1000);
+  await S.later(p, 20 * 60000 - 1500);
+  await wait(p, 2500);
+  await deselect(p);
+  log('  shown', JSON.stringify(await frame(p, ik).locator('#times-up').innerText()), JSON.stringify(await frame(p, ik).locator('#up-next').innerText()));
+  await shot(p, 'w-task-timer-up.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+
 // ---- 4b. w-name-picker-groups.jpg: the guide's eight names in two groups, beside the wheel in the Name Picker's card.
 SCENES['w-name-picker-groups'] = async () => {
   const { ctx, p } = await newBoard();

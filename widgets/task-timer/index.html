@@ -688,25 +688,17 @@
     .editor-footer { justify-content: center; }
     .editor-footer button.primary { max-width: 36rem; }
 
-    /* The alarm: the countdown and the big button pulse in the accent for about 10 seconds (and not at all when the device
-       asks for less motion). No red. */
-    @keyframes alarmPulse {
-      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); }
-      50% { transform: scale(1.05); filter: drop-shadow(0 0 10px var(--b21-accent)); }
-    }
-    #clock-task-time.is-alarming, #btn-playpause.btn-alarming { animation: alarmPulse 0.75s 13 ease-in-out; }
-
-    @media (prefers-reduced-motion: reduce) {
-      #clock-task-time.is-alarming, #btn-playpause.btn-alarming { animation: none; }
-    }
-
-
-    .btn-test-sound {
-      background: var(--b21-surface);
-      border: 1px solid var(--b21-border);
-      font-size: clamp(0.78rem, 2vmin, 0.92rem);
-      padding: 0 clamp(8px, 2vmin, 14px);
-    }
+    /* The warning, in an activity's last minutes (Warning in the menu): the countdown in amber dark enough to read
+       (--ink-warn, see inks), paused too, with Almost done. The pie's edge turns amber as well (drawPie). */
+    body.warn #clock-task-time, body.warn #view-timer.paused #clock-task-time, #almost { color: var(--ink-warn, var(--b21-warning)); }
+    /* Time's up! with the Timer's bell, over the next activity's name in its own color (inkOf), and 🎉 at All done. Nothing
+       flashes: the title bar pulses once (requestAttention). layout() sizes and places each. */
+    #times-up, #up-next, #almost, #cheer { white-space: nowrap; text-align: center; line-height: 1.15; }
+    #times-up, #up-next { font-weight: 800; }
+    #almost { font-weight: 750; }
+    #times-up svg { width: 0.8em; height: 0.8em; margin-right: 0.2em; vertical-align: -0.08em; fill: var(--b21-accent); }
+    #up-next > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+    #cheer { line-height: 1; }
   </style>
 </head>
 <body>
@@ -718,6 +710,10 @@
       <div id="now-pic" class="hidden" aria-hidden="true"></div>
       <div id="clock-task-time" class="hidden"></div>
       <div id="all-done" class="hidden"></div>
+      <div id="times-up" class="hidden"></div>
+      <div id="up-next" class="hidden"></div>
+      <div id="almost" class="hidden"></div>
+      <div id="cheer" class="hidden" aria-hidden="true">🎉</div>
       <div id="names"></div>
       <div id="clock-total-left" class="hidden"></div>
       <button id="btn-playpause" class="pill main" type="button"></button>
@@ -755,7 +751,6 @@
       <div id="tasks-list"></div>
       <div class="editor-footer">
         <button class="primary" onclick="addNewTask()"><span>+ <span data-t="add">Add activity</span></span></button>
-        <button type="button" class="btn-test-sound" onclick="testAlarmSound()" title="Play sound" aria-label="Play sound" data-t-title="sound.test" data-t-aria-label="sound.test"><span>🔊 <span data-t="sound.test">Play sound</span></span></button>
       </div>
     </div>
 
@@ -787,8 +782,11 @@
   <script>
     // --- Application State ---
     // Saved with Board21.save (all but `view`). While an activity runs, endsAt is the wall-clock time (ms) when it ends, so
-    // every open copy of 21Board shows the same countdown and a reload carries on. alarm is true from the end of an activity
-    // until someone stops the alarm. undo is the content before each of the last 20 changes, oldest first (Undo).
+    // every open copy of 21Board shows the same countdown and a reload carries on. alarm is true at time's up: from the end
+    // of an activity until Start, with what's next showing. endedAt is when an activity's time last ran out (time's up, a
+    // next one Keep going started, or All done), until the teacher changes something. startedOn is the Board Sync device
+    // where Start was tapped, while it runs and at time's up. undo is the content before each of the last 20 changes,
+    // oldest first (Undo).
     let state = {
       totalMode: 'sum', // 'sum' (sum of all activities) or 'custom' (fixed total time)
       totalMinutes: 60, // Customizable total session time (when totalMode === 'custom')
@@ -798,11 +796,16 @@
       running: false,
       endsAt: null,     // while running
       alarm: false,
+      endedAt: null,
+      startedOn: null,
       undo: [],
       view: 'timer'
     };
+    let config = {};       // the menu's choices (readConfig)
 
-    let finishedAlerted = false;
+    let alerted = null;    // the end whose time's up was last seen here (alertDone): it rings once
+    let warnWas = false;   // the warning, and Time's up!, as the face last showed them (tick)
+    let bannerWas = false;
     let lastTickSecs = null;
     let corner = { low: 0, cl: 0, cr: 0, top: 0 };   // the board's own buttons over the window, while it fills the board (fitCorners)
     let filled = false;    // the window fills the board
@@ -854,16 +857,19 @@
       const activeIndex = whole(d.activeIndex, 0, Math.max(0, tasks.length - 1), 0);
       const full = tasks.length ? tasks[activeIndex].minutes * 60 : 0, most = tasks.length ? full + MORE : 0;
       const running = d.running === true && typeof d.endsAt === 'number' && isFinite(d.endsAt) && d.endsAt - Date.now() <= most * 1000 + 1000;
-      const alarm = !running && d.alarm === true && tasks.length > 0;
+      // Time's up shows what's next, so it is never on the last activity: an older release's time's up there is All done.
+      const up = !running && d.alarm === true && tasks.length > 0, alarm = up && activeIndex < tasks.length - 1;
       return {
         totalMode: d.totalMode === 'custom' ? 'custom' : 'sum',
         totalMinutes: whole(d.totalMinutes, 1, MAX_TASKS * MAX_MINUTES, 60),
         tasks,
         activeIndex,
-        secondsLeft: alarm ? 0 : whole(d.secondsLeft, 0, most, full),
+        secondsLeft: up ? 0 : whole(d.secondsLeft, 0, most, full),
         running,
         endsAt: running ? d.endsAt : null,
         alarm,
+        endedAt: typeof d.endedAt === 'number' && isFinite(d.endedAt) && d.endedAt <= Date.now() + 1000 ? d.endedAt : null,
+        startedOn: typeof d.startedOn === 'string' && DEV_RE.test(d.startedOn) && (running || alarm) ? d.startedOn : null,
         undo: Array.isArray(d.undo) ? d.undo.filter(u => u && typeof u === 'object' && !Array.isArray(u)).slice(-MAX_UNDO).map(readStep) : [],
         view: state.view
       };
@@ -872,6 +878,7 @@
     function readStep(u) {
       const s = { activeIndex: whole(u.activeIndex, 0, MAX_TASKS - 1, 0), secondsLeft: whole(u.secondsLeft, 0, MAX_MINUTES * 60 + MORE, 0), running: u.running === true,
         endsAt: typeof u.endsAt === 'number' && isFinite(u.endsAt) ? u.endsAt : null, alarm: u.alarm === true };
+      if (typeof u.endedAt === 'number' && isFinite(u.endedAt)) s.endedAt = u.endedAt;
       if (Array.isArray(u.tasks)) Object.assign(s, { tasks: u.tasks.slice(0, MAX_TASKS).map(readTask), totalMode: u.totalMode === 'custom' ? 'custom' : 'sum', totalMinutes: whole(u.totalMinutes, 1, MAX_TASKS * MAX_MINUTES, 60) });
       return s;
     }
@@ -888,6 +895,11 @@
     const fullOf = t => t ? t.minutes * 60 : 0;
     // All done: the last activity at 0, paused, with no alarm. The schedule ends there. (Nothing new is saved for it.)
     const allDone = () => state.tasks.length > 0 && !state.running && !state.alarm && state.activeIndex === state.tasks.length - 1 && state.secondsLeft === 0;
+    // The activity the face shows as current, and its time: at time's up, the one after the activity that ended, at its
+    // full time.
+    const shownIdx = () => (state.alarm ? Math.min(state.activeIndex + 1, state.tasks.length - 1) : state.activeIndex);
+    const shownTask = () => state.tasks[shownIdx()];
+    const shownLeft = () => (state.alarm ? fullOf(shownTask()) : secsLeft());
     // Sets the time left in the current activity (it keeps running if it was).
     function setLeft(secs) {
       state.secondsLeft = secs;
@@ -1123,149 +1135,273 @@
       el.replaceChildren(...[a && words(a), nameSpan(task), b && words(b)].filter(Boolean));
     }
 
-    // --- Audio Feedback & Repeating Timer Alarm ---
-    // One cycle of the repeating electronic timer noise (Beep-Beep-Beep-BEEP), every 1.35 s.
-    // Two voices (sine 880 Hz, triangle 1174.66 Hz); each note: [voice, start (s), length (s), volume].
-    const VOICES = [['sine', 880], ['triangle', 1174.66]];
-    const CYCLE_NOTES = [[0, 0.00, 0.08, 0.35], [0, 0.13, 0.08, 0.35], [0, 0.26, 0.08, 0.35], [1, 0.40, 0.22, 0.4]];
-    const CYCLE = 1.35;
-    const AHEAD = 75;   // seconds of alarm kept set ahead (a page behind another tab may only run once a minute)
+    // --- The end sound, the warning, and time's up, as the Timer's (widgets/timer/index.html: SOUNDS, addNotes, addRing,
+    // playSound, the ring channel, and Board Sync's one ring, copied: keep the two in step) ---
+    // Sounds made with Web Audio (no sound files, so they work offline). Each note: [start (s), frequency (Hz), length (s),
+    // wave, volume]. Chime first: the Task Timer's sound when none is picked. (board.js plays them for a Task Timer on
+    // another page, from its TIMER_SOUNDS.)
+    const SOUNDS = {
+      chime:   { notes: [[0, 1318.5, 1.2, 'sine', 0.3], [0.45, 1046.5, 1.6, 'sine', 0.3]] },
+      beep:    { notes: [[0, 880, 0.28, 'sine', 0.4], [0.35, 880, 0.28, 'sine', 0.4], [0.7, 880, 0.28, 'sine', 0.4]] },
+      bell:    { notes: [[0, 660, 2.2, 'sine', 0.35], [0, 1821.6, 1.2, 'sine', 0.12], [0, 3564, 0.6, 'sine', 0.06]] },
+      marimba: { notes: [[0, 523.25, 0.4, 'triangle', 0.45], [0.15, 659.25, 0.4, 'triangle', 0.45], [0.3, 783.99, 0.4, 'triangle', 0.45], [0.45, 1046.5, 0.7, 'triangle', 0.45]] },
+      gentle:  { notes: [[0, 392, 1.4, 'sine', 0.22], [0.6, 523.25, 1.6, 'sine', 0.22]], slowAttack: true },
+      alarm:   { notes: [0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75].map((t, i) => [t, i % 2 ? 660 : 880, 0.22, 'square', 0.12]) }
+    };
+    // The warning sound: one soft tone (Warning sound in the menu).
+    const TONE = { notes: [[0, 784, 1.2, 'sine', 0.16]], slowAttack: true };
+    const RING_S = 30, LATE_MS = 60000, BANNER_MS = 10000;   // (how long it rings; a sound this late doesn't ring; how long Time's up! shows)
 
-    // Puts a repeating alarm on the sound `ac`, starting at its time `at`. Answers { at, next, out, voices }:
-    // `out` carries it to the speakers (disconnect it to call the alarm off).
-    function addAlarm(ac, at) {
-      const out = ac.createGain();
-      out.connect(ac.destination);
-      const voices = VOICES.map(([type, freq]) => {
-        const o = ac.createOscillator(), g = ac.createGain();
-        o.type = type; o.frequency.value = freq; g.gain.value = 0;
-        o.connect(g).connect(out); o.start(at);
-        return { o, g };
-      });
-      return { at, next: at, out, voices };
-    }
-    // Adds cycles to an alarm until `until` (on the sound's clock).
-    function extendAlarm(al, until) {
-      for (; al.next < until; al.next += CYCLE) {
-        for (const [v, t, len, vol] of CYCLE_NOTES) {
-          const p = al.voices[v].g.gain, at = al.next + t;
-          p.setValueAtTime(vol, at);
-          p.exponentialRampToValueAtTime(0.001, at + len);
-          p.setValueAtTime(0, at + len);
-        }
+    // Config (Board21.saveConfig): { sound, warn, warnSound, autoNext }. sound: 'chime', 'beep', 'bell', 'marimba', 'gentle',
+    // 'alarm', or 'off', and Chime when none is saved. warn: the warning in minutes, 0 (Off), 1, 2, or 5, and 2 when none is
+    // saved. warnSound: true for a soft tone as the warning starts, off at first. autoNext: Keep going, true to start the
+    // next activity by itself at time's up, off at first. A Task Timer from before has no config: each reads its default.
+    // Every key is kept, and each is checked when it is read. (board.js reads warn the same way for the Traffic Light, in
+    // Timers.taskWarnMin: keep the two in step.)
+    const WARNS = [0, 1, 2, 5];
+    const readConfig = c => (c && typeof c === 'object' && !Array.isArray(c) ? Object.assign({}, c) : {});
+    const soundName = () => (config.sound === false || config.sound === 'off' ? 'off' : Object.prototype.hasOwnProperty.call(SOUNDS, config.sound) ? config.sound : 'chime');
+    const warnMin = () => (WARNS.includes(config.warn) ? config.warn : 2);
+    const warnSoundOn = () => config.warnSound === true;
+    const autoNext = () => config.autoNext === true;
+
+    // Puts a sound's notes on `ctx`, to start at its time `when`, out through `to` (the speakers, by default). Answers
+    // { at, end, out }: `out` carries the notes on (disconnect it to call the sound off).
+    function addNotes(ctx, snd, when, to) {
+      const out = ctx.createGain();
+      let end = 0;
+      for (const [t, f, len, wave, vol] of snd.notes) {
+        const o = ctx.createOscillator(), g = ctx.createGain(), at = when + t;
+        o.type = wave; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(vol, at + (snd.slowAttack ? 0.25 : 0.015));
+        g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+        o.connect(g).connect(out); o.start(at); o.stop(at + len + 0.05);
+        end = Math.max(end, t + len);
       }
+      out.connect(to || ctx.destination);
+      return { at: when, end: when + end, out };
     }
-
-    // Plays one cycle now (Play sound, in the editor).
-    function testAlarmSound() {
+    // The end sound: the sound, then again and again until RING_S seconds after its start. The first time and the rest go
+    // out through two nodes, so the rest can be called off alone (once: a newer end rings) or both (a tap).
+    function addRing(ctx, name, when) {
+      const snd = SOUNDS[name], first = addNotes(ctx, snd, when), more = ctx.createGain(), len = first.end - when;
+      more.connect(ctx.destination);
+      let end = first.end;
+      for (let t = when + len + 0.6; t + len <= when + RING_S; t += len + 0.6) end = addNotes(ctx, snd, t, more).end;
+      return { name, at: when, end, firstEnd: first.end, first: first.out, more };
+    }
+    // Plays a sound once now (picking one in the menu, Play sound, the warning sound in a copy that didn't set it ahead).
+    function playSound(snd) {
+      if (!snd) return;
       try {
-        const ac = new (window.AudioContext || window.webkitAudioContext)();
-        const al = addAlarm(ac, ac.currentTime);
-        extendAlarm(al, ac.currentTime + 0.1);
-        setTimeout(() => ac.close(), 1500);
-      } catch (err) { /* audio unavailable */ }
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const n = addNotes(ctx, snd, ctx.currentTime);
+        setTimeout(() => ctx.close(), (n.end - n.at + 0.5) * 1000);
+      } catch (e) { /* audio unavailable */ }
     }
 
-    // ---- The alarm at the end of an activity (as in the Timer widget).
-    // Browsers only let a page make sound once it has been tapped, and run its clock late while it is behind
-    // another tab or window. So the tap on Start gets the sound ready and sets the alarm ahead, on the sound's own
-    // clock: it rings on time even while 21Board isn't the tab or window on screen, and keeps ringing until the
-    // alarm is stopped. An alarm that can't sound yet (the page was loaded again and hasn't been tapped since)
-    // rings as soon as 21Board is tapped.
-    // Several copies of 21Board can be open, and only one should ring: the copy with the alarm set holds a lock
-    // (shared by the copies) until its alarm is called off, and another copy rings at the end only if nobody holds it.
+    // ---- The end sound.
+    // Browsers only let a page make sound once it has been tapped, and run its clock late while it is behind another tab
+    // or window. So the tap on Start gets the sound ready and sets it ahead, on the sound's own clock (alarm): it rings on
+    // time even while 21Board isn't the tab or window on screen, for 30 seconds (ring), until a tap. A sound that can't be
+    // heard yet (the page was loaded again and hasn't been tapped since) rings as soon as 21Board is tapped.
+    // Several copies of 21Board can be open, and only one should ring: the copy with the sound set holds a lock (shared by
+    // the copies) while it runs and while time's up shows, and another copy rings at the end only if nobody holds it.
+    // With Keep going, the next activity's sound is set ahead while the last one's still rings: alarm, then ring.
     const LOCK = () => '21Board task timer alarm ' + (Board21.context ? (Board21.context.pin || Board21.context.instance) : '');
-    let audio = null;    // the sound, from the tap on Start until the alarm is stopped
-    let alarm = null;    // the alarm that is set (see addAlarm)
+    let audio = null;    // the sound, from the tap on Start until nothing is set or ringing
+    let alarm = null;    // the sound set ahead for the current activity's end: { name, at, end, firstEnd, first, more }
+    let ring = null;     // the sound ringing now, the same kind of thing
+    let tone = null;     // the warning sound that is set: { at, out }
     let unlock = null;   // lets go of the lock
     const tapped = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
 
+    // ---- Board Sync's one ring: the board names this device and the smartboard in the folder (context.ring, and the ring
+    // event). One device rings: the smartboard; with none, the device where Start was tapped (startedOn); one started
+    // before there was a startedOn, every device. Without Board Sync, every copy may ring and the lock picks one.
+    // (board.js, Merge.ringsHere: the same rule.)
+    const DEV_RE = /^[0-9a-z]{12}$/;
+    const ringInfo = () => (Board21.context && Board21.context.ring) || null;
+    const thisDevice = () => { const d = (ringInfo() || {}).device; return typeof d === 'string' && DEV_RE.test(d) ? d : null; };
+    function ringsHere() {
+      const r = ringInfo();
+      if (!r || !r.device) return true;
+      if (r.smartboard) return r.smartboard === r.device;
+      return !state.startedOn || state.startedOn === r.device;
+    }
+
+    // ---- One ring at a time, with the Timer's: every Timer and Task Timer window on this device, in every tab, hears the
+    // others on one channel. A window that starts ringing says so ({ kind: 'ring', at: its end, id }), and one ringing for
+    // an older end, or for the same end with an id before the other's, stops after its first time through (once). Any tap
+    // stops it everywhere ({ kind: 'stop' }): one in this window, a tap in another, or, from the board, a tap anywhere
+    // else, on a locked board too.
+    const RING = typeof BroadcastChannel === 'function' ? new BroadcastChannel('21Board timer ringing') : null;
+    const ME = Math.random().toString(36).slice(2);
+    let ringEnd = null;   // the end this window rings for
+    let newer = null;     // the latest end another window rang for: { at, id, heard }
+    const later = (at, id, than, thanId) => at > than || (at === than && String(id) > String(thanId));
+    function rang(end) {
+      ringEnd = end;
+      if (RING) RING.postMessage({ kind: 'ring', at: end, id: ME });
+      if (newer && later(newer.at, newer.id, end, ME) && Date.now() - newer.heard < RING_S * 1000) once();
+    }
+    function once() { if (ring && ring.more) { ring.more.disconnect(); ring.more = null; ring.end = ring.firstEnd; } }
+    const cut = snd => { if (snd) { snd.first.disconnect(); if (snd.more) snd.more.disconnect(); } return null; };   // (calls a sound off)
+    function stopRing(tell) {
+      if (tell && RING) RING.postMessage({ kind: 'stop' });
+      if (ring) { ring = cut(ring); plan(); }
+    }
+    const hush = () => { if (ring) stopRing(true); };
+    const audible = () => !!audio && audio.state === 'running';
+    if (RING) RING.onmessage = e => {
+      const m = e.data || {};
+      if (m.kind === 'stop') { if (audible()) stopRing(false); }
+      else if (m.kind === 'ring' && m.id !== ME && typeof m.at === 'number') {
+        if (!newer || later(m.at, m.id, newer.at, newer.id)) newer = { at: m.at, id: m.id, heard: Date.now() };
+        if (ringEnd !== null && later(m.at, m.id, ringEnd, ME)) once();
+      }
+    };
+
     function openAudio() {
       try {
-        audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+        if (!audio) {
+          const a = audio = new (window.AudioContext || window.webkitAudioContext)();
+          // (A ring that couldn't be heard yet, after a reload, says so again once it can, so a tap on the board stops it.)
+          a.addEventListener('statechange', () => { if (a === audio && a.state === 'running' && ring && ringEnd !== null && RING) RING.postMessage({ kind: 'ring', at: ringEnd, id: ME }); });
+        }
         if (audio.state !== 'running') audio.resume().catch(() => {});
       } catch (e) { audio = null; /* audio unavailable */ }
       return !!audio;
     }
-    function setAlarm(at) {   // (null calls it off)
-      if (alarm) {
-        alarm.out.disconnect();
-        alarm.voices.forEach(v => { try { v.o.stop(); } catch (e) {} });
-      }
-      alarm = at === null || !audio ? null : addAlarm(audio, at);
-      if (alarm) extendAlarm(alarm, at + AHEAD);
+    function setAlarm(name, at) { cut(alarm); alarm = name && SOUNDS[name] && audio ? addRing(audio, name, at) : null; }
+    function setTone(at) {
+      if (tone) tone.out.disconnect();
+      tone = at !== null && audio ? { at, out: addNotes(audio, TONE, at).out } : null;
     }
     function closeAudio() {
-      setAlarm(null);
+      alarm = cut(alarm); ring = cut(ring); setTone(null);
       if (audio) audio.close().catch(() => {});
       audio = null;
     }
-    // The tap on Start, in this copy of 21Board.
+    // The tap on Start, or on +1:00 at time's up, in this copy of 21Board.
     function arm() {
       if (!openAudio()) return;
       // (Taken from whoever has it: Start was tapped here last.)
       if (!unlock && navigator.locks) navigator.locks.request(LOCK(), { steal: true }, () => audio && new Promise(r => { unlock = r; })).catch(() => {});
       plan();
     }
-    // Keeps the alarm set for the moment the activity ends, and ringing until it is stopped. Called after every
-    // change and on every tick: the sound's clock stops while the device sleeps, so it can fall behind.
+    // Keeps the sound set for the current activity's end, and the warning sound for its warning. Called after every change
+    // and on every tick: the sound's clock stops while the device sleeps, so it can fall behind. Nothing is set where
+    // another device rings.
     function plan() {
       if (audio) {
-        const now = audio.currentTime;
+        const now = audio.currentTime, name = soundName(), mine = name !== 'off' && ringsHere(), left = leftMs() / 1000;
         if (audio.state === 'suspended' && tapped()) audio.resume().catch(() => {});
-        if (state.running) {
-          if (leftMs() > 0 && (!alarm || Math.abs(alarm.at - now - leftMs() / 1000) > 0.5)) setAlarm(now + leftMs() / 1000);
-        } else if (state.alarm) {
-          if (alarm) extendAlarm(alarm, Math.max(now, alarm.at) + AHEAD);
-        } else {
-          closeAudio();   // paused, reset, or the alarm was stopped
+        if (ring && now > ring.end) ring = null;   // (it has rung)
+        if (state.running && left > 0) {
+          if (!mine) alarm = cut(alarm);
+          else if (!alarm || alarm.name !== name || Math.abs(alarm.at - now - left) > 0.5) setAlarm(name, now + left);
+          const W = warnMin() * 60, at = mine && warnSoundOn() && warnable(cur()) && left > W ? now + left - W : null;
+          if (at === null ? tone : !tone || Math.abs(tone.at - at) > 0.5) setTone(at);
+        } else if (!state.running) {
+          if (tone) setTone(null);
+          alarm = cut(alarm);   // paused, reset, or ended (its sound rings on as ring: alertDone)
+          if (!ring) closeAudio();
         }
       }
-      if (unlock && !audio && !state.alarm) { unlock(); unlock = null; }
+      if (!ring) ringEnd = null;
+      if (unlock && !audio && !state.alarm) { unlock(); unlock = null; }   // (kept while time's up shows)
     }
-    addEventListener('pointerdown', () => { if (audio && audio.state !== 'running') audio.resume().catch(() => {}); }, true);
+    // The warning sound where it wasn't set ahead (Start was tapped in another copy, or on another device), as the warning
+    // starts: once on this device, unless a copy has the sound set.
+    function toneHere() {
+      if (audio || !warnSoundOn() || soundName() === 'off' || !ringsHere() || !navigator.locks || !tapped()) return;
+      navigator.locks.request(LOCK(), { ifAvailable: true }, lock => lock ? (playSound(TONE), new Promise(r => setTimeout(r, 3000))) : null).catch(() => {});
+    }
+    // A tap anywhere in the window: its ringing stops, or, if it couldn't be heard yet (after a reload), it starts.
+    // Otherwise any other Timer's ringing stops. (The board leaves a Task Timer window's taps to it.)
+    addEventListener('pointerdown', () => {
+      const was = audible(), mine = was && !!ring;
+      if (audio && !was) audio.resume().catch(() => {});
+      if (mine) hush(); else if (RING) RING.postMessage({ kind: 'stop' });
+    }, true);
 
-    // The activity has just ended (seen here, or in another copy of 21Board).
-    function alertDone() {
-      if (finishedAlerted) return;
-      finishedAlerted = true;
+    // ---- The warning (TT-9): in the current activity's last minutes, running or paused partway, for an activity longer
+    // than twice the warning. Worked out on every tick and never saved, so every copy agrees. (board.js, Timers.ofTask, has
+    // the same rule.)
+    const warnable = t => { const W = warnMin() * 60; return W > 0 && !!t && fullOf(t) > 2 * W; };
+    const inWarn = () => { const k = kind(), s = secsLeft(); return (k === 'run' || k === 'paused') && warnable(cur()) && s > 0 && s <= warnMin() * 60; };
+    // Time's up! (TT-15) shows for 10 seconds from the end: at time's up, and over a next activity Keep going started.
+    const bannerOn = (k = kind()) => (k === 'alarm' || k === 'run') && state.endedAt !== null && Date.now() - state.endedAt < BANNER_MS;
+
+    // An activity's time ran out at end, seen here or in another copy of 21Board (time's up, Keep going, or All done). The
+    // title bar pulses, once. Then the sound, unless none is picked, another device rings it (ringsHere), or it is more
+    // than a minute late, as after a laptop slept. (Called before the change is saved, so the sound set ahead rings on.)
+    const showing = end => state.endedAt === end && Date.now() - end <= LATE_MS;
+    function alertDone(end) {
+      if (alerted === end) return;
+      alerted = end;
       Board21.window.requestAttention();
-      if (alarm && alarm.at <= audio.currentTime + 0.5) return;   // set ahead here: ringing already
-      // The alarm wasn't set ahead here (Start was tapped in another copy of 21Board, or before the page was
-      // loaded again): ring now, unless another copy is the one to ring.
-      const ring = () => { if (!state.alarm || !openAudio()) return false; setAlarm(audio.currentTime + 0.05); return true; };
-      const ask = () => navigator.locks.request(LOCK(), { ifAvailable: true }, lock => lock && ring() ? new Promise(r => { unlock = r; }) : null).catch(() => {});
-      if (audio || unlock || !navigator.locks) ring();
+      if (soundName() === 'off' || !ringsHere() || Date.now() - end > LATE_MS) { alarm = cut(alarm); return; }
+      if (alarm && audio && alarm.at <= audio.currentTime + 1) { cut(ring); ring = alarm; alarm = null; rang(end); return; }   // set ahead at Start: ringing already, or within a second
+      // The sound wasn't set ahead here (Start was tapped in another copy of 21Board, or before the page was loaded again),
+      // or the sound's clock fell behind: ring now, unless another copy is the one to ring.
+      const go = () => { if (!showing(end) || !openAudio()) return false; alarm = cut(alarm); cut(ring); ring = addRing(audio, soundName(), audio.currentTime + 0.05); rang(end); return true; };
+      const ask = () => navigator.locks.request(LOCK(), { ifAvailable: true }, lock => lock && go() ? new Promise(r => { unlock = r; }) : null).catch(() => {});
+      if (audio || unlock || !navigator.locks) go();
       else if (tapped()) ask();
       else setTimeout(ask, 1500);   // a copy that can't make sound yet lets one that can go first
     }
 
-    // Stops the alarm (the caller saves).
-    function stopAlarm() {
+    // The current activity's time ran out at end (seen here). Time's up shows what's next and waits for Start; with Keep
+    // going the next one starts by itself, from that moment. The last one ends on All done. Every copy that sees it makes
+    // the same change, and one of them rings.
+    function ended(end) {
+      const last = state.activeIndex >= state.tasks.length - 1;
+      Object.assign(state, { running: false, endsAt: null, secondsLeft: 0, alarm: !last, endedAt: end });
+      if (!last && autoNext()) {
+        state.activeIndex++;
+        Object.assign(state, { alarm: false, running: true, secondsLeft: fullOf(cur()), endsAt: end + fullOf(cur()) * 1000 });
+      }
+      alertDone(end);
+      persistState();
+    }
+
+    // Leaves time's up (the caller saves): its sound stops, and Time's up! goes.
+    function leave() {
+      hush();
       state.alarm = false;
-      finishedAlerted = false;
+      state.endedAt = null;
     }
 
     // --- 21Board SDK Initialization ---
     async function init() {
       const appData = await Board21.ready();
       state = readState(appData && appData.data);
-      // Ended while 21Board was closed (or the alarm was already going): show it, but don't ring.
-      if (state.alarm || (state.running && leftMs() <= 0)) finishedAlerted = true;
+      config = readConfig(appData && appData.config);
+      inks();
+      // Ended while 21Board was closed, or time's up already showed: shown, but never rung. (With Keep going, each
+      // activity whose end passed meanwhile.)
+      alerted = state.endedAt;
+      while (state.running && leftMs() <= 0) { alerted = state.endsAt; heard = null; ended(state.endsAt); }
       // (and screen readers hear nothing of it: nothing is said when the window opens)
-      heard = Object.assign(snap(), { alarm: finishedAlerted });
+      heard = snap();
       fitCorners(appData && appData.window);
 
-      // Another 21Board tab (or an import) changed this timer.
+      // Another 21Board tab (or an import, or Board Sync) changed this timer.
       Board21.on('data', incoming => {
-        const was = state.running, wasAlarm = state.alarm, before = state.tasks, ended = was && state.endsAt <= Date.now() + 1000, steps = state.undo.length;
+        const was = { running: state.running, endsAt: state.endsAt, steps: state.undo.length }, before = state.tasks;
         state = readState(incoming);
         owed = 0;
-        if (!state.alarm) finishedAlerted = false;
-        if (state.running && !was) closeAudio();   // started in the other copy: the alarm is set there
-        else if (ended && state.alarm && !wasAlarm) alertDone();   // the other copy saw it end first
-        // An Undo there brought an alarm back, even while this copy rang for another: no ring.
-        else if (state.alarm && (!wasAlarm || (!ended && state.undo.length < steps))) { finishedAlerted = true; setAlarm(null); }
+        const undone = state.undo.length < was.steps;
+        // The other copy saw the activity end first (time's up, Keep going, or All done): as if seen here.
+        if (was.running && state.endedAt !== null && state.endedAt === was.endsAt && !undone) alertDone(was.endsAt);
+        else {
+          if (state.running && !was.running) closeAudio();   // started in the other copy: its sound is set there
+          if (undone) stopRing(false);   // an Undo there: what it brings back doesn't ring
+          if (state.endedAt !== null) alerted = state.endedAt;   // (an end not seen here never rings)
+        }
         plan();
         announce();
         syncEditor(true, before);
@@ -1273,7 +1409,9 @@
       });
 
       Board21.on('menu', handleMenuAction);
-      Board21.on('theme', () => render(true));
+      Board21.on('config', c => { config = readConfig(c); settled(); });
+      Board21.on('ring', () => plan());   // (Board Sync's ring device changed: context.ring)
+      Board21.on('theme', () => { inks(); render(true); });
       // Closing the window keeps a change still waiting to be saved.
       Board21.on('beforeclose', () => { if (state.view === 'edit') { clearTimeout(saveTimer); saveTimer = 0; const b = snapshot(true); readEditForm(true); persistState(edited(b)); } });
 
@@ -1294,24 +1432,21 @@
       setInterval(tick, 250);
     }
 
-    // Four times a second: notices the end of the activity, keeps the alarm set, and draws the face again when the time
-    // shown changes.
+    // The config changed, here or in another copy: a Warning that jumps into the warning is shown, but not said.
+    function settled() { plan(); warnWas = inWarn(); heard = snap(); render(true); }
+
+    // Four times a second: notices the end of the activity, keeps its sound set, and draws the face again when the time
+    // shown, the warning, or Time's up! changes.
     function tick() {
-      if (state.running && leftMs() <= 0) {
-        // The activity reached 0:00: the alarm rings until someone stops it.
-        state.running = false;
-        state.endsAt = null;
-        state.secondsLeft = 0;
-        state.alarm = state.tasks.length > 0;
-        persistState();
-        alertDone();
-      }
+      if (state.running && leftMs() <= 0) ended(state.endsAt);
       plan();
-      const s = secsLeft();
-      if (s !== lastTickSecs) {
-        lastTickSecs = s;
+      const s = shownLeft(), w = inWarn(), b = bannerOn();
+      if (s !== lastTickSecs || w !== warnWas || b !== bannerWas) {
+        const turned = w !== warnWas;
+        lastTickSecs = s; warnWas = w; bannerWas = b;
+        if (turned) announce(true);
         render();
-        if (Math.ceil(s / 60) !== leftMinWas) { leftMinWas = Math.ceil(s / 60); syncEditor(false); }
+        if (Math.ceil(secsLeft() / 60) !== leftMinWas) { leftMinWas = Math.ceil(secsLeft() / 60); syncEditor(false); }
       }
     }
 
@@ -1335,26 +1470,29 @@
     // (full: at its full time, within 2 s while it runs.)
     const snap = () => {
       const t = state.tasks[state.activeIndex], full = !!t && secsLeft() >= t.minutes * 60 - (state.running ? 2 : 0);
-      return { n: state.tasks.length, i: state.activeIndex, task: t, running: state.running, alarm: state.alarm, done: allDone(), full };
+      return { n: state.tasks.length, i: state.activeIndex, task: t, running: state.running, alarm: state.alarm, done: allDone(), full, ended: state.endedAt, warn: inWarn() && state.running };
     };
-    function announce() {
+    // (passing: from the tick, as time passes. Only then is the warning said, not when a change jumps into it.)
+    function announce(passing) {
       const a = heard, b = snap();
       heard = b;
       if (!a || !b.n) return;
       const other = whereNow(a.task, a.i) !== b.i;   // (another activity is current: not one moved up by a ✕ above it)
-      if (b.alarm && !a.alarm) say(b.i < b.n - 1 ? 'say.timesUp' : 'allDone', state.tasks[b.i + 1]);   // an activity ends
-      else if (b.done && !a.done && !a.alarm) say('allDone');   // ⏭ ended the schedule
+      const ends = b.ended !== null && b.ended !== a.ended;   // (an activity's time ran out, here or in another copy)
+      if (ends && (b.alarm || b.running)) say('say.timesUp', state.tasks[b.alarm ? b.i + 1 : b.i]);   // time's up, with what's next (Keep going: it has started)
+      else if (b.done && !a.done && (ends || !a.alarm)) say('allDone');   // the last one ended, or ⏭ ended the schedule
       else if (b.running && b.full && (other || (!a.running && a.full))) say('say.now', state.tasks[b.i]);   // one starts (not a resume)
+      else if (b.warn && !a.warn && passing) { say('say.warn', null, { n: warnMin() }); toneHere(); }   // the warning starts
     }
     // Cleared, then the words 80 ms later, so the same words are heard again. A typed name in a span of its own.
     // Every window of a pin hears each change, and only one says it: the first to take a lock named for the words, which
     // it keeps for 2 s. A page out of sight leaves it to one in view.
-    function say(key, task) {
+    function say(key, task, vars) {
       const speak = () => {
         const el = document.getElementById('said');
         clearTimeout(sayTimer);
         el.textContent = '';
-        sayTimer = setTimeout(() => { if (task) showWithName(el, key, task); else el.textContent = Board21.t(key); }, 80);
+        sayTimer = setTimeout(() => { if (task) showWithName(el, key, task); else el.textContent = Board21.t(key, vars); }, 80);
       };
       const pin = Board21.context && Board21.context.pin;
       if (!pin || !navigator.locks) return speak();
@@ -1363,8 +1501,8 @@
         lock => lock && (speak(), new Promise(r => setTimeout(r, 2000)))).catch(() => {});
     }
 
-    // ---- The title bar: the time and the activity while it runs, Paused partway, Time's up, and All done (English, as every
-    // title bar for now). Sent only when its words change.
+    // ---- The title bar: the time and the activity while it runs, the time and Almost done in the warning, Paused partway,
+    // Time's up, and All done (English, as every title bar for now). Sent only when its words change.
     // The time first, then the emoji and a typed name: 16 letters as people see them at most, then "…", and fewer when the
     // window is narrow. The title bar is as wide as the window: the window's name in bold, about 80 px of the board's own,
     // and these words, all in the board's font at 15 px. With no room for even one letter, the time and the emoji.
@@ -1378,6 +1516,7 @@
       if (!state.tasks.length) return '';
       if (allDone()) return Board21.ui('title.done');
       if (state.alarm) return Board21.ui('title.timesUp');
+      if (state.running && inWarn()) return `${fmt(secsLeft())} · ${Board21.ui('title.warn')}`;
       const t = state.tasks[state.activeIndex], name = typedTaskName(t, true) || Board21.ui('card.fallback'), emoji = getTaskEmoji(t);
       const end = state.running ? fmt(secsLeft()) : secsLeft() !== t.minutes * 60 ? Board21.ui('title.paused') : '';
       if (!end) return '';
@@ -1390,81 +1529,109 @@
     }
 
     // --- 21Board Window Menu ---
-    // Nothing a button on the face does: Undo, Start over, Reset activity, and Edit schedule…. In the editor, Done, and Stop
-    // alarm while the alarm rings. Sent only when it changes.
+    // Nothing a button on the face does: Undo, Start over, Reset activity, and Edit schedule…, then Keep going, Sound (a
+    // flyout of the end sounds, picking one plays it, and Play sound while one is picked), and the warning, with Warning
+    // sound while a warning and a sound are picked, as the Timer's. In the editor, Done. Sent only when it changes.
+    const SOUND_KEYS = ['chime', 'beep', 'bell', 'marimba', 'gentle', 'alarm'];
     const ICON_RESET = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';
     const ICON_PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
     function updateMenu() {
       let items;
-      if (state.view === 'edit') {
-        // (an activity that ends while the editor is open: Stop alarm there too)
-        items = [{ id: 'done_edit', label: Board21.ui('b21.done') }].concat(state.alarm ? [{ id: 'stop_alarm', label: Board21.ui('alarm.stop') }] : []);
-      } else {
-        const n = state.tasks.length, left = secsLeft();
+      if (state.view === 'edit') items = [{ id: 'done_edit', label: Board21.ui('b21.done') }];
+      else {
+        const n = state.tasks.length, left = secsLeft(), snd = soundName(), w = warnMin();
         const atStart = !n || (state.activeIndex === 0 && !state.running && !state.alarm && left === fullOf(state.tasks[0]));
+        const sounds = SOUND_KEYS.concat('off').map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: snd === k }));
+        if (snd !== 'off') sounds.push({ separator: true }, { id: 'test', label: Board21.ui('sound.test') });
         items = [
           { id: 'undo', label: Board21.ui('menu.undo'), disabled: !state.undo.length },
           { id: 'start_over', label: Board21.ui('controls.startOver'), icon: ICON_RESET, disabled: atStart },
-          { id: 'reset_task', label: Board21.ui('menu.reset'), disabled: !n || left === fullOf(cur()) },
-          { id: 'open_edit', label: Board21.ui('menu.edit'), icon: ICON_PENCIL }
+          // (At time's up the next activity, shown at its full time, is current.)
+          { id: 'reset_task', label: Board21.ui('menu.reset'), disabled: !n || state.alarm || left === fullOf(cur()) },
+          { id: 'open_edit', label: Board21.ui('menu.edit'), icon: ICON_PENCIL },
+          { separator: true },
+          { id: 'autoNext', label: Board21.ui('autoNext'), checked: autoNext() },
+          { separator: true },
+          { id: 'sound', label: Board21.ui('sound'), value: Board21.ui('sound.' + snd), sub: sounds },
+          { separator: true },
+          { heading: true, label: Board21.ui('warn') },
+          // Off, 1m, 2m, and 5m, as the Timer's.
+          { id: 'warn', label: Board21.ui('warn'), choices: WARNS.map(m => ({ id: 'warn:' + m, label: m === 0 ? Board21.ui('warn.off') : Board21.ui('warn.min', { n: m }), checked: w === m })) }
         ];
+        if (w > 0 && snd !== 'off') items.push({ id: 'warnsound', label: Board21.ui('warn.sound'), checked: warnSoundOn() });
       }
       const json = JSON.stringify(items);
       if (json !== menuWas) { menuWas = json; Board21.menu.set(items); }
     }
 
     function handleMenuAction(id) {
+      const keep = () => { Board21.saveConfig(config); settled(); };
       if (id === 'undo') undo();
-      else if (id === 'stop_alarm') dismissAlarm();
       else if (id === 'start_over') startOver();
       else if (id === 'reset_task') resetCurrentTask();
       else if (id === 'open_edit') showEditView();
       else if (id === 'done_edit') doneEditor();
+      else if (id === 'autoNext') { config.autoNext = !autoNext(); keep(); }
+      else if (/^sound:/.test(id) && (Object.prototype.hasOwnProperty.call(SOUNDS, id.slice(6)) || id === 'sound:off')) {
+        config.sound = id.slice(6); keep();
+        if (config.sound !== 'off') playSound(SOUNDS[config.sound]);
+      }
+      else if (id === 'test') playSound(SOUNDS[soundName()]);
+      else if (id === 'warnsound') { config.warnSound = !warnSoundOn(); keep(); }
+      else if (/^warn:\d$/.test(id) && WARNS.includes(+id.slice(5))) { config.warn = +id.slice(5); keep(); }
     }
 
     // --- Timer Engine ---
-    // The big button: Start or Pause, Stop alarm while it rings, Add activity with none, and Start over at All done.
+    // The big button: Start or Pause, Add activity with none, and Start over at All done. At time's up, Start begins the
+    // next activity.
     function togglePlay() {
-      if (state.alarm) dismissAlarm();
-      else if (!state.tasks.length) showEditView();
+      if (!state.tasks.length) showEditView();
       else if (allDone()) startOver();
       else if (state.running) pauseTimer();
       else startTimer();
     }
 
-    // Stop alarm: on to the next activity, paused at its full time. After the last one, All done.
+    // Leaves time's up for the next activity, paused at its full time: the editor opened then. (The caller saves.)
+    function onToNext() {
+      leave();
+      state.activeIndex = Math.min(state.activeIndex + 1, state.tasks.length - 1);
+      state.secondsLeft = fullOf(cur());
+    }
     function dismissAlarm() {
       const step = snapshot();
-      stopAlarm();
-      if (state.activeIndex < state.tasks.length - 1) {
-        state.activeIndex++;
-        state.secondsLeft = fullOf(cur());
-      }
+      onToNext();
       persistState(step);
     }
 
+    // Start: here, with this device noted for Board Sync's one ring. At time's up it begins the next activity, a change
+    // Undo takes back.
     function startTimer() {
-      stopAlarm();
+      const step = state.alarm ? snapshot() : null;
+      if (state.alarm) onToNext();
+      leave();
       if (secsLeft() <= 0) state.secondsLeft = fullOf(cur());   // finished: run it again
       state.running = true;
       state.endsAt = Date.now() + state.secondsLeft * 1000;
+      state.startedOn = thisDevice();
       arm();
-      persistState();
+      persistState(step);
     }
 
     function pauseTimer() {
+      leave();
       state.secondsLeft = secsLeft();
       state.running = false;
       state.endsAt = null;
       persistState();
     }
 
-    // Next: on to the next activity at its full time, running if it was. On the last one the schedule ends: All done. While
-    // the alarm rings, it does what Stop alarm does.
+    // Next: on to the next activity at its full time, running if it was. On the last one the schedule ends: All done. At
+    // time's up, on from the activity shown.
     function skipToNext() {
       if (!state.tasks.length || allDone()) return;
-      if (state.alarm) { dismissAlarm(); return; }
       const step = snapshot();
+      if (state.alarm) onToNext();
+      leave();
       if (state.activeIndex >= state.tasks.length - 1) {
         state.running = false;
         state.endsAt = null;
@@ -1476,17 +1643,18 @@
       persistState(step);
     }
 
-    // +1:00: one more minute for this activity, up to 60 more than its own. Its saved minutes never change. While the alarm
-    // rings, the activity that ended runs again for a minute.
+    // +1:00: one more minute for this activity, up to 60 more than its own. Its saved minutes never change. At time's up,
+    // the activity that just ended runs again for a minute.
     const canAddMinute = () => state.tasks.length > 0 && !allDone() && (state.alarm || secsLeft() + 60 <= fullOf(cur()) + MORE);
     function addMinute() {
       if (!canAddMinute()) return;
-      const step = snapshot();
-      if (state.alarm) {
-        stopAlarm();
+      const step = snapshot(), was = state.alarm;
+      leave();
+      if (was) {
         state.running = true;
         state.secondsLeft = 60;
         state.endsAt = Date.now() + 60000;
+        state.startedOn = thisDevice();
         arm();
       } else if (state.running) state.endsAt += 60000;
       else state.secondsLeft += 60;
@@ -1496,7 +1664,7 @@
     function resetCurrentTask() {
       if (!state.tasks.length) return;
       const step = snapshot();
-      stopAlarm();
+      leave();
       setLeft(fullOf(cur()));
       persistState(step);
     }
@@ -1504,7 +1672,7 @@
     function startOver() {
       if (!state.tasks.length) return;
       const step = snapshot();
-      stopAlarm();
+      leave();
       state.running = false;
       state.endsAt = null;
       state.activeIndex = 0;
@@ -1516,17 +1684,19 @@
     function selectTask(index) {
       if (state.running || state.alarm || index === state.activeIndex || index < 0 || index >= state.tasks.length) return;
       const step = snapshot();
+      leave();
       state.activeIndex = index;
       state.secondsLeft = fullOf(cur());
       persistState(step);
     }
 
     // ---- Undo: the last 20 changes, saved with the content, so a reload or another copy of 21Board can take one back.
-    // Next, +1:00, Stop alarm, Start over, Reset activity, an activity picked, and each visit to the editor that changes
-    // something. Start and Pause don't, and neither does an activity ending.
+    // Next, +1:00, Start at time's up, Start over, Reset activity, an activity picked, and each visit to the editor that
+    // changes something. Start and Pause don't otherwise, and neither does an activity ending.
     // snapshot: the content now, as a step (schedule: with the activities, for the editor).
     function snapshot(schedule) {
       const s = { activeIndex: state.activeIndex, secondsLeft: secsLeft(), running: state.running, endsAt: state.endsAt, alarm: state.alarm };
+      if (state.endedAt !== null) s.endedAt = state.endedAt;
       if (schedule) Object.assign(s, { tasks: JSON.parse(JSON.stringify(state.tasks)), totalMode: state.totalMode, totalMinutes: state.totalMinutes });
       return s;
     }
@@ -1547,12 +1717,16 @@
       undoneAt = now;
       if (state.view === 'edit' || !state.undo.length) return;
       const step = state.undo.pop(), was = state.running;
-      state = readState(Object.assign(content(), step, { undo: state.undo }));
-      // An end that has already passed comes back as the alarm, at 0:00, and an alarm brought back doesn't ring.
-      if (state.running && leftMs() <= 0) Object.assign(state, { running: false, endsAt: null, secondsLeft: 0, alarm: true });
-      finishedAlerted = state.alarm;
-      if (state.alarm) setAlarm(null);
-      if (state.running && !was) arm();   // (it runs again from a stop: the alarm is set here, as Start sets it)
+      hush();
+      state = readState(Object.assign(content(), { endedAt: null }, step, { undo: state.undo }));
+      // An end that has already passed comes back as time's up (All done after the last), and nothing brought back rings.
+      if (state.running && leftMs() <= 0) {
+        const last = state.activeIndex >= state.tasks.length - 1;
+        Object.assign(state, { running: false, secondsLeft: 0, alarm: !last, endedAt: state.endsAt, endsAt: null });
+      }
+      alerted = state.endedAt;
+      if (state.running && !state.startedOn) state.startedOn = thisDevice();
+      if (state.running && !was) arm();   // (it runs again from a stop: its sound is set here, as Start sets it)
       persistState();
     }
 
@@ -1560,6 +1734,8 @@
     function content() {
       const c = { totalMode: state.totalMode || 'sum', totalMinutes: state.totalMinutes, tasks: state.tasks, activeIndex: state.activeIndex,
         secondsLeft: state.secondsLeft, running: state.running, endsAt: state.endsAt, alarm: state.alarm, undo: state.undo };
+      if (state.endedAt !== null) c.endedAt = state.endedAt;
+      if (state.startedOn && (state.running || state.alarm)) c.startedOn = state.startedOn;
       while (state.undo.length && JSON.stringify(c).length > MAX_SAVED) state.undo.shift();
       return c;
     }
@@ -1600,12 +1776,14 @@
       pause: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z" fill="currentColor"/></svg>',
       next: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 5.5l9.5 6.5L5 18.5z"/><path d="M19 5.5v13"/></svg>',
       plus: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-      bell: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.1H4.4z"/><path d="M10 20.6a2 2 0 0 0 4 0"/></svg>'
+      // The Timer's bell, before Time's up!
+      bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a1.6 1.6 0 0 0-1.6 1.6v.5A6.6 6.6 0 0 0 5.4 10.5v4.3l-1.6 2.3a.9.9 0 0 0 .7 1.4h15a.9.9 0 0 0 .7-1.4l-1.6-2.3v-4.3a6.6 6.6 0 0 0-5-6.4v-.5A1.6 1.6 0 0 0 12 2zM9.3 19.6a2.7 2.7 0 0 0 5.4 0z"/></svg>'
     };
     const TICK = 'M4.5 12.8l4.6 4.6L19.5 6.9';   // the ✓, in a box of 24
     const INK = 1.15, INK_DY = 0.035;   // an emoji's picture is 1.15 of its font size, and Noto draws it 3.5% of that low
 
-    // What the face shows: empty, done (All done), alarm, run, paused (stopped partway), or ready (at its full time).
+    // What the face shows: empty, done (All done), alarm (time's up, with what's next), run, paused (stopped partway), or
+    // ready (at its full time).
     function kind() {
       if (!state.tasks.length) return 'empty';
       if (allDone()) return 'done';
@@ -1619,8 +1797,8 @@
     // 00:00, so 9:59 keeps the size 10:00 had.
     let cdWide = null;
     function cdPat() {
-      const full = fullOf(cur()), s = Math.max(full, secsLeft()), p = s >= 36000 ? '00:00:00' : s >= 3600 ? '0:00:00' : '00:00', key = state.activeIndex + '|' + full;
-      if (!cdWide || cdWide.key !== key || secsLeft() === full || p.length > cdWide.p.length) cdWide = { key, p };
+      const full = fullOf(shownTask()), s = Math.max(full, shownLeft()), p = s >= 36000 ? '00:00:00' : s >= 3600 ? '0:00:00' : '00:00', key = shownIdx() + '|' + full;
+      if (!cdWide || cdWide.key !== key || shownLeft() === full || p.length > cdWide.p.length) cdWide = { key, p };
       return cdWide.p;
     }
     const totPat = () => fmt(totalLeft()).replace(/\d/g, '0');
@@ -1670,7 +1848,7 @@
     function buttonsFor(k) {
       if (k === 'empty') return [{ id: 'btn-playpause', icon: ICON.plus, word: Board21.t('add') }];
       if (k === 'done') return [{ id: 'btn-playpause', icon: '', word: Board21.t('controls.startOver') }];
-      const main = k === 'alarm' ? { icon: ICON.bell, word: Board21.t('alarm.stop') } : state.running ? { icon: ICON.pause, word: Board21.t('b21.pause') } : { icon: ICON.play, word: Board21.t('b21.start') };
+      const main = state.running ? { icon: ICON.pause, word: Board21.t('b21.pause') } : { icon: ICON.play, word: Board21.t('b21.start') };
       return [Object.assign({ id: 'btn-playpause' }, main), { id: 'btn-next', icon: ICON.next, word: Board21.t('next'), aria: Board21.t('next') }, { id: 'btn-plus', icon: '', word: '+1:00', aria: Board21.t('plus') }];
     }
     // The big button's words in w px: on one line after its icon, else on two, else on two without the icon, then smaller,
@@ -1706,10 +1884,11 @@
     const nameMin = u => Math.max(11, Math.ceil(u * 0.0357 * 10) / 10);
     const dotOf = f => ({ d: Math.max(5, Math.round(f * 0.5)), g: Math.max(3, Math.round(f * 0.28)) });
     function rowItems(k) {
+      const at = shownIdx();
       return state.tasks.map((t, i) => {
         const typed = typedTaskName(t);
-        return { i, t, label: glue(typed || Board21.t('card.fallback')), typed: !!typed, done: k === 'done' || i < state.activeIndex,
-          now: hasTime(k) && i === state.activeIndex, sub: k !== 'done' && i > state.activeIndex ? Board21.t('edit.minutes', { n: t.minutes }) : '' };
+        return { i, t, label: glue(typed || Board21.t('card.fallback')), typed: !!typed, done: k === 'done' || i < at,
+          now: hasTime(k) && i === at, sub: k !== 'done' && i > at ? Board21.t('edit.minutes', { n: t.minutes }) : '' };
       });
     }
     // One plan for the row A px wide (o: f, side, mins, wrap, and cap: names on as many lines as they need, none wider than
@@ -1744,7 +1923,7 @@
       }
       let shown = items, a = 0, b = N;
       if (sumW(items) > A) {
-        const at = k === 'done' ? N - 1 : state.activeIndex;
+        const at = k === 'done' ? N - 1 : shownIdx();
         a = at; b = Math.min(N, at + 2); if (b - a < 2 && a > 0) a -= 1;
         const build = (a, b) => [...(a > 0 ? [{ more: a, from: 0 }] : []), ...items.slice(a, b), ...(b < N ? [{ more: N - b, from: b }] : [])];
         if (sumW(build(a, b)) > A) return null;
@@ -1798,8 +1977,8 @@
       if (title !== titleWas) { titleWas = title; Board21.window.setTitle(title); }
       if (state.view !== 'timer') return;
       const W = innerWidth, H = innerHeight;
-      const key = [W, H, corner.low, corner.cl, corner.cr, corner.top, filled, k, state.activeIndex, hasTime(k) ? cdPat() : '', totPat(), JSON.stringify(state.tasks),
-        Board21.language, Board21.theme, state.totalMode, state.totalMinutes].join('|');
+      const key = [W, H, corner.low, corner.cl, corner.cr, corner.top, filled, k, shownIdx(), hasTime(k) ? cdPat() : '', totPat(), JSON.stringify(state.tasks),
+        Board21.language, Board21.theme, state.totalMode, state.totalMinutes, headsFor(k).join()].join('|');
       if (force || key !== layoutKey) { layoutKey = key; layout(k, W, H); }
       paint(k);
     }
@@ -1808,8 +1987,8 @@
       document.body.classList.toggle('dark', Board21.theme === 'dark');
       const list = buttonsFor(k);
       const S = planStacked(k, W, H, list), B = planSide(k, W, H, list);
-      // Side by side when the pie gets bigger that way.
-      const G = !S ? B : !B ? S : (B.D > S.D + 0.5 ? B : S);
+      // Side by side when the pie gets bigger that way, and the time stays bigger than the words over it.
+      const G = !S ? B : !B ? S : (!B.tight && B.D > S.D + 0.5 ? B : S);
       L = G;
       $('view-timer').classList.toggle('faceless', !G);   // (too small for any face: only while a window is being resized)
       if (!G) return;
@@ -1818,23 +1997,86 @@
       placeRow(k, G);
       placeTime(k, G);
       placeButtons(k, G);
+      placeHeads(k, G);
     }
 
-    function planStacked(k, W, H, list) {
+    // ---- The words over the face (heads): Time's up! with the Timer's bell, for 10 seconds, over the next activity's
+    // picture and name in its color, at time's up and as Keep going starts it; Almost done in the warning. Stacked, they
+    // sit over the pie; side by side, in the column: Time's up! over the picture, the name under it, and Almost done under
+    // the time. Each as big as fits its width, down to 14 px; a long name on two lines. (two: Time's up! on two lines too,
+    // when one line would be under half its size.)
+    function headsFor(k) {
+      const up = bannerOn(k), out = up ? ['up'] : [];
+      if (k === 'alarm' || up) out.push('next');
+      else if (inWarn()) out.push('almost');
+      return out;
+    }
+    // (bare: the name alone, under its picture in the column)
+    const nextName = bare => { const t = shownTask(), n = typedTaskName(t) || Board21.t('card.fallback'); return bare ? n : `${getTaskEmoji(t)} ${n}`; };
+    const headText = (id, bare) => (id === 'up' ? Board21.t('timesUp') : id === 'next' ? nextName(bare) : Board21.t('almost'));
+    const doneText = () => '🎉 ' + Board21.t('allDone');   // (All done! and 🎉 before it, measured together)
+    const HEAD_MOST = { stacked: { up: 0.075, next: 0.06, almost: 0.055 }, side: { up: 0.15, next: 0.11, almost: 0.09 } };
+    function fitHead(id, w, most, bare, two) {
+      const weight = id === 'almost' ? 750 : 800, at = (t, f) => textW(t, f, weight) + (id === 'up' ? f : 0), text = headText(id, bare);
+      let f = Math.min(most, Math.floor(most * w * 0.97 / at(text, most) * 10) / 10), lines = [glue(text)];
+      if (id === 'next' ? f < 14 : id === 'up' && (f < 14 || (two && f < most / 2))) {   // (two lines when that's bigger)
+        const b = split2(glue(text), 100, weight), f2 = b ? Math.min(most, Math.floor(100 * w * 0.97 / (b.w + (id === 'up' ? 100 : 0)) * 10) / 10) : 0;
+        if (f2 > f) { f = f2; lines = [b.a, b.b]; }
+      }
+      f = Math.max(14, f);
+      return { id, f, lines, h: Math.ceil(lines.length * f * 1.15) };
+    }
+    // The narrowest a head gets, at 14 px, on two lines where it may take them. (The name with its emoji, as when its
+    // picture has no room.)
+    function headLeast(id) {
+      const weight = id === 'almost' ? 750 : 800, text = glue(headText(id, false)), b = id === 'almost' ? null : split2(text, 14, weight);
+      return (Math.min(textW(text, 14, weight), b ? b.w : Infinity) + (id === 'up' ? 14 : 0)) / 0.97 + 1;
+    }
+    function planHeads(ids, w, base, form, bare, two) {
+      const list = ids.map(id => fitHead(id, w, Math.max(id === 'up' ? 18 : 15, Math.round(base * HEAD_MOST[form][id])), bare, two));
+      return { list, w, h: list.reduce((a, x) => a + x.h, 0) + Math.max(0, list.length - 1) * 4 };
+    }
+    // One head, at x, y, w px wide.
+    function putHead(h, x, y, w) {
+      const e = $(h.id === 'up' ? 'times-up' : h.id === 'next' ? 'up-next' : 'almost');
+      show(e, true);
+      e.style.fontSize = h.f + 'px';
+      if (h.id === 'up') e.innerHTML = ICON.bell + h.lines.map((l, i) => `<span>${esc(i < h.lines.length - 1 ? l + ' ' : l)}</span>`).join('<br>');
+      else if (h.id === 'next') {
+        const t = shownTask(), line = text => { const sp = document.createElement('span'); sp.textContent = text; return sp; };
+        e.replaceChildren(...h.lines.map((l, i) => line(i < h.lines.length - 1 ? l + ' ' : l)));
+        if (typedTaskName(t)) e.setAttribute('translate', 'no'); else e.removeAttribute('translate');
+        e.style.color = inkOf(t.color);
+      } else e.textContent = Board21.t('almost');
+      put(e, x, y, w, h.h);
+    }
+    function placeHeads(k, G) {
+      const on = new Set();
+      if (!G.wide && G.heads) {
+        let y = G.headY;
+        for (const h of G.heads.list) { putHead(h, G.pad, y, G.W - 2 * G.pad); on.add(h.id); y += h.h + 4; }
+      } else if (G.wide && G.heads) for (const h of G.heads.list) on.add(h.id);
+      show($('times-up'), on.has('up')); show($('up-next'), on.has('next')); show($('almost'), on.has('almost'));
+    }
+
+    // (ids: the heads. Short of room, the next name goes: it's under the pie too.)
+    function planStacked(k, W, H, list, ids = headsFor(k)) {
       const c = corner, u = Math.min(W, H), pad = Math.max(6, Math.round(u * 0.02)), gap = Math.max(5, Math.round(u * 0.015));
       const bh = Math.max(48, Math.round(u * 0.11)), A = W - 2 * pad;
       // The buttons sit between the board's corners when they reach into the window, above them when they don't fit there.
       let bx = pad, bw = A, lift = 0, btn = sizeButtons(A, bh, list, true);
       if (c.low) {
         const l0 = Math.max(pad, c.cl + pad), w0 = Math.min(W - pad, W - c.cr - pad) - l0, b2 = sizeButtons(w0, bh, list, true);
-        const fits = k === 'done' ? textW(Board21.t('allDone'), 16, 800) + gap * 2 + b2.nat <= w0 : b2.rowW <= w0 + 0.5 && !b2.main.lines;
+        const fits = k === 'done' ? textW(doneText(), 16, 800) + gap * 2 + b2.nat <= w0 : b2.rowW <= w0 + 0.5 && !b2.main.lines;
         if (fits) { bx = l0; bw = w0; btn = b2; } else lift = c.low;
       }
-      const finF = k === 'done' ? Math.round(Math.min(bh * 0.62, fitPx(Board21.t('allDone'), Math.max(40, bw - pillFit(list[0], bw * 0.6, bh, btn.f, btn.pad).w - gap * 2), bh * 0.62, 11, 800))) : 0;
+      const finF = k === 'done' ? Math.round(Math.min(bh * 0.62, fitPx(doneText(), Math.max(40, bw - pillFit(list[0], bw * 0.6, bh, btn.f, btn.pad).w - gap * 2), bh * 0.62, 11, 800))) : 0;
+      // The words over the pie, as wide as the window, and the pie under them.
+      const heads = ids.length ? planHeads(ids, A, u, 'stacked') : null, headH = heads ? heads.h + gap : 0;
       // The names stay clear of the corners too: a little higher when that costs the pie little, else between them.
       const over = c.low ? (H - pad - bh - lift - gap) - (H - c.low) : 0;
       const raise = over > 0 && over <= 24 ? over : 0, inBand = over > 24;
-      const fixed = c.top + 2 * pad + bh + lift + 2 * gap + raise;
+      const fixed = c.top + 2 * pad + bh + lift + 2 * gap + raise + headH;
       const RX = inBand ? Math.max(pad, c.cl + pad) : pad, RA = inBand ? Math.min(W - pad, W - c.cr - pad) - RX : A;
       const f0 = nameMin(u);
       let row = anyRow(k, RA, f0, 'stacked', { wantAll: W >= 400 });
@@ -1847,12 +2089,12 @@
         row = rowPlan(k, RA, Object.assign({}, row.o, { f: row.f * lo })) || row;
       }
       const D = Math.min(A, H - fixed - row.T);
-      if (D < 60) return null;
+      if (D < 60) return ids.includes('next') ? planStacked(k, W, H, list, ids.filter(id => id !== 'next')) : null;
       const btnY = H - pad - bh - lift, rowY = btnY - gap - raise - row.T;
-      const dialY = c.top + pad + Math.max(0, (rowY - gap - pad - c.top - D) / 2);
+      const dialY = c.top + pad + headH + Math.max(0, (rowY - gap - pad - c.top - headH - D) / 2);
       // Total left, filling the board: at the end of the names when there's room.
       const totF = Math.round(row.f * 0.9), totW = filled && hasTime(k) ? Math.ceil(textW(Board21.t('clock.totalLeft', { time: totPat() }), totF, 650)) + 2 : 0;
-      return { wide: false, W, H, pad, gap, D, dial: { x: (W - D) / 2, y: dialY }, row, rowBox: [RX, rowY, RA, row.T], btn, finF, btnBox: [bx, btnY, bw, bh],
+      return { wide: false, W, H, pad, gap, D, dial: { x: (W - D) / 2, y: dialY }, row, rowBox: [RX, rowY, RA, row.T], btn, finF, btnBox: [bx, btnY, bw, bh], heads, headY: dialY - headH,
         cdFloor: hasTime(k) ? Math.ceil(u * 0.0935 * 10) / 10 : 0, totF, totW, totInRow: !!totW && RA - row.width >= totW + row.g * 3 };
     }
 
@@ -1877,7 +2119,8 @@
       const bh = Math.max(48, Math.round(Math.min(u * 0.115, pieH * 0.17)));
       const b1 = sizeButtons(300, bh, list, false);
       const btnMin = list.length > 1 ? b1.secSum - b1.gap : bh * 2.2;   // two rows: Next and +1:00 under the big button
-      const colMin = Math.max(hasTime(k) ? textW(cdPat(), Math.max(21, W * 0.115), 800) / 0.97 + 2 : textW(Board21.t('allDone'), Math.max(16, u * 0.08), 800), btnMin);
+      // The column holds the time, the buttons, and the heads at 14 px or more.
+      const colMin = Math.max(hasTime(k) ? textW(cdPat(), Math.max(21, W * 0.115), 800) / 0.97 + 2 : textW(Board21.t('allDone'), Math.max(16, u * 0.08), 800), btnMin, ...headsFor(k).map(headLeast));
       const pg = W < 400 ? pad : Math.round(gap * 1.5);   // between the pie and the column
       const D = Math.min(pieH, W - 2 * pad - pg - colMin);
       if (D < 60) return null;
@@ -1885,7 +2128,10 @@
       const px = c.low && c.top + pad + pieH > H - c.low - 0.5 ? Math.max(pad, c.cl + pad) : pad;
       const dial = { x: px, y: c.top + pad + (pieH - D) / 2 };
       const sx = px + D + pg, sw = W - pad - sx - (c.low && dial.y + D > H - c.low ? c.cr : 0);
-      return { wide: true, W, H, pad, gap, D, dial, row, rowBox: [RX, H - pad - row.T, RA, row.T], bh, sx, sw, pieH, totF, totW, totInRow };
+      // (tight: the time would be less than 1.2 times the heads over it. Then stacked, when it can be.)
+      const fit = headsFor(k).length ? columnFit(k, { sw, D, gap, bh, list }, false) : null;
+      return { wide: true, W, H, pad, gap, D, dial, row, rowBox: [RX, H - pad - row.T, RA, row.T], bh, sx, sw, pieH, totF, totW, totInRow,
+        tight: !!fit && fit.topF < 1.2 * Math.max(...fit.hb.list.map(h => h.f)) };
     }
 
     // ---- The pie: every slice's true share from 12 o'clock, clockwise. No words in it. In its own px, from its middle:
@@ -1911,7 +2157,8 @@
       G.pie = { r, R, H: H0, holeF, sep, total, sum, ol, pop };
       svg.setAttribute('data-cx', r2(r)); svg.setAttribute('data-cy', r2(r)); svg.setAttribute('data-r', r2(R)); svg.setAttribute('data-hole', r2(H0));
       let a = 0;
-      G.slices = state.tasks.map((t, i) => { const a0 = a; a += t.minutes / total * Math.PI * 2; return { i, t, a0, a1: a, done: k === 'done' || i < state.activeIndex, now: hasTime(k) && i === state.activeIndex }; });
+      const at = shownIdx();
+      G.slices = state.tasks.map((t, i) => { const a0 = a; a += t.minutes / total * Math.PI * 2; return { i, t, a0, a1: a, done: k === 'done' || i < at, now: hasTime(k) && i === at }; });
       placePictures(G);
     }
 
@@ -2119,9 +2366,33 @@
       return null;
     }
 
+    // The column's heads and time, side by side, G.sw px wide: the heads as big as fits it. Short of room they draw in, so
+    // the time stays bigger than they are. Time's up! takes two lines when that costs the time nothing. (bare: the next
+    // name alone, under its picture.)
+    function columnFit(k, G, bare) {
+      const { sw, D, gap, bh, list } = G, ids = headsFor(k);
+      const b1 = sizeButtons(sw, bh, list, false);
+      const oneRow = list.length > 1 && b1.rowW <= sw && !b1.main.lines && b1.main.icon === !!list[0].icon;
+      const btnH = list.length > 1 && !oneRow ? bh * 2 + b1.gap : bh;
+      const headsH = hb => (hb ? hb.h + gap * hb.list.length : 0);
+      const fitTop = hb => (hasTime(k) ? Math.floor(Math.min(fitPx(cdPat(), sw, 600, 10, 800), D * 0.32, (D - btnH - gap * 1.5 - headsH(hb)) / 1.05))
+        : k === 'done' ? Math.floor(Math.min(fitPx(Board21.t('allDone'), sw, 400, 11, 800), D * 0.16, (D - btnH - gap * 1.5) / 1.05)) : 0);
+      const fit = two => {
+        let hb = ids.length ? planHeads(ids, sw, D, 'side', bare, two) : null, topF = fitTop(hb);
+        for (let shrink = 0.8; hb && topF < 1.2 * Math.max(...hb.list.map(h => h.f)) && hb.list.some(h => h.f > 14) && shrink > 0.2; shrink -= 0.15) {
+          hb = planHeads(ids, sw, D * shrink, 'side', bare, two); topF = fitTop(hb);
+        }
+        return { hb, topF };
+      };
+      let best = fit(false);
+      if (ids.includes('up')) { const b = fit(true); if (b.topF >= best.topF) best = b; }
+      return { b1, oneRow, btnH, hb: best.hb, topF: best.topF, headsH: headsH(best.hb) };
+    }
+
     function placeTime(k, G) {
-      const tm = $('clock-task-time'), fin = $('all-done'), np = $('now-pic'), total = $('clock-total-left');
-      show(tm, hasTime(k)); show(fin, k === 'done'); show(np, false); G.cp = null;
+      const tm = $('clock-task-time'), fin = $('all-done'), np = $('now-pic'), total = $('clock-total-left'), cheer = $('cheer');
+      show(tm, hasTime(k)); show(fin, k === 'done'); show(np, false); show(cheer, false); G.cp = null;
+      if (G.wide) G.heads = null;   // (side by side, the column sets them)
       const old = $('now-badge'); if (old) old.remove();
       const totCol = filled && hasTime(k) && !G.totInRow && G.wide;
       show(total, filled && hasTime(k) && (G.totInRow || G.wide));
@@ -2134,33 +2405,41 @@
         if (k === 'done') { fin.textContent = Board21.t('allDone'); fin.style.fontSize = G.finF + 'px'; }
         return;
       }
-      const { sx, sw, D, dial, gap, bh, list } = G;
-      const b1 = sizeButtons(sw, bh, list, false);
-      const oneRow = list.length > 1 && b1.rowW <= sw && !b1.main.lines && b1.main.icon === !!list[0].icon;
-      const btnH = list.length > 1 && !oneRow ? bh * 2 + b1.gap : bh;
-      let topF = 0;
-      if (hasTime(k)) {
-        topF = Math.floor(Math.min(fitPx(cdPat(), sw, 600, 10, 800), D * 0.32, (D - btnH - gap * 1.5) / 1.05));
-        tm.style.fontSize = topF + 'px'; tm.style.lineHeight = topF + 'px';
-      } else if (k === 'done') {
-        topF = Math.floor(Math.min(fitPx(Board21.t('allDone'), sw, 400, 11, 800), D * 0.16, (D - btnH - gap * 1.5) / 1.05));
-        fin.style.fontSize = topF + 'px'; fin.textContent = Board21.t('allDone');
-      }
-      let colH = (topF ? topF * 1.05 + gap * 1.5 : 0) + btnH;
-      const totF = G.totF;
-      if (totCol) colH += gap + totF * 1.3;
-      // The current picture over the countdown: at least as big as the biggest in the pie when there's room, and only when
-      // it can be 18 px and 0.6 of the countdown or more.
-      let cpF = 0;
-      if (hasTime(k)) {
-        const biggest = Math.max(0, ...G.slices.filter(s => s.drawn).map(s => s.pic.b / INK));
-        cpF = Math.floor(Math.min(Math.max(topF * 1.4, biggest), (D - colH - gap) / INK) * 10) / 10;
-        if (cpF < Math.max(18, topF * 0.6)) cpF = 0;
-      }
+      const { sx, sw, D, dial, gap, bh } = G;
+      // The heads and the time (columnFit). Then the current picture over the countdown: at least as big as the biggest in
+      // the pie when there's room, and only when it can be 18 px and 0.6 of the countdown or more. The next activity's name
+      // goes under it alone, or with its emoji where there's no room for it. At All done, 🎉 over All done!.
+      const ids = headsFor(k), totF = G.totF;
+      let b1, oneRow, btnH, hb = null, topF = 0, colH = 0, cpF = 0;
+      const column = (bare, pic) => {
+        let headsH;
+        ({ b1, oneRow, btnH, hb, topF, headsH } = columnFit(k, G, bare));
+        colH = (topF ? topF * 1.05 + gap * 1.5 : 0) + btnH + headsH + (totCol ? gap + totF * 1.3 : 0);
+        cpF = 0;
+        if (pic && hasTime(k)) {
+          const biggest = Math.max(0, ...G.slices.filter(s => s.drawn).map(s => s.pic.b / INK));
+          cpF = Math.floor(Math.min(Math.max(topF * 1.4, biggest), (D - colH - gap) / INK) * 10) / 10;
+          if (cpF < Math.max(18, topF * 0.6)) cpF = 0;
+        } else if (pic && k === 'done') {
+          cpF = Math.floor(Math.min(topF * 1.6, (D - colH - gap) / INK) * 10) / 10;
+          if (cpF < 18) cpF = 0;
+        }
+      };
+      column(true, true);
+      if (!cpF && ids.includes('next')) column(false, false);
+      G.heads = hb;
+      if (hasTime(k)) { tm.style.fontSize = topF + 'px'; tm.style.lineHeight = topF + 'px'; }
+      else if (k === 'done') { fin.style.fontSize = topF + 'px'; fin.textContent = Board21.t('allDone'); }
       if (cpF) colH += cpF * INK + gap;
       let y = dial.y + Math.max(0, (D - colH) / 2);
-      if (cpF) {
-        show(np, true); np.textContent = getTaskEmoji(cur()); np.style.fontSize = cpF + 'px'; np.style.lineHeight = (cpF * INK) + 'px';
+      const head = id => { const h = hb && hb.list.find(x => x.id === id); if (h) { putHead(h, sx, y, sw); y += h.h + gap; } };
+      head('up');
+      if (cpF && k === 'done') {
+        show(cheer, true); cheer.style.fontSize = cpF + 'px'; cheer.style.lineHeight = (cpF * INK) + 'px';
+        put(cheer, sx, y, sw, cpF * INK);
+        y += cpF * INK + gap;
+      } else if (cpF) {
+        show(np, true); np.textContent = getTaskEmoji(shownTask()); np.style.fontSize = cpF + 'px'; np.style.lineHeight = (cpF * INK) + 'px';
         put(np, sx, y, sw, cpF * INK);
         G.cp = { F: cpF, x: sx + sw / 2 };
         if (k === 'paused') {   // a ⏸ badge on its upper right, half its size
@@ -2172,12 +2451,14 @@
         }
         y += cpF * INK + gap;
       }
+      head('next');
       const tw = hasTime(k) ? textW(cdPat(), topF, 800) : k === 'done' ? textW(Board21.t('allDone'), topF, 800) : 0;
       const colW = Math.min(sw, Math.max(tw, oneRow ? b1.rowW : Math.max(b1.nat, b1.secSum - b1.gap, bh * 2.2)));
       const x0 = sx + Math.max(0, (sw - colW) / 2);
       if (hasTime(k)) put(tm, x0, y, colW, topF);
       if (k === 'done') put(fin, x0, y, colW, topF * 1.1);
       if (topF) y += topF * 1.05 + gap * 1.5;
+      head('almost');
       G.btnPlan = { oneRow, b1, x: x0, y, w: colW };
       if (totCol) { total.style.fontSize = totF + 'px'; total.style.justifyContent = 'center'; put(total, sx, y + btnH + gap, sw, Math.round(totF * 1.3)); }
     }
@@ -2198,7 +2479,7 @@
           e.className = 'name-dots'; e.setAttribute('aria-hidden', 'true'); e.style.gap = q.g + 'px';
           for (let j = it.from; j < it.from + it.more; j++) {
             const d = document.createElement('i'); d.dataset.i = j; d.style.width = d.style.height = q.d + 'px';
-            d.style.background = k === 'done' || j < state.activeIndex ? 'var(--b21-muted)' : state.tasks[j].color;
+            d.style.background = k === 'done' || j < shownIdx() ? 'var(--b21-muted)' : state.tasks[j].color;
             e.append(d);
           }
           put(e, x0, y + R.zh, tw, R.o.dots ? h - R.zh : Math.min(h - R.zh, Math.round(R.f * 1.12 + 2 * (R.bw + R.p))));
@@ -2244,7 +2525,6 @@
     function placeButtons(k, G) {
       const list = G.list;
       show($('btn-next'), list.length > 1); show($('btn-plus'), list.length > 1);
-      $('btn-playpause').classList.toggle('btn-alarming', k === 'alarm');
       const html = (b, i, B, fit) => i === 0
         ? (fit.icon ? b.icon : '') + (fit.lines ? `<span class="two"><span>${esc(fit.lines[0])} </span><span>${esc(fit.lines[1])}</span></span>` : `<span>${esc(b.word)}</span>`)
         : b.id === 'btn-plus' ? '<span>+1:00</span>' : (B.words ? `${b.icon}<span>${esc(b.word)}</span>` : b.icon);
@@ -2258,11 +2538,13 @@
       };
       if (!G.wide) {
         const B = G.btn, [bx, by, bw] = G.btnBox;
-        if (k === 'done') {   // All done!, then Start over
-          const fin = $('all-done'), fw = textW(Board21.t('allDone'), G.finF, 800), fit = pillFit(list[0], bw - fw - G.gap * 2, B.bh, B.f, B.pad);
-          const gw = fw + G.gap * 2 + fit.w, x = bx + Math.max(0, (bw - gw) / 2);
-          put(fin, x, by, fw + 2, B.bh);
-          set(list[0], 0, B, x + fw + G.gap * 2, by, fit.w, fit);
+        if (k === 'done') {   // 🎉 All done!, then Start over
+          const fin = $('all-done'), cheer = $('cheer'), cw = textW('🎉 ', G.finF, 800), fw = textW(Board21.t('allDone'), G.finF, 800), fit = pillFit(list[0], bw - cw - fw - G.gap * 2, B.bh, B.f, B.pad);
+          const gw = cw + fw + G.gap * 2 + fit.w, x = bx + Math.max(0, (bw - gw) / 2);
+          show(cheer, true); cheer.style.fontSize = G.finF + 'px'; cheer.style.lineHeight = B.bh + 'px';
+          put(cheer, x, by, cw, B.bh);
+          put(fin, x + cw, by, fw + 2, B.bh);
+          set(list[0], 0, B, x + cw + fw + G.gap * 2, by, fit.w, fit);
           return;
         }
         let x = bx + (bw - B.rowW) / 2;
@@ -2293,22 +2575,43 @@
     function paint(k) {
       const G = L;
       if (!G) return;
-      const t = cur(), left = secsLeft(), full = fullOf(t), tm = $('clock-task-time');
-      if (hasTime(k)) tm.textContent = fmt(k === 'alarm' ? 0 : left);
-      tm.classList.toggle('is-alarming', k === 'alarm');
+      const t = shownTask(), left = shownLeft(), full = fullOf(t), tm = $('clock-task-time');
+      if (hasTime(k)) tm.textContent = fmt(left);
       $('view-timer').classList.toggle('paused', k === 'paused');
+      document.body.classList.toggle('warn', inWarn());
       drawPie(k, G);
       const bar = $('bar-fill');
-      if (bar) bar.style.width = (hasTime(k) && k !== 'alarm' ? Math.min(1, left / Math.max(full, left, 1)) * 100 : 0) + '%';
+      if (bar) bar.style.width = (hasTime(k) ? Math.min(1, left / Math.max(full, left, 1)) * 100 : 0) + '%';
       const total = $('clock-total-left');
       if (!total.classList.contains('hidden')) total.textContent = Board21.t('clock.totalLeft', { time: fmt(totalLeft()) });
       $('btn-plus').disabled = !canAddMinute();
-      // The pie, for screen readers: the activity and its minutes left (rounded up), Time's up, All done, or empty.
+      // The pie, for screen readers: the activity and its minutes left (rounded up), Time's up with what's next, All done,
+      // or empty.
       const named = x => `${getTaskEmoji(x)} ${getCleanTaskName(x)}`;
-      const label = k === 'empty' ? Board21.t('empty') : k === 'done' ? Board21.t('allDone') : k === 'alarm' ? Board21.t('clock.timesUp', { name: named(t) })
+      const label = k === 'empty' ? Board21.t('empty') : k === 'done' ? Board21.t('allDone') : k === 'alarm' ? Board21.t('say.timesUp', { name: named(t) })
         : Board21.t('pie.label', { name: named(t), n: Math.ceil(left / 60) });
       if (label !== pieLabel) { pieLabel = label; $('pie').setAttribute('aria-label', label); }
     }
+
+    // Text in amber, and in an activity's color, keeps 4.5:1 against the window: darker in light, lighter in dark, as far as
+    // it needs. (As the Timer's inks.)
+    function rgbOf(c) {
+      const m = /^#([0-9a-f]{6})$/i.exec(c) || /^#([0-9a-f]{3})$/i.exec(c);
+      if (m) { let h = m[1]; if (h.length === 3) h = h.replace(/./g, x => x + x); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+      const r = /rgba?\(([^)]+)\)/.exec(c);
+      return r ? r[1].split(',').slice(0, 3).map(Number) : null;
+    }
+    const lum = rgb => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]); };
+    const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    function inkOf(c) {
+      const back = rgbOf(css('--b21-bg')), rgb = rgbOf(c);
+      if (!rgb || !back) return c;
+      const dark = lum(back) < 0.3;
+      let k = 0, x = rgb;
+      while (contrast(x, back) < 4.6 && k < 40) { k++; x = rgb.map(v => (dark ? v + (255 - v) * k / 40 : v * (1 - k / 40))); }
+      return `rgb(${x.map(Math.round).join(',')})`;
+    }
+    function inks() { document.body.style.setProperty('--ink-warn', inkOf(css('--b21-warning'))); }
 
     function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); if (parent) parent.append(e); return e; }
     function wedge(R, cx, cy, a0, a1) {
@@ -2317,7 +2620,8 @@
       return `M ${cx} ${cy} L ${x0} ${y0} A ${R} ${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1} Z`;
     }
     // Time used is gray, through the current slice too, so the color is always the time left. Done slices are gray, with a
-    // ✓. While the alarm rings, the current slice is all gray, still outlined.
+    // ✓. At time's up the next activity's slice is current, full. In the warning the pie's edge is amber: a ring in the room
+    // around it, and the current slice's outline.
     function drawPie(k, G) {
       const svg = $('pie'), { r, R, H, sep, total, sum, ol, pop } = G.pie, gray = css('--gray'), bg = css('--b21-bg');
       svg.replaceChildren();
@@ -2333,7 +2637,7 @@
         const g = el('g', { class: 'slice' + (s.now ? ' now' : ''), 'data-i': s.i }, svg), { t, a0, a1 } = s;
         if (s.now && (shift[0] || shift[1])) g.setAttribute('transform', `translate(${shift[0]} ${shift[1]})`);
         if (s.now) {
-          const used = k === 'alarm' ? a1 - a0 : Math.max(0, Math.min(1, 1 - secsLeft() / fullOf(t))) * (a1 - a0);
+          const used = Math.max(0, Math.min(1, 1 - shownLeft() / fullOf(t))) * (a1 - a0);
           el('path', { d: wedge(R, r, r, a0, a1), fill: used >= a1 - a0 - 1e-9 ? gray : t.color }, g);
           if (used > 0 && used < a1 - a0 - 1e-9) el('path', { d: wedge(R, r, r, a0, a0 + used), fill: gray }, g);
         } else el('path', { d: wedge(R, r, r, a0, a1), fill: s.done ? gray : t.color }, g);
@@ -2356,14 +2660,16 @@
       if (total > sum) el('path', { class: 'spare', d: wedge(R - 1, r, r, sum / total * Math.PI * 2, Math.PI * 2), fill: 'none', stroke: css('--b21-muted'), 'stroke-width': 2, 'stroke-dasharray': '6 5' }, svg);
       // The lines between slices, in the window's color.
       if (G.slices.length > 1 || total > sum) for (const s of G.slices) { const [x, y] = P(r, r, R, s.a0); el('line', { x1: r, y1: r, x2: x, y2: y, stroke: bg, 'stroke-width': sep }, svg); }
-      // The current slice pops out from the middle, with an outline in the text color just outside it.
+      const warn = inWarn();
+      if (warn) el('circle', { class: 'edge', cx: r, cy: r, r: r2((R + r) / 2), fill: 'none', stroke: css('--b21-warning'), 'stroke-width': r2(Math.max(2, (r - R) * 0.8)) }, svg);
+      // The current slice pops out from the middle, with an outline in the text color just outside it, amber in the warning.
       if (nowS) {
         const g = slice(nowS);
         if (ol && G.slices.length > 1) {
           const d = wedge(R, r, r, nowS.a0, nowS.a1), defs = el('defs', {}, svg), mask = el('mask', { id: 'tt-now', maskUnits: 'userSpaceOnUse', x: -G.D, y: -G.D, width: 3 * G.D, height: 3 * G.D }, defs);
           el('rect', { x: -G.D, y: -G.D, width: 3 * G.D, height: 3 * G.D, fill: 'white' }, mask);
           el('path', { d, fill: 'black' }, mask);
-          el('path', { d, class: 'outline', fill: 'none', stroke: css('--b21-text'), 'stroke-width': 2 * ol, 'stroke-linejoin': 'round', mask: 'url(#tt-now)' }, g);
+          el('path', { d, class: 'outline', fill: 'none', stroke: css(warn ? '--b21-warning' : '--b21-text'), 'stroke-width': 2 * ol, 'stroke-linejoin': 'round', mask: 'url(#tt-now)' }, g);
         }
       }
       // The pictures and ✓s, above every slice and line, as a short slice's may reach a little past its edges. A tap on one
@@ -2391,15 +2697,14 @@
       }
     }
 
-    // The face's taps. The big button, Next, and +1:00. With no activities, a tap on the pie opens the editor; while the
-    // alarm rings, it stops it; paused, a slice or a name picks its activity. While it runs, taps on the face do nothing.
+    // The face's taps. The big button, Next, and +1:00. With no activities, a tap on the pie opens the editor; paused, a
+    // slice or a name picks its activity. While it runs, and at time's up, taps on the face do nothing but stop the sound.
     function setupFace() {
       $('btn-playpause').addEventListener('click', togglePlay);
       $('btn-next').addEventListener('click', skipToNext);
       $('btn-plus').addEventListener('click', addMinute);
       $('pie').addEventListener('click', e => {
         if (!state.tasks.length) { showEditView(); return; }
-        if (state.alarm) { dismissAlarm(); return; }
         const g = e.target.closest && e.target.closest('g.slice, g.mark');
         if (g) selectTask(+g.dataset.i);
       });
@@ -2421,7 +2726,7 @@
     // or Done asks once. thenClose: Done asked, so the editor closes once the emoji is picked or the keyboard closes.
     let asking = null, thenClose = false;
     function showEditView() {
-      if (state.alarm) dismissAlarm();   // (opening it while the alarm rings stops the alarm, as Stop alarm does, in every copy)
+      if (state.alarm) dismissAlarm();   // (opened at time's up: on to the next activity, paused, in every copy)
       state.view = 'edit';
       owed = 0;
       editStep = snapshot(true);
@@ -2934,12 +3239,12 @@
           state.secondsLeft = 0;
           state.running = false;
           state.endsAt = null;
-          stopAlarm();
+          leave();
         } else if (index < state.activeIndex) {
           state.activeIndex--;
         } else if (index === state.activeIndex) {
           if (state.activeIndex >= state.tasks.length) state.activeIndex = state.tasks.length - 1;
-          stopAlarm();
+          leave();
           setLeft(state.tasks[state.activeIndex].minutes * 60);
           owed = 0;
         }

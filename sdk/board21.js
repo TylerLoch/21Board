@@ -712,13 +712,14 @@
         if ((listeners.file || []).length) emit('file', f[0], f[1]); else heldFiles.push(f);
         break;
       }
-      // The Timers on the page, for the built-in Traffic Light and Clock: [{ id, endsAt, remaining, warnMs }].
+      // The Timers and Task Timers on the page, for the built-in Traffic Light and Clock:
+      // [{ id, endsAt, remaining, warnMs }].
       case 'timers':
         if (context) context.timers = m.timers;
         emit('timers', clone(m.timers));
         break;
-      // Board Sync's ring device, for the built-in Timer: { device, smartboard }, this device's key and the smartboard's
-      // in the folder (either null). context.ring has it from the start.
+      // Board Sync's ring device, for the built-in Timer and Task Timer: { device, smartboard }, this device's key and the
+      // smartboard's in the folder (either null). context.ring has it from the start.
       case 'ring':
         if (context) context.ring = m.ring && typeof m.ring === 'object' ? m.ring : null;
         emit('ring', clone(context ? context.ring : null));
@@ -927,7 +928,7 @@
     /** 'light' or 'dark'. */
     get theme() { return context ? context.theme : 'light'; },
 
-    /** Subscribe: 'data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Player's), 'timers' (the Traffic Light's and the Clock's), 'ring' (the Timer's). Returns an unsubscribe function. */
+    /** Subscribe: 'data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Player's), 'timers' (the Traffic Light's and the Clock's), 'ring' (the Timer's and the Task Timer's). Returns an unsubscribe function. */
     on: function (event, fn) {
       (listeners[event] = listeners[event] || []).push(fn);
       if (event === 'file' && heldFiles.length) {
