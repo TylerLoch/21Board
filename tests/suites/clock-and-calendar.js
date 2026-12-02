@@ -1063,9 +1063,10 @@ module.exports = T => {
     const K = calKit(browser), { errors, part, F, frame, newBoard, openCal, size, fill, inner, choose, menuOf, subOf, conf, put, fit } = K;
     const DEF = ['ice', 'valentine', 'clover', 'rain', 'lilac', 'sunshine', 'ocean', 'lime', 'apple', 'pumpkin', 'cranberry', 'pine'];
     // What the window shows, with each text's contrast against what's behind it: its own background over its parents',
-    // as drawn (colors only, so a day off's stripes are left out). Month: the title, the weekdays, and the month's own
-    // days and marks (not today, past, or other months' days). Year: the tiles, the gaps between them, the dates' size,
-    // the ring, and each tile's name, letters, and dates (not today or past days). drawer: Change color…, as it shows.
+    // as drawn (colors only, so a day off's stripes are left out). Month: the title, the weekdays, the month's own days
+    // and marks (not past or other months' days), and today wherever it shows. Year: the tiles, the gaps between them,
+    // the dates' size, the ring and whether it's the accent, and each tile's name, letters, and dates (not today or past
+    // days). drawer: Change color…, as it shows.
     const look = (p, ik) => F(p, ik, () => {
       const P = s => { const n = (String(s).match(/-?[\d.]+/g) || []).map(Number); if (/^color\(/.test(s)) n.splice(0, 3, ...n.slice(0, 3).map(v => v * 255)); return n.length < 3 ? [0, 0, 0, 0] : [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; };
       const over = (a, b) => { const t = a[3] + b[3] * (1 - a[3]); return t ? [0, 1, 2].map(i => (a[i] * a[3] + b[i] * b[3] * (1 - a[3])) / t).concat(t) : b; };
@@ -1075,15 +1076,16 @@ module.exports = T => {
       const hex = c => '#' + c.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
       const vis = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]');
       const low = (els, name) => els.filter(vis).map(el => [Math.round(cr(el) * 100) / 100, `${name} “${el.textContent.trim()}”`]).sort((a, b) => a[0] - b[0])[0] || [99, name];
-      const probe = document.createElement('i'); probe.style.background = 'var(--b21-bg)'; document.body.append(probe);
-      const x = { v: document.body.dataset.view, plain: hex(P(getComputedStyle(probe).backgroundColor)), bg: hex(under(document.body)), W: innerWidth, H: innerHeight };
+      const probe = document.createElement('i'); probe.style.background = 'var(--b21-bg)'; probe.style.color = 'var(--b21-accent)'; document.body.append(probe);
+      const x = { v: document.body.dataset.view, plain: hex(P(getComputedStyle(probe).backgroundColor)), accent: hex(P(getComputedStyle(probe).color)), bg: hex(under(document.body)), W: innerWidth, H: innerHeight };
       probe.remove();
       const box = el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height }; };
       if (x.v === 'month') {
         x.title = document.getElementById('title').textContent;
-        const own = [...document.querySelectorAll('.day:not(.other):not(.past):not(.today)')];
+        const own = [...document.querySelectorAll('.day:not(.other):not(.past):not(.today)')], today = [...document.querySelectorAll('.day.today .num')].filter(vis);
+        x.today = today.length ? (today[0].closest('.other') ? 'among other days' : 'in its month') : null;
         x.low = [low([document.getElementById('title')], 'the title'), low([...document.querySelectorAll('.dow')], 'the weekday'), low(own.map(d => d.querySelector('.num')), 'the date'),
-          low(own.flatMap(d => [...d.querySelectorAll('.it, .it .nm')]), 'the mark')].sort((a, b) => a[0] - b[0])[0];
+          low(own.flatMap(d => [...d.querySelectorAll('.it, .it .nm')]), 'the mark'), low(today, 'today')].sort((a, b) => a[0] - b[0])[0];
         x.grid = box(document.querySelector('.grid'));
       }
       if (x.v === 'year') {
@@ -1096,6 +1098,7 @@ module.exports = T => {
         const ds = [...document.querySelectorAll('.mo .d')].filter(d => d.textContent.trim());
         Object.assign(x, { tiles: mos.map(m => hex(under(m))), gap: [Math.round(gx * 10) / 10, Math.round(gy * 10) / 10], overlap, date: Math.min(...ds.map(d => parseFloat(getComputedStyle(d).fontSize))),
           ring: mos.map((m, i) => getComputedStyle(m).boxShadow !== 'none' ? i : -1).filter(i => i >= 0), now: mos.findIndex(m => m.classList.contains('now')),
+          ringAccent: mos.some(m => m.classList.contains('now') && hex(P((getComputedStyle(m).boxShadow.match(/(rgba?|color)\([^)]*\)/) || ['none'])[0])) === x.accent),
           low: low([...mos.map(m => m.querySelector('.mh')), ...document.querySelectorAll('.mo .dw'), ...ds.filter(d => !d.classList.contains('today') && !d.classList.contains('past'))], 'tile text') });
       }
       const dr = document.getElementById('drawer');
@@ -1110,9 +1113,9 @@ module.exports = T => {
     await part('a new Calendar, and Calendars already on a board', async () => {
       const { ctx, page } = await newBoard();
       const ik = await openCal(page);
-      const c = await conf(page, ik), m = await menuOf(page, ik), sub = await subOf(page, ik, 'bg'), x = await look(page, ik);
-      ok(!!c && c.background === 'colors' && / \| ✓ Dim previous days \| Background ‹Month colors›$/.test(m) && sub === 'Off | ✓ Month colors | — | Change color…' && x.bg !== x.plain,
-        `a new Calendar opens with Month colors, saved, and Background › beside Dim previous days (${JSON.stringify(c && c.background)}; ${x.bg}; ${sub}; ${m.split(' | ').slice(-2).join(' | ')})`);
+      const c = await conf(page, ik), sub = await subOf(page, ik, 'bg'), x = await look(page, ik);
+      ok(!!c && c.background === 'colors' && sub === 'Off | ✓ Month colors | — | Change color…' && x.bg !== x.plain,
+        `a new Calendar opens with Month colors, saved, and Background › has Off, Month colors, and Change color… (${JSON.stringify(c && c.background)}; ${x.bg}; ${sub})`);
       // Already on a board: one with a setting saved before Month colors, and one with marks and no setting saved.
       const ik2 = await openCal(page), ik3 = await openCal(page);
       const OLD = { v: 2, view: 'month', weekdays: false, ccsd: true, countTo: null, countAll: false, dayOfSchool: true, dim: true, firstDay: null, lastDay: null };
@@ -1137,18 +1140,21 @@ module.exports = T => {
       // A mark in every month of 2027, so each month's marks are measured on its color.
       const KINDS = ['trip', 'test', 'birthday', 'noschool', 'event'];
       await put(page, ik, 'data', { v: 1, marks: DEF.map((_, i) => ({ id: 'k' + i, d: `2027-${String(i + 1).padStart(2, '0')}-1${i % 3}`, kind: KINDS[i % 5], label: 'Mark ' + (i + 1) })), imports: [] });
+      // November 2026 with today, November 30, then December with today among its first days, then each month of 2027.
       const year = async () => {
         if (await frame(page, ik).locator('#today').isVisible()) await frame(page, ik).locator('#today').click();
-        for (let i = 0; i < 2; i++) { await frame(page, ik).locator('#next').click(); await page.waitForTimeout(150); }
+        const now = [await look(page, ik)];
+        await frame(page, ik).locator('#next').click(); await page.waitForTimeout(150); now.push(await look(page, ik));
+        await frame(page, ik).locator('#next').click(); await page.waitForTimeout(150);
         const out = [];
         for (let i = 0; i < 12; i++) { out.push(await look(page, ik)); if (i < 11) { await frame(page, ik).locator('#next').click(); await page.waitForTimeout(150); } }
-        return out;
+        return { now, out };
       };
       for (const theme of ['light', 'dark']) {
         if (theme === 'dark') { await setTheme(page, 'dark'); await page.waitForTimeout(400); }
-        const ms = await year(), worst = ms.slice().sort((a, b) => a.low[0] - b.low[0])[0];
-        ok(new Set(ms.map(x => x.bg)).size === 12 && ms.every(x => x.bg !== x.plain) && worst.low[0] >= 4.5,
-          `${theme}: each month of 2027 on its own color, and its title, weekdays, dates, and marks at 4.5:1 or more (the lowest: ${worst.title}, ${say(worst)}; ${ms.map(x => x.bg).join(' ')})`);
+        const { now, out: ms } = await year(), worst = ms.concat(now).sort((a, b) => a.low[0] - b.low[0])[0];
+        ok(new Set(ms.map(x => x.bg)).size === 12 && ms.every(x => x.bg !== x.plain) && now.map(x => x.today).join() === 'in its month,among other days' && worst.low[0] >= 4.5,
+          `${theme}: each month of 2027 on its own color, and its title, weekdays, dates, and marks at 4.5:1 or more, and today too, in November and among December’s first days (the lowest: ${worst.title}, ${say(worst)}; ${now.map(x => x.today).join(', ')}; ${ms.map(x => x.bg).join(' ')})`);
         await choose(page, ik, 'bg:off', 'bg');
         const off = await look(page, ik);
         ok(off.bg === off.plain && off.low[0] >= 4.5, `${theme}: Background › Off shows the plain month as before (${off.bg}; ${say(off)})`);
@@ -1164,7 +1170,8 @@ module.exports = T => {
       await size(page, ik, 840, 600);
       const tiles = (x, colors) => [].concat(x.tiles.length !== 12 || x.overlap ? [`${x.tiles.length} tiles, ${x.overlap} overlapping`] : [], Math.min(...x.gap) < 8 ? [`gaps of ${x.gap.join(' and ')} px`] : [],
         colors ? (new Set(x.tiles).size !== 12 || x.tiles.includes(x.bg) ? ['not a color for each month'] : []) : (new Set(x.tiles).size !== 1 || x.tiles[0] === x.bg ? ['not one neutral tint'] : []),
-        x.low[0] < 4.5 ? [say(x)] : [], x.date < 10 ? [`dates at ${x.date} px`] : [], x.now !== 10 || x.ring.join() !== '10' ? [`ringed: ${x.ring.join()}`] : []);
+        x.low[0] < 4.5 ? [say(x)] : [], x.date < 10 ? [`dates at ${x.date} px`] : [], x.now !== 10 || x.ring.join() !== '10' ? [`ringed: ${x.ring.join()}`] : [],
+        x.ringAccent ? ['ringed in the accent, as First and last day'] : []);
       const a = await look(page, ik);
       await fill(page, ik); const b = await look(page, ik); await fill(page, ik, false);
       await choose(page, ik, 'bg:off', 'bg'); const c = await look(page, ik);
@@ -1172,7 +1179,7 @@ module.exports = T => {
       const d = await look(page, ik);
       await choose(page, ik, 'bg:colors', 'bg'); const e = await look(page, ik);
       const bad = [['840 × 600', a, true], ['filling the board', b, true], ['Off', c, false], ['dark, Off', d, false], ['dark', e, true]].map(([w, x, col]) => [w, tiles(x, col)]).filter(([, p]) => p.length);
-      ok(!bad.length && b.date > a.date, `Year: twelve tiles with gaps between them, each month on its color (one neutral tint with Off), November ringed, and dates readable at 840 × 600 (${a.date} px), bigger filling the board (${b.date} px), light and dark (${bad.map(([w, p]) => w + ': ' + p.join(', ')).join(' | ') || 'all fine'})`);
+      ok(!bad.length && b.date > a.date, `Year: twelve tiles with gaps between them, each month on its color (one neutral tint with Off), November ringed apart from First and last day, and dates readable at 840 × 600 (${a.date} px), bigger filling the board (${b.date} px), light and dark (${bad.map(([w, p]) => w + ': ' + p.join(', ')).join(' | ') || 'all fine'})`);
       await setTheme(page, 'light'); await page.waitForTimeout(300);
       const cut = [];
       for (const lang of ['es', 'ru', 'uk']) { await K.setLanguage(page, ik, lang); await page.waitForTimeout(500); cut.push(...(await fit(page, ik)).map(s => `${lang}: ${s}`)); }
@@ -1196,6 +1203,13 @@ module.exports = T => {
       const want = DEF.slice(); want[10] = 'pine';
       ok(nov.bg !== open.bg && JSON.stringify(c1.colors) === JSON.stringify(want) && nov.drawer.reset === 'Use Cranberry' && dec.title === 'December 2026' && dec.drawer.title === 'December color' && dec.drawer.pressed === 'Pine' && dec.bg === nov.bg,
         `Pine changes November at once and only November, saved by its id; › goes on to December, Pine as always (${JSON.stringify(c1.colors)}; ${nov.drawer.reset}; ${dec.title}, ${dec.drawer.title})`);
+      // Filling the board, the calendar makes room above the colors. Back again, every day has its size again.
+      await fill(page, ik);
+      const big = await look(page, ik);
+      await fill(page, ik, false);
+      const back = await look(page, ik);
+      ok(!!big.drawer && big.drawer.box.top >= big.grid.bottom && big.drawer.box.bottom <= big.H + 1 && back.H === dec.H && Math.abs(back.grid.h - dec.grid.h) <= 2,
+        `filling the board, the colors sit below the calendar, and back from it, the window and its days keep their size (${JSON.stringify(big.drawer && big.drawer.box)}; the grid ends at ${big.grid && Math.round(big.grid.bottom)}; ${dec.H} → ${back.H} tall, the grid ${Math.round(dec.grid.h)} → ${Math.round(back.grid.h)} px)`);
       // Year view: a tap on March, then Lime.
       await choose(page, ik, 'view:year');
       const y0 = await look(page, ik);
@@ -1206,11 +1220,7 @@ module.exports = T => {
       want[2] = 'lime';
       ok(y1.drawer && y1.drawer.title === 'March color' && y2.tiles[2] !== y0.tiles[2] && y2.tiles.every((t, i) => i === 2 || t === y0.tiles[i]) && JSON.stringify(c2.colors) === JSON.stringify(want),
         `in Year view, a tap on March picks it, and Lime changes March’s tile only (${y1.drawer && y1.drawer.title}; ${JSON.stringify(c2.colors)})`);
-      // Filling the board, the calendar makes room above the colors.
-      await choose(page, ik, 'view:month'); await fill(page, ik);
-      const big = await look(page, ik);
-      ok(!!big.drawer && big.drawer.box.top >= big.grid.bottom && big.drawer.box.bottom <= big.H + 1, `filling the board, the colors sit below the calendar (${JSON.stringify(big.drawer && big.drawer.box)}; the grid ends at ${big.grid && Math.round(big.grid.bottom)})`);
-      await fill(page, ik, false);
+      await choose(page, ik, 'view:month');
       await frame(page, ik).locator('#dr-done').click(); await page.waitForTimeout(500);
       const done = await look(page, ik), [w1, h1] = await inner(page, ik);
       ok(!done.drawer && w1 === w0 && h1 === h0, `Done closes them and gives the window its size back (${w1} × ${h1})`);
@@ -1218,6 +1228,18 @@ module.exports = T => {
       await K.setLanguage(page, ik, 'ru'); await choose(page, ik, 'bg:change', 'bg');
       const ru = await look(page, ik), left = await T.leftovers(page, ik);
       ok(!!ru.drawer && ru.drawer.title === 'Цвет ноября' && ru.drawer.pressed === 'Сосна' && !left.length, `in Русский: “${ru.drawer && ru.drawer.title}”, Сосна, and no English left (${left.join(' | ')})`);
+      // In Українська, with November's own color to bring back: nothing cut off at the usual size or the smallest.
+      await frame(page, ik).locator('#dr-done').click(); await page.waitForTimeout(500);
+      await K.setLanguage(page, ik, 'uk');
+      const cut = [];
+      for (const [w, h] of [[420, 440], [220, 200]]) {
+        await size(page, ik, w, h); await choose(page, ik, 'bg:change', 'bg'); await page.waitForTimeout(400);
+        const out = await F(page, ik, () => [...document.querySelectorAll('#drawer button')].filter(b => { const r = b.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1; }).map(b => `past the window: ${b.id || b.dataset.color}`));
+        const x = await look(page, ik);
+        cut.push(...[...out, ...await fit(page, ik), ...(x.drawer && x.drawer.reset ? [] : ['no Повернути'])].map(s => `${w} × ${h}: ${s}`));
+        await frame(page, ik).locator('#dr-done').click(); await page.waitForTimeout(500);
+      }
+      ok(!cut.length, `in Українська, Change color… with its Повернути button: nothing cut off at 420 × 440 or at 220 × 200 (${cut.slice(0, 6).join(' | ')})`);
       await ctx.close();
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));

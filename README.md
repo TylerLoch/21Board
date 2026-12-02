@@ -722,9 +722,10 @@ every year. While the board is locked, a tap still rings a day, and marking wait
 Academic Calendar. *Edit Calendar › School year* sets another first or last day, such as kindergarten's. **School
 dates** has no lists yet.
 
-**Background** › *Month colors* gives each month a color of its own, around Month view and on its Year tile.
-*Change color…* opens the twelve colors below the calendar. Tap one, and the month shown changes. Tap › for the next
-month. In Year view, tap a month first. A new Calendar starts with Month colors. One already on your board keeps *Off*.
+**Background** › *Month colors* gives each month a color of its own, behind Month view and on its Year tile.
+*Change color…* opens the twelve colors below the calendar. Tap one to change the month’s color. Tap › for the next
+month. In Year view, tap a month first. A new Calendar starts with Month colors, and so does one you never changed or
+marked. Any other keeps *Off*.
 
 **Count down to** counts to a break, a mark, the last day, or a day you choose. It counts school days, or every day.
 **Day of school** shows "Day 64", tags every 10th day, and counts the day in tens and ones. **Dim previous days** is on

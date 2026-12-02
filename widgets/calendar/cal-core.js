@@ -9,7 +9,8 @@
   const VIEWS = ['day', 'week', 'month', 'year', 'written'];
   const MAX_MARKS = 500, MAX_EVENTS = 1000, MAX_LINKS = 5, MAX_RUN = 31;
   const ID = /^[A-Za-z0-9]{1,40}$/;
-  // A config without background is from a Calendar already on a board: Off. A new Calendar saves 'colors' as it opens.
+  // A config without background is from a Calendar already on a board: Off. One with nothing saved, such as a new one,
+  // saves 'colors' as it opens.
   const DEFAULTS = { v: 2, view: 'month', weekdays: false, ccsd: true, countTo: null, countAll: false, dayOfSchool: false, dim: true, firstDay: null, lastDay: null, background: 'off', colors: null };
   // The month colors, January's first, each saved by its id and drawn from its base (shades).
   const COLORS = [

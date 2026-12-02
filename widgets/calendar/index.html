@@ -65,7 +65,7 @@
   .day.other { color: var(--b21-muted); background: transparent; }
   .day.other .num { opacity: .55; }
   .day.off { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--k-noschool) 22%, transparent) 5px 7px), var(--b21-surface); }
-  .day.other.off { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--k-noschool) 14%, transparent) 5px 7px); }
+  .day.other.off:not(.today) { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--k-noschool) 14%, transparent) 5px 7px); }
   .day.span { background: var(--b21-accent-soft); }
   .day.goal { box-shadow: inset 0 0 0 2px var(--k, var(--b21-accent)); }
   .day.today { background: var(--b21-accent); color: var(--b21-on-accent); font-weight: 800; box-shadow: 0 0 0 2px var(--b21-accent); }
@@ -112,9 +112,9 @@
   body.mc #title, body.mc .dow { color: var(--mink); }
   body.mc .btn:not(#today), body.mc .chip { background: var(--b21-bg); }
   body.mc .day.other { background: color-mix(in srgb, var(--b21-bg) 45%, transparent); }
-  body.mc .day.other.off { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--k-noschool) 14%, transparent) 5px 7px), color-mix(in srgb, var(--b21-bg) 45%, transparent); }
+  body.mc .day.other.off:not(.today) { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--k-noschool) 14%, transparent) 5px 7px), color-mix(in srgb, var(--b21-bg) 45%, transparent); }
   body.mc .day.span, body.mc .day.rung, body.mc .chip.dos, body.mc .chip.tap, body.mc .chip.hold { background: var(--solid-soft); }
-  body.mc .day.today.rung { background: var(--b21-accent); }
+  body.mc .day.today { background: var(--b21-accent); }   /* (today, wherever it shows) */
   body.mc .chip.dos.c100 { background: color-mix(in srgb, var(--gold) 22%, var(--b21-bg)); }
 
   /* The line under the month or week */
@@ -212,7 +212,7 @@
   .drawer { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; margin: 0 calc(-1 * var(--pad)); padding: 12px 16px 14px; background: var(--b21-bg); color: var(--b21-text);
     border-top: 1px solid var(--b21-border); font-size: 15px; line-height: 1.3; position: relative; z-index: 5; }
   .dr-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; min-height: 40px; }
-  .dr-head .end { margin-left: auto; display: flex; gap: 8px; }
+  .dr-head .end { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .mstep { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .mstep button { flex: none; width: 40px; height: 40px; border-radius: 999px; background: var(--b21-surface-2); display: grid; place-items: center; }
   .mstep svg.i { width: 20px; height: 20px; stroke-width: 2.5; }
@@ -873,8 +873,8 @@
 
   // ---- Year -------------------------------------------------------------------------------------------------------
   // Each month on its tile: its color's soft shade, its name in the ink, weekends and letters in the muted shade (with
-  // Background Off, a neutral tint and the window's own ink), and the current month ringed. A dimmed day reads at least
-  // as well on its tile as on the window's background.
+  // Background Off, a neutral tint and the window's own ink), and the current month ringed in the tile's ink, never in
+  // the accent of First and last day. A dimmed day reads at least as well on its tile as on the window's background.
   function yearView(view) {
     const t = m.today, y = m.year, wd = config.weekdays, cols = wd ? 5 : 7, k = ink();
     $('title').textContent = String(y);
@@ -912,7 +912,7 @@
         h('div', { class: 'mh', 'aria-hidden': 'true', text: name }), g);
       let a = 0.3;
       while (a < 0.6 && Cal.contrast(Cal.mix(k.text, c.soft, a), c.soft) < ref - 0.005) a += 0.02;
-      tile.style.cssText = `--msoft:${c.soft};--mink:${colorsOn() ? c.ink : 'var(--b21-text)'};--mmuted:${c.muted};--mring:${colorsOn() ? c.ink : 'var(--b21-accent)'};--ypast:${a.toFixed(2)}`;
+      tile.style.cssText = `--msoft:${c.soft};--mink:${colorsOn() ? c.ink : 'var(--b21-text)'};--mmuted:${c.muted};--mring:${c.ink};--ypast:${a.toFixed(2)}`;
       months.append(tile);
     }
     const key = $('ykey');
@@ -1166,7 +1166,10 @@
   // ---- Change color… ----------------------------------------------------------------------------------------------
   // The twelve colors below the calendar, for the month shown (in Year view, the month tapped). A tap changes it at once.
   // Opening it turns Month colors on and ends Edit Calendar. The window grows by its height, so the calendar keeps its
-  // size: base is the window's size before, and extra what the calendar lost, measured again once it has grown.
+  // size: base is the window's size before, view0 the calendar's height then (at least VIEW_MIN, for a Month in place
+  // of a small window's Day page), and h the height the window asks for, measured again once it has grown. It's at least
+  // DRAWER_W wide, as Edit Calendar is, so the title and the buttons fit; w is the width it then has.
+  const DRAWER_W = 320, VIEW_MIN = 240;
   const drawerMonth = () => (shownView() === 'year' ? m.drawer.m : m.month.m);
   function openDrawer() {
     if (locked) return;
@@ -1174,9 +1177,9 @@
     if (m.editing) { m.editing = false; clearRing(true); }
     if (!colorsOn()) { config.background = 'colors'; saveConfig(); }
     const info = Board21.context && Board21.context.window, full = !!(info && info.maximized);
-    m.drawer = { m: m.month.m, base: full ? null : { w: W(), h: H() }, extra: 0, view0: $('view').clientHeight, tries: 0, focus: 'sw' };
+    const d = m.drawer = { m: m.month.m, base: full ? null : { w: W(), h: H() }, w: Math.max(W(), DRAWER_W), h: H(), view0: Math.max(VIEW_MIN, $('view').clientHeight), tries: 0, focus: 'sw' };
     corners(); applyMin(); setMenu(); render();
-    if (m.drawer.base) { m.drawer.extra = Math.max(0, m.drawer.view0 - $('view').clientHeight); applyMin(); }
+    if (d.base) { d.h = d.base.h + Math.max(0, d.view0 - $('view').clientHeight); applyMin(); }
   }
   function closeDrawer(quiet) {
     if (!m.drawer) return;
@@ -1185,12 +1188,22 @@
     corners(); applyMin(); setMenu();
     if (!quiet) { render(); if (had) document.body.focus({ preventScroll: true }); }
   }
-  // Once the window has grown: what the calendar still lacks, a few times at most (the board may have no room).
+  // Once the window has grown: the height that gives the calendar its size, a few times at most (the board may have no
+  // room). Worked out from the size now, so two resizes heard for one change ask for the same. Nothing is measured while
+  // the window fills the board, or before the page has the size the board gave it; back at its own size, the tries start
+  // again. Opened while filling the board, it grows from the size it comes back at, by the colors' height.
   function regrow() {
-    const d = m.drawer;
-    if (!d || !d.base || d.view0 == null || d.tries >= 3) return;
+    const d = m.drawer, info = Board21.context && Board21.context.window;
+    if (!d || !info) return;
+    if (info.maximized) { d.tries = 0; return; }
+    if (Math.abs(W() - info.width) > 1 || Math.abs(H() - info.height) > 1) return;
+    if (!d.base) {
+      const dr = $('drawer');
+      Object.assign(d, { base: { w: W(), h: H() }, w: Math.max(W(), DRAWER_W), h: H(), view0: Math.max(VIEW_MIN, $('view').clientHeight + (dr ? dr.offsetHeight : 0)) });
+    }
+    if (d.view0 == null || Math.abs(W() - d.w) > 1 || d.tries >= 3) return;
     const lack = d.view0 - $('view').clientHeight;
-    if (Math.abs(lack) > 1) { d.tries++; d.extra = Math.max(0, d.extra + lack); applyMin(); }
+    if (Math.abs(lack) > 1) { d.tries++; d.h = Math.max(d.base.h, Math.round(H() + lack)); applyMin(); }
   }
   function setColor(i, id) {
     const list = PAL.map((p, j) => colorOf(j));
@@ -1661,14 +1674,15 @@
     applyMin(); setMenu(); render();
   }
   // The window's minimum: Year 840 × 600 (not while editing), Edit Calendar 320 × 340, a sheet 360 × 440, the import
-  // sheet 420 × 480. The largest that applies. Change color… adds its own height to that, or to the window's size before.
+  // sheet 420 × 480. The largest that applies. Change color… is at least 320 wide, and adds its own height to that, or to
+  // the window's size before.
   function applyMin() {
     let w = 0, hh = 0;
     const want = (a, b) => { w = Math.max(w, a); hh = Math.max(hh, b); };
     if (config.view === 'year' && !m.editing) want(840, 600);
     if (m.editing) want(320, 340);
     if (m.sheet && m.sheet.type !== 'count') { if (m.sheet.type === 'ics') want(420, 480); else want(360, 440); }
-    if (m.drawer && m.drawer.base) want(Math.max(w, m.drawer.base.w), Math.round(Math.max(hh, m.drawer.base.h) + m.drawer.extra));
+    if (m.drawer) { const b = m.drawer.base; want(Math.max(DRAWER_W, b ? b.w : 0), b ? m.drawer.h : 0); }
     if (w === m.minW && hh === m.minH) return;
     m.minW = w; m.minH = hh;
     Board21.window.setMinSize(w || null, hh || null);
@@ -1720,7 +1734,8 @@
   Board21.ready().then(ctx => {
     config = Cal.readConfig(ctx.config);
     content = Cal.readContent(ctx.data);
-    // A new Calendar opens with Month colors, saved. One already on a board, with a setting or a date saved, keeps Off.
+    // A Calendar with nothing saved opens with Month colors, and saves them. That's a new one, or one already on a board
+    // that was never changed or marked: the board can't tell them apart. One with a setting or a date saved keeps Off.
     if (!ctx.config && !content.marks.length && !content.imports.length) { config.background = 'colors'; saveConfig(); }
     locked = !!ctx.locked; kiosk = !!ctx.kiosk; started = performance.now();
     reindex(); corners(); applyMin(); setMenu(); render();
