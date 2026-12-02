@@ -2986,8 +2986,21 @@ module.exports = T => {
     await menu(A.p, ika, 'view:week'); await exchange(A, B);
     const ikB4 = await calIk(B.p);
     ok(await B.p.evaluate(ik => (window.__board21.state.conf.get(ik) || {}).view, ikB4) === 'week' && await F(B.p, ikB4, () => document.body.dataset.view) === 'week', 'a view changed on the laptop shows on the smartboard');
+    // November's color changed on the laptop: Background › Change color…, Lime, Done.
+    const recolored = await (async () => {
+      try {
+        await A.p.click(`.win[data-ikey="${ika}"] .win-label`); await A.p.waitForSelector('#menu.open');
+        await A.p.click('#menu [data-act="sub"][data-sub="bg"]', { timeout: 3000 }); await A.p.waitForSelector('#menu-sub.open'); await A.p.click('#menu-sub [data-id="bg:change"]'); await A.p.waitForTimeout(400);
+        await frame(A.p, ika).locator('#drawer .sw[aria-label="Lime"]').click({ timeout: 3000 }); await frame(A.p, ika).locator('#dr-done').click(); await A.p.waitForTimeout(400);
+        return true;
+      } catch (e) { for (let i = 0; i < 2; i++) await A.p.keyboard.press('Escape'); return false; }
+    })();
+    await exchange(A, B);
     const tpl = await B.p.evaluate(() => window.__board21.buildExport('template')), ti = tpl.instances.find(i => i.widgetId === 'calendar');
     ok(!!ti && ti.config && ti.config.view === 'week' && ti.config.ccsd === true && !ti.data, `a template from the smartboard has the view and CCSD21 dates, and no marks (${JSON.stringify(ti && [ti.config, ti.data])})`);
+    const bc = await B.p.evaluate(ik => window.__board21.state.conf.get(ik) || {}, ikB4);
+    ok(recolored && bc.background === 'colors' && (bc.colors || [])[10] === 'lime' && !!ti && ti.config.background === 'colors' && (ti.config.colors || [])[10] === 'lime',
+      `November’s color changed on the laptop reaches the smartboard, and its template keeps it (${JSON.stringify([bc.background, bc.colors, ti && ti.config.colors])})`);
     const full = await B.p.evaluate(() => window.__board21.buildExport('full'));
     const C = await calDev('a third board');
     await C.p.evaluate(f => window.__board21.applyImport(f, 'replace'), full); await C.p.waitForTimeout(1500);

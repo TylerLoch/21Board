@@ -746,14 +746,19 @@ multi-day all-day event, a timed event's local start `"HH:MM"`, and its title. E
 each exact duplicate once, so the same feed always saves the same value. A window holds 500 marks and 1,000 imported
 dates at most. An import gets what the others leave when it's written, and never takes dates from another. No fetch
 time, status, or error is saved. Its config is `{ v: 2, view, weekdays, ccsd, countTo, countAll, dayOfSchool, dim,
-firstDay, lastDay }`. `view` is `"day"`, `"week"`, `"month"`, `"year"`, or `"written"`. `countTo` is `null` (Off),
-`{ ccsd, d }`, `{ mark, d }`, `{ last: true }`, or `{ day }`. Only the date of a chosen day is saved, since templates
-keep config. `firstDay` and `lastDay` are the teacher's own, or `null` for CCSD21's. The defaults are the Month, CCSD21
-dates on, Dim previous days on, Count school days only, and the rest off. Each key is checked when read. A bad one
-takes its default. A config with no `v` is from before 2026.11.30-3: its `weekStart` is ignored and never written
-again, and it reads as the defaults. CCSD21's dates come from `widgets/calendar/ccsd21.js` and are never saved, and
-neither is the Google Calendar key. An older 21Board shows the plain month with Sunday first, and leaves the marks and
-imports as they are.
+firstDay, lastDay, background, colors }`. `view` is `"day"`, `"week"`, `"month"`, `"year"`, or `"written"`. `countTo` is
+`null` (Off), `{ ccsd, d }`, `{ mark, d }`, `{ last: true }`, or `{ day }`. Only the date of a chosen day is saved,
+since templates keep config. `firstDay` and `lastDay` are the teacher's own, or `null` for CCSD21's. `background` is
+`"colors"` (Month colors) or `"off"`. `colors` is `null` while each month has its own color, else twelve color ids,
+January's first. The ids, each month's own in order, are `"ice"`, `"valentine"`, `"clover"`, `"rain"`, `"lilac"`,
+`"sunshine"`, `"ocean"`, `"lime"`, `"apple"`, `"pumpkin"`, `"cranberry"`, and `"pine"`. An unknown id reads as its
+month's own. A Calendar with no config and no marks or imports saved, such as a new one, saves `background: "colors"` as
+it opens. Any other with no `background` reads as `"off"`. The defaults are the Month, CCSD21 dates on, Dim previous
+days on, Count school days only, and the rest off. Each key is checked when read. A bad one takes its default. A config
+with no `v` is from before 2026.11.30-3: its `weekStart` is ignored and never written again, and it reads as the
+defaults. CCSD21's dates come from `widgets/calendar/ccsd21.js` and are never saved, and neither is the Google Calendar
+key. An older 21Board shows the plain month with Sunday first, and leaves the marks and imports as they are. A setting
+changed there drops `background` and `colors`, so the Calendar reads as Off.
 
 The Name Picker (`name-picker`) saves
 `{ names, left, picked, pickId, current, versusLook, groups, groupId, bracket, bracketId }`. `names` is the list, once

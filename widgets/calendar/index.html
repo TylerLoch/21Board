@@ -12,8 +12,8 @@
 <script src="links.js"></script>
 <style>
   /* One color per kind of marked day, the gold of every 10th day, in light and dark. Text on them stays 4.5:1. */
-  :root { --k-trip: #0f766e; --k-test: #c2410c; --k-birthday: #be185d; --k-noschool: #6b7280; --k-event: #7c3aed; --gold: #a16207; --pad: clamp(6px, 2.5vmin, 18px); }
-  :root[data-b21-theme="dark"] { --k-trip: #2dd4bf; --k-test: #fb923c; --k-birthday: #f472b6; --k-noschool: #9ca3af; --k-event: #a78bfa; --gold: #fbbf24; }
+  :root { --k-trip: #0f766e; --k-test: #c2410c; --k-birthday: #be185d; --k-noschool: #6b7280; --k-event: #7c3aed; --gold: #a16207; --pad: clamp(6px, 2.5vmin, 18px); --solid-soft: var(--b21-accent-soft); }
+  :root[data-b21-theme="dark"] { --k-trip: #2dd4bf; --k-test: #fb923c; --k-birthday: #f472b6; --k-noschool: #9ca3af; --k-event: #a78bfa; --gold: #fbbf24; --solid-soft: color-mix(in srgb, var(--b21-accent) 18%, var(--b21-bg)); }
   .k-trip { --k: var(--k-trip); } .k-test { --k: var(--k-test); } .k-birthday { --k: var(--k-birthday); } .k-noschool { --k: var(--k-noschool); } .k-event { --k: var(--k-event); }
   .k-school { --k: var(--b21-accent); }
   html, body { margin: 0; height: 100%; }
@@ -65,7 +65,7 @@
   .day.other { color: var(--b21-muted); background: transparent; }
   .day.other .num { opacity: .55; }
   .day.off { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--k-noschool) 22%, transparent) 5px 7px), var(--b21-surface); }
-  .day.other.off { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--k-noschool) 14%, transparent) 5px 7px); }
+  .day.other.off:not(.today) { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--k-noschool) 14%, transparent) 5px 7px); }
   .day.span { background: var(--b21-accent-soft); }
   .day.goal { box-shadow: inset 0 0 0 2px var(--k, var(--b21-accent)); }
   .day.today { background: var(--b21-accent); color: var(--b21-on-accent); font-weight: 800; box-shadow: 0 0 0 2px var(--b21-accent); }
@@ -106,6 +106,16 @@
   .offbar .nm { overflow: hidden; }
   body.editing .day:not(.other) { outline: 2px dashed color-mix(in srgb, var(--b21-accent) 50%, transparent); outline-offset: -3px; }
   body.editing .day.today { outline-color: var(--b21-on-accent); }
+  /* Month colors: the month's wash around solid day cells, the title and weekdays in its ink (setColors). Whatever sat
+     on the window's background sits on a solid color of its own. */
+  body.mc { background: var(--mwash); }
+  body.mc #title, body.mc .dow { color: var(--mink); }
+  body.mc .btn:not(#today), body.mc .chip { background: var(--b21-bg); }
+  body.mc .day.other { background: color-mix(in srgb, var(--b21-bg) 45%, transparent); }
+  body.mc .day.other.off:not(.today) { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--k-noschool) 14%, transparent) 5px 7px), color-mix(in srgb, var(--b21-bg) 45%, transparent); }
+  body.mc .day.span, body.mc .day.rung, body.mc .chip.dos, body.mc .chip.tap, body.mc .chip.hold { background: var(--solid-soft); }
+  body.mc .day.today { background: var(--b21-accent); }   /* (today, wherever it shows) */
+  body.mc .chip.dos.c100 { background: color-mix(in srgb, var(--gold) 22%, var(--b21-bg)); }
 
   /* The line under the month or week */
   .foot { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: clamp(4px, 1.5vmin, 10px); min-width: 0; font-size: var(--footf, clamp(12px, min(4.1vw, 5.4vh), 20px)); font-weight: 700; }
@@ -164,28 +174,53 @@
   .page .ex .pl svg.i { color: var(--k, var(--b21-muted)); }
   .page .ex .pl.im { color: var(--b21-muted); font-weight: 600; }
 
-  /* Year: twelve small months */
-  .yr { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
-  .months { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--yc, 4), minmax(0, 1fr)); grid-template-rows: repeat(var(--yr, 3), minmax(0, 1fr)); gap: var(--ygap, 15px) clamp(8px, 2vmin, 28px); }
-  .mo { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-  .mo .mh { font-size: var(--ymh, 15px); font-weight: 800; line-height: 1.2; margin: 0 0 var(--ymhb, 4px); text-align: center; white-space: nowrap; }
-  .mo.now .mh { color: var(--b21-accent); }
+  /* Year: each month on a tile of its own, in its color (or a neutral tint with Background Off), with gaps between. The
+     tile's shades come from yearView: --msoft, --mink, --mmuted, the ring's --mring, and --ypast for a dimmed day. */
+  .yr { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .months { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--yc, 4), minmax(0, 1fr)); grid-template-rows: repeat(var(--yr, 3), minmax(0, 1fr)); gap: var(--ygy, 12px) var(--ygx, 12px); }
+  .mo { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: var(--yp, 4px); border-radius: var(--yrad, 8px); background: var(--msoft); }
+  .mo .mh { font-size: var(--ymh, 15px); font-weight: 800; line-height: 1.2; margin: 0 0 var(--ymhb, 4px); text-align: center; white-space: nowrap; overflow: hidden; color: var(--mink); }
+  .mo.now { box-shadow: inset 0 0 0 2px var(--mring); }
+  .mo.pick { box-shadow: inset 0 0 0 3px var(--b21-accent); }
+  body.picking .mo { cursor: pointer; }
+  .mo:focus-visible { outline: 3px solid var(--b21-accent); outline-offset: 2px; }
   .mo .mg { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols, 7), minmax(0, 1fr)); grid-template-rows: auto repeat(6, minmax(0, 1fr)); gap: 1px 2px; }
-  .mo .dw { text-align: center; font-size: var(--ydw, 10px); line-height: 1.1; font-weight: 700; color: var(--b21-muted); }
+  .mo .dw { text-align: center; font-size: var(--ydw, 10px); line-height: 1.1; font-weight: 700; color: var(--mmuted); }
   .mo .d { position: relative; display: grid; place-items: center; border-radius: 5px; font-size: var(--yd, 12px); line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .mo .d:not(.today) { padding-bottom: var(--ylift, 0px); }
   .mo .d.school { font-weight: 800; }
-  .mo .d.we, .mo .d.out { color: var(--b21-muted); }
-  .mo .d.off { color: var(--b21-muted); background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--k-noschool) 26%, transparent) 4px 6px), var(--b21-surface-2); }
+  .mo .d.we, .mo .d.out { color: var(--mmuted); }
+  .mo .d.off { color: var(--b21-muted); background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--k-noschool) 30%, transparent) 4px 6px), var(--b21-bg); }
   .mo .d.edge { box-shadow: inset 0 0 0 2px var(--b21-accent); }
   .mo .d.today { background: var(--b21-accent); color: var(--b21-on-accent); font-weight: 800; border-radius: 999px; }
-  .mo .d.past:not(.today) { filter: opacity(.3); }
-  .mo .d .dot { position: absolute; bottom: 1px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--k); }
+  .mo .d.past:not(.today) { filter: opacity(var(--ypast, .3)); }
+  .mo .d .dot { position: absolute; bottom: var(--ydotb, 1px); left: 50%; width: var(--ydot, 4px); height: var(--ydot, 4px); margin-left: calc(var(--ydot, 4px) / -2); border-radius: 50%; background: var(--k); }
+  /* Year's header: a smaller title on the left, the key beside it. */
+  #ykey { display: none; }
+  body[data-view="year"] #ykey { display: flex; flex: 1 1 auto; min-width: 0; font-size: clamp(11px, 1.6vmin, 22px); gap: 2px clamp(10px, 2vmin, 28px); }
+  body[data-view="year"] #head { gap: clamp(6px, 1.2vmin, 16px); }
+  body[data-view="year"] #title { flex: 0 1 auto; text-align: left; font-size: clamp(22px, min(4.4vw, 6vh), 64px); padding-left: 2px; }
+  body[data-view="year"] .btn { height: clamp(36px, 6.5vmin, 50px); min-width: clamp(36px, 6.5vmin, 50px); font-size: clamp(13px, 2.6vmin, 20px); }
   .key { flex: 0 0 auto; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; font-size: clamp(11px, 1.8vmin, 15px); font-weight: 700; color: var(--b21-muted); }
   .key li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .key i { display: inline-block; width: 1.4em; height: 1.2em; border-radius: 4px; }
   .key i.today { width: 1.2em; border-radius: 999px; background: var(--b21-accent); }
   .key i.edge { box-shadow: inset 0 0 0 2px var(--b21-accent); }
   .key i.off { background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--k-noschool) 26%, transparent) 4px 6px), var(--b21-surface-2); }
+
+  /* Change color…: the twelve colors below the calendar. The window grows by their height while they show (applyMin). */
+  .drawer { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; margin: 0 calc(-1 * var(--pad)); padding: 12px 16px 14px; background: var(--b21-bg); color: var(--b21-text);
+    border-top: 1px solid var(--b21-border); font-size: 15px; line-height: 1.3; position: relative; z-index: 5; }
+  .dr-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; min-height: 40px; }
+  .dr-head .end { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .mstep { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .mstep button { flex: none; width: 40px; height: 40px; border-radius: 999px; background: var(--b21-surface-2); display: grid; place-items: center; }
+  .mstep svg.i { width: 20px; height: 20px; stroke-width: 2.5; }
+  .dr-title { margin: 0; font-size: 17px; font-weight: 800; white-space: nowrap; }
+  .drawer .sbtn { min-height: 40px; }
+  .csw { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sw { width: 40px; height: 40px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2); }
+  .sw[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2), 0 0 0 2px var(--b21-bg), 0 0 0 5px var(--b21-accent); }
 
   /* Written description */
   .sent { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: .3em; font-size: 24px; overflow: hidden; }
@@ -287,6 +322,7 @@
   <header id="head">
     <button id="prev" class="btn" type="button" aria-label="Previous month" data-t-aria-label="prev"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
     <div id="title" aria-live="polite"></div>
+    <ul id="ykey" class="key"></ul>
     <button id="today" class="btn" type="button" aria-label="Today" data-t-aria-label="b21.today"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></svg><span data-t="b21.today">Today</span></button>
     <button id="next" class="btn" type="button" aria-label="Next month" data-t-aria-label="next"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
   </header>
@@ -297,10 +333,12 @@
   /*
    * The Calendar. Saved with the window (docs/DATA-FORMAT.md):
    *   config (settings, kept by templates): { v: 2, view: 'day' | 'week' | 'month' | 'year' | 'written', weekdays, ccsd,
-   *     countTo: null | { ccsd, d } | { mark, d } | { last: true } | { day }, countAll, dayOfSchool, dim, firstDay, lastDay }
+   *     countTo: null | { ccsd, d } | { mark, d } | { last: true } | { day }, countAll, dayOfSchool, dim, firstDay, lastDay,
+   *     background: 'off' | 'colors', colors: null | twelve color ids, January's first }
    *   content (the teacher's work, left out of templates): { v: 1, marks: [{ id, d, to?, kind, label? }],
    *     imports: [{ id, src: 'file' | 'paste' | 'link', url?, name, events: [{ d, to?, t?, label }] }] }
-   * Everything else is the moment, never saved: the month or week on screen, the tap ring, Edit Calendar, an open sheet.
+   * Everything else is the moment, never saved: the month or week on screen, the tap ring, Edit Calendar, an open sheet,
+   * and Change color… open below the calendar.
    * cal-core.js has the date engine, ccsd21.js the district's school years, ics.js the .ics reader, and links.js the only
    * reads from the network. A press on a day never calls preventDefault() or takes the pointer: the board's drag from
    * inside still starts when it moves.
@@ -323,6 +361,7 @@
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     file: '<path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/>',
     check: '<path d="M20 6L9 17l-5-5"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+    left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>',
     trash: '<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/>',
     star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'
   };
@@ -357,7 +396,7 @@
     today: new Date(today0.getFullYear(), today0.getMonth(), today0.getDate()),
     month: { y: today0.getFullYear(), m: today0.getMonth() }, week: null, year: today0.getFullYear(),
     editing: false, ring: null, ringTimer: 0, press: null, sheet: null, hidden: new Set(), tapped: false, stop: null,
-    partied: null, lastSave: 0, linkErr: new Map(), linkCut: new Map(), minW: 0, minH: 0, skipClick: 0, forms: {}
+    partied: null, lastSave: 0, linkErr: new Map(), linkCut: new Map(), minW: 0, minH: 0, skipClick: 0, forms: {}, drawer: null, cornerH: 0
   };
   m.week = m.today;
   const ccsdBlocks = () => (config.ccsd ? BLOCKS : []);
@@ -420,16 +459,21 @@
       { separator: true },
       { id: 'count', label: Board21.ui('menu.count'), value, sub: rows },
       { id: 'day-of-school', label: Board21.ui('menu.dayOfSchool'), checked: config.dayOfSchool },
-      { id: 'dim', label: Board21.ui('menu.dim'), checked: config.dim }
+      { id: 'dim', label: Board21.ui('menu.dim'), checked: config.dim },
+      { id: 'bg', label: U('menu.bg'), value: U(colorsOn() ? 'menu.bg.colors' : 'menu.bg.off'), sub: [
+        { id: 'bg:off', label: U('menu.bg.off'), checked: !colorsOn() }, { id: 'bg:colors', label: U('menu.bg.colors'), checked: colorsOn() },
+        { separator: true }, { id: 'bg:change', label: U('menu.bg.change'), disabled: locked }] }
     ]);
   }
   Board21.on('menu', id => {
     if (typeof id !== 'string') return;
     if (id === 'edit') { if (!locked) setEditing(!m.editing); return; }
-    if (id.startsWith('view:') && VIEWS.includes(id.slice(5))) { config.view = id.slice(5); clearRing(); return changed(); }
+    if (id.startsWith('view:') && VIEWS.includes(id.slice(5))) { config.view = id.slice(5); clearRing(); if (m.drawer) m.drawer.view0 = null; return changed(); }
     if (id === 'weekdays') { config.weekdays = !config.weekdays; clearRing(); return changed(); }
     if (id === 'ccsd') { config.ccsd = !config.ccsd; return changed(); }
     if (id === 'dim') { config.dim = !config.dim; return changed(); }
+    if (id === 'bg:off' || id === 'bg:colors') { config.background = id.slice(3); if (id === 'bg:off') closeDrawer(true); return changed(); }
+    if (id === 'bg:change') { if (!locked) openDrawer(); return; }
     if (id === 'day-of-school') {
       config.dayOfSchool = !config.dayOfSchool;
       changed();
@@ -456,14 +500,16 @@
 
   // ---- What's shown --------------------------------------------------------------------------------------------
   const W = () => document.documentElement.clientWidth, H = () => document.documentElement.clientHeight;
-  // The view on screen: Edit Calendar shows the Month in place of Day, Year, and Written description; a small window shows
-  // the Day page in place of Month and Week (Year grows the window instead).
+  // The view on screen: Edit Calendar shows the Month in place of Day, Year, and Written description, and Change color…
+  // in place of Day, Week, and Written description; a small window shows the Day page in place of Month and Week (Year
+  // grows the window instead).
   function shownView() {
     let v = config.view;
     if (m.editing && (v === 'day' || v === 'year' || v === 'written')) v = 'month';
+    if (m.drawer && v !== 'year') v = 'month';
     if (v === 'month' || v === 'week') {
       const w = W(), hh = H(), cols = config.weekdays ? 5 : 7, pad = parseFloat(getComputedStyle(document.body).paddingLeft) || 8;
-      if (w < 260 || hh < 220 || (v === 'week' && (w - 2 * pad - (cols - 1) * 4) / cols < 40)) v = m.editing ? v : 'day';
+      if (w < 260 || hh < 220 || (v === 'week' && (w - 2 * pad - (cols - 1) * 4) / cols < 40)) v = m.editing || m.drawer ? v : 'day';
     }
     return v;
   }
@@ -475,6 +521,8 @@
     body.dataset.view = v;
     body.classList.toggle('editing', m.editing);
     body.classList.toggle('narrow', W() < 360);
+    body.classList.toggle('picking', !!m.drawer && v === 'year');
+    setColors(v);
     $('editbar').hidden = !m.editing;
     const hasHead = v === 'month' || v === 'week' || v === 'year';
     $('head').hidden = !hasHead;
@@ -487,6 +535,7 @@
     view.replaceChildren();
     if (v === 'month') monthView(view); else if (v === 'week') weekView(view); else if (v === 'year') yearView(view); else if (v === 'written') writtenView(view); else dayView(view);
     footView(v);
+    drawerView();
     title();
     fitAll();
     if (had) { const el = view.querySelector(`[data-d="${had}"]`); if (el) el.focus({ preventScroll: true }); }
@@ -799,13 +848,40 @@
     for (let i = ls.length - 1; i >= 0 && page.scrollHeight > page.clientHeight + 1; i--) ls[i].hidden = true;
   }
 
+  // ---- Month colors -----------------------------------------------------------------------------------------------
+  const PAL = Cal.COLORS;
+  const colorsOn = () => config.background === 'colors';
+  const colorOf = i => (config.colors && config.colors[i]) || PAL[i].id;
+  // The window's own colors as '#rrggbb' (the SDK's palette), and whether it's dark.
+  function ink() {
+    const cs = getComputedStyle(document.documentElement), hex = k => { const v = cs.getPropertyValue(k).trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null; };
+    return { bg: hex('--b21-bg') || '#ffffff', text: hex('--b21-text') || '#1f2937', muted: hex('--b21-muted') || '#6b7280', dark: document.documentElement.getAttribute('data-b21-theme') === 'dark' };
+  }
+  // A color's shades on this window (Cal.shades), by id, or the neutral tint of Background Off ('off').
+  const toned = new Map();
+  function tone(id) {
+    const k = ink(), key = id + k.bg + k.muted;
+    if (!toned.has(key)) toned.set(key, Cal.shades(id === 'off' ? k.muted : (PAL.find(p => p.id === id) || PAL[0]).base, k.bg, k.dark));
+    return toned.get(key);
+  }
+  // Month view in its month's color: the wash and the ink.
+  function setColors(v) {
+    const on = colorsOn() && v === 'month', b = document.body;
+    b.classList.toggle('mc', on);
+    if (on) { const c = tone(colorOf(m.month.m)); b.style.setProperty('--mwash', c.wash); b.style.setProperty('--mink', c.ink); }
+  }
+
   // ---- Year -------------------------------------------------------------------------------------------------------
+  // Each month on its tile: its color's soft shade, its name in the ink, weekends and letters in the muted shade (with
+  // Background Off, a neutral tint and the window's own ink), and the current month ringed in the tile's ink, never in
+  // the accent of First and last day. A dimmed day reads at least as well on its tile as on the window's background.
   function yearView(view) {
-    const t = m.today, y = m.year, wd = config.weekdays, cols = wd ? 5 : 7;
+    const t = m.today, y = m.year, wd = config.weekdays, cols = wd ? 5 : 7, k = ink();
     $('title').textContent = String(y);
     $('today').hidden = y === t.getFullYear();
     let known = false;
     const months = h('div', { class: 'months' });
+    const ref = Cal.contrast(Cal.mix(k.text, k.bg, 0.3), k.bg);
     for (let mo = 0; mo < 12; mo++) {
       const first = new Date(y, mo, 1), name = head(first, { month: 'long' });
       const g = h('div', { class: 'mg', style: `--cols:${cols}` });
@@ -830,33 +906,46 @@
         if (marks.length) el.append(h('span', { class: 'dot k-' + marks[0].kind, 'aria-hidden': 'true' }));
         g.append(el);
       }
-      months.append(h('div', { class: 'mo' + (y === t.getFullYear() && mo === t.getMonth() ? ' now' : ''), role: 'group', 'aria-label': monthTitle(first) }, h('div', { class: 'mh', 'aria-hidden': 'true', text: name }), g));
+      const pick = !!m.drawer, c = tone(colorsOn() ? colorOf(mo) : 'off');
+      const tile = h('div', { class: 'mo' + (y === t.getFullYear() && mo === t.getMonth() ? ' now' : '') + (pick && m.drawer.m === mo ? ' pick' : ''), 'data-m': String(mo),
+        role: pick ? 'button' : 'group', tabindex: pick ? '0' : false, 'aria-pressed': pick ? String(m.drawer.m === mo) : false, 'aria-label': monthTitle(first) },
+        h('div', { class: 'mh', 'aria-hidden': 'true', text: name }), g);
+      let a = 0.3;
+      while (a < 0.6 && Cal.contrast(Cal.mix(k.text, c.soft, a), c.soft) < ref - 0.005) a += 0.02;
+      tile.style.cssText = `--msoft:${c.soft};--mink:${colorsOn() ? c.ink : 'var(--b21-text)'};--mmuted:${c.muted};--mring:${c.ink};--ypast:${a.toFixed(2)}`;
+      months.append(tile);
     }
-    const key = h('ul', { class: 'key' }, h('li', {}, h('i', { class: 'today' }), Board21.t('b21.today')));
+    const key = $('ykey');
+    key.replaceChildren(h('li', {}, h('i', { class: 'today' }), Board21.t('b21.today')));
     if (known) key.append(h('li', {}, h('i', { class: 'edge' }), Board21.t('key.edges')));
     key.append(h('li', {}, h('i', { class: 'off' }), Board21.t('kind.noschool')));
-    view.append(h('div', { class: 'yr' }, months, key));
+    view.append(h('div', { class: 'yr' }, months));
   }
-  // 4 × 3, 3 × 4, 6 × 2, or 2 × 6: whichever gives the biggest day. Above each month's name, between rows of months, a
-  // space as tall as the name; below it, a third of that.
+  // 4 × 3, 3 × 4, 6 × 2, or 2 × 6: whichever gives the biggest day. The name, the tile's padding, the gaps between tiles,
+  // and the dates all grow with the day. Below each name, a third of its height.
   function fitYear() {
     const box = document.querySelector('.months');
     if (!box) return;
     const w = box.clientWidth, hh = box.clientHeight, cols = config.weekdays ? 5 : 7;
-    const nameOf = cell => Math.max(11, Math.min(22, cell * 0.78));
+    const nameOf = cell => Math.max(12, Math.min(34, cell * 0.62)), padOf = cell => Math.max(4, Math.min(16, cell * 0.22)), gapOf = cell => Math.max(8, Math.min(26, cell * 0.45));
     let best = null;
     for (const [c, r] of [[4, 3], [3, 4], [6, 2], [2, 6]]) {
-      // (The name's size and the day's depend on each other: three rounds settle them.)
+      // (The name's size and the day's depend on each other: four rounds settle them.)
       let cell = (w - (c - 1) * 14) / c / cols;
-      for (let i = 0; i < 3; i++) { const f = nameOf(cell), mh = (hh - (r - 1) * f) / r; cell = Math.min((w - (c - 1) * 14) / c / cols, (mh - f * 1.53) / 7.2); }
+      for (let i = 0; i < 4; i++) {
+        const f = nameOf(cell), p = padOf(cell), g = gapOf(cell), mh = (hh - (r - 1) * g) / r;
+        cell = Math.min(((w - (c - 1) * g) / c - 2 * p) / cols, (mh - f * 1.2 - f / 3 - 2 * p) / 7.2);
+      }
       if (!best || cell > best.cell) best = { c, r, cell };
     }
-    const f = nameOf(best.cell);
-    box.style.setProperty('--yc', best.c); box.style.setProperty('--yr', best.r);
-    box.style.setProperty('--yd', Math.max(10, Math.min(20, best.cell * 0.62)) + 'px');
-    box.style.setProperty('--ydw', Math.max(10, Math.min(14, best.cell * 0.5)) + 'px');
-    box.style.setProperty('--ymh', f + 'px');
-    box.style.setProperty('--ygap', f + 'px'); box.style.setProperty('--ymhb', f / 3 + 'px');
+    const cell = best.cell, f = nameOf(cell), p = padOf(cell), yd = Math.max(10, Math.min(44, cell * 0.62)), dot = Math.max(3, yd * 0.16);
+    const set = (k, v) => box.style.setProperty(k, v);
+    set('--yc', best.c); set('--yr', best.r);
+    set('--yd', yd + 'px'); set('--ydw', Math.max(10, Math.min(26, cell * 0.36)) + 'px');
+    set('--ymh', f + 'px'); set('--ymhb', f / 3 + 'px');
+    set('--ygx', gapOf(cell) + 'px'); set('--ygy', gapOf(cell) + 'px');
+    set('--yp', p + 'px'); set('--yrad', Math.max(8, Math.min(18, cell * 0.4)) + 'px');
+    set('--ydot', dot.toFixed(1) + 'px'); set('--ydotb', Math.max(1, cell * 0.05).toFixed(1) + 'px'); set('--ylift', (dot * 0.9).toFixed(1) + 'px');
   }
 
   // ---- Written description -----------------------------------------------------------------------------------------
@@ -1022,6 +1111,8 @@
   window.addEventListener('blur', dropPress);
   document.addEventListener('pointerup', e => { const p = m.press; if (p && e.pointerId === p.id) { const had = p.hint; endPress(false); if (had) { footView(shownView()); fitAll(); } } });
   $('view').addEventListener('click', e => {
+    const mo = m.drawer && e.target.closest('.mo');
+    if (mo) { m.drawer.m = +mo.dataset.m; m.drawer.focus = null; render(); const t = document.querySelector(`.mo[data-m="${mo.dataset.m}"]`); if (t) t.focus({ preventScroll: true }); return; }
     const el = e.target.closest('[data-d]');
     if (el) {
       if (performance.now() - m.skipClick < 800) return;    // (the release of a long press)
@@ -1035,6 +1126,7 @@
   });
   // The arrow keys move between days, Home and End to the ends of the week, Page Up and Page Down a month.
   $('view').addEventListener('keydown', e => {
+    if (m.drawer && (e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('mo')) { e.preventDefault(); e.target.click(); return; }
     const el = e.target.closest && e.target.closest('.day');
     if (!el) return;
     const d = Cal.parse(el.dataset.d), wd = config.weekdays, col = wd ? (d.getDay() + 6) % 7 : d.getDay(), last = wd ? 4 : 6;
@@ -1066,12 +1158,91 @@
     if (on && locked) return;
     m.editing = !!on;
     clearRing(true);
+    if (on) closeDrawer(true);
     if (!on && m.sheet) closeSheet();
     applyMin(); setMenu(); render();
   }
 
+  // ---- Change color… ----------------------------------------------------------------------------------------------
+  // The twelve colors below the calendar, for the month shown (in Year view, the month tapped). A tap changes it at once.
+  // Opening it turns Month colors on and ends Edit Calendar. The window grows by its height, so the calendar keeps its
+  // size: base is the window's size before, view0 the calendar's height then (at least VIEW_MIN, for a Month in place
+  // of a small window's Day page), and h the height the window asks for, measured again once it has grown. It's at least
+  // DRAWER_W wide, as Edit Calendar is, so the title and the buttons fit; w is the width it then has.
+  const DRAWER_W = 320, VIEW_MIN = 240;
+  const drawerMonth = () => (shownView() === 'year' ? m.drawer.m : m.month.m);
+  function openDrawer() {
+    if (locked) return;
+    if (m.sheet) closeSheet();
+    if (m.editing) { m.editing = false; clearRing(true); }
+    if (!colorsOn()) { config.background = 'colors'; saveConfig(); }
+    const info = Board21.context && Board21.context.window, full = !!(info && info.maximized);
+    const d = m.drawer = { m: m.month.m, base: full ? null : { w: W(), h: H() }, w: Math.max(W(), DRAWER_W), h: H(), view0: Math.max(VIEW_MIN, $('view').clientHeight), tries: 0, focus: 'sw' };
+    corners(); applyMin(); setMenu(); render();
+    if (d.base) { d.h = d.base.h + Math.max(0, d.view0 - $('view').clientHeight); applyMin(); }
+  }
+  function closeDrawer(quiet) {
+    if (!m.drawer) return;
+    const had = $('drawer') && $('drawer').contains(document.activeElement);
+    m.drawer = null;
+    corners(); applyMin(); setMenu();
+    if (!quiet) { render(); if (had) document.body.focus({ preventScroll: true }); }
+  }
+  // Once the window has grown: the height that gives the calendar its size, a few times at most (the board may have no
+  // room). Worked out from the size now, so two resizes heard for one change ask for the same. Nothing is measured while
+  // the window fills the board, or before the page has the size the board gave it; back at its own size, the tries start
+  // again. Opened while filling the board, it grows from the size it comes back at, by the colors' height.
+  function regrow() {
+    const d = m.drawer, info = Board21.context && Board21.context.window;
+    if (!d || !info) return;
+    if (info.maximized) { d.tries = 0; return; }
+    if (Math.abs(W() - info.width) > 1 || Math.abs(H() - info.height) > 1) return;
+    if (!d.base) {
+      const dr = $('drawer');
+      Object.assign(d, { base: { w: W(), h: H() }, w: Math.max(W(), DRAWER_W), h: H(), view0: Math.max(VIEW_MIN, $('view').clientHeight + (dr ? dr.offsetHeight : 0)) });
+    }
+    if (d.view0 == null || Math.abs(W() - d.w) > 1 || d.tries >= 3) return;
+    const lack = d.view0 - $('view').clientHeight;
+    if (Math.abs(lack) > 1) { d.tries++; d.h = Math.max(d.base.h, Math.round(H() + lack)); applyMin(); }
+  }
+  function setColor(i, id) {
+    const list = PAL.map((p, j) => colorOf(j));
+    list[i] = id;
+    config.colors = Cal.readColors(list); config.background = 'colors';
+    saveConfig(); setMenu(); render();
+  }
+  function drawerStep(n) {
+    if (shownView() === 'year') { m.drawer.m = (m.drawer.m + n + 12) % 12; render(); } else step(n);
+  }
+  // The month's name as a date writes it: December, diciembre, декабря, грудня (for {month} color).
+  const monthWord = i => (new Intl.DateTimeFormat(Board21.locale, { month: 'long', day: 'numeric' }).formatToParts(new Date(2026, i, 1)).find(p => p.type === 'month') || {}).value || '';
+  function drawerView() {
+    let dr = $('drawer');
+    if (!m.drawer) { if (dr) dr.remove(); return; }
+    const a = document.activeElement, keep = dr && dr.contains(a) ? (a.dataset.color ? 'sw:' + a.dataset.color : a.id) : null;
+    const i = drawerMonth(), cur = colorOf(i), own = PAL[i].id, title = Board21.t('color.title', { month: monthWord(i) });
+    if (!dr) { dr = h('div', { id: 'drawer', class: 'drawer', role: 'dialog', 'aria-labelledby': 'dr-h' }); document.body.insertBefore(dr, $('layer')); }
+    dr.style.paddingBottom = m.cornerH ? Math.max(14, m.cornerH + 4) + 'px' : '';
+    dr.replaceChildren(
+      h('div', { class: 'dr-head' },
+        h('div', { class: 'mstep' },
+          h('button', { type: 'button', id: 'dr-prev', 'aria-label': Board21.t('prev'), onclick: () => drawerStep(-1) }, icon('left')),
+          h('h2', { class: 'dr-title', id: 'dr-h', text: title }),
+          h('button', { type: 'button', id: 'dr-next', 'aria-label': Board21.t('next'), onclick: () => drawerStep(1) }, icon('right'))),
+        h('span', { class: 'end' },
+          cur !== own ? h('button', { class: 'sbtn', type: 'button', id: 'dr-reset', onclick: () => setColor(i, own) }, Board21.t('color.use', { color: Board21.t('color.' + own) })) : null,
+          h('button', { class: 'sbtn primary', type: 'button', id: 'dr-done', onclick: () => closeDrawer() }, Board21.t('b21.done')))),
+      h('div', { class: 'csw', role: 'group', 'aria-label': Board21.t('color.group') }, PAL.map(p => h('button', { class: 'sw', type: 'button', 'data-color': p.id,
+        title: Board21.t('color.' + p.id), 'aria-label': Board21.t('color.' + p.id), 'aria-pressed': String(cur === p.id), style: `--c:${tone(p.id).band}`, onclick: () => setColor(i, p.id) }))));
+    const want = m.drawer.focus === 'sw' ? 'sw:' + cur : keep;
+    m.drawer.focus = null;
+    const el = !want ? null : want.startsWith('sw:') ? dr.querySelector(`.sw[data-color="${want.slice(3)}"]`) : $(want);
+    if (el) el.focus({ preventScroll: true }); else if (keep === 'dr-reset') $('dr-done').focus({ preventScroll: true });
+  }
+
   // ---- Sheets -----------------------------------------------------------------------------------------------------
   function openSheet(s, node) {
+    closeDrawer(true);
     m.sheet = s;
     s.back = s.back || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
     const layer = $('layer');
@@ -1105,6 +1276,7 @@
     else { const d = s.d && document.querySelector(`[data-d="${s.d}"]`); if (d) d.focus({ preventScroll: true }); }
   }
   document.addEventListener('keydown', e => {
+    if (!m.sheet && m.drawer && e.key === 'Escape') { e.preventDefault(); closeDrawer(); return; }
     if (!m.sheet) return;
     if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
     if (e.key !== 'Tab') return;
@@ -1495,32 +1667,40 @@
     locked = !!v;
     if (locked) {
       endPress(true);
+      closeDrawer(true);
       if (m.sheet) { keepSheet(); closeSheet(true); }   // (what was typed is saved first)
       if (m.editing) m.editing = false;
     }
     applyMin(); setMenu(); render();
   }
   // The window's minimum: Year 840 × 600 (not while editing), Edit Calendar 320 × 340, a sheet 360 × 440, the import
-  // sheet 420 × 480. The largest that applies.
+  // sheet 420 × 480. The largest that applies. Change color… is at least 320 wide, and adds its own height to that, or to
+  // the window's size before.
   function applyMin() {
     let w = 0, hh = 0;
     const want = (a, b) => { w = Math.max(w, a); hh = Math.max(hh, b); };
     if (config.view === 'year' && !m.editing) want(840, 600);
     if (m.editing) want(320, 340);
     if (m.sheet && m.sheet.type !== 'count') { if (m.sheet.type === 'ics') want(420, 480); else want(360, 440); }
+    if (m.drawer) { const b = m.drawer.base; want(Math.max(DRAWER_W, b ? b.w : 0), b ? m.drawer.h : 0); }
     if (w === m.minW && hh === m.minH) return;
     m.minW = w; m.minH = hh;
     Board21.window.setMinSize(w || null, hh || null);
   }
   // Filling the board, the foot and header keep clear of the board's buttons in the corners.
+  // With Change color… open, the colors take the bottom edge, clear of the board's buttons wherever they sit over it.
   function corners() {
-    const info = Board21.context && Board21.context.window, c = info && info.maximized && info.corners;
-    document.body.style.paddingBottom = c && c.height ? `max(var(--pad), ${c.height + 4}px)` : '';
-    document.body.style.paddingTop = c && c.top ? `max(var(--pad), ${c.top + 4}px)` : '';
+    const info = Board21.context && Board21.context.window, c = info && info.corners, full = !!(info && info.maximized);
+    m.cornerH = c && c.height ? c.height : 0;
+    document.body.style.paddingBottom = m.drawer ? '0px' : full && m.cornerH ? `max(var(--pad), ${m.cornerH + 4}px)` : '';
+    document.body.style.paddingTop = full && c && c.top ? `max(var(--pad), ${c.top + 4}px)` : '';
+    const dr = $('drawer');
+    if (dr) dr.style.paddingBottom = m.cornerH ? Math.max(14, m.cornerH + 4) + 'px' : '';
   }
   let lastShown = null;
-  Board21.on('resize', () => { if (!started) return; corners(); const v = shownView(); if (v !== lastShown) { lastShown = v; render(); } else fitAll(); });
-  addEventListener('resize', () => { if (!started) return; const v = shownView(); if (v !== lastShown) { lastShown = v; render(); } else fitAll(); });
+  Board21.on('resize', () => { if (!started) return; corners(); const v = shownView(); if (v !== lastShown) { lastShown = v; render(); } else fitAll(); regrow(); });
+  addEventListener('resize', () => { if (!started) return; const v = shownView(); if (v !== lastShown) { lastShown = v; render(); } else fitAll(); regrow(); });
+  Board21.on('theme', () => { if (started) render(); });   // (the colors are drawn for light or dark)
   Board21.on('config', c => { config = Cal.readConfig(c); reindex(); applyMin(); setMenu(); render(); });
   Board21.on('data', d => {
     content = Cal.readContent(d);
@@ -1554,6 +1734,9 @@
   Board21.ready().then(ctx => {
     config = Cal.readConfig(ctx.config);
     content = Cal.readContent(ctx.data);
+    // A Calendar with nothing saved opens with Month colors, and saves them. That's a new one, or one already on a board
+    // that was never changed or marked: the board can't tell them apart. One with a setting or a date saved keeps Off.
+    if (!ctx.config && !content.marks.length && !content.imports.length) { config.background = 'colors'; saveConfig(); }
     locked = !!ctx.locked; kiosk = !!ctx.kiosk; started = performance.now();
     reindex(); corners(); applyMin(); setMenu(); render();
     lastShown = shownView();
