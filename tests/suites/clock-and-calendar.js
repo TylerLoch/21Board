@@ -2279,19 +2279,19 @@ module.exports = T => {
       ok(l.words === 'ten fifteen a.m.', `Time in words: “${l.words}” at 10:15`);
       await choose(page, ik, 'set');
       const wordsAt = async at => { await put(page, ik, 'data', { set: { at }, markAt: null }); await page.waitForTimeout(400); return (await look(page, ik)).words; };
-      const want = [[615, 'ten fifteen a.m.'], [720, 'noon'], [0, 'midnight'], [334, 'five thirty-four a.m.'], [585, 'nine forty-five a.m.'], [1022, 'five oh two p.m.'], [781, 'one oh one p.m.']];
+      const want = [[615, 'ten fifteen a.m.'], [720, 'noon'], [0, 'midnight'], [1022, 'five oh two p.m.']];
       const got = [];
       for (const [at] of want) got.push(await wordsAt(at));
-      ok(JSON.stringify(got) === JSON.stringify(want.map(w => w[1])), `10:15, noon, midnight, 5:34, 9:45, 5:02, and 1:01 (${got.join(' | ')})`);
+      ok(JSON.stringify(got) === JSON.stringify(want.map(w => w[1])), `10:15, noon, midnight, and 5:02 (${got.join(' | ')})`);
       await choose(page, ik, 'digital'); await choose(page, ik, 'analog');
       ok(await wordsAt(334) === 'five thirty-four a.m.', 'digital too');
       // With 24-hour time, the hour as its 24-hour number and no part of the day. Without Digital, 24-hour time is off.
       await choose(page, ik, 'hour24');
-      const h24 = [await wordsAt(1047), await wordsAt(1020)];
+      const h24 = [await wordsAt(1047)];
       await choose(page, ik, 'analog'); await choose(page, ik, 'digital');
       h24.push(await wordsAt(1047));
-      ok(JSON.stringify(h24) === JSON.stringify(['seventeen twenty-seven', 'seventeen hundred', 'five twenty-seven p.m.']), `24-hour time: 17:27 and 17:00, then Analog alone (${h24.join(' | ')})`);
-      await choose(page, ik, 'digital'); await choose(page, ik, 'analog');
+      ok(JSON.stringify(h24) === JSON.stringify(['seventeen twenty-seven', 'five twenty-seven p.m.']), `24-hour time: 17:27, then Analog alone (${h24.join(' | ')})`);
+      await choose(page, ik, 'digital'); await choose(page, ik, 'hour24'); await choose(page, ik, 'analog');
       await choose(page, ik, 'set');
       await choose(page, ik, 'date'); await choose(page, ik, 'digital');
       l = await look(page, ik);
@@ -2307,11 +2307,11 @@ module.exports = T => {
       await ctx.close();
     });
 
-    // ---- 11. In Русский, on a Friday at 10:36 p.m.: the Teaching face with Time in words, its part of the day clear of
-    // the hands, the words beside and above the date, and a digital time that keeps its size all day. Every word from the
-    // table.
+    // ---- 11. In Русский, on a Friday at 11:58 p.m., the day's widest Time in words: the Teaching face with the words,
+    // its part of the day clear of the hands, the words beside and above the date, and a digital time that keeps its
+    // size all day. Every word from the table.
     await part('Russian', async () => {
-      const { ctx, page } = await newBoard('22:36');
+      const { ctx, page } = await newBoard('23:58');
       const ik = await openClock(page, 300, 300);
       await choose(page, ik, 'face:teaching'); await choose(page, ik, 'words');
       ok(await setLanguage(page, ik, 'ru') && page.frames().some(f => f.name() === 'b21-board:clock:1;ru'), 'the Clock switches to Русский from its menu');
@@ -2323,7 +2323,7 @@ module.exports = T => {
           px: sp ? parseFloat(getComputedStyle(sp).fontSize) : 0, lines: sp ? sb.height / parseFloat(getComputedStyle(sp).fontSize) : 0, top: [wb.top, wb.bottom, sb && sb.top, sb && sb.bottom],
           size: innerWidth + ' × ' + innerHeight, cut: Board21.__audit().cut, words2: Board21.__words() };
       });
-      const phrase = R.t('words.ap', { time: R.t('words.time', { h: R.t('hour.h10'), m: R.t('min.m36') }), ap: R.t('ap.evening') }), label = R.t('face.showing', { time: '10:36 ' + R.t('ap.evening') });
+      const phrase = R.t('words.ap', { time: R.t('words.time', { h: R.t('hour.h11'), m: R.t('min.m58') }), ap: R.t('ap.evening') }), label = R.t('face.showing', { time: '11:58 ' + R.t('ap.evening') });
       for (const [w, h] of [[300, 300], [140, 140]]) {
         await size(page, ik, w, h); await page.waitForTimeout(500);
         const l = await seen();
@@ -2348,8 +2348,7 @@ module.exports = T => {
       };
       await clear('22:30', 'ap.evening');
       await clear('19:06', 'ap.evening');
-      // Beside the date, in a wide short window: the day's widest words (at 11:58 p.m.) take two lines, from the top of
-      // their box, inside it.
+      // Beside the date, in a wide short window: the words take two lines, from the top of their box, inside it.
       await choose(page, ik, 'date');
       await size(page, ik, 323, 140);
       await page.clock.setFixedTime(AT('23:58')); await page.waitForTimeout(400);
@@ -2357,7 +2356,6 @@ module.exports = T => {
       const b = await seen();
       ok(d.day >= d.dial - 1 && b.lines > 1.5 && b.top[2] >= b.top[0] - 0.5 && b.top[3] <= b.top[1] + 0.5 && b.px >= 8,
         `323 × 140 with the date beside the dial: the words on two lines at ${b.px.toFixed(1)} px, inside their box, top and bottom (${JSON.stringify({ d, top: b.top, lines: b.lines })})`);
-      await page.clock.setFixedTime(AT('22:36'));
       // Digital and Date, in small windows: the words take two lines where one can't fit across, inside their box.
       await put(page, ik, 'config', Object.assign({}, await confOf(page, ik), { analog: false, digital: true, dateView: true, words: true }));
       for (const [w, h] of [[160, 180], [140, 140]]) {

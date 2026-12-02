@@ -119,7 +119,7 @@ Board21.words({
       ru: 'полдень',
       uk: 'полудень' },
     'words.oclock': { note: 'On the hour with 12-hour time, 1:00 to 11:00: five o’clock. {h} is the hour from the hour rows below, such as ten, las diez, десять, or десята. The count is the hour.',
-      en: { one: '{h} o\'clock', other: '{h} o\'clock' },
+      en: { one: '{h} o’clock', other: '{h} o’clock' },
       es: { one: '{h} en punto', other: '{h} en punto' },
       ru: { one: '{h}', few: '{h} часа', many: '{h} часов', other: '{h} часа' },
       uk: { one: '{h} година', few: '{h} година', many: '{h} година', other: '{h} година' } },

@@ -603,7 +603,7 @@ const TIME_IN_WORDS = {
     '17:27': ['five twenty-seven p.m.', 'las cinco veintisiete p.m.', 'пять двадцать семь дня', 'п’ята двадцять сім дня'],
     '17:05': ['five oh five p.m.', 'las cinco y cinco p.m.', 'пять ноль пять дня', 'п’ята нуль п’ять дня'],
     '5:10': ['five ten a.m.', null, null, null],
-    '17:00': ["five o'clock p.m.", 'las cinco en punto p.m.', 'пять часов дня', 'п’ята година дня'],
+    '17:00': ['five o’clock p.m.', 'las cinco en punto p.m.', 'пять часов дня', 'п’ята година дня'],
     '12:00': ['noon', null, null, null],
     '0:00': ['midnight', null, null, null],
     '0:30': ['twelve thirty a.m.', null, null, null],
