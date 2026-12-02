@@ -1032,7 +1032,7 @@ module.exports = T => {
     const want = { timer: 'Count down with presets and an alarm.', 'task-timer': 'Count down a schedule of activities on a pie, with an alarm.', calendar: 'See the month, mark days, and count down.',
       clock: 'Show the time, analog or digital, and the date.', notes: 'Write directions, reminders, or the day’s agenda.', 'name-picker': 'Pick names at random, or make groups and brackets.',
       'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll one to six dice.', 'traffic-light': 'Show noise level or work time in red, yellow, and green.',
-      'youtube-player': 'Play a video or Google Slides.', image: 'Show a picture you open or paste.', '21sketch': 'Draw with the district’s whiteboard app.',
+      'youtube-player': 'Show a video, Google Slides, or a picture.', image: 'Try the Picture as it was.', '21sketch': 'Draw with the district’s whiteboard app.',
       '21doccam': 'Show work with the district’s document camera app.', 'zones-check-in': 'Check in on how your class feels.',
       weather: 'See the weather and what to wear.' };
     const offTips = Object.keys(want).filter(id => tips[id] !== want[id]);
@@ -1066,7 +1066,7 @@ module.exports = T => {
     ok(dupSays.some(t => /^Page 3 · .+ is ready\.$/.test(t)) && !dupSays.some(t => / is a copy\.$/.test(t)), `Duplicate this page says the copy is ready (${dupSays.join(' | ')})`);
 
     // Timer: Play sound, as Task Timer says it.
-    const menuOf = ik => page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.map(i => i.heading ? `[${i.label}]` : (i.checked ? '✓ ' : '') + i.label).join(' | '), ik);
+    const menuOf = ik => page.evaluate(ik => { const row = i => i.heading ? `[${i.label}]` : i.sub ? `${i.label} › ` + i.sub.map(row).join(' | ') : (i.checked ? '✓ ' : '') + i.label; return window.__board21.state.wins.get(ik).menuItems.map(row).join(' | '); }, ik);
     for (const id of ['timer', 'task-timer']) await page.evaluate(id => window.__board21.openWidget(id), id);
     ok(await eventually(async () => /(^| \| )Play sound( \||$)/.test(await menuOf('timer:1'))), `Timer’s menu says “Play sound” (${await menuOf('timer:1')})`);
     ok(await eventually(async () => await menuOf('task-timer:1') === 'Undo | Start over | Reset activity | Edit schedule…'), `Task Timer’s menu in sentence case, and nothing a button on its face does (${await menuOf('task-timer:1')})`);
@@ -1692,11 +1692,11 @@ module.exports = T => {
     ok(vpHelp === 'From YouTube, Google Drive, Vimeo, or Google Slides.', `the Player’s help: “${vpHelp}”`);
     await ytShow(page, 'hello there', vp);
     const vpErr = (await ytLook(page, vp)).err;
-    ok(vpErr === 'Paste a YouTube, Drive, Vimeo, or Slides link.' && vpErr === VMSG.none, `the Player’s error: “${vpErr}”`);
-    const pic = await B(() => window.__board21.openWidget('image')); await connected(pic);
+    ok(vpErr === 'That’s not a video link. Copy a YouTube, Drive, Vimeo, or Slides link.' && vpErr === VMSG.none, `the Player’s error: “${vpErr}”`);
+    const pic = await B(() => window.__board21.openWidget('youtube-player', { fresh: true })); await connected(pic);
     await picOpen(page, picFile('notes.txt', Buffer.from('hello'), 'text/plain'), pic, PMSG.type);
     const picErr = (await picLook(page, pic)).err;
-    ok(picErr === 'Can’t show that file. Choose a PNG, JPEG, GIF, WebP, AVIF, or SVG.' && picErr === PMSG.type, `the Picture’s error: “${picErr}”`);
+    ok(picErr === 'Can’t show that file. Choose a picture or a video.' && picErr === PMSG.type, `the Player’s error for a file that isn’t a picture or a video: “${picErr}”`);
     await page.setInputFiles('#photo-input', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await page.waitForSelector('#modal.open');
     const photoErr = (await page.locator('#modal.open p').innerText()).replace(/\s+/g, ' ');
     await page.locator('#modal.open .btn', { hasText: 'OK' }).click(); await page.waitForTimeout(200);

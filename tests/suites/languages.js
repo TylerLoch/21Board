@@ -250,10 +250,12 @@ module.exports = T => {
     ok(fl.sub.r <= fl.menu.l + 0.5 && fl.sub.l >= 0 && fl.sub.t >= 0 && fl.sub.r <= fl.vw && fl.sub.b <= fl.vh, `at the right edge the flyout opens on the menu’s left, fully on screen (${JSON.stringify({ menu: fl.menu, sub: fl.sub })})`);
     await page.screenshot({ path: OUT + 'language-flyout-edge.png' });
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
-    // At Size 200%, the menu in two columns: the flyout beside it, as compact and tight as the menu, fully on screen.
+    // At Size 200%, the menu in two columns: the flyout beside it, as compact and tight as the menu, fully on screen. (A
+    // Clock's menu is long enough for two columns.)
     await B(() => window.__board21.setBoardScale(2)); await page.waitForTimeout(400);
-    await B(() => window.__board21.setRect('timer:1', { x: 10, y: 10, w: 300, h: 250 })); await page.waitForTimeout(400); await up(page, 'timer:1');
-    await openMenu(page, 'timer:1'); await page.click('#menu [data-act="lang"]'); await page.waitForSelector('#menu-sub.open'); await page.waitForTimeout(300);
+    await B(() => window.__board21.openWidget('clock')); await up(page, 'clock:1');
+    await B(() => window.__board21.setRect('clock:1', { x: 10, y: 10, w: 300, h: 250 })); await page.waitForTimeout(400); await up(page, 'clock:1');
+    await openMenu(page, 'clock:1'); await page.click('#menu [data-act="lang"]'); await page.waitForSelector('#menu-sub.open'); await page.waitForTimeout(300);
     fl = await flyout(page);
     const cls = await B(() => ['menu', 'menu-sub'].map(id => ['compact', 'tight', 'cols'].filter(c => document.getElementById(id).classList.contains(c)).join(' ')));
     ok(cls[0] === 'compact tight cols' && cls[1] === 'compact tight' && (fl.sub.l >= fl.menu.r - 0.5 || fl.sub.r <= fl.menu.l + 0.5) && fl.sub.l >= 0 && fl.sub.t >= 0 && fl.sub.r <= fl.vw && fl.sub.b <= fl.vh,

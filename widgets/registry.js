@@ -58,7 +58,7 @@ self.BOARD21_WIDGETS = [
     id: 'timer',
     name: 'Timer',
     description: 'Count down with presets and an alarm.',
-    version: '2.0.0',
+    version: '2.1.0',
     entry: 'widgets/timer/index.html',
     files: ['widgets/timer/index.html', 'widgets/timer/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],
@@ -218,7 +218,7 @@ self.BOARD21_WIDGETS = [
     id: 'first-then-board',
     name: 'First/Then Board',
     description: 'Pick a First card and a Then card, and mark each one done.',
-    version: '1.0.0',
+    version: '2.0.0',
     entry: 'widgets/first-then-board/index.html',
     files: ['widgets/first-then-board/index.html', 'widgets/first-then-board/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],
@@ -270,30 +270,35 @@ self.BOARD21_WIDGETS = [
     permissions: []
   },
   {
-    // Its window plays a video from another company's site, YouTube, Google Drive, or Vimeo, or Google Slides (README).
-    // Its id is from when it played YouTube only, kept so saved boards and files still open it.
+    // Its window plays a video from another company's site, YouTube, Google Drive, or Vimeo, or Google Slides (README),
+    // or shows a picture opened, pasted, or dropped (board.js section 15c opens one for each picture pasted or dropped
+    // on the board). Its id is from when it played YouTube only, kept so saved boards and files still open it.
     id: 'youtube-player',
     name: 'Player',
-    description: 'Play a video or Google Slides.',
+    description: 'Show a video, Google Slides, or a picture.',
     version: '1.0.0',
     entry: 'widgets/youtube-player/index.html',
     files: ['widgets/youtube-player/index.html', 'widgets/youtube-player/video-links.js', 'widgets/youtube-player/words.js'],   // (the board loads video-links.js too)
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#b91c1c',
     icon: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>',
-    // YouTube's player must be at least 200 × 200 px (kept for all four): where the board draws the window smaller
-    // than its CSS size, the widget raises its minimum to match (Board21.window.setMinSize). No shape lock: Shorts are
-    // tall. A deck locks it to 16:9 itself (Lock 16:9 shape).
-    window: { width: 480, height: 270, minWidth: 200, minHeight: 200 },
+    // Picture's least size, 160 × 120, so a picture's window keeps its shape when it opens again, from a file too.
+    // With a video, slides, or the link box, the widget raises it (Board21.window.setMinSize): YouTube's player must be
+    // at least 200 × 200 px (kept for all four), more where the board draws the window smaller than its CSS size. No
+    // shape lock: Shorts are tall. A deck locks it to 16:9 itself (Lock 16:9 shape). A picture gives the window its own
+    // shape.
+    window: { width: 480, height: 270, minWidth: 160, minHeight: 120 },
     clash: 'later',   // its content is which video, like a timer's time
     permissions: []
   },
   {
-    // A picture opened, pasted or dropped on the board (board.js section 15c opens one of these for each). Its id is
-    // 'image', so that a new name changes nothing saved.
+    // Old Picture: the Picture widget, whose work the Player took in 2026.12.01-12. Every saved Picture window opens as a
+    // Player (board.js, Merge.MOVED). It stays, in Developer mode only, so that a Picture window Board Sync brings from a
+    // device on an older release still opens until 21Board next starts and makes it a Player.
     id: 'image',
-    name: 'Picture',
-    description: 'Show a picture you open or paste.',
+    name: 'Old Picture',
+    sortAs: 'Player 2',   // (its tile right after the Player's)
+    description: 'Try the Picture as it was.',
     version: '1.0.0',
     entry: 'widgets/image/index.html',
     files: ['widgets/image/index.html', 'widgets/image/words.js'],
@@ -302,7 +307,8 @@ self.BOARD21_WIDGETS = [
     icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.8" cy="9.8" r="1.7"/><path d="M3.5 17.5l5.2-5.2 3.8 3.8 2.6-2.6 5.4 5.4"/></svg>',
     window: { width: 480, height: 360, minWidth: 160, minHeight: 120 },
     clash: 'later',   // its content is which picture, a choice (Board history keeps the other)
-    permissions: []
+    permissions: [],
+    devOnly: true   // (listed in Developer mode only, with the DEV tag)
   },
   {
     // Teach's canvas and steps, its keys, and History drawn as Desmos draws its lines. Desmos's math, through its

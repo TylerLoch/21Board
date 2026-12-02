@@ -25,6 +25,11 @@ Board21.words({
       es: 'Reanudar',
       ru: 'Продолжить',
       uk: 'Продовжити' },
+    startOver: { note: 'The main button at time’s up, and its screen reader name. It runs the same time again. Where it has no room, the button shows ▶ alone. Glossary: start over.',
+      en: 'Start over',
+      es: 'Empezar de nuevo',
+      ru: 'Начать заново',
+      uk: 'Почати знову' },
 
     almost: { note: 'Screen readers only, as the warning starts. The time, not a task, is nearly up. Glossary: almost done.',
       en: 'Almost done',
@@ -41,31 +46,33 @@ Board21.words({
       es: 'En marcha',
       ru: 'Идёт',
       uk: 'Триває' },
-    timesUp: { note: 'Screen readers only, when the time is up. Glossary: time’s up.',
+    timesUp: { note: 'Shown big with a bell in place of the time when the time is up. It may take two lines. Screen readers hear it then too. Glossary: time’s up.',
       en: 'Time’s up!',
       es: '¡Se acabó el tiempo!',
       ru: 'Время вышло!',
       uk: 'Час сплив!' }
   },
   board: {
-    'title.done': { note: 'Title bar when the time is up.', en: 'Done!' },
+    'title.timesUp': { note: 'Title bar when the time is up. The title bar pulses then.', en: 'Time’s up' },
     'title.warn': { note: 'Title bar in the warning minutes, when time is almost up.', en: 'Almost done' },
     'title.running': { note: 'Title bar while it counts down.', en: 'Running' },
     'title.paused': { note: 'Title bar when it stops partway.', en: 'Paused' },
 
     'menu.minus': { note: 'Menu row. Takes one minute off the time. Shows only with more than a minute left. It was the −1:00 button.', en: 'Subtract one minute' },
 
-    'sound.beep': { note: 'Menu rows from Beep to Alarm are the alarm sounds. Picking one plays it.', en: 'Beep' },
+    sound: { note: 'Menu row that opens the alarm sounds beside the menu. The chosen sound shows at its right. At time’s up the sound rings for 30 seconds.', en: 'Sound' },
+    'sound.beep': { note: 'Rows beside Sound, from Beep to Alarm, are the alarm sounds. Picking one plays it.', en: 'Beep' },
     'sound.chime': { en: 'Chime' },
     'sound.bell': { en: 'Bell' },
     'sound.marimba': { note: 'The instrument.', en: 'Marimba' },
     'sound.gentle': { note: 'A soft, slow sound.', en: 'Gentle' },
     'sound.alarm': { note: 'A loud, buzzing sound.', en: 'Alarm' },
     'sound.off': { note: 'Menu row. No sound at the end.', en: 'No sound' },
-    'sound.test': { note: 'Menu row. Plays the chosen sound once.', en: 'Play sound' },
+    'sound.test': { note: 'Row beside Sound, while a sound is picked. Plays it once.', en: 'Play sound' },
 
     warn: { note: 'Menu heading over the warning choices: Off, 1m, 2m, and 5m. Also the row’s name for screen readers. In its last minutes the timer turns amber.', en: 'Warning' },
-    'warn.off': { note: 'A choice under Warning, three letters at most. No warning.', en: 'Off' }
+    'warn.off': { note: 'A choice under Warning, three letters at most. No warning.', en: 'Off' },
+    'warn.sound': { note: 'Menu row under Warning. When checked, a soft tone plays as the warning starts. Off at first. Shows only while a warning and a sound are picked.', en: 'Warning sound' }
   },
   dynamic: ['sound.']
 });

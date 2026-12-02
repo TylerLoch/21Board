@@ -269,7 +269,7 @@
   "ru": "скрыть",
   "uk": "сховати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Clock Quiz \"Hide the time\": \"Ocultar la hora\", \"Скрыть время\", \"Сховати час\". Stopwatch \"Time hidden\": \"Tiempo oculto\", \"Время скрыто\", \"Час сховано\". One verb for hide in every widget."
+  "note": "Clock's Read the clock \"Hide the time\": \"Ocultar la hora\", \"Скрыть время\", \"Сховати час\". Stopwatch \"Time hidden\": \"Tiempo oculto\", \"Время скрыто\", \"Час сховано\". One verb for hide in every widget."
  },
  {
   "en": "noon; midnight",
@@ -277,7 +277,7 @@
   "ru": "полдень; полночь",
   "uk": "полудень; північ",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Clock's Time in words, lowercase. uk північ also means north."
+  "note": "The Clock's Words line, lowercase. uk північ also means north."
  },
  {
   "en": "o'clock",
@@ -301,7 +301,15 @@
   "ru": "пять двадцать семь",
   "uk": "п’ята двадцять сім",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The time as a digital clock says it, in the Clock's Time in words. The hour, the minutes, and the part of the day: \"five twenty-seven p.m.\", \"las cinco veintisiete p.m.\", \"пять двадцать семь дня\", \"п’ята двадцять сім дня\". Minutes 1 to 9: \"five oh five\", \"las cinco y cinco\", \"пять ноль пять\", \"п’ята нуль п’ять\". ru and uk minutes take the feminine, for минута and хвилина: \"час двадцать одна\", \"перша двадцять одна\". With 24-hour time: \"seventeen hundred\", \"las diecisiete en punto\", \"семнадцать часов\", \"сімнадцята година\"."
+  "note": "The time as a digital clock says it, in the Clock's Words line. The hour, the minutes, and the part of the day: \"five twenty-seven p.m.\", \"las cinco veintisiete p.m.\", \"пять двадцать семь дня\", \"п’ята двадцять сім дня\". Minutes 1 to 9: \"five oh five\", \"las cinco y cinco\", \"пять ноль пять\", \"п’ята нуль п’ять\". ru and uk minutes take the feminine, for минута and хвилина: \"час двадцать одна\", \"перша двадцять одна\". With 24-hour time: \"seventeen hundred\", \"las diecisiete en punto\", \"семнадцать часов\", \"сімнадцята година\"."
+ },
+ {
+  "en": "set the clock to (a time); yes!",
+  "es": "pon el reloj a las; ¡Sí!",
+  "ru": "покажи на часах; Верно!",
+  "uk": "покажи на годиннику; Правильно!",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The Clock's Set the clock, to students: tú, ты, and ти. es takes la for 1 o'clock: \"Pon el reloj a la 1:30\", \"a las 4:30\". The cheer, then the time: \"¡Sí! El reloj marca las 4:30\", \"Верно! Часы показывают 4:30\", \"Правильно! Годинник показує 4:30\"."
  },
  {
   "en": "clock hand",
@@ -405,7 +413,7 @@
   "ru": "Начать заново",
   "uk": "Почати знову",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Name Picker and Zones \"Start over\"."
+  "note": "Name Picker, Zones, Task Timer, and First/Then \"Start over\"."
  },
  {
   "en": "tap",
@@ -1077,7 +1085,7 @@
   "ru": "тема",
   "uk": "тема",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "A widget's set of colors. es masculine: \"🌈 Clásico\"."
+  "note": "A widget's set of colors. es masculine: \"Clásico\"."
  },
  {
   "en": "mark done (a card or a task)",
@@ -1085,7 +1093,7 @@
   "ru": "отметить, что готово",
   "uk": "позначити як готове",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "First/Then Board's ⭐. ru not \"как готовое\", which reads as ready-made."
+  "note": "Old First/Then's ⭐. First/Then Board marks a card with a tap and shows no words for it. ru not \"как готовое\", which reads as ready-made."
  },
  {
   "en": "swap (trade places)",
@@ -2013,7 +2021,7 @@
   "ru": "Показать",
   "uk": "Показати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The heading of an empty Picture window names what to do, like a button: \"Mostrar una imagen\", \"Показать картинку\", \"Показати картинку\". The Player's empty window is \"Paste a link\" now, and its button \"Show\": \"Mostrar\", \"Показать\", \"Показати\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock Quiz: \"Mostrar la hora\", \"Показать время\", \"Показати час\"."
+  "note": "The heading of an empty Picture window names what to do, like a button: \"Mostrar una imagen\", \"Показать картинку\", \"Показати картинку\". The Player's link box has the button \"Show\": \"Mostrar\", \"Показать\", \"Показати\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock's Read the clock: \"Mostrar la hora\", \"Показать время\", \"Показати час\"."
  },
  {
   "en": "picture",
@@ -2109,7 +2117,7 @@
   "ru": "ссылка",
   "uk": "посилання",
   "source": "NL-2023-10-ES p6 (https://drive.google.com/file/d/1kF_RBmMaYG7osDDYSBVjl7au_G3iJ5em/view); NL-2023-10-RU p6 (https://drive.google.com/file/d/1UA0htY37lz7dwua55YO33E-od4WvlykI/view); NL-2023-10-UK p6 (https://drive.google.com/file/d/16jX2LXH6mrKVl5c2JmJ44TH_0A0i4r1i/view)",
-  "note": "District: \"haga clic en los enlaces\", \"нажмите на ссылку\", \"натисніть на посилання\". Write \"enlace\", not \"liga\", which Mexicans say aloud, or Google's \"vínculo\". To the teacher: \"Pega un enlace de video\", \"Вставьте ссылку\", \"Вставте посилання\". The Player's heading, \"Paste a link\": \"Pegar un enlace\", \"Вставить ссылку\", \"Вставити посилання\". A link from a site: \"ссылка с YouTube\", \"посилання з YouTube\". uk \"посилання\" is neuter and never declines: \"Потрібне посилання\". Brands never decline."
+  "note": "District: \"haga clic en los enlaces\", \"нажмите на ссылку\", \"натисніть на посилання\". Write \"enlace\", not \"liga\", which Mexicans say aloud, or Google's \"vínculo\". To the teacher: \"Copia un enlace de video\", \"Скопируйте ссылку на видео\", \"Скопіюйте посилання на відео\". The Player's button \"Paste link\": \"Pegar enlace\", \"Вставить ссылку\", \"Вставити посилання\". A link from a site: \"ссылка с YouTube\", \"посилання з YouTube\". uk \"посилання\" is neuter: \"Це не посилання на відео\", \"одне посилання\". Brands never decline."
  },
  {
   "en": "offline; no Internet",
@@ -2125,7 +2133,7 @@
   "ru": "папка",
   "uk": "папка",
   "source": "HB-RU p34 (https://ccsd21.org/wp-content/uploads/2017/04/1617ParentStudentHandbookRussian.pdf)",
-  "note": "A Google Drive folder. \"That’s a folder. Paste a link to one video.\": \"Es una carpeta. Pega el enlace de un solo video.\", \"Это папка. Вставьте ссылку на одно видео.\", \"Це папка. Вставте посилання на одне відео.\""
+  "note": "A Google Drive folder. \"That’s a folder. Copy a link to one video.\": \"Es una carpeta. Copia el enlace de un solo video.\", \"Это папка. Скопируйте ссылку на одно видео.\", \"Це папка. Скопіюйте посилання на одне відео.\""
  },
  {
   "en": "document; spreadsheet; presentation",
@@ -2141,7 +2149,7 @@
   "ru": "слайды",
   "uk": "слайди",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "A Google Slides presentation in a short label, such as \"The slides come back…\" and \"Change slides\". The Player keeps Google's English names, Google Slides and Google Drive, in every language. The presentation row has the names in Google's own menus."
+  "note": "A Google Slides presentation in a short label, such as \"The slides come back…\" and \"Remove slides\". The Player keeps Google's English names, Google Slides and Google Drive, in every language. The presentation row has the names in Google's own menus."
  },
  {
   "en": "list of videos; playlist",

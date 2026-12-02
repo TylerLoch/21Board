@@ -1,4 +1,4 @@
-// The Picture widget: pictures opened, pasted, and dropped.
+// Pictures in the Player: opened, pasted, and dropped, and saved Picture windows that open as Players.
 'use strict';
 module.exports = T => {
   const {
@@ -6,82 +6,71 @@ module.exports = T => {
     addNote, noteOf, addWin, winList, ikOf, syncDev, exchange, ownJSON, eventually, release, stamped, STAMPED,
     boardUp, ytChoose, picWin, picLook, picData, picConf, picMenu, picOpen, picFile, FIXTURE, picWins, drawPic, PMSG,
     padGif, padWebp, pngHeader, apng, alphaAt, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, wordsOf, setLanguage,
-    frameNamed, BASE
+    frameNamed, stubVideos, ytShow, ytHistory, ytPick, ytData, ytLook, VID, S1, VMSG, BASE
   } = T;
   return [
   // ---- Board Sync suites ----
-  ['Image: the Picture widget (the Widget Picker, PNG, JPEG, GIF, WebP and AVIF, animations kept, files turned away kindly, sizes and downscaling, the window takes the picture’s shape, Whole picture and Crop to fill, Open… from the menu, Remove picture, reload, Reset, delete, light and dark, the widget dev window, the docs)', async (browser) => {
-    const file = path.join(ROOT, 'widgets', 'image', 'index.html'), src = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    ok(!!src && !/--b21-[\w-]+\s*:/.test(src) && !/localStorage|indexedDB|XMLHttpRequest|sessionStorage/.test(src) && !/https?:\/\/(?!www\.w3\.org\/)/.test(src),
-      'the widget’s page, widgets/image/index.html: it never sets a --b21-* value of its own, stores nothing itself and loads nothing from the Internet');
-    // The docs: the widget's row, pasting a picture, the SDK's file event and paste, the content and Board history.
-    const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').replace(/\s+/g, ' '), sdkDoc = fs.readFileSync(path.join(ROOT, 'docs', 'WIDGET-SDK.md'), 'utf8').replace(/\s+/g, ' ');
-    const dataDoc = fs.readFileSync(path.join(ROOT, 'docs', 'DATA-FORMAT.md'), 'utf8').replace(/\s+/g, ' ');
-    const row = readme.indexOf('| **Picture** |') >= 0 ? readme.slice(readme.indexOf('| **Picture** |'), readme.indexOf('|', readme.indexOf('| **Picture** |') + 16) + 400) : '';
-    ok(/PNG, JPEG, GIF, WebP, or AVIF/.test(row) && readme.indexOf('| **Picture** |') > readme.indexOf('### Included widgets'), 'the README’s Included widgets has a Picture row naming the five kinds of picture');
-    ok(/\| \*\*Paste\*\* \|[^|]*Ctrl\+V/.test(readme) && /ClipboardAllowedForUrls/.test(readme), 'the README says how to paste a picture, and tells IT how to allow the Paste button ahead of time');
-    ok(/\| `file` \| `\(file, \{ reason \}\)` \|/.test(sdkDoc) && /new Picture window/.test(sdkDoc), 'the SDK guide has the file event, and says what happens to a picture pasted or dropped in a widget');
-    ok(/\{ src, w, h, name, bytes \}/.test(dataDoc) && /"b21pic"/.test(dataDoc), 'the data format guide has the Picture’s content and how Board history keeps pictures');
+  ['Player: pictures (no Picture tile, Select file… in an empty Player, PNG, JPEG, GIF, WebP and AVIF, animations kept, files turned away kindly, sizes and downscaling, the window takes the picture’s shape, Whole picture and Crop to fill, the menu with a picture, Remove picture, a video and a picture in each other’s place, History never lists a picture, reload, Reset, delete, light and dark, the widget dev window)', async (browser) => {
+    const file = path.join(ROOT, 'widgets', 'youtube-player', 'index.html'), src = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+    ok(!!src && !/localStorage|XMLHttpRequest|sessionStorage/.test(src) && (src.match(/\bindexedDB\b/g) || []).length === 1, 'the Player’s page stores nothing itself, but a video file’s handle in IndexedDB');
 
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.addInitScript(() => { window.showOpenFilePicker = undefined; });   // (Select file… then uses its file input, whose dialog a test can answer)
+    await stubVideos(ctx);
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);
-    const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'image'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, languages: a.languages, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: !!a.external, single: !!a.single, description: a.description }; });
-    ok(reg && reg.name === 'Picture' && reg.version === '1.0.0' && reg.entry === 'widgets/image/index.html' && JSON.stringify(reg.files) === '["widgets/image/index.html","widgets/image/words.js"]' && reg.clash === 'later' &&
-      reg.permissions.length === 0 && !reg.external && !reg.single && reg.win.width === 480 && reg.win.height === 360 && reg.win.minWidth === 160 && reg.win.minHeight === 120 && !reg.win.aspectRatio && reg.win.dragFromContent !== false,
-      `it is in the registry as Picture (id image): its page and its words, clash 'later', 480 × 360, at least 160 × 120, no shape lock, moved from inside (${JSON.stringify(reg && reg.win)})`);
-    ok(!!reg && reg.description === 'Show a picture you open or paste.' && /<title>Picture<\/title>/.test(src), `its description and page title (${reg && reg.description})`);
-    const mf = /<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src), manifest = mf ? JSON.parse(mf[1]) : {};
-    ok(!!reg && manifest.id === 'image' && manifest.name === reg.name && manifest.version === reg.version && ['width', 'height', 'minWidth', 'minHeight'].every(k => (manifest.window || {})[k] === reg.win[k]) &&
-      JSON.stringify(manifest.languages) === JSON.stringify(reg.languages), 'its manifest block matches the registry entry');
-    const others = await page.evaluate(() => window.__board21.catalog().filter(w => w.id !== 'image').map(w => String(w.color || '').toLowerCase()));
-    ok(!!reg && /^<svg viewBox="0 0 24 24">/.test(reg.icon) && contrast('rgb(255, 255, 255)', rgbOf(reg.color)) >= 4.5 && !others.includes(reg.color.toLowerCase()), `its tile is a color of its own (${reg && reg.color}), the white icon readable on it`);
+    const P = 'youtube-player:1';
 
-    // The Widget Picker; an empty window.
+    // No Picture tile; the Player's tile opens an empty Player, with Select file….
     await page.click('.picker-btn.left'); await page.waitForTimeout(250);
-    const tile = page.locator('[data-widget="image"]');
-    ok(await tile.count() === 1 && (await tile.innerText()).trim() === 'Picture', 'the Widget Picker has a Picture tile');
+    const tiles = await page.evaluate(() => Array.from(document.querySelectorAll('#panel .widget-tile'), t => [t.dataset.widget || '', t.textContent.trim()]));
+    ok(!tiles.some(([id, n]) => id === 'image' || /Picture/.test(n)) && tiles.some(([id]) => id === 'youtube-player'), `the Widget Picker has no Picture tile (${tiles.map(t => t[1]).join(', ')})`);
+    const tile = page.locator('[data-widget="youtube-player"]');
     if (await tile.count()) await tile.click();
-    ok(await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('image:1'); return !!w && w.connected; })), 'tapping it opens a window, which connects');
+    ok(await eventually(() => page.evaluate(P => { const w = window.__board21.state.wins.get(P); return !!w && w.connected; }, P)), 'the Player’s tile opens a window, which connects');
     let L = await picLook(page);
-    ok(L.ask && !L.pic && L.title === 'Show a picture' && L.open === 'Open…' && L.paste && L.pasteLabel === 'Paste' && !L.err, `an empty window: “Show a picture”, Open… and Paste (${JSON.stringify([L.title, L.open, L.pasteLabel, L.err])})`);
+    ok(L.ask && !L.pic && L.paste === 'Paste link' && L.select === 'Select file…' && !L.err, `an empty Player: Paste link and Select file… (${JSON.stringify([L.paste, L.select, L.err])})`);
     ok(await picMenu(page) === '', `no window menu items of its own while it is empty (${await picMenu(page)})`);
     ok(await picWin(page).locator('html').evaluate(() => document.activeElement === document.body).catch(() => false), 'nothing in it takes the focus by itself (no keyboard popping up)');
-    ok(!!L.font && L.buttonFont === L.font, `its buttons are in the board’s font (${L.buttonFont})`);
+    ok(!!L.font && L.buttonFont === L.font, `Select file… is in the board’s font (${L.buttonFont})`);
 
-    // Open… shows the file dialog, for the five kinds and SVG; a small PNG is kept exactly as it is.
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), picWin(page).locator('#open').click({ timeout: 3000 }).catch(() => {})]);
+    // Select file… shows the file dialog, for the five kinds, SVG, and video files; a small PNG is kept exactly as it is.
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), picWin(page).locator('#select').click({ timeout: 3000 }).catch(() => {})]);
     const accept = chooser ? await chooser.element().getAttribute('accept') : '';
-    ok(!!chooser && !chooser.isMultiple() && ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/svg+xml'].every(t => accept.includes(t)) && !/heic/i.test(accept), `Open… shows the file dialog, for PNG, JPEG, GIF, WebP, AVIF and SVG (${accept})`);
+    ok(!!chooser && !chooser.isMultiple() && ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/svg+xml', 'video/mp4', 'video/webm', 'video/quicktime'].every(t => accept.includes(t)) && !/heic/i.test(accept),
+      `Select file… shows the file dialog, for PNG, JPEG, GIF, WebP, AVIF, and SVG, and MP4, WebM, and MOV videos (${accept})`);
     const small = await drawPic(page, 64, 48, 'image/png');
     if (chooser) await chooser.setFiles(picFile('Field trip.png', small, 'image/png'));
     ok(await eventually(async () => (await picLook(page)).pic), 'the picture shows');
     let d = await picData(page);
     ok(!!d && d.src === 'data:image/png;base64,' + small.toString('base64') && d.w === 64 && d.h === 48 && d.name === 'Field trip.png' && d.bytes === small.length && Object.keys(d).sort().join() === 'bytes,h,name,src,w',
-      `a small PNG is kept exactly as it is, saved as { src, w, h, name, bytes } (${d && JSON.stringify(Object.assign({}, d, { src: String(d.src).slice(0, 30) }))})`);
+      `a small PNG is kept exactly as it is, saved as the Player’s picture, { src, w, h, name, bytes } (${d && JSON.stringify(Object.assign({}, d, { src: String(d.src).slice(0, 30) }))})`);
+    const all0 = await ytData(page);
+    ok(!!all0 && all0.videoId === null && !all0.source && Array.isArray(all0.history) && !all0.history.length, `and no video with it, and an empty History (${JSON.stringify(Object.assign({}, all0, { picture: '…' }))})`);
     L = await picLook(page);
     ok(L.alt === 'Field trip' && L.nw === 64 && L.nh === 48, `its alt text is its name without the extension (${L.alt})`);
-    let c = await contentOf(page, 'image:1');
+    let c = await contentOf(page, P);
     ok(Math.abs(c.w - 360) <= 2 && Math.abs(c.h - 270) <= 2, `the window takes the picture’s shape, a small picture at 360 on its long side (${c.w} × ${c.h})`);
+    ok(await page.evaluate(P => !window.__board21.state.wins.get(P).rt.ratio, P), 'with no shape lock left on it');
 
     // Whole picture (the default) and Crop to fill, in a window of another shape.
     const fits = L => { const b = L.box || {}; return { inside: b.x >= -0.5 && b.y >= -0.5 && b.x + b.w <= L.vw + 0.5 && b.y + b.h <= L.vh + 0.5, touches: Math.abs(b.w - L.vw) < 1 || Math.abs(b.h - L.vh) < 1,
       covers: b.x <= 0.5 && b.y <= 0.5 && b.x + b.w >= L.vw - 0.5 && b.y + b.h >= L.vh - 0.5, ratio: b.w / b.h }; };
-    await page.evaluate(() => window.__board21.setRect('image:1', Object.assign({}, window.__board21.state.insts.get('image:1').rect, { w: 600, h: 280 }))); await page.waitForTimeout(400);
+    await page.evaluate(P => window.__board21.setRect(P, Object.assign({}, window.__board21.state.insts.get(P).rect, { w: 600, h: 280 })), P); await page.waitForTimeout(400);
     L = await picLook(page); let f = fits(L);
     ok(f.inside && f.touches && !f.covers && Math.abs(f.ratio - 64 / 48) < 0.02, `Whole picture: all of it shows, as large as fits, in its own shape (${JSON.stringify(L.box)} in ${L.vw} × ${L.vh})`);
     ok(L.behind === 'rgba(0, 0, 0, 0)' && L.around === 'rgb(255, 255, 255)', `nothing behind the picture: the window’s own color shows behind it and around it (${L.behind} / ${L.around})`);
-    ok(await picMenu(page) === 'Open… | Paste | — | ✓ Whole picture | Crop to fill | — | Remove picture', `the window menu (${await picMenu(page)})`);
-    await ytChoose(page, 'Crop to fill', 'image:1');
+    ok(await picMenu(page) === 'Select file… | Paste link | — | ✓ Whole picture | Crop to fill | — | Remove picture', `the window menu: Select file…, Paste link, Whole picture checked, Crop to fill, and Remove picture (${await picMenu(page)})`);
+    await ytChoose(page, 'Crop to fill', P);
     L = await picLook(page); f = fits(L);
     ok(f.covers && Math.abs(f.ratio - 64 / 48) < 0.02 && (await picConf(page) || {}).fit === 'fill', `Crop to fill: the picture covers the window in its own shape, saved as a setting (${JSON.stringify(await picConf(page))})`);
-    ok(await picMenu(page) === 'Open… | Paste | — | Whole picture | ✓ Crop to fill | — | Remove picture', `and the menu shows it (${await picMenu(page)})`);
-    await ytChoose(page, 'Whole picture', 'image:1');
+    ok(await picMenu(page) === 'Select file… | Paste link | — | Whole picture | ✓ Crop to fill | — | Remove picture', `and the menu shows it (${await picMenu(page)})`);
+    await ytChoose(page, 'Whole picture', P);
     ok(fits(await picLook(page)).inside && (await picConf(page) || {}).fit === 'whole', 'Whole picture again');
-    // Open… from the window menu shows the file dialog too.
-    const [chooser2] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), ytChoose(page, 'Open…', 'image:1').catch(() => {})]);
-    ok(!!chooser2, 'Open… in the window menu shows the file dialog');
+    // Select file… in the window menu shows the file dialog too.
+    const [chooser2] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), ytChoose(page, 'Select file…', P).catch(() => {})]);
+    ok(!!chooser2, 'Select file… in the window menu shows the file dialog');
     if (chooser2) await chooser2.setFiles(picFile('Field trip.png', small, 'image/png'));
     await page.waitForTimeout(500);
 
@@ -94,7 +83,7 @@ module.exports = T => {
       ['Spin.webp', FIXTURE('picture-animated.webp'), 'image/webp', 32, 24],
       ['Sky.avif', FIXTURE('picture.avif'), 'image/avif', 32, 24],
       ['Twirl.avif', FIXTURE('picture-animated.avif'), 'image/avif', 32, 24]];
-    const ik2 = await addWin(page, 'image');
+    const ik2 = await addWin(page, 'youtube-player');
     for (const [name, buf, type, w, h] of kinds) {
       await picOpen(page, picFile(name, buf), ik2);   // (no type given: its first bytes say what it is)
       const d2 = await picData(page, ik2), L2 = await picLook(page, ik2);
@@ -109,7 +98,7 @@ module.exports = T => {
     }
 
     // Files turned away, kindly, in an empty window: nothing is saved. Then a good one shows and the message goes.
-    const ik3 = await addWin(page, 'image');
+    const ik3 = await addWin(page, 'youtube-player');
     const turned = [
       ['notes.png', Buffer.from('These are my notes, not a picture.'), 'image/png', PMSG.type],
       ['IMG_0042.HEIC', Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypheic\0\0\0\0mif1heic', 'latin1'), Buffer.alloc(64)]), 'image/heic', PMSG.heic],
@@ -129,7 +118,7 @@ module.exports = T => {
 
     // Sizes: a big photo is drawn again at 2560 px as a WebP; with transparency too; a small file wider than
     // 3840 px is drawn again too. Its window takes its shape, at most 720 × 540.
-    const ik4 = await addWin(page, 'image');
+    const ik4 = await addWin(page, 'youtube-player');
     const photo = await drawPic(page, 4200, 2800, 'image/jpeg', { noise: 63, q: 0.92 });
     await picOpen(page, picFile('Class photo.jpg', photo, 'image/jpeg'), ik4);
     d = await picData(page, ik4);
@@ -187,41 +176,22 @@ module.exports = T => {
     ok(await eventually(async () => (await picLook(page, ik2)).src === before2 && (await picLook(page, ik2)).pic), 'a reload shows the same picture');
     ok((await picConf(page, ik2) || {}).fit === 'fill' && fits(await picLook(page, ik2)).covers, 'and keeps Crop to fill');
 
-    // At its least size, 160 × 120, a message and the buttons still fit in the window.
-    const ik6 = await addWin(page, 'image');
-    await page.evaluate(ik => window.__board21.setRect(ik, Object.assign({}, window.__board21.state.insts.get(ik).rect, { w: 160, h: 160 })), ik6); await page.waitForTimeout(400);
-    await picOpen(page, picFile('notes.png', Buffer.from('These are my notes, not a picture.'), 'image/png'), ik6, PMSG.type);
-    const tiny = await picWin(page, ik6).locator('html').evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { vw: innerWidth, vh: innerHeight, err: r('err').top, open: r('open').bottom, paste: r('paste').bottom }; }).catch(() => ({}));
-    ok(tiny.vw === 160 && tiny.vh === 120 && tiny.err >= 0 && tiny.open <= tiny.vh + 0.5 && tiny.paste <= tiny.vh + 0.5, `at 160 × 120, the message and the buttons fit in the window (${JSON.stringify(tiny)})`);
-    // A message in Русский at 221 × 171, the first size with the heading: the heading gives way to it, and nothing
-    // scrolls. In English there the heading stays, and at 480 × 360 it stays in Русский too.
-    const RU = wordsOf('image', 'ru'), ik7 = await addWin(page, 'image');
-    const sizePic = async (ik, w, h) => { await page.evaluate(([ik, w, h]) => window.__board21.setRect(ik, Object.assign({}, window.__board21.state.insts.get(ik).rect, { w, h: h + 40 })), [ik, w, h]); await page.waitForTimeout(400); };
-    const askOf = ik => picWin(page, ik).locator('html').evaluate(() => { const $ = id => document.getElementById(id), a = $('ask');
-      const inside = e => { const b = e.getBoundingClientRect(); return b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5; };
-      return { size: innerWidth + ' × ' + innerHeight, err: $('err').textContent, scrolls: a.scrollHeight - a.clientHeight, heading: getComputedStyle(document.querySelector('#ask h1')).display !== 'none', buttons: inside($('open')) && ($('paste').hidden || inside($('paste'))) }; }).catch(() => ({}));
-    ok(await setLanguage(page, ik7, 'ru'), 'a Picture window switches to Русский from its menu');
-    await sizePic(ik7, 221, 171);
-    await picOpen(page, picFile('notes.png', Buffer.from('These are my notes, not a picture.'), 'image/png'), ik7, RU.t('say.type'));
-    let ak = await askOf(ik7);
-    ok(ak.size === '221 × 171' && ak.err === RU.t('say.type') && ak.scrolls <= 1 && !ak.heading && ak.buttons, `Русский at 221 × 171 with a message: the heading gives way, nothing scrolls, and the buttons are in the window (${JSON.stringify(ak)})`);
-    await sizePic(ik6, 221, 171);
-    ak = await askOf(ik6);
-    ok(ak.size === '221 × 171' && ak.err === PMSG.type && ak.scrolls <= 1 && ak.heading, `English at 221 × 171 with that message: the heading stays, and nothing scrolls (${JSON.stringify(ak)})`);
-    await sizePic(ik7, 480, 360);
-    ak = await askOf(ik7);
-    ok(ak.size === '480 × 360' && ak.err === RU.t('say.type') && ak.scrolls <= 1 && ak.heading, `Русский at 480 × 360 with the message: the heading stays (${JSON.stringify(ak)})`);
+    // A file it can't show, in Русский: the message in the window's language.
+    const RU = wordsOf('youtube-player', 'ru'), ik7 = await addWin(page, 'youtube-player');
+    ok(await setLanguage(page, ik7, 'ru'), 'a Player switches to Русский from its menu');
+    await picOpen(page, picFile('notes.png', Buffer.from('These are my notes, not a picture.'), 'image/png'), ik7, RU.t('pic.type'));
+    ok((await picLook(page, ik7)).err === RU.t('pic.type'), `Русский: “${RU.t('pic.type')}”`);
     // A picture that takes a while says so in Русский. Its menu stays English, and with a picture showing, a file it can't
     // show is a toast on the board, in English.
     await picWin(page, ik7).locator('html').evaluate(() => { const make = window.createImageBitmap; window.createImageBitmap = (...a) => new Promise(r => setTimeout(r, 1500)).then(() => make.apply(window, a)); });
     await picWin(page, ik7).locator('#file').setInputFiles(picFile('Slow.png', small, 'image/png'));
-    ok(await eventually(async () => await picWin(page, ik7).locator('#wait').textContent() === RU.t('wait'), 1300), `while a picture takes a while, the window says “${RU.t('wait')}”`);
-    ok(await eventually(async () => (await picLook(page, ik7)).pic) && await picMenu(page, ik7) === 'Open… | Paste | — | ✓ Whole picture | Crop to fill | — | Remove picture', `then the picture shows, and its menu stays English (${await picMenu(page, ik7)})`);
+    ok(await eventually(async () => await picWin(page, ik7).locator('#wait').textContent() === RU.t('pic.wait'), 1300), `while a picture takes a while, the window says “${RU.t('pic.wait')}”`);
+    ok(await eventually(async () => (await picLook(page, ik7)).pic) && await picMenu(page, ik7) === 'Select file… | Paste link | — | ✓ Whole picture | Crop to fill | — | Remove picture', `then the picture shows, and its menu stays English (${await picMenu(page, ik7)})`);
     await picWin(page, ik7).locator('#file').setInputFiles(picFile('notes.png', Buffer.from('These are my notes, not a picture.'), 'image/png'));
     ok(await eventually(async () => await page.locator('.toast', { hasText: PMSG.type }).count() > 0) && (await picLook(page, ik7)).pic && (await picData(page, ik7) || {}).name === 'Slow.png',
       'with a picture showing, a file it can’t show is a toast on the board, in English, and the picture stays');
     // A picture that takes a while to open: after a moment the window says so, with no buttons showing first.
-    await page.evaluate(ik => window.__board21.setRect(ik, Object.assign({}, window.__board21.state.insts.get(ik).rect, { w: 480, h: 400 })), ik6); await page.waitForTimeout(400);
+    const ik6 = await addWin(page, 'youtube-player');
     await picWin(page, ik6).locator('html').evaluate(() => { const make = window.createImageBitmap; window.createImageBitmap = (...a) => new Promise(r => setTimeout(r, 1500)).then(() => make.apply(window, a)); });
     await picWin(page, ik6).locator('#file').setInputFiles(picFile('Slow.png', small, 'image/png'));
     const waiting = () => picWin(page, ik6).locator('html').evaluate(() => { const w = document.getElementById('wait'), box = document.querySelector('#ask .box'); return { text: w ? w.textContent : null, shown: !!w && w.offsetHeight > 0, role: w && w.getAttribute('role'), box: getComputedStyle(box).visibility }; }).catch(() => ({}));
@@ -233,7 +203,7 @@ module.exports = T => {
 
     // Dark: the empty window and the space around and behind a picture follow the theme.
     await openSettings(page); await page.click('#settings [data-act="theme"][data-val="dark"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(500);
-    const ik5 = await addWin(page, 'image');
+    const ik5 = await addWin(page, 'youtube-player');
     L = await picLook(page, ik5);
     ok(L.ask && L.around === 'rgb(30, 30, 30)', `dark: an empty window is dark (${L.around})`);
     await ytChoose(page, 'Whole picture', ik2);
@@ -242,28 +212,50 @@ module.exports = T => {
     await page.screenshot({ path: OUT + 'picture-dark.png' });
     await openSettings(page); await page.click('#settings [data-act="theme"][data-val="light"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
-    // Remove picture: empty again, saved as no picture. Reset: empty, nothing saved. Delete: the records go.
-    await ytChoose(page, 'Remove picture', 'image:1');
-    L = await picLook(page); d = await picData(page);
-    ok(L.ask && !L.pic && L.title === 'Show a picture' && !!d && d.src === null && await picMenu(page) === '', `Remove picture: the window is empty again, saved as no picture (${JSON.stringify(d)})`);
+    // A video and a picture take each other's place. History keeps videos and slides only, never a picture.
+    await page.evaluate(P => window.__board21.focusWin(P), P); await page.waitForTimeout(200);
+    await ytChoose(page, 'Remove picture', P);
+    L = await picLook(page); d = await ytData(page);
+    ok(L.ask && !L.pic && L.paste === 'Paste link' && !!d && d.videoId === null && !d.picture && await picMenu(page) === '',
+      `Remove picture: the empty window comes back, saved with no picture (${JSON.stringify(d)})`);
+    await ytShow(page, `https://youtu.be/${VID}`, P);
+    ok(await eventually(async () => (await ytLook(page, P)).player), 'a video in its place shows');
+    await picOpen(page, picFile('Map.jpg', kinds[0][1], 'image/jpeg'), P);
+    d = await ytData(page);
+    ok((await picLook(page)).pic && !!d && d.videoId === null && !d.source && d.picture && d.picture.name === 'Map.jpg' && (await ytLook(page, P)).frames === 0,
+      `a picture over the video: the picture shows, the video goes, and nothing plays behind it (${JSON.stringify(Object.assign({}, d, { picture: d && d.picture && d.picture.name }))})`);
+    let hist = await ytHistory(page, P);
+    ok(!!hist && hist.length === 1 && !hist[0].startsWith('✓') && d.history.length === 1 && d.history[0].videoId === VID, `History lists the video, unchecked, and no picture (${JSON.stringify(hist)})`);
+    ok(await ytPick(page, hist[0], P) && await eventually(async () => (await ytLook(page, P)).player) && !(await picData(page)) && !(await picLook(page)).pic, 'the video from History takes the picture’s place');
+    await ytChoose(page, 'Remove video', P);
+    await ytShow(page, `https://docs.google.com/presentation/d/${S1}/edit`, P);
+    ok(await eventually(async () => (await ytLook(page, P)).player) && await page.evaluate(P => Math.abs((window.__board21.state.wins.get(P).rt.ratio || 0) - 16 / 9) < 0.01, P), 'slides lock the window to 16:9');
+    await picOpen(page, picFile('Map.jpg', kinds[0][1], 'image/jpeg'), P);
+    hist = await ytHistory(page, P);
+    ok((await picLook(page)).pic && await page.evaluate(P => !window.__board21.state.wins.get(P).rt.ratio, P) && !/Lock 16:9 shape/.test(await picMenu(page)) && hist.length === 2 && hist.every(h => !h.startsWith('✓')),
+      `a picture over the slides: no 16:9 lock, no Lock 16:9 shape, and History still lists just the video and the slides (${JSON.stringify(hist)})`);
+    await picOpen(page, picFile('Field trip.png', small, 'image/png'), P);
+    ok((await ytHistory(page, P)).length === 2 && ((await ytData(page)).history || []).length === 2, 'another picture: History still has two');
+
+    // Reset: empty, nothing saved. Delete: the records go.
     await page.evaluate(ik => window.__board21.resetWin(ik), ik2); await page.waitForTimeout(800);
-    ok(await eventually(async () => (await picLook(page, ik2)).ask) && await picData(page, ik2) === null && await picConf(page, ik2) === null, 'Reset: the window is empty, and its picture and setting are gone');
+    ok(await eventually(async () => (await picLook(page, ik2)).ask) && await ytData(page, ik2) === null && await picConf(page, ik2) === null, 'Reset: the window is empty, and its picture and setting are gone');
     await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), ik3); await page.waitForTimeout(800);
     const keys = await page.evaluate(async ik => (await window.__board21.store.getAll()).map(r => r.key).filter(k => k.endsWith(':' + ik)), ik3);
     ok(!keys.length, `deleting a window deletes its picture (${keys.join(', ')})`);
 
     // The widget dev window: the page opened on its own runs in a real board window, and a picture opens there.
     const dev = await ctx.newPage(); dev.on('pageerror', e => errors.push('[dev] ' + e.message));
-    await dev.goto(BASE + 'widgets/image/index.html'); await dev.waitForTimeout(3000);
+    await dev.goto(BASE + 'widgets/youtube-player/index.html'); await dev.waitForTimeout(3000);
     const devBoard = dev.mainFrame().childFrames()[0], devPic = devBoard && devBoard.childFrames()[0];
-    ok(!!devPic && await devPic.evaluate(() => document.querySelector('#ask h1').textContent === 'Show a picture' && Board21.context.host === 'dev').catch(() => false), 'in the widget dev window, it runs in a real board window');
+    ok(!!devPic && await devPic.evaluate(() => document.getElementById('paste').textContent === 'Paste link' && Board21.context.host === 'dev').catch(() => false), 'in the widget dev window, it runs in a real board window');
     if (devPic) await devPic.locator('#file').setInputFiles(picFile('Dev.png', small, 'image/png')).catch(() => {});
     ok(!!devPic && await eventually(() => devPic.evaluate(() => !document.getElementById('pic').hidden && document.getElementById('img').naturalWidth === 64).catch(() => false)), 'and a picture opened there shows');
     await dev.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Image: SVG drawings, drawn as a picture (Open…, Paste, pasted and dropped on the board and on a window; no script runs and nothing is fetched; 2560 px on the long side from its size, its viewBox or neither; text in a foreignObject; too big, broken, SVGZ)', async (browser) => {
+  ['Player: SVG drawings, drawn as a picture (Picture…, Paste, pasted and dropped on the board and on a window; no script runs and nothing is fetched; 2560 px on the long side from its size, its viewBox or neither; text in a foreignObject; too big, broken, SVGZ)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, permissions: ['clipboard-read', 'clipboard-write'] });
     const asked = []; ctx.on('request', r => asked.push(r.url()));
     const page = await ctx.newPage();
@@ -290,15 +282,15 @@ module.exports = T => {
     const ran = async ik => (await page.evaluate(() => window.__svgRan || 0)) + (await picWin(page, ik).locator('html').evaluate(() => window.__svgRan || 0).catch(() => 0));
     const fetched = () => asked.filter(u => u.includes('__svg-probe'));
 
-    // Open… takes SVG.
-    const ik = await addWin(page, 'image');
+    // Picture… takes SVG.
+    const ik = await addWin(page, 'youtube-player');
     const accept = await picWin(page, ik).locator('#file').getAttribute('accept');
-    ok(/image\/svg\+xml/.test(accept) && /\.svg\b/.test(accept) && !/heic|svgz/i.test(accept), `Open… lists SVG drawings, with the five kinds of picture (${accept})`);
+    ok(/image\/svg\+xml/.test(accept) && /\.svg\b/.test(accept) && !/heic|svgz/i.test(accept), `Picture… lists SVG drawings, with the five kinds of picture (${accept})`);
     const svg1 = drawing('width="400" height="300"');
     await picOpen(page, picFile('Water cycle.svg', svg1, 'image/svg+xml'), ik);
     let d = await picData(page, ik), L = await picLook(page, ik);
     ok(!!d && raster(d.src) && d.w === 2560 && d.h === 1920 && L.pic && L.nw === 2560 && L.nh === 1920 && !L.err,
-      `Open…: a 400 × 300 SVG opens as a picture, drawn at 2560 × 1920 and saved as one, never as SVG (${d && String(d.src).slice(0, 23)}, ${d && d.w} × ${d && d.h}${L.err ? ', ' + L.err : ''})`);
+      `Picture…: a 400 × 300 SVG opens as a picture, drawn at 2560 × 1920 and saved as one, never as SVG (${d && String(d.src).slice(0, 23)}, ${d && d.w} × ${d && d.h}${L.err ? ', ' + L.err : ''})`);
     ok(!!d && d.name === 'Water cycle.svg' && L.alt === 'Water cycle' && d.bytes === Buffer.from(String(d.src).split(',')[1] || '', 'base64').length, `its name and alt text come from the file’s name (${d && d.name}, “${L.alt}”)`);
     const [mid, left, right] = d ? [await pixel(d.src, 0.5, 0.5), await pixel(d.src, 0.1, 0.5), await pixel(d.src, 0.9, 0.5)] : [];
     ok(near(mid, [253, 230, 138]) && near(left, [37, 99, 235]) && !!right && right[3] < 10 && /^data:image\/(webp|png)/.test(d.src),
@@ -342,7 +334,7 @@ module.exports = T => {
     }
 
     // Too big, broken, compressed (SVGZ): turned away kindly in an empty window, nothing saved. Then a good one.
-    const ik2 = await addWin(page, 'image');
+    const ik2 = await addWin(page, 'youtube-player');
     for (const [name, buf, say] of [
       ['Huge.svg', drawing('width="400" height="300"', '<!--' + 'x'.repeat(5.3e6) + '-->'), PMSG.svgBig],
       ['Broken.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect></svg>'), PMSG.svgBroken],
@@ -354,35 +346,34 @@ module.exports = T => {
     await picOpen(page, picFile('Water cycle.svg', svg1, 'image/svg+xml'), ik2);
     ok((await picLook(page, ik2)).pic && !(await picLook(page, ik2)).err, 'a good drawing after that shows, and the message goes');
 
-    // Pasted on the board (Ctrl+V), dropped on the board and on a Picture window, and Paste in an empty window.
+    // Pasted on the board (Ctrl+V), dropped on the board and on a Player showing a picture, and Paste in its menu.
     const count = async () => (await picWins(page)).length, newest = async () => (await picWins(page)).slice(-1)[0].ik;
     let n = await count();
     await page.mouse.click(30, 330);
     await sendFiles(page, page, 'paste', [picFile('', svg1, 'image/svg+xml')]);
-    ok(await eventually(async () => await count() === n + 1 && raster(((await picData(page, await newest())) || {}).src)), 'Ctrl+V on the board with an SVG opens a Picture window with it drawn');
+    ok(await eventually(async () => await count() === n + 1 && raster(((await picData(page, await newest())) || {}).src)), 'Ctrl+V on the board with an SVG opens a Player with it drawn');
     d = await picData(page, await newest());
     ok(!!d && d.w === 2560 && d.h === 1920 && d.name === '' && (await picLook(page, await newest())).alt === 'Picture', `a pasted drawing has no name of its own (“${(await picLook(page, await newest())).alt}”)`);
     n = await count();
     await sendFiles(page, page, 'drop', [picFile('Map.svg', drawing('viewBox="0 0 30 60"'), 'image/svg+xml')], { x: 700, y: 400 });
-    ok(await eventually(async () => await count() === n + 1 && ((await picData(page, await newest())) || {}).h === 2560), 'an SVG dropped on the board opens in a Picture window, drawn');
+    ok(await eventually(async () => await count() === n + 1 && ((await picData(page, await newest())) || {}).h === 2560), 'an SVG dropped on the board opens in a Player, drawn');
     await sendFiles(page, ik2, 'drop', [picFile('Leaf.svg', drawing('width="16" height="16"'), 'image/svg+xml')], { x: 20, y: 20 });
-    ok(await eventually(async () => ((await picData(page, ik2)) || {}).name === 'Leaf.svg' && raster(((await picData(page, ik2)) || {}).src)), 'an SVG dropped on a Picture window goes into that window, drawn');
+    ok(await eventually(async () => ((await picData(page, ik2)) || {}).name === 'Leaf.svg' && raster(((await picData(page, ik2)) || {}).src)), 'an SVG dropped on a Player showing a picture goes into that window, drawn');
     const copied = await page.evaluate(async svg => { await navigator.clipboard.write([new ClipboardItem({ 'image/svg+xml': new Blob([svg], { type: 'image/svg+xml' }) })]); return (await navigator.clipboard.read()).map(i => i.types.join(' ')).join(', '); }, svg1.toString()).catch(e => 'not written: ' + e.message);
-    const ik3 = await page.evaluate(async () => { const ik = window.__board21.openWidget('image', { fresh: true }); await new Promise(r => setTimeout(r, 900)); return ik; });
-    await picWin(page, ik3).locator('#paste').click({ timeout: 3000 }).catch(() => {});
-    ok(/image\/svg\+xml/.test(copied) && await eventually(async () => raster(((await picData(page, ik3)) || {}).src) && ((await picData(page, ik3)) || {}).w === 2560),
-      `with only an SVG on the clipboard (${copied}), Paste in a Picture window draws it (${(await picLook(page, ik3)).err || 'no message'})`);
-    ok(await ran(ik3) === 0 && await ran(ik2) === 0 && await page.locator('.toast', { hasText: 'The SVG ran' }).count() === 0 && !fetched().length, `and still nothing ran or was fetched (${fetched().join(', ') || 'none'})`);
+    await ytChoose(page, 'Paste link', ik2).catch(() => page.keyboard.press('Escape'));
+    ok(/image\/svg\+xml/.test(copied) && await eventually(async () => raster(((await picData(page, ik2)) || {}).src) && ((await picData(page, ik2)) || {}).w === 2560 && ((await picData(page, ik2)) || {}).name === ''),
+      `with only an SVG on the clipboard (${copied}), Paste in the menu draws it (${(await picLook(page, ik2)).err || 'no message'})`);
+    ok(await ran(ik2) === 0 && await page.locator('.toast', { hasText: 'The SVG ran' }).count() === 0 && !fetched().length, `and still nothing ran or was fetched (${fetched().join(', ') || 'none'})`);
     await page.screenshot({ path: OUT + 'picture-svg.png' });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Image: photos saved as WebP (smaller than the JPEG before, a second smaller try, JPEG where WebP can’t be made; see-through pictures as before), and see-through pictures on the window’s own color, light and dark', async (browser) => {
+  ['Player: pictures saved as WebP (smaller than the JPEG before, a second smaller try, JPEG where WebP can’t be made; see-through pictures as before), and see-through pictures on the window’s own color, light and dark', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
-    const ik = await addWin(page, 'image');
+    const ik = await addWin(page, 'youtube-player');
     // A still drawn again at w × h as the release before saved it: opaque, a JPEG at 0.85, or the smaller of that and
     // 0.72 where it was over 1.2 MB; see-through, a WebP at 0.9 or 0.75. Or at one type and quality (q).
     const encode = (buf, w, h, type, q, clear) => page.evaluate(async ([b64, w, h, type, q, clear]) => {
@@ -432,7 +423,7 @@ module.exports = T => {
 
     // A see-through picture shows the window's own color behind it, light and dark: no white backing.
     const clear = await drawPic(page, 240, 180, 'image/png', { alpha: true });   // (its top-left quarter clear)
-    const ik2 = await addWin(page, 'image');
+    const ik2 = await addWin(page, 'youtube-player');
     await picOpen(page, picFile('Clip art.png', clear, 'image/png'), ik2);
     // One pixel of the screen.
     const screenPx = async (x, y) => page.evaluate(async b64 => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return Array.from(g.getImageData(0, 0, 1, 1).data).slice(0, 3); },
@@ -450,8 +441,9 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Image: pasting and dropping pictures onto the board (Ctrl+V, after tapping a widget, Notes keeps its paste, an empty Picture window, text, the Paste button, locked windows, drops on the board and on windows, kiosk, offline)', async (browser) => {
+  ['Player: pictures pasted and dropped on the board (Ctrl+V, after tapping a widget, Notes keeps its paste, an empty Player, text, Paste link in the menu, locked windows, drops on the board and on windows, kiosk, offline)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    await ctx.addInitScript(() => { window.showOpenFilePicker = undefined; });   // (Select file… then uses its file input, whose dialog a test can answer)
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);
@@ -461,72 +453,85 @@ module.exports = T => {
     const centre = ik => page.evaluate(ik => { const r = window.__board21.state.insts.get(ik).rect; return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }, ik);
     const newest = async () => { const w = await picWins(page); return w.length ? w[w.length - 1].ik : null; };
     const tapBoard = () => page.mouse.click(30, 330);   // (the empty board, at its left edge)
-    // A new, empty Picture window (never one closed earlier, which has its picture).
-    const freshPic = p => p.evaluate(async () => { const ik = window.__board21.openWidget('image', { fresh: true }); await new Promise(r => setTimeout(r, 900)); return ik; });
+    // A new, empty Player (never one closed earlier, which has its picture).
+    const freshPic = p => p.evaluate(async () => { const ik = window.__board21.openWidget('youtube-player', { fresh: true }); await new Promise(r => setTimeout(r, 900)); return ik; });
+    const P = 'youtube-player:1';
 
-    // Ctrl+V on the board: a new Picture window, in the middle of the board, in front and selected.
+    // Ctrl+V on the board: a new Player, in the middle of the board, in front and selected.
     await copyPic(page, small);
     await tapBoard();
     await page.keyboard.press('Control+V');
-    ok(await eventually(async () => ((await picData(page, 'image:1')) || {}).w === 90), 'Ctrl+V on the board opens a Picture window with the picture copied');
+    ok(await eventually(async () => ((await picData(page, P)) || {}).w === 90), 'Ctrl+V on the board opens a Player with the picture copied');
     await page.waitForTimeout(300);
     let L = await picLook(page);
-    const b = await board(), m = await centre('image:1'), c1 = await contentOf(page, 'image:1');
+    const b = await board(), m = await centre(P), c1 = await contentOf(page, P);
     ok(L.pic && L.nw === 90 && L.alt === 'Picture' && ((await picData(page)) || {}).name === '', `it shows, named “Picture” for a screen reader (a pasted picture has no name of its own: ${L.alt})`);
-    ok(Math.abs(m.x - (b.x + b.w / 2)) < 40 && Math.abs(m.y - (b.y + b.h * 0.42)) < 40 && Math.abs(c1.w - 360) <= 2 && Math.abs(c1.h - 240) <= 2 && await page.evaluate(() => window.__board21.state.focused) === 'image:1',
+    ok(Math.abs(m.x - (b.x + b.w / 2)) < 40 && Math.abs(m.y - (b.y + b.h * 0.42)) < 40 && Math.abs(c1.w - 360) <= 2 && Math.abs(c1.h - 240) <= 2 && await page.evaluate(() => window.__board21.state.focused) === 'youtube-player:1',
       `in the middle of the board, where new windows open, in the picture’s shape, in front and selected (${Math.round(m.x)}, ${Math.round(m.y)} on ${b.w} × ${b.h}; ${c1.w} × ${c1.h})`);
     await page.screenshot({ path: OUT + 'picture-pasted.png' });
-    // Again: another new window. A closed Picture window isn't used: it keeps its own picture.
+    // Again: another new window. A closed Player isn't used: it keeps its own picture.
     await tapBoard(); await page.keyboard.press('Control+V');
     ok(await eventually(async () => await count() === 2), 'pasting again opens a second window');
-    await page.evaluate(() => window.__board21.closeWin('image:1', { quiet: true })); await page.waitForTimeout(400);
+    await page.evaluate(P => window.__board21.closeWin(P, { quiet: true }), P); await page.waitForTimeout(400);
     await copyPic(page, tall);
     await tapBoard(); await page.keyboard.press('Control+V');
-    ok(await eventually(async () => await count() === 3), 'with a Picture window closed, a paste still opens a new one');
+    ok(await eventually(async () => await count() === 3), 'with a Player closed, a paste still opens a new one');
     ok(await eventually(async () => ((await picData(page, await newest())) || {}).w === 60), 'the new one has the new picture');
-    const shut = (await picWins(page)).find(w => w.ik === 'image:1');
-    ok(shut && !shut.open && ((await picData(page, 'image:1')) || {}).w === 90, 'the closed one keeps its own picture');
+    const shut = (await picWins(page)).find(w => w.ik === P);
+    ok(shut && !shut.open && ((await picData(page, P)) || {}).w === 90, 'the closed one keeps its own picture');
 
-    // After tapping a widget (the keyboard goes to its window): Ctrl+V still opens a Picture window. In Notes, the
+    // After tapping a widget (the keyboard goes to its window): Ctrl+V still opens a Player. In Notes, the
     // paste is the note's.
     const timer = await addWin(page, 'timer');
     await page.frameLocator(`.win[data-ikey="${timer}"] iframe`).locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
     let n = await count();
     await page.keyboard.press('Control+V');
-    ok(await eventually(async () => await count() === n + 1), 'after tapping a Timer, Ctrl+V opens a Picture window (the widget passes the paste to the board)');
+    ok(await eventually(async () => await count() === n + 1), 'after tapping a Timer, Ctrl+V opens a Player (the widget passes the paste to the board)');
     const note = await addNote(page, 'Spelling words');
     n = await count();
     const nf = page.frame({ name: 'b21-board:' + note });
     if (await nf.isVisible('#view')) await nf.click('#view');
     await nf.focus('#t');
     await page.keyboard.press('Control+V'); await page.waitForTimeout(1200);
-    ok(await count() === n && await noteOf(page, note) === 'Spelling words', 'in Notes, Ctrl+V is the note’s: no Picture window');
-    // An empty Picture window that has the keyboard takes the picture itself; one with a picture leaves it to the board.
+    ok(await count() === n && await noteOf(page, note) === 'Spelling words', 'in Notes, Ctrl+V is the note’s: no Player');
+    // An empty Player that has the keyboard takes the picture itself; one with a picture leaves it to the board.
     const empty = await freshPic(page);
     await picWin(page, empty).locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
     n = await count();
     await page.keyboard.press('Control+V');
-    ok(await eventually(async () => ((await picData(page, empty)) || {}).w === 60) && await count() === n, 'in an empty Picture window, the picture goes into that window');
+    ok(await eventually(async () => ((await picData(page, empty)) || {}).w === 60) && await count() === n, 'in an empty Player, the picture goes into that window');
     await picWin(page, empty).locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
     await page.keyboard.press('Control+V');
-    ok(await eventually(async () => await count() === n + 1), 'in a Picture window with a picture, Ctrl+V opens a new one');
-    // Words on the clipboard: nothing new. (A video link opens a Video Player: its own suite.)
+    ok(await eventually(async () => await count() === n + 1), 'in a Player with a picture, Ctrl+V opens a new one');
+    // An empty Player tapped on its title bar takes a picture pasted then, and one dropped on that title bar.
+    const onBar = async ik => { const r = await page.locator(`.win[data-ikey="${ik}"] .win-title`).boundingBox(); return { x: Math.round(r.x + r.width * 0.7), y: Math.round(r.y + r.height / 2) }; };
+    for (const how of ['paste', 'drop']) {
+      const e = await freshPic(page), at = await onBar(e);
+      n = await count();
+      if (how === 'paste') { await page.mouse.click(at.x, at.y); await page.keyboard.press('Control+V'); } else await sendFiles(page, page, 'drop', [picFile('Frog.png', small, 'image/png')], at);
+      ok(await eventually(async () => ((await picData(page, e)) || {}).w === (how === 'paste' ? 60 : 90)) && await count() === n, `an empty Player: a picture ${how === 'paste' ? 'pasted after tapping its title bar' : 'dropped on its title bar'} goes into it (${await count() - n} new)`);
+    }
+    // Words on the clipboard: nothing new. (A video link opens a Player: its own suite.)
     await copyText(page, 'Spelling words');
     n = await count();
     await tapBoard(); await page.keyboard.press('Control+V'); await page.waitForTimeout(1000);
     ok(await count() === n, 'pasting text on the board opens nothing');
 
-    // The Paste button, in an empty window: the clipboard's picture, or what to do.
-    const p1 = await freshPic(page);
-    await picWin(page, p1).locator('#paste').click({ timeout: 3000 }).catch(() => {});
-    ok(await eventually(async () => (await picLook(page, p1)).err === PMSG.empty), `Paste with no picture on the clipboard says so (${(await picLook(page, p1)).err})`);
+    // On a touch screen, the Player's tile brings back a closed Player with its picture. Paste link in its menu puts the
+    // clipboard's picture in place of the old one, or says what to do.
     await copyPic(page, tall);
-    await picWin(page, p1).locator('#paste').click({ timeout: 3000 }).catch(() => {});
-    ok(await eventually(async () => ((await picData(page, p1)) || {}).w === 60 && (await picLook(page, p1)).pic), 'Paste puts the clipboard’s picture in the window');
+    await page.click('.picker-btn.left'); await page.waitForTimeout(250); await page.click('[data-widget="youtube-player"]');
+    ok(await eventually(async () => (await picLook(page, P)).pic) && ((await picData(page, P)) || {}).w === 90, 'the Player’s tile brings back the closed Player, with its picture');
+    const menuPaste = (ik = P) => ytChoose(page, 'Paste link', ik).catch(() => page.keyboard.press('Escape'));
+    await menuPaste();
+    ok(await eventually(async () => ((await picData(page, P)) || {}).w === 60), 'Paste link in the menu puts the clipboard’s picture in its place');
+    await copyText(page, 'Spelling words');
+    await menuPaste();
+    ok(await eventually(async () => await page.locator('.toast', { hasText: VMSG.none }).count() > 0) && ((await picData(page, P)) || {}).w === 60, 'with words on the clipboard, it says what to copy, and the picture stays');
     await ctx.clearPermissions();
-    const p2 = await freshPic(page);
-    await picWin(page, p2).locator('#paste').click({ timeout: 3000 }).catch(() => {});
-    ok(await eventually(async () => (await picLook(page, p2)).err === PMSG.blocked, 4000), `when the browser won’t let 21Board see the clipboard, it says so (${(await picLook(page, p2)).err})`);
+    await page.locator('.toast').evaluateAll(ts => ts.forEach(t => t.remove())).catch(() => {});
+    await menuPaste();
+    ok(await eventually(async () => await page.locator('.toast', { hasText: PMSG.blocked }).count() > 0, 4000), 'when the browser won’t let 21Board see the clipboard, it says so');
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
     // An SVG and a PNG on the clipboard, as a drawing app may copy: Paste uses the PNG.
     const both = await page.evaluate(async b64 => {
@@ -534,22 +539,9 @@ module.exports = T => {
       await navigator.clipboard.write([new ClipboardItem({ 'image/svg+xml': svg, 'image/png': png })]);
       return (await navigator.clipboard.read()).map(i => i.types.join(' ')).join(', ');
     }, small.toString('base64')).catch(e => 'not written: ' + e.message);
-    const p3 = await freshPic(page);
-    await picWin(page, p3).locator('#paste').click({ timeout: 3000 }).catch(() => {});
-    ok(/image\/svg\+xml/.test(both) && await eventually(async () => ((await picData(page, p3)) || {}).w === 90 && /^data:image\/png/.test(((await picData(page, p3)) || {}).src)),
-      `with an SVG and a PNG on the clipboard (${both}), Paste uses the PNG (${(await picLook(page, p3)).err || 'no message'})`);
-    // On a touch screen, the Picture tile can bring back a closed Picture window with its picture. Its menu has Paste,
-    // which puts the clipboard's picture in place of the old one.
-    await copyPic(page, tall);
-    await page.click('.picker-btn.left'); await page.waitForTimeout(250); await page.click('[data-widget="image"]');
-    ok(await eventually(async () => (await picLook(page, 'image:1')).pic) && ((await picData(page, 'image:1')) || {}).w === 90, 'the Picture tile brings back the closed Picture window, with its picture');
-    ok(await picMenu(page, 'image:1') === 'Open… | Paste | — | ✓ Whole picture | Crop to fill | — | Remove picture', `its menu has Paste (${await picMenu(page, 'image:1')})`);
-    const menuPaste = () => ytChoose(page, 'Paste', 'image:1').catch(() => page.keyboard.press('Escape'));
     await menuPaste();
-    ok(await eventually(async () => ((await picData(page, 'image:1')) || {}).w === 60), 'Paste in the menu puts the clipboard’s picture in its place');
-    await copyText(page, 'Spelling words');
-    await menuPaste();
-    ok(await eventually(async () => await page.locator('.toast', { hasText: PMSG.empty }).count() > 0) && ((await picData(page, 'image:1')) || {}).w === 60, 'with no picture on the clipboard, it says so, and the picture stays');
+    ok(/image\/svg\+xml/.test(both) && await eventually(async () => ((await picData(page, P)) || {}).w === 90 && /^data:image\/png/.test(((await picData(page, P)) || {}).src)),
+      `with an SVG and a PNG on the clipboard (${both}), Paste uses the PNG`);
 
     // Locked: no new window, and the board says it's locked.
     await lockBoard(page, 'widgets');
@@ -569,7 +561,7 @@ module.exports = T => {
     await page.waitForTimeout(400);
     n = await count();
     const took = await sendFiles(page, page, 'drop', [picFile('Frog.png', small, 'image/png'), picFile('Dance.gif', FIXTURE('picture-animated.gif'), 'image/gif'), picFile('list.txt', Buffer.from('words'), 'text/plain')], { x: 260, y: 260 });
-    ok(took && await eventually(async () => await count() === n + 2), `dropping two pictures and a text file on the board opens two Picture windows (${await count() - n})`);
+    ok(took && await eventually(async () => await count() === n + 2), `dropping two pictures and a text file on the board opens two Players (${await count() - n})`);
     const dropped = (await picWins(page)).slice(-2).map(w => w.ik), bb = await board();
     ok(await eventually(async () => ((await picData(page, dropped[0])) || {}).name === 'Frog.png' && ((await picData(page, dropped[1])) || {}).name === 'Dance.gif'), 'each with its picture');
     await page.waitForTimeout(300);
@@ -580,22 +572,22 @@ module.exports = T => {
       `where they were dropped, in their pictures’ shapes: the first there, the next beside it (${cs.map(q => Math.round(q.x) + ',' + Math.round(q.y)).join(' ')}; dropped at ${Math.round(at.x)},${Math.round(at.y)})`);
     await sendFiles(page, page, 'drop', [picFile('drawing.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="90" height="60"><rect width="45" height="60" fill="#2563eb"/></svg>'), 'image/svg+xml')], { x: 900, y: 500 });
     ok(await eventually(async () => /^data:image\/(webp|png);base64,/.test(((await picData(page, await newest())) || {}).src) && ((await picData(page, await newest())) || {}).w === 2560), 'an SVG dropped on the board opens in a window, drawn as a picture');
-    // On a window: a Picture window takes it; any other keeps its page, and the board opens the picture beside it.
+    // On a window: a Player showing a picture takes it; any other keeps its page, and the board opens the picture beside it.
     n = await count();
     const onPic = await sendFiles(page, dropped[0], 'drop', [picFile('Tall.png', tall, 'image/png')], { x: 20, y: 20 });
-    ok(onPic && await eventually(async () => ((await picData(page, dropped[0])) || {}).name === 'Tall.png') && await count() === n, 'dropped on a Picture window, the picture goes into that window');
+    ok(onPic && await eventually(async () => ((await picData(page, dropped[0])) || {}).name === 'Tall.png') && await count() === n, 'dropped on a Player showing a picture, the picture goes into that window');
     const onNote = await sendFiles(page, note, 'drop', [picFile('Frog.png', small, 'image/png')], { x: 20, y: 20 });
-    ok(onNote && await eventually(async () => await count() === n + 1), 'dropped on a Notes window, the board opens a Picture window for it');
+    ok(onNote && await eventually(async () => await count() === n + 1), 'dropped on a Notes window, the board opens a Player for it');
     ok(await page.frame({ name: 'b21-board:' + note }).evaluate(() => /widgets\/notes\/index\.html$/.test(location.pathname)).catch(() => false) && await noteOf(page, note) === 'Spelling words', 'and the note stays as it was (the browser doesn’t open the file in its place)');
     // A .21board file dropped on a window: the board asks how to import it, as when it is dropped on the board.
     const file21 = Buffer.from(JSON.stringify(await page.evaluate(() => window.__board21.buildExport('template'))));
     await sendFiles(page, note, 'drop', [picFile('Class.21board', file21, '')], { x: 20, y: 20 });
     ok(await eventually(async () => /Import “Class”/.test(await page.locator('#modal.open').innerText().catch(() => ''))), 'a .21board file dropped on a window asks how to import it, as on the board');
     await page.locator('#modal.open .btn', { hasText: 'Cancel' }).click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(300);
-    // Several pictures dropped on a Picture window: a window for each, as on the board. That window keeps its own.
+    // Several pictures dropped on a Player: a window for each, as on the board. That window keeps its own.
     n = await count();
     const three = await sendFiles(page, dropped[0], 'drop', [picFile('a.png', small, 'image/png'), picFile('b.png', tall, 'image/png'), picFile('c.png', small, 'image/png')], { x: 20, y: 20 });
-    ok(three && await eventually(async () => await count() === n + 3) && ((await picData(page, dropped[0])) || {}).name === 'Tall.png', `three pictures dropped on a Picture window open a window each (${await count() - n}), and it keeps its own picture`);
+    ok(three && await eventually(async () => await count() === n + 3) && ((await picData(page, dropped[0])) || {}).name === 'Tall.png', `three pictures dropped on a Player open a window each (${await count() - n}), and it keeps its own picture`);
     ok(await eventually(async () => (await Promise.all((await picWins(page)).slice(-3).map(async w => ((await picData(page, w.ik)) || {}).name))).join() === 'a.png,b.png,c.png'), 'each with its picture');
     // More than 10 pictures at once, on the board or on a window: 10 open, and the board says to drop the rest again.
     for (const [where, label] of [[page, 'on the board'], [note, 'on a window']]) {
@@ -618,19 +610,19 @@ module.exports = T => {
     n = await count();
     await page.frameLocator('.win[data-ikey="dev-sealed:1"] iframe').locator('body').click({ position: { x: 20, y: 20 } }).catch(() => {});
     await page.keyboard.press('Control+V'); await page.waitForTimeout(1200);
-    ok(await count() === n, 'a paste in a widget uploaded in Developer mode isn’t passed on: no Picture window');
+    ok(await count() === n, 'a paste in a widget uploaded in Developer mode isn’t passed on: no Player');
 
-    // Kiosk mode: Open… and Ctrl+V work there too.
+    // Kiosk mode: Select file… and Ctrl+V work there too.
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
     const kk = await freshPic(k);
-    const [kc] = await Promise.all([k.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), picWin(k, kk).locator('#open').click({ timeout: 3000 }).catch(() => {})]);
-    ok(!!kc, 'kiosk: Open… shows the file dialog (ChromeOS’s Files)');
+    const [kc] = await Promise.all([k.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), picWin(k, kk).locator('#select').click({ timeout: 3000 }).catch(() => {})]);
+    ok(!!kc, 'kiosk: Select file… shows the file dialog (ChromeOS’s Files)');
     if (kc) await kc.setFiles(picFile('Kiosk.png', small, 'image/png'));
     ok(await eventually(async () => (await picLook(k, kk)).pic), 'and the picture shows');
     n = (await picWins(k)).length;
     await copyPic(k, tall); await k.mouse.click(30, 330); await k.keyboard.press('Control+V');
-    ok(await eventually(async () => (await picWins(k)).length === n + 1), 'kiosk: Ctrl+V opens a Picture window');
+    ok(await eventually(async () => (await picWins(k)).length === n + 1), 'kiosk: Ctrl+V opens a Player');
     await k.close();
 
     // Offline: a picture still opens and pastes.
@@ -649,17 +641,17 @@ module.exports = T => {
     await copyPic(page, small); await tapBoard(); await page.keyboard.press('Control+V');
     ok(await eventually(async () => await count() === n + 1 && (await picLook(page, await newest())).pic), 'Русский as the default: a pasted picture opens');
     const ruPic = await newest(), ruFrame = frameNamed(page, ruPic), ruAlt = (await picLook(page, ruPic)).alt;
-    ok(!!ruFrame && ruFrame.name() === `b21-board:${ruPic};ru` && ruAlt === wordsOf('image', 'ru').t('img.alt'), `and its window is in Русский, the picture named ${ruAlt} (${ruFrame && ruFrame.name()})`);
+    ok(!!ruFrame && ruFrame.name() === `b21-board:${ruPic};ru` && ruAlt === wordsOf('youtube-player', 'ru').t('pic.alt'), `and its window is in Русский, the picture named ${ruAlt} (${ruFrame && ruFrame.name()})`);
     await openSettings(page, ['widget-language']); await page.click('#settings [data-act="widget-language"][data-val="en"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Image: two tabs, export and import, Board history (each picture kept once: what one version costs), going back and putting back', async (browser) => {
+  ['Player: pictures in two tabs, export and import, Board history (each picture kept once: what one version costs), going back and putting back', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const a = await ctx.newPage(), b = await ctx.newPage();
     const errors = []; a.on('pageerror', e => errors.push('[A] ' + e.message)); b.on('pageerror', e => errors.push('[B] ' + e.message));
     await a.goto(BASE); await boardUp(a); await b.goto(BASE); await boardUp(b);
-    const ik = await addWin(a, 'image');
+    const ik = await addWin(a, 'youtube-player');
     const photo = await drawPic(a, 1400, 1000, 'image/jpeg', { noise: 15, q: 0.85 });
     await picOpen(a, picFile('Volcano.jpg', photo, 'image/jpeg'), ik);
     const pic = ((await picData(a, ik)) || {}).src || '';
@@ -675,8 +667,8 @@ module.exports = T => {
 
     // Export and import: a full backup carries the picture, a template leaves it out (Crop to fill stays).
     const full = await a.evaluate(() => window.__board21.buildExport('full')), tpl = await a.evaluate(() => window.__board21.buildExport('template'));
-    const fi = full.instances.find(i => i.widgetId === 'image'), ti = tpl.instances.find(i => i.widgetId === 'image');
-    ok(!!fi && fi.data && fi.data.src === pic && fi.data.name === 'Volcano.jpg' && (fi.config || {}).fit === 'fill', 'a full export carries the picture in the window’s content');
+    const fi = full.instances.find(i => i.widgetId === 'youtube-player'), ti = tpl.instances.find(i => i.widgetId === 'youtube-player');
+    ok(!!fi && fi.data && fi.data.picture && fi.data.picture.src === pic && fi.data.picture.name === 'Volcano.jpg' && (fi.config || {}).fit === 'fill', 'a full export carries the picture in the window’s content');
     ok(!!ti && ti.data === null && (ti.config || {}).fit === 'fill', 'a template leaves the picture out (a picture may show the class), and keeps Crop to fill');
     fs.writeFileSync(OUT + 'picture-board.21board', JSON.stringify(full));
     const ctx2 = await browser.newContext({ viewport: { width: 1366, height: 768 } }), c = await ctx2.newPage();
@@ -692,7 +684,7 @@ module.exports = T => {
       const BH = window.__board21.history, all = s => BH.tx([s], 'readonly', (o, set) => { const q = o[s].getAll(); q.onsuccess = () => set(q.result); });
       const metas = await all('meta'), photos = await all('photo'), bodies = await all('body');
       return { metas: metas.map(m => ({ id: m.id, bytes: m.bytes, pics: m.pics || null, wins: m.wins })), pics: photos.filter(p => /^pic-/.test(p.key)).map(p => ({ key: p.key, size: (p.data || '').length })),
-        bodies: bodies.map(x => ({ id: x.id, size: JSON.stringify(x.exp).length, src: (x.exp.instances.find(i => i.widgetId === 'image') || { data: null }).data })) };
+        bodies: bodies.map(x => ({ id: x.id, size: JSON.stringify(x.exp).length, src: ((x.exp.instances.find(i => i.widgetId === 'youtube-player') || { data: null }).data || {}).picture || null })) };
     });
     const v1 = await a.evaluate(() => window.__board21.history.save('With the volcano'));
     await a.evaluate(ik => window.__board21.setRect(ik, Object.assign({}, window.__board21.state.insts.get(ik).rect, { x: 60, y: 60 })), ik); await a.waitForTimeout(600);
@@ -704,7 +696,7 @@ module.exports = T => {
     console.log(`  (Board history: one version of this page costs ${m1 && m1.bytes} bytes, its ${Math.round(pic.length / 1e3)} KB picture once: ${h.pics.length} kept)`);
     ok(!!b1 && b1.size < 20000 && b1.src && b1.src.src && b1.src.src.b21pic === (h.pics[0] || {}).key, `a version names its picture ({ "b21pic": key }) instead of holding it (${b1 && JSON.stringify(b1.src).slice(0, 80)})`);
     ok((m1 && m1.wins[ik] && m1.wins[ik][5]) === 'Volcano.jpg', `the version’s list of windows shows the picture’s name, not its data (${m1 && m1.wins[ik] && m1.wins[ik][5]})`);
-    const back = await a.evaluate(id => window.__board21.history.get(id).then(r => r.body.exp.instances.find(i => i.widgetId === 'image').data.src), v1);
+    const back = await a.evaluate(id => window.__board21.history.get(id).then(r => r.body.exp.instances.find(i => i.widgetId === 'youtube-player').data.picture.src), v1);
     ok(back === pic, 'reading a version gives its picture back whole');
     // Tidying board history (2 s after each version) reads no picture: their sizes are in their keys.
     const read = await a.evaluate(async () => {
@@ -728,13 +720,25 @@ module.exports = T => {
     await a.evaluate(() => window.__board21.history.clearBoard());
     h = await H();
     ok(h.pics.length === 0, `deleting the page’s versions deletes the picture they kept (${h.pics.length} left)`);
+    // A wide picture's window, shorter than a video's 200 px, keeps its size: closed and opened again, and in a file.
+    const strip = await addWin(a, 'youtube-player');
+    await picOpen(a, picFile('Strip.png', await drawPic(a, 1600, 400, 'image/png'), 'image/png'), strip);
+    const sizeOf = () => a.evaluate(() => { const B = window.__board21, k = Array.from(B.state.insts.keys()).find(k => ((B.state.data.get(k) || {}).picture || {}).name === 'Strip.png'), r = k && B.state.insts.get(k).rect; return r ? [Math.round(r.w), Math.round(r.h)] : null; });
+    const s0 = await sizeOf();
+    await a.evaluate(ik => window.__board21.closeWin(ik, { quiet: true }), strip); await a.waitForTimeout(400);
+    await a.evaluate(() => window.__board21.openWidget('youtube-player')); await a.waitForTimeout(1200);
+    const s1 = await sizeOf();
+    await a.evaluate(f => window.__board21.applyImport(f, 'replace'), await a.evaluate(() => window.__board21.buildExport('full'))); await a.waitForTimeout(1500);
+    const s2 = await sizeOf();
+    ok(!!s0 && s0[1] - 40 < 200 && JSON.stringify(s1) === JSON.stringify(s0) && JSON.stringify(s2) === JSON.stringify(s0),
+      `a wide picture’s window, under 200 px tall, keeps its size closed and opened again, and in a file (${JSON.stringify([s0, s1, s2])})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Image: Board Sync on two devices (a picture added on the laptop shows on the smartboard, changed on both: the later one wins, Crop to fill, Remove picture, the picture inside the device file)', async (browser) => {
+  ['Player: pictures in Board Sync on two devices (a picture added on the laptop shows on the smartboard, changed on both: the later one wins, Crop to fill, Remove picture, the picture inside the device file)', async (browser) => {
     const errors = [];
     const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
-    const ik = await addWin(A.p, 'image');
+    const ik = await addWin(A.p, 'youtube-player');
     const one = await drawPic(A.p, 120, 90, 'image/png'), two = await drawPic(A.p, 90, 120, 'image/jpeg', { q: 0.8 }), three = FIXTURE('picture-animated.gif');
     const url = (buf, type) => `data:${type};base64,${buf.toString('base64')}`;
     await picOpen(A.p, picFile('One.png', one, 'image/png'), ik);
@@ -747,7 +751,7 @@ module.exports = T => {
     await picOpen(B.p, picFile('Two.jpg', two, 'image/jpeg'), ikB); await syncNow(B.p); await B.p.waitForTimeout(1500);
     await picOpen(A.p, picFile('Three.gif', three, 'image/gif'), ik); await A.p.waitForTimeout(300); await syncNow(A.p);
     await exchange(A, B); await A.p.waitForTimeout(800);
-    const wins = async d => (await winList(d.p)).filter(x => x.widgetId === 'image');
+    const wins = async d => (await winList(d.p)).filter(x => x.widgetId === 'youtube-player');
     const sa = await picLook(A.p, ik), sb = await picLook(B.p, ikB);
     ok(sa.src === url(three, 'image/gif') && sb.src === url(three, 'image/gif') && (await wins(A)).length === 1 && (await wins(B)).length === 1,
       `a picture changed on both devices: the later one shows on both, and no copy is kept (laptop ${sa.src.slice(0, 20)}, smartboard ${sb.src.slice(0, 20)})`);
@@ -757,6 +761,142 @@ module.exports = T => {
     ok(await eventually(async () => (await picLook(B.p, ikB)).ask), 'Remove picture reaches the other device');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close();
+  }],
+  ['Player: a saved Picture window opens as a Player (a board at start, on two pages, open, closed and filling the board, a pin and its window; a file, Replace and Add, and a pin in it; a template; Board history’s list, Go back and Put back; nothing named image after a start; Old Picture in Developer mode)', async (browser) => {
+    const errors = [];
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const url = buf => 'data:image/png;base64,' + buf.toString('base64');
+    const one = await drawPic(page, 120, 90, 'image/png'), two = await drawPic(page, 90, 120, 'image/png');
+    const PIC = (buf, name) => ({ src: url(buf), w: 120, h: 90, name, bytes: buf.length });
+    const players = p => p.evaluate(() => Array.from(window.__board21.state.insts.entries()).filter(([k]) => k.startsWith('youtube-player:')).map(([k, i]) => Object.assign({ k }, i)));
+    const picOf = (p, ik) => p.evaluate(ik => { const d = window.__board21.state.data.get(ik); return d && d.picture ? d.picture.src : null; }, ik);
+    const near = (r, x, y, w, h) => !!r && Math.abs(r.x - x) <= 1 && Math.abs(r.y - y) <= 1 && Math.abs(r.w - w) <= 1 && Math.abs(r.h - h) <= 1;
+
+    // Records as an older release saved them, put in before the board starts again: on page 1 a Player already there,
+    // an open Picture window in Español, Crop to fill, and a pinned one; on page 2 a closed one that fills the board.
+    const b1 = await page.evaluate(() => window.__board21.state.boardId);
+    await page.evaluate(() => window.__board21.pages.create({ end: true, name: 'Two' })); await page.waitForTimeout(800);
+    const b2 = await page.evaluate(() => window.__board21.state.boardId);
+    await page.evaluate(b => window.__board21.pages.go(b), b1); await page.waitForTimeout(800);
+    const C1 = 1794460416170, C2 = C1 + 1000, C3 = C1 + 2000;
+    const rec = (key, value) => ({ key, type: key.split(':')[0], rev: Date.now(), updatedAt: Date.now(), by: 'older', value });
+    await page.goto(BASE + 'sw.js');   // (the board closed, so nothing of it writes meanwhile)
+    await page.evaluate(recs => new Promise((res, rej) => {
+      const o = indexedDB.open('21Board');
+      o.onerror = () => rej(o.error);
+      o.onsuccess = () => { const t = o.result.transaction('records', 'readwrite'), s = t.objectStore('records'); for (const r of recs) s.put(r); t.oncomplete = () => { o.result.close(); res(); }; t.onerror = () => rej(t.error); };
+    }), [
+      rec(`inst:${b1}:youtube-player:1`, { widgetId: 'youtube-player', n: 1, open: true, rect: { x: 100, y: 100, w: 480, h: 310 }, z: 2, maximized: false, createdAt: 1, wid: 'youtube-player@1' }),
+      rec(`inst:${b1}:image:1`, { widgetId: 'image', n: 1, open: true, rect: { x: 900, y: 300, w: 400, h: 340 }, z: 9, maximized: false, createdAt: C1, wid: `image@${C1}`, language: 'es' }),
+      rec(`data:${b1}:image:1`, PIC(one, 'Volcano.png')), rec(`conf:${b1}:image:1`, { fit: 'fill' }),
+      rec(`inst:${b2}:image:1`, { widgetId: 'image', n: 1, open: false, rect: { x: 200, y: 200, w: 300, h: 265 }, z: 1, maximized: true, createdAt: C2, wid: `image@${C2}` }),
+      rec(`data:${b2}:image:1`, PIC(two, '')),
+      rec('pin:image:1', { widgetId: 'image', n: 1, wid: `image@${C3}`, name: 'Field trip', rect: { x: 0, y: 0, w: 360, h: 310 }, open: false, z: 0, maximized: false, createdAt: C3 }),
+      rec('pdata:image:1', PIC(two, 'Trip.png')), rec('pconf:image:1', { fit: 'whole' }),
+      rec(`inst:${b1}:image:1000`, { widgetId: 'image', n: 1000, open: true, rect: { x: 1500, y: 150, w: 360, h: 310 }, z: 5, maximized: false, createdAt: C3 + 1, wid: `image@${C3 + 1}`, pin: `image@${C3}` })
+    ]);
+    await page.goto(BASE); await boardUp(page);
+
+    await part('A board at start', async () => {
+      const recs = await page.evaluate(async () => Object.fromEntries((await window.__board21.store.getAll()).map(r => [r.key, r.value])));
+      const p2 = recs[`inst:${b1}:youtube-player:2`], d2 = recs[`data:${b1}:youtube-player:2`], c2 = recs[`conf:${b1}:youtube-player:2`], q1 = recs[`inst:${b2}:youtube-player:1`];
+      ok(!!p2 && p2.open && p2.wid === `youtube-player@${C1}.image` && near(p2.rect, 900, 300, 400, 340) && p2.z === 9 && p2.language === 'es' && !!d2 && d2.picture && d2.picture.src === url(one) &&
+        d2.picture.name === 'Volcano.png' && d2.videoId === null && !!c2 && c2.fit === 'fill',
+        `after the start, the open Picture window is a Player in its place, at its size, in Español, the next number free, with its wid made by the rule, its picture, and Crop to fill (${JSON.stringify([p2, c2])})`);
+      ok(!!q1 && !q1.open && q1.maximized && q1.wid === `youtube-player@${C2}.image` && ((recs[`data:${b2}:youtube-player:1`] || {}).picture || {}).src === url(two),
+        `on page 2, the closed one is a closed Player, filling the board as it did, with its picture (${JSON.stringify(q1)})`);
+      const pinKey = Object.keys(recs).find(k => /^pin:youtube-player:/.test(k)), pin = pinKey && recs[pinKey], pw = Object.entries(recs).find(([k, v]) => k.startsWith(`inst:${b1}:youtube-player:`) && v.pin);
+      ok(!!pin && pin.wid === `youtube-player@${C3}.image` && pin.name === 'Field trip' && ((recs['p' + pinKey.replace('pin:', 'data:')] || {}).picture || {}).src === url(two) &&
+        (recs['p' + pinKey.replace('pin:', 'conf:')] || {}).fit === 'whole' && !!pw && pw[1].pin === pin.wid && pw[1].n >= 1000 && pw[1].open,
+        `the Picture pin is a Player pin with the same name and picture, and its window shows it (${JSON.stringify([pinKey, pin, pw])})`);
+      const left = Object.keys(recs).filter(k => /^(inst|data|conf):\d+:image:|^p(in|data|conf):image:/.test(k));
+      ok(!left.length, `nothing is left with the image id (${left.join(', ')})`);
+      ok(await eventually(async () => (await picLook(page, 'youtube-player:2')).src === url(one)), 'the Player shows the picture');
+      const L = await picLook(page, 'youtube-player:2'), b = L.box || {};
+      ok(b.x <= 0.5 && b.y <= 0.5 && b.x + b.w >= L.vw - 0.5 && b.y + b.h >= L.vh - 0.5 && frameNamed(page, 'youtube-player:2').name().endsWith(';es'), `cropped to fill, in Español (${JSON.stringify(b)} in ${L.vw} × ${L.vh})`);
+      const r = await page.evaluate(() => window.__board21.state.insts.get('youtube-player:2').rect);
+      ok(near(r, 900, 300, 400, 340), `and it keeps its place and size once its page has started (${JSON.stringify(r)})`);
+      await page.screenshot({ path: OUT + 'picture-converted.png' });
+      await page.click('.picker-btn.left'); await page.waitForTimeout(300);
+      const tile = await page.evaluate(() => Array.from(document.querySelectorAll('#panel .widget-tile')).map(t => t.textContent.trim()).filter(n => /Field trip/.test(n)));
+      ok(tile.length === 1, `the pin’s tile is in the Widget Picker (${tile.join(', ')})`);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    });
+
+    const PICW = (o = {}) => Object.assign({ widgetId: 'image', instance: 1, open: true, maximized: false, z: 20, rect: { x: 1500, y: 600, w: 360, h: 310 }, config: { fit: 'fill' }, data: PIC(one, 'Map.png'), createdAt: C1 + 5, wid: `image@${C1 + 5}` }, o);
+    await part('A file, with a pin', async () => {
+      const file = await page.evaluate(() => window.__board21.buildExport('full'));
+      file.instances = file.instances.filter(i => i.widgetId !== 'youtube-player').concat([PICW(), PICW({ instance: 2, wid: 'image@77', createdAt: 77, data: null, config: null, pin: 'image@76', rect: { x: 100, y: 600, w: 300, h: 265 } })]);
+      file.pinned = { instances: [{ widgetId: 'image', instance: 1, wid: 'image@76', name: 'Map pin', rect: { x: 0, y: 0, w: 300, h: 265 }, createdAt: 76, data: PIC(two, 'Pin.png'), config: { fit: 'fill' } }] };
+      await page.evaluate(f => window.__board21.applyImport(f, 'replace'), file); await page.waitForTimeout(1500);
+      let ps = await players(page);
+      const t = ps.find(i => i.wid === `youtube-player@${C1 + 5}.image`), pw = ps.find(i => i.pin === 'youtube-player@76.image');
+      ok(!!t && near(t.rect, 1500, 600, 360, 310) && await picOf(page, t.k) === url(one) && ((await picConf(page, t.k)) || {}).fit === 'fill' && !(await page.evaluate(() => Array.from(window.__board21.state.insts.values()).some(i => i.widgetId === 'image'))),
+        `Replace this page with a file holding a Picture window: a Player in its place, with that wid, its picture, and Crop to fill (${JSON.stringify(t)})`);
+      ok(!!pw && await eventually(async () => (await picLook(page, pw.k)).src === url(two)) && await page.evaluate(() => Array.from(window.__board21.pins.all ? window.__board21.pins.all() : []).some(p => p.inst.name === 'Map pin' && p.inst.widgetId === 'youtube-player')),
+        `and its Picture pin is a Player pin, Map pin, whose window shows its picture (${JSON.stringify(pw)})`);
+      const n0 = ps.length;
+      await page.evaluate(f => window.__board21.applyImport(f, 'add'), { format: '21board', formatVersion: 1, kind: 'full', viewport: file.viewport, board: file.board, instances: [PICW({ rect: { x: 100, y: 100, w: 360, h: 310 } })] }); await page.waitForTimeout(1500);
+      ps = await players(page);
+      ok(ps.length === n0 + 1 && new Set(ps.map(i => i.wid)).size === ps.length && await picOf(page, ps[ps.length - 1].k) === url(one), `Add to this page adds a Player beside what's there, with a new wid and its picture (${ps.map(i => i.wid).join(', ')})`);
+    });
+
+    await part('A template', async () => {
+      const tpl = await page.evaluate(() => window.__board21.buildExport('template'));
+      tpl.instances = tpl.instances.filter(i => i.widgetId !== 'youtube-player').concat([PICW({ data: null })]);
+      await page.evaluate(f => window.__board21.applyImport(f, 'replace'), tpl); await page.waitForTimeout(1500);
+      const t = (await players(page)).find(i => near(i.rect, 1500, 600, 360, 310));
+      ok(!!t && !t.pin && await picOf(page, t.k) === null && ((await picConf(page, t.k)) || {}).fit === 'fill' && await eventually(async () => (await picLook(page, t.k)).ask),
+        `a template with a Picture window: an empty Player in its place, keeping Crop to fill (${JSON.stringify(t)})`);
+    });
+
+    await part('Board history', async () => {
+      const exp = await page.evaluate(() => window.__board21.buildExport('full'));
+      exp.instances = exp.instances.filter(i => i.widgetId !== 'youtube-player').concat([PICW({ wid: 'image@42', createdAt: 42 })]);
+      await page.evaluate(exp => window.__board21.history.restore({ exp }), exp); await page.waitForTimeout(2500);
+      let ps = await players(page);
+      const g = ps.find(i => i.wid === 'youtube-player@42.image');
+      ok(!!g && near(g.rect, 1500, 600, 360, 310) && await picOf(page, g.k) === url(one) && !(await page.evaluate(() => Array.from(window.__board21.state.insts.values()).some(i => i.widgetId === 'image'))),
+        `going back to a version with a Picture window gives a Player with its picture (${ps.map(i => i.wid).join(', ')})`);
+      // The same version as an older release kept it: its list of windows names the Picture window.
+      const vid = await page.evaluate(async exp => {
+        const B = window.__board21, H = B.history, b = B.state.boardId, at = Date.now() - 3600000, id = `${b}:${String(at).padStart(13, '0')}:older`;
+        const meta = { v: 1, id, b, at, kind: 'manual', reason: null, label: 'Older', sig: 'older', uid: B.state.board.uid || null, name: B.state.board.name, bytes: 1, photo: null,
+          thumb: H.thumbOf(exp), wins: H.winsOf(exp), target: null, beforeBig: false, keepUntil: 0, manual: true, folder: null, tab: 'older' };
+        await H.tx(['meta', 'body'], 'readwrite', o => { o.meta.put(meta); o.body.put({ id, exp }); });
+        await H.reload(); return id;
+      }, exp);
+      await openSettings(page);
+      await page.click('#settings [data-act="hist-open"]'); await page.waitForSelector('#history.open .hist-row');
+      await page.locator(`#history .hist-row[data-val="${vid}"]`).click(); await page.waitForSelector('#history-detail.open .inst');
+      const rows = await page.$$eval('#history-detail.open .inst', els => els.map(e => [e.querySelector('b').textContent, e.querySelector('.meta span').textContent, e.querySelector('.pill').textContent]));
+      ok(rows.some(([n, x, s]) => /^Player( \d+)?$/.test(n) && x === 'Map.png' && s !== 'Not on the board now') && !rows.some(([n, x]) => /Picture/.test(n) || x === 'Widget not installed'),
+        `Board history lists the version’s Picture window as a Player, with its picture’s name, matched to the one on the board (${rows.map(r => r.join(' · ')).join(' | ')})`);
+      for (let k = 0; k < 4 && await page.locator('#settings.open, #history.open, #history-detail.open').count(); k++) { await page.keyboard.press('Escape'); await page.waitForTimeout(250); }
+      // Put back: the Player gone, then put back from that version.
+      await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), g.k); await page.waitForTimeout(600);
+      await page.evaluate(([id, ik]) => window.__board21.history.putBack(id, ik), [vid, 'image:1']); await page.waitForTimeout(1500);
+      ps = await players(page);
+      const back = ps.find(i => i.wid === 'youtube-player@42.image');
+      ok(!!back && await picOf(page, back.k) === url(one) && await eventually(async () => (await picLook(page, back.k)).src === url(one)), `Put back brings back that Picture window as a Player, with its picture (${ps.map(i => i.wid).join(', ')})`);
+    });
+
+    await part('Old Picture in Developer mode', async () => {
+      await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      await page.click('.picker-btn.left'); await page.waitForTimeout(300);
+      const t = page.locator('#panel [data-widget="image"]');
+      ok(await t.count() === 1 && /Old Picture/.test(await t.innerText()) && await t.locator('.devtag').count() === 1, 'in Developer mode, the Widget Picker has Old Picture, marked DEV');
+      if (await t.count()) await t.click();
+      const oldPic = () => page.evaluate(() => { const k = Array.from(window.__board21.state.insts.keys()).find(k => k.startsWith('image:')); const w = k && window.__board21.state.wins.get(k); return w && w.connected ? k : null; });
+      await eventually(oldPic);
+      const ik = await oldPic();
+      ok(!!ik && await page.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('#ask h1').textContent().catch(() => '') === 'Show a picture', 'and it opens a Picture window, as it was');
+    });
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
   }],
   ];
 };

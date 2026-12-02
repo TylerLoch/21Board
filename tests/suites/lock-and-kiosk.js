@@ -578,7 +578,7 @@ module.exports = T => {
         return { ctl: ctl.map(b => b.dataset.ctl), theme: !!document.querySelector('[data-ctl="theme"]:not([hidden])'), title: l && l.title, label: l && l.getAttribute('aria-label'), pad: !!l && /M8 10\.5V7\.5a4 4 0 0 1 8 0v3/.test(l.innerHTML),
           between: !!l && Math.min(x('import'), x('fullscreen')) < x('lock') && x('lock') < Math.max(x('import'), x('fullscreen')) };
       });
-      ok(JSON.stringify(row.ctl) === JSON.stringify(['export', 'import', 'lock', 'fullscreen', 'settings']) && !row.theme && row.title === 'Lock' && row.label === 'Lock' && row.pad && row.between,
+      ok(JSON.stringify(row.ctl) === JSON.stringify(['help', 'export', 'import', 'lock', 'fullscreen', 'settings']) && !row.theme && row.title === 'Lock' && row.label === 'Lock' && row.pad && row.between,
         `${side} Widget Picker: Lock, a padlock, where Dark mode was, between Import and Full screen (${row.ctl.join(', ')})`);
       await page.locator('#panel.open').screenshot({ path: OUT + `lock-picker-${side}.png` });
       await page.keyboard.press('Escape'); await page.waitForTimeout(200);
@@ -926,7 +926,7 @@ module.exports = T => {
     // (Each line must be there, but the last two: this release's own safeguards for the mix, taken out.)
     for (const [from, to, must = true] of [[/const BOARD_VERSION = '[^']*';/, "const BOARD_VERSION = '2026.11.18-17';"], [/const BOARD_BUILD = '[^']*';/, "const BOARD_BUILD = '6dd5cd15';"],
       [/set\('lock', 'lock', 'Lock'\)\.hidden = !!LAB;/, "set('theme', 'gear', 'Dark mode');"],
-      [/set\('export', 'export', 'Export board'\);/, "set('paste', 'paste', 'Paste').hidden = !!LAB || !(navigator.clipboard && navigator.clipboard.read); set('export', 'export', 'Export board');"], [/ if \(!b\) return \{\};/, '', false], [/\n[^\n]*th\.dataset\.ctl = 'lock'[^\n]*/, '', false]]) {
+      [/set\('export', 'export', 'Export board'\);/, "set('paste', 'paste', 'Paste').hidden = !!LAB || !(navigator.clipboard && navigator.clipboard.read); set('export', 'export', 'Export board');"], [/set\('help', 'help', 'Help'\)[^;\n]*;/, ''], [/ if \(!b\) return \{\};/, '', false], [/\n[^\n]*th\.dataset\.ctl = 'lock'[^\n]*/, '', false]]) {
       if (must && !from.test(earlier)) throw new Error('board.js has changed: put back 2026.11.18-17’s lines by hand (' + from + ')');
       earlier = earlier.replace(from, to);
     }
@@ -1005,9 +1005,9 @@ module.exports = T => {
     await frame('dice:1').locator('html').evaluate(() => { Board21.window.maximize(); Board21.window.close(); }); await page.waitForTimeout(500);
     ok((await inst('dice:1')).open && !(await inst('dice:1')).maximized, 'a widget can’t close or fill its own window');
     // Paste: refused and said. No new page.
-    await fresh(); let n = await count('image');
+    await fresh(); let n = await count('youtube-player');
     await paste(); await page.waitForTimeout(500);
-    ok(await count('image') === n && await said('The board is locked.') === 1, 'a picture pasted opens nothing, and the message says why');
+    ok(await count('youtube-player') === n && await said('The board is locked.') === 1, 'a picture pasted opens nothing, and the message says why');
     await B(() => window.__board21.pages.go(2)); await page.waitForFunction(() => window.__board21.state.boardId === 2 && !window.__board21.pages.busy, null, { timeout: 8000 }).catch(() => {});
     await B(() => window.__board21.pages.step(1)); await page.waitForTimeout(400);
     ok(await B(() => window.__board21.pages.ids().length === 2), 'no new page');
@@ -1091,8 +1091,8 @@ module.exports = T => {
     // Files and Paste: refused, and said. Never opened.
     await fresh(); await drop('Science.21board'); await page.waitForTimeout(400);
     ok(!await page.locator('#modal.open').count() && await said('The board is locked.') === 1 && await B(() => window.__board21.pages.ids().length === 3), 'a .21board file dropped: refused, “The board is locked.”, no question');
-    await fresh(); n = await count('image'); await drop('Frog.png', 'image/png'); await paste(); await page.waitForTimeout(500);
-    ok(await count('image') === n && await said('The board is locked.') === 1, 'a picture dropped or pasted: refused, and said');
+    await fresh(); n = await count('youtube-player'); await drop('Frog.png', 'image/png'); await paste(); await page.waitForTimeout(500);
+    ok(await count('youtube-player') === n && await said('The board is locked.') === 1, 'a picture dropped or pasted: refused, and said');
     const dragOk = await B(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'Science.21board')); const e = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
     ok(dragOk, 'the drop is still taken, so the browser doesn’t open the file in place of 21Board');
     // A timer keeps running.
@@ -1122,12 +1122,12 @@ module.exports = T => {
     i = await info();
     ok(i.corners && i.corners.top.height === 0, 'unlocked again: clear');
     // The built-in widgets keep clear of the padlocks, filling the board: the Calculator's keys, the Name Picker's Done
-    // (its list of names), the Video Player's video and the First/Then Board's buttons start below them.
+    // (its list of names), the Video Player's video and the First/Then Board's cards start below them.
     await B(() => window.__board21.setMaximized('notes:1', false));
     const below = { calculator: () => { const g = document.getElementById('grid'); return g.getBoundingClientRect().top + parseFloat(getComputedStyle(g).paddingTop); },
       'name-picker': () => document.getElementById('done').getBoundingClientRect().top,
       'youtube-player': () => parseFloat(getComputedStyle(document.getElementById('player')).getPropertyValue('--clear-top')) || 0,
-      'first-then-board': () => document.querySelector('.top-nav').getBoundingClientRect().top };
+      'first-then-board': () => document.getElementById('cards').getBoundingClientRect().top };
     for (const [id, fn] of Object.entries(below)) {
       const ik = await B(id => window.__board21.openWidget(id), id); await page.waitForTimeout(1500);
       await B(ik => window.__board21.setMaximized(ik, true), ik); await page.waitForTimeout(600);

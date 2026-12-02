@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, lockBoard, unlockBoard, addWin, heard, eventually, boardUp,
-    picLook, drawPic, copyPic, BASE, hear, setLanguage, frameNamed, contrast
+    picLook, picOpen, picFile, picMenu, drawPic, copyPic, BASE, hear, setLanguage, frameNamed, contrast
   } = T;
   return [
   ['Widget Picker: icons in line whatever the name, two lines of room, a longer name cut with … (5 and 3 columns, 100–150%, both corners, badges and DEV, 200%, four rows of tiles, a ring in dark mode)', async (browser) => {
@@ -211,7 +211,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Widget Picker: its bottom row (no Paste, Export first and closed up to ▦: both corners at 1366 × 768 with one page, and with 12 at Size 50%, 80%, and 200%, every widget in view, six columns at 200%; an iPad, ‹ Page › beside the buttons, and on a row of its own where they need the room; windows locked; kiosk; a Picture window with no clipboard to read; the README)', async (browser) => {
+  ['Widget Picker: its bottom row (Help first where Paste was, closed up to ▦: both corners at 1366 × 768 with one page, and with 12 at Size 50%, 80%, and 200%, every widget in view, six columns at 200%; an iPad, ‹ Page › beside the buttons, and on a row of its own where they need the room; Help opens the Teacher Guide in a new tab; windows locked, with no way to the guide; kiosk, with no Help; a Player showing a picture with no clipboard to read; the README)', async (browser) => {
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').replace(/\s+/g, ' ');
     ok(/\| \*\*Paste\*\* \|/.test(readme), 'the README has a Paste row');
 
@@ -224,9 +224,9 @@ module.exports = T => {
       await page.click(`.picker-btn.${side}`); await page.mouse.move(1, 1);
       await page.evaluate(() => Promise.all(document.getElementById('panel').getAnimations().map(a => a.finished)));
     };
-    // The bottom row in the open panel: no Paste; Export the first button after ▦, as close to it as the buttons are to
-    // each other, the size of the others and on their row, nothing over it; and the panel on screen, its row not
-    // scrolling and clear of the other corner's ▦.
+    // The bottom row in the open panel: no Paste; Help the first button after ▦, where Paste was, titled Help, its icon
+    // drawn as the others are, as close to ▦ as the buttons are to each other, the size of the others and on their row,
+    // nothing over it; and the panel on screen, its row not scrolling and clear of the other corner's ▦.
     const where = side => page.evaluate(side => {
       const P = document.getElementById('panel'), grid = P.querySelector('.panel-widgets'), wr = grid.getBoundingClientRect(), tiles = [...grid.querySelectorAll('.widget-tile')];
       const row = P.querySelector('.panel-controls'), ctls = [...row.querySelectorAll('.ctl')].filter(x => x.offsetParent), b = ctls[0];
@@ -238,7 +238,9 @@ module.exports = T => {
       const hit = (a, z) => a.left < z.right - 0.5 && z.left < a.right - 0.5 && a.top < z.bottom - 0.5 && z.top < a.bottom - 0.5;
       const gap = (a, z) => (side === 'left' ? z.left - a.right : a.left - z.right);   // (the right panel's row runs right to left)
       const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), ui = window.__board21.zoom.ui;
-      return { there: true, paste: [...row.querySelectorAll('[data-ctl="paste"]')].some(x => x.offsetParent), first: b.dataset.ctl, icon: !!b.querySelector('svg'),
+      const ink = x => { const s = x && getComputedStyle(x); return s ? [s.width, s.height, s.strokeWidth].join() : ''; };
+      return { there: true, paste: [...row.querySelectorAll('[data-ctl="paste"]')].some(x => x.offsetParent), first: b.dataset.ctl, said: [b.title, b.getAttribute('aria-label')].join(' / '),
+        icon: !!b.querySelector('svg') && ink(b.querySelector('svg')) === ink(P.querySelector('[data-ctl="settings"] svg')),
         row: Math.abs(r.top - gear.top) < 1 && Math.abs(r.height - gear.height) < 1 && Math.abs(r.width - gear.width) < 1, closed: Math.abs(gap(sp, r) - gap(r, nx)) < 1,
         apart: !others.some(o => hit(r, o)), tappable: !!at && b.contains(at), onScreen: pr.left >= -0.5 && pr.right <= innerWidth + 0.5 && pr.top >= -0.5 && pr.bottom <= innerHeight + 0.5,
         inPanel: r.left >= pr.left && r.right <= pr.right, noScroll: row.scrollWidth <= row.clientWidth + 1 && P.scrollWidth <= P.clientWidth + 1,
@@ -248,19 +250,36 @@ module.exports = T => {
     }, side);
     // The row placed well; and every widget in view, none scrolled out of sight (as on ba52951, before Paste). misplaced
     // says what's wrong, in a few words for the log.
-    const PLACED = { icon: 'Export has no icon', row: 'Export off the row', closed: 'a gap before Export', apart: 'Export over a button', tappable: 'Export covered',
-      onScreen: 'the panel off screen', inPanel: 'Export outside the panel', noScroll: 'the row scrolls', clear: 'a button over the other ▦', big: 'Export under 44 px' };
-    const misplaced = w => !w.there ? ['no buttons'] : Object.keys(PLACED).filter(k => !w[k]).map(k => PLACED[k]).concat(w.paste ? ['Paste shown'] : [], w.first === 'export' ? [] : [`${w.first} first`]);
+    const PLACED = { icon: 'Help’s icon not drawn as the gear’s', row: 'Help off the row', closed: 'a gap before Help', apart: 'Help over a button', tappable: 'Help covered',
+      onScreen: 'the panel off screen', inPanel: 'Help outside the panel', noScroll: 'the row scrolls', clear: 'a button over the other ▦', big: 'Help under 44 px' };
+    const misplaced = w => !w.there ? ['no buttons'] : Object.keys(PLACED).filter(k => !w[k]).map(k => PLACED[k]).concat(w.paste ? ['Paste shown'] : [], w.first === 'help' ? [] : [`${w.first} first`],
+      w.first !== 'help' || w.said === 'Help / Help' ? [] : [`Help titled “${w.said}”`]);
     const good = w => !misplaced(w).length;
     const allSeen = w => w.tiles >= 16 && w.seen === w.tiles && !w.tilesScroll;
     { const style = 'Inter';
       for (const side of ['left', 'right']) {
         await openPicker(side);
         const w = await where(side);
-        ok(good(w) && allSeen(w), `${style}, the ${side} corner: no Paste; Export is the first button after ▦, closed up to it, as big as the others and on their row, with nothing over it, the panel on screen and clear of the other ▦, every widget in view (${JSON.stringify(w)})`);
+        ok(good(w) && allSeen(w), `${style}, the ${side} corner: no Paste; Help is the first button after ▦, titled Help, closed up to it, as big as the others and on their row, with nothing over it, the panel on screen and clear of the other ▦, every widget in view (${JSON.stringify(w)})`);
         await page.locator('#panel').screenshot({ path: OUT + `widget-picker-row-${style}-${side}.png` });
       }
     }
+    // Help: a tap opens the Teacher Guide in a new tab, with no way back to the board (noopener), and the Widget Picker
+    // closes. (Its request is aborted: nothing reaches the Internet.)
+    const GUIDE = 'https://static.ccsd21.org/21boardguide';
+    const asked = [];
+    await ctx.route(u => u.hostname === 'static.ccsd21.org', r => { asked.push(r.request().url()); return r.abort('internetdisconnected').catch(() => {}); });
+    const tabs = []; ctx.on('page', t => tabs.push(t));
+    const helpBtn = await page.locator('#panel [data-ctl="help"]').count();
+    if (helpBtn) {
+      await openPicker('left');
+      await page.click('#panel.open [data-ctl="help"]');
+      await eventually(async () => tabs.length > 0 && asked.length > 0, 3000);
+    }
+    const tab = tabs[0], opener = tab ? await tab.evaluate(() => window.opener === null ? 'none' : 'the board').catch(e => 'unreadable: ' + e.message.split('\n')[0]) : '';
+    ok(!!tab && asked[0] === GUIDE && opener === 'none' && page.url() === BASE && !await page.locator('#panel.open').count(),
+      `Help opens ${GUIDE} in a new tab, with no way back to the board, and the Widget Picker closes (${JSON.stringify({ help: helpBtn, tabs: tabs.length, asked, opener, board: page.url() })})`);
+    for (const t of tabs.splice(0)) await t.close();
     // The smallest Size, the default, and the largest, from both corners, with 12 pages (‹ Page 12 of 12 ›: the widest row).
     for (let i = 0; i < 11; i++) await page.evaluate(() => window.__board21.pages.create({ end: true, quiet: true }));
     await page.waitForTimeout(500);
@@ -283,9 +302,9 @@ module.exports = T => {
     // Smaller screens: five columns from 600 px of room, as on ba52951, and six where four rows of five don't fit and
     // three of six do. ‹ Page › ends the row of buttons where that row clears the other corner's ▦, else it has a row of
     // its own. (On an iPad Air at 200%, six don't fit beside the other ▦: the fourth row of five is a scroll away. With
-    // no Paste, the row is short enough for ‹ Page › there and on an iPad upright at 125%.)
-    for (const [vw, vh, sc, cols, wide, all, what] of [[1180, 820, 2, 5, true, false, 'an iPad Air, Size 200%'],
-      [1280, 1024, 2, 6, false, true, '1280 × 1024, Size 200%'], [768, 1024, 1.25, 5, true, true, 'an iPad upright, Size 125%']]) {
+    // Help where Paste was, ‹ Page › has a row of its own there and on an iPad upright at 125%, as it had with Paste.)
+    for (const [vw, vh, sc, cols, wide, all, what] of [[1180, 820, 2, 5, false, false, 'an iPad Air, Size 200%'],
+      [1280, 1024, 2, 6, false, true, '1280 × 1024, Size 200%'], [768, 1024, 1.25, 5, false, true, 'an iPad upright, Size 125%']]) {
       await page.setViewportSize({ width: vw, height: vh }); await page.evaluate(sc => window.__board21.setBoardScale(sc), sc); await page.waitForTimeout(300);
       for (const side of ['left', 'right']) {
         await openPicker(side);
@@ -304,30 +323,39 @@ module.exports = T => {
     const noToasts = () => page.locator('.toast').evaluateAll(ts => ts.forEach(t => t.remove())).catch(() => {});
     const pic = await drawPic(page, 90, 60, 'image/png');
     await lockBoard(page, 'widgets'); await copyPic(page, pic); await noToasts();
-    const n = (await wins('image')).length;
+    const n = (await wins('youtube-player')).length;
     await page.click('.picker-btn.left'); await page.waitForTimeout(300);
     ok(!await page.locator('#panel.open').count() && await toastSays('The board is locked.'), 'locked: ▦ opens no Widget Picker, and the board says it’s locked');
+    // And no way to the guide: Help isn't shown, no screen reader finds it, and even a script's click on it opens nothing.
+    asked.length = 0;
+    const lockedHelp = await page.evaluate(() => { const b = document.querySelector('#panel [data-ctl="help"]'); if (b) b.click(); return { there: !!b, shown: !!b && !!b.offsetParent }; });
+    await page.waitForTimeout(800);
+    const heardHelp = await page.getByRole('button', { name: 'Help', exact: true }).count();
+    ok(lockedHelp.there && !lockedHelp.shown && !heardHelp && !tabs.length && !asked.length, `locked: no way to the guide. Help isn’t shown, no screen reader finds it, and a click on it opens nothing (${JSON.stringify({ ...lockedHelp, heard: heardHelp, tabs: tabs.length, asked })})`);
     await page.evaluate(() => { window.__board21.lock.toldAt = 0; }); await noToasts();
     await page.keyboard.press('Control+V'); await page.waitForTimeout(800);
-    ok((await wins('image')).length === n && await toastSays('The board is locked.'), 'and Ctrl+V opens no window: “The board is locked.”');
+    ok((await wins('youtube-player')).length === n && await toastSays('The board is locked.'), 'and Ctrl+V opens no window: “The board is locked.”');
     await unlockBoard(page);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
 
-    // No clipboard to read (a browser without navigator.clipboard.read): a Picture window has no Paste.
+    // No clipboard to read (a browser without navigator.clipboard.read or readText): a Player showing a picture has no
+    // Paste link.
     const ctx2 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
-    await ctx2.addInitScript(() => { if (window.Clipboard) Object.defineProperty(Clipboard.prototype, 'read', { value: undefined, configurable: true }); });
+    await ctx2.addInitScript(() => { if (window.Clipboard) for (const k of ['read', 'readText']) Object.defineProperty(Clipboard.prototype, k, { value: undefined, configurable: true }); });
     const p2 = await ctx2.newPage();
     await p2.goto(BASE); await boardUp(p2);
-    const pk = await addWin(p2, 'image');
-    ok(!(await picLook(p2, pk)).paste, 'where the clipboard can’t be read, a Picture window has no Paste');
+    const pk = await addWin(p2, 'youtube-player');
+    await picOpen(p2, picFile('Frog.png', pic, 'image/png'), pk);
+    const pm = await picMenu(p2, pk);
+    ok((await picLook(p2, pk)).pic && /^Select file… \| — \| ✓ Whole picture/.test(pm), `where the clipboard can’t be read, a Player showing a picture has no Paste link in its menu (${pm})`);
     await ctx2.close();
 
-    // Kiosk mode: no Paste there either.
+    // Kiosk mode: no Paste there either, and no Help (a kiosk can't open a tab).
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
     await k.click('.picker-btn.left'); await k.waitForTimeout(300);
     const kc = await k.evaluate(() => Array.from(document.querySelectorAll('.panel-controls .ctl')).filter(b => !b.hidden).map(b => b.dataset.ctl));
-    ok(kc[0] === 'export' && !kc.includes('paste'), `kiosk: no Paste, and Export first (${kc.join(', ')})`);
+    ok(kc[0] === 'export' && !kc.includes('paste') && !kc.includes('help'), `kiosk: no Paste, no Help, and Export first (${kc.join(', ')})`);
     await k.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

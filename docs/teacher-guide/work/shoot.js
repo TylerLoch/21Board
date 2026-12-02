@@ -90,8 +90,9 @@ const SHIFT = () => { const D = Date, real = D.now.bind(D), off = () => +window.
 const later = async (p, ms) => { for (const f of p.frames()) await f.evaluate(ms => { window.__shift = (+window.__shift || 0) + ms; }, ms).catch(() => {}); };
 // A fresh board is a brand-new device, which opens with the welcome: ended as a device from before never shows it, unless
 // welcome (the scene that shows it).
+// (No permissions given but the camera's: the rest read as a new browser's, not as blocked. A Player then shows Paste link.)
 async function newBoard({ query = '', dark = false, camera = false, at = MORNING, weatherDays = 0, welcome = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', serviceWorkers: 'block', permissions: camera ? ['camera'] : [], timezoneId: 'America/Chicago', locale: 'en-US' });
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', serviceWorkers: 'block', permissions: camera ? ['camera'] : undefined, timezoneId: 'America/Chicago', locale: 'en-US' });
   if (at) await ctx.addInitScript(`window.__shift = ${at - Date.now()}; (${SHIFT})();`);
   const blocked = [];
   await ctx.route('**/*', async r => {
