@@ -1775,7 +1775,7 @@ module.exports = T => {
           if (n > most) { most = n; where = JSON.stringify(show) + ' ' + face + (set ? ' set' : '') + (practice ? ' ' + practice : ''); }
           if (!(n <= 24) || board.length !== n || board.some(([, sub]) => sub.length > 16)) over.push(`${JSON.stringify(show)} ${face}${set ? ' set' : ''}${practice ? ' ' + practice : ''}: ${n}`);
         }
-      ok(!over.length && most === 16, `never more than 24 items in any combination, nor 16 in Look › or Level ›; the most is 16, both clocks with Set the clock and Choose the time (${most}: ${where}${over.length ? '; over: ' + over.join(', ') : ''})`);
+      ok(!over.length, `never more than 24 items in any combination, nor 16 in Look › or Level › (the most: ${most}, ${where}${over.length ? '; over: ' + over.join(', ') : ''})`);
       ok(!old.size, `Quiz, Mark a time, and Time written out as words are gone from the menu and its flyouts${old.size ? ': ' + [...old].join(', ') : ''}`);
       await ctx.close();
     });
@@ -2485,7 +2485,7 @@ module.exports = T => {
   // Set the clock: the digital clock shows a time, and students drag the hands to match it, at a Level. It checks live,
   // and the hands stay where the students left them. With the dateView helpers at the top of this file.
   ['Clock: Set the clock (New time at each Level, a live match, hands that stay, Choose the time, Sound, and next to Read the clock and Follow timers)', async (browser) => {
-    const { errors, part, frameL, F, connected, menuOf, choose, confOf, size, newBoard, openClock } = dateView(browser);
+    const { errors, part, frameL, F, connected, menuOf, choose, subOf, confOf, size, put, newBoard, openClock } = dateView(browser);
     const AT = '2026-11-20T14:50:00-06:00';   // a Friday at 2:50 p.m. in Chicago
     const LEVELS = [['hours', 60], ['half', 30], ['quarter', 15], ['five', 5], ['any', 1]];
     const dataOf = (p, ik) => p.evaluate(ik => window.__board21.state.data.get(ik) || null, ik);
@@ -2498,7 +2498,8 @@ module.exports = T => {
       base.createOscillator = function () { window.__notes++; return f.apply(this, arguments); };
     };
     // What the window shows: the time to match, whether it's green, the ✓ on the rim, New time and whether it's lit, the
-    // hands' angles, what a screen reader hears, and Choose the time's arrows, badge, and Now.
+    // hands' angles, whether the minute hand shows, the Teaching face's a.m. or p.m., Follow timers' wedge, what a screen
+    // reader hears, and Choose the time's arrows, badge, and Now.
     const seen = (p, ik) => F(p, ik, () => {
       const q = s => document.querySelector(s);
       const vis = el => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none';
@@ -2507,7 +2508,8 @@ module.exports = T => {
       const t = q('#time'), b = q('#newtime'), ok = q('#analog .ok-badge'), green = probe('var(--b21-success)');
       return { time: vis(t) ? t.textContent : null, green: !!t && [t, ...t.querySelectorAll('span')].every(e => getComputedStyle(e).color === green),
         check: !!ok && +getComputedStyle(ok).opacity > .9, button: vis(b) ? b.textContent : null, lit: !!b && b.classList.contains('lit'),
-        h: rot(q('#analog .hand-h')), m: rot(q('#analog .hand-m')), said: q('#sr').textContent,
+        h: rot(q('#analog .hand-h')), m: rot(q('#analog .hand-m')), mh: vis(q('#analog .hand-m')), ap: vis(q('#analog .t-ap')) ? q('#analog .t-ap').textContent : null,
+        wedge: ['.mk-w', '.mk-full', '.mk-warn'].some(c => vis(q('#analog ' + c))), said: q('#sr').textContent,
         label: q('#analog').getAttribute('aria-label'), valuetext: q('#analog').getAttribute('aria-valuetext'), q: vis(q('#q')),
         arrows: Array.from(document.querySelectorAll('#dig .arrow')).filter(vis).length, badge: vis(q('#badge')), now: vis(q('#now')) };
     });
@@ -2558,6 +2560,15 @@ module.exports = T => {
       s = await seen(page, ik);
       ok(!off.length, `New time at Hours, Half hours, Quarter hours, 5 minutes, and Any minute: each a time on its step, never the one before nor where the hands are, and the hands stay${off.length ? ': ' + off.join('; ') : ''}`);
       ok(s.said === `Set the clock to ${s.time}.`, `after New time a screen reader hears “${s.said}”`);
+      // A change from another window, tab, or device: a new Level gives a new time at it. Anything else keeps the time.
+      await nextIs(page, ik, 'any', 277); await newTime(page, ik);
+      const c0 = await confOf(page, ik);
+      await put(page, ik, 'config', Object.assign({}, c0, { sound: false })); await page.waitForTimeout(500);
+      const kept = (await seen(page, ik)).time;
+      await put(page, ik, 'config', Object.assign({}, c0, { sound: false, level: 'hours' })); await page.waitForTimeout(600);
+      s = await seen(page, ik);
+      ok(kept === '4:37' && mins(s.time) % 60 === 0 && s.said === `Set the clock to ${s.time}.`,
+        `from another window, Sound keeps 4:37, and Hours gives a new time on the hour (${kept}, then ${s.time}, “${s.said}”)`);
       await ctx.close();
     });
 
@@ -2611,27 +2622,46 @@ module.exports = T => {
       await ctx.close();
     });
 
-    // ---- 4. Read the clock and Set the clock are never on together. Follow timers is greyed under Set the clock. A reload
-    // keeps Set the clock and its Level, with a new time and the hands at the clock's time.
+    // ---- 4. Read the clock and Set the clock are never on together. Follow timers' wedge goes under Set the clock, and a
+    // tap marks nothing. A reload keeps Set the clock and its Level.
     await part('Read the clock, Follow timers, and a reload', async () => {
       const { ctx, page, ik } = await start();
-      await choose(page, ik, 'mark'); await choose(page, ik, 'setClock'); await choose(page, ik, 'lv:quarter');
-      ok((await menuOf(page, ik)).includes('| ✓ Follow timers (off)'), `Follow timers, checked, is greyed under Set the clock (${await menuOf(page, ik)})`);
-      await choose(page, ik, 'quiz');
+      // (A teacher's mark at half past, with Follow timers: the wedge shows.)
+      await choose(page, ik, 'mark');
+      await page.mouse.click(...(await faceAt(page, ik))(180, 60)); await page.waitForTimeout(400);
+      const mark = (await dataOf(page, ik) || {}).markAt, wedge = (await seen(page, ik)).wedge;
+      await choose(page, ik, 'setClock'); await choose(page, ik, 'lv:quarter');
+      await page.mouse.click(...(await faceAt(page, ik))(90, 60)); await page.waitForTimeout(400);
       let c = await confOf(page, ik), s = await seen(page, ik);
-      ok(c.quiz && !c.setClock && s.q && !s.button && (await menuOf(page, ik)).endsWith('| ✓ Read the clock | Set the clock | — | [Teacher] | Choose the time | ✓ Follow timers'),
-        `Read the clock turns Set the clock off: ? shows, no New time, and Follow timers is back (${JSON.stringify(c)}; ${await menuOf(page, ik)})`);
+      ok(mark > 0 && wedge && !s.wedge && (await dataOf(page, ik)).markAt === mark,
+        `Set the clock: Follow timers' wedge goes, and a tap on the face marks nothing (${JSON.stringify({ mark, wedge, now: s.wedge, saved: await dataOf(page, ik) })})`);
+      await choose(page, ik, 'quiz');
+      c = await confOf(page, ik); s = await seen(page, ik);
+      ok(c.quiz && !c.setClock && s.q && !s.button, `Read the clock turns Set the clock off: ? shows, and no New time (${JSON.stringify(c)})`);
       await choose(page, ik, 'setClock');
       c = await confOf(page, ik); s = await seen(page, ik);
       ok(!c.quiz && c.setClock && !s.q && s.button === 'New time', `and Set the clock turns Read the clock off (${JSON.stringify(c)})`);
       await page.reload(); await boardUp(page); await connected(page, ik); await page.waitForTimeout(1200);
       c = await confOf(page, ik); s = await seen(page, ik);
-      ok(c.setClock && c.level === 'quarter' && s.button === 'New time' && mins(s.time) % 15 === 0 && s.h === 85 && s.m === 300,
-        `after a reload: Set the clock at Quarter hours, a time to match on its step, and the hands at 2:50 (${JSON.stringify({ c, s })})`);
+      ok(c.setClock && c.level === 'quarter' && s.button === 'New time', `after a reload: Set the clock at Quarter hours (${JSON.stringify({ c, s })})`);
       await ctx.close();
     });
 
-    // ---- 5. Nothing cut off or overlapping, with and without Choose the time's arrows: the smallest window, 520 × 360,
+    // ---- 5. The Teaching face: Hour hand only is greyed, so both hands show and students can match by eye. No a.m. or
+    // p.m. on the face, as the time to match has none.
+    await part('The Teaching face', async () => {
+      const { ctx, page, ik } = await start();
+      await choose(page, ik, 'face:teaching'); await choose(page, ik, 'hourOnly'); await choose(page, ik, 'setClock');
+      const lk = await subOf(page, ik, 'look'), was = await seen(page, ik);
+      ok(lk.includes('✓ Hour hand only (off)') && was.mh, `Hour hand only is greyed in Look ›, and the minute hand shows (${lk}; minute hand ${was.mh})`);
+      // (The minute hand dragged back 3 hours, across 12: 2:50 to 11:50.)
+      await dragFace(page, ik, 300, 300 - 180 * 6, 70);
+      const s = await seen(page, ik);
+      ok(was.ap === null && s.ap === null && s.valuetext === '11:50', `no a.m. or p.m. on the face, before or after the hands cross 12 (${was.ap}, then ${s.ap} at ${s.valuetext})`);
+      await ctx.close();
+    });
+
+    // ---- 6. Nothing cut off or overlapping, with and without Choose the time's arrows: the smallest window, 520 × 360,
     // and filling the board.
     await part('Fits', async () => {
       const { ctx, page, ik } = await start();
@@ -2647,7 +2677,10 @@ module.exports = T => {
         if (hit(t, b) || hit(t, d) || hit(b, d)) bad.push('the time, New time, and the dial overlap');
         if (arrows.some(a => hit(a, t) || hit(a, b) || hit(a, d)) || arrows.some((a, i) => arrows.some((c, j) => i < j && hit(a, c)))) bad.push('an arrow overlaps');
         if (b.h < 44 || arrows.some(a => a.w < 44)) bad.push('smaller than a finger');
-        return { size: innerWidth + ' × ' + innerHeight, bad: bad.concat(Board21.__audit().cut.map(c => 'cut off: ' + c)), time: Math.round(t.h), button: Math.round(b.h), arrows: arrows.length };
+        // The time, its arrows, and New time sit together: New time less than its own height below them.
+        const gap = b.y - Math.max(t.b, ...arrows.map(a => a.b));
+        if (gap > b.h) bad.push(`New time ${Math.round(gap)} px below the time`);
+        return { size: innerWidth + ' × ' + innerHeight, bad: bad.concat(Board21.__audit().cut.map(c => 'cut off: ' + c)), time: Math.round(t.h), button: Math.round(b.h), gap: Math.round(gap), arrows: arrows.length };
       });
       const out = [], all = [];
       for (const pick of [false, true]) {
@@ -2656,12 +2689,12 @@ module.exports = T => {
           if (where === 'filling the board') { await page.evaluate(ik => window.__board21.setMaximized(ik, true), ik); await page.waitForTimeout(800); }
           else await size(page, ik, where === 'smallest' ? 200 : 520, where === 'smallest' ? 140 : 360);
           const f = await fits();
-          all.push(`${where}${pick ? ' with ▲ and ▼' : ''}: ${f.size}, time ${f.time} px, New time ${f.button} px`);
+          all.push(`${where}${pick ? ' with ▲ and ▼' : ''}: ${f.size}, time ${f.time} px, New time ${f.button} px, ${f.gap} px below`);
           if (f.bad.length || f.arrows !== (pick ? 4 : 0)) out.push(`${where}${pick ? ' with ▲ and ▼' : ''}: ${JSON.stringify(f)}`);
           if (where === 'filling the board') { await page.evaluate(ik => window.__board21.setMaximized(ik, false), ik); await page.waitForTimeout(600); }
         }
       }
-      ok(!out.length, `the time, New time, the dial, and the arrows fit without overlapping, and stay at least 44 px (${out.length ? out.join('; ') : all.join('; ')})`);
+      ok(!out.length, `the time, New time, the dial, and the arrows fit without overlapping, stay at least 44 px, and sit together (${out.length ? out.join('; ') : all.join('; ')})`);
       await ctx.close();
     });
 

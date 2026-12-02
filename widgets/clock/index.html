@@ -98,6 +98,7 @@
   .fs-face, .t-face { transition: stroke .2s, stroke-width .2s; }
   .ok .fs-face { stroke: var(--b21-success); stroke-width: 4; }
   .ok .t-face { stroke: var(--b21-success); }
+  .prac .t-ap { display: none; }   /* (the Teaching face's a.m. or p.m.: the time to match has none) */
   .ok-badge { opacity: 0; transform: scale(.3); transform-box: fill-box; transform-origin: center; transition: opacity .18s, transform .3s cubic-bezier(.3, 1.6, .6, 1); }
   .ok .ok-badge { opacity: 1; transform: scale(1); }
   .ok-badge circle { fill: var(--b21-success); stroke: var(--b21-bg); stroke-width: 3; }
@@ -692,7 +693,7 @@
         { id: 'face:old', label: ui('menu.face.old'), checked: c.face === 'old' },
         { id: 'face:teaching', label: ui('menu.face.teaching'), checked: c.face === 'teaching' });
       if (c.face === 'old') look.push({ id: 'upright', label: ui('menu.upright'), checked: c.upright }, { id: 'iv', label: ui('menu.iv'), checked: c.iv });   // [Old]
-      if (c.face === 'teaching') look.push({ id: 'hourOnly', label: ui('menu.hourOnly'), checked: c.hourOnly });   // [Teaching]
+      if (c.face === 'teaching') look.push({ id: 'hourOnly', label: ui('menu.hourOnly'), checked: c.hourOnly, disabled: prac });   // [Teaching]
       look.push({ separator: true });
     }
     look.push({ heading: true, label: ui('menu.look.digital') },
@@ -905,6 +906,8 @@
     if (P) o.prac = Object.assign(P, { h: Math.max(0, h) });
     // t: the time's font size, or for the LCD or LED look, its digits' height.
     o.t = w <= 0 || h <= 0 ? 0 : m.vb ? Math.min(w / m.vb[2], h / m.vb[3]) * 100 : Math.max(10, Math.min(h * .86, w * .98 / m.emW));
+    // Set the clock: the room the time takes at that size (fit() makes it 86% of its room), so New time sits right under it.
+    if (P) P.th = !o.t ? 0 : Math.min(P.h, m.vb ? o.t / 100 * m.vb[3] : o.t / .86);
   }
 
   const under = (Y, D) => Math.abs(Y[1] - D[1] - D[3]) < 1 && Y[0] < D[0] + D[2] && Y[0] + Y[2] > D[0];   // Y right under D
@@ -1107,12 +1110,12 @@
     face.apW = 0; face.k.lab = null;   // (the Teaching face measures its a.m. or p.m. again: a new font, or shown again)
     if (o.A) { const s = o.d, A = o.A; Object.assign(face.svg.style, { width: s + 'px', height: s + 'px', left: (A[2] - s) / 2 + 'px', top: (A[3] - s) / 2 + 'px' }); }
     if (o.D) ['--pt', '--pr', '--pb', '--pl'].forEach((k, i) => readout.style.setProperty(k, o.pad[i].toFixed(1) + 'px'));
-    // Set the clock: the time's room, with room above and below it for ▲ and ▼, then New time. (Not while measuring
-    // another size: en.)
+    // Set the clock: the time's room, with room above and below it for ▲ and ▼, then New time, centered together. (Not
+    // while measuring another size: en.)
     const P = o.D && o.prac;
     if (en === undefined) pracP = P || null;
     const ar = P && P.arrows ? P.a + P.gap : 0;
-    readout.style.setProperty('--rh', P ? (P.h + 2 * ar).toFixed(1) + 'px' : '');
+    readout.style.setProperty('--rh', P ? (P.th + 2 * ar).toFixed(1) + 'px' : '');
     readout.style.setProperty('--ar', P ? ar.toFixed(1) + 'px' : '');
     for (const [k, v] of [['--bf', P && P.bf], ['--bh', P && P.bh], ['--a', P && P.a]]) dig.style.setProperty(k, P ? v.toFixed(1) + 'px' : '');
     if (o.Y) drawDate(o);
@@ -1472,7 +1475,8 @@
     return Math.hypot(p.x - 100 - t * vx, p.y - 100 - t * vy);
   }
   let drag = null, press = null;
-  const hourOnly = () => config.hourOnly && config.face === 'teaching';
+  // (Not in Set the clock: students match both hands, and the minute hand shows where the hour hand settles.)
+  const hourOnly = () => config.hourOnly && config.face === 'teaching' && !prac;
   face.svg.addEventListener('pointerdown', e => {
     press = null;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -1729,7 +1733,12 @@
     anim = null;
   }
   Board21.on('data', d => { take(d); apply(); render(); });
-  Board21.on('config', c => { config = readConfig(c); apply(); render(); });
+  // (A new Level from another window, tab, or device gives a new time at it, unless the time to match is on its step.)
+  Board21.on('config', c => {
+    const lv = config.level;
+    config = readConfig(c); apply();
+    if (prac && config.level !== lv && goal % LEVELS[config.level]) newTime(); else render();
+  });
   Board21.on('timers', l => { timers = readTimers(l); face.k.wedge = null; tick(); });
   Board21.on('theme', menu);   // LED look in dark theme, LCD look in light
   Board21.ready().then(ctx => {

@@ -697,10 +697,10 @@ wall-clock time in ms, or `null`. A bad value reads as `null`. Board Sync keeps 
 config is every menu setting: `{ analog, digital, dateView, face, led, seconds, hour24, words, upright, iv, hourOnly,
 mark, quiz, snap5, setClock, level, sound }`. `analog`, `digital`, and `dateView` are the three views under Style, in any
 mix. `face` is `"simple"`, `"old"`, or `"teaching"`. `mark` is *Follow timers*, `quiz` is *Read the clock*, and
-`setClock` is *Set the clock*. Those two are never both on. A config with both keeps `quiz`. `level` is Set the clock's
-Level: `"hours"`, `"half"`, `"quarter"`, `"five"`, or `"any"`. `sound` is its chime. The rest are `true` or
-`false`. Each key is checked when read. A bad one takes its default, which is Analog, the Simple face, Hours, Sound on,
-and everything else off. With no view on, Analog shows.
+`setClock` is *Set the clock*. `quiz` and `setClock` are never both on. A config with both keeps `quiz`. `level` is
+Set the clock's Level: `"hours"`, `"half"`, `"quarter"`, `"five"`, or `"any"`. `sound` is its chime. The rest are
+`true` or `false`. Each key is checked when read. A bad one takes its default, which is Analog, the Simple face,
+Hours, Sound on, and everything else off. With no view on, Analog shows.
 
 For an older 21Board the config also keeps `dateOnly`, `date`, and `style`. `dateOnly` is `true` for the date alone.
 `date` is `true` for the date with Digital. `style` is `"date"` for the date alone, `"digital"` when digital shows, and

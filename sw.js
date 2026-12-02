@@ -14,11 +14,11 @@
 const VERSION = '2026.12.01-22';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'f4f36f52';
+const BUILD = 'befbcd6c';
 const FILES = {
-  './': 'fcd331719280382c',
-  'index.html': 'fcd331719280382c',
-  'board.js': '66966d01a0a936a1',
+  './': '9394f8370f2d73a4',
+  'index.html': '9394f8370f2d73a4',
+  'board.js': 'fb18d0675f2bdaf0',
   'sdk/board21.js': '537e787cc0afe726',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '9b8741775de10290',
@@ -33,7 +33,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '970e008178d1a30a',
+  'sdk/app.js': '6209bb4e351cc862',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': '11edca7e390ac931',
   'widgets/timer/words.js': 'b29418ecee5d4da8',
@@ -51,8 +51,8 @@ const FILES = {
   'widgets/calendar/ccsd21.js': '5c56b2d6a1c6cd87',
   'widgets/calendar/ics.js': '975865f63b69a2da',
   'widgets/calendar/links.js': '57fecf07cc94471c',
-  'widgets/clock/index.html': '7d25a7e687f6494f',
-  'widgets/clock/words.js': '7258ddbc72f0b7e0',
+  'widgets/clock/index.html': 'eb390f392ccbe6de',
+  'widgets/clock/words.js': '7e344e98c1a7b53a',
   'widgets/notes/index.html': 'c41de1e44b4f1214',
   'widgets/notes/words.js': '9c9ba72be2083e8f',
   'widgets/notes/fonts/CrayonLibre-21Board.woff2': '7456bd198b414e6c',

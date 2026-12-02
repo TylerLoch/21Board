@@ -657,7 +657,7 @@ Board21.words({
     'menu.face.teaching': { note: 'Menu row. Big orange hours, small blue minutes, and a.m. or p.m. on the face.', en: 'Teaching' },
     'menu.upright': { note: 'Menu row with a check, on the Old face. Every Roman numeral stands upright.', en: 'Upright numerals' },
     'menu.iv': { note: 'Menu row with a check, on the Old face. Four is IV, not IIII.', en: 'IV for four' },
-    'menu.hourOnly': { note: 'Menu row with a check, on the Teaching face. It hides the minute hand.', en: 'Hour hand only' },
+    'menu.hourOnly': { note: 'Menu row with a check, on the Teaching face. It hides the minute hand. Greyed while Set the clock is on.', en: 'Hour hand only' },
 
     'menu.look.digital': { note: 'Heading in Look, over LCD look, Show seconds, and 24-hour time.', en: 'Digital clock' },
     'menu.lcd': { note: 'Row with a check in Look, in light theme. The digital time looks like an alarm clock’s screen.', en: 'LCD look' },
