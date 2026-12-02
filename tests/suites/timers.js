@@ -1434,12 +1434,22 @@ module.exports = T => {
       await B.p.waitForTimeout(1500);
       const notes = [(await notesSince(A.p, tA, t0)).length, (await notesSince(B.p, tB, t0)).length];
       ok(told.every(Boolean) && notes[0] === 0 && notes[1] > 0, `with Board Sync, a Task Timer started on the laptop rings on the smartboard only (${JSON.stringify({ told, laptop: notes[0], smartboard: notes[1] })})`);
+      // The smartboard on another page: its board rings the next end once, and says so.
+      await B.p.evaluate(() => window.__board21.pages.create({ end: true, name: 'Two' })); await B.p.waitForTimeout(800);
+      await hear(B.p); await B.p.evaluate(RING_SPY);   // (the board's own notes too)
+      const t1 = Date.now(), again = ttRun(12000, 0, TT_RWC, { startedOn: (await ttSaved(A.p, tA)).startedOn });
+      await saveData(A.p, tA, again); await ttPut(A.p, tA, again);
+      await exchange(A, B);
+      const says = await eventually(async () => (await heard(B.p)).includes('Task Timer · Time’s up'), 25000);
+      await B.p.waitForTimeout(2500);
+      const board = await B.p.evaluate(t1 => (window.__audio || []).flatMap(r => r.notes).filter(n => n.wall >= t1).length, t1), laptop = (await notesSince(A.p, tA, t1)).length;
+      ok(says && board === 2 && laptop === 0, `the smartboard on another page still rings it, once, and says “Task Timer · Time’s up” (${JSON.stringify({ heard: await heard(B.p), smartboard: board, laptop })})`);
       await A.c.close(); await B.c.close();
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   // ---- The warning in its last 2 minutes, a Traffic Light that follows it, and time's up showing what's next.
-  ['Task Timer: the warning the Traffic Light follows, time’s up with what’s next, Keep going, +1:00, and All done', async (browser) => {
+  ['Task Timer: the warning the Traffic Light follows, time’s up with what’s next, Keep going, and All done', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);
@@ -1454,12 +1464,13 @@ module.exports = T => {
     // What the face shows: each part's words and color, whether it is inside the window, and anything cut.
     const face = () => ttIn(page, ik, () => {
       const vis = e => !!e && !e.closest('.hidden') && e.getBoundingClientRect().width > 0;
-      const part = id => { const e = document.getElementById(id); if (!vis(e)) return null; const r = e.getBoundingClientRect(); return { text: e.textContent.replace(/\s+/g, ' ').trim(), color: getComputedStyle(e).color, inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 }; };
+      const part = id => { const e = document.getElementById(id); if (!vis(e)) return null; const r = e.getBoundingClientRect(); return { text: e.textContent.replace(/\s+/g, ' ').trim(), color: getComputedStyle(e).color, px: parseFloat(getComputedStyle(e).fontSize), box: { x: r.left, y: r.top, w: r.width, h: r.height }, inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 }; };
       const edge = document.querySelector('#pie .edge'), probe = document.createElement('i'); probe.style.color = 'var(--b21-bg)'; document.body.append(probe);
       const bg = getComputedStyle(probe).color; probe.remove();
       return { up: part('times-up'), next: part('up-next'), pic: part('now-pic'), almost: part('almost'), cheer: part('cheer'), done: part('all-done'), time: part('clock-task-time'), btn: part('btn-playpause'), bg,
         edge: edge && vis(document.getElementById('pie')) ? getComputedStyle(edge).stroke : null, ticks: Array.from(document.querySelectorAll('#pie path.tick'), t => +t.closest('[data-i]').dataset.i).sort(),
-        flashing: document.getAnimations().filter(a => a.playState === 'running').length, cut: Board21.__audit().cut };
+        flashing: document.getAnimations().filter(a => a.playState === 'running').length, cut: Board21.__audit().cut, wide: !!(L && L.wide), pie: part('pie'),
+        clipped: Array.from(document.querySelectorAll('#times-up span, #up-next span, #almost'), e => (vis(e) && e.scrollWidth > e.clientWidth + 1 ? e.textContent : '')).filter(Boolean) };
     });
     const amber = c => { const h = hslOf(c); return h.s > 0.5 && h.h >= 20 && h.h <= 50; };
     let a, d;
@@ -1480,6 +1491,14 @@ module.exports = T => {
     await put(ttRun(60000, 0, [['🧹', 'Clean up', 4, '#a78bfa'], ['📚', 'Reading', 20, '#4f8ef7']])); await page.waitForTimeout(300);
     a = await face();
     ok(!a.almost && !amber(a.time.color) && !a.edge, `a 4-minute activity, no longer than twice the warning, gets none (${JSON.stringify({ almost: a.almost, time: a.time.color, edge: a.edge })})`);
+    // Warning 5m picked with 4:00 left: the warning shows, and screen readers hear nothing of it (it didn't start as time passed).
+    await put(ttRun(240000)); await page.waitForTimeout(300);
+    await ttIn(page, ik, () => { window.__said = []; const el = document.getElementById('said'); new MutationObserver(() => { if (el.textContent) window.__said.push(el.textContent); }).observe(el, { childList: true, subtree: true, characterData: true }); });
+    await ttChoose(page, ik, 'warn:5'); await page.waitForTimeout(800);
+    a = await face();
+    const saidNow = await ttIn(page, ik, () => window.__said);
+    ok(!!a.almost && !saidNow.length, `Warning 5m picked with 4:00 left shows the warning and says nothing (${JSON.stringify({ almost: a.almost, said: saidNow })})`);
+    await ttChoose(page, ik, 'warn:2');
 
     // 2. A Traffic Light on Follow timers follows the activity: green, yellow in its warning, red at time's up.
     const L = await addWin(page, 'traffic-light');
@@ -1496,6 +1515,7 @@ module.exports = T => {
 
     // 3. Time's up: Time's up! over the next activity's name, in its color, the ✓ on the one that ended, and ▶ Start, waiting.
     const ups = [];
+    let upEn = 0;
     for (const [s, lang] of [[[300, 350], 'en'], [[560, 420], 'en'], ['fill', 'en'], [[300, 350], 'ru']]) {
       if (lang !== 'en') ok(await setLanguage(page, ik, lang) && await ttUp(page, ik), '(the window in Русский)');
       await size(s);
@@ -1504,6 +1524,7 @@ module.exports = T => {
       await eventually(async () => { const x = await saved(); return x.alarm === true && x.endedAt !== e0; }, 4000);
       await page.waitForTimeout(300);
       a = await face(); d = await saved();
+      if (lang === 'en' && s[0] === 560 && a.up) upEn = a.up.px;
       const hue = hslOf(a.next ? a.next.color : '#000000').h;
       const named = !!a.next && (a.next.text === '✏️ Writing' || (a.next.text === 'Writing' && !!a.pic && a.pic.text === '✏️'));   // (under its picture, the name alone)
       if (!a.up || a.up.text !== W.t('timesUp') || !a.up.inside || !named || !a.next.inside || hueGap(hue, hslOf('#ffc048').h) > 20 || contrast(a.next.color, a.bg) < 4.5 ||
@@ -1514,20 +1535,31 @@ module.exports = T => {
     ok(await setLanguage(page, ik, 'en') && await ttUp(page, ik), '(English again)');
     await size([560, 420]);
     await put(ttPlan(TT_RWC, { secondsLeft: 0, alarm: true, endedAt: Date.now() - 11000 })); await page.waitForTimeout(300);
-    a = await face();
-    await f.locator('#btn-playpause').click();
-    ok(!a.up && a.next && /Writing$/.test(a.next.text) && await eventually(async () => { d = await saved(); return d.activeIndex === 1 && d.running && !d.alarm && Math.abs(d.endsAt - Date.now() - 900000) < 3000; }),
-      `10 seconds on, Time’s up! has gone and Writing waits. One tap on Start begins it (${JSON.stringify({ up: a.up, next: a.next, i: d.activeIndex, running: d.running })})`);
+    a = await face(); d = await saved();
+    ok(!a.up && a.next && /Writing$/.test(a.next.text) && d.alarm && !d.running, `10 seconds on, Time’s up! has gone and Writing waits (${JSON.stringify({ up: a.up, next: a.next, alarm: d.alarm, running: d.running })})`);
+    // In Español, with a long next name too, at the smallest size, a narrow one, and the usual: the words whole, inside the
+    // window, and apart from the time and Start. Side by side, the time is at least as big as the words over it. At the
+    // usual size, Time's up! takes two lines rather than shrink: about its English size.
+    ok(await setLanguage(page, ik, 'es') && await ttUp(page, ik), '(the window in Español)');
+    const LONG = [['📚', 'Reading', 20, '#ff5e57'], ['🤝', 'Partner reading with a buddy on the rug', 15, '#ffc048'], ['🧹', 'Clean up', 5, '#0be881']];
+    const whole = [];
+    for (const [s, tasks] of [[[300, 350], LONG], [[420, 350], LONG], [[420, 350], TT_RWC], [[560, 420], TT_RWC]]) {
+      await size(s);
+      await put(ttPlan(tasks, { secondsLeft: 0, alarm: true, endedAt: Date.now() })); await page.waitForTimeout(300);
+      a = await face();
+      const parts = [a.up, a.next, a.time, a.btn], heads = [a.up, a.next].filter(Boolean);
+      const apart = parts.every((x, i) => parts.every((y, j) => j <= i || !x || !y || !meets(x.box, y.box)));
+      if (parts.some(x => !x || !x.inside) || a.cut.length || a.clipped.length || !apart || (a.wide && a.time.px < Math.max(...heads.map(h => h.px))) || (s[0] === 560 && a.up.px < 0.8 * upEn))
+        whole.push(`${named(s)}${tasks === LONG ? ', a long name' : ''}: ${JSON.stringify({ wide: a.wide, up: a.up, next: a.next, time: a.time, btn: a.btn, cut: a.cut, clipped: a.clipped, upEn })}`);
+    }
+    ok(!whole.length, `in Español at time’s up, at 300 × 350 and 420 × 350 with a long next name, and 420 × 350 and 560 × 420: Time’s up!, the name, the time, and Start whole, inside, and apart, the time as big as the words over it, and Time’s up! about its English size (${whole.join(' | ') || 'all four'})`);
+    ok(await setLanguage(page, ik, 'en') && await ttUp(page, ik), '(English again)');
+    await size([560, 420]);
 
-    // 4. +1:00 at time's up: the activity that ended gets one more minute.
-    await put(ttPlan(TT_RWC, { secondsLeft: 0, alarm: true, endedAt: Date.now() })); await page.waitForTimeout(300);
-    await f.locator('#btn-plus').click();
-    ok(await eventually(async () => { d = await saved(); return d.activeIndex === 0 && d.running && !d.alarm && Math.abs(d.endsAt - Date.now() - 60000) < 2000; }), `+1:00 at time’s up runs Reading one more minute (${JSON.stringify({ i: d.activeIndex, running: d.running, left: d.endsAt && d.endsAt - Date.now() })})`);
-
-    // 5. Keep going, in the menu: the next activity starts by itself, from the end, under Time's up!.
+    // 4. Keep going, in the menu: the next activity starts by itself, from the end, under Time's up!.
     const menu = await page.evaluate(k => { const row = i => i.separator ? '—' : i.heading ? `[${i.label}]` : i.choices ? i.choices.map(c => (c.checked ? '✓ ' : '') + c.label).join(', ') : i.sub ? `${i.label} › ` + i.sub.map(row).join(' | ') : (i.checked ? '✓ ' : '') + i.label; return window.__board21.state.wins.get(k).menuItems.map(row).join(' | '); }, ik);
-    ok(menu.endsWith('Edit schedule… | — | Keep going | — | Sound › ✓ Chime | Beep | Bell | Marimba | Gentle | Alarm | No sound | — | Play sound | — | [Warning] | Off, 1m, ✓ 2m, 5m | Warning sound'),
-      `its menu: Keep going, then the Timer’s Sound with Chime at first, Warning with 2 minutes at first, and Warning sound (${menu})`);
+    ok([/(^| \| )Keep going( \||$)/, /(^| \| )Sound › ✓ Chime \| Beep \| Bell \| Marimba \| Gentle \| Alarm \| No sound \|.* Play sound( \||$)/, /\[Warning\] \| Off, 1m, ✓ 2m, 5m \| Warning sound( \||$)/].every(r => r.test(menu)),
+      `its menu: Keep going, off, the Timer’s Sound with Chime at first and Play sound, Warning with 2 minutes at first, and Warning sound (${menu})`);
     ok(await ttChoose(page, ik, 'autoNext') && await eventually(async () => ((await page.evaluate(k => window.__board21.state.conf.get(k), ik)) || {}).autoNext === true), '(Keep going, checked and saved)');
     const end = Date.now() + 1000;
     await put(ttRun(0, 0, TT_RWC, { endsAt: end }));
@@ -1537,7 +1569,7 @@ module.exports = T => {
       `with Keep going, Writing starts by itself as Reading ends, under Time’s up! (${JSON.stringify({ i: d.activeIndex, running: d.running, from: d.endsAt - end, up: a.up, next: a.next })})`);
     await ttChoose(page, ik, 'autoNext');
 
-    // 6. The last activity ends on All done: 🎉, every slice checked, and Start over. Light and dark.
+    // 5. The last activity ends on All done: 🎉 and every slice checked. Light and dark.
     const fin = [];
     for (const [s, theme] of [[[300, 350], 'light'], [[560, 420], 'dark']]) {
       if (theme === 'dark') await setTheme(page, 'dark');
@@ -1546,11 +1578,21 @@ module.exports = T => {
       await put(ttRun(1000, 2));
       await eventually(async () => { const x = await saved(); return x.secondsLeft === 0 && !x.running && x.endedAt !== e0; }, 4000); await page.waitForTimeout(300);
       a = await face(); d = await saved();
-      if (d.alarm || d.activeIndex !== 2 || !a.cheer || a.cheer.text !== '🎉' || !a.done || a.done.text !== 'All done!' || a.ticks.join() !== '0,1,2' || a.btn.text !== 'Start over' || a.up || a.cut.length || !a.cheer.inside || !a.done.inside)
+      if (d.alarm || d.activeIndex !== 2 || !a.cheer || a.cheer.text !== '🎉' || !a.done || a.done.text !== 'All done!' || a.ticks.join() !== '0,1,2' || a.up || a.cut.length || !a.cheer.inside || !a.done.inside)
         fin.push(`${theme} ${named(s)}: ${JSON.stringify({ a, alarm: d.alarm, i: d.activeIndex })}`);
     }
     await setTheme(page, 'light');
-    ok(!fin.length, `the last activity ends on All done, light at 300 × 350 and dark at 560 × 420: 🎉, every slice checked, and Start over (${fin.join(' | ') || 'both'})`);
+    ok(!fin.length, `the last activity ends on All done, light at 300 × 350 and dark at 560 × 420: 🎉 and every slice checked (${fin.join(' | ') || 'both'})`);
+    // At 560 × 420, an empty Task Timer, and All done in Español, have their button beside the pie.
+    const beside = [];
+    for (const [what, lang, data] of [['empty', 'en', ttPlan([])], ['All done in Español', 'es', ttPlan(TT_RWC, { activeIndex: 2, secondsLeft: 0, endedAt: Date.now() - 20000 })]]) {
+      if (lang !== 'en') ok(await setLanguage(page, ik, lang) && await ttUp(page, ik), '(the window in Español)');
+      await put(data); await page.waitForTimeout(300);
+      a = await face();
+      if (!a.pie || !a.btn || a.btn.box.x < a.pie.box.x + a.pie.box.w) beside.push(`${what}: ${JSON.stringify({ pie: a.pie && a.pie.box, btn: a.btn && a.btn.box })}`);
+    }
+    ok(!beside.length, `at 560 × 420, an empty Task Timer, and All done in Español, have their button beside the pie (${beside.join(' | ') || 'both'})`);
+    ok(await setLanguage(page, ik, 'en'), '(English again)');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

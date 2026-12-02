@@ -627,9 +627,10 @@ more than its own, so `secondsLeft`, and a running `endsAt`, can reach that far.
 
 `alarm: true` is time's up: the activity at `activeIndex` has ended, and the next one waits for Start. It's never on the
 last activity, which ends on All done. An older release's time's up there opens on All done. `endedAt` is when an
-activity's time last ran out: at time's up, at All done, and while a next activity Keep going started runs. Time's up!
-shows for 10 seconds from it, and a Traffic Light follows it. It goes once the teacher changes something. `startedOn` is
-the Board Sync device where Start was tapped, while it runs and at time's up, as the Timer's.
+activity's time last ran out: at time's up, at All done, and while a next activity Keep going started runs. It goes once
+the teacher changes something. Time's up! shows for 10 seconds from it. At time's up and All done, a Traffic Light turns
+red from it. With Keep going, the light follows the next activity. `startedOn` is the Board Sync device where Start was
+tapped, while it runs and at time's up, as the Timer's.
 
 Its config is `{ sound, warn, warnSound, autoNext }`. `sound` is `chime`, `beep`, `bell`, `marimba`, `gentle`, `alarm`,
 or `off`, and Chime when none is saved. `warn` is the warning in minutes, 0, 1, 2, or 5, and 2 when none is saved.
@@ -641,8 +642,8 @@ no config, and reads each default.
 `totalMinutes` when the change edited the schedule. Past 64 KB as JSON, the oldest steps go first. A step is read as
 carefully as the rest of a file.
 
-An older release, the Old Task Timer too, ignores `undo`, `endedAt`, `startedOn`, and the config, and drops them when it
-saves. At time's up it shows its own alarm. It shows an activity with added minutes as paused until that device
+An older release, the Old Task Timer too, ignores `undo`, `endedAt`, and `startedOn`, and drops them when it saves. It
+leaves the config alone. At time's up it shows its own alarm. It shows an activity with added minutes as paused until that device
 updates.
 
 The Old Task Timer (`task-timer-old`) saves the same content. It's temporary.

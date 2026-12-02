@@ -15,7 +15,7 @@ Board21.words({
       es: '¡Todo listo!',
       ru: 'Всё готово!',
       uk: 'Усе готово!' },
-    timesUp: { note: 'Shown big with a bell for 10 seconds when an activity ends, over the next activity’s name. Glossary: time’s up.',
+    timesUp: { note: 'Shown big with a bell for 10 seconds when an activity ends, over the next activity’s name. It may take two lines. Glossary: time’s up.',
       en: 'Time’s up!',
       es: '¡Se acabó el tiempo!',
       ru: 'Время вышло!',

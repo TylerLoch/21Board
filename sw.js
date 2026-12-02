@@ -14,11 +14,11 @@
 const VERSION = '2026.12.01-27';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'f58ff277';
+const BUILD = 'ed454b2e';
 const FILES = {
-  './': '2a4412555305096a',
-  'index.html': '2a4412555305096a',
-  'board.js': '7a6bb46836703c3f',
+  './': 'fe7ed52c67f891ae',
+  'index.html': 'fe7ed52c67f891ae',
+  'board.js': '2b4e4f4ff3872561',
   'sdk/board21.js': 'fa79ad4c15815e90',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '66f08fd9190f8a95',
@@ -33,7 +33,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '4be0a095a3f17c17',
+  'sdk/app.js': 'b2d22e47d82ed9e9',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': 'cddeea3f7f8d1db5',
   'widgets/timer/words.js': '28fd81de022e34eb',
@@ -41,8 +41,8 @@ const FILES = {
   'widgets/timer-old/words.js': 'fc1f860589e446b1',
   'widgets/stopwatch/index.html': '45c894eb21c5b981',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': 'dac6303b534ffddc',
-  'widgets/task-timer/words.js': 'bc5387785df39a0e',
+  'widgets/task-timer/index.html': '4eca4fbf6fc668a8',
+  'widgets/task-timer/words.js': 'fcbad637a85e2409',
   'widgets/task-timer-old/index.html': '942a84d270fd33b1',
   'widgets/task-timer-old/words.js': '316edf69ebd23962',
   'widgets/calendar/index.html': 'b86358c3674abf77',
