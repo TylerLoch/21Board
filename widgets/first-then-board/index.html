@@ -590,9 +590,32 @@
       $('first').addEventListener('animationend', e => { if (e.animationName === 'cue') $('first').classList.remove('cue'); });
       function settle(el) { if (reduce.matches) return; el.classList.remove('settle', 'shake'); void el.offsetWidth; el.classList.add('settle'); }
       for (const s of ['first', 'then']) $('slot-' + s).addEventListener('animationend', e => { if (e.animationName === 'settle' || e.animationName === 'shake') e.currentTarget.classList.remove(e.animationName); });
+      // A tap counts when the finger lifts, as in Zones Check-In: a browser sends no click while another finger is down (a
+      // hand resting on the board, two students at once). A slide of more than 16 px isn't a tap, and a drag that moves the
+      // window never gets here (the board keeps its lift). The click after a counted lift is the same tap; a click with no
+      // lift just before it counts (the mouse, the keyboard). Where the tap opens or closes the question, its touch ends
+      // there, so the browser's own click doesn't land on whatever is under the finger now.
+      let liftAt = -Infinity;
+      function onTap(el, fn) {
+        const downs = new Map();
+        let ends = false;
+        el.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { if (e.isPrimary) downs.clear(); downs.set(e.pointerId, [e.clientX, e.clientY]); } });
+        el.addEventListener('pointercancel', e => downs.delete(e.pointerId));
+        el.addEventListener('pointerup', e => {
+          const at = downs.get(e.pointerId);
+          downs.delete(e.pointerId);
+          if (!at || Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 16) return;   // (a slide, not a tap)
+          liftAt = performance.now();
+          const was = $('ask').hidden;
+          fn(e);
+          ends = $('ask').hidden !== was;
+        });
+        el.addEventListener('touchend', e => { if (ends && e.cancelable) e.preventDefault(); ends = false; });
+        el.addEventListener('click', e => { if (!e.detail || performance.now() - liftAt > 1000) fn(e); });
+      }
       for (const slot of ['first', 'then']) {
         const card = $(slot);
-        card.addEventListener('click', () => tapCard(slot));
+        onTap(card, () => tapCard(slot));
         // (a held key counts once: its repeats do nothing, as on Zones Check-In's cards)
         card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) tapCard(slot); } });
         document.querySelector(`.pen[data-pen="${slot}"]`).addEventListener('click', e => { e.stopPropagation(); openPicker(slot, e.currentTarget); });
@@ -628,14 +651,16 @@
         if (e.key === 'Escape') { e.preventDefault(); closeAsk(true); }
         else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === askCancel ? askStart : askCancel).focus(); }   // (Tab stays on its two buttons)
       }
-      askCancel.addEventListener('click', () => { if (askReady()) closeAsk(true); });
-      askStart.addEventListener('click', () => {
+      onTap(askCancel, () => { if (askReady()) closeAsk(true); });
+      onTap(askStart, () => {
         if (!askReady()) return;
         closeAsk(false);
         change(s => { s.firstDone = false; s.thenDone = false; });
         $('first').focus();   // (now "First, Math": no sound, and nothing more said)
       });
-      ask.addEventListener('click', e => { if (!askBox.contains(e.target) && askReady()) closeAsk(true); });
+      onTap(ask, e => { if (!askBox.contains(e.target) && askReady()) closeAsk(true); });
+      // (a press in the question never moves the focus: it stays on Cancel until an answer sends it to FIRST)
+      ask.addEventListener('mousedown', e => e.preventDefault());
       // The box: in the middle of the cards, so it's clear of the board's corner buttons whenever they are. Its line at All
       // done's size, its buttons' words 0.6 of it (16 px at least). The buttons side by side when both fit in one row,
       // else stacked with Start over on top; where even that is too tall for the cards, the words step down together, to
@@ -684,7 +709,10 @@
         name.style.fontSize = fs + 'px';
         const pb = () => parseFloat(getComputedStyle(name).paddingBottom);
         const lines = () => (name.getBoundingClientRect().height - pb()) / (fs * 1.12);
-        const fits = most => name.scrollWidth <= name.clientWidth + 1 && lines() <= most + 0.05;
+        // (its widest line against the room inside its side padding: scrollWidth can't see a word that runs into the padding)
+        const widest = () => { const g = document.createRange(); g.selectNodeContents(name); return Math.max(0, ...[...g.getClientRects()].map(q => q.width)); };
+        const inside = () => { const cs = getComputedStyle(name); return name.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); };
+        const fits = most => widest() <= inside() + 1 && lines() <= most + 0.05;
         name.classList.remove('wrap', 'shy');
         const most = fs;
         while (fs > 14 && !fits(2)) { fs -= 1; name.style.fontSize = fs + 'px'; }

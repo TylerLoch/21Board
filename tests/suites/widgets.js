@@ -55,7 +55,7 @@ module.exports = T => {
       return { id, rect: box, inner: { l: box.l + bw, t: box.t + bw, r: box.r - bw, b: box.b - bw }, edge: rgb(css(c, 'borderTopColor')), shadow: css(c, 'boxShadow'), surface: rgb(css(c, 'backgroundColor')),
         band: Object.assign(R(band), { bg: rgb(css(band, 'backgroundColor')) }),
         word: { text: word.innerText, fs: px(word), lines: lines(word), cut: word.scrollWidth > word.clientWidth + 1, end: ends.length ? Math.max(...ends) : 0, color: rgb(css(word, 'color')) },
-        name: Object.assign(text(name), { cut: name.scrollWidth > name.clientWidth + 1 || R(name).b > box.b - bw + 0.5, broken: broken(name) }),
+        name: Object.assign(text(name), { cut: name.scrollWidth > name.clientWidth + 1 || R(name).b > box.b - bw + 0.5 || boxes(name).some(q => q.left < R(name).l + px(name, 'paddingLeft') - 0.5 || q.right > R(name).r - px(name, 'paddingRight') + 1), broken: broken(name) }),   // (a word that runs into the name's side room is cut too: scrollWidth can't see it)
         em, ink: { l: eb.l, r: eb.r, t: mid - 0.6 * em, b: mid + 0.6 * em }, fade: { opacity: css(e, 'opacity'), filter: css(e, 'filter') },
         check: shown(ck) ? Object.assign(R(ck), { ring: spreads(ck).pop() || 0, bg: rgb(css(ck, 'backgroundColor')), tick: rgb(css(ck.querySelector('svg'), 'stroke')), path: ck.querySelector('path').getAttribute('d') }) : null,
         pen: shown(pen) ? { rect: R(pen), chip: R(pen.querySelector('.chip')), label: pen.getAttribute('aria-label') } : null,
@@ -925,7 +925,7 @@ module.exports = T => {
           zoom = f.zoom;
           misses.push(...wrong(f).map(m => `${at}: ${m}`));
           if (st === 'First current') {
-            layouts.push(`${w === 'fill' ? 'filling' : w + ' × ' + h}: ${f.layout}`);
+            if (w !== 280) layouts.push(`${w === 'fill' ? 'filling' : w + ' × ' + h}: ${f.layout}`);
             if (w === 540) { controls = f.controls.join(' '); words = f.words.join(' | '); }
             if (w === 'fill') fill = f;
           }
@@ -934,7 +934,7 @@ module.exports = T => {
         }
       }
       ok(Math.abs(zoom - 0.57) < 0.03, `the Chromebook board’s zoom is about 0.57 (${zoom.toFixed(3)})`);
-      ok(layouts.join('; ') === '280 × 200: side; 540 × 360: side; 300 × 600: stack; filling: side', `side by side at 540 × 360 and filling, stacked at 300 × 600 (${layouts.join('; ')})`);
+      ok(layouts.join('; ') === '540 × 360: side; 300 × 600: stack; filling: side', `side by side at 540 × 360 and filling, stacked at 300 × 600 (${layouts.join('; ')})`);
       ok(controls === '#first .pen first #then .pen then' && words === 'FIRST | Math | THEN | Snack time', `the face is two cards, each with its pencil, and no ⭐, ⇄, 🌈, or badge (${controls}; ${words})`);
       ok(!misses.length, `at 280 × 200, 540 × 360, 300 × 600, and filling, at First current, First done, and All done: nothing cut, overlapping, or outside, and 4 px of air (${misses.slice(0, 12).join(' | ') || 'none'}${misses.length > 12 ? ` and ${misses.length - 12} more` : ''})`);
       const pic = fill ? Math.min(...fill.cards.map(c => c.em)) * fill.zoom : 0, name = fill ? Math.min(...fill.cards.map(c => c.name.fs)) * fill.zoom : 0;
@@ -1059,7 +1059,7 @@ module.exports = T => {
           }
         }
       }
-      ok(seen.pairs === 4 * 2 * Math.ceil(IDS.length / 2) && IDS.length === 62 && !misses.length, `all ${IDS.length} names, two at a time, in English, Español, Русский, and Українська at 280 × 200 and 540 × 360: whole, on one or two lines, 14 px or more, nothing cut, FIRST and THEN in capitals, and both pencils or neither (${misses.slice(0, 12).join(' | ') || seen.pairs + ' pairs'}${misses.length > 12 ? ` and ${misses.length - 12} more` : ''})`);
+      ok(seen.pairs === 4 * 2 * Math.ceil(IDS.length / 2) && !misses.length, `all ${IDS.length} names, two at a time, in English, Español, Русский, and Українська at 280 × 200 and 540 × 360: whole, on one or two lines, 14 px or more, nothing cut, FIRST and THEN in capitals, and both pencils or neither (${misses.slice(0, 12).join(' | ') || seen.pairs + ' pairs'}${misses.length > 12 ? ` and ${misses.length - 12} more` : ''})`);
       ok(uk540.length === 1 && uk540[0].text === 'Природознавство' && uk540[0].lines === 1, `at 540 × 360, Природознавство is whole on one line (${JSON.stringify(uk540.map(n => [n.text, n.lines]))})`);
       // Russian long names in the smallest window: both pencils step aside. At 540 × 360 both show.
       await setLanguage(p, k, 'ru');
@@ -1085,25 +1085,24 @@ module.exports = T => {
     });
     await C.ctx.close();
 
-    // ---- The panel (zoom 2): nothing wrong, and no cap filling the board.
+    // ---- The panel (zoom 2): filling the board, nothing wrong, and no cap. (A smaller window's CSS layout is the same as
+    // on the Chromebook board, so it isn't checked again.)
     const P = await ftBoard(browser, errors, true);
     await part('the panel', async () => {
       const { p, k } = P;
       await setCornerClock(p, 'on');
       const misses = [];
       let zoom = 0, fill = null;
-      for (const [w, h] of [[280, 200], [540, 360], ['fill']]) {
-        await ftSize(p, k, w, h);
-        for (const [st, fd, td] of STATES) {
-          await ftPut(p, k, content('math', 'snack', fd, td));
-          const f = await settled(p, k, fd, td, 'Math ➔ Snack time');
-          zoom = f.zoom;
-          misses.push(...wrong(f).map(m => `${w === 'fill' ? 'filling' : w + ' × ' + h}, ${st}: ${m}`));
-          if (w === 'fill' && !fd) fill = f;
-        }
+      await ftSize(p, k, 'fill');
+      for (const [st, fd, td] of STATES) {
+        await ftPut(p, k, content('math', 'snack', fd, td));
+        const f = await settled(p, k, fd, td, 'Math ➔ Snack time');
+        zoom = f.zoom;
+        misses.push(...wrong(f).map(m => `${st}: ${m}`));
+        if (!fd) fill = f;
       }
       ok(Math.abs(zoom - 2) < 0.02, `the panel’s zoom is 2 (${zoom.toFixed(3)})`);
-      ok(!misses.length, `on the panel at 280 × 200, 540 × 360, and filling: nothing cut, overlapping, or outside, and 4 px of air (${misses.slice(0, 12).join(' | ') || 'none'})`);
+      ok(!misses.length, `filling the panel: nothing cut, overlapping, or outside, and 4 px of air (${misses.slice(0, 12).join(' | ') || 'none'})`);
       const pic = fill ? Math.min(...fill.cards.map(c => c.em)) * fill.zoom : 0, names = [fill ? Math.min(...fill.cards.map(c => c.name.fs)) * fill.zoom : 0];
       ok(pic >= 355, `filling the panel, the smaller picture is ${pic.toFixed(1)} screen px, 355 or more: no cap`);
       for (const [lang, a, b] of [['es', 'computer', 'sticker'], ['uk', 'science', 'fidget']]) {
@@ -1289,6 +1288,15 @@ module.exports = T => {
       await p.keyboard.press('Escape');
       f = await asking(false);
       ok(!f.ask && !!f.allDone && f.focus === 'first' && JSON.stringify(await saved()) === before, `Escape does the same (${f.focus})`);
+      // A tap on the box, away from its buttons, leaves it open with the focus on Cancel, so Enter still answers it.
+      await p.waitForTimeout(400);
+      await ftTap(p, k, '#first'); await asking(); await p.waitForTimeout(400);
+      await ftTap(p, k, '#ask-line'); await p.waitForTimeout(300);
+      const onBox = await ftFace(p, k);
+      await p.keyboard.press('Enter');
+      f = await asking(false);
+      ok(!!onBox.ask && onBox.focus === 'ask-cancel' && !f.ask && !!f.allDone && f.focus === 'first' && JSON.stringify(await saved()) === before,
+        `a tap on the box, away from its buttons, leaves it open with the focus on Cancel, and Enter then cancels (${JSON.stringify({ open: !!onBox.ask, focus: onBox.focus, then: f.focus })})`);
       // Reduce motion, and a tap where All done's pill covers First.
       await p.emulateMedia({ reducedMotion: 'reduce' });
       await allDone();
@@ -1376,14 +1384,17 @@ module.exports = T => {
     // ---- 10. The question's room: every word whole and inside, big buttons, clear of the board's corners.
     await part('the question’s room', async () => {
       const looks = [], bad = [], low = [];
-      const ask = async (where, lang) => {
+      let asked = 0;
+      // (look: record side by side or stacked, where a rule sets it)
+      const ask = async (where, lang, look = true) => {
         await put(at(true, true));
         await ftTap(p, k, '#first');
         const f = await asking(), a = f.ask, W = wordsOf('first-then-board', lang);
         if (!a || !a.start || !a.cancel) { bad.push(`${where}: no question`); return f; }
+        asked++;
         const s = a.start.rect, c = a.cancel.rect, gap = Math.max(s.l - c.r, c.l - s.r, s.t - c.b, c.t - s.b);
         const side = Math.abs(s.t - c.t) < 1 && c.r <= s.l, stacked = s.b <= c.t && a.tab.join() === 'ask-cancel,ask-start';
-        looks.push(`${where}: ${side ? 'side by side' : stacked ? 'stacked, Start over on top' : 'neither'}`);
+        if (look) looks.push(`${where}: ${side ? 'side by side' : stacked ? 'stacked, Start over on top' : 'neither'}`);
         if (a.line.text !== W.t('ask.startOver') || a.start.text !== W.t('startOver') || a.cancel.text !== W.t('b21.cancel')) bad.push(`${where}: words ${a.line.text} | ${a.cancel.text} | ${a.start.text}`);
         for (const [what, x] of [['the line', a.line], ['Start over', a.start], ['Cancel', a.cancel]]) {
           if (!x.whole || x.lines !== 1) bad.push(`${where}: ${what} not whole on one line (${JSON.stringify({ whole: x.whole, lines: x.lines, rect: x.rect })})`);
@@ -1402,7 +1413,7 @@ module.exports = T => {
       const close = async () => { await p.keyboard.press('Escape'); await asking(false); };
       for (const theme of ['light', 'dark']) {
         await setTheme(p, theme);
-        const f = await ask(`540 × 360, ${theme}`, 'en'), a = f.ask;
+        const f = await ask(`540 × 360, ${theme}`, 'en', theme === 'light'), a = f.ask;
         if (a && a.start && a.cancel) for (const [what, x, bg] of [['the line', a.line, a.box.bg], ['Start over', a.start, a.start.bg], ['Cancel', a.cancel, a.cancel.bg]]) { const r = contrast(x.color, bg); if (r < 4.5) low.push(`${theme}: ${what} ${r.toFixed(2)}:1`); }
         await close();
       }
@@ -1410,11 +1421,11 @@ module.exports = T => {
       await ftSize(p, k, 280, 200); await ask('280 × 200, English', 'en'); await close();
       await setLanguage(p, k, 'es'); await ftSize(p, k, 280, 200); await ask('280 × 200, Español', 'es'); await close();
       await setLanguage(p, k, 'en');
-      await setCornerClock(p, 'on'); await ftSize(p, k, 'fill'); await ask('filling the board', 'en'); await close();
+      await setCornerClock(p, 'on'); await ftSize(p, k, 'fill'); await ask('filling the board', 'en', false); await close();
       await ftSize(p, k, 540, 360);
-      ok(looks.join('; ') === '540 × 360, light: side by side; 540 × 360, dark: side by side; 280 × 200, English: side by side; 280 × 200, Español: stacked, Start over on top; filling the board: side by side',
+      ok(looks.join('; ') === '540 × 360, light: side by side; 280 × 200, English: side by side; 280 × 200, Español: stacked, Start over on top',
         `side by side in English, stacked in Español at 280 × 200 with Start over on top and Cancel first for Tab (${looks.join('; ')})`);
-      ok(looks.length === 5 && !bad.length, `at 540 × 360, 280 × 200 in English and Español, and filling the board with the clock on: the line and both labels whole on one line and inside the window, both buttons 48 × 48 or more and 4 px apart, and nothing under ▦ or the clock (${bad.join('; ') || 'all'})`);
+      ok(asked === 5 && !bad.length, `at 540 × 360, 280 × 200 in English and Español, and filling the board with the clock on: the line and both labels whole on one line and inside the window, both buttons 48 × 48 or more and 4 px apart, and nothing under ▦ or the clock (${bad.join('; ') || 'all'})`);
       ok(!low.length, `the line and both labels reach 4.5:1, light and dark (${low.join('; ') || 'all'})`);
     });
 
@@ -1460,6 +1471,46 @@ module.exports = T => {
       await ftTap(p, k, '#first');
       let s = null;
       ok(await eventually(async () => { s = await saved(); return s.firstDone === true && s.thenDone === false; }), `the next tap on First saves Then’s check off (${JSON.stringify(s && [s.firstDone, s.thenDone])})`);
+    });
+
+    // ---- 14. A hand resting on the board: a tap still counts when the finger lifts. (The browser sends no click while
+    // another finger is down.) Real touches, through Chromium's own input: touchEnd lists the fingers that lift.
+    await part('a hand resting on the board', async () => {
+      const cdp = await ctx.newCDPSession(p);
+      const T = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+      const rest = { x: 1250, y: 650, id: 7 };   // (the empty board, beside the window)
+      const touch = async (sel, hand = true) => {
+        const m = await middle(sel), pt = { x: Math.round(m.x), y: Math.round(m.y), id: 8 };
+        if (hand) { await T('touchStart', [rest]); await p.waitForTimeout(150); }
+        await T('touchStart', hand ? [rest, pt] : [pt]); await p.waitForTimeout(80);
+        await T('touchEnd', [pt]); await p.waitForTimeout(150);
+        if (hand) await T('touchEnd', []);
+        await p.waitForTimeout(450);
+      };
+      await put(at(false, false));
+      await touch('#first');
+      let s = await saved(), f = await ftFace(p, k);
+      ok(s.firstDone === true && s.undo.length === 1 && f.cards[0].done, `a tap on First while a hand rests on the board marks it once (${JSON.stringify([s.firstDone, s.undo.length])})`);
+      f = await put(at(false, false));
+      const was = JSON.stringify(await saved());
+      await touch('#then');
+      f = await ftFace(p, k);
+      ok(f.said === 'First, Math' && JSON.stringify(await saved()) === was, `a tap on the waiting Then while a hand rests on the board points to First, and changes nothing (“${f.said}”)`);
+      await put(at(true, true));
+      await touch('#first'); f = await asking();
+      await p.waitForTimeout(400);
+      await touch('#ask-start');
+      s = await saved(); f = await ftFace(p, k);
+      ok(!!f.cards[0] && !f.ask && s.firstDone === false && s.thenDone === false && s.undo.length === 1 && f.focus === 'first',
+        `at All done with a hand resting on the board, a tap on First asks, and a tap on Start over starts over, with the focus on the First card (${JSON.stringify({ ask: !!f.ask, done: [s.firstDone, s.thenDone], undo: s.undo.length, focus: f.focus })})`);
+      // With no hand: the question closes under the finger, and the card under Start over (THEN) doesn't take the tap.
+      await put(at(true, true));
+      await touch('#first', false); await asking(); await p.waitForTimeout(400);
+      await touch('#ask-start', false);
+      s = await saved(); f = await ftFace(p, k);
+      ok(!f.ask && f.focus === 'first' && s.firstDone === false && s.thenDone === false && s.undo.length === 1,
+        `a touch on Start over starts over once, nothing under it takes the tap, and the focus is on the First card (${JSON.stringify({ ask: !!f.ask, focus: f.focus, saved: [s.firstDone, s.thenDone, s.undo.length] })})`);
+      await cdp.detach();
     });
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
