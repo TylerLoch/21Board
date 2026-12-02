@@ -91,7 +91,7 @@ widget.
 | --- | --- |
 | **A new board** | Opens with *Welcome to 21Board!* Pick the language widgets use, then *Open an old board*, *Sync your board*, or *Get started*, which opens the Widget Picker. Opening a widget, adding a page or a background photo, or locking the board also ends it. Settings and Full screen don't. A board opened here opens straight in, with no questions and no Undo. It brings its own theme and accent color. The language picked here stays. *Erase everything* brings it back. |
 | **Widget Picker** | The ▦ button in **either** bottom corner, so you can reach it from both sides of the board. Tap a widget to open it. Tap ▦ or anywhere else to close. |
-| **Buttons** | The Widget Picker's bottom row: Export, Import, Lock, Full screen, and Settings. |
+| **Buttons** | The Widget Picker's bottom row: Help, Export, Import, Lock, Full screen, and Settings. Help opens the [Teacher Guide](https://static.ccsd21.org/21boardguide) in a new tab. |
 | **Pages** | A page for each lesson or part of the day, with its own windows, content, background, and name. The Widget Picker's bottom row ends with **‹ Page 2 of 3 ›**. ‹ and › go to the page before and after, and on the last page › is **+** for a new page. Tap *Page* for the Pages menu. Tap a page there to go to it, or choose **New page**, **Duplicate this page**, **Rename this page…**, **Move left / right**, or **Delete this page…**, which has Undo. A new page takes this page's size, shape, and background color. Every tab on the device shows the same page, and 21Board opens on the page it last showed. With Board Sync, every device has the same pages in the same order, and each shows its own page. Widgets on other pages don't run. A Timer on another page still rings once, and a notice says “Timer 2 · Time’s up” with *Go to page*. |
 | **Move a window** | Drag its title bar. In widgets without typing, such as Timer, Calendar, and Dice, drag anywhere inside. In widgets with typing, such as Notes, drag inside with two fingers. The Player's video or slides take every tap, so move or bring forward its window by the title bar. Windows snap next to each other and resist overlapping. Keep pushing to overlap anyway. Two people can drag two windows at once. |
 | **Resize** | Tap a window to select it, then drag the handles at its corners and the middle of each side. Edges snap to line up with nearby windows and to match their width or height. Some widgets keep a fixed shape. |
@@ -606,9 +606,9 @@ For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes
   would land unseen in the kiosk's Downloads. Settings keeps **Back up now**, and *Erase everything* offers *Export
   a backup first*, as everywhere else. A backup on a USB drive is the only copy off the kiosk.
 - A new kiosk board opens with the welcome's *Open an old board*, from a USB drive, and *Get started*.
-- Links in Notes show as plain text, since a kiosk can't open new windows. For the same reason, the window menus of
-  the [district apps](#district-apps) have no *Open in new tab*, the Player's has no *Open in …*, and
-  Weather's has no *Forecast from Open-Meteo*.
+- Links in Notes show as plain text, since a kiosk can't open new windows. For the same reason, the Widget Picker has
+  no Help, the window menus of the [district apps](#district-apps) have no *Open in new tab*, the Player's has no
+  *Open in …*, and Weather's has no *Forecast from Open-Meteo*.
 - No one is signed in, so a Google Drive video or Google Slides plays only if it's shared with *Anyone with the link*,
   or the slides are published to the web.
 - Everything else works as usual: widgets, saving on the device, Board history, and Undo. Widgets can check

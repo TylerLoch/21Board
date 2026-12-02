@@ -578,7 +578,7 @@ module.exports = T => {
         return { ctl: ctl.map(b => b.dataset.ctl), theme: !!document.querySelector('[data-ctl="theme"]:not([hidden])'), title: l && l.title, label: l && l.getAttribute('aria-label'), pad: !!l && /M8 10\.5V7\.5a4 4 0 0 1 8 0v3/.test(l.innerHTML),
           between: !!l && Math.min(x('import'), x('fullscreen')) < x('lock') && x('lock') < Math.max(x('import'), x('fullscreen')) };
       });
-      ok(JSON.stringify(row.ctl) === JSON.stringify(['export', 'import', 'lock', 'fullscreen', 'settings']) && !row.theme && row.title === 'Lock' && row.label === 'Lock' && row.pad && row.between,
+      ok(JSON.stringify(row.ctl) === JSON.stringify(['help', 'export', 'import', 'lock', 'fullscreen', 'settings']) && !row.theme && row.title === 'Lock' && row.label === 'Lock' && row.pad && row.between,
         `${side} Widget Picker: Lock, a padlock, where Dark mode was, between Import and Full screen (${row.ctl.join(', ')})`);
       await page.locator('#panel.open').screenshot({ path: OUT + `lock-picker-${side}.png` });
       await page.keyboard.press('Escape'); await page.waitForTimeout(200);
@@ -926,7 +926,7 @@ module.exports = T => {
     // (Each line must be there, but the last two: this release's own safeguards for the mix, taken out.)
     for (const [from, to, must = true] of [[/const BOARD_VERSION = '[^']*';/, "const BOARD_VERSION = '2026.11.18-17';"], [/const BOARD_BUILD = '[^']*';/, "const BOARD_BUILD = '6dd5cd15';"],
       [/set\('lock', 'lock', 'Lock'\)\.hidden = !!LAB;/, "set('theme', 'gear', 'Dark mode');"],
-      [/set\('export', 'export', 'Export board'\);/, "set('paste', 'paste', 'Paste').hidden = !!LAB || !(navigator.clipboard && navigator.clipboard.read); set('export', 'export', 'Export board');"], [/ if \(!b\) return \{\};/, '', false], [/\n[^\n]*th\.dataset\.ctl = 'lock'[^\n]*/, '', false]]) {
+      [/set\('export', 'export', 'Export board'\);/, "set('paste', 'paste', 'Paste').hidden = !!LAB || !(navigator.clipboard && navigator.clipboard.read); set('export', 'export', 'Export board');"], [/set\('help', 'help', 'Help'\)[^;\n]*;/, ''], [/ if \(!b\) return \{\};/, '', false], [/\n[^\n]*th\.dataset\.ctl = 'lock'[^\n]*/, '', false]]) {
       if (must && !from.test(earlier)) throw new Error('board.js has changed: put back 2026.11.18-17’s lines by hand (' + from + ')');
       earlier = earlier.replace(from, to);
     }

@@ -11,17 +11,17 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-22';
+const VERSION = '2026.12.01-27';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '26ae1268';
+const BUILD = '030827fd';
 const FILES = {
-  './': '7dcb240564d1cd57',
-  'index.html': '7dcb240564d1cd57',
-  'board.js': '6768f121099500b2',
+  './': '54d0baf4be10e10b',
+  'index.html': '54d0baf4be10e10b',
+  'board.js': '42563b395186f36c',
   'sdk/board21.js': '2b69a2f6112b69b1',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
-  'sdk/dev/board-shell.js': '9b8741775de10290',
+  'sdk/dev/board-shell.js': '66f08fd9190f8a95',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': '55a0f7a7fd3668b6',
   'manifest.webmanifest': '31bc5d66238072ca',
@@ -33,7 +33,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '555defce189c10c2',
+  'sdk/app.js': 'c62e7cac709812c3',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'widgets/timer/index.html': 'df75c83a85fb0d79',
   'widgets/timer/words.js': '4fc40d05013376ee',
