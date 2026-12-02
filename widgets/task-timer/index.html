@@ -1802,6 +1802,8 @@
     const boxGap = (x, y, b, o) => Math.hypot(Math.max(0, Math.abs(x - o.x) - (b + o.b) / 2), Math.max(0, Math.abs(y - o.y) - (b + o.b) / 2));
     // The gap between box (x, y, b) of a slice that pops out by out and box o of one that pops out by oo, whichever is current.
     const popGap = (x, y, b, out, o, oo) => Math.min(boxGap(x, y, b, o), boxGap(x + out[0], y + out[1], b, o), boxGap(x - oo[0], y - oo[1], b, o));
+    // Slice o's picture where it's drawn: moved out with its pop when it's current.
+    const asDrawn = o => o.now ? { x: o.pic.x + o.out[0], y: o.pic.y + o.out[1], b: o.pic.b } : o.pic;
     // Whether box o comes within d of slice s's bounds, so the others needn't be looked at.
     function near(s, R, o, d) {
       const xs = [0], ys = [0];
@@ -1821,7 +1823,7 @@
     // middle of the largest circle inside the slice, m from every side, at most that circle's width less m on each side
     // and 0.6 R. Slices with the same minutes take the same size, so a slice's angle sets its size, never its place on the
     // clock. A short slice's picture may reach a little past its edges (growShort). A picture under 12 px isn't drawn. A done
-    // slice's ✓ goes in its biggest free spot (placeTick).
+    // slice's ✓ goes in its biggest free spot (placeTick): a bigger slice's first, as before, then the short slices'.
     function placePictures(G) {
       const { R, H, pop } = G.pie, m = Math.max(3, 0.03 * R), whole = G.slices.length === 1 && G.slices[0].a1 - G.slices[0].a0 >= Math.PI * 2 - 1e-9;
       G.pie.m = m;
@@ -1840,58 +1842,94 @@
         s.out = [pop * Math.sin(mid), -pop * Math.cos(mid)];   // where its pop moves it, when it's current
       }
       const sizes = G.slices.map(s => s.pic.b);
-      G.slices.forEach(s => { s.pic.b = Math.min(...G.slices.filter(o => o.t.minutes === s.t.minutes).map(o => sizes[o.i])); });
+      G.slices.forEach(s => {
+        s.pic.b = Math.min(...G.slices.filter(o => o.t.minutes === s.t.minutes).map(o => sizes[o.i]));
+        s.drawn = s.pic.b / INK >= 12; s.short = s.a1 - s.a0 < Math.PI && s.pic.b < SHORT * R; s.tick = s.hold = null;
+      });
+      for (const s of G.slices) if (s.done && !s.short) s.tick = placeTick(s, G);
       growShort(G);
       G.slices.forEach(s => { s.drawn = s.pic.b / INK >= 12; });
-      for (const s of G.slices) s.tick = s.done ? placeTick(s, G) : null;
+      for (const s of G.slices) if (s.done && s.short) s.tick = placeTick(s, G, s.hold);
     }
     // A short slice's picture, under 0.2 R by the rule above, may grow to 0.2 R: past the slice's straight edges by up to a
     // third of its width on each side, still on its middle line, as near its old spot as it fits. It stays m inside the pie's
-    // edge and the middle circle, and 2m from every other picture, as drawn and as either slice pops out. Same minutes, same
-    // size. The thinnest grow first, and keep clear of the others' old spots.
+    // edge and the middle circle, and 2m from every other picture and ✓, as drawn and as either slice pops out. Same minutes,
+    // same size. The thinnest grow first, clear of the others' old spots. A done one's ✓ is held first, so it's never smaller
+    // than before: where it goes with the pictures grown as if none were done, when it's as big there and clear of the
+    // pictures as they were, or else where it goes with them as they were. Then the pictures grow clear of it, those not done
+    // before the done ones, and a done one may move its ✓ along its middle line to make room.
     const SHORT = 0.2;
     function growShort(G) {
-      const { R, H, m, pop } = G.pie, most = SHORT * R, step = (R - H) / 120;
-      const short = G.slices.filter(s => s.a1 - s.a0 < Math.PI && s.pic.b < most);
-      for (const s of short) s.short = true;
-      for (const n of [...new Set(short.map(s => s.t.minutes))].sort((a, b) => a - b)) {
-        const mine = short.filter(s => s.t.minutes === n);
-        // Each of them b wide on its middle line, as near its old spot as it fits; null when one doesn't fit.
-        const place = b => {
-          const at = new Map();
-          for (const s of mine) {
-            const mid = (s.a0 + s.a1) / 2, sx = Math.sin(mid), sy = -Math.cos(mid), t0 = s.pic.t;
-            const others = G.slices.filter(o => o !== s && (at.has(o) || !mine.includes(o))).map(o => [at.get(o) || o.pic, o.out]).filter(([q]) => near(s, R, q, most + 2 * m + 2 * pop));
-            const fits = t => edgeRoom(t * sx, t * sy, b, R, H) >= m && sideRoom(t * sx, t * sy, b, s) >= -b / 3 && others.every(([q, out]) => popGap(t * sx, t * sy, b, s.out, q, out) >= 2 * m);
-            let t = null;
-            for (let k = 0; k <= 120 && t === null; k++) for (const u of [t0 - k * step, t0 + k * step]) if (u > H && u < R && fits(u)) { t = u; break; }
-            if (t === null) return null;
-            for (let no = t0, i = 0; i < 10; i++) { const md = (t + no) / 2; if (fits(md)) t = md; else no = md; }   // then nearer t0
-            at.set(s, { x: t * sx, y: t * sy, t, b });
-          }
-          return at;
-        };
-        let best = place(most);
-        if (!best) {
-          let lo = mine[0].pic.b, hi = most;
-          best = place(lo);
-          for (let i = 0; i < 14 && best; i++) { const md = (lo + hi) / 2, at = place(md); if (at) { lo = md; best = at; } else hi = md; }
+      const { R, H, m, pop } = G.pie, most = SHORT * R, step = (R - H) / 120, still = [0, 0];
+      const short = G.slices.filter(s => s.short), done = short.filter(s => s.done), base = new Map(short.map(s => [s, s.pic]));
+      const grow = apart => {
+        const groups = [];
+        for (const s of short.filter(s => !s.done || s.hold || !apart).sort((a, b) => a.t.minutes - b.t.minutes || a.done - b.done)) {
+          const g = groups.find(g => g[0].t.minutes === s.t.minutes && (!apart || g[0].done === s.done));
+          if (g) g.push(s); else groups.push([s]);
         }
-        if (best) for (const [s, p] of best) s.pic = p;
+        for (const mine of groups) {
+          // Each of them b wide on its middle line, as near its old spot as it fits, with room for its held ✓; null when one
+          // doesn't fit.
+          const place = b => {
+            const at = new Map(), held = new Map(), hold = o => held.get(o) || o.tick || o.hold;
+            for (const s of mine) {
+              const mid = (s.a0 + s.a1) / 2, sx = Math.sin(mid), sy = -Math.cos(mid), t0 = s.pic.t, k = s.hold && s.hold.b;
+              const others = [...G.slices.filter(o => o !== s && (at.has(o) || !mine.includes(o))).map(o => [at.get(o) || o.pic, o.out]),
+                ...G.slices.filter(o => o !== s && hold(o)).map(o => [hold(o), still])].filter(([q]) => near(s, R, q, most + 2 * m + 2 * pop));
+              const clear = (x, y, w, out) => others.every(([q, oo]) => popGap(x, y, w, out, q, oo) >= 2 * m);
+              // its ✓, k wide, clear of its picture at t: where it's held, or the first spot along its middle line
+              const tick = t => {
+                const p = { x: t * sx, y: t * sy, b };
+                if (boxGap(s.hold.x, s.hold.y, k, p) >= 2 * m) return s.hold;
+                for (let i = 1; i < 60; i++) {
+                  const u = H + (R - H) * i / 60, x = u * sx, y = u * sy;
+                  if (edgeRoom(x, y, k, R, H) >= m && sideRoom(x, y, k, s) >= -k / 3 && boxGap(x, y, k, p) >= 2 * m && clear(x, y, k, still)) return { x, y, b: k };
+                }
+                return null;
+              };
+              const fits = t => edgeRoom(t * sx, t * sy, b, R, H) >= m && sideRoom(t * sx, t * sy, b, s) >= -b / 3 && clear(t * sx, t * sy, b, s.out) && (!s.hold || !!tick(t));
+              let t = null;
+              for (let j = 0; j <= 120 && t === null; j++) for (const u of [t0 - j * step, t0 + j * step]) if (u > H && u < R && fits(u)) { t = u; break; }
+              if (t === null) return null;
+              for (let no = t0, i = 0; i < 10; i++) { const md = (t + no) / 2; if (fits(md)) t = md; else no = md; }   // then nearer t0
+              at.set(s, { x: t * sx, y: t * sy, t, b });
+              if (s.hold) held.set(s, tick(t));
+            }
+            return { at, held };
+          };
+          let lo = Math.max(...mine.map(s => s.pic.b)), hi = most, best = place(most);
+          if (!best && (best = place(lo))) for (let i = 0; i < 14; i++) { const md = (lo + hi) / 2, got = place(md); if (got) { lo = md; best = got; } else hi = md; }
+          if (best) for (const s of mine) { s.pic = best.at.get(s); if (s.hold) s.hold = best.held.get(s); }
+        }
+      };
+      const put = pics => { for (const s of short) { s.pic = pics.get(s); s.drawn = s.pic.b / INK >= 12; } };
+      if (done.length) {
+        grow(false);
+        const ran = new Map(short.map(s => [s, s.pic]));
+        for (const s of done) {
+          put(base); const was = placeTick(s, G), pics = G.slices.filter(o => o.drawn).map(asDrawn);
+          put(ran); const h = was && placeTick(s, G, was);
+          s.hold = h && pics.every(p => boxGap(h.x, h.y, h.b, p) >= 2 * m) ? h : was;
+        }
+        put(base);
       }
+      grow(true);
     }
-    // A done slice's ✓: the largest square inside the slice, m from every side and 2m from every picture (as drawn) and every
-    // other ✓, up to half its picture's box, and at least 8 px. A short slice's ✓ sits on its middle line instead, m inside
-    // its straight edges when it can and past them by up to a third of its width when it must. With no spot for 8 px, its
-    // picture shrinks until there is one. A slice too thin for an 8 px ✓ even with no picture has its ✓ nearer its edges,
-    // down to 1 px.
-    function placeTick(s, G) {
+    // A done slice's ✓: the largest square inside the slice, m from every side and 2m from its picture, up to half the
+    // picture's box, and at least 8 px. A bigger slice's minds only its own picture, as the others stay m outside it, so it
+    // comes out as before. A short slice's minds every picture as drawn and every other ✓, and sits on its middle line, m
+    // inside its straight edges when it can and past them by up to a third of its width when it must, unless a spot inside
+    // the slice is bigger. With no spot for 8 px, its picture shrinks until there is one. A slice too thin for an 8 px ✓ even
+    // with no picture has its ✓ nearer its edges, down to 1 px. Given the spot held for it (growShort), a short slice's ✓ is
+    // at least that big, and its picture stays as it is.
+    function placeTick(s, G, held) {
       const { R, H, pop } = G.pie, m0 = G.pie.m, mid = (s.a0 + s.a1) / 2, sx = Math.sin(mid), sy = -Math.cos(mid);
       let m = m0;
       for (let tries = 0; tries < 32; tries++) {
         const most = Math.max(8, s.pic.b / 2);
-        // every picture as drawn and every ✓ placed so far, near enough to matter
-        const them = [...G.slices.filter(o => o.drawn).map(o => o.now ? { x: o.pic.x + o.out[0], y: o.pic.y + o.out[1], b: o.pic.b } : o.pic), ...G.slices.filter(o => o !== s && o.tick).map(o => o.tick)].filter(o => near(s, R, o, most + 2 * m0 + pop));
+        const them = !s.short ? (s.drawn ? [s.pic] : []) : [...G.slices.filter(o => o.drawn).map(asDrawn),
+          ...G.slices.filter(o => o !== s && (o.tick || o.hold)).map(o => o.tick || o.hold)].filter(o => near(s, R, o, most + 2 * m0 + pop));
         const clear = (x, y, b) => them.every(o => boxGap(x, y, b, o) >= 2 * m0);
         let best = { b: 0 };
         if (s.short) {
@@ -1903,19 +1941,23 @@
           const better = (c, w) => c.b > w.b + 1e-6 || (c.b > w.b - 1e-6 && c.in > w.in + 1e-6);
           for (let i = 1; i < 60; i++) { const c = on(H + (R - H) * i / 60); if (better(c, best)) best = c; }
           for (let step = (R - H) / 120; best.b && step > 0.05; step /= 2) for (const d of [step, -step]) { const c = on(best.t + d); if (better(c, best)) best = c; }
-        } else {
+        }
+        if (!s.short || best.b < most) {
+          // Inside the slice, m from every side: the largest free square on a grid, then a closer look around it.
           const fit = (x, y) => largest(b => boxRoom(x, y, b, s, R, H) >= m && clear(x, y, b), most);
+          let inner = { b: 0 };
           for (let ri = 0; ri <= 14; ri++) {
             const t = H + (R - H) * ri / 14;
-            for (let ai = 1; ai < 12; ai++) { const a = s.a0 + (s.a1 - s.a0) * ai / 12, x = t * Math.sin(a), y = -t * Math.cos(a), b = fit(x, y); if (b > best.b) best = { x, y, b }; }
+            for (let ai = 1; ai < 12; ai++) { const a = s.a0 + (s.a1 - s.a0) * ai / 12, x = t * Math.sin(a), y = -t * Math.cos(a), b = fit(x, y); if (b > inner.b) inner = { x, y, b }; }
           }
-          // then a closer look around the best spot
-          for (let step = (R - H) / 28; best.b && best.b < most && step > 0.25;) {
+          for (let step = (R - H) / 28; inner.b && inner.b < most && step > 0.25;) {
             let moved = false;
-            for (const [dx, dy] of [[step, 0], [-step, 0], [0, step], [0, -step]]) { const b = fit(best.x + dx, best.y + dy); if (b > best.b + 1e-6) { best = { x: best.x + dx, y: best.y + dy, b }; moved = true; } }
+            for (const [dx, dy] of [[step, 0], [-step, 0], [0, step], [0, -step]]) { const b = fit(inner.x + dx, inner.y + dy); if (b > inner.b + 1e-6) { inner = { x: inner.x + dx, y: inner.y + dy, b }; moved = true; } }
             if (!moved) step /= 2;
           }
+          if (inner.b > best.b + (s.short ? 0.5 : 0)) best = inner;
         }
+        if (held && best.b < held.b) return held;
         if (best.b >= 8) return { x: best.x, y: best.y, b: best.b };
         if (s.drawn) { s.pic.b *= 0.9; s.drawn = s.pic.b / INK >= 12; continue; }
         if (m <= 1) return null;
@@ -2171,9 +2213,9 @@
           el('path', { d, class: 'outline', fill: 'none', stroke: css('--b21-text'), 'stroke-width': 2 * ol, 'stroke-linejoin': 'round', mask: 'url(#tt-now)' }, g);
         }
       }
-      // The pictures and ✓s, above every slice and line, as a short slice's may reach a little past its edges. A tap goes
-      // through them to the slice beneath.
-      const marks = el('g', { class: 'marks', 'pointer-events': 'none' }, svg);
+      // The pictures and ✓s, above every slice and line, as a short slice's may reach a little past its edges. A tap on one
+      // picks its own slice.
+      const marks = el('g', { class: 'marks' }, svg);
       for (const s of G.slices) if (s.drawn || s.tick) {
         const g = el('g', { class: 'mark' + (s.now ? ' now' : ''), 'data-i': s.i }, marks);
         if (s.now && (shift[0] || shift[1])) g.setAttribute('transform', `translate(${shift[0]} ${shift[1]})`);
@@ -2205,7 +2247,7 @@
       $('pie').addEventListener('click', e => {
         if (!state.tasks.length) { showEditView(); return; }
         if (state.alarm) { dismissAlarm(); return; }
-        const g = e.target.closest && e.target.closest('g.slice');
+        const g = e.target.closest && e.target.closest('g.slice, g.mark');
         if (g) selectTask(+g.dataset.i);
       });
       $('names').addEventListener('click', e => { const b = e.target.closest && e.target.closest('.name-tile'); if (b) selectTask(+b.dataset.i); });
