@@ -214,13 +214,18 @@
   //   No video is saved as content of its own, not cleared: in Board Sync, content cleared (null) gives way to a video
   //   picked on another device at the same time, so a later Remove video would lose. (A Reset, or a window from a
   //   blank template, has null: no video either.)
-  // Config (Board21.saveConfig), the window's settings: { lock16x9, toolbar, advance, loop, seconds, fit, loopVideo }, read
-  // with defaults (readConfig: true, false, false, false, 5, none: 'whole', none: off), and saved only once one is
-  // changed. loopVideo: a video file plays again and again (Loop video). lock16x9: the window keeps the 16:9 shape most
-  // decks have, so the slides fill it (Board21.window.setAspectRatio: keepShape).
-  // toolbar: Google's bar under the slides (off: rm=minimal). advance: the next slide comes by itself, after seconds (3,
-  // 5, 10 or 15). loop: it starts again after the last slide. fit: a picture's Whole picture ('whole') or Crop to fill
-  // ('fill'). A video ignores them, a picture all but fit, and a video file all but loopVideo. A blank template keeps them.
+  // Config (Board21.saveConfig), the window's settings: { lock16x9, toolbar, advance, loop, seconds, fit, loopVideo,
+  // toolbarChosen }, read with defaults (readConfig: true, true, false, false, 5, none: 'whole', none: off, none), and
+  // saved only once one is changed. loopVideo: a video file plays again and again (Loop video). lock16x9: the window
+  // keeps the shape of a 16:9 slide, plus Google's toolbar when it shows, so the slides fill it (keepShape).
+  // toolbar: Google's toolbar under the slides, with ‹, the slide number, ›, and ⋮ (off: rm=minimal). It is on unless a
+  // teacher turned it off: toolbarChosen (true) says Show slide toolbar was changed in 2026.12.01-37 or later. A config
+  // saved before then reads as on, since its toolbar false may be only the old default, kept when another setting
+  // changed. toolbar is still saved as it shows, so an older 21Board shows the same bar (with black bars beside the
+  // slide: it keeps plain 16:9). An older 21Board that changes a setting drops toolbarChosen (it keeps only the keys it
+  // knows), so the toolbar shows again here. advance: the next slide comes by itself, after seconds (3, 5, 10 or 15).
+  // loop: it starts again after the last slide. fit: a picture's Whole picture ('whole') or Crop to fill ('fill'). A
+  // video ignores them, a picture all but fit, and a video file all but loopVideo. A blank template keeps them.
   //
   // The video is the site's own embedded player, in a frame that fills the window. YouTube's rules for embeds, kept for
   // all four: nothing drawn over any part of the player (so its controls are in the window menu, and in a window that
@@ -238,8 +243,10 @@
   // changes the address (toolbar, advance, loop, seconds) starts the deck again, at its start slide. Nothing else loads
   // it again: the frame's address is set only when it changes (show), so a resize, Lock 16:9 shape, locking the board,
   // or content and settings that arrive the same leave the slide where it is. Refresh slides loads it again on purpose.
-  // Taps and keys on it go to Google's page, so they change the slide and never move the window. It shows what the
-  // account signed in on the device can open (in a kiosk, a deck shared with "Anyone with the link", or published).
+  // Taps, swipes, and keys on it go to Google's page and never move the window. On a touch screen a tap doesn't change
+  // the slide, even on Google's own site: a swipe does, and so do the arrows on Google's toolbar, which is why it is on
+  // at first, and why the board keeps its handles off it (keepBar). It shows what the account signed in on the device can
+  // open (in a kiosk, a deck shared with "Anyone with the link", or published).
 
   // Titles, for the History. When a YouTube or Vimeo video is shown here (from Paste link, Ctrl+V, the link box, or the
   // History), the widget asks that site's oEmbed for its title, with no cookies and no Referer (both answer the board's site: they allow it
@@ -322,7 +329,8 @@
       oembed: v => 'https://vimeo.com/api/oembed.json?url=' + encodeURIComponent(`https://vimeo.com/${v.videoId}${v.hash ? '/' + v.hash : ''}`)
     },
     // Google Slides' embed page, at its start slide, with the window's settings (rm=minimal: no toolbar, so the slides
-    // fill the frame). A deck opens in Google Slides to edit, or, published, as the page Google publishes. No Referer.
+    // fill the frame to its bottom). A deck opens in Google Slides to edit, or, published, as the page Google publishes.
+    // No Referer.
     slides: {
       name: 'Google Slides', isId: s => SLIDES_ID.test(s), starts: false,
       embed: (v, c) => `https://docs.google.com/presentation/d/${v.published ? 'e/' : ''}${v.videoId}/embed?start=${c.advance}&loop=${c.loop}&delayms=${c.seconds * 1000}${c.toolbar ? '' : '&rm=minimal'}${v.slide ? '&slide=' + v.slide : ''}`,
@@ -419,11 +427,13 @@
     e.published ? { published: true } : {}, { videoUrl: e.videoUrl }, e.start ? { start: e.start } : {}, e.slide ? { slide: e.slide } : {});
   const isDeck = v => !!v && v.source === 'slides';
 
-  // The settings saved, each checked (see the top): anything else, or none (a new window, a Reset), is its default.
+  // The settings saved, each checked (see the top): anything else, or none (a new window, a Reset), is its default. The
+  // toolbar is on unless a teacher turned it off in this release or later (toolbarChosen).
   function readConfig(c) {
-    const o = c && typeof c === 'object' && !Array.isArray(c) ? c : {}, yes = (v, d) => (typeof v === 'boolean' ? v : d);
-    return { lock16x9: yes(o.lock16x9, true), toolbar: yes(o.toolbar, false), advance: yes(o.advance, false), loop: yes(o.loop, false), seconds: SECONDS.includes(o.seconds) ? o.seconds : 5,
-      fit: o.fit === 'fill' || o.fit === 'whole' ? o.fit : undefined, loopVideo: yes(o.loopVideo, undefined) };   // (fit and loopVideo: saved once chosen; none is Whole picture, and no loop)
+    const o = c && typeof c === 'object' && !Array.isArray(c) ? c : {}, yes = (v, d) => (typeof v === 'boolean' ? v : d), chosen = o.toolbarChosen === true;
+    return { lock16x9: yes(o.lock16x9, true), toolbar: chosen ? yes(o.toolbar, true) : true, advance: yes(o.advance, false), loop: yes(o.loop, false), seconds: SECONDS.includes(o.seconds) ? o.seconds : 5,
+      fit: o.fit === 'fill' || o.fit === 'whole' ? o.fit : undefined, loopVideo: yes(o.loopVideo, undefined),   // (fit and loopVideo: saved once chosen; none is Whole picture, and no loop)
+      toolbarChosen: chosen || undefined };
   }
 
   function save() {
@@ -446,6 +456,7 @@
     else if (!frame || frame.dataset.src !== embedUrl(video)) startPlayer();   // (the same video or slide goes on playing)
     if (view !== 'file') dropVideo();
     keepShape();
+    keepBar(view === 'player');
     keepMinimum();
     ask.hidden = view !== 'ask';
     face();
@@ -599,6 +610,7 @@
     else if (/^(lock|toolbar|advance|loop|seconds:\d+)$/.test(id)) {
       const n = +id.split(':')[1];
       if (id.startsWith('seconds:')) { if (!SECONDS.includes(n)) return; config.seconds = n; }
+      else if (id === 'toolbar') { config.toolbar = !config.toolbar; config.toolbarChosen = true; }   // (kept as chosen from now on: see the top)
       else config[id === 'lock' ? 'lock16x9' : id] = !config[id === 'lock' ? 'lock16x9' : id];
       Board21.saveConfig(Object.assign({}, config));
       setMenu(); show();
@@ -729,13 +741,28 @@
   addEventListener('online', () => { if (started) { show(); askMissing(); } });
   addEventListener('offline', () => { if (started) show(); });
 
-  // A deck saved here, with Lock 16:9 shape on: the window keeps its 16:9 shape (also while it is offline, or the link
-  // box shows in its place). Otherwise no shape lock: a video never has one. Sent only when it changes: each call
-  // refits and saves the window. (A new page, or a language, starts with none: the registry's.)
-  let ratioNow = null;
+  // Google's toolbar under a deck: 36 px tall in a frame at least 286 px wide, which a locked deck's always is
+  // (keepMinimum), and 68 px in a narrower one, where its buttons take two rows. (Measured on public decks in
+  // December 2026, from 200 to 1920 px wide.)
+  const BAR = 36, BAR_TWO_ROWS = 68, BAR_ONE_ROW = 286;
+  // A deck saved here, with Lock 16:9 shape on: the window keeps the shape of a 16:9 slide, plus Google's toolbar under
+  // it when that shows (setAspectRatio's extra), so the slide fills its width with no black bars (also while it is
+  // offline, or the link box shows in its place). Otherwise no shape lock: a video never has one. Sent only when it
+  // changes: each call refits and saves the window. (A new page, or a language, starts with none: the registry's. An
+  // older board ignores the extra: the window is plain 16:9, with black bars beside the slide.)
+  let shapeNow = '';
   function keepShape() {
-    const r = isDeck(video) && config.lock16x9 ? 16 / 9 : null;
-    if (r !== ratioNow) { ratioNow = r; Board21.window.setAspectRatio(r); }
+    const lock = isDeck(video) && config.lock16x9, extra = lock && config.toolbar ? BAR : 0, shape = lock ? '16:9+' + extra : '';
+    if (shape !== shapeNow) { shapeNow = shape; Board21.window.setAspectRatio(lock ? 16 / 9 : null, extra ? { extra } : undefined); }
+  }
+  // While a deck shows with Google's toolbar, the board keeps its bottom handles off it (Board21.window.setBottomBar),
+  // so a tap on ‹, the slide number, ›, or ⋮ reaches Google and never grabs the window. shown: whether the deck's frame
+  // shows (none: as last time). Sent only when it changes. An older board ignores it.
+  let barNow = 0, barShown = false;
+  function keepBar(shown) {
+    if (shown !== undefined) barShown = shown;
+    const bar = barShown && isDeck(video) && config.toolbar ? (innerWidth < BAR_ONE_ROW ? BAR_TWO_ROWS : BAR) : 0;
+    if (bar !== barNow) { barNow = bar; Board21.window.setBottomBar(bar); }
   }
 
   // YouTube's player must be at least 200 × 200 px (kept for all four sites). The board draws this window `zoom`
@@ -765,7 +792,7 @@
     }
   }
   const least = () => (vfile ? (vfile.w >= vfile.h ? [BOX.fileLong, BOX.fileShort] : [BOX.fileShort, BOX.fileLong]) : [BOX.minW, BOX.minH]);
-  Board21.on('resize', info => { keepMinimum(info); keepClear(info); });
+  Board21.on('resize', info => { keepMinimum(info); keepClear(info); keepBar(); });
 
   // Titles (see the top). asked: the videos asked for in this page load, by titleKey (queue: not sent yet).
   const asked = new Set(), queue = [];

@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-36';
-  const BOARD_BUILD = 'fdf89851';
+  const BOARD_VERSION = '2026.12.01-37';
+  const BOARD_BUILD = '4f192a06';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -1621,6 +1621,9 @@
 
   // Menus and the rest drawn at the board's size sc, as they fit this screen.
   const uiAt = sc => Math.max(0.4, Math.min(sc, (window.innerWidth || Zoom.vw) / UI_FIT_W, (window.innerHeight || Zoom.vh) / UI_FIT_H));
+  // How much bigger than its CSS size a resize handle is drawn (CSS --zi), so it stays touchable where the board is drawn small.
+  const gripZoom = () => Math.min(2.5, Math.max(1, boardScale() / Zoom.s));
+  const GRIP_OUT = 16;   // how far the bottom handle reaches below a window, in its CSS px (index.html: .grip.s)
 
   function updateZoom() {
     const d = desk();
@@ -1640,7 +1643,7 @@
     if (Welcome.on) requestAnimationFrame(() => Welcome.fit());   // (the welcome, too)
     // Resize handles and the focus ring stay at the board's scale even when the board is drawn
     // smaller (CSS uses --zi), so they stay touchable on a small screen.
-    d.style.setProperty('--zi', String(Math.min(2.5, Math.max(1, sc / Zoom.s))));
+    d.style.setProperty('--zi', String(gripZoom()));
     // Lightly shade the screen outside the 16:9 board, so it's clear why windows stop at its edge.
     const fr = document.getElementById('layout-frame');
     if (fr) {
@@ -1833,7 +1836,8 @@
     return { x: clamp(r.x, v.x, v.x + v.w - r.w), y: clamp(r.y, v.y, v.y + v.h - r.h), w: r.w, h: r.h };
   }
 
-  // Constrain an outer window size to min/max, the view, and an optional content aspect ratio.
+  // Constrain an outer window size to min/max, the view, and an optional content aspect ratio (plus c.extra, a fixed
+  // height of content under the shape: setAspectRatio's extra).
   function fitSize(w, h, c, view) {
     const vw = view ? view.w : Infinity, vh = view ? view.h : Infinity;
     const maxW = Math.max(80, Math.min(c.maxW, vw));
@@ -1842,12 +1846,13 @@
     w = clamp(w, minW, maxW);
     h = clamp(h, minH, maxH);
     if (c.ratio) {
+      const H0 = TITLE_H + (c.extra || 0);
       let cw = w, ch = cw / c.ratio;
-      if (ch + TITLE_H < minH) { ch = minH - TITLE_H; cw = ch * c.ratio; }
+      if (ch + H0 < minH) { ch = minH - H0; cw = ch * c.ratio; }
       if (cw < minW) { cw = minW; ch = cw / c.ratio; }
       if (cw > maxW) { cw = maxW; ch = cw / c.ratio; }
-      if (ch + TITLE_H > maxH) { ch = maxH - TITLE_H; cw = ch * c.ratio; }
-      w = cw; h = ch + TITLE_H;
+      if (ch + H0 > maxH) { ch = Math.max(10, maxH - H0); cw = ch * c.ratio; }
+      w = cw; h = ch + H0;
     }
     return { w: Math.round(w), h: Math.round(h) };
   }
@@ -1962,12 +1967,13 @@
     const finish = (l, t, r, b) => {
       let w = r - l, h = b - t, x = l, y = t;
       if (c.ratio) {
+        const H0 = TITLE_H + (c.extra || 0);
         let useW;
         if ((E || W) && (N || So)) {
-          const rw = w / Math.max(1, s.w), rh = (h - TITLE_H) / Math.max(1, s.h - TITLE_H);
+          const rw = w / Math.max(1, s.w), rh = Math.max(1, h - H0) / Math.max(1, s.h - H0);
           useW = Math.abs(Math.log(rw)) >= Math.abs(Math.log(rh));
         } else useW = E || W;
-        if (useW) h = w / c.ratio + TITLE_H; else w = (h - TITLE_H) * c.ratio;
+        if (useW) h = w / c.ratio + H0; else w = Math.max(1, h - H0) * c.ratio;
         const f = fitSize(w, h, c, view);
         w = f.w; h = f.h;
         if (W) x = r - w; else if (!E) x = s.x + (s.w - w) / 2;
@@ -2215,6 +2221,7 @@
         maxW: rt.maxW || w.maxWidth || Infinity,
         maxH: (rt.maxH || w.maxHeight || Infinity) + TITLE_H,
         ratio: rt.ratio !== undefined ? rt.ratio : w.aspectRatio,
+        extra: rt.ratio ? rt.extra || 0 : 0,
         resizable: rt.resizable !== undefined ? rt.resizable : w.resizable
       };
     }
@@ -2246,6 +2253,13 @@
       cl.toggle('at-r', r.x + r.w >= v.x + v.w - 0.5);
       cl.toggle('at-b', r.y + r.h >= v.y + v.h - 0.5);
       const s = this.el.style;
+      // A bar of the widget's own controls along its bottom (setBottomBar): the bottom handles stay off it (index.html).
+      // With no room for them below the window, at or near the board's bottom edge, they sit just above the bar (bar-in).
+      // A drag on one keeps them where it started, under the finger (barHeld).
+      const bar = this.rt.bar || 0;
+      cl.toggle('bottom-bar', !!bar);
+      if (s.getPropertyValue('--bar') !== bar + 'px') s.setProperty('--bar', bar + 'px');
+      cl.toggle('bar-in', !!bar && (this.barHeld !== undefined ? this.barHeld : v.y + v.h - (r.y + r.h) < GRIP_OUT * gripZoom()));
       const X = Zoom.ox + r.x * Zoom.s, Y = Zoom.oy + r.y * Zoom.s;
       s.transform = `translate(${Math.round(X)}px, ${Math.round(Y)}px)` + (Zoom.s !== 1 ? ` scale(${Zoom.s})` : '');
       s.width = Math.round(r.w) + 'px';
@@ -2432,7 +2446,14 @@
           this.layout(true);
           break;
         }
-        case 'setAspectRatio': this.rt.ratio = posOrNull(args[0]); this.refit(); break;
+        // (extra: a fixed height of content under the shape, up to 200 px, such as Google Slides' toolbar under a deck.)
+        case 'setAspectRatio': {
+          const o = args[1], extra = o && typeof o === 'object' ? posOrNull(o.extra) : null;
+          this.rt.ratio = posOrNull(args[0]); this.rt.extra = this.rt.ratio && extra ? Math.min(extra, 200) : 0;
+          this.refit(); break;
+        }
+        // (Drawn where the window is now: mid-drag, a Player sends it as its frame narrows, and layout() would snap back.)
+        case 'setBottomBar': this.rt.bar = Math.min(posOrNull(args[0]) || 0, 200); if (this.disp) this.applyRect(this.disp); break;
         case 'setMinSize': this.rt.minW = posOrNull(args[0]) || undefined; this.rt.minH = posOrNull(args[1]) || undefined; this.refit(); break;
         case 'setMaxSize': this.rt.maxW = posOrNull(args[0]) || undefined; this.rt.maxH = posOrNull(args[1]) || undefined; this.refit(); break;
         case 'setResizable': this.rt.resizable = args[0] !== false; this.layout(); break;
@@ -2454,11 +2475,19 @@
       // board the new shape fits the board, so the size saved is the size shown, and a later change of shape
       // starts there. On Fill each tab's board is its own screen, and two tabs of one page at different sizes
       // would each save their own, so there the new shape isn't fitted to the board.
-      const ratioOff = c.ratio && Math.abs((r.w / Math.max(1, r.h - TITLE_H)) / c.ratio - 1) > 0.01;
-      const s = ratioOff ? fitSize(r.w, r.h, c, freeShape() ? null : boundsRect()) : null;
+      // A new shape keeps the window's width and top, unless growing taller would cover a window it doesn't cover now (a
+      // toolbar turned on under a deck, with a window just below): then it keeps its height and narrows, inside where it was.
+      const ratioOff = c.ratio && Math.abs((r.w / Math.max(1, r.h - TITLE_H - c.extra)) / c.ratio - 1) > 0.01;
+      const view = freeShape() ? null : boundsRect();
+      let s = ratioOff ? fitSize(r.w, r.h, c, view) : null;
       if (s && (s.w !== Math.round(r.w) || s.h !== Math.round(r.h))) {
-        const cx = inst.rect.x + inst.rect.w / 2;
-        saveInst(this.ikey, Object.assign({}, inst, { rect: { x: Math.round(cx - s.w / 2), y: inst.rect.y, w: s.w, h: s.h } }));
+        const cx = inst.rect.x + inst.rect.w / 2, at = q => ({ x: Math.round(cx - q.w / 2), y: inst.rect.y, w: q.w, h: q.h });
+        if (s.h > r.h) {
+          const was = this.disp || r, obs = obstacles(this);
+          const covers = q => { const d = fitRect(at(q), c, boundsRect()); return obs.some(o => overlaps(d, o) && !overlaps(was, o)); };
+          if (covers(s)) { const t = fitSize((r.h - TITLE_H - c.extra) * c.ratio, r.h, c, view); if (!covers(t)) s = t; }
+        }
+        saveInst(this.ikey, Object.assign({}, inst, { rect: at(s) }));
         this.layout(true);
       } else this.layout();
     }
@@ -3612,6 +3641,7 @@
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       this.map.set(e.pointerId, it);
       if (kind === 'resize') el.classList.add('dragging');
+      if (kind === 'resize' && handle.includes('s')) win.barHeld = win.el.classList.contains('bar-in');   // (applyRect)
     },
 
     move(e) {
@@ -3674,6 +3704,7 @@
       if (it.refused) cancelled = true;   // (a refused drag is no tap either)
       if (it.el) it.el.classList.remove('dragging');
       const win = it.win;
+      win.barHeld = undefined;
       // If the board's layout size changed mid-drag ("Use this size" here or in another tab),
       // the drop position is in the old space: drop the move rather than save it wrongly.
       // (A board change from another tab is held until the gesture ends; it may carry a new size or shape.)

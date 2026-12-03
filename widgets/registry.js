@@ -285,8 +285,8 @@ self.BOARD21_WIDGETS = [
     // Picture's least size, 160 × 120, so a picture's window keeps its shape when it opens again, from a file too.
     // With a video, slides, or the link box, the widget raises it (Board21.window.setMinSize): YouTube's player must be
     // at least 200 × 200 px (kept for all four), more where the board draws the window smaller than its CSS size. No
-    // shape lock: Shorts are tall. A deck locks it to 16:9 itself (Lock 16:9 shape). A picture gives the window its own
-    // shape.
+    // shape lock: Shorts are tall. A deck locks it to 16:9 itself, plus Google's toolbar (Lock 16:9 shape). A picture
+    // gives the window its own shape.
     window: { width: 480, height: 270, minWidth: 160, minHeight: 120 },
     clash: 'later',   // its content is which video, like a timer's time
     permissions: []
