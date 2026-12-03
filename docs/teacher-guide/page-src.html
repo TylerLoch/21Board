@@ -68,6 +68,25 @@ b { font-weight: 800; color: var(--ui-ink); }
 .screen { margin-top: 18px; background: #0f1412; border-radius: 18px 18px 0 0; padding: 12px 12px 0; box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.25); }
 .screen img { border-radius: 8px 8px 0 0; width: 100%; }
 .tray { height: 14px; background: var(--tray); border-radius: 0 0 6px 6px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.12); }
+/* The sticker slapped on the chalkboard */
+.sticker { justify-self: start; display: inline-flex; align-items: center; gap: 14px; max-width: min(100%, 420px); padding: 14px 22px 14px 16px; margin: 4px 0 6px 6px;
+  background: #fde047; color: #1f2937; border: 6px solid #ffffff; border-radius: 20px; font-weight: 800; font-size: 22px; line-height: 1.2; text-decoration: none;
+  transform: rotate(-4deg); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.12), 0 16px 30px rgba(0, 0, 0, 0.35); }
+.sticker .play { width: 52px; height: 37px; flex: none; }
+.sticker .play rect { fill: #e11d2a; }
+.sticker .play path { fill: #ffffff; }
+.sticker:hover { transform: rotate(-2deg) scale(1.04); }
+.sticker:focus-visible { outline: 3px solid var(--chalk); outline-offset: 6px; }
+@media (min-width: 1000px) {
+  .hero .wrap { grid-template-columns: minmax(0, 1fr) auto; }
+  .hero .wrap > * { grid-column: 1 / -1; }
+  .hero .wrap > .lede { grid-column: 1; }
+  .hero .wrap > .sticker { grid-column: 2; grid-row: 3; align-self: center; margin: 0 28px 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sticker { animation: slam 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) 0.4s backwards; transition: transform 0.15s ease-out; }
+  @keyframes slam { from { transform: rotate(-14deg) scale(1.9); opacity: 0; } 55% { opacity: 1; } to { transform: rotate(-4deg) scale(1); } }
+}
 
 /* Contents */
 .toc { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 26px 6px; }
@@ -189,6 +208,7 @@ footer.end b { color: var(--ink); }
     <h1>A bag of tricks<br>for every classroom.</h1>
     <p class="lede">21Board turns your smartboard into a canvas full of classroom tools: timers, notes, a name picker, and more. Open one, use it, move on.</p>
     <div class="facts"><span>Nothing to sign in to</span><span>Saves as you go</span><span>Keep your laptop and board in sync</span></div>
+    <a class="sticker" href="https://www.youtube.com/playlist?list=PLWW9li21r4sU" target="_blank" rel="noopener"><svg class="play" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5"/><path d="M11 5.5v9l8-4.5z"/></svg><span>Watch our how-to videos on YouTube!</span></a>
     <div class="screen"><img src="shots/hero-board.jpg" width="2732" height="1536" alt="A 21Board page on a Friday morning: an analog clock, a calendar with the 20th highlighted, a yellow sticky note with the day's schedule, a timer counting down from 5 minutes, a green traffic light, and a spinning name wheel that picked Ben."></div>
   </div>
 </header>
