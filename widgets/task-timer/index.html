@@ -197,9 +197,10 @@
     }
 
     /* Keep going, at the left of the editor's head: the menu's row as a checkbox in the accent, with its hint under it.
-       The box and the words take the tap, 48 px or more. The real checkbox lies over them, unseen. */
+       The box and the words take the tap, 48 px or more, and the head beside them doesn't. The real checkbox lies over
+       them, unseen. */
     #view-edit .edit-header { gap: 10px; }
-    .keep { position: relative; flex: 1 1 auto; min-width: 0; min-height: 48px; gap: 12px; cursor: pointer; }
+    .keep { position: relative; flex: 0 1 auto; min-width: 0; min-height: 48px; gap: 12px; cursor: pointer; }
     .keep input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; appearance: none; -webkit-appearance: none; pointer-events: none; }
     .keep-box { flex: none; width: 26px; height: 26px; border-radius: 7px; border: 2px solid var(--b21-muted); background: var(--b21-bg); color: var(--b21-on-accent); display: grid; place-items: center; }
     .keep-box svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
@@ -821,8 +822,9 @@
     // Config (Board21.saveConfig): { sound, warn, warnSound, autoNext }. sound: 'chime', 'beep', 'bell', 'marimba', 'gentle',
     // 'alarm', or 'off', and Chime when none is saved. warn: the warning in minutes, 0 (Off), 1, 2, or 5, and 2 when none is
     // saved. warnSound: true for a soft tone as the warning starts, off at first. autoNext: Keep going, which starts the
-    // next activity by itself at time's up, on unless it's saved false (an older 21Board reads none as off). The menu's
-    // row and the editor's checkbox both change it. A Task Timer from before has no config: each reads its default.
+    // next activity by itself at time's up, on unless it's saved false. It's saved true as the window opens, if it isn't
+    // saved yet, because an older 21Board on another device reads none as off. The menu's row and the editor's checkbox
+    // both change it. A Task Timer from before has no config: each reads its default.
     // Every key is kept, and each is checked when it is read. (board.js reads warn the same way for the Traffic Light, in
     // Timers.taskWarnMin, and autoNext in Timers.keepGoing: keep them in step.)
     const WARNS = [0, 1, 2, 5];
@@ -1048,6 +1050,9 @@
       const appData = await Board21.ready();
       state = readState(appData && appData.data);
       config = readConfig(appData && appData.config);
+      // Keep going saved on, so an older 21Board on another device keeps going too. (Else each device ends the activity its
+      // own way, and Board Sync keeps both as two windows.)
+      if (typeof config.autoNext !== 'boolean') { config.autoNext = true; Board21.saveConfig(config); }
       inks();
       // Ended while 21Board was closed, or time's up already showed: shown, but never rung. (With Keep going, each
       // activity whose end passed meanwhile.)

@@ -1076,8 +1076,8 @@ module.exports = T => {
     ok(await eventually(async () => await emptyTT() === 'Add activity'), `Task Timer with no activities says “Add activity”, with no hint (${await emptyTT()})`);
     await tt.locator('#btn-playpause').click();
     await tt.locator('#view-edit:not(.hidden)').waitFor();
-    const ed = await tt.locator('html').evaluate(() => [document.querySelector('.edit-header-title').textContent.replace(/\s+/g, ' ').trim(), document.querySelector('.total-time-label').textContent, document.getElementById('btn-mode-sum').textContent.replace(/:.*/, ''), document.getElementById('btn-mode-custom').textContent, ...Array.from(document.querySelectorAll('.editor-footer button'), b => b.textContent)].join(' | '));
-    ok(ed === 'Keep going The next activity starts by itself. | ⏱ Total time | Activities | Fixed time | + Add activity', `Task Timer’s editor: short labels, plain words on the Total time buttons, and Play sound moved to its menu (${ed})`);
+    const ed = await tt.locator('html').evaluate(() => [document.querySelector('.total-time-label').textContent, document.getElementById('btn-mode-sum').textContent.replace(/:.*/, ''), document.getElementById('btn-mode-custom').textContent, ...Array.from(document.querySelectorAll('.editor-footer button'), b => b.textContent)].join(' | '));
+    ok(ed === '⏱ Total time | Activities | Fixed time | + Add activity', `Task Timer’s editor: short labels, plain words on the Total time buttons, and Play sound moved to its menu (${ed})`);
 
     // Settings › Board Sync with one, two and three other devices: the latest change, and which device made it.
     const shared = await page.evaluate(() => {

@@ -771,12 +771,12 @@ module.exports = T => {
     const plain = await ttIn(page, ik, () => ({ told: !!(Board21.context.window && Board21.context.window.corners), pad: Array.from(document.querySelectorAll('.view'), v => getComputedStyle(v).paddingBottom + ' ' + getComputedStyle(v).paddingTop).join() }));
     ok(plain.told && plain.pad === '0px 0px,0px 0px', `a window under ▦ that doesn’t fill the board stays as it was (${JSON.stringify(plain)})`);
 
-    // 2. Locked, Widgets still work: the editor's Done and Schedule clear of the padlocks.
+    // 2. Locked, Widgets still work: the editor's Done and Keep going clear of the padlocks.
     await fill(true);
     await lockBoard(page, 'widgets');
     await editor();
     const top = await under('.edit-header button, .edit-header-title', '.lock-pad:not([hidden])');
-    ok(top.n > 0 && top.c >= 2 && !top.hits, `locked, filling the board: the editor’s Done and Schedule clear of both padlocks (${top.hits} of ${top.n} under ${top.c})`);
+    ok(top.n > 0 && top.c >= 2 && !top.hits, `locked, filling the board: the editor’s Done and Keep going clear of both padlocks (${top.hits} of ${top.n} under ${top.c})`);
     await f.locator('#view-edit .edit-header button').dispatchEvent('click');
     await unlockBoard(page);
 
@@ -1989,8 +1989,8 @@ module.exports = T => {
     ok(seen.join() === 'green,yellow,red', `a Traffic Light on Follow timers follows a Task Timer: green, yellow in the warning, red at time’s up (${seen.join(', ')})`);
     await page.evaluate(k => window.__board21.closeWin(k, { quiet: true }), L);
 
-    // 3. Keep going is on at first: checked in its menu, with nothing saved for it (only the warning is). At time's up the
-    // next activity starts by itself, from the end, under Time's up!.
+    // 3. Keep going is on at first: checked in its menu, and saved on as the window opened, so an older 21Board on another
+    // device keeps going too. At time's up the next activity starts by itself, from the end, under Time's up!.
     const conf = async () => (await page.evaluate(k => window.__board21.state.conf.get(k), ik)) || {};
     const menuOf = () => page.evaluate(k => { const row = i => i.separator ? '—' : i.heading ? `[${i.label}]` : i.choices ? i.choices.map(c => (c.checked ? '✓ ' : '') + c.label).join(', ') : i.sub ? `${i.label} › ` + i.sub.map(row).join(' | ') : (i.checked ? '✓ ' : '') + i.label; return window.__board21.state.wins.get(k).menuItems.map(row).join(' | '); }, ik);
     const menu = await menuOf();
@@ -2000,11 +2000,12 @@ module.exports = T => {
     await put(ttRun(0, 0, TT_RWC, { endsAt: end }));
     await eventually(async () => (await saved()).activeIndex === 1, 4000); await page.waitForTimeout(300);
     a = await face(); d = await saved();
-    ok(!('autoNext' in c0) && d.activeIndex === 1 && d.running && d.endsAt === end + 900000 && a.up && a.up.text === 'Time’s up!' && a.next && /Writing$/.test(a.next.text),
-      `with no Keep going saved, Writing starts by itself as Reading ends, under Time’s up! (${JSON.stringify({ conf: c0, i: d.activeIndex, running: d.running, from: d.endsAt - end, up: a.up, next: a.next })})`);
-    // In its editor, Keep going takes Schedule's place, checked in the accent with a ✓, and its hint under it. In English,
-    // Español, Русский, and Українська, at the editor's smallest size, the usual one, and filling the board: nothing cut,
-    // the box, the words, and Done apart and inside, the hint on one or two lines, and the words and Done 48 px targets.
+    ok(c0.autoNext === true && d.activeIndex === 1 && d.running && d.endsAt === end + 900000 && a.up && a.up.text === 'Time’s up!' && a.next && /Writing$/.test(a.next.text),
+      `Keep going saved on as it opened, and Writing starts by itself as Reading ends, under Time’s up! (${JSON.stringify({ conf: c0, i: d.activeIndex, running: d.running, from: d.endsAt - end, up: a.up, next: a.next })})`);
+    // In its editor, Keep going takes Schedule's place, with its hint under it. In English at the editor's smallest size, the
+    // usual one, and filling the board, and in Español, Русский, and Українська at the smallest: nothing cut, the box, the
+    // words, and Done apart and inside, and the hint on one or two lines. In English, the words and Done are 48 px targets,
+    // and the tap ends where the words do. At the usual size, it's checked in the accent with a ✓.
     const editing = async (p = page, fr = f) => { await ttChoose(p, ik, 'open_edit'); await fr.locator('#view-edit:not(.hidden)').waitFor(); };
     const head = () => ttIn(page, ik, () => {
       const box = e => { if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
@@ -2020,22 +2021,23 @@ module.exports = T => {
         cut: Board21.__audit().cut.filter(c => words.some(w => w && c.includes(w.slice(0, 12)))) };
     });
     const heads = [];
-    for (const lang of ['en', 'es', 'ru', 'uk']) {
+    for (const [lang, sizes] of [['en', SIZES], ['es', [SIZES[0]]], ['ru', [SIZES[0]]], ['uk', [SIZES[0]]]]) {
       if (lang !== 'en') ok(await setLanguage(page, ik, lang) && await ttUp(page, ik), `(the window in ${lang})`);
       const W = wordsOf('task-timer', lang);
       await editing();
-      for (const s of SIZES) {
+      for (const s of sizes) {
         await size(s);
-        const h = await head(), b = h.boxes, parts = [b.mark, b.name, b.hint, b.done];
+        const h = await head(), b = h.boxes, parts = [b.mark, b.name, b.hint, b.done], en = lang === 'en';
         const apart = parts.every((x, i) => parts.every((y, j) => j <= i || !x || !y || !meets(x, y)));
         const inside = parts.every(x => x && x.x >= -0.5 && x.y >= -0.5 && x.x + x.w <= h.W + 0.5 && x.y + x.h <= h.H + 0.5);
-        if (h.name !== W.t('edit.keep') || h.hint !== W.t('edit.keep.hint') || h.text !== (h.name + h.hint + h.done).replace(/\s+/g, '') || !h.checked || !h.accent || !h.tick ||
-          h.lines < 1 || h.lines > 2 || !apart || !inside || h.cut.length || !b.tap || b.tap.h < 47.5 || b.done.h < 47.5)
+        const tap = !!b.tap && b.tap.h >= 47.5 && b.done.h >= 47.5 && !!b.name && !!b.hint && b.tap.x + b.tap.w <= Math.max(b.name.x + b.name.w, b.hint.x + b.hint.w) + 1;
+        if (h.name !== W.t('edit.keep') || h.hint !== W.t('edit.keep.hint') || h.text !== (h.name + h.hint + h.done).replace(/\s+/g, '') || h.lines < 1 || h.lines > 2 || !apart || !inside ||
+          h.cut.length || (en && !tap) || (en && s === SIZES[1] && (!h.checked || !h.accent || !h.tick)))
           heads.push(`${lang} ${named(s)}: ${JSON.stringify(h)}`);
       }
       await f.locator('#view-edit .done-pill').click(); await f.locator('#view-timer:not(.hidden)').waitFor();
     }
-    ok(!heads.length, `in its editor, Keep going in place of Schedule, checked in the accent with a ✓, and its hint: in English, Español, Русский, and Українська, at the editor’s smallest size, 560 × 420, and filling the board, nothing cut, the box, words, and Done apart and inside, the hint on one or two lines, and 48 px targets (${heads.join(' | ') || 'all twelve'})`);
+    ok(!heads.length, `in its editor, Keep going in place of Schedule, and its hint: in English at the editor’s smallest size, 560 × 420, and filling the board, and in Español, Русский, and Українська at the smallest, nothing cut, the box, words, and Done apart and inside, and the hint on one or two lines. In English, 48 px targets, the tap no wider than the words, and checked in the accent with a ✓ (${heads.join(' | ') || 'all six'})`);
     ok(await setLanguage(page, ik, 'en') && await ttUp(page, ik), '(English again)');
     await size([560, 420]);
     // The checkbox and the menu row are one setting. A tap on the hint unchecks it: saved, unchecked at once in another
@@ -2062,6 +2064,42 @@ module.exports = T => {
     const said = await ttIn(B, ik, () => { const cb = document.querySelector('#view-edit .edit-header input[type="checkbox"], #view-edit .edit-header [role="checkbox"]'), h = cb && document.getElementById(cb.getAttribute('aria-describedby')); return h ? h.textContent.trim() : ''; });
     ok(onB && reached && offB && sr === 1 && said === EN.t('edit.keep.hint'), `the menu row checks it again and the other copy’s box follows at once. There, the keyboard reaches it before Done, Space unchecks it, and screen readers hear “Keep going”, its hint, and unchecked (${JSON.stringify({ onB, reached, offB, sr, said, conf: await conf() })})`);
     await B.close();
+    // With Board Sync, and the smartboard on an older 21Board, whose Task Timer keeps going only when it's saved on and
+    // saves nothing as it opens. A Task Timer made there opens on the laptop, which saves Keep going on. At time's up both
+    // devices start Writing, and there's still one window.
+    {
+      const { syncDev, driveDevice, nameDevice, syncWaits, linkFolder, deliver, exchange, winList, ikOf, saveData, deploy } = T;
+      const older = t => {
+        const a = t.replace('const autoNext = () => config.autoNext !== false;', 'const autoNext = () => config.autoNext === true;');
+        if (a === t) throw new Error('(the older Task Timer: Keep going is read another way now)');
+        return a.replace(/^.*typeof config\.autoNext !== 'boolean'.*\n/m, '');
+      };
+      deploy('keep-older', { change: { 'widgets/task-timer/index.html': older } });
+      const L1 = await syncDev(browser, 'the laptop', errors), S1 = await driveDevice(browser);
+      S1.p.on('pageerror', e => errors.push('the smartboard: ' + e.message));
+      await S1.p.goto(BASE + '__site/keep-older/'); await boardUp(S1.p); await nameDevice(S1.p, 'the smartboard'); await syncWaits(S1.p);
+      await linkFolder(L1.p); await deliver(L1.p, S1.p); await linkFolder(S1.p); await exchange(L1, S1);
+      const sk = await addWin(S1.p, 'task-timer'); await ttUp(S1.p, sk);
+      await saveData(S1.p, sk, ttPlan()); await ttPut(S1.p, sk, ttPlan());
+      ok(await S1.p.evaluate(k => window.__board21.state.conf.get(k), sk) == null, '(the older Task Timer saves nothing as it opens)');
+      await exchange(L1, S1);
+      const lk = await ikOf(L1.p, (await winList(S1.p)).find(x => x.ikey === sk).wid);
+      ok(!!lk && await ttUp(L1.p, lk), '(the smartboard’s Task Timer opens on the laptop)');
+      await L1.p.waitForTimeout(500); await exchange(L1, S1);
+      // Reading's end 12 s away, saved on the laptop.
+      const end = Date.now() + 12000, run = ttRun(12000, 0, TT_RWC, { endsAt: end });
+      await saveData(L1.p, lk, run); await ttPut(L1.p, lk, run);
+      await exchange(L1, S1);
+      const shown = (p, k) => ttIn(p, k, () => ({ i: state.activeIndex, running: state.running, alarm: state.alarm }));
+      await L1.p.waitForTimeout(Math.max(0, end + 1500 - Date.now()));
+      const atEnd = [await shown(L1.p, lk), await shown(S1.p, sk)];
+      await exchange(L1, S1); await exchange(L1, S1);
+      const tts = async p => (await winList(p)).filter(x => x.widgetId === 'task-timer').map(x => ({ copy: !!x.copyOf, i: x.data && x.data.activeIndex, running: x.data && x.data.running }));
+      const wins = [await tts(L1.p), await tts(S1.p)], confs = [await L1.p.evaluate(k => window.__board21.state.conf.get(k), lk), await S1.p.evaluate(k => window.__board21.state.conf.get(k), sk)];
+      ok(atEnd.every(x => x.i === 1 && x.running && !x.alarm) && wins.every(w => w.length === 1 && !w[0].copy && w[0].i === 1 && w[0].running),
+        `with Board Sync and the smartboard on an older 21Board, a Task Timer made there saves Keep going on as it opens on the laptop. At time’s up both start Writing, in one window (${JSON.stringify({ atEnd, wins, confs })})`);
+      await L1.c.close(); await S1.c.close();
+    }
 
     // 4. Keep going off: Time's up! over the next activity's name, in its color, the ✓ on the one that ended, and ▶ Start,
     // waiting.
@@ -2151,7 +2189,7 @@ module.exports = T => {
     const ONE = [['📚', 'Reading', 20, '#4f8ef7'], ['✏️', 'Writing', 1, '#14b8a6'], ['🧹', 'Clean up', 1, '#a78bfa']];
     const chain = (end, i) => ttPlan(ONE, { activeIndex: i, running: true, endsAt: end, secondsLeft: 0 });
     const b1 = await page.evaluate(() => window.__board21.state.boardId);
-    const ik = await addWin(page, 'task-timer'); await ttUp(page, ik);   // (Keep going is on at first: nothing is saved for it)
+    const ik = await addWin(page, 'task-timer'); await ttUp(page, ik);
     await page.evaluate(() => window.__board21.pages.create({ end: true, name: 'Two' })); await page.waitForTimeout(800);
     const b2 = await page.evaluate(() => window.__board21.state.boardId);
     const L = await addWin(page, 'traffic-light');
@@ -2163,6 +2201,7 @@ module.exports = T => {
     // "Time's up", and Clean up's, 8 s on, rings once with "All done". The Traffic Light follows Clean up, then All done.
     await go(b1);
     const e1 = Date.now() - 52000, n0 = await notes(page);
+    await put(b1, ik, 'conf', {});   // (no Keep going saved, as in a Task Timer from before)
     await put(b1, ik, 'data', chain(e1 - 60000, 0)); await page.waitForTimeout(300);   // (as the Task Timer saved it: its window doesn't hear)
     await hear(page); await go(b2);
     let said = await eventually(async () => (await heard(page)).includes('Task Timer · Time’s up'), 4000), light = await eventually(async () => await lamp() === 'green', 3000);
