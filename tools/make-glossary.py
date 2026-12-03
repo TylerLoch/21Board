@@ -258,7 +258,7 @@ for i, (en, es, ru, uk, rug, ukg) in enumerate(MO):
     add(C, en, es, ru, uk, ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], n)
 
 C = 'Seasons'
-add(C, 'fall; autumn', 'otoño', 'осень', 'осінь', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], 'First/Then themes. Calendars: "Vacaciones otoño", "осенний", "Осінні канікули".')
+add(C, 'fall; autumn', 'otoño', 'осень', 'осінь', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], 'Old First/Then themes. Calendars: "Vacaciones otoño", "осенний", "Осінні канікули".')
 add(C, 'winter', 'invierno', 'зима', 'зима', ['CAL-ES p2', 'CAL-RU p2', 'CAL-UK p2'], '')
 add(C, 'spring', 'primavera', 'весна', 'весна', ['CAL-ES p2', 'CAL-RU p2', 'CAL-UK p2'], '')
 add(C, 'summer', 'verano', 'лето', 'літо', [], '')

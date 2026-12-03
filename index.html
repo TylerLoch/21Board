@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="37cf1112">
+<html lang="en" data-build="a0844c03">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -271,6 +271,23 @@
     .win.at-t .grip.ne::after, .win.at-r .grip.ne::after { right: 13px; top: 13px; border-top-right-radius: 13px; }
     .win.at-b .grip.sw::after, .win.at-l .grip.sw::after { left: 13px; bottom: 13px; border-bottom-left-radius: 13px; }
     .win.at-b .grip.se::after, .win.at-r .grip.se::after { right: 13px; bottom: 13px; border-bottom-right-radius: 13px; }
+    /* A bar of the widget's own controls along its bottom, --bar tall (Board21.window.setBottomBar: Google Slides' toolbar):
+       the bottom handles take touches only outside the window, so every button on the bar stays tappable, and keep their
+       outside look on a side flush with the board edge. A corner keeps the part outside the window's rounded corner, cut
+       on the diagonal (12px in, the window's radius, unscaled by --zi). With no room below (bar-in, set by board.js: at or
+       near the board's bottom edge), they sit just above the bar, drawn as inside. Their middle (transform-origin) is on
+       the window's edge, so --zi scales them on either side of it. */
+    .win.bottom-bar:not(.bar-in) .grip.s { clip-path: inset(10px 0 0 0); }
+    .win.bottom-bar:not(.bar-in) .grip.sw { clip-path: polygon(0 0, 14px 0, 14px calc(20px - 12px / var(--zi, 1)), calc(14px + 12px / var(--zi, 1)) 20px, 100% 20px, 100% 100%, 0 100%); }
+    .win.bottom-bar:not(.bar-in) .grip.se { clip-path: polygon(20px 0, 100% 0, 100% 100%, 0 100%, 0 20px, calc(20px - 12px / var(--zi, 1)) 20px, 20px calc(20px - 12px / var(--zi, 1))); }
+    .win.bottom-bar:not(.bar-in).at-l .grip.sw::after { left: 5px; bottom: 5px; border-bottom-left-radius: 21px; }
+    .win.bottom-bar:not(.bar-in).at-r .grip.se::after { right: 5px; bottom: 5px; border-bottom-right-radius: 21px; }
+    .win.bottom-bar.bar-in .grip:is(.s, .sw, .se) { translate: 0 calc(-1 * var(--bar, 0px)); }
+    .win.bottom-bar.bar-in .grip.s { clip-path: inset(0 0 16px 0); }
+    .win.bottom-bar.bar-in .grip:is(.sw, .se) { clip-path: inset(0 0 14px 0); }
+    .win.bottom-bar.bar-in .grip.s::after { bottom: 19px; }
+    .win.bottom-bar.bar-in .grip.sw::after { left: 13px; bottom: 13px; border-bottom-left-radius: 13px; }
+    .win.bottom-bar.bar-in .grip.se::after { right: 13px; bottom: 13px; border-bottom-right-radius: 13px; }
     .win::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: 12px; border: 0 solid var(--focus-ring); }
     .win.focused:not(.maximized).at-l::before { border-left-width: calc(var(--focus-ring-width) * var(--zi, 1)); }
     .win.focused:not(.maximized).at-t::before { border-top-width: calc(var(--focus-ring-width) * var(--zi, 1)); }

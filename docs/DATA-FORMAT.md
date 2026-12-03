@@ -613,17 +613,19 @@ The First/Then Board (`first-then-board`) saves `{ first, then, firstDone, thenD
 card is `{ id, label, icon, category }`, drawn from `id`. `undo` is the cards and checks before each of the last 20
 changes, oldest first, each as `[first id, then id, firstDone, thenDone]`. `day` is the date of the last change,
 `YYYY-MM-DD`. `recent` is the ids of the last 10 cards the window used, newest first, from the picker or a pair.
-`pairs` is the menu's pairs in order, up to five, each `[first id, then id]`. A new window starts with three pairs,
+`pairs` is the menu's pairs in order, up to 10, each `[first id, then id]`. A new window starts with three pairs,
 `[["classwork", "free-play"], ["clean-up", "playground"], ["math", "snack"]]`. A window saved without `pairs` shows
 those three, and one without `recent` opens its picker on All. Then waits for First, so a `thenDone` without
-`firstDone` shows as not done until the next change saves it as `false`. Its config is
-`{ theme, sound, daily, pencils }`. `theme` is `classic`, `autumn`, `winter`, `spring`, `summer`, or `calm`, and is
-left out until one is chosen, which reads as `classic`. `sound`, `daily`, and `pencils` are on unless they're `false`.
-`daily` is Clear each day. While it's on, checks from an earlier `day` show as none, and Undo starts empty. Each
-device compares `day` with its own date. A window saved by an earlier release also has `sound`, `theme`, `motion`,
-`themeTrayOpen`, and `doneTrayOpen` in its content. Its first open copies `theme` into its config, with Sound on. The
-`sound` in its content isn't read. An older release ignores `day`, `recent`, `pairs`, `daily`, and `pencils`, and
-drops them when it saves. So a window an older release saved loses its pairs and shows the three starting pairs.
+`firstDone` shows as not done until the next change saves it as `false`. A release before 2026.12.01-38 shows the
+first five pairs and keeps only those when it saves.
+
+Its config is `{ sound, daily, pencils }`, each on unless it's `false`. The window always uses the board's accent. A
+`theme` from an earlier release is ignored. It stays in the config or content until that is next saved. `daily` is Clear
+each day. While it's on, checks from an earlier `day` show as none, and Undo starts empty. Each device compares `day`
+with its own date. A window saved by an earlier release also has `sound`, `theme`, `motion`, `themeTrayOpen`, and
+`doneTrayOpen` in its content. None is read, so it has Sound on until its config says otherwise. An older release
+ignores `day`, `recent`, `pairs`, `daily`, and `pencils`, and drops them when it saves. So a window an older release
+saved loses its pairs and shows the three starting pairs.
 
 A First/Then window with a teacher's own cards (My cards, from 2026.12.01-33) also saves `mine` and a photo field for
 each photo. `mine` is up to 12 cards in the order made, each `{ key, name }`, with `emoji` when its picture is one.
@@ -657,7 +659,10 @@ First/Then's cards are the picture cards, `widgets/cards.js`, which the Task Tim
 "Picture cards"). Content saves the key, never the words. A First/Then card's `id` is its key. A card saved by an
 earlier release keeps its key and shows today's picture and name, so a saved Quiet corner, Reading book, or Art &
 coloring shows Calm corner, Reading, or Art. Its `label` takes the new English name the next time it's saved. An older
-release shows a card it doesn't know, such as Nurse, as Classwork on First and Free choice on Then.
+release shows a card it doesn't know, such as Nurse, as Classwork on First and Free choice on Then. Warm cocoa
+(`hot-cocoa`), Sand castle (`beach`), and Swim time (`swimming`) are gone from 2026.12.01-38. A First/Then window shows
+one as Classwork on First and Free choice on Then, and drops it from `recent`, `pairs`, `choices`, and `undo`. A Task
+Timer activity saved with one keeps its name and emoji.
 
 The Name Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made
 it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
@@ -708,8 +713,12 @@ with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash`
 it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `videoUrl` is the link as pasted.
 `{ videoId: null, videoUrl: "", history }` is none. `history` is the last 5 videos and decks shown, newest first,
 each with the same fields and a `title` when YouTube or Vimeo gave one. It never lists a picture or a video file. Its
-config is `{ lock16x9, toolbar, advance, loop, seconds, fit, loopVideo }`, for decks: `true`, `false`, `false`, `false`,
-and `5` at first. `seconds` is 3, 5, 10, or 15. `loopVideo` is a video file's *Loop video*, saved once chosen. An older release reads a deck as no video. It shows the empty box, and its History leaves
+config is `{ lock16x9, toolbar, advance, loop, seconds, fit, loopVideo, toolbarChosen }`, for decks: `true`, `true`,
+`false`, `false`, and `5` at first. `seconds` is 3, 5, 10, or 15. `toolbarChosen` is `true` once a teacher turns *Show
+slide toolbar* off or on in 2026.12.01-37 or later. Without it, `toolbar` reads as `true`, since an older config may hold
+`false` only as the old default. Once this release saves it, `toolbar` is what shows, so an older release shows the same
+toolbar, with black bars beside the slide. An older release that changes a deck's settings drops `toolbarChosen`, so this
+release shows the toolbar again. `loopVideo` is a video file's *Loop video*, saved once chosen. An older release reads a deck as no video. It shows the empty box, and its History leaves
 decks out.
 
 A Player showing a picture saves `{ videoId: null, videoUrl: "", picture: { src, w, h, name, bytes }, history }`.
