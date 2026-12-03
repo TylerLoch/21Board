@@ -210,7 +210,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | close (a panel or picker) | Cerrar | Закрыть | Закрити | — | The ✕ of the emoji picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it. |
 | search | Buscar | Поиск | Пошук | — | "Search emoji": "Buscar emoji", "Поиск эмодзи", "Пошук емодзі". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено". "Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста". |
 | recent (a picker's first tab) | Recientes | Недавние | Нещодавні | — | First/Then Board's card picker and the emoji picker: the ones used last, newest first. A plural that fits cards or emoji. |
-| emoji | emoji | эмодзи | емодзі | — | Same in the plural. uk "емодзі", not "емоджі". The Faces tab is "Caritas", "Смайлики", "Смайлики". |
+| emoji | emoji | эмодзи | емодзі | — | Spanish plural "emojis", as in "3 emojis". Russian and Ukrainian stay the same. uk "емодзі", not "емоджі". The Faces tab is "Caritas", "Смайлики", "Смайлики". |
 | next | Siguiente | Далее; следующий | Далі; наступний | HB-ES p15, HB-RU p15, NL-2023-10-UK p5 | Button: "Siguiente", "Далее", "Далі". Adjective: "el próximo año", "следующий учебный год", "наступного тижня". uk never "следующий". "Next: Art": "Siguiente: Art", "Далее: Art", "Далі: Art". |
 | previous | Anterior | Назад; предыдущий | Назад; попередній | — | "Previous month": "Mes anterior", "Предыдущий месяц", "Попередній місяць". |
 | back (button) | Atrás | Назад | Назад | — | The Calculator's ‹ step button and Weather's Back. There is no common word for it, so each widget has its own row. |
