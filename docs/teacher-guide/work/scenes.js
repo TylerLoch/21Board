@@ -284,6 +284,30 @@ SCENES['w-task-timer-up'] = async () => {
   await ctx.close();
 };
 
+// ---- 4a. w-first-then-board-choices.jpg: the First/Then Board card. Math on FIRST, and Choices in THEN's picker with
+// iPad / tablet, Building blocks, and Bubble popping. A tap on THEN opens them, in the window w-first-then-board.jpg shows.
+SCENES['w-first-then-board-choices'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'first-then-board'), r = W['first-then-board'].r;
+  await setRect(p, ik, { x: Math.round((2400 - r.w) / 2), y: Math.round((1290 - r.h) / 2), w: r.w, h: r.h });
+  await wait(p, 800);
+  await ftCard(p, ik, 'first', 'math', 'Math');
+  const f = frame(p, ik);
+  await f.locator('.pen[data-pen="then"]').click(); await wait(p, 400);
+  await f.locator('#choices-switch').click(); await wait(p, 400);   // (on, it ticks the card on THEN, Free choice)
+  for (const [search, key] of [['tablet', 'tablet'], ['blocks', 'blocks'], ['free', 'free-play'], ['bubble', 'bubbles']]) {   // (a tap on Free choice takes its tick off)
+    await f.locator('#search-input').fill(search); await wait(p, 300);
+    await f.locator(`.aac-tile-btn[data-key="${key}"]`).first().click(); await wait(p, 400);
+  }
+  await f.locator('#picker-close').click(); await wait(p, 400);
+  await f.locator('#then').click(); await wait(p, 800);
+  await deselect(p);
+  await wait(p, 300);
+  log('  choices', JSON.stringify(await f.locator('#chooser .choice').evaluateAll(b => b.map(x => x.dataset.key))));
+  await shot(p, 'w-first-then-board-choices.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+
 // ---- 4b. w-name-picker-groups.jpg: the guide's eight names in two groups, beside the wheel in the Name Picker's card.
 SCENES['w-name-picker-groups'] = async () => {
   const { ctx, p } = await newBoard();

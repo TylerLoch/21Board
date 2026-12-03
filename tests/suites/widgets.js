@@ -2176,6 +2176,372 @@ module.exports = T => {
     } finally { await D1.c.close(); await D2.c.close(); }
     ok(errs.length === 0, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
   }],
+  ['First/Then Board: the student chooses Then (Choices in the picker, small pictures on Then, the choices across the window, a double touch, Start over, Clear each day, Undo, a pair, a locked board, older content, every size and language, and Board Sync)', async (browser) => {
+    const errors = [];
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    // The Chromebook board (zoom about 0.57), a 540 × 360 window, English, light.
+    const { ctx, p, k } = await ftBoard(browser, errors);
+    const CARDS = pictureCards(), EN = wordsOf('first-then-board', 'en'), nameOf = (key, W = EN) => W.t(CARDS.find(c => c.key === key).word);
+    const F = (pg = p, ik = k) => pg.frameLocator(`.win[data-ikey="${ik}"] iframe`);
+    const saved = (pg = p, ik = k) => pg.evaluate(k => window.__board21.state.data.get(k) || null, ik);
+    const choose = async id => { await p.click(`.win[data-ikey="${k}"] .win-label`); await p.waitForSelector('#menu.open'); await p.click(`#menu [data-id="${id}"]`); await p.waitForTimeout(400); };
+    const title = () => p.locator(`.win[data-ikey="${k}"] .win-label .sub`).textContent();
+    // What shows: the picker (its Choices switch, the hint, the cards ticked, and the THEN slot's name), the Then card
+    // (what a screen reader hears, its name, lit or done, and its small pictures, ▣ for a photo), and the choices across
+    // the window (their band's word, lit or not, and each card: its key, the name it shows, and its picture), the focus,
+    // whether a card or a choice shows the focus ring, and what was said. edged: each ticked card keeps its own edge
+    // inside the accent ring.
+    const look = (pg = p, ik = k) => F(pg, ik).locator('html').evaluate(() => {
+      const $ = id => document.getElementById(id), vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+      const R = e => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, w: q.width, h: q.height }; };
+      const picOf = el => { const im = el && el.querySelector('img'); return im ? '▣' : el ? el.textContent.trim() : ''; };
+      const m = $('picker-modal'), th = $('then'), ch = $('chooser'), sw = $('choices-switch');
+      const lit = el => { const i = document.createElement('i'); i.style.background = 'var(--band)'; el.appendChild(i); const want = getComputedStyle(i).backgroundColor; i.remove(); return getComputedStyle(el).backgroundColor === want; };
+      const colorOf = (el, v) => { const i = document.createElement('i'); i.style.color = v; el.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; };
+      const ticked = [...m.querySelectorAll('#aac-grid .aac-tile-btn[aria-pressed="true"]')];
+      return {
+        picker: m.classList.contains('active') ? { sw: vis(sw) ? sw.getAttribute('aria-checked') : null, hint: vis($('choices-hint')) ? $('choices-hint').textContent : '',
+          ticked: ticked.map(b => b.dataset.key), slot: $('pick-then').querySelector('.pick-name').textContent,
+          edged: ticked.every(b => getComputedStyle(b).borderTopColor === colorOf(b, 'var(--tile-border)') && getComputedStyle(b).boxShadow.includes(colorOf(b, 'var(--b21-accent, #2563eb)'))) } : null,
+        then: { label: th.getAttribute('aria-label'), name: th.querySelector('.name').textContent, now: th.classList.contains('now'), done: th.classList.contains('done'),
+          minis: [...th.querySelectorAll('.minis .mini')].filter(vis).map(e => Object.assign(R(e), { pic: picOf(e) })), pic: R(th.querySelector('.pic')) },
+        chooser: vis(ch) ? { word: ch.querySelector('.ch-word').innerText, lit: lit(ch.querySelector('.ch-band')), label: ch.getAttribute('aria-label'),
+          tiles: [...ch.querySelectorAll('.choice')].map(b => Object.assign(R(b), { key: b.dataset.key, name: vis(b.querySelector('.ch-name')) ? b.querySelector('.ch-name').textContent : '', pic: picOf(b.querySelector('.ch-pic')) })) } : null,
+        focus: document.activeElement ? document.activeElement.dataset.key || document.activeElement.id : '', ring: !!document.querySelector('.card:focus-visible, .choice:focus-visible'), said: $('said').textContent };
+    }).catch(() => ({ picker: null, then: {}, chooser: null }));
+    // The Then card's small pictures: inside its picture's room, the same size, in one row or one column, and apart.
+    const minisBad = th => {
+      const m = th.minis || [], bad = [];
+      for (const x of m) if (x.l < th.pic.l - 0.5 || x.r > th.pic.r + 0.5 || x.t < th.pic.t - 0.5 || x.b > th.pic.b + 0.5) bad.push(`${x.pic} outside`);
+      for (let i = 1; i < m.length; i++) {
+        if (Math.abs(m[i].w - m[0].w) > 0.5 || Math.abs(m[i].h - m[0].h) > 0.5) bad.push('not the same size');
+        if (!(m[i - 1].r <= m[i].l + 0.5 || m[i - 1].b <= m[i].t + 0.5)) bad.push('overlapping');
+      }
+      if (m.length > 1 && !m.every(x => Math.abs(x.t - m[0].t) < 0.5) && !m.every(x => Math.abs(x.l - m[0].l) < 0.5)) bad.push('not in a line');
+      return bad;
+    };
+    // The choices' room: each card 48 px or more and inside the window, no word under 14 px or cut, each picture inside
+    // its card with its name right under it, no farther than the name's size, and nothing under the board's ▦, clock, or
+    // padlocks.
+    const room = async (pg, ik) => {
+      const r = await F(pg, ik).locator('html').evaluate(() => {
+        const R = e => e.getBoundingClientRect(), bad = [], vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+        const whole = e => { const g = document.createRange(), r = R(e), fs = parseFloat(getComputedStyle(e).fontSize); g.selectNodeContents(e); return e.scrollWidth <= e.clientWidth + 1 && [...g.getClientRects()].every(q => q.left >= r.left - 0.5 && q.right <= r.right + 0.5 && q.top >= r.top - 0.15 * fs && q.bottom <= r.bottom + 0.15 * fs); };
+        const ch = document.getElementById('chooser');
+        if (!vis(ch)) return { bad: ['the choices aren’t open'], names: [] };
+        for (const b of ch.querySelectorAll('.choice')) {
+          const q = R(b), pic = R(b.querySelector('.ch-pic')), what = b.dataset.key;
+          if (q.width < 47.5 || q.height < 47.5) bad.push(`${what} ${q.width.toFixed(0)} × ${q.height.toFixed(0)}`);
+          if (q.left < -0.5 || q.top < -0.5 || q.right > innerWidth + 0.5 || q.bottom > innerHeight + 0.5) bad.push(`${what} outside the window`);
+          if (pic.left < q.left - 0.5 || pic.right > q.right + 0.5 || pic.top < q.top - 0.5 || pic.bottom > q.bottom + 0.5) bad.push(`${what}’s picture past its card`);
+          const nm = b.querySelector('.ch-name'), e = b.querySelector('.ch-pic .e'), drawn = R(e.querySelector('img') || e), gap = R(nm).top - drawn.bottom;
+          if (vis(nm) && gap > parseFloat(getComputedStyle(nm).fontSize) + 0.5) bad.push(`${what}’s name ${gap.toFixed(0)} px under its picture`);
+        }
+        for (const e of [...ch.querySelectorAll('.ch-word, .ch-name')].filter(vis)) {
+          const fs = parseFloat(getComputedStyle(e).fontSize);
+          if (fs < 13.95) bad.push(`${e.textContent} at ${fs} px`);
+          if (!whole(e)) bad.push('cut: ' + e.textContent);
+        }
+        return { bad, names: [...ch.querySelectorAll('.choice')].map(b => vis(b.querySelector('.ch-name')) ? b.querySelector('.ch-name').textContent : ''), size: innerWidth + ' × ' + innerHeight };
+      });
+      const under = await pg.evaluate(ik => {
+        const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), z = r.width / f.clientWidth, d = f.contentDocument;
+        return [...d.querySelectorAll('#chooser .choice, #chooser .ch-band')].flatMap(el => {
+          const b = el.getBoundingClientRect(), x = r.left + b.left * z, y = r.top + b.top * z, w = b.width * z, h = b.height * z;
+          return [...document.querySelectorAll('.picker-btn, .corner-clock, .lock-pad')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
+            .filter(e => { const m = e.getBoundingClientRect(); return Math.min(m.right, x + w) - Math.max(m.left, x) > 0.5 && Math.min(m.bottom, y + h) - Math.max(m.top, y) > 0.5; }).map(e => 'under ' + e.className);
+        });
+      }, ik);
+      r.bad = r.bad.concat(under);
+      return r;
+    };
+    const pending = (choices, more = {}) => Object.assign({ first: { id: 'math' }, then: { id: choices[0] }, firstDone: false, thenDone: false, undo: [], day: ftDay(), recent: [], pairs: [], choices, chosen: false }, more);
+    const opened = async (pg = p, ik = k) => { let a = null; await eventually(async () => !!(a = await look(pg, ik)).chooser); return a; };
+    const closed = async (pg = p, ik = k) => { let a = null; await eventually(async () => !(a = await look(pg, ik)).chooser); return a; };
+    let PHOTO = '';
+
+    // ---- 1. Choices in the picker for Then: off until the teacher turns it on, with the Then card ticked. Each tap ticks
+    // or unticks a card, 3 at most, and the picker stays open. Two or three ticked are saved as choices, the first one on
+    // Then. A teacher's photo card is one like any. Off again, Then keeps the card it shows.
+    await part('Choices in the picker', async () => {
+      const photo = await drawPic(p, 400, 300, 'image/webp', { noise: 15, q: 0.85 });
+      PHOTO = 'data:image/webp;base64,' + photo.toString('base64');
+      await ftPut(p, k, { first: { id: 'math' }, then: { id: 'tablet' }, firstDone: false, thenDone: false, undo: [], day: ftDay(), recent: ['tablet', 'blocks', 'bubbles', 'mine-room1'], pairs: [],
+        mine: [{ key: 'mine-room1', name: 'Sensory room' }], 'pic:mine-room1': PHOTO });
+      await eventually(async () => (await look()).then.name === nameOf('tablet'));
+      await ftTap(p, k, '.pen[data-pen="then"]');
+      await eventually(async () => !!(await look()).picker);
+      // (400 ms: the next tap isn't a double touch. The mouse moves off, so no card shows its hover edge.)
+      const tile = async key => { await F().locator(`#aac-grid .aac-tile-btn[data-key="${key}"]`).first().click(); await p.mouse.move(1, 1); await p.waitForTimeout(400); };
+      const flip = async () => { await F().locator('#choices-switch').click(); await p.waitForTimeout(400); };
+      const a = await look();
+      await flip();
+      const b = await look(), s0 = await saved();
+      await tile('blocks');
+      let s2 = null;
+      await eventually(async () => JSON.stringify((s2 = await saved()).choices) === '["tablet","blocks"]');
+      const c = await look();
+      await tile('bubbles'); await tile('mine-room1');
+      const s3 = await saved(), d = await look();
+      await tile('tablet'); await tile('mine-room1');
+      let s4 = null;
+      await eventually(async () => JSON.stringify((s4 = await saved()).choices) === '["blocks","bubbles","mine-room1"]');
+      const e = await look();
+      ok(a.picker && a.picker.sw === 'false' && !a.picker.hint && !a.picker.ticked.length && b.picker.sw === 'true' && b.picker.hint === EN.t('choices.hint') && JSON.stringify(b.picker.ticked) === '["tablet"]' && !('choices' in s0) &&
+        JSON.stringify(c.picker.ticked) === '["tablet","blocks"]' && c.picker.slot === EN.t('choices') && JSON.stringify(d.picker.ticked) === '["tablet","blocks","bubbles"]' && JSON.stringify(e.picker.ticked) === '["blocks","bubbles","mine-room1"]' && d.picker.edged && e.picker.edged,
+        `the picker for Then has Choices, off; on, it says “${b.picker && b.picker.hint}” and ticks the Then card; each tap ticks a card, three at most, a tap on a ticked one unticks it, each ticked card keeps its own edge inside the accent ring, and the THEN slot says “${c.picker && c.picker.slot}” (${JSON.stringify([a.picker, b.picker, c.picker, d.picker, e.picker].map(x => x && [x.sw, x.ticked.join(), x.edged]))})`);
+      ok(JSON.stringify(s2.then) === JSON.stringify({ id: 'tablet', label: nameOf('tablet'), icon: '📱', category: 'Reward' }) && s2.chosen === false && JSON.stringify(s3.choices) === '["tablet","blocks","bubbles"]' &&
+        s4.then.id === 'blocks' && s4.chosen === false && !!e.picker,
+        `two cards are saved as choices, chosen false, and Then holds the first, whole, so an older release shows it; a fourth tap changes nothing, and the picker stays open (${JSON.stringify([s2.choices, s2.then, s3.choices, s4.choices, s4.then.id])})`);
+      await flip();
+      let s5 = null, f = null;
+      await eventually(async () => { s5 = await saved(); f = await look(); return !('choices' in s5) && f.picker.sw === 'false'; });
+      await flip(); await tile('bubbles'); await tile('mine-room1');
+      await eventually(async () => JSON.stringify((await saved()).choices) === '["blocks","bubbles","mine-room1"]');
+      await F().locator('#picker-close').click();
+      await eventually(async () => !(await look()).picker);
+      await p.waitForTimeout(400);   // (the window gives back the picker's room, and the face fits it at the next frame)
+      ok(s5.then.id === 'blocks' && !('chosen' in s5) && !f.picker.ticked.length, `Choices off again saves no choices, and Then keeps Building blocks (${JSON.stringify({ then: s5.then.id, keys: Object.keys(s5) })})`);
+    });
+
+    // ---- 2. The Then card shows the choices' pictures, small and side by side, with no name. Screen readers hear them.
+    // 3. A tap on Then opens them across the window under a lit THEN band, before First is done too. A pick fills Then,
+    // and the window goes back to two cards. Then waits for First, as before.
+    await part('a tap opens the choices, and a pick fills Then', async () => {
+      const a = await look(), t0 = await title(), s0 = await saved();
+      await ftTap(p, k, '#then');
+      const b = await opened(), s1 = await saved();
+      await p.waitForTimeout(400);
+      await ftTap(p, k, '#chooser .choice[data-key="bubbles"]');
+      await closed(); await p.waitForTimeout(300);
+      const c = await look(), s2 = await saved();
+      ok(a.then.minis.map(x => x.pic).join(' ') === '🧱 🫧 ▣' && !minisBad(a.then).length && a.then.name === '' && !a.then.now &&
+        a.then.label === EN.t('say.choose', { cards: 'Building blocks, Bubble popping, or Sensory room' }) && t0 === 'First: Math',
+        `Then shows the three pictures, small and side by side, no name, and screen readers hear “${a.then.label}” (${JSON.stringify(a.then.minis.map(x => [x.pic, Math.round(x.l), Math.round(x.t), Math.round(x.w)]))}; ${minisBad(a.then).join(', ')})`);
+      ok(!!b.chooser && b.chooser.word === EN.t('then').toUpperCase() && b.chooser.lit && b.chooser.tiles.map(x => `${x.key} ${x.pic} ${x.name}`).join(' | ') === `blocks 🧱 ${nameOf('blocks')} | bubbles 🫧 ${nameOf('bubbles')} | mine-room1 ▣ Sensory room` &&
+        b.focus === 'chooser' && !b.ring && JSON.stringify(s1) === JSON.stringify(s0),
+        `a tap on Then, First not done, opens the choices under a lit ${b.chooser && b.chooser.word} band, each a picture and its name, the focus on the choices with no ring on any, and saves nothing (${JSON.stringify(b.chooser && b.chooser.tiles.map(x => x.key + ' ' + x.name))}; focus ${b.focus}, ring ${b.ring})`);
+      ok(!c.chooser && s2.then.id === 'bubbles' && s2.chosen === true && JSON.stringify(s2.choices) === JSON.stringify(s0.choices) && s2.undo.length === s0.undo.length + 1 && c.then.name === nameOf('bubbles') && !c.then.minis.length && c.said === 'Then, Bubble popping',
+        `a pick fills Then with Bubble popping, saved as chosen with one Undo step, and the window shows two cards again (${JSON.stringify({ then: s2.then.id, chosen: s2.chosen, undo: s2.undo.length, said: c.said })})`);
+      await p.waitForTimeout(400);
+      await ftTap(p, k, '#then');
+      await p.waitForTimeout(500);
+      const d = await look();
+      ok(!d.chooser && d.said === 'First, Math' && JSON.stringify(await saved()) === JSON.stringify(s2), `once chosen, a tap on Then waits for First, as before (“${d.said}”)`);
+    });
+
+    // ---- 4. A double touch is one tap: the touch that opens the choices picks none, and the touch that picks one marks
+    // nothing on the card under it. A tap outside the choices closes them. From the keyboard, Enter opens them, Tab moves
+    // between them, Escape closes them, and Enter picks one.
+    await part('a double touch, a tap outside, and the keyboard', async () => {
+      const { ctx: tc, p: tp, k: tk } = await ftBoard(browser, errors, false, true);
+      try {
+        const touch = async sel => { const at = await ftAt(tp, tk, sel); await tp.touchscreen.tap(at.x, at.y); return at; };
+        const twice = async sel => { const at = await touch(sel); await tp.waitForTimeout(100); await tp.touchscreen.tap(at.x, at.y); await tp.waitForTimeout(700); };
+        await ftPut(tp, tk, pending(['tablet', 'blocks', 'bubbles']));
+        await eventually(async () => (await look(tp, tk)).then.minis.length === 3);
+        await tp.waitForTimeout(400);
+        await twice('#then');
+        const a = await look(tp, tk), s1 = await saved(tp, tk);
+        await twice('#chooser .choice:first-child');   // (iPad / tablet, over the FIRST card once the choices close)
+        const b = await look(tp, tk), s2 = await saved(tp, tk);
+        ok(!!a.chooser && !s1.chosen && !b.chooser && s2.then.id === 'tablet' && s2.chosen === true && s2.firstDone === false && s2.undo.length === 1,
+          `a double touch on Then opens the choices and picks none, and a double touch on a choice picks it and marks nothing under it (${JSON.stringify([!!a.chooser, s1.chosen, !!b.chooser, s2.then.id, s2.chosen, s2.firstDone, s2.undo.length])})`);
+        await ftPut(tp, tk, pending(['tablet', 'blocks', 'bubbles']));
+        await eventually(async () => (await look(tp, tk)).then.minis.length === 3);
+        await tp.waitForTimeout(400);
+        await touch('#then'); await tp.waitForTimeout(400); const o = await opened(tp, tk);
+        await touch('#chooser .ch-band');
+        const c = await closed(tp, tk), s3 = await saved(tp, tk);
+        ok(!o.ring && !c.chooser && s3.chosen === false && c.then.minis.length === 3 && !c.ring,
+          `a touch on Then opens the choices with no focus ring on any, and a tap outside closes them, picks none, and leaves no ring on Then (${JSON.stringify([o.focus, o.ring, c.focus, c.ring])})`);
+      } finally { await tc.close(); }
+      await ftPut(p, k, pending(['tablet', 'blocks', 'bubbles']));
+      await eventually(async () => (await look()).then.minis.length === 3);
+      await F().locator('#then').focus();
+      await p.keyboard.press('Enter');
+      const keys = [(await opened()).focus];
+      await p.keyboard.press('Tab'); keys.push((await look()).focus);
+      await ftPut(p, k, pending(['tablet', 'blocks', 'snack']));   // (another device changes the choices: the keyboard keeps its place)
+      await eventually(async () => ((await look()).chooser || { tiles: [] }).tiles.some(x => x.key === 'snack')); keys.push((await look()).focus);
+      await p.keyboard.press('Escape'); const e = await closed(); keys.push(e.focus);
+      await p.keyboard.press('Enter'); await opened(); await p.waitForTimeout(400);
+      await p.keyboard.press('Tab'); await p.keyboard.press('Enter');
+      const f = await closed();
+      let s = null;
+      await eventually(async () => (s = await saved()).chosen === true);   // (the board has the save a moment after the choices close)
+      ok(keys.join(' › ') === 'tablet › blocks › blocks › then' && s.then.id === 'blocks' && s.chosen === true && f.focus === 'then',
+        `from the keyboard: Enter on Then opens the choices, Tab moves to the next, which keeps the focus when another device changes the choices, Escape closes them, and Enter picks one, the focus back on Then (${keys.join(' › ')}; ${s.then.id}, ${f.focus})`);
+    });
+
+    // ---- 5. Start over and Clear each day open the choice again, the first choice back on Then. Undo takes a pick back,
+    // and takes back Choices turned on. A pair sets one card on Then, and Save this pair waits while Choices is on.
+    await part('Start over, Clear each day, Undo, and a pair', async () => {
+      const all = pending(['blocks', 'bubbles', 'tablet'], { then: { id: 'tablet' }, chosen: true, firstDone: true, thenDone: true });
+      await ftPut(p, k, all);
+      await eventually(async () => (await look()).then.done);
+      await choose('startOver');
+      let s = null, a = null;
+      await eventually(async () => { s = await saved(); a = await look(); return s.chosen === false && a.then.minis.length === 3; });
+      await ftPut(p, k, Object.assign({}, all, { day: ftDay(-1) }));
+      let b = null;
+      await eventually(async () => (b = await look()).then.minis.length === 3);
+      ok(s.then.id === 'blocks' && !s.firstDone && !s.thenDone && a.then.label === EN.t('say.choose', { cards: 'Building blocks, Bubble popping, or iPad / tablet' }) && b.then.minis.length === 3 && !b.then.done,
+        `Start over takes both checks off and opens the choice again, Building blocks back on Then, and so does a new day with Clear each day (${JSON.stringify({ then: s.then.id, chosen: s.chosen, minis: [a.then.minis.length, b.then.minis.length] })})`);
+      await ftPut(p, k, pending(['blocks', 'bubbles', 'tablet']));
+      await eventually(async () => (await look()).then.minis.length === 3);
+      await p.waitForTimeout(400);
+      await ftTap(p, k, '#then'); await opened(); await p.waitForTimeout(400);
+      await ftTap(p, k, '#chooser .choice[data-key="tablet"]'); await closed();
+      await eventually(async () => (await saved()).chosen === true);
+      await choose('undo');
+      let c = null;
+      ok(await eventually(async () => { s = await saved(); c = await look(); return s.chosen === false && s.then.id === 'blocks' && c.then.minis.length === 3; }), `Undo takes the pick back, and the choices show on Then again (${JSON.stringify(s && { then: s.then.id, chosen: s.chosen })})`);
+      await ftPut(p, k, { first: { id: 'math' }, then: { id: 'tablet' }, firstDone: false, thenDone: false, undo: [], day: ftDay(), recent: ['tablet', 'blocks'], pairs: [['math', 'snack']] });
+      await eventually(async () => (await look()).then.name === nameOf('tablet'));
+      await ftTap(p, k, '.pen[data-pen="then"]'); await eventually(async () => !!(await look()).picker);
+      await F().locator('#choices-switch').click(); await p.waitForTimeout(400);
+      await F().locator('#aac-grid .aac-tile-btn[data-key="blocks"]').first().click();
+      await eventually(async () => !!(await saved()).choices);
+      const m = await ftMenuOf(p, k);
+      await choose('undo');   // (from the menu, while the picker is open)
+      let u = null;
+      const undone = await eventually(async () => { s = await saved(); u = await look(); return !s.choices && s.then.id === 'tablet' && !!u.picker && u.picker.sw === 'false' && !u.picker.ticked.length; });
+      await F().locator('#aac-grid .aac-tile-btn[data-key="blocks"]').first().click();
+      const plain = await eventually(async () => { s = await saved(); return s.then.id === 'blocks' && !s.choices && !(await look()).picker; });
+      if ((await look()).picker) { await F().locator('#picker-close').click(); await eventually(async () => !(await look()).picker); }
+      ok(undone && plain && /Save this pair \(off\)/.test(m), `Undo from the menu, with the picker open, takes back Choices turned on and shows the switch off, so the next tap picks one card for Then; Save this pair waits while Choices is on (${JSON.stringify({ choices: s && s.choices, then: s && s.then.id, picker: u && u.picker && [u.picker.sw, u.picker.ticked.join()] })}; ${m.split(' | — | ')[1]})`);
+      await ftPut(p, k, Object.assign(pending(['blocks', 'bubbles']), { pairs: [['math', 'snack']] }));
+      await eventually(async () => (await look()).then.minis.length === 2);
+      await choose('pair:1');
+      let d = null;
+      ok(await eventually(async () => { s = await saved(); d = await look(); return !s.choices && s.then.id === 'snack' && d.then.name === nameOf('snack'); }), `a pair sets one card on Then, and Choices is off (${JSON.stringify(s && { choices: s.choices, then: s.then.id })})`);
+    });
+
+    // ---- 6. A locked board: Widgets still work lets the student choose. Lock everything doesn't.
+    await part('a locked board', async () => {
+      await ftPut(p, k, pending(['blocks', 'bubbles']));
+      await eventually(async () => (await look()).then.minis.length === 2);
+      await lockBoard(p, 'widgets');
+      await ftTap(p, k, '#then'); const a = await opened(); await p.waitForTimeout(400);
+      await ftTap(p, k, '#chooser .choice[data-key="bubbles"]'); await closed();
+      let s = null;
+      const chose = await eventually(async () => (s = await saved()).chosen === true && s.then.id === 'bubbles');
+      await unlockBoard(p);
+      await ftPut(p, k, pending(['blocks', 'bubbles']));
+      await eventually(async () => (await look()).then.minis.length === 2);
+      await lockBoard(p, 'all');
+      const before = JSON.stringify(await saved());
+      await ftTap(p, k, '#then'); await p.waitForTimeout(600);
+      const b = await look(), after = JSON.stringify(await saved());
+      await unlockBoard(p);
+      ok(!!a.chooser && chose && !b.chooser && before === after, `Widgets still work: a tap on Then opens the choices and a pick fills it. Lock everything: nothing opens (${JSON.stringify({ opened: !!a.chooser, chose, locked: !!b.chooser })})`);
+    });
+
+    // ---- 7. Delete card in My cards takes the card out of the choices. Where the student had chosen it, the choice
+    // opens again.
+    await part('Delete the chosen card', async () => {
+      await ftPut(p, k, pending(['blocks', 'bubbles', 'mine-room1'], { then: { id: 'mine-room1' }, chosen: true, mine: [{ key: 'mine-room1', name: 'Sensory room' }], 'pic:mine-room1': PHOTO }));
+      await eventually(async () => (await look()).then.name === 'Sensory room');
+      await ftTap(p, k, '.pen[data-pen="then"]'); await eventually(async () => !!(await look()).picker);
+      await F().locator('.filter-tab-btn[data-cat="Mine"]').click(); await p.waitForTimeout(150);
+      await F().locator('.mine-edit[data-key="mine-room1"]').click();
+      await F().locator('#card-delete').click();
+      await F().locator('#card-ask-delete').click();
+      let s = null, a = null;
+      await eventually(async () => JSON.stringify((s = await saved()).choices) === '["blocks","bubbles"]');
+      await F().locator('#picker-close').click(); await eventually(async () => !(await look()).picker);
+      await eventually(async () => (a = await look()).then.minis.length === 2);
+      ok(s.chosen === false && s.then.id === 'blocks' && a.then.minis.length === 2,
+        `Delete card takes the chosen card out of the choices, and the choice opens again (${JSON.stringify({ choices: s.choices, chosen: s.chosen, then: s.then.id, minis: a.then.minis.length })})`);
+    });
+
+    // ---- 8. Older content. A window saved before Choices shows one card on Then (part 1). A crafted file: the first
+    // three cards it knows, once each, and chosen only when true; one card isn't a choice.
+    await part('older content', async () => {
+      await ftPut(p, k, { first: { id: 'math' }, then: { id: 'ball' }, firstDone: false, thenDone: false, undo: [['math', 'ball', false, false, ['blocks', 'nope'], 'yes'], ['math', 'ball', true, false]], choices: ['blocks', 'nope', 'blocks', 7, 'bubbles', 'tablet', 'ball'], chosen: 'yes' });
+      let a = null;
+      await eventually(async () => (a = await look()).then.minis.length === 3);
+      await ftPut(p, k, { first: { id: 'math' }, then: { id: 'ball' }, firstDone: false, thenDone: false, undo: [], choices: ['blocks'], chosen: false });
+      let b = null;
+      await eventually(async () => (b = await look()).then.name === nameOf('ball'));
+      ok(a.then.minis.map(x => x.pic).join(' ') === '🧱 🫧 📱' && b.then.minis.length === 0, `a crafted file shows its first three known cards, once each, and one card alone is no choice (${a.then.minis.map(x => x.pic).join(' ')}; ${b.then.name})`);
+    });
+
+    // ---- 9. Every size: Русский at the smallest window (the choices keep only their pictures), Español at 540 × 360,
+    // First done, with the title bar whole, and Українська filling the panel's board at Size 200% with the clock on. The small pictures inside Then; the choices
+    // 48 px or more, inside the window, no word under 14 px or cut, and clear of ▦, the clock, and the padlocks. Screen
+    // readers hear the list with no comma before “or” in Spanish, Russian, and Ukrainian.
+    const noOxford = label => !/,\s+(o|или|або)\s/.test(label) && /\s(o|или|або)\s/.test(label);
+    await part('Русский at the smallest window', async () => {
+      const RU = wordsOf('first-then-board', 'ru');
+      await setLanguage(p, k, 'ru');
+      await ftSize(p, k, 280, 200);
+      await ftPut(p, k, pending(['blocks', 'bubbles', 'tablet']));
+      let a = null;
+      await eventually(async () => (a = await look()).then.minis.length === 3);
+      await p.waitForTimeout(400);
+      await ftTap(p, k, '#then'); const b = await opened(); const r = await room(p, k);
+      await p.keyboard.press('Escape'); await closed();
+      ok(!minisBad(a.then).length && a.then.label.startsWith(RU.t('say.choose', { cards: '' }).trim()) && noOxford(a.then.label) && b.chooser.word === RU.t('then').toLocaleUpperCase('ru') && r.names.every(n => n === '') && !r.bad.length,
+        `Русский at the smallest window: the small pictures inside Then, “${a.then.label}”, and the choices keep only their pictures, whole and inside (${r.size}: ${r.bad.join(', ') || 'fine'}; ${minisBad(a.then).join(', ')})`);
+    });
+    await part('Español at 540 × 360', async () => {
+      await setLanguage(p, k, 'es');
+      await ftSize(p, k, 540, 360);
+      await ftPut(p, k, pending(['blocks', 'bubbles', 'tablet'], { firstDone: true }));
+      let a = null;
+      await eventually(async () => (a = await look()).then.minis.length === 3);
+      await p.waitForTimeout(400);
+      const t = await title(), cut = await p.locator(`.win[data-ikey="${k}"] .win-label .sub`).evaluate(e => e.scrollWidth > e.clientWidth + 1);
+      await ftTap(p, k, '#then'); await opened(); const r = await room(p, k);
+      await p.keyboard.press('Escape'); await closed();
+      ok(noOxford(a.then.label) && r.names.every(n => !!n) && !r.bad.length && t === 'Then: 3 choices' && !cut,
+        `Español at 540 × 360, First done: “${a.then.label}”, the choices show their names, whole, and the title bar reads “${t}”${cut ? ', cut' : ', whole'} (${r.bad.join(', ') || 'fine'})`);
+      await setLanguage(p, k, 'en');
+    });
+    await part('Українська filling the panel', async () => {
+      const { ctx: pc, p: pp, k: pk } = await ftBoard(browser, errors, true);
+      try {
+        await setCornerClock(pp, 'on');
+        await setLanguage(pp, pk, 'uk');
+        await ftSize(pp, pk, 'fill');
+        await ftPut(pp, pk, pending(['blocks', 'bubbles', 'tablet'], { firstDone: true }));
+        let a = null;
+        await eventually(async () => (a = await look(pp, pk)).then.minis.length === 3);
+        await pp.waitForTimeout(400);
+        await ftTap(pp, pk, '#then'); await opened(pp, pk); const r = await room(pp, pk);
+        ok(a.then.now && !minisBad(a.then).length && noOxford(a.then.label) && r.names.every(n => !!n) && !r.bad.length,
+          `Українська filling the panel’s board at Size 200%: Then lit with its small pictures, “${a.then.label}”, and the choices with their names, whole, clear of ▦ and the clock (${r.size}: ${r.bad.join(', ') || 'fine'}; ${minisBad(a.then).join(', ')})`);
+      } finally { await pc.close(); }
+    });
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+
+    // ---- 10. Board Sync: the laptop's choices show on the smartboard. The smartboard's pick reaches the laptop, and
+    // closes the choices open there.
+    const errs = [];
+    const D1 = await syncDev(browser, 'the laptop', errs), D2 = await syncDev(browser, 'the smartboard', errs);
+    try {
+      const ik = await addWin(D1.p, 'first-then-board');
+      await ftPut(D1.p, ik, pending(['blocks', 'bubbles', 'tablet'])); await D1.p.waitForTimeout(1000);
+      await linkFolder(D1.p); await deliver(D1.p, D2.p); await linkFolder(D2.p); await exchange(D1, D2);
+      const wid = await D1.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik), ik2 = await ikOf(D2.p, wid);
+      let a = null;
+      await eventually(async () => !!ik2 && (a = await look(D2.p, ik2)).then.minis.length === 3);
+      await ftTap(D1.p, ik, '#then'); const b = await opened(D1.p, ik);
+      await D2.p.waitForTimeout(400);
+      await ftTap(D2.p, ik2, '#then'); await opened(D2.p, ik2); await D2.p.waitForTimeout(400);
+      await ftTap(D2.p, ik2, '#chooser .choice[data-key="tablet"]'); await closed(D2.p, ik2);
+      await eventually(async () => ((await saved(D2.p, ik2)) || {}).chosen === true);
+      await exchange(D1, D2);
+      let c = null, s = null;
+      const got = await eventually(async () => { s = await saved(D1.p, ik); c = await look(D1.p, ik); return !!s && s.chosen === true && !c.chooser; });
+      ok(!!a && a.then.minis.length === 3 && !!b.chooser && got && s.then.id === 'tablet' && c.then.name === nameOf('tablet'),
+        `the laptop’s choices show on the smartboard; its pick, iPad / tablet, reaches the laptop and closes the choices open there (${JSON.stringify({ minis: a && a.then.minis.length, then: s && s.then.id, open: !!(c && c.chooser) })})`);
+    } finally { await D1.c.close(); await D2.c.close(); }
+    ok(errs.length === 0, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  }],
   ['District apps (21Sketch, 21DocCam)', async (browser) => {
     // The tests never reach the real sites: every ccsd21.org address gets a stand-in from here, or nothing (and is
     // counted in `stray`). Each stand-in counts the taps that reach it and, on loading, tries what any page from

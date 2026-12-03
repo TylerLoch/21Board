@@ -639,6 +639,17 @@ its content again without them, and Classwork and Free choice take their places.
 4 MB or less. An older release shows a teacher's card as Classwork on First and Free choice on Then, and drops `mine`
 and the photos when it saves. Board history brings them back.
 
+A First/Then window where the student chooses Then (Choices, from 2026.12.01-35) also saves `choices` and `chosen`.
+`choices` is 2 or 3 card ids in the order the teacher ticked them, a teacher's own cards too. `chosen` is `true` once
+the student picks one, and `false` until then. Until a pick, `then` is the first choice, so an older release shows a
+card. After it, `then` is the pick. Start over sets `chosen` back to `false`, with the first choice on `then`. With
+Clear each day, a pick from an earlier `day` shows as none, as checks do. A pair takes the choices off. While there are
+choices, each `undo` step is `[first id, then id, firstDone, thenDone, choices, chosen]`. A window with no choices saves
+neither field, and its steps keep four items. On reading, `choices` keeps the first three ids the window knows, once
+each, and fewer than two is no choice. `chosen` counts only when it's `true` and `then` is one of the choices. A step
+with six items needs 2 or 3 known ids and a `true` or `false`, or it's dropped. An older release shows the first choice,
+or the pick, on Then, and drops `choices`, `chosen`, and the six-item steps when it saves.
+
 Old First/Then (`first-then-board-old`) saves what an earlier release did. It's temporary.
 
 First/Then's cards are the picture cards, `widgets/cards.js`, which the Task Timer loads too. Each card there has a
