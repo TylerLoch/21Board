@@ -148,28 +148,28 @@
     .picker-head { flex-shrink: 0; display: flex; flex-direction: column; gap: var(--pg); padding: var(--pg); background: var(--b21-bg, #f8fafc); border-bottom: 1px solid var(--b21-border, #e2e8f0); }
     .picker-topbar { display: flex; align-items: stretch; gap: var(--pg); }
     /* A slot: the card's picture, FIRST or THEN, and its name, which may take two lines. The chosen slot has the accent
-       edge, and its word sits on the accent, as on the card that's now. */
-    .pick-slot { flex: 1 1 0; min-width: 0; min-height: 48px; margin: 0; display: flex; align-items: center; gap: 8px; padding: 4px 10px;
+       edge, and its word sits on the accent, as on the card that's now. No word in the picker is under 14 px. */
+    .pick-slot { flex: 1 1 0; min-width: 0; min-height: 60px; margin: 0; display: flex; align-items: center; gap: 8px; padding: 2px 10px;
                  border: 2px solid var(--b21-border, #cbd5e1); border-radius: 14px; background: var(--b21-surface, #ffffff); color: var(--b21-text, #1f2937);
                  font: inherit; text-align: left; cursor: pointer; }
     .pick-slot[aria-pressed="true"] { border-color: var(--b21-accent, #2563eb); box-shadow: inset 0 0 0 1px var(--b21-accent, #2563eb); background: var(--b21-accent-soft, #eff6ff); }
-    .pick-pic { flex: none; font-size: 28px; line-height: 1; }
+    .pick-pic { flex: none; font-size: 32px; line-height: 1; }
     .pick-txt { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
-    .pick-word { font-size: 12px; font-weight: 800; letter-spacing: .04em; line-height: 1.25; text-transform: uppercase; white-space: nowrap; color: var(--b21-muted, #64748b); padding: 0 5px; margin-left: -5px; border-radius: 6px; }
+    .pick-word { font-size: 14px; font-weight: 800; letter-spacing: .04em; line-height: 1.25; text-transform: uppercase; white-space: nowrap; color: var(--b21-muted, #64748b); padding: 0 5px; margin-left: -5px; border-radius: 6px; }
     .pick-slot[aria-pressed="true"] .pick-word { background: var(--b21-accent, #2563eb); color: var(--b21-on-accent, #ffffff); margin-left: 0; }
     .pick-name { font-size: 15px; font-weight: 700; line-height: 1.15; overflow-wrap: normal; }
     .pick-arrow { flex: none; align-self: center; display: grid; color: var(--b21-muted, #6b7280); }
     .pick-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     .close-btn { flex: none; min-width: 48px; min-height: 48px; margin: 0; padding: 0 18px; border: 0; border-radius: 999px; background: var(--b21-accent, #2563eb); color: var(--b21-on-accent, #ffffff);
-                 font: inherit; font-size: 15px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+                 font: inherit; font-size: 16px; font-weight: 800; white-space: nowrap; cursor: pointer; }
     .pick-slot:focus-visible, .close-btn:focus-visible, .filter-tab-btn:focus-visible { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
-    .picker-search-wrap { display: flex; align-items: center; min-height: 40px; padding: 2px 12px; background: var(--b21-surface, #ffffff); border: 2px solid var(--b21-border, #cbd5e1); border-radius: 20px; }
-    .picker-search-input { width: 100%; border: none; outline: none; background: transparent; font-size: clamp(12px, 1.8vmin, 14px); color: var(--b21-text, #0f172a); font-family: inherit; }
+    .picker-search-wrap { display: flex; align-items: center; min-height: 48px; padding: 2px 12px; background: var(--b21-surface, #ffffff); border: 2px solid var(--b21-border, #cbd5e1); border-radius: 20px; }
+    .picker-search-input { width: 100%; border: none; outline: none; background: transparent; font-size: 16px; color: var(--b21-text, #0f172a); font-family: inherit; }
 
     /* The tabs: a second row in a narrow picker, so no group is out of sight */
     .filter-tabs { display: flex; flex-wrap: wrap; gap: 4px clamp(4px, .8vmin, 8px); }
     .filter-tab-btn { min-height: 48px; padding: 0 14px; border-radius: 24px; background: var(--b21-surface, #ffffff); border: 2px solid var(--b21-border, #cbd5e1);
-                      color: var(--b21-text, #334155); font: inherit; font-size: clamp(12px, 1.8vmin, 14px); font-weight: 800; white-space: nowrap; cursor: pointer;
+                      color: var(--b21-text, #334155); font: inherit; font-size: 14px; font-weight: 800; white-space: nowrap; cursor: pointer;
                       display: inline-flex; align-items: center; }
     .filter-tab-btn.active { background: var(--b21-accent, #2563eb); color: var(--b21-on-accent, #ffffff); border-color: var(--b21-accent, #2563eb); }
 
@@ -177,14 +177,14 @@
     .aac-grid {
       flex: 1;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));   /* (five across the smallest picker, wide enough for 14 px names) */
       align-content: start;   /* (a few cards, as in Recent or a search, keep their size) */
       gap: 1.2vmin;
       padding: 1.6vmin;
       overflow-y: auto;
     }
     .aac-tile-btn {
-      min-height: 96px;
+      min-height: 88px;
       background: var(--b21-surface, #ffffff);
       border: 3px solid var(--tile-border, #cbd5e1);
       border-radius: 14px;
@@ -192,7 +192,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 6px 4px;
+      padding: 6px 0;   /* (the name may use the card's whole width) */
       cursor: pointer;
       outline: none;
       position: relative;
@@ -223,15 +223,19 @@
       }
     }
     .aac-tile-label {
-      font-size: clamp(10px, 1.7vmin, 12px);
-      font-weight: 800;
+      font-size: 14px;
+      font-weight: 700;
       text-align: center;
       color: var(--b21-text, #1e293b);
       line-height: 1.15;
       min-height: 2.3em;   /* room for two lines in every card, so the pictures in a row line up whatever their labels */
       max-width: 100%;
-      overflow-wrap: anywhere;   /* (a long word breaks inside its card instead of spilling out) */
+      overflow-wrap: normal;
     }
+    /* A word too long for its card: its letters come a little closer, and only if it still can't fit does it break inside
+       the word, so it shows whole (fitLabels) */
+    .aac-tile-label.tight { letter-spacing: -.03em; }
+    .aac-tile-label.wrap { overflow-wrap: anywhere; }
 
   </style>
 </head>
@@ -408,7 +412,15 @@
       // First: a tap on a waiting Then shakes Then where the finger is, and First's ring lights once. At All done, a tap on
       // First asks first. Each card has its own guard, so a tap on First and then on Then a moment later both count.
       const tapAt = { first: -Infinity, then: -Infinity };
-      function tapCard(slot) {
+      // A double touch is one tap where the picker opens or changes under the finger: a second touch this soon, in the same
+      // place, does nothing, whatever it lands on now (a card in the picker, Done, a slot, a pencil, or the card under the
+      // picker once it closes). A pick of another card counts, however quick.
+      let lastAt = { t: -Infinity, x: 0, y: 0 };
+      const placed = e => !!e && (e.type !== 'click' || e.detail > 0);   // (a click from the keyboard has no place)
+      const again = e => placed(e) && performance.now() - lastAt.t < GUARD && Math.hypot(e.clientX - lastAt.x, e.clientY - lastAt.y) < 32;
+      const mark = e => { lastAt = placed(e) ? { t: performance.now(), x: e.clientX, y: e.clientY } : { t: -Infinity, x: 0, y: 0 }; };
+      function tapCard(slot, e) {
+        if (again(e)) return;
         const t = performance.now(); if (t - tapAt[slot] < GUARD) return; tapAt[slot] = t;   // (a double touch counts once)
         const cur = shown();
         if (slot === 'then' && !cur.firstDone) { cue(); say(Board21.t('say.first', { card: nameOf(state.first) })); return; }
@@ -472,10 +484,10 @@
       }
       for (const slot of ['first', 'then']) {
         const card = $(slot);
-        onTap(card, () => tapCard(slot));
+        onTap(card, e => tapCard(slot, e));
         // (a held key counts once: its repeats do nothing, as on Zones Check-In's cards)
         card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) tapCard(slot); } });
-        document.querySelector(`.pen[data-pen="${slot}"]`).addEventListener('click', e => { e.stopPropagation(); openPicker(slot, e.currentTarget); });
+        document.querySelector(`.pen[data-pen="${slot}"]`).addEventListener('click', e => { e.stopPropagation(); if (again(e)) return; mark(e); openPicker(slot, e.currentTarget); });
       }
 
       // ---- At All done, a tap on FIRST asks before it takes both checks off: Start over? over Cancel and Start over. It's
@@ -651,6 +663,8 @@
         const root = getComputedStyle(document.documentElement);
         const accent = root.getPropertyValue('--b21-accent').trim() || '#2563eb', plain = root.getPropertyValue('--b21-bg').trim() || '#ffffff';
         const theme = themeNow(), en = c => Board21.ui(entryOf(c).word);
+        // (in a pair row, a card's name stays on one line, so a long row wraps at ➔)
+        const whole = s => s.length <= 24 ? s.replace(/ /g, '\u00A0') : s;
         const items = [
           { id: 'undo', label: Board21.ui('menu.undo'), disabled: !cur.undo.length },
           { id: 'change', label: Board21.ui('menu.change'), icon: PENCIL },
@@ -659,7 +673,7 @@
           // The pairs under their heading, each "Math ➔ Snack time" in English, then Save this pair: ticked when the cards
           // are a saved pair (a tap takes it off), greyed when five are saved and these cards aren't one.
           ...(state.pairs.length ? [{ heading: true, label: Board21.ui('pairs') }] : []),
-          ...state.pairs.map((x, i) => ({ id: 'pair:' + (i + 1), label: Board21.ui('pair', { first: en({ id: x[0] }), then: en({ id: x[1] }) }) })),
+          ...state.pairs.map((x, i) => ({ id: 'pair:' + (i + 1), label: Board21.ui('pair', { first: whole(en({ id: x[0] })), then: whole(en({ id: x[1] })) }) })),
           { id: 'save', label: Board21.ui('pairs.save'), checked: pairAt(cur) >= 0, disabled: pairAt(cur) < 0 && state.pairs.length >= PAIRS },
           { separator: true },
           // (Classic: the board's accent as a dot on the window's own background, so it never looks like a season, even
@@ -694,17 +708,25 @@
       }
 
       // ---- Pairs. A pair fills both cards and takes both checks off, as one change Undo takes back. Save this pair keeps
-      // the cards that show as a pair, at the end, up to five, and takes them off when they're one already.
+      // the cards that show as a pair, at the end, up to five, and takes them off when they're one already. Saved again
+      // before the pairs change any other way, they go back where they were.
       const pairAt = cur => state.pairs.findIndex(x => x[0] === cur.first.id && x[1] === cur.then.id);
+      let lastOff = null;   // { key, at, rest }: the pair Save this pair took off last, where it was, and the pairs left
       function usePair(i) {
         const x = state.pairs[i];
         if (!x) return;
         change(s => { s.first = cardOf(entryOf({ id: x[0] })); s.then = cardOf(entryOf({ id: x[1] })); s.firstDone = false; s.thenDone = false; }, x.slice());
       }
       function savePair() {
-        const cur = shown(), i = pairAt(cur);
-        if (i < 0 && state.pairs.length >= PAIRS) return;
-        state = Object.assign({}, state, { pairs: i >= 0 ? state.pairs.filter((x, j) => j !== i) : state.pairs.concat([[cur.first.id, cur.then.id]]) });
+        const cur = shown(), i = pairAt(cur), key = cur.first.id + '|' + cur.then.id, pairs = state.pairs.filter((x, j) => j !== i);
+        if (i < 0 && pairs.length >= PAIRS) return;
+        if (i >= 0) lastOff = { key, at: i, rest: JSON.stringify(pairs) };
+        else {
+          const back = !!lastOff && lastOff.key === key && lastOff.rest === JSON.stringify(pairs);
+          pairs.splice(back ? lastOff.at : pairs.length, 0, [cur.first.id, cur.then.id]);
+          lastOff = null;
+        }
+        state = Object.assign({}, state, { pairs });
         render(); save();
       }
 
@@ -769,7 +791,9 @@
       }
       // A new First takes both checks off (Then waits for First), then the picker moves on to Then. A new Then takes its
       // own check off and closes the picker.
-      function selectItem(item) {
+      function selectItem(item, e) {
+        if (again(e)) return;
+        mark(e);
         const slot = activeTarget;
         change(s => { s[slot] = cardOf(item); if (slot === 'first') s.firstDone = false; s.thenDone = false; }, [item.id]);
         if (slot === 'then') { closePicker(); return; }
@@ -781,8 +805,8 @@
         activeTarget = slot;
         renderSlots(); startTab();
       }
-      for (const slot of ['first', 'then']) slotBtn[slot].onclick = () => chooseSlot(slot);
-      modalClose.onclick = closePicker;
+      for (const slot of ['first', 'then']) slotBtn[slot].onclick = e => { if (!again(e)) chooseSlot(slot); };
+      modalClose.onclick = e => { if (again(e)) return; mark(e); closePicker(); };
       // A search looks in the tab that shows, but Recent: from there it looks in All.
       searchInput.oninput = e => { searchQuery = e.target.value; if (activeCategory === 'Recent' && searchQuery.trim()) { activeCategory = 'All'; renderCategories(); } renderGrid(); };
       function renderCategories() {
@@ -822,9 +846,20 @@
           const tileIcon = document.createElement('span'); tileIcon.className = 'aac-tile-icon'; tileIcon.textContent = item.icon;
           const tileLabel = document.createElement('span'); tileLabel.className = 'aac-tile-label'; tileLabel.textContent = Board21.t(item.word);
           btn.append(tileIcon, tileLabel);
-          btn.onclick = () => selectItem(item);
+          btn.onclick = e => selectItem(item, e);
           aacGrid.appendChild(btn);
         });
+        fitLabels();
+      }
+      // Each card's name at 14 px, whole. A word too long for its card: letters a little closer, and only where it still
+      // can't fit, a break inside the word. Again when the window's size changes.
+      function fitLabels() {
+        const labels = [...aacGrid.querySelectorAll('.aac-tile-label')];
+        const over = l => { const g = document.createRange(), r = l.getBoundingClientRect(); g.selectNodeContents(l); return [...g.getClientRects()].some(q => q.left < r.left - 0.5 || q.right > r.right + 0.5); };
+        labels.forEach(l => l.classList.remove('tight', 'wrap'));
+        const tight = labels.filter(over);
+        tight.forEach(l => l.classList.add('tight'));
+        tight.filter(over).forEach(l => l.classList.add('wrap'));
       }
 
       // ---- Saved content and settings can come from an imported file, so they are checked before they are used: a card is
@@ -880,7 +915,7 @@
         s.setProperty('--lowpad', low ? `calc(${low}px + var(--rwpk) + 5px)` : '0px'); s.setProperty('--clear-bottom', low + 'px');
         if (h + ',' + low !== clearNow) { clearNow = h + ',' + low; layout(); }   // (the frame may keep its size: no resize)
       }
-      addEventListener('resize', layout);   // (also when a font loads: the SDK sends resize)
+      addEventListener('resize', () => { layout(); if (modal.classList.contains('active')) fitLabels(); });   // (also when a font loads: the SDK sends resize)
 
       // The usual board at once, in the window's language, until 21Board sends the saved one.
       render();

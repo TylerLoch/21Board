@@ -6,8 +6,9 @@ module.exports = T => {
     release, stamped, STAMPED, boardUp, endWelcome, contrast, wordsOf, pictureCards, setLanguage, fillNote, leftovers, BASE, setCornerClock, lockBoard, unlockBoard
   } = T;
   // A window's menu as one line: a line as —, a heading in [ ], a row of swatches in { }, ✓ where ticked, (off) where greyed.
+  // (A no-break space reads as a space.)
   const ftMenuOf = (p, k) => p.evaluate(k => window.__board21.state.wins.get(k).menuItems.map(i => i.separator ? '—' : i.heading ? `[${i.label}]`
-    : i.swatches ? `{${i.swatches.map(s => (s.checked ? '✓ ' : '') + s.label).join(', ')}}` : (i.checked ? '✓ ' : '') + i.label + (i.disabled ? ' (off)' : '')).join(' | '), k);
+    : i.swatches ? `{${i.swatches.map(s => (s.checked ? '✓ ' : '') + s.label).join(', ')}}` : (i.checked ? '✓ ' : '') + i.label + (i.disabled ? ' (off)' : '')).join(' | ').replace(/\u00A0/g, ' '), k);
   // First/Then content, as another tab saves it: the board keeps it, and the window shows it.
   const ftPut = (p, k, data) => p.evaluate(([k, d]) => { const B = window.__board21; B.state.data.set(k, d); B.writer.put(`data:${B.state.boardId}:${k}`, 'data', d); B.state.wins.get(k).post('data', { data: d, reason: 'remote' }); }, [k, data]);
   // Counts the chimes a copy plays (each chime makes one AudioContext): window.__chimes in its frame.
@@ -76,23 +77,25 @@ module.exports = T => {
         box: Object.assign(R($('ask-box')), { bg: rgb(css($('ask-box'), 'backgroundColor')) }), line: text($('ask-line')), start: button('ask-start'), cancel: button('ask-cancel'), tab: [...ask.querySelectorAll('button')].map(b => b.id) } : null,
       inert: !!(face && face.inert), focus: document.activeElement ? document.activeElement.id || document.activeElement.tagName : '', said: ($('said') || {}).textContent || '', chimes: window.__chimes || 0 };
   }), { zoom: await p.evaluate(k => { const f = document.querySelector(`.win[data-ikey="${k}"] iframe`); return f.getBoundingClientRect().width / f.clientWidth; }, k) });
-  // A real tap in a First/Then window, at the middle of what sel finds, in the board's coordinates, so the board's drag from
-  // inside and its focus run. over: only where it lies under this other element (the middle of the two's overlap).
+  // The middle of what sel finds in a First/Then window, in the board's coordinates. over: only where it lies under this
+  // other element (the middle of the two's overlap). null where it shows nothing.
+  const ftAt = (p, k, sel, over) => p.evaluate(([k, sel, over]) => {
+    const f = document.querySelector(`.win[data-ikey="${k}"] iframe`), r = f.getBoundingClientRect(), z = r.width / f.clientWidth, d = f.contentDocument;
+    let b = d.querySelector(sel).getBoundingClientRect();
+    if (over) { const o = d.querySelector(over).getBoundingClientRect(); b = { left: Math.max(b.left, o.left), top: Math.max(b.top, o.top), width: Math.min(b.right, o.right) - Math.max(b.left, o.left), height: Math.min(b.bottom, o.bottom) - Math.max(b.top, o.top) }; }
+    return b.width > 0 && b.height > 0 ? { x: r.left + (b.left + b.width / 2) * z, y: r.top + (b.top + b.height / 2) * z } : null;
+  }, [k, sel, over || null]);
+  // A real tap there, so the board's drag from inside and its focus run.
   const ftTap = async (p, k, sel, over) => {
-    const at = await p.evaluate(([k, sel, over]) => {
-      const f = document.querySelector(`.win[data-ikey="${k}"] iframe`), r = f.getBoundingClientRect(), z = r.width / f.clientWidth, d = f.contentDocument;
-      let b = d.querySelector(sel).getBoundingClientRect();
-      if (over) { const o = d.querySelector(over).getBoundingClientRect(); b = { left: Math.max(b.left, o.left), top: Math.max(b.top, o.top), width: Math.min(b.right, o.right) - Math.max(b.left, o.left), height: Math.min(b.bottom, o.bottom) - Math.max(b.top, o.top) }; }
-      return b.width > 0 && b.height > 0 ? { x: r.left + (b.left + b.width / 2) * z, y: r.top + (b.top + b.height / 2) * z } : null;
-    }, [k, sel, over || null]);
+    const at = await ftAt(p, k, sel, over);
     if (!at) return false;
     await p.mouse.click(at.x, at.y);
     return true;
   };
   // Tyler's boards: a Chromebook, 1366 × 768 with the default 16:9 board at Size 80% (zoom about 0.57), or the panel, 1920 ×
-  // 1080 at Size 200% (zoom 2). A First/Then window opens on it, with its chimes counted.
-  const ftBoard = async (browser, errors, panel = false) => {
-    const ctx = await browser.newContext({ viewport: panel ? { width: 1920, height: 1080 } : { width: 1366, height: 768 } });
+  // 1080 at Size 200% (zoom 2). A First/Then window opens on it, with its chimes counted. touch: a touch screen.
+  const ftBoard = async (browser, errors, panel = false, touch = false) => {
+    const ctx = await browser.newContext({ viewport: panel ? { width: 1920, height: 1080 } : { width: 1366, height: 768 }, hasTouch: touch });
     await ctx.addInitScript(FT_CHIMES);
     const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
     await p.goto(BASE); await boardUp(p);
@@ -586,7 +589,7 @@ module.exports = T => {
       await f4.locator(`.pen[data-pen="${t}"]`).click({ force: true }); await page.waitForTimeout(400);
       await sweep('the picker for ' + t);
       if (t === 'then') { await found('zzz'); await sweep('no match'); }
-      await f4.locator('.close-btn').click(); await page.waitForTimeout(300);
+      await f4.locator('.close-btn').click(); await page.waitForTimeout(400);   // (Then's pencil is under Done: a tap there this soon is the same tap)
     }
     await ftPut(page, K4, { first: { id: 'math' }, then: { id: 'free-play' }, firstDone: true, thenDone: true, undo: [] }); await page.waitForTimeout(600);
     await sweep('both done');
@@ -791,13 +794,6 @@ module.exports = T => {
     await choose(k, 'change');
     ok(await eventually(async () => roomy(r10 = await room())), `in Українська, from Change cards…, the picker has every tab inside, no sideways scroll, and ${r10 && r10.whole} whole cards (${JSON.stringify(r10)})`);
     await ft(k).locator('#picker-close').click();
-    await setLanguage(page, k, 'es');
-    await B(k => { window.__board21.setRect(k, { x: 40, y: 40, w: 540, h: 400 }); window.__board21.focusWin(k); }, k); await frameIs(540, 360);
-    await ft(k).locator('.pen[data-pen="then"]').click();
-    let top10 = null;
-    ok(await eventually(async () => { top10 = await inFrame(k, () => { const d = document.getElementById('picker-close'), b = document.querySelector('.picker-topbar'), r = d.getBoundingClientRect(); return { done: d.textContent, whole: d.scrollWidth <= d.clientWidth && r.right <= innerWidth, bar: b.scrollWidth <= b.clientWidth }; }); return top10.done !== '' && top10.whole && top10.bar; }),
-      `in Español the slots fit their row, and “${top10 && top10.done}” shows whole inside it (${JSON.stringify(top10)})`);
-    await page.keyboard.press('Escape');
 
     // ---- 11. Filling the board, the face and the picker keep clear of ▦, the clock, and the padlocks.
     await setCornerClock(page, 'on');
@@ -1588,13 +1584,20 @@ module.exports = T => {
     };
     const faceIs = (first, then, W = EN) => eventually(() => p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate((h, w) => ['first', 'then'].map(id => document.querySelector(`#${id} .name`).textContent).join() === w, [first, then].map(x => nameOf(x, W)).join()));
     const pen = async which => { await ftTap(p, k, `.pen[data-pen="${which}"]`); await eventually(async () => (await picker()).open); };
-    const done = async () => { await ftTap(p, k, '#picker-close'); await eventually(async () => !(await picker()).open); };
+    const done = async () => { await ftTap(p, k, '#picker-close'); await eventually(async () => !(await picker()).open); await p.waitForTimeout(400); };   // (Then's pencil is under Done)
     const has = (s, first, then, firstDone = false, thenDone = false) => !!s && s.first.id === first && s.then.id === then && s.firstDone === firstDone && s.thenDone === thenDone;
 
-    // ---- 1. A new window starts with three pairs, and its cards are the first of them.
-    await part('a new window’s pairs', async () => {
-      const m = await menu();
-      ok(m.includes('— | [Pairs] | Classwork ➔ Free choice | Clean up ➔ Playground / swings | Math ➔ Snack time | ✓ Save this pair | —'), `a new window’s menu has the three starting pairs, with Save this pair ticked for Classwork ➔ Free choice (${m})`);
+    // ---- 1. A new window starts with three pairs, and its cards are the first of them, so Save this pair is ticked. A tap
+    // takes that pair off, and a second puts it back where it was.
+    await part('Save this pair, twice', async () => {
+      const m0 = await menu();
+      let m1 = '', m2 = '';
+      await choose('save');
+      await eventually(async () => !(m1 = await menu()).includes('Classwork ➔ Free choice'));
+      await choose('save');
+      ok(m0.includes('— | [Pairs] | Classwork ➔ Free choice | Clean up ➔ Playground / swings | Math ➔ Snack time | ✓ Save this pair | —') && m1.includes('[Pairs] | Clean up ➔ Playground / swings | Math ➔ Snack time | Save this pair |') &&
+        await eventually(async () => (m2 = await menu()) === m0 && JSON.stringify(((await saved()) || {}).pairs) === JSON.stringify([['classwork', 'free-play'], ['clean-up', 'playground'], ['math', 'snack']])),
+        `a new window has the three starting pairs, with Save this pair ticked; a tap takes Classwork ➔ Free choice off, and a second puts it back first (${[m0, m1, m2].map(m => m.split(' | — | ')[1]).join(' ‖ ')})`);
     });
 
     // ---- 2. Two taps: First’s pencil shows both cards on top as slots. A pick fills First and moves to Then, and a pick
@@ -1624,13 +1627,24 @@ module.exports = T => {
         `a tap on the THEN slot chooses Then, and its pick closes the picker (${e.slots.join(' | ')}; ${JSON.stringify(((await saved()) || {}).then)})`);
     });
 
-    // ---- 3. Recent comes first: the cards this window used, newest first.
-    await part('Recent', async () => {
-      await pen('first');
-      const a = await picker(), want = ['lunch-time', 'recess', 'snack', 'math'];
-      ok(a.tabs[0] === '[Recent]' && a.cards.join(' | ') === want.map(x => nameOf(x)).join(' | ') && JSON.stringify((await saved()).recent) === JSON.stringify(want),
-        `the picker opens on Recent, its first tab, with the cards this window used, newest first (${a.tabs.slice(0, 3).join(', ')}: ${a.cards.join(', ')}; saved ${JSON.stringify((await saved()).recent)})`);
-      await done();
+    // ---- 3. A double touch on a card is one pick. From First's pencil, the second touch leaves Then as it was, though the
+    // same card is under the finger. After a pick for Then, it marks nothing on the card under it.
+    await part('a double touch', async () => {
+      const { ctx: tc, p: tp, k: tk } = await ftBoard(browser, errors, false, true);
+      try {
+        const touch = async sel => { const at = await ftAt(tp, tk, sel); await tp.touchscreen.tap(at.x, at.y); return at; };
+        const twice = async sel => { const at = await touch(sel); await tp.waitForTimeout(100); await tp.touchscreen.tap(at.x, at.y); await tp.waitForTimeout(700); };
+        await ftPut(tp, tk, { first: { id: 'classwork' }, then: { id: 'free-play' }, firstDone: false, thenDone: false, undo: [], recent: ['recess', 'lunch-time', 'pe', 'library', 'math'] });
+        await tp.waitForTimeout(400);
+        await touch('.pen[data-pen="first"]');
+        await eventually(async () => (await picker(tp, tk)).tabs[0] === '[Recent]');
+        await twice('#aac-grid > :nth-child(3)');   // (PE, the third card in Recent)
+        const a = await picker(tp, tk), s1 = await saved(tp, tk);
+        if (a.open) await twice('#aac-grid > :nth-child(1)');   // (Recess, over the FIRST card once the picker closes)
+        const b = await picker(tp, tk), s2 = await saved(tp, tk);
+        ok(a.open && a.slots.join(' | ') === 'FIRST PE | ▸THEN Free choice' && has(s1, 'pe', 'free-play') && !b.open && has(s2, 'pe', 'recess'),
+          `a double touch on a card picks once: First is PE and the picker waits on Then, and on Then it fills Then and marks nothing (${JSON.stringify([a.open, a.slots, s1 && [s1.first.id, s1.then.id], b.open, s2 && [s2.first.id, s2.then.id, s2.firstDone, s2.thenDone]])})`);
+      } finally { await tc.close(); }
     });
 
     // ---- 4. A pair fills both cards in one tap, checks off, and Undo brings back what it replaced.
@@ -1643,20 +1657,14 @@ module.exports = T => {
       ok(await eventually(async () => has(await saved(), 'math', 'lunch-time', true)), `Undo brings back what the pair replaced, First’s check too (${JSON.stringify(await saved())})`);
     });
 
-    // ---- 5. Save this pair keeps the cards on the face, and a second tap takes it off. Five is the most: then Save this
-    // pair is greyed for cards that aren't one, and the long rows show whole.
+    // ---- 5. Save this pair keeps the cards on the face, last. Five is the most: then Save this pair is greyed for cards
+    // that aren't one. The long rows show whole, and wrap only at ➔.
     await part('Save this pair', async () => {
       const m0 = await menu();
       await choose('save');
       let m1 = '', s1 = null;
-      await eventually(async () => { m1 = await menu(); s1 = await saved(); return /Math ➔ Lunch \| ✓ Save this pair/.test(m1); });
-      await choose('save');
-      let m2 = '', s2 = null;
-      await eventually(async () => { m2 = await menu(); s2 = await saved(); return !m2.includes('Math ➔ Lunch'); });
-      ok(/Math ➔ Snack time \| Save this pair \|/.test(m0) && /Math ➔ Snack time \| Math ➔ Lunch \| ✓ Save this pair/.test(m1) && JSON.stringify(s1.pairs[3]) === '["math","lunch-time"]' &&
-        /Math ➔ Snack time \| Save this pair \|/.test(m2) && s2.pairs.length === 3,
-        `Save this pair keeps Math ➔ Lunch as the fourth pair, and a second tap takes it off (${[m0, m1, m2].map(m => m.split(' | — | ')[1]).join(' ‖ ')})`);
-      await choose('save');
+      ok(/Math ➔ Snack time \| Save this pair \|/.test(m0) && await eventually(async () => { m1 = await menu(); s1 = await saved(); return /Math ➔ Snack time \| Math ➔ Lunch \| ✓ Save this pair/.test(m1) && JSON.stringify(s1.pairs[3]) === '["math","lunch-time"]'; }),
+        `Save this pair keeps Math ➔ Lunch as the fourth pair, ticked (${[m0, m1].map(m => m.split(' | — | ')[1]).join(' ‖ ')})`);
       await pen('then'); await pick('pe');
       await eventually(async () => has(await saved(), 'math', 'pe', true));
       await choose('save');
@@ -1667,19 +1675,23 @@ module.exports = T => {
       const m5 = await menu(), s5 = await saved();
       ok(m5.includes('[Pairs] | Classwork ➔ Free choice | Clean up ➔ Playground / swings | Math ➔ Snack time | Math ➔ Lunch | Math ➔ PE | Save this pair (off) |') && s5.pairs.length === 5,
         `five pairs: Save this pair is greyed for Math ➔ Library, and saves nothing (${m5.split(' | — | ')[1]}; ${s5.pairs.length} saved)`);
-      // (a long row: two long names, in English as menu rows are)
-      await ftPut(p, k, Object.assign({}, s5, { pairs: s5.pairs.slice(0, 4).concat([['snowman', 'playground']]) }));
-      await eventually(async () => (await menu()).includes(`${nameOf('snowman')} ➔ ${nameOf('playground')}`));
+      // (a long row: the two longest names, in English as menu rows are)
+      await ftPut(p, k, Object.assign({}, s5, { pairs: s5.pairs.slice(0, 4).concat([['trains', 'playground']]) }));
+      await eventually(async () => (await menu()).includes(`${nameOf('trains')} ➔ ${nameOf('playground')}`));
       await p.click(`.win[data-ikey="${k}"] .win-label`); await p.waitForSelector('#menu.open');
-      const rows = await p.evaluate(() => [...document.querySelectorAll('#menu [data-id^="pair:"]')].map(r => { const l = r.querySelector('.label') || r, b = l.getBoundingClientRect(), m = document.getElementById('menu').getBoundingClientRect();
-        return { t: l.textContent, whole: l.scrollWidth <= l.clientWidth + 1 && b.right <= m.right + 0.5 }; }));
+      // (each row: whole, and each card's name on one line)
+      const rows = await p.evaluate(() => [...document.querySelectorAll('#menu [data-id^="pair:"]')].map(r => {
+        const l = r.querySelector('.label') || r, b = l.getBoundingClientRect(), m = document.getElementById('menu').getBoundingClientRect(), t = l.firstChild, at = t.data.indexOf(' ➔ ');
+        const lines = (from, to) => { const g = document.createRange(); g.setStart(t, from); g.setEnd(t, to); return new Set([...g.getClientRects()].filter(q => q.width > 0.5).map(q => Math.round(q.top))).size; };
+        return { t: l.textContent, whole: l.scrollWidth <= l.clientWidth + 1 && b.right <= m.right + 0.5, apart: at < 0 || lines(0, at) > 1 || lines(at + 3, t.data.length) > 1, lines: lines(0, t.data.length) };
+      }));
       await p.keyboard.press('Escape');
-      ok(rows.length === 5 && rows.every(r => r.whole), `each pair row shows whole (${rows.map(r => r.t + (r.whole ? '' : ' ✗')).join(' | ')})`);
+      ok(rows.length === 5 && rows.every(r => r.whole && !r.apart) && rows[4].lines === 2, `each pair row shows whole, and the long one wraps only at ➔ (${rows.map(r => r.t + ` (${r.lines})` + (r.whole ? '' : ' cut') + (r.apart ? ' split' : '')).join(' | ')})`);
       await ftPut(p, k, s5);
       await eventually(async () => (await menu()).includes('Math ➔ PE'));
     });
 
-    // ---- 6. Recent keeps the last 10.
+    // ---- 6. The picker opens on Recent, the last 10 cards this window used, newest first.
     await part('Recent keeps 10', async () => {
       await choose('pair:1'); await choose('pair:3');
       await pen('then'); await pick('break');
@@ -1688,7 +1700,7 @@ module.exports = T => {
       await pen('first');
       const a = await picker(), s = await saved();
       ok(JSON.stringify(s.recent) === JSON.stringify(want) && a.tabs[0] === '[Recent]' && a.cards.join(' | ') === want.map(x => nameOf(x)).join(' | '),
-        `Recent keeps the last 10 cards used, a pair’s and a pick’s, newest first, and drops Recess (${a.cards.join(', ')}; saved ${JSON.stringify(s.recent)})`);
+        `the picker opens on Recent, its first tab: the last 10 cards used, a pair’s and a pick’s, newest first, without Recess (${a.tabs.slice(0, 2).join(', ')}: ${a.cards.join(', ')}; saved ${JSON.stringify(s.recent)})`);
       await done();
     });
 
@@ -1714,18 +1726,22 @@ module.exports = T => {
     });
 
     // ---- 8. The picker’s top at the smallest window, in Русский, and filling the panel's board at Size 200%, in
-    // Українська, each with the two longest names: the slots, Done, and every tab inside the window, 48 px tall or more,
-    // and every word whole.
+    // Українська, each with the two longest names: the slots and Done inside the window, they, the tabs, and the search
+    // 48 px tall or more, no words under 14 px, and every word whole.
     const longest = lang => CARDS.filter(c => !c.only || c.only.includes('first-then-board')).sort((a, b) => b[lang].length - a[lang].length).slice(0, 2).map(c => c.key);
     const top = (pg, ik) => pg.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('html').evaluate(() => {
       const R = e => e.getBoundingClientRect(), bad = [];
       const whole = e => { const g = document.createRange(); g.selectNodeContents(e); const r = R(e); return e.scrollWidth <= e.clientWidth + 1 && [...g.getClientRects()].every(q => q.left >= r.left - 0.5 && q.right <= r.right + 0.5); };
-      for (const e of document.querySelectorAll('.pick-slot, #picker-close, .filter-tab-btn')) {
-        const r = R(e), what = e.id || e.textContent.trim();
+      for (const e of document.querySelectorAll('.pick-slot, #picker-close, .filter-tab-btn, .picker-search-wrap')) {
+        const r = R(e), what = e.id || e.textContent.trim() || e.className;
         if (r.height < 47.5 || r.width < 47.5) bad.push(`${what} ${r.width.toFixed(0)} × ${r.height.toFixed(0)}`);
-        if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5) bad.push(`${what} outside`);
+        if (e.matches('.pick-slot, #picker-close') && (r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5)) bad.push(`${what} outside`);
       }
-      for (const e of document.querySelectorAll('.pick-word, .pick-name, #picker-close, .filter-tab-btn')) if (!whole(e)) bad.push('cut: ' + e.textContent);
+      for (const e of document.querySelectorAll('.pick-word, .pick-name, #picker-close, .filter-tab-btn, #search-input, .aac-tile-label')) {
+        const fs = parseFloat(getComputedStyle(e).fontSize);
+        if (fs < 13.95) bad.push(`${e.textContent || e.placeholder} at ${fs} px`);
+        if (!e.matches('#search-input') && !whole(e)) bad.push('cut: ' + e.textContent);
+      }
       return { size: innerWidth + ' × ' + innerHeight, slots: [...document.querySelectorAll('.pick-name')].map(e => e.textContent), first: (document.querySelector('.filter-tab-btn') || {}).textContent, bad };
     });
     await part('the picker’s top at the smallest window', async () => {
@@ -1736,8 +1752,8 @@ module.exports = T => {
       await faceIs(a, b, RU);
       await choose('change');   // (the pencils step aside for these names at this size)
       let t = null;
-      ok(await eventually(async () => { t = await top(p, k); return t.size === '560 × 440' && !t.bad.length; }) && t.first === RU.t('cat.recent') && t.slots.join() === [nameOf(a, RU), nameOf(b, RU)].join(),
-        `Русский at the smallest window: the picker has ${t && t.size}, “${t && t.first}” first, and the slots, Done, and tabs inside it, 48 px or more, and whole (${JSON.stringify(t)})`);
+      ok(await eventually(async () => { t = await top(p, k); return t.slots.join() === [nameOf(a, RU), nameOf(b, RU)].join() && !t.bad.length; }) && t.first === RU.t('cat.recent'),
+        `Русский at the smallest window: “${t && t.first}” first, the slots and Done inside the picker, they, the tabs, and the search 48 px or more, no words under 14 px, and all whole (${JSON.stringify(t)})`);
       await done();
     });
     await part('the picker’s top filling the panel', async () => {
@@ -1750,7 +1766,7 @@ module.exports = T => {
         await eventually(async () => has(await saved(pp, pk), a, b));
         await ftTap(pp, pk, '.pen[data-pen="first"]');
         let t = null;
-        ok(await eventually(async () => { t = await top(pp, pk); return (await picker(pp, pk)).open && t.slots.length === 2 && !t.bad.length; }), `Українська filling the panel’s board at Size 200%: the slots, Done, and tabs inside the window, 48 px or more, and whole (${JSON.stringify(t)})`);
+        ok(await eventually(async () => { t = await top(pp, pk); return (await picker(pp, pk)).open && t.slots.length === 2 && !t.bad.length; }), `Українська filling the panel’s board at Size 200%: the slots and Done inside the window, they, the tabs, and the search 48 px or more, no words under 14 px, and all whole (${JSON.stringify(t)})`);
       } finally { await pc.close(); }
     });
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

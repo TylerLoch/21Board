@@ -61,7 +61,7 @@ async function ftCard(p, ik, which, search, label) {
   await wait(p, 300);
   await f.locator('.aac-tile-btn', { hasText: label }).first().click();
   await wait(p, 500);
-  if (await f.locator('#picker-modal.active').count()) { await f.locator('#picker-close').click(); await wait(p, 300); }   // (a pick for FIRST moves on to THEN: Done keeps it)
+  if (await f.locator('#picker-modal.active').count()) { await f.locator('#picker-close').click(); await wait(p, 400); }   // (a pick for FIRST moves on to THEN: Done keeps it. THEN's pencil is under Done, and a tap there this soon is the same tap)
 }
 // A tap on the FIRST or THEN card marks it done, then the settle.
 async function ftTap(p, ik, which) {

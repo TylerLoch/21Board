@@ -608,8 +608,8 @@ card is `{ id, label, icon, category }`, drawn from `id`. `undo` is the cards an
 changes, oldest first, each as `[first id, then id, firstDone, thenDone]`. `day` is the date of the last change,
 `YYYY-MM-DD`. `recent` is the ids of the last 10 cards the window used, newest first, from the picker or a pair.
 `pairs` is the menu's pairs in order, up to five, each `[first id, then id]`. A new window starts with three pairs,
-Classwork and Free choice, Clean up and Playground / swings, and Math and Snack time. A window saved without `pairs`
-shows those three, and one without `recent` opens its picker on All. Then waits for First, so a `thenDone` without
+`[["classwork", "free-play"], ["clean-up", "playground"], ["math", "snack"]]`. A window saved without `pairs` shows
+those three, and one without `recent` opens its picker on All. Then waits for First, so a `thenDone` without
 `firstDone` shows as not done until the next change saves it as `false`. Its config is
 `{ theme, sound, daily, pencils }`. `theme` is `classic`, `autumn`, `winter`, `spring`, `summer`, or `calm`, and is
 left out until one is chosen, which reads as `classic`. `sound`, `daily`, and `pencils` are on unless they're `false`.
@@ -617,8 +617,8 @@ left out until one is chosen, which reads as `classic`. `sound`, `daily`, and `p
 device compares `day` with its own date. A window saved by an earlier release also has `sound`, `theme`, `motion`,
 `themeTrayOpen`, and `doneTrayOpen` in its content. Its first open copies `theme` into its config, with Sound on. The
 `sound` in its content isn't read. An older release ignores `day`, `recent`, `pairs`, `daily`, and `pencils`, and
-drops them when it saves. A window it saved shows the three starting pairs here again. Old First/Then
-(`first-then-board-old`) saves what an earlier release did. It's temporary.
+drops them when it saves. So a window an older release saved loses its pairs and shows the three starting pairs.
+Old First/Then (`first-then-board-old`) saves what an earlier release did. It's temporary.
 
 First/Then's cards are the picture cards, `widgets/cards.js`, which the Task Timer loads too. Each card there has a
 `key`, its picture, its group, its usual minutes for the Task Timer, and its words in four languages (WIDGET-SDK.md,
