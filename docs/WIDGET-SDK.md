@@ -533,6 +533,26 @@ Save the key, never the words. To add a card, give it a new key, its picture, it
 `node tools/words.js`. It checks the cards once for every widget, and that no widget that loads them has a row with a
 card's word. The words Sheet lists them in a tab of their own, `cards`.
 
+### Pictures from a file
+
+The Player's picture code is one file every widget can share: `widgets/pictures.js`. The Player shows pictures with it,
+and First/Then makes its teachers' photos with it. Load it after the SDK, with a relative path:
+
+```html
+<script src="../pictures.js"></script>
+```
+
+It adds `BOARD21_PICTURES`. `prepare(file)` takes a File or Blob and resolves with `{ src, w, h, bytes }`, where `src`
+is a `data:` URL ready to save. It checks a file by its bytes, never its name. Small stills stay as they are. Others
+are drawn again as a WebP, 2560 px at most on the long side, and animations are kept as they are.
+`prepare(file, { side: 512, still: true })` draws every picture again as a still, 512 px at most on its long side and
+never larger. When a file can't be used, it fails with an Error whose `why` is `big`, `heic`, `type`, `pixels`, `anim`,
+`svgBig`, `svgBroken`, or `broken`. Say each in your own words, from your words table.
+
+Save a picture in a top-level field of your content, or one field down. One of 32,768 characters or more is kept once
+in Board history and in Board Sync's `Photos/` folder (DATA-FORMAT.md). The board keeps `pictures.js` for offline use,
+as it does `cards.js`.
+
 ### Listing your languages
 
 Add `"languages": ["en", "es", "ru", "uk"]` to your manifest and your registry entry. Without it, the window has no

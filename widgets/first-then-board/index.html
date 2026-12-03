@@ -5,7 +5,8 @@
   <script src="../../sdk/board21.js"></script>
   <script src="words.js"></script>
   <script src="../cards.js"></script>
-  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"2.1.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
+  <script src="../pictures.js"></script>
+  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"2.2.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>First/Then Board</title>
   <style>
@@ -88,10 +89,12 @@
     .chip svg { width: 50%; height: 50%; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
     .pen:active .chip { transform: scale(.92); }
     .pen:focus-visible { outline: none; } .pen:focus-visible .chip { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
-    .nopens .pen { display: none; }
+    .nopens .pen { display: none; }   /* (also while the board is locked: no picker then) */
     .pic { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; }
     .glyph { position: relative; display: grid; place-items: center; line-height: 1; }
     .glyph .e { display: block; line-height: 1.2; }
+    /* A teacher's photo: in its own shape, as big as the picture's room allows (fitCard), with rounded corners. */
+    .glyph .e img { display: block; border-radius: .12em; }
     /* Done is a check on the faded picture, as the Task Timer's: opacity 0.55 and grayscale 0.35. The name stays. */
     .done .glyph .e { opacity: .55; filter: grayscale(.35); }
     .check { display: none; position: absolute; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 var(--ck-ring, 3px) var(--b21-surface, #f9fafb); }
@@ -101,6 +104,7 @@
             overflow-wrap: normal; word-break: normal; hyphens: none; }
     /* (a soft hyphen, as in the Ukrainian Природознавство, is a place the name may break, only when it can't fit whole) */
     .name.shy { hyphens: manual; }
+    .name:empty { display: none; }   /* (a teacher's card with no name: only its picture) */
     /* A name too long for its card at 14 px: the face tightens (a narrower arrow, less side room, letters a little closer),
        and only if a single word still can't fit does it break inside that word, so it shows whole. */
     .tight.side #cards { --arr: 18px; }
@@ -154,6 +158,7 @@
                  font: inherit; text-align: left; cursor: pointer; }
     .pick-slot[aria-pressed="true"] { border-color: var(--b21-accent, #2563eb); box-shadow: inset 0 0 0 1px var(--b21-accent, #2563eb); background: var(--b21-accent-soft, #eff6ff); }
     .pick-pic { flex: none; font-size: 32px; line-height: 1; }
+    .pick-pic img { display: block; max-width: 56px; max-height: 40px; border-radius: 8px; }
     .pick-txt { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
     .pick-word { font-size: 14px; font-weight: 800; letter-spacing: .04em; line-height: 1.25; text-transform: uppercase; white-space: nowrap; color: var(--b21-muted, #64748b); padding: 0 5px; margin-left: -5px; border-radius: 6px; }
     .pick-slot[aria-pressed="true"] .pick-word { background: var(--b21-accent, #2563eb); color: var(--b21-on-accent, #ffffff); margin-left: 0; }
@@ -172,6 +177,8 @@
                       color: var(--b21-text, #334155); font: inherit; font-size: 14px; font-weight: 800; white-space: nowrap; cursor: pointer;
                       display: inline-flex; align-items: center; }
     .filter-tab-btn.active { background: var(--b21-accent, #2563eb); color: var(--b21-on-accent, #ffffff); border-color: var(--b21-accent, #2563eb); }
+    /* (where they'd take three rows, as in Ukrainian with Recent and My cards, they sit a little closer: fitTabs) */
+    .filter-tabs.snug .filter-tab-btn { padding: 0 10px; }
 
     /* The cards, each a picture and its name */
     .aac-grid {
@@ -179,6 +186,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));   /* (five across the smallest picker, wide enough for 14 px names) */
       align-content: start;   /* (a few cards, as in Recent or a search, keep their size) */
+      grid-auto-rows: max-content;   /* (a row is never shorter than its cards, however long a teacher's name) */
       gap: 1.2vmin;
       padding: 1.6vmin;
       overflow-y: auto;
@@ -191,7 +199,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;   /* (the pictures and names in a row line up, whatever their names' lines) */
       padding: 6px 0;   /* (the name may use the card's whole width) */
       cursor: pointer;
       outline: none;
@@ -214,6 +222,10 @@
     .aac-tile-icon {
       font-size: clamp(34px, 6.5vmin, 50px);
       line-height: 1;
+      height: 1em;   /* (a photo takes an emoji's room) */
+      display: flex;
+      align-items: center;
+      justify-content: center;
       margin-bottom: 4px;
       transition: transform 0.18s ease;
     }
@@ -236,6 +248,62 @@
        the word, so it shows whole (fitLabels) */
     .aac-tile-label.tight { letter-spacing: -.03em; }
     .aac-tile-label.wrap { overflow-wrap: anywhere; }
+    .aac-tile-icon img { display: block; max-width: 1em; max-height: 1em; border-radius: .16em; }   /* (no bigger than an emoji, so clear of a pencil as an emoji is) */
+
+    /* ---- My cards: New card first, a dashed tile with a +, then the teacher's cards. Each has a pencil in its corner, a
+       48 px target, that opens its sheet. Over them, the line that says 12 is the most, after a tap on New card. */
+    .aac-tile-btn.mine-new { border-style: dashed; border-color: var(--b21-border, #94a3b8); background: transparent; box-shadow: none; color: var(--b21-muted, #64748b); }
+    .mine-new .aac-tile-icon svg { display: block; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+    .mine-cell { position: relative; display: grid; }
+    .mine-edit { position: absolute; top: 0; right: 0; z-index: 1; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; background: none; display: grid; place-items: start end; cursor: pointer; }
+    .mine-edit .chip { --chip: 30px; margin: 5px 5px 0 0; }
+    .mine-edit:active .chip { transform: scale(.92); }
+    .mine-edit:focus-visible { outline: none; } .mine-edit:focus-visible .chip { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
+    .mine-full { flex: none; margin: 0; padding: 10px 16px 0; text-align: center; font-size: 16px; font-weight: 700; line-height: 1.3; color: var(--b21-text, #1f2937); }
+    .mine-full[hidden] { display: none; }
+
+    /* ---- A teacher's card: New card, or a tile's pencil. Over the picker, a box: its heading (or Delete card), Cancel,
+       and Done; the picture, with Open…, Paste, and Choose emoji under it, and what they say under those; and the name.
+       Done waits for a picture. Narrow, the name goes under the picture. Delete card asks first, in a box of its own over the card. */
+    #card-sheet { position: absolute; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+                  padding: calc(8px + var(--clear-top, 0px)) 8px calc(8px + var(--clear-bottom, 0px)); background: rgba(15, 23, 42, .55); }
+    #card-sheet[hidden], #card-ask[hidden] { display: none; }
+    #card-sheet *, #card-sheet *::before { box-sizing: border-box; }
+    .card-box { position: relative; width: min(640px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 14px;
+                border-radius: 18px; background: var(--b21-surface, #ffffff); color: var(--b21-text, #1f2937); box-shadow: 0 10px 28px rgb(0 0 0 / .28); }
+    .card-box:focus { outline: none; }
+    .card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    #card-title { margin: 0 auto 0 4px; font-size: 20px; font-weight: 800; line-height: 1.2; }
+    #card-delete { margin-right: auto; }
+    .card-btn { min-width: 48px; min-height: 48px; margin: 0; padding: 0 16px; border-radius: 999px; border: 2px solid var(--b21-border, #cbd5e1); cursor: pointer;
+                background: var(--b21-surface-2, #f3f4f6); color: var(--b21-text, #1f2937); font: inherit; font-size: 16px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+    .card-btn.primary { background: var(--b21-accent, #2563eb); border-color: var(--b21-accent, #2563eb); color: var(--b21-on-accent, #ffffff); }
+    .card-btn:disabled { opacity: .45; cursor: default; }
+    .card-btn.danger { background: transparent; border-color: currentColor; color: #b91c1c; }
+    [data-b21-theme="dark"] .card-btn.danger { color: #fca5a5; }
+    .card-btn:focus-visible, #card-name:focus-visible, #card-ask button:focus-visible { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
+    .card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .card-left { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .card-pic { position: relative; height: 160px; display: grid; place-items: center; overflow: hidden; container-type: size; border-radius: 14px; border: 2px dashed var(--b21-border, #cbd5e1);
+                background: var(--b21-bg, #f8fafc); color: var(--b21-muted, #64748b); }
+    .card-pic.has { border-style: solid; }
+    .card-pic img { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: contain; }   /* (whole, in its own shape) */
+    .card-pic .emo { font-size: 62cqh; line-height: 1.1; }
+    .card-pic svg { width: 64px; height: 64px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .card-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    .card-btns .card-btn { flex: 1 1 auto; }
+    .card-right { min-width: 0; }
+    #card-name { width: 100%; min-height: 52px; margin: 0; padding: 0 14px; border: 2px solid var(--b21-border, #cbd5e1); border-radius: 14px;
+                 background: var(--b21-surface, #ffffff); color: var(--b21-text, #1f2937); font: inherit; font-size: 18px; }
+    .card-say { margin: 0 2px; font-size: 15px; line-height: 1.3; color: var(--b21-text, #1f2937); }
+    .card-say:empty { display: none; }
+    @media (max-width: 520px) { .card-body { grid-template-columns: minmax(0, 1fr); } .card-pic { height: 120px; } }
+    #card-ask { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 8px; border-radius: 18px; background: color-mix(in srgb, var(--b21-surface, #ffffff) 72%, transparent); }
+    .card-ask-box { max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; border-radius: 16px;
+                    border: 2px solid var(--b21-border, #d1d5db); background: var(--b21-surface, #ffffff); box-shadow: 0 10px 28px rgb(0 0 0 / .22); }
+    #card-ask-line { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.2; text-align: center; }
+    #card-ask .ask-btns { flex-wrap: wrap; justify-content: center; }
+    .ask-btns #card-ask-delete { background: #b91c1c; border-color: #b91c1c; color: #ffffff; }
 
   </style>
 </head>
@@ -290,7 +358,43 @@
         </div>
         <div class="filter-tabs" id="filter-tabs"></div>
       </div>
+      <p class="mine-full" id="mine-full" data-t="mine.full" hidden>Up to 12 cards. Delete one first.</p>
       <div class="aac-grid" id="aac-grid"></div>
+    </div>
+    <!-- A teacher's own card: New card, or a tile's pencil. Filled when it opens. -->
+    <div id="card-sheet" role="dialog" aria-modal="true" aria-labelledby="card-title" hidden>
+      <div class="card-box" tabindex="-1">
+        <div class="card-head">
+          <h2 id="card-title" data-t="mine.new">New card</h2>
+          <button type="button" class="card-btn danger" id="card-delete" data-t="mine.delete" hidden>Delete card</button>
+          <button type="button" class="card-btn" id="card-cancel" data-t="b21.cancel">Cancel</button>
+          <button type="button" class="card-btn primary" id="card-done" data-t="b21.done" disabled>Done</button>
+        </div>
+        <div class="card-body">
+          <div class="card-left">
+            <div class="card-pic" id="card-pic" aria-hidden="true"></div>
+            <div class="card-btns">
+              <button type="button" class="card-btn" id="card-open" data-t="pic.open">Open…</button>
+              <button type="button" class="card-btn" id="card-paste" data-t="pic.paste">Paste</button>
+              <button type="button" class="card-btn" id="card-emoji" data-t="mine.emoji">Choose emoji</button>
+            </div>
+            <p class="card-say" id="card-say" aria-live="polite"></p>
+          </div>
+          <div class="card-right">
+            <input type="text" id="card-name" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Card name" aria-label="Card name" data-t-placeholder="mine.name" data-t-aria-label="mine.name">
+          </div>
+        </div>
+        <input type="file" id="card-file" accept="image/*" hidden>
+        <div id="card-ask" role="alertdialog" aria-modal="true" aria-labelledby="card-ask-line" hidden>
+          <div class="card-ask-box">
+            <p id="card-ask-line" data-t="mine.ask">Delete this card?</p>
+            <div class="ask-btns">
+              <button type="button" id="card-ask-cancel" data-t="b21.cancel">Cancel</button>
+              <button type="button" id="card-ask-delete" data-t="mine.delete">Delete card</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
   <div id="said" class="sr" aria-live="polite"></div>
@@ -313,7 +417,8 @@
         'Snack':    { border: '#9333ea', word: 'cat.snack' },
         'Reward':   { border: '#16a34a', word: 'cat.reward' },
         'Social':   { border: '#ea580c', word: 'cat.social' },
-        'Seasonal': { border: '#e11d48', word: 'cat.seasonal' }
+        'Seasonal': { border: '#e11d48', word: 'cat.seasonal' },
+        'Mine':     { border: '#0f766e', word: 'cat.mine' }   // (a teacher's own cards: teal)
       };
 
       // The cards: the picture cards both widgets load (widgets/cards.js), but for those only another widget shows. Each has
@@ -325,11 +430,39 @@
       const SEASON = { classic: null, autumn: '#c2410c', winter: '#0369a1', spring: '#be185d', summer: '#b45309', calm: '#6d28d9' };
       const THEME_WORD = { classic: 'theme.classic', autumn: 'theme.autumn', winter: 'theme.winter', spring: 'theme.spring', summer: 'theme.summer', calm: 'theme.calm' };
 
+      // My cards: a teacher's own cards, up to 12 a window, in the order made. Each is { key, name, emoji }: its key ('mine-'
+      // and 8 letters or digits, never shown), its name as typed (it may be ''), and its emoji, when its picture is one.
+      // A photo is in pics, by its key: a data: URL, a WebP 512 × 512 at most (widgets/pictures.js). They are saved in
+      // the content (save), never in a pin: pinned, the window saves its content again without them, and shows none.
+      const MINE_MAX = 12, MINE_RE = /^mine-[a-z0-9]{4,24}$/, PIC_RE = /^data:image\/(png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/]+=*$/, PIC_MAX = 4e6, PHOTO_SIDE = 512;
+      let mine = [], pics = {};
+      const isEmoji = v => typeof v === 'string' && v.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(v);   // (as the Task Timer's)
+      const pinned = () => !!(Board21.context && Board21.context.pin);
+      const locked = () => !!(Board21.context && Board21.context.locked);
+      // A card in the picker and on the face: { id, word, icon, category }, and a teacher's, { mine: true, name } with no word.
+      const mineEntry = id => { const c = mine.find(x => x.key === id); return c ? { id: c.key, word: null, icon: c.emoji || '', category: 'Mine', mine: true, name: c.name } : null; };
+      const entryById = id => (typeof id === 'string' && (AAC_LIBRARY.find(i => i.id === id) || mineEntry(id))) || null;
+      const photoOf = e => (e && e.mine && pics[e.id]) || '';
+      // Its name as it shows (a teacher's may be none), as a screen reader hears it (Picture, for none), and in English.
+      const shownName = e => e.mine ? e.name : Board21.t(e.word);
+      const spokenName = e => e.mine ? e.name || Board21.t('mine.picture') : Board21.t(e.word);
+      const enName = e => e.mine ? e.name || Board21.ui('mine.picture') : Board21.ui(e.word);
       // A card as it is saved: its id, then its name and group in English, never in the window's language, so every copy
-      // saves the same (older copies of 21Board and the board's history read the name). It is drawn from its id.
-      const cardOf = e => ({ id: e.id, label: Board21.ui(e.word), icon: e.icon, category: e.category });
-      const entryOf = c => AAC_LIBRARY.find(i => i.id === (c && c.id)) || AAC_LIBRARY[0];
-      const nameOf = c => Board21.t(entryOf(c).word);
+      // saves the same (older copies of 21Board and the board's history read the name). It is drawn from its id. A
+      // teacher's card saves its name as typed, its emoji, and the group Mine.
+      const cardOf = e => ({ id: e.id, label: enName(e), icon: e.icon, category: e.category });
+      const entryOf = c => entryById(c && c.id) || AAC_LIBRARY[0];
+      const nameOf = c => spokenName(entryOf(c));
+      // A card's picture in el: its photo, or its emoji. Returns the photo's <img>, or null.
+      const PLACE = '🖼️';   // (a teacher's card whose photo isn't here)
+      function putPicture(el, e) {
+        const src = photoOf(e);
+        let im = el.firstElementChild && el.firstElementChild.tagName === 'IMG' && el.childNodes.length === 1 ? el.firstElementChild : null;
+        if (!src) { const t = e.icon || (e.mine ? PLACE : ''); if (im || el.textContent !== t) el.textContent = t; return null; }
+        if (!im) { el.textContent = ''; im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; el.appendChild(im); }
+        if (im.getAttribute('src') !== src) im.src = src;
+        return im;
+      }
       const KEEP = 20;     // changes Undo can take back
       const GUARD = 350;   // ms: a second tap this soon is the same tap (a double touch)
       const RECENT = 10;   // cards Recent keeps
@@ -359,10 +492,18 @@
         return { first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.firstDone && state.thenDone, undo: state.undo };
       }
 
-      // ---- Saving: the content is exactly { first, then, firstDone, thenDone, undo, day, recent, pairs }, and the settings
+      // ---- Saving: the content is { first, then, firstDone, thenDone, undo, day, recent, pairs }, with My cards' below, and the settings
       // { theme, sound, daily, pencils }, theme left out until one is chosen. (21Board keeps trying by itself.)
-      const save = () => Promise.resolve(Board21.save({ first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.thenDone, undo: state.undo, day: state.day,
-        recent: state.recent, pairs: state.pairs })).catch(() => {});
+      // With My cards, also mine, [{ key, name, emoji }], and each photo in its own field, 'pic:' and its key, so Board Sync
+      // keeps it in the Photos folder. A pinned window saves none.
+      const save = () => {
+        const d = { first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.thenDone, undo: state.undo, day: state.day, recent: state.recent, pairs: state.pairs };
+        if (mine.length && !pinned()) {
+          d.mine = mine.map(c => Object.assign({ key: c.key, name: c.name }, c.emoji ? { emoji: c.emoji } : {}));
+          for (const c of mine) if (pics[c.key]) d['pic:' + c.key] = pics[c.key];
+        }
+        return Promise.resolve(Board21.save(d)).catch(() => {});
+      };
       const saveConfig = () => Promise.resolve(Board21.saveConfig(config.theme ? { theme: config.theme, sound: config.sound, daily: config.daily, pencils: config.pencils } : { sound: config.sound, daily: config.daily, pencils: config.pencils })).catch(() => {});
       // Every change to the cards or their checks starts from what shows, puts what it was on Undo (the last 20), and is
       // saved with today's date. used: the ids of the cards it put on the window, newest first, for Recent. A change that
@@ -552,10 +693,10 @@
       function fillCard(slot, cur) {
         const card = $(slot), item = entryOf(cur[slot]);
         card.style.setProperty('--group', own(CAT_CONFIG, item.category) ? CAT_CONFIG[item.category].border : '#64748b');
-        const e = card.querySelector('.glyph .e');
-        if (e.textContent !== item.icon) e.textContent = item.icon;
-        const name = Board21.t(item.word);
-        card.querySelector('.name').textContent = name;
+        const im = putPicture(card.querySelector('.glyph .e'), item);
+        if (im && !im.onload) im.onload = () => layout();   // (a photo's shape is known once it loads)
+        const name = spokenName(item), nm = card.querySelector('.name'), shows = shownName(item);
+        if (nm.textContent !== shows) nm.textContent = shows;
         const done = !!cur[slot + 'Done'];
         card.classList.toggle('done', done);
         // (each card is a toggle: "First, Math" or "First, Math, done")
@@ -593,8 +734,16 @@
         const nameFits = fits(2);
         if (!nameFits && document.body.classList.contains('tight')) name.classList.add('wrap');   // (the last resort: whole, broken inside a word)
         // (air above and below the picture: a tenth of its space, 16 px at least, and 8 px or more at each side)
-        const e = card.querySelector('.glyph .e');
+        const e = card.querySelector('.glyph .e'), im = e.querySelector('img');
         const ph = pic.clientHeight, pw = pic.clientWidth, side = Math.max(8, pw * 0.06);
+        // (a photo: in its own shape, as big as that room allows, its em the short side's, for its corners and the check)
+        if (im) {
+          const nw = im.naturalWidth || 1, nh = im.naturalHeight || 1, k = Math.min(Math.max(24, pw - 2 * side) / nw, Math.max(24, ph - Math.max(16, ph * 0.1)) / nh);
+          const w = nw * k, h = nh * k;
+          im.style.width = w + 'px'; im.style.height = h + 'px'; e.style.fontSize = (Math.min(w, h) / 1.2) + 'px';
+          placeCheck(card);
+          return { wordFits, nameFits, picture: Math.max(w, h) / 1.2 };
+        }
         let room = Math.max(24, Math.min(ph - Math.max(16, ph * 0.1), pw * 0.8));
         e.style.fontSize = (room / 1.2) + 'px';
         if (e.offsetWidth > pw - 2 * side) { room = Math.max(24, room * (pw - 2 * side) / e.offsetWidth); e.style.fontSize = (room / 1.2) + 'px'; }
@@ -605,10 +754,11 @@
         const pic = card.querySelector('.pic'), e = card.querySelector('.glyph .e'), ck = card.querySelector('.check');
         const pr = pic.getBoundingClientRect(), er = e.getBoundingClientRect(), em = parseFloat(e.style.fontSize) || 0;
         const s = Math.max(25, 0.4 * em), ring = Math.max(3, Math.round(s * 0.09));   // (25 px: 14 px on the Chromebook board)
-        const cx = er.left + er.width / 2 - pr.left, cy = er.top + er.height / 2 - pr.top;
-        // (on the em box's bottom-right corner, kept 4 px and its ring inside the card, and off the name)
-        const x = Math.max(0, Math.min(cx + em / 2 - s, pic.clientWidth - s - ring - 4));
-        const y = Math.max(0, Math.min(cy + em / 2 - s, pic.clientHeight - s - ring - 4));
+        const cx = er.left + er.width / 2 - pr.left, cy = er.top + er.height / 2 - pr.top, im = e.querySelector('img');
+        // (on the em box's bottom-right corner, or a photo's, kept 4 px and its ring inside the card, and off the name)
+        const right = im ? er.right - pr.left : cx + em / 2, bottom = im ? er.bottom - pr.top : cy + em / 2;
+        const x = Math.max(0, Math.min(right - s, pic.clientWidth - s - ring - 4));
+        const y = Math.max(0, Math.min(bottom - s, pic.clientHeight - s - ring - 4));
         Object.assign(ck.style, { left: x + 'px', top: y + 'px', width: s + 'px', height: s + 'px' });
         ck.style.setProperty('--ck-ring', ring + 'px');
       }
@@ -617,10 +767,10 @@
         const room = () => { for (const s of slots) s.style.setProperty('--pen-room', body.classList.contains('nopens') ? 'clamp(8px, 4cqw, 30px)' : (s.querySelector('.pen').offsetWidth + 4) + 'px'); };
         const tryIt = cls => {
           body.classList.remove('side', 'stack'); body.classList.add(cls);
-          body.classList.toggle('nopens', !config.pencils); room();
+          body.classList.toggle('nopens', !config.pencils || locked()); room();
           let r = slots.map(fitCard);
           // (where either card has no room for the word and its pencil, both pencils step aside)
-          if (config.pencils && r.some(x => !x.wordFits)) { body.classList.add('nopens'); room(); r = slots.map(fitCard); }
+          if (config.pencils && !locked() && r.some(x => !x.wordFits)) { body.classList.add('nopens'); room(); r = slots.map(fitCard); }
           return { cls, picture: Math.min(...r.map(x => x.picture)), namesFit: r.every(x => x.nameFits) };
         };
         // Side by side or stacked, whichever gives the bigger picture (as Zones picks its row). Where only one of them
@@ -658,22 +808,30 @@
       let menuReady = false, menuNow = '', titleNow = null;
       const START_OVER = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';   // (the board's Reset picture)
       const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+      const PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+      const PHOTO = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-5 4 4 2.5-2.5L20 18"/></svg>';   // (no picture yet)
       function setMenu(cur) {
         if (!menuReady) return;
         const root = getComputedStyle(document.documentElement);
         const accent = root.getPropertyValue('--b21-accent').trim() || '#2563eb', plain = root.getPropertyValue('--b21-bg').trim() || '#ffffff';
-        const theme = themeNow(), en = c => Board21.ui(entryOf(c).word);
+        const theme = themeNow(), en = c => enName(entryOf(c));
         // (in a pair row, a card's name stays on one line, so a long row wraps at ➔)
         const whole = s => s.length <= 24 ? s.replace(/ /g, '\u00A0') : s;
+        // (the board shows 80 letters of a row, so where two long names would pass that, each ends in … a little sooner)
+        const cut = s => s.length > 37 ? s.slice(0, 36).trimEnd() + '…' : s;
+        const pairRow = x => {
+          const a = en({ id: x[0] }), b = en({ id: x[1] }), row = Board21.ui('pair', { first: whole(a), then: whole(b) });
+          return row.length <= 80 ? row : Board21.ui('pair', { first: whole(cut(a)), then: whole(cut(b)) });
+        };
         const items = [
           { id: 'undo', label: Board21.ui('menu.undo'), disabled: !cur.undo.length },
-          { id: 'change', label: Board21.ui('menu.change'), icon: PENCIL },
+          { id: 'change', label: Board21.ui('menu.change'), icon: PENCIL, disabled: locked() },   // (no picker on a locked board)
           { id: 'startOver', label: Board21.ui('startOver'), icon: START_OVER, disabled: !cur.firstDone && !cur.thenDone },
           { separator: true },
           // The pairs under their heading, each "Math ➔ Snack time" in English, then Save this pair: ticked when the cards
           // are a saved pair (a tap takes it off), greyed when five are saved and these cards aren't one.
           ...(state.pairs.length ? [{ heading: true, label: Board21.ui('pairs') }] : []),
-          ...state.pairs.map((x, i) => ({ id: 'pair:' + (i + 1), label: Board21.ui('pair', { first: whole(en({ id: x[0] })), then: whole(en({ id: x[1] })) }) })),
+          ...state.pairs.map((x, i) => ({ id: 'pair:' + (i + 1), label: pairRow(x) })),
           { id: 'save', label: Board21.ui('pairs.save'), checked: pairAt(cur) >= 0, disabled: pairAt(cur) < 0 && state.pairs.length >= PAIRS },
           { separator: true },
           // (Classic: the board's accent as a dot on the window's own background, so it never looks like a season, even
@@ -741,6 +899,7 @@
       let activeTarget = 'first', activeCategory = 'All', searchQuery = '', opener = null, recentNow = [];
       const pickerStops = () => [slotBtn.first, slotBtn.then, modalClose, searchInput, ...filterTabs.querySelectorAll('button'), ...aacGrid.querySelectorAll('button')];
       function pickerKeys(e) {
+        if (!sheet.hidden) { sheetKeys(e); return; }
         if (e.key === 'Escape') { e.preventDefault(); closePicker(); return; }
         if (e.key !== 'Tab') return;
         const stops = pickerStops(), first = stops[0], last = stops[stops.length - 1], at = document.activeElement;
@@ -752,9 +911,9 @@
       function renderSlots() {
         const cur = shown();
         for (const slot of ['first', 'then']) {
-          const b = slotBtn[slot], item = entryOf(cur[slot]), name = Board21.t(item.word), pic = b.querySelector('.pick-pic'), nm = b.querySelector('.pick-name');
-          if (pic.textContent !== item.icon) pic.textContent = item.icon;
-          if (nm.textContent !== name) nm.textContent = name;
+          const b = slotBtn[slot], item = entryOf(cur[slot]), name = spokenName(item), shows = shownName(item), nm = b.querySelector('.pick-name');
+          putPicture(b.querySelector('.pick-pic'), item);
+          if (nm.textContent !== shows) nm.textContent = shows;
           b.setAttribute('aria-pressed', String(activeTarget === slot));
           b.setAttribute('aria-label', Board21.t(slot === 'first' ? 'say.first' : 'say.then', { card: name }));
         }
@@ -763,11 +922,12 @@
       // The tab it starts on, and again for Then: Recent, or All while this window has used no card. The search empties.
       function startTab() {
         activeCategory = recentNow.length ? 'Recent' : 'All';
-        searchInput.value = ''; searchQuery = '';
+        searchInput.value = ''; searchQuery = ''; mineFull.hidden = true;
         renderCategories(); renderGrid();
         aacGrid.scrollTop = 0;
       }
       function openPicker(target, from) {
+        if (locked()) return;   // (a locked board: no picker, so no New card)
         activeTarget = target;
         opener = from || $(target);
         recentNow = state.recent.filter(known);
@@ -779,15 +939,17 @@
         document.addEventListener('keydown', pickerKeys);
         pickerBox.focus();   // (never the search box: a touch screen's keyboard would pop up)
       }
-      function closePicker() {
+      // (Lock closes it without taking the keyboard back: the board's Lock notice has it)
+      function closePicker(refocus = true) {
         if (!modal.classList.contains('active')) return;
+        closeSheet(false);
         const was = document.activeElement;
         modal.classList.remove('active');
         face.inert = false;
         Board21.window.setMinSize(null, null);
         Board21.window.setDragFromContent(true);
         document.removeEventListener('keydown', pickerKeys);
-        if (opener && opener.isConnected && opener.offsetParent && (modal.contains(was) || was === document.body || !was)) opener.focus();
+        if (refocus && opener && opener.isConnected && opener.offsetParent && (modal.contains(was) || was === document.body || !was)) opener.focus();
       }
       // A new First takes both checks off (Then waits for First), then the picker moves on to Then. A new Then takes its
       // own check off and closes the picker.
@@ -812,15 +974,22 @@
       function renderCategories() {
         const had = filterTabs.contains(document.activeElement);   // (a group chosen from the keyboard keeps the focus)
         filterTabs.innerHTML = '';
-        (recentNow.length ? ['Recent'] : []).concat(CATEGORIES).forEach(cat => {
+        (recentNow.length ? ['Recent'] : []).concat(pinned() ? [] : ['Mine'], CATEGORIES).forEach(cat => {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = `filter-tab-btn ${cat === activeCategory ? 'active' : ''}`;
+          btn.dataset.cat = cat;
           btn.textContent = Board21.t(cat === 'Recent' ? 'cat.recent' : cat === 'All' ? 'cat.all' : CAT_CONFIG[cat].word);
-          btn.onclick = () => { activeCategory = cat; renderCategories(); renderGrid(); };
+          btn.onclick = () => { activeCategory = cat; mineFull.hidden = true; renderCategories(); renderGrid(); };
           filterTabs.appendChild(btn);
         });
+        fitTabs();
         if (had) filterTabs.querySelector('.filter-tab-btn.active').focus();
+      }
+      // Where the tabs would take three rows, as in Ukrainian with Recent and My cards, they sit a little closer.
+      function fitTabs() {
+        filterTabs.classList.remove('snug');
+        if (new Set([...filterTabs.children].map(b => b.offsetTop)).size > 2) filterTabs.classList.add('snug');
       }
       function renderGrid() {
         aacGrid.innerHTML = '';
@@ -828,11 +997,24 @@
         // apostrophes (a keyboard types ' where the words have ’, as in м’яч), or soft hyphens (as in Природознавство).
         const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['`\u02bc\u2019\u00AD]/g, '').toLowerCase();
         const q = fold(searchQuery.trim());
-        let items = AAC_LIBRARY;
-        if (activeCategory === 'Recent') items = recentNow.map(id => AAC_LIBRARY.find(i => i.id === id));
-        else if (activeCategory !== 'All') items = items.filter(i => i.category === activeCategory);
-        if (q) items = items.filter(i => [Board21.t(i.word), Board21.ui(i.word), Board21.t(CAT_CONFIG[i.category].word), i.category].some(w => fold(w).includes(q)));
-        if (items.length === 0) {
+        // (My cards: New card first, then the teacher's cards, each with its pencil. All: the teacher's cards first.)
+        const theirs = pinned() ? [] : mine.map(c => mineEntry(c.key));
+        let items = theirs.concat(AAC_LIBRARY);
+        if (activeCategory === 'Recent') items = recentNow.map(entryById).filter(Boolean);
+        else if (activeCategory === 'Mine') items = theirs;
+        else if (activeCategory !== 'All') items = AAC_LIBRARY.filter(i => i.category === activeCategory);
+        if (q) items = items.filter(i => (i.mine ? [i.name] : [Board21.t(i.word), Board21.ui(i.word)]).concat([Board21.t(CAT_CONFIG[i.category].word), i.category]).some(w => fold(w).includes(q)));
+        const editing = activeCategory === 'Mine';
+        if (editing && !q) {
+          const nb = document.createElement('button');
+          nb.type = 'button'; nb.className = 'aac-tile-btn mine-new'; nb.id = 'mine-new';
+          const ni = document.createElement('span'); ni.className = 'aac-tile-icon'; ni.setAttribute('aria-hidden', 'true'); ni.innerHTML = PLUS;
+          const nl = document.createElement('span'); nl.className = 'aac-tile-label'; nl.textContent = Board21.t('mine.new');
+          nb.append(ni, nl);
+          nb.onclick = e => { if (again(e)) return; mark(e); newCard(); };
+          aacGrid.appendChild(nb);
+        }
+        if (items.length === 0 && !(editing && !q)) {
           const empty = document.createElement('div');
           empty.style.gridColumn = '1 / -1'; empty.style.textAlign = 'center'; empty.style.padding = '20px'; empty.style.color = 'var(--b21-muted, #64748b)';
           empty.textContent = Board21.t('search.none');
@@ -841,13 +1023,24 @@
         }
         items.forEach(item => {
           const btn = document.createElement('button');
-          btn.type = 'button'; btn.className = 'aac-tile-btn';
+          btn.type = 'button'; btn.className = 'aac-tile-btn' + (item.mine ? ' mine' : '');
+          btn.dataset.key = item.id;
           btn.style.setProperty('--tile-border', CAT_CONFIG[item.category].border);
-          const tileIcon = document.createElement('span'); tileIcon.className = 'aac-tile-icon'; tileIcon.textContent = item.icon;
-          const tileLabel = document.createElement('span'); tileLabel.className = 'aac-tile-label'; tileLabel.textContent = Board21.t(item.word);
+          const tileIcon = document.createElement('span'); tileIcon.className = 'aac-tile-icon'; putPicture(tileIcon, item);
+          const tileLabel = document.createElement('span'); tileLabel.className = 'aac-tile-label'; tileLabel.textContent = shownName(item);
           btn.append(tileIcon, tileLabel);
+          if (item.mine && !shownName(item)) btn.setAttribute('aria-label', spokenName(item));
           btn.onclick = e => selectItem(item, e);
-          aacGrid.appendChild(btn);
+          if (!(editing && item.mine)) { aacGrid.appendChild(btn); return; }
+          // (in My cards, its pencil, a button of its own beside it, so a screen reader reaches both)
+          const cell = document.createElement('div'); cell.className = 'mine-cell';
+          const pen = document.createElement('button');
+          pen.type = 'button'; pen.className = 'mine-edit'; pen.dataset.key = item.id;
+          pen.setAttribute('aria-label', Board21.t('mine.edit', { card: spokenName(item) }));
+          pen.innerHTML = '<span class="chip" aria-hidden="true">' + PENCIL + '</span>';
+          pen.onclick = e => { e.stopPropagation(); if (again(e)) return; mark(e); openSheet(item.id); };
+          cell.append(btn, pen);
+          aacGrid.appendChild(cell);
         });
         fitLabels();
       }
@@ -862,17 +1055,200 @@
         tight.filter(over).forEach(l => l.classList.add('wrap'));
       }
 
+      // ---- A teacher's card: New card, or a tile's pencil in My cards. Over the picker, which can't be reached while it's
+      // open: the picture (a photo from Open… or Paste, or an emoji from the board's emoji sheet; the last one chosen
+      // wins), and the name, which may stay empty. Done waits for a picture, and saves it. A photo is drawn again as a
+      // WebP, 512 × 512 at most (widgets/pictures.js). Delete card asks first, then takes the card out of My cards,
+      // Recent, the pairs, and Undo, and Classwork (First) or Free choice (Then) takes its place on the face. Escape or
+      // Cancel closes it, and the keyboard goes back to the tile. With 12 cards, New card says so and opens nothing.
+      const sheet = $('card-sheet'), sheetBox = sheet.querySelector('.card-box'), cardPic = $('card-pic'), cardName = $('card-name'), cardSay = $('card-say');
+      const cardDone = $('card-done'), cardDel = $('card-delete'), cardTitle = $('card-title'), cardAsk = $('card-ask'), cardFile = $('card-file'), mineFull = $('mine-full');
+      const clip = navigator.clipboard, canPaste = !!(clip && typeof clip.read === 'function');   // (elsewhere, Ctrl+V or ⌘V pastes)
+      $('card-paste').hidden = !canPaste;
+      const PIC_SAY = { big: 'pic.big', heic: 'pic.heic', type: 'pic.type', pixels: 'pic.pixels' };   // (anything else: pic.broken)
+      let editKey = null, draft = null, busy = 0, working = false, waitT = 0;
+      const newKey = () => { let k; do { k = 'mine-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => (b % 36).toString(36)).join(''); } while (mine.some(c => c.key === k)); return k; };
+      function newCard() {
+        if (mine.length >= MINE_MAX) { mineFull.hidden = false; say(Board21.t('mine.full')); return; }
+        openSheet(null);
+      }
+      function openSheet(key) {
+        const c = key ? mine.find(x => x.key === key) : null;
+        if (locked() || (key && !c)) return;
+        editKey = c ? c.key : null;
+        draft = { emoji: c ? c.emoji : '', src: c ? pics[c.key] || '' : '' };
+        cardName.value = c ? c.name : '';
+        cardTitle.hidden = !!c; cardDel.hidden = !c;
+        if (c) { sheet.removeAttribute('aria-labelledby'); sheet.setAttribute('aria-label', Board21.t('mine.edit', { card: spokenName(mineEntry(c.key)) })); }
+        else { sheet.removeAttribute('aria-label'); sheet.setAttribute('aria-labelledby', 'card-title'); }
+        cardAsk.hidden = true; cardSay.textContent = ''; mineFull.hidden = true; working = false;
+        sheet.hidden = false; pickerBox.inert = true;
+        drawDraft();
+        sheetBox.focus();   // (never the name box: a touch screen's keyboard would pop up)
+      }
+      function drawDraft() {
+        cardPic.textContent = '';
+        if (draft.src) { const im = document.createElement('img'); im.alt = ''; im.src = draft.src; cardPic.appendChild(im); }
+        else if (draft.emoji) { const e = document.createElement('span'); e.className = 'emo'; e.textContent = draft.emoji; cardPic.appendChild(e); }
+        else cardPic.innerHTML = PHOTO;
+        cardPic.classList.toggle('has', !!(draft.src || draft.emoji));
+        cardDone.disabled = working || !(draft.src || draft.emoji);
+      }
+      // Closed: the keyboard goes back to the card's pencil, or New card, when it was in the sheet.
+      function closeSheet(focus) {
+        if (sheet.hidden) return;
+        const had = sheet.contains(document.activeElement), key = editKey;
+        sheet.hidden = true; cardAsk.hidden = true; pickerBox.inert = false;
+        busy++; working = false; clearTimeout(waitT); editKey = null; draft = null;
+        if (focus === false || !had) return;
+        const back = (key && aacGrid.querySelector(`.mine-edit[data-key="${key}"]`)) || $('mine-new');
+        if (back) back.focus(); else pickerBox.focus();
+      }
+      // Done: the card saved, new at the end of My cards. A card on the face shows its new name and picture at once.
+      function finishSheet() {
+        if (!draft || working || !(draft.src || draft.emoji)) return;
+        const name = cardName.value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
+        let key = editKey;
+        if (key) {
+          const c = mine.find(x => x.key === key);
+          if (!c) { closeSheet(true); return; }
+          Object.assign(c, { name, emoji: draft.src ? '' : draft.emoji });
+        } else {
+          if (mine.length >= MINE_MAX) { closeSheet(true); newCard(); return; }
+          key = newKey();
+          mine.push({ key, name, emoji: draft.src ? '' : draft.emoji });
+        }
+        if (draft.src) pics[key] = draft.src; else delete pics[key];
+        for (const slot of ['first', 'then']) if (state[slot].id === key) state = Object.assign({}, state, { [slot]: cardOf(mineEntry(key)) });
+        save(); render(); renderGrid();
+        closeSheet(true);
+      }
+      function deleteCard() {
+        const key = editKey;
+        if (!key) return;
+        const gone = id => id === key, s = state, f = gone(s.first.id), t = gone(s.then.id);
+        mine = mine.filter(c => c.key !== key); delete pics[key];
+        state = Object.assign({}, s, {
+          first: f ? cardOf(AAC_LIBRARY.find(i => i.id === 'classwork')) : s.first, then: t ? cardOf(AAC_LIBRARY.find(i => i.id === 'free-play')) : s.then,
+          firstDone: f ? false : s.firstDone, thenDone: f || t ? false : s.thenDone,
+          undo: s.undo.filter(u => !gone(u[0]) && !gone(u[1])), recent: s.recent.filter(id => !gone(id)), pairs: s.pairs.filter(x => !gone(x[0]) && !gone(x[1]))
+        });
+        recentNow = recentNow.filter(id => !gone(id));
+        closeSheet(false);
+        save(); render(); renderCategories(); renderGrid();
+        const nb = $('mine-new'); if (nb) nb.focus();
+      }
+      // A photo, from Open… or Paste: Opening… shows when it takes a while. Only the last one chosen counts.
+      async function takePhoto(file) {
+        const n = ++busy;
+        working = true; drawDraft(); cardSay.textContent = '';
+        clearTimeout(waitT);
+        waitT = setTimeout(() => { if (n === busy) cardSay.textContent = Board21.t('pic.wait'); }, 300);
+        try {
+          const out = await BOARD21_PICTURES.prepare(file, { side: PHOTO_SIDE, still: true });
+          if (n !== busy || !draft) return;
+          draft = { emoji: '', src: out.src }; cardSay.textContent = '';
+        } catch (e) {
+          if (n === busy && draft) cardSay.textContent = Board21.t(PIC_SAY[e && e.why] || 'pic.broken');
+        } finally {
+          if (n === busy) { clearTimeout(waitT); working = false; if (draft) drawDraft(); }
+        }
+      }
+      // Paste reads the clipboard inside the tap. Blocked, it says how to allow it; with no picture, what to copy.
+      async function pastePic() {
+        const n = ++busy;
+        cardSay.textContent = '';
+        if (!document.hasFocus()) window.focus();
+        let got;
+        try { got = await clip.read(); } catch (e) {
+          if (n === busy && draft) cardSay.textContent = Board21.t(e && e.name === 'NotAllowedError' ? 'pic.blocked' : 'pic.empty');
+          return;
+        }
+        for (const it of got || []) {
+          const t = it.types.find(x => /^image\/(png|jpeg|gif|webp|avif)$/i.test(x)) || it.types.find(x => /^image\//i.test(x));
+          if (!t) continue;
+          const blob = await it.getType(t);
+          if (n === busy && draft) takePhoto(new File([blob], '', { type: t }));
+          return;
+        }
+        if (n === busy && draft) cardSay.textContent = Board21.t('pic.empty');
+      }
+      // An emoji, from the emoji sheet the board draws beside the window.
+      async function askEmoji() {
+        const n = ++busy;
+        working = false; clearTimeout(waitT); cardSay.textContent = ''; drawDraft();
+        let ch = null;
+        try { ch = await Board21.pickEmoji({ value: draft.emoji || null, title: Board21.t('mine.emoji') }); } catch (e) { ch = null; }
+        if (n !== busy || !draft || !isEmoji(ch)) return;
+        draft = { emoji: ch, src: '' }; drawDraft();
+      }
+      // (a second touch of a double touch, wherever it lands in the sheet, does nothing)
+      const tap = (el, fn) => el.addEventListener('click', e => { if (again(e)) return; mark(e); fn(e); });
+      tap($('card-open'), () => { cardFile.value = ''; cardFile.click(); });
+      cardFile.addEventListener('change', () => { const f = cardFile.files && cardFile.files[0]; if (f && draft) takePhoto(f); });
+      tap($('card-paste'), () => pastePic());
+      tap($('card-emoji'), () => askEmoji());
+      tap(cardDone, () => finishSheet());
+      tap($('card-cancel'), () => closeSheet(true));
+      tap(cardDel, () => { cardAsk.hidden = false; $('card-ask-cancel').focus(); });
+      tap($('card-ask-cancel'), () => { cardAsk.hidden = true; cardDel.focus(); });
+      tap($('card-ask-delete'), () => deleteCard());
+      cardName.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finishSheet(); } });
+      // A picture pasted while the sheet is open is its photo; text goes to the name box. (Closed, the board opens a window.)
+      document.addEventListener('paste', e => {
+        if (sheet.hidden || e.defaultPrevented || !draft) return;
+        const dt = e.clipboardData, f = dt && dt.files && dt.files[0];
+        if (f) { e.preventDefault(); takePhoto(f); return; }
+        if (e.target === cardName) return;
+        e.preventDefault();
+        cardSay.textContent = Board21.t('pic.empty');
+      });
+      // A file dropped while the sheet is open is its photo too. (Closed, the board opens a window.)
+      document.addEventListener('drop', e => {
+        if (sheet.hidden || e.defaultPrevented || !draft) return;
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) { e.preventDefault(); takePhoto(f); }
+      });
+      // Tab stays in the sheet, or in its question, and Escape closes the question, then the sheet.
+      function sheetKeys(e) {
+        const asking = !cardAsk.hidden;
+        if (e.key === 'Escape') { e.preventDefault(); if (asking) { cardAsk.hidden = true; cardDel.focus(); } else closeSheet(true); return; }
+        if (e.key !== 'Tab') return;
+        const stops = [...(asking ? cardAsk : sheetBox).querySelectorAll('button, input:not([type="file"])')].filter(b => !b.disabled && b.getClientRects().length && (asking || !cardAsk.contains(b)));
+        if (!stops.length) return;
+        const first = stops[0], last = stops[stops.length - 1], at = document.activeElement, inside = stops.includes(at);
+        if (e.shiftKey && (at === first || !inside)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && (at === last || !inside)) { e.preventDefault(); first.focus(); }
+      }
+
       // ---- Saved content and settings can come from an imported file, so they are checked before they are used: a card is
       // one from the library (found by its id), the done marks are true/false, an Undo step is two cards' ids and two
       // true/false marks, the day is a date, Recent is cards' ids, a pair is two, the theme is one of the six. Anything
       // else falls back to the usual board, or is dropped. A window saved before Recent and pairs has no Recent, so its
       // picker opens on All, and shows the three starting pairs.
-      const IDS = new Set(AAC_LIBRARY.map(i => i.id)), known = id => typeof id === 'string' && IDS.has(id);
+      // My cards: a card is a key of its own ('mine-' and letters or digits), a name (text, 40 letters at most) or none,
+      // and an emoji or none, up to 12. A photo is a data: URL of a PNG, JPEG, GIF, WebP, or AVIF, 4 MB at most. Anything
+      // else is dropped. A pinned window has none.
+      function readMine(d) {
+        mine = []; pics = {};
+        if (pinned() || !d || typeof d !== 'object' || !Array.isArray(d.mine)) return;
+        for (const c of d.mine) {
+          if (mine.length >= MINE_MAX) break;
+          if (!c || typeof c !== 'object' || typeof c.key !== 'string' || !MINE_RE.test(c.key) || mine.some(x => x.key === c.key)) continue;
+          if (c.name !== undefined && typeof c.name !== 'string') continue;
+          mine.push({ key: c.key, name: String(c.name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40), emoji: isEmoji(c.emoji) ? c.emoji : '' });
+          const src = d['pic:' + c.key];
+          if (typeof src === 'string' && src.length <= PIC_MAX && PIC_RE.test(src)) pics[c.key] = src;
+        }
+      }
+      // Content with a teacher's cards in a pinned window (just pinned): saved again without them, so a pin never keeps them.
+      const hasMine = d => !!d && typeof d === 'object' && ('mine' in d || Object.keys(d).some(x => x.startsWith('pic:')) || /"mine-/.test(JSON.stringify(d)));
+      const IDS = new Set(AAC_LIBRARY.map(i => i.id)), known = id => typeof id === 'string' && (IDS.has(id) || mine.some(c => c.key === id));
       function readState(d) {
         const ok = !!d && typeof d === 'object';
         const card = (c, defId) => {
           const id = c && typeof c === 'object' && typeof c.id === 'string' ? c.id : defId;
-          return cardOf(AAC_LIBRARY.find(i => i.id === id) || AAC_LIBRARY.find(i => i.id === defId));
+          return cardOf(entryById(id) || AAC_LIBRARY.find(i => i.id === defId));
         };
         const step = u => Array.isArray(u) && u.length === 4 && known(u[0]) && known(u[1]) && typeof u[2] === 'boolean' && typeof u[3] === 'boolean';
         return {
@@ -915,7 +1291,7 @@
         s.setProperty('--lowpad', low ? `calc(${low}px + var(--rwpk) + 5px)` : '0px'); s.setProperty('--clear-bottom', low + 'px');
         if (h + ',' + low !== clearNow) { clearNow = h + ',' + low; layout(); }   // (the frame may keep its size: no resize)
       }
-      addEventListener('resize', () => { layout(); if (modal.classList.contains('active')) fitLabels(); });   // (also when a font loads: the SDK sends resize)
+      addEventListener('resize', () => { layout(); if (modal.classList.contains('active')) { fitTabs(); fitLabels(); } });   // (also when a font loads: the SDK sends resize)
 
       // The usual board at once, in the window's language, until 21Board sends the saved one.
       render();
@@ -923,10 +1299,12 @@
       keepClear(ctx && ctx.window);
       Board21.on('resize', keepClear);
       config = readConfig(ctx && ctx.config);
+      readMine(ctx && ctx.data);
       state = readState(ctx && ctx.data);
       themeFrom(ctx && ctx.data);
       menuReady = true;
       render();
+      if (pinned() && hasMine(ctx && ctx.data)) save();
 
       // Undo, Change cards…, Start over, and a pair close the question first. Save this pair, a theme, Clear each day, Show
       // pencils, and Sound leave it open, unless the checks that show change. An id from an earlier release, such as a
@@ -944,7 +1322,21 @@
         else if (id === 'daily' || id === 'pencils' || id === 'sound') { config[id] = !config[id]; saveConfig(); render(); }
       });
       // Changed in another copy of 21Board (or an import): show it. (The chime plays only where it was tapped.)
-      Board21.on('data', data => { state = readState(data); themeFrom(data); render(); });
+      // My cards changed: the picker shows them, and a card's sheet closes once its card is gone.
+      Board21.on('data', data => {
+        const sig = () => mine.map(c => [c.key, c.name, c.emoji, (pics[c.key] || '').length].join()).join('|') + pinned(), was = sig();
+        readMine(data); state = readState(data); themeFrom(data);
+        if (!sheet.hidden && editKey && !mine.some(c => c.key === editKey)) closeSheet(true);
+        render();
+        if (modal.classList.contains('active') && sig() !== was) {
+          recentNow = recentNow.filter(known);
+          if (activeCategory === 'Mine' && pinned()) activeCategory = 'All';
+          renderCategories(); renderGrid();
+        }
+        if (pinned() && hasMine(data)) save();
+      });
+      // Locked: no pencils, Change cards… greyed, and the picker and a card's sheet close.
+      Board21.on('lock', on => { if (on) closePicker(false); render(); });
       // The window's settings changed in another copy, by an import, or by Reset….
       Board21.on('config', c => { config = readConfig(c); render(); });
       // (The board's accent changed: Classic's swatch follows it.)

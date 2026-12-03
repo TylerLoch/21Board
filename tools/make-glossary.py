@@ -183,7 +183,7 @@ add(C, 'search', 'Buscar', 'Поиск', 'Пошук', [],
 add(C, 'recent (a picker\'s first tab)', 'Recientes', 'Недавние', 'Нещодавні', [],
     'First/Then Board\'s card picker and the emoji picker: the ones used last, newest first. A plural that fits cards or emoji.')
 add(C, 'emoji', 'emoji', 'эмодзи', 'емодзі', [],
-    'Same in the plural. uk "емодзі", not "емоджі". The Faces tab is "Caritas", "Смайлики", "Смайлики".')
+    'Spanish plural "emojis", as in "3 emojis". Russian and Ukrainian stay the same. uk "емодзі", not "емоджі". The Faces tab is "Caritas", "Смайлики", "Смайлики".')
 add(C, 'next', 'Siguiente', 'Далее; следующий', 'Далі; наступний', ['HB-ES p15', 'HB-RU p15', 'NL-2023-10-UK p5'],
     'Button: "Siguiente", "Далее", "Далі". Adjective: "el próximo año", "следующий учебный год", "наступного тижня". uk never "следующий". "Next: Art": "Siguiente: Art", "Далее: Art", "Далі: Art".')
 add(C, 'previous', 'Anterior', 'Назад; предыдущий', 'Назад; попередній', [],
