@@ -3,21 +3,21 @@
 // board: menu rows and the title bar. English for now.
 // The cards' words are in widgets/cards.js, shared with the Task Timer. Their English is also saved with the board, so
 // older copies of 21Board can read it.
-// Change any text in quotes. Keep {card} and each emoji as they are. Rules: docs/TRANSLATING.md.
+// Change any text in quotes. Keep each name in { } and each emoji as they are. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {
-    first: { note: 'The word on the left card’s band, in capitals. Students read it. One word.', max: 8,
+    first: { note: 'The word on the left card’s band, in capitals. Also on the left slot at the top of the card picker. Students read it. One word.', max: 8,
       en: 'First',
       es: 'Primero',
       ru: 'Сначала',
       uk: 'Спочатку' },
-    then: { note: 'The word on the right card’s band, in capitals. What comes after the first card. Students read it. One word.', max: 8,
+    then: { note: 'The word on the right card’s band, in capitals. What comes after the first card. Also on the right slot at the top of the card picker. Students read it. One word.', max: 8,
       en: 'Then',
       es: 'Después',
       ru: 'Потом',
       uk: 'Потім' },
 
-    theme: { note: 'Menu heading over the six theme colors. Also the row’s name for screen readers. The menu shows it in English for now.', to: 'teacher',
+    theme: { note: 'What a screen reader hears as the name of the menu’s row of six theme colors. English for now, as the menu is.', to: 'teacher',
       en: 'Theme',
       es: 'Tema',
       ru: 'Тема',
@@ -53,7 +53,7 @@ Board21.words({
       ru: 'Спокойствие',
       uk: 'Спокій' },
 
-    'say.first': { note: 'What a screen reader says for the left card. {card} is the card’s name, such as Math. Also said after a tap on THEN before FIRST is done, and after Start over.',
+    'say.first': { note: 'What a screen reader says for the left card. {card} is the card’s name, such as Math. Also said after a tap on THEN before FIRST is done, and after Start over. Also what a screen reader says for that card’s slot in the picker.',
       en: 'First, {card}',
       es: 'Primero, {card}',
       ru: 'Сначала, {card}',
@@ -63,7 +63,7 @@ Board21.words({
       es: 'Primero, {card}, listo',
       ru: 'Сначала, {card}, готово',
       uk: 'Спочатку, {card}, готово' },
-    'say.then': { note: 'What a screen reader says for the right card. {card} is the card’s name. Also said when FIRST is marked done.',
+    'say.then': { note: 'What a screen reader says for the right card. {card} is the card’s name. Also said when FIRST is marked done. Also what a screen reader says for that card’s slot in the picker.',
       en: 'Then, {card}',
       es: 'Después, {card}',
       ru: 'Потом, {card}',
@@ -90,12 +90,12 @@ Board21.words({
       ru: 'Начать заново',
       uk: 'Почати знову' },
 
-    'picker.first': { note: 'Heading of the card picker for the left card. Also the screen reader name of that card’s pencil. It speaks to the one who chooses, often a student.',
+    'picker.first': { note: 'What a screen reader hears as the card picker’s name while it fills the left card. Also the screen reader name of that card’s pencil. It speaks to the one who chooses, often a student.',
       en: 'Choose a First card',
       es: 'Elige qué va primero',
       ru: 'Выбери, что сначала',
       uk: 'Вибери, що спочатку' },
-    'picker.then': { note: 'Heading of the card picker for the right card. Also the screen reader name of that card’s pencil. Choose what comes after.',
+    'picker.then': { note: 'What a screen reader hears as the card picker’s name while it fills the right card. Also the screen reader name of that card’s pencil. Choose what comes after.',
       en: 'Choose a Then card',
       es: 'Elige qué va después',
       ru: 'Выбери, что потом',
@@ -110,18 +110,18 @@ Board21.words({
       es: '🔍 Buscar tarjetas',
       ru: '🔍 Поиск карточек',
       uk: '🔍 Пошук карток' },
-    close: { note: 'Screen reader name of the ✕ button that closes the card picker.',
-      en: 'Close',
-      es: 'Cerrar',
-      ru: 'Закрыть',
-      uk: 'Закрити' },
     'search.none': { note: 'In the card picker when no card matches the search.',
       en: 'No cards match.',
       es: 'No hay tarjetas así.',
       ru: 'Таких карточек нет.',
       uk: 'Таких карток немає.' },
 
-    'cat.all': { note: 'First tab in the card picker. It shows every card.', max: 12,
+    'cat.recent': { note: 'The first tab in the card picker, once a card is used. The cards this window used last, newest first. One word.', max: 12,
+      en: 'Recent',
+      es: 'Recientes',
+      ru: 'Недавние',
+      uk: 'Нещодавні' },
+    'cat.all': { note: 'A tab in the card picker, after Recent. It shows every card.', max: 12,
       en: 'All',
       es: 'Todas',
       ru: 'Все',
@@ -164,7 +164,7 @@ Board21.words({
   },
   board: {
     'menu.undo': { note: 'Menu row. Takes back the last change to the cards or their checks. Greyed when there is nothing to undo.', en: 'Undo' },
-    'menu.change': { note: 'Menu row with the pencil. Opens the card picker on First.', en: 'Change cards…' },
+    'menu.change': { note: 'Menu row with the pencil. Opens the card picker on First. A pick there moves on to Then.', en: 'Change cards…' },
     'menu.daily': { note: 'Menu row with a check. On at first. Both checks come off each new day.', en: 'Clear each day' },
     'menu.pencils': { note: 'Menu row with a check. On at first. Shows the pencil on each card.', en: 'Show pencils' },
     'menu.sound': { note: 'Menu row with a check. A chime when a card is marked done. On at first.', en: 'Sound' },
@@ -172,13 +172,11 @@ Board21.words({
     'title.then': { note: 'The title bar once First is done. {card} is the Then card’s name.', en: 'Then: {card}' },
     'title.done': { note: 'The title bar once both cards are done.', en: 'All done' },
 
-    preset: { note: 'Menu heading over five ready-made pairs of cards.', en: 'Presets' },
-    'preset.default': { note: 'Menu rows under Presets name two cards each: First, then Then. Use the cards’ own words.', en: 'Classwork ➔ Free choice' },
-    'preset.workIpad': { note: 'The Then card is iPad / tablet.', en: 'Classwork ➔ iPad' },
-    'preset.deskBreak': { en: 'Sit at table ➔ Calm corner' },
-    'preset.cleanRecess': { note: 'The Then card is Playground / swings.', en: 'Clean up ➔ Playground' },
-    'preset.workSnack': { en: 'Math ➔ Snack time' }
+    pairs: { note: 'Menu heading over the teacher’s pairs of cards, up to five. Shown while a pair is saved.', en: 'Pairs' },
+    pair: { note: 'A menu row under Pairs. A tap puts both cards on the window. {first} and {then} are the cards’ names in English, such as Math ➔ Snack time.', en: '{first} ➔ {then}' },
+    'pairs.save': { note: 'Menu row with a check. Keeps the two cards on the window as a pair. Ticked when they are one, and a tap takes them off. Greyed when five are saved and these cards aren’t one.', en: 'Save this pair' }
   }
 });
 // Common words used here (edit them in sdk/board21.js):
 // b21.cancel  Cancel | Cancelar | Отмена | Скасувати
+// b21.done    Done | Listo | Готово | Готово
