@@ -11,14 +11,14 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-36';
+const VERSION = '2026.12.01-40';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'fdf89851';
+const BUILD = '2ba8f2c5';
 const FILES = {
-  './': 'b15e7c12f37a5220',
-  'index.html': 'b15e7c12f37a5220',
-  'board.js': 'a7ebf0c8db753996',
+  './': 'aae5f18f6915bc61',
+  'index.html': 'aae5f18f6915bc61',
+  'board.js': '1611c46c1f8a39c6',
   'sdk/board21.js': 'b50f2db2f978fd06',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '66f08fd9190f8a95',
@@ -35,7 +35,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '33c4ef1cf534deff',
+  'sdk/app.js': '637bb1e69ce8129a',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': 'c1f11d5345697386',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -51,8 +51,8 @@ const FILES = {
   'widgets/timer-old/words.js': 'fc1f860589e446b1',
   'widgets/stopwatch/index.html': '45c894eb21c5b981',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': '19a91d6f1d2a8a8b',
-  'widgets/task-timer/words.js': 'a2e49f7e31b2a4ce',
+  'widgets/task-timer/index.html': '31a5450e665b27cb',
+  'widgets/task-timer/words.js': 'e118386f7bee2141',
   'widgets/task-timer-old/index.html': '942a84d270fd33b1',
   'widgets/task-timer-old/words.js': '316edf69ebd23962',
   'widgets/calendar/index.html': 'b86358c3674abf77',

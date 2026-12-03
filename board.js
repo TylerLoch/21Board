@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-36';
-  const BOARD_BUILD = 'fdf89851';
+  const BOARD_VERSION = '2026.12.01-40';
+  const BOARD_BUILD = '2ba8f2c5';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -2673,6 +2673,8 @@
       }
       return out;
     },
+    // Keep going, as a Task Timer's autoNext() reads its config: on unless it's saved false.
+    keepGoing(c) { return !(c && typeof c === 'object' && !Array.isArray(c) && c.autoNext === false); },
     // A running Task Timer's ends, from its content and config read as its readState, fullOf, and ended() read them
     // (widgets/task-timer/index.html: keep the four in step): its current activity's end, then with Keep going each next
     // activity's at its full time from the end before, while that end has passed, to the last. [{ at, i, last }], none
@@ -2683,13 +2685,13 @@
       let i = n && Number.isInteger(d.activeIndex) && d.activeIndex >= 0 && d.activeIndex < n ? d.activeIndex : 0, at = n ? d.endsAt : null;
       if (!n || d.running !== true || typeof at !== 'number' || !isFinite(at) || at - now > ms(tasks[i]) + 3601000) return [];
       const out = [{ at, i, last: i === n - 1 }];
-      while (c && c.autoNext === true && at <= now && i < n - 1) { at += ms(tasks[++i]); out.push({ at, i, last: i === n - 1 }); }
+      while (this.keepGoing(c) && at <= now && i < n - 1) { at += ms(tasks[++i]); out.push({ at, i, last: i === n - 1 }); }
       return out;
     },
     // What a Task Timer on another page shows now, for the ones that follow it: with Keep going, the activity running now,
     // or All done from the last end once it has passed. Its content as it is otherwise.
     taskNow(d, c, now) {
-      const ends = c && c.autoNext === true ? this.taskEnds(d, c, now) : [], e = ends[ends.length - 1];
+      const ends = this.keepGoing(c) ? this.taskEnds(d, c, now) : [], e = ends[ends.length - 1];
       if (!e || (e.at > now && ends.length === 1)) return d;
       return Object.assign({}, d, e.at > now ? { activeIndex: e.i, endsAt: e.at } : { activeIndex: e.i, running: false, endsAt: null, secondsLeft: 0, alarm: false, endedAt: e.at });
     },

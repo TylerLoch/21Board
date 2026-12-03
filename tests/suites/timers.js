@@ -52,6 +52,13 @@ module.exports = T => {
     if (!await it.count()) { await p.keyboard.press('Escape'); return false; }
     await it.click(); return true;
   };
+  // Keep going off, for the checks that wait at time's up: it's on at first. From the window's menu, or from the editor's
+  // checkbox while the editor is open. A menu that stays open after its row closes with Escape.
+  const ttStop = async (p, ik) => {
+    if (await ttFrame(p, ik).locator('#view-edit:not(.hidden)').count()) await ttFrame(p, ik).locator('label.keep').click();
+    else if (await ttChoose(p, ik, 'autoNext') && await p.locator('#menu.open').count()) await p.keyboard.press('Escape');
+    ok(await eventually(() => p.evaluate(ik => (window.__board21.state.conf.get(ik) || {}).autoNext === false, ik)), '(Keep going off: time’s up waits for Start)');
+  };
   // Every frame of a page, the board's too, notes each note it plays (window.__audio, one entry for each AudioContext): when
   // it was set (wall, the wall clock), and its start (s) and stop (e) on the sound's clock, in seconds from then.
   const RING_SPY = () => {
@@ -268,6 +275,7 @@ module.exports = T => {
     const saved = page => page.evaluate(() => JSON.stringify(window.__board21.state.data.get('task-timer:1')));
     const fA = tt(A);
     ok(await eventually(() => started(fA)) && await A.evaluate(() => window.__board21.state.wins.get('task-timer:1').connected), 'Task Timer opens and connects');
+    await ttStop(A, 'task-timer:1');   // (time's up here waits for Start)
     // A schedule, made in its editor: Reading (1 min), Snack (2 min).
     await ttChoose(A, 'task-timer:1', 'open_edit');
     await ttTyped(fA); await ttTyped(fA);
@@ -405,7 +413,9 @@ module.exports = T => {
       `Русский: an activity’s picture opens the board’s emoji sheet in the window’s language, and Escape closes it (${ruTabs.join(', ')}; ${ruHint})`);
     await f2.locator('#btn-mode-sum').click();
     await done();
-    // Time's up, at 300 × 350 and 420 × 480: every word whole, the name left empty shown in Russian.
+    // Time's up, at 300 × 350 and 420 × 480: every word whole, the name left empty shown in Russian. (Keep going off: it
+    // waits for Start.)
+    await ttStop(A, ik);
     await sizeTo(300, 350);
     await f2.locator('#btn-playpause').click();
     await ends2(A, ik, 1500);
@@ -548,7 +558,9 @@ module.exports = T => {
     ok(await eventually(async () => (d = await saved()).tasks.length === 2, 2000) && d.activeIndex === 0 && d.running && Math.abs(d.endsAt - ends10) <= 1000,
       `✕ on Clean up while Reading runs: Reading stays, with the same time left (${d.activeIndex}, ${d.endsAt - ends10} ms)`);
 
-    // 11. An activity ends while the editor is open: its menu stays Done, and Done shows time's up.
+    // 11. An activity ends while the editor is open: its menu stays Done, and Done shows time's up. (Keep going off, from
+    // the editor's checkbox: time's up waits for Start.)
+    await ttStop(page, ik);
     await put(ttRun(1500, 0, TT_RWC.slice(0, 2)));
     ok(await eventually(async () => (await saved()).alarm === true) && await ttMenu(page, ik) === 'Done', `an activity ends with the editor open: its menu stays Done (${await ttMenu(page, ik)})`);
     await done();
@@ -582,6 +594,7 @@ module.exports = T => {
     const last = async () => (await said()).slice(-1)[0];
     let s;
     ok(await up(), '(the Task Timer starts)');
+    await ttStop(page, ik);   // (time's up here waits for Start)
 
     // 1. A slice tap does nothing while it runs, and picks the activity while paused.
     await put(ttRun(20 * 60000));
@@ -1278,6 +1291,7 @@ module.exports = T => {
     // translation (translate="no"): over the face, under the pie, and in what screen readers hear.
     await ttIn(page, ik, () => { window.__said = []; const el = document.getElementById('said'); new MutationObserver(() => { if (el.textContent) window.__said.push(el.innerHTML); }).observe(el, { childList: true, subtree: true, characterData: true }); });
     const ended = async () => { const e0 = (await saved()).endedAt; return () => eventually(async () => { const x = await saved(); return x.alarm === true && x.endedAt !== e0; }, 5000); };
+    await ttStop(page, ik);   // (time's up here waits for Start)
     let upNow = await ended();
     await put(plan(CARDS, { activeIndex: 1, running: true, endsAt: Date.now() + 1000, secondsLeft: 1 }));
     await upNow(); await page.waitForTimeout(400);
@@ -1796,6 +1810,7 @@ module.exports = T => {
     const tap = async ik => { await ttFrame(page, ik).locator(ik.startsWith('timer') ? '#display' : '#clock-task-time').click({ force: true }); await page.waitForTimeout(150); };   // (a window can make sound once tapped)
     const up = ik => eventually(() => ttIn(page, ik, () => state.alarm === true), 6000);
     const TT = await addWin(page, 'task-timer'); await ttUp(page, TT); await place(TT, 40, 40, 560, 420);
+    await ttStop(page, TT);   // (one end at a time: time's up here waits for Start)
     const T1 = await addWin(page, 'timer'); await place(T1, 700, 40, 520, 360);
 
     await part('30 seconds of sound', async () => {
@@ -1847,6 +1862,7 @@ module.exports = T => {
       for (const d of [A, B]) await d.c.addInitScript(RING_SPY);
       await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
       const tA = await addWin(A.p, 'task-timer');
+      await ttStop(A.p, tA);   // (Keep going off until it's turned on below)
       await saveData(A.p, tA, ttPlan()); await ttPut(A.p, tA, ttPlan());
       await exchange(A, B);
       const wid = (await winList(A.p)).find(x => x.ikey === tA).wid, tB = await ikOf(B.p, wid), devB = await B.p.evaluate(() => window.__board21.link.dev());
@@ -1973,7 +1989,82 @@ module.exports = T => {
     ok(seen.join() === 'green,yellow,red', `a Traffic Light on Follow timers follows a Task Timer: green, yellow in the warning, red at time’s up (${seen.join(', ')})`);
     await page.evaluate(k => window.__board21.closeWin(k, { quiet: true }), L);
 
-    // 3. Time's up: Time's up! over the next activity's name, in its color, the ✓ on the one that ended, and ▶ Start, waiting.
+    // 3. Keep going is on at first: checked in its menu, with nothing saved for it (only the warning is). At time's up the
+    // next activity starts by itself, from the end, under Time's up!.
+    const conf = async () => (await page.evaluate(k => window.__board21.state.conf.get(k), ik)) || {};
+    const menuOf = () => page.evaluate(k => { const row = i => i.separator ? '—' : i.heading ? `[${i.label}]` : i.choices ? i.choices.map(c => (c.checked ? '✓ ' : '') + c.label).join(', ') : i.sub ? `${i.label} › ` + i.sub.map(row).join(' | ') : (i.checked ? '✓ ' : '') + i.label; return window.__board21.state.wins.get(k).menuItems.map(row).join(' | '); }, ik);
+    const menu = await menuOf();
+    ok([/(^| \| )✓ Keep going( \||$)/, /(^| \| )Sound › ✓ Chime \| Beep \| Bell \| Marimba \| Gentle \| Alarm \| No sound \|.* Play sound( \||$)/, /\[Warning\] \| Off, 1m, ✓ 2m, 5m \| Warning sound( \||$)/].every(r => r.test(menu)),
+      `its menu: Keep going, checked, the Timer’s Sound with Chime at first and Play sound, Warning with 2 minutes at first, and Warning sound (${menu})`);
+    const c0 = await conf(), end = Date.now() + 1000;
+    await put(ttRun(0, 0, TT_RWC, { endsAt: end }));
+    await eventually(async () => (await saved()).activeIndex === 1, 4000); await page.waitForTimeout(300);
+    a = await face(); d = await saved();
+    ok(!('autoNext' in c0) && d.activeIndex === 1 && d.running && d.endsAt === end + 900000 && a.up && a.up.text === 'Time’s up!' && a.next && /Writing$/.test(a.next.text),
+      `with no Keep going saved, Writing starts by itself as Reading ends, under Time’s up! (${JSON.stringify({ conf: c0, i: d.activeIndex, running: d.running, from: d.endsAt - end, up: a.up, next: a.next })})`);
+    // In its editor, Keep going takes Schedule's place, checked in the accent with a ✓, and its hint under it. In English,
+    // Español, Русский, and Українська, at the editor's smallest size, the usual one, and filling the board: nothing cut,
+    // the box, the words, and Done apart and inside, the hint on one or two lines, and the words and Done 48 px targets.
+    const editing = async (p = page, fr = f) => { await ttChoose(p, ik, 'open_edit'); await fr.locator('#view-edit:not(.hidden)').waitFor(); };
+    const head = () => ttIn(page, ik, () => {
+      const box = e => { if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+      const hd = document.querySelector('#view-edit .edit-header'), cb = hd.querySelector('input[type="checkbox"], [role="checkbox"]'), $ = id => id && document.getElementById(id);
+      const name = cb && $(cb.getAttribute('aria-labelledby')), hint = cb && $(cb.getAttribute('aria-describedby')), tap = cb && cb.closest('label'), done = hd.querySelector('.done-pill');
+      const mark = tap && Array.from(tap.children).find(e => e !== cb && !e.contains(name)), tick = mark && mark.querySelector('svg');
+      const probe = document.createElement('i'); probe.style.color = 'var(--b21-accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove();
+      const lines = e => { if (!e) return 0; const g = document.createRange(); g.selectNodeContents(e); return new Set(Array.from(g.getClientRects(), r => Math.round(r.top))).size; };
+      const words = [name, hint, done].filter(Boolean).map(e => e.textContent.trim());
+      return { size: innerWidth + ' × ' + innerHeight, text: hd.textContent.replace(/\s+/g, ''), name: name && name.textContent.trim(), hint: hint && hint.textContent.trim(), done: done.textContent.trim(),
+        checked: !!cb && (cb.checked === true || cb.getAttribute('aria-checked') === 'true'), accent: !!mark && getComputedStyle(mark).backgroundColor === accent, tick: !!tick && getComputedStyle(tick).visibility !== 'hidden',
+        lines: lines(hint), boxes: { mark: box(mark), name: box(name), hint: box(hint), done: box(done), tap: box(tap) }, W: innerWidth, H: innerHeight,
+        cut: Board21.__audit().cut.filter(c => words.some(w => w && c.includes(w.slice(0, 12)))) };
+    });
+    const heads = [];
+    for (const lang of ['en', 'es', 'ru', 'uk']) {
+      if (lang !== 'en') ok(await setLanguage(page, ik, lang) && await ttUp(page, ik), `(the window in ${lang})`);
+      const W = wordsOf('task-timer', lang);
+      await editing();
+      for (const s of SIZES) {
+        await size(s);
+        const h = await head(), b = h.boxes, parts = [b.mark, b.name, b.hint, b.done];
+        const apart = parts.every((x, i) => parts.every((y, j) => j <= i || !x || !y || !meets(x, y)));
+        const inside = parts.every(x => x && x.x >= -0.5 && x.y >= -0.5 && x.x + x.w <= h.W + 0.5 && x.y + x.h <= h.H + 0.5);
+        if (h.name !== W.t('edit.keep') || h.hint !== W.t('edit.keep.hint') || h.text !== (h.name + h.hint + h.done).replace(/\s+/g, '') || !h.checked || !h.accent || !h.tick ||
+          h.lines < 1 || h.lines > 2 || !apart || !inside || h.cut.length || !b.tap || b.tap.h < 47.5 || b.done.h < 47.5)
+          heads.push(`${lang} ${named(s)}: ${JSON.stringify(h)}`);
+      }
+      await f.locator('#view-edit .done-pill').click(); await f.locator('#view-timer:not(.hidden)').waitFor();
+    }
+    ok(!heads.length, `in its editor, Keep going in place of Schedule, checked in the accent with a ✓, and its hint: in English, Español, Русский, and Українська, at the editor’s smallest size, 560 × 420, and filling the board, nothing cut, the box, words, and Done apart and inside, the hint on one or two lines, and 48 px targets (${heads.join(' | ') || 'all twelve'})`);
+    ok(await setLanguage(page, ik, 'en') && await ttUp(page, ik), '(English again)');
+    await size([560, 420]);
+    // The checkbox and the menu row are one setting. A tap on the hint unchecks it: saved, unchecked at once in another
+    // copy's editor, and then in the menu. The menu row checks it again, and that copy's box follows at once. There, the
+    // keyboard reaches it before Done, Space unchecks it, and screen readers hear its name, its hint, and its state.
+    const B = await ctx.newPage(); B.on('pageerror', e => errors.push(e.message));
+    await B.goto(BASE); await boardUp(B); await ttUp(B, ik);
+    const fB = ttFrame(B, ik), boxB = () => ttIn(B, ik, () => document.querySelector('#view-edit .edit-header input[type="checkbox"], #view-edit .edit-header [role="checkbox"]').checked);
+    await editing(B, fB); await editing();
+    await f.locator('#view-edit .edit-header').getByText(wordsOf('task-timer', 'en').t('edit.keep.hint')).click();
+    const offA = await eventually(async () => (await conf()).autoNext === false) && await eventually(async () => !await boxB());
+    await f.locator('#view-edit .done-pill').click(); await f.locator('#view-timer:not(.hidden)').waitFor();
+    const rowOff = await eventually(async () => /(^| \| )Keep going( \||$)/.test(await menuOf()));
+    ok(offA && rowOff, `a tap on the hint unchecks Keep going: saved, unchecked in another copy’s editor at once, and in the menu (${JSON.stringify({ conf: await conf(), there: await boxB(), menu: await menuOf() })})`);
+    await ttChoose(page, ik, 'autoNext');
+    if (await page.locator('#menu.open').count()) await page.keyboard.press('Escape');
+    const onB = await eventually(async () => (await conf()).autoNext === true && await boxB());
+    await fB.locator('#view-edit .done-pill').focus(); await B.keyboard.press('Shift+Tab');
+    const reached = await ttIn(B, ik, () => { const a = document.activeElement; return !!a && (a.type === 'checkbox' || a.getAttribute('role') === 'checkbox') && !!a.closest('.edit-header'); });
+    await B.keyboard.press('Space');
+    const offB = await eventually(async () => (await conf()).autoNext === false && !await boxB());
+    const EN = wordsOf('task-timer', 'en');
+    const sr = await fB.getByRole('checkbox', { name: EN.t('edit.keep'), exact: true, checked: false }).count();
+    const said = await ttIn(B, ik, () => { const cb = document.querySelector('#view-edit .edit-header input[type="checkbox"], #view-edit .edit-header [role="checkbox"]'), h = cb && document.getElementById(cb.getAttribute('aria-describedby')); return h ? h.textContent.trim() : ''; });
+    ok(onB && reached && offB && sr === 1 && said === EN.t('edit.keep.hint'), `the menu row checks it again and the other copy’s box follows at once. There, the keyboard reaches it before Done, Space unchecks it, and screen readers hear “Keep going”, its hint, and unchecked (${JSON.stringify({ onB, reached, offB, sr, said, conf: await conf() })})`);
+    await B.close();
+
+    // 4. Keep going off: Time's up! over the next activity's name, in its color, the ✓ on the one that ended, and ▶ Start,
+    // waiting.
     const ups = [];
     let upEn = 0;
     for (const [s, lang] of [[[300, 350], 'en'], [[560, 420], 'en'], ['fill', 'en'], [[300, 350], 'ru']]) {
@@ -2015,19 +2106,6 @@ module.exports = T => {
     ok(!whole.length, `in Español at time’s up, at 300 × 350 and 420 × 350 with a long next name, and 420 × 350 and 560 × 420: Time’s up!, the name, the time, and Start whole, inside, and apart, the time as big as the words over it, and Time’s up! about its English size (${whole.join(' | ') || 'all four'})`);
     ok(await setLanguage(page, ik, 'en') && await ttUp(page, ik), '(English again)');
     await size([560, 420]);
-
-    // 4. Keep going, in the menu: the next activity starts by itself, from the end, under Time's up!.
-    const menu = await page.evaluate(k => { const row = i => i.separator ? '—' : i.heading ? `[${i.label}]` : i.choices ? i.choices.map(c => (c.checked ? '✓ ' : '') + c.label).join(', ') : i.sub ? `${i.label} › ` + i.sub.map(row).join(' | ') : (i.checked ? '✓ ' : '') + i.label; return window.__board21.state.wins.get(k).menuItems.map(row).join(' | '); }, ik);
-    ok([/(^| \| )Keep going( \||$)/, /(^| \| )Sound › ✓ Chime \| Beep \| Bell \| Marimba \| Gentle \| Alarm \| No sound \|.* Play sound( \||$)/, /\[Warning\] \| Off, 1m, ✓ 2m, 5m \| Warning sound( \||$)/].every(r => r.test(menu)),
-      `its menu: Keep going, off, the Timer’s Sound with Chime at first and Play sound, Warning with 2 minutes at first, and Warning sound (${menu})`);
-    ok(await ttChoose(page, ik, 'autoNext') && await eventually(async () => ((await page.evaluate(k => window.__board21.state.conf.get(k), ik)) || {}).autoNext === true), '(Keep going, checked and saved)');
-    const end = Date.now() + 1000;
-    await put(ttRun(0, 0, TT_RWC, { endsAt: end }));
-    await eventually(async () => (await saved()).activeIndex === 1, 4000); await page.waitForTimeout(300);
-    a = await face(); d = await saved();
-    ok(d.activeIndex === 1 && d.running && d.endsAt === end + 900000 && a.up && a.up.text === 'Time’s up!' && a.next && /Writing$/.test(a.next.text),
-      `with Keep going, Writing starts by itself as Reading ends, under Time’s up! (${JSON.stringify({ i: d.activeIndex, running: d.running, from: d.endsAt - end, up: a.up, next: a.next })})`);
-    await ttChoose(page, ik, 'autoNext');
 
     // 5. The last activity ends on All done: 🎉 and every slice checked. Light and dark.
     const fin = [];
@@ -2073,8 +2151,7 @@ module.exports = T => {
     const ONE = [['📚', 'Reading', 20, '#4f8ef7'], ['✏️', 'Writing', 1, '#14b8a6'], ['🧹', 'Clean up', 1, '#a78bfa']];
     const chain = (end, i) => ttPlan(ONE, { activeIndex: i, running: true, endsAt: end, secondsLeft: 0 });
     const b1 = await page.evaluate(() => window.__board21.state.boardId);
-    const ik = await addWin(page, 'task-timer'); await ttUp(page, ik);
-    ok(await ttChoose(page, ik, 'autoNext'), '(Keep going)');
+    const ik = await addWin(page, 'task-timer'); await ttUp(page, ik);   // (Keep going is on at first: nothing is saved for it)
     await page.evaluate(() => window.__board21.pages.create({ end: true, name: 'Two' })); await page.waitForTimeout(800);
     const b2 = await page.evaluate(() => window.__board21.state.boardId);
     const L = await addWin(page, 'traffic-light');
