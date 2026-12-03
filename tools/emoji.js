@@ -96,9 +96,12 @@ const facingTag = t => (t === ',' ? '' : t.replace(/:$/, ''));
 // One JSON value per line inside the top list, so a change shows as a line in git.
 const lines = list => '[\n' + list.map(x => JSON.stringify(x)).join(',\n') + '\n]';
 
-function schoolJSON() {
-  delete require.cache[require.resolve('./emoji-school.js')];
-  const s = require('./emoji-school.js');
+// school.json's text: from tools/emoji-school.js as it is now, or from its exports, s (tools/words.js --apply).
+function schoolJSON(s) {
+  if (!s) {
+    delete require.cache[require.resolve('./emoji-school.js')];
+    s = require('./emoji-school.js');
+  }
   const out = {};
   for (const k of SECTIONS) out[k] = s[k];
   out.names = s.names;

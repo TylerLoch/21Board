@@ -7,7 +7,7 @@
  *                                             Common words, and rewrites each file's list of the common words it uses
  *   node tools/words.js --list <id>           every row of one table (common: the common words)
  *   node tools/words.js --glossary <id>       each row beside the docs/GLOSSARY.md entries its English uses
- *   node tools/words.js --sheet <id>          one Sheet tab as TSV
+ *   node tools/words.js --sheet <id>          one Sheet tab as TSV (emoji-school: the emoji picker's School words)
  *   node tools/words.js --apply <file.tsv>    brings Sheet edits back into the files, then checks
  *
  * A table is a widget's words.js (or an inline <script> that is one Board21.words(…) call in its page), the common
@@ -16,6 +16,9 @@
  * list of cards that each carry their words, which any widget may load). A widget with a table lists its
  * languages in the registry (the starter, in its manifest). The rules: docs/WIDGET-SDK.md, "Languages", and
  * docs/TRANSLATING.md.
+ * The emoji picker's School words (tools/emoji-school.js) aren't a table, so the count leaves them out. They're checked
+ * too, and they get a Sheet tab, id emoji-school: a line for each picture's class words and each name. --apply puts
+ * edits back in that file, keeps its layout, and rebuilds sdk/emoji/school.json.
  * It reads the SDK's own "// #region Words" (as tests/words.js does), so the two never disagree.
  * Required as a module (tests/words.js), it writes nothing. No dependencies.
  */
@@ -644,12 +647,78 @@ function check(opts = {}) {
 }
 // The emoji picker's School tab (tools/emoji-school.js): each picture's class words and its name, in all four languages,
 // with the same letter and word rules as a table. And sdk/emoji/ as tools/emoji.js --check sees it.
-const SCHOOL = 'tools/emoji-school.js';
+const SCHOOL = 'tools/emoji-school.js', SCHOOL_ID = 'emoji-school', SCHOOL_JSON = 'sdk/emoji/school.json';
+const runSchool = text => { const m = { exports: {} }; vm.runInNewContext(text, { module: m, exports: m.exports }, { filename: SCHOOL }); return m.exports; };
+// The School list as data, read without running it: 'use strict'; then module.exports = { … }; and comments. Each group
+// is a list of [emoji, en, es, ru, uk], and names maps an emoji to 'en|es|ru|uk'. Each text keeps its place in the file,
+// so --apply changes only the words it brings back. A row the check turns away is left out.
+function readSchool(rel, text) {
+  const toks = lex(text), k = { i: 0 }, isTok = (x, type, v) => x && x.t === type && x.v === v;
+  let root;
+  try {
+    if (isTok(toks[0], 'str', 'use strict')) k.i = isTok(toks[1], 'p', ';') ? 2 : 1;
+    if (!isTok(toks[k.i], 'id', 'module') || !isTok(toks[k.i + 1], 'p', '.') || !isTok(toks[k.i + 2], 'id', 'exports') || !isTok(toks[k.i + 3], 'p', '=')) throw new Error('shape');
+    k.i += 4;
+    root = parseValue(toks, k);
+    if (root.type !== 'obj') throw new Error('shape');
+    if (isTok(toks[k.i], 'p', ';')) k.i++;
+    if (k.i !== toks.length) throw new Error('shape');
+  } catch (e) { return { problem: `${rel}: it holds 'use strict'; and one module.exports = { … }; of lists and text in quotes. Nothing else.` }; }
+  const groups = [], names = new Map(), problems = [];
+  for (const en of root.entries) {
+    if (en.key === 'names' && en.node.type === 'obj') { for (const n of en.node.entries) if (n.node.type === 'val' && typeof n.node.value === 'string') names.set(n.key, n.node); continue; }
+    if (en.node.type !== 'arr') continue;
+    const rows = [], seen = new Set();
+    for (const it of en.node.items) {
+      if (it.type !== 'arr' || it.items.length !== 5 || it.items.some(x => x.type !== 'val' || typeof x.value !== 'string')) continue;
+      const emoji = it.items[0].value;
+      if (seen.has(emoji)) { problems.push(`${rel} line ${it.line}: ${emoji} is in ${en.key} twice. Keep one.`); continue; }
+      seen.add(emoji);
+      rows.push({ emoji, cells: it.items.slice(1) });
+    }
+    groups.push({ name: en.key, rows });
+  }
+  return { groups, names, problems };
+}
+// The School list as a Sheet tab: a line for each picture's class words, then its name when it has one, keyed by the
+// group and the emoji (subjects.📖, names.➕, extra.🧴). Its Note names the group. write() puts the words back in place.
+function schoolTable(r, Words) {
+  const text = r.read(SCHOOL), sc = readSchool(SCHOOL, text);
+  if (sc.problem) throw new Error(sc.problem);
+  const LANGS = ['en', 'es', 'ru', 'uk'], common = Words.COMMON_WORDS.window, rows = [], named = new Set();
+  const group = g => (g === 'extra' ? 'Not on the School tab. ' : ((common['b21.emoji.group.' + g] || {}).en || g[0].toUpperCase() + g.slice(1)) + '. ');
+  const add = (key, note, words, at) => rows.push({ key, line: 1, value: Object.assign({ note }, ...LANGS.map((l, i) => ({ [l]: words[i] }))), lines: {}, isObj: true, at });
+  const name = (emoji, where) => {
+    const node = sc.names.get(emoji), parts = node.value.split('|');
+    named.add(emoji);
+    if (parts.length === 4) add('names.' + emoji, where + 'The picture’s name.', parts, { node, was: parts });
+  };
+  for (const g of sc.groups) {
+    for (const x of g.rows) {
+      const has = sc.names.has(x.emoji) && !named.has(x.emoji);
+      add(g.name + '.' + x.emoji, group(g.name) + 'Class words, split by commas.' + (sc.names.has(x.emoji) || g.name === 'extra' ? '' : ' The first is its name.'), x.cells.map(c => c.value), { cells: x.cells });
+      if (has) name(x.emoji, group(g.name));
+    }
+  }
+  for (const emoji of sc.names.keys()) if (!named.has(emoji)) name(emoji, '');
+  const write = () => {
+    const edits = [];
+    for (const row of rows) {
+      const now = LANGS.map(l => row.value[l]);
+      if (row.at.node) { if (now.some((v, i) => v !== row.at.was[i])) edits.push([row.at.node, now.join('|')]); }
+      else row.at.cells.forEach((c, i) => { if (now[i] !== c.value) edits.push([c, now[i]]); });
+    }
+    return edits.sort((a, b) => b[0].s - a[0].s).reduce((out, [n, v]) => out.slice(0, n.s) + q(v) + out.slice(n.e), text);
+  };
+  return { id: SCHOOL_ID, file: SCHOOL, model: { sections: [{ name: 'window', rows }] }, Words, write };
+}
 function schoolProblems(r, LANGS, NAME) {
   if (!r.has(SCHOOL)) return [];
   const out = [], text = r.read(SCHOOL);
   let s;
-  try { const m = { exports: {} }; vm.runInNewContext(text, { module: m, exports: m.exports }, { filename: SCHOOL }); s = m.exports; } catch (e) { return [`${SCHOOL} doesn’t run: ${sentence(String(e && e.message || e))}`]; }
+  try { s = runSchool(text); } catch (e) { return [`${SCHOOL} doesn’t run: ${sentence(String(e && e.message || e))}`]; }
+  const sc = readSchool(SCHOOL, text);
+  out.push(...(sc.problem ? [sc.problem] : sc.problems));
   const lineOf = needle => { const i = text.indexOf(needle); return i < 0 ? 1 : lineAt(text, i); };
   const letters = (l, v, where) => {
     let x;
@@ -712,6 +781,7 @@ function table(id, r) {
     if (c.problem) throw new Error(c.problem);
     return { id, file: SDK, model: c.model, Words, write: () => commonText(r.read(SDK), c, Words), read: c };
   }
+  if (id === SCHOOL_ID && r.has(SCHOOL)) return schoolTable(r, Words);
   const t = tables(r).find(x => x.id === id);
   if (!t) throw new Error(`No words table for “${id}”.`);
   if (t.inline) throw new Error(`${t.file}: its table is inline. Edit it there.`);
@@ -781,7 +851,7 @@ function apply(tsv, opts = {}) {
   const head = rows.shift() || [], col = name => head.indexOf(name);
   if (COLUMNS.some(c => col(c) < 0)) return { writes, messages: ['That file isn’t a Sheet tab from --sheet. Its first line names the columns.'], changes: 0, conflicts: 0 };
   const keys = [...new Set(rows.map(x => fromCell(x[col('Key')] || '')))];
-  const ids = ['common'].concat(tables(r).filter(t => !t.inline).map(t => t.id));
+  const ids = ['common'].concat(tables(r).filter(t => !t.inline).map(t => t.id), r.has(SCHOOL) ? [SCHOOL_ID] : []);
   let tb = null;
   for (const id of ids) { try { const x = table(id, r); if (keys.every(k => rowsIn(x.model).some(y => y.row.key === k))) { tb = x; break; } } catch (e) { /* (a table that can't be read is checked on its own) */ } }
   if (!tb) return { writes, messages: ['No words table has every key in that file.'], changes: 0, conflicts: 0 };
@@ -818,6 +888,8 @@ function apply(tsv, opts = {}) {
   if (changes) {
     writes[tb.file] = tb.write();
     messages.push(`${tb.file}: ${changes} change${changes === 1 ? '' : 's'}.`);
+    // (the School list: sdk/emoji/school.json follows it, as node tools/emoji.js --school writes it)
+    if (tb.id === SCHOOL_ID) { writes[SCHOOL_JSON] = require('./emoji.js').schoolJSON(runSchool(writes[tb.file])); messages.push(`${SCHOOL_JSON}: rebuilt.`); }
   }
   return { writes, messages, changes, conflicts };
 }

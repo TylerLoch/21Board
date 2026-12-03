@@ -2,6 +2,8 @@
  * The emoji picker's School tab: class pictures in eight groups, each with class words in English, Spanish, Russian, and
  * Ukrainian. Search finds a picture by its class words, and a name a teacher types (Board21.suggestEmoji) gets its picture.
  * node tools/emoji.js writes sdk/emoji/school.json from this file, and node tools/words.js checks its words.
+ * Reviewers check the words in the words Sheet. node tools/words.js --sheet emoji-school prints the tab, and --apply
+ * brings their edits back here.
  *
  * Each row: [emoji, en, es, ru, uk]. Each language is a list of class words, split by commas.
  * names: the name a picture shows and screen readers say, en|es|ru|uk. Ours, for the class. A picture with no name here
