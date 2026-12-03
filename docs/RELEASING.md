@@ -149,8 +149,8 @@ Build, check, and publish each one again to its link in CLAUDE.md:
 - the Teacher Guide, after any change to the interface, a widget, or how the board behaves;
 - the Calculator manual, after any change to the Calculator;
 - the [words Sheet](https://docs.google.com/spreadsheets/d/107RhnGYFn33v23lR9u0lvW4Zh0ePw5TJz60BoHrne-U/edit), with
-  each changed widget's tab from `node tools/words.js --sheet <id>`, and the
-  [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet, with
+  each changed tab from `node tools/words.js --sheet <id>`. The School list's id is `emoji-school`;
+- the [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet, with
   every menu row change.
 
 Each one's README has the steps.
