@@ -1,6 +1,6 @@
 /*
  * Name Picker style: Groups.
- * The names go into 2 to 6 random groups, one card for each. Before the first draw every name waits on the stage as a
+ * The names go into 2 to 11 random groups, one card for each. Before the first draw every name waits on the stage as a
  * tile. On a draw the names gather into a stack, then deal out one at a time, Group 1, Group 2, … and round again, each
  * flying from the stack to its place, with a pop as it lands and a chime after the last: about 3 seconds for any class
  * (with Quick about 1½). Every name on the cards is one size, as large as the stage allows.
@@ -36,8 +36,8 @@ NamePicker.register('groups', {
 `,
   mount(root, host) {
     const P = 'groups-';
-    // The heading colors, Group 1 to Group 6: red, orange, yellow, green, blue, and purple.
-    const COLORS = ['--np-c1', '--np-c2', '--np-c3', '--np-c4', '--np-c6', '--np-c7'];
+    // The heading colors, Group 1 to Group 11: red, orange, yellow, green, blue, purple, cyan, pink, lime, tan, and gray.
+    const COLORS = ['--np-c1', '--np-c2', '--np-c3', '--np-c4', '--np-c6', '--np-c7', '--np-c5', '--np-c8', '--np-c9', '--np-c10', '--np-c11'];
     // How long the show takes (ms): the names gather into the stack, then each flies to its card. The last one lands
     // at about `all`, whatever the number of names.
     const NORMAL = { all: 2900, gather: 300, fly: 450 }, QUICK = { all: 1400, gather: 150, fly: 260 };
@@ -77,7 +77,7 @@ NamePicker.register('groups', {
       const m = Math.min(W, H), pad = clamp(m * 0.03, 5, 20), gap = clamp(m * 0.025, 4, 16);
       const most = Math.max(1, ...groups.map(g => g.length));
       const longest = Math.max(0.5, ...groups.flat().map(i => em(names[i], 700)));
-      const headW = em(Board21.t('groups.head', { n: k }), 750);
+      const headW = Math.max(...groups.map((_, i) => em(Board21.t('groups.head', { n: i + 1 }), 750)));   // (the widest heading)
       const max = clamp(H * 0.2, 12, 80);
       let best = null;
       for (let across = 1; across <= k; across++) {

@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-40';
-  const BOARD_BUILD = 'a0844c03';
+  const BOARD_VERSION = '2026.12.01-42';
+  const BOARD_BUILD = '426ec9f0';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -4463,7 +4463,9 @@
           continue;
         }
         if (i.choices) {
-          html += `<div class="menu-choices" role="group" aria-label="${esc(i.label)}">` + i.choices.map(c =>
+          // More than 6 go in two even rows, the first the longer: 2 to 6 over 7 to 11. (--across: how many in each.)
+          const across = i.choices.length > 6 ? Math.ceil(i.choices.length / 2) : 0;
+          html += `<div class="menu-choices${across ? ' two-rows' : ''}" ${across ? `style="--across:${across}" ` : ''}role="group" aria-label="${esc(i.label)}">` + i.choices.map(c =>
             `<button class="menu-choice" role="menuitemradio" aria-checked="${c.checked}" aria-label="${esc(c.label)}" data-act="widget" data-id="${esc(c.id)}">${esc(c.label)}</button>`).join('') + '</div>';
           continue;
         }

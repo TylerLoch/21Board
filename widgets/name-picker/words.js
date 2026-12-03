@@ -62,7 +62,7 @@ Board21.words({
       es: 'Mostrar ya',
       ru: 'Показать сразу',
       uk: 'Показати одразу' },
-    'go.makeGroups': { note: 'The main button in the Groups style. {n} is 1 to 6. It is the number in the menu, or fewer when there are fewer names.',
+    'go.makeGroups': { note: 'The main button in the Groups style. {n} is 1 to 11. It is the number in the menu, or fewer when there are fewer names.',
       en: { one: 'Make {n} group', other: 'Make {n} groups' },
       es: { one: 'Hacer {n} grupo', other: 'Hacer {n} grupos' },
       ru: { one: 'Сделать {n} группу', few: 'Сделать {n} группы', many: 'Сделать {n} групп', other: 'Сделать {n} группы' },
@@ -184,7 +184,7 @@ Board21.words({
       ru: 'Выбрано',
       uk: 'Вибрані' },
 
-    'groups.head': { note: 'Heading of each card in the Groups style. {n} is the group’s number, 1 to 6. The heading shrinks to fit its card.',
+    'groups.head': { note: 'Heading of each card in the Groups style. {n} is the group’s number, 1 to 11. The heading shrinks to fit its card.',
       en: 'Group {n}',
       es: 'Grupo {n}',
       ru: 'Группа {n}',
@@ -242,7 +242,7 @@ Board21.words({
     'style.groups': { note: 'Deals every name into groups.', en: 'Groups' },
     'style.bracket': { note: 'Puts every name in a tournament chart. The teacher taps who moves on.', en: 'Bracket' },
     'menu.winners': { note: 'Menu heading over a row of numbers from 1 to 6. How many names each pick takes. A screen reader also names that row with it.', en: 'Names at a time' },
-    'menu.groups': { note: 'Menu heading over a row of numbers from 2 to 6, in the Groups style. How many groups to make. A screen reader also names that row with it.', en: 'Groups' },
+    'menu.groups': { note: 'Menu heading over the numbers 2 to 11, in two rows, in the Groups style. How many groups to make. A screen reader also names that row with it.', en: 'Groups' },
 
     'menu.noRepeats': { note: 'Menu row with a check. Each name is picked once a round. On at first.', en: 'No repeats' },
     'menu.sound': { note: 'Menu row with a check and a speaker. Sounds for the show. On at first.', en: 'Sound' },

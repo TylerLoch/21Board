@@ -11,17 +11,17 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-40';
+const VERSION = '2026.12.01-42';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'a0844c03';
+const BUILD = '426ec9f0';
 const FILES = {
-  './': '532a60f6df2cf7b1',
-  'index.html': '532a60f6df2cf7b1',
-  'board.js': '89d6551958aa20a5',
+  './': '073c681c8ca24703',
+  'index.html': '073c681c8ca24703',
+  'board.js': '85aa14dc3983b843',
   'sdk/board21.js': 'dd8d663b80148154',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
-  'sdk/dev/board-shell.js': 'c2d2049a8aca3f6b',
+  'sdk/dev/board-shell.js': '8f4e61cb7c9a8703',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': 'a952f569f21519f1',
   'widgets/cards.js': '926d1814a853eadd',
@@ -35,7 +35,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '89f04fc671fbb887',
+  'sdk/app.js': '509b126d5853bb64',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': 'c1f11d5345697386',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -69,7 +69,7 @@ const FILES = {
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
-  'widgets/name-picker/index.html': 'a6b0e4f4c398d6d2',
+  'widgets/name-picker/index.html': '79da15a1469671d5',
   'widgets/name-picker/style-bigname.js': '6930076736447e0b',
   'widgets/name-picker/style-wheel.js': '0ec5c04897b187bf',
   'widgets/name-picker/style-spotlight.js': '00e098d90792c5e7',
@@ -80,9 +80,9 @@ const FILES = {
   'widgets/name-picker/vs-crest.js': '5215473e36a8b620',
   'widgets/name-picker/vs-comic.js': '282eeb9624080002',
   'widgets/name-picker/vs-flame.js': 'f7f0828ff757f68c',
-  'widgets/name-picker/style-groups.js': '5971b5b9cb40ba48',
+  'widgets/name-picker/style-groups.js': 'cfee5f4aa96a5a80',
   'widgets/name-picker/style-bracket.js': 'f156084fd455d96d',
-  'widgets/name-picker/words.js': 'f2c50691a0b0fdef',
+  'widgets/name-picker/words.js': 'dcbee2154afe891a',
   'widgets/first-then-board-old/index.html': 'd9c092b50565387e',
   'widgets/first-then-board-old/words.js': '0f0b49bae2afc122',
   'widgets/first-then-board/index.html': 'e3d2d6c4963ff577',

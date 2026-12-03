@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="a0844c03">
+<html lang="en" data-build="426ec9f0">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -510,6 +510,7 @@
     .menu.tight .menu-group .menu-item + .menu-item { position: relative; }
     .menu.tight .menu-group .menu-item + .menu-item::before { content: ''; position: absolute; top: 0; left: 48px; right: 14px; height: 1px; background: var(--border); }
     .menu-swatches, .menu-choices { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 12px 8px; max-width: 300px; }
+    .menu-choices.two-rows { display: grid; grid-template-columns: repeat(var(--across), max-content); justify-content: start; }   /* (more than 6: Menu.render) */
     .swatch {
       width: 38px; height: 38px; min-width: 0; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
       background: radial-gradient(circle, var(--sw) 0 45%, var(--swbg) 47%);

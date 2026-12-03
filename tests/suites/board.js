@@ -773,6 +773,38 @@ module.exports = T => {
       await closeMenu();
     }
     ok(kinds.join() === 'roomy,compact,compact tight', `in a roomy, a compact, and a tight menu (${kinds.join(' | ')})`);
+    // More than 6 go in two even rows, each from the left, the columns in line: 11 as 6 over 5, in order. Six or fewer
+    // stay one row (above). In a roomy, a compact, and a tight menu, “10” and “11” inside their circles, the chosen one’s
+    // ring clear of the row below, and no scrolling.
+    const ELEVEN = { id: 'n', label: 'Number', choices: Array.from({ length: 11 }, (_, i) => ({ id: 'n:' + (i + 1), label: String(i + 1), checked: i === 3 })) };
+    const rows2 = () => page.evaluate(() => {
+      const m = document.getElementById('menu'), box = document.querySelector('#menu .menu-choices'), pad = parseFloat(getComputedStyle(box).paddingLeft), left = box.getBoundingClientRect().left + pad;
+      const bs = [...document.querySelectorAll('#menu .menu-choice')].map(b => { const r = document.createRange(); r.selectNodeContents(b); const c = b.getBoundingClientRect();
+        return { t: b.textContent, top: c.top, bottom: c.bottom, left: c.left, w: r.getBoundingClientRect().width, room: c.width, on: b.getAttribute('aria-checked') === 'true',
+          ring: Math.max(0, ...getComputedStyle(b).boxShadow.split(/,(?![^(]*\))/).filter(s => !/inset/.test(s)).map(s => parseFloat((s.match(/-?[\d.]+px/g) || [])[3]) || 0)) }; });
+      const rows = [];
+      for (const b of bs) { const row = rows.find(r => Math.abs(r[0].top - b.top) < 1); if (row) row.push(b); else rows.push([b]); }
+      const on = bs.find(b => b.on), below = on && rows.find(r => r[0].top > on.bottom);
+      return { cls: m.className.replace(/\b(menu|open)\b/g, '').trim() || 'roomy', rows: rows.map(r => r.map(b => b.t).join(' ')), order: bs.map(b => b.t).join(' '),
+        lined: rows.every(r => Math.abs(r[0].left - left) < 0.5 && r.every((b, i) => Math.abs(b.left - rows[0][i].left) < 0.5)) && rows.every((r, i) => !i || r[0].top > rows[i - 1][0].bottom),
+        inside: bs.filter(b => b.t.length > 1).every(b => b.w <= b.room * 0.8 + 0.5), clear: !!below && below[0].top - on.bottom >= on.ring && on.ring >= 5,
+        scrolls: m.scrollHeight > m.clientHeight + 1 };
+    });
+    const seen2 = [];
+    for (let pad = 0; pad <= 22 && seen2.length < KINDS.length; pad = pad ? pad + 1 : 10) {
+      await setMenu(Array.from({ length: pad }, (_, i) => ({ id: 'i' + i, label: 'Item ' + i })).concat([ELEVEN])); await page.waitForTimeout(200); await openMenu();
+      const R = await rows2();
+      if (R.cls !== KINDS[seen2.length]) { await closeMenu(); continue; }
+      seen2.push(R.cls);
+      ok(R.rows.join(' / ') === '1 2 3 4 5 6 / 7 8 9 10 11' && R.order === '1 2 3 4 5 6 7 8 9 10 11' && R.lined && R.inside && R.clear && !R.scrolls,
+        `${R.cls} menu: 11 choices in two rows from the left, 6 over 5, the columns in line and in order; “10” and “11” inside their circles; the ring on 4 clear of the row below; no scrolling (${JSON.stringify(R)})`);
+      await closeMenu();
+    }
+    ok(seen2.join() === KINDS.join(), `two rows in a roomy, a compact, and a tight menu (${seen2.join(' | ')})`);
+    await setMenu([{ ...ELEVEN, choices: ELEVEN.choices.slice(0, 7) }]); await page.waitForTimeout(200); await openMenu();
+    const seven = await rows2();
+    ok(seven.rows.join(' / ') === '1 2 3 4 / 5 6 7' && seven.lined, `7 choices: 4 over 3 (${seven.rows.join(' / ')})`);
+    await closeMenu();
     await setMenu([{ id: 'r', label: 'Long', choices: [{ id: 'x'.repeat(200), label: '9' }] }]); await page.waitForTimeout(200);
     ok((await page.evaluate(() => window.__board21.state.wins.get('notes:1').menuItems[0].choices[0].id.length)) === 64, 'an id is cut to 64 characters');
     // The row counts as one of the 24 items.
