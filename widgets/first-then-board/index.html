@@ -6,7 +6,7 @@
   <script src="words.js"></script>
   <script src="../cards.js"></script>
   <script src="../pictures.js"></script>
-  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"2.2.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
+  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"2.3.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>First/Then Board</title>
   <style>
@@ -137,6 +137,44 @@
     .ask-btns #ask-start { background: var(--band); color: var(--on-band); border-color: var(--band); }
     .ask-btns button:focus-visible { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
 
+    /* ---- The student chooses Then. Until they do, the Then card shows the choices' pictures, small, side by side (or one
+       above another, where that makes them bigger), each on a soft square, with no name. fitCard sets their size. */
+    .minis { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; gap: var(--mgap, 8px); }
+    .many .minis { display: flex; }
+    .many .glyph, .many .check { display: none; }
+    .minis.col { flex-direction: column; }
+    .mini { flex: none; display: grid; place-items: center; width: var(--ms, 40px); height: var(--ms, 40px); border-radius: 18%; background: var(--b21-surface-2, #f3f4f6); }
+    .mini .me { display: block; line-height: 1; font-size: calc(var(--ms, 40px) * .6); }
+    .mini img { display: block; max-width: calc(var(--ms, 40px) * .82); max-height: calc(var(--ms, 40px) * .82); border-radius: 10%; }
+
+    /* A tap on it opens the choices across the window, under a lit THEN band, as big as the window allows: in a row, or one
+       above another where that gives bigger pictures. Each card shows its name under its picture where every name fits
+       whole in two lines at 14 px or more, else only its picture. Clear of the board's corner buttons, as the cards are.
+       placeChooser sets the sizes. */
+    #chooser { position: absolute; inset: 0; z-index: 40; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--ch-gap, 8px);
+               --pad: clamp(8px, 2.2vmin, 24px); --bw: clamp(3px, .55vmin, 7px);
+               padding: calc(var(--pad) + var(--top, 0px)) var(--pad) max(var(--pad), var(--lowpad, 0px)); background: var(--bg); }
+    #chooser[hidden] { display: none; }
+    #chooser * { box-sizing: border-box; }
+    .ch-band { flex: none; display: flex; align-items: center; justify-content: center; height: var(--ch-band, 48px); padding: 0 12px; overflow: hidden;
+               border-radius: clamp(10px, 2.4vmin, 30px); background: var(--band); color: var(--on-band); }
+    .ch-word { font-size: var(--ch-word, 24px); font-weight: 800; letter-spacing: .03em; line-height: 1.25; text-transform: uppercase; white-space: nowrap; }
+    .ch-row { flex: 1; min-height: 0; display: flex; gap: var(--ch-gap, 8px); }
+    #chooser.col .ch-row { flex-direction: column; }
+    .choice { flex: 1 1 0; min-width: 0; min-height: 0; margin: 0; display: flex; flex-direction: column; align-items: stretch; gap: var(--ch-in, 6px); padding: var(--ch-in, 6px);
+              border: var(--bw) solid var(--group, #64748b); border-radius: clamp(10px, 2.4vmin, 30px); background: var(--b21-surface, #f9fafb); color: var(--b21-text, #1f2937);
+              font: inherit; cursor: pointer; transition: transform .08s; }
+    .choice:active { transform: scale(.97); }
+    .choice:focus-visible { outline: 4px solid var(--b21-text, #111); outline-offset: 2px; }
+    .ch-pic { flex: 1; min-height: 0; display: grid; place-items: center; }
+    .ch-pic .e { display: block; line-height: 1.2; }
+    .ch-pic img { display: block; border-radius: .12em; }
+    .ch-name { flex: none; text-align: center; font-weight: 700; line-height: 1.15; font-size: var(--ch-fs, 18px); overflow-wrap: normal; word-break: normal; hyphens: none; }
+    #chooser.shy .ch-name { hyphens: manual; }
+    /* (where a name takes two lines, each name has room for two, so the pictures line up) */
+    #chooser.two .ch-name { min-height: 2.3em; display: flex; align-items: center; justify-content: center; }
+    .ch-name:empty, #chooser.nonames .ch-name { display: none; }
+
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
     @media (forced-colors: active) { .card { border: 3px solid; } .card.now { outline: 4px solid Highlight; } .check, .alldone { forced-color-adjust: none; } }
 
@@ -169,6 +207,33 @@
                  font: inherit; font-size: 16px; font-weight: 800; white-space: nowrap; cursor: pointer; }
     .pick-slot:focus-visible, .close-btn:focus-visible, .filter-tab-btn:focus-visible { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
     .picker-search-wrap { display: flex; align-items: center; min-height: 48px; padding: 2px 12px; background: var(--b21-surface, #ffffff); border: 2px solid var(--b21-border, #cbd5e1); border-radius: 20px; }
+    /* Choices: a switch beside the search, only for Then. On, each tap ticks a card or takes its tick off, 3 at most, and a
+       line under the search says so. A ticked card has the accent edge and a check in its corner (the left one in My cards,
+       where the pencil is). */
+    .picker-search-row { display: flex; align-items: stretch; gap: var(--pg); }
+    .picker-search-row .picker-search-wrap { flex: 1; min-width: 0; }
+    .choices-switch { flex: none; min-height: 48px; margin: 0; display: inline-flex; align-items: center; gap: 10px; padding: 0 16px 0 12px; border-radius: 20px;
+                      border: 2px solid var(--b21-border, #cbd5e1); background: var(--b21-surface, #ffffff); color: var(--b21-text, #1f2937);
+                      font: inherit; font-size: 16px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+    .choices-switch[hidden], .choices-hint[hidden] { display: none; }
+    .choices-switch[aria-checked="true"] { border-color: var(--b21-accent, #2563eb); }
+    .sw-track { position: relative; flex: none; width: 40px; height: 24px; border-radius: 12px; background: var(--b21-border, #cbd5e1); transition: background .15s; }
+    .sw-knob { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); transition: transform .15s; }
+    .choices-switch[aria-checked="true"] .sw-track { background: var(--b21-accent, #2563eb); }
+    .choices-switch[aria-checked="true"] .sw-knob { transform: translateX(16px); }
+    .choices-switch:focus-visible { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
+    .choices-hint { margin: 0; padding: 0 4px; font-size: 14px; font-weight: 700; line-height: 1.25; color: var(--b21-muted, #64748b); transition: color .2s; }
+    .choices-hint.nudge { color: var(--b21-text, #1f2937); }
+    .aac-tile-btn[aria-pressed="true"] { border-color: var(--b21-accent, #2563eb); box-shadow: 0 0 0 2px var(--b21-accent, #2563eb); }
+    /* (a ticked card's badge, drawn by the card itself so its picture and name stay its only parts: a disc, and a check) */
+    .aac-tile-btn[aria-pressed="true"]::before { content: ''; position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; pointer-events: none;
+            background: var(--b21-accent, #2563eb); box-shadow: 0 0 0 2px var(--b21-surface, #ffffff); }
+    .aac-tile-btn[aria-pressed="true"]::after { content: ''; position: absolute; top: 8px; right: 13px; width: 6px; height: 12px; pointer-events: none;
+            border: solid var(--b21-on-accent, #ffffff); border-width: 0 3px 3px 0; border-radius: 1px; transform: rotate(45deg); }
+    .mine-cell .aac-tile-btn[aria-pressed="true"]::before { right: auto; left: 4px; }
+    .mine-cell .aac-tile-btn[aria-pressed="true"]::after { right: auto; left: 13px; }
+    .pick-pic.many { display: flex; align-items: center; gap: 2px; font-size: 22px; }
+    .pick-pic.many img { max-width: 30px; max-height: 26px; border-radius: 5px; }
     .picker-search-input { width: 100%; border: none; outline: none; background: transparent; font-size: 16px; color: var(--b21-text, #0f172a); font-family: inherit; }
 
     /* The tabs: a second row in a narrow picker, so no group is out of sight */
@@ -322,7 +387,7 @@
       <div class="slot" id="slot-then">
         <div class="card" id="then" role="button" tabindex="0" aria-pressed="false">
           <div class="band"><span class="word" data-t="then">Then</span></div>
-          <div class="pic"><span class="glyph"><span class="e"></span></span><span class="check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 12.8l4.6 4.6L19.5 6.9"/></svg></span></div>
+          <div class="pic"><span class="glyph"><span class="e"></span></span><span class="check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 12.8l4.6 4.6L19.5 6.9"/></svg></span><div class="minis" aria-hidden="true"></div></div>
           <div class="name"></div>
         </div>
         <button type="button" class="pen" data-pen="then" aria-label="Choose a Then card" data-t-aria-label="picker.then"><span class="chip"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button>
@@ -330,6 +395,12 @@
       <div class="alldone"><span aria-hidden="true">🎉</span><span data-t="stamp">All done!</span></div>
     </div>
   </main>
+
+  <!-- The choices across the window, while the student chooses Then. Filled when it opens. Never saved. -->
+  <div id="chooser" role="dialog" aria-modal="true" hidden>
+    <div class="ch-band" aria-hidden="true"><span class="ch-word" data-t="then">Then</span></div>
+    <div class="ch-row" id="ch-row"></div>
+  </div>
 
   <!-- At All done, a tap on FIRST asks first. Never saved. -->
   <div id="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-line" hidden>
@@ -353,9 +424,13 @@
           <button type="button" class="pick-slot" id="pick-then" data-slot="then" aria-pressed="false"><span class="pick-pic" aria-hidden="true"></span><span class="pick-txt"><span class="pick-word" data-t="then">Then</span><span class="pick-name"></span></span></button>
           <button type="button" class="close-btn" id="picker-close" data-t="b21.done">Done</button>
         </div>
-        <div class="picker-search-wrap">
-          <input type="text" class="picker-search-input" id="search-input" placeholder="🔍 Search cards" aria-label="Search cards" data-t-placeholder="search.hint" data-t-aria-label="search">
+        <div class="picker-search-row">
+          <div class="picker-search-wrap">
+            <input type="text" class="picker-search-input" id="search-input" placeholder="🔍 Search cards" aria-label="Search cards" data-t-placeholder="search.hint" data-t-aria-label="search">
+          </div>
+          <button type="button" class="choices-switch" id="choices-switch" role="switch" aria-checked="false" aria-describedby="choices-hint" hidden><span class="sw-track" aria-hidden="true"><span class="sw-knob"></span></span><span data-t="choices">Choices</span></button>
         </div>
+        <p class="choices-hint" id="choices-hint" data-t="choices.hint" hidden>Pick 2 or 3 cards</p>
         <div class="filter-tabs" id="filter-tabs"></div>
       </div>
       <p class="mine-full" id="mine-full" data-t="mine.full" hidden>Up to 12 cards. Delete one first.</p>
@@ -467,15 +542,17 @@
       const GUARD = 350;   // ms: a second tap this soon is the same tap (a double touch)
       const RECENT = 10;   // cards Recent keeps
       const PAIRS = 5;     // pairs the menu keeps
+      const CHOOSE = 3;    // cards the student may choose Then from, at most (2 at least)
       // The pairs a new window starts with, and a window saved before there were pairs shows.
       const START_PAIRS = [['classwork', 'free-play'], ['clean-up', 'playground'], ['math', 'snack']];
 
       // The content: the cards, their checks, Undo (the cards and checks before each of the last 20 changes, oldest first,
       // as [first id, then id, firstDone, thenDone]), day, the date of the last change, recent, the ids of the last 10
       // cards this window used, newest first, and pairs, up to five [first id, then id]. Every copy of the board shares
-      // it, and a template never keeps it.
+      // it, and a template never keeps it. With choices, also choices, the 2 or 3 cards' ids the student chooses Then
+      // from, and chosen, true once they have; an Undo step then ends with them too.
       let state = { first: cardOf(AAC_LIBRARY[0]), then: cardOf(AAC_LIBRARY.find(i => i.id === 'free-play')), firstDone: false, thenDone: false, undo: [], day: null,
-                    recent: [], pairs: START_PAIRS.map(x => x.slice()) };
+                    recent: [], pairs: START_PAIRS.map(x => x.slice()), choices: null, chosen: false };
       // The window's settings (Board21.saveConfig): { theme, sound, daily, pencils }, theme left out until one is chosen. A
       // template keeps them. Classic is the theme until one is chosen, and Sound, Clear each day, and Show pencils start on.
       let config = { theme: undefined, sound: true, daily: true, pencils: true };
@@ -486,18 +563,37 @@
       // What shows now. With Clear each day, checks from an earlier day show as none, and there is nothing to undo, as in
       // Zones Check-In. Content with no day (saved before it was kept) shows its checks. Then waits for First: a Then
       // checked alone (an earlier release allowed it) shows as waiting, and the next change saves it off.
+      // Until the student chooses, Then is the first choice and isn't done, and a new day opens the choice again.
       const stale = () => config.daily && !!state.day && state.day !== today();
       function shown() {
-        if (stale()) return { first: state.first, then: state.then, firstDone: false, thenDone: false, undo: [] };
-        return { first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.firstDone && state.thenDone, undo: state.undo };
+        const ch = state.choices, old = stale(), wait = !!ch && (!state.chosen || old);
+        const then = wait && state.then.id !== ch[0] ? cardOf(entryOf({ id: ch[0] })) : state.then;
+        if (old) return { first: state.first, then, firstDone: false, thenDone: false, undo: [], choices: ch, chosen: false };
+        return { first: state.first, then, firstDone: state.firstDone, thenDone: state.firstDone && state.thenDone && !wait, undo: state.undo, choices: ch, chosen: !!ch && !wait };
       }
+      // Choices: 2 or 3 cards the window knows, once each, in the order the teacher picked them, or none. chosen counts only
+      // while Then is one of them. Until it counts, Then is the first, so an older release shows a card.
+      const toChoose = cur => !!cur.choices && !cur.chosen;
+      function tidy(s) {
+        const ch = Array.isArray(s.choices) ? s.choices.filter((id, i, all) => known(id) && all.indexOf(id) === i).slice(0, CHOOSE) : [];
+        if (ch.length < 2) { s.choices = null; s.chosen = false; return s; }
+        s.choices = ch;
+        s.chosen = s.chosen === true && ch.includes(s.then.id);
+        if (!s.chosen) s.then = cardOf(entryOf({ id: ch[0] }));
+        return s;
+      }
+      // What a screen reader hears for the choices: "Then, choose: Building blocks, Bubble popping, or Snack time", the list
+      // joined in the window's language.
+      const chooseLine = ids => { const cards = Board21.format.list(ids.map(id => spokenName(entryOf({ id }))), 'or'); return Board21.t('say.choose', { cards }); };
 
-      // ---- Saving: the content is { first, then, firstDone, thenDone, undo, day, recent, pairs }, with My cards' below, and the settings
+      // ---- Saving: the content is { first, then, firstDone, thenDone, undo, day, recent, pairs }, with choices and chosen while
+      // the student chooses Then, with My cards' below, and the settings
       // { theme, sound, daily, pencils }, theme left out until one is chosen. (21Board keeps trying by itself.)
       // With My cards, also mine, [{ key, name, emoji }], and each photo in its own field, 'pic:' and its key, so Board Sync
       // keeps it in the Photos folder. A pinned window saves none.
       const save = () => {
         const d = { first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.thenDone, undo: state.undo, day: state.day, recent: state.recent, pairs: state.pairs };
+        if (state.choices) { d.choices = state.choices; d.chosen = state.chosen; }
         if (mine.length && !pinned()) {
           d.mine = mine.map(c => Object.assign({ key: c.key, name: c.name }, c.emoji ? { emoji: c.emoji } : {}));
           for (const c of mine) if (pics[c.key]) d['pic:' + c.key] = pics[c.key];
@@ -508,14 +604,17 @@
       // Every change to the cards or their checks starts from what shows, puts what it was on Undo (the last 20), and is
       // saved with today's date. used: the ids of the cards it put on the window, newest first, for Recent. A change that
       // changes nothing keeps nothing (but a card used again moves to the front of Recent). Returns whether it changed.
+      const stepOf = s => s.choices ? [s.first.id, s.then.id, s.firstDone, s.thenDone, s.choices.slice(), s.chosen] : [s.first.id, s.then.id, s.firstDone, s.thenDone];
       function change(fn, used) {
-        const cur = shown(), before = [cur.first.id, cur.then.id, cur.firstDone, cur.thenDone];
-        const next = { first: cur.first, then: cur.then, firstDone: cur.firstDone, thenDone: cur.thenDone };
-        fn(next);
+        const cur = shown(), before = stepOf(cur);
+        const next = { first: cur.first, then: cur.then, firstDone: cur.firstDone, thenDone: cur.thenDone, choices: cur.choices && cur.choices.slice(), chosen: cur.chosen };
+        fn(next); tidy(next);
+        if (toChoose(next)) next.thenDone = false;
         const recent = used ? used.filter((id, i) => used.indexOf(id) === i).concat(state.recent.filter(id => !used.includes(id))).slice(0, RECENT) : state.recent;
-        const moved = ![next.first.id, next.then.id, next.firstDone, next.thenDone].every((v, i) => v === before[i]);
+        const moved = JSON.stringify(stepOf(next)) !== JSON.stringify(before);
         if (!moved && recent.join() === state.recent.join()) return false;
-        state = moved ? { first: next.first, then: next.then, firstDone: next.firstDone, thenDone: next.thenDone, undo: cur.undo.concat([before]).slice(-KEEP), day: today(), recent, pairs: state.pairs }
+        state = moved ? { first: next.first, then: next.then, firstDone: next.firstDone, thenDone: next.thenDone, undo: cur.undo.concat([before]).slice(-KEEP), day: today(), recent, pairs: state.pairs,
+                          choices: next.choices, chosen: next.chosen }
                       : Object.assign({}, state, { recent });
         render(); save();
         return moved;
@@ -525,8 +624,9 @@
         const cur = shown(), t = performance.now();
         if (!cur.undo.length || t - undoAt < GUARD) return;   // (a double touch takes back one change, not two)
         undoAt = t;
-        const rest = cur.undo.slice(), [f, th, fd, td] = rest.pop();
-        state = { first: cardOf(entryOf({ id: f })), then: cardOf(entryOf({ id: th })), firstDone: fd, thenDone: td, undo: rest, day: today(), recent: state.recent, pairs: state.pairs };
+        const rest = cur.undo.slice(), [f, th, fd, td, ch, chosen] = rest.pop();
+        state = tidy({ first: cardOf(entryOf({ id: f })), then: cardOf(entryOf({ id: th })), firstDone: fd, thenDone: td, undo: rest, day: today(), recent: state.recent, pairs: state.pairs,
+                       choices: ch ? ch.slice() : null, chosen: chosen === true });
         render(); save();
       }
 
@@ -562,15 +662,17 @@
       const mark = e => { lastAt = placed(e) ? { t: performance.now(), x: e.clientX, y: e.clientY } : { t: -Infinity, x: 0, y: 0 }; };
       function tapCard(slot, e) {
         if (again(e)) return;
-        const t = performance.now(); if (t - tapAt[slot] < GUARD) return; tapAt[slot] = t;   // (a double touch counts once)
         const cur = shown();
+        // (choosing is the one tap on Then that comes before First: it opens the choices across the window)
+        if (slot === 'then' && toChoose(cur)) { openChooser(e); return; }
+        const t = performance.now(); if (t - tapAt[slot] < GUARD) return; tapAt[slot] = t;   // (a double touch counts once)
         if (slot === 'then' && !cur.firstDone) { cue(); say(Board21.t('say.first', { card: nameOf(state.first) })); return; }
         if (slot === 'first' && cur.firstDone && cur.thenDone) { openAsk(); return; }
         const was = cur[slot + 'Done'];
         change(s => { s[slot + 'Done'] = !was; if (slot === 'first' && was) s.thenDone = false; });
         if (!was) {
           chime(state.firstDone && state.thenDone);
-          if (slot === 'first') { settle($('slot-then')); say(Board21.t('say.then', { card: nameOf(state.then) })); }
+          if (slot === 'first') { const now = shown(); settle($('slot-then')); say(toChoose(now) ? chooseLine(now.choices) : Board21.t('say.then', { card: nameOf(state.then) })); }
           else say(Board21.t('stamp'));
         } else say(Board21.t(slot === 'first' ? 'say.first' : 'say.then', { card: nameOf(state[slot]) }));
       }
@@ -603,8 +705,8 @@
       // A tap counts when the finger lifts, as in Zones Check-In: a browser sends no click while another finger is down (a
       // hand resting on the board, two students at once). A slide of more than 16 px isn't a tap, and a drag that moves the
       // window never gets here (the board keeps its lift). The click after a counted lift is the same tap; a click with no
-      // lift just before it counts (the mouse, the keyboard). Where the tap opens or closes the question, its touch ends
-      // there, so the browser's own click doesn't land on whatever is under the finger now.
+      // lift just before it counts (the mouse, the keyboard). Where the tap opens or closes the question or the choices, its
+      // touch ends there, so the browser's own click doesn't land on whatever is under the finger now.
       let liftAt = -Infinity;
       function onTap(el, fn) {
         const downs = new Map();
@@ -616,9 +718,9 @@
           downs.delete(e.pointerId);
           if (!at || Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 16) return;   // (a slide, not a tap)
           liftAt = performance.now();
-          const was = $('ask').hidden;
+          const open = () => $('ask').hidden + ' ' + $('chooser').hidden, was = open();
           fn(e);
-          ends = $('ask').hidden !== was;
+          ends = open() !== was;
         });
         el.addEventListener('touchend', e => { if (ends && e.cancelable) e.preventDefault(); ends = false; });
         el.addEventListener('click', e => { if (!e.detail || performance.now() - liftAt > 1000) fn(e); });
@@ -665,7 +767,7 @@
       onTap(askStart, () => {
         if (!askReady()) return;
         closeAsk(false);
-        change(s => { s.firstDone = false; s.thenDone = false; });
+        change(s => { s.firstDone = false; s.thenDone = false; s.chosen = false; });   // (and the choice opens again)
         $('first').focus();   // (now "First, Math": no sound, and nothing more said)
       });
       onTap(ask, e => { if (!askBox.contains(e.target) && askReady()) closeAsk(true); });
@@ -689,9 +791,141 @@
         while (f > 14 && !fits()) size(f = Math.max(14, f - 1));
       }
 
+      // ---- The choices. A tap on a Then still to choose opens them across the window, under a lit THEN band, each card a
+      // button with its picture, as big as the window allows. A tap on one fills Then, as one change Undo takes back, and
+      // the window shows its two cards again. A tap anywhere else, or Escape, closes them and picks none. As the question
+      // does, they take no tap for 350 ms after they open, so the second touch of a double touch picks none, and a pick
+      // ends its touch there, so it marks nothing under it. Never saved: another device's pick, the menu, or Undo closes them.
+      const chooser = $('chooser'), chRow = $('ch-row');
+      let chAt = -Infinity, chSig = '';
+      const chReady = () => performance.now() - chAt >= GUARD;
+      function openChooser(e) {
+        mark(e);
+        chAt = performance.now();
+        hush();
+        chooser.hidden = false; face.inert = true;
+        fillChooser(shown());
+        document.addEventListener('keydown', chooserKeys);
+        const b = chRow.querySelector('.choice'); if (b) b.focus();
+      }
+      function fillChooser(cur) {
+        chSig = cur.choices.join();
+        chooser.setAttribute('aria-label', chooseLine(cur.choices));
+        chRow.textContent = '';
+        for (const it of cur.choices.map(id => entryOf({ id }))) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'choice'; b.dataset.key = it.id;
+          b.style.setProperty('--group', own(CAT_CONFIG, it.category) ? CAT_CONFIG[it.category].border : '#64748b');
+          const pic = document.createElement('span'), e = document.createElement('span'), nm = document.createElement('span');
+          pic.className = 'ch-pic'; pic.setAttribute('aria-hidden', 'true'); e.className = 'e'; pic.appendChild(e);
+          const im = putPicture(e, it); if (im) im.onload = () => placeChooser();
+          nm.className = 'ch-name'; nm.textContent = shownName(it);
+          b.append(pic, nm);
+          b.setAttribute('aria-label', spokenName(it));
+          onTap(b, ev => pickChoice(it.id, ev));
+          chRow.appendChild(b);
+        }
+        placeChooser();
+      }
+      // Closed by the student: focus goes back to the Then card. Closed by itself: only if it was in the choices.
+      function closeChooser(focus) {
+        if (chooser.hidden) return;
+        const had = chooser.contains(document.activeElement) && document.hasFocus();
+        chooser.hidden = true; face.inert = false;
+        document.removeEventListener('keydown', chooserKeys);
+        if (focus === true || (focus === 'auto' && had)) $('then').focus();
+      }
+      function pickChoice(key, e) {
+        if (again(e) || !chReady()) return;
+        mark(e);
+        const cur = shown();
+        closeChooser(true);
+        if (!toChoose(cur) || !cur.choices.includes(key)) return;
+        change(s => { s.then = cardOf(entryOf({ id: key })); s.chosen = true; s.thenDone = false; });
+        settle($('slot-then'));
+        say(Board21.t('say.then', { card: nameOf(state.then) }));
+      }
+      // Tab stays on the choices, and Escape closes them. A held key picks nothing.
+      function chooserKeys(e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.repeat) { e.preventDefault(); return; }
+        if (e.key === 'Escape') { e.preventDefault(); closeChooser(true); return; }
+        if (e.key !== 'Tab') return;
+        e.preventDefault();
+        const t = [...chRow.querySelectorAll('.choice')], i = t.indexOf(document.activeElement);
+        if (t.length) t[i < 0 ? 0 : (i + (e.shiftKey ? t.length - 1 : 1)) % t.length].focus();
+      }
+      onTap(chooser, e => { if (e.target.closest('.choice') || again(e) || !chReady()) return; mark(e); closeChooser(true); });
+      // Their sizes: the band's word as big as its room allows. The cards in a row, or one above another where that gives
+      // bigger pictures. Their names at 14 px or more, whole in two lines, or none where one can't be or a card is under
+      // 112 px. Each picture as big as its card's room, and the pictures in a line.
+      function placeChooser() {
+        if (chooser.hidden) return;
+        const cs = getComputedStyle(chooser), px = v => parseFloat(v) || 0, set = (k, v) => chooser.style.setProperty(k, v + 'px');
+        const W = chooser.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight), H = chooser.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom);
+        const gap = Math.round(Math.max(6, Math.min(20, 0.022 * Math.min(innerWidth, innerHeight)))), band = Math.round(Math.max(40, Math.min(150, 0.16 * H, 0.2 * W)));
+        set('--ch-gap', gap); set('--ch-band', band);
+        const bandEl = chooser.querySelector('.ch-band'), word = bandEl.querySelector('.ch-word');
+        let ws = Math.max(14, Math.round(0.58 * band)); set('--ch-word', ws);
+        while (ws > 14 && word.offsetWidth > bandEl.clientWidth - 24) set('--ch-word', --ws);
+        const tiles = [...chRow.querySelectorAll('.choice')], n = tiles.length || 1, rowH = H - band - gap;
+        const fits = el => {
+          if (!el.textContent) return true;
+          const g = document.createRange(); g.selectNodeContents(el);
+          return el.getBoundingClientRect().height <= 2.05 * 1.15 * parseFloat(getComputedStyle(el).fontSize) && [...g.getClientRects()].every(q => q.width <= el.clientWidth + 1);
+        };
+        const allFit = () => tiles.every(b => fits(b.querySelector('.ch-name')));
+        const tryIt = col => {
+          chooser.classList.toggle('col', col);
+          chooser.classList.remove('nonames', 'shy', 'two');
+          const w = col ? W : (W - (n - 1) * gap) / n, h = col ? (rowH - (n - 1) * gap) / n : rowH;
+          set('--ch-in', Math.round(Math.max(4, Math.min(16, 0.06 * Math.min(w, h)))));
+          let names = w >= 112 && h >= 112;
+          if (names) {
+            const most = Math.round(Math.max(14, Math.min(0.11 * w, 0.1 * h, 64)));
+            let fs = most; set('--ch-fs', fs);
+            while (fs > 14 && !allFit()) set('--ch-fs', --fs);
+            // (a word with a soft hyphen breaks there only when the names can't fit whole)
+            if (!allFit() && tiles.some(b => b.textContent.includes('\u00AD'))) { chooser.classList.add('shy'); set('--ch-fs', fs = most); while (fs > 14 && !allFit()) set('--ch-fs', --fs); }
+            names = allFit();
+            chooser.classList.toggle('two', names && tiles.some(b => b.querySelector('.ch-name').getBoundingClientRect().height > 1.6 * 1.15 * fs));
+          }
+          if (!names) chooser.classList.add('nonames');
+          const pic = tiles[0] && tiles[0].querySelector('.ch-pic');
+          return { col, room: pic ? Math.min(pic.clientWidth, pic.clientHeight) : 0 };
+        };
+        const a = tryIt(false), b = tryIt(true);
+        if (b.room <= a.room) tryIt(false);
+        for (const t of tiles) {
+          const pic = t.querySelector('.ch-pic'), e = pic.querySelector('.e'), im = e.querySelector('img'), pw = pic.clientWidth, ph = pic.clientHeight;
+          if (im) {
+            const nw = im.naturalWidth || 1, nh = im.naturalHeight || 1, k = Math.min(0.92 * pw / nw, 0.92 * ph / nh);
+            im.style.width = nw * k + 'px'; im.style.height = nh * k + 'px'; e.style.fontSize = Math.min(nw, nh) * k / 1.2 + 'px';
+            continue;
+          }
+          const room = Math.max(16, Math.min(0.9 * ph, 0.88 * pw));
+          e.style.fontSize = room / 1.2 + 'px';
+          if (e.offsetWidth > 0.92 * pw) e.style.fontSize = (room / 1.2) * 0.92 * pw / e.offsetWidth + 'px';
+        }
+      }
+
       // ---- Drawing the face
+      // While the student chooses, the Then card shows the choices' pictures, small, and no name.
+      function fillMinis(card, cur) {
+        const items = cur.choices.map(id => entryOf({ id })), box = card.querySelector('.minis'), groups = new Set(items.map(i => i.category));
+        card.style.setProperty('--group', groups.size === 1 && own(CAT_CONFIG, items[0].category) ? CAT_CONFIG[items[0].category].border : '#64748b');
+        while (box.children.length > items.length) box.lastChild.remove();
+        while (box.children.length < items.length) { const m = document.createElement('span'), e = document.createElement('span'); m.className = 'mini'; e.className = 'me'; m.appendChild(e); box.appendChild(m); }
+        items.forEach((it, i) => { const im = putPicture(box.children[i].firstChild, it); if (im && !im.onload) im.onload = () => layout(); });
+        const nm = card.querySelector('.name'); if (nm.textContent) nm.textContent = '';
+        card.classList.remove('done');
+        card.setAttribute('aria-label', chooseLine(cur.choices));
+        card.removeAttribute('aria-pressed'); card.setAttribute('aria-haspopup', 'dialog');
+      }
       function fillCard(slot, cur) {
-        const card = $(slot), item = entryOf(cur[slot]);
+        const card = $(slot), item = entryOf(cur[slot]), many = slot === 'then' && toChoose(cur);
+        card.classList.toggle('many', many);
+        if (many) { fillMinis(card, cur); return; }
+        card.removeAttribute('aria-haspopup');
         card.style.setProperty('--group', own(CAT_CONFIG, item.category) ? CAT_CONFIG[item.category].border : '#64748b');
         const im = putPicture(card.querySelector('.glyph .e'), item);
         if (im && !im.onload) im.onload = () => layout();   // (a photo's shape is known once it loads)
@@ -714,6 +948,16 @@
         while (ws > floor && word.scrollWidth > word.clientWidth + 1) word.style.fontSize = --ws + 'px';
         const wordFits = word.scrollWidth <= word.clientWidth + 1;
         while (ws > 14 && word.scrollWidth > word.clientWidth + 1) word.style.fontSize = --ws + 'px';
+        // (the choices' small pictures: each as big as a row or a column of them allows, whichever is bigger. The face picks
+        // its layout as it would for one picture there, so it stays put when the student chooses.)
+        if (card.classList.contains('many')) {
+          const box = card.querySelector('.minis'), n = box.children.length || 1, pw = pic.clientWidth, ph = pic.clientHeight;
+          const padX = Math.max(8, 0.06 * pw), padY = Math.max(8, 0.08 * ph), gap = Math.round(Math.max(6, 0.05 * Math.min(pw, ph)));
+          const row = Math.min((pw - 2 * padX - (n - 1) * gap) / n, ph - 2 * padY), col = Math.min(pw - 2 * padX, (ph - 2 * padY - (n - 1) * gap) / n);
+          box.classList.toggle('col', col > row);
+          box.style.setProperty('--ms', Math.max(12, Math.floor(Math.max(row, col))) + 'px'); box.style.setProperty('--mgap', gap + 'px');
+          return { wordFits, nameFits: true, picture: Math.max(24, Math.min(ph - Math.max(16, ph * 0.1), pw * 0.8)) / 1.2 };
+        }
         const cw = card.clientWidth, ch = card.clientHeight;
         let fs = Math.round(Math.max(14, Math.min(0.125 * ch, 0.115 * cw, 130)));
         name.style.fontSize = fs + 'px';
@@ -786,6 +1030,7 @@
         tryIt(pick.cls);
         placePill();
         placeAsk();
+        placeChooser();
       }
       // All done: across the middle, just under the bands, never smaller than FIRST and THEN, never under 14 px.
       function placePill() {
@@ -814,7 +1059,9 @@
         if (!menuReady) return;
         const root = getComputedStyle(document.documentElement);
         const accent = root.getPropertyValue('--b21-accent').trim() || '#2563eb', plain = root.getPropertyValue('--b21-bg').trim() || '#ffffff';
-        const theme = themeNow(), en = c => enName(entryOf(c));
+        const theme = themeNow(), en = c => enName(entryOf(c)), many = !!cur.choices;
+        // (the choices in the title bar: "Then: Building blocks, Bubble popping, or Snack time", in English)
+        const enList = a => typeof Intl.ListFormat === 'function' ? new Intl.ListFormat('en', { type: 'disjunction' }).format(a) : a.join(', ');
         // (in a pair row, a card's name stays on one line, so a long row wraps at ➔)
         const whole = s => s.length <= 24 ? s.replace(/ /g, '\u00A0') : s;
         // (the board shows 80 letters of a row, so where two long names would pass that, each ends in … a little sooner)
@@ -826,13 +1073,13 @@
         const items = [
           { id: 'undo', label: Board21.ui('menu.undo'), disabled: !cur.undo.length },
           { id: 'change', label: Board21.ui('menu.change'), icon: PENCIL, disabled: locked() },   // (no picker on a locked board)
-          { id: 'startOver', label: Board21.ui('startOver'), icon: START_OVER, disabled: !cur.firstDone && !cur.thenDone },
+          { id: 'startOver', label: Board21.ui('startOver'), icon: START_OVER, disabled: !cur.firstDone && !cur.thenDone && !(many && cur.chosen) },
           { separator: true },
           // The pairs under their heading, each "Math ➔ Snack time" in English, then Save this pair: ticked when the cards
-          // are a saved pair (a tap takes it off), greyed when five are saved and these cards aren't one.
+          // are a saved pair (a tap takes it off), greyed when five are saved and these cards aren't one, or while Then is a choice.
           ...(state.pairs.length ? [{ heading: true, label: Board21.ui('pairs') }] : []),
           ...state.pairs.map((x, i) => ({ id: 'pair:' + (i + 1), label: pairRow(x) })),
-          { id: 'save', label: Board21.ui('pairs.save'), checked: pairAt(cur) >= 0, disabled: pairAt(cur) < 0 && state.pairs.length >= PAIRS },
+          { id: 'save', label: Board21.ui('pairs.save'), checked: !many && pairAt(cur) >= 0, disabled: many || (pairAt(cur) < 0 && state.pairs.length >= PAIRS) },
           { separator: true },
           // (Classic: the board's accent as a dot on the window's own background, so it never looks like a season, even
           // on an Orange board, whose accent is Autumn's color)
@@ -843,7 +1090,7 @@
         ];
         const sig = JSON.stringify(items);
         if (sig !== menuNow) { menuNow = sig; Board21.menu.set(items); }
-        const title = cur.firstDone && cur.thenDone ? Board21.ui('title.done') : cur.firstDone ? Board21.ui('title.then', { card: en(cur.then) }) : Board21.ui('title.first', { card: en(cur.first) });
+        const title = cur.firstDone && cur.thenDone ? Board21.ui('title.done') : cur.firstDone ? Board21.ui('title.then', { card: toChoose(cur) ? enList(cur.choices.map(id => en({ id }))) : en(cur.then) }) : Board21.ui('title.first', { card: en(cur.first) });
         if (title !== titleNow) { titleNow = title; Board21.window.setTitle(title); }
       }
 
@@ -851,6 +1098,8 @@
         const cur = shown();
         // (the question closes by itself once the cards or the checks that show change: another device, a new day)
         if (!ask.hidden && sigOf(cur) !== askSig) closeAsk('auto');
+        // (the choices close by themselves once there is nothing to choose, and show what changed)
+        if (!chooser.hidden) { if (!toChoose(cur)) closeChooser('auto'); else if (cur.choices.join() !== chSig) fillChooser(cur); }
         document.body.dataset.theme = themeNow();
         fillCard('first', cur); fillCard('then', cur);
         const all = cur.firstDone && cur.thenDone;
@@ -859,13 +1108,13 @@
         document.body.classList.toggle('all', all);
         if (!$('first').classList.contains('now')) { clearTimeout(cueT); $('first').classList.remove('cue', 'cue-still'); $('slot-then').classList.remove('shake'); }
         // (a waiting Then: screen readers add dimmed or unavailable. It still takes the tap, for the cue.)
-        if (cur.firstDone) $('then').removeAttribute('aria-disabled'); else $('then').setAttribute('aria-disabled', 'true');
+        if (cur.firstDone || toChoose(cur)) $('then').removeAttribute('aria-disabled'); else $('then').setAttribute('aria-disabled', 'true');
         layout();
         setMenu(cur);
         if (modal.classList.contains('active')) renderSlots();
       }
 
-      // ---- Pairs. A pair fills both cards and takes both checks off, as one change Undo takes back. Save this pair keeps
+      // ---- Pairs. A pair fills both cards and takes both checks off, as one change Undo takes back. Then is one card again. Save this pair keeps
       // the cards that show as a pair, at the end, up to five, and takes them off when they're one already. Saved again
       // before the pairs change any other way, they go back where they were.
       const pairAt = cur => state.pairs.findIndex(x => x[0] === cur.first.id && x[1] === cur.then.id);
@@ -873,11 +1122,11 @@
       function usePair(i) {
         const x = state.pairs[i];
         if (!x) return;
-        change(s => { s.first = cardOf(entryOf({ id: x[0] })); s.then = cardOf(entryOf({ id: x[1] })); s.firstDone = false; s.thenDone = false; }, x.slice());
+        change(s => { s.first = cardOf(entryOf({ id: x[0] })); s.then = cardOf(entryOf({ id: x[1] })); s.firstDone = false; s.thenDone = false; s.choices = null; s.chosen = false; }, x.slice());
       }
       function savePair() {
         const cur = shown(), i = pairAt(cur), key = cur.first.id + '|' + cur.then.id, pairs = state.pairs.filter((x, j) => j !== i);
-        if (i < 0 && pairs.length >= PAIRS) return;
+        if (cur.choices || (i < 0 && pairs.length >= PAIRS)) return;
         if (i >= 0) lastOff = { key, at: i, rest: JSON.stringify(pairs) };
         else {
           const back = !!lastOff && lastOff.key === key && lastOff.rest === JSON.stringify(pairs);
@@ -897,7 +1146,8 @@
       const modal = $('picker-modal'), modalTitle = $('picker-title'), modalClose = $('picker-close'), filterTabs = $('filter-tabs'), aacGrid = $('aac-grid'), searchInput = $('search-input');
       const pickerBox = document.querySelector('.picker-box'), face = $('face'), slotBtn = { first: $('pick-first'), then: $('pick-then') };
       let activeTarget = 'first', activeCategory = 'All', searchQuery = '', opener = null, recentNow = [];
-      const pickerStops = () => [slotBtn.first, slotBtn.then, modalClose, searchInput, ...filterTabs.querySelectorAll('button'), ...aacGrid.querySelectorAll('button')];
+      const choicesSwitch = $('choices-switch'), choicesHint = $('choices-hint');
+      const pickerStops = () => [slotBtn.first, slotBtn.then, modalClose, searchInput, ...(choicesSwitch.hidden ? [] : [choicesSwitch]), ...filterTabs.querySelectorAll('button'), ...aacGrid.querySelectorAll('button')];
       function pickerKeys(e) {
         if (!sheet.hidden) { sheetKeys(e); return; }
         if (e.key === 'Escape') { e.preventDefault(); closePicker(); return; }
@@ -908,16 +1158,64 @@
       }
       // Each slot: its card's picture and name, chosen or not. Screen readers hear "First, Math", and the picker's name says
       // which card a pick fills.
+      // With Choices on, the THEN slot shows the ticked cards' pictures, small, and Choices.
       function renderSlots() {
         const cur = shown();
         for (const slot of ['first', 'then']) {
-          const b = slotBtn[slot], item = entryOf(cur[slot]), name = spokenName(item), shows = shownName(item), nm = b.querySelector('.pick-name');
-          putPicture(b.querySelector('.pick-pic'), item);
+          const b = slotBtn[slot], item = entryOf(cur[slot]), nm = b.querySelector('.pick-name'), pp = b.querySelector('.pick-pic'), many = slot === 'then' && ticking;
+          let shows = shownName(item), label = Board21.t(slot === 'first' ? 'say.first' : 'say.then', { card: spokenName(item) });
+          pp.classList.toggle('many', many);
+          if (many) {
+            pp.textContent = '';
+            for (const id of ticks) { const e = document.createElement('span'); putPicture(e, entryOf({ id })); pp.appendChild(e); }
+            shows = Board21.t('choices');
+            label = ticks.length > 1 ? chooseLine(ticks) : Board21.t('say.then', { card: spokenName(entryOf({ id: ticks[0] })) });
+          } else putPicture(pp, item);
           if (nm.textContent !== shows) nm.textContent = shows;
           b.setAttribute('aria-pressed', String(activeTarget === slot));
-          b.setAttribute('aria-label', Board21.t(slot === 'first' ? 'say.first' : 'say.then', { card: name }));
+          b.setAttribute('aria-label', label);
         }
         modalTitle.textContent = Board21.t(activeTarget === 'first' ? 'picker.first' : 'picker.then');
+        renderSwitch();
+      }
+      // ---- Choices, in the picker for Then: off until the teacher turns it on, which ticks the Then card. Each tap on a card
+      // ticks it or takes its tick off, 3 at most, and the picker stays open. Two or three ticked are the choices, in the
+      // order ticked, the first on Then until the student chooses; one ticked is Then. Each is a change Undo takes back. Off
+      // again, Then keeps the card it shows. A pair, a teacher's card, and Recent work as with one card.
+      let ticking = false, ticks = [], nudgeT = 0;
+      function syncTicks() { const cur = shown(); ticking = !!cur.choices; ticks = cur.choices ? cur.choices.slice() : []; }
+      function renderSwitch() {
+        const on = activeTarget === 'then';
+        choicesSwitch.hidden = !on; choicesSwitch.setAttribute('aria-checked', String(ticking));
+        choicesHint.hidden = !(on && ticking);
+      }
+      function markTicks() {
+        const on = ticking && activeTarget === 'then';
+        for (const b of aacGrid.querySelectorAll('.aac-tile-btn[data-key]')) { if (on) b.setAttribute('aria-pressed', String(ticks.includes(b.dataset.key))); else b.removeAttribute('aria-pressed'); }
+      }
+      choicesSwitch.onclick = e => {
+        if (again(e)) return;
+        mark(e);
+        if (!ticking) { ticking = true; ticks = [shown().then.id]; }
+        else { ticking = false; ticks = []; change(s => { s.choices = null; s.chosen = false; }); }
+        markTicks(); renderSlots();
+      };
+      function tick(item, e) {
+        if (again(e)) return;
+        mark(e);
+        const i = ticks.indexOf(item.id);
+        if (i >= 0) { if (ticks.length < 2) return; ticks.splice(i, 1); }   // (the last one stays: it's Then)
+        else if (ticks.length >= CHOOSE) {   // (a fourth: the line under the search says how many, a little darker for a moment)
+          choicesHint.classList.add('nudge'); clearTimeout(nudgeT); nudgeT = setTimeout(() => choicesHint.classList.remove('nudge'), 900);
+          say(Board21.t('choices.hint'));
+          return;
+        } else ticks.push(item.id);
+        const list = ticks.slice();
+        change(s => {
+          if (list.length < 2) { s.choices = null; s.chosen = false; s.then = cardOf(entryOf({ id: list[0] })); s.thenDone = false; }
+          else if (!s.choices || s.choices.join() !== list.join()) { s.choices = list; s.chosen = false; s.thenDone = false; }
+        }, i >= 0 ? null : [item.id]);
+        markTicks(); renderSlots();
       }
       // The tab it starts on, and again for Then: Recent, or All while this window has used no card. The search empties.
       function startTab() {
@@ -931,6 +1229,7 @@
         activeTarget = target;
         opener = from || $(target);
         recentNow = state.recent.filter(known);
+        syncTicks();
         modal.classList.add('active');
         face.inert = true;
         renderSlots(); startTab();
@@ -965,6 +1264,7 @@
       }
       function chooseSlot(slot) {
         activeTarget = slot;
+        syncTicks();
         renderSlots(); startTab();
       }
       for (const slot of ['first', 'then']) slotBtn[slot].onclick = e => { if (!again(e)) chooseSlot(slot); };
@@ -1030,7 +1330,7 @@
           const tileLabel = document.createElement('span'); tileLabel.className = 'aac-tile-label'; tileLabel.textContent = shownName(item);
           btn.append(tileIcon, tileLabel);
           if (item.mine && !shownName(item)) btn.setAttribute('aria-label', spokenName(item));
-          btn.onclick = e => selectItem(item, e);
+          btn.onclick = e => ticking && activeTarget === 'then' ? tick(item, e) : selectItem(item, e);
           if (!(editing && item.mine)) { aacGrid.appendChild(btn); return; }
           // (in My cards, its pencil, a button of its own beside it, so a screen reader reaches both)
           const cell = document.createElement('div'); cell.className = 'mine-cell';
@@ -1042,6 +1342,7 @@
           cell.append(btn, pen);
           aacGrid.appendChild(cell);
         });
+        markTicks();
         fitLabels();
       }
       // Each card's name at 14 px, whole. A word too long for its card: letters a little closer, and only where it still
@@ -1059,7 +1360,7 @@
       // open: the picture (a photo from Open… or Paste, or an emoji from the board's emoji sheet; the last one chosen
       // wins), and the name, which may stay empty. Done waits for a picture, and saves it. A photo is drawn again as a
       // WebP, 512 × 512 at most (widgets/pictures.js). Delete card asks first, then takes the card out of My cards,
-      // Recent, the pairs, and Undo, and Classwork (First) or Free choice (Then) takes its place on the face. Escape or
+      // Recent, the pairs, the choices, and Undo, and Classwork (First) or Free choice (Then) takes its place on the face. Escape or
       // Cancel closes it, and the keyboard goes back to the tile. With 12 cards, New card says so and opens nothing.
       const sheet = $('card-sheet'), sheetBox = sheet.querySelector('.card-box'), cardPic = $('card-pic'), cardName = $('card-name'), cardSay = $('card-say');
       const cardDone = $('card-done'), cardDel = $('card-delete'), cardTitle = $('card-title'), cardAsk = $('card-ask'), cardFile = $('card-file'), mineFull = $('mine-full');
@@ -1128,12 +1429,16 @@
         if (!key) return;
         const gone = id => id === key, s = state, f = gone(s.first.id), t = gone(s.then.id);
         mine = mine.filter(c => c.key !== key); delete pics[key];
-        state = Object.assign({}, s, {
-          first: f ? cardOf(AAC_LIBRARY.find(i => i.id === 'classwork')) : s.first, then: t ? cardOf(AAC_LIBRARY.find(i => i.id === 'free-play')) : s.then,
-          firstDone: f ? false : s.firstDone, thenDone: f || t ? false : s.thenDone,
-          undo: s.undo.filter(u => !gone(u[0]) && !gone(u[1])), recent: s.recent.filter(id => !gone(id)), pairs: s.pairs.filter(x => !gone(x[0]) && !gone(x[1]))
-        });
+        // (out of the choices too: the first one left goes on Then, where the student hadn't chosen yet or chose this card)
+        const left = s.choices ? s.choices.filter(id => !gone(id)) : null;
+        const then = left && left.length && (!s.chosen || t) ? cardOf(entryOf({ id: left[0] })) : t ? cardOf(AAC_LIBRARY.find(i => i.id === 'free-play')) : s.then;
+        state = tidy(Object.assign({}, s, {
+          first: f ? cardOf(AAC_LIBRARY.find(i => i.id === 'classwork')) : s.first, then,
+          firstDone: f ? false : s.firstDone, thenDone: f || t ? false : s.thenDone, choices: left, chosen: s.chosen,
+          undo: s.undo.filter(u => !gone(u[0]) && !gone(u[1]) && !(u[4] && u[4].some(gone))), recent: s.recent.filter(id => !gone(id)), pairs: s.pairs.filter(x => !gone(x[0]) && !gone(x[1]))
+        }));
         recentNow = recentNow.filter(id => !gone(id));
+        if (ticking) { ticks = ticks.filter(id => !gone(id)); if (!ticks.length) ticks = [state.then.id]; }
         closeSheet(false);
         save(); render(); renderCategories(); renderGrid();
         const nb = $('mine-new'); if (nb) nb.focus();
@@ -1223,8 +1528,9 @@
 
       // ---- Saved content and settings can come from an imported file, so they are checked before they are used: a card is
       // one from the library (found by its id), the done marks are true/false, an Undo step is two cards' ids and two
-      // true/false marks, the day is a date, Recent is cards' ids, a pair is two, the theme is one of the six. Anything
-      // else falls back to the usual board, or is dropped. A window saved before Recent and pairs has no Recent, so its
+      // true/false marks, the day is a date, Recent is cards' ids, a pair is two, the theme is one of the six, the choices
+      // are the first three cards' ids it knows, once each, chosen only when true (an Undo step with them, 2 or 3 and true or
+      // false). Anything else falls back to the usual board, or is dropped. A window saved before Recent and pairs has no Recent, so its
       // picker opens on All, and shows the three starting pairs.
       // My cards: a card is a key of its own ('mine-' and letters or digits), a name (text, 40 letters at most) or none,
       // and an emoji or none, up to 12. A photo is a data: URL of a PNG, JPEG, GIF, WebP, or AVIF, 4 MB at most. Anything
@@ -1250,18 +1556,20 @@
           const id = c && typeof c === 'object' && typeof c.id === 'string' ? c.id : defId;
           return cardOf(entryById(id) || AAC_LIBRARY.find(i => i.id === defId));
         };
-        const step = u => Array.isArray(u) && u.length === 4 && known(u[0]) && known(u[1]) && typeof u[2] === 'boolean' && typeof u[3] === 'boolean';
-        return {
+        const choices = c => Array.isArray(c) && c.length >= 2 && c.length <= CHOOSE && c.every((id, i) => known(id) && c.indexOf(id) === i);
+        const step = u => Array.isArray(u) && (u.length === 4 || (u.length === 6 && choices(u[4]) && typeof u[5] === 'boolean')) && known(u[0]) && known(u[1]) && typeof u[2] === 'boolean' && typeof u[3] === 'boolean';
+        return tidy({
           first: card(ok && d.first, 'classwork'),
           then: card(ok && d.then, 'free-play'),
           firstDone: ok && (d.firstDone !== undefined ? d.firstDone === true : d.isDone === true),
           thenDone: ok && d.thenDone === true,
-          undo: ok && Array.isArray(d.undo) ? d.undo.filter(step).slice(-KEEP).map(u => u.slice()) : [],
+          undo: ok && Array.isArray(d.undo) ? d.undo.filter(step).slice(-KEEP).map(u => u.length === 6 ? u.slice(0, 4).concat([u[4].slice(), u[5]]) : u.slice()) : [],
           day: ok && typeof d.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.day) ? d.day : null,
           recent: ok && Array.isArray(d.recent) ? d.recent.filter((id, i, all) => known(id) && all.indexOf(id) === i).slice(0, RECENT) : [],
           pairs: (ok && Array.isArray(d.pairs) ? d.pairs.filter(x => Array.isArray(x) && x.length === 2 && known(x[0]) && known(x[1])) : START_PAIRS)
-            .map(x => x.slice()).filter((x, i, all) => all.findIndex(y => y[0] === x[0] && y[1] === x[1]) === i).slice(0, PAIRS)
-        };
+            .map(x => x.slice()).filter((x, i, all) => all.findIndex(y => y[0] === x[0] && y[1] === x[1]) === i).slice(0, PAIRS),
+          choices: ok && Array.isArray(d.choices) ? d.choices : null, chosen: ok && d.chosen === true
+        });
       }
       // Sound, Clear each day, and Show pencils are on unless the settings say false. Settings that aren't a plain object
       // (null, a list, text) are none: Classic, and all three on.
@@ -1306,16 +1614,16 @@
       render();
       if (pinned() && hasMine(ctx && ctx.data)) save();
 
-      // Undo, Change cards…, Start over, and a pair close the question first. Save this pair, a theme, Clear each day, Show
+      // Undo, Change cards…, Start over, and a pair close the question and the choices first. Save this pair, a theme, Clear each day, Show
       // pencils, and Sound leave it open, unless the checks that show change. An id from an earlier release, such as a
       // Preset's, does nothing.
       Board21.on('menu', id => {
         id = String(id);
         const pair = /^pair:([1-5])$/.exec(id);
-        if (['undo', 'change', 'startOver'].includes(id) || pair) closeAsk('auto');
+        if (['undo', 'change', 'startOver'].includes(id) || pair) { closeAsk('auto'); closeChooser('auto'); }
         if (id === 'undo') undo();
         else if (id === 'change') openPicker('first', $('first'));
-        else if (id === 'startOver') change(s => { s.firstDone = false; s.thenDone = false; });
+        else if (id === 'startOver') change(s => { s.firstDone = false; s.thenDone = false; s.chosen = false; });
         else if (pair) usePair(+pair[1] - 1);
         else if (id === 'save') savePair();
         else if (id.startsWith('theme_') && THEMES.includes(id.slice(6))) { config.theme = id.slice(6); saveConfig(); render(); }
@@ -1327,6 +1635,7 @@
         const sig = () => mine.map(c => [c.key, c.name, c.emoji, (pics[c.key] || '').length].join()).join('|') + pinned(), was = sig();
         readMine(data); state = readState(data); themeFrom(data);
         if (!sheet.hidden && editKey && !mine.some(c => c.key === editKey)) closeSheet(true);
+        if (modal.classList.contains('active')) { const c = shown(); if (c.choices ? c.choices.join() !== ticks.join() : ticks.length > 1) { syncTicks(); markTicks(); } }
         render();
         if (modal.classList.contains('active') && sig() !== was) {
           recentNow = recentNow.filter(known);
