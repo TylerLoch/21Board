@@ -739,8 +739,8 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
 - The rows `first` names go in the list under the app's name ⌄, as the board's window menu draws them. A heading
   shows over its group, an action shows its icon, an on/off row or a choice shows a check, and a number row shows its
   circles. Lines fall between groups. Every other row goes on Settings, drawn by its kind, with its heading if any of
-  its group is left. Colors and submenus always go there. With no first rows and no Mini window, the name ⌄ opens
-  Settings.
+  its group is left. Colors and submenus always go there. Settings is one column. With no first rows and no Mini
+  window, the name ⌄ opens Settings.
 - `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `timers`, `ring`, or `file`.
 
 ---

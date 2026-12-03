@@ -366,9 +366,9 @@ in its own window.
   Hide the answer.
 - **The list.** The name ⌄ opens the widget's first rows, **Mini window** where it helps, and **Settings**. For
   21Timer that's Undo, Subtract one minute, End time, and Warning. With nothing else to list, it opens Settings.
-- **Settings** turns the window over to every other setting, then Language and Theme. **Install** shows there while
-  Chrome offers it, and **Update** when a new version is ready. **Reset…** is at the bottom. **Done** turns it back.
-  It turns back by itself after 30 seconds untouched.
+- **Settings** turns the window over to every other setting, then Language and Theme. All in one column. **Install**
+  shows there while Chrome offers it, and **Update** when a new version is ready. **Reset…** is at the bottom. **Done**
+  turns it back. It turns back by itself after 30 seconds untouched.
 - **Mini window** keeps 21Timer on top of every other window, in Chrome on Chromebooks and computers. **Show here**
   brings it back.
 - **Its own work.** Each window keeps its work on this device, apart from your board, Board Sync, Board history, and
