@@ -1072,9 +1072,10 @@
           { id: 'undo', label: Board21.ui('menu.undo'), disabled: !cur.undo.length },
           { id: 'change', label: Board21.ui('menu.change'), icon: PENCIL, disabled: locked() },   // (no picker on a locked board)
           { id: 'startOver', label: Board21.ui('startOver'), icon: START_OVER, disabled: !cur.firstDone && !cur.thenDone && !(many && cur.chosen) },
-          // Save this pair: ticked when the cards are a saved pair (a tap takes it off), greyed when 10 are saved and these
-          // cards aren't one, or while Then is a choice.
-          { id: 'save', label: Board21.ui('pairs.save'), checked: !many && pairAt(cur) >= 0, disabled: many || (pairAt(cur) < 0 && state.pairs.length >= PAIRS) },
+          // Save this pair keeps the cards as a pair. When they're one already, the row is Remove this pair, which takes
+          // them off. Neither has a check. Save this pair is greyed when 10 are saved, or while Then is a choice.
+          !many && pairAt(cur) >= 0 ? { id: 'remove', label: Board21.ui('pairs.remove') }
+            : { id: 'save', label: Board21.ui('pairs.save'), disabled: many || state.pairs.length >= PAIRS },
           { separator: true },
           // The saved pairs under their heading, each "Math ➔ Snack time" in English, only when there is one.
           ...(state.pairs.length ? [{ heading: true, label: Board21.ui('pairs') }, ...state.pairs.map((x, i) => ({ id: 'pair:' + (i + 1), label: pairRow(x) })), { separator: true }] : []),
@@ -1110,18 +1111,19 @@
       }
 
       // ---- Pairs. A pair fills both cards and takes both checks off, as one change Undo takes back. Then is one card again. Save this pair keeps
-      // the cards that show as a pair, at the end, up to 10, and takes them off when they're one already. Saved again
-      // before the pairs change any other way, they go back where they were.
+      // the cards that show as a pair, at the end, up to 10, and Remove this pair takes them off. Each does nothing when
+      // the row has already changed, so two taps at once count as one. Saved again before the pairs change any other
+      // way, they go back where they were.
       const pairAt = cur => state.pairs.findIndex(x => x[0] === cur.first.id && x[1] === cur.then.id);
-      let lastOff = null;   // { key, at, rest }: the pair Save this pair took off last, where it was, and the pairs left
+      let lastOff = null;   // { key, at, rest }: the pair Remove this pair took off last, where it was, and the pairs left
       function usePair(i) {
         const x = state.pairs[i];
         if (!x) return;
         change(s => { s.first = cardOf(entryOf({ id: x[0] })); s.then = cardOf(entryOf({ id: x[1] })); s.firstDone = false; s.thenDone = false; s.choices = null; s.chosen = false; }, x.slice());
       }
-      function savePair() {
+      function savePair(off) {
         const cur = shown(), i = pairAt(cur), key = cur.first.id + '|' + cur.then.id, pairs = state.pairs.filter((x, j) => j !== i);
-        if (cur.choices || (i < 0 && pairs.length >= PAIRS)) return;
+        if (cur.choices || off !== i >= 0 || (i < 0 && pairs.length >= PAIRS)) return;
         if (i >= 0) lastOff = { key, at: i, rest: JSON.stringify(pairs) };
         else {
           const back = !!lastOff && lastOff.key === key && lastOff.rest === JSON.stringify(pairs);
@@ -1621,7 +1623,7 @@
         else if (id === 'change') openPicker('first', $('first'));
         else if (id === 'startOver') change(s => { s.firstDone = false; s.thenDone = false; s.chosen = false; });
         else if (pair) usePair(+pair[1] - 1);
-        else if (id === 'save') savePair();
+        else if (id === 'save' || id === 'remove') savePair(id === 'remove');
         else if (id === 'daily' || id === 'pencils' || id === 'sound') { config[id] = !config[id]; saveConfig(); render(); }
       });
       // Changed in another copy of 21Board (or an import): show it. (The chime plays only where it was tapped.)

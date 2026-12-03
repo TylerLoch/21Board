@@ -1596,18 +1596,26 @@ module.exports = T => {
     const done = async () => { await ftTap(p, k, '#picker-close'); await eventually(async () => !(await picker()).open); await p.waitForTimeout(400); };   // (Then's pencil is under Done)
     const has = (s, first, then, firstDone = false, thenDone = false) => !!s && s.first.id === first && s.then.id === then && s.firstDone === firstDone && s.thenDone === thenDone;
 
-    // ---- 1. A new window starts with three pairs, and its cards are the first of them, so Save this pair, after Start
-    // over, is ticked. A tap takes that pair off, and a second puts it back where it was.
-    await part('Save this pair, twice', async () => {
-      const NEW = 'Undo (off) | Change cards… | Start over (off) | ✓ Save this pair | — | [Pairs] | Classwork ➔ Free choice | Clean up ➔ Playground / swings | Math ➔ Snack time | — | ✓ Clear each day | ✓ Show pencils | ✓ Sound';
+    // ---- 1. A new window starts with three pairs, and its cards are the first of them, so the row after Start over is
+    // Remove this pair, an action with no check. A tap takes that pair off and the row turns to Save this pair, and a tap
+    // on that puts it back where it was. Two taps at once count as one.
+    await part('Save this pair and Remove this pair', async () => {
+      const NEW = 'Undo (off) | Change cards… | Start over (off) | Remove this pair | — | [Pairs] | Classwork ➔ Free choice | Clean up ➔ Playground / swings | Math ➔ Snack time | — | ✓ Clear each day | ✓ Show pencils | ✓ Sound';
+      const OFF = 'Undo (off) | Change cards… | Start over (off) | Save this pair | — | [Pairs] | Clean up ➔ Playground / swings | Math ➔ Snack time | — | ✓ Clear each day | ✓ Show pencils | ✓ Sound';
+      const START = '[["classwork","free-play"],["clean-up","playground"],["math","snack"]]';
       const m0 = await menu();
       let m1 = '', m2 = '';
+      await choose('remove');
+      await eventually(async () => (m1 = await menu()) === OFF);
       await choose('save');
-      await eventually(async () => !(m1 = await menu()).includes('Classwork ➔ Free choice'));
-      await choose('save');
-      ok(m0 === NEW && m1 === 'Undo (off) | Change cards… | Start over (off) | Save this pair | — | [Pairs] | Clean up ➔ Playground / swings | Math ➔ Snack time | — | ✓ Clear each day | ✓ Show pencils | ✓ Sound' &&
-        await eventually(async () => (m2 = await menu()) === NEW && JSON.stringify(((await saved()) || {}).pairs) === '[["classwork","free-play"],["clean-up","playground"],["math","snack"]]'),
-        `a new window has the three starting pairs under Pairs, and Save this pair after Start over, ticked; a tap takes Classwork ➔ Free choice off, and a second puts it back first (${[m0, m1, m2].join(' ‖ ')})`);
+      ok(m0 === NEW && m1 === OFF && await eventually(async () => (m2 = await menu()) === NEW && JSON.stringify(((await saved()) || {}).pairs) === START),
+        `a new window has the three starting pairs and Remove this pair after Start over, with no check; a tap takes Classwork ➔ Free choice off and shows Save this pair, and a tap on that puts it back first (${[m0, m1, m2].join(' ‖ ')})`);
+      await post('remove'); await post('remove');
+      let s1 = null, s2 = null;
+      await eventually(async () => (await menu()) === OFF && JSON.stringify((s1 = (await saved()) || {}).pairs) === '[["clean-up","playground"],["math","snack"]]');
+      await post('save'); await post('save');
+      ok(await eventually(async () => (await menu()) === NEW && JSON.stringify((s2 = (await saved()) || {}).pairs) === START),
+        `two taps at once on Remove this pair take the pair off once, and two on Save this pair save it once (${JSON.stringify([s1 && s1.pairs, s2 && s2.pairs])})`);
     });
 
     // ---- 2. Two taps: First’s pencil shows both cards on top as slots. A pick fills First and moves to Then, and a pick
@@ -1669,14 +1677,14 @@ module.exports = T => {
       ok(await eventually(async () => has(await saved(), 'math', 'lunch-time', true)), `Undo brings back what the pair replaced, First’s check too (${JSON.stringify(await saved())})`);
     });
 
-    // ---- 5. Save this pair keeps the cards on the face, last. Ten is the most: then Save this pair is greyed for cards
+    // ---- 5. Save this pair keeps the cards on the face, last, and the row turns to Remove this pair. Ten is the most: then Save this pair is greyed for cards
     // that aren't one, and pair 10 fills both cards. Ten rows fit the menu, whole, and a long one wraps only at ➔.
     await part('Save this pair', async () => {
       const m0 = await menu();
       await choose('save');
       let m1 = '', s1 = null;
-      ok(/Math ➔ Snack time \| — /.test(m0) && await eventually(async () => { m1 = await menu(); s1 = await saved(); return /\| ✓ Save this pair \| — \| \[Pairs\] \|.* Math ➔ Snack time \| Math ➔ Lunch \| — /.test(m1) && JSON.stringify(s1.pairs[3]) === '["math","lunch-time"]'; }),
-        `Save this pair keeps Math ➔ Lunch as the fourth pair, ticked (${[m0, m1].join(' ‖ ')})`);
+      ok(/Math ➔ Snack time \| — /.test(m0) && await eventually(async () => { m1 = await menu(); s1 = await saved(); return /\| Remove this pair \| — \| \[Pairs\] \|.* Math ➔ Snack time \| Math ➔ Lunch \| — /.test(m1) && JSON.stringify(s1.pairs[3]) === '["math","lunch-time"]'; }),
+        `Save this pair keeps Math ➔ Lunch as the fourth pair, and the row turns to Remove this pair (${[m0, m1].join(' ‖ ')})`);
       await pen('then'); await pick('pe');
       await eventually(async () => has(await saved(), 'math', 'pe', true));
       await choose('save');

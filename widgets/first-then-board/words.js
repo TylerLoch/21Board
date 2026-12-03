@@ -251,7 +251,8 @@ Board21.words({
 
     pairs: { note: 'Menu heading over the teacher’s pairs of cards, up to 10. Shown while a pair is saved.', en: 'Pairs' },
     pair: { note: 'A menu row under Pairs. A tap puts both cards on the window. {first} and {then} are the cards’ names in English, such as Math ➔ Snack time.', en: '{first} ➔ {then}' },
-    'pairs.save': { note: 'Menu row with a check. Keeps the two cards on the window as a pair. Ticked when they are one, and a tap takes them off. Greyed when 10 are saved and these cards aren’t one.', en: 'Save this pair' }
+    'pairs.save': { note: 'Menu row, an action with no check. Keeps the two cards on the window as a pair. Shown while they aren’t one. Greyed when 10 are saved.', en: 'Save this pair' },
+    'pairs.remove': { note: 'Menu row, an action with no check. In place of Save this pair while the two cards on the window are a saved pair. Takes that pair off the menu.', en: 'Remove this pair' }
   }
 });
 // Common words used here (edit them in sdk/board21.js):
