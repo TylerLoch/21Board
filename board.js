@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-35';
-  const BOARD_BUILD = 'e334336f';
+  const BOARD_BUILD = 'efc94bfa';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -2480,8 +2480,9 @@
 
   // ---------------------------------------------------------------------
   // The timers a Traffic Light follows (and the Clock): each Timer window open on the page shown that is running,
-  // paused, or done, each Task Timer window there by its current activity (ofTask), and each Timer and Task Timer running
-  // on another page (see away), as [{ id, endsAt, remaining, warnMs, endedAt }],
+  // paused, or done, each Task Timer window there by its current activity (ofTask), each Timer running on another page,
+  // and each Task Timer there running or done (see away; with Keep going, by the activity running there now), as
+  // [{ id, endsAt, remaining, warnMs, endedAt }],
   // sorted by id. id is the window's ikey (on another page, "<page id>/<ikey>"); endsAt the wall-clock end while running,
   // else null; remaining the ms left while paused, 0 when done, else null; warnMs the warning in ms, or 0; endedAt when a
   // done one's time ran out, else null (the Traffic Light stays red 30 seconds after it, TM2-15). It goes to those two
@@ -2561,7 +2562,7 @@
         const e = this.isTimer(w) ? this.ofTimer(ik, winData(ik), winConf(ik), now) : this.isTask(w) ? this.ofTask(ik, winData(ik), winConf(ik), now) : null;
         if (e) out.push(e);
       }
-      for (const a of this.away()) { const e = a.task ? this.ofTask(a.id, a.d, a.c, now) : this.ofTimer(a.id, a.d, a.c, now); if (e) out.push(e); }
+      for (const a of this.away()) { const e = a.task ? this.ofTask(a.id, this.taskNow(a.d, a.c, now), a.c, now) : this.ofTimer(a.id, a.d, a.c, now); if (e) out.push(e); }
       return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     },
     forInit(w) { const l = this.list(); w.timersSig = JSON.stringify(l); return l; },
@@ -2648,10 +2649,14 @@
     },
 
     // ---- Timers on other pages (TM2-11). A widget on a page that isn't shown doesn't run, so the board keeps the end of
-    // each Timer running there, and of each Task Timer's current activity: at its end it plays that window's sound once
-    // (on this device, where Board Sync's rule rings it, and not more than a minute late) and says "Timer 2 · Time's up",
-    // with Go to page. The window shows its time's up when its page comes back, and doesn't ring again. A pinned one shown
-    // on this page rings here instead.
+    // each Timer running there, and each end of a Task Timer there (taskEnds): its current activity's, and with Keep going
+    // each next one's after it. At each end it plays that window's sound once (on this device, where Board Sync's rule
+    // rings it, and not more than a minute late: each end has its own lock, so every tab and device rings it once) and says
+    // "Timer 2 · Time's up", or "Task Timer · All done" at its last activity's end, with Go to page. A Traffic Light or
+    // Clock that follows it sees the activity running now (taskNow), and a Task Timer there at time's up or All done, as
+    // its window saved it (on another device with Board Sync, say). The window catches up when its page comes back, and
+    // doesn't ring again. A pinned one shown on this page rings here instead. (key: what the ends are told and locked by;
+    // a pinned Task Timer's is its pin's, whichever page has it.)
     away() {
       const out = [], seen = new Set(), gone = Pages.gone();
       for (const ik of S.wins.keys()) { const p = Pins.ofWin(ik); if (p) seen.add(p.inst.wid); }
@@ -2661,23 +2666,51 @@
         const pin = v.pin ? Pins.byWid(v.pin) : null;
         if (v.pin && (!pin || seen.has(v.pin))) continue;
         const d = pin ? pin.data : (Pages.held.get(Keys.data(k.board, k.ikey)) || {}).value;
-        if (!d || typeof d.endsAt !== 'number' || (task && d.running !== true)) continue;
+        if (!d || !(task ? (d.running === true && typeof d.endsAt === 'number') || typeof d.endedAt === 'number' : typeof d.endsAt === 'number')) continue;
         if (pin) seen.add(v.pin);
-        out.push({ id: `${k.board}/${k.ikey}`, b: k.board, d, c: pin ? pin.conf : (Pages.held.get(Keys.conf(k.board, k.ikey)) || {}).value, name: pin ? pin.inst.name : instName(k.widgetId, v.n), pinned: !!pin, task });
+        const id = `${k.board}/${k.ikey}`;
+        out.push({ id, key: task && pin ? pin.inst.wid : id, b: k.board, d, c: pin ? pin.conf : (Pages.held.get(Keys.conf(k.board, k.ikey)) || {}).value, name: pin ? pin.inst.name : instName(k.widgetId, v.n), pinned: !!pin, task });
       }
       return out;
     },
+    // A running Task Timer's ends, from its content and config read as its readState, fullOf, and ended() read them
+    // (widgets/task-timer/index.html: keep the four in step): its current activity's end, then with Keep going each next
+    // activity's at its full time from the end before, while that end has passed, to the last. [{ at, i, last }], none
+    // when it isn't running: an end that isn't a number, or further off than its time and an hour more.
+    taskEnds(d, c, now) {
+      const tasks = d && typeof d === 'object' && Array.isArray(d.tasks) ? d.tasks.slice(0, 50) : [], n = tasks.length;
+      const ms = t => (t && Number.isInteger(t.minutes) && t.minutes >= 1 && t.minutes <= 720 ? t.minutes : 5) * 60000;
+      let i = n && Number.isInteger(d.activeIndex) && d.activeIndex >= 0 && d.activeIndex < n ? d.activeIndex : 0, at = n ? d.endsAt : null;
+      if (!n || d.running !== true || typeof at !== 'number' || !isFinite(at) || at - now > ms(tasks[i]) + 3601000) return [];
+      const out = [{ at, i, last: i === n - 1 }];
+      while (c && c.autoNext === true && at <= now && i < n - 1) { at += ms(tasks[++i]); out.push({ at, i, last: i === n - 1 }); }
+      return out;
+    },
+    // What a Task Timer on another page shows now, for the ones that follow it: with Keep going, the activity running now,
+    // or All done from the last end once it has passed. Its content as it is otherwise.
+    taskNow(d, c, now) {
+      const ends = c && c.autoNext === true ? this.taskEnds(d, c, now) : [], e = ends[ends.length - 1];
+      if (!e || (e.at > now && ends.length === 1)) return d;
+      return Object.assign({}, d, e.at > now ? { activeIndex: e.i, endsAt: e.at } : { activeIndex: e.i, running: false, endsAt: null, secondsLeft: 0, alarm: false, endedAt: e.at });
+    },
     told: new Set(), awayT: 0,
+    // Each end that has passed, once (told), and not more than a minute late: of several, the last rings. Then wakes at
+    // the next end, and the ones that follow see it.
     plan() {
       clearTimeout(this.awayT);
       const now = Date.now();
       let next = Infinity;
       for (const a of this.away()) {
-        const at = a.d.endsAt, key = a.id + '@' + at;
-        if (this.told.has(key) || at < now - TIMER_LATE_MS) continue;
-        if (at <= now) { this.told.add(key); this.ended(a); } else next = Math.min(next, at);
+        let due = null;
+        for (const e of a.task ? this.taskEnds(a.d, a.c, now) : [{ at: a.d.endsAt, last: false }]) {
+          if (e.at > now) { next = Math.min(next, e.at); break; }
+          const key = a.key + '@' + e.at;
+          if (this.told.has(key) || e.at < now - TIMER_LATE_MS) continue;
+          this.told.add(key); due = e;
+        }
+        if (due) this.ended(a, due);
       }
-      if (next < Infinity) this.awayT = setTimeout(() => this.plan(), Math.min(next - now + 50, 6e4));
+      if (next < Infinity) this.awayT = setTimeout(() => this.send(), Math.min(next - now + 50, 6e4));
     },
     // The Timer's sound, as its soundName reads its config: none for false or 'off', else the one named, else Beep. The
     // Task Timer's (task) the same, else Chime: its SOUNDS has the same notes.
@@ -2685,13 +2718,13 @@
       const v = c && typeof c === 'object' ? c.sound : undefined;
       return v === false || v === 'off' ? null : typeof v === 'string' && Object.prototype.hasOwnProperty.call(TIMER_SOUNDS, v) ? TIMER_SOUNDS[v] : TIMER_SOUNDS[task ? 'chime' : 'beep'];
     },
-    ended(a) {
+    ended(a, e) {
       const snd = this.soundOf(a.c, a.task);
       if (snd && Merge.ringsHere(this.ringInfo(), a.d.startedOn) && navigator.locks) {
         // (once on this device: a tab that plays it holds the lock for the minute after)
-        navigator.locks.request(`21Board timer away ${a.id}@${a.d.endsAt}`, { ifAvailable: true }, lock => lock ? (this.play(snd), sleep(TIMER_LATE_MS)) : null).catch(() => {});
+        navigator.locks.request(`21Board timer away ${a.key}@${e.at}`, { ifAvailable: true }, lock => lock ? (this.play(snd), sleep(TIMER_LATE_MS)) : null).catch(() => {});
       }
-      toast(`${a.name} · Time’s up`, Object.assign({ action: 'Go to page', timeout: TIMER_LATE_MS, onAction: () => { if (S.boardId !== a.b) Pages.go(a.b); } }, a.pinned ? { noTranslate: true } : {}));
+      toast(`${a.name} · ${e.last && a.task ? 'All done' : 'Time’s up'}`, Object.assign({ action: 'Go to page', timeout: TIMER_LATE_MS, onAction: () => { if (S.boardId !== a.b) Pages.go(a.b); } }, a.pinned ? { noTranslate: true } : {}));
     },
     play(snd) {
       try {
