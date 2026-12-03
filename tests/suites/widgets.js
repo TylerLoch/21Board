@@ -666,10 +666,9 @@ module.exports = T => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await close(k);
 
-    // ---- 4. Undo takes back one change at a time, the cards and their checks, and a reload keeps it. (The window has
-    // three pairs of its own.)
+    // ---- 4. Undo takes back one change at a time, the cards and their checks, and a reload keeps it.
     k = await open();
-    await ftPut(page, k, { first: CW, then: FC, firstDone: false, thenDone: false, undo: [], pairs: [['classwork', 'free-play'], ['clean-up', 'playground'], ['math', 'snack']], ownPairs: true });
+    await ftPut(page, k, { first: CW, then: FC, firstDone: false, thenDone: false, undo: [], pairs: [['classwork', 'free-play'], ['clean-up', 'playground'], ['math', 'snack']] });
     await eventually(async () => (await ftMenuOf(page, k)).includes('Math ➔ Snack time'));
     await ft(k).locator('#first').click();
     await choose(k, 'pair:3');
@@ -702,7 +701,7 @@ module.exports = T => {
     await choose(k, 'sound');
     const three = '[["daily",true],["pencils",true],["sound",false]]';
     ok(await eventually(async () => JSON.stringify(Object.entries(await conf(k) || {}).sort()) === three), `Sound: the window’s settings have Clear each day and Show pencils on, and Sound off (${JSON.stringify(await conf(k))})`);
-    ok(JSON.stringify(Object.keys(await saved(k)).sort()) === '["day","first","firstDone","ownPairs","pairs","recent","then","thenDone","undo"]', `the cards are saved with their checks, Undo, the day, Recent, and the pairs, nothing else (${Object.keys(await saved(k)).join(', ')})`);
+    ok(JSON.stringify(Object.keys(await saved(k)).sort()) === '["day","first","firstDone","pairs","recent","then","thenDone","undo"]', `the cards are saved with their checks, Undo, the day, Recent, and the pairs, nothing else (${Object.keys(await saved(k)).join(', ')})`);
     const tpl = await B(k => { const n = +k.split(':')[1]; return window.__board21.buildExport('template').then(e => e.instances.find(i => i.widgetId === 'first-then-board' && i.instance === n)); }, k);
     ok(!!tpl && tpl.data === null && JSON.stringify(Object.entries(tpl.config || {}).sort()) === three, `a template keeps all three settings, never the cards (${JSON.stringify(tpl && { data: tpl.data, config: tpl.config })})`);
 
@@ -1597,18 +1596,18 @@ module.exports = T => {
     const done = async () => { await ftTap(p, k, '#picker-close'); await eventually(async () => !(await picker()).open); await p.waitForTimeout(400); };   // (Then's pencil is under Done)
     const has = (s, first, then, firstDone = false, thenDone = false) => !!s && s.first.id === first && s.then.id === then && s.firstDone === firstDone && s.thenDone === thenDone;
 
-    // ---- 1. A new window has no pairs: Save this pair after Start over, and no Pairs heading. A tap on it adds the cards
-    // under Pairs, ticked, and a second takes them off.
+    // ---- 1. A new window starts with three pairs, and its cards are the first of them, so Save this pair, after Start
+    // over, is ticked. A tap takes that pair off, and a second puts it back where it was.
     await part('Save this pair, twice', async () => {
-      const NEW = 'Undo (off) | Change cards… | Start over (off) | Save this pair | — | ✓ Clear each day | ✓ Show pencils | ✓ Sound';
+      const NEW = 'Undo (off) | Change cards… | Start over (off) | ✓ Save this pair | — | [Pairs] | Classwork ➔ Free choice | Clean up ➔ Playground / swings | Math ➔ Snack time | — | ✓ Clear each day | ✓ Show pencils | ✓ Sound';
       const m0 = await menu();
-      let m1 = '', m2 = '', s1 = null;
+      let m1 = '', m2 = '';
       await choose('save');
-      await eventually(async () => (m1 = await menu()).includes('[Pairs]') && ((s1 = await saved()) || {}).pairs && s1.pairs.length > 0);
+      await eventually(async () => !(m1 = await menu()).includes('Classwork ➔ Free choice'));
       await choose('save');
-      ok(m0 === NEW && m1 === 'Undo (off) | Change cards… | Start over (off) | ✓ Save this pair | — | [Pairs] | Classwork ➔ Free choice | — | ✓ Clear each day | ✓ Show pencils | ✓ Sound' &&
-        JSON.stringify(s1 && s1.pairs) === '[["classwork","free-play"]]' && await eventually(async () => (m2 = await menu()) === NEW && JSON.stringify(((await saved()) || {}).pairs) === '[]'),
-        `a new window’s menu has Save this pair after Start over and no Pairs; a tap adds Classwork ➔ Free choice under Pairs, ticked, and a second takes it off (${[m0, m1, m2].join(' ‖ ')})`);
+      ok(m0 === NEW && m1 === 'Undo (off) | Change cards… | Start over (off) | Save this pair | — | [Pairs] | Clean up ➔ Playground / swings | Math ➔ Snack time | — | ✓ Clear each day | ✓ Show pencils | ✓ Sound' &&
+        await eventually(async () => (m2 = await menu()) === NEW && JSON.stringify(((await saved()) || {}).pairs) === '[["classwork","free-play"],["clean-up","playground"],["math","snack"]]'),
+        `a new window has the three starting pairs under Pairs, and Save this pair after Start over, ticked; a tap takes Classwork ➔ Free choice off, and a second puts it back first (${[m0, m1, m2].join(' ‖ ')})`);
     });
 
     // ---- 2. Two taps: First’s pencil shows both cards on top as slots. A pick fills First and moves to Then, and a pick
@@ -1660,7 +1659,7 @@ module.exports = T => {
 
     // ---- 4. A pair fills both cards in one tap, checks off, and Undo brings back what it replaced.
     await part('a pair and Undo', async () => {
-      await ftPut(p, k, Object.assign({}, await saved(), { pairs: TEN.slice(0, 3), ownPairs: true }));
+      await ftPut(p, k, Object.assign({}, await saved(), { pairs: TEN.slice(0, 3) }));
       await eventually(async () => (await menu()).includes('Math ➔ Snack time'));
       await ftTap(p, k, '#first');
       await eventually(async () => has(await saved(), 'math', 'lunch-time', true));
@@ -1723,32 +1722,26 @@ module.exports = T => {
       await done();
     });
 
-    // ---- 7. Windows saved by earlier releases. One saved before pairs has none, and opens the picker on All. One with the
-    // three starting pairs and one of its own shows only its own. A starting pair saved again stays, after a reload too.
+    // ---- 7. A window saved by an earlier release: the picker opens on All, the menu shows the three starting pairs, and
+    // a change saves Recent and the pairs. With no pairs, the menu has no Pairs heading.
     await part('an earlier release’s window', async () => {
       await ftPut(p, k, { first: { id: 'math', label: 'Math', icon: '🔢', category: 'Academic' }, then: { id: 'playground', label: 'Playground / swings', icon: '🛝', category: 'Reward' }, firstDone: false, thenDone: false, undo: [] });
       await faceIs('math', 'playground');
+      const START = '| Save this pair | — | [Pairs] | Classwork ➔ Free choice | Clean up ➔ Playground / swings | Math ➔ Snack time | — |';
       let m = '';
-      await eventually(async () => !(m = await menu()).includes('[Pairs]'));
+      await eventually(async () => (m = await menu()).includes(START));
       await pen('first');
       const a = await picker();
       await done();
       await pen('then'); await pick('snack');
       let s = null;
       await eventually(async () => has(s = await saved(), 'math', 'snack'));
-      ok(m.includes('| Save this pair | — | ✓ Clear each day') && !m.includes('[Pairs]') && a.tabs.includes('[All]') && !a.tabs.some(t => /Recent/.test(t)) && JSON.stringify(s.recent) === '["snack"]' && JSON.stringify(s.pairs) === '[]',
-        `a window saved before pairs has none, opens the picker on All, and a change saves Recent (${m}; ${a.tabs.slice(0, 2).join(', ')}; ${JSON.stringify(s && { recent: s.recent, pairs: s.pairs })})`);
-      const old = Object.assign({}, s, { pairs: [['classwork', 'free-play'], ['reading', 'recess'], ['clean-up', 'playground'], ['math', 'snack']] });
-      delete old.ownPairs;
-      await ftPut(p, k, old);
-      let m1 = '', m2 = '';
-      await eventually(async () => (m1 = await menu()).includes(`${nameOf('reading')} ➔ ${nameOf('recess')}`));
-      await choose('save');
-      await eventually(async () => JSON.stringify(((await saved()) || {}).pairs) === '[["reading","recess"],["math","snack"]]');
-      await p.reload(); await boardUp(p);
-      ok(m1.includes(`| — | [Pairs] | ${nameOf('reading')} ➔ ${nameOf('recess')} | — |`) &&
-        await eventually(async () => (m2 = await menu()).includes(`| ✓ Save this pair | — | [Pairs] | ${nameOf('reading')} ➔ ${nameOf('recess')} | Math ➔ Snack time | — |`)),
-        `an older window’s three starting pairs go and its own stays, and Math ➔ Snack time saved again stays after a reload (${m1} ‖ ${m2})`);
+      ok(m.includes(START) && a.tabs.includes('[All]') && !a.tabs.some(t => /Recent/.test(t)) &&
+        JSON.stringify(s.recent) === '["snack"]' && JSON.stringify(s.pairs) === '[["classwork","free-play"],["clean-up","playground"],["math","snack"]]',
+        `an earlier release’s window shows the three starting pairs, opens the picker on All, and a change saves Recent and the pairs (${m}; ${a.tabs.slice(0, 2).join(', ')}; ${JSON.stringify(s && { recent: s.recent, pairs: s.pairs })})`);
+      await ftPut(p, k, Object.assign({}, s, { pairs: [] }));
+      let m0 = '';
+      ok(await eventually(async () => /Start over( \(off\))? \| Save this pair \| — \| ✓ Clear each day/.test(m0 = await menu()) && !m0.includes('[Pairs]')), `with no pairs, the menu has Save this pair after Start over and no Pairs heading (${m0})`);
     });
 
     // ---- 8. The picker’s top at the smallest window, in Русский, and filling the panel's board at Size 200%, in
@@ -1795,7 +1788,7 @@ module.exports = T => {
         ok(await eventually(async () => { t = await top(pp, pk); return (await picker(pp, pk)).open && t.slots.length === 2 && !t.bad.length; }), `Українська filling the panel’s board at Size 200%: the slots and Done inside the window, they, the tabs, and the search 48 px or more, no words under 14 px, and all whole (${JSON.stringify(t)})`);
         // Ten pairs: the menu fits with no scroll and nothing cut.
         await ftTap(pp, pk, '#picker-close'); await eventually(async () => !(await picker(pp, pk)).open);
-        await ftPut(pp, pk, Object.assign({}, await saved(pp, pk), { pairs: TEN, ownPairs: true }));
+        await ftPut(pp, pk, Object.assign({}, await saved(pp, pk), { pairs: TEN }));
         await eventually(async () => (await ftMenuOf(pp, pk)).includes(`${nameOf('trains')} ➔ ${nameOf('playground')}`));
         const fit = await menuFits(pp, pk);
         ok(fit.rows === 10 && !fit.bad.length, `at 1920 × 1080, Size 200%, ten pair rows fit the menu with no scroll and nothing cut (${JSON.stringify(fit)})`);
@@ -1935,10 +1928,10 @@ module.exports = T => {
       await eventually(async () => (m = await ftMenuOf(p, k)).includes(`Sensory room ➔ ${EN.t('mine.picture')}`));
       await ftPut(p, k, Object.assign({}, await saved(), { first: { id: 'classwork' }, then: { id: 'free-play' } }));
       await eventually(async () => ((await saved()) || {}).first.id === 'classwork');
-      await choose('pair:1');
+      await choose('pair:4');
       let s2 = null, f3 = null;
       await eventually(async () => { s2 = await saved(); f3 = await faceOf(); return s2.first.id === A && f3[0].pic === '▣512×384'; });
-      ok(JSON.stringify(s2.pairs[0]) === JSON.stringify([A, B]) && s2.then.id === B && !s2.firstDone && f3[1].pic === '📚',
+      ok(JSON.stringify(s2.pairs[3]) === JSON.stringify([A, B]) && s2.then.id === B && !s2.firstDone && f3[1].pic === '📚',
         `Save this pair keeps them as a pair, “Sensory room ➔ ${EN.t('mine.picture')}” in the menu, and the pair puts both back (${m}; ${JSON.stringify(s2.pairs)})`);
       // (two names of 40 letters: the menu shows 80 letters of a row at most, so each name ends in … where the row would pass that)
       const long1 = 'Our sensory room with the comfy beanbags', long2 = 'Quiet reading corner by the tall windows', back = await saved();
@@ -2443,7 +2436,7 @@ module.exports = T => {
       const plain = await eventually(async () => { s = await saved(); return s.then.id === 'blocks' && !s.choices && !(await look()).picker; });
       if ((await look()).picker) { await F().locator('#picker-close').click(); await eventually(async () => !(await look()).picker); }
       ok(undone && plain && /Save this pair \(off\)/.test(m), `Undo from the menu, with the picker open, takes back Choices turned on and shows the switch off, so the next tap picks one card for Then; Save this pair waits while Choices is on (${JSON.stringify({ choices: s && s.choices, then: s && s.then.id, picker: u && u.picker && [u.picker.sw, u.picker.ticked.join()] })}; ${m.split(' | — | ')[1]})`);
-      await ftPut(p, k, Object.assign(pending(['blocks', 'bubbles']), { pairs: [['math', 'snack']], ownPairs: true }));
+      await ftPut(p, k, Object.assign(pending(['blocks', 'bubbles']), { pairs: [['math', 'snack']] }));
       await eventually(async () => (await look()).then.minis.length === 2);
       await choose('pair:1');
       let d = null;

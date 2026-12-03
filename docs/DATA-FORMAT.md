@@ -609,27 +609,23 @@ Save keys in data and config, never the words shown, so a window shows its words
 words for older releases: First/Then saves `label` and `category` in English and draws from `id`, and Weather saves
 `advice` and `label` in English and draws from the tier and the date.
 
-The First/Then Board (`first-then-board`) saves `{ first, then, firstDone, thenDone, undo, day, recent, pairs, ownPairs }`. A
+The First/Then Board (`first-then-board`) saves `{ first, then, firstDone, thenDone, undo, day, recent, pairs }`. A
 card is `{ id, label, icon, category }`, drawn from `id`. `undo` is the cards and checks before each of the last 20
 changes, oldest first, each as `[first id, then id, firstDone, thenDone]`. `day` is the date of the last change,
 `YYYY-MM-DD`. `recent` is the ids of the last 10 cards the window used, newest first, from the picker or a pair.
-`pairs` is the teacher's pairs in order, up to 10, each `[first id, then id]`. A new window has none, and so does one
-saved without `pairs`. One without `recent` opens its picker on All. Then waits for First, so a `thenDone` without
-`firstDone` shows as not done until the next change saves it as `false`.
-
-From 2026.12.01-39, `ownPairs` is always `true`. It marks the pairs as the teacher's own. Before it, every window
-started with three pairs, `[["classwork", "free-play"], ["clean-up", "playground"], ["math", "snack"]]`. Read without
-`ownPairs`, those three are dropped, and the window's other pairs stay in order. An earlier release drops `ownPairs`
-when it saves. The next read here drops the three pairs again, even one the teacher saved again. An earlier release
-shows the first five pairs and keeps only those when it saves.
+`pairs` is the menu's pairs in order, up to 10, each `[first id, then id]`. A new window starts with three pairs,
+`[["classwork", "free-play"], ["clean-up", "playground"], ["math", "snack"]]`. A window saved without `pairs` shows
+those three, and one without `recent` opens its picker on All. Then waits for First, so a `thenDone` without
+`firstDone` shows as not done until the next change saves it as `false`. A release before 2026.12.01-38 shows the
+first five pairs and keeps only those when it saves.
 
 Its config is `{ sound, daily, pencils }`, each on unless it's `false`. The window always uses the board's accent. A
 `theme` from an earlier release is ignored. It stays in the config or content until that is next saved. `daily` is Clear
 each day. While it's on, checks from an earlier `day` show as none, and Undo starts empty. Each device compares `day`
 with its own date. A window saved by an earlier release also has `sound`, `theme`, `motion`, `themeTrayOpen`, and
 `doneTrayOpen` in its content. None is read, so it has Sound on until its config says otherwise. An older release
-ignores `day`, `recent`, `pairs`, `ownPairs`, `daily`, and `pencils`, and drops them when it saves. So a window an older
-release saved loses its pairs.
+ignores `day`, `recent`, `pairs`, `daily`, and `pencils`, and drops them when it saves. So a window an older release
+saved loses its pairs and shows the three starting pairs.
 
 A First/Then window with a teacher's own cards (My cards, from 2026.12.01-33) also saves `mine` and a photo field for
 each photo. `mine` is up to 12 cards in the order made, each `{ key, name }`, with `emoji` when its picture is one.
@@ -664,7 +660,7 @@ First/Then's cards are the picture cards, `widgets/cards.js`, which the Task Tim
 earlier release keeps its key and shows today's picture and name, so a saved Quiet corner, Reading book, or Art &
 coloring shows Calm corner, Reading, or Art. Its `label` takes the new English name the next time it's saved. An older
 release shows a card it doesn't know, such as Nurse, as Classwork on First and Free choice on Then. Warm cocoa
-(`hot-cocoa`), Sand castle (`beach`), and Swim time (`swimming`) are gone from 2026.12.01-39. A First/Then window shows
+(`hot-cocoa`), Sand castle (`beach`), and Swim time (`swimming`) are gone from 2026.12.01-38. A First/Then window shows
 one as Classwork on First and Free choice on Then, and drops it from `recent`, `pairs`, `choices`, and `undo`. A Task
 Timer activity saved with one keeps its name and emoji.
 

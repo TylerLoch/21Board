@@ -536,9 +536,8 @@
       const RECENT = 10;   // cards Recent keeps
       const PAIRS = 10;    // pairs the menu keeps
       const CHOOSE = 3;    // cards the student may choose Then from, at most (2 at least)
-      // The three pairs every window started with before this release. Read from a window that hasn't marked its pairs as
-      // its own (ownPairs), they are dropped, once.
-      const OLD_PAIRS = [['classwork', 'free-play'], ['clean-up', 'playground'], ['math', 'snack']];
+      // The pairs a new window starts with, and a window saved before there were pairs shows.
+      const START_PAIRS = [['classwork', 'free-play'], ['clean-up', 'playground'], ['math', 'snack']];
 
       // The content: the cards, their checks, Undo (the cards and checks before each of the last 20 changes, oldest first,
       // as [first id, then id, firstDone, thenDone]), day, the date of the last change, recent, the ids of the last 10
@@ -546,7 +545,7 @@
       // it, and a template never keeps it. With choices, also choices, the 2 or 3 cards' ids the student chooses Then
       // from, and chosen, true once they have; an Undo step then ends with them too.
       let state = { first: cardOf(AAC_LIBRARY[0]), then: cardOf(AAC_LIBRARY.find(i => i.id === 'free-play')), firstDone: false, thenDone: false, undo: [], day: null,
-                    recent: [], pairs: [], choices: null, chosen: false };
+                    recent: [], pairs: START_PAIRS.map(x => x.slice()), choices: null, chosen: false };
       // The window's settings (Board21.saveConfig): { sound, daily, pencils }. A template keeps them. Sound, Clear each day,
       // and Show pencils start on. The window always uses the board's accent.
       let config = { sound: true, daily: true, pencils: true };
@@ -579,13 +578,13 @@
       // joined in the window's language.
       const chooseLine = ids => { const cards = Board21.format.list(ids.map(id => spokenName(entryOf({ id }))), 'or'); return Board21.t('say.choose', { cards }); };
 
-      // ---- Saving: the content is { first, then, firstDone, thenDone, undo, day, recent, pairs, ownPairs }, with choices and
-      // chosen while the student chooses Then, with My cards' below, and the settings { sound, daily, pencils }. ownPairs is
-      // always true: the pairs are the teacher's own. (21Board keeps trying by itself.)
+      // ---- Saving: the content is { first, then, firstDone, thenDone, undo, day, recent, pairs }, with choices and chosen
+      // while the student chooses Then, with My cards' below, and the settings { sound, daily, pencils }. (21Board keeps
+      // trying by itself.)
       // With My cards, also mine, [{ key, name, emoji }], and each photo in its own field, 'pic:' and its key, so Board Sync
       // keeps it in the Photos folder. A pinned window saves none.
       const save = () => {
-        const d = { first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.thenDone, undo: state.undo, day: state.day, recent: state.recent, pairs: state.pairs, ownPairs: true };
+        const d = { first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.thenDone, undo: state.undo, day: state.day, recent: state.recent, pairs: state.pairs };
         if (state.choices) { d.choices = state.choices; d.chosen = state.chosen; }
         if (mine.length && !pinned()) {
           d.mine = mine.map(c => Object.assign({ key: c.key, name: c.name }, c.emoji ? { emoji: c.emoji } : {}));
@@ -1537,8 +1536,7 @@
       // true/false marks, the day is a date, Recent is cards' ids, a pair is two, the choices are the first three cards' ids it
       // knows, once each, chosen only when true (an Undo step with them, 2 or 3 and true or false). Anything else falls back
       // to the usual board, or is dropped. A window saved before Recent and pairs has no Recent, so its picker opens on All,
-      // and no pairs. One whose pairs aren't marked as its own drops the three it started with (OLD_PAIRS). A theme is
-      // ignored: the window uses the board's accent.
+      // and shows the three starting pairs. A theme is ignored: the window uses the board's accent.
       // My cards: a card is a key of its own ('mine-' and letters or digits), a name (text, 40 letters at most) or none,
       // and an emoji or none, up to 12. A photo is a data: URL of a PNG, JPEG, GIF, WebP, or AVIF, 4 MB at most. Anything
       // else is dropped. A pinned window has none.
@@ -1573,8 +1571,7 @@
           undo: ok && Array.isArray(d.undo) ? d.undo.filter(step).slice(-KEEP).map(u => u.length === 6 ? u.slice(0, 4).concat([u[4].slice(), u[5]]) : u.slice()) : [],
           day: ok && typeof d.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.day) ? d.day : null,
           recent: ok && Array.isArray(d.recent) ? d.recent.filter((id, i, all) => known(id) && all.indexOf(id) === i).slice(0, RECENT) : [],
-          pairs: (ok && Array.isArray(d.pairs) ? d.pairs.filter(x => Array.isArray(x) && x.length === 2 && known(x[0]) && known(x[1])) : [])
-            .filter(x => (ok && d.ownPairs === true) || !OLD_PAIRS.some(y => y[0] === x[0] && y[1] === x[1]))
+          pairs: (ok && Array.isArray(d.pairs) ? d.pairs.filter(x => Array.isArray(x) && x.length === 2 && known(x[0]) && known(x[1])) : START_PAIRS)
             .map(x => x.slice()).filter((x, i, all) => all.findIndex(y => y[0] === x[0] && y[1] === x[1]) === i).slice(0, PAIRS),
           choices: ok && Array.isArray(d.choices) ? d.choices : null, chosen: ok && d.chosen === true
         });
