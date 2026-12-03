@@ -282,8 +282,8 @@ content. Keep your buttons out of them.
   (the teacher resized it).
 - `Board21.window.setAspectRatio(16 / 9)` (or `null`) changes the shape lock, e.g. per mode. Add
   `{ extra: 36 }` for a bar of fixed height under the shape. `setMaxSize(w, h)` (`null` removes it);
-  `setResizable(false)` hides the resize grips. `setBottomBar(36)` keeps the grips off a row of buttons along the
-  bottom.
+  `setResizable(false)` hides the resize grips. `setBottomBar(36)` keeps the resize handles off a row of buttons along
+  the bottom.
 - `setMinSize`, `setMaxSize`, `setAspectRatio`, `setResizable`, `setDragFromContent`, `setBottomBar`, `setTitle`,
   and the menu last until the widget reloads: set them again in `start()` from config and state.
 - **While the window fills the board**, the board's two Widget Picker buttons cover the window's bottom-left and

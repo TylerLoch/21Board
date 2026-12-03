@@ -587,11 +587,11 @@ const VIMEO_CODE = `<div style="padding:56.25% 0 0 0;position:relative;"><iframe
 // Google Slides' stand-in: one white 16:9 slide, as big as fits, centered on black, reading "Slide 1", with Google's
 // toolbar under it when its address has no rm=minimal: a dark bar 36 px tall, as Google's is in a frame at least 286 px
 // wide, with ‹ (back), the slide number, › (next), and ⋮, each 28 px tall, 4 px down, from 10 px in, where Google puts
-// them. A click on the slide or ArrowRight goes to the next slide, ArrowLeft or ‹ back, › on; the bar's other parts do
-// nothing. It keeps window.__ref (the Referer), __clicks (on the slide), __keys, __slide, __box() (the slide's box and
-// the page's size), and __arrows() (the four buttons' boxes, null with no bar), for the tests to read.
+// them. A click on the slide or ArrowRight goes to the next slide, ArrowLeft back; a click on the bar does nothing. It
+// keeps window.__ref (the Referer), __clicks (on the slide), __keys, __slide, __box() (the slide's box and the page's
+// size), and __arrows() (the four buttons' boxes, null with no bar), for the tests to read.
 const SLIDES_BAR = 36;
-const SLIDES_STAND_IN = `<!doctype html><title>Google Slides stand-in</title>
+const SLIDES_STAND_IN = `<!doctype html><meta charset="utf-8"><title>Google Slides stand-in</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000}#s{position:absolute;display:flex;align-items:center;justify-content:center;background:#fff;color:#000;font:700 32px system-ui}
 #bar{position:absolute;left:0;right:0;bottom:0;height:${SLIDES_BAR}px;background:#202124}#bar>*{position:absolute;top:4px;height:28px;width:28px;padding:0;border:0;background:#3c4043;color:#fff;font:14px system-ui}</style>
 <body><div id="s">Slide 1</div><div id="bar" hidden><button id="prev" style="left:10px">‹</button><span id="page" style="left:44px;width:44px;line-height:28px">1</span><button id="next" style="left:94px">›</button><button id="more" style="left:126px">⋮</button></div><script>
@@ -605,8 +605,6 @@ const box = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r
 window.__box = () => Object.assign(box(s), { iw: innerWidth, ih: innerHeight, bar });
 window.__arrows = () => bar ? { prev: box(document.getElementById('prev')), page: box(document.getElementById('page')), next: box(document.getElementById('next')), more: box(document.getElementById('more')) } : null;
 const go = d => { window.__slide = Math.max(1, window.__slide + d); s.textContent = 'Slide ' + window.__slide; document.getElementById('page').textContent = window.__slide; };
-document.getElementById('prev').addEventListener('click', () => go(-1));
-document.getElementById('next').addEventListener('click', () => go(1));
 addEventListener('click', e => { if (barEl.contains(e.target)) return; window.__clicks++; go(1); });
 addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { window.__keys++; go(e.key === 'ArrowRight' ? 1 : -1); } });
 </script></body>`;

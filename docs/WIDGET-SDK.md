@@ -157,8 +157,8 @@ Sizes are the **content area**, the iframe, without the 40px title bar.
 | Call | Description |
 | --- | --- |
 | `Board21.window.setSize(w, h)` | Resize the window, within its minimum and maximum size, shape lock, and the board. Its top-left corner stays put where it can, and the window stays on screen and clear of other windows where it can. A window that fills the board stops filling it. The size is saved with the board, like a teacher's resize: kept after a reload, the same in every tab. |
-| `Board21.window.setAspectRatio(ratio, { extra })` | Lock the content to `width / height` (e.g. `16/9`). `null` unlocks. `extra` adds a fixed height to the shape, in CSS px, up to 200: a toolbar under a 16:9 picture is `setAspectRatio(16 / 9, { extra: 36 })`. An older 21Board leaves `extra` out. |
-| `Board21.window.setBottomBar(height)` | The bottom `height` px of the content are a bar of your own buttons, such as a toolbar. The board keeps its resize handles off it: they take touches only outside the window, or just above the bar at the board's bottom edge. `0` or `null` ends it. An older 21Board ignores it. |
+| `Board21.window.setAspectRatio(ratio, { extra })` | Lock the content to `width / height` (e.g. `16/9`). `null` unlocks. `extra` adds a fixed height under the shape, up to 200 CSS px. A 36 px toolbar under a 16:9 picture is `setAspectRatio(16 / 9, { extra: 36 })`. An older 21Board leaves `extra` out. |
+| `Board21.window.setBottomBar(height)` | The bottom `height` px of the content are a bar of your own buttons, such as a toolbar. The board keeps its resize handles off them. Near the board's bottom edge, they sit just above the bar. `0` or `null` ends it. An older 21Board ignores it. |
 | `Board21.window.setMinSize(w, h)` | Minimum content size. `null` goes back to the registry's. A window smaller than the minimum is drawn bigger, without changing its saved size (see below). |
 | `Board21.window.setMaxSize(w, h)` | Maximum content size. `null` removes the limit. |
 | `Board21.window.setResizable(bool)` | Show or hide the resize grips. |

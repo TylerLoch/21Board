@@ -222,9 +222,10 @@
   // teacher turned it off: toolbarChosen (true) says Show slide toolbar was changed in 2026.12.01-38 or later. A config
   // saved before then reads as on, since its toolbar false may be only the old default, kept when another setting
   // changed. toolbar is still saved as it shows, so an older 21Board shows the same bar (with black bars beside the
-  // slide: it keeps plain 16:9). advance: the next slide comes by itself, after seconds (3, 5, 10 or 15). loop: it starts
-  // again after the last slide. fit: a picture's Whole picture ('whole') or Crop to fill ('fill'). A video ignores them,
-  // a picture all but fit, and a video file all but loopVideo. A blank template keeps them.
+  // slide: it keeps plain 16:9). An older 21Board that changes a setting drops toolbarChosen (it keeps only the keys it
+  // knows), so the toolbar shows again here. advance: the next slide comes by itself, after seconds (3, 5, 10 or 15).
+  // loop: it starts again after the last slide. fit: a picture's Whole picture ('whole') or Crop to fill ('fill'). A
+  // video ignores them, a picture all but fit, and a video file all but loopVideo. A blank template keeps them.
   //
   // The video is the site's own embedded player, in a frame that fills the window. YouTube's rules for embeds, kept for
   // all four: nothing drawn over any part of the player (so its controls are in the window menu, and in a window that

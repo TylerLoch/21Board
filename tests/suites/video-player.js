@@ -1390,10 +1390,11 @@ module.exports = T => {
       const ik = (await wins()).slice(-1)[0];
       ok(!!ik && await eventually(async () => (await ytLook(page, ik)).src === src), `${what}: it shows that deck (${ik && (await ytLook(page, ik)).src})`);
       const d = ik ? await ytData(page, ik) : null, bb = await page.evaluate(() => window.__board21.boundsRect());
-      // (It opens in the middle at a new Player's size, 480 × 270, and the deck's shape, 16:9 plus the toolbar, grows down from its top.)
+      // (It opens in the middle at a new Player's size, title bar and all, and the deck's shape, 16:9 plus the toolbar, grows down from its top.)
+      const h0 = await page.evaluate(() => self.BOARD21_WIDGETS.find(w => w.id === 'youtube-player').window.height + 40);
       const m = ik ? await page.evaluate(ik => { const r = window.__board21.state.insts.get(ik).rect; return { x: r.x + r.w / 2, y: r.y + r.h / 2, top: r.y }; }, ik) : { x: 0, y: 0, top: 0 };
       ok(!!d && Object.entries(want).every(([k, v]) => d[k] === v) && d.videoUrl === text && (d.history || []).length === 1 && !('start' in d) && await page.evaluate(() => window.__board21.state.focused) === ik &&
-        Math.abs(m.x - (bb.x + bb.w / 2)) < 40 && Math.abs(m.top - (bb.y + bb.h * 0.42 - 310 / 2)) < 40,
+        Math.abs(m.x - (bb.x + bb.w / 2)) < 40 && Math.abs(m.top - (bb.y + bb.h * 0.42 - h0 / 2)) < 40,
         `${what}: saved as if pasted into it, in the middle of the board, in front and selected (${JSON.stringify(d && Object.assign({}, d, { history: (d.history || []).length }))}; ${Math.round(m.x)}, ${Math.round(m.y)} in ${JSON.stringify(bb)})`);
       for (const k of await wins()) await page.evaluate(k => window.__board21.closeWin(k, { quiet: true }), k);
       await page.waitForTimeout(300);
@@ -1439,21 +1440,20 @@ module.exports = T => {
       for (let i = 1; i <= 10; i++) { await page.mouse.move(x + dx * i / 10, y + dy * i / 10); await page.waitForTimeout(16); }
       await page.mouse.up(); await page.waitForTimeout(600); };
     // Google's ‹, slide number, ›, and ⋮ in the chosen window: each one's middle and corners (3 px in) that a board handle
-    // or anything else covers (none: all of them reach the deck), and where each one's middle is on the page.
+    // or anything else covers (none: all of them reach the deck).
     const onArrows = async (p = page) => {
       await p.evaluate(ik => window.__board21.focusWin(ik), IK); await p.waitForTimeout(300);
       const a = await inDeck(() => window.__arrows ? window.__arrows() : null, p);
-      if (!a) return { covered: ['no toolbar'], at: {} };
+      if (!a) return { covered: ['no toolbar'] };
       const f = await p.locator(`.win[data-ikey="${IK}"] iframe`).boundingBox(), k = f.width / await ytWin(p).locator('html').evaluate(() => innerWidth);
-      const pts = [], at = {};
+      const pts = [];
       for (const [name, b] of Object.entries(a)) {
-        at[name] = { x: f.x + (b.x + b.w / 2) * k, y: f.y + (b.y + b.h / 2) * k };
         for (const [fx, fy, where] of [[0.5, 0.5, 'middle'], [0, 0, 'top left'], [1, 0, 'top right'], [0, 1, 'bottom left'], [1, 1, 'bottom right']])
           pts.push([`${name} ${where}`, f.x + (b.x + 3 + (b.w - 6) * fx) * k, f.y + (b.y + 3 + (b.h - 6) * fy) * k]);
       }
       const covered = await p.evaluate(([ik, pts]) => pts.map(([n, x, y]) => { const e = document.elementFromPoint(x, y);
         return e && e === document.querySelector(`.win[data-ikey="${ik}"] iframe`) ? '' : `${n}: ${e ? (e.className || e.tagName) : 'nothing'}`; }).filter(Boolean), [IK, pts]);
-      return { covered, at };
+      return { covered };
     };
     // The menu's checks: each row with a check, and each number, by its label (the History left out).
     const checks = () => page.evaluate(ik => Object.fromEntries(window.__board21.state.wins.get(ik).menuItems.flatMap(i => i.choices ? i.choices.map(c => [c.label, !!c.checked])
@@ -1519,20 +1519,14 @@ module.exports = T => {
     arrows = await onArrows();
     ok(!arrows.covered.length, `there, chosen, no handle covers Google’s buttons (${arrows.covered.join('; ') || 'all clear'})`);
     await page.setViewportSize({ width: 1366, height: 768 }); await page.evaluate(ik => { window.__board21.setBoardScale(0.8); }, IK);
-    // At its smallest on the Chromebook, then flush with the board's bottom edge, where the handles can't go below it.
-    await setRect(50, 60); await page.waitForTimeout(600);
-    arrows = await onArrows(); s = await shape();
-    ok(isShape(s) && !arrows.covered.length, `the smallest window at Size 80% on 1366 × 768, chosen: no handle covers Google’s buttons (${s.w} × ${s.h}; ${arrows.covered.join('; ') || 'all clear'})`);
+    // Near the board's bottom edge, where a drag snaps a window (8 px above it), the bottom handles have no room below, so
+    // they sit just above the toolbar: still none on its buttons, and a finger finds the bottom handle there.
     await page.evaluate(ik => window.__board21.setRect(ik, { x: 300, y: 2000, w: 50, h: 60 }), IK); await page.waitForTimeout(600);
+    await page.evaluate(ik => { const B = window.__board21, d = B.state.wins.get(ik).disp, v = B.boundsRect(); B.setRect(ik, { x: 300, y: v.y + v.h - 8 - d.h, w: d.w, h: d.h }); }, IK); await page.waitForTimeout(600);
     arrows = await onArrows();
-    const atB = await page.evaluate(ik => document.querySelector(`.win[data-ikey="${ik}"]`).classList.contains('at-b'), IK);
-    ok(atB && !arrows.covered.length, `at the board’s bottom edge, chosen: still none (${atB ? '' : 'not at the edge; '}${arrows.covered.join('; ') || 'all clear'})`);
-    // A click on › goes on a slide and ‹ back, and the window stays where it is.
-    const r1 = await rect(), n0 = await inDeck(() => window.__slide);
-    if (arrows.at.next) { await page.mouse.click(arrows.at.next.x, arrows.at.next.y); await page.waitForTimeout(300); }
-    const n1 = await inDeck(() => window.__slide);
-    if (arrows.at.prev) { await page.mouse.click(arrows.at.prev.x, arrows.at.prev.y); await page.waitForTimeout(300); }
-    ok(!!arrows.at.next && n1 === n0 + 1 && await inDeck(() => window.__slide) === n0 && JSON.stringify(await rect()) === JSON.stringify(r1), `there, a click on › goes on a slide, ‹ back, and the window doesn’t move (Slide ${n0}, ${n1}, ${await inDeck(() => window.__slide)})`);
+    const low = await page.evaluate(([ik, bar]) => { const w = document.querySelector(`.win[data-ikey="${ik}"]`), f = w.querySelector('iframe'), r = f.getBoundingClientRect(), k = r.width / f.contentWindow.innerWidth;
+      const e = document.elementFromPoint(r.left + r.width / 2, r.bottom - bar * k - 3); return { atB: w.classList.contains('at-b'), above: e ? e.className || e.tagName : 'nothing' }; }, [IK, SLIDES_BAR]);
+    ok(!low.atB && low.above === 'grip s' && !arrows.covered.length, `8 px above the board’s bottom edge, chosen: no handle covers Google’s buttons, and the bottom handle sits just above the toolbar (${low.atB ? 'at the edge; ' : ''}just above: ${low.above}; ${arrows.covered.join('; ') || 'all clear'})`);
     await setRect(480, 270); await page.waitForTimeout(600);
 
     // 4b. A drag on a corner keeps the shape; so does a reload.

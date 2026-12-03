@@ -709,9 +709,10 @@ it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `vid
 each with the same fields and a `title` when YouTube or Vimeo gave one. It never lists a picture or a video file. Its
 config is `{ lock16x9, toolbar, advance, loop, seconds, fit, loopVideo, toolbarChosen }`, for decks: `true`, `true`,
 `false`, `false`, and `5` at first. `seconds` is 3, 5, 10, or 15. `toolbarChosen` is `true` once a teacher turns *Show
-slide toolbar* off or on in 2026.12.01-38 or later. Without it, `toolbar` reads as `true`: a config saved before then may
-hold `false` only because that was the default. `toolbar` is still saved as it shows, so an older release shows the
-same toolbar, with black bars beside the slide. `loopVideo` is a video file's *Loop video*, saved once chosen. An older release reads a deck as no video. It shows the empty box, and its History leaves
+slide toolbar* off or on in 2026.12.01-38 or later. Without it, `toolbar` reads as `true`, since an older config may hold
+`false` only as the old default. Once this release saves it, `toolbar` is what shows, so an older release shows the same
+toolbar, with black bars beside the slide. An older release that changes a deck's settings drops `toolbarChosen`, so this
+release shows the toolbar again. `loopVideo` is a video file's *Loop video*, saved once chosen. An older release reads a deck as no video. It shows the empty box, and its History leaves
 decks out.
 
 A Player showing a picture saves `{ videoId: null, videoUrl: "", picture: { src, w, h, name, bytes }, history }`.
