@@ -680,6 +680,8 @@
       return mkTask(isEmoji(t.emoji) ? t.emoji : extractFirstEmoji(name) || (card ? CARDS.get(card).pic : '⭐'), name, whole(t.minutes, 1, MAX_MINUTES, 5),
         typeof t.color === 'string' && HEX.test(t.color) ? t.color : TASK_COLORS[i % TASK_COLORS.length], card);
     }
+    // (The board rings a Task Timer on a page that isn't shown, and with Keep going moves it on there, from its content
+    // read as readState, fullOf, and ended() read it: board.js Timers.taskEnds. Keep the four in step.)
     function readState(d) {
       d = d && typeof d === 'object' ? d : {};
       const tasks = Array.isArray(d.tasks) ? d.tasks.slice(0, MAX_TASKS).map(readTask) : [];
@@ -721,7 +723,7 @@
       return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
     }
     const cur = () => state.tasks[state.activeIndex];
-    const fullOf = t => t ? t.minutes * 60 : 0;
+    const fullOf = t => t ? t.minutes * 60 : 0;   // (board.js Timers.taskEnds has a copy: keep the two in step)
     // All done: the last activity at 0, paused, with no alarm. The schedule ends there. (Nothing new is saved for it.)
     const allDone = () => state.tasks.length > 0 && !state.running && !state.alarm && state.activeIndex === state.tasks.length - 1 && state.secondsLeft === 0;
     // The activity the face shows as current, and its time: at time's up, the one after the activity that ended, at its
@@ -1002,7 +1004,8 @@
 
     // The current activity's time ran out at end (seen here). Time's up shows what's next and waits for Start; with Keep
     // going the next one starts by itself, from that moment. The last one ends on All done. Every copy that sees it makes
-    // the same change, and one of them rings.
+    // the same change, and one of them rings. (On a page that isn't shown, the board does it: board.js Timers.taskEnds.
+    // Keep the two in step.)
     function ended(end) {
       const last = state.activeIndex >= state.tasks.length - 1;
       Object.assign(state, { running: false, endsAt: null, secondsLeft: 0, alarm: !last, endedAt: end });
@@ -1635,9 +1638,9 @@
     function layout(k, W, H) {
       document.body.classList.toggle('dark', Board21.theme === 'dark');
       const list = buttonsFor(k);
-      const S = planStacked(k, W, H, list), B = planSide(k, W, H, list);
+      const S = planStacked(k, W, H, list), sides = planSide(k, W, H, list);
       // Side by side when the pie gets bigger that way, and the time stays bigger than the words over it.
-      const G = !S ? B : !B ? S : (!B.tight && B.D > S.D + 0.5 ? B : S);
+      const G = sides.find(B => !S || (!B.tight && B.D > S.D + 0.5)) || S;
       L = G;
       $('view-timer').classList.toggle('faceless', !G);   // (too small for any face: only while a window is being resized)
       if (!G) return;
@@ -1652,8 +1655,10 @@
     // ---- The words over the face (heads): Time's up! with the Timer's bell, for 10 seconds, over the next activity's
     // picture and name in its color, at time's up and as Keep going starts it; Almost done in the warning. Stacked, they
     // sit over the pie; side by side, in the column: Time's up! over the picture, the name under it, and Almost done under
-    // the time. Each as big as fits its width, down to 14 px; a long name on two lines. (two: Time's up! on two lines too,
-    // when one line would be under half its size.)
+    // the time. Each as big as fits its width, down to 14 px; a long name on two lines, and Time's up! and Almost done
+    // where one line would be under 14 px. (two: Time's up! on two lines too when one line would be under half its size,
+    // and Almost done under four fifths, as in Spanish, Russian, and Ukrainian side by side. English keeps one line: it
+    // is never under nine tenths.)
     function headsFor(k) {
       const up = bannerOn(k), out = up ? ['up'] : [];
       if (k === 'alarm' || up) out.push('next');
@@ -1668,17 +1673,17 @@
     function fitHead(id, w, most, bare, two) {
       const weight = id === 'almost' ? 750 : 800, at = (t, f) => textW(t, f, weight) + (id === 'up' ? f : 0), text = headText(id, bare);
       let f = Math.min(most, Math.floor(most * w * 0.97 / at(text, most) * 10) / 10), lines = [glue(text)];
-      if (id === 'next' ? f < 14 : id === 'up' && (f < 14 || (two && f < most / 2))) {   // (two lines when that's bigger)
+      if (id === 'next' ? f < 14 : f < 14 || (two && f < most * (id === 'up' ? 1 / 2 : 4 / 5))) {   // (two lines when that's bigger)
         const b = split2(glue(text), 100, weight), f2 = b ? Math.min(most, Math.floor(100 * w * 0.97 / (b.w + (id === 'up' ? 100 : 0)) * 10) / 10) : 0;
         if (f2 > f) { f = f2; lines = [b.a, b.b]; }
       }
       f = Math.max(14, f);
       return { id, f, lines, h: Math.ceil(lines.length * f * 1.15) };
     }
-    // The narrowest a head gets, at 14 px, on two lines where it may take them. (The name with its emoji, as when its
-    // picture has no room.)
-    function headLeast(id) {
-      const weight = id === 'almost' ? 750 : 800, text = glue(headText(id, false)), b = id === 'almost' ? null : split2(text, 14, weight);
+    // The narrowest a head gets, at 14 px, on two lines where it may take them (one: Almost done on one). (The name with
+    // its emoji, as when its picture has no room.)
+    function headLeast(id, one) {
+      const weight = id === 'almost' ? 750 : 800, text = glue(headText(id, false)), b = id === 'almost' && one ? null : split2(text, 14, weight);
       return (Math.min(textW(text, 14, weight), b ? b.w : Infinity) + (id === 'up' ? 14 : 0)) / 0.97 + 1;
     }
     function planHeads(ids, w, base, form, bare, two) {
@@ -1690,13 +1695,14 @@
       const e = $(h.id === 'up' ? 'times-up' : h.id === 'next' ? 'up-next' : 'almost');
       show(e, true);
       e.style.fontSize = h.f + 'px';
-      if (h.id === 'up') e.innerHTML = ICON.bell + h.lines.map((l, i) => `<span>${esc(i < h.lines.length - 1 ? l + ' ' : l)}</span>`).join('<br>');
+      const lines = () => h.lines.map((l, i) => `<span>${esc(i < h.lines.length - 1 ? l + ' ' : l)}</span>`).join('<br>');
+      if (h.id === 'up') e.innerHTML = ICON.bell + lines();
       else if (h.id === 'next') {
         const t = shownTask(), line = text => { const sp = document.createElement('span'); sp.textContent = text; return sp; };
         e.replaceChildren(...h.lines.map((l, i) => line(i < h.lines.length - 1 ? l + ' ' : l)));
         if (ownName(t)) e.setAttribute('translate', 'no'); else e.removeAttribute('translate');
         e.style.color = inkOf(t.color);
-      } else e.textContent = Board21.t('almost');
+      } else e.innerHTML = lines();
       put(e, x, y, w, h.h);
     }
     function placeHeads(k, G) {
@@ -1747,6 +1753,7 @@
         cdFloor: hasTime(k) ? Math.ceil(u * 0.0935 * 10) / 10 : 0, totF, totW, totInRow: !!totW && RA - row.width >= totW + row.g * 3 };
     }
 
+    // Side by side: each way to lay it out, the best first (none when there's no room).
     function planSide(k, W, H, list) {
       const c = corner, u = Math.min(W, H), pad = Math.max(6, Math.round(u * 0.02)), gap = Math.max(6, Math.round(u * 0.02));
       const f0 = nameMin(u), A = W - 2 * pad, inBand = c.low && c.low > pad;
@@ -1754,7 +1761,7 @@
       // Names and minutes; names alone when the minutes would cost the pie more than a fifth of the window's height.
       let row = anyRow(k, RA, f0, 'side', { wantAll: W >= 400, mins: true });
       if (!row || H - c.top - 2 * pad - gap - row.T < H * 0.8) { const r2 = anyRow(k, RA, f0, 'side', { wantAll: W >= 400, mins: false }); if (r2 && (!row || r2.T < row.T)) row = r2; }
-      if (!row) return null;
+      if (!row) return [];
       // Total left, at the end of the names, only when the window fills the board: names on two lines to make room.
       let totF = 0, totW = 0, totInRow = false;
       if (filled && hasTime(k)) {
@@ -1768,19 +1775,24 @@
       const bh = Math.max(48, Math.round(Math.min(u * 0.115, pieH * 0.17)));
       const b1 = sizeButtons(300, bh, list, false);
       const btnMin = list.length > 1 ? b1.secSum - b1.gap : bh * 2.2;   // two rows: Next and +1:00 under the big button
-      // The column holds the time, the buttons, and the heads at 14 px or more.
-      const colMin = Math.max(hasTime(k) ? textW(cdPat(), Math.max(21, W * 0.115), 800) / 0.97 + 2 : textW(Board21.t('allDone'), Math.max(16, u * 0.08), 800), btnMin, ...headsFor(k).map(headLeast));
+      // The column holds the time, the buttons, and the heads at 14 px or more: Almost done on two lines, or first on one
+      // where that wider column gives the time more room.
+      const colMin = one => Math.max(hasTime(k) ? textW(cdPat(), Math.max(21, W * 0.115), 800) / 0.97 + 2 : textW(Board21.t('allDone'), Math.max(16, u * 0.08), 800), btnMin, ...headsFor(k).map(id => headLeast(id, one)));
       const pg = W < 400 ? pad : Math.round(gap * 1.5);   // between the pie and the column
-      const D = Math.min(pieH, W - 2 * pad - pg - colMin);
-      if (D < 60) return null;
-      // Clear of the board's corners: the pie moves right of ▦ when it reaches down into them.
-      const px = c.low && c.top + pad + pieH > H - c.low - 0.5 ? Math.max(pad, c.cl + pad) : pad;
-      const dial = { x: px, y: c.top + pad + (pieH - D) / 2 };
-      const sx = px + D + pg, sw = W - pad - sx - (c.low && dial.y + D > H - c.low ? c.cr : 0);
-      // (tight: the time would be less than 1.2 times the heads over it. Then stacked, when it can be.)
-      const fit = headsFor(k).length ? columnFit(k, { sw, D, gap, bh, list }, false) : null;
-      return { wide: true, W, H, pad, gap, D, dial, row, rowBox: [RX, H - pad - row.T, RA, row.T], bh, sx, sw, pieH, totF, totW, totInRow,
-        tight: !!fit && fit.topF < 1.2 * Math.max(...fit.hb.list.map(h => h.f)) };
+      const sideBy = one => {
+        const D = Math.min(pieH, W - 2 * pad - pg - colMin(one));
+        if (D < 60) return null;
+        // Clear of the board's corners: the pie moves right of ▦ when it reaches down into them.
+        const px = c.low && c.top + pad + pieH > H - c.low - 0.5 ? Math.max(pad, c.cl + pad) : pad;
+        const dial = { x: px, y: c.top + pad + (pieH - D) / 2 };
+        const sx = px + D + pg, sw = W - pad - sx - (c.low && dial.y + D > H - c.low ? c.cr : 0);
+        // (tight: the time would be less than 1.2 times the heads over it. Then stacked, when it can be.)
+        const fit = headsFor(k).length ? columnFit(k, { sw, D, gap, bh, list }, false) : null;
+        return { wide: true, W, H, pad, gap, D, dial, row, rowBox: [RX, H - pad - row.T, RA, row.T], bh, sx, sw, pieH, totF, totW, totInRow,
+          tight: !!fit && fit.topF < 1.2 * Math.max(...fit.hb.list.map(h => h.f)), topF: fit ? fit.topF : 0 };
+      };
+      const G = sideBy(false), G1 = headsFor(k).includes('almost') ? sideBy(true) : null;
+      return (G1 && (!G || G1.topF > G.topF) ? [G1, G] : [G, G1]).filter(Boolean);
     }
 
     // ---- The pie: every slice's true share from 12 o'clock, clockwise. No words in it. In its own px, from its middle:
@@ -2016,8 +2028,8 @@
     }
 
     // The column's heads and time, side by side, G.sw px wide: the heads as big as fits it. Short of room they draw in, so
-    // the time stays bigger than they are. Time's up! takes two lines when that costs the time nothing. (bare: the next
-    // name alone, under its picture.)
+    // the time stays bigger than they are. Time's up! and Almost done take two lines when that costs the time nothing.
+    // (bare: the next name alone, under its picture.)
     function columnFit(k, G, bare) {
       const { sw, D, gap, bh, list } = G, ids = headsFor(k);
       const b1 = sizeButtons(sw, bh, list, false);
@@ -2034,7 +2046,7 @@
         return { hb, topF };
       };
       let best = fit(false);
-      if (ids.includes('up')) { const b = fit(true); if (b.topF >= best.topF) best = b; }
+      if (ids.includes('up') || ids.includes('almost')) { const b = fit(true); if (b.topF >= best.topF) best = b; }
       return { b1, oneRow, btnH, hb: best.hb, topF: best.topF, headsH: headsH(best.hb) };
     }
 

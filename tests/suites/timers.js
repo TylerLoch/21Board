@@ -1716,6 +1716,16 @@ module.exports = T => {
     let r = {};
     ok(rang && await eventually(async () => { s = await st(); r = { here: await ringing(page), there: await ringing(B) }; return s.alarm && s.i === 1 && !r.here && !r.there; }),
       `ringing here, the second tab's Undo back to an end that has passed: Small group's time's up, and neither copy rings (${rang ? 'rang' : 'never rang'}, ${JSON.stringify(s)}, ${JSON.stringify(r)})`);
+    // The second tab's Undo just before the end here, before this copy's tick has seen it: time's up, and no copy rings.
+    const sounds = p => ttIn(p, ik, () => !!(audio && audio.state === 'running' && ((typeof ring !== 'undefined' && ring && audio.currentTime < ring.end) || (alarm && alarm.at <= audio.currentTime))));
+    await put(Object.assign(ttPlan(TT_SIX, { activeIndex: 2, secondsLeft: 2 }), { undo: [Object.assign({}, stepGone, { endsAt: Date.now() - 120000 })] })); await page.waitForTimeout(300);
+    await tap('btn-playpause');   // (Start, here: its sound is set for 2 s from now)
+    const endHere = (await st()).endsAt;
+    // (600 ms before the end, the Undo chosen in the second tab, as its menu sends it)
+    await B.evaluate(([ik, at]) => setTimeout(() => window.__board21.state.wins.get(ik).post('menu', { id: 'undo' }), at - Date.now()), [ik, endHere - 600]);
+    await page.waitForTimeout(Math.max(0, endHere + 1500 - Date.now()));
+    ok(await eventually(async () => { s = await st(); r = { here: await sounds(page), there: await sounds(B) }; return s.alarm && s.i === 1 && !r.here && !r.there; }),
+      `the second tab's Undo just before the end here: Small group's time's up, and neither copy rings (${JSON.stringify(s)}, ${JSON.stringify(r)})`);
     await B.close();
     // 8. New activities take the calm colors; a saved red stays.
     await put(fresh(ttPlan([]))); await page.waitForTimeout(300);
@@ -1861,6 +1871,22 @@ module.exports = T => {
       await B.p.waitForTimeout(2500);
       const board = await B.p.evaluate(t1 => (window.__audio || []).flatMap(r => r.notes).filter(n => n.wall >= t1).length, t1), laptop = (await notesSince(A.p, tA, t1)).length;
       ok(says && board === 2 && laptop === 0, `the smartboard on another page still rings it, once, and says “Task Timer · Time’s up” (${JSON.stringify({ heard: await heard(B.p), smartboard: board, laptop })})`);
+      // With Keep going, the smartboard on another page rings each end, once, and the laptop none: Writing's end, 40 s ago
+      // when the laptop saves it, then Clean up's, after the laptop's window has moved on and saved that too.
+      await A.p.evaluate(k => window.__board21.state.wins.get(k).post('menu', { id: 'autoNext' }), tA);   // (Keep going, as its menu sends it)
+      await B.p.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove())); await hear(B.p);
+      const t2 = Date.now(), wEnd = t2 - 40000, lapNotes = async () => (await notesSince(A.p, tA, t2)).length + await A.p.evaluate(t => (window.__audio || []).flatMap(r => r.notes).filter(n => n.wall >= t).length, t2);
+      const chain = ttPlan([['📚', 'Reading', 20, '#4f8ef7'], ['✏️', 'Writing', 1, '#14b8a6'], ['🧹', 'Clean up', 1, '#a78bfa']], { activeIndex: 1, running: true, endsAt: wEnd, secondsLeft: 0, startedOn: again.startedOn });
+      await saveData(A.p, tA, chain);
+      await exchange(A, B);
+      const first = await eventually(async () => (await heard(B.p)).includes('Task Timer · Time’s up'), 10000);
+      await ttPut(A.p, tA, chain);   // (the laptop's window, shown, moves on to Clean up and saves it)
+      await eventually(async () => ((await ttSaved(A.p, tA)) || {}).activeIndex === 2, 4000);
+      await exchange(A, B);
+      await B.p.waitForTimeout(Math.max(0, wEnd + 62500 - Date.now()));
+      const sb = await B.p.evaluate(t => (window.__audio || []).flatMap(r => r.notes).filter(n => n.wall >= t).length, t2), lap = await lapNotes();
+      ok(first && (await heard(B.p)).join(' | ') === 'Task Timer · Time’s up | Task Timer · All done' && sb === 4 && lap === 0,
+        `with Keep going, the smartboard on another page rings each end once and says so, and the laptop rings none (${JSON.stringify({ heard: await heard(B.p), smartboard: sb, laptop: lap })})`);
       await A.c.close(); await B.c.close();
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
@@ -1884,7 +1910,9 @@ module.exports = T => {
       const part = id => { const e = document.getElementById(id); if (!vis(e)) return null; const r = e.getBoundingClientRect(); return { text: e.textContent.replace(/\s+/g, ' ').trim(), color: getComputedStyle(e).color, px: parseFloat(getComputedStyle(e).fontSize), box: { x: r.left, y: r.top, w: r.width, h: r.height }, inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 }; };
       const edge = document.querySelector('#pie .edge'), probe = document.createElement('i'); probe.style.color = 'var(--b21-bg)'; document.body.append(probe);
       const bg = getComputedStyle(probe).color; probe.remove();
-      return { up: part('times-up'), next: part('up-next'), pic: part('now-pic'), almost: part('almost'), cheer: part('cheer'), done: part('all-done'), time: part('clock-task-time'), btn: part('btn-playpause'), bg,
+      // (oneW: Almost done's words on one line at the size shown)
+      const al = document.getElementById('almost'), oneW = vis(al) ? (() => { const s = document.createElement('span'); s.style.cssText = `position:absolute;white-space:nowrap;visibility:hidden;font-weight:750;font-size:${getComputedStyle(al).fontSize}`; s.textContent = al.textContent.replace(/\s+/g, ' ').trim(); document.body.append(s); const w = s.getBoundingClientRect().width; s.remove(); return w; })() : 0;
+      return { up: part('times-up'), next: part('up-next'), pic: part('now-pic'), almost: part('almost'), oneW, cheer: part('cheer'), done: part('all-done'), time: part('clock-task-time'), btn: part('btn-playpause'), btns: ['btn-next', 'btn-plus'].map(part).filter(Boolean), bg,
         edge: edge && vis(document.getElementById('pie')) ? getComputedStyle(edge).stroke : null, ticks: Array.from(document.querySelectorAll('#pie path.tick'), t => +t.closest('[data-i]').dataset.i).sort(),
         flashing: document.getAnimations().filter(a => a.playState === 'running').length, cut: Board21.__audit().cut, wide: !!(L && L.wide), pie: part('pie'),
         clipped: Array.from(document.querySelectorAll('#times-up span, #up-next span, #almost'), e => (vis(e) && e.scrollWidth > e.clientWidth + 1 ? e.textContent : '')).filter(Boolean) };
@@ -1916,6 +1944,25 @@ module.exports = T => {
     const saidNow = await ttIn(page, ik, () => window.__said);
     ok(!!a.almost && !saidNow.length, `Warning 5m picked with 4:00 left shows the warning and says nothing (${JSON.stringify({ almost: a.almost, said: saidNow })})`);
     await ttChoose(page, ik, 'warn:2');
+    // Almost done in Español, Русский, and Українська takes two lines where one would be small, side by side at 420 × 350 and
+    // 560 × 420: each line bigger than one line could be. At 300 × 350 it fits on one. English keeps one line. Whole, apart
+    // from the time and the buttons, and the time as big as without it.
+    const almosts = [];
+    for (const [lang, sizes] of [['es', [[300, 350], [420, 350], [560, 420]]], ['ru', [[300, 350], [420, 350], [560, 420]]], ['uk', [[300, 350], [420, 350], [560, 420]]], ['en', [[560, 420]]]]) {
+      ok(await setLanguage(page, ik, lang) && await ttUp(page, ik), `(the window in ${lang})`);
+      for (const s of sizes) {
+        await size(s);
+        await put(ttRun(150000)); await page.waitForTimeout(300);
+        const was = (await face()).time.px;
+        await put(ttRun(90000)); await page.waitForTimeout(300);
+        a = await face();
+        const m = a.almost, lines = m ? Math.round(m.box.h / (m.px * 1.15)) : 0, parts = [m, a.time, a.btn, ...a.btns];
+        const want = lang !== 'en' && s[0] >= 420 ? 2 : 1, apart = parts.every((x, i) => parts.every((y, j) => j <= i || !x || !y || !meets(x.box, y.box)));
+        if (lines !== want || (lines === 2 && a.oneW <= m.box.w) || !parts.every(x => x && x.inside) || a.cut.length || a.clipped.length || !apart || a.time.px < was)
+          almosts.push(`${lang} ${named(s)}: ${JSON.stringify({ lines, almost: m, oneW: a.oneW, time: a.time.px, was, cut: a.cut, clipped: a.clipped, apart })}`);
+      }
+    }
+    ok(!almosts.length, `Almost done in Español, Русский, and Українська on two lines at 420 × 350 and 560 × 420, each bigger than one line could be, and on one at 300 × 350; English on one at 560 × 420; whole, apart from the time and the buttons, and the time as big as without it (${almosts.join(' | ') || 'all ten'})`);
 
     // 2. A Traffic Light on Follow timers follows the activity: green, yellow in its warning, red at time's up.
     const L = await addWin(page, 'traffic-light');
@@ -2010,6 +2057,84 @@ module.exports = T => {
     }
     ok(!beside.length, `at 560 × 420, an empty Task Timer, and All done in Español, have their button beside the pie (${beside.join(' | ') || 'both'})`);
     ok(await setLanguage(page, ik, 'en'), '(English again)');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  // ---- A Task Timer on a page that isn't shown: the board rings each end once, Keep going moves on there, and the window
+  // catches up when its page shows. Its ends are stored in the past, so the suite waits about a minute in all.
+  ['Task Timer on another page: each end rings once, Keep going moves on there, and the window catches up', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.addInitScript(RING_SPY);
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    // The notes a board plays (or a window, ik), the toasts gone, and a page shown.
+    const notes = (p, ik) => (ik ? ttIn(p, ik, () => (window.__audio || []).reduce((n, r) => n + r.notes.length, 0)) : p.evaluate(() => (window.__audio || []).reduce((n, r) => n + r.notes.length, 0)));
+    const quiet = p => p.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
+    const go = async b => { await page.evaluate(b => window.__board21.pages.go(b), b); await page.waitForTimeout(800); };
+    const put = (b, ik, kind, v) => page.evaluate(([k, kind, v]) => window.__board21.writer.put(k, kind, v), [`${kind}:${b}:${ik}`, kind, v]);
+    // Reading, then Writing and Clean up, a minute each, running activity i, which ends at end.
+    const ONE = [['📚', 'Reading', 20, '#4f8ef7'], ['✏️', 'Writing', 1, '#14b8a6'], ['🧹', 'Clean up', 1, '#a78bfa']];
+    const chain = (end, i) => ttPlan(ONE, { activeIndex: i, running: true, endsAt: end, secondsLeft: 0 });
+    const b1 = await page.evaluate(() => window.__board21.state.boardId);
+    const ik = await addWin(page, 'task-timer'); await ttUp(page, ik);
+    ok(await ttChoose(page, ik, 'autoNext'), '(Keep going)');
+    await page.evaluate(() => window.__board21.pages.create({ end: true, name: 'Two' })); await page.waitForTimeout(800);
+    const b2 = await page.evaluate(() => window.__board21.state.boardId);
+    const L = await addWin(page, 'traffic-light');
+    await page.evaluate(k => { const B = window.__board21, v = B.boundsRect(); B.setRect(k, { x: v.x + 700, y: v.y + 40, w: 300, h: 640 }); }, L);
+    await ttChoose(page, L, 'follow');
+    const lamp = () => ttIn(page, L, () => { const l = document.querySelector('.lamp.on'); return l ? l.dataset.c : null; });
+
+    // 1. Page 2 shown, Reading's end more than a minute ago stays silent, Writing's within the minute rings once with
+    // "Time's up", and Clean up's, 8 s on, rings once with "All done". The Traffic Light follows Clean up, then All done.
+    await go(b1);
+    const e1 = Date.now() - 52000, n0 = await notes(page);
+    await put(b1, ik, 'data', chain(e1 - 60000, 0)); await page.waitForTimeout(300);   // (as the Task Timer saved it: its window doesn't hear)
+    await hear(page); await go(b2);
+    let said = await eventually(async () => (await heard(page)).includes('Task Timer · Time’s up'), 4000), light = await eventually(async () => await lamp() === 'green', 3000);
+    await page.waitForTimeout(1000);
+    const n1 = await notes(page) - n0;
+    ok(said && light && n1 === 2 && (await heard(page)).length === 1, `on page 2, the end more than a minute ago is silent, the one within the minute rings once and says “Task Timer · Time’s up”, and the Traffic Light follows Clean up (${JSON.stringify({ heard: await heard(page), notes: n1, lamp: await lamp() })})`);
+    await page.waitForTimeout(Math.max(0, e1 + 62000 - Date.now()));
+    const n2 = await notes(page) - n0;
+    ok((await heard(page)).join(' | ') === 'Task Timer · Time’s up | Task Timer · All done' && n2 === 4 && await eventually(async () => await lamp() === 'red', 2000),
+      `Clean up’s end rings once and says “Task Timer · All done”, and the Traffic Light turns red (${JSON.stringify({ heard: await heard(page), notes: n2, lamp: await lamp() })})`);
+    // Back on page 1, the window shows All done from that end, and rings nothing.
+    await go(b1); await ttUp(page, ik); await page.waitForTimeout(1500);
+    const d = (await ttSaved(page, ik)) || {}, done = await ttIn(page, ik, () => { const e = document.getElementById('all-done'); return !e.closest('.hidden') && e.textContent; });
+    ok(d.activeIndex === 2 && d.secondsLeft === 0 && !d.running && !d.alarm && d.endedAt === e1 + 60000 && done === 'All done!' && await notes(page, ik) === 0 && await notes(page) - n0 === 4,
+      `back on page 1, the window shows All done from Clean up’s end and rings nothing (${JSON.stringify({ i: d.activeIndex, left: d.secondsLeft, running: d.running, alarm: d.alarm, from: d.endedAt - e1, done, window: await notes(page, ik) })})`);
+
+    // 2. Two tabs, both on page 2: each end rings once on this device. Then Keep going off: one ring, and time's up waits.
+    await go(b2);
+    const B = await ctx.newPage(); B.on('pageerror', e => errors.push(e.message));
+    await B.goto(BASE); await boardUp(B);
+    const both = async () => (await notes(page)) + (await notes(B));
+    for (const [keep, want] of [[true, [2, 4]], [false, [2, 2]]]) {
+      if (!keep) await put(b1, ik, 'conf', { autoNext: false });   // (as another tab turns it off)
+      await quiet(page); await hear(page);
+      const m0 = await both(), f1 = Date.now() - 50000;
+      await put(b1, ik, 'data', chain(f1, 1));
+      await page.waitForTimeout(6000);   // (each tab checks the other pages every 5 s)
+      const m1 = await both() - m0;
+      await page.waitForTimeout(Math.max(0, f1 + 62000 - Date.now()));
+      const m2 = await both() - m0, h = await heard(page);
+      ok(m1 === want[0] && m2 === want[1] && h.join(' | ') === (keep ? 'Task Timer · Time’s up | Task Timer · All done' : 'Task Timer · Time’s up'),
+        keep ? `two tabs on page 2: each end rings once on this device (${JSON.stringify({ notes: [m1, m2], heard: h })})` : `Keep going off: one ring, and time’s up waits (${JSON.stringify({ notes: [m1, m2], heard: h })})`);
+    }
+    await B.close();
+
+    // 3. A pinned Task Timer on page 1, with Keep going: the same from its pin's content and settings.
+    const wid = (await page.evaluate(d => window.__board21.pins.make([{ widgetId: 'task-timer', name: 'Ring pin', data: d, config: { autoNext: true } }]), ttPlan(ONE)))[0];
+    await go(b1);
+    await page.evaluate(w => window.__board21.pins.open(w, { side: 'left' }), wid); await page.waitForTimeout(1000);
+    await go(b2); await quiet(page); await hear(page);
+    const p0 = await notes(page), h1 = Date.now() - 50000;
+    await page.evaluate(([w, v]) => window.__board21.pins.save(window.__board21.pins.byWid(w), 'data', v), [wid, chain(h1, 1)]);
+    await page.waitForTimeout(Math.max(0, h1 + 62000 - Date.now()));
+    const p1 = await notes(page) - p0;
+    ok(p1 === 4 && (await heard(page)).join(' | ') === 'Ring pin · Time’s up | Ring pin · All done', `a pinned Task Timer on page 1 rings each end once and says so (${JSON.stringify({ notes: p1, heard: await heard(page) })})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
