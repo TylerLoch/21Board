@@ -208,7 +208,7 @@ Board21.words({
       ru: 'Не больше 12 карточек. Сначала удалите одну.',
       uk: 'Не більше 12 карток. Спочатку видаліть одну.' },
 
-    'pic.open': { note: 'A button under the picture of a teacher’s card. It chooses a photo, or on an iPad takes one with the camera. The same words as the Player’s.', max: 12, to: 'teacher',
+    'pic.open': { note: 'A button under the picture of a teacher’s card. It chooses a photo, or on an iPad takes one with the camera. The same words as the Picture widget’s (widgets/image).', max: 12, to: 'teacher',
       en: 'Open…',
       es: 'Abrir…',
       ru: 'Открыть…',

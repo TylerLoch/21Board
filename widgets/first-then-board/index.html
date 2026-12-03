@@ -177,6 +177,8 @@
                       color: var(--b21-text, #334155); font: inherit; font-size: 14px; font-weight: 800; white-space: nowrap; cursor: pointer;
                       display: inline-flex; align-items: center; }
     .filter-tab-btn.active { background: var(--b21-accent, #2563eb); color: var(--b21-on-accent, #ffffff); border-color: var(--b21-accent, #2563eb); }
+    /* (where they'd take three rows, as in Ukrainian with Recent and My cards, they sit a little closer: fitTabs) */
+    .filter-tabs.snug .filter-tab-btn { padding: 0 10px; }
 
     /* The cards, each a picture and its name */
     .aac-grid {
@@ -184,6 +186,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));   /* (five across the smallest picker, wide enough for 14 px names) */
       align-content: start;   /* (a few cards, as in Recent or a search, keep their size) */
+      grid-auto-rows: max-content;   /* (a row is never shorter than its cards, however long a teacher's name) */
       gap: 1.2vmin;
       padding: 1.6vmin;
       overflow-y: auto;
@@ -196,7 +199,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;   /* (the pictures and names in a row line up, whatever their names' lines) */
       padding: 6px 0;   /* (the name may use the card's whole width) */
       cursor: pointer;
       outline: none;
@@ -219,6 +222,10 @@
     .aac-tile-icon {
       font-size: clamp(34px, 6.5vmin, 50px);
       line-height: 1;
+      height: 1em;   /* (a photo takes an emoji's room) */
+      display: flex;
+      align-items: center;
+      justify-content: center;
       margin-bottom: 4px;
       transition: transform 0.18s ease;
     }
@@ -241,7 +248,7 @@
        the word, so it shows whole (fitLabels) */
     .aac-tile-label.tight { letter-spacing: -.03em; }
     .aac-tile-label.wrap { overflow-wrap: anywhere; }
-    .aac-tile-icon img { display: block; max-width: 1.9em; max-height: 1.3em; border-radius: .16em; }
+    .aac-tile-icon img { display: block; max-width: 1em; max-height: 1em; border-radius: .16em; }   /* (no bigger than an emoji, so clear of a pencil as an emoji is) */
 
     /* ---- My cards: New card first, a dashed tile with a +, then the teacher's cards. Each has a pencil in its corner, a
        48 px target, that opens its sheet. Over them, the line that says 12 is the most, after a tap on New card. */
@@ -256,8 +263,8 @@
     .mine-full[hidden] { display: none; }
 
     /* ---- A teacher's card: New card, or a tile's pencil. Over the picker, a box: its heading (or Delete card), Cancel,
-       and Done; the picture, with Open…, Paste, and Choose emoji under it; and the name. Done waits for a picture. Narrow,
-       the name goes under the picture. Delete card asks first, in a box of its own over the card. */
+       and Done; the picture, with Open…, Paste, and Choose emoji under it, and what they say under those; and the name.
+       Done waits for a picture. Narrow, the name goes under the picture. Delete card asks first, in a box of its own over the card. */
     #card-sheet { position: absolute; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
                   padding: calc(8px + var(--clear-top, 0px)) 8px calc(8px + var(--clear-bottom, 0px)); background: rgba(15, 23, 42, .55); }
     #card-sheet[hidden], #card-ask[hidden] { display: none; }
@@ -288,7 +295,7 @@
     .card-right { min-width: 0; }
     #card-name { width: 100%; min-height: 52px; margin: 0; padding: 0 14px; border: 2px solid var(--b21-border, #cbd5e1); border-radius: 14px;
                  background: var(--b21-surface, #ffffff); color: var(--b21-text, #1f2937); font: inherit; font-size: 18px; }
-    .card-say { margin: 10px 2px 0; font-size: 15px; line-height: 1.3; color: var(--b21-text, #1f2937); }
+    .card-say { margin: 0 2px; font-size: 15px; line-height: 1.3; color: var(--b21-text, #1f2937); }
     .card-say:empty { display: none; }
     @media (max-width: 520px) { .card-body { grid-template-columns: minmax(0, 1fr); } .card-pic { height: 120px; } }
     #card-ask { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 8px; border-radius: 18px; background: color-mix(in srgb, var(--b21-surface, #ffffff) 72%, transparent); }
@@ -371,10 +378,10 @@
               <button type="button" class="card-btn" id="card-paste" data-t="pic.paste">Paste</button>
               <button type="button" class="card-btn" id="card-emoji" data-t="mine.emoji">Choose emoji</button>
             </div>
+            <p class="card-say" id="card-say" aria-live="polite"></p>
           </div>
           <div class="card-right">
             <input type="text" id="card-name" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Card name" aria-label="Card name" data-t-placeholder="mine.name" data-t-aria-label="mine.name">
-            <p class="card-say" id="card-say" aria-live="polite"></p>
           </div>
         </div>
         <input type="file" id="card-file" accept="image/*" hidden>
@@ -810,6 +817,12 @@
         const theme = themeNow(), en = c => enName(entryOf(c));
         // (in a pair row, a card's name stays on one line, so a long row wraps at ➔)
         const whole = s => s.length <= 24 ? s.replace(/ /g, '\u00A0') : s;
+        // (the board shows 80 letters of a row, so where two long names would pass that, each ends in … a little sooner)
+        const cut = s => s.length > 37 ? s.slice(0, 36).trimEnd() + '…' : s;
+        const pairRow = x => {
+          const a = en({ id: x[0] }), b = en({ id: x[1] }), row = Board21.ui('pair', { first: whole(a), then: whole(b) });
+          return row.length <= 80 ? row : Board21.ui('pair', { first: whole(cut(a)), then: whole(cut(b)) });
+        };
         const items = [
           { id: 'undo', label: Board21.ui('menu.undo'), disabled: !cur.undo.length },
           { id: 'change', label: Board21.ui('menu.change'), icon: PENCIL, disabled: locked() },   // (no picker on a locked board)
@@ -818,7 +831,7 @@
           // The pairs under their heading, each "Math ➔ Snack time" in English, then Save this pair: ticked when the cards
           // are a saved pair (a tap takes it off), greyed when five are saved and these cards aren't one.
           ...(state.pairs.length ? [{ heading: true, label: Board21.ui('pairs') }] : []),
-          ...state.pairs.map((x, i) => ({ id: 'pair:' + (i + 1), label: Board21.ui('pair', { first: whole(en({ id: x[0] })), then: whole(en({ id: x[1] })) }) })),
+          ...state.pairs.map((x, i) => ({ id: 'pair:' + (i + 1), label: pairRow(x) })),
           { id: 'save', label: Board21.ui('pairs.save'), checked: pairAt(cur) >= 0, disabled: pairAt(cur) < 0 && state.pairs.length >= PAIRS },
           { separator: true },
           // (Classic: the board's accent as a dot on the window's own background, so it never looks like a season, even
@@ -926,7 +939,8 @@
         document.addEventListener('keydown', pickerKeys);
         pickerBox.focus();   // (never the search box: a touch screen's keyboard would pop up)
       }
-      function closePicker() {
+      // (Lock closes it without taking the keyboard back: the board's Lock notice has it)
+      function closePicker(refocus = true) {
         if (!modal.classList.contains('active')) return;
         closeSheet(false);
         const was = document.activeElement;
@@ -935,7 +949,7 @@
         Board21.window.setMinSize(null, null);
         Board21.window.setDragFromContent(true);
         document.removeEventListener('keydown', pickerKeys);
-        if (opener && opener.isConnected && opener.offsetParent && (modal.contains(was) || was === document.body || !was)) opener.focus();
+        if (refocus && opener && opener.isConnected && opener.offsetParent && (modal.contains(was) || was === document.body || !was)) opener.focus();
       }
       // A new First takes both checks off (Then waits for First), then the picker moves on to Then. A new Then takes its
       // own check off and closes the picker.
@@ -969,7 +983,13 @@
           btn.onclick = () => { activeCategory = cat; mineFull.hidden = true; renderCategories(); renderGrid(); };
           filterTabs.appendChild(btn);
         });
+        fitTabs();
         if (had) filterTabs.querySelector('.filter-tab-btn.active').focus();
+      }
+      // Where the tabs would take three rows, as in Ukrainian with Recent and My cards, they sit a little closer.
+      function fitTabs() {
+        filterTabs.classList.remove('snug');
+        if (new Set([...filterTabs.children].map(b => b.offsetTop)).size > 2) filterTabs.classList.add('snug');
       }
       function renderGrid() {
         aacGrid.innerHTML = '';
@@ -1183,6 +1203,12 @@
         e.preventDefault();
         cardSay.textContent = Board21.t('pic.empty');
       });
+      // A file dropped while the sheet is open is its photo too. (Closed, the board opens a window.)
+      document.addEventListener('drop', e => {
+        if (sheet.hidden || e.defaultPrevented || !draft) return;
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) { e.preventDefault(); takePhoto(f); }
+      });
       // Tab stays in the sheet, or in its question, and Escape closes the question, then the sheet.
       function sheetKeys(e) {
         const asking = !cardAsk.hidden;
@@ -1265,7 +1291,7 @@
         s.setProperty('--lowpad', low ? `calc(${low}px + var(--rwpk) + 5px)` : '0px'); s.setProperty('--clear-bottom', low + 'px');
         if (h + ',' + low !== clearNow) { clearNow = h + ',' + low; layout(); }   // (the frame may keep its size: no resize)
       }
-      addEventListener('resize', () => { layout(); if (modal.classList.contains('active')) fitLabels(); });   // (also when a font loads: the SDK sends resize)
+      addEventListener('resize', () => { layout(); if (modal.classList.contains('active')) { fitTabs(); fitLabels(); } });   // (also when a font loads: the SDK sends resize)
 
       // The usual board at once, in the window's language, until 21Board sends the saved one.
       render();
@@ -1310,7 +1336,7 @@
         if (pinned() && hasMine(data)) save();
       });
       // Locked: no pencils, Change cards… greyed, and the picker and a card's sheet close.
-      Board21.on('lock', on => { if (on) closePicker(); render(); });
+      Board21.on('lock', on => { if (on) closePicker(false); render(); });
       // The window's settings changed in another copy, by an import, or by Reset….
       Board21.on('config', c => { config = readConfig(c); render(); });
       // (The board's accent changed: Classic's swatch follows it.)

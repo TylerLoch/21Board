@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-32';
-  const BOARD_BUILD = '0f815d69';
+  const BOARD_BUILD = '322cf6d0';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -3059,11 +3059,17 @@
     reload(wid) { for (const ik of this.wins(wid)) { const w = S.wins.get(ik); if (w) w.reload(); } },
     // Something Settings or the Widget Picker shows of the pins changed.
     changed() { Picker.render(); if (Settings.isOpen) Settings.refresh(); },
+    // What a pin never keeps of a window's content, by widget: First/Then's own cards and their photos. With some, Pin…
+    // says so, and Board history keeps a version first.
+    leaves: { 'first-then-board': d => !!d && Array.isArray(d.mine) && d.mine.length > 0 },
+    leavesOut(ikey) { const i = S.insts.get(ikey), f = i && this.leaves[i.widgetId]; return !!f && S.data.has(ikey) && f(S.data.get(ikey)); },
     // ---- Pin…
     async ask(ikey) {
       const i = S.insts.get(ikey);
       if (!i || this.ofWin(ikey) || Lock.on() || this.full()) return;
-      const box = dialog({ title: 'Pin this widget with its settings?', message: 'It shows at the top of the Widget Picker.', input: { label: 'Name', maxlength: 40, html: '<div class="modal-note" id="pin-note" aria-live="polite" hidden></div>' },
+      const where = 'It shows at the top of the Widget Picker', kept = BoardHistory.enabled() ? ' Board history keeps them.' : '';
+      const message = this.leavesOut(ikey) ? `${where}, without your own cards.${kept}` : `${where}.`;
+      const box = dialog({ title: 'Pin this widget with its settings?', message, input: { label: 'Name', maxlength: 40, html: '<div class="modal-note" id="pin-note" aria-live="polite" hidden></div>' },
         actions: [{ label: 'Pin', value: true, kind: 'primary' }, { label: 'Cancel', value: null }] });
       this.guard(instName(i.widgetId, i.n));
       const r = await box;
@@ -3093,9 +3099,17 @@
       check();
     },
     async pin(ikey, name) {
-      const i = S.insts.get(ikey), widget = i && getWidget(i.widgetId);
       name = Merge.normName(name);
-      if (!i || !widget || widget.external || widget.sealed || LAB || this.ofWin(ikey) || !name || this.taken(name) || this.full() || Lock.on() || !S.wins.has(ikey)) return null;
+      const can = () => { const i = S.insts.get(ikey), widget = i && getWidget(i.widgetId);
+        return !(!i || !widget || widget.external || widget.sealed || LAB || this.ofWin(ikey) || !name || this.taken(name) || this.full() || Lock.on() || !S.wins.has(ikey)); };
+      if (!can()) return null;
+      // (content a pin leaves out, as First/Then's own cards: Board history keeps it first, as it does for a pin's Close)
+      if (this.leavesOut(ikey)) {
+        const b = S.boardId;
+        await BoardHistory.before('pin', `Before pinning ${this.q(name)}`);
+        if (S.boardId !== b || !can()) return null;
+      }
+      const i = S.insts.get(ikey);
       const n = this.freeN(i.widgetId), pk = `${i.widgetId}:${n}`, createdAt = Date.now();
       const wid = Merge.newWid(i.widgetId, createdAt, new Set(this.all().map(p => p.inst.wid)));
       const inst = { widgetId: i.widgetId, n, wid, name, rect: this.sizeOf(ikey), open: false, z: 0, maximized: false, createdAt };

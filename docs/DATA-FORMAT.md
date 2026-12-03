@@ -628,11 +628,12 @@ drops them when it saves. So a window an older release saved loses its pairs and
 A First/Then window with a teacher's own cards (My cards, from 2026.12.01-32) also saves `mine` and a photo field for
 each photo. `mine` is up to 12 cards in the order made, each `{ key, name }`, with `emoji` when its picture is one.
 `key` is `mine-` and 4 to 24 lowercase letters or digits, never shown. `name` is the name as typed, 40 letters at most,
-or `""` for none. A photo is its own top-level field, `"pic:<key>"`, a `data:` URL of a WebP 512 × 512 at most (a JPEG,
-or a PNG where it's see-through, where the browser can't make WebP). So Board Sync keeps it in `Photos/` and Board
-history keeps it once, as any picture of 32,768 characters or more. A teacher's card is its key in `undo`, `recent`, and
-`pairs`, and on the face `{ id: key, label: name, icon: emoji, category: "Mine" }`, its `label` `"Picture"` when it has
-no name. A window with no cards of its own saves neither. Neither is kept in a template or a pin. Pinned, the window saves
+or `""` for none. A photo is its own top-level field, `"pic:<key>"`, a `data:` URL of a WebP 512 × 512 at most. Where
+the browser can't make WebP, it's a JPEG, or a PNG when it's see-through. A photo of 32,768 characters or more goes to
+Board Sync's `Photos/` and is kept once in Board history. A smaller one stays in the content. A teacher's card is its
+key in `undo`, `recent`, and `pairs`, and on the face `{ id: key, label: name, icon: emoji, category: "Mine" }`, its
+`label` `"Picture"` when it has no name. A window with no cards of its own saves neither. Neither is kept in a template
+or a pin. Pin… says so, and first keeps a Board history version with them (`reason: "pin"`). Pinned, the window saves
 its content again without them, and Classwork and Free choice take their places. Anything else is dropped: cards past
 12, a key of another form, a name that isn't text, and a photo that isn't a PNG, JPEG, GIF, WebP, or AVIF `data:` URL of
 4 MB or less. An older release shows a teacher's card as Classwork on First and Free choice on Then, and drops `mine`
@@ -932,7 +933,7 @@ with the board's records and never exported. Three object stores:
 // meta
 { v: 1, id, b, at, kind: "auto" | "open" | "manual" | "before" | "restored",
   reason: null | "reset" | "delete" | "close-all" | "emptied" | "photo" | "import" | "add" | "load" | "restore" | "window" | "erase"
-        | "merge" | "undo" | "join" | "take",
+        | "merge" | "undo" | "join" | "take" | "pin",
   label, sig, uid, name, bytes, photo: "<key>" | null | "gone", pics: ["pic-…"],     // only with pictures
   thumb: { bg, pattern, shape, vw, vh, wins: [[ikey, x, y, w, h], …] },              // open windows, back to front
   wins: { "<ikey>": [open, createdAt, dataHash, confHash, dataLength, excerpt, maximized, wid, [pinWid, pinName]] },   // the last for a pinned window
