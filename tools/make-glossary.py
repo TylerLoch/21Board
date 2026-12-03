@@ -177,9 +177,11 @@ add(C, 'add (to a list)', 'agregar', 'добавить', 'додати', [],
     'Not the math "sumar", "сложить" (see plus; add). "Add activity": "Agregar actividad", "Добавить занятие", "Додати заняття". "Add names": "Agregar nombres", "Добавить имена", "Додати імена". Mexico "agregar", not "añadir".')
 add(C, 'delete', 'Eliminar', 'Удалить', 'Видалити', [], 'A ✕ that removes a row.')
 add(C, 'close (a panel or picker)', 'Cerrar', 'Закрыть', 'Закрити', [],
-    'The ✕ of First/Then Board\'s and Task Timer\'s pickers. Each widget has its own row until the SDK has a common word for it.')
+    'The ✕ of the Task Timer\'s emoji keyboard. Each widget has its own row until the SDK has a common word for it.')
 add(C, 'search', 'Buscar', 'Поиск', 'Пошук', [],
     '"Search emoji": "Buscar emoji", "Поиск эмодзи", "Пошук емодзі". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено". "Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста".')
+add(C, 'recent (a picker\'s first tab)', 'Recientes', 'Недавние', 'Нещодавні', [],
+    'First/Then Board\'s card picker: the cards used last, newest first. A plural that fits cards or emoji.')
 add(C, 'emoji', 'emoji', 'эмодзи', 'емодзі', [],
     'Same in the plural. uk "емодзі", not "емоджі". The Faces tab is "Caritas", "Смайлики", "Смайлики".')
 add(C, 'next', 'Siguiente', 'Далее; следующий', 'Далі; наступний', ['HB-ES p15', 'HB-RU p15', 'NL-2023-10-UK p5'],

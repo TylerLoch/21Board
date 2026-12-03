@@ -501,7 +501,7 @@
   "ru": "Закрыть",
   "uk": "Закрити",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The ✕ of First/Then Board's and Task Timer's pickers. Each widget has its own row until the SDK has a common word for it."
+  "note": "The ✕ of the Task Timer's emoji keyboard. Each widget has its own row until the SDK has a common word for it."
  },
  {
   "en": "search",
@@ -510,6 +510,14 @@
   "uk": "Пошук",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
   "note": "\"Search emoji\": \"Buscar emoji\", \"Поиск эмодзи\", \"Пошук емодзі\". \"Search cards\": \"Buscar tarjetas\", \"Поиск карточек\", \"Пошук карток\". \"No matches\": \"Sin resultados\", \"Ничего не найдено\", \"Нічого не знайдено\". \"Search for a town\": \"Buscar una ciudad\", \"Поиск города\", \"Пошук міста\"."
+ },
+ {
+  "en": "recent (a picker's first tab)",
+  "es": "Recientes",
+  "ru": "Недавние",
+  "uk": "Нещодавні",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "First/Then Board's card picker: the cards used last, newest first. A plural that fits cards or emoji."
  },
  {
   "en": "emoji",

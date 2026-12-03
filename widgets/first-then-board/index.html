@@ -5,7 +5,7 @@
   <script src="../../sdk/board21.js"></script>
   <script src="words.js"></script>
   <script src="../cards.js"></script>
-  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"2.0.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
+  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"2.1.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>First/Then Board</title>
   <style>
@@ -136,134 +136,49 @@
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
     @media (forced-colors: active) { .card { border: 3px solid; } .card.now { outline: 4px solid Highlight; } .check, .alldone { forced-color-adjust: none; } }
 
-    /* ---- The card picker */
+    /* ---- The card picker fills the window. On top, the two cards as slots, FIRST, an arrow, and THEN, beside Done. A pick
+       fills the chosen slot. Below them, the search, the tabs (Recent first, once this window has used a card), and the
+       cards. Filling the board, it stays clear of the padlocks, ▦, and the clock (see keepClear). */
     #picker-modal, #picker-modal * { box-sizing: border-box; }
-    /* AAC Picker Modal Drawer */
-    .modal-overlay {
-      position: absolute;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.65);
-      backdrop-filter: blur(3px);
-      display: none;
-      flex-direction: column;
-      z-index: 99;
-      /* (Filling the board, clear of the padlocks and of ▦ and the clock too: see keepClear.) */
-      padding: calc(1.5vmin + var(--clear-top, 0px)) 1.5vmin calc(1.5vmin + var(--clear-bottom, 0px));
-    }
-    .modal-overlay.active {
-      display: flex;
-    }
-    .picker-box {
-      background: var(--b21-surface, #ffffff);
-      border-radius: 18px;
-      border: 3px solid var(--b21-border, #cbd5e1);
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      width: 100%;
-      overflow: hidden;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
-    }
-    .picker-box:focus {
-      outline: none;   /* (focus starts here when it opens, not in the search box: a touch screen's keyboard would pop up) */
-    }
-    .picker-topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 1.2vmin 1.8vmin;
-      border-bottom: 2px solid var(--b21-border, #e2e8f0);
-      background: var(--b21-bg, #f8fafc);
-      gap: 1vmin;
-      flex-shrink: 0;
-    }
-    .picker-title {
-      font-size: clamp(15px, 2.8vmin, 20px);
-      font-weight: 900;
-      margin: 0;
-      white-space: nowrap;
-    }
-    .picker-search-wrap {
-      flex: 1 1 170px;
-      min-width: 170px;   /* (the hint shows whole in every language) */
-      max-width: 260px;
-      display: flex;
-      align-items: center;
-      background: var(--b21-surface, #ffffff);
-      border: 2px solid var(--b21-border, #cbd5e1);
-      border-radius: 20px;
-      padding: 2px 10px;
-      min-height: 40px;
-    }
-    .picker-search-input {
-      border: none;
-      outline: none;
-      background: transparent;
-      width: 100%;
-      font-size: clamp(12px, 1.8vmin, 14px);
-      color: var(--b21-text, #0f172a);
-      font-family: inherit;
-    }
-    .close-btn {
-      min-width: 48px;
-      min-height: 48px;
-      background: var(--b21-surface, #ffffff);
-      border: 2px solid var(--b21-border, #cbd5e1);
-      font-size: 20px;
-      font-weight: 900;
-      cursor: pointer;
-      color: var(--b21-muted, #475569);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 12px;
-      outline: none;
-    }
-    .close-btn:hover {
-      background: var(--b21-surface-2, #f1f5f9);
-      color: var(--b21-text, #0f172a);
-    }
+    .modal-overlay { position: absolute; inset: 0; z-index: 99; display: none; flex-direction: column; background: rgba(15, 23, 42, 0.65);
+                     padding: var(--clear-top, 0px) 0 var(--clear-bottom, 0px); }
+    .modal-overlay.active { display: flex; }
+    .picker-box { --pg: clamp(6px, 1.4vmin, 14px); display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden; background: var(--b21-surface, #ffffff); }
+    .picker-box:focus { outline: none; }   /* (focus starts here when it opens, not in the search box: a touch screen's keyboard would pop up) */
+    .picker-head { flex-shrink: 0; display: flex; flex-direction: column; gap: var(--pg); padding: var(--pg); background: var(--b21-bg, #f8fafc); border-bottom: 1px solid var(--b21-border, #e2e8f0); }
+    .picker-topbar { display: flex; align-items: stretch; gap: var(--pg); }
+    /* A slot: the card's picture, FIRST or THEN, and its name, which may take two lines. The chosen slot has the accent
+       edge, and its word sits on the accent, as on the card that's now. */
+    .pick-slot { flex: 1 1 0; min-width: 0; min-height: 48px; margin: 0; display: flex; align-items: center; gap: 8px; padding: 4px 10px;
+                 border: 2px solid var(--b21-border, #cbd5e1); border-radius: 14px; background: var(--b21-surface, #ffffff); color: var(--b21-text, #1f2937);
+                 font: inherit; text-align: left; cursor: pointer; }
+    .pick-slot[aria-pressed="true"] { border-color: var(--b21-accent, #2563eb); box-shadow: inset 0 0 0 1px var(--b21-accent, #2563eb); background: var(--b21-accent-soft, #eff6ff); }
+    .pick-pic { flex: none; font-size: 28px; line-height: 1; }
+    .pick-txt { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+    .pick-word { font-size: 12px; font-weight: 800; letter-spacing: .04em; line-height: 1.25; text-transform: uppercase; white-space: nowrap; color: var(--b21-muted, #64748b); padding: 0 5px; margin-left: -5px; border-radius: 6px; }
+    .pick-slot[aria-pressed="true"] .pick-word { background: var(--b21-accent, #2563eb); color: var(--b21-on-accent, #ffffff); margin-left: 0; }
+    .pick-name { font-size: 15px; font-weight: 700; line-height: 1.15; overflow-wrap: normal; }
+    .pick-arrow { flex: none; align-self: center; display: grid; color: var(--b21-muted, #6b7280); }
+    .pick-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .close-btn { flex: none; min-width: 48px; min-height: 48px; margin: 0; padding: 0 18px; border: 0; border-radius: 999px; background: var(--b21-accent, #2563eb); color: var(--b21-on-accent, #ffffff);
+                 font: inherit; font-size: 15px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+    .pick-slot:focus-visible, .close-btn:focus-visible, .filter-tab-btn:focus-visible { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
+    .picker-search-wrap { display: flex; align-items: center; min-height: 40px; padding: 2px 12px; background: var(--b21-surface, #ffffff); border: 2px solid var(--b21-border, #cbd5e1); border-radius: 20px; }
+    .picker-search-input { width: 100%; border: none; outline: none; background: transparent; font-size: clamp(12px, 1.8vmin, 14px); color: var(--b21-text, #0f172a); font-family: inherit; }
 
-    /* Category Filter Tabs */
-    .filter-tabs {
-      display: flex;
-      gap: 0.8vmin;
-      padding: 1vmin 1.6vmin;
-      flex-wrap: wrap;   /* (a second row in a narrow picker, so no group is out of sight) */
-      border-bottom: 1px solid var(--b21-border, #e2e8f0);
-      scrollbar-width: none;
-      flex-shrink: 0;
-      background: var(--b21-bg, #f8fafc);
-    }
-    .filter-tabs::-webkit-scrollbar {
-      display: none;
-    }
-    .filter-tab-btn {
-      min-height: 48px;
-      padding: 0 14px;
-      border-radius: 24px;
-      background: var(--b21-surface, #ffffff);
-      border: 2px solid var(--b21-border, #cbd5e1);
-      color: var(--b21-text, #334155);
-      font-size: clamp(12px, 1.8vmin, 14px);
-      font-weight: 800;
-      cursor: pointer;
-      white-space: nowrap;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .filter-tab-btn.active {
-      background: var(--b21-accent, #2563eb);
-      color: var(--b21-on-accent, #ffffff);
-      border-color: var(--b21-accent, #2563eb);
-    }
+    /* The tabs: a second row in a narrow picker, so no group is out of sight */
+    .filter-tabs { display: flex; flex-wrap: wrap; gap: 4px clamp(4px, .8vmin, 8px); }
+    .filter-tab-btn { min-height: 48px; padding: 0 14px; border-radius: 24px; background: var(--b21-surface, #ffffff); border: 2px solid var(--b21-border, #cbd5e1);
+                      color: var(--b21-text, #334155); font: inherit; font-size: clamp(12px, 1.8vmin, 14px); font-weight: 800; white-space: nowrap; cursor: pointer;
+                      display: inline-flex; align-items: center; }
+    .filter-tab-btn.active { background: var(--b21-accent, #2563eb); color: var(--b21-on-accent, #ffffff); border-color: var(--b21-accent, #2563eb); }
 
-    /* Grid of AAC PECS Options */
+    /* The cards, each a picture and its name */
     .aac-grid {
       flex: 1;
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      align-content: start;   /* (a few cards, as in Recent or a search, keep their size) */
       gap: 1.2vmin;
       padding: 1.6vmin;
       overflow-y: auto;
@@ -355,17 +270,22 @@
     </div>
   </div>
 
-  <!-- AAC SYMBOL PICKER MODAL -->
+  <!-- The card picker. The slots' pictures and names are filled when it opens. -->
   <div class="modal-overlay" id="picker-modal" role="dialog" aria-modal="true" aria-labelledby="picker-title">
     <div class="picker-box" tabindex="-1">
-      <div class="picker-topbar">
-        <h2 class="picker-title" id="picker-title"></h2>
+      <h2 class="picker-title sr" id="picker-title"></h2>
+      <div class="picker-head">
+        <div class="picker-topbar">
+          <button type="button" class="pick-slot" id="pick-first" data-slot="first" aria-pressed="true"><span class="pick-pic" aria-hidden="true"></span><span class="pick-txt"><span class="pick-word" data-t="first">First</span><span class="pick-name"></span></span></button>
+          <span class="pick-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+          <button type="button" class="pick-slot" id="pick-then" data-slot="then" aria-pressed="false"><span class="pick-pic" aria-hidden="true"></span><span class="pick-txt"><span class="pick-word" data-t="then">Then</span><span class="pick-name"></span></span></button>
+          <button type="button" class="close-btn" id="picker-close" data-t="b21.done">Done</button>
+        </div>
         <div class="picker-search-wrap">
           <input type="text" class="picker-search-input" id="search-input" placeholder="🔍 Search cards" aria-label="Search cards" data-t-placeholder="search.hint" data-t-aria-label="search">
         </div>
-        <button type="button" class="close-btn" id="picker-close" aria-label="Close" data-t-aria-label="close">✕</button>
+        <div class="filter-tabs" id="filter-tabs"></div>
       </div>
-      <div class="filter-tabs" id="filter-tabs"></div>
       <div class="aac-grid" id="aac-grid"></div>
     </div>
   </div>
@@ -408,11 +328,17 @@
       const nameOf = c => Board21.t(entryOf(c).word);
       const KEEP = 20;     // changes Undo can take back
       const GUARD = 350;   // ms: a second tap this soon is the same tap (a double touch)
+      const RECENT = 10;   // cards Recent keeps
+      const PAIRS = 5;     // pairs the menu keeps
+      // The pairs a new window starts with, and a window saved before there were pairs shows.
+      const START_PAIRS = [['classwork', 'free-play'], ['clean-up', 'playground'], ['math', 'snack']];
 
       // The content: the cards, their checks, Undo (the cards and checks before each of the last 20 changes, oldest first,
-      // as [first id, then id, firstDone, thenDone]), and day, the date of the last change. Every copy of the board shares
+      // as [first id, then id, firstDone, thenDone]), day, the date of the last change, recent, the ids of the last 10
+      // cards this window used, newest first, and pairs, up to five [first id, then id]. Every copy of the board shares
       // it, and a template never keeps it.
-      let state = { first: cardOf(AAC_LIBRARY[0]), then: cardOf(AAC_LIBRARY.find(i => i.id === 'free-play')), firstDone: false, thenDone: false, undo: [], day: null };
+      let state = { first: cardOf(AAC_LIBRARY[0]), then: cardOf(AAC_LIBRARY.find(i => i.id === 'free-play')), firstDone: false, thenDone: false, undo: [], day: null,
+                    recent: [], pairs: START_PAIRS.map(x => x.slice()) };
       // The window's settings (Board21.saveConfig): { theme, sound, daily, pencils }, theme left out until one is chosen. A
       // template keeps them. Classic is the theme until one is chosen, and Sound, Clear each day, and Show pencils start on.
       let config = { theme: undefined, sound: true, daily: true, pencils: true };
@@ -429,20 +355,25 @@
         return { first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.firstDone && state.thenDone, undo: state.undo };
       }
 
-      // ---- Saving: the content is exactly { first, then, firstDone, thenDone, undo, day }, and the settings { theme, sound,
-      // daily, pencils }, theme left out until one is chosen. (21Board keeps trying by itself.)
-      const save = () => Promise.resolve(Board21.save({ first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.thenDone, undo: state.undo, day: state.day })).catch(() => {});
+      // ---- Saving: the content is exactly { first, then, firstDone, thenDone, undo, day, recent, pairs }, and the settings
+      // { theme, sound, daily, pencils }, theme left out until one is chosen. (21Board keeps trying by itself.)
+      const save = () => Promise.resolve(Board21.save({ first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.thenDone, undo: state.undo, day: state.day,
+        recent: state.recent, pairs: state.pairs })).catch(() => {});
       const saveConfig = () => Promise.resolve(Board21.saveConfig(config.theme ? { theme: config.theme, sound: config.sound, daily: config.daily, pencils: config.pencils } : { sound: config.sound, daily: config.daily, pencils: config.pencils })).catch(() => {});
       // Every change to the cards or their checks starts from what shows, puts what it was on Undo (the last 20), and is
-      // saved with today's date. A change that changes nothing keeps nothing. Returns whether it changed.
-      function change(fn) {
+      // saved with today's date. used: the ids of the cards it put on the window, newest first, for Recent. A change that
+      // changes nothing keeps nothing (but a card used again moves to the front of Recent). Returns whether it changed.
+      function change(fn, used) {
         const cur = shown(), before = [cur.first.id, cur.then.id, cur.firstDone, cur.thenDone];
         const next = { first: cur.first, then: cur.then, firstDone: cur.firstDone, thenDone: cur.thenDone };
         fn(next);
-        if ([next.first.id, next.then.id, next.firstDone, next.thenDone].every((v, i) => v === before[i])) return false;
-        state = { first: next.first, then: next.then, firstDone: next.firstDone, thenDone: next.thenDone, undo: cur.undo.concat([before]).slice(-KEEP), day: today() };
+        const recent = used ? used.filter((id, i) => used.indexOf(id) === i).concat(state.recent.filter(id => !used.includes(id))).slice(0, RECENT) : state.recent;
+        const moved = ![next.first.id, next.then.id, next.firstDone, next.thenDone].every((v, i) => v === before[i]);
+        if (!moved && recent.join() === state.recent.join()) return false;
+        state = moved ? { first: next.first, then: next.then, firstDone: next.firstDone, thenDone: next.thenDone, undo: cur.undo.concat([before]).slice(-KEEP), day: today(), recent, pairs: state.pairs }
+                      : Object.assign({}, state, { recent });
         render(); save();
-        return true;
+        return moved;
       }
       let undoAt = -Infinity;
       function undo() {
@@ -450,7 +381,7 @@
         if (!cur.undo.length || t - undoAt < GUARD) return;   // (a double touch takes back one change, not two)
         undoAt = t;
         const rest = cur.undo.slice(), [f, th, fd, td] = rest.pop();
-        state = { first: cardOf(entryOf({ id: f })), then: cardOf(entryOf({ id: th })), firstDone: fd, thenDone: td, undo: rest, day: today() };
+        state = { first: cardOf(entryOf({ id: f })), then: cardOf(entryOf({ id: th })), firstDone: fd, thenDone: td, undo: rest, day: today(), recent: state.recent, pairs: state.pairs };
         render(); save();
       }
 
@@ -719,31 +650,27 @@
         if (!menuReady) return;
         const root = getComputedStyle(document.documentElement);
         const accent = root.getPropertyValue('--b21-accent').trim() || '#2563eb', plain = root.getPropertyValue('--b21-bg').trim() || '#ffffff';
-        const theme = themeNow();
+        const theme = themeNow(), en = c => Board21.ui(entryOf(c).word);
         const items = [
           { id: 'undo', label: Board21.ui('menu.undo'), disabled: !cur.undo.length },
           { id: 'change', label: Board21.ui('menu.change'), icon: PENCIL },
           { id: 'startOver', label: Board21.ui('startOver'), icon: START_OVER, disabled: !cur.firstDone && !cur.thenDone },
           { separator: true },
-          { heading: true, label: Board21.ui('preset') },
-          { id: 'reset_default', label: Board21.ui('preset.default') },
-          { id: 'preset_work_ipad', label: Board21.ui('preset.workIpad') },
-          { id: 'preset_desk_break', label: Board21.ui('preset.deskBreak') },
-          { id: 'preset_clean_recess', label: Board21.ui('preset.cleanRecess') },
-          { id: 'preset_work_snack', label: Board21.ui('preset.workSnack') },
+          // The pairs under their heading, each "Math ➔ Snack time" in English, then Save this pair: ticked when the cards
+          // are a saved pair (a tap takes it off), greyed when five are saved and these cards aren't one.
+          ...(state.pairs.length ? [{ heading: true, label: Board21.ui('pairs') }] : []),
+          ...state.pairs.map((x, i) => ({ id: 'pair:' + (i + 1), label: Board21.ui('pair', { first: en({ id: x[0] }), then: en({ id: x[1] }) }) })),
+          { id: 'save', label: Board21.ui('pairs.save'), checked: pairAt(cur) >= 0, disabled: pairAt(cur) < 0 && state.pairs.length >= PAIRS },
           { separator: true },
-          { heading: true, label: Board21.ui('theme') },
           // (Classic: the board's accent as a dot on the window's own background, so it never looks like a season, even
           // on an Orange board, whose accent is Autumn's color)
           { id: 'theme', label: Board21.ui('theme'), swatches: THEMES.map(k => Object.assign({ id: 'theme_' + k, label: Board21.ui(THEME_WORD[k]), color: SEASON[k] || accent, checked: theme === k }, SEASON[k] ? {} : { background: plain })) },
-          { separator: true },
           { id: 'daily', label: Board21.ui('menu.daily'), checked: config.daily },
           { id: 'pencils', label: Board21.ui('menu.pencils'), checked: config.pencils },
           { id: 'sound', label: Board21.ui('menu.sound'), checked: config.sound }
         ];
         const sig = JSON.stringify(items);
         if (sig !== menuNow) { menuNow = sig; Board21.menu.set(items); }
-        const en = c => Board21.ui(entryOf(c).word);
         const title = cur.firstDone && cur.thenDone ? Board21.ui('title.done') : cur.firstDone ? Board21.ui('title.then', { card: en(cur.then) }) : Board21.ui('title.first', { card: en(cur.first) });
         if (title !== titleNow) { titleNow = title; Board21.window.setTitle(title); }
       }
@@ -763,20 +690,34 @@
         if (cur.firstDone) $('then').removeAttribute('aria-disabled'); else $('then').setAttribute('aria-disabled', 'true');
         layout();
         setMenu(cur);
+        if (modal.classList.contains('active')) renderSlots();
       }
 
-      function setPreset(firstId, thenId) {
-        const f = AAC_LIBRARY.find(i => i.id === firstId), t = AAC_LIBRARY.find(i => i.id === thenId);
-        change(s => { if (f) s.first = cardOf(f); if (t) s.then = cardOf(t); s.firstDone = false; s.thenDone = false; });
+      // ---- Pairs. A pair fills both cards and takes both checks off, as one change Undo takes back. Save this pair keeps
+      // the cards that show as a pair, at the end, up to five, and takes them off when they're one already.
+      const pairAt = cur => state.pairs.findIndex(x => x[0] === cur.first.id && x[1] === cur.then.id);
+      function usePair(i) {
+        const x = state.pairs[i];
+        if (!x) return;
+        change(s => { s.first = cardOf(entryOf({ id: x[0] })); s.then = cardOf(entryOf({ id: x[1] })); s.firstDone = false; s.thenDone = false; }, x.slice());
+      }
+      function savePair() {
+        const cur = shown(), i = pairAt(cur);
+        if (i < 0 && state.pairs.length >= PAIRS) return;
+        state = Object.assign({}, state, { pairs: i >= 0 ? state.pairs.filter((x, j) => j !== i) : state.pairs.concat([[cur.first.id, cur.then.id]]) });
+        render(); save();
       }
 
       // ---- The card picker, opened by a card's pencil or Change cards…. The window grows to give it room (its saved size
       // stays), and doesn't move by a drag inside it while it's open. The face behind can't be reached, Tab stays inside,
-      // and Escape closes it, giving the focus back to what opened it.
+      // and Escape or Done closes it, giving the focus back to what opened it. Both cards sit on top as slots, and a pick
+      // fills the chosen one: a pick for First moves on to Then, and a pick for Then closes the picker. A tap on a slot
+      // chooses it. It opens on Recent, the cards this window used, newest first, or on All while there are none. Recent
+      // keeps its order while the picker is open, so no card moves under a finger.
       const modal = $('picker-modal'), modalTitle = $('picker-title'), modalClose = $('picker-close'), filterTabs = $('filter-tabs'), aacGrid = $('aac-grid'), searchInput = $('search-input');
-      const pickerBox = document.querySelector('.picker-box'), face = $('face');
-      let activeTarget = 'first', activeCategory = 'All', searchQuery = '', opener = null;
-      const pickerStops = () => [searchInput, modalClose, ...filterTabs.querySelectorAll('button'), ...aacGrid.querySelectorAll('button')];
+      const pickerBox = document.querySelector('.picker-box'), face = $('face'), slotBtn = { first: $('pick-first'), then: $('pick-then') };
+      let activeTarget = 'first', activeCategory = 'All', searchQuery = '', opener = null, recentNow = [];
+      const pickerStops = () => [slotBtn.first, slotBtn.then, modalClose, searchInput, ...filterTabs.querySelectorAll('button'), ...aacGrid.querySelectorAll('button')];
       function pickerKeys(e) {
         if (e.key === 'Escape') { e.preventDefault(); closePicker(); return; }
         if (e.key !== 'Tab') return;
@@ -784,14 +725,33 @@
         if (e.shiftKey && (at === first || at === pickerBox || !modal.contains(at))) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && (at === last || !modal.contains(at))) { e.preventDefault(); first.focus(); }
       }
+      // Each slot: its card's picture and name, chosen or not. Screen readers hear "First, Math", and the picker's name says
+      // which card a pick fills.
+      function renderSlots() {
+        const cur = shown();
+        for (const slot of ['first', 'then']) {
+          const b = slotBtn[slot], item = entryOf(cur[slot]), name = Board21.t(item.word), pic = b.querySelector('.pick-pic'), nm = b.querySelector('.pick-name');
+          if (pic.textContent !== item.icon) pic.textContent = item.icon;
+          if (nm.textContent !== name) nm.textContent = name;
+          b.setAttribute('aria-pressed', String(activeTarget === slot));
+          b.setAttribute('aria-label', Board21.t(slot === 'first' ? 'say.first' : 'say.then', { card: name }));
+        }
+        modalTitle.textContent = Board21.t(activeTarget === 'first' ? 'picker.first' : 'picker.then');
+      }
+      // The tab it starts on, and again for Then: Recent, or All while this window has used no card. The search empties.
+      function startTab() {
+        activeCategory = recentNow.length ? 'Recent' : 'All';
+        searchInput.value = ''; searchQuery = '';
+        renderCategories(); renderGrid();
+        aacGrid.scrollTop = 0;
+      }
       function openPicker(target, from) {
         activeTarget = target;
         opener = from || $(target);
-        modalTitle.textContent = Board21.t(target === 'first' ? 'picker.first' : 'picker.then');
+        recentNow = state.recent.filter(known);
         modal.classList.add('active');
         face.inert = true;
-        searchInput.value = ''; searchQuery = '';
-        renderCategories(); renderGrid();
+        renderSlots(); startTab();
         Board21.window.setMinSize(560, 440);
         Board21.window.setDragFromContent(false);
         document.addEventListener('keydown', pickerKeys);
@@ -807,21 +767,32 @@
         document.removeEventListener('keydown', pickerKeys);
         if (opener && opener.isConnected && opener.offsetParent && (modal.contains(was) || was === document.body || !was)) opener.focus();
       }
-      // A new First takes both checks off (Then waits for First). A new Then takes its own off.
+      // A new First takes both checks off (Then waits for First), then the picker moves on to Then. A new Then takes its
+      // own check off and closes the picker.
       function selectItem(item) {
-        change(s => { s[activeTarget] = cardOf(item); if (activeTarget === 'first') s.firstDone = false; s.thenDone = false; });
-        closePicker();
+        const slot = activeTarget;
+        change(s => { s[slot] = cardOf(item); if (slot === 'first') s.firstDone = false; s.thenDone = false; }, [item.id]);
+        if (slot === 'then') { closePicker(); return; }
+        const had = modal.contains(document.activeElement);
+        chooseSlot('then');
+        if (had) slotBtn.then.focus();   // (from the keyboard: on the THEN slot, which says what comes next)
       }
+      function chooseSlot(slot) {
+        activeTarget = slot;
+        renderSlots(); startTab();
+      }
+      for (const slot of ['first', 'then']) slotBtn[slot].onclick = () => chooseSlot(slot);
       modalClose.onclick = closePicker;
-      searchInput.oninput = e => { searchQuery = e.target.value; renderGrid(); };
+      // A search looks in the tab that shows, but Recent: from there it looks in All.
+      searchInput.oninput = e => { searchQuery = e.target.value; if (activeCategory === 'Recent' && searchQuery.trim()) { activeCategory = 'All'; renderCategories(); } renderGrid(); };
       function renderCategories() {
         const had = filterTabs.contains(document.activeElement);   // (a group chosen from the keyboard keeps the focus)
         filterTabs.innerHTML = '';
-        CATEGORIES.forEach(cat => {
+        (recentNow.length ? ['Recent'] : []).concat(CATEGORIES).forEach(cat => {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = `filter-tab-btn ${cat === activeCategory ? 'active' : ''}`;
-          btn.textContent = Board21.t(cat === 'All' ? 'cat.all' : CAT_CONFIG[cat].word);
+          btn.textContent = Board21.t(cat === 'Recent' ? 'cat.recent' : cat === 'All' ? 'cat.all' : CAT_CONFIG[cat].word);
           btn.onclick = () => { activeCategory = cat; renderCategories(); renderGrid(); };
           filterTabs.appendChild(btn);
         });
@@ -834,7 +805,8 @@
         const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['`\u02bc\u2019\u00AD]/g, '').toLowerCase();
         const q = fold(searchQuery.trim());
         let items = AAC_LIBRARY;
-        if (activeCategory !== 'All') items = items.filter(i => i.category === activeCategory);
+        if (activeCategory === 'Recent') items = recentNow.map(id => AAC_LIBRARY.find(i => i.id === id));
+        else if (activeCategory !== 'All') items = items.filter(i => i.category === activeCategory);
         if (q) items = items.filter(i => [Board21.t(i.word), Board21.ui(i.word), Board21.t(CAT_CONFIG[i.category].word), i.category].some(w => fold(w).includes(q)));
         if (items.length === 0) {
           const empty = document.createElement('div');
@@ -857,8 +829,9 @@
 
       // ---- Saved content and settings can come from an imported file, so they are checked before they are used: a card is
       // one from the library (found by its id), the done marks are true/false, an Undo step is two cards' ids and two
-      // true/false marks, the day is a date, the theme is one of the six. Anything else falls back to the usual board, or
-      // is dropped.
+      // true/false marks, the day is a date, Recent is cards' ids, a pair is two, the theme is one of the six. Anything
+      // else falls back to the usual board, or is dropped. A window saved before Recent and pairs has no Recent, so its
+      // picker opens on All, and shows the three starting pairs.
       const IDS = new Set(AAC_LIBRARY.map(i => i.id)), known = id => typeof id === 'string' && IDS.has(id);
       function readState(d) {
         const ok = !!d && typeof d === 'object';
@@ -873,7 +846,10 @@
           firstDone: ok && (d.firstDone !== undefined ? d.firstDone === true : d.isDone === true),
           thenDone: ok && d.thenDone === true,
           undo: ok && Array.isArray(d.undo) ? d.undo.filter(step).slice(-KEEP).map(u => u.slice()) : [],
-          day: ok && typeof d.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.day) ? d.day : null
+          day: ok && typeof d.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.day) ? d.day : null,
+          recent: ok && Array.isArray(d.recent) ? d.recent.filter((id, i, all) => known(id) && all.indexOf(id) === i).slice(0, RECENT) : [],
+          pairs: (ok && Array.isArray(d.pairs) ? d.pairs.filter(x => Array.isArray(x) && x.length === 2 && known(x[0]) && known(x[1])) : START_PAIRS)
+            .map(x => x.slice()).filter((x, i, all) => all.findIndex(y => y[0] === x[0] && y[1] === x[1]) === i).slice(0, PAIRS)
         };
       }
       // Sound, Clear each day, and Show pencils are on unless the settings say false. Settings that aren't a plain object
@@ -917,21 +893,20 @@
       menuReady = true;
       render();
 
-      // Undo, Change cards…, Start over, and a Preset close the question first. A theme, Clear each day, Show pencils, and
-      // Sound leave it open, unless the checks that show change. An id from an earlier release does nothing.
+      // Undo, Change cards…, Start over, and a pair close the question first. Save this pair, a theme, Clear each day, Show
+      // pencils, and Sound leave it open, unless the checks that show change. An id from an earlier release, such as a
+      // Preset's, does nothing.
       Board21.on('menu', id => {
         id = String(id);
-        if (['undo', 'change', 'startOver', 'reset_default'].includes(id) || id.startsWith('preset_')) closeAsk('auto');
+        const pair = /^pair:([1-5])$/.exec(id);
+        if (['undo', 'change', 'startOver'].includes(id) || pair) closeAsk('auto');
         if (id === 'undo') undo();
         else if (id === 'change') openPicker('first', $('first'));
         else if (id === 'startOver') change(s => { s.firstDone = false; s.thenDone = false; });
+        else if (pair) usePair(+pair[1] - 1);
+        else if (id === 'save') savePair();
         else if (id.startsWith('theme_') && THEMES.includes(id.slice(6))) { config.theme = id.slice(6); saveConfig(); render(); }
         else if (id === 'daily' || id === 'pencils' || id === 'sound') { config[id] = !config[id]; saveConfig(); render(); }
-        else if (id === 'preset_work_ipad') setPreset('classwork', 'tablet');
-        else if (id === 'preset_desk_break') setPreset('desk', 'quiet-corner');
-        else if (id === 'preset_clean_recess') setPreset('clean-up', 'playground');
-        else if (id === 'preset_work_snack') setPreset('math', 'snack');
-        else if (id === 'reset_default') setPreset('classwork', 'free-play');
       });
       // Changed in another copy of 21Board (or an import): show it. (The chime plays only where it was tapped.)
       Board21.on('data', data => { state = readState(data); themeFrom(data); render(); });
