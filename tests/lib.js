@@ -835,10 +835,11 @@ const oneFile = id => {
   const read = f => fs.readFileSync(path.join(ROOT, 'widgets', id, f), 'utf8'), tag = '<script src="words.js"></script>', src = read('index.html');
   if (!src.includes(tag)) throw new Error(`widgets/${id}/index.html has no ${tag}`);
   const out = OUT + id + '-one-file.html';
-  // A widget that uses the shared picture cards (widgets/cards.js) carries them inside the one file too.
-  const cards = '<script src="../cards.js"></script>';
+  // A widget that uses the shared picture cards (widgets/cards.js) or picture code (widgets/pictures.js) carries them
+  // inside the one file too.
+  const shared = f => [`<script src="../${f}"></script>`, () => '<script>\n' + fs.readFileSync(path.join(ROOT, 'widgets', f), 'utf8') + '</script>'];
   const one = src.replace(tag, () => '<script>\n' + read('words.js') + '</script>')
-    .replace(cards, () => '<script>\n' + fs.readFileSync(path.join(ROOT, 'widgets', 'cards.js'), 'utf8') + '</script>');
+    .replace(...shared('cards.js')).replace(...shared('pictures.js'));
   fs.writeFileSync(out, one);
   return out;
 };
