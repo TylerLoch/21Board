@@ -13,3 +13,8 @@ Fonts, each under its own license:
 - Inter, by Rasmus Andersson and the Inter Project Authors. SIL Open Font License 1.1.
 - Excalifont, by Excalidraw. SIL Open Font License 1.1.
 - Crayon Libre, by GGBotNet. CC0 1.0.
+
+Emoji data for the emoji picker, each under its own license:
+- emojibase-data, by Miles Johnson. MIT License.
+- Emoji names and search words from Unicode CLDR, by Unicode, Inc. Unicode License v3.
+Both licenses are in sdk/emoji/LICENSE.txt.

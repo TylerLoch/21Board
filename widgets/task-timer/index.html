@@ -62,8 +62,8 @@
     /* While the window fills the board, the editor keeps clear of the board's own buttons: --low is how far up ▦ and the
        clock reach over its bottom corners, and --top how far down the padlocks reach over its top ones (fitCorners). The
        face is placed clear of them by layout(). */
-    #view-edit, .emoji-keyboard-overlay { padding-bottom: var(--low, 0px); }
-    #view-edit, .emoji-keyboard-overlay { padding-top: var(--top, 0px); }
+    #view-edit { padding-bottom: var(--low, 0px); }
+    #view-edit { padding-top: var(--top, 0px); }
 
     /* Words for screen readers only: the live region, out of sight in the corner. */
     .sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -487,7 +487,7 @@
       flex-shrink: 0;
     }
 
-    /* An activity's picture: tap it for the emoji keyboard. */
+    /* An activity's picture: tap it for the emoji picker. */
     .btn-emoji-picker {
       width: 48px;
       height: 48px;
@@ -512,166 +512,6 @@
 
     .btn-emoji-picker:active {
       transform: scale(0.95);
-    }
-
-    .emoji-keyboard-overlay {
-      position: absolute;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.65);
-      z-index: 100;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      backdrop-filter: blur(3px);
-    }
-
-    .emoji-keyboard-panel {
-      background: var(--b21-surface);
-      border-top: 1px solid var(--b21-border);
-      border-radius: clamp(12px, 3vmin, 20px) clamp(12px, 3vmin, 20px) 0 0;
-      display: flex;
-      flex-direction: column;
-      max-height: 80%;
-      height: clamp(220px, 50vmin, 330px);
-      box-shadow: 0 -4px 24px rgba(0,0,0,0.45);
-      overflow: hidden;
-    }
-
-    .gboard-search-bar {
-      display: flex;
-      align-items: center;
-      gap: clamp(4px, 1.2vmin, 8px);
-      padding: clamp(4px, 1vmin, 8px) clamp(8px, 1.8vmin, 12px);
-      background: var(--b21-bg);
-      border-bottom: 1px solid var(--b21-border);
-      flex-shrink: 0;
-    }
-
-    .gboard-search-bar input {
-      flex: 1;
-      min-height: clamp(34px, 4.8vmin, 40px);
-      height: clamp(34px, 4.8vmin, 40px);
-      border-radius: 20px;
-      background: var(--b21-surface);
-      border: 1px solid var(--b21-border);
-      padding: 0 clamp(8px, 2vmin, 14px);
-      font-size: clamp(0.78rem, 2vmin, 0.92rem);
-    }
-
-    .gboard-close-btn {
-      width: clamp(34px, 4.8vmin, 40px);
-      height: clamp(34px, 4.8vmin, 40px);
-      min-width: clamp(34px, 4.8vmin, 40px);
-      min-height: clamp(34px, 4.8vmin, 40px);
-      padding: 0;
-      border-radius: 50%;
-      background: var(--b21-surface);
-      border: 1px solid var(--b21-border);
-      font-size: clamp(0.85rem, 2.2vmin, 1rem);
-      flex-shrink: 0;
-    }
-
-    .gboard-tabs {
-      display: flex;
-      overflow-x: auto;
-      scrollbar-width: none;
-      background: var(--b21-bg);
-      border-bottom: 1px solid var(--b21-border);
-      flex-shrink: 0;
-      padding: clamp(2px, 0.5vmin, 4px);
-      gap: clamp(2px, 0.5vmin, 4px);
-    }
-    .gboard-tabs::-webkit-scrollbar {
-      display: none;
-    }
-
-    /* Each tab: its picture over its word, in the window's language. */
-    .gboard-tab-btn {
-      min-width: 56px;
-      min-height: 48px;
-      height: auto;
-      padding: 4px 8px 7px;
-      font-size: 20px;
-      line-height: 1;
-      border: none;
-      border-radius: clamp(5px, 1.2vmin, 8px);
-      background: transparent;
-      color: var(--b21-muted);
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      flex: none;
-      position: relative;
-    }
-    .gboard-tab-btn .tab-word { font-size: 12px; font-weight: 650; white-space: nowrap; }
-
-    .gboard-tab-btn.active {
-      color: var(--b21-text);
-      background: var(--b21-surface);
-    }
-
-    .gboard-tab-btn.active::after {
-      content: '';
-      position: absolute;
-      bottom: 2px;
-      left: 10px;
-      right: 10px;
-      height: 3px;
-      background: var(--b21-accent);
-      border-radius: 2px;
-    }
-
-    .gboard-grid {
-      flex: 1;
-      overflow-y: auto;
-      padding: clamp(4px, 1vmin, 10px);
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
-      gap: clamp(2px, 0.8vmin, 6px);
-      align-content: start;
-    }
-
-    /* 48 px emoji. */
-    .gboard-emoji-btn {
-      min-width: 48px;
-      min-height: 48px;
-      width: 100%;
-      height: 48px;
-      font-size: 30px;
-      border: 1px solid transparent;
-      border-radius: clamp(5px, 1.2vmin, 8px);
-      background: transparent;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: background 0.1s ease, transform 0.08s ease;
-      padding: 0;
-    }
-
-    .gboard-emoji-btn:hover {
-      background: var(--b21-bg);
-      border-color: var(--b21-border);
-    }
-
-    .gboard-emoji-btn:active {
-      transform: scale(1.2);
-    }
-
-    .gboard-custom-banner {
-      grid-column: 1 / -1;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: clamp(6px, 1.5vmin, 10px) clamp(8px, 2vmin, 14px);
-      background: var(--b21-bg);
-      border: 1px solid var(--b21-accent);
-      border-radius: clamp(6px, 1.5vmin, 10px);
-      font-size: clamp(0.78rem, 2vmin, 0.95rem);
-      margin-bottom: 6px;
     }
 
     .editor-footer {
@@ -765,18 +605,6 @@
 
     <!-- ⋯ on a row (openRowMenu) -->
     <div id="row-menu" class="hidden"></div>
-
-    <!-- Google Emoji Keyboard Modal Sheet -->
-    <div id="emoji-keyboard-modal" class="emoji-keyboard-overlay hidden" onclick="handleKeyboardOverlayClick(event)">
-      <div class="emoji-keyboard-panel" onclick="event.stopPropagation()">
-        <div class="gboard-search-bar">
-          <input type="text" id="gboard-search-input" placeholder="🔍 Search emoji" oninput="filterEmojiKeyboard()" aria-label="Search emoji" data-t-placeholder="search.hint" data-t-aria-label="search">
-          <button type="button" class="gboard-close-btn" onclick="dismissEmojiKeyboard()" aria-label="Close" data-t-aria-label="close">✕</button>
-        </div>
-        <div class="gboard-tabs" id="gboard-tabs"></div>
-        <div class="gboard-grid" id="gboard-grid"></div>
-      </div>
-    </div>
   </div>
 
   <script>
@@ -833,7 +661,8 @@
     const TASK_COLORS = ['#4f8ef7', '#14b8a6', '#a78bfa', '#34d399', '#38bdf8', '#f472b6'];
     const COLOR_WORDS = ['color.blue', 'color.teal', 'color.purple', 'color.green', 'color.lightBlue', 'color.pink'];   // (their names, in order)
     const whole = (v, lo, hi, or) => Number.isInteger(v) && v >= lo && v <= hi ? v : or;
-    const isEmoji = v => typeof v === 'string' && v.length <= 16 && /\p{Extended_Pictographic}/u.test(v);
+    // An emoji, as the emoji picker gives it: a keycap (1️⃣) and a flag too.
+    const isEmoji = v => typeof v === 'string' && v.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(v);
     // The picture cards (widgets/cards.js), shared with First/Then, by key. An activity from one saves its key as card,
     // with its emoji and English name as before, so an older release shows "🧹 Clean up". Its name shows in the window's
     // language. A name typed over it drops the card.
@@ -905,191 +734,6 @@
       state.secondsLeft = secs;
       if (state.running) state.endsAt = Date.now() + secs * 1000;
     }
-
-    // Google Emoji Keyboard Categories & Data
-    let currentEditingTaskIndex = -1;
-    let activeEmojiTab = 'school';
-
-    const EMOJI_CATEGORIES = [
-      {
-        id: 'school',
-        icon: '🏫',
-        label: 'emoji.school',
-        emojis: [
-          { char: '📚', keywords: 'books study read math library learning' },
-          { char: '📖', keywords: 'book reading open story literature' },
-          { char: '✏️', keywords: 'pencil write drawing test quiz' },
-          { char: '📝', keywords: 'memo notes writing homework paper' },
-          { char: '📐', keywords: 'triangle ruler math geometry drafting' },
-          { char: '📏', keywords: 'straight ruler math measuring measure' },
-          { char: '🔬', keywords: 'microscope science biology lab test' },
-          { char: '🧪', keywords: 'test tube chemistry science experiment' },
-          { char: '🧮', keywords: 'abacus math calculate calculation count' },
-          { char: '📊', keywords: 'chart graph statistics presentation economics' },
-          { char: '💻', keywords: 'computer laptop coding tech typing' },
-          { char: '🎒', keywords: 'backpack bag school trip' },
-          { char: '🎨', keywords: 'palette art paint drawing creative color' },
-          { char: '🎵', keywords: 'music note band choir singing' },
-          { char: '🎶', keywords: 'musical notes melody song music' },
-          { char: '🎸', keywords: 'guitar music practice play instrument' },
-          { char: '🌍', keywords: 'globe earth geography world social studies' },
-          { char: '🏛️', keywords: 'classical museum history architecture' },
-          { char: '🗣️', keywords: 'speaking debate discussion speech presentation' },
-          { char: '👥', keywords: 'group team project collaboration partners' },
-          { char: '🧩', keywords: 'puzzle problem solving logic math' },
-          { char: '♟️', keywords: 'chess strategy club logic thinking' }
-        ]
-      },
-      {
-        id: 'smileys',
-        icon: '😃',
-        label: 'emoji.faces',
-        emojis: [
-          { char: '😀', keywords: 'grinning happy smile face joy' },
-          { char: '😃', keywords: 'happy joy smile big' },
-          { char: '😄', keywords: 'smile laughing happy grin' },
-          { char: '😁', keywords: 'beaming smile grin teeth' },
-          { char: '😆', keywords: 'laughing excited grin closed eyes' },
-          { char: '😅', keywords: 'sweat smile relief nervous' },
-          { char: '🤣', keywords: 'rofl rolling laughing funny' },
-          { char: '😂', keywords: 'joy tears laugh happy crying' },
-          { char: '🙂', keywords: 'slightly smiling calm fine' },
-          { char: '😉', keywords: 'wink playful fun' },
-          { char: '😊', keywords: 'blush happy warm friendly' },
-          { char: '😇', keywords: 'angel halo good innocent' },
-          { char: '🥰', keywords: 'love hearts happy affection' },
-          { char: '😍', keywords: 'heart eyes love adore' },
-          { char: '🤩', keywords: 'star struck excited amazing wow' },
-          { char: '😎', keywords: 'cool sunglasses chill boss' },
-          { char: '🤓', keywords: 'nerd glasses smart clever studying' },
-          { char: '🧐', keywords: 'monocle examining curious inspect' },
-          { char: '🥳', keywords: 'partying celebration party horns hat' },
-          { char: '🤔', keywords: 'thinking ponder wonder consider' },
-          { char: '😴', keywords: 'sleeping sleep tired nap rest' },
-          { char: '🤫', keywords: 'quiet shh silent secret' },
-          { char: '🤗', keywords: 'hug welcoming open hands' },
-          { char: '🙌', keywords: 'raising hands celebration praise hooray' }
-        ]
-      },
-      {
-        id: 'activities',
-        icon: '⚽',
-        label: 'emoji.play',
-        emojis: [
-          { char: '🏃', keywords: 'running runner jog recess physical pe exercise' },
-          { char: '🏃‍♂️', keywords: 'man running recess pe sports' },
-          { char: '🏃‍♀️', keywords: 'woman running recess pe sports' },
-          { char: '🚶', keywords: 'walking stroll break hall transition' },
-          { char: '🧘', keywords: 'meditation calm mindfulness quiet breath rest' },
-          { char: '⚽', keywords: 'soccer football ball sport outdoor' },
-          { char: '🏀', keywords: 'basketball ball hoop gym sports' },
-          { char: '🏈', keywords: 'football sport gym game' },
-          { char: '⚾', keywords: 'baseball softball game sports' },
-          { char: '🎾', keywords: 'tennis racket ball sports' },
-          { char: '🏐', keywords: 'volleyball beach gym sports' },
-          { char: '🥏', keywords: 'frisbee flying disc toss playground' },
-          { char: '🏓', keywords: 'ping pong table tennis paddle' },
-          { char: '🏸', keywords: 'badminton shuttlecock racket game' },
-          { char: '🛹', keywords: 'skateboard park ride cruising' },
-          { char: '🚴', keywords: 'bike cycling bicycle ride ride' },
-          { char: '🏊', keywords: 'swimming pool water sports' },
-          { char: '🧗', keywords: 'climbing rock wall sports adventure' },
-          { char: '🎮', keywords: 'gaming video game controller play recess' },
-          { char: '🎲', keywords: 'game die dice board game play' },
-          { char: '🎯', keywords: 'target bullseye aim focus goal' },
-          { char: '🎳', keywords: 'bowling pin ball game fun' }
-        ]
-      },
-      {
-        id: 'food',
-        icon: '🥪',
-        label: 'emoji.food',
-        emojis: [
-          { char: '🥪', keywords: 'sandwich lunch snack meal food' },
-          { char: '🍎', keywords: 'red apple fruit healthy snack teacher' },
-          { char: '🍌', keywords: 'banana fruit snack yellow' },
-          { char: '🍇', keywords: 'grapes fruit sweet snack' },
-          { char: '🍓', keywords: 'strawberry fruit sweet snack' },
-          { char: '🥕', keywords: 'carrot veggie healthy snack' },
-          { char: '🍕', keywords: 'pizza slice lunch food party' },
-          { char: '🍔', keywords: 'hamburger burger fast food lunch' },
-          { char: '🌮', keywords: 'taco mexican food lunch dinner' },
-          { char: '🥗', keywords: 'salad healthy greens lunch' },
-          { char: '🍱', keywords: 'bento box lunch box japanese meal' },
-          { char: '🥐', keywords: 'croissant bakery breakfast pastry' },
-          { char: '🥞', keywords: 'pancakes breakfast brunch maple' },
-          { char: '🥨', keywords: 'pretzel snack salt bakery' },
-          { char: '🍿', keywords: 'popcorn movie snack theatre' },
-          { char: '🍩', keywords: 'doughnut donut sweet treat snack' },
-          { char: '🍪', keywords: 'cookie chocolate chip sweet biscuit' },
-          { char: '🧁', keywords: 'cupcake cake dessert sweet frosting' },
-          { char: '🍫', keywords: 'chocolate bar sweet treat candy' },
-          { char: '🥤', keywords: 'cup with straw drink soda water' },
-          { char: '🧃', keywords: 'beverage box juice drink straw' },
-          { char: '🥛', keywords: 'glass of milk drink calcium' },
-          { char: '☕', keywords: 'coffee hot drink tea break' },
-          { char: '🍵', keywords: 'tea green matcha drink warm' }
-        ]
-      },
-      {
-        id: 'objects',
-        icon: '💡',
-        label: 'emoji.objects',
-        emojis: [
-          { char: '⏰', keywords: 'alarm clock time timer morning wake' },
-          { char: '⏱️', keywords: 'stopwatch timer sprint countdown' },
-          { char: '⌛', keywords: 'hourglass sand time waiting' },
-          { char: '📅', keywords: 'calendar date schedule event appointment' },
-          { char: '🗓️', keywords: 'calendar spiral schedule day plan' },
-          { char: '🔔', keywords: 'bell ring alert notice notification class' },
-          { char: '💡', keywords: 'light bulb idea creative thinking solution' },
-          { char: '📌', keywords: 'pushpin pin board reminder notice' },
-          { char: '📎', keywords: 'paperclip attach clip organize' },
-          { char: '📂', keywords: 'open folder files organize paperwork' },
-          { char: '📁', keywords: 'file folder archive documents' },
-          { char: '📋', keywords: 'clipboard checklist tasks assignment survey' },
-          { char: '🔍', keywords: 'magnifying glass search inspect research' },
-          { char: '✂️', keywords: 'scissors craft cut art class' },
-          { char: '🧹', keywords: 'broom clean cleanup chores tidy' },
-          { char: '🧼', keywords: 'soap wash hands clean hygiene' },
-          { char: '🛠️', keywords: 'tools hammer wrench project build repair' },
-          { char: '🔋', keywords: 'battery power energy charge recharge' },
-          { char: '🏷️', keywords: 'label tag name categorize' },
-          { char: '🔒', keywords: 'lock private secure quiet' }
-        ]
-      },
-      {
-        id: 'symbols',
-        icon: '⭐',
-        label: 'emoji.symbols',
-        emojis: [
-          { char: '⭐', keywords: 'star favorite gold excellence award' },
-          { char: '🌟', keywords: 'glowing star sparkle bright shine' },
-          { char: '✨', keywords: 'sparkles clean magic special new shine' },
-          { char: '💥', keywords: 'boom explosion impact power' },
-          { char: '💫', keywords: 'dizzy star burst magic' },
-          { char: '🏆', keywords: 'trophy champion win first award' },
-          { char: '🥇', keywords: 'first place gold medal prize winner' },
-          { char: '🥈', keywords: 'second place silver medal prize' },
-          { char: '🥉', keywords: 'third place bronze medal prize' },
-          { char: '🎖️', keywords: 'military medal honor achievement' },
-          { char: '🏅', keywords: 'sports medal award ribbon honor' },
-          { char: '💯', keywords: 'hundred 100 points perfect score test' },
-          { char: '❤️', keywords: 'red heart love health favorite' },
-          { char: '💙', keywords: 'blue heart calm favorite' },
-          { char: '💚', keywords: 'green heart nature clean' },
-          { char: '💛', keywords: 'yellow heart warm friendship' },
-          { char: '💜', keywords: 'purple heart creative' },
-          { char: '🤍', keywords: 'white heart clean peace' },
-          { char: '🚩', keywords: 'red flag goal marker checkpoint milestone' },
-          { char: '🏁', keywords: 'checkered flag finish finishline done end' },
-          { char: '🚀', keywords: 'rocket blast launch fast progress science' },
-          { char: '🔥', keywords: 'fire hot streak energy warm' },
-          { char: '🌈', keywords: 'rainbow colorful weather hope joy' },
-          { char: '☀️', keywords: 'sun sunny bright morning outdoor' }
-        ]
-      }
-    ];
 
     function getTaskEmoji(task) {
       if (task && task.emoji) return task.emoji;
@@ -2727,9 +2371,9 @@
     // and closes. A box left empty or out of range saves nothing: what's saved stands until it holds a whole number again.
     // A visit to the editor is one step on Undo: the content when it opened, kept at its first change. The window grows
     // to 420 × 480 while it's open, then goes back. With no activities, Add activity's sheet opens at once.
-    // Type a name's activity (its object in state.tasks), until its emoji is asked for: Enter in its name box, a tap away,
-    // or Done asks once. thenClose: Done asked, so the editor closes once the emoji is picked or the keyboard closes.
-    let asking = null, thenClose = false;
+    // Type a name's activity (its object in state.tasks), until its emoji is asked for: Enter in its name box, a tap away
+    // in the window, or Done asks once (askEmoji).
+    let asking = null;
     function showEditView() {
       if (state.alarm) dismissAlarm();   // (opened at time's up: on to the next activity, paused, in every copy)
       state.view = 'edit';
@@ -2750,19 +2394,23 @@
       if (!document.getElementById('sheet').classList.contains('hidden')) fitSheet();
     }
 
-    // Done. A name typed in Type a name's row, with its emoji not asked for yet, asks for it first.
-    function doneEditor() {
+    // Done. A name typed in Type a name's row, with its emoji not asked for yet, asks for it first, then the editor closes.
+    async function doneEditor() {
+      if (state.view !== 'edit') return;
+      await follow();   // (a name typed just now gets its emoji first)
       const i = asking ? state.tasks.indexOf(asking) : -1, box = i >= 0 && document.querySelector(`.task-card[data-index="${i}"] .task-name`);
-      if (state.view === 'edit' && box && box.value.trim()) { closeRowMenu(); closeSheet(); thenClose = true; openEmojiKeyboard(i); return; }
+      if (state.view !== 'edit') return;
+      if (box && box.value.trim()) { closeRowMenu(); closeSheet(); askEmoji(i, true); return; }
       saveAndCloseEditor();
     }
 
     function saveAndCloseEditor() {
       clearTimeout(saveTimer); saveTimer = 0;
-      closeEmojiKeyboard();
+      clearTimeout(followTimer); followTimer = 0;
       closeRowMenu();
       closeSheet();
-      asking = null;
+      asking = pickFor = null;
+      follows.clear();
       const before = snapshot(true);
       readEditForm(true);
       state.view = 'timer';
@@ -2790,7 +2438,10 @@
       const edit = document.getElementById('view-edit'), list = document.getElementById('tasks-list');
       edit.addEventListener('input', e => {
         const card = e.target.closest && e.target.closest('.task-card');
-        if (card && e.target.classList.contains('task-name')) { nameMore(card); fitName(e.target); saveEdits(); }   // (its ⋯ follows the name at once)
+        if (card && e.target.classList.contains('task-name')) {
+          nameMore(card); fitName(e.target); saveEdits();   // (its ⋯ follows the name at once)
+          if (follows.has(state.tasks[Number(card.dataset.index)])) { clearTimeout(followTimer); followTimer = setTimeout(follow, 400); }   // (its emoji, once typing pauses)
+        }
         clearTimeout(saveTimer);
         saveTimer = setTimeout(saveEdits, 300);   // (after a name too: it carries what another copy changed meanwhile)
       });
@@ -2799,11 +2450,13 @@
         e.preventDefault();
         e.target.blur();
       });
-      // Type a name's row, once its name is typed: Enter, or a tap away from any button, asks for its emoji.
+      // Type a name's row, once its name is typed: Enter, or a tap away from any button in the window, asks for its emoji.
+      // A tap outside the window, on the board, doesn't: once the focus has gone, the window no longer has it.
       edit.addEventListener('focusout', e => {
         const card = e.target.closest && e.target.closest('.task-card');
         if (!card || !e.target.classList.contains('task-name') || !asking || state.tasks[Number(card.dataset.index)] !== asking || !e.target.value.trim() || e.relatedTarget) return;
-        openEmojiKeyboard(Number(card.dataset.index));
+        const t = asking;
+        setTimeout(() => { const i = state.tasks.indexOf(t); if (t === asking && i >= 0 && document.hasFocus()) askEmoji(i); }, 0);
       });
       // (a box tapped: its number chosen, ready to type over)
       edit.addEventListener('focusin', e => { if (e.target.type === 'number') e.target.select(); });
@@ -2951,7 +2604,7 @@
 
         const main = make('div', { class: 'task-row-main' });
         const emojiBtn = make('button', { type: 'button', class: 'btn-emoji-picker', id: 'emoji-btn-' + index, title: Board21.t('card.emoji'), 'aria-label': Board21.t('card.emoji') }, getTaskEmoji(task));
-        emojiBtn.onclick = () => openEmojiKeyboard(index);
+        emojiBtn.onclick = () => askEmoji(index);
         const name = make('input', { type: 'text', class: 'task-name', value: typedTaskName(task), maxlength: 80, placeholder: Board21.t('card.name'), 'aria-label': Board21.t('card.name') });
         if (ownName(task)) name.setAttribute('translate', 'no');
         const details = make('div', { class: 'task-row-details' }), more = make('button', { type: 'button', class: 'btn-more' });
@@ -3066,6 +2719,8 @@
 
         const t = mkTask(emoji, name, minutes, color, keepCard ? was.card : null);
         if (was === asking) asking = t;
+        if (was === pickFor) pickFor = t;
+        if (follows.delete(was)) follows.add(t);
         updatedTasks.push(t);
       });
 
@@ -3106,7 +2761,7 @@
 
     // ---- The sheet: Type a name first, then the class activities. Tap several, each showing its turn, then Done adds
     // them in that order, each with its picture and minutes. Type a name adds them too, then a row of its own, its name box
-    // ready: Enter there opens the emoji keyboard.
+    // ready: its emoji follows its name, and Enter there opens the emoji picker.
     let chosen = [];
     function openSheet() {
       chosen = [];
@@ -3165,6 +2820,7 @@
       if (typed && state.tasks.length < MAX_TASKS) {   // (✨ until its emoji is picked: no card has it)
         mine = state.tasks.length;
         state.tasks.push(asking = mkTask('✨', '✨', 15, TASK_COLORS[mine % TASK_COLORS.length]));
+        follows.add(asking);
       }
       if (keys.length + (typed ? 1 : 0) > room) Board21.toast(Board21.ui('toast.max', { n: MAX_TASKS }));
       if (!was && state.tasks.length) setLeft(fullOf(state.tasks[0]));   // (the first activity starts full)
@@ -3259,152 +2915,58 @@
       persistState(edited(before));
     }
 
-    // --- Google Emoji Keyboard Controller ---
-    function openEmojiKeyboard(taskIndex) {
-      if (asking && state.tasks[taskIndex] === asking) asking = null;   // (asked)
-      currentEditingTaskIndex = taskIndex;
-      const searchInput = document.getElementById('gboard-search-input');
-      if (searchInput) searchInput.value = '';
-      
-      const modal = document.getElementById('emoji-keyboard-modal');
-      if (modal) modal.classList.remove('hidden');
-
-      renderEmojiTabs();
-      renderEmojiGrid();
-      // (its row in sight, above the keyboard)
-      const row = document.querySelector(`.task-card[data-index="${taskIndex}"]`), panel = modal && modal.querySelector('.emoji-keyboard-panel'), list = document.getElementById('tasks-list');
-      if (row && panel && list) {
-        const top = panel.getBoundingClientRect().top, over = row.getBoundingClientRect().bottom + 8 - top;
-        list.style.paddingBottom = Math.max(0, list.getBoundingClientRect().bottom - top) + 16 + 'px';   // (room to scroll the last row up)
-        if (over > 0) list.scrollTop += over;
-      }
-    }
-
-    // The keyboard closed. True when Done had asked for the emoji, so the editor closes next.
-    function closeEmojiKeyboard() {
-      const modal = document.getElementById('emoji-keyboard-modal');
-      if (modal) modal.classList.add('hidden');
-      document.getElementById('tasks-list').style.paddingBottom = '';
-      currentEditingTaskIndex = -1;
-      const then = thenClose;
-      thenClose = false;
-      return then;
-    }
-    // ✕, or a tap beside the keyboard.
-    function dismissEmojiKeyboard() { if (closeEmojiKeyboard() && state.view === 'edit') saveAndCloseEditor(); }
-
-    function handleKeyboardOverlayClick(e) {
-      if (e.target.id === 'emoji-keyboard-modal') dismissEmojiKeyboard();
-    }
-
-    function renderEmojiTabs() {
-      const tabsContainer = document.getElementById('gboard-tabs');
-      if (!tabsContainer) return;
-      tabsContainer.innerHTML = '';
-
-      EMOJI_CATEGORIES.forEach(cat => {
-        const tabBtn = document.createElement('button');
-        tabBtn.type = 'button';
-        tabBtn.className = `gboard-tab-btn ${cat.id === activeEmojiTab ? 'active' : ''}`;
-        const pic = document.createElement('span'), word = document.createElement('span');
-        pic.setAttribute('aria-hidden', 'true'); pic.textContent = cat.icon;
-        word.className = 'tab-word'; word.textContent = Board21.t(cat.label);
-        tabBtn.append(pic, word);
-        tabBtn.onclick = () => {
-          activeEmojiTab = cat.id;
-          const searchInput = document.getElementById('gboard-search-input');
-          if (searchInput) searchInput.value = '';
-          renderEmojiTabs();
-          renderEmojiGrid();
-        };
-        tabsContainer.appendChild(tabBtn);
-      });
-    }
-
-    function renderEmojiGrid() {
-      const grid = document.getElementById('gboard-grid');
-      if (!grid) return;
-      grid.innerHTML = '';
-
-      const searchInput = document.getElementById('gboard-search-input');
-      const searchVal = searchInput ? searchInput.value.trim().toLowerCase() : '';
-      let list = [];
-
-      if (searchVal) {
-        // Direct emoji check if typed or pasted in search
-        const directEmoji = extractFirstEmoji(searchVal);
-        if (directEmoji) {
-          const banner = document.createElement('div');
-          banner.className = 'gboard-custom-banner';
-          const shown = document.createElement('strong'), use = document.createElement('button');
-          shown.textContent = directEmoji;
-          use.type = 'button';
-          use.className = 'primary';
-          use.style.cssText = 'min-height:36px; padding:0 12px; font-size:0.85rem; flex:none;';
-          use.textContent = Board21.t('emoji.use');
-          use.onclick = () => selectEmoji(directEmoji);
-          banner.append(document.createElement('span'), use);
-          banner.firstChild.append(shown);
-          grid.appendChild(banner);
-        }
-
-        // Search across all categories
-        EMOJI_CATEGORIES.forEach(cat => {
-          cat.emojis.forEach(item => {
-            if (item.keywords.includes(searchVal) || item.char === searchVal) {
-              list.push(item.char);
-            }
-          });
-        });
-      } else {
-        const currentCat = EMOJI_CATEGORIES.find(c => c.id === activeEmojiTab) || EMOJI_CATEGORIES[0];
-        list = currentCat.emojis.map(e => e.char);
-      }
-
-      if (list.length === 0 && !extractFirstEmoji(searchVal)) {
-        const emptyMsg = document.createElement('div');
-        emptyMsg.style.gridColumn = '1 / -1';
-        emptyMsg.style.textAlign = 'center';
-        emptyMsg.style.padding = '20px';
-        emptyMsg.style.color = 'var(--b21-muted)';
-        emptyMsg.textContent = Board21.t('emoji.none');
-        grid.appendChild(emptyMsg);
-        return;
-      }
-
-      list.forEach(emojiChar => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'gboard-emoji-btn';
-        btn.innerText = emojiChar;
-        btn.onclick = () => selectEmoji(emojiChar);
-        grid.appendChild(btn);
-      });
-    }
-
-    function filterEmojiKeyboard() {
-      renderEmojiGrid();
-    }
-
-    function selectEmoji(emojiChar) {
-      clearTimeout(saveTimer); saveTimer = 0;
-      const before = snapshot(true);
-      if (currentEditingTaskIndex >= 0 && currentEditingTaskIndex < state.tasks.length) {
-        state.tasks[currentEditingTaskIndex].emoji = emojiChar;
-        
-        // Immediately reflect in edit row
-        const card = document.querySelector(`.task-card[data-index="${currentEditingTaskIndex}"]`);
-        if (card) {
-          card.dataset.emoji = emojiChar;
-          const btn = card.querySelector('.btn-emoji-picker');
-          if (btn) btn.innerText = emojiChar;
-        }
-      }
-      const then = closeEmojiKeyboard();
+    // ---- An activity's emoji, from the emoji picker the board draws beside the window (Board21.pickEmoji): its picture
+    // tapped, Enter or a tap away in Type a name's row, or Done asking. A pick saves at once, and a card's row keeps its
+    // card. Closed with none (✕, Escape, or a tap outside), nothing changes. close: Done asked, so the editor closes next,
+    // whatever the answer. Asked again before an answer, only the last ask counts.
+    // Type a name's rows (follows) have the emoji Board21.suggestEmoji finds for their name, once typing pauses: whole
+    // words only, from 3 letters, or ✨. Each until its emoji is picked, while the editor is open.
+    let follows = new Set(), followTimer = 0, pickFor = null, picks = 0;
+    const rowOf = t => { const i = t ? state.tasks.indexOf(t) : -1; return i >= 0 ? document.querySelector(`.task-card[data-index="${i}"]`) : null; };
+    async function askEmoji(i, close) {
+      if (state.view !== 'edit' || !state.tasks[i]) return;
+      if (state.tasks[i] === asking) asking = null;   // (asked)
+      const ask = ++picks;
+      pickFor = state.tasks[i];
+      await follow();   // (a name typed just now gets its emoji first)
+      const row = ask === picks && state.view === 'edit' ? rowOf(pickFor) : null;
+      // (asked from its name box, the keyboard comes back to the row's picture)
+      if (row && (!document.activeElement || document.activeElement === document.body)) row.querySelector('.btn-emoji-picker').focus({ preventScroll: true });
+      const ch = row ? await Board21.pickEmoji({ value: row.dataset.emoji, title: Board21.t('card.emoji') }) : null;
+      if (ask !== picks) return;
+      const t = pickFor, at = rowOf(t);
+      pickFor = null;
       if (state.view !== 'edit') return;
-      readEditForm(false);
-      persistState(edited(before));
-      if (then) saveAndCloseEditor();
+      if (ch && at) {
+        clearTimeout(saveTimer); saveTimer = 0;
+        const before = snapshot(true);
+        follows.delete(t);
+        at.dataset.emoji = ch;
+        at.querySelector('.btn-emoji-picker').textContent = ch;
+        readEditForm(false);
+        persistState(edited(before));
+      }
+      if (close) saveAndCloseEditor();
+    }
+    // Each following row's emoji for the name in its box, saved when it changed.
+    async function follow() {
+      clearTimeout(followTimer); followTimer = 0;
+      const rows = Array.from(document.querySelectorAll('#tasks-list .task-card')).filter(c => follows.has(state.tasks[Number(c.dataset.index)]));
+      const found = await Promise.all(rows.map(async c => {
+        const text = c.querySelector('.task-name').value.trim();
+        if (c.dataset.followed === text) return null;
+        return [c, text, (text.replace(/\s+/g, '').length >= 3 && await Board21.suggestEmoji(text)) || '✨'];
+      }));
+      let changed = false;
+      for (const [c, text, e] of found.filter(Boolean)) {
+        if (state.view !== 'edit' || !c.isConnected || c.querySelector('.task-name').value.trim() !== text || !follows.has(state.tasks[Number(c.dataset.index)])) continue;
+        c.dataset.followed = text;
+        if (c.dataset.emoji === e) continue;
+        c.dataset.emoji = e;
+        c.querySelector('.btn-emoji-picker').textContent = e;
+        changed = true;
+      }
+      if (changed) saveEdits();
     }
 
     // Launch Widget

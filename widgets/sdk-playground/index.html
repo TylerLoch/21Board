@@ -69,6 +69,14 @@
   .result.error::before { content: ''; }
   .sig, .note { margin: 0; color: var(--b21-muted); }
 
+  /* Emoji: Pick emoji beside a name, as a widget's own activity would have them. */
+  .try { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 4px 0 8px; min-width: 0; }
+  .try .emoji { width: 48px; height: 48px; padding: 0; flex: none; border-radius: 12px; font-size: 28px; line-height: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-weight: 400; }
+  .try input { flex: 1 1 8em; height: 48px; font-size: 16px; }
+  .try output { flex: 1 1 100%; color: var(--b21-muted); }
+  .try output:empty { display: none; }
+  .try output::before { content: '\2192  '; }
+
   /* State */
   #state h3 { margin: 14px 0 6px; font-size: 15px; }
   #state pre.v { padding: 8px; border-radius: 8px; background: var(--b21-surface); user-select: text; -webkit-user-select: text; }
@@ -261,6 +269,10 @@
   // ---- Every call. args: [name, kind, default, nullable]. prop: a value read, not called.
   const json = v => JSON.stringify(v, null, 2);
   const GROUPS = [
+    ['Emoji', 'The emoji follows the name until you pick one.', [
+      { call: 'Board21.pickEmoji', args: [['options', 'json', json({ value: '⭐', title: 'Pick emoji' })]] },
+      { call: 'Board21.suggestEmoji', args: [['text', 'text', 'Story time']] }
+    ], true],
     ['Saving', null, [
       { call: 'Board21.save', args: [['data', 'json', json({ count: 1 })]] },
       { call: 'Board21.load' },
@@ -334,14 +346,37 @@
   const calls = [];
   function build() {
     const root = $('#calls');
-    GROUPS.forEach(([name, hint, list], gi) => {
+    GROUPS.forEach(([name, hint, list, tryIt], gi) => {
       const body = h('div', { class: 'group-body', id: 'g' + gi });
       const head = h('button', { class: 'group-head', 'aria-expanded': 'true', 'aria-controls': 'g' + gi }, name);
       head.onclick = () => { const open = head.getAttribute('aria-expanded') !== 'true'; head.setAttribute('aria-expanded', open); body.hidden = !open; };
       if (hint) body.append(h('p', { class: 'hint' }, hint));
+      if (tryIt) body.append(emojiTry());
       list.forEach(def => body.append(callForm(def)));
       root.append(h('section', { class: 'group', 'data-group': name }, h('h2', {}, head), body));
     });
+  }
+  // Pick emoji beside a name, as a widget's own activity has them: the emoji follows the name once typing stops (whole
+  // words, from 3 letters on), until you pick one; Pick emoji opens the picker, and what came back shows below.
+  function emojiTry() {
+    const btn = h('button', { type: 'button', class: 'emoji', id: 'emoji-btn', 'aria-label': 'Pick emoji', title: 'Pick emoji' }, '⭐');
+    const name = h('input', { type: 'text', id: 'emoji-name', placeholder: 'Activity name', 'aria-label': 'Activity name', spellcheck: 'false' });
+    const got = h('output', { id: 'emoji-got', 'aria-live': 'polite' });
+    let picked = false, wait = 0;
+    name.addEventListener('input', () => {
+      clearTimeout(wait);
+      if (picked) return;
+      wait = setTimeout(async () => { const e = await Board21.suggestEmoji(name.value); if (!picked) btn.textContent = e || '⭐'; }, 400);
+    });
+    btn.onclick = async () => {
+      const code = `Board21.pickEmoji(${js({ value: btn.textContent, title: 'Pick emoji' })});`;
+      const entry = Log.add({ kind: 'call', text: code });
+      const e = await Board21.pickEmoji({ value: btn.textContent, title: 'Pick emoji' });
+      if (e) { picked = true; btn.textContent = e; }
+      got.textContent = pretty(e);
+      entry.result = pretty(e); Log.update(entry);
+    };
+    return h('div', { class: 'try' }, btn, name, got);
   }
   function callForm(def) {
     const short = def.call.replace(/^Board21\./, '');
@@ -506,7 +541,7 @@
   wide.addEventListener('change', () => { showTab(current); if (wide.matches) Log.toEnd(); });
 
   // ---- State: content, config, window info and the context, as they are now.
-  const CONTEXT_KEYS = ['widgetId', 'widgetName', 'widgetVersion', 'instance', 'theme', 'palette', 'locale', 'language', 'uiLanguage', 'uiLocale', 'devMode', 'boardVersion', 'sdkProtocol', 'host', 'kiosk', 'locked', 'timers', 'ring', 'standalone'];   // (on the board, only the Traffic Light and Clock get timers: — here; only the Timer gets ring)
+  const CONTEXT_KEYS = ['widgetId', 'widgetName', 'widgetVersion', 'instance', 'theme', 'palette', 'locale', 'language', 'uiLanguage', 'uiLocale', 'devMode', 'boardVersion', 'sdkProtocol', 'host', 'kiosk', 'locked', 'emojiSheet', 'timers', 'ring', 'standalone'];   // (on the board, only the Traffic Light and Clock get timers: — here; only the Timer gets ring)
   const WINDOW_KEYS = ['width', 'height', 'x', 'y', 'maximized', 'focused', 'zoom', 'corners'];
   const SECTIONS = { data: 'Content', config: 'Config' };
   function row(attr, key, label, derived) {
