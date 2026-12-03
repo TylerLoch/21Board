@@ -2,7 +2,7 @@
 // default size (80%) is 2400 x 1350, drawn at 1366 x 768 (zoom 0.569).
 const path = require('path');
 const S = require('./shoot.js');
-const { SCENES, newBoard, addWin, frame, setRect, deselect, choose, rectOf, around, shot, log, HERE } = S;
+const { SCENES, newBoard, addWin, frame, setRect, deselect, choose, menuDone, rectOf, around, shot, log, HERE } = S;
 const wait = (p, ms) => p.waitForTimeout(ms);
 
 const NAMES = ['Ava', 'Ben', 'Carlos', 'Dana', 'Eli', 'Fatima', 'Gus', 'Hana'];
@@ -71,7 +71,7 @@ async function ftTap(p, ik, which) {
 // Rolls until the dice don't all match (a first roll of all 1s looks like dice that never rolled). With `want`, one
 // roll that lands on those values, so the shot keeps matching its alt text.
 async function rollDice(p, ik, n = 3, want) {
-  if (n !== 1) { await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.click(`#menu [data-id="count:${n}"]`); await wait(p, 400); }   // (Number of dice: a row of choices)
+  if (n !== 1) { await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.click(`#menu [data-id="count:${n}"]`); await wait(p, 400); await menuDone(p, ik); }   // (Number of dice: a row of choices)
   for (let i = 0; i < 6; i++) {
     // (The roll draws one Math.random per die first: those give the values. The rest are its tumble.)
     if (want) await frame(p, ik).locator('html').evaluate((html, want) => { const q = want.map(v => (v - 0.5) / 6), r = Math.random; Math.random = () => q.length ? q.shift() : r(); }, want);
@@ -195,6 +195,7 @@ const W = {
       await p.click(`.win[data-ikey="${ik}"] .win-label`); await wait(p, 300);
       if (sub) { await p.click(`#menu [data-act="sub"][data-sub="${sub}"]`); await wait(p, 300); await p.click(`#menu-sub [data-id="${id}"]`); } else await p.click(`#menu [data-id="${id}"]`);
       await wait(p, 500);
+      await menuDone(p, ik);
     };
     await menu('edit');
     await f.locator('[data-d="2026-12-03"]').click(); await wait(p, 400);

@@ -522,7 +522,7 @@
     if (history.length) {
       if (items.length) items.push({ separator: true });
       const labels = history.map(e => labelOf(e)), twice = l => labels.filter(x => x === l).length > 1;
-      items.push({ heading: true, label: Board21.ui('menu.history') }, ...history.map((e, i) => ({ id: itemId(e), label: twice(labels[i]) ? labelOf(e, true) : labels[i], checked: !!video && sameEntry(e, video) })));
+      items.push({ heading: true, label: Board21.ui('menu.history') }, ...history.map((e, i) => ({ id: itemId(e), label: twice(labels[i]) ? labelOf(e, true) : labels[i], checked: !!video && sameEntry(e, video), keepOpen: false })));
     }
     const sig = JSON.stringify(items);
     if (sig !== menuNow) { menuNow = sig; Board21.menu.set(items); }

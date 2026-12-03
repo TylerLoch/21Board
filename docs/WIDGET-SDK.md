@@ -252,12 +252,34 @@ Board21.on('menu', (id, item) => { /* 'to:off', 'count:all', … A submenu row i
 ```
 
 A submenu holds plain rows, lines, and headings, up to 16. Its row needs an id and counts as one of the 24. Tapping
-an item in it sends its id and closes the menu. Enter, Space, or the right arrow opens a submenu with the keyboard on
+an item in it sends its id, by the rule below. Enter, Space, or the right arrow opens a submenu with the keyboard on
 its checked item, and the left arrow or Escape goes back. An older 21Board shows a submenu row as a plain row that
 sends its id.
 
 Call `menu.set()` again whenever an item's state changes. Icons must be inline `<svg>`; scripts
 and links are stripped. Up to 24 items. A row of swatches or choices counts as one and holds up to 12.
+
+**Choices keep the menu open.** A tap on an on/off row, a choice, a number, or a swatch leaves the menu open, so the
+teacher can make another. Send the items again and the menu shows the new state in place. A submenu stays open the
+same way. A tap on an action, or on a row whose label ends in "…", closes it. So do Escape and a tap outside.
+
+| Kind | After a tap |
+| --- | --- |
+| On/off row or choice (`checked: true` or `false`) | Stays open |
+| Row of swatches or choices | Stays open |
+| Action (no `checked`) | Closes |
+| Label ending in "…" | Closes |
+
+Set `keepOpen: true` or `false` on a row where its kind says wrong. A step teachers repeat stays open. An on/off row
+that starts work on the window closes it.
+
+```js
+{ id: 'bigger', label: 'Larger text', keepOpen: true },              // tapped again and again
+{ id: 'edit', label: 'Edit Calendar', checked: editing, keepOpen: false }  // the window changes to editing
+```
+
+`keepOpen` works on a plain row, a row of swatches or choices, and a submenu's row. An older 21Board ignores it and
+closes the menu after every tap.
 
 ### Events
 
@@ -736,7 +758,8 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
 - `setTitle` reaches screen readers only. `requestAttention` turns Settings back over and flashes the title bar.
 - The rows `first` names go in the list under the app's name ⌄, as the board's window menu draws them. A heading
   shows over its group, an action shows its icon, an on/off row or a choice shows a check, and a number row shows its
-  circles. Lines fall between groups. Every other row goes on Settings, drawn by its kind, with its heading if any of
+  circles. Lines fall between groups. The list stays open after a choice and closes after an action, as the window
+  menu does. On Settings, a row with `keepOpen: false` turns the window back over first, as a row ending in "…" does. Every other row goes on Settings, drawn by its kind, with its heading if any of
   its group is left. Colors and submenus always go there. With no first rows and no Mini window, the name ⌄ opens
   Settings.
 - `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `timers`, `ring`, or `file`.

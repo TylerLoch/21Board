@@ -5,7 +5,7 @@ module.exports = T => {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, renamePage, fillNote, DEV_WIDGET, DRIVE_PICK,
     readFolder, setUpSync, linkFolder, syncDev, hear, eventually, stamped, STAMPED, SITES, marked, parts, boardUp,
     VID2, YT_TITLES, D1, RK, V1, VH, VIMEO_TITLES, S1, VMSG, stubVideos, ytWin, ytLook, ytShow, picLook, picOpen,
-    picFile, PMSG, BASE, OLD_WIDGETS
+    picFile, PMSG, BASE, OLD_WIDGETS, addWin, keepMenu
   } = T;
   return [
   ['Windows, data and multi-tab sync', async (browser) => {
@@ -648,8 +648,8 @@ module.exports = T => {
     // A tap sends its id, as a swatch's does; the arrow keys, Home, and End go through the choices.
     await openMenu();
     await page.click('#menu [data-id="winners:4"]');
-    ok(await eventually(async () => (await got()).includes('winners:4')) && await page.locator('#menu.open').count() === 0, `tapping 4 sends “winners:4” to the widget, and the menu closes (${(await got()).join(', ')})`);
-    await page.focus('.win[data-ikey="notes:1"] .win-label'); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
+    ok(await eventually(async () => (await got()).includes('winners:4')), `tapping 4 sends “winners:4” to the widget (${(await got()).join(', ')})`);
+    await closeMenu(); await page.focus('.win[data-ikey="notes:1"] .win-label'); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
     const at = () => page.evaluate(() => { const a = document.activeElement; return a.closest('#menu') ? (a.querySelector('.label') || a).textContent.trim() : a.tagName; });
     const walk = [await at()];
     for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp', 'End', 'Home', 'ArrowUp', 'ArrowDown']) { await page.keyboard.press(key); walk.push(await at()); }
@@ -696,10 +696,17 @@ module.exports = T => {
       sw: (e => e ? e.getBoundingClientRect().width : 0)(document.querySelector('#menu .swatch')),
       bs: [...document.querySelectorAll('#menu .menu-choice')].map(b => { const r = document.createRange(); r.selectNodeContents(b);
         return { text: b.textContent, w: r.getBoundingClientRect().width, room: b.getBoundingClientRect().width, fs: parseFloat(getComputedStyle(b).fontSize) }; }) }));
-    // (More items above the row make the menu compact, then tight: the first menu of each kind is checked.)
+    // (More items above the row, or a shorter screen, make its rows shorter, then the menu compact, then tight. Under 12
+    // items the screen comes down 2 px at a time, as compact fits only a few px: the first menu of each kind is checked. A
+    // row that comes meanwhile, Go back… once Board history keeps a version, starts the screen again from the top.)
     const kinds = [], KINDS = ['roomy', 'compact', 'compact tight'];
-    for (let pad = 0; pad <= 22 && kinds.length < KINDS.length; pad = pad ? pad + 1 : 10) {   // (22 and the two rows: the 24 a menu holds)
-      await setMenu(Array.from({ length: pad }, (_, i) => ({ id: 'i' + i, label: 'Item ' + i })).concat([DAYS, { id: 'col', label: 'Color', swatches: [{ id: 'col:y', label: 'Yellow', color: '#fef08a' }] }])); await page.waitForTimeout(200); await openMenu();
+    const padded = pad => Array.from({ length: pad }, (_, i) => ({ id: 'i' + i, label: 'Item ' + i })).concat([DAYS, { id: 'col', label: 'Color', swatches: [{ id: 'col:y', label: 'Yellow', color: '#fef08a' }] }]);
+    for (let pad = 0, h = 800, rows = 0; h >= 600 && kinds.length < KINDS.length; h -= 2) {
+      if (!pad && kinds.length) { pad = 12; h = 840; }
+      await page.setViewportSize({ width: 1280, height: h });
+      await setMenu(padded(pad)); await page.waitForTimeout(200); await openMenu();
+      const n = await page.locator('#menu .menu-item').count();
+      if (pad && n !== rows) { const again = !!rows; rows = n; if (again) { h = 842; await closeMenu(); continue; } }
       const F = await labels(), fs = t => (F.bs.find(b => b.text === t) || {}).fs;
       if (F.cls !== KINDS[kinds.length]) { await closeMenu(); continue; }
       kinds.push(F.cls);
@@ -709,6 +716,7 @@ module.exports = T => {
       await closeMenu();
     }
     ok(kinds.join() === 'roomy,compact,compact tight', `in a roomy, a compact, and a tight menu (${kinds.join(' | ')})`);
+    await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(200);
     await setMenu([{ id: 'r', label: 'Long', choices: [{ id: 'x'.repeat(200), label: '9' }] }]); await page.waitForTimeout(200);
     ok((await page.evaluate(() => window.__board21.state.wins.get('notes:1').menuItems[0].choices[0].id.length)) === 64, 'an id is cut to 64 characters');
     // The row counts as one of the 24 items.
@@ -748,6 +756,120 @@ module.exports = T => {
     const aiPrompt = fs.readFileSync(path.join(ROOT, 'docs', 'AI-PROMPT.md'), 'utf8');
     ok(/- \[ \] Menu: [^\n]*swatches `#hex` and choices of 3 characters or fewer/.test(aiPrompt), 'docs/AI-PROMPT.md’s checklist has the row of choices');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  // A choice in a window menu keeps it open, so the teacher can make another: an on/off row, a choice, and a number row
+  // show their new state in place. An action, a row ending in …, and Close close it, as do Escape and a tap outside. On
+  // the 16:9 board at Size 80%, as a teacher has it.
+  ['Window menu: choices keep it open, actions close it, and its rows are big enough to tap', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await keepMenu(page);
+    const open = async id => {
+      const ik = await addWin(page, id);
+      await eventually(() => page.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!(w && w.connected && w.menuItems.length); }, ik));
+      await page.waitForTimeout(300);
+      return ik;
+    };
+    const shut = ik => page.evaluate(ik => window.__board21.closeWin(ik), ik).then(() => page.waitForTimeout(200));
+    const isOpen = async () => (await page.locator('#menu.open').count()) > 0;
+    const menuOf = async ik => { if (!await isOpen()) await page.click(`.win[data-ikey="${ik}"] .win-label`); await page.waitForSelector('#menu.open'); await page.waitForTimeout(250); };
+    const row = id => page.locator('#menu [data-act="widget"], #menu-sub [data-act="widget"]').and(page.locator(`[data-id="${id}"]`));
+    // A row as drawn: its state for a screen reader, and its check.
+    const state = id => page.evaluate(id => {
+      const b = [...document.querySelectorAll('#menu [data-act="widget"], #menu-sub [data-act="widget"]')].find(b => b.dataset.id === id);
+      return b ? { checked: b.getAttribute('aria-checked'), tick: !!b.querySelector('svg.check') } : null;
+    }, id);
+    const boxes = () => page.evaluate(() => {
+      const box = e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+      const m = document.getElementById('menu'), l = document.querySelector('.win-label.open');
+      return { menu: box(m), label: l && box(l), scrolls: m.scrollHeight > m.clientHeight + 1, cols: m.classList.contains('cols'), vh: innerHeight, vw: innerWidth,
+        rows: [...document.querySelectorAll('#menu .menu-item')].map(e => e.getBoundingClientRect().height), sub: [...document.querySelectorAll('#menu-sub.open .menu-item')].map(e => e.getBoundingClientRect().height) };
+    });
+
+    // An on/off row: the Clock's Look › Show seconds. Its ✓ shows, and the menu and Look stay open.
+    const clock = await open('clock');
+    await menuOf(clock);
+    await page.click('#menu [data-act="sub"][data-sub="look"]'); await page.waitForTimeout(250);
+    const s0 = await state('seconds');
+    await row('seconds').click();
+    const ticked = await eventually(async () => { const s = await state('seconds'); return !!s && s.checked === 'true' && s.tick; }, 3000);
+    ok(s0 && s0.checked === 'false' && ticked && await isOpen() && await page.locator('#menu-sub.open').count() === 1,
+      `Look › Show seconds keeps the menu and Look open, with its ✓ shown (${JSON.stringify([s0, await state('seconds')])})`);
+    // Rows at least 40 px tall on this screen, in the menu and in Look.
+    const big = await boxes();
+    ok(big.rows.length >= 8 && big.rows.every(h => h >= 39.9) && big.sub.length >= 4 && big.sub.every(h => h >= 39.9),
+      `at 1366 × 768, Size 80%: every row is at least 40 px tall, in the menu and beside it (menu ${Math.min(...big.rows).toFixed(1)} px, Look ${Math.min(...big.sub).toFixed(1)} px)`);
+    // The keyboard: Enter on Words. It stays on Words, and a screen reader hears it checked.
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await page.focus(`.win[data-ikey="${clock}"] .win-label`); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
+    for (let i = 0; i < 8 && await page.evaluate(() => document.activeElement.dataset.id !== 'words'); i++) await page.keyboard.press('ArrowDown');
+    const w0 = await state('words');
+    await page.keyboard.press('Enter');
+    await eventually(async () => ((await state('words')) || {}).checked !== (w0 || {}).checked, 3000);
+    const kb = await page.evaluate(() => { const a = document.activeElement; return { id: a.dataset.id, checked: a.getAttribute('aria-checked'), inMenu: !!a.closest('#menu') }; });
+    ok(w0 && kb.inMenu && kb.id === 'words' && kb.checked !== w0.checked && await isOpen(), `Enter on Words keeps the menu open, the keyboard on Words, now ${kb.checked === 'true' ? 'checked' : 'not checked'} (${JSON.stringify(kb)})`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+
+    // A number row: Dice's 3. It's chosen, and the menu stays open. Then Escape closes it, and so does a tap outside.
+    const dice = await open('dice');
+    await menuOf(dice);
+    await row('count:3').click();
+    const three = await eventually(async () => ((await state('count:3')) || {}).checked === 'true', 3000);
+    ok(three && await isOpen() && ((await state('count:1')) || {}).checked === 'false', `Number of dice › 3 keeps the menu open, with 3 chosen (${JSON.stringify(await state('count:3'))})`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const esc = !await isOpen();
+    await menuOf(dice);
+    const d = await page.locator(`.win[data-ikey="${dice}"]`).boundingBox(), m = await page.locator('#menu').boundingBox();
+    const spot = { x: Math.max(d.x + d.width, m.x + m.width) + 40, y: 700 };
+    await page.mouse.click(spot.x, spot.y); await page.waitForTimeout(250);
+    ok(esc && !await isOpen(), `Escape closes it, and so does a tap outside (${esc}, then ${!await isOpen()})`);
+
+    // A choice that resizes its window: a Calendar at the board's right edge, Month to Year. Year is checked, the menu
+    // stays open, and it follows its title bar as the window grows.
+    const cal = await open('calendar');
+    await page.evaluate(ik => { const B = window.__board21, L = B.boundsRect(); B.setRect(ik, { x: L.w - 520, y: 100, w: 500, h: 440 }); }, cal); await page.waitForTimeout(300);
+    await menuOf(cal);
+    const b0 = await boxes();
+    await row('view:year').click();
+    await eventually(async () => ((await state('view:year')) || {}).checked === 'true', 3000);
+    await page.waitForTimeout(500);
+    const b1 = await boxes(), dx = b1.label && b1.label.l - b0.label.l;
+    const kept = b1.label && Math.abs((b1.menu.l - b1.label.l) - (b0.menu.l - b0.label.l)) <= 1 && Math.abs((b1.menu.t - b1.label.b) - (b0.menu.t - b0.label.b)) <= 1;
+    ok(await isOpen() && ((await state('view:year')) || {}).checked === 'true' && ((await state('view:month')) || {}).checked === 'false' && dx < -20 && kept,
+      `Show › Year keeps the menu open with Year checked, and as the window grows ${Math.round(-dx)} px to the left, the menu moves with its title bar (${JSON.stringify({ before: b0.menu, after: b1.menu })})`);
+    // A row ending in … closes it, and so does Close.
+    await menuOf(cal); await row('import').click(); await page.waitForTimeout(300);
+    const dots = !await isOpen();
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await menuOf(dice);
+    await page.click('#menu [data-act="close"]'); await page.waitForTimeout(300);
+    ok(dots && !await isOpen() && await page.evaluate(ik => !window.__board21.state.wins.has(ik), dice), `Import .ics file… closes the menu, and so does Close (${dots})`);
+    await shut(cal);
+
+    // An action: the Timer's Subtract one minute closes it.
+    const timer = await open('timer');
+    await menuOf(timer);
+    await row('minus').click(); await page.waitForTimeout(300);
+    ok(!await isOpen(), 'Subtract one minute closes it');
+    await shut(timer);
+
+    // The longest menu, the Weather's, fits on the board in one column, with nothing to scroll.
+    const wx = await open('weather');
+    await menuOf(wx);
+    const W = await boxes();
+    ok(W.rows.length >= 20 && W.menu.t >= 0 && W.menu.b <= W.vh && W.menu.l >= 0 && W.menu.r <= W.vw && !W.scrolls && !W.cols,
+      `the longest menu, the Weather’s ${W.rows.length} rows, fits on the board in one column (${Math.round(W.menu.t)} to ${Math.round(W.menu.b)} of ${W.vh}; rows ${Math.min(...W.rows).toFixed(1)} px)`);
+    await page.keyboard.press('Escape'); await shut(wx);
+
+    // At 1920 × 1080, Size 100%, rows are 50 px: they keep scaling with Size.
+    await page.setViewportSize({ width: 1920, height: 1080 }); await page.evaluate(() => window.__board21.setBoardScale(1)); await page.waitForTimeout(400);
+    await menuOf(clock);
+    const big2 = await boxes();
+    ok(big2.rows.length >= 8 && big2.rows.every(h => h >= 49.9), `at 1920 × 1080, Size 100%, every row is at least 50 px tall (${Math.min(...big2.rows).toFixed(1)} px)`);
+    await page.keyboard.press('Escape');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
   }],
   // ---- (end of Lotto slot)
   ['Drag windows from inside', async (browser) => {
@@ -1266,8 +1388,8 @@ module.exports = T => {
     ok(back.tag !== 'INPUT' && before === '2 windows' && after === 'None', `the keyboard isn’t put back into a text field, so Settings shows the imported board (Windows: ${before} → ${after})`);
     await ctx.close();
 
-    // A window menu by keyboard: the arrow keys, Home and End go from item to item (Tab too); Enter chooses one and
-    // leaves the keyboard on the window's name, as Escape does; a heading names the items under it for screen readers.
+    // A window menu by keyboard: the arrow keys, Home and End go from item to item (Tab too); Enter chooses one; a
+    // heading names the items under it for screen readers.
     const mctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const mp = await mctx.newPage(); mp.on('pageerror', e => errors.push(e.message));
     await mp.goto(BASE); await boardUp(mp); await freeBoard(mp);
@@ -1281,7 +1403,7 @@ module.exports = T => {
     for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp', 'End', 'ArrowDown', 'Home', 'ArrowUp']) { await mp.keyboard.press(key); walk.push(await where()); }
     ok(walk.join(', ') === 'Edit names, Big name, Spinning wheel, Big name, Close, Edit names, Edit names, Close', `the arrow keys, Home and End go from item to item, round from the last to the first (${walk.join(', ')})`);
     await mp.keyboard.press('Home'); for (let i = 0; i < 3; i++) await mp.keyboard.press('ArrowDown'); await mp.keyboard.press('Enter');
-    ok(await eventually(async () => await style() === 'spotlight') && await mp.locator('#menu.open').count() === 0 && await where() === 'the window’s name', `Enter chooses one (Spotlight), closes the menu and leaves the keyboard on the window’s name (${await where()})`);
+    ok(await eventually(async () => await style() === 'spotlight'), `Enter chooses one (Spotlight) (${await style()})`);
     await mp.keyboard.press('Enter');
     ok(await mp.getByRole('group', { name: 'Names at a time' }).getByRole('menuitemradio').count() === 6
       && await mp.getByRole('group', { name: 'Names at a time' }).getByRole('menuitemradio', { name: '1', checked: true }).count() === 1

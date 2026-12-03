@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="efc94bfa">
+<html lang="en" data-build="8b6de505">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -457,8 +457,11 @@
       box-shadow: 0 12px 30px rgba(0, 0, 0, .18); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     }
     .menu.open { display: flex; animation: panel-in .14s ease-out; }
+    /* A window menu's rows and its flyout's: 50 px, big enough to tap (40 px on a 1366 × 768 screen at Size 80%). Where
+       that doesn't fit, Menu.position makes them shorter, down to 38 px, before its compact rows. */
+    #menu, #menu-sub { --menu-row: 50px; }
     .menu-item {
-      width: 100%; min-height: 46px; flex: 0 0 auto; padding: 0 14px; gap: 14px; justify-content: flex-start;
+      width: 100%; min-height: var(--menu-row, 46px); flex: 0 0 auto; padding: 0 14px; gap: 14px; justify-content: flex-start;
       font-size: 15px; font-weight: 500; color: var(--text); border-radius: 9px; text-align: left;
     }
     .menu-item svg { width: 20px; height: 20px; color: var(--icon-color); }

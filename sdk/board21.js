@@ -1249,19 +1249,23 @@
        *            each label up to 3 characters)
        *          | { id, label, value?, sub: [plain items, { separator: true }, { heading: true, label }] }]  (a row that opens a
        *            submenu beside the menu: up to 16 items, one level deep)
-       *        Any plain item can have value: short muted text at its right, such as "Off". */
+       *        Any plain item can have value: short muted text at its right, such as "Off".
+       *        A choice keeps the menu open, so the teacher can make another: an on/off row (checked true or false), a row of
+       *        swatches or choices. An action, and a row whose label ends in "…", close it. keepOpen: true or false on a row
+       *        (a plain one, a row of swatches or choices, or a submenu's) says which, where its kind says wrong. */
       set: function (items) {
+        var keep = function (from, item) { if (typeof from.keepOpen === 'boolean') item.keepOpen = from.keepOpen; return item; };
         menuItems = (items || []).map(function (i) {
           i = i || {};
           if (i.heading) return { heading: true, label: String(i.label || '') };
-          if (Array.isArray(i.swatches)) return { id: String(i.id || ''), label: String(i.label || ''), swatches: i.swatches.map(function (s) {
+          if (Array.isArray(i.swatches)) return keep(i, { id: String(i.id || ''), label: String(i.label || ''), swatches: i.swatches.map(function (s) {
             return { id: String(s.id || ''), label: String(s.label || ''), color: String(s.color || ''), background: s.background ? String(s.background) : undefined, checked: !!s.checked };
-          }) };
-          if (Array.isArray(i.choices)) return { id: String(i.id || ''), label: String(i.label || ''), choices: i.choices.map(function (c) {
+          }) });
+          if (Array.isArray(i.choices)) return keep(i, { id: String(i.id || ''), label: String(i.label || ''), choices: i.choices.map(function (c) {
             c = c || {};
             return { id: String(c.id || ''), label: String(c.label == null ? '' : c.label), checked: !!c.checked };
-          }) };
-          var item = { id: String(i.id || ''), label: String(i.label || ''), icon: i.icon || '', checked: i.checked == null ? undefined : !!i.checked, disabled: !!i.disabled, separator: !!i.separator };
+          }) });
+          var item = keep(i, { id: String(i.id || ''), label: String(i.label || ''), icon: i.icon || '', checked: i.checked == null ? undefined : !!i.checked, disabled: !!i.disabled, separator: !!i.separator });
           if (i.value != null && i.value !== '') item.value = String(i.value);
           // A submenu's items as they are (the board cuts to 16 and leaves out a nested one, swatches, and choices, marked as
           // sub; the dev window's Checks name them).
@@ -1269,7 +1273,7 @@
             x = x || {};
             if (x.separator) return { separator: true };
             if (x.heading) return { heading: true, label: String(x.label || '') };
-            var o = { id: String(x.id || ''), label: String(x.label || ''), checked: x.checked == null ? undefined : !!x.checked, disabled: !!x.disabled };
+            var o = keep(x, { id: String(x.id || ''), label: String(x.label || ''), checked: x.checked == null ? undefined : !!x.checked, disabled: !!x.disabled });
             if (x.value != null && x.value !== '') o.value = String(x.value);
             if (x.sub || Array.isArray(x.swatches) || Array.isArray(x.choices)) o.sub = true;
             return o;
