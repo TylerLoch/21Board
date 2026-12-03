@@ -577,7 +577,7 @@
         </div>
         <div class="total-mode-group">
           <button type="button" id="btn-mode-sum" class="mode-toggle-btn" onclick="setTotalMode('sum')"></button>
-          <button type="button" id="btn-mode-custom" class="mode-toggle-btn" onclick="setTotalMode('custom')"><span>⏱ <span data-t="edit.fixed">Fixed time</span></span></button>
+          <button type="button" id="btn-mode-custom" class="mode-toggle-btn" onclick="setTotalMode('custom')"><span data-t="edit.fixed">Fixed time</span></button>
         </div>
         <div id="custom-time-input-row" class="custom-time-row">
           <label style="font-size: 0.85rem; color: var(--b21-text);" data-t="edit.setTo">Set to</label>
@@ -2546,7 +2546,7 @@
       box.style.minWidth = Math.min(box.parentElement.clientWidth - 54, Math.max(96, Math.ceil(textW(box.value || box.placeholder, 17, 700)) + 16)) + 'px';
     }
 
-    // The editor's head: Σ Activities, Fixed time and its box, and the total beside Total time.
+    // The editor's head: Activities, Fixed time and its box, and the total beside Total time.
     function renderEditHead(all) {
       const tasksSum = state.tasks.reduce((sum, t) => sum + Math.max(1, Number(t.minutes) || 1), 0);
       const isCustom = state.totalMode === 'custom';
@@ -2554,7 +2554,7 @@
       const customBtn = document.getElementById('btn-mode-custom');
       sumBtn.classList.toggle('active', !isCustom);
       customBtn.classList.toggle('active', isCustom);
-      sumBtn.textContent = 'Σ ' + Board21.t('edit.sum', { n: tasksSum });
+      sumBtn.textContent = Board21.t('edit.sum', { n: tasksSum });
       document.getElementById('custom-time-input-row').style.display = isCustom ? 'flex' : 'none';
       const effectiveTotal = isCustom ? Math.max(tasksSum, state.totalMinutes || 60) : tasksSum;
       document.getElementById('edit-total-summary').textContent = Board21.t('edit.minutes', { n: effectiveTotal });
