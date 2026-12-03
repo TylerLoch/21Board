@@ -651,7 +651,8 @@ const SCHOOL = 'tools/emoji-school.js', SCHOOL_ID = 'emoji-school', SCHOOL_JSON 
 const runSchool = text => { const m = { exports: {} }; vm.runInNewContext(text, { module: m, exports: m.exports }, { filename: SCHOOL }); return m.exports; };
 // The School list as data, read without running it: 'use strict'; then module.exports = { … }; and comments. Each group
 // is a list of [emoji, en, es, ru, uk], and names maps an emoji to 'en|es|ru|uk'. Each text keeps its place in the file,
-// so --apply changes only the words it brings back. A row the check turns away is left out.
+// so --apply changes only the words it brings back. Each picture is in one group or in extra, once. A row the check
+// turns away is left out.
 function readSchool(rel, text) {
   const toks = lex(text), k = { i: 0 }, isTok = (x, type, v) => x && x.t === type && x.v === v;
   let root;
@@ -664,29 +665,31 @@ function readSchool(rel, text) {
     if (isTok(toks[k.i], 'p', ';')) k.i++;
     if (k.i !== toks.length) throw new Error('shape');
   } catch (e) { return { problem: `${rel}: it holds 'use strict'; and one module.exports = { … }; of lists and text in quotes. Nothing else.` }; }
-  const groups = [], names = new Map(), problems = [];
+  const groups = [], names = new Map(), problems = [], seen = new Map();
   for (const en of root.entries) {
     if (en.key === 'names' && en.node.type === 'obj') { for (const n of en.node.entries) if (n.node.type === 'val' && typeof n.node.value === 'string') names.set(n.key, n.node); continue; }
     if (en.node.type !== 'arr') continue;
-    const rows = [], seen = new Set();
+    const rows = [];
     for (const it of en.node.items) {
       if (it.type !== 'arr' || it.items.length !== 5 || it.items.some(x => x.type !== 'val' || typeof x.value !== 'string')) continue;
       const emoji = it.items[0].value;
-      if (seen.has(emoji)) { problems.push(`${rel} line ${it.line}: ${emoji} is in ${en.key} twice. Keep one.`); continue; }
-      seen.add(emoji);
+      const was = seen.get(emoji);
+      if (was) { problems.push(`${rel} line ${it.line}: ${emoji} is in ${was === en.key ? `${was} twice` : `${was} and ${en.key}`}. Keep one.`); continue; }
+      seen.set(emoji, en.key);
       rows.push({ emoji, cells: it.items.slice(1) });
     }
     groups.push({ name: en.key, rows });
   }
   return { groups, names, problems };
 }
-// The School list as a Sheet tab: a line for each picture's class words, then its name when it has one, keyed by the
-// group and the emoji (subjects.📖, names.➕, extra.🧴). Its Note names the group. write() puts the words back in place.
+// The School list as a Sheet tab: a line for each picture's class words, keyed words.📖, then one for its name when it
+// has one, keyed names.📖. A key holds no group, so a picture moved to another group keeps its keys. The Note names the
+// group. write() puts the words back in place, and skip() turns away a name that holds |.
 function schoolTable(r, Words) {
   const text = r.read(SCHOOL), sc = readSchool(SCHOOL, text);
   if (sc.problem) throw new Error(sc.problem);
   const LANGS = ['en', 'es', 'ru', 'uk'], common = Words.COMMON_WORDS.window, rows = [], named = new Set();
-  const group = g => (g === 'extra' ? 'Not on the School tab. ' : ((common['b21.emoji.group.' + g] || {}).en || g[0].toUpperCase() + g.slice(1)) + '. ');
+  const group = g => (g === 'extra' ? 'Search only. ' : ((common['b21.emoji.group.' + g] || {}).en || g[0].toUpperCase() + g.slice(1)) + '. ');
   const add = (key, note, words, at) => rows.push({ key, line: 1, value: Object.assign({ note }, ...LANGS.map((l, i) => ({ [l]: words[i] }))), lines: {}, isObj: true, at });
   const name = (emoji, where) => {
     const node = sc.names.get(emoji), parts = node.value.split('|');
@@ -696,7 +699,7 @@ function schoolTable(r, Words) {
   for (const g of sc.groups) {
     for (const x of g.rows) {
       const has = sc.names.has(x.emoji) && !named.has(x.emoji);
-      add(g.name + '.' + x.emoji, group(g.name) + 'Class words, split by commas.' + (sc.names.has(x.emoji) || g.name === 'extra' ? '' : ' The first is its name.'), x.cells.map(c => c.value), { cells: x.cells });
+      add('words.' + x.emoji, group(g.name) + 'Class words, split by commas.' + (sc.names.has(x.emoji) || g.name === 'extra' ? '' : ' The first is its name.'), x.cells.map(c => c.value), { cells: x.cells });
       if (has) name(x.emoji, group(g.name));
     }
   }
@@ -710,7 +713,8 @@ function schoolTable(r, Words) {
     }
     return edits.sort((a, b) => b[0].s - a[0].s).reduce((out, [n, v]) => out.slice(0, n.s) + q(v) + out.slice(n.e), text);
   };
-  return { id: SCHOOL_ID, file: SCHOOL, model: { sections: [{ name: 'window', rows }] }, Words, write };
+  const skip = (key, word) => (key.startsWith('names.') && word.includes('|') ? `${key}: a name can’t hold |. Skipped.` : '');
+  return { id: SCHOOL_ID, file: SCHOOL, model: { sections: [{ name: 'window', rows }] }, Words, write, skip };
 }
 function schoolProblems(r, LANGS, NAME) {
   if (!r.has(SCHOOL)) return [];
@@ -857,7 +861,7 @@ function apply(tsv, opts = {}) {
   if (!tb) return { writes, messages: ['No words table has every key in that file.'], changes: 0, conflicts: 0 };
   const LANG_COLS = { en: 'English', es: 'Español', ru: 'Русский', uk: 'Українська' }, LANGS = ['en', 'es', 'ru', 'uk'];
   let changes = 0, conflicts = 0;
-  const english = new Set();
+  const english = new Set(), skipped = new Map();
   for (const line of rows) {
     const key = fromCell(line[col('Key')] || ''), form = fromCell(line[col('Form')] || ''), found = rowsIn(tb.model).find(y => y.row.key === key);
     const v = found.row.value, sheetCells = LANGS.map(l => fromCell(line[col(LANG_COLS[l])] || '')), fileCells = LANGS.map(l => cell(v[l], form));
@@ -880,11 +884,14 @@ function apply(tsv, opts = {}) {
     LANGS.forEach((l, i) => {
       const s = sheetCells[i];
       if (!i || !s || s === made[i] || s === fileCells[i]) return;   // (English, an emptied cell, or no edit)
+      const no = tb.skip && tb.skip(key, s);   // (a word the table can't hold, such as a School name with |)
+      if (no) { skipped.set(key, no); return; }
       if (form) { if (!v[l] || typeof v[l] !== 'object') v[l] = {}; v[l][form] = s; } else v[l] = s;
       changes++;
     });
   }
   for (const k of english) messages.push(`${k}: English changes come from the code, not the Sheet. Skipped.`);
+  messages.push(...skipped.values());
   if (changes) {
     writes[tb.file] = tb.write();
     messages.push(`${tb.file}: ${changes} change${changes === 1 ? '' : 's'}.`);

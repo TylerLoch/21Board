@@ -454,11 +454,11 @@ test('--sheet emoji-school: a line for each picture’s class words, each name, 
   eq(rows[0], W.COLUMNS, 'columns');
   yes(rows.every(r => r.length === 15) && rows.slice(1).every(r => /^[0-9a-f]{12}$/.test(r[14])), 'every line has 15 cells and a Hash');
   eq(rows.slice(1).map(r => r.slice(0, 14)), [
-    ['subjects.📖', '', '', 'window', 'Subjects. Class words, split by commas. The first is its name.', '', 'reading, read', 'lectura, leer', 'чтение, читать', 'читання, читати', '', '', '', ''],
-    ['subjects.➕', '', '', 'window', 'Subjects. Class words, split by commas.', '', 'math, plus', 'matemáticas, más', 'математика, плюс', 'математика, плюс', '', '', '', ''],
+    ['words.📖', '', '', 'window', 'Subjects. Class words, split by commas. The first is its name.', '', 'reading, read', 'lectura, leer', 'чтение, читать', 'читання, читати', '', '', '', ''],
+    ['words.➕', '', '', 'window', 'Subjects. Class words, split by commas.', '', 'math, plus', 'matemáticas, más', 'математика, плюс', 'математика, плюс', '', '', '', ''],
     ['names.➕', '', '', 'window', 'Subjects. The picture’s name.', '', 'Adding', 'Sumar', 'Сложение', 'Додавання', '', '', '', ''],
-    ['feelings.😀', '', '', 'window', 'Feelings. Class words, split by commas. The first is its name.', '', 'happy', 'feliz', 'радость', 'радість', '', '', '', ''],
-    ['extra.🧴', '', '', 'window', 'Not on the School tab. Class words, split by commas.', '', 'glue', 'pegamento', 'клей', 'клей', '', '', '', '']
+    ['words.😀', '', '', 'window', 'Feelings. Class words, split by commas. The first is its name.', '', 'happy', 'feliz', 'радость', 'радість', '', '', '', ''],
+    ['words.🧴', '', '', 'window', 'Search only. Class words, split by commas.', '', 'glue', 'pegamento', 'клей', 'клей', '', '', '', '']
   ], 'the lines');
   // The real list: a line for each picture and each name, each key once.
   const s = require(path.join(ROOT, SCHOOL)), real = tsv(W.sheet('emoji-school')).slice(1);
@@ -472,24 +472,36 @@ test('--apply on the School tab: an edit in one language changes only its word, 
   eq([Object.keys(r.writes), r.messages], [[], []], 'unedited: nothing changes');
   r = W.apply(edit(text, 'names.➕', 8, 'Плюс'), { files });
   eq(diffLines(FIX_SCHOOL, r.writes[SCHOOL] || ''), [["    '➕': 'Adding|Sumar|Сложение|Додавання'", "    '➕': 'Adding|Sumar|Плюс|Додавання'"]], 'a name');
-  r = W.apply(edit(text, 'subjects.📖', 9, 'читання, книжка'), { files });
+  r = W.apply(edit(text, 'names.➕', 8, 'Сложение|Плюс'), { files });
+  eq([Object.keys(r.writes), r.messages], [[], ['names.➕: a name can’t hold |. Skipped.']], 'a name with |');
+  r = W.apply(edit(text, 'words.📖', 9, 'читання, книжка'), { files });
   eq(diffLines(FIX_SCHOOL, r.writes[SCHOOL] || ''), [["    ['📖', 'reading, read', 'lectura, leer', 'чтение, читать', 'читання, читати'],", "    ['📖', 'reading, read', 'lectura, leer', 'чтение, читать', 'читання, книжка'],"]], 'class words');
   eq(Object.keys(r.writes).sort(), [SCHOOL_JSON, SCHOOL], 'the files written');
   yes((r.writes[SCHOOL_JSON] || '').includes(JSON.stringify(['📖', 'reading, read', 'lectura, leer', 'чтение, читать', 'читання, книжка'])), `${SCHOOL_JSON} has the new words`);
   eq(r.messages, [`${SCHOOL}: 1 change.`, `${SCHOOL_JSON}: rebuilt.`], 'messages');
-  r = W.apply(edit(text, 'extra.🧴', 6, 'glue stick'), { files });
-  eq([Object.keys(r.writes), r.messages], [[], ['extra.🧴: English changes come from the code, not the Sheet. Skipped.']], 'an English edit');
+  // A picture moved to another group keeps its key, so the Sheet's edits still come back.
+  const row = "    ['📖', 'reading, read', 'lectura, leer', 'чтение, читать', 'читання, читати'],\n";
+  const moved = swap(swap(FIX_SCHOOL, row, ''), '  feelings: [\n', '  feelings: [\n' + row);
+  r = W.apply(edit(text, 'words.📖', 9, 'читання, книжка'), { files: { [SCHOOL]: moved } });
+  eq(diffLines(moved, r.writes[SCHOOL] || '').map(d => d[1]), ["    ['📖', 'reading, read', 'lectura, leer', 'чтение, читать', 'читання, книжка'],"], 'a picture moved to another group');
   // The real list: one Spanish edit changes that word on its line and nothing else.
   const real = read(SCHOOL), sheet = W.sheet('emoji-school'), first = tsv(sheet)[1];
   r = W.apply(edit(sheet, first[0], 7, first[7] + ', prueba'), {});
   const d = diffLines(real, r.writes[SCHOOL] || '');
   yes(d.length === 1 && d[0][1] === d[0][0].replace(`'${first[7]}'`, `'${first[7]}, prueba'`), `the real list: ${JSON.stringify(d)}`);
 });
-test('the School list: a picture twice in one group is turned away', () => {
+test('the School list: a picture in two groups is turned away', () => {
   need();
-  const text = read(SCHOOL), row = text.split('\n').find(l => /^\s+\['/.test(l)), twice = swap(text, row, row + '\n' + row.replace(/,?$/, ','));
-  const em = /\['([^']+)'/.exec(row)[1], want = `${SCHOOL} line ${lineOf(twice, row) + 1}: ${em} is in subjects twice. Keep one.`;
+  const text = read(SCHOOL), row = text.split('\n').find(l => /^\s+\['/.test(l)), twice = swap(text, '  play: [\n', '  play: [\n' + row.replace(/,?$/, ',') + '\n');
+  const em = /\['([^']+)'/.exec(row)[1], want = `${SCHOOL} line ${lineOf(twice, '  play: [') + 1}: ${em} is in subjects and play. Keep one.`;
   const r = W.check({ files: fixture({ [SCHOOL]: twice }) });
+  yes(r.problems.includes(want), `want “${want}”, got ${JSON.stringify(r.problems)}`);
+});
+test('the School list holds only text in quotes', () => {
+  need();
+  const text = read(SCHOOL), joined = swap(text, "['🧴', 'glue, glue stick'", "['🧴', 'glue, ' + 'glue stick'");
+  const want = `${SCHOOL}: it holds 'use strict'; and one module.exports = { … }; of lists and text in quotes. Nothing else.`;
+  const r = W.check({ files: fixture({ [SCHOOL]: joined }) });
   yes(r.problems.includes(want), `want “${want}”, got ${JSON.stringify(r.problems)}`);
 });
 test('--list and --glossary name every key of a table', () => {
