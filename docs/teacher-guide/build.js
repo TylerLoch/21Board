@@ -36,7 +36,16 @@ const tile = id => { if (!tiles[id]) throw new Error('No tile for ' + id); retur
 const icon = (id, sm) => `<span class="ticon${sm ? ' sm' : ''}" style="--c:${tile(id).color}" aria-hidden="true">${tile(id).icon}</span>`;
 // (A hyphenated word stays on one line: "Zones / Check-In", as in the Widget Picker.)
 const tileName = name => name.replace(/[^\s-]+(?:-[^\s-]+)+/g, w => `<span class="nobr">${w}</span>`);
-t = t.replace(/\{\{tile:([\w-]+)\}\}/g, (m, id) => `<a class="tile" href="#w-${id}">${icon(id)}<span>${tileName(tile(id).name)}</span></a>`);
+// A tile also shows its card's line, the <p> under the name in the card's head, word for word, so the two agree.
+// It looks only inside that card, up to its own </article>, and only inside the head, before the head's first </div>.
+// Tiles are plain, so the line leaves any bold behind.
+const cardLine = id => {
+  const card = new RegExp(`<article class="w" id="w-${id}">((?:(?!</article>)[\\s\\S])*)</article>`).exec(t);
+  const m = card && /<div class="head">(?:(?!<\/div>)[\s\S])*?<p>((?:(?!<\/p>)[\s\S])*)<\/p>/.exec(card[1]);
+  if (!m || !m[1].trim()) throw new Error('No card line for ' + id);
+  return m[1].replace(/<\/?b>/g, '');
+};
+t = t.replace(/\{\{tile:([\w-]+)\}\}/g, (m, id) => `<a class="tile" href="#w-${id}">${icon(id)}<span class="tname">${tileName(tile(id).name)}</span><span class="tline">${cardLine(id)}</span></a>`);
 t = t.replace(/\{\{icon:([\w-]+)\}\}/g, (m, id) => icon(id, true));
 
 // A sign never sits alone at the end or start of a line. In the words between tags, ⌄ keeps to the word before it,

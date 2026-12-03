@@ -119,14 +119,23 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 .steps p { color: var(--muted); font-size: 17px; }
 .steps img { border-radius: 10px; border: 1px solid var(--line); }
 
-/* Widget Picker tiles */
-.picker { background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); padding: 22px; display: grid; gap: 22px; }
-.groups { display: grid; grid-template-columns: repeat(5, minmax(0, auto)); gap: 18px 26px; justify-content: space-between; }
-.grp { display: grid; gap: 10px; align-content: start; min-width: 0; }
-.grp h3 { font-size: 13px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
-.tiles { display: flex; flex-wrap: wrap; gap: 6px; }
-.tile { width: 92px; display: grid; grid-template-rows: 54px calc(2 * 1.15em); align-content: start; justify-items: center; gap: 6px; padding: 8px 2px 6px; border-radius: 14px; text-decoration: none; color: var(--ink); font-size: 14px; line-height: 1.15; text-align: center; }
-.tile:hover { background: var(--accent-soft); }
+/* Widget catalog: each widget's icon, name, and its card's line, under its group. The groups flow down three columns,
+   two on a tablet, then one. Each entry is as tall as its own words. A name and one line are as tall as the icon, so
+   every heading has the same space above it, after one line or two. */
+.picker { --tpad: 12px; background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); padding: 20px 16px 6px; }
+.groups { columns: 3; column-gap: 20px; }
+.grp { break-inside: avoid; display: grid; gap: 4px; align-content: start; min-width: 0; padding-bottom: 16px; }
+.grp h3 { font-size: 13px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin: 0 var(--tpad) 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.tiles { display: grid; gap: 2px; }
+.tile { --icon: 50px; --name: 18px; --line: 16px; display: grid; grid-template-columns: var(--icon) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 14px; row-gap: 2px; align-items: start;
+  padding: 10px var(--tpad); border-radius: 14px; text-decoration: none; color: var(--ink); }
+.tile .ticon { grid-row: 1 / span 2; width: var(--icon); height: var(--icon); border-radius: 14px; }
+.tile .ticon svg { width: 28px; height: 28px; }
+.tname { font-size: var(--name); line-height: 1.3; font-weight: 700; padding-top: 1px; }
+.tline { font-size: var(--line); line-height: 1.5; color: var(--muted); text-wrap: pretty; }
+.tile:hover, .tile:focus-visible { background: var(--accent-soft); }
+.tile:hover .tname, .tile:focus-visible .tname { color: var(--accent); }
+.tile:focus-visible { outline-offset: 0; border-radius: 14px; }
 .tile .nobr { white-space: nowrap; }
 .ticon { width: 54px; height: 54px; border-radius: 15px; display: grid; place-items: center; color: #fff; background: var(--c); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.12); flex: none; }
 .ticon svg { width: 30px; height: 30px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -199,7 +208,28 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 footer.end { padding-block: 64px 56px; color: var(--muted); font-size: 15px; display: grid; gap: 6px; text-align: center; }
 footer.end b { color: var(--ink); }
 
-@media (max-width: 1000px) { .groups { grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; } }
+@media (max-width: 1239px) { .groups { columns: 2; column-gap: 16px; } }
+@media (max-width: 900px) {
+  .picker { --tpad: 10px; padding: 18px 14px 4px; }
+  .tile { --icon: 46px; --name: 17px; --line: 15.5px; column-gap: 12px; row-gap: 1px; padding-block: 8px; }
+  .tile .ticon { border-radius: 13px; }
+  .tile .ticon svg { width: 26px; height: 26px; }
+  .tline { line-height: 1.4; }
+}
+@media (max-width: 767px) { .groups { columns: 1; } }
+/* On a phone, the catalog is the Widget Picker's tiles again: each icon with its name under it. */
+@media (max-width: 600px) {
+  .picker { padding: 22px; }
+  .grp { gap: 10px; padding-bottom: 18px; }
+  .grp:last-child { padding-bottom: 0; }
+  .grp h3 { margin: 0; padding-bottom: 0; border-bottom: 0; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tile { --icon: 54px; width: 92px; grid-template-columns: none; grid-template-rows: 54px calc(2 * 1.15em); justify-items: center; gap: 6px; padding: 8px 2px 6px; font-size: 14px; line-height: 1.15; text-align: center; }
+  .tile .ticon { grid-row: auto; border-radius: 15px; }
+  .tile .ticon svg { width: 30px; height: 30px; }
+  .tname { font-size: inherit; line-height: inherit; font-weight: 400; padding-top: 0; }
+  .tline { display: none; }
+}
 /* A widget card's picture keeps at least 520 px beside the words. Below 1000 px it sits on top instead, full width. */
 @media (max-width: 1000px) {
   .w .shot { float: none; width: auto; margin: -24px -26px 22px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 18px; justify-items: center; }
@@ -211,7 +241,6 @@ footer.end b { color: var(--ink); }
 }
 @media (max-width: 560px) {
   body { font-size: 17px; }
-  .groups { grid-template-columns: minmax(0, 1fr); }
   .tile { width: 84px; font-size: 13px; }
   .w { padding: 20px 18px 22px; }
   .w .shot { margin: -20px -18px 20px; padding: 16px; }
@@ -223,7 +252,7 @@ footer.end b { color: var(--ink); }
   .grade { justify-self: start; }
   .screen { padding: 6px 6px 0; border-radius: 12px 12px 0 0; }
 }
-@media (prefers-reduced-motion: no-preference) { .tile .ticon { transition: transform 0.15s ease-out; } .tile:hover .ticon { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: no-preference) { .tile .ticon { transition: transform 0.15s ease-out; } .tile:hover .ticon, .tile:focus-visible .ticon { transform: translateY(-2px); } }
 </style>
 
 <header class="hero pad">
@@ -254,7 +283,7 @@ footer.end b { color: var(--ink); }
 </section>
 
 <section class="block" id="widgets">
-  <header><h2>Meet the widgets</h2><p>Sixteen tools, each just one tap away. We plan to add more with your suggestions and feedback! Tap a tile to see what it does, with ideas from kindergarten to eighth grade.</p></header>
+  <header><h2>Meet the widgets</h2><p>Sixteen tools, each just one tap away. We plan to add more with your suggestions and feedback! Tap a widget to see what it does, with ideas from kindergarten to eighth grade.</p></header>
   <div class="picker">
     <div class="groups">
       <div class="grp"><h3>Time</h3><div class="tiles">{{tile:timer}}{{tile:stopwatch}}{{tile:task-timer}}{{tile:clock}}{{tile:calendar}}</div></div>

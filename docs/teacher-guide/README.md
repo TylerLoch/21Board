@@ -7,10 +7,10 @@ Teachers open it from Help in the Widget Picker, at https://static.ccsd21.org/21
 ## Update it
 
 1. Change the words in `page-src.html`. `[W]` draws ▦, `[L]` the padlock, and `[H]` Help's question mark.
-   `{{tile:id}}` and `{{icon:id}}` draw a widget's tile or icon from `tiles.json`. `{{version}}` is the release's name,
-   from `sw.js`. For a new widget, copy its id, name, color, icon, and description from `widgets/registry.js` into
-   `tiles.json`. Type plain spaces. The build keeps ⌄ with the word before it, ‹ and ▶ with the word after, and the
-   last two words of every item in a widget card together.
+   `{{tile:id}}` and `{{icon:id}}` draw a widget's tile or icon from `tiles.json`. A tile shows its card's line, the
+   one under the card's name. `{{version}}` is the release's name, from `sw.js`. For a new widget, copy its id, name,
+   color, icon, and description from `widgets/registry.js` into `tiles.json`. Type plain spaces. The build keeps ⌄ with
+   the word before it, ‹ and ▶ with the word after, and the last two words of every item in a widget card together.
 2. Retake the screenshots that changed: `node docs/teacher-guide/work/shoot.js <scene> …`. With no scene it takes them
    all. The scenes are in `work/scenes.js`.
 3. Build it: `node docs/teacher-guide/build.js`.
