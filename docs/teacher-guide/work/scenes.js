@@ -267,7 +267,7 @@ SCENES['w-timer-keypad'] = async () => {
 };
 
 // ---- 4a. w-task-timer-up.jpg: the Task Timer card. Reading's 20 minutes run out (the board's clock moved on), and time's
-// up shows Writing next, waiting for Start, in the window w-task-timer.jpg shows.
+// up shows over Writing, which Keep going has started, in the window w-task-timer.jpg shows.
 SCENES['w-task-timer-up'] = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'task-timer');

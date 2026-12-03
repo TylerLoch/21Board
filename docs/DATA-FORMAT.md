@@ -685,8 +685,9 @@ tapped, while it runs and at time's up, as the Timer's.
 
 Its config is `{ sound, warn, warnSound, autoNext }`. `sound` is `chime`, `beep`, `bell`, `marimba`, `gentle`, `alarm`,
 or `off`, and Chime when none is saved. `warn` is the warning in minutes, 0, 1, 2, or 5, and 2 when none is saved.
-`warnSound` is the warning's soft tone, and `autoNext` is Keep going. Both are off at first. A Task Timer from before has
-no config, and reads each default.
+`warnSound` is the warning's soft tone, off at first. `autoNext` is Keep going. It's on unless it's saved `false`.
+board.js reads it the same way for a Task Timer on another page. An older 21Board reads none as off, so a Task Timer
+saves `true` when it opens with none. A Task Timer from before has no config, and reads each default.
 
 `undo` is the content before each of the last 20 changes, oldest first, `[]` when empty. A step has `activeIndex`,
 `secondsLeft`, `running`, `endsAt`, and `alarm`, plus `endedAt` when it was set, and `tasks`, `totalMode`, and
