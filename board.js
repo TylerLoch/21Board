@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-31';
-  const BOARD_BUILD = '89a02503';
+  const BOARD_VERSION = '2026.12.01-32';
+  const BOARD_BUILD = '0f815d69';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -3111,7 +3111,8 @@
       const next = Object.assign({}, i, { pin: wid }); delete next.copyOf; delete next.language;
       const done = saveInst(ikey, next);
       const w = S.wins.get(ikey);
-      if (w) { w.post('pin', { pin: wid }); w.renderTitle(); }
+      // (and its content again, now the pin's, so a widget can leave out what a pin never keeps: First/Then's own cards)
+      if (w) { w.post('pin', { pin: wid }); if (data !== null) w.post('data', { data, reason: 'window' }); w.renderTitle(); }
       this.changed();
       toast(`${this.q(name)} is pinned to the Widget Picker.`, { noTranslate: true });
       await done;

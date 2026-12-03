@@ -11,20 +11,21 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-31';
+const VERSION = '2026.12.01-32';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '89a02503';
+const BUILD = '0f815d69';
 const FILES = {
-  './': 'ded7879a061ce708',
-  'index.html': 'ded7879a061ce708',
-  'board.js': '32d67e233d417b20',
+  './': 'ec09fcad60312a4f',
+  'index.html': 'ec09fcad60312a4f',
+  'board.js': 'b5298904ff0a4071',
   'sdk/board21.js': '4b28371a5e556fb8',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '66f08fd9190f8a95',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': '0576b2aae834a785',
   'widgets/cards.js': '778accf47fa6ad9f',
+  'widgets/pictures.js': 'd3f3cfe41f7171fe',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -34,7 +35,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '6b63136b3e8afbcc',
+  'sdk/app.js': '1b3d615bb4a01706',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': 'c1f11d5345697386',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -84,15 +85,15 @@ const FILES = {
   'widgets/name-picker/words.js': 'f2c50691a0b0fdef',
   'widgets/first-then-board-old/index.html': 'd9c092b50565387e',
   'widgets/first-then-board-old/words.js': '0f0b49bae2afc122',
-  'widgets/first-then-board/index.html': '6406436ca6aae6a6',
-  'widgets/first-then-board/words.js': '22ec490dc3b4a8f4',
+  'widgets/first-then-board/index.html': '99f7f1a457036051',
+  'widgets/first-then-board/words.js': '22dec4507131a3eb',
   'widgets/zones-check-in/index.html': '1b4619460b5adc46',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
   'widgets/dice/index.html': '9683c85b2ed4ca37',
   'widgets/dice/words.js': '6943019d7028e8fa',
   'widgets/traffic-light/index.html': '90a02e45b8a20b3a',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
-  'widgets/youtube-player/index.html': 'f98ea70d0e2f7642',
+  'widgets/youtube-player/index.html': 'd1d0fc325a07bc06',
   'widgets/youtube-player/video-links.js': '393d75a845b6649d',
   'widgets/youtube-player/words.js': '49e0e47d4602710e',
   'widgets/image/index.html': '68cb3be3189cde86',
@@ -150,6 +151,7 @@ const SHELL_FILES = [
   'sdk/lab.html',
   'widgets/registry.js',
   'widgets/cards.js',          // the picture cards the Task Timer and First/Then share (any widget may load them)
+  'widgets/pictures.js',       // the picture code the Player and First/Then share (any widget may load it)
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
