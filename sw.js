@@ -11,20 +11,20 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-36';
+const VERSION = '2026.12.01-39';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'fdf89851';
+const BUILD = 'dc4161bd';
 const FILES = {
-  './': 'b15e7c12f37a5220',
-  'index.html': 'b15e7c12f37a5220',
-  'board.js': 'a7ebf0c8db753996',
+  './': '0a2510fa44d5374a',
+  'index.html': '0a2510fa44d5374a',
+  'board.js': '8a143c77982dd0b8',
   'sdk/board21.js': 'b50f2db2f978fd06',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '66f08fd9190f8a95',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': '0576b2aae834a785',
-  'widgets/cards.js': '778accf47fa6ad9f',
+  'widgets/cards.js': '926d1814a853eadd',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
@@ -35,7 +35,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '33c4ef1cf534deff',
+  'sdk/app.js': 'b96ee63ab038bdda',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': 'c1f11d5345697386',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -85,8 +85,8 @@ const FILES = {
   'widgets/name-picker/words.js': 'f2c50691a0b0fdef',
   'widgets/first-then-board-old/index.html': 'd9c092b50565387e',
   'widgets/first-then-board-old/words.js': '0f0b49bae2afc122',
-  'widgets/first-then-board/index.html': '02bb1675936b4a23',
-  'widgets/first-then-board/words.js': 'df17a5f2ea9b5c92',
+  'widgets/first-then-board/index.html': 'edbf500660d9a7d8',
+  'widgets/first-then-board/words.js': '82e981f8cecf36a0',
   'widgets/zones-check-in/index.html': '1b4619460b5adc46',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
   'widgets/dice/index.html': '9683c85b2ed4ca37',

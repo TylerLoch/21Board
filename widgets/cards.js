@@ -366,11 +366,6 @@ var BOARD21_CARDS = [
     es: 'Hacer un muñeco de nieve',
     ru: 'Слепить снеговика',
     uk: 'Зліпити сніговика' },
-  { key: 'hot-cocoa', word: 'card.hotCocoa', pic: '☕', group: 'Seasonal', note: 'Hot chocolate.',
-    en: 'Warm cocoa',
-    es: 'Chocolate caliente',
-    ru: 'Тёплое какао',
-    uk: 'Тепле какао' },
   { key: 'mittens', word: 'card.mittens', pic: '🧤', group: 'Seasonal', note: 'Ukrainian: рукавиці are mittens, рукавички are gloves.',
     en: 'Warm mittens',
     es: 'Guantes calientes',
@@ -390,16 +385,6 @@ var BOARD21_CARDS = [
     en: 'Sun hat',
     es: 'Sombrero',
     ru: 'Панамка',
-    uk: 'Панамка' },
-  { key: 'beach', word: 'card.beach', pic: '🏖️', group: 'Seasonal',
-    en: 'Sand castle',
-    es: 'Castillo de arena',
-    ru: 'Замок из песка',
-    uk: 'Замок із піску' },
-  { key: 'swimming', word: 'card.swimming', pic: '🏊', group: 'Seasonal', note: 'Spanish: alberca, if the word pool is needed.',
-    en: 'Swim time',
-    es: 'Hora de nadar',
-    ru: 'Плавание',
-    uk: 'Плавання' }
+    uk: 'Панамка' }
 ];
 Board21.words({ window: Object.fromEntries(BOARD21_CARDS.map(c => [c.word, c])) });

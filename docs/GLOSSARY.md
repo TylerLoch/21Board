@@ -267,7 +267,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 
 | English | Español (MX/US) | Русский | Українська | Source | Note |
 | --- | --- | --- | --- | --- | --- |
-| fall; autumn | otoño | осень | осінь | CAL-ES p1, CAL-RU p1, CAL-UK p1 | First/Then themes. Calendars: "Vacaciones otoño", "осенний", "Осінні канікули". |
+| fall; autumn | otoño | осень | осінь | CAL-ES p1, CAL-RU p1, CAL-UK p1 | Old First/Then themes. Calendars: "Vacaciones otoño", "осенний", "Осінні канікули". |
 | winter | invierno | зима | зима | CAL-ES p2, CAL-RU p2, CAL-UK p2 |  |
 | spring | primavera | весна | весна | CAL-ES p2, CAL-RU p2, CAL-UK p2 |  |
 | summer | verano | лето | літо | — |  |
