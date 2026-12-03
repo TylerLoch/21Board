@@ -136,23 +136,30 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 /* Widget cards */
 .gtitle { font-size: 22px; padding-top: 18px; display: flex; gap: 10px; align-items: baseline; }
 .gtitle span { font-size: 16px; color: var(--muted); font-weight: 400; }
-.w { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 0; overflow: hidden; scroll-margin-top: 16px; }
-.w .shot { background: var(--soft); display: grid; place-items: center; align-content: center; padding: 22px; border-right: 1px solid var(--line); }
-.w .shot img { border-radius: 10px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); max-height: 460px; width: auto; }
-.w .shot figcaption { font-size: 14px; color: var(--muted); margin-top: 10px; text-align: center; }
-.w .txt { padding: 24px 26px 26px; display: grid; gap: 16px; align-content: start; min-width: 0; }
+/* One column: the screenshot floats right on a soft panel, and the words wrap around it, then run full width below. */
+.w { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); display: flow-root; padding: 24px 26px 26px; overflow: hidden; scroll-margin-top: 16px; }
+.w .shot { float: right; width: max(48%, 520px); margin: 0 0 22px 30px; background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 14px; }
+.w .shot img { width: 100%; border-radius: 8px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); }
+.w .shot figcaption { font-size: 14px; color: var(--muted); margin-top: -4px; text-align: center; }
+.w .txt > * + * { margin-top: 16px; }
 .w .head { display: flex; gap: 14px; align-items: center; }
 .w .head h3 { font-size: 26px; }
 .w .head p { color: var(--muted); font-size: 17px; text-wrap: pretty; }
 .w h4 { font-size: 13px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
-.w ol, .w ul { margin: 0; padding-left: 22px; display: grid; gap: 5px; font-size: 17px; }
-.ideas { list-style: none; padding: 0 !important; gap: 8px !important; }
-.ideas li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; align-items: baseline; }
-.grade { font-size: 13px; font-weight: 700; color: var(--title-ink); background: var(--titlebar); border-radius: 999px; padding: 2px 8px; text-align: center; white-space: nowrap; }
+.w ol, .w ul { margin: 0; padding-left: 22px; font-size: 17px; }
+.w li { text-wrap: pretty; }
+/* Below the picture, lines stop at about 80 characters. */
+.w li, .w p { max-width: 46em; }
+.w li + li { margin-top: 5px; }
+.ideas { list-style: none; padding: 0 !important; }
+.ideas li + li { margin-top: 8px; }
+/* Each idea hangs its grade in a gutter on the left, so its lines widen again once the picture ends. */
+.ideas li { padding-left: 84px; }
+.grade { display: inline-block; width: 74px; margin: 0 10px 0 -84px; font-size: 13px; font-weight: 700; color: var(--title-ink); background: var(--titlebar); border-radius: 999px; padding: 2px 8px; text-align: center; white-space: nowrap; }
 .good { color: var(--muted); }
 .w .more { font-size: 16px; }
 /* A card's table, under its picture and words (Weather's What to wear) */
-.w .wear { grid-column: 1 / -1; padding: 22px 26px 26px; border-top: 1px solid var(--line); display: grid; gap: 10px; min-width: 0; }
+.w .wear { clear: both; margin: 26px -26px -26px; padding: 22px 26px 26px; border-top: 1px solid var(--line); display: grid; gap: 10px; min-width: 0; }
 .w .wear p { color: var(--muted); font-size: 17px; max-width: 70ch; }
 .wear-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
 .wear-box table { width: 100%; border-collapse: collapse; font-size: 17px; line-height: 1.35; }
@@ -193,22 +200,26 @@ footer.end { padding-block: 64px 56px; color: var(--muted); font-size: 15px; dis
 footer.end b { color: var(--ink); }
 
 @media (max-width: 1000px) { .groups { grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; } }
+/* A widget card's picture keeps at least 520 px beside the words. Below 1000 px it sits on top instead, full width. */
+@media (max-width: 1000px) {
+  .w .shot { float: none; width: auto; margin: -24px -26px 22px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 18px; justify-items: center; }
+  .w .shot img { max-height: 380px; width: auto; }
+}
 @media (max-width: 860px) {
   .steps, .duo, .pair { grid-template-columns: minmax(0, 1fr); }
-  .w { grid-template-columns: minmax(0, 1fr); }
-  .w .shot { border-right: 0; border-bottom: 1px solid var(--line); }
-  .w .shot img { max-height: 380px; }
   .card.wide { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
   body { font-size: 17px; }
   .groups { grid-template-columns: minmax(0, 1fr); }
   .tile { width: 84px; font-size: 13px; }
-  .w .txt { padding: 20px 18px 22px; }
-  .w .wear { padding: 20px 18px 22px; }
+  .w { padding: 20px 18px 22px; }
+  .w .shot { margin: -20px -18px 20px; padding: 16px; }
+  .w .wear { margin: 24px -18px -22px; padding: 20px 18px 22px; }
   .wear-box th, .wear-box td { padding: 8px 10px; font-size: 15px; }
   .wear-box td:first-child { white-space: normal; }
-  .ideas li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .ideas li { padding-left: 0; }
+  .grade { display: block; width: fit-content; margin: 0 0 2px; }
   .grade { justify-self: start; }
   .screen { padding: 6px 6px 0; border-radius: 12px 12px 0 0; }
 }
@@ -257,7 +268,7 @@ footer.end b { color: var(--ink); }
   <h3 class="gtitle">Time <span>Timer, Stopwatch, Task Timer, Clock, Calendar</span></h3>
 
   <article class="w" id="w-timer">
-    <figure class="shot" style="margin:0"><img src="shots/w-timer-keypad.jpg" width="1280" height="960" loading="lazy" alt="A Timer with its keypad open and 7:30 typed, above Reset, Start, and +1:00."></figure>
+    <figure class="shot"><img src="shots/w-timer-keypad.jpg" width="1280" height="960" loading="lazy" alt="A Timer with its keypad open and 7:30 typed, above Reset, Start, and +1:00."></figure>
     <div class="txt">
       <div class="head">{{icon:timer}}<div><h3>Timer</h3><p>A countdown with quick presets and the alarm you choose.</p></div></div>
       <div><h4>Try it</h4><ol><li>Tap a preset: <b>1m</b>, <b>2m</b>, <b>3m</b>, <b>5m</b>, <b>10m</b>, or <b>15m</b>.</li><li>Tap <b>Start</b>. Tap <b>Pause</b> to stop partway. Tap <b>Resume</b> to go on.</li><li>At zero, <b>Time’s up!</b> appears and the sound rings.</li></ol></div>
@@ -267,7 +278,7 @@ footer.end b { color: var(--ink); }
   </article>
 
   <article class="w" id="w-stopwatch">
-    <figure class="shot" style="margin:0"><img src="shots/w-stopwatch.jpg" width="1348" height="846" loading="lazy" alt="Stopwatch running at 26 seconds, with Lap list beside the time. Five laps, and the quickest marked Fastest lap."></figure>
+    <figure class="shot"><img src="shots/w-stopwatch.jpg" width="1348" height="846" loading="lazy" alt="Stopwatch running at 26 seconds, with Lap list beside the time. Five laps, and the quickest marked Fastest lap."></figure>
     <div class="txt">
       <div class="head">{{icon:stopwatch}}<div><h3>Stopwatch</h3><p>Count up, with laps and a class record to beat.</p></div></div>
       <div><h4>Try it</h4><ol><li>Tap <b>Start</b>. Tap <b>Lap</b> as each runner finishes. <b>Total</b> is each runner’s time.</li><li>Tap <b>Stopwatch ⌄</b> and check <b>Lap list</b> to see every lap.</li><li>Tap <b>Stop</b>. Then tap <b>Resume</b> to carry on, or <b>Reset</b> to start over.</li></ol></div>
@@ -277,7 +288,7 @@ footer.end b { color: var(--ink); }
   </article>
 
   <article class="w" id="w-task-timer">
-    <figure class="shot" style="margin:0;gap:16px;align-content:center"><img src="shots/w-task-timer.jpg" width="1370" height="1052" loading="lazy" alt="Task Timer counting down Reading, half of the pie. Writing and Clean up fill the rest. All three names sit under the pie. Beside it, Reading’s picture, the time, Pause, Next, and +1:00. The title bar shows the time, then Reading."><img src="shots/w-task-timer-up.jpg" width="1370" height="1052" loading="lazy" alt="The same Task Timer at time’s up. Reading’s slice is gray with a check. Writing has started by itself. Beside the pie, Time’s up! with a bell, Writing’s pencil and name in teal, 14:58, and Pause."></figure>
+    <figure class="shot"><img src="shots/w-task-timer.jpg" width="1370" height="1052" loading="lazy" alt="Task Timer counting down Reading, half of the pie. Writing and Clean up fill the rest. All three names sit under the pie. Beside it, Reading’s picture, the time, Pause, Next, and +1:00. The title bar shows the time, then Reading."><img src="shots/w-task-timer-up.jpg" width="1370" height="1052" loading="lazy" alt="The same Task Timer at time’s up. Reading’s slice is gray with a check. Writing has started by itself. Beside the pie, Time’s up! with a bell, Writing’s pencil and name in teal, 14:58, and Pause."></figure>
     <div class="txt">
       <div class="head">{{icon:task-timer}}<div><h3>Task Timer</h3><p>Your lesson’s parts as a pie that counts down each one.</p></div></div>
       <div><h4>Try it</h4><ol><li>Tap <b>Add activity</b>. Tap a picture for each part of the lesson, then <b>Done</b>.</li><li>Set the minutes with − and +. Hold to go faster.</li><li>For your own, tap <b>Type a name</b>. An emoji follows the name. Change it in the picker beside the window.</li><li>Tap <b>Done</b>, then ▶ <b>Start</b>.</li><li>At time’s up, the next activity starts by itself.</li></ol></div>
@@ -287,7 +298,7 @@ footer.end b { color: var(--ink); }
   </article>
 
   <article class="w" id="w-clock">
-    <figure class="shot" style="margin:0;gap:16px;align-content:center"><img src="shots/w-clock.jpg" width="1234" height="734" loading="lazy" alt="A Teaching clock set to 2:50 p.m., with orange hour numbers and blue minute numbers. Beside it the digital time, 2:50, in the same colors, with arrows to change it."><img src="shots/w-clock-set.jpg" width="1234" height="734" loading="lazy" alt="A clock in Set the clock. The digital time, 4:30, is green. The hands show 4:30, with a green check on the rim, and New time is lit."><img src="shots/w-clock-faces.jpg" width="1962" height="734" loading="lazy" alt="Three clocks at 8:20: Simple, Old with Roman numerals on an ivory dial, and Teaching."><img src="shots/w-clock-led.jpg" width="1120" height="608" loading="lazy" alt="A digital clock in the LED look, glowing blue numbers on a dark panel, with the date under the time."></figure>
+    <figure class="shot"><img src="shots/w-clock.jpg" width="1234" height="734" loading="lazy" alt="A Teaching clock set to 2:50 p.m., with orange hour numbers and blue minute numbers. Beside it the digital time, 2:50, in the same colors, with arrows to change it."><img src="shots/w-clock-set.jpg" width="1234" height="734" loading="lazy" alt="A clock in Set the clock. The digital time, 4:30, is green. The hands show 4:30, with a green check on the rim, and New time is lit."><img src="shots/w-clock-faces.jpg" width="1962" height="734" loading="lazy" alt="Three clocks at 8:20: Simple, Old with Roman numerals on an ivory dial, and Teaching."><img src="shots/w-clock-led.jpg" width="1120" height="608" loading="lazy" alt="A digital clock in the LED look, glowing blue numbers on a dark panel, with the date under the time."></figure>
     <div class="txt">
       <div class="head">{{icon:clock}}<div><h3>Clock</h3><p>Analog, digital, and the date, in any mix. Set a time, or let students set it.</p></div></div>
       <div><h4>Try it</h4><ol><li>Open Clock. It starts as an analog clock.</li><li>Tap <b>Clock ⌄</b>, then <b>Look</b>, and choose <b>Simple</b>, <b>Old</b>, or <b>Teaching</b>.</li><li>Check <b>Digital</b> and <b>Date</b> too. All three show together.</li><li>Check <b>Choose the time</b>. Drag a hand, or tap ▲ and ▼.</li><li>Tap <b>Now</b> for the real time again.</li><li>Check <b>Set the clock</b>. Students drag the hands to match the time. Tap <b>New time</b> for another.</li></ol></div>
@@ -297,7 +308,7 @@ footer.end b { color: var(--ink); }
   </article>
 
   <article class="w" id="w-calendar">
-    <figure class="shot" style="margin:0"><img src="shots/w-calendar.jpg" width="734" height="688" loading="lazy" alt="Calendar for November 2026 on its cranberry color, with Friday the 20th highlighted, Election Day on the 3rd, Fall break marked across November 23 to 27, a field trip on December 3, and “Day 63” and “Winter break in 15 school days” under the month."></figure>
+    <figure class="shot"><img src="shots/w-calendar.jpg" width="734" height="688" loading="lazy" alt="Calendar for November 2026 on its cranberry color, with Friday the 20th highlighted, Election Day on the 3rd, Fall break marked across November 23 to 27, a field trip on December 3, and “Day 63” and “Winter break in 15 school days” under the month."></figure>
     <div class="txt">
       <div class="head">{{icon:calendar}}<div><h3>Calendar</h3><p>The school calendar, with the days that matter marked.</p></div></div>
       <div><h4>Try it</h4><ol><li>Open Calendar. Today is highlighted, and CCSD21’s days off are marked.</li><li>Tap a day. A ring shows the class how far away it is.</li><li>Hold a day to mark it as a field trip, a test, or a birthday.</li><li>In <b>Calendar ⌄</b>, choose <b>Count down to</b> › <b>Winter break</b>.</li></ol></div>
@@ -309,7 +320,7 @@ footer.end b { color: var(--ink); }
   <h3 class="gtitle">Words and pictures <span>Notes, Player</span></h3>
 
   <article class="w" id="w-notes">
-    <figure class="shot" style="margin:0"><img src="shots/w-notes.jpg" width="1028" height="824" loading="lazy" alt="A yellow sticky note with Friday's agenda: morning meeting, reading groups, math, lunch, and science lab."></figure>
+    <figure class="shot"><img src="shots/w-notes.jpg" width="1028" height="824" loading="lazy" alt="A yellow sticky note with Friday's agenda: morning meeting, reading groups, math, lunch, and science lab."></figure>
     <div class="txt">
       <div class="head">{{icon:notes}}<div><h3>Notes</h3><p>A sticky note, a chalkboard, or a whiteboard for your words.</p></div></div>
       <div><h4>Try it</h4><ol><li>Open Notes and type.</li><li>The words grow or shrink to fill the note.</li><li>Tap <b>Notes ⌄</b> for <b>Sticky note</b>, <b>Chalkboard</b>, or <b>Whiteboard</b>, and a color.</li></ol></div>
@@ -319,7 +330,7 @@ footer.end b { color: var(--ink); }
   </article>
 
   <article class="w" id="w-youtube-player">
-    <figure class="shot" style="margin:0"><img src="shots/w-youtube-player.jpg" width="1188" height="756" loading="lazy" alt="An empty Player. Paste link, with YouTube, Drive, Vimeo, and Slides under it. Then Select file…, with Pictures and Videos."></figure>
+    <figure class="shot"><img src="shots/w-youtube-player.jpg" width="1188" height="756" loading="lazy" alt="An empty Player. Paste link, with YouTube, Drive, Vimeo, and Slides under it. Then Select file…, with Pictures and Videos."></figure>
     <div class="txt">
       <div class="head">{{icon:youtube-player}}<div><h3>Player</h3><p>A video, Google Slides, or a picture in a window.</p></div></div>
       <div><h4>Try it</h4><ol><li>Copy a video link, a Google Slides link, or a picture.</li><li>Press Ctrl+V on the board.</li><li>A Player opens and shows it.</li></ol></div>
@@ -331,7 +342,7 @@ footer.end b { color: var(--ink); }
   <h3 class="gtitle">Math and chance <span>Calculator, Dice, Name Picker</span></h3>
 
   <article class="w" id="w-calculator">
-    <figure class="shot" style="margin:0"><img src="shots/w-calculator.jpg" width="1538" height="824" loading="lazy" alt="Calculator with its History showing 25 plus 17 equals 42 and 12 times 4 equals 48."></figure>
+    <figure class="shot"><img src="shots/w-calculator.jpg" width="1538" height="824" loading="lazy" alt="Calculator with its History showing 25 plus 17 equals 42 and 12 times 4 equals 48."></figure>
     <div class="txt">
       <div class="head">{{icon:calculator}}<div><h3>Calculator</h3><p>Big, clear math, one step at a time.</p></div></div>
       <div><h4>Try it</h4><ol><li>Tap the keys or type. The answer shows as you go.</li><li>Tap <b>Next step</b> to work through it one step at a time.</li><li>Turn on <b>History</b> in <b>Calculator ⌄</b>.</li></ol></div>
@@ -342,7 +353,7 @@ footer.end b { color: var(--ink); }
   </article>
 
   <article class="w" id="w-dice">
-    <figure class="shot" style="margin:0"><img src="shots/w-dice.jpg" width="1028" height="734" loading="lazy" alt="Three dice showing 5, 6, and 1, with a total of 12."></figure>
+    <figure class="shot"><img src="shots/w-dice.jpg" width="1028" height="734" loading="lazy" alt="Three dice showing 5, 6, and 1, with a total of 12."></figure>
     <div class="txt">
       <div class="head">{{icon:dice}}<div><h3>Dice</h3><p>Roll one to six dice and see the total.</p></div></div>
       <div><h4>Try it</h4><ol><li>Tap <b>Roll</b>, or tap the dice.</li><li>They tumble blank, then land one by one.</li><li>Tap <b>Dice ⌄</b> for 1 to 6 dice.</li></ol></div>
@@ -352,7 +363,7 @@ footer.end b { color: var(--ink); }
   </article>
 
   <article class="w" id="w-name-picker">
-    <figure class="shot" style="margin:0;gap:16px;align-content:center;grid-template-columns:repeat(3,minmax(0,1fr))"><img src="shots/w-name-picker.jpg" width="1120" height="892" loading="lazy" alt="Name Picker as a spinning wheel of eight first names, landed on Eli." style="grid-area:1/1"><img src="shots/w-name-picker-groups.jpg" width="1120" height="892" loading="lazy" alt="Name Picker in Groups, eight first names in two groups of four." style="grid-area:2/1"><img src="shots/w-name-picker-versus.jpg" width="1120" height="892" loading="lazy" alt="Name Picker in Versus, Fatima on the red side and Ben on the blue side, a lightning VS between them." style="grid-area:1/2/3/4"><img src="shots/w-name-picker-bracket.jpg" width="1802" height="994" loading="lazy" alt="Name Picker in Bracket, 24 first names partway through, the winners moving on toward a trophy." style="grid-column:1/-1"><figcaption style="grid-column:1/-1">The names are examples.</figcaption></figure>
+    <figure class="shot" style="grid-template-columns:repeat(3,minmax(0,1fr))"><img src="shots/w-name-picker.jpg" width="1120" height="892" loading="lazy" alt="Name Picker as a spinning wheel of eight first names, landed on Eli." style="grid-area:1/1"><img src="shots/w-name-picker-groups.jpg" width="1120" height="892" loading="lazy" alt="Name Picker in Groups, eight first names in two groups of four." style="grid-area:2/1"><img src="shots/w-name-picker-versus.jpg" width="1120" height="892" loading="lazy" alt="Name Picker in Versus, Fatima on the red side and Ben on the blue side, a lightning VS between them." style="grid-area:1/2/3/4"><img src="shots/w-name-picker-bracket.jpg" width="1802" height="994" loading="lazy" alt="Name Picker in Bracket, 24 first names partway through, the winners moving on toward a trophy." style="grid-column:1/-1"><figcaption style="grid-column:1/-1">The names are examples.</figcaption></figure>
     <div class="txt">
       <div class="head">{{icon:name-picker}}<div><h3>Name Picker</h3><p>Picks students at random. Makes groups and brackets too.</p></div></div>
       <div><h4>Try it</h4><ol><li>Type or paste your class list, one name per line, and tap <b>Done</b>.</li><li>Tap <b>SPIN</b>, or <b>Pick a name</b>.</li><li>Tap <b>Name Picker ⌄</b> for <b>Big name</b>, <b>Spinning wheel</b>, <b>Spotlight</b>, <b>Lotto</b>, <b>Versus</b>, <b>Groups</b>, or <b>Bracket</b>.</li></ol></div>
@@ -364,7 +375,7 @@ footer.end b { color: var(--ink); }
   <h3 class="gtitle">Routines <span>Traffic Light, First/Then Board, Zones Check-In, Weather</span></h3>
 
   <article class="w" id="w-traffic-light">
-    <figure class="shot" style="margin:0"><img src="shots/w-traffic-light.jpg" width="1460" height="586" loading="lazy" alt="A traffic light on its side with yellow lit, beside an amber Timer."></figure>
+    <figure class="shot"><img src="shots/w-traffic-light.jpg" width="1460" height="586" loading="lazy" alt="A traffic light on its side with yellow lit, beside an amber Timer."></figure>
     <div class="txt">
       <div class="head">{{icon:traffic-light}}<div><h3>Traffic Light</h3><p>A red, yellow, and green light you tap to change.</p></div></div>
       <div><h4>Try it</h4><ol><li>Tap a light to turn it on. The others go dark.</li><li>Tap it again to turn it off.</li><li>Drag the window wide to turn it sideways.</li></ol></div>
@@ -374,7 +385,7 @@ footer.end b { color: var(--ink); }
   </article>
 
   <article class="w" id="w-first-then-board">
-    <figure class="shot" style="margin:0;gap:16px;align-content:center"><img src="shots/w-first-then-board.jpg" width="1324" height="960" loading="lazy" alt="First/Then Board: Math is checked off, and Playground / swings is lit up next."><img src="shots/w-first-then-board-choices.jpg" width="1324" height="960" loading="lazy" alt="The same First/Then Board with three choices open across it, under a lit THEN band: iPad / tablet, Building blocks, and Bubble popping."></figure>
+    <figure class="shot"><img src="shots/w-first-then-board.jpg" width="1324" height="960" loading="lazy" alt="First/Then Board: Math is checked off, and Playground / swings is lit up next."><img src="shots/w-first-then-board-choices.jpg" width="1324" height="960" loading="lazy" alt="The same First/Then Board with three choices open across it, under a lit THEN band: iPad / tablet, Building blocks, and Bubble popping."></figure>
     <div class="txt">
       <div class="head">{{icon:first-then-board}}<div><h3>First/Then Board</h3><p>What comes first and what comes next, in pictures.</p></div></div>
       <div><h4>Try it</h4><ol><li>Tap <b>FIRST</b>’s pencil. Pick a card for <b>FIRST</b>, then one for <b>THEN</b>.</li><li>When the first task is done, tap the <b>FIRST</b> card. <b>THEN</b> lights up.</li><li>Tap the <b>THEN</b> card when that’s done too.</li></ol></div>
@@ -384,7 +395,7 @@ footer.end b { color: var(--ink); }
   </article>
 
   <article class="w" id="w-zones-check-in">
-    <figure class="shot" style="margin:0"><img src="shots/w-zones-check-in.jpg" width="734" height="620" loading="lazy" alt="Zones Check-In with four cards: Blue 2, Green 9, Yellow 4, Red 1, and 16 checked in."></figure>
+    <figure class="shot"><img src="shots/w-zones-check-in.jpg" width="734" height="620" loading="lazy" alt="Zones Check-In with four cards: Blue 2, Green 9, Yellow 4, Red 1, and 16 checked in."></figure>
     <div class="txt">
       <div class="head">{{icon:zones-check-in}}<div><h3>Zones Check-In</h3><p>Students tap the zone that matches how they feel.</p></div></div>
       <div><h4>Try it</h4><ol><li>Students tap their zone’s card as they come in.</li><li>Tap − on a card to take back a wrong tap.</li><li>Tap <b>Ideas</b> for ways to calm down or wake up, with a breathing circle.</li><li>Tap <b>Zones Check-In ⌄</b> › <b>Edit…</b> to set your class size.</li></ol></div>
@@ -394,7 +405,7 @@ footer.end b { color: var(--ink); }
   </article>
 
   <article class="w" id="w-weather">
-    <figure class="shot" style="margin:0"><img src="shots/w-weather.jpg" width="1348" height="916" loading="lazy" alt="Weather in Wheeling on a school morning, 39°F and sunny, with the 7-day forecast, a coat, hat, and gloves to wear today, and sunrise and sunset."><figcaption>The forecast is an example.</figcaption></figure>
+    <figure class="shot"><img src="shots/w-weather.jpg" width="1348" height="916" loading="lazy" alt="Weather in Wheeling on a school morning, 39°F and sunny, with the 7-day forecast, a coat, hat, and gloves to wear today, and sunrise and sunset."><figcaption>The forecast is an example.</figcaption></figure>
     <div class="txt">
       <div class="head">{{icon:weather}}<div><h3>Weather</h3><p>The weather outside, and what to wear.</p></div></div>
       <div><h4>Try it</h4><ol><li>Open Weather. It shows Wheeling.</li><li>Make the window bigger to see more.</li><li>Tap a part, such as the week or <b>What to wear</b>, to see all of it. Tap ‹ <b>Back</b> to return.</li><li>Tap <b>Weather ⌄</b> › <b>Location…</b> for another town.</li></ol></div>
@@ -423,7 +434,7 @@ footer.end b { color: var(--ink); }
   <h3 class="gtitle">District apps <span>21Sketch, 21DocCam</span></h3>
 
   <article class="w" id="w-21sketch">
-    <figure class="shot" style="margin:0"><img src="shots/w-21sketch.jpg" width="1688" height="1120" loading="lazy" alt="21Sketch inside a window, with its drawing tools on both sides."></figure>
+    <figure class="shot"><img src="shots/w-21sketch.jpg" width="1688" height="1120" loading="lazy" alt="21Sketch inside a window, with its drawing tools on both sides."></figure>
     <div class="txt">
       <div class="head">{{icon:21sketch}}<div><h3>21Sketch</h3><p>The district’s whiteboard app, right on your board.</p></div></div>
       <div><h4>Try it</h4><ol><li>Open 21Sketch and draw.</li><li>The same tools sit on both sides, so you can reach them from either side of the panel.</li><li>Tap the grid button until you see graph paper, handwriting lines, or a music staff.</li></ol></div>
@@ -433,7 +444,7 @@ footer.end b { color: var(--ink); }
   </article>
 
   <article class="w" id="w-21doccam">
-    <figure class="shot" style="margin:0"><img src="shots/w-21doccam.jpg" width="1552" height="960" loading="lazy" alt="21DocCam inside a window, showing a worksheet under the camera."><figcaption>The worksheet under the camera is an example.</figcaption></figure>
+    <figure class="shot"><img src="shots/w-21doccam.jpg" width="1552" height="960" loading="lazy" alt="21DocCam inside a window, showing a worksheet under the camera."><figcaption>The worksheet under the camera is an example.</figcaption></figure>
     <div class="txt">
       <div class="head">{{icon:21doccam}}<div><h3>21DocCam</h3><p>The district’s document camera, live on your board.</p></div></div>
       <div><h4>Try it</h4><ol><li>Open 21DocCam and allow the camera.</li><li>Put the page under the camera. Rotate or mirror it until it reads right.</li><li><b>Freeze Frame</b> holds the picture still.</li></ol></div>

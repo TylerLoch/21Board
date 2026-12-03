@@ -39,6 +39,23 @@ const tileName = name => name.replace(/[^\s-]+(?:-[^\s-]+)+/g, w => `<span class
 t = t.replace(/\{\{tile:([\w-]+)\}\}/g, (m, id) => `<a class="tile" href="#w-${id}">${icon(id)}<span>${tileName(tile(id).name)}</span></a>`);
 t = t.replace(/\{\{icon:([\w-]+)\}\}/g, (m, id) => icon(id, true));
 
+// A sign never sits alone at the end or start of a line. In the words between tags, ⌄ keeps to the word before it,
+// and ‹ and ▶ to the word after them, with a space that doesn't break.
+t = t.replace(/>[^<]+</g, s => s.replace(/ ⌄/g, '\u00a0⌄').replace(/([‹▶]) /g, '$1\u00a0'));
+
+// Beside a card's picture, text-wrap: pretty can't keep a word from sitting alone on the last line. So in each card,
+// the last two words of every line item and paragraph stay together, when it has three words or more.
+const lastTwo = body => {
+  const parts = body.split(/(<[^>]*>)/);
+  if (parts.filter((x, i) => i % 2 === 0).join('').split(' ').length < 3) return body;
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    const at = i % 2 === 0 ? parts[i].lastIndexOf(' ') : -1;
+    if (at >= 0) { parts[i] = parts[i].slice(0, at) + '\u00a0' + parts[i].slice(at + 1); break; }
+  }
+  return parts.join('');
+};
+t = t.replace(/<article class="w"[\s\S]*?<\/article>/g, card => card.replace(/(<(li|p)\b[^>]*>)([\s\S]*?)(<\/\2>)/g, (m, open, tag, body, close) => open + lastTwo(body) + close));
+
 const left = t.replace(/__proto__/g, '').match(/\{\{|__[A-Z]+__/);
 if (left) throw new Error('Unfilled placeholder: ' + left[0]);
 
