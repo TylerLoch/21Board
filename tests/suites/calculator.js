@@ -963,7 +963,7 @@ module.exports = T => {
         `the manual’s Percent card: “For the iPhone way, turn on Advanced keys, then untick Desmos %.” (${cardOf('Percent').trim()})`);
       ok(cardOf('Remainders').includes('Go on from 3 R 2, and ans shows 17/5.') && cardOf('Remainders').includes('With Advanced keys on, / types a fraction. Tap ÷ instead.'),
         `the manual’s Remainders card: what ans shows, and / with Advanced keys on (${cardOf('Remainders').trim()})`);
-      const guide = read('docs/teacher-guide/page-src.html'), i = guide.indexOf('id="w-calculator"'), card = guide.slice(i, guide.indexOf('</article>', i));
+      const guide = read('docs/teacher-guide/page-src.html').replace(/<\/?b>/g, ''), i = guide.indexOf('id="w-calculator"'), card = guide.slice(i, guide.indexOf('</article>', i));
       const ideas = Array.from(card.matchAll(/<li><span class="grade">([^<]*)<\/span><span>([^<]*)<\/span><\/li>/g)).map(x => x[1]);
       ok(same(ideas, ['K–2', '3–6', '4–5', '6–7']), `the Teacher Guide: the Calculator ideas in grade order (${ideas.join(', ')})`);
       // Test practice was the card's only idea past grade 5. Percent takes its place: 6.RP.A.3c and 7.RP.A.3.
