@@ -1141,7 +1141,7 @@ module.exports = T => {
     await tt.locator('#btn-playpause').click();
     await tt.locator('#view-edit:not(.hidden)').waitFor();
     const ed = await tt.locator('html').evaluate(() => [document.querySelector('.edit-header-title').textContent, document.querySelector('.total-time-label').textContent, document.getElementById('btn-mode-sum').textContent.replace(/:.*/, ''), document.getElementById('btn-mode-custom').textContent, ...Array.from(document.querySelectorAll('.editor-footer button'), b => b.textContent)].join(' | '));
-    ok(ed === '📅 Schedule | ⏱ Total time | Σ Activities | ⏱ Fixed time | + Add activity', `Task Timer’s editor: short labels, and Play sound moved to its menu (${ed})`);
+    ok(ed === '📅 Schedule | ⏱ Total time | Activities | Fixed time | + Add activity', `Task Timer’s editor: short labels, plain words on the Total time buttons, and Play sound moved to its menu (${ed})`);
 
     // Settings › Board Sync with one, two and three other devices: the latest change, and which device made it.
     const shared = await page.evaluate(() => {
