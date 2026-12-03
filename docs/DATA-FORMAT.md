@@ -707,8 +707,11 @@ with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash`
 it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `videoUrl` is the link as pasted.
 `{ videoId: null, videoUrl: "", history }` is none. `history` is the last 5 videos and decks shown, newest first,
 each with the same fields and a `title` when YouTube or Vimeo gave one. It never lists a picture or a video file. Its
-config is `{ lock16x9, toolbar, advance, loop, seconds, fit, loopVideo }`, for decks: `true`, `false`, `false`, `false`,
-and `5` at first. `seconds` is 3, 5, 10, or 15. `loopVideo` is a video file's *Loop video*, saved once chosen. An older release reads a deck as no video. It shows the empty box, and its History leaves
+config is `{ lock16x9, toolbar, advance, loop, seconds, fit, loopVideo, toolbarChosen }`, for decks: `true`, `true`,
+`false`, `false`, and `5` at first. `seconds` is 3, 5, 10, or 15. `toolbarChosen` is `true` once a teacher turns *Show
+slide toolbar* off or on in 2026.12.01-38 or later. Without it, `toolbar` reads as `true`: a config saved before then may
+hold `false` only because that was the default. `toolbar` is still saved as it shows, so an older release shows the
+same toolbar, with black bars beside the slide. `loopVideo` is a video file's *Loop video*, saved once chosen. An older release reads a deck as no video. It shows the empty box, and its History leaves
 decks out.
 
 A Player showing a picture saves `{ videoId: null, videoUrl: "", picture: { src, w, h, name, bytes }, history }`.

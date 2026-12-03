@@ -518,6 +518,56 @@ module.exports = T => {
     ok(c.x + c.w <= n.x, `aspect-locked resize snapping causes no overlap (clock right ${c.x + c.w}, notes left ${n.x})`);
     ok(Math.abs(c.w / (c.h - 40) - 1) < 0.02, 'clock keeps its 1:1 shape');
 
+    // A shape plus a fixed height (Board21.window.setAspectRatio's extra, as for a deck and Google's toolbar): kept by a
+    // drag on a side that snaps, and at the least size. A bar along the bottom (setBottomBar): the bottom handles take
+    // touches only outside the window, or just above the bar at the board's bottom edge, and can still be dragged. Every
+    // other window's handles stay as they are.
+    const op = (ik, name, args) => page.evaluate(([ik, name, args]) => window.__board21.state.wins.get(ik).windowOp(name, args), [ik, name, args]);
+    const plusBar = r => Math.abs((r.w / (r.h - 40 - 36)) / (16 / 9) - 1) < 0.01;
+    const pull = async (from, to) => { await page.mouse.move(from.x, from.y); await page.mouse.down();
+      for (let i = 1; i <= 10; i++) { await page.mouse.move(from.x + (to.x - from.x) * i / 10, from.y + (to.y - from.y) * i / 10); await page.waitForTimeout(16); }
+      await page.mouse.up(); await page.waitForTimeout(250); };
+    const hit = pts => page.evaluate(pts => pts.map(([x, y]) => { const e = document.elementFromPoint(x, y); return !e ? 'nothing' : e.classList.contains('grip') ? e.className.split(' ').find(c => c.length <= 2 && c !== 'at') : e.tagName.toLowerCase(); }), pts);
+    await setRect('clock:1', { x: 100, y: 100, w: 300, h: 340 });
+    await op('notes:1', 'setAspectRatio', [16 / 9, { extra: 36 }]);
+    await setRect('notes:1', { x: 700, y: 100, w: 320, h: 256 }); await page.waitForTimeout(250);
+    await page.evaluate(() => window.__board21.focusWin('notes:1')); await page.waitForTimeout(250);
+    const ns = await page.locator('.win[data-ikey="notes:1"] .grip.s').boundingBox();
+    await page.mouse.move(ns.x + ns.width / 2, ns.y + ns.height / 2); await page.mouse.down();
+    for (let i = 1; i <= 10; i++) { await page.mouse.move(ns.x + ns.width / 2, ns.y + ns.height / 2 + i * 7.6); await page.waitForTimeout(16); }
+    await page.mouse.up(); await page.waitForTimeout(250);
+    let x = await disp('notes:1');
+    ok(x.y + x.h === 440 && plusBar(x), `a 16:9 shape plus 36 px: its bottom snaps to the Clock’s and the shape holds (${x.w} × ${x.h}, bottom ${x.y + x.h})`);
+    await setRect('notes:1', { x: 700, y: 100, w: 50, h: 60 }); await page.waitForTimeout(250);
+    x = await disp('notes:1');
+    const least = await page.evaluate(() => window.__board21.state.wins.get('notes:1').constraints().minH);
+    ok(plusBar(x) && x.h >= least - 0.5, `at its least size, the same shape (${x.w} × ${x.h}, least height ${least})`);
+    await op('notes:1', 'setBottomBar', [36]);
+    await setRect('notes:1', { x: 700, y: 100, w: 469, h: 340 }); await page.waitForTimeout(250);
+    await page.evaluate(() => window.__board21.focusWin('notes:1')); await page.waitForTimeout(250);
+    x = await disp('notes:1');
+    const B = x.y + x.h;
+    let got = await hit([[x.x + 12, B - 18], [x.x + 8, B - 8], [x.x + x.w / 2, B - 6], [x.x + x.w - 10, B - 8], [x.x - 6, B + 6], [x.x + x.w / 2, B + 8], [x.x + x.w + 6, B + 6]]);
+    ok(got.join() === 'iframe,iframe,iframe,iframe,sw,s,se', `with a bottom bar, inside the window’s bottom the widget gets every touch, and the bottom handles are just outside (${got.join()})`);
+    await pull({ x: x.x - 6, y: B + 6 }, { x: x.x - 6 - 40, y: B + 6 });
+    const x2 = await disp('notes:1');
+    ok(x2.w > x.w && plusBar(x2), `the bottom-left handle still resizes it, from outside (${x.w} → ${x2.w} wide)`);
+    await setRect('notes:1', { x: 700, y: 2000, w: 469, h: 340 }); await page.waitForTimeout(250);
+    await page.evaluate(() => window.__board21.focusWin('notes:1')); await page.waitForTimeout(250);
+    x = await disp('notes:1');
+    const atB = await page.evaluate(() => document.querySelector('.win[data-ikey="notes:1"]').classList.contains('at-b'));
+    const bb = x.y + x.h;
+    got = await hit([[x.x + 12, bb - 18], [x.x + x.w / 2, bb - 6], [x.x + x.w - 12, bb - 18], [x.x + 6, bb - 42], [x.x + x.w / 2, bb - 40], [x.x + x.w - 6, bb - 42]]);
+    ok(atB && got.join() === 'iframe,iframe,iframe,sw,s,se', `at the board’s bottom edge, the bottom handles sit just above the bar (${atB ? '' : 'not at the edge; '}${got.join()})`);
+    await pull({ x: x.x + x.w / 2, y: bb - 40 }, { x: x.x + x.w / 2, y: bb - 100 });
+    const x3 = await disp('notes:1');
+    ok(x3.h < x.h && plusBar(x3), `and the bottom handle still resizes it there (${x.h} → ${x3.h} tall)`);
+    await page.evaluate(() => window.__board21.focusWin('clock:1')); await page.waitForTimeout(250);
+    const cr = await disp('clock:1');
+    got = await hit([[cr.x + 8, cr.y + cr.h - 8], [cr.x + cr.w / 2, cr.y + cr.h - 4], [cr.x + cr.w - 8, cr.y + cr.h - 8]]);
+    ok(got.join() === 'sw,s,se', `a window with no bottom bar keeps its handles as they are, inside its corners too (${got.join()})`);
+    await op('notes:1', 'setBottomBar', [0]); await op('notes:1', 'setAspectRatio', [null]);
+
     // The open window-menu button is visible against the focused title tint.
     await page.click('.win[data-ikey="clock:1"] .win-label'); await page.waitForTimeout(200);
     const bgs = await page.evaluate(() => [getComputedStyle(document.querySelector('.win[data-ikey="clock:1"] .win-label')).backgroundColor, getComputedStyle(document.querySelector('.win[data-ikey="clock:1"] .win-title')).backgroundColor]);

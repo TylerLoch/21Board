@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-35';
-  const BOARD_BUILD = 'efc94bfa';
+  const BOARD_VERSION = '2026.12.01-38';
+  const BOARD_BUILD = '9cc200dd';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -1833,7 +1833,8 @@
     return { x: clamp(r.x, v.x, v.x + v.w - r.w), y: clamp(r.y, v.y, v.y + v.h - r.h), w: r.w, h: r.h };
   }
 
-  // Constrain an outer window size to min/max, the view, and an optional content aspect ratio.
+  // Constrain an outer window size to min/max, the view, and an optional content aspect ratio (plus c.extra, a fixed
+  // height of content under the shape: setAspectRatio's extra).
   function fitSize(w, h, c, view) {
     const vw = view ? view.w : Infinity, vh = view ? view.h : Infinity;
     const maxW = Math.max(80, Math.min(c.maxW, vw));
@@ -1842,12 +1843,13 @@
     w = clamp(w, minW, maxW);
     h = clamp(h, minH, maxH);
     if (c.ratio) {
+      const H0 = TITLE_H + (c.extra || 0);
       let cw = w, ch = cw / c.ratio;
-      if (ch + TITLE_H < minH) { ch = minH - TITLE_H; cw = ch * c.ratio; }
+      if (ch + H0 < minH) { ch = minH - H0; cw = ch * c.ratio; }
       if (cw < minW) { cw = minW; ch = cw / c.ratio; }
       if (cw > maxW) { cw = maxW; ch = cw / c.ratio; }
-      if (ch + TITLE_H > maxH) { ch = maxH - TITLE_H; cw = ch * c.ratio; }
-      w = cw; h = ch + TITLE_H;
+      if (ch + H0 > maxH) { ch = Math.max(10, maxH - H0); cw = ch * c.ratio; }
+      w = cw; h = ch + H0;
     }
     return { w: Math.round(w), h: Math.round(h) };
   }
@@ -1962,12 +1964,13 @@
     const finish = (l, t, r, b) => {
       let w = r - l, h = b - t, x = l, y = t;
       if (c.ratio) {
+        const H0 = TITLE_H + (c.extra || 0);
         let useW;
         if ((E || W) && (N || So)) {
-          const rw = w / Math.max(1, s.w), rh = (h - TITLE_H) / Math.max(1, s.h - TITLE_H);
+          const rw = w / Math.max(1, s.w), rh = Math.max(1, h - H0) / Math.max(1, s.h - H0);
           useW = Math.abs(Math.log(rw)) >= Math.abs(Math.log(rh));
         } else useW = E || W;
-        if (useW) h = w / c.ratio + TITLE_H; else w = (h - TITLE_H) * c.ratio;
+        if (useW) h = w / c.ratio + H0; else w = Math.max(1, h - H0) * c.ratio;
         const f = fitSize(w, h, c, view);
         w = f.w; h = f.h;
         if (W) x = r - w; else if (!E) x = s.x + (s.w - w) / 2;
@@ -2215,6 +2218,7 @@
         maxW: rt.maxW || w.maxWidth || Infinity,
         maxH: (rt.maxH || w.maxHeight || Infinity) + TITLE_H,
         ratio: rt.ratio !== undefined ? rt.ratio : w.aspectRatio,
+        extra: rt.ratio ? rt.extra || 0 : 0,
         resizable: rt.resizable !== undefined ? rt.resizable : w.resizable
       };
     }
@@ -2227,6 +2231,9 @@
       const r = inst.maximized ? { x: view.x, y: view.y, w: view.w, h: view.h } : fitRect(inst.rect, c, boundsRect());
       this.el.classList.toggle('maximized', !!inst.maximized);
       this.el.classList.toggle('no-resize', !c.resizable);
+      // A bar of the widget's own controls along its bottom (setBottomBar): the bottom handles stay off it (index.html).
+      this.el.classList.toggle('bottom-bar', !!this.rt.bar);
+      this.el.style.setProperty('--bar', (this.rt.bar || 0) + 'px');
       this.el.style.zIndex = Math.max(1, Math.round(inst.z || 1));
       this.applyRect(r, animate);
       this.renderTitle();
@@ -2432,7 +2439,13 @@
           this.layout(true);
           break;
         }
-        case 'setAspectRatio': this.rt.ratio = posOrNull(args[0]); this.refit(); break;
+        // (extra: a fixed height of content under the shape, up to 200 px, such as Google Slides' toolbar under a deck.)
+        case 'setAspectRatio': {
+          const o = args[1], extra = o && typeof o === 'object' ? posOrNull(o.extra) : null;
+          this.rt.ratio = posOrNull(args[0]); this.rt.extra = this.rt.ratio && extra ? Math.min(extra, 200) : 0;
+          this.refit(); break;
+        }
+        case 'setBottomBar': this.rt.bar = Math.min(posOrNull(args[0]) || 0, 200); this.layout(); break;
         case 'setMinSize': this.rt.minW = posOrNull(args[0]) || undefined; this.rt.minH = posOrNull(args[1]) || undefined; this.refit(); break;
         case 'setMaxSize': this.rt.maxW = posOrNull(args[0]) || undefined; this.rt.maxH = posOrNull(args[1]) || undefined; this.refit(); break;
         case 'setResizable': this.rt.resizable = args[0] !== false; this.layout(); break;
@@ -2454,7 +2467,7 @@
       // board the new shape fits the board, so the size saved is the size shown, and a later change of shape
       // starts there. On Fill each tab's board is its own screen, and two tabs of one page at different sizes
       // would each save their own, so there the new shape isn't fitted to the board.
-      const ratioOff = c.ratio && Math.abs((r.w / Math.max(1, r.h - TITLE_H)) / c.ratio - 1) > 0.01;
+      const ratioOff = c.ratio && Math.abs((r.w / Math.max(1, r.h - TITLE_H - c.extra)) / c.ratio - 1) > 0.01;
       const s = ratioOff ? fitSize(r.w, r.h, c, freeShape() ? null : boundsRect()) : null;
       if (s && (s.w !== Math.round(r.w) || s.h !== Math.round(r.h))) {
         const cx = inst.rect.x + inst.rect.w / 2;
