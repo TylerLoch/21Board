@@ -59,8 +59,20 @@ b { font-weight: 800; color: var(--ui-ink); }
 .hero .wrap { display: grid; gap: 22px; }
 .kicker { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; color: var(--chalk-dim); }
 .kicker { display: flex; align-items: center; gap: 14px; text-transform: none; letter-spacing: 0.01em; font-size: 17px; }
-.kicker .logo { width: 52px; height: 52px; flex: none; }
-.hero h1 { font-family: var(--chalkfont); font-weight: 400; font-size: clamp(46px, 8.6vw, 104px); line-height: 1.02; letter-spacing: 0.01em; }
+/* The logo and the headline, side by side on wider screens */
+.hero { --h1: clamp(46px, 8.6vw, 104px); }
+.title { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px 16px; }
+.title .logo { width: 72px; height: 72px; }
+.title .kicker { font-size: 19px; }
+.title h1 { grid-column: 1 / -1; }
+@media (min-width: 700px) {
+  .hero { --h1: clamp(46px, 7.2vw, 96px); }
+  .title { column-gap: clamp(20px, 2.4vw, 32px); row-gap: 6px; align-items: end; }
+  .title .logo { grid-row: 1 / span 2; width: calc(var(--h1) * 2.04 + 30px); height: auto; align-self: center; }
+  .title .kicker { grid-column: 2; font-size: 20px; }
+  .title h1 { grid-column: 2; }
+}
+.hero h1 { font-family: var(--chalkfont); font-weight: 400; font-size: var(--h1); line-height: 1.02; letter-spacing: 0.01em; }
 .hero h1 .waf { width: 0.82em; height: 0.82em; vertical-align: -0.04em; }
 .hero .lede { font-size: clamp(19px, 2.3vw, 23px); max-width: 44ch; color: var(--chalk); }
 .facts { display: flex; flex-wrap: wrap; gap: 10px 26px; font-weight: 700; font-size: 17px; color: var(--chalk-dim); }
@@ -82,7 +94,7 @@ b { font-weight: 800; color: var(--ui-ink); }
   .hero .wrap { grid-template-columns: minmax(0, 1fr) auto; }
   .hero .wrap > * { grid-column: 1 / -1; }
   .hero .wrap > .lede { grid-column: 1; }
-  .hero .wrap > .sticker { grid-column: 2; grid-row: 3; align-self: center; margin: 0 28px 0 0; }
+  .hero .wrap > .sticker { grid-column: 2; grid-row: 2; align-self: center; margin: 0 28px 0 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .sticker { animation: slam 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) 0.4s backwards; transition: transform 0.15s ease-out; }
@@ -205,8 +217,7 @@ footer.end b { color: var(--ink); }
 
 <header class="hero pad">
   <div class="wrap">
-    <div class="kicker"><img class="logo" src="shots/logo.png" width="192" height="192" alt="21Board logo">21Board Teacher Guide</div>
-    <h1>A bag of tricks<br>for every classroom.</h1>
+    <div class="title"><img class="logo" src="shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">21Board Teacher Guide</div><h1>A bag of tricks<br>for every classroom.</h1></div>
     <p class="lede">21Board turns your smartboard into a canvas full of classroom tools: timers, notes, a name picker, and more. Open one, use it, move on.</p>
     <div class="facts"><span>Nothing to sign in to</span><span>Saves as you go</span><span>Keep your laptop and board in sync</span></div>
     <a class="sticker" href="https://www.youtube.com/playlist?list=PLWW9li21r4sU" target="_blank" rel="noopener"><svg class="play" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5"/><path d="M11 5.5v9l8-4.5z"/></svg><span>Watch our how-to videos on YouTube!</span></a>
