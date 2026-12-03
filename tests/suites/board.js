@@ -811,6 +811,8 @@ module.exports = T => {
     await dctx.close();
     const aiPrompt = fs.readFileSync(path.join(ROOT, 'docs', 'AI-PROMPT.md'), 'utf8');
     ok(/- \[ \] Menu: [^\n]*swatches `#hex` and choices of 3 characters or fewer/.test(aiPrompt), 'docs/AI-PROMPT.md’s checklist has the row of choices');
+    const aiFile = require(path.join(ROOT, 'tools', 'ai-prompt.js'));
+    ok(aiFile.current() === aiFile.fullPrompt(aiPrompt) && /^# Build a 21Board widget\n/.test(aiFile.current()), 'docs/21Board-AI-prompt.md is the full prompt in docs/AI-PROMPT.md, and nothing else (node tools/ai-prompt.js)');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   // ---- (end of Lotto slot)

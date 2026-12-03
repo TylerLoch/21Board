@@ -1,8 +1,8 @@
 # Building a widget with an AI tool
 
 Make your own 21Board widget by describing it to an AI tool such as Gemini Canvas, ChatGPT, or Claude.
-Paste one of the prompts below, then describe your widget. The tool writes one HTML file, and its preview
-shows the widget in a real 21Board window, the **dev window**.
+Attach the full prompt as a file, or paste one of the prompts below, then describe your widget. The tool
+writes one HTML file, and its preview shows the widget in a real 21Board window, the **dev window**.
 
 - [How to use the prompt](#how-to-use-the-prompt)
 - [Describing your widget](#describing-your-widget)
@@ -13,9 +13,11 @@ shows the widget in a real 21Board window, the **dev window**.
 
 ## How to use the prompt
 
-1. **Start a new chat** in your AI tool, in the mode that previews web pages (*Canvas* in Gemini).
-2. **Paste the prompt**, using the copy button at the top right of its box. Below it, **describe your
-   widget** (see the next section) and send it.
+1. **Start a new chat** in your AI tool, in the mode that previews web pages. In Gemini, use *Canvas* and turn
+   *Thinking level* to *High*.
+2. **Attach the prompt.** Download [21Board-AI-prompt.md](21Board-AI-prompt.md), the full prompt on its own, and
+   attach it to the chat. Or paste a prompt from this page with the copy button at the top right of its box. Then
+   **describe your widget** (see the next section) and send it.
 3. **Look at the preview.** It shows the widget in the dev window: the real 21Board window with its title
    bar, resize handles, and window menu (⌄). Try it the way a class would:
    - drag a corner to make the window as small as it goes, then *Zoom to fill* from the window menu;
@@ -84,7 +86,7 @@ answering.
 Write a **21Board widget**: one small web page that runs in a window on a classroom smartboard,
 Chromebook, or iPad, for K–8 teachers and students. 21Board gives it a window the teacher can move,
 resize, and close, saves its data on the device, and keeps every open copy of the board in sync. Build
-the widget I describe after this prompt. If I haven't described one, ask me what it should do.
+the widget I describe in my message. If I haven't described one, ask me what it should do.
 
 ## Hard rules
 

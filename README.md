@@ -217,6 +217,7 @@ docs/WIDGET-SDK.md      How to build a widget; SDK reference; submission checkli
 docs/TRANSLATING.md     How to translate and review a widget's words
 docs/GLOSSARY.md        The words CCSD21 uses in Spanish, Russian, and Ukrainian
 docs/AI-PROMPT.md       A prompt for staff building a widget with an AI tool such as Gemini, ChatGPT, or Claude
+docs/21Board-AI-prompt.md  The full prompt alone, to attach to a chat. Written by tools/ai-prompt.js, never by hand
 docs/DATA-FORMAT.md     IndexedDB layout, sync protocol, .21board file format
 docs/ROADMAP.md         Big changes saved for later: shared widget storage, telling copies of a widget apart, other languages
 docs/RELEASING.md       The steps for every release
@@ -225,6 +226,7 @@ LICENSE-DOCS            CC BY 4.0 (the documentation)
 NOTICE                  Copyright and credits that copies keep
 tools/release.js        Stamps a release with its name and build. See Deploying.
 tools/apps.js           Writes each app's folder from the registry. --check finds a stale one.
+tools/ai-prompt.js      Writes docs/21Board-AI-prompt.md from docs/AI-PROMPT.md. --check finds a stale one.
 tools/words.js          Checks every words table, and moves words to and from the review Sheet
 tools/ccsd21.js         Checks the CCSD21 dates. See Calendar.
 tools/emoji.js          Builds sdk/emoji/ from emojibase-data and tools/emoji-school.js, the School tab's pictures and words

@@ -806,8 +806,9 @@ works in them, and the preview shows the widget in the dev window.
 
 **[docs/AI-PROMPT.md](AI-PROMPT.md)** has prompts to paste before describing the widget. The full one covers
 this guide's rules, the window menu, window size, dragging, theming, and the house look. The short one covers the
-essentials. It also shows staff how to use them: the preview, *Checks* → *Copy fix request*, and *Upload file…*
-in Developer mode.
+essentials. The page also shows staff how to use them: the preview, *Checks* → *Copy fix request*, and *Upload
+file…* in Developer mode. [21Board-AI-prompt.md](21Board-AI-prompt.md) is the full prompt on its own, to attach to
+a chat.
 
 When it works, *⋯ ▸ Copy for 21Board* gives the file and its registry entry (see
 [Registering a widget](#registering-a-widget)).
