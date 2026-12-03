@@ -1216,6 +1216,20 @@ module.exports = T => {
     // ---- A file with no SDK tag still connects.
     await page.setInputFiles('#widget-input', noSdk);
     ok(await eventually(async () => await frame(page, 'dev-no-sdk-tag:1').locator('#s').textContent() === 'connected'), 'a file with no SDK tag still connects (the SDK is put in for it)');
+    // ---- Board21.pickEmoji in an uploaded file: the board draws its sheet, and only the emoji goes back to the file.
+    const picker = W('pick.html', `<!DOCTYPE html><html><head><script src="../../sdk/board21.js"></script>
+<script type="application/json" id="board21-widget">{"id":"pick","name":"Pick","window":{"width":300,"height":200}}</script></head>
+<body><button id="b">Pick</button> <b id="got">waiting</b><script>/* ${MARK} */ document.getElementById('b').onclick = async () => { document.getElementById('got').textContent = JSON.stringify(await Board21.pickEmoji({ title: 'Pick' })); };</script></body></html>`);
+    await page.setInputFiles('#widget-input', picker);
+    await eventually(() => B(() => { const w = window.__board21.state.wins.get('dev-pick:1'); return !!w && w.connected; }));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await frame(page, 'dev-pick:1').locator('#b').click();
+    const rainbow = page.locator('#emoji-sheet .b21ep-cell[data-ch="🌈"]').first();
+    const sheetUp = await rainbow.waitFor({ timeout: 8000 }).then(() => true, () => false);
+    if (sheetUp) await rainbow.click();
+    ok(sheetUp && await eventually(async () => await frame(page, 'dev-pick:1').locator('#got').textContent() === '"🌈"'),
+      `an uploaded file’s Board21.pickEmoji opens the board’s emoji sheet, and the pick reaches it (${await frame(page, 'dev-pick:1').locator('#got').textContent()})`);
+    await B(ik => window.__board21.deleteInstance(ik), 'dev-pick:1');
 
     // ---- It can't take its window to another site (where its policy wouldn't follow), and a page that takes its
     // place isn't the widget: the board stops talking to it.
@@ -1706,7 +1720,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
   }],
   // The emoji picker (Board21.pickEmoji), tried from the SDK Playground's Pick emoji. Inside 21Board the board draws it
   // beside the window at its menus' size; with no board (a 21Board app, the dev window) the SDK draws it in the page.
-  ['Emoji picker: the board’s sheet beside the window or over it (1366 × 768 at Size 80%, 1920 × 1080 at Size 200%), a pick and the keyboard back on the button, Escape and a tap outside, search in four languages and parts of words, Recent and the skin tone in two widgets and after a reload, the 14 left out, an emoji the device can’t draw, and Lock', async (browser) => {
+  ['Emoji picker: the board’s sheet beside the window or over it (1366 × 768 at Size 80%, 1920 × 1080 at Size 200%, and after the screen changes size), a pick and the keyboard back on the button, the keyboard’s ring only after keys, Escape and a tap outside, search in four languages and parts of words, Recent and the skin tone in two widgets and after a reload, the 14 left out, typed or pasted too, an emoji the device can’t draw, and Lock', async (browser) => {
     const COMMON = require(path.join(ROOT, 'tools', 'words.js')).loadRegion(fs.readFileSync(path.join(ROOT, 'sdk', 'board21.js'), 'utf8')).COMMON_WORDS.window;
     const word = (k, l) => (COMMON['b21.emoji.' + k] || {})[l];
     const LEFT = require(path.join(ROOT, 'tools', 'emoji.js')).LEFT_OUT_EMOJI;
@@ -1742,6 +1756,9 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     const onButton = async (page, ik) => await page.evaluate(ik => document.activeElement === window.__board21.state.wins.get(ik).iframe, ik) &&
       await win(page, ik).locator('html').evaluate(() => document.activeElement && document.activeElement.id === 'emoji-btn');
     const search = async (page, text) => { await page.locator('#emoji-sheet .b21ep-search input').fill(text); await page.waitForTimeout(250); return cells(page); };
+    // The focused emoji, and whether it shows the keyboard's ring.
+    const ring = page => page.evaluate(() => { const a = document.querySelector('#emoji-sheet').shadowRoot.activeElement; return a ? [a.dataset.ch, getComputedStyle(a).outlineStyle] : null; });
+    const beside = async (page, ik) => { const w = await box(page.locator(`.win[data-ikey="${ik}"]`)), s = await box(sheet(page)); return !!w && !!s && (s.l >= w.r || s.r <= w.l) && Math.abs(s.t - Math.max(8, w.t)) < 2 ? 'beside' : `window ${Math.round(w.l)}–${Math.round(w.r)} × ${Math.round(w.t)}, sheet ${Math.round(s.l)}–${Math.round(s.r)} × ${Math.round(s.t)}`; };
 
     // ---- 1366 × 768 at Size 80%: beside the window, a small window never squeezes it, 48 px targets.
     const { ctx, page } = await start({ width: 1366, height: 768 });
@@ -1753,10 +1770,26 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       `beside the 420 × 480 window, on the screen, wider than the window, with 48 px emoji (window ${Math.round(wr.l)}–${Math.round(wr.r)}, sheet ${Math.round(sr.l)}–${Math.round(sr.r)} × ${Math.round(sr.t)}–${Math.round(sr.b)}, emoji ${Math.round(cell.w)} × ${Math.round(cell.h)})`);
     ok(await tab0.getAttribute('aria-selected') === 'true' && (await tab0.textContent()).trim() === word('tab.school', 'en') && await page.locator('#emoji-sheet .b21ep-tab').count() === 8,
       `eight tabs, School first and open (${(await page.locator('#emoji-sheet .b21ep-tab').allTextContents()).join(', ')})`);
+    const tapped = await ring(page);
+    // The screen changes size while it's open (full screen, an iPad turned): it stays beside its window.
+    const sizes = [];
+    for (const vp of [{ width: 1366, height: 640 }, { width: 1180, height: 820 }, { width: 1366, height: 768 }]) { await page.setViewportSize(vp); await page.waitForTimeout(500); sizes.push(`${vp.width} × ${vp.height} ${await beside(page, ik)}`); }
+    ok(sizes.every(x => x.endsWith('beside')), `when the screen changes size, it stays beside its window, level with its top (${sizes.join('; ')})`);
+    // A keycap, from Symbols.
+    await page.locator('#emoji-sheet .b21ep-tab').nth(7).click(); await page.waitForTimeout(150);
+    await page.locator('#emoji-sheet .b21ep-cell[data-ch="1️⃣"]').first().click(); await page.waitForTimeout(300);
+    const keycap = [await got(page, ik), await shown(page, ik)];
+    await open(page, ik);
+    const recent1 = (await cells(page))[0];
     await page.locator('#emoji-sheet .b21ep-cell[data-ch="📚"]').first().click(); await page.waitForTimeout(300);
-    ok(!(await sheet(page).count()) && await shown(page, ik) === '📚' && await got(page, ik) === '"📚"' && await onButton(page, ik),
-      `a pick closes it, gives the emoji back, and the keyboard is on Pick emoji again (${await got(page, ik)})`);
-    await open(page, ik); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    ok(!(await sheet(page).count()) && await shown(page, ik) === '📚' && await got(page, ik) === '"📚"' && await onButton(page, ik) && keycap[0] === '"1️⃣"' && keycap[1] === '1️⃣' && recent1 === '1️⃣',
+      `a pick closes it, gives the emoji back, a keycap too, and the keyboard is on Pick emoji again (${keycap[0]}, then Recent ${recent1}; ${await got(page, ik)})`);
+    // Enter on Pick emoji opens it from the keyboard: then the keyboard's ring shows. After a tap it doesn't.
+    await page.keyboard.press('Enter'); await sheet(page).waitFor({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(300);
+    const keyed = await ring(page);
+    ok(tapped && tapped[0] === '⭐' && tapped[1] === 'none' && keyed && keyed[0] === '📚' && keyed[1] === 'solid',
+      `opened by a tap, the current emoji has no keyboard ring; opened with Enter, it does (${JSON.stringify(tapped)}, ${JSON.stringify(keyed)})`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     const esc = [!(await sheet(page).count()), await got(page, ik), await onButton(page, ik)];
     await open(page, ik); await page.mouse.click(1250, 700); await page.waitForTimeout(300);
     const away = [!(await sheet(page).count()), await got(page, ik)];
@@ -1788,9 +1821,9 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     for (let i = 0; i < 8; i++) { await page.locator('#emoji-sheet .b21ep-tab').nth(i).click(); await page.waitForTimeout(100); (await cells(page)).forEach(c => all.add(c)); }
     const leftIn = LEFT.filter(e => all.has(e) || all.has(e + '️'));
     const none = [];
-    for (const q of ['beer', 'cigarette', 'slot machine', 'sexy', 'drunk']) { const r = await search(page, q); none.push([q, r.length ? r.join('') : (await page.locator('#emoji-sheet .b21ep-none').isVisible() ? 'none' : '?')]); }
+    for (const q of ['beer', 'cigarette', 'slot machine', 'sexy', 'drunk', '🍺', '🖕']) { const r = await search(page, q); none.push([q, r.length ? r.join('') : (await page.locator('#emoji-sheet .b21ep-none').isVisible() ? 'none' : '?')]); }
     ok(all.size > 1500 && LEFT.length === 14 && !leftIn.length && none.every(([q, r]) => !LEFT.some(e => r.includes(e)) && (!/sexy|drunk/.test(q) || r === 'none')),
-      `the 14 grown-up emoji are in no tab (${all.size} emoji${leftIn.length ? '; found ' + leftIn.join('') : ''}) and no search, and sexy and drunk find nothing (${none.map(x => x.join(' ')).join(', ')})`);
+      `the 14 grown-up emoji are in no tab (${all.size} emoji${leftIn.length ? '; found ' + leftIn.join('') : ''}) and no search, not even typed or pasted in, and sexy and drunk find nothing (${none.map(x => x.join(' ')).join(', ')})`);
     ok(all.has('🇲🇽'), 'flags show on a device that draws them');
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 
@@ -1843,16 +1876,30 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await p2.ctx.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
-  ['Emoji picker in the page: a 21Board app and the dev window (48 px targets, a pick, Escape), and offline after an update', async (browser) => {
+  ['Emoji picker in the page: a 21Board app and the dev window (48 px targets, a panel that fills a small page, clear of an app’s tab, a card over a faded widget on a big one, tab words in a phone-wide app, a pick, Escape, two quick taps while it loads), and offline after an update', async (browser) => {
     const errors = [];
     const inFrame = (page, re) => page.frames().find(f => re.test(f.url()));
-    // In a widget's own page: Pick emoji, then the picker the SDK draws there.
-    const tryIn = async (page, f, what) => {
+    // In a widget's own page: Pick emoji, then the picker the SDK draws there. fill: it fills the page, else it's a card
+    // over the widget, faded behind it. Either way none of it is under an app's name tab, which sits over the widget's
+    // top edge.
+    const tryIn = async (page, f, what, fill) => {
       await f.locator('#emoji-btn').click();
       const layer = f.locator('[data-b21-emoji] .b21ep');
       const up = await layer.waitFor({ timeout: 5000 }).then(() => true, () => false);
       await page.waitForTimeout(300);
       const cell = up ? await f.locator('[data-b21-emoji] .b21ep-cell').first().boundingBox() : null;
+      const fe = await (await f.frameElement()).boundingBox();
+      const tab = await page.evaluate(() => { const p = document.querySelector('#tab:not([hidden]) .pill'), r = p && p.getBoundingClientRect(); return r && r.width ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null; });
+      const look = up ? await f.locator('html').evaluate((html, [fe, tab]) => {
+        const host = document.querySelector('[data-b21-emoji]'), r = host.shadowRoot.querySelector('.b21ep').getBoundingClientRect();
+        const bg = getComputedStyle(host).backgroundColor, a = /rgba?\(([^)]+)\)/.exec(bg), alpha = a ? (a[1].split(/[ ,/]+/)[3] === undefined ? 1 : +a[1].split(/[ ,/]+/)[3]) : 0;
+        // The tab in this page's px.
+        const k = fe.width / innerWidth, t = tab && { l: (tab.l - fe.x) / k, t: (tab.t - fe.y) / k, r: (tab.r - fe.x) / k, b: (tab.b - fe.y) / k };
+        const clear = !t || r.right <= t.l || r.left >= t.r || r.bottom <= t.t || r.top >= t.b;
+        const edges = r.left <= 0.5 && r.right >= innerWidth - 0.5 && r.bottom >= innerHeight - 0.5 && (t ? r.top <= 2 * t.b : r.top <= 0.5);
+        return { fills: edges && clear, clear, faded: alpha >= 0.5 || /color\(srgb/.test(bg), size: `${Math.round(r.width)} × ${Math.round(r.height)} at ${Math.round(r.left)}, ${Math.round(r.top)} in ${innerWidth} × ${innerHeight}${t ? `, the app’s tab ${Math.round(t.l)}–${Math.round(t.r)} × ${Math.round(t.t)}–${Math.round(t.b)}` : ''}`, bg };
+      }, [fe, tab]) : {};
+      ok(up && (fill ? look.fills : !look.fills && look.faded && look.clear), `${what}: ${fill ? `it fills the page${tab ? ' below the app’s tab' : ''}` : 'a card over the widget, faded behind it'} (${look.size}, ${look.bg})`);
       if (up) await f.locator('[data-b21-emoji] .b21ep-cell[data-ch="🌈"]').first().click();
       await page.waitForTimeout(300);
       const picked = await f.locator('#emoji-got').textContent();
@@ -1871,8 +1918,52 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       await page.goto(BASE + '__app/sdk-playground.html');
       let f = null;
       await eventually(async () => { f = inFrame(page, /widgets\/sdk-playground\/index\.html/); return !!f && await f.evaluate(() => !!window.Board21 && !!Board21.context && Board21.context.host === 'app'); }, 10000);
-      if (f) await tryIn(page, f, 'In a 21Board app');
-      else ok(false, 'the Playground runs as an app');
+      if (f) {
+        // Two quick taps while its code loads, on a slow network: one picker, and one Escape closes it.
+        const pickers = () => f.locator('[data-b21-emoji]').count();
+        await ctx.route('**/sdk/emoji/picker.js', async r => { await new Promise(res => setTimeout(res, 400)); await r.continue(); });
+        await f.locator('#emoji-btn').dblclick(); await page.waitForTimeout(1200);
+        const two = await pickers();
+        await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+        ok(two === 1 && await pickers() === 0, `two quick taps on Pick emoji while it loads open one picker, and one Escape closes it (${two}, then ${await pickers()})`);
+        await tryIn(page, f, 'In a 21Board app at 1366 × 768', false);
+      } else ok(false, 'the Playground runs as an app');
+      await ctx.close();
+    }
+    // ---- A phone-wide app, in each window language: every tab fits the row (smaller words, else pictures only).
+    {
+      const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true });
+      await ctx.route(BASE + '__app/sdk-playground.html', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>SDK Playground</title>
+<script src="${BASE}widgets/registry.js"></script><script>BOARD21_WIDGETS.find(w => w.id === 'sdk-playground').languages = ['en', 'es', 'ru', 'uk'];</script>
+<script src="${BASE}sdk/app.js" data-widget="sdk-playground"></script><script src="${BASE}sdk/app-words.js"></script></head><body></body></html>` }));
+      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+      await page.goto(BASE + '__app/sdk-playground.html');
+      const app = l => page.frames().find(x => /^b21-board:app-/.test(x.name()) && (l === 'en' ? !x.name().includes(';') : x.name().endsWith(';' + l)));
+      const fits = [];
+      for (const l of ['es', 'ru', 'uk']) {
+        // The app's Language, on its Settings (its name ⌄ opens Settings: the Playground has no list of its own).
+        await page.locator('#barbtn:visible, #tabbtn:visible').first().click(); await page.waitForTimeout(250);
+        if (await page.locator('#pop [data-id="app:settings"]').isVisible()) await page.click('#pop [data-id="app:settings"]');
+        await page.waitForTimeout(700);
+        if (await page.locator('#rows [data-id="app:page:language"]').isVisible()) { await page.click('#rows [data-id="app:page:language"]'); await page.waitForTimeout(300); }
+        await page.click(`#rows [data-id="app:lang:${l}"]`);
+        await page.click('#done'); await page.waitForTimeout(700);
+        let f = null;
+        await eventually(async () => { f = app(l); return !!f && await f.evaluate(() => !!window.Board21 && !!Board21.context && Board21.context.host === 'app' && !!document.getElementById('emoji-btn')).catch(() => false); }, 10000);
+        if (!f) { fits.push(l + ' didn’t start'); continue; }
+        await f.locator('#emoji-btn').tap(); await f.locator('[data-b21-emoji] .b21ep-tab').first().waitFor({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(300);
+        fits.push(await f.locator('html').evaluate((html, l) => {
+          const sh = document.querySelector('[data-b21-emoji]').shadowRoot, row = sh.querySelector('.b21ep-tabs'), rr = row.getBoundingClientRect();
+          const how = sh.querySelector('.b21ep-icons') ? 'pictures only' : sh.querySelector('.b21ep-tight') ? 'smaller words' : 'words';
+          const tabs = Array.from(sh.querySelectorAll('.b21ep-tab')), past = tabs.filter(t => t.getBoundingClientRect().right > rr.right + 0.5).map(t => t.textContent);
+          const cut = tabs.filter(t => { const s = t.querySelector('span'); return s.getBoundingClientRect().width > 2 && s.scrollWidth > s.clientWidth + 1; }).map(t => t.textContent);
+          return `${l} ${how}: ${row.scrollWidth <= row.clientWidth + 1 && !past.length && !cut.length ? 'fits' : 'past ' + past.join(', ') + ' cut ' + cut.join(', ')}`;
+        }, l));
+        await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+        await f.locator('[data-b21-emoji]').waitFor({ state: 'detached', timeout: 2000 }).catch(() => {});
+        if (l === 'uk') await tryIn(page, f, 'In a 360 × 740 app', true);
+      }
+      ok(fits.length === 3 && fits.every(x => x.endsWith('fits')), `in a 360 px-wide app, every tab fits the row in each language (${fits.join('; ')})`);
       await ctx.close();
     }
     // ---- The dev window: the widget's own file, opened on its own.
@@ -1885,7 +1976,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
         for (const x of page.frames()) if (await x.evaluate(() => !!window.Board21 && !!Board21.context && Board21.context.host === 'dev' && !!document.getElementById('emoji-btn')).catch(() => false)) { f = x; return true; }
         return false;
       }, 15000);
-      if (f) await tryIn(page, f, 'In the dev window');
+      if (f) await tryIn(page, f, 'In the dev window', true);
       else ok(false, 'the Playground runs in the dev window');
       await ctx.close();
     }

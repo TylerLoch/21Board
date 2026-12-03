@@ -8,7 +8,8 @@
  *
  *   Board21Emoji.load()           loads the data in this folder (emoji.json, school.json, and words-<lang>.json), once
  *   Board21Emoji.open(options)    draws a picker in options.mount: { kind: 'board' | 'page', lang, locale, words, value,
- *                                 title, done(emoji | null, how) }. how: 'pick', 'key' (Escape or ✕), or 'outside'.
+ *                                 title, keyboard, done(emoji | null, how) }. how: 'pick', 'key' (Escape or ✕), or
+ *                                 'outside'. keyboard: it was opened from the keyboard, so the keyboard's ring shows.
  *                                 Returns { root, close(emoji, how) }.
  *   Board21Emoji.suggest(text, lang)   the emoji for a name a teacher types, or null (after load())
  *
@@ -26,7 +27,7 @@
   const SECS = ['subjects', 'supplies', 'routines', 'feelings', 'food', 'play', 'places', 'people'];
   const TABS = ['school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'];
   const RECENT_KEY = '21board-emoji-recent', TONE_KEY = '21board-emoji-tone', RECENT_MAX = 24;
-  const PIC = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+  const PIC = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;   // (a keycap, such as 1️⃣, is a digit and U+20E3)
   const FLAG = /[\u{1F1E6}-\u{1F1FF}]|[\u{E0061}-\u{E007A}]/u;
   const MB = /\p{Emoji_Modifier_Base}/u, TONES = ['\u{1F3FB}', '\u{1F3FC}', '\u{1F3FD}', '\u{1F3FE}', '\u{1F3FF}'];
   const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif';
@@ -192,8 +193,16 @@
   function search(q, li, tone) {
     index();
     const out = [];
-    try { for (const g of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(q)) if (PIC.test(g.segment) && !out.includes(g.segment)) out.push(g.segment); } catch (e) { /* no Segmenter */ }
-    const qs = words(q.replace(/\p{Extended_Pictographic}/gu, ' '));
+    // An emoji typed or pasted in: itself first, when the picker has it and the device draws it.
+    try {
+      for (const g of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(q)) {
+        const e = PIC.test(g.segment) && entryOf(g.segment);
+        if (!e || !shows(e)) continue;
+        const ch = toned(e, TONES.findIndex(x => g.segment.includes(x)) + 1);
+        if (!out.includes(ch)) out.push(ch);
+      }
+    } catch (e) { /* no Segmenter */ }
+    const qs = words(q.replace(/[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}/gu, ' '));
     if (!qs.length) return out;
     const qFull = qs.join(' ');
     const run = (qq, mode) => {
@@ -319,6 +328,17 @@
 .b21ep-bubble .big { font-size: calc(var(--glyph) * 2); line-height: 1; font-family: ${EMOJI_FONT}; }
 .b21ep-bubble .nm { max-width: 200px; font-weight: 700; font-size: 16px; line-height: 1.2; text-align: center; }
 .b21ep-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The keyboard's ring after keys only: the open's, or one in the picker. (Where the board opens it for a widget, the
+   browser can't tell how it was opened.) */
+.b21ep-keys :is(.b21ep-tab, .b21ep-cell, .b21ep-tone, .b21ep-btn, .b21ep-clear):focus { outline: 3px solid var(--ep-accent); outline-offset: -3px; }
+.b21ep-pointer :is(.b21ep-tab, .b21ep-cell, .b21ep-tone, .b21ep-btn, .b21ep-clear):focus-visible { outline: none; }
+/* Tab words that don't fit: smaller, then pictures only. */
+.b21ep-tight .b21ep-tab { min-width: 0; padding: 0 1px; font-size: 12px; letter-spacing: -.03em; }
+.b21ep-icons .b21ep-tab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.b21ep-icons .b21ep-tab svg { width: 26px; height: 26px; }
+/* In the page, filling it: a panel, as the window's own. Below an app's name tab, its top corners stay round. */
+.b21ep-fill > .b21ep { border-radius: 0; box-shadow: none; }
+.b21ep-fill.b21ep-below > .b21ep { border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px var(--ep-border); }
 @media (prefers-reduced-motion: reduce) { .b21ep-in { animation: none; } }
 `;
 
@@ -375,6 +395,10 @@
     const root = h('div', { class: 'b21ep' + (reduce ? '' : ' b21ep-in'), 'data-kind': o.kind === 'board' ? 'board' : 'page', role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title || t('title'), lang: { en: 'en-US', es: 'es-US', ru: 'ru', uk: 'uk' }[lang], translate: 'no', tabindex: '-1' },
       [h('div', { class: 'b21ep-top' }, [searchBox, toneBtn, closeBtn]), tonesEl, tabsEl, body, foot, bubble, live]);
     root.addEventListener('animationend', () => root.classList.remove('b21ep-in'), { once: true });
+    // The keyboard's ring shows after keys, the open's or one in it, and not after a mouse, a finger, or a pen.
+    const keys = on => { root.classList.toggle('b21ep-keys', on); root.classList.toggle('b21ep-pointer', !on); };
+    keys(o.keyboard === true);
+    root.addEventListener('pointerdown', () => keys(false), true);
     const where = o.mount.getRootNode ? o.mount.getRootNode() : document;
     if (!where.querySelector || !where.querySelector('style[data-b21ep]')) {
       const st = h('style', { 'data-b21ep': '' }); st.textContent = CSS;
@@ -436,7 +460,7 @@
         else parts.push(h('div', { class: 'b21ep-none', text: t('none') }));
         live.textContent = t('found', r.length);
       } else if (P.tab === 0) {
-        const rec = P.recent.slice(0, cols() * 2);
+        const rec = P.recent.filter(ch => { const e = entryOf(ch); return !!e && shows(e); }).slice(0, cols() * 2);
         if (rec.length) parts.push(h('div', { role: 'group', 'aria-label': t('recent') }, [heading(t('recent'), 'recent'), grid(rec)]));
         SECS.forEach(s => parts.push(h('div', { role: 'group', 'aria-label': t('group.' + s) }, [heading(t('group.' + s)), grid(SCHOOL[s].filter(shows).map(e => toned(e, P.tone)))])));
       } else {
@@ -478,7 +502,7 @@
       const hit = body.querySelector('.b21ep-cell.hit');
       if (hit) hit.classList.remove('hit');
       setCur(c);
-      if (!P.quiet) { preview(c.dataset.ch); if (root.classList.contains('compact') && c.matches(':focus-visible')) showBubble(c); }
+      if (!P.quiet) { preview(c.dataset.ch); if (root.classList.contains('compact') && root.classList.contains('b21ep-keys')) showBubble(c); }
     });
     body.addEventListener('focusout', () => { if (!pressed) bubble.hidden = true; });
     // Under a finger or a pen: a bigger preview above the target, with its name. It goes when the finger lifts.
@@ -538,6 +562,7 @@
     const focusables = () => [input, clear.hidden ? null : clear, toneBtn, closeBtn, P.toneOpen ? tonesEl.querySelector('.b21ep-tone[tabindex="0"]') : null, tabsEl.children[P.tab], cur].filter(Boolean);
     root.addEventListener('keydown', e => {
       e.stopPropagation();   // (the board's own keys, and the SDK's Escape, never act while it's open)
+      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) keys(true);
       const tg = e.composedPath ? e.composedPath()[0] : e.target;
       // Escape: the skin tones first, then a search with words in it, then the picker.
       if (e.key === 'Escape') { e.preventDefault(); if (P.toneOpen) { setToneOpen(false); toneBtn.focus(); } else if (input.value) clearSearch(); else close(null, 'key'); return; }
@@ -574,8 +599,16 @@
       }
     });
 
-    // A short picker hides its preview row, so the grid keeps room.
-    function fit() { root.classList.toggle('compact', root.clientHeight > 0 && root.clientHeight < 400); }
+    // A short picker hides its preview row, so the grid keeps room. Tab words that don't fit get smaller, and if they
+    // still don't, only the pictures show, each with its word as its name and tooltip.
+    function fit() {
+      root.classList.toggle('compact', root.clientHeight > 0 && root.clientHeight < 400);
+      root.classList.remove('b21ep-tight', 'b21ep-icons');
+      const over = () => tabsEl.clientWidth > 0 && tabsEl.scrollWidth > tabsEl.clientWidth + 1;
+      if (over()) { root.classList.add('b21ep-tight'); if (over()) root.classList.add('b21ep-icons'); }
+      const icons = root.classList.contains('b21ep-icons');
+      Array.from(tabsEl.children).forEach(b => { if (icons) b.title = b.textContent; else b.removeAttribute('title'); });
+    }
     function close(ch, how) {
       if (P.closed) return;
       P.closed = true;

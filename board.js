@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-32';
-  const BOARD_BUILD = 'c1c0ead6';
+  const BOARD_BUILD = 'e02ef3bb';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -2325,7 +2325,7 @@
             host: LAB ? 'dev' : 'board',  // 'dev': the widget dev window (the SDK then reports errors to it)
             kiosk: KIOSK,                 // ChromeOS kiosk: links can't open new windows, no file access by default
             locked: !!Lock.mode(),        // the board is locked (section 12b): a widget can hold back its own editing
-            emojiSheet: !LAB && !this.widget.sealed   // Board21.pickEmoji() asks the board for its sheet (section 11a)
+            emojiSheet: !LAB              // Board21.pickEmoji() asks the board for its sheet (section 11a), an uploaded file's too
           };
           if (Timers.follows(this)) context.timers = Timers.forInit(this);   // (the Traffic Light and the Clock only)
           if (Timers.rings(this)) { context.ring = Timers.ringInfo(); this.ringSig = JSON.stringify(context.ring); }   // (Board Sync's ring device: the Timer and the Task Timer)
@@ -3512,6 +3512,7 @@
       }
       if (Menu.win) Menu.position();
       if (Picker.side) Picker.fitMore();
+      EmojiSheet.place();   // (beside its window where the window is now)
     });
   }
 
@@ -4621,8 +4622,9 @@
   // squeezes it. It closes on a pick, Escape, or its ✕, and the keyboard goes back to the window (the SDK puts it on the
   // widget's button). A tap anywhere outside closes it too and goes where it was tapped, as do Lock, another widget asking,
   // a page switch, and its window closing. The widget sends the picker's words in the window's language (the common
-  // words b21.emoji.*). Not in the dev window, nor for an uploaded file: there the SDK draws it in the widget's page
-  // (init context.emojiSheet). Recent picks and the skin tone are the picker's, on this device only.
+  // words b21.emoji.*), shown only as text, as its menu's are; an uploaded file's too, since the sheet is drawn here, in
+  // the board's page, and the file only gets an emoji back. Not in the dev window: there the SDK draws it in the
+  // widget's page (init context.emojiSheet). Recent picks and the skin tone are the picker's, on this device only.
   const EmojiSheet = {
     win: null,      // the window it's open for
     req: null,      // { win, reqId }: the widget's request, from asking until it's answered
@@ -4676,7 +4678,7 @@
       this.win = win;
       const lang = Lang.want(win);
       this.handle = E.open({
-        mount: box, kind: 'board', lang, locale: LANG_LOCALES[lang], words: this.words(m.words),
+        mount: box, kind: 'board', lang, locale: LANG_LOCALES[lang], words: this.words(m.words), keyboard: m.keyboard === true,
         value: typeof m.value === 'string' ? m.value.slice(0, 32) : null, title: String(m.title || '').slice(0, 80),
         done: (ch, how) => this.done(req, ch, how)
       });

@@ -306,18 +306,18 @@ if (emoji) { task.emoji = emoji; Board21.save(state); }
 
 | Call | Description |
 | --- | --- |
-| `Board21.pickEmoji(options)` | Opens the picker. `options.value`: the emoji you have now, marked in the picker. `options.title`: its name for screen readers, in the window's language. Resolves with the emoji picked, or `null` when it's closed. The keyboard goes back to your button. It never opens on a locked board: you get `null`. |
+| `Board21.pickEmoji(options)` | Opens the picker. `options.value`: the emoji you have now, marked in the picker. `options.title`: its name for screen readers, in the window's language. Resolves with the emoji picked, or `null` when it's closed. The keyboard goes back to your button. On a locked board it gives `null`. |
 | `Board21.suggestEmoji(text)` | The emoji for a name the teacher types, such as `'Story time'` 📖, or `null`. Whole words only, from 3 letters on. Wait until typing stops, and stop suggesting once the teacher picks one. |
 
 - **Where it opens.** Inside 21Board, the board draws it as a sheet beside your window, at the size of its menus, or
-  over the window when there's no room. A small window never squeezes it. In a 21Board app, the dev window, or your
-  widget on its own, the SDK draws the same picker in your page, with 48 px targets on that screen. So does an older
-  board, one without `context.emojiSheet`.
+  over the window when there's no room. A small window never squeezes it. In a 21Board app, the dev window, your
+  widget on its own, or an older board without `context.emojiSheet`, the SDK draws the same picker in your page, with
+  48 px targets on that screen. It fills a small page.
 - **What it has.** The School tab first, with class pictures and our own names for them. Then Faces, Nature, Food,
   Places, Play, Objects, and Symbols. Recent picks, search in all four languages and parts of words, and one skin tone
   that sticks. Each device shows its own emoji, and one it can't draw stays hidden. The rude hand, cigarettes,
   alcohol, the 18+ sign, a slot machine, and a biting lip are left out.
-- **What you save.** The emoji itself, such as `'🧑🏽‍🏫'`. Never the name shown: every language shows the same picture.
+- **What you save.** The emoji itself, such as `'🧑🏽‍🏫'`. Never the name shown. Every language shows the same picture.
 - **Its words** are the common words `b21.emoji.*`, in the window's language. You add none.
 - **Stored on the device only.** Recent picks and the skin tone are shared by every widget on the device. Never in a
   board, Board Sync, or online. Its code and data are in `sdk/emoji/`, loaded the first time it opens, and kept offline.

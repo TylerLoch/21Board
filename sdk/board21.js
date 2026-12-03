@@ -341,7 +341,7 @@
       'b21.emoji.group.routines': { note: 'A heading on the School tab: parts of the day, such as line up, clean up, or a bathroom break.',
         en: 'Routines',
         es: 'Rutinas',
-        ru: 'Режим дня',
+        ru: 'Режим',
         uk: 'Режим дня' },
       'b21.emoji.group.feelings': { note: 'A heading on the School tab: feelings, as in the Zones Check-in.',
         en: 'Feelings',
@@ -1075,7 +1075,11 @@
   // board, this draws the same picker in the page, at a size that keeps its emoji 48 px or more on the screen. Its words
   // are the common words b21.emoji.*, in the window's language. It never opens while the board is locked.
   var emojiBase = /sdk\/board21(\.min)?\.js$/.test(sdkFile) ? sdkFile.replace(/board21(\.min)?\.js$/, '') + 'emoji/' : '';
-  var emojiScript = null, emojiLayer = null, emojiAsk = null;
+  var emojiScript = null, emojiLayer = null, emojiAsk = null, emojiSeq = 0;
+  // Whether the last press came from the keyboard. The picker shows the keyboard's ring only then, or after a key in it.
+  var emojiKeys = false;
+  window.addEventListener('keydown', function () { emojiKeys = true; }, true);
+  window.addEventListener('pointerdown', function () { emojiKeys = false; }, true);
   function loadEmoji() {
     if (window.Board21Emoji) return Promise.resolve(window.Board21Emoji);
     if (emojiScript) return emojiScript;
@@ -1101,24 +1105,37 @@
     });
     return out;
   }
-  // In the page: over the widget, centered, at its own size (the board's sheet's, 520 × 600), or the whole page if
-  // that's smaller. A tap outside closes it. Resolves with { emoji, focus }.
+  // In the page: the whole page, as a panel, when the page is less than half again the picker's own size (the board's
+  // sheet's, 520 × 600). In a 21Board app it starts below the app's name tab, which sits over the widget's top edge. On a
+  // bigger page, that size, centered over the widget, with the widget faded behind it. A tap outside closes it. Resolves
+  // with { emoji, focus }.
   function pickInPage(value, title) {
+    var ask = ++emojiSeq;
     if (emojiLayer) emojiLayer.close(null, 'outside');
     return loadEmoji().then(function (E) {
+      if (ask !== emojiSeq) return { emoji: null, focus: false };   // (asked again while it loaded: that one opens)
+      if (emojiLayer) emojiLayer.close(null, 'outside');
       return new Promise(function (resolve) {
         var zoom = (context && context.window && context.window.zoom) || 1;
-        var z = Math.max(0.8, 0.8 / zoom), M = 8;
+        var z = Math.max(0.8, 0.8 / zoom), M = 8, top = context && context.host === 'app' ? 44 / zoom : 0;   // (the tab's 44 px)
         var host = document.createElement('div');
         host.setAttribute('data-b21-emoji', '');
         host.setAttribute('data-b21-chrome', '');
-        host.style.cssText = 'position:fixed;inset:0;z-index:2147483646;margin:0;padding:0;border:0;background:none';
+        host.style.cssText = 'position:fixed;inset:0;z-index:2147483646;margin:0;padding:0;border:0;' +
+          'background:rgba(255,255,255,.85);background:color-mix(in srgb, var(--b21-bg, #fff) 85%, transparent)';
         var shadow = host.attachShadow({ mode: 'open' });
         var box = document.createElement('div');
         shadow.appendChild(box);
         var place = function () {
-          var w = Math.min(520, Math.max(160, (window.innerWidth - 2 * M) / z)), h = Math.min(600, Math.max(160, (window.innerHeight - 2 * M) / z));
-          box.style.cssText = 'position:absolute;zoom:' + z + ';width:' + w + 'px;height:' + h + 'px;left:' + Math.max(0, (window.innerWidth / z - w) / 2) + 'px;top:' + Math.max(0, (window.innerHeight / z - h) / 2) + 'px';
+          var vw = window.innerWidth, vh = window.innerHeight;
+          if (vw < 1.5 * 520 * z || vh < 1.5 * 600 * z) {
+            box.className = top ? 'b21ep-fill b21ep-below' : 'b21ep-fill';
+            box.style.cssText = 'position:absolute;zoom:' + z + ';left:0;top:' + top / z + 'px;width:' + vw / z + 'px;height:' + (vh - top) / z + 'px';
+          } else {
+            var w = Math.min(520, (vw - 2 * M) / z), h = Math.min(600, (vh - 2 * M) / z);
+            box.className = '';
+            box.style.cssText = 'position:absolute;zoom:' + z + ';width:' + w + 'px;height:' + h + 'px;left:' + (vw / z - w) / 2 + 'px;top:' + (vh / z - h) / 2 + 'px';
+          }
           if (handle && handle.fit) handle.fit();
         };
         var handle = null;
@@ -1130,7 +1147,7 @@
           emojiLayer = null;
           resolve({ emoji: ch, focus: how !== 'outside' });
         };
-        handle = E.open({ mount: box, kind: 'page', lang: language, locale: currentLocale(), words: emojiWords(), value: value, title: title, done: done });
+        handle = E.open({ mount: box, kind: 'page', lang: language, locale: currentLocale(), words: emojiWords(), value: value, title: title, keyboard: emojiKeys, done: done });
         place();
         window.addEventListener('resize', place);
         host.addEventListener('pointerdown', function (e) { if (e.composedPath && e.composedPath()[0] === host) handle.close(null, 'outside'); });
@@ -1148,11 +1165,11 @@
         resolve: function (r) { if (emojiAsk && emojiAsk.id === id) emojiAsk = null; resolve(r && typeof r === 'object' ? r : { emoji: null, focus: false }); },
         reject: function () { if (emojiAsk && emojiAsk.id === id) emojiAsk = null; resolve({ emoji: null, focus: false }); }
       };
-      post('emoji', { reqId: id, value: value, title: title, language: language, locale: currentLocale(), words: emojiWords() });
+      post('emoji', { reqId: id, value: value, title: title, language: language, locale: currentLocale(), words: emojiWords(), keyboard: emojiKeys });
     });
   }
-  // The emoji itself, never longer than one emoji can be.
-  var EMOJI_RE = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+  // The emoji itself, never longer than one emoji can be. (A keycap, such as 1️⃣, is a digit and U+20E3.)
+  var EMOJI_RE = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
   function emojiOrNull(v) { return typeof v === 'string' && v.length <= 32 && EMOJI_RE.test(v) ? v : null; }
 
   // ---------------------------------------------------------- public API

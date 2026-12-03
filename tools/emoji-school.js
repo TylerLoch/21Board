@@ -190,11 +190,12 @@ module.exports = {
     '🍌': 'Banana|Plátano|Банан|Банан', '🍇': 'Grapes|Uvas|Виноград|Виноград', '🍓': 'Strawberry|Fresa|Клубника|Полуниця',
     '🥕': 'Carrot|Zanahoria|Морковь|Морква', '🥪': 'Sandwich|Sándwich|Бутерброд|Бутерброд', '🍽️': 'Lunch|Almuerzo|Обед|Обід',
     '🍕': 'Pizza|Pizza|Пицца|Піца',
-    '🛝': 'Playground|Área de juegos|Площадка|Майданчик', '⚽': 'Soccer|Futbol|Футбол|Футбол',
+    '⚽': 'Soccer|Futbol|Футбол|Футбол',
     '🥏': 'Frisbee|Frisbee|Фрисби|Фрисбі', '⭐': 'Star|Estrella|Звёздочка|Зірочка', '🏆': 'Trophy|Trofeo|Кубок|Кубок',
     '🏥': 'Nurse’s office|Enfermería|Медпункт|Медпункт', '🏟️': 'Gym|Gimnasio|Спортзал|Спортзал',
     '🧑‍🤝‍🧑': 'Friends|Amigos|Друзья|Друзі', '👥': 'Small group|Grupo pequeño|Малая группа|Мала група',
-    '🧒': 'Child|Niño|Ребёнок|Дитина'
+    '🧑‍🏫': 'Teacher|Maestro o maestra|Педагог|Педагог', '👩‍🏫': 'Woman teacher|Maestra|Учительница|Учителька',
+    '👨‍🏫': 'Man teacher|Maestro|Учитель|Учитель', '🧒': 'Child|Niño o niña|Ребёнок|Дитина'
   },
   extra: [
     ['🧴', 'glue, glue stick', 'pegamento, resistol, lápiz adhesivo', 'клей', 'клей'],
