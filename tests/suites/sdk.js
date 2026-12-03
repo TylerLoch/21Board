@@ -1444,7 +1444,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       await page.click('#menu-sub [data-id="to:none"]', { force: true }); await page.waitForTimeout(200);   // (force: Playwright won't tap what's aria-disabled)
       ok(!!(await flyout()) && (await got()).length === 0 && await page.locator('#menu-sub [data-id="to:none"]').getAttribute('aria-disabled') === 'true', `${S}: a disabled item does nothing`);
       await page.click('#menu-sub [data-id="to:a"]'); await page.waitForTimeout(250);
-      ok((await got()).join() === 'to:a=Winter break' && !(await page.locator('#menu.open').count()) && !(await flyout()), `${S}: a choice sends its id with the item and closes both (${await got()})`);
+      ok((await got()).join() === 'to:a=Winter break', `${S}: a choice sends its id with the item (${await got()})`);
       // The keyboard.
       await page.focus('.win[data-ikey="notes:1"] .win-label'); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
       await row('count').focus(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200);

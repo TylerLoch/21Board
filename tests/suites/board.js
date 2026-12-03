@@ -778,14 +778,18 @@ module.exports = T => {
     // A row as drawn: its state for a screen reader, and its check.
     const state = id => page.evaluate(id => {
       const b = [...document.querySelectorAll('#menu [data-act="widget"], #menu-sub [data-act="widget"]')].find(b => b.dataset.id === id);
-      return b ? { checked: b.getAttribute('aria-checked'), tick: !!b.querySelector('svg.check') } : null;
+      return b ? { checked: b.getAttribute('aria-checked'), tick: !!b.querySelector('svg.check'), greyed: b.disabled || b.getAttribute('aria-disabled') === 'true' } : null;
     }, id);
+    // The menu as drawn: its box, its open title's, its rows, and any word cut off (a label or value wider than its room).
     const boxes = () => page.evaluate(() => {
       const box = e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
       const m = document.getElementById('menu'), l = document.querySelector('.win-label.open');
-      return { menu: box(m), label: l && box(l), scrolls: m.scrollHeight > m.clientHeight + 1, cols: m.classList.contains('cols'), vh: innerHeight, vw: innerWidth,
+      return { menu: box(m), label: l && box(l), scrolls: m.scrollHeight > m.clientHeight + 1, cols: m.classList.contains('cols'), tight: m.classList.contains('tight'), vh: innerHeight, vw: innerWidth,
+        cut: [...m.querySelectorAll('.menu-item .label, .menu-item .value')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim()),
         rows: [...document.querySelectorAll('#menu .menu-item')].map(e => e.getBoundingClientRect().height), sub: [...document.querySelectorAll('#menu-sub.open .menu-item')].map(e => e.getBoundingClientRect().height) };
     });
+    const fits = b => b.menu.t >= 0 && b.menu.b <= b.vh && b.menu.l >= 0 && b.menu.r <= b.vw && !b.scrolls && !b.cut.length;
+    const covers = b => !!b.label && b.menu.b > b.label.t + 0.5 && b.menu.t < b.label.b - 0.5 && b.menu.r > b.label.l && b.menu.l < b.label.r;
 
     // An on/off row: the Clock's Look › Show seconds. Its ✓ shows, and the menu and Look stay open.
     const clock = await open('clock');
@@ -810,6 +814,21 @@ module.exports = T => {
     const kb = await page.evaluate(() => { const a = document.activeElement; return { id: a.dataset.id, checked: a.getAttribute('aria-checked'), inMenu: !!a.closest('#menu') }; });
     ok(w0 && kb.inMenu && kb.id === 'words' && kb.checked !== w0.checked && await isOpen(), `Enter on Words keeps the menu open, the keyboard on Words, now ${kb.checked === 'true' ? 'checked' : 'not checked'} (${JSON.stringify(kb)})`);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    // A choice that adds rows keeps the menu where it is by its title, and never puts it over the title: the Clock where it
+    // opens, Digital on, then off; a Stopwatch a third of the way down, Beat the record on, then off.
+    const flip = async (id, on) => { await row(id).click(); await eventually(async () => ((await state(id)) || {}).checked === String(on), 3000); await page.waitForTimeout(400); return boxes(); };
+    await menuOf(clock);
+    const j = [await boxes(), await flip('digital', true), await flip('digital', false)], top = b => b.menu.t - b.label.t;
+    ok(j[1].rows.length > j[0].rows.length && j.every(b => Math.abs(top(b) - top(j[0])) <= 1 && fits(b) && !covers(b)),
+      `Digital, which adds rows, keeps the menu in place (its top ${j.map(b => Math.round(b.menu.t)).join(', ')}; rows ${j.map(b => Math.min(...b.rows).toFixed(1)).join(', ')} px)`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const sw = await open('stopwatch');
+    await page.evaluate(ik => { const B = window.__board21, L = B.boundsRect(); B.setRect(ik, { x: 200, y: Math.round(L.h * 0.36), w: 300, h: 200 }); }, sw); await page.waitForTimeout(300);
+    await menuOf(sw);
+    const c = [await boxes(), await flip('record', true), await flip('record', false)];
+    ok(c[1].rows.length > c[0].rows.length && c.every(b => fits(b) && !covers(b)),
+      `Beat the record, on then off, never puts the menu over its title (${c.map(b => Math.round(b.menu.t) + ' to ' + Math.round(b.menu.b)).join(', ')}; title ${Math.round(c[0].label.t)} to ${Math.round(c[0].label.b)})`);
+    await page.keyboard.press('Escape'); await shut(sw);
 
     // A number row: Dice's 3. It's chosen, and the menu stays open. Then Escape closes it, and so does a tap outside.
     const dice = await open('dice');
@@ -854,19 +873,39 @@ module.exports = T => {
     ok(!await isOpen(), 'Subtract one minute closes it');
     await shut(timer);
 
+    // The keyboard on a row that greys out stays on it, and Enter there does nothing: Notes' Larger text, Enter held down.
+    const notes = await open('notes');
+    await page.click(`.win[data-ikey="${notes}"] iframe`); await page.keyboard.type('Morning work'); await page.waitForTimeout(600);
+    await page.focus(`.win[data-ikey="${notes}"] .win-label`); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
+    if (((await state('fit')) || {}).checked === 'true') { await row('fit').click(); await eventually(async () => ((await state('fit')) || {}).checked === 'false', 3000); }
+    await row('bigger').focus();
+    for (let i = 0; i < 30 && !((await state('bigger')) || {}).greyed; i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(150); }
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(150); }
+    const held = await page.evaluate(() => { const a = document.activeElement; return { id: a.dataset.id, dimmed: a.getAttribute('aria-disabled') }; });
+    const typed = await page.frameLocator(`.win[data-ikey="${notes}"] iframe`).locator('textarea').inputValue();
+    ok(((await state('bigger')) || {}).greyed && held.id === 'bigger' && held.dimmed === 'true' && await isOpen() && typed === 'Morning work',
+      `Enter held on Larger text: once it greys out, the keyboard stays on it and Enter does nothing (${JSON.stringify(held)}, “${typed}”)`);
+    await page.keyboard.press('Escape'); await shut(notes);
+
     // The longest menu, the Weather's, fits on the board in one column, with nothing to scroll.
     const wx = await open('weather');
     await menuOf(wx);
     const W = await boxes();
-    ok(W.rows.length >= 20 && W.menu.t >= 0 && W.menu.b <= W.vh && W.menu.l >= 0 && W.menu.r <= W.vw && !W.scrolls && !W.cols,
+    ok(W.rows.length >= 20 && fits(W) && !W.cols,
       `the longest menu, the Weather’s ${W.rows.length} rows, fits on the board in one column (${Math.round(W.menu.t)} to ${Math.round(W.menu.b)} of ${W.vh}; rows ${Math.min(...W.rows).toFixed(1)} px)`);
-    await page.keyboard.press('Escape'); await shut(wx);
+    // Once Board history keeps a version, it has Go back… too: its rows get only as short as they need, not tight.
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.__board21.history.save('Morning')); await page.waitForTimeout(400);
+    await menuOf(wx);
+    const W2 = await boxes();
+    ok(W2.rows.length === W.rows.length + 1 && fits(W2) && !W2.cols && !W2.tight, `with Go back… it still fits, with rows that aren’t tight (${W2.rows.length} rows of ${Math.min(...W2.rows).toFixed(1)} px)`);
+    await page.keyboard.press('Escape');
 
-    // At 1920 × 1080, Size 100%, rows are 50 px: they keep scaling with Size.
-    await page.setViewportSize({ width: 1920, height: 1080 }); await page.evaluate(() => window.__board21.setBoardScale(1)); await page.waitForTimeout(400);
-    await menuOf(clock);
-    const big2 = await boxes();
-    ok(big2.rows.length >= 8 && big2.rows.every(h => h >= 49.9), `at 1920 × 1080, Size 100%, every row is at least 50 px tall (${Math.min(...big2.rows).toFixed(1)} px)`);
+    // The largest size, 1920 × 1080 at Size 200%: it fits there too, with no word cut off.
+    await page.setViewportSize({ width: 1920, height: 1080 }); await page.evaluate(() => window.__board21.setBoardScale(2)); await page.waitForTimeout(400);
+    await menuOf(wx);
+    const W3 = await boxes();
+    ok(W3.rows.length === W2.rows.length && fits(W3), `at 1920 × 1080, Size 200%, it fits too (${Math.round(W3.menu.t)} to ${Math.round(W3.menu.b)} of ${W3.vh}${W3.cut.length ? '; cut off: ' + W3.cut.join(', ') : ''})`);
     await page.keyboard.press('Escape');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

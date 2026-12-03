@@ -252,16 +252,16 @@ Board21.on('menu', (id, item) => { /* 'to:off', 'count:all', … A submenu row i
 ```
 
 A submenu holds plain rows, lines, and headings, up to 16. Its row needs an id and counts as one of the 24. Tapping
-an item in it sends its id, by the rule below. Enter, Space, or the right arrow opens a submenu with the keyboard on
-its checked item, and the left arrow or Escape goes back. An older 21Board shows a submenu row as a plain row that
-sends its id.
+an item in it sends its id. The menu stays open or closes by the rule below. Enter, Space, or the right arrow opens a
+submenu with the keyboard on its checked item, and the left arrow or Escape goes back. An older 21Board shows a
+submenu row as a plain row that sends its id.
 
 Call `menu.set()` again whenever an item's state changes. Icons must be inline `<svg>`; scripts
 and links are stripped. Up to 24 items. A row of swatches or choices counts as one and holds up to 12.
 
 **Choices keep the menu open.** A tap on an on/off row, a choice, a number, or a swatch leaves the menu open, so the
 teacher can make another. Send the items again and the menu shows the new state in place. A submenu stays open the
-same way. A tap on an action, or on a row whose label ends in "…", closes it. So do Escape and a tap outside.
+same way. A tap on an action or a row whose label ends in "…" closes it. So do Escape and a tap outside.
 
 | Kind | After a tap |
 | --- | --- |
@@ -270,8 +270,8 @@ same way. A tap on an action, or on a row whose label ends in "…", closes it. 
 | Action (no `checked`) | Closes |
 | Label ending in "…" | Closes |
 
-Set `keepOpen: true` or `false` on a row where its kind says wrong. A step teachers repeat stays open. An on/off row
-that starts work on the window closes it.
+Set `keepOpen: true` or `false` on a row to change its default. Use `true` for a step teachers repeat, such as Larger
+text. Use `false` for an on/off row that starts work on the window, such as Edit Calendar.
 
 ```js
 { id: 'bigger', label: 'Larger text', keepOpen: true },              // tapped again and again

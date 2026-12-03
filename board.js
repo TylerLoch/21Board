@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-36';
-  const BOARD_BUILD = '8b6de505';
+  const BOARD_BUILD = 'b0ddf4a8';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -4294,7 +4294,7 @@
     win: null,
     confirming: false,
     sub: null,     // the open flyout: 'lang' (Language), 'w:' + a widget row's id (its submenu), or null
-    place: null,   // where it was put: { mode: 'below', 'above', or 'beside', x, y, h, ax, ay (its title's left and top) }
+    place: null,   // where it was put: { mode: 'below', 'above', or 'beside', side: 'right', 'left', or 'mid', x, y, ax, ay (its title's left and top) }
 
     init() {
       this.el = $('#menu');
@@ -4306,7 +4306,7 @@
       }
       this.el.addEventListener('click', e => {
         const b = e.target.closest('[data-act]');
-        if (!b || b.disabled) return;
+        if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
         const w = this.win, act = b.dataset.act, keys = e.detail === 0;   // (0: Enter or Space, not a tap)
         this.act(act, act === 'sub' ? b.dataset.sub : b.dataset.id);
         if (act === 'widget' && this.win === w) this.closeSub();   // (a choice in the menu, which stays open: an open flyout goes)
@@ -4320,8 +4320,8 @@
         if (this.win === w) { if (!this.el.contains(document.activeElement) && !this.subEl.contains(document.activeElement)) { const f = $('button:not(:disabled)', this.el); if (f) f.focus(); } }
         else if (S.wins.get(w.ikey) === w && act !== 'history') w.labelEl.focus();
       });
-      // The arrow keys (and Home, End) go from item to item, as in any menu. Tab goes on working too. ArrowRight on a
-      // submenu row (Language, or a widget's) opens its flyout.
+      // The arrow keys (and Home, End) go from item to item, as in any menu, a greyed widget row too (a screen reader says
+      // it's dimmed). Tab goes on working too. ArrowRight on a submenu row (Language, or a widget's) opens its flyout.
       const arrows = (e, el) => {
         if (!/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) return false;
         const all = $$('button:not(:disabled)', el);
@@ -4369,7 +4369,7 @@
       this.render();
       this.el.classList.add('open');
       this.position();
-      const first = $('button:not(:disabled)', this.el);
+      const first = $('button:not(:disabled):not([aria-disabled="true"])', this.el);
       if (first && document.activeElement === win.labelEl) first.focus();
     },
 
@@ -4407,8 +4407,8 @@
       const w = this.win;
       if (!w) return;
       // Drawn again while open (a widget sends its items again, after a choice or when the theme changes): the item that
-      // had the keyboard keeps it, if it's still there and on. A widget's row that went or turned grey: the item now in
-      // its place takes it.
+      // had the keyboard keeps it while it's there, greyed or not (Larger text at its largest: Enter there then does
+      // nothing). A widget's row that went: the item now in its place takes it.
       const had = this.el.classList.contains('open') && this.el.contains(document.activeElement) ? document.activeElement : null;
       const at = had ? $$('button:not(:disabled)', this.el).indexOf(had) : -1;
       const show = html => {
@@ -4454,7 +4454,7 @@
             `<span class="icon-slot">${i.icon || ''}</span><span class="label">${esc(i.label)}</span>${value}${svg('chevRight', 'more')}</button>`;
           continue;
         }
-        html += `<button class="menu-item" role="${i.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}" ${i.checked !== undefined ? `aria-checked="${i.checked}"` : ''} data-act="widget" data-id="${esc(i.id)}" ${i.disabled ? 'disabled' : ''}>` +
+        html += `<button class="menu-item" role="${i.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}" ${i.checked !== undefined ? `aria-checked="${i.checked}"` : ''} data-act="widget" data-id="${esc(i.id)}" ${i.disabled ? 'aria-disabled="true"' : ''}>` +
           `<span class="icon-slot">${i.icon || ''}</span><span class="label">${esc(i.label)}</span>${value}${check}</button>`;
       }
       endGroup();
@@ -4494,8 +4494,8 @@
       else { this.sub = null; this.subEl.classList.remove('open'); }
     },
     // The flyout's items. Language's: the languages the widget has, each in its own words, the window's checked. A widget
-    // row's: its submenu, drawn as the top level draws items (a greyed one is aria-disabled, so the arrow keys reach it and
-    // a screen reader says it's dimmed). Named by its row.
+    // row's: its submenu, drawn as the top level draws items (a greyed one is aria-disabled, as in the menu). Named by its
+    // row.
     renderSub() {
       const w = this.win;
       const had = this.subEl.contains(document.activeElement) ? document.activeElement.dataset.id : null, at = had ? $$('button', this.subEl).indexOf(document.activeElement) : -1;
@@ -4541,16 +4541,16 @@
       }
     },
 
-    // keep: drawn again or its window moved while open, so it stays where it is, as far from its title as it was.
+    // keep: drawn again, or its window moved, while open. It stays where it is by its title, so it never jumps, its rows
+    // shorter where it grew past the room it has there. Where even those don't fit, it's placed as when it opens.
     position(keep) {
       const w = this.win;
       if (!w) return;
-      const vh = window.innerHeight, M = 8;
+      const vh = window.innerHeight, M = 8, room = vh - 2 * M;
       // offsetWidth/Height: layout size, unaffected by the menu's scale-in animation.
       // (The CSS max-height is lifted while measuring so the full height is seen.)
       const ui = Zoom.ui;   // the menu is drawn at this zoom (CSS zoom: var(--ui)), so its px are scaled
       const size = () => ({ width: this.el.offsetWidth * ui, height: this.el.offsetHeight * ui });
-      // A menu taller than the whole screen gets shorter rows first, then tighter ones (it should never need scrolling).
       this.el.classList.remove('compact', 'tight', 'cols');
       this.el.style.removeProperty('--menu-row');
       const kids = $$(':scope > :not(.menu-group), .menu-group > *', this.el), n = kids.length;
@@ -4560,10 +4560,19 @@
       // too little room to its right, and been squeezed to its min-width, its labels wrapped onto more lines.)
       this.el.style.left = this.el.style.top = '0px';
       let m = size();
-      if (m.height > vh - 2 * M) m = this.shorter(this.el, vh - 2 * M);
-      if (m.height > vh - 2 * M) { this.el.classList.add('compact'); m = size(); }
-      if (m.height > vh - 2 * M) { this.el.classList.add('tight'); m = size(); }
-      if (m.height > vh - 2 * M) {
+      const done = kept => { this.el.style.maxHeight = ''; this.put(m, kept); this.fitChoices(); this.positionSub(); };
+      // (Half a px to spare: a menu put there to the last px may measure a hair over when it's measured again.)
+      const here = keep ? this.keptRoom(m) : 0;
+      if (here > 0) {
+        m = this.shorter(this.el, here + 0.5, 38);
+        if (m.height <= here + 0.5) return done(true);
+      }
+      // A menu taller than the whole screen gets shorter rows first, then compact ones, shorter again as they need, then
+      // tight ones (it should never need scrolling).
+      m = this.shorter(this.el, room, 38);
+      if (m.height > room) { this.el.classList.add('compact'); m = this.shorter(this.el, room, 30); }
+      if (m.height > room) { this.el.classList.add('tight'); m = size(); }
+      if (m.height > room) {
         // Still too tall: two columns, each stacked as a menu is. The second starts at the line or heading nearest the
         // middle, so each group stays whole in one column, or halfway if that doesn't fit. A line at the top or bottom of a
         // column isn't drawn.
@@ -4582,21 +4591,19 @@
           if (i && (sep(e) || e.classList.contains('menu-heading')) && r < rows) { at = i; rows = r; }
         });
         split(at); m = size();
-        if (m.height > vh - 2 * M && at !== half) { split(half); m = size(); }
+        if (m.height > room && at !== half) { split(half); m = size(); }
       }
-      this.el.style.maxHeight = '';
-      this.put(m, keep);
-      this.fitChoices();
-      this.positionSub();
+      done(false);
     },
-    // Rows a little shorter, for a menu or its flyout taller than the room it has: as tall as fits, and never shorter than
-    // a compact menu's. Measured, as a row on two lines (a long title) is taller than the rest. Its size after.
-    shorter(el, room) {
+    // Rows a little shorter, for a menu or its flyout taller than the room it has: as tall as fits, and never under low CSS
+    // px. Measured, as a row on two lines (a long title) is taller than the rest. Its size after; where even low doesn't
+    // fit, its rows as they were.
+    shorter(el, room, low) {
       const ui = Zoom.ui, size = () => ({ width: el.offsetWidth * ui, height: el.offsetHeight * ui });
-      const full = parseFloat(getComputedStyle(el).getPropertyValue('--menu-row')) || 46, rows = $$('.menu-item', el).length, LOW = 38;
+      const full = parseFloat(getComputedStyle(el).getPropertyValue('--menu-row')) || 46, rows = $$('.menu-item', el).length;
       let m = size();
-      if (!rows || full <= LOW) return m;
-      for (let r = clamp(Math.floor(full - (m.height - room) / ui / rows), LOW, full - 1); r >= LOW; r--) {
+      if (m.height <= room || !rows || full <= low) return m;
+      for (let r = clamp(Math.floor(full - (m.height - room) / ui / rows), low, full - 1); r >= low; r--) {
         el.style.setProperty('--menu-row', r + 'px');
         m = size();
         if (m.height <= room) return m;
@@ -4604,18 +4611,30 @@
       el.style.removeProperty('--menu-row');
       return size();
     },
+    // The room an open menu has where it is, by its title (put, keep): below or beside it, down to the screen's foot; above
+    // it, up to the screen's top. 0 where it has none there, as when its title went off screen or it got too wide for its
+    // side of the title.
+    keptRoom(m) {
+      const p = this.place;
+      if (!p) return 0;
+      const a = this.win.labelEl.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
+      if ((p.side === 'right' && a.right + GAP + m.width > vw - M) || (p.side === 'left' && a.left - GAP - m.width < M)) return 0;
+      if (p.mode === 'above') return a.top - GAP - M;
+      const y = p.mode === 'below' ? a.bottom + GAP : p.y + a.top - p.ay;
+      return y < M ? 0 : vh - M - y;
+    },
     // Where it goes. Below the title if it fits, else above, centered on the title; else beside it, as high as it can go.
-    // keep: where it was, moved as far as the title moved, so it never jumps. Its top stays put; above the title, its
-    // bottom. On screen either way.
+    // keep: where it was, by its title (Menu.keptRoom has the room there), so it never jumps: right below it, right above
+    // it, or beside it on the same side, as far up as it was.
     put(m, keep) {
       const a = this.win.labelEl.getBoundingClientRect(), ui = Zoom.ui;
       const vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
       const p = keep && this.place;
-      let x, y, mode;
+      let x, y, mode, side = 'mid';
       if (p) {
-        mode = p.mode;
-        x = clamp(p.x + a.left - p.ax, M, vw - m.width - M);
-        y = clamp((mode === 'above' ? p.y + p.h - m.height : p.y) + a.top - p.ay, M, Math.max(M, vh - m.height - M));
+        ({ mode, side } = p);
+        y = mode === 'below' ? a.bottom + GAP : mode === 'above' ? a.top - GAP - m.height : p.y + a.top - p.ay;
+        x = clamp(side === 'right' ? a.right + GAP : side === 'left' ? a.left - GAP - m.width : p.x + a.left - p.ax, M, vw - m.width - M);
       } else {
         const below = vh - a.bottom - GAP - M, above = a.top - GAP - M;
         if (m.height <= below || m.height <= above) {
@@ -4626,12 +4645,12 @@
           // Neither fits: open beside the title, as high as it can while staying fully on screen.
           mode = 'beside';
           y = clamp(a.top, M, Math.max(M, vh - m.height - M));
-          if (a.right + GAP + m.width <= vw - M) x = a.right + GAP;
-          else if (a.left - GAP - m.width >= M) x = a.left - GAP - m.width;
+          if (a.right + GAP + m.width <= vw - M) { x = a.right + GAP; side = 'right'; }
+          else if (a.left - GAP - m.width >= M) { x = a.left - GAP - m.width; side = 'left'; }
           else x = clamp(a.left + a.width / 2 - m.width / 2, M, vw - m.width - M);
         }
       }
-      this.place = { mode, x, y, h: m.height, ax: a.left, ay: a.top };
+      this.place = { mode, side, x, y, ax: a.left, ay: a.top };
       this.el.style.left = x / ui + 'px';
       this.el.style.top = y / ui + 'px';
     },
@@ -4641,8 +4660,7 @@
       const until = performance.now() + (animate ? 320 : 0);
       const step = () => {
         if (!this.win || !this.place) return;
-        this.put({ width: this.el.offsetWidth * Zoom.ui, height: this.el.offsetHeight * Zoom.ui }, true);
-        this.positionSub();
+        this.position(true);
         if (performance.now() < until) this.followF = requestAnimationFrame(step);
       };
       step();
@@ -4659,8 +4677,10 @@
       if (rowH) f.style.setProperty('--menu-row', rowH); else f.style.removeProperty('--menu-row');
       const ui = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6, room = vh - 2 * M;
       f.style.left = f.style.top = '0px';
-      if (f.offsetHeight * ui > room && !f.classList.contains('compact')) this.shorter(f, room);
-      for (const c of ['compact', 'tight']) if (f.offsetHeight * ui > room) f.classList.add(c);
+      if (!f.classList.contains('compact')) this.shorter(f, room, 38);
+      if (f.offsetHeight * ui > room) f.classList.add('compact');
+      if (!f.classList.contains('tight')) this.shorter(f, room, 30);
+      if (f.offsetHeight * ui > room) f.classList.add('tight');
       const fw = f.offsetWidth * ui, fh = f.offsetHeight * ui;
       const mx = (parseFloat(this.el.style.left) || 0) * ui, my = (parseFloat(this.el.style.top) || 0) * ui, mw = this.el.offsetWidth * ui;
       const rowTop = my + row.offsetTop * ui - this.el.scrollTop * ui;

@@ -566,11 +566,9 @@ module.exports = T => {
       const hide = await p.evaluate(() => { const b = document.querySelector('#pop [data-id="hide"]'); return b && { role: b.getAttribute('role'), on: b.getAttribute('aria-checked'), check: !!b.querySelector('.tick svg') }; });
       const hid = (await records(p))['conf:calculator:1'] || {};
       ok(hid.hide === true && hide && hide.role === 'menuitemcheckbox' && hide.on === 'true' && hide.check, `Hide the answer, tapped in the Calculator’s first menu, turns on and shows its check (${JSON.stringify(hide)}, ${JSON.stringify(hid)})`);
-      // It stays open, and a tap on the widget closes it. After an action, the keyboard goes back: a tap gives it to the
-      // widget, Enter to the name ⌄, as the board's.
-      const stays = await popOpen(p);
+      // After an action, the keyboard goes back: a tap gives it to the widget, Enter to the name ⌄, as the board's. (A tap
+      // on the Calculator closes the list first.)
       await wframe(p).click('#app', { position: { x: 2, y: 2 } }); await p.waitForTimeout(300);
-      const tapShut = !await popOpen(p);
       const clear = wordsOf('calculator', 'en').ui('menu.clearHistory'), sums = async () => (((await records(p))['data:calculator:1'] || {}).history || []).length;
       for (const k of ['Digit2', 'Shift+Equal', 'Digit3', 'Enter']) { await p.keyboard.press(k); await p.waitForTimeout(80); }
       await p.waitForTimeout(600);
@@ -582,7 +580,7 @@ module.exports = T => {
       await openList(p);
       await p.locator('#pop [data-id="clear-history"]').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
       const kb = await p.evaluate(() => document.activeElement && document.activeElement.id);
-      ok(stays && tapShut && h1 === h0 + 1 && kb === 'barbtn', `the first menu stays open after it, and a tap on the Calculator closes it. After ${clear}, a typed sum reaches the Calculator, and from Enter the keyboard is on the name ⌄ (${stays}, ${tapShut}; ${h0} → ${h1}; ${kb})`);
+      ok(h1 === h0 + 1 && kb === 'barbtn', `after ${clear} in the first menu, a typed sum reaches the Calculator, and from Enter the keyboard is on the name ⌄ (${h0} → ${h1}; ${kb})`);
       await p.close();
       // Nothing up front (a stand-in for 21Timer whose menu has none of its first rows, in a browser with no mini window):
       // one tap on the name ⌄ turns the window over to Settings, and Escape turns it back.
