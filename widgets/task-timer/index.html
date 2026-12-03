@@ -1787,12 +1787,13 @@
         const dial = { x: px, y: c.top + pad + (pieH - D) / 2 };
         const sx = px + D + pg, sw = W - pad - sx - (c.low && dial.y + D > H - c.low ? c.cr : 0);
         // (tight: the time would be less than 1.2 times the heads over it. Then stacked, when it can be.)
-        const fit = headsFor(k).length ? columnFit(k, { sw, D, gap, bh, list }, false) : null;
+        const fit = headsFor(k).length ? columnFit(k, { sw, D, gap, bh, list, totF, totInRow }, false) : null;
         return { wide: true, W, H, pad, gap, D, dial, row, rowBox: [RX, H - pad - row.T, RA, row.T], bh, sx, sw, pieH, totF, totW, totInRow,
-          tight: !!fit && fit.topF < 1.2 * Math.max(...fit.hb.list.map(h => h.f)), topF: fit ? fit.topF : 0 };
+          tight: !!fit && fit.topF < 1.2 * Math.max(...fit.hb.list.map(h => h.f)), topF: fit ? fit.topF : 0, pic: !fit || fit.pic };
       };
+      // (the one with room for the current picture over the time first, then the bigger time)
       const G = sideBy(false), G1 = headsFor(k).includes('almost') ? sideBy(true) : null;
-      return (G1 && (!G || G1.topF > G.topF) ? [G1, G] : [G, G1]).filter(Boolean);
+      return (G1 && (!G || (G1.pic && !G.pic) || (G1.pic === G.pic && G1.topF > G.topF)) ? [G1, G] : [G, G1]).filter(Boolean);
     }
 
     // ---- The pie: every slice's true share from 12 o'clock, clockwise. No words in it. In its own px, from its middle:
@@ -2028,8 +2029,9 @@
     }
 
     // The column's heads and time, side by side, G.sw px wide: the heads as big as fits it. Short of room they draw in, so
-    // the time stays bigger than they are. Time's up! and Almost done take two lines when that costs the time nothing.
-    // (bare: the next name alone, under its picture.)
+    // the time stays bigger than they are. Time's up! and Almost done take two lines when that costs the time nothing,
+    // and Almost done only while the current picture over the time still has room (pic: as placeTime sizes it). (bare:
+    // the next name alone, under its picture.)
     function columnFit(k, G, bare) {
       const { sw, D, gap, bh, list } = G, ids = headsFor(k);
       const b1 = sizeButtons(sw, bh, list, false);
@@ -2045,9 +2047,11 @@
         }
         return { hb, topF };
       };
+      const tot = filled && hasTime(k) && !G.totInRow && G.totF ? gap + G.totF * 1.3 : 0;
+      const pic = f => hasTime(k) && Math.floor((D - (f.topF ? f.topF * 1.05 + gap * 1.5 : 0) - btnH - headsH(f.hb) - tot - gap) / INK * 10) / 10 >= Math.max(18, f.topF * 0.6);
       let best = fit(false);
-      if (ids.includes('up') || ids.includes('almost')) { const b = fit(true); if (b.topF >= best.topF) best = b; }
-      return { b1, oneRow, btnH, hb: best.hb, topF: best.topF, headsH: headsH(best.hb) };
+      if (ids.includes('up') || ids.includes('almost')) { const b = fit(true); if (b.topF >= best.topF && (ids.includes('up') || pic(b) || !pic(best))) best = b; }
+      return { b1, oneRow, btnH, hb: best.hb, topF: best.topF, headsH: headsH(best.hb), pic: pic(best) };
     }
 
     function placeTime(k, G) {

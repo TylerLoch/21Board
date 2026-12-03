@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-34';
-  const BOARD_BUILD = '4cbfaa40';
+  const BOARD_BUILD = '232e55f6';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -2480,8 +2480,8 @@
 
   // ---------------------------------------------------------------------
   // The timers a Traffic Light follows (and the Clock): each Timer window open on the page shown that is running,
-  // paused, or done, each Task Timer window there by its current activity (ofTask), and each Timer and Task Timer running
-  // on another page (see away; a Task Timer with Keep going by the activity running there now), as
+  // paused, or done, each Task Timer window there by its current activity (ofTask), each Timer running on another page,
+  // and each Task Timer there running or done (see away; with Keep going, by the activity running there now), as
   // [{ id, endsAt, remaining, warnMs, endedAt }],
   // sorted by id. id is the window's ikey (on another page, "<page id>/<ikey>"); endsAt the wall-clock end while running,
   // else null; remaining the ms left while paused, 0 when done, else null; warnMs the warning in ms, or 0; endedAt when a
@@ -2652,10 +2652,11 @@
     // each Timer running there, and each end of a Task Timer there (taskEnds): its current activity's, and with Keep going
     // each next one's after it. At each end it plays that window's sound once (on this device, where Board Sync's rule
     // rings it, and not more than a minute late: each end has its own lock, so every tab and device rings it once) and says
-    // "Timer 2 · Time's up", or "Task Timer · All done" at the last end Keep going reaches, with Go to page. A Traffic Light
-    // or Clock that follows it sees the activity running now (taskNow). The window catches up when its page comes back,
-    // and doesn't ring again. A pinned one shown on this page rings here instead. (key: what the ends are told and locked
-    // by; a pinned Task Timer's is its pin's, whichever page has it.)
+    // "Timer 2 · Time's up", or "Task Timer · All done" at its last activity's end, with Go to page. A Traffic Light or
+    // Clock that follows it sees the activity running now (taskNow), and a Task Timer there at time's up or All done, as
+    // its window saved it (on another device with Board Sync, say). The window catches up when its page comes back, and
+    // doesn't ring again. A pinned one shown on this page rings here instead. (key: what the ends are told and locked by;
+    // a pinned Task Timer's is its pin's, whichever page has it.)
     away() {
       const out = [], seen = new Set(), gone = Pages.gone();
       for (const ik of S.wins.keys()) { const p = Pins.ofWin(ik); if (p) seen.add(p.inst.wid); }
@@ -2665,7 +2666,7 @@
         const pin = v.pin ? Pins.byWid(v.pin) : null;
         if (v.pin && (!pin || seen.has(v.pin))) continue;
         const d = pin ? pin.data : (Pages.held.get(Keys.data(k.board, k.ikey)) || {}).value;
-        if (!d || typeof d.endsAt !== 'number' || (task && d.running !== true)) continue;
+        if (!d || !(task ? (d.running === true && typeof d.endsAt === 'number') || typeof d.endedAt === 'number' : typeof d.endsAt === 'number')) continue;
         if (pin) seen.add(v.pin);
         const id = `${k.board}/${k.ikey}`;
         out.push({ id, key: task && pin ? pin.inst.wid : id, b: k.board, d, c: pin ? pin.conf : (Pages.held.get(Keys.conf(k.board, k.ikey)) || {}).value, name: pin ? pin.inst.name : instName(k.widgetId, v.n), pinned: !!pin, task });
@@ -2723,7 +2724,7 @@
         // (once on this device: a tab that plays it holds the lock for the minute after)
         navigator.locks.request(`21Board timer away ${a.key}@${e.at}`, { ifAvailable: true }, lock => lock ? (this.play(snd), sleep(TIMER_LATE_MS)) : null).catch(() => {});
       }
-      toast(`${a.name} · ${e.last && a.task && a.c && a.c.autoNext === true ? 'All done' : 'Time’s up'}`, Object.assign({ action: 'Go to page', timeout: TIMER_LATE_MS, onAction: () => { if (S.boardId !== a.b) Pages.go(a.b); } }, a.pinned ? { noTranslate: true } : {}));
+      toast(`${a.name} · ${e.last && a.task ? 'All done' : 'Time’s up'}`, Object.assign({ action: 'Go to page', timeout: TIMER_LATE_MS, onAction: () => { if (S.boardId !== a.b) Pages.go(a.b); } }, a.pinned ? { noTranslate: true } : {}));
     },
     play(snd) {
       try {

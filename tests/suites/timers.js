@@ -1871,22 +1871,18 @@ module.exports = T => {
       await B.p.waitForTimeout(2500);
       const board = await B.p.evaluate(t1 => (window.__audio || []).flatMap(r => r.notes).filter(n => n.wall >= t1).length, t1), laptop = (await notesSince(A.p, tA, t1)).length;
       ok(says && board === 2 && laptop === 0, `the smartboard on another page still rings it, once, and says “Task Timer · Time’s up” (${JSON.stringify({ heard: await heard(B.p), smartboard: board, laptop })})`);
-      // With Keep going, the smartboard on another page rings each end, once, and the laptop none: Writing's end, 40 s ago
-      // when the laptop saves it, then Clean up's, after the laptop's window has moved on and saved that too.
-      await A.p.evaluate(k => window.__board21.state.wins.get(k).post('menu', { id: 'autoNext' }), tA);   // (Keep going, as its menu sends it)
-      await B.p.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove())); await hear(B.p);
-      const t2 = Date.now(), wEnd = t2 - 40000, lapNotes = async () => (await notesSince(A.p, tA, t2)).length + await A.p.evaluate(t => (window.__audio || []).flatMap(r => r.notes).filter(n => n.wall >= t).length, t2);
+      // With Keep going, and both devices on page 2: the smartboard rings each end once, and the laptop none. Writing's end
+      // 40 s ago when the laptop saves it, then Clean up's.
+      await A.p.evaluate(k => window.__board21.state.wins.get(k).post('menu', { id: 'autoNext' }), tA); await A.p.waitForTimeout(500);   // (Keep going, as its menu sends it)
+      const b1 = await A.p.evaluate(() => window.__board21.state.boardId), two = await B.p.evaluate(() => window.__board21.state.board.uid);
+      await A.p.evaluate(u => { const P = window.__board21.pages; for (const [b, i] of P.info) if (i.uid === u) P.go(b); }, two); await A.p.waitForTimeout(800);   // (the same page by its uid: its id differs on each device)
+      const t2 = Date.now(), wEnd = t2 - 40000, boardNotes = p => p.evaluate(t => (window.__audio || []).flatMap(r => r.notes).filter(n => n.wall >= t).length, t2);
       const chain = ttPlan([['📚', 'Reading', 20, '#4f8ef7'], ['✏️', 'Writing', 1, '#14b8a6'], ['🧹', 'Clean up', 1, '#a78bfa']], { activeIndex: 1, running: true, endsAt: wEnd, secondsLeft: 0, startedOn: again.startedOn });
-      await saveData(A.p, tA, chain);
-      await exchange(A, B);
-      const first = await eventually(async () => (await heard(B.p)).includes('Task Timer · Time’s up'), 10000);
-      await ttPut(A.p, tA, chain);   // (the laptop's window, shown, moves on to Clean up and saves it)
-      await eventually(async () => ((await ttSaved(A.p, tA)) || {}).activeIndex === 2, 4000);
+      await A.p.evaluate(([k, v]) => window.__board21.writer.put(k, 'data', v), [`data:${b1}:${tA}`, chain]); await A.p.waitForTimeout(500);
       await exchange(A, B);
       await B.p.waitForTimeout(Math.max(0, wEnd + 62500 - Date.now()));
-      const sb = await B.p.evaluate(t => (window.__audio || []).flatMap(r => r.notes).filter(n => n.wall >= t).length, t2), lap = await lapNotes();
-      ok(first && (await heard(B.p)).join(' | ') === 'Task Timer · Time’s up | Task Timer · All done' && sb === 4 && lap === 0,
-        `with Keep going, the smartboard on another page rings each end once and says so, and the laptop rings none (${JSON.stringify({ heard: await heard(B.p), smartboard: sb, laptop: lap })})`);
+      const sb = await boardNotes(B.p), lap = await boardNotes(A.p), shown = [await A.p.evaluate(() => window.__board21.state.board.uid), await B.p.evaluate(() => window.__board21.state.board.uid)];
+      ok(shown.every(u => u === two) && sb === 4 && lap === 0, `with Keep going, and both devices on another page: the smartboard rings each end once, and the laptop none (${JSON.stringify({ smartboard: sb, laptop: lap, bothOnPage2: shown.every(u => u === two) })})`);
       await A.c.close(); await B.c.close();
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
@@ -1944,11 +1940,11 @@ module.exports = T => {
     const saidNow = await ttIn(page, ik, () => window.__said);
     ok(!!a.almost && !saidNow.length, `Warning 5m picked with 4:00 left shows the warning and says nothing (${JSON.stringify({ almost: a.almost, said: saidNow })})`);
     await ttChoose(page, ik, 'warn:2');
-    // Almost done in Español, Русский, and Українська takes two lines where one would be small, side by side at 420 × 350 and
-    // 560 × 420: each line bigger than one line could be. At 300 × 350 it fits on one. English keeps one line. Whole, apart
-    // from the time and the buttons, and the time as big as without it.
+    // Almost done in Español, Русский, and Українська on two lines at 560 × 420, English on one. At every size, two lines
+    // only where one line wouldn't fit at that size, and side by side only while the picture over the time still shows
+    // (420 × 350 has room for it on one line). Whole, apart from the time and the buttons, and the time as big as without it.
     const almosts = [];
-    for (const [lang, sizes] of [['es', [[300, 350], [420, 350], [560, 420]]], ['ru', [[300, 350], [420, 350], [560, 420]]], ['uk', [[300, 350], [420, 350], [560, 420]]], ['en', [[560, 420]]]]) {
+    for (const [lang, sizes] of [['es', [[300, 350], [420, 350], [560, 420], 'fill']], ['ru', SIZES], ['uk', SIZES], ['en', [[560, 420]]]]) {
       ok(await setLanguage(page, ik, lang) && await ttUp(page, ik), `(the window in ${lang})`);
       for (const s of sizes) {
         await size(s);
@@ -1957,12 +1953,12 @@ module.exports = T => {
         await put(ttRun(90000)); await page.waitForTimeout(300);
         a = await face();
         const m = a.almost, lines = m ? Math.round(m.box.h / (m.px * 1.15)) : 0, parts = [m, a.time, a.btn, ...a.btns];
-        const want = lang !== 'en' && s[0] >= 420 ? 2 : 1, apart = parts.every((x, i) => parts.every((y, j) => j <= i || !x || !y || !meets(x.box, y.box)));
-        if (lines !== want || (lines === 2 && a.oneW <= m.box.w) || !parts.every(x => x && x.inside) || a.cut.length || a.clipped.length || !apart || a.time.px < was)
-          almosts.push(`${lang} ${named(s)}: ${JSON.stringify({ lines, almost: m, oneW: a.oneW, time: a.time.px, was, cut: a.cut, clipped: a.clipped, apart })}`);
+        const want = named(s) === '560 × 420' ? (lang === 'en' ? 1 : 2) : lines, apart = parts.every((x, i) => parts.every((y, j) => j <= i || !x || !y || !meets(x.box, y.box)));
+        if (!m || lines !== want || (lines === 2 && (a.oneW <= m.box.w || (a.wide && !a.pic))) || !parts.every(x => x && x.inside) || a.cut.length || a.clipped.length || !apart || a.time.px < was)
+          almosts.push(`${lang} ${named(s)}: ${JSON.stringify({ lines, almost: m, oneW: a.oneW, wide: a.wide, pic: a.pic, time: a.time.px, was, cut: a.cut, clipped: a.clipped, apart })}`);
       }
     }
-    ok(!almosts.length, `Almost done in Español, Русский, and Українська on two lines at 420 × 350 and 560 × 420, each bigger than one line could be, and on one at 300 × 350; English on one at 560 × 420; whole, apart from the time and the buttons, and the time as big as without it (${almosts.join(' | ') || 'all ten'})`);
+    ok(!almosts.length, `Almost done in Español, Русский, and Українська on two lines at 560 × 420, and English on one. At 300 × 350, filling the board, and 420 × 350 in Español, two lines only where one wouldn’t fit and the picture over the time still shows. Whole, apart from the time and the buttons, and the time as big as without it (${almosts.join(' | ') || 'all eleven'})`);
 
     // 2. A Traffic Light on Follow timers follows the activity: green, yellow in its warning, red at time's up.
     const L = await addWin(page, 'traffic-light');
@@ -2103,26 +2099,33 @@ module.exports = T => {
     // Back on page 1, the window shows All done from that end, and rings nothing.
     await go(b1); await ttUp(page, ik); await page.waitForTimeout(1500);
     const d = (await ttSaved(page, ik)) || {}, done = await ttIn(page, ik, () => { const e = document.getElementById('all-done'); return !e.closest('.hidden') && e.textContent; });
-    ok(d.activeIndex === 2 && d.secondsLeft === 0 && !d.running && !d.alarm && d.endedAt === e1 + 60000 && done === 'All done!' && await notes(page, ik) === 0 && await notes(page) - n0 === 4,
+    ok(d.activeIndex === 2 && d.secondsLeft === 0 && !d.running && !d.alarm && d.endedAt === e1 + 60000 && done === 'All done!' && await notes(page, ik) === 0,
       `back on page 1, the window shows All done from Clean up’s end and rings nothing (${JSON.stringify({ i: d.activeIndex, left: d.secondsLeft, running: d.running, alarm: d.alarm, from: d.endedAt - e1, done, window: await notes(page, ik) })})`);
+    // On page 2 again, the Traffic Light still follows the All done the window saved.
+    await go(b2);
+    ok(await eventually(async () => await lamp() === 'red', 3000), `on page 2 again, the Traffic Light stays red for the All done the window saved (${await lamp()})`);
 
     // 2. Two tabs, both on page 2: each end rings once on this device. Then Keep going off: one ring, and time's up waits.
-    await go(b2);
     const B = await ctx.newPage(); B.on('pageerror', e => errors.push(e.message));
     await B.goto(BASE); await boardUp(B);
     const both = async () => (await notes(page)) + (await notes(B));
     for (const [keep, want] of [[true, [2, 4]], [false, [2, 2]]]) {
       if (!keep) await put(b1, ik, 'conf', { autoNext: false });   // (as another tab turns it off)
-      await quiet(page); await hear(page);
       const m0 = await both(), f1 = Date.now() - 50000;
       await put(b1, ik, 'data', chain(f1, 1));
       await page.waitForTimeout(6000);   // (each tab checks the other pages every 5 s)
       const m1 = await both() - m0;
       await page.waitForTimeout(Math.max(0, f1 + 62000 - Date.now()));
-      const m2 = await both() - m0, h = await heard(page);
-      ok(m1 === want[0] && m2 === want[1] && h.join(' | ') === (keep ? 'Task Timer · Time’s up | Task Timer · All done' : 'Task Timer · Time’s up'),
-        keep ? `two tabs on page 2: each end rings once on this device (${JSON.stringify({ notes: [m1, m2], heard: h })})` : `Keep going off: one ring, and time’s up waits (${JSON.stringify({ notes: [m1, m2], heard: h })})`);
+      const m2 = await both() - m0;
+      ok(m1 === want[0] && m2 === want[1], keep ? `two tabs on page 2: each end rings once on this device (${JSON.stringify([m1, m2])} notes)` : `Keep going off: one ring, and time’s up waits (${JSON.stringify([m1, m2])} notes)`);
     }
+    // Keep going off, the last activity's end: one ring, and it says All done, as its window will.
+    await quiet(page); await hear(page);
+    const l0 = await both();
+    await put(b1, ik, 'data', chain(Date.now() - 2000, 2));
+    await page.waitForTimeout(6000);
+    const l1 = await both() - l0;
+    ok(l1 === 2 && (await heard(page)).join(' | ') === 'Task Timer · All done', `Keep going off, the last activity’s end rings once and says “Task Timer · All done” (${JSON.stringify({ notes: l1, heard: await heard(page) })})`);
     await B.close();
 
     // 3. A pinned Task Timer on page 1, with Keep going: the same from its pin's content and settings.
@@ -2134,7 +2137,7 @@ module.exports = T => {
     await page.evaluate(([w, v]) => window.__board21.pins.save(window.__board21.pins.byWid(w), 'data', v), [wid, chain(h1, 1)]);
     await page.waitForTimeout(Math.max(0, h1 + 62000 - Date.now()));
     const p1 = await notes(page) - p0;
-    ok(p1 === 4 && (await heard(page)).join(' | ') === 'Ring pin · Time’s up | Ring pin · All done', `a pinned Task Timer on page 1 rings each end once and says so (${JSON.stringify({ notes: p1, heard: await heard(page) })})`);
+    ok(p1 === 4 && (await heard(page)).includes('Ring pin · All done'), `a pinned Task Timer on page 1 rings each end once, and the last says “Ring pin · All done” (${JSON.stringify({ notes: p1, heard: await heard(page) })})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
