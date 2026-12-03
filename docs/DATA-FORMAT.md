@@ -625,7 +625,7 @@ device compares `day` with its own date. A window saved by an earlier release al
 `sound` in its content isn't read. An older release ignores `day`, `recent`, `pairs`, `daily`, and `pencils`, and
 drops them when it saves. So a window an older release saved loses its pairs and shows the three starting pairs.
 
-A First/Then window with a teacher's own cards (My cards, from 2026.12.01-32) also saves `mine` and a photo field for
+A First/Then window with a teacher's own cards (My cards, from 2026.12.01-33) also saves `mine` and a photo field for
 each photo. `mine` is up to 12 cards in the order made, each `{ key, name }`, with `emoji` when its picture is one.
 `key` is `mine-` and 4 to 24 lowercase letters or digits, never shown. `name` is the name as typed, 40 letters at most,
 or `""` for none. A photo is its own top-level field, `"pic:<key>"`, a `data:` URL of a WebP 512 × 512 at most. Where

@@ -1804,16 +1804,20 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     for (const [l, whole, part] of [['es', 'lápiz', 'lápi'], ['ru', 'карандаш', 'каранд'], ['uk', 'олівець', 'олів'], ['en', 'pencil', 'penc']]) {
       await setLanguage(page, ik, l);
       await open(page, ik);
-      const a = (await search(page, whole))[0], b = (await search(page, part))[0];
+      const ra = await search(page, whole), a = ra[0];
+      const sr = (await page.locator('#emoji-sheet .b21ep-sr').textContent()).trim();
+      const b = (await search(page, part))[0];
       const ph = await page.locator('#emoji-sheet .b21ep-search input').getAttribute('placeholder');
       const tabs = (await page.locator('#emoji-sheet .b21ep-tab').allTextContents()).map(t => t.trim());
       const name = await page.locator('#emoji-sheet .b21ep-cell').first().getAttribute('aria-label');
-      langs.push([l, a, b, ph === word('search', l), tabs.join() === ['school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'].map(k => word('tab.' + k, l)).join(), name === pencilName(l) && name]);
+      const many = { en: 'emoji', es: 'emojis', ru: 'эмодзи', uk: 'емодзі' }[l];
+      langs.push([l, a, b, ph === word('search', l), tabs.join() === ['school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'].map(k => word('tab.' + k, l)).join(), name === pencilName(l) && name, sr, ra.length > 1 ? `${ra.length} ${many}` : 'more than one']);
       await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     }
     ok(typed[0] === 'pencil' && typed[1] === '✏️', `typing in the sheet goes to its search box (${typed.join(' → ')})`);
     ok(langs.every(x => x[1] === '✏️' && x[2] === '✏️' && x[3] && x[4] && x[5]),
-      `in each window language its words and emoji names show, and a whole word or its start finds ✏️ first (${langs.map(x => x.join(' ')).join('; ')})`);
+      `in each window language its words and emoji names show, and a whole word or its start finds ✏️ first (${langs.map(x => x.slice(0, 6).join(' ')).join('; ')})`);
+    ok(langs.every(x => x[6] === x[7]), `screen readers hear how many a search found, in the plural of each language: “emojis” in Spanish (${langs.map(x => x[0] + ' ' + x[6] + (x[6] === x[7] ? '' : ', not ' + x[7])).join('; ')})`);
 
     // ---- The 14 left out: in no tab, and their words find nothing.
     await open(page, ik);
