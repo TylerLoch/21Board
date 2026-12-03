@@ -11,20 +11,20 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-30';
+const VERSION = '2026.12.01-31';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '28694d6a';
+const BUILD = '89a02503';
 const FILES = {
-  './': '156c914a2c17c465',
-  'index.html': '156c914a2c17c465',
-  'board.js': '69d392fba337c0e2',
-  'sdk/board21.js': 'fa79ad4c15815e90',
+  './': 'ded7879a061ce708',
+  'index.html': 'ded7879a061ce708',
+  'board.js': '32d67e233d417b20',
+  'sdk/board21.js': '4b28371a5e556fb8',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '66f08fd9190f8a95',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': '0576b2aae834a785',
-  'widgets/cards.js': '2be08e0599b5fa5e',
+  'widgets/cards.js': '778accf47fa6ad9f',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -34,16 +34,24 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'f26abcafb59bdde0',
+  'sdk/app.js': '6b63136b3e8afbcc',
   'sdk/app-words.js': 'c66249d9b037dfff',
+  'sdk/emoji/picker.js': 'c1f11d5345697386',
+  'sdk/emoji/emoji.json': '22c2fcf5c35db711',
+  'sdk/emoji/school.json': 'd62202f3dd9ce86c',
+  'sdk/emoji/words-en.json': '4522c2ed73e74b6b',
+  'sdk/emoji/words-es.json': '5524f1192cec0921',
+  'sdk/emoji/words-ru.json': 'b53aa6c644614d4d',
+  'sdk/emoji/words-uk.json': 'd5f39503e36aa0ad',
+  'sdk/emoji/LICENSE.txt': '17d2c0aac30505d4',
   'widgets/timer/index.html': 'fb83a4214418e91a',
   'widgets/timer/words.js': '803b204fe0fbc1d5',
   'widgets/timer-old/index.html': 'a65d358174d78d83',
   'widgets/timer-old/words.js': 'fc1f860589e446b1',
   'widgets/stopwatch/index.html': '45c894eb21c5b981',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': '10110526b7ffcf40',
-  'widgets/task-timer/words.js': '825d22f6ee70c878',
+  'widgets/task-timer/index.html': '176123f9a4b2b0fb',
+  'widgets/task-timer/words.js': '311ae18bb2e805d9',
   'widgets/task-timer-old/index.html': '942a84d270fd33b1',
   'widgets/task-timer-old/words.js': '316edf69ebd23962',
   'widgets/calendar/index.html': 'b86358c3674abf77',
@@ -97,7 +105,7 @@ const FILES = {
   'widgets/weather/index.html': '85d35170a92d3780',
   'widgets/weather/calendar.js': '6b801ee9abb6d70d',
   'widgets/weather/words.js': '6442ee3b1c8c4cde',
-  'widgets/sdk-playground/index.html': '0b3079afeddc859f',
+  'widgets/sdk-playground/index.html': '5900911a8e0b9cc6',
   'widgets/timer/app/': 'e1874cd3098aa1bf',
   'widgets/timer/app/index.html': 'e1874cd3098aa1bf',
   'widgets/timer/app/manifest.webmanifest': '59762237de8e023b',
@@ -155,7 +163,16 @@ const SHELL_FILES = [
   'fonts/Inter-OFL.txt',
   // 21Board apps: the host that runs a widget in a window of its own, and its words
   'sdk/app.js',
-  'sdk/app-words.js'
+  'sdk/app-words.js',
+  // The emoji picker (Board21.pickEmoji): its code, its data, and the data's licenses, loaded when it first opens
+  'sdk/emoji/picker.js',
+  'sdk/emoji/emoji.json',
+  'sdk/emoji/school.json',
+  'sdk/emoji/words-en.json',
+  'sdk/emoji/words-es.json',
+  'sdk/emoji/words-ru.json',
+  'sdk/emoji/words-uk.json',
+  'sdk/emoji/LICENSE.txt'
 ];
 
 // (Not the district's own apps, `external`: they come from their own sites, which keep their own offline copies.

@@ -274,8 +274,8 @@ module.exports = T => {
     await fA.locator('.task-name').nth(0).fill('Reading'); await fA.locator('.task-mins').nth(0).fill('1');
     await fA.locator('.task-name').nth(1).fill('Snack'); await fA.locator('.task-mins').nth(1).fill('2');
     await fA.locator('#view-edit .edit-header button').click();
-    // (Done asks for Snack's emoji first. ✕ skips it, and the editor closes.)
-    await fA.locator('#emoji-keyboard-modal:not(.hidden)').waitFor(); await fA.locator('.gboard-close-btn').click();
+    // (Done asks for Snack's emoji first, on the board's sheet. ✕ skips it, and the editor closes.)
+    await A.locator('#emoji-sheet .b21ep').waitFor(); await A.locator('#emoji-sheet .b21ep-close').click(); await fA.locator('#view-timer:not(.hidden)').waitFor();
     let a = await look(fA);
     ok(/Reading$/.test(a.name) && a.time === '1:00' && a.btn.includes('Start'), `the schedule is made in its editor (${a.name}, ${a.time})`);
     ok(await audio(fA).then(au => au.length === 0), 'no sound is prepared before Start');
@@ -391,17 +391,18 @@ module.exports = T => {
     const add = await shows('.editor-footer button.primary');
     ok(add.text.includes(RU.t('add')) && add.whole && add.inside, `${add.size}: “${add.text}” is whole and inside the window (${JSON.stringify(add)})`);
     await done();
-    // The sweep: the editor with Fixed time, the emoji keyboard, its tabs, a search with no match, and a pasted emoji.
+    // The sweep: the editor with Fixed time. Then an activity's picture opens the board's emoji sheet, in Русский.
     const swept = [], sweep = async (what, allow = []) => swept.push(...(await leftovers(A, ik, { allow, cut: true })).map(x => `${what}: ${x}`));
     await sizeTo(420, 480);
     await editor();
     await f2.locator('#btn-mode-custom').click(); await A.waitForTimeout(200);
     await sweep('the editor, Fixed time');
-    await f2.locator('.btn-emoji-picker').first().click(); await A.waitForTimeout(300);
-    for (let i = 0, n = await f2.locator('.gboard-tab-btn').count(); i < n; i++) { await f2.locator('.gboard-tab-btn').nth(i).click(); await sweep('emoji tab ' + (i + 1)); }
-    await f2.locator('#gboard-search-input').fill('zzz'); await sweep('no emoji found', ['lunch']);
-    await f2.locator('#gboard-search-input').fill('🦄'); await sweep('a pasted emoji');
-    await f2.locator('.gboard-close-btn').click();
+    const COMMON = require(path.join(ROOT, 'tools', 'words.js')).loadRegion(fs.readFileSync(path.join(ROOT, 'sdk', 'board21.js'), 'utf8')).COMMON_WORDS.window;
+    await f2.locator('.btn-emoji-picker').first().click(); await A.locator('#emoji-sheet .b21ep').waitFor({ timeout: 5000 }).catch(() => {}); await A.waitForTimeout(300);
+    const ruTabs = (await A.locator('#emoji-sheet .b21ep-tab').allTextContents()).map(t => t.trim()), ruHint = await A.locator('#emoji-sheet .b21ep-search input').getAttribute('placeholder').catch(() => null);
+    await A.keyboard.press('Escape'); await A.waitForTimeout(300);
+    ok(ruTabs.join() === ['school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'].map(k => COMMON['b21.emoji.tab.' + k].ru).join() && ruHint === COMMON['b21.emoji.search'].ru && !(await A.locator('#emoji-sheet').count()),
+      `Русский: an activity’s picture opens the board’s emoji sheet in the window’s language, and Escape closes it (${ruTabs.join(', ')}; ${ruHint})`);
     await f2.locator('#btn-mode-sum').click();
     await done();
     // Time's up, at 300 × 350 and 420 × 480: every word whole, the name left empty shown in Russian.
@@ -421,7 +422,7 @@ module.exports = T => {
     await sweep('one activity, paused');
     await f2.locator('#btn-playpause').click(); await A.waitForTimeout(300);
     await sweep('one activity, running');
-    ok(!swept.length, `Русский, the editor, the emoji keyboard, and one activity paused and running: no English left, no word missing, nothing cut off (${swept.join(' | ') || 'clean'})`);
+    ok(!swept.length, `Русский, the editor, and one activity paused and running: no English left, no word missing, nothing cut off (${swept.join(' | ') || 'clean'})`);
     // Español: the word for a name left empty is never cut.
     const ES = wordsOf('task-timer', 'es');
     ok(await setLanguage(A, ik, 'es') && await eventually(() => started(f2)), 'it switches to Español from its menu');
@@ -1230,18 +1231,19 @@ module.exports = T => {
     await ttChoose(page, ik, 'undo');
     ok(await eventually(async () => await list() === was), `Undo after an editor change brings the order back (${await list()})`);
 
-    // 5. Type a name asks for a name, then an emoji, on the emoji keyboard: 48 px emoji, and a word on each tab.
+    // 5. Type a name asks for a name, then an emoji, on the board's emoji sheet: eight tabs and 48 px emoji.
     await editor(); await sheet();
     await f.locator('#sheet-type').click();
     ok(await eventually(() => ttIn(page, ik, pics => { const a = document.activeElement, rows = document.querySelectorAll('#tasks-list .task-card'), r = rows[rows.length - 1]; return !!a && a.classList.contains('task-name') && a.closest('.task-card') === r && a.value === '' && !pics.includes(r.querySelector('.btn-emoji-picker').textContent); }, [...CARD.values()].map(c => c.pic))),
       'Type a name adds a row with its name box ready, and a picture no card has');
     await page.keyboard.type('Spelling'); await page.keyboard.press('Enter');
-    ok(await eventually(() => f.locator('#emoji-keyboard-modal').isVisible()), 'Enter opens the emoji keyboard');
-    const kb = await ttIn(page, ik, () => ({ tabs: [...document.querySelectorAll('.gboard-tab-btn')].map(b => b.textContent.trim()), small: [...document.querySelectorAll('.gboard-emoji-btn')].filter(b => { const r = b.getBoundingClientRect(); return r.width < 47.5 || r.height < 47.5 || parseFloat(getComputedStyle(b).fontSize) < 28; }).length }));
-    ok(kb.tabs.length === 6 && kb.tabs.every(t => /\p{Extended_Pictographic}\s*\p{L}{3,}/u.test(t)) && !kb.small, `each tab has its picture and a word (${kb.tabs.join(', ')}), and the emoji are big (${kb.small} small)`);
-    const pick = await f.locator('.gboard-emoji-btn').nth(3).textContent();
-    await f.locator('.gboard-emoji-btn').nth(3).click();
-    ok(await eventually(async () => { const t = (await saved()).tasks.slice(-1)[0]; return !!t && t.name === `${pick} Spelling` && t.emoji === pick && !('card' in t); }) && await f.locator('#emoji-keyboard-modal').isHidden(),
+    const picker = page.locator('#emoji-sheet .b21ep'), emo = page.locator('#emoji-sheet .b21ep-cell');
+    ok(await eventually(() => picker.isVisible()), 'Enter opens the board’s emoji sheet');
+    const kb = { tabs: (await page.locator('#emoji-sheet .b21ep-tab').allTextContents()).map(t => t.trim()), small: (await emo.evaluateAll(els => els.slice(0, 40).filter(b => { const r = b.getBoundingClientRect(); return r.width < 47.5 || r.height < 47.5; }).length)) };
+    ok(kb.tabs.length === 8 && kb.tabs.every(t => /\p{L}{3,}/u.test(t)) && !kb.small, `each tab has a word (${kb.tabs.join(', ')}), and the emoji are big (${kb.small} small)`);
+    const pick = await emo.nth(3).getAttribute('data-ch');
+    await emo.nth(3).click();
+    ok(await eventually(async () => { const t = (await saved()).tasks.slice(-1)[0]; return !!t && t.name === `${pick} Spelling` && t.emoji === pick && !('card' in t); }) && !(await page.locator('#emoji-sheet').count()),
       `the emoji picked: “${pick} Spelling”, saved with no card (${await list()})`);
     // A card's name typed over becomes the teacher's own, with no card.
     await row(0).locator('.task-name').fill('Writing workshop');
@@ -1252,9 +1254,9 @@ module.exports = T => {
     await page.keyboard.type('Recorder');
     await ttDelete(f, 0);
     await f.locator('#view-edit .edit-header button').click();
-    const asked = await eventually(() => f.locator('#emoji-keyboard-modal').isVisible(), 3000) && await f.locator('#view-edit').isVisible();
-    const pick2 = asked ? await f.locator('.gboard-emoji-btn').nth(5).textContent() : '?';
-    if (asked) await f.locator('.gboard-emoji-btn').nth(5).click();
+    const asked = await eventually(() => picker.isVisible(), 3000) && await f.locator('#view-edit').isVisible();
+    const pick2 = asked ? await emo.nth(5).getAttribute('data-ch') : '?';
+    if (asked) await emo.nth(5).click();
     ok(asked && await eventually(() => f.locator('#view-timer').isVisible()) && await eventually(async () => (await saved()).tasks.slice(-1)[0].name === `${pick2} Recorder`),
       `Done asks for the emoji first, then closes the editor (${asked ? 'asked' : 'not asked'}; ${await list()})`);
     if (await f.locator('#view-edit').isVisible()) await done();
@@ -1347,13 +1349,16 @@ module.exports = T => {
     ok(!!pt && scrolled > 0 && await mins() === was2, `a finger scroll from a − scrolls the list (${scrolled} px) and leaves the minutes as they were (${was2}, now ${await mins()})`);
     await cdp.detach();
     await done();
-    // The emoji keyboard in Русский at the smallest window: every tab's word whole.
+    // The emoji sheet in Русский beside the smallest window: every tab's word whole.
     ok(await setLanguage(page, ik, 'ru') && await up(), 'Русский from its menu');
     await editor();
-    await row(0).locator('.btn-emoji-picker').click(); await f.locator('#emoji-keyboard-modal:not(.hidden)').waitFor();
-    const cutKb = await ttIn(page, ik, () => Board21.__audit().cut);
-    ok(!cutKb.length, `Русский, ${await ttIn(page, ik, () => innerWidth + ' × ' + innerHeight)}: every tab’s word whole (${cutKb.join(' | ') || 'whole'})`);
-    await f.locator('.gboard-close-btn').click();
+    await row(0).locator('.btn-emoji-picker').click(); await page.locator('#emoji-sheet .b21ep').waitFor(); await page.waitForTimeout(300);
+    const cutKb = await page.locator('#emoji-sheet').evaluate(h => {
+      const sh = h.shadowRoot, rr = sh.querySelector('.b21ep-tabs').getBoundingClientRect();
+      return [...sh.querySelectorAll('.b21ep-tab')].filter(t => { const w = t.querySelector('span'), r = w.getBoundingClientRect(); return t.getBoundingClientRect().right > rr.right + 0.5 || (r.width > 2 && w.scrollWidth > w.clientWidth + 1); }).map(t => t.textContent.trim());
+    });
+    ok(!cutKb.length, `Русский, ${await ttIn(page, ik, () => innerWidth + ' × ' + innerHeight)}: the board’s emoji sheet, every tab’s word whole (${cutKb.join(' | ') || 'whole'})`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     await done();
     // A new schedule in Русский: the face's Add activity opens the sheet as the window grows. Its words are whole from the
     // first look, and at another size.
@@ -1374,6 +1379,149 @@ module.exports = T => {
     await page.evaluate(([k, d]) => window.__board21.state.wins.get(k).post('data', { data: d, reason: 'remote' }), [old, mine]);
     const oldName = () => page.frameLocator(`.win[data-ikey="${old}"] iframe`).locator('#clock-task-name').textContent();
     ok(await eventually(async () => /Reading/.test(await oldName())) && line === 'Reading, Spelling, Clean up', `the Old Task Timer shows “${await oldName()}”; Board history: “${line}”`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  // The emoji picker the board draws for every widget (Board21.pickEmoji), from the Task Timer's editor: a typed
+  // activity's emoji, Done asking for it, and a row's picture. Each opens the board's sheet beside the window.
+  ['Task Timer: the emoji picker (a typed activity’s emoji from the board’s sheet beside its window, the emoji following its name, Done asking once through the sheet, a row’s picture keeping its card, Undo after a pick, a keycap after a reload, and Lock)', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const ik = await addWin(page, 'task-timer');
+    const f = ttFrame(page, ik), saved = async () => (await ttSaved(page, ik)) || { tasks: [] }, up = () => ttUp(page, ik);
+    ok(await up(), '(the Task Timer starts)');
+    await page.evaluate(ik => { const B = window.__board21; B.setRect(ik, { x: 120, y: 60, w: 420, h: 520 }); B.focusWin(ik); }, ik); await page.waitForTimeout(400);
+    const EN = wordsOf('task-timer', 'en');
+    const editor = async () => { await ttChoose(page, ik, 'open_edit'); await f.locator('#view-edit:not(.hidden)').waitFor(); };
+    const done = async () => { await f.locator('#view-edit .edit-header button').click(); await page.waitForTimeout(400); };
+    const typed = async () => { await f.locator('.editor-footer button.primary').click(); await f.locator('#sheet-type').click(); };
+    const row = i => f.locator('#tasks-list .task-card').nth(i);
+    const pic = i => row(i).locator('.btn-emoji-picker').textContent();
+    const list = async () => (await saved()).tasks.map(t => `${t.card || '-'} ${t.emoji} ${t.name}`).join(' | ');
+    const sheet = page.locator('#emoji-sheet .b21ep');
+    const opened = () => sheet.waitFor({ timeout: 5000 }).then(() => page.waitForTimeout(300)).then(() => true, () => false);
+    const shut = async () => { await page.waitForTimeout(300); return !(await page.locator('#emoji-sheet').count()); };
+    const cell = ch => page.locator(`#emoji-sheet .b21ep-cell[data-ch="${ch}"]`).first();
+    const current = () => page.locator('#emoji-sheet .b21ep-cell[aria-current="true"]').first().getAttribute('data-ch').catch(() => null);
+    const box = async loc => { const b = await loc.boundingBox(); return b ? { l: b.x, t: b.y, r: b.x + b.width, b: b.y + b.height, w: b.width, h: b.height } : null; };
+    const suggest = text => ttIn(page, ik, t => Board21.suggestEmoji(t), text);
+    const view = () => ttIn(page, ik, () => state.view);
+
+    // 1. Type a name: the emoji follows the name once typing pauses, from 3 letters, whole words only; with no match, ✨.
+    await editor(); await f.locator('#sheet:not(.hidden)').waitFor();
+    await f.locator('#sheet .sheet-card[data-card="reading"]').click(); await f.locator('#sheet-done').click();
+    await typed();
+    const story = await suggest('Story time'), spell = await suggest('Spelling');
+    await page.keyboard.type('St'); await page.waitForTimeout(900);
+    const two = await pic(1);
+    await page.keyboard.type('ory time');
+    const right = await pic(1);
+    await page.waitForTimeout(900);
+    const after = [await pic(1), (await saved()).tasks[1].name];
+    await f.locator('.task-name').nth(1).fill('Xyzzq'); await page.waitForTimeout(900);
+    const none = await pic(1);
+    await f.locator('.task-name').nth(1).fill('Story time'); await page.waitForTimeout(900);
+    ok(story && story !== '✨' && two === '✨' && right === '✨' && after[0] === story && after[1] === `${story} Story time` && none === '✨' && await pic(1) === story,
+      `the emoji follows a typed name once typing pauses, from 3 letters, and a name with no match keeps ✨ (St: ${two}; at once: ${right}; then ${after.join(', ')}; Xyzzq: ${none})`);
+
+    // A tap on the board, outside the window, asks nothing. Back in the name box, Enter asks for its emoji (2).
+    await page.mouse.click(1250, 720); await page.waitForTimeout(700);
+    const boardTap = await page.locator('#emoji-sheet').count();
+    ok(!boardTap && await view() === 'edit', `a tap on the board while a name is typed doesn’t open the sheet (${boardTap})`);
+    await f.locator('.task-name').nth(1).click();
+
+    // 2. Enter asks for its emoji: the board's sheet beside the window, at its own size, the emoji it has now chosen.
+    await f.locator('.task-name').nth(1).press('Enter');
+    const up1 = await opened();
+    const wr = await box(page.locator(`.win[data-ikey="${ik}"]`)), sr = up1 ? await box(sheet) : null, c0 = up1 ? await box(page.locator('#emoji-sheet .b21ep-cell').first()) : null;
+    const name = up1 ? await sheet.getAttribute('aria-label') : '', now = up1 ? await current() : null;
+    const inFrame = await ttIn(page, ik, () => document.querySelectorAll('#emoji-keyboard-modal, .gboard-emoji-btn, .gboard-tab-btn').length);
+    ok(up1 && sr.l >= wr.r && Math.abs(sr.t - Math.max(8, wr.t)) < 2 && sr.r <= 1366 && sr.b <= 768 && sr.w > 400 && c0.w >= 47.5 && c0.h >= 47.5 && name === EN.t('card.emoji') && now === story && !inFrame,
+      `Enter in a typed name opens the board’s sheet beside the window, level with its top, named “${name}”, with ${now} chosen, and no keyboard of its own (window ${wr && Math.round(wr.l)}–${wr && Math.round(wr.r)} × ${wr && Math.round(wr.t)}, sheet ${sr && Math.round(sr.l)}–${sr && Math.round(sr.r)} × ${sr && Math.round(sr.t)}, emoji ${c0 && Math.round(c0.w)} px; ${inFrame} old keys)`);
+    // A pick: the row has it, saved with no card, and the keyboard is back in the window. The emoji stops following.
+    if (up1) await cell('📚').click();
+    await page.waitForTimeout(400);
+    const picked = [await shut(), await pic(1), (await saved()).tasks[1], await page.evaluate(ik => document.activeElement === window.__board21.state.wins.get(ik).iframe, ik) && await ttIn(page, ik, () => document.activeElement.classList.contains('btn-emoji-picker') && document.activeElement.closest('.task-card').dataset.index === '1')];
+    await f.locator('.task-name').nth(1).fill('Spelling'); await page.waitForTimeout(900);
+    ok(picked[0] && picked[1] === '📚' && picked[2].name === '📚 Story time' && picked[2].emoji === '📚' && !('card' in picked[2]) && picked[3] && await pic(1) === '📚' && spell !== '📚',
+      `a pick closes the sheet, the row shows it and saves it with no card, the keyboard is back on the row’s picture, and the emoji no longer follows the name (${await list()})`);
+
+    // 3. A row's picture: a card's row keeps its card when only its picture changes.
+    await row(0).locator('.btn-emoji-picker').click();
+    const up2 = await opened(), was0 = up2 ? await current() : null;
+    if (up2) await cell('🎨').click();
+    await page.waitForTimeout(400);
+    let t0 = (await saved()).tasks[0];
+    ok(up2 && was0 === '📖' && await shut() && await pic(0) === '🎨' && t0.card === 'reading' && t0.emoji === '🎨' && t0.name === '🎨 Reading',
+      `a card row’s picture opens the sheet with ${was0} chosen, and a pick keeps its card (${await list()})`);
+    // ✕ and a tap outside close it with nothing changed.
+    await row(0).locator('.btn-emoji-picker').click(); await opened();
+    await page.locator('#emoji-sheet .b21ep-close').click();
+    const x1 = [await shut(), await pic(0)];
+    await row(0).locator('.btn-emoji-picker').click(); await opened();
+    await page.mouse.click(1250, 720);
+    const x2 = [await shut(), await pic(0), await view()];
+    ok(x1[0] && x1[1] === '🎨' && x2[0] && x2[1] === '🎨' && x2[2] === 'edit', `✕ and a tap outside close the sheet with nothing picked, and the editor stays open (${x1.join(', ')}; ${x2.join(', ')})`);
+    await done();
+    ok(await view() === 'timer', 'Done, with the typed name’s emoji picked already, closes the editor at once');
+
+    // 4. Undo after a pick: the picture as it was.
+    const before = await list();
+    await editor();
+    await row(1).locator('.btn-emoji-picker').click(); await opened();
+    await page.locator('#emoji-sheet .b21ep-search input').fill('rainbow'); await page.waitForTimeout(300);
+    if (await cell('🌈').count()) await cell('🌈').click();
+    await page.waitForTimeout(300);
+    await done();
+    const changed = await list();
+    await ttChoose(page, ik, 'undo');
+    ok(/🌈 🌈 Spelling/.test(changed) && await eventually(async () => await list() === before), `Undo after a pick brings the picture back (${changed}; then ${await list()})`);
+
+    // 5. Done asks once for a typed name's emoji, through the sheet. ✕ closes the editor without one, and so does a tap
+    // outside; the next Done closes it at once.
+    await editor(); await typed();
+    await page.keyboard.type('Recorder');
+    await f.locator('#view-edit .edit-header button').click();
+    const up3 = await opened(), stillEdit = await view();
+    if (up3) await page.locator('#emoji-sheet .b21ep-close').click();
+    await page.waitForTimeout(400);
+    const rec = (await saved()).tasks.slice(-1)[0];
+    const recEmoji = (await suggest('Recorder')) || '✨';
+    ok(up3 && stillEdit === 'edit' && await shut() && await view() === 'timer' && rec.name === `${recEmoji} Recorder`,
+      `Done asks for the typed name’s emoji on the sheet, the editor open behind it; ✕ closes both, with the emoji that followed the name (${rec.name})`);
+    await editor(); await done();
+    ok(await page.locator('#emoji-sheet').count() === 0 && await view() === 'timer', 'the next Done asks nothing and closes the editor');
+    await editor(); await typed();
+    await page.keyboard.type('Lunch bunch');
+    await f.locator('#view-edit .edit-header button').click();
+    const up4 = await opened();
+    await page.mouse.click(1250, 720);
+    ok(up4 && await shut() && await eventually(async () => await view() === 'timer'), 'a tap outside the sheet Done opened closes it, and the editor too');
+
+    // 6. A keycap picked stays after a reload.
+    await editor();
+    await row(0).locator('.btn-emoji-picker').click(); await opened();
+    await page.locator('#emoji-sheet .b21ep-tab').nth(7).click(); await page.waitForTimeout(200);
+    if (await cell('1️⃣').count()) await cell('1️⃣').click();
+    await page.waitForTimeout(300);
+    await done();
+    await page.reload(); await boardUp(page); await up();
+    t0 = (await saved()).tasks[0];
+    const shown0 = await ttIn(page, ik, () => state.tasks[0].emoji + ' ' + state.tasks[0].card);
+    ok(t0.emoji === '1️⃣' && t0.name === '1️⃣ Reading' && shown0 === '1️⃣ reading', `a keycap picked is kept after a reload (${t0.name}; ${shown0})`);
+
+    // 7. Locked: the sheet never opens. Done still closes the editor.
+    await editor();
+    await lockBoard(page, 'widgets');
+    await row(0).locator('.btn-emoji-picker').click(); await page.waitForTimeout(700);
+    const l1 = [await page.locator('#emoji-sheet').count(), await pic(0)];
+    await typed(); await page.keyboard.type('Spelling'); await page.keyboard.press('Enter'); await page.waitForTimeout(900);
+    const l2 = [await page.locator('#emoji-sheet').count(), await view()];
+    await f.locator('#view-edit .edit-header button').click(); await page.waitForTimeout(500);
+    ok(!l1[0] && l1[1] === '1️⃣' && !l2[0] && l2[1] === 'edit' && await page.locator('#emoji-sheet').count() === 0 && await view() === 'timer',
+      `on a locked board a row’s picture, Enter, and Done never open the sheet, and Done closes the editor (${l1.join(', ')}; ${l2.join(', ')}; ${await list()})`);
+    await unlockBoard(page);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

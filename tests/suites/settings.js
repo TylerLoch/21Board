@@ -670,7 +670,8 @@ module.exports = T => {
     // (Each font and its license are names, on lines of their own: no end period. The trademark line is two sentences.)
     const CREDITS = ['Inter by Rasmus Andersson and the Inter Project Authors / SIL Open Font License 1.1',
       'Excalifont by Excalidraw / SIL Open Font License 1.1', 'Crayon Libre by GGBotNet / CC0 1.0', 'Weather data by Open-Meteo / CC BY 4.0',
-      'Weather data by the National Weather Service / Public domain', 'YouTube, Google Drive, and Google Slides are trademarks of Google LLC. Vimeo is a trademark of Vimeo.com, Inc.'];
+      'Weather data by the National Weather Service / Public domain', 'Emoji data by emojibase-data / MIT', 'Emoji names by Unicode CLDR / Unicode License v3',
+      'YouTube, Google Drive, and Google Slides are trademarks of Google LLC. Vimeo is a trademark of Vimeo.com, Inc.'];
     // Settings opened on that side, with the groups named open (those that are there).
     const open = async (p, groups = [], side = 'left') => {
       await openSettings(p, [], side);
@@ -700,7 +701,7 @@ module.exports = T => {
     ok(!miss && a.open && /^\[icons\/gear-21\.png "[^"]+"\]/.test(a.text) && /\[icons\/goat\.png "[^"]+"\]$/.test(a.text),
       `open, top to bottom: the 21 gear, the sentence, the version and the storage line, License, Credits, the goat at the very bottom (${miss || a.parts.length + ' parts'})`);
     ok(!!a && a.parts.includes(SENTENCE), `the sentence, exactly: “${SENTENCE}”`);
-    ok(!!a && a.credits.join(' | ') === CREDITS.join(' | '), `Credits: the three fonts with their makers and licenses, the weather’s two sources, and the owners of the Player’s sites (${a && a.credits.join(' | ')})`);
+    ok(!!a && a.credits.join(' | ') === CREDITS.join(' | '), `Credits: the three fonts with their makers and licenses, the weather’s two sources, the emoji picker’s data, and the owners of the Player’s sites (${a && a.credits.join(' | ')})`);
     ok(!!a && a.imgs.length === 2 && a.imgs.map(i => i.alt).join() === '21 gear,Goat' && a.imgs.every(i => i.done && i.w > 0), `the two pictures load, each with a short alt text (${a && a.imgs.map(i => `${i.src} “${i.alt}” ${i.w}×${i.h}`).join(', ')})`);
     await page.screenshot({ path: OUT + 'about-open.png' });
 

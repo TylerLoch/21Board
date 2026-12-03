@@ -639,7 +639,44 @@ function check(opts = {}) {
   }
   const withTable = new Set(all.map(t => t.id));
   for (const w of registry(r)) if (w.languages !== undefined && !withTable.has(w.id)) problems.push(`widgets/registry.js: ${w.id} lists languages but has no words table.`);
+  problems.push(...schoolProblems(r, LANGS, NAME));
   return { tables: list, rows: list.reduce((a, x) => a + x.rows, 0), problems };
+}
+// The emoji picker's School tab (tools/emoji-school.js): each picture's class words and its name, in all four languages,
+// with the same letter and word rules as a table. And sdk/emoji/ as tools/emoji.js --check sees it.
+const SCHOOL = 'tools/emoji-school.js';
+function schoolProblems(r, LANGS, NAME) {
+  if (!r.has(SCHOOL)) return [];
+  const out = [], text = r.read(SCHOOL);
+  let s;
+  try { const m = { exports: {} }; vm.runInNewContext(text, { module: m, exports: m.exports }, { filename: SCHOOL }); s = m.exports; } catch (e) { return [`${SCHOOL} doesn’t run: ${sentence(String(e && e.message || e))}`]; }
+  const lineOf = needle => { const i = text.indexOf(needle); return i < 0 ? 1 : lineAt(text, i); };
+  const letters = (l, v, where) => {
+    let x;
+    if (l === 'uk' && (x = /[ыэъёЫЭЪЁ]/.exec(v))) out.push(`${where} in Ukrainian has ${x[0]}, a Russian letter.`);
+    if (l === 'ru' && (x = /[іїєґІЇЄҐ]/.exec(v))) out.push(`${where} in Russian has ${x[0]}, a Ukrainian letter.`);
+    if (l === 'es' && /[Ѐ-ӿ]/.test(v)) out.push(`${where} in Spanish has Cyrillic letters.`);
+    if (l === 'uk' && /['ʼ]/.test(v)) out.push(`${where} in Ukrainian has ${/'/.test(v) ? "'" : 'ʼ'}. Type ’ instead.`);
+    const never = NEVER[l] && new RegExp(`(?<!\\p{L})(?:${NEVER[l].join('|')})\\p{L}*`, 'iu').exec(v);
+    if (never) out.push(`${where} in ${NAME[l]} has “${never[0]}”. Never use it.`);
+  };
+  for (const sec of ['subjects', 'supplies', 'routines', 'feelings', 'food', 'play', 'places', 'people', 'extra']) {
+    if (!Array.isArray(s[sec])) { out.push(`${SCHOOL}: ${sec} is missing. It’s a list of rows: [emoji, en, es, ru, uk].`); continue; }
+    for (const row of s[sec]) {
+      const at = `${SCHOOL} line ${lineOf(`'${row && row[0]}'`)}: ${row && row[0]}`;
+      if (!Array.isArray(row) || row.length !== 5) { out.push(`${at} needs its emoji and four lists of words: [emoji, en, es, ru, uk].`); continue; }
+      LANGS.forEach((l, i) => { const v = row[i + 1]; if (typeof v !== 'string' || !v.trim()) out.push(`${at} has no ${NAME[l]}.`); else letters(l, v, at); });
+    }
+  }
+  for (const [ch, v] of Object.entries(s.names || {})) {
+    const at = `${SCHOOL} line ${lineOf(`'${ch}': `)}: ${ch}’s name`, parts = String(v).split('|');
+    if (parts.length !== 4 || parts.some(x => !x.trim())) { out.push(`${at} needs four names: en|es|ru|uk.`); continue; }
+    LANGS.forEach((l, i) => letters(l, parts[i], at));
+  }
+  if (r.root === ROOT) {
+    try { out.push(...require('./emoji.js').check()); } catch (e) { out.push(`tools/emoji.js --check can’t run: ${sentence(String(e && e.message || e))}`); }
+  }
+  return out;
 }
 function summary(res) {
   const n = res.problems.length;
