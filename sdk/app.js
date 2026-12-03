@@ -32,8 +32,8 @@
 (function () {
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.01-41';
-  const APP_BUILD = '85a7eb9c';
+  const APP_VERSION = '2026.12.01-43';
+  const APP_BUILD = 'c70e98e2';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -372,10 +372,13 @@
     '#bar.att .lbl, #bar.att .lbl svg, #tab.att .pill, #tab.att .pill svg { animation: att-ink 1s ease-in-out 5; }',
     '@keyframes att { 50% { background: var(--accent); } }',
     '@keyframes att-ink { 50% { color: var(--on-accent); } }',
-    // ---- The back: big rows, grouped, inside the safe area. A big window (the panel) draws it bigger.
-    '#back { background: var(--back); display: flex; flex-direction: column; padding: var(--bp-t, 0px) var(--bp-r, 0px) var(--bp-b, 0px) var(--bp-l, 0px); }',
+    // ---- The back: big rows, grouped, in one column up to 600 px wide, inside the safe area. The header is as wide, so
+    // Done sits over the rows' right edge. layout() centers the column where it fits (mid), with a scroll bar's room on
+    // both sides (--gut-l, --gut-r), and a big window (the panel) draws it bigger (big).
+    '#back { --colw: 600px; background: var(--back); display: flex; flex-direction: column; padding: var(--bp-t, 0px) var(--bp-r, 0px) var(--bp-b, 0px) var(--bp-l, 0px); }',
     '#back, #pop, #toast { zoom: var(--up, 1); }',
-    '#back header { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 16px 8px; min-height: 60px; }',
+    '#back header { flex: none; display: flex; align-items: center; gap: 10px; width: 100%; margin-inline: auto; padding: 10px calc(16px + var(--gut-r, 0px)) 8px calc(16px + var(--gut-l, 0px)); min-height: 60px; }',
+    '#back.mid header { max-width: calc(var(--colw) + 32px + var(--gut-l, 0px) + var(--gut-r, 0px)); }',
     '#back header .appicon[hidden], #backbtn[hidden] { display: none; }',
     '#backbtn { flex: none; height: 44px; margin-left: -8px; padding: 0 12px 0 4px; border: 0; border-radius: 22px; background: none; color: var(--accent); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; cursor: pointer; }',
     '#backbtn svg { width: 24px; height: 24px; }',
@@ -383,13 +386,13 @@
     '#back h1 { margin: 0; font-size: 19px; font-weight: 700; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
     '#done { flex: none; height: 44px; min-width: 76px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--accent); color: var(--on-accent); font-weight: 650; cursor: pointer; }',
     '#done:focus-visible, #backbtn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }',
-    '#rows { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 20px; }',
-    '#rows .cols { columns: 340px; column-gap: 16px; }',
+    '#rows { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px; }',
+    '#back.mid #rows { scrollbar-gutter: stable both-edges; } #back.mid #rows .cols { max-width: var(--colw); margin-inline: auto; }',
     '#rows.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }',
     '@media (max-height: 460px) { #back header { min-height: 50px; padding-top: 6px; padding-bottom: 4px; } #back .row { min-height: 46px; padding-top: 6px; padding-bottom: 6px; } .chips { padding: 9px 10px; gap: 7px; } .sec { margin-bottom: 10px; } .rowlab { padding-top: 9px; } }',
-    '.sec { break-inside: avoid; margin: 0 0 14px; container-type: inline-size; }',
-    // Reset…, on its own: in a column flow of its own below every column, one column wide, 28 px under the lowest.
-    '.sec.end { margin-top: 28px; } #rows .cols:not(:last-child) > .sec:last-child { margin-bottom: 0; }',
+    '.sec { margin: 0 0 14px; container-type: inline-size; }',
+    // Reset…, last and on its own, 24 px under the rest.
+    '#rows .sec.end { margin: 24px 0 0; }',
     // A long run of switches (Weather's Show) takes two columns where they fit.
     '@container (min-width: 500px) { .box.many { display: grid; grid-template-columns: 1fr 1fr; } .box.many > :nth-child(2) { box-shadow: none; } .box.many > :nth-child(odd) { border-right: 1px solid var(--sep); } }',
     '.sec h2 { margin: 6px 4px 6px; font-size: 13px; font-weight: 600; color: var(--head); letter-spacing: .01em; }',
@@ -428,6 +431,10 @@
     '.swatch i { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--sw); }',
     '.swatch[aria-checked="true"] { box-shadow: 0 0 0 3px var(--row), 0 0 0 5.5px var(--text); }',
     '.rowlab { padding: 12px 14px 0; font-size: 17px; }',
+    // A short window (a Chromebook, 1366 × 720, or 1408 × 860): a little less air, so more fits before it scrolls.
+    '@media (max-height: 880px) and (min-height: 461px) { #rows { padding-bottom: 8px; } #rows .sec { margin-bottom: 12px; } #rows .sec.end { margin-top: 18px; } #rows .sec h2 { margin-top: 4px; } #rows .chips { padding-top: 10px; padding-bottom: 10px; } }',
+    // The panel: a little wider, and rows a step bigger, to read and tap from across the room.
+    '#back.big { --colw: 620px; } #back.big #rows .row:not(.info):not(.link) { min-height: 52px; font-size: 18px; } #back.big #rows .row .val { font-size: 16px; } #back.big #rows .chip { font-size: 17px; } #back.big #rows .sec h2 { font-size: 14px; }',
     // ---- The list under the name ⌄.
     '#pop { position: fixed; z-index: 6; min-width: 230px; overflow-y: auto; padding: 6px; border-radius: 14px; background: var(--surface); box-shadow: 0 14px 40px rgba(0,0,0,.28), 0 0 0 1px var(--border); transform-origin: top center; }',
     '#pop[hidden] { display: none; }',
@@ -626,6 +633,8 @@
     root.setProperty('--up', String(Pip.win ? 1 : up));
     // The box (the ring and the mini window's note sit on it), and the back's, the message's, and the list's room.
     var u = Pip.win ? 1 : up;
+    el.back.classList.toggle('big', u > 1);
+    fitBack();
     root.setProperty('--bx', px(g.box.x)); root.setProperty('--by', px(g.box.y - g.top)); root.setProperty('--bw', px(g.box.w)); root.setProperty('--bh', px(g.box.h));
     root.setProperty('--bp-t', px((g.top ? 0 : g.sa.t) / u)); root.setProperty('--bp-r', px(g.sa.r / u)); root.setProperty('--bp-b', px(g.sa.b / u)); root.setProperty('--bp-l', px(g.sa.l / u));
     root.setProperty('--tst-b', px((14 + g.sa.b) / u)); root.setProperty('--tst-l', px(g.sa.l / u)); root.setProperty('--tst-r', px(g.sa.r / u));
@@ -987,13 +996,13 @@
   // once, so there's never a list of one row. An app with first rows keeps its list until its widget's menu says otherwise.
   var direct = function () { return !pipRow() && (!FIRST.length || S.menuIn) && !firstGroups(true).length; };
   // The app's own rows at the foot of Settings: Install while Chrome offers it, and Update while a new version waits.
-  // Then, last and on its own after a gap, Reset… in red: in a column flow of its own, so it sits below every column.
+  // Then, last and on its own after a gap, Reset… in red.
   var appRow = function (id, label2, icon, cls) { return '<button class="row act' + (cls || '') + '" type="button" data-id="' + id + '"><span class="ic">' + svg(icon) + '</span><span class="lab">' + esc(label2) + '</span></button>'; };
   function appRowsHTML() {
     var rows = (S.installEvent && !installed() ? appRow('app:install', ui('install'), 'install') : '') + (S.update ? appRow('app:update', ui('update'), 'update') : '');
     return rows ? '<div class="sec"><div class="box">' + rows + '</div></div>' : '';
   }
-  var resetHTML = function () { return '<div class="cols"><div class="sec end"><div class="box">' + appRow('app:reset', ui('reset'), 'reset', ' danger') + '</div></div></div>'; };
+  var resetHTML = function () { return '<div class="sec end"><div class="box">' + appRow('app:reset', ui('reset'), 'reset', ' danger') + '</div></div>'; };
   var installed = function () { return S.installed || DM.standalone.matches || DM.wco.matches || navigator.standalone === true; };
   // Language and Theme, each a row that opens its own page. (One more tap keeps a stray tap from changing the language.)
   function windowRowsHTML() {
@@ -1046,9 +1055,20 @@
       html += windowRowsHTML() + appRowsHTML();
       foot = resetHTML();
     }
-    el.rows.innerHTML = '<div class="cols">' + html + '</div>' + foot;
+    el.rows.innerHTML = '<div class="cols">' + html + foot + '</div>';
+    fitBack();
     moreBelow();
     if (cur) { var bs = live(), b = (focusId && el.rows.querySelector('[data-id="' + CSS.escape(focusId) + '"]:not([disabled])')) || bs[Math.min(Math.max(at, 0), bs.length - 1)]; if (b) b.focus({ preventScroll: true }); }
+  }
+  // Settings' one column: centered where the window is wider, with a scroll bar's room on both sides, so it never shifts
+  // as one comes and goes; else the window's width. The header takes the same sides, so Done's right edge is the rows'
+  // right edge. (A scroll bar drawn over the rows, as on an iPad, takes no room.)
+  function fitBack() {
+    var b = el.back, r = el.rows, root = document.documentElement.style;
+    var mid = r.offsetWidth >= (parseFloat(getComputedStyle(b).getPropertyValue('--colw')) || 600) + 32;
+    b.classList.toggle('mid', mid);
+    var g = r.offsetWidth - r.clientWidth, gl = mid ? g / 2 : 0;
+    root.setProperty('--gut-l', gl + 'px'); root.setProperty('--gut-r', (g - gl) + 'px');
   }
   // A fade at the foot while there's more to scroll to.
   function moreBelow() { var r = el.rows; r.classList.toggle('more', r.scrollTop + r.clientHeight < r.scrollHeight - 4); }
