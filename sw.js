@@ -14,16 +14,16 @@
 const VERSION = '2026.12.01-38';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '1597a294';
+const BUILD = '1ba1faa9';
 const FILES = {
-  './': 'fd6e608186d6b8d4',
-  'index.html': 'fd6e608186d6b8d4',
-  'board.js': '9bdcd4fcf42e8c2f',
-  'sdk/board21.js': 'b50f2db2f978fd06',
+  './': '8794c5c5f17112e0',
+  'index.html': '8794c5c5f17112e0',
+  'board.js': '4d20e4f81ffdc0d1',
+  'sdk/board21.js': 'dd8d663b80148154',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
-  'sdk/dev/board-shell.js': '66f08fd9190f8a95',
+  'sdk/dev/board-shell.js': 'c2d2049a8aca3f6b',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '0576b2aae834a785',
+  'widgets/registry.js': 'a952f569f21519f1',
   'widgets/cards.js': '926d1814a853eadd',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
   'manifest.webmanifest': '31bc5d66238072ca',
@@ -35,7 +35,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '9547aa508bfff6fc',
+  'sdk/app.js': '9aa594f2c0ec4063',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': 'c1f11d5345697386',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -93,9 +93,9 @@ const FILES = {
   'widgets/dice/words.js': '6943019d7028e8fa',
   'widgets/traffic-light/index.html': '90a02e45b8a20b3a',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
-  'widgets/youtube-player/index.html': 'd1d0fc325a07bc06',
+  'widgets/youtube-player/index.html': '44b8b514b9681143',
   'widgets/youtube-player/video-links.js': '393d75a845b6649d',
-  'widgets/youtube-player/words.js': '49e0e47d4602710e',
+  'widgets/youtube-player/words.js': 'b31a67e74d49d739',
   'widgets/image/index.html': '68cb3be3189cde86',
   'widgets/image/words.js': 'a1ec67b2f97a73f9',
   'widgets/calculator/index.html': 'd8b44c0061c17f57',
@@ -106,7 +106,7 @@ const FILES = {
   'widgets/weather/index.html': '85d35170a92d3780',
   'widgets/weather/calendar.js': '6b801ee9abb6d70d',
   'widgets/weather/words.js': '6442ee3b1c8c4cde',
-  'widgets/sdk-playground/index.html': '5900911a8e0b9cc6',
+  'widgets/sdk-playground/index.html': '65952ef8b2875b87',
   'widgets/timer/app/': 'e1874cd3098aa1bf',
   'widgets/timer/app/index.html': 'e1874cd3098aa1bf',
   'widgets/timer/app/manifest.webmanifest': '59762237de8e023b',

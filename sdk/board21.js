@@ -33,7 +33,7 @@
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
 
-  var SDK_VERSION = '1.13.0';
+  var SDK_VERSION = '1.14.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -1224,7 +1224,13 @@
     // ---- Window control. Sizes are the content area (excluding the title bar), in CSS px.
     window: {
       setSize: function (width, height) { return windowOp('setSize', [width, height]); },
-      setAspectRatio: function (ratio) { return windowOp('setAspectRatio', [ratio || null]); },
+      /** ratio: width / height, or null. opts.extra: a fixed height in CSS px added under the shape, such as a toolbar. */
+      setAspectRatio: function (ratio, opts) {
+        var extra = opts && typeof opts.extra === 'number' && opts.extra > 0 && isFinite(opts.extra) ? opts.extra : 0;
+        return windowOp('setAspectRatio', extra ? [ratio || null, { extra: extra }] : [ratio || null]);
+      },
+      /** The bottom px of the window are a bar of your own controls: the board keeps its handles off it. 0: none. */
+      setBottomBar: function (px) { return windowOp('setBottomBar', [typeof px === 'number' && px > 0 && isFinite(px) ? px : 0]); },
       setMinSize: function (width, height) { return windowOp('setMinSize', [width, height]); },
       setMaxSize: function (width, height) { return windowOp('setMaxSize', [width || null, height || null]); },
       setResizable: function (resizable) { return windowOp('setResizable', [resizable !== false]); },

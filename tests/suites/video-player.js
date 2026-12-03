@@ -8,7 +8,7 @@ module.exports = T => {
     VID2, YT_TITLES, YT_LABEL, OEMBED, EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES,
     DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED, DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, VMSG, vidFrames, DRIVE_CODE,
     VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames, ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, drawPic,
-    copyText, copyPic, contrast, wordsOf, setLanguage, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, BASE,
+    copyText, copyPic, contrast, wordsOf, setLanguage, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_BAR, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, BASE,
     picData, picLook, picMenu, picConf, picWins, picFile, sendFiles, contentOf, FIXTURE, vfLook, vfData, PICKER, putFile, dropFile, ownProfile
   } = T;
   // The link box with Cancel, as a teacher meets it: another tab picks a video while a link is typed here.
@@ -1390,10 +1390,12 @@ module.exports = T => {
       const ik = (await wins()).slice(-1)[0];
       ok(!!ik && await eventually(async () => (await ytLook(page, ik)).src === src), `${what}: it shows that deck (${ik && (await ytLook(page, ik)).src})`);
       const d = ik ? await ytData(page, ik) : null, bb = await page.evaluate(() => window.__board21.boundsRect());
-      const m = ik ? await page.evaluate(ik => { const r = window.__board21.state.insts.get(ik).rect; return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }, ik) : { x: 0, y: 0 };
+      // (It opens in the middle at a new Player's size, title bar and all, and the deck's shape, 16:9 plus the toolbar, grows down from its top.)
+      const h0 = await page.evaluate(() => self.BOARD21_WIDGETS.find(w => w.id === 'youtube-player').window.height + 40);
+      const m = ik ? await page.evaluate(ik => { const r = window.__board21.state.insts.get(ik).rect; return { x: r.x + r.w / 2, y: r.y + r.h / 2, top: r.y }; }, ik) : { x: 0, y: 0, top: 0 };
       ok(!!d && Object.entries(want).every(([k, v]) => d[k] === v) && d.videoUrl === text && (d.history || []).length === 1 && !('start' in d) && await page.evaluate(() => window.__board21.state.focused) === ik &&
-        Math.abs(m.x - (bb.x + bb.w / 2)) < 40 && Math.abs(m.y - (bb.y + bb.h * 0.42)) < 40,
-        `${what}: saved as if pasted into it, in the middle of the board, in front and selected (${JSON.stringify(d && Object.assign({}, d, { history: (d.history || []).length }))})`);
+        Math.abs(m.x - (bb.x + bb.w / 2)) < 40 && Math.abs(m.top - (bb.y + bb.h * 0.42 - h0 / 2)) < 40,
+        `${what}: saved as if pasted into it, in the middle of the board, in front and selected (${JSON.stringify(d && Object.assign({}, d, { history: (d.history || []).length }))}; ${Math.round(m.x)}, ${Math.round(m.y)} in ${JSON.stringify(bb)})`);
       for (const k of await wins()) await page.evaluate(k => window.__board21.closeWin(k, { quiet: true }), k);
       await page.waitForTimeout(300);
     }
@@ -1410,14 +1412,14 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Player: Google Slides in the window (edge to edge, 16:9, the menu and its settings, nothing reloads mid-lesson, taps and keys, History, offline, Board history)', async (browser) => {
+  ['Player: Google Slides in the window (edge to edge, 16:9 plus Google’s toolbar, on at first, no handle on its arrows, the menu and its settings, nothing reloads mid-lesson, taps and keys, History, offline, Board history)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const yt = await stubVideos(ctx);
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);
     const IK = 'youtube-player:1', P = 'https://docs.google.com/presentation', link1 = `${P}/d/${S1}/edit?usp=sharing`;
-    const DEFAULTS = { lock16x9: true, toolbar: false, advance: false, loop: false, seconds: 5 };
+    const DEFAULTS = { lock16x9: true, toolbar: true, advance: false, loop: false, seconds: 5 };
     const decks = () => yt.loads(/^https:\/\/docs\.google\.com\/presentation\//);
     const deckOf = p => vidFrames(p).find(f => /^https:\/\/docs\.google\.com\/presentation\//.test(f.url()));
     const conf = (p = page, ik = IK) => p.evaluate(ik => { const c = window.__board21.state.conf.get(ik); return c === undefined ? null : c; }, ik);
@@ -1426,8 +1428,33 @@ module.exports = T => {
     // The window's content as drawn (its frame's CSS size), and the slide's box in the deck's frame.
     const shape = () => ytWin(page).locator('html').evaluate(() => ({ w: innerWidth, h: innerHeight }));
     const slideBox = () => inDeck(() => window.__box());
-    const fills = b => !!b && Math.abs(b.w - b.iw) <= 1 && Math.abs(b.h - b.ih) <= 1 && b.x <= 0.5 && b.y <= 0.5;
+    // The slide fills the frame's width, and its height down to Google's toolbar (or to the bottom, with none): no black
+    // bars. The window's shape: a 16:9 slide plus the toolbar (isShape), or plain 16:9 (is169).
+    const fills = b => !!b && Math.abs(b.w - b.iw) <= 1 && Math.abs(b.h - (b.ih - (b.bar ? SLIDES_BAR : 0))) <= 1 && b.x <= 0.5 && b.y <= 0.5;
     const is169 = s => Math.abs(s.w / s.h / (16 / 9) - 1) <= 0.01;
+    const isShape = s => Math.abs(s.w / (s.h - SLIDES_BAR) / (16 / 9) - 1) <= 0.01;
+    // A drag on the window's bottom-right handle, from its outer corner, outside the window.
+    const cornerDrag = async (dx, dy) => { await page.evaluate(ik => window.__board21.focusWin(ik), IK); await page.waitForTimeout(250);
+      const b = await page.locator(`.win[data-ikey="${IK}"] .grip.se`).boundingBox(), x = b.x + b.width - 3, y = b.y + b.height - 3;
+      await page.mouse.move(x, y); await page.mouse.down();
+      for (let i = 1; i <= 10; i++) { await page.mouse.move(x + dx * i / 10, y + dy * i / 10); await page.waitForTimeout(16); }
+      await page.mouse.up(); await page.waitForTimeout(600); };
+    // Google's ‹, slide number, ›, and ⋮ in the chosen window: each one's middle and corners (3 px in) that a board handle
+    // or anything else covers (none: all of them reach the deck).
+    const onArrows = async (p = page) => {
+      await p.evaluate(ik => window.__board21.focusWin(ik), IK); await p.waitForTimeout(300);
+      const a = await inDeck(() => window.__arrows ? window.__arrows() : null, p);
+      if (!a) return { covered: ['no toolbar'] };
+      const f = await p.locator(`.win[data-ikey="${IK}"] iframe`).boundingBox(), k = f.width / await ytWin(p).locator('html').evaluate(() => innerWidth);
+      const pts = [];
+      for (const [name, b] of Object.entries(a)) {
+        for (const [fx, fy, where] of [[0.5, 0.5, 'middle'], [0, 0, 'top left'], [1, 0, 'top right'], [0, 1, 'bottom left'], [1, 1, 'bottom right']])
+          pts.push([`${name} ${where}`, f.x + (b.x + 3 + (b.w - 6) * fx) * k, f.y + (b.y + 3 + (b.h - 6) * fy) * k]);
+      }
+      const covered = await p.evaluate(([ik, pts]) => pts.map(([n, x, y]) => { const e = document.elementFromPoint(x, y);
+        return e && e === document.querySelector(`.win[data-ikey="${ik}"] iframe`) ? '' : `${n}: ${e ? (e.className || e.tagName) : 'nothing'}`; }).filter(Boolean), [IK, pts]);
+      return { covered };
+    };
     // The menu's checks: each row with a check, and each number, by its label (the History left out).
     const checks = () => page.evaluate(ik => Object.fromEntries(window.__board21.state.wins.get(ik).menuItems.flatMap(i => i.choices ? i.choices.map(c => [c.label, !!c.checked])
       : i.checked !== undefined && !/^history:/.test(i.id) ? [[i.label, i.checked]] : [])), IK);
@@ -1462,18 +1489,22 @@ module.exports = T => {
     ok(cover.allow.split(/;\s*/).sort().join() === 'autoplay,fullscreen' && cover.fs && cover.ref === 'no-referrer' && !cover.sandbox && cover.title === 'Google Slides presentation',
       `allow="${cover.allow}", allowfullscreen, referrerpolicy="${cover.ref}", no sandbox, named “${cover.title}”`);
     ok(await eventually(async () => await inDeck(() => window.__ref) === ''), 'the stand-in loads, and Google isn’t told where the board is (no Referer)');
-    ok(is169(await shape()) && await eventually(async () => fills(await slideBox()), 3000), `a new window takes the 16:9 shape, and the slide fills its frame, with no bars (${JSON.stringify(await slideBox())})`);
+    ok(!/rm=minimal/.test(a.src) && await eventually(async () => ((await slideBox()) || {}).bar === true, 3000), `the toolbar is on at first: no rm=minimal, so Google draws its bar under the slides (${a.src})`);
+    let s = await shape();
+    ok(isShape(s) && await eventually(async () => fills(await slideBox()), 3000), `a new window takes the shape of a 16:9 slide plus the toolbar, and the slide fills its width, with no black bars (${s.w} × ${s.h}; ${JSON.stringify(await slideBox())})`);
+    let arrows = await onArrows();
+    ok(!arrows.covered.length, `in the chosen window at its usual size, no handle covers Google’s ‹, slide number, ›, or ⋮ (${arrows.covered.join('; ') || 'all clear'})`);
 
     // 4. 16:9: a tall window takes the deck's shape; Lock 16:9 shape off lets it be 4:3; a video is never locked.
     await setRect(270, 480); await page.waitForTimeout(600);
-    let s = await shape();
-    ok(is169(s) && await eventually(async () => fills(await slideBox()), 3000), `a window made tall (270 × 480) takes the 16:9 shape, and the slide fills it (${s.w} × ${s.h}; ${JSON.stringify(await slideBox())})`);
+    s = await shape();
+    ok(isShape(s) && await eventually(async () => fills(await slideBox()), 3000), `a window made tall (270 × 480) takes the shape, and the slide fills it (${s.w} × ${s.h}; ${JSON.stringify(await slideBox())})`);
     await choose('lock');
     ok(JSON.stringify(await conf()) === JSON.stringify(Object.assign({}, DEFAULTS, { lock16x9: false })), `Lock 16:9 shape off is saved (${JSON.stringify(await conf())})`);
     await setRect(480, 360); await page.waitForTimeout(600); s = await shape();
     ok(Math.abs(s.w / s.h / (4 / 3) - 1) <= 0.01, `with it off, a resize to 4:3 holds (${s.w} × ${s.h})`);
     await choose('lock'); await page.waitForTimeout(400); s = await shape();
-    ok(is169(s) && JSON.stringify(await conf()) === JSON.stringify(DEFAULTS), `on again: 16:9 again (${s.w} × ${s.h})`);
+    ok(isShape(s) && JSON.stringify(await conf()) === JSON.stringify(DEFAULTS), `on again: 16:9 plus the toolbar again (${s.w} × ${s.h})`);
     // (On the Chromebook board at the default Size the window is drawn at least 354 px each way, to keep 200 on screen.)
     await change(); await setRect(270, 480); await page.waitForTimeout(600); s = await shape();
     ok(s.h === 480 && s.w < s.h, `Remove slides: the shape lock is gone, and the window stays tall (${s.w} × ${s.h})`);
@@ -1482,16 +1513,35 @@ module.exports = T => {
     // The smallest box: Size 200% on the 1920 × 1080 panel, the window at its smallest.
     await change(); await ytShow(page, link1);
     await page.setViewportSize({ width: 1920, height: 1080 }); await page.evaluate(ik => { window.__board21.setBoardScale(2); window.__board21.setRect(ik, { x: 20, y: 20, w: 50, h: 60 }); }, IK); await page.waitForTimeout(800);
-    s = await shape();
-    ok(is169(s) && s.h >= 200 && s.h <= 203 && await eventually(async () => fills(await slideBox()), 3000), `the smallest window at Size 200% on 1920 × 1080: 16:9, at least 200 px tall, the slide filling it (${s.w} × ${s.h})`);
+    // (Up to 3 s more for the window to settle at its new least size: under load it was once still 384 × 252.)
+    await eventually(async () => { s = await shape(); return isShape(s) && s.h >= 200 && s.h <= 203; }, 3000);
+    ok(isShape(s) && s.h >= 200 && s.h <= 203 && await eventually(async () => fills(await slideBox()), 3000), `the smallest window at Size 200% on 1920 × 1080: 16:9 plus the toolbar, at least 200 px tall, the slide filling it (${s.w} × ${s.h})`);
+    arrows = await onArrows();
+    ok(!arrows.covered.length, `there, chosen, no handle covers Google’s buttons (${arrows.covered.join('; ') || 'all clear'})`);
     await page.setViewportSize({ width: 1366, height: 768 }); await page.evaluate(ik => { window.__board21.setBoardScale(0.8); }, IK);
+    // Near the board's bottom edge, where a drag snaps a window (8 px above it), the bottom handles have no room below, so
+    // they sit just above the toolbar: still none on its buttons, and a finger finds the bottom handle there.
+    await page.evaluate(ik => window.__board21.setRect(ik, { x: 300, y: 2000, w: 50, h: 60 }), IK); await page.waitForTimeout(600);
+    await page.evaluate(ik => { const B = window.__board21, d = B.state.wins.get(ik).disp, v = B.boundsRect(); B.setRect(ik, { x: 300, y: v.y + v.h - 8 - d.h, w: d.w, h: d.h }); }, IK); await page.waitForTimeout(600);
+    arrows = await onArrows();
+    const low = await page.evaluate(([ik, bar]) => { const w = document.querySelector(`.win[data-ikey="${ik}"]`), f = w.querySelector('iframe'), r = f.getBoundingClientRect(), k = r.width / f.contentWindow.innerWidth;
+      const e = document.elementFromPoint(r.left + r.width / 2, r.bottom - bar * k - 3); return { atB: w.classList.contains('at-b'), above: e ? e.className || e.tagName : 'nothing' }; }, [IK, SLIDES_BAR]);
+    ok(!low.atB && low.above === 'grip s' && !arrows.covered.length, `8 px above the board’s bottom edge, chosen: no handle covers Google’s buttons, and the bottom handle sits just above the toolbar (${low.atB ? 'at the edge; ' : ''}just above: ${low.above}; ${arrows.covered.join('; ') || 'all clear'})`);
     await setRect(480, 270); await page.waitForTimeout(600);
+
+    // 4b. A drag on a corner keeps the shape; so does a reload.
+    const w0 = (await shape()).w;
+    await cornerDrag(90, 30); s = await shape();
+    ok(s.w > w0 && isShape(s) && await eventually(async () => fills(await slideBox()), 3000), `a drag on a corner: 16:9 plus the toolbar, the slide filling it (${w0} wide, then ${s.w} × ${s.h})`);
+    await page.reload(); await boardUp(page);
+    await eventually(async () => fills(await slideBox()), 4000); s = await shape();
+    ok(isShape(s) && fills(await slideBox()), `after a reload, the same shape (${s.w} × ${s.h})`);
 
     // 5. The menu, with a deck and a video in the History; with the video; in kiosk mode.
     let menu = `Open in Google Slides | — | Remove slides | Refresh slides | — | Lock 16:9 shape | Show slide toolbar | — | Auto-advance | Loop slides | Seconds per slide | Seconds per slide | — | History | ${SLIDES_LABEL(S1)} | ${YT_LABEL[VID]}`;
     ok(await eventually(async () => await ytMenu(page) === menu, 3000), `with a deck, the menu has its rows, then the History (${await ytMenu(page)})`);
-    ok(JSON.stringify(await checks()) === JSON.stringify({ 'Lock 16:9 shape': true, 'Show slide toolbar': false, 'Auto-advance': false, 'Loop slides': false, 3: false, 5: true, 10: false, 15: false }),
-      `checked: Lock 16:9 shape and 5 (${JSON.stringify(await checks())})`);
+    ok(JSON.stringify(await checks()) === JSON.stringify({ 'Lock 16:9 shape': true, 'Show slide toolbar': true, 'Auto-advance': false, 'Loop slides': false, 3: false, 5: true, 10: false, 15: false }),
+      `checked: Lock 16:9 shape, Show slide toolbar, and 5 (${JSON.stringify(await checks())})`);
     ok(await ytPick(page, YT_LABEL[VID]) && await ytMenu(page) === `Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]} | ${SLIDES_LABEL(S1)}`, `with a video, today’s menu (${await ytMenu(page)})`);
     ok(await ytPick(page, SLIDES_LABEL(S1)) && (await ytLook(page)).src === SLIDES_EMBED(S1), 'the deck again, from the History');
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
@@ -1501,23 +1551,38 @@ module.exports = T => {
 
     // 6. Settings: each one is saved and gives its address; a reload keeps them; another tab shows them at once.
     let o = {};
-    for (const [id, more] of [['toolbar', { toolbar: true }], ['advance', { advance: true }], ['loop', { loop: true }], ['seconds:10', { seconds: 10 }]]) {
+    // (Turned off, the toolbar's setting is saved with toolbarChosen: a config saved before it reads as on.)
+    for (const [id, more] of [['toolbar', { toolbar: false, toolbarChosen: true }], ['advance', { advance: true }], ['loop', { loop: true }], ['seconds:10', { seconds: 10 }]]) {
       Object.assign(o, more);
       await choose(id);
       const c = await conf(), src = (await ytLook(page)).src;
       ok(JSON.stringify(c) === JSON.stringify(Object.assign({}, DEFAULTS, o)) && src === SLIDES_EMBED(S1, o), `${id}: saved, and the frame’s address follows (${JSON.stringify(c)}; ${src})`);
-      if (id === 'toolbar') ok(await eventually(async () => { const b = await slideBox(); return !!b && b.bar && Math.abs(b.h - (b.ih - 36)) <= 1; }, 3000), 'Show slide toolbar: no rm=minimal, so the stand-in draws its bar under the slide');
+      if (id === 'toolbar') {
+        ok(await eventually(async () => { const b = await slideBox(); return !!b && !b.bar && fills(b) && is169(await shape()); }, 3000), `Show slide toolbar off: rm=minimal, no bar, and the window plain 16:9, the slide filling it (${JSON.stringify(await shape())})`);
+        await cornerDrag(-60, -20); s = await shape();
+        ok(is169(s) && await eventually(async () => fills(await slideBox()), 3000), `with it off, a drag on a corner keeps plain 16:9 (${s.w} × ${s.h})`);
+      }
     }
     await page.reload(); await boardUp(page);
-    ok(await eventually(async () => (await ytLook(page)).src === SLIDES_EMBED(S1, o)) && JSON.stringify(await conf()) === JSON.stringify(Object.assign({}, DEFAULTS, o)), `a reload keeps them (${(await ytLook(page)).src})`);
+    ok(await eventually(async () => (await ytLook(page)).src === SLIDES_EMBED(S1, o)) && JSON.stringify(await conf()) === JSON.stringify(Object.assign({}, DEFAULTS, o)), `a reload keeps them, the toolbar off too (${(await ytLook(page)).src})`);
+    s = await shape();
+    ok(is169(s) && await eventually(async () => fills(await slideBox()), 3000), `and plain 16:9 (${s.w} × ${s.h})`);
     const B = await ctx.newPage(); B.on('pageerror', e => errors.push('[B] ' + e.message));
     await B.goto(BASE); await boardUp(B);
     ok(await eventually(async () => (await ytLook(B)).src === SLIDES_EMBED(S1, o)), 'a second tab shows them');
-    for (const [id, back] of [['toolbar', { toolbar: false }], ['advance', { advance: false }], ['loop', { loop: false }], ['seconds:5', { seconds: 5 }]]) {
+    for (const [id, back] of [['toolbar', { toolbar: true }], ['advance', { advance: false }], ['loop', { loop: false }], ['seconds:5', { seconds: 5 }]]) {
       Object.assign(o, back);
       await choose(id);
       ok(await eventually(async () => (await ytLook(B)).src === SLIDES_EMBED(S1, o), 3000), `${id} changed here: the other tab shows it at once (${(await ytLook(B)).src})`);
     }
+    // A config saved before this release reads with the toolbar on: its toolbar false may be only the old default, kept
+    // when another setting changed.
+    const saveConf = async (p, v) => { await p.evaluate(([ik, v]) => { const B = window.__board21; return B.writer.put(`conf:${B.state.boardId}:${ik}`, 'conf', v); }, [IK, v]); await p.waitForTimeout(1000); };
+    await saveConf(B, { lock16x9: true, toolbar: false, advance: true, loop: false, seconds: 5 });
+    ok(await eventually(async () => (await ytLook(page)).src === SLIDES_EMBED(S1, { advance: true }), 3000) && (await checks())['Show slide toolbar'] === true,
+      `a config saved before this release, toolbar false and no toolbarChosen: the toolbar shows, and its row is checked (${(await ytLook(page)).src})`);
+    await saveConf(B, Object.assign({}, DEFAULTS, o));
+    await eventually(async () => (await ytLook(page)).src === SLIDES_EMBED(S1), 3000);
 
     // 8. Taps and keys go to the slides, and the window never moves from inside.
     await page.bringToFront();
