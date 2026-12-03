@@ -282,6 +282,7 @@ Board21.words({
     'menu.sound': { note: 'Menu row with a check. A chime when a card is marked done. On at first.', en: 'Sound' },
     'title.first': { note: 'The title bar while the First card isn’t done. {card} is its name.', en: 'First: {card}' },
     'title.then': { note: 'The title bar once First is done. {card} is the Then card’s name.', en: 'Then: {card}' },
+    'title.choose': { note: 'The title bar once First is done, while the student still chooses the Then card. {n} is 2 or 3, the cards to choose from.', en: 'Then: {n} choices' },
     'title.done': { note: 'The title bar once both cards are done.', en: 'All done' },
 
     pairs: { note: 'Menu heading over the teacher’s pairs of cards, up to five. Shown while a pair is saved.', en: 'Pairs' },

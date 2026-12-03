@@ -2189,21 +2189,25 @@ module.exports = T => {
     // What shows: the picker (its Choices switch, the hint, the cards ticked, and the THEN slot's name), the Then card
     // (what a screen reader hears, its name, lit or done, and its small pictures, ▣ for a photo), and the choices across
     // the window (their band's word, lit or not, and each card: its key, the name it shows, and its picture), the focus,
-    // and what was said.
+    // whether a card or a choice shows the focus ring, and what was said. edged: each ticked card keeps its own edge
+    // inside the accent ring.
     const look = (pg = p, ik = k) => F(pg, ik).locator('html').evaluate(() => {
       const $ = id => document.getElementById(id), vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
       const R = e => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, w: q.width, h: q.height }; };
       const picOf = el => { const im = el && el.querySelector('img'); return im ? '▣' : el ? el.textContent.trim() : ''; };
       const m = $('picker-modal'), th = $('then'), ch = $('chooser'), sw = $('choices-switch');
       const lit = el => { const i = document.createElement('i'); i.style.background = 'var(--band)'; el.appendChild(i); const want = getComputedStyle(i).backgroundColor; i.remove(); return getComputedStyle(el).backgroundColor === want; };
+      const colorOf = (el, v) => { const i = document.createElement('i'); i.style.color = v; el.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; };
+      const ticked = [...m.querySelectorAll('#aac-grid .aac-tile-btn[aria-pressed="true"]')];
       return {
         picker: m.classList.contains('active') ? { sw: vis(sw) ? sw.getAttribute('aria-checked') : null, hint: vis($('choices-hint')) ? $('choices-hint').textContent : '',
-          ticked: [...m.querySelectorAll('#aac-grid .aac-tile-btn[aria-pressed="true"]')].map(b => b.dataset.key), slot: $('pick-then').querySelector('.pick-name').textContent } : null,
+          ticked: ticked.map(b => b.dataset.key), slot: $('pick-then').querySelector('.pick-name').textContent,
+          edged: ticked.every(b => getComputedStyle(b).borderTopColor === colorOf(b, 'var(--tile-border)') && getComputedStyle(b).boxShadow.includes(colorOf(b, 'var(--b21-accent, #2563eb)'))) } : null,
         then: { label: th.getAttribute('aria-label'), name: th.querySelector('.name').textContent, now: th.classList.contains('now'), done: th.classList.contains('done'),
           minis: [...th.querySelectorAll('.minis .mini')].filter(vis).map(e => Object.assign(R(e), { pic: picOf(e) })), pic: R(th.querySelector('.pic')) },
         chooser: vis(ch) ? { word: ch.querySelector('.ch-word').innerText, lit: lit(ch.querySelector('.ch-band')), label: ch.getAttribute('aria-label'),
           tiles: [...ch.querySelectorAll('.choice')].map(b => Object.assign(R(b), { key: b.dataset.key, name: vis(b.querySelector('.ch-name')) ? b.querySelector('.ch-name').textContent : '', pic: picOf(b.querySelector('.ch-pic')) })) } : null,
-        focus: document.activeElement ? document.activeElement.dataset.key || document.activeElement.id : '', said: $('said').textContent };
+        focus: document.activeElement ? document.activeElement.dataset.key || document.activeElement.id : '', ring: !!document.querySelector('.card:focus-visible, .choice:focus-visible'), said: $('said').textContent };
     }).catch(() => ({ picker: null, then: {}, chooser: null }));
     // The Then card's small pictures: inside its picture's room, the same size, in one row or one column, and apart.
     const minisBad = th => {
@@ -2217,7 +2221,8 @@ module.exports = T => {
       return bad;
     };
     // The choices' room: each card 48 px or more and inside the window, no word under 14 px or cut, each picture inside
-    // its card, and nothing under the board's ▦, clock, or padlocks.
+    // its card with its name right under it, no farther than the name's size, and nothing under the board's ▦, clock, or
+    // padlocks.
     const room = async (pg, ik) => {
       const r = await F(pg, ik).locator('html').evaluate(() => {
         const R = e => e.getBoundingClientRect(), bad = [], vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
@@ -2229,6 +2234,8 @@ module.exports = T => {
           if (q.width < 47.5 || q.height < 47.5) bad.push(`${what} ${q.width.toFixed(0)} × ${q.height.toFixed(0)}`);
           if (q.left < -0.5 || q.top < -0.5 || q.right > innerWidth + 0.5 || q.bottom > innerHeight + 0.5) bad.push(`${what} outside the window`);
           if (pic.left < q.left - 0.5 || pic.right > q.right + 0.5 || pic.top < q.top - 0.5 || pic.bottom > q.bottom + 0.5) bad.push(`${what}’s picture past its card`);
+          const nm = b.querySelector('.ch-name'), e = b.querySelector('.ch-pic .e'), drawn = R(e.querySelector('img') || e), gap = R(nm).top - drawn.bottom;
+          if (vis(nm) && gap > parseFloat(getComputedStyle(nm).fontSize) + 0.5) bad.push(`${what}’s name ${gap.toFixed(0)} px under its picture`);
         }
         for (const e of [...ch.querySelectorAll('.ch-word, .ch-name')].filter(vis)) {
           const fs = parseFloat(getComputedStyle(e).fontSize);
@@ -2264,7 +2271,8 @@ module.exports = T => {
       await eventually(async () => (await look()).then.name === nameOf('tablet'));
       await ftTap(p, k, '.pen[data-pen="then"]');
       await eventually(async () => !!(await look()).picker);
-      const tile = async key => { await F().locator(`#aac-grid .aac-tile-btn[data-key="${key}"]`).first().click(); await p.waitForTimeout(400); };   // (400 ms: the next tap isn't a double touch)
+      // (400 ms: the next tap isn't a double touch. The mouse moves off, so no card shows its hover edge.)
+      const tile = async key => { await F().locator(`#aac-grid .aac-tile-btn[data-key="${key}"]`).first().click(); await p.mouse.move(1, 1); await p.waitForTimeout(400); };
       const flip = async () => { await F().locator('#choices-switch').click(); await p.waitForTimeout(400); };
       const a = await look();
       await flip();
@@ -2280,8 +2288,8 @@ module.exports = T => {
       await eventually(async () => JSON.stringify((s4 = await saved()).choices) === '["blocks","bubbles","mine-room1"]');
       const e = await look();
       ok(a.picker && a.picker.sw === 'false' && !a.picker.hint && !a.picker.ticked.length && b.picker.sw === 'true' && b.picker.hint === EN.t('choices.hint') && JSON.stringify(b.picker.ticked) === '["tablet"]' && !('choices' in s0) &&
-        JSON.stringify(c.picker.ticked) === '["tablet","blocks"]' && c.picker.slot === EN.t('choices') && JSON.stringify(d.picker.ticked) === '["tablet","blocks","bubbles"]' && JSON.stringify(e.picker.ticked) === '["blocks","bubbles","mine-room1"]',
-        `the picker for Then has Choices, off; on, it says “${b.picker && b.picker.hint}” and ticks the Then card; each tap ticks a card, three at most, a tap on a ticked one unticks it, and the THEN slot says “${c.picker && c.picker.slot}” (${JSON.stringify([a.picker, b.picker, c.picker, d.picker, e.picker].map(x => x && [x.sw, x.ticked.join()]))})`);
+        JSON.stringify(c.picker.ticked) === '["tablet","blocks"]' && c.picker.slot === EN.t('choices') && JSON.stringify(d.picker.ticked) === '["tablet","blocks","bubbles"]' && JSON.stringify(e.picker.ticked) === '["blocks","bubbles","mine-room1"]' && d.picker.edged && e.picker.edged,
+        `the picker for Then has Choices, off; on, it says “${b.picker && b.picker.hint}” and ticks the Then card; each tap ticks a card, three at most, a tap on a ticked one unticks it, each ticked card keeps its own edge inside the accent ring, and the THEN slot says “${c.picker && c.picker.slot}” (${JSON.stringify([a.picker, b.picker, c.picker, d.picker, e.picker].map(x => x && [x.sw, x.ticked.join(), x.edged]))})`);
       ok(JSON.stringify(s2.then) === JSON.stringify({ id: 'tablet', label: nameOf('tablet'), icon: '📱', category: 'Reward' }) && s2.chosen === false && JSON.stringify(s3.choices) === '["tablet","blocks","bubbles"]' &&
         s4.then.id === 'blocks' && s4.chosen === false && !!e.picker,
         `two cards are saved as choices, chosen false, and Then holds the first, whole, so an older release shows it; a fourth tap changes nothing, and the picker stays open (${JSON.stringify([s2.choices, s2.then, s3.choices, s4.choices, s4.then.id])})`);
@@ -2311,8 +2319,8 @@ module.exports = T => {
         a.then.label === EN.t('say.choose', { cards: 'Building blocks, Bubble popping, or Sensory room' }) && t0 === 'First: Math',
         `Then shows the three pictures, small and side by side, no name, and screen readers hear “${a.then.label}” (${JSON.stringify(a.then.minis.map(x => [x.pic, Math.round(x.l), Math.round(x.t), Math.round(x.w)]))}; ${minisBad(a.then).join(', ')})`);
       ok(!!b.chooser && b.chooser.word === EN.t('then').toUpperCase() && b.chooser.lit && b.chooser.tiles.map(x => `${x.key} ${x.pic} ${x.name}`).join(' | ') === `blocks 🧱 ${nameOf('blocks')} | bubbles 🫧 ${nameOf('bubbles')} | mine-room1 ▣ Sensory room` &&
-        b.focus === 'blocks' && JSON.stringify(s1) === JSON.stringify(s0),
-        `a tap on Then, First not done, opens the choices under a lit ${b.chooser && b.chooser.word} band, each a picture and its name, the focus on the first, and saves nothing (${JSON.stringify(b.chooser && b.chooser.tiles.map(x => x.key + ' ' + x.name))})`);
+        b.focus === 'chooser' && !b.ring && JSON.stringify(s1) === JSON.stringify(s0),
+        `a tap on Then, First not done, opens the choices under a lit ${b.chooser && b.chooser.word} band, each a picture and its name, the focus on the choices with no ring on any, and saves nothing (${JSON.stringify(b.chooser && b.chooser.tiles.map(x => x.key + ' ' + x.name))}; focus ${b.focus}, ring ${b.ring})`);
       ok(!c.chooser && s2.then.id === 'bubbles' && s2.chosen === true && JSON.stringify(s2.choices) === JSON.stringify(s0.choices) && s2.undo.length === s0.undo.length + 1 && c.then.name === nameOf('bubbles') && !c.then.minis.length && c.said === 'Then, Bubble popping',
         `a pick fills Then with Bubble popping, saved as chosen with one Undo step, and the window shows two cards again (${JSON.stringify({ then: s2.then.id, chosen: s2.chosen, undo: s2.undo.length, said: c.said })})`);
       await p.waitForTimeout(400);
@@ -2342,10 +2350,11 @@ module.exports = T => {
         await ftPut(tp, tk, pending(['tablet', 'blocks', 'bubbles']));
         await eventually(async () => (await look(tp, tk)).then.minis.length === 3);
         await tp.waitForTimeout(400);
-        await touch('#then'); await opened(tp, tk); await tp.waitForTimeout(400);
+        await touch('#then'); await tp.waitForTimeout(400); const o = await opened(tp, tk);
         await touch('#chooser .ch-band');
         const c = await closed(tp, tk), s3 = await saved(tp, tk);
-        ok(!c.chooser && s3.chosen === false && c.then.minis.length === 3, 'a tap outside the choices closes them, and picks none');
+        ok(!o.ring && !c.chooser && s3.chosen === false && c.then.minis.length === 3 && !c.ring,
+          `a touch on Then opens the choices with no focus ring on any, and a tap outside closes them, picks none, and leaves no ring on Then (${JSON.stringify([o.focus, o.ring, c.focus, c.ring])})`);
       } finally { await tc.close(); }
       await ftPut(p, k, pending(['tablet', 'blocks', 'bubbles']));
       await eventually(async () => (await look()).then.minis.length === 3);
@@ -2353,14 +2362,16 @@ module.exports = T => {
       await p.keyboard.press('Enter');
       const keys = [(await opened()).focus];
       await p.keyboard.press('Tab'); keys.push((await look()).focus);
+      await ftPut(p, k, pending(['tablet', 'blocks', 'snack']));   // (another device changes the choices: the keyboard keeps its place)
+      await eventually(async () => ((await look()).chooser || { tiles: [] }).tiles.some(x => x.key === 'snack')); keys.push((await look()).focus);
       await p.keyboard.press('Escape'); const e = await closed(); keys.push(e.focus);
       await p.keyboard.press('Enter'); await opened(); await p.waitForTimeout(400);
       await p.keyboard.press('Tab'); await p.keyboard.press('Enter');
       const f = await closed();
       let s = null;
       await eventually(async () => (s = await saved()).chosen === true);   // (the board has the save a moment after the choices close)
-      ok(keys.join(' › ') === 'tablet › blocks › then' && s.then.id === 'blocks' && s.chosen === true && f.focus === 'then',
-        `from the keyboard: Enter on Then opens the choices, Tab moves to the next, Escape closes them, and Enter picks one, the focus back on Then (${keys.join(' › ')}; ${s.then.id}, ${f.focus})`);
+      ok(keys.join(' › ') === 'tablet › blocks › blocks › then' && s.then.id === 'blocks' && s.chosen === true && f.focus === 'then',
+        `from the keyboard: Enter on Then opens the choices, Tab moves to the next, which keeps the focus when another device changes the choices, Escape closes them, and Enter picks one, the focus back on Then (${keys.join(' › ')}; ${s.then.id}, ${f.focus})`);
     });
 
     // ---- 5. Start over and Clear each day open the choice again, the first choice back on Then. Undo takes a pick back,
@@ -2392,10 +2403,14 @@ module.exports = T => {
       await F().locator('#choices-switch').click(); await p.waitForTimeout(400);
       await F().locator('#aac-grid .aac-tile-btn[data-key="blocks"]').first().click();
       await eventually(async () => !!(await saved()).choices);
-      await F().locator('#picker-close').click(); await eventually(async () => !(await look()).picker);
       const m = await ftMenuOf(p, k);
-      await choose('undo');
-      ok(await eventually(async () => { s = await saved(); return !s.choices && s.then.id === 'tablet'; }) && /Save this pair \(off\)/.test(m), `Undo takes back Choices turned on, and Save this pair waits while Choices is on (${JSON.stringify({ choices: s && s.choices, then: s && s.then.id })}; ${m.split(' | — | ')[1]})`);
+      await choose('undo');   // (from the menu, while the picker is open)
+      let u = null;
+      const undone = await eventually(async () => { s = await saved(); u = await look(); return !s.choices && s.then.id === 'tablet' && !!u.picker && u.picker.sw === 'false' && !u.picker.ticked.length; });
+      await F().locator('#aac-grid .aac-tile-btn[data-key="blocks"]').first().click();
+      const plain = await eventually(async () => { s = await saved(); return s.then.id === 'blocks' && !s.choices && !(await look()).picker; });
+      if ((await look()).picker) { await F().locator('#picker-close').click(); await eventually(async () => !(await look()).picker); }
+      ok(undone && plain && /Save this pair \(off\)/.test(m), `Undo from the menu, with the picker open, takes back Choices turned on and shows the switch off, so the next tap picks one card for Then; Save this pair waits while Choices is on (${JSON.stringify({ choices: s && s.choices, then: s && s.then.id, picker: u && u.picker && [u.picker.sw, u.picker.ticked.join()] })}; ${m.split(' | — | ')[1]})`);
       await ftPut(p, k, Object.assign(pending(['blocks', 'bubbles']), { pairs: [['math', 'snack']] }));
       await eventually(async () => (await look()).then.minis.length === 2);
       await choose('pair:1');
@@ -2423,7 +2438,25 @@ module.exports = T => {
       ok(!!a.chooser && chose && !b.chooser && before === after, `Widgets still work: a tap on Then opens the choices and a pick fills it. Lock everything: nothing opens (${JSON.stringify({ opened: !!a.chooser, chose, locked: !!b.chooser })})`);
     });
 
-    // ---- 7. Older content. A window saved before Choices shows one card on Then (part 1). A crafted file: the first
+    // ---- 7. Delete card in My cards takes the card out of the choices. Where the student had chosen it, the choice
+    // opens again.
+    await part('Delete the chosen card', async () => {
+      await ftPut(p, k, pending(['blocks', 'bubbles', 'mine-room1'], { then: { id: 'mine-room1' }, chosen: true, mine: [{ key: 'mine-room1', name: 'Sensory room' }], 'pic:mine-room1': PHOTO }));
+      await eventually(async () => (await look()).then.name === 'Sensory room');
+      await ftTap(p, k, '.pen[data-pen="then"]'); await eventually(async () => !!(await look()).picker);
+      await F().locator('.filter-tab-btn[data-cat="Mine"]').click(); await p.waitForTimeout(150);
+      await F().locator('.mine-edit[data-key="mine-room1"]').click();
+      await F().locator('#card-delete').click();
+      await F().locator('#card-ask-delete').click();
+      let s = null, a = null;
+      await eventually(async () => JSON.stringify((s = await saved()).choices) === '["blocks","bubbles"]');
+      await F().locator('#picker-close').click(); await eventually(async () => !(await look()).picker);
+      await eventually(async () => (a = await look()).then.minis.length === 2);
+      ok(s.chosen === false && s.then.id === 'blocks' && a.then.minis.length === 2,
+        `Delete card takes the chosen card out of the choices, and the choice opens again (${JSON.stringify({ choices: s.choices, chosen: s.chosen, then: s.then.id, minis: a.then.minis.length })})`);
+    });
+
+    // ---- 8. Older content. A window saved before Choices shows one card on Then (part 1). A crafted file: the first
     // three cards it knows, once each, and chosen only when true; one card isn't a choice.
     await part('older content', async () => {
       await ftPut(p, k, { first: { id: 'math' }, then: { id: 'ball' }, firstDone: false, thenDone: false, undo: [['math', 'ball', false, false, ['blocks', 'nope'], 'yes'], ['math', 'ball', true, false]], choices: ['blocks', 'nope', 'blocks', 7, 'bubbles', 'tablet', 'ball'], chosen: 'yes' });
@@ -2435,8 +2468,8 @@ module.exports = T => {
       ok(a.then.minis.map(x => x.pic).join(' ') === '🧱 🫧 📱' && b.then.minis.length === 0, `a crafted file shows its first three known cards, once each, and one card alone is no choice (${a.then.minis.map(x => x.pic).join(' ')}; ${b.then.name})`);
     });
 
-    // ---- 8. Every size: Русский at the smallest window (the choices keep only their pictures), Español at 540 × 360,
-    // and Українська filling the panel's board at Size 200% with the clock on. The small pictures inside Then; the choices
+    // ---- 9. Every size: Русский at the smallest window (the choices keep only their pictures), Español at 540 × 360,
+    // First done, with the title bar whole, and Українська filling the panel's board at Size 200% with the clock on. The small pictures inside Then; the choices
     // 48 px or more, inside the window, no word under 14 px or cut, and clear of ▦, the clock, and the padlocks. Screen
     // readers hear the list with no comma before “or” in Spanish, Russian, and Ukrainian.
     const noOxford = label => !/,\s+(o|или|або)\s/.test(label) && /\s(o|или|або)\s/.test(label);
@@ -2456,13 +2489,15 @@ module.exports = T => {
     await part('Español at 540 × 360', async () => {
       await setLanguage(p, k, 'es');
       await ftSize(p, k, 540, 360);
-      await ftPut(p, k, pending(['blocks', 'bubbles', 'tablet']));
+      await ftPut(p, k, pending(['blocks', 'bubbles', 'tablet'], { firstDone: true }));
       let a = null;
       await eventually(async () => (a = await look()).then.minis.length === 3);
       await p.waitForTimeout(400);
+      const t = await title(), cut = await p.locator(`.win[data-ikey="${k}"] .win-label .sub`).evaluate(e => e.scrollWidth > e.clientWidth + 1);
       await ftTap(p, k, '#then'); await opened(); const r = await room(p, k);
       await p.keyboard.press('Escape'); await closed();
-      ok(noOxford(a.then.label) && r.names.every(n => !!n) && !r.bad.length, `Español at 540 × 360: “${a.then.label}”, and the choices show their names, whole (${r.bad.join(', ') || 'fine'})`);
+      ok(noOxford(a.then.label) && r.names.every(n => !!n) && !r.bad.length && t === 'Then: 3 choices' && !cut,
+        `Español at 540 × 360, First done: “${a.then.label}”, the choices show their names, whole, and the title bar reads “${t}”${cut ? ', cut' : ', whole'} (${r.bad.join(', ') || 'fine'})`);
       await setLanguage(p, k, 'en');
     });
     await part('Українська filling the panel', async () => {
@@ -2483,7 +2518,7 @@ module.exports = T => {
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
 
-    // ---- 9. Board Sync: the laptop's choices show on the smartboard. The smartboard's pick reaches the laptop, and
+    // ---- 10. Board Sync: the laptop's choices show on the smartboard. The smartboard's pick reaches the laptop, and
     // closes the choices open there.
     const errs = [];
     const D1 = await syncDev(browser, 'the laptop', errs), D2 = await syncDev(browser, 'the smartboard', errs);
