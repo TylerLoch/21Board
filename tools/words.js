@@ -12,7 +12,8 @@
  *
  * A table is a widget's words.js (or an inline <script> that is one Board21.words(…) call in its page), the common
  * words in sdk/board21.js, the starter's (widgets/_template/index.html, inline), and the words around a widget running
- * as its own app (sdk/app-words.js, id app, shown by sdk/app.js). A widget with a table lists its
+ * as its own app (sdk/app-words.js, id app, shown by sdk/app.js), and the picture cards (widgets/cards.js, id cards: a
+ * list of cards that each carry their words, which any widget may load). A widget with a table lists its
  * languages in the registry (the starter, in its manifest). The rules: docs/WIDGET-SDK.md, "Languages", and
  * docs/TRANSLATING.md.
  * It reads the SDK's own "// #region Words" (as tests/words.js does), so the two never disagree.
@@ -206,6 +207,70 @@ function parse(rel, text) {
   return out;
 }
 
+// ---- The picture cards: widgets/cards.js, one var BOARD21_CARDS = [ … ]; of cards, then the line that adds their
+// words. Each card is a row whose key is its word, with its card fields (key, pic, group, min, only) beside note and
+// the languages. Like a words file, it never runs.
+const CARDS = 'widgets/cards.js';
+const CARD_FIELDS = ['key', 'word', 'pic', 'group', 'min', 'only'];
+const CARD_GROUPS = ['Academic', 'Sensory', 'Routine', 'Snack', 'Reward', 'Social', 'Seasonal'];
+const CARDS_TAIL = 'Board21.words({ window: Object.fromEntries(BOARD21_CARDS.map(c => [c.word, c])) });';
+function readCards(rel, text) {
+  const shape = `${rel}: it holds one var BOARD21_CARDS = [ … ]; of cards, then ${CARDS_TAIL} Nothing else.`;
+  try { new vm.Script(text, { filename: rel }); } catch (e) {
+    const m = /:(\d+)\n/.exec(String(e.stack || '')), n = m ? +m[1] : 1;
+    const src = (text.split('\n')[n - 1] || '').replace(/\/\/.*$/, ''), quotes = (src.replace(/\\./g, '').match(/'/g) || []).length;
+    return { problem: /\p{L}'\p{L}/u.test(src) || (quotes % 2 && quotes > 1) ? `${rel} line ${n}: a ' ends the text early. Type ’ instead.` : `${rel} line ${n}: this line can’t be read. Check its quotes, commas, and braces.` };
+  }
+  const toks = lex(text), tail = lex(CARDS_TAIL), k = { i: 0 };
+  const isTok = (x, type, v) => x && x.t === type && x.v === v;
+  let root;
+  try {
+    if (!isTok(toks[0], 'id', 'var') || !isTok(toks[1], 'id', 'BOARD21_CARDS') || !isTok(toks[2], 'p', '=')) throw new Error('shape');
+    k.i = 3;
+    root = parseValue(toks, k);
+    if (root.type !== 'arr' || !isTok(toks[k.i], 'p', ';')) throw new Error('shape');
+    k.i++;
+    const rest = toks.slice(k.i);
+    if (rest.length !== tail.length || rest.some((x, i) => x.t !== tail[i].t || x.v !== tail[i].v)) throw new Error('shape');
+  } catch (e) { return { problem: shape }; }
+  let prevEnd = null;
+  const rows = root.items.map((it, i) => {
+    const value = valueOf(it), lines = {};
+    if (it.type === 'obj') for (const f of it.entries) lines[f.key] = f.line;
+    const row = { key: value && typeof value.word === 'string' ? value.word : '', line: it.line, blank: i > 0 && blankBetween(text, prevEnd, it.s), value, lines, isObj: it.type === 'obj' };
+    prevEnd = it.e;
+    return row;
+  });
+  return { model: { sections: [{ name: 'window', line: root.line, rows }] }, header: text.slice(0, toks[0].s), trailer: '', offset: 0, cards: true };
+}
+// The picture cards' words as the SDK gets them: { window: { word: { note, en, es, ru, uk } } }.
+function parseCards(rel, text) {
+  const t = readCards(rel, text);
+  if (t.problem) throw new Error(t.problem);
+  const pick = v => Object.fromEntries(Object.keys(v).filter(f => !CARD_FIELDS.includes(f)).map(f => [f, v[f]]));
+  return { window: Object.fromEntries(t.model.sections[0].rows.map(r => [r.key, pick(r.value)])) };
+}
+// The picture cards themselves, as the file lists them: { key, word, pic, group, min, only, en, es, ru, uk }.
+function cards(rel, text) {
+  const t = readCards(rel, text);
+  if (t.problem) throw new Error(t.problem);
+  return t.model.sections[0].rows.map(r => r.value);
+}
+// The picture cards laid out: each card's fields on its first line (key, word, pic, group, min, only, then note, max,
+// fill, and to), then each language on its own line; a blank line between groups, as the file had.
+function cardsText(t, LANGS) {
+  const head = tidyLines(t.header);
+  while (head.length && !head[head.length - 1]) head.pop();
+  const ORDER = CARD_FIELDS.concat(META);
+  const card = r => {
+    const v = r.value, keys = Object.keys(v), langs = LANGS.filter(l => keys.includes(l));
+    const first = ORDER.filter(f => keys.includes(f)).concat(keys.filter(f => !ORDER.includes(f) && !LANGS.includes(f))).map(f => keyText(f) + ': ' + lit(v[f]));
+    return '  { ' + first.join(', ') + (langs.length ? ',\n' + langs.map(l => '    ' + l + ': ' + lit(v[l], true)).join(',\n') : '') + ' }';
+  };
+  const rows = t.model.sections[0].rows;
+  return (head.length ? head.join('\n') + '\n' : '') + 'var BOARD21_CARDS = [\n' + rows.map((r, i) => (i && r.blank ? '\n' : '') + card(r)).join(',\n') + '\n];\n' + CARDS_TAIL + '\n';
+}
+
 // The common words: `var COMMON_WORDS = {…};` inside // #region Common words in the SDK.
 function commonRegion(src) {
   const start = src.indexOf('// #region Common words'), endMark = src.indexOf('// #endregion Common words', start);
@@ -327,6 +392,7 @@ function tables(r) {
     if (t) out.push(Object.assign(t, { template: true }));
   }
   if (r.has(APP_WORDS)) out.push({ id: 'app', file: APP_WORDS, files: ['sdk/app.js'].filter(f => r.has(f)), text: r.read(APP_WORDS), offset: 0, langs: ['en', 'es', 'ru', 'uk'] });
+  if (r.has(CARDS)) out.push({ id: 'cards', file: CARDS, cards: true, files: [], text: r.read(CARDS), offset: 0, langs: ['en', 'es', 'ru', 'uk'] });
   return out;
 }
 
@@ -396,11 +462,15 @@ function check(opts = {}) {
   const sentences = s => s.split(/\n+|(?<=[.!?;:])\s+/);
 
   const commonRead = readCommon(sdkText);
-  const all = [{ id: 'common', file: SDK, common: true, read: commonRead }].concat(tables(r).map(t => Object.assign(t, { read: readTable(t.file, t.text, t.offset) })));
+  const all = [{ id: 'common', file: SDK, common: true, read: commonRead }].concat(tables(r).map(t => Object.assign(t, { read: t.cards ? readCards(t.file, t.text) : readTable(t.file, t.text, t.offset) })));
+  // The picture cards' words: a widget can name one (each widget loads the file), and never takes one for its own row.
+  const cardsT = all.find(t => t.cards && !t.read.problem), cardWords = new Set(cardsT ? cardsT.read.model.sections[0].rows.map(x => x.key) : []);
   for (const t of all) {
     const rd = t.read;
     if (rd.problem) { problems.push(rd.problem); list.push({ id: t.id, file: t.file, inline: !!t.inline, rows: 0 }); continue; }
     const off = rd.offset || 0, at = n => `${t.file} line ${n + off}`;
+    // (a widget whose page loads the picture cards: <script src="../cards.js"></script>)
+    const loads = !t.cards && !t.common && (t.files || []).some(f => /\.html?$/.test(f) && /<script src="\.\.\/cards\.js"><\/script>/.test(r.read(f)));
     const secs = rd.model.sections, rowsOf = n => (secs.find(s => s.name === n && s.rows) || { rows: [] }).rows;
     let count = 0;
     for (const s of secs) if (!SECTIONS.includes(s.name)) problems.push(`${at(s.line)}: “${s.name}” isn’t a section. Use window, board, or dynamic.`);
@@ -414,7 +484,9 @@ function check(opts = {}) {
         if (!Words.KEY_RE.test(k)) problems.push(`${at(row.line)}: “${k}” isn’t a key. Use words joined by dots, such as chip.min.`);
         else if (!t.common && /^b21\./.test(k)) problems.push(`${at(row.line)}: ${k} is a common word. Use it without a row.`);
         if (!row.isObj || !v || typeof v !== 'object' || Array.isArray(v)) { problems.push(`${at(row.line)}: ${k} needs braces: ${sec === 'board' ? '{ en: … }' : '{ en: …, es: …, ru: …, uk: … }'}.`); continue; }
-        for (const f of Object.keys(v)) if (!META.includes(f) && !LANGS.includes(f)) problems.push(`${at(row.line)}: ${k} has “${f}”. A row takes note, max, fill, to, and its languages.`);
+        if (t.cards) for (const f of Object.keys(v)) { if (!META.includes(f) && !CARD_FIELDS.includes(f) && !LANGS.includes(f)) problems.push(`${at(row.line)}: ${k || 'a card'} has “${f}”. A card takes key, word, pic, group, min, only, note, and its languages.`); }
+        else for (const f of Object.keys(v)) if (!META.includes(f) && !LANGS.includes(f)) problems.push(`${at(row.line)}: ${k} has “${f}”. A row takes note, max, fill, to, and its languages.`);
+        if (loads && cardWords.has(k)) problems.push(`${at(row.line)}: ${k} is a picture card’s word too, in ${CARDS}. Use another key.`);
         if (v.to !== undefined && v.to !== 'teacher') problems.push(`${ln('to')}: ${k}’s to can only be 'teacher'.`);
         if (v.max !== undefined && !(Number.isInteger(v.max) && v.max > 0)) problems.push(`${ln('max')}: ${k}’s max is a number of characters, such as 6.`);
         // Languages: window rows all four, board rows English only.
@@ -490,6 +562,23 @@ function check(opts = {}) {
       }
     }
     list.push({ id: t.id, file: t.file, inline: !!t.inline, rows: count });
+    if (t.cards) {
+      // Each card: a key a widget can save, once; a picture; one of First/Then's groups; whole minutes; widgets that exist.
+      const ids = new Set(registry(r).map(w => w.id)), keys = new Map();
+      for (const row of rowsOf('window')) {
+        const v = row.value, ln = f => at(row.lines[f] || row.line), who = row.key || 'a card';
+        if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+        if (typeof v.key !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(v.key)) problems.push(`${ln('key')}: ${who}’s key must be lowercase words joined by hyphens, such as clean-up.`);
+        else if (keys.has(v.key)) problems.push(`${ln('key')}: the key ${v.key} is on two cards. Keep one.`);
+        else keys.set(v.key, row);
+        if (typeof v.pic !== 'string' || !/\p{Extended_Pictographic}/u.test(v.pic)) problems.push(`${ln('pic')}: ${who} needs an emoji for its pic.`);
+        if (!CARD_GROUPS.includes(v.group)) problems.push(`${ln('group')}: ${who}’s group must be ${CARD_GROUPS.slice(0, -1).join(', ')}, or ${CARD_GROUPS[CARD_GROUPS.length - 1]}.`);
+        if (v.min !== undefined && !(Number.isInteger(v.min) && v.min >= 1 && v.min <= 720)) problems.push(`${ln('min')}: ${who}’s min is whole minutes, from 1 to 720.`);
+        if (v.only !== undefined && !(Array.isArray(v.only) && v.only.length && v.only.every(x => ids.has(x)))) problems.push(`${ln('only')}: ${who}’s only lists widgets by their id, such as ['task-timer'].`);
+      }
+      if (cardsText(rd, LANGS) !== t.text) problems.push(`${t.file} isn’t laid out. Run node tools/words.js --format.`);
+      continue;
+    }
     if (t.common) {
       if (commonText(sdkText, rd, Words) !== sdkText) problems.push(`${SDK}’s Common words aren’t laid out. Run node tools/words.js --format.`);
       continue;
@@ -497,6 +586,7 @@ function check(opts = {}) {
     // The widget's files: every key named has a row, every row is used, no English left in its pages, numbers and dates.
     const rowSec = new Map();
     for (const sec of ['window', 'board']) for (const x of rowsOf(sec)) rowSec.set(x.key, sec);
+    if (loads) for (const w of cardWords) if (!rowSec.has(w)) rowSec.set(w, 'window');
     const quoted = new Set();
     for (const f of t.files) {
       let text = r.read(f);
@@ -607,7 +697,9 @@ function layout(rel, text, opts = {}) {
     if (c.problem) throw new Error(c.problem);
     return commonText(text, c, Words);
   }
-  const Words = sdkWords(r.read(SDK)), t = readTable(rel, text);
+  const Words = sdkWords(r.read(SDK));
+  if (rel === CARDS) { const c = readCards(rel, text); if (c.problem) throw new Error(c.problem); return cardsText(c, Words.LANGS); }
+  const t = readTable(rel, text);
   if (t.problem) throw new Error(t.problem);
   return fileText(t, Words, usedCommon(r, rel));
 }
@@ -623,6 +715,11 @@ function table(id, r) {
   const t = tables(r).find(x => x.id === id);
   if (!t) throw new Error(`No words table for “${id}”.`);
   if (t.inline) throw new Error(`${t.file}: its table is inline. Edit it there.`);
+  if (t.cards) {
+    const c = readCards(t.file, t.text);
+    if (c.problem) throw new Error(c.problem);
+    return { id, file: t.file, model: c.model, Words, write: () => cardsText(c, Words.LANGS), read: c };
+  }
   const rd = readTable(t.file, t.text);
   if (rd.problem) throw new Error(rd.problem);
   return { id, file: t.file, model: rd.model, Words, write: () => fileText(rd, Words, usedCommon(r, t.file)), read: rd };
@@ -725,7 +822,7 @@ function apply(tsv, opts = {}) {
   return { writes, messages, changes, conflicts };
 }
 
-module.exports = { ROOT, HINTS, COLUMNS, loadRegion, parse, check, summary, layout, list, glossary, sheet, apply };
+module.exports = { ROOT, HINTS, COLUMNS, loadRegion, parse, parseCards, cards, check, summary, layout, list, glossary, sheet, apply };
 
 // ---- The command line.
 if (require.main === module) {

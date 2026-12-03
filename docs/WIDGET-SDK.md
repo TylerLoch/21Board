@@ -509,6 +509,30 @@ Board21.words({
 A widget that is one file, such as an uploaded or AI-built one, keeps its table in the page, right after the
 manifest: `<script>Board21.words({ … });</script>`. An uploaded file can't load `words.js`.
 
+### Picture cards
+
+The picture cards are activities as a picture and a word, such as 🧹 Clean up, in one file every widget can share:
+`widgets/cards.js`. The Task Timer and First/Then load it, so the same activity looks the same in both. Load it after
+your own words, with a relative path:
+
+```html
+<script src="../../sdk/board21.js"></script>
+<script src="words.js"></script>
+<script src="../cards.js"></script>
+```
+
+It adds the cards' words to your window and lists the cards in `BOARD21_CARDS`. A card is
+`{ key, word, pic, group, min?, only? }`, with its words in all four languages:
+
+- `key` is what you save, such as `'clean-up'`. It never changes.
+- `Board21.t(card.word)` shows its name in the window's language, and `card.pic` is its emoji.
+- `group` is its group in First/Then's picker. `min` is its usual minutes, for the Task Timer's Add activity sheet.
+- `only` lists the widgets that show it, when not every widget does. Skip a card whose `only` leaves out yours.
+
+Save the key, never the words. To add a card, give it a new key, its picture, its group, and its words, then run
+`node tools/words.js`. It checks the cards once for every widget, and that no widget that loads them has a row with a
+card's word. The words Sheet lists them in a tab of their own, `cards`.
+
 ### Listing your languages
 
 Add `"languages": ["en", "es", "ru", "uk"]` to your manifest and your registry entry. Without it, the window has no

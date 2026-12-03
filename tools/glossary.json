@@ -973,7 +973,7 @@
   "ru": "рисование",
   "uk": "малювання",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "K-5 art class is drawing class in ru/uk. Middle school: \"ИЗО\", \"образотворче мистецтво\". \"Art & coloring\": \"Arte y colorear\", \"Рисование и раскраски\", \"Малювання й розмальовки\"."
+  "note": "K-5 art class is drawing class in ru/uk. Middle school: \"ИЗО\", \"образотворче мистецтво\"."
  },
  {
   "en": "music",
@@ -998,6 +998,62 @@
   "uk": "бібліотека",
   "source": "NL-2023-10-ES p6 (https://drive.google.com/file/d/1kF_RBmMaYG7osDDYSBVjl7au_G3iJ5em/view); NL-2023-10-RU p6 (https://drive.google.com/file/d/1UA0htY37lz7dwua55YO33E-od4WvlykI/view); NL-2023-10-UK p6 (https://drive.google.com/file/d/16jX2LXH6mrKVl5c2JmJ44TH_0A0i4r1i/view)",
   "note": ""
+ },
+ {
+  "en": "social studies",
+  "es": "estudios sociales",
+  "ru": "обществознание",
+  "uk": "суспільствознавство",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The school subject. ru \"окружающий мир\" is the elementary subject in Russia; a reviewer may prefer it for K-5."
+ },
+ {
+  "en": "read aloud",
+  "es": "lectura en voz alta",
+  "ru": "чтение вслух",
+  "uk": "читання вголос",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The teacher reads a book to the class."
+ },
+ {
+  "en": "small group",
+  "es": "grupo pequeño",
+  "ru": "работа в малой группе",
+  "uk": "робота в малій групі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A few students work with the teacher. As a picture card, ru and uk name the work."
+ },
+ {
+  "en": "partner work",
+  "es": "trabajo en parejas",
+  "ru": "работа в парах",
+  "uk": "робота в парах",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": ""
+ },
+ {
+  "en": "center (learning station)",
+  "es": "centro",
+  "ru": "станция",
+  "uk": "станція",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A station students move through in turn. ru and uk \"станция\", \"станція\", as in station rotation."
+ },
+ {
+  "en": "morning meeting",
+  "es": "reunión de la mañana",
+  "ru": "утренний круг",
+  "uk": "ранкова зустріч",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "uk \"Ранкова зустріч\" is the New Ukrainian School’s own name for it."
+ },
+ {
+  "en": "nurse; nurse’s office",
+  "es": "enfermería",
+  "ru": "медпункт",
+  "uk": "медпункт",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A picture card names the place: \"Enfermería\", \"Медпункт\". The person: \"enfermera\", \"медсестра\", \"медсестра\"."
  },
  {
   "en": "clean up",
