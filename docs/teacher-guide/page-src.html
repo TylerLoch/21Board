@@ -124,8 +124,8 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
    every heading has the same space above it, after one line or two. */
 .picker { --tpad: 12px; background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); padding: 20px 16px 6px; }
 .groups { columns: 3; column-gap: 20px; }
-.grp { break-inside: avoid; display: grid; gap: 4px; align-content: start; min-width: 0; padding-bottom: 16px; }
-.grp h3 { font-size: 13px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin: 0 var(--tpad) 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.grp { break-inside: avoid; display: grid; gap: 4px; padding-bottom: 16px; }
+.grp h3 { align-self: start; font-size: 13px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin: 0 var(--tpad) 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .tiles { display: grid; gap: 2px; }
 .tile { --icon: 50px; --name: 18px; --line: 16px; display: grid; grid-template-columns: var(--icon) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 14px; row-gap: 2px; align-items: start;
   padding: 10px var(--tpad); border-radius: 14px; text-decoration: none; color: var(--ink); }
@@ -135,7 +135,7 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 .tline { font-size: var(--line); line-height: 1.5; color: var(--muted); text-wrap: pretty; }
 .tile:hover, .tile:focus-visible { background: var(--accent-soft); }
 .tile:hover .tname, .tile:focus-visible .tname { color: var(--accent); }
-.tile:focus-visible { outline-offset: 0; border-radius: 14px; }
+.tile:focus-visible { outline-offset: 0; }
 .tile .nobr { white-space: nowrap; }
 .ticon { width: 54px; height: 54px; border-radius: 15px; display: grid; place-items: center; color: #fff; background: var(--c); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.12); flex: none; }
 .ticon svg { width: 30px; height: 30px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -145,11 +145,13 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 /* Widget cards */
 .gtitle { font-size: 22px; padding-top: 18px; display: flex; gap: 10px; align-items: baseline; }
 .gtitle span { font-size: 16px; color: var(--muted); font-weight: 400; }
-/* One column: the screenshot floats right on a soft panel, and the words wrap around it, then run full width below. */
-.w { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); display: flow-root; padding: 24px 26px 26px; overflow: hidden; scroll-margin-top: 16px; }
+/* One column: the screenshot floats right on a soft panel, and the words wrap around it, then run full width below.
+   The words keep 22 px under them, as the picture does, so a card ends 26 px under whichever is longer. */
+.w { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); display: flow-root; padding: 24px 26px 4px; overflow: hidden; scroll-margin-top: 16px; }
 .w .shot { float: right; width: max(48%, 520px); margin: 0 0 22px 30px; background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 14px; }
 .w .shot img { width: 100%; border-radius: 8px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); }
 .w .shot figcaption { font-size: 14px; color: var(--muted); margin-top: -4px; text-align: center; }
+.w .txt { padding-bottom: 22px; }
 .w .txt > * + * { margin-top: 16px; }
 .w .head { display: flex; gap: 14px; align-items: center; }
 .w .head h3 { font-size: 26px; }
@@ -168,7 +170,7 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 .good { color: var(--muted); }
 .w .more { font-size: 16px; }
 /* A card's table, under its picture and words (Weather's What to wear) */
-.w .wear { clear: both; margin: 26px -26px -26px; padding: 22px 26px 26px; border-top: 1px solid var(--line); display: grid; gap: 10px; min-width: 0; }
+.w .wear { clear: both; margin: 4px -26px -4px; padding: 22px 26px 26px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
 .w .wear p { color: var(--muted); font-size: 17px; max-width: 70ch; }
 .wear-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
 .wear-box table { width: 100%; border-collapse: collapse; font-size: 17px; line-height: 1.35; }
@@ -208,6 +210,8 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 footer.end { padding-block: 64px 56px; color: var(--muted); font-size: 15px; display: grid; gap: 6px; text-align: center; }
 footer.end b { color: var(--ink); }
 
+/* In three columns, a heading keeps 1.4 px more under its rule, so Calendar and Name Picker line up across the row. */
+@media (min-width: 1240px) { .grp h3 { margin-bottom: 5.4px; } }
 @media (max-width: 1239px) { .groups { columns: 2; column-gap: 16px; } }
 @media (max-width: 900px) {
   .picker { --tpad: 10px; padding: 18px 14px 4px; }
@@ -242,14 +246,14 @@ footer.end b { color: var(--ink); }
 @media (max-width: 560px) {
   body { font-size: 17px; }
   .tile { width: 84px; font-size: 13px; }
-  .w { padding: 20px 18px 22px; }
+  .w { padding: 20px 18px 4px; }
+  .w .txt { padding-bottom: 18px; }
   .w .shot { margin: -20px -18px 20px; padding: 16px; }
-  .w .wear { margin: 24px -18px -22px; padding: 20px 18px 22px; }
+  .w .wear { margin: 6px -18px -4px; padding: 20px 18px 22px; }
   .wear-box th, .wear-box td { padding: 8px 10px; font-size: 15px; }
   .wear-box td:first-child { white-space: normal; }
   .ideas li { padding-left: 0; }
   .grade { display: block; width: fit-content; margin: 0 0 2px; }
-  .grade { justify-self: start; }
   .screen { padding: 6px 6px 0; border-radius: 12px 12px 0 0; }
 }
 @media (prefers-reduced-motion: no-preference) { .tile .ticon { transition: transform 0.15s ease-out; } .tile:hover .ticon, .tile:focus-visible .ticon { transform: translateY(-2px); } }
