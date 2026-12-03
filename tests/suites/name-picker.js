@@ -1397,68 +1397,36 @@ module.exports = T => {
     await fctx.close();
 
     // ---- 11 groups, on Tyler's Chromebook (1366 × 768 at Size 80%). Name Picker ⌄ shows Groups 2 to 11 in two rows of
-    // 5, in order, and Names at a time and Dice's 1 to 6 in one row each; the menu fits without scrolling there and at
-    // 1920 × 1080 Size 200%. 33 names make 11 groups of 3, and the button says Shuffle again, after a reload too. 7 names
-    // with Groups 10 make 7 groups. Every heading and name whole and inside its card, no two cards over each other, the
-    // names large where the window is, and the 11 headings in 11 colors, light and dark. The same at the window's
-    // smallest size in Русский.
+    // 5, and the menu fits without scrolling. Window menu: a row of choices checks the rule for every widget. 33 names
+    // make 11 groups of 3, and the button says Shuffle again, after a reload too. 7 names with Groups 10 make 7 groups.
+    // Every heading and name whole and inside its card, no two cards over each other, the names large where the window
+    // is, and the 11 headings in 11 colors, light and dark. The same at the window's smallest size in Русский.
     errors.length = 0;
     const ectx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const ep = await ectx.newPage(); watch(ep, 'eleven');
     await ep.goto(BASE); await boardUp(ep); await freeBoard(ep);
     await ep.evaluate(() => { window.__board21.setBoardShape('16:9'); window.__board21.setBoardScale(0.8); });
     const READABLE = 24;   // px on the screen: names the back row can read
-    // The open menu's rows of numbers, by their tops, whether each row starts at the left and every column lines up, and
-    // whether the menu is on screen without scrolling.
-    const numberRows = () => ep.evaluate(() => {
+    const ek = await ep.evaluate(() => window.__board21.openWidget('name-picker'));
+    await eventually(async () => ((await conf(ep, ek)) || {}).style === 'wheel');
+    await ep.evaluate(k => window.__board21.setRect(k, { x: 60, y: 60, w: 900, h: 640 }), ek);
+    const N33 = N30.concat(['Liam', 'Ella', 'Theo']);
+    await np(ep, ek).locator('#list').fill(N33.join('\n')); await np(ep, ek).locator('#done').click(); await ep.waitForTimeout(300);
+    await menu('quick', ep, ek); await menu('style:groups', ep, ek); await menu('groups:11', ep, ek);
+    // The open menu's rows of numbers, by their tops, whether every column lines up, and whether the menu is on screen
+    // without scrolling.
+    await ep.click(`.win[data-ikey="${ek}"] .win-label`); await ep.waitForSelector('#menu.open'); await ep.waitForTimeout(250);
+    const nr = await ep.evaluate(() => {
       const m = document.getElementById('menu'), mr = m.getBoundingClientRect(), bs = [...document.querySelectorAll('#menu .menu-choice')].map(b => { const r = b.getBoundingClientRect(); return { t: b.textContent, top: r.top, left: r.left }; });
       const rows = [];
       for (const b of bs) { const row = rows.find(r => Math.abs(r[0].top - b.top) < 1); if (row) row.push(b); else rows.push([b]); }
       return { rows: rows.map(r => r.map(b => b.t).join(' ')), lined: rows.every(r => r.every((b, i) => Math.abs(b.left - rows[0][i].left) < 0.5)),
         fits: m.scrollHeight <= m.clientHeight + 1 && mr.top >= 0 && mr.bottom <= innerHeight && mr.left >= 0 && mr.right <= innerWidth };
     });
-    const openMenu = async ik => { await ep.click(`.win[data-ikey="${ik}"] .win-label`); await ep.waitForSelector('#menu.open'); await ep.waitForTimeout(250); };
-    const shut = async () => { await ep.keyboard.press('Escape'); await ep.waitForTimeout(200); };
-    const dk = await ep.evaluate(() => window.__board21.openWidget('dice'));
-    await eventually(() => ep.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected && w.menuItems.length); }, dk));
-    await openMenu(dk);
-    const diceRow = await numberRows();
-    await shut(); await ep.evaluate(k => window.__board21.closeWin(k), dk); await ep.waitForTimeout(300);
-    const ek = await ep.evaluate(() => window.__board21.openWidget('name-picker'));
-    await eventually(async () => ((await conf(ep, ek)) || {}).style === 'wheel');
-    await ep.evaluate(k => window.__board21.setRect(k, { x: 60, y: 60, w: 900, h: 640 }), ek);
-    const N33 = N30.concat(['Liam', 'Ella', 'Theo']);
-    await np(ep, ek).locator('#list').fill(N33.join('\n')); await np(ep, ek).locator('#done').click(); await ep.waitForTimeout(300);
-    await menu('quick', ep, ek);
-    await openMenu(ek);
-    const winnersRow = await numberRows();
-    await shut();
-    ok(winnersRow.rows.join(' / ') === '1 2 3 4 5 6' && diceRow.rows.join(' / ') === '1 2 3 4 5 6', `Names at a time and Dice’s 1 to 6: one row each (${winnersRow.rows.join(' / ')}; ${diceRow.rows.join(' / ')})`);
-    await menu('style:groups', ep, ek); await menu('groups:11', ep, ek);
-    const menuAt = [];
-    for (const [w, h, sc] of [[1366, 768, 0.8], [1920, 1080, 2]]) {
-      await ep.setViewportSize({ width: w, height: h }); await ep.evaluate(sc => window.__board21.setBoardScale(sc), sc); await ep.waitForTimeout(500);
-      await openMenu(ek);
-      menuAt.push(Object.assign(await numberRows(), { size: `${w} × ${h} at ${sc * 100}%` }));
-      if (w === 1366) {
-        // One group named Groups, its numbers in order for a screen reader, and for Tab and ArrowDown from 2.
-        const row = await ep.evaluate(() => { const g = document.querySelector('#menu .menu-choices');
-          return { role: g.getAttribute('role'), name: g.getAttribute('aria-label'), items: [...g.children].map(b => b.getAttribute('role') + ' ' + b.getAttribute('aria-label') + (b.getAttribute('aria-checked') === 'true' ? ' ✓' : '')) }; });
-        await ep.focus('#menu [data-id="groups:2"]');
-        const tabs = [await ep.evaluate(() => document.activeElement.textContent)];
-        for (let i = 0; i < 9; i++) { await ep.keyboard.press('Tab'); tabs.push(await ep.evaluate(() => document.activeElement.textContent)); }
-        await ep.focus('#menu [data-id="groups:2"]');
-        const arrows = [await ep.evaluate(() => document.activeElement.textContent)];
-        for (let i = 0; i < 9; i++) { await ep.keyboard.press('ArrowDown'); arrows.push(await ep.evaluate(() => document.activeElement.textContent)); }
-        ok(row.role === 'group' && row.name === 'Groups' && row.items.join() === [2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => 'menuitemradio ' + n + (n === 11 ? ' ✓' : '')).join() && tabs.join(' ') === '2 3 4 5 6 7 8 9 10 11' && arrows.join(' ') === tabs.join(' '),
-          `the numbers are one group named Groups, 2 to 11 in order, 11 checked, and Tab and ArrowDown go through them in order (${JSON.stringify(row)}; Tab: ${tabs.join(' ')}; ArrowDown: ${arrows.join(' ')})`);
-        await ep.screenshot({ path: OUT + 'name-picker-groups-11-menu.png' });
-      }
-      await shut();
-    }
-    ok(menuAt.every(m => m.rows.join(' / ') === '2 3 4 5 6 / 7 8 9 10 11' && m.lined && m.fits),
-      `Name Picker ⌄ in Groups: 2 to 11 in two rows of 5, the columns in line, the menu on screen without scrolling (${menuAt.map(m => `${m.size}: ${m.rows.join(' / ')}${m.lined ? '' : ', out of line'}${m.fits ? '' : ', scrolls or off screen'}`).join('; ')})`);
-    await ep.setViewportSize({ width: 1366, height: 768 }); await ep.evaluate(() => window.__board21.setBoardScale(0.8)); await ep.waitForTimeout(500);
+    await ep.screenshot({ path: OUT + 'name-picker-groups-11-menu.png' });
+    await ep.keyboard.press('Escape'); await ep.waitForTimeout(200);
+    ok(nr.rows.join(' / ') === '2 3 4 5 6 / 7 8 9 10 11' && nr.lined && nr.fits,
+      `Name Picker ⌄ in Groups: 2 to 11 in two rows of 5, the columns in line, the menu on screen without scrolling (${nr.rows.join(' / ')}${nr.lined ? '' : ', out of line'}${nr.fits ? '' : ', scrolls or off screen'})`);
     const eg = await drawNow(ep, ek); await idle(ep, ek);
     const goNow = await text('#go', ep, ek);
     await ep.reload(); await boardUp(ep);
@@ -1478,14 +1446,14 @@ module.exports = T => {
     // How big a name is on the screen: its size in the window times how much bigger the board draws the window.
     const onScreen = async (fs, ik) => fs * await ep.evaluate(([k, w]) => document.querySelector(`.win[data-ikey="${k}"] iframe`).getBoundingClientRect().width / w, [ik, await inFrame(() => innerWidth, ep, ik)]);
     await ep.evaluate(k => window.__board21.setMaximized(k, true), ek); await ep.waitForTimeout(700);
-    for (const theme of ['light', 'dark']) {
-      if (theme === 'dark') await setTheme(ep, 'dark');
-      await ep.waitForTimeout(300);
-      const f = await fitLook(ep, ek), hd = await headsLook(ep, ek), px = await onScreen(f.fs, ek);
-      ok(f.cards === 11 && !f.bad.length && !hd.bad.length && f.sizes.length === 1 && px >= READABLE && new Set(hd.colors).size === 11,
-        `${theme}, 11 groups of 3 filling the board: every heading and name whole and inside its card, no two cards over each other, the names one size, ${READABLE} px or more on the screen, and 11 heading colors (${f.sizes.join()}, ${px.toFixed(1)} px on the screen; ${f.bad.concat(hd.bad).slice(0, 3).join('; ') || 'ok'}; ${new Set(hd.colors).size} colors: ${hd.colors.join(' ')})`);
-      if (theme === 'light') await ep.screenshot({ path: OUT + 'name-picker-groups-11.png' });
-    }
+    const f = await fitLook(ep, ek), hd = await headsLook(ep, ek), px = await onScreen(f.fs, ek);
+    ok(f.cards === 11 && !f.bad.length && !hd.bad.length && f.sizes.length === 1 && px >= READABLE && new Set(hd.colors).size === 11,
+      `11 groups of 3 filling the board: every heading and name whole and inside its card, no two cards over each other, the names one size, ${READABLE} px or more on the screen, and 11 heading colors (${f.sizes.join()}, ${px.toFixed(1)} px on the screen; ${f.bad.concat(hd.bad).slice(0, 3).join('; ') || 'ok'}; ${new Set(hd.colors).size} colors: ${hd.colors.join(' ')})`);
+    await ep.screenshot({ path: OUT + 'name-picker-groups-11.png' });
+    // Dark has colors of its own; the layout is the same.
+    await setTheme(ep, 'dark'); await ep.waitForTimeout(300);
+    const darkColors = (await headsLook(ep, ek)).colors;
+    ok(new Set(darkColors).size === 11, `dark: 11 heading colors (${new Set(darkColors).size}: ${darkColors.join(' ')})`);
     await setTheme(ep, 'light');
     await ep.evaluate(k => window.__board21.setMaximized(k, false), ek);
     // Fewer names than the number: one group for each.

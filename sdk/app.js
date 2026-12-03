@@ -33,7 +33,7 @@
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
   const APP_VERSION = '2026.12.01-42';
-  const APP_BUILD = '426ec9f0';
+  const APP_BUILD = '8d8e3a47';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');

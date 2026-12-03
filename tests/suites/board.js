@@ -773,7 +773,7 @@ module.exports = T => {
       await closeMenu();
     }
     ok(kinds.join() === 'roomy,compact,compact tight', `in a roomy, a compact, and a tight menu (${kinds.join(' | ')})`);
-    // More than 6 go in two even rows, each from the left, the columns in line: 11 as 6 over 5, in order. Six or fewer
+    // More than 6 go in two rows, each from the left, the columns in line: 11 as 6 over 5, in order. Six or fewer
     // stay one row (above). In a roomy, a compact, and a tight menu, “10” and “11” inside their circles, the chosen one’s
     // ring clear of the row below, and no scrolling.
     const ELEVEN = { id: 'n', label: 'Number', choices: Array.from({ length: 11 }, (_, i) => ({ id: 'n:' + (i + 1), label: String(i + 1), checked: i === 3 })) };

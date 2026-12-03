@@ -875,7 +875,7 @@ more than 64 seeds, or fewer than 2 left, is dropped. Its taps stop at the first
 read the same way, with no `before` of its own. Its config is `{ noRepeats, style, winners, groups, quick, sound }`.
 `style` is `"name"`, `"wheel"`, `"spotlight"`, `"lotto"`, `"versus"`, `"groups"`, or `"bracket"`. `winners` is 1 to 6
 and `groups` is 2 to 11. A bad one takes its default, 1 or 4. `sound` is on unless it's `false`. An older 21Board
-folds 7 or more groups into 6, and reads Groups 7 to 11 as 4.
+shows 7 or more groups as 6, and Groups 7 to 11 as 4. A change there saves them that way.
 
 Weather (`weather`) saves `{ saved: { at, place, days, wear } }`, the last forecast it showed, for offline. `at` is when
 that last changed, in ms. `place` is its place's GeoNames `id`. `days` is the 7 days as drawn, each `{ date, code,

@@ -242,7 +242,7 @@ Board21.words({
     'style.groups': { note: 'Deals every name into groups.', en: 'Groups' },
     'style.bracket': { note: 'Puts every name in a tournament chart. The teacher taps who moves on.', en: 'Bracket' },
     'menu.winners': { note: 'Menu heading over a row of numbers from 1 to 6. How many names each pick takes. A screen reader also names that row with it.', en: 'Names at a time' },
-    'menu.groups': { note: 'Menu heading over the numbers 2 to 11, in two rows, in the Groups style. How many groups to make. A screen reader also names that row with it.', en: 'Groups' },
+    'menu.groups': { note: 'Menu heading over the numbers 2 to 11, in two rows, in the Groups style. How many groups to make. A screen reader also names those numbers with it.', en: 'Groups' },
 
     'menu.noRepeats': { note: 'Menu row with a check. Each name is picked once a round. On at first.', en: 'No repeats' },
     'menu.sound': { note: 'Menu row with a check and a speaker. Sounds for the show. On at first.', en: 'Sound' },
