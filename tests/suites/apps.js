@@ -623,13 +623,15 @@ module.exports = T => {
       ok(iS >= 0 && labs.join() === tm.ui('sound') && iP > iS && (items[iP + 1] || {}).sw === tm.ui('warn.sound') && heads.join() === tm.ui('warn') && iL === iP + 2 && (items[iL + 1] || {}).row === aw('theme') && !twice,
         '21Timer’s Settings: its sounds as one row of choices under Sound, Play sound, Warning sound under Warning, then Language and Theme, and not the rows its first menu shows: ' + JSON.stringify({ items, labs, heads }));
       // Settings is one column, centered where the window is wider, with Done over its right edge, and Reset… last, below
-      // every other group, as wide as the column.
+      // every other group, as wide as the column, 18 px apart on a window 880 px tall or less and 24 px on a taller one.
       const column = () => p.evaluate(() => {
         const secs = Array.from(document.querySelectorAll('#rows .sec')), r = secs.map(s => s.getBoundingClientRect());
         const end = document.querySelector('#rows [data-id="app:reset"]').closest('.sec'), e = end.getBoundingClientRect(), others = r.filter((x, i) => secs[i] !== end);
         const left = Math.min(...r.map(x => x.left)), right = Math.max(...r.map(x => x.right)), done = document.getElementById('done').getBoundingClientRect();
+        const up = parseFloat(document.documentElement.style.getPropertyValue('--up')) || 1;
         return { at: innerWidth + ' × ' + innerHeight, one: Math.max(...r.map(x => x.left)) - left <= 1, sides: [Math.round(left), Math.round(innerWidth - right)], wider: innerWidth > right - left + 40,
-          done: Math.round((done.right - right) * 10) / 10, last: secs[secs.length - 1] === end && others.every(o => e.top >= o.bottom - 0.5), wide: others.every(o => Math.abs(o.width - e.width) <= 1) };
+          done: Math.round((done.right - right) * 10) / 10, last: secs[secs.length - 1] === end && others.every(o => e.top >= o.bottom - 0.5), wide: others.every(o => Math.abs(o.width - e.width) <= 1),
+          gap: Math.round((e.top - Math.max(...others.map(o => o.bottom))) / up), apart: innerHeight > 880 ? 24 : 18 };
       });
       const cols = [];
       for (const [vw, vh] of [[500, 400], [1366, 720], [1920, 1080]]) {
@@ -637,8 +639,8 @@ module.exports = T => {
         cols.push(await column());
       }
       await p.setViewportSize(DEV.chromebook.viewport); await p.waitForTimeout(300);
-      ok(cols.every(c => c.one && (!c.wider || Math.abs(c.sides[0] - c.sides[1]) <= 2) && Math.abs(c.done) <= 2 && c.last && c.wide) && cols.some(c => c.wider),
-        `Settings at 500 × 400, 1366 × 720, and 1920 × 1080: one column, centered where the window is wider, Done’s right edge over the rows’, and Reset… last, below every other group, as wide as the column (${JSON.stringify(cols)})`);
+      ok(cols.every(c => c.one && (!c.wider || Math.abs(c.sides[0] - c.sides[1]) <= 2) && Math.abs(c.done) <= 2 && c.last && c.wide && c.gap === c.apart) && cols.some(c => c.wider),
+        `Settings at 500 × 400, 1366 × 720, and 1920 × 1080: one column, centered where the window is wider, Done’s right edge over the rows’, and Reset… last, below every other group, as wide as the column, 18 px apart on a short window and 24 px on a tall one (${JSON.stringify(cols)})`);
       // Weather’s, the longest, in one column at 1408 × 860: nothing to scroll, and Reset… whole in the window.
       {
         const wp = await openApp(ctx, 'weather');

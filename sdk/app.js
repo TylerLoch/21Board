@@ -33,7 +33,7 @@
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
   const APP_VERSION = '2026.12.01-43';
-  const APP_BUILD = 'c70e98e2';
+  const APP_BUILD = 'c0a784b2';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -389,7 +389,7 @@
     '#rows { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px; }',
     '#back.mid #rows { scrollbar-gutter: stable both-edges; } #back.mid #rows .cols { max-width: var(--colw); margin-inline: auto; }',
     '#rows.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }',
-    '@media (max-height: 460px) { #back header { min-height: 50px; padding-top: 6px; padding-bottom: 4px; } #back .row { min-height: 46px; padding-top: 6px; padding-bottom: 6px; } .chips { padding: 9px 10px; gap: 7px; } .sec { margin-bottom: 10px; } .rowlab { padding-top: 9px; } }',
+    '@media (max-height: 460px) { #back header { min-height: 50px; padding-top: 6px; padding-bottom: 4px; } #back .row { min-height: 46px; padding-top: 6px; padding-bottom: 6px; } }',
     '.sec { margin: 0 0 14px; container-type: inline-size; }',
     // Reset…, last and on its own, 24 px under the rest.
     '#rows .sec.end { margin: 24px 0 0; }',
@@ -431,8 +431,8 @@
     '.swatch i { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--sw); }',
     '.swatch[aria-checked="true"] { box-shadow: 0 0 0 3px var(--row), 0 0 0 5.5px var(--text); }',
     '.rowlab { padding: 12px 14px 0; font-size: 17px; }',
-    // A short window (a Chromebook, 1366 × 720, or 1408 × 860): a little less air, so more fits before it scrolls.
-    '@media (max-height: 880px) and (min-height: 461px) { #rows { padding-bottom: 8px; } #rows .sec { margin-bottom: 12px; } #rows .sec.end { margin-top: 18px; } #rows .sec h2 { margin-top: 4px; } #rows .chips { padding-top: 10px; padding-bottom: 10px; } }',
+    // A short window (the small window, a Chromebook, or 1408 × 860): a little less air, so more fits before it scrolls.
+    '@media (max-height: 880px) { #rows { padding-bottom: 8px; } #rows .sec { margin-bottom: 12px; } #rows .sec.end { margin-top: 18px; } #rows .sec h2 { margin-top: 4px; } #rows .chips { padding-top: 10px; padding-bottom: 10px; } }',
     // The panel: a little wider, and rows a step bigger, to read and tap from across the room.
     '#back.big { --colw: 620px; } #back.big #rows .row:not(.info):not(.link) { min-height: 52px; font-size: 18px; } #back.big #rows .row .val { font-size: 16px; } #back.big #rows .chip { font-size: 17px; } #back.big #rows .sec h2 { font-size: 14px; }',
     // ---- The list under the name ⌄.
