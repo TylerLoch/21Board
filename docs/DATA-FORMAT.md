@@ -617,14 +617,14 @@ changes, oldest first, each as `[first id, then id, firstDone, thenDone]`. `day`
 saved without `pairs`. One without `recent` opens its picker on All. Then waits for First, so a `thenDone` without
 `firstDone` shows as not done until the next change saves it as `false`.
 
-`ownPairs` is always `true`, from 2026.12.01-39: the pairs are the teacher's own. Before it, every window started with
-three pairs, `[["classwork", "free-play"], ["clean-up", "playground"], ["math", "snack"]]`. Read without `ownPairs`,
-those three are dropped, and the window's other pairs stay in order. An earlier release ignores `ownPairs` and drops it
-when it saves, so the next read here drops the three again, even one the teacher saved again. An earlier release shows
-the first five pairs and keeps only those when it saves.
+From 2026.12.01-39, `ownPairs` is always `true`. It marks the pairs as the teacher's own. Before it, every window
+started with three pairs, `[["classwork", "free-play"], ["clean-up", "playground"], ["math", "snack"]]`. Read without
+`ownPairs`, those three are dropped, and the window's other pairs stay in order. An earlier release drops `ownPairs`
+when it saves. The next read here drops the three pairs again, even one the teacher saved again. An earlier release
+shows the first five pairs and keeps only those when it saves.
 
 Its config is `{ sound, daily, pencils }`, each on unless it's `false`. The window always uses the board's accent. A
-`theme` saved by an earlier release, in its config or its content, is ignored and never saved again. `daily` is Clear
+`theme` from an earlier release is ignored. It stays in the config or content until that is next saved. `daily` is Clear
 each day. While it's on, checks from an earlier `day` show as none, and Undo starts empty. Each device compares `day`
 with its own date. A window saved by an earlier release also has `sound`, `theme`, `motion`, `themeTrayOpen`, and
 `doneTrayOpen` in its content. None is read, so it has Sound on until its config says otherwise. An older release

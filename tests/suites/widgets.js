@@ -490,11 +490,9 @@ module.exports = T => {
     await page.click(`.win[data-ikey="${KEY}"] .win-label`); await page.waitForTimeout(200);
     const items = await page.locator('#menu [data-id]').count();
     ok(items > 0 && items <= 24, `the window menu has ${items} of the widget's items (24 at most)`);
-    // The menu's words, with a tick where something is on: Undo, Change cards…, Start over, and Save this pair first, then
-    // Clear each day, Show pencils, and Sound.
+    // The menu's ticks where something is on: Clear each day, Show pencils, and Sound. (The pairs suite checks its order.)
     const ftMenu = () => ftMenuOf(page, KEY);
-    ok(await ftMenu() === 'Undo | Change cards… | Start over | Save this pair | — | ✓ Clear each day | ✓ Show pencils | ✓ Sound',
-      `the window menu says each thing once, with ticks where something is on (${await ftMenu()})`);
+    ok(/\| ✓ Clear each day \| ✓ Show pencils \| ✓ Sound$/.test(await ftMenu()), `the window menu ticks what is on (${await ftMenu()})`);
     await page.click('#menu [data-id="sound"]');
     ok(await eventually(async () => /\| Sound$/.test(await ftMenu())), `the ticks follow: Sound off (${await ftMenu()})`);
     // The smallest window: both cards fit.
@@ -1698,16 +1696,16 @@ module.exports = T => {
       await ftPut(p, k, Object.assign({}, s10, { pairs: TEN }));
       await eventually(async () => (await menu()).includes(`${nameOf('trains')} ➔ ${nameOf('playground')}`));
       await p.click(`.win[data-ikey="${k}"] .win-label`); await p.waitForSelector('#menu.open');
-      // (each row: whole, and each card's name on one line)
+      // (each card's name on one line; menuFits checks that no row is cut)
       const rows = await p.evaluate(() => [...document.querySelectorAll('#menu [data-id^="pair:"]')].map(r => {
-        const l = r.querySelector('.label') || r, b = l.getBoundingClientRect(), m = document.getElementById('menu').getBoundingClientRect(), t = l.firstChild, at = t.data.indexOf(' ➔ ');
+        const l = r.querySelector('.label') || r, t = l.firstChild, at = t.data.indexOf(' ➔ ');
         const lines = (from, to) => { const g = document.createRange(); g.setStart(t, from); g.setEnd(t, to); return new Set([...g.getClientRects()].filter(q => q.width > 0.5).map(q => Math.round(q.top))).size; };
-        return { t: l.textContent, whole: l.scrollWidth <= l.clientWidth + 1 && b.right <= m.right + 0.5, apart: at < 0 || lines(0, at) > 1 || lines(at + 3, t.data.length) > 1, lines: lines(0, t.data.length) };
+        return { t: l.textContent, apart: at < 0 || lines(0, at) > 1 || lines(at + 3, t.data.length) > 1, lines: lines(0, t.data.length) };
       }));
       await p.keyboard.press('Escape');
       const fit = await menuFits(p, k);
-      ok(rows.length === 10 && rows.every(r => r.whole && !r.apart) && rows[9].lines === 2 && fit.rows === 10 && !fit.bad.length,
-        `at 1366 × 768, Size 80%, ten pair rows fit the menu with no scroll and nothing cut, and the long one wraps only at ➔ (${rows.map(r => r.t + ` (${r.lines})` + (r.whole ? '' : ' cut') + (r.apart ? ' split' : '')).join(' | ')}; ${JSON.stringify(fit)})`);
+      ok(rows.length === 10 && rows.every(r => !r.apart) && rows[9].lines === 2 && fit.rows === 10 && !fit.bad.length,
+        `at 1366 × 768, Size 80%, ten pair rows fit the menu with no scroll and nothing cut, and the long one wraps only at ➔ (${rows.map(r => r.t + ` (${r.lines})` + (r.apart ? ' split' : '')).join(' | ')}; ${JSON.stringify(fit)})`);
       await ftPut(p, k, s10);
       await eventually(async () => (await menu()).includes('Math ➔ PE'));
     });
