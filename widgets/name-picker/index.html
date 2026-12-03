@@ -127,9 +127,10 @@
  *
  * Colors and letters: use the board's CSS tokens (--b21-bg, -surface, -surface-2, -text, -muted, -border, -accent,
  * -on-accent, -accent-soft, -danger, -success, -warning, -radius, -font) and these extras, set below for light and
- * dark: --np-win (gold, for winners) with --np-ink (text on gold), and --np-c1 … --np-c8 (eight soft colors for
- * slices, tiles and balls). The demo page's names --np-bg, -surface, -text, -muted, -border, -accent, -on-accent,
- * -font-body and -font-display are the board's tokens too. Canvas text: host.token('font'), redrawn in resize().
+ * dark: --np-win (gold, for winners) with --np-ink (text on gold), --np-c1 … --np-c8 (eight soft colors for
+ * slices, tiles, and balls), and --np-c9 … --np-c11 (lime, tan, and gray, for Groups 9 to 11's headings). The demo
+ * page's names --np-bg, -surface, -text, -muted, -border, -accent, -on-accent, -font-body and -font-display are the
+ * board's tokens too. Canvas text: host.token('font'), redrawn in resize().
  * The host handles taps on the stage during a show (skip, after the guard). Math.random is fine for decoration;
  * the winners come only from the host. A canvas on the stage can't be used to drag the window (the board's rule).
  * A spot you can tap is a plain element with a click listener: the board still moves the window when a drag starts
@@ -195,10 +196,12 @@ window.NamePicker = {
     --np-accent: var(--b21-accent); --np-on-accent: var(--b21-on-accent); --np-font-body: var(--b21-font); --np-font-display: var(--b21-font);
     --np-win: #f59e0b; --np-ink: #111827;
     --np-c1: #fca5a5; --np-c2: #fdba74; --np-c3: #fde047; --np-c4: #86efac; --np-c5: #67e8f9; --np-c6: #93c5fd; --np-c7: #c4b5fd; --np-c8: #f9a8d4;
+    --np-c9: #bef264; --np-c10: #bfa58a; --np-c11: #d4d4d8;
   }
   [data-b21-theme="dark"] {
     --np-win: #fbbf24; --np-ink: #111827;
     --np-c1: #f87171; --np-c2: #fb923c; --np-c3: #facc15; --np-c4: #4ade80; --np-c5: #22d3ee; --np-c6: #60a5fa; --np-c7: #a78bfa; --np-c8: #f472b6;
+    --np-c9: #a3e635; --np-c10: #b49a7e; --np-c11: #a1a1aa;
   }
   html, body { margin: 0; height: 100%; }
   body { background: var(--b21-bg); color: var(--b21-text); font-family: var(--b21-font); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
@@ -265,8 +268,8 @@ window.NamePicker = {
   //   groups  Groups: the names in each group, one list per group, in deal order; [] before the first draw. Apart
   //           from the pick round: each keeps its own.
   //   groupId a new one with every draw of groups, made as pickId is, and ending with the menu's Groups number and how
-  //           many groups that made: "…-43" is Groups 4 with 3 names. (So every copy, and a reload, knows whether the
-  //           main button reads Shuffle again.)
+  //           many groups that made, the two numbers side by side: "…-43" is Groups 4 with 3 names, and "…-1110" Groups
+  //           11 with 10. (So every copy, and a reload, knows whether the main button reads Shuffle again.)
   //   bracket Bracket: { seeds, picks, before }, or null before the first draw. Apart from the pick round and the groups.
   //           seeds: its names, seed 1 first (2 to 64), as they were at the draw: editing the list doesn't change it.
   //           picks: the taps in order, each the spot whose name moved on (see NamePicker.bracket). The bracket on the
@@ -277,11 +280,11 @@ window.NamePicker = {
   //   shown   a pinned Name Picker: the id (pickId, groupId, or bracketId) of the last draw whose show the window that
   //           made it finished. Its other windows show the result then, never a second show. Null otherwise.
   // Config (Board21.saveConfig): { noRepeats, style: 'name' | 'wheel' | 'spotlight' | 'lotto' | 'versus' | 'groups' |
-  //   'bracket', winners: 1-6, groups: 2-6, quick, sound }. Settings, so templates keep them. A new Name Picker starts as the wheel;
+  //   'bracket', winners: 1-6, groups: 2-11, quick, sound }. Settings, so templates keep them. A new Name Picker starts as the wheel;
   //   one from before styles keeps Big name. Sound is on unless it's saved off (false).
   const STYLES = ['name', 'wheel', 'spotlight', 'lotto', 'versus', 'groups', 'bracket'];   // (their names: style.<id> in words.js)
   const MOST = 6;           // names at a time
-  const MOST_GROUPS = 6;    // groups (2 at least)
+  const MOST_GROUPS = 11;   // groups (2 at least)
   const MOST_SEEDS = 64;    // names in a bracket (2 at least)
   const GUARD = 600;        // ms: a second tap this soon after Pick is a double tap, not "skip to the result"
   const FRESH = 10000;      // ms: a pick made in another copy this recently gets its show here too
@@ -335,7 +338,7 @@ window.NamePicker = {
     const picks = NamePicker.bracket.play(seeds, Array.isArray(b.picks) ? b.picks : []).picks;
     return top ? { seeds, picks, before: readBracket(b.before, false) } : { seeds, picks, id: id(b.id) };
   }
-  // Groups hold only names in the list, each student in one group at most, 6 groups at most, none empty. (A huge list
+  // Groups hold only names in the list, each student in one group at most, 11 groups at most, none empty. (A huge list
   // in a file is cut short first.) Every student is in a group: one the groups leave out joins the smallest, the first
   // of them, so every copy of the board reads the same groups.
   function readGroups(list, names) {
@@ -381,9 +384,10 @@ window.NamePicker = {
   // Undo has something to take back: a tap, or the bracket the last Shuffle again replaced.
   const canUndo = () => bracketing() && !!state.bracket && (state.bracket.picks.length > 0 || !!state.bracket.before);
   // The groups on screen: the menu's Groups number they were made with, and how many groups that made, from the end of
-  // groupId. Groups that don't say (from a file) count as made with the menu's number.
+  // groupId: 2 to 11, then 1 to 11 ("-43", "-1110"). Groups that don't say (from a file) count as made with the menu's
+  // number.
   function drawnAs() {
-    const G = state.groups, m = /-([2-6])([1-6])$/.exec(state.groupId || '');
+    const G = state.groups, m = /-(1[01]|[2-9])(1[01]|[1-9])$/.exec(state.groupId || '');
     return m && +m[2] <= +m[1] && +m[2] >= G.length ? { with: +m[1], k: +m[2] } : { with: config.groups, k: G.length };
   }
 

@@ -227,7 +227,7 @@ Board21.menu.set([
 ]);
 ```
 
-A row of choices is for numbers and other short labels. A label shows up to 3 characters.
+A row of choices is for numbers and other short labels. A label shows up to 3 characters. More than 6 show in two rows.
 
 Tapping a swatch or a choice sends its `id` to `Board21.on('menu', …)` like any item. Colors must be `#hex`,
 `rgb()`, or `hsl()`. A heading and the items under it, up to a separator or the next heading, are one group

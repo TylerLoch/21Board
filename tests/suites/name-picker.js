@@ -899,7 +899,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await lctx.close();
   }],
-  // ---- Groups. The names go into 2 to 6 random groups.
+  // ---- Groups. The names go into 2 to 11 random groups.
   ['Name Picker: Groups', async (browser) => {
     // Every sound a style asks the host for (the host plays it only with Sound ticked), each name as it lands with the
     // time of its pop, the sounds the page starts, and the notes it plays.
@@ -949,7 +949,7 @@ module.exports = T => {
         : i.label + (i.checked ? ' ✓' : '') + (i.disabled ? ' (off)' : '')).join(' | '), ik);
     const STYLES = NP_STYLES;
     const MENU_G = (k, { sound = false, quick = false } = {}) => ['Edit names', '—', '# Pick with', ...STYLES.map(([id, l]) => l + (id === 'groups' ? ' ✓' : '')),
-      '# Groups', '[' + [2, 3, 4, 5, 6].map(x => x + (x === k ? ' ✓' : '')).join(' ') + ']', '—', 'Sound' + (sound ? ' ✓' : ''), 'Quick' + (quick ? ' ✓' : '')].join(' | ');
+      '# Groups', '[' + [2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(x => x + (x === k ? ' ✓' : '')).join(' ') + ']', '—', 'Sound' + (sound ? ' ✓' : ''), 'Quick' + (quick ? ' ✓' : '')].join(' | ');
     const MENU_P = (style, n, { startOver = false, sound = false, quick = false } = {}) => ['Edit names', '—', '# Pick with', ...STYLES.map(([id, l]) => l + (id === style ? ' ✓' : '')),
       '# Names at a time', '[' + [1, 2, 3, 4, 5, 6].map(x => x + (x === n ? ' ✓' : '')).join(' ') + ']', '—', 'No repeats ✓', 'Start over' + (startOver ? '' : ' (off)'),
       'Sound' + (sound ? ' ✓' : ''), 'Quick' + (quick ? ' ✓' : '')].join(' | ');
@@ -1013,7 +1013,7 @@ module.exports = T => {
     ok(p1.picked.length === 1 && p2.left.length === 22 && roundWas.status === '22 of 24 left', `two picks on the wheel first (${p1.picked}, ${p2.picked}; ${roundWas.status})`);
     await menu('style:groups');
     ok((await conf()).style === 'groups' && (await conf()).groups === 4 && await eventually(async () => await items() === MENU_G(4)),
-      `Groups is under Pick with; its row reads Groups, 2 to 6, 4 to start with; No repeats and Start over leave the menu (${await items()})`);
+      `Groups is under Pick with; its row reads Groups, 2 to 11, 4 to start with; No repeats and Start over leave the menu (${await items()})`);
     ok(await text('#status') === '24 names' && await text('#go') === 'Make 4 groups' && await np().locator('#round').isHidden(), `“24 names”, “Make 4 groups”, no Start over (${await text('#status')}, ${await text('#go')})`);
     let tl = await tiles();
     ok(tl.join() === N24.join() && !(await cards()).length, `before any groups, every name waits on the stage as a tile (${tl.length})`);
@@ -1284,34 +1284,40 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await rctx.close();
 
-    // ---- A board from a file: groups are checked as picks are. Names not in the list, a student in two groups, 7
+    // ---- A board from a file: groups are checked as picks are. Names not in the list, a student in two groups, 12
     // groups, empty groups, things that aren't names, and huge lists are dropped, without errors. A student the groups
-    // leave out joins the smallest group, so no one is left off the stage.
+    // leave out joins the smallest group, so no one is left off the stage. Groups 11 is kept, and 12, 1, and "11" take 4.
+    // A groupId saved before 2 to 11 reads as it did.
     errors.length = 0;
     const ictx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
     const ip = await ictx.newPage(); watch(ip, 'import');
     await ip.goto(BASE); await boardUp(ip); await freeBoard(ip);
-    const A8 = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8'];
+    const A13 = Array.from({ length: 13 }, (_, i) => 'A' + (i + 1));
     const win = (instance, data, config) => ({ widgetId: 'name-picker', instance, open: true, z: instance, rect: { x: 10 + ((instance - 1) % 3) * 520, y: 10 + Math.floor((instance - 1) / 3) * 440, w: 500, h: 420 }, data, config });
     const file = { format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Groups' }, instances: [
-      win(1, { names: ['Ava', 'Ben', 'Carlos', 'Dana', 'Ava'], groups: [['Ava', 'Zed', ' Ben '], ['Ben', 'Carlos', 7, null, {}, ['Dana']], [], ['Ava', 'Ava', 'Dana'], 'Eli', ['Carlos']], groupId: 'mwp2g7b7-pg6utj' }, { style: 'groups', groups: 9 }),
-      win(2, { names: A8, groups: [['A1'], ['A2'], ['A3'], ['A4'], ['A5'], ['A6'], ['A7', 'A8']], groupId: 'mwp2g7b7-pg6utk' }, { style: 'groups', groups: 3 }),
+      win(1, { names: ['Ava', 'Ben', 'Carlos', 'Dana', 'Ava'], groups: [['Ava', 'Zed', ' Ben '], ['Ben', 'Carlos', 7, null, {}, ['Dana']], [], ['Ava', 'Ava', 'Dana'], 'Eli', ['Carlos']], groupId: 'mwp2g7b7-pg6utj' }, { style: 'groups', groups: 12 }),
+      win(2, { names: A13, groups: A13.slice(0, 11).map(n => [n]).concat([['A12', 'A13']]), groupId: 'mwp2g7b7-pg6utk' }, { style: 'groups', groups: 11 }),
       win(3, { names: ['Ava', 'Ben'], groups: Array.from({ length: 100000 }, () => ['Ava']), groupId: '<b>x</b>' }, { style: 'groups', groups: 1 }),
-      win(4, { names: ['Ava', 'Ben'], groups: [Array.from({ length: 200000 }, () => 'Ben').concat(['Ava'])], groupId: 5 }, { style: 'groups', groups: 'x' }),
+      win(4, { names: ['Ava', 'Ben'], groups: [Array.from({ length: 200000 }, () => 'Ben').concat(['Ava'])], groupId: 5 }, { style: 'groups', groups: '11' }),
       win(5, { names: ['Ava', 'Ben'], groups: 'Ava,Ben', groupId: null }, { style: 'groups', groups: 2 }),
-      win(6, { names: ['Ava', 'Ben', 'Carlos', 'Dana'], groups: [[['Ava']], ['Ben']], groupId: 'mwp2g7b7-pg6utl' }, { style: 'groups', groups: 2 })
+      win(6, { names: ['Ava', 'Ben', 'Carlos', 'Dana'], groups: [[['Ava']], ['Ben']], groupId: 'mwp2g7b7-pg6utl' }, { style: 'groups', groups: 2 }),
+      Object.assign(win(7, { names: ['Ava', 'Ben', 'Carlos'], groups: [['Ava'], ['Ben'], ['Carlos']], groupId: 'mwp2g7b7-pg6utm-43' }, { style: 'groups', groups: 5 }), { rect: { x: 1070, y: 470, w: 500, h: 420 } })
     ] };
     fs.writeFileSync(OUT + 'name-picker-groups.21board', JSON.stringify(file));
     const tImport = Date.now();
     await ip.setInputFiles('#import-input', OUT + 'name-picker-groups.21board'); await ip.waitForTimeout(300);
     await ip.click('#modal .btn:has-text("Replace this page")');
-    ok(await eventually(async () => (await Promise.all([1, 2, 3, 4, 5, 6].map(n => items(ip, 'name-picker:' + n).catch(() => '')))).every(Boolean), 15000), 'the board from the file opens with its six pickers');
+    ok(await eventually(async () => (await Promise.all([1, 2, 3, 4, 5, 6, 7].map(n => items(ip, 'name-picker:' + n).catch(() => '')))).every(Boolean), 15000), 'the board from the file opens with its seven pickers');
     await ip.waitForTimeout(800);
     const C = async n => (await cards(ip, 'name-picker:' + n)).map(c => c.names);
     ok(JSON.stringify(await C(1)) === '[["Ava","Ben"],["Carlos"],["Ava","Dana"]]' && await items(ip, 'name-picker:1') === MENU_G(4, { sound: true })
-      && await text('#status', ip, 'name-picker:1') === '3 groups of 1 or 2', `only names in the list, each student once, no empty groups; Groups 9 falls back to 4 (${JSON.stringify(await C(1))}, ${await text('#status', ip, 'name-picker:1')})`);
-    ok(JSON.stringify(await C(2)) === '[["A1","A7"],["A2","A8"],["A3"],["A4"],["A5"],["A6"]]' && await text('#status', ip, 'name-picker:2') === '6 groups of 1 or 2',
-      `at most 6 groups; A7 and A8, left out with the 7th, join the smallest groups (${JSON.stringify(await C(2))}, ${await text('#status', ip, 'name-picker:2')})`);
+      && await text('#status', ip, 'name-picker:1') === '3 groups of 1 or 2', `only names in the list, each student once, no empty groups; Groups 12 falls back to 4 (${JSON.stringify(await C(1))}, ${await text('#status', ip, 'name-picker:1')})`);
+    const kept = await Promise.all([2, 3, 4].map(n => items(ip, 'name-picker:' + n)));
+    ok(kept[0] === MENU_G(11, { sound: true }) && kept[1] === MENU_G(4, { sound: true }) && kept[2] === MENU_G(4, { sound: true }),
+      `Groups 11 is kept; 1 and "11" fall back to 4 (${kept.map(m => (/\[[^\]]*\]/.exec(m) || [''])[0]).join(', ')})`);
+    ok(JSON.stringify(await C(2)) === JSON.stringify([['A1', 'A12'], ['A2', 'A13']].concat(A13.slice(2, 11).map(n => [n]))) && await text('#status', ip, 'name-picker:2') === '11 groups of 1 or 2',
+      `at most 11 groups; A12 and A13, left out with the 12th, join the smallest groups (${JSON.stringify(await C(2))}, ${await text('#status', ip, 'name-picker:2')})`);
+    ok(await text('#go', ip, 'name-picker:7') === 'Make 3 groups', `a groupId saved before 2 to 11, “-43” with Groups 5, reads as made with Groups 4: “${await text('#go', ip, 'name-picker:7')}”`);
     ok(JSON.stringify(await C(3)) === '[["Ava","Ben"]]' && JSON.stringify(await C(4)) === '[["Ben","Ava"]]' && Date.now() - tImport < 15000, `huge lists are cut short, quickly (${JSON.stringify(await C(3))}, ${JSON.stringify(await C(4))}, ${Date.now() - tImport} ms)`);
     ok(JSON.stringify(await C(6)) === '[["Ben","Ava","Carlos","Dana"]]' && await text('#status', ip, 'name-picker:6') === '1 group of 4',
       `a group of lists is dropped, and everyone the groups leave out joins the one left (${JSON.stringify(await C(6))}, ${await text('#status', ip, 'name-picker:6')})`);
@@ -1389,6 +1395,83 @@ module.exports = T => {
     ok(['Big name', 'Spinning wheel', 'Spotlight', 'Lotto', 'Groups'].every(s => readme.includes(s)), 'README.md names the styles, Groups too');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await fctx.close();
+
+    // ---- 11 groups, on Tyler's Chromebook (1366 × 768 at Size 80%). Name Picker ⌄ shows Groups 2 to 11 in two rows of
+    // 5, and the menu fits without scrolling. Window menu: a row of choices checks the rule for every widget. 33 names
+    // make 11 groups of 3, and the button says Shuffle again, after a reload too. 7 names with Groups 10 make 7 groups.
+    // Every heading and name whole and inside its card, no two cards over each other, the names large where the window
+    // is, and the 11 headings in 11 colors, light and dark. The same at the window's smallest size in Русский.
+    errors.length = 0;
+    const ectx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const ep = await ectx.newPage(); watch(ep, 'eleven');
+    await ep.goto(BASE); await boardUp(ep); await freeBoard(ep);
+    await ep.evaluate(() => { window.__board21.setBoardShape('16:9'); window.__board21.setBoardScale(0.8); });
+    const READABLE = 24;   // px on the screen: names the back row can read
+    const ek = await ep.evaluate(() => window.__board21.openWidget('name-picker'));
+    await eventually(async () => ((await conf(ep, ek)) || {}).style === 'wheel');
+    await ep.evaluate(k => window.__board21.setRect(k, { x: 60, y: 60, w: 900, h: 640 }), ek);
+    const N33 = N30.concat(['Liam', 'Ella', 'Theo']);
+    await np(ep, ek).locator('#list').fill(N33.join('\n')); await np(ep, ek).locator('#done').click(); await ep.waitForTimeout(300);
+    await menu('quick', ep, ek); await menu('style:groups', ep, ek); await menu('groups:11', ep, ek);
+    // The open menu's rows of numbers, by their tops, whether every column lines up, and whether the menu is on screen
+    // without scrolling.
+    await ep.click(`.win[data-ikey="${ek}"] .win-label`); await ep.waitForSelector('#menu.open'); await ep.waitForTimeout(250);
+    const nr = await ep.evaluate(() => {
+      const m = document.getElementById('menu'), mr = m.getBoundingClientRect(), bs = [...document.querySelectorAll('#menu .menu-choice')].map(b => { const r = b.getBoundingClientRect(); return { t: b.textContent, top: r.top, left: r.left }; });
+      const rows = [];
+      for (const b of bs) { const row = rows.find(r => Math.abs(r[0].top - b.top) < 1); if (row) row.push(b); else rows.push([b]); }
+      return { rows: rows.map(r => r.map(b => b.t).join(' ')), lined: rows.every(r => r.every((b, i) => Math.abs(b.left - rows[0][i].left) < 0.5)),
+        fits: m.scrollHeight <= m.clientHeight + 1 && mr.top >= 0 && mr.bottom <= innerHeight && mr.left >= 0 && mr.right <= innerWidth };
+    });
+    await ep.screenshot({ path: OUT + 'name-picker-groups-11-menu.png' });
+    await ep.keyboard.press('Escape'); await ep.waitForTimeout(200);
+    ok(nr.rows.join(' / ') === '2 3 4 5 6 / 7 8 9 10 11' && nr.lined && nr.fits,
+      `Name Picker ⌄ in Groups: 2 to 11 in two rows of 5, the columns in line, the menu on screen without scrolling (${nr.rows.join(' / ')}${nr.lined ? '' : ', out of line'}${nr.fits ? '' : ', scrolls or off screen'})`);
+    const eg = await drawNow(ep, ek); await idle(ep, ek);
+    const goNow = await text('#go', ep, ek);
+    await ep.reload(); await boardUp(ep);
+    ok(eg.groups.length === 11 && eg.groups.every(x => x.length === 3) && sameList(eg.groups.flat(), N33) && /^[a-z0-9-]{1,40}$/.test(eg.groupId) && /-1111$/.test(eg.groupId)
+      && goNow === 'Shuffle again' && await eventually(async () => await text('#go', ep, ek).catch(() => '') === 'Shuffle again') && await text('#status', ep, ek) === '11 groups of 3',
+      `Groups 11 with 33 names: 11 groups of 3, everyone once, groupId “${eg.groupId}”; “${goNow}”, and after a reload “${await text('#go', ep, ek)}”`);
+    // Every heading whole and inside its card, and each heading's color.
+    const headsLook = (p, ik) => inFrame(() => {
+      const bad = [];
+      const hs = [...document.querySelectorAll('.groups-head')].map((h, i) => {
+        const rg = document.createRange(); rg.selectNodeContents(h); const r = rg.getBoundingClientRect(), hr = h.getBoundingClientRect(), cr = h.parentElement.getBoundingClientRect();
+        if (h.scrollWidth > h.clientWidth + 1 || r.left < hr.left - 0.5 || r.right > hr.right + 0.5 || r.top < cr.top - 0.5 || r.bottom > cr.bottom + 0.5 || hr.left < cr.left - 0.5 || hr.right > cr.right + 0.5) bad.push(`“${h.textContent}” is cut`);
+        return getComputedStyle(h).backgroundColor;
+      });
+      return { bad, colors: hs, texts: [...document.querySelectorAll('.groups-head')].map(h => h.textContent) };
+    }, p, ik);
+    // How big a name is on the screen: its size in the window times how much bigger the board draws the window.
+    const onScreen = async (fs, ik) => fs * await ep.evaluate(([k, w]) => document.querySelector(`.win[data-ikey="${k}"] iframe`).getBoundingClientRect().width / w, [ik, await inFrame(() => innerWidth, ep, ik)]);
+    await ep.evaluate(k => window.__board21.setMaximized(k, true), ek); await ep.waitForTimeout(700);
+    const f = await fitLook(ep, ek), hd = await headsLook(ep, ek), px = await onScreen(f.fs, ek);
+    ok(f.cards === 11 && !f.bad.length && !hd.bad.length && f.sizes.length === 1 && px >= READABLE && new Set(hd.colors).size === 11,
+      `11 groups of 3 filling the board: every heading and name whole and inside its card, no two cards over each other, the names one size, ${READABLE} px or more on the screen, and 11 heading colors (${f.sizes.join()}, ${px.toFixed(1)} px on the screen; ${f.bad.concat(hd.bad).slice(0, 3).join('; ') || 'ok'}; ${new Set(hd.colors).size} colors: ${hd.colors.join(' ')})`);
+    await ep.screenshot({ path: OUT + 'name-picker-groups-11.png' });
+    // Dark has colors of its own; the layout is the same.
+    await setTheme(ep, 'dark'); await ep.waitForTimeout(300);
+    const darkColors = (await headsLook(ep, ek)).colors;
+    ok(new Set(darkColors).size === 11, `dark: 11 heading colors (${new Set(darkColors).size}: ${darkColors.join(' ')})`);
+    await setTheme(ep, 'light');
+    await ep.evaluate(k => window.__board21.setMaximized(k, false), ek);
+    // Fewer names than the number: one group for each.
+    await setNames(N33.slice(0, 7), ep, ek); await menu('groups:10', ep, ek);
+    const make7 = await text('#go', ep, ek), seven = await drawNow(ep, ek); await idle(ep, ek);
+    ok(make7 === 'Make 7 groups' && seven.groups.length === 7 && seven.groups.every(x => x.length === 1) && /-107$/.test(seven.groupId) && await text('#go', ep, ek) === 'Shuffle again',
+      `Groups 10 with 7 names: “${make7}”, then 7 groups of 1 and “${await text('#go', ep, ek)}” (${seven.groupId})`);
+    // The window's smallest size, in Русский: 22 names, short and long, in 11 groups.
+    const inRu = await setLanguage(ep, ek, 'ru');
+    await setNames(N24.slice(0, 18).concat(LONG.slice(0, 4)), ep, ek); await menu('groups:11', ep, ek);
+    await drawNow(ep, ek); await idle(ep, ek);
+    await ep.evaluate(k => window.__board21.setRect(k, { x: 60, y: 60, w: 260, h: 240 }), ek); await ep.waitForTimeout(700);
+    const fr = await fitLook(ep, ek), hr = await headsLook(ep, ek);
+    ok(inRu && fr.cards === 11 && hr.texts[10] === 'Группа 11' && !fr.bad.length && !hr.bad.length && fr.sizes.length === 1,
+      `Русский, the window at its smallest (${Math.round(fr.w)} × ${Math.round(fr.h)} stage): 11 cards, every heading and name whole and inside its card, no two cards over each other (${fr.sizes.join()}; ${fr.bad.concat(hr.bad).slice(0, 3).join('; ') || 'ok'})`);
+    await ep.screenshot({ path: OUT + 'name-picker-groups-11-small-ru.png' });
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ectx.close();
   }],
   // ---- Bracket. Everyone goes into a tournament bracket, drawn at random; the teacher taps each match's winner.
   ['Name Picker: Bracket', async (browser) => {
