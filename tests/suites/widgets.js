@@ -517,7 +517,7 @@ module.exports = T => {
     const keys = [1, 2, 3].map(i => 'first-then-board:' + i);
     ok(await eventually(async () => (await Promise.all(keys.map(k => connected(page, k)))).every(Boolean)), 'a crafted file opens: all its windows start');
     await page.waitForTimeout(500);
-    const made = () => Promise.all(keys.map(k => ft(page, k).locator('html').evaluate(() => [...document.querySelectorAll('img, svg, iframe, object, embed, a, [onerror], [onload]')].filter(e => !e.closest('.arrow, .check, .chip, .pick-arrow')).length)));   // (the face's own arrow, checks, and pencils aside, and the picker's arrow)
+    const made = () => Promise.all(keys.map(k => ft(page, k).locator('html').evaluate(() => [...document.querySelectorAll('img, svg, iframe, object, embed, a, [onerror], [onload]')].filter(e => !e.closest('.arrow, .check, .chip, .pick-arrow, .mine-new')).length)));   // (the face's own arrow, checks, and pencils aside, and the picker's arrow)
     let marks = await made();
     ok(await page.title() !== 'PWNED' && marks.every(n => n === 0), `nothing in the file runs as script or becomes markup (page title: ${await page.title()}; elements made: ${marks.join(',')})`);
     const shown = await Promise.all(keys.map(k => look(page, k)));
@@ -1510,7 +1510,7 @@ module.exports = T => {
     await f.locator('.pen[data-pen="first"]').click(); await f.locator('#picker-modal.active').waitFor();
     const tab = async name => {
       await f.locator('.filter-tab-btn', { hasText: name }).first().click();
-      return f.locator('html').evaluate(() => [...document.querySelectorAll('.aac-tile-btn')].map(t => t.querySelector('.aac-tile-icon').textContent + ' ' + t.querySelector('.aac-tile-label').textContent));
+      return f.locator('html').evaluate(() => [...document.querySelectorAll('.aac-tile-btn:not(.mine-new)')].map(t => t.querySelector('.aac-tile-icon').textContent + ' ' + t.querySelector('.aac-tile-label').textContent));
     };
     const groups = { Academic: ['🏀 PE', '📚 Library', '📖 Reading', '🎨 Art', '🧑‍🤝‍🧑 Circle time'], Sensory: ['🧘 Break', '🛋️ Calm corner', '🔅 Dim lights'], Routine: ['🩺 Nurse', '🏠 Go home'],
       Snack: ['🍽️ Lunch', '🥪 Lunch box'], Reward: ['🏃 Recess', '🎁 Surprise'], Social: ['👫 Partner work'], Seasonal: ['🥾 Rain boots'] };
@@ -1583,7 +1583,7 @@ module.exports = T => {
       return { open: m.classList.contains('active'),
         slots: [...m.querySelectorAll('.pick-slot')].filter(vis).map(s => (s.getAttribute('aria-pressed') === 'true' ? '▸' : '') + s.querySelector('.pick-word').innerText + ' ' + s.querySelector('.pick-name').textContent),
         tabs: [...m.querySelectorAll('.filter-tab-btn')].filter(vis).map(t => t.classList.contains('active') ? `[${t.textContent}]` : t.textContent),
-        cards: [...m.querySelectorAll('#aac-grid .aac-tile-label')].map(t => t.textContent) };
+        cards: [...m.querySelectorAll('#aac-grid .aac-tile-btn:not(.mine-new) .aac-tile-label')].map(t => t.textContent) };
     });
     // A card picked as a teacher does: from the tab that shows, or from All when it isn't there.
     const pick = async key => {
@@ -1656,9 +1656,9 @@ module.exports = T => {
         await tp.waitForTimeout(400);
         await touch('.pen[data-pen="first"]');
         await eventually(async () => (await picker(tp, tk)).tabs[0] === '[Recent]');
-        await twice('#aac-grid > :nth-child(3)');   // (PE, the third card in Recent)
+        await twice('#aac-grid > [data-key="pe"]');   // (PE, the third card in Recent)
         const a = await picker(tp, tk), s1 = await saved(tp, tk);
-        if (a.open) await twice('#aac-grid > :nth-child(1)');   // (Recess, over the FIRST card once the picker closes)
+        if (a.open) await twice('#aac-grid > [data-key="recess"]');   // (Recess, over the FIRST card once the picker closes)
         const b = await picker(tp, tk), s2 = await saved(tp, tk);
         ok(a.open && a.slots.join(' | ') === 'FIRST PE | ▸THEN Free choice' && has(s1, 'pe', 'free-play') && !b.open && has(s2, 'pe', 'recess'),
           `a double touch on a card picks once: First is PE and the picker waits on Then, and on Then it fills Then and marks nothing (${JSON.stringify([a.open, a.slots, s1 && [s1.first.id, s1.then.id], b.open, s2 && [s2.first.id, s2.then.id, s2.firstDone, s2.thenDone]])})`);
@@ -1929,8 +1929,8 @@ module.exports = T => {
       await pen('then');
       const r = await look();
       await close();
-      ok(r.tabs[0] === `[${EN.t('cat.recent')}]` && r.tabs[1] === EN.t('cat.mine') && r.tiles[0] === `${B} 📚` && r.tiles[1] === `${A} ▣512×384 Sensory room`,
-        `Recent comes first, then My cards, and Recent has both, newest first (${r.tabs.slice(0, 2).join(', ')}; ${r.tiles.slice(0, 3).join(' | ')})`);
+      ok(r.tabs[0] === `[${EN.t('cat.recent')}]` && r.tabs[1] === EN.t('cat.mine') && r.tiles[0] === '+ ' + EN.t('mine.new') && r.tiles[1] === `${B} 📚` && r.tiles[2] === `${A} ▣512×384 Sensory room`,
+        `Recent comes first, then My cards, and Recent has both after New card, newest first (${r.tabs.slice(0, 2).join(', ')}; ${r.tiles.slice(0, 3).join(' | ')})`);
       await choose('save');
       let m = '';
       await eventually(async () => (m = await ftMenuOf(p, k)).includes(`Sensory room ➔ ${EN.t('mine.picture')}`));
@@ -1949,6 +1949,43 @@ module.exports = T => {
       const [r1, r2] = row.replace(/ /g, ' ').split(' ➔ ');
       ok(row.length <= 80 && r1.endsWith('…') && r2.endsWith('…') && long1.startsWith(r1.slice(0, -1).trim()) && long2.startsWith(r2.slice(0, -1).trim()) && r1.length > 30 && r2.length > 30,
         `a pair of two 40-letter names fits the menu’s 80 letters, each name ending in … (${row.length}: ${row})`);
+      await ftPut(p, k, back);
+      await eventually(async () => JSON.stringify(mineOf(await saved())) === JSON.stringify(mineOf(back)));
+    });
+
+    // ---- 3b. New card comes first in Recent and All too, though not while searching. A card made from Recent shows
+    // there at once, after New card, and in All after the teacher's other cards. The keyboard goes back to New card.
+    await part('New card in Recent and All', async () => {
+      const back = await saved(), NEW = '+ ' + EN.t('mine.new');
+      await pen('first');
+      const a = await look();
+      await tab('All');
+      const b = await look();
+      await F().locator('#search-input').fill('sens');
+      await p.waitForTimeout(200);
+      const c = await look();
+      await F().locator('#search-input').fill('');
+      await tab('Recent');
+      await F().locator('#mine-new').click();
+      await sheetOpen();
+      await F().locator('#card-file').setInputFiles(picFile('Lunch.png', await drawPic(p, 300, 300, 'image/png'), 'image/png'));
+      await eventually(async () => /^▣/.test(((await look()).sheet || {}).pic || ''), 10000);
+      await F().locator('#card-name').fill('Lunch');
+      await F().locator('#card-done').press('Enter');
+      await eventually(async () => !(await look()).sheet);
+      let s = null, d = null;
+      await eventually(async () => { s = await saved(); d = await look(); return mineOf(s).length === 3; });
+      const L = (mineOf(s)[2] || {}).key || '';
+      const at = await F().locator('html').evaluate(() => (document.activeElement || {}).id || '');
+      await tab('All');
+      const e = await look();
+      await close();
+      ok(a.tabs[0] === `[${EN.t('cat.recent')}]` && a.tiles[0] === NEW && a.tiles.includes(`${A} ▣512×384 Sensory room`) && a.tiles.includes(`${B} 📚`) &&
+        b.tiles.slice(0, 3).join(' | ') === `${NEW} | ${A} ▣512×384 Sensory room | ${B} 📚` && c.tiles[0] === `${A} ▣512×384 Sensory room` && !c.tiles.includes(NEW),
+        `New card comes first in Recent and in All, before the teacher’s cards, and a search shows no New card (${a.tiles.slice(0, 3).join(' | ')}; ${b.tiles.slice(0, 3).join(' | ')}; ${c.tiles.slice(0, 2).join(' | ')})`);
+      ok(/^mine-[a-z0-9]+$/.test(L) && d.tabs[0] === `[${EN.t('cat.recent')}]` && d.tiles.slice(0, 2).join(' | ') === `${NEW} | ${L} ▣300×300 Lunch` && at === 'mine-new' &&
+        e.tiles.slice(0, 4).join(' | ') === `${NEW} | ${A} ▣512×384 Sensory room | ${B} 📚 | ${L} ▣300×300 Lunch`,
+        `a card made from Recent shows there at once, after New card, and in All after the other cards, and the keyboard goes back to New card (${d.tiles.slice(0, 3).join(' | ')}; ${at}; ${e.tiles.slice(0, 4).join(' | ')})`);
       await ftPut(p, k, back);
       await eventually(async () => JSON.stringify(mineOf(await saved())) === JSON.stringify(mineOf(back)));
     });
@@ -2013,6 +2050,13 @@ module.exports = T => {
       await p.waitForTimeout(300);
       const s = await saved();
       ok(a.tiles.length === 13 && b.full === EN.t('mine.full') && !(await look()).sheet && mineOf(s).length === 12, `with 12 cards, New card says “${b && b.full}” and opens nothing (${a.tiles.length - 1} cards)`);
+      await tab('All');
+      const c = await look();
+      await F().locator('#mine-new').click();
+      let d = null;
+      await eventually(async () => !!(d = await look()).full);
+      await p.waitForTimeout(300);
+      ok(!c.full && d.full === EN.t('mine.full') && !(await look()).sheet && mineOf(await saved()).length === 12, `in All too, New card says so and opens nothing (${c.full ? 'the line stayed' : 'the line went with the tab'}; ${d && d.full})`);
       await close();
       await ftPut(p, k, Object.assign({}, s, { mine: twelve.slice(0, 1) }));
     });
@@ -2183,8 +2227,8 @@ module.exports = T => {
       const a = await look();
       await close();
       ok(/without your own cards/.test(box) && kept.some(x => x.reason === 'pin' && x.cards === 12 && x.photo), `the Pin box says the pin is without the teacher’s cards, and Board history keeps a version with them and the photo first (${box}; ${JSON.stringify(kept)})`);
-      ok(!!wid && !!pd && !('mine' in pd) && !picsOf(pd).length && !JSON.stringify(pd).includes('mine-') && pd.first.id === 'classwork' && f[0].name === 'Classwork' && !a.tabs.some(t => t.includes(EN.t('cat.mine'))),
-        `the pin keeps no teacher’s cards or photos, First shows Classwork, and its picker has no My cards (${JSON.stringify(pd && Object.keys(pd))}; ${a.tabs.slice(0, 2).join(', ')})`);
+      ok(!!wid && !!pd && !('mine' in pd) && !picsOf(pd).length && !JSON.stringify(pd).includes('mine-') && pd.first.id === 'classwork' && f[0].name === 'Classwork' && !a.tabs.some(t => t.includes(EN.t('cat.mine'))) && a.tiles.length > 0 && !a.tiles.some(t => t.startsWith('+ ')),
+        `the pin keeps no teacher’s cards or photos, First shows Classwork, and its picker has no My cards and no New card (${JSON.stringify(pd && Object.keys(pd))}; ${a.tabs.slice(0, 2).join(', ')})`);
     });
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
