@@ -613,17 +613,19 @@ The First/Then Board (`first-then-board`) saves `{ first, then, firstDone, thenD
 card is `{ id, label, icon, category }`, drawn from `id`. `undo` is the cards and checks before each of the last 20
 changes, oldest first, each as `[first id, then id, firstDone, thenDone]`. `day` is the date of the last change,
 `YYYY-MM-DD`. `recent` is the ids of the last 10 cards the window used, newest first, from the picker or a pair.
-`pairs` is the menu's pairs in order, up to five, each `[first id, then id]`. A new window starts with three pairs,
+`pairs` is the menu's pairs in order, up to 10, each `[first id, then id]`. A new window starts with three pairs,
 `[["classwork", "free-play"], ["clean-up", "playground"], ["math", "snack"]]`. A window saved without `pairs` shows
 those three, and one without `recent` opens its picker on All. Then waits for First, so a `thenDone` without
-`firstDone` shows as not done until the next change saves it as `false`. Its config is
-`{ theme, sound, daily, pencils }`. `theme` is `classic`, `autumn`, `winter`, `spring`, `summer`, or `calm`, and is
-left out until one is chosen, which reads as `classic`. `sound`, `daily`, and `pencils` are on unless they're `false`.
-`daily` is Clear each day. While it's on, checks from an earlier `day` show as none, and Undo starts empty. Each
-device compares `day` with its own date. A window saved by an earlier release also has `sound`, `theme`, `motion`,
-`themeTrayOpen`, and `doneTrayOpen` in its content. Its first open copies `theme` into its config, with Sound on. The
-`sound` in its content isn't read. An older release ignores `day`, `recent`, `pairs`, `daily`, and `pencils`, and
-drops them when it saves. So a window an older release saved loses its pairs and shows the three starting pairs.
+`firstDone` shows as not done until the next change saves it as `false`. A release before 2026.12.01-38 shows the
+first five pairs and keeps only those when it saves.
+
+Its config is `{ sound, daily, pencils }`, each on unless it's `false`. The window always uses the board's accent. A
+`theme` from an earlier release is ignored. It stays in the config or content until that is next saved. `daily` is Clear
+each day. While it's on, checks from an earlier `day` show as none, and Undo starts empty. Each device compares `day`
+with its own date. A window saved by an earlier release also has `sound`, `theme`, `motion`, `themeTrayOpen`, and
+`doneTrayOpen` in its content. None is read, so it has Sound on until its config says otherwise. An older release
+ignores `day`, `recent`, `pairs`, `daily`, and `pencils`, and drops them when it saves. So a window an older release
+saved loses its pairs and shows the three starting pairs.
 
 A First/Then window with a teacher's own cards (My cards, from 2026.12.01-33) also saves `mine` and a photo field for
 each photo. `mine` is up to 12 cards in the order made, each `{ key, name }`, with `emoji` when its picture is one.
@@ -657,7 +659,10 @@ First/Then's cards are the picture cards, `widgets/cards.js`, which the Task Tim
 "Picture cards"). Content saves the key, never the words. A First/Then card's `id` is its key. A card saved by an
 earlier release keeps its key and shows today's picture and name, so a saved Quiet corner, Reading book, or Art &
 coloring shows Calm corner, Reading, or Art. Its `label` takes the new English name the next time it's saved. An older
-release shows a card it doesn't know, such as Nurse, as Classwork on First and Free choice on Then.
+release shows a card it doesn't know, such as Nurse, as Classwork on First and Free choice on Then. Warm cocoa
+(`hot-cocoa`), Sand castle (`beach`), and Swim time (`swimming`) are gone from 2026.12.01-38. A First/Then window shows
+one as Classwork on First and Free choice on Then, and drops it from `recent`, `pairs`, `choices`, and `undo`. A Task
+Timer activity saved with one keeps its name and emoji.
 
 The Name Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made
 it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
