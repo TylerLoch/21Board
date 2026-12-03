@@ -1303,15 +1303,16 @@
         // apostrophes (a keyboard types ' where the words have ’, as in м’яч), or soft hyphens (as in Природознавство).
         const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['`\u02bc\u2019\u00AD]/g, '').toLowerCase();
         const q = fold(searchQuery.trim());
-        // (My cards: New card first, then the teacher's cards, each with its pencil. All: the teacher's cards first.)
+        // (Recent, My cards, and All: New card first, but not while searching. My cards: then the teacher's cards, each with its
+        // pencil. All: the teacher's cards first.)
         const theirs = pinned() ? [] : mine.map(c => mineEntry(c.key));
         let items = theirs.concat(AAC_LIBRARY);
         if (activeCategory === 'Recent') items = recentNow.map(entryById).filter(Boolean);
         else if (activeCategory === 'Mine') items = theirs;
         else if (activeCategory !== 'All') items = AAC_LIBRARY.filter(i => i.category === activeCategory);
         if (q) items = items.filter(i => (i.mine ? [i.name] : [Board21.t(i.word), Board21.ui(i.word)]).concat([Board21.t(CAT_CONFIG[i.category].word), i.category]).some(w => fold(w).includes(q)));
-        const editing = activeCategory === 'Mine';
-        if (editing && !q) {
+        const editing = activeCategory === 'Mine', showNew = !q && !pinned() && (editing || activeCategory === 'Recent' || activeCategory === 'All');
+        if (showNew) {
           const nb = document.createElement('button');
           nb.type = 'button'; nb.className = 'aac-tile-btn mine-new'; nb.id = 'mine-new';
           const ni = document.createElement('span'); ni.className = 'aac-tile-icon'; ni.setAttribute('aria-hidden', 'true'); ni.innerHTML = PLUS;
@@ -1320,7 +1321,7 @@
           nb.onclick = e => { if (again(e)) return; mark(e); newCard(); };
           aacGrid.appendChild(nb);
         }
-        if (items.length === 0 && !(editing && !q)) {
+        if (items.length === 0 && !showNew) {
           const empty = document.createElement('div');
           empty.style.gridColumn = '1 / -1'; empty.style.textAlign = 'center'; empty.style.padding = '20px'; empty.style.color = 'var(--b21-muted, #64748b)';
           empty.textContent = Board21.t('search.none');
@@ -1362,8 +1363,8 @@
         tight.filter(over).forEach(l => l.classList.add('wrap'));
       }
 
-      // ---- A teacher's card: New card, or a tile's pencil in My cards. Over the picker, which can't be reached while it's
-      // open: the picture (a photo from Open… or Paste, or an emoji from the board's emoji sheet; the last one chosen
+      // ---- A teacher's card: New card, in Recent, My cards, or All, or a tile's pencil in My cards. Over the picker,
+      // which can't be reached while it's open: the picture (a photo from Open… or Paste, or an emoji from the board's emoji sheet; the last one chosen
       // wins), and the name, which may stay empty. Done waits for a picture, and saves it. A photo is drawn again as a
       // WebP, 512 × 512 at most (widgets/pictures.js). Delete card asks first, then takes the card out of My cards,
       // Recent, the pairs, the choices, and Undo, and Classwork (First) or Free choice (Then) takes its place on the face. Escape or
@@ -1411,7 +1412,8 @@
         const back = (key && aacGrid.querySelector(`.mine-edit[data-key="${key}"]`)) || $('mine-new');
         if (back) back.focus(); else pickerBox.focus();
       }
-      // Done: the card saved, new at the end of My cards. A card on the face shows its new name and picture at once.
+      // Done: the card saved, new at the end of My cards, and made from Recent, first there while the picker is open. A card
+      // on the face shows its new name and picture at once.
       function finishSheet() {
         if (!draft || working || !(draft.src || draft.emoji)) return;
         const name = cardName.value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
@@ -1424,6 +1426,7 @@
           if (mine.length >= MINE_MAX) { closeSheet(true); newCard(); return; }
           key = newKey();
           mine.push({ key, name, emoji: draft.src ? '' : draft.emoji });
+          if (activeCategory === 'Recent') recentNow = [key].concat(recentNow).slice(0, RECENT);
         }
         if (draft.src) pics[key] = draft.src; else delete pics[key];
         for (const slot of ['first', 'then']) if (state[slot].id === key) state = Object.assign({}, state, { [slot]: cardOf(mineEntry(key)) });
