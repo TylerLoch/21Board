@@ -632,11 +632,13 @@ The Name Picker's content has `shown` too: the id of the last pick, groups, or b
 it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
 until then, so no window gives away a pick before its show ends.
 
-The Task Timer saves `{ totalMode, totalMinutes, tasks, activeIndex, secondsLeft, running, endsAt, alarm, undo }`,
-with `endedAt` and `startedOn` when they're set. An activity is `{ emoji, name, minutes, color }`, its name saved with
-its emoji in front, such as `📖 Reading`. An activity left with no name is saved as its emoji alone. Its window then shows
-Activity in its own language. All done is the last activity at 0 with no alarm. +1:00 gives an activity up to 60 minutes
-more than its own, so `secondsLeft`, and a running `endsAt`, can reach that far. Its saved minutes never change.
+The Task Timer saves `{ totalMode, totalMinutes, tasks, activeIndex, secondsLeft, running, endsAt, alarm, undo }`, with
+`endedAt` and `startedOn` when they're set. An activity is `{ emoji, name, minutes, color }`, its name saved with its
+emoji in front, such as `📖 Reading`. Its emoji is any one the emoji picker gives, a keycap or a flag too. An older
+release shows ⭐ for those, or its card's picture. An activity left with no name is saved as its emoji alone. Its window
+then shows Activity in its own language. All done is the last activity at 0 with no alarm. +1:00 gives an activity up to
+60 minutes more than its own, so `secondsLeft`, and a running `endsAt`, can reach that far. Its saved minutes never
+change.
 
 `alarm: true` is time's up: the activity at `activeIndex` has ended, and the next one waits for Start. It's never on the
 last activity, which ends on All done. An older release's time's up there opens on All done. `endedAt` is when an

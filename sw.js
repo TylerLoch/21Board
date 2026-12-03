@@ -14,11 +14,11 @@
 const VERSION = '2026.12.01-30';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'c1ac4e6d';
+const BUILD = '1f699860';
 const FILES = {
-  './': 'fe0c1e1829755824',
-  'index.html': 'fe0c1e1829755824',
-  'board.js': 'a9b65ba02f751947',
+  './': '27f07c5b2507ba4b',
+  'index.html': '27f07c5b2507ba4b',
+  'board.js': '7a198c078d378cc1',
   'sdk/board21.js': '4b28371a5e556fb8',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '66f08fd9190f8a95',
@@ -34,15 +34,15 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '630bbae829743774',
+  'sdk/app.js': '2e4b00bd6cb7fecc',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': 'c1f11d5345697386',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
-  'sdk/emoji/school.json': '21e75b63a994d2d5',
+  'sdk/emoji/school.json': 'd62202f3dd9ce86c',
   'sdk/emoji/words-en.json': '4522c2ed73e74b6b',
   'sdk/emoji/words-es.json': '5524f1192cec0921',
-  'sdk/emoji/words-ru.json': '2075d1e2936f70f9',
-  'sdk/emoji/words-uk.json': '77f7da70afe9ca52',
+  'sdk/emoji/words-ru.json': 'b53aa6c644614d4d',
+  'sdk/emoji/words-uk.json': 'd5f39503e36aa0ad',
   'sdk/emoji/LICENSE.txt': '17d2c0aac30505d4',
   'widgets/timer/index.html': 'fb83a4214418e91a',
   'widgets/timer/words.js': '803b204fe0fbc1d5',
@@ -50,8 +50,8 @@ const FILES = {
   'widgets/timer-old/words.js': 'fc1f860589e446b1',
   'widgets/stopwatch/index.html': '45c894eb21c5b981',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': '10110526b7ffcf40',
-  'widgets/task-timer/words.js': '825d22f6ee70c878',
+  'widgets/task-timer/index.html': '176123f9a4b2b0fb',
+  'widgets/task-timer/words.js': '311ae18bb2e805d9',
   'widgets/task-timer-old/index.html': '942a84d270fd33b1',
   'widgets/task-timer-old/words.js': '316edf69ebd23962',
   'widgets/calendar/index.html': 'b86358c3674abf77',

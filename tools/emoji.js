@@ -80,13 +80,18 @@ const YO = [
   [/наклонен(ная|ный|ное)/, 'наклонён'], [/запрещен()/, 'запрещён'], [/печен(ый|ая|ое|ые)/, 'печён'],
   [/перечеркнут(ый|ая|ое|ые)/, 'перечёркнут'], [/свернут(ый|ая|ое|ые)/, 'свёрнут'], [/скрещен(ные|ный|ная|ное)/, 'скрещён'],
   [/жонглер()/, 'жонглёр'], [/лепешк(а|и)/, 'лепёшк'], [/матрешк(а|и)/, 'матрёшк'], [/кинопленк(а|и)/, 'киноплёнк'],
-  [/полчетвертого()/, 'полчетвёртого']
+  [/полчетвертого()/, 'полчетвёртого'], [/дождем()/, 'дождём'], [/боксерск(ая|ий|ое|ие)/, 'боксёрск'], [/счеты()/, 'счёты'],
+  [/вперед()/, 'вперёд'], [/острием()/, 'остриём']
 ].map(([re, to]) => [new RegExp(`(?<!${L})${re.source}(?!${L})`, 'giu'), to]);
 const yo = s => YO.reduce((t, [re, to]) => t.replace(re, (m, end) => {
   const out = to + (end || '');
   return m[0] === m[0].toUpperCase() ? out[0].toUpperCase() + out.slice(1) : out;
 }), s);
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+// CLDR's Russian and Ukrainian names for a person facing right lost a word: "человек идёт: , направленные вправо". Their
+// search words lose the stray "," and "профіль:" its colon.
+const FACING = { ru: [/: , направленные вправо$/, ', лицом вправо'], uk: [/: правий профіль:$/, ', обличчям праворуч'] };
+const facingTag = t => (t === ',' ? '' : t.replace(/:$/, ''));
 
 // One JSON value per line inside the top list, so a change shows as a line in git.
 const lines = list => '[\n' + list.map(x => JSON.stringify(x)).join(',\n') + '\n]';
@@ -125,8 +130,10 @@ function build(folder) {
     for (const l of LANGS) {
       const x = data[l].get(e.hexcode) || e;
       let name = clean(x.label).replace(/^⊛\s*/, '');
+      const facing = !!FACING[l] && FACING[l][0].test(name);
+      if (facing) name = name.replace(...FACING[l]);
       if (l === 'ru') name = yo(name);
-      const tags = [...new Set((x.tags || []).map(clean).map(t => (l === 'ru' ? yo(t) : t)))]
+      const tags = [...new Set((x.tags || []).map(clean).map(t => (facing ? facingTag(t) : t)).map(t => (l === 'ru' ? yo(t) : t)))]
         .filter(t => t && t.toLowerCase() !== name.toLowerCase() && !NO_TAGS.has(t.toLowerCase()));
       words[l].push([name, tags]);
     }

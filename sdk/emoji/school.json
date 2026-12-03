@@ -22,7 +22,7 @@
 ["🗣️","speech, speaking, talk","terapia del habla, hablar, exponer","логопед, говорить, выступление","логопед, говорити, виступ"]
 ],
 "supplies": [
-["🖍️","crayons, coloring","crayones, colorear","мелки, раскраска","воскова крейда, розмальовка"],
+["🖍️","crayons, coloring","crayolas, crayones, colorear","мелки, раскраска","воскова крейда, розмальовка"],
 ["🖊️","pen, marker","pluma, plumón","ручка, фломастер","ручка, фломастер"],
 ["🖌️","paint, paintbrush, art","pintar, pincel, arte","краски, кисточка, рисование","фарби, пензлик, малювання"],
 ["✂️","scissors, cut, craft","tijeras, recortar, manualidad","ножницы, вырезать, поделка","ножиці, вирізати, виріб"],
@@ -40,7 +40,7 @@
 ["🗑️","trash, garbage","basura","мусор","сміття"]
 ],
 "routines": [
-["🔔","bell, attention","campana, atención","звонок, внимание","дзвоник, увага"],
+["🔔","bell, attention","campana, timbre, atención","звонок, внимание","дзвоник, увага"],
 ["⏱️","timer","temporizador","таймер","таймер"],
 ["⏳","wait, timer","esperar, temporizador","подождать, таймер","зачекати, таймер"],
 ["📅","calendar, date, schedule","calendario, fecha, horario","календарь, дата, расписание","календар, дата, розклад"],
@@ -52,12 +52,12 @@
 ["🚰","drink water, water fountain, water break","tomar agua, bebedero","попить воды, фонтанчик","попити води, фонтанчик"],
 ["🧹","clean up, tidy","recoger, limpiar","уборка, убрать","прибирання, прибрати"],
 ["🚶","line up, walk, hallway","hacer fila, formarse, fórmense, caminar, pasillo","построиться, идти, коридор","шикуватися, йти, коридор"],
-["🪑","sit, desk, seat","sentarse, mesa, silla","сесть, стол, стул","сісти, стіл, стілець"],
+["🪑","sit, desk, seat","sentarse, mesa, pupitre, silla","сесть, стол, парта, стул","сісти, стіл, парта, стілець"],
 ["🤫","quiet, silent, quiet time","silencio, tiempo de silencio","тишина, тихий час","тиша, тиха година"],
 ["✋","raise hand, stop, wait","levantar la mano, alto, esperar","поднять руку, стоп, подождать","підняти руку, стоп, зачекати"],
 ["🙋","ask for help, question","pedir ayuda, pregunta","попросить помощи, вопрос","попросити допомоги, запитання"],
 ["👂","listen, listening ears","escuchar, escuchar con atención","слушать, слушать внимательно","слухати, слухати уважно"],
-["🛑","stop, stop and look","alto, alto y mira","стоп, стоп, посмотри","стоп, стоп і дивись"],
+["🛑","stop, stop and look","alto, alto y mira","стоп, остановись и посмотри","стоп, стоп і дивись"],
 ["🧥","coat, jacket","chamarra, abrigo","куртка","куртка"],
 ["🚌","bus, bus ride, dismissal","autobús, camión, ir en autobús, salida","автобус, ехать на автобусе","автобус, їхати автобусом"]
 ],
@@ -110,7 +110,7 @@
 ["⚽","ball game, soccer","juego de pelota, futbol","игра в мяч, футбол","гра в м’яч, футбол"],
 ["🏀","basketball","básquetbol","баскетбол","баскетбол"],
 ["⚾","baseball","béisbol","бейсбол","бейсбол"],
-["🥏","frisbee, flying disc","frisbee, disco volador","фрисби, летающая тарелка","фрисбі, літаюча тарілка"],
+["🥏","frisbee, flying disc","frisbee, disco volador","фрисби, летающая тарелка","фрисбі, летюча тарілка"],
 ["🪁","kite","papalote","воздушный змей","повітряний змій"],
 ["🧩","puzzle, free choice, free play","rompecabezas, elección libre","пазл, свободный выбор","пазл, вільний вибір"],
 ["🧱","blocks, building blocks","bloques para armar","конструктор","конструктор"],
