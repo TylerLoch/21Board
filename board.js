@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-44';
-  const BOARD_BUILD = '9ddf2c16';
+  const BOARD_BUILD = '0dbfe34f';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -6588,9 +6588,10 @@
       });
       const instHTML = insts.length ? insts.map(([ikey, i]) => {
         const widget = getWidget(i.widgetId), pinned = Pins.ofWin(ikey);
-        // (a window that shows a pin: the pin's name, Pinned · Open or Closed, Open, and no Delete: Unpin is in Settings › Pinned)
-        if (pinned && widget) return `<div class="inst"><span class="widget-icon" style="--c:${esc(widget.color)}">${widget.icon}</span><div class="meta"><b translate="no">${esc(pinned.inst.name)}</b><span>Pinned · ${i.open ? 'Open' : 'Closed'}</span></div>` +
-          (!i.open ? `<button class="icon" data-act="inst-open" data-val="${esc(ikey)}" title="Open" aria-label="Open ${esc(pinned.inst.name)}">${svg('open')}</button>` : '') + '</div>';
+        // (a window that shows a pin: the pin's name, Pinned · Open or Closed, Open, and no Delete: Unpin is in Settings › Pinned.
+        // Its widget not installed: Widget not installed, and no Open either.)
+        if (pinned) return `<div class="inst"><span class="widget-icon" style="--c:${esc(widget ? widget.color : '#9ca3af')}">${widget ? widget.icon : svg('widget')}</span><div class="meta"><b translate="no">${esc(pinned.inst.name)}</b><span>${widget ? `Pinned · ${i.open ? 'Open' : 'Closed'}` : 'Widget not installed'}</span></div>` +
+          (widget && !i.open ? `<button class="icon" data-act="inst-open" data-val="${esc(ikey)}" title="Open" aria-label="Open ${esc(pinned.inst.name)}">${svg('open')}</button>` : '') + '</div>';
         const name = `${widget ? widget.name : i.widgetId}${i.n > 1 || !widget ? ' ' + i.n : ''}`;
         const status = !widget ? 'Widget not installed' : i.open ? 'Open' : 'Closed';
         const unsaved = Store.failed || (Writer.failing && ['inst', 'data', 'conf'].some(k => Writer.pending.has(Keys[k](S.boardId, ikey))));
@@ -10244,12 +10245,14 @@
       return head + '…';
     },
     // Each window: [open, createdAt, content's hash, config's hash, content's length, excerpt, filled, wid, and for a
-    // pinned window [pin's wid, pin's name]].
+    // pinned window [pin's wid, pin's name]]. A widget that isn't installed gets no excerpt: its row reads Widget not
+    // installed.
     winsOf(exp) {
       const w = {}, names = new Map(((exp.pinned || {}).instances || []).filter(e => e && !e.unpinned).map(e => [e.wid, e.name]));
       for (const i of exp.instances) {
         const d = i.data == null ? '' : JSON.stringify(i.data), c = i.config == null ? '' : JSON.stringify(i.config);
-        const row = [i.open ? 1 : 0, i.createdAt || 0, d ? hash53(d) : '', c ? hash53(c) : '', d.length, this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt), i.maximized ? 1 : 0];
+        const line = getWidget(i.widgetId) ? this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt) : '';
+        const row = [i.open ? 1 : 0, i.createdAt || 0, d ? hash53(d) : '', c ? hash53(c) : '', d.length, line, i.maximized ? 1 : 0];
         if (i.wid || i.pin) row.push(i.wid || '');   // (index 7: every window with a wid)
         if (i.pin) row.push([i.pin, names.get(i.pin) || '']);
         w[ikeyOf(i.widgetId, i.instance)] = row;
@@ -10817,7 +10820,8 @@
       const src0 = exp.instances.find(i => ikeyOf(i.widgetId, i.instance) === ikey);
       if (!src0) return false;
       const widget = getWidget(src0.widgetId);
-      if (!widget) { toast('That widget isn’t installed on this device.'); return false; }
+      // (a widget that isn't installed: only Undo brings its window back, as it was, and it stays hidden)
+      if (!widget && !opts.exact) { toast('That widget isn’t installed on this device.'); return false; }
       // (the version's window, read as a file is: a pinned one with its pin's content then, §3.4)
       const tmp0 = Object.assign({}, exp); delete tmp0.media;
       const parsed = parseBoardFile(JSON.stringify(tmp0)), src = Object.assign({}, src0, (parsed.instances.find(i => ikeyOf(i.widgetId, i.n) === ikey) || {}));
@@ -10837,7 +10841,7 @@
       const n = +target.split(':')[1];
       const tmp = Object.assign({}, exp); delete tmp.media;
       const plan = importPlan(parseBoardFile(JSON.stringify(tmp)), 'add');
-      const rect = fitRect(plan.convert(src.rect), constraintsFor(widget), boundsRect());
+      const rect = widget ? fitRect(plan.convert(src.rect), constraintsFor(widget), boundsRect()) : src.rect;
       const b = S.boardId;
       const existed = S.insts.has(target);
       // Undo puts it back exactly (a closed window stays closed); otherwise it comes back open, to be seen.

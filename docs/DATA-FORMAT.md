@@ -959,7 +959,7 @@ with the board's records and never exported. Three object stores:
 ```
 
 `excerpt` is a few words about the window's content, such as a Timer's `5 minutes`. A widget that isn't built in
-shows its text.
+shows its text. One that isn't installed has none.
 
 Two entries are the same window when both have a `wid` and they're equal. When either has none (a version from before
 2026.11.29-5), their keys and `createdAt` must both be equal. So a window whose number moved keeps its history, and a
@@ -1014,8 +1014,9 @@ removed.
   second → `timer:2`, third → new `timer:3`.
 - **Reset…** (window menu) deletes that instance's `data` and `conf` and restores the default size.
 - **Delete** (Settings → This page → Windows) removes the `inst`, `data`, and `conf` records.
-- Records for a widget that isn't installed are kept (and exported) but not shown. So is a window of the Old Timer
-  (`timer-old`), Old Task Timer (`task-timer-old`), or Old First/Then (`first-then-board-old`), removed in 2026.12.01-44.
+- Records for a widget that isn't installed are kept (and exported) but not shown. The Old Timer (`timer-old`), Old
+  Task Timer (`task-timer-old`), and Old First/Then (`first-then-board-old`) were removed in 2026.12.01-44. Their
+  windows are kept the same way.
 - **Pinned windows** take numbers from 1000: a tap on a pin opens a new window of it at the lowest free number from
   1000. A regular tile skips a closed window whose pin is here, and its new number is the lowest free below 1000. When
   21Board starts and its tab holds the Web Lock `21board-tab` alone, it moves pinned windows below 1000 up to 1000 and
