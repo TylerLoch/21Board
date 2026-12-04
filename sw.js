@@ -11,19 +11,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-43';
+const VERSION = '2026.12.01-44';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'b5b2db65';
+const BUILD = '0dbfe34f';
 const FILES = {
-  './': 'feaf385db947c283',
-  'index.html': 'feaf385db947c283',
-  'board.js': 'bb998150a222fd5c',
+  './': 'c7b46979864baf65',
+  'index.html': 'c7b46979864baf65',
+  'board.js': '8d3dc552fc406c7e',
   'sdk/board21.js': 'dd8d663b80148154',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '8f4e61cb7c9a8703',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'a952f569f21519f1',
+  'widgets/registry.js': '3d61bcf87a31bdd7',
   'widgets/cards.js': '926d1814a853eadd',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
   'manifest.webmanifest': '31bc5d66238072ca',
@@ -35,7 +35,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '063390f1adcd03af',
+  'sdk/app.js': 'ba55f83c5ab879b0',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': 'c1f11d5345697386',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -47,14 +47,10 @@ const FILES = {
   'sdk/emoji/LICENSE.txt': '17d2c0aac30505d4',
   'widgets/timer/index.html': 'fb83a4214418e91a',
   'widgets/timer/words.js': '803b204fe0fbc1d5',
-  'widgets/timer-old/index.html': 'a65d358174d78d83',
-  'widgets/timer-old/words.js': 'fc1f860589e446b1',
   'widgets/stopwatch/index.html': '45c894eb21c5b981',
   'widgets/stopwatch/words.js': '991e6326020a861a',
   'widgets/task-timer/index.html': '65c1c76c82970c3a',
   'widgets/task-timer/words.js': 'e118386f7bee2141',
-  'widgets/task-timer-old/index.html': '942a84d270fd33b1',
-  'widgets/task-timer-old/words.js': '316edf69ebd23962',
   'widgets/calendar/index.html': 'b86358c3674abf77',
   'widgets/calendar/words.js': '2b08920694f79b02',
   'widgets/calendar/cal-core.js': 'a4294a005c7669ae',
@@ -83,8 +79,6 @@ const FILES = {
   'widgets/name-picker/style-groups.js': 'cfee5f4aa96a5a80',
   'widgets/name-picker/style-bracket.js': 'f156084fd455d96d',
   'widgets/name-picker/words.js': '929e4d3def56aeaf',
-  'widgets/first-then-board-old/index.html': 'd9c092b50565387e',
-  'widgets/first-then-board-old/words.js': '0f0b49bae2afc122',
   'widgets/first-then-board/index.html': '82cafa39463e00b9',
   'widgets/first-then-board/words.js': '18fda59ff89e0f74',
   'widgets/zones-check-in/index.html': '1b4619460b5adc46',

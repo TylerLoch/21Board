@@ -1256,6 +1256,27 @@ module.exports = T => {
 
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close(); await C.c.close();
+
+    // ---- A window of a widget taken out of the registry (a running timer), from a device still on an older release: a
+    // device that links to that folder doesn't show it, lists it as Widget not installed, and writes it back unchanged.
+    const errs = [], O = await syncDev(browser, 'the old laptop', errs), was = { duration: 300000, remaining: 300000, endsAt: Date.now() + 200000 };
+    const oldWid = await O.p.evaluate(async d => {
+      const W = window.__board21, b = W.state.boardId, at = Date.now(), wid = `timer-old@${at}`;
+      await W.writer.put(`inst:${b}:timer-old:1`, 'inst', { widgetId: 'timer-old', n: 1, open: true, rect: { x: 80, y: 80, w: 380, h: 300 }, z: 1, maximized: false, createdAt: at, wid });
+      await W.writer.put(`data:${b}:timer-old:1`, 'data', d);
+      return wid;
+    }, was);
+    await linkFolder(O.p);
+    const N = await syncDev(browser, 'the smartboard', errs);
+    await deliver(O.p, N.p); await linkFolder(N.p); await exchange(O, N);
+    const n = await N.p.evaluate(wid => { const s = window.__board21.state, e = Array.from(s.insts.entries()).find(([, i]) => i.wid === wid); return { ik: e ? e[0] : '', shown: !!(e && s.wins.has(e[0])) || !!document.querySelector('.win[data-ikey^="timer-old:"]') }; }, oldWid);
+    await openSettings(N.p, ['saved']);
+    const row = n.ik ? (await N.p.locator('#settings .inst', { has: N.p.locator(`[data-act="inst-delete"][data-val="${n.ik}"]`) }).innerText().catch(() => '')).replace(/\s+/g, ' ').trim() : '';
+    const j = await ownJSON(N.p), back = (j ? [j].concat((j.pages || []).filter(x => !x.main)) : []).flatMap(pg => pg.instances || []).find(i => i.wid === oldWid);
+    ok(!!n.ik && !n.shown && /Widget not installed$/.test(row) && !!back && JSON.stringify(back.data) === JSON.stringify(was),
+      `the smartboard keeps it without showing it, lists it as Widget not installed, and its file in the folder has it, content unchanged (${JSON.stringify({ n, row, back })})`);
+    if (errs.length) ok(false, 'no page errors: ' + errs.join(' | '));
+    await O.c.close(); await N.c.close();
   }],
   ['Board Sync: Google Drive misbehaving (scenarios 32–38: offline for days, clocks, half files, old revisions, conflict copies, this device’s own file, a copied profile)', async (browser) => {
     const errors = [], DAY = 864e5, H = 36e5;

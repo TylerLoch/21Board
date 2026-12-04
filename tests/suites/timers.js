@@ -3,8 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage,
-    wordsOf, pictureCards, leftovers, BASE, hexOf, mixOf, hslOf, hueGap, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf,
-    OLD_WIDGETS
+    wordsOf, pictureCards, leftovers, BASE, hexOf, mixOf, hslOf, hueGap, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf
   } = T;
   // The Task Timer's suites: its frame, its content as the board keeps it, content set as another tab would set it (no
   // check waits on the clock), a schedule (Reading, Writing, and Clean up unless given), and where things are on screen.
@@ -1385,14 +1384,9 @@ module.exports = T => {
     ok(whole(a) && whole(b2), `Русский, a new schedule: the sheet’s words whole at ${a.size} and ${b2.size}, and every button 48 px or more (${JSON.stringify([a, b2])})`);
     await f.locator('#sheet-done').click(); await done();
 
-    // 7. This release's activities in an older one: its emoji and English name, as the Old Task Timer reads them. Board
-    // history's line uses the English words too.
-    const mine = plan(CARDS);
-    const line = await page.evaluate(d => window.__board21.history.lines['task-timer'](d), mine);
-    const old = await addWin(page, 'task-timer-old');
-    await page.evaluate(([k, d]) => window.__board21.state.wins.get(k).post('data', { data: d, reason: 'remote' }), [old, mine]);
-    const oldName = () => page.frameLocator(`.win[data-ikey="${old}"] iframe`).locator('#clock-task-name').textContent();
-    ok(await eventually(async () => /Reading/.test(await oldName())) && line === 'Reading, Spelling, Clean up', `the Old Task Timer shows “${await oldName()}”; Board history: “${line}”`);
+    // 7. Board history's line uses the activities' English names.
+    const line = await page.evaluate(d => window.__board21.history.lines['task-timer'](d), plan(CARDS));
+    ok(line === 'Reading, Spelling, Clean up', `Board history’s line names them in English (“${line}”)`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -2728,7 +2722,7 @@ module.exports = T => {
       const { ctx, p, ik } = await board();
       const reg = await p.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'stopwatch'); return a && { name: a.name, version: a.version, description: a.description, files: a.files, languages: a.languages, clash: a.clash, win: a.win, color: a.color, icon: a.icon }; });
       const others = await p.evaluate(() => window.__board21.catalog().filter(w => w.id !== 'stopwatch').map(w => String(w.color || '').toLowerCase()));
-      const order = (await p.evaluate(() => window.BOARD21_WIDGETS.map(w => w.id))).filter(id => !OLD_WIDGETS.includes(id));   // (the Old widgets aside: temporary)
+      const order = await p.evaluate(() => window.BOARD21_WIDGETS.map(w => w.id));
       ok(!!reg && reg.name === 'Stopwatch' && reg.version === '1.0.0' && reg.description === 'Count up with laps and a class record.' && reg.files.join() === 'widgets/stopwatch/index.html,widgets/stopwatch/words.js' &&
         reg.clash === 'later' && reg.win.width === 600 && reg.win.height === 380 && reg.win.minWidth === 280 && reg.win.minHeight === 200 && reg.win.dragFromContent !== false &&
         /^<svg viewBox="0 0 24 24">/.test(reg.icon) && !others.includes(reg.color.toLowerCase()) && contrast('rgb(255, 255, 255)', rgbOf(reg.color)) >= 4.5 && order.indexOf('stopwatch') === order.indexOf('timer') + 1,

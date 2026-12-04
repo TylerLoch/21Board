@@ -258,7 +258,7 @@ for i, (en, es, ru, uk, rug, ukg) in enumerate(MO):
     add(C, en, es, ru, uk, ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], n)
 
 C = 'Seasons'
-add(C, 'fall; autumn', 'otoño', 'осень', 'осінь', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], 'Old First/Then themes. Calendars: "Vacaciones otoño", "осенний", "Осінні канікули".')
+add(C, 'fall; autumn', 'otoño', 'осень', 'осінь', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], 'Calendars: "Vacaciones otoño", "осенний", "Осінні канікули".')
 add(C, 'winter', 'invierno', 'зима', 'зима', ['CAL-ES p2', 'CAL-RU p2', 'CAL-UK p2'], '')
 add(C, 'spring', 'primavera', 'весна', 'весна', ['CAL-ES p2', 'CAL-RU p2', 'CAL-UK p2'], '')
 add(C, 'summer', 'verano', 'лето', 'літо', [], '')
@@ -314,7 +314,7 @@ add(C, 'card (picture card)', 'tarjeta', 'карточка', 'картка', [],
     'First/Then Board\'s picture cards. Not es "carta", nor ru "карта", a map or a playing card.')
 add(C, 'theme (colors)', 'tema', 'тема', 'тема', [], 'A widget\'s set of colors. es masculine: "Clásico".')
 add(C, 'mark done (a card or a task)', 'marcar como listo', 'отметить, что готово', 'позначити як готове', [],
-    'Old First/Then\'s ⭐. First/Then Board marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made.')
+    'First/Then Board marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made.')
 add(C, 'swap (trade places)', 'intercambiar', 'поменять местами', 'поміняти місцями', [],
     'ru and uk need "местами", "місцями": without it, "поменять X и Y" reads as replace them.')
 add(C, 'routine (card group)', 'Rutina', 'Режим', 'Режим дня', [], 'uk "Режим" alone reads as a mode or a setting.')
