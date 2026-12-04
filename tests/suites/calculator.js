@@ -958,7 +958,7 @@ module.exports = T => {
       ok(/data-keys="17÷5" data-opts='\{"answers":"remainder"\}'/.test(man), 'the manual has a live 17 ÷ 5 with remainders');
       // The Percent card says Desmos % is found under Advanced keys. The Remainders card says what ans shows next, and
       // that / with Advanced keys on types a fraction, which never shows a remainder.
-      const cardOf = h => { const j = man.indexOf(`<h3>${h}</h3>`); return j < 0 ? '' : man.slice(j, man.indexOf('<div class="pg-exs">', j)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); };
+      const cardOf = h => { const j = man.indexOf(`<h3>${h}</h3>`); return j < 0 ? '' : man.slice(j, man.indexOf('<div class="pg-exs">', j)).replace(/<\/?b>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); };
       ok(cardOf('Percent').includes('For the iPhone way, turn on Advanced keys, then untick Desmos %.') && !cardOf('Percent').includes('Untick Desmos % in the menu'),
         `the manual’s Percent card: “For the iPhone way, turn on Advanced keys, then untick Desmos %.” (${cardOf('Percent').trim()})`);
       ok(cardOf('Remainders').includes('Go on from 3 R 2, and ans shows 17/5.') && cardOf('Remainders').includes('With Advanced keys on, / types a fraction. Tap ÷ instead.'),
