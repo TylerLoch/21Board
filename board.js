@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-43';
-  const BOARD_BUILD = 'b5b2db65';
+  const BOARD_VERSION = '2026.12.01-44';
+  const BOARD_BUILD = '9ddf2c16';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -10151,9 +10151,7 @@
       },
       calculator: d => calcLine(listOf(listOf(d.expr).length ? d.expr : (listOf(d.history)[0] || {}).expr)),
       'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? `First ${f}, then ${t}` : f ? `First ${f}` : t ? `Then ${t}` : ''; },
-      'first-then-board-old': d => BoardHistory.lines['first-then-board'](d),   // TEMPORARY: first-then-board-old
       'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : n; }).filter(Boolean).join(', '),
-      'task-timer-old': d => BoardHistory.lines['task-timer'](d),   // TEMPORARY: task-timer-old
       // The Player's video's title. Without one, the site's name and "video", such as "Vimeo video". A Google Slides
       // deck's: its title, or "Google Slides". The names are a copy of the widget's SOURCES. A Drive video or a deck
       // never has a title. Content saved before Drive and Vimeo has no source, so it's YouTube's. Content the widget
@@ -10176,7 +10174,6 @@
         const s = Math.ceil(d.duration / 1000), m = Math.floor(s / 60);
         return s % 60 ? `${m}:${String(s % 60).padStart(2, '0')}` : m === 1 ? '1 minute' : `${m} minutes`;
       },
-      'timer-old': d => BoardHistory.lines.timer(d),   // TEMPORARY: timer-old
       // The time on it, as it shows it, and its laps ("1:13.90, 2 laps"). Running, the time when the version was saved.
       stopwatch: (d, c, at) => {
         const num = v => typeof v === 'number' && isFinite(v), t = typeof at === 'string' || typeof at === 'number' ? new Date(at).getTime() : NaN;
@@ -10750,7 +10747,7 @@
     // Stopwatch: a running one comes back stopped at the time it showed.
     fix(exp, at) {
       for (const i of exp.instances || []) {
-        if ((i.widgetId === 'timer' || i.widgetId === 'timer-old') && i.data && typeof i.data.endsAt === 'number') i.data = Object.assign({}, i.data, { remaining: Math.max(0, i.data.endsAt - at), endsAt: null });   // TEMPORARY: timer-old
+        if (i.widgetId === 'timer' && i.data && typeof i.data.endsAt === 'number') i.data = Object.assign({}, i.data, { remaining: Math.max(0, i.data.endsAt - at), endsAt: null });
         if (i.widgetId === 'stopwatch' && i.data && typeof i.data.startedAt === 'number' && typeof i.data.banked === 'number') i.data = Object.assign({}, i.data, { banked: i.data.banked + Math.max(0, at - i.data.startedAt), startedAt: null });
       }
       return exp;
@@ -12646,7 +12643,7 @@
             J.main = Object.assign({}, J.main, { vv: vjoin(J.main.vv, Pv.vv) });
             J.pending = J.pending.filter(x => x !== Pv);
             if (made) continue;
-            const val = (T.widgetId === 'task-timer' || T.widgetId === 'task-timer-old') ? pauseTask(val0, Pv.t) : val0;   // TEMPORARY: task-timer-old
+            const val = T.widgetId === 'task-timer' ? pauseTask(val0, Pv.t) : val0;
             copies.push({ wid: cw, T, P: Pv, val });
             sumP.clashes.push({ wid: T.wid, widgetId: T.widgetId, mine: Pv.by === dev || J.main.by === dev, devs: [J.main.by, Pv.by] });
             sumP.risky = true;
@@ -12665,7 +12662,7 @@
           if (!own.length) continue;
           const V = T.SW.parts[own[0]].main, cw = copyWid(T.wid, V);
           if (!isLater(T.widgetId) && !S.wins.has(cw) && !(LP && LP.wins.has(cw)) && !copies.some(c => c.wid === cw)) {
-            copies.push({ wid: cw, T, P: V, val: own.includes('data') ? ((T.widgetId === 'task-timer' || T.widgetId === 'task-timer-old') ? pauseTask(T.t.data, V.t) : T.t.data) : null, conf: own.includes('conf') ? T.t.conf : null, own: true });   // TEMPORARY: task-timer-old
+            copies.push({ wid: cw, T, P: V, val: own.includes('data') ? (T.widgetId === 'task-timer' ? pauseTask(T.t.data, V.t) : T.t.data) : null, conf: own.includes('conf') ? T.t.conf : null, own: true });
             sumP.clashes.push({ wid: T.wid, widgetId: T.widgetId, mine: V.by === dev, devs: [V.by], pin: T.t.pin });
             sumP.risky = true;
           }

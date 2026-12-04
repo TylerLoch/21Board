@@ -71,26 +71,6 @@ self.BOARD21_WIDGETS = [
     permissions: []
   },
   {
-    // TEMPORARY: timer-old, the Timer before 21Timer 2.0, for the team to compare. Remove before the official release:
-    // this entry, widgets/timer-old/, and every line that names timer-old (grep -rn timer-old): board.js,
-    // docs/DATA-FORMAT.md, README.md, tests/lib.js, tests/suites/board.js, and tests/suites/languages.js. sortAs stays:
-    // it's a general field.
-    id: 'timer-old',
-    name: 'Old Timer',
-    sortAs: 'Timer 2',   // (its tile right after the Timer's)
-    description: 'Try the Timer as it was.',
-    version: '1.0.0',
-    entry: 'widgets/timer-old/index.html',
-    files: ['widgets/timer-old/index.html', 'widgets/timer-old/words.js'],
-    languages: ['en', 'es', 'ru', 'uk'],
-    color: '#6b7280',
-    icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5"/><path d="M10 2.5h4"/><path d="M12 2.5V6"/><path d="M18.5 6.5l1.5-1.5"/></svg>',
-    window: { width: 380, height: 260, minWidth: 240, minHeight: 170 },
-    clash: 'later',
-    permissions: [],
-    devOnly: true   // (only for the team: listed in Developer mode, with the DEV tag)
-  },
-  {
     id: 'stopwatch',
     name: 'Stopwatch',
     description: 'Count up with laps and a class record.',
@@ -116,25 +96,6 @@ self.BOARD21_WIDGETS = [
     icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12V3.5a8.5 8.5 0 0 1 8.5 8.5z" fill="currentColor"/><path d="M12 12l-6 6"/></svg>',
     window: { width: 560, height: 420, minWidth: 300, minHeight: 350 }, // its editor turns drags from inside off while open (setDragFromContent)
     permissions: []
-  },
-  {
-    // TEMPORARY: task-timer-old, the Task Timer before its revamp, for the team to compare. Remove before the official
-    // release: this entry, widgets/task-timer-old/, and every line that names task-timer-old (grep -rn task-timer-old):
-    // board.js, docs/DATA-FORMAT.md, README.md, tests/lib.js, tests/suites/board.js, and tests/suites/languages.js. sortAs
-    // stays: it's a general field.
-    id: 'task-timer-old',
-    name: 'Old Task Timer',
-    sortAs: 'Task Timer 2',   // (its tile right after the Task Timer's)
-    description: 'Try the Task Timer as it was.',
-    version: '1.0.0',
-    entry: 'widgets/task-timer-old/index.html',
-    files: ['widgets/task-timer-old/index.html', 'widgets/task-timer-old/words.js'],
-    languages: ['en', 'es', 'ru', 'uk'],
-    color: '#6b7280',
-    icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12V3.5a8.5 8.5 0 0 1 8.5 8.5z" fill="currentColor"/><path d="M12 12l-6 6"/></svg>',
-    window: { width: 420, height: 480, minWidth: 300, minHeight: 350, dragFromContent: false }, // typing in its editor: title bar or two fingers
-    permissions: [],
-    devOnly: true   // (only for the team: listed in Developer mode, with the DEV tag)
   },
   {
     id: 'calendar',
@@ -194,25 +155,6 @@ self.BOARD21_WIDGETS = [
     icon: '<svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21v-1a7 7 0 0 1 11-5.7"/><path d="M17 14l1.2 2.6 2.8.4-2 2 .5 2.8-2.5-1.3-2.5 1.3.5-2.8-2-2 2.8-.4z"/></svg>',
     window: { width: 420, height: 320, minWidth: 260, minHeight: 200 },
     permissions: []
-  },
-  {
-    // TEMPORARY: first-then-board-old. The First/Then Board before its revamp, for the team to compare. Remove before
-    // the official release: this entry, widgets/first-then-board-old/, and every line that names first-then-board-old
-    // (grep -rn first-then-board-old): board.js, docs/DATA-FORMAT.md, README.md, tests/lib.js, tests/suites/board.js, and
-    // tests/suites/languages.js. sortAs stays: it's a general field.
-    id: 'first-then-board-old',
-    name: 'Old First/Then',
-    sortAs: 'First/Then Board 2',   // (its tile right after the First/Then Board's)
-    description: 'Compare the First/Then Board as it was.',
-    version: '1.0.0',
-    entry: 'widgets/first-then-board-old/index.html',
-    files: ['widgets/first-then-board-old/index.html', 'widgets/first-then-board-old/words.js'],
-    languages: ['en', 'es', 'ru', 'uk'],
-    color: '#6b7280',
-    icon: '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="7.5" height="14" rx="1.8"/><rect x="14.5" y="5" width="7.5" height="14" rx="1.8"/><path d="M10.8 12h2.6"/><path d="M12 10.3l1.7 1.7-1.7 1.7"/><path d="M3.9 12.3l1.6 1.6 2.4-3"/></svg>',
-    window: { width: 540, height: 360, minWidth: 280, minHeight: 200, dragFromContent: false }, // a search box to type in
-    permissions: [],
-    devOnly: true   // (only for the team: listed in Developer mode, with the DEV tag)
   },
   {
     id: 'first-then-board',

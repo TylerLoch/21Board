@@ -652,8 +652,6 @@ each, and fewer than two is no choice. `chosen` counts only when it's `true` and
 with six items needs 2 or 3 known ids and a `true` or `false`, or it's dropped. An older release shows the first choice,
 or the pick, on Then, and drops `choices`, `chosen`, and the six-item steps when it saves.
 
-Old First/Then (`first-then-board-old`) saves what an earlier release did. It's temporary.
-
 First/Then's cards are the picture cards, `widgets/cards.js`, which the Task Timer loads too. Each card there has a
 `key`, its picture, its group, its usual minutes for the Task Timer, and its words in four languages (WIDGET-SDK.md,
 "Picture cards"). Content saves the key, never the words. A First/Then card's `id` is its key. A card saved by an
@@ -694,17 +692,14 @@ saves `true` when it opens with none. A Task Timer from before has no config, an
 `totalMinutes` when the change edited the schedule. Past 64 KB as JSON, the oldest steps go first. A step is read as
 carefully as the rest of a file.
 
-An older release, the Old Task Timer too, ignores `undo`, `endedAt`, and `startedOn`, and drops them when it saves. It
-leaves the config alone. At time's up it shows its own alarm. It shows an activity with added minutes as paused until that device
-updates.
-
-The Old Task Timer (`task-timer-old`) saves the same content. It's temporary.
+An older release ignores `undo`, `endedAt`, and `startedOn`, and drops them when it saves. It leaves the config alone.
+At time's up it shows its own alarm. It shows an activity with added minutes as paused until that device updates.
 
 A Task Timer activity from a picture card (`widgets/cards.js`) also saves `card`, the card's key, such as `{ emoji: '🧹',
 name: '🧹 Clean up', minutes: 5, color: '#4f8ef7', card: 'clean-up' }`. Its window shows the card's name in its own
-language, and Board history uses the English name. The name is saved in English, so an older release, the Old Task Timer
-too, shows 🧹 Clean up, and drops `card` when it saves. A name the teacher types over it drops `card`. A key no release
-knows is dropped too, and the activity shows its saved name.
+language, and Board history uses the English name. The name is saved in English, so an older release shows 🧹 Clean up
+and drops `card` when it saves. A name the teacher types over it drops `card`. A key no release knows is dropped too, and
+the activity shows its saved name.
 
 The Player (`youtube-player`) saves a video or a Google Slides deck: `{ source, videoId, hash?, resourceKey?,
 published?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, or `"slides"`. Content
@@ -779,8 +774,7 @@ Its config is `{ sound, warn, warnSound, endTime }`. `warn` is how many minutes 
 the end it turns amber. It's `0` for Off, `1`, `2`, or `5`, and a missing or unknown one reads as `1`. `warnSound` is
 `true` for a soft tone as the warning starts, and off when missing. `endTime` is `true` while End time is on, and off
 when missing. Whether it is amber is never saved. A new Timer
-starts with the `sound`, `warn`, and `warnSound` of the Timer on its page whose config changed last. The Old Timer
-(`timer-old`) saves `{ duration, remaining, endsAt }` and `{ sound, warn }`. It's temporary.
+starts with the `sound`, `warn`, and `warnSound` of the Timer on its page whose config changed last.
 
 The Stopwatch (`stopwatch`) saves `{ v, startedAt, banked, laps, undo, records, earlier, beat, race }`, with times in
 ms. `v` is `1`. `startedAt` is when the run last started while it runs, else `null`. `banked` is the time before that.
@@ -1020,7 +1014,8 @@ removed.
   second → `timer:2`, third → new `timer:3`.
 - **Reset…** (window menu) deletes that instance's `data` and `conf` and restores the default size.
 - **Delete** (Settings → This page → Windows) removes the `inst`, `data`, and `conf` records.
-- Records for a widget that isn't installed are kept (and exported) but not shown.
+- Records for a widget that isn't installed are kept (and exported) but not shown. So is a window of the Old Timer
+  (`timer-old`), Old Task Timer (`task-timer-old`), or Old First/Then (`first-then-board-old`), removed in 2026.12.01-44.
 - **Pinned windows** take numbers from 1000: a tap on a pin opens a new window of it at the lowest free number from
   1000. A regular tile skips a closed window whose pin is here, and its new number is the lowest free below 1000. When
   21Board starts and its tab holds the Web Lock `21board-tab` alone, it moves pinned windows below 1000 up to 1000 and

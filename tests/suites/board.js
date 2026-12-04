@@ -5,7 +5,7 @@ module.exports = T => {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, renamePage, fillNote, DEV_WIDGET, DRIVE_PICK,
     readFolder, setUpSync, linkFolder, syncDev, hear, eventually, stamped, STAMPED, SITES, marked, parts, boardUp,
     VID2, YT_TITLES, D1, RK, V1, VH, VIMEO_TITLES, S1, VMSG, stubVideos, ytWin, ytLook, ytShow, picLook, picOpen,
-    picFile, PMSG, BASE, OLD_WIDGETS
+    picFile, PMSG, BASE
   } = T;
   return [
   ['Windows, data and multi-tab sync', async (browser) => {
@@ -1862,9 +1862,14 @@ module.exports = T => {
     await page.click('.picker-btn.left'); await page.waitForSelector('#panel.open');
     add('the Widget Picker', await page.locator('#panel').innerText());
     add('the Widget Picker (tooltips)', (await page.locator('#panel').evaluate(r => Array.from(r.querySelectorAll('[title], [aria-label], [aria-description]'), e => ['title', 'aria-label', 'aria-description'].map(a => e.getAttribute(a) || '').join('\n')))).join('\n'));
+    // Widgets taken out of the registry: no tile and no catalog entry in Developer mode either. The widgets they copied
+    // keep their tiles. (Their saved windows and pins: the SDK suite; Board Sync: its merging suite.)
+    const removed = await page.evaluate(ids => ({ listed: window.__board21.catalog().filter(w => ids.includes(w.id)).map(w => w.id), tiles: ids.filter(id => document.querySelector(`#panel [data-widget="${id}"]`)),
+      kept: ['timer', 'task-timer', 'first-then-board'].filter(id => document.querySelector(`#panel [data-widget="${id}"]`)) }), ['timer-old', 'task-timer-old', 'first-then-board-old']);
+    ok(!removed.listed.length && !removed.tiles.length && removed.kept.length === 3, `Developer mode on: the removed widgets have no tile and aren’t in the catalog, and the Timer, Task Timer, and First/Then Board have theirs (${JSON.stringify(removed)})`);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     // Each built-in widget as it opens (district apps are other sites), and its window menu.
-    const built = (await B(() => window.__board21.catalog().filter(w => !w.external && !w.dev).map(w => w.id))).filter(id => !OLD_WIDGETS.includes(id));   // TEMPORARY: task-timer-old, first-then-board-old, timer-old (not the Old widgets)
+    const built = await B(() => window.__board21.catalog().filter(w => !w.external && !w.dev).map(w => w.id));
     for (const id of built) {
       const ik = await B(new Function(`return window.__board21.openWidget(${JSON.stringify(id)}, { fresh: true })`));
       if (!await connected(ik)) { ok(false, `${id} opens`); continue; }

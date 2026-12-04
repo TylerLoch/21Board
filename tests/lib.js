@@ -1297,9 +1297,6 @@ const WXT = {
   }, null, k)
 };
 
-// TEMPORARY: task-timer-old, first-then-board-old, timer-old. The Old widgets: copies kept only for the team to compare, in Developer
-// mode. They have no tests of their own, and the per-widget sweeps leave them out. Remove this and its uses with them.
-const OLD_WIDGETS = ['task-timer-old', 'first-then-board-old', 'timer-old'];
 // The folder this file is in, for a suite's fixtures: path.join(TESTS_DIR, 'fixtures', …).
 const TESTS_DIR = __dirname;
 // For tests/run.js: the board's address once its server is up, the suite running, and the counts so far.
@@ -1321,5 +1318,5 @@ module.exports = {
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, OLD_WIDGETS, setBase, setSuite, counts
+  stubWeather, WXT, TESTS_DIR, setBase, setSuite, counts
 };

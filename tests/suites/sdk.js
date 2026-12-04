@@ -279,6 +279,65 @@ module.exports = T => {
       if (oerr.length) ok(false, 'no page errors on the older board: ' + oerr.join(' | '));
       await oc.close();
     }
+
+    // ---- A device that had Developer mode on, with a window of each widget since taken out of the registry (a timer
+    // running among them) and a pin of one beside a Notes pin.
+    {
+      const GONE = ['timer-old', 'task-timer-old', 'first-then-board-old'];
+      const oc = await browser.newContext({ viewport: { width: 1400, height: 860 } });
+      const op = await oc.newPage(), oerr = [];
+      op.on('pageerror', e => oerr.push(e.message));
+      await op.goto(BASE); await boardUp(op);
+      const b = await op.evaluate(() => window.__board21.state.boardId), at = Date.now();
+      await op.goto(BASE + 'icons/icon-192.png');   // (the board isn't running while its records are written)
+      await op.evaluate(([b, at, GONE]) => new Promise((res, rej) => {
+        const o = indexedDB.open('21Board');
+        o.onerror = () => rej(o.error);
+        o.onsuccess = () => {
+          const t = o.result.transaction('records', 'readwrite'), s = t.objectStore('records');
+          const rec = (key, value) => s.put({ key, type: key.split(':')[0], rev: at, updatedAt: at, by: 'older-release', value });
+          const g = s.get('settings');
+          g.onsuccess = () => s.put(Object.assign({}, g.result, { value: Object.assign({}, g.result.value, { devMode: true }) }));
+          GONE.forEach((id, k) => rec(`inst:${b}:${id}:1`, { widgetId: id, n: 1, open: true, rect: { x: 40 + k * 440, y: 60, w: 420, h: 360 }, z: k + 1, maximized: false, createdAt: at + k, wid: `${id}@${at + k}` }));
+          rec(`data:${b}:timer-old:1`, { duration: 300000, remaining: 300000, endsAt: at + 4000 });
+          rec(`conf:${b}:timer-old:1`, { sound: 'chime', warn: 1 });
+          rec(`data:${b}:task-timer-old:1`, { tasks: [{ emoji: '📖', name: '📖 Reading', minutes: 10, color: '#4f8ef7' }], activeIndex: 0, secondsLeft: 600, running: true, endsAt: at + 600000, alarm: false });
+          rec(`data:${b}:first-then-board-old:1`, { first: { id: 'reading', label: 'Reading' }, then: { id: 'recess', label: 'Recess' } });
+          const pin = (id, n, name, k) => rec(`pin:${id}:${n}`, { widgetId: id, n, wid: `${id}@${at + k}`, name, rect: { x: 0, y: 0, w: 420, h: 400 }, open: false, z: 0, maximized: false, createdAt: at + k });
+          pin('task-timer-old', 1, 'Morning plan', 10); pin('notes', 1, 'Reminders', 11);
+          t.oncomplete = () => { o.result.close(); res(); };
+          t.onerror = () => rej(t.error);
+        };
+      }), [b, at, GONE]);
+      await op.goto(BASE); await boardUp(op); await op.waitForTimeout(Math.max(1200, at + 5000 - Date.now()));   // (past the timer's end)
+      const st = await op.evaluate(GONE => { const B = window.__board21, s = B.state;
+        return { dev: s.settings.devMode, listed: B.catalog().filter(a => GONE.includes(a.id)).map(a => a.id), kept: GONE.filter(id => s.insts.has(id + ':1')),
+          shown: GONE.filter(id => s.wins.has(id + ':1') || document.querySelector(`.win[data-ikey^="${id}:"]`)) }; }, GONE);
+      ok(st.dev && !st.listed.length && st.kept.length === 3 && !st.shown.length, `their windows are kept but not shown on the board (${JSON.stringify(st)})`);
+      await op.click('.picker-btn.left'); await op.waitForSelector('#panel.open');
+      const pk = await op.evaluate(GONE => ({ pins: Array.from(document.querySelectorAll('#panel .pin-tile'), t => t.getAttribute('aria-label')), tiles: GONE.filter(id => document.querySelector(`#panel [data-widget="${id}"]`)),
+        counted: window.__board21.pins.shown().length }), GONE);
+      ok(pk.pins.join() === 'Reminders' && !pk.tiles.length && pk.counted === 1, `the Widget Picker opens: its Pinned section leaves the removed widget’s pin out, and doesn’t count it (${JSON.stringify(pk)})`);
+      await op.keyboard.press('Escape'); await op.waitForTimeout(200);
+      const vid = await op.evaluate(() => window.__board21.history.save('With removed widgets'));
+      await openSettings(op, ['saved']);
+      const rows = () => op.$$eval('#settings .inst', els => els.map(e => ({ text: e.innerText.replace(/\s+/g, ' ').trim(), del: (e.querySelector('[data-act="inst-delete"]') || {}).dataset?.val || '', open: !!e.querySelector('[data-act="inst-open"]') })));
+      let list = await rows();
+      ok(GONE.every(id => list.some(r => r.del === id + ':1' && r.text === `${id} 1 Widget not installed` && !r.open)), `Settings › This page › Windows lists each as Widget not installed, with Delete and no Open (${JSON.stringify(list)})`);
+      await op.click('#settings [data-act="inst-delete"][data-val="first-then-board-old:1"]'); await op.waitForTimeout(200);
+      await op.locator('#modal.open .btn', { hasText: /^Delete$/ }).click(); await op.waitForTimeout(600);
+      list = await rows();
+      const recs = await op.evaluate(async () => (await window.__board21.store.getAll()).map(r => r.key));
+      ok(!list.some(r => r.del === 'first-then-board-old:1') && list.filter(r => r.del && /Widget not installed/.test(r.text)).length === 2 && !recs.some(k => k.includes(':first-then-board-old:')),
+        `Delete takes one out of the list and out of storage (${JSON.stringify(list.map(r => r.text))}; ${JSON.stringify(recs.filter(k => /-old:/.test(k)))})`);
+      await op.click('#settings [data-act="hist-open"]'); await op.waitForSelector('#history.open .hist-row');
+      await op.locator(`#history .hist-row[data-val="${vid}"]`).click(); await op.waitForSelector('#history-detail.open .inst');
+      const hist = await op.$$eval('#history-detail.open .inst', els => els.map(e => [e.querySelector('b').textContent, e.querySelector('.meta span').textContent, e.querySelector('.pill').textContent]));
+      ok(GONE.every(id => hist.some(([n, x]) => n === `${id} 1` && x)) && hist.some(([n, x]) => n === 'timer-old 1' && x === 'Widget not installed'),
+        `Board history’s version of the page lists them, each with its line or Widget not installed (${hist.map(r => r.join(' · ')).join(' | ')})`);
+      if (oerr.length) ok(false, 'no page errors on that board: ' + oerr.join(' | '));
+      await oc.close();
+    }
   }],
   ['SDK Playground: every call and event the SDK has, run with your own values (save and load, a menu from JSON with a heading and a checkmark, title, minimum size), bad JSON, copy as code, live state, the palette (theme, Custom… accent), the log (timestamps, pretty JSON, filter, pause, clear, copy), the smallest window, the keyboard', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 860 } });

@@ -267,7 +267,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 
 | English | Español (MX/US) | Русский | Українська | Source | Note |
 | --- | --- | --- | --- | --- | --- |
-| fall; autumn | otoño | осень | осінь | CAL-ES p1, CAL-RU p1, CAL-UK p1 | Old First/Then themes. Calendars: "Vacaciones otoño", "осенний", "Осінні канікули". |
+| fall; autumn | otoño | осень | осінь | CAL-ES p1, CAL-RU p1, CAL-UK p1 | Calendars: "Vacaciones otoño", "осенний", "Осінні канікули". |
 | winter | invierno | зима | зима | CAL-ES p2, CAL-RU p2, CAL-UK p2 |  |
 | spring | primavera | весна | весна | CAL-ES p2, CAL-RU p2, CAL-UK p2 |  |
 | summer | verano | лето | літо | — |  |
@@ -314,7 +314,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | --- | --- | --- | --- | --- | --- |
 | card (picture card) | tarjeta | карточка | картка | — | First/Then Board's picture cards. Not es "carta", nor ru "карта", a map or a playing card. |
 | theme (colors) | tema | тема | тема | — | A widget's set of colors. es masculine: "Clásico". |
-| mark done (a card or a task) | marcar como listo | отметить, что готово | позначити як готове | — | Old First/Then's ⭐. First/Then Board marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made. |
+| mark done (a card or a task) | marcar como listo | отметить, что готово | позначити як готове | — | First/Then Board marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made. |
 | swap (trade places) | intercambiar | поменять местами | поміняти місцями | — | ru and uk need "местами", "місцями": without it, "поменять X и Y" reads as replace them. |
 | routine (card group) | Rutina | Режим | Режим дня | — | uk "Режим" alone reads as a mode or a setting. |
 | reward | premio | награда | нагорода | — | First/Then Board's card group. |
