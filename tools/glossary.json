@@ -505,11 +505,11 @@
  },
  {
   "en": "item (on a To Do list)",
-  "es": "tarea",
+  "es": "pendiente",
   "ru": "дело",
   "uk": "справа",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Add item\": \"Agregar tarea\", \"Добавить дело\", \"Додати справу\". \"New item\": \"Nueva tarea\", \"Новое дело\", \"Нова справа\". ru and uk match the list's name, \"Список дел\" and \"Список справ\". Not \"задача\", which sounds like work or a math problem."
+  "note": "\"Add item\": \"Agregar pendiente\", \"Добавить дело\", \"Додати справу\". \"New item\": \"Nuevo pendiente\", \"Новое дело\", \"Нова справа\". es, ru, and uk match the list's name, \"Pendientes\", \"Список дел\", and \"Список справ\". Not \"tarea\", which a Mexican class reads as homework. Not \"задача\", which sounds like work or a math problem."
  },
  {
   "en": "check; checked (a box)",
@@ -517,7 +517,7 @@
   "ru": "отметить; отмеченный",
   "uk": "позначити; позначений",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Clear checked items?\": \"¿Borrar las tareas marcadas?\", \"Удалить отмеченные дела?\", \"Видалити позначені справи?\". Same verbs as \"Mark done\" (see done; finished)."
+  "note": "\"Clear checked items?\": \"¿Borrar los pendientes marcados?\", \"Удалить отмеченные дела?\", \"Видалити позначені справи?\". Same verbs as \"Mark done\" (see done; finished)."
  },
  {
   "en": "uncheck (a box)",

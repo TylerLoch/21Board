@@ -14,16 +14,16 @@
 const VERSION = '2026.12.01-45';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'd84abf0c';
+const BUILD = '5c2c1054';
 const FILES = {
-  './': 'b48f3c0212c5fc42',
-  'index.html': 'b48f3c0212c5fc42',
-  'board.js': 'c4ab72efe1f3d5b8',
+  './': '978cf62d9102c5a1',
+  'index.html': '978cf62d9102c5a1',
+  'board.js': 'd95d4345cd103b0d',
   'sdk/board21.js': '26dcd2c4c1e40d23',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '8f4e61cb7c9a8703',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '908b9ceba13f6219',
+  'widgets/registry.js': 'bf1d13f77aea5229',
   'widgets/cards.js': '926d1814a853eadd',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
   'manifest.webmanifest': '31bc5d66238072ca',
@@ -35,9 +35,9 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '5d34b806733abdc7',
+  'sdk/app.js': '1272e40ace8c5441',
   'sdk/app-words.js': 'c66249d9b037dfff',
-  'sdk/emoji/picker.js': '50f0c3871b044aca',
+  'sdk/emoji/picker.js': '44d9ee0e295a4a46',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
   'sdk/emoji/school.json': 'd62202f3dd9ce86c',
   'sdk/emoji/words-en.json': '4522c2ed73e74b6b',
@@ -65,8 +65,8 @@ const FILES = {
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
-  'widgets/todo/index.html': 'c7ad33873b9b6350',
-  'widgets/todo/words.js': '871494817896fe58',
+  'widgets/todo/index.html': 'a91d5da71b1f8840',
+  'widgets/todo/words.js': 'af119e669e32de7d',
   'widgets/name-picker/index.html': '79da15a1469671d5',
   'widgets/name-picker/style-bigname.js': '6930076736447e0b',
   'widgets/name-picker/style-wheel.js': '0ec5c04897b187bf',

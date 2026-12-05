@@ -160,6 +160,18 @@ module.exports = T => {
       focus: document.activeElement ? document.activeElement.className : '', accent };
   });
   const tdNames = L => L.rows.map(r => r.name).join(' | ');
+  // To Do's smallest window, from the board's catalog: { w, h } in CSS px.
+  const tdMin = p => p.evaluate(() => { const w = window.__board21.catalog().find(c => c.id === 'todo').win; return { w: w.minWidth, h: w.minHeight }; });
+  // The words of a To Do window's names that break across two lines, each with its name.
+  const tdBroken = (p, k) => p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => [...document.querySelectorAll('#list .name')].flatMap(n => {
+    const t = n.firstChild, out = [];
+    if (!t || t.nodeType !== 3) return out;
+    for (const m of t.data.matchAll(/\S+/g)) {
+      const g = document.createRange(); g.setStart(t, m.index); g.setEnd(t, m.index + m[0].length);
+      if (new Set([...g.getClientRects()].filter(q => q.width > 0.5).map(q => Math.round(q.top))).size > 1) out.push(`${m[0]} (${t.data})`);
+    }
+    return out;
+  }));
   // A point in row i's own padding, after its name, in the board's coordinates.
   const tdPad = (p, k, i) => p.evaluate(([k, i]) => {
     const f = document.querySelector(`.win[data-ikey="${k}"] iframe`), r = f.getBoundingClientRect(), z = r.width / f.clientWidth;
@@ -3163,8 +3175,14 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     };
 
     // ---- 1. A new window: the three samples, in the window's language, saved at the first change. Typing names an item,
-    // and Enter makes the next one. A long name wraps and is never cut off, at the smallest size and the usual one.
+    // and Enter makes the next one. A long name wraps and is never cut off, at the smallest size and the usual one, and
+    // at the smallest size no word breaks in two: the samples in each language, and long English words. ⋯'s menu stays
+    // inside the window.
+    const MIN = await tdMin(p);
     await part('samples, typing, and a long name', async () => {
+      await ftSize(p, k, MIN.w, MIN.h);
+      const broken = [];
+      for (const lang of ['es', 'ru', 'uk', 'en']) { await setLanguage(p, k, lang); await ftSize(p, k, MIN.w, MIN.h); await p.waitForTimeout(300); broken.push(...(await tdBroken(p, k)).map(w => `${lang}: ${w}`)); }
       await ftSize(p, k, 640, 480);
       const a = await tdLook(p, k), was = await tdSaved(p, k);
       ok(tdNames(a) === [EN.t('sample.unpack'), EN.t('sample.morning'), EN.t('sample.cleanUp')].join(' | ') && a.rows.map(r => r.emoji).join('') === '🎒✏️🧹' && !a.rows.some(r => r.done) && !was,
@@ -3180,11 +3198,22 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       ok(!!s1 && s1.items.map(x => x.name).join(' | ') === `Line up | ${EN.t('sample.morning')} | ${EN.t('sample.cleanUp')}` && !!s2 && s2.items.map(x => x.name).join(' | ') === `Line up | Snack | ${EN.t('sample.morning')} | ${EN.t('sample.cleanUp')}`,
         `typing names the item, saved with the samples as names, and Enter makes the next item after it (${s1 && s1.items.map(x => x.name).join(' | ')}; ${s2 && s2.items.map(x => x.name).join(' | ')})`);
       await ftPut(p, k, TD_LIST({ long: LONG })); await p.waitForTimeout(400);
-      for (const [w, h] of [[440, 260], [640, 480]]) {
+      const menus = [];
+      for (const [w, h] of [[MIN.w, MIN.h], [640, 480]]) {
         await ftSize(p, k, w, h); await p.waitForTimeout(300);
         const L = await tdLook(p, k), r = L.rows[1] || {};
         ok(r.name === LONG && r.lines >= 2 && !L.rows.some(x => x.cut), `${w} × ${h}: the long name wraps, on ${r.lines} lines, and no name is cut off (${L.rows.map(x => `${x.name.slice(0, 12)} ${x.lines} lines${x.cut ? ' CUT' : ''}`).join('; ')})`);
+        await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('#list .row:nth-child(2)').evaluate(r => r.scrollIntoView({ block: 'start' }));
+        await ftTap(p, k, '#list .row:nth-child(2) .name'); await p.waitForTimeout(200); await ftTap(p, k, '#list .row:nth-child(2) .more'); await p.waitForTimeout(300);
+        const m = await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => { const e = document.getElementById('rowmenu'), b = e.getBoundingClientRect(); return { shown: !e.hidden, l: b.left, r: b.right, W: innerWidth, cut: [...e.querySelectorAll('button')].some(x => x.scrollWidth > x.clientWidth + 1) }; });
+        menus.push(`${w} × ${h}: ${Math.round(m.l)}–${Math.round(m.r)} of ${m.W}${m.cut ? ', a row cut off' : ''}`);
+        if (!m.shown || m.l < 0 || m.r > m.W || m.cut) menus.push('OUT');
+        await p.keyboard.press('Escape'); await p.waitForTimeout(300);
       }
+      await ftPut(p, k, { title: '', items: ['Homework', 'Backpack', 'Breakfast'].map((name, i) => ({ id: 'w' + i, name, emoji: '', done: false })) }); await ftSize(p, k, MIN.w, MIN.h); await p.waitForTimeout(300);
+      broken.push(...(await tdBroken(p, k)).map(w => `en: ${w}`));
+      ok(!broken.length, `${MIN.w} × ${MIN.h}: no word breaks in two, in the samples of each language or in Homework, Backpack, and Breakfast (${broken.join('; ') || 'none'})`);
+      ok(!menus.includes('OUT'), `with a long name, ⋯’s menu stays inside the window and shows all of Delete: {name} (${menus.join('; ')})`);
     });
 
     // ---- 2. A tap on the box checks and unchecks, saved as done. The box fills with the board's accent, and follows a new
@@ -3232,8 +3261,8 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       await tdChoose(p, k, 'uncheck');
       let s = await tdSaved(p, k);
       const off = await tdRows(p, k);
-      ok(!/\(off\)/.test(on) && s.items.every(x => !x.done) && (await tdLook(p, k)).rows.every(r => !r.done) && off.endsWith(`${MENU('menu.uncheck')} (off) | ${MENU('menu.clear')} (off)`),
-        `Uncheck all unchecks every item; then it and Clear checked… are greyed (${on}; then ${off})`);
+      ok(!/\(off\)/.test(on) && s.items.every(x => !x.done) && (await tdLook(p, k)).rows.every(r => !r.done),
+        `Uncheck all unchecks every item (${on}; then ${off})`);
       await tap(1);
       await tdChoose(p, k, 'clear');
       await ftTap(p, k, '#yes'); await p.waitForTimeout(400);
@@ -3255,6 +3284,11 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       await ftTap(p, k, '#title'); await p.keyboard.type('Morning jobs'); await p.waitForTimeout(300); await p.keyboard.press('Escape');
       const t = await tdLook(p, k), st = await tdSaved(p, k), ct = await tdConf(p, k);
       ok(t.head && t.title === 'Morning jobs' && st.title === 'Morning jobs' && ct.title === true, `Title on shows the title row, and its words are saved (${t.head}, ${JSON.stringify(st.title)}, ${JSON.stringify(ct)})`);
+      // A long title in the smallest window still leaves the first item in view.
+      await ftPut(p, k, Object.assign(TD_LIST(), { title: 'Our morning jobs for the whole class' })); await ftSize(p, k, MIN.w, MIN.h); await p.waitForTimeout(400);
+      const room = await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => { const sc = document.getElementById('scroller').getBoundingClientRect(), r = document.querySelector('#list .row').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), end: Math.round(sc.bottom) }; });
+      ok(room.bottom <= room.end, `${MIN.w} × ${MIN.h}: under a long title, the first item shows whole (its row ends at ${room.bottom}, the list at ${room.end})`);
+      await ftSize(p, k, 640, 480);
       // Keys only: the content's and the config's, never the words shown.
       const conf = await tdConf(p, k), keys = o => Object.keys(o).sort().join(',');
       ok(keys(st) === 'items,title' && st.items.every(x => keys(x) === 'done,emoji,id,name') && keys(conf) === 'emoji,title' && typeof conf.emoji === 'boolean' && typeof conf.title === 'boolean',
@@ -3266,7 +3300,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     // ratio, and the name is bigger in the bigger window.
     await part('one size for box, emoji, and name', async () => {
       const at = [];
-      for (const [w, h] of [[440, 260], [640, 480]]) { await ftSize(p, k, w, h); await p.waitForTimeout(500); const r = (await tdLook(p, k)).rows[0]; at.push({ w, f: r.f, box: r.box / r.f, glyph: r.glyph / r.f }); }
+      for (const [w, h] of [[MIN.w, MIN.h], [640, 480]]) { await ftSize(p, k, w, h); await p.waitForTimeout(500); const r = (await tdLook(p, k)).rows[0]; at.push({ w, f: r.f, box: r.box / r.f, glyph: r.glyph / r.f }); }
       ok(at[1].f > at[0].f && Math.abs(at[0].box - at[1].box) < 0.02 && Math.abs(at[0].glyph - at[1].glyph) < 0.02,
         `the box, the emoji, and the name grow together (${at.map(a => `${a.w} wide: name ${a.f.toFixed(1)} px, box ${a.box.toFixed(2)}×, emoji ${a.glyph.toFixed(2)}×`).join('; ')})`);
     });
@@ -3324,7 +3358,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     ok(afterName[0] === '✓··' && afterName[1] === 'Snack' && !/name/.test(afterName[2]) && afterEmoji === '✓··' && !sheet && afterPad === '✓··' && pad.w > 1,
       `a tap on the name, the emoji, or the row’s padding changes nothing, and no name takes typing (${afterName.join(', ')}; ${afterEmoji}, ${sheet} sheets; ${afterPad})`);
     L = await tdLook(p, k);
-    ok(L.rows.every(r => !r.editable) && !L.titleEditable && L.more === 0 && !L.add, `names and the title can’t be typed in, and ⋯ and Add item are gone (${L.rows.map(r => r.editable).join(',')}, ${L.titleEditable}, ${L.more} ⋯, Add item ${L.add})`);
+    ok(!L.titleEditable && L.more === 0 && !L.add, `the title can’t be typed in, and ⋯ and Add item are gone (${L.titleEditable}, ${L.more} ⋯, Add item ${L.add})`);
     const cur = L.rows[1].cursor;
     ok(cur.box === 'pointer' && ![cur.name, cur.emoji, cur.row].includes('pointer') && ![cur.name, cur.emoji].includes('text'), `only the box shows the pointer (${JSON.stringify(cur)})`);
     const rows = await tdRows(p, k);

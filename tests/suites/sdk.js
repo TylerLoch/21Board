@@ -2135,6 +2135,11 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       o = await opened(); s = await seen();
       ok(o && !!s && s.q === '' && !s.results && s.marked === '🧹' && s.focus === 'grid', `words that find nothing open it as before, with an empty search box (${text(s)})`);
       await page.keyboard.press('Escape'); await shut();
+      // A name whose words find nothing together, such as Clean up your desk: what each finds, the emoji most of them find first.
+      await ask(td, { value: '⭐', search: 'Clean up your desk' });
+      o = await opened(); s = await seen();
+      ok(o && !!s && s.q === 'Clean up your desk' && s.results && s.cells[0] === '🧹' && s.cells.includes('🪑'), `a name of several words opens on what its words find, with the name in the box (${text(s)})`);
+      await page.keyboard.press('Escape'); await shut();
     });
 
     // ---- 2. The SDK's own picker, in a page with no board.

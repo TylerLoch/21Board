@@ -206,24 +206,39 @@
     } catch (e) { /* no Segmenter */ }
     const qs = words(q.replace(/[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}/gu, ' '));
     if (!qs.length) return out;
-    const qFull = qs.join(' ');
-    const run = (qq, mode) => {
-      const fq = mode === 'cut' ? qq.map(w => [w]) : qq.map(forms);
-      const part = mode === 'cut' ? qq.map(() => true) : fq.map(f => !f.some(w => WHOLE[li].has(w)));
-      const hits = [];
-      E.forEach((e, k) => { if (!shows(e)) return; const s = scoreOf(k, fq, qFull, part, mode, li); if (s) hits.push([s + (e.sec ? 2 : 0), e]); });
-      const at = e => (e.si == null ? 1e6 : e.si);
-      return hits.sort((a, b) => b[0] - a[0] || at(a[1]) - at(b[1]) || a[1].order - b[1].order);
+    // The emoji the words find together, best first.
+    const find = qs => {
+      const qFull = qs.join(' ');
+      const run = (qq, mode) => {
+        const fq = mode === 'cut' ? qq.map(w => [w]) : qq.map(forms);
+        const part = mode === 'cut' ? qq.map(() => true) : fq.map(f => !f.some(w => WHOLE[li].has(w)));
+        const hits = [];
+        E.forEach((e, k) => { if (!shows(e)) return; const s = scoreOf(k, fq, qFull, part, mode, li); if (s) hits.push([s + (e.sec ? 2 : 0), e]); });
+        const at = e => (e.si == null ? 1e6 : e.si);
+        return hits.sort((a, b) => b[0] - a[0] || at(a[1]) - at(b[1]) || a[1].order - b[1].order);
+      };
+      let hits = run(qs);
+      // Nothing: a Russian or Ukrainian word a letter or two shorter, so карандаши finds карандаш and олівці finds олівець.
+      for (let cut = 1; !hits.length && cut <= 2; cut++) {
+        if (!qs.some(w => /\p{Script=Cyrillic}/u.test(w) && w.length - cut >= 4)) break;
+        hits = run(qs.map(w => (/\p{Script=Cyrillic}/u.test(w) && w.length - cut >= 4 ? w.slice(0, -cut) : w)), 'cut');
+      }
+      // Still nothing: the word inside a name, in the window's language only.
+      if (!hits.length) hits = run(qs, 'sub');
+      return hits.map(h => h[1]);
     };
-    let hits = run(qs);
-    // Nothing: a Russian or Ukrainian word a letter or two shorter, so карандаши finds карандаш and олівці finds олівець.
-    for (let cut = 1; !hits.length && cut <= 2; cut++) {
-      if (!qs.some(w => /\p{Script=Cyrillic}/u.test(w) && w.length - cut >= 4)) break;
-      hits = run(qs.map(w => (/\p{Script=Cyrillic}/u.test(w) && w.length - cut >= 4 ? w.slice(0, -cut) : w)), 'cut');
+    let hits = find(qs);
+    // Still nothing, from two words on, such as Clean up your desk: each word on its own. The emoji most of them find come
+    // first, then the longest word's, the later word's when two are as long (a task's name tends to end on its thing). A
+    // word of one or two letters only adds to an emoji a longer word found. Then nothing.
+    if (!hits.length && qs.length > 1) {
+      const got = new Map();
+      Array.from(new Set(qs)).slice(0, 8).map((w, at) => [w, at]).sort((a, b) => b[0].length - a[0].length || b[1] - a[1]).forEach(([w], rank) => {
+        find([w]).forEach((e, i) => { const g = got.get(e); if (g) g.n++; else if (w.length >= 3) got.set(e, { n: 1, rank, i }); });
+      });
+      hits = Array.from(got).sort((a, b) => b[1].n - a[1].n || a[1].rank - b[1].rank || a[1].i - b[1].i).map(x => x[0]);
     }
-    // Still nothing: the word inside a name, in the window's language only. Then nothing.
-    if (!hits.length) hits = run(qs, 'sub');
-    hits.forEach(([, e]) => { const ch = toned(e, tone); if (!out.includes(ch)) out.push(ch); });
+    hits.forEach(e => { const ch = toned(e, tone); if (!out.includes(ch)) out.push(ch); });
     return out;
   }
   // The picture for a name a teacher types, such as Story time 📖. Whole words only: a School class word in any

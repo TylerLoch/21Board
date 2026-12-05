@@ -320,10 +320,11 @@ if (emoji) { task.emoji = emoji; Board21.save(state); }
   alcohol, the 18+ sign, a slot machine, and a biting lip are left out.
 - **Search from a name.** Pass the row's name as `search` whenever it has words, so emoji like it show first. The
   picker opens with those words in its search box, their results showing, and your emoji marked when it's among them.
-  The keyboard still starts on the emoji, so no touch keyboard pops up. The first key the teacher types replaces the
-  words, and × clears them. Escape closes the picker at once while only your words are there. Words that find nothing
-  open the picker as usual, with an empty search box. An older 21Board ignores `search`. To Do, the Task Timer, and
-  First/Then pass the name of the item, activity, or card.
+  When the words find nothing together, as in Clean up your desk, each word is searched on its own, and the emoji most
+  of them find come first. The keyboard still starts on the emoji, so no touch keyboard pops up. The first key the
+  teacher types replaces the words, and ✕ clears them. Escape closes the picker at once while only your words are
+  there. Words that find nothing open the picker as usual, with an empty search box. An older 21Board ignores `search`.
+  To Do, the Task Timer, and First/Then pass the name of the item, activity, or card.
 - **What you save.** The emoji itself, such as `'🧑🏽‍🏫'`. Never the name shown. Every language shows the same picture.
 - **Its words** are the common words `b21.emoji.*`, in the window's language. You add none.
 - **Stored on the device only.** Recent picks and the skin tone are shared by every widget on the device. Never in a
@@ -664,7 +665,11 @@ run and records, the Clock's set time and mark, the Dice faces, the Traffic Ligh
 picture and its History, the Calculator's problem and History, and the forecast a Weather
 window saved. When Board Sync finds a window's content changed on two devices at once, it keeps the later change, and
 Board history keeps the other. Without `clash`, it keeps both, the other as a labeled copy beside the window. Leave it
-out when the content holds anything typed, such as notes, names, or a task list, so nothing anyone typed is lost.
+out when the content holds anything typed, such as notes or names, so nothing anyone typed is lost.
+
+To Do takes `clash: 'later'` anyway. Its boxes get checked all day, often on two devices, and a copy for each clash
+would crowd the board. A name typed while a box is checked on another device can lose. The device that lost it offers
+Undo, and its Board history keeps the name.
 
 Then **change `VERSION` in `sw.js` and run `node tools/release.js`** so installed copies download the new
 files (see README, "Deploying"). Devices save a release for offline use only as a whole. A widget file

@@ -178,10 +178,10 @@ add(C, 'add (to a list)', 'agregar', 'добавить', 'додати', [],
 add(C, 'delete', 'Eliminar', 'Удалить', 'Видалити', [], 'A ✕ that removes a row.')
 add(C, 'To Do (a list)', 'Pendientes', 'Список дел', 'Список справ', [],
     'To Do\'s list, for screen readers. The widget\'s name stays English in the Widget Picker.')
-add(C, 'item (on a To Do list)', 'tarea', 'дело', 'справа', [],
-    '"Add item": "Agregar tarea", "Добавить дело", "Додати справу". "New item": "Nueva tarea", "Новое дело", "Нова справа". ru and uk match the list\'s name, "Список дел" and "Список справ". Not "задача", which sounds like work or a math problem.')
+add(C, 'item (on a To Do list)', 'pendiente', 'дело', 'справа', [],
+    '"Add item": "Agregar pendiente", "Добавить дело", "Додати справу". "New item": "Nuevo pendiente", "Новое дело", "Нова справа". es, ru, and uk match the list\'s name, "Pendientes", "Список дел", and "Список справ". Not "tarea", which a Mexican class reads as homework. Not "задача", which sounds like work or a math problem.')
 add(C, 'check; checked (a box)', 'marcar; marcada', 'отметить; отмеченный', 'позначити; позначений', [],
-    '"Clear checked items?": "¿Borrar las tareas marcadas?", "Удалить отмеченные дела?", "Видалити позначені справи?". Same verbs as "Mark done" (see done; finished).')
+    '"Clear checked items?": "¿Borrar los pendientes marcados?", "Удалить отмеченные дела?", "Видалити позначені справи?". Same verbs as "Mark done" (see done; finished).')
 add(C, 'uncheck (a box)', 'desmarcar', 'снять отметку', 'зняти позначку', [],
     'To Do\'s menu row Uncheck all stays English for now. When it moves: "Desmarcar todo", "Снять все отметки", "Зняти всі позначки".')
 add(C, 'close (a panel or picker)', 'Cerrar', 'Закрыть', 'Закрити', [],

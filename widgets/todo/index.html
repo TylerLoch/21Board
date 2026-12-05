@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <script src="../../sdk/board21.js"></script>
 <script type="application/json" id="board21-widget">
-  {"id": "todo", "name": "To Do", "version": "1.0.0", "languages": ["en", "es", "ru", "uk"], "window": {"width": 640, "height": 480, "minWidth": 440, "minHeight": 260}}
+  {"id": "todo", "name": "To Do", "version": "1.0.0", "languages": ["en", "es", "ru", "uk"], "window": {"width": 640, "height": 480, "minWidth": 560, "minHeight": 260}}
 </script>
 <script src="words.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,6 +15,7 @@
   html, body { margin: 0; height: 100%; }
   body {
     --f: 40px;
+    --tk: 1.26;                      /* the title's size, a step larger than a name (fit) */
     --line: 1.22;
     --pady: calc(var(--f) * .24);    /* above and below a row's first line */
     --padx: calc(var(--f) * .34);    /* the window's side margins */
@@ -36,11 +37,11 @@
   button { font: inherit; color: inherit; margin: 0; border: 0; background: none; padding: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
   #app { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: var(--top); padding-bottom: var(--low); box-sizing: border-box; }
 
-  /* The title row (menu: Title, off at first): bold, a step larger than the items. It scrolls with the list, so a long
-     title never hides the items. */
+  /* The title row (menu: Title, off at first): bold, a step larger than the items (--tk). It scrolls with the list, so a
+     long title never hides the items. */
   #head { flex: none; padding: var(--pady) var(--padx); border-bottom: max(2px, calc(var(--f) * .05)) solid var(--b21-border); }
   #head[hidden] { display: none; }
-  #title { font-size: calc(var(--f) * 1.26); font-weight: 800; line-height: var(--line); letter-spacing: -.01em; outline: none; white-space: pre-wrap; overflow-wrap: break-word; caret-color: var(--b21-accent); min-height: calc(var(--f) * 1.26 * var(--line)); }
+  #title { font-size: calc(var(--f) * var(--tk)); font-weight: 800; line-height: var(--line); letter-spacing: -.01em; outline: none; white-space: pre-wrap; overflow-wrap: break-word; caret-color: var(--b21-accent); min-height: calc(var(--f) * var(--tk) * var(--line)); }
 
   #scroller { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: calc(var(--f) * .14) 0; box-sizing: border-box; overscroll-behavior: contain; }
   /* More below: the bottom edge fades, so a teacher sees the list goes on. */
@@ -117,6 +118,9 @@
   .pop button { min-height: max(48px, calc(var(--f) * 1.15)); padding: 0 .8em; border-radius: 10px; text-align: left; white-space: nowrap; font-weight: 600; }
   .pop button:disabled { opacity: .4; cursor: default; }
   .pop button.danger { color: var(--b21-danger); }
+  /* ⋯'s menu stays inside the window, and a long name in Delete wraps rather than running past its edge. */
+  #rowmenu { max-width: calc(100% - 12px); box-sizing: border-box; }
+  #rowmenu button { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; padding-top: .3em; padding-bottom: .3em; }
   #confirm { left: 50%; transform: translateX(-50%); bottom: calc(var(--low) + 10px); width: max-content; max-width: calc(100% - 20px); box-sizing: border-box; padding: .7em .8em .6em; gap: .5em; }
   #confirm .ask { font-weight: 700; padding: 0 .3em; text-align: center; }
   #confirm .btns { display: flex; gap: .5em; justify-content: center; flex-wrap: wrap; }
@@ -574,8 +578,9 @@
   //   - keeps a short name (three words or fewer) on one line, where that size is still above the floor,
   //   - is no bigger than with three items (deleting items never makes the rest grow past it),
   //   - and is no bigger than 5.5% of the board's width (a comfortable largest size for a few items in a big window).
-  // Below the floor, the size for the middle of the room, the list scrolls instead of shrinking. The floor is 1.93% of
-  // the board's width: 26 screen px on a 1366 × 768 Chromebook board, 37 on a 1920 × 1080 panel, at any Size.
+  // Below the floor, the size for the middle of the room, the list scrolls instead of shrinking. A title that would take
+  // more than half the window's height even at the floor is sized like a name, so items still show under it. The floor
+  // is 1.93% of the board's width: 26 screen px on a 1366 × 768 Chromebook board, 37 on a 1920 × 1080 panel, at any Size.
   // Every row keeps room for ⋯ at its end while the board is unlocked, and the checkbox, the emoji, and ⋯ are at least
   // 44 screen px wide. While a name or the title is typed in, f holds still; it fits again once typing stops.
   const K = { line: 1.22, pady: .24, padx: .34, box: 1, gap1: .28, emocol: 1.4, gap2: .26, slot: 1.15, title: 1.26, scroll: .28, row: 1.22 + .48 };
@@ -617,12 +622,15 @@
     // The largest f at which text w wide at 1 px fits on one line of its row.
     const across = (w, side = beside) => { let lo = 0, hi = W / Math.max(w, .01); for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (m * w * 1.015 + side(m) <= W) lo = m; else hi = m; } return lo; };
     const floor = floorPx();
+    let tk = K.title;
+    if (config.title && title) { body.style.setProperty('--tk', tk); body.style.setProperty('--f', floor + 'px'); if (head.offsetHeight > H / 2) tk = 1; }
+    body.style.setProperty('--tk', tk);
     let wordF = Infinity;
     for (const it of items) { const w = wordW(it.name, 700); if (w) { const f = across(w); if (f >= floor) wordF = Math.min(wordF, f); } }
-    if (config.title && title) { const w = wordW(title, 800) * K.title; if (w) { const f = across(w, f => K.padx * 2 * f); if (f >= floor) wordF = Math.min(wordF, f); } }
+    if (config.title && title) { const w = wordW(title, 800) * tk; if (w) { const f = across(w, f => K.padx * 2 * f); if (f >= floor) wordF = Math.min(wordF, f); } }
     let lineF = Infinity;
     for (const it of items) if (short(it.name)) { const b = across(textW(it.name.trim(), 700)); if (b >= floor) lineF = Math.min(lineF, b); }
-    const units = (Math.max(n, 3) + 1) * K.row + K.scroll + (config.title ? K.title * K.line + K.pady * 2 + .05 : 0);
+    const units = (Math.max(n, 3) + 1) * K.row + K.scroll + (config.title ? tk * K.line + K.pady * 2 + .05 : 0);
     const capF = H / units;
     const fits = f => { body.style.setProperty('--f', f + 'px'); return scroller.scrollHeight <= scroller.clientHeight + 0.5; };
     let hi = Math.max(MIN_F, Math.min(capF, wordF, lineF, MAX * boardW())), best = MIN_F;
