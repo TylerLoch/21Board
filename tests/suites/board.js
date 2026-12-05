@@ -1323,7 +1323,7 @@ module.exports = T => {
     const want = { timer: 'Count down with presets and an alarm.', 'task-timer': 'Count down a schedule of activities on a pie, with an alarm.', calendar: 'See the month, mark days, and count down.',
       clock: 'Show the time, analog or digital, and the date.', notes: 'Write directions, reminders, or the day’s agenda.', 'name-picker': 'Pick names at random, or make groups and brackets.',
       'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll one to six dice.', 'traffic-light': 'Show noise level or work time in red, yellow, and green.',
-      'youtube-player': 'Show a video, Google Slides, or a picture.', image: 'Try the Picture as it was.', '21sketch': 'Draw with the district’s whiteboard app.',
+      'youtube-player': 'Show a video, a Google file, a picture, or a PDF.', image: 'Try the Picture as it was.', '21sketch': 'Draw with the district’s whiteboard app.',
       '21doccam': 'Show work with the district’s document camera app.', 'zones-check-in': 'Check in on how your class feels.',
       weather: 'See the weather and what to wear.' };
     const offTips = Object.keys(want).filter(id => tips[id] !== want[id]);

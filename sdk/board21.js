@@ -91,7 +91,8 @@
     try { s = JSON.stringify(v); } catch (err) {
       throw new Error('21Board: ' + what + ' must be JSON-serializable (' + err.message + ')');
     }
-    if (s && s.length > 8 * 1024 * 1024) console.warn('21Board: ' + what + ' is ' + Math.round(s.length / 1048576) + ' MB. Keep widget data small.');
+    // (A picture's or a PDF's data: URL is left out of the count: the board keeps each one once.)
+    if (s && s.length > 8 * 1024 * 1024 && s.replace(/"data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{32768,}"/g, '""').length > 8 * 1024 * 1024) console.warn('21Board: ' + what + ' is ' + Math.round(s.length / 1048576) + ' MB. Keep widget data small.');
     return s === undefined ? null : JSON.parse(s);
   }
 
@@ -1076,6 +1077,9 @@
   // are the common words b21.emoji.*, in the window's language. It never opens while the board is locked. Words to
   // start the search with (options.search, such as a row's name) go to either picker; an older board ignores them.
   var emojiBase = /sdk\/board21(\.min)?\.js$/.test(sdkFile) ? sdkFile.replace(/board21(\.min)?\.js$/, '') + 'emoji/' : '';
+  // Board21.pdf(): sdk/pdf.mjs, beside this file, loaded on first use (a promise of its reader, kept).
+  var pdfBase = /sdk\/board21(\.min)?\.js$/.test(sdkFile) ? sdkFile.replace(/board21(\.min)?\.js$/, '') : '';
+  var pdfReader = null;
   var emojiScript = null, emojiLayer = null, emojiAsk = null, emojiSeq = 0;
   // Whether the last press came from the keyboard. The picker shows the keyboard's ring only then, or after a key in it.
   var emojiKeys = false;
@@ -1291,6 +1295,17 @@
         return readyPromise.then(function () { post('menu', { items: menuItems }); renderStandaloneMenu(); });
       },
       clear: function () { return Board21.menu.set([]); }
+    },
+
+    // ---- PDFs (docs/WIDGET-SDK.md, "PDFs from a file").
+    /** Resolves with 21Board's PDF reader, sdk/pdf.mjs: PDF.js set up once, safely. Loaded the first time it's asked
+     *  for, from the SDK's own address. See sdk/pdf.mjs for what it has: supported, MAX_BYTES, read, open. */
+    pdf: function () {
+      if (!pdfReader) {
+        pdfReader = pdfBase ? import(pdfBase + 'pdf.mjs').then(function (m) { return m.default; }) : Promise.reject(new Error('21Board: the PDF reader is next to sdk/board21.js, in sdk/pdf.mjs.'));
+        pdfReader.catch(function () { pdfReader = null; });
+      }
+      return pdfReader;
     },
 
     /** Show a short message from the board. */

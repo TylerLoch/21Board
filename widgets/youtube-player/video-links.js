@@ -1,9 +1,9 @@
 /*
- * 21Board Player: reading a video's or a deck's link (video-links.js)
- * ====================================================================
- * The one place that knows what a YouTube, Google Drive, Vimeo or Google Slides link looks like. The Player reads the
- * link box with it, and the board uses it to tell whether text pasted or dropped on the board is such a link (board.js,
- * section 15c), so the two never disagree. Plain JavaScript, no dependencies: load it with <script src> (it defines
+ * 21Board Player: reading a video's, a deck's, or a Google file's link (video-links.js)
+ * ======================================================================================
+ * The one place that knows what a YouTube, Google Drive, Vimeo, Google Slides, Docs, Sheets, Drawings, or Forms link
+ * looks like. The Player reads the link box with it, and the board uses it to tell whether text pasted or dropped on
+ * the board is such a link (board.js, section 15c), so the two never disagree. Plain JavaScript, no dependencies: load it with <script src> (it defines
  * self.B21VideoLinks) or require() it from Node.
  */
 (function (root, factory) {
@@ -23,6 +23,10 @@
   // A Google Slides deck's id (44 characters today; a deck published to the web, "2PACX-1v" and more, about 86), and a
   // slide's (id.p3, id.g2a3b4c5d6e_0_12).
   const SLIDES_ID = /^[A-Za-z0-9_-]{25,150}$/, SLIDE_ID = /^id\.[A-Za-z0-9_-]{1,100}$/;
+  // A Doc, Sheet, or Form published to the web ("2PACX-1v" and more, about 86; a Form's "1FAIpQL" and more, about 56).
+  const PUB_ID = /^[A-Za-z0-9_-]{25,150}$/;
+  // Google's own short links: they hide the address, and the Player can't follow them without going online first.
+  const SHORT_HOSTS = /^(forms\.gle|goo\.gl|g\.co)$/;
 
   // "1h2m3s", "1m30s", "90s" or "90" → seconds (0: none, or not a time).
   function seconds(t) {
@@ -64,6 +68,7 @@
     const host = u.hostname, path = u.pathname.split('/').filter(Boolean);
     const r = host === 'youtu.be' || host === 'www.youtu.be' || /^((www|m|music)\.)?youtube\.com$/.test(host) || /^(www\.)?youtube-nocookie\.com$/.test(host) ? fromYouTube(u, host, path)
       : host === 'drive.google.com' || host === 'docs.google.com' ? fromDrive(u, host, path)
+      : SHORT_HOSTS.test(host) ? { why: 'short' }
       : /^((www|player)\.)?vimeo\.com$/.test(host) ? fromVimeo(u, host, path) : null;
     if (r && r.video) r.video.link = word;
     return r;
@@ -81,19 +86,46 @@
   }
   // drive.google.com/file/d/<id>/… (also /file/u/<n>/d/<id>/…, and a school's older /a/<domain>/file/d/<id>/…),
   // /open?id=<id>, /uc?id=<id>; docs.google.com/file/d/<id>/…; with the resource key, if any. Drive's player has no
-  // start time. A folder, or a Google Doc or Sheet, is not a video. Google Slides is a deck (fromSlides).
-  const DOCS = { document: 'doc', spreadsheets: 'sheet' };
+  // start time. Any file in Drive shows in Drive's preview: a video, a PDF, a Word file, a picture. A folder doesn't.
+  // A Google Doc, Sheet, or Drawing shows in Drive's preview too, with its kind ('doc', 'sheet', 'drawing'), so the
+  // window names it; published to the web (/d/e/<id>/pub, /pubhtml), as Google publishes it (published: true). A Form
+  // published (/forms/d/e/<id>/…) is a source of its own, 'forms'; its editing link (/forms/d/<id>/…) isn't the one to
+  // share (say.form). Google Slides is a deck (fromSlides).
+  const KINDS = { document: 'doc', spreadsheets: 'sheet', drawings: 'drawing' };
   function fromDrive(u, host, path) {
     const p = path[0] === 'a' && path.length > 2 ? path.slice(2) : path;
     if (host === 'docs.google.com' && p[0] === 'presentation') return fromSlides(u, p);
+    if (host === 'docs.google.com' && p[0] === 'forms') return fromForms(u, p);
+    const key = u.searchParams.get('resourcekey');
+    if (key !== null && !DRIVE_KEY.test(key)) return null;
+    if (host === 'docs.google.com' && Object.prototype.hasOwnProperty.call(KINDS, p[0] || '')) {
+      const kind = KINDS[p[0]], q = p[1] === 'u' && /^\d+$/.test(p[2] || '') ? p.slice(3) : p.slice(1);
+      if (q[0] !== 'd') return { why: 'none' };
+      if (q[1] === 'e' && kind !== 'drawing') {   // (published: /d/e/<id>/pub, /pubhtml)
+        const id = q[2] || '';
+        if (!PUB_ID.test(id)) return /^[A-Za-z0-9_-]{0,24}$/.test(id) ? { why: 'cut' } : null;
+        return { video: { source: 'drive', id, kind, published: true, resourceKey: '', start: 0 } };
+      }
+      const id = q[1] || '';
+      if (!DRIVE_ID.test(id)) return /^[A-Za-z0-9_-]{0,24}$/.test(id) ? { why: 'cut' } : null;
+      return { video: { source: 'drive', id, kind, resourceKey: key || '', start: 0 } };
+    }
     let id = null;
     if (p[0] === 'file') { const q = p[1] === 'u' && /^\d+$/.test(p[2] || '') ? p.slice(3) : p.slice(1); if (q[0] === 'd') id = q[1] || null; }
     else if (host === 'drive.google.com' && p.length === 1 && (p[0] === 'open' || p[0] === 'uc')) id = u.searchParams.get('id');
     else if (host === 'drive.google.com' && /^(drive|folderview|embeddedfolderview)$/.test(p[0] || '')) return { why: 'folder' };
-    else if (host === 'docs.google.com' && Object.prototype.hasOwnProperty.call(DOCS, p[0] || '')) return { why: DOCS[p[0]] };
-    const key = u.searchParams.get('resourcekey');
-    if (!id || !DRIVE_ID.test(id) || (key !== null && !DRIVE_KEY.test(key))) return null;
+    if (!id || !DRIVE_ID.test(id)) return null;
     return { video: { source: 'drive', id, resourceKey: key || '', start: 0 } };
+  }
+  // docs.google.com/forms/d/e/<id>/viewform (or /formResponse, or nothing): a Form published, as Send shares it. Its
+  // editing link, /forms/d/<id>/edit, is the teacher's own: say.form.
+  function fromForms(u, p) {
+    const q = p[1] === 'u' && /^\d+$/.test(p[2] || '') ? p.slice(3) : p.slice(1);
+    if (q[0] !== 'd') return { why: 'none' };
+    if (q[1] !== 'e') return DRIVE_ID.test(q[1] || '') ? { why: 'form' } : null;
+    const id = q[2] || '';
+    if (!PUB_ID.test(id)) return /^[A-Za-z0-9_-]{0,24}$/.test(id) ? { why: 'cut' } : null;
+    return { video: { source: 'forms', id, published: true, start: 0 } };
   }
   // docs.google.com/presentation/d/<id>/… (edit, present, preview, view, copy, embed, pub, or nothing), and one published
   // to the web, /d/e/<id>/… (d, then e, then an id, read first: a deck whose own id starts with "e" isn't published);
@@ -126,5 +158,5 @@
     return { video: { source: 'vimeo', id, hash, start: timeIn(u, 't') } };
   }
 
-  return Object.freeze({ readText, oneLink, isId, DRIVE_ID, DRIVE_KEY, VIMEO_ID, VIMEO_HASH, SLIDES_ID, SLIDE_ID, MAX_LINK, MAX_START });
+  return Object.freeze({ readText, oneLink, isId, DRIVE_ID, DRIVE_KEY, VIMEO_ID, VIMEO_HASH, SLIDES_ID, SLIDE_ID, PUB_ID, KIND_RE: /^(doc|sheet|drawing)$/, MAX_LINK, MAX_START });
 }));

@@ -586,6 +586,25 @@ Save a picture in a top-level field of your content, or one field down. One of 3
 in Board history and in Board Sync's `Photos/` folder (DATA-FORMAT.md). The board keeps `pictures.js` for offline use,
 as it does `cards.js`.
 
+### PDFs from a file
+
+`await Board21.pdf()` loads 21Board's PDF reader, `sdk/pdf.mjs`, the first time a widget asks. It is PDF.js, set up
+once and safely. Nothing loads until then.
+
+- `read(file)` takes a File or Blob of 10 MB at most and resolves with `{ src, bytes }`, where `src` is a `data:` URL
+  typed `application/pdf`, ready to save.
+- `open(src)` resolves with a document: `pages`, `size(n)` for page n's size in points, `draw(n, canvas, { width,
+  height, dpr })`, and `close()`. Each open document has a worker of its own. Close it when the window shows something
+  else.
+- `supported` is false below iPadOS 26 and Chrome 140, and in a sealed widget.
+
+When a file can't be used, it fails with an Error whose `why` is `type`, `big`, `password`, `broken`, `old`, or
+`cancelled`. Say each in your own words, from your words table. A PDF saved in your content syncs as a picture does,
+through Board Sync's `Photos/` folder. The board keeps PDF.js for offline use.
+
+**For IT:** PDF.js runs no PDF scripts and fetches nothing. Its WebAssembly and color files come from 21Board's own
+address.
+
 ### Listing your languages
 
 Add `"languages": ["en", "es", "ru", "uk"]` to your manifest and your registry entry. Without it, the window has no

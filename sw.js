@@ -175,7 +175,26 @@ const SHELL_FILES = [
   'sdk/emoji/words-es.json',
   'sdk/emoji/words-ru.json',
   'sdk/emoji/words-uk.json',
-  'sdk/emoji/LICENSE.txt'
+  'sdk/emoji/LICENSE.txt',
+  // PDFs (Board21.pdf): 21Board's wrapper, and PDF.js with its WebAssembly parts, color profile, and licenses, loaded
+  // on the first PDF
+  'sdk/pdf.mjs',
+  'sdk/pdfjs/pdf.min.mjs',
+  'sdk/pdfjs/pdf.worker.min.mjs',
+  'sdk/pdfjs/worker.mjs',
+  'sdk/pdfjs/shims.mjs',
+  'sdk/pdfjs/LICENSE',
+  'sdk/pdfjs/wasm/openjpeg.wasm',
+  'sdk/pdfjs/wasm/jbig2.wasm',
+  'sdk/pdfjs/wasm/qcms_bg.wasm',
+  'sdk/pdfjs/wasm/LICENSE_OPENJPEG',
+  'sdk/pdfjs/wasm/LICENSE_JBIG2',
+  'sdk/pdfjs/wasm/LICENSE_QCMS',
+  'sdk/pdfjs/wasm/LICENSE_PDFJS_OPENJPEG',
+  'sdk/pdfjs/wasm/LICENSE_PDFJS_JBIG2',
+  'sdk/pdfjs/wasm/LICENSE_PDFJS_QCMS',
+  'sdk/pdfjs/iccs/CGATS001Compat-v2-micro.icc',
+  'sdk/pdfjs/iccs/LICENSE'
 ];
 
 // (Not the district's own apps, `external`: they come from their own sites, which keep their own offline copies.

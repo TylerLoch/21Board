@@ -54,7 +54,7 @@ module.exports = T => {
     ok(reg && reg.name === 'Player' && reg.version === '1.0.0' && reg.entry === 'widgets/youtube-player/index.html' && JSON.stringify(reg.files) === '["widgets/youtube-player/index.html","widgets/youtube-player/video-links.js","widgets/youtube-player/words.js"]' &&
       reg.clash === 'later' && reg.permissions.length === 0 && !reg.external && reg.win.width === 480 && reg.win.height === 270 && reg.win.minWidth === 160 && reg.win.minHeight === 120 && !reg.win.aspectRatio && reg.description,
       `it is in the registry as the Player (its id still youtube-player): version 1.0.0, three files (the page, video-links.js, and words.js), clash 'later', no extra permissions, 480 × 270, at least 160 × 120 (a picture’s; the widget raises it for a video), no shape lock (${JSON.stringify(reg && reg.win)})`);
-    ok(reg && reg.description === 'Show a video, Google Slides, or a picture.' && /<title>Player<\/title>/.test(src), `its description and page title (${reg && reg.description})`);
+    ok(reg && reg.description === 'Show a video, a Google file, a picture, or a PDF.' && /<title>Player<\/title>/.test(src), `its description and page title (${reg && reg.description})`);
     const manifest = JSON.parse(/<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src)[1]);
     ok(manifest.id === 'youtube-player' && manifest.name === reg.name && manifest.version === reg.version && ['width', 'height', 'minWidth', 'minHeight'].every(k => manifest.window[k] === reg.win[k]) &&
       JSON.stringify(manifest.languages) === JSON.stringify(reg.languages), 'its manifest block matches the registry entry');

@@ -713,7 +713,8 @@ later change (`clash: 'later'`), and Board history keeps the other. Board histor
 when no item has one.
 
 The Player (`youtube-player`) saves a video or a Google Slides deck: `{ source, videoId, hash?, resourceKey?,
-published?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, or `"slides"`. Content
+published?, kind?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, `"slides"`, or
+`"forms"`. Content
 with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash` is an unlisted Vimeo video's key, and
 `resourceKey` the key an older Drive file needs. A video may have `start`, in seconds. A deck has `published: true` when
 it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `videoUrl` is the link as pasted.
@@ -742,6 +743,17 @@ Chrome, and Edge, when `navigator.storage.persisted()` is true, as it is for an 
 file's handle. Elsewhere it is `true`, so the window knows the file was opened here. Incognito and Guest mode never keep
 a handle, because Chrome there can't read one back. Board Sync, exports, and Board history carry only `file`, so on
 another device the window asks for the file. An older release reads it as no video.
+
+A Player showing a Google file saves it as a Drive link: `source: "drive"` with `kind` `"doc"`, `"sheet"`, or
+`"drawing"`. A published one has `published: true` and its published id. A Google Form is `source: "forms"`, always
+published. A Drive link with no `kind` is any file Drive can preview. Its config's `textSize` is 100, 150, or 200,
+saved once chosen. An older release shows a Doc, Sheet, or Drawing in Drive's preview, and a Form as no video.
+
+A Player showing a PDF saves `{ videoId: null, videoUrl: "", pdf: { src, name, bytes, pages, w, h }, history }`. `src`
+is a `data:application/pdf;base64,` URL of 10 MB at most, `name` the file's name, `bytes` its size, `pages` its page
+count, and `w` and `h` its first page's size in points. Its config adds `page`, `pageFit` (`"whole"`, the default, or
+`"width"`), and `pageBar`, each saved once changed. In Board Sync and Board history, a PDF goes through `Photos/` as a
+picture does, as `<fingerprint>.pdf`. An older release reads it as no video.
 
 A Picture window (`image`) saved `{ src, w, h, name, bytes }`, or `{ src: null }` for no picture, with the config
 `{ fit }`. In Developer mode, Old Picture still opens one.
@@ -1190,7 +1202,7 @@ don't hold their photos. Exports, backups, and Board history work as before, wit
 
 **Pictures in windows.** A device file, and a Board history copy in the folder, names each picture in a window's
 content in `Photos/` instead of holding it. A picture is a base64 `data:` URL in a top-level field of `data`, or one
-field down, such as a Player's `picture.src`, at least 32,768 and under 16e6 characters long. Its first bytes make it a PNG, JPEG, GIF, WebP, or AVIF. Its base64 is
+field down, such as a Player's `picture.src`, at least 32,768 and under 16e6 characters long. Its first bytes make it a PNG, JPEG, GIF, WebP, AVIF, or PDF. Its base64 is
 standard, so the picture read back is the same string. Board history keeps each picture of 32,768 characters or more
 once, too. The rule holds for every widget. Anything else stays in the file, a small icon too.
 
