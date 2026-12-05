@@ -647,7 +647,7 @@
 
   // ---- The board.
   function corners(info) {
-    const c = info && info.corners;
+    const c = info && info.maximized && info.corners;
     body.style.setProperty('--low', (c && (c.left || c.right) ? c.height : 0) + 'px');
     body.style.setProperty('--top', (c && c.top && (c.top.left || c.top.right) ? c.top.height : 0) + 'px');
   }
