@@ -8,9 +8,11 @@
  *
  *   Board21Emoji.load()           loads the data in this folder (emoji.json, school.json, and words-<lang>.json), once
  *   Board21Emoji.open(options)    draws a picker in options.mount: { kind: 'board' | 'page', lang, locale, words, value,
- *                                 title, keyboard, done(emoji | null, how) }. how: 'pick', 'key' (Escape or ✕), or
- *                                 'outside'. keyboard: it was opened from the keyboard, so the keyboard's ring shows.
- *                                 Returns { root, close(emoji, how) }.
+ *                                 title, search, keyboard, done(emoji | null, how) }. how: 'pick', 'key' (Escape or ✕),
+ *                                 or 'outside'. keyboard: it was opened from the keyboard, so the keyboard's ring shows.
+ *                                 search: words to start with, such as a row's name. They show in the search box with
+ *                                 their results, unless they find nothing. The first key typed replaces them, and
+ *                                 Escape closes at once while only they are there. Returns { root, close(emoji, how) }.
  *   Board21Emoji.suggest(text, lang)   the emoji for a name a teacher types, or null (after load())
  *
  * words: the picker's words in the window's language, from the SDK's common words (b21.emoji.*), without b21.emoji.
@@ -377,9 +379,11 @@
       return n + ', ' + tn.charAt(0).toLocaleLowerCase(locale) + tn.slice(1);
     };
 
-    const P = { tab: 0, q: '', toneOpen: false, closed: false, quiet: true, ready: false, tone: toneNow(), recent: recent() };
+    // given: the search box holds only the words the widget gave (o.search), as if selected, so a key replaces them.
+    const P = { tab: 0, q: '', given: false, toneOpen: false, closed: false, quiet: true, ready: false, tone: toneNow(), recent: recent() };
     const uid = 'b21ep' + (++seq);
     const value = typeof o.value === 'string' && o.value ? o.value : null;
+    const given = typeof o.search === 'string' ? o.search.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
     const tabsEl = h('div', { class: 'b21ep-tabs', role: 'tablist', 'aria-label': t('title') });
     const input = h('input', { type: 'search', enterkeyhint: 'search', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: t('search'), 'aria-label': t('search') });
     const clear = h('button', { type: 'button', class: 'b21ep-clear', 'aria-label': t('clear'), title: t('clear'), html: svg('close'), hidden: true });
@@ -419,11 +423,11 @@
       const tb = tabsEl.children[i];
       tb.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (focus) tb.focus();
-      if (P.q) { P.q = ''; input.value = ''; clear.hidden = true; }
+      if (P.q) { P.q = ''; P.given = false; input.value = ''; clear.hidden = true; }
       draw();
       body.scrollTop = 0;
     }
-    function clearSearch() { input.value = ''; P.q = ''; clear.hidden = true; draw(); body.scrollTop = 0; input.focus(); }
+    function clearSearch() { input.value = ''; P.q = ''; P.given = false; clear.hidden = true; draw(); body.scrollTop = 0; input.focus(); }
     tabsEl.addEventListener('click', e => { const b = e.target.closest('.b21ep-tab'); if (b) setTab(+b.dataset.i); });
 
     // Skin tone: six hands. The choice sticks for every widget on this device.
@@ -469,7 +473,7 @@
       body.replaceChildren(...parts);
       markTabs();
       const cells = $$('.b21ep-cell');
-      cur = (!P.q && cells.find(c => c.classList.contains('on'))) || cells[0] || null;
+      cur = ((!P.q || P.given) && cells.find(c => c.classList.contains('on'))) || cells[0] || null;
       if (cur) cur.tabIndex = 0;
       if (P.q && cells[0]) cells[0].classList.add('hit');   // (what Enter in the search box picks)
       preview(null);
@@ -477,7 +481,8 @@
     // The preview row: the emoji under the mouse or the keyboard, else the first search result, else the current one,
     // else the first in the list.
     function preview(ch) {
-      const c0 = body.querySelector('.b21ep-cell');
+      // (With the widget's words, it names the widget's emoji when they find it, since the keyboard starts there.)
+      const c0 = (P.given && body.querySelector('.b21ep-cell.on')) || body.querySelector('.b21ep-cell');
       const show = ch || (P.q ? (c0 ? c0.dataset.ch : '') : value || (c0 ? c0.dataset.ch : ''));
       foot.firstChild.textContent = show; foot.lastChild.textContent = show ? nameOf(show) : '';
     }
@@ -526,7 +531,16 @@
     }
 
     // Search as you type.
-    input.addEventListener('input', () => { P.q = input.value.trim(); clear.hidden = !input.value; draw(); body.scrollTop = 0; });
+    input.addEventListener('input', () => { P.given = false; P.q = input.value.trim(); clear.hidden = !input.value; draw(); body.scrollTop = 0; });
+    // The widget's words act as selected: whatever is typed, pasted, or dropped replaces them, and a delete clears them.
+    const put = text => { input.value = text; input.setSelectionRange(text.length, text.length); input.dispatchEvent(new Event('input')); };
+    input.addEventListener('beforeinput', e => {
+      if (!P.given || !e.inputType) return;
+      if (e.inputType.startsWith('insert') && e.inputType !== 'insertCompositionText') { e.preventDefault(); put(String(e.data != null ? e.data : e.dataTransfer ? e.dataTransfer.getData('text/plain') : '').replace(/[\r\n]+/g, ' ')); }
+      else if (e.inputType.startsWith('delete')) { e.preventDefault(); put(''); }
+    });
+    input.addEventListener('compositionstart', () => { if (P.given) { P.given = false; input.value = ''; } });
+    input.addEventListener('focus', () => { if (P.given) input.select(); });
     // (A paste, a drop, or a long press in the search box is its own: the board or the page around never sees it.)
     ['paste', 'drop', 'contextmenu', 'copy', 'cut'].forEach(ev => input.addEventListener(ev, e => e.stopPropagation()));
     clear.addEventListener('click', clearSearch);
@@ -564,8 +578,9 @@
       e.stopPropagation();   // (the board's own keys, and the SDK's Escape, never act while it's open)
       if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) keys(true);
       const tg = e.composedPath ? e.composedPath()[0] : e.target;
-      // Escape: the skin tones first, then a search with words in it, then the picker.
-      if (e.key === 'Escape') { e.preventDefault(); if (P.toneOpen) { setToneOpen(false); toneBtn.focus(); } else if (input.value) clearSearch(); else close(null, 'key'); return; }
+      // Escape: the skin tones first, then a search with words typed in it, then the picker. The widget's own words
+      // close it at once.
+      if (e.key === 'Escape') { e.preventDefault(); if (P.toneOpen) { setToneOpen(false); toneBtn.focus(); } else if (input.value && !P.given) clearSearch(); else close(null, 'key'); return; }
       if (e.key === 'Tab') {
         const f = focusables(), i = f.indexOf(active());
         if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
@@ -573,6 +588,7 @@
         return;
       }
       if (tg === input) {
+        if (P.given && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) P.given = false;   // (editing the words)
         if (e.key === 'ArrowDown') { e.preventDefault(); if (cur) setCur(cur, true); }
         else if (e.key === 'Enter') { e.preventDefault(); const c = body.querySelector('.b21ep-cell'); if (c && P.q) pick(c.dataset.ch); }
         return;
@@ -595,7 +611,7 @@
       }
       if (P.ready && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== ' ') {
         e.preventDefault();
-        input.focus(); input.value += e.key; input.dispatchEvent(new Event('input'));
+        input.focus(); input.value = P.given ? e.key : input.value + e.key; input.dispatchEvent(new Event('input'));
       }
     });
 
@@ -622,6 +638,7 @@
     const start = () => {
       if (P.closed) return;
       P.ready = true;
+      if (given && search(given, li, P.tone).length) { input.value = given; P.q = given; P.given = true; clear.hidden = false; }
       drawTones(); fit(); draw();
       requestAnimationFrame(() => { if (!P.closed) { fit(); if (P.tab === 0 && P.recent.length) draw(); if (root.contains(active()) || active() === root || !active() || active() === document.body) setCur(cur, true); P.quiet = false; } });
     };

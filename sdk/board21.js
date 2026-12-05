@@ -33,7 +33,7 @@
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
 
-  var SDK_VERSION = '1.14.0';
+  var SDK_VERSION = '1.15.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -1073,7 +1073,8 @@
   // and data are sdk/emoji/, loaded the first time a picker opens or a name is matched. Inside 21Board the board draws
   // it as a sheet beside the window (init context.emojiSheet), and this asks it to. Anywhere else, and with an older
   // board, this draws the same picker in the page, at a size that keeps its emoji 48 px or more on the screen. Its words
-  // are the common words b21.emoji.*, in the window's language. It never opens while the board is locked.
+  // are the common words b21.emoji.*, in the window's language. It never opens while the board is locked. Words to
+  // start the search with (options.search, such as a row's name) go to either picker; an older board ignores them.
   var emojiBase = /sdk\/board21(\.min)?\.js$/.test(sdkFile) ? sdkFile.replace(/board21(\.min)?\.js$/, '') + 'emoji/' : '';
   var emojiScript = null, emojiLayer = null, emojiAsk = null, emojiSeq = 0;
   // Whether the last press came from the keyboard. The picker shows the keyboard's ring only then, or after a key in it.
@@ -1109,7 +1110,7 @@
   // sheet's, 520 × 600). In a 21Board app it starts below the app's name tab, which sits over the widget's top edge. On a
   // bigger page, that size, centered over the widget, with the widget faded behind it. A tap outside closes it. Resolves
   // with { emoji, focus }.
-  function pickInPage(value, title) {
+  function pickInPage(value, title, search) {
     var ask = ++emojiSeq;
     if (emojiLayer) emojiLayer.close(null, 'outside');
     return loadEmoji().then(function (E) {
@@ -1147,7 +1148,7 @@
           emojiLayer = null;
           resolve({ emoji: ch, focus: how !== 'outside' });
         };
-        handle = E.open({ mount: box, kind: 'page', lang: language, locale: currentLocale(), words: emojiWords(), value: value, title: title, keyboard: emojiKeys, done: done });
+        handle = E.open({ mount: box, kind: 'page', lang: language, locale: currentLocale(), words: emojiWords(), value: value, title: title, search: search, keyboard: emojiKeys, done: done });
         place();
         window.addEventListener('resize', place);
         host.addEventListener('pointerdown', function (e) { if (e.composedPath && e.composedPath()[0] === host) handle.close(null, 'outside'); });
@@ -1156,7 +1157,7 @@
     }, function (err) { console.warn(err.message); return { emoji: null, focus: true }; });
   }
   // On the board: its sheet. No time limit: the teacher may take a while. The board answers { emoji, focus }.
-  function pickOnBoard(value, title) {
+  function pickOnBoard(value, title, search) {
     return new Promise(function (resolve) {
       var id = ++reqSeq;
       if (emojiAsk) emojiAsk.resolve({ emoji: null, focus: false });
@@ -1165,7 +1166,7 @@
         resolve: function (r) { if (emojiAsk && emojiAsk.id === id) emojiAsk = null; resolve(r && typeof r === 'object' ? r : { emoji: null, focus: false }); },
         reject: function () { if (emojiAsk && emojiAsk.id === id) emojiAsk = null; resolve({ emoji: null, focus: false }); }
       };
-      post('emoji', { reqId: id, value: value, title: title, language: language, locale: currentLocale(), words: emojiWords(), keyboard: emojiKeys });
+      post('emoji', { reqId: id, value: value, title: title, search: search, language: language, locale: currentLocale(), words: emojiWords(), keyboard: emojiKeys });
     });
   }
   // The emoji itself, never longer than one emoji can be. (A keycap, such as 1️⃣, is a digit and U+20E3.)
@@ -1295,15 +1296,17 @@
     },
 
     // ---- Emoji (docs/WIDGET-SDK.md, "Emoji").
-    /** Opens the emoji picker. options: { value: the emoji it has now, title: the picker's name for screen readers }.
-     *  Resolves with the emoji picked, or null when it's closed. The keyboard goes back where it was. */
+    /** Opens the emoji picker. options: { value: the emoji it has now, title: the picker's name for screen readers,
+     *  search: words to start the search with, such as the name the teacher typed }. Resolves with the emoji picked, or
+     *  null when it's closed. The keyboard goes back where it was. */
     pickEmoji: function (options) {
       options = options || {};
       var value = emojiOrNull(options.value), title = options.title == null ? '' : String(options.title).slice(0, 80);
+      var search = typeof options.search === 'string' ? options.search.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 80) : '';
       var from = document.activeElement;
       return readyPromise.then(function () {
         if (context && context.locked) return { emoji: null, focus: false };
-        return !standalone && context && context.emojiSheet && context.host === 'board' ? pickOnBoard(value, title) : pickInPage(value, title);
+        return !standalone && context && context.emojiSheet && context.host === 'board' ? pickOnBoard(value, title, search) : pickInPage(value, title, search);
       }).then(function (r) {
         if (r.focus && from && from !== document.body && from.isConnected && from.focus) { try { from.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
         return emojiOrNull(r.emoji);

@@ -1253,6 +1253,8 @@ module.exports = T => {
     ok(await eventually(() => picker.isVisible()), 'Enter opens the board’s emoji sheet');
     const kb = { tabs: (await page.locator('#emoji-sheet .b21ep-tab').allTextContents()).map(t => t.trim()), small: (await emo.evaluateAll(els => els.slice(0, 40).filter(b => { const r = b.getBoundingClientRect(); return r.width < 47.5 || r.height < 47.5; }).length)) };
     ok(kb.tabs.length === 8 && kb.tabs.every(t => /\p{L}{3,}/u.test(t)) && !kb.small, `each tab has a word (${kb.tabs.join(', ')}), and the emoji are big (${kb.small} small)`);
+    // (Its search starts with Spelling. ✕ clears it, so the tab's emoji show.)
+    await page.locator('#emoji-sheet .b21ep-clear').click(); await page.waitForTimeout(200);
     const pick = await emo.nth(3).getAttribute('data-ch');
     await emo.nth(3).click();
     ok(await eventually(async () => { const t = (await saved()).tasks.slice(-1)[0]; return !!t && t.name === `${pick} Spelling` && t.emoji === pick && !('card' in t); }) && !(await page.locator('#emoji-sheet').count()),
@@ -1267,6 +1269,7 @@ module.exports = T => {
     await ttDelete(f, 0);
     await f.locator('#view-edit .edit-header button').click();
     const asked = await eventually(() => picker.isVisible(), 3000) && await f.locator('#view-edit').isVisible();
+    if (asked) { await page.locator('#emoji-sheet .b21ep-clear').click(); await page.waitForTimeout(200); }   // (its search starts with Recorder)
     const pick2 = asked ? await emo.nth(5).getAttribute('data-ch') : '?';
     if (asked) await emo.nth(5).click();
     ok(asked && await eventually(() => f.locator('#view-timer').isVisible()) && await eventually(async () => (await saved()).tasks.slice(-1)[0].name === `${pick2} Recorder`),
@@ -1448,7 +1451,8 @@ module.exports = T => {
     ok(up1 && sr.l >= wr.r && Math.abs(sr.t - Math.max(8, wr.t)) < 2 && sr.r <= 1366 && sr.b <= 768 && sr.w > 400 && c0.w >= 47.5 && c0.h >= 47.5 && name === EN.t('card.emoji') && now === story && !inFrame,
       `Enter in a typed name opens the board’s sheet beside the window, level with its top, named “${name}”, with ${now} chosen, and no keyboard of its own (window ${wr && Math.round(wr.l)}–${wr && Math.round(wr.r)} × ${wr && Math.round(wr.t)}, sheet ${sr && Math.round(sr.l)}–${sr && Math.round(sr.r)} × ${sr && Math.round(sr.t)}, emoji ${c0 && Math.round(c0.w)} px; ${inFrame} old keys)`);
     // A pick: the row has it, saved with no card, and the keyboard is back in the window. The emoji stops following.
-    if (up1) await cell('📚').click();
+    // (Its search starts with Story time. ✕ clears it, so the tab's emoji show.)
+    if (up1) { await page.locator('#emoji-sheet .b21ep-clear').click(); await page.waitForTimeout(200); await cell('📚').click(); }
     await page.waitForTimeout(400);
     const picked = [await shut(), await pic(1), (await saved()).tasks[1], await page.evaluate(ik => document.activeElement === window.__board21.state.wins.get(ik).iframe, ik) && await ttIn(page, ik, () => document.activeElement.classList.contains('btn-emoji-picker') && document.activeElement.closest('.task-card').dataset.index === '1')];
     await f.locator('.task-name').nth(1).fill('Spelling'); await page.waitForTimeout(900);
@@ -1458,7 +1462,7 @@ module.exports = T => {
     // 3. A row's picture: a card's row keeps its card when only its picture changes.
     await row(0).locator('.btn-emoji-picker').click();
     const up2 = await opened(), was0 = up2 ? await current() : null;
-    if (up2) await cell('🎨').click();
+    if (up2) { await page.locator('#emoji-sheet .b21ep-clear').click(); await page.waitForTimeout(200); await cell('🎨').click(); }   // (its search starts with Reading)
     await page.waitForTimeout(400);
     let t0 = (await saved()).tasks[0];
     ok(up2 && was0 === '📖' && await shut() && await pic(0) === '🎨' && t0.card === 'reading' && t0.emoji === '🎨' && t0.name === '🎨 Reading',

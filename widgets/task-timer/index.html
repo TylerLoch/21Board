@@ -2960,9 +2960,10 @@
     }
 
     // ---- An activity's emoji, from the emoji picker the board draws beside the window (Board21.pickEmoji): its picture
-    // tapped, Enter or a tap away in Type a name's row, or Done asking. A pick saves at once, and a card's row keeps its
-    // card. Closed with none (✕, Escape, or a tap outside), nothing changes. close: Done asked, so the editor closes next,
-    // whatever the answer. Asked again before an answer, only the last ask counts.
+    // tapped, Enter or a tap away in Type a name's row, or Done asking. Its search starts with the activity's name, when
+    // the name has words. A pick saves at once, and a card's row keeps its card. Closed with none (✕, Escape, or a tap
+    // outside), nothing changes. close: Done asked, so the editor closes next, whatever the answer. Asked again before an
+    // answer, only the last ask counts.
     // Type a name's rows (follows) have the emoji Board21.suggestEmoji finds for their name, once typing pauses: whole
     // words only, from 3 letters, or ✨. Each until its emoji is picked, while the editor is open.
     let follows = new Set(), followTimer = 0, pickFor = null, picks = 0;
@@ -2976,7 +2977,8 @@
       const row = ask === picks && state.view === 'edit' ? rowOf(pickFor) : null;
       // (asked from its name box, the keyboard comes back to the row's picture)
       if (row && (!document.activeElement || document.activeElement === document.body)) row.querySelector('.btn-emoji-picker').focus({ preventScroll: true });
-      const ch = row ? await Board21.pickEmoji({ value: row.dataset.emoji, title: Board21.t('card.emoji') }) : null;
+      const name = row ? row.querySelector('.task-name').value.trim() : '';
+      const ch = row ? await Board21.pickEmoji({ value: row.dataset.emoji, title: Board21.t('card.emoji'), search: /[\p{L}\p{N}]/u.test(name) ? name : '' }) : null;
       if (ask !== picks) return;
       const t = pickFor, at = rowOf(t);
       pickFor = null;

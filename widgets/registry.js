@@ -140,6 +140,20 @@ self.BOARD21_WIDGETS = [
     permissions: []
   },
   {
+    id: 'todo',
+    name: 'To Do',
+    description: 'Make a list and check things off.',
+    version: '1.0.0',
+    entry: 'widgets/todo/index.html',
+    files: ['widgets/todo/index.html', 'widgets/todo/words.js'],
+    languages: ['en', 'es', 'ru', 'uk'],
+    color: '#4338ca',
+    icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.8"/><path d="M4.9 7.6l1.5 1.5 2.6-3"/><path d="M13.5 7.5h7.5"/><rect x="3" y="13.5" width="7" height="7" rx="1.8"/><path d="M13.5 17h7.5"/></svg>',
+    window: { width: 640, height: 480, minWidth: 440, minHeight: 260 },   // names type in place; editable text never starts a window drag
+    clash: 'later',   // its content is a list and its checks: the later change wins, Board history keeps the other
+    permissions: []
+  },
+  {
     id: 'name-picker',
     name: 'Name Picker',
     description: 'Pick names at random, or make groups and brackets.',

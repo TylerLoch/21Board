@@ -42,6 +42,13 @@
   "description": "Write directions, reminders, or the day’s agenda."
  },
  {
+  "id": "todo",
+  "name": "To Do",
+  "color": "#4338ca",
+  "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"4\" width=\"7\" height=\"7\" rx=\"1.8\"/><path d=\"M4.9 7.6l1.5 1.5 2.6-3\"/><path d=\"M13.5 7.5h7.5\"/><rect x=\"3\" y=\"13.5\" width=\"7\" height=\"7\" rx=\"1.8\"/><path d=\"M13.5 17h7.5\"/></svg>",
+  "description": "Make a list and check things off."
+ },
+ {
   "id": "name-picker",
   "name": "Name Picker",
   "color": "#a855f7",

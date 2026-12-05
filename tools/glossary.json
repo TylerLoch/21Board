@@ -496,6 +496,38 @@
   "note": "A ✕ that removes a row."
  },
  {
+  "en": "To Do (a list)",
+  "es": "Pendientes",
+  "ru": "Список дел",
+  "uk": "Список справ",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "To Do's list, for screen readers. The widget's name stays English in the Widget Picker."
+ },
+ {
+  "en": "item (on a To Do list)",
+  "es": "tarea",
+  "ru": "дело",
+  "uk": "справа",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Add item\": \"Agregar tarea\", \"Добавить дело\", \"Додати справу\". \"New item\": \"Nueva tarea\", \"Новое дело\", \"Нова справа\". ru and uk match the list's name, \"Список дел\" and \"Список справ\". Not \"задача\", which sounds like work or a math problem."
+ },
+ {
+  "en": "check; checked (a box)",
+  "es": "marcar; marcada",
+  "ru": "отметить; отмеченный",
+  "uk": "позначити; позначений",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Clear checked items?\": \"¿Borrar las tareas marcadas?\", \"Удалить отмеченные дела?\", \"Видалити позначені справи?\". Same verbs as \"Mark done\" (see done; finished)."
+ },
+ {
+  "en": "uncheck (a box)",
+  "es": "desmarcar",
+  "ru": "снять отметку",
+  "uk": "зняти позначку",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "To Do's menu row Uncheck all stays English for now. When it moves: \"Desmarcar todo\", \"Снять все отметки\", \"Зняти всі позначки\"."
+ },
+ {
   "en": "close (a panel or picker)",
   "es": "Cerrar",
   "ru": "Закрыть",

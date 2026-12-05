@@ -701,6 +701,17 @@ language, and Board history uses the English name. The name is saved in English,
 and drops `card` when it saves. A name the teacher types over it drops `card`. A key no release knows is dropped too, and
 the activity shows its saved name.
 
+To Do (`todo`, from 2026.12.01-45) saves `{ title, items }`. An item is `{ id, name, emoji, done }`, in the list's order,
+up to 60. `id` is the item's own, up to 24 letters, digits, `-`, or `_`, so a check made on one device lands on the same
+item on another. `name` is as typed, up to 120 characters, and `""` when empty. `emoji` is any one the emoji picker
+gives, and `""` for none. `done` is `true` when checked. `title` is the title row's words, `""` for none. A new window
+saves nothing until the teacher changes it, and shows three samples, 🎒 Unpack, ✏️ Morning work, and 🧹 Clean up, in its
+own language. Its config is `{ title, emoji }`. `title` is the Title row, off unless it's saved `true`. `emoji` is Emoji
+symbols, on unless it's saved `false`. Off hides the emoji and keeps them in the content. Any other key is ignored, such
+as `checked`, `box`, or `cheer` from the mockup. When two devices change the same list at once, Board Sync keeps the
+later change (`clash: 'later'`), and Board history keeps the other. Board history lists the items' names, or the title
+when no item has one.
+
 The Player (`youtube-player`) saves a video or a Google Slides deck: `{ source, videoId, hash?, resourceKey?,
 published?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, or `"slides"`. Content
 with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash` is an unlisted Vimeo video's key, and

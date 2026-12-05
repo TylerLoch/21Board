@@ -176,6 +176,14 @@ add(C, 'running; paused (a timer\'s state)', 'en marcha; en pausa', 'идёт; �
 add(C, 'add (to a list)', 'agregar', 'добавить', 'додати', [],
     'Not the math "sumar", "сложить" (see plus; add). "Add activity": "Agregar actividad", "Добавить занятие", "Додати заняття". "Add names": "Agregar nombres", "Добавить имена", "Додати імена". Mexico "agregar", not "añadir".')
 add(C, 'delete', 'Eliminar', 'Удалить', 'Видалити', [], 'A ✕ that removes a row.')
+add(C, 'To Do (a list)', 'Pendientes', 'Список дел', 'Список справ', [],
+    'To Do\'s list, for screen readers. The widget\'s name stays English in the Widget Picker.')
+add(C, 'item (on a To Do list)', 'tarea', 'дело', 'справа', [],
+    '"Add item": "Agregar tarea", "Добавить дело", "Додати справу". "New item": "Nueva tarea", "Новое дело", "Нова справа". ru and uk match the list\'s name, "Список дел" and "Список справ". Not "задача", which sounds like work or a math problem.')
+add(C, 'check; checked (a box)', 'marcar; marcada', 'отметить; отмеченный', 'позначити; позначений', [],
+    '"Clear checked items?": "¿Borrar las tareas marcadas?", "Удалить отмеченные дела?", "Видалити позначені справи?". Same verbs as "Mark done" (see done; finished).')
+add(C, 'uncheck (a box)', 'desmarcar', 'снять отметку', 'зняти позначку', [],
+    'To Do\'s menu row Uncheck all stays English for now. When it moves: "Desmarcar todo", "Снять все отметки", "Зняти всі позначки".')
 add(C, 'close (a panel or picker)', 'Cerrar', 'Закрыть', 'Закрити', [],
     'The ✕ of the emoji picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it.')
 add(C, 'search', 'Buscar', 'Поиск', 'Пошук', [],

@@ -115,6 +115,58 @@ module.exports = T => {
   };
   // Today on this computer, as '2026-12-01', and n days from it.
   const ftDay = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  // To Do. The 🎉s a window has shown, counted in its frame: window.__party, and the most sparks at once, window.__sparks.
+  const TD_PARTY = () => addEventListener('DOMContentLoaded', () => {
+    const fx = document.getElementById('fx');
+    if (!fx || !document.getElementById('list')) return;
+    window.__party = 0; window.__sparks = 0;
+    new MutationObserver(() => { if (fx.querySelector('.party')) window.__party++; window.__sparks = Math.max(window.__sparks, fx.querySelectorAll('.spark').length); }).observe(fx, { childList: true });
+  });
+  // Tyler's Chromebook board (as ftBoard's), with a To Do window on it, its 🎉s counted.
+  const tdBoard = async (browser, errors) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.addInitScript(TD_PARTY);
+    const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
+    await p.goto(BASE); await boardUp(p);
+    const k = await addWin(p, 'todo');
+    await eventually(() => p.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected && w.menuItems.length); }, k));
+    return { ctx, p, k };
+  };
+  const tdSaved = (p, k) => p.evaluate(k => window.__board21.state.data.get(k) || null, k);
+  const tdConf = (p, k) => p.evaluate(k => window.__board21.state.conf.get(k) || null, k);
+  // A row of To Do ⌄, tapped as a teacher does (a menu that stays open closes with Escape), and its own rows before the
+  // board's: each its label, ✓ where ticked, (off) where greyed.
+  const tdChoose = async (p, k, id) => { await p.click(`.win[data-ikey="${k}"] .win-label`); await p.waitForSelector('#menu.open'); await p.click(`#menu [data-id="${id}"]`); await p.waitForTimeout(400); if (await p.locator('#menu.open').count()) await p.keyboard.press('Escape'); };
+  const tdRows = async (p, k) => (await ftMenuOf(p, k)).split(' | ').filter(x => x !== '—').slice(0, 4).join(' | ');
+  const tdBox = i => `#list .row:nth-child(${i + 1}) .check`;
+  // What a To Do window shows, in its CSS px: each row (its name and emoji, checked, its lines, cut off or not, the name's
+  // size, the box's width and corner, the emoji's size and whether it shows, the box's fill and the ✓'s ink, typed in or
+  // not, and the pointer over its box, name, emoji, and row), the title row, Add item, the ⋯ showing, the 🎉s so far, and
+  // the board's accent. Colors as rgb().
+  const tdLook = (p, k) => p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => {
+    const css = (e, prop) => getComputedStyle(e)[prop], R = e => e.getBoundingClientRect();
+    const shown = e => !!e && e.getClientRects().length > 0 && css(e, 'visibility') !== 'hidden';
+    const lines = e => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].filter(q => q.width > 0.5).map(q => Math.round(q.top))).size; };
+    const rows = [...document.querySelectorAll('#list .row')].map(li => {
+      const n = li.querySelector('.name'), b = li.querySelector('.box'), g = li.querySelector('.glyph'), e = li.querySelector('.emoji'), c = li.querySelector('.check');
+      return { name: n.textContent, emoji: g.textContent, done: li.classList.contains('done') && c.getAttribute('aria-checked') === 'true', lines: lines(n),
+        cut: n.scrollWidth > n.clientWidth + 1 || R(n).right > innerWidth + 0.5 || R(li).right > innerWidth + 0.5, f: parseFloat(css(n, 'fontSize')),
+        box: R(b).width, round: css(b, 'borderTopLeftRadius'), glyph: parseFloat(css(g, 'fontSize')), emojiShown: shown(e), fill: css(b, 'backgroundColor'),
+        ink: css(li.querySelector('.tick'), 'stroke'), editable: n.isContentEditable, cursor: { box: css(c, 'cursor'), name: css(n, 'cursor'), emoji: css(e, 'cursor'), row: css(li, 'cursor') } };
+    });
+    const i = document.createElement('i'); i.style.color = 'var(--b21-accent)'; document.body.appendChild(i); const accent = css(i, 'color'); i.remove();
+    return { rows, head: shown(document.getElementById('head')), title: document.getElementById('title').textContent, titleEditable: document.getElementById('title').isContentEditable,
+      add: shown(document.getElementById('add')), more: [...document.querySelectorAll('.more')].filter(shown).length, party: window.__party || 0, sparks: window.__sparks || 0,
+      focus: document.activeElement ? document.activeElement.className : '', accent };
+  });
+  const tdNames = L => L.rows.map(r => r.name).join(' | ');
+  // A point in row i's own padding, after its name, in the board's coordinates.
+  const tdPad = (p, k, i) => p.evaluate(([k, i]) => {
+    const f = document.querySelector(`.win[data-ikey="${k}"] iframe`), r = f.getBoundingClientRect(), z = r.width / f.clientWidth;
+    const row = f.contentDocument.querySelectorAll('#list .row')[i], b = row.getBoundingClientRect(), n = row.querySelector('.name').getBoundingClientRect();
+    return { x: r.left + (n.right + (b.right - n.right) / 2) * z, y: r.top + (b.top + b.height / 2) * z, w: (b.right - n.right) * z };
+  }, [k, i]);
+  const TD_LIST = (o = {}) => ({ title: o.title || '', items: [['a1', 'Line up', '🚶'], ['a2', o.long || 'Snack', '🍎'], ['a3', 'Read', '📚']].map(([id, name, emoji], i) => ({ id, name, emoji, done: !!(o.done && o.done.includes(i)) })) });
   return [
   ['Dice roll and Reset icon', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
@@ -3096,6 +3148,223 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     });
 
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  ['To Do: three samples, typing, a tap on the box checks it in the accent, a checked item stays put, the 🎉, Title and Emoji symbols, Uncheck all and Clear checked…, one size for box, emoji, and name, and what it saves', async (browser) => {
+    const errors = [];
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const { ctx, p, k } = await tdBoard(browser, errors);
+    const EN = wordsOf('todo', 'en'), MENU = key => EN.table.board[key].en;
+    const LONG = 'Put your library book back on the cart by the door';
+    const tap = async i => { await ftTap(p, k, tdBox(i)); await p.waitForTimeout(450); };   // (a second tap within 350 ms is the same tap)
+    const custom = async hex => {
+      await openSettings(p);
+      await p.locator('#set-accent-custom').evaluate((el, hex) => { el.value = hex; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, hex);
+      await p.waitForTimeout(500); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+    };
+
+    // ---- 1. A new window: the three samples, in the window's language, saved at the first change. Typing names an item,
+    // and Enter makes the next one. A long name wraps and is never cut off, at the smallest size and the usual one.
+    await part('samples, typing, and a long name', async () => {
+      await ftSize(p, k, 640, 480);
+      const a = await tdLook(p, k), was = await tdSaved(p, k);
+      ok(tdNames(a) === [EN.t('sample.unpack'), EN.t('sample.morning'), EN.t('sample.cleanUp')].join(' | ') && a.rows.map(r => r.emoji).join('') === '🎒✏️🧹' && !a.rows.some(r => r.done) && !was,
+        `a new window shows the three samples, none checked, and saves nothing yet (${tdNames(a)}; ${a.rows.map(r => r.emoji).join('')}; ${JSON.stringify(was)})`);
+      ok(await tdRows(p, k) === `${MENU('menu.title')} | ✓ ${MENU('menu.emoji')} | ${MENU('menu.uncheck')} (off) | ${MENU('menu.clear')} (off)`,
+        `To Do ⌄: Title (off), Emoji symbols (on), then Uncheck all and Clear checked…, greyed with nothing checked (${await tdRows(p, k)})`);
+      await ftTap(p, k, '#list .row:nth-child(1) .name');
+      await p.keyboard.press('Control+A'); await p.keyboard.type('Line up'); await p.waitForTimeout(300);
+      const s1 = await tdSaved(p, k);
+      await p.keyboard.press('Enter'); await p.keyboard.type('Snack'); await p.waitForTimeout(300);
+      const s2 = await tdSaved(p, k);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+      ok(!!s1 && s1.items.map(x => x.name).join(' | ') === `Line up | ${EN.t('sample.morning')} | ${EN.t('sample.cleanUp')}` && !!s2 && s2.items.map(x => x.name).join(' | ') === `Line up | Snack | ${EN.t('sample.morning')} | ${EN.t('sample.cleanUp')}`,
+        `typing names the item, saved with the samples as names, and Enter makes the next item after it (${s1 && s1.items.map(x => x.name).join(' | ')}; ${s2 && s2.items.map(x => x.name).join(' | ')})`);
+      await ftPut(p, k, TD_LIST({ long: LONG })); await p.waitForTimeout(400);
+      for (const [w, h] of [[440, 260], [640, 480]]) {
+        await ftSize(p, k, w, h); await p.waitForTimeout(300);
+        const L = await tdLook(p, k), r = L.rows[1] || {};
+        ok(r.name === LONG && r.lines >= 2 && !L.rows.some(x => x.cut), `${w} × ${h}: the long name wraps, on ${r.lines} lines, and no name is cut off (${L.rows.map(x => `${x.name.slice(0, 12)} ${x.lines} lines${x.cut ? ' CUT' : ''}`).join('; ')})`);
+      }
+    });
+
+    // ---- 2. A tap on the box checks and unchecks, saved as done. The box fills with the board's accent, and follows a new
+    // one; the ✓'s ink stands out on it, on a pale accent and a near-black one. A checked item keeps its place.
+    await part('checking in the accent', async () => {
+      await ftSize(p, k, 640, 480);
+      await ftPut(p, k, TD_LIST()); await p.waitForTimeout(400);
+      await tap(0);
+      let L = await tdLook(p, k), s = await tdSaved(p, k);
+      const on = [L.rows[0].done, s.items[0].done, L.rows[0].fill === L.accent, contrast(L.rows[0].fill, L.rows[0].ink)];
+      await tap(0);
+      L = await tdLook(p, k); s = await tdSaved(p, k);
+      ok(on[0] && on[1] === true && on[2] && on[3] >= 3 && !L.rows[0].done && s.items[0].done === false,
+        `a tap on the box checks it, saved as done, filled with the accent and a ✓ at ${on[3].toFixed(2)}:1; a second tap unchecks it (${JSON.stringify(on)}; then ${s.items[0].done})`);
+      await tap(0);
+      const before = (await tdLook(p, k)).rows[0].fill;
+      for (const hex of ['#fff59d', '#141414']) {
+        await custom(hex);
+        L = await tdLook(p, k);
+        const c = contrast(L.rows[0].fill, L.rows[0].ink);
+        ok(L.rows[0].fill === L.accent && L.rows[0].fill !== before && c >= 3, `Custom accent ${hex}: the box follows it, and its ✓ reads at ${c.toFixed(2)}:1 (${L.rows[0].fill} under ${L.rows[0].ink})`);
+      }
+      await tap(1); await p.waitForTimeout(2000);
+      L = await tdLook(p, k);
+      ok(tdNames(L) === 'Line up | Snack | Read' && L.rows[0].done && L.rows[1].done, `checked items keep their places (${tdNames(L)})`);
+    });
+
+    // ---- 3. The 🎉, when the last unchecked item is checked: once, with sparks, and none with reduced motion.
+    await part('the 🎉', async () => {
+      const p0 = (await tdLook(p, k)).party;
+      await tap(2);
+      const L = await tdLook(p, k);
+      await tap(2);
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      await tap(2);
+      const R = await tdLook(p, k);
+      await p.emulateMedia({ reducedMotion: 'no-preference' });
+      ok(p0 === 0 && L.party === 1 && L.sparks >= 4 && L.rows.every(r => r.done), `the last check shows the 🎉 once, with ${L.sparks} sparks, and the checks before it show none (${p0}, then ${L.party})`);
+      ok(R.party === 1 && R.rows.every(r => r.done), `with reduced motion, the last check shows no 🎉 (${R.party - L.party} more)`);
+    });
+
+    // ---- 4. Uncheck all and Clear checked…: they do what they say, and are greyed with nothing checked.
+    await part('Uncheck all and Clear checked…', async () => {
+      const on = await tdRows(p, k);
+      await tdChoose(p, k, 'uncheck');
+      let s = await tdSaved(p, k);
+      const off = await tdRows(p, k);
+      ok(!/\(off\)/.test(on) && s.items.every(x => !x.done) && (await tdLook(p, k)).rows.every(r => !r.done) && off.endsWith(`${MENU('menu.uncheck')} (off) | ${MENU('menu.clear')} (off)`),
+        `Uncheck all unchecks every item; then it and Clear checked… are greyed (${on}; then ${off})`);
+      await tap(1);
+      await tdChoose(p, k, 'clear');
+      await ftTap(p, k, '#yes'); await p.waitForTimeout(400);
+      s = await tdSaved(p, k);
+      ok(s.items.map(x => x.name).join(' | ') === 'Line up | Read' && tdNames(await tdLook(p, k)) === 'Line up | Read', `Clear checked…, then Clear, removes the checked item (${s.items.map(x => x.name).join(' | ')})`);
+    });
+
+    // ---- 5. Emoji symbols off hides the emoji and keeps them; on brings them back. Title on shows the title row, and
+    // its words are saved.
+    await part('Emoji symbols and Title', async () => {
+      await ftPut(p, k, TD_LIST()); await p.waitForTimeout(400);
+      await tdChoose(p, k, 'emoji');
+      const off = await tdLook(p, k), s = await tdSaved(p, k), c = await tdConf(p, k), m = await tdRows(p, k);
+      await tdChoose(p, k, 'emoji');
+      const back = await tdLook(p, k);
+      ok(!off.rows.some(r => r.emojiShown) && s.items.map(x => x.emoji).join('') === '🚶🍎📚' && c.emoji === false && m.includes(`| ${MENU('menu.emoji')} |`) && back.rows.every(r => r.emojiShown),
+        `Emoji symbols off hides every emoji and keeps them saved; on brings them back (${off.rows.map(r => r.emojiShown).join(',')}; ${s.items.map(x => x.emoji).join('')}; ${JSON.stringify(c)}; then ${back.rows.map(r => r.emojiShown).join(',')})`);
+      await tdChoose(p, k, 'title');
+      await ftTap(p, k, '#title'); await p.keyboard.type('Morning jobs'); await p.waitForTimeout(300); await p.keyboard.press('Escape');
+      const t = await tdLook(p, k), st = await tdSaved(p, k), ct = await tdConf(p, k);
+      ok(t.head && t.title === 'Morning jobs' && st.title === 'Morning jobs' && ct.title === true, `Title on shows the title row, and its words are saved (${t.head}, ${JSON.stringify(st.title)}, ${JSON.stringify(ct)})`);
+      // Keys only: the content's and the config's, never the words shown.
+      const conf = await tdConf(p, k), keys = o => Object.keys(o).sort().join(',');
+      ok(keys(st) === 'items,title' && st.items.every(x => keys(x) === 'done,emoji,id,name') && keys(conf) === 'emoji,title' && typeof conf.emoji === 'boolean' && typeof conf.title === 'boolean',
+        `it saves keys only: content ${keys(st)} (each item ${keys(st.items[0])}), config ${JSON.stringify(conf)}`);
+      await tdChoose(p, k, 'title');
+    });
+
+    // ---- 6. One factor sizes the box, the emoji, and the name: at the smallest size and the usual one, they keep their
+    // ratio, and the name is bigger in the bigger window.
+    await part('one size for box, emoji, and name', async () => {
+      const at = [];
+      for (const [w, h] of [[440, 260], [640, 480]]) { await ftSize(p, k, w, h); await p.waitForTimeout(500); const r = (await tdLook(p, k)).rows[0]; at.push({ w, f: r.f, box: r.box / r.f, glyph: r.glyph / r.f }); }
+      ok(at[1].f > at[0].f && Math.abs(at[0].box - at[1].box) < 0.02 && Math.abs(at[0].glyph - at[1].glyph) < 0.02,
+        `the box, the emoji, and the name grow together (${at.map(a => `${a.w} wide: name ${a.f.toFixed(1)} px, box ${a.box.toFixed(2)}×, emoji ${a.glyph.toFixed(2)}×`).join('; ')})`);
+    });
+
+    // ---- 7. An import from the mockup's days, with checked, box, and cheer in its config, reads as today's defaults:
+    // square boxes, checked items stay put, the 🎉 shows, and the config saved next has only Title and Emoji symbols.
+    await part('an older config', async () => {
+      await ftSize(p, k, 640, 480);
+      await ftPut(p, k, TD_LIST()); await p.waitForTimeout(300);
+      const old = { title: false, emoji: true, checked: 'drop', box: 'circle', cheer: false };
+      await p.evaluate(([k, c]) => { const B = window.__board21; B.state.conf.set(k, c); B.state.wins.get(k).post('config', { config: c, reason: 'remote' }); }, [k, old]);
+      await p.waitForTimeout(400);
+      const p0 = (await tdLook(p, k)).party;
+      await tap(0); await p.waitForTimeout(2000);
+      const L = await tdLook(p, k);
+      await tap(1); await tap(2);
+      const all = await tdLook(p, k);
+      await tdChoose(p, k, 'title'); await tdChoose(p, k, 'title');
+      const conf = await tdConf(p, k);
+      ok(L.rows[0].round !== '50%' && tdNames(L) === 'Line up | Snack | Read' && all.party === p0 + 1 && Object.keys(conf).sort().join(',') === 'emoji,title',
+        `checked, box, and cheer are ignored: a square box (${L.rows[0].round}), the checked item stays put (${tdNames(L)}), the 🎉 shows (${all.party - p0}), and the config saved next is ${JSON.stringify(conf)}`);
+    });
+
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['To Do on a locked board: with Widgets still work a tap on the box checks it and nothing else does, and Lock everything checks nothing', async (browser) => {
+    const errors = [];
+    const { ctx, p, k } = await tdBoard(browser, errors);
+    const EN = wordsOf('todo', 'en'), MENU = key => EN.table.board[key].en;
+    await ftSize(p, k, 640, 480);
+    await ftPut(p, k, TD_LIST()); await p.waitForTimeout(400);
+    const tap = async i => { await ftTap(p, k, tdBox(i)); await p.waitForTimeout(450); };
+    const done = async () => ((await tdSaved(p, k)) || { items: [] }).items.map(x => (x.done ? '✓' : '·')).join('');
+    await lockBoard(p, 'widgets');
+
+    // A tap on the box toggles it, with the accent's fill.
+    await tap(0);
+    let L = await tdLook(p, k);
+    const on = [await done(), L.rows[0].done, L.rows[0].fill === L.accent, L.party];
+    await tap(0);
+    const off = await done();
+    await tap(0);
+    ok(on[0] === '✓··' && on[1] && on[2] && on[3] === 0 && off === '···' && await done() === '✓··', `Widgets still work: a tap on the box checks it in the accent, and unchecks it (${on.join(', ')}; ${off})`);
+
+    // The name, the emoji, and the row's padding do nothing. Names can't be typed in.
+    const pad = await tdPad(p, k, 1);
+    await ftTap(p, k, '#list .row:nth-child(2) .name'); await p.waitForTimeout(400);
+    await p.keyboard.type('xy'); await p.waitForTimeout(300);
+    const afterName = [await done(), (await tdSaved(p, k)).items[1].name, (await tdLook(p, k)).focus];
+    await ftTap(p, k, '#list .row:nth-child(2) .emoji'); await p.waitForTimeout(700);
+    const sheet = await p.locator('#emoji-sheet').count(), afterEmoji = await done();
+    await p.mouse.click(pad.x, pad.y); await p.waitForTimeout(450);
+    const afterPad = await done();
+    ok(afterName[0] === '✓··' && afterName[1] === 'Snack' && !/name/.test(afterName[2]) && afterEmoji === '✓··' && !sheet && afterPad === '✓··' && pad.w > 1,
+      `a tap on the name, the emoji, or the row’s padding changes nothing, and no name takes typing (${afterName.join(', ')}; ${afterEmoji}, ${sheet} sheets; ${afterPad})`);
+    L = await tdLook(p, k);
+    ok(L.rows.every(r => !r.editable) && !L.titleEditable && L.more === 0 && !L.add, `names and the title can’t be typed in, and ⋯ and Add item are gone (${L.rows.map(r => r.editable).join(',')}, ${L.titleEditable}, ${L.more} ⋯, Add item ${L.add})`);
+    const cur = L.rows[1].cursor;
+    ok(cur.box === 'pointer' && ![cur.name, cur.emoji, cur.row].includes('pointer') && ![cur.name, cur.emoji].includes('text'), `only the box shows the pointer (${JSON.stringify(cur)})`);
+    const rows = await tdRows(p, k);
+    ok(rows === `${MENU('menu.title')} | ✓ ${MENU('menu.emoji')} | ${MENU('menu.uncheck')} (off) | ${MENU('menu.clear')} (off)`, `Uncheck all and Clear checked… are greyed while locked, with an item checked; Title and Emoji symbols stay (${rows})`);
+
+    // The last check shows the 🎉, as unlocked.
+    await tap(1); await tap(2);
+    L = await tdLook(p, k);
+    ok(await done() === '✓✓✓' && L.party === 1, `the last check shows the 🎉 (${await done()}, ${L.party})`);
+
+    // Lock everything: a tap on the box changes nothing.
+    await unlockBoard(p);
+    await tap(2);
+    await lockBoard(p, 'all');
+    await tap(2);
+    const all = await done();
+    await unlockBoard(p);
+    ok(all === '✓✓·', `Lock everything: a tap on the box changes nothing (${all})`);
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['To Do: Board Sync carries a list to the smartboard, and a check made there comes back', async (browser) => {
+    const errs = [];
+    const D1 = await syncDev(browser, 'the laptop', errs), D2 = await syncDev(browser, 'the smartboard', errs);
+    try {
+      const ik = await addWin(D1.p, 'todo');
+      await eventually(() => D1.p.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected); }, ik));
+      await ftPut(D1.p, ik, TD_LIST({ title: 'Morning jobs', done: [0] })); await D1.p.waitForTimeout(1000);
+      await linkFolder(D1.p); await deliver(D1.p, D2.p); await linkFolder(D2.p); await exchange(D1, D2);
+      const wid = await D1.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik), ik2 = await ikOf(D2.p, wid);
+      let L = null;
+      await eventually(async () => !!ik2 && tdNames(L = await tdLook(D2.p, ik2)) === 'Line up | Snack | Read');
+      ok(!!L && tdNames(L) === 'Line up | Snack | Read' && L.rows.map(r => (r.done ? '✓' : '·')).join('') === '✓··', `the smartboard shows the list, with its check (${L ? tdNames(L) + ' ' + L.rows.map(r => (r.done ? '✓' : '·')).join('') : 'no window'})`);
+      if (ik2) { await ftTap(D2.p, ik2, tdBox(1)); await D2.p.waitForTimeout(600); }
+      await exchange(D1, D2);
+      let s = null, back = null;
+      await eventually(async () => (s = await tdSaved(D1.p, ik)) && s.items[1].done === true && (back = await tdLook(D1.p, ik)).rows[1].done);
+      ok(!!s && s.items.map(x => (x.done ? '✓' : '·')).join('') === '✓✓·' && !!back && back.rows[1].done && s.title === 'Morning jobs', `a check made on the smartboard comes back to the laptop (${s && s.items.map(x => (x.done ? '✓' : '·')).join('')})`);
+    } finally { await D1.c.close(); await D2.c.close(); }
+    ok(errs.length === 0, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
   }],
   ];
 };

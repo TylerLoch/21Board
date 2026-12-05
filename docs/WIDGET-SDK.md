@@ -120,7 +120,7 @@ The **context**:
   config: { ... } | null,    // saved config for this instance, or its pin's
   theme: 'light' | 'dark',
   palette: { bg, text, accent, ... },   // same values as the --b21-* CSS variables
-  window: { width, height, x, y, maximized, focused, zoom, corners },  // content size in CSS px; focused = selected; zoom, corners below
+  window: { width, height, x, y, maximized, focused, zoom, board, corners },  // content size in CSS px; focused = selected; zoom, board, corners below
   locale: 'en-US',           // the window's locale for dates, such as 'es-US', when your widget lists languages; else the device's
   language: 'en',            // this window's language: 'en', 'es', 'ru', or 'uk'
   uiLanguage: 'en',          // the board's own, for menu rows and the title bar
@@ -168,7 +168,7 @@ Sizes are the **content area**, the iframe, without the 40px title bar.
 | `Board21.window.focus()` | Select the window and bring it to the front. |
 | `Board21.window.maximize()` / `restore()` | *Zoom to fill* / *Zoom back out*. |
 | `Board21.window.close()` | Close the window. Its data is kept. |
-| `Board21.window.getInfo()` | Promise of `{ width, height, x, y, maximized, focused, zoom, corners }`. `zoom` is how much bigger the board draws the window than its CSS size. On the 16:9 board it is the board's Size times how much the screen enlarges the board: 0.57 at Size 80% on a 1366×768 Chromebook, 1.5 at Size 150% on a 1920×1080 panel. On the *Fill* board shape it is the Size. For sharp lines and letters, a canvas uses `devicePixelRatio × zoom` pixels per CSS px, capped at about 3. An older 21Board doesn't send `zoom`: treat a missing one as 1. `corners` is sent while the window fills the board, and to any other window the board's own buttons sit over: `{ left, right, height }`, how far ▦ and the clock beside one reach in from the window's left and right edges and up from its bottom, in its CSS px. The clock shows only in full screen by default, so `corners` changes as 21Board enters and leaves full screen. Keep buttons and text out of those corners. An older 21Board doesn't send `corners`. A 21Board before 2026.11.24-4 sends it only while the window fills the board. `corners.top` does the same for the padlocks in the top corners while the board is locked, measured down from the top of the content. Unlocked, it's all 0. A 21Board before 2026.11.18-18 doesn't send it. |
+| `Board21.window.getInfo()` | Promise of `{ width, height, x, y, maximized, focused, zoom, board, corners }`. `zoom` is how much bigger the board draws the window than its CSS size. On the 16:9 board it is the board's Size times how much the screen enlarges the board: 0.57 at Size 80% on a 1366×768 Chromebook, 1.5 at Size 150% on a 1920×1080 panel. On the *Fill* board shape it is the Size. For sharp lines and letters, a canvas uses `devicePixelRatio × zoom` pixels per CSS px, capped at about 3. An older 21Board doesn't send `zoom`: treat a missing one as 1. `board` is the board's own size in the window's CSS px, `{ width, height }`, the same on every screen that shows the board. Text sized as a share of `board.width` reads the same from across the room on any screen. An older 21Board doesn't send `board`. To Do then works out the board's width from the screen's size and `zoom`. `corners` is sent while the window fills the board, and to any other window the board's own buttons sit over: `{ left, right, height }`, how far ▦ and the clock beside one reach in from the window's left and right edges and up from its bottom, in its CSS px. The clock shows only in full screen by default, so `corners` changes as 21Board enters and leaves full screen. Keep buttons and text out of those corners. An older 21Board doesn't send `corners`. A 21Board before 2026.11.24-4 sends it only while the window fills the board. `corners.top` does the same for the padlocks in the top corners while the board is locked, measured down from the top of the content. Unlocked, it's all 0. A 21Board before 2026.11.18-18 doesn't send it. |
 
 While the board is locked (*Lock* in the Widget Picker), `maximize()`, `restore()`, and `close()` do nothing. `setSize()` on a window that fills the board only sets the size it returns to when restored. Other calls work as usual. A widget's own menu rows stay. Use `context.locked` to hold back editing, as the Calendar does.
 
@@ -301,13 +301,13 @@ mode, and in the dev window. To show a menu of your own, listen for `contextmenu
 One emoji picker for every widget. Call it from your own button, such as the emoji beside a name.
 
 ```js
-const emoji = await Board21.pickEmoji({ value: task.emoji, title: Board21.t('emoji') });
+const emoji = await Board21.pickEmoji({ value: task.emoji, title: Board21.t('emoji'), search: task.name });
 if (emoji) { task.emoji = emoji; Board21.save(state); }
 ```
 
 | Call | Description |
 | --- | --- |
-| `Board21.pickEmoji(options)` | Opens the picker. `options.value`: the emoji you have now, marked in the picker. `options.title`: its name for screen readers, in the window's language. Resolves with the emoji picked, or `null` when it's closed. The keyboard goes back to your button. On a locked board it gives `null`. |
+| `Board21.pickEmoji(options)` | Opens the picker. `options.value`: the emoji you have now, marked in the picker. `options.title`: its name for screen readers, in the window's language. `options.search`: words to start the search with, such as the name the teacher typed. Resolves with the emoji picked, or `null` when it's closed. The keyboard goes back to your button. On a locked board it gives `null`. |
 | `Board21.suggestEmoji(text)` | The emoji for a name the teacher types, such as `'Story time'` 📖, or `null`. Whole words only, from 3 letters on. Wait until typing stops, and stop suggesting once the teacher picks one. |
 
 - **Where it opens.** Inside 21Board, the board draws it as a sheet beside your window, at the size of its menus, or
@@ -318,6 +318,12 @@ if (emoji) { task.emoji = emoji; Board21.save(state); }
   Places, Play, Objects, and Symbols. Recent picks, search in all four languages and parts of words, and one skin tone
   that sticks. Each device shows its own emoji, and one it can't draw stays hidden. The rude hand, cigarettes,
   alcohol, the 18+ sign, a slot machine, and a biting lip are left out.
+- **Search from a name.** Pass the row's name as `search` whenever it has words, so emoji like it show first. The
+  picker opens with those words in its search box, their results showing, and your emoji marked when it's among them.
+  The keyboard still starts on the emoji, so no touch keyboard pops up. The first key the teacher types replaces the
+  words, and × clears them. Escape closes the picker at once while only your words are there. Words that find nothing
+  open the picker as usual, with an empty search box. An older 21Board ignores `search`. To Do, the Task Timer, and
+  First/Then pass the name of the item, activity, or card.
 - **What you save.** The emoji itself, such as `'🧑🏽‍🏫'`. Never the name shown. Every language shows the same picture.
 - **Its words** are the common words `b21.emoji.*`, in the window's language. You add none.
 - **Stored on the device only.** Recent picks and the skin tone are shared by every widget on the device. Never in a

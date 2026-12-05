@@ -1488,12 +1488,13 @@
         }
         if (n === busy && draft) cardSay.textContent = Board21.t('pic.empty');
       }
-      // An emoji, from the emoji sheet the board draws beside the window.
+      // An emoji, from the emoji sheet the board draws beside the window. Its search starts with the card's name, when the
+      // name has words.
       async function askEmoji() {
-        const n = ++busy;
+        const n = ++busy, name = cardName.value.trim();
         working = false; clearTimeout(waitT); cardSay.textContent = ''; drawDraft();
         let ch = null;
-        try { ch = await Board21.pickEmoji({ value: draft.emoji || null, title: Board21.t('mine.emoji') }); } catch (e) { ch = null; }
+        try { ch = await Board21.pickEmoji({ value: draft.emoji || null, title: Board21.t('mine.emoji'), search: /[\p{L}\p{N}]/u.test(name) ? name : '' }); } catch (e) { ch = null; }
         if (n !== busy || !draft || !isEmoji(ch)) return;
         draft = { emoji: ch, src: '' }; drawDraft();
       }

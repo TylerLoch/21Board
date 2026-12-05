@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, lockBoard, unlockBoard, fillNote, DEV_WIDGET, AWAY,
     DRIVE_PICK, readFolder, eventually, readHistory, release, stamped, STAMPED, boardUp, stubVideos, picOpen,
-    picFile, drawPic, wordsOf, oneFile, setLanguage, deploy, updateCheck, BASE
+    picFile, drawPic, wordsOf, oneFile, setLanguage, deploy, updateCheck, addWin, frameNamed, BASE
   } = T;
   return [
   ['SDK, developer mode, standalone', async (browser) => {
@@ -2078,6 +2078,131 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       await ctx.close();
     }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  ['Emoji picker: the search starts with a row’s words (the board’s sheet and the page’s own, the row’s emoji marked, the keyboard on the grid, the first key, ✕, Escape, and words that find nothing), and To Do, the Task Timer, and First/Then each pass a row’s name', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    // What a picker shows (in the board's sheet, or in a page's own layer): its search box's words, the emoji it lists,
+    // whether they're results, the emoji marked as the row's, and where the keyboard is in it.
+    const seenIn = (where, sel) => where.evaluate(sel => {
+      const h = document.querySelector(sel);
+      if (!h) return null;
+      const r = h.shadowRoot, a = r.activeElement, q = r.querySelector('.b21ep-search input');
+      return { q: q.value, cells: [...r.querySelectorAll('.b21ep-cell')].map(c => c.dataset.ch), results: r.querySelector('.b21ep-body').getAttribute('role') === 'region',
+        marked: [...r.querySelectorAll('.b21ep-cell[aria-current="true"]')].map(c => c.dataset.ch).join(''), focus: !a ? '' : a.classList.contains('b21ep-cell') ? 'grid' : a === q ? 'search box' : a.className,
+        foot: (r.querySelector('.b21ep-foot .big') || {}).textContent || '' };
+    }, sel);
+    const seen = () => seenIn(page, '#emoji-sheet');
+    const opened = () => page.locator('#emoji-sheet .b21ep').waitFor({ timeout: 5000 }).then(() => page.waitForTimeout(400)).then(() => true, () => false);
+    const shut = async () => { await page.waitForTimeout(300); return !(await page.locator('#emoji-sheet').count()); };
+    const up = (p, ik) => eventually(() => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!(w && w.connected && w.menuItems.length); }, ik));
+    // Board21.pickEmoji, asked in a window's own page as a widget does; what it gives back lands in window.__picked.
+    const ask = (ik, o) => frameNamed(page, ik).evaluate(o => { window.__picked = 'waiting'; Board21.pickEmoji(o).then(e => { window.__picked = e; }); }, o);
+    const picked = ik => frameNamed(page, ik).evaluate(() => window.__picked);
+    const text = s => (s ? `“${s.q}”, ${s.results ? 'results' : 'a tab'} ${s.cells.slice(0, 6).join('')}, marked ${s.marked || 'none'}, the keyboard on the ${s.focus}` : 'no picker');
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } if (await page.locator('#emoji-sheet').count()) { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await shut(); } };
+
+    // ---- 1. The board's sheet: the words in its search box, their results, the row's emoji marked, the keyboard on the grid.
+    const td = await addWin(page, 'todo'); await up(page, td);
+    await part('the board’s sheet', async () => {
+      await ask(td, { value: '🧹', title: 'Choose emoji', search: 'clean up' });
+      let o = await opened(), s = await seen();
+      ok(o && !!s && s.q === 'clean up' && s.results && s.cells[0] === '🧹' && s.marked === '🧹' && s.focus === 'grid', `the sheet opens with the row’s words searched, its emoji marked, and the keyboard on the grid (${text(s)})`);
+      await page.keyboard.type('bus'); await page.waitForTimeout(300);
+      s = await seen();
+      ok(!!s && s.q === 'bus' && s.results && s.cells.includes('🚌'), `the first key replaces the words (${text(s)})`);
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await shut();
+      // (The keyboard starts on the row's emoji, so the row under the grid names it, not the first result.)
+      await ask(td, { value: '🧪', search: 'Science lab' }); await opened();
+      s = await seen();
+      ok(!!s && s.results && s.cells.length > 1 && s.cells[0] !== '🧪' && s.marked === '🧪' && s.foot === '🧪', `the row under the grid names the row’s emoji, not the first result (${text(s)}, naming ${(s && s.foot) || 'nothing'})`);
+      await page.keyboard.type('bus'); await page.waitForTimeout(300);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+      const cleared = await seen();
+      await page.keyboard.press('Escape');
+      ok(!!cleared && cleared.q === '' && !cleared.results && await shut() && await picked(td) === null, `once typed in, Escape clears the search first, then closes (${text(cleared)})`);
+      await ask(td, { value: '🧹', search: 'clean up' }); await opened();
+      await page.keyboard.press('Escape');
+      ok(await shut() && await picked(td) === null, 'with only the row’s words in the box, Escape closes at once');
+      await ask(td, { value: '🧹', search: 'clean up' }); await opened();
+      await page.locator('#emoji-sheet .b21ep-clear').click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(250);
+      s = await seen();
+      ok(!!s && s.q === '' && !s.results && s.cells.length > 100, `✕ clears the words and shows every emoji (${text(s)})`);
+      await page.keyboard.press('Escape'); await shut();
+      await ask(td, { value: '🧹', search: 'xyzzq' });
+      o = await opened(); s = await seen();
+      ok(o && !!s && s.q === '' && !s.results && s.marked === '🧹' && s.focus === 'grid', `words that find nothing open it as before, with an empty search box (${text(s)})`);
+      await page.keyboard.press('Escape'); await shut();
+    });
+
+    // ---- 2. The SDK's own picker, in a page with no board.
+    await part('the page’s own picker', async () => {
+      const bare = await ctx.newPage(); bare.on('pageerror', e => errors.push('bare: ' + e.message));
+      await bare.goto(BASE + 'widgets/todo/index.html#b21-bare');
+      await bare.waitForFunction(() => window.Board21 && Board21.context, null, { timeout: 10000 });
+      await bare.evaluate(() => { window.__picked = 'waiting'; Board21.pickEmoji({ value: '🧹', search: 'clean up' }).then(e => { window.__picked = e; }); });
+      const shows = await bare.locator('[data-b21-emoji] .b21ep-cell').first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+      await bare.waitForTimeout(400);
+      const b = await seenIn(bare, '[data-b21-emoji]');
+      await bare.keyboard.press('Escape'); await bare.waitForTimeout(300);
+      ok(shows && !!b && b.q === 'clean up' && b.results && b.marked === '🧹' && b.focus === 'grid' && !(await bare.locator('[data-b21-emoji]').count()) && await bare.evaluate(() => window.__picked) === null,
+        `the SDK’s picker in a page takes the words too, and Escape closes it at once (${text(b)})`);
+      await bare.close();
+    });
+
+    // ---- 3. To Do passes the item's name, whatever its emoji; a name with no words passes nothing.
+    await part('To Do', async () => {
+      await page.evaluate(([k, d]) => { const B = window.__board21; B.state.data.set(k, d); B.state.wins.get(k).post('data', { data: d, reason: 'remote' }); },
+        [td, { title: 'Morning jobs', items: [{ id: 'a1', name: 'Line up', emoji: '⭐', done: false }, { id: 'a2', name: '', emoji: '📚', done: false }] }]);
+      await page.waitForTimeout(400);
+      const tdf = page.frameLocator(`.win[data-ikey="${td}"] iframe`);
+      await tdf.locator('#list .row:nth-child(1) .emoji').click(); await opened();
+      const named = await seen();
+      await page.keyboard.press('Escape'); await shut();
+      await tdf.locator('#list .row:nth-child(2) .emoji').click(); await opened();
+      const blank = await seen();
+      await page.keyboard.press('Escape'); await shut();
+      ok(!!named && named.q === 'Line up' && named.results && !!blank && blank.q === '' && !blank.results, `To Do: an item’s emoji opens the search on its name, and an item with no name opens as before (${text(named)}; ${text(blank)})`);
+
+    });
+
+    // ---- 4. The Task Timer passes the activity's name.
+    await part('the Task Timer', async () => {
+      const tt = await addWin(page, 'task-timer'); await up(page, tt);
+      await page.evaluate(ik => window.__board21.setRect(ik, { x: 760, y: 60, w: 420, h: 520 }), tt);
+      await page.evaluate(([k, d]) => window.__board21.state.wins.get(k).post('data', { data: d, reason: 'remote' }),
+        [tt, { totalMode: 'sum', totalMinutes: 60, tasks: [{ emoji: '⭐', name: '⭐ Reading', minutes: 10, color: '#ff5e57' }], activeIndex: 0, secondsLeft: 600, running: false, endsAt: null, alarm: false }]);
+      await page.waitForTimeout(400);
+      await page.click(`.win[data-ikey="${tt}"] .win-label`); await page.waitForSelector('#menu.open'); await page.click('#menu [data-id="open_edit"]');
+      const ttf = page.frameLocator(`.win[data-ikey="${tt}"] iframe`);
+      await ttf.locator('#view-edit:not(.hidden)').waitFor({ timeout: 5000 }).catch(() => {});
+      await ttf.locator('#tasks-list .task-card').first().locator('.btn-emoji-picker').click(); await opened();
+      const act = await seen();
+      await page.keyboard.press('Escape'); await shut();
+      ok(!!act && act.q === 'Reading' && act.results, `the Task Timer: an activity’s picture opens the search on its name (${text(act)})`);
+
+    });
+
+    // ---- 5. First/Then passes a new card's name.
+    await part('First/Then', async () => {
+      const ft = await addWin(page, 'first-then-board'); await up(page, ft);
+      await page.evaluate(ik => window.__board21.setRect(ik, { x: 120, y: 60, w: 540, h: 400 }), ft);
+      await page.waitForTimeout(300);
+      const ftf = page.frameLocator(`.win[data-ikey="${ft}"] iframe`);
+      await ftf.locator('.pen[data-pen="first"]').click();
+      await ftf.locator('.filter-tab-btn[data-cat="Mine"]').click();
+      await ftf.locator('#mine-new').click();
+      await ftf.locator('#card-name').fill('Snack time');
+      await ftf.locator('#card-emoji').click(); await opened();
+      const card = await seen();
+      await page.keyboard.press('Escape'); await shut();
+      ok(!!card && card.q === 'Snack time' && card.results, `First/Then: a new card’s Choose emoji opens the search on its name (${text(card)})`);
+    });
+
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
   }],
   ];
 };

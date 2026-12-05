@@ -31,8 +31,8 @@
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-44';
-  const BOARD_BUILD = '0dbfe34f';
+  const BOARD_VERSION = '2026.12.01-45';
+  const BOARD_BUILD = 'd84abf0c';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -2275,6 +2275,10 @@
       // zoom: how much bigger the window is drawn than its CSS size (the board's Size, the screen), so a canvas can stay sharp.
       const i = { width: Math.round(d.w), height: Math.round(d.h - TITLE_H), x: Math.round(d.x), y: Math.round(d.y), maximized: !!(this.inst && this.inst.maximized), focused: S.focused === this.ikey,
         zoom: Math.round(Zoom.s * 100) / 100 };
+      // board: the board's own size in the window's CSS px. To Do sizes its text by it, not by the screen, so a board
+      // looks the same on every screen that shows it.
+      const b = boundsRect();
+      i.board = { width: Math.round(b.w), height: Math.round(b.h) };
       // corners: the room the board's own buttons and clock take over its bottom corners (and, while locked, the padlocks
       // over its top ones: corners.top). Always for a window that fills the board; for any other, only while one of them
       // is over it.
@@ -2286,7 +2290,7 @@
     notifyInfo() {
       if (!this.connected) return;
       const i = this.info(), c = i.corners;
-      const sig = [i.width, i.height, i.maximized, i.focused, i.zoom, c ? [c.left, c.right, c.height, c.top.left, c.top.right, c.top.height].join('/') : ''].join();
+      const sig = [i.width, i.height, i.maximized, i.focused, i.zoom, i.board.width, i.board.height, c ? [c.left, c.right, c.height, c.top.left, c.top.right, c.top.height].join('/') : ''].join();
       if (sig === this.lastInfo) return;
       this.lastInfo = sig;
       this.post('window', { info: i });
@@ -4706,7 +4710,8 @@
   // widget's button). A tap anywhere outside closes it too and goes where it was tapped, as do Lock, another widget asking,
   // a page switch, and its window closing. The widget sends the picker's words in the window's language (the common
   // words b21.emoji.*), shown only as text, as its menu's are; an uploaded file's too, since the sheet is drawn here, in
-  // the board's page, and the file only gets an emoji back. Not in the dev window: there the SDK draws it in the
+  // the board's page, and the file only gets an emoji back. Words to start the search with, such as a row's name, go in
+  // the search box as text. Not in the dev window: there the SDK draws it in the
   // widget's page (init context.emojiSheet). Recent picks and the skin tone are the picker's, on this device only.
   const EmojiSheet = {
     win: null,      // the window it's open for
@@ -4763,7 +4768,7 @@
       this.handle = E.open({
         mount: box, kind: 'board', lang, locale: LANG_LOCALES[lang], words: this.words(m.words), keyboard: m.keyboard === true,
         value: typeof m.value === 'string' ? m.value.slice(0, 32) : null, title: String(m.title || '').slice(0, 80),
-        done: (ch, how) => this.done(req, ch, how)
+        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '', done: (ch, how) => this.done(req, ch, how)
       });
       this.place();
       document.addEventListener('pointerdown', this.away, true);
@@ -10153,6 +10158,8 @@
       calculator: d => calcLine(listOf(listOf(d.expr).length ? d.expr : (listOf(d.history)[0] || {}).expr)),
       'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? `First ${f}, then ${t}` : f ? `First ${f}` : t ? `Then ${t}` : ''; },
       'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : n; }).filter(Boolean).join(', '),
+      // The items' names in order, without their emoji ("Line up, Snack"). With no names, the title.
+      todo: d => listOf(d.items).map(x => strOf(x && x.name)).filter(Boolean).join(', ') || strOf(d.title),
       // The Player's video's title. Without one, the site's name and "video", such as "Vimeo video". A Google Slides
       // deck's: its title, or "Google Slides". The names are a copy of the widget's SOURCES. A Drive video or a deck
       // never has a title. Content saved before Drive and Vimeo has no source, so it's YouTube's. Content the widget
