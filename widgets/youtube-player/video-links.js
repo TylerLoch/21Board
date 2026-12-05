@@ -88,9 +88,10 @@
   // /open?id=<id>, /uc?id=<id>; docs.google.com/file/d/<id>/…; with the resource key, if any. Drive's player has no
   // start time. Any file in Drive shows in Drive's preview: a video, a PDF, a Word file, a picture. A folder doesn't.
   // A Google Doc, Sheet, or Drawing shows in Drive's preview too, with its kind ('doc', 'sheet', 'drawing'), so the
-  // window names it; published to the web (/d/e/<id>/pub, /pubhtml), as Google publishes it (published: true). A Form
-  // published (/forms/d/e/<id>/…) is a source of its own, 'forms'; its editing link (/forms/d/<id>/…) isn't the one to
-  // share (say.form). Google Slides is a deck (fromSlides).
+  // window names it; published to the web (/d/e/<id>/pub, /pubhtml), as Google publishes it (published: true). A
+  // Drawing published to the web is a picture to download, which no frame shows: its sharing link is the one to copy
+  // (say.drawing). A Form published (/forms/d/e/<id>/…) is a source of its own, 'forms'; its editing link
+  // (/forms/d/<id>/…) isn't the one to share (say.form). Google Slides is a deck (fromSlides).
   const KINDS = { document: 'doc', spreadsheets: 'sheet', drawings: 'drawing' };
   function fromDrive(u, host, path) {
     const p = path[0] === 'a' && path.length > 2 ? path.slice(2) : path;
@@ -101,8 +102,9 @@
     if (host === 'docs.google.com' && Object.prototype.hasOwnProperty.call(KINDS, p[0] || '')) {
       const kind = KINDS[p[0]], q = p[1] === 'u' && /^\d+$/.test(p[2] || '') ? p.slice(3) : p.slice(1);
       if (q[0] !== 'd') return { why: 'none' };
-      if (q[1] === 'e' && kind !== 'drawing') {   // (published: /d/e/<id>/pub, /pubhtml)
+      if (q[1] === 'e') {   // (published: /d/e/<id>/pub, /pubhtml)
         const id = q[2] || '';
+        if (kind === 'drawing') return { why: 'drawing' };
         if (!PUB_ID.test(id)) return /^[A-Za-z0-9_-]{0,24}$/.test(id) ? { why: 'cut' } : null;
         return { video: { source: 'drive', id, kind, published: true, resourceKey: '', start: 0 } };
       }

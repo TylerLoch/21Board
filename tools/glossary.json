@@ -2229,7 +2229,7 @@
   "ru": "папка",
   "uk": "папка",
   "source": "HB-RU p34 (https://ccsd21.org/wp-content/uploads/2017/04/1617ParentStudentHandbookRussian.pdf)",
-  "note": "A Google Drive folder. \"That’s a folder. Copy a link to one video.\": \"Es una carpeta. Copia el enlace de un solo video.\", \"Это папка. Скопируйте ссылку на одно видео.\", \"Це папка. Скопіюйте посилання на одне відео.\""
+  "note": "A Google Drive folder. \"That’s a folder. Copy a link to one file.\": \"Es una carpeta. Copia el enlace de un solo archivo.\", \"Это папка. Скопируйте ссылку на один файл.\", \"Це папка. Скопіюйте посилання на один файл.\""
  },
  {
   "en": "document; spreadsheet; presentation",

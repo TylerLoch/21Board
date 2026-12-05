@@ -8,6 +8,7 @@ module.exports = T => {
     padGif, padWebp, pngHeader, apng, alphaAt, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, wordsOf, setLanguage,
     frameNamed, stubVideos, ytShow, ytHistory, ytPick, ytData, ytLook, VID, S1, VMSG, BASE
   } = T;
+  const B21Links = require(path.join(ROOT, 'widgets', 'youtube-player', 'video-links.js'));
   return [
   // ---- Board Sync suites ----
   ['Player: pictures (no Picture tile, Select file… in an empty Player, PNG, JPEG, GIF, WebP and AVIF, animations kept, files turned away kindly, sizes and downscaling, the window takes the picture’s shape, Whole picture and Crop to fill, the menu with a picture, Remove picture, a video and a picture in each other’s place, History never lists a picture, reload, Reset, delete, light and dark, the widget dev window)', async (browser) => {
@@ -895,6 +896,123 @@ module.exports = T => {
       const ik = await oldPic();
       ok(!!ik && await page.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('#ask h1').textContent().catch(() => '') === 'Show a picture', 'and it opens a Picture window, as it was');
     });
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  // ---- PDFs and Google files: the mock review's checks ----
+  ['Player: PDFs and Google files, the review’s checks (PDFs of 6.5 MB and 10 MB less a byte saved and still there after a reload, a page over 14,400 points, a save the board can’t take, a published Drawing’s link, a Google link file’s name in the History, a Form on the window’s color, the page buttons 44 px on the screen)', async (browser) => {
+    // A real one-page PDF of exactly size bytes, padded with an unused stream (as a scan's pictures would be).
+    const makePdf = (size, label, w = 612, h = 792) => {
+      const text = `BT /F1 48 Tf 72 ${Math.max(60, h - 120)} Td (${label}) Tj ET`;
+      const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents 4 0 R /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>`,
+        `<< /Length ${text.length} >>\nstream\n${text}\nendstream`].map(o => Buffer.from(o));
+      const build = n => {
+        const pad = Buffer.alloc(Math.max(0, n), 0x41), all = objs.concat([Buffer.concat([Buffer.from(`<< /Length ${pad.length} >>\nstream\n`), pad, Buffer.from('\nendstream')])]);
+        const parts = [Buffer.from('%PDF-1.4\n')], offs = [];
+        let len = parts[0].length;
+        all.forEach((o, i) => { offs.push(len); const b = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), o, Buffer.from('\nendobj\n')]); parts.push(b); len += b.length; });
+        parts.push(Buffer.from(`xref\n0 ${all.length + 1}\n0000000000 65535 f \n${offs.map(x => String(x).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${all.length + 1} /Root 1 0 R >>\nstartxref\n${len}\n%%EOF\n`));
+        return Buffer.concat(parts);
+      };
+      let n = size ? size - build(0).length : 0, b = build(n);
+      for (let k = 0; size && k < 4 && b.length !== size; k++) { n += size - b.length; b = build(n); }   // (the Length's digits)
+      return b;
+    };
+    const ctx = await browser.newContext({ viewport: { width: 1408, height: 860 } });
+    await ctx.addInitScript(() => { window.showOpenFilePicker = undefined; });   // (Select file… uses its file input)
+    await stubVideos(ctx);
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const pdfOf = ik => page.evaluate(ik => { const d = window.__board21.state.data.get(ik); return d && d.pdf ? { name: d.pdf.name, bytes: d.pdf.bytes, len: d.pdf.src.length, w: d.pdf.w, h: d.pdf.h } : null; }, ik);
+    const look = ik => picWin(page, ik).locator('html').evaluate(() => {
+      const $ = id => document.getElementById(id), on = id => !!$(id) && !$(id).hidden && getComputedStyle($(id)).display !== 'none';
+      return { pdf: on('pdfv'), ask: on('ask'), err: on('err') ? $('err').textContent : '', count: on('pcount') ? $('pcount').textContent : '', msg: on('pgmsg') ? $('pgmsg').textContent : '' };
+    }).catch(() => ({}));
+    const choosePdf = async (ik, name, buffer) => { await picWin(page, ik).locator('#file').setInputFiles({ name, mimeType: 'application/pdf', buffer }); };
+
+    // Big PDFs save, and a page over 14,400 points, and each is still there after a reload.
+    const cases = [['Scan 6.5 MB.pdf', makePdf(Math.round(6.5 * 1048576), 'Six and a half')], ['Scan 10 MB.pdf', makePdf(10485759, 'Ten less a byte')], ['Poster.pdf', makePdf(0, 'Poster', 20000, 20000)]];
+    const iks = [];
+    for (const [name, buf] of cases) {
+      const ik = await addWin(page, 'youtube-player');
+      iks.push(ik);
+      await choosePdf(ik, name, buf);
+      const shown = await eventually(async () => (await look(ik)).count === '1 of 1' && !!(await pdfOf(ik)), 30000);
+      const d = await pdfOf(ik), L = await look(ik);
+      ok(shown && d.bytes === buf.length && d.len === 28 + 4 * Math.ceil(buf.length / 3) && !L.err, `${name} (${buf.length.toLocaleString('en-US')} bytes) opens and is saved whole (${JSON.stringify([d && d.bytes, d && d.len, L.err, L.count])})`);
+    }
+    const d20 = await pdfOf(iks[2]);
+    ok(!!d20 && d20.w === 20000 && d20.h === 20000, `a page of 20,000 × 20,000 points keeps its size (${d20 && [d20.w, d20.h]})`);
+    await page.reload(); await boardUp(page);
+    for (const [i, [name, buf]] of cases.entries()) {
+      const back = await eventually(async () => { const L = await look(iks[i]); return L.pdf && L.count === '1 of 1' && !L.ask; }, 30000);
+      const d = await pdfOf(iks[i]);
+      ok(back && !!d && d.bytes === buf.length && d.name === name, `after a reload, ${name} still shows, not the empty window (${JSON.stringify(await look(iks[i]))})`);
+    }
+    for (const ik of iks) await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), ik);
+    await page.waitForTimeout(400);
+
+    // A save the board can't take: the window keeps what it had, says it couldn't open the PDF, and never shows it later.
+    const water = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'water-cycle.pdf'));
+    let ik = await addWin(page, 'youtube-player');
+    await picWin(page, ik).locator('html').evaluate(() => { const real = Board21.save; Board21.save = function () { Board21.save = real; throw new Error('stand-in: too big'); }; });
+    await choosePdf(ik, 'Water cycle.pdf', water);
+    await eventually(async () => !!(await look(ik)).err, 20000);
+    let L = await look(ik);
+    ok(L.ask && !L.pdf && L.err === 'Couldn’t open that PDF. Try another one.' && !await pdfOf(ik), `a PDF the board can’t save: the empty window stays, with “Couldn’t open that PDF. Try another one.” (${JSON.stringify(L)})`);
+    await picWin(page, ik).locator('html').evaluate(() => { dispatchEvent(new Event('online')); });
+    await page.waitForTimeout(600);
+    L = await look(ik);
+    ok(L.ask && !L.pdf && await picMenu(page, ik) === '', `and nothing brings that PDF up afterwards, such as going online (${JSON.stringify(L)}, menu ${await picMenu(page, ik)})`);
+    // The same PDF then opens, and its page buttons are 44 px on the screen in the window it opens in.
+    await choosePdf(ik, 'Water cycle.pdf', water);
+    ok(await eventually(async () => (await look(ik)).count === '1 of 3', 20000), 'the same PDF then opens');
+    await page.waitForTimeout(500);
+    const box = async sel => picWin(page, ik).locator(sel).boundingBox();
+    let prev = await box('#pprev'), next = await box('#pnext');
+    ok(!!prev && !!next && Math.min(prev.width, prev.height, next.width, next.height) >= 43.5, `on a 1408 × 860 board, ‹ and › are 44 px on the screen in the window as it opens (${prev && prev.width.toFixed(1)} × ${prev && prev.height.toFixed(1)})`);
+    ok(await page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.some(i => i.label === 'Back to page 1'), ik), 'the menu’s row to the first page is “Back to page 1”');
+    await picWin(page, ik).locator('html').evaluate(() => Board21.window.setSize(160, 120)); await page.waitForTimeout(900);
+    const fits = await picWin(page, ik).locator('html').evaluate(() => {
+      const r = id => document.getElementById(id).getBoundingClientRect(), a = r('pprev'), b = r('pnext'), p = r('pgarea');
+      return { inside: a.left >= 0 && b.right <= innerWidth + 0.5 && a.bottom <= innerHeight + 0.5, page: Math.round(p.height), count: getComputedStyle(document.getElementById('pcount')).display };
+    });
+    ok(fits.inside && fits.page > 0 && fits.count === 'none', `in a 160 × 120 window, ‹ and › stay whole, the count gives way, and the page keeps room (${JSON.stringify(fits)})`);
+
+    // A published Drawing's link says what to copy, not that it's cut off.
+    const drawing = 'https://docs.google.com/drawings/d/e/2PACX-1vQx7mN3kL9pR2sT5vW8yZ1bC4dF6gH0jK3lM5nP7qR9sT1uV3wX5yZ7aB9cD1eF3gH5jK7lM9nP1qR3s/pub?w=960&h=720';
+    ok(B21Links.readText(drawing).why === 'drawing', `video-links.js reads a published Drawing’s link as one (${JSON.stringify(B21Links.readText(drawing))})`);
+    ik = await addWin(page, 'youtube-player');
+    await picWin(page, ik).locator('html').evaluate((html, t) => { const dt = new DataTransfer(); dt.setData('text/plain', t); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, drawing);
+    await eventually(async () => !!(await look(ik)).err);
+    ok((await look(ik)).err === 'That’s a published drawing. Copy its link from Share.', `pasted in a Player, it says “That’s a published drawing. Copy its link from Share.” (${(await look(ik)).err})`);
+
+    // A Google link file keeps its own name in the History, and its owner's email goes nowhere.
+    const CANARY = 'stand-in-owner@example.org', DECK = '1aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789-_aBcDe';
+    await picWin(page, ik).locator('html').evaluate((html, [text]) => {
+      const dt = new DataTransfer(); dt.items.add(new File([text], 'Fractions lesson.gslides', { type: '' }));
+      document.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    }, [JSON.stringify({ '': 'WARNING! DO NOT EDIT THIS FILE!', doc_id: DECK, resource_key: '', email: CANARY })]);
+    ok(await eventually(async () => { const d = await ytData(page, ik); return !!d && d.source === 'slides' && d.videoId === DECK; }), 'a dropped .gslides opens its deck');
+    const dd = await ytData(page, ik);
+    ok(!!dd && dd.history[0] && dd.history[0].title === 'Fractions lesson' && /✓ Fractions lesson/.test(await picMenu(page, ik)), `its History row is the file’s name, “Fractions lesson” (${await picMenu(page, ik)})`);
+    const everywhere = await page.evaluate(async () => JSON.stringify({ recs: await window.__board21.store.getAll(), html: document.documentElement.outerHTML }));
+    ok(!everywhere.includes(CANARY), 'the link file’s email is in no record and nowhere on the page');
+
+    // A Form sits on the window's own color, light and dark, and its frame is light.
+    const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSe1DMaYGBXDDk9PPZdcSWMuplI2WKM2vAMcC6m6_ExDpHG4DQ/viewform';
+    ik = await addWin(page, 'youtube-player');
+    await picWin(page, ik).locator('html').evaluate((html, t) => { const dt = new DataTransfer(); dt.setData('text/plain', t); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, FORM);
+    await eventually(async () => await picWin(page, ik).locator('#player iframe').count() > 0);
+    for (const dark of [false, true]) {
+      await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await page.waitForTimeout(500);
+      const c = await picWin(page, ik).locator('html').evaluate(() => ({ player: getComputedStyle(document.getElementById('player')).backgroundColor, body: getComputedStyle(document.body).backgroundColor, scheme: getComputedStyle(document.querySelector('#player iframe')).colorScheme }));
+      ok(c.player === c.body && c.player !== 'rgb(0, 0, 0)' && c.scheme === 'light', `${dark ? 'dark' : 'light'}: a Form sits on the window’s own color, not black, in a light frame (${JSON.stringify(c)})`);
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

@@ -92,8 +92,21 @@
       throw new Error('21Board: ' + what + ' must be JSON-serializable (' + err.message + ')');
     }
     // (A picture's or a PDF's data: URL is left out of the count: the board keeps each one once.)
-    if (s && s.length > 8 * 1024 * 1024 && s.replace(/"data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{32768,}"/g, '""').length > 8 * 1024 * 1024) console.warn('21Board: ' + what + ' is ' + Math.round(s.length / 1048576) + ' MB. Keep widget data small.');
+    if (s && s.length > 8 * 1024 * 1024 && s.length - dataUrlChars(s) > 8 * 1024 * 1024) console.warn('21Board: ' + what + ' is ' + Math.round(s.length / 1048576) + ' MB. Keep widget data small.');
     return s === undefined ? null : JSON.parse(s);
+  }
+  // The characters of JSON text s that are long data: URLs, 32,768 or more each, as "data:<type>;base64,…". Found
+  // with indexOf: a regular expression runs out of stack on a PDF's URL of several million characters.
+  function dataUrlChars(s) {
+    var n = 0, i = 0, j, e;
+    while ((i = s.indexOf('"data:', i)) >= 0) {
+      e = s.indexOf('"', i + 1);   // (the string's end: base64 has no quotes)
+      if (e < 0) break;
+      j = s.substr(i, 100).indexOf(';base64,');
+      if (j > 0 && i + j < e && e - i + 1 >= 32768) n += e - i + 1;
+      i = e + 1;
+    }
+    return n;
   }
 
   function emit(event) {

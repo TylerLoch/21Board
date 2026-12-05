@@ -13,6 +13,10 @@
 <title>Player</title>
 <style>
   html, body { margin: 0; height: 100%; }
+  /* A round button on a bar (a PDF's ‹ and ›, a video file's controls): 48 px, and 44 px on the screen where the window
+     has room for it. The board draws the window --z times its size (keepMinimum), so on a 1408 × 860 board 44 px on the
+     screen is about 75 px here. In a small window the button grows to a quarter of its short side at most. */
+  :root { --z: 1; --tap: max(48px, 2.4em, min(calc(44px / var(--z)), 25vmin)); }
   body {
     background: var(--b21-bg); color: var(--b21-text); font-family: var(--b21-font);
     font-size: clamp(15px, 4.5vmin, 20px); overflow: hidden;
@@ -101,12 +105,12 @@
     background: rgba(0, 0, 0, .55); color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
   .round svg, .vbtn svg.fl { stroke: none; fill: currentColor; }
   .round svg { width: 1.6em; height: 1.6em; margin-left: .15em; }
-  #bigplay { top: min(50%, calc(100% - var(--clear, 0px) - max(48px, 2.4em) - 2.3em - 6px)); }   /* (in a short window, above the bar's controls) */
+  #bigplay { top: min(50%, calc(100% - var(--clear, 0px) - var(--tap) - 2.3em - 6px)); }   /* (in a short window, above the bar's controls) */
   .vbar { position: absolute; left: 0; right: 0; bottom: var(--clear, 0px); display: flex; align-items: center; gap: .5em; padding: 1.6em .6em .5em; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); color: #fff; transition: opacity .25s; }
   #vid.playing:not(.show) .vbar { opacity: 0; pointer-events: none; }
   @media (prefers-reduced-motion: reduce) { .vbar { transition: none; } }
-  .vbtn { flex: none; width: max(48px, 2.4em); height: max(48px, 2.4em); padding: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .16); color: #fff; }
-  .vbtn svg { width: max(22px, 1.15em); height: max(22px, 1.15em); }
+  .vbtn { flex: none; width: var(--tap); height: var(--tap); padding: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .16); color: #fff; }
+  .vbtn svg { width: max(22px, 1.15em, calc(var(--tap) * .46)); height: max(22px, 1.15em, calc(var(--tap) * .46)); }
   .vbtn.off { opacity: .55; }
   .tm { flex: none; font-weight: 600; font-size: max(14px, .78em); font-variant-numeric: tabular-nums; }
   .trk { flex: 1; min-width: 2em; height: 48px; position: relative; display: flex; align-items: center; }
@@ -145,14 +149,18 @@
   #pgmsg { position: absolute; inset: 0; margin: 0; padding: 12px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center;
     color: var(--b21-text); font-weight: 600; line-height: 1.35; text-wrap: balance; pointer-events: none; }
   #pbar { flex: none; display: flex; align-items: center; justify-content: center; gap: .5em; padding: 6px 10px; background: var(--b21-surface); border-top: 1px solid var(--b21-border); }
-  .pbtn { flex: none; width: max(48px, 2.4em); height: max(48px, 2.4em); padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--b21-surface-2); color: var(--b21-text); }
-  .pbtn svg { width: max(24px, 1.2em); height: max(24px, 1.2em); stroke-width: 2.4; }
+  .pbtn { flex: none; width: var(--tap); height: var(--tap); padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--b21-surface-2); color: var(--b21-text); }
+  .pbtn svg { width: calc(var(--tap) / 2); height: calc(var(--tap) / 2); stroke-width: 2.4; }
   .pbtn:disabled { opacity: .35; cursor: default; filter: none; }
-  #pcount { flex: none; min-width: 5.2em; text-align: center; font-weight: 700; font-size: max(15px, .9em); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #pcount { flex: none; min-width: 5.2em; text-align: center; font-weight: 700; font-size: max(15px, .9em, calc(var(--tap) / 3.2)); font-variant-numeric: tabular-nums; white-space: nowrap; }
   #pdfv.narrow #pcount { display: none; }
   #pdfv.nobar #pbar { display: none; }
-  /* A Google file: Drive's or Forms' own page, laid out at the window's size divided by Text size, then enlarged. */
+  /* A Google file: Drive's or Forms' own page, laid out at the window's size divided by Text size, then enlarged. A
+     Doc, Sheet, Drawing, or Form sits on the window's own color, light or dark, not the video's black. Its frame is
+     light, as Google's page is, so dark mode shows the window's color around a Form's cards, not the browser's white. */
   #player iframe.scaled { transform-origin: 0 0; }
+  #player.doc { background: var(--b21-bg); }
+  #player.doc iframe { color-scheme: light; }
 </style>
 </head>
 <body>
@@ -546,6 +554,7 @@
     if (view === 'offline') $('offbody').textContent = Board21.t(isDeck(video) ? 'offline.slides' : isGfile(video) ? 'offline.file' : 'offline.body');
     offline.hidden = view !== 'offline';
     player.hidden = view !== 'player';
+    player.classList.toggle('doc', view === 'player' && isGfile(video) && !!(video.kind || video.source === 'forms'));   // (a Drive link with no kind may be a video: black)
     pdfv.hidden = view !== 'pdf';
     if (view === 'pdf') showPdf();
     keepBar(view);
@@ -604,7 +613,7 @@
   // With a deck, Remove slides does the same, and the deck's settings follow (see the top). With a picture: Select
   // file…, Paste link (where the browser can read the clipboard), Whole picture and Crop to fill, and Remove picture.
   // With a video file: Select file…, Paste link, Start over (greyed out until it can play), Loop video, and Remove video.
-  // With a PDF: Select file…, Paste link, First page (greyed out on it), Whole page and Fit width, Show page toolbar, and
+  // With a PDF: Select file…, Paste link, Back to page 1 (greyed out on it), Whole page and Fit width, Show page toolbar, and
   // Remove PDF. With a Google file or a Drive link: Open in its site, Remove file, Refresh file, and Text size.
   let menuNow = null;
   function setMenu() {
@@ -823,21 +832,23 @@
     if (typeof f.arrayBuffer === 'function') take(f, o && o.reason === 'paste' ? 'paste' : 'drop');
   });
   // A video chosen here, from the empty window or the History: it shows (in place of what showed), goes to the top of
-  // the History, and is saved.
-  function choose(v) {
+  // the History, and is saved. title: its title for the History, where it came with one (a Google link file's name).
+  function choose(v, title) {
     say('');
     const wasFile = isGfile(video) && video.kind;
     picture = null; vfile = null; pdf = null;
     video = Object.assign(entryOf(v), { start: v.start || 0 });
     changing = false;
     link.blur();   // (the on-screen keyboard goes away)
-    remember(video);
+    remember(video, title);
     save(); show();
     if ((video.kind || video.source === 'forms') && !wasFile) takeShape({ w: BOX.w, h: BOX.h });   // (a Doc, Sheet, Drawing, or Form: 720 × 540)
   }
-  // v to the top of the History (listed once), with its title if it is known here; if not, its site is asked for it.
-  function remember(v) {
+  // v to the top of the History (listed once), with its title if it is known here (or given); if not, its site is asked
+  // for it.
+  function remember(v, title) {
     history = toTop(history, v);
+    if (title) history[0].title = title;
     if (!history[0].title) askTitle(history[0]);
   }
   function toTop(list, v) {
@@ -912,6 +923,7 @@
     if (info) winInfo = info;
     const zoom = winInfo && typeof winInfo.zoom === 'number' && winInfo.zoom > 0 ? winInfo.zoom : 1;   // (an older board sends none)
     const min = Math.max(MIN_PX, Math.ceil(MIN_PX / Math.max(0.1, zoom - 0.005)));
+    document.documentElement.style.setProperty('--z', String(Math.max(0.1, zoom)));   // (the bars' buttons: --tap)
     const [w, h] = (picture || vfile || pdf) && !changing ? least() : [min, min];
     if (w + 'x' + h !== minNow) { minNow = w + 'x' + h; Board21.window.setMinSize(w, h); }
   }
@@ -989,7 +1001,7 @@
     clearTimeout(waitT);
     waitT = setTimeout(() => { if (n === busy) wait.textContent = Board21.t('pic.wait'); }, 300);   // (said only when it takes a while)
     try {
-      if (isPdfFile(file) || await startsPdf(file)) { await takePdf(file, how, n); return; }
+      if (isPdfFile(file) || await startsPdf(file)) { await takePdf(file, how, n).catch(e => { throw e && e.say ? e : pdfErr({ why: 'broken' }); }); return; }
       const out = await prepare(file);
       await Board21.ready();   // (a file from the board can come before what was saved: see the 'file' event)
       if (n !== busy) return;   // (another file since: that one wins)
@@ -1040,18 +1052,21 @@
   // for the window's size on screen (devicePixelRatio × the board's scale × zoom), at most 16,777,216 pixels, a little
   // after a resize, a zoom, or a new board scale; the old drawing stays, stretched, until then.
   // Pages turn with ‹ and › on the page toolbar, a swipe while the whole page shows, the wheel (one page per gesture),
-  // the keys (←, →, Page Up, Page Down, Space, Home, and End), and First page in the menu. The page is saved in config.
+  // the keys (←, →, Page Up, Page Down, Space, Home, and End), and Back to page 1 in the menu. The page is saved in config.
   // Zoom: a pinch, Ctrl+wheel, or a double-tap (where it lands; again for the whole page), 100% to 400%. Zoomed, one
   // finger moves around the page, and a swipe doesn't turn it. A page turn ends the zoom; it's never saved.
   const PDF_RE = /^data:application\/pdf;base64,[A-Za-z0-9+/]+=*$/;
   const PDF_MAX = 13981044;   // characters: a 10 MB PDF as a data: URL
   const MAX_ZOOM = 4;
+  // A first page's size in points that the window can take: any size a PDF gives (a page with a UserUnit can be far
+  // over 14,400 points; PDF.js draws it within the canvas cap). The same rule when a PDF opens and when it's read back.
+  const pageOk = s => !!s && s.w > 0 && s.h > 0 && s.w <= 1e9 && s.h <= 1e9;
   // The saved PDF, checked (it may come from an imported file or another device): put on the page only as PDF.js's
   // bytes, its name only as text.
   function readPdf(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.src !== 'string' || d.src.length > PDF_MAX || !PDF_RE.test(d.src)) return null;
     const w = +d.w, h = +d.h, pages = Math.round(+d.pages);
-    if (!(w > 0 && h > 0 && w <= 14400 && h <= 14400)) return null;
+    if (!pageOk({ w, h })) return null;
     return { src: d.src, name: cleanName(d.name).slice(0, 120), bytes: Number.isFinite(+d.bytes) ? Math.max(0, Math.round(+d.bytes)) : 0,
       pages: pages >= 1 && pages <= 1e5 ? pages : 1, w: Math.round(w * 100) / 100, h: Math.round(h * 100) / 100 };
   }
@@ -1073,6 +1088,8 @@
     return PDF;
   }
   // A PDF chosen here: checked in order (its size, %PDF- at its start, then PDF.js), opened, and saved. n: take's turn.
+  // Saved before anything changes here: if the board can't take it, the window keeps what it had and says it couldn't
+  // open the PDF.
   async function takePdf(file, how, n) {
     const R = await reader();
     let r, d;
@@ -1081,15 +1098,19 @@
     try { d = await R.open(r.src); } catch (e) { throw pdfErr(e); }
     let first;
     try { first = await d.size(1); } catch (e) { d.close(); throw pdfErr({ why: 'broken' }); }
+    if (!pageOk(first)) { d.close(); throw pdfErr({ why: 'broken' }); }
     await Board21.ready();
     if (n !== busy) { d.close(); return; }
+    const was = [video, picture, vfile, pdf];
+    pdf = { src: r.src, name: how === 'paste' ? '' : cleanName(file.name).slice(0, 120), bytes: r.bytes, pages: d.pages, w: Math.round(first.w * 100) / 100, h: Math.round(first.h * 100) / 100 };
+    video = null; picture = null; vfile = null;   // (in the place of what showed; the History stays)
+    try { save(); } catch (e) { [video, picture, vfile, pdf] = was; d.close(); throw pdfErr({ why: 'broken' }); }
     closePdf();
     doc = d; docOf = r.src; sizes.set(1, first);
-    pdf = { src: r.src, name: how === 'paste' ? '' : cleanName(file.name).slice(0, 120), bytes: r.bytes, pages: d.pages, w: Math.round(first.w * 100) / 100, h: Math.round(first.h * 100) / 100 };
-    video = null; picture = null; vfile = null; changing = false; link.value = ''; link.blur();   // (in the place of what showed; the History stays)
+    changing = false; link.value = ''; link.blur();
     config.page = undefined; pageNow = 1; zoomBy = 1; ox = oy = 0;
     Board21.saveConfig(Object.assign({}, config)).catch(() => {});
-    save(); show(); takeShape(pdf, config.pageBar !== false ? pageBarHeight() : 0);
+    show(); takeShape(pdf, config.pageBar !== false ? pageBarHeight() : 0);
   }
 
   let doc = null, docOf = '', docGen = 0, docWhy = '';   // the PDF open in PDF.js (its src), or why it can't open
@@ -1292,9 +1313,10 @@
   // ---- Google files from a computer: a .gdoc, .gsheet, .gslides, .gdraw, or .gform, Drive for desktop's small link
   // file for a file in Drive (Windows and Mac). Dropped or pasted here or on the board (which opens a Player and sends
   // it here), or chosen with Select file… (off ChromeOS: a Chromebook's chooser greys Google files out). Only its id and
-  // resource key are read, and it becomes the link the teacher would have pasted (useLink): saved, synced, and kept in
-  // Board history as that link, nothing else. The file holds its owner's email: never read, kept, shown, or logged, and
-  // nor is the file. A parse error is never logged either: the browser's quotes part of the text.
+  // resource key are read, and it becomes the link the teacher would have pasted: saved, synced, and kept in Board
+  // history as that link, with the file's own name (without its ending) as its History title, as a PDF keeps its name.
+  // Nothing else. The file holds its owner's email: never read, kept, shown, or logged, and nor is the file. A parse
+  // error is never logged either: the browser's quotes part of the text.
   const GOOGLE_END = /\.g(doc|sheet|slides|draw|form|site|map|maps|table|jam|link|script|note)$/i;
   const GOOGLE_TYPE = /^application\/vnd\.google-apps\.([a-z]+)/i;
   const G_PATHS = { doc: 'document', document: 'document', sheet: 'spreadsheets', spreadsheet: 'spreadsheets', slides: 'presentation', presentation: 'presentation', draw: 'drawings', drawing: 'drawings', form: 'forms' };
@@ -1323,7 +1345,9 @@
       if (!key && k) key = k[1];
     }
     if (!DRIVE_ID.test(id) || (key && !DRIVE_KEY.test(key))) { tell('gfile.cant'); return; }
-    useLink(`https://docs.google.com/${path}/d/${id}/edit${key ? '?resourcekey=' + key : ''}`);
+    const r = readText(`https://docs.google.com/${path}/d/${id}/edit${key ? '?resourcekey=' + key : ''}`);
+    if (r.video) choose(entryFrom(r.video), cleanTitle(String(f.name || '').replace(GOOGLE_END, '')));
+    else tell('say.' + r.why);   // (a Form's editing link: say.form)
   }
 
   // ---- Paste link: what was copied. A link it can play plays; a picture shows (one of the five kinds first, where the

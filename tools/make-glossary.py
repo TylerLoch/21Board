@@ -544,7 +544,7 @@ add(C, 'link', 'enlace', 'ссылка', 'посилання', ['NL-2023-10-ES p
 add(C, 'offline; no Internet', 'No hay internet', 'Нет интернета', 'Немає інтернету', ['HB-ES p7', 'HB-RU p4'],
     'Said with no "you", so it fits one student, the class, or the teacher. "…when you’re online": "cuando haya internet", "когда появится интернет", "коли з’явиться інтернет". Lowercase "internet" in all three, as HB-ES p7 "del internet" and HB-RU p4. Weather uses it too.')
 add(C, 'folder', 'carpeta', 'папка', 'папка', ['HB-RU p34'],
-    'A Google Drive folder. "That’s a folder. Copy a link to one video.": "Es una carpeta. Copia el enlace de un solo video.", "Это папка. Скопируйте ссылку на одно видео.", "Це папка. Скопіюйте посилання на одне відео."')
+    'A Google Drive folder. "That’s a folder. Copy a link to one file.": "Es una carpeta. Copia el enlace de un solo archivo.", "Это папка. Скопируйте ссылку на один файл.", "Це папка. Скопіюйте посилання на один файл."')
 add(C, 'document; spreadsheet; presentation', 'documento; hoja de cálculo; presentación', 'документ; таблица; презентация', 'документ; таблиця; презентація', ['HB-ES p10', 'NL-2023-10-RU p7', 'NL-2023-10-UK p7'],
     'Google\'s own names for Docs, Sheets, and Slides in each language: Documentos, Hojas de cálculo, Presentaciones; Документы, Таблицы, Презентации; Документи, Таблиці, Презентації.')
 add(C, 'slides', 'diapositivas', 'слайды', 'слайди', [],
