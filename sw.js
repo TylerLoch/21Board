@@ -11,14 +11,14 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-45';
+const VERSION = '2026.12.01-46';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '738eaa4d';
+const BUILD = '1dfa3d3b';
 const FILES = {
-  './': '7059ce984b657716',
-  'index.html': '7059ce984b657716',
-  'board.js': '7507db6e3202b7b7',
+  './': '9b693841b63eb301',
+  'index.html': '9b693841b63eb301',
+  'board.js': '0223ff65b0731149',
   'sdk/board21.js': '26dcd2c4c1e40d23',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '8f4e61cb7c9a8703',
@@ -35,7 +35,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '253d619631b12b96',
+  'sdk/app.js': '3748949979756228',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': '44d9ee0e295a4a46',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -65,8 +65,8 @@ const FILES = {
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
-  'widgets/todo/index.html': '6f75d11a9bae1068',
-  'widgets/todo/words.js': 'af119e669e32de7d',
+  'widgets/todo/index.html': '8c4e702ecf76acbf',
+  'widgets/todo/words.js': '35eedbb30f9c4756',
   'widgets/name-picker/index.html': '79da15a1469671d5',
   'widgets/name-picker/style-bigname.js': '6930076736447e0b',
   'widgets/name-picker/style-wheel.js': '0ec5c04897b187bf',

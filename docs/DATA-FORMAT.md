@@ -705,8 +705,8 @@ To Do (`todo`, from 2026.12.01-45) saves `{ title, items }`. An item is `{ id, n
 up to 60. `id` is the item's own, up to 24 letters, digits, `-`, or `_`, so a check made on one device lands on the same
 item on another. `name` is as typed, up to 120 characters, and `""` when empty. `emoji` is any one the emoji picker
 gives, and `""` for none. `done` is `true` when checked. `title` is the title row's words, `""` for none. A new window
-saves nothing until the teacher changes it, and shows three samples, 🎒 Unpack, ✏️ Morning work, and 🧹 Clean up, in its
-own language. Its config is `{ title, emoji }`. `title` is the Title row, off unless it's saved `true`. `emoji` is Emoji
+starts empty and saves nothing until the teacher adds an item. A list saved in 2026.12.01-45 can hold its three samples,
+with the ids `s-unpack`, `s-morning`, and `s-cleanUp`. Its config is `{ title, emoji }`. `title` is the Title row, off unless it's saved `true`. `emoji` is Emoji
 symbols, on unless it's saved `false`. Off hides the emoji and keeps them in the content. Any other key is ignored, such
 as `checked`, `box`, or `cheer` from the mockup. When two devices change the same list at once, Board Sync keeps the
 later change (`clash: 'later'`), and Board history keeps the other. Board history lists the items' names, or the title

@@ -1,12 +1,12 @@
 // To Do: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
 // board: menu rows. English for now.
-// The names a teacher types stay as typed. The three samples are words until the teacher changes the list.
+// The names a teacher types stay as typed.
 // Move up, Move down, More, Delete, and Choose emoji are the Task Timer's.
 // Change any text in quotes. Keep {name} as it is. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {
-    list: { note: 'Screen readers only: the name of the list of items.',
+    list: { note: 'Screen readers only: the name of the list of items. In Spanish, an item is a pendiente, not a tarea, so it matches the list’s name, Pendientes.',
       en: 'To Do',
       es: 'Pendientes',
       ru: 'Список дел',
@@ -70,23 +70,7 @@ Board21.words({
       en: 'Clear',
       es: 'Borrar',
       ru: 'Удалить',
-      uk: 'Видалити' },
-
-    'sample.unpack': { note: 'A sample item in a new list, after 🎒. Take things out of the backpack. The class reads it.',
-      en: 'Unpack',
-      es: 'Vaciar la mochila',
-      ru: 'Разобрать рюкзак',
-      uk: 'Розібрати рюкзак' },
-    'sample.morning': { note: 'A sample item in a new list, after ✏️. The first work of the school day.',
-      en: 'Morning work',
-      es: 'Trabajo de la mañana',
-      ru: 'Утреннее задание',
-      uk: 'Ранкове завдання' },
-    'sample.cleanUp': { note: 'A sample item in a new list, after 🧹. Put things away. Glossary: clean up.',
-      en: 'Clean up',
-      es: 'Recoger',
-      ru: 'Уборка',
-      uk: 'Прибирання' }
+      uk: 'Видалити' }
   },
   board: {
     'menu.title': { note: 'Menu row with a check. Shows a title row at the top of the list. Off at first.', en: 'Title' },

@@ -3161,7 +3161,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
 
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
-  ['To Do: three samples, typing, a tap on the box checks it in the accent, a checked item stays put, the 🎉, Title and Emoji symbols, Uncheck all and Clear checked…, one size for box, emoji, and name, and what it saves', async (browser) => {
+  ['To Do: a new list is empty, typing, a tap on the box checks it in the accent, a checked item stays put, the 🎉, Title and Emoji symbols, Uncheck all and Clear checked…, one size for box, emoji, and name, and what it saves', async (browser) => {
     const errors = [];
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
     const { ctx, p, k } = await tdBoard(browser, errors);
@@ -3174,29 +3174,47 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       await p.waitForTimeout(500); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
     };
 
-    // ---- 1. A new window: the three samples, in the window's language, saved at the first change. Typing names an item,
-    // and Enter makes the next one. A long name wraps and is never cut off, at the smallest size and the usual one, and
-    // at the smallest size no word breaks in two: the samples in each language, and long English words. ⋯'s menu stays
-    // inside the window.
+    // ---- 1. A new window: no items, and nothing saved. Add item makes the first item, typing names it, and Enter makes
+    // the next one. A long name wraps and is never cut off, at the smallest size and the usual one, and at the smallest
+    // size no word breaks in two. ⋯'s menu stays inside the window.
     const MIN = await tdMin(p);
-    await part('samples, typing, and a long name', async () => {
-      await ftSize(p, k, MIN.w, MIN.h);
-      const broken = [];
-      for (const lang of ['es', 'ru', 'uk', 'en']) { await setLanguage(p, k, lang); await ftSize(p, k, MIN.w, MIN.h); await p.waitForTimeout(300); broken.push(...(await tdBroken(p, k)).map(w => `${lang}: ${w}`)); }
+    await part('an empty list, typing, and a long name', async () => {
       await ftSize(p, k, 640, 480);
+      const broken = [];
       const a = await tdLook(p, k), was = await tdSaved(p, k);
-      ok(tdNames(a) === [EN.t('sample.unpack'), EN.t('sample.morning'), EN.t('sample.cleanUp')].join(' | ') && a.rows.map(r => r.emoji).join('') === '🎒✏️🧹' && !a.rows.some(r => r.done) && !was,
-        `a new window shows the three samples, none checked, and saves nothing yet (${tdNames(a)}; ${a.rows.map(r => r.emoji).join('')}; ${JSON.stringify(was)})`);
+      ok(a.rows.length === 0 && a.add && !was, `a new window shows no items, only Add item, and saves nothing (${tdNames(a) || 'no items'}; Add item ${a.add}; ${JSON.stringify(was)})`);
+      // Add item's words: beside its + in an empty list, and in line with the names once there are items.
+      const addAt = () => p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => {
+        const R = e => e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(document.querySelector('#add .words'));
+        const n = document.querySelector('#list .name');
+        return { gap: Math.round(g.getBoundingClientRect().left - R(document.querySelector('#add svg')).right), words: Math.round(g.getBoundingClientRect().left), name: n ? Math.round(R(n).left) : null, f: parseFloat(document.body.dataset.f) };
+      });
+      const e0 = await addAt();
+      ok(e0.gap > 0 && e0.gap < e0.f, `in an empty list, Add item’s words sit beside its + (${e0.gap} px apart, the text ${e0.f} px)`);
+      // Add item stays on one line and whole, in each language, at the smallest size and the usual one.
+      const addLine = () => p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => {
+        const w = document.querySelector('#add .words'), g = document.createRange(); g.selectNodeContents(w);
+        return { lines: new Set([...g.getClientRects()].filter(q => q.width > 0.5).map(q => Math.round(q.top))).size, right: Math.round(g.getBoundingClientRect().right), W: innerWidth, text: w.textContent };
+      });
+      const wide = [];
+      for (const lang of ['es', 'ru', 'uk', 'en']) {
+        await setLanguage(p, k, lang);
+        for (const [w, h] of [[MIN.w, MIN.h], [640, 480]]) { await ftSize(p, k, w, h); await p.waitForTimeout(300); const r = await addLine(); wide.push(`${lang} ${w} × ${h}: ${r.text}, ${r.lines} line${r.lines > 1 ? 's' : ''}${r.right > r.W ? ', CUT' : ''}`); }
+      }
+      ok(!wide.some(x => / lines|CUT/.test(x)), `in an empty list, Add item stays on one line and whole (${wide.join('; ')})`);
+      await ftSize(p, k, 640, 480); await p.waitForTimeout(300);
       ok(await tdRows(p, k) === `${MENU('menu.title')} | ✓ ${MENU('menu.emoji')} | ${MENU('menu.uncheck')} (off) | ${MENU('menu.clear')} (off)`,
         `To Do ⌄: Title (off), Emoji symbols (on), then Uncheck all and Clear checked…, greyed with nothing checked (${await tdRows(p, k)})`);
-      await ftTap(p, k, '#list .row:nth-child(1) .name');
-      await p.keyboard.press('Control+A'); await p.keyboard.type('Line up'); await p.waitForTimeout(300);
+      await ftTap(p, k, '#add'); await p.waitForTimeout(200);
+      await p.keyboard.type('Line up'); await p.waitForTimeout(300);
       const s1 = await tdSaved(p, k);
       await p.keyboard.press('Enter'); await p.keyboard.type('Snack'); await p.waitForTimeout(300);
       const s2 = await tdSaved(p, k);
       await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-      ok(!!s1 && s1.items.map(x => x.name).join(' | ') === `Line up | ${EN.t('sample.morning')} | ${EN.t('sample.cleanUp')}` && !!s2 && s2.items.map(x => x.name).join(' | ') === `Line up | Snack | ${EN.t('sample.morning')} | ${EN.t('sample.cleanUp')}`,
-        `typing names the item, saved with the samples as names, and Enter makes the next item after it (${s1 && s1.items.map(x => x.name).join(' | ')}; ${s2 && s2.items.map(x => x.name).join(' | ')})`);
+      const e1 = await addAt();
+      ok(Math.abs(e1.words - e1.name) <= 1, `with items, Add item’s words line up with the names (${e1.words} and ${e1.name})`);
+      ok(!!s1 && s1.items.map(x => x.name).join(' | ') === 'Line up' && !!s2 && s2.items.map(x => x.name).join(' | ') === 'Line up | Snack',
+        `Add item makes the first item, typing names it, and Enter makes the next one (${s1 && s1.items.map(x => x.name).join(' | ')}; ${s2 && s2.items.map(x => x.name).join(' | ')})`);
       await ftPut(p, k, TD_LIST({ long: LONG })); await p.waitForTimeout(400);
       const menus = [];
       for (const [w, h] of [[MIN.w, MIN.h], [640, 480]]) {
@@ -3212,7 +3230,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       }
       await ftPut(p, k, { title: '', items: ['Homework', 'Backpack', 'Breakfast'].map((name, i) => ({ id: 'w' + i, name, emoji: '', done: false })) }); await ftSize(p, k, MIN.w, MIN.h); await p.waitForTimeout(300);
       broken.push(...(await tdBroken(p, k)).map(w => `en: ${w}`));
-      ok(!broken.length, `${MIN.w} × ${MIN.h}: no word breaks in two, in the samples of each language or in Homework, Backpack, and Breakfast (${broken.join('; ') || 'none'})`);
+      ok(!broken.length, `${MIN.w} × ${MIN.h}: no word breaks in two in Homework, Backpack, or Breakfast (${broken.join('; ') || 'none'})`);
       ok(!menus.includes('OUT'), `with a long name, ⋯’s menu stays inside the window and shows all of Delete: {name} (${menus.join('; ')})`);
     });
 

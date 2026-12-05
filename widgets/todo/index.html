@@ -109,6 +109,9 @@
   #add svg { width: calc(var(--f) * .82); height: calc(var(--f) * .82); stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; fill: none; }
   #add .words { padding: var(--pady) 0; font-size: calc(var(--f) * .86); line-height: calc(var(--line) / .86); }
   body:not(.noemoji) #add .words { padding-left: calc(var(--emow) + var(--gap2)); }
+  /* An empty list: Add item's words sit beside its +, with no line above. Once there are items, they line up with the names. */
+  body.empty #add { box-shadow: none; }
+  body.empty:not(.noemoji) #add .words { padding-left: 0; }
   body.locked #add { display: none; }
   #add:focus-visible { outline: 3px solid var(--b21-accent); outline-offset: -3px; }
 
@@ -158,8 +161,7 @@
   <div id="fx" aria-hidden="true"></div>
 <script>
   // Content: { title, items: [{ id, name, emoji, done }] }, the items in order. Board Sync carries it as it does every
-  //   widget's. No content yet: the three samples show, in the window's language, and are saved as names at the first
-  //   change.
+  //   widget's. No content yet: an empty list.
   // Config: { title: false, emoji: true }, the menu's Title and Emoji symbols. Emoji symbols off hides the column and
   //   keeps each item's emoji. Any other key, such as the mockup's checked, box, and cheer, is ignored.
   // A checked item keeps its place. Locked with Widgets still work, only the checkbox takes a tap (Lock everything makes
@@ -171,12 +173,12 @@
   const MAX_ITEMS = 60, MAX_NAME = 120;
   const DEFAULTS = { title: false, emoji: true };
   const ICON_MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>';
-  const SAMPLES = [['🎒', 'sample.unpack'], ['✏️', 'sample.morning'], ['🧹', 'sample.cleanUp']];
-  const SAMPLE_EMOJI = Object.fromEntries(SAMPLES.map(([e, k]) => [k.replace('sample.', 's-'), e]));
+  // A list saved in 2026.12.01-45 can hold its three samples. Each one's emoji still follows its name until one is picked.
+  const SAMPLE_EMOJI = { 's-unpack': '🎒', 's-morning': '✏️', 's-cleanUp': '🧹' };
   const newId = () => 'i' + Math.random().toString(36).slice(2, 9);
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  let items = [], title = '', saved = false;   // saved: the list is the teacher's (false: the samples, not saved yet)
+  let items = [], title = '';
   let config = Object.assign({}, DEFAULTS);
   let locked = false, focused = false, activeId = null;
   const rows = new Map();   // id → its <li>
@@ -199,15 +201,12 @@
     c = c && typeof c === 'object' ? c : {};
     return { title: c.title === true, emoji: c.emoji !== false };
   }
-  function samples() { return SAMPLES.map(([e, k]) => ({ id: k.replace('sample.', 's-'), name: Board21.t(k), emoji: e, done: false })); }
   function setContent(d) {
     const r = readData(d);
-    if (r) { items = r.items; title = r.title; saved = true; }
-    else { items = samples(); title = ''; saved = false; }
-    // A sample's emoji is a suggestion: it follows the name as the teacher types over it, until one is picked.
+    items = r ? r.items : []; title = r ? r.title : '';
     for (const it of items) if (SAMPLE_EMOJI[it.id] && it.emoji === SAMPLE_EMOJI[it.id]) follows.add(it.id);
   }
-  function commit() { saved = true; Board21.save({ title, items: items.map(x => ({ id: x.id, name: x.name, emoji: x.emoji, done: x.done })) }); updateMenu(); }
+  function commit() { Board21.save({ title, items: items.map(x => ({ id: x.id, name: x.name, emoji: x.emoji, done: x.done })) }); updateMenu(); }
   const byId = id => items.find(x => x.id === id);
 
   // ---- The ✓'s ink: white or dark, whichever stands out more on the accent (3:1 or more on every board accent).
@@ -274,6 +273,7 @@
     body.classList.toggle('noemoji', !config.emoji);
     body.classList.toggle('locked', locked);
     body.classList.toggle('focused', focused);
+    body.classList.toggle('empty', !items.length);
     head.hidden = !config.title;
     if (document.activeElement !== titleEl && titleEl.textContent !== title) titleEl.textContent = title;
     editable(titleEl, !locked);
@@ -630,6 +630,13 @@
     if (config.title && title) { const w = wordW(title, 800) * tk; if (w) { const f = across(w, f => K.padx * 2 * f); if (f >= floor) wordF = Math.min(wordF, f); } }
     let lineF = Infinity;
     for (const it of items) if (short(it.name)) { const b = across(textW(it.name.trim(), 700)); if (b >= floor) lineF = Math.min(lineF, b); }
+    // Add item's words on one line: beside the +, and past the emoji's column once there are items.
+    if (!locked) {
+      const side = f => Math.max(K.padx * f, hit - (K.box + K.gap1) * f) + (K.box + K.gap1) * f + K.padx * f
+        + (config.emoji && n ? Math.max(K.emocol * f, hit - K.gap2 * f) + K.gap2 * f : 0);
+      const b = across(textW(addBtn.querySelector('.words').textContent, 650) * .86, side);
+      if (b >= floor) lineF = Math.min(lineF, b);
+    }
     const units = (Math.max(n, 3) + 1) * K.row + K.scroll + (config.title ? tk * K.line + K.pady * 2 + .05 : 0);
     const capF = H / units;
     const fits = f => { body.style.setProperty('--f', f + 'px'); return scroller.scrollHeight <= scroller.clientHeight + 0.5; };
