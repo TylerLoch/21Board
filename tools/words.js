@@ -10,14 +10,19 @@
  *   node tools/words.js --sheet <id>          one Sheet tab as TSV (emoji-school: the emoji picker's School words)
  *   node tools/words.js --sheet board --area <area>   one area of the board's words, such as sync
  *   node tools/words.js --apply <file.tsv>    brings Sheet edits back into the files, then checks
+ *   node tools/words.js --left                how many words board.js still has to move, by section
+ *   node tools/words.js --left --write        writes tools/words-left.json again, taking out what's gone. It never adds
+ *                                             one: with a new word in board.js it writes nothing. --grow lets it add,
+ *                                             for a merge commit only (docs/RELEASING.md)
  *
  * A table is a widget's words.js (or an inline <script> that is one Board21.words(…) call in its page), the common
  * words in sdk/board21.js, the starter's (widgets/_template/index.html, inline), and the words around a widget running
  * as its own app (sdk/app-words.js, id app, shown by sdk/app.js), and the picture cards (widgets/cards.js, id cards: a
  * list of cards that each carry their words, which any widget may load), and the board's own words (board-words.js,
  * id board: English for now, shown by board.js with ui() and by index.html with data-t; see "The board's own words"
- * below). A widget with a table lists its languages in the registry (the starter, in its manifest). The rules:
- * docs/WIDGET-SDK.md, "Languages", and docs/TRANSLATING.md.
+ * below). Until they're all there, tools/words-left.json lists the words still written in board.js, and a new one is a
+ * problem (see "The ratchet" below). A widget with a table lists its languages in the registry (the starter, in its
+ * manifest). The rules: docs/WIDGET-SDK.md, "Languages", and docs/TRANSLATING.md.
  * The emoji picker's School words (tools/emoji-school.js) aren't a table, so the count leaves them out. They're checked
  * too, and they get a Sheet tab, id emoji-school: a line for each picture's class words and each name. --apply puts
  * edits back in that file, keeps its layout, and rebuilds sdk/emoji/school.json.
@@ -34,7 +39,22 @@ const COLUMNS = ['Key', 'Form', 'Hint', 'Section', 'Note', 'Max', 'English', 'Es
 const META = ['note', 'max', 'fill', 'to'];
 const SECTIONS = ['window', 'board', 'dynamic'];
 const FORM_ORDER = ['zero', 'one', 'two', 'few', 'many', 'other'];
-const LIST = /,\s+[^,]*?[^,\s]\s+(and|or|nor)\s/i;   // (tests/suites/board.js, the Oxford comma)
+const LIST = /,\s+([^,]*?[^,\s])\s+(and|or|nor)\s+([^\s,]+)/gi;   // (tests/suites/board.js, the Oxford comma)
+// A comma that opens a phrase, not a list: “, such as A or B”, “, unless A or B”, “, here and on your other devices”.
+// Unless the item after the "and" starts the same way, as in “as you work, when it opens and when …”.
+const OPENS = /^(and|or|nor|but|so|such|like|unless|including|except|if|here)$/i;
+// The Oxford commas a sentence lacks: each "and", "or", or "nor" it needs one before. "2 or more" is a count.
+function listMisses(s) {
+  const first = t => ((/^[“"‘(]*([^\s“"‘(]+)/.exec(t) || [])[1] || '').toLowerCase(), out = [];
+  for (const m of s.matchAll(LIST)) {
+    const y = first(m[1]), z = first(m[3]);
+    if (OPENS.test(y) && y !== z) continue;
+    if (/^or$/i.test(m[2]) && /^(more|less|fewer|later)\b/i.test(z)) continue;
+    out.push(m[2]);
+  }
+  return out;
+}
+const listMiss = s => listMisses(s)[0] || null;
 const HTML_ATTRS = ['aria-label', 'title', 'placeholder', 'alt'];
 // Words we never use, by stem, in their own language. es tonto means dumb. The rest carry a sexual sense in
 // children's text (docs/GLOSSARY.md).
@@ -616,6 +636,95 @@ function boardHtml(f, text, named, differs) {
 }
 const Words_placeholders = s => Array.from(new Set(Array.from(String(s).matchAll(/\{([A-Za-z0-9]+)\}/g), m => m[1])));
 
+// ---- The ratchet: the words still written in board.js, until each has a row. tools/wordy.js finds the text in board.js
+// that reads like words. tools/words-left.json lists what it found, each text with the code just before it when it was
+// listed, sorted, with no line numbers, so it changes only when words do. Text the list doesn't hold is a problem, by its
+// line. So is an entry board.js no longer has, until --left --write takes it out. The list only shrinks: a merge commit
+// may grow it with --grow (docs/RELEASING.md). No list is an empty one. It counts by text, so a word that moves to ui()
+// while a copy of it turns up elsewhere in the same change goes unseen.
+const LEFT = 'tools/words-left.json';
+const LEFT_NOTE = 'Words still written in board.js, each with the code just before it. Give each a row in board-words.js, then run node tools/words.js --left --write. The list only shrinks.';
+let wordyLast = null;   // (the last board.js scanned: tests/words.js checks the real files more than once)
+function wordyRuns(src) {
+  if (!wordyLast || wordyLast.src !== src) wordyLast = { src, runs: require('./wordy.js').wordy(src) };
+  return wordyLast.runs;
+}
+const byText = (a, b) => (a.text !== b.text ? (a.text < b.text ? -1 : 1) : a.before === b.before ? 0 : a.before < b.before ? -1 : 1);
+function leftText(entries) {
+  const rows = entries.map(e => ({ text: e.text, before: e.before })).sort(byText).map(e => `    { "text": ${JSON.stringify(e.text)}, "before": ${JSON.stringify(e.before)} }`);
+  return `{\n  "note": ${JSON.stringify(LEFT_NOTE)},\n  "left": [${rows.length ? '\n' + rows.join(',\n') + '\n  ' : ''}]\n}\n`;
+}
+// The list: { entries, text }, or { problem }. With no file, an empty list.
+function readLeft(r) {
+  if (!r.has(LEFT)) return { entries: [], text: null };
+  const text = r.read(LEFT);
+  let data;
+  try { data = JSON.parse(text); } catch (e) { return { problem: `${LEFT} can’t be read. ${sentence(String(e && e.message || e))}` }; }
+  if (!data || !Array.isArray(data.left) || data.left.some(e => !e || typeof e.text !== 'string' || typeof e.before !== 'string')) return { problem: `${LEFT}: it holds a note and left, a list of { "text", "before" }.` };
+  return { entries: data.left, text };
+}
+// Each run takes an entry with its text and the code before it, then any entry left with its text. So a run board.js
+// has beyond the list is the new one, by its line, and an entry keeps the code it was listed with until it goes.
+// Returns { added: runs, kept: entries, gone: [{ text, n }] }.
+function leftCompare(entries, runs) {
+  const free = new Map(), used = new Set(), added = [], rest = [];
+  for (const e of entries) for (const k of [e.text + '\u0000' + e.before, e.text]) { if (!free.has(k)) free.set(k, []); free.get(k).push(e); }
+  const claim = k => { const a = free.get(k); while (a && a.length) { const e = a.shift(); if (!used.has(e)) { used.add(e); return e; } } return null; };
+  for (const x of runs) if (!claim(x.text + '\u0000' + x.before)) rest.push(x);
+  for (const x of rest) if (!claim(x.text)) added.push(x);
+  const kept = entries.filter(e => used.has(e)), gone = new Map();
+  for (const e of entries) if (!used.has(e)) gone.set(e.text, (gone.get(e.text) || 0) + 1);
+  return { added, kept, gone: [...gone].map(([text, n]) => ({ text, n })) };
+}
+const newWords = added => added.map(x => `board.js line ${x.line}: “${x.text}” has no row. Add it to board-words.js and show it with ui().`);
+const goneText = gone => { const n = gone.reduce((a, g) => a + g.n, 0); return `${LEFT} lists ${n.toLocaleString('en-US')} ${n === 1 ? 'text' : 'texts'} board.js no longer has, such as ${endQuote(gone[0].text)}`; };
+function ratchet(r) {
+  if (!r.has('board.js')) return [];
+  const rd = readLeft(r);
+  if (rd.problem) return [rd.problem];
+  const { added, gone } = leftCompare(rd.entries, wordyRuns(r.read('board.js'))), out = newWords(added);
+  if (gone.length) out.push(goneText(gone) + ' Run node tools/words.js --left --write.');
+  else if (rd.text != null && !added.length && leftText(rd.entries) !== rd.text) out.push(`${LEFT} isn’t laid out. Run node tools/words.js --left --write.`);
+  return out;
+}
+// board.js's numbered sections: “  // 10. Widget Picker panel” under a line of = or -, named up to a colon or a
+// bracket. A part's end, such as “// ---- (end of section 12b)”, goes back to the section it was in. [{ line, name }]
+function sectionsOf(src) {
+  const lines = src.split('\n'), out = [], open = [];
+  for (let i = 1; i < lines.length; i++) {
+    const m = /^ {2}\/\/ (\d+[a-z]?\. [^:(]*[^:(\s])/.exec(lines[i]);
+    if (m && /^ {2}\/\/ [=-]{20,}$/.test(lines[i - 1])) { open.push(m[1]); out.push({ line: i + 1, name: m[1] }); }
+    else if (/^ {2}\/\/ -+ \(?end of /.test(lines[i]) && open.length > 1) { open.pop(); out.push({ line: i + 1, name: open[open.length - 1] }); }
+  }
+  return out;
+}
+// --left: what's left now, by section, and how it stands against the list. Returns { runs, counts: [[section, n]],
+// added, gone, problem, text: the list as --left --write would write it, was: the list's own text }.
+function left(opts = {}) {
+  const r = reader(opts), src = r.has('board.js') ? r.read('board.js') : '', runs = wordyRuns(src), rd = readLeft(r);
+  const secs = sectionsOf(src), counts = new Map();
+  for (const x of runs) {
+    let name = 'Before the first section';
+    for (const sec of secs) { if (sec.line > x.line) break; name = sec.name; }
+    counts.set(name, (counts.get(name) || 0) + 1);
+  }
+  const cmp = rd.problem ? { added: runs, kept: [], gone: [] } : leftCompare(rd.entries, runs);
+  return { runs, counts: [...counts], added: cmp.added, gone: cmp.gone, problem: rd.problem || null, text: leftText(cmp.kept.concat(cmp.added)), was: rd.problem ? null : rd.text };
+}
+// --left --write: the list less what's gone, or nothing when board.js has a word it doesn't hold (with grow, a merge
+// commit's way in, it adds them). What stays is written as it was, so the list changes only when words do.
+// Returns { text: what to write, or null, messages, refused }.
+function leftWrite(opts = {}) {
+  const l = left(opts), fmt = n => n.toLocaleString('en-US');
+  if (l.added.length && !opts.grow) {
+    return { text: null, refused: true, messages: (l.problem ? [l.problem] : newWords(l.added)).concat(`Nothing was written: ${LEFT} only shrinks. A merge commit may pass --grow.`) };
+  }
+  if (l.added.length) return { text: l.text, refused: false, messages: [`${LEFT}: ${fmt(l.added.length)} added, ${fmt(l.runs.length)} left. Name them in the merge commit:`].concat(l.added.map(x => `  “${x.text}” (board.js line ${x.line})`)) };
+  if (l.text === l.was || (!l.runs.length && l.was == null)) return { text: null, refused: false, messages: [`${LEFT} is up to date. ${fmt(l.runs.length)} left.`] };
+  const n = l.gone.reduce((a, g) => a + g.n, 0);
+  return { text: l.text, refused: false, messages: [n ? `${LEFT}: ${fmt(n)} gone, ${fmt(l.runs.length)} left.` : `${LEFT}: written again. ${fmt(l.runs.length)} left.`] };
+}
+
 // ---- The check.
 function check(opts = {}) {
   const r = reader(opts), problems = [], list = [];
@@ -656,9 +765,11 @@ function check(opts = {}) {
         else if (t.boardTable && !BOARD_AREAS.includes(k.split('.')[0])) problems.push(`${at(row.line)}: ${k} needs one of the board’s areas first, such as common or picker. BOARD_AREAS in tools/words.js lists them.`);
         if (!row.isObj || !v || typeof v !== 'object' || Array.isArray(v)) { problems.push(`${at(row.line)}: ${k} needs braces: ${sec === 'board' ? '{ en: … }' : '{ en: …, es: …, ru: …, uk: … }'}.`); continue; }
         if (t.cards) for (const f of Object.keys(v)) { if (!META.includes(f) && !CARD_FIELDS.includes(f) && !LANGS.includes(f)) problems.push(`${at(row.line)}: ${k || 'a card'} has “${f}”. A card takes key, word, pic, group, min, only, note, and its languages.`); }
-        else for (const f of Object.keys(v)) if (!META.includes(f) && !LANGS.includes(f)) problems.push(`${at(row.line)}: ${k} has “${f}”. A row takes note, max, fill, to, and its languages.`);
+        else for (const f of Object.keys(v)) if (!META.includes(f) && !LANGS.includes(f) && !(t.boardTable && f === 'noList')) problems.push(`${at(row.line)}: ${k} has “${f}”. A row takes note, max, fill, to, and its languages.`);
         if (loads && cardWords.has(k)) problems.push(`${at(row.line)}: ${k} is a picture card’s word too, in ${CARDS}. Use another key.`);
         if (v.to !== undefined && v.to !== 'teacher') problems.push(`${ln('to')}: ${k}’s to can only be 'teacher'.`);
+        // (a board row whose English only looks like a list to the comma check: its English can't change)
+        if (t.boardTable && v.noList !== undefined && v.noList !== true) problems.push(`${ln('noList')}: ${k}’s noList can only be true.`);
         if (v.max !== undefined && !(Number.isInteger(v.max) && v.max > 0)) problems.push(`${ln('max')}: ${k}’s max is a number of characters, such as 6.`);
         // Languages: window rows all four, board rows English only, and all the board's own words.
         const langs = sec === 'window' && !t.boardTable ? LANGS : ['en'];
@@ -717,10 +828,13 @@ function check(opts = {}) {
           const never = NEVER[l] && new RegExp(`(?<!\\p{L})(?:${NEVER[l].join('|')})\\p{L}*`, 'iu').exec(s);
           if (never) problems.push(`${ln(l)}: ${k} in ${NAME[l]} has “${never[0]}”. Never use it.`);
         }
-        // English voice: the Oxford comma.
+        // English voice: the Oxford comma. A board row with noList: true lets the first "and" or "or" the check would
+        // flag in each English form through, such as “To leave, restart the device or ask …”. It must need it.
         let c;
-        for (const s of strings(v.en)) for (const sn of sentences(s)) if ((c = LIST.exec(sn))) { problems.push(`${ln('en')}: ${k} in English needs a comma before “${c[1].toLowerCase()}”.`); break; }
-        if (typeof v.note === 'string') for (const sn of sentences(v.note)) if ((c = LIST.exec(sn))) { problems.push(`${ln('note')}: ${k}’s note needs a comma before “${c[1].toLowerCase()}”.`); break; }
+        const noList = t.boardTable && v.noList === true, misses = s => sentences(s).flatMap(listMisses);
+        if (noList && !strings(v.en).some(s => misses(s).length)) problems.push(`${ln('noList')}: ${k} doesn’t need noList. Take it out.`);
+        for (const s of strings(v.en)) if ((c = misses(s)[noList ? 1 : 0])) problems.push(`${ln('en')}: ${k} in English needs a comma before “${c.toLowerCase()}”.`);
+        if (typeof v.note === 'string') for (const sn of sentences(v.note)) if ((c = listMiss(sn))) { problems.push(`${ln('note')}: ${k}’s note needs a comma before “${c.toLowerCase()}”.`); break; }
       }
     }
     // dynamic: key prefixes the code builds.
@@ -762,7 +876,7 @@ function check(opts = {}) {
     for (const sec of ['window', 'board']) for (const x of rowsOf(sec)) rowSec.set(x.key, sec);
     if (loads) for (const w of cardWords) if (!rowSec.has(w)) rowSec.set(w, 'window');
     const quoted = new Set();
-    if (t.boardTable) problems.push(...boardFiles(r, t, rowsOf('board'), quoted, Words));
+    if (t.boardTable) problems.push(...boardFiles(r, t, rowsOf('board'), quoted, Words), ...ratchet(r));
     for (const f of t.boardTable ? [] : t.files) {
       let text = r.read(f);
       if (t.inline && f === t.file) text = text.slice(0, t.cut[0]) + text.slice(t.cut[0], t.cut[1]).replace(/[^\n]/g, ' ') + text.slice(t.cut[1]);
@@ -1077,12 +1191,12 @@ function apply(tsv, opts = {}) {
   return { writes, messages, changes, conflicts };
 }
 
-module.exports = { ROOT, HINTS, COLUMNS, loadRegion, parse, parseCards, cards, check, summary, layout, list, glossary, sheet, apply };
+module.exports = { ROOT, HINTS, COLUMNS, LEFT, loadRegion, parse, parseCards, cards, check, summary, layout, list, glossary, sheet, apply, left, leftWrite };
 
 // ---- The command line.
 if (require.main === module) {
   const args = process.argv.slice(2), cmd = args[0];
-  const USAGE = 'Usage: node tools/words.js [--format [file…] | --list <id> | --glossary <id> | --sheet <id> [--area <area>] | --apply <file.tsv>]';
+  const USAGE = 'Usage: node tools/words.js [--format [file…] | --list <id> | --glossary <id> | --sheet <id> [--area <area>] | --apply <file.tsv> | --left [--write [--grow]]]';
   const run = () => { const res = check(); res.problems.forEach(p => console.log(p)); console.log(summary(res)); return res.problems.length ? 1 : 0; };
   try {
     if (!cmd) process.exitCode = run();
@@ -1104,6 +1218,22 @@ if (require.main === module) {
       res.messages.forEach(m => console.log(m));
       for (const [f, text] of Object.entries(res.writes)) fs.writeFileSync(path.join(ROOT, f), text);
       process.exitCode = run() || (res.conflicts ? 1 : 0);
+    } else if (cmd === '--left' && (args.length === 1 || (args[1] === '--write' && (args.length === 2 || (args.length === 3 && args[2] === '--grow'))))) {
+      if (args[1] === '--write') {
+        const res = leftWrite({ grow: args[2] === '--grow' });
+        res.messages.forEach(m => console.log(m));
+        if (res.text != null) fs.writeFileSync(path.join(ROOT, LEFT), res.text);
+        process.exitCode = res.refused ? 1 : 0;
+      } else {
+        const l = left(), fmt = n => n.toLocaleString('en-US'), width = Math.max(0, ...l.counts.map(([name]) => name.length));
+        console.log(`${fmt(l.runs.length)} left in board.js${l.runs.length ? ', by section:' : '.'}`);
+        for (const [name, n] of l.counts) console.log(`  ${name.padEnd(width)}  ${String(n).padStart(4)}`);
+        if (l.problem) console.log(l.problem);
+        else {
+          if (l.added.length) console.log(`${fmt(l.added.length)} of them ${l.added.length === 1 ? 'isn’t' : 'aren’t'} in ${LEFT}. Run node tools/words.js to see ${l.added.length === 1 ? 'it' : 'them'}.`);
+          if (l.gone.length) console.log(goneText(l.gone) + ' Run node tools/words.js --left --write.');
+        }
+      }
     } else { console.log(USAGE); process.exitCode = 2; }
   } catch (e) { console.log(e.message); process.exitCode = 1; }
 }

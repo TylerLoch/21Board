@@ -124,6 +124,9 @@ Resolve each conflict hunk by hunk. Never take a whole file from one side.
 If the main branch moved since the branch was made, the stamp's lines in `sw.js`, `index.html`, `board-words.js`,
 and `sdk/app.js` conflict. Never fix them by hand. Stamp again instead. Then commit with the spec's trailers.
 
+While tools/words-left.json is there, never fix it by hand either. If it conflicts, take main's copy. Then run
+`node tools/words.js --left --write --grow`, and name the words it adds in the commit message.
+
 If the main branch moved, test the merge before you push it:
 
 ```bash
