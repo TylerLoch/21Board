@@ -3117,8 +3117,8 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
         [guide, 'Settings › Advanced › Back up now saves every page in one .21board file. Keep it in your school Google Drive or on a USB drive.']];
       for (const [where, line] of lines) ok(where.includes(line), `the Teacher Guide: “${line}”`);
       ok(!OWN.test(guide), 'the Teacher Guide never says “your own Google Drive” or “your Google Drive”');
-      const app = ['board.js', 'index.html'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n').filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n')).join('\n');
-      ok(!OWN.test(app), 'board.js and index.html say no “your own Google Drive” or “your Drive folder” to a teacher');
+      const app = ['board.js', 'board-words.js', 'index.html'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n').filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n')).join('\n');
+      ok(!OWN.test(app), 'board.js, board-words.js, and index.html say no “your own Google Drive” or “your Drive folder” to a teacher');
       // Board Sync's set-up says it.
       const D = await driveDevice(browser); D.p.on('pageerror', e => errors.push('[sync] ' + e.message));
       await D.p.goto(BASE); await boardUp(D.p);

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="1dfa3d3b">
+<html lang="en" data-build="7c96d703">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -1204,7 +1204,7 @@
   <div id="shape-hint" role="note" hidden></div>
   <button class="picker-btn left" data-side="left" aria-label="Widget Picker" aria-haspopup="dialog" aria-expanded="false"></button>
   <button class="picker-btn right" data-side="right" aria-label="Widget Picker" aria-haspopup="dialog" aria-expanded="false"></button>
-  <div id="boot-note">21Board is slow to start. Check your connection and reload the page.</div>
+  <div id="boot-note" data-t-none>21Board is slow to start. Check your connection and reload the page.</div>
 
   <div id="panel" class="panel" role="dialog" aria-label="Widget Picker">
     <div class="panel-widgets" role="list"></div>
@@ -1260,9 +1260,10 @@
   <input type="file" id="import-input" accept=".21board,application/json" hidden>
   <input type="file" id="photo-input" accept="image/*" hidden>
 
-  <noscript><div style="position:fixed;inset:0;display:grid;place-items:center;background:#fff;color:#111;font:18px system-ui">21Board needs JavaScript turned on.</div></noscript>
+  <noscript data-t-none><div style="position:fixed;inset:0;display:grid;place-items:center;background:#fff;color:#111;font:18px system-ui">21Board needs JavaScript turned on.</div></noscript>
 
   <script src="widgets/registry.js"></script>
+  <script src="board-words.js"></script>
   <script src="widgets/youtube-player/video-links.js"></script>
   <script src="board.js"></script>
 </body>

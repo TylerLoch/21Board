@@ -6,8 +6,10 @@
  *   1. the real tables pass: every widget with a words.js, the common words, and the starter's (widgets/_template),
  *      with no problems;
  *   2. each rule of tools/words.js bites once, on one small broken copy each, with its file and line, and the widgets
- *      that list their languages are the ones with a table, but those still to come (NOT_YET);
- *   3. the layout: --format leaves every real table as it is, and lays out a scrambled copy;
+ *      that list their languages are the ones with a table, but those still to come (NOT_YET); and the board's own
+ *      words, board-words.js, against a small board.js, index.html, and sw.js of the tests' own (BOARD_TABLE);
+ *   3. the layout: --format leaves every real table as it is, and lays out a scrambled copy, the board's with its
+ *      // ---- headers;
  *   4. the Sheet: --sheet's columns, plural lines and hints, and --apply's changes, conflicts, and English edits; and
  *      the emoji picker's School words, a tab of their own;
  *   5-12. the engine: lookup, plurals, placeholders, numbers and dates, frame names and addresses, the pseudo
@@ -137,9 +139,9 @@ try {
     [FIX_PAGE]: FIX_HTML
   };
 } catch (e) { loadError = loadError || e.message; }
-// (the real starter, widgets/_template/index.html, the apps' words, sdk/app-words.js, and the picture cards,
-// widgets/cards.js, left out: tools/words.js checks them with the widgets)
-const fixture = (changes = {}) => Object.assign({ 'widgets/_template/index.html': null, 'sdk/app-words.js': null, 'widgets/cards.js': null }, FIXTURE, changes);
+// (the real starter, widgets/_template/index.html, the apps' words, sdk/app-words.js, the picture cards,
+// widgets/cards.js, and the board's words, board-words.js, left out: tools/words.js checks them with the widgets)
+const fixture = (changes = {}) => Object.assign({ 'widgets/_template/index.html': null, 'sdk/app-words.js': null, 'widgets/cards.js': null, 'board-words.js': null }, FIXTURE, changes);
 const fixTable = () => W.parse(FIX, FIXTURE[FIX]);
 
 // ---- 1. The real tables pass.
@@ -147,7 +149,7 @@ test('the real tables: every widget with a words.js, and the common words, with 
   need();
   const box = { self: {} };
   vm.runInNewContext(read('widgets/registry.js'), box);
-  const want = box.self.BOARD21_WIDGETS.filter(w => !w.external && fs.existsSync(path.join(ROOT, path.dirname(w.entry), 'words.js'))).map(w => w.id).concat('common', '_template', 'app', 'cards');
+  const want = box.self.BOARD21_WIDGETS.filter(w => !w.external && fs.existsSync(path.join(ROOT, path.dirname(w.entry), 'words.js'))).map(w => w.id).concat('common', '_template', 'app', 'cards', 'board');
   const r = W.check();
   eq(r.tables.map(t => t.id).sort(), want.sort(), 'tables');
   eq(r.problems, [], 'problems');
@@ -351,6 +353,120 @@ test('node tools/words.js --format with a file that isn’t there', () => {
   yes(p.status === 1 && p.stdout === 'widgets/nope/words.js isn’t there.\n', `exit ${p.status}: ${p.stdout}${p.stderr}`);
 });
 
+// ---- The board's own words: board-words.js, with board.js, index.html, and sw.js, in memory, and no widgets.
+const BW = 'board-words.js';
+const BOARD_TABLE = `// Fixture: the board's own words.
+self.BOARD21_WORDS = {
+  board: {
+    // ---- The Widget Picker.
+    'picker.title': { note: 'Heading over the Widget Picker.',
+      en: 'Widgets' },
+    'picker.count': { note: 'How many widgets the board has.',
+      en: { one: '{n} widget', other: '{n} widgets' } },
+    'picker.help': { en: 'Tap a widget to add it. <b>Hold</b> to pin it.' },
+    'picker.lock': { en: 'Lock' },
+
+    // ---- The empty board.
+    'desk.tap': { en: 'Tap {icon} in either bottom corner to open a widget.' },
+    'desk.rescue': { en: 'Windows gone? {go}' },
+    'desk.rescueGo': { en: 'Go back to an earlier version' },
+    'look.dark': { en: 'Dark' },
+    'look.light': { en: 'Light' },
+
+    // ---- Messages.
+    'startup.fail': { note: 'Shown when the board can’t start.',
+      en: 'Something went wrong.' },
+    'toast.saved': { en: 'Saved {name}.' },
+    'offline.notYet': { en: 'Not available offline yet' }
+  },
+  dynamic: ['look.']
+};
+self.BOARD21_WORDS_BUILD = '0123abcd';
+`;
+const BOARD_JS = `(() => {
+  // ui('picker.gone') in a comment names nothing.
+  const t = n => n;   // (a t( that isn't a word: board.js has its own scan)
+  t('done');
+  const title = ui('picker.title');
+  const count = n => ui('picker.count', { n });
+  const help = ui.html('picker.help');
+  const mode = dark => ui('look.' + (dark ? 'dark' : 'light'));
+  const fail = () => ui.boot('startup.fail', 'Something went wrong.');
+  if (ui.has('toast.saved')) t(ui('toast.saved', { name: 'Board 1' }));
+})();
+`;
+const BOARD_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>21Board</title>
+</head>
+<body>
+  <div id="boot-note" data-t-none>Starting 21Board…</div>
+  <noscript data-t-none>Turn on JavaScript to use 21Board.</noscript>
+  <h2 translate="no" data-t="picker.title">Widgets</h2>
+  <button id="lock" aria-label="Lock" data-t-aria-label="picker.lock" data-t="picker.lock">Lock</button>
+  <div class="small" data-t="desk.tap">Tap <svg data-t-part="icon" viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg> in either bottom corner to open a widget.</div>
+  <div class="rescue" data-t="desk.rescue" hidden>Windows gone? <button data-t-part="go" data-t="desk.rescueGo">Go back to an earlier version</button></div>
+  <script src="board-words.js"></script>
+  <script src="board.js"></script>
+</body>
+</html>
+`;
+const BOARD_SW = `const offline = () => '<p>' + /* words: offline.notYet */ 'Not available offline yet' + '</p>';
+`;
+const boardFixture = (changes = {}) => Object.assign({
+  'widgets/registry.js': 'self.BOARD21_WIDGETS = [];\n', 'widgets/_template/index.html': null, 'sdk/app-words.js': null, 'widgets/cards.js': null,
+  [BW]: BOARD_TABLE, 'board.js': BOARD_JS, 'index.html': BOARD_HTML, 'sw.js': BOARD_SW
+}, changes);
+const BOARD_FILES = { [BW]: BOARD_TABLE, 'board.js': BOARD_JS, 'index.html': BOARD_HTML, 'sw.js': BOARD_SW };
+test('the board fixture alone has no problems', () => {
+  need();
+  const r = W.check({ files: boardFixture() });
+  eq([r.tables.map(t => t.id), r.problems], [['common', 'board'], []], 'tables and problems');
+});
+// The apps' words with one row's note naming a board row (sdk/app-words.js, the real one).
+const twin = key => { const text = read('sdk/app-words.js'); return swap(text, "The board\\'s windows say the same.", `Same as the board’s ${key}.`); };
+const BOARD_BITES = [
+  ['ui() with no row', 'board.js', t => swap(t, "ui('picker.title')", "ui('picker.nope')"), t => `board.js line ${lineOf(t, 'picker.nope')}: no row for picker.nope.`],
+  ['a row nobody uses', BW, t => swap(t, "    'picker.lock': { en: 'Lock' },\n", "    'picker.lock': { en: 'Lock' },\n    'picker.extra': { en: 'More' },\n"), t => `${BW} line ${lineOf(t, "'picker.extra'")}: picker.extra isn’t used. Remove it, or add its prefix to dynamic.`],
+  ['a window section', BW, t => swap(t, '  board: {\n', "  window: {\n    'picker.more': { en: 'More' }\n  },\n  board: {\n"), t => `${BW} line ${lineOf(t, 'window:')}: the board’s words are English for now. Put them in board, not window.`],
+  ['a row with Spanish', BW, t => swap(t, "'picker.lock': { en: 'Lock' }", "'picker.lock': { en: 'Lock', es: 'Bloquear' }"), t => `${BW} line ${lineOf(t, "es: 'Bloquear'")}: picker.lock has Spanish. The board’s words are English for now.`],
+  ['a key with an unknown area', BW, t => swap(t, "'toast.saved':", "'note.saved':"), t => `${BW} line ${lineOf(t, "'note.saved'")}: note.saved needs one of the board’s areas first, such as common or picker. BOARD_AREAS in tools/words.js lists them.`],
+  ['a plural row with no other', BW, t => swap(t, "en: { one: '{n} widget', other: '{n} widgets' }", "en: { one: '{n} widget' }"), t => `${BW} line ${lineOf(t, "en: { one: '{n} widget' }")}: picker.count in English needs one and other.`],
+  ['a board table not laid out', BW, t => swap(t, "'look.dark': { en: 'Dark' },", "'look.dark': {en: 'Dark'},"), () => `${BW} isn’t laid out. Run node tools/words.js --format.`],
+  ['an HTML row shown with ui()', 'board.js', t => swap(t, "ui.html('picker.help')", "ui('picker.help')"), t => `board.js line ${lineOf(t, "ui('picker.help')")}: picker.help holds HTML. Show it with ui.html().`],
+  ['ui.boot whose English doesn’t match', 'board.js', t => swap(t, "'Something went wrong.'", "'Something broke.'"), t => `board.js line ${lineOf(t, 'Something broke.')}: “Something broke.” doesn’t match startup.fail in English, “Something went wrong.”`],
+  ['ui.boot whose English isn’t in quotes', 'board.js', t => swap(t, "'Something went wrong.')", 'msg)'), t => `board.js line ${lineOf(t, 'ui.boot(')}: ui.boot('startup.fail', …) needs its English in quotes.`],
+  ['index.html text with no data-t', 'index.html', t => swap(t, '  <script src="board-words.js">', '  <p>Ready</p>\n  <script src="board-words.js">'), t => `index.html line ${lineOf(t, '<p>Ready')}: “Ready” isn’t in the words table. Add data-t with its key.`],
+  ['index.html label with no data-t-aria-label', 'index.html', t => swap(t, ' data-t-aria-label="picker.lock"', ''), t => `index.html line ${lineOf(t, 'id="lock"')}: “Lock” isn’t in the words table. Add data-t-aria-label with its key.`],
+  ['a data-t whose English doesn’t match', 'index.html', t => swap(t, '>Lock</button>', '>Lock it</button>'), t => `index.html line ${lineOf(t, 'Lock it')}: “Lock it” doesn’t match picker.lock in English, “Lock”.`],
+  ['translate="no" text is still checked', 'index.html', t => swap(t, '>Widgets</h2>', '>Widget list</h2>'), t => `index.html line ${lineOf(t, 'Widget list')}: “Widget list” doesn’t match picker.title in English, “Widgets”.`],
+  ['parts: the text around them doesn’t match', 'index.html', t => swap(t, '</svg> in either bottom corner', '</svg> in a bottom corner'), t => `index.html line ${lineOf(t, 'in a bottom corner')}: “Tap in a bottom corner to open a widget.” doesn’t match desk.tap in English, “Tap {icon} in either bottom corner to open a widget.”`],
+  ['a data-t-part whose row has no {part}', BW, t => swap(t, "'Windows gone? {go}'", "'Windows gone?'"), () => `index.html line ${lineOf(BOARD_HTML, 'data-t-part="go"')}: desk.rescue has no {go}. Add it where the part goes.`],
+  ['a data-t-part with no data-t on its parent', 'index.html', t => swap(t, ' data-t="desk.tap"', ''), t => `index.html line ${lineOf(t, 'data-t-part="icon"')}: data-t-part="icon" needs data-t on its parent.`],
+  ['an sw.js copy that doesn’t match', 'sw.js', t => swap(t, "'Not available offline yet'", "'Not offline yet'"), t => `sw.js line ${lineOf(t, 'Not offline yet')}: “Not offline yet” doesn’t match offline.notYet in English, “Not available offline yet”.`],
+  ['an sw.js copy with no row', 'sw.js', t => swap(t, 'offline.notYet', 'offline.gone'), t => `sw.js line ${lineOf(t, 'offline.gone')}: no row for offline.gone.`],
+  ['an app row the same as a board row with no row', 'sdk/app-words.js', () => twin('picker.gone'), t => `sdk/app-words.js line ${lineOf(t, 'picker.gone')}: menu’s note names the board’s picker.gone, which has no row.`],
+  ['an app row the same as a board row whose English differs', 'sdk/app-words.js', () => twin('picker.lock'), t => `sdk/app-words.js line ${lineOf(t, 'picker.lock')}: “Window menu” doesn’t match the board’s picker.lock in English, “Lock”.`]
+];
+for (const [name, file, change, want] of BOARD_BITES) {
+  test(`each board rule bites: ${name}`, () => {
+    need();
+    const after = change(BOARD_FILES[file] || ''), expect = want(after);
+    const r = W.check({ files: boardFixture({ [file]: after }) });
+    yes(r.problems.includes(expect), `want “${expect}” in:\n${r.problems.join('\n') || '(no problems)'}`);
+  });
+}
+test('the board’s words: a file with code after its table, and --sheet board --area with one area', () => {
+  need();
+  const r = W.check({ files: boardFixture({ [BW]: 'self.BOARD21_WORDS = { board: {} };\nwindow.x = 1;\n' }) });
+  eq(r.problems, [`${BW}: it holds one self.BOARD21_WORDS = { … };, its build line, and comments. Nothing else.`], 'code after the table');
+  const keys = opts => W.sheet('board', Object.assign({ files: boardFixture() }, opts)).trim().split('\n').slice(1).map(l => l.split('\t')[0]);
+  eq(keys({ area: 'desk' }), ['desk.tap', 'desk.rescue', 'desk.rescueGo'], 'the desk area only');
+  eq(new Set(keys({})).size, 12, 'every row');
+});
+
 // ---- 3. Layout.
 test('--format leaves every real table as it is', () => {
   need();
@@ -373,6 +489,22 @@ test('--format lays out a scrambled copy, lists the common words the page uses, 
   eq(W.layout(FIX, once, { files: fixture() }) === once, true, 'twice');
   const sdk = read(SDK), sdk2 = sdk.replace(/\n {8}(en|es|ru|uk): /g, ' $1: ');
   yes(sdk2 !== sdk && W.layout(SDK, sdk2) === sdk, 'the common words region, laid out again');
+});
+
+test('--format leaves the board’s words as they are: the real file with its build line, and the fixture’s // ---- headers', () => {
+  need();
+  const real = read(BW);
+  yes(/^self\.BOARD21_WORDS = \{$/m.test(real) && /\nself\.BOARD21_WORDS_BUILD = '[0-9a-f]*';\n$/.test(real), 'the real file: its table, then its build line');
+  eq(W.layout(BW, real) === real, true, 'the real file');
+  const scrambled = BOARD_TABLE
+    .replace("'picker.title': { note: 'Heading over the Widget Picker.',\n      en: 'Widgets' },", "'picker.title': { en: 'Widgets', note: 'Heading over the Widget Picker.' },")
+    .replace("'picker.lock': { en: 'Lock' }", '"picker.lock":{en:\'Lock\'}')
+    .replace('\n\n    // ---- Messages.', '\n\n\n    // ---- Messages.');
+  yes(scrambled !== BOARD_TABLE, 'scrambled');
+  const once = W.layout(BW, scrambled, { files: boardFixture() });
+  eq(once === BOARD_TABLE, true, 'laid out as the fixture:\n' + once);
+  eq((once.match(/^ {4}\/\/ ---- .*$/gm) || []).length, 3, 'its three headers');
+  eq(W.layout(BW, once, { files: boardFixture() }) === once, true, 'twice');
 });
 
 // ---- 4. The Sheet.

@@ -8,14 +8,16 @@
  *   node tools/words.js --list <id>           every row of one table (common: the common words)
  *   node tools/words.js --glossary <id>       each row beside the docs/GLOSSARY.md entries its English uses
  *   node tools/words.js --sheet <id>          one Sheet tab as TSV (emoji-school: the emoji picker's School words)
+ *   node tools/words.js --sheet board --area <area>   one area of the board's words, such as sync
  *   node tools/words.js --apply <file.tsv>    brings Sheet edits back into the files, then checks
  *
  * A table is a widget's words.js (or an inline <script> that is one Board21.words(…) call in its page), the common
  * words in sdk/board21.js, the starter's (widgets/_template/index.html, inline), and the words around a widget running
  * as its own app (sdk/app-words.js, id app, shown by sdk/app.js), and the picture cards (widgets/cards.js, id cards: a
- * list of cards that each carry their words, which any widget may load). A widget with a table lists its
- * languages in the registry (the starter, in its manifest). The rules: docs/WIDGET-SDK.md, "Languages", and
- * docs/TRANSLATING.md.
+ * list of cards that each carry their words, which any widget may load), and the board's own words (board-words.js,
+ * id board: English for now, shown by board.js with ui() and by index.html with data-t; see "The board's own words"
+ * below). A widget with a table lists its languages in the registry (the starter, in its manifest). The rules:
+ * docs/WIDGET-SDK.md, "Languages", and docs/TRANSLATING.md.
  * The emoji picker's School words (tools/emoji-school.js) aren't a table, so the count leaves them out. They're checked
  * too, and they get a Sheet tab, id emoji-school: a line for each picture's class words and each name. --apply puts
  * edits back in that file, keeps its layout, and rebuilds sdk/emoji/school.json.
@@ -38,6 +40,11 @@ const HTML_ATTRS = ['aria-label', 'title', 'placeholder', 'alt'];
 // children's text (docs/GLOSSARY.md).
 const NEVER = { es: ['tont', 'atont', 'excitad'], ru: ['возбужд'], uk: ['збудж'] };
 const DATA_T = /\bdata-t(-aria-label|-title|-placeholder|-alt|-aria-description)?\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+// The board's own words: one table, English for now. A key starts with its area, one of these, from board.js's sections.
+const BOARD_WORDS = 'board-words.js';
+const BOARD_AREAS = ['common', 'desk', 'window', 'menu', 'picker', 'emoji', 'pages', 'settings', 'look', 'shape', 'about', 'pin', 'apps',
+  'lock', 'awake', 'clock', 'font', 'timers', 'quit', 'fullscreen', 'photo', 'paste', 'dev', 'export', 'import', 'sync', 'save', 'backup',
+  'setup', 'history', 'merge', 'chrome', 'live', 'dialog', 'toast', 'update', 'offline', 'startup', 'welcome', 'error'];
 
 // ---- Files, with changes held in memory (opts.files: { 'path': text, or null for none }).
 function reader(opts = {}) {
@@ -159,6 +166,9 @@ function modelOf(text, root) {
       let prevEnd = null;
       sec.rows = en.node.entries.map((r, i) => {
         const row = { key: r.key, line: r.line, blank: i > 0 && blankBetween(text, prevEnd, r.s), value: valueOf(r.node), lines: {}, isObj: r.node.type === 'obj' };
+        // (a // ---- header on its own line before the row, which --format keeps)
+        const heads = text.slice(prevEnd == null ? en.node.s + 1 : prevEnd, r.s).match(/^[ \t]*\/\/ ?----.*$/gm);
+        if (heads) row.heads = heads.map(h => h.trim());
         prevEnd = r.e;
         if (r.node.type === 'obj') for (const f of r.node.entries) row.lines[f.key] = f.line;
         return row;
@@ -172,9 +182,11 @@ function modelOf(text, root) {
 
 // Reads a words file (or inline table): one Board21.words(…) call of plain text, numbers, lists, and braces, and
 // comments. The file never runs. It is only compiled, which runs nothing, to find the line a JavaScript error is on;
-// then the tokens prove it holds nothing else. Returns { model, header, trailer } or { problem }.
-function readTable(rel, text, offset = 0) {
+// then the tokens prove it holds nothing else. Returns { model, header, trailer } or { problem }. The board's own words
+// (board: true) are one self.BOARD21_WORDS = { … }; instead, then the build line tools/release.js writes.
+function readTable(rel, text, offset = 0, board = false) {
   const at = n => `${rel} line ${n + offset}`;
+  const shape = board ? `${rel}: it holds one self.BOARD21_WORDS = { … };, its build line, and comments. Nothing else.` : `${rel}: a words file holds one Board21.words(…) call and comments. Nothing else.`;
   try { new vm.Script(text, { filename: rel }); } catch (e) {
     if (e && e.name === 'SyntaxError') {
       const m = /:(\d+)\n/.exec(String(e.stack || '')), n = m ? +m[1] : 1;
@@ -183,27 +195,42 @@ function readTable(rel, text, offset = 0) {
       // A ' inside the text: a word's apostrophe, or a third quote on the line. A single one is a text never closed.
       return { problem: /\p{L}'\p{L}/u.test(src) || (quotes % 2 && quotes > 1) ? `${at(n)}: a ' ends the text early. Type ’ instead.` : `${at(n)}: this line can’t be read. Check its quotes, commas, and braces.` };
     }
-    return { problem: `${rel}: a words file holds one Board21.words(…) call and comments. Nothing else.` };
+    return { problem: shape };
   }
   const toks = lex(text), k = { i: 0 };
   const isTok = (t, type, v) => t && t.t === type && t.v === v;
-  let root = null;
+  const isSelf = (i, name) => isTok(toks[i], 'id', 'self') && isTok(toks[i + 1], 'p', '.') && isTok(toks[i + 2], 'id', name) && isTok(toks[i + 3], 'p', '=');
+  let root = null, close = null;
   try {
-    if (!isTok(toks[0], 'id', 'Board21') || !isTok(toks[1], 'p', '.') || !isTok(toks[2], 'id', 'words') || !isTok(toks[3], 'p', '(')) throw new Error('shape');
-    k.i = 4;
-    root = parseValue(toks, k);
-    if (root.type !== 'obj' || !isTok(toks[k.i], 'p', ')')) throw new Error('shape');
-    k.i++;
-    if (isTok(toks[k.i], 'p', ';')) k.i++;
+    if (board) {
+      if (!isSelf(0, 'BOARD21_WORDS')) throw new Error('shape');
+      k.i = 4;
+      root = parseValue(toks, k);
+      if (root.type !== 'obj') throw new Error('shape');
+      close = toks[k.i - 1];
+      if (isTok(toks[k.i], 'p', ';')) k.i++;
+      if (k.i < toks.length) {   // (the build line)
+        if (!isSelf(k.i, 'BOARD21_WORDS_BUILD') || !(toks[k.i + 4] && toks[k.i + 4].t === 'str')) throw new Error('shape');
+        k.i += 5;
+        if (isTok(toks[k.i], 'p', ';')) k.i++;
+      }
+    } else {
+      if (!isTok(toks[0], 'id', 'Board21') || !isTok(toks[1], 'p', '.') || !isTok(toks[2], 'id', 'words') || !isTok(toks[3], 'p', '(')) throw new Error('shape');
+      k.i = 4;
+      root = parseValue(toks, k);
+      if (root.type !== 'obj' || !isTok(toks[k.i], 'p', ')')) throw new Error('shape');
+      k.i++;
+      if (isTok(toks[k.i], 'p', ';')) k.i++;
+      close = toks[k.i - 1];
+    }
     if (k.i !== toks.length) throw new Error('shape');
-  } catch (e) { return { problem: `${rel}: a words file holds one Board21.words(…) call and comments. Nothing else.` }; }
-  const close = toks[k.i - 1];
-  return { model: modelOf(text, root), header: text.slice(0, toks[0].s), trailer: text.slice(close.e), offset };
+  } catch (e) { return { problem: shape }; }
+  return { model: modelOf(text, root), header: text.slice(0, toks[0].s), trailer: text.slice(close.e), offset, board };
 }
 
 // A words file's table as the SDK gets it, { window, board, dynamic }, read without running it.
 function parse(rel, text) {
-  const t = readTable(rel, text);
+  const t = readTable(rel, text, 0, rel === BOARD_WORDS);
   if (t.problem) throw new Error(t.problem);
   const out = {};
   for (const s of t.model.sections) out[s.name] = s.rows ? Object.fromEntries(s.rows.map(r => [r.key, r.value])) : s.items ? s.items.map(x => x.value) : s.value;
@@ -297,7 +324,8 @@ function readCommon(src) {
 }
 
 // ---- Layout (source spec §1.2): note, max, fill, and to on a row's first line, then en, es, ru, and uk each on its own
-// line; rows with only English on one line; a blank line between groups, as the file had.
+// line; rows with only English on one line, but the board's own words, whose en goes on its own line after its note; a
+// blank line between groups, as the file had, and each // ---- header before its row.
 const IDENT = /^[A-Za-z_$][\w$]*$/;
 const q = s => "'" + String(s).replace(/[\\'\n\r\t\u2028\u2029]/g, c => ({ '\\': '\\\\', "'": "\\'", '\n': '\\n', '\r': '\\r', '\t': '\\t', '\u2028': '\\u2028', '\u2029': '\\u2029' })[c]) + "'";
 const keyText = k => (IDENT.test(k) ? k : q(k));
@@ -309,27 +337,28 @@ function lit(v, forms) {
   if (forms) keys = FORM_ORDER.filter(f => keys.includes(f)).concat(keys.filter(f => !FORM_ORDER.includes(f)));
   return keys.length ? '{ ' + keys.map(k => keyText(k) + ': ' + lit(v[k], false)).join(', ') + ' }' : '{}';
 }
-function rowText(row, ind, LANGS) {
+function rowText(row, ind, LANGS, board) {
   const v = row.value;
   if (!v || typeof v !== 'object' || Array.isArray(v)) return ind + keyText(row.key) + ': ' + lit(v);
   const keys = Object.keys(v);
   const meta = META.filter(f => keys.includes(f)).concat(keys.filter(f => !META.includes(f) && !LANGS.includes(f)));
   const langs = LANGS.filter(l => keys.includes(l));
   const field = f => keyText(f) + ': ' + lit(v[f], LANGS.includes(f));
-  if (!langs.length || (langs.length === 1 && langs[0] === 'en')) {
+  if (!langs.length || (langs.length === 1 && langs[0] === 'en' && !(board && meta.length))) {
     const all = meta.concat(langs).map(field);
     return ind + keyText(row.key) + ': ' + (all.length ? '{ ' + all.join(', ') + ' }' : '{}');
   }
   const first = ind + keyText(row.key) + ': {' + (meta.length ? ' ' + meta.map(field).join(', ') + ',' : '');
   return first + '\n' + langs.map(l => ind + '  ' + field(l)).join(',\n') + ' }';
 }
-function tableText(model, ind, LANGS) {
+function tableText(model, ind, LANGS, board) {
   const order = SECTIONS.filter(n => model.sections.some(s => s.name === n)).map(n => model.sections.find(s => s.name === n))
     .concat(model.sections.filter(s => !SECTIONS.includes(s.name)));
   const out = order.map(sec => {
     if (sec.rows) {
       if (!sec.rows.length) return ind + '  ' + keyText(sec.name) + ': {}';
-      return ind + '  ' + keyText(sec.name) + ': {\n' + sec.rows.map((r, i) => (i && r.blank ? '\n' : '') + rowText(r, ind + '    ', LANGS)).join(',\n') + '\n' + ind + '  }';
+      const row = (r, i) => (i && r.blank ? '\n' : '') + (r.heads || []).map(h => ind + '    ' + h + '\n').join('') + rowText(r, ind + '    ', LANGS, board);
+      return ind + '  ' + keyText(sec.name) + ': {\n' + sec.rows.map(row).join(',\n') + '\n' + ind + '  }';
     }
     return ind + '  ' + keyText(sec.name) + ': ' + lit(sec.items ? sec.items.map(x => x.value) : sec.value);
   });
@@ -350,6 +379,13 @@ function fileText(t, Words, used) {
   const show = v => (typeof v === 'string' ? v : v && typeof v === 'object' ? v.other || '' : '');
   const list = keys.length ? ['// Common words used here (edit them in sdk/board21.js):'].concat(keys.map(k => '// ' + k.padEnd(width) + ['en', 'es', 'ru', 'uk'].map(l => show(common[k][l])).join(' | '))) : [];
   return (head.length ? head.join('\n') + '\n' : '') + 'Board21.words(' + tableText(t.model, '', Words.LANGS) + ');\n' + keep.concat(list).map(l => l + '\n').join('');
+}
+// The board's own words laid out: the header, self.BOARD21_WORDS = { … };, then the build line and anything after it.
+function boardText(t, LANGS) {
+  const head = tidyLines(t.header);
+  while (head.length && !head[head.length - 1]) head.pop();
+  const tail = tidyLines(t.trailer.replace(/^\s*;?/, '')).filter(Boolean);
+  return (head.length ? head.join('\n') + '\n' : '') + 'self.BOARD21_WORDS = ' + tableText(t.model, '', LANGS, true) + ';\n' + tail.map(l => l + '\n').join('');
 }
 function commonText(src, c, Words) {
   const head = tidyLines(c.head).join('\n');
@@ -396,6 +432,8 @@ function tables(r) {
   }
   if (r.has(APP_WORDS)) out.push({ id: 'app', file: APP_WORDS, files: ['sdk/app.js'].filter(f => r.has(f)), text: r.read(APP_WORDS), offset: 0, langs: ['en', 'es', 'ru', 'uk'] });
   if (r.has(CARDS)) out.push({ id: 'cards', file: CARDS, cards: true, files: [], text: r.read(CARDS), offset: 0, langs: ['en', 'es', 'ru', 'uk'] });
+  // (the board's own words: English only, so no languages)
+  if (r.has(BOARD_WORDS)) out.push({ id: 'board', file: BOARD_WORDS, boardTable: true, files: ['board.js', 'index.html', 'sw.js'].filter(f => r.has(f)), text: r.read(BOARD_WORDS), offset: 0 });
   return out;
 }
 
@@ -451,6 +489,133 @@ function scanHtml(text) {
   return out;
 }
 
+// ---- The board's own words: where board.js, index.html, and sw.js name them.
+// A line number for each place in a long file, without counting from the start each time.
+function lineFinder(text) {
+  const starts = [0];
+  for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) starts.push(i + 1);
+  return at => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= at) lo = mid; else hi = mid - 1; } return lo + 1; };
+}
+// The text inside a JavaScript string literal, with its escapes read.
+const SIMPLE_ESC = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v', 0: '\0' };
+const unquote = s => s.replace(/\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([\s\S]))/g,
+  (m, cp, u, x, c) => (cp ? String.fromCodePoint(parseInt(cp, 16)) : u || x ? String.fromCharCode(parseInt(u || x, 16)) : c === '\n' ? '' : SIMPLE_ESC[c] || c));
+// board.js: ui('key'), ui.html('key'), ui.has('key'), and ui.boot('key', 'English'), by their first argument only, on
+// lines that aren't comments. A key built in code, ui('look.' + mode), is left to dynamic. A t( scan would misread
+// board.js, where t is a message, a time, and a counter. Each with how (ui, html, has, or boot) and, for ui.boot, its
+// English (null when it isn't in quotes).
+function scanBoardCode(text) {
+  const out = [], line = lineFinder(text);
+  for (const m of text.matchAll(/(?<![\w$.])ui(?:\.(html|has|boot))?\(\s*(['"])([^'"\n]+)\2(?=\s*[,)])/g)) {
+    if (/^\s*(\/\/|\*|\/\*)/.test(text.slice(text.lastIndexOf('\n', m.index) + 1, m.index))) continue;   // (a comment)
+    const u = { key: m[3], how: m[1] || 'ui', line: line(m.index) };
+    if (u.how === 'boot') { const b = /^\s*,\s*(['"])((?:\\.|(?!\1)[^\\\n])*)\1\s*\)/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 2000)); u.en = b ? unquote(b[2]) : null; }
+    out.push(u);
+  }
+  return out;
+}
+// sw.js runs with no table, so its words stay there, each marked with its row: /* words: offline.notYet */ 'Not available
+// offline yet'. Each with its key, its English, and its line.
+function scanMirrors(text) {
+  const line = lineFinder(text);
+  return Array.from(text.matchAll(/\/\*\s*words:\s*([^\s*]+)\s*\*\/\s*(['"])((?:\\.|(?!\2)[^\\\n])*)\2/g), m => ({ key: m[1], en: unquote(m[3]), line: line(m.index) }));
+}
+// index.html, for the board's table: as scanHtml, but translate="no" doesn't hide text (it keeps the browser's
+// translator off names), and data-t-none does: text shown before board.js runs, or with scripts off, stays English.
+// Returns each element: its tag, attributes, line, own text runs (each with its line), and its data-t-part children,
+// whose text belongs to them, not to it.
+function scanBoardHtml(text) {
+  const els = [], stack = [{ tag: '', attrs: {}, off: false, runs: [], parts: [] }];
+  const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i;
+  const decode = s => s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (m, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' })[e.toLowerCase()] ||
+    String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)));
+  const re = /<!--[\s\S]*?-->|<!(?:[^>]*)>|<(script|style|title)\b[^>]*>[\s\S]*?<\/\1\s*>|<\/([A-Za-z][\w-]*)\s*>|<([A-Za-z][\w-]*)((?:\s+[^\s=/>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>|[^<]+/g;
+  const line = lineFinder(text);
+  let m;
+  while ((m = re.exec(text))) {
+    const top = stack[stack.length - 1];
+    if (m[3]) {
+      const attrs = {};
+      for (const a of m[4].matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) attrs[a[1].toLowerCase()] = decode(a[2] != null ? a[2] : a[3] != null ? a[3] : a[4] != null ? a[4] : '');
+      const el = { tag: m[3].toLowerCase(), attrs, off: top.off || attrs['data-t-none'] != null, line: line(m.index), runs: [], parts: [], parent: top };
+      if (attrs['data-t-part'] != null) top.parts.push(el);
+      els.push(el);
+      if (!m[5] && !VOID.test(el.tag)) stack.push(el);
+    } else if (m[2]) {
+      const tag = m[2].toLowerCase();
+      for (let i = stack.length - 1; i > 0; i--) if (stack[i].tag === tag) { stack.length = i; break; }
+    } else if (!/^</.test(m[0])) {
+      const s = decode(m[0]).replace(/\s+/g, ' ').trim();
+      if (s && top.tag) top.runs.push({ text: s, line: line(m.index + m[0].search(/\S/)) });
+    }
+  }
+  return els;
+}
+
+// The board's own words in board.js, index.html, and sw.js: every key named has a row, ui.boot's English and sw.js's
+// copies match their rows, a row that holds HTML is shown with ui.html(), and index.html's words have data-t. Adds every
+// key named, and every quoted string, to quoted (for "isn't used"). Then the apps' words that say they're the same as a
+// board row. Returns the problems.
+function boardFiles(r, t, rows, quoted, Words) {
+  const out = [], byKey = new Map(rows.map(x => [x.key, x.value]));
+  const texts = v => (v && typeof v.en === 'string' ? [v.en] : v && v.en && typeof v.en === 'object' ? Object.values(v.en).filter(x => typeof x === 'string') : []);
+  const named = (f, key, line) => { quoted.add(key); if (!byKey.has(key)) { out.push(`${f} line ${line}: no row for ${key}.`); return null; } return byKey.get(key) || {}; };
+  const differs = (f, line, text, key, v) => { if (typeof v.en === 'string' && v.en !== text) out.push(`${f} line ${line}: “${text}” doesn’t match ${key} in English, ${endQuote(v.en)}`); };
+  for (const f of t.files) {
+    const text = r.read(f);
+    for (const s of text.matchAll(/(['"`])([^'"`\n]*)\1/g)) quoted.add(s[2]);
+    if (/\.html?$/.test(f)) { out.push(...boardHtml(f, text, named, differs)); continue; }
+    for (const u of scanMirrors(text)) { const v = named(f, u.key, u.line); if (v) differs(f, u.line, u.en, u.key, v); }
+    for (const u of scanBoardCode(text)) {
+      const v = named(f, u.key, u.line);
+      if (!v) continue;
+      if ((u.how === 'ui' || u.how === 'boot') && texts(v).some(x => /[<&]/.test(x))) out.push(`${f} line ${u.line}: ${u.key} holds HTML. Show it with ui.html().`);
+      if (u.how === 'boot') { if (u.en == null) out.push(`${f} line ${u.line}: ui.boot('${u.key}', …) needs its English in quotes.`); else differs(f, u.line, u.en, u.key, v); }
+    }
+  }
+  // The apps' words (sdk/app-words.js): a row whose note says "Same as the board’s key." has that row's English.
+  if (r.has(APP_WORDS)) {
+    const app = readTable(APP_WORDS, r.read(APP_WORDS));
+    for (const s of app.problem ? [] : app.model.sections) for (const row of s.rows || []) {
+      const v = row.value || {}, m = typeof v.note === 'string' && /Same as the board’s ([a-z][a-zA-Z0-9.]*[a-zA-Z0-9])\./.exec(v.note), at = `${APP_WORDS} line ${row.lines.note || row.line}`;
+      if (!m) continue;
+      const b = byKey.get(m[1]), show = x => (typeof x === 'string' ? x : x && typeof x === 'object' ? x.other || '' : '');
+      if (!byKey.has(m[1])) out.push(`${at}: ${row.key}’s note names the board’s ${m[1]}, which has no row.`);
+      else if (JSON.stringify(v.en) !== JSON.stringify(b && b.en)) out.push(`${at}: “${show(v.en)}” doesn’t match the board’s ${m[1]} in English, ${endQuote(show(b && b.en))}`);
+    }
+  }
+  return out;
+}
+// index.html: each data-t key has a row, and each element's text and labels match it. An element's text is its own runs
+// joined with one space, against its row with each {part} its data-t-part children fill taken out. Text with no data-t
+// is a problem once the page has data-t: until then its English stays as it is.
+function boardHtml(f, text, named, differs) {
+  const out = [], tagged = /\sdata-t(-aria-label|-title|-placeholder|-alt|-aria-description)?\s*=/.test(text);
+  for (const el of scanBoardHtml(text)) {
+    if (el.off) continue;
+    const key = el.attrs['data-t'], part = el.attrs['data-t-part'];
+    if (part != null && el.parent.attrs['data-t'] == null) out.push(`${f} line ${el.line}: data-t-part="${part}" needs data-t on its parent.`);
+    for (const a of HTML_ATTRS.concat('aria-description')) {
+      const said = el.attrs[a], k = el.attrs['data-t-' + a];
+      if (k != null) { const v = named(f, k, el.line); if (v && said != null) differs(f, el.line, said.replace(/\s+/g, ' ').trim(), k, v); }
+      else if (tagged && said != null && /\p{L}/u.test(said)) out.push(`${f} line ${el.line}: “${said.replace(/\s+/g, ' ').trim()}” isn’t in the words table. Add data-t-${a} with its key.`);
+    }
+    if (key == null) {
+      if (tagged) for (const run of el.runs) if (/\p{L}/u.test(run.text)) out.push(`${f} line ${run.line}: “${run.text}” isn’t in the words table. Add data-t with its key.`);
+      continue;
+    }
+    const v = named(f, key, el.line);
+    if (!v || typeof v.en !== 'string') continue;
+    const parts = el.parts.map(p => p.attrs['data-t-part']), has = Words_placeholders(v.en);
+    for (const p of el.parts) if (!has.includes(p.attrs['data-t-part'])) out.push(`${f} line ${p.line}: ${key} has no {${p.attrs['data-t-part']}}. Add it where the part goes.`);
+    if (!el.runs.length && !parts.length) continue;
+    const own = el.runs.map(x => x.text).join(' '), want = v.en.replace(/\{([A-Za-z0-9]+)\}/g, (m, n) => (parts.includes(n) ? ' ' : m)).replace(/\s+/g, ' ').trim();
+    if (own !== want) out.push(`${f} line ${el.line}: “${own}” doesn’t match ${key} in English, ${endQuote(v.en)}`);
+  }
+  return out;
+}
+const Words_placeholders = s => Array.from(new Set(Array.from(String(s).matchAll(/\{([A-Za-z0-9]+)\}/g), m => m[1])));
+
 // ---- The check.
 function check(opts = {}) {
   const r = reader(opts), problems = [], list = [];
@@ -465,7 +630,7 @@ function check(opts = {}) {
   const sentences = s => s.split(/\n+|(?<=[.!?;:])\s+/);
 
   const commonRead = readCommon(sdkText);
-  const all = [{ id: 'common', file: SDK, common: true, read: commonRead }].concat(tables(r).map(t => Object.assign(t, { read: t.cards ? readCards(t.file, t.text) : readTable(t.file, t.text, t.offset) })));
+  const all = [{ id: 'common', file: SDK, common: true, read: commonRead }].concat(tables(r).map(t => Object.assign(t, { read: t.cards ? readCards(t.file, t.text) : readTable(t.file, t.text, t.offset, !!t.boardTable) })));
   // The picture cards' words: a widget can name one (each widget loads the file), and never takes one for its own row.
   const cardsT = all.find(t => t.cards && !t.read.problem), cardWords = new Set(cardsT ? cardsT.read.model.sections[0].rows.map(x => x.key) : []);
   for (const t of all) {
@@ -473,10 +638,12 @@ function check(opts = {}) {
     if (rd.problem) { problems.push(rd.problem); list.push({ id: t.id, file: t.file, inline: !!t.inline, rows: 0 }); continue; }
     const off = rd.offset || 0, at = n => `${t.file} line ${n + off}`;
     // (a widget whose page loads the picture cards: <script src="../cards.js"></script>)
-    const loads = !t.cards && !t.common && (t.files || []).some(f => /\.html?$/.test(f) && /<script src="\.\.\/cards\.js"><\/script>/.test(r.read(f)));
+    const loads = !t.cards && !t.common && !t.boardTable && (t.files || []).some(f => /\.html?$/.test(f) && /<script src="\.\.\/cards\.js"><\/script>/.test(r.read(f)));
     const secs = rd.model.sections, rowsOf = n => (secs.find(s => s.name === n && s.rows) || { rows: [] }).rows;
     let count = 0;
     for (const s of secs) if (!SECTIONS.includes(s.name)) problems.push(`${at(s.line)}: “${s.name}” isn’t a section. Use window, board, or dynamic.`);
+    // (the board's own words: board rows, English for now, each key starting with its area)
+    if (t.boardTable) for (const s of secs) if (s.name === 'window') problems.push(`${at(s.line)}: the board’s words are English for now. Put them in board, not window.`);
     const seen = new Map();
     for (const sec of ['window', 'board']) {
       for (const row of rowsOf(sec)) {
@@ -486,20 +653,24 @@ function check(opts = {}) {
         seen.set(k, sec);
         if (!Words.KEY_RE.test(k)) problems.push(`${at(row.line)}: “${k}” isn’t a key. Use words joined by dots, such as chip.min.`);
         else if (!t.common && /^b21\./.test(k)) problems.push(`${at(row.line)}: ${k} is a common word. Use it without a row.`);
+        else if (t.boardTable && !BOARD_AREAS.includes(k.split('.')[0])) problems.push(`${at(row.line)}: ${k} needs one of the board’s areas first, such as common or picker. BOARD_AREAS in tools/words.js lists them.`);
         if (!row.isObj || !v || typeof v !== 'object' || Array.isArray(v)) { problems.push(`${at(row.line)}: ${k} needs braces: ${sec === 'board' ? '{ en: … }' : '{ en: …, es: …, ru: …, uk: … }'}.`); continue; }
         if (t.cards) for (const f of Object.keys(v)) { if (!META.includes(f) && !CARD_FIELDS.includes(f) && !LANGS.includes(f)) problems.push(`${at(row.line)}: ${k || 'a card'} has “${f}”. A card takes key, word, pic, group, min, only, note, and its languages.`); }
         else for (const f of Object.keys(v)) if (!META.includes(f) && !LANGS.includes(f)) problems.push(`${at(row.line)}: ${k} has “${f}”. A row takes note, max, fill, to, and its languages.`);
         if (loads && cardWords.has(k)) problems.push(`${at(row.line)}: ${k} is a picture card’s word too, in ${CARDS}. Use another key.`);
         if (v.to !== undefined && v.to !== 'teacher') problems.push(`${ln('to')}: ${k}’s to can only be 'teacher'.`);
         if (v.max !== undefined && !(Number.isInteger(v.max) && v.max > 0)) problems.push(`${ln('max')}: ${k}’s max is a number of characters, such as 6.`);
-        // Languages: window rows all four, board rows English only.
-        const langs = sec === 'window' ? LANGS : ['en'];
+        // Languages: window rows all four, board rows English only, and all the board's own words.
+        const langs = sec === 'window' && !t.boardTable ? LANGS : ['en'];
         for (const l of langs) {
           if (v[l] === undefined) { problems.push(`${at(row.line)}: ${k} has no ${NAME[l]}.`); continue; }
           if (typeof v[l] !== 'string' && !(v[l] && typeof v[l] === 'object' && !Array.isArray(v[l]))) { problems.push(`${ln(l)}: ${k}’s ${NAME[l]} isn’t text in quotes.`); continue; }
           if (typeof v[l] === 'string' ? !v[l].trim() : Object.keys(v[l]).some(f => typeof v[l][f] !== 'string' || !v[l][f].trim())) problems.push(`${ln(l)}: ${k}’s ${NAME[l]} is empty.`);
         }
-        if (sec === 'board') { const extra = LANGS.filter(l => l !== 'en' && v[l] !== undefined); if (extra.length) problems.push(`${ln(extra[0])}: ${k} is a menu or title bar row. It takes English only for now.`); }
+        if (sec === 'board' || t.boardTable) {
+          const extra = LANGS.filter(l => l !== 'en' && v[l] !== undefined);
+          if (extra.length) problems.push(t.boardTable ? `${ln(extra[0])}: ${k} has ${NAME[extra[0]]}. The board’s words are English for now.` : `${ln(extra[0])}: ${k} is a menu or title bar row. It takes English only for now.`);
+        }
         const present = langs.filter(l => v[l] && (typeof v[l] === 'string' || typeof v[l] === 'object'));
         // Plural forms, exactly as each language needs them.
         const plural = v.en && typeof v.en === 'object';
@@ -591,7 +762,8 @@ function check(opts = {}) {
     for (const sec of ['window', 'board']) for (const x of rowsOf(sec)) rowSec.set(x.key, sec);
     if (loads) for (const w of cardWords) if (!rowSec.has(w)) rowSec.set(w, 'window');
     const quoted = new Set();
-    for (const f of t.files) {
+    if (t.boardTable) problems.push(...boardFiles(r, t, rowsOf('board'), quoted, Words));
+    for (const f of t.boardTable ? [] : t.files) {
       let text = r.read(f);
       if (t.inline && f === t.file) text = text.slice(0, t.cut[0]) + text.slice(t.cut[0], t.cut[1]).replace(/[^\n]/g, ' ') + text.slice(t.cut[1]);
       const sc = scanCode(text);
@@ -621,7 +793,8 @@ function check(opts = {}) {
     for (const sec of ['window', 'board']) for (const x of rowsOf(sec)) {
       if (!quoted.has(x.key) && !prefixes.some(p => x.key.startsWith(p)) && !/^b21\./.test(x.key)) problems.push(`${at(x.line)}: ${x.key} isn’t used. Remove it, or add its prefix to dynamic.`);
     }
-    if (!t.inline) {
+    if (t.boardTable) { if (boardText(rd, LANGS) !== t.text) problems.push(`${t.file} isn’t laid out. Run node tools/words.js --format.`); }
+    else if (!t.inline) {
       const used = [...quoted].filter(x => /^b21\./.test(x));
       if (fileText(rd, Words, used) !== t.text) problems.push(`${t.file} isn’t laid out. Run node tools/words.js --format.`);
     }
@@ -631,7 +804,7 @@ function check(opts = {}) {
   // the Offline suite does that.)
   const FOUR = JSON.stringify(LANGS);
   for (const t of all) {
-    if (t.common || !t.read || t.read.problem) continue;
+    if (t.common || t.boardTable || !t.read || t.read.problem) continue;
     const win = ((t.read.model.sections.find(x => x.name === 'window' && x.rows) || { rows: [] }).rows.length > 0);
     const listed = t.langs === undefined ? undefined : JSON.stringify(Array.from(t.langs || []));
     if (t.template) {
@@ -772,6 +945,7 @@ function layout(rel, text, opts = {}) {
   }
   const Words = sdkWords(r.read(SDK));
   if (rel === CARDS) { const c = readCards(rel, text); if (c.problem) throw new Error(c.problem); return cardsText(c, Words.LANGS); }
+  if (rel === BOARD_WORDS) { const b = readTable(rel, text, 0, true); if (b.problem) throw new Error(b.problem); return boardText(b, Words.LANGS); }
   const t = readTable(rel, text);
   if (t.problem) throw new Error(t.problem);
   return fileText(t, Words, usedCommon(r, rel));
@@ -794,9 +968,9 @@ function table(id, r) {
     if (c.problem) throw new Error(c.problem);
     return { id, file: t.file, model: c.model, Words, write: () => cardsText(c, Words.LANGS), read: c };
   }
-  const rd = readTable(t.file, t.text);
+  const rd = readTable(t.file, t.text, 0, !!t.boardTable);
   if (rd.problem) throw new Error(rd.problem);
-  return { id, file: t.file, model: rd.model, Words, write: () => fileText(rd, Words, usedCommon(r, t.file)), read: rd };
+  return { id, file: t.file, model: rd.model, Words, write: () => (t.boardTable ? boardText(rd, Words.LANGS) : fileText(rd, Words, usedCommon(r, t.file))), read: rd };
 }
 const rowsIn = model => model.sections.filter(s => s.rows && (s.name === 'window' || s.name === 'board')).flatMap(s => s.rows.map(row => ({ section: s.name, row })));
 const cell = (v, form) => (form ? (v && typeof v === 'object' && typeof v[form] === 'string' ? v[form] : '') : typeof v === 'string' ? v : '');
@@ -834,9 +1008,11 @@ function glossary(id, opts = {}) {
   }
   return out.join('\n') + '\n';
 }
+// opts.area: only the rows of one of the board's areas, the part of each key before its first dot.
 function sheet(id, opts = {}) {
   const tb = table(id, reader(opts)), lines = [COLUMNS];
   for (const { section, row } of rowsIn(tb.model)) {
+    if (opts.area && row.key.split('.')[0] !== opts.area) continue;
     const v = row.value || {}, forms = formsOf(v);
     for (const form of forms.length ? forms : ['']) {
       const cells = ['en', 'es', 'ru', 'uk'].map(l => cell(v[l], form));
@@ -906,7 +1082,7 @@ module.exports = { ROOT, HINTS, COLUMNS, loadRegion, parse, parseCards, cards, c
 // ---- The command line.
 if (require.main === module) {
   const args = process.argv.slice(2), cmd = args[0];
-  const USAGE = 'Usage: node tools/words.js [--format [file…] | --list <id> | --glossary <id> | --sheet <id> | --apply <file.tsv>]';
+  const USAGE = 'Usage: node tools/words.js [--format [file…] | --list <id> | --glossary <id> | --sheet <id> [--area <area>] | --apply <file.tsv>]';
   const run = () => { const res = check(); res.problems.forEach(p => console.log(p)); console.log(summary(res)); return res.problems.length ? 1 : 0; };
   try {
     if (!cmd) process.exitCode = run();
@@ -918,7 +1094,10 @@ if (require.main === module) {
         const text = r.read(f), out = layout(f, text);
         if (out !== text) { fs.writeFileSync(path.join(ROOT, f), out); console.log(`${f}: laid out.`); }
       }
-    } else if ((cmd === '--list' || cmd === '--glossary' || cmd === '--sheet') && args[1]) process.stdout.write({ '--list': list, '--glossary': glossary, '--sheet': sheet }[cmd](args[1]));
+    } else if (cmd === '--sheet' && args[1] && (args.length === 2 || (args.length === 4 && args[2] === '--area'))) {
+      if (args[3] && !BOARD_AREAS.includes(args[3])) { console.log(`${args[3]} isn’t one of the board’s areas. BOARD_AREAS in tools/words.js lists them.`); process.exitCode = 1; }
+      else process.stdout.write(sheet(args[1], { area: args[3] }));
+    } else if ((cmd === '--list' || cmd === '--glossary') && args[1]) process.stdout.write({ '--list': list, '--glossary': glossary }[cmd](args[1]));
     else if (cmd === '--apply' && args[1] && !fs.existsSync(args[1])) { console.log(`${args[1]} isn’t there.`); process.exitCode = 1; }
     else if (cmd === '--apply' && args[1]) {
       const res = apply(fs.readFileSync(args[1], 'utf8'));

@@ -30,11 +30,13 @@
   // =====================================================================
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
-  // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
+  // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
+  // them from being mixed.
   const BOARD_VERSION = '2026.12.01-46';
-  const BOARD_BUILD = '1dfa3d3b';
+  const BOARD_BUILD = '7c96d703';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
+  const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
   const SDK_PROTOCOL = 1;
   const FORMAT_VERSION = 1;   // what an export writes
   const FORMAT_READ = 2;      // the newest this release opens: 2 names pictures in a Board Sync folder's Photos (section 13b)
@@ -304,6 +306,100 @@
   const clone = v => (v === undefined || v === null) ? null : JSON.parse(JSON.stringify(v));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // #region Board words lookup
+  // The board's words: rows in board-words.js, English for now. ui('key', vars) gives a row's text with each {name}
+  // filled from vars, and vars.n picks one or other, as Board21.ui() does in a widget. ui.html() is for HTML: the row may
+  // hold tags, and each value is escaped unless it's ui.raw(html). A row that's missing shows its key and says so once,
+  // as does a {name} with no value. A row is read only where it's shown, never as this file loads.
+  // "21Sketch", "21Sketch and 21DocCam", "Dice, Notes, and Timer".
+  const andList = names => names.length > 2 ? `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}` : names.join(' and ');
+  // The board's pseudo language (Developer mode and the dev window): each row in look-alike letters with one Cyrillic
+  // letter, inside ［ ］, as long as its max, else its English and 40 percent more. As the SDK's, but tags, entities, and
+  // {name} stay as they are, so a ui.html() row still parses. English left as it is shows plainly among the brackets.
+  const PSEUDO_LETTERS = {
+    a: 'à', b: 'ƀ', c: 'ç', d: 'ď', e: 'é', f: 'ƒ', g: 'ĝ', h: 'ĥ', i: 'í', j: 'ĵ', k: 'ķ', l: 'ĺ', m: 'ɱ', n: 'ñ', o: 'ö', p: 'þ', q: 'ʠ', r: 'ŕ', s: 'š',
+    t: 'ţ', u: 'ü', v: 'ṽ', w: 'ŵ', x: 'ẋ', y: 'ý', z: 'ž', A: 'À', B: 'Ɓ', C: 'Ç', D: 'Ď', E: 'É', F: 'Ƒ', G: 'Ĝ', H: 'Ĥ', I: 'Í', J: 'Ĵ', K: 'Ķ', L: 'Ĺ',
+    M: 'Ṁ', N: 'Ñ', O: 'Ö', P: 'Þ', Q: 'Ǫ', R: 'Ŕ', S: 'Ŝ', T: 'Ţ', U: 'Ü', V: 'Ṽ', W: 'Ŵ', X: 'Ẋ', Y: 'Ý', Z: 'Ž'
+  };
+  const pseudoText = (en, max) => {
+    const shown = t => t.replace(/<[^>]*>/g, '').replace(/&#?\w+;/g, 'x').length;   // (a tag takes no room, an entity one letter)
+    const s = en.replace(/<[^>]*>|&#?\w+;|\{[A-Za-z0-9]+\}|[A-Za-z]/g, c => (c.length > 1 ? c : PSEUDO_LETTERS[c])) + 'д';
+    return '［' + s + '·'.repeat(Math.max(0, (max || Math.ceil(shown(en) * 1.4)) - shown(s))) + '］';
+  };
+  const ui = (() => {
+    const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+    const RAW = Symbol('raw'), said = new Set(), missed = [];
+    let rules = null, pseudo = false;
+    const rows = () => (self.BOARD21_WORDS && self.BOARD21_WORDS.board) || null;
+    const once = (id, text) => { if (said.has(id)) return; said.add(id); missed.push(id); console.error('21Board: ' + text); };
+    const plural = n => (rules || (rules = new Intl.PluralRules('en-US'))).select(Number(n));
+    function text(key, vars, escape) {
+      const t = rows(), row = own(t, key) ? t[key] : null;
+      let v = row && row.en;
+      if (v && typeof v === 'object') { const form = vars && vars.n != null ? plural(vars.n) : 'other'; v = typeof v[form] === 'string' ? v[form] : v.other; }
+      if (typeof v !== 'string' || !v.trim()) { once('missing ' + key, `no words for “${key}”. Add its row to board-words.js.`); return String(key); }
+      if (pseudo) v = pseudoText(v, row.max);
+      const unfilled = [];
+      const out = v.replace(/\{([A-Za-z0-9]+)\}/g, (m, name) => {
+        if (!vars || typeof vars !== 'object' || !own(vars, name) || vars[name] === undefined) { if (!unfilled.includes(name)) unfilled.push(name); return m; }
+        const x = vars[name];
+        return x && x[RAW] ? x.html : escape(String(x));
+      });
+      if (unfilled.length) once('fill ' + key, `“${key}” needs a value for ${andList(unfilled.map(p => `{${p}}`))}.`);
+      return out;
+    }
+    const ui = (key, vars) => text(key, vars, s => s);
+    ui.html = (key, vars) => text(key, vars, esc);
+    ui.raw = html => ({ [RAW]: true, html: String(html) });
+    ui.has = key => own(rows(), key);
+    ui.list = items => andList(items);   // (the English rule, "a, b, and c")
+    ui.boot = (key, en) => (ui.has(key) ? ui(key) : en);   // words shown at start-up, when board-words.js may be missing
+    ui.pseudo = on => { pseudo = !!on; };
+    ui.report = () => missed.slice();   // every row missing and every {name} left empty, once each
+    return ui;
+  })();
+  // index.html's words, as the SDK's applyWords puts a widget's: data-t="key" sets an element's text, and
+  // data-t-aria-label="key" (and -title, -placeholder, -alt, -aria-description) that attribute. Only what differs is
+  // set, so in English nothing changes. data-t-part="name" on a child fills {name} in its parent's row: the parent's
+  // text is put back around its children, which are moved, never copied, so they keep their listeners. A row that's
+  // missing leaves the page's English and says so once.
+  const DATA_T = [['data-t', ''], ['data-t-aria-label', 'aria-label'], ['data-t-title', 'title'], ['data-t-placeholder', 'placeholder'], ['data-t-alt', 'alt'], ['data-t-aria-description', 'aria-description']];
+  function applyWords(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    const sel = DATA_T.map(([a]) => `[${a}]`).join(',');
+    const els = Array.from(root.querySelectorAll(sel));
+    if (root.nodeType === 1 && root.matches(sel)) els.unshift(root);
+    for (const el of els) {
+      for (const [attr, prop] of DATA_T) {
+        const key = el.getAttribute(attr);
+        if (!key) continue;
+        if (!ui.has(key)) { ui(key); continue; }
+        if (prop) { const v = ui(key); if (el.getAttribute(prop) !== v) el.setAttribute(prop, v); continue; }
+        const parts = Array.from(el.children).filter(c => c.hasAttribute('data-t-part'));
+        if (!parts.length) { const v = ui(key); if (el.textContent !== v) el.textContent = v; continue; }
+        // The row with each part's place marked by characters no row holds, split into text and parts.
+        const named = name => parts.find(p => p.getAttribute('data-t-part') === name);
+        const marks = Object.fromEntries(parts.map(p => [p.getAttribute('data-t-part'), `\uE000${p.getAttribute('data-t-part')}\uE000`]));
+        const want = ui(key, marks).split(/\uE000([A-Za-z0-9]+)\uE000/).map((x, i) => (i % 2 ? named(x) : x)).filter(x => x);
+        want.push(...parts.filter(p => !want.includes(p)));   // (a part its row leaves out stays, at the end)
+        // The text and parts in order, as a reader sees them: the same means nothing to change.
+        const seen = list => {
+          const out = [];
+          for (const x of list) {
+            const t = typeof x === 'string' ? x : x.nodeType === 3 ? x.textContent : null;
+            if (t === null) out.push(x); else if (typeof out[out.length - 1] === 'string') out[out.length - 1] += t; else out.push(t);
+          }
+          return out.map(x => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : x)).filter(x => x !== '');
+        };
+        const now = seen(Array.from(el.childNodes).filter(n => n.nodeType === 3 || parts.includes(n))), next = seen(want);
+        if (now.length === next.length && now.every((x, i) => x === next[i])) continue;
+        Array.from(el.childNodes).filter(n => !parts.includes(n)).forEach(n => n.remove());
+        for (const x of want) el.appendChild(typeof x === 'string' ? document.createTextNode(x) : x);
+      }
+    }
+  }
+  // #endregion Board words lookup
   const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
   const ikeyOf = (widgetId, n) => `${widgetId}:${n}`;
   const newId = () => (self.crypto && typeof crypto.randomUUID === 'function') ? crypto.randomUUID() : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
@@ -1753,21 +1849,21 @@
       let show = !freeShape() && !this.hidden && !Lock.on() && unused > 0.3;
       this.el.hidden = !show;
       if (!show) return;
-      const ui = Zoom.ui;
+      const zoom = Zoom.ui;
       const side = Zoom.ox;                                  // width of each side margin
       const below = Zoom.vh - bh;                            // height of the margin under the board
-      const corner = 80 * ui;                                // the Widget Picker buttons in the bottom corners
+      const corner = 80 * zoom;                              // the Widget Picker buttons in the bottom corners
       // Put it where there's room, clear of the Widget Picker buttons: the middle of the space below the
       // board, or the right margin above its button.
       const box = below >= side ? { x: corner, y: bh, w: Zoom.vw - 2 * corner, h: below } : { x: Zoom.ox + bw, y: 0, w: side, h: Zoom.vh - corner };
-      Object.assign(this.el.style, { left: '0px', top: '0px', maxWidth: Math.min(290, Math.max(200, box.w / ui - 24)) + 'px' });   // measure unconstrained (a short, tall card)
-      const r = { w: this.el.offsetWidth * ui, h: this.el.offsetHeight * ui };
+      Object.assign(this.el.style, { left: '0px', top: '0px', maxWidth: Math.min(290, Math.max(200, box.w / zoom - 24)) + 'px' });   // measure unconstrained (a short, tall card)
+      const r = { w: this.el.offsetWidth * zoom, h: this.el.offsetHeight * zoom };
       // No room for it at this size (its button would spill out or Hide would go off screen): leave it out.
-      show = box.w - 16 >= Math.max(r.w, 200 * ui) && box.h - 16 >= r.h;
+      show = box.w - 16 >= Math.max(r.w, 200 * zoom) && box.h - 16 >= r.h;
       this.el.hidden = !show;
       if (!show) return;
-      this.el.style.left = (box.x + (box.w - r.w) / 2) / ui + 'px';
-      this.el.style.top = (box.y + (box.h - r.h) / 2) / ui + 'px';
+      this.el.style.left = (box.x + (box.w - r.w) / 2) / zoom + 'px';
+      this.el.style.top = (box.y + (box.h - r.h) / 2) / zoom + 'px';
     }
   };
 
@@ -2802,9 +2898,6 @@
     const w = S.wins.get(ikey);
     if (w) w.renderTitle();
   }
-
-  // "21Sketch", "21Sketch and 21DocCam", "Dice, Notes, and Timer".
-  const andList = names => names.length > 2 ? `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}` : names.join(' and ');
 
   // District apps (registry `external`) come from their own sites. Without a connection, a window shows one only if
   // the app saved its own copy on this device, and the board can't tell whether it did (the page is another site's:
@@ -4574,8 +4667,8 @@
       const vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
       // offsetWidth/Height: layout size, unaffected by the menu's scale-in animation.
       // (The CSS max-height is lifted while measuring so the full height is seen.)
-      const ui = Zoom.ui;   // the menu is drawn at this zoom (CSS zoom: var(--ui)), so its px are scaled
-      const size = () => ({ width: this.el.offsetWidth * ui, height: this.el.offsetHeight * ui });
+      const zoom = Zoom.ui;   // the menu is drawn at this zoom (CSS zoom: var(--ui)), so its px are scaled
+      const size = () => ({ width: this.el.offsetWidth * zoom, height: this.el.offsetHeight * zoom });
       // A menu taller than the whole screen gets tighter rows first (it should never need scrolling).
       this.el.classList.remove('compact', 'tight', 'cols');
       const kids = $$(':scope > :not(.menu-group), .menu-group > *', this.el), n = kids.length;
@@ -4622,8 +4715,8 @@
         else if (a.left - GAP - m.width >= M) x = a.left - GAP - m.width;
         else x = clamp(a.left + a.width / 2 - m.width / 2, M, vw - m.width - M);
       }
-      this.el.style.left = x / ui + 'px';
-      this.el.style.top = y / ui + 'px';
+      this.el.style.left = x / zoom + 'px';
+      this.el.style.top = y / zoom + 'px';
       this.fitChoices();
       this.positionSub();
     },
@@ -4634,16 +4727,16 @@
       const f = this.subEl, row = this.subRow();
       if (!this.sub || !row) return;
       for (const c of ['compact', 'tight']) f.classList.toggle(c, this.el.classList.contains(c));
-      const ui = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
+      const zoom = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
       f.style.left = f.style.top = '0px';
-      const fw = f.offsetWidth * ui, fh = f.offsetHeight * ui;
-      const mx = (parseFloat(this.el.style.left) || 0) * ui, my = (parseFloat(this.el.style.top) || 0) * ui, mw = this.el.offsetWidth * ui;
-      const rowTop = my + row.offsetTop * ui - this.el.scrollTop * ui;
+      const fw = f.offsetWidth * zoom, fh = f.offsetHeight * zoom;
+      const mx = (parseFloat(this.el.style.left) || 0) * zoom, my = (parseFloat(this.el.style.top) || 0) * zoom, mw = this.el.offsetWidth * zoom;
+      const rowTop = my + row.offsetTop * zoom - this.el.scrollTop * zoom;
       let x = mx + mw + GAP + fw <= vw - M ? mx + mw + GAP : mx - GAP - fw;
       x = clamp(x, M, vw - fw - M);
-      const y = clamp(rowTop - 6 * ui, M, vh - fh - M);
-      f.style.left = x / ui + 'px';
-      f.style.top = y / ui + 'px';
+      const y = clamp(rowTop - 6 * zoom, M, vh - fh - M);
+      f.style.left = x / zoom + 'px';
+      f.style.top = y / zoom + 'px';
     },
 
     act(act, id) {
@@ -4794,13 +4887,13 @@
     place() {
       const w = this.win, host = this.host;
       if (!w || !host) return;
-      const ui = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 10;
-      const W = Math.min(520, (vw - 2 * M) / ui), H = Math.min(600, (vh - 2 * M) / ui), sw = W * ui, sh = H * ui;
+      const zoom = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 10;
+      const W = Math.min(520, (vw - 2 * M) / zoom), H = Math.min(600, (vh - 2 * M) / zoom), sw = W * zoom, sh = H * zoom;
       const r = w.el.getBoundingClientRect();
       const x = vw - r.right - GAP - M >= sw ? r.right + GAP : r.left - GAP - M >= sw ? r.left - GAP - sw : clamp(r.left + r.width / 2 - sw / 2, M, vw - M - sw);
       const y = clamp(r.top, M, Math.max(M, vh - M - sh));
       host.style.width = W + 'px'; host.style.height = H + 'px';
-      host.style.left = x / ui + 'px'; host.style.top = y / ui + 'px';
+      host.style.left = x / zoom + 'px'; host.style.top = y / zoom + 'px';
       if (this.handle && this.handle.fit) this.handle.fit();
     }
   };
@@ -5205,18 +5298,18 @@
     place() {
       const ind = $('[data-ctl="pages"]', Picker.el), el = this.menuEl;
       if (!ind || !el) return;
-      const ui = Zoom.ui, a = ind.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
+      const zoom = Zoom.ui, a = ind.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
       el.classList.remove('compact', 'tight');
       el.style.maxHeight = 'none';
-      const size = () => ({ w: el.offsetWidth * ui, h: el.offsetHeight * ui });
+      const size = () => ({ w: el.offsetWidth * zoom, h: el.offsetHeight * zoom });
       let m = size();
       if (m.h > a.top - GAP - M) { el.classList.add('compact'); m = size(); }
       if (m.h > a.top - GAP - M) { el.classList.add('tight'); m = size(); }
       el.style.maxHeight = '';
       const x = clamp(a.left + a.width / 2 - m.w / 2, M, vw - m.w - M);
       const y = Math.max(M, a.top - GAP - m.h);
-      el.style.left = x / ui + 'px';
-      el.style.top = Math.min(y, vh - m.h - M) / ui + 'px';
+      el.style.left = x / zoom + 'px';
+      el.style.top = Math.min(y, vh - m.h - M) / zoom + 'px';
     },
     // The Widget Picker's ‹ Page › controls.
     renderControls(root) {
@@ -6007,11 +6100,11 @@
     // toasts need room in the middle (they stay that far from both edges), and it must not touch ▦, the save
     // and folder notes or the shape tip. (The notes sit above the ▦ buttons, so only a crowded screen gets here.)
     room() {
-      const r = this.el.getBoundingClientRect(), vw = window.innerWidth, ui = Zoom.ui || 1;
+      const r = this.el.getBoundingClientRect(), vw = window.innerWidth, zoom = Zoom.ui || 1;
       if (!r.width) return 0;
-      const reach = (this.side === 'right' ? vw - r.left : r.right) / ui + CLOCK_GAP;
-      if (vw / ui - 2 * reach < CLOCK_TOASTS) return 0;
-      const g = CLOCK_GAP / 2 * ui;
+      const reach = (this.side === 'right' ? vw - r.left : r.right) / zoom + CLOCK_GAP;
+      if (vw / zoom - 2 * reach < CLOCK_TOASTS) return 0;
+      const g = CLOCK_GAP / 2 * zoom;
       const hit = b => b.width > 0 && r.left - g < b.right && b.left < r.right + g && r.top - g < b.bottom && b.top < r.bottom + g;
       return $$('.picker-btn:not([hidden]), .save-note:not([hidden]), .folder-note:not([hidden]), #shape-hint:not([hidden])').some(e => hit(e.getBoundingClientRect())) ? 0 : reach;
     },
@@ -6115,7 +6208,7 @@
   // Ukrainian, and Greek. Its regular is a little heavier, its I has bars and its l a tail, and -> stays ->. It is part of
   // the offline copy (sw.js). Widgets get it first in their palette (--b21-font, paletteFor), and the SDK adds the same
   // face in their frames. Anything it doesn't have (▦, emoji…) comes from the device's own font, next in the stack.
-  // The folder this file came from (the dev window's page is somewhere else).
+  // The folder this file came from (the dev window's page is somewhere else). board-words.js is there too (wordsReady).
   const FONT_BASE = (() => { const s = document.currentScript; return s && s.src ? s.src.replace(/[?#].*$/, '').replace(/[^/]*$/, '') : ''; })();
   // Whether the font can load here. On 21Board's own site or disk it does. In an AI tool's preview (the tool's site) or
   // the sealed widget lab (no site at all), a font from 21Board's site would need its permission (CORS): there the board
@@ -9629,7 +9722,7 @@
     // fingers.
     fit() {
       if (!this.el || !this.on) return;
-      const ui = Zoom.ui || 1, one = innerWidth / ui < 700, short = (innerHeight - 64) / ui < 460;
+      const zoom = Zoom.ui || 1, one = innerWidth / zoom < 700, short = (innerHeight - 64) / zoom < 460;
       this.el.classList.toggle('one', one);
       this.el.classList.toggle('short', short);
       this.el.classList.remove('noart', 'tight');
@@ -14295,14 +14388,14 @@
     // smaller icon and title (short), then no icon (tiny), then it scrolls, never under ▦.
     fit() {
       if (!this.el || !this.on) return;
-      const ui = Zoom.ui || 1, W = window.innerWidth, H = window.innerHeight;
+      const zoom = Zoom.ui || 1, W = window.innerWidth, H = window.innerHeight;
       const btn = [Picker.btns.right, Picker.btns.left].find(b => b && !b.hidden && b.offsetWidth);
       const top = btn ? btn.getBoundingClientRect().top : H;
-      this.el.style.bottom = Math.max(0, Math.round(H - top + 8 * ui)) + 'px';
-      this.el.classList.toggle('narrow', W / ui < (this.acts().length > 2 ? 620 : 460) || H > W * 1.15);
+      this.el.style.bottom = Math.max(0, Math.round(H - top + 8 * zoom)) + 'px';
+      this.el.classList.toggle('narrow', W / zoom < (this.acts().length > 2 ? 620 : 460) || H > W * 1.15);
       this.el.classList.remove('short', 'tiny', 'scroll');
       const wc = $('.wc', this.el), grown = () => { const t = getComputedStyle(wc).transform; return t && t !== 'none' ? new DOMMatrixReadOnly(t).a || 1 : 1; };
-      const room = () => this.el.clientHeight - 32 - 24 * ui, tall = () => wc.getBoundingClientRect().height / grown();   // (as laid out: it scales in from .85 as it shows)
+      const room = () => this.el.clientHeight - 32 - 24 * zoom, tall = () => wc.getBoundingClientRect().height / grown();   // (as laid out: it scales in from .85 as it shows)
       if (tall() > room()) this.el.classList.add('short');
       if (tall() > room()) this.el.classList.add('tiny');
       if (tall() > room()) this.el.classList.add('scroll');
@@ -14559,6 +14652,7 @@
   // 16. Boot
   // =====================================================================
   function initUI() {
+    applyWords(document);   // (index.html's words first, before anything draws over them)
     applyFont();   // (section 12b: before the Widget Picker, Settings, and the clock in the corner first draw)
     Picker.init();
     Pages.initMenu();
@@ -14728,18 +14822,19 @@
     }
   };
 
-  // The page (index.html) and this script must be the same build. They can differ for a launch or two after an
-  // update where the offline copy was saved by a version from before builds (it replaced its files one at a
-  // time), and where there is no offline copy and the browser's own cache hands out an old page with a new
-  // script. The board isn't opened on such a mix: the complete version that is waiting takes over, or both
-  // are fetched afresh, and 21Board starts again. Once per tab for each mix, so it can't go round in circles.
+  // The page (index.html), this script, and the board's words (board-words.js) must be the same build. They can
+  // differ for a launch or two after an update where the offline copy was saved by a version from before builds (it
+  // replaced its files one at a time), and where there is no offline copy and the browser's own cache hands out an
+  // old page or words with a new script. The board isn't opened on such a mix: the complete version that is waiting
+  // takes over, or all three are fetched afresh, and 21Board starts again. Once per tab for each mix, so it can't go
+  // round in circles.
   async function mixedStart() {
-    const mix = `${pageBuild()}/${BOARD_BUILD}`;
+    const mix = `${pageBuild()}/${BOARD_BUILD}/${wordsBuild()}`;
     try {
       if (sessionStorage.getItem('21board-mixed') === mix) return false;   // tried already: start with what there is
       sessionStorage.setItem('21board-mixed', mix);
     } catch (e) { return false; }
-    console.warn(`21Board: the page (${pageBuild() || 'an earlier version'}) and board.js (${BOARD_BUILD}) are different builds: starting again`);
+    console.warn(`21Board: the page (${pageBuild() || 'an earlier version'}), board.js (${BOARD_BUILD}), and board-words.js (${wordsBuild() || 'missing'}) are different builds: starting again`);
     Startup.says = 'Updating 21Board…';
     const soon = (p, ms) => Promise.race([p, sleep(ms)]);
     try {
@@ -14755,18 +14850,31 @@
           await soon(taken, 4000);
         }
       } else {
-        await Promise.all(['./', 'board.js'].map(u => soon(fetch(u, { cache: 'reload' }).catch(() => {}), 5000)));
+        await Promise.all(['./', 'board-words.js', 'board.js'].map(u => soon(fetch(u, { cache: 'reload' }).catch(() => {}), 5000)));
       }
     } catch (e) { /* start again anyway */ }
     location.reload();
     return true;
   }
+  // The board's words, from beside this file, for a page that doesn't load them itself (one from before board-words.js,
+  // or an older dev window). Done when they've loaded, or failed to, or after 5 seconds.
+  const wordsReady = () => new Promise(done => {
+    const s = document.createElement('script');
+    s.src = FONT_BASE + 'board-words.js';
+    s.onload = s.onerror = () => done();
+    setTimeout(done, 5000);
+    document.head.appendChild(s);
+  });
 
   async function boot() {
     const late = $('#boot-note');
     if (late) late.remove();   // (index.html's "taking a long time to start")
     Startup.cover();
-    if (pageBuild() !== BOARD_BUILD && await mixedStart()) return;
+    // (Each await runs only on a mix: the usual start stays synchronous up to Install.init.) The dev window doesn't
+    // check the words' build, as it doesn't the page's: it can't start again inside an AI tool's preview.
+    if (!self.BOARD21_WORDS) await wordsReady();
+    if ((pageBuild() !== BOARD_BUILD || (!LAB && wordsBuild() !== BOARD_BUILD)) && await mixedStart()) return;
+    if (!self.BOARD21_WORDS) return Startup.fail(new Error('board-words.js didn’t load'));
     try { openMaximized(); } catch (e) { /* an installed app's window (section 15): the board starts anyway */ }
     if (!LAB && !KIOSK) Install.init(); // before anything async: Chrome can fire beforeinstallprompt early
     document.body.classList.toggle('kiosk', KIOSK);
@@ -14836,6 +14944,11 @@
     // A window in the pseudo language (tests, Developer mode or the dev window only): never saved, kept while the window
     // is open. And the language a window shows.
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },
+    // The board's own words in the pseudo language, and what ui() missed (a row, or a {name}'s value). The page's words
+    // go first: drawn after them, the labels code sets (Exit full screen, a new version ready) stay. Dialogs and messages
+    // opened afterwards follow it.
+    boardPseudo: on => { if (!(S.settings.devMode || LAB)) return; ui.pseudo(on); applyWords(document); Picker.renderControls(); if (Settings.isOpen) Settings.render(); },
+    wordsReport: () => ui.report(),
     winLang: ikey => { const w = S.wins.get(ikey); return w ? w.frameLang : null; },
     pins: Pins, timers: Timers, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
   };

@@ -35,8 +35,9 @@ You don't need a server to try 21Board:
 A release is a complete set of files with one name and one fingerprint. Before each upload:
 
 1. **Change `VERSION` in `sw.js`.** It names the release with the date and a counter, such as `2026.11.12-1`.
-2. **Run `node tools/release.js`.** It stamps `sw.js`, `board.js`, `index.html`, and `sdk/app.js` with the name and
-   the *build*, a fingerprint of every file. It stops if an app's folder is stale. Run it again after any change.
+2. **Run `node tools/release.js`.** It stamps `sw.js`, `board.js`, `board-words.js`, `index.html`, and `sdk/app.js`
+   with the name and the *build*, a fingerprint of every file. It stops if an app's folder is stale. Run it again
+   after any change.
 3. **Run the tests** with `node tests/run.js`. They fail if a file changed after the stamp.
 4. **Upload every file together** to the static host.
    - **Leave out** `.git/`, `.claude/`, `.gitattributes`, `.gitignore`, `README.md`, `docs/`, `tests/`, `tools/`,
@@ -45,8 +46,8 @@ A release is a complete set of files with one name and one fingerprint. Before e
    - **Keep `keys.json`.** It holds the Google Calendar key and is the one git-ignored file to keep. Upload it once,
      beside `index.html`, and keep it when you upload a release. If it's lost, only Google Calendar links stop updating.
      A release never needs it to start or update. See [Calendar](#calendar).
-   - **Upload everything else:** `index.html`, `board.js`, `sw.js`, `manifest.webmanifest`, `icons/`, `LICENSE`,
-     `LICENSE-DOCS`, `fonts/` with its `-OFL.txt` licenses, `sdk/` with the lab and the dev window,
+   - **Upload everything else:** `index.html`, `board.js`, `board-words.js`, `sw.js`, `manifest.webmanifest`, `icons/`,
+     `LICENSE`, `LICENSE-DOCS`, `fonts/` with its `-OFL.txt` licenses, `sdk/` with the lab and the dev window,
      `widgets/registry.js`, and every other folder in `widgets/`. These are the files `sw.js` lists. A device saves
      its offline copy only when every one arrives, so one missing file keeps every device from working offline.
 
@@ -195,6 +196,7 @@ uncomment the parts marked "Patterns" in `board.js` and `index.html`.
 ```
 index.html              Board shell: markup + all CSS
 board.js                Board shell logic (storage, sync, windows, picker, settings, export/import)
+board-words.js          The board's own words
 sw.js                   Service worker (offline copy, updates)  ← bump VERSION, run tools/release.js
 manifest.webmanifest    PWA manifest; lets the installed app open .21board files in Chrome
 icons/                  App icons (192 and 512 px), the 21 gear, and the goat (Settings → About)

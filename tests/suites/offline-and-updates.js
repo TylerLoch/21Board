@@ -729,10 +729,11 @@ module.exports = T => {
     // ---- the offline copy saved by the release before builds (it replaced its files one at a time)
     {
       // (Without the icons that release had and the site no longer does: icon.svg, icon-maskable-512.png and
-      // apple-touch-icon.png, removed in 2026.11.16-7. Its worker saves its copy only if every file arrives.)
+      // apple-touch-icon.png, removed in 2026.11.16-7. Its worker saves its copy only if every file arrives. And with
+      // board-words.js, as a worker lists every file of its own release: this one's page loads it.)
       const oldSw = fs.readFileSync(path.join(TESTS_DIR, 'fixtures', 'sw-2026.11.10-30.js'), 'utf8').replace("'2026.11.10-30'", "'OLD-1'")
-        .replace(/\n  'icons\/(icon\.svg|icon-maskable-512\.png|apple-touch-icon\.png)',?/g, '');
-      ok(oldSw.includes("'OLD-1'") && oldSw.includes('refresh in the background') && !/icon\.svg|maskable|apple-touch/.test(oldSw),
+        .replace(/\n  'icons\/(icon\.svg|icon-maskable-512\.png|apple-touch-icon\.png)',?/g, '').replace("\n  'board.js',\n", "\n  'board.js',\n  'board-words.js',\n");
+      ok(oldSw.includes("'OLD-1'") && oldSw.includes('refresh in the background') && !/icon\.svg|maskable|apple-touch/.test(oldSw) && oldSw.includes("'board-words.js'"),
         '(the fixture is the service worker of release 2026.11.10-30)');
       // (That release had no district apps: its worker would try to save their pages, on another site, with its own
       // files, and never install. A device that has it keeps the list it installed with.)
@@ -785,6 +786,51 @@ module.exports = T => {
       await page.evaluate(() => window.__board21.openWidget('notes'));
       ok(loads === 2 && await page.evaluate(() => document.documentElement.dataset.build === '00000000') && await page.locator('.win').count() === 1, 'if they still differ after that, it doesn’t go round in circles: the board starts with what there is');
       await ctx.close();
+    }
+
+    // ---- the board's words (board-words.js) from another build, missing, or not loaded by an old page
+    {
+      deploy('words', { version: 'TEST-1', change: marked('v1') });
+      const url = BASE + '__site/words/', wordsUrl = url + 'board-words.js';
+      const words = String(SITES.words.files['board-words.js']), html = String(SITES.words.files['index.html']);
+      const tab = async () => {
+        const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' });
+        const page = watch(await ctx.newPage());
+        const t = { ctx, page, loads: 0 };
+        page.on('framenavigated', fr => { if (fr === page.mainFrame()) t.loads++; });
+        return t;
+      };
+      const same = p => p.evaluate(() => !!self.BOARD21_WORDS && self.BOARD21_WORDS_BUILD === window.__board21.build && document.documentElement.dataset.build === window.__board21.build);
+      ok(words.includes(`self.BOARD21_WORDS_BUILD = '${SITES.words.build}';`), '(the release’s board-words.js carries its build)');
+      // Words from another build: one fresh start, then the board with its words.
+      {
+        const seen = await tab(), { ctx, page } = seen;
+        let stale = 1;
+        await page.route(wordsUrl, r => stale-- > 0 ? r.fulfill({ contentType: 'text/javascript', body: words.replace(/BOARD21_WORDS_BUILD = '[^']*'/, "BOARD21_WORDS_BUILD = '00000000'") }) : r.continue());
+        await page.goto(url); await boardUp(page);
+        ok(seen.loads === 2 && await same(page) && await parts(page) === 'v1 v1', 'board-words.js from another build than board.js isn’t started on: all three are fetched afresh and 21Board starts again, once, with its words');
+        await ctx.close();
+      }
+      // No words at all: one fresh start, then the Try again card.
+      {
+        const seen = await tab(), { ctx, page } = seen;
+        await page.route(wordsUrl, r => r.fulfill({ status: 404, contentType: 'text/plain', body: 'Not found' }));
+        await page.goto(url);
+        await page.waitForSelector('#startup [data-go="retry"]', { timeout: 20000 }).catch(() => {});
+        const card = await page.locator('#startup').innerText().catch(() => '');
+        ok(seen.loads === 2 && (await page.locator('#startup h3').innerText().catch(() => '')) === '21Board couldn’t start' && await page.locator('#startup [data-go="retry"]').count() === 1 && card.includes('board-words.js didn’t load'),
+          `if board-words.js doesn’t load, 21Board starts again once, then says it couldn’t start, with Try again (${card.replace(/\s+/g, ' ').slice(0, 160)})`);
+        await ctx.close();
+      }
+      // A page from before board-words.js (no script tag for it): board.js loads the words itself.
+      {
+        const seen = await tab(), { ctx, page } = seen;
+        const old = html.replace(/\n?<script src="board-words\.js"><\/script>/, '');
+        await page.route(url, r => r.fulfill({ contentType: 'text/html', body: old }));
+        await page.goto(url); await boardUp(page);
+        ok(html !== old && !old.includes('board-words.js') && seen.loads === 1 && await same(page), 'a page with no script tag for board-words.js still starts once, with the words board.js loads itself');
+        await ctx.close();
+      }
     }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
