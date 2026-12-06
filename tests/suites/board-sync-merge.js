@@ -734,6 +734,8 @@ module.exports = T => {
     await typeNote(A.p, mk, 'Warm-up: 9 × 6'); await syncNow(A.p);
     const whenA1 = await clockA(), whenA = whenA0 === whenA1 ? whenA0 : `${whenA0} or ${whenA1}`;
     await dropPages(A.p, ['Art']); await syncNow(A.p);
+    // (Art is deleted after the second reading, so the minute may turn again before the third)
+    const whenA2 = await clockA(), whenArt = [...new Set([whenA1, whenA2])];
     await fresh(B.p); await deliver(A.p, B.p); await syncNow(B.p);
     await go(B.p, 'Math');
     const quiet = (await heard(B.p)).find(t => /^Changed on the laptop/.test(t)) || '';
@@ -741,7 +743,7 @@ module.exports = T => {
     await go(B.p, 'Morning');
     await B.p.waitForTimeout(23500);   // (Art's Undo time over: it goes to Board history › Deleted pages)
     const rows = await B.p.evaluate(async () => { window.__board21.historySheet.open('left'); await new Promise(r => setTimeout(r, 1500)); const h = document.getElementById('history'); const out = Array.from(h.querySelectorAll('.inst-list .inst')).map(e => e.innerText.replace(/\s+/g, ' ')).filter(t => /deleted/.test(t)); window.__board21.historySheet.close(); return out; });
-    ok(rows.some(r => r.includes('“Art”') && r.includes(whenA)), `Board history › Deleted pages: “Art”, deleted when the laptop deleted it (${JSON.stringify(rows)})`);
+    ok(rows.some(r => r.includes('“Art”') && whenArt.some(w => r.includes(w))), `Board history › Deleted pages: “Art”, deleted when the laptop deleted it (${JSON.stringify(rows)}; the laptop’s clock said ${whenArt.join(' or ')})`);
     await setClock(A.p, 0);
 
     // UX-12: a locked smartboard's page shown deleted on the laptop: the message points to Board history › Deleted
