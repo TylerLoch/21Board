@@ -17,7 +17,9 @@ const { ok } = require('./lib');
 
 const RECORD = !!process.env.WORDS_RECORD && process.env.WORDS_RECORD !== '0';
 const DIR = path.join(__dirname, 'output', 'words-seen');
-const BINDING = '__wordsSeen';
+// The page sends what it shows as a console.debug line: this prefix, then the batch's JSON in hex. Not a binding, whose
+// answer Playwright gives with a user gesture, so the page would seem tapped. Hex holds no word a suite listens for.
+const PREFIX = '__wordsSeen:';
 const REPORT_MS = 2000;   // (a page stuck in a dialog doesn't hold its context's close up for longer)
 
 let suite = '';
@@ -29,10 +31,10 @@ const fileOf = t => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-'
   '-' + crypto.createHash('sha1').update(t).digest('hex').slice(0, 6) + '.txt';
 
 // The page's side. It runs in every frame of every page, and records only the board's own page.
-function pageSide(name) {
+function pageSide(prefix) {
   if (window.top !== window || !/^\/(?:__site\/[^/]+\/)?(?:index\.html)?$/.test(location.pathname)) return;
-  const send = window[name];
-  if (typeof send !== 'function') return;
+  const debug = console.debug.bind(console), enc = new TextEncoder();
+  const send = batch => debug(prefix + Array.from(enc.encode(JSON.stringify(batch)), b => b.toString(16).padStart(2, '0')).join(''));
   const ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'aria-description'];
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'TEMPLATE']);
   const OPTS = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS };
@@ -67,7 +69,7 @@ function pageSide(name) {
     if (!out.length && !missed.length) return;
     const batch = { words: out, report: missed };
     out = [];
-    send(batch).catch(() => {});
+    send(batch);
   };
   const mo = new MutationObserver(records => {
     for (const r of records) {
@@ -107,11 +109,16 @@ async function watch(c) {
   c.pages().forEach(page);
   c.on('page', page);
   if (!RECORD) return;
-  await c.exposeBinding(BINDING, (src, batch) => {
+  c.on('console', m => {
+    if (m.type() !== 'debug') return;
+    const t = m.text();
+    if (!t.startsWith(PREFIX)) return;
+    let batch;
+    try { batch = JSON.parse(Buffer.from(t.slice(PREFIX.length), 'hex').toString('utf8')); } catch (e) { return; }
     for (const s of (batch && batch.words) || []) setOf(words, title).add(String(s));
     for (const s of (batch && batch.report) || []) setOf(misses, title).add(String(s));
   });
-  await c.addInitScript(pageSide, BINDING);
+  await c.addInitScript(pageSide, PREFIX);
 }
 
 function write(title) {
