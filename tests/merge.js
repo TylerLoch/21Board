@@ -2668,7 +2668,7 @@ function files() {
     if (welcome) d.put('settings', 'settings', Object.assign({}, d.settings, { welcome }));
     return d;
   };
-  for (const [welcome, want] of [['open', 0], ['synced', 0], ['done', 1], [undefined, 1]]) {
+  for (const [welcome, want] of [['open', 0], ['synced', 0], ['seeded', 0], ['done', 1], [undefined, 1]]) {
     const d = welcomed('wel' + (welcome || 'none'), welcome);
     const stw = Merge.stamp(d.ledger(), d.readLocal(), { dev: d.dev, now: d.now(), ctr: 0, maxSeen: 0 });
     ok(Object.keys(stw.ledger.mine).length === want, `a “Page 1” at Size 2, shape free, with a color, and the welcome ${welcome ? `“${welcome}”` : 'never there'}: ${want ? 'stamped, as the teacher’s own' : 'never stamped'}`);

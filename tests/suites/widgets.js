@@ -3110,10 +3110,10 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       ok(!OWN.test(readme), 'README: no “your own Google Drive”');
       const card = id => { const i = guide.indexOf(`id="${id}"`); return i < 0 ? '' : guide.slice(i, guide.indexOf('</article>', i)); };
       const lines = [
-        [card('w-name-picker'), 'Names are only stored on your computer and your school Google Drive.'],
-        [card('w-zones-check-in'), 'Counts are only stored on your computer and your school Google Drive.'],
+        [card('w-name-picker'), 'Names are stored only on your devices and in your school Google account.'],   // (the promise line on labs)
+        [card('w-zones-check-in'), 'Counts are stored only on your devices and in your school Google account.'],
         [guide, 'Board Sync keeps one board on all your devices, through a folder in your school Google Drive.'],
-        [guide, 'Turn on Board Sync and Chrome also keeps a copy in a folder you choose, in your school Google Drive.'],
+        [guide, 'With Board Sync, 21Board keeps it in a folder you choose, in your school Google Drive.'],
         [guide, 'Settings › Advanced › Back up now saves every page in one .21board file. Keep it in your school Google Drive or on a USB drive.']];
       for (const [where, line] of lines) ok(where.includes(line), `the Teacher Guide: “${line}”`);
       ok(!OWN.test(guide), 'the Teacher Guide never says “your own Google Drive” or “your Google Drive”');

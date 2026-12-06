@@ -1,0 +1,67 @@
+// N3 and N4. frames.js: the rules from IT's list, scoped to 21Board's tabs; hosts as admins type them; the never list
+// wins; no list, no tabs, or a Chrome that lacks a condition: no rules.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const R = require('../frames.js');
+
+const KEYS = ['domains', 'excludedDomains', 'initiatorDomains', 'requestDomains', 'excludedRequestDomains', 'topDomains', 'excludedTopDomains',
+  'resourceTypes', 'tabIds', 'excludedTabIds', 'responseHeaders', 'excludedResponseHeaders'];
+
+test('hosts as admins type them', () => {
+  assert.equal(R.normalizeHost('https://PBSKids.org/games?x=1'), 'pbskids.org');
+  assert.equal(R.normalizeHost('  www.example.org:443 '), 'www.example.org');
+  assert.equal(R.normalizeHost('example.org.'), 'example.org');
+  assert.equal(R.normalizeHost('*.example.org'), 'example.org');
+  assert.equal(R.normalizeHost('bücher.de'), 'xn--bcher-kva.de');
+  assert.equal(R.normalizeHost('not a host'), '');
+  assert.equal(R.normalizeHost(''), '');
+});
+
+test('rules from a list, scoped to the board\'s tabs, with the top page as a second fence', () => {
+  const rules = R.rules({ sites: ['https://pbskids.org/', 'Scratch.MIT.edu', 'pbskids.org'], host: 'board.example.org', tabs: [7, 3], keys: KEYS });
+  assert.equal(rules.length, 2);
+  const [x, c] = rules;
+  assert.deepEqual(x.action, { type: 'modifyHeaders', responseHeaders: [{ header: 'x-frame-options', operation: 'remove' }] });
+  assert.deepEqual(x.condition.requestDomains, ['pbskids.org', 'scratch.mit.edu']);
+  assert.deepEqual(x.condition.resourceTypes, ['sub_frame']);
+  assert.deepEqual(x.condition.tabIds, [3, 7]);
+  assert.deepEqual(x.condition.topDomains, ['board.example.org']);
+  assert.deepEqual(x.condition.responseHeaders, [{ header: 'x-frame-options' }]);
+  assert.deepEqual(c.action.responseHeaders, [{ header: 'content-security-policy', operation: 'remove' }]);
+  assert.deepEqual(c.condition.responseHeaders, [{ header: 'content-security-policy', values: ['*frame-ancestors*'] }]);
+  assert.deepEqual(c.condition.excludedResponseHeaders, [{ header: 'content-security-policy', values: ['*board.example.org*'] }]);
+  for (const r of rules) {
+    assert.ok(r.condition.excludedRequestDomains.includes('ccsd21.org'));
+    assert.ok(r.condition.excludedRequestDomains.includes('board.example.org'));
+    assert.ok(r.condition.excludedRequestDomains.includes('accounts.google.com'));
+    assert.ok(r.condition.excludedRequestDomains.includes('drive.google.com'));
+  }
+});
+
+test('the never list wins, and an empty list or no board tab gives no rules', () => {
+  assert.deepEqual(R.sitesOf(['sketchapp.ccsd21.org', 'accounts.google.com', 'board.example.org', 'clever.com', 'pbskids.org'], 'board.example.org'), ['pbskids.org']);
+  assert.deepEqual(R.rules({ sites: [], host: 'board.example.org', tabs: [1], keys: KEYS }), []);
+  assert.deepEqual(R.rules({ sites: ['ccsd21.org'], host: 'board.example.org', tabs: [1], keys: KEYS }), []);
+  assert.deepEqual(R.rules({ sites: ['pbskids.org'], host: 'board.example.org', tabs: [], keys: KEYS }), []);
+  assert.deepEqual(R.rules({ sites: ['pbskids.org'], host: 'board.example.org', tabs: null, keys: KEYS }), []);
+});
+
+test('N4: no rules where Chrome lacks tabIds, responseHeaders, or excludedResponseHeaders', () => {
+  for (const k of ['tabIds', 'responseHeaders', 'excludedResponseHeaders']) {
+    assert.deepEqual(R.rules({ sites: ['pbskids.org'], host: 'b.org', tabs: [1], keys: KEYS.filter(x => x !== k) }), [], k);
+  }
+  // Without topDomains, the tab scope still holds.
+  const r = R.rules({ sites: ['pbskids.org'], host: 'b.org', tabs: [1], keys: KEYS.filter(x => x !== 'topDomains') });
+  assert.equal(r.length, 2);
+  assert.equal(r[0].condition.topDomains, undefined);
+  // A Chrome that doesn't list its keys: the rules are tried (and a refusal means off, in sw.js).
+  assert.equal(R.rules({ sites: ['pbskids.org'], host: 'b.org', tabs: [1], keys: null }).length, 2);
+});
+
+test('state: what status and hello report', () => {
+  assert.deepEqual(R.state({ sites: ['pbskids.org', 'ccsd21.org'], host: 'b.org', keys: KEYS }), { sites: 1, able: true });
+  assert.deepEqual(R.state({ sites: [], host: 'b.org', keys: KEYS }), { sites: 0, able: true });
+  assert.deepEqual(R.state({ sites: ['pbskids.org'], host: 'b.org', keys: ['tabIds'] }), { sites: 1, able: false });
+});

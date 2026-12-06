@@ -521,11 +521,13 @@ names that is missing from `Photos/` is put again at the next round. Other files
 ```
 
 Stop, Forget, and Erase everything set `pair` to null. A device with no folder still keeps `link:sync` and its
-ledger. Live sync uses Board Sync's rounds, with the other device's file in place of a folder. That file lives only in
-memory, and it names its pictures as a folder file does, by their `Photos/` names. A round reads it only while its
-board id is this device's `link:sync.folder`, or during Live sync's first meeting, so it never decides which board a
-folder gets. A picture it names is asked for over the channel, as a folder's `Photos/` is read. A live write's id starts with `L`. Its seq is the larger of the
-last seq plus one and the time now. Only a write to a Drive folder sets `lastBackupAt`.
+ledger. Live sync uses Board Sync's rounds. The other device's file joins every round, whether the board syncs
+through a Drive folder, Board in Chrome, or neither. With neither, this device's own file is kept in memory in place
+of a folder. The other device's file lives only in memory, and it names its pictures as a folder file does, by their
+`Photos/` names. A round reads it only while its board id is this device's `link:sync.folder`, or during Live sync's
+first meeting, so it never decides which board a folder gets. A picture it names is asked for over the channel, as a
+folder's `Photos/` is read. A live write's id starts with `L`. Its seq is the larger of the last seq plus one and the
+time now. Only a write to a Drive folder sets `lastBackupAt`.
 
 On the wire, the board goes over the WebRTC data channel `21board-live` as each device's own Board Sync file, gzipped
 and sent in chunks. Before the proof, only `hello`, `spake`, `mac`, and `bye` are allowed. A file is taken only from
@@ -534,6 +536,39 @@ seq is newer. It goes through the same checks as a folder file, and up to 20 MB 
 window's picture goes by its `Photos/` name: `want` asks for it, and the other device answers with `pic` and its
 bytes, chunked as a file is, or `none`, one at a time. A `pic` is taken only when it was asked for, and only up to
 12 MB. At most two files and two pictures arrive at once.
+
+### `link:chan` (this device only, labs)
+
+Board in Chrome's record (see README, "Board in Chrome"). Never exported, never in Board history.
+
+```js
+{
+  state: "none" | "live" | "offer" | "off" | "erased",   // live: Chrome carries this board. offer: a board waits for a tap.
+  board: "k3j9…",        // the board in Chrome this device uses or is offered (b21.b's id)
+  from: "the Chromebook", // the device the offered board came from, for its message
+  fresh: true,           // a brand-new device, which takes a board with no taps
+  startAt, readyAt,      // its first start, and the Helper's first ready here: nothing is written to Chrome for 10 minutes after the later one
+  seen: false,           // it has seen a board in Chrome, so it never puts a new one there
+  told: { offer: "…" }   // the offer it already gave a message for
+}
+```
+
+### Board in Chrome's items in Chrome Sync (labs)
+
+The 21Board Helper keeps them in `chrome.storage.sync`, which only its background page reads. Every key starts with
+`b21.`. A device file is the same file Board Sync writes to a Drive folder, gzipped, in base64, in chunks.
+
+| Key | Holds |
+| --- | --- |
+| `b21.b` | The board in Chrome: `{ v: 1, id, name, at, by }` |
+| `b21.off` | While the teacher has it off: `{ at, by }`. Nothing else is kept then. The Helper deletes any other item that arrives. |
+| `b21.h.<dev>` | A device file's head: `{ f: 1, n, s, t, c, k, gz, seq, at, b }`. `n` its file name, `s` its size, `t` when written, `c` its chunks, `k` its hash, `gz` its gzipped size, `b` its board. |
+| `b21.c.<dev>.<i>` | Chunk `i` of the gzip, in base64, 8,100 characters at most |
+| `b21.p.<pid>` | A panel's device key: `{ id, at }` |
+| `b21.ping.<rid>` | The Helper's status page's ping: `{ at, n }` |
+
+`<dev>` is the device key from `link:state`. Chrome allows 100 KB and 512 items in all, and 8 KB an item. A device
+file over 20 KB gzipped isn't written. Pictures aren't kept in Chrome.
 
 ### `media:<b>:background` and `media:<b>:background-look`
 

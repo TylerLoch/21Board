@@ -1,0 +1,63 @@
+{
+  "manifest_version": 3,
+  "name": "21Board Helper (experiment)",
+  "version": "0.2.0",
+  "description": "Your 21Board on any school Chromebook, and more school sites inside it.",
+  "minimum_chrome_version": "120",
+  "update_url": "https://board.example.org/21Board/extension/update.xml",
+  "permissions": [
+    "storage",
+    "scripting",
+    "webNavigation",
+    "declarativeNetRequestWithHostAccess",
+    "enterprise.deviceAttributes"
+  ],
+  "host_permissions": [
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "sw.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://board.example.org/21Board/*"
+      ],
+      "js": [
+        "origin.js",
+        "cs.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://*/*"
+      ],
+      "js": [
+        "links-main.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://*/*"
+      ],
+      "js": [
+        "origin.js",
+        "links.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "storage": {
+    "managed_schema": "schema.json"
+  },
+  "options_page": "status.html",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"
+  }
+}

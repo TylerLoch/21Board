@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>LINKS</title>
+<!-- A site page full of links that would open a new tab (tests/suites/helper.js, new-tab links). -->
+<body>
+<a id="blank" href="target?k=blank" target="_blank">blank</a>
+<a id="top" href="target?k=top" target="_top">top</a>
+<a id="parent" href="target?k=parent" target="_parent">parent</a>
+<a id="nameless" href="target?k=nameless" target="nowhere">nameless</a>
+<a id="plain" href="target?k=plain">plain</a>
+<a id="dl" href="target?k=dl" download>dl</a>
+<a id="mail" href="mailto:someone@example.org">mail</a>
+<a id="inner" href="target?k=inner" target="kid">inner</a>
+<button id="open" onclick="window.__w = window.open('target?k=open')">open</button>
+<button id="open2" onclick="const w = window.open(); if (w) w.location = 'target?k=open2'">open2</button>
+<form id="f" action="target" target="_blank"><input name="k" value="form"><button id="fb">go</button></form>
+<form id="g" action="target"><input name="k" value="formtarget"><button id="gb" formtarget="_blank">go</button></form>
+<iframe name="kid" id="kid" src="target?k=kid" style="width:200px;height:60px"></iframe>
+</body>

@@ -5,3 +5,5 @@ docs/calculator-manual/dist/
 docs/teacher-guide/dist/
 docs/teacher-guide/work/run.log
 keys.json
+*.pem
+*.crx

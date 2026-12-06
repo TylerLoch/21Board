@@ -1,0 +1,6 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>INLINE</title>
+<!-- A top page whose widget frame, and the site inside it, are in the HTML itself: the earliest a frame can load. -->
+<body style="margin:0">
+<script>document.write('<iframe id="w" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads" src="widget.html?inner=' + encodeURIComponent(new URLSearchParams(location.search).get('inner')) + '" style="width:900px;height:600px;border:0"></iframe>');</script>

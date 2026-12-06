@@ -68,7 +68,7 @@ The template also has a words table, so its window comes in four languages. See 
 ## Rules for widgets
 
 1. **No Internet.** No CDNs, web fonts, analytics, or APIs. Keep everything in your folder, so the widget works
-   offline and student work stays on the device. The Player, Weather, and the Calendar's links are the only
+   offline and student work stays on the teacher's devices. The Player, Weather, and the Calendar's links are the only
    exceptions. The Calendar reads Google Calendar links through Google's Calendar API with the key in `keys.json`, which
    is never part of a release.
 2. **No direct storage.** Don't use IndexedDB, `localStorage`, cookies, or `sessionStorage`.
@@ -855,7 +855,7 @@ storage, so it can't read this site's real boards. *Edit code* goes back to the 
     the link's address can carry anything the widget holds: what it shows and its window's saved content.
   - **Kept on this device only.** The file's text is stored on this device, apart from boards, so the
     window comes back after a reload, offline, and in other tabs. It is never in an export, full or
-    template, nor in Board history or the Google Drive folder. Those carry the window and its content only,
+    template, nor in Board history, the Google Drive folder, or the copy in Chrome. Those carry the window and its content only,
     and another device shows *Widget not installed* for it. Importing a `.21board` file never brings code that
     runs. **Erase everything** deletes it.
   - **Works offline.** 21Board puts its own copy of the SDK into the page in place of your SDK tag, or first

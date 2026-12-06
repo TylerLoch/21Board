@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21Board Helper</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --text: #1d1d1f; --dim: #6e6e73; --line: #d2d2d7; --on: #1a7f37; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1c1c1e; --text: #f5f5f7; --dim: #a1a1a6; --line: #3a3a3c; --on: #3fb950; } }
+  body { margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 8px; }
+  p { margin: 4px 0; }
+  .dim { color: var(--dim); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  th { font-weight: 600; color: var(--dim); font-size: 13px; }
+  td.n, th.n { text-align: right; }
+  .on { color: var(--on); font-weight: 600; }
+  ol { margin: 4px 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>21Board Helper <span id="ver" class="dim"></span></h1>
+  <p class="dim">For IT. Sizes and times only.</p>
+  <h2>Parts</h2>
+  <table id="parts"></table>
+  <h2>Board in Chrome</h2>
+  <div id="board"></div>
+  <h2>Pings</h2>
+  <div id="pings"></div>
+  <h2>Last arrivals</h2>
+  <div id="arrivals"></div>
+  <h2>This device</h2>
+  <div id="device"></div>
+</main>
+<script src="origin.js"></script>
+<script src="format.js"></script>
+<script src="store.js"></script>
+<script src="frames.js"></script>
+<script src="status.js"></script>
+</body>
+</html>

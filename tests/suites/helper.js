@@ -1,0 +1,465 @@
+// The 21Board Helper itself (the labs-chrome experiment), loaded for real in full Chromium: the bridge to 21Board,
+// Chrome Sync locked to its worker, IT's switches, arriving late and updating, two profiles through a relay, school
+// sites, and new-tab links. Checks H, F, and L of r-chrome/design.md, with design-check.md's corrections.
+// Every site is a stand-in on 127.0.0.1 (helperProfile's flags). Skipped, with a note, where full Chromium isn't here.
+'use strict';
+module.exports = T => {
+  const { fs, path, http, ROOT, ok, helperBuild, helperProfile, helperMissing, relaySync, TYPES, openSettings, boardUp, addWin } = T;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const FIX = path.join(ROOT, 'tests', 'fixtures', 'helper');
+  const SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads';
+  const MINI = 'allow-scripts allow-same-origin allow-forms allow-modals allow-downloads';
+  const page = (title, body) => `<!doctype html><meta charset="utf-8"><title>${title}</title><body>${body}</body>`;
+
+  // One server for every stand-in site; the Host header picks the site. board.test serves 21Board at /app/ (the base
+  // path) with the fixtures at /app/__helper/, and a sibling app at /sib/.
+  let server = null, PORT = 0;
+  const start = () => server ? Promise.resolve() : new Promise(res => {
+    server = http.createServer((req, rs) => {
+      const host = (req.headers.host || '').replace(/:\d+$/, ''), u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname);
+      const send = (body, headers = {}, type = 'text/html; charset=utf-8') => { rs.writeHead(200, Object.assign({ 'content-type': type, 'cache-control': 'no-store' }, headers)); rs.end(body); };
+      const fixture = (f, headers) => { const file = path.join(FIX, f); if (!file.startsWith(FIX) || !fs.existsSync(file)) { rs.writeHead(404); rs.end(); return; } send(fs.readFileSync(file), headers); };
+      if (host === 'board.test' || host === 'board.test.evil.test') {
+        if (p.startsWith('/app/__helper/')) return fixture(p.slice('/app/__helper/'.length));
+        if (p === '/sib/' || p === '/sib/board.html') return fixture('board.html');
+        if (host === 'board.test' && p.startsWith('/app/')) {
+          let f = p.slice('/app'.length);
+          if (f.endsWith('/')) f += 'index.html';
+          const file = path.join(ROOT, f);
+          if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { rs.writeHead(404); rs.end('Not found'); return; }
+          return send(fs.readFileSync(file), {}, TYPES[path.extname(file)] || 'application/octet-stream');
+        }
+      }
+      if (['site.test', 'site2.test', 'sketchapp.ccsd21.org', 'accounts.google.com'].includes(host)) {
+        if (p === '/deny') return send(page('SHOWN', 'deny'), { 'x-frame-options': 'DENY' });
+        if (p === '/same') return send(page('SHOWN', 'same'), { 'x-frame-options': 'SAMEORIGIN' });
+        if (p === '/fa') return send(page('SHOWN', 'fa'), { 'content-security-policy': "frame-ancestors 'none'" });
+        // No frame-ancestors: script-src 'none' keeps the inline script from running while the CSP is there.
+        if (p === '/plaincsp') return send(page('KEPT', '<script>document.title = "RAN"</script>'), { 'content-security-policy': "script-src 'none'" });
+        // A CSP that already names the board: left whole.
+        if (p === '/okcsp') return send(page('KEPT', '<script>document.title = "RAN"</script>'), { 'content-security-policy': `frame-ancestors http://board.test:${PORT}; script-src 'none'` });
+        if (p === '/links') return fixture('links.html');
+        if (p === '/base') return fixture('base.html');
+        if (p === '/nest') return send(page('NEST', '<iframe name="_new" src="/links" style="width:700px;height:400px"></iframe>'));
+        if (p === '/target') return send(page('TARGET-' + (u.searchParams.get('k') || ''), 'target'));
+        if (p === '/plain') return send(page('PLAIN', '<a id="blank" href="/target?k=blank" target="_blank">blank</a>'));
+      }
+      if (host === 'other.test' && p === '/top') {
+        const nm = u.searchParams.get('name');
+        return send(page('OTHER', `<iframe id="w" ${nm ? `name="${nm}" sandbox="${MINI}"` : `sandbox="${SANDBOX}"`} src="${u.searchParams.get('inner')}" style="width:900px;height:600px"></iframe>`));
+      }
+      rs.writeHead(404, { 'content-type': 'text/plain' }); rs.end('Not found');
+    });
+    server.listen(0, '127.0.0.1', () => { PORT = server.address().port; server.unref(); res(); });
+  });
+  const B = () => `http://board.test:${PORT}`, S = () => `http://site.test:${PORT}`;
+  const top = (q = '') => `${B()}/app/__helper/board.html${q}`;
+  const widget = inner => '/app/__helper/widget.html?inner=' + encodeURIComponent(inner);
+  const build = (o = {}) => helperBuild(B(), '/app/', o);
+  const policy = (P, pol) => P.sw().then(w => w.evaluate(p => chrome.storage.local.set({ 'test:policy': p }), pol));
+  // The site frame: whether it shows (its title), or was refused (Chrome's error page). host: the site's.
+  async function shown(p, host = 'site.test', title = 'SHOWN') {
+    for (let i = 0; i < 30; i++) {
+      for (const f of p.frames()) {
+        if (f.url().startsWith('chrome-error:')) return false;
+        if (f.url().startsWith(`http://${host}:`)) { let t = ''; try { t = await f.evaluate(() => document.title); } catch (e) { /* loading */ } if (t === title) return true; }
+      }
+      await sleep(100);
+    }
+    return false;
+  }
+  const frameTitle = async (p, host = 'site.test') => { await sleep(500); for (const f of p.frames()) if (f.url().startsWith(`http://${host}:`) && new URL(f.url()).pathname !== '/target') { try { return await f.evaluate(() => document.title); } catch (e) { return ''; } } return null; };
+
+  return [
+    ['21Board Helper, real: the bridge, About, Chrome Sync locked to the worker, and IT\'s switches (H1, H2, H5, H6, H9, H10, H13)', async browser => {
+      const missing = await helperMissing();
+      if (missing) { console.log('  - skipped: ' + missing); return; }
+      await start();
+      const ext = build(), P = await helperProfile(ext);
+      try {
+        const sw = await P.sw();
+        const id = await sw.evaluate(() => chrome.runtime.id);
+        ok(/^[a-p]{32}$/.test(id), 'H1: the Helper loads (' + id + ')');
+        // H2: hello answers through the bridge, with no extension ID anywhere in the page.
+        const p = await P.ctx.newPage();
+        await p.goto(top('?w=' + encodeURIComponent(widget(`${S()}/plain`))));
+        await p.waitForFunction(() => window.__msgs.some(m => m.data.ev === 'ready'), null, { timeout: 5000 }).catch(() => {});
+        ok(await p.evaluate(() => window.__msgs.some(m => m.data.ev === 'ready' && m.data.ext === '0.2.0')), 'H2: the page hears ready, with the Helper\'s version: ' + JSON.stringify(await p.evaluate(() => window.__msgs.map(m => m.data))));
+        const h = await p.evaluate(() => window.ask('hello'));
+        ok(h.ext === '0.2.0' && h.v === 1 && h.parts && h.parts.chrome === 'on' && h.parts.links === true && h.parts.frames === 0, 'H2: hello gives ext, v, and parts: ' + JSON.stringify(h));
+        ok(h.pid === '' && h.loc === '' && h.asset === '', 'whoami: no device details in an unpacked Helper');
+        const l0 = await p.evaluate(() => window.ask('list'));
+        ok(l0.heads && Object.keys(l0.heads).length === 0 && l0.b === null, 'list answers: an empty store');
+        // A put and a get round trip through the real worker.
+        const put = await p.evaluate(async () => {
+          const gz = new Uint8Array(await new Response(new Blob(['{"hello":"board"}']).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+          let s = ''; for (const b of gz) s += String.fromCharCode(b);
+          return window.ask('put', { dev: 'aaaaaaaaaaaa', n: '21Board (laptop) [aaaa].21board', s: 17, gz: btoa(s), seq: 1, at: 1, b: 'board1abc' });
+        });
+        ok(put.ok === true, 'put answers ok: ' + JSON.stringify(put));
+        const got = await p.evaluate(() => window.ask('get', { dev: 'aaaaaaaaaaaa' }));
+        ok(got.text === '{"hello":"board"}', 'get gives the text back');
+        // H5: the bridge refuses a widget's message, a sealed widget's, bad shapes, and big text.
+        const wf = p.frames().find(f => f.url().includes('/__helper/widget.html'));
+        const before = await p.evaluate(() => window.__msgs.filter(m => m.data.re !== undefined).length);
+        await wf.evaluate(() => window.tryBridge());
+        await sleep(600);
+        ok(await p.evaluate(n => window.__msgs.filter(m => m.data.re !== undefined).length === n, before), 'H5: a widget frame\'s message gets no answer');
+        const ps = await P.ctx.newPage();
+        await ps.goto(top('?sb=sealed&w=' + encodeURIComponent(widget(`${S()}/plain`))));
+        await sleep(500);
+        const sf = ps.frames().find(f => f.url().includes('/__helper/widget.html'));
+        await sf.evaluate(() => window.tryBridge());
+        await sleep(600);
+        ok(await ps.evaluate(() => !window.__msgs.some(m => m.data.re === 99)), 'H5: a sealed widget\'s message gets no answer');
+        await ps.close();
+        const bad = await p.evaluate(async () => [
+          await window.ask('put', { dev: 'theme', n: 'x', s: 1, gz: 'AAAA', seq: 1, at: 1, b: 'board1abc' }),
+          await window.ask('get', { dev: '../../x' }),
+          await window.ask('drop', { devs: ['b21.b'] }),
+          await window.ask('put', { dev: 'aaaaaaaaaaaa', n: 'x', s: 1, gz: 'A'.repeat(420 * 1024), seq: 1, at: 1, b: 'board1abc' }),
+          await window.ask('nosuch', {}, 1500)
+        ]);
+        ok(bad[0].bad && bad[1].bad && bad[2].bad && bad[3].bad, 'H5: wrong shapes, keys outside b21., and text over 400 KB are refused: ' + JSON.stringify(bad.slice(0, 4)));
+        ok(bad[4].timeout, 'H5: an unknown op gets no answer');
+        // H5: a page outside the base path, on the same host, has no bridge at all.
+        const sib = await P.ctx.newPage();
+        await sib.goto(`${B()}/sib/`);
+        ok((await sib.evaluate(() => window.ask('hello', {}, 2000))).timeout === true, 'H5: a sibling page on the board\'s host, outside the base path, gets no answer');
+        await sib.close();
+        // H6: a board op sent from the Helper's own script in a widget frame gets no answer (the worker's sender check).
+        await wf.evaluate(() => window.dispatchEvent(new CustomEvent('b21-test-op', { detail: 'list' })));
+        await wf.waitForFunction(() => document.documentElement.getAttribute('data-b21-test-op') !== 'sent', null, { timeout: 5000 }).catch(() => {});
+        ok(await wf.evaluate(() => document.documentElement.getAttribute('data-b21-test-op')) === 'none', 'H6: a board op from a widget frame gets no answer');
+        // H13: no content script can read Chrome Sync; the worker still can.
+        const level = await sw.evaluate(async () => { try { await chrome.storage.sync.get(null); return 'reads'; } catch (e) { return e.message; } });
+        ok(level === 'reads', 'H13: the worker reads Chrome Sync');
+        const cs = await p.evaluate(() => window.ask('list'));
+        ok(cs.heads && cs.heads.aaaaaaaaaaaa, 'H13: list through the worker still answers');
+        const csRead = await sw.evaluate(async () => {
+          // (a content script's view: chrome.scripting runs a function in the board tab's isolated world)
+          const [t] = await chrome.tabs.query({ url: self.B21.origin + self.B21.base + '__helper/board.html*' });
+          const r = await chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, func: async () => { try { await chrome.storage.sync.get(null); return 'read'; } catch (e) { return e.message; } } });
+          return r.map(x => x.result);
+        });
+        ok(csRead.length >= 2 && csRead.every(x => /not allowed/i.test(x)), 'H13: content scripts in the board and in a website frame can\'t read Chrome Sync: ' + JSON.stringify(csRead));
+        // H9: boardInChrome false pauses every op but hello, and deletes nothing.
+        await policy(P, { boardInChrome: false });
+        await sleep(400);
+        const paused = await p.evaluate(async () => ({ hello: await window.ask('hello'), list: await window.ask('list'), get: await window.ask('get', { dev: 'aaaaaaaaaaaa' }), off: await window.ask('off', {}) }));
+        ok(paused.hello.parts.chrome === 'paused' && paused.list.paused && paused.get.paused && paused.off.paused, 'H9: paused: every op but hello answers { paused }');
+        ok(Object.keys(await sw.evaluate(() => chrome.storage.sync.get(null))).filter(k => k.startsWith('b21.')).length === 2, 'H9: nothing deleted');
+        await policy(P, {});
+        await sleep(400);
+        ok((await p.evaluate(() => window.ask('get', { dev: 'aaaaaaaaaaaa' }))).text === '{"hello":"board"}', 'H9: back on, as before');
+        ok(await p.evaluate(() => window.__msgs.filter(m => m.data.ev === 'ready').length >= 3), 'a policy change says ready again: ' + JSON.stringify(await p.evaluate(() => window.__msgs.filter(m => m.data.ev).map(m => m.data))));
+        // H10: clearBoardInChrome deletes every b21. item, once.
+        await sw.evaluate(() => chrome.storage.sync.set({ 'not.ours': 1 }));
+        await policy(P, { clearBoardInChrome: true });
+        await sleep(600);
+        const left = Object.keys(await sw.evaluate(() => chrome.storage.sync.get(null)));
+        ok(left.length === 1 && left[0] === 'not.ours', 'H10: every b21. item gone, and nothing else: ' + JSON.stringify(left));
+        // Status: each part, and never board content.
+        const st = await P.ctx.newPage();
+        await st.goto(`chrome-extension://${id}/status.html`);
+        await sleep(700);
+        const text = await st.evaluate(() => document.body.innerText);
+        ok(/Board in Chrome\s+On/.test(text) && /New-tab links\s+On/.test(text) && /Sites that open inside 21Board\s+Off/.test(text), 'H1, F12: status shows each part');
+        ok(!/hello/.test(text) && /Device details: not available/.test(text), 'H1: status shows no board content');
+        await st.close();
+        ok(P.outside.length === 0, 'nothing left the tests\' sites: ' + P.outside.slice(0, 3).join(' '));
+      } finally { await P.close(); }
+    }],
+
+    ['21Board Helper, real: About on the real board, arriving late, an update, and an uninstall (H2, H3, H4, H11)', async browser => {
+      const missing = await helperMissing();
+      if (missing) { console.log('  - skipped: ' + missing); return; }
+      await start();
+      // H2 on the real board: About names the Helper and its version once ready is heard. Without it, About is as today.
+      const ext = build();
+      for (const withHelper of [true, false]) {
+        const P = await helperProfile(withHelper ? ext : null);
+        try {
+          const p = await P.ctx.newPage();
+          await p.goto(`${B()}/app/`);
+          await boardUp(p, { fonts: false });
+          await sleep(withHelper ? 1500 : 800);
+          await openSettings(p, ['about']);
+          const about = await p.evaluate(() => (document.querySelector('#settings .about') || {}).innerText || '');
+          if (withHelper) ok(/21Board Helper 0\.2\.0/.test(about), 'H2: About shows "21Board Helper 0.2.0" on the real board: ' + JSON.stringify(about));
+          else ok(!/Helper/.test(about), 'H2: without the Helper, About is as today');
+        } finally { await P.close(); }
+      }
+      // H3: the Helper arrives after the board is up.
+      const late = build({ version: '0.1.0' });
+      const P = await helperProfile(null, { late: true });
+      try {
+        const p = await P.ctx.newPage();
+        await p.goto(top());
+        await sleep(300);
+        const cdp = await P.cdp();
+        const r1 = await cdp.send('Extensions.loadUnpacked', { path: late });
+        await p.waitForFunction(() => window.__msgs.some(m => m.data.ev === 'ready'), null, { timeout: 8000 }).catch(() => {});
+        ok(await p.evaluate(() => window.__msgs.some(m => m.data.ev === 'ready' && m.data.ext === '0.1.0')), 'H3: arriving late, the Helper says ready to a board already open');
+        ok((await p.evaluate(() => window.ask('hello'))).ext === '0.1.0', 'H3: hello follows');
+        // H4: an update. The orphan goes quiet; the new script says ready; one answer to one hello.
+        fs.writeFileSync(path.join(late, 'manifest.json'), fs.readFileSync(path.join(late, 'manifest.json'), 'utf8').replace('"0.1.0"', '"0.2.0"'));
+        await cdp.send('Extensions.loadUnpacked', { path: late });
+        await p.waitForFunction(() => window.__msgs.some(m => m.data.ev === 'ready' && m.data.ext === '0.2.0'), null, { timeout: 8000 }).catch(() => {});
+        ok(await p.evaluate(() => window.__msgs.some(m => m.data.ev === 'ready' && m.data.ext === '0.2.0')), 'H4: after an update, the new script says ready');
+        const answers = await p.evaluate(async () => { const n = window.__msgs.length; const r = await window.ask('hello'); await new Promise(x => setTimeout(x, 500)); return { ext: r.ext, n: window.__msgs.slice(n).filter(m => m.data.re !== undefined).length }; });
+        ok(answers.ext === '0.2.0' && answers.n === 1, 'H4: exactly one answer to one hello: ' + JSON.stringify(answers));
+        // H11: an uninstall clears this profile's items. (Whether Chrome Sync then removes them elsewhere is Tyler's question.)
+        await p.evaluate(async () => {
+          const gz = new Uint8Array(await new Response(new Blob(['x']).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+          let s = ''; for (const b of gz) s += String.fromCharCode(b);
+          return window.ask('put', { dev: 'aaaaaaaaaaaa', n: 'f', s: 1, gz: btoa(s), seq: 1, at: 1, b: 'board1abc' });
+        });
+        await cdp.send('Extensions.uninstall', { id: r1.id });
+        await sleep(800);
+        await cdp.send('Extensions.loadUnpacked', { path: late });
+        const sw = await P.sw();
+        await sleep(500);
+        const after = Object.keys(await sw.evaluate(() => chrome.storage.sync.get(null))).filter(k => k.startsWith('b21.'));
+        ok(after.length === 0, 'H11: an uninstall clears the profile\'s items: ' + JSON.stringify(after));
+      } finally { await P.close(); }
+    }],
+
+    ['21Board Helper, real: two profiles through the relay (H8, H10, H12)', async browser => {
+      const missing = await helperMissing();
+      if (missing) { console.log('  - skipped: ' + missing); return; }
+      await start();
+      const ext = build(), A = await helperProfile(ext), Bp = await helperProfile(ext);
+      let relay = null;
+      try {
+        const [wa, wb] = [await A.sw(), await Bp.sw()];
+        ok(await wa.evaluate(() => chrome.runtime.id) === await wb.evaluate(() => chrome.runtime.id), 'H1: one ID in two profiles');
+        relay = relaySync(A, Bp);
+        const pa = await A.ctx.newPage(), pb = await Bp.ctx.newPage();
+        await pa.goto(top()); await pb.goto(top());
+        await sleep(400);
+        await pb.evaluate(() => window.ask('hello'));
+        // H8: an item written in A arrives in B, and B's page hears changed.
+        await pa.evaluate(() => window.ask('board', { board: 'board1abc', name: null, by: 'aaaaaaaaaaaa' }));
+        await pb.waitForFunction(() => window.__msgs.some(m => m.data.ev === 'changed' && m.data.keys.includes('b21.b')), null, { timeout: 5000 }).catch(() => {});
+        ok(await pb.evaluate(() => window.__msgs.some(m => m.data.ev === 'changed' && m.data.keys.includes('b21.b'))), 'H8: B\'s page hears changed');
+        ok(((await pb.evaluate(() => window.ask('list'))).b || {}).id === 'board1abc', 'H8: the item arrives in B');
+        // H12: the ping. status.html open in A writes b21.ping.<rid>; B's status lists it.
+        const id = await wa.evaluate(() => chrome.runtime.id);
+        const sa = await A.ctx.newPage();
+        await sa.goto(`chrome-extension://${id}/status.html`);
+        const sb = await Bp.ctx.newPage();
+        await sb.goto(`chrome-extension://${id}/status.html`);
+        let pings = 0;
+        for (let i = 0; i < 40 && pings < 2; i++) { await sleep(250); pings = await sb.evaluate(() => document.querySelectorAll('#pings tr').length - 1); }
+        ok(pings >= 2, 'H12: B\'s status lists A\'s ping and its own');
+        await sa.close(); await sb.close();
+        // H10 through the relay: a clear in A removes every b21. item in B too.
+        await policy(A, { clearBoardInChrome: true });
+        let left = 1;
+        for (let i = 0; i < 30 && left; i++) { await sleep(200); left = Object.keys(await wb.evaluate(() => chrome.storage.sync.get(null))).filter(k => k.startsWith('b21.') && !k.startsWith('b21.ping.')).length; }
+        ok(left === 0, 'H10: through the relay, the items are gone in B too');
+      } finally { if (relay) relay.stop(); await A.close(); await Bp.close(); }
+    }],
+
+    ['21Board Helper, real: school sites in 21Board\'s own tabs only (F1 to F10, F12 to F15)', async browser => {
+      const missing = await helperMissing();
+      if (missing) { console.log('  - skipped: ' + missing); return; }
+      await start();
+      const ext = build();
+      // F1 without the Helper: refused.
+      const N = await helperProfile(null);
+      try {
+        const p = await N.ctx.newPage();
+        await p.goto(top('?w=' + encodeURIComponent(widget(`${S()}/deny`))));
+        ok(!await shown(p), 'F1: without the Helper, a site with X-Frame-Options DENY refuses');
+      } finally { await N.close(); }
+      const P = await helperProfile(ext);
+      try {
+        const sw = await P.sw();
+        // F5: an empty list, every site refuses.
+        let p = await P.ctx.newPage();
+        await p.goto(top('?w=' + encodeURIComponent(widget(`${S()}/deny`))));
+        ok(!await shown(p), 'F5: an empty list: the site refuses');
+        await policy(P, { frameSites: ['https://Site.test/', 'sketchapp.ccsd21.org', 'accounts.google.com'] });
+        await sleep(500);
+        const go = async (inner, q = '') => { await p.goto(top(q + (q ? '&' : '?') + 'w=' + encodeURIComponent(widget(inner)))); };
+        await go(`${S()}/deny`);
+        ok(await shown(p), 'F1: a listed site sending X-Frame-Options DENY shows');
+        await go(`${S()}/same`);
+        ok(await shown(p), 'F1: and SAMEORIGIN');
+        await go(`${S()}/fa`);
+        ok(await shown(p), 'F2: a listed site sending frame-ancestors \'none\' shows');
+        await go(`${S()}/plaincsp`);
+        ok(await frameTitle(p) === 'KEPT', 'F3: a CSP with no frame-ancestors is kept (its script still blocked)');
+        await go(`${S()}/okcsp`);
+        ok(await frameTitle(p) === 'KEPT', 'F4: a CSP that names the board is kept whole');
+        await go(`${S()}/deny`, '?sb=sealed');
+        ok(await shown(p), 'F9: the help reaches a sealed test widget\'s frame too');
+        await go(`http://site2.test:${PORT}/deny`);
+        ok(!await shown(p, 'site2.test'), 'F5: an unlisted site refuses');
+        await go(`http://sketchapp.ccsd21.org:${PORT}/deny`);
+        ok(!await shown(p, 'sketchapp.ccsd21.org'), 'F6: ccsd21.org on IT\'s list still refuses');
+        await go(`http://accounts.google.com:${PORT}/deny`);
+        ok(!await shown(p, 'accounts.google.com'), 'F6: accounts.google.com on IT\'s list still refuses');
+        // F7: another top page, and a lookalike, refuse.
+        await p.goto(`http://other.test:${PORT}/top?inner=${encodeURIComponent(`${S()}/deny`)}`);
+        ok(!await shown(p), 'F7: under another top page: refuses');
+        await p.goto(`http://board.test.evil.test:${PORT}/app/__helper/board.html?w=${encodeURIComponent(`${S()}/deny`)}`);
+        ok(!await shown(p), 'F7: under a lookalike host: refuses');
+        // F13: a sibling page on the board's host, outside the base path: refuses (the tab scope).
+        await p.goto(`${B()}/sib/?w=${encodeURIComponent(`${S()}/deny`)}`);
+        ok(!await shown(p), 'F13: a sibling page on the board\'s host refuses');
+        // F14: a board tab that goes to the sibling page loses the help.
+        await go(`${S()}/deny`);
+        ok(await shown(p), 'F14: in the board tab: shows');
+        await p.goto(`${B()}/sib/?w=${encodeURIComponent(`${S()}/deny`)}`);
+        ok(!await shown(p), 'F14: the same tab on the sibling page: refuses');
+        // F8: the site in a tab of its own keeps its headers.
+        const own = await P.ctx.newPage();
+        const resp = await own.goto(`${S()}/deny`);
+        ok(resp.headers()['x-frame-options'] === 'DENY', 'F8: the site in its own tab keeps X-Frame-Options');
+        await own.close();
+        // F15: a fresh tab with the site frame in the HTML, the worker stopped first.
+        const cdpS = await P.ctx.newCDPSession(p);
+        const stopWorker = async () => { const { targetInfos } = await cdpS.send('Target.getTargets'); const t = targetInfos.find(x => x.type === 'service_worker' && x.url.startsWith('chrome-extension://')); if (t) await cdpS.send('Target.closeTarget', { targetId: t.targetId }).catch(() => {}); await sleep(400); };
+        let fresh = 0;
+        for (let i = 0; i < 3; i++) {
+          await stopWorker();
+          const q = await P.ctx.newPage();
+          await q.goto(`${B()}/app/__helper/inline.html?inner=${encodeURIComponent(`${S()}/deny`)}`);
+          if (await shown(q)) fresh++;
+          await q.close();
+        }
+        ok(fresh === 3, `F15: fresh tabs with the frame in the HTML, the worker stopped first: ${fresh} of 3 show`);
+        // F9: the real board: a listed site in a frame added inside a built-in widget's page. (The board's own page
+        // allows frames from its site only, so the site goes inside a widget, as the Mini Browser's will.)
+        await p.goto(`${B()}/app/`);
+        await p.waitForFunction(() => window.__board21 && document.querySelector('.picker-btn'), null, { timeout: 15000 });
+        const ik = await addWin(p, 'clock', { fonts: false });
+        const wf = ik && await (await p.$(`.win[data-ikey="${ik}"] iframe`)).contentFrame();
+        if (wf) await wf.evaluate(src => { const f = document.createElement('iframe'); f.src = src; document.body.appendChild(f); }, `${S()}/deny`);
+        ok(!!wf && await shown(p), 'F9: on the real board, a listed site in a frame inside a built-in widget shows');
+        // F10: a policy change at run time.
+        await policy(P, { frameSites: [] });
+        await sleep(500);
+        await go(`${S()}/deny`);
+        ok(!await shown(p), 'F10: removed from the list: refuses on its next load');
+        await policy(P, { frameSites: ['site.test'] });
+        await sleep(500);
+        await go(`${S()}/deny`);
+        ok(await shown(p), 'F10: added: shows on its next load');
+        const rules = await sw.evaluate(() => chrome.declarativeNetRequest.getSessionRules());
+        ok(rules.length === 2 && rules.every(r => r.condition.tabIds && r.condition.tabIds.length >= 1), 'D2: session rules, scoped by tabIds');
+        ok((await sw.evaluate(() => chrome.declarativeNetRequest.getDynamicRules())).length === 0, 'D2: no dynamic rules');
+        // F12: status shows the count and that the rules are on.
+        const id = await sw.evaluate(() => chrome.runtime.id), st = await P.ctx.newPage();
+        await st.goto(`chrome-extension://${id}/status.html`);
+        await sleep(600);
+        ok(/1 site\. On in 21Board’s tabs\./.test(await st.evaluate(() => document.body.innerText)), 'F12: status shows the site count and the rules on');
+        await st.close();
+        ok(P.outside.length === 0, 'nothing left the tests\' sites: ' + JSON.stringify(P.outside.slice(0, 5)));
+      } finally { await P.close(); }
+    }],
+
+    ['21Board Helper, real: new-tab links kept in a website window (L1 to L12)', async browser => {
+      const missing = await helperMissing();
+      if (missing) { console.log('  - skipped: ' + missing); return; }
+      await start();
+      const ext = build();
+      const site = (k = 'links') => `${S()}/${k}`;
+      const win = (inner, extra = '') => top('?w=' + encodeURIComponent(`/app/__helper/widget.html?name=_new&isb=mini${extra}&inner=${encodeURIComponent(inner)}`));
+      const inner = p => p.frames().find(f => f.name() === '_new');
+      // One kind of link: tapped, then where it went. Returns { title, tabs }.
+      async function tryLink(P, url, act) {
+        const p = await P.ctx.newPage();
+        await p.goto(url);
+        let f = null;
+        for (let i = 0; i < 30 && !(f = inner(p)); i++) await sleep(100);
+        await sleep(600);
+        const tabs0 = P.ctx.pages().length;
+        try { await act(f, p); } catch (e) { /* the frame may navigate under the action */ }
+        await sleep(900);
+        f = inner(p);
+        let title = '';
+        try { title = f ? await f.evaluate(() => document.title) : ''; } catch (e) { title = 'ERR'; }
+        const tabs = P.ctx.pages().length - tabs0;
+        for (const x of P.ctx.pages()) if (x !== p && /TARGET/.test(await x.title().catch(() => ''))) await x.close();
+        await p.close();
+        return { title, tabs };
+      }
+      const KINDS = [
+        ['_blank', f => f.click('#blank')],
+        ['window.open(url)', f => f.click('#open')],
+        ['w = open(); w.location = url', f => f.click('#open2')],
+        ['_top', f => f.click('#top')],
+        ['_parent', f => f.click('#parent')],
+        ['a name no frame has', f => f.click('#nameless')],
+        ['a form with target _blank', f => f.click('#fb')],
+        ['a formtarget', f => f.click('#gb')]
+      ];
+      const want = { '_blank': 'blank', 'window.open(url)': 'open', 'w = open(); w.location = url': 'open2', '_top': 'top', '_parent': 'parent', 'a name no frame has': 'nameless', 'a form with target _blank': 'form', 'a formtarget': 'formtarget' };
+      const P = await helperProfile(ext);
+      try {
+        for (const [name, act] of KINDS) {
+          const r = await tryLink(P, win(site()), act);
+          ok(r.title === 'TARGET-' + want[name] && r.tabs === 0, `L1: ${name} stays in the window: ${JSON.stringify(r)}`);
+        }
+        const rb = await tryLink(P, win(site('base')), f => f.click('#b'));
+        ok(rb.title === 'TARGET-base' && rb.tabs === 0, 'L1: <base target> stays in the window: ' + JSON.stringify(rb));
+        const rr = await tryLink(P, win(site(), '&ref=no-referrer'), f => f.click('#blank'));
+        ok(rr.title === 'TARGET-blank', 'L1: with referrerpolicy no-referrer too');
+        // L2: Ctrl, Shift, and middle clicks.
+        for (const [name, act] of [['Ctrl', f => f.click('#plain', { modifiers: ['Control'] })], ['Shift', f => f.click('#plain', { modifiers: ['Shift'] })], ['middle', f => f.click('#plain', { button: 'middle' })]]) {
+          const r = await tryLink(P, win(site()), act);
+          ok(r.title === 'TARGET-plain' && r.tabs === 0, `L2: a ${name} click stays in the window: ${JSON.stringify(r)}`);
+        }
+        // L8: download and mailto left alone; L9: a link aimed at a frame inside the site still loads there.
+        const rd = await tryLink(P, win(site()), f => f.click('#mail'));
+        ok(rd.title === 'LINKS' && rd.tabs === 0, 'L8: a mailto link is left alone');
+        const rk = await tryLink(P, win(site()), async f => { await f.click('#inner'); });
+        ok(rk.title === 'LINKS', 'L9: a link aimed at a frame inside the site loads there, not in the window');
+        // L5: a frame not named _new with allow-popups: _blank still opens a tab.
+        const r5 = await tryLink(P, top('?w=' + encodeURIComponent(`/app/__helper/widget.html?isb=mini&pop=1&inner=${encodeURIComponent(site('plain'))}`)), async (f, p) => { await p.frames().find(x => x.url().includes('/plain')).click('#blank'); });
+        ok(r5.tabs === 1, 'L5: a frame not named _new, with allow-popups: _blank opens a tab');
+        // L6: a _new frame under another top page, or two levels down inside a site.
+        const r6 = await tryLink(P, `http://other.test:${PORT}/top?name=_new&inner=${encodeURIComponent(site())}`, f => f.click('#blank'));
+        ok(r6.title === 'LINKS' && r6.tabs === 0, 'L6: under another top page, no help (the frame has no allow-popups: nothing happens)');
+        const r6b = await tryLink(P, top('?w=' + encodeURIComponent(`/app/__helper/widget.html?isb=mini&inner=${encodeURIComponent(site('nest'))}`)), async (f, p) => { await p.frames().find(x => x.name() === '_new').click('#blank'); });
+        ok(r6b.title === 'LINKS', 'L6: a _new frame two levels down inside a site: no help');
+        // L10: 21Board's own _blank link in its top frame still opens a tab.
+        const p10 = await P.ctx.newPage();
+        await p10.goto(top());
+        await p10.evaluate(() => { const a = document.createElement('a'); a.id = 'guide'; a.href = '/app/__helper/widget.html'; a.target = '_blank'; a.textContent = 'Guide'; document.body.prepend(a); });
+        const n0 = P.ctx.pages().length;
+        await p10.click('#guide'); await sleep(800);
+        ok(P.ctx.pages().length === n0 + 1, 'L10: 21Board\'s own _blank link in its top frame opens a tab');
+        for (const x of P.ctx.pages()) if (x !== p10 && x.url().includes('widget.html')) await x.close();
+        await p10.close();
+        // L11: a page that sends b21-links itself outside a website window: nothing changes beyond its own frame.
+        const r11 = await tryLink(P, top('?w=' + encodeURIComponent(`/app/__helper/widget.html?isb=mini&pop=1&inner=${encodeURIComponent(site('plain'))}`)), async (f, p) => { const g = p.frames().find(x => x.url().includes('/plain')); await g.evaluate(() => window.dispatchEvent(new CustomEvent('b21-links'))); await g.click('#blank'); });
+        ok(r11.tabs === 1, 'L11: b21-links sent by a page outside a website window changes nothing');
+        // L12: known gap, recorded not failed: the right-click "Open link in new tab" (Chrome's own menu) isn't reachable headless.
+        console.log('  - known gap (L12): Chrome\'s own "Open link in new tab" still opens a tab, as 21Cast Touch leaves it');
+        // L4: keepLinks false: as without the Helper.
+        await policy(P, { keepLinks: false });
+        await sleep(400);
+        const r4 = await tryLink(P, win(site()), f => f.click('#blank'));
+        ok(r4.title === 'LINKS' && r4.tabs === 0, 'L4: keepLinks false: _blank does nothing, as without the Helper');
+        ok(P.outside.length === 0, 'nothing left the tests\' sites: ' + JSON.stringify(P.outside.slice(0, 5)));
+      } finally { await P.close(); }
+      // L3 and L7: without the Helper, and a site named _new outside 21Board.
+      const N = await helperProfile(null);
+      try {
+        const r3 = await tryLink(N, win(site()), f => f.click('#blank'));
+        ok(r3.title === 'LINKS' && r3.tabs === 0, 'L3: without the Helper, _blank does nothing in a website window');
+      } finally { await N.close(); }
+      const P2 = await helperProfile(ext);
+      try {
+        const r7 = await tryLink(P2, `http://other.test:${PORT}/top?name=_new&inner=${encodeURIComponent(site())}`, f => f.click('#open'));
+        ok(r7.title === 'LINKS', 'L7: a site framed as _new outside 21Board: no help');
+      } finally { await P2.close(); }
+      if (server) { server.close(); server = null; }
+    }]
+  ];
+};

@@ -1529,7 +1529,143 @@ const setBase = b => { BASE = b; };
 const setSuite = t => { SUITE = t; };
 const counts = () => ({ passes, fails });
 
+// ---- Board in Chrome (the labs-chrome experiment): the real 21Board Helper in full Chromium, and Chrome Sync between
+// two of its profiles. Full Chromium (channel 'chromium') loads unpacked extensions; the default headless shell doesn't.
+// These flags keep it off the Internet: every name but the tests' own maps to nowhere.
+const HELPER_NET = ['--disable-sync', '--disable-background-networking', '--no-pings', '--disable-component-update', '--no-proxy-server',
+  '--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.ccsd21.org 127.0.0.1, MAP accounts.google.com 127.0.0.1, MAP * ~NOTFOUND'];
+// A test build of the Helper for this origin and base, in a folder of its own (tools/helper.js --test). opts.parts,
+// opts.version.
+function helperBuild(origin, base, opts = {}) {
+  const os = require('os'), { execFileSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b21helper-'));
+  execFileSync(process.execPath, [path.join(ROOT, 'tools', 'helper.js'), '--test', '--origin', origin, '--base', base, '--out', dir, '--version', opts.version || '0.2.0']
+    .concat(opts.parts ? ['--parts', opts.parts] : []), { stdio: 'pipe' });
+  return dir;
+}
+// A Chrome profile of its own with the Helper in ext (or none). opts.late: CDP may load and remove extensions
+// (Extensions.loadUnpacked, Extensions.uninstall). Returns { ctx, outside (requests that left the tests' sites), sw(),
+// cdp(), close() }.
+async function helperProfile(ext, opts = {}) {
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b21prof-'));
+  const args = HELPER_NET.concat(ext ? [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] : [], opts.late ? ['--enable-unsafe-extension-debugging'] : [], opts.args || []);
+  const ctx = await chromium.launchPersistentContext(dir, Object.assign({ channel: 'chromium', headless: true, args, viewport: opts.viewport || { width: 1100, height: 760 } },
+    opts.late ? { ignoreDefaultArgs: ['--disable-extensions'] } : {}));
+  const outside = [];
+  ctx.on('request', r => { const u = r.url(); if (/^(chrome|chrome-extension|data|about|blob|devtools|mailto):/.test(u)) return; const h = new URL(u).hostname; if (!/\.test$/.test(h) && !/(^|\.)ccsd21\.org$/.test(h) && h !== 'accounts.google.com') outside.push(u); });
+  let cdpS = null;
+  const sw = async (ms = 10000) => ctx.serviceWorkers().find(w => w.url().startsWith('chrome-extension://')) || ctx.waitForEvent('serviceworker', { timeout: ms });
+  const cdp = async () => cdpS || (cdpS = await ctx.browser().newBrowserCDPSession());
+  return { ctx, dir, outside, sw, cdp, close: () => ctx.close().catch(() => {}) };
+}
+// Whether full Chromium is here to run the Helper: '' if so, or why not.
+async function helperMissing() {
+  try { const p = await helperProfile(null); await p.close(); return ''; } catch (e) { return 'full Chromium (channel chromium) isn’t installed: ' + String(e.message).split('\n')[0]; }
+}
+// ---- Board in Chrome, the fake (labs-chrome). One Chrome Sync shared by several devices, as Google's side would hold
+// it, with every change heard by every device at once. Each device is a plain board context whose top page runs the
+// Helper's real cs.js with a stand-in chrome.runtime; its messages reach the real store.js in Node, against this
+// shared area and the device's own local storage. Only Chrome is faked, never the Helper. IT's policy is hub.policy.
+const HELPER_SRC = path.join(ROOT, 'extension');
+function chromeSync(opts = {}) {
+  const { FakeArea } = require(path.join(HELPER_SRC, 'test', 'fake-storage.js'));
+  const area = new FakeArea({ name: 'sync', throttle: false });
+  const hub = {
+    area, devs: new Set(), policy: Object.assign({ boardInChrome: true, clearBoardInChrome: false, frameSites: [], keepLinks: true }, opts.policy),
+    held: false, heldKeys: new Set(),   // held: changes aren't heard (Chrome Sync slow); heard all at once by release()
+    tell(m) { for (const d of hub.devs) d.tell(m); },
+    release() { const keys = Array.from(hub.heldKeys); hub.held = false; hub.heldKeys.clear(); if (keys.length) hub.tell({ b21ev: 'changed', keys }); },
+    async setPolicy(p) { Object.assign(hub.policy, p); for (const d of hub.devs) { await d.store.clearOnce(); d.tell({ b21ev: 'ready' }); } },
+    keys: () => Array.from(area.items.keys()).filter(k => k.startsWith('b21.')).sort(),
+    item: k => area.items.get(k),
+    // A device's file as the Helper gives it back (null: none, or not whole).
+    text: async dev => { const r = await hub.reader.run('get', { dev }); return r.text || null; }
+  };
+  hub.reader = require(path.join(HELPER_SRC, 'store.js')).make({ sync: area, local: new FakeArea({ name: 'local', throttle: false, quota: false }) });
+  area.onChanged.addListener(ch => {
+    const keys = Object.keys(ch).filter(k => k.startsWith('b21.'));
+    if (!keys.length) return;
+    hub.reader.sweep().catch(() => {});   // (as the Helper's worker does at each change: turned off, what arrives late goes)
+    if (hub.held) { for (const k of keys) hub.heldKeys.add(k); return; }
+    hub.tell({ b21ev: 'changed', keys });
+  });
+  return hub;
+}
+// A device with the Helper: { c, p, store, asks, close() }. opts: viewport, ua (a user agent: "CrOS" in it makes it a
+// Chromebook), pid and loc (Chrome's device attributes), drive (the fake Drive picker), limits, helper: false (no
+// Helper), late: true (the Helper arrives on dev.arrive()).
+async function helperDevice(browser, hub, opts = {}) {
+  const { FakeArea } = require(path.join(HELPER_SRC, 'test', 'fake-storage.js'));
+  const B21Store = require(path.join(HELPER_SRC, 'store.js'));
+  const local = new FakeArea({ name: 'local', throttle: false, quota: false });
+  const store = B21Store.make({ sync: hub.area, local, policy: () => B21Store.policyOf(hub.policy, null, false), limits: opts.limits || { min: 1000, hour: 100000 } });
+  const c = await browser.newContext(Object.assign({ viewport: opts.viewport || { width: 1280, height: 720 } }, opts.ua ? { userAgent: opts.ua } : {}));
+  if (opts.drive) await c.addInitScript(DRIVE_PICK);
+  const pages = new Set();
+  const dev = {
+    c, local, store, asks: [], pid: opts.pid || '', loc: opts.loc || '',
+    tell(m) { for (const p of pages) p.evaluate(m => { if (window.__b21on) window.__b21on(m); }, m).catch(() => {}); },
+    async close() { hub.devs.delete(dev); await c.close().catch(() => {}); }
+  };
+  if (opts.helper !== false) {
+    await c.exposeBinding('__b21send', async (src, m) => {
+      if (!m || typeof m.b21 !== 'string' || src.frame !== src.page.mainFrame()) return undefined;
+      dev.asks.push(m.b21);
+      if (m.b21 === 'hello') {
+        const pol = B21Store.policyOf(hub.policy, null, false);
+        return Object.assign({ ext: '0.2.0', v: 1, parts: { chrome: pol.boardInChrome ? 'on' : 'paused', frames: 0, links: pol.keepLinks } }, await store.run('hello', {}), { pid: dev.pid, loc: dev.loc, asset: '' });
+      }
+      return store.run(m.b21, m);
+    });
+    const cs = fs.readFileSync(path.join(HELPER_SRC, 'cs.js'), 'utf8');
+    const script = `(() => { if (window !== top || !/^https?:$/.test(location.protocol)) return;
+      const rt = { id: 'helper', getManifest: () => ({ version: '0.2.0' }), sendMessage: m => window.__b21send(m), onMessage: { addListener: f => { window.__b21on = f; } } };
+      try { window.chrome = Object.assign(window.chrome || {}, { runtime: rt }); } catch (e) { window.chrome = { runtime: rt }; }
+      ${cs}
+    })();`;
+    // late: the Helper arrives after the board is open, as a force-install does (its worker injects cs.js; arrive()).
+    if (opts.late) dev.arrive = () => Promise.all(Array.from(pages).map(p => p.evaluate(script).catch(() => {})));
+    else await c.addInitScript({ content: script });
+  }
+  dev.p = await c.newPage();
+  pages.add(dev.p);
+  c.on('page', p => pages.add(p));
+  hub.devs.add(dev);
+  return dev;
+}
+// Board in Chrome's state on a device, and its waits shortened as Board Sync's are (SHORT).
+const CHAN_SHORT = { ask: 3000, find: 4000, fresh: 1500, settle: 400, look: 400 };
+const chanWaits = (p, w = {}) => p.evaluate(w => Object.assign(window.__board21.chan.waits, w), Object.assign({}, CHAN_SHORT, w));
+const chanState = p => p.evaluate(() => { const C = window.__board21.chan; return Object.assign({ on: C.on(), shown: C.shown() }, C.rec()); });
+
+// Chrome Sync between two Helper profiles: every 100 ms, each profile's chrome.storage.sync is read in its worker,
+// diffed with the last copy, and its changes written into the other profile. opts.hold(key): keep that key back.
+// Returns { stop(), tick() }.
+function relaySync(A, B, opts = {}) {
+  const last = new Map([[A, null], [B, null]]);
+  let stopped = false, busy = null;
+  const read = async P => { const w = P.ctx.serviceWorkers().find(x => x.url().startsWith('chrome-extension://')); if (!w) return null; try { return { w, v: await w.evaluate(() => chrome.storage.sync.get(null)) }; } catch (e) { return null; } };
+  const tick = () => busy || (busy = (async () => {
+    for (const [X, Y] of [[A, B], [B, A]]) {
+      const x = await read(X), y = await read(Y);
+      if (!x || !y) continue;
+      const was = last.get(X) || {}, set = {}, rm = [];
+      for (const [k, v] of Object.entries(x.v)) if (JSON.stringify(v) !== JSON.stringify(was[k]) && !(opts.hold && opts.hold(k))) set[k] = v;
+      for (const k of Object.keys(was)) if (!(k in x.v)) rm.push(k);
+      last.set(X, x.v);
+      if (!Object.keys(set).length && !rm.length) { if (!last.get(Y)) last.set(Y, y.v); continue; }
+      await y.w.evaluate(async ({ set, rm }) => { if (Object.keys(set).length) await chrome.storage.sync.set(set); if (rm.length) await chrome.storage.sync.remove(rm); }, { set, rm }).catch(() => {});
+      const yv = Object.assign({}, y.v, set); for (const k of rm) delete yv[k];
+      last.set(Y, yv);
+    }
+  })().finally(() => { busy = null; }));
+  (async () => { while (!stopped) { await tick(); await new Promise(r => setTimeout(r, 100)); } })();
+  return { stop: () => { stopped = true; }, tick };
+}
+
 module.exports = {
+  HELPER_NET, helperBuild, helperProfile, helperMissing, relaySync, chromeSync, helperDevice, CHAN_SHORT, chanWaits, chanState,
   chromium, http, fs, path, ROOT, OUT, TYPES, ghEscape, VERBOSE, ok, freeBoard, openSettings, setTheme, lockBoard,
   unlockBoard, setCornerClock, renamePage, fillNote, DEV_WIDGET, AWAY, DEV_ROUTES, DRIVE_PICK, CLOCK, setClock,
   driveDevice, readFolder, fileText, putText, readPhotos, addPhotos, ownFile, deliver, dupFolder, seedFolder,

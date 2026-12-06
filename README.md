@@ -3,13 +3,13 @@
 **Build your own suite of smartboard widgets**
 
 21Board is a small operating system for the classroom smartboard. Open widgets from the Widget Picker in either
-bottom corner and arrange them in windows. Your work is saved on the device, and you can export it to a file.
+bottom corner and arrange them in windows. Your work is saved on your devices, and you can export it to a file.
 Widgets are built on their own and dropped in.
 
 - Plain HTML, CSS, JavaScript, and SVG. **No libraries, build step, or server code.**
 - Installable PWA that **works offline**
-- **Private.** Your work is stored only on your device, and in your school Google Drive if you turn on Board Sync.
-  21Board has no servers and no accounts.
+- **Private.** Your work is stored only on your devices and in your school Google account. 21Board has no servers
+  and no accounts.
 - **Online only when needed.** For updates, district apps, videos, the weather, and calendar links.
 - Production: <https://boardapp.ccsd21.org>
 
@@ -128,6 +128,8 @@ time Settings opens.
   folder and how syncing is going, with *Change…* and *Unlink*; this device's name; and *Keep history copies in the
   folder*. When the board can't sync, it says what's wrong. Not in kiosk mode or the dev window. In Safari, Firefox,
   and on iPads, it says where it works. See [Board Sync](#board-sync).
+- **Board in Chrome**, with the 21Board Helper: your board on any school Chromebook you sign in to. *Turn off* stops
+  it on every one. An experiment. See [Board in Chrome](#board-in-chrome-experiment).
 - **Live sync:** connect two devices with a code, and changes show on both in about a second. *Show code* on one,
   *Enter code* on the other. Once live, it shows the other device's name, with *Stop*. Not in kiosk mode or the dev
   window. See [Live sync](#live-sync).
@@ -216,6 +218,7 @@ widgets/<id>/app/       An app's page, manifest, and icons, written by tools/app
 widgets/_template/      Starter for new widgets, not registered
 widgets/calendar/ccsd21.js   CCSD21's school years for the Calendar: days off and the first and last day
 keys.example.json       The shape of keys.json, the Google Calendar key (never in the repo). See Calendar.
+extension/              The 21Board Helper, a Chrome extension for Board in Chrome (labs only). See its README.
 docs/WIDGET-SDK.md      How to build a widget; SDK reference; submission checklist
 docs/TRANSLATING.md     How to translate and review a widget's words
 docs/GLOSSARY.md        The words CCSD21 uses in Spanish, Russian, and Ukrainian
@@ -228,6 +231,7 @@ LICENSE                 Apache License 2.0 (the code)
 LICENSE-DOCS            CC BY 4.0 (the documentation)
 NOTICE                  Copyright and credits that copies keep
 tools/release.js        Stamps a release with its name and build. See Deploying.
+tools/helper.js         Writes the 21Board Helper's manifest for one 21Board address. --check finds a stale one.
 tools/apps.js           Writes each app's folder from the registry. --check finds a stale one.
 tools/ai-prompt.js      Writes docs/21Board-AI-prompt.md from docs/AI-PROMPT.md. --check finds a stale one.
 tools/words.js          Checks every words table, and moves words to and from the review Sheet
@@ -372,8 +376,8 @@ in its own window.
   turns it back. It turns back by itself after 30 seconds untouched.
 - **Mini window** keeps 21Timer on top of every other window, in Chrome on Chromebooks and computers. **Show here**
   brings it back.
-- **Its own work.** Each window keeps its work on this device, apart from your board, Board Sync, Board history, and
-  backups. **Reset…** clears it. The board's *Erase everything* doesn't.
+- **Its own work.** Each window keeps its work on this device, apart from your board, Board Sync, the copy in Chrome,
+  Board history, and backups. **Reset…** clears it. The board's *Erase everything* doesn't.
 - **Offline.** Once 21Board or any app has opened online, every app opens offline too.
 - **Phones and iPads.** The name ⌄, the list, and Settings stay clear of notches, cameras, and rounded corners. A Home
   Screen app keeps its own storage and offline copy, so open it once online after you add it.
@@ -593,18 +597,68 @@ stays allowed after a reboot, how a file shows up before Drive has brought its c
 file written again. If it records a deleted file plus a new one, instead of a new revision, each write leaves a
 board in Drive's trash.
 
+## Board in Chrome (experiment)
+
+An experiment on the `labs` branch. It never reaches 21Board's production site.
+
+With the **21Board Helper**, a Chrome extension IT installs, the board is kept in Chrome Sync. It opens on any school
+Chromebook the teacher signs in to, with no set-up. The first device with a board puts it in Chrome. A new device
+takes it with no taps, and the welcome says *Looking for your board…* meanwhile. A device that has pages of its own
+gets *Your board from the laptop is ready* instead, and nothing changes until the teacher taps *Use* or *Add these
+pages*. Edits go both ways, as with Board Sync. Pictures stay on each device.
+
+**Settings › Board in Chrome** shows when this device last saved to Chrome and the latest change from another one.
+*Turn off* turns it off on every Chromebook, and each keeps its board. *Turn on* puts the board back from every
+Chromebook. **Settings › About** names the Helper. While a copy is in Chrome, it says *Your work is stored only on
+your devices and in your school Google account.* A device linked to a Drive folder keeps Board Sync and leaves Chrome
+alone. *Erase everything* keeps the copy in Chrome, and Settings offers it back after.
+
+A Chromebook that syncs only through Chrome names itself after the location IT set for it, its asset ID, or *the
+Chromebook*. A name the teacher typed stays.
+
+**For IT:**
+
+- **Install:** force-install the Helper from a custom URL, with its ID and `https://<test host>/<base>/extension/update.xml`.
+  `node tools/helper.js` writes the Helper for one 21Board address. `extension/README.md` has the steps. The folder
+  as committed is built for `board.example.org`, which is no real site, so build it for the test host first.
+- **Install or pin 21Board too,** so the Chromebook opens it at sign-in.
+- **The narrow Helper:** `--parts chrome` gives Board in Chrome alone, with access to the board's address only.
+- **Policy for extensions:**
+  ```json
+  { "boardInChrome": { "Value": true }, "keepLinks": { "Value": true }, "frameSites": { "Value": [] } }
+  ```
+  | Key | What it does | Default |
+  | --- | --- | --- |
+  | `boardInChrome` | Board in Chrome. False pauses it: nothing is read or written, and boards stay on every device. | On |
+  | `clearBoardInChrome` | True deletes every copy in Chrome, and pauses Board in Chrome while it stays true. | Off |
+  | `frameSites` | Sites that may open in 21Board's windows even when they refuse to be shown inside other sites. | None |
+  | `keepLinks` | A link in a website window that would open a new tab opens in the same window. | On |
+- **Pause it, never remove it.** Removing the Helper should delete every copy in Chrome. Try that on a real Chromebook
+  before you count on it. To retire it, set `clearBoardInChrome` true, wait a day, then remove it.
+- **Permissions:** `storage` and `enterprise.deviceAttributes` for Board in Chrome, `scripting` to reach a board open
+  before the Helper arrived, `webNavigation` for the frame checks, `declarativeNetRequestWithHostAccess` for school
+  sites, and every https site, since a window can show any site. No network of its own, no sign-in, and no Drive.
+- **Only the Helper's background page reads the board.** Its scripts in websites can't.
+- **School sites** act only in 21Board's own tabs. A listed site loses its frame and script protections there, also
+  inside other sites a window shows. Sign-in pages, Drive, Docs, Clever, ClassLink, and `ccsd21.org` are never helped.
+  Which sites get help is still open.
+- **Chrome Sync** is a Core Service of Workspace for Education. Workspace data regions list Drive, not Chrome Sync.
+  In the Admin console, under **Devices › Chrome › Settings › Users & browsers**, turn on **Chrome Sync**, and leave
+  **Extensions** out of the sync types turned off (`SyncTypesListDisabled`).
+- **Leave shared accounts out:** substitute, room, and test accounts stay out of the group.
+
 ## Live sync
 
 Your board on two devices, with changes on both in about a second. Keep 21Board open on both. No folder needed, and
-it works with Board Sync too.
+it works with Board Sync and Board in Chrome too.
 
 **Connect:** on one device, Settings → **Live sync** → *Show code*. On the other, tap *Enter code*, type the code,
 and tap *Connect*. A smartboard with a 4K screen asks first: "Connect the laptop?" Tap *Allow*.
 
 **The first time,** a blank board takes the other device's board. If only one has a board, that one is kept. If both
 have one, the device that entered the code asks which to keep on both. The other is saved in Board history. A board
-on Board Sync always stays, and a device that never synced adds its pages to it. Two devices on the same Board Sync
-folder already share one board. Two on different folders can't connect, and the card says so.
+on Board Sync or in Chrome always stays, and a device that never synced adds its pages to it. Two devices on the same
+Board Sync folder already share one board. Two that sync different boards can't connect, and the card says so.
 
 **After that,** the two remember each other. After a Wi-Fi drop, or a reload of the device that entered the code,
 they reconnect by themselves. If the device that showed the code reloads, or they're apart for 15 minutes, show and
@@ -1012,6 +1066,10 @@ devices changing and merging one board. It takes a couple of minutes, and `tests
 For a deeper run, `MERGE_LANG` and `MERGE_OLD` make language changes and devices on the older release more common.
 `node tools/test-halves.js` runs the whole of `tests/run.js` as two halves at once, in about 40 minutes, and adds up
 the results. It takes a filter too. It won't start while another test run is going.
+
+The *Board in Chrome* suites run the Helper's real bridge and store against a stand-in Chrome Sync that every device
+shares. The *21Board Helper, real* suites load the Helper itself in Chromium, with stand-in sites. They say *skipped*
+when that Chromium can't load an extension. `node --test extension/test/*.test.mjs` tests the Helper's store in Node.
 
 GitHub runs the whole of `tests/run.js` for every push, in 15 parts at once, in about 9 minutes. It installs the
 fonts the tests are written with, so text measures the same. `.github/fonts/` makes Inter the system font too, for text the board's own font doesn't draw.

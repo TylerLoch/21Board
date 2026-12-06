@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "properties": {
+    "boardInChrome": {
+      "title": "Board in Chrome",
+      "description": "Keeps each teacher's board in Chrome Sync, without pictures, so it opens on any school Chromebook they sign in to. Off pauses it and deletes nothing. Default: on.",
+      "type": "boolean"
+    },
+    "clearBoardInChrome": {
+      "title": "Delete the copies in Chrome",
+      "description": "Deletes every board copy this Helper keeps in Chrome Sync, and pauses Board in Chrome while it is on. Set it a day before you remove the Helper. Default: off.",
+      "type": "boolean"
+    },
+    "frameSites": {
+      "title": "Sites that open inside 21Board",
+      "description": "Host names, such as pbskids.org. Each covers its subdomains. These sites open in 21Board's windows even when they refuse to be shown inside other sites. Only inside 21Board. Default: none.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "keepLinks": {
+      "title": "Keep new-tab links in 21Board",
+      "description": "A link in a website inside 21Board that would open a new tab opens in the same window instead. Default: on.",
+      "type": "boolean"
+    }
+  }
+}

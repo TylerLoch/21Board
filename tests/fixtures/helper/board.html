@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>BOARD</title>
+<!-- The smoke suite's stand-in for 21Board's top page (tests/suites/helper.js). It records every bridge message it
+     hears, asks the Helper with window.ask, and adds one widget frame with board.js's sandbox (?w=, ?sb=sealed). -->
+<body style="margin:0">
+<script>
+  window.__msgs = [];
+  addEventListener('message', e => { if (e.data && e.data.b21x) window.__msgs.push({ fromSelf: e.source === window, data: e.data }); });
+  let next = 1;
+  window.ask = (op, extra, ms = 5000) => new Promise(res => {
+    const id = next++;
+    const on = e => { if (e.source === window && e.data && e.data.b21x && e.data.re === id) { removeEventListener('message', on); res(e.data); } };
+    addEventListener('message', on);
+    postMessage(Object.assign({ b21x: 1, id, op }, extra || {}), location.origin);
+    setTimeout(() => { removeEventListener('message', on); res({ timeout: true }); }, ms);
+  });
+  const q = new URLSearchParams(location.search);
+  if (q.get('w')) {
+    const f = document.createElement('iframe');
+    f.id = 'w'; f.name = 'b21-board:test';
+    f.setAttribute('sandbox', q.get('sb') === 'sealed' ? 'allow-scripts allow-forms allow-modals allow-popups allow-downloads'
+      : 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads');
+    f.src = q.get('w');
+    f.style.cssText = 'width:900px;height:600px;border:0';
+    document.body.appendChild(f);
+  }
+</script>
