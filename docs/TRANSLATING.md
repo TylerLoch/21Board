@@ -90,6 +90,10 @@ where your language needs it.
    For another widget, change `timer` to its folder. For another language, change `ru` to `es` or `uk`. Read every
    word at the window's smallest size. On the board, tap the window's name ⌄, then Language.
 
+**For IT.** `node tools/words.js` names each new word written in board.js. Give it a row in board-words.js.
+tools/words-left.json lists the words still waiting for one. `--left` counts them, and `--left --write` takes out the
+ones that moved. The list only shrinks. A board row that only looks like a list to the comma check takes `noList: true`.
+
 ## The Sheet
 
 Reviewers who don't edit files use the Google Sheet

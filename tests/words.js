@@ -7,7 +7,8 @@
  *      with no problems;
  *   2. each rule of tools/words.js bites once, on one small broken copy each, with its file and line, and the widgets
  *      that list their languages are the ones with a table, but those still to come (NOT_YET); and the board's own
- *      words, board-words.js, against a small board.js, index.html, and sw.js of the tests' own (BOARD_TABLE);
+ *      words, board-words.js, against a small board.js, index.html, and sw.js of the tests' own (BOARD_TABLE); and the
+ *      ratchet: tools/wordy.js on small cases, and a new word in board.js, one gone, and --left --write;
  *   3. the layout: --format leaves every real table as it is, and lays out a scrambled copy, the board's with its
  *      // ---- headers;
  *   4. the Sheet: --sheet's columns, plural lines and hints, and --apply's changes, conflicts, and English edits; and
@@ -207,6 +208,9 @@ const BITES = [
   ['a straight apostrophe in Ukrainian', FIX, t => swap(t, "uk: 'Відняти хвилину'", "uk: 'Відняти п\\'ять хвилин'"), t => `${FIX} line ${lineOf(t, "п\\'ять")}: minus in Ukrainian has '. Type ’ instead.`],
   ['a missing Oxford comma in English', FIX, t => swap(t, "en: 'Subtract one minute',", "en: 'Subtract one, two and three minutes',"), t => `${FIX} line ${lineOf(t, 'two and three')}: minus in English needs a comma before “and”.`],
   ['a missing Oxford comma in a note', FIX, t => swap(t, '5m, and 10m', '5m and 10m'), t => `${FIX} line ${lineOf(t, "'chip.min'")}: chip.min’s note needs a comma before “and”.`],
+  ['a missing Oxford comma after a phrase', FIX, t => swap(t, "en: 'Subtract one minute',", "en: 'Subtract one, two or more, and three or four, five and six',"), t => `${FIX} line ${lineOf(t, 'five and six')}: minus in English needs a comma before “and”.`],
+  ['a missing Oxford comma between items that start the same', FIX, t => swap(t, "en: 'Subtract one minute',", "en: 'Subtract one as it runs, when it stops and when it rings',"), t => `${FIX} line ${lineOf(t, 'when it stops')}: minus in English needs a comma before “and”.`],
+  ['noList on a widget’s row', FIX, t => swap(t, "'chip.min': { note: 'Preset buttons 1m, 5m, and 10m. The m means minutes.', max: 6,", "'chip.min': { note: 'Preset buttons 1m, 5m, and 10m. The m means minutes.', max: 6, noList: true,"), t => `${FIX} line ${lineOf(t, "'chip.min'")}: chip.min has “noList”. A row takes note, max, fill, to, and its languages.`],
   ['a file not laid out', FIX, t => swap(t, "      en: '{n}m',", "      en:  '{n}m',"), () => `${FIX} isn’t laid out. Run node tools/words.js --format.`],
   ['the common words not laid out', SDK, t => { const a = t.indexOf('// #region Common words'), i = t.indexOf(' en: ', a); return t.slice(0, i) + ' en:   ' + t.slice(i + 5); }, () => `${SDK}’s Common words aren’t laid out. Run node tools/words.js --format.`],
   ['a key with no row', FIX_PAGE, t => swap(t, "'b21.pause'", "'b21.paus'"), t => `${FIX_PAGE} line ${lineOf(t, "'b21.paus'")}: no row for b21.paus.`],
@@ -415,11 +419,20 @@ const BOARD_HTML = `<!doctype html>
 `;
 const BOARD_SW = `const offline = () => '<p>' + /* words: offline.notYet */ 'Not available offline yet' + '</p>';
 `;
+// The words still written in that board.js (the ratchet): one, a board's name.
+const LEFT = 'tools/words-left.json';
+const BOARD_LEFT = `{
+  "note": "Words still written in board.js, each with the code just before it. Give each a row in board-words.js, then run node tools/words.js --left --write. The list only shrinks.",
+  "left": [
+    { "text": "Board 1", "before": "…t(ui('toast.saved', { name: '" }
+  ]
+}
+`;
 const boardFixture = (changes = {}) => Object.assign({
   'widgets/registry.js': 'self.BOARD21_WIDGETS = [];\n', 'widgets/_template/index.html': null, 'sdk/app-words.js': null, 'widgets/cards.js': null,
-  [BW]: BOARD_TABLE, 'board.js': BOARD_JS, 'index.html': BOARD_HTML, 'sw.js': BOARD_SW
+  [BW]: BOARD_TABLE, 'board.js': BOARD_JS, 'index.html': BOARD_HTML, 'sw.js': BOARD_SW, [LEFT]: BOARD_LEFT
 }, changes);
-const BOARD_FILES = { [BW]: BOARD_TABLE, 'board.js': BOARD_JS, 'index.html': BOARD_HTML, 'sw.js': BOARD_SW };
+const BOARD_FILES = { [BW]: BOARD_TABLE, 'board.js': BOARD_JS, 'index.html': BOARD_HTML, 'sw.js': BOARD_SW, [LEFT]: BOARD_LEFT };
 test('the board fixture alone has no problems', () => {
   need();
   const r = W.check({ files: boardFixture() });
@@ -448,7 +461,14 @@ const BOARD_BITES = [
   ['an sw.js copy that doesn’t match', 'sw.js', t => swap(t, "'Not available offline yet'", "'Not offline yet'"), t => `sw.js line ${lineOf(t, 'Not offline yet')}: “Not offline yet” doesn’t match offline.notYet in English, “Not available offline yet”.`],
   ['an sw.js copy with no row', 'sw.js', t => swap(t, 'offline.notYet', 'offline.gone'), t => `sw.js line ${lineOf(t, 'offline.gone')}: no row for offline.gone.`],
   ['an app row the same as a board row with no row', 'sdk/app-words.js', () => twin('picker.gone'), t => `sdk/app-words.js line ${lineOf(t, 'picker.gone')}: menu’s note names the board’s picker.gone, which has no row.`],
-  ['an app row the same as a board row whose English differs', 'sdk/app-words.js', () => twin('picker.lock'), t => `sdk/app-words.js line ${lineOf(t, 'picker.lock')}: “Window menu” doesn’t match the board’s picker.lock in English, “Lock”.`]
+  ['an app row the same as a board row whose English differs', 'sdk/app-words.js', () => twin('picker.lock'), t => `sdk/app-words.js line ${lineOf(t, 'picker.lock')}: “Window menu” doesn’t match the board’s picker.lock in English, “Lock”.`],
+  ['noList that isn’t true', BW, t => swap(t, "'picker.lock': { en: 'Lock' }", "'picker.lock': { noList: 1,\n      en: 'Lock' }"), t => `${BW} line ${lineOf(t, 'noList: 1')}: picker.lock’s noList can only be true.`],
+  ['noList on English with no list', BW, t => swap(t, "'picker.lock': { en: 'Lock' }", "'picker.lock': { noList: true,\n      en: 'Lock' }"), t => `${BW} line ${lineOf(t, 'noList: true')}: picker.lock doesn’t need noList. Take it out.`],
+  ['a new word in board.js', 'board.js', t => swap(t, "  t('done');\n", "  t('done');\n  toast('Copied.');\n"), t => `board.js line ${lineOf(t, 'Copied.')}: “Copied.” has no row. Add it to board-words.js and show it with ui().`],
+  ['a word in a label attribute', 'board.js', t => swap(t, "  t('done');\n", "  t('done');\n  const b = n => `<span class=\"badge\" aria-label=\"${n} open\">${n}</span>`;\n"), t => `board.js line ${lineOf(t, 'aria-label')}: “{} open” has no row. Add it to board-words.js and show it with ui().`],
+  ['a word the list holds that board.js no longer has', 'board.js', t => swap(t, "{ name: 'Board 1' }", '{ name }'), () => `${LEFT} lists 1 text board.js no longer has, such as “Board 1”. Run node tools/words.js --left --write.`],
+  ['a list not laid out', LEFT, t => swap(t, '\n    { "text"', '\n  { "text"'), () => `${LEFT} isn’t laid out. Run node tools/words.js --left --write.`],
+  ['a list of the wrong shape', LEFT, () => '{ "note": "", "left": [{ "text": "Board 1" }] }\n', () => `${LEFT}: it holds a note and left, a list of { "text", "before" }.`]
 ];
 for (const [name, file, change, want] of BOARD_BITES) {
   test(`each board rule bites: ${name}`, () => {
@@ -465,6 +485,152 @@ test('the board’s words: a file with code after its table, and --sheet board -
   const keys = opts => W.sheet('board', Object.assign({ files: boardFixture() }, opts)).trim().split('\n').slice(1).map(l => l.split('\t')[0]);
   eq(keys({ area: 'desk' }), ['desk.tap', 'desk.rescue', 'desk.rescueGo'], 'the desk area only');
   eq(new Set(keys({})).size, 12, 'every row');
+});
+test('the Oxford comma check: a phrase after a comma, or a count, isn’t a list', () => {
+  need();
+  for (const en of ['Subtract one minute, such as 1:00 or 0:59.', 'Subtract one minute, here and on your other devices.', 'Subtract one minute, 2 or more times.',
+    'Subtract one minute, unless it reads 0:00 or less.', 'Subtract one minute as it runs, and before it rings or stops.']) {
+    const r = W.check({ files: fixture({ [FIX]: swap(FIXTURE[FIX], "note: 'Screen reader name of the −1:00 button.',", `note: '${en}',`) }) });
+    eq(r.problems, [], en);
+  }
+});
+test('the Oxford comma check: a board row whose English only looks like a list passes with noList, and only with it', () => {
+  need();
+  const row = english => swap(BOARD_TABLE, "    'picker.lock': { en: 'Lock' },\n", `    'picker.lock': { en: 'Lock' },\n    'quit.cantClose': {${english}\n      en: 'To leave, restart the device or ask your school’s IT.' },\n`);
+  const js = swap(BOARD_JS, "  t('done');\n", "  t('done');\n  const quit = () => ui('quit.cantClose');\n");
+  let r = W.check({ files: boardFixture({ [BW]: row(''), 'board.js': js }) });
+  const at = lineOf(row(''), 'To leave');
+  eq(r.problems, [`${BW} line ${at}: quit.cantClose in English needs a comma before “or”.`, `${BW} isn’t laid out. Run node tools/words.js --format.`], 'without noList');
+  r = W.check({ files: boardFixture({ [BW]: row(' noList: true,'), 'board.js': js }) });
+  eq(r.problems, [], 'with noList');
+});
+test('the ratchet: a new word fails, and --left --write takes out one that’s gone but never adds one', () => {
+  need();
+  // A new word: a problem by its line, and --left --write writes nothing. --grow, a merge commit's way in, adds it.
+  const added = swap(BOARD_JS, "  t('done');\n", "  t('done');\n  toast('Copied.');\n");
+  eq(W.check({ files: boardFixture({ 'board.js': added }) }).problems, [`board.js line ${lineOf(added, 'Copied.')}: “Copied.” has no row. Add it to board-words.js and show it with ui().`], 'a new word');
+  let w = W.leftWrite({ files: boardFixture({ 'board.js': added }) });
+  eq([w.refused, w.text, w.messages[w.messages.length - 1]], [true, null, `Nothing was written: ${LEFT} only shrinks. A merge commit may pass --grow.`], 'no --grow');
+  w = W.leftWrite({ files: boardFixture({ 'board.js': added }), grow: true });
+  eq([w.refused, w.messages], [false, [`${LEFT}: 1 added, 2 left. Name them in the merge commit:`, `  “Copied.” (board.js line ${lineOf(added, 'Copied.')})`]], '--grow');
+  eq(W.check({ files: boardFixture({ 'board.js': added, [LEFT]: w.text }) }).problems, [], 'the grown list');
+  // A word that's gone: a problem until --left --write takes it out. Then the list is up to date.
+  const gone = swap(BOARD_JS, "{ name: 'Board 1' }", '{ name }');
+  eq(W.check({ files: boardFixture({ 'board.js': gone }) }).problems.length, 1, 'the list holds a word that’s gone');
+  w = W.leftWrite({ files: boardFixture({ 'board.js': gone }) });
+  eq([w.refused, w.messages, JSON.parse(w.text).left], [false, [`${LEFT}: 1 gone, 0 left.`], []], '--left --write');
+  eq(W.check({ files: boardFixture({ 'board.js': gone, [LEFT]: w.text }) }).problems, [], 'after --left --write');
+  eq(W.leftWrite({ files: boardFixture({ 'board.js': gone, [LEFT]: w.text }) }).text, null, 'twice');
+  // The list as it is, unchanged; and no list is an empty one.
+  w = W.leftWrite({ files: boardFixture() });
+  eq([w.text, w.messages], [null, [`${LEFT} is up to date. 1 left.`]], 'up to date');
+  eq(W.check({ files: boardFixture({ [LEFT]: null }) }).problems, [`board.js line ${lineOf(BOARD_JS, 'Board 1')}: “Board 1” has no row. Add it to board-words.js and show it with ui().`], 'no list');
+});
+test('the ratchet: --left counts what’s left by board.js’s numbered sections', () => {
+  need();
+  const js = `(() => {\n  // ====================\n  // 1. Constants\n  // ====================\n  toast('One.');\n  // ====================\n  // 2. Widget Picker: the panel\n  // --------------------\n  toast('Two.');\n  // --------------------\n  // 2a. Its pages\n  toast('Three.');\n  // ---- (end of section 2a)\n  toast('Four.');\n})();\n`;
+  const l = W.left({ files: boardFixture({ 'board.js': js, [LEFT]: null }) });
+  eq([l.counts, l.added.length, l.gone], [[['1. Constants', 1], ['2. Widget Picker', 2], ['2a. Its pages', 1]], 4, []], 'by section');
+});
+
+// ---- The ratchet's scan, tools/wordy.js: what reads as words, and what doesn't. [name, source, the texts it finds]
+let wordy = null;
+try { wordy = require(path.join(ROOT, 'tools', 'wordy.js')).wordy; } catch (e) { loadError = loadError || e.message; }
+const WORDY = [
+  ['the Not words region is skipped', `
+  // #region Not words: saved names, file names, and the folder's notes
+  const DATA_NAMES = { page1: 'Page 1', photo: 'Photo', copy: '{name} (copy)' };
+  // #endregion
+  toast('Saved.');`, ['Saved.']],
+  ['the Board words lookup region is skipped', `
+  // #region Board words lookup
+  function ui(key, vals) { if (!WORDS[key]) throw new Error('No such word: ' + key); return 'Missing word'; }
+  // #endregion
+  dialog({ title: 'Delete this page?' });`, ['Delete this page?']],
+  ['a region inside a skipped region keeps the skip until its own end', `
+  // #region Not words
+  // #region inner
+  const A = 'Board history';
+  // #endregion
+  const B = 'Photos folder';
+  // #endregion
+  const D = 'Shown again';`, ['Shown again']],
+  ['other regions are scanned', `
+  // #region Board Sync merge
+  const n = 'Both versions are kept.';
+  // #endregion`, ['Both versions are kept.']],
+  ['console calls are skipped, with their templates', `
+  console.warn(\`21Board: the page (\${pageBuild() || 'an earlier version'}) and board.js are different builds\`);
+  toast('Couldn’t save.');`, ['Couldn’t save.']],
+  ['ui() and ui.boot(): tools/words.js checks their English', `
+  const t = ui.boot('startup.starting', 'Starting 21Board…');
+  const k = ui('window.copied');`, []],
+  ['selectors, classes, events, attributes, and storage keys', `
+  document.querySelector('.menu-item.on');
+  el.classList.add('is open');
+  el.className = 'btn small primary';
+  el.addEventListener('pointer down', f);
+  el.setAttribute('data-act', 'Open Sesame');
+  localStorage.getItem('21board last board');`, []],
+  ['compared, case, in, and keys', `
+  if (e.key === 'Enter' || opts.action === 'Undo') go();
+  switch (x) { case 'Same as now': break; }
+  if ('BroadcastChannel' in self) start();
+  const o = { 'Not a key': 1 };`, []],
+  ['channel and lock names, as board.js names them', `
+        this.ch = new BroadcastChannel('21Board timer ringing');
+        navigator.locks.request(\`21Board timer away \${a.key}@\${e.at}\`, { ifAvailable: true }, lock => lock);`, []],
+  ['toasts, dialogs, label attributes, and textContent', `
+  toast('Saved', { action: 'Undo' });
+  dialog({ title: 'Unpin it?', buttons: [{ label: 'Cancel', value: 'cancel' }] });
+  el.setAttribute('aria-label', 'close');
+  el.textContent = 'more';`, ['Saved', 'Undo', 'Unpin it?', 'Cancel', 'close', 'more']],
+  ['HTML: text and label attributes only, as Settings’ Open buttons', `
+          (widget ? \`<button class="icon" data-act="inst-open" data-val="\${esc(ikey)}" title="Open" aria-label="Open \${esc(name)}">\${svg('open')}</button>\` : '') +`,
+  ['Open', 'Open {}']],
+  ['HTML across + pieces, and a badge’s label', `
+  html += '<span class="badge" aria-label="' + c + ' open" data-n="' + c + '">' + c + '</span>';
+          (c ? \`<span class="badge" aria-label="\${c} open">\${c}</span>\` : '') +`, ['open', '{} open']],
+  ['an SVG label in set-up’s art', `
+    const art = \`<svg viewBox="0 0 300 300" aria-hidden="true">
+        <text class="lb" x="150" y="294">Google Drive</text></svg>\`;`, ['Google Drive']],
+  ['credits: a name and its source, but not a license id', `
+    ['Emoji data', 'by emojibase-data', 'MIT'], ['Emoji names', 'by Unicode CLDR', 'Unicode License v3']];`,
+  ['Emoji data', 'by emojibase-data', 'Emoji names', 'by Unicode CLDR', 'Unicode License v3']],
+  ['values inside a sentence are pieces of it', `
+  toast(\`Board history may still have \${n > 1 ? 'them' : 'it'}.\`);`, ['Board history may still have {}.', 'them', 'it']],
+  ['ternary branches go together', `
+  const when = days <= 0 ? 'today' : days === 1 ? 'yesterday' : \`\${days} days ago\`;
+  const cls = on ? 'tile on' : 'tile';`, ['today', 'yesterday', '{} days ago']],
+  ['code shapes', `
+  const a = 'https://example.com/a b', b = 'sdk/emoji/picker.js', c = 'image/png', d = 'America/Chicago';
+  const e = '(prefers-reduced-motion: reduce)', f = 'position:fixed;top:0', g = 'QuotaExceededError', h = 'ArrowDown';
+  const i = 'widget-language', j = 'resourceKey', k = 'link:pinned', l = 'en-US';`, []],
+  ['word shapes', `
+  const a = 'Field trip', b = 'Birthday', c = 'YouTube', d = 'the background photo', f = \`\${n} minutes\`;
+  const g = 'Settings > Board Sync > Set up, and pick this folder', h = 'Українська';`,
+  ['Field trip', 'Birthday', 'YouTube', 'the background photo', '{} minutes', 'Settings > Board Sync > Set up, and pick this folder', 'Українська']],
+  ['a value in a class list isn’t words', `
+  el.className = \`win \${max ? 'max' : 'small'}\`;
+  el.title = \`\${name} \${on ? 'on' : 'off'}\`;`, ['on', 'off']],
+  ['an error in lowercase is for the code that catches it', `
+  reject(new Error('no picker'));
+  throw new Error('This isn’t a 21Board file.');
+  throw new Error(\`\${name} is too big.\`);`, ['This isn’t a 21Board file.', '{} is too big.']],
+  ['codes sent to another board, and key labels', `
+  const got = await Chan.ask('list');
+  const kc = await hkdf(Ka, salt, 'ConfirmationKeys', 32);`, []]
+];
+for (const [name, src, want] of WORDY) {
+  test(`the ratchet’s scan: ${name}`, () => {
+    if (!wordy) throw new Error(loadError || 'tools/wordy.js not loaded');
+    eq(wordy(src).map(x => x.text), want, 'texts');
+  });
+}
+test('the ratchet’s scan: each run’s line, and the code just before it', () => {
+  if (!wordy) throw new Error(loadError || 'tools/wordy.js not loaded');
+  const src = `toast('One');\nconst x = \`<div>\n  <b>Two</b>\n</div>\`;\nconst y = 'a' +\n  'Three words here' + 'b';\nconst long = someFunctionWithAVeryLongName(argumentOne, argumentTwo, 'Four');`;
+  eq(wordy(src).map(x => [x.line, x.text, x.before]), [[1, 'One', "toast('"], [3, 'Two', '<b>'], [6, 'Three words here', "const y = 'a' + '"], [7, 'Four', "…argumentTwo, '"]], 'runs');
 });
 
 // ---- 3. Layout.
