@@ -503,6 +503,10 @@ test('the Oxford comma check: a board row whose English only looks like a list p
   eq(r.problems, [`${BW} line ${at}: quit.cantClose in English needs a comma before “or”.`, `${BW} isn’t laid out. Run node tools/words.js --format.`], 'without noList');
   r = W.check({ files: boardFixture({ [BW]: row(' noList: true,'), 'board.js': js }) });
   eq(r.problems, [], 'with noList');
+  // noList lets only the first through. A list after it still needs its comma.
+  const both = swap(row(' noList: true,'), 'ask your school’s IT.', 'ask your school’s IT. Pick red, yellow and green.');
+  r = W.check({ files: boardFixture({ [BW]: both, 'board.js': js }) });
+  eq(r.problems, [`${BW} line ${lineOf(both, 'To leave')}: quit.cantClose in English needs a comma before “and”.`], 'a second list');
 });
 test('the ratchet: a new word fails, and --left --write takes out one that’s gone but never adds one', () => {
   need();
@@ -525,6 +529,22 @@ test('the ratchet: a new word fails, and --left --write takes out one that’s g
   w = W.leftWrite({ files: boardFixture() });
   eq([w.text, w.messages], [null, [`${LEFT} is up to date. 1 left.`]], 'up to date');
   eq(W.check({ files: boardFixture({ [LEFT]: null }) }).problems, [`board.js line ${lineOf(BOARD_JS, 'Board 1')}: “Board 1” has no row. Add it to board-words.js and show it with ui().`], 'no list');
+});
+test('the ratchet: a new copy of a listed word is named by its own line, and the list changes only when words do', () => {
+  need();
+  // A second “Board 1”, above the one the list holds: the problem names the new one.
+  const twice = swap(BOARD_JS, "  t('done');\n", "  t('done');\n  const b = { name: 'Board 1' };\n");
+  eq(W.check({ files: boardFixture({ 'board.js': twice }) }).problems, [`board.js line ${lineOf(twice, "const b = { name: 'Board 1' }")}: “Board 1” has no row. Add it to board-words.js and show it with ui().`], 'the new copy');
+  // The code just before a listed word changes: nothing to write.
+  const beside = swap(BOARD_JS, "t(ui('toast.saved', { name: 'Board 1' }))", "say(ui('toast.saved', { name: 'Board 1' }))");
+  eq(W.check({ files: boardFixture({ 'board.js': beside }) }).problems, [], 'code beside a word');
+  eq(W.leftWrite({ files: boardFixture({ 'board.js': beside }) }).text, null, 'code beside a word, --left --write');
+  // A word goes: the rest stay as they were listed.
+  const added = swap(BOARD_JS, "  t('done');\n", "  t('done');\n  toast('Copied.');\n");
+  const two = W.leftWrite({ files: boardFixture({ 'board.js': added }), grow: true }).text;
+  const later = swap(swap(added, "  toast('Copied.');\n", "  if (n) toast('Copied.');\n"), "{ name: 'Board 1' }", '{ name }');
+  const w = W.leftWrite({ files: boardFixture({ 'board.js': later, [LEFT]: two }) });
+  eq([w.messages, JSON.parse(w.text).left], [[`${LEFT}: 1 gone, 1 left.`], [{ text: 'Copied.', before: "toast('" }]], 'one gone');
 });
 test('the ratchet: --left counts what’s left by board.js’s numbered sections', () => {
   need();

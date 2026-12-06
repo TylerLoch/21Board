@@ -43,17 +43,18 @@ const LIST = /,\s+([^,]*?[^,\s])\s+(and|or|nor)\s+([^\s,]+)/gi;   // (tests/suit
 // A comma that opens a phrase, not a list: “, such as A or B”, “, unless A or B”, “, here and on your other devices”.
 // Unless the item after the "and" starts the same way, as in “as you work, when it opens and when …”.
 const OPENS = /^(and|or|nor|but|so|such|like|unless|including|except|if|here)$/i;
-// The Oxford comma a sentence lacks: the "and", "or", or "nor" it needs one before, or null. "2 or more" is a count.
-function listMiss(s) {
-  const first = t => ((/^[“"‘(]*([^\s“"‘(]+)/.exec(t) || [])[1] || '').toLowerCase();
+// The Oxford commas a sentence lacks: each "and", "or", or "nor" it needs one before. "2 or more" is a count.
+function listMisses(s) {
+  const first = t => ((/^[“"‘(]*([^\s“"‘(]+)/.exec(t) || [])[1] || '').toLowerCase(), out = [];
   for (const m of s.matchAll(LIST)) {
     const y = first(m[1]), z = first(m[3]);
     if (OPENS.test(y) && y !== z) continue;
     if (/^or$/i.test(m[2]) && /^(more|less|fewer|later)\b/i.test(z)) continue;
-    return m[2];
+    out.push(m[2]);
   }
-  return null;
+  return out;
 }
+const listMiss = s => listMisses(s)[0] || null;
 const HTML_ATTRS = ['aria-label', 'title', 'placeholder', 'alt'];
 // Words we never use, by stem, in their own language. es tonto means dumb. The rest carry a sexual sense in
 // children's text (docs/GLOSSARY.md).
@@ -636,10 +637,11 @@ function boardHtml(f, text, named, differs) {
 const Words_placeholders = s => Array.from(new Set(Array.from(String(s).matchAll(/\{([A-Za-z0-9]+)\}/g), m => m[1])));
 
 // ---- The ratchet: the words still written in board.js, until each has a row. tools/wordy.js finds the text in board.js
-// that reads like words. tools/words-left.json lists what it found, each text with the code just before it, sorted,
-// with no line numbers, so it changes only when words do. Text the list doesn't hold is a problem, by its line. So is
-// an entry board.js no longer has, until --left --write takes it out. The list only shrinks: a merge commit may grow it
-// with --grow (docs/RELEASING.md). No list is an empty one.
+// that reads like words. tools/words-left.json lists what it found, each text with the code just before it when it was
+// listed, sorted, with no line numbers, so it changes only when words do. Text the list doesn't hold is a problem, by its
+// line. So is an entry board.js no longer has, until --left --write takes it out. The list only shrinks: a merge commit
+// may grow it with --grow (docs/RELEASING.md). No list is an empty one. It counts by text, so a word that moves to ui()
+// while a copy of it turns up elsewhere in the same change goes unseen.
 const LEFT = 'tools/words-left.json';
 const LEFT_NOTE = 'Words still written in board.js, each with the code just before it. Give each a row in board-words.js, then run node tools/words.js --left --write. The list only shrinks.';
 let wordyLast = null;   // (the last board.js scanned: tests/words.js checks the real files more than once)
@@ -661,13 +663,18 @@ function readLeft(r) {
   if (!data || !Array.isArray(data.left) || data.left.some(e => !e || typeof e.text !== 'string' || typeof e.before !== 'string')) return { problem: `${LEFT}: it holds a note and left, a list of { "text", "before" }.` };
   return { entries: data.left, text };
 }
-// By text, as many as the list holds of each: what board.js has beyond them, and what the list holds that it doesn't.
+// Each run takes an entry with its text and the code before it, then any entry left with its text. So a run board.js
+// has beyond the list is the new one, by its line, and an entry keeps the code it was listed with until it goes.
+// Returns { added: runs, kept: entries, gone: [{ text, n }] }.
 function leftCompare(entries, runs) {
-  const have = new Map(), seen = new Map(), added = [], gone = [];
-  for (const e of entries) have.set(e.text, (have.get(e.text) || 0) + 1);
-  for (const x of runs) { const n = (seen.get(x.text) || 0) + 1; seen.set(x.text, n); if (n > (have.get(x.text) || 0)) added.push(x); }
-  for (const [text, n] of have) if ((seen.get(text) || 0) < n) gone.push({ text, n: n - (seen.get(text) || 0) });
-  return { added, gone };
+  const free = new Map(), used = new Set(), added = [], rest = [];
+  for (const e of entries) for (const k of [e.text + '\u0000' + e.before, e.text]) { if (!free.has(k)) free.set(k, []); free.get(k).push(e); }
+  const claim = k => { const a = free.get(k); while (a && a.length) { const e = a.shift(); if (!used.has(e)) { used.add(e); return e; } } return null; };
+  for (const x of runs) if (!claim(x.text + '\u0000' + x.before)) rest.push(x);
+  for (const x of rest) if (!claim(x.text)) added.push(x);
+  const kept = entries.filter(e => used.has(e)), gone = new Map();
+  for (const e of entries) if (!used.has(e)) gone.set(e.text, (gone.get(e.text) || 0) + 1);
+  return { added, kept, gone: [...gone].map(([text, n]) => ({ text, n })) };
 }
 const newWords = added => added.map(x => `board.js line ${x.line}: “${x.text}” has no row. Add it to board-words.js and show it with ui().`);
 const goneText = gone => { const n = gone.reduce((a, g) => a + g.n, 0); return `${LEFT} lists ${n.toLocaleString('en-US')} ${n === 1 ? 'text' : 'texts'} board.js no longer has, such as ${endQuote(gone[0].text)}`; };
@@ -701,11 +708,12 @@ function left(opts = {}) {
     for (const sec of secs) { if (sec.line > x.line) break; name = sec.name; }
     counts.set(name, (counts.get(name) || 0) + 1);
   }
-  const cmp = rd.problem ? { added: runs, gone: [] } : leftCompare(rd.entries, runs);
-  return { runs, counts: [...counts], added: cmp.added, gone: cmp.gone, problem: rd.problem || null, text: leftText(runs), was: rd.problem ? null : rd.text };
+  const cmp = rd.problem ? { added: runs, kept: [], gone: [] } : leftCompare(rd.entries, runs);
+  return { runs, counts: [...counts], added: cmp.added, gone: cmp.gone, problem: rd.problem || null, text: leftText(cmp.kept.concat(cmp.added)), was: rd.problem ? null : rd.text };
 }
-// --left --write: the list from board.js as it is, or nothing when that would add to it (with grow, a merge commit's
-// way in, it may). Returns { text: what to write, or null, messages, refused }.
+// --left --write: the list less what's gone, or nothing when board.js has a word it doesn't hold (with grow, a merge
+// commit's way in, it adds them). What stays is written as it was, so the list changes only when words do.
+// Returns { text: what to write, or null, messages, refused }.
 function leftWrite(opts = {}) {
   const l = left(opts), fmt = n => n.toLocaleString('en-US');
   if (l.added.length && !opts.grow) {
@@ -820,11 +828,12 @@ function check(opts = {}) {
           const never = NEVER[l] && new RegExp(`(?<!\\p{L})(?:${NEVER[l].join('|')})\\p{L}*`, 'iu').exec(s);
           if (never) problems.push(`${ln(l)}: ${k} in ${NAME[l]} has “${never[0]}”. Never use it.`);
         }
-        // English voice: the Oxford comma. A board row with noList: true skips it in English, and needs to.
+        // English voice: the Oxford comma. A board row with noList: true lets the first "and" or "or" the check would
+        // flag in each English form through, such as “To leave, restart the device or ask …”. It must need it.
         let c;
-        const noList = t.boardTable && v.noList === true;
-        if (noList && !strings(v.en).some(s => sentences(s).some(listMiss))) problems.push(`${ln('noList')}: ${k} doesn’t need noList. Take it out.`);
-        if (!noList) for (const s of strings(v.en)) for (const sn of sentences(s)) if ((c = listMiss(sn))) { problems.push(`${ln('en')}: ${k} in English needs a comma before “${c.toLowerCase()}”.`); break; }
+        const noList = t.boardTable && v.noList === true, misses = s => sentences(s).flatMap(listMisses);
+        if (noList && !strings(v.en).some(s => misses(s).length)) problems.push(`${ln('noList')}: ${k} doesn’t need noList. Take it out.`);
+        for (const s of strings(v.en)) if ((c = misses(s)[noList ? 1 : 0])) problems.push(`${ln('en')}: ${k} in English needs a comma before “${c.toLowerCase()}”.`);
         if (typeof v.note === 'string') for (const sn of sentences(v.note)) if ((c = listMiss(sn))) { problems.push(`${ln('note')}: ${k}’s note needs a comma before “${c.toLowerCase()}”.`); break; }
       }
     }

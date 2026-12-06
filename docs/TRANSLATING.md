@@ -93,6 +93,7 @@ where your language needs it.
 **For IT.** `node tools/words.js` names each new word written in board.js. Give it a row in board-words.js.
 tools/words-left.json lists the words still waiting for one. `--left` counts them, and `--left --write` takes out the
 ones that moved. The list only shrinks. A board row that only looks like a list to the comma check takes `noList: true`.
+It lets one “and” or “or” through in each form, such as “To leave, restart the device or ask your school’s IT.”
 
 ## The Sheet
 
