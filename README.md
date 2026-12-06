@@ -949,6 +949,8 @@ node tests/run.js offline --verbose   # every check, not only the failures
 
 Each suite prints its failures and how many checks passed. The suites are in `tests/suites/`, one file per area,
 and `tests/run.js` runs every file there. A new suite goes in its area's file. A new area gets a file of its own.
+`WORDS_RECORD=1` saves every text the board shows, per suite, to `tests/output/words-seen/`. `node tools/words-seen.js`
+compares two runs.
 
 The *District apps* suite uses stand-ins for 21Sketch and 21DocCam. The *Video Player* and *Player* suites use
 stand-ins for YouTube, Google Drive, Google Slides, and Vimeo. The *Weather* suites answer for Open-Meteo and the
