@@ -83,27 +83,29 @@ function pageSide(name) {
   addEventListener('load', all);
 }
 
-// What each page of a context has in __board21.wordsReport(), kept for the suite that made the context.
-async function readReports(c, title) {
-  await Promise.all(c.pages().map(async p => {
-    let timer;
-    const r = await Promise.race([
-      p.evaluate(() => { const b = window.__board21; return b && typeof b.wordsReport === 'function' ? b.wordsReport() : null; }).catch(() => null),
-      new Promise(res => { timer = setTimeout(res, REPORT_MS, null); })
-    ]);
-    clearTimeout(timer);
-    for (const x of Array.isArray(r) ? r : []) setOf(misses, title).add(typeof x === 'string' ? x : JSON.stringify(x));
-  }));
+// What a page has in __board21.wordsReport(), kept for the suite that made its context.
+async function readPage(p, title) {
+  let timer;
+  const r = await Promise.race([
+    p.evaluate(() => { const b = window.__board21; return b && typeof b.wordsReport === 'function' ? b.wordsReport() : null; }).catch(() => null),
+    new Promise(res => { timer = setTimeout(res, REPORT_MS, null); })
+  ]);
+  clearTimeout(timer);
+  for (const x of Array.isArray(r) ? r : []) setOf(misses, title).add(typeof x === 'string' ? x : JSON.stringify(x));
 }
+const readReports = (c, title) => Promise.all(c.pages().map(p => readPage(p, title)));
 
-// Every context the run makes. Its pages' reports are read before it closes, and with WORDS_RECORD, its board pages
-// send what they show.
+// Every context the run makes. Its pages' reports are read before a page or the context closes, and with
+// WORDS_RECORD, its board pages send what they show.
 async function watch(c) {
   const title = suite;
   setOf(open, title).add(c);
   c.on('close', () => setOf(open, title).delete(c));
   const close = c.close.bind(c);
   c.close = async (...a) => { await readReports(c, title); return close(...a); };
+  const page = p => { const pclose = p.close.bind(p); p.close = async (...a) => { await readPage(p, title); return pclose(...a); }; };
+  c.pages().forEach(page);
+  c.on('page', page);
   if (!RECORD) return;
   await c.exposeBinding(BINDING, (src, batch) => {
     for (const s of (batch && batch.words) || []) setOf(words, title).add(String(s));
@@ -121,18 +123,29 @@ function write(title) {
 
 const start = title => { suite = title; if (RECORD) setOf(words, title); };
 
-// A suite's end: the reports of the contexts still open, a failure for each word missing, and its file.
+// A failure for each word missing that no suite has failed on yet. One found after its own suite ended (a context
+// left open) fails the suite running then, and names its own.
+const reported = new Set();
+function fail(now) {
+  for (const [title, set] of misses) for (const m of set) {
+    if (reported.has(title + '\n' + m)) continue;
+    reported.add(title + '\n' + m);
+    const k = /^(missing|fill) (.+)$/.exec(m);
+    const what = !k ? `the board’s words: ${m}` : k[1] === 'missing' ? `board-words.js has no row ${k[2]}` : `${k[2]} was shown with a value missing`;
+    ok(false, title === now ? what : `${what} (in “${title}”)`);
+  }
+}
+
+// A suite's end: the reports of the contexts still open, the failures, and its file.
 async function end(title) {
   await Promise.all([...setOf(open, title)].map(c => readReports(c, title)));
-  for (const m of setOf(misses, title)) {
-    const k = /^(missing|fill) (.+)$/.exec(m);
-    ok(false, !k ? `the board’s words: ${m}` : k[1] === 'missing' ? `board-words.js has no row ${k[2]}` : `${k[2]} was shown with a value missing`);
-  }
+  fail(title);
   if (RECORD) write(title);
 }
 
 // The run's end: a suite whose windows outlived it writes again with what came later.
 function finish() {
+  fail(suite);
   if (!RECORD) return;
   for (const [title, n] of written) if (setOf(words, title).size !== n) write(title);
   console.log(`\nWords seen: ${path.relative(process.cwd(), DIR) || DIR}, ${written.size} suite${written.size === 1 ? '' : 's'}`);

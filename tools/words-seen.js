@@ -45,7 +45,9 @@ function readRun(dir) {
       else if (e.name.endsWith('.txt')) {
         const lines = fs.readFileSync(f, 'utf8').split('\n').filter(Boolean);
         if (!lines.length || !lines[0].startsWith('# ')) continue;
-        run.set(lines[0].slice(2), new Set(lines.slice(1)));
+        const title = lines[0].slice(2);
+        if (run.has(title)) console.error(`Two files hold “${title}”. Using ${f}.`);
+        run.set(title, new Set(lines.slice(1)));
       }
     }
   };
