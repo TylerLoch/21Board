@@ -10,7 +10,7 @@ Widgets are built on their own and dropped in.
 - Installable PWA that **works offline**
 - **Private.** Your work is stored only on your devices and in your school Google account. 21Board has no servers
   and no accounts.
-- **Online only when needed.** For updates, district apps, videos, the weather, and calendar links.
+- **Online only when needed.** For updates, district apps, videos, the weather, calendar links, and Live sync.
 - Production: <https://boardapp.ccsd21.org>
 
 ---
@@ -106,7 +106,7 @@ widget.
 | **Different screens** | The board is 16:9 and scales like a picture to fit any screen, so your layout looks the same on a laptop and the smartboard. In Settings, *Fill* lets the board take any window's shape, and you can change the size of windows and menus. |
 | **Board history** | Undo a big change, or recover from a curious student. Settings → Classroom → **Board history…** lists earlier versions in a column beside Settings. Tap one to see it in a third column, with a small preview and what changed. *Go back* restores the whole board, and can be undone. *Put back* brings back one window. Undo also appears after Reset, Delete, Close all, and Import. An empty board offers *Go back to an earlier version*. Each window's menu has *Go back…*, for that window's earlier versions. |
 | **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks and First/Then with its cards. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in the top corner above each ▦. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
-| **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen, Board Sync, and Live sync go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
+| **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen, Board Sync, Board in Chrome, and Live sync go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
 | **Several tabs** | 21Board tabs and windows on one computer stay in sync. |
 | **Updates** | When a new version is ready, a message offers *Update* or *Later*. *Update* takes a second or two, and the board and its content stay as they are. Otherwise the new version takes over the next time 21Board starts. Until then, a dot shows on ▦ and the Settings gear, and *Update now* is at the top of Settings. After an update, the board says “Updated to …” once. Settings → About shows the version in use. |
 
@@ -129,7 +129,8 @@ time Settings opens.
   folder*. When the board can't sync, it says what's wrong. Not in kiosk mode or the dev window. In Safari, Firefox,
   and on iPads, it says where it works. See [Board Sync](#board-sync).
 - **Board in Chrome**, with the 21Board Helper: your board on any school Chromebook you sign in to. *Turn off* stops
-  it on every one. An experiment. See [Board in Chrome](#board-in-chrome-experiment).
+  it on every one. Not in kiosk mode or the dev window. An experiment. See
+  [Board in Chrome](#board-in-chrome-experiment).
 - **Live sync:** connect two devices with a code, and changes show on both in about a second. *Show code* on one,
   *Enter code* on the other. Once live, it shows the other device's name, with *Stop*. Not in kiosk mode or the dev
   window. See [Live sync](#live-sync).
@@ -604,8 +605,8 @@ An experiment on the `labs` branch. It never reaches 21Board's production site.
 With the **21Board Helper**, a Chrome extension IT installs, the board is kept in Chrome Sync. It opens on any school
 Chromebook the teacher signs in to, with no set-up. The first device with a board puts it in Chrome. A new device
 takes it with no taps, and the welcome says *Looking for your board…* meanwhile. A device that has pages of its own
-gets *Your board from the laptop is ready* instead, and nothing changes until the teacher taps *Use* or *Add these
-pages*. Edits go both ways, as with Board Sync. Pictures stay on each device.
+gets *Your board from the laptop is ready* instead, and nothing changes until the teacher taps *Use the laptop’s
+board* or *Add these pages*. Edits go both ways, as with Board Sync. Pictures stay on each device.
 
 **Settings › Board in Chrome** shows when this device last saved to Chrome and the latest change from another one.
 *Turn off* turns it off on every Chromebook, and each keeps its board. *Turn on* puts the board back from every
@@ -653,7 +654,7 @@ Your board on two devices, with changes on both in about a second. Keep 21Board 
 it works with Board Sync and Board in Chrome too.
 
 **Connect:** on one device, Settings → **Live sync** → *Show code*. On the other, tap *Enter code*, type the code,
-and tap *Connect*. A smartboard with a 4K screen asks first: "Connect the laptop?" Tap *Allow*.
+and tap *Connect*. A 4K smartboard that shows the code asks first: "Connect the laptop?" Tap *Allow*.
 
 **The first time,** a blank board takes the other device's board. If only one has a board, that one is kept. If both
 have one, the device that entered the code asks which to keep on both. The other is saved in Board history. A board
@@ -699,9 +700,9 @@ For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes
   21Sketch does. On ChromeOS that ends the kiosk session. An auto-launched kiosk starts 21Board again, and one
   started from **Apps** goes back to the sign-in screen. A page can close itself only if it hasn't navigated. If it
   can't, Quit says so.
-- Left out: Board Sync, since a kiosk has no Google account; Live sync; the install prompt; Developer mode; and backup
-  reminders. No one is signed in to act on a reminder, and IT decides whether a kiosk keeps its data, in step 3
-  below. Settings says it's in kiosk mode.
+- Left out: Board Sync, since a kiosk has no Google account; Board in Chrome; Live sync; the install prompt; Developer
+  mode; and backup reminders. No one is signed in to act on a reminder, and IT decides whether a kiosk keeps its data,
+  in step 3 below. Settings says it's in kiosk mode.
 - **Import and Export** stay. ChromeOS shows its Files dialog in kiosk sessions too, so files can be saved to and
   opened from the kiosk's own storage or a USB drive. Export always uses the Save dialog, since a plain download
   would land unseen in the kiosk's Downloads. Settings keeps **Back up now**, and *Erase everything* offers *Export
@@ -1070,6 +1071,10 @@ the results. It takes a filter too. It won't start while another test run is goi
 The *Board in Chrome* suites run the Helper's real bridge and store against a stand-in Chrome Sync that every device
 shares. The *21Board Helper, real* suites load the Helper itself in Chromium, with stand-in sites. They say *skipped*
 when that Chromium can't load an extension. `node --test extension/test/*.test.mjs` tests the Helper's store in Node.
+
+The *Live sync* suites answer every socket to 21Cast's matching service with a stand-in, `matchServer` in
+`tests/lib.js`. `tests/run.js` closes any other socket to it. `node tests/live-math.js` tests the pairing math in
+Node. It runs as a suite too.
 
 GitHub runs the whole of `tests/run.js` for every push, in 15 parts at once, in about 9 minutes. It installs the
 fonts the tests are written with, so text measures the same. `.github/fonts/` makes Inter the system font too, for text the board's own font doesn't draw.

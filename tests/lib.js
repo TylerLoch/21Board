@@ -1536,16 +1536,20 @@ const HELPER_NET = ['--disable-sync', '--disable-background-networking', '--no-p
   '--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.ccsd21.org 127.0.0.1, MAP accounts.google.com 127.0.0.1, MAP * ~NOTFOUND'];
 // A test build of the Helper for this origin and base, in a folder of its own (tools/helper.js --test). opts.parts,
 // opts.version.
+// Each build's folder is deleted when the tests end.
+const helperDirs = [];
+process.on('exit', () => { for (const d of helperDirs) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* left */ } });
 function helperBuild(origin, base, opts = {}) {
   const os = require('os'), { execFileSync } = require('child_process');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b21helper-'));
+  helperDirs.push(dir);
   execFileSync(process.execPath, [path.join(ROOT, 'tools', 'helper.js'), '--test', '--origin', origin, '--base', base, '--out', dir, '--version', opts.version || '0.2.0']
     .concat(opts.parts ? ['--parts', opts.parts] : []), { stdio: 'pipe' });
   return dir;
 }
 // A Chrome profile of its own with the Helper in ext (or none). opts.late: CDP may load and remove extensions
 // (Extensions.loadUnpacked, Extensions.uninstall). Returns { ctx, outside (requests that left the tests' sites), sw(),
-// cdp(), close() }.
+// cdp(), close() }. close() deletes the profile's folder too.
 async function helperProfile(ext, opts = {}) {
   const os = require('os');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b21prof-'));
@@ -1557,7 +1561,7 @@ async function helperProfile(ext, opts = {}) {
   let cdpS = null;
   const sw = async (ms = 10000) => ctx.serviceWorkers().find(w => w.url().startsWith('chrome-extension://')) || ctx.waitForEvent('serviceworker', { timeout: ms });
   const cdp = async () => cdpS || (cdpS = await ctx.browser().newBrowserCDPSession());
-  return { ctx, dir, outside, sw, cdp, close: () => ctx.close().catch(() => {}) };
+  return { ctx, dir, outside, sw, cdp, close: async () => { await ctx.close().catch(() => {}); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* left */ } } };
 }
 // Whether full Chromium is here to run the Helper: '' if so, or why not.
 async function helperMissing() {

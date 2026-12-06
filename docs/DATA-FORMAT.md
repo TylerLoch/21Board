@@ -553,6 +553,11 @@ Board in Chrome's record (see README, "Board in Chrome"). Never exported, never 
 }
 ```
 
+The offer's choice, *Use* or *Add these pages*, waits in `link:sync.chanWant` (`"take"` or `"join"`) until the round
+that decides it, so it holds in every tab and after a reload. In Chrome, a device writes only to the board in `b21.b`,
+and a file there never changes its board's id. While Live sync's first meeting decides which board this device keeps,
+Board in Chrome waits for it.
+
 ### Board in Chrome's items in Chrome Sync (labs)
 
 The 21Board Helper keeps them in `chrome.storage.sync`, which only its background page reads. Every key starts with

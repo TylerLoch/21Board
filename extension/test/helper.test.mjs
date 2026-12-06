@@ -1,6 +1,6 @@
 // N6. tools/helper.js: refuses http without --test, warns on a shared host, --check catches a hand-edited manifest,
 // --test reaches http sites (D7), and --parts chrome writes the narrow manifest.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const run = (...args) => spawnSync(process.execPath, [path.join(ROOT, 'tools', 'helper.js'), ...args], { encoding: 'utf8' });
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'b21helper-'));
+const made = [];
+const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'b21helper-')); made.push(d); return d; };
+after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
 const read = (d, f) => JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'));
 
 test('refuses an http origin without --test', () => {

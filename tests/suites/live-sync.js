@@ -225,6 +225,12 @@ module.exports = T => {
     const pa = await pairOf(A.p), pb = await pairOf(B.p);
     ok(pa && pb && pa.role === 'host' && pb.role === 'guest' && pa.key === pb.key && pa.key.length === 43 && pa.name === 'Room 12 smartboard', 'both remember the pair, with one key');
     ok(await liveLock(A.p) && await liveLock(B.p), 'while live: each holds the live lock');
+    // What the words promise, with Live sync alone: the board is on both devices (review WL-1 and WL-2)
+    await openSettings(A.p, ['about']);
+    const aboutA = await A.p.locator('#settings .about').innerText();
+    ok(/Your work is stored only on your devices\./.test(aboutA), `About names both devices: ${JSON.stringify(aboutA)}`);
+    ok(/On all your devices\./.test(await A.p.locator('#settings').innerText()), 'Settings says a style choice goes to the other device too');
+    await closeSettings(A.p);
     // a drop: the host's peer connection closes
     await A.p.evaluate(() => window.__board21.live.pc.close());
     ok(await eventually(async () => await liveState(A.p) === 'live' && await liveState(B.p) === 'live' && await live(A.p, () => window.__board21.live.dc && window.__board21.live.dc.readyState === 'open'), 12000), 'a drop: live again, no typing');
@@ -274,6 +280,8 @@ module.exports = T => {
     // Erase everything forgets
     await openSettings(A.p, 'advanced');
     await A.p.click('#settings [data-act="erase"]');
+    await A.p.waitForSelector('#modal', { state: 'visible' });
+    ok((await A.p.locator('#modal .modal-card').innerText()).includes('Live sync stops. The other device keeps the board.'), 'Erase everything says Live sync stops (review WL-10)');
     await A.p.locator('#modal .modal-actions .btn', { hasText: /^Erase everything$/ }).click();
     ok(await eventually(async () => !await pairOf(A.p) && await liveState(A.p) === 'off', 6000), 'Erase everything: the pair is gone');
     const exp = await A.p.evaluate(async () => JSON.stringify(await window.__board21.buildExport('all')));
@@ -390,6 +398,7 @@ module.exports = T => {
     await addNote(D.p, 'Book club'); await linkFolder(D.p);
     await pairLive(C, D, { wait: false });
     ok(await cardSays(D, 'These sync through different folders. Pick the same Board Sync folder on both.'), `two folders: ${await cardText(D.p)}`);
+    ok(await cardSays(C, 'These sync through different folders. Pick the same Board Sync folder on both.'), `two folders: the device that showed the code says why too: ${await cardText(C.p)}`);
     ok(await liveState(C.p) !== 'live' && await liveState(D.p) !== 'live' && await live(C.p, () => window.__board21.live.stats.got) === 0 && await live(D.p, () => window.__board21.live.stats.got) === 0, 'neither is live, and nothing crossed');
     ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
     for (const d of [C, D]) await d.c.close();

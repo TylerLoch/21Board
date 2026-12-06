@@ -19,6 +19,40 @@ module.exports = T => {
     await chanWaits(d.p);
   }
   const until = (fn, ms = 15000) => eventually(fn, ms);
+  // ---- for the review entries at the end (Board in Chrome with Live sync on labs)
+  // A Chromebook with the Helper, its socket to 21Cast's matching service answered by the stand-in.
+  const cbook = async (browser, hub, server, errors, label, opts = {}) => {
+    const d = await helperDevice(browser, hub, Object.assign({ ua: CROS }, opts));
+    await d.c.routeWebSocket(/21cast\.ccsd21\.org/, ws => server.accept(ws, label));
+    d.p.on('pageerror', e => errors.push(label + ': ' + e.message));
+    return d;
+  };
+  // The board on p goes to Chrome (it seeds) and is applied there. Returns its id.
+  const toChrome = async (p, hub) => {
+    await p.evaluate(() => { const C = window.__board21.chan; C.waits.fresh = 0; C.look(); });
+    await until(async () => (await chanState(p)).state === 'live' && hub.keys().some(k => /^b21\.h\./.test(k)), 20000);
+    const X = (await chanState(p)).board;
+    await until(async () => (await p.evaluate(() => (window.__board21.link.sync || {}).folder)) === X, 20000);
+    return X;
+  };
+  // Where a device's rounds go, its board, Live sync, and Board in Chrome.
+  const info = p => p.evaluate(() => {
+    const W = window.__board21, L = W.link, V = W.live, d = L.door(), s = L.sync || {};
+    return { door: d && d === L.dir ? 'drive' : d === W.channelDir ? 'chrome' : d && d === V.door() ? 'live' : d ? '?' : null, live: V.state,
+      mode: s.mode || null, want: s.want || null, folder: s.folder || null, chan: W.chan.rec().state };
+  });
+  // Settings › Board in Chrome › Turn off, answered.
+  const turnOff = async p => {
+    const done = p.evaluate(() => window.__board21.chan.turnOff());
+    await p.locator('#modal.open .modal-actions .btn', { hasText: 'Turn off' }).click();
+    await done;
+  };
+  // The board id in each device file in Chrome, and b21.b's.
+  const chromeIds = async hub => {
+    const out = [];
+    for (const k of hub.keys().filter(x => /^b21\.h\./.test(x))) { const t = await hub.text(k.slice(6)); if (t) out.push(JSON.parse(t).sync.folder); }
+    return { b: (hub.item('b21.b') || {}).id || null, files: out };
+  };
 
   return [
     ['Board in Chrome: no Helper, kiosk, About, and the Chromebook words (stage 0, checks 1 and 31)', async browser => {
@@ -152,7 +186,7 @@ module.exports = T => {
         await C.p.click('#settings [data-act="chan-show"]');
         await C.p.waitForSelector('#modal', { state: 'visible' });
         const dlg = await C.p.locator('#modal').innerText();
-        ok(/Your board from Room 112 is here/.test(dlg) && /This Chromebook has pages of its own\./.test(dlg), '10: its dialog: ' + JSON.stringify(dlg));
+        ok(/Your board from Room 112 is ready/.test(dlg) && /This Chromebook has pages of its own\./.test(dlg), '10: its dialog: ' + JSON.stringify(dlg));
         // (the label the round gives Board history, read as the round passes it, as board-sync-merge.js does)
         await C.p.evaluate(() => { const H = window.__board21.history, bm = H.beforeMerge.bind(H); window.__labels = []; H.beforeMerge = function (pages, label, hist) { window.__labels.push(label); return bm(pages, label, hist); }; });
         await C.p.click('#modal button:has-text("Use Room 112’s board")');
@@ -513,6 +547,222 @@ module.exports = T => {
         ok(!hub2.keys().length, 'Chrome still has nothing: ' + JSON.stringify(hub2.keys()));
         noErrors();
       } finally { await D.close(); if (P) await P.c.close(); }
+    }],
+
+    // ---- Board in Chrome with Live sync: the cross-feature review's checks (labs), each named by its finding.
+    ['Board in Chrome with Live sync: Add these pages from a tab that doesn’t hold Live sync, and Use while Live sync’s first meeting waits (DR-1, DR-8)', async browser => {
+      const errors = [], server = matchServer({ codes: ['K7QX', 'ACDE', 'FGHJ', 'MNPQ'] }), noErrors = () => ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+      // DR-1. The offer's Add these pages, tapped in a second tab. The first tab holds Live sync and runs the rounds.
+      const hub = chromeSync(), A = await cbook(browser, hub, server, errors, 'the Chromebook');
+      let S = null, B = null;
+      try {
+        await up(A); await liveWaits(A.p);
+        await A.p.evaluate(() => { window.__board21.chan.waits.fresh = 600000; });   // (it never seeds Chrome itself)
+        await addNote(A.p, 'Spelling words');
+        S = await liveDev(browser, 'the smartboard', errors, server);   // (blank: it takes the Chromebook's board)
+        await pairLive(S, A);
+        ok(await until(async () => (await notesText(S.p)).includes('Spelling words'), 20000), 'DR-1: live with the smartboard');
+        B = await cbook(browser, hub, server, errors, 'Room 20 Chromebook');
+        await up(B); await addNote(B.p, 'Room 20 board');
+        const Z = await toChrome(B.p, hub);
+        await A.p.evaluate(() => window.__board21.chan.look());
+        ok(await until(async () => { const s = await chanState(A.p); return s.state === 'offer' && s.board === Z; }, 20000), 'DR-1: the Chromebook offers the board in Chrome');
+        const tab2 = await A.c.newPage();
+        tab2.on('pageerror', e => errors.push('tab 2: ' + e.message));
+        await tab2.goto(BASE); await boardUp(tab2, { fonts: false }); await syncWaits(tab2); await chanWaits(tab2);
+        ok(await until(async () => await A.p.evaluate(() => window.__board21.live.held) && await tab2.evaluate(() => window.__board21.live.elsewhere()), 10000), 'DR-1: the first tab holds Live sync, and the second doesn’t');
+        const mine = await uids(A.p);
+        await tab2.evaluate(() => window.__board21.chan.use('join'));
+        ok(await until(async () => { const s = await info(A.p); return s.folder === Z && !s.mode; }, 20000), 'DR-1: the Chromebook joins the board in Chrome: ' + JSON.stringify(await info(A.p)));
+        await sleep(1500);
+        const now = await uids(A.p), aT = await notesText(A.p);
+        ok(mine.every(u => now.includes(u)) && aT.includes('Spelling words') && aT.includes('Room 20 board'), 'DR-1: its own pages stay, beside the board in Chrome’s: ' + JSON.stringify(aT));
+        noErrors();
+      } finally { await A.close(); if (B) await B.close(); if (S) await S.c.close(); }
+      // DR-8. The offer's Use, tapped while Live sync's first meeting waits for the smartboard's board (on Board Sync).
+      const hub2 = chromeSync(), A2 = await cbook(browser, hub2, server, errors, 'the Chromebook');
+      let S2 = null, B2 = null;
+      try {
+        await up(A2); await liveWaits(A2.p);
+        await A2.p.evaluate(() => { window.__board21.chan.waits.fresh = 600000; });
+        await addNote(A2.p, 'Spelling words');
+        B2 = await cbook(browser, hub2, server, errors, 'Room 20 Chromebook');
+        await up(B2); await addNote(B2.p, 'Room 20 board');
+        const Z = await toChrome(B2.p, hub2);
+        await A2.p.evaluate(() => window.__board21.chan.look());
+        ok(await until(async () => { const s = await chanState(A2.p); return s.state === 'offer' && s.board === Z; }, 20000), 'DR-8: the Chromebook offers the board in Chrome');
+        S2 = await liveDev(browser, 'the smartboard', errors, server);
+        await addNote(S2.p, 'Morning work'); await linkFolder(S2.p);
+        const L = await S2.p.evaluate(() => window.__board21.link.sync.folder);
+        // (the smartboard's board is held back, so the Chromebook's first meeting waits for it)
+        await S2.p.evaluate(() => { const V = window.__board21.live, orig = V.offer; window.__hold = true; V.offer = async function (...a) { while (window.__hold) await new Promise(r => setTimeout(r, 100)); return orig.apply(this, a); }; });
+        await pairLive(S2, A2, { wait: false });
+        ok(await until(async () => { const s = await info(A2.p); return s.mode === 'wait' && s.want === 'live-first'; }, 20000), 'DR-8: the first meeting waits for the smartboard’s board');
+        const used = A2.p.evaluate(() => window.__board21.chan.use('take'));
+        await sleep(2500);
+        await S2.p.evaluate(() => { window.__hold = false; });
+        await used;
+        ok(await until(async () => { const s = await info(A2.p); return s.folder === Z && !s.mode; }, 20000), 'DR-8: after Use, the Chromebook is on the board in Chrome: ' + JSON.stringify(await info(A2.p)));
+        await B2.p.evaluate(() => window.__board21.chan.look());
+        await sleep(4000);
+        const aT = await notesText(A2.p), bT = await notesText(B2.p), sT = await notesText(S2.p), b2 = await info(B2.p);
+        ok(aT.includes('Room 20 board') && !aT.includes('Morning work'), 'DR-8: the Chromebook shows the board in Chrome: ' + JSON.stringify(aT));
+        ok(b2.folder === Z && !bT.includes('Morning work'), 'DR-8: the board in Chrome gets nothing of the smartboard’s board: ' + JSON.stringify([b2.folder, bT]));
+        ok(!sT.includes('Room 20 board') && await S2.p.evaluate(() => window.__board21.link.sync.folder) === L, 'DR-8: and the smartboard’s board gets nothing of Chrome’s: ' + JSON.stringify(sT));
+        const ids = await chromeIds(hub2);
+        ok(ids.b === Z && ids.files.every(f => f === Z), 'DR-8: every file in Chrome is the board in Chrome’s: ' + JSON.stringify(ids));
+        noErrors();
+      } finally { await A2.close(); if (B2) await B2.close(); if (S2) await S2.c.close(); }
+    }],
+
+    ['Board in Chrome with Live sync: another Chromebook’s Turn on, this one’s Turn on, and seeding while live keep the live board (DR-2, DR-5, T3)', async browser => {
+      const errors = [], server = matchServer({ codes: ['K7QX', 'ACDE', 'FGHJ', 'MNPQ'] }), noErrors = () => ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+      const hub = chromeSync(), A = await cbook(browser, hub, server, errors, 'the Chromebook');
+      let S = null, B = null;
+      try {
+        await up(A); await liveWaits(A.p);
+        await addNote(A.p, 'Spelling words');
+        const X = await toChrome(A.p, hub);
+        B = await cbook(browser, hub, server, errors, 'Room 20 Chromebook');
+        await up(B, { welcome: true });
+        await B.p.evaluate(() => window.__board21.chan.look());
+        ok(await until(async () => (await chanState(B.p)).state === 'live' && (await notesText(B.p)).includes('Spelling words'), 20000), 'DR-2: a second Chromebook has the board in Chrome');
+        await turnOff(A.p);
+        await B.p.evaluate(() => window.__board21.chan.look());
+        ok(await until(async () => (await chanState(B.p)).state === 'off', 15000), 'DR-2: Turn off, on every Chromebook');
+        S = await liveDev(browser, 'the smartboard', errors, server);
+        await addNote(S.p, 'Morning work'); await linkFolder(S.p);
+        await pairLive(S, A);
+        ok(await until(async () => (await notesText(A.p)).includes('Morning work'), 20000), 'DR-2: the Chromebook shares the smartboard’s board live');
+        const L = await S.p.evaluate(() => window.__board21.link.sync.folder);
+        // DR-2. The second Chromebook turns Board in Chrome on again, with the board it had there.
+        await B.p.evaluate(() => window.__board21.chan.turnOn());
+        ok(await until(async () => (hub.item('b21.b') || {}).id === X, 10000), 'DR-2: the board in Chrome is the one the Chromebook had');
+        await A.p.evaluate(() => window.__board21.chan.look());
+        ok(await until(async () => (await chanState(A.p)).state === 'offer', 15000), 'DR-2: the Chromebook offers it, as any Chromebook with a board of its own does: ' + JSON.stringify(await chanState(A.p)));
+        await sleep(3000);
+        const a = await info(A.p);
+        ok(a.folder === L && a.live === 'live' && (await notesText(A.p)).includes('Morning work'), 'DR-2: and keeps the board it shares live, with no tap: ' + JSON.stringify(a));
+        // DR-5. Turn off, then Turn on, on the Chromebook that shares the smartboard's board live.
+        await turnOff(A.p);
+        await B.p.evaluate(() => window.__board21.chan.look());
+        ok(await until(async () => (await chanState(A.p)).state === 'off' && (await chanState(B.p)).state === 'off', 15000), 'DR-5: off again');
+        await A.p.evaluate(() => window.__board21.chan.turnOn());
+        ok(await until(async () => (hub.item('b21.b') || {}).id === L && (await chanState(A.p)).state === 'live', 15000), 'DR-5: Turn on puts the board it shares live in Chrome: ' + JSON.stringify([(hub.item('b21.b') || {}).id, L]));
+        await sleep(2000);
+        const a2 = await info(A.p);
+        ok(a2.folder === L && a2.live === 'live', 'DR-5: and Live sync goes on: ' + JSON.stringify(a2));
+        await addNote(S.p, 'After turn on');
+        ok(await until(async () => (await notesText(A.p)).includes('After turn on'), 15000), 'DR-5: a change on the smartboard still reaches the Chromebook');
+        await B.p.evaluate(() => window.__board21.chan.look());
+        ok(await until(async () => (await chanState(B.p)).state === 'offer', 15000), 'DR-5: the second Chromebook, with a board of its own, gets an offer');
+        ok(!(await notesText(B.p)).includes('Morning work'), 'DR-5: and nothing of the smartboard’s board without a tap');
+        noErrors();
+      } finally { await A.close(); if (B) await B.close(); if (S) await S.c.close(); }
+      // T3. Live first, with Chrome empty, then the Chromebook seeds Chrome: with the live board's id, and live sync goes on.
+      const hub3 = chromeSync(), A3 = await cbook(browser, hub3, server, errors, 'the Chromebook');
+      let S3 = null;
+      try {
+        await up(A3); await liveWaits(A3.p);
+        await A3.p.evaluate(() => { window.__board21.chan.waits.fresh = 600000; });
+        await addNote(A3.p, 'Spelling words');
+        S3 = await liveDev(browser, 'the smartboard', errors, server);
+        await pairLive(S3, A3);
+        ok(!hub3.keys().length, 'T3: Chrome is empty while they pair');
+        const L = await A3.p.evaluate(() => window.__board21.link.sync.folder);
+        await A3.p.evaluate(() => { const C = window.__board21.chan; C.waits.fresh = 0; C.look(); });
+        ok(await until(async () => (await chanState(A3.p)).state === 'live' && (hub3.item('b21.b') || {}).id === L, 15000), 'T3: Chrome gets the live board’s id: ' + JSON.stringify([(hub3.item('b21.b') || {}).id, L]));
+        await sleep(2000);
+        const a = await info(A3.p), s = await info(S3.p);
+        ok(a.folder === L && s.folder === L && a.live === 'live' && s.live === 'live', 'T3: both keep the live board, and stay live: ' + JSON.stringify([a, s]));
+        await addNote(S3.p, 'From the smartboard');
+        ok(await until(async () => (await notesText(A3.p)).includes('From the smartboard'), 15000), 'T3: a note from the smartboard still reaches the Chromebook');
+        await addNote(A3.p, 'From the Chromebook');
+        ok(await until(async () => (await notesText(S3.p)).includes('From the Chromebook'), 15000), 'T3: and back');
+        noErrors();
+      } finally { await A3.close(); if (S3) await S3.c.close(); }
+    }],
+
+    ['Board in Chrome with Live sync: Chrome stops answering while live, and a Drive folder over Chrome, then Unlink (DR-3, DR-4, T4)', async browser => {
+      const errors = [], server = matchServer({ codes: ['K7QX', 'ACDE', 'FGHJ', 'MNPQ'] }), noErrors = () => ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+      // DR-3. Chrome's copy is the door, and the Helper stops answering. Live sync keeps going both ways.
+      const hub = chromeSync(), A = await cbook(browser, hub, server, errors, 'the Chromebook');
+      let S = null;
+      try {
+        await up(A); await liveWaits(A.p);
+        await addNote(A.p, 'Spelling words');
+        await toChrome(A.p, hub);
+        S = await liveDev(browser, 'the smartboard', errors, server);
+        await addNote(S.p, 'Morning work');
+        await pairLive(S, A);
+        ok(await until(async () => (await notesText(S.p)).includes('Spelling words') && (await notesText(A.p)).includes('Morning work'), 20000), 'DR-3: live sync on Chrome’s door');
+        const run = A.store.run, devA = await A.p.evaluate(() => window.__board21.link.dev());
+        A.store.run = () => new Promise(() => {});
+        await addNote(S.p, 'Lunch count');
+        ok(await until(async () => (await notesText(A.p)).includes('Lunch count'), 12000), 'DR-3: while Chrome isn’t answering, the smartboard’s change still reaches the Chromebook: ' + JSON.stringify(await info(A.p)));
+        await addNote(S.p, 'Recess');
+        ok(await until(async () => (await notesText(A.p)).includes('Recess'), 6000), 'DR-3: and the next one, at once');
+        await addNote(A.p, 'From the Chromebook');
+        ok(await until(async () => (await notesText(S.p)).includes('From the Chromebook'), 12000), 'DR-3: and the Chromebook’s reaches the smartboard');
+        A.store.run = run;
+        ok(await until(async () => /Recess/.test((await hub.text(devA)) || ''), 30000), 'DR-3: once Chrome answers again, it catches up');
+        noErrors();
+      } finally { await A.close(); if (S) await S.c.close(); }
+      // T4 and DR-4. A Chromebook in Chrome links a Drive folder, syncs live, then unlinks.
+      const hub2 = chromeSync(), D = await cbook(browser, hub2, server, errors, 'the laptop', { drive: true });
+      let P = null;
+      try {
+        await up(D); await liveWaits(D.p);
+        await addNote(D.p, 'Field trip');
+        const X = await toChrome(D.p, hub2);
+        await linkFolder(D.p);
+        await sleep(2000);
+        ok(await D.p.evaluate(() => { const L = window.__board21.link; return !!L.dir && L.door() === L.dir && L.ready(); }), 'T4: with a Drive folder over Chrome, the door is the folder');
+        const before = JSON.stringify(hub2.keys().map(k => [k, hub2.item(k)]));
+        await addNote(D.p, 'Typed on Board Sync');
+        await sleep(4000);
+        ok(JSON.stringify(hub2.keys().map(k => [k, hub2.item(k)])) === before, 'T4: and Chrome’s items stay as they were while Board Sync runs');
+        P = await liveDev(browser, 'the smartboard', errors, server);
+        await addNote(P.p, 'Book club');
+        await pairLive(P, D);
+        ok(await until(async () => (await notesText(P.p)).includes('Field trip') && (await notesText(D.p)).includes('Book club'), 20000), 'T4: Live sync works on the folder');
+        await D.p.evaluate(() => window.__board21.link.unlink());
+        await addNote(P.p, 'After unlink');
+        ok(await until(async () => (await notesText(D.p)).includes('After unlink'), 15000), 'DR-4: after Unlink, the smartboard’s change still reaches the laptop: ' + JSON.stringify(await info(D.p)));
+        await addNote(D.p, 'Laptop after unlink');
+        ok(await until(async () => (await notesText(P.p)).includes('Laptop after unlink'), 15000), 'DR-4: and the laptop’s reaches the smartboard');
+        await sleep(2000);
+        const ids = await chromeIds(hub2);
+        ok(ids.b === X && ids.files.every(f => f === X), 'DR-4: every file in Chrome is still the board in Chrome’s: ' + JSON.stringify(ids));
+        noErrors();
+      } finally { await D.close(); if (P) await P.c.close(); }
+    }],
+
+    ['Board in Chrome with Live sync: it refuses a board in Chrome and another on Board Sync, and both devices say why (T1, T2)', async browser => {
+      const errors = [], server = matchServer({ codes: ['K7QX', 'ACDE', 'FGHJ', 'MNPQ'] }), hub = chromeSync();
+      const cardText = async p => (await p.locator('#live-card.open').count()) ? (await p.locator('#live-card .lv-card').innerText()).replace(/\s+/g, ' ').trim() : '';
+      const want = 'These sync different boards. Pick the same Board Sync folder on both.';
+      for (const order of ['the smartboard shows the code', 'the Chromebook shows the code']) {
+        const A = await cbook(browser, hub, server, errors, 'the Chromebook');
+        let S = null;
+        try {
+          await up(A); await liveWaits(A.p);
+          await addNote(A.p, 'Spelling words');
+          const X = await toChrome(A.p, hub);
+          S = await liveDev(browser, 'the smartboard', errors, server);
+          await addNote(S.p, 'Book club'); await linkFolder(S.p);
+          const Y = await S.p.evaluate(() => window.__board21.link.sync.folder);
+          const [host, guest] = order.startsWith('the smartboard') ? [S, A] : [A, S];
+          await pairLive(host, guest, { wait: false });
+          ok(await until(async () => (await cardText(guest.p)).includes(want), 10000), `T2, ${order}: the device that typed the code says why: ${await cardText(guest.p)}`);
+          ok(await until(async () => (await cardText(host.p)).includes(want), 10000), `T1, ${order}: the device that showed the code says why too: ${await cardText(host.p)}`);
+          const st = [await A.p.evaluate(() => window.__board21.live.state), await S.p.evaluate(() => window.__board21.live.state)];
+          const got = [await A.p.evaluate(() => window.__board21.live.stats.got), await S.p.evaluate(() => window.__board21.live.stats.got)];
+          ok(!st.includes('live') && got[0] === 0 && got[1] === 0, `T2, ${order}: neither is live, and nothing crossed: ${JSON.stringify([st, got])}`);
+          ok((await chanState(A.p)).board === X && (hub.item('b21.b') || {}).id === X && await S.p.evaluate(() => window.__board21.link.sync.folder) === Y, `T2, ${order}: each keeps its board`);
+        } finally { await A.close(); if (S) await S.c.close(); }
+      }
+      ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
     }]
   ];
 };

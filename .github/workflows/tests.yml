@@ -45,15 +45,15 @@ jobs:
           fc-cache -f
           fc-match system-ui
 
-      # The 21Board Helper's own tests, in Node (labs only). Part 1 runs them.
-      - name: Test the Helper
-        if: matrix.part == 1
-        run: node --test 'extension/test/*.test.mjs'
-
       - name: Test
         run: node tests/run.js
         env:
           PART: ${{ matrix.part }}/${{ strategy.job-total }}
+
+      # The 21Board Helper's own tests, in Node (labs only). Part 1 runs them, after its browser tests, pass or fail.
+      - name: Test the Helper
+        if: ${{ matrix.part == 1 && !cancelled() }}
+        run: node --test 'extension/test/*.test.mjs'
 
       - name: Keep screenshots
         if: failure()
