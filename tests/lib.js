@@ -1297,6 +1297,231 @@ const WXT = {
   }, null, k)
 };
 
+// ---- Live sync (board.js section 13f). No suite ever reaches 21Cast's matching service (21cast.ccsd21.org): run.js
+// closes every socket to it and notes it in castHits. A live suite's stand-in, routed later on the same context, wins.
+const castHits = [];
+const CAST_CHARS = 'ACDEFGHJKMNPQRTUVWXYZ234679';
+// The matching service's stand-in for the Live sync suites. matchServer(opts) answers every device's socket to
+// 21cast.ccsd21.org as 21Cast's matching service does on the wire. A device that shows a code is a receiver and holds
+// the code. A device that types it is a sender, and is joined to that receiver. The two then pass offers, answers, and
+// candidates through it, and nothing else. It keeps everything in memory and sends no pings.
+// opts: codes (handed out in order, then random ones), codeLength (4), expireMs (how long a code waits for someone to
+// type it, 15 minutes), and pairMs (how long a joined receiver has to answer, 30 s).
+// The suites use frames (every message, both ways), clients, codes, accept, open, drop, restart, mitm (a server that
+// lies, for the safety suite), and display and castSender (21Cast's own pages, with no socket).
+const MATCH_LIMIT = 64 * 1024;
+const later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; };
+// What each message does, by its type. d is the stand-in, c the client that sent it, and m the message.
+const MATCH_ON = {
+  registerReceiver(d, c) {
+    if (!d.claim(c, 'receiver')) return;
+    if (c.code) { d.unpair(c); d.letGo(c); }
+    const code = d.pickCode();
+    if (!code) { d.fault(c, 'No codes available. Try again shortly.'); return; }
+    c.code = code; d.codes.set(code, c.id);
+    d.holdOn(c);
+    d.tell(c, { type: 'codeRegistered', code });
+  },
+  registerSender(d, c, m) {
+    if (!d.claim(c, 'sender')) return;
+    if (typeof m.code !== 'string' || m.code.length !== d.size) { d.fault(c, 'Invalid code.'); return; }
+    const code = m.code.toUpperCase(), lie = d.relay;
+    let rx = [...code].every(ch => CAST_CHARS.includes(ch)) ? d.clients.get(d.codes.get(code)) : null;
+    if (rx && lie && String(lie.code).toUpperCase() === code && c.label !== lie.label) rx = [...d.clients.values()].find(x => x.role === 'receiver' && x.label === lie.label);
+    if (!rx) { d.fault(c, `Code ${code} not found or expired.`); return; }
+    if (c.partner === rx.id) { d.tell(c, { type: 'codeAccepted', receiverId: rx.id }); return; }
+    if (rx.partner) { d.fault(c, `Code ${code} is already in use.`); return; }
+    if (c.partner) d.unpair(c);
+    d.join(rx, c);
+  },
+  senderOffer: (d, c, m) => d.pass(c, m, 'sender'),
+  senderIceCandidate: (d, c, m) => d.pass(c, m, 'sender'),
+  receiverAnswer: (d, c, m) => d.pass(c, m, 'receiver'),
+  receiverIceCandidate: (d, c, m) => d.pass(c, m, 'receiver'),
+  disconnectPeer(d, c) { if (c.partner) d.unpair(c); }
+};
+class Matchmaker {
+  constructor(opts) {
+    this.size = opts.codeLength || 4;
+    this.queue = (opts.codes || []).slice();
+    this.waitMs = opts.expireMs || 15 * 60e3;
+    this.answerMs = opts.pairMs || 30e3;
+    this.frames = []; this.clients = new Map(); this.codes = new Map();
+    this.relay = null; this.made = 0;
+  }
+
+  // ---- what the suites call
+  accept(ws, label) {
+    const c = this.seat(label, {
+      socket: true,
+      put: text => { try { ws.send(text); } catch (e) { /* closed */ } },
+      shut: code => { try { Promise.resolve(ws.close({ code })).catch(() => {}); } catch (e) { /* closed */ } }
+    });
+    ws.onMessage(raw => this.hear(c, String(raw)));
+    ws.onClose(() => this.forget(c));
+    this.greet(c);
+    return c;
+  }
+  open(label) { return [...this.clients.values()].filter(c => c.wire.socket && c.label === label); }
+  drop(label) { for (const c of this.open(label)) this.hangUp(c, 4001); }
+  restart() { for (const c of [...this.clients.values()]) this.hangUp(c, 1001); this.codes.clear(); }
+  mitm(code, label) { this.relay = { code, label }; }
+  display(code) {
+    this.queue.unshift(code);
+    const answer = { type: 'answer', sdp: 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n' };
+    return this.puppet('cast-display', { type: 'registerReceiver' }, (m, say) => { if (m.type === 'senderOffer') say({ type: 'receiverAnswer', answer }); });
+  }
+  castSender(code) {
+    const offer = { type: 'offer', sdp: 'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n' };
+    return this.puppet('cast-sender', { type: 'registerSender', code }, (m, say) => { if (m.type === 'codeAccepted') say({ type: 'senderOffer', offer }); });
+  }
+  // A 21Cast page with no socket. It hears through a function and keeps what it heard in got. It reacts a moment later,
+  // as a page across a network would, and says first at once.
+  puppet(label, first, react) {
+    let c = null;
+    const say = m => this.hear(c, JSON.stringify(m));
+    c = this.seat(label, {
+      socket: false,
+      put: text => { const m = JSON.parse(text); c.got.push(m); setImmediate(() => { if (this.here(c)) react(m, say); }); },
+      shut: () => {}
+    });
+    c.got = [];
+    this.greet(c);
+    say(first);
+    return c;
+  }
+
+  // ---- one client a connection: its messages in and out
+  seat(label, wire) {
+    const c = { id: `mc${++this.made}.${Math.random().toString(36).slice(2, 10)}`, label, role: null, code: null, partner: null, bond: null, holdT: null, wire };
+    this.clients.set(c.id, c);
+    return c;
+  }
+  here(c) { return !!c && this.clients.get(c.id) === c; }
+  greet(c) { this.tell(c, { type: 'config', codeLength: this.size, codeChars: CAST_CHARS }); }
+  tell(c, m) {
+    if (!this.here(c)) return;
+    const text = JSON.stringify(m);
+    this.frames.push({ to: c.label, bytes: Buffer.byteLength(text), type: m.type, text });
+    c.wire.put(text);
+  }
+  fault(c, message, errorType = 'general') { this.tell(c, { type: 'error', errorType, message }); }
+  hear(c, text) {
+    if (!this.here(c)) return;
+    if (text.length > MATCH_LIMIT) { this.hangUp(c, 1009); return; }
+    this.frames.push({ from: c.label, bytes: Buffer.byteLength(text), text });
+    let m;
+    try { m = JSON.parse(text); } catch (e) { this.fault(c, 'Invalid JSON format.'); return; }
+    if (!m || typeof m.type !== 'string') { this.fault(c, 'Malformed message.'); return; }
+    const on = Object.prototype.hasOwnProperty.call(MATCH_ON, m.type) ? MATCH_ON[m.type] : null;
+    if (!on) { this.fault(c, 'Unknown message type.'); return; }
+    on(this, c, m);
+  }
+  // A client's role is set once. Asking for the other one is an error.
+  claim(c, role) {
+    if (c.role && c.role !== role) { this.fault(c, `This connection is already registered as a ${c.role}.`); return false; }
+    c.role = role;
+    return true;
+  }
+
+  // ---- codes and pairs
+  pickCode() {
+    while (this.queue.length) { const k = this.queue.shift(); if (!this.codes.has(k)) return k; }
+    for (let i = 0; i < 500; i++) {
+      let k = '';
+      while (k.length < this.size) k += CAST_CHARS[Math.floor(Math.random() * CAST_CHARS.length)];
+      if (!this.codes.has(k)) return k;
+    }
+    return null;
+  }
+  // A receiver with a code and no partner waits for someone to type it. When the wait runs out, the code goes.
+  holdOn(rx) {
+    clearTimeout(rx.holdT);
+    rx.holdT = later(() => {
+      if (!this.here(rx) || !rx.code || rx.partner) return;
+      this.letGo(rx);
+      this.fault(rx, 'Your code has expired.', 'codeExpired');
+    }, this.waitMs);
+  }
+  letGo(rx) {
+    clearTimeout(rx.holdT); rx.holdT = null;
+    if (rx.code && this.codes.get(rx.code) === rx.id) this.codes.delete(rx.code);
+    rx.code = null;
+  }
+  // A new pair. The receiver has answerMs to answer the sender's offer, or the pair ends.
+  join(rx, tx) {
+    clearTimeout(rx.holdT); rx.holdT = null;
+    const bond = { answered: false, timer: null };
+    rx.partner = tx.id; tx.partner = rx.id; rx.bond = tx.bond = bond;
+    bond.timer = later(() => {
+      if (!this.here(rx) || !this.here(tx) || rx.bond !== bond || tx.bond !== bond || bond.answered) return;
+      this.tell(tx, { type: 'peerDisconnected' });
+      this.unpair(tx);
+    }, this.answerMs);
+    this.tell(tx, { type: 'codeAccepted', receiverId: rx.id });
+    this.tell(rx, { type: 'senderConnecting', senderId: tx.id });
+  }
+  // Ends c's pair. Both lose their partner, a receiver that still holds its code waits again, and the other is told.
+  unpair(c) {
+    const other = this.clients.get(c.partner) || null;
+    if (c.bond) clearTimeout(c.bond.timer);
+    for (const x of [c, other]) if (x) { x.partner = null; x.bond = null; if (x.role === 'receiver' && x.code) this.holdOn(x); }
+    if (other) this.tell(other, { type: 'peerDisconnected' });
+  }
+  // An offer, an answer, or a candidate, from the right role, to the partner. The first answer settles the pair.
+  pass(c, m, role) {
+    const to = c.role === role ? this.clients.get(c.partner) : null;
+    if (!to) return;
+    if (m.type === 'receiverAnswer' && c.bond && !c.bond.answered) { c.bond.answered = true; clearTimeout(c.bond.timer); }
+    this.tell(to, { ...m, targetId: to.id, senderId: c.id });
+  }
+  // A socket closed: its pair ends, its code goes, and the client is forgotten.
+  forget(c) {
+    if (!this.here(c)) return;
+    if (c.partner) this.unpair(c);
+    this.letGo(c);
+    this.clients.delete(c.id);
+  }
+  hangUp(c, code) { c.wire.shut(code); this.forget(c); }
+}
+function matchServer(opts = {}) { return new Matchmaker(opts); }
+
+// Short waits for Live sync (Live.waits), as syncWaits does for Board Sync.
+const LIVE_SHORT = { grace: 2000, retry: 800, gone: 4000, ping: 1000, ask: 3000, hold: 20000, apart: 15 * 60e3 };
+const liveWaits = (p, w = {}) => p.evaluate(w => Object.assign(window.__board21.live.waits, w), Object.assign({}, LIVE_SHORT, w));
+// A device for the Live sync suites: driveDevice's (its own profile, the fake Drive, its clock), its socket to 21Cast's
+// matching service answered by server, named label, with short waits. opts: viewport, screen (a smartboard's is
+// 3840 × 2160), kiosk, welcome (left open), url (the address after the board's), ipad (a browser without Board Sync).
+const liveDev = async (browser, label, errors, server, opts = {}) => {
+  const c = await browser.newContext({ viewport: opts.viewport || { width: 1280, height: 720 }, screen: opts.screen, deviceScaleFactor: opts.dpr || 1 });
+  await c.addInitScript(DRIVE_PICK); await c.addInitScript(CLOCK);
+  if (opts.ipad) await c.addInitScript(() => { window.showDirectoryPicker = undefined; });   // (Safari and the iPad: no Board Sync)
+  await c.routeWebSocket(/21cast\.ccsd21\.org/, ws => server.accept(ws, label));
+  const p = await c.newPage();
+  p.on('pageerror', e => errors.push(label + ': ' + e.message));
+  await p.goto(BASE + (opts.kiosk ? '?kiosk=yes' : opts.url || ''));
+  await boardUp(p, { welcome: !!opts.welcome });
+  if (!opts.kiosk) { await nameDevice(p, label); await syncWaits(p, { idle: 2500 }); await liveWaits(p); }
+  return { c, p, label };
+};
+// The Live sync state a device shows ('off', 'showing', 'entering', 'connecting', 'asking', 'live', 'lost', 'away').
+const liveState = p => p.evaluate(() => window.__board21.live.state);
+// Show code on host, Enter code on guest, both from Settings, as a teacher does. Resolves once both are live and the
+// first meeting is done. Returns the code the host showed.
+const pairLive = async (host, guest, opts = {}) => {
+  await openSettings(host.p);
+  await host.p.click('#settings [data-act="live-show"]');
+  await host.p.waitForFunction(() => /\S{4} \S{4}/.test((document.querySelector('#live-card .lv-code') || {}).textContent || ''), null, { timeout: 8000 });
+  const code = (await host.p.locator('#live-card .lv-code').innerText()).trim();
+  await openSettings(guest.p);
+  await guest.p.click('#settings [data-act="live-enter"]');
+  await guest.p.fill('#live-card input', opts.typed || code);
+  await guest.p.click('#live-card [data-lv="connect"]');
+  if (opts.wait === false) return code;
+  await Promise.all([host, guest].map(d => d.p.waitForFunction(() => { const L = window.__board21.live; return L.state === 'live' && L.met; }, null, { timeout: 15000 })));
+  return code;
+};
+
 // The folder this file is in, for a suite's fixtures: path.join(TESTS_DIR, 'fixtures', …).
 const TESTS_DIR = __dirname;
 // For tests/run.js: the board's address once its server is up, the suite running, and the counts so far.
@@ -1318,5 +1543,5 @@ module.exports = {
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, setBase, setSuite, counts
+  stubWeather, WXT, TESTS_DIR, setBase, setSuite, counts, castHits, matchServer, LIVE_SHORT, liveWaits, liveDev, liveState, pairLive
 };

@@ -407,7 +407,7 @@ module.exports = T => {
       last: document.querySelector('#settings .sheet-body').lastElementChild.id, name: document.querySelectorAll('#set-board-name').length,
       missing: ['st-offline', 'st-persist', 'st-storage', 'st-backup', 'st-version', 'st-scale'].filter(id => !document.getElementById(id)) }));
     let sh = await shape();
-    ok(sh.heads.join() === 'Board Sync,Classroom,This page,Appearance' && sh.last === 'grp-about' && sh.theme === 'Auto',
+    ok(sh.heads.join() === 'Board Sync,Live sync,Classroom,This page,Appearance' && sh.last === 'grp-about' && sh.theme === 'Auto',
       `Settings: ${sh.heads.join(', ')}, then Advanced and About at the bottom; Theme shows Auto`);
     // Appearance: Theme, Background, Accent color, Board shape. (Clock in the corner is in Advanced.)
     const looks = await page.evaluate(() => { const h = [...document.querySelectorAll('#settings .sheet-body > h3')].find(x => x.textContent === 'Appearance'), out = [];

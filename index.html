@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="1dfa3d3b">
+<html lang="en" data-build="5fcdf292">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -718,6 +718,25 @@
     .modal-actions .btn { height: 46px; font-size: 15px; justify-content: center; }
     .modal-actions .choice { height: auto; min-height: 60px; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 16px; text-align: left; }
     .modal-actions .choice small { font-weight: 400; font-size: 13px; opacity: .8; white-space: normal; line-height: 1.35; }
+    /* Live sync (board.js section 13f): Show code, Enter code, and Allow? in a small card over the board, drawn at --ui like
+       a dialog. Settings stays open behind it. The code is one line, in large letters a teacher can read from the board. */
+    #live-card { position: fixed; inset: 0; z-index: 1995; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .45); }
+    #live-card.open { display: flex; }
+    .lv-card { zoom: var(--ui, 1); width: min(400px, calc(100vw / var(--ui, 1) - 32px)); max-height: calc((100vh - 32px) / var(--ui, 1)); overflow-y: auto; background: var(--surface); color: var(--text); border-radius: 18px; padding: 24px; box-shadow: 0 25px 50px rgba(0, 0, 0, .3); animation: panel-in .16s ease-out; }
+    .lv-card h3 { font-size: 19px; margin-bottom: 10px; overflow-wrap: anywhere; }
+    .lv-code { font-size: 40px; line-height: 48px; min-height: 48px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; margin: 6px 0 12px; }
+    .lv-text { color: var(--muted); font-size: 15px; line-height: 1.45; }
+    .lv-status { font-size: 15px; line-height: 1.45; font-weight: 500; min-height: 22px; margin: 12px 0 16px; }
+    .lv-status:empty { min-height: 0; margin: 8px 0 12px; }
+    .lv-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .lv-field input { font-size: 22px; height: 50px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; color: var(--text); }
+    .lv-acts { display: flex; flex-direction: column; gap: 8px; }
+    .lv-acts .btn { height: 46px; font-size: 15px; justify-content: center; }
+    .lv-acts .btn[hidden] { display: none; }
+    .lv-acts .btn:disabled { opacity: .45; cursor: default; }
+    .row.live-row { flex-wrap: wrap; row-gap: 8px; padding: 8px 0; }
+    .row.live-row .live-txt { flex: 1 1 200px; min-width: 0; }
+    .row.live-row .btns { flex-wrap: wrap; }
     /* Board Sync set-up (board.js SetupUI): one window from the first step to the last, drawn at --ui like a dialog, with
        a tall picture on the left, the progress and × at the top, and its buttons at the bottom. Over Settings and the
        Widget Picker, under dialogs and messages. (position: fixed is on #sync-setup itself: SetupUI.bare reads it.) */

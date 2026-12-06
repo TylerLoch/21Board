@@ -106,7 +106,7 @@ widget.
 | **Different screens** | The board is 16:9 and scales like a picture to fit any screen, so your layout looks the same on a laptop and the smartboard. In Settings, *Fill* lets the board take any window's shape, and you can change the size of windows and menus. |
 | **Board history** | Undo a big change, or recover from a curious student. Settings → Classroom → **Board history…** lists earlier versions in a column beside Settings. Tap one to see it in a third column, with a small preview and what changed. *Go back* restores the whole board, and can be undone. *Put back* brings back one window. Undo also appears after Reset, Delete, Close all, and Import. An empty board offers *Go back to an earlier version*. Each window's menu has *Go back…*, for that window's earlier versions. |
 | **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks and First/Then with its cards. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in the top corner above each ▦. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
-| **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen and Board Sync go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
+| **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen, Board Sync, and Live sync go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
 | **Several tabs** | 21Board tabs and windows on one computer stay in sync. |
 | **Updates** | When a new version is ready, a message offers *Update* or *Later*. *Update* takes a second or two, and the board and its content stay as they are. Otherwise the new version takes over the next time 21Board starts. Until then, a dot shows on ▦ and the Settings gear, and *Update now* is at the top of Settings. After an update, the board says “Updated to …” once. Settings → About shows the version in use. |
 
@@ -128,6 +128,9 @@ time Settings opens.
   folder and how syncing is going, with *Change…* and *Unlink*; this device's name; and *Keep history copies in the
   folder*. When the board can't sync, it says what's wrong. Not in kiosk mode or the dev window. In Safari, Firefox,
   and on iPads, it says where it works. See [Board Sync](#board-sync).
+- **Live sync:** connect two devices with a code, and changes show on both in about a second. *Show code* on one,
+  *Enter code* on the other. Once live, it shows the other device's name, with *Stop*. Not in kiosk mode or the dev
+  window. See [Live sync](#live-sync).
 - **Classroom**
   - **Pinned:** every pin, with Rename and Unpin. With Board Sync, on all your devices. *Recently unpinned* keeps a
     pin unpinned here for 30 days, with *Bring back*, on this device only. Shown once you pin a window.
@@ -590,6 +593,48 @@ stays allowed after a reboot, how a file shows up before Drive has brought its c
 file written again. If it records a deleted file plus a new one, instead of a new revision, each write leaves a
 board in Drive's trash.
 
+## Live sync
+
+Your board on two devices, with changes on both in about a second. Keep 21Board open on both. No folder needed, and
+it works with Board Sync too.
+
+**Connect:** on one device, Settings → **Live sync** → *Show code*. On the other, tap *Enter code*, type the code,
+and tap *Connect*. A smartboard with a 4K screen asks first: "Connect the laptop?" Tap *Allow*.
+
+**The first time,** a blank board takes the other device's board. If only one has a board, that one is kept. If both
+have one, the device that entered the code asks which to keep on both. The other is saved in Board history. A board
+on Board Sync always stays, and a device that never synced adds its pages to it. Two devices on the same Board Sync
+folder already share one board. Two on different folders can't connect, and the card says so.
+
+**After that,** the two remember each other. After a Wi-Fi drop, or a reload of the device that entered the code,
+they reconnect by themselves. If the device that showed the code reloads, or they're apart for 15 minutes, show and
+enter a code again. If either one moves to another board, live sync stops and says so. With Board Sync on, live sync
+waits while Chrome asks to allow the folder again. *Stop* ends live sync, and both keep the board as it is. *Forget*
+clears the remembered device. *Erase everything* clears it too.
+
+A third device can't join while two are live. It sees "That device is already connected." Live sync isn't in kiosk
+mode or the dev window. Pictures and background photos come along.
+
+**For IT:**
+
+- **The matching service.** Live sync finds the other device through 21Cast's service at
+  `wss://21cast.ccsd21.org:8443` (TCP 8443, TLS). It sees each device's IP address, the first half of the code, and
+  the WebRTC set-up messages: network candidates, ports, and encryption fingerprints. It never sees the second half
+  of the code, device names, the board, or pictures. It stores nothing but its logs: connection ids, IP addresses,
+  codes, and the first 80 characters of a message it can't read. Each live device keeps one WebSocket open to it. If
+  that drops, the boards stay live and the socket opens again.
+- **The data.** The board goes device to device over a WebRTC data channel, encrypted with DTLS. Both devices prove
+  the second half of the code to each other with SPAKE2, bound to the DTLS fingerprints. The matching service and
+  the rest of the network can't read or join it. Nothing is stored online.
+- **Network paths.** UDP between the two devices on the school network, on ports the browser picks. The Chrome
+  policy `WebRtcUdpPortRange` sets the range, for sites that firewall UDP between networks. No STUN or TURN
+  servers, and nothing over the Internet (`iceServers: []`, as in 21Cast). Chrome hides local IP addresses behind
+  `.local` names resolved with mDNS (UDP 5353). Where mDNS doesn't cross from staff Wi-Fi to the panels' network,
+  add `https://boardapp.ccsd21.org` to the Chrome policy `WebRtcLocalIpsAllowedUrls`. Where 21Cast connects a
+  laptop to a panel, live sync does too.
+- **If a page CSP is ever added,** `connect-src` must list `wss://21cast.ccsd21.org:8443`. The service worker never
+  sees WebSockets or WebRTC.
+
 ## Kiosk mode
 
 For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes`**, such as
@@ -600,7 +645,7 @@ For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes
   21Sketch does. On ChromeOS that ends the kiosk session. An auto-launched kiosk starts 21Board again, and one
   started from **Apps** goes back to the sign-in screen. A page can close itself only if it hasn't navigated. If it
   can't, Quit says so.
-- Left out: Board Sync, since a kiosk has no Google account; the install prompt; Developer mode; and backup
+- Left out: Board Sync, since a kiosk has no Google account; Live sync; the install prompt; Developer mode; and backup
   reminders. No one is signed in to act on a reminder, and IT decides whether a kiosk keeps its data, in step 3
   below. Settings says it's in kiosk mode.
 - **Import and Export** stay. ChromeOS shows its Files dialog in kiosk sessions too, so files can be saved to and

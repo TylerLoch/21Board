@@ -213,7 +213,7 @@ by itself.
 }
 ```
 
-### `link:folder`, `link:state`, `link:sync`, `link:mine-<uid>`, and `link:pinned` (this device only)
+### `link:folder`, `link:state`, `link:sync`, `link:mine-<uid>`, `link:pinned`, and `link:live` (this device only)
 
 Board Sync's link to a shared Google Drive folder, and its bookkeeping (see README, "Board Sync"). Never exported,
 never in Board history. `link:folder` holds the folder handle Chrome gives 21Board (stored as is, not as JSON).
@@ -250,7 +250,8 @@ fingerprints and versions of the board's parts, never the board's values:
   peers: { "<dev>": { seq, seen, changedAt, name, file, at, left, missingSince, folder } },   // every device seen in the folder; changedAt and missingSince are this device's clock
   last: { dev, name, at }, gcAt, left: null,       // the last merge that changed something here; Unlink or Erase's last write
   dropped: { "<page uid>" | "<page uid> <wid>": { vv, at } },   // deletions collected here (gc) in the last 30 days
-  style: { theme: { h, v: [by, {dev: n}, t] }, accent: { h, v }, letters: { h, v }, accentColor: { h, v }, widgetLanguage: { h, v } } }   // the board's theme, accent, text style, and default widget language: their parts (below)
+  style: { theme: { h, v: [by, {dev: n}, t] }, accent: { h, v }, letters: { h, v }, accentColor: { h, v }, widgetLanguage: { h, v } },   // the board's theme, accent, text style, and default widget language: their parts (below)
+  want: null | "live-keep" | "live-first", take: null | true }   // Live sync's first meeting (below): keep this board, or wait for the other device's; take: this device had a board, or picked the other on Two boards
 
 // link:mine-<page uid>: the page's parts and its windows' parts, each { h: fingerprint, v: [by, {dev: n}, t], rev }
 { uid, b, p: { exists, name, look, size, pos, photo, photoLook }, w: { "<wid>": { ikey, p: { exists, rect, open, data, conf, label, language } } },
@@ -504,6 +505,35 @@ file or history copy in the folder can't be read or no device file was found, an
 reads each one once and keeps what it names in `copies`, by its name, size, and date. A `formatVersion: 1` copy names
 nothing, so only its first bytes are read. Every copy from before 2026.11.18-15 is one. A picture this device's file
 names that is missing from `Photos/` is put again at the next round. Other files in `Photos/` are left alone.
+
+`link:live` (from Live sync, see README, "Live sync"), written through the Writer:
+
+```js
+{ v: 1,
+  pair: null | {
+    dev: "m2k8c0x1q9a3", name: "the smartboard",   // the other device's key and name
+    board: "f7q2m9x0c1d4",                         // the board id both share (link:sync.folder)
+    key: "<base64url>",                            // the 32-byte pair key from the code's proof. Never leaves the two devices.
+    pid: "<base64url>", room: "<base64url>",       // two names made from the key: pid finds the pair again, room is kept for later
+    role: "host" | "guest",                        // host showed the code, guest entered it
+    code, codeAt,                                  // guest: the host's code, to find it again through the matching service
+    at, seenAt } }                                 // when they paired, and when they last met
+```
+
+Stop, Forget, and Erase everything set `pair` to null. A device with no folder still keeps `link:sync` and its
+ledger. Live sync uses Board Sync's rounds, with the other device's file in place of a folder. That file lives only in
+memory, and it names its pictures as a folder file does, by their `Photos/` names. A round reads it only while its
+board id is this device's `link:sync.folder`, or during Live sync's first meeting, so it never decides which board a
+folder gets. A picture it names is asked for over the channel, as a folder's `Photos/` is read. A live write's id starts with `L`. Its seq is the larger of the
+last seq plus one and the time now. Only a write to a Drive folder sets `lastBackupAt`.
+
+On the wire, the board goes over the WebRTC data channel `21board-live` as each device's own Board Sync file, gzipped
+and sent in chunks. Before the proof, only `hello`, `spake`, `mac`, and `bye` are allowed. A file is taken only from
+the proven device, only with its own device key, only for the shared board after the first meeting, and only when its
+seq is newer. It goes through the same checks as a folder file, and up to 20 MB gzipped. A background photo or a
+window's picture goes by its `Photos/` name: `want` asks for it, and the other device answers with `pic` and its
+bytes, chunked as a file is, or `none`, one at a time. A `pic` is taken only when it was asked for, and only up to
+12 MB. At most two files and two pictures arrive at once.
 
 ### `media:<b>:background` and `media:<b>:background-look`
 

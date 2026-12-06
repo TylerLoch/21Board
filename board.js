@@ -32,7 +32,7 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.01-46';
-  const BOARD_BUILD = '1dfa3d3b';
+  const BOARD_BUILD = '5fcdf292';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const SDK_PROTOCOL = 1;
@@ -6648,6 +6648,7 @@
         <div class="row update-note" id="st-update" hidden><div><div class="lbl">A new version is ready</div><div class="hint">Takes a second. Your board stays as it is.</div></div><button class="btn small primary" data-act="update">Update now</button></div>
 
         ${link}
+        ${Live.settings()}
         ${classroomSettings(sw, seg)}
 
         ${LAB ? `<h3>Widget test mode</h3>
@@ -6871,6 +6872,10 @@
           break;
         }
         case 'link-reconnect': await Link.reconnect(); this.render(); break;
+        case 'live-show': Live.show(); break;   // (Live sync, section 13f)
+        case 'live-enter': Live.enter(); break;
+        case 'live-stop': await Live.stop(); this.render(); break;
+        case 'live-forget': Live.forgetPair(); this.render(); break;
         case 'link-send': await Link.retryNow(); this.render(); break;   // (Try again: a round at once)
         case 'link-check': if (await Link.ensurePerm()) await Link.check(true); this.render(); break;
         case 'update': askUpdate(); break;
@@ -7348,7 +7353,7 @@
     const lost = await Link.picsIn(parsed);
     if (Welcome.on) return Welcome.openFile(file, parsed, lost);   // (a brand-new board: straight in, no question)
     if (parsed.pages && Pages.enabled()) return importPages(file, parsed, lost);
-    if (Link.supported) await Link.photoIn(parsed);
+    if (Link.supported || Live.on()) await Link.photoIn(parsed);
     const openCount = parsed.instances.filter(i => i.open).length;
     const missing = new Set(parsed.instances.filter(i => !getWidget(i.widgetId)).map(i => i.widgetId));
     const what = parsed.kind === 'template' ? 'a blank template' : 'a full backup';
@@ -7377,7 +7382,7 @@
       // (Board Sync: no round runs while it is put on the board, see Link.swap; then one syncs it.)
       const pins = { added: [], replaced: [] };
       const undoId = await Link.swap(() => applyImport(parsed, mode, { uid: replace ? uid : null, keepCreated: replace, photo: 'file', history: { reason: replace ? 'import' : 'add', label }, pins: replace ? 'take' : 'keep', added: pins.added, replaced: pins.replaced }));
-      if (Link.supported) Link.changed([Keys.board(S.boardId)]);
+      if (Link.supported || Live.on()) Link.changed([Keys.board(S.boardId)]);
       const added = opened() - before, undo = undoAction(undoId, replace ? 'the import' : 'adding windows', pins);
       // (its Undo puts back the theme, accent and default widget language the file replaced too, chosen again here, so
       // that with Board Sync it reaches the other devices: going back in Board history never changes them)
@@ -7407,7 +7412,7 @@
     if (mode === 'replace' && !await dialog({ title: 'Replace all pages?', message: `${mine === 1 ? `“${S.board.name}” is` : `All ${mine} pages are`} deleted ${Link.dir ? 'here and on your other devices' : 'from this device'}, and the ${n} pages in “${name}” take ${mine === 1 ? 'its' : 'their'} place.`,
       actions: [{ label: 'Replace all pages', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] })) return;
     Lock.letGo();   // ("Unlock and open": now, section 12b)
-    if (Link.supported) for (const x of p.pages) await Link.photoIn(x);   // (a device file names its photos, in Photos)
+    if (Link.supported || Live.on()) for (const x of p.pages) await Link.photoIn(x);   // (a device file names its photos, in Photos)
     return openAsPages(p.pages, file, mode === 'replace');
   }
   // Each page in a file becomes a new page (after this one; or, for several, after the last). replace: then the
@@ -7832,7 +7837,7 @@
       } else if (name === 'sync') {
         this.sync = value && typeof value === 'object' ? value : null;   // (written by the tab that ran a round)
         this.redraw(true);
-      }
+      } else if (name === 'live') Live.applyRecord(value);   // (Live sync's pair: section 13f)
       // (link:mine-<uid>, the ledger's pages: only rounds read them.)
     },
     saveState(patch, quiet) {
@@ -8329,7 +8334,7 @@
     // half brought, or that mixes old and new bytes, can still parse). Returns true if anything changed.
     // A file that fails is "arriving" (bad: since when): it is never merged and never holds up anything else.
     async scan() {
-      const dir = this.dir, gen = this.gen, now = Date.now(), seen = new Map(), photos = [], hist = [];
+      const dir = this.door(), gen = this.gen, now = Date.now(), seen = new Map(), photos = [], hist = [];
       this.lookingSince = now;
       for await (const [name, h] of dir.entries()) {
         if (h.kind === 'directory') { if (/^Photos( \(\d+\))?$/.test(name)) photos.push(h); else if (/^Board history( \(\d+\))?$/.test(name)) hist.push(h); continue; }
@@ -8353,23 +8358,10 @@
         if (was && was.size === file.size && was.lastModified === file.lastModified && (!was.bad || now - was.readAt < this.waits.reread)) return;
         let obj;
         try { obj = JSON.parse(await within(file.text(), this.waits.read)); } catch (e) { return devish || (was && was.dev) ? fail(file) : this.files.set(name, { name, size: file.size, lastModified: file.lastModified, other: true }); }
-        const s = obj && obj.format === '21board' && obj.sync && typeof obj.sync === 'object' ? obj.sync : null;
-        if (!s) { if (devish) return fail(file); this.files.set(name, { name, size: file.size, lastModified: file.lastModified, other: true }); return; }
-        const meta = { name, size: file.size, lastModified: file.lastModified, readAt: now, dev: String(s.dev || ''), devName: String(s.name || '').slice(0, 60) };
-        const dec = (() => { try { return Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk, noPin }); } catch (e) { console.warn('21Board: a device file couldn’t be read', e); return null; } })();
-        if (dec && dec.newer) { this.files.set(name, Object.assign(meta, { newer: true })); changed = true; return; }
-        let sum = '';
-        try { sum = await this.digest(new TextEncoder().encode(Merge.sumText(obj))); } catch (e) { /* no checksum: not merged */ }
-        if (!dec || !dec.peer || !s.sum || sum !== s.sum) return fail(file);
-        if (dec.skipped && dec.skipped.length) console.warn('21Board: parts of a device file were left out', name, dec.skipped);
-        const refs = [];
-        for (const e of [obj].concat(Array.isArray(obj.pages) ? obj.pages.filter(x => x && !x.main) : [])) {
-          const bg = e && e.media && e.media.background;
-          if (bg && e.board && PHOTO_FILE_RE.test(bg.file || '')) refs.push({ uid: e.board.uid, ref: bg, look: e.media.look || null });
-        }
-        this.files.set(name, Object.assign(meta, { seq: num(s.seq, 0), at: num(s.at, 0), folder: String(s.folder || ''), left: s.left && typeof s.left === 'object' ? s.left : null,
-          write: String(s.write || ''), merged: s.merged && typeof s.merged === 'object' ? s.merged : {}, peer: dec.peer, refs, pics: picsOfFile(obj), uids: [obj].concat(Array.isArray(obj.pages) ? obj.pages : []).map(e => e && e.board && e.board.uid).filter(Boolean),
-          pages: Array.isArray(obj.pages) && obj.pages.length > 1 ? obj.pages.length : 1 }));
+        const got = await this.readDevice(obj, { name, size: file.size, lastModified: file.lastModified, readAt: now });
+        if (got.other) { if (devish) return fail(file); this.files.set(name, { name, size: file.size, lastModified: file.lastModified, other: true }); return; }
+        if (!got.entry) return fail(file);
+        this.files.set(name, got.entry);
         changed = true;
       }));
       if (gen !== this.gen) return false;
@@ -8377,10 +8369,41 @@
       this.checkedAt = Date.now();
       return changed;
     },
+    // A device file's checks, for scan and for Live sync's files (Live.check), so they can never drift apart: it is a
+    // device file (else {other}), this 21Board knows it (Merge.decode: {entry} with newer, from a newer 21Board), and
+    // its checksum matches (else {bad}). meta: {name, size, lastModified, readAt}, completed into the entry.
+    async readDevice(obj, meta) {
+      const s = obj && obj.format === '21board' && obj.sync && typeof obj.sync === 'object' ? obj.sync : null;
+      if (!s) return { other: true };
+      Object.assign(meta, { dev: String(s.dev || ''), devName: String(s.name || '').slice(0, 60) });
+      const dec = (() => { try { return Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk, noPin }); } catch (e) { console.warn('21Board: a device file couldn’t be read', e); return null; } })();
+      if (dec && dec.newer) return { entry: Object.assign(meta, { newer: true }) };
+      let sum = '';
+      try { sum = await this.digest(new TextEncoder().encode(Merge.sumText(obj))); } catch (e) { /* no checksum: not merged */ }
+      if (!dec || !dec.peer || !s.sum || sum !== s.sum) return { bad: true };
+      if (dec.skipped && dec.skipped.length) console.warn('21Board: parts of a device file were left out', meta.name, dec.skipped);
+      const refs = [];
+      for (const e of [obj].concat(Array.isArray(obj.pages) ? obj.pages.filter(x => x && !x.main) : [])) {
+        const bg = e && e.media && e.media.background;
+        if (bg && e.board && PHOTO_FILE_RE.test(bg.file || '')) refs.push({ uid: e.board.uid, ref: bg, look: e.media.look || null });
+      }
+      return { entry: Object.assign(meta, { seq: num(s.seq, 0), at: num(s.at, 0), folder: String(s.folder || ''), left: s.left && typeof s.left === 'object' ? s.left : null,
+        write: String(s.write || ''), merged: s.merged && typeof s.merged === 'object' ? s.merged : {}, peer: dec.peer, refs, pics: picsOfFile(obj), uids: [obj].concat(Array.isArray(obj.pages) ? obj.pages : []).map(e => e && e.board && e.board.uid).filter(Boolean),
+        pages: Array.isArray(obj.pages) && obj.pages.length > 1 ? obj.pages.length : 1 }) };
+    },
+    // Every device file a round reads: the folder's (or the door's), and a live peer's of this board (Live sync, section 13f).
+    allFiles() { return Array.from(this.files.values()).concat(Live.filesFor(this.sync)); },
+    // The folder rounds use: Board Sync's Drive folder, or LiveDir on a device with no folder and a live pair.
+    door() { return this.dir || Live.door(); },
+    // While live, rounds follow changes within a second (Live sync's pace); Drive's stays for the folder.
+    quiet() { return Live.fast() ? Live.waits.quiet : this.waits.quiet; },
+    most() { return Live.fast() ? Live.waits.max : this.waits.max; },
+    // A live peer's file arrived: a round at once.
+    heard() { if (this.ready()) this.want('full', 0); },
     // Device files that passed every check, by device: the newest (by seq) of each. own: this device's.
     good() {
       const by = {};
-      for (const f of this.files.values()) if (f.peer && (!by[f.dev] || f.seq > by[f.dev].seq)) by[f.dev] = f;
+      for (const f of this.allFiles()) if (f.peer && (!by[f.dev] || f.seq > by[f.dev].seq)) by[f.dev] = f;
       return by;
     },
     // A look at the folder (every few seconds while 21Board is in front, at start, on focus, when shown again): a
@@ -8438,12 +8461,12 @@
     // the changes stop for LINK_QUIET_MS, but at least every LINK_MAX_MS. opts.now (the Undo of a merge): at once,
     // and the file is written at once. opts.name: this device was renamed (its file is renamed at the next write).
     changed(keys, opts = {}) {
-      if (!this.dir || !this.sync) return;
+      if (!this.door() || !this.sync) return;
       if (!opts.name && !keys.some(k => /^(board|inst|data|conf|media|settings|pin|pdata|pconf)$/.test(Keys.parse(k).kind))) return;   // (never Recently unpinned: this device's alone)
       if (opts.now) { this.urgent = true; this.want('full', 0); return; }
       const now = Date.now(), was = this.syncing();
       if (!this.firstChange) this.firstChange = now;
-      this.want('full', Math.max(0, Math.min(this.waits.quiet, this.firstChange + this.waits.max - now)), true);
+      this.want('full', Math.max(0, Math.min(this.quiet(), this.firstChange + this.most() - now)), true);
       if (!was) this.redraw(true);   // ("Syncing…" in Settings at once, not at the next look)
     },
     // A round of this kind in delay ms ('full': read, merge and write; 'send': stamp and write only). The sooner one
@@ -8460,6 +8483,7 @@
     // moment (that tab's result reaches this one through the sync channel). One at a time in this tab, too: a round
     // asked for while one runs follows it.
     async round(kind = 'full') {
+      if (Live.elsewhere()) { if (kind === 'full') { this.stopTimers(); this.redraw(true); } return Live.ask(kind); }   // (the tab that holds Live sync's link runs rounds: section 13f. Not "Syncing…" here for good)
       if (!this.ready()) return;
       if (this.running) { if (kind === 'full' || !this.again) this.again = kind; return this.running; }
       // (a round that takes changes made here out: "Syncing…" until it has, also while it reads the folder or is put off)
@@ -8468,7 +8492,7 @@
       const run = this.running = (async () => {
         try {
           await this.locked(async lock => {
-            if (!lock) { this.want(kind, this.waits.quiet); return; }
+            if (!lock) { this.want(kind, this.quiet()); return; }
             let later = false;
             try { later = await this.roundLocked(kind) === 'later'; } finally { if (!later) this.carrying = false; }
           }, true);
@@ -8482,7 +8506,7 @@
         this.redraw(true);   // (after the next one is asked for: "Syncing…" doesn't blink between them)
       }
     },
-    ready() { return !!(this.dir && this.perm === 'granted' && Store.loaded && !Store.lost && !Store.failed && !Writer.failing); },
+    ready() { const d = this.door(); return !!(d && (d !== this.dir || this.perm === 'granted') && Store.loaded && !Store.lost && !Store.failed && !Writer.failing); },
     // Change… (or set-up) under way: the folder left being written to, or the new folder's board not decided or applied yet.
     switching() { return !!this.leaving || !!(this.sync && this.sync.mode); },
 
@@ -8632,14 +8656,15 @@
         // (a take's own page shown then, removed here at the next round, is labelled as the switch too)
         const top = Object.values(files).filter(f => f.dev !== me).sort((a, b) => b.at - a.at)[0];
         const switching = mode === 'take' || Object.values(pages).every(p => p.here);
-        const label = mode === 'join' ? `Before joining “${this.dir.name}”` : switching ? (sync.other && sync.other === this.dir.name && top && top.devName ? `Before switching to the board from ${top.devName}` : `Before switching to “${this.dir.name}”`)
+        const door = this.door(), fname = door === this.dir ? `“${door.name}”` : `the board from ${door.name}`;   // (Live sync's LiveDir is named for the peer)
+        const label = mode === 'join' ? `Before joining ${fname}` : switching ? (door === this.dir && sync.other && sync.other === door.name && top && top.devName ? `Before switching to the board from ${top.devName}` : `Before switching to ${fname}`)
           : `Before changes from ${names}`;
         const histOf = {};
         for (const uid of Object.keys(pages)) histOf[uid] = (ledger.mine[uid] || {}).hist || null;
         // (its own time limit, not what is left of the round's: a page whose version isn't saved in time is held, as one
         // that failed is, since that version is the only place the values it replaces would be kept)
         let res = {};
-        try { res = await within(BoardHistory.beforeMerge(pages, label, histOf), HIST.mergeTimeout + 2000) || {}; }
+        try { res = await within(BoardHistory.beforeMerge(pages, label, histOf, { live: Live.only(plan.summary.from) }), HIST.mergeTimeout + 2000) || {}; }
         catch (e) { res = Object.fromEntries(Object.keys(pages).map(u => [u, 'failed'])); }
         for (const [uid, x] of Object.entries(res)) { if (x === 'failed') histFailed.add(uid); hist[uid] = x; }
         // (a page with a pin's change whose version failed: the pins' risky changes wait too)
@@ -8703,7 +8728,8 @@
           const style = (plan.summary.style || []).map(x => Object.fromEntries(Object.entries(x).filter(([k]) => k === 'by' || S.settings[k + 'At'] === was[k + 'At']))).filter(x => Merge.STYLE_PARTS.some(k => k in x));
           // (and the records of pins a window here shows: a pin it changed has a window here, so the Undo puts it back too)
           const pinHere = k => /^(pin|pdata|pconf)$/.test(k.kind) && Pins.wins(((S.pins.get(k.ikey) || {}).inst || ((seed[`pin:${k.ikey}`] || {}).value) || {}).wid).length > 0;
-          try { MergeUI.shown(Object.assign({}, plan.summary, { style }), { at: now, from: plan.summary.from, ops: done.written.filter(x => { const k = Keys.parse(x.key); return k.board === S.boardId || pinHere(k); }).map(x => ({ key: x.key, rev: x.rev || 0, prev: seed[x.key] })), swaps: plan.undo.swaps, skip: plan.undo.skip }); }
+          // (Live sync's take of a board picked on Two boards: "The board from … is here.", not "… was added")
+          try { MergeUI.shown(Object.assign({}, plan.summary, { style }, mode === 'take' && Live.only(plan.summary.from) ? { placeholder: true } : {}), { at: now, from: plan.summary.from, ops: done.written.filter(x => { const k = Keys.parse(x.key); return k.board === S.boardId || pinHere(k); }).map(x => ({ key: x.key, rev: x.rev || 0, prev: seed[x.key] })), swaps: plan.undo.swaps, skip: plan.undo.skip }); }
           catch (err) { console.warn('21Board: the merge message couldn’t be shown', err); }
         }
       }
@@ -8713,6 +8739,7 @@
         // (a language chosen on the welcome is chosen again now, as a choice made here: see setup)
         const f = this.afterDecide; this.afterDecide = null;
         if (f) setTimeout(f, 0);
+        Live.decided(mode);   // (Live sync's first meeting: section 13f)
       }
       if (clone) await this.fork();
       const after = await this.afterRound(this.afterOf(r, done), { urgent: !!mode || !!clone || this.urgent, mode });
@@ -8734,6 +8761,8 @@
     // can't be read yet (for up to LINK_ARRIVE_MS): nothing is merged or written, so a slow Drive can't turn a take
     // into a seed and combine two boards. Returns {mode, ledger, sync}.
     async decide(sync, r, now) {
+      // (Live sync's first meeting, section 13f: the side that takes waits for the other's file, and never seeds)
+      if (sync.want === 'live-first' && !Live.fileList().length) return { mode: 'wait' };
       const files = this.good(), me = this.dev(), all = Object.values(files), others = all.filter(f => f.dev !== me);
       const arriving = Array.from(this.files.values()).filter(f => f.bad && f.devish && !f.peer);
       const waited = now - (sync.linkAt || now) >= this.waits.arrive;
@@ -8742,8 +8771,9 @@
       // would combine two boards; the status says to update)
       if (Array.from(this.files.values()).some(f => f.newer)) return { mode: 'wait' };
       const keep = { v: 1, dev: me, ctr: sync.ctr || 0, maxSeen: sync.maxSeen || 0, seq: Math.max(sync.seq || 0, this.ownSeq(me)), writes: sync.writes || [], wseqs: sync.wseqs || [], peers: sync.peers || {},
-        dir: this.dir, folderName: this.dir.name, first: true, linkAt: sync.linkAt || now, other: null, switched: false };
-      const ids = all.map(f => f.folder).filter(Boolean).sort();
+        dir: this.door() === this.dir ? this.dir : null, folderName: this.door().name, first: true, linkAt: sync.linkAt || now, other: null, switched: false, want: null, take: null };
+      const live = sync.want === 'live-first' ? Live.fileList().map(f => f.folder).filter(Boolean).sort() : [];
+      const ids = live.length ? live : all.map(f => f.folder).filter(Boolean).sort();
       // (A new ledger keeps this device's counters, never another folder's devices: they would hold its deletions back.)
       const fresh = (mode, extra) => { const s = Object.assign({}, keep, { mode, folder: ids[0] || randomId(12), peers: {}, file: null, sum: null, partsH: null, last: null, gcAt: 0, refs: {}, pics: [] }, extra); return { mode, ledger: Merge.ledger(s, []), sync: s }; };
       const has = Object.keys(r.ledger.mine).length > 0;
@@ -8754,8 +8784,10 @@
           peers: Object.fromEntries(Object.entries(own.merged).map(([d, q]) => [d, { seq: num(q, 0) }])) });
         return { mode: 'carry', ledger: Merge.ledger(s, Object.values(rebuilt.mine)), sync: s };
       }
+      if (sync.want === 'live-keep') return fresh('seed', { folder: randomId(12) });   // (Live sync: the side that keeps its board, with none yet)
+      if (sync.take) return fresh('take', { other: sync.folderName || null, switched: has });   // (Live sync: the other device's board, in place of this one's)
       let same = false;
-      try { same = !!sync.dir && typeof this.dir.isSameEntry === 'function' && await this.dir.isSameEntry(sync.dir); } catch (e) { /* not comparable */ }
+      try { same = !!sync.dir && !!this.dir && typeof this.dir.isSameEntry === 'function' && await this.dir.isSameEntry(sync.dir); } catch (e) { /* not comparable */ }
       if (sync.folder && has && (same || ids.includes(sync.folder))) return { mode: 'carry', ledger: r.ledger, sync: Object.assign({}, sync, keep, { mode: 'carry', folder: sync.folder }) };
       if (!all.length) return fresh('seed', { folder: randomId(12) });
       // (Has this device only the untouched placeholder? Stamped with an empty ledger, nothing is in it.)
@@ -8787,7 +8819,7 @@
         if (f.seq > (p.seen || 0)) { p.seen = f.seq; p.changedAt = now; }
         p.name = f.devName; p.file = f.name; p.at = f.at; p.left = f.left; p.missingSince = 0;
       }
-      const present = new Set(Array.from(this.files.values(), f => f.dev).filter(Boolean));   // (a file still arriving isn't missing)
+      const present = new Set(this.allFiles().map(f => f.dev).filter(Boolean));   // (a file still arriving isn't missing)
       for (const [d, p] of Object.entries(peers)) if (d !== me && !present.has(d) && !p.missingSince && this.checkedAt) peers[d] = Object.assign({}, p, { missingSince: now });
       sync.peers = peers;
       this.noteNewer();
@@ -8938,7 +8970,7 @@
       const out = {}, live = new Set();
       for (const { uid, wid, file, name } of Merge.picsWanted(state, local)) {
         if (file in out) continue;
-        out[file] = await this.readTimed(file, () => this.picFor(file), deadline);
+        out[file] = this.picHere(file) || await this.readTimed(file, () => this.picFor(file), deadline);   // (one that came after its read timed out: here now)
         if (out[file]) continue;
         const k = 'pic ' + file, LP = local.pages.get(uid), w = this.awaiting(k, uid, { file, pic: true });
         live.add(k);
@@ -8969,11 +9001,13 @@
     awaited(live, pic) { for (const [k, w] of Array.from(this.waiting)) if (!w.pic === !pic && !live.has(k)) this.waiting.delete(k); },
     // A window's picture: this device's own (by its name in Photos), or the one in Photos.
     async picFor(file) {
-      for (const [s, e] of this.picNames) if (e.file === file) return s;
-      if (!this.dir || this.perm !== 'granted') return null;
+      const s = this.picHere(file);
+      if (s) return s;
+      if ((!this.dir || this.perm !== 'granted') && !Live.photos().length) return null;   // (or the live peer's: section 13f)
       const m = await this.readPhoto({ file }, true);
       return m ? m.data : null;
     },
+    picHere(file) { for (const [s, e] of this.picNames) if (e.file === file) return s; return null; },
     async photoFor(ref) {
       if (this.got.has(ref.file)) return this.got.get(ref.file);
       for (const [data, f] of this.prints) if (f.file === ref.file) return { data, w: f.w, h: f.h, bytes: f.size, name: ref.name, addedAt: ref.addedAt || Date.now() };
@@ -9047,6 +9081,7 @@
     async afterRound(after, opts = {}) {
       const urgent = !!opts.urgent || !!this.urgent;
       this.urgent = false;
+      try { await Live.offer(after, opts); } catch (e) { console.warn('21Board: Live sync couldn’t send the board', e); }   // (the live peer hears first: section 13f)
       await this.writeOwn(after, after.ledger, { urgent, mode: opts.mode, left: opts.left });
       if (!opts.send) await this.daily(after);
       this.redraw(true);
@@ -9064,7 +9099,7 @@
     // opts.urgent: not held back by LINK_GAP_MS. opts.left: Unlink's or Erase's last write.
     async writeOwn(r, ledger, opts = {}) {
       const sync = r.sync || this.sync;
-      if (!sync || sync.mode || !this.dir) return;
+      if (!sync || sync.mode || !this.door()) return;
       const me = this.dev(), now = Date.now(), local = this.local(r, now, !!opts.left), name = this.fileName(this.wideName(me));
       const own = this.ownCheck(sync, me, name);
       const meta = { dev: me, folder: sync.folder, name: this.device().label, seq: sync.seq || 0, write: '', at: now, merged: this.mergedOf(sync, me), left: opts.left || null,
@@ -9090,7 +9125,7 @@
       try {
         // A new sequence number and write id, noted before the file is written: a crash in between can't look
         // like another install writing this device's file (see cloneOf).
-        const seq = Math.max((sync.seq || 0) + 1, this.ownSeq(me) + 1, Date.now()), write = randomId(8);
+        const seq = Math.max((sync.seq || 0) + 1, ((this.sync || {}).seq || 0) + 1, this.ownSeq(me) + 1, Date.now()), write = randomId(8);   // (this.sync: a live send's seq, noted since r was read)
         await this.noteSync(s => Object.assign(s, { seq, writes: (s.writes || []).concat(write).slice(-20), wseqs: (s.wseqs || []).concat(seq).slice(-20) }), gen);
         if (gen !== this.gen) return;
         // (pictures first: no file names a picture that isn't there)
@@ -9103,9 +9138,10 @@
         if (text.length > this.waits.maxFile) throw Object.assign(new Error('The board is too big to sync'), { code: 'big' });
         this.big = text.length > this.waits.bigFile ? text.length : 0;
         this.writing = true;
-        try { await this.writeFile(name, text); } finally { this.writing = false; }
+        const door = this.door();
+        try { await this.writeFile(name, text, door); } finally { this.writing = false; }
         let stamp = null;
-        try { const f = await (await this.dir.getFileHandle(name)).getFile(); stamp = { size: f.size, lastModified: f.lastModified }; } catch (e) { /* read at the next look */ }
+        try { const f = await (await door.getFileHandle(name)).getFile(); stamp = { size: f.size, lastModified: f.lastModified }; } catch (e) { /* read at the next look */ }
         await this.noteSync(s => Object.assign(s, { file: name, sum: obj.sync.sum, partsH, wroteAt: Date.now(), left: opts.left || null, refs, pics }), gen);
         await this.noteGone(ledger, seq, gen);
         // (So that the next look doesn't read it back as news.)
@@ -9113,10 +9149,10 @@
         this.files.set(name, Object.assign({ name, readAt: Date.now(), dev: me, devName: this.device().label, seq, at: obj.sync.at, folder: sync.folder, left: opts.left || null, write,
           merged: obj.sync.merged, peer: (dec && dec.peer) || null, refs: [], pages: 0 }, stamp || { size: -1, lastModified: -1 }));
         this.unstuck();
-        updateSettings({ lastBackupAt: Date.now() }, true);   // (the device file is a full backup too, with its pictures in Photos)
+        if (door === this.dir) updateSettings({ lastBackupAt: Date.now() }, true);   // (the device file is a full backup too, with its pictures in Photos. Not LiveDir's.)
         await this.tidyOwn(name, me, ledger);
       } catch (err) {
-        if (gen !== this.gen || !this.dir) return;
+        if (gen !== this.gen || !this.door()) return;
         if (reput) this.reput = true;
         console.warn('21Board: this device’s file couldn’t be written', err);
         const code = await this.codeOf(err);
@@ -9188,7 +9224,7 @@
         const m = (r.by.get(Keys.media(k.board, 'background')) || {}).value;
         if (!validPhoto(m)) continue;
         const key = BoardHistory.photoKeyOf(m), was = had[rec.value.uid];
-        refs[rec.value.uid] = was && was.key === key && !reput ? was : Object.assign(await this.putPhoto(m), { key });
+        refs[rec.value.uid] = was && was.key === key && !reput ? was : Object.assign(this.door() === this.dir ? await this.putPhoto(m) : { file: (await this.photoName(m)).file, w: m.w, h: m.h, bytes: m.bytes, name: m.name, addedAt: m.addedAt }, { key });   // (LiveDir: named, not written)
       }
       return refs;
     },
@@ -9201,7 +9237,7 @@
       for (const s of want) {
         const e = await this.picName(s);
         if (!e) continue;
-        if (!had.has(e.file)) await this.putFile(e, s, dir || (dir = await this.dir.getDirectoryHandle(LINK_PHOTOS, { create: true })));
+        if (!had.has(e.file) && this.door() === this.dir) await this.putFile(e, s, dir || (dir = await this.dir.getDirectoryHandle(LINK_PHOTOS, { create: true })));   // (LiveDir: named, not written)
         out.set(s, e.file);
       }
       return out;
@@ -9223,7 +9259,7 @@
       for (const f of Array.from(this.files.values())) {
         if (f.name === name || !(f.dev === me || (f.dev === was.dev && (was.writes || []).includes(f.write)))) continue;
         if (!f.peer ? !f.write || !(this.sync.writes || []).includes(f.write) : !Merge.includes(ledger, f.peer)) continue;
-        try { await this.dir.removeEntry(f.name); this.files.delete(f.name); } catch (e) { /* gone already */ }
+        try { await this.door().removeEntry(f.name); this.files.delete(f.name); } catch (e) { /* gone already */ }
       }
     },
     // At most once a day, after a full round: old device files, deletions everyone has seen, the note, Photos.
@@ -9231,9 +9267,10 @@
       const now = Date.now(), sync = this.sync;
       if (!sync || sync.mode) return;
       this.dailyAt = now;
+      const folder = !!this.dir && this.door() === this.dir;   // (LiveDir: no old files, note, or Photos to tidy)
       // A device that left (Unlink, Erase) LINK_DEVICE_KEEP_MS ago, and whose file holds nothing this one lacks.
       for (const f of Array.from(this.files.values())) {
-        if (!f.peer || f.dev === this.dev() || !f.left || now - num(f.left.at, now) < this.waits.keep) continue;
+        if (!folder || !f.peer || f.dev === this.dev() || !f.left || now - num(f.left.at, now) < this.waits.keep) continue;
         if (!Merge.includes(r.ledger, f.peer)) continue;
         // (only the file as it was read: one written anew since, by a device that linked again, say, is read first)
         try {
@@ -9243,13 +9280,14 @@
         } catch (e) { /* gone already, or not readable now: looked at again at the next round */ }
       }
       if (now - (sync.gcAt || 0) >= 20 * 36e5 && !Array.from(this.files.values()).some(f => f.bad)) {
-        const files = new Set(Array.from(this.files.values(), f => f.dev).filter(Boolean));   // (the devices whose file is in the folder)
+        const files = new Set(this.allFiles().map(f => f.dev).filter(Boolean));   // (the devices whose file is in the folder, or a live peer's)
         const before = r.ledger, after = Merge.gc(before, Object.values(this.good()).map(f => f.peer), files, { now, dev: this.dev(), goneMs: this.waits.gone, peerGoneMs: LINK_PEER_GONE_MS });
         const next = Object.assign({}, sync, { gcAt: now, dropped: after.sync.dropped || {} });
         await this.commit(this.gen, r, { writes: [] }, { sync: next, mine: (after || before).mine }, next, false);
       }
       if (sync.file) await this.tidyOwn(sync.file, this.dev(), r.ledger);
       // (the note about the files, once a session and then once a day: one an earlier release wrote is written again)
+      if (!folder) return;
       if (now - this.notedAt >= 20 * 36e5) { this.notedAt = now; try { await this.writeReadme(); } catch (e) { /* a folder that can only be viewed keeps its note */ } }
       this.tidyPhotos();
     },
@@ -9342,7 +9380,7 @@
     async readPhoto(ref, pic) {
       if (!(pic ? Merge.PIC_FILE_RE : PHOTO_FILE_RE).test(ref.file || '')) return null;
       let f = null;
-      const dirs = this.photoDirs.length ? this.photoDirs : await (async () => { try { return [await this.dir.getDirectoryHandle(LINK_PHOTOS)]; } catch (e) { return []; } })();
+      const dirs = (this.photoDirs.length ? this.photoDirs : await (async () => { try { return [await this.dir.getDirectoryHandle(LINK_PHOTOS)]; } catch (e) { return []; } })()).concat(Live.photos());   // (and the live peer's: section 13f)
       for (const d of dirs) { try { f = await (await d.getFileHandle(ref.file)).getFile(); break; } catch (e) { /* not in this one */ } }
       if (!f) return null;
       const bad = this.badPhotos.get(ref.file);
@@ -9376,7 +9414,7 @@
         const mine = BoardPhoto.media();
         if (mine) await this.photoName(mine);
         for (const [data, f] of this.prints) if (f.file === ref.file) { p.photo = { data, w: f.w, h: f.h, bytes: f.size, name: ref.name, addedAt: ref.addedAt || Date.now() }; return p; }
-        if (this.dir && this.perm === 'granted') p.photo = await this.readPhoto(ref);
+        if ((this.dir && this.perm === 'granted') || Live.photos().length) p.photo = await this.readPhoto(ref);
       } catch (e) { console.warn('21Board: the background photo couldn’t be read', e); }
       return p;
     },
@@ -9467,6 +9505,7 @@
       this.picNames.clear(); this.histPics.clear(); this.notedAt = 0;
       this.trouble = this.failed = this.newer = this.sync = this.linked = this.afterDecide = null; this.unsent = this.welcoming = false; this.checkedAt = 0; this.quiet = {}; this.waiting.clear(); this.histWait.clear(); this.slowPhotos.clear(); this.fresh = true;
       this.st = { device: null, tidy: {}, shown: {} };
+      Live.forget();   // (Erase everything: Live sync's pair too)
       FolderNote.update();
     },
 
@@ -9526,9 +9565,9 @@
       this.refresh();
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') this.refresh();
-        else if (this.dir && this.sync) { this.urgent = true; this.round('send'); }
+        else if (this.door() && this.sync) { this.urgent = true; this.round('send'); }
       });
-      window.addEventListener('pagehide', () => { if (this.dir && this.sync) { this.urgent = true; this.round('send'); } });
+      window.addEventListener('pagehide', () => { if (this.door() && this.sync) { this.urgent = true; this.round('send'); } });
       window.addEventListener('focus', () => this.check());
       window.addEventListener('online', () => { this.freshAt = Date.now(); });   // Google Drive can only now fetch what the other devices wrote
       setInterval(() => this.awake(), LINK_BEAT_MS);
@@ -9849,7 +9888,7 @@
   //  - when a widget's content is suddenly emptied (e.g. a note cleared);
   //  - before Reset, Delete, Close all, a photo change, Import, going back and Erase;
   //  - before a Board Sync merge changes a page (beforeMerge): always before a risky one, otherwise at most once an
-  //    hour while nothing was changed on that page here;
+  //    hour while nothing was changed on that page here, and at most every 10 minutes for Live sync's merges;
   //  - when the teacher taps "Save this version now" (kept until deleted).
   // Off (Settings) stops the first three (the automatic ones): the versions before risky actions are always
   // saved, because Undo depends on them.
@@ -9864,7 +9903,7 @@
   const H_MIN = 60e3, H_HOUR = 60 * H_MIN, H_DAY = 24 * H_HOUR;
   const HIST = { quiet: 60e3, tick: 60e3, openDelay: 15e3, beforeTimeout: 1500, coalesce: 2 * H_MIN, emptyMin: 200, emptyRatio: 0.25, emptyEvery: 2 * H_MIN,
     safetyKeep: 7 * H_DAY, bigKeep: 30 * H_DAY, undoMs: 10 * H_MIN, folderEvery: H_HOUR, maxAuto: 5e6, maxBody: 15e6, photos: 5,
-    mergeEvery: H_HOUR, mergeTimeout: 10e3, goneKeep: 30 * H_DAY };   // (Board Sync: versions before merges; a deleted page's versions)
+    mergeEvery: H_HOUR, liveEvery: 10 * H_MIN, mergeTimeout: 10e3, goneKeep: 30 * H_DAY };   // (Board Sync: versions before merges; a deleted page's versions)
   const T_LOCAL = { newest: 20, hours: 48, days: 30, weeks: 12, firstOfDay: true, cap: 250 };
   const T_LOW = { newest: 5, hours: 6, days: 7, weeks: 0, firstOfDay: true, cap: 60 };
   const T_FOLDER = { newest: 6, hours: 8, days: 14, weeks: 12, firstOfDay: false, cap: 60 };
@@ -10491,12 +10530,14 @@
     // changed on here gets at most one an hour. One read of storage for every page, and a time limit of its own.
     // Returns { uid: 'saved' | 'none' (nothing to keep) | 'failed' }: a page whose version failed has its risky
     // changes held back by the round, since this version is the only place their losing values would be kept.
-    async beforeMerge(pages, label, hist = {}) {
+    async beforeMerge(pages, label, hist = {}, opts = {}) {
       const out = {}, now = Date.now();
       if (!this.enabled()) { for (const uid of Object.keys(pages)) out[uid] = 'none'; return out; }
       const todo = Object.entries(pages).filter(([uid, p]) => {
         const h = hist[uid] || {};
-        if (!p.risky && !h.local && now - (h.at || 0) < HIST.mergeEvery) { out[uid] = 'none'; return false; }
+        // (opts.live: changes from a live peer, which come every second or so while two devices take turns on a page.
+        // A version at most every HIST.liveEvery, as the automatic ones, even when this page changed here too.)
+        if (!p.risky && (opts.live ? now - (h.at || 0) < HIST.liveEvery : !h.local && now - (h.at || 0) < HIST.mergeEvery)) { out[uid] = 'none'; return false; }
         return true;
       });
       if (!todo.length) return out;
@@ -13275,7 +13316,11 @@
       else text = `Updated from ${this.names(by)}.`;
       // (nothing written here to undo: the device whose text stayed in the window, where the copy arrived made elsewhere)
       if (!seedHere.ops.length && !seedHere.swaps.length) button = null;
-      if (locked || !button) { this.merge(text, null, seedHere); return; }   // (locked: no Undo; Board history has it)
+      // (Live sync: changes from the live peer come every second while someone works there. No Undo a student could tap,
+      // and the message goes after a few seconds. Board history has every version.)
+      const quiet = button === 'Undo' && /^Updated from /.test(text) && Live.only(by);
+      if (quiet) button = null;
+      if (locked || !button) { this.merge(text, null, seedHere, quiet); return; }   // (locked: no Undo; Board history has it)
       this.merge(text, button, seedHere);
     },
     // "Notes was changed here and on the laptop at once. Both versions are kept." A pin's, or an older device's typing in a
@@ -13310,11 +13355,13 @@
     dropSaid() { this.said = this.said.filter(t => { if (t.round === this.round) return t.isConnected; if (t.isConnected) t.remove2(); return false; }); },
     // The merge toast of the page shown: updated in place, or a new one. (A plain "Updated from …" gets a new node at
     // most once a minute: until then it joins the toast that is up, which keeps its text if it says more.)
-    merge(text, button, seed) {
+    merge(text, button, seed, quiet) {
       const up = this.t && this.t.isConnected && this.t.board === S.boardId;
+      let joined = false;
       const plain = /^Updated from /.test(text);
       const run = () => { const o = this.ops, w = this.swaps, f = this.from; this.drop(); this.undo(o, w, f); };
       if (up && (this.text === text || (plain && Date.now() - this.newAt < Link.waits.toast))) {
+        joined = true;
         if (/^Updated from /.test(this.text)) { $('span', this.t).textContent = text; this.text = text; }
         this.ops = this.ops.concat(seed.ops); this.swaps = this.swaps.concat(seed.swaps); this.from = this.from.concat(seed.from);
         // (a round that brought something to undo, joining a message that had nothing: its Undo is added in place)
@@ -13328,9 +13375,10 @@
         this.t = toast(text, button ? { action: button, timeout: 0, onAction: run, noTranslate: true } : { timeout: 0, noTranslate: true });
         this.t.board = S.boardId;   // (an Undo of this page: it goes when another page is shown)
       }
+      if (quiet && joined && !$('button', this.t)) return;   // (a live update joining the message that is up: it still goes on time)
       clearTimeout(this.timer);
       const t = this.t;
-      this.timer = setTimeout(() => { if (this.t === t) this.drop(); }, PAGE_UNDO_MS);
+      this.timer = setTimeout(() => { if (this.t === t) this.drop(); }, quiet ? LIVE_TOAST_MS : PAGE_UNDO_MS);
     },
     // Undo (or Redo) of what merges wrote on the page shown: each record goes back to what it was, if nobody has
     // changed it since; a clash is undone by swapping, so the other device's version stays, as the copy. It syncs:
@@ -13389,6 +13437,1170 @@
       const q = Link.quietNote(uid);
       if (!q || !q.from || !q.from.length) return;
       toast(`Changed on ${this.names(q.from)} ${when(q.t || q.at)}.`, { action: 'Board history', timeout: 8000, onAction: () => HistorySheet.open(Settings.side || 'left'), noTranslate: true });
+    }
+  };
+
+  // =====================================================================
+  // 13f. Live sync
+  // =====================================================================
+  // #region Live sync pairing math
+  // Pure functions, loaded in Node by tests/live-math.js (keep the markers): P-256, SPAKE2 (RFC 9382,
+  // P256-SHA256-HKDF-HMAC), the code, chunks, gzip, and the DTLS fingerprint of an SDP. Not constant-time: a code is
+  // checked once per try, and the host allows LIVE_TRIES.
+  const LiveMath = (() => {
+    const p = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
+    const n = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+    const b = 0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
+    const G = { x: 0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n, y: 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n };
+    const md = (a, m = p) => { const r = a % m; return r < 0n ? r + m : r; };
+    const pow = (a, e, m = p) => { let r = 1n; a = md(a, m); for (; e > 0n; e >>= 1n) { if (e & 1n) r = r * a % m; a = a * a % m; } return r; };
+    const inv = (a, m = p) => pow(a, m - 2n, m);
+    const onCurve = P => !!P && md(P.y * P.y - (P.x * P.x * P.x - 3n * P.x + b)) === 0n;
+    // Jacobian coordinates (a = -3), one inversion per multiplication. null is the point at infinity.
+    const jdbl = J => {
+      if (!J || J.y === 0n) return null;
+      const d = J.z * J.z % p, g = J.y * J.y % p, be = J.x * g % p, al = 3n * md(J.x - d) * (J.x + d) % p;
+      const x = md(al * al - 8n * be), z = md((J.y + J.z) ** 2n - g - d), y = md(al * (4n * be - x) - 8n * g * g);
+      return { x, y, z };
+    };
+    const jadd = (A, B) => {
+      if (!A) return B; if (!B) return A;
+      const z1 = A.z * A.z % p, z2 = B.z * B.z % p, u1 = A.x * z2 % p, u2 = B.x * z1 % p, s1 = A.y * B.z * z2 % p, s2 = B.y * A.z * z1 % p;
+      const h = md(u2 - u1), r = md(2n * (s2 - s1));
+      if (h === 0n) return r === 0n ? jdbl(A) : null;
+      const i = 4n * h * h % p, j = h * i % p, v = u1 * i % p, x = md(r * r - j - 2n * v);
+      return { x, y: md(r * (v - x) - 2n * s1 * j), z: md((A.z + B.z) ** 2n - z1 - z2) * h % p };
+    };
+    const toJ = P => (P ? { x: P.x, y: P.y, z: 1n } : null);
+    const fromJ = J => { if (!J || J.z === 0n) return null; const zi = inv(J.z), z2 = zi * zi % p; return { x: J.x * z2 % p, y: J.y * z2 % p * zi % p }; };
+    const mul = (k, P) => { let R = null; const Q = toJ(P); k = md(k, n); for (let i = BigInt(k.toString(2).length - 1); i >= 0n; i--) { R = jdbl(R); if ((k >> i) & 1n) R = jadd(R, Q); } return fromJ(R); };
+    const add = (A, B) => fromJ(jadd(toJ(A), toJ(B)));
+    const neg = P => (P ? { x: P.x, y: md(-P.y) } : null);
+    const toBytes = (v, len = 32) => { const out = new Uint8Array(len); for (let i = len - 1; i >= 0; i--) { out[i] = Number(v & 0xffn); v >>= 8n; } return out; };
+    const toBig = u => { let v = 0n; for (const x of u) v = (v << 8n) | BigInt(x); return v; };
+    // SEC1: 65 bytes uncompressed (04 x y), or 33 compressed (02/03 x).
+    const pointBytes = (P, compressed) => {
+      if (compressed) { const o = new Uint8Array(33); o[0] = 2 + Number(P.y & 1n); o.set(toBytes(P.x), 1); return o; }
+      const o = new Uint8Array(65); o[0] = 4; o.set(toBytes(P.x), 1); o.set(toBytes(P.y), 33); return o;
+    };
+    const decompress = u => {
+      const x = toBig(u.subarray(1)), rhs = md(x * x * x - 3n * x + b);
+      let y = pow(rhs, (p + 1n) / 4n);
+      if (y * y % p !== rhs) throw new Error('not a point');
+      if (Number(y & 1n) !== u[0] - 2) y = p - y;
+      return { x, y };
+    };
+    // A point a peer sent: uncompressed only, on the curve, never the point at infinity.
+    const pointFrom = u => {
+      if (!(u instanceof Uint8Array) || u.length !== 65 || u[0] !== 4) throw new Error('not a point');
+      const P = { x: toBig(u.subarray(1, 33)), y: toBig(u.subarray(33)) };
+      if (P.x >= p || P.y >= p || !onCurve(P)) throw new Error('not a point');
+      return P;
+    };
+    const M = decompress(Uint8Array.from([2, ...hexBytes('886e2f97ace46e55ba9dd7242579f2993b64e16ef3dcab95afd497333d8fa12f')]));
+    const N = decompress(Uint8Array.from([3, ...hexBytes('d8bbd6c639c62937b04d997f38c3770719c629d7014d49a24b4f98baa1292b49')]));
+    function hexBytes(s) { return Uint8Array.from(s.match(/../g), h => parseInt(h, 16)); }
+    const enc = s => (typeof s === 'string' ? new TextEncoder().encode(s) : s);
+    const cat = (...parts) => { const out = new Uint8Array(parts.reduce((t, x) => t + x.length, 0)); let o = 0; for (const x of parts) { out.set(x, o); o += x.length; } return out; };
+    const len8 = u => { const o = new Uint8Array(8); let v = u.length; for (let i = 0; i < 8; i++) { o[i] = v & 255; v = Math.floor(v / 256); } return o; };
+    const sha256 = async u => new Uint8Array(await crypto.subtle.digest('SHA-256', enc(u)));
+    const hmac = async (key, data) => new Uint8Array(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', enc(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), enc(data)));
+    const hkdf = async (ikm, salt, info, len) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: enc(salt), info: enc(info) }, await crypto.subtle.importKey('raw', enc(ikm), 'HKDF', false, ['deriveBits']), len * 8));
+    const same = (a, b) => { if (!a || !b || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0; };
+    const rand = () => { let k = 0n; while (k === 0n) k = md(toBig(crypto.getRandomValues(new Uint8Array(40))), n); return k; };
+    // SPAKE2: A (the guest, who sends first) uses M, B (the host) uses N. x: tests give it (RFC 9382's vectors).
+    const spakeStart = (role, w, x = rand()) => ({ role, w, x, p: pointBytes(add(mul(x, G), mul(w, role === 'A' ? M : N))) });
+    // The other side's point: K, the transcript, Ke, the confirmation keys, this side's confirmation (mine) and the one
+    // it expects (theirs). Throws on a point that isn't one, or a K at infinity.
+    const spakeFinish = async (st, theirs, idA, idB) => {
+      const Q = pointFrom(theirs), Kp = mul(st.x, add(Q, neg(mul(st.w, st.role === 'A' ? N : M))));
+      if (!Kp) throw new Error('not a point');
+      const K = pointBytes(Kp), pA = st.role === 'A' ? st.p : theirs, pB = st.role === 'A' ? theirs : st.p, w = toBytes(md(st.w, n));
+      const TT = cat(len8(idA), idA, len8(idB), idB, len8(pA), pA, len8(pB), pB, len8(K), K, len8(w), w);
+      const h = await sha256(TT), Ke = h.slice(0, 16), Ka = h.slice(16), kc = await hkdf(Ka, new Uint8Array(0), 'ConfirmationKeys', 32);
+      const KcA = kc.slice(0, 16), KcB = kc.slice(16), cA = await hmac(KcA, TT), cB = await hmac(KcB, TT);
+      return { K, TT, Ke, KcA, KcB, mine: st.role === 'A' ? cA : cB, theirs: st.role === 'A' ? cB : cA };
+    };
+    // w from the code: PBKDF2 over its second group, salted with its first, taken mod n.
+    const passwordW = async (second, first) => {
+      const key = await crypto.subtle.importKey('raw', enc(second), 'PBKDF2', false, ['deriveBits']);
+      const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc('21board-live/1|' + first), iterations: 10000 }, key, 512));
+      return md(toBig(bits), n) || 1n;
+    };
+    const pairKey = Ke => hkdf(Ke, new Uint8Array(0), '21board-live/1 pair', 32);
+    // ---- the code: matchWSS's alphabet; the first group is matchWSS's, the second is made here
+    const ALPHABET = 'ACDEFGHJKMNPQRTUVWXYZ234679';
+    const group = len => { let s = ''; while (s.length < len) for (const x of crypto.getRandomValues(new Uint8Array(len * 2))) if (x < 243 && s.length < len) s += ALPHABET[x % 27]; return s; };
+    const parseCode = (typed, firstLen) => {
+      const s = String(typed || '').toUpperCase().split('').filter(c => ALPHABET.includes(c)).join('');
+      return s.length === firstLen + 4 ? { first: s.slice(0, firstLen), second: s.slice(firstLen) } : null;
+    };
+    const keep = (typed, max) => String(typed || '').toUpperCase().split('').filter(c => ALPHABET.includes(c)).join('').slice(0, max);
+    const showCode = (first, second) => `${first} ${second}`;
+    // ---- chunks: [u32 id][u32 index][bytes], big-endian
+    const frame = (id, idx, bytes) => { const o = new Uint8Array(8 + bytes.length), v = new DataView(o.buffer); v.setUint32(0, id >>> 0); v.setUint32(4, idx >>> 0); o.set(bytes, 8); return o; };
+    const unframe = buf => { const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf); if (u.length < 8) return null; const v = new DataView(u.buffer, u.byteOffset, u.length); return { id: v.getUint32(0), idx: v.getUint32(4), bytes: u.subarray(8) }; };
+    const chunks = (u, size) => { const out = []; for (let o = 0; o < u.length; o += size) out.push(u.subarray(o, Math.min(u.length, o + size))); return out.length ? out : [new Uint8Array(0)]; };
+    // From the channel's own limit (pc.sctp.maxMessageSize): at most 64 KiB with the header, at least 16 KiB.
+    const chunkSize = max => Math.max(16384, Math.min(65536, +max || 0) - 8);
+    // A transfer told about: its chunks in order, of its id, never past its size. add: true once whole.
+    const inbound = (id, size, count) => {
+      const parts = []; let got = 0;
+      return {
+        id, size, count,
+        add(c) {
+          if (!c || c.id !== id || c.idx !== parts.length || parts.length >= count) throw new Error('chunk out of order');
+          got += c.bytes.length;
+          if (got > size) throw new Error('past its size');
+          parts.push(c.bytes.slice());
+          return parts.length === count && got === size;
+        },
+        bytes() { return cat(...parts); }
+      };
+    };
+    // ---- gzip, and back with a running count that stops past max characters (a gzip bomb can't fill memory)
+    const gzip = async text => new Uint8Array(await new Response(new Blob([enc(text)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    const gunzip = async (u, max) => {
+      const reader = new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(), dec = new TextDecoder();
+      let out = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        out += dec.decode(value, { stream: true });
+        if (out.length > max) { try { reader.cancel(); } catch (e) { /* stopped */ } throw Object.assign(new Error('too big'), { code: 'big' }); }
+      }
+      return out + dec.decode();
+    };
+    // The DTLS fingerprint of an SDP (a=fingerprint:sha-256, at media or session level), lowercased.
+    const fingerprint = sdp => { const m = /^a=fingerprint:sha-256 ([0-9a-f:]+)\s*$/im.exec(String(sdp || '')); return m ? m[1].toLowerCase() : null; };
+    const b64u = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const unb64u = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    return { p, n, G, M, N, mul, add, pointBytes, pointFrom, spakeStart, spakeFinish, passwordW, pairKey, sha256, hmac, hkdf, same, cat,
+      ALPHABET, group, parseCode, keep, showCode, frame, unframe, chunks, chunkSize, inbound, gzip, gunzip, fingerprint, b64u, unb64u };
+  })();
+  // #endregion
+
+  // ---- Live sync: the link. Two devices meet through 21Cast's matching service (matchWSS, unchanged): it only passes
+  // a few short messages so they can find each other. Then they talk peer to peer over a WebRTC data channel, encrypted
+  // end to end, and the service sees nothing more. Nothing is stored online.
+  // The code: 8 characters in two groups. The first is matchWSS's code. The second is made on the device that shows the
+  // code and never leaves the two devices: it is the password of a SPAKE2 proof (above), bound to both connections'
+  // DTLS fingerprints, so a middle box can't take part. A proven pair keeps a 32-byte pair key (link:live), and later
+  // connections prove themselves with it, with no typing, while the device that showed the code keeps its code.
+  // What crosses: each device's own Board Sync device file, gzipped, in chunks. It arrives in Live.files, and Board
+  // Sync's rounds merge it as they merge a file in a folder (Link.allFiles). A device with no folder rounds through
+  // LiveDir, a folder in memory that holds only its own last file. Live never merges anything itself.
+  // On this device only (never exported, never in Board history or a folder): link:live {v, pair} (docs/DATA-FORMAT.md).
+  const LIVE_URL = 'wss://21cast.ccsd21.org:8443';
+  const LIVE_APP = '21board', LIVE_V = 1, LIVE_MIN = 1;
+  const LIVE_LABEL = '21board-live';         // the data channel's label (21Cast's sender never opens one with this name)
+  const LIVE_LOCK = '21board-live';          // the Web Lock: one tab per device holds the link
+  const LIVE_ID = '21board-live/1';          // the proofs' context
+  const LIVE_TRIES = 3;                      // wrong codes a shown code takes before a new one
+  const LIVE_QUIET_MS = 250;                 // while live: a round this long after the last change here (Board Sync: 3 s)…
+  const LIVE_MAX_MS = 1000;                  // …but at least this often while changes keep coming
+  const LIVE_TICK_MS = 1000;                 // while live: a round if one is owed, the heartbeat, and the waits
+  const LIVE_HIGH = 1048576, LIVE_LOW = 262144;   // a file's chunks wait while this much is buffered, until it's down to this
+  const LIVE_MAX_IN = 20e6;                  // a gzipped file told about bigger than this is refused (as a Drive file's limit)
+  const LIVE_OPEN = 2;                       // at most this many files, and this many photos, arriving at once per connection
+  const LIVE_TOAST_MS = 5000;                // "Updated from …" from the live peer: shown this long, with no Undo (MergeUI)
+  const LIVE_MAX_PIC = 12e6;                 // a background photo asked of the other device: at most this many bytes
+
+  // A folder in memory: a device with no Drive folder rounds through it. It holds only this device's own last file, so
+  // scan, decide, writeOwn, ownCheck and tidyOwn run unchanged. No Photos, no Board history copies, no note.
+  const LiveDir = {
+    kind: 'directory',
+    files: new Map(),   // name -> File
+    get name() { return Live.peerName(); },
+    async *entries() { for (const n of Array.from(this.files.keys())) yield [n, this.handle(n)]; },
+    handle(n) {
+      const D = this;
+      return { kind: 'file', name: n,
+        async getFile() { const f = D.files.get(n); if (!f) throw new DOMException('Not found', 'NotFoundError'); return f; },
+        async createWritable() { const parts = []; return { async write(d) { parts.push(d); }, async close() { D.files.clear(); D.files.set(n, new File(parts, n, { lastModified: Date.now() })); }, async abort() {} }; } };
+    },
+    async getFileHandle(n, o = {}) { if (!this.files.has(n) && !o.create) throw new DOMException('Not found', 'NotFoundError'); return this.handle(n); },
+    async getDirectoryHandle() { throw new DOMException('No folders here', 'NotFoundError'); },
+    async removeEntry(n) { this.files.delete(n); },
+    async isSameEntry(h) { return h === this; }
+  };
+
+  // Board Sync's Photos, from the live peer: read-only. Each file is asked for by its name (Live.fetchPhoto), and
+  // Link.readPhoto checks it as it checks one in a folder.
+  const LivePhotos = {
+    kind: 'directory', name: 'Photos',
+    async getFileHandle(n) { return { kind: 'file', name: n, getFile: () => Live.fetchPhoto(n) }; }
+  };
+
+  const Live = {
+    state: 'off',       // 'off' | 'showing' (the code is shown) | 'entering' (a code is being typed) | 'connecting' | 'asking' (Allow?) | 'live' | 'lost' (reconnecting) | 'away' (remembered, not connected)
+    met: false,         // the first meeting of this connection is done on both devices (which board: see meet)
+    mineMet: false, theirsMet: false,
+    pair: null,         // link:live's pair: {dev, name, board, key, room, role, code, codeAt, at, seenAt}
+    started: false, held: false, claiming: false, release: null, chan: null, remote: null,
+    ws: null, cfg: null, server: { paired: false, sid: null },
+    role: null,         // this connection's: 'host' (showed the code) | 'guest' (typed it)
+    first: '', second: '', tries: 0, tooMany: false,   // the host's code, and wrong tries on it
+    typed: null, typedRaw: null, target: '', sockT: 0,   // the guest's: the code typed {first, second}; the first group it registers with
+    conn: null, trial: null, connN: 0,   // the proven connection; one being proven (C3: it replaces conn only once proven)
+    files: new Map(),   // 'live:<dev>' -> the peer's latest device file, as Link.readDevice read it (merged through Link.allFiles)
+    wants: new Map(),   // background photos asked of the peer, by file name: {promise, done, fail, timer}
+    stats: { sent: 0, got: 0, refused: 0 },
+    lastText: '', sent: null, out: null, next: null, fileN: 0, strikes: 0, newer: null,
+    lostAt: 0, saidLost: false, graceT: 0, retryT: 0, askT: 0, beatT: 0,
+    big: false,         // this device's file is too big to send (Board Sync's limit): the row says so
+    card: null, cardKind: null,
+    waits: { quiet: LIVE_QUIET_MS, max: LIVE_MAX_MS, grace: 20000, retry: 5000, gone: 15000, ping: 5000, ask: 60000, hold: 15 * 60e3, apart: 15 * 60e3, trial: 15000 },   // (tests shorten them. hold: a guest tries as long as the host keeps its code, apart. trial: a connection that hasn't said who it is by then is let go)
+    math: LiveMath,
+    get pc() { return this.conn ? this.conn.pc : null; },
+    get dc() { return this.conn ? this.conn.dc : null; },
+
+    // ---- where it runs: not in kiosk mode or the widget dev window, and only where WebRTC and WebSockets are
+    supported() { return !LAB && !KIOSK && typeof RTCPeerConnection === 'function' && typeof WebSocket === 'function' && !!(window.crypto && crypto.subtle) && typeof CompressionStream === 'function'; },
+    on() { return !!this.pair || !!this.conn; },
+    open() { return !!(this.conn && this.conn.proven && this.state === 'live'); },
+    // Live here, or in the tab that holds the link: changes follow within a second.
+    fast() { return this.open() || (!this.held && !!this.remote && this.remote.state === 'live'); },
+    // Every device in from is the live peer: a merge of live changes only (Board history's pace, BoardHistory.beforeMerge).
+    only(from) { const devs = new Set(this.fileList().map(f => f.dev)); return !!(from && from.length && from.every(d => devs.has(d))); },
+    // Board Sync's door when this device has no folder: LiveDir, while a pair is remembered or a connection is up.
+    door() { return this.on() ? LiveDir : null; },
+    fileList() { return Array.from(this.files.values()); },
+    // The live files a round may read (Link.allFiles): only this board's. While a folder just linked is decided, none,
+    // unless it's Live sync's first meeting, so a live file can never decide which board a folder gets, or combine two.
+    filesFor(s) {
+      if (!s) return [];
+      if (s.mode) return s.want === 'live-first' ? this.fileList() : [];
+      return s.folder ? this.fileList().filter(f => f.folder === s.folder) : [];
+    },
+    // Photos from the peer while live (Link.readPhoto tries a folder's first).
+    photos() { return this.open() ? [LivePhotos] : []; },
+    fetchPhoto(name) {
+      if (!(PHOTO_FILE_RE.test(name) || Merge.PIC_FILE_RE.test(name)) || !this.open()) return Promise.reject(new DOMException('Not found', 'NotFoundError'));
+      const had = this.wants.get(name);
+      if (had) return had.promise;
+      const w = {};
+      w.promise = new Promise((res, rej) => { w.done = res; w.fail = rej; });
+      w.timer = setTimeout(() => this.wantDone(name, null), 10000);
+      this.wants.set(name, w);
+      if (!this.send({ op: 'want', file: name })) this.wantDone(name, null);
+      return w.promise;
+    },
+    wantDone(name, file) {
+      const w = this.wants.get(name);
+      if (!w) return;
+      this.wants.delete(name); clearTimeout(w.timer);
+      if (file) w.done(file); else w.fail(new DOMException('Not found', 'NotFoundError'));
+    },
+    wantsGone() { for (const n of Array.from(this.wants.keys())) this.wantDone(n, null); },
+    // The peer asks for a background photo, or a window's picture, by its name: sent if this device has it, else none.
+    async answerWant(c, name) {
+      let data = null;
+      if (Merge.PIC_FILE_RE.test(name)) data = Link.picHere(name);
+      if (!data && PHOTO_FILE_RE.test(name)) {
+        for (const [d, f] of Link.prints) if (f.file === name) { data = d; break; }
+        if (!data) for (const rec of await Store.getRange(['media:'])) {
+          if (!/:background$/.test(rec.key) || !validPhoto(rec.value)) continue;
+          if ((await Link.photoName(rec.value)).file === name) { data = rec.value.data; break; }
+        }
+      }
+      if (!data || c.closed) { this.sendOn(c, { op: 'none', file: name }); return; }
+      await this.sendBytes(c, { op: 'pic', file: name }, new Uint8Array(await (await fetch(data)).arrayBuffer()));
+    },
+    peerName() { const p = (this.conn && this.conn.peer) || this.pair; return (p && p.name) || 'your other device'; },
+    // Rounds run in the tab that holds the link (it alone sends); another tab asks it.
+    elsewhere() { return this.on() && !this.held && !!this.chan; },
+    ask(kind) { try { this.chan.postMessage({ op: 'round', kind }); } catch (e) { /* closed */ } },
+
+    applyRecord(value) {
+      const p = value && typeof value === 'object' && value.pair && typeof value.pair === 'object' ? value.pair : null;
+      this.pair = p && typeof p.dev === 'string' && typeof p.key === 'string' ? p : null;
+      if (!this.started) return;
+      if (!this.pair && this.held && (this.conn || this.state === 'away' || this.state === 'lost')) this.end('off');   // (forgotten in another tab)
+      if (this.pair && !this.held) this.claim();   // (paired in another tab: this one takes over once that one closes)
+      this.letGo();
+      this.refresh();
+    },
+    savePair() { return Writer.put(Keys.link('live'), 'link', { v: 1, pair: this.pair }); },
+
+    // ---- states
+    setState(s) {
+      if (this.state === s) return;
+      this.state = s;
+      if (this.held && this.chan) try { this.chan.postMessage({ op: 'state', state: s, name: this.peerName(), met: this.met, pair: !!this.pair }); } catch (e) { /* closed */ }
+      if (s === 'off') this.letGo();
+      this.refresh();
+    },
+    refresh() { if (typeof Settings !== 'undefined' && Settings.isOpen) Settings.refresh(); },
+
+    // ---- the socket to matchWSS (only while a code is shown, typed, live, or being reconnected)
+    openSocket() {
+      if (this.ws) return;
+      let ws;
+      try { ws = new WebSocket(LIVE_URL); } catch (e) { this.unreachable(); return; }
+      this.ws = ws; this.cfg = null; this.server = { paired: false, sid: null };
+      ws.onmessage = e => { if (ws === this.ws) this.onServer(e.data); };
+      ws.onclose = () => { if (ws !== this.ws) return; const had = !!this.cfg; this.ws = null; this.cfg = null; this.server = { paired: false, sid: null }; this.socketGone(had); };
+      ws.onerror = () => {};
+    },
+    closeSocket() { const ws = this.ws; this.ws = null; this.cfg = null; this.server = { paired: false, sid: null }; if (ws) try { ws.close(); } catch (e) { /* closed */ } },
+    say(m) { if (!this.ws || this.ws.readyState !== 1 || !this.cfg) return false; try { this.ws.send(JSON.stringify(m)); return true; } catch (e) { return false; } },
+    // Every message matchWSS sends. (Its words in its errors are matched; 21Board says its own.)
+    onServer(text) {
+      let m;
+      try { m = JSON.parse(text); } catch (e) { console.warn('21Board: Live sync couldn’t read a message from the matching service', String(text).slice(0, 80)); return; }
+      if (!m || typeof m.type !== 'string') return;
+      switch (m.type) {
+        case 'config': this.cfg = { len: Math.max(1, +m.codeLength || 4) }; this.register(); break;
+        case 'codeRegistered': this.registered(String(m.code || '')); break;
+        case 'codeAccepted': this.server.paired = true; if (this.role === 'guest') this.call().catch(e => this.failTrial(e)); break;
+        case 'senderConnecting': this.server.sid = m.senderId || null; this.server.paired = true; break;
+        case 'senderOffer': this.onOffer(m).catch(e => console.warn('21Board: Live sync couldn’t answer', e)); break;
+        case 'receiverAnswer': this.onAnswer(m).catch(e => this.failTrial(e)); break;
+        case 'senderIceCandidate': case 'receiverIceCandidate': this.onCandidate(m); break;
+        case 'peerDisconnected': this.server.paired = false; this.server.sid = null; this.peerLeftServer(); break;
+        case 'error': this.onError(m); break;
+      }
+    },
+    register() {
+      if (this.role === 'host') { this.say({ type: 'registerReceiver' }); return; }
+      if (this.role !== 'guest') return;
+      if (this.state === 'connecting' && this.typedRaw != null) {
+        const code = LiveMath.parseCode(this.typedRaw, this.cfg.len);
+        this.typedRaw = null;
+        if (!code) { this.guestFail('That code didn’t work. Check it and try again.'); return; }
+        this.typed = code; this.target = code.first;
+      }
+      if (this.target) this.say({ type: 'registerSender', code: this.target });
+    },
+    registered(code) {
+      if (this.role !== 'host' || !code) return;
+      this.first = code;
+      if (this.state === 'showing' || this.state === 'asking') {
+        this.second = LiveMath.group(4); this.tries = 0;
+        this.drawCard('show');
+        if (this.tooMany) { this.tooMany = false; this.status('Too many tries. Here’s a new code.'); }
+      } else if (this.conn && this.conn.proven) this.send({ op: 'code', code });   // (registered again while live: the guest learns it)
+    },
+    onError(m) {
+      const msg = String(m.message || '');
+      if (m.errorType === 'codeExpired') { if (this.role === 'host' && (this.state === 'showing' || this.conn || this.state === 'lost')) this.say({ type: 'registerReceiver' }); return; }
+      if (this.role === 'host') { if (/^No codes available/.test(msg)) this.hostFail('Can’t connect. Try again in a minute.'); return; }
+      const typing = !!this.typed;
+      if (/not found or expired|^Invalid code/.test(msg)) { if (typing) this.guestFail('That code didn’t work. Check it and try again.'); else this.away(); }
+      else if (/already in use/.test(msg)) {
+        if (typing) this.guestFail('That device is already connected.');
+        else if (this.conn && this.conn.dc && this.conn.dc.readyState === 'open') this.send({ op: 'free' });   // (C4: the service still holds a socket of this device that died)
+      } else if (/^No codes available/.test(msg)) { if (typing) this.guestFail('Can’t connect. Try again in a minute.'); }
+      else console.warn('21Board: the matching service said', msg.slice(0, 80));
+    },
+    // The socket closed. Before it answered at all: it can't be reached. Otherwise it comes back while it's needed.
+    socketGone(had) {
+      if (!had && (this.state === 'showing' || (this.state === 'connecting' && (this.typed || this.typedRaw != null)))) { this.unreachable(); return; }
+      if (this.role === 'host' && (this.conn || this.state === 'lost' || this.state === 'showing')) { clearTimeout(this.sockT); this.sockT = setTimeout(() => { if (!this.ws && (this.conn || this.state === 'lost' || this.state === 'showing')) this.openSocket(); }, this.waits.retry); }
+    },
+    unreachable() {
+      this.closeSocket(); this.closeConn(this.trial); this.trial = null;
+      if (this.cardKind) { this.status('Can’t connect. Live sync works on the school network.'); this.cardRetry(true); }
+    },
+    // The other side's socket left the service (it closed, reloaded, or was let go).
+    peerLeftServer() {
+      if (this.role === 'guest' && this.trial && !this.trial.proven && this.typed) this.guestFail('That code didn’t work. Check it and try again.');
+    },
+
+    // ---- peer connections
+    newConn(o) {
+      const pc = new RTCPeerConnection({ iceServers: [] });
+      const c = Object.assign({ pc, dc: null, id: ++this.connN, proven: false, nonce: LiveMath.b64u(crypto.getRandomValues(new Uint8Array(16))), cands: [], remote: false,
+        chain: Promise.resolve(), heard: Date.now(), said: Date.now(), at: Date.now(), inbs: new Map(), peer: null, closed: false }, o);
+      pc.onicecandidate = e => {
+        if (!e.candidate || c.closed || (c !== this.trial && c !== this.conn)) return;
+        this.say({ type: c.guest ? 'senderIceCandidate' : 'receiverIceCandidate', candidate: e.candidate.toJSON(), app: LIVE_APP, lv: LIVE_V });
+      };
+      pc.onconnectionstatechange = () => { if (/^(failed|closed)$/.test(pc.connectionState)) this.dropped(c); };
+      return c;
+    },
+    closeConn(c) {
+      if (!c || c.closed) return;
+      c.closed = true;
+      try { if (c.dc) c.dc.close(); } catch (e) { /* closed */ }
+      try { c.pc.close(); } catch (e) { /* closed */ }
+    },
+    wire(c) {
+      const dc = c.dc;
+      dc.binaryType = 'arraybuffer';
+      dc.bufferedAmountLowThreshold = LIVE_LOW;
+      dc.onopen = () => this.hello(c);
+      dc.onmessage = e => {
+        c.heard = Date.now();
+        // (Two boards is open here, and the chain waits on it: the other device's bye is heard at once, and closes it)
+        if (c.picking && typeof e.data === 'string' && /"op":"bye"/.test(e.data)) { try { this.onBye(c, JSON.parse(e.data)); } catch (err) { /* not one */ } return; }
+        c.chain = c.chain.then(() => this.onData(c, e.data)).catch(err => { console.warn('21Board: Live sync message', err); this.failConn(c, 'bad'); });
+      };
+      dc.onclose = () => this.dropped(c);
+      if (dc.readyState === 'open') this.hello(c);
+    },
+    // Guest: a new connection, the channel made before the offer, no media.
+    async call() {
+      if (this.trial) this.closeConn(this.trial);
+      const c = this.trial = this.newConn({ guest: true });
+      c.dc = c.pc.createDataChannel(LIVE_LABEL, { ordered: true });
+      this.wire(c);
+      await c.pc.setLocalDescription(await c.pc.createOffer());
+      if (c.closed) return;
+      this.say({ type: 'senderOffer', offer: { type: 'offer', sdp: c.pc.localDescription.sdp }, app: LIVE_APP, lv: LIVE_V });
+    },
+    // Host: an offer. A 21Cast sender's (no app, or with media) is let go, and the code stays.
+    async onOffer(m) {
+      const sdp = String((m.offer && m.offer.sdp) || '');
+      if (this.role !== 'host' || m.app !== LIVE_APP || /^m=(audio|video)/m.test(sdp) || !/^m=application/m.test(sdp)) { this.say({ type: 'disconnectPeer' }); return; }
+      if (this.trial) this.closeConn(this.trial);
+      const c = this.trial = this.newConn({ guest: false, sid: m.senderId || null });
+      c.pc.ondatachannel = e => { if (e.channel.label !== LIVE_LABEL) { try { e.channel.close(); } catch (x) { /* closed */ } this.failConn(c, 'label'); return; } c.dc = e.channel; this.wire(c); };
+      await c.pc.setRemoteDescription({ type: 'offer', sdp });
+      c.remote = true; this.flush(c);
+      await c.pc.setLocalDescription(await c.pc.createAnswer());
+      if (c.closed) return;
+      this.say({ type: 'receiverAnswer', answer: { type: 'answer', sdp: c.pc.localDescription.sdp }, app: LIVE_APP, lv: LIVE_V });
+    },
+    // Guest: the answer. A 21Cast display answers with no app: it's never connected to (C1), and goes back to its code.
+    async onAnswer(m) {
+      const c = this.trial;
+      if (!c || !c.guest) return;
+      if (m.app !== LIVE_APP) {
+        this.closeConn(c); this.trial = null;
+        this.say({ type: 'disconnectPeer' });
+        if (this.typed) this.guestFail('That’s a 21Cast code. Use the code from 21Board.');
+        return;
+      }
+      await c.pc.setRemoteDescription({ type: 'answer', sdp: String((m.answer && m.answer.sdp) || '') });
+      c.remote = true; this.flush(c);
+    },
+    onCandidate(m) {
+      const c = this.role === 'host' ? (this.trial && (!m.senderId || this.trial.sid === m.senderId) ? this.trial : this.conn) : (this.trial || this.conn);
+      if (!c || c.closed || !m.candidate) return;
+      if (!c.remote) { c.cands.push(m.candidate); return; }
+      c.pc.addIceCandidate(m.candidate).catch(() => { /* a candidate from an older offer */ });
+    },
+    flush(c) { for (const x of c.cands.splice(0)) c.pc.addIceCandidate(x).catch(() => {}); },
+
+    // ---- the channel: the proof first, then files
+    sendOn(c, m) { if (!c || !c.dc || c.dc.readyState !== 'open') return false; try { c.dc.send(JSON.stringify(m)); c.said = Date.now(); return true; } catch (e) { return false; } },
+    send(m) { return this.sendOn(this.conn, m); },
+    hello(c) {
+      if (c.helloSent) return;
+      c.helloSent = true;
+      this.sendOn(c, Object.assign({ op: 'hello', app: LIVE_APP, v: LIVE_V, min: LIVE_MIN, build: BOARD_BUILD, nonce: c.nonce }, c.guest && !this.typed && this.pair && this.pair.pid ? { pid: this.pair.pid } : {}));
+    },
+    fps(c) {
+      const mine = LiveMath.fingerprint(c.pc.localDescription && c.pc.localDescription.sdp), theirs = LiveMath.fingerprint(c.pc.remoteDescription && c.pc.remoteDescription.sdp);
+      return c.guest ? { g: mine, h: theirs } : { g: theirs, h: mine };
+    },
+    ids(c) { const f = this.fps(c); return { a: `${LIVE_ID} guest ${f.g}`, b: `${LIVE_ID} host ${f.h}` }; },
+    pairMac(c, who, key) {
+      const f = this.fps(c), nG = c.guest ? c.nonce : c.theirNonce, nH = c.guest ? c.theirNonce : c.nonce;
+      return LiveMath.hmac(key, `${LIVE_ID} ${who}|${nG}|${nH}|${f.g}|${f.h}`);
+    },
+    async onData(c, data) {
+      if (c.closed) return;
+      if (typeof data !== 'string') { if (!c.proven) return this.stranger(c); if (c === this.conn) await this.chunk(c, data); return; }
+      let m;
+      try { m = JSON.parse(data); } catch (e) { console.warn('21Board: Live sync couldn’t read a message', String(data).slice(0, 80)); return; }
+      if (!m || typeof m.op !== 'string') return;
+      if (m.op === 'bye') { this.onBye(c, m); return; }
+      if (!c.proven) { if (!/^(hello|spake|mac)$/.test(m.op)) return this.stranger(c); await this.handshake(c, m); return; }
+      if (m.op === 'ok' || m.op === 'pick' || m.op === 'wait') { await this.handshake(c, m); return; }
+      if (c !== this.conn) return;
+      switch (m.op) {
+        case 'ping': break;
+        case 'file': case 'pic': this.fileStart(c, m); break;
+        case 'want': if (typeof m.file === 'string') { const f = m.file; c.picQ = (c.picQ || Promise.resolve()).then(() => this.answerWant(c, f)).catch(e => { console.warn('21Board: Live sync couldn’t send a photo', e); this.sendOn(c, { op: 'none', file: f }); }); } break;   // (one at a time)
+        case 'none': if (typeof m.file === 'string') this.wantDone(m.file, null); break;
+        case 'met': this.theirsMet = true; if (this.mineMet && !this.met) { this.met = true; this.refresh(); } break;
+        case 'code': if (this.pair && this.pair.role === 'guest' && typeof m.code === 'string' && m.code.length <= 12) { this.pair = Object.assign({}, this.pair, { code: m.code, codeAt: Date.now() }); this.savePair(); } break;
+        case 'free': if (this.role === 'host' || (this.pair && this.pair.role === 'host')) this.say({ type: 'disconnectPeer' }); break;
+        case 'stop': this.stopped('stop'); break;
+      }
+    },
+    // hello, then the proof: SPAKE2 for a typed code, or the pair key's MAC; then each says who it is (ok).
+    async handshake(c, m) {
+      const host = !c.guest;
+      if (m.op === 'hello') {
+        if (m.app !== LIVE_APP || typeof m.nonce !== 'string') return this.failConn(c, 'app');
+        c.theirNonce = m.nonce; c.theirHello = m;
+        if (+m.min > LIVE_V) return this.failConn(c, 'old', 'Update 21Board on this device to connect.');
+        if (+m.v < LIVE_MIN) return this.failConn(c, 'new', 'Update 21Board on the other device to connect.');
+        if (host) {
+          c.kind = this.pair && this.pair.pid && m.pid === this.pair.pid ? 'pair' : 'code';
+          if (c.kind === 'code' && this.conn) return this.failConn(c, 'busy');   // (a third device: one live peer per device)
+          if (c.kind === 'code' && !(this.state === 'showing' && this.second)) return this.failConn(c, 'code');
+          return;
+        }
+        if (this.typed) {
+          c.kind = 'code';
+          c.sp = LiveMath.spakeStart('A', await LiveMath.passwordW(this.typed.second, this.typed.first));
+          this.sendOn(c, { op: 'spake', p: LiveMath.b64u(c.sp.p) });
+        } else if (this.pair) {
+          c.kind = 'pair';
+          this.sendOn(c, { op: 'mac', m: LiveMath.b64u(await this.pairMac(c, 'guest', LiveMath.unb64u(this.pair.key))) });
+        } else return this.failConn(c, 'code');
+        return;
+      }
+      if (m.op === 'spake') {
+        if (c.kind !== 'code' || typeof m.p !== 'string') return this.failConn(c, 'code');
+        const id = this.ids(c);
+        if (host) {
+          if (c.fin) return this.failConn(c, 'code');
+          c.sp = LiveMath.spakeStart('B', await LiveMath.passwordW(this.second, this.first));
+          try { c.fin = await LiveMath.spakeFinish(c.sp, LiveMath.unb64u(m.p), id.a, id.b); } catch (e) { return this.wrongCode(c); }
+          this.sendOn(c, { op: 'spake', p: LiveMath.b64u(c.sp.p) });
+        } else {
+          try { c.fin = await LiveMath.spakeFinish(c.sp, LiveMath.unb64u(m.p), id.a, id.b); } catch (e) { return this.failConn(c, 'code', 'That code didn’t work. Check it and try again.'); }
+          this.sendOn(c, { op: 'mac', m: LiveMath.b64u(c.fin.mine) });
+        }
+        return;
+      }
+      if (m.op === 'mac') {
+        let got;
+        try { got = LiveMath.unb64u(m.m); } catch (e) { got = null; }
+        let good = false;
+        if (c.kind === 'code' && c.fin) good = LiveMath.same(got, c.fin.theirs);
+        else if (c.kind === 'pair' && this.pair) good = LiveMath.same(got, await this.pairMac(c, host ? 'guest' : 'host', LiveMath.unb64u(this.pair.key)));
+        if (!good) {
+          if (host && c.kind === 'code') return this.wrongCode(c);
+          if (host) return this.failConn(c, 'pair');
+          return this.failConn(c, 'code', this.typed ? 'That code didn’t work. Check it and try again.' : null);
+        }
+        if (host) this.sendOn(c, { op: 'mac', m: LiveMath.b64u(c.kind === 'code' ? c.fin.mine : await this.pairMac(c, 'host', LiveMath.unb64u(this.pair.key))) });
+        c.key = c.kind === 'code' ? await LiveMath.pairKey(c.fin.Ke) : LiveMath.unb64u(this.pair.key);
+        c.proven = true;
+        if (!host) { c.mine = this.facts(); this.sendOn(c, Object.assign({ op: 'ok' }, c.mine)); if (this.cardKind === 'enter') this.status('Connecting…'); }
+        return;
+      }
+      if (m.op === 'ok' && c.proven && !c.peer) {
+        c.peer = { name: String(m.name || '').slice(0, 60) || 'your other device', dev: String(m.dev || '').slice(0, 24), board: String(m.board || '').slice(0, 40), linked: !!m.linked, blank: !!m.blank };
+        if (!c.peer.dev || c.peer.dev === Link.dev()) return this.failConn(c, 'self');
+        if (host) {
+          const ask = c.kind === 'code' && Link.guess() === 'the smartboard' && !(this.pair && this.pair.dev === c.peer.dev);
+          if (ask) return this.askFirst(c);
+          return this.accept(c);
+        }
+        // guest: the host's facts. A host that asks first sends wait, then ok once allowed.
+        if (this.otherBoard(c)) return this.boardGone(c);
+        const res = this.meet(c.peer, c.mine);
+        if (res.how === 'refuse') return this.failConn(c, 'folders', 'These sync through different folders. Pick the same Board Sync folder on both.');
+        if (res.how === 'ask') {
+          c.picking = true;
+          const keep = await dialog({ title: 'Two boards', message: 'Pick the one to keep on both. The other is saved in Board history.',
+            actions: [{ label: 'Use this board', value: 'guest', kind: 'primary' }, { label: 'Use the other board', value: 'host' }, { label: 'Cancel', value: null }] });
+          c.picking = false;
+          if (!keep || c.closed) return this.failConn(c, 'cancel');
+          this.sendOn(c, { op: 'pick', keep });
+          return this.adopt(c, { keep, how: 'take', picked: true });
+        }
+        return this.adopt(c, res);
+      }
+      if (m.op === 'wait' && !host && c.proven) { this.status(`Tap Allow on ${String(m.name || 'your other device').slice(0, 60)}.`); return; }
+      if (m.op === 'pick' && host && c.proven && c.peer && c.waitPick) { c.waitPick = false; return this.adopt(c, { keep: m.keep === 'guest' ? 'guest' : 'host', how: 'take', picked: true }); }
+    },
+    // What this device says of its board after the proof: its board id, linked to a folder, blank.
+    facts() {
+      const s = Link.sync;
+      return { name: Link.device().label, dev: Link.dev(), board: (s && !s.mode && s.folder) || '', linked: !!Link.dir, blank: !!Welcome.blank() };
+    },
+    // The first meeting: which board both keep. Worked out the same on both, from what each said (h: the host's, g: the guest's).
+    // A board shared through a Drive folder stays: the other takes it, or joins it as Board Sync's join does. Otherwise
+    // a blank board takes the other, and two with pages ask on the device that typed the code (never two "Page 1"s).
+    meet(h, g) {
+      if (h.board && h.board === g.board) return { how: 'carry' };
+      if (h.board && g.board && h.linked && g.linked) return { how: 'refuse' };
+      if (h.linked && h.board) return { keep: 'host', how: g.blank || g.board ? 'take' : 'join' };
+      if (g.linked && g.board) return { keep: 'guest', how: h.blank || h.board ? 'take' : 'join' };
+      if (g.blank) return { keep: 'host', how: 'take' };
+      if (h.blank) return { keep: 'guest', how: 'take' };
+      return { how: 'ask' };
+    },
+    // A remembered pair meets again with two boards: one of them switched boards while apart (2.5). Never a first meeting.
+    otherBoard(c) { return c.kind === 'pair' && !!c.peer.board && !!c.mine.board && c.peer.board !== c.mine.board; },
+    async boardGone(c) {
+      const name = (c.peer && c.peer.name) || this.peerName();
+      this.sendOn(c, { op: 'bye', why: 'board' });
+      await sleep(150);
+      await this.left('board');
+      this.end('off', true);
+      toast(`${cap(name)} has another board now. Live sync stopped.`, { noTranslate: true });
+    },
+    // A smartboard that showed its code asks before a new device's first sync: the room can read its code.
+    askFirst(c) {
+      this.setState('asking');
+      c.asking = true;
+      this.drawCard('ask', c.peer.name);
+      this.sendOn(c, { op: 'wait', name: Link.device().label });
+      clearTimeout(this.askT);
+      this.askT = setTimeout(() => { if (c.asking) this.answerAsk(false); }, this.waits.ask);
+    },
+    answerAsk(yes) {
+      const c = this.trial;
+      clearTimeout(this.askT);
+      if (!c || !c.asking) { if (!yes && c && c.waitPick) this.cancel(); return; }
+      c.asking = false;
+      if (yes) { this.accept(c); return; }
+      this.sendOn(c, { op: 'bye', why: 'deny', name: Link.device().label });
+      setTimeout(() => this.closeConn(c), 300);
+      this.trial = null;
+      this.say({ type: 'disconnectPeer' });
+      this.closeCard(); this.closeSocket(); this.role = null;
+      this.setState(this.pair ? 'away' : 'off');
+    },
+    // Host: allowed (or no need to ask). Its facts go to the guest; both then adopt the same answer.
+    accept(c) {
+      c.mine = this.facts();
+      if (this.otherBoard(c)) { this.sendOn(c, Object.assign({ op: 'ok' }, c.mine)); return this.boardGone(c); }
+      const res = this.meet(c.mine, c.peer);
+      if (res.how === 'refuse') { this.sendOn(c, Object.assign({ op: 'ok' }, c.mine)); setTimeout(() => this.failConn(c, 'folders', 'These sync through different folders. Pick the same Board Sync folder on both.'), 300); return; }
+      this.sendOn(c, Object.assign({ op: 'ok' }, c.mine));
+      if (res.how === 'ask') { c.waitPick = true; this.drawCard('pick', c.peer.name); return; }
+      return this.adopt(c, res);
+    },
+    // A wrong code on the host: the guest is told, and after LIVE_TRIES a new code is shown.
+    wrongCode(c) {
+      this.failConn(c, 'code');
+      if (++this.tries >= LIVE_TRIES) { this.tooMany = true; this.say({ type: 'registerReceiver' }); }
+    },
+    // This connection failed before or during the proof: bye, closed, and the service lets the other go.
+    failConn(c, why, msg) {
+      if (!c || c.closed) return;
+      this.sendOn(c, { op: 'bye', why });
+      setTimeout(() => this.closeConn(c), 200);
+      if (c === this.trial) this.trial = null;
+      if (c === this.conn) { this.lost(); return; }
+      if (!c.guest) { this.say({ type: 'disconnectPeer' }); if (msg) this.status(msg); return; }
+      if (why === 'cancel') { this.cancel(); return; }   // (Cancel on Two boards: the card just closes)
+      if (this.typed) this.guestFail(msg || 'That code didn’t work. Check it and try again.');
+      else if (why === 'pair' || why === 'code') this.away();
+    },
+    // Anything but the proof before it: closed. On the device showing the code, it counts as a wrong try.
+    stranger(c) { if (!c.guest && c.kind === 'code') return this.wrongCode(c); this.failConn(c, 'code'); },
+    failTrial(e) { console.warn('21Board: Live sync couldn’t connect', e); if (this.trial) this.failConn(this.trial, 'error'); },
+    onBye(c, m) {
+      const why = String(m.why || '');
+      if (c === this.conn) {
+        if (why === 'stop' || why === 'board') { this.stopped(why); return; }
+        this.lost(true);
+        return;
+      }
+      this.closeConn(c);
+      if (c === this.trial) this.trial = null;
+      if (!c.guest) { this.hostLeft(c); return; }
+      if (c.picking && dialogResolve) dialogResolve(null);   // (Two boards, open here: the other device let go)
+      if (why === 'board') { this.stopped('board'); return; }
+      if (!this.typed) { if (why === 'pair' || why === 'code') this.away(); return; }
+      const msgs = { code: 'That code didn’t work. Check it and try again.', busy: 'That device is already connected.', deny: `${cap(String(m.name || 'Your other device').slice(0, 60))} didn’t allow it.`, folders: 'These sync through different folders. Pick the same Board Sync folder on both.',
+        cancel: `${cap(String(m.name || 'Your other device').slice(0, 60))} canceled.`,
+        old: 'Update 21Board on the other device to connect.', new: 'Update 21Board on this device to connect.' };
+      this.guestFail(msgs[why] || 'That code didn’t work. Check it and try again.');
+    },
+    guestFail(msg) {
+      this.closeConn(this.trial); this.trial = null;
+      this.closeSocket();
+      this.typed = null; this.typedRaw = null; this.target = '';
+      this.setState('entering');
+      if (this.cardKind === 'enter') { this.status(msg); this.cardBusy(false); }
+    },
+    hostFail(msg) { if (this.cardKind) { this.status(msg); this.cardRetry(true); } this.closeSocket(); },
+    // Host: the device that was asked about (Allow?), or that was picking a board, let go: the card closes.
+    hostLeft(c) {
+      if (!c.asking && !c.waitPick) return;
+      c.asking = c.waitPick = false;
+      clearTimeout(this.askT);
+      this.say({ type: 'disconnectPeer' });
+      this.closeCard(); this.closeSocket(); this.role = null;
+      this.setState(this.pair ? 'away' : 'off');
+    },
+
+    // ---- a proven connection: it's the live one now (C3: it replaces any other only now)
+    async adopt(c, res) {
+      const old = this.conn;
+      if (res.how !== 'carry') this.files.clear();   // (a file from an earlier connection never decides a first meeting)
+      this.conn = c; this.trial = null;
+      if (old && old !== c) this.closeConn(old);
+      const p = c.peer, back = !!this.saidLost, again = !!(this.pair && this.pair.dev === p.dev);
+      if (c.kind === 'code') {
+        if (!again) { this.files.clear(); LiveDir.files.clear(); }
+        const key = LiveMath.b64u(c.key), pid = LiveMath.b64u((await LiveMath.hmac(c.key, `${LIVE_ID} id`)).slice(0, 16)), room = LiveMath.b64u(await LiveMath.hmac(c.key, `${LIVE_ID} room`));
+        this.pair = { dev: p.dev, name: p.name, board: p.board || (c.mine && c.mine.board) || '', key, pid, room, role: c.guest ? 'guest' : 'host', code: c.guest ? this.target : '', codeAt: Date.now(), at: Date.now(), seenAt: Date.now() };
+      } else this.pair = Object.assign({}, this.pair, { name: p.name, seenAt: Date.now() });
+      this.savePair();
+      this.role = this.pair.role;
+      this.typed = null; this.typedRaw = null; this.tries = 0; this.tooMany = false; this.strikes = 0; this.newer = null;
+      this.sent = null; this.met = this.mineMet = this.theirsMet = false; this.saidLost = false;
+      clearTimeout(this.graceT); clearTimeout(this.retryT);
+      this.closeCard();
+      this.setState('live');
+      if (c.kind === 'code') toast(`Live with ${p.name}.`, { noTranslate: true });
+      else if (back) toast(`Live again with ${p.name}.`, { noTranslate: true });
+      await this.meetNow(c, res);
+    },
+    // The first meeting (1.8): carry; or one side keeps its board, and the other takes it or joins it, through Board
+    // Sync's own decide. The side that takes sends nothing until it has decided.
+    async meetNow(c, res) {
+      const me = c.guest ? 'guest' : 'host';
+      if (res.how !== 'carry') {
+        if (res.keep === me) {
+          const s = Link.sync;
+          if (!s || s.mode || !s.folder) await Link.locked(() => Link.noteSync(x => Object.assign(x, { dev: Link.dev(), mode: 'wait', first: true, linkAt: Date.now(), left: null, want: 'live-keep' })));
+        } else {
+          LiveDir.files.clear();   // (its own file of the board it had: never merged into the one it takes)
+          // (a board given up, as on Two boards: saved in Board history first, every page, as the question says)
+          if (res.how === 'take' && !Welcome.blank()) await BoardHistory.before('merge', `Before switching to the board from ${c.peer.name}`, { pages: Pages.ids() });
+          await Link.locked(() => Link.noteSync(x => Object.assign(x, { dev: Link.dev(), mode: 'wait', first: true, linkAt: Date.now(), left: null, want: 'live-first', take: res.how === 'take' && (!!x.folder || !!res.picked) })));
+        }
+      }
+      if (Link.sync && !Link.sync.mode && Link.sync.folder) this.meetDone();
+      Link.heard();
+    },
+    // A round applied the mode the meeting asked for (Link.attempt).
+    decided(mode) {
+      if (!this.conn) return;
+      if (this.mineMet) { this.boardCheck(); return; }
+      if (mode === 'take' && S.settings.welcome !== 'synced') Welcome.done('synced');
+      this.meetDone();
+    },
+    // A round applied another board while live (Board Sync linked another folder): live sync stops on both, as 4.3's
+    // "has another board now". Nothing more is sent.
+    boardCheck() {
+      const f = this.fileList()[0], s = Link.sync;
+      if (!this.open() || this.leaving || !f || !f.folder || !s || s.mode || !s.folder || f.folder === s.folder) return;
+      this.leaving = true;
+      setTimeout(async () => {
+        try {
+          this.send({ op: 'bye', why: 'board' });
+          await sleep(150);
+          await this.left('board');
+          this.end('off', true);
+          toast('Live sync stopped. This device has another board now.', { noTranslate: true });
+        } finally { this.leaving = false; }
+      }, 0);
+    },
+    meetDone() {
+      if (this.mineMet) return;
+      this.mineMet = true;
+      this.send({ op: 'met' });
+      if (this.theirsMet) this.met = true;
+      this.refresh();
+    },
+
+    // ---- files: out
+    // After each round's commit (Link.afterRound): this device's file, if its parts changed since the last send. Its
+    // pictures stay in it; nothing is written to Photos. A new seq, noted under the round's lock first. Live write ids
+    // start with L and never go in sync.writes (those mean the file in the folder).
+    async offer(after, opts = {}) {
+      const c = this.conn;
+      if (!this.held || !c || !c.proven || this.state !== 'live' || opts.left || this.leaving) return;
+      const sync = after.sync || Link.sync;
+      if (!sync || sync.mode || !sync.folder) return;
+      const me = Link.dev(), now = Date.now(), local = Link.local(after, now);
+      const meta = { dev: me, folder: sync.folder, name: Link.device().label, seq: 0, write: '', at: now, merged: Link.mergedOf(sync, me), left: null,
+        refs: Link.byPhoto(await this.nameRefs(after)), skipped: after.skipped, generator: `21Board ${RELEASE}` };
+      // (windows' pictures are named as a Drive file names them, never sent inside it: the peer asks for one it lacks)
+      const want = new Set();
+      Merge.encode(after.ledger, local, Object.assign({}, meta, { pic: s => (Link.picKind(s) ? (want.add(s), '-') : '') }));
+      const names = new Map();
+      for (const s of want) { const e = await Link.picName(s); if (e) names.set(s, e.file); }
+      meta.pic = s => names.get(s) || '';
+      const { obj, partsH } = Merge.encode(after.ledger, local, meta);
+      if (this.sent && this.sent.partsH === partsH && this.sent.conn === c.id) return;
+      const seq = Math.max(((Link.sync || {}).seq || 0) + 1, (sync.seq || 0) + 1, now), write = 'L' + randomId(7);
+      await Link.noteSync(s => Object.assign(s, { seq: Math.max(s.seq || 0, seq) }));
+      Object.assign(obj.sync, { seq, write, at: Date.now() });
+      obj.sync.sum = '';
+      obj.sync.sum = await Link.digest(new TextEncoder().encode(Merge.sumText(obj)));
+      const text = JSON.stringify(obj);
+      if (text.length > Link.waits.maxFile) { if (!this.big) { this.big = true; this.refresh(); } return; }
+      if (this.big) { this.big = false; this.refresh(); }
+      await Link.noteGone(after.ledger, seq, Link.gen);
+      this.lastText = text;
+      this.sent = { seq, partsH, at: Date.now(), conn: c.id };
+      this.stats.sent++;
+      this.sendFile(text);
+    },
+    // Each page's photo named as Board Sync names it in Photos (Link.putPhotos), but never written: the peer asks for
+    // one it lacks (want). Named now, so the file names a new photo at once.
+    async nameRefs(r) {
+      const refs = {}, had = Link.refsOf(r.ledger);
+      for (const rec of r.recs || []) {
+        const k = Keys.parse(rec.key);
+        if (k.kind !== 'board' || !rec.value || !(r.ledger.mine || {})[rec.value.uid]) continue;
+        const m = (r.by.get(Keys.media(k.board, 'background')) || {}).value;
+        if (!validPhoto(m)) continue;
+        const key = BoardHistory.photoKeyOf(m), was = had[rec.value.uid];
+        refs[rec.value.uid] = was && was.key === key ? was : { file: (await Link.photoName(m)).file, w: m.w, h: m.h, bytes: m.bytes, name: m.name, addedAt: m.addedAt, key };
+      }
+      return refs;
+    },
+    // Bytes in chunks after a header (head: {op, …}, given its id, size, and count), waiting while too much is buffered.
+    async sendBytes(c, head, bytes) {
+      const id = ++this.fileN, parts = LiveMath.chunks(bytes, LiveMath.chunkSize(c.pc.sctp && c.pc.sctp.maxMessageSize));
+      if (!this.sendOn(c, Object.assign({}, head, { id, size: bytes.length, count: parts.length }))) return false;
+      for (let i = 0; i < parts.length; i++) {
+        while (c.dc.readyState === 'open' && c.dc.bufferedAmount > LIVE_HIGH) await sleep(20);
+        if (c.dc.readyState !== 'open') throw new Error('the channel closed');
+        c.dc.send(LiveMath.frame(id, i, parts[i]));
+      }
+      c.said = Date.now();
+      return true;
+    },
+    // At most one in flight, and the newest waiting.
+    async sendFile(text) {
+      if (this.out) { this.next = text; return; }
+      this.out = text;
+      try {
+        while (this.out) {
+          const c = this.conn, t = this.out;
+          if (!c || !c.dc || c.dc.readyState !== 'open') break;
+          if (!await this.sendBytes(c, { op: 'file' }, await LiveMath.gzip(t))) break;
+          this.out = this.next; this.next = null;
+        }
+      } catch (e) { console.warn('21Board: Live sync couldn’t send the board', e); this.sent = null; }
+      finally { this.out = null; this.next = null; }
+    },
+    // ---- files: in
+    // A transfer told about: a device file, or a photo this device asked for. Its chunks follow, by its id.
+    fileStart(c, m) {
+      const size = +m.size, count = +m.count, id = +m.id, pic = m.op === 'pic' ? String(m.file || '') : null;
+      if (pic !== null && !this.wants.has(pic)) { this.stats.refused++; return; }
+      if (!(size >= 0 && size <= (pic ? LIVE_MAX_PIC : LIVE_MAX_IN) && count >= 1 && count <= size / 1024 + 2 && id >= 0)) { this.stats.refused++; if (pic) this.wantDone(pic, null); return; }
+      c.inbs.set(id, Object.assign(LiveMath.inbound(id, size, count), { pic }));
+      const same = Array.from(c.inbs.values()).filter(x => (x.pic === null) === (pic === null));
+      while (same.length > LIVE_OPEN) { const old = same.shift(); c.inbs.delete(old.id); if (old.pic) this.wantDone(old.pic, null); }
+    },
+    async chunk(c, data) {
+      const ch = LiveMath.unframe(data), ib = ch && c.inbs.get(ch.id);
+      if (!ib) return;
+      let whole;
+      try { whole = ib.add(ch); } catch (e) { c.inbs.delete(ch.id); this.stats.refused++; if (ib.pic) this.wantDone(ib.pic, null); return; }
+      if (!whole) return;
+      c.inbs.delete(ch.id);
+      const bytes = ib.bytes();
+      if (ib.pic) { this.wantDone(ib.pic, new File([bytes], ib.pic, { lastModified: 0 })); return; }   // (Link.readPhoto checks it)
+      let text;
+      try { text = await this.unpack(bytes); } catch (e) { this.stats.refused++; console.warn('21Board: Live sync refused a file', e.code || e.message); return; }
+      await this.take(text);
+    },
+    unpack(bytes) { return LiveMath.gunzip(bytes, Link.waits.maxFile); },
+    // A file is checked as a folder's is (Link.readDevice), and then: it's the paired device's, not this one's, of this
+    // board (after the first meeting), and newer than the last one taken. dry: checked only.
+    async check(text, opts = {}) {
+      let obj;
+      try { obj = JSON.parse(text); } catch (e) { return 'parse'; }
+      const s = (obj && obj.sync) || {}, meta = { name: 'live:' + String(s.dev || '').slice(0, 24), size: text.length, lastModified: 0, readAt: Date.now(), live: true };
+      const got = await Link.readDevice(obj, meta);
+      if (!got.entry) return 'sum';
+      const f = got.entry;
+      if (f.dev === Link.dev()) return 'self';
+      const peer = (this.conn && this.conn.peer) || this.pair;
+      if (!peer || f.dev !== peer.dev) return 'dev';
+      if (f.newer) { if (!opts.dry) { this.newer = f.devName || this.peerName(); this.refresh(); } return 'newer'; }
+      const mine = Link.sync;
+      if (this.mineMet && mine && mine.folder && f.folder !== mine.folder) return 'board';
+      const was = this.files.get(f.name);
+      if (was && f.seq <= was.seq) return 'old';
+      if (!opts.dry) this.files.set(f.name, f);
+      return 'ok';
+    },
+    async take(text) {
+      const r = await this.check(text);
+      if (r === 'ok') { this.strikes = 0; this.stats.got++; this.newer = null; Link.heard(); return r; }
+      this.stats.refused++;
+      if (r !== 'old') console.warn('21Board: Live sync refused a file:', r);
+      if (r === 'board' && ++this.strikes >= 3) this.stopFor('board');
+      return r;
+    },
+
+    // ---- drops and reconnecting (2.5)
+    dropped(c) {
+      if (!c || c.closed) return;
+      if (c === this.conn) { this.lost(); return; }
+      if (c === this.trial && !c.proven) { this.closeConn(c); this.trial = null; if (c.guest && this.typed) this.guestFail('That code didn’t work. Check it and try again.'); }
+      else if (c === this.trial && !c.guest) { this.closeConn(c); this.trial = null; this.hostLeft(c); }
+    },
+    lost(quick) {
+      const c = this.conn;
+      this.conn = null; this.closeConn(c); this.wantsGone();
+      this.met = this.mineMet = this.theirsMet = false;
+      if (!this.pair) { this.end('off'); return; }
+      this.pair = Object.assign({}, this.pair, { seenAt: Date.now() }); this.savePair();
+      this.lostAt = Date.now();
+      this.setState('lost');
+      clearTimeout(this.graceT);
+      this.graceT = setTimeout(() => { if (this.state === 'lost') { this.saidLost = true; toast(`${cap(this.peerName())} disconnected. Reconnecting…`, { noTranslate: true }); } }, this.waits.grace);
+      if (this.pair.role === 'guest') { clearTimeout(this.retryT); this.retryT = setTimeout(() => this.reconnect(), quick ? 0 : Math.min(this.waits.retry, 1000)); }
+      else { this.role = 'host'; if (!this.ws) this.openSocket(); }
+    },
+    // Guest: a new connection on the same pairing, or registered again with the host's latest code first.
+    reconnect() {
+      clearTimeout(this.retryT);
+      if (!this.held || !this.pair || this.pair.role !== 'guest' || this.conn || this.typed) return;
+      if (Date.now() - this.lostAt > this.waits.hold) { this.away(); return; }
+      this.retryT = setTimeout(() => this.reconnect(), Date.now() - this.lostAt > 60e3 ? this.waits.retry * 6 : this.waits.retry);   // (after a minute, every half minute)
+      this.role = 'guest';
+      if (this.trial && !this.trial.closed && Date.now() - this.trial.at < Math.max(this.waits.retry * 3, 6000)) return;   // (one at a time)
+      if (!this.ws) { this.target = this.pair.code; this.openSocket(); return; }
+      if (!this.cfg) return;
+      if (this.server.paired) this.call().catch(e => this.failTrial(e));
+      else { this.target = this.pair.code; this.say({ type: 'registerSender', code: this.target }); }
+    },
+    // Remembered, not connected: no code is held, no socket is open. Show or enter the code to connect again.
+    away() {
+      clearTimeout(this.retryT); clearTimeout(this.graceT);
+      this.closeConn(this.trial); this.trial = null;
+      if (this.conn) { this.closeConn(this.conn); this.conn = null; }
+      this.closeSocket();
+      if (!this.pair) { this.setState('off'); return; }
+      this.role = null;
+      this.setState('away');
+    },
+    // The heartbeat (ping while quiet, gone after a while with no message at all), a round that's owed, the host's hold.
+    tick() {
+      if (!this.held) return;
+      const now = Date.now(), c = this.conn;
+      if (c && c.proven) {
+        if (c.pc.connectionState === 'closed' || (c.dc && c.dc.readyState !== 'open') || now - c.heard > this.waits.gone) { this.lost(); return; }
+        if (now - c.said >= this.waits.ping) this.send({ op: 'ping' });
+        if (this.state === 'live' && Link.owed && Link.ready() && !Link.running) Link.want('full', 0);
+      }
+      if (this.state === 'lost' && this.pair && this.pair.role === 'host' && now - this.lostAt > this.waits.apart) this.away();
+      // (a device that took the shown code and never said who it is: let go, so the code is free for the real one)
+      const t = this.trial;
+      if (t && !t.guest && !t.closed && !t.peer && now - t.at > this.waits.trial) { if (t.kind === 'code' && !t.proven) this.wrongCode(t); else this.failConn(t, 'code'); }
+    },
+    // The tick runs only while this tab holds the link.
+    beat(on) {
+      if (on && !this.beatT) this.beatT = setInterval(() => this.tick(), LIVE_TICK_MS);
+      else if (!on && this.beatT) { clearInterval(this.beatT); this.beatT = 0; }
+    },
+
+    // ---- what the teacher does
+    async show() {
+      if (this.conn || !await this.claimNow()) return;
+      this.closeConn(this.trial); this.trial = null; this.typed = null; this.typedRaw = null;
+      clearTimeout(this.retryT);
+      this.role = 'host'; this.first = ''; this.second = ''; this.tries = 0; this.tooMany = false;
+      this.setState('showing');
+      this.drawCard('show');
+      if (this.ws && this.cfg) this.say({ type: 'registerReceiver' }); else { this.closeSocket(); this.openSocket(); }
+    },
+    async enter() {
+      if (this.conn || !await this.claimNow()) return;
+      this.closeConn(this.trial); this.trial = null;
+      if (this.role === 'host' && this.ws) this.closeSocket();
+      this.setState('entering');
+      this.drawCard('enter');
+    },
+    connect(typed) {
+      if (!this.held || this.conn) return;
+      clearTimeout(this.retryT);
+      this.closeConn(this.trial); this.trial = null;
+      this.closeSocket();
+      this.role = 'guest'; this.typed = null; this.typedRaw = String(typed || ''); this.target = '';
+      this.setState('connecting');
+      this.status('Connecting…'); this.cardBusy(true);
+      this.openSocket();
+    },
+    cancel() {
+      const wasHost = this.role === 'host';
+      clearTimeout(this.askT);
+      if (this.trial) { this.sendOn(this.trial, { op: 'bye', why: 'cancel', name: Link.device().label }); this.closeConn(this.trial); this.trial = null; this.say({ type: 'disconnectPeer' }); }
+      this.typed = null; this.typedRaw = null; this.target = '';
+      this.closeCard();
+      if (this.conn) return;
+      this.closeSocket(); this.role = null;
+      if (this.pair && this.pair.role === 'guest' && !wasHost && this.state !== 'away') { this.setState('lost'); this.lostAt = Date.now(); this.reconnect(); return; }
+      this.setState(this.pair ? 'away' : 'off');
+    },
+    async stop() {
+      if (!this.pair && !this.conn) return;
+      const ok = await dialog({ title: 'Stop live sync?', message: 'Both devices keep the board as it is now.', actions: [{ label: 'Stop', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] });
+      if (!ok) return;
+      if (this.conn) this.send({ op: 'bye', why: 'stop' });
+      await sleep(150);
+      await this.left('stop');
+      this.end('off', true);
+    },
+    // The other device stopped (or has another board): both forget the pair. The boards stay as they are.
+    async stopped(why) {
+      const name = this.peerName();
+      await this.left(why);
+      this.end('off', true);
+      toast(why === 'board' ? `${cap(name)} has another board now. Live sync stopped.` : `${cap(name)} stopped live sync.`, { noTranslate: true });
+    },
+    async stopFor(why) {
+      const name = this.peerName();
+      this.send({ op: 'bye', why });
+      await sleep(150);
+      await this.left(why);
+      this.end('off', true);
+      toast(`${cap(name)} has another board now. Live sync stopped.`, { noTranslate: true });
+    },
+    // Board Sync's ledger notes the peer left, so it no longer holds deletions back (Merge.gc).
+    async left(why) {
+      const dev = this.pair && this.pair.dev;
+      if (!dev || !Link.sync || !(Link.sync.peers || {})[dev]) return;
+      try { await Link.locked(() => Link.noteSync(s => (s.peers && s.peers[dev] ? Object.assign(s, { peers: Object.assign({}, s.peers, { [dev]: Object.assign({}, s.peers[dev], { left: { at: Date.now(), by: why } }) }) }) : null))); } catch (e) { /* noted at the next round */ }
+    },
+    forgetPair() {
+      if (this.conn) return;
+      this.end('off', true);
+    },
+    // Everything closed. forget: the pair and the peer's file go too.
+    end(state, forget) {
+      clearTimeout(this.retryT); clearTimeout(this.graceT); clearTimeout(this.askT); clearTimeout(this.sockT);
+      this.closeConn(this.conn); this.closeConn(this.trial); this.conn = this.trial = null; this.wantsGone();
+      this.closeSocket(); this.closeCard();
+      this.role = null; this.typed = null; this.typedRaw = null; this.met = this.mineMet = this.theirsMet = false; this.sent = null; this.saidLost = false; this.big = false;
+      if (forget) { this.pair = null; this.files.clear(); LiveDir.files.clear(); this.savePair(); }
+      this.setState(state);
+      this.letGo();
+    },
+    // Erase everything (Link.forget): the store is cleared; this forgets in memory.
+    forget() { if (this.started) this.end('off'); this.pair = null; this.files.clear(); LiveDir.files.clear(); this.stats = { sent: 0, got: 0, refused: 0 }; this.letGo(); },
+
+    // ---- Settings › Live sync (after Board Sync)
+    settings() {
+      if (!this.supported() || !this.started) return '';
+      const btn = (act, label, primary) => `<button class="btn small${primary ? ' primary' : ''}" data-act="${act}">${label}</button>`;
+      const board = Link.guess() === 'the smartboard', name = esc(this.peerName());
+      // (a group of its own, as Board Sync's: its h3 beside its row, so each group reads up to the next h3)
+      const row = (lbl, hint, btns) => `<h3 id="live-h">Live sync</h3><div class="row live-row live-group" role="group" aria-labelledby="live-h"><div class="live-txt"><div class="lbl" translate="no">${lbl}</div><div class="hint" translate="no">${hint}</div></div>${btns ? `<div class="btns">${btns}</div>` : ''}</div>`;
+      if (!this.held && (this.claiming || (this.remote && this.remote.state && this.remote.state !== 'off'))) {
+        const r = this.remote;
+        return row(r && r.state === 'live' ? `Live with ${esc(r.name)}` : r && r.pair ? 'Not connected' : 'Connect another device', 'Change it in your other 21Board tab.', '');
+      }
+      const code = `${btn('live-show', 'Show code', !board)}${btn('live-enter', 'Enter code', board)}`;
+      if (this.conn && this.state === 'live') {
+        const hint = this.newer ? `${cap(esc(this.newer))} uses a newer 21Board. Update 21Board on this device to keep syncing.` : this.big ? 'The board is too big to sync. Remove some long notes, then try again.'
+          : Link.dir && Link.perm !== 'granted' ? 'Paused until Board Sync can use its folder. Tap “Reconnect folder” on the board.'   // (rounds wait for the folder: nothing merges or goes)
+          : !this.met ? (Link.sync && Link.sync.mode ? `Getting the board from ${name}…` : 'Connecting…') : 'Up to date.';
+        return row(`Live with ${name}`, hint, btn('live-stop', 'Stop'));
+      }
+      if (this.pair && this.state === 'lost') return row(`Live with ${name}`, 'Reconnecting…', btn('live-stop', 'Stop'));
+      if (this.pair) return row('Not connected', `Last connected to ${name} ${esc(when(this.pair.seenAt || this.pair.at || Date.now()))}. Show or enter a code to connect again.`, code + btn('live-forget', 'Forget'));
+      return row('Connect another device', 'Changes show on both in about a\u00a0second.', code);
+    },
+
+    // ---- the card over the board (Show code, Enter code, Allow?)
+    drawCard(kind, name) {
+      if (!this.card) {
+        const el = this.card = document.createElement('div');
+        el.id = 'live-card';
+        el.addEventListener('click', e => {
+          const b = e.target.closest('[data-lv]');
+          if (!b || b.disabled) return;
+          const v = b.dataset.lv;
+          if (v === 'cancel') this.cancel();
+          else if (v === 'connect') this.connect($('input', el).value);
+          else if (v === 'retry') { if (this.cardKind === 'show') this.show(); else this.connect($('input', el).value); }
+          else if (v === 'allow') this.answerAsk(true);
+          else if (v === 'deny') this.answerAsk(false);
+        });
+        el.addEventListener('keydown', e => {
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) { if (this.cardKind === 'ask') this.answerAsk(false); else this.cancel(); } }
+          else if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.stopPropagation(); const b = $('[data-lv="connect"]', el); if (b && !b.disabled && !e.repeat) this.connect(e.target.value); }
+        });
+        el.addEventListener('input', e => { if (e.target.matches('input')) this.cardBusy(false); });
+        document.body.appendChild(el);
+      }
+      const el = this.card, was = this.cardKind;
+      this.cardKind = kind;
+      if (kind === 'show') {
+        const code = this.first && this.second ? LiveMath.showCode(this.first, this.second) : '';
+        if (was === 'show' && $('.lv-code', el)) { $('.lv-code', el).textContent = code; this.status(code ? 'Waiting for your other device…' : ''); this.cardRetry(false); return; }
+        el.innerHTML = `<div class="lv-card" role="dialog" aria-modal="true" aria-labelledby="lv-title"><h3 id="lv-title">Your code</h3><div class="lv-code" translate="no" aria-live="polite">${esc(code)}</div>
+          <p class="lv-text">Enter it on your other device, in Settings\u00a0›\u00a0Live\u00a0sync.</p><p class="lv-status" role="status">${code ? 'Waiting for your other device…' : ''}</p>
+          <div class="lv-acts"><button class="btn primary" data-lv="retry" hidden>Try again</button><button class="btn" data-lv="cancel">Cancel</button></div></div>`;
+      } else if (kind === 'enter') {
+        el.innerHTML = `<div class="lv-card" role="dialog" aria-modal="true" aria-labelledby="lv-title"><h3 id="lv-title">Enter code</h3>
+          <label class="lv-field"><span>Code</span><input type="text" class="text-input" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="lv-hint" translate="no"></label>
+          <p class="lv-text" id="lv-hint">It’s on your other device, in Settings\u00a0›\u00a0Live\u00a0sync.</p><p class="lv-status" role="status"></p>
+          <div class="lv-acts"><button class="btn primary" data-lv="connect" disabled>Connect</button><button class="btn primary" data-lv="retry" hidden>Try again</button><button class="btn" data-lv="cancel">Cancel</button></div></div>`;
+      } else if (kind === 'ask') {
+        el.innerHTML = `<div class="lv-card" role="dialog" aria-modal="true" aria-labelledby="lv-title"><h3 id="lv-title" translate="no">Connect ${esc(name)}?</h3>
+          <p class="lv-text">It gets this board and can change it.</p><p class="lv-status" role="status"></p>
+          <div class="lv-acts"><button class="btn primary" data-lv="allow">Allow</button><button class="btn" data-lv="deny">Don’t allow</button></div></div>`;
+      } else if (kind === 'pick') {   // (allowed: the other device asks which board to keep)
+        el.innerHTML = `<div class="lv-card" role="dialog" aria-modal="true" aria-labelledby="lv-title"><h3 id="lv-title">Two boards</h3>
+          <p class="lv-text" translate="no">Pick a board on ${esc(name)}.</p><p class="lv-status" role="status"></p>
+          <div class="lv-acts"><button class="btn" data-lv="cancel">Cancel</button></div></div>`;
+      }
+      el.classList.add('open');
+      const f = $('input', el) || $('.lv-acts .btn:not([hidden])', el);
+      if (f && kind !== 'show') f.focus({ preventScroll: true }); else { const c = $('[data-lv="cancel"]', el); if (c) c.focus({ preventScroll: true }); }
+      if (kind === 'enter') this.cardBusy(false);
+    },
+    status(text) { const s = this.card && this.cardKind && $('.lv-status', this.card); if (s) s.textContent = text || ''; },
+    // Connect turns on once the whole code is typed, and off while it connects.
+    cardBusy(busy) {
+      const b = this.card && $('[data-lv="connect"]', this.card), i = this.card && $('input', this.card);
+      if (!b || !i) return;
+      const len = ((this.cfg && this.cfg.len) || 4) + 4;
+      b.disabled = busy || LiveMath.keep(i.value, 99).length < len;
+      this.cardRetry(false);
+    },
+    cardRetry(on) {
+      const r = this.card && $('[data-lv="retry"]', this.card), c = this.card && $('[data-lv="connect"]', this.card);
+      if (r) r.hidden = !on;
+      if (c) c.hidden = !!on;
+      // (no code to show, as off the school network: no empty code, and no "Enter it…")
+      if (this.cardKind === 'show') for (const s of ['.lv-code', '.lv-text']) { const e = $(s, this.card); if (e) e.style.display = on && !(this.first && this.second) ? 'none' : ''; }
+    },
+    closeCard() { if (this.card) { this.card.classList.remove('open'); this.card.innerHTML = ''; } this.cardKind = null; },
+
+    // ---- startup: one tab holds the link (the Web Lock); the others ask it to run their rounds
+    start() {
+      if (!this.supported() || this.started) return;
+      this.started = true;
+      try { this.chan = new BroadcastChannel('21board-live'); this.chan.onmessage = e => this.onChan(e.data || {}); this.chan.postMessage({ op: 'tell' }); } catch (e) { this.chan = null; }   // (tell: the tab that holds the link says how it stands)
+      if (!(navigator.locks && navigator.locks.request)) { this.held = true; this.beat(true); this.resume(); }
+      else if (this.pair) this.claim();
+      // (Safari and the iPad: Board Sync's start doesn't run there, so the hide send is here too)
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && this.open() && !Link.supported) { Link.urgent = true; Link.round('send'); } });
+      window.addEventListener('pagehide', () => { if (this.conn) this.send({ op: 'bye', why: 'away' }); });   // (the other device sees the drop at once)
+    },
+    // The Web Lock is held only while there's live work: a remembered pair, a code shown or typed, a connection. A tab
+    // with a pair waits in line for it (claim); Show code and Enter code take it at once, when no other tab has it.
+    claim() {
+      if (this.held || this.claiming) return;
+      this.claiming = true;
+      navigator.locks.request(LIVE_LOCK, () => new Promise(release => { this.claiming = false; this.release = release; this.held = true; this.beat(true); this.resume(); this.letGo(); }))
+        .catch(() => { this.claiming = false; });
+    },
+    claimNow() {
+      if (this.held) return Promise.resolve(true);
+      if (this.claiming) { toast('Change it in your other 21Board tab.'); return Promise.resolve(false); }
+      return new Promise(done => {
+        navigator.locks.request(LIVE_LOCK, { ifAvailable: true }, lock => {
+          if (!lock) { toast('Change it in your other 21Board tab.'); done(false); return null; }
+          this.held = true; this.beat(true); done(true);
+          return new Promise(release => { this.release = release; });
+        }).catch(() => done(false));
+      });
+    },
+    // Nothing live here any more: the lock goes back, so no tab holds it for nothing.
+    letGo() {
+      if (!this.held || !this.release || this.pair || this.conn || this.trial || this.state !== 'off') return;
+      const r = this.release;
+      this.held = false; this.release = null; this.beat(false);
+      r();
+    },
+    resume() {
+      if (!this.pair) { this.refresh(); return; }
+      if (this.pair.role === 'guest') { this.lostAt = Date.now(); this.role = 'guest'; this.setState('lost'); this.reconnect(); }
+      else this.setState('away');   // (a host's code went with the page that showed it)
+    },
+    onChan(m) {
+      if (m.op === 'round' && this.held) { if (Link.ready()) Link.want(m.kind === 'send' ? 'send' : 'full', 0); }
+      else if (m.op === 'state' && !this.held) { this.remote = m; this.refresh(); }
+      else if (m.op === 'tell' && this.held && this.state !== 'off') try { this.chan.postMessage({ op: 'state', state: this.state, name: this.peerName(), met: this.met, pair: !!this.pair }); } catch (e) { /* closed */ }
     }
   };
 
@@ -14376,7 +15588,7 @@
       const lang = this.chosen(), list = parsed.pages && Pages.enabled() ? parsed.pages : [parsed];
       this.busy = true;
       try {
-        if (Link.supported) for (const x of list) await Link.photoIn(x);   // (a device file names its photos, in Photos)
+        if (Link.supported || Live.on()) for (const x of list) await Link.photoIn(x);   // (a device file names its photos, in Photos)
         const missing = new Set(list.flatMap(p => p.instances).filter(i => !getWidget(i.widgetId)).map(i => i.widgetId)).size;
         let ok = false, why = '';
         try { ok = await openAsPages(list, file, true, true); } catch (err) { console.error(err); why = String((err && err.message) || err); }
@@ -14592,7 +15804,7 @@
       // (Settings and Board history's columns beside it count as one: a tap in either leaves both open. So does a tap on a
       // message, as for Board history on its own: a merge's Undo while looking through Board history.)
       const cols = HistorySheet.beside && t.closest('#settings, #history, #history-detail, #toasts');
-      if (Settings.isOpen && !cols && !t.closest('#settings') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('.picker-btn') && !t.closest('#panel')) Settings.close();
+      if (Settings.isOpen && !cols && !t.closest('#settings') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('#live-card') && !t.closest('.picker-btn') && !t.closest('#panel')) Settings.close();
       if (HistorySheet.isOpen && !cols && !t.closest('#history, #history-detail') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('#toasts') && !t.closest('.picker-btn') && !t.closest('#panel') && !t.closest('#empty-hint')) HistorySheet.close();
     }, true);
     // Focus moving into a widget iframe (a tap inside it) also closes popups. For a district app it's all the board
@@ -14821,6 +16033,7 @@
     if (!KIOSK) setupFileLaunch();
     Persist.init();
     Link.start();
+    Live.start();   // (on its own where Board Sync can't run: Safari, the iPad)
     BoardHistory.start();
   }
 
@@ -14830,7 +16043,7 @@
     setRect: (ikey, rect) => { const i = S.insts.get(ikey); if (!i) return; saveInst(ikey, Object.assign({}, i, { rect })); const w = S.wins.get(ikey); if (w) w.layout(); },
     openWidget, closeWin, focusWin, resetWin, deleteInstance, setMaximized,
     buildExport, applyImport: (obj, mode) => applyImport(parseBoardFile(JSON.stringify(obj)), mode), reloadAll, rebuildAll,
-    catalog: () => Array.from(catalog.values()), link: Link, history: BoardHistory, historySheet: HistorySheet, historyPlan, pages: Pages, updateBoard,
+    catalog: () => Array.from(catalog.values()), link: Link, live: Live, history: BoardHistory, historySheet: HistorySheet, historyPlan, pages: Pages, updateBoard,
     merge: Merge, mergeUI: MergeUI, applyMerged, placeCopy, zTop, raced: Raced, writer: Writer, accentNow, lock: Lock,
     lockNotice: LockNotice, lockNoticeMs: LOCK_NOTICE_MS, lockNoticeWaitMs: LOCK_NOTICE_WAIT_MS, welcome: Welcome,
     // A window in the pseudo language (tests, Developer mode or the dev window only): never saved, kept while the window

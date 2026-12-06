@@ -79,6 +79,8 @@ function partOf(suites, k, n) {
     await c.addInitScript(() => { window.showSaveFilePicker = undefined; });
     // No suite reaches the weather sites. A Weather suite answers them with stubWeather, whose route runs first.
     await c.route(WX_HOSTS, r => r.abort('internetdisconnected').catch(() => {}));
+    // No suite reaches 21Cast's matching service. A Live sync suite answers it with its stand-in, routed later (it wins).
+    await c.routeWebSocket(/21cast\.ccsd21\.org/, ws => { lib.castHits.push(String(ws.url())); ws.close({ code: 4000 }).catch(() => {}); });
     return c;
   };
   const only = process.argv.slice(2).find(a => !a.startsWith('--'));
