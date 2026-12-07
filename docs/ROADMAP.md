@@ -23,7 +23,7 @@ Done:
 - Saved Picture windows open as Players, with their pictures.
 - PDFs, with big page buttons and a swipe. Up to 10 MB they travel like pictures. A bigger one stays on its device.
 - Google Docs, Sheets, Drawings, and Forms from their links, with Text size. Any other Drive file from its link.
-- A `.gdoc`, `.gsheet`, or `.gslides` file opens as its link.
+- A `.gdoc`, `.gsheet`, `.gslides`, or `.gdraw` file opens as its link.
 
 Next:
 - More sources in the row under the link box.

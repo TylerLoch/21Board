@@ -1211,7 +1211,7 @@ content in `Photos/` instead of holding it. A picture is a base64 `data:` URL in
 field down, such as a Player's `picture.src`, at least 32,768 and under 16e6 characters long. Its first bytes make it a PNG, JPEG, GIF, WebP, AVIF, or PDF. Its base64 is
 standard, so the picture read back is the same string. Board history keeps each picture of 32,768 characters or more
 once, too. The rule holds for every widget. Anything else stays in the file, a small icon too. A PDF counts as a
-picture here, as `<fingerprint>.pdf`. A device on 2026.11.18-15 to 2026.12.07-3 can't read one: it skips that window and
+picture here, as `<fingerprint>.pdf`. A device on 2026.11.18-15 or later, but older than 2026.12.07-5, can't read one: it skips that window and
 merges the rest, never taking the skip as a deletion, and its tidy never deletes a `.pdf`.
 
 ```js

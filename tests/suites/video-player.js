@@ -1849,7 +1849,7 @@ module.exports = T => {
       [file('Exit ticket.gform', { doc_id: D1 }), 'That’s the form’s editing link. Copy its link from Send.', 'a .gform, which names its editing link'],
       [file('Empty.gdoc', null, ''), 'Can’t open that Google file. Paste its link instead.', 'an empty .gdoc'],
       [file('Huge.gdoc', { doc_id: D1, pad: 'x'.repeat(5000) }), 'Can’t open that Google file. Paste its link instead.', 'one over 4,096 bytes'],
-      [file('Our site.gsite', { doc_id: D1 }), 'Can’t show that kind of Google file. Docs, Sheets, Slides, Drawings, and Forms work.', 'a Google Site']
+      [file('Our site.gsite', { doc_id: D1 }), 'Can’t show that Google file. Docs, Sheets, Slides, Drawings, and Forms work.', 'a Google Site']
     ];
     for (const [f, want, what] of CASES) {
       await sendFiles(page, ik, 'drop', [f]);
@@ -1969,6 +1969,26 @@ module.exports = T => {
         out: ['paste', 'select', 'tip'].filter(id => !inside(id)), whole: ['paste', 'select'].every(id => $(id).scrollWidth <= $(id).clientWidth + 1 && $(id).scrollHeight <= $(id).clientHeight + 1) };
     });
     ok(asking.tip === RU.t('paste.allow') && !asking.scrolls && !asking.out.length && asking.whole, `Русский, the panel’s smallest window, Chrome asking: “${asking.tip}” in view, the buttons whole (${JSON.stringify(asking)})`);
+    // There, every message a file can get, from its words table, shows whole in the red line in each language: nothing
+    // cut off or scrolled, and the buttons in view. (One real message first, then each one's words in its place.)
+    const FILE_MSGS = ['pic.type', 'pic.svgBig', 'pic.svgBroken', 'pic.heic', 'pic.big', 'pic.pixels', 'pic.anim', 'pic.broken', 'file.cant', 'file.office', 'gfile.cant', 'gfile.kind', 'pdf.password', 'pdf.broken', 'pdf.old'];
+    const cutMsgs = [];
+    for (const lang of ['en', 'es', 'ru', 'uk']) {
+      const W = wordsOf('youtube-player', lang);
+      await setLanguage(page, pk, lang); await smallest(pk); await page.waitForTimeout(500);
+      await ytWin(page, pk).locator('#file').setInputFiles({ name: 'Lesson.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('PK\x03\x04 not really') });
+      await eventually(() => ytWin(page, pk).locator('#err').isVisible().catch(() => false));
+      for (const key of FILE_MSGS) {
+        const m = await ytWin(page, pk).locator('html').evaluate(async (html, t) => {
+          const $ = id => document.getElementById(id), r = id => $(id).getBoundingClientRect(), inside = id => r(id).top >= -0.5 && r(id).left >= -0.5 && r(id).bottom <= innerHeight + 0.5 && r(id).right <= innerWidth + 0.5;
+          $('err').textContent = t;
+          await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+          return { w: innerWidth, h: innerHeight, shown: !$('err').hidden && r('err').height > 0, scrolls: $('ask').scrollHeight > $('ask').clientHeight + 1, out: ['err', 'paste', 'select'].filter(id => !inside(id)) };
+        }, W.t(key));
+        if (!m.shown || m.scrolls || m.out.length || m.w > 202 || m.h > 202) cutMsgs.push(`${lang} ${key}: ${m.w} × ${m.h}${m.shown ? '' : ', not shown'}${m.scrolls ? ', scrolls' : ''}${m.out.length ? ', cut off: ' + m.out.join(' ') : ''}`);
+      }
+    }
+    ok(!cutMsgs.length, `panel, the smallest window: each of the ${FILE_MSGS.length} messages a file can get fits whole, in English, Español, Русский, and Українська (${cutMsgs.join('; ') || '200 × 200'})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

@@ -9,7 +9,6 @@ module.exports = T => {
     frameNamed, stubVideos, ytShow, ytHistory, ytPick, ytData, ytLook, VID, S1, VMSG, BASE,
     makePdf, pdfLook, pdfData, setTheme, PICKER, ownProfile, putFile, dropFile, hear
   } = T;
-  const B21Links = require(path.join(ROOT, 'widgets', 'youtube-player', 'video-links.js'));
   return [
   // ---- Board Sync suites ----
   ['Player: pictures (no Picture tile, Select file… in an empty Player, PNG, JPEG, GIF, WebP and AVIF, animations kept, files turned away kindly, sizes and downscaling, the window takes the picture’s shape, Whole picture and Crop to fill, the menu with a picture, Remove picture, a video and a picture in each other’s place, History never lists a picture, reload, Reset, delete, light and dark, the widget dev window)', async (browser) => {
@@ -999,15 +998,41 @@ module.exports = T => {
     const row = await page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.find(i => i.label === 'Back to page 1'), k);
     ok(closed && await count() === '1 of 3' && row && row.disabled, 'Back to page 1: page 1, the menu closes, and the row is greyed out there');
 
-    // ---- A full 1920 × 1080 board, the window filling it, Fit width zoomed in to 400%: never over 16,777,216 pixels in
-    // its canvas, iPadOS's limit.
+    // ---- A full 1920 × 1080 board, the window filling it, Fit width zoomed in to 400%: the part in view is sharp, one
+    // pixel drawn for each on the screen, and no canvas is over 16,777,216 pixels, iPadOS's limit. At devicePixelRatio 2
+    // the whole page would pass it, so only the part in view is drawn sharp, and again once the page moves.
+    const sharpness = (p, ik) => picWin(p, ik).locator('html').evaluate(() => {
+      const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1, box = id => document.getElementById(id).getBoundingClientRect();
+      const a = box('pgarea'), pr = box('pg'), v = { l: Math.max(a.left, pr.left), t: Math.max(a.top, pr.top), r: Math.min(a.right, pr.right), b: Math.min(a.bottom, pr.bottom) };
+      const cvs = [...document.querySelectorAll('#pgarea canvas')].filter(c => !c.hidden && c.width > 1), r = c => c.getBoundingClientRect();
+      const over = cvs.filter(c => r(c).left <= v.l + 1 && r(c).top <= v.t + 1 && r(c).right >= v.r - 1 && r(c).bottom >= v.b - 1);
+      return { sharp: Math.round(100 * Math.max(0, ...over.map(c => c.width / (r(c).width * devicePixelRatio * z)))) / 100, px: Math.max(0, ...cvs.map(c => c.width * c.height)), zoom: Math.round(pr.width / a.width * 10) / 10, dpr: devicePixelRatio };
+    });
+    const zoomIn = async (p, ik, at) => { await p.mouse.move(at.x, at.y); for (let i = 0; i < 6; i++) { await p.keyboard.down('Control'); await p.mouse.wheel(0, -400); await p.keyboard.up('Control'); await p.waitForTimeout(80); } };
+    const sharpOk = s => s.sharp >= 0.97 && s.sharp <= 1.03 && s.px <= 16777216 && s.zoom >= 3.5;
     await choose('Fit width');
     await page.setViewportSize({ width: 1920, height: 1080 }); await page.evaluate(ik => window.__board21.setMaximized(ik, true), k); await page.waitForTimeout(900);
-    m = await mid('#pgarea'); await page.mouse.move(m.x, m.y);
-    for (let i = 0; i < 6; i++) { await page.keyboard.down('Control'); await page.mouse.wheel(0, -400); await page.keyboard.up('Control'); await page.waitForTimeout(80); }
-    await page.waitForTimeout(900);
-    L = await pdfLook(page, k);
-    ok(L.drawn && L.px <= 16777216 && L.px > 8e6 && L.page.w > L.area.w * 3, `zoomed in on a full board, the page is drawn sharp within 16,777,216 pixels (${L.px.toLocaleString('en-US')} pixels, the page ${Math.round(L.page.w)} px wide)`);
+    await zoomIn(page, k, await mid('#pgarea'));
+    let sharp = [];
+    await eventually(async () => sharpOk(sharp[0] = await sharpness(page, k)), 8000);
+    {
+      const ctx2 = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
+      await ctx2.addInitScript(() => { window.showOpenFilePicker = undefined; });
+      const p2 = await ctx2.newPage(); p2.on('pageerror', e => errors.push('[dpr 2] ' + e.message));
+      await p2.goto(BASE); await boardUp(p2);
+      const k2 = await addWin(p2, 'youtube-player');
+      await picWin(p2, k2).locator('#file').setInputFiles(pdfFile('Water cycle.pdf'));
+      await shows(k2, '1 of 3', p2);
+      await ytChoose(p2, 'Fit width', k2);
+      await p2.evaluate(ik => window.__board21.setMaximized(ik, true), k2); await p2.waitForTimeout(900);
+      const b = await picWin(p2, k2).locator('#pgarea').boundingBox(), at = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      await zoomIn(p2, k2, at);
+      await eventually(async () => sharpOk(sharp[1] = await sharpness(p2, k2)), 10000);
+      await p2.mouse.wheel(0, 500); await p2.waitForTimeout(100);
+      await eventually(async () => sharpOk(sharp[2] = await sharpness(p2, k2)), 10000);
+      await ctx2.close();
+    }
+    ok(sharp.length === 3 && sharp.every(sharpOk), `zoomed in on a full board, the page in view is sharp, and no canvas passes 16,777,216 pixels: at devicePixelRatio 1, and at 2 before and after it moves (${JSON.stringify(sharp)})`);
     await page.evaluate(ik => window.__board21.setMaximized(ik, false), k); await page.setViewportSize({ width: 1408, height: 860 }); await page.waitForTimeout(700); await choose('Whole page');
 
     // ---- Every message, in the empty window.
@@ -1023,7 +1048,7 @@ module.exports = T => {
     msgs.push((await picLook(page, ko)).err);
     await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), ko);
     ok(JSON.stringify(msgs) === JSON.stringify(['That PDF needs a password. Save a copy without one.', 'Couldn’t open that PDF. Try another one.', 'Couldn’t open that PDF. Try another one.',
-      'Can’t open that file here. Put it in Drive and paste its link.', 'This device can’t show PDFs. Put it in Drive and paste its link.']) && !await pdfData(page, km),
+      'Can’t open that file here. Put it in Drive and paste its link.', 'This device can’t show PDFs. Put the PDF in Drive and paste its link.']) && !await pdfData(page, km),
       `a password, a broken PDF, a picture named .pdf, a Word file, and PDF.js off each say what to do, and nothing is saved (${msgs.join(' | ')})`);
 
     // ---- Русский: the count, the names a screen reader hears, and a message.
@@ -1104,6 +1129,14 @@ module.exports = T => {
     await f.locator('#pnext').click();
     ok(await shows('2 of 3'), 'it turns pages');
     ok(await picMenu(page, ik) === 'Select file… | Paste link | — | Back to page 1 | — | ✓ Whole page | Fit width | — | ✓ Show page toolbar | — | Remove PDF', `its menu is a PDF’s (${await picMenu(page, ik)})`);
+    // With it selected, a picture pasted on the board opens a new Player, as with a small PDF: this one isn't empty.
+    const had = (await picWins(page)).length;
+    await page.evaluate(ik => window.__board21.focusWin(ik), ik); await page.waitForTimeout(200);
+    await sendFiles(page, page, 'paste', [picFile('', await drawPic(page, 320, 240), 'image/png')]);
+    const wins = await eventually(async () => (await picWins(page)).length === had + 1, 8000) && await picWins(page);
+    d = await pdfData(page, ik);
+    ok(!!wins && !!d && d.name === NAME && d.src === -1 && await shows('2 of 3'), `with it selected, Ctrl+V of a picture opens a new Player and leaves the PDF (${wins ? wins.length : had} Players; ${JSON.stringify(d)})`);
+    for (const w of wins || []) if (w.ik !== ik) await page.evaluate(k => window.__board21.deleteInstance(k, { history: false }), w.ik);
     const kept = await page.evaluate(async () => {
       const open = n => new Promise((res, rej) => { const o = indexedDB.open(n); o.onsuccess = () => res(o.result); o.onerror = () => rej(o.error); });
       const all = (db, s) => new Promise(res => { const q = db.transaction(s).objectStore(s).getAll(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); });
@@ -1126,7 +1159,7 @@ module.exports = T => {
     await page.evaluate(() => localStorage.setItem('test-perm', 'prompt'));
     await page.reload(); await boardUp(page);
     ok(await eventually(async () => { const L = await pdfLook(page, ik); return L.state && L.fname === NAME && L.fplay && !L.pdf; }), `after a reload: its name and Show (${JSON.stringify(await pdfLook(page, ik))})`);
-    ok(await f.locator('#fplay').getAttribute('aria-label') === 'Show', 'a screen reader hears “Show”');
+    ok(await f.locator('#fplay').getAttribute('aria-label') === 'Show' && !(await f.locator('#fplay svg').innerHTML()).includes('M8 5.2v13.6L19 12z'), 'a screen reader hears “Show”, and the button has no ▶, which would promise something that plays');
     await f.locator('#fplay').click();
     ok(await shows('2 of 3'), 'one tap asks, then it shows from the file handle, on page 2');
     // Chrome told no: it says so, with Select file….
@@ -1156,8 +1189,8 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx3.close();
   }],
-  ['Player: PDFs and Google files at their edges (PDFs of 6.5 MB and 10 MB less a byte saved and still there after a reload, a page over 14,400 points, a save the board can’t take, a published Drawing’s link, a Google link file’s name in the History, a Form on the window’s color, the page buttons 44 px on the screen)', async (browser) => {
-    const ctx = await browser.newContext({ viewport: { width: 1408, height: 860 } });
+  ['Player: PDFs and Google files at their edges (PDFs of 6.5 MB and 10 MB less a byte saved and still there after a reload, a page over 14,400 points, a save the board can’t take, the page buttons 44 px on the screen, PDF.js that couldn’t load once, a Form on the window’s color)', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1408, height: 860 }, serviceWorkers: 'block' });   // (PDF.js from the network: see the blip below)
     await ctx.addInitScript(() => { window.showOpenFilePicker = undefined; });   // (Select file… uses its file input)
     await stubVideos(ctx);
     const page = await ctx.newPage();
@@ -1211,7 +1244,6 @@ module.exports = T => {
     const box = async sel => picWin(page, ik).locator(sel).boundingBox();
     let prev = await box('#pprev'), next = await box('#pnext');
     ok(!!prev && !!next && Math.min(prev.width, prev.height, next.width, next.height) >= 43.5, `on a 1408 × 860 board, ‹ and › are 44 px on the screen in the window as it opens (${prev && prev.width.toFixed(1)} × ${prev && prev.height.toFixed(1)})`);
-    ok(await page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.some(i => i.label === 'Back to page 1'), ik), 'the menu’s row to the first page is “Back to page 1”');
     await picWin(page, ik).locator('html').evaluate(() => Board21.window.setSize(160, 120)); await page.waitForTimeout(900);
     const fits = await picWin(page, ik).locator('html').evaluate(() => {
       const r = id => document.getElementById(id).getBoundingClientRect(), a = r('pprev'), b = r('pnext'), p = r('pgarea');
@@ -1219,26 +1251,20 @@ module.exports = T => {
     });
     ok(fits.inside && fits.page > 0 && fits.count === 'none', `in a 160 × 120 window, ‹ and › stay whole, the count gives way, and the page keeps room (${JSON.stringify(fits)})`);
 
-    // A published Drawing's link says what to copy, not that it's cut off.
-    const drawing = 'https://docs.google.com/drawings/d/e/2PACX-1vQx7mN3kL9pR2sT5vW8yZ1bC4dF6gH0jK3lM5nP7qR9sT1uV3wX5yZ7aB9cD1eF3gH5jK7lM9nP1qR3s/pub?w=960&h=720';
-    ok(B21Links.readText(drawing).why === 'drawing', `video-links.js reads a published Drawing’s link as one (${JSON.stringify(B21Links.readText(drawing))})`);
+    // PDF.js that couldn't load once, as on a network blip before the offline copy is saved: the page's place doesn't
+    // say this device can't show PDFs, and › tries again, with no reload.
     ik = await addWin(page, 'youtube-player');
-    await picWin(page, ik).locator('html').evaluate((html, t) => { const dt = new DataTransfer(); dt.setData('text/plain', t); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, drawing);
-    await eventually(async () => !!(await look(ik)).err);
-    ok((await look(ik)).err === 'That’s a published drawing. Copy its link from Share.', `pasted in a Player, it says “That’s a published drawing. Copy its link from Share.” (${(await look(ik)).err})`);
-
-    // A Google link file keeps its own name in the History, and its owner's email goes nowhere.
-    const CANARY = 'stand-in-owner@example.org', DECK = '1aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789-_aBcDe';
-    await picWin(page, ik).locator('html').evaluate((html, [text]) => {
-      const dt = new DataTransfer(); dt.items.add(new File([text], 'Fractions lesson.gslides', { type: '' }));
-      document.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
-      document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
-    }, [JSON.stringify({ '': 'WARNING! DO NOT EDIT THIS FILE!', doc_id: DECK, resource_key: '', email: CANARY })]);
-    ok(await eventually(async () => { const d = await ytData(page, ik); return !!d && d.source === 'slides' && d.videoId === DECK; }), 'a dropped .gslides opens its deck');
-    const dd = await ytData(page, ik);
-    ok(!!dd && dd.history[0] && dd.history[0].title === 'Fractions lesson' && /✓ Fractions lesson/.test(await picMenu(page, ik)), `its History row is the file’s name, “Fractions lesson” (${await picMenu(page, ik)})`);
-    const everywhere = await page.evaluate(async () => JSON.stringify({ recs: await window.__board21.store.getAll(), html: document.documentElement.outerHTML }));
-    ok(!everywhere.includes(CANARY), 'the link file’s email is in no record and nowhere on the page');
+    await choosePdf(ik, 'Water cycle.pdf', water);
+    await eventually(async () => (await look(ik)).count === '1 of 3', 20000);
+    await page.route('**/sdk/pdf.mjs', r => r.abort('internetdisconnected'));
+    await page.reload(); await boardUp(page);
+    await eventually(async () => !!(await look(ik)).msg, 15000);
+    const blip = (await look(ik)).msg;
+    await page.unroute('**/sdk/pdf.mjs');
+    await picWin(page, ik).locator('#pnext').click();
+    const back = await eventually(async () => { const L = await look(ik); return L.count === '2 of 3' && !L.msg && await picWin(page, ik).locator('#pg').evaluate(c => c.width > 1); }, 15000);
+    ok(blip === 'Couldn’t show this page.' && back, `PDF.js that couldn’t load once: “${blip}”, then › shows page 2 with no reload (${JSON.stringify(await look(ik))})`);
+    await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), ik);
 
     // A Form sits on the window's own color, light and dark, and its frame is light.
     const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSe1DMaYGBXDDk9PPZdcSWMuplI2WKM2vAMcC6m6_ExDpHG4DQ/viewform';

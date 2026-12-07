@@ -7,7 +7,9 @@
 //   open(src)            a data: URL, Blob, or bytes → a document, with one worker of its own
 //     doc.pages          its page count
 //     doc.size(n)        a promise of page n's { w, h } in points, turned as it shows
-//     doc.draw(n, canvas, { width, height, dpr })   draws page n sharp at width × height CSS px, never over MAX_PIXELS
+//     doc.draw(n, canvas, { width, height, dpr, region })   draws page n sharp at width × height CSS px, never over
+//                        MAX_PIXELS. region: only that part, { x, y, w, h } in CSS px of the page, for a page zoomed
+//                        in past it
 //     doc.close()        ends its worker
 // Every error carries why: 'type' (not a PDF inside), 'big' (over MAX_BYTES), 'password', 'broken', 'old' (the device
 // can't), or 'cancelled' (a newer draw of the same canvas took over). The widget picks the words.
@@ -15,8 +17,11 @@
 // files from this address only, no PDF scripts, no XFA forms, system fonts (no font files fetched), pictures up to
 // 50 million pixels, and errors in one part don't stop the rest. No annotation layer: links in a PDF don't open, and
 // form fields show what was saved in them.
-import './pdfjs/shims.mjs';
-import * as pdfjs from './pdfjs/pdf.min.mjs';
+// After a load that failed, Board21.pdf() asks for this file as "pdf.mjs?try=1" and so on, since a browser keeps a
+// module that failed by its address. The files it loads go with it.
+const tried = new URL(import.meta.url).search;
+await import('./pdfjs/shims.mjs' + tried);
+const pdfjs = await import('./pdfjs/pdf.min.mjs' + tried);
 
 const MAX_BYTES = 10 * 1048576;
 const MAX_PIXELS = 16777216;   // one canvas: iPadOS's limit, 4096 × 4096
@@ -83,19 +88,20 @@ async function open(src) {
       const vp = (await page(n)).getViewport({ scale: 1 });
       return { w: vp.width, h: vp.height };
     },
-    // Drawn on a canvas of its own, then copied at once: the old drawing stays until the new one is ready.
+    // Drawn on a canvas of its own, then copied at once: the old drawing stays until the new one is ready. With a
+    // region, the canvas holds only that part of the page, as sharp.
     async draw(n, canvas, o = {}) {
       if (closed) throw no('cancelled');
       const before = drawing.get(canvas);
       if (before) { try { before.cancel(); } catch (e) { /* done */ } }
       let p;
       try { p = await page(n); } catch (e) { throw no('broken', e); }
-      const one = p.getViewport({ scale: 1 }), dpr = o.dpr || self.devicePixelRatio || 1;
-      let k = (o.width || one.width) / one.width * dpr;
-      const area = one.width * k * one.height * k;
-      if (area > MAX_PIXELS) k *= Math.sqrt(MAX_PIXELS / area) * 0.999;
-      const vp = p.getViewport({ scale: k }), spare = document.createElement('canvas');
-      spare.width = Math.max(1, Math.floor(vp.width)); spare.height = Math.max(1, Math.floor(vp.height));
+      const one = p.getViewport({ scale: 1 }), dpr = o.dpr || self.devicePixelRatio || 1, r = o.region;
+      let k = (o.width || one.width) / one.width * dpr, x = 0, y = 0, w = one.width * k, h = one.height * k;
+      if (r) { x = r.x * dpr; y = r.y * dpr; w = r.w * dpr; h = r.h * dpr; }
+      if (w * h > MAX_PIXELS) { const c = Math.sqrt(MAX_PIXELS / (w * h)) * 0.999; k *= c; x *= c; y *= c; w *= c; h *= c; }
+      const vp = p.getViewport({ scale: k, offsetX: -x, offsetY: -y }), spare = document.createElement('canvas');
+      spare.width = Math.max(1, Math.floor(w)); spare.height = Math.max(1, Math.floor(h));
       const job = p.render({ canvas: spare, viewport: vp });   // (annotations drawn on the page: form fields show what was saved)
       drawing.set(canvas, job);
       try { await job.promise; } catch (e) {

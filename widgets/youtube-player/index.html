@@ -105,6 +105,7 @@
     background: rgba(0, 0, 0, .55); color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
   .round svg, .vbtn svg.fl { stroke: none; fill: currentColor; }
   .round svg { width: 1.6em; height: 1.6em; margin-left: .15em; }
+  #fplay[data-kind="pdf"] svg { margin-left: 0; }
   #bigplay { top: min(50%, calc(100% - var(--clear, 0px) - var(--tap) - 2.3em - 6px)); }   /* (in a short window, above the bar's controls) */
   .vbar { position: absolute; left: 0; right: 0; bottom: var(--clear, 0px); display: flex; align-items: center; gap: .5em; padding: 1.6em .6em .5em; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); color: #fff; transition: opacity .25s; }
   #vid.playing:not(.show) .vbar { opacity: 0; pointer-events: none; }
@@ -146,6 +147,7 @@
   #pgarea { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; overscroll-behavior: contain; cursor: default; }
   #pgarea.pan { cursor: grab; }
   #pg { position: absolute; left: 0; top: 0; display: block; background: #fff; transform-origin: 0 0; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 2px 8px rgba(0, 0, 0, .18); }
+  #pgzoom { position: absolute; left: 0; top: 0; display: block; background: #fff; transform-origin: 0 0; pointer-events: none; }
   #pgmsg { position: absolute; inset: 0; margin: 0; padding: 12px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center;
     color: var(--b21-text); font-weight: 600; line-height: 1.35; text-wrap: balance; pointer-events: none; }
   #pbar { flex: none; display: flex; align-items: center; justify-content: center; gap: .5em; padding: 6px 10px; background: var(--b21-surface); border-top: 1px solid var(--b21-border); }
@@ -209,7 +211,7 @@
     </div>
   </div>
   <div id="pdfv" role="group" hidden>
-    <div id="pgarea" data-b21-nodrag><canvas id="pg" role="img"></canvas><p id="pgmsg" role="status" hidden></p></div>
+    <div id="pgarea" data-b21-nodrag><canvas id="pg" role="img"></canvas><canvas id="pgzoom" aria-hidden="true" hidden></canvas><p id="pgmsg" role="status" hidden></p></div>
     <div id="pbar">
       <button type="button" class="pbtn" id="pprev" aria-label="Previous page" data-t-aria-label="pdf.prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
       <span id="pcount" aria-hidden="true"></span>
@@ -415,7 +417,7 @@
   const ask = $('ask'), link = $('link'), err = $('err'), cancel = $('cancel'), player = $('player'), offline = $('offline');
   const pic = $('pic'), img = $('img'), input = $('file'), wait = $('wait'), tipEl = $('tip'), pasteBtn = $('paste'), boxrow = $('boxrow');
   const vid = $('vid'), vel = $('video'), fstate = $('fstate');
-  const pdfv = $('pdfv'), pgarea = $('pgarea'), pg = $('pg'), pgmsg = $('pgmsg'), pbar = $('pbar'), pcount = $('pcount'), pprev = $('pprev'), pnext = $('pnext');
+  const pdfv = $('pdfv'), pgarea = $('pgarea'), pg = $('pg'), pgzoom = $('pgzoom'), pgmsg = $('pgmsg'), pbar = $('pbar'), pcount = $('pcount'), pprev = $('pprev'), pnext = $('pnext');
   // Paste link reads the clipboard where the browser lets a button do it (read: pictures and text; readText: text).
   const clip = navigator.clipboard, canPaste = !!(clip && (typeof clip.read === 'function' || typeof clip.readText === 'function'));
   const SECONDS = [3, 5, 10, 15];   // Seconds per slide
@@ -1090,10 +1092,13 @@
   const OFFICE_TYPE = /^application\/(msword|rtf|vnd\.ms-(word|excel|powerpoint)|vnd\.openxmlformats-officedocument\.|vnd\.oasis\.opendocument\.)/i;
   const isOffice = f => OFFICE_END.test(f.name || '') || OFFICE_TYPE.test(f.type || '');
   const PDF_SAY = { type: 'pdf.broken', password: 'pdf.password', broken: 'pdf.broken', old: 'pdf.old' };
-  const pdfErr = e => Object.assign(new Error('pdf'), { say: PDF_SAY[e && e.why] || 'pdf.broken' });
+  // What each error says. 'load': PDF.js didn't arrive, as offline before the offline copy is saved.
+  const pdfSay = why => (why === 'load' ? (navigator.onLine === false ? 'offline.title' : 'pdf.page') : PDF_SAY[why] || 'pdf.broken');
+  const pdfErr = e => Object.assign(new Error('pdf'), { why: e && e.why, say: pdfSay(e && e.why) });
   let PDF = null;   // sdk/pdf.mjs, once loaded
+  // (One that can't be read is a browser too old for PDF.js. One that didn't arrive is asked for again next time.)
   async function reader() {
-    if (!PDF) { try { PDF = await Board21.pdf(); } catch (e) { throw pdfErr({ why: 'old' }); } }
+    if (!PDF) { try { PDF = await Board21.pdf(); } catch (e) { throw pdfErr({ why: e && e.name === 'SyntaxError' ? 'old' : 'load' }); } }
     return PDF;
   }
   // A PDF chosen here: checked in order (its size, %PDF- at its start, then PDF.js), opened, and saved. n: take's turn.
@@ -1137,6 +1142,7 @@
   }
 
   let doc = null, docOf = '', docGen = 0, docWhy = '';   // the PDF open in PDF.js (its src), or why it can't open
+  let zoomed = null, zoomDrawn = '';   // the part in view drawn sharp over the page, past MAX_PIXELS: see drawPage
   const sizes = new Map();   // page → its { w, h } in points
   let zoomBy = 1, ox = 0, oy = 0, view = { W: 0, H: 0, dw: 0, dh: 0 }, drawT = 0, drawn = '', pageBad = 0;
   const fmt = n => n.toLocaleString('en-US');   // (numbers follow English rules in every language)
@@ -1146,7 +1152,7 @@
   // The PDF's view, for config.page: the count, the arrows, the page's name for a screen reader, and its drawing.
   function showPdf() {
     const total = pdf.pages, n = Math.min(Math.max(1, config.page || 1), total);
-    if (n !== pageNow) { pageNow = n; zoomBy = 1; ox = oy = 0; pageBad = 0; }
+    if (n !== pageNow) { pageNow = n; zoomBy = 1; ox = oy = 0; pageBad = 0; noZoom(); }
     pdfv.classList.toggle('nobar', config.pageBar === false);
     pdfv.setAttribute('aria-label', pdf.name.replace(/\.pdf$/i, '').trim() || 'PDF');   // (the window's name, as a picture's: its file name)
     pcount.textContent = Board21.t('pdf.pages', { n: fmt(n), total: fmt(total) });
@@ -1165,9 +1171,9 @@
   }
   // The page's place: a message instead of the page, where it can't show (the device, a broken PDF, or this page).
   function message() {
-    const key = docWhy ? PDF_SAY[docWhy] || 'pdf.broken' : pageBad === pageNow ? 'pdf.page' : '';
+    const key = docWhy ? pdfSay(docWhy) : pageBad === pageNow ? 'pdf.page' : '';
     pgmsg.textContent = key ? Board21.t(key) : '';
-    pgmsg.hidden = !key; pg.hidden = !!key;
+    pgmsg.hidden = !key; pg.hidden = !!key; pgzoom.hidden = !!key || !zoomed;
   }
   // PDF.js for the PDF showing: started once (a reload, another tab, another device), then kept until it goes.
   async function openDoc() {
@@ -1187,7 +1193,8 @@
       layoutPdf(); drawSoon(true);
     } catch (e) {
       if (gen !== docGen) return;
-      docWhy = (e && e.why) || (e && e.say === 'pdf.old' ? 'old' : 'broken');
+      docWhy = (e && e.why) || 'broken';
+      if (docWhy === 'load') docOf = '';   // (tried again on the next turn, or going online)
       message();
     }
   }
@@ -1197,6 +1204,7 @@
     if (doc) { try { doc.close(); } catch (e) { /* gone */ } doc = null; }
     sizes.clear(); clearTimeout(drawT);
     if (pg.width > 1) { pg.width = 1; pg.height = 1; }
+    noZoom();
   }
   // Where the page sits, and how big: Whole page or Fit width, times the zoom, moved by ox and oy within the window.
   function layoutPdf() {
@@ -1209,23 +1217,50 @@
     view = { W, H, dw, dh };
     pg.style.width = dw + 'px'; pg.style.height = dh + 'px';
     pg.style.transform = `translate(${ox}px, ${oy}px)`;
+    placeZoom();
     pgarea.classList.toggle('pan', dw > W + 1 || dh > H + 1);
     drawSoon();
   }
   function drawSoon(now) { clearTimeout(drawT); drawT = setTimeout(drawPage, now ? 0 : 150); }
+  // Sharp: at its size on the screen, times devicePixelRatio and the board's zoom. A page that would pass MAX_PIXELS
+  // (iPadOS's limit for a canvas) is drawn whole within it, to show while it moves, and the part in view is drawn
+  // sharp over it (pgzoom) once a gesture ends.
   async function drawPage() {
     if (!doc || !pdf || pdfv.hidden || !view.dw) return;
-    const d = doc, n = pageNow, dpr = (window.devicePixelRatio || 1) * boardZoom(), sig = [n, Math.round(view.dw), Math.round(view.dh), dpr].join(':');
-    if (sig === drawn) return;
+    const d = doc, n = pageNow, dpr = (window.devicePixelRatio || 1) * boardZoom(), { W, H, dw, dh } = view, over = dw * dpr * dh * dpr > PDF.MAX_PIXELS;
+    const sig = over ? [n, 'over', dpr].join(':') : [n, Math.round(dw), Math.round(dh), dpr].join(':');
     try {
-      await d.draw(n, pg, { width: view.dw, height: view.dh, dpr });
+      if (sig !== drawn) {
+        await d.draw(n, pg, { width: dw, height: dh, dpr });
+        if (d !== doc || n !== pageNow) return;
+        drawn = sig;
+        if (pageBad === n) { pageBad = 0; message(); }
+      }
+      if (!over) { noZoom(); return; }
+      const x = Math.max(0, -ox), y = Math.max(0, -oy), r = { x, y, w: Math.min(dw, W - ox) - x, h: Math.min(dh, H - oy) - y };
+      const zsig = [sig, Math.round(dw), Math.round(dh), Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)].join(':');
+      if (zsig === zoomDrawn || r.w < 1 || r.h < 1) return;
+      await d.draw(n, pgzoom, { width: dw, height: dh, dpr, region: r });
       if (d !== doc || n !== pageNow) return;
-      drawn = sig;
-      if (pageBad === n) { pageBad = 0; message(); }
+      zoomDrawn = zsig; zoomed = Object.assign({ dw }, r);
+      pgzoom.hidden = !pgmsg.hidden;
+      placeZoom();
     } catch (e) {
       if (!e || e.why === 'cancelled' || d !== doc || n !== pageNow) return;
       drawn = ''; pageBad = n; message();
     }
+  }
+  // The part in view, drawn sharp (zoomed: { x, y, w, h } in CSS px of the page when it was dw wide), moved and zoomed
+  // with the page until it's drawn again.
+  function placeZoom() {
+    if (!zoomed) return;
+    const f = view.dw / zoomed.dw;
+    pgzoom.style.width = zoomed.w * f + 'px'; pgzoom.style.height = zoomed.h * f + 'px';
+    pgzoom.style.transform = `translate(${ox + zoomed.x * f}px, ${oy + zoomed.y * f}px)`;
+  }
+  function noZoom() {
+    zoomed = null; zoomDrawn = ''; pgzoom.hidden = true;
+    if (pgzoom.width > 1) { pgzoom.width = 1; pgzoom.height = 1; }
   }
   // To page n (the first or last, past them). back: from the end of the next one (the wheel going up), so it shows
   // from its bottom.
@@ -1599,11 +1634,15 @@
   // shows: its name and Show, or a message and Select file….
   const ICONS = { video: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/>',
     pdf: '<path d="M6.5 2.5h7.5l4.5 4.5v14.5h-12z"/><path d="M14 2.5V7h4.5M9 11.5h6M9 15h6M9 18.5h3.5"/>' };
+  // The round button's mark: ▶ plays a video file, and an eye shows a PDF.
+  const MARKS = { video: '<path d="M8 5.2v13.6L19 12z"/>',
+    pdf: '<path fill-rule="evenodd" d="M12 5C7 5 3 8 1.5 12 3 16 7 19 12 19s9-3 10.5-7C21 8 17 5 12 5zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/>' };
   function showFile() {
     const f = fileOf(), isVideo = f === vfile, asking = fview === 'ask', key = (isVideo ? FMSG : PMSG)[fview], kind = isVideo ? 'video' : 'pdf';
     const ic = fstate.querySelector('.ic'), b = $('fplay'), name = isVideo ? 'video.play' : 'show';
     if (ic.dataset.kind !== kind) { ic.dataset.kind = kind; ic.innerHTML = ICONS[kind]; }
     if (b.dataset.tAriaLabel !== name) { b.dataset.tAriaLabel = name; b.setAttribute('aria-label', Board21.t(name)); }
+    if (b.dataset.kind !== kind) { b.dataset.kind = kind; b.querySelector('svg').innerHTML = MARKS[kind]; }
     $('fname').textContent = f.name; $('fname').hidden = !asking;
     $('fmsg').textContent = key ? Board21.t(key, { name: f.name }) : ''; $('fmsg').hidden = !key;
     $('fplay').hidden = !asking; $('fselect').hidden = asking;

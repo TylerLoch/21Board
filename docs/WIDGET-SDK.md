@@ -589,13 +589,15 @@ as it does `cards.js`.
 ### PDFs from a file
 
 `await Board21.pdf()` loads 21Board's PDF reader, `sdk/pdf.mjs`, the first time a widget asks. It is PDF.js, set up
-once and safely. Nothing loads until then.
+once and safely. Nothing loads until then. If it couldn't load, the next call tries again.
 
 - `read(file)` takes a File or Blob of 10 MB at most and resolves with `{ src, bytes }`, where `src` is a `data:` URL
   typed `application/pdf`, ready to save.
 - `open(src)` takes that `src`, or a File or Blob of any size, and resolves with a document: `pages`, `size(n)` for
-  page n's size in points, `draw(n, canvas, { width, height, dpr })`, and `close()`. Each open document has a worker
-  of its own. Close it when the window shows something else.
+  page n's size in points, `draw(n, canvas, { width, height, dpr, region })`, and `close()`. Each open document has a
+  worker of its own. Close it when the window shows something else.
+- `draw` keeps each canvas under 16,777,216 pixels, iPadOS's limit. When a page zoomed in would pass it, pass
+  `region`, the part in view as `{ x, y, w, h }` in CSS pixels of the page, to draw just that part sharp.
 - `supported` is false below iPadOS 26 and Chrome 140, and in a sealed widget.
 
 When a file can't be used, it fails with an Error whose `why` is `type`, `big`, `password`, `broken`, `old`, or

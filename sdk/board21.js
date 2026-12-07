@@ -1092,7 +1092,7 @@
   var emojiBase = /sdk\/board21(\.min)?\.js$/.test(sdkFile) ? sdkFile.replace(/board21(\.min)?\.js$/, '') + 'emoji/' : '';
   // Board21.pdf(): sdk/pdf.mjs, beside this file, loaded on first use (a promise of its reader, kept).
   var pdfBase = /sdk\/board21(\.min)?\.js$/.test(sdkFile) ? sdkFile.replace(/board21(\.min)?\.js$/, '') : '';
-  var pdfReader = null;
+  var pdfReader = null, pdfTries = 0;   // (a browser keeps a module that failed to load, by its address: each try after asks with a new one)
   var emojiScript = null, emojiLayer = null, emojiAsk = null, emojiSeq = 0;
   // Whether the last press came from the keyboard. The picker shows the keyboard's ring only then, or after a key in it.
   var emojiKeys = false;
@@ -1315,8 +1315,8 @@
      *  for, from the SDK's own address. See sdk/pdf.mjs for what it has: supported, MAX_BYTES, read, open. */
     pdf: function () {
       if (!pdfReader) {
-        pdfReader = pdfBase ? import(pdfBase + 'pdf.mjs').then(function (m) { return m.default; }) : Promise.reject(new Error('21Board: the PDF reader is next to sdk/board21.js, in sdk/pdf.mjs.'));
-        pdfReader.catch(function () { pdfReader = null; });
+        pdfReader = pdfBase ? import(pdfBase + 'pdf.mjs' + (pdfTries ? '?try=' + pdfTries : '')).then(function (m) { return m.default; }) : Promise.reject(new Error('21Board: the PDF reader is next to sdk/board21.js, in sdk/pdf.mjs.'));
+        pdfReader.catch(function () { pdfReader = null; pdfTries++; });
       }
       return pdfReader;
     },

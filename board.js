@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.07-5';
-  const BOARD_BUILD = '13aa84f9';
+  const BOARD_BUILD = 'a1936808';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -14461,7 +14461,7 @@
     empty(w) {
       const inst = w && S.insts.get(w.ikey), d = inst && S.data.get(w.ikey);
       if (!inst || !inst.open || inst.widgetId !== VIDEO_ID || S.wins.get(w.ikey) !== w) return null;
-      return !d || (!(typeof d.videoId === 'string' && d.videoId) && !(d.picture && typeof d.picture === 'object' && d.picture.src) && !(d.file && typeof d.file === 'object' && d.file.name) && !(d.pdf && typeof d.pdf === 'object' && d.pdf.src)) ? w : null;
+      return !d || (!(typeof d.videoId === 'string' && d.videoId) && !(d.picture && typeof d.picture === 'object' && d.picture.src) && !(d.file && typeof d.file === 'object' && d.file.name) && !(d.pdf && typeof d.pdf === 'object' && (d.pdf.src || d.pdf.name))) ? w : null;
     },
     deliver(w) {
       const list = w.files;

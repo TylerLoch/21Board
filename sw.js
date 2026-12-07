@@ -15,13 +15,13 @@
 const VERSION = '2026.12.07-5';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '13aa84f9';
+const BUILD = 'a1936808';
 const FILES = {
-  './': '1c01284e7ae95603',
-  'index.html': '1c01284e7ae95603',
-  'board.js': '74fe3fd8cf2bf544',
-  'board-words.js': 'b32b9769dde2b796',
-  'sdk/board21.js': '184db8856a8e85e0',
+  './': '9bcc5afe82d81498',
+  'index.html': '9bcc5afe82d81498',
+  'board.js': '8879403f24ec60db',
+  'board-words.js': '4bb32fca9a507e37',
+  'sdk/board21.js': '1c7c65eaba871945',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': 'f0549bface9f2412',
   'sdk/lab.html': '0f64e592aad54c02',
@@ -38,7 +38,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '2f1d380ab64c73cd',
+  'sdk/app.js': 'd88c3a655c08e118',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': '44d9ee0e295a4a46',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -48,7 +48,7 @@ const FILES = {
   'sdk/emoji/words-ru.json': 'b53aa6c644614d4d',
   'sdk/emoji/words-uk.json': 'd5f39503e36aa0ad',
   'sdk/emoji/LICENSE.txt': '17d2c0aac30505d4',
-  'sdk/pdf.mjs': '36e6fca3ca941ba6',
+  'sdk/pdf.mjs': 'aff05333e11116e8',
   'sdk/pdfjs/pdf.min.mjs': '3a88402882cfa3e7',
   'sdk/pdfjs/pdf.worker.min.mjs': '1e64c8240e54735e',
   'sdk/pdfjs/worker.mjs': '21f144522427f3a0',
@@ -109,9 +109,9 @@ const FILES = {
   'widgets/dice/words.js': '6943019d7028e8fa',
   'widgets/traffic-light/index.html': '3ac73171a0daf974',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
-  'widgets/youtube-player/index.html': '5bce1d52770b0462',
+  'widgets/youtube-player/index.html': '65711436b5fa0034',
   'widgets/youtube-player/video-links.js': 'eb5822fd863afea5',
-  'widgets/youtube-player/words.js': 'b4953569195c4590',
+  'widgets/youtube-player/words.js': '648901dca5bff4d3',
   'widgets/image/index.html': '68cb3be3189cde86',
   'widgets/image/words.js': 'a1ec67b2f97a73f9',
   'widgets/calculator/index.html': 'f25b045e1723e951',
