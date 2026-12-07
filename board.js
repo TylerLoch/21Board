@@ -133,7 +133,9 @@
   // page1: a new board's first page. pageN: a new page, by its place. copy: a duplicated page. anotherDevice: a copy's
   // device name when that device has none. (Merge.read compares "Page 1" itself, in the merge region.) dataName()
   // fills each {name} from vars.
-  const DATA_NAMES = { page1: 'Page 1', pageN: 'Page {n}', anotherDevice: 'another device', copy: '{name} (copy)', photo: 'Photo' };   // (photo: a background photo saved with no name)
+  // test: a widget uploaded in Developer mode (its record stays on this device), and testLabel its name when its file
+  // gives none.
+  const DATA_NAMES = { test: '{label} (test)', testLabel: 'Test widget', page1: 'Page 1', pageN: 'Page {n}', anotherDevice: 'another device', copy: '{name} (copy)', photo: 'Photo' };   // (photo: a background photo saved with no name)
   const dataName = (key, vars = {}) => DATA_NAMES[key].replace(/\{([A-Za-z0-9]+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m));
   // Board Sync's folder and file names, and its notes in the folder. Each device finds them by name.
   const LINK_ROOT = '21Board';               // the folder Board Sync makes in the one chosen (see Link.choose)
@@ -592,7 +594,7 @@
   function rebuildCatalog() {
     catalog = new Map(REGISTRY.map(a => [a.id, a]));
     for (const f of (LAB || NODEV ? [] : S.devFiles.values())) {
-      const widget = normalizeWidget({ id: f.id, name: f.name, entry: 'about:srcdoc', version: f.version, window: f.window, languages: f.languages, color: '#64748b', description: 'Uploaded test widget' }, { dev: true, sealed: true });
+      const widget = normalizeWidget({ id: f.id, name: f.name, entry: 'about:srcdoc', version: f.version, window: f.window, languages: f.languages, color: '#64748b', description: ui('dev.tileHint') }, { dev: true, sealed: true });
       if (widget && !catalog.has(widget.id)) catalog.set(widget.id, widget);
     }
   }
@@ -651,7 +653,7 @@
     async page(id) {
       const f = S.devFiles.get(id);
       let sdk;
-      try { sdk = await this.sdk(); } catch (err) { return this.note('This widget can’t start', 'Couldn’t load the widget SDK. Connect to the Internet, then reload.'); }
+      try { sdk = await this.sdk(); } catch (err) { return this.note(ui('dev.noSdkTitle'), ui('dev.noSdkText')); }
       const tag = `<script>${sdk.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')}</script>`;
       // (Inter once, after the policy, outside the file's own markup: a comment in the file can't swallow it. A slow
       // font doesn't hold up the start: after 1.5 s the widget starts without it, and gets it next time.)
@@ -668,9 +670,9 @@
     // What its window shows: its page, or a note if its page left (see Win.onFrameLoad) or it stopped
     // responding last time (see begin).
     async start(id, left) {
-      if (left) return this.note('This test widget left its page', 'A test widget can’t go to another address or reload. Upload its file again.');
+      if (left) return this.note(ui('dev.leftTitle'), ui('dev.leftText'));
       const html = await this.page(id);
-      return this.begin(id) ? html : this.note('This test widget wasn’t started', 'It stopped responding last time. Fix it, then upload it again.');
+      return this.begin(id) ? html : this.note(ui('dev.frozeTitle'), ui('dev.frozeText'));
     },
     // A file that hangs (an endless loop) can freeze the whole board where the browser runs it in the board's own
     // process (iPad Safari; Chrome where sandboxed frames aren't kept apart), and its window reopens on every
@@ -708,28 +710,28 @@
     // Reads an uploaded file and keeps it; its window opens, or its open windows start again with it.
     // Throws, with a message to show, if the file can't be used.
     async add(file, side) {
-      if (location.protocol === 'file:') throw new Error('To upload a widget, open 21Board from its web address.');
-      if (!/\.html?$/i.test(file.name || '') && file.type !== 'text/html') throw new Error('Choose the widget’s .html file.');
-      if (file.size > DEV_FILE_MAX) throw new Error(`This file is ${fmtBytes(file.size)}. A widget file can be at most 5 MB.`);
+      if (location.protocol === 'file:') throw new Error(ui('error.uploadFromDisk'));
+      if (!/\.html?$/i.test(file.name || '') && file.type !== 'text/html') throw new Error(ui('error.uploadNotHtml'));
+      if (file.size > DEV_FILE_MAX) throw new Error(ui('error.uploadTooBig', { size: fmtBytes(file.size) }));
       const src = await file.text();
-      if (src.includes('\0') || !/<[a-z!]/i.test(src)) throw new Error('This file isn’t a web page. Choose the widget’s .html file.');
+      if (src.includes('\0') || !/<[a-z!]/i.test(src)) throw new Error(ui('error.uploadNotPage'));
       // Its manifest block, if it has one. (A parsed copy: nothing in it runs or loads.)
       const doc = new DOMParser().parseFromString(src, 'text/html');
       let m = null;
       try { const el = doc.getElementById('board21-widget'); m = el && JSON.parse(el.textContent); } catch (e) { /* not valid JSON: as if there were none */ }
       if (!m || typeof m !== 'object' || Array.isArray(m)) m = {};
-      const label = String(m.name || doc.title || file.name.replace(/\.html?$/i, '')).trim().slice(0, 60) || 'Test widget';
+      const label = String(m.name || doc.title || file.name.replace(/\.html?$/i, '')).trim().slice(0, 60) || DATA_NAMES.testLabel;
       // 'dev-' and the widget's own id (or its name). (A registered widget with the same id would win: an upload
       // never stands in for one.)
       const slug = String(ID_RE.test(m.id || '') ? m.id : label).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '') || 'widget';
       const id = ('dev-' + slug).slice(0, 64).replace(/-+$/, '');
-      const rec = { id, name: label + ' (test)', file: String(file.name).slice(0, 120), size: file.size, src, version: String(m.version || '').slice(0, 40),
+      const rec = { id, name: dataName('test', { label }), file: String(file.name).slice(0, 120), size: file.size, src, version: String(m.version || '').slice(0, 40),
         window: m.window && typeof m.window === 'object' && !Array.isArray(m.window) ? m.window : null,
         languages: Array.isArray(m.languages) ? m.languages.slice(0, 8).map(String) : null, at: Date.now() };
       Writer.put(Keys.devfile(id), 'devfile', rec);
       this.forget(id);   // (a new upload starts, even if the last one froze the board)
       this.apply(id, rec);
-      if (Array.from(S.insts.values()).some(i => i.widgetId === id && i.open)) toast(`${rec.name} is updated.`);
+      if (Array.from(S.insts.values()).some(i => i.widgetId === id && i.open)) toast(ui('dev.updated', { name: rec.name }));
       else openWidget(id, { side });
     },
     remove(id) {
@@ -13839,7 +13841,7 @@
       S.sw.updateReady = update;
       Picker.renderControls();
       status();
-      if (first) toast('A new version of 21Board is ready.', { action: 'Update', onAction: askUpdate, dismiss: 'Later', timeout: 20000 });
+      if (first) toast(ui('update.ready'), { action: ui('update.start'), onAction: askUpdate, dismiss: ui('update.later'), timeout: 20000 });
     };
     // A copy's {version, build, copy}. (null: it didn't answer. No build: a copy saved by a version from before
     // builds.) copy false: its files aren't all saved any more. It saves them again and then answers once more;
@@ -13930,9 +13932,9 @@
   async function askUpdate() {
     if (Writer.failing) { Writer.retry(); await Writer.settled(3000); }   // (one more try)
     const unsaved = SaveNote.state();
-    if (unsaved && !await dialog({ title: 'Update 21Board now?',
-      message: unsaved === 'unsaved' ? 'Your latest changes aren’t saved yet. Update now and they’ll be lost.' : 'This board isn’t being saved. Update now and it’ll be lost.',
-      actions: [{ label: 'Update', value: true, kind: 'danger' }, { label: 'Later', value: false }] })) return;
+    if (unsaved && !await dialog({ title: ui('update.title'),
+      message: unsaved === 'unsaved' ? ui('update.unsaved') : ui('update.notSaving'),
+      actions: [{ label: ui('update.start'), value: true, kind: 'danger' }, { label: ui('update.later'), value: false }] })) return;
     applyUpdate();
   }
 
@@ -13960,7 +13962,7 @@
     const record = () => { try { localStorage.setItem(KEY, JSON.stringify({ version: BOARD_VERSION, build: BOARD_BUILD })); } catch (e) { /* it may be said again */ } };
     if (!(last && last.build) && !ranBefore) { record(); return; }   // a new device
     if (document.visibilityState !== 'visible') { document.addEventListener('visibilitychange', () => updatedNote(ranBefore), { once: true }); return; }
-    if (toast(`Updated to ${BOARD_VERSION}.`, { minor: true })) record();
+    if (toast(ui('update.done', { version: BOARD_VERSION }), { minor: true })) record();
   }
 
   /*
@@ -14329,7 +14331,7 @@
         if (empty.connected) this.deliver(empty);
         return true;
       }
-      if (all.length > pics.length) toast(reason === 'paste' ? 'Opened 10 pictures. Paste the rest again.' : 'Opened 10 pictures. Drop the rest again.');
+      if (all.length > pics.length) toast(reason === 'paste' ? ui('paste.tooManyPasted') : ui('paste.tooManyDropped'));
       for (const file of pics) {
         const ik = openWidget(VIDEO_ID, { fresh: true, at: at || undefined }), w = ik && S.wins.get(ik);
         if (!w) continue;
@@ -14861,13 +14863,13 @@
   // can't be opened or read, or start-up throws, the cover says so: never an empty board that looks ready.
   // It is made here, not in index.html, so it also shows when the page and this script are different versions.
   const Startup = {
-    el: null, ready: false, failed: null, says: 'Opening your board…',
+    el: null, ready: false, failed: null, says: null,   // (what the cover says after 1.5 s: mixedStart’s words, else startup.opening, read when shown)
     cover() {
       const el = this.el = document.createElement('div');
       el.id = 'startup';
       el.style.cssText = 'position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:16px;color:var(--muted,#6b7280);font-size:18px';
       document.body.appendChild(el);
-      setTimeout(() => { if (this.el === el && !this.failed) el.textContent = this.says; }, 1500);
+      setTimeout(() => { if (this.el === el && !this.failed) el.textContent = this.says || ui.boot('startup.opening', 'Opening your board…'); }, 1500);
     },
     done() { if (this.el) this.el.remove(); this.el = null; this.failed = null; this.ready = true; },
     // opts.storage: the board couldn't be opened or read. The teacher can try again (a reload), or carry on
@@ -14881,11 +14883,12 @@
       const why = String((err && [err.name, err.message].filter(Boolean).join(': ')) || err || 'Unknown').slice(0, 200);
       el.style.background = 'rgba(0, 0, 0, .45)';
       el.setAttribute('role', 'alertdialog');
-      el.setAttribute('aria-label', '21Board couldn’t open your board');
-      el.innerHTML = `<div class="modal-card"><h3>${opts.storage ? '21Board couldn’t open your board' : '21Board couldn’t start'}</h3>
-        <p>Nothing was changed. Your board is still saved on this device. Try again. If this keeps happening, restart the device or tell your school’s IT.</p>
-        <div class="modal-actions"><button class="btn primary" data-go="retry">Try again</button>
-          ${opts.storage ? '<button class="btn choice" data-go="on">Use 21Board without saving<small>An empty board for now. Your saved board isn’t touched.</small></button>' : ''}</div>
+      // (ui.boot: this card shows even when board-words.js didn’t load, in English then. Details for IT stays English.)
+      el.setAttribute('aria-label', ui.boot('startup.openFailed', '21Board couldn’t open your board'));
+      el.innerHTML = `<div class="modal-card"><h3>${esc(opts.storage ? ui.boot('startup.openFailed', '21Board couldn’t open your board') : ui.boot('startup.startFailed', '21Board couldn’t start'))}</h3>
+        <p>${esc(ui.boot('startup.failedText', 'Nothing was changed. Your board is still saved on this device. Try again. If this keeps happening, restart the device or tell your school’s IT.'))}</p>
+        <div class="modal-actions"><button class="btn primary" data-go="retry">${esc(ui.boot('common.tryAgain', 'Try again'))}</button>
+          ${opts.storage ? `<button class="btn choice" data-go="on">${esc(ui.boot('startup.noSave', 'Use 21Board without saving'))}<small>${esc(ui.boot('startup.noSaveHint', 'An empty board for now. Your saved board isn’t touched.'))}</small></button>` : ''}</div>
         <p style="font-size:12px;margin:14px 0 0;overflow-wrap:anywhere">Details for IT: ${esc(why)} · 21Board ${esc(RELEASE)}${pageBuild() === BOARD_BUILD ? '' : esc(` on a page from ${pageBuild() || 'an earlier version'}`)}</p></div>`;
       $('[data-go="retry"]', el).focus();
       return (this.failed = new Promise(resolve => {
@@ -14921,7 +14924,7 @@
       sessionStorage.setItem('21board-mixed', mix);
     } catch (e) { return false; }
     console.warn(`21Board: the page (${pageBuild() || 'an earlier version'}), board.js (${BOARD_BUILD}), and board-words.js (${wordsBuild() || 'missing'}) are different builds: starting again`);
-    Startup.says = 'Updating 21Board…';
+    Startup.says = ui.boot('startup.updating', 'Updating 21Board…');
     const soon = (p, ms) => Promise.race([p, sleep(ms)]);
     try {
       const sws = /^https?:$/.test(location.protocol) && navigator.serviceWorker;
@@ -14980,7 +14983,7 @@
         if (!LAB) {
           console.error('21Board: storage is blocked', err);
           Store.failed = 'blocked';
-          toast('This browser is blocking storage. Nothing will be saved. Use a normal window, not a private one.', { timeout: 10000 });
+          toast(ui('startup.storageBlocked'), { timeout: 10000 });
         }
       }
       // (window numbers, while no other tab is open or starting; then this tab holds the lock shared for its life, so a

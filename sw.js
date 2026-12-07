@@ -313,9 +313,10 @@ self.addEventListener('fetch', event => {
       const board = req.destination === 'document' && await cache.match('index.html');
       if (board) return board;
       // One of this version's own files, or the board: the copy isn't there. Anything else in a window was never
-      // part of it.
-      return req.destination === 'document' || PRECACHE.some(file => address(file) === url.origin + url.pathname) ? offlinePage('Not available offline yet', 'Connect to the internet once so 21Board can save this for offline use.')
-        : offlinePage('This widget needs a connection', 'Only the widgets in 21Board’s own list are kept for offline use.');
+      // part of it. (Each text is a mirror of its row in board-words.js, which a worker can’t read. node tools/words.js
+      // checks that they match.)
+      return req.destination === 'document' || PRECACHE.some(file => address(file) === url.origin + url.pathname) ? offlinePage(/* words: offline.notYetTitle */ 'Not available offline yet', /* words: offline.notYetText */ 'Connect to the internet once so 21Board can save this for offline use.')
+        : offlinePage(/* words: offline.widgetTitle */ 'This widget needs a connection', /* words: offline.widgetText */ 'Only the widgets in 21Board’s own list are kept for offline use.');
     }
   })());
 });

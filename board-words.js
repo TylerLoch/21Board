@@ -1155,6 +1155,14 @@ self.BOARD21_WORDS = {
       en: 'Transaction aborted' },
     'error.folderUnavailable': { note: 'An error, shown after Couldn’t read that copy, when the Google Drive folder can’t be reached.',
       en: 'The folder isn’t available.' },
+    'error.uploadFromDisk': { note: 'Why a test widget’s file can’t be used, in a dialog. 21Board was opened from a file on the device.',
+      en: 'To upload a widget, open 21Board from its web address.' },
+    'error.uploadNotHtml': { note: 'Why a test widget’s file can’t be used, in a dialog. Keep “.html” as it is.',
+      en: 'Choose the widget’s .html file.' },
+    'error.uploadTooBig': { note: 'Why a test widget’s file can’t be used, in a dialog. {size} is the file’s size, such as 6.2 MB.', fill: { size: '6.2 MB' },
+      en: 'This file is {size}. A widget file can be at most 5 MB.' },
+    'error.uploadNotPage': { note: 'Why a test widget’s file can’t be used, in a dialog. Keep “.html” as it is.',
+      en: 'This file isn’t a web page. Choose the widget’s .html file.' },
 
     // ---- Board shape and scale (sections 6a and 12)
     'shape.hint.text': { note: 'A tip in the margin when a widescreen board leaves much of the window empty. The bold part is its heading. Keep the <b> tags.',
@@ -2054,7 +2062,75 @@ self.BOARD21_WORDS = {
     'merge.undoneSynced': { note: 'A message after Board Sync’s Undo.',
       en: 'Undone. Your other devices get this too.' },
     'merge.changedOn': { note: 'A Board Sync message when a page is shown again. {names} is one or more device names, joined as a list. {when} is a time, such as at 9:42 AM.', fill: { names: 'the laptop', when: 'at 9:42 AM' },
-      en: 'Changed on {names} {when}.' }
+      en: 'Changed on {names} {when}.' },
+
+    // ---- Developer mode (section 15b)
+    'dev.tileHint': { note: 'Developer mode only. Tooltip and screen reader hint on a widget the teacher uploaded to test, in the Widget Picker.',
+      en: 'Uploaded test widget' },
+    'dev.noSdkTitle': { note: 'Developer mode only. Bold title inside a test widget’s window when the code every widget runs on didn’t load.',
+      en: 'This widget can’t start' },
+    'dev.noSdkText': { note: 'Line under “This widget can’t start”. The SDK is the code every widget runs on.',
+      en: 'Couldn’t load the widget SDK. Connect to the Internet, then reload.' },
+    'dev.leftTitle': { note: 'Developer mode only. Bold title inside a test widget’s window after it tried to open another page.',
+      en: 'This test widget left its page' },
+    'dev.leftText': { note: 'Line under “This test widget left its page”.',
+      en: 'A test widget can’t go to another address or reload. Upload its file again.' },
+    'dev.frozeTitle': { note: 'Developer mode only. Bold title inside a test widget’s window when it froze the board last time.',
+      en: 'This test widget wasn’t started' },
+    'dev.frozeText': { note: 'Line under “This test widget wasn’t started”.',
+      en: 'It stopped responding last time. Fix it, then upload it again.' },
+    'dev.updated': { note: 'Developer mode only. Message after a test widget is uploaded again while its window is open. {name} is its name, such as Counter (test).', fill: { name: 'Counter (test)' },
+      en: '{name} is updated.' },
+
+    // ---- Updates (section 15)
+    'update.ready': { note: 'Message when a new version of 21Board has downloaded. Update and Later sit beside it for 20 seconds.',
+      en: 'A new version of 21Board is ready.' },
+    'update.start': { note: 'Button on the new version message and in the dialog after it. A verb that starts 21Board again on the new version.', max: 12,
+      en: 'Update' },
+    'update.later': { note: 'Button on the new version message and in the dialog after it. Leaves the update until 21Board next starts.', max: 11,
+      en: 'Later' },
+    'update.title': { note: 'Title of the dialog after Update, when the board isn’t all saved.',
+      en: 'Update 21Board now?' },
+    'update.unsaved': { note: 'Line in the “Update 21Board now?” dialog when the latest changes haven’t been saved yet.',
+      en: 'Your latest changes aren’t saved yet. Update now and they’ll be lost.' },
+    'update.notSaving': { note: 'Line in the “Update 21Board now?” dialog when this board isn’t saved at all, such as in a private window.',
+      en: 'This board isn’t being saved. Update now and it’ll be lost.' },
+    'update.done': { note: 'Message the first time a new version opens. {version} is its number, such as 2026.12.01-46.', fill: { version: '2026.12.01-46' },
+      en: 'Updated to {version}.' },
+
+    // ---- Paste and drop (section 15c)
+    'paste.tooManyPasted': { note: 'Message after more than 10 pictures are pasted at once. Only the first 10 open.',
+      en: 'Opened 10 pictures. Paste the rest again.' },
+    'paste.tooManyDropped': { note: 'Message after more than 10 pictures are dropped on the board at once. Only the first 10 open.',
+      en: 'Opened 10 pictures. Drop the rest again.' },
+
+    // ---- Start-up (section 16)
+    'startup.opening': { note: 'Shown alone on the screen while 21Board opens, if that takes more than a second and a half.',
+      en: 'Opening your board…' },
+    'startup.openFailed': { note: 'Title of the card when the saved board can’t be read. Screen readers also say it as the name of both start-up cards.',
+      en: '21Board couldn’t open your board' },
+    'startup.startFailed': { note: 'Title of the card when something went wrong while 21Board started.',
+      en: '21Board couldn’t start' },
+    'startup.failedText': { note: 'Line on both start-up cards, under the title. Its “Try again” names the button under it.', noList: true,
+      en: 'Nothing was changed. Your board is still saved on this device. Try again. If this keeps happening, restart the device or tell your school’s IT.' },
+    'startup.noSave': { note: 'Choice on the card when the saved board can’t be read. Opens an empty board that isn’t saved.', max: 37,
+      en: 'Use 21Board without saving' },
+    'startup.noSaveHint': { note: 'Small line under “Use 21Board without saving”.',
+      en: 'An empty board for now. Your saved board isn’t touched.' },
+    'startup.updating': { note: 'Shown alone on the screen while 21Board gets its newest files and starts again.',
+      en: 'Updating 21Board…' },
+    'startup.storageBlocked': { note: 'Message as 21Board starts, when the browser lets it save nothing, such as in a private window.',
+      en: 'This browser is blocking storage. Nothing will be saved. Use a normal window, not a private one.' },
+
+    // ---- Offline (sections 15 and 16)
+    'offline.notYetTitle': { note: 'Bold title of the page shown offline before 21Board has saved itself on this device.',
+      en: 'Not available offline yet' },
+    'offline.notYetText': { note: 'Line under “Not available offline yet”.',
+      en: 'Connect to the internet once so 21Board can save this for offline use.' },
+    'offline.widgetTitle': { note: 'Bold title in a widget’s window offline, for a widget that isn’t one of 21Board’s own.',
+      en: 'This widget needs a connection' },
+    'offline.widgetText': { note: 'Line under “This widget needs a connection”.',
+      en: 'Only the widgets in 21Board’s own list are kept for offline use.' }
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.']
 };
