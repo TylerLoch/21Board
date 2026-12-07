@@ -593,14 +593,15 @@ once and safely. Nothing loads until then.
 
 - `read(file)` takes a File or Blob of 10 MB at most and resolves with `{ src, bytes }`, where `src` is a `data:` URL
   typed `application/pdf`, ready to save.
-- `open(src)` resolves with a document: `pages`, `size(n)` for page n's size in points, `draw(n, canvas, { width,
-  height, dpr })`, and `close()`. Each open document has a worker of its own. Close it when the window shows something
-  else.
+- `open(src)` takes that `src`, or a File or Blob of any size, and resolves with a document: `pages`, `size(n)` for
+  page n's size in points, `draw(n, canvas, { width, height, dpr })`, and `close()`. Each open document has a worker
+  of its own. Close it when the window shows something else.
 - `supported` is false below iPadOS 26 and Chrome 140, and in a sealed widget.
 
 When a file can't be used, it fails with an Error whose `why` is `type`, `big`, `password`, `broken`, `old`, or
 `cancelled`. Say each in your own words, from your words table. A PDF saved in your content syncs as a picture does,
-through Board Sync's `Photos/` folder. The board keeps PDF.js for offline use.
+through Board Sync's `Photos/` folder. Over 10 MB, keep it out of your content. The Player opens one from where it is,
+as it does a video file. The board keeps PDF.js for offline use.
 
 **For IT:** PDF.js runs no PDF scripts and fetches nothing. Its WebAssembly and color files come from 21Board's own
 address.

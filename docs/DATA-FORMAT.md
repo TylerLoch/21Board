@@ -755,6 +755,12 @@ count, and `w` and `h` its first page's size in points. Its config adds `page`, 
 `"width"`), and `pageBar`, each saved once changed. In Board Sync and Board history, a PDF goes through `Photos/` as a
 picture does, as `<fingerprint>.pdf`. An older release reads it as no video.
 
+A PDF over 10 MB has no `src`: `pdf: { name, bytes, pages, w, h }`. No `src` means the PDF is on this device only. It
+opens like a video file, from where it is, found by its `fileKey` (name and size) in the `21Board files` database,
+and the window asks for it where that has nothing. Its `name` is never empty and `bytes` is over 10,485,760. Nothing
+of it goes to `Photos/`, an export, Board history, or another device, beyond these fields. Another device shows its
+name and asks for the file.
+
 A Picture window (`image`) saved `{ src, w, h, name, bytes }`, or `{ src: null }` for no picture, with the config
 `{ fit }`. In Developer mode, Old Picture still opens one.
 
@@ -1200,11 +1206,13 @@ gets the photo from `Photos/` in the folder this device is linked to, or from th
 Otherwise the device keeps its own. To give a board to someone, use Export, since the board files in the folder
 don't hold their photos. Exports, backups, and Board history work as before, with the photo inside or left out.
 
-**Pictures in windows.** A device file, and a Board history copy in the folder, names each picture in a window's
+**Pictures and PDFs in windows.** A device file, and a Board history copy in the folder, names each picture in a window's
 content in `Photos/` instead of holding it. A picture is a base64 `data:` URL in a top-level field of `data`, or one
 field down, such as a Player's `picture.src`, at least 32,768 and under 16e6 characters long. Its first bytes make it a PNG, JPEG, GIF, WebP, AVIF, or PDF. Its base64 is
 standard, so the picture read back is the same string. Board history keeps each picture of 32,768 characters or more
-once, too. The rule holds for every widget. Anything else stays in the file, a small icon too.
+once, too. The rule holds for every widget. Anything else stays in the file, a small icon too. A PDF counts as a
+picture here, as `<fingerprint>.pdf`. A device on 2026.11.18-15 to 2026.12.07-3 can't read one: it skips that window and
+merges the rest, never taking the skip as a deletion, and its tidy never deletes a `.pdf`.
 
 ```js
 "data": { "videoId": null, "videoUrl": "", "picture": { "src": { "b21photo": "3fa9c1d2e4b5a6f70123456789abcdef.gif" }, "w": 480, "h": 360, "name": "Volcano.gif", "bytes": 61234 }, "history": [] },
