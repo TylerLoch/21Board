@@ -7076,21 +7076,21 @@
   async function exportFlow() {
     const n = Pages.ids().length;
     const kind = await dialog(n < 2 ? {
-      title: 'Export board',
-      message: 'Save a .21board file you can import later or share with another teacher.' + appsOwnWork('apps.ownWork.file'),
+      title: ui('common.exportBoard'),
+      message: ui('export.intro') + appsOwnWork('apps.ownWork.file'),
       actions: [
-        { label: 'Full backup', sub: 'Every window and its content, even closed ones', value: 'full', kind: 'primary', choice: true },
-        { label: 'Blank template', sub: 'Window layout and widget settings, without content', value: 'template', choice: true },
-        { label: 'Cancel', value: null }
+        { label: ui('export.full'), sub: ui('export.fullHint'), value: 'full', kind: 'primary', choice: true },
+        { label: ui('export.template'), sub: ui('export.templateHint'), value: 'template', choice: true },
+        { label: ui('common.cancel'), value: null }
       ]
     } : {
-      title: 'Export',
-      message: 'Save a .21board file you can import later or share with another teacher.' + appsOwnWork('apps.ownWork.file'),
+      title: ui('export.title'),
+      message: ui('export.intro') + appsOwnWork('apps.ownWork.file'),
       actions: [
-        { label: `All ${n} pages`, sub: 'A full backup of every page', value: 'all', kind: 'primary', choice: true },
-        { label: 'This page', sub: `A full backup of “${S.board.name}” only`, value: 'full', choice: true },
-        { label: 'This page as a blank template', sub: 'Window layout and widget settings, without content', value: 'template', choice: true },
-        { label: 'Cancel', value: null }
+        { label: ui('export.allPages', { n }), sub: ui('export.allPagesHint'), value: 'all', kind: 'primary', choice: true },
+        { label: ui('export.thisPage'), sub: ui('export.thisPageHint', { name: S.board.name }), value: 'full', choice: true },
+        { label: ui('export.thisPageTemplate'), sub: ui('export.templateHint'), value: 'template', choice: true },
+        { label: ui('common.cancel'), value: null }
       ]
     });
     if (kind) await doExport(kind);
@@ -7099,7 +7099,7 @@
   // The page shown (b: another page, from its stored records). Throws if the page shown changed meanwhile.
   async function buildExport(kind, b = S.boardId, opts = {}) {
     const gen = Pages.gen, read = await readForExport();
-    if (gen !== Pages.gen) throw new Error('The page changed while it was being read. Try again.');
+    if (gen !== Pages.gen) throw new Error(ui('error.pageChanged'));
     return pageExport(kind, b, read, opts);
   }
   // The pins as they are now: S.pins, with the pin changes not saved yet over it. By wid: { ik, inst, data, conf },
@@ -7224,7 +7224,7 @@
   // still lacks some is named in missing (and the file isn't counted as a backup: see doExport).
   async function buildAllExport(missing = [], missingPins = []) {
     const ids = Pages.ids(), gen = Pages.gen, read = await readForExport();
-    if (gen !== Pages.gen) throw new Error('The page changed while it was being read. Try again.');
+    if (gen !== Pages.gen) throw new Error(ui('error.pageChanged'));
     const pins = pinsNow(read.unread);
     for (const p of pins.values()) if (p.unread) missingPins.push(p.inst.name);
     const main = pageExport('full', S.boardId, read, { allPins: true, pins });
@@ -7263,14 +7263,14 @@
     let handle = null;
     if (typeof window.showSaveFilePicker === 'function') {
       try {
-        handle = await window.showSaveFilePicker({ suggestedName: filename, types: [{ description: '21Board file', accept: { 'application/x-21board': ['.21board'] } }] });
+        handle = await window.showSaveFilePicker({ suggestedName: filename, types: [{ description: ui('export.fileType'), accept: { 'application/x-21board': ['.21board'] } }] });
       } catch (err) {
         if (err && err.name === 'AbortError') return false; // cancelled: nothing saved, nothing recorded
         handle = null;                                       // not allowed here: use a download instead
       }
     }
     // A kiosk shows no downloads, so a download would vanish into its Downloads folder unseen: only the Save dialog.
-    if (KIOSK && !handle) { toast('Export needs the Save dialog, which this kiosk doesn’t allow.'); return false; }
+    if (KIOSK && !handle) { toast(ui('export.kioskNoSave')); return false; }
     const missing = [], missingPins = [];
     try {
       const text = JSON.stringify(kind === 'all' ? await buildAllExport(missing, missingPins) : await buildExport(kind, S.boardId, { allPins: kind === 'full' && pages < 2, missing: kind === 'full' ? missingPins : undefined }), null, 2);
@@ -7289,20 +7289,20 @@
       // that lacks part of a page that couldn't be read.)
       if (missing.length) {
         const names = missing.map(b => `“${Pages.name(b)}”`).join(', ');
-        toast(`Exported, but part of ${missing.length === 1 ? 'the page' : 'the pages'} ${names} couldn’t be read on this device, so ${missing.length === 1 ? 'it isn’t' : 'they aren’t'} all in the file.`, { timeout: 0, action: 'OK', noTranslate: true });
+        toast(ui('export.partMissingPages', { n: missing.length, names }), { timeout: 0, action: ui('common.ok'), noTranslate: true });
         return true;
       }
       if (missingPins.length) {   // (pins only)
-        const names = andList(Array.from(new Set(missingPins)).map(n => `“${n}”`));
-        toast(`Exported, but part of ${names} couldn’t be read on this device, so ${missingPins.length === 1 ? 'it isn’t' : 'they aren’t'} all in the file.`, { timeout: 0, action: 'OK', noTranslate: true });
+        const names = ui.list(Array.from(new Set(missingPins)).map(n => `“${n}”`));
+        toast(ui('export.partMissingPins', { n: missingPins.length, names }), { timeout: 0, action: ui('common.ok'), noTranslate: true });
         return true;
       }
       if (kind === 'all' || (kind === 'full' && pages < 2)) updateSettings({ lastBackupAt: Date.now() });
-      toast(kind === 'template' ? 'Template exported.' : kind === 'all' ? `All ${pages} pages exported.` : pages > 1 ? 'Page exported.' : 'Board exported.');
+      toast(kind === 'template' ? ui('export.doneTemplate') : kind === 'all' ? ui('export.doneAll', { n: pages }) : pages > 1 ? ui('export.donePage') : ui('export.doneBoard'));
       return true;
     } catch (err) {
       console.error(err);
-      toast('Couldn’t export. ' + (err.message || err));
+      toast(ui('export.failed', { why: err.message || err }));
       return false;
     }
   }
@@ -7374,9 +7374,9 @@
   // opts.history: a Board history version being gone back to (its Recently unpinned entries are read, §3.4).
   function parseBoardFile(text, opts = {}) {
     let j;
-    try { j = JSON.parse(text); } catch (e) { throw new Error('This file is damaged or isn’t a 21Board file.'); }
-    if (!j || typeof j !== 'object' || j.format !== '21board') throw new Error('This isn’t a 21Board file.');
-    if (typeof j.formatVersion === 'number' && j.formatVersion > FORMAT_READ) throw new Error('This file was made by a newer version of 21Board. Update 21Board and try again.');
+    try { j = JSON.parse(text); } catch (e) { throw new Error(ui('error.damagedFile')); }
+    if (!j || typeof j !== 'object' || j.format !== '21board') throw new Error(ui('error.notBoardFile'));
+    if (typeof j.formatVersion === 'number' && j.formatVersion > FORMAT_READ) throw new Error(ui('error.newerFile'));
     j.instances = fromMoved(j.instances);
     if (Array.isArray(j.pages)) for (const e of j.pages) if (e && typeof e === 'object' && !e.main) e.instances = fromMoved(e.instances);
     if (j.pinned && Array.isArray(j.pinned.instances)) j.pinned = Object.assign({}, j.pinned, { instances: j.pinned.instances.map(movedPin) });
@@ -7432,13 +7432,13 @@
       viewport: j.viewport && j.viewport.width > 0 && j.viewport.height > 0 ? { w: j.viewport.width, h: j.viewport.height } : null,
       photo: (() => {
         const m = j.kind !== 'template' && j.media && j.media.background;   // templates never carry a photo (it may show the class)
-        return validPhoto(m) ? { data: m.data, w: +m.w, h: +m.h, bytes: +m.bytes || 0, name: String(m.name || 'Photo').slice(0, 80), addedAt: +m.addedAt || Date.now() } : null;
+        return validPhoto(m) ? { data: m.data, w: +m.w, h: +m.h, bytes: +m.bytes || 0, name: String(m.name || DATA_NAMES.photo).slice(0, 80), addedAt: +m.addedAt || Date.now() } : null;
       })(),
       // A Board Sync device file names its photo instead: a file in the folder's Photos folder (Link.photoIn
       // reads it). Only a plain fingerprint name (PHOTO_FILE_RE) counts; any other says nothing about a photo.
       photoRef: (() => {
         const m = j.kind !== 'template' && j.media && j.media.background;
-        return m && typeof m === 'object' && !m.data && PHOTO_FILE_RE.test(m.file || '') ? { file: m.file, w: +m.w || 0, h: +m.h || 0, bytes: +m.bytes || 0, name: String(m.name || 'Photo').slice(0, 80), addedAt: +m.addedAt || 0 } : null;
+        return m && typeof m === 'object' && !m.data && PHOTO_FILE_RE.test(m.file || '') ? { file: m.file, w: +m.w || 0, h: +m.h || 0, bytes: +m.bytes || 0, name: String(m.name || DATA_NAMES.photo).slice(0, 80), addedAt: +m.addedAt || 0 } : null;
       })(),
       photoLook: j.media && j.media.background ? normalizePhotoSettings(j.media.look || {}) : null,
       instances,
@@ -7462,7 +7462,7 @@
     if (!await Lock.letIn(file)) return;   // locked: refused, or unlock first (section 12b)
     let parsed;
     try { parsed = parseBoardFile(await file.text()); } catch (err) {
-      await dialog({ title: Welcome.on ? 'Can’t open this file' : 'Can’t import this file', message: err.message, actions: [{ label: 'OK', value: true, kind: 'primary' }] });
+      await dialog({ title: ui(Welcome.on ? 'import.cantOpenTitle' : 'import.cantImportTitle'), message: err.message, actions: [{ label: ui('common.ok'), value: true, kind: 'primary' }] });
       return;
     }
     // (a device file names its photo and its windows' pictures: this device's own, or the ones in Photos)
@@ -7472,20 +7472,22 @@
     if (Link.supported) await Link.photoIn(parsed);
     const openCount = parsed.instances.filter(i => i.open).length;
     const missing = new Set(parsed.instances.filter(i => !getWidget(i.widgetId)).map(i => i.widgetId));
-    const what = parsed.kind === 'template' ? 'a blank template' : 'a full backup';
+    const template = parsed.kind === 'template';
     // Replace keeps this page (its uid): with Board Sync, its windows and content change on the other devices too, and
     // so do the file's theme, accent color and default widget language, which are the whole board's (said, when they
     // differ from this board's).
     const uid = S.board.uid, look0 = Object.fromEntries(lookParts().map(k => [k, S.settings[k]]));
-    const looks = andList([parsed.theme && parsed.theme !== look0.theme && 'theme', parsed.accent && parsed.accent !== accentNow() && 'accent color',
-      parsed.widgetLanguage && parsed.widgetLanguage !== look0.widgetLanguage && 'default widget language'].filter(Boolean));
+    const looks = [parsed.theme && parsed.theme !== look0.theme && 'theme', parsed.accent && parsed.accent !== accentNow() && 'accent',
+      parsed.widgetLanguage && parsed.widgetLanguage !== look0.widgetLanguage && 'language'].filter(Boolean);
+    const alsoKey = { theme: 'import.also.theme', accent: 'import.also.accent', language: 'import.also.language', 'theme accent': 'import.also.themeAccent',
+      'theme language': 'import.also.themeLanguage', 'accent language': 'import.also.accentLanguage', 'theme accent language': 'import.also.themeAccentLanguage' }[looks.join(' ')] || '';   // (what else the file changes: a whole row for each set)
     const mode = await dialog({
-      title: `Import “${file.name.replace(/\.21board$/i, '')}”?`,
-      message: `This is ${what} with ${openCount} window${openCount === 1 ? '' : 's'}.` + (missing.size ? ` ${missing.size} widget${missing.size === 1 ? ' isn’t' : 's aren’t'} installed here. ${missing.size === 1 ? 'Its' : 'Their'} content is kept but not shown.` : '') + picsLost(lost),
-      actions: (Pages.enabled() ? [{ label: 'Open as a new page', sub: 'Your pages stay as they are. This one is added after the page you’re on.', value: 'page', kind: 'primary', choice: true }] : []).concat([
-        { label: Pages.enabled() ? 'Replace this page' : 'Replace my board', sub: `${Pages.enabled() ? 'This page’s' : 'Your current'} windows and content are replaced${Link.dir ? ', here and on your other devices' : ''}.` + (looks ? ` So ${/ and /.test(looks) ? 'are' : 'is'} the ${looks}.` : '') + (BoardHistory.enabled() ? ' You can undo this.' : ''), value: 'replace', kind: 'danger', choice: true },
-        { label: Pages.enabled() ? 'Add to this page' : 'Add to my board', sub: 'What’s here stays. These windows are added.', value: 'add', kind: Pages.enabled() ? '' : 'primary', choice: true },
-        { label: 'Cancel', value: null }
+      title: ui('import.title', { name: file.name.replace(/\.21board$/i, '') }),
+      message: ui(template ? 'import.isTemplate' : 'import.isBackup', { n: openCount }) + (missing.size ? ' ' + ui('import.missingWidgets', { n: missing.size }) : '') + picsLost(lost),
+      actions: (Pages.enabled() ? [{ label: ui('import.asPage'), sub: ui('import.asPageHint'), value: 'page', kind: 'primary', choice: true }] : []).concat([
+        { label: ui(Pages.enabled() ? 'import.replacePage' : 'import.replaceBoard'), sub: ui(Pages.enabled() ? (Link.dir ? 'import.replacePageSyncedHint' : 'import.replacePageHint') : (Link.dir ? 'import.replaceBoardSyncedHint' : 'import.replaceBoardHint')) + (alsoKey ? ' ' + ui(alsoKey) : '') + (BoardHistory.enabled() ? ' ' + ui('import.canUndo') : ''), value: 'replace', kind: 'danger', choice: true },
+        { label: ui(Pages.enabled() ? 'import.addPage' : 'import.addBoard'), sub: ui('import.addHint'), value: 'add', kind: Pages.enabled() ? '' : 'primary', choice: true },
+        { label: ui('common.cancel'), value: null }
       ])
     });
     if (!mode) return;
@@ -7505,28 +7507,28 @@
       const back = {};
       for (const k of lookParts()) if (replace && S.settings[k] !== look0[k]) back[k] = look0[k];
       if (undo.onAction && Object.keys(back).length) { const go = undo.onAction; undo.onAction = async () => { if (await go() !== false) updateSettings(back); }; }
-      toast(replace ? 'Board imported.' : `Added ${added} window${added === 1 ? '' : 's'}.`, undo);
+      toast(replace ? ui('import.done') : ui('import.added', { n: added }), undo);
     } catch (err) {
       console.error(err);
-      toast('Couldn’t import. ' + (err.message || err));
+      toast(ui('import.failed', { why: err.message || err }));
     }
   }
 
   // Pictures a file names that can't be found (Link.picsIn): said in the import dialog.
-  const picsLost = n => (!n ? '' : n === 1 ? ' A picture can’t be found. Its window opens empty.' : ` ${n} pictures can’t be found. Their windows open empty.`);
+  const picsLost = n => (!n ? '' : ' ' + ui('import.picsLost', { n }));   // (with its space: it follows a sentence, here and in Welcome.openFile)
   // A file of several pages (an all-pages backup): add its pages after this device's, or put them in their place.
   async function importPages(file, p, lost = 0) {
     const n = p.pages.length, wins = p.pages.reduce((t, x) => t + x.instances.filter(i => i.open).length, 0), mine = Pages.ids().length;
     const name = file.name.replace(/\.21board$/i, '');
-    const mode = await dialog({ title: `Import “${name}”?`, message: `This is a backup of ${n} pages with ${wins} window${wins === 1 ? '' : 's'}.` + picsLost(lost),
+    const mode = await dialog({ title: ui('import.title', { name }), message: ui('import.isPages', { n: wins, pages: n }) + picsLost(lost),
       actions: [
-        { label: `Add these ${n} pages`, sub: `Your ${mine === 1 ? 'page stays' : `${mine} pages stay`} as ${mine === 1 ? 'it is' : 'they are'}. These are added after ${mine === 1 ? 'it' : 'them'}.`, value: 'add', kind: 'primary', choice: true },
-        { label: 'Replace all pages', sub: `Your ${mine === 1 ? 'page is' : `${mine} pages are`} deleted and these take ${mine === 1 ? 'its' : 'their'} place.`, value: 'replace', kind: 'danger', choice: true },
-        { label: 'Cancel', value: null }
+        { label: ui('import.addPages', { n }), sub: ui('import.addPagesHint', { n: mine }), value: 'add', kind: 'primary', choice: true },
+        { label: ui('import.replaceAll'), sub: ui('import.replaceAllHint', { n: mine }), value: 'replace', kind: 'danger', choice: true },
+        { label: ui('common.cancel'), value: null }
       ] });
     if (!mode) return;
-    if (mode === 'replace' && !await dialog({ title: 'Replace all pages?', message: `${mine === 1 ? `“${S.board.name}” is` : `All ${mine} pages are`} deleted ${Link.dir ? 'here and on your other devices' : 'from this device'}, and the ${n} pages in “${name}” take ${mine === 1 ? 'its' : 'their'} place.`,
-      actions: [{ label: 'Replace all pages', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] })) return;
+    if (mode === 'replace' && !await dialog({ title: ui('import.replaceAllTitle'), message: mine === 1 ? ui(Link.dir ? 'import.replaceAllAskOneSynced' : 'import.replaceAllAskOne', { name: S.board.name, n, file: name }) : ui(Link.dir ? 'import.replaceAllAskSynced' : 'import.replaceAllAsk', { n: mine, count: n, file: name }),
+      actions: [{ label: ui('import.replaceAll'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] })) return;
     Lock.letGo();   // ("Unlock and open": now, section 12b)
     if (Link.supported) for (const x of p.pages) await Link.photoIn(x);   // (a device file names its photos, in Photos)
     return openAsPages(p.pages, file, mode === 'replace');
@@ -7553,7 +7555,7 @@
     if (made.length < list.length || failed) {
       if (made.length) await Pages.discard(made, from);
       undoPins(added, replaced);
-      if (!quiet) toast((failed ? 'Couldn’t import. ' + ((failed && failed.message) || failed) : 'The import didn’t finish.') + (replace ? ' Your pages are as they were.' : ''));
+      if (!quiet) toast((failed ? ui('import.failed', { why: (failed && failed.message) || failed }) : ui('import.notFinished')) + (replace ? ' ' + ui('import.pagesKept') : ''));
       Picker.renderControls();
       return false;
     }
@@ -7561,9 +7563,9 @@
     Pages.flash();
     if (quiet) { await Pages.discard(was, made[0]); Picker.renderControls(); return true; }
     const name = file ? file.name.replace(/\.21board$/i, '') : '';
-    if (replace) { Pages.drop(was, `Replaced your pages with the ${made.length} in “${name}”.`, async () => { await Pages.discard(made); undoPins(added, replaced); }); return true; }
-    const say = made.length > 1 ? `Added ${made.length} pages.` : `Opened “${name}” as a new page.`;
-    toast(say, { action: 'Undo', pages: true, timeout: PAGE_UNDO_MS, onAction: async () => { await Pages.discard(made, from); undoPins(added, []); }, noTranslate: true });
+    if (replace) { Pages.drop(was, ui('import.replacedPages', { n: made.length, name }), async () => { await Pages.discard(made); undoPins(added, replaced); }); return true; }
+    const say = made.length > 1 ? ui('import.addedPages', { n: made.length }) : ui('import.openedAsPage', { name });
+    toast(say, { action: ui('common.undo'), pages: true, timeout: PAGE_UNDO_MS, onAction: async () => { await Pages.discard(made, from); undoPins(added, []); }, noTranslate: true });
     Picker.renderControls();
     return true;
   }
@@ -7582,7 +7584,7 @@
     // Changes that couldn't be saved yet (or a board that has to be written back first: Writer.restore, found
     // out by opening the database) would be written over the new board later: save them first, or stop.
     if (!Store.mem) await Store.open().catch(() => {});
-    if (Writer.failing || Store.lost) { Writer.retry(); if (!await Writer.settled(5000) || Store.lost) throw new Error('21Board can’t save on this device right now, so nothing was changed.'); }
+    if (Writer.failing || Store.lost) { Writer.retry(); if (!await Writer.settled(5000) || Store.lost) throw new Error(ui('error.cantSaveNow')); }
     const b = S.boardId;
     let undoId = null;
     if (opts.history !== false) {
@@ -7590,7 +7592,7 @@
       const takes = opts.pins === 'take' && p.kind === 'full' ? (p.pinned || []).map(P => P.wid).filter(w => Pins.byWid(w)) : [];
       undoId = await BoardHistory.before(h.reason, h.label, Object.assign({ target: h.target }, opts.mustSnapshot ? { timeout: 30000 } : {}, takes.length ? { pins: takes } : {}));
       if (!undoId && opts.mustSnapshot && BoardHistory.enabled() && (S.insts.size || BoardPhoto.media())) {   // (an empty board has nothing to lose)
-        const go = await dialog({ title: 'Go back anyway?', message: '21Board couldn’t save the board as it is now, so this can’t be undone.', actions: [{ label: 'Go back anyway', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] });
+        const go = await dialog({ title: ui('history.goBackUnsaved.title'), message: ui('common.unsavedNoUndo'), actions: [{ label: ui('history.goBackUnsaved.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
         if (!go) return false;
       }
     }
