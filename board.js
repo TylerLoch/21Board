@@ -8375,29 +8375,32 @@
       if (!this.dir) { if (alone) SetupUI.close(); return; }
       const L = this.linked || {}, name = this.dir.name;
       this.welcoming = false;   // (a board that arrives after this is said with a toast)
-      const pages = n => `${n} page${n === 1 ? '' : 's'}`;
-      const board = L.from ? `The ${L.pages ? `${L.pages}-page ` : ''}board from ${L.from} is here.` : '';
+      // (L.from: the other device's name, '' when it has none, or null with no other device. See linkedSay.)
+      const board = L.from == null ? '' : L.from ? (L.pages ? ui('setup.done.boardFromPages', { n: L.pages, from: L.from }) : ui('setup.done.boardFrom', { from: L.from }))
+        : L.pages ? ui('setup.done.boardFromPagesAnother', { n: L.pages }) : ui('setup.done.boardFromAnother');
       const d = { kind: 'seed', lines: [], next: '', warn: '', folder: name };
-      if (this.problem() === 'missing') { d.kind = 'wait'; d.lines.push('Google Drive is still bringing the folder to this device. 21Board keeps looking.'); }
-      else if (got.readOnly) { d.kind = 'readonly'; d.warn = 'You can only view this folder. Changes made here stay on this device.'; d.lines.push('Changes from your other devices still show here.'); }
-      else if (!L.mode || L.mode === 'wait') { d.kind = 'wait'; d.lines.push('Google Drive is still bringing your board. It shows up here by itself.'); }
+      if (this.problem() === 'missing') { d.kind = 'wait'; d.lines.push(ui('setup.done.folderComing')); }
+      else if (got.readOnly) { d.kind = 'readonly'; d.warn = ui('setup.done.viewOnly'); d.lines.push(ui('setup.done.viewOnlyLine')); }
+      else if (!L.mode || L.mode === 'wait') { d.kind = 'wait'; d.lines.push(ui('setup.done.boardComing')); }
       else if (L.mode === 'seed') {
-        d.lines.push(L.empty ? `Your “${name}” folder is ready.` : `Your board is in your “${name}” folder now.`);
-        d.next = 'On your other device, set up Board Sync and choose this same folder.' + (L.empty ? ' Its board then shows up here.' : '');
+        d.lines.push(L.empty ? ui('setup.done.folderReady', { folder: name }) : ui('setup.done.boardInFolder', { folder: name }));
+        d.next = L.empty ? ui('setup.done.otherDeviceEmpty') : ui('setup.done.otherDevice');
       }
-      else if (L.mode === 'carry') { d.kind = 'carry'; d.lines.push('This device syncs again. Changes made here while it was unlinked are added to the board.'); }
-      else if (L.mode === 'join') { d.kind = 'join'; d.lines.push(board + (L.added ? ` This device’s ${L.added === 1 ? 'page was' : pages(L.added) + ' were'} added at the end.` : '')); }
+      else if (L.mode === 'carry') { d.kind = 'carry'; d.lines.push(ui('setup.done.carry')); }
+      else if (L.mode === 'join') { d.kind = 'join'; d.lines.push(`${board}${L.added ? ` ${ui('setup.done.added', { n: L.added })}` : ''}`); }
       else if (L.mode === 'take') {
         d.kind = 'take';
-        // (both folders are often called 21Board, as set-up suggests: then "the one this device used before")
-        const where = !L.other ? 'your other folder' : L.other === name ? `the “${L.other}” folder this device used before` : `your “${L.other}” folder`;
-        // (a page deleted there, brought back here by its Undo after Unlink, say: not "still in" it)
-        const gone = L.goneThere || [], them = andList(gone.map(n => `“${n}”`)), one = gone.length === 1;
-        d.lines.push(board + (!L.switched ? '' : !gone.length ? ` This device’s other pages are still in ${where}. They’re also in Board history › Deleted pages for 30 days.`
-          : L.keptThere ? ` This device’s other pages are still in ${where}. ${them} ${one ? 'was' : 'were'} deleted there. All of them are in Board history › Deleted pages for 30 days.`
-          : ` This device’s ${one ? 'page' : 'pages'} ${them} ${one ? 'was' : 'were'} deleted in ${where}. ${one ? 'It’s' : 'They’re'} in Board history › Deleted pages for 30 days.`) + (L.pins ? ' Your pins came along.' : ''));
+        // (both folders are often called 21Board, as set-up suggests: then "the one this device used before". A page
+        // deleted there, brought back here by its Undo after Unlink, say: not "still in" it. Each place is a whole row.)
+        const gone = L.goneThere || [], n = gone.length, list = ui.list(gone.map(x => `“${x}”`));
+        const stillIn = () => !L.other ? ui('setup.done.stillInOther') : L.other === name ? ui('setup.done.stillInBefore', { folder: L.other }) : ui('setup.done.stillInFolder', { folder: L.other });
+        const deletedIn = () => !L.other ? ui('setup.done.deletedInOther', { list, n }) : L.other === name ? ui('setup.done.deletedInBefore', { list, folder: L.other, n }) : ui('setup.done.deletedInFolder', { list, folder: L.other, n });
+        const rest = !L.switched ? '' : !n ? ` ${stillIn()} ${ui('setup.done.alsoInDeleted')}`
+          : L.keptThere ? ` ${stillIn()} ${ui('setup.done.deletedThere', { list, n })} ${ui('setup.done.allInDeleted')}`
+          : ` ${deletedIn()} ${ui('setup.done.inDeleted', { n })}`;
+        d.lines.push(`${board}${rest}${L.pins ? ` ${ui('setup.done.pins')}` : ''}`);
       }
-      if (bare) { toast('Board Sync is on.'); return d.kind; }
+      if (bare) { toast(ui('setup.done.toast')); return d.kind; }
       // This device's name, as the others say it ("Updated from the laptop."): 21Board's guess (see guess) or the name
       // it has, kept or changed with a tap (LINK_NAMES) or typed. The field gets the keyboard only on a device without
       // a touch screen: on a smartboard or an iPad, that would bring up the on-screen keyboard unasked. A name in the
@@ -8413,7 +8416,7 @@
       const f = $('#ss-name'), quick = $$('#sync-setup .name-quick button'), note = $('#ss-twin');
       const mark = () => {   // (as the teacher types too)
         for (const b of quick) b.setAttribute('aria-pressed', String(b.dataset.name === same(f.value)));
-        const v = same(f.value), twin = v && others.find(n => same(n) === v), line = twin ? `Another device in this folder is called “${twin}” too.` : '';
+        const v = same(f.value), twin = v && others.find(n => same(n) === v), line = twin ? ui('setup.done.twin', { name: twin }) : '';
         note.hidden = !twin;
         if (note.textContent !== line) note.textContent = line;   // (emptied when hidden: a screen reader reads it with the field even then)
         SetupUI.devArt(f.value);
@@ -8930,7 +8933,7 @@
       const mine = Object.keys(stamped.mine || {}).filter(uid => !stamped.mine[uid].gone && uid !== Merge.PIN_UID);
       const PM = (stamped.mine || {})[Merge.PIN_UID], pins = mode === 'take' && PM ? Object.keys(PM.w || {}).length : 0;   // (the pins a take brought)
       const theirs = new Set(others.flatMap(f => (f.uids || []).concat(f.peer ? Array.from(f.peer.gone.pages.keys()) : [])));   // (and pages the folder deleted)
-      return { mode, from: top ? top.devName || 'another device' : '', pages: top ? top.pages : 0, empty: !mine.length,
+      return { mode, from: top ? top.devName || '' : null, pages: top ? top.pages : 0, empty: !mine.length,
         added: mode === 'join' ? mine.filter(uid => !theirs.has(uid)).length : 0, other: sync.other || null, switched: !!sync.switched, goneThere: sync.goneThere || [], keptThere: sync.keptThere || 0, pins };
     },
     // Notes what this look found of each device (for the status and the idle test): its name, when it last
@@ -9711,9 +9714,6 @@
   // open it has Escape and Tab (initUI), and a paste or a drop opens nothing.
   const SS_FOLD = '<svg class="pk-f" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
   const SS_FOLD_NEW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5.5M9.25 13.75h5.5"/></svg>';
-  const SS_LEAD = 'Use one board on your laptop and smartboard. It’s stored in your Google Drive.';
-  const SS_COTEACH = 'Co-teaching? Share this folder with your <span class="nobr">co-teacher</span> as an Editor.';   // (never split at its hyphen)
-  const SS_SOON = 'Changes show up on your other devices in about a minute.';
   const SetupUI = {
     on: false, el: null, st: { step: 'start' }, first: null, from: 'settings', resolve: null, vals: [], back: null,
     // first: null until a tile on the first step is chosen; true for Make a 21Board folder, false for Already have a folder.
@@ -9797,7 +9797,7 @@
       if (twin && longest) {   // (a stand-in for the line: the line itself is read aloud when it changes)
         twin.style.display = 'none';
         probe = document.createElement('div'); probe.className = 'ss-twin'; probe.setAttribute('aria-hidden', 'true');
-        probe.textContent = `Another device in this folder is called “${longest}” too.`;
+        probe.textContent = ui('setup.done.twin', { name: longest });
         twin.after(probe);
       }
       const over = () => body.scrollHeight > body.clientHeight + 1;
@@ -9808,9 +9808,9 @@
     btn(label, value, cls = '', attrs = '') { this.vals.push(value); return `<button type="button" class="btn ${cls}" data-ss="${this.vals.length - 1}"${attrs}>${label}</button>`; },
     // The question after a 21Board folder couldn't be made in the folder picked (choose): 'view', 'full', or 'fail'.
     failQ(kind, folder) {
-      const title = kind === 'view' ? `You can only view “${folder}”` : kind === 'full' ? 'Google Drive is full' : 'Couldn’t make the folder';
-      const line = kind === 'view' ? 'Choose a folder you can change, such as one in My Drive.' : kind === 'full' ? 'Make room in Google Drive, or choose another folder.' : 'Try again, or choose another folder.';
-      return { kind, folder, title, line, main: { label: 'Choose again…', value: true } };
+      const title = kind === 'view' ? ui('setup.fail.viewTitle', { folder }) : kind === 'full' ? ui('setup.fail.fullTitle') : ui('setup.fail.otherTitle');
+      const line = kind === 'view' ? ui('setup.fail.viewLine') : kind === 'full' ? ui('setup.fail.fullLine') : ui('setup.fail.otherLine');
+      return { kind, folder, title, line, main: { label: ui('common.chooseAgain'), value: true } };
     },
     // This device in the picture, from its name: 'laptop', 'desktop', 'smartboard', or '' (another name: "This device").
     devKind(label) { const l = String(label || ''); return /smartboard/i.test(l) ? 'smartboard' : /laptop/i.test(l) ? 'laptop' : /desktop/i.test(l) ? 'desktop' : ''; },
@@ -9838,12 +9838,12 @@
       const topShape = desk
         ? `<rect class="${tc}" x="72" y="8" width="156" height="96" rx="7"/>${scr(tc, 81, 17, 138, 78)}<path class="${tc}" d="M150 104v14m-32 0h64"/>`
         : `<rect class="${tc}" x="72" y="10" width="156" height="98" rx="7"/>${scr(tc, 81, 19, 138, 80)}<path class="${tc}" d="M52 114h196l-12 13H64z"/>`;
-      const sub = (on, other) => on ? 'This device' : o.next && other ? 'Next' : '';
-      const subT = me === '' ? '' : sub(top, sb), subB = me === '' ? (o.next ? 'Next' : '') : sub(sb, top);
+      const sub = (on, other) => on ? 'me' : o.next && other ? 'next' : '';   // (codes: words() shows their words)
+      const subT = me === '' ? '' : sub(top, sb), subB = me === '' ? (o.next ? 'next' : '') : sub(sb, top);
       // (a name in the middle of its screen, with its second line under it)
       const words = (cy, name, s, cls, big) => {
         const b = big ? ' big' : '';
-        return s ? `<text class="nm${cls}${b}" x="150" y="${cy - (big ? 8 : 6)}">${name}</text><text class="sub${s === 'Next' ? ' nx' : ''}${b}" x="150" y="${cy + (big ? 24 : 20)}">${s}</text>`
+        return s ? `<text class="nm${cls}${b}" x="150" y="${cy - (big ? 8 : 6)}">${name}</text><text class="sub${s === 'next' ? ' nx' : ''}${b}" x="150" y="${cy + (big ? 24 : 20)}">${s === 'next' ? ui.html('setup.art.next') : ui.html('setup.device.me')}</text>`
           : `<text class="nm${cls}${b}" x="150" y="${cy + (big ? 9 : 7)}">${name}</text>`;
       };
       // (the arrows: both ways, or toward this device only)
@@ -9853,12 +9853,12 @@
       const tickB = (sb && !o.wait) || ((o.both || o.wait) && top) ? tick(290, 360) : '';
       return `<svg class="ss-dev tall${o.busy || o.wait ? ' busy' : ''}" viewBox="-10 -10 320 534" aria-hidden="true">
         ${topShape}
-        ${words(desk ? 56 : 59, desk ? 'Desktop' : me === '' ? 'This device' : 'Laptop', subT, me === '' ? ' me' : '', false)}
+        ${words(desk ? 56 : 59, desk ? ui.html('setup.device.desktop') : me === '' ? ui.html('setup.device.me') : ui.html('setup.device.laptop'), subT, me === '' ? ' me' : '', false)}
         <path class="fold" d="M96 199a7 7 0 0 1 7-7h25l9 10h60a7 7 0 0 1 7 7v50a7 7 0 0 1-7 7H103a7 7 0 0 1-7-7z"/>
         <text class="fold-t" x="150" y="241">21Board</text>
-        <text class="lb" x="150" y="294">Google Drive</text>
+        <text class="lb" x="150" y="294">${ui.html('setup.google.drive')}</text>
         <rect class="${bc}" x="10" y="360" width="280" height="158" rx="9"/>${scr(bc, 21, 371, 258, 127)}${bc.includes('next') ? '' : '<circle class="dot" cx="150" cy="509" r="2.6"/>'}
-        ${words(435, 'Smartboard', subB, '', true)}
+        ${words(435, ui.html('setup.device.smartboard'), subB, '', true)}
         <path class="arr" d="${arr}"/>
         ${tickT}${tickB}
       </svg>`;
@@ -9870,32 +9870,32 @@
       const t = n => `<span class="pk-tag">${n}</span>`, made = first === true;
       const ph = w => `<div class="pk-row ph"><i class="pk-fi"></i><i class="pk-bar ${w}"></i></div>`;
       return `<div class="ss-pk tall" aria-hidden="true">
-        <div class="pk-top">${t(1)}<span class="pk-c">Google Drive</span><span class="pk-sep">›</span><span class="pk-c">My Drive</span><span class="pk-sep">›</span></div>
+        <div class="pk-top">${t(1)}<span class="pk-c">${ui.html('setup.google.drive')}</span><span class="pk-sep">›</span><span class="pk-c">${ui.html('setup.google.myDrive')}</span><span class="pk-sep">›</span></div>
         <div class="pk-here${made ? ' new' : ''}">${SS_FOLD}<span>21Board</span>${made ? '' : t(2)}</div>
-        <div class="pk-list">${first === false ? ph('w1') + ph('w2') + ph('w3') : '<div class="pk-empty">No files</div>'}</div>
-        <div class="pk-foot"><span class="pk-b${made ? ' on' : first === false ? ' off' : ''}">${svg('plus')}New folder</span>${made ? t(2) : ''}<span class="pk-gap"></span><span class="pk-b pri">Open</span>${t(3)}</div>
+        <div class="pk-list">${first === false ? ph('w1') + ph('w2') + ph('w3') : `<div class="pk-empty">${ui.html('setup.google.noFiles')}</div>`}</div>
+        <div class="pk-foot"><span class="pk-b${made ? ' on' : first === false ? ' off' : ''}">${svg('plus')}${ui.html('setup.google.newFolder')}</span>${made ? t(2) : ''}<span class="pk-gap"></span><span class="pk-b pri">${ui.html('setup.google.open')}</span>${t(3)}</div>
       </div>
-      <div class="pk-ask" aria-hidden="true"><span class="pk-then">Then</span><div class="pk-box"><i class="pk-bar w4"></i><i class="pk-bar w2"></i><div class="pk-bfoot"><span class="pk-b pri">Allow</span>${t(3)}</div></div></div>`;
+      <div class="pk-ask" aria-hidden="true"><span class="pk-then">${ui.html('setup.art.then')}</span><div class="pk-box"><i class="pk-bar w4"></i><i class="pk-bar w2"></i><div class="pk-bfoot"><span class="pk-b pri">${ui.html('setup.google.allow')}</span>${t(3)}</div></div></div>`;
     },
     // A folder question's picture, in a tall Google Drive window: the folder picked, and the one to use outlined. Plain
     // words beside the folders, not buttons.
     artQ(q) {
-      const tag = w => `<span class="fq-tag">${w}</span>`, ok = tag('This one'), you = tag('You picked');
+      const tag = w => `<span class="fq-tag">${w}</span>`, ok = tag(ui.html('setup.art.thisOne')), you = tag(ui.html('setup.art.youPicked'));
       const row = (name, cls, chip, kid, icon = SS_FOLD) => `<div class="fq-row ${cls}${kid ? ' kid' : ''}">${icon}<span class="fq-t"><span class="fq-n">${esc(name)}</span>${chip || ''}</span></div>`;
       const fnew = SS_FOLD_NEW.replace('<svg', '<svg class="pk-f"'), n = q.folder;
       let rows = '';
       if (q.kind === 'history' || q.kind === 'photos') rows = row('21Board', 'good', ok) + row(n, 'bad', you, true);
       else if (q.kind === 'inside') rows = row(n, 'bad', you) + row(q.sub, 'good', ok, true);
-      else if (q.kind === 'other') rows = row(n, 'bad', you) + row('21Board', 'good new', tag('New'), true, fnew);
+      else if (q.kind === 'other') rows = row(n, 'bad', you) + row('21Board', 'good new', tag(ui.html('setup.art.new')), true, fnew);
       else if (q.kind === 'two') {
         const marked = (q.marks || []).filter(Boolean).length === 1;   // (only when exactly one has a device file)
-        rows = row(n, 'plain', '') + q.names.map((x, i) => row(x, i === 0 ? 'good' : 'bad', marked && q.marks[i] ? tag('Has your board') : '', true)).join('');
+        rows = row(n, 'plain', '') + q.names.map((x, i) => row(x, i === 0 ? 'good' : 'bad', marked && q.marks[i] ? tag(ui.html('setup.art.hasBoard')) : '', true)).join('');
       }
-      else if (q.kind === 'view') rows = row(n, 'bad', tag('View only')) + row('My Drive', 'plain', '') + row('21Board', 'good', ok, true);
-      else if (q.kind === 'full') rows = row(n, 'plain', '') + row('21Board', 'bad new', tag('No room'), true, fnew) +
-        '<div class="fq-meter"><div class="fq-mt"><span>Google Drive</span><span>Full</span></div><div class="fq-bar"><i></i></div></div>';
-      else rows = row(n, 'plain', '') + row('21Board', 'bad new', tag('Didn’t work'), true, fnew);
-      return `<div class="ss-pk tall fqw" aria-hidden="true"><div class="pk-top"><span class="pk-c">Google Drive</span></div><div class="ss-fq">${rows}</div></div>`;
+      else if (q.kind === 'view') rows = row(n, 'bad', tag(ui.html('setup.art.viewOnly'))) + row(ui('setup.google.myDrive'), 'plain', '') + row('21Board', 'good', ok, true);
+      else if (q.kind === 'full') rows = row(n, 'plain', '') + row('21Board', 'bad new', tag(ui.html('setup.art.noRoom')), true, fnew) +
+        `<div class="fq-meter"><div class="fq-mt"><span>${ui.html('setup.google.drive')}</span><span>${ui.html('setup.google.full')}</span></div><div class="fq-bar"><i></i></div></div>`;
+      else rows = row(n, 'plain', '') + row('21Board', 'bad new', tag(ui.html('setup.art.didntWork')), true, fnew);
+      return `<div class="ss-pk tall fqw" aria-hidden="true"><div class="pk-top"><span class="pk-c">${ui.html('setup.google.drive')}</span></div><div class="ss-fq">${rows}</div></div>`;
     },
     art(s) {
       if (s.step === 'q') return this.artQ(s.q);
@@ -9910,22 +9910,23 @@
 
     // ---- words
     steps(first) {
-      const two = first ? 'Tap <b>New folder</b>. Name it <b>21Board</b>, then open it.' : 'Open your <b>21Board</b> folder.';
-      return `<div class="ss-lbl">In the window that opens</div><ol class="ss-steps" id="ss-steps"><li>Go to <b>Google Drive › My Drive</b>.</li><li>${two}</li><li>Tap <b>Open</b>, then <b>Allow</b>.</li></ol>`;
+      const two = first ? ui.html('setup.pick.stepNew') : ui.html('setup.pick.stepHave');
+      return `<div class="ss-lbl">${ui.html('setup.pick.label')}</div><ol class="ss-steps" id="ss-steps"><li>${ui.html('setup.pick.stepDrive')}</li><li>${two}</li><li>${ui.html('setup.pick.stepOpen')}</li></ol>`;
     },
     note(s) {
-      if (s.step === 'picking') return '<div class="ss-note wait"><span class="ss-spin sm"></span>Choose your folder in Chrome’s window.</div>';
+      if (s.step === 'picking') return `<div class="ss-note wait"><span class="ss-spin sm"></span>${ui.html('setup.pick.waiting')}</div>`;
       return s.note ? `<div class="ss-note"><span class="status-dot warn"></span>${esc(s.note)}</div>` : '';
     },
     // The last step's other lines: what to do next on the first device, or how soon changes show.
     after(d) {
-      return d.kind === 'seed' ? `<div class="ss-next"><span class="ss-chip">Next</span> ${esc(d.next)}</div><div class="ss-small">${SS_COTEACH}</div>`
-        : ['take', 'join', 'carry'].includes(d.kind) ? `<div class="ss-small">${SS_SOON}</div>` : '';
+      return d.kind === 'seed' ? `<div class="ss-next"><span class="ss-chip">${ui.html('setup.done.nextLabel')}</span> ${esc(d.next)}</div><div class="ss-small">${ui.html('setup.done.coTeach')}</div>`
+        : ['take', 'join', 'carry'].includes(d.kind) ? `<div class="ss-small">${ui.html('setup.done.soon')}</div>` : '';
     },
     nameField() {
-      return `<div class="ss-name"><div class="r1"><label for="ss-name">This device’s name</label><span class="h" id="ss-name-hint">Shown on your other devices.</span></div>
+      const quick = { laptop: ui.html('setup.device.laptop'), smartboard: ui.html('setup.device.smartboard'), desktop: ui.html('setup.device.desktop') };   // (LINK_NAMES' buttons: the word for each kind)
+      return `<div class="ss-name"><div class="r1"><label for="ss-name">${ui.html('sync.deviceName')}</label><span class="h" id="ss-name-hint">${ui.html('sync.deviceNameHint')}</span></div>
         <input type="text" class="text-input" id="ss-name" maxlength="40" autocomplete="off" aria-describedby="ss-name-hint ss-twin">
-        <div class="seg name-quick" role="group" aria-label="Choose a name">${LINK_NAMES.map(([l, v]) => `<button type="button" aria-pressed="false" data-name="${v}">${l}</button>`).join('')}</div>
+        <div class="seg name-quick" role="group" aria-label="${esc(ui('setup.done.nameQuick'))}">${LINK_NAMES.map(([, v]) => `<button type="button" aria-pressed="false" data-name="${v}">${quick[this.devKind(v)]}</button>`).join('')}</div>
         <div class="ss-twin" id="ss-twin" aria-live="polite" hidden></div></div>`;
     },
     // A step's title and words. Its line is #ss-line: the main button is described by the title and the line, so a
@@ -9934,23 +9935,23 @@
       const h2 = t => `<h2 id="ss-title" tabindex="-1">${t}</h2>`;
       if (s.step === 'start') {
         const tile = (v, ic, b, sm) => `<button type="button" class="ss-tile" data-ss="${this.vals.push(v) - 1}" aria-labelledby="ss-t-${v}" aria-describedby="ss-d-${v}"><span class="ic">${ic}</span><span class="tx"><b id="ss-t-${v}">${b}</b><small id="ss-d-${v}">${sm}</small></span>${svg('chevRight', 'chev')}</button>`;
-        return `${h2('Set up Board Sync')}<p class="ss-p" id="ss-line">${SS_LEAD}</p>
-        <div class="ss-lbl ask" id="ss-ask">Do you already have a 21Board folder?</div>
-        <div class="ss-tiles" role="group" aria-labelledby="ss-ask">${tile('have', SS_FOLD.replace(' class="pk-f"', ''), 'Already have a folder', 'From your other device or a <span class="nobr">co-teacher</span>.')}${tile('new', SS_FOLD_NEW, 'Make a 21Board folder', 'For your first device.')}</div>`;
+        return `${h2(ui.html('setup.start.title'))}<p class="ss-p" id="ss-line">${ui.html('setup.start.line')}</p>
+        <div class="ss-lbl ask" id="ss-ask">${ui.html('setup.start.ask')}</div>
+        <div class="ss-tiles" role="group" aria-labelledby="ss-ask">${tile('have', SS_FOLD.replace(' class="pk-f"', ''), ui.html('setup.start.have'), ui.html('setup.start.haveHint'))}${tile('new', SS_FOLD_NEW, ui.html('setup.start.new'), ui.html('setup.start.newHint'))}</div>`;
       }
       if (s.step === 'pick' || s.step === 'picking') {
-        return `${h2(this.first ? 'Make your folder' : 'Choose your folder')}${this.steps(this.first)}` +
-          `${this.first === false ? '<div class="ss-small">A co-teacher’s folder? Add it to My Drive first.</div>' : ''}${this.note(s)}`;
+        return `${h2(this.first ? ui.html('setup.pick.titleNew') : ui.html('setup.pick.titleHave'))}${this.steps(this.first)}` +
+          `${this.first === false ? `<div class="ss-small">${ui.html('setup.pick.coTeacher')}</div>` : ''}${this.note(s)}`;
       }
       if (s.step === 'q') {
         const q = s.q;
         return `${h2(esc(q.title))}<p class="ss-p" id="ss-line">${esc(q.line)}</p>` +
           (q.alts && q.alts.length ? `<div class="ss-alts">${q.alts.map(a => this.btn(esc(a.label), a.value, 'ss-alt')).join('')}</div>` : '');
       }
-      if (s.step === 'look') return `${h2('Setting up Board Sync…')}<p class="ss-p" role="status">This takes a few seconds.</p><div class="ss-spin"></div>`;
+      if (s.step === 'look') return `${h2(ui.html('setup.look.title'))}<p class="ss-p" role="status">${ui.html('setup.look.line')}</p><div class="ss-spin"></div>`;
       if (s.step === 'done') {
         const d = s.done;
-        return `${h2('Board Sync is on')}` + (d.warn ? `<div class="ss-note first"><span class="status-dot warn"></span>${esc(d.warn)}</div>` : '') +
+        return `${h2(ui.html('setup.done.title'))}` + (d.warn ? `<div class="ss-note first"><span class="status-dot warn"></span>${esc(d.warn)}</div>` : '') +
           `<p class="ss-p strong" id="ss-line">${esc(d.lines.join(' '))}</p>` + this.after(d) + this.nameField();
       }
       return '';
@@ -9959,21 +9960,21 @@
       const sp = '<span class="sp"></span>', desc = ' aria-describedby="ss-title ss-line"';
       if (s.step === 'pick' || s.step === 'picking') {
         const off = s.step === 'picking' ? ' disabled' : '';
-        return this.btn(`${svg('back')}Back`, 'back', '', off) + sp + this.btn('Choose folder…', true, 'primary', off + ' aria-describedby="ss-title ss-steps"');
+        return this.btn(`${svg('back')}${ui.html('setup.back')}`, 'back', '', off) + sp + this.btn(ui.html('setup.pick.choose'), true, 'primary', off + ' aria-describedby="ss-title ss-steps"');
       }
-      if (s.step === 'q') return this.btn(`${svg('back')}Back`, 'back') + sp + this.btn(esc(s.q.main.label), s.q.main.value, 'primary', desc);
-      if (s.step === 'done') return sp + this.btn('Done', true, 'primary', desc);
+      if (s.step === 'q') return this.btn(`${svg('back')}${ui.html('setup.back')}`, 'back') + sp + this.btn(esc(s.q.main.label), s.q.main.value, 'primary', desc);
+      if (s.step === 'done') return sp + this.btn(ui.html('setup.done.finish'), true, 'primary', desc);
       return '';   // (the first step: its two tiles are the buttons. Linking: nothing to tap.)
     },
     prog(s) {
-      const i = s.step === 'start' ? 1 : s.step === 'done' ? 3 : 2, names = ['Start', 'Folder', 'Name'];
-      return `<div class="ss-prog" role="img" aria-label="Step ${i} of 3, ${names[i - 1]}">${names.map((t, k) => `<span class="${k + 1 < i ? 'on' : k + 1 === i ? 'cur' : ''}">${t}</span>`).join('')}</div>`;
+      const i = s.step === 'start' ? 1 : s.step === 'done' ? 3 : 2, names = [ui('setup.prog.start'), ui('setup.prog.folder'), ui('setup.prog.name')];
+      return `<div class="ss-prog" role="img" aria-label="${esc(ui('setup.prog.label', { step: i, total: 3, name: names[i - 1] }))}">${names.map((t, k) => `<span class="${k + 1 < i ? 'on' : k + 1 === i ? 'cur' : ''}">${esc(t)}</span>`).join('')}</div>`;
     },
     // × on every step, in the same corner: Cancel on start, pick, and q (nothing is linked); Close on the last step
     // (the name is kept, as Done keeps it). While Chrome's window is open or the folder links, it shows but can't be tapped.
     x(s) {
       const done = s.step === 'done', busy = s.step === 'picking' || s.step === 'look';
-      return this.btn(svg('close'), done ? true : 'cancel', 'ss-x', ` aria-label="${done ? 'Close' : 'Cancel'}"${busy ? ' disabled' : ''}`);
+      return this.btn(svg('close'), done ? true : 'cancel', 'ss-x', ` aria-label="${esc(done ? ui('common.close') : ui('common.cancel'))}"${busy ? ' disabled' : ''}`);
     },
     render() {
       if (!this.el) this.build();
@@ -14388,9 +14389,9 @@
     // The tiles: [what, icon, label, line]. Kiosk mode: a board comes from a USB drive (Settings says so too), and no
     // Board Sync.
     acts() {
-      return [['open', KIOSK ? 'usb' : 'import', 'Open an old board', KIOSK ? 'From a USB drive.' : 'From a file you saved.'],
-        ['sync', 'send', 'Sync your board', 'Use one board on all your devices.'],
-        ['start', 'open', 'Get started', 'Start with a blank board.']].filter(x => x[0] !== 'sync' || Link.supported);
+      return [['open', KIOSK ? 'usb' : 'import', ui.html('welcome.open.label'), KIOSK ? ui.html('welcome.open.hintUsb') : ui.html('welcome.open.hint')],
+        ['sync', 'send', ui.html('welcome.sync.label'), ui.html('welcome.sync.hint')],
+        ['start', 'open', ui.html('welcome.start.label'), ui.html('welcome.start.hint')]].filter(x => x[0] !== 'sync' || Link.supported);
     },
     lang() { return Merge.LANGS.includes(S.settings.widgetLanguage) ? S.settings.widgetLanguage : 'en'; },
     langs() {
@@ -14411,8 +14412,8 @@
       // (Each tile's name is its label; its line is the description, so a screen reader doesn't run them together.)
       const acts = `<div class="wl-acts">${this.acts().map(([k, ic, b, s]) => `<button type="button" class="wl-btn${k === 'start' ? ' primary' : ''}" data-welcome="${k}" aria-labelledby="wl-b-${k}" aria-describedby="wl-d-${k}">` +
         `<span class="ic" data-icon="${ic}">${svg(ic)}</span><span class="tx"><b id="wl-b-${k}">${b}</b><small id="wl-d-${k}">${s}</small></span></button>`).join('')}</div>`;
-      const lang = `<div class="wl-lang"><div class="wl-lbl" id="welcome-lang">Widgets use this language</div><div class="wl-opts" role="radiogroup" aria-labelledby="welcome-lang">${this.langs()}</div></div>`;
-      el.innerHTML = `<div class="wc" tabindex="-1"><img class="wl-icon" src="icons/icon-192.png" alt=""><h2 id="welcome-title">Welcome to 21Board!</h2>${lang}${acts}</div>`;
+      const lang = `<div class="wl-lang"><div class="wl-lbl" id="welcome-lang">${ui.html('welcome.langLabel')}</div><div class="wl-opts" role="radiogroup" aria-labelledby="welcome-lang">${this.langs()}</div></div>`;
+      el.innerHTML = `<div class="wc" tabindex="-1"><img class="wl-icon" src="icons/icon-192.png" alt=""><h2 id="welcome-title">${ui.html('welcome.title')}</h2>${lang}${acts}</div>`;
       el.addEventListener('click', e => {
         const l = e.target.closest('[data-lang]');
         if (l) { this.pick(l.dataset.lang); return; }
@@ -14536,14 +14537,14 @@
         const missing = new Set(list.flatMap(p => p.instances).filter(i => !getWidget(i.widgetId)).map(i => i.widgetId)).size;
         let ok = false, why = '';
         try { ok = await openAsPages(list, file, true, true); } catch (err) { console.error(err); why = String((err && err.message) || err); }
-        if (!ok) { toast('Couldn’t open this board. ' + (why || 'Try again.')); return; }
+        if (!ok) { toast(why ? ui('welcome.file.failed', { why }) : ui('welcome.file.failedRetry')); return; }
         const q = Object.assign({}, parsed, parsed.accent ? accentSet(parsed.accent) : {}), look = {};
         for (const k of lookParts()) if (q[k]) look[k] = q[k];
         if (lang) look.widgetLanguage = lang;
         const change = Object.fromEntries(Object.entries(look).filter(([k, v]) => S.settings[k] !== v));
         if (Object.keys(change).length) updateSettings(change);
         this.done();
-        toast((list.length > 1 ? `Board opened with ${list.length} pages.` : 'Board opened.') + (missing ? ` ${missing} widget${missing === 1 ? ' isn’t' : 's aren’t'} installed here.` : '') + picsLost(lost));
+        toast(`${list.length > 1 ? ui('welcome.file.openedPages', { n: list.length }) : ui('welcome.file.opened')}${missing ? ` ${ui('welcome.file.missing', { n: missing })}` : ''}${picsLost(lost)}`);
       } finally { this.busy = false; }
     }
   };
