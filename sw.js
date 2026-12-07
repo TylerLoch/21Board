@@ -1,8 +1,9 @@
 /*
  * 21Board service worker — makes the whole board work offline, one complete version at a time.
  *
- * On install it downloads the board shell plus every file listed by every widget in
- * widgets/registry.js, and checks each one against the fingerprint tools/release.js wrote below.
+ * On install it saves the board shell plus every file listed by every widget in widgets/registry.js:
+ * a file the device already has comes from its copy, and the rest are downloaded. Each one is checked
+ * against the fingerprint tools/release.js wrote below.
  * The offline copy is saved only if every file is right. After that, this version answers with
  * its own saved files and nothing else: they are never replaced one by one, so a board never runs
  * part old and part new. A new version arrives as a whole new copy and waits; teachers see
@@ -11,15 +12,15 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-47';
+const VERSION = '2026.12.01-48';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '0984a118';
+const BUILD = '12f26591';
 const FILES = {
-  './': 'a993b31dc1d653b9',
-  'index.html': 'a993b31dc1d653b9',
-  'board.js': '233c79d9853c754c',
-  'board-words.js': '389a3055b261d841',
+  './': '8ef435437f12a0d5',
+  'index.html': '8ef435437f12a0d5',
+  'board.js': '21312190e910752f',
+  'board-words.js': 'a60040fd16c432c9',
   'sdk/board21.js': '26dcd2c4c1e40d23',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '878f9d812592c5f3',
@@ -36,7 +37,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '69dd7de00a8aa007',
+  'sdk/app.js': 'efc221a0d588b047',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': '44d9ee0e295a4a46',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -196,7 +197,20 @@ const saveCopy = () => saving || (saving = (async () => {
   const wrong = why => { why = `21Board ${VERSION} (${BUILD}) wasn’t saved for offline use: ${why}`; console.error(why); throw new Error(why); };
   // (The list itself comes from widgets/registry.js as the server has it now.)
   if (PRECACHE.length !== Object.keys(FILES).length) wrong('the list of files on the server is not the one this version was released with');
+  // A file this version shares with a copy already on this device comes from that copy, checked against its
+  // fingerprint as a download is. Only the files that changed are downloaded. (The newest copy is tried first.)
+  const copies = await Promise.all((await caches.keys()).filter(n => n.startsWith(CACHE_PREFIX)).reverse().map(n => caches.open(n)));
+  const kept = async url => {
+    for (const copy of copies) {
+      const res = await copy.match(url);
+      const body = res && await res.arrayBuffer();
+      if (body && await fingerprint(body) === FILES[url]) return new Response(body, { headers: res.headers });
+    }
+    return null;
+  };
   const files = await Promise.all(PRECACHE.map(async url => {
+    const have = await kept(url);
+    if (have) return [url, have];
     const res = await fetch(new Request(url, { cache: 'reload' }));   // 'reload' skips the HTTP cache
     const body = res.ok ? await res.arrayBuffer() : null;
     if (!body) wrong(`${url} on the server answered ${res.status}`);

@@ -588,12 +588,12 @@ module.exports = T => {
         'a device new to that deploy runs it from the network, saves no offline copy of it, and says so in Settings');
       await fresh.close();
 
-      // ---- a release that doesn't download whole
+      // ---- a release that doesn't download whole (one of the files it changed; the rest come from the copy)
       const s4 = deploy('kiosk', { version: 'TEST-4', change: marked('v4') });
-      s4.fault['widgets/notes/index.html'] = res => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>Sign in to this network</html>'); return true; };
-      const portal = await tried(page, s4, 'widgets/notes/index.html') && !(await page.evaluate(() => window.__board21.state.sw.updateReady));
-      s4.fault['widgets/notes/index.html'] = res => { res.destroy(); return true; };
-      const dropped = await tried(page, s4, 'widgets/notes/index.html') && !(await page.evaluate(() => window.__board21.state.sw.updateReady));
+      s4.fault['widgets/dice/index.html'] = res => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>Sign in to this network</html>'); return true; };
+      const portal = await tried(page, s4, 'widgets/dice/index.html') && !(await page.evaluate(() => window.__board21.state.sw.updateReady));
+      s4.fault['widgets/dice/index.html'] = res => { res.destroy(); return true; };
+      const dropped = await tried(page, s4, 'widgets/dice/index.html') && !(await page.evaluate(() => window.__board21.state.sw.updateReady));
       await ctx.setOffline(true);
       await page.reload(); await boardUp(page);
       await page.evaluate(() => window.__board21.openWidget('notes'));
@@ -601,7 +601,7 @@ module.exports = T => {
       ok(portal && dropped && await parts(page) === 'v2 v2 v2 v2' && await page.evaluate(() => caches.keys().then(k => k.length)) === 1,
         'a release with one file that doesn’t arrive right (a sign-in page in its place, then a dropped connection) is not taken: no prompt, and offline the device still runs the whole old release');
       await ctx.setOffline(false);
-      delete s4.fault['widgets/notes/index.html'];
+      delete s4.fault['widgets/dice/index.html'];
       await updateCheck(page); await offered(page);
       await page.locator('.toast button', { hasText: 'Update' }).click();
       ok(await on(page, 'v4') && await label(page) === `TEST-4 (${s4.build})`, 'once every file arrives, the release is offered and Update moves the device to it whole');
@@ -662,14 +662,14 @@ module.exports = T => {
       // the file arrives a moment later, before release 2 has tidied up (Chromium does that about a second on).
       const s3 = deploy('three', { version: 'TEST-3', change: marked('v3') });
       let go; const hold = new Promise(res => { go = res; });
-      s3.fault['widgets/notes/index.html'] = () => hold;
+      s3.fault['widgets/dice/index.html'] = () => hold;
       s3.asked.length = 0;
       await updateCheck(page);
-      for (const t0 = Date.now(); !s3.asked.includes('widgets/notes/index.html') && Date.now() - t0 < 10000;) await page.waitForTimeout(50);
+      for (const t0 = Date.now(); !s3.asked.includes('widgets/dice/index.html') && Date.now() - t0 < 10000;) await page.waitForTimeout(50);
       await page.click('.picker-btn.left'); await page.click('[data-ctl="settings"]');
       await page.locator('#settings [data-act="update"]').click();
       await page.waitForTimeout(150);
-      delete s3.fault['widgets/notes/index.html']; go();
+      delete s3.fault['widgets/dice/index.html']; go();
       const on2 = await on(page, 'v2');
       await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing && r.active.state === 'activated'), null, { timeout: 15000 }).catch(() => {});   // (tidied up by then)
       const kept = await copies(page);
@@ -844,6 +844,66 @@ module.exports = T => {
         await ctx.close();
       }
     }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  // An update downloads only the files that changed (sw.js, saveCopy). The rest come from the copy on the device, each
+  // checked against its fingerprint first, as a download is.
+  ['Updating: only the files that changed download', async (browser) => {
+    const errors = [];
+    const watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; };
+    const controlled = p => p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
+    const offered = p => p.waitForFunction(() => !!window.__board21 && !!window.__board21.state.sw.updateReady, null, { timeout: 20000 });
+    const connected = (p, key) => p.waitForFunction(k => { const w = window.__board21.state.wins.get(k); return w && w.connected; }, key, { timeout: 15000 }).then(() => true, () => false);
+    const reached = async (p, want) => { let now; for (const t0 = Date.now(); Date.now() - t0 < 15000; await p.waitForTimeout(100)) { now = await parts(p).catch(() => 'starting'); if (now === want) { await boardUp(p); return true; } } console.log('    ' + now); return false; };
+    // The files of a release's copy, as the server is asked for them ("./" and a folder are its index.html), with
+    // the fingerprints tools/release.js wrote into its sw.js.
+    const served = f => f === './' ? 'index.html' : f.endsWith('/') ? f + 'index.html' : f;
+    const prints = site => new Map((String(site.files['sw.js']).match(/^  '[^']+': '[0-9a-f]{16}',?$/gm) || []).map(l => /'([^']+)': '([0-9a-f]{16})'/.exec(l).slice(1)).map(([f, h]) => [served(f), h]));
+    const differ = (a, b) => [...b.keys()].filter(f => a.get(f) !== b.get(f)).sort().join(', ');
+    // Has the device look for the new release, and lists the files of its copy that it asked the server for. (The
+    // browser asks for sw.js and widgets/registry.js at every check, to see whether there is a new release.)
+    const fetched = async (p, site) => {
+      site.asked.length = 0;
+      await updateCheck(p); await offered(p);
+      const files = prints(site);
+      return Array.from(new Set(site.asked)).filter(f => files.has(f) && f !== 'widgets/registry.js').sort().join(', ');
+    };
+    const copies = p => p.evaluate(async () => { const out = []; for (const k of await caches.keys()) out.push((await (await caches.open(k)).keys()).length); return out.join(' '); });
+    const dice = v => ({ 'widgets/dice/index.html': marked(v)['widgets/dice/index.html'] });
+
+    const s1 = deploy('lean', { version: 'TEST-1', change: marked('v1') });
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = watch(await ctx.newPage());
+    await page.goto(BASE + '__site/lean/'); await controlled(page); await boardUp(page);
+    await page.evaluate(() => window.__board21.openWidget('dice')); await connected(page, 'dice:1');
+    const one = prints(s1), n = (String(s1.files['sw.js']).match(/^  '[^']+': '[0-9a-f]{16}',?$/gm) || []).length;
+
+    // ---- a release that changes one widget: only that file and the stamped ones come down
+    const s2 = deploy('lean', { version: 'TEST-2', change: Object.assign(marked('v1'), dice('v2')) });
+    const two = prints(s2), want2 = differ(one, two), got2 = await fetched(page, s2);
+    ok(n > 50 && want2.includes('widgets/dice/index.html') && !want2.includes('widgets/notes/index.html') && got2 === want2,
+      `an update downloads only the files that changed (${got2.split(', ').length} of ${n}: ${got2})`);
+    await page.locator('.toast button', { hasText: 'Update' }).click();
+    ok(await reached(page, 'v1 v1 v2 v1') && await copies(page) === String(n), `Update moves the device to it whole, with every file in its copy (${await copies(page)})`);
+
+    // ---- a file in the copy that doesn't match its fingerprint is downloaded, never copied
+    await page.evaluate(async () => {
+      const k = (await caches.keys()).find(name => name.startsWith('21board-'));
+      await (await caches.open(k)).put('widgets/notes/index.html', new Response('<p>damaged</p>', { headers: { 'Content-Type': 'text/html' } }));
+    });
+    const s3 = deploy('lean', { version: 'TEST-3', change: Object.assign(marked('v1'), dice('v3')) });
+    const got3 = await fetched(page, s3), want3 = differ(two, prints(s3)) + ', widgets/notes/index.html';
+    ok(got3 === want3.split(', ').sort().join(', '), `a file in the copy that isn’t the one released (damaged) is downloaded again (${got3})`);
+    await page.locator('.toast button', { hasText: 'Update' }).click();
+    const on3 = await reached(page, 'v1 v1 v3 v1');
+    const notes = await page.evaluate(() => caches.match('widgets/notes/index.html').then(r => r.text()));
+    await ctx.setOffline(true);
+    await page.reload(); await boardUp(page);
+    await page.evaluate(() => window.__board21.openWidget('notes'));
+    ok(on3 && notes === fs.readFileSync(path.join(ROOT, 'widgets', 'notes', 'index.html'), 'utf8') && await connected(page, 'notes:1') && await connected(page, 'dice:1') && await copies(page) === String(n),
+      'and offline the new release runs whole, the files it copied included');
+    await ctx.setOffline(false);
+    await ctx.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   // "Updated to …" (board.js section 15, updatedNote): the first time a tab runs a release this device hasn't run before,

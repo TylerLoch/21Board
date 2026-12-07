@@ -61,6 +61,8 @@ What devices do with a release:
   widgets always match. The device saves a release only when every file matches the stamp, so a half-finished
   upload, a dropped connection, or a Wi-Fi sign-in page can't leave it with part of one. Until then it keeps the
   release it has, and tries again every hour and each time 21Board starts.
+- An update downloads only the files that changed. The device copies the rest from the release it has, and checks
+  each one against the stamp.
 - Once a new release is saved, open boards say **“A new version of 21Board is ready.”** with *Update* and *Later*.
   *Update* takes a second or two and restarts every open 21Board tab on the new release. The board and its content
   stay. With *Later*, or no answer, the new release takes over the next time 21Board starts, after every tab or the
@@ -992,8 +994,8 @@ words cut off.
 
 The tests check that the release stamp matches the files, with `node tools/release.js --check`. If that fails, run
 `node tools/release.js`. The *Updating* suites serve one release, then a changed one. They check the prompt,
-*Update* in every open tab, that a device never runs part of each, and that a clean-up never loses an offline copy,
-or saves it again if it does.
+*Update* in every open tab, that a device never runs part of each, that an update downloads only the files that
+changed, and that a clean-up never loses an offline copy, or saves it again if it does.
 
 ## Browser support
 
