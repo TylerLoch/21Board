@@ -32,8 +32,8 @@
 (function () {
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.01-49';
-  const APP_BUILD = 'd0bfca2b';
+  const APP_VERSION = '2026.12.06-1';
+  const APP_BUILD = '7b7f246f';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -1093,7 +1093,7 @@
         return '<button class="swatch" type="button" role="radio" data-id="' + esc(s.id) + '" aria-checked="' + s.checked + '" aria-label="' + esc(s.label) + '" title="' + esc(s.label) + '" style="--sw:' + s.color + ';--swbg:' + (s.background || 'transparent') + '"><i></i></button>';
       }).join('') + '</div>';
     }
-    // A submenu: its checked rows as choices, and any other row (the Timer's Play sound) as an action after them. The
+    // A submenu: its checked rows as choices, and any other row as an action after them. The
     // checked chip shows its value, so the label is the row's name alone.
     if (r.kind === 'sub') {
       var rows = i.sub.filter(function (x) { return !x.separator && !x.heading; });
@@ -1116,7 +1116,7 @@
     if (/^app:page:/.test(id)) { showPage(id.slice(9)); return; }
     if (/^app:/.test(id)) { appAct(id); return; }
     // A settings row whose label ends in "…" opens something in the widget: the window turns back over first. Any other
-    // (Play sound, a link) acts here, and Settings stays.
+    // (a link, say) acts here, and Settings stays.
     if (b.dataset.kind === 'action' && /…$/.test(b.querySelector('.lab').textContent)) { flip(false, 'tap').then(function () { act(id); }); return; }
     act(id);
   }

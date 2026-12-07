@@ -12,15 +12,15 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-49';
+const VERSION = '2026.12.06-1';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'd0bfca2b';
+const BUILD = '7b7f246f';
 const FILES = {
-  './': 'b8d85bbe3894a9a7',
-  'index.html': 'b8d85bbe3894a9a7',
-  'board.js': '46b0952091d58116',
-  'board-words.js': 'f35299c1b5d79b6e',
+  './': '5e8480593a4a31f7',
+  'index.html': '5e8480593a4a31f7',
+  'board.js': '052a8e193d3ae817',
+  'board-words.js': 'dd8884134b1dafd0',
   'sdk/board21.js': '26dcd2c4c1e40d23',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '878f9d812592c5f3',
@@ -31,13 +31,14 @@ const FILES = {
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
+  'icons/apple-touch-icon.png': '09b26d6d95e89484',
   'icons/gear-21.png': '1c2c1163ae6ee714',
   'icons/goat.png': 'c6072947ca83bc84',
   'LICENSE': 'cfc7749b96f63bd3',
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '8b2b1686ea6b047c',
+  'sdk/app.js': '763c8eaef0b92350',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': '44d9ee0e295a4a46',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -47,8 +48,8 @@ const FILES = {
   'sdk/emoji/words-ru.json': 'b53aa6c644614d4d',
   'sdk/emoji/words-uk.json': 'd5f39503e36aa0ad',
   'sdk/emoji/LICENSE.txt': '17d2c0aac30505d4',
-  'widgets/timer/index.html': 'fb83a4214418e91a',
-  'widgets/timer/words.js': '803b204fe0fbc1d5',
+  'widgets/timer/index.html': '806d6097f9662744',
+  'widgets/timer/words.js': 'e1fc12a1aeddb79c',
   'widgets/stopwatch/index.html': '45c894eb21c5b981',
   'widgets/stopwatch/words.js': '991e6326020a861a',
   'widgets/task-timer/index.html': '923fae0918a664b5',
@@ -154,6 +155,7 @@ const SHELL_FILES = [
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/apple-touch-icon.png',   // iPhone and iPad's Home Screen icon (index.html)
   // Settings → About (board.js, aboutSettings): the 21 gear, the goat, and the license texts it opens
   'icons/gear-21.png',
   'icons/goat.png',

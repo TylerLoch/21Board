@@ -2400,7 +2400,7 @@ module.exports = T => {
       const bg0 = (await look()).bg;
       const items = await page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.flatMap(i => i.choices || [i]).filter(i => /^warn:/.test(i.id)).map(i => i.id).join(), ik);
       const menu = await menuOf(page, ik);
-      ok(menu === 'Undo | Subtract one minute | End time | — | Sound › ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | Play sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && items === 'warn:0,warn:1,warn:2,warn:5',
+      ok(menu === 'Undo | Subtract one minute | End time | — | Sound › ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && items === 'warn:0,warn:1,warn:2,warn:5',
         `the menu: after Sound, a line, then Warning with Off, 1m, 2m, and 5m; 1m is checked (${menu}; ${items})`);
       ok(await choose(page, ik, 'warn:2') && ((await confOf(page, ik)) || {}).warn === 2 && /✓ 2m\b/.test(await menuOf(page, ik)), `2m is saved with the Timer and checked (${JSON.stringify(await confOf(page, ik))})`);
       // A config saved before this release has no warn: 1 minute.
@@ -3790,8 +3790,8 @@ module.exports = T => {
       const m = await menu();
       const flyout = () => page.evaluate(k => { const i = window.__board21.state.wins.get(k).menuItems.find(x => x.id === 'sound'); return i ? `${i.value}: ` + i.sub.map(x => x.separator ? '—' : (x.checked ? '✓ ' : '') + x.label).join(' | ') : ''; }, ik);
       const f = await flyout();
-      ok(m === 'Undo | Subtract one minute | End time | — | Sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && f === 'Beep: ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | Play sound',
-        `the menu at 5:00, with the sounds in Sound’s flyout (${m}; ${f})`);
+      ok(m === 'Undo | Subtract one minute | End time | — | Sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && f === 'Beep: ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound',
+        `the menu at 5:00, with the sounds in Sound’s flyout, and no Play sound (${m}; ${f})`);
       await put(paused(45000)); await page.waitForTimeout(300);
       const m2 = await menu();
       ok(m2.startsWith('Undo | End time | — | Sound |'), `at 0:45: no Subtract one minute (${m2})`);
@@ -3813,7 +3813,7 @@ module.exports = T => {
       await ttChoose(page, ik, 'warn:1'); await page.waitForTimeout(300);
       await page.evaluate(k => { const S = window.__board21.state; S.wins.get(k).post('config', { config: Object.assign({}, S.conf.get(k), { sound: 'off' }) }); }, ik); await page.waitForTimeout(300);
       const m5 = await menu(), f5 = await flyout();
-      ok(!m4.includes('Warning sound') && !m5.includes('Warning sound') && !f5.includes('Play sound'), `Warning sound only with a warning and a sound, and Play sound only with a sound (${m4}; ${m5}; ${f5})`);
+      ok(!m4.includes('Warning sound') && !m5.includes('Warning sound') && !f5.includes('Play sound'), `Warning sound only with a warning and a sound, and no Play sound (${m4}; ${m5}; ${f5})`);
       await page.evaluate(k => { const S = window.__board21.state; S.wins.get(k).post('config', { config: Object.assign({}, S.conf.get(k), { sound: 'beep' }) }); }, ik); await page.waitForTimeout(300);
     });
 

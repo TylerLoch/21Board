@@ -73,9 +73,9 @@ Read each agent's result. Check the commit yourself before going on.
 
 ## 3. Stamp
 
-VERSION in `sw.js` names the release with the date and a counter, such as `2026.11.20-1`. Pass the next free one to
-the workflow as `version`. The workflow stamps the release. Stamp again yourself after any later change, such as a
-merge:
+VERSION in `sw.js` names the release with the day it ships, in Central time, and a counter that starts at 1 each day,
+such as `2026.11.20-1`. Pass the next free one to the workflow as `version`. The workflow stamps the release. Stamp
+again yourself after any later change, such as a merge:
 
 ```bash
 node tools/build-sdk.js && node tools/release.js
