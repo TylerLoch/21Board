@@ -874,6 +874,18 @@ module.exports = T => {
     ok(await B(() => !window.__board21.link.dir && !!document.querySelector('#settings [data-act="link-setup"]')), 'Board Sync: unlinked again, Settings offers Set up…');
     await esc();
 
+    // ---- An Undo goes when another page is shown, as in English, also one whose button still says Undo in English
+    // (Delete in Settings › This page › Windows).
+    await openSettings(page, ['saved']);
+    await page.click('#settings [data-act="inst-delete"][data-val="clock:1"]'); await page.click('#modal.open .btn.danger'); await page.waitForTimeout(400);
+    const undo = () => page.locator('#toasts .toast:not(.out)', { hasText: 'Clock' }).locator('button').count();
+    const offered = await undo();
+    await esc();
+    await B(() => window.__board21.pages.go(window.__board21.pages.ids()[1])); await page.waitForTimeout(800);
+    const elsewhere = await undo();
+    await B(() => window.__board21.pages.go(window.__board21.pages.ids()[0])); await page.waitForTimeout(800);
+    ok(offered === 1 && elsewhere === 0, `an Undo goes when another page is shown (${offered} offered, ${elsewhere} left on the other page)`);
+
     // ---- What's left, scene by scene: the chunks done must be clean; the rest are the list still to do.
     const report = [];
     let left = 0, waiting = 0;
@@ -920,6 +932,14 @@ module.exports = T => {
     await B(() => window.__board21.boardPseudo(false)); await page.waitForTimeout(400);
     const back = await said();
     ok(JSON.stringify(back) === JSON.stringify(english) && back[5] === PROBE, `boardPseudo(false) brings back the board’s English (${JSON.stringify(back)})`);
+    // The title bars of windows already open switch too, both ways: these were drawn in the pseudo language, then on again.
+    const bars = () => B(() => Array.from(document.querySelectorAll('#desk .win-label'), b => `${b.title} | ${b.getAttribute('aria-label')}`));
+    const plainBars = await bars();
+    await B(() => window.__board21.boardPseudo(true)); await page.waitForTimeout(300);
+    const pseudoBars = await bars();
+    await B(() => window.__board21.boardPseudo(false)); await page.waitForTimeout(300);
+    ok(plainBars.length > 1 && plainBars.every(x => !x.includes('［')) && pseudoBars.every(x => /^［[^A-Za-z］]+］ \| ［.+］$/.test(x)),
+      `the title bars of open windows switch with boardPseudo, both ways (${plainBars[0]}; ${pseudoBars[0]})`);
     await B(() => { document.getElementById('pseudo-probe').remove(); delete self.BOARD21_WORDS.board['test.pseudoProbe']; });
 
     // No row missing, no {name} left empty, and no page errors.

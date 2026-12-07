@@ -811,6 +811,18 @@ module.exports = T => {
         ok(seen.loads === 2 && await same(page) && await parts(page) === 'v1 v1', 'board-words.js from another build than board.js isn’t started on: all three are fetched afresh and 21Board starts again, once, with its words');
         await ctx.close();
       }
+      // Words from another build even after that, with none of this build's rows, as from a cache on the way that keeps
+      // the old file: once more from the build's own address, and the board shows its words, never a row's key.
+      {
+        const seen = await tab(), { ctx, page } = seen;
+        const old = words.replace(/BOARD21_WORDS_BUILD = '[^']*'/, "BOARD21_WORDS_BUILD = '00000000'").replace(/\n  board: \{[\s\S]*?\n  \},\n/, '\n  board: {},\n');
+        await page.route(u => u.href === wordsUrl, r => r.fulfill({ contentType: 'text/javascript', body: old }));
+        await page.goto(url); await boardUp(page);
+        const label = await page.locator('.picker-btn.left').getAttribute('aria-label'), missed = await page.evaluate(() => window.__board21.wordsReport());
+        ok(old.includes('board: {},') && seen.loads === 2 && await same(page) && label === 'Widget Picker' && !missed.length,
+          `if they still differ after that, it fetches the words once more from an address only this build asks for, and starts with them (${label}; ${missed.length} rows missing)`);
+        await ctx.close();
+      }
       // No words at all: one fresh start, then the Try again card.
       {
         const seen = await tab(), { ctx, page } = seen;

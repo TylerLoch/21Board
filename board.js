@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.01-47';
-  const BOARD_BUILD = 'c1b22725';
+  const BOARD_BUILD = '0984a118';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2210,7 +2210,7 @@
       el.dataset.ikey = this.ikey;
       el.setAttribute('aria-label', this.widget.name);
       el.innerHTML =
-        `<div class="win-title"><button class="win-label" aria-haspopup="menu" title="${esc(ui('window.menu'))}"><span class="pin-icon" aria-hidden="true" hidden>${svg('pin')}</span><span class="name"></span><span class="num"></span><span class="copy-label" translate="no" hidden></span><span class="sub" translate="no"></span>${svg('chevron')}</button></div>` +
+        `<div class="win-title"><button class="win-label" aria-haspopup="menu"><span class="pin-icon" aria-hidden="true" hidden>${svg('pin')}</span><span class="name"></span><span class="num"></span><span class="copy-label" translate="no" hidden></span><span class="sub" translate="no"></span>${svg('chevron')}</button></div>` +
         `<div class="win-body"><div class="win-loading"></div>${this.widget.external ? '<div class="win-shield" hidden></div>' : ''}</div>` +
         ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'].map(h => `<div class="grip ${h}" data-h="${h}"></div>`).join('');
       this.el = el;
@@ -2292,6 +2292,8 @@
     renderTitle() {
       // (a window that shows a pin: the pin icon and the pin's name, no number; one numbered from PIN_N shows none either)
       const pin = Pins.ofWin(this.ikey), nm = $('.name', this.labelEl), pi = $('.pin-icon', this.labelEl), n = this.inst ? this.inst.n : 1;
+      const tip = ui('window.menu');
+      if (this.labelEl.title !== tip) this.labelEl.title = tip;
       nm.textContent = pin ? pin.inst.name : this.widget.name;
       if (pin) nm.setAttribute('translate', 'no'); else nm.removeAttribute('translate');
       if (pi) pi.hidden = !pin;
@@ -13602,9 +13604,9 @@
     }
     t.remove2 = remove;
     // An Undo acts on the page shown: it goes when another page is shown (Pages.leave). (opts.pages: it undoes a
-    // change to the pages themselves, and stays.) An Undo is a button that shows common.undo: every Undo uses that one
-    // row, so this holds in every language.
-    if (opts.action === ui('common.undo') && !opts.pages) t.board = S.boardId;
+    // change to the pages themselves, and stays.) An Undo is a button that shows common.undo, so this holds in every
+    // language. (Or 'Undo', which a few callers still pass until their own words move to board-words.js.)
+    if ((opts.action === ui('common.undo') || opts.action === 'Undo') && !opts.pages) t.board = S.boardId;
     host.appendChild(t);
     const timeout = opts.timeout === undefined ? 4200 : opts.timeout;
     if (timeout) setTimeout(remove, timeout); else t.sticky = true;
@@ -14874,10 +14876,10 @@
     return true;
   }
   // The board's words, from beside this file, for a page that doesn't load them itself (one from before board-words.js,
-  // or an older dev window). Done when they've loaded, or failed to, or after 5 seconds.
-  const wordsReady = () => new Promise(done => {
+  // or an older dev window). Done when they've loaded, or failed to, or after 5 seconds. (query: see boot)
+  const wordsReady = (query = '') => new Promise(done => {
     const s = document.createElement('script');
-    s.src = FONT_BASE + 'board-words.js';
+    s.src = FONT_BASE + 'board-words.js' + query;
     s.onload = s.onerror = () => done();
     setTimeout(done, 5000);
     document.head.appendChild(s);
@@ -14891,6 +14893,9 @@
     // check the words' build, as it doesn't the page's: it can't start again inside an AI tool's preview.
     if (!self.BOARD21_WORDS) await wordsReady();
     if ((pageBuild() !== BOARD_BUILD || (!LAB && wordsBuild() !== BOARD_BUILD)) && await mixedStart()) return;
+    // Words still from another build after starting again, as from a cache on the way that keeps the old file: once more
+    // from an address only this build asks for, which no cache holds yet. Then it starts with what there is.
+    if (!LAB && self.BOARD21_WORDS && wordsBuild() !== BOARD_BUILD) await wordsReady('?build=' + BOARD_BUILD);
     if (!self.BOARD21_WORDS) return Startup.fail(new Error('board-words.js didn’t load'));
     try { openMaximized(); } catch (e) { /* an installed app's window (section 15): the board starts anyway */ }
     if (!LAB && !KIOSK) Install.init(); // before anything async: Chrome can fire beforeinstallprompt early
@@ -14962,9 +14967,9 @@
     // is open. And the language a window shows.
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },
     // The board's own words in the pseudo language, and what ui() missed (a row, or a {name}'s value). The page's words
-    // go first: drawn after them, the labels code sets (Exit full screen, a new version ready) stay. Dialogs and messages
-    // opened afterwards follow it.
-    boardPseudo: on => { if (!(S.settings.devMode || LAB)) return; ui.pseudo(on); applyWords(document); Picker.renderControls(); if (Settings.isOpen) Settings.render(); },
+    // go first: drawn after them, the labels code sets (Exit full screen, a new version ready) stay. Open windows' title
+    // bars switch too. Dialogs and messages opened afterwards follow it.
+    boardPseudo: on => { if (!(S.settings.devMode || LAB)) return; ui.pseudo(on); applyWords(document); Picker.renderControls(); S.wins.forEach(w => w.renderTitle()); if (Settings.isOpen) Settings.render(); },
     wordsReport: () => ui.report(),
     winLang: ikey => { const w = S.wins.get(ikey); return w ? w.frameLang : null; },
     pins: Pins, timers: Timers, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID

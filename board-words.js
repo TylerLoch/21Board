@@ -17,7 +17,7 @@ self.BOARD21_WORDS = {
       en: 'Widget Picker' },
     'common.cancel': { note: 'Button in a dialog or a question. Closes it and changes nothing.', max: 12,
       en: 'Cancel' },
-    'common.unpin': { note: 'Unpins a widget from the Widget Picker. In a window’s menu and in dialogs.', max: 11,
+    'common.unpin': { note: 'Unpins a widget from the Widget Picker. In a window’s menu, in dialogs, and on a small button in Settings › Pinned.', max: 11,
       en: 'Unpin' },
     'common.close': { note: 'Closes a window or a dialog. The last row of each window’s menu.', max: 11,
       en: 'Close' },
@@ -69,7 +69,7 @@ self.BOARD21_WORDS = {
       en: 'Widget closed. It’s saved. Open it again from the Widget Picker.' },
     'window.closedAll': { note: 'Message after Close all windows. {n} counts them.',
       en: { one: 'Closed {n} window.', other: 'Closed {n} windows.' } },
-    'window.closedAllSaved': { note: 'The same, when the board is saved on this device. {n} counts the windows.',
+    'window.closedAllSaved': { note: 'The same, when the board is saved on this device. {n} counts the windows. For one window, write that it’s saved.',
       en: { one: 'Closed {n} window. They’re saved.', other: 'Closed {n} windows. They’re saved.' } },
     'window.resetDone': { note: 'Message after Reset. {name} is the window’s name, such as Timer 2.', fill: { name: 'Timer 2' },
       en: '{name} was reset.' },
@@ -93,7 +93,7 @@ self.BOARD21_WORDS = {
       en: '“{name}” was unpinned.' },
     'picker.openCount': { note: 'Screen readers say it for the number on a widget in the Widget Picker. {n} counts its windows on this page.',
       en: { one: '{n} open', other: '{n} open' } },
-    'picker.devTag': { note: 'Tiny tag on a widget in the Widget Picker, in Developer mode. Keep it as short as English.', max: 9,
+    'picker.devTag': { note: 'Tiny tag on a widget in the Widget Picker, in Developer mode.', max: 9,
       en: 'DEV' },
     'picker.none': { note: 'In the Widget Picker when it has no widgets.',
       en: 'No widgets installed.' },
@@ -185,9 +185,9 @@ self.BOARD21_WORDS = {
       en: 'Next page' },
     'pages.unnamed': { note: 'Name shown for a page whose name isn’t known yet.',
       en: 'Page' },
-    'pages.label': { note: 'A page’s number and name, shown in the middle of the board when it opens, and in messages. {number} is its number. {name} is its name, such as “Math”.', fill: { number: '2', name: 'Math' },
+    'pages.label': { note: 'A page’s number and name, shown in the middle of the board when it opens, and in messages. {number} is its number. {name} is its name, such as Math.', fill: { number: '2', name: 'Math' },
       en: 'Page {number} · {name}' },
-    'pages.ready': { note: 'Message after New page or Duplicate this page. {page} is the new page, such as “Page 2 · Math”.', fill: { page: 'Page 2 · Math' },
+    'pages.ready': { note: 'Message after New page or Duplicate this page. {page} is the new page, such as Page 2 · Math.', fill: { page: 'Page 2 · Math' },
       en: '{page} is ready.' },
     'pages.copyFailed': { note: 'Message when Duplicate this page fails. {why} says what went wrong.', fill: { why: 'Storage is full' },
       en: 'Couldn’t copy this page: {why}' },
@@ -255,7 +255,7 @@ self.BOARD21_WORDS = {
       en: 'Close this version' },
 
     // ---- Pins and copies (sections 7 and 8)
-    'pin.copy.dayAt': { note: 'When a copy was made, on another day. {day} is a short date, such as “Nov 9”. {time} is a time, such as “9:41 AM”.', fill: { day: 'Nov 9', time: '9:41 AM' },
+    'pin.copy.dayAt': { note: 'When a copy was made, on another day. {day} is a short date, such as Nov 9. {time} is a time, such as 9:41 AM.', fill: { day: 'Nov 9', time: '9:41 AM' },
       en: '{day} at {time}' },
     'pin.add.where': { note: 'Line in the Pin dialog. “It” is the widget being pinned.',
       en: 'It shows at the top of the Widget Picker.' },
@@ -309,7 +309,7 @@ self.BOARD21_WORDS = {
       en: 'Unpin {name}' },
     'pin.settings.unpinnedToday': { note: 'When a pin in Recently unpinned was unpinned.',
       en: 'Unpinned today' },
-    'pin.settings.unpinnedOn': { note: 'When a pin in Recently unpinned was unpinned. {day} is a short date, such as “Nov 9”.', fill: { day: 'Nov 9' },
+    'pin.settings.unpinnedOn': { note: 'When a pin in Recently unpinned was unpinned. {day} is a short date, such as Nov 9.', fill: { day: 'Nov 9' },
       en: 'Unpinned {day}' },
     'pin.settings.bringBackLabel': { note: 'Label of a Bring back button in Settings, for screen readers. {name} is the pin’s name.', fill: { name: 'Math timer' },
       en: 'Bring back {name}' },
@@ -333,13 +333,13 @@ self.BOARD21_WORDS = {
     // ---- 21Board apps (sections 7 and 8)
     'apps.offline': { note: 'Message when the connection goes. {list} names the district apps open on the board. {n} counts them, and neither form shows it.', fill: { list: '21Sketch and 21DocCam' },
       en: { one: 'You’re offline. {list} works only if it’s saved on this device.', other: 'You’re offline. {list} work only if they’re saved on this device.' } },
-    'apps.ownWork.deleted': { note: 'Last line of the Delete page dialog. Each app keeps its own work. {list} names the district apps on the board, such as “21Sketch”, and {n} counts them.', fill: { list: '21Sketch and 21DocCam' },
+    'apps.ownWork.deleted': { note: 'Last line of the Delete page dialog. Each app keeps its own work. {list} names the district apps on the board, such as 21Sketch, and {n} counts them.', fill: { list: '21Sketch and 21DocCam' },
       en: { one: 'Work in {list} isn’t deleted here. Clear it in {list}.', other: 'Work in {list} isn’t deleted here. Clear it in each app.' } },
-    'apps.ownWork.erased': { note: 'Last line of the Erase everything and Empty this board dialogs. Each app keeps its own work. {list} names the district apps on the board, such as “21Sketch”, and {n} counts them.', fill: { list: '21Sketch and 21DocCam' },
+    'apps.ownWork.erased': { note: 'Last line of the Erase everything and Empty this board dialogs. Each app keeps its own work. {list} names the district apps on the board, such as 21Sketch, and {n} counts them.', fill: { list: '21Sketch and 21DocCam' },
       en: { one: 'Work in {list} isn’t erased here. Clear it in {list}.', other: 'Work in {list} isn’t erased here. Clear it in each app.' } },
-    'apps.ownWork.file': { note: 'Last line of the Export dialog, about the .21board file. {list} names the district apps on the board, such as “21Sketch”, and {n} counts them.', fill: { list: '21Sketch and 21DocCam' },
+    'apps.ownWork.file': { note: 'Last line of the Export dialog, about the .21board file. {list} names the district apps on the board, such as 21Sketch, and {n} counts them.', fill: { list: '21Sketch and 21DocCam' },
       en: { one: 'Work in {list} isn’t in the file. Save it in {list}.', other: 'Work in {list} isn’t in the file. Save it in each app.' } }
   },
   dynamic: []
 };
-self.BOARD21_WORDS_BUILD = 'c1b22725';
+self.BOARD21_WORDS_BUILD = '0984a118';
