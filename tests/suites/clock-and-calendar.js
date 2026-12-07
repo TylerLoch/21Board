@@ -1927,6 +1927,24 @@ module.exports = T => {
       ok(m.endsWith('| [Practice] | Read the clock | ✓ Set the clock | Level | ✓ Sound | — | [Teacher] | Choose the time | Follow timers (off)') && await subOf(page, ik, 'level') === '✓ Hours | Half hours | Quarter hours | 5 minutes | Any minute',
         `Set the clock: Level › (Hours to Any minute, no grades) and Sound under it, and Follow timers greyed (${m}; Level › ${await subOf(page, ik, 'level')})`);
       await choose(page, ik, 'setClock');
+      // Words: Practice shows with Analog and Words too, with Set the clock but no Read the clock. In Set the clock without
+      // Digital, Choose the time is greyed and keeps its check. Without Analog, or with Analog alone: no Practice.
+      await choose(page, ik, 'words'); await choose(page, ik, 'digital');
+      m = await menuOf(page, ik);
+      ok(m === '[Style] | ✓ Analog | Digital | Date | ✓ Words | Look | — | [Practice] | Set the clock | — | [Teacher] | Choose the time | Follow timers', `Analog and Words: Practice with Set the clock, and no Read the clock (${m})`);
+      await choose(page, ik, 'setClock');
+      m = await menuOf(page, ik);
+      ok(m.endsWith('| [Practice] | ✓ Set the clock | Level | ✓ Sound | — | [Teacher] | Choose the time (off) | Follow timers (off)'), `and in Set the clock: Level and Sound under it, and Choose the time greyed (${m})`);
+      await choose(page, ik, 'digital'); await choose(page, ik, 'set'); await choose(page, ik, 'digital');
+      m = await menuOf(page, ik);
+      ok(m.endsWith('| [Practice] | ✓ Set the clock | Level | ✓ Sound | — | [Teacher] | ✓ Choose the time (off) | Follow timers (off)'), `Choose the time, then Digital off: greyed, and still checked (${m})`);
+      await choose(page, ik, 'digital'); await choose(page, ik, 'set'); await choose(page, ik, 'setClock'); await choose(page, ik, 'analog');
+      const dw = await menuOf(page, ik);
+      await choose(page, ik, 'analog'); await choose(page, ik, 'digital'); await choose(page, ik, 'words');
+      m = await menuOf(page, ik);
+      ok(dw.startsWith('[Style] | Analog | ✓ Digital | Date | ✓ Words |') && !dw.includes('[Practice]') && m.startsWith('[Style] | ✓ Analog | Digital | Date | Words |') && !m.includes('[Practice]'),
+        `Digital and Words without Analog, and Analog alone: no Practice (${dw}; ${m})`);
+      await put(page, ik, 'config', Object.assign({}, await confOf(page, ik), { analog: true, digital: true, words: false, setClock: false })); await page.waitForTimeout(300);
       await choose(page, ik, 'analog');
       m = await menuOf(page, ik); lk = await subOf(page, ik, 'look');
       ok(m === '[Style] | Analog | ✓ Digital | Date | Words | Look | — | [Teacher] | Choose the time' && lk === '[Digital clock] | LCD look | Show seconds | 24-hour time',
@@ -2686,19 +2704,27 @@ module.exports = T => {
     };
     // What the window shows: the time to match, whether it's green, the ✓ on the rim, New time and whether it's lit, the
     // hands' angles, whether the minute hand shows, the Teaching face's a.m. or p.m., Follow timers' wedge, what a screen
-    // reader hears, and Choose the time's arrows, badge, and Now.
+    // reader hears, and Choose the time's arrows, badge, and Now. Time in words, whether it's green, and the Simple face's
+    // rim. Every ▲ and ▼ that shows anywhere (all), whether each is right above or below the time (around), and whether
+    // New time is under the words (under).
     const seen = (p, ik) => F(p, ik, () => {
       const q = s => document.querySelector(s);
       const vis = el => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none';
       const rot = el => { const m = /rotate\(\s*([-\d.]+)/.exec((el && el.getAttribute('transform')) || ''); return m ? Math.round(+m[1] * 10) / 10 : 0; };
       const probe = v => { const i = document.createElement('i'); i.style.color = v; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; };
-      const t = q('#time'), b = q('#newtime'), ok = q('#analog .ok-badge'), green = probe('var(--b21-success)');
+      const t = q('#time'), b = q('#newtime'), ok = q('#analog .ok-badge'), green = probe('var(--b21-success)'), w = q('#words'), rim = q('#analog .fs-face');
+      const shown = Array.from(document.querySelectorAll('.arrow')).filter(vis).map(a => a.getBoundingClientRect()), tr = vis(t) && t.getBoundingClientRect();
+      const text = vis(w) && w.firstChild ? (() => { const g = document.createRange(); g.selectNodeContents(w.firstChild); return g.getBoundingClientRect(); })() : null;
       return { time: vis(t) ? t.textContent : null, green: !!t && [t, ...t.querySelectorAll('span')].every(e => getComputedStyle(e).color === green),
         check: !!ok && +getComputedStyle(ok).opacity > .9, button: vis(b) ? b.textContent : null, lit: !!b && b.classList.contains('lit'),
         h: rot(q('#analog .hand-h')), m: rot(q('#analog .hand-m')), mh: vis(q('#analog .hand-m')), ap: vis(q('#analog .t-ap')) ? q('#analog .t-ap').textContent : null,
         wedge: ['.mk-w', '.mk-full', '.mk-warn'].some(c => vis(q('#analog ' + c))), said: q('#sr').textContent,
         label: q('#analog').getAttribute('aria-label'), valuetext: q('#analog').getAttribute('aria-valuetext'), q: vis(q('#q')),
-        arrows: Array.from(document.querySelectorAll('#dig .arrow')).filter(vis).length, badge: vis(q('#badge')), now: vis(q('#now')) };
+        arrows: Array.from(document.querySelectorAll('#dig .arrow')).filter(vis).length, badge: vis(q('#badge')), now: vis(q('#now')),
+        words: vis(w) ? w.textContent : null, wgreen: vis(w) && w.firstChild && getComputedStyle(w.firstChild).color === green,
+        rim: !!rim && getComputedStyle(rim).stroke === green, all: shown.length,
+        around: !!tr && shown.length > 0 && shown.every(a => a.left < tr.right && a.right > tr.left && (a.bottom <= tr.top + 1 || a.top >= tr.bottom - 1)),
+        under: !!text && vis(b) && b.getBoundingClientRect().top >= text.bottom };
     });
     const mins = s => { const [h, m] = String(s).split(':').map(Number); return (h % 12) * 60 + m; };   // 4:30 → 270
     // The next new time, as the Level's step picks it: Math.random lands on that step.
@@ -2883,6 +2909,114 @@ module.exports = T => {
       }
       ok(!out.length, `the time, New time, the dial, and the arrows fit without overlapping, stay at least 44 px, and sit together (${out.length ? out.join('; ') : all.join('; ')})`);
       await ctx.close();
+    });
+
+    // ---- 7. Analog and Words, no Digital: the time to match in words, with New time under it. A match turns the rim and
+    // the words green, with a ✓, and lights New time. New time gives a new time, in words. A reload keeps it running.
+    await part('Analog and Words', async () => {
+      const { ctx, page } = await newBoard(AT), ik = await openClock(page);
+      await choose(page, ik, 'words'); await nextIs(page, ik, 'hours', 240); await choose(page, ik, 'setClock');
+      let s = await seen(page, ik);
+      ok(s.words === 'four o’clock' && s.button === 'New time' && s.under && !s.time && !s.check && !s.lit && s.label === 'Set the clock to 4:00. Drag a hand or use the arrow keys.',
+        `Set the clock: the time to match in words, four o’clock, with New time under it (${JSON.stringify(s)})`);
+      if (!s.button) { await ctx.close(); return; }   // (not running: nothing more to check)
+      await nextIs(page, ik, 'half', 270); await choose(page, ik, 'lv:half');
+      await dragFace(page, ik, 300, 300 + 101.5 * 6, 70);
+      s = await seen(page, ik);
+      ok(s.words === 'four thirty' && s.m === 180 && s.h === 135 && s.rim && s.check && s.wgreen && s.lit && s.said === 'Yes! The clock shows 4:30.',
+        `four thirty, and the hands dragged to it: the rim and the words turn green, a ✓ shows, and New time lights up (${JSON.stringify(s)})`);
+      await nextIs(page, ik, 'half', 450);
+      s = await newTime(page, ik);
+      ok(s.words === 'seven thirty' && !s.wgreen && !s.check && !s.lit && s.said === 'Set the clock to 7:30.', `New time: a new time in words, seven thirty (${JSON.stringify(s)})`);
+      await page.reload(); await boardUp(page); await connected(page, ik); await page.waitForTimeout(1200);
+      const c = await confOf(page, ik); s = await seen(page, ik);
+      ok(c.setClock && c.words && !c.digital && s.button === 'New time' && s.under && /^Set the clock to /.test(s.label || ''), `after a reload: still Set the clock, in words (${JSON.stringify({ c, s })})`);
+      await ctx.close();
+    });
+
+    // ---- 8. With Digital and Words, Digital off keeps Set the clock going: the same time to match, hands, and match.
+    // Words off too ends it. Words on starts it again, with a new time.
+    await part('Digital off and on', async () => {
+      const { ctx, page, ik } = await start();
+      await choose(page, ik, 'words'); await choose(page, ik, 'setClock'); await choose(page, ik, 'lv:half');
+      await nextIs(page, ik, 'half', 270); await newTime(page, ik);
+      await dragFace(page, ik, 300, 300 + 101.5 * 6, 70);
+      const a = await seen(page, ik);
+      ok(a.time === '4:30' && a.words === 'four thirty' && a.green && a.wgreen && a.check && a.lit, `with Digital, a match turns the words green too (${JSON.stringify(a)})`);
+      await choose(page, ik, 'digital');
+      let s = await seen(page, ik);
+      ok(!s.time && s.words === 'four thirty' && s.h === a.h && s.m === a.m && s.rim && s.check && s.wgreen && s.lit && s.button === 'New time',
+        `Digital off: the same time to match, the same hands, and still a match (${JSON.stringify(s)})`);
+      await choose(page, ik, 'digital');
+      s = await seen(page, ik);
+      ok(s.time === '4:30' && s.words === 'four thirty' && s.h === a.h && s.m === a.m && s.green && s.check && s.lit, `Digital on again: the same (${JSON.stringify(s)})`);
+      await choose(page, ik, 'digital'); await choose(page, ik, 'words');
+      s = await seen(page, ik);
+      ok((await confOf(page, ik)).setClock === true && !s.button && !s.check && !s.words && !/^Set the clock/.test(s.label || ''), `then Words off: Set the clock ends, and New time goes (${JSON.stringify(s)})`);
+      await nextIs(page, ik, 'half', 450); await choose(page, ik, 'words');
+      s = await seen(page, ik);
+      ok(s.button === 'New time' && s.words === 'seven thirty' && !s.check, `Words on: it starts again, with a new time (${JSON.stringify(s)})`);
+      await ctx.close();
+    });
+
+    // ---- 9. Choose the time, then Digital off: no ▲ or ▼ anywhere, and the time to match stays. Digital on: they come back.
+    await part('Choose the time without Digital', async () => {
+      const { ctx, page, ik } = await start();
+      await choose(page, ik, 'words'); await choose(page, ik, 'setClock'); await choose(page, ik, 'set');
+      const a = await seen(page, ik);
+      await choose(page, ik, 'digital');
+      let s = await seen(page, ik);
+      ok(a.all === 4 && a.around && s.all === 0 && s.words === a.words && s.button === 'New time', `Digital off: no ▲ or ▼, and the same time to match (${a.words}; ${JSON.stringify(s)})`);
+      await choose(page, ik, 'digital');
+      s = await seen(page, ik);
+      ok(s.all === 4 && s.around && s.time === a.time, `Digital on: ▲ and ▼ around the same time (${a.time}; ${JSON.stringify(s)})`);
+      await ctx.close();
+    });
+
+    // ---- 10. Analog and Words: the words and New time inside the window, clear of the dial and of each other, and the
+    // words at least 12 px. The smallest window and filling the board at 1366 × 768, where they stay clear of the board's
+    // buttons in the bottom corners too. Ukrainian's smallest. Each with its language's widest words, at Any minute.
+    await part('Fits, in words', async () => {
+      const fits = (page, ik) => F(page, ik, () => {
+        const box = r => ({ x: r.left, y: r.top, r: r.right, b: r.bottom });
+        const hit = (a, b) => a.x < b.r - 1 && b.x < a.r - 1 && a.y < b.b - 1 && b.y < a.b - 1, inWin = a => a.x >= -1 && a.y >= -1 && a.r <= innerWidth + 1 && a.b <= innerHeight + 1;
+        const w = document.getElementById('words'), g = document.createRange();
+        if (w.firstChild) g.selectNodeContents(w.firstChild);
+        const t = box(g.getBoundingClientRect()), b = box(document.getElementById('newtime').getBoundingClientRect()), d = box(document.getElementById('analog').getBoundingClientRect());
+        const i = Board21.context && Board21.context.window, c = i && i.maximized && i.corners, H = innerHeight, W = innerWidth;
+        const low = c && c.height > 0 ? [[0, H - c.height, c.left, H], [W - c.right, H - c.height, W, H]].filter(k => k[2] > k[0]).map(k => ({ x: k[0], y: k[1], r: k[2], b: k[3] })) : [];
+        const bad = [], fs = parseFloat(getComputedStyle(w).fontSize);
+        if (!inWin(t) || !inWin(b) || b.r - b.x < 1) bad.push('past the window, or no New time');
+        if (hit(t, b) || hit(t, d) || hit(b, d) || b.y < t.b) bad.push('the words, New time, and the dial overlap, or New time is over the words');
+        if (low.some(k => hit(k, t) || hit(k, b))) bad.push('under the board’s buttons');
+        if (!(fs >= 12)) bad.push(`words ${fs} px`);
+        return { size: W + ' × ' + H, bad: bad.concat(Board21.__audit().cut.map(c => 'cut off: ' + c)), words: w.textContent, fs: Math.round(fs), corners: low.length };
+      });
+      // The time to match: the language's widest words at Any minute.
+      const widest = (page, ik) => F(page, ik, () => {
+        const s = document.createElement('span');
+        Object.assign(s.style, { position: 'fixed', whiteSpace: 'nowrap', fontSize: '20px', fontWeight: getComputedStyle(document.getElementById('words')).fontWeight });
+        document.body.append(s);
+        let best = 0, at = 0;
+        for (let g = 0; g < 720; g++) { s.textContent = inWords(Math.floor(g / 60), g % 60, Board21.t, false, true); const w = s.getBoundingClientRect().width; if (w > best) { best = w; at = g; } }
+        s.remove();
+        return at;
+      });
+      const out = [], all = [];
+      for (const lang of ['en', 'uk']) {
+        const { ctx, page } = await newBoard(AT, { viewport: { width: 1366, height: 768 }, lang: lang === 'en' ? undefined : lang }), ik = await openClock(page);
+        await choose(page, ik, 'words'); await choose(page, ik, 'setClock'); await choose(page, ik, 'lv:any');
+        if ((await seen(page, ik)).button) { await nextIs(page, ik, 'any', await widest(page, ik)); await newTime(page, ik); }
+        for (const where of lang === 'en' ? ['smallest', 'filling the board'] : ['smallest']) {
+          if (where === 'filling the board') { await page.evaluate(ik => window.__board21.setMaximized(ik, true), ik); await page.waitForTimeout(800); }
+          else await size(page, ik, 100, 100);
+          const f = await fits(page, ik);
+          all.push(`${lang}, ${where}: ${f.size}, “${f.words}” at ${f.fs} px`);
+          if (f.bad.length || (where === 'filling the board' && !f.corners)) out.push(`${lang}, ${where}: ${JSON.stringify(f)}`);
+        }
+        await ctx.close();
+      }
+      ok(!out.length, `the words and New time fit, clear of the dial, each other, and the board’s buttons, and the words are at least 12 px (${out.length ? out.join('; ') : all.join('; ')})`);
     });
 
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));

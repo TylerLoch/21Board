@@ -665,9 +665,9 @@ Board21.words({
     'menu.seconds': { note: 'Row with a check in Look.', en: 'Show seconds' },
     'menu.hour24': { note: 'Row with a check in Look. 13:00 instead of 1:00 PM.', en: '24-hour time' },
 
-    'menu.practice': { note: 'Menu heading over what students do: Read the clock and Set the clock. It shows when Analog and Digital both do.', en: 'Practice' },
+    'menu.practice': { note: 'Menu heading over what students do: Read the clock and Set the clock. It shows when Analog is on along with Digital or Words.', en: 'Practice' },
     'menu.quiz': { note: 'Menu row with a check, under Practice. The digital time hides behind ? until a tap. Was Quiz.', en: 'Read the clock' },
-    'menu.setClock': { note: 'Menu row with a check, under Practice. The digital clock shows a time, and students drag the hands to match it. Never on with Read the clock.', en: 'Set the clock' },
+    'menu.setClock': { note: 'Menu row with a check, under Practice. The digital clock or Time in words shows a time, and students drag the hands to match it. Never on with Read the clock.', en: 'Set the clock' },
     'menu.level': { note: 'Menu row that opens a submenu, while Set the clock is on. How hard the new times are. The Level shows at its right.', en: 'Level' },
     'menu.level.hours': { note: 'Choice in Level. Times on the hour, such as 4:00. The easiest.', en: 'Hours' },
     'menu.level.half': { note: 'Choice in Level. On the hour or the half hour, such as 4:30.', en: 'Half hours' },
@@ -677,7 +677,7 @@ Board21.words({
     'menu.sound': { note: 'Menu row with a check and a speaker, while Set the clock is on. A soft chime when the hands match. On at first.', en: 'Sound' },
 
     'menu.teacher': { note: 'Menu heading over what the teacher does: Choose the time and Follow timers.', en: 'Teacher' },
-    'menu.set': { note: 'Menu row with a check, under Teacher. The teacher picks a time to show. In Set the clock, the time to match.', en: 'Choose the time' },
+    'menu.set': { note: 'Menu row with a check, under Teacher. The teacher picks a time to show. In Set the clock, the time to match. Greyed in Set the clock when Digital is off.', en: 'Choose the time' },
     'menu.snap5': { note: 'Menu row with a check, while choosing the time. Hands and arrows move 5 minutes at a time.', en: 'Snap to 5-minute steps' },
     'menu.mark': { note: 'Menu row with a check, under Teacher, as the Traffic Light says it. The face shades the time left on the Timer that ends next. A tap on the face shades up to that time. Greyed while Set the clock is on. Was Mark a time.', en: 'Follow timers' }
   },
