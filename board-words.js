@@ -342,4 +342,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: []
 };
-self.BOARD21_WORDS_BUILD = '12f26591';
+self.BOARD21_WORDS_BUILD = 'd0bfca2b';
