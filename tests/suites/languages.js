@@ -365,6 +365,568 @@ module.exports = T => {
     }
     if (errors.length) ok(false, 'no page or console errors: ' + errors.join(' | '));
     await ctx.close();
+  }],
+
+  // The board's own words in the pseudo language (design §3.5, §11.4). Developer mode on, __board21.boardPseudo(true),
+  // then each scene a teacher opens: in each, any Latin word of two or more letters outside ［ ］ is English left as a
+  // literal. Names are allowed as whole phrases: a page's, a device's, a pin's, a district app's (21Sketch), 21Board,
+  // Google Drive, and the test's own words. More are allowed only exactly, where they show: a widget's name as the
+  // whole text of a title bar, a Widget Picker tile, a row of Settings › Windows, or Board history's map, as a window's
+  // or a tile's name for a screen reader, or before a status line's dot (Timer · ［…］); a font or license name in
+  // About; a language's own name on an element marked with that language; a Widget Picker tile's tooltip as
+  // registry.js gives it; and a time or date as the browser writes it (8:10 PM, Dec 6, Sun, Dec 6). A license's own
+  // text is skipped. Each scene is tagged with the phase 5 chunk that moves its words. PSEUDO_LANDED is the last chunk
+  // on main, and PSEUDO_UPTO=N overrides it: those chunks' scenes must be clean, and the later ones only list what's
+  // left. Cut-offs are warnings for now. At the end, nothing saved may hold the pseudo language: the board saves keys and
+  // data, never the words it shows. tests/output/board-pseudo.json keeps every finding, and PSEUDO_SHOTS=folder saves a
+  // screenshot of each part as it's checked.
+  ['Languages: the board’s own words in the pseudo language', async (browser) => {
+    // The chunks landed on main. Each drop sets it to its last chunk: 2, then 6, then 10.
+    const PSEUDO_LANDED = 2;
+    const { DRIVE_PICK, STORAGE_FAULTS, fillNote, linkFolder, deploy, marked, updateCheck } = T;
+    const env = process.env.PSEUDO_UPTO, UPTO = env == null || env === '' ? PSEUDO_LANDED : Number(env);
+    if (!Number.isInteger(UPTO) || UPTO < 0 || UPTO > 10) { ok(false, `PSEUDO_UPTO is a chunk from 0 to 10 (it is ${env})`); return; }
+    // Settings' groups, by key, and its sections, by their English heading: the chunk that moves their words. A group
+    // or section not listed here waits for chunk 10.
+    const GROUP_CHUNK = { pinned: 2, 'widget-language': 3, saved: 3, bg: 3, advanced: 8, about: 3, 'code-license': 3, 'docs-license': 3 };
+    const SECTION_CHUNK = { 'the top': 9, 'Board Sync': 6, Classroom: 8, 'This page': 3, Appearance: 3, 'Advanced and About': 3 };
+    // The test's own words: a note's text, a page's name, the files it imports, a pin's name, and this device's name.
+    const NOTE = 'Ten words to learn', PAGE2 = 'Spelling', FILES = ['board-pseudo-full', 'board-pseudo-template'], PIN = 'Morning work', DEVICE = 'Room 12 board';
+    // Where a widget's name shows on its own, as an element's whole text (a number may follow it): a title bar, a
+    // Widget Picker tile, a row of Settings › Windows, Board history's map. Many names are plain words (Notes, Clock,
+    // Dice), so they are allowed only there. And the font and license names About keeps as written (inventory: "Never
+    // translated").
+    const NAME_SPOTS = '.win-label .name, .widget-tile .widget-name, .inst .meta b, .minimap text';
+    const NOT_WORDS = ['Apache 2.0', 'CC BY 4.0', 'SIL Open Font License 1.1', 'Inter', 'Excalifont', 'Crayon Libre', 'CC0 1.0', 'MIT', 'Unicode License v3'];
+    const TOAST = '#toasts .toast:not(.out):last-child';
+    const SHOTS = process.env.PSEUDO_SHOTS;
+    let shot = 0;
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.addInitScript(DRIVE_PICK);   // (Board Sync's set-up can open, and a folder can be linked)
+    await ctx.addInitScript(STORAGE_FAULTS);   // (saving can fail, for "Not saved")
+    const page = await ctx.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const B = (fn, arg) => page.evaluate(fn, arg);
+    const esc = async (n = 1) => { for (let i = 0; i < n; i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(120); } };
+    await B(() => window.__board21.history.cfg({ quiet: 300, every: 900, skipOpen: true }));
+
+    // Every finding, by scene, in the order the scenes first open.
+    const scenes = new Map();
+    let lastLook = Date.now();
+    // One part of a scene: its elements (sel, or a Settings section by number), less skip (a widget's own menu rows,
+    // a title bar's status). Its English, and what's cut off. pg: another tab (kiosk mode, a release under test).
+    const look = async (name, chunk, part, pg = page) => {
+      const r = await pg.evaluate(([part, own, spots, notWords]) => {
+        const B21 = window.__board21, S = B21.state;
+        let els = part.sel ? Array.from(document.querySelectorAll(part.sel)) : [];
+        if (part.section != null) {   // (Settings: the rows from one heading, or the gap before Advanced, to the next)
+          let i = 0; els = [];
+          for (const c of document.querySelector('#settings .sheet-body').children) {
+            if ((c.tagName === 'H3' || c.classList.contains('gap')) && c.previousElementSibling) i++;
+            if (i === part.section) els.push(c);
+          }
+        }
+        const shown = e => e && (getComputedStyle(e).display === 'contents' ? shown(e.parentElement) : e.checkVisibility({ visibilityProperty: true }));
+        els = els.filter(shown);
+        // (A part of Settings is scrolled to the top of the sheet, so its screenshot shows it. Its words don't change. The
+        // sheet is drawn zoomed by --ui, as Settings' own scrolling allows for.)
+        const sheet = els[0] && els[0].closest('.sheet-body'), zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
+        if (sheet) sheet.scrollTop += (els[0].getBoundingClientRect().top - sheet.getBoundingClientRect().top) / zoom - 8;
+        // The names allowed outside ［ ］ as whole phrases, longest first. Names only: a phrase that is also plain
+        // English (a widget's name or tooltip, a month, "English") is allowed only exactly, where it shows (below).
+        const names = new Set(['21Board', 'Google Drive'].concat(own));
+        const widgets = B21.catalog(), byId = new Map(widgets.map(w => [w.id, w]));
+        const widgetNames = new Set(widgets.filter(w => !w.dev).map(w => w.name));
+        for (const n of widgetNames) if (/\d/.test(n)) names.add(n);   // (a district app's name, such as 21Sketch, anywhere)
+        for (const p of B21.pages.info.values()) if (p && p.name) names.add(p.name);
+        if (S.board && S.board.name) names.add(S.board.name);
+        const L = B21.link;
+        for (const n of Object.values(L.names())) names.add(n);
+        if (L.st && L.st.device && L.st.device.label) names.add(L.st.device.label);
+        for (const e of S.pins.values()) if (e && e.inst && e.inst.name) names.add(e.inst.name);
+        const res = Array.from(names).filter(Boolean).sort((a, b) => b.length - a.length)
+          .map(n => new RegExp(`(?<![\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu'));
+        // Exactly, where they show. A time or a date as the browser writes it in en-US, in the board's three forms
+        // (phase 5 doesn't change the date code): 8:10 PM, Dec 6, and Sun, Dec 6.
+        const months = Array.from({ length: 12 }, (_, k) => new Date(2026, k, 1).toLocaleDateString('en-US', { month: 'short' }));
+        const days = Array.from({ length: 7 }, (_, k) => new Date(2026, 0, 4 + k).toLocaleDateString('en-US', { weekday: 'short' }));
+        const WHEN = new RegExp(`(?<![\\p{L}\\p{N}])(?:(?:(?:${days.join('|')}), )?(?:${months.join('|')}) \\d{1,2}|\\d{1,2}:\\d{2} ?[AP]M)(?![\\p{L}\\p{N}])`, 'gu');
+        // A language's own name, on an element marked with that language. And a Widget Picker tile's tooltip, as
+        // registry.js gives it (registry.js stays as it is in phase 5): its name, then what the widget does.
+        const OWN = { en: 'English', es: 'Español', ru: 'Русский', uk: 'Українська' };
+        const ownName = e => e.hasAttribute('lang') && OWN[e.getAttribute('lang')] === e.textContent.trim();
+
+        const tip = (e, a, v) => {
+          const w = e.matches('.widget-tile[data-widget]') && byId.get(e.dataset.widget);
+          if (!w) return false;
+          const about = w.description && w.description !== w.name ? w.description : '';
+          return a === 'title' ? v === (about ? `${w.name}\n${about}` : w.name) : a === 'aria-description' && !!about && v === about;
+        };
+        // What a screen reader calls a window or a Widget Picker tile: its widget's name (a pinned window's: the pin's
+        // name, then the widget's). And a pinned tile's description and tooltip: the widget's name, under the pin's.
+        const isName = v => widgetNames.has(v.replace(/\s+\d+$/, ''));
+        const nameAttr = (e, a, v) => (a === 'aria-label' && e.matches('.win, .widget-tile') && v.split(', ').every(x => isName(x) || names.has(x)))
+          || (a === 'aria-description' && e.matches('[data-pin]') && isName(v))
+          || (a === 'title' && e.matches('[data-pin]') && v.split('\n').every(x => isName(x) || names.has(x)));
+        // A widget's name as the whole text of a spot where names show (a number may follow), and a font or license name
+        // as the whole text of its own element in About.
+        const spotName = e => e.matches(spots) && isName(e.textContent.trim());
+        // And a widget's name before a status line's dot, the status itself in ［ ］: "Timer · ［Open］" in Settings › Pinned.
+        const dotName = l => /\s·$/.test(l) && isName(l.replace(/\s·$/, ''));
+        const notWord = e => !e.children.length && notWords.includes(e.textContent.trim()) && !!e.closest('#grp-about');
+        // The SDK's auditText: rows inside rows go first. What's left, line by line, less the names.
+        const english = [];
+        const check = text => {
+          let s = String(text), was;
+          do { was = s; s = s.replace(/［[^［］]*］/g, '\n'); } while (s !== was);
+          for (const line of s.replace(/［[^］]*$/, '\n').split('\n')) {
+            const l = line.replace(/\s+/g, ' ').trim();
+            if (!l || dotName(l)) continue;
+            if (/[A-Za-zÀ-ɏ]{2,}/.test(res.reduce((t, re) => t.replace(re, ' '), l.replace(WHEN, ' ')))) english.push(l);
+          }
+        };
+        const skipSel = [part.skip, '.license-text > :not(.hint)'].filter(Boolean).join(', ');   // (a license's own text stays as written)
+        const skip = els.flatMap(e => Array.from(e.querySelectorAll(skipSel)));
+        const all = els.flatMap(e => [e, ...e.querySelectorAll('*')]).filter(e => !skip.some(s => s.contains(e)) && shown(e));
+        // Cut off: as the SDK's audit, an element with letters of its own that's wider or taller than its box, or past
+        // the window, outside anything that scrolls.
+        const cut = [];
+        for (const el of all) {
+          let t = '';
+          for (const c of el.childNodes) if (c.nodeType === 3) t += c.nodeValue;
+          t = t.replace(/\s+/g, ' ').trim();
+          const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+          if (!/\p{L}/u.test(t) || /inset\(50%/.test(cs.clipPath) || (r.width <= 1 && r.height <= 1)) continue;
+          const scrolls = /auto|scroll/.test(cs.overflowX + ' ' + cs.overflowY), spills = el.scrollHeight - el.clientHeight, why = [];
+          let inScroll = false;
+          for (let up = el.parentElement; up && !inScroll; up = up.parentElement) { const us = getComputedStyle(up); inScroll = /auto|scroll/.test(us.overflowX + ' ' + us.overflowY); }
+          let wide = el.scrollWidth > el.clientWidth + 1, tall = spills > 1 && !(cs.overflowY === 'visible' && spills < parseFloat(cs.fontSize) / 2);
+          // (A bigger tap area drawn past the box by ::before or ::after, such as Edit's beside Pinned, adds to scrollWidth
+          // and scrollHeight but isn't the words. There the words' own box is measured against the element's.)
+          if ((wide || tall) && ['::before', '::after'].some(p => { const ps = getComputedStyle(el, p); return ps.position === 'absolute' && !/^(none|normal)$/.test(ps.content); })) {
+            const rg = document.createRange(); rg.selectNodeContents(el); const w = rg.getBoundingClientRect();
+            wide = w.left < r.left - 1 || w.right > r.right + 1; tall = w.top < r.top - 1 || w.bottom > r.bottom + 1;
+          }
+          if (!scrolls && wide) why.push('wider than its box');
+          if (!scrolls && tall) why.push('taller than its box');
+          if (!inScroll && (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5)) why.push('outside the window');
+          if (why.length) cut.push(`“${t.slice(0, 60)}”: ${why.join(', ')}`);
+        }
+        // The words shown (skip and the languages' own names hidden a moment, so the lines read as on screen), then what
+        // screen readers and tooltips say.
+        const hide = skip.concat(all.filter(e => ownName(e) || spotName(e) || notWord(e))), was = hide.map(e => e.style.display);
+        try { hide.forEach(e => { e.style.display = 'none'; }); for (const e of els) check(e.innerText); }
+        finally { hide.forEach((e, i) => { e.style.display = was[i]; }); }
+        const ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'aria-description', 'aria-valuetext', 'aria-roledescription'];
+        for (const e of all) if (!e.closest('[aria-hidden="true"]')) for (const a of ATTRS) { const v = e.getAttribute(a); if (v && !tip(e, a, v) && !nameAttr(e, a, v)) check(v); }
+        return { english, cut, seen: els.length };
+      }, [part, [NOTE, PAGE2, ...FILES, PIN, DEVICE], NAME_SPOTS, NOT_WORDS]);
+      // (A Settings section can be empty, such as the top's notes, unless part.must.)
+      if (!r.seen) { if (part.section == null || part.must) ok(false, `${name}: ${part.sel || `Settings section ${part.section}`} shows`); return; }
+      if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await pg.screenshot({ path: path.join(SHOTS, `${String(++shot).padStart(2, '0')} ${name.replace(/[^\w ]+/g, '-')}.png`) }); }
+      const s = scenes.get(name) || { chunk, english: new Set(), cut: new Set(), seen: 0, ms: 0 };
+      r.english.forEach(x => s.english.add(x)); r.cut.forEach(x => s.cut.add(x)); s.seen += r.seen;
+      s.ms += Date.now() - lastLook; lastLook = Date.now();   // (the time since the part before: what it took to open this one)
+      scenes.set(name, s);
+    };
+    const open = sel => page.waitForSelector(sel, { timeout: 8000 }).then(() => true, () => false);
+    const picker = async () => { if (!await page.locator('#panel.open').count()) await page.click('.picker-btn.left'); await open('#panel.open'); await page.waitForTimeout(250); };
+    const modalShown = async what => { const shows = await open('#modal.open'); ok(shows, `${what} opens`); await page.waitForTimeout(250); return shows; };
+    const closeModal = async () => { await esc(); if (await page.locator('#modal.open').count()) await page.click('#modal.open .modal-actions .btn:last-child'); await page.waitForTimeout(250); };
+
+    // A row only this test has, on an element only it adds: boardPseudo does to it what it does to every data-t, so the
+    // checks below mean something before index.html has any. It's taken out again at the end.
+    const PROBE = 'Words to check';
+    await B(en => {
+      self.BOARD21_WORDS.board['test.pseudoProbe'] = { en, note: 'Only the pseudo language suite shows it.' };
+      const e = document.createElement('span'); e.id = 'pseudo-probe'; e.hidden = true; e.setAttribute('data-t', 'test.pseudoProbe'); e.textContent = en; document.body.appendChild(e);
+    }, PROBE);
+    // With Developer mode off, it does nothing.
+    const said = () => B(() => [document.querySelector('.picker-btn.left').getAttribute('aria-label'), document.querySelector('#desk').getAttribute('aria-label'),
+      document.querySelector('#panel').getAttribute('aria-label'), document.querySelector('#empty-hint .big').textContent, document.querySelector('#settings .sheet-head h2').textContent,
+      document.getElementById('pseudo-probe').textContent]);
+    const before = await said();
+    await B(() => window.__board21.boardPseudo(true)); await page.waitForTimeout(300);
+    const unchanged = JSON.stringify(await said()) === JSON.stringify(before);
+    await B(() => window.__board21.boardPseudo(false));
+    ok(unchanged && before[5] === PROBE && await B(() => typeof window.__board21.boardPseudo === 'function' && typeof window.__board21.wordsReport === 'function'), `with Developer mode off, boardPseudo does nothing (${JSON.stringify(before)})`);
+
+    // Developer mode on, and Settings' headings in English (a section is found by its place, which the pseudo
+    // language doesn't change). Then the board's words in the pseudo language.
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.waitForTimeout(300);
+    const heads = await B(() => { const out = []; let i = 0;
+      for (const c of document.querySelector('#settings .sheet-body').children) {
+        if ((c.tagName === 'H3' || c.classList.contains('gap')) && c.previousElementSibling) i++;
+        if (c.tagName === 'H3') out[i] = c.textContent.trim(); else if (c.classList.contains('gap')) out[i] = 'Advanced and About';
+      }
+      return Array.from({ length: i + 1 }, (_, k) => out[k] || (k ? `section ${k}` : 'the top')); });
+    const labels = await B(() => Object.fromEntries(Array.from(document.querySelectorAll('#settings [data-act="group"]'), b => [b.dataset.val, b.querySelector('.lbl').textContent.trim()])));
+    await esc();
+    ok(await B(() => window.__board21.state.settings.devMode === true), 'Developer mode is on');
+    const english = await said();
+    await B(() => window.__board21.boardPseudo(true)); await page.waitForTimeout(400);
+    const probe = await B(() => document.getElementById('pseudo-probe').textContent);
+    ok(/^［[^A-Za-z］]+］$/.test(probe), `boardPseudo(true) puts a data-t row in the pseudo language (${probe})`);
+
+    // W18: boardPseudo puts the page's words first and redraws after, so a label code sets stays. With a new version
+    // waiting, the ▦ buttons and the gear say so: what boardPseudo leaves must be what a redraw draws.
+    const controls = () => B(() => Array.from(document.querySelectorAll('.picker-btn, #panel [data-ctl]'), b => `${b.getAttribute('aria-label')} | ${b.getAttribute('title')}`));
+    const ready = await B(() => window.__board21.state.sw.updateReady), plain = await controls();
+    await B(() => { window.__board21.state.sw.updateReady = true; window.__board21.boardPseudo(true); });
+    const kept = await controls();
+    await B(() => document.dispatchEvent(new Event('fullscreenchange')));   // (the board redraws its controls, as on full screen)
+    const drawn = await controls();
+    const moved = kept.map((x, i) => [x, drawn[i]]).filter(([a, b]) => a !== b);
+    ok(JSON.stringify(kept) !== JSON.stringify(plain) && !moved.length, `W18: boardPseudo keeps the labels code sets, such as a new version ready${moved.map(([a, b]) => `: “${a}”, where a redraw draws “${b}”`).join('')}`);
+    await B(was => { window.__board21.state.sw.updateReady = was; document.dispatchEvent(new Event('fullscreenchange')); }, ready);
+
+    // ---- The desk, empty.
+    await look('The desk, empty', 1, { sel: '#desk, #empty-hint, .picker-btn' });
+
+    // ---- A Notes window with the test's words, and a Timer, then a version in Board history.
+    await B(() => window.__board21.openWidget('notes')); await page.waitForTimeout(1200);
+    await fillNote(page.frameLocator('.win[data-ikey="notes:1"] iframe'), NOTE);
+    await B(() => window.__board21.openWidget('timer')); await page.waitForTimeout(1200);
+    await B(() => window.__board21.setRect('timer:1', { x: 600, y: 80, w: 400, h: 330 })); await page.waitForTimeout(1800);
+
+    // ---- The Widget Picker. Its page buttons move with Pages.
+    await picker();
+    await look('Widget Picker', 1, { sel: '#panel', skip: '.page-ctl' });
+    await look('Widget Picker: the page buttons', 2, { sel: '#panel .page-ctl' });
+    await esc();
+
+    // ---- A window menu and its title bar, less the widget's own rows and status; then its Language flyout.
+    await page.click('.win[data-ikey="timer:1"] .win-label');
+    if (await open('#menu.open')) {
+      await page.waitForTimeout(250);
+      await look('A window menu', 1, { sel: '#menu', skip: '.menu-group, .menu-heading, .menu-swatches, .menu-choices, [data-act="widget"], [data-act="sub"]' });
+      await look('A window’s title bar', 1, { sel: '.win[data-ikey="timer:1"]', skip: '.sub, .copy-label, iframe' });
+      await page.click('#menu [data-act="lang"]');
+      if (await open('#menu-sub.open')) { await page.waitForTimeout(250); await look('A window menu', 1, { sel: '#menu-sub' }); }
+    } else ok(false, 'a window menu opens');
+    await esc(2);
+
+    // ---- Export, with one page (and with two, below).
+    await picker(); await page.click('#panel.open [data-ctl="export"]');
+    if (await modalShown('Export')) await look('Export', 5, { sel: '#modal' });
+    await closeModal();
+
+    // ---- Import: a page's backup, and a template.
+    for (const kind of ['full', 'template']) {
+      const file = OUT + `board-pseudo-${kind}.21board`;
+      fs.writeFileSync(file, JSON.stringify(await B(k => window.__board21.buildExport(k), kind)));
+      await page.setInputFiles('#import-input', file);
+      if (await modalShown(`Import, ${kind === 'full' ? 'a backup' : 'a template'},`)) await look('Import', 5, { sel: '#modal' });
+      await closeModal();
+    }
+
+    // ---- A reset, asked in the window menu, then its Undo toast.
+    await page.click('.win[data-ikey="timer:1"] .win-label'); await open('#menu.open');
+    await page.click('#menu [data-act="reset"]'); await page.waitForTimeout(250);
+    await look('A reset, asked', 1, { sel: '#menu' });
+    await page.click('#menu [data-act="reset-yes"]');
+    if (await open('#toasts .toast button')) { await page.waitForTimeout(250); await look('An Undo toast', 1, { sel: '#toasts .toast:last-child' }); }
+    else ok(false, 'Reset shows a toast with Undo');
+
+    // ---- Lock: its question, the notice, the padlock, and Unlock’s question.
+    await picker(); await page.click('#panel.open [data-ctl="lock"]');
+    if (await modalShown('Lock’s question')) {
+      await look('Lock and the lock notice', 4, { sel: '#modal' });
+      await page.click('#modal.open .btn[data-i="1"]');
+      if (await open('.lock-notice:not(.out)')) { await page.waitForTimeout(300); await look('Lock and the lock notice', 4, { sel: '.lock-notice' }); }
+      else ok(false, 'the lock notice shows');
+      await esc(); await page.waitForTimeout(500);
+      await look('Lock and the lock notice', 4, { sel: '.lock-pad' });
+      await page.locator('.lock-pad:not([hidden])').first().focus(); await page.keyboard.press('Enter');
+      if (await modalShown('Unlock’s question')) await look('Lock and the lock notice', 4, { sel: '#modal' });
+      await page.click('#modal.open .btn[data-i="0"]'); await page.waitForTimeout(400);
+      ok(await B(() => !window.__board21.state.settings.locked), 'unlocked again');
+    }
+
+    // ---- The Pages menu, with a second page.
+    await B(name => window.__board21.pages.create({ end: true, name }), PAGE2); await page.waitForTimeout(800);
+    await B(() => window.__board21.pages.go(window.__board21.pages.ids()[0])); await page.waitForTimeout(800);
+    await picker(); await page.click('#panel.open [data-ctl="pages"]');
+    if (await open('#pages-menu.open')) { await page.waitForTimeout(250); await look('Pages menu', 2, { sel: '#pages-menu' }); }
+    else ok(false, 'the Pages menu opens');
+    await esc(2);
+    await picker(); await page.click('#panel.open [data-ctl="export"]');
+    if (await modalShown('Export, with two pages,')) await look('Export', 5, { sel: '#modal' });
+    await closeModal();
+
+    // ---- Delete page, asked (from the Pages menu, on the first page), then Cancel.
+    await picker(); await page.click('#panel.open [data-ctl="pages"]');
+    if (await open('#pages-menu.open')) {
+      await page.click('#pages-menu [data-act="delete"]');
+      if (await modalShown('Delete page’s question')) await look('Delete page, asked', 2, { sel: '#modal' });
+      await closeModal();
+    } else ok(false, 'the Pages menu opens for Delete this page…');
+    await esc(2);
+
+    // ---- The Pin box, from the Timer's window menu, and its toast. Then the Widget Picker's Pinned section, with one pin.
+    await page.click('.win[data-ikey="timer:1"] .win-label');
+    if (await open('#menu.open')) {
+      await page.click('#menu [data-act="pin"]');
+      if (await modalShown('The Pin box')) {
+        await look('The Pin box', 2, { sel: '#modal' });
+        await page.fill('#modal.open input', PIN); await page.click('#modal.open .btn.primary'); await page.waitForTimeout(600);
+        if (await open(TOAST)) await look('A pin’s toast', 2, { sel: TOAST });
+        else ok(false, 'Pin shows its toast');
+      }
+    } else ok(false, 'the Timer’s window menu opens for Pin…');
+    await esc();
+    await picker();   // (its heading, Edit, and the open count are chunk 1's rows, as the rest of the Widget Picker)
+    if (await open('#panel.open .pin-sec')) await look('Widget Picker: Pinned', 1, { sel: '#panel .pin-sec' });
+    else ok(false, 'the Widget Picker has a Pinned section');
+    await esc();
+
+    // ---- Settings: its title, each section with every group closed, then each group open (and the groups inside it).
+    await openSettings(page);
+    await look('Settings: its title', 1, { sel: '#settings .sheet-head' });
+    const count = await B(() => { let i = 0; for (const c of document.querySelector('#settings .sheet-body').children) if ((c.tagName === 'H3' || c.classList.contains('gap')) && c.previousElementSibling) i++; return i + 1; });
+    ok(count === heads.length, `Settings has the ${heads.length} sections it had in English, so each keeps its name (${count})`);
+    for (const [i, h] of heads.entries()) await look(`Settings › ${h}`, SECTION_CHUNK[h] ?? 10, { section: i });
+    const done = new Set();
+    for (let k = 0; k < 40; k++) {
+      const key = await B(done => { const b = Array.from(document.querySelectorAll('#settings [data-act="group"]')).find(b => !done.includes(b.dataset.val) && b.checkVisibility()); return b ? b.dataset.val : null; }, Array.from(done));
+      if (!key) break;
+      done.add(key);
+      const row = page.locator(`#settings [data-act="group"][data-val="${key}"]`);
+      if (await row.getAttribute('aria-expanded') !== 'true') await row.click();
+      await page.waitForTimeout(350);
+      await look(`Settings › ${labels[key] || { pinned: 'Pinned' }[key] || key} (open)`, GROUP_CHUNK[key] ?? 10, { sel: `#grp-${key}` });
+    }
+    ok(done.size >= 6, `Settings: every group opened (${Array.from(done).join(', ')})`);
+    // Settings' top, with a new version ready (as the offline copy says when one has arrived).
+    const wasReady = await B(() => window.__board21.state.sw.updateReady);
+    await B(() => { window.__board21.state.sw.updateReady = true; window.__board21.boardPseudo(true); }); await page.waitForTimeout(400);
+    await look('Settings › the top: a new version ready', 3, { section: 0, must: true });
+    await B(was => { window.__board21.state.sw.updateReady = was; window.__board21.boardPseudo(true); }, wasReady); await page.waitForTimeout(300);
+    // Erase everything's question, from Advanced (open above).
+    await page.click('#settings [data-act="erase"]');
+    if (await modalShown('Erase everything’s question')) await look('Erase everything, asked', 3, { sel: '#modal' });
+    await closeModal();
+    await esc();
+
+    // ---- Board Sync's set-up: its first two steps.
+    await openSettings(page);
+    if (await page.locator('#settings [data-act="link-setup"]').count()) {
+      await page.click('#settings [data-act="link-setup"]');
+      if (await open('#sync-setup.open[data-step="start"]')) {
+        await page.waitForTimeout(300);
+        await look('Board Sync set-up: the first steps', 7, { sel: '#sync-setup' });
+        await page.locator('#sync-setup .ss-tile').nth(1).click();
+        if (await open('#sync-setup.open[data-step="pick"]')) { await page.waitForTimeout(300); await look('Board Sync set-up: the first steps', 7, { sel: '#sync-setup' }); }
+        else ok(false, 'set-up’s second step shows');
+      } else ok(false, 'Board Sync’s set-up opens');
+      for (let i = 0; i < 4 && await page.locator('#sync-setup.open').count(); i++) await esc();
+    } else ok(false, 'Settings has Set up… for Board Sync');
+    await esc();
+
+    // ---- Board history: the list, and the newest version beside it.
+    await B(() => window.__board21.historySheet.open('left'));
+    if (await open('#history.open .hist-row')) {
+      await page.waitForTimeout(400);
+      await look('Board history', 8, { sel: '#history' });
+      await page.locator('#history .hist-row').first().click();
+      if (await open('#history-detail.open')) { await page.waitForTimeout(600); await look('Board history', 8, { sel: '#history-detail' }); }
+      else ok(false, 'a version opens beside Board history');
+    } else ok(false, 'Board history opens with a version in it');
+    await B(() => window.__board21.historySheet.close()); await page.waitForTimeout(300);
+
+    // ---- A window closed: its toast. Then Close all (Settings › Classroom): its toast, and the empty desk offering Board
+    // history. Its Undo brings the windows back.
+    await B(() => window.__board21.closeWin('notes:1'));
+    if (await open(TOAST)) { await page.waitForTimeout(250); await look('A window closed: its toast', 1, { sel: TOAST }); }
+    else ok(false, 'closing a window shows a toast');
+    await openSettings(page); await page.click('#settings [data-act="close-all"]'); await page.waitForTimeout(800); await esc();
+    if (await open(TOAST)) {
+      await page.waitForTimeout(250); await look('Close all: its toast', 1, { sel: TOAST });
+      if (await open('#empty-hint:not([hidden]) .rescue:not([hidden])')) await look('The empty desk: Board history’s rescue', 1, { sel: '#empty-hint' });
+      else ok(false, 'the empty desk offers Board history');
+      await page.click(`${TOAST} button`); await page.waitForTimeout(1200);
+    } else ok(false, 'Close all shows a toast');
+
+    // ---- Not saved: the device refuses to save, so a toast, the note above ▦, Settings' top, and the note's question
+    // say so. Then saving works again (Try again now), and a toast says that.
+    // (Board history makes room first, and says so in a toast of its own, before Not saved's. Toasts already up are marked.)
+    await B(() => { document.querySelectorAll('#toasts .toast').forEach(t => { t.dataset.pseudoOld = '1'; }); window.__failPut = 'disk'; window.__board21.openWidget('dice'); });
+    if (await page.waitForFunction(() => !!window.__board21.writer.failing, null, { timeout: 5000 }).then(() => true, () => false)) {
+      if (await open(TOAST)) { await page.waitForTimeout(250); await look('Not saved', 6, { sel: TOAST }); }
+      else ok(false, 'a failed save shows a toast');
+      const THINNED = '#toasts .toast:not(.out):not([data-pseudo-old]):not(:last-child)';
+      if (await page.locator(THINNED).count()) await look('Board history: space is low', 8, { sel: THINNED });
+      if (await open('.save-note.left:not([hidden])')) await look('Not saved', 6, { sel: '.save-note.left' });
+      else ok(false, 'Not saved shows above ▦');
+      await openSettings(page); await look('Not saved', 6, { section: 0, must: true });
+      await look('Board history: space is low', 8, { sel: '#settings .row:has(> [data-act="hist-open"]) .warn-line', must: true }); await esc();
+      await page.click('.save-note.left');
+      if (await modalShown('Not saved’s question')) {
+        await look('Not saved', 6, { sel: '#modal' });
+        await B(() => { window.__failPut = null; });
+        await page.click('#modal.open .btn.primary');
+        const saved = await page.waitForFunction(() => !window.__board21.writer.failing, null, { timeout: 6000 }).then(() => true, () => false);
+        if (saved && await open(TOAST)) { await page.waitForTimeout(250); await look('Not saved', 6, { sel: TOAST }); }
+        else ok(false, 'saving works again, and a toast says so');
+      }
+    } else ok(false, 'a save the device refuses is noticed');
+    await B(() => { window.__failPut = null; });
+    await closeModal();
+
+    // ---- Offline: a district app opened with no connection says so, in a toast and on its title bar.
+    await page.route(/doccamapp\.ccsd21\.org/, r => r.abort('internetdisconnected').catch(() => {}));
+    await ctx.setOffline(true);
+    await B(() => window.__board21.openWidget('21doccam')); await page.waitForTimeout(1200);
+    if (await open(TOAST)) await look('Offline: a district app', 2, { sel: TOAST });
+    else ok(false, 'offline, a district app says so in a toast');
+    await look('Offline: a district app', 2, { sel: '.win[data-ikey="21doccam:1"] .win-title', skip: '.copy-label' });
+    await B(() => window.__board21.closeWin('21doccam:1', { quiet: true })); await page.waitForTimeout(300);
+    await ctx.setOffline(false);
+
+    // ---- The welcome a brand-new board shows, drawn again so that its words come from the pseudo language.
+    // (Held open while it's checked: on a board with windows, any change would end it at once.)
+    const welcome = pg => pg.evaluate(() => { const W = window.__board21.welcome; if (W.el) { W.el.remove(); W.el = null; } W.held = [W.hide, W.done]; W.hide = W.done = () => {}; W.show(); });
+    const welcomeEnds = pg => pg.evaluate(() => { const W = window.__board21.welcome; [W.hide, W.done] = W.held; delete W.held; W.done('skip'); });
+    await welcome(page);
+    if (await open('#welcome:not([hidden])')) { await page.waitForTimeout(450); await look('The welcome', 7, { sel: '#welcome' }); }
+    else ok(false, 'the welcome shows');
+    await welcomeEnds(page); await page.waitForTimeout(200);
+
+    // ---- Kiosk mode (?kiosk=yes), in a second tab of this board (Developer mode is saved): Quit in the Widget Picker,
+    // Quit's question, Settings › Advanced's kiosk lines, and the welcome's tile for a USB drive.
+    const kiosk = await ctx.newPage();
+    kiosk.on('pageerror', e => errors.push('kiosk: ' + e.message));
+    await kiosk.goto(BASE + '?kiosk=yes'); await boardUp(kiosk);
+    await kiosk.evaluate(() => window.__board21.boardPseudo(true)); await kiosk.waitForTimeout(300);
+    await kiosk.click('.picker-btn.left');
+    if (await kiosk.waitForSelector('#panel.open [data-ctl="quit"]', { timeout: 8000 }).then(() => true, () => false)) {
+      await kiosk.waitForTimeout(250);
+      await look('Kiosk mode', 4, { sel: '#panel [data-ctl="quit"]' }, kiosk);
+      await kiosk.click('#panel.open [data-ctl="quit"]');
+      if (await kiosk.waitForSelector('#modal.open', { timeout: 8000 }).then(() => true, () => false)) { await kiosk.waitForTimeout(250); await look('Kiosk mode', 4, { sel: '#modal' }, kiosk); }
+      else ok(false, 'kiosk mode: Quit asks first');
+      await kiosk.keyboard.press('Escape'); await kiosk.waitForTimeout(250);
+    } else ok(false, 'kiosk mode: the Widget Picker has Quit');
+    await openSettings(kiosk, ['advanced']);
+    await look('Kiosk mode', 4, { sel: '#grp-advanced .status-block + .row, #st-persist-hint' }, kiosk);
+    await kiosk.keyboard.press('Escape'); await kiosk.waitForTimeout(200);
+    await welcome(kiosk);
+    if (await kiosk.waitForSelector('#welcome:not([hidden])', { timeout: 8000 }).then(() => true, () => false)) { await kiosk.waitForTimeout(450); await look('The welcome', 7, { sel: '#welcome' }, kiosk); }
+    else ok(false, 'kiosk mode: the welcome shows');
+    await welcomeEnds(kiosk);
+    await kiosk.close();
+
+    // ---- A new version ready: its toast. A release of this board, then a newer one, in a context of its own (its own
+    // offline copy, as the Updating suites do).
+    deploy('pseudo', { version: 'PSEUDO-1' });
+    const uctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), up = await uctx.newPage();
+    up.on('pageerror', e => errors.push('update: ' + e.message));
+    await up.goto(BASE + '__site/pseudo/');
+    if (await up.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }).then(() => true, () => false)) {
+      await boardUp(up);
+      await openSettings(up, ['advanced']); await up.click('#settings [data-act="devmode"]'); await up.waitForTimeout(300); await up.keyboard.press('Escape');
+      await up.evaluate(() => window.__board21.boardPseudo(true));
+      deploy('pseudo', { version: 'PSEUDO-2', change: marked('pseudo-2') });
+      await updateCheck(up);
+      const ready = '#toasts .toast:not(.out):has(button.quiet)';
+      if (await up.waitForSelector(ready, { timeout: 15000 }).then(() => true, () => false)) { await up.waitForTimeout(250); await look('A new version is ready', 9, { sel: ready }, up); }
+      else ok(false, 'a new version shows its toast');
+    } else ok(false, 'the release under test gets its offline copy');
+    await uctx.close();
+
+    // ---- The full desk: a board with many windows at 1366 × 768, then at 1024 × 768 with the Widget Picker open.
+    await B(ids => { for (const id of ids) window.__board21.openWidget(id); }, ['clock', 'calendar', 'todo', 'traffic-light', 'name-picker', 'stopwatch', 'calculator', 'weather']);
+    await page.waitForTimeout(2500);
+    const DESK = { sel: '#desk, .picker-btn', skip: '.win .sub, .win .copy-label, iframe' };
+    await look('The full desk, 1366 × 768', 1, DESK);
+    await page.setViewportSize({ width: 1024, height: 768 }); await page.waitForTimeout(800);
+    await look('The full desk, 1024 × 768', 1, DESK);
+    await picker(); await look('The full desk, 1024 × 768', 1, { sel: '#panel', skip: '.page-ctl, .pin-sec' }); await esc();
+    await page.setViewportSize({ width: 1366, height: 768 }); await page.waitForTimeout(600);
+
+    // ---- Board Sync, linked: Settings › Board Sync (the folder and how syncing is going, this device's name, history
+    // copies). Then the folder can't be found: the note above ▦, Settings' warning, and the note's question.
+    ok(!!await linkFolder(page, DEVICE), 'Board Sync: a folder is linked');
+    const SYNC = heads.indexOf('Board Sync');
+    await openSettings(page); await page.waitForTimeout(300);
+    await look('Settings › Board Sync, linked', 6, { section: SYNC, must: true });
+    // (Linked, a setting says where it applies: On all your devices, This device only.)
+    for (const h of ['Classroom', 'Appearance']) await look(`Settings › ${h}`, SECTION_CHUNK[h], { section: heads.indexOf(h), must: true });
+    await esc();
+    await B(async () => { window.__drive = { gone: true }; await window.__board21.link.check(true); }); await page.waitForTimeout(300);
+    if (await open('.folder-note.left:not([hidden])')) await look('Board Sync: the folder can’t be found', 6, { sel: '.folder-note.left' });
+    else ok(false, 'Board Sync: a missing folder shows a note above ▦');
+    await openSettings(page); await page.waitForTimeout(300);
+    await look('Board Sync: the folder can’t be found', 6, { section: SYNC, must: true }); await esc();
+    await page.click('.folder-note.left');
+    if (await modalShown('the missing folder’s question')) await look('Board Sync: the folder can’t be found', 6, { sel: '#modal' });
+    await closeModal();
+    await B(async () => { window.__drive = {}; await window.__board21.link.check(true); });
+    // Unlink's question, then Unlink: Board Sync is off again, as it was before this part.
+    await openSettings(page);
+    if (await page.locator('#settings [data-act="link-unlink"]').count()) {
+      await page.click('#settings [data-act="link-unlink"]');
+      if (await modalShown('Unlink’s question')) { await look('Unlink, asked', 3, { sel: '#modal' }); await page.click('#modal.open .btn[data-i="0"]'); }
+    } else ok(false, 'Settings › Board Sync has Unlink');
+    await page.waitForFunction(() => !window.__board21.link.dir, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    ok(await B(() => !window.__board21.link.dir && !!document.querySelector('#settings [data-act="link-setup"]')), 'Board Sync: unlinked again, Settings offers Set up…');
+    await esc();
+
+    // ---- What's left, scene by scene: the chunks done must be clean; the rest are the list still to do.
+    const report = [];
+    let left = 0, waiting = 0;
+    console.log(`  Chunks 0 to ${UPTO} done. English still outside ［ ］:`);
+    for (const [name, s] of scenes) {
+      const english = Array.from(s.english), cut = Array.from(s.cut);
+      report.push({ scene: name, chunk: s.chunk, checked: s.chunk <= UPTO, seconds: Math.round(s.ms / 100) / 10, english, cut });
+      ok(s.seen > 0, `${name}: it showed`);
+      if (s.chunk <= UPTO) ok(!english.length, `${name} (chunk ${s.chunk}): no English left outside ［ ］${english.length ? ': ' + english.join(' | ') : ''}`);
+      else {
+        console.log(`  · ${name} (chunk ${s.chunk}): ${english.length || 'none'}`);
+        for (const e of english) console.log('      ' + (e.length > 140 ? e.slice(0, 139) + '…' : e));
+        left += english.length; if (english.length) waiting++;
+      }
+      if (cut.length) console.log(`  ⚠ ${name}: ${cut.length} cut off (a warning for now): ${cut.slice(0, 4).join('; ')}${cut.length > 4 ? '; …' : ''}`);
+    }
+    console.log(`  ${report.filter(r => r.checked).length} scenes checked; ${left} pieces of English left in ${waiting} scenes for later chunks.`);
+    // By chunk: its scenes, and the pieces of English in them.
+    const perChunk = {};
+    for (const r of report) { const c = perChunk[r.chunk] || (perChunk[r.chunk] = { scenes: 0, pieces: 0 }); c.scenes++; c.pieces += r.english.length; }
+    console.log('  chunk  scenes  pieces');
+    for (const k of Object.keys(perChunk).sort((a, b) => a - b)) console.log(`  ${k.padStart(5)}  ${String(perChunk[k].scenes).padStart(6)}  ${String(perChunk[k].pieces).padStart(6)}${+k <= UPTO ? '  done' : ''}`);
+    fs.writeFileSync(OUT + 'board-pseudo.json', JSON.stringify({ upto: UPTO, perChunk, scenes: report }, null, 2));
+
+    // Nothing saved holds the pseudo language: the board saves keys and data, never the words it shows (its records,
+    // Board history, localStorage, and the Board Sync folder, all written while the pseudo language was on).
+    const saved = await B(async () => {
+      const hits = [], raw = window.__idbRaw;
+      const has = (where, v) => { const s = typeof v === 'string' ? v : JSON.stringify(v), i = s ? s.indexOf('［') : -1; if (i >= 0) hits.push(`${where}: …${s.slice(Math.max(0, i - 30), i + 30)}…`); };
+      const ask = q => new Promise((res, rej) => { q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+      for (const name of ['21Board', '21Board-history']) {
+        const db = await ask(raw.open.call(indexedDB, name));
+        for (const st of Array.from(db.objectStoreNames)) (await ask(raw.getAll.call(db.transaction(st).objectStore(st)))).forEach((v, i) => has(`${name} › ${st} › ${(v && (v.key || v.id)) || i}`, v));
+        db.close();
+      }
+      for (let i = 0; i < localStorage.length; i++) has(`localStorage › ${localStorage.key(i)}`, localStorage.getItem(localStorage.key(i)));
+      const walk = async (d, at) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') await walk(h, `${at}/${n}`); else has(`folder ${at}/${n}`, await (await h.getFile()).text()); } };
+      await walk(await navigator.storage.getDirectory(), '');
+      return hits;
+    });
+    ok(!saved.length, `nothing saved holds the pseudo language${saved.length ? ': ' + saved.slice(0, 5).join(' | ') : ''}`);
+
+    // Off again: the board's English, as before. Then the test's row is taken out.
+    await B(() => window.__board21.boardPseudo(false)); await page.waitForTimeout(400);
+    const back = await said();
+    ok(JSON.stringify(back) === JSON.stringify(english) && back[5] === PROBE, `boardPseudo(false) brings back the board’s English (${JSON.stringify(back)})`);
+    await B(() => { document.getElementById('pseudo-probe').remove(); delete self.BOARD21_WORDS.board['test.pseudoProbe']; });
+
+    // No row missing, no {name} left empty, and no page errors.
+    const missed = await B(() => window.__board21.wordsReport());
+    ok(Array.isArray(missed) && !missed.length, `the board’s words: no row missing and no {name} left without a value (${JSON.stringify(missed)})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
   }]
   ];
 };
