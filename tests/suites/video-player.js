@@ -354,7 +354,8 @@ module.exports = T => {
     const tight = [], fitted = [], said = new Set();
     // (text that gets each of the link box's messages)
     const G = '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms', texts = ['not a link', '', 'https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345', 'https://vimeo.com/showcase/11223344',
-      'https://forms.gle/AbCdEf123', `https://docs.google.com/forms/d/${G}/edit`, 'https://docs.google.com/presentation/u/0/', `https://docs.google.com/presentation/d/${G.slice(0, 20)}/edit`];
+      'https://forms.gle/AbCdEf123', `https://docs.google.com/forms/d/${G}/edit`, `https://docs.google.com/drawings/d/e/2PACX-${G}/pub?w=960&h=720`, 'https://docs.google.com/presentation/u/0/',
+      `https://docs.google.com/presentation/d/${G.slice(0, 20)}/edit`];
     {
       for (const text of texts) {
         await ytWin(page).locator('#link').fill(text); await ytWin(page).locator('#go').click(); await page.waitForTimeout(300);
@@ -376,7 +377,7 @@ module.exports = T => {
     // The same in Українська, whose words are longer: each message from its table, nothing scrolls or is cut off, and
     // Cancel and Show keep one row, their words whole, with or without a message. Then at 281 × 231, where the
     // small-window rules stop.
-    const UK = wordsOf('youtube-player', 'uk'), keys = ['none', 'empty', 'folder', 'list', 'doc', 'sheet', 'presentations', 'cut'];
+    const UK = wordsOf('youtube-player', 'uk'), keys = ['none', 'empty', 'folder', 'list', 'short', 'form', 'drawing', 'presentations', 'cut'];
     ok(await setLanguage(page, 'youtube-player:1', 'uk') && await eventually(async () => (await ytLook(page)).player), 'the Video Player switches to Українська from its menu, back on its video');
     await linkBoxWithCancel(page, other);
     const ukBox = () => ytWin(page).locator('html').evaluate(async () => {
