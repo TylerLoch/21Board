@@ -387,9 +387,11 @@ module.exports = T => {
     const env = process.env.PSEUDO_UPTO, UPTO = env == null || env === '' ? PSEUDO_LANDED : Number(env);
     if (!Number.isInteger(UPTO) || UPTO < 0 || UPTO > 10) { ok(false, `PSEUDO_UPTO is a chunk from 0 to 10 (it is ${env})`); return; }
     // Settings' groups, by key, and its sections, by their English heading: the chunk that moves their words. A group
-    // or section not listed here waits for chunk 10.
-    const GROUP_CHUNK = { pinned: 2, 'widget-language': 3, saved: 3, bg: 3, advanced: 8, about: 3, 'code-license': 3, 'docs-license': 3 };
-    const SECTION_CHUNK = { 'the top': 9, 'Board Sync': 6, Classroom: 8, 'This page': 3, Appearance: 3, 'Advanced and About': 3 };
+    // or section not listed here waits for chunk 10. Board history's rows in Classroom and Advanced wait for chunk 8, so
+    // they are a part of their own (HISTORY_ROWS).
+    const GROUP_CHUNK = { pinned: 2, 'widget-language': 3, saved: 3, bg: 3, advanced: 6, about: 3, 'code-license': 3, 'docs-license': 3 };
+    const SECTION_CHUNK = { 'the top': 9, 'Board Sync': 6, Classroom: 4, 'This page': 3, Appearance: 3, 'Advanced and About': 3 };
+    const HISTORY_ROWS = ['.row:has(> [data-act="hist-open"])', 'h4:has(+ .row [data-act="hist-every"])', '.row:has([data-act="hist-every"])', '.row:has([data-act="hist-delete"])'];
     // The test's own words: a note's text, a page's name, the files it imports, a pin's name, and this device's name.
     const NOTE = 'Ten words to learn', PAGE2 = 'Spelling', FILES = ['board-pseudo-full', 'board-pseudo-template'], PIN = 'Morning work', DEVICE = 'Room 12 board';
     // Where a widget's name shows on its own, as an element's whole text (a number may follow it): a title bar, a
@@ -487,10 +489,10 @@ module.exports = T => {
           }
         };
         const skipSel = [part.skip, '.license-text > :not(.hint)'].filter(Boolean).join(', ');   // (a license's own text stays as written)
-        const skip = els.flatMap(e => Array.from(e.querySelectorAll(skipSel)));
+        const skip = els.flatMap(e => (e.matches(skipSel) ? [e] : []).concat(Array.from(e.querySelectorAll(skipSel))));
         const all = els.flatMap(e => [e, ...e.querySelectorAll('*')]).filter(e => !skip.some(s => s.contains(e)) && shown(e));
         // Cut off: as the SDK's audit, an element with letters of its own that's wider or taller than its box, or past
-        // the window, outside anything that scrolls.
+        // the window, outside anything that scrolls. Or past a side of the box that clips it.
         const cut = [];
         for (const el of all) {
           let t = '';
@@ -511,12 +513,20 @@ module.exports = T => {
           if (!scrolls && wide) why.push('wider than its box');
           if (!scrolls && tall) why.push('taller than its box');
           if (!inScroll && (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5)) why.push('outside the window');
+          // Past a side of the nearest box that clips or scrolls it, such as a row of choices run past Settings' edge.
+          let clip = el.parentElement;
+          while (clip && getComputedStyle(clip).overflowX === 'visible') clip = clip.parentElement;
+          if (clip) {
+            // (Its box on screen: Settings is zoomed by the Size, and clientWidth isn't.)
+            const c = clip.getBoundingClientRect(), k = clip.offsetWidth ? c.width / clip.offsetWidth : 1, x0 = c.left + clip.clientLeft * k, x1 = x0 + clip.clientWidth * k;
+            if (r.left < x0 - 0.5 || r.right > x1 + 0.5) why.push('past the side of the box around it');
+          }
           if (why.length) cut.push(`“${t.slice(0, 60)}”: ${why.join(', ')}`);
         }
         // The words shown (skip and the languages' own names hidden a moment, so the lines read as on screen), then what
         // screen readers and tooltips say.
         const hide = skip.concat(all.filter(e => ownName(e) || spotName(e) || notWord(e))), was = hide.map(e => e.style.display);
-        try { hide.forEach(e => { e.style.display = 'none'; }); for (const e of els) check(e.innerText); }
+        try { hide.forEach(e => { e.style.display = 'none'; }); for (const e of els) if (!skip.includes(e)) check(e.innerText); }   // (hidden, its innerText would be all its text)
         finally { hide.forEach((e, i) => { e.style.display = was[i]; }); }
         const ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'aria-description', 'aria-valuetext', 'aria-roledescription'];
         for (const e of all) if (!e.closest('[aria-hidden="true"]')) for (const a of ATTRS) { const v = e.getAttribute(a); if (v && !tip(e, a, v) && !nameAttr(e, a, v)) check(v); }
@@ -584,6 +594,12 @@ module.exports = T => {
     // ---- The desk, empty.
     await look('The desk, empty', 1, { sel: '#desk, #empty-hint, .picker-btn' });
 
+    // ---- The shape hint, in a window much taller than the 16:9 board.
+    await page.setViewportSize({ width: 1024, height: 1000 });
+    if (await open('#shape-hint:not([hidden])')) { await page.waitForTimeout(250); await look('The shape hint', 3, { sel: '#shape-hint' }); }
+    else ok(false, 'the shape hint shows in a tall window');
+    await page.setViewportSize({ width: 1366, height: 768 }); await page.waitForTimeout(600);
+
     // ---- A Notes window with the test's words, and a Timer, then a version in Board history.
     await B(() => window.__board21.openWidget('notes')); await page.waitForTimeout(1200);
     await fillNote(page.frameLocator('.win[data-ikey="notes:1"] iframe'), NOTE);
@@ -646,6 +662,18 @@ module.exports = T => {
 
     // ---- The Pages menu, with a second page.
     await B(name => window.__board21.pages.create({ end: true, name }), PAGE2); await page.waitForTimeout(800);
+    // ---- That page, empty and locked: its line in place of the desk's.
+    await picker(); await page.click('#panel.open [data-ctl="lock"]');
+    if (await modalShown('Lock’s question, on an empty page,')) {
+      await page.click('#modal.open .btn[data-i="1"]'); await page.waitForTimeout(300);
+      await esc(); await page.waitForTimeout(500);
+      if (await open('#empty-hint .lock-hint')) await look('Lock and the lock notice', 4, { sel: '#empty-hint' });
+      else ok(false, 'a locked empty page says so');
+      await page.locator('.lock-pad:not([hidden])').first().focus(); await page.keyboard.press('Enter');
+      if (await modalShown('Unlock’s question, on an empty page,')) await page.click('#modal.open .btn[data-i="0"]');
+      await page.waitForTimeout(400);
+      ok(await B(() => !window.__board21.state.settings.locked), 'unlocked again, on the empty page');
+    }
     await B(() => window.__board21.pages.go(window.__board21.pages.ids()[0])); await page.waitForTimeout(800);
     await picker(); await page.click('#panel.open [data-ctl="pages"]');
     if (await open('#pages-menu.open')) { await page.waitForTimeout(250); await look('Pages menu', 2, { sel: '#pages-menu' }); }
@@ -686,7 +714,7 @@ module.exports = T => {
     await look('Settings: its title', 1, { sel: '#settings .sheet-head' });
     const count = await B(() => { let i = 0; for (const c of document.querySelector('#settings .sheet-body').children) if ((c.tagName === 'H3' || c.classList.contains('gap')) && c.previousElementSibling) i++; return i + 1; });
     ok(count === heads.length, `Settings has the ${heads.length} sections it had in English, so each keeps its name (${count})`);
-    for (const [i, h] of heads.entries()) await look(`Settings › ${h}`, SECTION_CHUNK[h] ?? 10, { section: i });
+    for (const [i, h] of heads.entries()) await look(`Settings › ${h}`, SECTION_CHUNK[h] ?? 10, { section: i, skip: HISTORY_ROWS.join(', ') });
     const done = new Set();
     for (let k = 0; k < 40; k++) {
       const key = await B(done => { const b = Array.from(document.querySelectorAll('#settings [data-act="group"]')).find(b => !done.includes(b.dataset.val) && b.checkVisibility()); return b ? b.dataset.val : null; }, Array.from(done));
@@ -695,8 +723,9 @@ module.exports = T => {
       const row = page.locator(`#settings [data-act="group"][data-val="${key}"]`);
       if (await row.getAttribute('aria-expanded') !== 'true') await row.click();
       await page.waitForTimeout(350);
-      await look(`Settings › ${labels[key] || { pinned: 'Pinned' }[key] || key} (open)`, GROUP_CHUNK[key] ?? 10, { sel: `#grp-${key}` });
+      await look(`Settings › ${labels[key] || { pinned: 'Pinned' }[key] || key} (open)`, GROUP_CHUNK[key] ?? 10, { sel: `#grp-${key}`, skip: HISTORY_ROWS.join(', ') });
     }
+    await look('Settings › Board history’s rows', 8, { sel: HISTORY_ROWS.map(s => '#settings ' + s).join(', ') });
     ok(done.size >= 6, `Settings: every group opened (${Array.from(done).join(', ')})`);
     // Settings' top, with a new version ready (as the offline copy says when one has arrived).
     const wasReady = await B(() => window.__board21.state.sw.updateReady);
@@ -852,11 +881,20 @@ module.exports = T => {
     await openSettings(page); await page.waitForTimeout(300);
     await look('Settings › Board Sync, linked', 6, { section: SYNC, must: true });
     // (Linked, a setting says where it applies: On all your devices, This device only.)
-    for (const h of ['Classroom', 'Appearance']) await look(`Settings › ${h}`, SECTION_CHUNK[h], { section: heads.indexOf(h), must: true });
+    for (const h of ['Classroom', 'Appearance']) await look(`Settings › ${h}`, SECTION_CHUNK[h], { section: heads.indexOf(h), must: true, skip: HISTORY_ROWS.join(', ') });
     await esc();
     await B(async () => { window.__drive = { gone: true }; await window.__board21.link.check(true); }); await page.waitForTimeout(300);
-    if (await open('.folder-note.left:not([hidden])')) await look('Board Sync: the folder can’t be found', 6, { sel: '.folder-note.left' });
-    else ok(false, 'Board Sync: a missing folder shows a note above ▦');
+    if (await open('.folder-note.left:not([hidden])')) {
+      await look('Board Sync: the folder can’t be found', 6, { sel: '.folder-note.left' });
+      // The note follows the language both ways while it shows, as Not saved does: its words and its name.
+      const noteSays = () => B(() => { const b = document.querySelector('.folder-note.left'); return `${b.textContent.trim()} | ${b.getAttribute('aria-label')}`; });
+      const inPseudo = await noteSays();
+      await B(() => window.__board21.boardPseudo(false)); const inEnglish = await noteSays();
+      await B(() => window.__board21.boardPseudo(true)); const again = await noteSays();
+      const pseudoOnly = s => /^［[^A-Za-z］]+］ \| ［[^A-Za-z］]+］$/.test(s);
+      ok(pseudoOnly(inPseudo) && !/［/.test(inEnglish) && /[A-Za-z]{3} \| [A-Za-z]{3}/.test(inEnglish) && again === inPseudo,
+        `the folder note switches to English and back with the note showing (${inPseudo}; ${inEnglish}; ${again})`);
+    } else ok(false, 'Board Sync: a missing folder shows a note above ▦');
     await openSettings(page); await page.waitForTimeout(300);
     await look('Board Sync: the folder can’t be found', 6, { section: SYNC, must: true }); await esc();
     await page.click('.folder-note.left');

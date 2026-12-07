@@ -365,6 +365,7 @@
     { "text": "adding windows", "before": "…replace ? 'the import' : '" },
     { "text": "an earlier version", "before": "…esc(` on a page from ${pageBuild() || '" },
     { "text": "another device", "before": "return String(Link.names()[d] || '" },
+    { "text": "another device", "before": "…{ mode, from: top ? top.devName || '" },
     { "text": "as an Editor.", "before": "…<span class=\"nobr\">co-teacher</span>" },
     { "text": "bad new", "before": "…row(n, 'plain', '') + row('21Board', '" },
     { "text": "bad new", "before": "…row(n, 'plain', '') + row('21Board', '" },

@@ -464,6 +464,15 @@ module.exports = T => {
     await F.p.fill('#ss-name', 'the reading corner'); await done(F.p);
     ok(await eventually(async () => (await devFiles(F.p)).some(n => n.startsWith('21Board (reading corner) ['))), 'and the name given there names its file');
     await D.c.close(); await F.c.close();
+    // A board from a device with no name: the last step says it came from another device.
+    const U = await dev(''), V = await dev('the library');
+    await addNote(U.p, 'No name');
+    await linkFolder(U.p);
+    await deliver(U.p, V.p);
+    await setUp(V.p);
+    const lastV = await said(V.p);
+    ok(lastV.includes('The 1-page board from another device is here. ' + ENDING), `a board from a device with no name is “from another device” (“${lastV}”)`);
+    await U.c.close(); await V.c.close();
 
     // ---- 3. A device with its own pages joins: they are added after the board's. One page both have from one import,
     // changed on the laptop since: the laptop's values stay.

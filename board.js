@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.01-49';
-  const BOARD_BUILD = '6381ceff';
+  const BOARD_BUILD = '45071891';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -303,7 +303,7 @@
   // Handwriting and Graph paper came later: an older 21Board shows no pattern for them (and an import there makes it "none").
   const PATTERNS = [['none', 'None'], ['dots', 'Dots'], ['grid', 'Grid'], ['lines', 'Lines'], ['handwriting', 'Handwriting'], ['graph', 'Graph paper']];
   const PATTERN_IDS = PATTERNS.map(p => p[0]);
-  const bgColorName = c => { const s = c && BG_SWATCHES.find(([h]) => h === c); return !c ? ui('look.bg.matchesTheme') : s ? ui('look.bg.' + s[1]) : ui('look.customColor'); };
+  const bgColorName = c => { const s = c && BG_SWATCHES.find(([h]) => h === c); return !c ? ui('look.bg.matchThemeName') : s ? ui('look.bg.' + s[1]) : ui('look.customColor'); };
   // The hint's text and the shaded margins, in shades that suit the board color (light, dark, or the theme's), and
   // the pattern lines (pattern, strong: for the patterns, not drawn for now).
   function bgInk(color) {
@@ -5605,7 +5605,7 @@
       this.letting = false;
       if (!this.on()) return true;
       if (this.mode() === 'all') { this.refuse(); return false; }
-      const yes = await dialog({ title: ui('lock.file.title'), message: file && file.name ? ui('lock.file.ask', { file: String(file.name).replace(/\.21board$/i, '') }) : ui('lock.file.askNoName'),
+      const yes = await dialog({ title: ui('lock.file.title'), message: file && file.name ? ui('lock.file.text', { file: String(file.name).replace(/\.21board$/i, '') }) : ui('lock.file.textNoName'),
         actions: [{ label: ui('lock.file.yes'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
       this.letting = !!yes && this.on();   // (unlocked meanwhile, in another tab: it just opens)
       return !!yes;
@@ -6360,11 +6360,11 @@
       ? `<span class="ph" style="background-size:${im.fit === 'whole' ? 'contain' : 'cover'};background-position:${photoPosition(im)};--fade:${im.fade}"></span>` : ''}</span>`;
     const content = `<div class="bg-block" id="bg-block"><div class="hint bg-scope">${pageScope()}</div>
       <div class="swatches" role="radiogroup" aria-label="${esc(ui('look.bg.title'))}">
-        <button class="swatch auto${auto ? ' on' : ''}" ${radio(auto)} data-act="bg" data-val="" title="${esc(ui('look.bg.matchTheme'))}" aria-label="${esc(ui('look.bg.matchTheme'))}">${sunMoon}${tick(auto)}</button>
+        <button class="swatch auto${auto ? ' on' : ''}" ${radio(auto)} data-act="bg" data-val="" title="${esc(ui('look.bg.matchThemeTip'))}" aria-label="${esc(ui('look.bg.matchThemeTip'))}">${sunMoon}${tick(auto)}</button>
         ${BG_LIGHT.map(swatch).join('')}<span class="break"></span>${BG_DARK.map(swatch).join('')}
         <span class="bg-more"><span class="bg-custom"><button class="swatch pill custom${custom ? ' on' : ''}" ${radio(custom)} data-act="bg-custom" title="${esc(ui('look.chooseColor'))}" aria-label="${esc(ui('look.customColor'))}"><span class="dot"${isCustom ? ` style="background:${color}"` : ''}></span>${ui.html('look.custom')}${tick(custom)}</button><input type="color" id="set-bg-custom" value="${esc(isCustom ? color : '#88aacc')}" tabindex="-1" aria-hidden="true"></span>
         ${m ? `<button class="swatch pill photo${photoShown ? ' on' : ''}" ${radio(photoShown)} data-act="photo-show" aria-label="${esc(ui('look.bg.photo'))}"><span class="pic bg-pic"></span>${ui.html('look.bg.photo')}${tick(photoShown)}</button>`
-          : `<button class="swatch pill photo" data-act="photo-add" title="${esc(ui('look.bg.addPhoto'))}">${svg('image')}${ui.html('look.bg.photoAdd')}</button>`}</span>
+          : `<button class="swatch pill photo" data-act="photo-add" title="${esc(ui('look.bg.photoAddTip'))}">${svg('image')}${ui.html('look.bg.photoAdd')}</button>`}</span>
       </div>
       ${photoShown ? photoRow() : ''}</div>`;
     return settingsGroup('bg', ui.html('look.bg.title'), esc(photoShown ? ui('look.bg.photo') : bgColorName(color)), content, { preview, valueId: 'bg-color-name' });
@@ -7589,7 +7589,7 @@
         { label: ui('common.cancel'), value: null }
       ] });
     if (!mode) return;
-    if (mode === 'replace' && !await dialog({ title: ui('import.replaceAllTitle'), message: mine === 1 ? ui(Link.dir ? 'import.replaceAllAskOneSynced' : 'import.replaceAllAskOne', { name: S.board.name, n, file: name }) : ui(Link.dir ? 'import.replaceAllAskSynced' : 'import.replaceAllAsk', { n: mine, count: n, file: name }),
+    if (mode === 'replace' && !await dialog({ title: ui('import.replaceAllTitle'), message: mine === 1 ? ui(Link.dir ? 'import.replaceAllTextOneSynced' : 'import.replaceAllTextOne', { name: S.board.name, n, file: name }) : ui(Link.dir ? 'import.replaceAllTextSynced' : 'import.replaceAllText', { n: mine, count: n, file: name }),
       actions: [{ label: ui('import.replaceAll'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] })) return;
     Lock.letGo();   // ("Unlock and open": now, section 12b)
     if (Link.supported) for (const x of p.pages) await Link.photoIn(x);   // (a device file names its photos, in Photos)
@@ -8930,7 +8930,7 @@
       const mine = Object.keys(stamped.mine || {}).filter(uid => !stamped.mine[uid].gone && uid !== Merge.PIN_UID);
       const PM = (stamped.mine || {})[Merge.PIN_UID], pins = mode === 'take' && PM ? Object.keys(PM.w || {}).length : 0;   // (the pins a take brought)
       const theirs = new Set(others.flatMap(f => (f.uids || []).concat(f.peer ? Array.from(f.peer.gone.pages.keys()) : [])));   // (and pages the folder deleted)
-      return { mode, from: top ? top.devName || '' : null, pages: top ? top.pages : 0, empty: !mine.length,
+      return { mode, from: top ? top.devName || 'another device' : '', pages: top ? top.pages : 0, empty: !mine.length,
         added: mode === 'join' ? mine.filter(uid => !theirs.has(uid)).length : 0, other: sync.other || null, switched: !!sync.switched, goneThere: sync.goneThere || [], keptThere: sync.keptThere || 0, pins };
     },
     // Notes what this look found of each device (for the status and the idle test): its name, when it last
@@ -13727,6 +13727,12 @@
   const FolderNote = {
     els: null,
     init() { this.els = cornerNotes('folder-note', () => this.tap()); this.update(); },
+    // Its words again, for boardPseudo: update writes them only when the problem changes.
+    label() {
+      if (!this.els) return;
+      for (const { b } of this.els) delete b.dataset.is;
+      this.update();
+    },
     update() {
       if (!this.els) return;
       const p = Link.problem(), up = !!SaveNote.state();
@@ -15006,12 +15012,12 @@
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },
     // The board's own words in the pseudo language, and what ui() missed (a row, or a {name}'s value). The page's words
     // go first: drawn after them, the labels code sets (Exit full screen, a new version ready) stay. Open windows' title
-    // bars switch too, and so do the words set once at start: the padlocks, Not saved, and the shape hint (each one's
-    // label()). Dialogs and messages opened afterwards follow it.
+    // bars switch too, and so do the words set once: the padlocks, Not saved, Board Sync's note, and the shape hint
+    // (each one's label()). Dialogs and messages opened afterwards follow it.
     boardPseudo: on => {
       if (!(S.settings.devMode || LAB)) return;
       ui.pseudo(on); applyWords(document); Picker.renderControls(); S.wins.forEach(w => w.renderTitle());
-      Lock.label(); SaveNote.label(); ShapeHint.label(); ShapeHint.update();
+      Lock.label(); SaveNote.label(); FolderNote.label(); ShapeHint.label(); ShapeHint.update();
       if (Settings.isOpen) Settings.render();
     },
     wordsReport: () => ui.report(),

@@ -80,6 +80,9 @@ What devices do with a release:
 - **The exception:** a tab with no offline copy yet, such as a first visit whose copy couldn't be saved, loads each
   file from the server as it needs it. If a release goes up while that tab is open, widgets opened afterwards are
   the new ones. The tab offers *Update* once the device has saved the new release.
+- **A cache that keeps old files.** If a proxy or web filter keeps handing out an older `board-words.js`, even at its
+  `?build=` address, the board still starts. Some labels show their keys instead, such as `lock.title`. Clear that
+  cache, or have it skip 21Board's files.
 
 On a local server, the offline copy keeps serving the release it saved. To see a change, run `node
 tools/release.js`, reload, and tap *Update* when it appears a few seconds later. Ctrl+Shift+R loads the page from
