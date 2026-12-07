@@ -137,7 +137,7 @@ Board21.words({
       en: 'That’s the form’s editing link. Copy its link from Send.',
       es: 'Es el enlace para editar el formulario. Toca Enviar y copia el enlace.',
       ru: 'Это ссылка для редактирования. Нажмите «Отправить» и скопируйте ссылку.',
-      uk: 'Це посилання для редагування. Натисніть «Надіслати» й скопіюйте посилання.' },
+      uk: 'Це посилання для редагування. Натисніть «Надіслати» і скопіюйте посилання.' },
     'say.drawing': { note: 'Message. The link is to a Google Drawing published to the web. That link only downloads a picture, so it can’t show here. Share is the name of Google Drawings’ own button in that language, which gives the link that works.', to: 'teacher',
       en: 'That’s a published drawing. Copy its link from Share.',
       es: 'Es un dibujo publicado. Toca Compartir y copia el enlace.',

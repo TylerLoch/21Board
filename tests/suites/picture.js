@@ -1089,12 +1089,14 @@ module.exports = T => {
     ok(await shows(k, '2 of 3', kp), 'kiosk: the PDF shows on its page');
     await picWin(kp, k).locator('#pnext').click();
     ok(await shows(k, '3 of 3', kp), 'and › turns it');
+    // (The other tab follows before the kiosk tab closes, so its page reached the board. The checks below start there.)
+    ok(await shows(k, '3 of 3'), `and the board’s other tab turns with it (${(await pdfLook(page, k)).count})`);
     await kp.close();
     ok(!away.length, `nothing a Player or PDF.js asked for left 21Board’s own address (${away.slice(0, 3).join(', ')})`);
     // Ctrl+V on a window showing a PDF: as with a picture, the board opens a new window for it.
     const had = (await picWins(page)).length, kept = await sendFiles(page, k, 'paste', [pdfFile('Rain.pdf', makePdf(0, 'Rain', { pages: 2 }))]);
-    ok(!kept && await eventually(async () => (await picWins(page)).length === had + 1, 10000) && await shows(k, '3 of 3'),
-      'Ctrl+V on a window showing a PDF leaves it to the board, which opens a new window, as for a picture');
+    const opened = await eventually(async () => (await picWins(page)).length === had + 1, 10000), stays = await shows(k, '3 of 3');
+    ok(!kept && opened && stays, `Ctrl+V on a window showing a PDF leaves it to the board, which opens a new window, as for a picture (taken by the window: ${kept}, windows ${had} → ${(await picWins(page)).length}, the PDF on ${(await pdfLook(page, k)).count})`);
     for (const w of await picWins(page)) if (w.ik !== k && w.ik !== km) await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), w.ik);
 
     // ---- Offline, once loaded: the PDF still shows, and turns.
