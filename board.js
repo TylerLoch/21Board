@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.07-1';
-  const BOARD_BUILD = '31b68ba3';
+  const BOARD_BUILD = '83410dea';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -4886,7 +4886,7 @@
         case 'history': this.close(); HistorySheet.open(Settings.side || 'left', { ikey: w.ikey, back: () => w.labelEl }); break;
         case 'own': this.close(); if (w.widget.external) window.open(w.widget.entry, '_blank', 'noopener'); break;
         case 'reload': this.close(); if (w.widget.external) { w.reload(); focusWin(w.ikey); } break;
-        case 'reset-no': this.confirming = false; this.render(); this.position(); break;
+        case 'reset-no': this.close(); break;   // (Cancel closes it; it opens again on the window's rows)
         case 'close': this.close(); closeWin(w.ikey); break;
         case 'delete-copy': this.close(); if (Pins.ofWin(w.ikey)) Pins.deleteCopy(w.ikey); else deleteCopy(w.ikey); break;
         case 'pin': this.close(); Pins.ask(w.ikey); break;

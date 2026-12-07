@@ -986,7 +986,7 @@
   function setMenu() {
     const cur = soundName(), w = warnMin(), items = [{ id: 'undo', label: Board21.ui('menu.undo'), disabled: !undo.length }];
     if (canMinus()) items.push({ id: 'minus', label: Board21.ui('menu.minus'), icon: MINUS });
-    items.push({ id: 'endtime', label: Board21.ui('menu.endTime'), checked: endTimeOn() }, { separator: true });
+    items.push({ id: 'endtime', label: Board21.ui('menu.endTime'), checked: endTimeOn(), keepOpen: false }, { separator: true });
     const sounds = Object.keys(SOUNDS).concat('off').map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: cur === k }));
     if (cur !== 'off') sounds.push({ separator: true }, { id: 'test', label: Board21.ui('sound.test') });
     items.push({ id: 'sound', label: Board21.ui('sound'), value: Board21.ui('sound.' + cur), sub: sounds },

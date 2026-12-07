@@ -260,23 +260,24 @@ submenu row as a plain row that sends its id.
 Call `menu.set()` again whenever an item's state changes. Icons must be inline `<svg>`; scripts
 and links are stripped. Up to 24 items. A row of swatches or choices counts as one and holds up to 12.
 
-**Choices keep the menu open.** A tap on an on/off row, a choice, a number, or a swatch leaves the menu open, so the
-teacher can make another. Send the items again and the menu shows the new state in place. A submenu stays open the
-same way. A tap on an action or a row whose label ends in "…" closes it. So do Escape and a tap outside.
+**Some choices keep the menu open.** By default, a tap on an on/off row, a choice, a number, or a swatch leaves the
+menu open, so the teacher can make another. Send the items again and the menu shows the new state in place. A submenu
+stays open the same way. A tap on an action or a row whose label ends in "…" closes it. So do Escape and a tap outside.
 
-| Kind | After a tap |
+| Kind | After a tap, by default |
 | --- | --- |
 | On/off row or choice (`checked: true` or `false`) | Stays open |
 | Row of swatches or choices | Stays open |
 | Action (no `checked`) | Closes |
 | Label ending in "…" | Closes |
 
-Set `keepOpen: true` or `false` on a row to change its default. Use `true` for a step teachers repeat, such as Larger
-text. Use `false` for an on/off row that starts work on the window, such as Edit Calendar.
+The [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet's
+Keeps menu open column says which rows stay open. A widget marks the rest with `keepOpen`. Use `false` on any row the
+Sheet leaves blank, such as Beat the record. Use `true` on an action marked Yes, such as Larger text.
 
 ```js
-{ id: 'bigger', label: 'Larger text', keepOpen: true },              // tapped again and again
-{ id: 'edit', label: 'Edit Calendar', checked: editing, keepOpen: false }  // the window changes to editing
+{ id: 'bigger', label: 'Larger text', keepOpen: true },                       // tapped again and again
+{ id: 'record', label: 'Beat the record', checked: record, keepOpen: false }  // blank in the Sheet
 ```
 
 `keepOpen` works on a plain row, a row of swatches or choices, and a submenu's row. An older 21Board ignores it and
@@ -772,9 +773,10 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
 - The rows `first` names go in the list under the app's name ⌄, as the board's window menu draws them. A heading
   shows over its group, an action shows its icon, an on/off row or a choice shows a check, and a number row shows its
   circles. Lines fall between groups. The list stays open after a choice and closes after an action, as the window
-  menu does. On Settings, a row with `keepOpen: false` turns the window back over first, as a row ending in "…" does.
-  Every other row goes on Settings, drawn by its kind, with its heading if any of its group is left. Colors and
-  submenus always go there. Settings is one column. With no first rows and no Mini window, the name ⌄ opens Settings.
+  menu does. Every other row goes on Settings, drawn by its kind, with its heading if any of its group is left.
+  Colors and submenus always go there. Settings is one column. A row there that ends in "…" turns the window back
+  over first. Any other row acts in place, and Settings stays. With no first rows and no Mini window, the name ⌄ opens
+  Settings.
 - `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `timers`, `ring`, or `file`.
 
 ---

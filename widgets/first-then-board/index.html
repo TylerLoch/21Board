@@ -1079,9 +1079,9 @@
           { separator: true },
           // The saved pairs under their heading, each "Math ➔ Snack time" in English, only when there is one.
           ...(state.pairs.length ? [{ heading: true, label: Board21.ui('pairs') }, ...state.pairs.map((x, i) => ({ id: 'pair:' + (i + 1), label: pairRow(x) })), { separator: true }] : []),
-          { id: 'daily', label: Board21.ui('menu.daily'), checked: config.daily },
-          { id: 'pencils', label: Board21.ui('menu.pencils'), checked: config.pencils },
-          { id: 'sound', label: Board21.ui('menu.sound'), checked: config.sound }
+          { id: 'daily', label: Board21.ui('menu.daily'), checked: config.daily, keepOpen: false },
+          { id: 'pencils', label: Board21.ui('menu.pencils'), checked: config.pencils, keepOpen: false },
+          { id: 'sound', label: Board21.ui('menu.sound'), checked: config.sound, keepOpen: false }
         ];
         const sig = JSON.stringify(items);
         if (sig !== menuNow) { menuNow = sig; Board21.menu.set(items); }

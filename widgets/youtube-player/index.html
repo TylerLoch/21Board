@@ -511,21 +511,21 @@
     const deck = isDeck(video), more = [{ id: 'select', label: Board21.ui('menu.select') }, ...(canPaste ? [{ id: 'paste', label: Board21.ui('menu.paste') }] : []), { separator: true }];
     const items = picture && !changing ? [
       ...more,
-      { id: 'fit:whole', label: Board21.ui('fit.whole'), checked: config.fit !== 'fill' },
-      { id: 'fit:fill', label: Board21.ui('fit.fill'), checked: config.fit === 'fill' },
+      { id: 'fit:whole', label: Board21.ui('fit.whole'), checked: config.fit !== 'fill', keepOpen: false },
+      { id: 'fit:fill', label: Board21.ui('fit.fill'), checked: config.fit === 'fill', keepOpen: false },
       { separator: true },
       { id: 'remove', label: Board21.ui('menu.removePicture') }
     ] : vfile && !changing ? [
       ...more,
       { id: 'restart', label: Board21.ui('menu.restart'), disabled: fview !== 'play' },
-      { id: 'loopVideo', label: Board21.ui('menu.loopVideo'), checked: !!config.loopVideo },
+      { id: 'loopVideo', label: Board21.ui('menu.loopVideo'), checked: !!config.loopVideo, keepOpen: false },
       { separator: true },
       { id: 'remove', label: Board21.ui('menu.remove') }
     ] : !video || changing ? [] : [
       ...(kiosk ? [] : [{ id: 'open', label: Board21.ui('menu.open', { site: SOURCES[video.source].name }) }, { separator: true }]),
       { id: 'remove', label: Board21.ui(deck ? 'menu.removeSlides' : 'menu.remove') },
       ...(deck ? [{ id: 'refresh', label: Board21.ui('menu.refresh') }, { separator: true },
-        { id: 'lock', label: Board21.ui('menu.lock'), checked: config.lock16x9 }, { id: 'toolbar', label: Board21.ui('menu.toolbar'), checked: config.toolbar }, { separator: true },
+        { id: 'lock', label: Board21.ui('menu.lock'), checked: config.lock16x9, keepOpen: false }, { id: 'toolbar', label: Board21.ui('menu.toolbar'), checked: config.toolbar, keepOpen: false }, { separator: true },
         { id: 'advance', label: Board21.ui('menu.advance'), checked: config.advance }, { id: 'loop', label: Board21.ui('menu.loop'), checked: config.loop },
         { heading: true, label: Board21.ui('menu.seconds') },
         { id: 'seconds', label: Board21.ui('menu.seconds'), choices: SECONDS.map(n => ({ id: 'seconds:' + n, label: String(n), checked: config.seconds === n })) }] : [])

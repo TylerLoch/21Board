@@ -530,6 +530,10 @@ module.exports = T => {
           `21Timer’s first menu shows ${tm.ui('menu.minus')}, then ${tm.ui('warn')} over its number row as circles. A tap on ${two} there sets the warning to 2 minutes and leaves the list open with ${two} chosen, and ${tm.ui('menu.minus')} closes it (${got.join(' | ')}; ${circles.join(' ')}; warn ${set}; ${on}; open ${stays}, then ${!shut})`);
         const iU = got.indexOf('(off) ' + tm.ui('menu.undo')), iE = got.indexOf(tm.ui('menu.endTime'));
         ok(iU === 0 && iE > iM && iE < iH, `and ${tm.ui('menu.undo')} first, greyed, and ${tm.ui('menu.endTime')} after ${tm.ui('menu.minus')} (${got.join(' | ')})`);
+        // End time, a row the menus Sheet leaves blank (keepOpen: false), turns on and closes the list.
+        await openList(p); await p.locator('#pop [data-id="endtime"]').click(); await p.waitForTimeout(500);
+        const end = ((await records(p))['conf:timer:1'] || {}).endTime, endOpen = await popOpen(p);
+        ok(end === true && !endOpen, `${tm.ui('menu.endTime')} turns on and closes the list (endTime ${end}, open ${endOpen})`);
         await p.close();
       }
       // The Calculator's: Show over its five switches, Hide the answer, and Clear history. A tap on History switches it,
@@ -659,6 +663,11 @@ module.exports = T => {
           return { one: Math.max(...lefts) - Math.min(...lefts) <= 1, scrolls: rows.scrollHeight > rows.clientHeight + 1, reset: [Math.round(end.top), Math.round(end.bottom)], foot: Math.round(Math.min(box.bottom, innerHeight)) };
         });
         ok(fit.one && !fit.scrolls && fit.reset[0] >= 0 && fit.reset[1] <= fit.foot, `Weather’s Settings at 1408 × 860: one column, nothing to scroll, and Reset… whole in the window (${JSON.stringify(fit)})`);
+        // No motion, a row that closes the board’s window menu (keepOpen: false), acts here, and Settings stays.
+        const still = await wp.evaluate(() => (window.__wmenu || []).find(i => i && i.id === 'still') || null);
+        await backRow(wp, wordsOf('weather', 'en').ui('menu.still')).click(); await wp.waitForTimeout(800);
+        const calm = ((await records(wp))['conf:weather:1'] || {}).still;
+        ok(!!still && still.keepOpen === false && calm === !still.checked && await isFlipped(wp), `No motion, which closes the board’s window menu, switches in Settings, and Settings stays (${JSON.stringify({ keepOpen: still && still.keepOpen, still: calm, settings: await isFlipped(wp) })})`);
         await wp.close();
       }
       const done = await rect(p, '#done');

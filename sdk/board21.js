@@ -1257,9 +1257,10 @@
        *          | { id, label, value?, sub: [plain items, { separator: true }, { heading: true, label }] }]  (a row that opens a
        *            submenu beside the menu: up to 16 items, one level deep)
        *        Any plain item can have value: short muted text at its right, such as "Off".
-       *        A choice keeps the menu open, so the teacher can make another: an on/off row (checked true or false), a row of
-       *        swatches or choices. An action, and a row whose label ends in "…", close it. keepOpen: true or false on a row
-       *        (a plain one, a row of swatches or choices, or a submenu's) says which, where its kind says wrong. */
+       *        By default a choice keeps the menu open, so the teacher can make another: an on/off row (checked true or
+       *        false), a row of swatches or choices. An action, and a row whose label ends in "…", close it. keepOpen: true
+       *        or false on a row (a plain one, a row of swatches or choices, or a submenu's) says which, as the menus
+       *        Sheet's Keeps menu open column does: false on a row it leaves blank. */
       set: function (items) {
         var keep = function (from, item) { if (typeof from.keepOpen === 'boolean') item.keepOpen = from.keepOpen; return item; };
         menuItems = (items || []).map(function (i) {

@@ -99,7 +99,7 @@ widget.
 | **Move a window** | Drag its title bar. In widgets without typing, such as Timer, Calendar, and Dice, drag anywhere inside. In widgets with typing, such as Notes, drag inside with two fingers. The Player's video or slides take every tap, so move or bring forward its window by the title bar. Windows snap next to each other and resist overlapping. Keep pushing to overlap anyway. Two people can drag two windows at once. |
 | **Resize** | Tap a window to select it, then drag the handles at its corners and the middle of each side. Edges snap to line up with nearby windows and to match their width or height. Some widgets keep a fixed shape. |
 | **Select a window** | Tap anywhere on it. It comes forward and gets an outline in the accent color, a stronger title bar tint, and resize handles. Tap the empty board to deselect. |
-| **Window menu** | Tap the widget's name ⌄ in the title bar for its own options, **Zoom to fill**, **Language** where the widget has it, **Pin…**, **Reset…**, and **Close**. 21Sketch and 21DocCam have no **Pin…**, and swap **Reset…** for **Refresh** and **Open in new tab**. A choice keeps the menu open. An action, a row that ends in "…", or a tap outside closes it. Double-tap the title bar to fill the board or restore the window. A tap that slides a little still counts as a tap. On a keyboard, Enter on the window's name opens the menu, the arrow keys move, Enter chooses, and Escape closes. |
+| **Window menu** | Tap the widget's name ⌄ in the title bar for its own options, **Zoom to fill**, **Language** where the widget has it, **Pin…**, **Reset…**, and **Close**. 21Sketch and 21DocCam have no **Pin…**, and swap **Reset…** for **Refresh** and **Open in new tab**. Some choices keep the menu open, so you can pick another. Tap outside to close it. Double-tap the title bar to fill the board or restore the window. A tap that slides a little still counts as a tap. On a keyboard, Enter on the window's name opens the menu, the arrow keys move, Enter chooses, and Escape closes. |
 | **Pinned widgets** | Tap the name ⌄, then **Pin…**, and name it. Up to 18 pins show at the top of the Widget Picker. Tap one to open it on the page you're on, with everything in it. Every window of a pin shows the same, and closing one keeps what's inside. **Rename…** and **Unpin** are in its menu. **Edit** beside Pinned opens **Settings → Classroom → Pinned**, with both. Unpin keeps what's inside, in its window or under *Recently unpinned* for 30 days, with *Bring back*. |
 | **Languages** | Every widget but the district apps comes in English, Spanish, Russian, and Ukrainian. Tap the window's name ⌄, then **Language**, and pick one. Only that window changes. **Settings → Classroom → Default widget language** sets the language new windows start in. Title bars and menus stay English. A window that switches starts again and keeps what it saved. Nothing goes online to translate. |
 | **Close a window** | Its content is kept. Open the widget again to pick up where you left off. Several of one widget come back in order: 1, 2, 3. A pinned window opens again from Pinned. |
@@ -369,8 +369,8 @@ in its own window.
   21Timer, Weather, and Name Picker show the small tab. The Calculator shows a slim strip above it, so nothing covers
   Hide the answer.
 - **The list.** The name ⌄ opens the widget's first rows, **Mini window** where it helps, and **Settings**. For
-  21Timer that's Undo, Subtract one minute, End time, and Warning. Choices keep it open. With nothing else to list, it
-  opens Settings.
+  21Timer that's Undo, Subtract one minute, End time, and Warning. Some choices keep it open. With nothing else to
+  list, it opens Settings.
 - **Settings** turns the window over to every other setting, then Language and Theme. All in one column. **Install**
   shows there while Chrome offers it, and **Update** when a new version is ready. **Reset…** is at the bottom. **Done**
   turns it back. It turns back by itself after 30 seconds untouched.
@@ -391,7 +391,8 @@ in its own window.
   The old app's installs and saved settings stay with the old address, so swap the installed app in the Admin console.
 - The [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet's
   App menu column picks each app's first rows. The registry's `first` follows it. It may name actions, on/off rows,
-  number rows, and choices. A group's heading comes with its rows.
+  number rows, and choices. A group's heading comes with its rows. Its Keeps menu open column says which rows keep a
+  menu open, in an app and on the board.
 - `?menu=tab` or `?menu=strip` on an app's address tries the other one. It's never saved.
 - An app works offline once this version has taken over the device.
 

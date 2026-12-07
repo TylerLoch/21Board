@@ -557,8 +557,8 @@
   function updateMenu() {
     const any = items.some(x => x.done);
     Board21.menu.set([
-      { id: 'title', label: Board21.ui('menu.title'), checked: !!config.title },
-      { id: 'emoji', label: Board21.ui('menu.emoji'), checked: !!config.emoji },
+      { id: 'title', label: Board21.ui('menu.title'), checked: !!config.title, keepOpen: false },
+      { id: 'emoji', label: Board21.ui('menu.emoji'), checked: !!config.emoji, keepOpen: false },
       { separator: true },
       { id: 'uncheck', label: Board21.ui('menu.uncheck'), disabled: !any || locked },
       { id: 'clear', label: Board21.ui('menu.clear'), disabled: !any || locked }

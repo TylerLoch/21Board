@@ -442,7 +442,7 @@
     const last = ix.firstLast(m.today).last;
     rows.push({ separator: true });
     if (last && last >= m.today) rows.push({ id: 'to:last', label: Board21.ui('ccsd.lastDay'), value: shortEN(last), checked: !!r && r.kind === 'last' });
-    rows.push({ id: 'to:choose', label: Board21.ui('menu.count.choose'), disabled: locked }, { id: 'to:off', label: Board21.ui('menu.count.off'), checked: !r },
+    rows.push({ id: 'to:choose', label: Board21.ui('menu.count.choose'), disabled: locked }, { id: 'to:off', label: Board21.ui('menu.count.off'), checked: !r, keepOpen: false },
       { separator: true }, { id: 'count:all', label: Board21.ui('menu.count.all'), checked: config.countAll }, { id: 'count:school', label: Board21.ui('menu.count.school'), checked: !config.countAll });
     let value = Board21.ui('menu.count.off');
     if (r) { const n = r.kind === 'mark' && r.mark.kind === 'birthday' && r.mark.label ? Board21.ui('menu.count.birthday', { name: r.mark.label }) : countName(r, U, Board21.uiLocale); value = n.length <= 14 ? n : shortEN(r.d); }
@@ -450,10 +450,10 @@
       { id: 'edit', label: Board21.ui('menu.edit'), checked: m.editing ? true : undefined, disabled: locked, keepOpen: false },   // (it starts work on the window)
       { separator: true },
       { heading: true, label: Board21.ui('menu.show') },
-      ...VIEWS.map(v => ({ id: 'view:' + v, label: Board21.ui('menu.view.' + v), checked: config.view === v })),
+      ...VIEWS.map(v => ({ id: 'view:' + v, label: Board21.ui('menu.view.' + v), checked: config.view === v, keepOpen: false })),
       { separator: true },
-      { id: 'weekdays', label: Board21.ui('menu.weekdays'), checked: config.weekdays },
-      { id: 'ccsd', label: Board21.ui('menu.ccsd'), checked: config.ccsd },
+      { id: 'weekdays', label: Board21.ui('menu.weekdays'), checked: config.weekdays, keepOpen: false },
+      { id: 'ccsd', label: Board21.ui('menu.ccsd'), checked: config.ccsd, keepOpen: false },
       { id: 'school', label: Board21.ui('menu.school'), sub: [{ id: 'school:none', label: Board21.ui('menu.school.none'), disabled: true }] },
       { id: 'import', label: Board21.ui('menu.import'), disabled: locked },
       { separator: true },
@@ -461,7 +461,7 @@
       { id: 'day-of-school', label: Board21.ui('menu.dayOfSchool'), checked: config.dayOfSchool, keepOpen: !!(config.dayOfSchool || config.ccsd || ix.firstLast(m.today).first || locked) },   // (turned on with no first day, it asks for one)
       { id: 'dim', label: Board21.ui('menu.dim'), checked: config.dim },
       { id: 'bg', label: U('menu.bg'), value: U(colorsOn() ? 'menu.bg.colors' : 'menu.bg.off'), sub: [
-        { id: 'bg:off', label: U('menu.bg.off'), checked: !colorsOn() }, { id: 'bg:colors', label: U('menu.bg.colors'), checked: colorsOn() },
+        { id: 'bg:off', label: U('menu.bg.off'), checked: !colorsOn(), keepOpen: false }, { id: 'bg:colors', label: U('menu.bg.colors'), checked: colorsOn(), keepOpen: false },
         { separator: true }, { id: 'bg:change', label: U('menu.bg.change'), disabled: locked }] }
     ]);
   }

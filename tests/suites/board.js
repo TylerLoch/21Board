@@ -855,10 +855,10 @@ module.exports = T => {
     ok(aiFile.current() === aiFile.fullPrompt(aiPrompt) && /^# Build a 21Board widget\n/.test(aiFile.current()), 'docs/21Board-AI-prompt.md is the full prompt in docs/AI-PROMPT.md, and nothing else (node tools/ai-prompt.js)');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
-  // A choice in a window menu keeps it open, so the teacher can make another: an on/off row, a choice, and a number row
-  // show their new state in place. An action, a row ending in …, and Close close it, as do Escape and a tap outside. On
-  // the 16:9 board at Size 80%, as a teacher has it.
-  ['Window menu: choices keep it open, actions close it, and its rows are big enough to tap', async (browser) => {
+  // Most choices in a window menu keep it open, so the teacher can make another: an on/off row, a choice, and a number row
+  // show their new state in place. A row the menus Sheet leaves blank closes it after its work, as do an action, a row
+  // ending in …, Cancel after Reset…, Close, Escape, and a tap outside. On the 16:9 board at Size 80%, as a teacher has it.
+  ['Window menu: some picks keep it open, the rest close it, and its rows are big enough to tap', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -913,48 +913,59 @@ module.exports = T => {
     ok(w0 && kb.inMenu && kb.id === 'words' && kb.checked !== w0.checked && await isOpen(), `Enter on Words keeps the menu open, the keyboard on Words, now ${kb.checked === 'true' ? 'checked' : 'not checked'} (${JSON.stringify(kb)})`);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     // A choice that adds rows keeps the menu where it is by its title, and never puts it over the title: the Clock where it
-    // opens, Digital on, then off; a Stopwatch a third of the way down, Beat the record on, then off.
+    // opens, Digital on, then off; then a third of the way down, Digital on, then off again.
     const flip = async (id, on) => { await row(id).click(); await eventually(async () => ((await state(id)) || {}).checked === String(on), 3000); await page.waitForTimeout(400); return boxes(); };
     await menuOf(clock);
     const j = [await boxes(), await flip('digital', true), await flip('digital', false)], top = b => b.menu.t - b.label.t;
     ok(j[1].rows.length > j[0].rows.length && j.every(b => Math.abs(top(b) - top(j[0])) <= 1 && fits(b) && !covers(b)),
       `Digital, which adds rows, keeps the menu in place (its top ${j.map(b => Math.round(b.menu.t)).join(', ')}; rows ${j.map(b => Math.min(...b.rows).toFixed(1)).join(', ')} px)`);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-    const sw = await open('stopwatch');
-    await page.evaluate(ik => { const B = window.__board21, L = B.boundsRect(); B.setRect(ik, { x: 200, y: Math.round(L.h * 0.36), w: 300, h: 200 }); }, sw); await page.waitForTimeout(300);
-    await menuOf(sw);
-    const c = [await boxes(), await flip('record', true), await flip('record', false)];
+    await page.evaluate(ik => { const B = window.__board21, L = B.boundsRect(); B.setRect(ik, { x: 200, y: Math.round(L.h * 0.36), w: 300, h: 200 }); }, clock); await page.waitForTimeout(300);
+    await menuOf(clock);
+    const c = [await boxes(), await flip('digital', true), await flip('digital', false)];
     ok(c[1].rows.length > c[0].rows.length && c.every(b => fits(b) && !covers(b)),
-      `Beat the record, on then off, never puts the menu over its title (${c.map(b => Math.round(b.menu.t) + ' to ' + Math.round(b.menu.b)).join(', ')}; title ${Math.round(c[0].label.t)} to ${Math.round(c[0].label.b)})`);
-    await page.keyboard.press('Escape'); await shut(sw);
+      `Digital, on then off, a third of the way down, never puts the menu over its title (${c.map(b => Math.round(b.menu.t) + ' to ' + Math.round(b.menu.b)).join(', ')}; title ${Math.round(c[0].label.t)} to ${Math.round(c[0].label.b)})`);
+    await page.keyboard.press('Escape'); await shut(clock);
 
-    // A number row: Dice's 3. It's chosen, and the menu stays open. Then Escape closes it, and so does a tap outside.
-    const dice = await open('dice');
-    await menuOf(dice);
-    await row('count:3').click();
-    const three = await eventually(async () => ((await state('count:3')) || {}).checked === 'true', 3000);
-    ok(three && await isOpen() && ((await state('count:1')) || {}).checked === 'false', `Number of dice › 3 keeps the menu open, with 3 chosen (${JSON.stringify(await state('count:3'))})`);
+    // A number row: the Name Picker's Names at a time › 3. It's chosen, and the menu stays open. Then Escape closes it, and
+    // so does a tap outside.
+    const np = await open('name-picker');
+    await menuOf(np);
+    await row('winners:3').click();
+    const three = await eventually(async () => ((await state('winners:3')) || {}).checked === 'true', 3000);
+    ok(three && await isOpen() && ((await state('winners:1')) || {}).checked === 'false', `Names at a time › 3 keeps the menu open, with 3 chosen (${JSON.stringify(await state('winners:3'))})`);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     const esc = !await isOpen();
-    await menuOf(dice);
-    const d = await page.locator(`.win[data-ikey="${dice}"]`).boundingBox(), m = await page.locator('#menu').boundingBox();
+    await menuOf(np);
+    const d = await page.locator(`.win[data-ikey="${np}"]`).boundingBox(), m = await page.locator('#menu').boundingBox();
     const spot = { x: Math.max(d.x + d.width, m.x + m.width) + 40, y: 700 };
     await page.mouse.click(spot.x, spot.y); await page.waitForTimeout(250);
     ok(esc && !await isOpen(), `Escape closes it, and so does a tap outside (${esc}, then ${!await isOpen()})`);
+    await shut(np);
 
-    // A choice that resizes its window: a Calendar at the board's right edge, Month to Year. Year is checked, the menu
-    // stays open, and it follows its title bar as the window grows.
+    // Rows the menus Sheet leaves blank close it, each after it does its work: an on/off row (the Stopwatch's Beat the
+    // record), a choice (the Calendar's Week), and a number row (the Dice's 3).
+    const picked = (ik, id) => page.evaluate(([ik, id]) => {
+      for (const i of window.__board21.state.wins.get(ik).menuItems) {
+        const c = (i.choices || []).find(c => c.id === id);
+        if (c || i.id === id) return (c || i).checked;
+      }
+      return null;
+    }, [ik, id]);
+    const shuts = async (ik, id) => {
+      await menuOf(ik); await row(id).click();
+      const did = await eventually(async () => (await picked(ik, id)) === true, 3000);
+      await page.waitForTimeout(300);
+      const stays = await isOpen();
+      if (stays) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
+      return { id, did, stays };
+    };
+    const sw = await open('stopwatch'), blank = [await shuts(sw, 'record')];
     const cal = await open('calendar');
-    await page.evaluate(ik => { const B = window.__board21, L = B.boundsRect(); B.setRect(ik, { x: L.w - 520, y: 100, w: 500, h: 440 }); }, cal); await page.waitForTimeout(300);
-    await menuOf(cal);
-    const b0 = await boxes();
-    await row('view:year').click();
-    await eventually(async () => ((await state('view:year')) || {}).checked === 'true', 3000);
-    await page.waitForTimeout(500);
-    const b1 = await boxes(), dx = b1.label && b1.label.l - b0.label.l;
-    const kept = b1.label && Math.abs((b1.menu.l - b1.label.l) - (b0.menu.l - b0.label.l)) <= 1 && Math.abs((b1.menu.t - b1.label.b) - (b0.menu.t - b0.label.b)) <= 1;
-    ok(await isOpen() && ((await state('view:year')) || {}).checked === 'true' && ((await state('view:month')) || {}).checked === 'false' && dx < -20 && kept,
-      `Show › Year keeps the menu open with Year checked, and as the window grows ${Math.round(-dx)} px to the left, the menu moves with its title bar (${JSON.stringify({ before: b0.menu, after: b1.menu })})`);
+    blank.push(await shuts(cal, 'view:week'));
+    const dice = await open('dice');
+    blank.push(await shuts(dice, 'count:3'));
+    ok(blank.every(b => b.did && !b.stays), `Beat the record, Week, and Dice’s 3 each do their work and close the menu (${JSON.stringify(blank)})`);
     // A row ending in … closes it, and so does Close.
     await menuOf(cal); await row('import').click(); await page.waitForTimeout(300);
     const dots = !await isOpen();
@@ -963,6 +974,27 @@ module.exports = T => {
     await page.click('#menu [data-act="close"]'); await page.waitForTimeout(300);
     ok(dots && !await isOpen() && await page.evaluate(ik => !window.__board21.state.wins.has(ik), dice), `Import .ics file… closes the menu, and so does Close (${dots})`);
     await shut(cal);
+    // Reset… asks in the menu, and Cancel closes it, with nothing reset.
+    await menuOf(sw); await page.click('#menu [data-act="reset"]'); await page.waitForTimeout(250);
+    const asks = await isOpen() && await page.locator('#menu .menu-confirm').count() === 1;
+    await page.click('#menu [data-act="reset-no"]'); await page.waitForTimeout(300);
+    ok(asks && !await isOpen() && await picked(sw, 'record') === true, `Reset… asks in the menu, and Cancel closes it, with nothing reset (asks ${asks}, then open ${await isOpen()})`);
+    await page.keyboard.press('Escape'); await shut(sw);
+
+    // An on/off row that resizes its window: a Calculator at the board's right edge, History on. Its ✓ shows, the menu
+    // stays open, and it follows its title bar as the window grows.
+    const calc = await open('calculator');
+    await page.evaluate(ik => { const B = window.__board21, L = B.boundsRect(); B.setRect(ik, { x: L.w - 520, y: 100, w: 500, h: 440 }); }, calc); await page.waitForTimeout(300);
+    await menuOf(calc);
+    const b0 = await boxes();
+    await row('history').click();
+    await eventually(async () => ((await state('history')) || {}).checked === 'true', 3000);
+    await page.waitForTimeout(600);
+    const b1 = await boxes(), dx = b1.label && b1.label.l - b0.label.l;
+    const kept = b1.label && Math.abs((b1.menu.l - b1.label.l) - (b0.menu.l - b0.label.l)) <= 1 && Math.abs((b1.menu.t - b1.label.b) - (b0.menu.t - b0.label.b)) <= 1;
+    ok(await isOpen() && ((await state('history')) || {}).tick && dx < -20 && kept,
+      `History keeps the menu open with its ✓, and as the window grows ${Math.round(-dx)} px to the left, the menu moves with its title bar (${JSON.stringify({ before: b0.menu, after: b1.menu })})`);
+    await page.keyboard.press('Escape'); await shut(calc);
 
     // An action: the Timer's Subtract one minute closes it.
     const timer = await open('timer');
