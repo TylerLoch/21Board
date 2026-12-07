@@ -549,6 +549,16 @@ self.BOARD21_WORDS = {
       en: 'Go back anyway?' },
     'history.goBackUnsaved.yes': { note: 'Button in the Go back anyway dialog. Goes back to the earlier version, with no way to undo it.',
       en: 'Go back anyway' },
+    'history.line.docs': { note: 'A Player window’s line in Board history, when it shows a Google Doc. Google gives no title. A brand: keep it as it is.',
+      en: 'Google Docs' },
+    'history.line.sheets': { note: 'The same line when the Player shows a Google Sheet. A brand: keep it as it is.',
+      en: 'Google Sheets' },
+    'history.line.drawings': { note: 'The same line when the Player shows a Google Drawing. A brand: keep it as it is.',
+      en: 'Google Drawings' },
+    'history.line.forms': { note: 'The same line when the Player shows a Google Form. A brand: keep it as it is.',
+      en: 'Google Forms' },
+    'history.line.driveFile': { note: 'The same line when the Player shows a file from a Google Drive link, such as a video or a Word file. Google Drive is a brand: keep it as it is.',
+      en: 'Google Drive file' },
     'history.why.importFile': { note: 'A line in Board history for the version saved just before a file replaced the page. {file} is the file’s name.', fill: { file: 'Science' },
       en: 'Before importing “{file}”' },
     'history.why.addFile': { note: 'A line in Board history for the version saved just before a file’s windows were added. {file} is the file’s name.', fill: { file: 'Science' },
@@ -2117,10 +2127,10 @@ self.BOARD21_WORDS = {
       en: 'Updated to {version}.' },
 
     // ---- Paste and drop (section 15c)
-    'paste.tooManyPasted': { note: 'Message after more than 10 pictures are pasted at once. Only the first 10 open.',
-      en: 'Opened 10 pictures. Paste the rest again.' },
-    'paste.tooManyDropped': { note: 'Message after more than 10 pictures are dropped on the board at once. Only the first 10 open.',
-      en: 'Opened 10 pictures. Drop the rest again.' },
+    'paste.tooManyPasted': { note: 'Message after more than 10 pictures or PDFs are pasted at once. Only the first 10 open, each in a Player window.',
+      en: 'Opened 10 files. Paste the rest again.' },
+    'paste.tooManyDropped': { note: 'Message after more than 10 pictures or PDFs are dropped on the board at once. Only the first 10 open, each in a Player window.',
+      en: 'Opened 10 files. Drop the rest again.' },
 
     // ---- Start-up (section 16)
     'startup.opening': { note: 'Shown alone on the screen while 21Board opens, if that takes more than a second and a half.',
@@ -2152,4 +2162,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.']
 };
-self.BOARD21_WORDS_BUILD = '9a30ae5d';
+self.BOARD21_WORDS_BUILD = '9aa3cb7c';

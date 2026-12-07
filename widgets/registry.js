@@ -251,7 +251,7 @@ self.BOARD21_WIDGETS = [
     // on the board). Its id is from when it played YouTube only, kept so saved boards and files still open it.
     id: 'youtube-player',
     name: 'Player',
-    description: 'Show a video, Google Slides, or a picture.',
+    description: 'Show a video, a Google file, a picture, or a PDF.',
     version: '1.0.0',
     entry: 'widgets/youtube-player/index.html',
     files: ['widgets/youtube-player/index.html', 'widgets/youtube-player/video-links.js', 'widgets/youtube-player/words.js'],   // (the board loads video-links.js too)

@@ -11,7 +11,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(__dirname, 'output') + path.sep;
 fs.mkdirSync(OUT, { recursive: true });
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.21board': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.21board': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.icc': 'application/vnd.iccprofile', '.pdf': 'application/pdf' };
 
 let fails = 0, passes = 0, SUITE = '';
 // On GitHub, each failure is also an annotation, so it shows on the run's page.
@@ -560,8 +560,8 @@ const VIMEO_OEMBED = (id, hash) => `https://vimeo.com/api/oembed.json?url=${enco
 // Where Open in Google Drive and Open in Vimeo go.
 const DRIVE_OPEN = (id, key) => `https://drive.google.com/file/d/${id}/view${key ? '?resourcekey=' + key : ''}`;
 const VIMEO_OPEN = (id, hash, start) => `https://vimeo.com/${id}${hash ? '/' + hash : ''}${start ? '#t=' + start + 's' : ''}`;
-// A Drive file's label in the History (Drive gives no title without signing in): "Google Drive video" and its id's end.
-const DRIVE_LABEL = id => `Google Drive video ${id.slice(-6)}`;
+// A Drive file's label in the History (Drive gives no title without signing in): "Google Drive" and its id's end.
+const DRIVE_LABEL = id => `Google Drive ${id.slice(-6)}`;
 // Google Slides for the Player suites: made-up deck ids of 44 characters (S1, S2, and SE, whose own id starts with "e"),
 // and a published one (SP: "2PACX-1v" and 78 more).
 const S1 = '1qR7xYc2kLmN0pR5sT8vWzA3bD6eF9gJ4K-_uOiEaBcd', S2 = '1Zp4QwErTyUiOp_aSdFgHjKlZxCvBnM-12345q7Lm9Xs', SE = 'eW3rT5yU7iO9pA1sD3fG5hJ7kL9zX1cV3bN5mQ7wE9rT';
@@ -576,9 +576,9 @@ const SLIDES_LABEL = id => `Google Slides ${id.slice(-6)}`;
 // What Google Slides' File › Share › Publish to web › Embed gives.
 const SLIDES_CODE = `<iframe src="https://docs.google.com/presentation/d/e/${SP}/embed?start=false&amp;loop=false&amp;delayms=3000" frameborder="0" width="960" height="569" allowfullscreen="true" mozallowfullscreen="true" webkitallowfullscreen="true"></iframe>`;
 // What the Player says to text that isn't a link it can show (empty: Show with nothing in the link box).
-const VMSG = { empty: 'Paste a link first.', none: 'That’s not a video link. Copy a YouTube, Drive, Vimeo, or Slides link.', folder: 'That’s a folder. Copy a link to one video.', list: 'That’s a list of videos. Copy a link to one.',
-  doc: 'That’s a document. Copy a link to a video.', sheet: 'That’s a spreadsheet. Copy a link to a video.', presentations: 'That’s a list. Copy a link to one presentation.',
-  cut: 'That link is cut off. Copy all of it.' };
+const VMSG = { empty: 'Paste a link first.', none: 'Can’t show that link. Copy a YouTube, Drive, Vimeo, or Slides link.', folder: 'That’s a folder. Copy a link to one file.', list: 'That’s a list of videos. Copy a link to one.',
+  presentations: 'That’s a list. Copy a link to one presentation.', cut: 'That link is cut off. Copy all of it.', short: 'That’s a short link. Open it, then copy the full link.',
+  form: 'That’s the form’s editing link. Copy its link from Send.', drawing: 'That’s a published drawing. Copy its link from Share.' };
 // The tab's live player frames from any of the four sites.
 const vidFrames = p => p.frames().filter(f => /^https:\/\/(www\.youtube(-nocookie)?\.com\/embed\/|drive\.google\.com\/file\/d\/|player\.vimeo\.com\/video\/|docs\.google\.com\/presentation\/)/.test(f.url()));
 // What Drive's "Embed item…" and Vimeo's Share › Embed give.
@@ -757,6 +757,36 @@ const picOpen = async (p, file, ik = 'youtube-player:1', want) => {
 // A file for setInputFiles (or, with dropFiles and pasteFiles, for a drop or a paste made in the page).
 const picFile = (name, buffer, mimeType = '') => ({ name, mimeType, buffer });
 const FIXTURE = n => fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', n));
+// PDFs in the Player. makePdf: a real PDF of exactly size bytes (0: as small as it comes), pages of w × h points, each
+// reading its label and its number, padded with a stream nothing uses (as a scan's pictures would be). pdfLook: what a
+// window shows for one (the page, its count, toolbar, and names; or, for one kept on its device, its name and Show, or a
+// message and Select file…). pdfData: what the window saved, its src as its length (src: -1, none).
+const makePdf = (size, label, { w = 612, h = 792, pages = 1 } = {}) => {
+  const text = i => `BT /F1 48 Tf 72 ${Math.max(60, h - 120)} Td (${label}${pages > 1 ? ' ' + (i + 1) : ''}) Tj ET`;
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${4 + 2 * i} 0 R`).join(' ')}] /Count ${pages} >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  for (let i = 0; i < pages; i++) objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents ${5 + 2 * i} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`, `<< /Length ${text(i).length} >>\nstream\n${text(i)}\nendstream`);
+  const build = n => {
+    const pad = Buffer.alloc(Math.max(0, n), 0x41), all = objs.map(o => Buffer.from(o)).concat([Buffer.concat([Buffer.from(`<< /Length ${pad.length} >>\nstream\n`), pad, Buffer.from('\nendstream')])]);
+    const parts = [Buffer.from('%PDF-1.4\n')], offs = [];
+    let len = parts[0].length;
+    all.forEach((o, i) => { offs.push(len); const b = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), o, Buffer.from('\nendobj\n')]); parts.push(b); len += b.length; });
+    parts.push(Buffer.from(`xref\n0 ${all.length + 1}\n0000000000 65535 f \n${offs.map(x => String(x).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${all.length + 1} /Root 1 0 R >>\nstartxref\n${len}\n%%EOF\n`));
+    return Buffer.concat(parts);
+  };
+  let n = size ? size - build(0).length : 0, b = build(n);
+  for (let k = 0; size && k < 4 && b.length !== size; k++) { n += size - b.length; b = build(n); }   // (the Length's digits)
+  return b;
+};
+const pdfLook = (p, ik = 'youtube-player:1') => picWin(p, ik).locator('html').evaluate(() => {
+  const $ = id => document.getElementById(id), on = id => !!$(id) && !$(id).hidden && getComputedStyle($(id)).display !== 'none', text = id => (on(id) ? $(id).textContent : '');
+  const box = id => { const r = $(id) ? $(id).getBoundingClientRect() : { x: 0, y: 0, width: 0, height: 0 }; return { x: r.x, y: r.y, w: r.width, h: r.height }; }, pg = $('pg');
+  return { pdf: on('pdfv'), ask: on('ask'), state: on('fstate'), err: text('err'), count: text('pcount'), msg: on('pgmsg') ? $('pgmsg').textContent : '', fmsg: text('fmsg'), fname: text('fname'),
+    fplay: on('fplay'), fselect: on('fselect'), bar: on('pbar'), prevOff: !!$('pprev') && $('pprev').disabled, nextOff: !!$('pnext') && $('pnext').disabled,
+    alt: pg ? pg.getAttribute('aria-label') || '' : '', name: on('pdfv') ? $('pdfv').getAttribute('aria-label') || '' : '', drawn: !!pg && on('pg') && pg.width > 1,
+    px: pg ? pg.width * pg.height : 0, page: box('pg'), area: box('pgarea'), vw: innerWidth, vh: innerHeight, filter: pg ? getComputedStyle(pg).filter : '' };
+}).catch(() => ({}));
+const pdfData = (p, ik = 'youtube-player:1') => p.evaluate(ik => { const d = window.__board21.state.data.get(ik); return d && d.pdf ? Object.assign({}, d.pdf, { src: typeof d.pdf.src === 'string' ? d.pdf.src.length : -1 }) : null; }, ik);
 // The Players on the page shown: { ik, open } in order.
 const picWins = p => p.evaluate(() => Array.from(window.__board21.state.insts.entries()).filter(([k]) => k.startsWith('youtube-player:')).map(([k, i]) => ({ ik: k, open: !!i.open })).sort((a, b) => +a.ik.split(':')[1] - +b.ik.split(':')[1]));
 // A picture drawn in the page with a canvas: w × h, as type, returned as a Buffer. noise: random bits in each color (so
@@ -788,7 +818,7 @@ const drawPic = async (p, w, h, type = 'image/png', o = {}) => Buffer.from(await
 }, [w, h, type, o]), 'base64');
 // The Player's messages about a picture, word for word (Picture's, as they were).
 const PMSG = {
-  type: 'Can’t show that file. Choose a picture or a video.',
+  type: 'Can’t show that file. Choose a picture, a video, or a PDF.',
   svgBroken: 'That SVG couldn’t be drawn. Save it as a PNG first.',
   svgBig: 'That SVG is over 5 MB. Save it as a PNG first.',
   heic: 'Can’t show a HEIC photo. Save it as a JPEG first.',
@@ -1338,7 +1368,7 @@ module.exports = {
   EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES, DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED,
   DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_BAR, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, VMSG, vidFrames,
   DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
-  ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile,
+  ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
   stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts

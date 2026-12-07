@@ -108,7 +108,7 @@ widget.
 | **Close a window** | Its content is kept. Open the widget again to pick up where you left off. Several of one widget come back in order: 1, 2, 3. A pinned window opens again from Pinned. |
 | **Export** | *Full backup* saves everything, closed windows too. *Blank template* saves the layout and widget settings with no content, so it's safe to share with colleagues. With several pages, choose *All pages*, *This page*, or *This page as a blank template*. You get a `.21board` file. In Chrome and Edge on computers and Chromebooks, you choose where it goes, such as Google Drive. *Back up now* in Settings and the backup reminders always save every page. *All pages* keeps every pin. A *Blank template* leaves pins and their names out. |
 | **Import** | Pick a `.21board` file, or drop it on the board. The suggested choice is *Open as a new page*. The others are *Replace this page* and *Add to this page*. For a file of several pages, choose *Add these pages* or *Replace all pages*, which has Undo. *Replace this page* keeps the page itself and takes the file's theme, accent color, and default widget language, and says so when they differ. With Board Sync, the new windows, content, theme, accent color, and default widget language reach your other devices too. Its Undo puts back the page, theme, accent color, and default widget language it replaced. The other choices leave the theme, accent color, and default widget language alone. A Board Sync device file opens as a backup of every page. |
-| **Paste** | Ctrl+V or ⌘V opens a copied picture, video link, or Google Slides link in a new Player. Dropping one on the board does the same. An animation copied from a web page pastes as a still. Open or drop its file to keep it moving. |
+| **Paste** | Ctrl+V or ⌘V opens a copied picture, PDF, or link to a video or Google file in a new Player. Dropping one on the board does the same. An animation copied from a web page pastes as a still. Open or drop its file to keep it moving. |
 | **Different screens** | The board is 16:9 and scales like a picture to fit any screen, so your layout looks the same on a laptop and the smartboard. In Settings, *Fill* lets the board take any window's shape, and you can change the size of windows and menus. |
 | **Board history** | Undo a big change, or recover from a curious student. Settings → Classroom → **Board history…** lists earlier versions in a column beside Settings. Tap one to see it in a third column, with a small preview and what changed. *Go back* restores the whole board, and can be undone. *Put back* brings back one window. Undo also appears after Reset, Delete, Close all, and Import. An empty board offers *Go back to an earlier version*. Each window's menu has *Go back…*, for that window's earlier versions. |
 | **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks and First/Then with its cards. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in the top corner above each ▦. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
@@ -213,6 +213,8 @@ sdk/lab.html            Widget lab: paste a widget's HTML and try it in a real w
 sdk/app.js              The app host: a widget in a window of its own. See 21Board apps.
 sdk/app-words.js        The apps' words
 sdk/emoji/              The shared emoji picker, its data, and the data's licenses
+sdk/pdf.mjs             21Board's PDF reader, for Board21.pdf(): PDF.js, set up once and safely
+sdk/pdfjs/              PDF.js, its WebAssembly parts, and their licenses
 widgets/registry.js     The list of widgets, for the Widget Picker and the offline copy
 widgets/<id>/index.html One folder per widget
 widgets/<id>/words.js   A widget's words in English, Spanish, Russian, and Ukrainian
@@ -270,7 +272,7 @@ tests/timings.json      How long each suite takes, to split the tests evenly
 | **Dice** | Responsive SVG sizing; blank dice tumble in 3D and land on the saved values in every open copy |
 | **Traffic Light** | Turns sideways in a window wider than tall, and keeps its shape in any window. Follow timers follows the board's Timers and Task Timers, from its `timers` event. A new time's up keeps it red for 30 seconds. Then it follows the running or paused one with the least time left. With none, it stays red until that one starts again or is reset, or the next morning. One running on another page counts too. That color is worked out in every tab and never saved. Title status text |
 | **Noise Meter** | How loud the room is, as a Level, a Face, or a Dial, against a goal. The one window that asks for the microphone (`permissions`), and only after Start. A tile shown only on a device with a microphone (`needs`). Settings only in its config, never a level. See [Noise Meter](#noise-meter) |
-| **Player** | A YouTube, Google Drive, or Vimeo video, or Google Slides, from its link, a picture, or a video file. *Paste link* reads a copied link or picture. *Select file…* opens a picture or an MP4, WebM, or MOV video. Icons under each button name what it takes. Where the browser won't read the clipboard, a link box takes *Paste link*'s place. Slides fill the window at 16:9, with Google's toolbar under them at first. A finger can tap its ‹ and ›. The window grows by the toolbar's height, so no black bars show. The board keeps its handles off the toolbar (`setBottomBar`). Show slide toolbar, Auto-advance, Loop slides, and Seconds per slide are in its menu. Switching pages starts the slides over. A link pasted or dropped on the board opens one too. The board reads it with the widget's own `video-links.js`. YouTube, Google Drive, and Vimeo see what they would on their own sites: the video, the device, and any account signed in. YouTube and Vimeo also see the board's address. Google sees what it would on its own site: the slides, the device, and any account signed in. It doesn't see the board's address. Controls in the window menu, since nothing may cover the player. A History of the last 5 videos or slides, kept in the content and titled by YouTube's and Vimeo's oEmbed without cookies. Clear of the board's corner buttons when it fills the board (`corners`). Never under 200 × 200 px on screen with a video or slides (`zoom`). A message when offline. A picture opened, pasted, or dropped on the board or the window: PNG, JPEG, GIF, WebP, or AVIF, animations too. An SVG is drawn as a picture, so nothing in it runs. Kept in the window's content, never in History. A still over 1 MB or 3840 px is redrawn as a WebP, 2560 px at most. An animation is kept as it is, up to 5 MB. The window takes the picture's shape. *Whole picture* or *Crop to fill* in its menu. Board history keeps each picture once. A saved Picture window opens as a Player with its picture. A video file plays from where it is. It's never copied. The window saves only its name, size, and shape. On Chromebooks, Chrome, and Edge, an installed 21Board keeps the file's handle on this device, so it plays again after a reload. Chrome may ask first. Elsewhere, or on another device, the window asks for the file again. A video file dropped on the window plays too. *Start over* and *Loop video* in its menu |
+| **Player** | A YouTube, Google Drive, or Vimeo video, Google Slides, Docs, Sheets, Drawings, or Forms, from its link, a picture, a PDF, or a video file. *Paste link* reads a copied link or picture. *Select file…* opens a picture, a PDF, or an MP4, WebM, or MOV video. Icons under each button name what it takes. Where the browser won't read the clipboard, a link box takes *Paste link*'s place. Slides fill the window at 16:9, with Google's toolbar under them at first. A finger can tap its ‹ and ›. The window grows by the toolbar's height, so no black bars show. The board keeps its handles off the toolbar (`setBottomBar`). Show slide toolbar, Auto-advance, Loop slides, and Seconds per slide are in its menu. Switching pages starts the slides over. A link pasted or dropped on the board opens one too. The board reads it with the widget's own `video-links.js`. YouTube, Google Drive, and Vimeo see what they would on their own sites: the video, the device, and any account signed in. YouTube and Vimeo also see the board's address. Google sees what it would on its own site: the slides, the device, and any account signed in. It doesn't see the board's address. Controls in the window menu, since nothing may cover the player. A History of the last 5 videos or slides, kept in the content and titled by YouTube's and Vimeo's oEmbed without cookies. Clear of the board's corner buttons when it fills the board (`corners`). Never under 200 × 200 px on screen with a video or slides (`zoom`). A message when offline. A picture opened, pasted, or dropped on the board or the window: PNG, JPEG, GIF, WebP, or AVIF, animations too. An SVG is drawn as a picture, so nothing in it runs. Kept in the window's content, never in History. A still over 1 MB or 3840 px is redrawn as a WebP, 2560 px at most. An animation is kept as it is, up to 5 MB. The window takes the picture's shape. *Whole picture* or *Crop to fill* in its menu. Board history keeps each picture once. A saved Picture window opens as a Player with its picture. A video file plays from where it is. It's never copied. The window saves only its name, size, and shape. On Chromebooks, Chrome, and Edge, an installed 21Board keeps the file's handle on this device, so it plays again after a reload. Chrome may ask first. Elsewhere, or on another device, the window asks for the file again. A video file dropped on the window plays too. *Start over* and *Loop video* in its menu. A PDF shows one page at a time, with ‹, the page count, and › under it. A swipe, the wheel, or the arrow keys turn pages too, and a pinch zooms in. *Back to page 1*, *Whole page*, *Fit width*, and *Show page toolbar* in its menu. The page syncs. A PDF up to 10 MB is kept in the window's content, as a picture is. A bigger one opens like a video file: it shows from where it is, and stays on this device. PDF.js draws the page from 21Board's own address, never inverted in dark mode. It runs no scripts in a PDF and opens none of its links. The window menu's History never lists a PDF. A Doc, Sheet, Drawing, or Form shows from its link in Google's own view, at 720 × 540, on the window's color. So does any other Drive file, on black. Links inside them don't open. *Text size* makes them 150% or 200%. *Refresh file* loads edits. On Windows and Mac, a Google link file such as a `.gdoc`, dropped or chosen, opens as its link. Only its file id is read |
 | **Old Picture** | In Developer mode only. The Picture widget before the Player took pictures (`image`), so a Picture window from a device on an older release opens until 21Board starts again |
 | **Calculator** | Its math in one engine, `calc-engine.js`, with its own Node tests. Every menu setting kept in the window's config. The window widens for History, grows for Advanced keys, and gives the room back (`setSize`). The canvas sits beside the keys or above them, and History beside them or across the top, whichever makes the keys bigger. See [Calculator](#calculator) |
 | **Weather** | Forecast and air quality from Open-Meteo, and the weather right now, watches, and warnings from the National Weather Service, with plain `fetch()`. They see the place, the device's Internet address, and the board's address. No cookies. Each part asks on its own clock, only while the window shows, and never on a timer from 8 PM to 6 AM. Sun, moon, and school days worked out on the device. Four layouts by the window's size. Every menu setting and the place kept in the window's config. The 7 days and what to wear from the last forecast kept as content, saved only when they'd look different, and shown offline (`clash: 'later'`). See [Weather](#weather) |
@@ -309,6 +311,9 @@ the settings, the board, and for every widget window an instance record with its
 open, plus its content and its config. Each window of a widget has its own instance number and data. Windows of a
 pin share the pin's. *Recently unpinned* stays on this device. It's never exported or synced. Other open
 copies of 21Board hear of every change and re-read only what changed.
+
+A Player keeps its picture, or a PDF up to 10 MB, in its content. A video file, or a bigger PDF, stays where it is on
+the device. The window saves only its name and size. A Google file's window saves its link, never the file.
 
 When a device runs low on space, the browser can clear a site's storage unless it has granted *persistent storage*.
 No page can force that. 21Board asks each time it starts and again later, and the browser decides. Chrome and Edge
@@ -538,9 +543,10 @@ copy written to the folder.
   device has it. Import opens it, with its pictures from Photos. No file ever has two writers, so Google Drive can't
   drop one of two saves made seconds apart. A laptop closed overnight still brings the evening's work to the
   smartboard in the morning.
-- **Photos:** one copy of each background photo and each picture in a window, named by its content. Device files
+- **Photos:** one copy of each background photo and each picture or PDF in a window, named by its content. Device files
   and Board history copies only name them. Each picture uploads once. A picture can arrive after the board. Until it
-  does, the page keeps its photo and the window keeps what it shows. A new window waits for its picture. After 10
+  does, the page keeps its photo and the window keeps what it shows. A new window waits for its picture. A PDF over 10 MB
+  never goes to Photos. It stays on the device that opened it, and the others ask for the file. After 10
   minutes, Settings says the picture is still arriving. Pictures no file names any more are deleted after about a
   week. 21Board also reads a second `Photos (1)` or `Board history (1)` folder if Google Drive makes one.
 - **Board history:** copies of this device's own changes, about one an hour.
@@ -623,8 +629,8 @@ For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes
 - Links in Notes show as plain text, since a kiosk can't open new windows. For the same reason, the Widget Picker has
   no Help, the window menus of the [district apps](#district-apps) have no *Open in new tab*, the Player's has no
   *Open in …*, and Weather's has no *Forecast from Open-Meteo*.
-- No one is signed in, so a Google Drive video or Google Slides plays only if it's shared with *Anyone with the link*,
-  or the slides are published to the web.
+- No one is signed in, so a Google Drive file, Google Slides, a Doc, a Sheet, or a Form shows only if it's shared with
+  *Anyone with the link*, or published to the web. PDFs work as anywhere else.
 - Everything else works as usual: widgets, saving on the device, Board history, and Undo. Widgets can check
   `Board21.context.kiosk`. Without the parameter, or with `?kiosk=no`, nothing changes.
 - Updates arrive as everywhere else. The board offers *Update* or *Later*, and the new version takes over by itself
@@ -871,7 +877,13 @@ copy of 21Sketch and a test worker. Offline, the window opened 21Sketch with the
   https://sketchapp.ccsd21.org https://doccamapp.ccsd21.org`.
 - **Player.** A CSP for its page, `widgets/youtube-player/index.html`, needs `frame-src
   https://www.youtube.com https://drive.google.com https://player.vimeo.com https://docs.google.com`, plus `connect-src
-  https://www.youtube.com https://vimeo.com` for titles, and `media-src blob:` for a video file. Drive plays what the signed-in account can open. In a
+  https://www.youtube.com https://vimeo.com` for titles, and `media-src blob:` for a video file. For PDFs it needs
+  `worker-src 'self'`, `script-src 'self' 'wasm-unsafe-eval'`, and `img-src blob: data:`. WebAssembly must be
+  allowed, or PDFs say the device can't show them. Docs, Sheets, Drawings, and Forms show what the signed-in account
+  can open. If `BlockThirdPartyCookies` is on, private files need `CookiesAllowedForUrls` for
+  `https://[*.]google.com,https://boardapp.ccsd21.org`. On an iPad, Google's *Allow cookies* button needs the
+  widget frame's `allow-storage-access-by-user-activation`, which 21Board sets. The web filter must allow
+  `drive.google.com` and `docs.google.com`. A `.gdoc` file holds its owner's email. 21Board never reads it. Drive plays what the signed-in account can open. In a
   kiosk, or with third-party cookies blocked, only files shared with *Anyone with the link* play. Google Slides shows
   what the signed-in account can open. In a kiosk, or with third-party cookies blocked, only slides shared with *Anyone
   with the link* or published to the web show. YouTube's player also contacts Google's ad servers.
@@ -912,7 +924,7 @@ With Board Sync, it also saves a page before changes from your other devices cha
 hour while nothing changes on that page here, and always before a merge deletes something or settles a clash. Pages
 deleted on any device stay 30 days under *Deleted pages*, with *Bring back* and the time they were deleted, by the
 clock of the device that deleted them. They're listed at once, while their Undo is still offered too. Identical
-content is never saved twice. A Player's picture is kept once, however many versions show it. *Save
+content is never saved twice. A Player's picture or PDF is kept once, however many versions show it. *Save
 this version now* keeps a named version until you delete it. A version keeps a pinned window's content. Going back
 brings a pin back.
 
@@ -1043,9 +1055,9 @@ changed, and that a clean-up never loses an offline copy, or saves it again if i
 
 ## Browser support
 
-Built for current **Chrome** and Chromium-based Edge. Works with **Safari 16+** on iPadOS and macOS, and current
-Firefox. Full screen is hidden where the browser doesn't support it. Noise Meter works in all four wherever there's a
-microphone.
+Built for current **Chrome** and Chromium-based Edge. Works with Safari on **iPadOS 26** or later and macOS, and current
+Firefox. PDFs need Chrome 140 or later. Below that, a PDF window says the device can't show it, and the PDF stays saved.
+Full screen is hidden where the browser doesn't support it. Noise Meter works in all four wherever there's a microphone.
 
 ## Third-party files
 
@@ -1068,6 +1080,13 @@ microphone.
   from the original in the google/fonts repository: opsz pinned at 14, the weight axis kept with its regular a little
   heavier, I with bars and l with a tail, -> kept as two characters, and cut down to the letters 21Board shows in
   English, Spanish, Russian, Ukrainian, and Greek. About 64 KB.
+- `sdk/pdfjs/`: *PDF.js* 6.5.438 by Mozilla, under the Apache License 2.0 (`sdk/pdfjs/LICENSE`), the modern build,
+  unmodified. It reads and draws PDFs in the Player. `sdk/pdfjs/shims.mjs` is ours: it adds the few newer built-ins
+  PDF.js expects, for iPadOS 26.0 and 26.1. Its WebAssembly parts in `sdk/pdfjs/wasm/`, each with its license there:
+  *OpenJPEG* for JPEG 2000 pictures (BSD 2-Clause), *JBIG2* from PDFium for black-and-white scans (BSD-style), and
+  *qcms* for color (MIT), each built for PDF.js by Mozilla. `sdk/pdfjs/iccs/` holds one small color profile, under
+  CC0 1.0. Left out: Chinese, Japanese, and Korean character maps, the standard fonts, the scripting engine, and the
+  viewer. About 2.2 MB, loaded the first time a PDF opens.
 - `widgets/calculator/fonts/InterItalic-21Board.woff2`: *Inter* Italic, the same, cut down to the Calculator's letters
   a, b, n, and x, and the word "of" in all four languages. About 5 KB.
 

@@ -251,6 +251,46 @@ for (const [id, cfg] of Object.entries(W)) {
   };
 }
 
+// ---- 4a. w-youtube-player-pdf.jpg and w-youtube-player-sheet.jpg: the Player card. The water cycle PDF from the tests,
+// through Select file…, on Whole page with its page toolbar. Then a Sheet's link, pasted on the window, at Text size 150%.
+// The Sheet's page is a stand-in (work/sheet.html): nothing reaches Google.
+SCENES['w-youtube-player-pdf'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'youtube-player');
+  await setRect(p, ik, { x: 820, y: 120, w: 760, h: 900 });
+  await wait(p, 800);
+  await frame(p, ik).locator('#file').setInputFiles({ name: 'Water cycle.pdf', mimeType: 'application/pdf', buffer: require('fs').readFileSync(path.join(S.ROOT, 'tests', 'fixtures', 'water-cycle.pdf')) });
+  await p.waitForFunction(ik => { const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`); const d = f && f.contentDocument; const c = d && d.getElementById('pcount'); return !!c && /1 of 3/.test(c.textContent); }, ik, { timeout: 30000 }).catch(() => {});
+  await wait(p, 1500);
+  // (It takes the page's shape. Then made taller, in that shape, to be read in the guide.)
+  const r0 = await p.evaluate(ik => window.__board21.state.insts.get(ik).rect, ik), h = 1060, w = Math.round(r0.w * h / r0.h);
+  await setRect(p, ik, { x: Math.round((2400 - w) / 2), y: Math.round((1290 - h) / 2), w, h });
+  await wait(p, 1500);
+  const gap = Math.round(await frame(p, ik).locator('#pgarea').evaluate(a => a.clientHeight - document.getElementById('pg').getBoundingClientRect().height));   // (the page bar doesn't grow with it)
+  if (gap > 2) { await setRect(p, ik, { x: Math.round((2400 - w) / 2), y: Math.round((1290 - h + gap) / 2), w, h: h - gap }); await wait(p, 1500); }
+  await deselect(p);
+  log('  shown', JSON.stringify(await frame(p, ik).locator('#pcount').innerText().catch(() => '?')), 'rect', JSON.stringify(await p.evaluate(ik => window.__board21.state.insts.get(ik).rect, ik)));
+  await shot(p, 'w-youtube-player-pdf.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+SCENES['w-youtube-player-sheet'] = async () => {
+  const { ctx, p } = await newBoard();
+  await ctx.route(/^https:\/\/drive\.google\.com\/file\/d\/[^/?#]+\/preview/, r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: require('fs').readFileSync(path.join(HERE, 'sheet.html')) }));
+  const ik = await addWin(p, 'youtube-player');
+  await setRect(p, ik, { x: 760, y: 200, w: 880, h: 660 });
+  await wait(p, 800);
+  await p.frame({ name: 'b21-board:' + ik }).evaluate(text => { const dt = new DataTransfer(); dt.setData('text/plain', text); (document.activeElement || document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, 'https://docs.google.com/spreadsheets/d/1Fq7nZ0yXc9vB8mN2lK3jH4gF5dS6aP7o/edit');
+  await wait(p, 1500);
+  await setRect(p, ik, { x: 760, y: 200, w: 880, h: 660 });
+  await wait(p, 600);
+  await choose(p, ik, '150%', { exact: true });
+  await wait(p, 1200);
+  await deselect(p);
+  log('  frame', JSON.stringify(await frame(p, ik).locator('#player iframe').evaluate(f => ({ src: f.src, t: getComputedStyle(f).transform })).catch(() => '?')));
+  await shot(p, 'w-youtube-player-sheet.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+
 // ---- 4a. w-timer-keypad.jpg: the Timer card. The dial pad tapped and 7 3 0 typed, in the window w-timer.jpg shows.
 // (The window stays chosen: the keypad closes when another window is.)
 SCENES['w-timer-keypad'] = async () => {

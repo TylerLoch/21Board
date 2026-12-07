@@ -1323,7 +1323,7 @@ module.exports = T => {
     const want = { timer: 'Count down with presets and an alarm.', 'task-timer': 'Count down a schedule of activities on a pie, with an alarm.', calendar: 'See the month, mark days, and count down.',
       clock: 'Show the time, analog or digital, and the date.', notes: 'Write directions, reminders, or the day’s agenda.', 'name-picker': 'Pick names at random, or make groups and brackets.',
       'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll one to six dice.', 'traffic-light': 'Show voice levels or work time in red, yellow, and green.',
-      'youtube-player': 'Show a video, Google Slides, or a picture.', image: 'Try the Picture as it was.', '21sketch': 'Draw with the district’s whiteboard app.',
+      'youtube-player': 'Show a video, a Google file, a picture, or a PDF.', image: 'Try the Picture as it was.', '21sketch': 'Draw with the district’s whiteboard app.',
       '21doccam': 'Show work with the district’s document camera app.', 'zones-check-in': 'Check in on how your class feels.',
       weather: 'See the weather and what to wear.' };
     const offTips = Object.keys(want).filter(id => tips[id] !== want[id]);
@@ -1980,14 +1980,14 @@ module.exports = T => {
     ok(tips['traffic-light'] === 'Show voice levels or work time in red, yellow, and green.', `Traffic Light: “${tips['traffic-light']}”`);
     const vp = await B(() => window.__board21.openWidget('youtube-player')); await connected(vp);
     const vpHelp = await ytWin(page, vp).locator('#help').textContent();
-    ok(vpHelp === 'From YouTube, Google Drive, Vimeo, or Google Slides.', `the Player’s help: “${vpHelp}”`);
+    ok(vpHelp === 'From YouTube, Vimeo, Google Drive, Docs, Sheets, Slides, or Forms.', `the Player’s help: “${vpHelp}”`);
     await ytShow(page, 'hello there', vp);
     const vpErr = (await ytLook(page, vp)).err;
-    ok(vpErr === 'That’s not a video link. Copy a YouTube, Drive, Vimeo, or Slides link.' && vpErr === VMSG.none, `the Player’s error: “${vpErr}”`);
+    ok(vpErr === 'Can’t show that link. Copy a YouTube, Drive, Vimeo, or Slides link.' && vpErr === VMSG.none, `the Player’s error: “${vpErr}”`);
     const pic = await B(() => window.__board21.openWidget('youtube-player', { fresh: true })); await connected(pic);
     await picOpen(page, picFile('notes.txt', Buffer.from('hello'), 'text/plain'), pic, PMSG.type);
     const picErr = (await picLook(page, pic)).err;
-    ok(picErr === 'Can’t show that file. Choose a picture or a video.' && picErr === PMSG.type, `the Player’s error for a file that isn’t a picture or a video: “${picErr}”`);
+    ok(picErr === 'Can’t show that file. Choose a picture, a video, or a PDF.' && picErr === PMSG.type, `the Player’s error for a file that isn’t a picture, a video, or a PDF: “${picErr}”`);
     await page.setInputFiles('#photo-input', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await page.waitForSelector('#modal.open');
     const photoErr = (await page.locator('#modal.open p').innerText()).replace(/\s+/g, ' ');
     await page.locator('#modal.open .btn', { hasText: 'OK' }).click(); await page.waitForTimeout(200);
@@ -2220,7 +2220,7 @@ module.exports = T => {
     // [content, its line, what it is]. The first nine are windows on the board too.
     const VIDEOS = [
       [listed(yt), 'YouTube video', 'YouTube, no title yet'],
-      [listed(dr), 'Google Drive video', 'Google Drive, which never has a title'],
+      [listed(dr), 'Google Drive file', 'Google Drive, which never has a title'],
       [listed(vi), 'Vimeo video', 'Vimeo, no title yet'],
       [old, 'YouTube video', 'content saved before Drive and Vimeo (no source)'],
       [listed(yt, BUNNY), BUNNY, 'YouTube with a title'],
@@ -2243,7 +2243,7 @@ module.exports = T => {
       [listed(Object.assign({}, yt, { videoUrl: `https://youtu.be/${VID2}?x=${'a'.repeat(2000)}` })), '', 'a link over 2,000 characters: no line'],
       [listed(Object.assign({}, vi, { hash: VH })), 'Vimeo video', 'an unlisted Vimeo video, no title yet'],
       [listed(Object.assign({}, vi, { hash: 'room 12' })), '', 'a damaged Vimeo hash: no line'],
-      [listed(Object.assign({}, dr, { resourceKey: RK })), 'Google Drive video', 'a Drive video with its resource key'],
+      [listed(Object.assign({}, dr, { resourceKey: RK })), 'Google Drive file', 'a Drive file with its resource key'],
       [listed(Object.assign({}, dr, { resourceKey: 7 })), '', 'a damaged Drive resource key: no line']
     ];
     const got = await B(list => list.map(d => [window.__board21.history.lines['youtube-player'](d), window.__board21.history.excerptOf(d, 'youtube-player')]), VIDEOS.map(v => v[0]));
@@ -2251,14 +2251,15 @@ module.exports = T => {
     // The sites' names are the widget's own (its SOURCES), which the board keeps a copy of.
     const SITES = [...fs.readFileSync(path.join(ROOT, 'widgets', 'youtube-player', 'index.html'), 'utf8').matchAll(/(\w+): \{\s*name: '([^']+)', isId\b/g)].map(m => [m[1], m[2]]);
     const sl = { source: 'slides', videoId: S1, videoUrl: `https://docs.google.com/presentation/d/${S1}/edit` };
-    const plain = { youtube: yt, drive: dr, vimeo: vi, slides: sl };
-    ok(SITES.length === 4 && SITES.every(([s]) => plain[s]), `(the widget’s four sites: ${JSON.stringify(SITES)})`);
+    const fo = { source: 'forms', published: true, videoId: '1FAIpQLSe1DMaYGBXDDk9PPZdcSWMuplI2WKM2vAMcC6m6_ExDpHG4DQ', videoUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSe1DMaYGBXDDk9PPZdcSWMuplI2WKM2vAMcC6m6_ExDpHG4DQ/viewform' };
+    const plain = { youtube: yt, drive: dr, vimeo: vi, slides: sl, forms: fo };
+    ok(SITES.length === 5 && SITES.every(([s]) => plain[s]), `(the widget’s five sites: ${JSON.stringify(SITES)})`);
     const named = await B(list => list.map(d => window.__board21.history.lines['youtube-player'](d)), SITES.map(([s]) => listed(plain[s] || yt)));
-    SITES.forEach(([s, name], k) => { const want = s === 'slides' ? name : `${name} video`; ok(named[k] === want, `the site’s name is the widget’s: “${want}” (${named[k]})`); });
+    SITES.forEach(([s, name], k) => { const want = s === 'slides' || s === 'forms' ? name : s === 'drive' ? 'Google Drive file' : `${name} video`; ok(named[k] === want, `the site’s name is the widget’s: “${want}” (${named[k]})`); });
     // In the widget dev window, which doesn't load video-links.js, the line skips the checks that need it.
     const bare = await B(list => { const L = self.B21VideoLinks; self.B21VideoLinks = undefined; try { return list.map(d => window.__board21.history.lines['youtube-player'](d)); } finally { self.B21VideoLinks = L; } },
       [listed(yt), listed(dr), { source: 'youtube', videoId: VID2 }]);
-    ok(JSON.stringify(bare) === JSON.stringify(['YouTube video', 'Google Drive video', '']), `without video-links.js, as in the dev window: the site’s name, and no line for no link (${JSON.stringify(bare)})`);
+    ok(JSON.stringify(bare) === JSON.stringify(['YouTube video', 'Google Drive file', '']), `without video-links.js, as in the dev window: the site’s name, and no line for no link (${JSON.stringify(bare)})`);
     const NOTE_LINK = 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefghij/edit?usp=sharing', NOTE_LINE = NOTE_LINK.slice(0, 79) + '…';
     const WINS = VIDEOS.slice(0, 9), vk = k => 'youtube-player:' + (k + 1), nameOf = k => 'Player' + (k ? ' ' + (k + 1) : '');
     const at = k => ({ x: 8 + 270 * (k % 5), y: 8 + 300 * Math.floor(k / 5), w: 262, h: 280 });

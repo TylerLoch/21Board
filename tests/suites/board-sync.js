@@ -8,7 +8,8 @@ module.exports = T => {
     typeNote, addNote, noteOf, addWin, winList, copiesOf, ikOf, saveData, syncDev, exchange, ownJSON, hear, heard,
     eventually, readHistory, writeHistory, OLD_NOTE, OLD_HIST_NOTE, release, boardUp, ytChoose, picLook, picData,
     picConf, picOpen, picFile, FIXTURE, drawPic, padGif, padWebp, pngHeader, copyPic, copyText, setTheme, setupStep, setupSaid,
-    endWelcome, TESTS_DIR, BASE
+    endWelcome, TESTS_DIR, BASE,
+    makePdf, picWin, pdfLook, deploy
   } = T;
   return [
   ['Board Sync: pictures in windows (each kept once in Photos and named by the device file, the other device gets them whole, typing writes no picture again, a write cut off between two pictures, a picture still arriving, a file in Photos that lies, the folder’s note from the release before, a device file from the release before, Export and Import, background photos as before, pictures pasted just before 21Board is hidden)', async (browser) => {
@@ -659,6 +660,93 @@ module.exports = T => {
 
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await D.c.close();
+  }],
+  ['Board Sync: PDFs in windows (kept once in Photos as <hash>.pdf and whole on the other device, a page turned on one turns on the other, a pin keeps its PDF, a device that doesn’t know PDFs skips the window and deletes nothing, a PDF nobody names deleted after a week and a named one kept, Export and Import, Board history keeps it once, a blank template drops it, a PDF over 10 MB sends nothing)', async (browser) => {
+    const errors = [], crypto = require('crypto'), DAY = 864e5, WATER = FIXTURE('water-cycle.pdf'), RAIN = makePdf(40000, 'Rain', { pages: 2 });
+    const sha = buf => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 32), NAME = `${sha(WATER)}.pdf`, RAIN_NAME = `${sha(RAIN)}.pdf`;
+    const pdfOf = (p, ik) => p.evaluate(ik => { const d = window.__board21.state.data.get(ik); return d && d.pdf ? d.pdf : null; }, ik);
+    const widOf = (p, ik) => p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik);
+    const open = async (p, ik, name, buf, count) => { await picWin(p, ik).locator('#file').setInputFiles(picFile(name, buf, 'application/pdf')); return eventually(async () => { const L = await pdfLook(p, ik); return L.count === count && L.drawn; }, 30000); };
+    const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
+    const k1 = await addWin(A.p, 'youtube-player');
+    await open(A.p, k1, 'Water cycle.pdf', WATER, '1 of 3');
+    const src = (await pdfOf(A.p, k1)).src;
+    await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
+    let photos = await readPhotos(A.p) || {};
+    ok(Object.keys(photos).join() === NAME && photos[NAME] === WATER.toString('base64'), `Photos holds the PDF once, as its own bytes, named by its content (${Object.keys(photos).join(', ')})`);
+    const own = await fileText(A.p, await ownFile(A.p));
+    ok(!/data:application\/pdf/.test(own) && own.includes(`"b21photo":"${NAME}"`), 'the laptop’s file names it, and holds none of it');
+    const w1 = await widOf(A.p, k1), b1 = await ikOf(B.p, w1);
+    ok(!!b1 && ((await pdfOf(B.p, b1)) || {}).src === src && await eventually(async () => (await pdfLook(B.p, b1)).count === '1 of 3', 20000), 'the smartboard shows it whole');
+    await picWin(A.p, k1).locator('#pnext').click(); await A.p.waitForTimeout(700); await syncNow(A.p); await exchange(A, B);
+    ok(await eventually(async () => (await pdfLook(B.p, b1)).count === '2 of 3'), 'a page turned on the laptop turns on the smartboard');
+    // A pin keeps its PDF, on both devices.
+    await A.p.evaluate(d => window.__board21.pins.make([{ widgetId: 'youtube-player', name: 'Water cycle pin', data: d }]), await A.p.evaluate(ik => window.__board21.state.data.get(ik), k1));
+    await A.p.waitForTimeout(700); await syncNow(A.p); await exchange(A, B);
+    const pinned = p => p.evaluate(tail => Array.from(window.__board21.state.pins.values()).some(x => JSON.stringify(x.data || null).includes(tail)), src.slice(-300));
+    ok(await pinned(A.p) && await eventually(() => pinned(B.p)) && Object.keys(await readPhotos(A.p) || {}).length === 1, 'a pinned Player keeps its PDF on both devices, still one file in Photos');
+
+    // A device whose Board Sync doesn't know PDFs, as on 2026.12.07-3 and before (this release's board.js, its PDF parts
+    // taken out): it skips the PDF's window, merges the rest, and deletes nothing.
+    const old = deploy('no-pdf', { change: { 'board.js': t => t.replace(/\|pdf\)\$\//g, ')$/').replace('|application\\/(pdf)', '').replace(", pdf: 'pdf'", '') } });
+    ok(!/\|pdf\)\$\//.test(String(old.files['board.js'])), 'the stand-in board knows no .pdf in Photos');
+    const C = await driveDevice(browser); C.p.on('pageerror', e => errors.push('the old desktop: ' + e.message));
+    await C.p.goto(BASE + '__site/no-pdf/'); await boardUp(C.p); await nameDevice(C.p, 'the old desktop'); await syncWaits(C.p);
+    const kn = await addNote(A.p, 'Spelling'); await A.p.waitForTimeout(700); await syncNow(A.p);
+    await deliver(A.p, C.p); await linkFolder(C.p); await exchange(A, B, C);
+    const wn = await widOf(A.p, kn);
+    ok(!!await ikOf(C.p, wn) && !!await ikOf(A.p, w1) && !!await ikOf(B.p, w1) && ((await pdfOf(B.p, b1)) || {}).src === src, 'it merges the note, and the PDF’s window stays on the other two');
+
+    // A PDF nobody names goes from Photos after a week. The one a window names stays, and so does the old device.
+    const k2 = await addWin(A.p, 'youtube-player');
+    await open(A.p, k2, 'Rain.pdf', RAIN, '1 of 2');
+    await A.p.waitForTimeout(700); await syncNow(A.p); await exchange(A, B, C);
+    ok(!!(await readPhotos(A.p) || {})[RAIN_NAME], 'a second PDF goes to Photos');
+    await A.p.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), k2); await A.p.waitForTimeout(700);
+    await syncNow(A.p); await exchange(A, B, C);
+    // (The stand-in folders copy Photos one way and never delete, so the old device's copy would put it back. In a real
+    // shared folder a deletion is gone for every device: its Photos goes along with none here.)
+    const swap = async () => { for (let k = 0; k < 2; k++) for (const a of [A, B, C]) { for (const b of [A, B, C]) if (a !== b) await deliver(b.p, a.p, { photos: b !== C }); await syncNow(a.p); } };
+    for (const d of [8, 9]) {
+      for (const D of [A, B, C]) { await setClock(D.p, d * DAY); await D.p.evaluate(() => window.__board21.link.awake()); }
+      await A.p.waitForTimeout(2700); await swap();
+    }
+    ok(await eventually(async () => { await syncNow(A.p); const ph = await readPhotos(A.p) || {}; return !ph[RAIN_NAME] && !!ph[NAME]; }), `a week on, the PDF nobody names is deleted from Photos, and the one a window names stays (${Object.keys(await readPhotos(A.p) || {}).map(n => n.slice(0, 6)).join(', ')})`);
+    for (const D of [A, B, C]) await setClock(D.p, 0);
+    await C.c.close();
+
+    // Export and Import: whole. Board history keeps it once. A blank template drops it.
+    const exp = await A.p.evaluate(() => window.__board21.buildExport('full')), ei = exp.instances.find(i => i.wid === w1);
+    ok(!!ei && ei.data.pdf.src === src && !JSON.stringify(exp).includes('b21photo'), 'an export holds the PDF whole');
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), E = await ctx.newPage();
+    E.on('pageerror', e => errors.push('the computer: ' + e.message));
+    await E.goto(BASE); await boardUp(E);
+    await E.evaluate(x => window.__board21.applyImport(x, 'replace'), exp);
+    const ek = await eventually(async () => !!await ikOf(E, w1), 8000) ? await ikOf(E, w1) : null;
+    ok(!!ek && await eventually(async () => (await pdfLook(E, ek)).count === '2 of 3', 20000), 'imported on another computer, it shows, on its page');
+    const v1 = await E.evaluate(() => window.__board21.history.save('One')); await picWin(E, ek).locator('#pprev').click(); await E.waitForTimeout(600);
+    const v2 = await E.evaluate(() => window.__board21.history.save('Two'));
+    const h = await E.evaluate(async () => {
+      const BH = window.__board21.history, all = s => BH.tx([s], 'readonly', (o, set) => { const q = o[s].getAll(); q.onsuccess = () => set(q.result); });
+      return { metas: (await all('meta')).map(m => ({ id: m.id, bytes: m.bytes })), pics: (await all('photo')).filter(p => /^pic-/.test(p.key)).map(p => (p.data || '').length) };
+    });
+    const m1 = h.metas.find(x => x.id === v1), m2 = h.metas.find(x => x.id === v2);
+    ok(!!m1 && !!m2 && h.pics.length === 1 && h.pics[0] === src.length && m1.bytes < 20000 && m2.bytes < 20000, `Board history keeps the PDF once, however many versions show it (${JSON.stringify(h)})`);
+    const tpl = await E.evaluate(() => window.__board21.buildExport('template')), ti = tpl.instances.find(i => i.widgetId === 'youtube-player');
+    ok(!!ti && !ti.data, 'a blank template keeps the window and drops its PDF');
+    await ctx.close();
+
+    // A PDF over 10 MB: nothing goes to Photos, the file names it with no src, and the smartboard says where it is.
+    const BIG = makePdf(10485761, 'Big'), k3 = await addWin(A.p, 'youtube-player');
+    ok(await open(A.p, k3, 'Big scan.pdf', BIG, '1 of 1'), 'a PDF over 10 MB opens on the laptop');
+    await A.p.waitForTimeout(700); await syncNow(A.p); await exchange(A, B);
+    const jA = JSON.parse(await fileText(A.p, await ownFile(A.p))), all = [jA].concat(jA.pages || []).flatMap(pg => pg.instances || []), i3 = all.find(i => i.data && i.data.pdf && i.data.pdf.name === 'Big scan.pdf');
+    photos = await readPhotos(A.p) || {};
+    ok(Object.keys(photos).join() === NAME && !!i3 && !('src' in i3.data.pdf) && i3.data.pdf.bytes === BIG.length, `nothing more in Photos, and the laptop’s file names it with no src (${JSON.stringify(i3 && i3.data.pdf)})`);
+    const b3 = await ikOf(B.p, await widOf(A.p, k3));
+    ok(!!b3 && await eventually(async () => { const L = await pdfLook(B.p, b3); return L.fmsg === 'Big scan.pdf is on another device.' && L.fselect; }), `the smartboard: “${b3 && (await pdfLook(B.p, b3)).fmsg}”`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await A.c.close(); await B.c.close();
   }],
   ['Board Sync: set-up, a step at a time (the first question, both folder steps, Chrome’s window closed, failing, or open, every folder question, Back, ×, Escape, the dim, linking, the last step’s picture, a second device, merges waiting under the last step, Change…, the keyboard, a paste or a drop, an older page, browsers without Board Sync, the first name’s screen sizes and shapes, and 1366 × 768 and 1920 × 1080 at Size 200%)', async (browser) => {
     const errors = [];

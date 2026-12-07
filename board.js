@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.07-6';
-  const BOARD_BUILD = '9a30ae5d';
+  const BOARD_BUILD = '9aa3cb7c';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -76,7 +76,9 @@
   // Opened straight from disk (file://), every page has an opaque origin, so messages can't be origin-restricted.
   const ORIGIN = (location.protocol !== 'file:' && location.origin && location.origin !== 'null') ? location.origin : '*';
   const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
-  const SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads';
+  // (allow-storage-access-by-user-activation: Google's Allow cookies button, for a private Google file in the Player on an
+  // iPad. Its inner frame carries it too.)
+  const SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation';
   // A test widget uploaded as a file (Developer mode) gets the widget lab's sandbox: no allow-same-origin, so it
   // has an origin of its own and can't reach the board, its storage or other boards. See DevFiles.
   const SEALED_SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups allow-downloads';
@@ -9651,6 +9653,13 @@
       try { buf = await f.arrayBuffer(); } catch (e) { return null; }   // (Google Drive hasn't brought its content yet)
       const type = Merge.sniff(new Uint8Array(buf.slice(0, 96)));   // (as many bytes as Merge.picType looks at)
       if (!(pic ? type && ref.file.endsWith('.' + Merge.PIC_EXT[type]) : /^(jpeg|png|webp)$/.test(type)) || await this.digest(buf) !== ref.file.slice(0, 32)) return no();   // (not a picture, or not all of it yet)
+      if (pic && type === 'pdf') {   // (a PDF: whole, and under 16e6 characters as its data URL, 28: 'data:application/pdf;base64,'. The Player checks the rest)
+        if (28 + 4 * Math.ceil(buf.byteLength / 3) >= 16e6) return no();
+        const pdfData = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(new Blob([buf], { type: 'application/pdf' })); });
+        this.badPhotos.delete(ref.file);
+        this.picNames.set(pdfData, { type, file: ref.file, size: buf.byteLength });
+        return { data: pdfData, w: 0, h: 0, bytes: buf.byteLength, name: ref.name, addedAt: ref.addedAt || Date.now() };
+      }
       const b = new Uint8Array(buf), px = pixelsOf(b.subarray(0, 65536), type), most = pic ? LINK_PIC_PIXELS : PHOTO_MAX_PIXELS * 1.01;   // (a photo made here can be a little over, by rounding)
       if ((px && px.w * px.h > most) || (pic && buf.byteLength > LINK_PIC_ANIM && movesOf(b, type))) return no();
       const blob = new Blob([buf], { type: 'image/' + type });
@@ -9707,7 +9716,7 @@
           const there = new Set();
           for await (const [name, h] of dir.entries()) {
             there.add(name);
-            if (h.kind !== 'file' || !/^[0-9a-f]{32}( \(\d+\))?\.(jpg|png|webp|gif|avif)$/.test(name) || (named.has(name) && dir.name === LINK_PHOTOS)) continue;
+            if (h.kind !== 'file' || !/^[0-9a-f]{32}( \(\d+\))?\.(jpg|png|webp|gif|avif|pdf)$/.test(name) || (named.has(name) && dir.name === LINK_PHOTOS)) continue;
             if (named.has(name) && dir.name !== LINK_PHOTOS) continue;   // (one a page names, in Photos (n): it is found there, see readPhoto)
             let f;
             try { f = await h.getFile(); } catch (e) { continue; }   // (still arriving: new)
@@ -10477,17 +10486,21 @@
       // never has a title. Content saved before Drive and Vimeo has no source, so it's YouTube's. Content the widget
       // reads as no video gives no line, by video-links.js's checks. The dev window doesn't load video-links.js, so
       // there only the types are checked.
-      // A picture's: Picture's line, its name or "Pasted picture".
+      // A picture's: Picture's line, its name or "Pasted picture". A PDF's: its name, or "PDF". A Google file's: its site,
+      // "Google Docs", "Google Sheets", "Google Drawings", or "Google Forms", and a Drive link's "Google Drive file".
       'youtube-player': d => {
         if (d.picture && typeof d.picture === 'object' && typeof d.picture.src === 'string' && d.picture.src && typeof d.videoId !== 'string') return BoardHistory.lines.image(d.picture);
+        // (A PDF over 10 MB has no src, only its name: it stays on its device.)
+        if (d.pdf && typeof d.pdf === 'object' && (typeof d.pdf.src === 'string' ? d.pdf.src : d.pdf.src === undefined && strOf(d.pdf.name)) && typeof d.videoId !== 'string') return strOf(d.pdf.name).replace(/\.pdf$/i, '') || 'PDF';
         const L = self.B21VideoLinks, s = d.source === undefined ? 'youtube' : d.source;
-        const sites = { youtube: ['history.line.siteYouTube', v => L.isId(v)], drive: ['history.line.siteDrive', v => L.DRIVE_ID.test(v), 'resourceKey', v => L.DRIVE_KEY.test(v)],
-          vimeo: ['history.line.siteVimeo', v => L.VIMEO_ID.test(v), 'hash', v => L.VIMEO_HASH.test(v)], slides: ['history.line.siteSlides', v => L.SLIDES_ID.test(v)] };
+        const pub = v => !!(L && L.PUB_ID && L.PUB_ID.test(v));
+        const sites = { youtube: ['history.line.siteYouTube', v => L.isId(v)], drive: ['history.line.siteDrive', v => (d.published === true ? pub(v) : L.DRIVE_ID.test(v)), 'resourceKey', v => L.DRIVE_KEY.test(v)],
+          vimeo: ['history.line.siteVimeo', v => L.VIMEO_ID.test(v), 'hash', v => L.VIMEO_HASH.test(v)], slides: ['history.line.siteSlides', v => L.SLIDES_ID.test(v)], forms: ['history.line.forms', pub] };
         const [name, isId, key, isKey] = Object.prototype.hasOwnProperty.call(sites, s) ? sites[s] : [];
-        if (!name || typeof d.videoId !== 'string' || typeof d.videoUrl !== 'string' || (s === 'slides' && d.published !== undefined && d.published !== true)) return '';
+        if (!name || typeof d.videoId !== 'string' || typeof d.videoUrl !== 'string' || ((s === 'slides' || s === 'drive') && d.published !== undefined && d.published !== true)) return '';
         if (L && (!isId(d.videoId) || d.videoUrl.length > L.MAX_LINK || (key && d[key] !== undefined && d[key] !== '' && !(typeof d[key] === 'string' && isKey(d[key]))))) return '';
-        const e = listOf(d.history).find(e => e && e.videoId === d.videoId);
-        return strOf(e && e.title) || (s === 'slides' ? ui(name) : ui('history.line.siteVideo', { site: ui(name) }));
+        const e = listOf(d.history).find(e => e && e.videoId === d.videoId), kinds = { doc: ui('history.line.docs'), sheet: ui('history.line.sheets'), drawing: ui('history.line.drawings') };
+        return strOf(e && e.title) || (s === 'drive' && Object.prototype.hasOwnProperty.call(kinds, d.kind) ? kinds[d.kind] : s === 'drive' ? ui('history.line.driveFile') : s === 'slides' || s === 'forms' ? ui(name) : ui('history.line.siteVideo', { site: ui(name) }));
       },
       timer: d => {
         if (typeof d.duration !== 'number' || !(d.duration >= 0 && d.duration <= 864e5)) return '';   // a day at most, as the Timer allows
@@ -11937,14 +11950,16 @@
     // instead of holding it. A picture is a string in a top-level field of a window's content, or one field down in an
     // object there (the Player's picture.src), that is a base64 data: URL of a PNG, JPEG, GIF, WebP or AVIF, of 32,768
     // characters or more (as Board history keeps them once) and under 16e6, whose first bytes are that type, written as
-    // an encoder writes it: the data URL made again from the file's bytes is then this very string. Anything else stays
-    // in the file. See docs/DATA-FORMAT.md, "A device file".
-    const PIC_MIN = 32768, PIC_MAX = 16e6, PIC_HEAD = /^data:image\/(png|jpeg|gif|webp|avif);base64,/, B64 = /^[A-Za-z0-9+/]*={0,2}$/;
-    const PIC_FILE_RE = /^[0-9a-f]{32}\.(jpg|png|webp|gif|avif)$/, PIC_EXT = { jpeg: 'jpg', png: 'png', gif: 'gif', webp: 'webp', avif: 'avif' };
-    // A picture's type by its first bytes ('png', 'jpeg', 'gif', 'webp' or 'avif'), or '' (as the Player's kindOf).
+    // an encoder writes it: the data URL made again from the file's bytes is then this very string. A PDF the same way
+    // (the Player's pdf.src: data:application/pdf, starting %PDF-), as <hash>.pdf. Anything else stays in the file. See
+    // docs/DATA-FORMAT.md, "A device file". (A device from before PDFs skips a window naming a .pdf, and deletes none.)
+    const PIC_MIN = 32768, PIC_MAX = 16e6, PIC_HEAD = /^data:(?:image\/(png|jpeg|gif|webp|avif)|application\/(pdf));base64,/, B64 = /^[A-Za-z0-9+/]*={0,2}$/;
+    const PIC_FILE_RE = /^[0-9a-f]{32}\.(jpg|png|webp|gif|avif|pdf)$/, PIC_EXT = { jpeg: 'jpg', png: 'png', gif: 'gif', webp: 'webp', avif: 'avif', pdf: 'pdf' };
+    // A picture's type by its first bytes ('png', 'jpeg', 'gif', 'webp' or 'avif'), 'pdf', or '' (as the Player's kindOf).
     function sniff(b) {
       if (!b || b.length < 12) return '';
       const t4 = i => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
+      if (t4(0) === '%PDF' && b[4] === 0x2d) return 'pdf';
       if (b[0] === 0x89 && t4(1) === 'PNG\r' && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) return 'png';
       if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpeg';
       if (t4(0) === 'GIF8' && (b[4] === 0x37 || b[4] === 0x39) && b[5] === 0x61) return 'gif';
@@ -11958,14 +11973,14 @@
     // The type of a picture that goes to Photos, or ''.
     function picType(s) {
       if (typeof s !== 'string' || s.length < PIC_MIN || s.length >= PIC_MAX) return '';
-      const m = PIC_HEAD.exec(s.slice(0, 32));
+      const m = PIC_HEAD.exec(s.slice(0, 32)), type = m && (m[1] || m[2]);
       if (!m) return '';
       const body = s.slice(m[0].length), last = body.slice(-4);
       if (body.length % 4 || !B64.test(body)) return '';
       try {
-        if (sniff(Uint8Array.from(atob(body.slice(0, 128)), c => c.charCodeAt(0))) !== m[1] || btoa(atob(last)) !== last) return '';
+        if (sniff(Uint8Array.from(atob(body.slice(0, 128)), c => c.charCodeAt(0))) !== type || btoa(atob(last)) !== last) return '';
       } catch (e) { return ''; }
-      return m[1];
+      return type;
     }
     // In a file, { "b21photo": "<SHA-256>.<ext>" } stands for a picture. refsIn: the files a content names, or null if one
     // of its fields is such an object but not exactly that. (A content's top-level fields, and the fields of an object
@@ -14475,9 +14490,13 @@
   // =====================================================================
   const VIDEO_ID = 'youtube-player';   // (the Player: videos, slides, and pictures)
   const Pictures = {
-    // A file that may be a picture, by its type or name. (Its bytes are checked by the widget, which says what's wrong:
-    // a HEIC photo, an SVG it can't draw, a file that isn't a picture at all.)
-    is(f) { return !!f && typeof f.arrayBuffer === 'function' && (/^image\//i.test(f.type || '') || /\.(png|jpe?g|jfif|gif|webp|avif|svgz?|hei[cf]|bmp|tiff?)$/i.test(f.name || '')); },
+    // A file that may be a picture, by its type or name, or a PDF, or a Google link file from Drive for desktop (a
+    // .gdoc, .gsheet, .gslides, and the rest: the Player reads its id, and only that). (Its bytes are checked by the
+    // widget, which says what's wrong: a HEIC photo, an SVG it can't draw, a file that isn't a picture at all.)
+    is(f) {
+      return !!f && typeof f.arrayBuffer === 'function' && (/^(image\/|application\/pdf$|application\/vnd\.google-apps\.)/i.test(f.type || '')
+        || /\.(png|jpe?g|jfif|gif|webp|avif|svgz?|hei[cf]|bmp|tiff?|pdf|g(doc|sheet|slides|draw|form|site|map|maps|table|jam|link|script|note))$/i.test(f.name || ''));
+    },
     // A Player for each picture among files (10 at most, and the rest asked for again), near at (layout px) or in the
     // middle of the board. reason: 'paste' or 'drop'. False when there was no picture to open. into: the window it was
     // pasted or dropped for (the one selected, or the one whose title bar it was dropped on): an empty Player there
@@ -14522,15 +14541,16 @@
       if (!w) return true;
       // (Sent as the 'file' event, as a picture is: a text/uri-list file. The widget shows it as if pasted into it.)
       if (!empty) w.filling = performance.now();   // (Board Sync waits for its video: Link.filling)
+      if (!empty) w.keepAt = w.middle();   // (a Drive file's 720 × 540 stays where it opened, as a picture's shape does)
       w.files = (w.files || []).concat({ file: new File([link], 'link.uri', { type: 'text/uri-list' }), reason: reason === 'paste' ? 'paste' : 'drop' });
       if (w.connected) this.deliver(w);
       return true;
     },
-    // w, if it is an open Player that is empty (no video, slides, picture, or video file saved), else null.
+    // w, if it is an open Player that is empty (no video, slides, picture, video file, or PDF saved), else null.
     empty(w) {
       const inst = w && S.insts.get(w.ikey), d = inst && S.data.get(w.ikey);
       if (!inst || !inst.open || inst.widgetId !== VIDEO_ID || S.wins.get(w.ikey) !== w) return null;
-      return !d || (!(typeof d.videoId === 'string' && d.videoId) && !(d.picture && typeof d.picture === 'object' && d.picture.src) && !(d.file && typeof d.file === 'object' && d.file.name)) ? w : null;
+      return !d || (!(typeof d.videoId === 'string' && d.videoId) && !(d.picture && typeof d.picture === 'object' && d.picture.src) && !(d.file && typeof d.file === 'object' && d.file.name) && !(d.pdf && typeof d.pdf === 'object' && (d.pdf.src || d.pdf.name))) ? w : null;
     },
     deliver(w) {
       const list = w.files;
