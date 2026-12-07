@@ -391,8 +391,8 @@ in its own window.
   The old app's installs and saved settings stay with the old address, so swap the installed app in the Admin console.
 - The [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet's
   App menu column picks each app's first rows. The registry's `first` follows it. It may name actions, on/off rows,
-  number rows, and choices. A group's heading comes with its rows. Its Keeps menu open column says which rows keep a
-  menu open, in an app and on the board.
+  number rows, and choices. A group's heading comes with its rows. The Sheet's Keeps menu open column says which rows
+  keep a menu open, in an app and on the board.
 - `?menu=tab` or `?menu=strip` on an app's address tries the other one. It's never saved.
 - An app works offline once this version has taken over the device.
 

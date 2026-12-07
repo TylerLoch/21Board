@@ -855,8 +855,8 @@ module.exports = T => {
     ok(aiFile.current() === aiFile.fullPrompt(aiPrompt) && /^# Build a 21Board widget\n/.test(aiFile.current()), 'docs/21Board-AI-prompt.md is the full prompt in docs/AI-PROMPT.md, and nothing else (node tools/ai-prompt.js)');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
-  // Most choices in a window menu keep it open, so the teacher can make another: an on/off row, a choice, and a number row
-  // show their new state in place. A row the menus Sheet leaves blank closes it after its work, as do an action, a row
+  // Some choices in a window menu keep it open, so the teacher can make another: an on/off row and a number row show
+  // their new state in place. A row the menus Sheet leaves blank closes it after its work, as do an action, a row
   // ending in …, Cancel after Reset…, Close, Escape, and a tap outside. On the 16:9 board at Size 80%, as a teacher has it.
   ['Window menu: some picks keep it open, the rest close it, and its rows are big enough to tap', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });

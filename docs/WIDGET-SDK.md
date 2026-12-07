@@ -272,8 +272,10 @@ stays open the same way. A tap on an action or a row whose label ends in "…" c
 | Label ending in "…" | Closes |
 
 The [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet's
-Keeps menu open column says which rows stay open. A widget marks the rest with `keepOpen`. Use `false` on any row the
-Sheet leaves blank, such as Beat the record. Use `true` on an action marked Yes, such as Larger text.
+Keeps menu open column says which rows stay open. Set `keepOpen` where the Sheet differs from the table above. Use
+`false` on an on/off row or choice the Sheet leaves blank, such as Beat the record. Use `true` on an action marked Yes,
+such as Larger text. In a widget of your own, use `false` on a row that starts work on the window, such as Edit
+Calendar.
 
 ```js
 { id: 'bigger', label: 'Larger text', keepOpen: true },                       // tapped again and again
@@ -772,8 +774,8 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
 - `setTitle` reaches screen readers only. `requestAttention` turns Settings back over and flashes the title bar.
 - The rows `first` names go in the list under the app's name ⌄, as the board's window menu draws them. A heading
   shows over its group, an action shows its icon, an on/off row or a choice shows a check, and a number row shows its
-  circles. Lines fall between groups. The list stays open after a choice and closes after an action, as the window
-  menu does. Every other row goes on Settings, drawn by its kind, with its heading if any of its group is left.
+  circles. Lines fall between groups. After a tap, the list stays open or closes as the window menu does. Every other
+  row goes on Settings, drawn by its kind, with its heading if any of its group is left.
   Colors and submenus always go there. Settings is one column. A row there that ends in "…" turns the window back
   over first. Any other row acts in place, and Settings stays. With no first rows and no Mini window, the name ⌄ opens
   Settings.

@@ -33,7 +33,7 @@
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
   const APP_VERSION = '2026.12.07-1';
-  const APP_BUILD = '83410dea';
+  const APP_BUILD = '4d647d2e';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -1117,7 +1117,7 @@
     if (/^app:page:/.test(id)) { showPage(id.slice(9)); return; }
     if (/^app:/.test(id)) { appAct(id); return; }
     // A settings row whose label ends in "…" opens something in the widget: the window turns back over first. Any other
-    // (a switch, even one that closes the board's window menu, Play sound, a link) acts here, and Settings stays.
+    // (a link, say) acts here, and Settings stays.
     if (b.dataset.kind === 'action' && /…$/.test(b.querySelector('.lab').textContent)) { flip(false, 'tap').then(function () { act(id); }); return; }
     act(id);
   }
