@@ -395,7 +395,7 @@ module.exports = T => {
       await seedFolder(A.p, 'Room 14/21Board', await folderFiles(C.p, 'Room 14/21Board'));
       // (the label the round gives Board history: a version identical to one already kept isn't saved again, so it is
       // read here, as the round passes it)
-      await A.p.evaluate(() => { const H = window.__board21.history, bm = H.beforeMerge.bind(H); window.__labels = []; H.beforeMerge = function (pages, label, hist) { window.__labels.push(label); return bm(pages, label, hist); }; });
+      await A.p.evaluate(() => { const H = window.__board21.history, bm = H.beforeMerge.bind(H); window.__labels = []; H.beforeMerge = function (pages, label, hist) { window.__labels.push(typeof label === 'string' ? label : H.whyText(label)); return bm(pages, label, hist); }; });
       await A.p.evaluate(() => { window.__drive = { pick: 'Room 14/21Board' }; });
       await openSettings(A.p); await A.p.click('#settings [data-act="link-choose"]');
       const said = await lastStep(A.p);
@@ -674,7 +674,7 @@ module.exports = T => {
     await deliver(B.p, A.p); await syncNow(A.p);
     ok((await copiesOf(A.p)).length === 1 && await toastOf(A.p, 'at once. Both versions are kept').locator('button', { hasText: 'Undo' }).count() === 1, 'the laptop, whose text lost, keeps it as a copy, and offers Undo (a swap)');
     // (the label the round gives Board history, as the round passes it: see the same-name test above)
-    await B.p.evaluate(() => { const H = window.__board21.history, bm = H.beforeMerge.bind(H); window.__labels = []; H.beforeMerge = function (pages, label, hist) { window.__labels.push(label); return bm(pages, label, hist); }; });
+    await B.p.evaluate(() => { const H = window.__board21.history, bm = H.beforeMerge.bind(H); window.__labels = []; H.beforeMerge = function (pages, label, hist) { window.__labels.push(typeof label === 'string' ? label : H.whyText(label)); return bm(pages, label, hist); }; });
     await fresh(B.p); await deliver(A.p, B.p); await syncNow(B.p);
     ok((await heard(B.p)).includes('Notes was changed here and on the laptop at once. Both versions are kept.'), `the smartboard says both versions are kept (${(await heard(B.p)).join(' | ')})`);
     const labels3 = await B.p.evaluate(() => window.__labels);

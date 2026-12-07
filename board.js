@@ -1679,7 +1679,7 @@
       const b = S.boardId, still = () => { if (b !== S.boardId) throw new Error(ui('error.photoPageChanged')); };
       const m = await this.process(file);
       still();
-      if (this.media()) { await BoardHistory.before('photo', 'Before changing the background photo'); still(); }
+      if (this.media()) { await BoardHistory.before('photo', { code: 'photoChange' }); still(); }
       const prev = this.settings();
       const look = { on: true, fit: prev ? prev.fit : 'fill', focus: { x: 0.5, y: 0.5 }, fade: prev ? prev.fade : 0 };
       S.media.set('background', m); S.media.set('background-look', look);
@@ -1696,7 +1696,7 @@
       this.render();
     },
     async remove() {
-      const beforeId = await BoardHistory.before('photo', 'Before removing the background photo');
+      const beforeId = await BoardHistory.before('photo', { code: 'photoRemove' });
       for (const n of ['background', 'background-look']) { S.media.delete(n); Writer.del(Keys.media(S.boardId, n)); }
       this.render();
       return beforeId;
@@ -3339,7 +3339,7 @@
       // (content a pin leaves out, as First/Then's own cards: Board history keeps it first, as it does for a pin's Close)
       if (this.leavesOut(ikey)) {
         const b = S.boardId;
-        await BoardHistory.before('pin', `Before pinning ${this.q(name)}`);
+        await BoardHistory.before('pin', { code: 'pin', values: { name } });
         if (S.boardId !== b || !can()) return null;
       }
       const i = S.insts.get(ikey);
@@ -3441,7 +3441,7 @@
       if (!S.insts.get(ikey)) return;
       // (content of its own, from an older release: Board history keeps it first; if it can't, the window stays, closed,
       // a regular one with that content, as one whose page's version failed does in an Unpin)
-      const own = this.ownContent(ikey), id = own ? await BoardHistory.before('close', `Before closing ${this.q(pin.inst.name)}`, { pins: [pin.inst.wid] }) : null;
+      const own = this.ownContent(ikey), id = own ? await BoardHistory.before('close', { code: 'closePin', values: { name: pin.inst.name } }, { pins: [pin.inst.wid] }) : null;
       if (S.boardId !== b || !S.insts.get(ikey)) return;
       if (own && !id && BoardHistory.enabled()) {
         await saveInst(ikey, Object.assign({}, S.insts.get(ikey), { pin: null, open: false }));
@@ -3464,7 +3464,7 @@
     async reset(ikey) {
       const inst = S.insts.get(ikey), pin = this.ofWin(ikey);
       if (!inst || !pin) return null;
-      const beforeId = await BoardHistory.before('reset', `Before resetting ${this.q(pin.inst.name)}`, { pins: [pin.inst.wid] });
+      const beforeId = await BoardHistory.before('reset', { code: 'resetPin', values: { name: pin.inst.name } }, { pins: [pin.inst.wid] });
       const cur = this.byWid(pin.inst.wid), now = S.insts.get(ikey);
       if (!cur || !now) return beforeId;
       const widget = getWidget(now.widgetId), def = widget ? defaultOuterSize(widget) : { w: now.rect.w, h: now.rect.h };
@@ -3533,7 +3533,7 @@
     async unpin(ikey) {
       const i0 = S.insts.get(ikey), pin0 = this.ofWin(ikey);
       if (!i0 || !pin0 || Lock.on()) return;
-      const failed = await this.keepFirst(pin0, 'unpin', `Before unpinning ${this.q(pin0.inst.name)}`, this.ownContent(ikey));
+      const failed = await this.keepFirst(pin0, 'unpin', { code: 'unpin', values: { name: pin0.inst.name } }, this.ownContent(ikey));
       const i = S.insts.get(ikey), pin = this.ofWin(ikey);
       if (!i || !pin || pin.inst.wid !== pin0.inst.wid || Lock.on()) return;
       // (this window's own content, which step 1 replaces, is in no version: nothing changes)
@@ -3586,7 +3586,7 @@
         actions: [{ label: ui('common.unpin'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] })) return null;
       const pin = this.byWid(wid);
       if (!pin || Lock.on()) return null;
-      return this.drop(pin, 'unpin', `Before unpinning ${this.q(pin.inst.name)}`);
+      return this.drop(pin, 'unpin', { code: 'unpin', values: { name: pin.inst.name } });
     },
     async drop(pin0, reason, label) {
       const failed = await this.keepFirst(pin0, reason, label);
@@ -3619,7 +3619,7 @@
         actions: [{ label: ui('common.delete'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] })) return;
       const pin = this.byWid(pin0.inst.wid);
       if (!pin) return;
-      const d = await this.drop(pin, 'delete', `Before deleting the copy of ${this.q(name)}`);
+      const d = await this.drop(pin, 'delete', { code: 'deleteCopy', values: { name } });
       if (!d) return;
       toast(ui('pin.deleteCopy.done', { name }), { noTranslate: true, action: ui('common.undo'), timeout: 15000, onAction: () => {
         if (Lock.on() || this.byWid(d.pin.inst.wid)) return;
@@ -3703,7 +3703,7 @@
     const inst = S.insts.get(ikey);
     if (!inst) return null;
     if (Pins.ofWin(ikey)) return Pins.reset(ikey);
-    const beforeId = await BoardHistory.before('reset', `Before resetting ${instName(inst.widgetId, inst.n)}`);
+    const beforeId = await BoardHistory.before('reset', { code: 'reset', values: { name: instName(inst.widgetId, inst.n) } });
     const widget = getWidget(inst.widgetId);
     const b = S.boardId;
     S.data.delete(ikey); S.conf.delete(ikey);
@@ -3719,7 +3719,7 @@
 
   async function deleteInstance(ikey, opts = {}) {
     const i0 = S.insts.get(ikey);
-    const beforeId = i0 && opts.history !== false ? await BoardHistory.before('delete', `Before deleting ${instName(i0.widgetId, i0.n)}`) : null;
+    const beforeId = i0 && opts.history !== false ? await BoardHistory.before('delete', { code: 'delete', values: { name: instName(i0.widgetId, i0.n) } }) : null;
     const b = S.boardId;
     const w = S.wins.get(ikey);
     if (w) { if (Menu.win === w) Menu.close(); w.destroy(); S.wins.delete(ikey); }
@@ -3731,7 +3731,7 @@
 
   async function closeAll() {
     const open = Array.from(S.insts.entries()).filter(([, i]) => i.open).map(([k]) => k);
-    const beforeId = open.length ? await BoardHistory.before('close-all', 'Before closing all windows') : null;
+    const beforeId = open.length ? await BoardHistory.before('close-all', { code: 'closeAll' }) : null;
     const was = new Map(open.map(k => [k, Object.assign({}, S.insts.get(k))]));
     await Promise.all(open.map(k => closeWin(k, { quiet: true })));
     // Undo reopens those windows where they were (their content was never touched; a running timer keeps running).
@@ -7078,7 +7078,7 @@
           if (ok === 'erase') {
             // (The question promised a way back: if the board as it is couldn't be kept, ask once more.)
             // (and every pin, and every entry of Recently unpinned: going back to it brings them back)
-            kept = await BoardHistory.before('erase', temp ? 'Before emptying the board' : 'Before erasing everything', { timeout: 3000, pins: 'all', unpinned: Pins.listed() });
+            kept = await BoardHistory.before('erase', { code: temp ? 'empty' : 'erase' }, { timeout: 3000, pins: 'all', unpinned: Pins.listed() });
             if (!kept && hist && (S.insts.size || BoardPhoto.media() || S.pins.size || Pins.listed().length) && !await dialog({ title: temp ? ui('settings.empty.anywayAsk') : ui('settings.erase.anywayAsk'), message: ui('common.unsavedNoUndo'),
               actions: [{ label: temp ? ui('settings.empty.anyway') : ui('settings.erase.anyway'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] })) break;
           } else await BoardHistory.clearAll();
@@ -7099,7 +7099,7 @@
           this.render();
           if (!temp) { this.close(); Welcome.show(); }
           toast(temp ? ui('settings.empty.done') + (temp === 'unopened' ? ' ' + ui('settings.empty.doneUntouched') : '') : ui('settings.erase.done'), !temp && kept ? { action: ui('settings.erase.goBack'), timeout: 20000,
-            onAction: async () => { if (await BoardHistory.restore(kept, { undo: true, what: 'erasing everything' }) !== false) Welcome.done(); } } : {});
+            onAction: async () => { if (await BoardHistory.restore(kept, { undo: true, what: 'erase' }) !== false) Welcome.done(); } } : {});
           break;
         }
       }
@@ -7556,14 +7556,14 @@
     Lock.letGo();   // ("Unlock and open": now, section 12b)
     if (mode === 'page') return openAsPages(parsed.pages || [parsed], file, false);
     try {
-      const label = `${mode === 'replace' ? 'Before importing' : 'Before adding windows from'} “${file.name.replace(/\.21board$/i, '')}”`;
+      const label = { code: mode === 'replace' ? 'importFile' : 'addFile', values: { file: file.name.replace(/\.21board$/i, '') } };   // (Board history saves the code; its line is written when shown)
       const replace = mode === 'replace';
       const opened = () => Array.from(S.insts.values()).filter(i => i.open).length, before = opened();   // (Add: a district app's window isn't added twice)
       // (Board Sync: no round runs while it is put on the board, see Link.swap; then one syncs it.)
       const pins = { added: [], replaced: [] };
       const undoId = await Link.swap(() => applyImport(parsed, mode, { uid: replace ? uid : null, keepCreated: replace, photo: 'file', history: { reason: replace ? 'import' : 'add', label }, pins: replace ? 'take' : 'keep', added: pins.added, replaced: pins.replaced }));
       if (Link.supported) Link.changed([Keys.board(S.boardId)]);
-      const added = opened() - before, undo = undoAction(undoId, replace ? 'the import' : 'adding windows', pins);
+      const added = opened() - before, undo = undoAction(undoId, replace ? 'import' : 'add', pins);
       // (its Undo puts back the theme, accent and default widget language the file replaced too, chosen again here, so
       // that with Board Sync it reaches the other devices: going back in Board history never changes them)
       const back = {};
@@ -7605,7 +7605,7 @@
     // (Replace all pages: a version of the page shown first, with every pin it takes, §4.19)
     if (replace && !quiet && file) {
       const takes = Array.from(new Set(list.flatMap(x => (x.pinned || []).map(P => P.wid)))).filter(w => Pins.byWid(w));
-      await BoardHistory.before('import', `Before importing “${file.name.replace(/\.21board$/i, '')}”`, takes.length ? { pins: takes } : {});
+      await BoardHistory.before('import', { code: 'importFile', values: { file: file.name.replace(/\.21board$/i, '') } }, takes.length ? { pins: takes } : {});
     }
     Pages.busy = true;
     let failed = null;
@@ -7650,7 +7650,7 @@
     const b = S.boardId;
     let undoId = null;
     if (opts.history !== false) {
-      const h = opts.history || (mode === 'add' ? { reason: 'add', label: 'Before adding windows from a file' } : { reason: 'import', label: 'Before importing a board' });
+      const h = opts.history || (mode === 'add' ? { reason: 'add', label: { code: 'add' } } : { reason: 'import', label: { code: 'import' } });
       const takes = opts.pins === 'take' && p.kind === 'full' ? (p.pinned || []).map(P => P.wid).filter(w => Pins.byWid(w)) : [];
       undoId = await BoardHistory.before(h.reason, h.label, Object.assign({ target: h.target }, opts.mustSnapshot ? { timeout: 30000 } : {}, takes.length ? { pins: takes } : {}));
       if (!undoId && opts.mustSnapshot && BoardHistory.enabled() && (S.insts.size || BoardPhoto.media())) {   // (an empty board has nothing to lose)
@@ -8791,8 +8791,8 @@
         // (a take's own page shown then, removed here at the next round, is labelled as the switch too)
         const top = Object.values(files).filter(f => f.dev !== me).sort((a, b) => b.at - a.at)[0];
         const switching = mode === 'take' || Object.values(pages).every(p => p.here);
-        const label = mode === 'join' ? `Before joining “${this.dir.name}”` : switching ? (sync.other && sync.other === this.dir.name && top && top.devName ? `Before switching to the board from ${top.devName}` : `Before switching to “${this.dir.name}”`)
-          : `Before changes from ${names}`;
+        const label = mode === 'join' ? { code: 'join', values: { folder: this.dir.name } } : switching ? (sync.other && sync.other === this.dir.name && top && top.devName ? { code: 'switchFrom', values: { device: top.devName } } : { code: 'switch', values: { folder: this.dir.name } })
+          : { code: 'merge', values: { names: plan.summary.from.length ? plan.summary.from.map(d => String(this.names()[d] || '')) : [''] } };   // (device names, '' for one with no name: whyText joins them when shown)
         const histOf = {};
         for (const uid of Object.keys(pages)) histOf[uid] = (ledger.mine[uid] || {}).hist || null;
         // (its own time limit, not what is left of the round's: a page whose version isn't saved in time is held, as one
@@ -10061,14 +10061,14 @@
   function dayTime(t) {
     const d = new Date(t), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
     const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    if (d.toDateString() === now.toDateString()) return `Today ${time}`;
-    if (d.toDateString() === y.toDateString()) return `Yesterday ${time}`;
-    return `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${time}`;
+    if (d.toDateString() === now.toDateString()) return ui('history.today', { time });
+    if (d.toDateString() === y.toDateString()) return ui('history.yesterday', { time });
+    return ui('history.dayTime', { day: d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }), time });
   }
   // Toast options with an Undo that goes back to a Board history version.
   // (pins: { added, replaced } by an import or going back, §4.19: its Undo takes the added ones away and puts back the others)
   function undoAction(id, what, pins) {
-    return id ? { action: 'Undo', timeout: 20000, onAction: async () => { const ok = await BoardHistory.restore(id, { undo: true, what }); if (ok !== false && pins) undoPins(pins.added, pins.replaced); return ok; } } : {};
+    return id ? { action: ui('common.undo'), timeout: 20000, onAction: async () => { const ok = await BoardHistory.restore(id, { undo: true, what }); if (ok !== false && pins) undoPins(pins.added, pins.replaced); return ok; } } : {};
   }
   // Readers for each window's line in Board history. strOf gives a string, trimmed, or ''. listOf gives an array,
   // or [].
@@ -10148,6 +10148,7 @@
         case 'root': { const x = draw(n.b, 'index'); return (/^[0-9]+$/.test(x) ? x.replace(/[0-9]/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]) : `(${x})`) + '√' + inBox(n.a); }
         case 'frac': return p(p(draw(n.a, ''), !alone(n.a)) + '/' + p(draw(n.b, ''), !alone(n.b)), FRAC[c]);
         case '^': return p(draw(n.a, 'base'), n.a.k === '^') + '^' + inBox(n.b);
+        case 'of': return ui('history.line.percentOf', { percent: draw(n.a, c === 'right' || c === 'divisor' || c === 'neg' ? 'right' : c === 'box' ? 'box' : ''), total: draw(n.b, 'right') });
       }
       // + − × ÷ and % of. 2π, 2(3 + 4) and 3√16 have no ×, but a number or fraction after another part shows it: √16 × 2.
       const op = n.k !== 'imp' ? OP[n.k] : /^(num|ans|mixed|frac)$/.test(first(n.b)) || last(n.a) === '%' ? ' × ' : '';
@@ -10196,7 +10197,7 @@
         let reqErr = null;
         t.oncomplete = () => resolve(result);
         t.onerror = e => { reqErr = e.target && e.target.error; };   // a request failed: the abort that follows says why
-        t.onabort = () => reject(t.error || reqErr || new Error('Transaction aborted'));
+        t.onabort = () => reject(t.error || reqErr || new Error(ui('error.transactionAborted')));
       });
     },
     range(b) { return IDBKeyRange.bound(`${b}:`, `${b}:￿`); },
@@ -10209,11 +10210,11 @@
       this.metas.sort((a, b) => b.at - a.at);
     },
     // A version of another page is never put on this one (an Undo offered there, say): false after saying so.
-    ours(meta) { if (!meta || meta.b === undefined || +meta.b === S.boardId) return true; toast('That was on another page, so it can’t be done here.'); return false; },
+    ours(meta) { if (!meta || meta.b === undefined || +meta.b === S.boardId) return true; toast(ui('history.otherPage')); return false; },
     // A version to go back to, or null after saying why not: it is gone, or history can't be read just now.
     async find(id) {
-      try { const r = await this.get(id); if (!r) toast('That version can’t be found anymore.'); return r; }
-      catch (e) { toast('Couldn’t read Board history. Try again in a moment.'); return null; }
+      try { const r = await this.get(id); if (!r) toast(ui('history.versionGone')); return r; }
+      catch (e) { toast(ui('history.readFailed')); return null; }
     },
     // (With its pictures put back: see pack.)
     async get(id) {
@@ -10304,16 +10305,16 @@
       // The marks' names in date order, each once: what the teacher typed, or the kind's own word. These five words mirror
       // kind.* in widgets/calendar/words.js. With no marks, how many imported dates ("12 imported dates").
       calendar: d => {
-        const KIND = { trip: 'Field trip', test: 'Test', birthday: 'Birthday', noschool: 'No school', event: 'Event' };
+        const KIND = { trip: 'history.line.kindTrip', test: 'history.line.kindTest', birthday: 'history.line.kindBirthday', noschool: 'history.line.kindNoSchool', event: 'history.line.kindEvent' };
         const marks = listOf(d.marks).filter(m => m && Object.prototype.hasOwnProperty.call(KIND, m.kind) && typeof m.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.d));
         const names = [];
-        for (const m of marks.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))) { const n = strOf(m.label) || KIND[m.kind]; if (!names.includes(n)) names.push(n); }
+        for (const m of marks.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))) { const n = strOf(m.label) || ui(KIND[m.kind]); if (!names.includes(n)) names.push(n); }
         if (names.length) return names.join(', ');
         const n = listOf(d.imports).reduce((k, i) => k + listOf(i && i.events).length, 0);
-        return n ? `${n.toLocaleString('en-US')} imported ${n === 1 ? 'date' : 'dates'}` : '';
+        return n ? ui('history.line.importedDates', { n, count: n.toLocaleString('en-US') }) : '';
       },
       calculator: d => calcLine(listOf(listOf(d.expr).length ? d.expr : (listOf(d.history)[0] || {}).expr)),
-      'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? `First ${f}, then ${t}` : f ? `First ${f}` : t ? `Then ${t}` : ''; },
+      'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? ui('history.line.firstThen', { first: f, then: t }) : f ? ui('history.line.first', { first: f }) : t ? ui('history.line.then', { then: t }) : ''; },
       'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : n; }).filter(Boolean).join(', '),
       // The items' names in order, without their emoji ("Line up, Snack"). With no names, the title.
       todo: d => listOf(d.items).map(x => strOf(x && x.name)).filter(Boolean).join(', ') || strOf(d.title),
@@ -10326,18 +10327,18 @@
       'youtube-player': d => {
         if (d.picture && typeof d.picture === 'object' && typeof d.picture.src === 'string' && d.picture.src && typeof d.videoId !== 'string') return BoardHistory.lines.image(d.picture);
         const L = self.B21VideoLinks, s = d.source === undefined ? 'youtube' : d.source;
-        const sites = { youtube: ['YouTube', v => L.isId(v)], drive: ['Google Drive', v => L.DRIVE_ID.test(v), 'resourceKey', v => L.DRIVE_KEY.test(v)],
-          vimeo: ['Vimeo', v => L.VIMEO_ID.test(v), 'hash', v => L.VIMEO_HASH.test(v)], slides: ['Google Slides', v => L.SLIDES_ID.test(v)] };
+        const sites = { youtube: ['history.line.siteYouTube', v => L.isId(v)], drive: ['history.line.siteDrive', v => L.DRIVE_ID.test(v), 'resourceKey', v => L.DRIVE_KEY.test(v)],
+          vimeo: ['history.line.siteVimeo', v => L.VIMEO_ID.test(v), 'hash', v => L.VIMEO_HASH.test(v)], slides: ['history.line.siteSlides', v => L.SLIDES_ID.test(v)] };
         const [name, isId, key, isKey] = Object.prototype.hasOwnProperty.call(sites, s) ? sites[s] : [];
         if (!name || typeof d.videoId !== 'string' || typeof d.videoUrl !== 'string' || (s === 'slides' && d.published !== undefined && d.published !== true)) return '';
         if (L && (!isId(d.videoId) || d.videoUrl.length > L.MAX_LINK || (key && d[key] !== undefined && d[key] !== '' && !(typeof d[key] === 'string' && isKey(d[key]))))) return '';
         const e = listOf(d.history).find(e => e && e.videoId === d.videoId);
-        return strOf(e && e.title) || (s === 'slides' ? name : `${name} video`);
+        return strOf(e && e.title) || (s === 'slides' ? ui(name) : ui('history.line.siteVideo', { site: ui(name) }));
       },
       timer: d => {
         if (typeof d.duration !== 'number' || !(d.duration >= 0 && d.duration <= 864e5)) return '';   // a day at most, as the Timer allows
         const s = Math.ceil(d.duration / 1000), m = Math.floor(s / 60);
-        return s % 60 ? `${m}:${String(s % 60).padStart(2, '0')}` : m === 1 ? '1 minute' : `${m} minutes`;
+        return s % 60 ? `${m}:${String(s % 60).padStart(2, '0')}` : ui('history.line.minutes', { n: m });
       },
       // The time on it, as it shows it, and its laps ("1:13.90, 2 laps"). Running, the time when the version was saved.
       stopwatch: (d, c, at) => {
@@ -10348,16 +10349,17 @@
         const cs = Math.floor(ms / 10), h = Math.floor(cs / 360000), m = Math.floor(cs / 6000) % 60, s = Math.floor(cs / 100) % 60, p2 = n => String(n).padStart(2, '0');
         const time = (h ? `${h}:${p2(m)}:${p2(s)}` : `${m}:${p2(s)}`) + (!(c && c.hundredths === false) && ms < 600000 ? '.' + p2(cs % 100) : '');
         const n = listOf(d.laps).filter(num).length;
-        return n ? `${time}, ${n} ${n === 1 ? 'lap' : 'laps'}` : time;
+        return n ? ui('history.line.laps', { time, n }) : time;
       },
-      dice: d => { const v = listOf(d.values).slice(0, 6).filter(v => Number.isInteger(v) && v >= 1 && v <= 6); return andList(v); },
-      'traffic-light': d => ['red', 'yellow', 'green'].includes(d.active) ? d.active[0].toUpperCase() + d.active.slice(1) : '',
+      dice: d => { const v = listOf(d.values).slice(0, 6).filter(v => Number.isInteger(v) && v >= 1 && v <= 6); return ui.list(v); },
+      'traffic-light': d => ['red', 'yellow', 'green'].includes(d.active) ? ui({ red: 'history.line.lightRed', yellow: 'history.line.lightYellow', green: 'history.line.lightGreen' }[d.active]) : '',
       // A set time, as the Clock reads it ("Set to 2:50 p.m."). Following the real time, or not setting it: no line.
       clock: d => {
         const t = d.set && d.set.at;
         if (!Number.isInteger(t) || t < 0 || t >= 1440) return '';
         const h = Math.floor(t / 60);
-        return `Set to ${h % 12 || 12}:${String(t % 60).padStart(2, '0')} ${h < 12 ? 'a.m.' : 'p.m.'}`;
+        const time = `${h % 12 || 12}:${String(t % 60).padStart(2, '0')}`;
+        return ui(h < 4 ? 'history.line.setNight' : h < 12 ? 'history.line.setMorning' : h < 18 ? 'history.line.setAfternoon' : 'history.line.setEvening', { time });
       },
       // The zones with check-ins, in order ("Blue 2, Green 9, Red 1"), as the window showed them: whole numbers, 9999 at
       // most. With Clear each day on, counts from a day before the version's show as none.
@@ -10366,10 +10368,10 @@
         const t = typeof at === 'string' || typeof at === 'number' ? new Date(at) : null;   // (an export's exportedAt)
         const then = t && !isNaN(t) ? t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0') : null;
         if (!(c && c.daily === false) && day && then && day !== then) return '';
-        return [['blue', 'Blue'], ['green', 'Green'], ['yellow', 'Yellow'], ['red', 'Red']]
-          .filter(([k]) => Object.prototype.hasOwnProperty.call(n, k) && Number.isInteger(n[k]) && n[k] >= 1).map(([k, name]) => `${name} ${Math.min(n[k], 9999)}`).join(', ');
+        return [['blue', 'history.line.zoneBlue'], ['green', 'history.line.zoneGreen'], ['yellow', 'history.line.zoneYellow'], ['red', 'history.line.zoneRed']]
+          .filter(([k]) => Object.prototype.hasOwnProperty.call(n, k) && Number.isInteger(n[k]) && n[k] >= 1).map(([k, key]) => ui(key, { count: Math.min(n[k], 9999) })).join(', ');
       },
-      image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || 'Pasted picture' : '',   // (Old Picture's, and the Player's picture)
+      image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (Old Picture's, and the Player's picture)
       // The place and the day its forecast arrived ("Wheeling forecast, Nov 23"), not the forecast's numbers. A window
       // with no settings saved is on Wheeling. A saved forecast for another place than the window's says nothing.
       weather: (d, c) => {
@@ -10378,7 +10380,7 @@
         const name = strOf(p.name);
         let day = '';
         try { day = new Date(s.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: typeof p.tz === 'string' ? p.tz : undefined }); } catch (e) { day = new Date(s.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
-        return name ? `${name} forecast, ${day}` : '';
+        return name ? ui('history.line.forecast', { place: name, day }) : '';
       },
       notes: d => strOf(d.text)
     },
@@ -10499,22 +10501,32 @@
       const ap = pos(a.thumb), bp = pos(b.thumb);
       const moved = keys.filter(k => { const ka = aKey[k] || k; return ap[ka] && bp[k] && ap[ka] !== bp[k]; });
       const say = (list, one, many) => { if (list.length === 1) items.push(one(nm(list[0]))); else if (list.length) items.push(many(list.length)); };
-      say(emptied, n => `${n} emptied`, c => `${c} windows emptied`);
-      say(deleted, n => `${n} deleted`, c => `${c} windows deleted`);
-      say(closed, n => `${n} closed`, c => `${c} windows closed`);
-      say(added, n => `${n} added`, c => `${c} windows added`);
-      say(opened, n => `${n} opened`, c => `${c} windows opened`);
-      say(edited, n => `${n} changed`, c => `${c} windows changed`);
-      say(moved, () => 'A window moved', c => `${c} windows moved`);
+      say(emptied, n => ui('history.diff.emptied', { name: n }), c => ui('history.diff.windowsEmptied', { n: c }));
+      say(deleted, n => ui('history.diff.deleted', { name: n }), c => ui('history.diff.windowsDeleted', { n: c }));
+      say(closed, n => ui('history.diff.closed', { name: n }), c => ui('history.diff.windowsClosed', { n: c }));
+      say(added, n => ui('history.diff.added', { name: n }), c => ui('history.diff.windowsAdded', { n: c }));
+      say(opened, n => ui('history.diff.opened', { name: n }), c => ui('history.diff.windowsOpened', { n: c }));
+      say(edited, n => ui('history.diff.changed', { name: n }), c => ui('history.diff.windowsChanged', { n: c }));
+      say(moved, () => ui('history.diff.windowMoved'), c => ui('history.diff.windowsMoved', { n: c }));
       const filled = keys.filter(k => aw[k] && bw[k] && bw[k][0] && !aw[k][6] && bw[k][6]), unfilled = keys.filter(k => aw[k] && bw[k] && bw[k][0] && aw[k][6] && !bw[k][6]);
-      say(filled, n => `${n} filled the board`, c => `${c} windows filled the board`);
-      say(unfilled, n => `${n} back to normal size`, c => `${c} windows back to normal size`);
-      if (a.thumb && b.thumb && (bgColor(a.thumb.bg) !== bgColor(b.thumb.bg) || a.thumb.pattern !== b.thumb.pattern)) items.push('Background changed');   // (the old Paper and Sand: the new Paper)
-      if ((a.photo || null) !== (b.photo || null)) items.push(b.photo ? 'Photo changed' : 'Photo removed');
-      if (a.name !== b.name) items.push('Name changed');
+      say(filled, n => ui('history.diff.filledBoard', { name: n }), c => ui('history.diff.windowsFilledBoard', { n: c }));
+      say(unfilled, n => ui('history.diff.backNormalSize', { name: n }), c => ui('history.diff.windowsBackNormalSize', { n: c }));
+      if (a.thumb && b.thumb && (bgColor(a.thumb.bg) !== bgColor(b.thumb.bg) || a.thumb.pattern !== b.thumb.pattern)) items.push(ui('history.diff.backgroundChanged'));   // (the old Paper and Sand: the new Paper)
+      if ((a.photo || null) !== (b.photo || null)) items.push(ui(b.photo ? 'history.diff.photoChanged' : 'history.diff.photoRemoved'));
+      if (a.name !== b.name) items.push(ui('history.diff.nameChanged'));
       return items;
     },
 
+    // A version's line from its code and values (meta.why, W12). '' for a version with none, such as an older one,
+    // and for a code this 21Board doesn't know: those show their saved label. A list is device names, joined here in the
+    // board's language; '' in it is a device with no name.
+    whyText(why) {
+      const k = why && typeof why.code === 'string' ? 'history.why.' + why.code : '';
+      if (!k || !ui.has(k)) return '';
+      const v = Object.assign({}, why.values && typeof why.values === 'object' ? why.values : {});
+      for (const n of Object.keys(v)) if (Array.isArray(v[n])) v[n] = ui.list(v[n].map(d => (d ? String(d) : ui('common.anotherDevice'))));
+      return ui(k, v).slice(0, 80);
+    },
     // ---- saving a version
     async capture(kind, opts = {}) {
       if (!this.enabled()) return null;
@@ -10550,12 +10562,14 @@
       if (exp.media) exp.media = photoM ? { ref: photoKey, look: exp.media.look } : undefined;
       if (!exp.media) delete exp.media;
       const at = Math.max(Date.now(), (here && this.metas[0] && this.metas[0].tab === TAB_ID ? this.metas[0].at + 1 : 0));
-      exp.snapshot = { at, kind, label: String(opts.label || '').slice(0, 80) };
+      // (opts.label: { code, values } for a line Board history writes when shown (why), or the name a teacher typed)
+      const said = opts.label && typeof opts.label === 'object' && typeof opts.label.code === 'string' ? { code: opts.label.code, values: Object.assign({}, opts.label.values) } : null;
+      exp.snapshot = Object.assign({ at, kind, label: String(said ? this.whyText(said) : opts.label || '').slice(0, 80) }, said ? { why: said } : {});
       const packed = this.pack(exp), picKeys = Array.from(packed.pics.keys());   // (each window's picture kept once: pack)
       const bytes = JSON.stringify(packed.exp).length;
       if (bytes > HIST.maxBody || ((kind === 'auto' || kind === 'open') && bytes > HIST.maxAuto)) { this.status = 'too-big'; return null; }
       const uid = here ? S.board.uid : exp.board.uid, name = here ? S.board.name : exp.board.name;
-      const meta = { v: 1, id: `${b}:${String(at).padStart(13, '0')}:${TAB_ID}`, b, at, kind, reason: opts.reason || null, label: exp.snapshot.label,
+      const meta = { v: 1, id: `${b}:${String(at).padStart(13, '0')}:${TAB_ID}`, b, at, kind, reason: opts.reason || null, label: exp.snapshot.label, ...(exp.snapshot.why ? { why: exp.snapshot.why } : {}),
         sig, uid: uid || null, name, bytes, photo: photoKey, ...(picKeys.length ? { pics: picKeys } : {}), thumb: this.thumbOf(exp), wins: this.winsOf(exp),
         target: opts.target || null,   // going back: the time gone back to (labels are written when shown)
         beforeBig: false,
@@ -10685,8 +10699,8 @@
       if (g && g.h === h && Date.now() - g.t < HIST.emptyEvery) return;   // that same content was just kept
       this.guardAt.set(gk, { t: Date.now(), h });
       const inst = S.insts.get(ikey), pin = pinWid ? Pins.byWid(pinWid) : null;
-      const what = pin ? `“${pin.inst.name}”` : inst ? instName(inst.widgetId, inst.n) : 'a window';
-      this.before('emptied', `Before ${what} was emptied`, { wait: false, patch: { ikey, data: clone(old), pin: pinWid || null }, pins: pinWid ? [pinWid] : undefined });
+      const label = pin ? { code: 'emptiedPin', values: { name: pin.inst.name } } : inst ? { code: 'emptied', values: { name: instName(inst.widgetId, inst.n) } } : { code: 'emptiedWindow' };
+      this.before('emptied', label, { wait: false, patch: { ikey, data: clone(old), pin: pinWid || null }, pins: pinWid ? [pinWid] : undefined });
     },
     // The board changed in this tab (other tabs' changes are theirs to save).
     changed(keys) {
@@ -10811,7 +10825,7 @@
           for (const k of new Set(old.flatMap(m => m.pics || []))) if (!named.has(k)) o.photo.delete(k);
         });
         // Said once: history is never given up silently.
-        if (!this.thinned) toast('This device is almost out of space. Some of the oldest versions in Board history were removed. Make room on this device.', { timeout: 12000 });
+        if (!this.thinned) toast(ui('history.thinned'), { timeout: 12000 });
         this.thinned = true;
         await this.reload();
         HistorySheet.refresh(); updateHint();
@@ -10868,11 +10882,11 @@
       Pages.busy = true;
       let made = [];
       try { made = await Pages.addFrom([p], { end: true }); } finally { Pages.busy = false; }
-      if (!made.length) { toast('Couldn’t bring that page back. Try again in a moment.'); return false; }
+      if (!made.length) { toast(ui('history.bringBackFailed')); return false; }
       await Pages.go(made[0], { quiet: true });
       Pages.flash();
       Picker.renderControls();
-      toast(`“${p.board.name || 'The page'}” is back.`, { noTranslate: true });
+      toast(p.board.name ? ui('history.pageBack', { name: p.board.name }) : ui('history.pageBackUnnamed'), { noTranslate: true });
       return true;
     },
     async purgeBoard(b) {
@@ -10925,7 +10939,7 @@
     // the board is as it was: applyImport stores the whole board or nothing.
     async restore(src, opts = {}) {
       try { return await this.restoreNow(src, opts); }
-      catch (err) { console.error(err); toast(`Couldn’t ${opts.undo ? 'undo that' : 'go back'}: ` + ((err && err.message) || err)); return false; }
+      catch (err) { console.error(err); toast(ui(opts.undo ? 'history.undoFailed' : 'history.goBackFailed', { why: String((err && err.message) || err) })); return false; }
     },
     async restoreNow(src, opts) {
       let exp, meta = null;
@@ -10949,20 +10963,21 @@
       } else if ((meta && meta.photo === 'gone') || !meta) { photo = 'keep'; gone = !!(meta && meta.photo === 'gone'); }
       // (The version may be another board, e.g. undoing an Import: no Board Sync round runs across the change, see
       // Link.swap. Its windows keep their wid, so going back syncs as edits.)
+      // (what is undone, as a code: Board history writes its lines when shown, from history.why)
+      const codes = { import: ['undoImport', 'undidImport'], add: ['undoAdd', 'undidAdd'], back: ['undoBack', 'undidBack'], erase: ['undoErase', 'undidErase'] }[opts.what] || ['undo', 'undid'];
       const pins = { added: [], replaced: [] };
       const undoId = await Link.swap(async () => {
         // (this page stays this page, also when the version is of another one: Board Sync would otherwise delete this page
         // and copy that one on every device)
         return applyImport(p, 'replace', { uid: S.board.uid, photo, keepCreated: true, mustSnapshot: true, pins: 'take', added: pins.added, replaced: pins.replaced, unpinned: p.unpinned,
-          history: opts.undo ? { reason: 'undo', label: `Before undoing ${opts.what || 'a change'}` } : { reason: 'restore', label: 'Before going back', target: at } });
+          history: opts.undo ? { reason: 'undo', label: { code: codes[0] } } : { reason: 'restore', label: { code: 'back' }, target: at } });
       });
       if (undoId === false) return false;
-      await this.capture('restored', opts.undo ? { label: `Undid ${opts.what || 'a change'}` } : { label: 'Went back', target: at });
+      await this.capture('restored', opts.undo ? { label: { code: codes[1] } } : { label: { code: 'wentBack' }, target: at });
       Link.changed([Keys.board(S.boardId)]);
-      this.undoable = undoId && !opts.undo ? { id: undoId, label: `Put the board back to how it was ${when(Date.now())}`, until: Date.now() + HIST.undoMs } : null;
-      if (opts.undo) toast('Undone. The board is back as it was.');
-      else toast(`Your board is back to how it was ${when(at)}.` + (gone ? ' The background photo from then wasn’t kept. Your current photo stays.' : '') +
-        (lost ? (lost === 1 ? ' A picture from then can’t be found.' : ` ${lost} pictures from then can’t be found.`) : ''), undoAction(undoId, 'going back', pins));
+      this.undoable = undoId && !opts.undo ? { id: undoId, label: ui('history.putBoardBack', { when: when(Date.now()) }), until: Date.now() + HIST.undoMs } : null;
+      if (opts.undo) toast(ui('history.undone'));
+      else { const undo = undoAction(undoId, 'back', pins); toast([ui('history.backTo', { when: when(at) }), gone ? ui('history.photoNotKept') : '', lost ? ui('history.picturesLost', { n: lost }) : ''].filter(Boolean).join(' '), undo); }
       HistorySheet.refresh();
       return true;
     },
@@ -10970,7 +10985,7 @@
     // (As with restore: if it can't, it says so.)
     async putBack(id, ikey, opts = {}) {
       try { return await this.putBackNow(id, ikey, opts); }
-      catch (err) { console.error(err); toast('Couldn’t put that window back: ' + ((err && err.message) || err)); return false; }
+      catch (err) { console.error(err); toast(ui('history.putBackFailed', { why: String((err && err.message) || err) })); return false; }
     },
     async putBackNow(id, ikey, opts) {
       const r = await this.find(id);
@@ -10985,7 +11000,7 @@
       if (!src0) return false;
       const widget = getWidget(src0.widgetId);
       // (a widget that isn't installed: only Undo brings its window back, as it was, and it stays hidden)
-      if (!widget && !opts.exact) { toast('That widget isn’t installed on this device.'); return false; }
+      if (!widget && !opts.exact) { toast(ui('history.widgetMissing')); return false; }
       // (the version's window, read as a file is: a pinned one with its pin's content then, §3.4)
       const tmp0 = Object.assign({}, exp); delete tmp0.media;
       const parsed = parseBoardFile(JSON.stringify(tmp0)), src = Object.assign({}, src0, (parsed.instances.find(i => ikeyOf(i.widgetId, i.n) === ikey) || {}));
@@ -10994,7 +11009,7 @@
       const to = opts.to && S.insts.get(opts.to) ? opts.to : null, toPin = to ? Pins.ofWin(to) : null;
       const pin = src.pin ? Pins.byWid(src.pin) : toPin && opts.here ? toPin : null;
       if (pin) return this.putPinBack(pin, src, r, opts);
-      const beforeId = await this.before('window', `Before putting back ${instName(src.widgetId, src.instance)}`);
+      const beforeId = await this.before('window', { code: 'putBack', values: { name: instName(src.widgetId, src.instance) } });
       let target = to || ikey;
       const cur = S.insts.get(target);
       if (!to && !opts.exact && !opts.here && cur && !(src.wid ? cur.wid === src.wid : src.createdAt && cur.createdAt === src.createdAt)) {
@@ -11022,20 +11037,20 @@
       const w = S.wins.get(target);
       if (w) { if (existed) w.reload(); focusWin(target); w.attention(); }
       afterBulkApply();
-      const name = instName(src.widgetId, n) + (open ? '' : ' (closed)');
-      if (!opts.quiet) toast(`${name} is back as it was ${when(r.meta.at)}.`, beforeId ? { action: 'Undo', timeout: 20000, onAction: async () => {
+      const name = instName(src.widgetId, n);
+      if (!opts.quiet) toast(ui(open ? 'history.windowBackWhen' : 'history.closedWindowBackWhen', { name, when: when(r.meta.at) }), beforeId ? { action: ui('common.undo'), timeout: 20000, onAction: async () => {
         const prev = await this.get(beforeId).catch(() => null);
         if (prev && prev.body.exp.instances.some(i => ikeyOf(i.widgetId, i.instance) === target)) this.putBack(beforeId, target, { exact: true, quiet: true });
         else deleteInstance(target, { history: false });
       } } : {});
-      else toast(`${name} is back.`);
+      else toast(ui(open ? 'history.windowBack' : 'history.closedWindowBack', { name }));
       HistorySheet.refresh();
       return true;
     },
     // Put back of a pinned window: the pin takes the version's content, config, and language; every window of it shows it.
     async putPinBack(pin0, src, r, opts) {
-      const q = `“${pin0.inst.name}”`;
-      const beforeId = opts.quiet ? null : await this.before('window', `Before putting back ${q}`, { pins: [pin0.inst.wid] });
+      const name = pin0.inst.name;
+      const beforeId = opts.quiet ? null : await this.before('window', { code: 'putBackPin', values: { name } }, { pins: [pin0.inst.wid] });
       const pin = Pins.byWid(pin0.inst.wid);
       if (!pin) return false;
       const e = S.pins.get(pin.ik) || {}, inst = Object.assign({}, pin.inst);
@@ -11052,13 +11067,13 @@
       if (ik) { const w = S.wins.get(ik); if (w) { focusWin(ik); w.attention(); } }
       Pins.changed();
       afterBulkApply();
-      if (!opts.quiet) toast(`${q} is back as it was ${when(r.meta.at)}.`, beforeId ? { noTranslate: true, action: 'Undo', timeout: 20000, onAction: async () => {
+      if (!opts.quiet) toast(ui('history.pinBackWhen', { name, when: when(r.meta.at) }), beforeId ? { noTranslate: true, action: ui('common.undo'), timeout: 20000, onAction: async () => {
         const prev = await this.get(beforeId).catch(() => null), x = prev && prev.body.exp.instances.find(i => i.pin === pin.inst.wid);
         const ent = prev && prev.body.exp.pinned && prev.body.exp.pinned.instances.find(i => i.wid === pin.inst.wid);
         const cur = Pins.byWid(pin.inst.wid);
         if (cur && (x || ent)) this.putPinBack(cur, Object.assign({}, ent || {}, x || {}, ent && ent.data !== undefined ? { data: ent.data, config: ent.config } : {}), prev, { quiet: true });
       } } : { noTranslate: true });
-      else toast(`${q} is back.`, { noTranslate: true });
+      else toast(ui('history.pinBack', { name }), { noTranslate: true });
       HistorySheet.refresh();
       return true;
     },
@@ -11110,7 +11125,7 @@
         await this.folderPrune(dir);
         await this.reload();
         HistorySheet.refresh();
-      } catch (err) { this.folderStatus = 'Couldn’t save a copy to your folder. 21Board keeps trying.'; console.warn('21Board: board history copy failed', err); }
+      } catch (err) { this.folderStatus = ui('history.folderCopyFailed'); console.warn('21Board: board history copy failed', err); }
     },
     writeFolderReadme(dir) {
       return Link.writeNote(LINK_HISTORY_README, LINK_HISTORY_README_TEXT, dir);
@@ -11134,7 +11149,7 @@
     },
     async readFolderFile(name) {
       const dir = await this.folderDir(false);
-      if (!dir) throw new Error('The folder isn’t available.');
+      if (!dir) throw new Error(ui('error.folderUnavailable'));
       return JSON.parse(await Link.readFile(name, dir));
     },
     async deleteFolderCopies(uid) {
@@ -11171,19 +11186,19 @@
   function historyOpenRow() {
     const H = BoardHistory;
     if (LAB) return '';
-    if (!H.enabled()) return `<div class="row"><div><div class="lbl">Go back to an earlier version</div><div class="hint">Board history isn’t available in this browser window.</div></div></div>`;
-    const warn = H.paused === 'quota' ? 'Board history is paused. This device is out of space.' : H.paused === 'over' ? 'Board history is using its share of this device’s storage. It now saves about once an hour.' : H.low || H.tight ? `Space is low on this device.${H.thinned ? ' Some of the oldest versions were removed.' : ''} Make room so 21Board can keep saving.` : H.status === 'too-big' ? 'This page is too big for automatic versions.' : H.unread ? 'Couldn’t read Board history. Try again in a moment.' : '';
-    return `<div class="row"><div><div class="lbl">Go back to an earlier version</div>${warn ? `<div class="hint warn-line"><span class="status-dot warn"></span>${warn}</div>` : ''}</div>
-        <button class="btn" data-act="hist-open" aria-controls="history" aria-expanded="${HistorySheet.beside}">${svg('history')}Board history…</button></div>`;
+    if (!H.enabled()) return `<div class="row"><div><div class="lbl">${ui.html('common.goBackEarlier')}</div><div class="hint">${ui.html('history.unavailable')}</div></div></div>`;
+    const warn = H.paused === 'quota' ? ui.html('history.paused') : H.paused === 'over' ? ui.html('history.overShare') : H.low || H.tight ? ui.html(H.thinned ? 'history.spaceLowThinned' : 'history.spaceLow') : H.status === 'too-big' ? ui.html('history.tooBig') : H.unread ? ui.html('history.readFailed') : '';
+    return `<div class="row"><div><div class="lbl">${ui.html('common.goBackEarlier')}</div>${warn ? `<div class="hint warn-line"><span class="status-dot warn"></span>${warn}</div>` : ''}</div>
+        <button class="btn" data-act="hist-open" aria-controls="history" aria-expanded="${HistorySheet.beside}">${svg('history')}${ui.html('history.openButton')}</button></div>`;
   }
   // Settings → Advanced → Board history: how often a version is saved, and deleting them. (Copies in the Google Drive
   // folder: Settings → Board Sync → Keep history copies in the folder, linkSettings.)
   function historySettings(sw, seg) {
     if (LAB || !BoardHistory.enabled()) return '';
     const every = String(S.settings.historyEvery == null ? 10 : S.settings.historyEvery);
-    return `<h4>Board history</h4>
-      <div class="row stack"><div><div class="lbl">Save a version automatically</div>${every === '0' ? '<div class="hint">One is still saved before big changes, like Close all.</div>' : ''}</div>${seg('hist-every', every, [['10', 'Every 10 min'], ['60', 'Every hour'], ['1440', 'Once a day'], ['0', 'Off']], false, 'Save a version automatically')}</div>
-      <div class="row"><div><div class="lbl">Delete all versions</div><div class="hint">The board itself stays.</div></div><button class="btn small danger" data-act="hist-delete">Delete…</button></div>`;
+    return `<h4>${ui.html('common.boardHistory')}</h4>
+      <div class="row stack"><div><div class="lbl">${ui.html('history.settings.autoSave')}</div>${every === '0' ? `<div class="hint">${ui.html('history.settings.autoSaveOffHint')}</div>` : ''}</div>${seg('hist-every', every, [['10', ui.html('history.settings.everyTenMin')], ['60', ui.html('history.settings.everyHour')], ['1440', ui.html('history.settings.daily')], ['0', ui.html('history.settings.off')]], false, ui('history.settings.autoSave'))}</div>
+      <div class="row"><div><div class="lbl">${ui.html('history.settings.deleteAll')}</div><div class="hint">${ui.html('history.settings.deleteAllHint')}</div></div><button class="btn small danger" data-act="hist-delete">${ui.html('history.settings.deleteButton')}</button></div>`;
   }
 
   // Board history: every version of the board, in columns from a screen edge, each as wide as Settings (place):
@@ -11229,7 +11244,7 @@
       this.isOpen = true;
       this.marked();
       this.place();
-      this.body.innerHTML = '<p class="hist-intro">Loading…</p>';
+      this.body.innerHTML = `<p class="hist-intro">${ui.html('history.sheet.loading')}</p>`;
       this.el.focus({ preventScroll: true });
       await BoardHistory.reload();
       await this.loadExtras();
@@ -11276,10 +11291,10 @@
         const at = Math.min(k, fit - 1);
         el.style.setProperty('--col', String(at));
         if (at === k) return;
-        const under = cols[k - 1], to = under === Settings.el ? 'Settings' : 'Board history', bk = $('[data-back]', el);
+        const under = cols[k - 1], toSettings = under === Settings.el, bk = $('[data-back]', el);
         under.classList.add('covered');
-        bk.innerHTML = `${svg('chevLeft')}<span>${to}</span>`;
-        bk.setAttribute('aria-label', `Back to ${to}`);
+        bk.innerHTML = `${svg('chevLeft')}<span>${ui.html(toSettings ? 'common.settings' : 'common.boardHistory')}</span>`;
+        bk.setAttribute('aria-label', ui(toSettings ? 'history.sheet.backToSettings' : 'history.sheet.backToHistory'));
         bk.hidden = false; $('[data-close]', el).hidden = true;
       });
     },
@@ -11303,14 +11318,14 @@
       this.rt = setTimeout(async () => { await this.loadExtras(); this.render(); }, 150);
     },
     label(m) {
-      if (m.manual) { const l = m.manualLabel || (m.kind === 'manual' ? m.label : ''); return 'Saved by you' + (l ? ` · ${l}` : ''); }
-      if (m.target && m.reason === 'restore') return `Before going back to ${dayTime(m.target)}`;
-      if (m.target && m.kind === 'restored') return `Went back to ${dayTime(m.target)}`;
-      return m.kind === 'auto' ? 'Saved automatically' : m.kind === 'open' ? 'When 21Board opened' : (m.label || 'Saved');
+      if (m.manual) { const l = m.manualLabel || (m.kind === 'manual' ? m.label : ''); return l ? ui('history.sheet.savedByYouNamed', { name: l }) : ui('history.sheet.savedByYou'); }
+      if (m.target && m.reason === 'restore') return ui('history.sheet.beforeBackTo', { time: dayTime(m.target) });
+      if (m.target && m.kind === 'restored') return ui('history.sheet.wentBackTo', { time: dayTime(m.target) });
+      return m.kind === 'auto' ? ui('history.sheet.savedAuto') : m.kind === 'open' ? ui('history.sheet.whenOpened') : (BoardHistory.whyText(m.why) || m.label || ui('history.sheet.saved'));
     },
     dayName(t) {
       const d = new Date(t), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
-      return d.toDateString() === now.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+      return d.toDateString() === now.toDateString() ? ui('history.sheet.today') : d.toDateString() === y.toDateString() ? ui('history.sheet.yesterday') : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
     },
     minimap(t, opts = {}) {
       if (!t) return '';
@@ -11324,13 +11339,13 @@
       }).join('');
       return `<svg class="minimap" viewBox="0 0 ${t.vw} ${t.vh}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${t.vw}" height="${t.vh}" fill="${bg}"/>${img}${wins}</svg>`;
     },
-    chips(items, cls = 'chip') { return items.length ? `<span class="chips">${items.slice(0, 3).map(t => `<span class="${cls}">${esc(t)}</span>`).join('')}${items.length > 3 ? `<span class="${cls}">+${items.length - 3} more</span>` : ''}</span>` : ''; },
+    chips(items, cls = 'chip') { return items.length ? `<span class="chips">${items.slice(0, 3).map(t => `<span class="${cls}">${esc(t)}</span>`).join('')}${items.length > 3 ? `<span class="${cls}">${ui.html('history.sheet.more', { n: items.length - 3 })}</span>` : ''}</span>` : ''; },
     photoOf(m) { return m.photo && m.photo !== 'gone' ? this.thumbs.get(m.photo) : null; },
 
     render() {
       if (!this.isOpen) return;
       const H = BoardHistory;
-      if (!H.enabled()) { this.body.innerHTML = '<p class="hist-intro">Board history isn’t available in this browser window.</p>'; this.sel = null; this.renderSel(); return; }
+      if (!H.enabled()) { this.body.innerHTML = `<p class="hist-intro">${ui.html('history.unavailable')}</p>`; this.sel = null; this.renderSel(); return; }
       this.fill(this.body, this.ikey ? this.renderWindow() : this.renderBoard());
       this.renderSel();
     },
@@ -11372,17 +11387,17 @@
     },
     renderBoard() {
       const H = BoardHistory, metas = H.metas, now = this.now;
-      let html = '<p class="hist-intro">Tap a time to see how your board looked. Nothing changes until you tap Go back.</p>';
-      if (H.undoable && H.undoable.until > Date.now()) html += `<div class="hist-undo"><span>${esc(H.undoable.label)}</span><button class="btn small primary" data-act="undo">Undo</button></div>`;
-      if (H.unread) return html + '<p class="empty-note">Couldn’t read Board history. Your earlier versions haven’t been deleted.</p><p><button class="btn" data-act="retry">Try again</button></p>' + this.renderFoot();
-      if (!metas.length) return html + '<p class="empty-note">No earlier versions yet. 21Board saves one when the board changes, and before risky actions like Reset or Import.</p>' + this.renderFoot();
+      let html = `<p class="hist-intro">${ui.html('history.sheet.intro')}</p>`;
+      if (H.undoable && H.undoable.until > Date.now()) html += `<div class="hist-undo"><span>${esc(H.undoable.label)}</span><button class="btn small primary" data-act="undo">${ui.html('common.undo')}</button></div>`;
+      if (H.unread) return html + `<p class="empty-note">${ui.html('history.sheet.readFailed')}</p><p><button class="btn" data-act="retry">${ui.html('common.tryAgain')}</button></p>` + this.renderFoot();
+      if (!metas.length) return html + `<p class="empty-note">${ui.html('history.sheet.none')}</p>` + this.renderFoot();
       // The version most likely wanted after a disaster.
       const noneOpen = now && !Object.values(now.wins).some(w => w[0]);
       const hero = noneOpen ? metas.find(m => m.thumb && m.thumb.wins.length && (!now || !now.sigs.includes(m.sig)))
         : metas.find(m => m.beforeBig && Date.now() - m.at < 3 * H_DAY && (!now || !now.sigs.includes(m.sig)));
       if (hero) {
         const after = H.diff(hero, metas[metas.indexOf(hero) - 1] || now);
-        html += `<button class="hist-hero${this.sel === hero.id ? ' sel' : ''}" data-act="sel" data-val="${esc(hero.id)}" aria-controls="history-detail" aria-expanded="${this.sel === hero.id}">${this.minimap(hero.thumb, { photo: this.photoOf(hero) })}<span><b>${noneOpen ? 'Before the windows were closed' : 'Before the last big change'}</b><span>${esc(dayTime(hero.at))}${after.length ? '. After it: ' + esc(after.slice(0, 3).join(', ').toLowerCase()) : ''}</span></span></button>`;
+        html += `<button class="hist-hero${this.sel === hero.id ? ' sel' : ''}" data-act="sel" data-val="${esc(hero.id)}" aria-controls="history-detail" aria-expanded="${this.sel === hero.id}">${this.minimap(hero.thumb, { photo: this.photoOf(hero) })}<span><b>${ui.html(noneOpen ? 'history.sheet.heroClosed' : 'history.sheet.heroBig')}</b><span>${after.length ? ui.html('history.sheet.heroAfter', { time: dayTime(hero.at), changes: after.slice(0, 3).join(', ').toLowerCase() }) : esc(dayTime(hero.at))}</span></span></button>`;
       }
       let day = '';
       metas.forEach((m, i) => {
@@ -11390,8 +11405,8 @@
         if (dk !== day) { day = dk; html += `<div class="hist-day">${esc(this.dayName(m.at))}</div>`; }
         const older = metas[i + 1];
         const tags = [];
-        if (m.beforeBig) tags.push('<span class="tag big">Before a big change</span>');
-        const called = `Then called “${esc(m.name)}”`;   // (a long name ends in … in its row: all of it in the tooltip)
+        if (m.beforeBig) tags.push(`<span class="tag big">${ui.html('history.sheet.tagBig')}</span>`);
+        const called = ui.html('history.sheet.thenCalled', { name: m.name });   // (a long name ends in … in its row: all of it in the tooltip)
         if (m.name !== S.board.name) tags.push(`<span class="tag" title="${called}">${called}</span>`);
         const sel = this.sel === m.id;
         html += `<button class="hist-row${sel ? ' sel' : ''}" data-act="sel" data-val="${esc(m.id)}" aria-controls="history-detail" aria-expanded="${sel}">${this.minimap(m.thumb, { photo: this.photoOf(m) })}<span class="meta2">` +
@@ -11405,51 +11420,51 @@
       const same = now && now.sigs.includes(m.sig);
       const after = newer ? H.diff(m, newer) : null, vsNow = now ? H.diff(m, now) : [];
       const notes = [];
-      if (m.uid && S.board.uid && m.uid !== S.board.uid) notes.push(`This version is from another page, “${m.name}”. Going back puts its windows on this page.`);
-      if (m.photo === 'gone') notes.push('The background photo from then wasn’t kept. Going back keeps your current photo.');
-      if (Link.dir) notes.push('Going back changes this page on your other devices too.');
+      if (m.uid && S.board.uid && m.uid !== S.board.uid) notes.push(ui('history.sheet.otherPage', { name: m.name }));
+      if (m.photo === 'gone') notes.push(ui('history.sheet.photoNotKept'));
+      if (Link.dir) notes.push(ui('history.sheet.otherDevices'));
       const wins = Object.keys(m.wins || {}).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       const rows = wins.map(ik => {
         const [wid] = ik.split(':'), widget = getWidget(wid), w = m.wins[ik], nk = now ? H.match(now.wins, ik, w) : null, cur = nk && now.wins[nk];
-        const state = !cur ? 'Not on the board now' : (w[0] && !cur[0]) ? 'Closed now' : (w[2] !== cur[2] || w[3] !== cur[3]) ? 'Different now' : 'Same as now';
-        const differs = state !== 'Same as now';
+        const state = !cur ? 'gone' : (w[0] && !cur[0]) ? 'closed' : (w[2] !== cur[2] || w[3] !== cur[3]) ? 'changed' : 'same';   // (a code: the pill's words are rows)
+        const differs = state !== 'same';
         // (matched to the window now by wid: Put back writes to it, whatever its number now)
         return `<div class="inst"><span class="widget-icon" style="--c:${esc(widget ? widget.color : '#9ca3af')}">${widget ? widget.icon : svg('widget')}</span>` +
-          `<div class="meta"><b${w[8] ? ' translate="no"' : ''}>${esc(H.winName(ik, w))}${w[0] ? '' : ' (closed then)'}</b><span>${esc(w[5] || (widget ? '' : 'Widget not installed'))}</span></div>` +
-          `<span class="pill${differs ? ' diff' : ''}">${state}</span>` +
-          (differs && widget ? `<button class="btn small" data-act="put" data-val="${esc(m.id + '|' + ik + (nk ? '|' + nk : ''))}">Put back</button>` : '') + '</div>';
+          `<div class="meta"><b${w[8] ? ' translate="no"' : ''}>${w[0] ? esc(H.winName(ik, w)) : ui.html('history.sheet.closedThen', { name: H.winName(ik, w) })}</b><span>${w[5] ? esc(w[5]) : widget ? '' : ui.html('common.widgetNotInstalled')}</span></div>` +
+          `<span class="pill${differs ? ' diff' : ''}">${ui.html(state === 'gone' ? 'history.sheet.stateGone' : state === 'closed' ? 'history.sheet.stateClosed' : state === 'changed' ? 'history.sheet.stateChanged' : 'history.sheet.stateSame')}</span>` +
+          (differs && widget ? `<button class="btn small" data-act="put" data-val="${esc(m.id + '|' + ik + (nk ? '|' + nk : ''))}">${ui.html('history.sheet.putBack')}</button>` : '') + '</div>';
       }).join('');
       // (The column's heading is its date and time: dayTime.)
       return `<div class="hist-detail"><div class="hist-sum">${this.minimap(m.thumb, { photo: this.photoOf(m), labels: true })}
         <p><b>${esc(this.label(m))}</b></p>
-        <p>${after ? (after.length ? 'After this: ' + esc(after.join(', ')) + '.' : 'Nothing changed after this until the next version.') : 'This is the newest version.'}</p>
-        <p>${same ? 'Same as your board now.' : vsNow.length ? 'Compared with now: ' + esc(vsNow.join(', ')) + '.' : 'Small differences from your board now.'}</p>
+        <p>${after ? (after.length ? ui.html('history.sheet.afterThis', { changes: after.join(', ') }) : ui.html('history.sheet.nothingAfter')) : ui.html('history.sheet.newest')}</p>
+        <p>${same ? ui.html('history.sheet.sameAsNow') : vsNow.length ? ui.html('history.sheet.comparedNow', { changes: vsNow.join(', ') }) : ui.html('history.sheet.smallDiff')}</p>
         ${notes.map(t => `<p class="hint">${esc(t)}</p>`).join('')}</div>
-        ${same ? '' : `<button class="btn primary" data-act="go" data-val="${esc(m.id)}">${svg('history')}Go back to ${esc(dayTime(m.at))}</button>`}
-        <div class="hist-day">Windows in this version</div>
-        ${rows ? `<div class="inst-list">${rows}</div>` : '<p class="hint">No windows.</p>'}</div>`;
+        ${same ? '' : `<button class="btn primary" data-act="go" data-val="${esc(m.id)}">${svg('history')}${ui.html('history.sheet.goBackTo', { time: dayTime(m.at) })}</button>`}
+        <div class="hist-day">${ui.html('history.sheet.windows')}</div>
+        ${rows ? `<div class="inst-list">${rows}</div>` : `<p class="hint">${ui.html('history.sheet.noWindows')}</p>`}</div>`;
     },
     renderFoot() {
       const H = BoardHistory;
       // Pages deleted in the last 30 days (here, or on another device through Board Sync), to bring back.
-      const del = this.deleted.length ? `<div class="hist-day">Deleted pages</div><p class="hint">${Link.dir ? 'Pages deleted in the last 30 days, here or on your other devices.' : 'Pages deleted in the last 30 days.'}</p><div class="inst-list">` +
-        this.deleted.map(d => `<div class="inst"><div class="meta"><b>“${esc(d.name)}” · deleted ${esc(when(d.deletedAt))}</b></div><button class="btn small" data-act="${d.waiting ? 'bring-now' : 'bring'}" data-val="${esc(d.waiting ? String(d.b) : d.id)}">Bring back</button></div>`).join('') + '</div>' : '';
+      const del = this.deleted.length ? `<div class="hist-day">${ui.html('history.sheet.deletedPages')}</div><p class="hint">${ui.html(Link.dir ? 'history.sheet.deletedHintSync' : 'history.sheet.deletedHint')}</p><div class="inst-list">` +
+        this.deleted.map(d => `<div class="inst"><div class="meta"><b>${ui.html('history.sheet.deletedWhen', { name: d.name == null ? '' : d.name, when: when(d.deletedAt) })}</b></div><button class="btn small" data-act="${d.waiting ? 'bring-now' : 'bring'}" data-val="${esc(d.waiting ? String(d.b) : d.id)}">${ui.html('history.sheet.bringBack')}</button></div>`).join('') + '</div>' : '';
       // What's kept (T_LOCAL, as historyPlan keeps it: "Daily" is the first and last of each day). Counted only where
       // there are versions, so each "past …" is at least that long. At its share of the device's storage (prune's byte
       // budget: the device may have plenty of room) or on a full device (thin), history gives up the oldest first,
       // never what you saved: so "when board history needs more room", whichever it is.
       const T = T_LOCAL;
-      let html = del + `<div class="hist-foot"><button class="btn" data-act="save">${svg('plus')}Save this version now</button>
-        <div class="hist-keeps"><p id="hist-keeps">Board history keeps, on this device:</p>
-          <ul aria-labelledby="hist-keeps"><li>The ${T.newest} most recent versions</li><li>Hourly versions for the past ${T.hours / 24} days</li><li>Daily versions for the past ${T.days} days</li><li>Weekly versions for the past ${T.weeks} weeks</li></ul>
-          <p>Versions you save are kept until you delete them. When Board history needs room, the oldest go first.</p>
-          <p>Board history isn’t a backup. Clearing this browser’s data for 21Board clears it too.</p></div></div>`;
+      let html = del + `<div class="hist-foot"><button class="btn" data-act="save">${svg('plus')}${ui.html('history.sheet.saveNow')}</button>
+        <div class="hist-keeps"><p id="hist-keeps">${ui.html('history.sheet.keeps')}</p>
+          <ul aria-labelledby="hist-keeps"><li>${ui.html('history.sheet.keepNewest', { n: T.newest })}</li><li>${ui.html('history.sheet.keepHourly', { n: T.hours / 24 })}</li><li>${ui.html('history.sheet.keepDaily', { n: T.days })}</li><li>${ui.html('history.sheet.keepWeekly', { n: T.weeks })}</li></ul>
+          <p>${ui.html('history.sheet.savedKept')}</p>
+          <p>${ui.html('history.sheet.notBackup')}</p></div></div>`;
       if (Link.dir && Link.perm === 'granted' && S.settings.historyFolder !== false) {
         const t = H.tag(S.board.uid, 6), mine = this.folder.filter(f => f.uidTag === t).slice(0, 20), others = this.folder.filter(f => f.uidTag !== t);
-        html += `<div class="hist-day">In your Google Drive folder</div>` + (mine.length ? `<div class="inst-list">${mine.map(f => `<div class="inst"><div class="meta"><b>${esc(dayTime(f.at))}${f.saved ? ' · saved by you' : ''}</b><span>From ${esc(f.device)}</span></div><button class="btn small" data-act="folder-go" data-val="${esc(f.name)}">Go back</button></div>`).join('')}</div>` : '<p class="hint">No copies of this board there yet. 21Board adds about one an hour.</p>');
+        html += `<div class="hist-day">${ui.html('history.sheet.inFolder')}</div>` + (mine.length ? `<div class="inst-list">${mine.map(f => `<div class="inst"><div class="meta"><b>${f.saved ? ui.html('history.sheet.copySaved', { time: dayTime(f.at) }) : esc(dayTime(f.at))}</b><span>${ui.html('history.sheet.copyFrom', { device: f.device == null ? '' : f.device })}</span></div><button class="btn small" data-act="folder-go" data-val="${esc(f.name)}">${ui.html('history.sheet.goBack')}</button></div>`).join('')}</div>` : `<p class="hint">${ui.html('history.sheet.noCopies')}</p>`);
         if (others.length) {
-          html += `<button class="btn small" data-act="others">${this.showOthers ? 'Hide' : 'Show'} other boards’ copies (${others.length})</button>`;
-          if (this.showOthers) html += `<div class="inst-list">${others.slice(0, 40).map(f => `<div class="inst"><div class="meta"><b>${esc(f.board)}</b><span>${esc(dayTime(f.at))} · from ${esc(f.device)}</span></div><button class="btn small" data-act="folder-go" data-val="${esc(f.name)}">Use</button></div>`).join('')}</div>`;
+          html += `<button class="btn small" data-act="others">${ui.html(this.showOthers ? 'history.sheet.hideOthers' : 'history.sheet.showOthers', { count: others.length })}</button>`;
+          if (this.showOthers) html += `<div class="inst-list">${others.slice(0, 40).map(f => `<div class="inst"><div class="meta"><b>${esc(f.board)}</b><span>${ui.html('history.sheet.copyTimeFrom', { time: dayTime(f.at), device: f.device == null ? '' : f.device })}</span></div><button class="btn small" data-act="folder-go" data-val="${esc(f.name)}">${ui.html('history.sheet.use')}</button></div>`).join('')}</div>`;
         }
       }
       return html;
@@ -11459,9 +11474,9 @@
       // (a pinned window: the versions in which any window showed its pin, under its name; else the versions of this
       // window, by wid, never another window's that once had its number)
       const pin = inst && inst.pin ? Pins.byWid(inst.pin) : null;
-      let html = pin ? `<p class="hist-intro" translate="no"><b>Earlier versions of “${esc(pin.inst.name)}”</b>. Putting one back changes only “${esc(pin.inst.name)}”.</p>`
-        : `<p class="hist-intro"><b>Earlier versions of ${esc(instName(wid, +n))}</b>. Putting one back changes only this window.</p>`;
-      html += `<div class="inst-list"><div class="inst"><div class="meta"><b>Now</b><span>${esc(cur ? cur[5] || '(empty)' : 'Not on the board')}</span></div></div>`;
+      let html = pin ? `<p class="hist-intro" translate="no">${ui.html('history.sheet.pinVersions', { name: pin.inst.name })}</p>`
+        : `<p class="hist-intro">${ui.html('history.sheet.windowVersions', { name: instName(wid, +n) })}</p>`;
+      html += `<div class="inst-list"><div class="inst"><div class="meta"><b>${ui.html('history.sheet.now')}</b><span>${cur ? (cur[5] ? esc(cur[5]) : ui.html('history.sheet.empty')) : ui.html('history.sheet.notOnBoard')}</span></div></div>`;
       let last = cur ? cur[2] + '|' + cur[3] : null, count = 0;
       const me = cur || (inst ? [inst.open ? 1 : 0, inst.createdAt || 0, '', '', 0, '', 0, inst.wid || ''] : null);
       for (const m of H.metas) {
@@ -11471,11 +11486,11 @@
         const key = w[2] + '|' + w[3];
         if (key === last) continue;
         last = key; count++;
-        html += `<div class="inst"><div class="meta"><b>${esc(dayTime(m.at))}</b><span>${esc(w[5] || '(empty)')}</span></div><button class="btn small" data-act="put-here" data-val="${esc(m.id + '|' + vk + '|' + ik)}">Put back this version</button></div>`;
+        html += `<div class="inst"><div class="meta"><b>${esc(dayTime(m.at))}</b><span>${w[5] ? esc(w[5]) : ui.html('history.sheet.empty')}</span></div><button class="btn small" data-act="put-here" data-val="${esc(m.id + '|' + vk + '|' + ik)}">${ui.html('history.sheet.putBackVersion')}</button></div>`;
       }
       html += '</div>';
-      if (!count) html += `<p class="hint">${H.unread ? 'Couldn’t read Board history. Close this and try again.' : 'No other versions of this window yet.'}</p>`;
-      return html + `<p><button class="btn small" data-act="whole">Show the whole board’s history</button></p>`;
+      if (!count) html += `<p class="hint">${ui.html(H.unread ? 'history.sheet.windowReadFailed' : 'history.sheet.noWindowVersions')}</p>`;
+      return html + `<p><button class="btn small" data-act="whole">${ui.html('history.sheet.wholeBoard')}</button></p>`;
     },
 
     async act(act, val, el) {
@@ -11487,33 +11502,33 @@
         case 'go': closePopups(); await H.restore(val); break;
         case 'put': { const [id, ik, nk] = val.split('|'); closePopups(); await H.putBack(id, ik, nk ? { to: nk } : {}); break; }
         case 'put-here': { const [id, vk, ik] = val.split('|'); closePopups(); await H.putBack(id, vk, ik ? { here: true, to: ik } : { here: true }); break; }
-        case 'undo': if (H.undoable) { const id = H.undoable.id; H.undoable = null; closePopups(); await H.restore(id, { undo: true, what: 'going back' }); } break;
+        case 'undo': if (H.undoable) { const id = H.undoable.id; H.undoable = null; closePopups(); await H.restore(id, { undo: true, what: 'back' }); } break;
         case 'whole': this.ikey = null; this.render(); break;
         case 'bring': closePopups(); await H.bringBack(val); break;
         case 'bring-now': {   // (deleted just now: its Undo, staying on the page shown)
           const b = +val, name = (Pages.info.get(b) || {}).name || '';
           closePopups();
           if (!Pages.purges.has(b)) {   // (its Undo ended since the list was drawn: its kept version, once noted as deleted)
-            if (Pages.ids().includes(b)) { toast(`“${name}” is back.`, { noTranslate: true }); break; }   // (another device brought it back meanwhile)
+            if (Pages.ids().includes(b)) { toast(ui('history.pageBack', { name }), { noTranslate: true }); break; }   // (another device brought it back meanwhile)
             let d = null;
             for (let i = 0; i < 20 && !d; i++) { d = (await H.deletedPages()).find(x => x.b === b && x.id); if (!d) await sleep(150); }
-            if (d) await H.bringBack(d.id); else toast('Couldn’t bring that page back. Try again in a moment.');
+            if (d) await H.bringBack(d.id); else toast(ui('history.bringBackFailed'));
             break;
           }
           await Pages.undrop([b], Pages.ids().concat(b), () => {});
-          if (Pages.ids().includes(b)) toast(`“${name}” is back.`, { noTranslate: true });
+          if (Pages.ids().includes(b)) toast(ui('history.pageBack', { name }), { noTranslate: true });
           break;
         }
         case 'retry': await H.reload(); await this.loadExtras(); this.render(); if (this.beside) Settings.render(); break;
         case 'others': this.showOthers = !this.showOthers; this.render(); break;
         case 'save': {
-          const r = await dialog({ title: 'Save this version', message: 'It’s kept until you delete it.', input: { label: 'Name (optional)', placeholder: 'Monday setup', maxlength: 60 }, actions: [{ label: 'Save', value: true, kind: 'primary' }, { label: 'Cancel', value: false }] });
-          if (r && r.value) { const id = await H.save(r.text); toast(id ? 'Version saved.' : 'Couldn’t save this version. Try again.'); }
+          const r = await dialog({ title: ui('history.sheet.saveTitle'), message: ui('history.sheet.saveMessage'), input: { label: ui('history.sheet.saveName'), placeholder: ui('history.sheet.savePlaceholder'), maxlength: 60 }, actions: [{ label: ui('history.sheet.saveButton'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
+          if (r && r.value) { const id = await H.save(r.text); toast(ui(id ? 'history.versionSaved' : 'history.saveFailed')); }
           break;
         }
         case 'folder-go': {
           let exp;
-          try { exp = await H.readFolderFile(val); } catch (e) { toast('Couldn’t read that copy: ' + ((e && e.message) || e)); break; }
+          try { exp = await H.readFolderFile(val); } catch (e) { toast(ui('history.copyReadFailed', { why: String((e && e.message) || e) })); break; }
           closePopups();
           await H.restore({ exp });
           break;
@@ -13378,11 +13393,15 @@
   // again) and its Undo then covers every round it has shown; a plain "Updated from …" gets a new node at most once a
   // minute. The page shown only: other pages change quietly and say so once when next shown (pageShown).
   const MergeUI = {
-    t: null, text: '', newAt: 0, plainAt: 0, ops: [], swaps: [], from: [], timer: 0, said: [], round: 0, left: null,
-    nameOf(d) {
-      return String(Link.names()[d] || 'another device');
+    t: null, text: '', plain: false, newAt: 0, plainAt: 0, ops: [], swaps: [], from: [], timer: 0, said: [], round: 0, left: null,
+    // A device's name, or "another device". cap: at the start of a sentence, "The laptop" or "Another device".
+    nameOf(d, cap) {
+      const n = Link.names()[d];
+      if (!n) return ui(cap ? 'merge.anotherDeviceStart' : 'common.anotherDevice');
+      const s = String(n);
+      return cap ? s.charAt(0).toUpperCase() + s.slice(1) : s;
     },
-    names(list, cap) { const s = andList(Array.from(new Set(list)).map(d => this.nameOf(d))); return cap ? s.charAt(0).toUpperCase() + s.slice(1) : s; },
+    names(list, cap) { return ui.list(Array.from(new Set(list)).map((d, i) => this.nameOf(d, cap && !i))); },
     shown(summary, seed = {}) {
       if (!summary || !summary.pages) return;
       this.round++;
@@ -13390,15 +13409,15 @@
       // pages added and deleted (not the untouched placeholder, nor this device's own pages when switching boards, nor a
       // deletion made on this device: in an earlier stay in this folder, sent as it left)
       const added = Object.values(pages).filter(p => p.added), deleted = Object.entries(pages).filter(([, p]) => p.deleted && !p.here && !(p.from.length && p.from.every(d => d === devKey())));
-      if ((summary.placeholder || Object.values(pages).some(p => p.placeholder)) && added.length) this.say(`The board from ${this.names(summary.from)} is here.`);
-      else if (added.length) this.say(added.length === 1 ? `“${added[0].name}” was added on ${this.names(added[0].from.length ? added[0].from : summary.from)}.` : `${added.length} pages were added on ${this.names(summary.from)}.`);
+      if ((summary.placeholder || Object.values(pages).some(p => p.placeholder)) && added.length) this.say(ui('merge.boardHere', { names: this.names(summary.from) }));
+      else if (added.length) this.say(added.length === 1 ? ui('merge.pageAdded', { name: added[0].name, names: this.names(added[0].from.length ? added[0].from : summary.from) }) : ui('merge.pagesAdded', { n: added.length, names: this.names(summary.from) }));
       // (pages deleted on another device: one message, with one Undo, however many. The Undo stays on the page shown:
       // the page shown deleted elsewhere was left first, see Link's step 11, and its Undo goes back to it)
       if (deleted.length) {
         const by = this.names(Array.from(new Set(deleted.flatMap(([, p]) => (p.from.length ? p.from : summary.from)))));
-        const left = deleted.some(([uid]) => uid === this.left), bs = deleted.slice().sort((x, y) => (y[0] === this.left) - (x[0] === this.left)).map(([, p]) => p.b), one = deleted.length === 1 ? `“${deleted[0][1].name}” was deleted on ${by}.` : `${deleted.length} pages were deleted on ${by}.`;
-        if (locked) this.say(one + (deleted.length === 1 ? ' Find it in Board history › Deleted pages.' : ' Find them in Board history › Deleted pages.'));
-        else this.say(one, { action: 'Undo', pages: true, timeout: PAGE_UNDO_MS, onAction: () => Pages.undrop(bs, Pages.ids().concat(bs), left ? undefined : () => {}) });
+        const left = deleted.some(([uid]) => uid === this.left), bs = deleted.slice().sort((x, y) => (y[0] === this.left) - (x[0] === this.left)).map(([, p]) => p.b), v = deleted.length === 1 ? { name: deleted[0][1].name, names: by } : { n: deleted.length, names: by };
+        if (locked) this.say(ui(deleted.length === 1 ? 'merge.pageDeletedFind' : 'merge.pagesDeletedFind', v));
+        else this.say(ui(deleted.length === 1 ? 'merge.pageDeleted' : 'merge.pagesDeleted', v), { action: ui('common.undo'), pages: true, timeout: PAGE_UNDO_MS, onAction: () => Pages.undrop(bs, Pages.ids().concat(bs), left ? undefined : () => {}) });
       }
       for (const [uid, p] of Object.entries(pages)) if (p.back && uid !== mine && !p.added) this.say(this.back(p, p.from.length ? p.from : summary.from));
       for (const x of summary.style || []) { const t = this.style(x); if (t) this.say(t); }
@@ -13412,42 +13431,45 @@
       const by = area.from.length ? area.from : summary.from, ops = (seed.ops || []).filter(o => Keys.parse(o.key).board === S.boardId || (pinHere && pinOps(o)));
       const skip = new Set((seed.skip || (summary.undo && summary.undo.skip) || []));
       const seedHere = { ops: ops.filter(o => !skip.has(o.key)), swaps: (seed.swaps || []).filter(w => w.page === mine), from: by };
-      let text, button = 'Undo';
+      let text, plain = false, button = ui('common.undo');
       const hc = area === here ? here.clashes : [], clash = hc.find(c => !c.arrived) || hc[0];
       if (area.back) text = this.back(area, by), button = null;
-      else if (area.undone) { text = area.mineUndone ? `${this.names(by, true)} undid the changes from this device.` : `${this.names(by, true)} undid the latest changes.`; button = 'Redo'; }
+      else if (area.undone) { text = ui(area.mineUndone ? 'merge.undidMine' : 'merge.undidLatest', { names: this.names(by, true) }); button = ui('merge.redo'); }
       else if (clash) text = this.clashLine(clash, by);
-      else if (area.renamed) text = `This page was also renamed on ${this.names([area.renamed.by])}. It’s called “${area.renamed.name}” now.`;
-      else text = `Updated from ${this.names(by)}.`;
+      else if (area.renamed) text = ui('merge.renamed', { device: this.names([area.renamed.by]), name: area.renamed.name });
+      else text = ui('merge.updated', { names: this.names(by) }), plain = true;
       // (nothing written here to undo: the device whose text stayed in the window, where the copy arrived made elsewhere)
       if (!seedHere.ops.length && !seedHere.swaps.length) button = null;
-      if (locked || !button) { this.merge(text, null, seedHere); return; }   // (locked: no Undo; Board history has it)
-      this.merge(text, button, seedHere);
+      if (locked || !button) { this.merge(text, null, seedHere, plain); return; }   // (locked: no Undo; Board history has it)
+      this.merge(text, button, seedHere, plain);
     },
     // "Notes was changed here and on the laptop at once. Both versions are kept." A pin's, or an older device's typing in a
     // window that shows a pin: the pin's name, in quotes.
     clashLine(c, by) {
       const pin = c.pin ? Pins.byWid(c.pin) : c.wid && Pins.byWid(c.wid), w = getWidget(c.widgetId);
-      const name = pin ? `“${pin.inst.name}”` : w ? w.name : 'A window', others = (c.devs || []).filter(d => d && d !== devKey());
+      const name = pin ? pin.inst.name : w ? w.name : null, others = (c.devs || []).filter(d => d && d !== devKey());
       const both = Array.from(new Set((c.devs || []).filter(Boolean))).map(d => this.nameOf(d));
-      return c.mine || both.length < 2 ? `${name} was changed here and on ${this.names(others.length ? others : by)} at once. Both versions are kept.`
-        : `${name} was changed on ${both.length === 2 ? `${both[0]} and on ${both[1]}` : andList(both)} at once. Both versions are kept.`;
+      if (c.mine || both.length < 2) return ui(pin ? 'merge.clashHerePin' : name != null ? 'merge.clashHere' : 'merge.clashHereWindow', { name, names: this.names(others.length ? others : by) });
+      if (both.length === 2) return ui(pin ? 'merge.clashTwoPin' : name != null ? 'merge.clashTwo' : 'merge.clashTwoWindow', { name, first: both[0], second: both[1] });
+      return ui(pin ? 'merge.clashManyPin' : name != null ? 'merge.clashMany' : 'merge.clashManyWindow', { name, names: ui.list(both) });
     },
     // The theme, accent color or default widget language changed on another device ({by, theme, accent, accentColor,
     // widgetLanguage; an older release's letters says nothing}): they are the whole board's, on every device. No Undo:
     // changing it back in Settings is one tap, and syncs. The accent is named as it shows now (accentShown): "a custom
     // one" for a custom color.
     style(x) {
-      const a = ('accent' in x || 'accentColor' in x) && accentNow(), accent = a && (a[0] === '#' ? 'a custom one' : accentName(a));
-      const theme = { light: 'Light', dark: 'Dark', system: 'Auto' }[x.theme];
+      const a = ('accent' in x || 'accentColor' in x) && accentNow(), custom = !!a && a[0] === '#', accent = a && !custom ? accentName(a) : '';
+      const theme = { light: 'look.theme.light', dark: 'look.theme.dark', system: 'look.theme.auto' }[x.theme];
       const lang = Merge.LANGS.includes(x.widgetLanguage) ? LANG_NAMES[x.widgetLanguage] : null;
-      const what = andList([theme && `the theme to ${theme}`, accent && `the accent color to ${accent}`, lang && `the default widget language to ${lang}`].filter(Boolean));
-      return what ? `${this.names([x.by], true)} changed ${what}.` : '';
+      // (a whole row for each set of changes; a custom accent has its own rows)
+      const row = theme ? (a ? (lang ? (custom ? 'merge.styleAllCustom' : 'merge.styleAll') : custom ? 'merge.styleThemeAccentCustom' : 'merge.styleThemeAccent') : lang ? 'merge.styleThemeLanguage' : 'merge.styleTheme')
+        : a ? (lang ? (custom ? 'merge.styleAccentCustomLanguage' : 'merge.styleAccentLanguage') : custom ? 'merge.styleAccentCustom' : 'merge.styleAccent') : lang ? 'merge.styleLanguage' : '';
+      return row ? ui(row, { device: this.names([x.by], true), theme: theme ? ui(theme) : '', accent, lang: lang || '' }) : '';
     },
     // A page deleted here is back: brought back on another device (its Undo, Bring back), or changed there before the
     // deletion reached it (Merge.plan's back).
     back(p, by) {
-      return p.back === 'returned' ? `“${p.name}” was brought back on ${this.names(by)}.` : `“${p.name}” is back. It was changed on ${this.names(by)} before the deletion reached it.`;
+      return ui(p.back === 'returned' ? 'merge.broughtBack' : 'merge.backAfterChange', { name: p.name, names: this.names(by) });
     },
     // Another merge toast, shown at once: it replaces the merge toasts of earlier rounds that are up. (One round that
     // deletes or adds pages and changes the page shown says each.)
@@ -13456,12 +13478,12 @@
     dropSaid() { this.said = this.said.filter(t => { if (t.round === this.round) return t.isConnected; if (t.isConnected) t.remove2(); return false; }); },
     // The merge toast of the page shown: updated in place, or a new one. (A plain "Updated from …" gets a new node at
     // most once a minute: until then it joins the toast that is up, which keeps its text if it says more.)
-    merge(text, button, seed) {
+    // (plain: a plain "Updated from …", set by shown)
+    merge(text, button, seed, plain = false) {
       const up = this.t && this.t.isConnected && this.t.board === S.boardId;
-      const plain = /^Updated from /.test(text);
       const run = () => { const o = this.ops, w = this.swaps, f = this.from; this.drop(); this.undo(o, w, f); };
       if (up && (this.text === text || (plain && Date.now() - this.newAt < Link.waits.toast))) {
-        if (/^Updated from /.test(this.text)) { $('span', this.t).textContent = text; this.text = text; }
+        if (this.plain) { $('span', this.t).textContent = text; this.text = text; this.plain = plain; }
         this.ops = this.ops.concat(seed.ops); this.swaps = this.swaps.concat(seed.swaps); this.from = this.from.concat(seed.from);
         // (a round that brought something to undo, joining a message that had nothing: its Undo is added in place)
         if (button && !$('button', this.t)) { const b = document.createElement('button'); b.textContent = button; b.addEventListener('click', () => { const t = this.t; run(); if (t && t.isConnected) t.remove2(); }); this.t.appendChild(b); }
@@ -13469,7 +13491,7 @@
         return;   // (a plain "Updated from …" gets a new message at most once a minute: until then the page changes quietly)
       } else {
         this.drop(); this.dropSaid();
-        this.ops = seed.ops; this.swaps = seed.swaps; this.from = seed.from; this.text = text; this.newAt = Date.now();
+        this.ops = seed.ops; this.swaps = seed.swaps; this.from = seed.from; this.text = text; this.plain = plain; this.newAt = Date.now();
         if (plain) this.plainAt = this.newAt;
         this.t = toast(text, button ? { action: button, timeout: 0, onAction: run, noTranslate: true } : { timeout: 0, noTranslate: true });
         this.t.board = S.boardId;   // (an Undo of this page: it goes when another page is shown)
@@ -13487,11 +13509,11 @@
       const b = S.boardId;
       // (and the pins among its records: the version holds them, with their content then)
       const pins = Array.from(new Set(ops.map(o => Keys.parse(o.key)).filter(k => /^(pin|pdata|pconf)$/.test(k.kind)).map(k => ((S.pins.get(k.ikey) || {}).inst || {}).wid).filter(Boolean)));
-      await BoardHistory.before('undo', `Before undoing the changes from ${this.names(from)}`, { pins });
+      await BoardHistory.before('undo', { code: 'undoSync', values: { names: Array.from(new Set(from)).map(d => String(Link.names()[d] || '')) } }, { pins });
       if (b !== S.boardId) return;
       const keys = Array.from(new Set(ops.map(o => o.key)));
       let cur = [];
-      try { cur = await Store.getMany(keys); } catch (e) { toast('Couldn’t undo that. Try again in a moment.'); return; }
+      try { cur = await Store.getMany(keys); } catch (e) { toast(ui('merge.undoFailed')); return; }
       const now = new Map(keys.map((k, i) => [k, cur[i] || null]));
       // (the copies made for this device's versions: they take the other device's version instead of going)
       const copyKeys = new Set(), swapped = [];
@@ -13520,7 +13542,7 @@
         applyRecord(dk, w.other == null ? undefined : { key: dk, rev: (Known.get(dk) || 0) + 1, value: w.other });
         if (w.other == null) Writer.del(dk); else Writer.put(dk, 'data', w.other, { undo: true });
         if (inst) {
-          const v = Object.assign({}, inst, { copyOf: { wid: S.insts.get(w.orig) ? S.insts.get(w.orig).wid : w.label.wid, from: who, name: this.nameOf(who), at: w.t || Date.now() } });   // (the other device's version, and its own time)
+          const v = Object.assign({}, inst, { copyOf: { wid: S.insts.get(w.orig) ? S.insts.get(w.orig).wid : w.label.wid, from: who, name: String(Link.names()[who] || DATA_NAMES.anotherDevice), at: w.t || Date.now() } });   // (the other device's version, and its own time)
           applyRecord(ik, { key: ik, rev: (Known.get(ik) || 0) + 1, value: v });
           Writer.put(ik, 'inst', v, { undo: true });
         }
@@ -13528,13 +13550,13 @@
       afterBulkApply();
       Picker.renderControls();
       Link.changed(keys, { now: true });   // (a round at once, and this device's file written at once)
-      toast(missed ? 'Undone, except for later changes.' : 'Undone. Your other devices get this too.');
+      toast(ui(missed ? 'merge.undoneExcept' : 'merge.undoneSynced'));
     },
     // A page is shown again: if another device changed it while it wasn't shown here, say so once.
     pageShown(uid) {
       const q = Link.quietNote(uid);
       if (!q || !q.from || !q.from.length) return;
-      toast(`Changed on ${this.names(q.from)} ${when(q.t || q.at)}.`, { action: 'Board history', timeout: 8000, onAction: () => HistorySheet.open(Settings.side || 'left'), noTranslate: true });
+      toast(ui('merge.changedOn', { names: this.names(q.from), when: when(q.t || q.at) }), { action: ui('common.boardHistory'), timeout: 8000, onAction: () => HistorySheet.open(Settings.side || 'left'), noTranslate: true });
     }
   };
 
