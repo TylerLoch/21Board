@@ -133,7 +133,7 @@
   // page1: a new board's first page. pageN: a new page, by its place. copy: a duplicated page. anotherDevice: a copy's
   // device name when that device has none. (Merge.read compares "Page 1" itself, in the merge region.) dataName()
   // fills each {name} from vars.
-  const DATA_NAMES = { page1: 'Page 1', pageN: 'Page {n}', anotherDevice: 'another device', copy: '{name} (copy)' };
+  const DATA_NAMES = { page1: 'Page 1', pageN: 'Page {n}', anotherDevice: 'another device', copy: '{name} (copy)', photo: 'Photo' };   // (photo: a background photo saved with no name)
   const dataName = (key, vars = {}) => DATA_NAMES[key].replace(/\{([A-Za-z0-9]+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m));
   // #endregion
 
@@ -141,13 +141,13 @@
   // first page is "Page 1". Before 2026.11.18-12 it was "My Board", and saved pages keep that name.
   const defaultBoard = (id = 1) => ({ id, name: DATA_NAMES.page1, background: { color: null, pattern: 'none' }, layout: null });
 
-  // Accent colors (Settings › Accent color): [light theme, dark theme, name]. The light theme's shade takes white text
+  // Accent colors (Settings › Accent color): [light theme, dark theme]; its name is the row look.accent.<key> (accentName). The light theme's shade takes white text
   // (4.5:1, on the widgets' #f9fafb too). The dark theme's shade takes dark text (on-accent, #0b1220) and stands out on
   // the window color (6:1 on #1e1e1e). Custom… takes any color (customShades). Pink and Teal went in 2026.11.18-2. Red became Rose in 2026.11.18-3
-  // (its key is still 'red').
+  // (its key is still 'red', and look.accent.red says Rose).
   const ACCENTS = {
-    blue: ['#2563eb', '#60a5fa', 'Blue'], purple: ['#7c3aed', '#a78bfa', 'Purple'], red: ['#db1f48', '#fb7185', 'Rose'],
-    orange: ['#c2410c', '#fb923c', 'Orange'], green: ['#15803d', '#4ade80', 'Green'], slate: ['#475569', '#94a3b8', 'Slate']
+    blue: ['#2563eb', '#60a5fa'], purple: ['#7c3aed', '#a78bfa'], red: ['#db1f48', '#fb7185'],
+    orange: ['#c2410c', '#fb923c'], green: ['#15803d', '#4ade80'], slate: ['#475569', '#94a3b8']
   };
   function mixHex(a, b, t) { // t = share of b
     const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
@@ -174,7 +174,7 @@
     for (let l = l0; contrast(dark, '#1e1e1e') < 6 && l < 1;) dark = at(l = Math.min(1, l + 0.005));
     return [light, dark];
   }
-  // An accent's [light theme, dark theme, name], or null. A key of ACCENTS (own keys only: "constructor", "__proto__"
+  // An accent's [light theme, dark theme], or null. A key of ACCENTS (own keys only: "constructor", "__proto__"
   // and the like from a crafted file don't count), or a custom '#rrggbb', lowercase. The last custom color's shades are
   // cached: the board asks at every redraw.
   let lastCustom = ['', null];
@@ -183,7 +183,7 @@
     if (typeof v !== 'string') return null;
     if (accentKey(v)) return ACCENTS[v];
     if (!/^#[0-9a-f]{6}$/.test(v)) return null;
-    if (lastCustom[0] !== v) lastCustom = [v, customShades(v).concat('Custom')];
+    if (lastCustom[0] !== v) lastCustom = [v, customShades(v)];
     return lastCustom[1];
   }
   const accentOk = v => !!accentOf(v);
@@ -241,9 +241,10 @@
     st.setProperty('--label-open', c);
   }
 
-  // Board background colors (Settings shows them in two rows) and patterns (.pattern-<id> in index.html).
-  const BG_LIGHT = [['#ffffff', 'White'], ['#f3ede1', 'Paper'], ['#e0f2fe', 'Sky'], ['#dcfce7', 'Mint'], ['#fce7f3', 'Blush'], ['#ede9fe', 'Lavender']];
-  const BG_DARK = [['#334155', 'Slate'], ['#1f3a2c', 'Chalkboard'], ['#1e293b', 'Navy'], ['#0a0a0a', 'Black']];
+  // Board background colors (Settings shows them in two rows) and patterns (.pattern-<id> in index.html). Each color's
+  // id names it: the row look.bg.<id> (bgColorName).
+  const BG_LIGHT = [['#ffffff', 'white'], ['#f3ede1', 'paper'], ['#e0f2fe', 'sky'], ['#dcfce7', 'mint'], ['#fce7f3', 'blush'], ['#ede9fe', 'lavender']];
+  const BG_DARK = [['#334155', 'slate'], ['#1f3a2c', 'chalkboard'], ['#1e293b', 'navy'], ['#0a0a0a', 'black']];
   const BG_SWATCHES = BG_LIGHT.concat(BG_DARK);
   // The old Paper (#faf7f0) and Sand (#fef3c7) are now one Paper, a little darker than the old one: a board that has
   // either reads as the new Paper (where its record is applied, and where a file is read). Any other color is kept.
@@ -255,7 +256,7 @@
   // Handwriting and Graph paper came later: an older 21Board shows no pattern for them (and an import there makes it "none").
   const PATTERNS = [['none', 'None'], ['dots', 'Dots'], ['grid', 'Grid'], ['lines', 'Lines'], ['handwriting', 'Handwriting'], ['graph', 'Graph paper']];
   const PATTERN_IDS = PATTERNS.map(p => p[0]);
-  const bgColorName = c => !c ? 'Matches the theme' : (BG_SWATCHES.find(([h]) => h === c) || [0, 'Custom color'])[1];
+  const bgColorName = c => { const s = c && BG_SWATCHES.find(([h]) => h === c); return !c ? ui('look.bg.matchesTheme') : s ? ui('look.bg.' + s[1]) : ui('look.customColor'); };
   // The hint's text and the shaded margins, in shades that suit the board color (light, dark, or the theme's), and
   // the pattern lines (pattern, strong: for the patterns, not drawn for now).
   function bgInk(color) {
@@ -302,11 +303,13 @@
   };
   const svg = (name, cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${cls ? ` class="${cls}"` : ''}>${ICONS[name] || ''}</svg>`;
 
-  // The languages a widget's window can show (its registry entry's languages), each named in its own words, and in
-  // English under Settings' cards. A window's locale for dates (context.locale); the pseudo language's dates are
-  // Russian's, as the SDK's. Merge.LANGS and Merge.normLang are the codes, and a saved one checked.
+  // #region Not words: each language's name in its own words
+  // The languages a widget's window can show (its registry entry's languages), each named in its own words, the same
+  // in every language. Settings' cards also name each one in the board's words, under it (look.lang.<code>).
   const LANG_NAMES = { en: 'English', es: 'Español', ru: 'Русский', uk: 'Українська' };
-  const LANG_IN_ENGLISH = { es: 'Spanish', ru: 'Russian', uk: 'Ukrainian' };
+  // #endregion
+  // A window's locale for dates (context.locale); the pseudo language's dates are Russian's, as the SDK's.
+  // Merge.LANGS and Merge.normLang are the codes, and a saved one checked.
   const LANG_LOCALES = { en: 'en-US', es: 'es-US', ru: 'ru-RU', uk: 'uk-UA', qps: 'ru-RU' };
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -1592,9 +1595,9 @@
     },
     // A picture from the teacher's device: shrunk and re-compressed here (nothing is uploaded anywhere).
     async process(file) {
-      if (!file || !/^image\//.test(file.type || '') && !/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(file.name || '')) throw new Error('Choose a JPEG, PNG, or WebP picture.');
+      if (!file || !/^image\//.test(file.type || '') && !/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(file.name || '')) throw new Error(ui('error.photoType'));
       let bmp;
-      try { bmp = await createImageBitmap(file); } catch (e) { throw new Error('This picture can’t be opened here. Save it as a JPEG or PNG, then try again.'); }
+      try { bmp = await createImageBitmap(file); } catch (e) { throw new Error(ui('error.photoCantOpen')); }
       const long = Math.max(bmp.width, bmp.height), short = Math.min(bmp.width, bmp.height);
       // Long side ≤ 2560, but keep the short side ≥ 1440 (a panorama filling the board stays sharp), within ~6.5 MP.
       let k = Math.min(1, PHOTO_MAX_SIDE / long);
@@ -1620,13 +1623,13 @@
         blob = await enc('image/jpeg', 0.85);
         if (blob && blob.size > 1200000) blob = await enc('image/jpeg', 0.72);
       }
-      if (!blob) throw new Error('Couldn’t use this picture. Try another one.');
+      if (!blob) throw new Error(ui('error.photoCantUse'));
       const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(blob); });
-      return { data, w, h, bytes: blob.size, name: String(file.name || 'Photo').slice(0, 80), addedAt: Date.now() };
+      return { data, w, h, bytes: blob.size, name: String(file.name || DATA_NAMES.photo).slice(0, 80), addedAt: Date.now() };
     },
     async setFromFile(file) {
       // (Preparing it takes a moment: if another page is shown by then, the photo isn't put on that one.)
-      const b = S.boardId, still = () => { if (b !== S.boardId) throw new Error('The page changed. Choose the photo again on the page you want.'); };
+      const b = S.boardId, still = () => { if (b !== S.boardId) throw new Error(ui('error.photoPageChanged')); };
       const m = await this.process(file);
       still();
       if (this.media()) { await BoardHistory.before('photo', 'Before changing the background photo'); still(); }
@@ -1811,7 +1814,7 @@
     const s1 = validScale(next), s0 = boardScale();
     if (!s1) return false;
     if (Math.abs(s1 - s0) < 0.001) return true;
-    if (Inter.active) { toast('Finish moving windows first.'); return false; }
+    if (Inter.active) { toast(ui('common.finishMovingWindows')); return false; }
     const k = s0 / s1;
     for (const [ikey, inst] of S.insts) saveInst(ikey, Object.assign({}, inst, { rect: scaleRect(inst.rect, k) }));
     updateBoard({ scale: s1, layout: canvasFor(s1) });
@@ -1821,7 +1824,7 @@
 
   // Settings → Board shape. Windows outside a smaller board are shown inside it (their saved place is kept).
   function setBoardShape(shape) {
-    if (Inter.active) { toast('Finish moving windows first.'); return false; }
+    if (Inter.active) { toast(ui('common.finishMovingWindows')); return false; }
     updateBoard({ shape: shape === 'free' ? 'free' : '16:9' });
     updateZoom();
     return true;
@@ -1834,9 +1837,9 @@
     hidden: (() => { try { return sessionStorage.getItem('21board-shape-hint') === 'hidden'; } catch (e) { return false; } })(),
     init() {
       this.el = $('#shape-hint');
-      this.el.innerHTML = '<div class="msg"><b>This board is widescreen.</b>Fill the whole window?</div>' +
-        '<div class="acts"><button class="btn primary small" data-act="unlock">Fill the window</button></div>' +
-        `<button class="hide" data-act="hide" aria-label="Hide this tip" title="Hide">${svg('close')}</button>`;
+      this.el.innerHTML = `<div class="msg">${ui.html('shape.hint.text')}</div>` +
+        `<div class="acts"><button class="btn primary small" data-act="unlock">${ui.html('shape.hint.fill')}</button></div>` +
+        `<button class="hide" data-act="hide" aria-label="${esc(ui('shape.hint.hideLabel'))}" title="${esc(ui('shape.hint.hide'))}">${svg('close')}</button>`;
       this.el.addEventListener('click', e => {
         const b = e.target.closest('[data-act]');
         if (!b) return;
@@ -1844,7 +1847,7 @@
           if (Lock.refuse()) return;   // (hidden while locked: update)
           if (!setBoardShape('free')) return;   // refused (someone is moving a window); it said why
           if (Settings.isOpen) Settings.render();
-          toast('The board now fills the window. Change it in Settings › Appearance › Board shape.');
+          toast(ui('shape.filled'));
         }
         else { this.hidden = true; try { sessionStorage.setItem('21board-shape-hint', 'hidden'); } catch (err) { /* private mode */ } }
         this.update();
@@ -1907,22 +1910,22 @@
   }
 
   // What a page's own setting reaches: with Board Sync (section 13b), the page on every device.
-  const pageScope = () => (Link.dir ? 'This page, on all your devices.' : 'This page only.');
+  const pageScope = () => (Link.dir ? ui.html('settings.scope.pageSynced') : ui.html('settings.scope.page'));   // (HTML)
   // Settings → Advanced → Size of windows and menus, and Settings → Appearance → Board shape (both saved with the page).
   function scaleSettingsRow() {
     const sc = boardScale();
-    return `<div class="row"><div><div class="lbl">Size of windows and menus</div><div class="hint">${pageScope()}</div></div>
-        <div class="stepper" role="group" aria-label="Size of windows and menus">
-          <button class="icon" data-act="scale-down" aria-label="Smaller"${sc <= SCALES[0] + 0.001 ? ' disabled' : ''}>−</button>
+    return `<div class="row"><div><div class="lbl">${ui.html('shape.size.title')}</div><div class="hint">${pageScope()}</div></div>
+        <div class="stepper" role="group" aria-label="${esc(ui('shape.size.title'))}">
+          <button class="icon" data-act="scale-down" aria-label="${esc(ui('shape.size.smaller'))}"${sc <= SCALES[0] + 0.001 ? ' disabled' : ''}>−</button>
           <output id="st-scale" aria-live="polite">${Math.round(sc * 100)}%</output>
-          <button class="icon" data-act="scale-up" aria-label="Larger"${sc >= SCALES[SCALES.length - 1] - 0.001 ? ' disabled' : ''}>+</button>
+          <button class="icon" data-act="scale-up" aria-label="${esc(ui('shape.size.larger'))}"${sc >= SCALES[SCALES.length - 1] - 0.001 ? ' disabled' : ''}>+</button>
         </div></div>`;
   }
   // Widescreen (16:9) or Fill (the whole window). The hint is the chosen one's, and only that (Background, in the same
   // section, says what a page's own look reaches).
   function shapeSettingsRow(seg) {
-    const hint = freeShape() ? 'Uses the whole window.' : 'Looks the same on every screen.';
-    return `<div class="row"><div><div class="lbl">Board shape</div><div class="hint">${hint}</div></div>${seg('shape', freeShape() ? 'free' : '16:9', [['16:9', 'Widescreen'], ['free', 'Fill']], false, 'Board shape')}</div>`;
+    const hint = freeShape() ? ui.html('shape.fillHint') : ui.html('shape.widescreenHint');
+    return `<div class="row"><div><div class="lbl">${ui.html('shape.title')}</div><div class="hint">${hint}</div></div>${seg('shape', freeShape() ? 'free' : '16:9', [['16:9', ui.html('shape.widescreen')], ['free', ui.html('shape.fill')]], false, ui('shape.title'))}</div>`;
   }
   function scaleStep(dir) {
     const sc = boardScale();
@@ -5392,12 +5395,12 @@
   // While Board Sync is set up (section 13b), the settings that stay on this device say so (the board's own ones
   // say "This page, on all your devices.": pageScope; the theme, accent color and default widget language, the whole
   // board's, "On all your devices.": allDevices, labelled).
-  const deviceOnly = (pre = '') => (Link.dir ? pre + 'This device only.' : '');
-  const allDevices = () => (Link.dir ? 'On all your devices.' : '');
+  const deviceOnly = () => (Link.dir ? ui.html('settings.scope.device') : '');   // (HTML)
+  const allDevices = () => (Link.dir ? ui.html('settings.scope.allDevices') : '');   // (HTML)
   const labelled = lbl => (Link.dir ? `<div><div class="lbl">${lbl}</div><div class="hint">${allDevices()}</div></div>` : `<div class="lbl">${lbl}</div>`);
   function classroomSettings(sw, seg) {
     const rows = pinnedSettings() + languageSettings() + historyOpenRow() + closeAllRow() + awakeSettings(sw, seg);
-    return rows ? `<h3>Classroom</h3>${rows}` : '';
+    return rows ? `<h3>${ui.html('settings.classroom.title')}</h3>${rows}` : '';
   }
 
   function classroomAct(act, val) {
@@ -5445,7 +5448,7 @@
   }
 
   // Default widget language: the language new windows start in, where their widget has it (openWidget). Open windows
-  // keep theirs. A group of cards (.lang-opt): each language in its own words, and in English under it. Not in the dev
+  // keep theirs. A group of cards (.lang-opt): each language in its own words, and in the board's words under it. Not in the dev
   // window, whose Language does this (LabBridge).
   function languageSettings() {
     if (LAB) return '';
@@ -5453,10 +5456,10 @@
     const card = k => {
       const on = k === cur;
       return `<button class="lang-opt${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-act="widget-language" data-val="${k}"><span class="txt"><b lang="${k}">${LANG_NAMES[k]}</b>` +
-        (LANG_IN_ENGLISH[k] ? `<small>${LANG_IN_ENGLISH[k]}</small>` : '') + '</span>' + (on ? `<span class="tick" aria-hidden="true">${svg('check')}</span>` : '') + '</button>';
+        (k !== 'en' ? `<small>${ui.html('look.lang.' + k)}</small>` : '') + '</span>' + (on ? `<span class="tick" aria-hidden="true">${svg('check')}</span>` : '') + '</button>';
     };
-    return settingsGroup('widget-language', 'Default widget language', `<span lang="${cur}">${LANG_NAMES[cur]}</span>`,
-      `<div class="hint">New windows start in this language.</div><div class="lang-opts" role="radiogroup" aria-label="Default widget language">${Merge.LANGS.map(card).join('')}</div>`,
+    return settingsGroup('widget-language', ui.html('look.lang.title'), `<span lang="${cur}">${LANG_NAMES[cur]}</span>`,
+      `<div class="hint">${ui.html('look.lang.hint')}</div><div class="lang-opts" role="radiogroup" aria-label="${esc(ui('look.lang.title'))}">${Merge.LANGS.map(card).join('')}</div>`,
       { sub: allDevices() });
   }
 
@@ -6268,7 +6271,7 @@
     const open = Settings.groups.has(key), id = 'grp-' + key;
     return `<button class="row disc" data-act="group" data-val="${key}" aria-expanded="${open}" aria-controls="${id}">` +
       `<span class="txt"><span class="lbl">${label}</span>${opts.sub ? `<span class="hint">${opts.sub}</span>` : ''}</span>` +
-      `<span class="val">${'warn' in opts ? `<span class="status-dot warn" id="${id}-warn" role="img" aria-label="${opts.warnLabel || 'Needs a look'}"${opts.warn ? '' : ' hidden'}></span>` : ''}${opts.preview || ''}` +
+      `<span class="val">${'warn' in opts ? `<span class="status-dot warn" id="${id}-warn" role="img" aria-label="${opts.warnLabel || ui.html('settings.needsLook')}"${opts.warn ? '' : ' hidden'}></span>` : ''}${opts.preview || ''}` +
       `${value ? `<span class="v"${opts.valueId ? ` id="${opts.valueId}"` : ''}>${value}</span>` : ''}<span class="chev" aria-hidden="true">${svg('chevRight')}</span></span></button>` +
       `<div class="drawer${opts.inset ? ' inset' : ''}" id="${id}" role="group" aria-label="${label}"${open ? '' : ' hidden'}>${content}</div>`;
   }
@@ -6286,7 +6289,7 @@
     const m = BoardPhoto.media(), im = BoardPhoto.settings(), photoShown = !!(m && im && im.on);
     const tick = on => on ? `<span class="tick" aria-hidden="true">${svg('check')}</span>` : '';
     const radio = on => `role="radio" aria-checked="${on}"`;
-    const swatch = ([c, n]) => { const on = !photoShown && color === c; return `<button class="swatch${on ? ' on' : ''}" style="background:${c}" ${radio(on)} data-act="bg" data-val="${c}" title="${n}" aria-label="${n}">${tick(on)}</button>`; };
+    const swatch = ([c, id]) => { const on = !photoShown && color === c, n = ui.html('look.bg.' + id); return `<button class="swatch${on ? ' on' : ''}" style="background:${c}" ${radio(on)} data-act="bg" data-val="${c}" title="${n}" aria-label="${n}">${tick(on)}</button>`; };
     const auto = !photoShown && !color, custom = !photoShown && isCustom;
     const sunMoon = '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#4b5563"><circle cx="7.6" cy="7.6" r="1.9"/><path d="M7.6 3.4v.7M7.6 11.1v.7M3.4 7.6h.7M11.1 7.6h.7M4.6 4.6l.5.5M10.1 10.1l.5.5M4.6 10.6l.5-.5M10.1 5.1l.5-.5"/></g>' +
       '<path stroke="#e5e7eb" transform="translate(11.2 11.2) scale(.36)" d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>';
@@ -6294,15 +6297,15 @@
     const preview = `<span class="bg-mini" id="bg-preview" style="aspect-ratio:${ratio.toFixed(4)};background-color:${color || 'var(--board-bg)'}">${photoShown
       ? `<span class="ph" style="background-size:${im.fit === 'whole' ? 'contain' : 'cover'};background-position:${photoPosition(im)};--fade:${im.fade}"></span>` : ''}</span>`;
     const content = `<div class="bg-block" id="bg-block"><div class="hint bg-scope">${pageScope()}</div>
-      <div class="swatches" role="radiogroup" aria-label="Background">
-        <button class="swatch auto${auto ? ' on' : ''}" ${radio(auto)} data-act="bg" data-val="" title="Match the theme" aria-label="Match the theme">${sunMoon}${tick(auto)}</button>
+      <div class="swatches" role="radiogroup" aria-label="${esc(ui('look.bg.title'))}">
+        <button class="swatch auto${auto ? ' on' : ''}" ${radio(auto)} data-act="bg" data-val="" title="${esc(ui('look.bg.matchTheme'))}" aria-label="${esc(ui('look.bg.matchTheme'))}">${sunMoon}${tick(auto)}</button>
         ${BG_LIGHT.map(swatch).join('')}<span class="break"></span>${BG_DARK.map(swatch).join('')}
-        <span class="bg-more"><span class="bg-custom"><button class="swatch pill custom${custom ? ' on' : ''}" ${radio(custom)} data-act="bg-custom" title="Choose any color" aria-label="Custom color"><span class="dot"${isCustom ? ` style="background:${color}"` : ''}></span>Custom…${tick(custom)}</button><input type="color" id="set-bg-custom" value="${esc(isCustom ? color : '#88aacc')}" tabindex="-1" aria-hidden="true"></span>
-        ${m ? `<button class="swatch pill photo${photoShown ? ' on' : ''}" ${radio(photoShown)} data-act="photo-show" aria-label="Photo"><span class="pic bg-pic"></span>Photo${tick(photoShown)}</button>`
-          : `<button class="swatch pill photo" data-act="photo-add" title="Add a photo">${svg('image')}Photo…</button>`}</span>
+        <span class="bg-more"><span class="bg-custom"><button class="swatch pill custom${custom ? ' on' : ''}" ${radio(custom)} data-act="bg-custom" title="${esc(ui('look.chooseColor'))}" aria-label="${esc(ui('look.customColor'))}"><span class="dot"${isCustom ? ` style="background:${color}"` : ''}></span>${ui.html('look.custom')}${tick(custom)}</button><input type="color" id="set-bg-custom" value="${esc(isCustom ? color : '#88aacc')}" tabindex="-1" aria-hidden="true"></span>
+        ${m ? `<button class="swatch pill photo${photoShown ? ' on' : ''}" ${radio(photoShown)} data-act="photo-show" aria-label="${esc(ui('look.bg.photo'))}"><span class="pic bg-pic"></span>${ui.html('look.bg.photo')}${tick(photoShown)}</button>`
+          : `<button class="swatch pill photo" data-act="photo-add" title="${esc(ui('look.bg.addPhoto'))}">${svg('image')}${ui.html('look.bg.photoAdd')}</button>`}</span>
       </div>
       ${photoShown ? photoRow() : ''}</div>`;
-    return settingsGroup('bg', 'Background', esc(photoShown ? 'Photo' : bgColorName(color)), content, { preview, valueId: 'bg-color-name' });
+    return settingsGroup('bg', ui.html('look.bg.title'), esc(photoShown ? ui('look.bg.photo') : bgColorName(color)), content, { preview, valueId: 'bg-color-name' });
   }
   /* Patterns (removed 2026-11-16; uncomment to bring them back): their tiles in the Background group, after the
      swatches, with a "pattern" case in Settings.act. (PATTERNS still names them; their CSS is in index.html.)
@@ -6311,6 +6314,8 @@
     `<div class="pat-tiles${photoShown ? ' disabled' : ''}" role="radiogroup" aria-label="Pattern">${PATTERNS.map(([p, n]) => { const on = p === pattern;
       return `<button class="pat-tile${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-act="pattern" data-val="${p}"${photoShown ? ' disabled' : ''}><span class="pv${p === 'none' ? '' : ' pattern-' + p}" style="${look}"></span>${n}${tick(on)}</button>`; }).join('')}</div>`
   */
+  // An accent's name, from its key in ACCENTS. Board Sync's message names it too (style, section 13d).
+  const accentName = k => ui('look.accent.' + k);
   // Settings → Appearance → Accent color: the six, then Custom…, one radio group drawn like Background's. Custom… is
   // checked while the accent is a '#rrggbb'. Every choice and Custom…'s dot show this theme's shade. A tap on Custom…
   // lands on the color input laid over it, and the device's picker opens at the custom color, or else at the accent's
@@ -6319,9 +6324,9 @@
     const cur = accentNow(), shade = a => a[resolvedTheme() === 'dark' ? 1 : 0], custom = cur[0] === '#';
     const tick = on => on ? `<span class="tick" aria-hidden="true">${svg('check')}</span>` : '';
     const colors = Object.entries(ACCENTS).map(([k, a]) => { const on = cur === k;
-      return `<button class="swatch${on ? ' on' : ''}" style="background:${shade(a)}" role="radio" aria-checked="${on}" data-act="accent" data-val="${k}" title="${a[2]}" aria-label="${a[2]} accent">${tick(on)}</button>`; }).join('');
-    return `<div class="row stack accent-row">${labelled('Accent color')}
-          <div class="swatches" role="radiogroup" aria-label="Accent color">${colors}<span class="accent-custom"><button class="swatch pill custom${custom ? ' on' : ''}" role="radio" aria-checked="${custom}" data-act="accent-custom" data-val="custom" title="Choose any color" aria-label="Custom color"><span class="dot"${custom ? ` style="background:${shade(accentOf(cur))}"` : ''}></span>Custom…${tick(custom)}</button><input type="color" id="set-accent-custom" value="${custom ? cur : accentOf(cur)[0]}" tabindex="-1" aria-hidden="true"></span></div></div>`;
+      return `<button class="swatch${on ? ' on' : ''}" style="background:${shade(a)}" role="radio" aria-checked="${on}" data-act="accent" data-val="${k}" title="${esc(accentName(k))}" aria-label="${esc(ui('look.accent.swatchLabel', { color: accentName(k) }))}">${tick(on)}</button>`; }).join('');
+    return `<div class="row stack accent-row">${labelled(ui.html('look.accent.title'))}
+          <div class="swatches" role="radiogroup" aria-label="${esc(ui('look.accent.title'))}">${colors}<span class="accent-custom"><button class="swatch pill custom${custom ? ' on' : ''}" role="radio" aria-checked="${custom}" data-act="accent-custom" data-val="custom" title="${esc(ui('look.chooseColor'))}" aria-label="${esc(ui('look.customColor'))}"><span class="dot"${custom ? ` style="background:${shade(accentOf(cur))}"` : ''}></span>${ui.html('look.custom')}${tick(custom)}</button><input type="color" id="set-accent-custom" value="${custom ? cur : accentOf(cur)[0]}" tabindex="-1" aria-hidden="true"></span></div></div>`;
   }
   // Settings → Appearance → Background, with the photo picked: the picture (tap it to choose the part that stays in
   // view), Fit, Fade, and Change… / Remove.
@@ -6331,14 +6336,14 @@
     const g = photoThumbGeometry(m, im), fill = im.fit === 'fill';
     // Shaped like the board, but never taller than about 200 px (a portrait window would make it huge).
     return `<div class="photo-edit">
-        ${fill ? '<div class="hint">Tap the part that should stay in view.</div>' : ''}
-        <div class="photo-thumb${fill ? ' pick' : ''}" id="photo-thumb"${fill ? ' role="button" tabindex="0" aria-label="Choose the part of the photo that stays in view. Tap it or use the arrow keys."' : ' role="img" aria-label="Background photo"'}
+        ${fill ? `<div class="hint">${ui.html('photo.focusHint')}</div>` : ''}
+        <div class="photo-thumb${fill ? ' pick' : ''}" id="photo-thumb"${fill ? ` role="button" tabindex="0" aria-label="${esc(ui('photo.focusLabel'))}"` : ` role="img" aria-label="${esc(ui('photo.thumbLabel'))}"`}
           style="aspect-ratio:${g.ratio.toFixed(4)};width:min(100%, ${Math.round(200 * g.ratio)}px);background-size:${fill ? 'cover' : 'contain'};background-position:${photoPosition(im)};--fade:${im.fade}">
           ${fill ? `<span class="focus" style="left:${(g.mx * 100).toFixed(2)}%;top:${(g.my * 100).toFixed(2)}%"></span>` : ''}</div>
         <div class="photo-ctrls">
-          <div class="line"><span>Fit</span>${segHTML('photo-fit', im.fit, [['fill', 'Fill the board'], ['whole', 'Whole photo']], false, 'Fit')}</div>
-          <label class="line"><span>Fade</span><input type="range" id="photo-fade" min="0" max="70" step="5" value="${Math.round(im.fade * 100)}" aria-label="Fade the photo"></label>
-          <div class="line end"><button class="btn small" data-act="photo-add">Change…</button><button class="btn small danger" data-act="photo-remove">Remove</button></div>
+          <div class="line"><span>${ui.html('photo.fit.title')}</span>${segHTML('photo-fit', im.fit, [['fill', ui.html('photo.fit.fill')], ['whole', ui.html('photo.fit.whole')]], false, ui('photo.fit.title'))}</div>
+          <label class="line"><span>${ui.html('photo.fade')}</span><input type="range" id="photo-fade" min="0" max="70" step="5" value="${Math.round(im.fade * 100)}" aria-label="${esc(ui('photo.fadeLabel'))}"></label>
+          <div class="line end"><button class="btn small" data-act="photo-add">${ui.html('photo.change')}</button><button class="btn small danger" data-act="photo-remove">${ui.html('photo.remove.button')}</button></div>
         </div>
       </div>`;
   }
@@ -6361,28 +6366,32 @@
   // The widget dev window shows only the release and the storage line: in an AI tool's preview it runs on the tool's
   // site, and the pictures and texts would have to come from 21Board's (see FONT_HERE).
   // note: the board isn't being saved (SaveNote), so the storage line is left out.
-  const ABOUT_LICENSES = [['code-license', 'Code', 'Apache 2.0', 'LICENSE'], ['docs-license', 'Docs', 'CC BY 4.0', 'LICENSE-DOCS']];
+  // The names of fonts, licenses, and makers stay as they are. A { row } is words: its row (aboutText).
+  // #region Not words: font, license, and maker names
+  const ABOUT_LICENSES = [['code-license', 'about.license.code', 'Apache 2.0', 'LICENSE'], ['docs-license', 'about.license.docs', 'CC BY 4.0', 'LICENSE-DOCS']];
   const OFL = 'SIL Open Font License 1.1';
-  const ABOUT_FONTS = [['Inter', 'by Rasmus Andersson and the Inter Project Authors', OFL],
-    ['Excalifont', 'by Excalidraw', OFL], ['Crayon Libre', 'by GGBotNet', 'CC0 1.0'],
-    ['Weather data', 'by Open-Meteo', 'CC BY 4.0'], ['Weather data', 'by the National Weather Service', 'Public domain'],
-    ['Emoji data', 'by emojibase-data', 'MIT'], ['Emoji names', 'by Unicode CLDR', 'Unicode License v3']];   // (the fonts, the Weather widget's two sources, then the emoji picker's data: sdk/emoji/LICENSE.txt)
+  const ABOUT_FONTS = [['Inter', { row: 'about.credit.inter' }, OFL],
+    ['Excalifont', { row: 'about.credit.excalifont' }, OFL], ['Crayon Libre', { row: 'about.credit.crayonLibre' }, 'CC0 1.0'],
+    [{ row: 'about.credit.weatherData' }, { row: 'about.credit.openMeteo' }, 'CC BY 4.0'], [{ row: 'about.credit.weatherData' }, { row: 'about.credit.nws' }, { row: 'about.credit.publicDomain' }],
+    [{ row: 'about.credit.emojiData' }, { row: 'about.credit.emojibase' }, 'MIT'], [{ row: 'about.credit.emojiNames' }, { row: 'about.credit.cldr' }, 'Unicode License v3']];   // (the fonts, the Weather widget's two sources, then the emoji picker's data: sdk/emoji/LICENSE.txt)
+  // #endregion
+  const aboutText = x => (typeof x === 'string' ? x : ui.html(x.row));
   function aboutSettings(note) {
     // (Each on a line of its own: the release, the offline copy when it is another build (refreshStatus), where work is stored.)
-    const release = `<div class="about"><span>21Board <span id="st-version">${esc(RELEASE)}</span> · Widget SDK protocol ${SDK_PROTOCOL}</span><span id="st-cache"></span>${note ? '' : `
-      <span>${Link.dir ? 'Your work is stored only on this device and in your school Google Drive.' : 'Your work is stored only on this device.'}</span>`}</div>`;
+    const release = `<div class="about"><span>${ui.html('about.release', { release: ui.raw(`<span id="st-version">${esc(RELEASE)}</span>`), protocol: SDK_PROTOCOL })}</span><span id="st-cache"></span>${note ? '' : `
+      <span>${Link.dir ? ui.html('about.storedSynced') : ui.html('about.stored')}</span>`}</div>`;
     const content = LAB ? release : `<div class="about-top">
-        <img class="about-gear" src="icons/gear-21.png" alt="21 gear">
-        <p class="about-made">Made with Love and Stubbornness by the CCSD21 Technology Services team at Gill Center, Wheeling, Illinois, USA</p>
+        <img class="about-gear" src="icons/gear-21.png" alt="${esc(ui('about.gearAlt'))}">
+        <p class="about-made">${ui.html('about.made')}</p>
         ${release}</div>
-      <h4>License</h4>
-      <p class="about-line">© 2026 Community Consolidated School District 21</p>
-      ${ABOUT_LICENSES.map(([key, label, name, file]) => settingsGroup(key, label, esc(name), `<div class="license-text" data-file="${file}"><p class="hint">Loading…</p></div>`)).join('')}
-      <h4>Credits</h4>
-      <ul class="about-credits">${ABOUT_FONTS.map(([font, maker, license]) => `<li><b>${font}</b> ${maker} <span>${license}</span></li>`).join('')}
-        <li>YouTube, Google Drive, and Google Slides are trademarks of Google LLC. Vimeo is a trademark of Vimeo.com, Inc.</li></ul>
-      <img class="about-goat" src="icons/goat.png" alt="Goat">`;
-    return settingsGroup('about', 'About', '', content, { sub: `Version ${esc(BOARD_VERSION)}`, inset: true });
+      <h4>${ui.html('about.license.title')}</h4>
+      <p class="about-line">${ui.html('about.copyright')}</p>
+      ${ABOUT_LICENSES.map(([key, label, name, file]) => settingsGroup(key, ui.html(label), esc(name), `<div class="license-text" data-file="${file}"><p class="hint">${ui.html('about.loading')}</p></div>`)).join('')}
+      <h4>${ui.html('about.credits.title')}</h4>
+      <ul class="about-credits">${ABOUT_FONTS.map(([font, maker, license]) => `<li><b>${aboutText(font)}</b> ${aboutText(maker)} <span>${aboutText(license)}</span></li>`).join('')}
+        <li>${ui.html('about.trademarks')}</li></ul>
+      <img class="about-goat" src="icons/goat.png" alt="${esc(ui('about.goatAlt'))}">`;
+    return settingsGroup('about', ui.html('about.title'), '', content, { sub: ui.html('about.version', { version: BOARD_VERSION }), inset: true });
   }
   // About's license texts, read from the offline copy the first time their group opens, then kept for this tab. They
   // are shown as paragraphs that flow to the width of Settings (the files break their lines for a text editor), except
@@ -6419,7 +6428,7 @@
     },
     show(el, file) {
       const put = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
-      const note = location.protocol === 'file:' ? `Can’t show the license here. See the ${file} file.` : 'Can’t load the license. Try again online.';
+      const note = location.protocol === 'file:' ? ui('about.license.cantShow', { file }) : ui('about.license.cantLoad');
       el.replaceChildren(...(this.paras[file] ? this.paras[file].map(q => put(q.head ? 'h5' : 'p', q.text)) : [put('p', note, 'hint')]));
     }
   };
@@ -6476,7 +6485,7 @@
     .replace(/<button class="swatch[^"]*" style="[^"]*" role="radio" aria-checked="\w+" data-act="accent"/g, '<button data-act="accent"')
     .replace(/(data-act="accent"[^>]*>)<span class="tick" aria-hidden="true"><svg[^>]*>[\s\S]*?<\/svg><\/span>/g, '$1')
     .replace(/<button class="swatch pill custom[^"]*" role="radio" aria-checked="\w+" data-act="accent-custom"([^>]*><span class="dot")[^>]*>/, '<button data-act="accent-custom"$1>')
-    .replace(/(data-act="accent-custom"[^>]*><span class="dot"><\/span>Custom…)<span class="tick" aria-hidden="true"><svg[^>]*>[\s\S]*?<\/svg><\/span>/, '$1')
+    .replace(/(data-act="accent-custom"[^>]*><span class="dot"><\/span>[^<]*)<span class="tick" aria-hidden="true"><svg[^>]*>[\s\S]*?<\/svg><\/span>/, '$1')
     .replace(/(id="set-accent-custom" value=")[^"]*/, '$1')
     .replace(/<button class="lang-opt[^"]*" role="radio" aria-checked="\w+" data-act="widget-language"/g, '<button data-act="widget-language"')
     .replace(/(data-act="widget-language"[^>]*><span class="txt">[\s\S]*?<\/span>)<span class="tick" aria-hidden="true"><svg[^>]*>[\s\S]*?<\/svg><\/span>/g, '$1')
@@ -6637,7 +6646,7 @@
         e.target.value = '';
         if (!f) return;
         try { await BoardPhoto.setFromFile(f); }
-        catch (err) { await dialog({ title: 'Can’t use this picture', message: err.message, actions: [{ label: 'OK', value: true, kind: 'primary' }] }); }
+        catch (err) { await dialog({ title: ui('photo.cantUse'), message: err.message, actions: [{ label: ui('common.ok'), value: true, kind: 'primary' }] }); }
         if (this.isOpen) this.render();
       });
       // Developer mode's Upload file… (made here, so a page from another build can't be without it).
@@ -6649,7 +6658,7 @@
         e.target.value = '';
         if (!f) return;
         try { await DevFiles.add(f, this.side); }
-        catch (err) { await dialog({ title: 'Can’t use this file', message: err.message, actions: [{ label: 'OK', value: true, kind: 'primary' }] }); }
+        catch (err) { await dialog({ title: ui('settings.dev.cantUse'), message: err.message, actions: [{ label: ui('common.ok'), value: true, kind: 'primary' }] }); }
         if (this.isOpen) this.render();
       });
     },
@@ -6706,73 +6715,74 @@
         const widget = getWidget(i.widgetId), pinned = Pins.ofWin(ikey);
         // (a window that shows a pin: the pin's name, Pinned · Open or Closed, Open, and no Delete: Unpin is in Settings › Pinned.
         // Its widget not installed: Widget not installed, and no Open either.)
-        if (pinned) return `<div class="inst"><span class="widget-icon" style="--c:${esc(widget ? widget.color : '#9ca3af')}">${widget ? widget.icon : svg('widget')}</span><div class="meta"><b translate="no">${esc(pinned.inst.name)}</b><span>${widget ? `Pinned · ${i.open ? 'Open' : 'Closed'}` : 'Widget not installed'}</span></div>` +
-          (widget && !i.open ? `<button class="icon" data-act="inst-open" data-val="${esc(ikey)}" title="Open" aria-label="Open ${esc(pinned.inst.name)}">${svg('open')}</button>` : '') + '</div>';
+        if (pinned) return `<div class="inst"><span class="widget-icon" style="--c:${esc(widget ? widget.color : '#9ca3af')}">${widget ? widget.icon : svg('widget')}</span><div class="meta"><b translate="no">${esc(pinned.inst.name)}</b><span>${widget ? (i.open ? ui.html('settings.windows.pinnedOpen') : ui.html('settings.windows.pinnedClosed')) : ui.html('common.widgetNotInstalled')}</span></div>` +
+          (widget && !i.open ? `<button class="icon" data-act="inst-open" data-val="${esc(ikey)}" title="${esc(ui('settings.windows.open'))}" aria-label="${esc(ui('settings.windows.openLabel', { name: pinned.inst.name }))}">${svg('open')}</button>` : '') + '</div>';
         const name = `${widget ? widget.name : i.widgetId}${i.n > 1 || !widget ? ' ' + i.n : ''}`;
-        const status = !widget ? 'Widget not installed' : i.open ? 'Open' : 'Closed';
+        const status = !widget ? ui.html('common.widgetNotInstalled') : i.open ? ui.html('settings.windows.stateOpen') : ui.html('settings.windows.stateClosed');
         const unsaved = Store.failed || (Writer.failing && ['inst', 'data', 'conf'].some(k => Writer.pending.has(Keys[k](S.boardId, ikey))));
         const app = widget && widget.external;   // a district app: its work isn't the board's (README, "District apps")
         return `<div class="inst"><span class="widget-icon" style="--c:${esc(widget ? widget.color : '#9ca3af')}">${widget ? widget.icon : svg('widget')}</span>` +
-          `<div class="meta"><b>${esc(name)}</b><span>${status}${app ? ` · ${esc(widget.name)} keeps its own work on this device${unsaved ? ' · window not saved' : ''}` : unsaved ? ' · not saved' : ''}</span></div>` +
-          (widget && !i.open ? `<button class="icon" data-act="inst-open" data-val="${esc(ikey)}" title="Open" aria-label="Open ${esc(name)}">${svg('open')}</button>` : '') +
-          `<button class="icon" data-act="inst-delete" data-val="${esc(ikey)}" title="Delete" aria-label="${app ? `Delete the ${esc(name)} window` : `Delete ${esc(name)} and its content`}">${svg('trash')}</button></div>`;
-      }).join('') : '<div class="empty-note">No windows yet. Open a widget from the Widget Picker.</div>';
-      const saved = settingsGroup('saved', 'Windows', insts.length ? `${insts.length} window${insts.length === 1 ? '' : 's'}` : 'None',
-        `<div class="hint">${note ? 'Closed windows keep their content while 21Board stays open.' : 'Closed windows keep their content until you delete them here.'}</div><div class="inst-list">${instHTML}</div>`);
+          `<div class="meta"><b>${esc(name)}</b><span>${status}${app ? ` · ${ui.html('settings.windows.appKeeps', { app: widget.name })}${unsaved ? ` · ${ui.html('settings.windows.windowNotSaved')}` : ''}` : unsaved ? ` · ${ui.html('settings.windows.notSaved')}` : ''}</span></div>` +
+          (widget && !i.open ? `<button class="icon" data-act="inst-open" data-val="${esc(ikey)}" title="${esc(ui('settings.windows.open'))}" aria-label="${esc(ui('settings.windows.openLabel', { name }))}">${svg('open')}</button>` : '') +
+          `<button class="icon" data-act="inst-delete" data-val="${esc(ikey)}" title="${esc(ui('common.delete'))}" aria-label="${app ? esc(ui('settings.windows.deleteAppLabel', { name })) : esc(ui('settings.windows.deleteLabel', { name }))}">${svg('trash')}</button></div>`;
+      }).join('') : `<div class="empty-note">${ui.html('settings.windows.empty')}</div>`;
+      const saved = settingsGroup('saved', ui.html('settings.windows.title'), insts.length ? ui.html('settings.windows.count', { n: insts.length }) : ui.html('settings.windows.none'),
+        `<div class="hint">${note ? ui.html('settings.windows.keptUnsaved') : ui.html('settings.windows.kept')}</div><div class="inst-list">${instHTML}</div>`);
 
       // Advanced: rare and IT-level things, in one group. Its grey line says what's in it.
       const snap = !st.snapping ? 'off' : { gentle: 'light', strong: 'firm' }[st.resistance] || 'medium';
       const devList = Array.from(S.devFiles.values(), d =>   // test widgets uploaded as a file (Developer mode)
-        `<div class="inst"><span class="widget-icon" style="--c:#64748b">${svg('widget')}</span><div class="meta"><b>${esc(d.name)}</b><span>${esc(`Uploaded file: ${d.file}`)}</span></div>` +
-        `<button class="icon" data-act="dev-remove" data-val="${esc(d.id)}" title="Remove" aria-label="Remove ${esc(d.name)}">${svg('trash')}</button></div>`).join('');
+        `<div class="inst"><span class="widget-icon" style="--c:#64748b">${svg('widget')}</span><div class="meta"><b>${esc(d.name)}</b><span>${ui.html('settings.dev.file', { file: d.file })}</span></div>` +
+        `<button class="icon" data-act="dev-remove" data-val="${esc(d.id)}" title="${esc(ui('settings.dev.remove'))}" aria-label="${esc(ui('settings.dev.removeLabel', { name: d.name }))}">${svg('trash')}</button></div>`).join('');
       const dev = !LAB && !KIOSK;
       const advanced = `
-        <div class="row"><div class="lbl">Widget Picker</div>${seg('corners', st.pickerCorners, [['both', 'Both corners'], ['left', 'Left'], ['right', 'Right']], false, 'Widget Picker')}</div>
+        <div class="row"><div class="lbl">${ui.html('common.widgetPicker')}</div>${seg('corners', st.pickerCorners, [['both', ui.html('settings.corners.both')], ['left', ui.html('settings.corners.left')], ['right', ui.html('settings.corners.right')]], false, ui('common.widgetPicker'))}</div>
         ${clockSettings(sw, seg)}
         ${scaleSettingsRow()}
-        <h4>Moving windows</h4>
-        <div class="row stack"><div class="lbl">Windows stop at each other’s edges</div>${seg('snap', snap, [['off', 'Off'], ['light', 'Light'], ['medium', 'Medium'], ['firm', 'Firm']], false, 'Windows stop at each other’s edges')}</div>
-        <div class="row"><div><div class="lbl">Drag windows from inside</div><div class="hint">Off: only by the title bar.</div></div>${sw('dragcontent', st.dragFromContent !== false, 'Drag windows from inside')}</div>
+        <h4>${ui.html('settings.moving.title')}</h4>
+        <div class="row stack"><div class="lbl">${ui.html('settings.snap.title')}</div>${seg('snap', snap, [['off', ui.html('settings.snap.off')], ['light', ui.html('settings.snap.light')], ['medium', ui.html('settings.snap.medium')], ['firm', ui.html('settings.snap.firm')]], false, ui('settings.snap.title'))}</div>
+        <div class="row"><div><div class="lbl">${ui.html('settings.dragInside.title')}</div><div class="hint">${ui.html('settings.dragInside.hint')}</div></div>${sw('dragcontent', st.dragFromContent !== false, ui('settings.dragInside.title'))}</div>
         ${historySettings(sw, seg)}
-        <h4>${LAB ? 'Storage' : 'Backups and storage'}</h4>
-        ${LAB ? '' : `<div class="row"><div><div class="lbl">Back up every page</div>${backupLine(this.needsLook())}</div><button class="btn small" data-act="backup">${svg('export')}Back up now</button></div>
+        <h4>${LAB ? ui.html('settings.storage.title') : ui.html('settings.backups.title')}</h4>
+        ${LAB ? '' : `<div class="row"><div><div class="lbl">${ui.html('settings.backups.everyPage')}</div>${backupLine(this.needsLook())}</div><button class="btn small" data-act="backup">${svg('export')}${ui.html('settings.backups.now')}</button></div>
         <div class="row status-block">
-          <div class="st"><span class="k">Offline</span><span class="hint" id="st-offline">Checking…</span></div>
-          <div class="st"><span class="k">Protected storage</span><span id="st-persist"></span></div>
+          <div class="st"><span class="k">${ui.html('settings.status.offline')}</span><span class="hint" id="st-offline">${ui.html('settings.status.checking')}</span></div>
+          <div class="st"><span class="k">${ui.html('settings.status.protectedStorage')}</span><span id="st-persist"></span></div>
           <div class="hint" id="st-persist-hint"></div>
-          <div class="st"><span class="k">Storage used</span><span class="hint" id="st-storage">Checking…</span></div></div>
-        ${KIOSK ? `<div class="row"><div><div class="lbl">Kiosk mode</div><div class="hint">No one is signed in, so there’s no Board Sync. Import and Export use this device or a USB drive.${note ? '' : ' Boards stay on this device.'}</div></div></div>` : ''}`}
-        ${Store.failed ? `<div class="row"><div><div class="lbl">Empty this board</div><div class="hint">Clears the windows, content, and settings you see now.${Store.failed === 'unopened' ? ' Your saved board isn’t touched.' : ''}</div></div><button class="btn danger" data-act="erase">${svg('trash')}Empty…</button></div>`
-          : `<div class="row"><div><div class="lbl">Erase everything</div><div class="hint">Every page, window, and setting on this device.</div></div><button class="btn danger" data-act="erase">${svg('trash')}Erase…</button></div>`}
-        ${dev ? `<h4>Developer</h4>
-        <div class="row"><div><div class="lbl">Developer mode</div><div class="hint">For people who build widgets.</div></div>${sw('devmode', st.devMode, 'Developer mode')}</div>
-        ${st.devMode ? `<div class="row stack"><div><div class="lbl">Test a widget</div><div class="hint">An uploaded file runs sealed off from your boards. It stays on this device and is never exported.</div></div>
-          <button class="btn primary" data-act="dev-upload">${svg('import')}Upload file…</button>
+          <div class="st"><span class="k">${ui.html('settings.status.storageUsed')}</span><span class="hint" id="st-storage">${ui.html('settings.status.checking')}</span></div></div>
+        ${KIOSK ? `<div class="row"><div><div class="lbl">${ui.html('settings.kiosk.title')}</div><div class="hint">${ui.html('settings.kiosk.hint')}${note ? '' : ' ' + ui.html('settings.kiosk.stays')}</div></div></div>` : ''}`}
+        ${Store.failed ? `<div class="row"><div><div class="lbl">${ui.html('settings.empty.title')}</div><div class="hint">${ui.html('settings.empty.hint')}${Store.failed === 'unopened' ? ' ' + ui.html('settings.empty.untouchedHint') : ''}</div></div><button class="btn danger" data-act="erase">${svg('trash')}${ui.html('settings.empty.button')}</button></div>`
+          : `<div class="row"><div><div class="lbl">${ui.html('settings.erase.title')}</div><div class="hint">${ui.html('settings.erase.hint')}</div></div><button class="btn danger" data-act="erase">${svg('trash')}${ui.html('settings.erase.button')}</button></div>`}
+        ${dev ? `<h4>${ui.html('settings.dev.title')}</h4>
+        <div class="row"><div><div class="lbl">${ui.html('settings.dev.mode')}</div><div class="hint">${ui.html('settings.dev.modeHint')}</div></div>${sw('devmode', st.devMode, ui('settings.dev.mode'))}</div>
+        ${st.devMode ? `<div class="row stack"><div><div class="lbl">${ui.html('settings.dev.test')}</div><div class="hint">${ui.html('settings.dev.testHint')}</div></div>
+          <button class="btn primary" data-act="dev-upload">${svg('import')}${ui.html('settings.dev.upload')}</button>
           ${devList ? `<div class="inst-list">${devList}</div>` : ''}</div>` : ''}` : ''}`;
       // The keyboard stays on the control it was on (a group's row, a choice): Settings is drawn afresh below.
       const was = this.body.contains(document.activeElement) && document.activeElement.dataset.act ? document.activeElement : null;
       const link = this.linkShown = Link.supported ? linkSettings(sw, seg) : !LAB && !KIOSK ? noSyncSettings() : '';   // (see linkChanged)
-      const inside = ['Widget Picker'].concat(LAB ? [] : ['clock'], ['size', 'moving windows'], !LAB && BoardHistory.enabled() ? ['history'] : [], LAB ? [] : ['backups'], dev ? ['developer'] : [], ['erase']);
+      const inside = [ui.html('common.widgetPicker')].concat(LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size'), ui.html('settings.advanced.movingWindows')],
+        !LAB && BoardHistory.enabled() ? [ui.html('settings.advanced.history')] : [], LAB ? [] : [ui.html('settings.advanced.backups')], dev ? [ui.html('settings.advanced.developer')] : [], [ui.html('settings.advanced.erase')]);   // (the Widget Picker's name first: its row has its own capital)
 
       const html = `
-        ${note ? `<div class="row save-warn"><div><div class="lbl"><span class="status-dot warn"></span>${esc(note.title)}</div><div class="hint">${esc(note.text)}</div></div><button class="btn small" data-act="backup">${svg('export')}Back up now</button></div>` : ''}
-        <div class="row update-note" id="st-update" hidden><div><div class="lbl">A new version is ready</div><div class="hint">Takes a second. Your board stays as it is.</div></div><button class="btn small primary" data-act="update">Update now</button></div>
+        ${note ? `<div class="row save-warn"><div><div class="lbl"><span class="status-dot warn"></span>${esc(note.title)}</div><div class="hint">${esc(note.text)}</div></div><button class="btn small" data-act="backup">${svg('export')}${ui.html('settings.backups.now')}</button></div>` : ''}
+        <div class="row update-note" id="st-update" hidden><div><div class="lbl">${ui.html('settings.update.title')}</div><div class="hint">${ui.html('settings.update.hint')}</div></div><button class="btn small primary" data-act="update">${ui.html('settings.update.button')}</button></div>
 
         ${link}
         ${classroomSettings(sw, seg)}
 
-        ${LAB ? `<h3>Widget test mode</h3>
-        <div class="row"><div class="hint">A test board for one widget, made by the widget dev window. Its data is kept apart from real boards.${Store.mem ? ' It’s held in memory until this preview reloads.' : ''}</div></div>` : '<h3>This page</h3>'}
+        ${LAB ? `<h3>${ui.html('settings.lab.title')}</h3>
+        <div class="row"><div class="hint">${ui.html('settings.lab.hint')}${Store.mem ? ' ' + ui.html('settings.lab.memory') : ''}</div></div>` : `<h3>${ui.html('settings.page.title')}</h3>`}
         ${saved}
 
-        <h3>Appearance</h3>
-        <div class="row">${labelled('Theme')}${seg('theme', st.theme, [['light', 'Light'], ['dark', 'Dark'], ['system', 'Auto']], false, 'Theme')}</div>
+        <h3>${ui.html('settings.appearance.title')}</h3>
+        <div class="row">${labelled(ui.html('look.theme.title'))}${seg('theme', st.theme, [['light', ui.html('look.theme.light')], ['dark', ui.html('look.theme.dark')], ['system', ui.html('look.theme.auto')]], false, ui('look.theme.title'))}</div>
         ${backgroundSettings()}
         ${accentSettings()}
         ${shapeSettingsRow(seg)}
 
         <div class="gap"></div>
-        ${settingsGroup('advanced', 'Advanced', '', advanced, { sub: inside.join(', ').replace(/^./, c => c.toUpperCase()), warn: this.needsLook(), warnLabel: 'Backup overdue', inset: true })}
+        ${settingsGroup('advanced', ui.html('settings.advanced.title'), '', advanced, { sub: inside.join(', '), warn: this.needsLook(), warnLabel: ui.html('settings.advanced.backupOverdue'), inset: true })}
         ${aboutSettings(note)}`;
       if (ifChanged && noLook(noStatus(html)) === noLook(noStatus(this.drawn))) {
         if (noStatus(html) !== noStatus(this.drawn)) this.putLook(html);
@@ -6834,53 +6844,51 @@
       if (up) up.hidden = !S.sw.updateReady;   // (at the top, where it is seen: the prompt on the board goes away by itself)
       if (off) {
         const s = S.sw.state;
-        off.innerHTML = s === 'ready' ? '<span class="status-dot ok"></span>Ready to work offline'
-          : s === 'unsupported' ? '<span class="status-dot warn"></span>Needs https to work offline'
-          : s === 'error' ? '<span class="status-dot warn"></span>Offline copy unavailable'
-          : '<span class="status-dot"></span>Saving an offline copy…';
+        off.innerHTML = s === 'ready' ? '<span class="status-dot ok"></span>' + ui.html('settings.status.offlineReady')
+          : s === 'unsupported' ? '<span class="status-dot warn"></span>' + ui.html('settings.status.offlineNeedsHttps')
+          : s === 'error' ? '<span class="status-dot warn"></span>' + ui.html('settings.status.offlineUnavailable')
+          : '<span class="status-dot"></span>' + ui.html('settings.status.offlineSaving');
       }
       // (The offline copy is named only when it isn't the version this tab runs: see section 15.)
-      if (cache) cache.textContent = S.sw.version && S.sw.build !== BOARD_BUILD ? `Offline copy ${S.sw.version}${S.sw.build ? ` (${S.sw.build})` : ''}` : '';
+      if (cache) cache.textContent = S.sw.version && S.sw.build !== BOARD_BUILD ? (S.sw.build ? ui('settings.status.offlineCopyBuild', { version: S.sw.version, build: S.sw.build }) : ui('settings.status.offlineCopy', { version: S.sw.version })) : '';
       const renderPersist = () => {
         const per2 = $('#st-persist', this.body), hint = $('#st-persist-hint', this.body), bk = $('#st-backup', this.body);
         if (bk) { const line = backupLine(this.needsLook()); if (bk.outerHTML !== line) bk.outerHTML = line; }
         if (!per2 || !hint) return;
         const st = Persist.state;
         if (st === 'granted') {
-          per2.innerHTML = '<span class="hint"><span class="status-dot ok"></span>Protected</span>';
-          hint.textContent = 'The browser won’t clear your boards to free up space.';
+          per2.innerHTML = `<span class="hint"><span class="status-dot ok"></span>${ui.html('settings.status.protected')}</span>`;
+          hint.textContent = ui('settings.status.protectedHint');
         } else if (st === 'unsupported') {
-          per2.innerHTML = '<span class="hint"><span class="status-dot warn"></span>Unavailable</span>';
-          hint.textContent = 'This browser might clear your boards to free up space. Back up regularly.';
+          per2.innerHTML = `<span class="hint"><span class="status-dot warn"></span>${ui.html('settings.status.unavailable')}</span>`;
+          hint.textContent = ui('settings.status.unsupportedHint');
         } else if (st === 'insecure') {
-          per2.innerHTML = '<span class="hint"><span class="status-dot warn"></span>Needs https</span>';
-          hint.textContent = 'Browsers protect data only on https sites. Ask whoever hosts 21Board to use https. Until then, back up regularly.';
+          per2.innerHTML = `<span class="hint"><span class="status-dot warn"></span>${ui.html('settings.status.needsHttps')}</span>`;
+          hint.textContent = ui('settings.status.needsHttpsHint');
         } else if (st === 'file') {
-          per2.innerHTML = '<span class="hint"><span class="status-dot warn"></span>Unavailable</span>';
-          hint.textContent = 'A copy opened from a file can’t be protected. Use 21Board’s web address, or back up regularly.';
+          per2.innerHTML = `<span class="hint"><span class="status-dot warn"></span>${ui.html('settings.status.unavailable')}</span>`;
+          hint.textContent = ui('settings.status.fileHint');
         } else {
-          per2.innerHTML = Install.prompt ? `<button class="btn small primary" data-act="install">${svg('plus')}Install app</button>`
-            : '<span class="hint"><span class="status-dot warn"></span>Not yet</span>';
+          per2.innerHTML = Install.prompt ? `<button class="btn small primary" data-act="install">${svg('plus')}${ui.html('settings.status.installApp')}</button>`
+            : `<span class="hint"><span class="status-dot warn"></span>${ui.html('settings.status.notYet')}</span>`;
           // (Chrome offers Install app when it can install. An iPad's Safari never does: say how to add it there.)
           const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
-          hint.textContent = 'The browser might clear your boards to free up space. ' +
-            (apple && !Install.prompt ? 'To prevent that, tap Share › Add to Home Screen. ' : 'Installing 21Board as an app usually prevents that. ') +
-            'Until then, back up regularly.';
+          hint.textContent = apple && !Install.prompt ? ui('settings.status.notYetApple') : ui('settings.status.notYetInstall');
         }
         // A kiosk can't be installed, and whether its data is kept is set up by IT: say only what applies.
         if (KIOSK && st !== 'granted') {
-          if (per2.querySelector('[data-act="install"]')) per2.innerHTML = '<span class="hint"><span class="status-dot warn"></span>Not yet</span>';
-          hint.textContent = 'On a kiosk, your school’s IT manages this. Back up to a USB drive now and then.';
+          if (per2.querySelector('[data-act="install"]')) per2.innerHTML = `<span class="hint"><span class="status-dot warn"></span>${ui.html('settings.status.notYet')}</span>`;
+          hint.textContent = ui('settings.status.kioskHint');
         }
         const dot = $('#grp-advanced-warn', this.body);   // (the amber dot on Advanced)
         if (dot) dot.hidden = !this.needsLook();
       };
       if (quick && this._statusCache && sto) sto.textContent = this._statusCache.storage;
       renderPersist();
-      let storage = 'Unknown';
+      let storage = ui('settings.status.unknown');
       try {
         const nav = navigator.storage;
-        if (nav && nav.estimate) { const e = await nav.estimate(); storage = `${fmtBytes(e.usage || 0)} of ${fmtBytes(e.quota || 0)}`; }
+        if (nav && nav.estimate) { const e = await nav.estimate(); storage = ui('settings.status.storageOf', { used: fmtBytes(e.usage || 0), total: fmtBytes(e.quota || 0) }); }
         await Persist.check();
       } catch (e) { /* ignore */ }
       this._statusCache = { storage };
@@ -6924,11 +6932,11 @@
         case 'photo-show': BoardPhoto.update({ on: true }); this.render(); break;
         case 'photo-fit': BoardPhoto.update({ fit: val }); this.render(); break;
         case 'photo-remove': {
-          const yes = await dialog({ title: 'Remove the background photo?', message: (Link.dir ? 'It’s removed from this page, here and on your other devices' : 'It’s removed from this page') + '. Your full backups' + (BoardHistory.enabled() ? ' and Board history' : '') + ' still have it.', actions: [{ label: 'Remove photo', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] });
+          const yes = await dialog({ title: ui('photo.remove.ask'), message: (Link.dir ? ui('photo.remove.textSynced') : ui('photo.remove.text')) + ' ' + (BoardHistory.enabled() ? ui('photo.remove.backupsHistory') : ui('photo.remove.backups')), actions: [{ label: ui('photo.remove.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
           if (yes) {
             const m = BoardPhoto.media(), look = BoardPhoto.settings();
             await BoardPhoto.remove(); this.render();
-            toast('Photo removed.', { action: 'Undo', timeout: 20000, onAction: () => {
+            toast(ui('photo.remove.done'), { action: ui('common.undo'), timeout: 20000, onAction: () => {
               S.media.set('background', m); S.media.set('background-look', look);
               Writer.put(Keys.media(S.boardId, 'background'), 'media', m); Writer.put(Keys.media(S.boardId, 'background-look'), 'media', look);
               BoardPhoto.render(); if (Settings.isOpen) Settings.render();
@@ -6943,11 +6951,11 @@
           if (!i || Pins.ofWin(val)) break;   // (never a pinned window's)
           const widget = getWidget(i.widgetId);
           const name = `${widget ? widget.name : i.widgetId}${i.n > 1 || !widget ? ' ' + i.n : ''}`;
-          const ok = await dialog({ title: `Delete ${name}?`, message: (widget && widget.external ? `Its window is deleted from this page. Your work in ${widget.name} isn’t touched. ${widget.name} keeps it on this device. `
-            : 'Its window and everything in it are deleted. ') + (BoardHistory.enabled() ? 'You can bring it back from Board history for a while.' : 'This can’t be undone.'), actions: [{ label: 'Delete', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] });
+          const ok = await dialog({ title: ui('settings.windows.deleteAsk', { name }), message: (widget && widget.external ? ui('settings.windows.deleteApp', { app: widget.name }) : ui('window.deleteWhat')) + ' ' +
+            (BoardHistory.enabled() ? ui('window.deleteKept') : ui('window.deleteFinal')), actions: [{ label: ui('common.delete'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
           if (ok) {
             const id = await deleteInstance(val); this.render();
-            toast(`Deleted ${name}.`, id ? { action: 'Undo', timeout: 15000, onAction: () => BoardHistory.putBack(id, val, { exact: true, quiet: true }) } : {});
+            toast(ui('window.deleted', { name }), id ? { action: ui('common.undo'), timeout: 15000, onAction: () => BoardHistory.putBack(id, val, { exact: true, quiet: true }) } : {});
           }
           break;
         }
@@ -6956,7 +6964,7 @@
         case 'hist-open': if (HistorySheet.beside) HistorySheet.close(); else HistorySheet.open(this.side, { beside: true }); break;
         case 'hist-every': {
           if (val === '0') {
-            const ok = await dialog({ title: 'Turn off automatic versions?', message: '21Board stops saving versions as you work, when it opens, and when a note is suddenly cleared. It still saves one before Reset, Delete, Close all, a photo change, Import, Erase, and going back, so you can undo them. “Save this version now” still works. Versions already saved stay until you delete them.', actions: [{ label: 'Turn off', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] });
+            const ok = await dialog({ title: ui('settings.historyOff.ask'), message: ui('settings.historyOff.text'), actions: [{ label: ui('settings.historyOff.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
             if (!ok) break;
           }
           updateSettings({ historyEvery: +val });
@@ -6965,19 +6973,19 @@
         case 'hist-folder': updateSettings({ historyFolder: S.settings.historyFolder === false }); break;
         case 'hist-delete': {
           const canFolder = Link.dir && Link.perm === 'granted';
-          const ok = await dialog({ title: 'Delete this board’s history?', message: 'Every earlier version on this device is deleted. The board itself stays as it is.',
-            actions: [{ label: 'Delete from this device', value: 'local', kind: 'danger' }].concat(canFolder ? [{ label: 'Delete here and in Google Drive', value: 'folder', kind: 'danger' }] : []).concat([{ label: 'Cancel', value: null }]) });
+          const ok = await dialog({ title: ui('settings.historyDelete.ask'), message: ui('settings.historyDelete.text'),
+            actions: [{ label: ui('settings.historyDelete.local'), value: 'local', kind: 'danger' }].concat(canFolder ? [{ label: ui('settings.historyDelete.folder'), value: 'folder', kind: 'danger' }] : []).concat([{ label: ui('common.cancel'), value: null }]) });
           if (!ok) break;
           await BoardHistory.clearBoard();
           if (ok === 'folder') await BoardHistory.deleteFolderCopies(S.board.uid);
-          toast('Board history deleted.');
+          toast(ui('settings.historyDelete.done'));
           this.render();
           break;
         }
         case 'link-setup': await Link.setup('settings'); this.render(); break;   // (Board Sync's set-up, section 13b)
         case 'link-choose': { const got = await Link.choose(); if (got) await Link.welcome(got); this.render(); break; }
         case 'link-unlink': {
-          const ok = await dialog({ title: `Unlink the “${Link.dir ? Link.dir.name : ''}” folder?`, message: 'This device keeps its board but stops syncing. Your other devices and the folder keep theirs.', actions: [{ label: 'Unlink', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] });
+          const ok = await dialog({ title: ui('settings.unlink.ask', { folder: Link.dir ? Link.dir.name : '' }), message: ui('settings.unlink.text'), actions: [{ label: ui('settings.unlink.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
           if (ok) await Link.unlink();
           break;
         }
@@ -6991,15 +6999,17 @@
           const hist = BoardHistory.enabled();
           // Where nothing is stored (see SaveNote), only the board on screen can be emptied: the saved board,
           // if there is one, and its history are left alone.
-          const temp = Store.failed, saved = temp === 'unopened' ? ' Your saved board isn’t touched. Reload 21Board to open it.' : '';
+          const temp = Store.failed, saved = temp === 'unopened' ? ' ' + ui('settings.empty.untouched') : '';
           const apps = appsOwnWork('apps.ownWork.erased');
           const others = temp ? [] : Pages.ids().filter(b => b !== S.boardId);
-          const ok = await dialog(temp ? { title: 'Empty this board?', message: 'The windows, their content, and the settings you see now are cleared.' + saved + apps,
-            actions: [{ label: 'Empty this board', value: 'erase', kind: 'danger' }, { label: 'Cancel', value: null }] }
-            : { title: 'Erase everything?', message: (others.length ? `All ${others.length + 1} pages, their windows and content, ${S.pins.size ? 'your pins, ' : ''}and your settings are deleted from this device.` + (hist ? ' Board history keeps the page you’re on, so you can still go back to it.' : '')
-                : `All windows, their content, ${S.pins.size ? 'your pins, ' : ''}and your settings are deleted from this device.` + (hist ? ' Board history is kept, so you can still go back.' : '')) + (Link.dir ? ' This device also stops syncing. The board stays in your folder and on your other devices.' : '') + ' To keep what’s here, export a backup first.' + apps,
-              actions: [{ label: 'Export a backup first', value: 'backup', kind: 'primary' }, { label: 'Erase everything', value: 'erase', kind: 'danger' }]
-                .concat(hist ? [{ label: 'Erase, including Board history', value: 'erase-all', kind: 'danger' }] : []).concat([{ label: 'Cancel', value: null }]) });
+          const ok = await dialog(temp ? { title: ui('settings.empty.ask'), message: ui('settings.empty.text') + saved + apps,
+            actions: [{ label: ui('settings.empty.title'), value: 'erase', kind: 'danger' }, { label: ui('common.cancel'), value: null }] }
+            : { title: ui('settings.erase.ask'), message: [
+                others.length ? (S.pins.size ? ui('settings.erase.pagesPins', { n: others.length + 1 }) : ui('settings.erase.pages', { n: others.length + 1 })) : S.pins.size ? ui('settings.erase.windowsPins') : ui('settings.erase.windows'),
+                hist ? (others.length ? ui('settings.erase.historyPage') : ui('settings.erase.historyKept')) : '',
+                Link.dir ? ui('settings.erase.unlinks') : '', ui('settings.erase.exportFirst')].filter(Boolean).join(' ') + apps,
+              actions: [{ label: ui('settings.erase.backupFirst'), value: 'backup', kind: 'primary' }, { label: ui('settings.erase.title'), value: 'erase', kind: 'danger' }]
+                .concat(hist ? [{ label: ui('settings.erase.withHistory'), value: 'erase-all', kind: 'danger' }] : []).concat([{ label: ui('common.cancel'), value: null }]) });
           if (ok === 'backup') { await doExport('all'); break; }
           if (ok !== 'erase' && ok !== 'erase-all') break;
           let kept = null;   // (the version from before: Go back, on the message)
@@ -7007,8 +7017,8 @@
             // (The question promised a way back: if the board as it is couldn't be kept, ask once more.)
             // (and every pin, and every entry of Recently unpinned: going back to it brings them back)
             kept = await BoardHistory.before('erase', temp ? 'Before emptying the board' : 'Before erasing everything', { timeout: 3000, pins: 'all', unpinned: Pins.listed() });
-            if (!kept && hist && (S.insts.size || BoardPhoto.media() || S.pins.size || Pins.listed().length) && !await dialog({ title: temp ? 'Empty it anyway?' : 'Erase anyway?', message: '21Board couldn’t save the board as it is now, so this can’t be undone.',
-              actions: [{ label: temp ? 'Empty it anyway' : 'Erase anyway', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] })) break;
+            if (!kept && hist && (S.insts.size || BoardPhoto.media() || S.pins.size || Pins.listed().length) && !await dialog({ title: temp ? ui('settings.empty.anywayAsk') : ui('settings.erase.anywayAsk'), message: ui('common.unsavedNoUndo'),
+              actions: [{ label: temp ? ui('settings.empty.anyway') : ui('settings.erase.anyway'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] })) break;
           } else await BoardHistory.clearAll();
           // (Board Sync: this device's file says it was erased, and no round in another tab writes between that and the clear.)
           const clear = () => Store.tx('readwrite', s => { s.clear(); });
@@ -7026,7 +7036,7 @@
           Picker.renderControls();
           this.render();
           if (!temp) { this.close(); Welcome.show(); }
-          toast(temp ? 'Board emptied.' + (temp === 'unopened' ? ' Your saved board wasn’t touched.' : '') : 'Everything erased.', !temp && kept ? { action: 'Go back', timeout: 20000,
+          toast(temp ? ui('settings.empty.done') + (temp === 'unopened' ? ' ' + ui('settings.empty.doneUntouched') : '') : ui('settings.erase.done'), !temp && kept ? { action: ui('settings.erase.goBack'), timeout: 20000,
             onAction: async () => { if (await BoardHistory.restore(kept, { undo: true, what: 'erasing everything' }) !== false) Welcome.done(); } } : {});
           break;
         }
@@ -13403,7 +13413,7 @@
     // changing it back in Settings is one tap, and syncs. The accent is named as it shows now (accentShown): "a custom
     // one" for a custom color.
     style(x) {
-      const a = ('accent' in x || 'accentColor' in x) && accentNow(), accent = a && (a[0] === '#' ? 'a custom one' : accentOf(a)[2]);
+      const a = ('accent' in x || 'accentColor' in x) && accentNow(), accent = a && (a[0] === '#' ? 'a custom one' : accentName(a));
       const theme = { light: 'Light', dark: 'Dark', system: 'Auto' }[x.theme];
       const lang = Merge.LANGS.includes(x.widgetLanguage) ? LANG_NAMES[x.widgetLanguage] : null;
       const what = andList([theme && `the theme to ${theme}`, accent && `the accent color to ${accent}`, lang && `the default widget language to ${lang}`].filter(Boolean));
