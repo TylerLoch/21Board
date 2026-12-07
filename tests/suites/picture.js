@@ -6,7 +6,8 @@ module.exports = T => {
     addNote, noteOf, addWin, winList, ikOf, syncDev, exchange, ownJSON, eventually, release, stamped, STAMPED,
     boardUp, ytChoose, picWin, picLook, picData, picConf, picMenu, picOpen, picFile, FIXTURE, picWins, drawPic, PMSG,
     padGif, padWebp, pngHeader, apng, alphaAt, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, wordsOf, setLanguage,
-    frameNamed, stubVideos, ytShow, ytHistory, ytPick, ytData, ytLook, VID, S1, VMSG, BASE
+    frameNamed, stubVideos, ytShow, ytHistory, ytPick, ytData, ytLook, VID, S1, VMSG, BASE,
+    makePdf, pdfLook, pdfData, setTheme, PICKER, ownProfile, putFile, dropFile, hear
   } = T;
   const B21Links = require(path.join(ROOT, 'widgets', 'youtube-player', 'video-links.js'));
   return [
@@ -596,8 +597,8 @@ module.exports = T => {
       await page.locator('.toast').evaluateAll(ts => ts.forEach(t => t.remove())).catch(() => {});
       n = await count();
       await sendFiles(page, where, 'drop', Array.from({ length: 12 }, (_, i) => picFile(`p${i + 1}.png`, small, 'image/png')), { x: where === page ? 500 : 20, y: where === page ? 400 : 20 });
-      ok(await eventually(async () => await count() === n + 10) && await eventually(async () => await page.locator('.toast', { hasText: 'Opened 10 pictures. Drop the rest again.' }).count() > 0),
-        `12 pictures dropped ${label}: 10 open, and the board says “Opened 10 pictures. Drop the rest again.” (${await count() - n})`);
+      ok(await eventually(async () => await count() === n + 10) && await eventually(async () => await page.locator('.toast', { hasText: 'Opened 10 files. Drop the rest again.' }).count() > 0),
+        `12 pictures dropped ${label}: 10 open, and the board says “Opened 10 files. Drop the rest again.” (${await count() - n})`);
     }
     for (const w of (await picWins(page)).filter(w => w.open)) await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), w.ik);
 
@@ -900,25 +901,250 @@ module.exports = T => {
     await ctx.close();
   }],
   // ---- PDFs and Google files: the mock review's checks ----
-  ['Player: PDFs and Google files, the review’s checks (PDFs of 6.5 MB and 10 MB less a byte saved and still there after a reload, a page over 14,400 points, a save the board can’t take, a published Drawing’s link, a Google link file’s name in the History, a Form on the window’s color, the page buttons 44 px on the screen)', async (browser) => {
-    // A real one-page PDF of exactly size bytes, padded with an unused stream (as a scan's pictures would be).
-    const makePdf = (size, label, w = 612, h = 792) => {
-      const text = `BT /F1 48 Tf 72 ${Math.max(60, h - 120)} Td (${label}) Tj ET`;
-      const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents 4 0 R /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>`,
-        `<< /Length ${text.length} >>\nstream\n${text}\nendstream`].map(o => Buffer.from(o));
-      const build = n => {
-        const pad = Buffer.alloc(Math.max(0, n), 0x41), all = objs.concat([Buffer.concat([Buffer.from(`<< /Length ${pad.length} >>\nstream\n`), pad, Buffer.from('\nendstream')])]);
-        const parts = [Buffer.from('%PDF-1.4\n')], offs = [];
-        let len = parts[0].length;
-        all.forEach((o, i) => { offs.push(len); const b = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), o, Buffer.from('\nendobj\n')]); parts.push(b); len += b.length; });
-        parts.push(Buffer.from(`xref\n0 ${all.length + 1}\n0000000000 65535 f \n${offs.map(x => String(x).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${all.length + 1} /Root 1 0 R >>\nstartxref\n${len}\n%%EOF\n`));
-        return Buffer.concat(parts);
-      };
-      let n = size ? size - build(0).length : 0, b = build(n);
-      for (let k = 0; size && k < 4 && b.length !== size; k++) { n += size - b.length; b = build(n); }   // (the Length's digits)
-      return b;
-    };
+  ['Player: PDFs (on the board and in a window: Select file…, dropped, and pasted; the PDFs icon and the chooser’s types; pages turned with ‹ and ›, the keys, the wheel, and a swipe; Whole page, Fit width, Show page toolbar, and Back to page 1, each closing the menu; the window’s shape; a full 1920 × 1080 board zoomed in; every message; the page saved in config; Widgets still work, Lock everything, and kiosk; Русский; History; light and dark; offline)', async (browser) => {
+    const WATER = FIXTURE('water-cycle.pdf'), RU = wordsOf('youtube-player', 'ru'), errors = [], away = [];
+    const ctx = await browser.newContext({ viewport: { width: 1408, height: 860 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    // (The device's chooser keeps what it was asked for, then is cancelled. Files come through the file input.)
+    await ctx.addInitScript(() => { window.showOpenFilePicker = async o => { (top.__picks = top.__picks || []).push(JSON.stringify(o || {})); throw new DOMException('The user aborted a request.', 'AbortError'); }; });
+    const page = await ctx.newPage(), origin = new URL(BASE).origin;
+    page.on('pageerror', e => errors.push(e.message));
+    // (Every request a Player or its PDF worker makes that leaves 21Board's own address.)
+    page.on('request', r => { let fr = null; try { fr = r.frame(); } catch (e) { /* a worker */ } const u = r.url(); if (/^https?:/.test(u) && !u.startsWith(origin) && (!fr || /youtube-player/.test(fr.url()))) away.push(u); });
+    await page.goto(BASE); await boardUp(page);
+    const pdfFile = (name, buf = WATER) => picFile(name, buf, 'application/pdf');
+    const shows = (ik, count, p = page) => eventually(async () => { const L = await pdfLook(p, ik); return L.count === count && L.drawn; }, 20000);
+    const count = async (ik = k) => (await pdfLook(page, ik)).count;
+
+    // ---- On the board: a PDF dropped, and one pasted, each opens a Player.
+    let n = (await picWins(page)).length;
+    await sendFiles(page, page, 'drop', [pdfFile('Water cycle.pdf')], { x: 700, y: 500 });
+    ok(await eventually(async () => (await picWins(page)).length === n + 1, 10000), 'a PDF dropped on the board opens a Player');
+    let k = (await picWins(page)).pop().ik;
+    ok(await shows(k, '1 of 3') && ((await pdfData(page, k)) || {}).name === 'Water cycle.pdf', 'it shows page 1 of 3, and keeps the file’s name');
+    await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), k); await page.mouse.click(700, 500);
+    n = (await picWins(page)).length;
+    await sendFiles(page, page, 'paste', [pdfFile('Water cycle.pdf')]);
+    ok(await eventually(async () => (await picWins(page)).length === n + 1, 10000) && await shows((await picWins(page)).pop().ik, '1 of 3'), 'a PDF pasted on the board opens a Player');
+    for (const w of await picWins(page)) await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), w.ik);
+
+    // ---- In a window. The empty window names PDFs under Select file…, and its chooser and file input take them.
+    k = await addWin(page, 'youtube-player');
+    const f = picWin(page, k);
+    const icons = await f.locator('#fileSrcs .src').evaluateAll(es => es.map(e => e.textContent.trim()));
+    await f.locator('#select').click(); await page.waitForTimeout(300);
+    const asked = JSON.parse((await page.evaluate(() => window.__picks || []))[0] || '{}'), types = JSON.stringify(asked.types || []), accept = await f.locator('#file').getAttribute('accept');
+    ok(icons.join() === 'Pictures,Videos,PDFs' && /"application\/pdf":\[".pdf"\]/.test(types) && /application\/pdf/.test(accept) && /\.pdf\b/.test(accept), `the empty window names Pictures, Videos, and PDFs, and Select file… takes PDFs (${icons.join(', ')}; ${types})`);
+    await f.locator('#file').setInputFiles(pdfFile('Water cycle.pdf'));
+    ok(await shows(k, '1 of 3'), 'Select file…: page 1 of 3');
+    let d = await pdfData(page, k);
+    ok(!!d && d.name === 'Water cycle.pdf' && d.bytes === WATER.length && d.pages === 3 && d.src === 28 + 4 * Math.ceil(WATER.length / 3), `saved with the board, as a picture is (${JSON.stringify(d)})`);
+    let L = await pdfLook(page, k), c = await contentOf(page, k);
+    ok(Math.abs(L.page.w - L.area.w) < 2 && Math.abs(L.page.h - L.area.h) < 2 && Math.abs(Math.max(c.w / 720, c.h / 540) - 1) < 0.02 && L.bar,
+      `the window takes the first page’s shape within 720 × 540, with the page toolbar under it (${c.w} × ${c.h}; page ${Math.round(L.page.w)} × ${Math.round(L.page.h)} in ${Math.round(L.area.w)} × ${Math.round(L.area.h)})`);
+    ok(L.name === 'Water cycle' && L.alt === 'Page 1 of 3' && await f.locator('#pprev').getAttribute('aria-label') === 'Previous page' && await f.locator('#pnext').getAttribute('aria-label') === 'Next page',
+      `screen readers hear the file’s name, “Page 1 of 3”, “Previous page”, and “Next page” (${L.name}, ${L.alt})`);
+    ok(await picMenu(page, k) === 'Select file… | Paste link | — | Back to page 1 | — | ✓ Whole page | Fit width | — | ✓ Show page toolbar | — | Remove PDF' && await ytHistory(page, k) === null && !(await ytData(page, k)).history.length,
+      `its menu, and History never lists a PDF (${await picMenu(page, k)})`);
+    // Dropped on the window, and pasted there: it takes the place of the PDF showing.
+    await sendFiles(page, k, 'drop', [pdfFile('Rain.pdf', makePdf(0, 'Rain', { pages: 2 }))]);
+    ok(await shows(k, '1 of 2') && ((await pdfData(page, k)) || {}).name === 'Rain.pdf', 'a PDF dropped on the window takes its place');
+    await sendFiles(page, k, 'paste', [pdfFile('Water cycle.pdf')]);
+    ok(await shows(k, '1 of 3') && ((await pdfData(page, k)) || {}).pages === 3, 'Ctrl+V with a PDF on the window too');
+    await f.locator('#file').setInputFiles(pdfFile('Water cycle.pdf')); await shows(k, '1 of 3');
+
+    // ---- Turning pages. The page is saved in the window's settings: the PDF isn't saved again.
+    await f.locator('html').evaluate(() => { window.__saves = 0; const real = Board21.save; Board21.save = function () { window.__saves++; return real.apply(this, arguments); }; });
+    L = await pdfLook(page, k);
+    ok(L.prevOff && !L.nextOff, '‹ is greyed out on the first page');
+    await f.locator('#pnext').click(); await f.locator('#pnext').click();
+    L = await pdfLook(page, k);
+    ok(L.count === '3 of 3' && L.nextOff && !L.prevOff && L.alt === 'Page 3 of 3' && ((await picConf(page, k)) || {}).page === 3, `› twice: 3 of 3, › greyed out, and the page saved in config (${L.count})`);
+    await f.locator('#pprev').click();
+    ok(await count() === '2 of 3', '‹: back to 2 of 3');
+    await f.locator('#pcount').click();
+    const press = async key => { await page.keyboard.press(key); await page.waitForTimeout(150); return (await count()).split(' ')[0]; };
+    const keys = []; for (const key of ['ArrowRight', 'ArrowLeft', 'End', 'Home', 'PageDown', 'PageUp', 'Space']) keys.push(await press(key));
+    ok(keys.join() === '3,2,3,1,2,1,2', `with the window selected, →, ←, End, Home, Page Down, Page Up, and Space turn pages (${keys.join(', ')})`);
+    const mid = async sel => { const b = await f.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width }; };
+    let m = await mid('#pg');
+    await page.mouse.move(m.x, m.y); await page.mouse.wheel(0, 150); await page.waitForTimeout(400);
+    const w1 = await count(); await page.mouse.wheel(0, -150); await page.waitForTimeout(400);
+    ok(w1 === '3 of 3' && await count() === '2 of 3', `the wheel turns one page per turn of it (${w1})`);
+    const swipe = async dx => { const b = await mid('#pg'); await page.mouse.move(b.x - dx / 2, b.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 4 }); await page.mouse.move(b.x + dx / 2, b.y, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(350); return count(); };
+    const sw = [await swipe(-0.6 * m.w), await swipe(0.6 * m.w)];
+    ok(sw.join() === '3 of 3,2 of 3', `a swipe left turns to the next page, and right to the one before (${sw.join(', ')})`);
+    const saves = await f.locator('html').evaluate(() => window.__saves);
+    ok(saves === 0, `turning pages saves the window’s settings, never the PDF again (${saves} saves)`);
+
+    // ---- Whole page and Fit width, Show page toolbar, and Back to page 1. Each closes the menu.
+    await f.locator('html').evaluate(() => Board21.window.setSize(640, 360)); await page.waitForTimeout(700);
+    L = await pdfLook(page, k);
+    ok(Math.abs(L.page.h - L.area.h) < 2 && L.page.w < L.area.w - 20, `in a wide window, Whole page shows all of it, on the window’s own color (${Math.round(L.page.w)} × ${Math.round(L.page.h)} in ${Math.round(L.area.w)} × ${Math.round(L.area.h)})`);
+    const choose = async label => { await ytChoose(page, label, k); return !await page.locator('#menu.open').count(); };
+    let closed = await choose('Fit width');
+    L = await pdfLook(page, k);
+    ok(closed && Math.abs(L.page.w - L.area.w) < 2 && L.page.h > L.area.h + 20 && ((await picConf(page, k)) || {}).pageFit === 'width' && /✓ Fit width/.test(await picMenu(page, k)), 'Fit width: the page fills the window’s width, and the menu closes');
+    m = await mid('#pgarea'); await page.mouse.move(m.x, m.y); await page.mouse.wheel(0, 120); await page.waitForTimeout(400);
+    const down = await pdfLook(page, k);
+    ok(down.count === '2 of 3' && down.page.y < L.page.y - 20, `the wheel moves down the page before it turns one (${Math.round(L.page.y)} → ${Math.round(down.page.y)})`);
+    closed = await choose('Whole page');
+    ok(closed && ((await picConf(page, k)) || {}).pageFit !== 'width' && Math.abs((await pdfLook(page, k)).page.h - (await pdfLook(page, k)).area.h) < 2, 'Whole page again, and the menu closes');
+    closed = await choose('Show page toolbar');
+    L = await pdfLook(page, k);
+    ok(closed && !L.bar && L.pdf && ((await picConf(page, k)) || {}).pageBar === false && !/✓ Show page toolbar/.test(await picMenu(page, k)), 'Show page toolbar off: no toolbar, and the menu closes');
+    await choose('Show page toolbar');
+    ok((await pdfLook(page, k)).bar, 'and on again');
+    closed = await choose('Back to page 1');
+    const row = await page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.find(i => i.label === 'Back to page 1'), k);
+    ok(closed && await count() === '1 of 3' && row && row.disabled, 'Back to page 1: page 1, the menu closes, and the row is greyed out there');
+
+    // ---- A full 1920 × 1080 board, the window filling it, Fit width zoomed in to 400%: never over 16,777,216 pixels in
+    // its canvas, iPadOS's limit.
+    await choose('Fit width');
+    await page.setViewportSize({ width: 1920, height: 1080 }); await page.evaluate(ik => window.__board21.setMaximized(ik, true), k); await page.waitForTimeout(900);
+    m = await mid('#pgarea'); await page.mouse.move(m.x, m.y);
+    for (let i = 0; i < 6; i++) { await page.keyboard.down('Control'); await page.mouse.wheel(0, -400); await page.keyboard.up('Control'); await page.waitForTimeout(80); }
+    await page.waitForTimeout(900);
+    L = await pdfLook(page, k);
+    ok(L.drawn && L.px <= 16777216 && L.px > 8e6 && L.page.w > L.area.w * 3, `zoomed in on a full board, the page is drawn sharp within 16,777,216 pixels (${L.px.toLocaleString('en-US')} pixels, the page ${Math.round(L.page.w)} px wide)`);
+    await page.evaluate(ik => window.__board21.setMaximized(ik, false), k); await page.setViewportSize({ width: 1408, height: 860 }); await page.waitForTimeout(700); await choose('Whole page');
+
+    // ---- Every message, in the empty window.
+    const km = await addWin(page, 'youtube-player'), fm = picWin(page, km);
+    const said = async (name, buf, type = 'application/pdf') => { await fm.locator('#file').setInputFiles(picFile(name, buf, type)); await eventually(async () => !!(await picLook(page, km)).err, 20000); const e = (await picLook(page, km)).err; await fm.locator('html').evaluate(() => { document.getElementById('err').hidden = true; }); return e; };
+    const msgs = [await said('Water cycle.pdf', FIXTURE('water-cycle-password.pdf')), await said('Broken.pdf', FIXTURE('broken.pdf')), await said('Frog.pdf', await drawPic(page, 40, 30)),
+      await said('Report.docx', Buffer.from('PK\x03\x04 not really'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')];
+    // (A new window, before it loads PDF.js, as where WebAssembly is off or below the floor.)
+    const ko = await addWin(page, 'youtube-player');
+    await picWin(page, ko).locator('html').evaluate(() => { window.WebAssembly = undefined; });
+    await picWin(page, ko).locator('#file').setInputFiles(pdfFile('Water cycle.pdf'));
+    await eventually(async () => !!(await picLook(page, ko)).err, 20000);
+    msgs.push((await picLook(page, ko)).err);
+    await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), ko);
+    ok(JSON.stringify(msgs) === JSON.stringify(['That PDF needs a password. Save a copy without one.', 'Couldn’t open that PDF. Try another one.', 'Couldn’t open that PDF. Try another one.',
+      'Can’t open that file here. Put it in Drive and paste its link.', 'This device can’t show PDFs. Put it in Drive and paste its link.']) && !await pdfData(page, km),
+      `a password, a broken PDF, a picture named .pdf, a Word file, and PDF.js off each say what to do, and nothing is saved (${msgs.join(' | ')})`);
+
+    // ---- Русский: the count, the names a screen reader hears, and a message.
+    ok(await setLanguage(page, k, 'ru') && await shows(k, RU.t('pdf.pages', { n: '1', total: '3' })), 'a PDF window in Русский');
+    L = await pdfLook(page, k);
+    ok(RU.t('pdf.prev') !== 'Previous page' && L.alt === RU.t('pdf.alt', { n: '1', total: '3' }) && await f.locator('#pprev').getAttribute('aria-label') === RU.t('pdf.prev') && await f.locator('#pnext').getAttribute('aria-label') === RU.t('pdf.next'),
+      `its count and the names a screen reader hears are Russian, the numbers as in English (${L.count}, ${L.alt})`);
+    await f.locator('#pnext').click();
+    ok(await count() === RU.t('pdf.pages', { n: '2', total: '3' }), `and › still turns it (${await count()})`);
+    await f.locator('#pprev').click();
+    ok(await setLanguage(page, km, 'ru') && RU.t('pdf.password') !== 'That PDF needs a password. Save a copy without one.' && await said('Water cycle.pdf', FIXTURE('water-cycle-password.pdf')) === RU.t('pdf.password'), `a message in Русский (${RU.t('pdf.password')})`);
+    await setLanguage(page, k, 'en');
+
+    // ---- Light and dark: the page is never inverted.
+    const corner = () => f.locator('#pg').evaluate(cv => Array.from(cv.getContext('2d').getImageData(3, 3, 1, 1).data).slice(0, 3));
+    const light = await corner();
+    await setTheme(page, 'dark'); await page.waitForTimeout(600);
+    const dark = await corner(), filters = [await f.locator('#pg').evaluate(e => getComputedStyle(e).filter), await page.locator(`.win[data-ikey="${k}"] iframe`).evaluate(e => getComputedStyle(e).filter)];
+    ok(light.every(v => v > 230) && JSON.stringify(dark) === JSON.stringify(light) && filters.every(x => x === 'none'), `dark: the page is never inverted (${light} → ${dark}, ${filters.join(', ')})`);
+    await setTheme(page, 'light');
+
+    // ---- Widgets still work: pages turn. Lock everything: they don't. Kiosk: as anywhere else.
+    await lockBoard(page, 'widgets');
+    await f.locator('#pnext').click();
+    ok(await count() === '2 of 3', 'Widgets still work: › turns the page');
+    await unlockBoard(page); await lockBoard(page, 'all');
+    m = await mid('#pnext'); await page.mouse.click(m.x, m.y); await page.waitForTimeout(400);
+    ok(await count() === '2 of 3', 'Lock everything: a tap on › does nothing');
+    await unlockBoard(page);
+    const kp = await ctx.newPage(); kp.on('pageerror', e => errors.push('[kiosk] ' + e.message));
+    await kp.goto(BASE + '?kiosk=yes'); await boardUp(kp);
+    ok(await shows(k, '2 of 3', kp), 'kiosk: the PDF shows on its page');
+    await picWin(kp, k).locator('#pnext').click();
+    ok(await shows(k, '3 of 3', kp), 'and › turns it');
+    await kp.close();
+    ok(!away.length, `nothing a Player or PDF.js asked for left 21Board’s own address (${away.slice(0, 3).join(', ')})`);
+
+    // ---- Offline, once loaded: the PDF still shows, and turns.
+    if (stamped()) {
+      await page.reload(); await boardUp(page);
+      ok(await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 20000 }).then(() => true, () => false), 'the offline copy is ready');
+      await ctx.setOffline(true);
+      await page.reload(); await boardUp(page);
+      ok(await shows(k, '3 of 3'), 'offline: the PDF shows, on the page it was on');
+      await f.locator('#pprev').click();
+      ok(await count() === '2 of 3', 'and turns');
+      await ctx.setOffline(false);
+    } else ok(true, STAMPED);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Player: PDFs over 10 MB (opened like a video file: shown from where it is and never copied; 10 MB and one byte; its file handle kept on this device and one tap after a reload; moved; Chrome told no; another device; no file handles; Board history and an export carry no bytes)', async (browser) => {
+    const BIG = makePdf(10485761, 'Big', { pages: 3 }), NAME = 'Big scan.pdf', errors = [];
+    // A device with a profile of its own, where Select file… gets file handles from the stand-in chooser (PICKER).
+    const me = await ownProfile(), page = me.page;
+    page.on('pageerror', e => errors.push(e.message));
+    await me.ctx.addInitScript(PICKER);
+    await page.goto(BASE); await boardUp(page);
+    await putFile(page, NAME, BIG);
+    const ik = await addWin(page, 'youtube-player'), f = picWin(page, ik);
+    const shows = (count, p = page) => eventually(async () => { const L = await pdfLook(p, ik); return L.count === count && L.drawn; }, 30000);
+    await page.evaluate(n => localStorage.setItem('test-pick', n), NAME); await f.locator('#select').click();
+    ok(await shows('1 of 3'), `a PDF of 10 MB and one byte (${BIG.length.toLocaleString('en-US')} bytes) opens from where it is`);
+    let d = await pdfData(page, ik);
+    ok(!!d && d.src === -1 && Object.keys(d).sort().join() === 'bytes,h,name,pages,src,w' && d.name === NAME && d.bytes === BIG.length && d.pages === 3 && d.w === 612 && d.h === 792,
+      `only its name, size, pages, and first page’s shape are saved, with no src: on this device only (${JSON.stringify(d)})`);
+    await f.locator('#pnext').click();
+    ok(await shows('2 of 3'), 'it turns pages');
+    ok(await picMenu(page, ik) === 'Select file… | Paste link | — | Back to page 1 | — | ✓ Whole page | Fit width | — | ✓ Show page toolbar | — | Remove PDF', `its menu is a PDF’s (${await picMenu(page, ik)})`);
+    const kept = await page.evaluate(async () => {
+      const open = n => new Promise((res, rej) => { const o = indexedDB.open(n); o.onsuccess = () => res(o.result); o.onerror = () => rej(o.error); });
+      const all = (db, s) => new Promise(res => { const q = db.transaction(s).objectStore(s).getAll(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); });
+      const recs = await all(await open('21Board'), 'records'), names = (await indexedDB.databases()).map(x => x.name), mine = names.includes('21Board files') ? await open('21Board files') : null;
+      return { big: recs.filter(r => JSON.stringify(r).length > 200000 || /data:application\/pdf/.test(JSON.stringify(r))).length, handles: mine ? (await all(mine, 'handles')).map(h => Object.prototype.toString.call(h) + ' ' + h.name) : [] };
+    });
+    ok(!kept.big && JSON.stringify(kept.handles) === JSON.stringify(['[object FileSystemFileHandle] ' + NAME]), `no PDF bytes stored: only its file handle, on this device (${JSON.stringify(kept)})`);
+    // Board history and an export name it, and carry none of its bytes.
+    const v = await page.evaluate(() => window.__board21.history.save('With the big scan'));
+    const hist = await page.evaluate(async id => {
+      const BH = window.__board21.history, all = s => BH.tx([s], 'readonly', (o, set) => { const q = o[s].getAll(); q.onsuccess = () => set(q.result); });
+      const body = (await all('body')).find(x => x.id === id), photos = await all('photo');
+      return { size: body ? JSON.stringify(body.exp).length : -1, pdf: body ? ((body.exp.instances.find(i => i.widgetId === 'youtube-player') || { data: {} }).data || {}).pdf || null : null, pics: photos.length };
+    }, v);
+    ok(!!v && hist.size > 0 && hist.size < 100000 && !!hist.pdf && !('src' in hist.pdf) && hist.pdf.name === NAME && !hist.pics, `Board history keeps its name, not its bytes (${JSON.stringify(hist)})`);
+    const full = await page.evaluate(() => window.__board21.buildExport('full'));
+    const xp = (full.instances.find(i => i.widgetId === 'youtube-player') || { data: {} }).data.pdf || null;
+    ok(!!xp && !('src' in xp) && xp.name === NAME && JSON.stringify(full).length < 200000, `an export names it, and carries no bytes (${JSON.stringify(full).length} characters)`);
+    // After a reload Chrome asks again: its name and Show; one tap asks, then it shows, on the page it was on.
+    await page.evaluate(() => localStorage.setItem('test-perm', 'prompt'));
+    await page.reload(); await boardUp(page);
+    ok(await eventually(async () => { const L = await pdfLook(page, ik); return L.state && L.fname === NAME && L.fplay && !L.pdf; }), `after a reload: its name and Show (${JSON.stringify(await pdfLook(page, ik))})`);
+    ok(await f.locator('#fplay').getAttribute('aria-label') === 'Show', 'a screen reader hears “Show”');
+    await f.locator('#fplay').click();
+    ok(await shows('2 of 3'), 'one tap asks, then it shows from the file handle, on page 2');
+    // Chrome told no: it says so, with Select file….
+    await page.evaluate(() => { localStorage.setItem('test-perm', 'prompt'); localStorage.setItem('test-grant', 'denied'); });
+    await page.reload(); await boardUp(page);
+    await eventually(async () => (await pdfLook(page, ik)).fplay);
+    await f.locator('#fplay').click();
+    ok(await eventually(async () => { const L = await pdfLook(page, ik); return L.fmsg === `21Board needs to see ${NAME} to show it.` && L.fselect; }), `Chrome told no: “${(await pdfLook(page, ik)).fmsg}”`);
+    await page.evaluate(() => { localStorage.removeItem('test-perm'); localStorage.removeItem('test-grant'); });
+    // Moved or deleted: a calm message, and Select file….
+    await dropFile(page, NAME); await page.reload(); await boardUp(page);
+    ok(await eventually(async () => { const L = await pdfLook(page, ik); return L.fmsg === `Can’t find ${NAME}. It may have moved.` && L.fselect && !L.pdf; }), `moved or deleted: “${(await pdfLook(page, ik)).fmsg}”`);
+    await me.close();
+    // Another device, with no file handles (as an iPad): it says so. Chosen there, it shows for this session, and after a
+    // reload it asks for the file again.
+    const ctx3 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx3.addInitScript(() => { window.showOpenFilePicker = undefined; });
+    const p3 = await ctx3.newPage(); p3.on('pageerror', e => errors.push('[3] ' + e.message));
+    await p3.goto(BASE); await boardUp(p3);
+    await p3.evaluate(x => window.__board21.applyImport(x, 'replace'), full);
+    ok(await eventually(async () => { const L = await pdfLook(p3, ik); return L.fmsg === `${NAME} is on another device.` && L.fselect; }), `from another device: “${(await pdfLook(p3, ik)).fmsg}”`);
+    const [chooser] = await Promise.all([p3.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), picWin(p3, ik).locator('#fselect').click({ timeout: 3000 }).catch(() => {})]);
+    if (chooser) await chooser.setFiles(picFile(NAME, BIG, 'application/pdf'));
+    ok(await shows('2 of 3', p3) && ((await pdfData(p3, ik)) || {}).src === -1, 'chosen here, it shows from the file, still with no src');
+    await p3.reload(); await boardUp(p3);
+    ok(await eventually(async () => (await pdfLook(p3, ik)).fmsg === `Select ${NAME} again to show it.`), `after a reload it asks for the file again: “${(await pdfLook(p3, ik)).fmsg}”`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx3.close();
+  }],
+  ['Player: PDFs and Google files at their edges (PDFs of 6.5 MB and 10 MB less a byte saved and still there after a reload, a page over 14,400 points, a save the board can’t take, a published Drawing’s link, a Google link file’s name in the History, a Form on the window’s color, the page buttons 44 px on the screen)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1408, height: 860 } });
     await ctx.addInitScript(() => { window.showOpenFilePicker = undefined; });   // (Select file… uses its file input)
     await stubVideos(ctx);
@@ -933,7 +1159,7 @@ module.exports = T => {
     const choosePdf = async (ik, name, buffer) => { await picWin(page, ik).locator('#file').setInputFiles({ name, mimeType: 'application/pdf', buffer }); };
 
     // Big PDFs save, and a page over 14,400 points, and each is still there after a reload.
-    const cases = [['Scan 6.5 MB.pdf', makePdf(Math.round(6.5 * 1048576), 'Six and a half')], ['Scan 10 MB.pdf', makePdf(10485759, 'Ten less a byte')], ['Poster.pdf', makePdf(0, 'Poster', 20000, 20000)]];
+    const cases = [['Scan 6.5 MB.pdf', makePdf(Math.round(6.5 * 1048576), 'Six and a half')], ['Scan 10 MB.pdf', makePdf(10485759, 'Ten less a byte')], ['Poster.pdf', makePdf(0, 'Poster', { w: 20000, h: 20000 })]];
     const iks = [];
     for (const [name, buf] of cases) {
       const ik = await addWin(page, 'youtube-player');

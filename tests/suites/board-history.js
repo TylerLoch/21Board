@@ -210,6 +210,7 @@ module.exports = T => {
     const H = (fn, arg) => page.evaluate(fn, arg);
     const line = (data, id) => H(([d, id]) => window.__board21.history.excerptOf(d, id), [data, id]);
     const NAMES = ['Ava', 'Ben', 'Carlos', 'Dana', 'Eli', 'Fatima', 'Gus', 'Hana'];
+    const PDF = 'data:application/pdf;base64,JVBERi0xLjQK', FORM = '1FAIpQLSe1DMaYGBXDDk9PPZdcSWMuplI2WKM2vAMcC6m6_ExDpHG4DQ';
     const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
     const AGENDA = 'Friday\n1. Morning meeting\n2. Reading groups\n3. Math: fractions\n4. Lunch at 11:30\n5. Science lab';
     const BUNNY = { source: 'youtube', videoId: 'aqz-KE-bpKQ', videoUrl: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' };
@@ -250,6 +251,13 @@ module.exports = T => {
       ['image', { src: null }, '', 'a Picture with no picture: no line'],
       ['youtube-player', { videoId: null, videoUrl: '', picture: { src: PNG, w: 1, h: 1, name: 'photo.jpg', bytes: 70 }, history: [] }, 'photo.jpg', 'a Player with a picture: its name'],
       ['youtube-player', { videoId: null, videoUrl: '', picture: { src: PNG, w: 1, h: 1, name: '', bytes: 70 }, history: [] }, 'Pasted picture', 'a Player with a pasted picture'],
+      ['youtube-player', { videoId: null, videoUrl: '', pdf: { src: PDF, name: 'Water cycle.pdf', bytes: 9, pages: 3, w: 612, h: 792 }, history: [] }, 'Water cycle', 'a Player with a PDF: its name'],
+      ['youtube-player', { videoId: null, videoUrl: '', pdf: { src: PDF, name: '', bytes: 9, pages: 1, w: 612, h: 792 }, history: [] }, 'PDF', 'a Player with a pasted PDF'],
+      ['youtube-player', { videoId: null, videoUrl: '', pdf: { name: 'Big scan.pdf', bytes: 10485761, pages: 40, w: 612, h: 792 }, history: [] }, 'Big scan', 'a Player with a PDF over 10 MB, kept on its device: its name'],
+      ...[['document', 'doc', 'Google Docs'], ['spreadsheets', 'sheet', 'Google Sheets'], ['drawings', 'drawing', 'Google Drawings']].map(([path, kind, line]) =>
+        ['youtube-player', { source: 'drive', kind, videoId: D1, videoUrl: `https://docs.google.com/${path}/d/${D1}/edit`, history: [] }, line, `a Player with a ${line.slice(7, -1)}: its site’s name`]),
+      ['youtube-player', { source: 'drive', videoId: D1, videoUrl: `https://drive.google.com/file/d/${D1}/view`, history: [] }, 'Google Drive file', 'a Player with a Drive file: “Google Drive file”'],
+      ['youtube-player', { source: 'forms', published: true, videoId: FORM, videoUrl: `https://docs.google.com/forms/d/e/${FORM}/viewform`, history: [] }, 'Google Forms', 'a Player with a Form: its site’s name'],
       ['timer', { duration: 150000, remaining: 150000, endsAt: null }, '2:30', 'a Timer at 2½ minutes'],
       ['timer', { duration: 60000, remaining: 60000, endsAt: null }, '1 minute', 'a Timer at 1 minute'],
       ['timer', { duration: 45000, remaining: 45000, endsAt: null }, '0:45', 'a Timer at 45 seconds'],
@@ -397,7 +405,7 @@ module.exports = T => {
     await page.waitForTimeout(700); await win('name-picker:1').locator('#stage').click();
     await win('timer:1').locator('#chips button[data-min="5"]').click(); await win('timer:1').locator('#go').click();
     await win('dice:1').locator('#roll').click();
-    const DRIVE_LINK = `https://drive.google.com/file/d/${D1}/view?usp=sharing`;   // (Drive gives no title: the line is “Google Drive video”)
+    const DRIVE_LINK = `https://drive.google.com/file/d/${D1}/view?usp=sharing`;   // (Drive gives no title: the line is “Google Drive file”)
     await ytShow(page, DRIVE_LINK);
     ok(await eventually(async () => ((await data('timer:1')) || {}).endsAt > 0 && (((await data('dice:1')) || {}).values || []).length === 2), '(a Name Picker with a pick, a Timer running and two Dice rolled)');
     const rolled = (await data('dice:1')).values;
@@ -414,7 +422,7 @@ module.exports = T => {
     ok(np === NAMES.join(', ') && NAMES.every(n => np.split(n).length === 2), `Windows in this version: the Name Picker’s line has each name once (${np})`);
     ok(rows.Timer === '5 minutes', `the Timer’s says 5 minutes (${rows.Timer})`);
     ok(rows.Dice === `${rolled[0]} and ${rolled[1]}`, `the Dice’s says what they rolled, ${rolled.join(' and ')} (${rows.Dice})`);
-    ok(rows['Player'] === 'Google Drive video', `a Player with no title: its site’s name, “Google Drive video” (${rows['Player']})`);
+    ok(rows['Player'] === 'Google Drive file', `a Player with no title: its site’s name, “Google Drive file” (${rows['Player']})`);
     const fits = () => page.$$eval('.open .inst .meta', els => els.map(m => {
       const row = m.closest('.inst').getBoundingClientRect(), s = m.querySelector('span').getBoundingClientRect();
       return s.right <= row.right + 0.5 && m.scrollWidth <= m.clientWidth ? '' : m.querySelector('b').textContent;

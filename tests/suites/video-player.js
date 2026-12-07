@@ -19,6 +19,8 @@ module.exports = T => {
     await ytShow(other, `https://youtu.be/${VID}`);
     return eventually(async () => (await ytLook(p)).cancel);
   };
+  // Remove video, or Remove file with a Drive file showing, as the menu has it.
+  const removeShown = async (p, ik = 'youtube-player:1') => ytChoose(p, (await ytMenu(p, ik) || '').split(' | ').includes('Remove file') ? 'Remove file' : 'Remove video', ik);
   return [
   ['Video Player: the Widget Picker, YouTube links, the frame YouTube gets, the window menu, kiosk, Open in YouTube, the docs and Settings › About', async (browser) => {
     const src = fs.readFileSync(path.join(ROOT, 'widgets', 'youtube-player', 'index.html'), 'utf8');
@@ -72,7 +74,7 @@ module.exports = T => {
     ok(await ytMenu(page) === '', `the link box has no window menu items of its own (${await ytMenu(page)})`);
     const box = await ytWin(page).locator('html').evaluate(() => ({ help: document.getElementById('help').textContent, go: document.getElementById('go').textContent.trim(),
       label: document.getElementById('link').getAttribute('aria-label'), focused: document.activeElement !== document.body }));
-    ok(box.help === 'From YouTube, Google Drive, Vimeo, or Google Slides.' && box.go === 'Show' && box.label === 'Link' && !box.focused,
+    ok(box.help === 'From YouTube, Vimeo, Google Drive, Docs, Sheets, Slides, or Forms.' && box.go === 'Show' && box.label === 'Link' && !box.focused,
       `the link box, where it shows: a field named Link, the sources as its description, and Show; nothing takes the focus by itself (no keyboard popping up): ${JSON.stringify(box)}`);
 
     // Links: every form it reads, and what it turns away.
@@ -352,7 +354,7 @@ module.exports = T => {
     const tight = [], fitted = [], said = new Set();
     // (text that gets each of the link box's messages)
     const G = '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms', texts = ['not a link', '', 'https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345', 'https://vimeo.com/showcase/11223344',
-      `https://docs.google.com/document/d/${G}/edit`, `https://docs.google.com/spreadsheets/d/${G}/edit`, 'https://docs.google.com/presentation/u/0/', `https://docs.google.com/presentation/d/${G.slice(0, 20)}/edit`];
+      'https://forms.gle/AbCdEf123', `https://docs.google.com/forms/d/${G}/edit`, 'https://docs.google.com/presentation/u/0/', `https://docs.google.com/presentation/d/${G.slice(0, 20)}/edit`];
     {
       for (const text of texts) {
         await ytWin(page).locator('#link').fill(text); await ytWin(page).locator('#go').click(); await page.waitForTimeout(300);
@@ -918,7 +920,7 @@ module.exports = T => {
     const embedOf = ([, source, id, start, extra]) => source === 'drive' ? DRIVE_EMBED(id, extra) : VIMEO_EMBED(id, extra, start);
     const shownWrong = [];
     for (const f of forms) {
-      if (!(await ytLook(page)).ask) await ytChoose(page, 'Remove video');
+      if (!(await ytLook(page)).ask) await removeShown(page);
       await ytShow(page, f[0]);
       const want = embedOf(f);
       const good = await eventually(async () => (await ytLook(page)).src === want && vidFrames(page).length === 1 && vidFrames(page)[0].url() === want && await vidFrames(page)[0].evaluate(() => /stand-in/.test(document.title)), 3000);
@@ -932,9 +934,9 @@ module.exports = T => {
       ['', VMSG.empty], ['   ', VMSG.empty], ['hello there', VMSG.none], ['javascript:alert(1)', VMSG.none], ['https://www.dailymotion.com/video/x8abc12', VMSG.none],
       [`https://drive.google.com/drive/folders/${F}`, VMSG.folder], [`https://drive.google.com/drive/folders/${F}?usp=sharing`, VMSG.folder], [`https://drive.google.com/drive/u/0/folders/${F}`, VMSG.folder],
       ['https://drive.google.com/drive/my-drive', VMSG.folder], [`https://drive.google.com/folderview?id=${F}`, VMSG.folder], [`https://drive.google.com/embeddedfolderview?id=${F}#grid`, VMSG.folder],
-      [`https://docs.google.com/document/d/${G}/edit`, VMSG.doc], [`https://docs.google.com/spreadsheets/d/${G}/edit#gid=0`, VMSG.sheet], ['https://docs.google.com/presentation/u/0/', VMSG.presentations],
+      ['https://docs.google.com/presentation/u/0/', VMSG.presentations],
       [`https://docs.google.com/presentation/d/${G.slice(0, 20)}/edit?usp=sharing`, VMSG.cut],
-      [`https://docs.google.com/forms/d/${G}/viewform`, VMSG.none],
+      [`https://docs.google.com/forms/d/${G}/viewform`, VMSG.form],
       [`https://drive.google.com/file/d/short/view`, VMSG.none], [`https://drive.google.com/file/d/${D1}%22%3E%3Cimg/view`, VMSG.none], [`https://drive.google.com/file/d/${'x'.repeat(80)}/view`, VMSG.none],
       [`https://drive.google.com.example.org/file/d/${D1}/view`, VMSG.none], [`https://example.org/drive.google.com/file/d/${D1}/view`, VMSG.none], [`https://drive.google.com/open?id=${D1}&resourcekey=%3Cscript%3E`, VMSG.none],
       [`https://drive.google.com/file/d/${D1}/view?resourcekey=${RK}<script>`, VMSG.none], [`ftp://drive.google.com/file/d/${D1}/view`, VMSG.none],
@@ -954,7 +956,7 @@ module.exports = T => {
     const players = () => yt.hits.filter(u => !/oembed/.test(u));
     yt.hits.length = 0;
     for (const [text, msg] of refused) {
-      if (!(await ytLook(page)).ask) await ytChoose(page, 'Remove video');
+      if (!(await ytLook(page)).ask) await removeShown(page);
       await ytBox(page);
       const before = JSON.stringify(await ytData(page));
       await ytWin(page).locator('#link').fill(text); await ytWin(page).locator('#go').click(); await page.waitForTimeout(150);
@@ -967,24 +969,24 @@ module.exports = T => {
     // (a fresh start: Reset, then four videos)
     await page.click('.win[data-ikey="youtube-player:1"] .win-label'); await page.click('#menu [data-act="reset"]'); await page.click('#menu [data-act="reset-yes"]');
     ok(await eventually(async () => (await ytLook(page)).ask && await ytData(page) === null), 'Reset');
-    for (const t of [`https://vimeo.com/${V1}`, `https://drive.google.com/file/d/${D1}/view`, `https://vimeo.com/${V2}/${VH}`]) { if (!(await ytLook(page)).ask) await ytChoose(page, 'Remove video'); await ytShow(page, t); }
+    for (const t of [`https://vimeo.com/${V1}`, `https://drive.google.com/file/d/${D1}/view`, `https://vimeo.com/${V2}/${VH}`]) { if (!(await ytLook(page)).ask) await removeShown(page); await ytShow(page, t); }
     // A Drive video: Drive's own preview page, no Referer, the menu's Open in Google Drive.
-    await ytChoose(page, 'Remove video'); await ytShow(page, `https://drive.google.com/open?id=${D2}&resourcekey=${RK}`);
+    await removeShown(page); await ytShow(page, `https://drive.google.com/open?id=${D2}&resourcekey=${RK}`);
     let a = await ytLook(page);
     ok(a.player && a.src === DRIVE_EMBED(D2, RK), `a Drive file shows Drive’s own preview page, its resource key passed on (${a.src})`);
     let d = await ytData(page);
     ok(d.source === 'drive' && d.videoId === D2 && d.resourceKey === RK && d.videoUrl === `https://drive.google.com/open?id=${D2}&resourcekey=${RK}` && !('start' in d) && !('hash' in d) && d.history[0].source === 'drive' && d.history[0].resourceKey === RK,
       `it is saved with its source and resource key, in the History too (${JSON.stringify(d).slice(0, 220)})`);
-    let fr = await ytWin(page).locator('#player iframe').evaluate(f => ({ allow: f.getAttribute('allow'), fs: f.hasAttribute('allowfullscreen'), ref: f.getAttribute('referrerpolicy'), title: f.title, sandbox: f.hasAttribute('sandbox') }));
-    ok(fr.allow.split(/;\s*/).sort().join() === 'autoplay,fullscreen' && fr.fs && fr.ref === 'no-referrer' && fr.title === 'Google Drive video player' && !fr.sandbox, `Drive’s frame: allow="${fr.allow}", allowfullscreen, referrerpolicy="${fr.ref}", title “${fr.title}”`);
+    let fr = await ytWin(page).locator('#player iframe').evaluate(f => ({ allow: f.getAttribute('allow'), fs: f.hasAttribute('allowfullscreen'), ref: f.getAttribute('referrerpolicy'), title: f.title, sandbox: f.getAttribute('sandbox') }));
+    ok(fr.allow.split(/;\s*/).sort().join() === 'autoplay,fullscreen' && fr.fs && fr.ref === 'no-referrer' && fr.title === 'Google Drive file' && fr.sandbox === 'allow-scripts allow-same-origin allow-forms allow-storage-access-by-user-activation', `Drive’s frame: allow="${fr.allow}", allowfullscreen, referrerpolicy="${fr.ref}", title “${fr.title}”, sandbox="${fr.sandbox}" (no pop-ups)`);
     ok(await eventually(async () => vidFrames(page).length === 1 && await vidFrames(page)[0].evaluate(() => window.__ref) === ''), 'Drive isn’t told where the board is (no Referer)');
-    ok(await eventually(async () => await ytMenu(page) === `Open in Google Drive | — | Remove video | — | History | ${DRIVE_LABEL(D2)} | ${VIMEO_TITLES[`${V2}/${VH}`]} | ${DRIVE_LABEL(D1)} | ${VIMEO_TITLES[V1]}`, 3000),
+    ok(await eventually(async () => await ytMenu(page) === `Open in Google Drive | — | Remove file | Refresh file | — | Text size | 100% | 150% | 200% | — | History | ${DRIVE_LABEL(D2)} | ${VIMEO_TITLES[`${V2}/${VH}`]} | ${DRIVE_LABEL(D1)} | ${VIMEO_TITLES[V1]}`, 3000),
       `the menu: Open in Google Drive, and a History of Drive and Vimeo videos (${await ytMenu(page)})`);
     let [tab] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), ytChoose(page, 'Open in Google Drive')]);
     ok(!!tab && tab.url() === DRIVE_OPEN(D2, RK) && await tab.evaluate(() => window.opener === null), `Open in Google Drive opens the file in Drive, in a new tab the board can’t reach (${tab && tab.url()})`);
     if (tab) await tab.close();
     // A Vimeo video, unlisted, from a time: Vimeo's player with "do not track" and its overlays quiet; Open in Vimeo.
-    await ytChoose(page, 'Remove video'); await ytShow(page, `https://vimeo.com/${V2}/${VH}#t=1m30s`);
+    await removeShown(page); await ytShow(page, `https://vimeo.com/${V2}/${VH}#t=1m30s`);
     a = await ytLook(page); d = await ytData(page);
     ok(a.player && a.src === VIMEO_EMBED(V2, VH, 90) && d.source === 'vimeo' && d.videoId === V2 && d.hash === VH && d.start === 90 && !('resourceKey' in d),
       `an unlisted Vimeo video from 1:30: Vimeo’s player, its hash, dnt=1, no title, byline or portrait over it, from 1:30 (${a.src}; ${JSON.stringify(d).slice(0, 160)})`);
@@ -1021,12 +1023,12 @@ module.exports = T => {
     await addWin(A, 'youtube-player');
     const hist = async (p = A) => (await ytHistory(p)) || [];
     const same = async (want, p = A, ms = 3000) => eventually(async () => JSON.stringify(await hist(p)) === JSON.stringify(want), ms);
-    const show = async text => { if (!(await ytLook(A)).ask) await ytChoose(A, 'Remove video'); await ytShow(A, text); };
+    const show = async text => { if (!(await ytLook(A)).ask) await removeShown(A); await ytShow(A, text); };
     // Five videos from the three sites.
     await show(`https://youtu.be/${VID}`); await show(`https://vimeo.com/${V1}`); await show(`https://drive.google.com/file/d/${D1}/view?usp=sharing`);
     await show(`https://vimeo.com/${V2}/${VH}`); await show(`https://drive.google.com/open?id=${D2}&resourcekey=${RK}`);
     const L5 = [DRIVE_LABEL(D2), VIMEO_TITLES[`${V2}/${VH}`], DRIVE_LABEL(D1), VIMEO_TITLES[V1], YT_LABEL[VID]];
-    ok(await same(['✓ ' + L5[0], ...L5.slice(1)]), `a History of five from the three sites: YouTube’s and Vimeo’s by their titles, Drive’s as “Google Drive video” and the end of its id, so two can be told apart (${(await hist()).join(' | ')})`);
+    ok(await same(['✓ ' + L5[0], ...L5.slice(1)]), `a History of five from the three sites: YouTube’s and Vimeo’s by their titles, Drive’s as “Google Drive” and the end of its id, so two can be told apart (${(await hist()).join(' | ')})`);
     const vq = yt.asked.filter(x => x.source === 'vimeo');
     ok(vq.length === 2 && vq[0].url === VIMEO_OEMBED(V1) && vq[1].url === VIMEO_OEMBED(V2, VH) && vq.every(x => x.cookie === '' && x.referer === '' && x.origin === new URL(BASE).origin),
       `Vimeo’s titles come from its oEmbed, asked once each, an unlisted one with its hash, with no cookie and no Referer (${vq.map(x => x.url + ' cookie “' + x.cookie + '” Referer “' + x.referer + '”').join('; ')})`);
@@ -1116,7 +1118,7 @@ module.exports = T => {
     ok(await eventually(async () => (await ytLook(A)).src === DRIVE_EMBED(D1)), 'a Drive video');
     for (const [label, want, go] of [['Drive', DRIVE_EMBED(D1), null], ['Vimeo', VIMEO_EMBED(V2, VH), `https://vimeo.com/${V2}/${VH}`]]) {
       await ctx.setOffline(true); await A.waitForTimeout(500);
-      if (go) { await ytChoose(A, 'Remove video'); await ytShow(A, go); }
+      if (go) { await removeShown(A); await ytShow(A, go); }
       const x = await ytLook(A);
       ok(x.offline && x.frames === 0 && vidFrames(A).length === 0 && x.text === 'You’re offline. The video comes back when you’re online.', `${label}, offline: the frame goes and the message shows (“${x.text}”)`);
       await ctx.setOffline(false);
@@ -1153,8 +1155,8 @@ module.exports = T => {
     const ikB = await ikOf(B.p, await A.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik));
     ok(!!ikB && await eventually(async () => (await ytLook(B.p, ikB)).src === DRIVE_EMBED(D1)), 'the smartboard shows the laptop’s Drive video');
     const k = d => d === A ? ik : ikB;
-    const pick = async (d, link) => { if (!(await ytLook(d.p, k(d))).ask) await ytChoose(d.p, 'Remove video', k(d)); await ytShow(d.p, link, k(d)); };
-    const remove = d => ytChoose(d.p, 'Remove video', k(d));
+    const pick = async (d, link) => { if (!(await ytLook(d.p, k(d))).ask) await removeShown(d.p, k(d)); await ytShow(d.p, link, k(d)); };
+    const remove = d => removeShown(d.p, k(d));
     const look = async d => { const l = await ytLook(d.p, k(d)), data = await ytData(d.p, k(d));
       return { src: l.ask ? 'ask' : l.src, frames: l.frames, video: data && data.videoId, source: data && data.source, top: ((await ytHistory(d.p, k(d))) || [])[0], wins: (await winList(d.p)).filter(x => x.widgetId === 'youtube-player').length }; };
     const vim = `https://vimeo.com/${V2}/${VH}`, drv = `https://drive.google.com/open?id=${D2}&resourcekey=${RK}`;
@@ -1365,11 +1367,10 @@ module.exports = T => {
       [`${P}/d/${S1.slice(0, 20)}/edit`, 'cut'], [`${P}/d/`, 'cut'], [`${P}/d/e/`, 'cut'], [`${P}/d/e`, 'cut'],
       [`${P}/d/${S1}%22%3E%3Cimg/edit`, 'none'], [`${P}/d/${S1}<script>/edit`, 'none'], [`${P}/d/${'a'.repeat(151)}/edit`, 'none'],
       [`https://docs.google.com.example.org/presentation/d/${S1}/edit`, 'none'], [`https://example.org/docs.google.com/presentation/d/${S1}/edit`, 'none'],
-      [`ftp://docs.google.com/presentation/d/${S1}/edit`, 'none'],
-      [`https://docs.google.com/document/d/${S1}/edit`, 'doc'], [`https://docs.google.com/spreadsheets/d/${S1}/edit`, 'sheet']
+      [`ftp://docs.google.com/presentation/d/${S1}/edit`, 'none']
     ];
     const why = refused.filter(([t, w]) => { const r = VL.readText(t); return r.video || r.why !== w; }).map(([t, w]) => `${t.slice(0, 80)} → ${JSON.stringify(VL.readText(t))}, not ${w}`);
-    ok(!why.length, `what is turned away says why: the Slides home page, a cut-off link, an id it can’t use, another site, a Doc and a Sheet (${refused.length} kinds${why.length ? '; wrong: ' + why.join('; ') : ''})`);
+    ok(!why.length, `what is turned away says why: the Slides home page, a cut-off link, an id it can’t use, and another site (${refused.length} kinds${why.length ? '; wrong: ' + why.join('; ') : ''})`);
     const one = [[`${P}/d/${S1}/edit#slide=id.p3`, true], [SLIDES_CODE, false], [`See ${P}/d/${S1}/edit today`, false], [`${P}/u/0/`, false]].filter(([t, opens]) => VL.oneLink(t) !== (opens ? t : ''));
     ok(!one.length, `oneLink: a Slides link alone is one link; its embed code, a sentence with one, and the Slides home page aren’t (${one.map(([t]) => t.slice(0, 60)).join('; ')})`);
 
@@ -1759,6 +1760,136 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close();
   }],
+  ['Player: Google Docs, Sheets, Drawings, and Forms links (each form of link, published ones, a second account’s /u/1/, the frame each gets with no pop-ups and Slides’ frame as before, the window’s color around them, 720 × 540 for any Drive file, Text size, Refresh file, Open in, Remove file, names in History and Board history, short links, folders, and a Form’s editing link, a Doc pasted on the board)', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1408, height: 860 } });
+    const yt = await stubVideos(ctx), page = await ctx.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const FORM = '1FAIpQLSe1DMaYGBXDDk9PPZdcSWMuplI2WKM2vAMcC6m6_ExDpHG4DQ', SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-storage-access-by-user-activation';
+    const frameOf = ik => ytWin(page, ik).locator('#player iframe').evaluate(f => ({ src: f.src, sandbox: f.getAttribute('sandbox'), title: f.title, doc: document.getElementById('player').classList.contains('doc') })).catch(() => null);
+    const line = d => page.evaluate(d => window.__board21.history.lines['youtube-player'](d), d);
+    // Any Drive file, in a new window: 720 × 540, as a Doc, since it may be one. (A video there is dragged to its shape.)
+    let ik = await addWin(page, 'youtube-player');
+    await ytShow(page, `https://drive.google.com/file/d/${D2}/view?usp=sharing`, ik);
+    let c = await contentOf(page, ik), fr = await frameOf(ik);
+    ok(c.w === 720 && c.h === 540 && !!fr && fr.src === DRIVE_EMBED(D2) && fr.sandbox === SANDBOX && !fr.doc && fr.title === 'Google Drive file', `a Drive link opens at 720 × 540, in Drive’s preview with no pop-ups, on black, as it may be a video (${c.w} × ${c.h}, ${JSON.stringify(fr)})`);
+    ok(await ytMenu(page, ik) === 'Open in Google Drive | — | Remove file | Refresh file | — | Text size | 100% | 150% | 200%' && await line(await ytData(page, ik)) === 'Google Drive file', `its menu, and its Board history line “Google Drive file” (${await ytMenu(page, ik)})`);
+    await ytChoose(page, 'Remove file', ik);
+    ok(await eventually(async () => (await ytLook(page, ik)).ask) && !(await ytData(page, ik)).videoId, 'Remove file: the empty Player');
+    // [the link, the frame's address, its site, what it is]
+    const LINKS = [
+      [`https://docs.google.com/document/d/${D1}/edit?usp=sharing`, DRIVE_EMBED(D1), 'Google Docs', 'a Doc'],
+      [`https://docs.google.com/document/u/1/d/${D1}/edit`, DRIVE_EMBED(D1), 'Google Docs', 'a Doc from a second account (/u/1/)'],
+      [`https://docs.google.com/document/d/${D1}/edit?resourcekey=${RK}`, DRIVE_EMBED(D1, RK), 'Google Docs', 'a Doc with its resource key'],
+      [`https://docs.google.com/spreadsheets/d/${D1}/edit#gid=0`, DRIVE_EMBED(D1), 'Google Sheets', 'a Sheet'],
+      [`https://docs.google.com/drawings/d/${D1}/edit`, DRIVE_EMBED(D1), 'Google Drawings', 'a Drawing'],
+      [`https://docs.google.com/document/d/e/${SP}/pub`, `https://docs.google.com/document/d/e/${SP}/pub?embedded=true`, 'Google Docs', 'a published Doc'],
+      [`https://docs.google.com/spreadsheets/d/e/${SP}/pubhtml`, `https://docs.google.com/spreadsheets/d/e/${SP}/pubhtml?widget=true&headers=false`, 'Google Sheets', 'a published Sheet'],
+      [`https://docs.google.com/forms/d/e/${FORM}/viewform?usp=sf_link`, `https://docs.google.com/forms/d/e/${FORM}/viewform?embedded=true`, 'Google Forms', 'a Form']
+    ];
+    for (const [link, src, site, what] of LINKS) {
+      await ytShow(page, link, ik);
+      fr = await frameOf(ik); c = await contentOf(page, ik);
+      const menu = await ytMenu(page, ik), d = await ytData(page, ik);
+      ok(!!fr && fr.src === src && fr.sandbox === SANDBOX && fr.doc && fr.title === `${site} file` && c.w === 720 && c.h === 540 && menu.startsWith(`Open in ${site} | — | Remove file | Refresh file`) && await line(d) === site,
+        `${what}: shown at 720 × 540 on the window’s own color, with no pop-ups, “Open in ${site}”, and “${site}” in Board history (${JSON.stringify(fr)}, ${c.w} × ${c.h})`);
+      await ytChoose(page, 'Remove file', ik); await eventually(async () => (await ytLook(page, ik)).ask);
+    }
+    const hist = await ytHistory(page, ik), ends = id => id.slice(-6);
+    ok(JSON.stringify(hist) === JSON.stringify([`Google Forms ${ends(FORM)}`, `Google Sheets ${ends(SP)}`, `Google Drawings ${ends(D1)}`, `Google Docs ${ends(D1)}`, `Google Drive ${ends(D2)}`]),
+      `History names each by its site and the end of its id (${JSON.stringify(hist)})`);
+    // Slides keep today's frame, with no sandbox, so links in slides still open.
+    await ytShow(page, `https://docs.google.com/presentation/d/${S1}/edit`, ik);
+    fr = await frameOf(ik);
+    ok(!!fr && fr.sandbox === null && /\/presentation\/d\//.test(fr.src), `Slides keep their frame, with no sandbox (${JSON.stringify(fr)})`);
+    await ytChoose(page, 'Remove slides', ik); await eventually(async () => (await ytLook(page, ik)).ask);
+    // Text size: the Sheet laid out at the window's size over 1.5, then enlarged. Refresh file loads it again.
+    await ytShow(page, `https://docs.google.com/spreadsheets/d/${D1}/edit`, ik);
+    await ytChoose(page, '150%', ik);
+    const closed = !await page.locator('#menu.open').count();
+    const big = await ytWin(page, ik).locator('#player iframe').evaluate(f => { const r = f.getBoundingClientRect(); return { t: getComputedStyle(f).transform, w: f.offsetWidth, sw: r.width, iw: innerWidth }; });
+    ok(closed && /^matrix\(1\.5, 0, 0, 1\.5/.test(big.t) && Math.abs(big.w * 1.5 - big.iw) < 2 && Math.abs(big.sw - big.iw) < 2 && ((await picConf(page, ik)) || {}).textSize === 150 && /✓ 150%/.test(await picMenu(page, ik)),
+      `Text size 150%: laid out at two-thirds of the window and enlarged to fill it, saved, and the menu closes (${JSON.stringify(big)})`);
+    const loads = yt.loads(/docs\.google\.com|drive\.google\.com/);
+    await ytChoose(page, 'Refresh file', ik);
+    ok(await eventually(async () => yt.loads(/docs\.google\.com|drive\.google\.com/) > loads) && /^matrix\(1\.5/.test(await ytWin(page, ik).locator('#player iframe').evaluate(f => getComputedStyle(f).transform)), 'Refresh file loads it again, at the same Text size');
+    await ytChoose(page, '100%', ik);
+    ok(await ytWin(page, ik).locator('#player iframe').evaluate(f => getComputedStyle(f).transform) === 'none', '100%: as Google lays it out');
+    await ytChoose(page, 'Remove file', ik); await eventually(async () => (await ytLook(page, ik)).ask);
+    // What the Player says to a short link, a folder, and a Form's editing link.
+    const said = [];
+    for (const t of ['https://forms.gle/AbCdEf123456', `https://drive.google.com/drive/folders/${D1}`, `https://docs.google.com/forms/d/${D1}/edit`]) { await ytShow(page, t, ik); said.push((await ytLook(page, ik)).err); }
+    ok(JSON.stringify(said) === JSON.stringify(['That’s a short link. Open it, then copy the full link.', 'That’s a folder. Copy a link to one file.', 'That’s the form’s editing link. Copy its link from Send.']), `short links, folders, and a Form’s editing link say what to copy (${said.join(' | ')})`);
+    // A Doc's link pasted on the board opens a Player.
+    const n = (await picWins(page)).length;
+    await page.mouse.click(700, 820);
+    await sendFiles(page, page, 'paste', [], { text: `https://docs.google.com/document/d/${D1}/edit` });
+    ok(await eventually(async () => (await picWins(page)).length === n + 1) && await eventually(async () => { const d = await ytData(page, (await picWins(page)).pop().ik); return !!d && d.source === 'drive' && d.kind === 'doc'; }), 'a Doc’s link pasted on the board opens a Player with it');
+    ok(!yt.hits.some(u => !/^https:\/\/(docs|drive)\.google\.com\//.test(u) && !/youtube|vimeo/.test(u)), 'nothing else was asked for');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Player: Google link files (.gdoc, .gsheet, .gslides, .gdraw, and .gform from Drive for desktop: with an id, with a link only, with // lines, empty, too big, slow, and a kind it can’t show; dropped and pasted on the window and the board; Select file… takes them off ChromeOS only; the owner’s email goes nowhere)', async (browser) => {
+    const EMAIL = 'owner@example.com', ctx = await browser.newContext({ viewport: { width: 1408, height: 860 } });
+    await stubVideos(ctx);
+    const page = await ctx.newPage(), errors = [], said = [];
+    page.on('pageerror', e => errors.push(e.message)); page.on('console', m => said.push(m.text()));
+    await page.goto(BASE); await boardUp(page);
+    const file = (name, o, raw) => picFile(name, Buffer.from(raw !== undefined ? raw : JSON.stringify(Object.assign({ '': 'WARNING! DO NOT EDIT THIS FILE! ANY CHANGES MADE WILL BE LOST!', email: EMAIL }, o))));
+    const err = async ik => { await eventually(async () => !!(await ytLook(page, ik)).err, 8000); const e = (await ytLook(page, ik)).err; await ytWin(page, ik).locator('html').evaluate(() => { document.getElementById('err').hidden = true; }); return e; };
+    const ik = await addWin(page, 'youtube-player');
+    // [the file, what it opens as: source and kind, or the message]
+    const CASES = [
+      [file('Lesson plan.gdoc', { doc_id: D1, resource_key: RK }), 'drive doc', 'a .gdoc with its id and resource key'],
+      [file('Grades.gsheet', { url: `https://docs.google.com/spreadsheets/d/${D1}/edit?usp=drive_fs` }), 'drive sheet', 'a .gsheet with only its link'],
+      [file('Fractions.gslides', null, `// written by Drive for desktop\n{"doc_id": "${S1}", "email": "${EMAIL}"}\n`), 'slides', 'a .gslides with // lines'],
+      [file('Map.gdraw', { doc_id: D1 }), 'drive drawing', 'a .gdraw'],
+      [file('Exit ticket.gform', { doc_id: D1 }), 'That’s the form’s editing link. Copy its link from Send.', 'a .gform, which names its editing link'],
+      [file('Empty.gdoc', null, ''), 'Can’t open that Google file. Paste its link instead.', 'an empty .gdoc'],
+      [file('Huge.gdoc', { doc_id: D1, pad: 'x'.repeat(5000) }), 'Can’t open that Google file. Paste its link instead.', 'one over 4,096 bytes'],
+      [file('Our site.gsite', { doc_id: D1 }), 'Can’t show that kind of Google file. Docs, Sheets, Slides, Drawings, and Forms work.', 'a Google Site']
+    ];
+    for (const [f, want, what] of CASES) {
+      await sendFiles(page, ik, 'drop', [f]);
+      if (/^(drive|slides)/.test(want)) {
+        const [source, kind] = want.split(' ');
+        const okd = await eventually(async () => { const d = await ytData(page, ik); return !!d && d.source === source && (!kind || d.kind === kind) && d.videoId === (source === 'slides' ? S1 : D1); });
+        const d = await ytData(page, ik);
+        ok(okd && d.history[0].title === f.name.replace(/\.g[a-z]+$/, '') && (!/gdoc/.test(f.name) || d.resourceKey === RK), `${what}: it opens as its link would, named “${d && d.history[0] && d.history[0].title}” in History`);
+        await ytChoose(page, source === 'slides' ? 'Remove slides' : 'Remove file', ik); await eventually(async () => (await ytLook(page, ik)).ask);
+      } else ok(await err(ik) === want, `${what}: “${want}”`);
+    }
+    // Slow: given up after 5 seconds.
+    await ytWin(page, ik).locator('html').evaluate(() => { const real = Blob.prototype.text; Blob.prototype.text = function () { return /\.gdoc$/.test(this.name || '') ? new Promise(() => {}) : real.call(this); }; });
+    await sendFiles(page, ik, 'drop', [file('Slow.gdoc', { doc_id: D1 })]);
+    await page.waitForTimeout(4000);
+    const early = (await ytLook(page, ik)).err;
+    ok(!early && await err(ik) === 'Can’t open that Google file. Paste its link instead.', 'one that is slow to read: given up after 5 seconds');
+    await ytWin(page, ik).locator('html').evaluate(() => { delete Blob.prototype.text; });
+    // Pasted on the window, and dropped and pasted on the board, which opens a Player for it.
+    await sendFiles(page, ik, 'paste', [file('Lesson plan.gdoc', { doc_id: D1 })]);
+    ok(await eventually(async () => ((await ytData(page, ik)) || {}).kind === 'doc'), 'pasted on the window, it opens');
+    for (const how of ['drop', 'paste']) {
+      const n = (await picWins(page)).length;
+      await page.mouse.click(700, 820);
+      await sendFiles(page, page, how, [file('Grades.gsheet', { doc_id: D1 })], { x: 700, y: 820 });
+      ok(await eventually(async () => (await picWins(page)).length === n + 1) && await eventually(async () => ((await ytData(page, (await picWins(page)).pop().ik)) || {}).kind === 'sheet'), `${how === 'drop' ? 'dropped' : 'pasted'} on the board, it opens a Player with the Sheet`);
+    }
+    // Select file… takes them where Drive for desktop makes them; a Chromebook's chooser greys them out, so not there.
+    const accept = await ytWin(page, ik).locator('#file').getAttribute('accept');
+    const cros = await browser.newContext({ viewport: { width: 1366, height: 768 }, userAgent: 'Mozilla/5.0 (X11; CrOS x86_64 16093.68.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });
+    const cp = await cros.newPage(); await cp.goto(BASE); await boardUp(cp);
+    const ck = await addWin(cp, 'youtube-player'), crAccept = await ytWin(cp, ck).locator('#file').getAttribute('accept');
+    ok(['.gdoc', '.gsheet', '.gslides', '.gdraw', '.gform'].every(e => accept.includes(e)) && !/\.g(doc|sheet|slides|draw|form)/.test(crAccept), `Select file… takes them off ChromeOS, and not on a Chromebook (${accept.split(',').filter(x => /\.g/.test(x)).join(' ')})`);
+    await cros.close();
+    // The owner's email: in no record, export, Board history version, message, or page.
+    const v = await page.evaluate(() => window.__board21.history.save('With the link files'));
+    const everywhere = await page.evaluate(async () => JSON.stringify({ recs: await window.__board21.store.getAll(), exp: window.__board21.buildExport('full'), html: document.documentElement.outerHTML, frames: Array.from(document.querySelectorAll('iframe')).map(f => { try { return f.contentDocument.documentElement.outerHTML; } catch (e) { return ''; } }) }));
+    const hist = await page.evaluate(async () => { const BH = window.__board21.history; return JSON.stringify(await BH.tx(['body'], 'readonly', (o, set) => { const q = o.body.getAll(); q.onsuccess = () => set(q.result); })); });
+    ok(!!v && !everywhere.includes(EMAIL) && !hist.includes(EMAIL) && !said.some(t => t.includes(EMAIL)), 'the owner’s email is in no record, export, Board history version, console message, or page');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
   ['Player: the empty window (Paste link and Select file…, one above the other, each with the icons and names of what it takes, more space between the two, and what gives way: the names, then the icons’ gap, never the buttons’ words; a Chromebook and the panel, English and Русский)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage();
@@ -1790,23 +1921,23 @@ module.exports = T => {
     // Select file…, its icons, in that order, with three or four times the space between the two as between a button and
     // its icons.
     const clean = x => !x.crashed && !x.scrolls && !x.cut.length && !x.overlap && !x.small.length && x.whole && x.order && !x.box && !x.quiet.length && x.apart >= 2.5 * x.gap && x.apart <= 4.5 * x.gap;
-    const RU = wordsOf('youtube-player', 'ru'), FOUR = ['YouTube', 'Drive', 'Vimeo', 'Slides'], TWO = ['Pictures', 'Videos'], TWO_RU = [RU.t('src.pictures'), RU.t('src.videos')];
+    const RU = wordsOf('youtube-player', 'ru'), FIVE = ['YouTube', 'Drive', 'Vimeo', 'Slides', 'Docs'], THREE = ['Pictures', 'Videos', 'PDFs'], THREE_RU = [RU.t('src.pictures'), RU.t('src.videos'), RU.t('src.pdfs')];
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), smallest = ik => page.evaluate(ik => window.__board21.setRect(ik, { x: 20, y: 20, w: 50, h: 60 }), ik);
 
     // The Chromebook board: a new Player and its smallest window, in English; the smallest in Русский, as Tyler's
     // screenshot shows it.
     const ik = await addWin(page, 'youtube-player');
     let x = await look(ik);
-    ok(same(x.buttons, ['Paste link', 'Select file…']) && same(x.links.seen, FOUR) && same(x.files.seen, TWO) && clean(x),
-      `Chromebook, a new Player (${x.size}): Paste link with YouTube, Drive, Vimeo, and Slides under it, then Select file… with Pictures and Videos, farther apart, and nothing cut off (${JSON.stringify(x)})`);
+    ok(same(x.buttons, ['Paste link', 'Select file…']) && same(x.links.seen, FIVE) && same(x.files.seen, THREE) && clean(x),
+      `Chromebook, a new Player (${x.size}): Paste link with YouTube, Drive, Vimeo, Slides, and Docs under it, then Select file… with Pictures, Videos, and PDFs, farther apart, and nothing cut off (${JSON.stringify(x)})`);
     await page.screenshot({ path: OUT + 'player-empty.png', clip: await page.locator(`.win[data-ikey="${ik}"]`).boundingBox() });
     await smallest(ik); await page.waitForTimeout(500);
     x = await look(ik);
-    ok(same(x.links.seen, FOUR) && same(x.files.seen, TWO) && clean(x), `Chromebook, the smallest window (${x.size}): the same, every name in view (${JSON.stringify(x)})`);
+    ok(same(x.links.seen, FIVE) && same(x.files.seen, THREE) && clean(x), `Chromebook, the smallest window (${x.size}): the same, every name in view (${JSON.stringify(x)})`);
     ok(await setLanguage(page, ik, 'ru'), 'the Player switches to Русский from its menu');
     await smallest(ik); await page.waitForTimeout(500);
     x = await look(ik);
-    ok(same(x.buttons, [RU.t('paste'), RU.t('select')]) && same(x.links.seen, FOUR) && same(x.files.seen, TWO_RU) && clean(x),
+    ok(same(x.buttons, [RU.t('paste'), RU.t('select')]) && same(x.links.seen, FIVE) && same(x.files.seen, THREE_RU) && clean(x),
       `Русский, the smallest window (${x.size}): ${RU.t('paste')} and ${RU.t('select')} whole, and every name in view (${JSON.stringify(x)})`);
     await page.screenshot({ path: OUT + 'player-empty-small-ru.png', clip: await page.locator(`.win[data-ikey="${ik}"]`).boundingBox() });
 
@@ -1815,10 +1946,10 @@ module.exports = T => {
     await page.setViewportSize({ width: 1920, height: 1080 }); await page.evaluate(() => window.__board21.setBoardScale(2)); await page.waitForTimeout(500);
     const pk = await addWin(page, 'youtube-player');
     x = await look(pk);
-    ok(same(x.buttons, ['Paste link', 'Select file…']) && x.links.icons === 4 && x.files.icons === 2 && same(x.links.heard, FOUR) && same(x.files.heard, TWO) && clean(x), `panel, a new Player (${x.size}): both buttons, every icon, nothing cut off (${JSON.stringify(x)})`);
+    ok(same(x.buttons, ['Paste link', 'Select file…']) && x.links.icons === 5 && x.files.icons === 3 && same(x.links.heard, FIVE) && same(x.files.heard, THREE) && clean(x), `panel, a new Player (${x.size}): both buttons, every icon, nothing cut off (${JSON.stringify(x)})`);
     await smallest(pk); await page.waitForTimeout(500);
     x = await look(pk);
-    ok(!x.links.seen.length && !x.files.seen.length && x.links.icons === 4 && x.files.icons === 2 && same(x.links.heard, FOUR) && same(x.files.heard, TWO) && clean(x),
+    ok(!x.links.seen.length && !x.files.seen.length && x.links.icons === 5 && x.files.icons === 3 && same(x.links.heard, FIVE) && same(x.files.heard, THREE) && clean(x),
       `panel, the smallest window (${x.size}): the names give way to the icons, every name still heard, the buttons whole (${JSON.stringify(x)})`);
     // There, in Русский, while Chrome asks to read the clipboard: the line under the buttons in view, nothing scrolled.
     ok(await setLanguage(page, pk, 'ru'), 'Русский on the panel');
