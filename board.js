@@ -559,6 +559,7 @@
       dev: !!extra.dev,
       sealed: !!extra.sealed,   // an uploaded file (see DevFiles): runs sealed off from the board
       single: !!a.single,   // one window only (see openWidget)
+      needs: a.needs === 'microphone' ? 'microphone' : null,   // its tile shows only on a device with one (see Mic)
       several: !!a.several,   // opened several times side by side (see placeNew)
       // Board Sync: content changed on two devices at once keeps the later (a Timer's, Dice's, Traffic light's content is
       // only a setting); otherwise both are kept, the other as a labelled copy (section 13d).
@@ -607,8 +608,34 @@
   // "Zones Check- / In" (index.html, .widget-name .nobr). A longer one may still break anywhere, to fit its tile.
   // Only a built-in widget's: an uploaded copy's name ends in " (test)", which a word kept whole would push out of view.
   const tileName = name => esc(name).replace(/[^\s-]+(?:-[^\s-]+)+/g, w => w.length <= 10 ? `<span class="nobr">${w}</span>` : w);
+  // A microphone on this device, for a widget that needs one (the Noise Meter): no microphone, no tile. Checked as the
+  // board starts, when one is plugged in or out, when 21Board shows again, and each time the Widget Picker opens.
+  // Decided on each device, never synced. An iPad lists nothing until a page is allowed one, so it always shows. A
+  // window that arrives another way (the board opening, Board Sync, a file, a pin) still opens, and says so itself.
+  const Mic = {
+    apple: /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+    has: null,   // (not known yet: hidden)
+    async check() {
+      let has = true;
+      if (!this.apple) {
+        const md = navigator.mediaDevices;
+        try { has = !!(md && md.enumerateDevices) && (await md.enumerateDevices()).some(d => d.kind === 'audioinput'); } catch (e) { has = false; }
+      }
+      if (has === this.has) return;
+      this.has = has;
+      if (Picker.el && Picker.el.classList.contains('open')) { Picker.render(); Picker.fitRow(); Picker.fitNames(); Picker.fitCols(); Picker.fitMore(); }
+    },
+    init() {
+      if (this.apple) this.has = true;
+      const md = navigator.mediaDevices;
+      if (md && md.addEventListener) md.addEventListener('devicechange', () => this.check());
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.check(); });
+      this.check();
+    }
+  };
   const pickerWidgets = () => Array.from(catalog.values())
     .filter(a => S.settings.devMode || (!a.devOnly && !a.dev))
+    .filter(a => a.needs !== 'microphone' || Mic.has)
     .sort((a, b) => (a.sortAs || a.name).localeCompare(b.sortAs || b.name, undefined, { sensitivity: 'base' }));
 
   // ---------------------------------------------------------------------
@@ -4274,6 +4301,7 @@
       this.fitMore();
       const g = $('.panel-widgets', this.el); if (g) g.scrollTop = 0;
       this.fitMore();
+      Mic.check();   // (a microphone plugged in or out since: the tile follows)
       for (const s of ['left', 'right']) {
         this.btns[s].classList.toggle('active', s === side);
         this.btns[s].setAttribute('aria-expanded', String(s === side));
@@ -10500,7 +10528,16 @@
         try { day = new Date(s.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: typeof p.tz === 'string' ? p.tz : undefined }); } catch (e) { day = new Date(s.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
         return name ? ui('history.line.forecast', { place: name, day }) : '';
       },
-      notes: d => strOf(d.text)
+      notes: d => strOf(d.text),
+      // The look and the goal ("Level, Whisper goal"), from its settings. Never a level: it keeps none.
+      'noise-meter': (d, c) => {
+        const own = k => !!c && Object.prototype.hasOwnProperty.call(c, k);
+        const LOOK = { level: 'history.line.noiseLevel', face: 'history.line.noiseFace', dial: 'history.line.noiseDial' };
+        const GOAL = { silent: 'history.line.noiseSilent', whisper: 'history.line.noiseWhisper', partner: 'history.line.noisePartner', group: 'history.line.noiseGroup' };
+        const look = ui(LOOK[own('look') && Object.prototype.hasOwnProperty.call(LOOK, c.look) ? c.look : 'level']);
+        if (own('goal') && typeof c.goal === 'number') return ui('history.line.noiseCustom', { look });
+        return ui('history.line.noise', { look, goal: ui(GOAL[own('goal') && Object.prototype.hasOwnProperty.call(GOAL, c.goal) ? c.goal : 'whisper']) });
+      }
     },
     // A few words about a window's content, 80 characters at most. A built-in widget has its own line, above. Any other
     // widget shows the text in its content, each piece once, without pictures. Content can come from a file or an older
@@ -15094,6 +15131,7 @@
     if (!LAB && !KIOSK) Install.init(); // before anything async: Chrome can fire beforeinstallprompt early
     document.body.classList.toggle('kiosk', KIOSK);
     initUI();
+    Mic.init();
     SaveNote.init();
     if (Link.supported) FolderNote.init();
     Sync.init();
