@@ -178,6 +178,7 @@
           <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3.8h6.8l6 10.4-3.4 5.9H6l-3.4-5.9z"/><path d="M8.6 3.8l6 10.4h6.8M2.6 14.2h12M15.4 3.8L9.4 14.2"/></svg><span class="nm" data-t="src.drive" translate="no">Drive</span></span>
           <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><path d="M7 9.2c1.6-1.3 2.6-1.6 3 .2l1.3 5.4c.4 1.4 1 1.3 2-.3 1.9-3 2.6-5.6.9-5.6-.8 0-1.4.3-2 .8"/></svg><span class="nm" data-t="src.vimeo" translate="no">Vimeo</span></span>
           <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M12 16.5v4M8.5 20.5h7M6.5 8h7M6.5 11.5h4.5"/></svg><span class="nm" data-t="src.slides" translate="no">Slides</span></span>
+          <span class="src"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7.5h7M8.5 11h7M8.5 14.5h7M8.5 18h4"/></svg><span class="nm" data-t="src.docs" translate="no">Docs</span></span>
         </div>
       </div>
       <div class="group" id="gFile">
@@ -338,7 +339,7 @@
   // of these has Select file… to choose it again. Nothing is uploaded, and Board Sync, exports, and Board history carry
   // only the content.
   const HANDLES = typeof window.showOpenFilePicker === 'function';
-  const HANDLE_DB = '21Board files';   // (its one store, 'handles': fileKey → its FileSystemFileHandle, or true: opened here, no handle kept)
+  const HANDLE_DB = '21Board files';   // (its one store, 'handles': fileKey → its FileSystemFileHandle, or true: opened here, no handle kept. Video files and PDFs over 10 MB)
   const VIDEO_TYPES = { 'video/mp4': ['.mp4', '.m4v'], 'video/webm': ['.webm'], 'video/quicktime': ['.mov'] };
   const PICTURE_TYPES = { 'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/gif': ['.gif'], 'image/webp': ['.webp'], 'image/avif': ['.avif'], 'image/svg+xml': ['.svg'] };
   const PDF_TYPES = { 'application/pdf': ['.pdf'] };
@@ -541,7 +542,7 @@
   // player.
   function show() {
     const any = video || picture || vfile || pdf;
-    const view = changing || !any ? 'ask' : picture ? 'picture' : pdf ? 'pdf' : vfile ? 'file' : navigator.onLine === false ? 'offline' : 'player';
+    const view = changing || !any ? 'ask' : picture ? 'picture' : pdf ? (pdf.src || fview === 'play' ? 'pdf' : 'file') : vfile ? 'file' : navigator.onLine === false ? 'offline' : 'player';
     if (view !== 'player') dropFrame();
     else if (!frame || frame.dataset.src !== embedUrl(video)) startPlayer();   // (the same video or slide goes on playing)
     else scaleFrame();   // (Text size: the same page, laid out again)
@@ -628,10 +629,10 @@
       ...more,
       { id: 'firstPage', label: Board21.ui('menu.firstPage'), disabled: pageNow <= 1 },
       { separator: true },
-      { id: 'fit:page', label: Board21.ui('fit.page'), checked: config.pageFit !== 'width' },
-      { id: 'fit:width', label: Board21.ui('fit.width'), checked: config.pageFit === 'width' },
+      { id: 'fit:page', label: Board21.ui('fit.page'), checked: config.pageFit !== 'width', keepOpen: false },
+      { id: 'fit:width', label: Board21.ui('fit.width'), checked: config.pageFit === 'width', keepOpen: false },
       { separator: true },
-      { id: 'pageBar', label: Board21.ui('menu.pageBar'), checked: config.pageBar !== false },
+      { id: 'pageBar', label: Board21.ui('menu.pageBar'), checked: config.pageBar !== false, keepOpen: false },
       { separator: true },
       { id: 'remove', label: Board21.ui('menu.removePdf') }
     ] : vfile && !changing ? [
@@ -647,7 +648,7 @@
       { separator: true },
       { heading: true, label: Board21.ui('menu.textSize') },
       // (Rows, not the board's round choices: "100%" in a circle shrinks too small to read.)
-      ...TEXT_SIZES.map(n => ({ id: 'textSize:' + n, label: n + '%', checked: (config.textSize || 100) === n }))
+      ...TEXT_SIZES.map(n => ({ id: 'textSize:' + n, label: n + '%', checked: (config.textSize || 100) === n, keepOpen: false }))
     ] : [
       ...(kiosk ? [] : [{ id: 'open', label: Board21.ui('menu.open', { site: SOURCES[video.source].name }) }, { separator: true }]),
       { id: 'remove', label: Board21.ui(deck ? 'menu.removeSlides' : 'menu.remove') },
@@ -835,14 +836,14 @@
   // the History, and is saved. title: its title for the History, where it came with one (a Google link file's name).
   function choose(v, title) {
     say('');
-    const wasFile = isGfile(video) && video.kind;
+    const wasFile = isGfile(video);
     picture = null; vfile = null; pdf = null;
     video = Object.assign(entryOf(v), { start: v.start || 0 });
     changing = false;
     link.blur();   // (the on-screen keyboard goes away)
     remember(video, title);
     save(); show();
-    if ((video.kind || video.source === 'forms') && !wasFile) takeShape({ w: BOX.w, h: BOX.h });   // (a Doc, Sheet, Drawing, or Form: 720 × 540)
+    if (isGfile(video) && !wasFile) takeShape({ w: BOX.w, h: BOX.h });   // (a Doc, Sheet, Drawing, Form, or any Drive file: 720 × 540)
   }
   // v to the top of the History (listed once), with its title if it is known here (or given); if not, its site is asked
   // for it.
@@ -867,14 +868,15 @@
     history = older ? (v ? toTop(history, v) : history) : readHistory(d, v);
     askMissing();
     if (sameVideo(v, video) || (!v && !video && sameFile(f, vfile) && samePicture(p, picture) && samePdf(q, pdf) && d)) { setMenu(); return; }   // (the same video, picture, video file, or PDF, or still none: the History alone)
-    const typing = !ask.hidden && document.activeElement === link;
+    const typing = !ask.hidden && document.activeElement === link, wasPdf = pdf;
     video = v; picture = p; pdf = q;
     if (!sameFile(f, vfile)) { vfile = f; fview = ''; }
+    if (q && !q.src && !samePdf(q, wasPdf)) fview = '';
     if (p || f || q) say('');
     changing = !!(v || p || f || q) && typing;
     if (!typing) { link.value = ''; say(''); }
     show();
-    if (vfile && !fview) loadFile();
+    if (fileOf() && !fview) loadFile();
   });
 
   // From another tab or device (or imported, or a Reset): the deck shows with them at once, and is loaded again only
@@ -991,8 +993,9 @@
   }
 
   // ---- a picture or a PDF chosen here: how ('open', 'paste', 'drop') says whether it has a name of its own. A Google
-  // link file becomes its link; a Word, Excel, or PowerPoint file says to put it in Drive.
-  async function take(file, how) {
+  // link file becomes its link; a Word, Excel, or PowerPoint file says to put it in Drive. h: the file's handle, or a
+  // promise of it, where the browser gave one (a PDF over 10 MB keeps it, as a video file does).
+  async function take(file, how, h) {
     if (isGoogleFile(file)) { readGoogleFile(file); return; }
     if (isOffice(file)) { tell('file.office'); return; }
     const n = ++busy;
@@ -1001,7 +1004,7 @@
     clearTimeout(waitT);
     waitT = setTimeout(() => { if (n === busy) wait.textContent = Board21.t('pic.wait'); }, 300);   // (said only when it takes a while)
     try {
-      if (isPdfFile(file) || await startsPdf(file)) { await takePdf(file, how, n).catch(e => { throw e && e.say ? e : pdfErr({ why: 'broken' }); }); return; }
+      if (isPdfFile(file) || await startsPdf(file)) { await takePdf(file, how, n, h).catch(e => { throw e && e.say ? e : pdfErr({ why: 'broken' }); }); return; }
       const out = await prepare(file);
       await Board21.ready();   // (a file from the board can come before what was saved: see the 'file' event)
       if (n !== busy) return;   // (another file since: that one wins)
@@ -1062,15 +1065,21 @@
   // over 14,400 points; PDF.js draws it within the canvas cap). The same rule when a PDF opens and when it's read back.
   const pageOk = s => !!s && s.w > 0 && s.h > 0 && s.w <= 1e9 && s.h <= 1e9;
   // The saved PDF, checked (it may come from an imported file or another device): put on the page only as PDF.js's
-  // bytes, its name only as text.
+  // bytes, its name only as text. One over 10 MB has no src: it shows from where it is on this device, found by its
+  // name and size, as a video file is (see Video files).
   function readPdf(d) {
-    if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.src !== 'string' || d.src.length > PDF_MAX || !PDF_RE.test(d.src)) return null;
-    const w = +d.w, h = +d.h, pages = Math.round(+d.pages);
-    if (!pageOk({ w, h })) return null;
-    return { src: d.src, name: cleanName(d.name).slice(0, 120), bytes: Number.isFinite(+d.bytes) ? Math.max(0, Math.round(+d.bytes)) : 0,
-      pages: pages >= 1 && pages <= 1e5 ? pages : 1, w: Math.round(w * 100) / 100, h: Math.round(h * 100) / 100 };
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    const big = d.src === undefined;
+    if (!big && (typeof d.src !== 'string' || d.src.length > PDF_MAX || !PDF_RE.test(d.src))) return null;
+    const w = +d.w, h = +d.h, pages = Math.round(+d.pages), name = cleanName(d.name).slice(0, 120), bytes = +d.bytes;
+    if (!pageOk({ w, h }) || (big && !(name && Number.isSafeInteger(bytes) && bytes > 0))) return null;
+    return Object.assign(big ? {} : { src: d.src }, { name, bytes: Number.isFinite(bytes) ? Math.max(0, Math.round(bytes)) : 0,
+      pages: pages >= 1 && pages <= 1e5 ? pages : 1, w: Math.round(w * 100) / 100, h: Math.round(h * 100) / 100 });
   }
-  const samePdf = (a, b) => (!a && !b) || (!!a && !!b && a.src === b.src && a.name === b.name);
+  const samePdf = (a, b) => (!a && !b) || (!!a && !!b && a.src === b.src && a.name === b.name && (!!a.src || a.bytes === b.bytes));
+  const bigPdf = () => !!pdf && !pdf.src;
+  const pdfKey = p => fileKey({ name: p.name, size: p.bytes });
+  const docId = p => p.src || 'file:' + pdfKey(p);   // (the PDF that PDF.js has open)
   const isPdfFile = f => /^application\/pdf$/i.test(f.type || '') || /\.pdf$/i.test(f.name || '');
   // A file that starts with %PDF-, whatever its name (a PDF pasted has none).
   async function startsPdf(f) {
@@ -1080,7 +1089,7 @@
   const OFFICE_END = /\.(docx?|docm|dotx?|xlsx?|xlsm|xltx?|pptx?|pptm|potx?|ppsx?|od[tspg]|rtf)$/i;
   const OFFICE_TYPE = /^application\/(msword|rtf|vnd\.ms-(word|excel|powerpoint)|vnd\.openxmlformats-officedocument\.|vnd\.oasis\.opendocument\.)/i;
   const isOffice = f => OFFICE_END.test(f.name || '') || OFFICE_TYPE.test(f.type || '');
-  const PDF_SAY = { big: 'pdf.big', type: 'pdf.broken', password: 'pdf.password', broken: 'pdf.broken', old: 'pdf.old' };
+  const PDF_SAY = { type: 'pdf.broken', password: 'pdf.password', broken: 'pdf.broken', old: 'pdf.old' };
   const pdfErr = e => Object.assign(new Error('pdf'), { say: PDF_SAY[e && e.why] || 'pdf.broken' });
   let PDF = null;   // sdk/pdf.mjs, once loaded
   async function reader() {
@@ -1089,24 +1098,35 @@
   }
   // A PDF chosen here: checked in order (its size, %PDF- at its start, then PDF.js), opened, and saved. n: take's turn.
   // Saved before anything changes here: if the board can't take it, the window keeps what it had and says it couldn't
-  // open the PDF.
-  async function takePdf(file, how, n) {
+  // open the PDF. One up to 10 MB is saved whole, as a picture is. One over it opens like a video file: shown from where
+  // it is, never copied, and only its name, size, pages, and first page's size saved. Its handle (h) is kept on this
+  // device where the browser gives one, and it's kept in memory while the board's tab is open.
+  async function takePdf(file, how, n, h) {
     const R = await reader();
+    const big = file.size > R.MAX_BYTES;
     let r, d;
-    try { r = await R.read(file); } catch (e) { throw pdfErr(e); }
     if (!R.supported) throw pdfErr({ why: 'old' });
-    try { d = await R.open(r.src); } catch (e) { throw pdfErr(e); }
+    if (big) { if (!await startsPdf(file)) throw pdfErr({ why: 'type' }); r = { src: '', bytes: file.size }; }
+    else try { r = await R.read(file); } catch (e) { throw pdfErr(e); }
+    try { d = await R.open(big ? file : r.src); } catch (e) { throw pdfErr(e); }
     let first;
     try { first = await d.size(1); } catch (e) { d.close(); throw pdfErr({ why: 'broken' }); }
     if (!pageOk(first)) { d.close(); throw pdfErr({ why: 'broken' }); }
     await Board21.ready();
     if (n !== busy) { d.close(); return; }
-    const was = [video, picture, vfile, pdf];
-    pdf = { src: r.src, name: how === 'paste' ? '' : cleanName(file.name).slice(0, 120), bytes: r.bytes, pages: d.pages, w: Math.round(first.w * 100) / 100, h: Math.round(first.h * 100) / 100 };
+    const was = [video, picture, vfile, pdf], name = cleanName(file.name).slice(0, 120);
+    pdf = Object.assign(big ? {} : { src: r.src }, { name: big ? name || 'PDF' : how === 'paste' ? '' : name, bytes: r.bytes, pages: d.pages, w: Math.round(first.w * 100) / 100, h: Math.round(first.h * 100) / 100 });
     video = null; picture = null; vfile = null;   // (in the place of what showed; the History stays)
     try { save(); } catch (e) { [video, picture, vfile, pdf] = was; d.close(); throw pdfErr({ why: 'broken' }); }
+    dropVideo();
+    if (big) {
+      const key = pdfKey(pdf);
+      keepOpened(key, file);
+      Promise.resolve(h).then(x => keepFile(key, x || null), () => keepFile(key, null));
+      fview = 'play'; ++fgen;
+    }
     closePdf();
-    doc = d; docOf = r.src; sizes.set(1, first);
+    doc = d; docOf = docId(pdf); sizes.set(1, first);
     changing = false; link.value = ''; link.blur();
     config.page = undefined; pageNow = 1; zoomBy = 1; ox = oy = 0;
     Board21.saveConfig(Object.assign({}, config)).catch(() => {});
@@ -1148,12 +1168,14 @@
   }
   // PDF.js for the PDF showing: started once (a reload, another tab, another device), then kept until it goes.
   async function openDoc() {
-    if (!pdf || docOf === pdf.src) return;
+    if (!pdf || docOf === docId(pdf)) return;
     closePdf();
-    const src = docOf = pdf.src, gen = docGen;
+    docOf = docId(pdf);
+    const src = pdf.src || opened.get(pdfKey(pdf)), gen = docGen;
     try {
       const R = await reader();
       if (!R.supported) throw pdfErr({ why: 'old' });
+      if (!src) throw pdfErr({ why: 'broken' });
       const d = await R.open(src);
       if (gen !== docGen) { d.close(); return; }
       doc = d;
@@ -1405,7 +1427,7 @@
     try { [h] = await window.showOpenFilePicker({ id: 'player', multiple: false, excludeAcceptAllOption: true, types: [{ accept: Object.assign({}, PICTURE_TYPES, VIDEO_TYPES, PDF_TYPES, CROS ? {} : GOOGLE_TYPES) }] }); } catch (e) { if (!e || e.name !== 'AbortError') input.click(); return; }
     let f;
     try { f = await h.getFile(); } catch (e) { tell('pic.broken'); return; }
-    if (isVideoFile(f)) openVideo(f, h); else take(f, 'open');
+    if (isVideoFile(f)) openVideo(f, h); else take(f, 'open', h);
   }
   const isVideoFile = f => /^video\//i.test(f.type || '') || /\.(mp4|m4v|webm|mov)$/i.test(f.name || '');
   if (!CROS) input.accept += ',.gdoc,.gsheet,.gslides,.gdraw,.gform';   // (Google link files, off ChromeOS)
@@ -1426,25 +1448,30 @@
   document.addEventListener('drop', e => {
     if (!dropHere()) return;
     const dt = e.dataTransfer, all = Array.from((dt && dt.files) || []);
-    if (all.length === 1 && isVideoFile(all[0])) {
-      e.preventDefault();
+    const handle = () => {
       let h = null;
       try { const it = dt.items && dt.items[0]; if (HANDLES && it && typeof it.getAsFileSystemHandle === 'function') h = it.getAsFileSystemHandle(); } catch (err) { /* none */ }
-      Promise.resolve(h).then(x => openVideo(all[0], x && x.kind === 'file' ? x : null), () => openVideo(all[0], null));
-      return;
-    }
+      return Promise.resolve(h).then(x => (x && x.kind === 'file' ? x : null), () => null);
+    };
+    if (all.length === 1 && isVideoFile(all[0])) { e.preventDefault(); handle().then(h => openVideo(all[0], h)); return; }
     const f = oneOf(dt);
     if (!f) return;
     e.preventDefault();
-    take(f, 'drop');
+    take(f, 'drop', all.length === 1 && isPdfFile(f) ? handle() : null);
   });
 
   // ---- Video files (see the top)
-  // fview: what the window shows for vfile: 'play' (the video), 'wait' (finding it), 'ask' (its name and Play), 'again',
-  // 'missing', 'away', 'denied', 'cant' (a message and Select file…), or '' (not looked for yet).
+  // fview: what the window shows for vfile, or a PDF over 10 MB: 'play' (the video, or the PDF), 'wait' (finding it),
+  // 'ask' (its name and Play, or Show), 'again', 'missing', 'away', 'denied', 'cant' (a message and Select file…), or ''
+  // (not looked for yet).
   let fview = '', vurl = '', vkey = '', vhandle = null, fgen = 0, muted = false, hideT = 0;   // (vurl: the blob: URL playing it, this page only, for vkey)
   const FSTATES = ['ask', 'again', 'missing', 'away', 'denied', 'cant'];
   const FMSG = { again: 'file.again', missing: 'file.missing', away: 'file.away', denied: 'file.denied', cant: 'file.cant' };
+  // The same for a PDF over 10 MB, which shows rather than plays.
+  const PMSG = { again: 'pdf.again', missing: 'file.missing', away: 'file.away', denied: 'pdf.denied', cant: 'pdf.broken' };
+  // What's looked for on this device: the video file, or a PDF over 10 MB; and its fileKey.
+  const fileOf = () => vfile || (bigPdf() ? pdf : null);
+  const fkeyOf = f => (f === vfile ? fileKey(f) : pdfKey(f));
   // fileKey → File: the files chosen or opened in this tab, kept in memory by the board's page (this frame's parent, on
   // the same site) while it is open, never stored, so a new frame plays one without asking (in the widget dev window,
   // this frame's own list). Each is made in the board's page, from the file, not a copy of it, so it outlives this frame.
@@ -1504,7 +1531,7 @@
       const name = cleanName(f.name) || 'video', key = fileKey({ name, size: f.size });
       keepOpened(key, f);
       keepFile(key, h);
-      video = null; picture = null; changing = false; link.value = ''; link.blur();   // (in the place of what showed; the History stays)
+      video = null; picture = null; pdf = null; changing = false; link.value = ''; link.blur();   // (in the place of what showed; the History stays)
       dropVideo();
       vfile = { name, size: f.size, w, h: vh };
       setUrl(url, key); fview = 'play'; ++fgen;
@@ -1516,37 +1543,39 @@
     stop = setTimeout(() => end(false), 20000);
     probe.src = url;
   }
-  // A saved video file, opened again: the file opened in this tab, else its handle on this device (where Chrome asks
-  // again: its name and Play), else what happened and Select file….
+  // A saved video file, or PDF over 10 MB, opened again: the file opened in this tab, else its handle on this device
+  // (where Chrome asks again: its name and Play, or Show), else what happened and Select file….
   async function loadFile() {
-    const f = vfile, key = fileKey(f), n = ++fgen;
-    if (vurl && vkey === key) { fview = 'play'; show(); return; }
+    const f = fileOf(), key = fkeyOf(f), n = ++fgen, isVideo = f === vfile;
+    if (isVideo && vurl && vkey === key) { fview = 'play'; show(); return; }
     const mine = opened.get(key);
-    if (mine) { setUrl(URL.createObjectURL(mine), key); fview = 'play'; show(); return; }
+    if (mine) { if (isVideo) setUrl(URL.createObjectURL(mine), key); fview = 'play'; show(); return; }
     fview = 'wait'; show();
     const h = await findFile(key);
-    if (n !== fgen || vfile !== f) return;
+    if (n !== fgen || fileOf() !== f) return;
     if (!h) { fview = 'away'; show(); return; }
     if (h === true) { fview = 'again'; show(); return; }
     let state = 'granted';
     try { state = await h.queryPermission({ mode: 'read' }); } catch (e) { /* (no permissions on handles) */ }
-    if (n !== fgen || vfile !== f) return;
+    if (n !== fgen || fileOf() !== f) return;
     if (state === 'granted') { openHandle(h, n); return; }
     vhandle = h; fview = 'ask'; show();
   }
   async function openHandle(h, n, go) {
-    const f = vfile;
+    const f = fileOf(), isVideo = f === vfile;
     let file;
     try { file = await h.getFile(); } catch (e) {
-      if (n !== fgen || vfile !== f) return;
+      if (n !== fgen || fileOf() !== f) return;
       fview = e && e.name === 'NotAllowedError' ? 'denied' : 'missing'; show(); return;
     }
-    if (n !== fgen || vfile !== f) return;
-    keepOpened(fileKey(f), file);
-    setUrl(URL.createObjectURL(file), fileKey(f)); fview = 'play'; show();
-    if (go) playVideo();
+    if (n !== fgen || fileOf() !== f) return;
+    if (!isVideo && file.size !== f.bytes) { fview = 'missing'; show(); return; }   // (another file by that name now)
+    keepOpened(fkeyOf(f), file);
+    if (isVideo) setUrl(URL.createObjectURL(file), fkeyOf(f));
+    fview = 'play'; show();
+    if (go && isVideo) playVideo();
   }
-  // Play, where Chrome asks again to view the file: the tap asks, then it plays.
+  // Play (Show, for a PDF), where Chrome asks again to view the file: the tap asks, then it plays or shows.
   $('fplay').addEventListener('click', async () => {
     const h = vhandle, n = fgen;
     if (!h || fview !== 'ask') return;
@@ -1561,15 +1590,21 @@
     if (vel.getAttribute('src')) { try { vel.pause(); } catch (e) { /* gone */ } vel.removeAttribute('src'); vel.load(); }
     if (vurl) { URL.revokeObjectURL(vurl); vurl = ''; vkey = ''; }
     vhandle = null;
-    if (!vfile) fview = '';
+    if (!fileOf()) fview = '';
   }
-  // The video file's view: the video, or its name and Play, or a message and Select file….
+  // The video file's view: the video, or its name and Play, or a message and Select file…. A PDF over 10 MB's, until it
+  // shows: its name and Show, or a message and Select file….
+  const ICONS = { video: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/>',
+    pdf: '<path d="M6.5 2.5h7.5l4.5 4.5v14.5h-12z"/><path d="M14 2.5V7h4.5M9 11.5h6M9 15h6M9 18.5h3.5"/>' };
   function showFile() {
-    const asking = fview === 'ask', key = FMSG[fview];
-    $('fname').textContent = vfile.name; $('fname').hidden = !asking;
-    $('fmsg').textContent = key ? Board21.t(key, { name: vfile.name }) : ''; $('fmsg').hidden = !key;
+    const f = fileOf(), isVideo = f === vfile, asking = fview === 'ask', key = (isVideo ? FMSG : PMSG)[fview], kind = isVideo ? 'video' : 'pdf';
+    const ic = fstate.querySelector('.ic'), b = $('fplay'), name = isVideo ? 'video.play' : 'show';
+    if (ic.dataset.kind !== kind) { ic.dataset.kind = kind; ic.innerHTML = ICONS[kind]; }
+    if (b.dataset.tAriaLabel !== name) { b.dataset.tAriaLabel = name; b.setAttribute('aria-label', Board21.t(name)); }
+    $('fname').textContent = f.name; $('fname').hidden = !asking;
+    $('fmsg').textContent = key ? Board21.t(key, { name: f.name }) : ''; $('fmsg').hidden = !key;
     $('fplay').hidden = !asking; $('fselect').hidden = asking;
-    if (fview === 'play' && vel.getAttribute('src') !== vurl) {
+    if (isVideo && fview === 'play' && vel.getAttribute('src') !== vurl) {
       vel.loop = !!config.loopVideo; vel.muted = muted;
       vel.src = vurl;
       vid.classList.add('show');
@@ -1624,7 +1659,7 @@
     keepMinimum(ctx.window);
     keepClear(ctx.window);
     show();
-    if (vfile) loadFile();
+    if (fileOf()) loadFile();
     askMissing();
   });
 </script>
