@@ -1,8 +1,8 @@
 # Building a widget with an AI tool
 
 Make your own 21Board widget by describing it to an AI tool such as Gemini Canvas, ChatGPT, or Claude.
-Paste one of the prompts below, then describe your widget. The tool writes one HTML file, and its preview
-shows the widget in a real 21Board window, the **dev window**.
+Attach the full prompt as a file, or paste one of the prompts below, then describe your widget. The tool
+writes one HTML file, and its preview shows the widget in a real 21Board window, the **dev window**.
 
 - [How to use the prompt](#how-to-use-the-prompt)
 - [Describing your widget](#describing-your-widget)
@@ -13,9 +13,11 @@ shows the widget in a real 21Board window, the **dev window**.
 
 ## How to use the prompt
 
-1. **Start a new chat** in your AI tool, in the mode that previews web pages (*Canvas* in Gemini).
-2. **Paste the prompt**, using the copy button at the top right of its box. Below it, **describe your
-   widget** (see the next section) and send it.
+1. **Start a new chat** in your AI tool, in the mode that previews web pages. In Gemini, use *Canvas* and turn
+   *Thinking level* to *High*.
+2. **Attach the prompt.** Download [21Board-AI-prompt.md](21Board-AI-prompt.md), the full prompt on its own, and
+   attach it to the chat. Or paste a prompt from this page with the copy button at the top right of its box. Then
+   **describe your widget** (see the next section) and send it.
 3. **Look at the preview.** It shows the widget in the dev window: the real 21Board window with its title
    bar, resize handles, and window menu (⌄). Try it the way a class would:
    - drag a corner to make the window as small as it goes, then *Zoom to fill* from the window menu;
@@ -84,7 +86,7 @@ answering.
 Write a **21Board widget**: one small web page that runs in a window on a classroom smartboard,
 Chromebook, or iPad, for K–8 teachers and students. 21Board gives it a window the teacher can move,
 resize, and close, saves its data on the device, and keeps every open copy of the board in sync. Build
-the widget I describe after this prompt. If I haven't described one, ask me what it should do.
+the widget I describe in my message. If I haven't described one, ask me what it should do.
 
 ## Hard rules
 
@@ -283,10 +285,12 @@ content. Keep your buttons out of them.
   tab). So skip it when `Board21.context.window.maximized`. To undo it later, first keep
   `await Board21.window.getInfo()` and set that `width`/`height` back, unless the size has changed since
   (the teacher resized it).
-- `Board21.window.setAspectRatio(16 / 9)` (or `null`) changes the shape lock, e.g. per mode;
-  `setMaxSize(w, h)` (`null` removes it); `setResizable(false)` hides the resize grips.
-- `setMinSize`, `setMaxSize`, `setAspectRatio`, `setResizable`, `setDragFromContent`, `setTitle`, and
-  the menu last until the widget reloads: set them again in `start()` from config and state.
+- `Board21.window.setAspectRatio(16 / 9)` (or `null`) changes the shape lock, e.g. per mode. Add
+  `{ extra: 36 }` for a bar of fixed height under the shape. `setMaxSize(w, h)` (`null` removes it);
+  `setResizable(false)` hides the resize grips. `setBottomBar(36)` keeps the resize handles off a row of buttons along
+  the bottom.
+- `setMinSize`, `setMaxSize`, `setAspectRatio`, `setResizable`, `setDragFromContent`, `setBottomBar`, `setTitle`,
+  and the menu last until the widget reloads: set them again in `start()` from config and state.
 - **While the window fills the board**, the board's two Widget Picker buttons cover the window's bottom-left and
   bottom-right corners, up to about 140px in from each side on a small screen. Center the main button
   and any bottom row of buttons.

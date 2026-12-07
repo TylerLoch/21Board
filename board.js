@@ -30,11 +30,13 @@
   // =====================================================================
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
-  // (<html data-build>), and so does the offline copy (sw.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.01-37';
-  const BOARD_BUILD = '416e7bc2';
+  // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
+  // them from being mixed.
+  const BOARD_VERSION = '2026.12.07-1';
+  const BOARD_BUILD = '31b68ba3';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
+  const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
   const SDK_PROTOCOL = 1;
   const FORMAT_VERSION = 1;   // what an export writes
   const FORMAT_READ = 2;      // the newest this release opens: 2 names pictures in a Board Sync folder's Photos (section 13b)
@@ -126,9 +128,18 @@
     // The whole board's, like the theme and accent color: exported, and with Board Sync on every device.
     widgetLanguage: 'en'     // Default widget language: 'en' | 'es' | 'ru' | 'uk', for windows opened from now on
   };
+  // #region Not words: saved names
+  // These are saved in the board and synced. Changing one breaks Board Sync between devices. They stay English.
+  // page1: a new board's first page. pageN: a new page, by its place. copy: a duplicated page. anotherDevice: a copy's
+  // device name when that device has none. (Merge.read compares "Page 1" itself, in the merge region.) dataName()
+  // fills each {name} from vars.
+  const DATA_NAMES = { page1: 'Page 1', pageN: 'Page {n}', anotherDevice: 'another device', copy: '{name} (copy)' };
+  const dataName = (key, vars = {}) => DATA_NAMES[key].replace(/\{([A-Za-z0-9]+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m));
+  // #endregion
+
   // layout: the screen size (CSS px) the board is laid out for; window rects are stored in this space. A new board's
   // first page is "Page 1". Before 2026.11.18-12 it was "My Board", and saved pages keep that name.
-  const defaultBoard = (id = 1) => ({ id, name: 'Page 1', background: { color: null, pattern: 'none' }, layout: null });
+  const defaultBoard = (id = 1) => ({ id, name: DATA_NAMES.page1, background: { color: null, pattern: 'none' }, layout: null });
 
   // Accent colors (Settings › Accent color): [light theme, dark theme, name]. The light theme's shade takes white text
   // (4.5:1, on the widgets' #f9fafb too). The dark theme's shade takes dark text (on-accent, #0b1220) and stands out on
@@ -304,6 +315,100 @@
   const clone = v => (v === undefined || v === null) ? null : JSON.parse(JSON.stringify(v));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // #region Board words lookup
+  // The board's words: rows in board-words.js, English for now. ui('key', vars) gives a row's text with each {name}
+  // filled from vars, and vars.n picks one or other, as Board21.ui() does in a widget. ui.html() is for HTML: the row may
+  // hold tags, and each value is escaped unless it's ui.raw(html). A row that's missing shows its key and says so once,
+  // as does a {name} with no value. A row is read only where it's shown, never as this file loads.
+  // "21Sketch", "21Sketch and 21DocCam", "Dice, Notes, and Timer".
+  const andList = names => names.length > 2 ? `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}` : names.join(' and ');
+  // The board's pseudo language (Developer mode and the dev window): each row in look-alike letters with one Cyrillic
+  // letter, inside ［ ］, as long as its max, else its English and 40 percent more. As the SDK's, but tags, entities, and
+  // {name} stay as they are, so a ui.html() row still parses. English left as it is shows plainly among the brackets.
+  const PSEUDO_LETTERS = {
+    a: 'à', b: 'ƀ', c: 'ç', d: 'ď', e: 'é', f: 'ƒ', g: 'ĝ', h: 'ĥ', i: 'í', j: 'ĵ', k: 'ķ', l: 'ĺ', m: 'ɱ', n: 'ñ', o: 'ö', p: 'þ', q: 'ʠ', r: 'ŕ', s: 'š',
+    t: 'ţ', u: 'ü', v: 'ṽ', w: 'ŵ', x: 'ẋ', y: 'ý', z: 'ž', A: 'À', B: 'Ɓ', C: 'Ç', D: 'Ď', E: 'É', F: 'Ƒ', G: 'Ĝ', H: 'Ĥ', I: 'Í', J: 'Ĵ', K: 'Ķ', L: 'Ĺ',
+    M: 'Ṁ', N: 'Ñ', O: 'Ö', P: 'Þ', Q: 'Ǫ', R: 'Ŕ', S: 'Ŝ', T: 'Ţ', U: 'Ü', V: 'Ṽ', W: 'Ŵ', X: 'Ẋ', Y: 'Ý', Z: 'Ž'
+  };
+  const pseudoText = (en, max) => {
+    const shown = t => t.replace(/<[^>]*>/g, '').replace(/&#?\w+;/g, 'x').length;   // (a tag takes no room, an entity one letter)
+    const s = en.replace(/<[^>]*>|&#?\w+;|\{[A-Za-z0-9]+\}|[A-Za-z]/g, c => (c.length > 1 ? c : PSEUDO_LETTERS[c])) + 'д';
+    return '［' + s + '·'.repeat(Math.max(0, (max || Math.ceil(shown(en) * 1.4)) - shown(s))) + '］';
+  };
+  const ui = (() => {
+    const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+    const RAW = Symbol('raw'), said = new Set(), missed = [];
+    let rules = null, pseudo = false;
+    const rows = () => (self.BOARD21_WORDS && self.BOARD21_WORDS.board) || null;
+    const once = (id, text) => { if (said.has(id)) return; said.add(id); missed.push(id); console.error('21Board: ' + text); };
+    const plural = n => (rules || (rules = new Intl.PluralRules('en-US'))).select(Number(n));
+    function text(key, vars, escape) {
+      const t = rows(), row = own(t, key) ? t[key] : null;
+      let v = row && row.en;
+      if (v && typeof v === 'object') { const form = vars && vars.n != null ? plural(vars.n) : 'other'; v = typeof v[form] === 'string' ? v[form] : v.other; }
+      if (typeof v !== 'string' || !v.trim()) { once('missing ' + key, `no words for “${key}”. Add its row to board-words.js.`); return String(key); }
+      if (pseudo) v = pseudoText(v, row.max);
+      const unfilled = [];
+      const out = v.replace(/\{([A-Za-z0-9]+)\}/g, (m, name) => {
+        if (!vars || typeof vars !== 'object' || !own(vars, name) || vars[name] === undefined) { if (!unfilled.includes(name)) unfilled.push(name); return m; }
+        const x = vars[name];
+        return x && x[RAW] ? x.html : escape(String(x));
+      });
+      if (unfilled.length) once('fill ' + key, `“${key}” needs a value for ${andList(unfilled.map(p => `{${p}}`))}.`);
+      return out;
+    }
+    const ui = (key, vars) => text(key, vars, s => s);
+    ui.html = (key, vars) => text(key, vars, esc);
+    ui.raw = html => ({ [RAW]: true, html: String(html) });
+    ui.has = key => own(rows(), key);
+    ui.list = items => andList(items);   // (the English rule, "a, b, and c")
+    ui.boot = (key, en) => (ui.has(key) ? ui(key) : en);   // words shown at start-up, when board-words.js may be missing
+    ui.pseudo = on => { pseudo = !!on; };
+    ui.report = () => missed.slice();   // every row missing and every {name} left empty, once each
+    return ui;
+  })();
+  // index.html's words, as the SDK's applyWords puts a widget's: data-t="key" sets an element's text, and
+  // data-t-aria-label="key" (and -title, -placeholder, -alt, -aria-description) that attribute. Only what differs is
+  // set, so in English nothing changes. data-t-part="name" on a child fills {name} in its parent's row: the parent's
+  // text is put back around its children, which are moved, never copied, so they keep their listeners. A row that's
+  // missing leaves the page's English and says so once.
+  const DATA_T = [['data-t', ''], ['data-t-aria-label', 'aria-label'], ['data-t-title', 'title'], ['data-t-placeholder', 'placeholder'], ['data-t-alt', 'alt'], ['data-t-aria-description', 'aria-description']];
+  function applyWords(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    const sel = DATA_T.map(([a]) => `[${a}]`).join(',');
+    const els = Array.from(root.querySelectorAll(sel));
+    if (root.nodeType === 1 && root.matches(sel)) els.unshift(root);
+    for (const el of els) {
+      for (const [attr, prop] of DATA_T) {
+        const key = el.getAttribute(attr);
+        if (!key) continue;
+        if (!ui.has(key)) { ui(key); continue; }
+        if (prop) { const v = ui(key); if (el.getAttribute(prop) !== v) el.setAttribute(prop, v); continue; }
+        const parts = Array.from(el.children).filter(c => c.hasAttribute('data-t-part'));
+        if (!parts.length) { const v = ui(key); if (el.textContent !== v) el.textContent = v; continue; }
+        // The row with each part's place marked by characters no row holds, split into text and parts.
+        const named = name => parts.find(p => p.getAttribute('data-t-part') === name);
+        const marks = Object.fromEntries(parts.map(p => [p.getAttribute('data-t-part'), `\uE000${p.getAttribute('data-t-part')}\uE000`]));
+        const want = ui(key, marks).split(/\uE000([A-Za-z0-9]+)\uE000/).map((x, i) => (i % 2 ? named(x) : x)).filter(x => x);
+        want.push(...parts.filter(p => !want.includes(p)));   // (a part its row leaves out stays, at the end)
+        // The text and parts in order, as a reader sees them: the same means nothing to change.
+        const seen = list => {
+          const out = [];
+          for (const x of list) {
+            const t = typeof x === 'string' ? x : x.nodeType === 3 ? x.textContent : null;
+            if (t === null) out.push(x); else if (typeof out[out.length - 1] === 'string') out[out.length - 1] += t; else out.push(t);
+          }
+          return out.map(x => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : x)).filter(x => x !== '');
+        };
+        const now = seen(Array.from(el.childNodes).filter(n => n.nodeType === 3 || parts.includes(n))), next = seen(want);
+        if (now.length === next.length && now.every((x, i) => x === next[i])) continue;
+        Array.from(el.childNodes).filter(n => !parts.includes(n)).forEach(n => n.remove());
+        for (const x of want) el.appendChild(typeof x === 'string' ? document.createTextNode(x) : x);
+      }
+    }
+  }
+  // #endregion Board words lookup
   const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
   const ikeyOf = (widgetId, n) => `${widgetId}:${n}`;
   const newId = () => (self.crypto && typeof crypto.randomUUID === 'function') ? crypto.randomUUID() : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
@@ -1624,6 +1729,9 @@
 
   // Menus and the rest drawn at the board's size sc, as they fit this screen.
   const uiAt = sc => Math.max(0.4, Math.min(sc, (window.innerWidth || Zoom.vw) / UI_FIT_W, (window.innerHeight || Zoom.vh) / UI_FIT_H));
+  // How much bigger than its CSS size a resize handle is drawn (CSS --zi), so it stays touchable where the board is drawn small.
+  const gripZoom = () => Math.min(2.5, Math.max(1, boardScale() / Zoom.s));
+  const GRIP_OUT = 16;   // how far the bottom handle reaches below a window, in its CSS px (index.html: .grip.s)
 
   function updateZoom() {
     const d = desk();
@@ -1643,7 +1751,7 @@
     if (Welcome.on) requestAnimationFrame(() => Welcome.fit());   // (the welcome, too)
     // Resize handles and the focus ring stay at the board's scale even when the board is drawn
     // smaller (CSS uses --zi), so they stay touchable on a small screen.
-    d.style.setProperty('--zi', String(Math.min(2.5, Math.max(1, sc / Zoom.s))));
+    d.style.setProperty('--zi', String(gripZoom()));
     // Lightly shade the screen outside the 16:9 board, so it's clear why windows stop at its edge.
     const fr = document.getElementById('layout-frame');
     if (fr) {
@@ -1753,21 +1861,21 @@
       let show = !freeShape() && !this.hidden && !Lock.on() && unused > 0.3;
       this.el.hidden = !show;
       if (!show) return;
-      const ui = Zoom.ui;
+      const zoom = Zoom.ui;
       const side = Zoom.ox;                                  // width of each side margin
       const below = Zoom.vh - bh;                            // height of the margin under the board
-      const corner = 80 * ui;                                // the Widget Picker buttons in the bottom corners
+      const corner = 80 * zoom;                              // the Widget Picker buttons in the bottom corners
       // Put it where there's room, clear of the Widget Picker buttons: the middle of the space below the
       // board, or the right margin above its button.
       const box = below >= side ? { x: corner, y: bh, w: Zoom.vw - 2 * corner, h: below } : { x: Zoom.ox + bw, y: 0, w: side, h: Zoom.vh - corner };
-      Object.assign(this.el.style, { left: '0px', top: '0px', maxWidth: Math.min(290, Math.max(200, box.w / ui - 24)) + 'px' });   // measure unconstrained (a short, tall card)
-      const r = { w: this.el.offsetWidth * ui, h: this.el.offsetHeight * ui };
+      Object.assign(this.el.style, { left: '0px', top: '0px', maxWidth: Math.min(290, Math.max(200, box.w / zoom - 24)) + 'px' });   // measure unconstrained (a short, tall card)
+      const r = { w: this.el.offsetWidth * zoom, h: this.el.offsetHeight * zoom };
       // No room for it at this size (its button would spill out or Hide would go off screen): leave it out.
-      show = box.w - 16 >= Math.max(r.w, 200 * ui) && box.h - 16 >= r.h;
+      show = box.w - 16 >= Math.max(r.w, 200 * zoom) && box.h - 16 >= r.h;
       this.el.hidden = !show;
       if (!show) return;
-      this.el.style.left = (box.x + (box.w - r.w) / 2) / ui + 'px';
-      this.el.style.top = (box.y + (box.h - r.h) / 2) / ui + 'px';
+      this.el.style.left = (box.x + (box.w - r.w) / 2) / zoom + 'px';
+      this.el.style.top = (box.y + (box.h - r.h) / 2) / zoom + 'px';
     }
   };
 
@@ -1836,7 +1944,8 @@
     return { x: clamp(r.x, v.x, v.x + v.w - r.w), y: clamp(r.y, v.y, v.y + v.h - r.h), w: r.w, h: r.h };
   }
 
-  // Constrain an outer window size to min/max, the view, and an optional content aspect ratio.
+  // Constrain an outer window size to min/max, the view, and an optional content aspect ratio (plus c.extra, a fixed
+  // height of content under the shape: setAspectRatio's extra).
   function fitSize(w, h, c, view) {
     const vw = view ? view.w : Infinity, vh = view ? view.h : Infinity;
     const maxW = Math.max(80, Math.min(c.maxW, vw));
@@ -1845,12 +1954,13 @@
     w = clamp(w, minW, maxW);
     h = clamp(h, minH, maxH);
     if (c.ratio) {
+      const H0 = TITLE_H + (c.extra || 0);
       let cw = w, ch = cw / c.ratio;
-      if (ch + TITLE_H < minH) { ch = minH - TITLE_H; cw = ch * c.ratio; }
+      if (ch + H0 < minH) { ch = minH - H0; cw = ch * c.ratio; }
       if (cw < minW) { cw = minW; ch = cw / c.ratio; }
       if (cw > maxW) { cw = maxW; ch = cw / c.ratio; }
-      if (ch + TITLE_H > maxH) { ch = maxH - TITLE_H; cw = ch * c.ratio; }
-      w = cw; h = ch + TITLE_H;
+      if (ch + H0 > maxH) { ch = Math.max(10, maxH - H0); cw = ch * c.ratio; }
+      w = cw; h = ch + H0;
     }
     return { w: Math.round(w), h: Math.round(h) };
   }
@@ -1965,12 +2075,13 @@
     const finish = (l, t, r, b) => {
       let w = r - l, h = b - t, x = l, y = t;
       if (c.ratio) {
+        const H0 = TITLE_H + (c.extra || 0);
         let useW;
         if ((E || W) && (N || So)) {
-          const rw = w / Math.max(1, s.w), rh = (h - TITLE_H) / Math.max(1, s.h - TITLE_H);
+          const rw = w / Math.max(1, s.w), rh = Math.max(1, h - H0) / Math.max(1, s.h - H0);
           useW = Math.abs(Math.log(rw)) >= Math.abs(Math.log(rh));
         } else useW = E || W;
-        if (useW) h = w / c.ratio + TITLE_H; else w = (h - TITLE_H) * c.ratio;
+        if (useW) h = w / c.ratio + H0; else w = Math.max(1, h - H0) * c.ratio;
         const f = fitSize(w, h, c, view);
         w = f.w; h = f.h;
         if (W) x = r - w; else if (!E) x = s.x + (s.w - w) / 2;
@@ -2102,7 +2213,7 @@
       el.dataset.ikey = this.ikey;
       el.setAttribute('aria-label', this.widget.name);
       el.innerHTML =
-        `<div class="win-title"><button class="win-label" aria-haspopup="menu" title="Window menu"><span class="pin-icon" aria-hidden="true" hidden>${svg('pin')}</span><span class="name"></span><span class="num"></span><span class="copy-label" translate="no" hidden></span><span class="sub" translate="no"></span>${svg('chevron')}</button></div>` +
+        `<div class="win-title"><button class="win-label" aria-haspopup="menu"><span class="pin-icon" aria-hidden="true" hidden>${svg('pin')}</span><span class="name"></span><span class="num"></span><span class="copy-label" translate="no" hidden></span><span class="sub" translate="no"></span>${svg('chevron')}</button></div>` +
         `<div class="win-body"><div class="win-loading"></div>${this.widget.external ? '<div class="win-shield" hidden></div>' : ''}</div>` +
         ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'].map(h => `<div class="grip ${h}" data-h="${h}"></div>`).join('');
       this.el = el;
@@ -2184,24 +2295,28 @@
     renderTitle() {
       // (a window that shows a pin: the pin icon and the pin's name, no number; one numbered from PIN_N shows none either)
       const pin = Pins.ofWin(this.ikey), nm = $('.name', this.labelEl), pi = $('.pin-icon', this.labelEl), n = this.inst ? this.inst.n : 1;
+      const tip = ui('window.menu');
+      if (this.labelEl.title !== tip) this.labelEl.title = tip;
       nm.textContent = pin ? pin.inst.name : this.widget.name;
       if (pin) nm.setAttribute('translate', 'no'); else nm.removeAttribute('translate');
       if (pi) pi.hidden = !pin;
       $('.num', this.labelEl).textContent = !pin && this.inst && n > 1 && n < PIN_N ? String(n) : '';
-      $('.sub', this.labelEl).textContent = this.subtitle || (this.widget.external && navigator.onLine === false ? 'Offline' : '');   // (AppsOffline)
+      $('.sub', this.labelEl).textContent = this.subtitle || (this.widget.external && navigator.onLine === false ? ui('window.offline') : '');   // (AppsOffline)
       // A copy kept from a clash (Board Sync): a short label of its own (.sub is the widget's subtitle), the whole
       // sentence in its title and in the window name's label.
       const c = pin ? pin.inst.copyOf : this.inst && this.inst.copyOf, cl = $('.copy-label', this.labelEl);
       cl.hidden = !c;
-      cl.textContent = c ? `Copy · ${copyWhen(c.at, false)}` : '';
-      if (c) cl.title = `${copyWhose(c)} version from ${copyWhen(c.at, true)}. This window was changed on two devices at once.`; else cl.removeAttribute('title');
+      cl.textContent = c ? ui('common.copyLabel', { time: copyWhen(c.at, false) }) : '';
+      if (c) cl.title = copyVersion(c, true); else cl.removeAttribute('title');
+      const version = c && copyVersion(c);
       if (pin) {
-        this.labelEl.setAttribute('aria-label', `${pin.inst.name}${c ? `, ${copyWhose(c, true)} version from ${copyWhen(c.at, true)}` : ''}, pinned ${this.widget.name}, window menu`);
+        this.labelEl.setAttribute('aria-label', c ? ui('window.menuLabelPinnedCopy', { name: pin.inst.name, version, widget: this.widget.name }) : ui('window.menuLabelPinned', { name: pin.inst.name, widget: this.widget.name }));
         this.el.setAttribute('aria-label', `${pin.inst.name}, ${this.widget.name}`);
         return;
       }
       this.el.setAttribute('aria-label', this.widget.name);
-      this.labelEl.setAttribute('aria-label', `${this.widget.name}${this.inst && n > 1 && n < PIN_N ? ' ' + n : ''}${c ? `, ${copyWhose(c, true)} version from ${copyWhen(c.at, true)},` : ''} window menu`);
+      const named = this.widget.name + (this.inst && n > 1 && n < PIN_N ? ' ' + n : '');
+      this.labelEl.setAttribute('aria-label', c ? ui('window.menuLabelCopy', { name: named, version }) : ui('window.menuLabel', { name: named }));
     }
 
     // One finger / mouse anywhere inside: only for click-only widgets (registry or SDK), never when maximized.
@@ -2218,6 +2333,7 @@
         maxW: rt.maxW || w.maxWidth || Infinity,
         maxH: (rt.maxH || w.maxHeight || Infinity) + TITLE_H,
         ratio: rt.ratio !== undefined ? rt.ratio : w.aspectRatio,
+        extra: rt.ratio ? rt.extra || 0 : 0,
         resizable: rt.resizable !== undefined ? rt.resizable : w.resizable
       };
     }
@@ -2249,6 +2365,13 @@
       cl.toggle('at-r', r.x + r.w >= v.x + v.w - 0.5);
       cl.toggle('at-b', r.y + r.h >= v.y + v.h - 0.5);
       const s = this.el.style;
+      // A bar of the widget's own controls along its bottom (setBottomBar): the bottom handles stay off it (index.html).
+      // With no room for them below the window, at or near the board's bottom edge, they sit just above the bar (bar-in).
+      // A drag on one keeps them where it started, under the finger (barHeld).
+      const bar = this.rt.bar || 0;
+      cl.toggle('bottom-bar', !!bar);
+      if (s.getPropertyValue('--bar') !== bar + 'px') s.setProperty('--bar', bar + 'px');
+      cl.toggle('bar-in', !!bar && (this.barHeld !== undefined ? this.barHeld : v.y + v.h - (r.y + r.h) < GRIP_OUT * gripZoom()));
       const X = Zoom.ox + r.x * Zoom.s, Y = Zoom.oy + r.y * Zoom.s;
       s.transform = `translate(${Math.round(X)}px, ${Math.round(Y)}px)` + (Zoom.s !== 1 ? ` scale(${Zoom.s})` : '');
       s.width = Math.round(r.w) + 'px';
@@ -2265,6 +2388,10 @@
       // zoom: how much bigger the window is drawn than its CSS size (the board's Size, the screen), so a canvas can stay sharp.
       const i = { width: Math.round(d.w), height: Math.round(d.h - TITLE_H), x: Math.round(d.x), y: Math.round(d.y), maximized: !!(this.inst && this.inst.maximized), focused: S.focused === this.ikey,
         zoom: Math.round(Zoom.s * 100) / 100 };
+      // board: the board's own size in the window's CSS px. To Do sizes its text by it, not by the screen, so a board
+      // looks the same on every screen that shows it.
+      const b = boundsRect();
+      i.board = { width: Math.round(b.w), height: Math.round(b.h) };
       // corners: the room the board's own buttons and clock take over its bottom corners (and, while locked, the padlocks
       // over its top ones: corners.top). Always for a window that fills the board; for any other, only while one of them
       // is over it.
@@ -2276,7 +2403,7 @@
     notifyInfo() {
       if (!this.connected) return;
       const i = this.info(), c = i.corners;
-      const sig = [i.width, i.height, i.maximized, i.focused, i.zoom, c ? [c.left, c.right, c.height, c.top.left, c.top.right, c.top.height].join('/') : ''].join();
+      const sig = [i.width, i.height, i.maximized, i.focused, i.zoom, i.board.width, i.board.height, c ? [c.left, c.right, c.height, c.top.left, c.top.right, c.top.height].join('/') : ''].join();
       if (sig === this.lastInfo) return;
       this.lastInfo = sig;
       this.post('window', { info: i });
@@ -2436,7 +2563,14 @@
           this.layout(true);
           break;
         }
-        case 'setAspectRatio': this.rt.ratio = posOrNull(args[0]); this.refit(); break;
+        // (extra: a fixed height of content under the shape, up to 200 px, such as Google Slides' toolbar under a deck.)
+        case 'setAspectRatio': {
+          const o = args[1], extra = o && typeof o === 'object' ? posOrNull(o.extra) : null;
+          this.rt.ratio = posOrNull(args[0]); this.rt.extra = this.rt.ratio && extra ? Math.min(extra, 200) : 0;
+          this.refit(); break;
+        }
+        // (Drawn where the window is now: mid-drag, a Player sends it as its frame narrows, and layout() would snap back.)
+        case 'setBottomBar': this.rt.bar = Math.min(posOrNull(args[0]) || 0, 200); if (this.disp) this.applyRect(this.disp); break;
         case 'setMinSize': this.rt.minW = posOrNull(args[0]) || undefined; this.rt.minH = posOrNull(args[1]) || undefined; this.refit(); break;
         case 'setMaxSize': this.rt.maxW = posOrNull(args[0]) || undefined; this.rt.maxH = posOrNull(args[1]) || undefined; this.refit(); break;
         case 'setResizable': this.rt.resizable = args[0] !== false; this.layout(); break;
@@ -2458,11 +2592,19 @@
       // board the new shape fits the board, so the size saved is the size shown, and a later change of shape
       // starts there. On Fill each tab's board is its own screen, and two tabs of one page at different sizes
       // would each save their own, so there the new shape isn't fitted to the board.
-      const ratioOff = c.ratio && Math.abs((r.w / Math.max(1, r.h - TITLE_H)) / c.ratio - 1) > 0.01;
-      const s = ratioOff ? fitSize(r.w, r.h, c, freeShape() ? null : boundsRect()) : null;
+      // A new shape keeps the window's width and top, unless growing taller would cover a window it doesn't cover now (a
+      // toolbar turned on under a deck, with a window just below): then it keeps its height and narrows, inside where it was.
+      const ratioOff = c.ratio && Math.abs((r.w / Math.max(1, r.h - TITLE_H - c.extra)) / c.ratio - 1) > 0.01;
+      const view = freeShape() ? null : boundsRect();
+      let s = ratioOff ? fitSize(r.w, r.h, c, view) : null;
       if (s && (s.w !== Math.round(r.w) || s.h !== Math.round(r.h))) {
-        const cx = inst.rect.x + inst.rect.w / 2;
-        saveInst(this.ikey, Object.assign({}, inst, { rect: { x: Math.round(cx - s.w / 2), y: inst.rect.y, w: s.w, h: s.h } }));
+        const cx = inst.rect.x + inst.rect.w / 2, at = q => ({ x: Math.round(cx - q.w / 2), y: inst.rect.y, w: q.w, h: q.h });
+        if (s.h > r.h) {
+          const was = this.disp || r, obs = obstacles(this);
+          const covers = q => { const d = fitRect(at(q), c, boundsRect()); return obs.some(o => overlaps(d, o) && !overlaps(was, o)); };
+          if (covers(s)) { const t = fitSize((r.h - TITLE_H - c.extra) * c.ratio, r.h, c, view); if (!covers(t)) s = t; }
+        }
+        saveInst(this.ikey, Object.assign({}, inst, { rect: at(s) }));
         this.layout(true);
       } else this.layout();
     }
@@ -2677,6 +2819,8 @@
       }
       return out;
     },
+    // Keep going, as a Task Timer's autoNext() reads its config: on unless it's saved false.
+    keepGoing(c) { return !(c && typeof c === 'object' && !Array.isArray(c) && c.autoNext === false); },
     // A running Task Timer's ends, from its content and config read as its readState, fullOf, and ended() read them
     // (widgets/task-timer/index.html: keep the four in step): its current activity's end, then with Keep going each next
     // activity's at its full time from the end before, while that end has passed, to the last. [{ at, i, last }], none
@@ -2687,13 +2831,13 @@
       let i = n && Number.isInteger(d.activeIndex) && d.activeIndex >= 0 && d.activeIndex < n ? d.activeIndex : 0, at = n ? d.endsAt : null;
       if (!n || d.running !== true || typeof at !== 'number' || !isFinite(at) || at - now > ms(tasks[i]) + 3601000) return [];
       const out = [{ at, i, last: i === n - 1 }];
-      while (c && c.autoNext === true && at <= now && i < n - 1) { at += ms(tasks[++i]); out.push({ at, i, last: i === n - 1 }); }
+      while (this.keepGoing(c) && at <= now && i < n - 1) { at += ms(tasks[++i]); out.push({ at, i, last: i === n - 1 }); }
       return out;
     },
     // What a Task Timer on another page shows now, for the ones that follow it: with Keep going, the activity running now,
     // or All done from the last end once it has passed. Its content as it is otherwise.
     taskNow(d, c, now) {
-      const ends = c && c.autoNext === true ? this.taskEnds(d, c, now) : [], e = ends[ends.length - 1];
+      const ends = this.keepGoing(c) ? this.taskEnds(d, c, now) : [], e = ends[ends.length - 1];
       if (!e || (e.at > now && ends.length === 1)) return d;
       return Object.assign({}, d, e.at > now ? { activeIndex: e.i, endsAt: e.at } : { activeIndex: e.i, running: false, endsAt: null, secondsLeft: 0, alarm: false, endedAt: e.at });
     },
@@ -2748,18 +2892,22 @@
     }
   };
 
-  // A copy kept from a clash (Board Sync): whose version it is ("The laptop’s", "This device’s"; lower case inside a
-  // sentence) and when it was made ("9:41 AM", or "Nov 9" on another day; long: "Nov 9 at 9:41 AM").
-  function copyWhose(c, inner) {
-    const who = c.from && c.from === devKey() ? 'this device' : String(c.name || '').trim() || 'another device';
-    return (inner ? who : who.charAt(0).toUpperCase() + who.slice(1)) + '’s';
+  // A copy kept from a clash (Board Sync): whose version it is and when it was made, one whole row for each case: this
+  // device, a device with no name, or a named device. title: the tooltip's sentence. copyWhen gives "9:41 AM", or
+  // "Nov 9" on another day; long: "Nov 9 at 9:41 AM".
+  function copyVersion(c, title) {
+    const time = copyWhen(c.at, true);
+    if (c.from && c.from === devKey()) return title ? ui('window.copy.titleHere', { time }) : ui('window.copy.versionHere', { time });
+    const name = String(c.name || '').trim();
+    if (!name || name === DATA_NAMES.anotherDevice) return title ? ui('window.copy.titleAnother', { time }) : ui('window.copy.versionAnother', { time });
+    return title ? ui('window.copy.titleNamed', { device: name.charAt(0).toUpperCase() + name.slice(1), time }) : ui('window.copy.versionNamed', { device: name, time });   // (a name is data: its capital stays in code)
   }
   // This device in Board Sync's versions: its id (link:state), 12 characters (see section 13d).
   function devKey() { return Link.st.device ? Link.dev() : ''; }
   function copyWhen(at, long) {
     const d = new Date(at), today = d.toDateString() === new Date().toDateString();
     const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), day = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
-    return today ? time : long ? `${day} at ${time}` : day;
+    return today ? time : long ? ui('pin.copy.dayAt', { day, time }) : day;
   }
   // The copy's label goes once it is moved, resized or changed: it is an ordinary window from then on.
   function unlabel(ikey) {
@@ -2771,9 +2919,6 @@
     const w = S.wins.get(ikey);
     if (w) w.renderTitle();
   }
-
-  // "21Sketch", "21Sketch and 21DocCam", "Dice, Notes, and Timer".
-  const andList = names => names.length > 2 ? `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}` : names.join(' and ');
 
   // District apps (registry `external`) come from their own sites. Without a connection, a window shows one only if
   // the app saved its own copy on this device, and the board can't tell whether it did (the page is another site's:
@@ -2796,16 +2941,16 @@
       const names = Array.from(new Set(Array.from(S.wins.values()).filter(w => w.widget.external && !this.told.has(w.widget.name)).map(w => w.widget.name)));
       if (!names.length) return;
       names.forEach(n => this.told.add(n));
-      toast(`You’re offline. ${andList(names)} ${names.length > 1 ? 'work' : 'works'} only if ${names.length > 1 ? 'they’re' : 'it’s'} saved on this device.`, { timeout: 8000 });
+      toast(ui('apps.offline', { list: ui.list(names), n: names.length }), { timeout: 8000 });
     }
   };
 
   // Erasing or exporting the board doesn't reach a district app's work (the app keeps it on the device): a sentence
-  // that says so, for those dialogs, when the board has a window of one. Else ''.
-  function appsOwnWork(notHere, todo) {
+  // that says so, for those dialogs, when the board has a window of one. Else ''. key: apps.ownWork.deleted, .erased, or .file.
+  function appsOwnWork(key) {
     const names = Array.from(new Set(Array.from(S.insts.values()).map(i => getWidget(i.widgetId)).filter(w => w && w.external).map(w => w.name)));
     if (!names.length) return '';
-    return ` Work in ${andList(names)} isn’t ${notHere}. ${todo} in ${names.length > 1 ? 'each app' : names[0]}.`;
+    return ' ' + ui(key, { list: ui.list(names), n: names.length });   // (a sentence after the dialog's own)
   }
 
   // =====================================================================
@@ -2982,7 +3127,8 @@
       try { shown = +localStorage.getItem('21board-tip-close') || 0; } catch (e) { /* ignore */ }
       if (shown < 3) {
         const widget = getWidget(inst.widgetId);
-        toast(`${widget ? widget.name : 'Widget'} closed. ` + (SaveNote.state() || (widget && widget.external) ? 'Open it again from the Widget Picker.' : 'It’s saved. Open it again from the Widget Picker.'));
+        const plain = SaveNote.state() || (widget && widget.external);
+        toast(widget ? (plain ? ui('window.closed', { name: widget.name }) : ui('window.closedSaved', { name: widget.name })) : plain ? ui('window.closedUnknown') : ui('window.closedUnknownSaved'));
         try { localStorage.setItem('21board-tip-close', String(shown + 1)); } catch (e) { /* ignore */ }
       }
     }
@@ -3017,7 +3163,7 @@
   // What a window shows: its pin's content and config, or its own. Its name: the pin's, or "Name Picker 2".
   function winData(ikey) { const p = Pins.ofWin(ikey); return p ? p.data : S.data.get(ikey); }
   function winConf(ikey) { const p = Pins.ofWin(ikey); return p ? p.conf : S.conf.get(ikey); }
-  function winName(ikey, quoted) { const p = Pins.ofWin(ikey), i = S.insts.get(ikey); return p ? (quoted ? `“${p.inst.name}”` : p.inst.name) : i ? instName(i.widgetId, i.n) : ''; }
+  function winName(ikey) { const p = Pins.ofWin(ikey), i = S.insts.get(ikey); return p ? p.inst.name : i ? instName(i.widgetId, i.n) : ''; }
   const Pins = {
     MAX: 18, N: PIN_N,
     shownList: null,   // the pins the Widget Picker drew when it opened: it never redraws them while open (decision 19)
@@ -3104,18 +3250,17 @@
     async ask(ikey) {
       const i = S.insts.get(ikey);
       if (!i || this.ofWin(ikey) || Lock.on() || this.full()) return;
-      const where = 'It shows at the top of the Widget Picker', kept = BoardHistory.enabled() ? ' Board history keeps them.' : '';
-      const message = this.leavesOut(ikey) ? `${where}, without your own cards.${kept}` : `${where}.`;
-      const box = dialog({ title: 'Pin this widget with its settings?', message, input: { label: 'Name', maxlength: 40, html: '<div class="modal-note" id="pin-note" aria-live="polite" hidden></div>' },
-        actions: [{ label: 'Pin', value: true, kind: 'primary' }, { label: 'Cancel', value: null }] });
+      const message = !this.leavesOut(ikey) ? ui('pin.add.where') : BoardHistory.enabled() ? ui('pin.add.whereNoCardsKept') : ui('pin.add.whereNoCards');
+      const box = dialog({ title: ui('pin.add.ask'), message, input: { label: ui('common.name'), maxlength: 40, html: '<div class="modal-note" id="pin-note" aria-live="polite" hidden></div>' },
+        actions: [{ label: ui('pin.add.yes'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: null }] });
       this.guard(instName(i.widgetId, i.n));
       const r = await box;
       if (r && r.value && r.text) await this.pin(ikey, r.text);
     },
     async askRename(pin) {
       if (!pin || Lock.on()) return;
-      const box = dialog({ title: 'Rename this pin', input: { label: 'Name', maxlength: 40, html: '<div class="modal-note" id="pin-note" aria-live="polite" hidden></div>' },
-        actions: [{ label: 'Rename', value: true, kind: 'primary' }, { label: 'Cancel', value: null }] });
+      const box = dialog({ title: ui('pin.rename.title'), input: { label: ui('common.name'), maxlength: 40, html: '<div class="modal-note" id="pin-note" aria-live="polite" hidden></div>' },
+        actions: [{ label: ui('pin.rename.yes'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: null }] });
       this.guard(pin.inst.name, pin.inst.wid);
       const r = await box;
       const cur = r && r.value && r.text && this.byWid(pin.inst.wid);
@@ -3130,7 +3275,7 @@
       const check = () => {
         const t = f.value.trim(), dup = !!t && this.taken(t, self);
         b.disabled = !t || dup;
-        note.hidden = !dup; note.textContent = dup ? 'A pin already has that name.' : '';
+        note.hidden = !dup; note.textContent = dup ? ui('pin.nameTaken') : '';
       };
       f.addEventListener('input', check);
       check();
@@ -3165,7 +3310,7 @@
       // (and its content again, now the pin's, so a widget can leave out what a pin never keeps: First/Then's own cards)
       if (w) { w.post('pin', { pin: wid }); if (data !== null) w.post('data', { data, reason: 'window' }); w.renderTitle(); }
       this.changed();
-      toast(`${this.q(name)} is pinned to the Widget Picker.`, { noTranslate: true });
+      toast(ui('pin.add.done', { name }), { noTranslate: true });
       await done;
       return wid;
     },
@@ -3261,7 +3406,7 @@
       let shown = 0;
       try { shown = +localStorage.getItem('21board-tip-close') || 0; } catch (e) { /* ignore */ }
       if (shown >= 3) return;
-      toast(`${this.q(pin.inst.name)} closed. ` + (SaveNote.state() ? 'Open it again from the Widget Picker.' : 'It’s saved. Open it again from the Widget Picker.'), { noTranslate: true });
+      toast(SaveNote.state() ? ui('pin.close.done', { name: pin.inst.name }) : ui('pin.close.doneSaved', { name: pin.inst.name }), { noTranslate: true });
       try { localStorage.setItem('21board-tip-close', String(shown + 1)); } catch (e) { /* ignore */ }
     },
     // ---- Reset…: the pin's content and config cleared; this window to its widget's size, and the pin's size with it
@@ -3341,7 +3486,7 @@
       const i = S.insts.get(ikey), pin = this.ofWin(ikey);
       if (!i || !pin || pin.inst.wid !== pin0.inst.wid || Lock.on()) return;
       // (this window's own content, which step 1 replaces, is in no version: nothing changes)
-      if (failed.has(S.boardId) && this.ownContent(ikey)) { toast(`Couldn’t unpin ${this.q(pin.inst.name)}. Board history may be full.`, { noTranslate: true }); return; }
+      if (failed.has(S.boardId) && this.ownContent(ikey)) { toast(ui('pin.unpin.failed', { name: pin.inst.name }), { noTranslate: true }); return; }
       const wid = pin.inst.wid, b = S.boardId, was = clone(i), had = { data: S.data.get(ikey), conf: S.conf.get(ikey) };
       // (one Writer batch) 1. this window: the pin's content, config, language, and copy label, as its own
       for (const k of ['data', 'conf']) {
@@ -3363,7 +3508,7 @@
       this.relink(ikey);
       afterBulkApply();
       const n = others.length;
-      toast(`${this.q(pin.inst.name)} is unpinned.` + (n ? ` Its other ${n === 1 ? 'window' : 'windows'} closed.` : ''), { noTranslate: true, action: 'Undo', timeout: 15000, onAction: async () => {
+      toast(n ? ui('pin.unpin.doneOthers', { name: pin.inst.name, n }) : ui('pin.unpin.done', { name: pin.inst.name }), { noTranslate: true, action: ui('common.undo'), timeout: 15000, onAction: async () => {
         if (Lock.on() || this.byWid(wid)) return;
         const cur = S.insts.get(ikey), d = S.data.has(ikey) ? clone(S.data.get(ikey)) : null, c = S.conf.has(ikey) ? clone(S.conf.get(ikey)) : null;
         if (!cur || S.boardId !== b) return;
@@ -3386,8 +3531,8 @@
     async unpinClosed(wid, opts = {}) {
       const pin0 = this.byWid(wid);
       if (!pin0 || Lock.on()) return null;
-      if (opts.ask !== false && !await dialog({ title: `Unpin ${this.q(pin0.inst.name)}?`, message: 'You can bring it back from Settings for 30 days.',
-        actions: [{ label: 'Unpin', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] })) return null;
+      if (opts.ask !== false && !await dialog({ title: ui('pin.unpin.ask', { name: pin0.inst.name }), message: ui('pin.bringBackHint'),
+        actions: [{ label: ui('common.unpin'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] })) return null;
       const pin = this.byWid(wid);
       if (!pin || Lock.on()) return null;
       return this.drop(pin, 'unpin', `Before unpinning ${this.q(pin.inst.name)}`);
@@ -3419,13 +3564,13 @@
       const pin0 = this.ofWin(ikey);
       if (!pin0 || !pin0.inst.copyOf || Lock.on()) return;
       const name = pin0.inst.name;
-      if (!await dialog({ title: `Delete this copy of ${this.q(name)}?`, message: 'You can bring it back from Settings for 30 days.',
-        actions: [{ label: 'Delete', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] })) return;
+      if (!await dialog({ title: ui('pin.deleteCopy.ask', { name }), message: ui('pin.bringBackHint'),
+        actions: [{ label: ui('common.delete'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] })) return;
       const pin = this.byWid(pin0.inst.wid);
       if (!pin) return;
       const d = await this.drop(pin, 'delete', `Before deleting the copy of ${this.q(name)}`);
       if (!d) return;
-      toast(`Deleted the copy of ${this.q(name)}.`, { noTranslate: true, action: 'Undo', timeout: 15000, onAction: () => {
+      toast(ui('pin.deleteCopy.done', { name }), { noTranslate: true, action: ui('common.undo'), timeout: 15000, onAction: () => {
         if (Lock.on() || this.byWid(d.pin.inst.wid)) return;
         if (!this.putPin(d.pin)) return;
         for (const r of d.wins) this.putWin(r);
@@ -3458,7 +3603,7 @@
       this.putPin({ ik: `${e.widgetId}:${this.freeN(e.widgetId)}`, inst, data: e.data === undefined ? null : e.data, conf: e.conf === undefined ? null : e.conf });
       S.unpinned.delete(key); Writer.del(key);
       this.changed();
-      toast(`${this.q(inst.name)} is back.`, { noTranslate: true });
+      toast(ui('pin.bringBack.done', { name: inst.name }), { noTranslate: true });
       return wid;
     },
     // ---- Board history: pins named by an action, into a version's pinned (with their content).
@@ -3539,7 +3684,7 @@
     const was = new Map(open.map(k => [k, Object.assign({}, S.insts.get(k))]));
     await Promise.all(open.map(k => closeWin(k, { quiet: true })));
     // Undo reopens those windows where they were (their content was never touched; a running timer keeps running).
-    if (open.length) toast(`Closed ${open.length} window${open.length === 1 ? '' : 's'}.` + (SaveNote.state() ? '' : ' They’re saved.'), { action: 'Undo', timeout: 20000, onAction: async () => {
+    if (open.length) toast(SaveNote.state() ? ui('window.closedAll', { n: open.length }) : ui('window.closedAllSaved', { n: open.length }), { action: ui('common.undo'), timeout: 20000, onAction: async () => {
       for (const [k, inst] of was) {
         const cur = S.insts.get(k);
         if (cur && !cur.open) await saveInst(k, Object.assign({}, cur, { open: true, rect: inst.rect, maximized: inst.maximized, z: maxZ() + 1 }));
@@ -3616,6 +3761,7 @@
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       this.map.set(e.pointerId, it);
       if (kind === 'resize') el.classList.add('dragging');
+      if (kind === 'resize' && handle.includes('s')) win.barHeld = win.el.classList.contains('bar-in');   // (applyRect)
     },
 
     move(e) {
@@ -3678,6 +3824,7 @@
       if (it.refused) cancelled = true;   // (a refused drag is no tap either)
       if (it.el) it.el.classList.remove('dragging');
       const win = it.win;
+      win.barHeld = undefined;
       // If the board's layout size changed mid-drag ("Use this size" here or in another tab),
       // the drop position is in the old space: drop the move rather than save it wrongly.
       // (A board change from another tab is held until the gesture ends; it may carry a new size or shape.)
@@ -4041,7 +4188,7 @@
         if (!t) return;
         const side = this.side, wid = t.dataset.pin, was = (this.pinned || []).find(p => p.wid === wid);
         this.close();
-        if (!Pins.byWid(wid)) { if (was) toast(`${Pins.q(was.name)} was unpinned.`, { noTranslate: true }); return; }   // (unpinned while the picker was open)
+        if (!Pins.byWid(wid)) { if (was) toast(ui('picker.unpinned', { name: was.name }), { noTranslate: true }); return; }   // (unpinned while the picker was open)
         Pins.open(wid, { side });
       });
       $('.panel-widgets', this.el).addEventListener('scroll', () => this.fitMore(), { passive: true });
@@ -4115,9 +4262,9 @@
         return `<button class="widget-tile" role="listitem" data-widget="${esc(a.id)}" aria-label="${esc(a.name)}"` +
           `${about ? ` aria-description="${esc(about)}"` : ''} title="${esc(about ? a.name + '\n' + about : a.name)}">` +
           `<span class="widget-icon" style="--c:${esc(a.color)}">${a.icon}</span><span class="widget-name">${a.dev || a.devOnly ? esc(a.name) : tileName(a.name)}</span>` +
-          (c ? `<span class="badge" aria-label="${c} open">${c}</span>` : '') +
-          (a.dev || a.devOnly ? '<span class="devtag">DEV</span>' : '') + '</button>';
-      }).join('') || '<div class="empty-note" style="grid-column:1/-1;padding:16px">No widgets installed.</div>';
+          (c ? `<span class="badge" aria-label="${esc(ui('picker.openCount', { n: c }))}">${c}</span>` : '') +
+          (a.dev || a.devOnly ? `<span class="devtag">${ui.html('picker.devTag')}</span>` : '') + '</button>';
+      }).join('') || `<div class="empty-note" style="grid-column:1/-1;padding:16px">${ui.html('picker.none')}</div>`;
       const pinTiles = pins.map(p => this.pinTile(p, pinCounts.get(p.wid) || 0)).join('');
       // With pins: the Pinned section (its header with Edit, then its rows on the accent band), then the widgets, both
       // in .panel-widgets, which scrolls as one list. Without pins, or on a page from another build (none of the new CSS),
@@ -4126,8 +4273,8 @@
       this.el.classList.toggle('has-pins', sec);
       if (sec) {
         g.removeAttribute('role');
-        g.innerHTML = `<div class="pin-sec"><div class="pin-head"><span class="pin-title" aria-hidden="true">${svg('pin')}Pinned</span><button class="pin-edit" data-pin-edit aria-label="Edit pinned widgets">Edit</button></div>` +
-          `<div class="tile-grid pin-rows" role="list" aria-label="Pinned">${pinTiles}</div></div><div class="tile-grid" role="list" aria-label="Widgets">${tiles}</div>`;
+        g.innerHTML = `<div class="pin-sec"><div class="pin-head"><span class="pin-title" aria-hidden="true">${svg('pin')}${ui.html('picker.pinned')}</span><button class="pin-edit" data-pin-edit aria-label="${esc(ui('picker.editPinsLabel'))}">${ui.html('picker.editPins')}</button></div>` +
+          `<div class="tile-grid pin-rows" role="list" aria-label="${esc(ui('picker.pinned'))}">${pinTiles}</div></div><div class="tile-grid" role="list" aria-label="${esc(ui('picker.widgets'))}">${tiles}</div>`;
       } else { g.setAttribute('role', 'list'); g.innerHTML = pinTiles + tiles; }
       this.fitNames();
       this.fitCols();
@@ -4138,11 +4285,11 @@
     pinTile(p, count) {
       const w = getWidget(p.widgetId);
       if (!w) return '';
-      const copy = p.copyOf ? `Copy · ${copyWhen(p.copyOf.at, false)}` : '';
-      const desc = p.copyOf ? `${w.name}, ${copyWhose(p.copyOf, true)} version from ${copyWhen(p.copyOf.at, true)}` : w.name;
+      const copy = p.copyOf ? ui('common.copyLabel', { time: copyWhen(p.copyOf.at, false) }) : '';
+      const desc = p.copyOf ? ui('picker.pinCopyDesc', { widget: w.name, version: copyVersion(p.copyOf) }) : w.name;
       return `<button class="widget-tile pin-tile${copy ? ' copy' : ''}" role="listitem" data-pin="${esc(p.wid)}" aria-label="${esc(p.name)}" aria-description="${esc(desc)}" title="${esc(p.name + '\n' + w.name)}">` +
         `<span class="widget-icon" style="--c:${esc(w.color)}">${w.icon}</span><span class="widget-name" translate="no">${esc(p.name)}</span>` +
-        (copy ? `<span class="pin-copy" translate="no">${esc(copy)}</span>` : '') + (count ? `<span class="badge" aria-label="${count} open">${count}</span>` : '') + '</button>';
+        (copy ? `<span class="pin-copy" translate="no">${esc(copy)}</span>` : '') + (count ? `<span class="badge" aria-label="${esc(ui('picker.openCount', { n: count }))}">${count}</span>` : '') + '</button>';
     },
     // While open, after drawing: the even space under the last pinned row (one-line names: .end-one), and on any picker
     // that scrolls, the fades and the "6 more" pill: the tiles whose icons are under the bottom fade or below.
@@ -4162,8 +4309,8 @@
       const n = below ? $$('.widget-tile', g).filter(t => { let y = t.offsetTop; for (let o = t.offsetParent; o && o !== g; o = o.offsetParent) y += o.offsetTop; return y + 60 > bottom; }).length : 0;   // (an icon, 10 to 64 px down its tile, more than a few px under the fade)
       pill.hidden = !n;
       if (!n) return;
-      $('.n', pill).textContent = `${n} more`;
-      pill.setAttribute('aria-label', `Show ${n} more`);
+      $('.n', pill).textContent = ui('picker.more', { n });
+      pill.setAttribute('aria-label', ui('picker.showMore', { n }));
       const sep = $('.panel-sep', P);
       if (sep) pill.style.top = (sep.offsetTop + sep.offsetHeight / 2 - pill.offsetHeight / 2) + 'px';
     },
@@ -4220,23 +4367,23 @@
       // (A control the page doesn't have, from another build: nothing to draw.)
       const set = (ctl, icon, label) => { const b = $(`[data-ctl="${ctl}"]`, this.el); if (!b) return {}; b.innerHTML = svg(icon); b.title = label; b.setAttribute('aria-label', label); return b; };
       Pages.renderControls(this.el);
-      set('help', 'help', 'Help').hidden = KIOSK;
-      set('export', 'export', 'Export board');
-      set('import', 'import', 'Import board');
-      set('quit', 'quit', 'Quit 21Board').hidden = !KIOSK;
-      set('lock', 'lock', 'Lock').hidden = !!LAB;   // (section 12b; never on in the widget dev window. Dark mode is in Settings › Appearance › Theme)
-      const fs = set('fullscreen', fsOn ? 'fullscreenExit' : 'fullscreen', fsOn ? 'Exit full screen' : 'Full screen');
+      set('help', 'help', ui('picker.help')).hidden = KIOSK;
+      set('export', 'export', ui('common.exportBoard'));
+      set('import', 'import', ui('picker.import'));
+      set('quit', 'quit', ui('picker.quit')).hidden = !KIOSK;
+      set('lock', 'lock', ui('picker.lock')).hidden = !!LAB;   // (section 12b; never on in the widget dev window. Dark mode is in Settings › Appearance › Theme)
+      const fs = set('fullscreen', fsOn ? 'fullscreenExit' : 'fullscreen', fsOn ? ui('picker.fullScreenExit') : ui('picker.fullScreen'));
       fs.hidden = KIOSK || !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
       // A new version is waiting (section 15): a dot on the ▦ buttons and on Settings, where "Update now" is.
-      const update = !!S.sw.updateReady, ready = update ? ', new version ready' : '';
-      const gear = set('settings', 'gear', 'Settings' + ready);
+      const update = !!S.sw.updateReady;
+      const gear = set('settings', 'gear', update ? ui('picker.settingsReady') : ui('common.settings'));
       for (const b of [this.btns.left, this.btns.right, gear]) {
         let dot = $('.dot', b);
         if (update && !dot) { dot = document.createElement('span'); dot.className = 'dot'; b.appendChild(dot); }
         if (!update && dot) dot.remove();
         if (b === gear) continue;
-        b.setAttribute('aria-label', 'Widget Picker' + ready);
-        if (update) b.title = 'A new version is ready. Open Settings to update.'; else b.removeAttribute('title');
+        b.setAttribute('aria-label', update ? ui('picker.titleReady') : ui('common.widgetPicker'));
+        if (update) b.title = ui('picker.updateHint'); else b.removeAttribute('title');
       }
       this.fitRow();   // (‹ Page › and the buttons shown may have changed)
     },
@@ -4301,7 +4448,7 @@
       this.subEl = $('#menu-sub');
       if (!this.subEl) {   // (a page from an earlier release, for a launch or two after an update: the flyout is made here)
         const s = this.subEl = document.createElement('div');
-        s.id = 'menu-sub'; s.className = 'menu'; s.setAttribute('role', 'menu'); s.setAttribute('aria-label', 'Language');
+        s.id = 'menu-sub'; s.className = 'menu'; s.setAttribute('role', 'menu'); s.setAttribute('aria-label', ui('menu.language'));
         this.el.after(s);
       }
       this.el.addEventListener('click', e => {
@@ -4424,8 +4571,8 @@
         this.sub = null;
         this.subEl.classList.remove('open');
         const pin = Pins.ofWin(w.ikey), name = instName(w.inst.widgetId, w.inst.n);
-        show(`<div class="menu-confirm"><b>Reset ${pin ? `<span translate="no">${esc(Pins.q(pin.inst.name))}</span>` : esc(name)}?</b><br>${pin ? 'This clears everything you did in it.' : 'This clears everything you did in this window.'}${BoardHistory.enabled() ? ' Board history keeps a version.' : ''}</div>` +
-          item('reset-yes', svg('reset'), 'Reset', '', 'danger') + item('reset-no', '', 'Cancel'));
+        show(`<div class="menu-confirm"><b>${pin ? ui.html('menu.resetAskPin', { name: ui.raw(`<span translate="no">${esc(pin.inst.name)}</span>`) }) : ui.html('menu.resetAsk', { name })}</b><br>${pin ? ui.html('menu.resetWhatPin') : ui.html('menu.resetWhat')}${BoardHistory.enabled() ? ' ' + ui.html('menu.resetKept') : ''}</div>` +
+          item('reset-yes', svg('reset'), ui('menu.resetYes'), '', 'danger') + item('reset-no', '', ui('common.cancel')));
         return;
       }
       // A heading and the items under it (up to a line or the next heading) are one group, named by the heading, so a
@@ -4443,7 +4590,9 @@
           continue;
         }
         if (i.choices) {
-          html += `<div class="menu-choices" role="group" aria-label="${esc(i.label)}">` + i.choices.map(c =>
+          // More than 6 go in two rows, the first the longer: 2 to 6 over 7 to 11. (--across: how many in each.)
+          const across = i.choices.length > 6 ? Math.ceil(i.choices.length / 2) : 0;
+          html += `<div class="menu-choices${across ? ' two-rows' : ''}" ${across ? `style="--across:${across}" ` : ''}role="group" aria-label="${esc(i.label)}">` + i.choices.map(c =>
             `<button class="menu-choice" role="menuitemradio" aria-checked="${c.checked}" aria-label="${esc(c.label)}" data-act="widget" data-id="${esc(c.id)}">${esc(c.label)}</button>`).join('') + '</div>';
           continue;
         }
@@ -4460,31 +4609,31 @@
       endGroup();
       if (html) html += '<div class="menu-sep"></div>';
       const locked = Lock.on();   // (locked: the widget's own items, and a district app's, section 12b)
-      if (!locked) html += w.inst.maximized ? item('restore', svg('restore'), 'Zoom back out') : item('maximize', svg('maximize'), 'Zoom to fill');
+      if (!locked) html += w.inst.maximized ? item('restore', svg('restore'), ui('menu.zoomOut')) : item('maximize', svg('maximize'), ui('menu.zoomFill'));
       // Language, where the widget has more than English: the window's language, muted, and a chevron to its flyout.
       if (!locked && w.widget.languages.length > 1) {
         const cur = w.pseudo ? 'en' : winLang(w);
         html += `<button class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="${this.sub === 'lang'}" aria-controls="menu-sub" data-act="lang"><span class="icon-slot">${svg('globe')}</span>` +
-          `<span class="label">Language</span><span class="value" lang="${cur}">${LANG_NAMES[cur]}</span>${svg('chevRight', 'more')}</button>`;
+          `<span class="label">${ui.html('menu.language')}</span><span class="value" lang="${cur}">${LANG_NAMES[cur]}</span>${svg('chevRight', 'more')}</button>`;
       }
       if (w.widget.external) {
         // A district app keeps its own work: there is none here to reset or to go back to. Refresh: a window that
         // opened while the site couldn't be reached stays on the browser's error page. (A kiosk can't open tabs.)
-        html += item('reload', svg('reload'), `Refresh ${w.widget.name}`);
-        if (!KIOSK) html += item('own', svg('external'), 'Open in new tab');
+        html += item('reload', svg('reload'), ui('menu.refresh', { name: w.widget.name }));
+        if (!KIOSK) html += item('own', svg('external'), ui('menu.openTab'));
       } else if (!locked) {
         // Pin… on a window that isn't pinned (greyed at 18 pins, with why under it); Rename… and Unpin on a pinned one.
         // Not in the widget dev window, nor on a widget uploaded in Developer mode (it lives on one device only).
         const pin = Pins.ofWin(w.ikey);
-        if (pin) html += item('pin-rename', svg('pencil'), 'Rename…') + item('unpin', svg('unpin'), 'Unpin');
-        else if (!LAB && !w.widget.sealed) html += !Pins.full() ? item('pin', svg('pin'), 'Pin…')
-          : `<button class="menu-item pin-full" role="menuitem" aria-disabled="true" aria-label="Pin…" aria-describedby="pin-full-why"><span class="icon-slot">${svg('pin')}</span>` +
-            `<span class="label"><span class="t">Pin…</span><span class="why" id="pin-full-why">18 pins is the most. Unpin one first.</span></span></button>`;
-        if (BoardHistory.hasWindow(w.ikey)) html += item('history', svg('history'), 'Go back…');
-        html += item('reset', svg('reset'), 'Reset…');
-        if (w.inst.copyOf || (pin && pin.inst.copyOf)) html += item('delete-copy', svg('trash'), 'Delete this copy', '', 'danger');   // (Board Sync: a copy kept from a clash, or a copy pin)
+        if (pin) html += item('pin-rename', svg('pencil'), ui('menu.rename')) + item('unpin', svg('unpin'), ui('common.unpin'));
+        else if (!LAB && !w.widget.sealed) html += !Pins.full() ? item('pin', svg('pin'), ui('menu.pin'))
+          : `<button class="menu-item pin-full" role="menuitem" aria-disabled="true" aria-label="${esc(ui('menu.pin'))}" aria-describedby="pin-full-why"><span class="icon-slot">${svg('pin')}</span>` +
+            `<span class="label"><span class="t">${ui.html('menu.pin')}</span><span class="why" id="pin-full-why">${ui.html('menu.pinFull')}</span></span></button>`;
+        if (BoardHistory.hasWindow(w.ikey)) html += item('history', svg('history'), ui('menu.goBack'));
+        html += item('reset', svg('reset'), ui('menu.reset'));
+        if (w.inst.copyOf || (pin && pin.inst.copyOf)) html += item('delete-copy', svg('trash'), ui('menu.deleteCopy'), '', 'danger');   // (Board Sync: a copy kept from a clash, or a copy pin)
       }
-      html += locked ? (w.widget.external ? '<div class="menu-sep"></div>' : '') + Lock.menuNote() : item('close', svg('close'), 'Close');
+      html += locked ? (w.widget.external ? '<div class="menu-sep"></div>' : '') + Lock.menuNote() : item('close', svg('close'), ui('common.close'));
       show(html);
       if (this.el.classList.contains('open')) this.fitChoices();
       // The flyout, while open and its row is still there (Language: not locked; a widget's: the same id, still with a
@@ -4503,7 +4652,7 @@
         const cur = w.pseudo ? 'en' : winLang(w);
         this.subEl.innerHTML = w.widget.languages.map(c => `<button class="menu-item" role="menuitemradio" aria-checked="${c === cur}" lang="${c}" data-act="lang-set" data-id="${c}">` +
           `<span class="label">${LANG_NAMES[c]}</span>${c === cur ? svg('check', 'check') : ''}</button>`).join('');
-        this.subEl.setAttribute('aria-label', 'Language');
+        this.subEl.setAttribute('aria-label', ui('menu.language'));
       } else {
         const it = w.menuItems.find(i => i.sub && 'w:' + i.id === this.sub);
         let html = '', group = false;
@@ -4549,8 +4698,8 @@
       const vh = window.innerHeight, M = 8, room = vh - 2 * M;
       // offsetWidth/Height: layout size, unaffected by the menu's scale-in animation.
       // (The CSS max-height is lifted while measuring so the full height is seen.)
-      const ui = Zoom.ui;   // the menu is drawn at this zoom (CSS zoom: var(--ui)), so its px are scaled
-      const size = () => ({ width: this.el.offsetWidth * ui, height: this.el.offsetHeight * ui });
+      const zoom = Zoom.ui;   // the menu is drawn at this zoom (CSS zoom: var(--ui)), so its px are scaled
+      const size = () => ({ width: this.el.offsetWidth * zoom, height: this.el.offsetHeight * zoom });
       this.el.classList.remove('compact', 'tight', 'cols');
       this.el.style.removeProperty('--menu-row');
       const kids = $$(':scope > :not(.menu-group), .menu-group > *', this.el), n = kids.length;
@@ -4599,11 +4748,11 @@
     // px. Measured, as a row on two lines (a long title) is taller than the rest. Its size after; where even low doesn't
     // fit, its rows as they were.
     shorter(el, room, low) {
-      const ui = Zoom.ui, size = () => ({ width: el.offsetWidth * ui, height: el.offsetHeight * ui });
+      const zoom = Zoom.ui, size = () => ({ width: el.offsetWidth * zoom, height: el.offsetHeight * zoom });
       const full = parseFloat(getComputedStyle(el).getPropertyValue('--menu-row')) || 46, rows = $$('.menu-item', el).length;
       let m = size();
       if (m.height <= room || !rows || full <= low) return m;
-      for (let r = clamp(Math.floor(full - (m.height - room) / ui / rows), low, full - 1); r >= low; r--) {
+      for (let r = clamp(Math.floor(full - (m.height - room) / zoom / rows), low, full - 1); r >= low; r--) {
         el.style.setProperty('--menu-row', r + 'px');
         m = size();
         if (m.height <= room) return m;
@@ -4627,7 +4776,7 @@
     // keep: where it was, by its title (Menu.keptRoom has the room there), so it never jumps: right below it, right above
     // it, or beside it on the same side, as far up as it was.
     put(m, keep) {
-      const a = this.win.labelEl.getBoundingClientRect(), ui = Zoom.ui;
+      const a = this.win.labelEl.getBoundingClientRect(), zoom = Zoom.ui;
       const vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
       const p = keep && this.place;
       let x, y, mode, side = 'mid';
@@ -4651,8 +4800,8 @@
         }
       }
       this.place = { mode, side, x, y, ax: a.left, ay: a.top };
-      this.el.style.left = x / ui + 'px';
-      this.el.style.top = y / ui + 'px';
+      this.el.style.left = x / zoom + 'px';
+      this.el.style.top = y / zoom + 'px';
     },
     // Its window moved or changed size while it's open: it goes with the title, frame by frame while the window slides.
     follow(animate) {
@@ -4675,20 +4824,20 @@
       for (const c of ['compact', 'tight']) f.classList.toggle(c, this.el.classList.contains(c));
       const rowH = this.el.style.getPropertyValue('--menu-row');
       if (rowH) f.style.setProperty('--menu-row', rowH); else f.style.removeProperty('--menu-row');
-      const ui = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6, room = vh - 2 * M;
+      const zoom = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6, room = vh - 2 * M;
       f.style.left = f.style.top = '0px';
       if (!f.classList.contains('compact')) this.shorter(f, room, 38);
-      if (f.offsetHeight * ui > room) f.classList.add('compact');
+      if (f.offsetHeight * zoom > room) f.classList.add('compact');
       if (!f.classList.contains('tight')) this.shorter(f, room, 30);
-      if (f.offsetHeight * ui > room) f.classList.add('tight');
-      const fw = f.offsetWidth * ui, fh = f.offsetHeight * ui;
-      const mx = (parseFloat(this.el.style.left) || 0) * ui, my = (parseFloat(this.el.style.top) || 0) * ui, mw = this.el.offsetWidth * ui;
-      const rowTop = my + row.offsetTop * ui - this.el.scrollTop * ui;
+      if (f.offsetHeight * zoom > room) f.classList.add('tight');
+      const fw = f.offsetWidth * zoom, fh = f.offsetHeight * zoom;
+      const mx = (parseFloat(this.el.style.left) || 0) * zoom, my = (parseFloat(this.el.style.top) || 0) * zoom, mw = this.el.offsetWidth * zoom;
+      const rowTop = my + row.offsetTop * zoom - this.el.scrollTop * zoom;
       let x = mx + mw + GAP + fw <= vw - M ? mx + mw + GAP : mx - GAP - fw;
       x = clamp(x, M, vw - fw - M);
-      const y = clamp(rowTop - 6 * ui, M, vh - fh - M);
-      f.style.left = x / ui + 'px';
-      f.style.top = y / ui + 'px';
+      const y = clamp(rowTop - 6 * zoom, M, vh - fh - M);
+      f.style.left = x / zoom + 'px';
+      f.style.top = y / zoom + 'px';
     },
     // Whether a pick of a widget's row leaves the menu open: its keepOpen, where the widget sets it. Else a row of swatches
     // or choices, and an on/off row (checked true or false), keep it; an action, and a row ending in "…", close it.
@@ -4730,8 +4879,8 @@
         case 'reset': this.confirming = true; this.render(); this.position(); break;
         case 'reset-yes': {
           this.close();
-          const ik = w.ikey, name = winName(ik, true), pinned = !!Pins.ofWin(ik);
-          resetWin(ik).then(id => toast(`${name} was reset.`, Object.assign(pinned ? { noTranslate: true } : {}, id ? { action: 'Undo', timeout: 15000, onAction: () => BoardHistory.putBack(id, ik, { exact: true, quiet: true }) } : {})));
+          const ik = w.ikey, name = winName(ik), pinned = !!Pins.ofWin(ik);
+          resetWin(ik).then(id => toast(pinned ? ui('window.resetDonePin', { name }) : ui('window.resetDone', { name }), Object.assign(pinned ? { noTranslate: true } : {}, id ? { action: ui('common.undo'), timeout: 15000, onAction: () => BoardHistory.putBack(id, ik, { exact: true, quiet: true }) } : {})));
           break;
         }
         case 'history': this.close(); HistorySheet.open(Settings.side || 'left', { ikey: w.ikey, back: () => w.labelEl }); break;
@@ -4752,11 +4901,11 @@
     const i = S.insts.get(ikey);
     if (!i) return;
     const widget = getWidget(i.widgetId), name = `${widget ? widget.name : i.widgetId}${i.n > 1 || !widget ? ' ' + i.n : ''}`;
-    const ok = await dialog({ title: `Delete this copy of ${widget ? widget.name : 'the window'}?`, message: 'Its window and everything in it are deleted. ' +
-      (BoardHistory.enabled() ? 'You can bring it back from Board history for a while.' : 'This can’t be undone.'), actions: [{ label: 'Delete', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] });
+    const ok = await dialog({ title: widget ? ui('window.deleteCopy.ask', { name: widget.name }) : ui('window.deleteCopy.askWindow'), message: ui('window.deleteWhat') + ' ' +
+      (BoardHistory.enabled() ? ui('window.deleteKept') : ui('window.deleteFinal')), actions: [{ label: ui('common.delete'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
     if (!ok || !S.insts.has(ikey)) return;
     const id = await deleteInstance(ikey);
-    toast(`Deleted ${name}.`, id ? { action: 'Undo', timeout: 15000, onAction: () => BoardHistory.putBack(id, ikey, { exact: true, quiet: true }) } : {});
+    toast(ui('window.deleted', { name }), id ? { action: ui('common.undo'), timeout: 15000, onAction: () => BoardHistory.putBack(id, ikey, { exact: true, quiet: true }) } : {});
   }
 
   // =====================================================================
@@ -4768,7 +4917,8 @@
   // widget's button). A tap anywhere outside closes it too and goes where it was tapped, as do Lock, another widget asking,
   // a page switch, and its window closing. The widget sends the picker's words in the window's language (the common
   // words b21.emoji.*), shown only as text, as its menu's are; an uploaded file's too, since the sheet is drawn here, in
-  // the board's page, and the file only gets an emoji back. Not in the dev window: there the SDK draws it in the
+  // the board's page, and the file only gets an emoji back. Words to start the search with, such as a row's name, go in
+  // the search box as text. Not in the dev window: there the SDK draws it in the
   // widget's page (init context.emojiSheet). Recent picks and the skin tone are the picker's, on this device only.
   const EmojiSheet = {
     win: null,      // the window it's open for
@@ -4825,7 +4975,7 @@
       this.handle = E.open({
         mount: box, kind: 'board', lang, locale: LANG_LOCALES[lang], words: this.words(m.words), keyboard: m.keyboard === true,
         value: typeof m.value === 'string' ? m.value.slice(0, 32) : null, title: String(m.title || '').slice(0, 80),
-        done: (ch, how) => this.done(req, ch, how)
+        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '', done: (ch, how) => this.done(req, ch, how)
       });
       this.place();
       document.addEventListener('pointerdown', this.away, true);
@@ -4851,13 +5001,13 @@
     place() {
       const w = this.win, host = this.host;
       if (!w || !host) return;
-      const ui = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 10;
-      const W = Math.min(520, (vw - 2 * M) / ui), H = Math.min(600, (vh - 2 * M) / ui), sw = W * ui, sh = H * ui;
+      const zoom = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 10;
+      const W = Math.min(520, (vw - 2 * M) / zoom), H = Math.min(600, (vh - 2 * M) / zoom), sw = W * zoom, sh = H * zoom;
       const r = w.el.getBoundingClientRect();
       const x = vw - r.right - GAP - M >= sw ? r.right + GAP : r.left - GAP - M >= sw ? r.left - GAP - sw : clamp(r.left + r.width / 2 - sw / 2, M, vw - M - sw);
       const y = clamp(r.top, M, Math.max(M, vh - M - sh));
       host.style.width = W + 'px'; host.style.height = H + 'px';
-      host.style.left = x / ui + 'px'; host.style.top = y / ui + 'px';
+      host.style.left = x / zoom + 'px'; host.style.top = y / zoom + 'px';
       if (this.handle && this.handle.fit) this.handle.fit();
     }
   };
@@ -4891,7 +5041,7 @@
     hold(key, rec) { const k = Keys.parse(key); if (rec && k.board && k.board !== S.boardId) this.held.set(key, { type: rec.type || k.kind, value: rec.value }); else this.held.delete(key); },
     menuEl: null, open: false,
     enabled() { return !LAB; },
-    note(b, value) { if (!Number.isInteger(b) || b < 1) return; if (value) this.info.set(b, { name: String(value.name || 'Page 1'), uid: value.uid || null, pos: num(value.pos, null) }); else this.info.delete(b); },
+    note(b, value) { if (!Number.isInteger(b) || b < 1) return; if (value) this.info.set(b, { name: String(value.name || DATA_NAMES.page1), uid: value.uid || null, pos: num(value.pos, null) }); else this.info.delete(b); },
     gone(st = S.settings) { return new Set((Array.isArray(st.deletedBoards) ? st.deletedBoards : []).map(Number)); },
     // The settings change for these pages deleted now (add) or not deleted after all, or gone for good (remove): set
     // operations on the stored lists (see updateSettings), so another tab's or a merge's deleted pages stay as they are.
@@ -4952,9 +5102,9 @@
     // The other page here that is this board (board.uid), if any: two pages never share one, or both would send
     // to the same file in the Google Drive folder.
     owner(uid) { if (!uid) return 0; for (const b of this.ids()) if (b !== S.boardId && (this.info.get(b) || {}).uid === uid) return b; return 0; },
-    name(b) { return b === S.boardId ? S.board.name : (this.info.get(b) || {}).name || 'Page'; },
+    name(b) { return b === S.boardId ? S.board.name : (this.info.get(b) || {}).name || ui('pages.unnamed'); },
     // "Page 2 · Math" (just "Page 2" for a page with that name).
-    label(b = S.boardId) { const n = this.pos(b) + 1, nm = this.name(b); return nm === `Page ${n}` ? nm : `Page ${n} · ${nm}`; },
+    label(b = S.boardId) { const n = this.pos(b) + 1, nm = this.name(b); return nm === dataName('pageN', { n }) ? nm : ui('pages.label', { number: n, name: nm }); },
     async nextId() {
       let m = Math.max(1, +S.settings.lastBoard || 1, S.boardId, ...this.info.keys(), ...this.gone(), await BoardHistory.maxBoard());
       for (const key of Known.keys()) { const k = Keys.parse(key); if (k.board > m) m = k.board; }
@@ -4966,7 +5116,7 @@
     async go(b, opts = {}) {
       if (!Store.loaded || (this.busy && !opts.inner)) return false;
       if (b === S.boardId) return true;
-      if (Inter.active) { toast('Finish moving windows first.'); return false; }
+      if (Inter.active) { toast(ui('common.finishMovingWindows')); return false; }
       const own = !opts.inner;
       if (own) this.busy = true;
       try {
@@ -5048,7 +5198,7 @@
         const at = opts.end ? order.length : order.indexOf(opts.after || S.boardId) + 1;
         order.splice(at, 0, id);
         const pos = this.positions(order, [id]);   // (between its neighbours, or every page numbered again if there's no room)
-        const board = Object.assign(defaultBoard(id), { name: opts.name || `Page ${at + 1}`, uid: opts.uid || newId(),
+        const board = Object.assign(defaultBoard(id), { name: opts.name || dataName('pageN', { n: at + 1 }), uid: opts.uid || newId(),
           background: clone(S.board.background) || { color: null, pattern: 'none' }, scale: boardScale(), shape: freeShape() ? 'free' : '16:9', layout: canvasFor(boardScale()), pos: pos[id] });
         this.note(id, board);
         for (const [b, p] of Object.entries(pos)) if (+b !== id) this.writePos(+b, p);
@@ -5062,7 +5212,7 @@
     async add() {
       if (this.busy) return;
       this.busy = true;
-      try { if (await this.create()) toast(`${this.label()} is ready.`, { noTranslate: true }); } finally { this.busy = false; }
+      try { if (await this.create()) toast(ui('pages.ready', { page: this.label() }), { noTranslate: true }); } finally { this.busy = false; }
       Picker.renderControls();
     },
     // Pages from a file (Import: "Open as a new page", an all-pages backup): each one a new page. Returns their ids
@@ -5090,17 +5240,17 @@
       let failed = null;
       try {
         const p = parseBoardFile(JSON.stringify(await buildExport('full')));
-        p.board.name = `${S.board.name} (copy)`.slice(0, 60);
+        p.board.name = dataName('copy', { name: S.board.name }).slice(0, 60);
         await this.addFrom([p], { made });   // (a new board id: another board, as far as the Google Drive folder is concerned)
-        if (made.length) { this.flash(); toast(`${this.label()} is ready.`, { noTranslate: true }); }
+        if (made.length) { this.flash(); toast(ui('pages.ready', { page: this.label() }), { noTranslate: true }); }
       } catch (err) { console.error(err); failed = err; }
       finally { this.busy = false; }
-      if (failed) { if (made.length) await this.discard(made, from); toast('Couldn’t copy this page: ' + ((failed && failed.message) || failed)); }   // (no half-made copy is left)
+      if (failed) { if (made.length) await this.discard(made, from); toast(ui('pages.copyFailed', { why: (failed && failed.message) || failed })); }   // (no half-made copy is left)
       Picker.renderControls();
     },
     async rename() {
-      const asked = dialog({ title: 'Rename this page', input: { label: 'Name', maxlength: 60, placeholder: `Page ${this.pos() + 1}` },
-        actions: [{ label: 'Rename', value: true, kind: 'primary' }, { label: 'Cancel', value: null }] });
+      const asked = dialog({ title: ui('pages.rename.title'), input: { label: ui('common.name'), maxlength: 60, placeholder: ui('pages.rename.placeholder', { number: this.pos() + 1 }) },
+        actions: [{ label: ui('pages.rename.yes'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: null }] });
       const field = $('#modal input');
       if (field) { field.value = S.board.name; field.select(); }
       const r = await asked;
@@ -5122,14 +5272,15 @@
       if (order.length < 2 || this.busy) return;
       const b = S.boardId, name = S.board.name, at = order.indexOf(b);
       const n = Array.from(S.insts.values()).filter(i => i.open).length, saved = S.insts.size - n;
-      const ok = await dialog({ title: `Delete “${name}”?`,
-        message: `This page and its ${n ? `${n} window${n === 1 ? '' : 's'}` : 'background'} are deleted ${Link.dir ? 'here and on your other devices' : 'from this device'}.` + (saved ? ` So ${saved === 1 ? 'is 1 closed window' : `are ${saved} closed windows`}.` : '') + appsOwnWork('deleted here', 'Clear it'),
-        actions: [{ label: 'Delete page', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] });
+      const ok = await dialog({ title: ui('pages.delete.ask', { name }),
+        message: (n ? (Link.dir ? ui('pages.delete.windowsSynced', { n }) : ui('pages.delete.windowsLocal', { n })) : Link.dir ? ui('pages.delete.backgroundSynced') : ui('pages.delete.backgroundLocal')) +
+          (saved ? ' ' + ui('pages.delete.closed', { n: saved }) : '') + appsOwnWork('apps.ownWork.deleted'),
+        actions: [{ label: ui('pages.delete.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
       if (!ok) return;
       this.busy = true;
       try {
         if (!await this.go(order[at + 1] || order[at - 1], { inner: true })) return;
-        this.drop([b], `Deleted “${name}”.`);
+        this.drop([b], ui('pages.delete.done', { name }));
       } finally { this.busy = false; }
       Picker.renderControls();
     },
@@ -5141,7 +5292,7 @@
       updateSettings(Object.assign({ boards: before.filter(x => !list.includes(x)) }, this.goneWith(list)));
       Picker.renderControls();
       for (const b of list) { clearTimeout(this.purges.get(b)); this.purges.set(b, setTimeout(() => this.purge([b]), PAGE_UNDO_MS + 3000)); }
-      if (say) toast(say, { action: 'Undo', pages: true, timeout: PAGE_UNDO_MS, onAction: () => this.undrop(list, before, onUndo), noTranslate: true });
+      if (say) toast(say, { action: ui('common.undo'), pages: true, timeout: PAGE_UNDO_MS, onAction: () => this.undrop(list, before, onUndo), noTranslate: true });
     },
     // Board Sync (section 13d): pages a merge deleted (its transaction listed them in deletedBoards) go as a deletion
     // here does, once their Undo is over; pages a merge brought back don't go after all.
@@ -5156,7 +5307,7 @@
     },
     async undrop(list, order, onUndo) {
       // (Its records must still be there: never an empty page in its place.)
-      if (list.some(b => !this.purges.has(b)) || !await this.stored(list)) { toast('That can’t be undone anymore.'); return; }
+      if (list.some(b => !this.purges.has(b)) || !await this.stored(list)) { toast(ui('pages.undoTooLate')); return; }
       list.forEach(b => { clearTimeout(this.purges.get(b)); this.purges.delete(b); });
       // (Change… still switching folders: the page comes back once the new folder's board is here, into it, not into the
       // board the switch is about to replace, nor into the folder left, which has heard it was deleted. At most a minute)
@@ -5237,12 +5388,12 @@
       const ids = this.ids(), i = ids.indexOf(S.boardId);
       const item = (act, icon, label, extra = '', cls = '') =>
         `<button class="menu-item ${cls}" role="menuitem" data-act="${act}" ${extra}><span class="icon-slot">${icon}</span><span class="label">${esc(label)}</span></button>`;
-      this.menuEl.innerHTML = '<div class="menu-heading">Pages</div>' + ids.map((b, n) =>
+      this.menuEl.innerHTML = `<div class="menu-heading">${ui.html('pages.title')}</div>` + ids.map((b, n) =>
         `<button class="menu-item page-item" role="menuitemradio" aria-checked="${b === S.boardId}" data-act="go" data-id="${b}"><span class="icon-slot page-num">${n + 1}</span><span class="label" translate="no">${esc(this.name(b))}</span>${b === S.boardId ? svg('check', 'check') : ''}</button>`).join('') +
         '<div class="menu-sep"></div>' +
-        item('new', svg('plus'), 'New page') + item('dup', svg('copy'), 'Duplicate this page') + item('rename', svg('pencil'), 'Rename this page…') +
-        (ids.length > 1 ? item('left', svg('back'), 'Move left', i < 1 ? 'disabled' : '') + item('right', svg('open'), 'Move right', i >= ids.length - 1 ? 'disabled' : '') : '') +
-        item('delete', svg('trash'), 'Delete this page…', ids.length < 2 ? 'disabled' : '', 'danger');
+        item('new', svg('plus'), ui('pages.new')) + item('dup', svg('copy'), ui('pages.menu.duplicate')) + item('rename', svg('pencil'), ui('pages.menu.rename')) +
+        (ids.length > 1 ? item('left', svg('back'), ui('pages.menu.left'), i < 1 ? 'disabled' : '') + item('right', svg('open'), ui('pages.menu.right'), i >= ids.length - 1 ? 'disabled' : '') : '') +
+        item('delete', svg('trash'), ui('pages.menu.delete'), ids.length < 2 ? 'disabled' : '', 'danger');
       this.open = true;
       this.menuEl.classList.add('open');
       const ind = $('[data-ctl="pages"]', Picker.el);
@@ -5262,18 +5413,18 @@
     place() {
       const ind = $('[data-ctl="pages"]', Picker.el), el = this.menuEl;
       if (!ind || !el) return;
-      const ui = Zoom.ui, a = ind.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
+      const zoom = Zoom.ui, a = ind.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
       el.classList.remove('compact', 'tight');
       el.style.maxHeight = 'none';
-      const size = () => ({ w: el.offsetWidth * ui, h: el.offsetHeight * ui });
+      const size = () => ({ w: el.offsetWidth * zoom, h: el.offsetHeight * zoom });
       let m = size();
       if (m.h > a.top - GAP - M) { el.classList.add('compact'); m = size(); }
       if (m.h > a.top - GAP - M) { el.classList.add('tight'); m = size(); }
       el.style.maxHeight = '';
       const x = clamp(a.left + a.width / 2 - m.w / 2, M, vw - m.w - M);
       const y = Math.max(M, a.top - GAP - m.h);
-      el.style.left = x / ui + 'px';
-      el.style.top = Math.min(y, vh - m.h - M) / ui + 'px';
+      el.style.left = x / zoom + 'px';
+      el.style.top = Math.min(y, vh - m.h - M) / zoom + 'px';
     },
     // The Widget Picker's ‹ Page › controls.
     renderControls(root) {
@@ -5284,13 +5435,13 @@
       const ids = this.ids(), i = Math.max(0, ids.indexOf(S.boardId)), last = i >= ids.length - 1, add = last && !Lock.on();   // (locked: no new page, section 12b)
       const prev = $('[data-ctl="prev"]', g), next = $('[data-ctl="next"]', g), ind = $('[data-ctl="pages"]', g);
       prev.innerHTML = svg('chevLeft'); prev.disabled = i === 0;
-      prev.title = i === 0 ? 'This is the first page' : `Go to page ${i}`; prev.setAttribute('aria-label', 'Previous page');
+      prev.title = i === 0 ? ui('pages.first') : ui('pages.goTo', { number: i }); prev.setAttribute('aria-label', ui('pages.previous'));
       next.innerHTML = svg(add ? 'plus' : 'chevRight'); next.disabled = last && !add;
-      next.title = add ? 'New page' : last ? 'This is the last page' : `Go to page ${i + 2}`; next.setAttribute('aria-label', add ? 'New page' : 'Next page');
+      next.title = add ? ui('pages.new') : last ? ui('pages.last') : ui('pages.goTo', { number: i + 2 }); next.setAttribute('aria-label', add ? ui('pages.new') : ui('pages.next'));
       next.classList.toggle('add', add);
-      ind.innerHTML = `<small>Page</small><b>${i + 1} of ${ids.length}</b>`;
+      ind.innerHTML = `<small>${ui.html('pages.indicator.page')}</small><b>${ui.html('pages.indicator.count', { number: i + 1, count: ids.length })}</b>`;
       const nm = this.name(S.boardId);   // (named once: "Page 1 of 1" for a page called "Page 1", as label())
-      ind.title = `Pages: ${nm}`; ind.setAttribute('aria-label', `Page ${i + 1} of ${ids.length}${nm === `Page ${i + 1}` ? '' : `, ${nm}`}. Pages menu`);
+      ind.title = ui('pages.indicator.tooltip', { name: nm }); ind.setAttribute('aria-label', nm === dataName('pageN', { n: i + 1 }) ? ui('pages.indicator.label', { number: i + 1, count: ids.length }) : ui('pages.indicator.labelNamed', { number: i + 1, count: ids.length, name: nm }));
     },
     step(dir) {
       const ids = this.ids(), i = ids.indexOf(S.boardId);
@@ -5360,21 +5511,21 @@
     const here = new Set(Array.from(S.insts.values()).filter(i => i.open && i.pin).map(i => i.pin)), there = new Set(), deleted = Pages.gone();
     for (const [key, r] of Pages.held) { const k = Keys.parse(key); if (k.kind === 'inst' && r.value && r.value.open && r.value.pin && !deleted.has(k.board)) there.add(r.value.pin); }
     const icon = id => { const w = getWidget(id); return `<span class="widget-icon" style="--c:${esc(w ? w.color : '#9ca3af')}">${w ? w.icon : svg('widget')}</span>`; };
-    const what = p => (!getWidget(p.widgetId) ? 'Widget not installed' : p.copyOf ? `Copy · ${copyWhen(p.copyOf.at, false)}` : getWidget(p.widgetId).name);
+    const what = p => (!getWidget(p.widgetId) ? ui('common.widgetNotInstalled') : p.copyOf ? ui('common.copyLabel', { time: copyWhen(p.copyOf.at, false) }) : getWidget(p.widgetId).name);
     const row = p => {
-      const i = p.inst, st = here.has(i.wid) ? 'Open' : there.has(i.wid) ? 'On another page' : 'Closed';
+      const i = p.inst, st = here.has(i.wid) ? ui('pin.status.open') : there.has(i.wid) ? ui('pin.status.elsewhere') : ui('pin.status.closed');
       return `<div class="inst pin-row">${icon(i.widgetId)}<div class="meta"><b translate="no">${esc(i.name)}</b><span translate="no">${esc(getWidget(i.widgetId) ? `${what(i)} · ${st}` : what(i))}</span></div>` +
-        `<button class="btn small" data-act="pinned-rename" data-val="${esc(i.wid)}" aria-label="Rename ${esc(i.name)}">Rename…</button>` +
-        `<button class="btn small" data-act="pinned-unpin" data-val="${esc(i.wid)}" aria-label="Unpin ${esc(i.name)}">Unpin</button></div>`;
+        `<button class="btn small" data-act="pinned-rename" data-val="${esc(i.wid)}" aria-label="${esc(ui('pin.settings.renameLabel', { name: i.name }))}">${ui.html('pin.settings.rename')}</button>` +
+        `<button class="btn small" data-act="pinned-unpin" data-val="${esc(i.wid)}" aria-label="${esc(ui('pin.settings.unpinLabel', { name: i.name }))}">${ui.html('common.unpin')}</button></div>`;
     };
-    const when = at => { const d = new Date(at); return d.toDateString() === new Date().toDateString() ? 'Unpinned today' : `Unpinned ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}`; };
+    const when = at => { const d = new Date(at); return d.toDateString() === new Date().toDateString() ? ui('pin.settings.unpinnedToday') : ui('pin.settings.unpinnedOn', { day: d.toLocaleDateString([], { month: 'short', day: 'numeric' }) }); };
     const back = x => { const e = x.value;
       return `<div class="inst pin-row">${icon(e.widgetId)}<div class="meta"><b translate="no">${esc(e.name)}</b><span translate="no">${esc(`${what(e)} · ${when(e.at)}`)}</span></div>` +
-        `<button class="btn small" data-act="pinned-back" data-val="${esc(x.key)}" aria-label="Bring back ${esc(e.name)}">Bring back</button></div>`; };
-    const body = '<div class="hint">They open from the top of the Widget Picker.</div>' +
-      (pins.length ? `<div class="inst-list">${pins.map(row).join('')}</div>` : '<div class="empty-note">Nothing pinned.</div>') +
-      (gone.length ? `<h4>Recently unpinned</h4><div class="hint">Each one is kept for 30 days.</div><div class="inst-list">${gone.map(back).join('')}</div>` : '');
-    return settingsGroup('pinned', 'Pinned', pins.length ? `${pins.length} pin${pins.length === 1 ? '' : 's'}` : 'None', body, { sub: pins.length ? allDevices() : '' });
+        `<button class="btn small" data-act="pinned-back" data-val="${esc(x.key)}" aria-label="${esc(ui('pin.settings.bringBackLabel', { name: e.name }))}">${ui.html('pin.settings.bringBack')}</button></div>`; };
+    const body = `<div class="hint">${ui.html('pin.settings.hint')}</div>` +
+      (pins.length ? `<div class="inst-list">${pins.map(row).join('')}</div>` : `<div class="empty-note">${ui.html('pin.settings.empty')}</div>`) +
+      (gone.length ? `<h4>${ui.html('pin.settings.recent')}</h4><div class="hint">${ui.html('pin.settings.recentHint')}</div><div class="inst-list">${gone.map(back).join('')}</div>` : '');
+    return settingsGroup('pinned', ui.html('pin.settings.title'), pins.length ? ui.html('pin.settings.count', { n: pins.length }) : ui.html('pin.settings.none'), body, { sub: pins.length ? allDevices() : '' });
   }
   function pinnedAct(act, val) {
     if (!/^pinned-(rename|unpin|back)$/.test(act)) return false;
@@ -6064,11 +6215,11 @@
     // toasts need room in the middle (they stay that far from both edges), and it must not touch ▦, the save
     // and folder notes or the shape tip. (The notes sit above the ▦ buttons, so only a crowded screen gets here.)
     room() {
-      const r = this.el.getBoundingClientRect(), vw = window.innerWidth, ui = Zoom.ui || 1;
+      const r = this.el.getBoundingClientRect(), vw = window.innerWidth, zoom = Zoom.ui || 1;
       if (!r.width) return 0;
-      const reach = (this.side === 'right' ? vw - r.left : r.right) / ui + CLOCK_GAP;
-      if (vw / ui - 2 * reach < CLOCK_TOASTS) return 0;
-      const g = CLOCK_GAP / 2 * ui;
+      const reach = (this.side === 'right' ? vw - r.left : r.right) / zoom + CLOCK_GAP;
+      if (vw / zoom - 2 * reach < CLOCK_TOASTS) return 0;
+      const g = CLOCK_GAP / 2 * zoom;
       const hit = b => b.width > 0 && r.left - g < b.right && b.left < r.right + g && r.top - g < b.bottom && b.top < r.bottom + g;
       return $$('.picker-btn:not([hidden]), .save-note:not([hidden]), .folder-note:not([hidden]), #shape-hint:not([hidden])').some(e => hit(e.getBoundingClientRect())) ? 0 : reach;
     },
@@ -6172,7 +6323,7 @@
   // Ukrainian, and Greek. Its regular is a little heavier, its I has bars and its l a tail, and -> stays ->. It is part of
   // the offline copy (sw.js). Widgets get it first in their palette (--b21-font, paletteFor), and the SDK adds the same
   // face in their frames. Anything it doesn't have (▦, emoji…) comes from the device's own font, next in the stack.
-  // The folder this file came from (the dev window's page is somewhere else).
+  // The folder this file came from (the dev window's page is somewhere else). board-words.js is there too (wordsReady).
   const FONT_BASE = (() => { const s = document.currentScript; return s && s.src ? s.src.replace(/[?#].*$/, '').replace(/[^/]*$/, '') : ''; })();
   // Whether the font can load here. On 21Board's own site or disk it does. In an AI tool's preview (the tool's site) or
   // the sealed widget lab (no site at all), a font from 21Board's site would need its permission (CORS): there the board
@@ -6650,9 +6801,10 @@
       });
       const instHTML = insts.length ? insts.map(([ikey, i]) => {
         const widget = getWidget(i.widgetId), pinned = Pins.ofWin(ikey);
-        // (a window that shows a pin: the pin's name, Pinned · Open or Closed, Open, and no Delete: Unpin is in Settings › Pinned)
-        if (pinned && widget) return `<div class="inst"><span class="widget-icon" style="--c:${esc(widget.color)}">${widget.icon}</span><div class="meta"><b translate="no">${esc(pinned.inst.name)}</b><span>Pinned · ${i.open ? 'Open' : 'Closed'}</span></div>` +
-          (!i.open ? `<button class="icon" data-act="inst-open" data-val="${esc(ikey)}" title="Open" aria-label="Open ${esc(pinned.inst.name)}">${svg('open')}</button>` : '') + '</div>';
+        // (a window that shows a pin: the pin's name, Pinned · Open or Closed, Open, and no Delete: Unpin is in Settings › Pinned.
+        // Its widget not installed: Widget not installed, and no Open either.)
+        if (pinned) return `<div class="inst"><span class="widget-icon" style="--c:${esc(widget ? widget.color : '#9ca3af')}">${widget ? widget.icon : svg('widget')}</span><div class="meta"><b translate="no">${esc(pinned.inst.name)}</b><span>${widget ? `Pinned · ${i.open ? 'Open' : 'Closed'}` : 'Widget not installed'}</span></div>` +
+          (widget && !i.open ? `<button class="icon" data-act="inst-open" data-val="${esc(ikey)}" title="Open" aria-label="Open ${esc(pinned.inst.name)}">${svg('open')}</button>` : '') + '</div>';
         const name = `${widget ? widget.name : i.widgetId}${i.n > 1 || !widget ? ' ' + i.n : ''}`;
         const status = !widget ? 'Widget not installed' : i.open ? 'Open' : 'Closed';
         const unsaved = Store.failed || (Writer.failing && ['inst', 'data', 'conf'].some(k => Writer.pending.has(Keys[k](S.boardId, ikey))));
@@ -6937,7 +7089,7 @@
           // Where nothing is stored (see SaveNote), only the board on screen can be emptied: the saved board,
           // if there is one, and its history are left alone.
           const temp = Store.failed, saved = temp === 'unopened' ? ' Your saved board isn’t touched. Reload 21Board to open it.' : '';
-          const apps = appsOwnWork('erased here', 'Clear it');
+          const apps = appsOwnWork('apps.ownWork.erased');
           const others = temp ? [] : Pages.ids().filter(b => b !== S.boardId);
           const ok = await dialog(temp ? { title: 'Empty this board?', message: 'The windows, their content, and the settings you see now are cleared.' + saved + apps,
             actions: [{ label: 'Empty this board', value: 'erase', kind: 'danger' }, { label: 'Cancel', value: null }] }
@@ -7012,7 +7164,7 @@
     const n = Pages.ids().length;
     const kind = await dialog(n < 2 ? {
       title: 'Export board',
-      message: 'Save a .21board file you can import later or share with another teacher.' + appsOwnWork('in the file', 'Save it'),
+      message: 'Save a .21board file you can import later or share with another teacher.' + appsOwnWork('apps.ownWork.file'),
       actions: [
         { label: 'Full backup', sub: 'Every window and its content, even closed ones', value: 'full', kind: 'primary', choice: true },
         { label: 'Blank template', sub: 'Window layout and widget settings, without content', value: 'template', choice: true },
@@ -7020,7 +7172,7 @@
       ]
     } : {
       title: 'Export',
-      message: 'Save a .21board file you can import later or share with another teacher.' + appsOwnWork('in the file', 'Save it'),
+      message: 'Save a .21board file you can import later or share with another teacher.' + appsOwnWork('apps.ownWork.file'),
       actions: [
         { label: `All ${n} pages`, sub: 'A full backup of every page', value: 'all', kind: 'primary', choice: true },
         { label: 'This page', sub: `A full backup of “${S.board.name}” only`, value: 'full', choice: true },
@@ -9685,7 +9837,7 @@
     // fingers.
     fit() {
       if (!this.el || !this.on) return;
-      const ui = Zoom.ui || 1, one = innerWidth / ui < 700, short = (innerHeight - 64) / ui < 460;
+      const zoom = Zoom.ui || 1, one = innerWidth / zoom < 700, short = (innerHeight - 64) / zoom < 460;
       this.el.classList.toggle('one', one);
       this.el.classList.toggle('short', short);
       this.el.classList.remove('noart', 'tight');
@@ -10213,9 +10365,9 @@
       },
       calculator: d => calcLine(listOf(listOf(d.expr).length ? d.expr : (listOf(d.history)[0] || {}).expr)),
       'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? `First ${f}, then ${t}` : f ? `First ${f}` : t ? `Then ${t}` : ''; },
-      'first-then-board-old': d => BoardHistory.lines['first-then-board'](d),   // TEMPORARY: first-then-board-old
       'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : n; }).filter(Boolean).join(', '),
-      'task-timer-old': d => BoardHistory.lines['task-timer'](d),   // TEMPORARY: task-timer-old
+      // The items' names in order, without their emoji ("Line up, Snack"). With no names, the title.
+      todo: d => listOf(d.items).map(x => strOf(x && x.name)).filter(Boolean).join(', ') || strOf(d.title),
       // The Player's video's title. Without one, the site's name and "video", such as "Vimeo video". A Google Slides
       // deck's: its title, or "Google Slides". The names are a copy of the widget's SOURCES. A Drive video or a deck
       // never has a title. Content saved before Drive and Vimeo has no source, so it's YouTube's. Content the widget
@@ -10238,7 +10390,6 @@
         const s = Math.ceil(d.duration / 1000), m = Math.floor(s / 60);
         return s % 60 ? `${m}:${String(s % 60).padStart(2, '0')}` : m === 1 ? '1 minute' : `${m} minutes`;
       },
-      'timer-old': d => BoardHistory.lines.timer(d),   // TEMPORARY: timer-old
       // The time on it, as it shows it, and its laps ("1:13.90, 2 laps"). Running, the time when the version was saved.
       stopwatch: (d, c, at) => {
         const num = v => typeof v === 'number' && isFinite(v), t = typeof at === 'string' || typeof at === 'number' ? new Date(at).getTime() : NaN;
@@ -10309,12 +10460,14 @@
       return head + '…';
     },
     // Each window: [open, createdAt, content's hash, config's hash, content's length, excerpt, filled, wid, and for a
-    // pinned window [pin's wid, pin's name]].
+    // pinned window [pin's wid, pin's name]]. A widget that isn't installed gets no excerpt: its row reads Widget not
+    // installed.
     winsOf(exp) {
       const w = {}, names = new Map(((exp.pinned || {}).instances || []).filter(e => e && !e.unpinned).map(e => [e.wid, e.name]));
       for (const i of exp.instances) {
         const d = i.data == null ? '' : JSON.stringify(i.data), c = i.config == null ? '' : JSON.stringify(i.config);
-        const row = [i.open ? 1 : 0, i.createdAt || 0, d ? hash53(d) : '', c ? hash53(c) : '', d.length, this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt), i.maximized ? 1 : 0];
+        const line = getWidget(i.widgetId) ? this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt) : '';
+        const row = [i.open ? 1 : 0, i.createdAt || 0, d ? hash53(d) : '', c ? hash53(c) : '', d.length, line, i.maximized ? 1 : 0];
         if (i.wid || i.pin) row.push(i.wid || '');   // (index 7: every window with a wid)
         if (i.pin) row.push([i.pin, names.get(i.pin) || '']);
         w[ikeyOf(i.widgetId, i.instance)] = row;
@@ -10812,7 +10965,7 @@
     // Stopwatch: a running one comes back stopped at the time it showed.
     fix(exp, at) {
       for (const i of exp.instances || []) {
-        if ((i.widgetId === 'timer' || i.widgetId === 'timer-old') && i.data && typeof i.data.endsAt === 'number') i.data = Object.assign({}, i.data, { remaining: Math.max(0, i.data.endsAt - at), endsAt: null });   // TEMPORARY: timer-old
+        if (i.widgetId === 'timer' && i.data && typeof i.data.endsAt === 'number') i.data = Object.assign({}, i.data, { remaining: Math.max(0, i.data.endsAt - at), endsAt: null });
         if (i.widgetId === 'stopwatch' && i.data && typeof i.data.startedAt === 'number' && typeof i.data.banked === 'number') i.data = Object.assign({}, i.data, { banked: i.data.banked + Math.max(0, at - i.data.startedAt), startedAt: null });
       }
       return exp;
@@ -10882,7 +11035,8 @@
       const src0 = exp.instances.find(i => ikeyOf(i.widgetId, i.instance) === ikey);
       if (!src0) return false;
       const widget = getWidget(src0.widgetId);
-      if (!widget) { toast('That widget isn’t installed on this device.'); return false; }
+      // (a widget that isn't installed: only Undo brings its window back, as it was, and it stays hidden)
+      if (!widget && !opts.exact) { toast('That widget isn’t installed on this device.'); return false; }
       // (the version's window, read as a file is: a pinned one with its pin's content then, §3.4)
       const tmp0 = Object.assign({}, exp); delete tmp0.media;
       const parsed = parseBoardFile(JSON.stringify(tmp0)), src = Object.assign({}, src0, (parsed.instances.find(i => ikeyOf(i.widgetId, i.n) === ikey) || {}));
@@ -10902,7 +11056,7 @@
       const n = +target.split(':')[1];
       const tmp = Object.assign({}, exp); delete tmp.media;
       const plan = importPlan(parseBoardFile(JSON.stringify(tmp)), 'add');
-      const rect = fitRect(plan.convert(src.rect), constraintsFor(widget), boundsRect());
+      const rect = widget ? fitRect(plan.convert(src.rect), constraintsFor(widget), boundsRect()) : src.rect;
       const b = S.boardId;
       const existed = S.insts.has(target);
       // Undo puts it back exactly (a closed window stays closed); otherwise it comes back open, to be seen.
@@ -12708,7 +12862,7 @@
             J.main = Object.assign({}, J.main, { vv: vjoin(J.main.vv, Pv.vv) });
             J.pending = J.pending.filter(x => x !== Pv);
             if (made) continue;
-            const val = (T.widgetId === 'task-timer' || T.widgetId === 'task-timer-old') ? pauseTask(val0, Pv.t) : val0;   // TEMPORARY: task-timer-old
+            const val = T.widgetId === 'task-timer' ? pauseTask(val0, Pv.t) : val0;
             copies.push({ wid: cw, T, P: Pv, val });
             sumP.clashes.push({ wid: T.wid, widgetId: T.widgetId, mine: Pv.by === dev || J.main.by === dev, devs: [J.main.by, Pv.by] });
             sumP.risky = true;
@@ -12727,7 +12881,7 @@
           if (!own.length) continue;
           const V = T.SW.parts[own[0]].main, cw = copyWid(T.wid, V);
           if (!isLater(T.widgetId) && !S.wins.has(cw) && !(LP && LP.wins.has(cw)) && !copies.some(c => c.wid === cw)) {
-            copies.push({ wid: cw, T, P: V, val: own.includes('data') ? ((T.widgetId === 'task-timer' || T.widgetId === 'task-timer-old') ? pauseTask(T.t.data, V.t) : T.t.data) : null, conf: own.includes('conf') ? T.t.conf : null, own: true });   // TEMPORARY: task-timer-old
+            copies.push({ wid: cw, T, P: V, val: own.includes('data') ? (T.widgetId === 'task-timer' ? pauseTask(T.t.data, V.t) : T.t.data) : null, conf: own.includes('conf') ? T.t.conf : null, own: true });
             sumP.clashes.push({ wid: T.wid, widgetId: T.widgetId, mine: V.by === dev, devs: [V.by], pin: T.t.pin });
             sumP.risky = true;
           }
@@ -13547,8 +13701,9 @@
     }
     t.remove2 = remove;
     // An Undo acts on the page shown: it goes when another page is shown (Pages.leave). (opts.pages: it undoes a
-    // change to the pages themselves, and stays.)
-    if (opts.action === 'Undo' && !opts.pages) t.board = S.boardId;
+    // change to the pages themselves, and stays.) An Undo is a button that shows common.undo, so this holds in every
+    // language. (Or 'Undo', which a few callers still pass until their own words move to board-words.js.)
+    if ((opts.action === ui('common.undo') || opts.action === 'Undo') && !opts.pages) t.board = S.boardId;
     host.appendChild(t);
     const timeout = opts.timeout === undefined ? 4200 : opts.timeout;
     if (timeout) setTimeout(remove, timeout); else t.sticky = true;
@@ -14349,14 +14504,14 @@
     // smaller icon and title (short), then no icon (tiny), then it scrolls, never under ▦.
     fit() {
       if (!this.el || !this.on) return;
-      const ui = Zoom.ui || 1, W = window.innerWidth, H = window.innerHeight;
+      const zoom = Zoom.ui || 1, W = window.innerWidth, H = window.innerHeight;
       const btn = [Picker.btns.right, Picker.btns.left].find(b => b && !b.hidden && b.offsetWidth);
       const top = btn ? btn.getBoundingClientRect().top : H;
-      this.el.style.bottom = Math.max(0, Math.round(H - top + 8 * ui)) + 'px';
-      this.el.classList.toggle('narrow', W / ui < (this.acts().length > 2 ? 620 : 460) || H > W * 1.15);
+      this.el.style.bottom = Math.max(0, Math.round(H - top + 8 * zoom)) + 'px';
+      this.el.classList.toggle('narrow', W / zoom < (this.acts().length > 2 ? 620 : 460) || H > W * 1.15);
       this.el.classList.remove('short', 'tiny', 'scroll');
       const wc = $('.wc', this.el), grown = () => { const t = getComputedStyle(wc).transform; return t && t !== 'none' ? new DOMMatrixReadOnly(t).a || 1 : 1; };
-      const room = () => this.el.clientHeight - 32 - 24 * ui, tall = () => wc.getBoundingClientRect().height / grown();   // (as laid out: it scales in from .85 as it shows)
+      const room = () => this.el.clientHeight - 32 - 24 * zoom, tall = () => wc.getBoundingClientRect().height / grown();   // (as laid out: it scales in from .85 as it shows)
       if (tall() > room()) this.el.classList.add('short');
       if (tall() > room()) this.el.classList.add('tiny');
       if (tall() > room()) this.el.classList.add('scroll');
@@ -14613,6 +14768,7 @@
   // 16. Boot
   // =====================================================================
   function initUI() {
+    applyWords(document);   // (index.html's words first, before anything draws over them)
     applyFont();   // (section 12b: before the Widget Picker, Settings, and the clock in the corner first draw)
     Picker.init();
     Pages.initMenu();
@@ -14782,18 +14938,19 @@
     }
   };
 
-  // The page (index.html) and this script must be the same build. They can differ for a launch or two after an
-  // update where the offline copy was saved by a version from before builds (it replaced its files one at a
-  // time), and where there is no offline copy and the browser's own cache hands out an old page with a new
-  // script. The board isn't opened on such a mix: the complete version that is waiting takes over, or both
-  // are fetched afresh, and 21Board starts again. Once per tab for each mix, so it can't go round in circles.
+  // The page (index.html), this script, and the board's words (board-words.js) must be the same build. They can
+  // differ for a launch or two after an update where the offline copy was saved by a version from before builds (it
+  // replaced its files one at a time), and where there is no offline copy and the browser's own cache hands out an
+  // old page or words with a new script. The board isn't opened on such a mix: the complete version that is waiting
+  // takes over, or all three are fetched afresh, and 21Board starts again. Once per tab for each mix, so it can't go
+  // round in circles.
   async function mixedStart() {
-    const mix = `${pageBuild()}/${BOARD_BUILD}`;
+    const mix = `${pageBuild()}/${BOARD_BUILD}/${wordsBuild()}`;
     try {
       if (sessionStorage.getItem('21board-mixed') === mix) return false;   // tried already: start with what there is
       sessionStorage.setItem('21board-mixed', mix);
     } catch (e) { return false; }
-    console.warn(`21Board: the page (${pageBuild() || 'an earlier version'}) and board.js (${BOARD_BUILD}) are different builds: starting again`);
+    console.warn(`21Board: the page (${pageBuild() || 'an earlier version'}), board.js (${BOARD_BUILD}), and board-words.js (${wordsBuild() || 'missing'}) are different builds: starting again`);
     Startup.says = 'Updating 21Board…';
     const soon = (p, ms) => Promise.race([p, sleep(ms)]);
     try {
@@ -14809,18 +14966,34 @@
           await soon(taken, 4000);
         }
       } else {
-        await Promise.all(['./', 'board.js'].map(u => soon(fetch(u, { cache: 'reload' }).catch(() => {}), 5000)));
+        await Promise.all(['./', 'board-words.js', 'board.js'].map(u => soon(fetch(u, { cache: 'reload' }).catch(() => {}), 5000)));
       }
     } catch (e) { /* start again anyway */ }
     location.reload();
     return true;
   }
+  // The board's words, from beside this file, for a page that doesn't load them itself (one from before board-words.js,
+  // or an older dev window). Done when they've loaded, or failed to, or after 5 seconds. (query: see boot)
+  const wordsReady = (query = '') => new Promise(done => {
+    const s = document.createElement('script');
+    s.src = FONT_BASE + 'board-words.js' + query;
+    s.onload = s.onerror = () => done();
+    setTimeout(done, 5000);
+    document.head.appendChild(s);
+  });
 
   async function boot() {
     const late = $('#boot-note');
     if (late) late.remove();   // (index.html's "taking a long time to start")
     Startup.cover();
-    if (pageBuild() !== BOARD_BUILD && await mixedStart()) return;
+    // (Each await runs only on a mix: the usual start stays synchronous up to Install.init.) The dev window doesn't
+    // check the words' build, as it doesn't the page's: it can't start again inside an AI tool's preview.
+    if (!self.BOARD21_WORDS) await wordsReady();
+    if ((pageBuild() !== BOARD_BUILD || (!LAB && wordsBuild() !== BOARD_BUILD)) && await mixedStart()) return;
+    // Words still from another build after starting again, as from a cache on the way that keeps the old file: once more
+    // from an address only this build asks for, which no cache holds yet. Then it starts with what there is.
+    if (!LAB && self.BOARD21_WORDS && wordsBuild() !== BOARD_BUILD) await wordsReady('?build=' + BOARD_BUILD);
+    if (!self.BOARD21_WORDS) return Startup.fail(new Error('board-words.js didn’t load'));
     try { openMaximized(); } catch (e) { /* an installed app's window (section 15): the board starts anyway */ }
     if (!LAB && !KIOSK) Install.init(); // before anything async: Chrome can fire beforeinstallprompt early
     document.body.classList.toggle('kiosk', KIOSK);
@@ -14890,6 +15063,11 @@
     // A window in the pseudo language (tests, Developer mode or the dev window only): never saved, kept while the window
     // is open. And the language a window shows.
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },
+    // The board's own words in the pseudo language, and what ui() missed (a row, or a {name}'s value). The page's words
+    // go first: drawn after them, the labels code sets (Exit full screen, a new version ready) stay. Open windows' title
+    // bars switch too. Dialogs and messages opened afterwards follow it.
+    boardPseudo: on => { if (!(S.settings.devMode || LAB)) return; ui.pseudo(on); applyWords(document); Picker.renderControls(); S.wins.forEach(w => w.renderTitle()); if (Settings.isOpen) Settings.render(); },
+    wordsReport: () => ui.report(),
     winLang: ikey => { const w = S.wins.get(ikey); return w ? w.frameLang : null; },
     pins: Pins, timers: Timers, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
   };

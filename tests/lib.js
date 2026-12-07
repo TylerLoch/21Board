@@ -567,7 +567,8 @@ const DRIVE_LABEL = id => `Google Drive video ${id.slice(-6)}`;
 const S1 = '1qR7xYc2kLmN0pR5sT8vWzA3bD6eF9gJ4K-_uOiEaBcd', S2 = '1Zp4QwErTyUiOp_aSdFgHjKlZxCvBnM-12345q7Lm9Xs', SE = 'eW3rT5yU7iO9pA1sD3fG5hJ7kL9zX1cV3bN5mQ7wE9rT';
 const SP = '2PACX-1vRk3xVq9mT1bW5nY8cH2jL6pD0fG4sZ7aE3uK9oI1wQ5rT8yU2vB6nM0xC4zL7hJ1gF5dS9aP3qW6eR';
 // The address a deck's frame gets, with the window's settings; where Open in Google Slides goes; its History label.
-const SLIDES_EMBED = (id, { published, slide, advance, loop, seconds = 5, toolbar } = {}) =>
+// (The toolbar is on unless toolbar is false.)
+const SLIDES_EMBED = (id, { published, slide, advance, loop, seconds = 5, toolbar = true } = {}) =>
   `https://docs.google.com/presentation/d/${published ? 'e/' : ''}${id}/embed?start=${!!advance}&loop=${!!loop}&delayms=${seconds * 1000}${toolbar ? '' : '&rm=minimal'}${slide ? '&slide=' + slide : ''}`;
 const SLIDES_OPEN = (id, { published, slide } = {}) => published ? `https://docs.google.com/presentation/d/e/${id}/pub${slide ? '?slide=' + slide : ''}`
   : `https://docs.google.com/presentation/d/${id}/edit${slide ? '#slide=' + slide : ''}`;
@@ -583,22 +584,28 @@ const vidFrames = p => p.frames().filter(f => /^https:\/\/(www\.youtube(-nocooki
 // What Drive's "Embed item…" and Vimeo's Share › Embed give.
 const DRIVE_CODE = `<iframe src="https://drive.google.com/file/d/${D1}/preview" width="640" height="480" allow="autoplay"></iframe>`;
 const VIMEO_CODE = `<div style="padding:56.25% 0 0 0;position:relative;"><iframe src="https://player.vimeo.com/video/${V2}?h=${VH}&amp;badge=0&amp;autopause=0&amp;player_id=0&amp;app_id=58479" frameborder="0" allow="autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share" referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;top:0;left:0;width:100%;height:100%;" title="Big Buck Bunny"></iframe></div><script src="https://player.vimeo.com/api/player.js"></script>`;
-// Google Slides' stand-in: one white 16:9 slide, as big as fits, centered on black, reading "Slide 1", with a 36 px dark
-// bar at the bottom, as Google's toolbar, when its address has no rm=minimal. A click or ArrowRight goes to the next
-// slide, ArrowLeft back. It keeps window.__ref (the Referer), __clicks, __keys, __slide, and __box() (the slide's box
-// and the page's size), for the tests to read.
-const SLIDES_STAND_IN = `<!doctype html><title>Google Slides stand-in</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}#s{position:absolute;display:flex;align-items:center;justify-content:center;background:#fff;color:#000;font:700 32px system-ui}#bar{position:absolute;left:0;right:0;bottom:0;height:36px;background:#202124}</style>
-<body><div id="s">Slide 1</div><div id="bar" hidden></div><script>
+// Google Slides' stand-in: one white 16:9 slide, as big as fits, centered on black, reading "Slide 1", with Google's
+// toolbar under it when its address has no rm=minimal: a dark bar 36 px tall, as Google's is in a frame at least 286 px
+// wide, with ‹ (back), the slide number, › (next), and ⋮, each 28 px tall, 4 px down, from 10 px in, where Google puts
+// them. A click on the slide or ArrowRight goes to the next slide, ArrowLeft back; a click on the bar does nothing. It
+// keeps window.__ref (the Referer), __clicks (on the slide), __keys, __slide, __box() (the slide's box and the page's
+// size), and __arrows() (the four buttons' boxes, null with no bar), for the tests to read.
+const SLIDES_BAR = 36;
+const SLIDES_STAND_IN = `<!doctype html><meta charset="utf-8"><title>Google Slides stand-in</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}#s{position:absolute;display:flex;align-items:center;justify-content:center;background:#fff;color:#000;font:700 32px system-ui}
+#bar{position:absolute;left:0;right:0;bottom:0;height:${SLIDES_BAR}px;background:#202124}#bar>*{position:absolute;top:4px;height:28px;width:28px;padding:0;border:0;background:#3c4043;color:#fff;font:14px system-ui}</style>
+<body><div id="s">Slide 1</div><div id="bar" hidden><button id="prev" style="left:10px">‹</button><span id="page" style="left:44px;width:44px;line-height:28px">1</span><button id="next" style="left:94px">›</button><button id="more" style="left:126px">⋮</button></div><script>
 window.__ref = document.referrer; window.__clicks = 0; window.__keys = 0; window.__slide = 1;
-const s = document.getElementById('s'), bar = !/[?&]rm=minimal(&|$)/.test(location.search);
-document.getElementById('bar').hidden = !bar;
-function fit() { const W = innerWidth, H = innerHeight - (bar ? 36 : 0), w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
+const s = document.getElementById('s'), barEl = document.getElementById('bar'), bar = !/[?&]rm=minimal(&|$)/.test(location.search);
+barEl.hidden = !bar;
+function fit() { const W = innerWidth, H = innerHeight - (bar ? ${SLIDES_BAR} : 0), w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
   Object.assign(s.style, { left: (W - w) / 2 + 'px', top: (H - h) / 2 + 'px', width: w + 'px', height: h + 'px' }); }
 fit(); addEventListener('resize', fit);
-window.__box = () => { const r = s.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, iw: innerWidth, ih: innerHeight, bar }; };
-const go = d => { window.__slide = Math.max(1, window.__slide + d); s.textContent = 'Slide ' + window.__slide; };
-addEventListener('click', () => { window.__clicks++; go(1); });
+const box = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+window.__box = () => Object.assign(box(s), { iw: innerWidth, ih: innerHeight, bar });
+window.__arrows = () => bar ? { prev: box(document.getElementById('prev')), page: box(document.getElementById('page')), next: box(document.getElementById('next')), more: box(document.getElementById('more')) } : null;
+const go = d => { window.__slide = Math.max(1, window.__slide + d); s.textContent = 'Slide ' + window.__slide; document.getElementById('page').textContent = window.__slide; };
+addEventListener('click', e => { if (barEl.contains(e.target)) return; window.__clicks++; go(1); });
 addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { window.__keys++; go(e.key === 'ArrowRight' ? 1 : -1); } });
 </script></body>`;
 async function stubVideos(ctx) {
@@ -1310,9 +1317,6 @@ const MENU_PICKS = () => {
 };
 const keepMenu = p => p.evaluate(() => { window.__keepMenu = true; });
 
-// TEMPORARY: task-timer-old, first-then-board-old, timer-old. The Old widgets: copies kept only for the team to compare, in Developer
-// mode. They have no tests of their own, and the per-widget sweeps leave them out. Remove this and its uses with them.
-const OLD_WIDGETS = ['task-timer-old', 'first-then-board-old', 'timer-old'];
 // The folder this file is in, for a suite's fixtures: path.join(TESTS_DIR, 'fixtures', …).
 const TESTS_DIR = __dirname;
 // For tests/run.js: the board's address once its server is up, the suite running, and the counts so far.
@@ -1329,10 +1333,10 @@ module.exports = {
   heard, eventually, readHistory, writeHistory, OLD_NOTE, OLD_HIST_NOTE, STORAGE_FAULTS, storedRecords, release, wordsOf, pictureCards,
   stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, endWelcome, fontsIn, VID, VID2, YT_TITLES, YT_LABEL, OEMBED,
   EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES, DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED,
-  DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, VMSG, vidFrames,
+  DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_BAR, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, VMSG, vidFrames,
   DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, OLD_WIDGETS, MENU_PICKS, keepMenu, setBase, setSuite, counts
+  stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, setBase, setSuite, counts
 };

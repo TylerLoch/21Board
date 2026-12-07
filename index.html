@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="416e7bc2">
+<html lang="en" data-build="31b68ba3">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -271,6 +271,23 @@
     .win.at-t .grip.ne::after, .win.at-r .grip.ne::after { right: 13px; top: 13px; border-top-right-radius: 13px; }
     .win.at-b .grip.sw::after, .win.at-l .grip.sw::after { left: 13px; bottom: 13px; border-bottom-left-radius: 13px; }
     .win.at-b .grip.se::after, .win.at-r .grip.se::after { right: 13px; bottom: 13px; border-bottom-right-radius: 13px; }
+    /* A bar of the widget's own controls along its bottom, --bar tall (Board21.window.setBottomBar: Google Slides' toolbar):
+       the bottom handles take touches only outside the window, so every button on the bar stays tappable, and keep their
+       outside look on a side flush with the board edge. A corner keeps the part outside the window's rounded corner, cut
+       on the diagonal (12px in, the window's radius, unscaled by --zi). With no room below (bar-in, set by board.js: at or
+       near the board's bottom edge), they sit just above the bar, drawn as inside. Their middle (transform-origin) is on
+       the window's edge, so --zi scales them on either side of it. */
+    .win.bottom-bar:not(.bar-in) .grip.s { clip-path: inset(10px 0 0 0); }
+    .win.bottom-bar:not(.bar-in) .grip.sw { clip-path: polygon(0 0, 14px 0, 14px calc(20px - 12px / var(--zi, 1)), calc(14px + 12px / var(--zi, 1)) 20px, 100% 20px, 100% 100%, 0 100%); }
+    .win.bottom-bar:not(.bar-in) .grip.se { clip-path: polygon(20px 0, 100% 0, 100% 100%, 0 100%, 0 20px, calc(20px - 12px / var(--zi, 1)) 20px, 20px calc(20px - 12px / var(--zi, 1))); }
+    .win.bottom-bar:not(.bar-in).at-l .grip.sw::after { left: 5px; bottom: 5px; border-bottom-left-radius: 21px; }
+    .win.bottom-bar:not(.bar-in).at-r .grip.se::after { right: 5px; bottom: 5px; border-bottom-right-radius: 21px; }
+    .win.bottom-bar.bar-in .grip:is(.s, .sw, .se) { translate: 0 calc(-1 * var(--bar, 0px)); }
+    .win.bottom-bar.bar-in .grip.s { clip-path: inset(0 0 16px 0); }
+    .win.bottom-bar.bar-in .grip:is(.sw, .se) { clip-path: inset(0 0 14px 0); }
+    .win.bottom-bar.bar-in .grip.s::after { bottom: 19px; }
+    .win.bottom-bar.bar-in .grip.sw::after { left: 13px; bottom: 13px; border-bottom-left-radius: 13px; }
+    .win.bottom-bar.bar-in .grip.se::after { right: 13px; bottom: 13px; border-bottom-right-radius: 13px; }
     .win::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: 12px; border: 0 solid var(--focus-ring); }
     .win.focused:not(.maximized).at-l::before { border-left-width: calc(var(--focus-ring-width) * var(--zi, 1)); }
     .win.focused:not(.maximized).at-t::before { border-top-width: calc(var(--focus-ring-width) * var(--zi, 1)); }
@@ -496,6 +513,7 @@
     .menu.tight .menu-group .menu-item + .menu-item { position: relative; }
     .menu.tight .menu-group .menu-item + .menu-item::before { content: ''; position: absolute; top: 0; left: 48px; right: 14px; height: 1px; background: var(--border); }
     .menu-swatches, .menu-choices { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 12px 8px; max-width: 300px; }
+    .menu-choices.two-rows { display: grid; grid-template-columns: repeat(var(--across), max-content); justify-content: start; }   /* (more than 6: Menu.render) */
     .swatch {
       width: 38px; height: 38px; min-width: 0; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
       background: radial-gradient(circle, var(--sw) 0 45%, var(--swbg) 47%);
@@ -1177,22 +1195,22 @@
   </style>
 </head>
 <body>
-  <main id="desk" aria-label="Board">
+  <main id="desk" aria-label="Board" data-t-aria-label="desk.label">
     <div id="board-bg" hidden></div>
     <div id="layout-frame" hidden></div>
     <div id="empty-hint" hidden>
-      <div class="big">Your board is ready</div>
-      <div class="small">Tap <svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/></svg> in either bottom corner to open a widget.</div>
-      <div class="rescue" hidden>Windows gone? <button class="btn small primary">Go back to an earlier version</button></div>
+      <div class="big" data-t="desk.ready">Your board is ready</div>
+      <div class="small" data-t="desk.tap">Tap <svg data-t-part="icon" class="fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/></svg> in either bottom corner to open a widget.</div>
+      <div class="rescue" data-t="desk.rescue" hidden>Windows gone? <button data-t-part="go" data-t="common.goBackEarlier" class="btn small primary">Go back to an earlier version</button></div>
     </div>
   </main>
 
   <div id="shape-hint" role="note" hidden></div>
-  <button class="picker-btn left" data-side="left" aria-label="Widget Picker" aria-haspopup="dialog" aria-expanded="false"></button>
-  <button class="picker-btn right" data-side="right" aria-label="Widget Picker" aria-haspopup="dialog" aria-expanded="false"></button>
-  <div id="boot-note">21Board is slow to start. Check your connection and reload the page.</div>
+  <button class="picker-btn left" data-side="left" aria-label="Widget Picker" data-t-aria-label="common.widgetPicker" aria-haspopup="dialog" aria-expanded="false"></button>
+  <button class="picker-btn right" data-side="right" aria-label="Widget Picker" data-t-aria-label="common.widgetPicker" aria-haspopup="dialog" aria-expanded="false"></button>
+  <div id="boot-note" data-t-none>21Board is slow to start. Check your connection and reload the page.</div>
 
-  <div id="panel" class="panel" role="dialog" aria-label="Widget Picker">
+  <div id="panel" class="panel" role="dialog" aria-label="Widget Picker" data-t-aria-label="common.widgetPicker">
     <div class="panel-widgets" role="list"></div>
     <button class="pin-below" data-pin-below hidden><span class="n"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="panel-sep"></div>
@@ -1202,42 +1220,42 @@
            after an update. Remove it in a later release.) -->
       <button class="ctl" data-ctl="paste" hidden></button>
       <!-- (Help shows once board.js draws it: a board.js from an earlier build has no Help.) -->
-      <button class="ctl" data-ctl="help" title="Help" aria-label="Help" hidden></button>
-      <button class="ctl" data-ctl="export" title="Export board" aria-label="Export board"></button>
-      <button class="ctl" data-ctl="import" title="Import board" aria-label="Import board"></button>
-      <button class="ctl" data-ctl="lock" title="Lock" aria-label="Lock" aria-haspopup="dialog" hidden></button>
+      <button class="ctl" data-ctl="help" title="Help" data-t-title="picker.help" aria-label="Help" data-t-aria-label="picker.help" hidden></button>
+      <button class="ctl" data-ctl="export" title="Export board" data-t-title="common.exportBoard" aria-label="Export board" data-t-aria-label="common.exportBoard"></button>
+      <button class="ctl" data-ctl="import" title="Import board" data-t-title="picker.import" aria-label="Import board" data-t-aria-label="picker.import"></button>
+      <button class="ctl" data-ctl="lock" title="Lock" data-t-title="picker.lock" aria-label="Lock" data-t-aria-label="picker.lock" aria-haspopup="dialog" hidden></button>
       <!-- (Hidden: for a board.js from before Lock, which draws Dark mode here, for a launch or two after an update. Lock
            shows once this release's board.js draws it. Remove the Dark mode button in a later release.) -->
       <button class="ctl" data-ctl="theme" hidden></button>
-      <button class="ctl" data-ctl="fullscreen" title="Full screen" aria-label="Full screen"></button>
-      <button class="ctl" data-ctl="settings" title="Settings" aria-label="Settings"></button>
-      <button class="ctl" data-ctl="quit" title="Quit 21Board" aria-label="Quit 21Board" hidden></button>
-      <div class="page-ctl" role="group" aria-label="Pages">
+      <button class="ctl" data-ctl="fullscreen" title="Full screen" data-t-title="picker.fullScreen" aria-label="Full screen" data-t-aria-label="picker.fullScreen"></button>
+      <button class="ctl" data-ctl="settings" title="Settings" data-t-title="common.settings" aria-label="Settings" data-t-aria-label="common.settings"></button>
+      <button class="ctl" data-ctl="quit" title="Quit 21Board" data-t-title="picker.quit" aria-label="Quit 21Board" data-t-aria-label="picker.quit" hidden></button>
+      <div class="page-ctl" role="group" aria-label="Pages" data-t-aria-label="pages.title">
         <span class="page-sep" aria-hidden="true"></span>
-        <button class="pg" data-ctl="prev" aria-label="Previous page"></button>
+        <button class="pg" data-ctl="prev" aria-label="Previous page" data-t-aria-label="pages.previous"></button>
         <button class="page-ind" data-ctl="pages" aria-haspopup="menu" aria-expanded="false"></button>
-        <button class="pg" data-ctl="next" aria-label="Next page"></button>
+        <button class="pg" data-ctl="next" aria-label="Next page" data-t-aria-label="pages.next"></button>
       </div>
     </div>
   </div>
 
   <div id="menu" class="menu" role="menu"></div>
-  <div id="menu-sub" class="menu" role="menu" aria-label="Language"></div>
-  <div id="pages-menu" class="menu" role="menu" aria-label="Pages"></div>
+  <div id="menu-sub" class="menu" role="menu" aria-label="Language" data-t-aria-label="menu.language"></div>
+  <div id="pages-menu" class="menu" role="menu" aria-label="Pages" data-t-aria-label="pages.title"></div>
   <div id="page-flash" aria-live="polite" translate="no" hidden></div>
 
-  <section id="settings" class="sheet" role="dialog" aria-label="Settings" tabindex="-1">
-    <div class="sheet-head"><h2>Settings</h2><button data-close aria-label="Close settings"></button></div>
+  <section id="settings" class="sheet" role="dialog" aria-label="Settings" data-t-aria-label="common.settings" tabindex="-1">
+    <div class="sheet-head"><h2 data-t="common.settings">Settings</h2><button data-close aria-label="Close settings" data-t-aria-label="settings.close"></button></div>
     <div class="sheet-body"></div>
   </section>
 
   <!-- Board history: the list of versions, and a version's own column beside it (HistorySheet in board.js). -->
-  <section id="history" class="sheet" role="dialog" aria-label="Board history" tabindex="-1" translate="no">
-    <div class="sheet-head"><button class="back" data-back hidden></button><h2>Board history</h2><button data-close aria-label="Close Board history"></button></div>
+  <section id="history" class="sheet" role="dialog" aria-label="Board history" data-t-aria-label="common.boardHistory" tabindex="-1" translate="no">
+    <div class="sheet-head"><button class="back" data-back hidden></button><h2 data-t="common.boardHistory">Board history</h2><button data-close aria-label="Close Board history" data-t-aria-label="history.close"></button></div>
     <div class="sheet-body"></div>
   </section>
   <section id="history-detail" class="sheet" role="dialog" aria-labelledby="history-detail-title" tabindex="-1" translate="no">
-    <div class="sheet-head"><button class="back" data-back hidden></button><h2 id="history-detail-title"></h2><button data-close aria-label="Close this version"></button></div>
+    <div class="sheet-head"><button class="back" data-back hidden></button><h2 id="history-detail-title"></h2><button data-close aria-label="Close this version" data-t-aria-label="history.closeVersion"></button></div>
     <div class="sheet-body"></div>
   </section>
 
@@ -1246,9 +1264,10 @@
   <input type="file" id="import-input" accept=".21board,application/json" hidden>
   <input type="file" id="photo-input" accept="image/*" hidden>
 
-  <noscript><div style="position:fixed;inset:0;display:grid;place-items:center;background:#fff;color:#111;font:18px system-ui">21Board needs JavaScript turned on.</div></noscript>
+  <noscript data-t-none><div style="position:fixed;inset:0;display:grid;place-items:center;background:#fff;color:#111;font:18px system-ui">21Board needs JavaScript turned on.</div></noscript>
 
   <script src="widgets/registry.js"></script>
+  <script src="board-words.js"></script>
   <script src="widgets/youtube-player/video-links.js"></script>
   <script src="board.js"></script>
 </body>

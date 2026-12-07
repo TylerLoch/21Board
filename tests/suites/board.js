@@ -5,7 +5,7 @@ module.exports = T => {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, renamePage, fillNote, DEV_WIDGET, DRIVE_PICK,
     readFolder, setUpSync, linkFolder, syncDev, hear, eventually, stamped, STAMPED, SITES, marked, parts, boardUp,
     VID2, YT_TITLES, D1, RK, V1, VH, VIMEO_TITLES, S1, VMSG, stubVideos, ytWin, ytLook, ytShow, picLook, picOpen,
-    picFile, PMSG, BASE, OLD_WIDGETS, addWin, keepMenu
+    picFile, PMSG, BASE, addWin, keepMenu
   } = T;
   return [
   ['Windows, data and multi-tab sync', async (browser) => {
@@ -518,6 +518,70 @@ module.exports = T => {
     ok(c.x + c.w <= n.x, `aspect-locked resize snapping causes no overlap (clock right ${c.x + c.w}, notes left ${n.x})`);
     ok(Math.abs(c.w / (c.h - 40) - 1) < 0.02, 'clock keeps its 1:1 shape');
 
+    // A shape plus a fixed height (Board21.window.setAspectRatio's extra, as for a deck and Google's toolbar): kept by a
+    // drag on a side that snaps. A new shape that would grow into the window below keeps its height instead. A bar along
+    // the bottom (setBottomBar): the bottom handles take touches only outside the window, or just above the bar where
+    // there's no room below it, and can still be dragged. Every other window's handles stay as they are.
+    const op = (ik, name, args) => page.evaluate(([ik, name, args]) => window.__board21.state.wins.get(ik).windowOp(name, args), [ik, name, args]);
+    const plusBar = r => Math.abs((r.w / (r.h - 40 - 36)) / (16 / 9) - 1) < 0.01;
+    // A mouse drag in 10 steps. Halfway, onWay(pointer) runs, and pull gives back what it gives.
+    const pull = async (from, to, onWay) => { let got; await page.mouse.move(from.x, from.y); await page.mouse.down();
+      for (let i = 1; i <= 10; i++) { const at = { x: from.x + (to.x - from.x) * i / 10, y: from.y + (to.y - from.y) * i / 10 };
+        await page.mouse.move(at.x, at.y); await page.waitForTimeout(16); if (onWay && i === 5) got = await onWay(at); }
+      await page.mouse.up(); await page.waitForTimeout(250); return got; };
+    const hit = pts => page.evaluate(pts => pts.map(([x, y]) => { const e = document.elementFromPoint(x, y); return !e ? 'nothing' : e.classList.contains('grip') ? e.className.split(' ').find(c => c.length <= 2 && c !== 'at') : e.tagName.toLowerCase(); }), pts);
+    await setRect('clock:1', { x: 100, y: 100, w: 300, h: 340 });
+    await op('notes:1', 'setAspectRatio', [16 / 9, { extra: 36 }]);
+    await setRect('notes:1', { x: 700, y: 100, w: 320, h: 256 }); await page.waitForTimeout(250);
+    await page.evaluate(() => window.__board21.focusWin('notes:1')); await page.waitForTimeout(250);
+    const ns = await page.locator('.win[data-ikey="notes:1"] .grip.s').boundingBox();
+    await page.mouse.move(ns.x + ns.width / 2, ns.y + ns.height / 2); await page.mouse.down();
+    for (let i = 1; i <= 10; i++) { await page.mouse.move(ns.x + ns.width / 2, ns.y + ns.height / 2 + i * 7.6); await page.waitForTimeout(16); }
+    await page.mouse.up(); await page.waitForTimeout(250);
+    let x = await disp('notes:1');
+    ok(x.y + x.h === 440 && plusBar(x), `a 16:9 shape plus 36 px: its bottom snaps to the Clock’s and the shape holds (${x.w} × ${x.h}, bottom ${x.y + x.h})`);
+    await op('notes:1', 'setAspectRatio', [16 / 9]);
+    await setRect('notes:1', { x: 700, y: 100, w: 480, h: 310 });
+    await setRect('clock:1', { x: 700, y: 418, w: 300, h: 340 }); await page.waitForTimeout(250);
+    await op('notes:1', 'setAspectRatio', [16 / 9, { extra: 36 }]); await page.waitForTimeout(400);
+    x = await disp('notes:1');
+    ok(x.y + x.h <= 418 && x.h === 310 && plusBar(x), `a new shape that would grow into the window 8 px below keeps its height, and narrows to fit (${x.w} × ${x.h}, bottom ${x.y + x.h}, the Clock’s top 418)`);
+    await setRect('clock:1', { x: 100, y: 100, w: 300, h: 340 });
+    await op('notes:1', 'setBottomBar', [36]);
+    await setRect('notes:1', { x: 700, y: 100, w: 469, h: 340 }); await page.waitForTimeout(250);
+    await page.evaluate(() => window.__board21.focusWin('notes:1')); await page.waitForTimeout(250);
+    x = await disp('notes:1');
+    const B = x.y + x.h;
+    let got = await hit([[x.x + 12, B - 18], [x.x + 8, B - 8], [x.x + x.w / 2, B - 6], [x.x + x.w - 10, B - 8], [x.x - 6, B + 6], [x.x + x.w / 2, B + 8], [x.x + x.w + 6, B + 6], [x.x + 1, B - 1], [x.x + x.w - 1, B - 1]]);
+    ok(got.join() === 'iframe,iframe,iframe,iframe,sw,s,se,sw,se', `with a bottom bar, inside the window’s bottom the widget gets every touch, and the bottom handles are just outside, up to its rounded corners (${got.join()})`);
+    // (Halfway, the bar changes, as Google's toolbar takes two rows in a narrow frame.)
+    const half = await pull({ x: x.x - 6, y: B + 6 }, { x: x.x - 6 - 40, y: B + 6 }, async () => {
+      await op('notes:1', 'setBottomBar', [68]); await page.waitForTimeout(100); const d = await disp('notes:1'); await op('notes:1', 'setBottomBar', [36]); return d; });
+    const x2 = await disp('notes:1');
+    ok(x2.w > x.w && plusBar(x2) && half.w > x.w + 5, `the bottom-left handle still resizes it, from outside, and a bar that changes mid-drag leaves the window where the drag has it (${x.w}, ${half.w} halfway, then ${x2.w} wide)`);
+    await setRect('notes:1', { x: 700, y: 2000, w: 469, h: 340 }); await page.waitForTimeout(250);
+    await page.evaluate(() => window.__board21.focusWin('notes:1')); await page.waitForTimeout(250);
+    x = await disp('notes:1');
+    const atB = await page.evaluate(() => document.querySelector('.win[data-ikey="notes:1"]').classList.contains('at-b'));
+    const bb = x.y + x.h;
+    got = await hit([[x.x + 12, bb - 18], [x.x + x.w / 2, bb - 6], [x.x + x.w - 12, bb - 18], [x.x + 6, bb - 42], [x.x + x.w / 2, bb - 40], [x.x + x.w - 6, bb - 42]]);
+    ok(atB && got.join() === 'iframe,iframe,iframe,sw,s,se', `at the board’s bottom edge, the bottom handles sit just above the bar (${atB ? '' : 'not at the edge; '}${got.join()})`);
+    const under = await pull({ x: x.x + x.w / 2, y: bb - 40 }, { x: x.x + x.w / 2, y: bb - 100 }, async at => {
+      const g = await page.locator('.win[data-ikey="notes:1"] .grip.s').boundingBox(); return !!g && at.y >= g.y && at.y <= g.y + g.height; });
+    const x3 = await disp('notes:1');
+    ok(x3.h < x.h && plusBar(x3) && under, `and the bottom handle still resizes it there, staying under the pointer once the window leaves the edge (${x.h} → ${x3.h} tall${under ? '' : '; it left the pointer'})`);
+    const v = await page.evaluate(() => window.__board21.boundsRect());
+    await setRect('notes:1', { x: 700, y: v.y + v.h - 8 - 340, w: 469, h: 340 }); await page.waitForTimeout(250);
+    x = await disp('notes:1');
+    const lb = x.y + x.h;
+    got = await hit([[x.x + 12, lb - 18], [x.x + x.w / 2, lb - 6], [x.x + x.w - 12, lb - 18], [x.x + 6, lb - 42], [x.x + x.w / 2, lb - 40], [x.x + x.w - 6, lb - 42]]);
+    ok(got.join() === 'iframe,iframe,iframe,sw,s,se', `8 px above the board’s bottom edge, with no room below, they sit just above the bar too (${got.join()})`);
+    await page.evaluate(() => window.__board21.focusWin('clock:1')); await page.waitForTimeout(250);
+    const cr = await disp('clock:1');
+    got = await hit([[cr.x + 8, cr.y + cr.h - 8], [cr.x + cr.w / 2, cr.y + cr.h - 4], [cr.x + cr.w - 8, cr.y + cr.h - 8]]);
+    ok(got.join() === 'sw,s,se', `a window with no bottom bar keeps its handles as they are, inside its corners too (${got.join()})`);
+    await op('notes:1', 'setBottomBar', [0]); await op('notes:1', 'setAspectRatio', [null]);
+
     // The open window-menu button is visible against the focused title tint.
     await page.click('.win[data-ikey="clock:1"] .win-label'); await page.waitForTimeout(200);
     const bgs = await page.evaluate(() => [getComputedStyle(document.querySelector('.win[data-ikey="clock:1"] .win-label')).backgroundColor, getComputedStyle(document.querySelector('.win[data-ikey="clock:1"] .win-title')).backgroundColor]);
@@ -717,6 +781,38 @@ module.exports = T => {
     }
     ok(kinds.join() === 'roomy,compact,compact tight', `in a roomy, a compact, and a tight menu (${kinds.join(' | ')})`);
     await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(200);
+    // More than 6 go in two rows, each from the left, the columns in line: 11 as 6 over 5, in order. Six or fewer
+    // stay one row (above). In a roomy, a compact, and a tight menu, “10” and “11” inside their circles, the chosen one’s
+    // ring clear of the row below, and no scrolling.
+    const ELEVEN = { id: 'n', label: 'Number', choices: Array.from({ length: 11 }, (_, i) => ({ id: 'n:' + (i + 1), label: String(i + 1), checked: i === 3 })) };
+    const rows2 = () => page.evaluate(() => {
+      const m = document.getElementById('menu'), box = document.querySelector('#menu .menu-choices'), pad = parseFloat(getComputedStyle(box).paddingLeft), left = box.getBoundingClientRect().left + pad;
+      const bs = [...document.querySelectorAll('#menu .menu-choice')].map(b => { const r = document.createRange(); r.selectNodeContents(b); const c = b.getBoundingClientRect();
+        return { t: b.textContent, top: c.top, bottom: c.bottom, left: c.left, w: r.getBoundingClientRect().width, room: c.width, on: b.getAttribute('aria-checked') === 'true',
+          ring: Math.max(0, ...getComputedStyle(b).boxShadow.split(/,(?![^(]*\))/).filter(s => !/inset/.test(s)).map(s => parseFloat((s.match(/-?[\d.]+px/g) || [])[3]) || 0)) }; });
+      const rows = [];
+      for (const b of bs) { const row = rows.find(r => Math.abs(r[0].top - b.top) < 1); if (row) row.push(b); else rows.push([b]); }
+      const on = bs.find(b => b.on), below = on && rows.find(r => r[0].top > on.bottom);
+      return { cls: m.className.replace(/\b(menu|open)\b/g, '').trim() || 'roomy', rows: rows.map(r => r.map(b => b.t).join(' ')), order: bs.map(b => b.t).join(' '),
+        lined: rows.every(r => Math.abs(r[0].left - left) < 0.5 && r.every((b, i) => Math.abs(b.left - rows[0][i].left) < 0.5)) && rows.every((r, i) => !i || r[0].top > rows[i - 1][0].bottom),
+        inside: bs.filter(b => b.t.length > 1).every(b => b.w <= b.room * 0.8 + 0.5), clear: !!below && below[0].top - on.bottom >= on.ring && on.ring >= 5,
+        scrolls: m.scrollHeight > m.clientHeight + 1 };
+    });
+    const seen2 = [];
+    for (let pad = 0; pad <= 22 && seen2.length < KINDS.length; pad = pad ? pad + 1 : 10) {
+      await setMenu(Array.from({ length: pad }, (_, i) => ({ id: 'i' + i, label: 'Item ' + i })).concat([ELEVEN])); await page.waitForTimeout(200); await openMenu();
+      const R = await rows2();
+      if (R.cls !== KINDS[seen2.length]) { await closeMenu(); continue; }
+      seen2.push(R.cls);
+      ok(R.rows.join(' / ') === '1 2 3 4 5 6 / 7 8 9 10 11' && R.order === '1 2 3 4 5 6 7 8 9 10 11' && R.lined && R.inside && R.clear && !R.scrolls,
+        `${R.cls} menu: 11 choices in two rows from the left, 6 over 5, the columns in line and in order; “10” and “11” inside their circles; the ring on 4 clear of the row below; no scrolling (${JSON.stringify(R)})`);
+      await closeMenu();
+    }
+    ok(seen2.join() === KINDS.join(), `two rows in a roomy, a compact, and a tight menu (${seen2.join(' | ')})`);
+    await setMenu([{ ...ELEVEN, choices: ELEVEN.choices.slice(0, 7) }]); await page.waitForTimeout(200); await openMenu();
+    const seven = await rows2();
+    ok(seven.rows.join(' / ') === '1 2 3 4 / 5 6 7' && seven.lined, `7 choices: 4 over 3 (${seven.rows.join(' / ')})`);
+    await closeMenu();
     await setMenu([{ id: 'r', label: 'Long', choices: [{ id: 'x'.repeat(200), label: '9' }] }]); await page.waitForTimeout(200);
     ok((await page.evaluate(() => window.__board21.state.wins.get('notes:1').menuItems[0].choices[0].id.length)) === 64, 'an id is cut to 64 characters');
     // The row counts as one of the 24 items.
@@ -755,6 +851,8 @@ module.exports = T => {
     await dctx.close();
     const aiPrompt = fs.readFileSync(path.join(ROOT, 'docs', 'AI-PROMPT.md'), 'utf8');
     ok(/- \[ \] Menu: [^\n]*swatches `#hex` and choices of 3 characters or fewer/.test(aiPrompt), 'docs/AI-PROMPT.md’s checklist has the row of choices');
+    const aiFile = require(path.join(ROOT, 'tools', 'ai-prompt.js'));
+    ok(aiFile.current() === aiFile.fullPrompt(aiPrompt) && /^# Build a 21Board widget\n/.test(aiFile.current()), 'docs/21Board-AI-prompt.md is the full prompt in docs/AI-PROMPT.md, and nothing else (node tools/ai-prompt.js)');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   // A choice in a window menu keeps it open, so the teacher can make another: an on/off row, a choice, and a number row
@@ -1237,8 +1335,8 @@ module.exports = T => {
     ok(await eventually(async () => await emptyTT() === 'Add activity'), `Task Timer with no activities says “Add activity”, with no hint (${await emptyTT()})`);
     await tt.locator('#btn-playpause').click();
     await tt.locator('#view-edit:not(.hidden)').waitFor();
-    const ed = await tt.locator('html').evaluate(() => [document.querySelector('.edit-header-title').textContent, document.querySelector('.total-time-label').textContent, document.getElementById('btn-mode-sum').textContent.replace(/:.*/, ''), document.getElementById('btn-mode-custom').textContent, ...Array.from(document.querySelectorAll('.editor-footer button'), b => b.textContent)].join(' | '));
-    ok(ed === '📅 Schedule | ⏱ Total time | Activities | Fixed time | + Add activity', `Task Timer’s editor: short labels, plain words on the Total time buttons, and Play sound moved to its menu (${ed})`);
+    const ed = await tt.locator('html').evaluate(() => [document.querySelector('.total-time-label').textContent, document.getElementById('btn-mode-sum').textContent.replace(/:.*/, ''), document.getElementById('btn-mode-custom').textContent, ...Array.from(document.querySelectorAll('.editor-footer button'), b => b.textContent)].join(' | '));
+    ok(ed === '⏱ Total time | Activities | Fixed time | + Add activity', `Task Timer’s editor: short labels, plain words on the Total time buttons, and Play sound moved to its menu (${ed})`);
 
     // Settings › Board Sync with one, two and three other devices: the latest change, and which device made it.
     const shared = await page.evaluate(() => {
@@ -1925,9 +2023,14 @@ module.exports = T => {
     await page.click('.picker-btn.left'); await page.waitForSelector('#panel.open');
     add('the Widget Picker', await page.locator('#panel').innerText());
     add('the Widget Picker (tooltips)', (await page.locator('#panel').evaluate(r => Array.from(r.querySelectorAll('[title], [aria-label], [aria-description]'), e => ['title', 'aria-label', 'aria-description'].map(a => e.getAttribute(a) || '').join('\n')))).join('\n'));
+    // Widgets taken out of the registry: no tile and no catalog entry in Developer mode either. The widgets they copied
+    // keep their tiles. (Their saved windows and pins: the SDK suite; Board Sync: its merging suite.)
+    const removed = await page.evaluate(ids => ({ listed: window.__board21.catalog().filter(w => ids.includes(w.id)).map(w => w.id), tiles: ids.filter(id => document.querySelector(`#panel [data-widget="${id}"]`)),
+      kept: ['timer', 'task-timer', 'first-then-board'].filter(id => document.querySelector(`#panel [data-widget="${id}"]`)) }), ['timer-old', 'task-timer-old', 'first-then-board-old']);
+    ok(!removed.listed.length && !removed.tiles.length && removed.kept.length === 3, `Developer mode on: the removed widgets have no tile and aren’t in the catalog, and the Timer, Task Timer, and First/Then Board have theirs (${JSON.stringify(removed)})`);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     // Each built-in widget as it opens (district apps are other sites), and its window menu.
-    const built = (await B(() => window.__board21.catalog().filter(w => !w.external && !w.dev).map(w => w.id))).filter(id => !OLD_WIDGETS.includes(id));   // TEMPORARY: task-timer-old, first-then-board-old, timer-old (not the Old widgets)
+    const built = await B(() => window.__board21.catalog().filter(w => !w.external && !w.dev).map(w => w.id));
     for (const id of built) {
       const ik = await B(new Function(`return window.__board21.openWidget(${JSON.stringify(id)}, { fresh: true })`));
       if (!await connected(ik)) { ok(false, `${id} opens`); continue; }

@@ -496,6 +496,38 @@
   "note": "A ✕ that removes a row."
  },
  {
+  "en": "To Do (a list)",
+  "es": "Pendientes",
+  "ru": "Список дел",
+  "uk": "Список справ",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "To Do's list, for screen readers. The widget's name stays English in the Widget Picker."
+ },
+ {
+  "en": "item (on a To Do list)",
+  "es": "pendiente",
+  "ru": "дело",
+  "uk": "справа",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Add item\": \"Agregar pendiente\", \"Добавить дело\", \"Додати справу\". \"New item\": \"Nuevo pendiente\", \"Новое дело\", \"Нова справа\". es, ru, and uk match the list's name, \"Pendientes\", \"Список дел\", and \"Список справ\". Not \"tarea\", which a Mexican class reads as homework. Not \"задача\", which sounds like work or a math problem."
+ },
+ {
+  "en": "check; checked (a box)",
+  "es": "marcar; marcada",
+  "ru": "отметить; отмеченный",
+  "uk": "позначити; позначений",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Clear checked items?\": \"¿Borrar los pendientes marcados?\", \"Удалить отмеченные дела?\", \"Видалити позначені справи?\". Same verbs as \"Mark done\" (see done; finished)."
+ },
+ {
+  "en": "uncheck (a box)",
+  "es": "desmarcar",
+  "ru": "снять отметку",
+  "uk": "зняти позначку",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "To Do's menu row Uncheck all stays English for now. When it moves: \"Desmarcar todo\", \"Снять все отметки\", \"Зняти всі позначки\"."
+ },
+ {
   "en": "close (a panel or picker)",
   "es": "Cerrar",
   "ru": "Закрыть",
@@ -861,7 +893,7 @@
   "ru": "осень",
   "uk": "осінь",
   "source": "CAL-ES p1 (https://ccsd21.org/wp-content/uploads/2026/04/2026-2027-Academic-Calendar-SPA-1.pdf); CAL-RU p1 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-RUS.pdf); CAL-UK p1 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-UKR.pdf)",
-  "note": "First/Then themes. Calendars: \"Vacaciones otoño\", \"осенний\", \"Осінні канікули\"."
+  "note": "Calendars: \"Vacaciones otoño\", \"осенний\", \"Осінні канікули\"."
  },
  {
   "en": "winter",
@@ -1157,7 +1189,7 @@
   "ru": "отметить, что готово",
   "uk": "позначити як готове",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Old First/Then's ⭐. First/Then Board marks a card with a tap and shows no words for it. ru not \"как готовое\", which reads as ready-made."
+  "note": "First/Then Board marks a card with a tap and shows no words for it. ru not \"как готовое\", which reads as ready-made."
  },
  {
   "en": "swap (trade places)",

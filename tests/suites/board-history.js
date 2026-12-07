@@ -300,7 +300,10 @@ module.exports = T => {
       ['zones-check-in', { day: '2026-11-20', counts: { blue: 0, green: 0, yellow: 0, red: 0 }, undo: [[0, 1, 0, 0]] }, '', 'a Zones Check-In with every zone at 0: no line'],
       ['zones-check-in', { day: null, undo: [] }, '', 'a Zones Check-In with no counts: no line'],
       ['notes', { text: '  \n\t ' }, '', 'Notes with only spaces: no line'],
-      ['clock', null, '', 'a Clock: no line']
+      ['clock', null, '', 'a Clock: no line'],
+      ['todo', { title: 'Morning jobs', items: [{ id: 'a1', name: 'Line up', emoji: '🚶', done: true }, { id: 'a2', name: 'Snack', emoji: '🍎', done: false }, { id: 'a3', name: '', emoji: '📚', done: false }] },
+        'Line up, Snack', 'a To Do list: its items’ names, without their emoji'],
+      ['todo', { title: 'Morning jobs', items: [{ id: 'a1', name: ' ', emoji: '🚶', done: false }] }, 'Morning jobs', 'a To Do list with no names: its title']
     ];
     for (const [id, data, want, what] of CASES) {
       const got = await line(data, id);
@@ -346,7 +349,7 @@ module.exports = T => {
       const shapes = [null, undefined, [], 'text', 42, { names: 5 }, { values: '6' }, { tasks: [null] }, { expr: [{}] }, { first: 'Math' }, deep,
         { names: [null, 5, {}], tasks: 'x', values: [null], history: [null], expr: null, src: {}, active: 'constructor', text: 5, duration: '300000', first: { label: 7 }, videoId: 'x' }];
       const out = [];
-      for (const id of ['name-picker', 'calculator', 'first-then-board', 'task-timer', 'youtube-player', 'timer', 'dice', 'traffic-light', 'image', 'notes', 'zones-check-in', 'clock', 'weather', 'constructor', 'counter']) {
+      for (const id of ['name-picker', 'calculator', 'first-then-board', 'task-timer', 'youtube-player', 'timer', 'dice', 'traffic-light', 'image', 'notes', 'zones-check-in', 'clock', 'weather', 'todo', 'constructor', 'counter']) {
         shapes.forEach((d, k) => {
           try { const s = window.__board21.history.excerptOf(d, id); if (typeof s !== 'string' || s.length > 80) out.push(`${id} #${k}: ${JSON.stringify(s)}`); } catch (e) { out.push(`${id} #${k} throws ${e.message}`); }
         });

@@ -196,6 +196,20 @@
       gap: 6px;
     }
 
+    /* Keep going, at the left of the editor's head: the menu's row as a checkbox in the accent, with its hint under it.
+       The box and the words take the tap, 48 px or more, and the head beside them doesn't. The real checkbox lies over
+       them, unseen. */
+    #view-edit .edit-header { gap: 10px; }
+    .keep { position: relative; flex: 0 1 auto; min-width: 0; min-height: 48px; gap: 12px; cursor: pointer; }
+    .keep input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; appearance: none; -webkit-appearance: none; pointer-events: none; }
+    .keep-box { flex: none; width: 26px; height: 26px; border-radius: 7px; border: 2px solid var(--b21-muted); background: var(--b21-bg); color: var(--b21-on-accent); display: grid; place-items: center; }
+    .keep-box svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
+    .keep input:checked + .keep-box { background: var(--b21-accent); border-color: var(--b21-accent); }
+    .keep input:checked + .keep-box svg { visibility: visible; }
+    .keep input:focus-visible + .keep-box { outline: 3px solid var(--b21-accent); outline-offset: 2px; }
+    .keep-words { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+    .keep-hint { font-size: clamp(0.75rem, 1.9vmin, 0.88rem); font-weight: 400; line-height: 1.25; color: var(--b21-muted); }
+
     #tasks-list {
       flex: 1;
       overflow-y: auto;
@@ -565,7 +579,12 @@
     <!-- View 2: Schedule & Time Editor -->
     <div id="view-edit" class="view hidden">
       <div class="edit-header">
-        <div class="edit-header-title"><span>📅 <span data-t="edit.title">Schedule</span></span></div>
+        <label class="edit-header-title keep">
+          <input type="checkbox" id="keep-going" checked aria-labelledby="keep-label" aria-describedby="keep-hint">
+          <span class="keep-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+          <span class="keep-words"><span id="keep-label" data-t="edit.keep">Keep going</span>
+            <span id="keep-hint" class="keep-hint" data-t="edit.keep.hint">The next activity starts by itself.</span></span>
+        </label>
         <button type="button" class="done-pill" onclick="doneEditor()" data-t="b21.done">Done</button>
       </div>
 
@@ -802,16 +821,18 @@
 
     // Config (Board21.saveConfig): { sound, warn, warnSound, autoNext }. sound: 'chime', 'beep', 'bell', 'marimba', 'gentle',
     // 'alarm', or 'off', and Chime when none is saved. warn: the warning in minutes, 0 (Off), 1, 2, or 5, and 2 when none is
-    // saved. warnSound: true for a soft tone as the warning starts, off at first. autoNext: Keep going, true to start the
-    // next activity by itself at time's up, off at first. A Task Timer from before has no config: each reads its default.
+    // saved. warnSound: true for a soft tone as the warning starts, off at first. autoNext: Keep going, which starts the
+    // next activity by itself at time's up, on unless it's saved false. It's saved true as the window opens, if it isn't
+    // saved yet, because an older 21Board on another device reads none as off. The menu's row and the editor's checkbox
+    // both change it. A Task Timer from before has no config: each reads its default.
     // Every key is kept, and each is checked when it is read. (board.js reads warn the same way for the Traffic Light, in
-    // Timers.taskWarnMin: keep the two in step.)
+    // Timers.taskWarnMin, and autoNext in Timers.keepGoing: keep them in step.)
     const WARNS = [0, 1, 2, 5];
     const readConfig = c => (c && typeof c === 'object' && !Array.isArray(c) ? Object.assign({}, c) : {});
     const soundName = () => (config.sound === false || config.sound === 'off' ? 'off' : Object.prototype.hasOwnProperty.call(SOUNDS, config.sound) ? config.sound : 'chime');
     const warnMin = () => (WARNS.includes(config.warn) ? config.warn : 2);
     const warnSoundOn = () => config.warnSound === true;
-    const autoNext = () => config.autoNext === true;
+    const autoNext = () => config.autoNext !== false;
 
     // Puts a sound's notes on `ctx`, to start at its time `when`, out through `to` (the speakers, by default). Answers
     // { at, end, out }: `out` carries the notes on (disconnect it to call the sound off).
@@ -1029,6 +1050,9 @@
       const appData = await Board21.ready();
       state = readState(appData && appData.data);
       config = readConfig(appData && appData.config);
+      // Keep going saved on, so an older 21Board on another device keeps going too. (Else each device ends the activity its
+      // own way, and Board Sync keeps both as two windows.)
+      if (typeof config.autoNext !== 'boolean') { config.autoNext = true; Board21.saveConfig(config); }
       inks();
       // Ended while 21Board was closed, or time's up already showed: shown, but never rung. (With Keep going, each
       // activity whose end passed meanwhile.)
@@ -1625,6 +1649,7 @@
     function render(force) {
       const k = kind();
       updateMenu();
+      $('keep-going').checked = autoNext();   // (the editor's Keep going, as the menu's row shows it)
       const title = titleText();
       if (title !== titleWas) { titleWas = title; Board21.window.setTitle(title); }
       if (state.view !== 'timer') return;
@@ -2452,7 +2477,10 @@
     // "10" isn't saved to every copy.) − and + step the box beside them, and faster while held. Enter leaves a name box.
     function setupEditor() {
       const edit = document.getElementById('view-edit'), list = document.getElementById('tasks-list');
+      // Keep going: the menu's row, saved at once as the menu saves it. It isn't part of the schedule, or of Undo.
+      document.getElementById('keep-going').addEventListener('change', e => { config.autoNext = e.target.checked; Board21.saveConfig(config); settled(); });
       edit.addEventListener('input', e => {
+        if (e.target.id === 'keep-going') return;
         const card = e.target.closest && e.target.closest('.task-card');
         if (card && e.target.classList.contains('task-name')) {
           nameMore(card); fitName(e.target); saveEdits();   // (its ⋯ follows the name at once)
@@ -2932,9 +2960,10 @@
     }
 
     // ---- An activity's emoji, from the emoji picker the board draws beside the window (Board21.pickEmoji): its picture
-    // tapped, Enter or a tap away in Type a name's row, or Done asking. A pick saves at once, and a card's row keeps its
-    // card. Closed with none (✕, Escape, or a tap outside), nothing changes. close: Done asked, so the editor closes next,
-    // whatever the answer. Asked again before an answer, only the last ask counts.
+    // tapped, Enter or a tap away in Type a name's row, or Done asking. Its search starts with the activity's name, when
+    // the name has words. A pick saves at once, and a card's row keeps its card. Closed with none (✕, Escape, or a tap
+    // outside), nothing changes. close: Done asked, so the editor closes next, whatever the answer. Asked again before an
+    // answer, only the last ask counts.
     // Type a name's rows (follows) have the emoji Board21.suggestEmoji finds for their name, once typing pauses: whole
     // words only, from 3 letters, or ✨. Each until its emoji is picked, while the editor is open.
     let follows = new Set(), followTimer = 0, pickFor = null, picks = 0;
@@ -2948,7 +2977,8 @@
       const row = ask === picks && state.view === 'edit' ? rowOf(pickFor) : null;
       // (asked from its name box, the keyboard comes back to the row's picture)
       if (row && (!document.activeElement || document.activeElement === document.body)) row.querySelector('.btn-emoji-picker').focus({ preventScroll: true });
-      const ch = row ? await Board21.pickEmoji({ value: row.dataset.emoji, title: Board21.t('card.emoji') }) : null;
+      const name = row ? row.querySelector('.task-name').value.trim() : '';
+      const ch = row ? await Board21.pickEmoji({ value: row.dataset.emoji, title: Board21.t('card.emoji'), search: /[\p{L}\p{N}]/u.test(name) ? name : '' }) : null;
       if (ask !== picks) return;
       const t = pickFor, at = rowOf(t);
       pickFor = null;

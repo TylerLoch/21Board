@@ -207,6 +207,10 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | running; paused (a timer's state) | en marcha; en pausa | идёт; на паузе | триває; на паузі | — | Inside a window. The title bar's Running and Paused stay English. Not the Pause button: "Pausar", "Пауза", "Пауза". |
 | add (to a list) | agregar | добавить | додати | — | Not the math "sumar", "сложить" (see plus; add). "Add activity": "Agregar actividad", "Добавить занятие", "Додати заняття". "Add names": "Agregar nombres", "Добавить имена", "Додати імена". Mexico "agregar", not "añadir". |
 | delete | Eliminar | Удалить | Видалити | — | A ✕ that removes a row. |
+| To Do (a list) | Pendientes | Список дел | Список справ | — | To Do's list, for screen readers. The widget's name stays English in the Widget Picker. |
+| item (on a To Do list) | pendiente | дело | справа | — | "Add item": "Agregar pendiente", "Добавить дело", "Додати справу". "New item": "Nuevo pendiente", "Новое дело", "Нова справа". es, ru, and uk match the list's name, "Pendientes", "Список дел", and "Список справ". Not "tarea", which a Mexican class reads as homework. Not "задача", which sounds like work or a math problem. |
+| check; checked (a box) | marcar; marcada | отметить; отмеченный | позначити; позначений | — | "Clear checked items?": "¿Borrar los pendientes marcados?", "Удалить отмеченные дела?", "Видалити позначені справи?". Same verbs as "Mark done" (see done; finished). |
+| uncheck (a box) | desmarcar | снять отметку | зняти позначку | — | To Do's menu row Uncheck all stays English for now. When it moves: "Desmarcar todo", "Снять все отметки", "Зняти всі позначки". |
 | close (a panel or picker) | Cerrar | Закрыть | Закрити | — | The ✕ of the emoji picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it. |
 | search | Buscar | Поиск | Пошук | — | "Search emoji": "Buscar emoji", "Поиск эмодзи", "Пошук емодзі". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено". "Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста". |
 | recent (a picker's first tab) | Recientes | Недавние | Нещодавні | — | First/Then Board's card picker and the emoji picker: the ones used last, newest first. A plural that fits cards or emoji. |
@@ -267,7 +271,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 
 | English | Español (MX/US) | Русский | Українська | Source | Note |
 | --- | --- | --- | --- | --- | --- |
-| fall; autumn | otoño | осень | осінь | CAL-ES p1, CAL-RU p1, CAL-UK p1 | First/Then themes. Calendars: "Vacaciones otoño", "осенний", "Осінні канікули". |
+| fall; autumn | otoño | осень | осінь | CAL-ES p1, CAL-RU p1, CAL-UK p1 | Calendars: "Vacaciones otoño", "осенний", "Осінні канікули". |
 | winter | invierno | зима | зима | CAL-ES p2, CAL-RU p2, CAL-UK p2 |  |
 | spring | primavera | весна | весна | CAL-ES p2, CAL-RU p2, CAL-UK p2 |  |
 | summer | verano | лето | літо | — |  |
@@ -314,7 +318,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | --- | --- | --- | --- | --- | --- |
 | card (picture card) | tarjeta | карточка | картка | — | First/Then Board's picture cards. Not es "carta", nor ru "карта", a map or a playing card. |
 | theme (colors) | tema | тема | тема | — | A widget's set of colors. es masculine: "Clásico". |
-| mark done (a card or a task) | marcar como listo | отметить, что готово | позначити як готове | — | Old First/Then's ⭐. First/Then Board marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made. |
+| mark done (a card or a task) | marcar como listo | отметить, что готово | позначити як готове | — | First/Then Board marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made. |
 | swap (trade places) | intercambiar | поменять местами | поміняти місцями | — | ru and uk need "местами", "місцями": without it, "поменять X и Y" reads as replace them. |
 | routine (card group) | Rutina | Режим | Режим дня | — | uk "Режим" alone reads as a mode or a setting. |
 | reward | premio | награда | нагорода | — | First/Then Board's card group. |

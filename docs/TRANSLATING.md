@@ -2,7 +2,7 @@
 
 For translators and reviewers. Each widget's words are in its `words.js`, with all four languages side by side. The
 common words, such as Start and Reset, are in `sdk/board21.js`. The words around a widget running as its own app are
-in `sdk/app-words.js`.
+in `sdk/app-words.js`. The board's own words are in `board-words.js`, in English for now.
 
 Use the words in [GLOSSARY.md](GLOSSARY.md). They're the ones CCSD21 uses.
 
@@ -89,6 +89,11 @@ where your language needs it.
 2. Open the Timer in Russian at <https://tylerloch.github.io/21Board/widgets/timer/index.html#b21-bare&b21-lang=ru>.
    For another widget, change `timer` to its folder. For another language, change `ru` to `es` or `uk`. Read every
    word at the window's smallest size. On the board, tap the window's name ⌄, then Language.
+
+**For IT.** `node tools/words.js` names each new word written in board.js. Give it a row in board-words.js.
+tools/words-left.json lists the words still waiting for one. `--left` counts them, and `--left --write` takes out the
+ones that moved. The list only shrinks. A board row that only looks like a list to the comma check takes `noList: true`.
+It lets one “and” or “or” through in each form, such as “To leave, restart the device or ask your school’s IT.”
 
 ## The Sheet
 

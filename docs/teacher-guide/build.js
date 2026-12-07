@@ -36,9 +36,47 @@ const tile = id => { if (!tiles[id]) throw new Error('No tile for ' + id); retur
 const icon = (id, sm) => `<span class="ticon${sm ? ' sm' : ''}" style="--c:${tile(id).color}" aria-hidden="true">${tile(id).icon}</span>`;
 // (A hyphenated word stays on one line: "Zones / Check-In", as in the Widget Picker.)
 const tileName = name => name.replace(/[^\s-]+(?:-[^\s-]+)+/g, w => `<span class="nobr">${w}</span>`);
-t = t.replace(/\{\{tile:([\w-]+)\}\}/g, (m, id) => `<a class="tile" href="#w-${id}">${icon(id)}<span>${tileName(tile(id).name)}</span></a>`);
+// A tile also shows its card's line, the <p> under the name in the card's head, word for word, so the two agree.
+// It looks only inside that card, up to its own </article> and never past the next <article>, and only inside the
+// head, before the head's first </div>. Tiles are plain, so the line leaves any bold behind. The tiles are filled in
+// last, after the spaces that don't break, so a tile's line keeps the same ones as its card.
+const cardLine = id => {
+  const card = new RegExp(`<article class="w" id="w-${id}">((?:(?!</?article\\b)[\\s\\S])*)</article>`).exec(t);
+  const m = card && /<div class="head">(?:(?!<\/div>)[\s\S])*?<p>((?:(?!<\/p>)[\s\S])*)<\/p>/.exec(card[1]);
+  if (!m || !m[1].trim()) throw new Error('No card line for ' + id);
+  return m[1].replace(/<\/?b>/g, '');
+};
 t = t.replace(/\{\{icon:([\w-]+)\}\}/g, (m, id) => icon(id, true));
 
+// A sign never sits alone at the end or start of a line. In the words between tags, ⌄ keeps to the word before it,
+// and ‹ and ▶ to the word after them, with a space that doesn't break. › in a path keeps to the next step. A › you
+// tap, with plain words after it, keeps to the word before it: "tap › under them", "‹ Page › at the end".
+const words = (html, f) => html.replace(/>[^<]+</g, f);
+t = words(t, s => s.replace(/ ⌄/g, ' ⌄').replace(/([‹▶]) /g, '$1 ')
+  .replace(/ › (?=\p{Ll})/gu, ' › ').replace(/› (?!\p{Ll})/gu, '› '));
+
+// In a card, math stays on one line: a number keeps the signs and "of" beside it ("15% of 80 = 12"), "press =" stays
+// together, and "Grade" keeps its number. In a card's line, "a" keeps to the word after it.
+const math = s => s.replace(/(\d%?) ([=+−×÷%]|of) (?=\d)/g, '$1 $2 ');
+t = t.replace(/<article class="w"[\s\S]*?<\/article>/g, card => words(card, s => math(math(s))
+  .replace(/ = (?=\p{Ll})/gu, ' = ').replace(/\bGrade (?=\d)/g, 'Grade '))
+  .replace(/(<div class="head">(?:(?!<\/div>)[\s\S])*?<p)(>(?:(?!<\/p>)[\s\S])*<\/p>)/,
+    (m, open, line) => open + words(line, s => s.replace(/\b([Aa]) /g, '$1 '))));
+
+// Beside a card's picture, text-wrap: pretty can't keep a word from sitting alone on the last line. So in each card,
+// the last two words of every line item and paragraph stay together, when it has three words or more.
+const lastTwo = body => {
+  const parts = body.split(/(<[^>]*>)/);
+  if (parts.filter((x, i) => i % 2 === 0).join('').split(' ').length < 3) return body;
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    const at = i % 2 === 0 ? parts[i].lastIndexOf(' ') : -1;
+    if (at >= 0) { parts[i] = parts[i].slice(0, at) + '\u00a0' + parts[i].slice(at + 1); break; }
+  }
+  return parts.join('');
+};
+t = t.replace(/<article class="w"[\s\S]*?<\/article>/g, card => card.replace(/(<(li|p)\b[^>]*>)([\s\S]*?)(<\/\2>)/g, (m, open, tag, body, close) => open + lastTwo(body) + close));
+
+t = t.replace(/\{\{tile:([\w-]+)\}\}/g, (m, id) => `<a class="tile" href="#w-${id}">${icon(id)}<span class="tname">${tileName(tile(id).name)}</span><span class="tline">${cardLine(id)}</span></a>`);
 const left = t.replace(/__proto__/g, '').match(/\{\{|__[A-Z]+__/);
 if (left) throw new Error('Unfilled placeholder: ' + left[0]);
 

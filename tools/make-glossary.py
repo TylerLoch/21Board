@@ -176,6 +176,14 @@ add(C, 'running; paused (a timer\'s state)', 'en marcha; en pausa', 'идёт; �
 add(C, 'add (to a list)', 'agregar', 'добавить', 'додати', [],
     'Not the math "sumar", "сложить" (see plus; add). "Add activity": "Agregar actividad", "Добавить занятие", "Додати заняття". "Add names": "Agregar nombres", "Добавить имена", "Додати імена". Mexico "agregar", not "añadir".')
 add(C, 'delete', 'Eliminar', 'Удалить', 'Видалити', [], 'A ✕ that removes a row.')
+add(C, 'To Do (a list)', 'Pendientes', 'Список дел', 'Список справ', [],
+    'To Do\'s list, for screen readers. The widget\'s name stays English in the Widget Picker.')
+add(C, 'item (on a To Do list)', 'pendiente', 'дело', 'справа', [],
+    '"Add item": "Agregar pendiente", "Добавить дело", "Додати справу". "New item": "Nuevo pendiente", "Новое дело", "Нова справа". es, ru, and uk match the list\'s name, "Pendientes", "Список дел", and "Список справ". Not "tarea", which a Mexican class reads as homework. Not "задача", which sounds like work or a math problem.')
+add(C, 'check; checked (a box)', 'marcar; marcada', 'отметить; отмеченный', 'позначити; позначений', [],
+    '"Clear checked items?": "¿Borrar los pendientes marcados?", "Удалить отмеченные дела?", "Видалити позначені справи?". Same verbs as "Mark done" (see done; finished).')
+add(C, 'uncheck (a box)', 'desmarcar', 'снять отметку', 'зняти позначку', [],
+    'To Do\'s menu row Uncheck all stays English for now. When it moves: "Desmarcar todo", "Снять все отметки", "Зняти всі позначки".')
 add(C, 'close (a panel or picker)', 'Cerrar', 'Закрыть', 'Закрити', [],
     'The ✕ of the emoji picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it.')
 add(C, 'search', 'Buscar', 'Поиск', 'Пошук', [],
@@ -258,7 +266,7 @@ for i, (en, es, ru, uk, rug, ukg) in enumerate(MO):
     add(C, en, es, ru, uk, ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], n)
 
 C = 'Seasons'
-add(C, 'fall; autumn', 'otoño', 'осень', 'осінь', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], 'First/Then themes. Calendars: "Vacaciones otoño", "осенний", "Осінні канікули".')
+add(C, 'fall; autumn', 'otoño', 'осень', 'осінь', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], 'Calendars: "Vacaciones otoño", "осенний", "Осінні канікули".')
 add(C, 'winter', 'invierno', 'зима', 'зима', ['CAL-ES p2', 'CAL-RU p2', 'CAL-UK p2'], '')
 add(C, 'spring', 'primavera', 'весна', 'весна', ['CAL-ES p2', 'CAL-RU p2', 'CAL-UK p2'], '')
 add(C, 'summer', 'verano', 'лето', 'літо', [], '')
@@ -314,7 +322,7 @@ add(C, 'card (picture card)', 'tarjeta', 'карточка', 'картка', [],
     'First/Then Board\'s picture cards. Not es "carta", nor ru "карта", a map or a playing card.')
 add(C, 'theme (colors)', 'tema', 'тема', 'тема', [], 'A widget\'s set of colors. es masculine: "Clásico".')
 add(C, 'mark done (a card or a task)', 'marcar como listo', 'отметить, что готово', 'позначити як готове', [],
-    'Old First/Then\'s ⭐. First/Then Board marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made.')
+    'First/Then Board marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made.')
 add(C, 'swap (trade places)', 'intercambiar', 'поменять местами', 'поміняти місцями', [],
     'ru and uk need "местами", "місцями": without it, "поменять X и Y" reads as replace them.')
 add(C, 'routine (card group)', 'Rutina', 'Режим', 'Режим дня', [], 'uk "Режим" alone reads as a mode or a setting.')

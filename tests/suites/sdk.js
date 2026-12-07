@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, lockBoard, unlockBoard, fillNote, DEV_WIDGET, AWAY,
     DRIVE_PICK, readFolder, eventually, readHistory, release, stamped, STAMPED, boardUp, stubVideos, picOpen,
-    picFile, drawPic, wordsOf, oneFile, setLanguage, deploy, updateCheck, BASE
+    picFile, drawPic, wordsOf, oneFile, setLanguage, deploy, updateCheck, addWin, frameNamed, BASE
   } = T;
   return [
   ['SDK, developer mode, standalone', async (browser) => {
@@ -277,6 +277,75 @@ module.exports = T => {
       ok(await op.evaluate(() => { const b = window.__board21, s = b.state; return !b.catalog().some(a => a.dev) && !s.wins.size && !s.insts.has('dev-widgets-template:1') && !('devWidgets' in s.settings); }),
         'after a reload nothing of it comes back');
       if (oerr.length) ok(false, 'no page errors on the older board: ' + oerr.join(' | '));
+      await oc.close();
+    }
+
+    // ---- A device that had Developer mode on, with a window of each widget since taken out of the registry (a timer
+    // running among them) and a pin of one, open on the page, beside a Notes pin.
+    {
+      const GONE = ['timer-old', 'task-timer-old', 'first-then-board-old'];
+      const oc = await browser.newContext({ viewport: { width: 1400, height: 860 } });
+      const op = await oc.newPage(), oerr = [];
+      op.on('pageerror', e => oerr.push(e.message));
+      await op.goto(BASE); await boardUp(op);
+      const b = await op.evaluate(() => window.__board21.state.boardId), at = Date.now();
+      const was = { duration: 300000, remaining: 300000, endsAt: at + 4000 };
+      await op.goto(BASE + 'icons/icon-192.png');   // (the board isn't running while its records are written)
+      await op.evaluate(([b, at, GONE, was]) => new Promise((res, rej) => {
+        const o = indexedDB.open('21Board');
+        o.onerror = () => rej(o.error);
+        o.onsuccess = () => {
+          const t = o.result.transaction('records', 'readwrite'), s = t.objectStore('records');
+          const rec = (key, value) => s.put({ key, type: key.split(':')[0], rev: at, updatedAt: at, by: 'older-release', value });
+          const g = s.get('settings');
+          g.onsuccess = () => s.put(Object.assign({}, g.result, { value: Object.assign({}, g.result.value, { devMode: true }) }));
+          GONE.forEach((id, k) => rec(`inst:${b}:${id}:1`, { widgetId: id, n: 1, open: true, rect: { x: 40 + k * 440, y: 60, w: 420, h: 360 }, z: k + 1, maximized: false, createdAt: at + k, wid: `${id}@${at + k}` }));
+          rec(`data:${b}:timer-old:1`, was);
+          rec(`conf:${b}:timer-old:1`, { sound: 'chime', warn: 1 });
+          rec(`data:${b}:task-timer-old:1`, { tasks: [{ emoji: '📖', name: '📖 Reading', minutes: 10, color: '#4f8ef7' }], activeIndex: 0, secondsLeft: 600, running: true, endsAt: at + 600000, alarm: false });
+          rec(`data:${b}:first-then-board-old:1`, { first: { id: 'reading', label: 'Reading' }, then: { id: 'recess', label: 'Recess' } });
+          const pin = (id, n, name, k) => rec(`pin:${id}:${n}`, { widgetId: id, n, wid: `${id}@${at + k}`, name, rect: { x: 0, y: 0, w: 420, h: 400 }, open: false, z: 0, maximized: false, createdAt: at + k });
+          pin('task-timer-old', 1, 'Morning plan', 10); pin('notes', 1, 'Reminders', 11);
+          rec(`inst:${b}:task-timer-old:1000`, { widgetId: 'task-timer-old', n: 1000, open: true, rect: { x: 60, y: 440, w: 420, h: 400 }, z: 4, maximized: false, createdAt: at + 12, wid: `task-timer-old@${at + 12}`, pin: `task-timer-old@${at + 10}` });
+          t.oncomplete = () => { o.result.close(); res(); };
+          t.onerror = () => rej(t.error);
+        };
+      }), [b, at, GONE, was]);
+      await op.goto(BASE); await boardUp(op); await op.waitForTimeout(500);
+      const st = await op.evaluate(GONE => { const s = window.__board21.state;
+        return { dev: s.settings.devMode, kept: GONE.map(id => id + ':1').concat('task-timer-old:1000').filter(k => s.insts.has(k)),
+          shown: GONE.filter(id => Array.from(s.wins.keys()).some(k => k.startsWith(id + ':')) || document.querySelector(`.win[data-ikey^="${id}:"]`)) }; }, GONE);
+      ok(st.dev && st.kept.length === 4 && !st.shown.length, `their windows are kept but not shown on the board (${JSON.stringify(st)})`);
+      await op.click('.picker-btn.left'); await op.waitForSelector('#panel.open');
+      const pk = await op.evaluate(() => ({ pins: Array.from(document.querySelectorAll('#panel .pin-tile'), t => t.getAttribute('aria-label')), counted: window.__board21.pins.shown().length }));
+      ok(pk.pins.join() === 'Reminders' && pk.counted === 1, `the Widget Picker opens: its Pinned section leaves the removed widget’s pin out, and doesn’t count it (${JSON.stringify(pk)})`);
+      await op.keyboard.press('Escape'); await op.waitForTimeout(200);
+      const vid = await op.evaluate(() => window.__board21.history.save('With removed widgets'));
+      await openSettings(op, ['saved']);
+      const rows = () => op.$$eval('#grp-saved .inst', els => els.map(e => ({ text: e.innerText.replace(/\s+/g, ' ').trim(), del: (e.querySelector('[data-act="inst-delete"]') || {}).dataset?.val || '', open: !!e.querySelector('[data-act="inst-open"]') })));
+      let list = await rows();
+      ok(GONE.every(id => list.some(r => r.del === id + ':1' && r.text === `${id} 1 Widget not installed` && !r.open)) && list.some(r => r.text === 'Morning plan Widget not installed' && !r.del && !r.open) && list.length === 4,
+        `Settings › This page › Windows lists each as Widget not installed, with Delete and no Open, and the pin’s window by the pin’s name, with neither (${JSON.stringify(list)})`);
+      // Delete, then Undo: it's back as it was, still not shown.
+      const keys = async () => (await op.evaluate(async () => (await window.__board21.store.getAll()).map(r => r.key))).filter(k => k.includes(':timer-old:')).sort();
+      const had = await keys();
+      await op.click('#grp-saved [data-act="inst-delete"][data-val="timer-old:1"]'); await op.waitForTimeout(200);
+      await op.locator('#modal.open .btn', { hasText: /^Delete$/ }).click(); await op.waitForTimeout(600);
+      list = await rows();
+      const gone = await keys();
+      ok(had.length === 3 && !list.some(r => r.del === 'timer-old:1') && list.filter(r => r.del).length === 2 && !gone.length,
+        `Delete takes one out of the list and out of storage (${JSON.stringify(list.map(r => r.text))}; ${JSON.stringify(had)} → ${JSON.stringify(gone)})`);
+      await op.locator('.toast', { hasText: 'Deleted timer-old 1' }).locator('button', { hasText: 'Undo' }).click(); await op.waitForTimeout(1500);
+      await openSettings(op, ['saved']); list = await rows();
+      const back = { keys: await keys(), data: await op.evaluate(() => window.__board21.state.data.get('timer-old:1')), shown: await op.evaluate(() => window.__board21.state.wins.has('timer-old:1')) };
+      ok(list.some(r => r.del === 'timer-old:1' && r.text === 'timer-old 1 Widget not installed') && back.keys.join() === had.join() && JSON.stringify(back.data) === JSON.stringify(was) && !back.shown,
+        `Undo brings it back as it was, still not shown (${JSON.stringify(back)})`);
+      await op.click('#settings [data-act="hist-open"]'); await op.waitForSelector('#history.open .hist-row');
+      await op.locator(`#history .hist-row[data-val="${vid}"]`).click(); await op.waitForSelector('#history-detail.open .inst');
+      const hist = await op.$$eval('#history-detail.open .inst', els => els.map(e => [e.querySelector('b').textContent, e.querySelector('.meta span').textContent, e.querySelector('.pill').textContent]));
+      ok(GONE.every(id => hist.some(([n]) => n === `${id} 1`)) && hist.every(([, x]) => x === 'Widget not installed'),
+        `Board history’s version of the page lists them, each as Widget not installed (${hist.map(r => r.join(' · ')).join(' | ')})`);
+      if (oerr.length) ok(false, 'no page errors on that board: ' + oerr.join(' | '));
       await oc.close();
     }
   }],
@@ -2009,6 +2078,136 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       await ctx.close();
     }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  ['Emoji picker: the search starts with a row’s words (the board’s sheet and the page’s own, the row’s emoji marked, the keyboard on the grid, the first key, ✕, Escape, and words that find nothing), and To Do, the Task Timer, and First/Then each pass a row’s name', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    // What a picker shows (in the board's sheet, or in a page's own layer): its search box's words, the emoji it lists,
+    // whether they're results, the emoji marked as the row's, and where the keyboard is in it.
+    const seenIn = (where, sel) => where.evaluate(sel => {
+      const h = document.querySelector(sel);
+      if (!h) return null;
+      const r = h.shadowRoot, a = r.activeElement, q = r.querySelector('.b21ep-search input');
+      return { q: q.value, cells: [...r.querySelectorAll('.b21ep-cell')].map(c => c.dataset.ch), results: r.querySelector('.b21ep-body').getAttribute('role') === 'region',
+        marked: [...r.querySelectorAll('.b21ep-cell[aria-current="true"]')].map(c => c.dataset.ch).join(''), focus: !a ? '' : a.classList.contains('b21ep-cell') ? 'grid' : a === q ? 'search box' : a.className,
+        foot: (r.querySelector('.b21ep-foot .big') || {}).textContent || '' };
+    }, sel);
+    const seen = () => seenIn(page, '#emoji-sheet');
+    const opened = () => page.locator('#emoji-sheet .b21ep').waitFor({ timeout: 5000 }).then(() => page.waitForTimeout(400)).then(() => true, () => false);
+    const shut = async () => { await page.waitForTimeout(300); return !(await page.locator('#emoji-sheet').count()); };
+    const up = (p, ik) => eventually(() => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!(w && w.connected && w.menuItems.length); }, ik));
+    // Board21.pickEmoji, asked in a window's own page as a widget does; what it gives back lands in window.__picked.
+    const ask = (ik, o) => frameNamed(page, ik).evaluate(o => { window.__picked = 'waiting'; Board21.pickEmoji(o).then(e => { window.__picked = e; }); }, o);
+    const picked = ik => frameNamed(page, ik).evaluate(() => window.__picked);
+    const text = s => (s ? `“${s.q}”, ${s.results ? 'results' : 'a tab'} ${s.cells.slice(0, 6).join('')}, marked ${s.marked || 'none'}, the keyboard on the ${s.focus}` : 'no picker');
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } if (await page.locator('#emoji-sheet').count()) { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await shut(); } };
+
+    // ---- 1. The board's sheet: the words in its search box, their results, the row's emoji marked, the keyboard on the grid.
+    const td = await addWin(page, 'todo'); await up(page, td);
+    await part('the board’s sheet', async () => {
+      await ask(td, { value: '🧹', title: 'Choose emoji', search: 'clean up' });
+      let o = await opened(), s = await seen();
+      ok(o && !!s && s.q === 'clean up' && s.results && s.cells[0] === '🧹' && s.marked === '🧹' && s.focus === 'grid', `the sheet opens with the row’s words searched, its emoji marked, and the keyboard on the grid (${text(s)})`);
+      await page.keyboard.type('bus'); await page.waitForTimeout(300);
+      s = await seen();
+      ok(!!s && s.q === 'bus' && s.results && s.cells.includes('🚌'), `the first key replaces the words (${text(s)})`);
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await shut();
+      // (The keyboard starts on the row's emoji, so the row under the grid names it, not the first result.)
+      await ask(td, { value: '🧪', search: 'Science lab' }); await opened();
+      s = await seen();
+      ok(!!s && s.results && s.cells.length > 1 && s.cells[0] !== '🧪' && s.marked === '🧪' && s.foot === '🧪', `the row under the grid names the row’s emoji, not the first result (${text(s)}, naming ${(s && s.foot) || 'nothing'})`);
+      await page.keyboard.type('bus'); await page.waitForTimeout(300);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+      const cleared = await seen();
+      await page.keyboard.press('Escape');
+      ok(!!cleared && cleared.q === '' && !cleared.results && await shut() && await picked(td) === null, `once typed in, Escape clears the search first, then closes (${text(cleared)})`);
+      await ask(td, { value: '🧹', search: 'clean up' }); await opened();
+      await page.keyboard.press('Escape');
+      ok(await shut() && await picked(td) === null, 'with only the row’s words in the box, Escape closes at once');
+      await ask(td, { value: '🧹', search: 'clean up' }); await opened();
+      await page.locator('#emoji-sheet .b21ep-clear').click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(250);
+      s = await seen();
+      ok(!!s && s.q === '' && !s.results && s.cells.length > 100, `✕ clears the words and shows every emoji (${text(s)})`);
+      await page.keyboard.press('Escape'); await shut();
+      await ask(td, { value: '🧹', search: 'xyzzq' });
+      o = await opened(); s = await seen();
+      ok(o && !!s && s.q === '' && !s.results && s.marked === '🧹' && s.focus === 'grid', `words that find nothing open it as before, with an empty search box (${text(s)})`);
+      await page.keyboard.press('Escape'); await shut();
+      // A name whose words find nothing together, such as Clean up your desk: what each finds, the emoji most of them find first.
+      await ask(td, { value: '⭐', search: 'Clean up your desk' });
+      o = await opened(); s = await seen();
+      ok(o && !!s && s.q === 'Clean up your desk' && s.results && s.cells[0] === '🧹' && s.cells.includes('🪑'), `a name of several words opens on what its words find, with the name in the box (${text(s)})`);
+      await page.keyboard.press('Escape'); await shut();
+    });
+
+    // ---- 2. The SDK's own picker, in a page with no board.
+    await part('the page’s own picker', async () => {
+      const bare = await ctx.newPage(); bare.on('pageerror', e => errors.push('bare: ' + e.message));
+      await bare.goto(BASE + 'widgets/todo/index.html#b21-bare');
+      await bare.waitForFunction(() => window.Board21 && Board21.context, null, { timeout: 10000 });
+      await bare.evaluate(() => { window.__picked = 'waiting'; Board21.pickEmoji({ value: '🧹', search: 'clean up' }).then(e => { window.__picked = e; }); });
+      const shows = await bare.locator('[data-b21-emoji] .b21ep-cell').first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+      await bare.waitForTimeout(400);
+      const b = await seenIn(bare, '[data-b21-emoji]');
+      await bare.keyboard.press('Escape'); await bare.waitForTimeout(300);
+      ok(shows && !!b && b.q === 'clean up' && b.results && b.marked === '🧹' && b.focus === 'grid' && !(await bare.locator('[data-b21-emoji]').count()) && await bare.evaluate(() => window.__picked) === null,
+        `the SDK’s picker in a page takes the words too, and Escape closes it at once (${text(b)})`);
+      await bare.close();
+    });
+
+    // ---- 3. To Do passes the item's name, whatever its emoji; a name with no words passes nothing.
+    await part('To Do', async () => {
+      await page.evaluate(([k, d]) => { const B = window.__board21; B.state.data.set(k, d); B.state.wins.get(k).post('data', { data: d, reason: 'remote' }); },
+        [td, { title: 'Morning jobs', items: [{ id: 'a1', name: 'Line up', emoji: '⭐', done: false }, { id: 'a2', name: '', emoji: '📚', done: false }] }]);
+      await page.waitForTimeout(400);
+      const tdf = page.frameLocator(`.win[data-ikey="${td}"] iframe`);
+      await tdf.locator('#list .row:nth-child(1) .emoji').click(); await opened();
+      const named = await seen();
+      await page.keyboard.press('Escape'); await shut();
+      await tdf.locator('#list .row:nth-child(2) .emoji').click(); await opened();
+      const blank = await seen();
+      await page.keyboard.press('Escape'); await shut();
+      ok(!!named && named.q === 'Line up' && named.results && !!blank && blank.q === '' && !blank.results, `To Do: an item’s emoji opens the search on its name, and an item with no name opens as before (${text(named)}; ${text(blank)})`);
+
+    });
+
+    // ---- 4. The Task Timer passes the activity's name.
+    await part('the Task Timer', async () => {
+      const tt = await addWin(page, 'task-timer'); await up(page, tt);
+      await page.evaluate(ik => window.__board21.setRect(ik, { x: 760, y: 60, w: 420, h: 520 }), tt);
+      await page.evaluate(([k, d]) => window.__board21.state.wins.get(k).post('data', { data: d, reason: 'remote' }),
+        [tt, { totalMode: 'sum', totalMinutes: 60, tasks: [{ emoji: '⭐', name: '⭐ Reading', minutes: 10, color: '#ff5e57' }], activeIndex: 0, secondsLeft: 600, running: false, endsAt: null, alarm: false }]);
+      await page.waitForTimeout(400);
+      await page.click(`.win[data-ikey="${tt}"] .win-label`); await page.waitForSelector('#menu.open'); await page.click('#menu [data-id="open_edit"]');
+      const ttf = page.frameLocator(`.win[data-ikey="${tt}"] iframe`);
+      await ttf.locator('#view-edit:not(.hidden)').waitFor({ timeout: 5000 }).catch(() => {});
+      await ttf.locator('#tasks-list .task-card').first().locator('.btn-emoji-picker').click(); await opened();
+      const act = await seen();
+      await page.keyboard.press('Escape'); await shut();
+      ok(!!act && act.q === 'Reading' && act.results, `the Task Timer: an activity’s picture opens the search on its name (${text(act)})`);
+
+    });
+
+    // ---- 5. First/Then passes a new card's name.
+    await part('First/Then', async () => {
+      const ft = await addWin(page, 'first-then-board'); await up(page, ft);
+      await page.evaluate(ik => window.__board21.setRect(ik, { x: 120, y: 60, w: 540, h: 400 }), ft);
+      await page.waitForTimeout(300);
+      const ftf = page.frameLocator(`.win[data-ikey="${ft}"] iframe`);
+      await ftf.locator('.pen[data-pen="first"]').click();
+      await ftf.locator('.filter-tab-btn[data-cat="Mine"]').click();
+      await ftf.locator('#mine-new').click();
+      await ftf.locator('#card-name').fill('Snack time');
+      await ftf.locator('#card-emoji').click(); await opened();
+      const card = await seen();
+      await page.keyboard.press('Escape'); await shut();
+      ok(!!card && card.q === 'Snack time' && card.results, `First/Then: a new card’s Choose emoji opens the search on its name (${text(card)})`);
+    });
+
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
   }],
   ];
 };

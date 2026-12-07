@@ -8,7 +8,7 @@
 :root {
   --bg: #f4f5f7; --surface: #ffffff; --surface-2: #eceef2; --text: #1f2937; --muted: #565f6d; --border: #dfe2e8;
   --accent: #2563eb; --accent-soft: #eff6ff; --on-accent: #ffffff;
-  --good: #15803d; --bad: #b91c1c;
+  --good: #15803d; --bad: #b91c1c; --ui-ink: #0b1220;
   --shadow: rgba(17, 24, 39, .08); --swatch-ring: rgba(0, 0, 0, .12);
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -18,7 +18,7 @@
   :root:not([data-theme="light"]) {
     --bg: #121315; --surface: #1b1c1f; --surface-2: #26282c; --text: #f3f4f6; --muted: #a6acb6; --border: #33363c;
     --accent: #60a5fa; --accent-soft: rgba(96, 165, 250, .16); --on-accent: #0b1220;
-    --good: #4ade80; --bad: #f87171;
+    --good: #4ade80; --bad: #f87171; --ui-ink: #ffffff;
     --shadow: rgba(0, 0, 0, .4); --swatch-ring: rgba(255, 255, 255, .18);
     color-scheme: dark;
   }
@@ -26,7 +26,7 @@
 :root[data-theme="dark"] {
   --bg: #121315; --surface: #1b1c1f; --surface-2: #26282c; --text: #f3f4f6; --muted: #a6acb6; --border: #33363c;
   --accent: #60a5fa; --accent-soft: rgba(96, 165, 250, .16); --on-accent: #0b1220;
-  --good: #4ade80; --bad: #f87171;
+  --good: #4ade80; --bad: #f87171; --ui-ink: #ffffff;
   --shadow: rgba(0, 0, 0, .4); --swatch-ring: rgba(255, 255, 255, .18);
   color-scheme: dark;
 }
@@ -51,7 +51,10 @@ h3 { font-size: 17px; font-weight: 680; }
 p { margin: 0 0 12px; }
 ul, ol { margin: 0; padding-left: 1.2em; }
 li + li { margin-top: 6px; }
-b { font-weight: 650; }
+/* Words a teacher finds on screen (buttons, menus, settings, messages) are bold, a step bolder and darker than
+   the words around them, so they read as things in the Calculator. Labels for parts of this page keep their own. */
+b { font-weight: 800; color: var(--ui-ink); }
+.pane b, .pg-try > b, .wm-confirm b, .pg-stat b, .rules b { font-weight: 650; color: inherit; }
 .pg-muted { color: var(--muted); }
 .pg-small { font-size: 14px; }
 kbd { font: 600 13.5px var(--mono); padding: 2px 7px; border-radius: 6px; background: var(--surface-2); box-shadow: inset 0 -1px 0 var(--border); white-space: nowrap; }
@@ -98,7 +101,7 @@ section { scroll-margin-top: 72px; }
 .pg-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 16px; }
 .pg-note { font-size: 13.5px; color: var(--muted); margin-top: 10px; }
 .pg-try { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); font-size: 15px; }
-.pg-try b { flex: 0 0 auto; }
+.pg-try > b { flex: 0 0 auto; }
 
 /* ---- The top: the live Calculator, its window menu beside it */
 .pg-hero { padding-top: 28px; }
@@ -310,7 +313,7 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
           </div>
         </div>
         <div class="demo-side">
-          <p class="pg-try"><b>Try</b><span>2 + 3 × 4 =, then Next step. Tick History in the menu.</span></p>
+          <p class="pg-try"><b>Try</b><span>2 + 3 × 4 =, then <b>Next step</b>. Tick <b>History</b> in the menu.</span></p>
           <div class="wm" id="calc-menu" role="menu" aria-label="Calculator’s window menu"></div>
         </div>
       </div>
@@ -321,7 +324,7 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
   <section class="pg-part" id="parts" aria-labelledby="parts-h">
     <div class="pg-wrap">
       <h2 id="parts-h">The parts</h2>
-      <p class="pg-lede">The canvas, the keys, and History sit side by side.</p>
+      <p class="pg-lede">The canvas, the keys, and <b>History</b> sit side by side.</p>
       <div class="pg-two">
         <div>
           <div class="panes" aria-hidden="true">
@@ -344,17 +347,17 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
         <div class="pg-card">
           <h3>Sizes</h3>
           <p>A new window opens at <!--@OPENS-->. The smallest is <!--@SMALLEST-->.</p>
-          <p>Zoom to fill, and the panels share the space.</p>
+          <p><b>Zoom to fill</b>, and the panels share the space.</p>
         </div>
         <div class="pg-card">
           <h3>Growing</h3>
-          <p>Tick History and the window widens to fit it, where the board has room. A tall window keeps its width, and History goes on top. Advanced keys make the window taller.</p>
+          <p>Tick <b>History</b> and the window widens to fit it, where the board has room. A tall window keeps its width, and <b>History</b> goes on top. <b>Advanced keys</b> make the window taller.</p>
           <p>Untick them and the room comes back.</p>
         </div>
         <div class="pg-card">
           <h3>Tall or narrow windows</h3>
           <p>The canvas moves above the keys. Without room for it, a small display takes its place, as on a phone.</p>
-          <p>In a tall window, History moves to the top. With no room at all, it hides and stays ticked.</p>
+          <p>In a tall window, <b>History</b> moves to the top. With no room at all, it hides and stays ticked.</p>
         </div>
       </div>
     </div>
@@ -364,7 +367,7 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
   <section class="pg-part" id="menu" aria-labelledby="menu-h">
     <div class="pg-wrap">
       <h2 id="menu-h">The menu</h2>
-      <p class="pg-lede">Tap Calculator ⌄ in the title bar. Each window keeps its own settings.</p>
+      <p class="pg-lede">Tap <b>Calculator ⌄</b> in the title bar. Each window keeps its own settings.</p>
       <div class="menu-doc">
         <div>
           <div class="wm" id="menu-drawn" aria-hidden="true">
@@ -396,19 +399,19 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
         <dl class="menu-dl" id="menu-items">
           <dt>Canvas</dt><dd>The problem, big, and its steps. Off, a small display sits above the keys.</dd>
           <dt>History</dt><dd>Your problems, one to a line, the newest at the bottom. Tap one to change it. Tap its answer to use it.</dd>
-          <dt>Steps</dt><dd>Next step, Back, and Show all, under the problem.<span class="grey">Greyed out while Canvas is off.</span></dd>
-          <dt>In words</dt><dd>“2 plus 3 times 4 equals 14” under the problem.<span class="grey">Greyed out while Canvas is off.</span></dd>
+          <dt>Steps</dt><dd><b>Next step</b>, Back, and <b>Show all</b>, under the problem.<span class="grey">Greyed out while <b>Canvas</b> is off.</span></dd>
+          <dt>In words</dt><dd><b>2 plus 3 times 4 equals 14</b> under the problem.<span class="grey">Greyed out while <b>Canvas</b> is off.</span></dd>
           <dt>Swap sides</dt><dd>The panels trade sides.</dd>
           <dt>As decimals</dt><dd>Answers start as decimals, such as 0.125. ⇄ switches one to a fraction.</dd>
           <dt>As fractions</dt><dd>Answers start as fractions, such as 1/8. ⇄ switches one to a decimal.</dd>
-          <dt>With remainders</dt><dd>A whole number ÷ a whole number shows its remainder, such as 17 ÷ 5 = 3 R 2. Other answers are decimals.</dd>
+          <dt>With remainders</dt><dd>A whole number ÷ a whole number shows its remainder, such as <b>17 ÷ 5 = 3 R 2</b>. Other answers are decimals.</dd>
           <dt>Advanced keys</dt><dd>Adds a² aᵇ ⁿ√ ∛ π % a/b and → above the keys.</dd>
-          <dt>Desmos %</dt><dd>On, % means “% of”, as in Desmos. Off, 50 + 10% = 55, as on iPhone.<span class="grey">Shows while Advanced keys are on.</span></dd>
+          <dt>Desmos %</dt><dd>On, % means “% of”, as in Desmos. Off, 50 + 10% = 55, as on iPhone.<span class="grey">Shows while <b>Advanced keys</b> are on.</span></dd>
           <dt>Hide the answer</dt><dd>The answer hides behind a ? until you tap it. The class predicts first.</dd>
-          <dt>Clear history</dt><dd>Empties History.<span class="grey">Greyed out while History is empty.</span></dd>
+          <dt>Clear history</dt><dd>Empties <b>History</b>.<span class="grey">Greyed out while <b>History</b> is empty.</span></dd>
         </dl>
       </div>
-      <p class="pg-note">The board adds Zoom to fill, Language, Pin…, Reset…, and Close. Go back… joins them once Board history has an earlier version.</p>
+      <p class="pg-note">The board adds <b>Zoom to fill</b>, <b>Language</b>, <b>Pin…</b>, <b>Reset…</b>, and <b>Close</b>. <b>Go back…</b> joins them once <b>Board history</b> has an earlier version.</p>
     </div>
   </section>
 
@@ -442,7 +445,7 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
             <span class="k3">1</span><span class="k3">2</span><span class="k3">3</span><span class="op k3">+</span>
             <span class="k3">0</span><span class="k3">.</span><span class="k3 w">ans</span><span class="op k3">=</span>
           </div>
-          <p>Two more rows on top. Tick Advanced keys in the menu.</p>
+          <p>Two more rows on top. Tick <b>Advanced keys</b> in the menu.</p>
         </div>
       </div>
       <dl class="key-notes">
@@ -462,22 +465,22 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
   <section class="pg-part" id="steps" aria-labelledby="steps-h">
     <div class="pg-wrap">
       <h2 id="steps-h">Steps and Hide the answer</h2>
-      <p class="pg-lede">Steps work a problem out one part at a time, the way you would on the board.</p>
+      <p class="pg-lede"><b>Steps</b> work a problem out one part at a time, the way you would on the board.</p>
       <div class="pg-two">
         <div class="pg-card">
           <h3>Steps</h3>
           <ul>
             <li><b>Next step</b> works out the part that’s marked and marks the next. It works before = too.</li>
             <li>Each step lights its rule.</li>
-            <li><b>Back</b> goes back a step. <b>Show all</b> writes out every step. <b>Replay</b> starts again.</li>
-            <li>A clicker works too. Page Down is Next step, and Page Up is Back.</li>
+            <li>Back goes back a step. <b>Show all</b> writes out every step. <b>Replay</b> starts again.</li>
+            <li>A clicker works too. Page Down is <b>Next step</b>, and Page Up is Back.</li>
             <li>The top of the canvas counts the steps. In a wide window, it names each rule too.</li>
           </ul>
         </div>
         <div class="pg-card">
           <h3>Hide the answer</h3>
           <p>Turn it on at the top of the canvas or in the menu. The answer waits behind a ?, so the class can predict it. Tap the ? to show it.</p>
-          <p>While it’s on, the answer doesn’t show as you type. History hides it too. The last step shows it.</p>
+          <p>While it’s on, the answer doesn’t show as you type. <b>History</b> hides it too. The last step shows it.</p>
           <div class="hide-ex cx" id="hide-ex"></div>
           <button type="button" class="pg-btn" id="hide-again" hidden>Try again</button>
         </div>
@@ -487,7 +490,7 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
       <ol class="steps-ex cx" id="steps-list"></ol>
       <div class="pg-card" style="margin-top:12px">
         <h3>In words</h3>
-        <p>Tick In words to write the problem out under it, as it’s read aloud. With the answer hidden, it reads only the problem. It’s in the window’s language.</p>
+        <p>Tick <b>In words</b> to write the problem out under it, as it’s read aloud. With the answer hidden, it reads only the problem. It’s in the window’s language.</p>
         <div class="words-ex cx" id="words-ex"></div>
       </div>
     </div>
@@ -522,11 +525,11 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
           <h3>Different on purpose</h3>
           <ul>
             <li>× where Desmos writes ·, and = where Desmos has ↵.</li>
-            <li>Kind words, such as “Can’t divide by 0”, where Desmos says “undefined”.</li>
+            <li>Kind words, such as <b>Can’t divide by 0</b>, where Desmos says “undefined”.</li>
             <li>One problem at a time, as on iPhone.</li>
             <li>= after a lone number shows its value. A problem that starts with ×, ÷, or + works on the 0 on screen. Desmos shows no answer for either.</li>
             <li>A faint comma groups the digits, as in 1,234,567. Desmos uses a narrow space.</li>
-            <li>Answers below 10⁻³²⁴ say “Too small to show”. Desmos shows 0.</li>
+            <li>Answers below 10⁻³²⁴ say <b>Too small to show</b>. Desmos shows 0.</li>
             <li>3 × (−2) where Desmos writes 3×−2.</li>
           </ul>
         </div>
@@ -567,18 +570,18 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
         </div>
         <div class="pg-card pg-rule">
           <h3>Percent</h3>
-          <p>% means “% of”, as in Desmos, so the problem reads true as written. For the iPhone way, turn on Advanced keys, then untick Desmos %.</p>
+          <p>% means “% of”, as in Desmos, so the problem reads true as written. For the iPhone way, turn on <b>Advanced keys</b>, then untick <b>Desmos %</b>.</p>
           <div class="pg-exs"><div class="pg-ex" data-keys="10%50"></div><div class="pg-ex" data-keys="50+10%50"></div><div class="pg-ex" data-keys="50+10%" data-opts='{"percent":"apple"}' data-tag="Desmos % off"></div></div>
         </div>
         <div class="pg-card pg-rule">
           <h3>Remainders</h3>
-          <p>Pick With remainders in the menu. A whole number ÷ a whole number shows its remainder. Any other answer is a decimal. ⇄ switches 3 R 2 to 3.4.</p>
-          <p>Go on from 3 R 2, and ans shows 17/5. With Advanced keys on, / types a fraction. Tap ÷ instead.</p>
+          <p>Pick <b>With remainders</b> in the menu. A whole number ÷ a whole number shows its remainder. Any other answer is a decimal. ⇄ switches 3 R 2 to 3.4.</p>
+          <p>Go on from 3 R 2, and ans shows 17/5. With <b>Advanced keys</b> on, / types a fraction. Tap ÷ instead.</p>
           <div class="pg-exs"><div class="pg-ex" data-keys="17÷5" data-opts='{"answers":"remainder"}'></div><div class="pg-ex" data-keys="(20+3)÷5" data-opts='{"answers":"remainder"}'></div><div class="pg-ex" data-keys="2+17÷5" data-opts='{"answers":"remainder"}'></div></div>
         </div>
         <div class="pg-card pg-rule">
           <h3>Repeated =</h3>
-          <p>Another = repeats the last step. Each = adds a line to History.</p>
+          <p>Another = repeats the last step. Each = adds a line to <b>History</b>.</p>
           <div class="pg-exs"><div class="pg-ex" data-kind="repeat" data-keys="5+5==="></div></div>
         </div>
         <div class="pg-card pg-rule">
@@ -586,7 +589,7 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
           <p>Desmos says “undefined”. The Calculator says what went wrong, in words a child can read, and keeps the problem on screen to fix.</p>
           <div class="pg-exs"><div class="pg-ex" data-kind="error" data-keys="7÷0"></div><div class="pg-ex" data-kind="error" data-keys="√−4"></div><div class="pg-ex" data-kind="notice" data-keys="5×"></div></div>
         </div>
-        <div class="pg-card pg-rule"><h3>Four languages</h3><p>Language in Calculator ⌄ puts its words in Spanish, Russian, or Ukrainian. The step buttons, the messages, each step’s rule, and In words change. The keys and the math stay the same. Decimals keep a point, and AC, ans, and 3 R 2 stay as they are.</p></div>
+        <div class="pg-card pg-rule"><h3>Four languages</h3><p><b>Language</b> in <b>Calculator ⌄</b> puts its words in Spanish, Russian, or Ukrainian. The step buttons, the messages, each step’s rule, and <b>In words</b> change. The keys and the math stay the same. Decimals keep a point, and AC, ans, and 3 R 2 stay as they are.</p></div>
       </div>
     </div>
   </section>
@@ -630,12 +633,12 @@ footer { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
     <div class="pg-wrap">
       <h2 id="saving-h">Saving</h2>
       <ul class="save-list">
-        <li>Each window keeps its problem, the last <!--@HISTORY--> in History, and its menu settings.</li>
+        <li>Each window keeps its problem, the last <!--@HISTORY--> in <b>History</b>, and its menu settings.</li>
         <li>Two Calculator windows keep their own work.</li>
-        <li>With Board Sync, your other devices get it too. If two devices change a window at once, the later change wins. Board history keeps the other.</li>
-        <li>Board history keeps earlier versions. Go back… in the window menu brings one back.</li>
-        <li>Reset… clears the problem, History, and settings. The window goes back to its first size.</li>
-        <li>A full backup keeps it all. A blank template keeps the settings, without the problem or History.</li>
+        <li>With <b>Board Sync</b>, your other devices get it too. If two devices change a window at once, the later change wins. <b>Board history</b> keeps the other.</li>
+        <li><b>Board history</b> keeps earlier versions. <b>Go back…</b> in the window menu brings one back.</li>
+        <li><b>Reset…</b> clears the problem, <b>History</b>, and settings. The window goes back to its first size.</li>
+        <li>A <b>Full backup</b> keeps it all. A <b>Blank template</b> keeps the settings, without the problem or <b>History</b>.</li>
         <li>After a reload, the steps start over and a hidden answer hides again.</li>
       </ul>
       <footer>This manual is for 21Board <!--@VERSION-->. The demo and every example are the real Calculator.</footer>

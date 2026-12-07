@@ -613,17 +613,19 @@ The First/Then Board (`first-then-board`) saves `{ first, then, firstDone, thenD
 card is `{ id, label, icon, category }`, drawn from `id`. `undo` is the cards and checks before each of the last 20
 changes, oldest first, each as `[first id, then id, firstDone, thenDone]`. `day` is the date of the last change,
 `YYYY-MM-DD`. `recent` is the ids of the last 10 cards the window used, newest first, from the picker or a pair.
-`pairs` is the menu's pairs in order, up to five, each `[first id, then id]`. A new window starts with three pairs,
+`pairs` is the menu's pairs in order, up to 10, each `[first id, then id]`. A new window starts with three pairs,
 `[["classwork", "free-play"], ["clean-up", "playground"], ["math", "snack"]]`. A window saved without `pairs` shows
 those three, and one without `recent` opens its picker on All. Then waits for First, so a `thenDone` without
-`firstDone` shows as not done until the next change saves it as `false`. Its config is
-`{ theme, sound, daily, pencils }`. `theme` is `classic`, `autumn`, `winter`, `spring`, `summer`, or `calm`, and is
-left out until one is chosen, which reads as `classic`. `sound`, `daily`, and `pencils` are on unless they're `false`.
-`daily` is Clear each day. While it's on, checks from an earlier `day` show as none, and Undo starts empty. Each
-device compares `day` with its own date. A window saved by an earlier release also has `sound`, `theme`, `motion`,
-`themeTrayOpen`, and `doneTrayOpen` in its content. Its first open copies `theme` into its config, with Sound on. The
-`sound` in its content isn't read. An older release ignores `day`, `recent`, `pairs`, `daily`, and `pencils`, and
-drops them when it saves. So a window an older release saved loses its pairs and shows the three starting pairs.
+`firstDone` shows as not done until the next change saves it as `false`. A release before 2026.12.01-38 shows the
+first five pairs and keeps only those when it saves.
+
+Its config is `{ sound, daily, pencils }`, each on unless it's `false`. The window always uses the board's accent. A
+`theme` from an earlier release is ignored. It stays in the config or content until that is next saved. `daily` is Clear
+each day. While it's on, checks from an earlier `day` show as none, and Undo starts empty. Each device compares `day`
+with its own date. A window saved by an earlier release also has `sound`, `theme`, `motion`, `themeTrayOpen`, and
+`doneTrayOpen` in its content. None is read, so it has Sound on until its config says otherwise. An older release
+ignores `day`, `recent`, `pairs`, `daily`, and `pencils`, and drops them when it saves. So a window an older release
+saved loses its pairs and shows the three starting pairs.
 
 A First/Then window with a teacher's own cards (My cards, from 2026.12.01-33) also saves `mine` and a photo field for
 each photo. `mine` is up to 12 cards in the order made, each `{ key, name }`, with `emoji` when its picture is one.
@@ -650,14 +652,15 @@ each, and fewer than two is no choice. `chosen` counts only when it's `true` and
 with six items needs 2 or 3 known ids and a `true` or `false`, or it's dropped. An older release shows the first choice,
 or the pick, on Then, and drops `choices`, `chosen`, and the six-item steps when it saves.
 
-Old First/Then (`first-then-board-old`) saves what an earlier release did. It's temporary.
-
 First/Then's cards are the picture cards, `widgets/cards.js`, which the Task Timer loads too. Each card there has a
 `key`, its picture, its group, its usual minutes for the Task Timer, and its words in four languages (WIDGET-SDK.md,
 "Picture cards"). Content saves the key, never the words. A First/Then card's `id` is its key. A card saved by an
 earlier release keeps its key and shows today's picture and name, so a saved Quiet corner, Reading book, or Art &
 coloring shows Calm corner, Reading, or Art. Its `label` takes the new English name the next time it's saved. An older
-release shows a card it doesn't know, such as Nurse, as Classwork on First and Free choice on Then.
+release shows a card it doesn't know, such as Nurse, as Classwork on First and Free choice on Then. Warm cocoa
+(`hot-cocoa`), Sand castle (`beach`), and Swim time (`swimming`) are gone from 2026.12.01-38. A First/Then window shows
+one as Classwork on First and Free choice on Then, and drops it from `recent`, `pairs`, `choices`, and `undo`. A Task
+Timer activity saved with one keeps its name and emoji.
 
 The Name Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made
 it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
@@ -680,25 +683,34 @@ tapped, while it runs and at time's up, as the Timer's.
 
 Its config is `{ sound, warn, warnSound, autoNext }`. `sound` is `chime`, `beep`, `bell`, `marimba`, `gentle`, `alarm`,
 or `off`, and Chime when none is saved. `warn` is the warning in minutes, 0, 1, 2, or 5, and 2 when none is saved.
-`warnSound` is the warning's soft tone, and `autoNext` is Keep going. Both are off at first. A Task Timer from before has
-no config, and reads each default.
+`warnSound` is the warning's soft tone, off at first. `autoNext` is Keep going. It's on unless it's saved `false`.
+board.js reads it the same way for a Task Timer on another page. An older 21Board reads none as off, so a Task Timer
+saves `true` when it opens with none. A Task Timer from before has no config, and reads each default.
 
 `undo` is the content before each of the last 20 changes, oldest first, `[]` when empty. A step has `activeIndex`,
 `secondsLeft`, `running`, `endsAt`, and `alarm`, plus `endedAt` when it was set, and `tasks`, `totalMode`, and
 `totalMinutes` when the change edited the schedule. Past 64 KB as JSON, the oldest steps go first. A step is read as
 carefully as the rest of a file.
 
-An older release, the Old Task Timer too, ignores `undo`, `endedAt`, and `startedOn`, and drops them when it saves. It
-leaves the config alone. At time's up it shows its own alarm. It shows an activity with added minutes as paused until that device
-updates.
-
-The Old Task Timer (`task-timer-old`) saves the same content. It's temporary.
+An older release ignores `undo`, `endedAt`, and `startedOn`, and drops them when it saves. It leaves the config alone.
+At time's up it shows its own alarm. It shows an activity with added minutes as paused until that device updates.
 
 A Task Timer activity from a picture card (`widgets/cards.js`) also saves `card`, the card's key, such as `{ emoji: '🧹',
 name: '🧹 Clean up', minutes: 5, color: '#4f8ef7', card: 'clean-up' }`. Its window shows the card's name in its own
-language, and Board history uses the English name. The name is saved in English, so an older release, the Old Task Timer
-too, shows 🧹 Clean up, and drops `card` when it saves. A name the teacher types over it drops `card`. A key no release
-knows is dropped too, and the activity shows its saved name.
+language, and Board history uses the English name. The name is saved in English, so an older release shows 🧹 Clean up
+and drops `card` when it saves. A name the teacher types over it drops `card`. A key no release knows is dropped too, and
+the activity shows its saved name.
+
+To Do (`todo`, from 2026.12.01-45) saves `{ title, items }`. An item is `{ id, name, emoji, done }`, in the list's order,
+up to 60. `id` is the item's own, up to 24 letters, digits, `-`, or `_`, so a check made on one device lands on the same
+item on another. `name` is as typed, up to 120 characters, and `""` when empty. `emoji` is any one the emoji picker
+gives, and `""` for none. `done` is `true` when checked. `title` is the title row's words, `""` for none. A new window
+starts empty and saves nothing until the teacher adds an item. A list saved in 2026.12.01-45 can hold its three samples,
+with the ids `s-unpack`, `s-morning`, and `s-cleanUp`. Its config is `{ title, emoji }`. `title` is the Title row, off unless it's saved `true`. `emoji` is Emoji
+symbols, on unless it's saved `false`. Off hides the emoji and keeps them in the content. Any other key is ignored, such
+as `checked`, `box`, or `cheer` from the mockup. When two devices change the same list at once, Board Sync keeps the
+later change (`clash: 'later'`), and Board history keeps the other. Board history lists the items' names, or the title
+when no item has one.
 
 The Player (`youtube-player`) saves a video or a Google Slides deck: `{ source, videoId, hash?, resourceKey?,
 published?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, or `"slides"`. Content
@@ -707,8 +719,12 @@ with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash`
 it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `videoUrl` is the link as pasted.
 `{ videoId: null, videoUrl: "", history }` is none. `history` is the last 5 videos and decks shown, newest first,
 each with the same fields and a `title` when YouTube or Vimeo gave one. It never lists a picture or a video file. Its
-config is `{ lock16x9, toolbar, advance, loop, seconds, fit, loopVideo }`, for decks: `true`, `false`, `false`, `false`,
-and `5` at first. `seconds` is 3, 5, 10, or 15. `loopVideo` is a video file's *Loop video*, saved once chosen. An older release reads a deck as no video. It shows the empty box, and its History leaves
+config is `{ lock16x9, toolbar, advance, loop, seconds, fit, loopVideo, toolbarChosen }`, for decks: `true`, `true`,
+`false`, `false`, and `5` at first. `seconds` is 3, 5, 10, or 15. `toolbarChosen` is `true` once a teacher turns *Show
+slide toolbar* off or on in 2026.12.01-37 or later. Without it, `toolbar` reads as `true`, since an older config may hold
+`false` only as the old default. Once this release saves it, `toolbar` is what shows, so an older release shows the same
+toolbar, with black bars beside the slide. An older release that changes a deck's settings drops `toolbarChosen`, so this
+release shows the toolbar again. `loopVideo` is a video file's *Loop video*, saved once chosen. An older release reads a deck as no video. It shows the empty box, and its History leaves
 decks out.
 
 A Player showing a picture saves `{ videoId: null, videoUrl: "", picture: { src, w, h, name, bytes }, history }`.
@@ -769,8 +785,7 @@ Its config is `{ sound, warn, warnSound, endTime }`. `warn` is how many minutes 
 the end it turns amber. It's `0` for Off, `1`, `2`, or `5`, and a missing or unknown one reads as `1`. `warnSound` is
 `true` for a soft tone as the warning starts, and off when missing. `endTime` is `true` while End time is on, and off
 when missing. Whether it is amber is never saved. A new Timer
-starts with the `sound`, `warn`, and `warnSound` of the Timer on its page whose config changed last. The Old Timer
-(`timer-old`) saves `{ duration, remaining, endsAt }` and `{ sound, warn }`. It's temporary.
+starts with the `sound`, `warn`, and `warnSound` of the Timer on its page whose config changed last.
 
 The Stopwatch (`stopwatch`) saves `{ v, startedAt, banked, laps, undo, records, earlier, beat, race }`, with times in
 ms. `v` is `1`. `startedAt` is when the run last started while it runs, else `null`. `banked` is the time before that.
@@ -848,10 +863,11 @@ The Name Picker (`name-picker`) saves
 for each student. `left` is who is still to go in a round of No repeats, or `null` for everyone. `picked` is the last
 pick, 1 to 6 names, and `pickId` changes with every pick. `current` is `picked[0]`, for releases before several winners.
 `versusLook` is the look of a Versus pick: `"lightning"`, `"forged"`, `"crest"`, `"comic"`, `"flame"`, or `null` for
-other picks. An unknown look gets one at random. `groups` is each group's names in deal order, 6 groups at most.
-`groupId` changes with every draw. It ends with the Groups number and how many groups that made, such as `-43` for
-Groups 4 with 3 names. Names in `left`, `picked`, and `groups` that aren't in `names` are dropped when read, and a name
-in no group joins the smallest group. `bracket` is the bracket on the stage, or `null`: `{ seeds, picks, before }`.
+other picks. An unknown look gets one at random. `groups` is each group's names in deal order, 11 groups at most.
+`groupId` changes with every draw. It ends with the Groups number and how many groups that made, side by side, such as
+`-43` for Groups 4 with 3 names, or `-1110` for Groups 11 with 10 names. Names in `left`, `picked`, and `groups` that
+aren't in `names` are dropped when read, and a name in no group joins the smallest group. `bracket` is the bracket on
+the stage, or `null`: `{ seeds, picks, before }`.
 `seeds` is its 2 to 64 names, seed 1 first, as they were drawn. Editing `names` doesn't change them. `picks` is each tap
 in order, as the number of the spot whose name moved on. Spot 1 is the champion's, and spots `2k` and `2k + 1` play for
 spot `k`. The first round is spots `P` to `2P - 1`, `P` being the number of seeds rounded up to a power of 2. They hold
@@ -863,7 +879,8 @@ with a bracket. When read, seeds that aren't text or are blank are dropped, and 
 more than 64 seeds, or fewer than 2 left, is dropped. Its taps stop at the first one that can't be made. `before` is
 read the same way, with no `before` of its own. Its config is `{ noRepeats, style, winners, groups, quick, sound }`.
 `style` is `"name"`, `"wheel"`, `"spotlight"`, `"lotto"`, `"versus"`, `"groups"`, or `"bracket"`. `winners` is 1 to 6
-and `groups` is 2 to 6. A bad one takes its default, 1 or 4. `sound` is on unless it's `false`.
+and `groups` is 2 to 11. A bad one takes its default, 1 or 4. `sound` is on unless it's `false`. An older 21Board
+shows 7 or more groups as 6, and Groups 7 to 11 as 4. A change there saves them that way.
 
 Weather (`weather`) saves `{ saved: { at, place, days, wear } }`, the last forecast it showed, for offline. `at` is when
 that last changed, in ms. `place` is its place's GeoNames `id`. `days` is the 7 days as drawn, each `{ date, code,
@@ -953,7 +970,7 @@ with the board's records and never exported. Three object stores:
 ```
 
 `excerpt` is a few words about the window's content, such as a Timer's `5 minutes`. A widget that isn't built in
-shows its text.
+shows its text. One that isn't installed has none.
 
 Two entries are the same window when both have a `wid` and they're equal. When either has none (a version from before
 2026.11.29-5), their keys and `createdAt` must both be equal. So a window whose number moved keeps its history, and a
@@ -1008,7 +1025,9 @@ removed.
   second → `timer:2`, third → new `timer:3`.
 - **Reset…** (window menu) deletes that instance's `data` and `conf` and restores the default size.
 - **Delete** (Settings → This page → Windows) removes the `inst`, `data`, and `conf` records.
-- Records for a widget that isn't installed are kept (and exported) but not shown.
+- Records for a widget that isn't installed are kept (and exported) but not shown. The Old Timer (`timer-old`), Old
+  Task Timer (`task-timer-old`), and Old First/Then (`first-then-board-old`) were removed in 2026.12.01-44. Their
+  windows are kept the same way.
 - **Pinned windows** take numbers from 1000: a tap on a pin opens a new window of it at the lowest free number from
   1000. A regular tile skips a closed window whose pin is here, and its new number is the lowest free below 1000. When
   21Board starts and its tab holds the Web Lock `21board-tab` alone, it moves pinned windows below 1000 up to 1000 and

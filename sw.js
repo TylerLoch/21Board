@@ -1,8 +1,9 @@
 /*
  * 21Board service worker — makes the whole board work offline, one complete version at a time.
  *
- * On install it downloads the board shell plus every file listed by every widget in
- * widgets/registry.js, and checks each one against the fingerprint tools/release.js wrote below.
+ * On install it saves the board shell plus every file listed by every widget in widgets/registry.js:
+ * a file the device already has comes from its copy, and the rest are downloaded. Each one is checked
+ * against the fingerprint tools/release.js wrote below.
  * The offline copy is saved only if every file is right. After that, this version answers with
  * its own saved files and nothing else: they are never replaced one by one, so a board never runs
  * part old and part new. A new version arrives as a whole new copy and waits; teachers see
@@ -11,20 +12,21 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-37';
+const VERSION = '2026.12.07-1';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '416e7bc2';
+const BUILD = '31b68ba3';
 const FILES = {
-  './': '87ef52d20c9dcf00',
-  'index.html': '87ef52d20c9dcf00',
-  'board.js': 'bfaabb14658dca8b',
-  'sdk/board21.js': '79461f3f951eb923',
+  './': 'd1ad66db490c105c',
+  'index.html': 'd1ad66db490c105c',
+  'board.js': '2218e3cee8153f99',
+  'board-words.js': '7c2e48d57e7ec69f',
+  'sdk/board21.js': '72f07a73a72b517a',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
-  'sdk/dev/board-shell.js': 'da02621774948223',
+  'sdk/dev/board-shell.js': 'f0549bface9f2412',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '0576b2aae834a785',
-  'widgets/cards.js': '778accf47fa6ad9f',
+  'widgets/registry.js': 'bf1d13f77aea5229',
+  'widgets/cards.js': '926d1814a853eadd',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
@@ -35,9 +37,9 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'e49ffa572db481a1',
+  'sdk/app.js': '8d9faa2f2eba6e28',
   'sdk/app-words.js': 'c66249d9b037dfff',
-  'sdk/emoji/picker.js': 'c1f11d5345697386',
+  'sdk/emoji/picker.js': '44d9ee0e295a4a46',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
   'sdk/emoji/school.json': 'd62202f3dd9ce86c',
   'sdk/emoji/words-en.json': '4522c2ed73e74b6b',
@@ -47,14 +49,10 @@ const FILES = {
   'sdk/emoji/LICENSE.txt': '17d2c0aac30505d4',
   'widgets/timer/index.html': 'fb83a4214418e91a',
   'widgets/timer/words.js': '803b204fe0fbc1d5',
-  'widgets/timer-old/index.html': 'a65d358174d78d83',
-  'widgets/timer-old/words.js': 'fc1f860589e446b1',
   'widgets/stopwatch/index.html': '45c894eb21c5b981',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': '19a91d6f1d2a8a8b',
-  'widgets/task-timer/words.js': 'a2e49f7e31b2a4ce',
-  'widgets/task-timer-old/index.html': '942a84d270fd33b1',
-  'widgets/task-timer-old/words.js': '316edf69ebd23962',
+  'widgets/task-timer/index.html': '3f0d19ba5fe441aa',
+  'widgets/task-timer/words.js': 'e118386f7bee2141',
   'widgets/calendar/index.html': '213654abc15cccc6',
   'widgets/calendar/words.js': '2b08920694f79b02',
   'widgets/calendar/cal-core.js': 'a4294a005c7669ae',
@@ -69,7 +67,9 @@ const FILES = {
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
-  'widgets/name-picker/index.html': 'a6b0e4f4c398d6d2',
+  'widgets/todo/index.html': '8c4e702ecf76acbf',
+  'widgets/todo/words.js': '35eedbb30f9c4756',
+  'widgets/name-picker/index.html': '79da15a1469671d5',
   'widgets/name-picker/style-bigname.js': '6930076736447e0b',
   'widgets/name-picker/style-wheel.js': '0ec5c04897b187bf',
   'widgets/name-picker/style-spotlight.js': '00e098d90792c5e7',
@@ -80,22 +80,20 @@ const FILES = {
   'widgets/name-picker/vs-crest.js': '5215473e36a8b620',
   'widgets/name-picker/vs-comic.js': '282eeb9624080002',
   'widgets/name-picker/vs-flame.js': 'f7f0828ff757f68c',
-  'widgets/name-picker/style-groups.js': '5971b5b9cb40ba48',
+  'widgets/name-picker/style-groups.js': 'cfee5f4aa96a5a80',
   'widgets/name-picker/style-bracket.js': 'f156084fd455d96d',
-  'widgets/name-picker/words.js': 'f2c50691a0b0fdef',
-  'widgets/first-then-board-old/index.html': 'd9c092b50565387e',
-  'widgets/first-then-board-old/words.js': '0f0b49bae2afc122',
-  'widgets/first-then-board/index.html': '02bb1675936b4a23',
-  'widgets/first-then-board/words.js': 'df17a5f2ea9b5c92',
+  'widgets/name-picker/words.js': '929e4d3def56aeaf',
+  'widgets/first-then-board/index.html': '12234ea2b95b10bb',
+  'widgets/first-then-board/words.js': '18fda59ff89e0f74',
   'widgets/zones-check-in/index.html': '1b4619460b5adc46',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
   'widgets/dice/index.html': '9683c85b2ed4ca37',
   'widgets/dice/words.js': '6943019d7028e8fa',
   'widgets/traffic-light/index.html': '90a02e45b8a20b3a',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
-  'widgets/youtube-player/index.html': '88a34a7d46137ac3',
+  'widgets/youtube-player/index.html': 'baacd424e4cf0542',
   'widgets/youtube-player/video-links.js': '393d75a845b6649d',
-  'widgets/youtube-player/words.js': '49e0e47d4602710e',
+  'widgets/youtube-player/words.js': 'b31a67e74d49d739',
   'widgets/image/index.html': '68cb3be3189cde86',
   'widgets/image/words.js': 'a1ec67b2f97a73f9',
   'widgets/calculator/index.html': 'd8b44c0061c17f57',
@@ -106,7 +104,7 @@ const FILES = {
   'widgets/weather/index.html': '85d35170a92d3780',
   'widgets/weather/calendar.js': '6b801ee9abb6d70d',
   'widgets/weather/words.js': '6442ee3b1c8c4cde',
-  'widgets/sdk-playground/index.html': '5900911a8e0b9cc6',
+  'widgets/sdk-playground/index.html': 'dbe7b92ad18f010c',
   'widgets/timer/app/': 'e1874cd3098aa1bf',
   'widgets/timer/app/index.html': 'e1874cd3098aa1bf',
   'widgets/timer/app/manifest.webmanifest': '59762237de8e023b',
@@ -145,6 +143,7 @@ const SHELL_FILES = [
   './',
   'index.html',
   'board.js',
+  'board-words.js',            // the board’s own words (board.js waits for them)
   'sdk/board21.js',
   'sdk/board21-dev.js',        // the widget dev window and lab (for widget developers; small)
   'sdk/dev/board-shell.js',
@@ -198,7 +197,20 @@ const saveCopy = () => saving || (saving = (async () => {
   const wrong = why => { why = `21Board ${VERSION} (${BUILD}) wasn’t saved for offline use: ${why}`; console.error(why); throw new Error(why); };
   // (The list itself comes from widgets/registry.js as the server has it now.)
   if (PRECACHE.length !== Object.keys(FILES).length) wrong('the list of files on the server is not the one this version was released with');
+  // A file this version shares with a copy already on this device comes from that copy, checked against its
+  // fingerprint as a download is. Only the files that changed are downloaded. (The newest copy is tried first.)
+  const copies = await Promise.all((await caches.keys()).filter(n => n.startsWith(CACHE_PREFIX)).reverse().map(n => caches.open(n)));
+  const kept = async url => {
+    for (const copy of copies) {
+      const res = await copy.match(url);
+      const body = res && await res.arrayBuffer();
+      if (body && await fingerprint(body) === FILES[url]) return new Response(body, { headers: res.headers });
+    }
+    return null;
+  };
   const files = await Promise.all(PRECACHE.map(async url => {
+    const have = await kept(url);
+    if (have) return [url, have];
     const res = await fetch(new Request(url, { cache: 'reload' }));   // 'reload' skips the HTTP cache
     const body = res.ok ? await res.arrayBuffer() : null;
     if (!body) wrong(`${url} on the server answered ${res.status}`);

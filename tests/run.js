@@ -5,6 +5,7 @@
  *   node tests/run.js           prints each suite's failures and a count. Add --verbose to see every check.
  *   node tools/test-halves.js   the same in two halves at once, in about 40 minutes
  *   node tools/ci-wait.js       waits for GitHub to run it on the pushed commit, in 15 parts at once
+ *   WORDS_RECORD=1 node tests/run.js   also saves the board's words, per suite. See tests/recorder.js.
  *
  * The suites are in tests/suites/, one file per area. What they share is in tests/lib.js.
  *
@@ -18,6 +19,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const lib = require('./lib');
+const recorder = require('./recorder');
 const { ok, ROOT, TYPES, DEV_ROUTES, SITES, WX_HOSTS, VERBOSE, setBase, setSuite, counts } = lib;
 
 // The suites: every file in tests/suites/, one per area, in alphabetical order.
@@ -81,8 +83,12 @@ function partOf(suites, k, n) {
     await c.addInitScript(lib.MENU_PICKS);
     // No suite reaches the weather sites. A Weather suite answers them with stubWeather, whose route runs first.
     await c.route(WX_HOSTS, r => r.abort('internetdisconnected').catch(() => {}));
+    await recorder.watch(c);
     return c;
   };
+  // A device with a profile of its own, and the installed app's real Chrome window, are watched too.
+  const persistent = chromium.launchPersistentContext.bind(chromium);
+  chromium.launchPersistentContext = async (...a) => { const c = await persistent(...a); await recorder.watch(c); return c; };
   const only = process.argv.slice(2).find(a => !a.startsWith('--'));
   const times = {};
   for (const [i, [title, fn]] of SUITES.entries()) {
@@ -90,12 +96,15 @@ function partOf(suites, k, n) {
     if (only && !title.toLowerCase().includes(only.toLowerCase())) continue;
     console.log('\n' + title);
     setSuite(title);
+    recorder.start(title);
     const t0 = Date.now(), c0 = counts();
     try { await fn(browser); } catch (err) { ok(false, 'suite crashed: ' + (err && err.stack || err)); }
+    await recorder.end(title);
     times[title] = Math.round((Date.now() - t0) / 1000);
     const c = counts();
     if (!VERBOSE) console.log(`  ${c.passes - c0.passes} passed${c.fails > c0.fails ? `, ${c.fails - c0.fails} failed` : ''}`);
   }
+  recorder.finish();
   await browser.close();
   server.close();
   // On GitHub, each suite's seconds, for node tools/ci-wait.js --save-timings.

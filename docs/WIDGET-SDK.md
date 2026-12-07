@@ -120,7 +120,7 @@ The **context**:
   config: { ... } | null,    // saved config for this instance, or its pin's
   theme: 'light' | 'dark',
   palette: { bg, text, accent, ... },   // same values as the --b21-* CSS variables
-  window: { width, height, x, y, maximized, focused, zoom, corners },  // content size in CSS px; focused = selected; zoom, corners below
+  window: { width, height, x, y, maximized, focused, zoom, board, corners },  // content size in CSS px; focused = selected; zoom, board, corners below
   locale: 'en-US',           // the window's locale for dates, such as 'es-US', when your widget lists languages; else the device's
   language: 'en',            // this window's language: 'en', 'es', 'ru', or 'uk'
   uiLanguage: 'en',          // the board's own, for menu rows and the title bar
@@ -157,7 +157,8 @@ Sizes are the **content area**, the iframe, without the 40px title bar.
 | Call | Description |
 | --- | --- |
 | `Board21.window.setSize(w, h)` | Resize the window, within its minimum and maximum size, shape lock, and the board. Its top-left corner stays put where it can, and the window stays on screen and clear of other windows where it can. A window that fills the board stops filling it. The size is saved with the board, like a teacher's resize: kept after a reload, the same in every tab. |
-| `Board21.window.setAspectRatio(ratio)` | Lock the content to `width / height` (e.g. `16/9`). `null` unlocks. |
+| `Board21.window.setAspectRatio(ratio, { extra })` | Lock the content to `width / height` (e.g. `16/9`). `null` unlocks. `extra` adds a fixed height under the shape, up to 200 CSS px. A 36 px toolbar under a 16:9 picture is `setAspectRatio(16 / 9, { extra: 36 })`. An older 21Board leaves `extra` out. |
+| `Board21.window.setBottomBar(height)` | The bottom `height` px of the content are a bar of your own buttons, such as a toolbar. The board keeps its resize handles off them. Near the board's bottom edge, they sit just above the bar. `0` or `null` ends it. An older 21Board ignores it. |
 | `Board21.window.setMinSize(w, h)` | Minimum content size. `null` goes back to the registry's. A window smaller than the minimum is drawn bigger, without changing its saved size (see below). |
 | `Board21.window.setMaxSize(w, h)` | Maximum content size. `null` removes the limit. |
 | `Board21.window.setResizable(bool)` | Show or hide the resize grips. |
@@ -167,7 +168,7 @@ Sizes are the **content area**, the iframe, without the 40px title bar.
 | `Board21.window.focus()` | Select the window and bring it to the front. |
 | `Board21.window.maximize()` / `restore()` | *Zoom to fill* / *Zoom back out*. |
 | `Board21.window.close()` | Close the window. Its data is kept. |
-| `Board21.window.getInfo()` | Promise of `{ width, height, x, y, maximized, focused, zoom, corners }`. `zoom` is how much bigger the board draws the window than its CSS size. On the 16:9 board it is the board's Size times how much the screen enlarges the board: 0.57 at Size 80% on a 1366×768 Chromebook, 1.5 at Size 150% on a 1920×1080 panel. On the *Fill* board shape it is the Size. For sharp lines and letters, a canvas uses `devicePixelRatio × zoom` pixels per CSS px, capped at about 3. An older 21Board doesn't send `zoom`: treat a missing one as 1. `corners` is sent while the window fills the board, and to any other window the board's own buttons sit over: `{ left, right, height }`, how far ▦ and the clock beside one reach in from the window's left and right edges and up from its bottom, in its CSS px. The clock shows only in full screen by default, so `corners` changes as 21Board enters and leaves full screen. Keep buttons and text out of those corners. An older 21Board doesn't send `corners`. A 21Board before 2026.11.24-4 sends it only while the window fills the board. `corners.top` does the same for the padlocks in the top corners while the board is locked, measured down from the top of the content. Unlocked, it's all 0. A 21Board before 2026.11.18-18 doesn't send it. |
+| `Board21.window.getInfo()` | Promise of `{ width, height, x, y, maximized, focused, zoom, board, corners }`. `zoom` is how much bigger the board draws the window than its CSS size. On the 16:9 board it is the board's Size times how much the screen enlarges the board: 0.57 at Size 80% on a 1366×768 Chromebook, 1.5 at Size 150% on a 1920×1080 panel. On the *Fill* board shape it is the Size. For sharp lines and letters, a canvas uses `devicePixelRatio × zoom` pixels per CSS px, capped at about 3. An older 21Board doesn't send `zoom`: treat a missing one as 1. `board` is the board's own size in the window's CSS px, `{ width, height }`, the same on every screen that shows the board. Text sized as a share of `board.width` reads the same from across the room on any screen. An older 21Board doesn't send `board`. To Do then works out the board's width from the screen's size and `zoom`. `corners` is sent while the window fills the board, and to any other window the board's own buttons sit over: `{ left, right, height }`, how far ▦ and the clock beside one reach in from the window's left and right edges and up from its bottom, in its CSS px. The clock shows only in full screen by default, so `corners` changes as 21Board enters and leaves full screen. Keep buttons and text out of those corners. An older 21Board doesn't send `corners`. A 21Board before 2026.11.24-4 sends it only while the window fills the board. `corners.top` does the same for the padlocks in the top corners while the board is locked, measured down from the top of the content. Unlocked, it's all 0. A 21Board before 2026.11.18-18 doesn't send it. |
 
 While the board is locked (*Lock* in the Widget Picker), `maximize()`, `restore()`, and `close()` do nothing. `setSize()` on a window that fills the board only sets the size it returns to when restored. Other calls work as usual. A widget's own menu rows stay. Use `context.locked` to hold back editing, as the Calendar does.
 
@@ -226,7 +227,7 @@ Board21.menu.set([
 ]);
 ```
 
-A row of choices is for numbers and other short labels. A label shows up to 3 characters.
+A row of choices is for numbers and other short labels. A label shows up to 3 characters. More than 6 show in two rows.
 
 Tapping a swatch or a choice sends its `id` to `Board21.on('menu', …)` like any item. Colors must be `#hex`,
 `rgb()`, or `hsl()`. A heading and the items under it, up to a separator or the next heading, are one group
@@ -322,13 +323,13 @@ mode, and in the dev window. To show a menu of your own, listen for `contextmenu
 One emoji picker for every widget. Call it from your own button, such as the emoji beside a name.
 
 ```js
-const emoji = await Board21.pickEmoji({ value: task.emoji, title: Board21.t('emoji') });
+const emoji = await Board21.pickEmoji({ value: task.emoji, title: Board21.t('emoji'), search: task.name });
 if (emoji) { task.emoji = emoji; Board21.save(state); }
 ```
 
 | Call | Description |
 | --- | --- |
-| `Board21.pickEmoji(options)` | Opens the picker. `options.value`: the emoji you have now, marked in the picker. `options.title`: its name for screen readers, in the window's language. Resolves with the emoji picked, or `null` when it's closed. The keyboard goes back to your button. On a locked board it gives `null`. |
+| `Board21.pickEmoji(options)` | Opens the picker. `options.value`: the emoji you have now, marked in the picker. `options.title`: its name for screen readers, in the window's language. `options.search`: words to start the search with, such as the name the teacher typed. Resolves with the emoji picked, or `null` when it's closed. The keyboard goes back to your button. On a locked board it gives `null`. |
 | `Board21.suggestEmoji(text)` | The emoji for a name the teacher types, such as `'Story time'` 📖, or `null`. Whole words only, from 3 letters on. Wait until typing stops, and stop suggesting once the teacher picks one. |
 
 - **Where it opens.** Inside 21Board, the board draws it as a sheet beside your window, at the size of its menus, or
@@ -339,6 +340,13 @@ if (emoji) { task.emoji = emoji; Board21.save(state); }
   Places, Play, Objects, and Symbols. Recent picks, search in all four languages and parts of words, and one skin tone
   that sticks. Each device shows its own emoji, and one it can't draw stays hidden. The rude hand, cigarettes,
   alcohol, the 18+ sign, a slot machine, and a biting lip are left out.
+- **Search from a name.** Pass the row's name as `search` whenever it has words, so emoji like it show first. The
+  picker opens with those words in its search box, their results showing, and your emoji marked when it's among them.
+  When the words find nothing together, as in Clean up your desk, each word is searched on its own, and the emoji most
+  of them find come first. The keyboard still starts on the emoji, so no touch keyboard pops up. The first key the
+  teacher types replaces the words, and ✕ clears them. Escape closes the picker at once while only your words are
+  there. Words that find nothing open the picker as usual, with an empty search box. An older 21Board ignores `search`.
+  To Do, the Task Timer, and First/Then pass the name of the item, activity, or card.
 - **What you save.** The emoji itself, such as `'🧑🏽‍🏫'`. Never the name shown. Every language shows the same picture.
 - **Its words** are the common words `b21.emoji.*`, in the window's language. You add none.
 - **Stored on the device only.** Recent picks and the skin tone are shared by every widget on the device. Never in a
@@ -679,7 +687,11 @@ run and records, the Clock's set time and mark, the Dice faces, the Traffic Ligh
 picture and its History, the Calculator's problem and History, and the forecast a Weather
 window saved. When Board Sync finds a window's content changed on two devices at once, it keeps the later change, and
 Board history keeps the other. Without `clash`, it keeps both, the other as a labeled copy beside the window. Leave it
-out when the content holds anything typed, such as notes, names, or a task list, so nothing anyone typed is lost.
+out when the content holds anything typed, such as notes or names, so nothing anyone typed is lost.
+
+To Do takes `clash: 'later'` anyway. Its boxes get checked all day, often on two devices, and a copy for each clash
+would crowd the board. A name typed while a box is checked on another device can lose. The device that lost it offers
+Undo, and its Board history keeps the name.
 
 Then **change `VERSION` in `sw.js` and run `node tools/release.js`** so installed copies download the new
 files (see README, "Deploying"). Devices save a release for offline use only as a whole. A widget file
@@ -753,15 +765,16 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
 - `host` is `'app'`, and `instance` is 2001 and up, one for each window. Each window keeps its own content and config
   in the app's own database.
 - The window is always `maximized`, with every corner 0. `setSize`, `setMaxSize`, `setResizable`,
-  `setDragFromContent`, `maximize`, and `restore` do nothing. The teacher owns the window.
-- `setMinSize` and `setAspectRatio` lay the widget out. A window smaller than its minimum draws it smaller to fit.
+  `setDragFromContent`, `setBottomBar`, `maximize`, and `restore` do nothing. The teacher owns the window.
+- `setMinSize` and `setAspectRatio` lay the widget out, without `extra`. A window smaller than its minimum draws it
+  smaller to fit.
 - `setTitle` reaches screen readers only. `requestAttention` turns Settings back over and flashes the title bar.
 - The rows `first` names go in the list under the app's name ⌄, as the board's window menu draws them. A heading
   shows over its group, an action shows its icon, an on/off row or a choice shows a check, and a number row shows its
   circles. Lines fall between groups. The list stays open after a choice and closes after an action, as the window
-  menu does. On Settings, a row with `keepOpen: false` turns the window back over first, as a row ending in "…" does. Every other row goes on Settings, drawn by its kind, with its heading if any of
-  its group is left. Colors and submenus always go there. With no first rows and no Mini window, the name ⌄ opens
-  Settings.
+  menu does. On Settings, a row with `keepOpen: false` turns the window back over first, as a row ending in "…" does.
+  Every other row goes on Settings, drawn by its kind, with its heading if any of its group is left. Colors and
+  submenus always go there. Settings is one column. With no first rows and no Mini window, the name ⌄ opens Settings.
 - `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `timers`, `ring`, or `file`.
 
 ---
@@ -827,8 +840,9 @@ works in them, and the preview shows the widget in the dev window.
 
 **[docs/AI-PROMPT.md](AI-PROMPT.md)** has prompts to paste before describing the widget. The full one covers
 this guide's rules, the window menu, window size, dragging, theming, and the house look. The short one covers the
-essentials. It also shows staff how to use them: the preview, *Checks* → *Copy fix request*, and *Upload file…*
-in Developer mode.
+essentials. The page also shows staff how to use them: the preview, *Checks* → *Copy fix request*, and *Upload
+file…* in Developer mode. [21Board-AI-prompt.md](21Board-AI-prompt.md) is the full prompt on its own, to attach to
+a chat.
 
 When it works, *⋯ ▸ Copy for 21Board* gives the file and its registry entry (see
 [Registering a widget](#registering-a-widget)).
