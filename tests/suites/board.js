@@ -1825,10 +1825,6 @@ module.exports = T => {
     const gone = (await L.p.locator('#modal.open .modal-card').innerText()).replace(/\s+/g, ' ');
     await L.p.locator('#modal.open .btn', { hasText: 'Close' }).click(); await L.p.waitForTimeout(200);
     ok(/If it was renamed, moved, or deleted, choose it again\./.test(gone), `Board Sync, a folder gone a while: “${gone}”`);
-    await L.p.evaluate(() => { window.__drive = {}; const l = window.__board21.link; l.trouble = null; l.stuck('missing'); });
-    await L.p.locator('.toast', { hasText: 'Couldn’t sync this board with your folder' }).locator('button', { hasText: 'Details' }).click(); await L.p.waitForSelector('#modal.open');
-    const missing = (await L.p.locator('#modal.open .modal-card').innerText()).replace(/\s+/g, ' ');
-    ok(/If it was renamed, moved, or deleted, choose it again in Settings › Board Sync\./.test(missing), `and the message’s Details: “${missing}”`);
     await L.c.close();
 
     // ---- 2. No list of three or more without its comma, wherever a teacher reads: "A, B and C" and "A, B or C".

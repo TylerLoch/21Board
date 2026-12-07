@@ -135,6 +135,53 @@
   // fills each {name} from vars.
   const DATA_NAMES = { page1: 'Page 1', pageN: 'Page {n}', anotherDevice: 'another device', copy: '{name} (copy)', photo: 'Photo' };   // (photo: a background photo saved with no name)
   const dataName = (key, vars = {}) => DATA_NAMES[key].replace(/\{([A-Za-z0-9]+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m));
+  // Board Sync's folder and file names, and its notes in the folder. Each device finds them by name.
+  const LINK_ROOT = '21Board';               // the folder Board Sync makes in the one chosen (see Link.choose)
+  const LINK_README = 'About this folder.txt';
+  const LINK_PHOTOS = 'Photos';              // the pictures: background photos (Link.putPhoto) and windows' (Link.putPics)
+  const LINK_HISTORY = 'Board history';      // Board history's copies (see BoardHistory.folderDir)
+  const LINK_HISTORY_README = 'About these files.txt';
+  const LINK_UNNAMED = 'Board';              // a name with nothing left that a file name can hold (see Link.safeName)
+  const LINK_UNNAMED_DEVICE = 'device';      // the same for this device's name, in its file's name (see Link.fileName)
+  const LINK_FILE_NAME = (name, tag) => `21Board (${name}) [${tag}].21board`;   // a device file's name (LINK_FILE_RE)
+  // Set-up's last step (welcome): the quick names under "This device’s name", and the name each one saves.
+  // The saved name is data. Chunk 7 shows each button's words from the table, by the kind of name it saves.
+  const LINK_NAMES = [['Laptop', 'the laptop'], ['Smartboard', 'the smartboard'], ['Desktop', 'the desktop']];
+  // The notes in the folder (Link.writeReadme) and in its Board history folder (BoardHistory.writeFolderReadme).
+  // A note whose text differs is written again.
+  const LINK_README_TEXT = [
+    '21Board keeps your board here for Board Sync. Your devices share it through Google Drive.',
+    '',
+    'Each device keeps its own copy of the whole board here, named after the device, such as',
+    '"21Board (laptop) [k3j9].21board". 21Board combines them, so every device shows the same',
+    'board. Each file is a full backup. Open one with Import in 21Board.',
+    '',
+    '- To add a device, open 21Board on it, go to Settings > Board Sync > Set up, and pick this',
+    '  folder. Everyone who uses this folder shares one board.',
+    '- To work on a board with a co-teacher, share this folder with them as an Editor. They add a',
+    '  shortcut to it in their My Drive, then pick it when they set up Board Sync.',
+    '- Don’t edit, rename, or move these files. 21Board deletes an unlinked device’s file two',
+    '  months later.',
+    '- The "Photos" folder holds each picture once. The board files only name them. To give',
+    '  someone a board, use Export in 21Board.',
+    '- The "Board history" folder holds earlier versions of your pages, about one an hour. Open one',
+    '  from 21Board > Settings > Board history, or with Import.',
+    '- These files can include student names and class photos. Share this folder only with people',
+    '  who should see them.',
+    ''
+  ];
+  const LINK_HISTORY_README_TEXT = [
+    'Earlier versions of your 21Board boards, to go back to after a big change or a device reset.',
+    '',
+    '- To go back, open 21Board > Settings > Board history and look under "In your Google Drive',
+    '  folder" at the bottom. Or open a file with Import.',
+    '- 21Board keeps about one copy an hour, then one a day, then one a week, and removes the rest.',
+    '  Files whose names end in "saved" are ones you saved. 21Board never removes them.',
+    '- These copies leave out the background photo. Pictures in windows are in the "Photos"',
+    '  folder, once each.',
+    '- They can include student names. Share this folder only with people who should see them.',
+    ''
+  ];
   // #endregion
 
   // layout: the screen size (CSS px) the board is laid out for; window rects are stored in this space. A new board's
@@ -442,7 +489,7 @@
     }
     return sigs;
   }
-  const fmtBytes = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(1)} GB`;
+  const fmtBytes = n => n < 1024 ? ui('save.size.bytes', { num: n }) : n < 1048576 ? ui('save.size.kb', { num: (n / 1024).toFixed(1) }) : n < 1073741824 ? ui('save.size.mb', { num: (n / 1048576).toFixed(1) }) : ui('save.size.gb', { num: (n / 1073741824).toFixed(1) });
 
   function luminance(hex) {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
@@ -830,7 +877,7 @@
 
     // Run fn(objectStore, setResult) in a transaction; resolves when it completes (all of it is stored, or none).
     async tx(mode, fn, retry = true) {
-      if (mode === 'readwrite' && !this.loaded) throw new Error('21Board hasn’t opened your board yet.');
+      if (mode === 'readwrite' && !this.loaded) throw new Error(ui('error.notOpenYet'));
       if (this.mem) return this.mem.tx(fn);
       const db = await this.open();
       try {
@@ -839,7 +886,7 @@
           let result, reqErr = null;
           t.oncomplete = () => resolve(result);
           t.onerror = e => { reqErr = e.target && e.target.error; };   // a request failed: the abort that follows says why
-          t.onabort = () => reject(t.error || reqErr || new Error('Transaction aborted'));
+          t.onabort = () => reject(t.error || reqErr || new Error(ui('error.transactionAborted')));
           try { fn(t.objectStore(DB_STORE), v => { result = v; }); } catch (err) { try { t.abort(); } catch (e) { /* already ended */ } reject(err); }
         });
       } catch (err) {
@@ -1071,7 +1118,7 @@
           this.retried = 0;
           this.alone.clear();
           if (!this.pending.size) {
-            if (this.failing) { this.failing = null; this.fails = 0; toast('Your changes are saved again.'); }
+            if (this.failing) { this.failing = null; this.fails = 0; toast(ui('save.savedAgain')); }
             // The board is all written back: catch up on what other tabs saved meanwhile.
             if (Store.lost) { Store.lost = false; reloadAll(); }
           }
@@ -1094,7 +1141,7 @@
         console.error('21Board: save failed', err);
         const left = this.waiters; this.waiters = [];
         left.forEach(w => w(!this.pending.has(w.key)));   // (true for a change that was stored on its own)
-        if (!this.failing) toast('Couldn’t save your latest changes. 21Board keeps trying.', { action: 'Details', timeout: 8000, onAction: () => SaveNote.explain() });
+        if (!this.failing) toast(ui('save.failed'), { action: ui('common.details'), timeout: 8000, onAction: () => SaveNote.explain() });
         this.failing = err; this.fails++;
         this.retryT = setTimeout(() => this.retry(), this.fails === 1 ? 5000 : 30000);
         break;
@@ -1271,12 +1318,12 @@
       // (a pinned window by its pin's name; a pin's content that couldn't be read too, while a window of it is here)
       const pin = (k.kind === 'pdata' || k.kind === 'pconf') ? (S.pins.get(k.ikey) || {}).inst : k.board === S.boardId && k.ikey ? Pins.ofWin(k.ikey) && Pins.ofWin(k.ikey).inst : null;
       if (pin && Pins.wins(pin.wid).length) names.add(`“${pin.name}”`);
-      else if (k.board === S.boardId) names.add(k.kind === 'media' ? 'the background photo' : instName(k.widgetId, k.n));
+      else if (k.board === S.boardId) names.add(k.kind === 'media' ? ui('save.unread.photo') : instName(k.widgetId, k.n));
     }
     if (!names.size) return;
     const hist = BoardHistory.enabled();
-    toast(`Couldn’t show ${andList(Array.from(names))} on this device.` + (hist ? ` Board history may still have ${names.size > 1 ? 'them' : 'it'}.` : ''),
-      Object.assign(hist ? { timeout: 0, action: 'Board history', onAction: () => HistorySheet.open('left'), dismiss: 'OK' } : { timeout: 0, action: 'OK' }, Array.from(names).some(n => n.startsWith('“')) ? { noTranslate: true } : {}));   // (a pin's name isn't translated)
+    toast(hist ? ui('save.unread.history', { list: ui.list(Array.from(names)), n: names.size }) : ui('save.unread.text', { list: ui.list(Array.from(names)) }),
+      Object.assign(hist ? { timeout: 0, action: ui('common.boardHistory'), onAction: () => HistorySheet.open('left'), dismiss: ui('common.ok') } : { timeout: 0, action: ui('common.ok') }, Array.from(names).some(n => n.startsWith('“')) ? { noTranslate: true } : {}));   // (a pin's name isn't translated)
   }
 
   async function rebuildAll(opts = {}) {
@@ -6445,29 +6492,29 @@
   function linkSettings(sw) {
     const L = Link;
     if (!L.dir) {
-      return `<h3>Board Sync</h3>
-        <div class="row"><div class="lbl">Sync your board with your other devices</div>
-          <button class="btn primary" data-act="link-setup">${svg('send')}Set up…</button></div>`;
+      return `<h3>${ui.html('common.boardSync')}</h3>
+        <div class="row"><div class="lbl">${ui.html('sync.settings.offer')}</div>
+          <button class="btn primary" data-act="link-setup">${svg('send')}${ui.html('sync.settings.setUp')}</button></div>`;
     }
     const dev = L.device(), prob = L.problem(), info = FolderNote.info();
     // (Update only once the new version is here: before that, the button would do nothing, see FolderNote. A folder
     // Chrome blocks is chosen again, as the hint says: Reconnect would only say so.)
-    const fix = { allow: L.perm === 'denied' ? ['link-choose', 'Choose the folder again…'] : ['link-reconnect', 'Reconnect'], missing: ['link-check', 'Look again'], send: ['link-send', 'Try again'], newer: S.sw.updateReady ? ['update', 'Update'] : null }[prob];
+    const fix = { allow: L.perm === 'denied' ? ['link-choose', ui.html('sync.chooseFolderAgain')] : ['link-reconnect', ui.html('common.reconnect')], missing: ['link-check', ui.html('sync.settings.lookAgain')], send: ['link-send', ui.html('common.tryAgain')], newer: S.sw.updateReady ? ['update', ui.html('sync.settings.update')] : null }[prob];
     const warn = info && prob ? `<div class="row save-warn"><div><div class="lbl"><span class="status-dot warn"></span>${esc(info.title)}</div><div class="hint">${esc(info.text)}</div></div>${fix ? `<button class="btn small primary" data-act="${fix[0]}">${fix[1]}</button>` : ''}</div>` : '';
     const H = BoardHistory;
-    return `<h3>Board Sync</h3>
+    return `<h3>${ui.html('common.boardSync')}</h3>
       ${warn}
-      <div class="row link-folder"><div class="lbl">Synced through <span class="link-name" translate="no" title="${esc(L.dir.name)}">“${esc(L.dir.name)}”</span> <span class="link-syncing${L.syncing() ? ' on' : ''}" id="set-link-syncing">Syncing…</span></div><div class="hint" id="set-link-status" translate="no">${esc(L.status())}</div>
-        <div class="btns"><button class="btn small" data-act="link-choose">Change…</button><button class="btn small" data-act="link-unlink">Unlink</button></div></div>
-      <div class="row stack"><label class="lbl" for="set-link-label">This device’s name</label>
-        <input type="text" class="text-input" id="set-link-label" maxlength="40" value="${esc(dev.label)}" autocomplete="off" aria-describedby="set-link-label-hint"><div class="hint" id="set-link-label-hint">Shown on your other devices.</div></div>
-      ${H.enabled() ? `<div class="row"><div><div class="lbl">Keep history copies in the folder</div><div class="hint">About hourly, so you can go back even if this device is reset.${H.folderStatus ? ' ' + esc(H.folderStatus) : ''}</div></div>${sw('hist-folder', S.settings.historyFolder !== false, 'Keep history copies in the folder')}</div>` : ''}`;
+      <div class="row link-folder"><div class="lbl">${ui.html('sync.settings.syncedThrough', { folder: ui.raw(`<span class="link-name" translate="no" title="${esc(L.dir.name)}">“${esc(L.dir.name)}”</span>`) })} <span class="link-syncing${L.syncing() ? ' on' : ''}" id="set-link-syncing">${ui.html('sync.settings.syncing')}</span></div><div class="hint" id="set-link-status" translate="no">${esc(L.status())}</div>
+        <div class="btns"><button class="btn small" data-act="link-choose">${ui.html('sync.settings.change')}</button><button class="btn small" data-act="link-unlink">${ui.html('sync.settings.unlink')}</button></div></div>
+      <div class="row stack"><label class="lbl" for="set-link-label">${ui.html('sync.deviceName')}</label>
+        <input type="text" class="text-input" id="set-link-label" maxlength="40" value="${esc(dev.label)}" autocomplete="off" aria-describedby="set-link-label-hint"><div class="hint" id="set-link-label-hint">${ui.html('sync.deviceNameHint')}</div></div>
+      ${H.enabled() ? `<div class="row"><div><div class="lbl">${ui.html('sync.settings.historyCopies')}</div><div class="hint">${ui.html('sync.settings.historyCopiesHint')}${H.folderStatus ? ' ' + esc(H.folderStatus) : ''}</div></div>${sw('hist-folder', S.settings.historyFolder !== false, ui('sync.settings.historyCopies'))}</div>` : ''}`;
   }
 
   // Where Board Sync can't work (Safari, Firefox, any browser on an iPad): one row that says where it does.
   function noSyncSettings() {
-    return `<h3>Board Sync</h3>
-        <div class="row"><div><div class="lbl">Sync your board with your other devices</div><div class="hint">Works in Chrome or Edge on a Chromebook, laptop, or desktop.</div></div></div>`;
+    return `<h3>${ui.html('common.boardSync')}</h3>
+        <div class="row"><div><div class="lbl">${ui.html('sync.settings.offer')}</div><div class="hint">${ui.html('sync.settings.unsupported')}</div></div></div>`;
   }
 
   // Settings' HTML without what is put in place: Board Sync's status line and "Syncing…" shown or not (putStatus), and
@@ -7808,24 +7855,14 @@
   const LINK_SLEPT_MS = 3 * 60 * 1000;       // no heartbeat for this long: the device slept. (Chrome may run a hidden or busy tab's timers only once a minute.)
   const LINK_STALE_MS = 60 * 1000;           // Settings says when the folder was last checked once that is this long ago (while a look is taking long)
   const LINK_LOST_MS = 5 * 60 * 1000;        // a folder missing this long was probably renamed, moved or deleted
-  const LINK_README = 'About this folder.txt';
-  const LINK_PHOTOS = 'Photos';              // the pictures: background photos (see putPhoto) and windows' (see putPics)
+  // Board Sync's folder and file names, the folder's notes, and set-up's quick names are in the Not words region at the top.
+  // A folder by its name, or Google Drive's copy of it, such as "Photos (1)" (see scan).
+  const isFolderCopy = (name, base) => name === base || (name.startsWith(base) && /^ \(\d+\)$/.test(name.slice(base.length)));
   const LINK_PHOTO_KEEP_MS = 7 * 864e5;      // a picture nothing names is deleted once it is this old (see tidyPhotos)
   const LINK_PIC_PIXELS = 50e6, LINK_PIC_ANIM = 5 * 1048576;   // a window's picture read from Photos: at most this many pixels, and bytes if it moves (the Player's, as the Picture widget's)
   const LINK_LOCK = '21board-link';          // the Web Lock: rounds, Unlink's and Erase's last writes
   // A device file's name, and Google Drive's copies of it ("… (1).21board").
   const LINK_FILE_RE = /^21Board \((.{0,60})\) \[([0-9a-z]{4,8})\]( \(\d+\))?\.21board$/i;
-  // Folder problems in plain words: what happened, and what to do. (The browser's own wording goes to the console.)
-  const LINK_SAY = {
-    missing: ['the folder can’t be found', 'If it was renamed, moved, or deleted, choose it again in Settings › Board Sync.'],
-    allow: ['Chrome needs you to allow the folder again', 'Tap “Reconnect folder” on the board.'],
-    readonly: ['the folder can only be viewed, not changed', 'Ask its owner to let you edit it, or choose another folder in Settings › Board Sync.'],
-    full: ['there’s no room left', 'Make room in Google Drive or on this device.'],
-    big: ['the board is too big to sync', 'Remove some long notes, then try again.'],
-    other: ['the file couldn’t be saved in the folder', 'If this goes on, check that Google Drive is working on this device.']
-  };
-  // Set-up's last step (welcome): the quick names under "This device’s name", and the name each one gives.
-  const LINK_NAMES = [['Laptop', 'the laptop'], ['Smartboard', 'the smartboard'], ['Desktop', 'the desktop']];
   const SMARTBOARD_NATIVE_W = 3000, SMARTBOARD_SHAPE_TOL = 0.05;   // the first name: a 16:9 screen 3,000 device pixels wide or more, as CCSD21's smartboards are, is the smartboard
   // A promise that gives up (rejects with a TimeoutError) after ms.
   const within = (p, ms) => Promise.race([p, sleep(ms).then(() => { throw Object.assign(new Error('Google Drive didn’t answer'), { name: 'TimeoutError' }); })]);
@@ -7978,14 +8015,14 @@
     // last step opens with its button pressed, and one tap fixes a wrong guess.
     guess(w = screen.width, h = screen.height, dpr = window.devicePixelRatio) {
       const long = Math.max(w, h), short = Math.min(w, h), native = long * (dpr || 1), fine = v => Number.isFinite(v) && v > 0;
-      return fine(short) && fine(native) && native >= SMARTBOARD_NATIVE_W && Math.abs(long / short - 16 / 9) <= SMARTBOARD_SHAPE_TOL ? 'the smartboard' : 'the laptop';
+      return fine(short) && fine(native) && native >= SMARTBOARD_NATIVE_W && Math.abs(long / short - 16 / 9) <= SMARTBOARD_SHAPE_TOL ? LINK_NAMES[1][1] : LINK_NAMES[0][1];   // (a saved name: data, see LINK_NAMES)
     },
     // This device's key in the files and versions: its id without dashes, 12 characters.
     dev() { return this.device().id.replace(/-/g, '').toLowerCase().slice(0, 12).padEnd(12, '0'); },
     // "21Board (laptop) [k3j9].21board" (8 id characters if another device's file has that name).
     fileName(wide) {
-      const d = this.device(), label = d.label.replace(/^(the|a|an) /i, '').replace(/[()[\]]/g, '').trim().slice(0, 40) || 'device';
-      return `21Board (${this.safeName(label)}) [${BoardHistory.tag(d.id, wide ? 8 : 4)}].21board`;
+      const d = this.device(), label = d.label.replace(/^(the|a|an) /i, '').replace(/[()[\]]/g, '').trim().slice(0, 40) || LINK_UNNAMED_DEVICE;
+      return LINK_FILE_NAME(this.safeName(label), BoardHistory.tag(d.id, wide ? 8 : 4));
     },
     // The other devices' names, by device key (for messages): as each one last named itself.
     names() {
@@ -8054,7 +8091,7 @@
       if (this.perm === 'granted') { this.unnag(); await this.check(true); }
       else if (this.perm === 'prompt' && !this.nagged && this.sync) {
         this.nagged = true;   // (said once; the note on the board stays: see FolderNote)
-        this.nagToast = toast(`Reconnect your “${this.dir.name}” folder to keep syncing.`, { action: 'Reconnect', timeout: 12000, onAction: () => this.reconnect(), noTranslate: true });
+        this.nagToast = toast(ui('sync.reconnectAsk', { folder: this.dir.name }), { action: ui('common.reconnect'), timeout: 12000, onAction: () => this.reconnect(), noTranslate: true });
       }
     },
     // The folder is allowed again: the message at start that asked for it goes (it would say the opposite of
@@ -8075,9 +8112,9 @@
     // From a tap (the note on the board, the message at start, Settings). Once allowed, the folder is checked.
     async reconnect() {
       if (this.perm === 'granted') { await this.check(true); return; }
-      if (await this.ensurePerm()) { toast(`Your “${this.dir.name}” folder is connected again.`, { noTranslate: true }); await this.check(true); }
+      if (await this.ensurePerm()) { toast(ui('sync.reconnected', { folder: this.dir.name }), { noTranslate: true }); await this.check(true); }
       else if (this.perm === 'denied') FolderNote.explain();   // Chrome refused without asking
-      else toast('21Board can’t use that folder until you allow it.');
+      else toast(ui('sync.notAllowed'));
     },
     // What keeps the board from syncing right now, if anything: 'allow' (Chrome wants to be asked again), 'missing'
     // (the folder can't be found or read), 'send' (writing this device's file fails: shown for a folder that can
@@ -8090,8 +8127,9 @@
       if (t && t.kind === 'send' && (t.code !== 'readonly' || (this.sync && (this.sync.localAt || 0) > (this.sync.wroteAt || 0)))) return 'send';
       return this.newer ? 'newer' : '';
     },
-    // What went wrong with the folder: a key of LINK_SAY. Chrome's "not allowed" is either its own permission
-    // (then this.perm says so, and the teacher is asked again from a tap) or a folder shared for viewing only.
+    // What went wrong with the folder: missing, allow, readonly, full, big, or other. Chrome's "not allowed" is
+    // either its own permission (then this.perm says so, and the teacher is asked again from a tap) or a folder
+    // shared for viewing only.
     async codeOf(err) {
       const n = err && err.name;
       if (n === 'NotFoundError') return 'missing';
@@ -8112,7 +8150,7 @@
       if (told) t.said = true;
       if (!t.said && t.at - t.since >= 60 * 1000) {
         t.said = true;
-        toast(`21Board can’t find your “${this.dir.name}” folder, so this board isn’t syncing. It keeps looking.`, { action: 'Details', timeout: 10000, onAction: () => FolderNote.explain(), noTranslate: true });
+        toast(ui('sync.lost', { folder: this.dir.name }), { action: ui('common.details'), timeout: 10000, onAction: () => FolderNote.explain(), noTranslate: true });
       }
     },
     // Writing this device's file didn't work: said the first time (not for a folder that can only be viewed: the
@@ -8122,7 +8160,7 @@
       t.code = code; t.at = Date.now();
       if (t.said || code === 'readonly') return;
       t.said = true;
-      toast(`Couldn’t sync this board with your folder: ${LINK_SAY[code][0]}. 21Board keeps trying.`, { action: 'Details', timeout: 10000, onAction: () => FolderNote.explain() });
+      toast(ui({ full: 'sync.stuck.full', big: 'sync.stuck.big' }[code] || 'sync.stuck.cantSave'), { action: ui('common.details'), timeout: 10000, onAction: () => FolderNote.explain() });
     },
     // This device's file is written again: "Not synced" goes.
     unstuck() {
@@ -8170,7 +8208,7 @@
             return true;
           }
           if (got === 'cancel' || !SetupUI.on) { SetupUI.close(); return false; }
-          note = got === 'error' ? 'That folder couldn’t be opened. Try again, or choose another folder.' : got === 'abort' ? 'No folder yet. Try again, and tap Allow at the end.' : '';
+          note = got === 'error' ? ui('sync.chooseFailed') : got === 'abort' ? ui('sync.chooseNone') : '';
         }
       } finally {
         if (!linked) this.afterDecide = null;
@@ -8203,42 +8241,42 @@
         let h;
         if (inSetup) SetupUI.show(Object.assign({}, SetupUI.st, { step: 'picking', note: '' }));
         try { h = await window.showDirectoryPicker({ id: '21board', mode: 'readwrite' }); } catch (err) {
-          if (!err || err.name !== 'AbortError') { console.warn('21Board: the folder couldn’t be chosen', err); if (!inSetup) toast('That folder couldn’t be opened. Try again, or choose another folder.'); return inSetup ? 'error' : false; }
+          if (!err || err.name !== 'AbortError') { console.warn('21Board: the folder couldn’t be chosen', err); if (!inSetup) toast(ui('sync.chooseFailed')); return inSetup ? 'error' : false; }
           return inSetup ? 'abort' : false;
         }
         if (inSetup) SetupUI.show({ step: 'look', looking: h.name });
         const look = await this.peek(h);
         if (look.history || look.photos) {   // (a folder can't reach the one it's in: the teacher picks that)
-          const title = `That’s the ${look.history ? 'Board history' : 'Photos'} folder`, line = 'Choose the folder it’s in, such as 21Board.';
-          const again = await ask({ kind: look.history ? 'history' : 'photos', folder: h.name, title, line, main: { label: 'Choose again…', value: true } },
-            { title, message: line, actions: [{ label: 'Choose again…', value: true, kind: 'primary' }, { label: 'Cancel', value: false }] });
+          const title = ui('sync.choose.wrongFolder', { folder: look.history ? LINK_HISTORY : LINK_PHOTOS }), line = ui('sync.choose.wrongFolderLine');
+          const again = await ask({ kind: look.history ? 'history' : 'photos', folder: h.name, title, line, main: { label: ui('common.chooseAgain'), value: true } },
+            { title, message: line, actions: [{ label: ui('common.chooseAgain'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
           if (again === true) continue;   // (this tap opens the picker again)
           return out(again);
         }
         if (look.subs && look.subs.length > 1) {
           // Two devices each made a 21Board folder before Google Drive brought the other's: the one with device files first.
-          const names = look.subs.map(x => x.name), title = 'You have two 21Board folders', line = 'Choose the one your other devices use. You can delete the other in Google Drive.';
-          const pick = await ask({ kind: 'two', folder: h.name, names, marks: look.marks || [], title, line, main: { label: `Use “${names[0]}”`, value: 1 }, alts: names.slice(1).map((n, i) => ({ label: `Use “${n}”`, value: i + 2 })) },
-            { title, message: line, actions: names.map((n, i) => ({ label: `Use “${n}”`, value: i + 1, kind: i ? '' : 'primary' })).concat([{ label: 'Cancel', value: null }]) });
+          const names = look.subs.map(x => x.name), title = ui('sync.choose.twoTitle'), line = ui('sync.choose.twoLine');
+          const pick = await ask({ kind: 'two', folder: h.name, names, marks: look.marks || [], title, line, main: { label: ui('sync.choose.use', { folder: names[0] }), value: 1 }, alts: names.slice(1).map((n, i) => ({ label: ui('sync.choose.use', { folder: n }), value: i + 2 })) },
+            { title, message: line, actions: names.map((n, i) => ({ label: ui('sync.choose.use', { folder: n }), value: i + 1, kind: i ? '' : 'primary' })).concat([{ label: ui('common.cancel'), value: null }]) });
           if (typeof pick !== 'number') return out(pick);
           h = look.subs[pick - 1];
         } else if (look.sub) {
-          const title = `Use the ${look.sub.name} folder inside “${h.name}”?`, line = 'Choose the same folder on each of your devices.';
-          const pick = await ask({ kind: 'inside', folder: h.name, sub: look.sub.name, title, line, main: { label: `Use “${look.sub.name}”`, value: 'sub' }, alts: [{ label: `Use “${h.name}” itself`, value: 'this' }] },
-            { title, message: line, actions: [{ label: `Use “${look.sub.name}”`, value: 'sub', kind: 'primary' }, { label: `Use “${h.name}” itself`, value: 'this' }, { label: 'Cancel', value: null }] });
+          const title = ui('sync.choose.insideTitle', { name: look.sub.name, folder: h.name }), line = ui('sync.choose.insideLine');
+          const pick = await ask({ kind: 'inside', folder: h.name, sub: look.sub.name, title, line, main: { label: ui('sync.choose.use', { folder: look.sub.name }), value: 'sub' }, alts: [{ label: ui('sync.choose.useItself', { folder: h.name }), value: 'this' }] },
+            { title, message: line, actions: [{ label: ui('sync.choose.use', { folder: look.sub.name }), value: 'sub', kind: 'primary' }, { label: ui('sync.choose.useItself', { folder: h.name }), value: 'this' }, { label: ui('common.cancel'), value: null }] });
           if (pick !== 'sub' && pick !== 'this') return out(pick);
           if (pick === 'sub') h = look.sub;
         } else if (look.other) {
-          const title = `Make a 21Board folder in “${h.name}”?`, line = `“${h.name}” has other files in it. Your board works best in a folder of its own.`;
-          const pick = await ask({ kind: 'other', folder: h.name, title, line, main: { label: 'Make a 21Board folder', value: 'make' }, alts: [{ label: `Use “${h.name}” anyway`, value: 'this' }, { label: 'Choose again…', value: 'again' }] },
-            { title, message: line, actions: [{ label: 'Make a 21Board folder', value: 'make', kind: 'primary' }, { label: `Use “${h.name}” anyway`, value: 'this' }, { label: 'Choose again…', value: 'again' }, { label: 'Cancel', value: null }] });
+          const title = ui('sync.choose.otherTitle', { folder: h.name }), line = ui('sync.choose.otherLine', { folder: h.name });
+          const pick = await ask({ kind: 'other', folder: h.name, title, line, main: { label: ui('sync.choose.make'), value: 'make' }, alts: [{ label: ui('sync.choose.useAnyway', { folder: h.name }), value: 'this' }, { label: ui('common.chooseAgain'), value: 'again' }] },
+            { title, message: line, actions: [{ label: ui('sync.choose.make'), value: 'make', kind: 'primary' }, { label: ui('sync.choose.useAnyway', { folder: h.name }), value: 'this' }, { label: ui('common.chooseAgain'), value: 'again' }, { label: ui('common.cancel'), value: null }] });
           if (pick !== 'make' && pick !== 'this' && pick !== 'again') return out(pick);
           if (pick === 'again') continue;   // (this tap opens the picker again)
           if (pick === 'make') {
-            try { h = await h.getDirectoryHandle('21Board', { create: true }); } catch (err) {
+            try { h = await h.getDirectoryHandle(LINK_ROOT, { create: true }); } catch (err) {
               console.warn('21Board: couldn’t make a folder in the folder chosen', err);
               const n = err && err.name, q = SetupUI.failQ(/^(NoModificationAllowed|NotAllowed|Security)Error$/.test(n) ? 'view' : n === 'QuotaExceededError' ? 'full' : 'fail', h.name);
-              const again = await ask(q, { title: q.title, message: q.line, actions: [{ label: q.main.label, value: true, kind: 'primary' }, { label: 'Cancel', value: false }] });
+              const again = await ask(q, { title: q.title, message: q.line, actions: [{ label: q.main.label, value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
               if (again === true) continue;
               return out(again);
             }
@@ -8263,9 +8301,9 @@
       const look = (async () => {
         for await (const [name, e] of h.entries()) {
           if (stop) break;
-          if (e.kind === 'file' && (name === 'About these files.txt' || BoardHistory.parseName(name))) seen.history = true;
+          if (e.kind === 'file' && (name === LINK_HISTORY_README || BoardHistory.parseName(name))) seen.history = true;
           else if (e.kind === 'file' && PHOTO_FILE_RE.test(name)) { seen.photos = true; continue; }
-          else if (e.kind === 'file' ? /\.21board$/i.test(name) || name === LINK_README : name === 'Board history') { seen.ours = true; break; }
+          else if (e.kind === 'file' ? /\.21board$/i.test(name) || name === LINK_README : name === LINK_HISTORY) { seen.ours = true; break; }
           if (e.kind === 'directory' && /^21board( \(\d+\))?$/i.test(name)) { seen.subs.push(e); if (/^21board$/i.test(name)) seen.sub = seen.sub || e; }
           else if (!/^\.|^desktop\.ini$/i.test(name) && !(e.kind === 'directory' && name === LINK_PHOTOS)) seen.other = true;   // (not hidden files that a computer adds)
         }
@@ -8279,7 +8317,7 @@
         seen.subs = sorted.map(x => x[0]); seen.marks = sorted.map(x => x[1]);   // (marks: which have device files, for set-up's picture)
       }
       if (!seen.sub && seen.subs.length) seen.sub = seen.subs[0];
-      return seen.ours ? { ours: true } : seen.history || (h.name === 'Board history' && !seen.other && !seen.sub) ? { history: true }
+      return seen.ours ? { ours: true } : seen.history || (h.name === LINK_HISTORY && !seen.other && !seen.sub) ? { history: true }
         : (seen.photos || h.name === LINK_PHOTOS) && !seen.other && !seen.sub ? { photos: true }
         : seen.sub ? { sub: seen.sub, subs: seen.subs, marks: seen.marks } : seen.other || seen.photos ? { other: true } : {};
     },
@@ -8412,27 +8450,7 @@
     },
     // The note about the files in the folder (see writeNote).
     writeReadme(check) {
-      return this.writeNote(LINK_README, [
-        '21Board keeps your board here for Board Sync. Your devices share it through Google Drive.',
-        '',
-        'Each device keeps its own copy of the whole board here, named after the device, such as',
-        '"21Board (laptop) [k3j9].21board". 21Board combines them, so every device shows the same',
-        'board. Each file is a full backup. Open one with Import in 21Board.',
-        '',
-        '- To add a device, open 21Board on it, go to Settings > Board Sync > Set up, and pick this',
-        '  folder. Everyone who uses this folder shares one board.',
-        '- To work on a board with a co-teacher, share this folder with them as an Editor. They add a',
-        '  shortcut to it in their My Drive, then pick it when they set up Board Sync.',
-        '- Don’t edit, rename, or move these files. 21Board deletes an unlinked device’s file two',
-        '  months later.',
-        '- The "Photos" folder holds each picture once. The board files only name them. To give',
-        '  someone a board, use Export in 21Board.',
-        '- The "Board history" folder holds earlier versions of your pages, about one an hour. Open one',
-        '  from 21Board > Settings > Board history, or with Import.',
-        '- These files can include student names and class photos. Share this folder only with people',
-        '  who should see them.',
-        ''
-      ], this.dir, check);
+      return this.writeNote(LINK_README, LINK_README_TEXT, this.dir, check);
     },
 
     // ---- the folder
@@ -8444,7 +8462,7 @@
     },
     async readFile(name, dir = this.dir) { return (await (await dir.getFileHandle(name)).getFile()).text(); },
     safeName(name) {
-      return String(name || '').replace(/[\u0000-\u001f\\/:*?"<>|]+/g, '').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 60) || 'Board';
+      return String(name || '').replace(/[\u0000-\u001f\\/:*?"<>|]+/g, '').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 60) || LINK_UNNAMED;
     },
     // The folder's .21board files: each device file whose size or date changed since it was last read, or that
     // failed LINK_REREAD_MS ago, is read (all at once, each with its own LINK_READ_MS) and checked: it parses, it
@@ -8455,7 +8473,7 @@
       const dir = this.dir, gen = this.gen, now = Date.now(), seen = new Map(), photos = [], hist = [];
       this.lookingSince = now;
       for await (const [name, h] of dir.entries()) {
-        if (h.kind === 'directory') { if (/^Photos( \(\d+\))?$/.test(name)) photos.push(h); else if (/^Board history( \(\d+\))?$/.test(name)) hist.push(h); continue; }
+        if (h.kind === 'directory') { if (isFolderCopy(name, LINK_PHOTOS)) photos.push(h); else if (isFolderCopy(name, LINK_HISTORY)) hist.push(h); continue; }
         if (/\.21board$/i.test(name)) seen.set(name, h);
       }
       if (gen !== this.gen) return false;
@@ -8750,7 +8768,7 @@
       }
       const hist = {};
       if (Object.keys(pages).length) {
-        const names = andList(plan.summary.from.map(d => this.names()[d] || 'another device')) || 'another device';   // (never "Before changes from ")
+        const names = ui.list(plan.summary.from.map(d => this.names()[d] || ui('common.anotherDevice'))) || ui('common.anotherDevice');   // (never "Before changes from ")
         // (switching between two folders with the same name, as set-up suggests "21Board": the label names the board's device)
         // (a take's own page shown then, removed here at the next round, is labelled as the switch too)
         const top = Object.values(files).filter(f => f.dev !== me).sort((a, b) => b.at - a.at)[0];
@@ -8888,7 +8906,7 @@
       // (pages shown here that the folder left has as deleted, such as one brought back by its Undo after Unlink: they
       // aren't "still in" that folder, and the last step says so)
       const shown = Array.from(this.local(r, now).pages.values()).filter(P => !P.gone && !P.held && !P.placeholder && !P.pins);
-      const goneThere = shown.filter(P => (r.ledger.mine[P.uid] || {}).gone).map(P => P.parts.name.val || 'Page');
+      const goneThere = shown.filter(P => (r.ledger.mine[P.uid] || {}).gone).map(P => P.parts.name.val || ui('pages.unnamed'));
       return fresh('take', Object.assign({ other: sync.folderName || null, switched: true }, goneThere.length ? { goneThere, keptThere: shown.length - goneThere.length } : {}));
     },
     // What the set-up's last step says the first round did (see welcome).
@@ -8897,7 +8915,7 @@
       const mine = Object.keys(stamped.mine || {}).filter(uid => !stamped.mine[uid].gone && uid !== Merge.PIN_UID);
       const PM = (stamped.mine || {})[Merge.PIN_UID], pins = mode === 'take' && PM ? Object.keys(PM.w || {}).length : 0;   // (the pins a take brought)
       const theirs = new Set(others.flatMap(f => (f.uids || []).concat(f.peer ? Array.from(f.peer.gone.pages.keys()) : [])));   // (and pages the folder deleted)
-      return { mode, from: top ? top.devName || 'another device' : '', pages: top ? top.pages : 0, empty: !mine.length,
+      return { mode, from: top ? top.devName || '' : null, pages: top ? top.pages : 0, empty: !mine.length,
         added: mode === 'join' ? mine.filter(uid => !theirs.has(uid)).length : 0, other: sync.other || null, switched: !!sync.switched, goneThere: sync.goneThere || [], keptThere: sync.keptThere || 0, pins };
     },
     // Notes what this look found of each device (for the status and the idle test): its name, when it last
@@ -8918,7 +8936,7 @@
     // A device whose file is from a newer 21Board (the status and the note on the board say to update).
     noteNewer() {
       this.newer = null;
-      for (const f of this.files.values()) if (f.newer) this.newer = f.devName || 'Another device';
+      for (const f of this.files.values()) if (f.newer) this.newer = { name: f.devName || '' };   // (no name: "Another device" rows)
     },
     // A file with this device's key that this device didn't write (its write id isn't one of the last 20 noted,
     // and it isn't older than they are): another install with a copy of this device's profile. Merged as a peer;
@@ -9598,41 +9616,41 @@
     status() {
       const sync = this.sync || {}, now = Date.now(), out = [];
       const arriving = Array.from(this.files.values()).filter(f => f.bad && (f.devish || f.dev) && now - f.bad >= this.waits.idle);
-      if (this.trouble && this.trouble.kind === 'send' && this.trouble.code === 'readonly') out.push('You can only view this folder. Changes from your other devices show here. Changes made here stay on this device.');
-      else if (this.newer) out.push(`${cap(this.newer)} uses a newer 21Board. Update 21Board on this device to keep syncing.`);
-      else if (sync.mode) out.push('Waiting for Google Drive to bring the board in this folder.');
+      if (this.trouble && this.trouble.kind === 'send' && this.trouble.code === 'readonly') out.push(ui('sync.status.viewOnly'));
+      else if (this.newer) out.push(this.newer.name ? ui('sync.status.newer', { name: cap(this.newer.name) }) : ui('sync.status.newerAnother'));
+      else if (sync.mode) out.push(ui('sync.status.waitingBoard'));
       else if (arriving.length) {   // (the device's name as it gave it: a file's name drops "the", "a", "an")
         const f = arriving[0], p = Object.values(sync.peers || {}).find(x => x && x.file === f.name);
-        out.push(`Waiting for Google Drive to bring ${f.devName || (p && p.name) || 'another device'}’s latest changes.`);
+        out.push(f.devName || (p && p.name) ? ui('sync.status.waitingDevice', { name: f.devName || p.name }) : ui('sync.status.waitingAnother'));
       }
       // (a write that fails: not "Up to date" under the warning that changes aren't reaching the other devices)
-      else if (this.unsent || this.problem() === 'send') out.push(`Not synced. Changes made here aren’t in your folder yet.${sync.wroteAt ? ` The last ones went there ${when(sync.wroteAt)}.` : ''}`);
-      else if (sync.wroteAt) out.push(`Up to date. This device’s latest changes went to your folder ${when(sync.wroteAt)}.`);
-      else out.push('Up to date.');
+      else if (this.unsent || this.problem() === 'send') out.push(sync.wroteAt ? ui('sync.status.notSyncedLast', { when: when(sync.wroteAt) }) : ui('sync.status.notSynced'));
+      else if (sync.wroteAt) out.push(ui('sync.status.upToDateWhen', { when: when(sync.wroteAt) }));
+      else out.push(ui('sync.status.upToDate'));
       const me = this.dev(), seen = new Set(Array.from(this.files.values(), f => f.dev).filter(Boolean));
       const others = Object.entries(sync.peers || {}).filter(([d, p]) => d !== me && seen.has(d) && p && !p.left).map(([, p]) => ({ devName: p.name, at: p.at || 0 })).sort((a, b) => b.at - a.at);
-      const who = f => `${f.devName || 'another device'}`;
+      const who = f => f.devName || ui('common.anotherDevice');
       // (a device that synced here and stopped, by Unlink or Change…: said, not "has synced yet")
       const gone = Object.entries(sync.peers || {}).filter(([d, p]) => d !== me && seen.has(d) && p && p.left).map(([, p]) => p).sort((a, b) => (b.left.at || 0) - (a.left.at || 0))[0];
-      if (!others.length && gone) out.push(`${cap(gone.name || 'another device')} stopped syncing through this folder ${when(gone.left.at || 0)}.`);
-      else if (!others.length) out.push('No other devices yet. Set up Board Sync on another device and pick this same folder.');
-      else if (others.length === 1) out.push(`Shared with ${who(others[0])}. Last change ${when(others[0].at)}.`);
-      else if (others.length === 2) out.push(`Shared with ${who(others[0])} and ${who(others[1])}. Last change from ${who(others[0])} ${when(others[0].at)}.`);
-      else out.push(`Shared with ${who(others[0])}, ${who(others[1])}, and ${others.length - 2} other${others.length === 3 ? '' : 's'}. Last change from ${who(others[0])} ${when(others[0].at)}.`);
+      if (!others.length && gone) out.push(gone.name ? ui('sync.status.stopped', { name: cap(gone.name), when: when(gone.left.at || 0) }) : ui('sync.status.stoppedAnother', { when: when(gone.left.at || 0) }));
+      else if (!others.length) out.push(ui('sync.status.alone'));
+      else if (others.length === 1) out.push(others[0].devName ? ui('sync.status.sharedOne', { device: others[0].devName, when: when(others[0].at) }) : ui('sync.status.sharedOneAnother', { when: when(others[0].at) }));
+      else if (others.length === 2) out.push(ui('sync.status.sharedTwo', { device: who(others[0]), second: who(others[1]), when: when(others[0].at) }));
+      else out.push(ui('sync.status.sharedMany', { device: who(others[0]), second: who(others[1]), n: others.length - 2, when: when(others[0].at) }));
       const pics = new Map();   // (windows' pictures: by page, how many are still arriving, can't be used, and of those for a window not here yet)
       for (const [file, w] of this.waiting) {
         if (now - w.since < this.waits.arrive) continue;
-        if (w.pic) { const pk = (w.pin ? 'in\n' : 'on\n') + w.page, c = pics.get(pk) || { late: 0, bad: 0, away: 0 }, bad = this.badPhotos.has(w.file); c[bad ? 'bad' : 'late']++; if (bad && !w.here) c.away++; pics.set(pk, c); continue; }
-        out.push(this.badPhotos.has(file) ? `The background photo of “${w.page}” in your folder can’t be used. This device keeps its own.` : `The background photo of “${w.page}” is still arriving.`);
+        if (w.pic) { const pk = (w.pin ? 'pin\n' : 'page\n') + w.page, c = pics.get(pk) || { late: 0, bad: 0, away: 0 }, bad = this.badPhotos.has(w.file); c[bad ? 'bad' : 'late']++; if (bad && !w.here) c.away++; pics.set(pk, c); continue; }
+        out.push(this.badPhotos.has(file) ? ui('sync.status.photoBad', { name: w.page }) : ui('sync.status.photoLate', { name: w.page }));
       }
       for (const [pk, c] of pics) {
-        const [on, page] = pk.split('\n');   // (a picture on a page, or in a pin)
-        if (c.late) out.push(c.late === 1 ? `A picture ${on} “${page}” is still arriving.` : `${c.late} pictures ${on} “${page}” are still arriving.`);
-        if (c.bad) out.push((c.bad === 1 ? `A picture ${on} “${page}” can’t be used.` : `${c.bad} pictures ${on} “${page}” can’t be used.`) + (c.away ? '' : c.bad === 1 ? ' Its window keeps what it shows.' : ' Their windows keep what they show.'));
+        const [kind, page] = pk.split('\n'), inPin = kind === 'pin';   // (a picture on a page, or in a pin)
+        if (c.late) out.push(ui(inPin ? 'sync.status.picLatePin' : 'sync.status.picLate', { n: c.late, name: page }));
+        if (c.bad) { out.push(ui(inPin ? 'sync.status.picBadPin' : 'sync.status.picBad', { n: c.bad, name: page })); if (!c.away) out.push(ui('sync.status.picKept', { n: c.bad })); }
       }
-      for (const [, h] of this.histWait) out.push(`Changes to ${h.pins > 1 ? `${h.pins} pins` : `“${h.name}”`} from ${h.from} wait until Board history can save a version on this device. It may be full.`);
-      if (this.big) out.push(`At ${fmtBytes(this.big)}, your board file may be slow to reach your other devices.`);
-      if (this.checkedAt && !this.problem() && this.running && now - this.lookingSince > 15e3 && now - this.checkedAt > LINK_STALE_MS) out.push(`Folder last checked ${when(this.checkedAt)}.`);
+      for (const [, h] of this.histWait) out.push(h.pins > 1 ? ui('sync.status.histWaitPins', { n: h.pins, from: h.from }) : ui('sync.status.histWaitPage', { name: h.name, from: h.from }));
+      if (this.big) out.push(ui('sync.status.big', { size: fmtBytes(this.big) }));
+      if (this.checkedAt && !this.problem() && this.running && now - this.lookingSince > 15e3 && now - this.checkedAt > LINK_STALE_MS) out.push(ui('sync.status.checked', { when: when(this.checkedAt) }));
       return out.join(' ');
     },
 
@@ -9662,7 +9680,7 @@
   function when(t) {
     const d = new Date(t), now = new Date();
     const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    return d.toDateString() === now.toDateString() ? `at ${time}` : `on ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${time}`;
+    return d.toDateString() === now.toDateString() ? ui('sync.when.today', { time }) : ui('sync.when.day', { day: d.toLocaleDateString([], { month: 'short', day: 'numeric' }), time });
   }
 
   // ---- Board Sync set-up: one window, a step at a time (Link.setup, choose and welcome draw their steps here)
@@ -11033,7 +11051,7 @@
     // are named in the folder's Photos (Link.namePics), as in a device file; tidying Photos reads the copies.
     async folderDir(create) {
       if (!Link.dir || Link.perm !== 'granted' || typeof Link.dir.getDirectoryHandle !== 'function') return null;
-      try { return await Link.dir.getDirectoryHandle('Board history', { create: !!create }); } catch (e) { return null; }
+      try { return await Link.dir.getDirectoryHandle(LINK_HISTORY, { create: !!create }); } catch (e) { return null; }
     },
     tag(s, n) { return String(s || '').toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, n).padEnd(n, '0'); },
     folderName(meta) {
@@ -11079,18 +11097,7 @@
       } catch (err) { this.folderStatus = 'Couldn’t save a copy to your folder. 21Board keeps trying.'; console.warn('21Board: board history copy failed', err); }
     },
     writeFolderReadme(dir) {
-      return Link.writeNote('About these files.txt', [
-        'Earlier versions of your 21Board boards, to go back to after a big change or a device reset.',
-        '',
-        '- To go back, open 21Board > Settings > Board history and look under "In your Google Drive',
-        '  folder" at the bottom. Or open a file with Import.',
-        '- 21Board keeps about one copy an hour, then one a day, then one a week, and removes the rest.',
-        '  Files whose names end in "saved" are ones you saved. 21Board never removes them.',
-        '- These copies leave out the background photo. Pictures in windows are in the "Photos"',
-        '  folder, once each.',
-        '- They can include student names. Share this folder only with people who should see them.',
-        ''
-      ], dir);
+      return Link.writeNote(LINK_HISTORY_README, LINK_HISTORY_README_TEXT, dir);
     },
     async folderList(dir) {
       dir = dir || await this.folderDir(false);
@@ -13659,7 +13666,7 @@
     state() { return Store.failed || (Writer.failing ? 'unsaved' : ''); },
     init() {
       this.els = cornerNotes('save-note', () => this.explain());
-      for (const { b } of this.els) { b.innerHTML = '<span class="status-dot warn"></span>Not saved'; b.setAttribute('aria-label', 'Not saved: what to do'); }
+      for (const { b } of this.els) { b.innerHTML = '<span class="status-dot warn"></span>' + ui.html('save.note.button'); b.setAttribute('aria-label', ui('save.note.buttonLabel')); }
     },
     update() {
       if (!this.els) return;
@@ -13671,24 +13678,24 @@
     // What happened and what to do (the note's dialog, and the top of Settings).
     info() {
       const st = this.state();
-      if (st === 'blocked') return { title: 'This board isn’t being saved', text: 'This browser window can’t save anything, so the board is lost when it closes. Use a normal window, not a private one. Or export a backup to keep what’s here.' };
-      if (st === 'unopened') return { title: 'This board isn’t being saved', text: '21Board couldn’t open your saved board, so this empty one isn’t kept. Your saved board is unchanged. Reload 21Board to open it.' +
-        (BoardHistory.metas.length ? ' Board history still has its earlier versions.' : '') + ' Export a backup first to keep what’s here now.' };
-      if (Store.lost) return { title: 'This board isn’t saved on this device right now', text: 'This device lost what 21Board had saved. It may be out of space. The board stays here while 21Board is open, and 21Board keeps trying to save it. Export a backup now to keep it.' };
+      if (st === 'blocked') return { title: ui('save.note.notSaving'), text: ui('save.note.blocked') };
+      if (st === 'unopened') return { title: ui('save.note.notSaving'),
+        text: BoardHistory.metas.length ? ui('save.note.unopenedHistory') : ui('save.note.unopened') };
+      if (Store.lost) return { title: ui('save.note.lostTitle'), text: ui('save.note.lost') };
       // (A full device isn't always reported as one, so the other wording mentions space too.)
       const full = isFull(Writer.failing);
-      return { title: 'Your latest changes aren’t saved yet', text: (full ? 'This device is out of space.' : '21Board couldn’t save to this device. It may be out of space.') +
-        ' Your changes stay on the board while 21Board is open, and it keeps trying. ' + (full ? 'Make room on this device, or export a backup to keep them.' : 'If this goes on, export a backup to keep them. Then make room on the device or restart it.') };
+      return { title: ui('save.note.unsavedTitle'),
+        text: full ? ui('save.note.unsavedFull') : ui('save.note.unsaved') };
     },
     async explain() {
       const st = this.state();
       if (!st) return;
-      const i = this.info(), retry = { label: st === 'unsaved' ? 'Try again now' : 'Reload 21Board', value: 'retry' }, backup = { label: 'Export a backup', value: 'export' };
+      const i = this.info(), retry = { label: st === 'unsaved' ? ui('save.note.retry') : ui('save.note.reload'), value: 'retry' }, backup = { label: ui('save.note.export'), value: 'export' };
       const go = await dialog({ title: i.title, message: i.text,
-        actions: (st === 'blocked' ? [Object.assign(backup, { kind: 'primary' })] : [Object.assign(retry, { kind: 'primary' }), backup]).concat([{ label: 'Close', value: null }]) });
+        actions: (st === 'blocked' ? [Object.assign(backup, { kind: 'primary' })] : [Object.assign(retry, { kind: 'primary' }), backup]).concat([{ label: ui('common.close'), value: null }]) });
       if (go === 'export') doExport('all');
       else if (go === 'retry' && st !== 'unsaved') location.reload();
-      else if (go === 'retry') { Writer.retry(); if (!await Writer.settled(5000)) toast('Still not saved. 21Board keeps trying.'); }
+      else if (go === 'retry') { Writer.retry(); if (!await Writer.settled(5000)) toast(ui('save.note.stillNot')); }
     }
   };
 
@@ -13703,9 +13710,9 @@
     update() {
       if (!this.els) return;
       const p = Link.problem(), up = !!SaveNote.state();
-      const text = { allow: 'Reconnect folder', missing: 'Folder unavailable', send: 'Not synced', newer: 'Update 21Board' }[p];
-      const label = { allow: 'Reconnect your Board Sync folder', missing: 'Your Board Sync folder is unavailable: what to do', send: 'Changes made here aren’t reaching your other devices: what to do',
-        newer: 'Another device uses a newer 21Board: what to do' }[p];
+      const text = p && ui.html({ allow: 'sync.note.reconnect', missing: 'sync.note.missing', send: 'sync.note.notSynced', newer: 'sync.note.update' }[p]);
+      const label = p && ui({ allow: 'sync.note.reconnectLabel', missing: 'sync.note.missingLabel', send: 'sync.note.notSyncedLabel',
+        newer: 'sync.note.updateLabel' }[p]);
       for (const { b, side, bare } of this.els) {
         // (only what changed is written: this runs at every look at the folder, and a change is a change to the page)
         const hide = !p || Picker.btns[side].hidden, bottom = up ? 'calc(132px + env(safe-area-inset-bottom))' : bare ? '86px' : '';   // above "Not saved", when both show
@@ -13719,35 +13726,34 @@
     // What happened and what to do (the note's dialog, and Settings).
     info() {
       const p = Link.problem(), t = Link.trouble, name = Link.dir ? Link.dir.name : '';
-      const off = ', this board isn’t synced with your other devices.';
       if (p === 'allow') {
-        return Link.perm === 'denied' ? { title: `21Board isn’t allowed to use your “${name}” folder`, text: 'Chrome is blocking it. Choose the folder again to allow it. If Chrome still refuses, ask your school’s IT. Until it is allowed' + off }
-          : { title: `Reconnect your “${name}” folder`, text: 'Chrome asks again after a restart, unless 21Board is installed or you chose “Allow on every visit”. Until you allow it' + off };
+        return Link.perm === 'denied' ? { title: ui('sync.note.blockedTitle', { folder: name }), text: ui('sync.note.blocked') }
+          : { title: ui('sync.note.reconnectTitle', { folder: name }), text: ui('sync.note.reconnectText') };
       }
       if (p === 'missing') {
         // (Choosing it again is suggested only once it has been gone a while: Google Drive may just be starting.)
-        return { title: `21Board can’t find your “${name}” folder`, text: (Date.now() - t.since >= LINK_LOST_MS ? `It went missing ${when(t.since)}. If it was renamed, moved, or deleted, choose it again.` : 'Google Drive may still be starting, or this device may be offline.') +
-          ' 21Board keeps looking and syncs again once the folder is back. Until then' + off };
+        return { title: ui('sync.note.lostTitle', { folder: name }), text: Date.now() - t.since >= LINK_LOST_MS ? ui('sync.note.lostLong', { when: when(t.since) })
+          : ui('sync.note.lostSoon') };
       }
-      if (p === 'newer') return { title: 'Update 21Board on this device', text: `${cap(Link.newer)} uses a newer 21Board. Its changes show here once this device is updated too.` };
+      if (p === 'newer') return { title: ui('sync.note.updateTitle'), text: Link.newer.name ? ui('sync.note.newer', { name: cap(Link.newer.name) }) : ui('sync.note.newerAnother') };
       if (p !== 'send') return null;
-      const say = LINK_SAY[t.code] || LINK_SAY.other;
-      return { title: 'Your changes aren’t reaching your other devices', text: `21Board couldn’t save them to your folder ${when(t.at)}. ${cap(say[0])}. ${say[1]} 21Board keeps trying. Changes from your other devices still show here.` };
+      const why = { readonly: 'sync.note.sendReadonly', full: 'sync.note.sendFull', big: 'sync.note.sendBig' }[t.code] || 'sync.note.sendOther';
+      return { title: ui('sync.note.sendTitle'), text: ui(why, { when: when(t.at) }) };
     },
     async explain() {
       const p = Link.problem(), i = this.info();
       if (!i) return;
       if (Link.trouble) Link.trouble.said = true;
-      const acts = p === 'send' ? [{ label: 'Try again now', value: 'send', kind: 'primary' }]
-        : p === 'newer' ? (S.sw.updateReady ? [{ label: 'Update now', value: 'update', kind: 'primary' }] : [])
-        : p === 'missing' ? [{ label: 'Look again now', value: 'check', kind: 'primary' }, { label: 'Choose the folder again…', value: 'choose' }]
-        : Link.perm === 'denied' ? [{ label: 'Choose the folder again…', value: 'choose', kind: 'primary' }] : [{ label: 'Reconnect', value: 'allow', kind: 'primary' }];
-      const go = await dialog({ title: i.title, message: i.text, actions: acts.concat([{ label: 'Close', value: null, kind: acts.length ? '' : 'primary' }]) });
+      const acts = p === 'send' ? [{ label: ui('sync.note.retry'), value: 'send', kind: 'primary' }]
+        : p === 'newer' ? (S.sw.updateReady ? [{ label: ui('sync.note.updateNow'), value: 'update', kind: 'primary' }] : [])
+        : p === 'missing' ? [{ label: ui('sync.note.lookAgainNow'), value: 'check', kind: 'primary' }, { label: ui('sync.chooseFolderAgain'), value: 'choose' }]
+        : Link.perm === 'denied' ? [{ label: ui('sync.chooseFolderAgain'), value: 'choose', kind: 'primary' }] : [{ label: ui('common.reconnect'), value: 'allow', kind: 'primary' }];
+      const go = await dialog({ title: i.title, message: i.text, actions: acts.concat([{ label: ui('common.close'), value: null, kind: acts.length ? '' : 'primary' }]) });
       if (go === 'choose') { const got = await Link.choose(); if (got) await Link.welcome(got); }
       else if (go === 'allow') await Link.reconnect();
       else if (go === 'send') await Link.retryNow();
       else if (go === 'update') askUpdate();
-      else if (go === 'check') { await Link.check(true); toast(Link.problem() === 'missing' ? 'Still not there. 21Board keeps looking.' : 'The folder is back.'); }
+      else if (go === 'check') { await Link.check(true); toast(Link.problem() === 'missing' ? ui('sync.note.stillMissing') : ui('sync.note.back')); }
     }
   };
 
@@ -14040,10 +14046,10 @@
   const DAY = 24 * 60 * 60 * 1000;
   function backupAgo() {
     const t = S.settings.lastBackupAt;
-    if (!t) return 'Last backup: never';
+    if (!t) return ui('backup.never');
     const midnight = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
     const days = Math.round((midnight(Date.now()) - midnight(t)) / DAY); // calendar days, DST-safe
-    return 'Last backup: ' + (days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
+    return days <= 0 ? ui('backup.today') : days === 1 ? ui('backup.yesterday') : ui('backup.daysAgo', { n: days });
   }
 
   // When the oldest window on any page was made (its createdAt; Infinity: none): the board has had something worth keeping
@@ -14071,7 +14077,7 @@
     try { nagged = +localStorage.getItem('21board-backup-reminder') || 0; } catch (e) { /* ignore */ }
     if (Date.now() - nagged < 3 * DAY) return;
     try { localStorage.setItem('21board-backup-reminder', String(Date.now())); } catch (e) { /* ignore */ }
-    toast('This browser might clear your boards to free up space. Save a backup?', { action: 'Back up', timeout: 15000, onAction: () => doExport('all') });
+    toast(ui('backup.remind'), { action: ui('backup.backUp'), timeout: 15000, onAction: () => doExport('all') });
   }
 
   function setupFileLaunch() {
