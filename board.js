@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.07-4';
-  const BOARD_BUILD = 'ea2e81b6';
+  const BOARD_BUILD = '7e6c63fc';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -501,6 +501,9 @@
     const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
     return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
   }
+
+  // A window menu row's keepOpen, when a widget sets it: whether a pick leaves the menu open (Menu.keeps). Only true or false.
+  const keepOpen = i => typeof i.keepOpen === 'boolean' ? { keepOpen: i.keepOpen } : {};
 
   // Widgets may supply SVG icons for their menu items. Keep only harmless SVG.
   // A plain CSS color from a widget (hex, rgb() or hsl()), safe to put in a style attribute; '' otherwise.
@@ -2433,6 +2436,7 @@
       s.height = Math.round(r.h) + 'px';
       this.notifyInfo();
       coverApps();   // (what overlaps a district app may have changed)
+      if (Menu.win === this) Menu.follow(animate);   // (its menu, open, goes with its title bar)
     }
 
     middle() { const d = this.disp || this.inst.rect; return { x: d.x + d.w / 2, y: d.y + d.h / 2 }; }
@@ -2534,7 +2538,7 @@
             const item = { id: String(i.id || '').slice(0, 64), label: String(i.label || '').slice(0, 80) };
             if (i.heading) return Object.assign(item, { heading: true });
             if (Array.isArray(i.swatches)) {
-              return Object.assign(item, {
+              return Object.assign(item, keepOpen(i), {
                 swatches: i.swatches.slice(0, 12).map(s => ({
                   id: String((s && s.id) || '').slice(0, 64), label: String((s && s.label) || '').slice(0, 40),
                   color: safeColor(s && s.color), background: safeColor(s && s.background), checked: !!(s && s.checked)
@@ -2544,14 +2548,14 @@
             // A row of short choices, such as numbers: drawn like the swatches, each label at most 3 characters. A choice
             // with no label is left out, as a swatch with no color is.
             if (Array.isArray(i.choices)) {
-              return Object.assign(item, {
+              return Object.assign(item, keepOpen(i), {
                 choices: i.choices.slice(0, 12).map(c => ({
                   id: String((c && c.id) || '').slice(0, 64), label: Array.from(String((c && c.label) || '')).slice(0, 3).join(''), checked: !!(c && c.checked)
                 })).filter(c => c.id && c.label.trim())
               });
             }
             // (No icon from an uploaded file: markup in the board's own menu would be outside its seal.)
-            Object.assign(item, { icon: this.widget.sealed ? '' : safeSVG(i.icon), checked: typeof i.checked === 'boolean' ? i.checked : undefined, disabled: !!i.disabled, separator: !!i.separator });
+            Object.assign(item, { icon: this.widget.sealed ? '' : safeSVG(i.icon), checked: typeof i.checked === 'boolean' ? i.checked : undefined, disabled: !!i.disabled, separator: !!i.separator }, keepOpen(i));
             if (i.value != null && String(i.value) !== '') item.value = String(i.value).slice(0, 40);   // short muted text at the row's right
             // A submenu row (Menu.renderSub): its id keeps the flyout open on it. Plain rows, lines, and headings, 16 at most,
             // one level deep, no icons. With no id, the row is left out.
@@ -2562,14 +2566,14 @@
                 if (x.separator) return { separator: true };
                 if (x.heading) return { heading: true, label: String(x.label || '').slice(0, 80) };
                 if (x.sub || x.swatches || x.choices) return null;
-                const o = { id: String(x.id || '').slice(0, 64), label: String(x.label || '').slice(0, 80), checked: typeof x.checked === 'boolean' ? x.checked : undefined, disabled: !!x.disabled };
+                const o = Object.assign({ id: String(x.id || '').slice(0, 64), label: String(x.label || '').slice(0, 80), checked: typeof x.checked === 'boolean' ? x.checked : undefined, disabled: !!x.disabled }, keepOpen(x));
                 if (x.value != null && String(x.value) !== '') o.value = String(x.value).slice(0, 40);
                 return o;
               }).filter(Boolean);
             }
             return item;
           }).filter(Boolean);
-          if (Menu.win === this) { Menu.render(); Menu.position(); }   // (placed again: its size, and in two columns where each column starts, may change)
+          if (Menu.win === this) { Menu.render(); Menu.position(true); }   // (placed again, where it is: its size, and in two columns where each column starts, may change)
           break;
         case 'toast': toast(String(m.text || '').slice(0, 200)); break;
         case 'emoji': EmojiSheet.open(this, m); break;
@@ -4495,6 +4499,7 @@
     win: null,
     confirming: false,
     sub: null,     // the open flyout: 'lang' (Language), 'w:' + a widget row's id (its submenu), or null
+    place: null,   // where it was put: { mode: 'below', 'above', or 'beside', side: 'right', 'left', or 'mid', x, y, ax, ay (its title's left and top) }
 
     init() {
       this.el = $('#menu');
@@ -4506,20 +4511,22 @@
       }
       this.el.addEventListener('click', e => {
         const b = e.target.closest('[data-act]');
-        if (!b || b.disabled) return;
+        if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
         const w = this.win, act = b.dataset.act, keys = e.detail === 0;   // (0: Enter or Space, not a tap)
         this.act(act, act === 'sub' ? b.dataset.sub : b.dataset.id);
+        if (act === 'widget' && this.win === w) this.closeSub();   // (a choice in the menu, which stays open: an open flyout goes)
         if (!keys || !w) return;
         // A submenu row (Language, or a widget's) from the keyboard: the keyboard goes into the flyout, at its checked item
         // (closed again, it stays on the row).
         if (act === 'lang' || act === 'sub') { if (this.sub) this.subFocus(); return; }
-        // Chosen from the keyboard: the keyboard goes on from the menu's first item if it stays open (Reset asks first),
-        // or from the window's name, as after Escape (Go back… opens a sheet that takes it).
+        // Chosen from the keyboard: a choice keeps it on its row (render finds it again); after Reset…, which asks first,
+        // it goes on from the menu's first item; else from the window's name, as after Escape (Go back… opens a sheet that
+        // takes it).
         if (this.win === w) { if (!this.el.contains(document.activeElement) && !this.subEl.contains(document.activeElement)) { const f = $('button:not(:disabled)', this.el); if (f) f.focus(); } }
         else if (S.wins.get(w.ikey) === w && act !== 'history') w.labelEl.focus();
       });
-      // The arrow keys (and Home, End) go from item to item, as in any menu. Tab goes on working too. ArrowRight on a
-      // submenu row (Language, or a widget's) opens its flyout.
+      // The arrow keys (and Home, End) go from item to item, as in any menu, a greyed widget row too (a screen reader says
+      // it's dimmed). Tab goes on working too. ArrowRight on a submenu row (Language, or a widget's) opens its flyout.
       const arrows = (e, el) => {
         if (!/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) return false;
         const all = $$('button:not(:disabled)', el);
@@ -4540,14 +4547,15 @@
         }
         arrows(e, this.el);
       });
-      // The flyout: a choice, then the keyboard goes on from the window's name. A greyed item (aria-disabled, so the arrow
-      // keys still reach it) does nothing. ArrowLeft goes back to the row.
+      // The flyout: a choice keeps it open, the keyboard on its row, as in the menu. After one that closes it, the keyboard
+      // goes on from the window's name. A greyed item (aria-disabled, so the arrow keys still reach it) does nothing.
+      // ArrowLeft goes back to the row.
       this.subEl.addEventListener('click', e => {
         const b = e.target.closest('[data-act="lang-set"], [data-act="widget"]');
         if (!b || b.getAttribute('aria-disabled') === 'true') return;
         const w = this.win, keys = e.detail === 0;
         this.act(b.dataset.act, b.dataset.id);
-        if (keys && w && S.wins.get(w.ikey) === w) w.labelEl.focus();
+        if (keys && w && this.win !== w && S.wins.get(w.ikey) === w) w.labelEl.focus();
       });
       this.subEl.addEventListener('keydown', e => {
         if (e.key === 'ArrowLeft') { e.preventDefault(); this.closeSub(true); return; }
@@ -4566,15 +4574,17 @@
       this.render();
       this.el.classList.add('open');
       this.position();
-      const first = $('button:not(:disabled)', this.el);
+      const first = $('button:not(:disabled):not([aria-disabled="true"])', this.el);
       if (first && document.activeElement === win.labelEl) first.focus();
     },
 
     close() {
       if (!this.win) return;
+      cancelAnimationFrame(this.followF);
       this.win.labelEl.classList.remove('open');
       this.win = null;
       this.sub = null;
+      this.place = null;
       this.el.classList.remove('open');
       this.subEl.classList.remove('open');
     },
@@ -4601,13 +4611,16 @@
     render() {
       const w = this.win;
       if (!w) return;
-      // Drawn again while open (a widget sends its items again, as the Clock does when the theme changes): the item
-      // that had the keyboard keeps it, if it's still there and on.
+      // Drawn again while open (a widget sends its items again, after a choice or when the theme changes): the item that
+      // had the keyboard keeps it while it's there, greyed or not (Larger text at its largest: Enter there then does
+      // nothing). A widget's row that went: the item now in its place takes it.
       const had = this.el.classList.contains('open') && this.el.contains(document.activeElement) ? document.activeElement : null;
+      const at = had ? $$('button:not(:disabled)', this.el).indexOf(had) : -1;
       const show = html => {
         this.el.innerHTML = html;
         if (!had) return;
-        const b = $$('button:not(:disabled)', this.el).find(b => b.dataset.act === had.dataset.act && b.dataset.id === had.dataset.id);
+        const live = $$('button:not(:disabled)', this.el);
+        const b = live.find(b => b.dataset.act === had.dataset.act && b.dataset.id === had.dataset.id) || (had.dataset.act === 'widget' && at >= 0 ? live[Math.min(at, live.length - 1)] : null);
         if (b) b.focus();
       };
       const item = (act, icon, label, extra = '', cls = '') =>
@@ -4648,7 +4661,7 @@
             `<span class="icon-slot">${i.icon || ''}</span><span class="label">${esc(i.label)}</span>${value}${svg('chevRight', 'more')}</button>`;
           continue;
         }
-        html += `<button class="menu-item" role="${i.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}" ${i.checked !== undefined ? `aria-checked="${i.checked}"` : ''} data-act="widget" data-id="${esc(i.id)}" ${i.disabled ? 'disabled' : ''}>` +
+        html += `<button class="menu-item" role="${i.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}" ${i.checked !== undefined ? `aria-checked="${i.checked}"` : ''} data-act="widget" data-id="${esc(i.id)}" ${i.disabled ? 'aria-disabled="true"' : ''}>` +
           `<span class="icon-slot">${i.icon || ''}</span><span class="label">${esc(i.label)}</span>${value}${check}</button>`;
       }
       endGroup();
@@ -4688,11 +4701,11 @@
       else { this.sub = null; this.subEl.classList.remove('open'); }
     },
     // The flyout's items. Language's: the languages the widget has, each in its own words, the window's checked. A widget
-    // row's: its submenu, drawn as the top level draws items (a greyed one is aria-disabled, so the arrow keys reach it and
-    // a screen reader says it's dimmed). Named by its row.
+    // row's: its submenu, drawn as the top level draws items (a greyed one is aria-disabled, as in the menu). Named by its
+    // row.
     renderSub() {
       const w = this.win;
-      const had = this.subEl.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+      const had = this.subEl.contains(document.activeElement) ? document.activeElement.dataset.id : null, at = had ? $$('button', this.subEl).indexOf(document.activeElement) : -1;
       if (this.sub === 'lang') {
         const cur = w.pseudo ? 'en' : winLang(w);
         this.subEl.innerHTML = w.widget.languages.map(c => `<button class="menu-item" role="menuitemradio" aria-checked="${c === cur}" lang="${c}" data-act="lang-set" data-id="${c}">` +
@@ -4713,7 +4726,7 @@
         this.subEl.setAttribute('aria-label', it.label);
       }
       this.subEl.classList.add('open');
-      const b = had && $$('button', this.subEl).find(b => b.dataset.id === had);
+      const bs = $$('button', this.subEl), b = had && (bs.find(b => b.dataset.id === had) || bs[Math.min(at, bs.length - 1)]);
       if (b) b.focus();
     },
 
@@ -4735,17 +4748,18 @@
       }
     },
 
-    position() {
+    // keep: drawn again, or its window moved, while open. It stays where it is by its title, so it never jumps, its rows
+    // shorter where it grew past the room it has there. Where even those don't fit, it's placed as when it opens.
+    position(keep) {
       const w = this.win;
       if (!w) return;
-      const a = w.labelEl.getBoundingClientRect();
-      const vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
+      const vh = window.innerHeight, M = 8, room = vh - 2 * M;
       // offsetWidth/Height: layout size, unaffected by the menu's scale-in animation.
       // (The CSS max-height is lifted while measuring so the full height is seen.)
       const zoom = Zoom.ui;   // the menu is drawn at this zoom (CSS zoom: var(--ui)), so its px are scaled
       const size = () => ({ width: this.el.offsetWidth * zoom, height: this.el.offsetHeight * zoom });
-      // A menu taller than the whole screen gets tighter rows first (it should never need scrolling).
       this.el.classList.remove('compact', 'tight', 'cols');
+      this.el.style.removeProperty('--menu-row');
       const kids = $$(':scope > :not(.menu-group), .menu-group > *', this.el), n = kids.length;
       for (const e of kids) { e.style.breakBefore = e.style.display = ''; e.style.removeProperty('-webkit-column-break-before'); }
       this.el.style.maxHeight = 'none';
@@ -4753,9 +4767,19 @@
       // too little room to its right, and been squeezed to its min-width, its labels wrapped onto more lines.)
       this.el.style.left = this.el.style.top = '0px';
       let m = size();
-      if (m.height > vh - 2 * M) { this.el.classList.add('compact'); m = size(); }
-      if (m.height > vh - 2 * M) { this.el.classList.add('tight'); m = size(); }
-      if (m.height > vh - 2 * M) {
+      const done = kept => { this.el.style.maxHeight = ''; this.put(m, kept); this.fitChoices(); this.positionSub(); };
+      // (Half a px to spare: a menu put there to the last px may measure a hair over when it's measured again.)
+      const here = keep ? this.keptRoom(m) : 0;
+      if (here > 0) {
+        m = this.shorter(this.el, here + 0.5, 38);
+        if (m.height <= here + 0.5) return done(true);
+      }
+      // A menu taller than the whole screen gets shorter rows first, then compact ones, shorter again as they need, then
+      // tight ones (it should never need scrolling).
+      m = this.shorter(this.el, room, 38);
+      if (m.height > room) { this.el.classList.add('compact'); m = this.shorter(this.el, room, 30); }
+      if (m.height > room) { this.el.classList.add('tight'); m = size(); }
+      if (m.height > room) {
         // Still too tall: two columns, each stacked as a menu is. The second starts at the line or heading nearest the
         // middle, so each group stays whole in one column, or halfway if that doesn't fit. A line at the top or bottom of a
         // column isn't drawn.
@@ -4774,36 +4798,96 @@
           if (i && (sep(e) || e.classList.contains('menu-heading')) && r < rows) { at = i; rows = r; }
         });
         split(at); m = size();
-        if (m.height > vh - 2 * M && at !== half) { split(half); m = size(); }
+        if (m.height > room && at !== half) { split(half); m = size(); }
       }
-      this.el.style.maxHeight = '';
-      const below = vh - a.bottom - GAP - M, above = a.top - GAP - M;
-      let x, y;
-      if (m.height <= below || m.height <= above) {
-        // Below the title if it fits, else above, centered on the title.
-        x = clamp(a.left + a.width / 2 - m.width / 2, M, vw - m.width - M);
-        y = m.height <= below ? a.bottom + GAP : a.top - m.height - GAP;
+      done(false);
+    },
+    // Rows a little shorter, for a menu or its flyout taller than the room it has: as tall as fits, and never under low CSS
+    // px. Measured, as a row on two lines (a long title) is taller than the rest. Its size after; where even low doesn't
+    // fit, its rows as they were.
+    shorter(el, room, low) {
+      const zoom = Zoom.ui, size = () => ({ width: el.offsetWidth * zoom, height: el.offsetHeight * zoom });
+      const full = parseFloat(getComputedStyle(el).getPropertyValue('--menu-row')) || 46, rows = $$('.menu-item', el).length;
+      let m = size();
+      if (m.height <= room || !rows || full <= low) return m;
+      for (let r = clamp(Math.floor(full - (m.height - room) / zoom / rows), low, full - 1); r >= low; r--) {
+        el.style.setProperty('--menu-row', r + 'px');
+        m = size();
+        if (m.height <= room) return m;
+      }
+      el.style.removeProperty('--menu-row');
+      return size();
+    },
+    // The room an open menu has where it is, by its title (put, keep): below or beside it, down to the screen's foot; above
+    // it, up to the screen's top. 0 where it has none there, as when its title went off screen or it got too wide for its
+    // side of the title.
+    keptRoom(m) {
+      const p = this.place;
+      if (!p) return 0;
+      const a = this.win.labelEl.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
+      if ((p.side === 'right' && a.right + GAP + m.width > vw - M) || (p.side === 'left' && a.left - GAP - m.width < M)) return 0;
+      if (p.mode === 'above') return a.top - GAP - M;
+      const y = p.mode === 'below' ? a.bottom + GAP : p.y + a.top - p.ay;
+      return y < M ? 0 : vh - M - y;
+    },
+    // Where it goes. Below the title if it fits, else above, centered on the title; else beside it, as high as it can go.
+    // keep: where it was, by its title (Menu.keptRoom has the room there), so it never jumps: right below it, right above
+    // it, or beside it on the same side, as far up as it was.
+    put(m, keep) {
+      const a = this.win.labelEl.getBoundingClientRect(), zoom = Zoom.ui;
+      const vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
+      const p = keep && this.place;
+      let x, y, mode, side = 'mid';
+      if (p) {
+        ({ mode, side } = p);
+        y = mode === 'below' ? a.bottom + GAP : mode === 'above' ? a.top - GAP - m.height : p.y + a.top - p.ay;
+        x = clamp(side === 'right' ? a.right + GAP : side === 'left' ? a.left - GAP - m.width : p.x + a.left - p.ax, M, vw - m.width - M);
       } else {
-        // Neither fits: open beside the title, as high as it can while staying fully on screen.
-        y = clamp(a.top, M, Math.max(M, vh - m.height - M));
-        if (a.right + GAP + m.width <= vw - M) x = a.right + GAP;
-        else if (a.left - GAP - m.width >= M) x = a.left - GAP - m.width;
-        else x = clamp(a.left + a.width / 2 - m.width / 2, M, vw - m.width - M);
+        const below = vh - a.bottom - GAP - M, above = a.top - GAP - M;
+        if (m.height <= below || m.height <= above) {
+          mode = m.height <= below ? 'below' : 'above';
+          x = clamp(a.left + a.width / 2 - m.width / 2, M, vw - m.width - M);
+          y = mode === 'below' ? a.bottom + GAP : a.top - m.height - GAP;
+        } else {
+          // Neither fits: open beside the title, as high as it can while staying fully on screen.
+          mode = 'beside';
+          y = clamp(a.top, M, Math.max(M, vh - m.height - M));
+          if (a.right + GAP + m.width <= vw - M) { x = a.right + GAP; side = 'right'; }
+          else if (a.left - GAP - m.width >= M) { x = a.left - GAP - m.width; side = 'left'; }
+          else x = clamp(a.left + a.width / 2 - m.width / 2, M, vw - m.width - M);
+        }
       }
+      this.place = { mode, side, x, y, ax: a.left, ay: a.top };
       this.el.style.left = x / zoom + 'px';
       this.el.style.top = y / zoom + 'px';
-      this.fitChoices();
-      this.positionSub();
+    },
+    // Its window moved or changed size while it's open: it goes with the title, frame by frame while the window slides.
+    follow(animate) {
+      cancelAnimationFrame(this.followF);
+      const until = performance.now() + (animate ? 320 : 0);
+      const step = () => {
+        if (!this.win || !this.place) return;
+        this.position(true);
+        if (performance.now() < until) this.followF = requestAnimationFrame(step);
+      };
+      step();
     },
     // The flyout beside the menu: on its right if it fits, else on its left, level with its row; on screen either way
     // (with no room on either side, over the menu's far side). Beside the whole menu, so a menu in two columns works.
-    // Measured from layout sizes, as the menu is: its scale-in animation doesn't move it.
+    // Its rows as the menu's, and shorter or tighter again where it's taller than the screen. Measured from layout sizes,
+    // as the menu is: its scale-in animation doesn't move it.
     positionSub() {
       const f = this.subEl, row = this.subRow();
       if (!this.sub || !row) return;
       for (const c of ['compact', 'tight']) f.classList.toggle(c, this.el.classList.contains(c));
-      const zoom = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
+      const rowH = this.el.style.getPropertyValue('--menu-row');
+      if (rowH) f.style.setProperty('--menu-row', rowH); else f.style.removeProperty('--menu-row');
+      const zoom = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6, room = vh - 2 * M;
       f.style.left = f.style.top = '0px';
+      if (!f.classList.contains('compact')) this.shorter(f, room, 38);
+      if (f.offsetHeight * zoom > room) f.classList.add('compact');
+      if (!f.classList.contains('tight')) this.shorter(f, room, 30);
+      if (f.offsetHeight * zoom > room) f.classList.add('tight');
       const fw = f.offsetWidth * zoom, fh = f.offsetHeight * zoom;
       const mx = (parseFloat(this.el.style.left) || 0) * zoom, my = (parseFloat(this.el.style.top) || 0) * zoom, mw = this.el.offsetWidth * zoom;
       const rowTop = my + row.offsetTop * zoom - this.el.scrollTop * zoom;
@@ -4813,6 +4897,18 @@
       f.style.left = x / zoom + 'px';
       f.style.top = y / zoom + 'px';
     },
+    // Whether a pick of a widget's row leaves the menu open: its keepOpen, where the widget sets it. Else a row of swatches
+    // or choices, and an on/off row (checked true or false), keep it; an action, and a row ending in "…", close it.
+    keeps(id) {
+      const by = i => typeof i.keepOpen === 'boolean' ? i.keepOpen : i.checked !== undefined && !/…\s*$/.test(i.label);
+      for (const i of this.win ? this.win.menuItems : []) {
+        const row = i.swatches || i.choices;
+        if (row) { if (row.some(c => c.id === id)) return i.keepOpen !== false; continue; }
+        if (i.sub) { const x = i.sub.find(x => x.id === id && !x.heading && !x.separator); if (x) return by(x); continue; }
+        if (i.id === id && !i.heading && !i.separator) return by(i);
+      }
+      return false;
+    },
 
     act(act, id) {
       const w = this.win;
@@ -4820,8 +4916,8 @@
       if (Lock.on() && /^(maximize|restore|reset|reset-yes|history|close|delete-copy|lang|lang-set|pin|pin-rename|unpin)$/.test(act)) { this.close(); return; }   // (locked meanwhile)
       switch (act) {
         // Opening a flyout closes any other. (A widget's submenu row stays under Lock, as its other rows do.)
-        case 'lang': this.sub = this.sub === 'lang' ? null : 'lang'; this.render(); this.position(); break;
-        case 'sub': this.sub = this.sub === 'w:' + id ? null : 'w:' + id; this.render(); this.position(); break;
+        case 'lang': this.sub = this.sub === 'lang' ? null : 'lang'; this.render(); this.position(true); break;
+        case 'sub': this.sub = this.sub === 'w:' + id ? null : 'w:' + id; this.render(); this.position(true); break;
         case 'lang-set': {
           // Saved with the window (English: no field), which starts again in it. Its own language again: nothing to do,
           // unless the window is in the pseudo language, which a choice ends.
@@ -4834,7 +4930,8 @@
           Lang.apply(w);
           break;
         }
-        case 'widget': w.post('menu', { id }); this.close(); break;
+        // A choice keeps the menu open for the next, and the widget's items come back drawn in place (Menu.keeps).
+        case 'widget': { const keep = this.keeps(id); w.post('menu', { id }); if (!keep) this.close(); break; }
         case 'maximize': this.close(); setMaximized(w.ikey, true); break;
         case 'restore': this.close(); setMaximized(w.ikey, false); break;
         case 'reset': this.confirming = true; this.render(); this.position(); break;
@@ -4847,7 +4944,7 @@
         case 'history': this.close(); HistorySheet.open(Settings.side || 'left', { ikey: w.ikey, back: () => w.labelEl }); break;
         case 'own': this.close(); if (w.widget.external) window.open(w.widget.entry, '_blank', 'noopener'); break;
         case 'reload': this.close(); if (w.widget.external) { w.reload(); focusWin(w.ikey); } break;
-        case 'reset-no': this.confirming = false; this.render(); this.position(); break;
+        case 'reset-no': this.close(); break;   // (Cancel closes it; it opens again on the window's rows)
         case 'close': this.close(); closeWin(w.ikey); break;
         case 'delete-copy': this.close(); if (Pins.ofWin(w.ikey)) Pins.deleteCopy(w.ikey); else deleteCopy(w.ikey); break;
         case 'pin': this.close(); Pins.ask(w.ikey); break;

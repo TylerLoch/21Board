@@ -1745,9 +1745,9 @@
     restore: '<svg viewBox="0 0 24 24"><path d="M6 21.5V3"/><path d="M6 3.4l12 4.8-12 4.8"/><path d="M14 19.5a4 4 0 1 0 1.2-5.2"/><path d="M14.6 12v2.6h2.6"/></svg>',
     clear: '<svg viewBox="0 0 24 24"><path d="M6 21.5V3"/><path d="M6 3.4l12 4.8-12 4.8"/><path d="M14.5 16l5 5M19.5 16l-5 5"/></svg>'
   };
-  function toggle(id, label, on, greyed) { var it = { id: id, label: label, checked: on }; if (greyed) it.disabled = true; return it; }
+  function toggle(id, label, on, greyed) { var it = { id: id, label: label, checked: on, keepOpen: false }; if (greyed) it.disabled = true; return it; }
   // The rows and their ids are the Stopwatch tab of the 21Board menus sheet, in its order. The board adds Fill the
-  // board, Reset, and Close after them.
+  // board, Reset, and Close after them. Every row closes the menu (keepOpen: false), as the sheet says.
   function setMenu() {
     var items = [], ph = phase();
     if (freshNext()) items.push({ id: 'resume', label: Board21.ui('resume'), icon: ICON.resume });
@@ -1759,17 +1759,17 @@
       if (r != null) items.push({ id: 'clear', label: Board21.ui('menu.clear'), icon: ICON.clear });
     }
     if (items.length) items.push({ id: 'line:1', separator: true });
-    items.push({ id: 'hundredths', label: Board21.ui('menu.hundredths'), checked: cfg.hundredths });
+    items.push({ id: 'hundredths', label: Board21.ui('menu.hundredths'), checked: cfg.hundredths, keepOpen: false });
     // A setting that sits out is greyed out and keeps its check, so it comes back as it was.
     var out = cfg.hide || cfg.record;
     items.push(toggle('laps', Board21.ui('laps'), cfg.laps, out));
     items.push(toggle('list', Board21.ui('lapList'), cfg.list, out || !cfg.laps));
     items.push(toggle('hide', Board21.ui('menu.hide'), cfg.hide, cfg.record));
-    items.push({ id: 'record', label: Board21.ui('menu.record'), checked: cfg.record });
+    items.push({ id: 'record', label: Board21.ui('menu.record'), checked: cfg.record, keepOpen: false });
     if (cfg.record) {
       items.push({ id: 'line:2', separator: true }, { id: 'heading:best', heading: true, label: Board21.ui('menu.best') },
-        { id: 'goal:short', label: Board21.ui('menu.short'), checked: cfg.goal === 'short' },
-        { id: 'goal:long', label: Board21.ui('menu.long'), checked: cfg.goal === 'long' });
+        { id: 'goal:short', label: Board21.ui('menu.short'), checked: cfg.goal === 'short', keepOpen: false },
+        { id: 'goal:long', label: Board21.ui('menu.long'), checked: cfg.goal === 'long', keepOpen: false });
     }
     var key = JSON.stringify(items);
     if (key === lastMenu) return;

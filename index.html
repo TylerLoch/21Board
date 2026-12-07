@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="ea2e81b6">
+<html lang="en" data-build="7e6c63fc">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -475,8 +475,11 @@
       box-shadow: 0 12px 30px rgba(0, 0, 0, .18); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     }
     .menu.open { display: flex; animation: panel-in .14s ease-out; }
+    /* A window menu's rows and its flyout's: 50 px, big enough to tap (40 px on a 1366 × 768 screen at Size 80%). Where
+       that doesn't fit, Menu.position makes them shorter, down to 38 px, then compact rows down to 30 px, then tight. */
+    #menu, #menu-sub { --menu-row: 50px; }
     .menu-item {
-      width: 100%; min-height: 46px; flex: 0 0 auto; padding: 0 14px; gap: 14px; justify-content: flex-start;
+      width: 100%; min-height: var(--menu-row, 46px); flex: 0 0 auto; padding: 0 14px; gap: 14px; justify-content: flex-start;
       font-size: 15px; font-weight: 500; color: var(--text); border-radius: 9px; text-align: left;
     }
     .menu-item svg { width: 20px; height: 20px; color: var(--icon-color); }
@@ -493,8 +496,8 @@
     .menu-item[aria-expanded="true"] svg.more { color: var(--primary); }
     /* The flyout, #menu-sub, is a .menu beside #menu (Menu.positionSub places it), for Language or a widget's submenu. A
        greyed row there is aria-disabled, so the arrow keys still reach it. A long label wraps, and its value never shrinks. */
-    #menu-sub .menu-item[aria-disabled="true"] { opacity: .45; cursor: default; }
-    @media (hover: hover) { #menu-sub .menu-item[aria-disabled="true"]:hover { background: none; } }
+    #menu [data-act="widget"][aria-disabled="true"], #menu-sub .menu-item[aria-disabled="true"] { opacity: .45; cursor: default; }
+    @media (hover: hover) { #menu [data-act="widget"][aria-disabled="true"]:hover, #menu-sub .menu-item[aria-disabled="true"]:hover { background: none; } }
     #menu-sub .menu-item .label { white-space: normal; }
     #menu-sub .menu-item .value { flex-shrink: 0; }
     .menu-sep { height: 1px; flex: 0 0 auto; background: var(--border); margin: 5px 8px; }
@@ -532,7 +535,8 @@
     .menu.tight .menu-choice { font-size: calc(13px * var(--fit, 1)); }
     .menu.tight .menu-heading { padding: 2px 12px 0; font-size: 11px; }
     /* Very short screens: tighter rows so the whole menu still fits without scrolling. */
-    .menu.compact .menu-item { min-height: 38px; font-size: 14px; }
+    #menu.compact, #menu-sub.compact { --menu-row: 38px; }
+    .menu.compact .menu-item { min-height: var(--menu-row, 38px); font-size: 14px; }
     .menu.compact .menu-sep { margin: 3px 8px; }
     .menu.tight { padding: 4px; }
     .menu.tight .menu-item { min-height: 30px; font-size: 13px; }

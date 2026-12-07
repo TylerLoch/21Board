@@ -543,9 +543,9 @@
       { id: 'clear', label: Board21.ui('menu.startOver'), icon: START_OVER, disabled: !n },
       { id: 'edit', label: Board21.ui('menu.edit'), icon: PENCIL },
       { separator: true },
-      { id: 'counts', label: Board21.ui('menu.counts'), checked: config.showCounts },
-      { id: 'daily', label: Board21.ui('menu.daily'), checked: config.daily },
-      { id: 'sound', label: Board21.ui('menu.sound'), checked: config.sound }
+      { id: 'counts', label: Board21.ui('menu.counts'), checked: config.showCounts, keepOpen: false },
+      { id: 'daily', label: Board21.ui('menu.daily'), checked: config.daily, keepOpen: false },
+      { id: 'sound', label: Board21.ui('menu.sound'), checked: config.sound, keepOpen: false }
     ];
     const key = JSON.stringify(items);
     if (key !== menuWas) { menuWas = key; Board21.menu.set(items); }

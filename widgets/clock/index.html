@@ -720,17 +720,17 @@
     ];
     if (showA && (showD || c.words)) {   // [Analog, and Digital or Words]
       items.push({ separator: true }, { heading: true, label: ui('menu.practice') });
-      if (showD) items.push({ id: 'quiz', label: ui('menu.quiz'), checked: c.quiz, icon: PIC.quiz });   // [Digital]
-      items.push({ id: 'setClock', label: ui('menu.setClock'), checked: c.setClock, icon: PIC.setClock });
+      if (showD) items.push({ id: 'quiz', label: ui('menu.quiz'), checked: c.quiz, icon: PIC.quiz, keepOpen: false });   // [Digital]
+      items.push({ id: 'setClock', label: ui('menu.setClock'), checked: c.setClock, icon: PIC.setClock, keepOpen: false });   // (it starts work on the window)
       if (prac) items.push({ id: 'level', label: ui('menu.level'), value: ui('menu.level.' + c.level), icon: PIC.level,   // [Set the clock]
-        sub: Object.keys(LEVELS).map(k => ({ id: 'lv:' + k, label: ui('menu.level.' + k), checked: c.level === k })) },
-      { id: 'sound', label: ui('menu.sound'), checked: c.sound, icon: PIC.sound });
+        sub: Object.keys(LEVELS).map(k => ({ id: 'lv:' + k, label: ui('menu.level.' + k), checked: c.level === k, keepOpen: false })) },
+      { id: 'sound', label: ui('menu.sound'), checked: c.sound, icon: PIC.sound, keepOpen: false });
     }
     // (Choose the time is greyed in Set the clock without Digital: its ▲ and ▼ are on the digital time.)
     items.push({ separator: true }, { heading: true, label: ui('menu.teacher') },
-      { id: 'set', label: ui('menu.set'), checked: setOn, disabled: (!timeOn && !setOn) || (prac && !showD), icon: PIC.set });
-    if (setOn && timeOn && !prac) items.push({ id: 'snap5', label: ui('menu.snap5'), checked: c.snap5 });   // [setting the time, not in Set the clock]
-    if (showA) items.push({ id: 'mark', label: ui('menu.mark'), checked: c.mark, disabled: prac });   // [Analog]
+      { id: 'set', label: ui('menu.set'), checked: setOn, disabled: (!timeOn && !setOn) || (prac && !showD), icon: PIC.set, keepOpen: false });   // (as Set the clock)
+    if (setOn && timeOn && !prac) items.push({ id: 'snap5', label: ui('menu.snap5'), checked: c.snap5, keepOpen: false });   // [setting the time, not in Set the clock]
+    if (showA) items.push({ id: 'mark', label: ui('menu.mark'), checked: c.mark, disabled: prac, keepOpen: false });   // [Analog]
     Board21.menu.set(items);
   }
 

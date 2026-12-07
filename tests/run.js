@@ -79,6 +79,8 @@ function partOf(suites, k, n) {
   browser.newContext = async opts => {
     const c = await newContext(opts);
     await c.addInitScript(() => { window.showSaveFilePicker = undefined; });
+    // After a pick, a window menu closes, as it did (keepMenu in a suite keeps it open).
+    await c.addInitScript(lib.MENU_PICKS);
     // No suite reaches the weather sites. A Weather suite answers them with stubWeather, whose route runs first.
     await c.route(WX_HOSTS, r => r.abort('internetdisconnected').catch(() => {}));
     await recorder.watch(c);

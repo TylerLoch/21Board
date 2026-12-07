@@ -738,6 +738,7 @@ const ownProfile = async (o = {}) => {
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'b21-profile-'));
   const ctx = await chromium.launchPersistentContext(dir, Object.assign({ viewport: { width: 1366, height: 768 }, args: ['--font-render-hinting=full'] }, o));
   await ctx.addInitScript(() => { window.showSaveFilePicker = undefined; });
+  await ctx.addInitScript(MENU_PICKS);
   await ctx.route(WX_HOSTS, r => r.abort('internetdisconnected').catch(() => {}));
   const page = ctx.pages()[0] || await ctx.newPage();
   await (await ctx.newCDPSession(page)).send('Browser.grantPermissions', { origin: new URL(BASE).origin, permissions: ['durableStorage'] });   // (while its session lasts)
@@ -1297,6 +1298,25 @@ const WXT = {
   }, null, k)
 };
 
+// A pick in a window menu: the menu then closes, as every pick did before choices kept it open, so a suite that picks a
+// row and opens the menu again for the next needs no change. Every context runs it (tests/run.js, ownProfile). A suite that
+// checks a menu staying open calls keepMenu(page) first. Closed as a tap on the window's name closes it; from the
+// keyboard, the keyboard goes on from the name, as it did.
+const MENU_PICKS = () => {
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest && e.target.closest('#menu [data-act="widget"], #menu-sub [data-act="widget"]');
+    if (!b || window.__keepMenu || b.disabled || b.getAttribute('aria-disabled') === 'true') return;   // (a greyed row does nothing)
+    const keys = e.detail === 0;
+    setTimeout(() => {
+      const label = document.querySelector('#menu.open') && document.querySelector('.win-label.open');
+      if (!label) return;
+      label.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      if (keys) label.focus();
+    }, 0);
+  }, true);
+};
+const keepMenu = p => p.evaluate(() => { window.__keepMenu = true; });
+
 // The folder this file is in, for a suite's fixtures: path.join(TESTS_DIR, 'fixtures', …).
 const TESTS_DIR = __dirname;
 // For tests/run.js: the board's address once its server is up, the suite running, and the counts so far.
@@ -1318,5 +1338,5 @@ module.exports = {
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, setBase, setSuite, counts
+  stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, setBase, setSuite, counts
 };

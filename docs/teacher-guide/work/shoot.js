@@ -124,6 +124,8 @@ const addWin = (p, id) => p.evaluate(async id => { const before = new Set(window
 const frame = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
 const setRect = (p, ik, r) => p.evaluate(([ik, r]) => window.__board21.setRect(ik, r), [ik, r]);
 const deselect = async p => { await p.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); }); await p.mouse.click(683, 5); await p.waitForTimeout(250); };
+// A window menu that a choice left open, closed with a tap on the window's name, as a teacher does.
+const menuDone = async (p, ik) => { if (await p.locator('#menu.open').count()) { await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.waitForTimeout(250); } };
 // Chooses an item in a window's ⌄ menu, as a teacher does. sub: the id of the flyout it's in, such as the Clock's 'look'.
 async function choose(p, ik, label, { exact = false, sub = null } = {}) {
   await p.click(`.win[data-ikey="${ik}"] .win-label`);
@@ -132,6 +134,7 @@ async function choose(p, ik, label, { exact = false, sub = null } = {}) {
   const it = exact ? items.filter({ hasText: new RegExp('^\\s*' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$') }) : items.filter({ hasText: label });
   await it.first().click();
   await p.waitForTimeout(400);
+  await menuDone(p, ik);
 }
 const rectOf = (p, ik) => p.locator(`.win[data-ikey="${ik}"]`).boundingBox();
 // Screen box around these windows, with a margin of board, kept on screen.
@@ -197,7 +200,7 @@ async function main() {
 }
 if (require.main === module) {
   // Scenes are defined in scenes.js, which adds to SCENES.
-  Object.assign(module.exports, { later, MORNING, newBoard, addWin, frame, setRect, deselect, choose, rectOf, around, shot, clearToasts, toastsShown, log, SHOTS, HERE, ROOT, get BASE() { return BASE; } });
+  Object.assign(module.exports, { later, MORNING, newBoard, addWin, frame, setRect, deselect, choose, menuDone, rectOf, around, shot, clearToasts, toastsShown, log, SHOTS, HERE, ROOT, get BASE() { return BASE; } });
   require('./scenes.js');
   main();
 }

@@ -133,7 +133,7 @@ module.exports = T => {
   // Settings shows, once it has turned (its face stops being hidden from screen readers when the turn ends).
   const isFlipped = p => p.evaluate(() => { const b = document.getElementById('back'); return !!b && b.getAttribute('aria-hidden') === 'false'; });
   const popOpen = p => p.evaluate(() => { const e = document.getElementById('pop'); return !!e && !e.hidden; });
-  const openList = async p => { const b = await label(p); await p.click('#' + b); await p.waitForTimeout(250); };
+  const openList = async p => { if (await popOpen(p)) return; const b = await label(p); await p.click('#' + b); await p.waitForTimeout(250); };
   // The list as drawn: '—' a line, '# Warning' a heading, '(Off 1m 2m 5m)' a number row, and each row's words.
   const listRows = p => p.evaluate(() => {
     const out = [], walk = e => {
@@ -512,7 +512,7 @@ module.exports = T => {
         await p.close();
       }
       // 21Timer's: Subtract one minute, then Warning over its number row, drawn as circles. A tap on 2m there sets the
-      // warning to 2 minutes.
+      // warning to 2 minutes, and the list stays open with 2m chosen. Subtract one minute, an action, closes it.
       {
         const tm = wordsOf('timer', 'en'), two = tm.ui('chip.min', { n: 2 });
         p = await openApp(ctx, 'timer');
@@ -522,13 +522,18 @@ module.exports = T => {
         const circles = await p.$$eval('#pop [role="menuitemradio"]', bs => bs.map(b => Math.round(b.getBoundingClientRect().width) + 'x' + Math.round(b.getBoundingClientRect().height)));
         await p.locator('#pop [role="menuitemradio"]', { hasText: two }).click();
         await p.waitForTimeout(500);
-        const set = ((await records(p))['conf:timer:1'] || {}).warn, closed = !await popOpen(p);
-        await openList(p);
+        const set = ((await records(p))['conf:timer:1'] || {}).warn, stays = await popOpen(p);
         const on = await p.$$eval('#pop [role="menuitemradio"][aria-checked="true"]', bs => bs.map(b => b.innerText.trim()));
-        ok(iM >= 0 && iH > iM && got[iH + 1] === nums && warn.choices.length >= 2 && circles.length === warn.choices.length && circles.every(c => c === circles[0] && c.split('x')[0] === c.split('x')[1]) && set === 2 && closed && JSON.stringify(on) === JSON.stringify([two]),
-          `21Timer’s first menu shows ${tm.ui('menu.minus')}, then ${tm.ui('warn')} over its number row as circles, and a tap on ${two} there sets the warning to 2 minutes and closes the list (${got.join(' | ')}; ${circles.join(' ')}; warn ${set}; ${on})`);
+        if (stays) await pick(p, tm.ui('menu.minus'));
+        const shut = !await popOpen(p);
+        ok(iM >= 0 && iH > iM && got[iH + 1] === nums && warn.choices.length >= 2 && circles.length === warn.choices.length && circles.every(c => c === circles[0] && c.split('x')[0] === c.split('x')[1]) && set === 2 && stays && JSON.stringify(on) === JSON.stringify([two]) && shut,
+          `21Timer’s first menu shows ${tm.ui('menu.minus')}, then ${tm.ui('warn')} over its number row as circles. A tap on ${two} there sets the warning to 2 minutes and leaves the list open with ${two} chosen, and ${tm.ui('menu.minus')} closes it (${got.join(' | ')}; ${circles.join(' ')}; warn ${set}; ${on}; open ${stays}, then ${!shut})`);
         const iU = got.indexOf('(off) ' + tm.ui('menu.undo')), iE = got.indexOf(tm.ui('menu.endTime'));
         ok(iU === 0 && iE > iM && iE < iH, `and ${tm.ui('menu.undo')} first, greyed, and ${tm.ui('menu.endTime')} after ${tm.ui('menu.minus')} (${got.join(' | ')})`);
+        // End time, a row the menus Sheet leaves blank (keepOpen: false), turns on and closes the list.
+        await openList(p); await p.locator('#pop [data-id="endtime"]').click(); await p.waitForTimeout(500);
+        const end = ((await records(p))['conf:timer:1'] || {}).endTime, endOpen = await popOpen(p);
+        ok(end === true && !endOpen, `${tm.ui('menu.endTime')} turns on and closes the list (endTime ${end}, open ${endOpen})`);
         await p.close();
       }
       // The Calculator's: Show over its five switches, Hide the answer, and Clear history. A tap on History switches it,
@@ -562,18 +567,24 @@ module.exports = T => {
       await openList(p);
       if (await p.locator('#pop [data-id="hide"]').count()) await p.locator('#pop [role^="menuitem"]', { hasText: wordsOf('calculator', 'en').ui('hide') }).click(); else await p.keyboard.press('Escape');
       await p.waitForTimeout(500);
-      const sums = async () => (((await records(p))['data:calculator:1'] || {}).history || []).length, h0 = await sums();
+      const hide = await p.evaluate(() => { const b = document.querySelector('#pop [data-id="hide"]'); return b && { role: b.getAttribute('role'), on: b.getAttribute('aria-checked'), check: !!b.querySelector('.tick svg') }; });
+      const hid = (await records(p))['conf:calculator:1'] || {};
+      ok(hid.hide === true && hide && hide.role === 'menuitemcheckbox' && hide.on === 'true' && hide.check, `Hide the answer, tapped in the Calculator’s first menu, turns on and shows its check (${JSON.stringify(hide)}, ${JSON.stringify(hid)})`);
+      // After an action, the keyboard goes back: a tap gives it to the widget, Enter to the name ⌄, as the board's. (A tap
+      // on the Calculator closes the list first.)
+      await wframe(p).click('#app', { position: { x: 2, y: 2 } }); await p.waitForTimeout(300);
+      const clear = wordsOf('calculator', 'en').ui('menu.clearHistory'), sums = async () => (((await records(p))['data:calculator:1'] || {}).history || []).length;
+      for (const k of ['Digit2', 'Shift+Equal', 'Digit3', 'Enter']) { await p.keyboard.press(k); await p.waitForTimeout(80); }
+      await p.waitForTimeout(600);
+      await openList(p); await pick(p, clear); await p.waitForTimeout(400);
+      const h0 = await sums();
       for (const k of ['Digit2', 'Shift+Equal', 'Digit3', 'Enter']) { await p.keyboard.press(k); await p.waitForTimeout(80); }
       await p.waitForTimeout(600);
       const h1 = await sums();
       await openList(p);
-      const hide = await p.evaluate(() => { const b = document.querySelector('#pop [data-id="hide"]'); return b && { role: b.getAttribute('role'), on: b.getAttribute('aria-checked'), check: !!b.querySelector('.tick svg') }; });
-      const hid = (await records(p))['conf:calculator:1'] || {};
-      ok(hid.hide === true && hide && hide.role === 'menuitemcheckbox' && hide.on === 'true' && hide.check, `Hide the answer, tapped in the Calculator’s first menu, turns on and shows its check (${JSON.stringify(hide)}, ${JSON.stringify(hid)})`);
-      // After a first row, the keyboard goes back: a tap gives it to the widget, Enter to the name ⌄, as the board's.
-      await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+      await p.locator('#pop [data-id="clear-history"]').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
       const kb = await p.evaluate(() => document.activeElement && document.activeElement.id);
-      ok(h1 === h0 + 1 && kb === 'barbtn', `after a row in the first menu, a typed sum reaches the Calculator, and from Enter the keyboard is on the name ⌄ (${h0} → ${h1}; ${kb})`);
+      ok(h1 === h0 + 1 && kb === 'barbtn', `after ${clear} in the first menu, a typed sum reaches the Calculator, and from Enter the keyboard is on the name ⌄ (${h0} → ${h1}; ${kb})`);
       await p.close();
       // Nothing up front (a stand-in for 21Timer whose menu has none of its first rows, in a browser with no mini window):
       // one tap on the name ⌄ turns the window over to Settings, and Escape turns it back.
@@ -652,6 +663,11 @@ module.exports = T => {
           return { one: Math.max(...lefts) - Math.min(...lefts) <= 1, scrolls: rows.scrollHeight > rows.clientHeight + 1, reset: [Math.round(end.top), Math.round(end.bottom)], foot: Math.round(Math.min(box.bottom, innerHeight)) };
         });
         ok(fit.one && !fit.scrolls && fit.reset[0] >= 0 && fit.reset[1] <= fit.foot, `Weather’s Settings at 1408 × 860: one column, nothing to scroll, and Reset… whole in the window (${JSON.stringify(fit)})`);
+        // No motion, a row that closes the board’s window menu (keepOpen: false), acts here, and Settings stays.
+        const still = await wp.evaluate(() => (window.__wmenu || []).find(i => i && i.id === 'still') || null);
+        await backRow(wp, wordsOf('weather', 'en').ui('menu.still')).click(); await wp.waitForTimeout(800);
+        const calm = ((await records(wp))['conf:weather:1'] || {}).still;
+        ok(!!still && still.keepOpen === false && calm === !still.checked && await isFlipped(wp), `No motion, which closes the board’s window menu, switches in Settings, and Settings stays (${JSON.stringify({ keepOpen: still && still.keepOpen, still: calm, settings: await isFlipped(wp) })})`);
         await wp.close();
       }
       const done = await rect(p, '#done');

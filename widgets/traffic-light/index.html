@@ -89,7 +89,7 @@
       Board21.menu.set([
         { id: 'off', label: Board21.ui('menu.off'), disabled: !c },
         { separator: true },
-        { id: 'follow', label: Board21.ui('menu.follow'), checked: following() }
+        { id: 'follow', label: Board21.ui('menu.follow'), checked: following(), keepOpen: false }
       ]);
     }
     plan();

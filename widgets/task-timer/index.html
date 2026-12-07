@@ -1222,7 +1222,7 @@
           { id: 'reset_task', label: Board21.ui('menu.reset'), disabled: !n || state.alarm || left === fullOf(cur()) },
           { id: 'open_edit', label: Board21.ui('menu.edit'), icon: ICON_PENCIL },
           { separator: true },
-          { id: 'autoNext', label: Board21.ui('autoNext'), checked: autoNext() },
+          { id: 'autoNext', label: Board21.ui('autoNext'), checked: autoNext(), keepOpen: false },
           { separator: true },
           { id: 'sound', label: Board21.ui('sound'), value: Board21.ui('sound.' + snd), sub: sounds },
           { separator: true },
