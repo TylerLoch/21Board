@@ -137,7 +137,7 @@ module.exports = T => {
   // A row of To Do ⌄, tapped as a teacher does (a menu that stays open closes with Escape), and its own rows before the
   // board's: each its label, ✓ where ticked, (off) where greyed.
   const tdChoose = async (p, k, id) => { await p.click(`.win[data-ikey="${k}"] .win-label`); await p.waitForSelector('#menu.open'); await p.click(`#menu [data-id="${id}"]`); await p.waitForTimeout(400); if (await p.locator('#menu.open').count()) await p.keyboard.press('Escape'); };
-  const tdRows = async (p, k) => (await ftMenuOf(p, k)).split(' | ').filter(x => x !== '—').slice(0, 4).join(' | ');
+  const tdRows = async (p, k) => (await ftMenuOf(p, k)).split(' | ').filter(x => x !== '—').slice(0, 5).join(' | ');
   const tdBox = i => `#list .row:nth-child(${i + 1}) .check`;
   // What a To Do window shows, in its CSS px: each row (its name and emoji, checked, its lines, cut off or not, the name's
   // size, the box's width and corner, the emoji's size and whether it shows, the box's fill and the ✓'s ink, typed in or
@@ -179,6 +179,30 @@ module.exports = T => {
     return { x: r.left + (n.right + (b.right - n.right) / 2) * z, y: r.top + (b.top + b.height / 2) * z, w: (b.right - n.right) * z };
   }, [k, i]);
   const TD_LIST = (o = {}) => ({ title: o.title || '', items: [['a1', 'Line up', '🚶'], ['a2', o.long || 'Snack', '🍎'], ['a3', 'Read', '📚']].map(([id, name, emoji], i) => ({ id, name, emoji, done: !!(o.done && o.done.includes(i)) })) });
+  const TD_NAMES = ['Unpack', 'Morning work', 'Reading', 'Math', 'Lunch', 'Recess', 'Science', 'Art', 'Music', 'Library', 'Clean up', 'Line up', 'Spelling', 'Snack', 'Gym', 'Writing'];
+  // Where a To Do window's rows are, in its CSS px ([left, top, width, height] each), the size its text shows at, and
+  // whether all of it shows: nothing scrolled, and Add item (or the last row, locked) inside the list. slack: the room
+  // left below it. With the window's place on the board.
+  const tdGeo = async (p, k) => Object.assign(await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => {
+    const R = e => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.width, q.height]; };
+    const sc = document.getElementById('scroller'), end = sc.getBoundingClientRect().bottom, add = document.getElementById('add');
+    const rows = [...document.querySelectorAll('#list .row')], last = add.getClientRects().length ? add : rows[rows.length - 1];
+    const b = last ? last.getBoundingClientRect().bottom : 0;
+    return { rows: rows.map(R), f: parseFloat(document.body.dataset.f), slack: end - b,
+      whole: sc.scrollHeight <= sc.clientHeight + 1 && sc.scrollTop === 0 && b <= end + 0.5 };
+  }), { win: await p.evaluate(k => { const w = window.__board21.state.wins.get(k), d = w.disp; return { x: d.x, y: d.y, w: d.w, h: d.h, max: !!w.inst.maximized }; }, k) });
+  // The same, once it has stopped changing.
+  const tdSettle = async (p, k) => { let was = '', g = null; await eventually(async () => { g = await tdGeo(p, k); const s = JSON.stringify(g), same = s === was; was = s; return same; }, 5000); return g; };
+  // Nothing that showed in a moved or changed size (each row within half a pixel), the text the same size, and the window's
+  // left, top, and width the same.
+  const tdStill = (a, b) => a.rows.every((r, i) => !!b.rows[i] && r.every((v, j) => Math.abs(v - b.rows[i][j]) <= 0.5)) && Math.abs(a.f - b.f) < 0.01 && ['x', 'y', 'w'].every(q => Math.abs(a.win[q] - b.win[q]) <= 0.5);
+  // Each row's number, as a teacher sees it (or '' for none), its right edge and left, the box's left, whether it's part of
+  // the box's button, and that button's name for screen readers.
+  const tdNums = (p, k) => p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => [...document.querySelectorAll('#list .row')].map(r => {
+    const n = r.querySelector('.num'), c = r.querySelector('.check'), b = r.querySelector('.box').getBoundingClientRect();
+    const shown = !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden' && !!n.textContent.trim(), q = shown ? n.getBoundingClientRect() : null;
+    return { n: shown ? n.textContent.trim() : '', left: q ? q.left : null, right: q ? q.right : null, boxL: b.left, inCheck: !!n && c.contains(n), label: c.getAttribute('aria-label'), name: r.querySelector('.name').textContent };
+  }));
   return [
   ['Dice roll and Reset icon', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
@@ -3167,7 +3191,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     const errors = [];
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
     const { ctx, p, k } = await tdBoard(browser, errors);
-    const EN = wordsOf('todo', 'en'), MENU = key => EN.table.board[key].en;
+    const EN = wordsOf('todo', 'en'), MENU = key => (EN.table.board[key] || {}).en;
     const LONG = 'Put your library book back on the cart by the door';
     const tap = async i => { await ftTap(p, k, tdBox(i)); await p.waitForTimeout(450); };   // (a second tap within 350 ms is the same tap)
     const custom = async hex => {
@@ -3205,8 +3229,8 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       }
       ok(!wide.some(x => / lines|CUT/.test(x)), `in an empty list, Add item stays on one line and whole (${wide.join('; ')})`);
       await ftSize(p, k, 640, 480); await p.waitForTimeout(300);
-      ok(await tdRows(p, k) === `${MENU('menu.title')} | ✓ ${MENU('menu.emoji')} | ${MENU('menu.uncheck')} (off) | ${MENU('menu.clear')} (off)`,
-        `To Do ⌄: Title (off), Emoji symbols (on), then Uncheck all and Clear checked…, greyed with nothing checked (${await tdRows(p, k)})`);
+      ok(await tdRows(p, k) === `${MENU('menu.title')} | ${MENU('menu.numbers')} | ✓ ${MENU('menu.emoji')} | ${MENU('menu.uncheck')} (off) | ${MENU('menu.clear')} (off)`,
+        `To Do ⌄: Title (off), Numbers (off), Emoji symbols (on), then Uncheck all and Clear checked…, greyed with nothing checked (${await tdRows(p, k)})`);
       await ftTap(p, k, '#add'); await p.waitForTimeout(200);
       await p.keyboard.type('Line up'); await p.waitForTimeout(300);
       const s1 = await tdSaved(p, k);
@@ -3311,7 +3335,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       await ftSize(p, k, 640, 480);
       // Keys only: the content's and the config's, never the words shown.
       const conf = await tdConf(p, k), keys = o => Object.keys(o).sort().join(',');
-      ok(keys(st) === 'items,title' && st.items.every(x => keys(x) === 'done,emoji,id,name') && keys(conf) === 'emoji,title' && typeof conf.emoji === 'boolean' && typeof conf.title === 'boolean',
+      ok(keys(st) === 'items,title' && st.items.every(x => keys(x) === 'done,emoji,id,name') && keys(conf) === 'emoji,numbers,title' && typeof conf.emoji === 'boolean' && typeof conf.title === 'boolean' && typeof conf.numbers === 'boolean',
         `it saves keys only: content ${keys(st)} (each item ${keys(st.items[0])}), config ${JSON.stringify(conf)}`);
       await tdChoose(p, k, 'title');
     });
@@ -3340,7 +3364,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       const all = await tdLook(p, k);
       await tdChoose(p, k, 'title'); await tdChoose(p, k, 'title');
       const conf = await tdConf(p, k);
-      ok(L.rows[0].round !== '50%' && tdNames(L) === 'Line up | Snack | Read' && all.party === p0 + 1 && Object.keys(conf).sort().join(',') === 'emoji,title',
+      ok(L.rows[0].round !== '50%' && tdNames(L) === 'Line up | Snack | Read' && all.party === p0 + 1 && Object.keys(conf).sort().join(',') === 'emoji,numbers,title',
         `checked, box, and cheer are ignored: a square box (${L.rows[0].round}), the checked item stays put (${tdNames(L)}), the 🎉 shows (${all.party - p0}), and the config saved next is ${JSON.stringify(conf)}`);
     });
 
@@ -3350,7 +3374,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
   ['To Do on a locked board: with Widgets still work a tap on the box checks it and nothing else does, and Lock everything checks nothing', async (browser) => {
     const errors = [];
     const { ctx, p, k } = await tdBoard(browser, errors);
-    const EN = wordsOf('todo', 'en'), MENU = key => EN.table.board[key].en;
+    const EN = wordsOf('todo', 'en'), MENU = key => (EN.table.board[key] || {}).en;
     await ftSize(p, k, 640, 480);
     await ftPut(p, k, TD_LIST()); await p.waitForTimeout(400);
     const tap = async i => { await ftTap(p, k, tdBox(i)); await p.waitForTimeout(450); };
@@ -3382,7 +3406,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     const cur = L.rows[1].cursor;
     ok(cur.box === 'pointer' && ![cur.name, cur.emoji, cur.row].includes('pointer') && ![cur.name, cur.emoji].includes('text'), `only the box shows the pointer (${JSON.stringify(cur)})`);
     const rows = await tdRows(p, k);
-    ok(rows === `${MENU('menu.title')} | ✓ ${MENU('menu.emoji')} | ${MENU('menu.uncheck')} (off) | ${MENU('menu.clear')} (off)`, `Uncheck all and Clear checked… are greyed while locked, with an item checked; Title and Emoji symbols stay (${rows})`);
+    ok(rows === `${MENU('menu.title')} | ${MENU('menu.numbers')} | ✓ ${MENU('menu.emoji')} | ${MENU('menu.uncheck')} (off) | ${MENU('menu.clear')} (off)`, `Uncheck all and Clear checked… are greyed while locked, with an item checked; Title, Numbers, and Emoji symbols stay (${rows})`);
 
     // The last check shows the 🎉, as unlocked.
     await tap(1); await tap(2);
@@ -3419,6 +3443,292 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       ok(!!s && s.items.map(x => (x.done ? '✓' : '·')).join('') === '✓✓·' && !!back && back.rows[1].done && s.title === 'Morning jobs', `a check made on the smartboard comes back to the laptop (${s && s.items.map(x => (x.done ? '✓' : '·')).join('')})`);
     } finally { await D1.c.close(); await D2.c.close(); }
     ok(errs.length === 0, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  }],
+  ['To Do: every item always shows (a new item grows the window down and nothing on screen moves; the text shrinks only at the board’s bottom edge, filling the board, or after the teacher makes the window smaller; it never scrolls)', async (browser) => {
+    const errors = [];
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const { ctx, p, k } = await tdBoard(browser, errors);
+    const MIN = await tdMin(p), B = await p.evaluate(() => { const b = window.__board21.boundsRect(); return { w: b.w, h: b.h }; });
+    const place = (r, max = false) => p.evaluate(([k, r, max]) => { const B = window.__board21; B.setMaximized(k, false); if (r) B.setRect(k, r); if (max) B.setMaximized(k, true); B.focusWin(k); }, [k, r, max]).then(() => p.waitForTimeout(500));
+    const clear = () => ftPut(p, k, { title: '', items: [] }).then(() => p.waitForTimeout(300));
+    // Adds n items, by turns with Add item and Enter, each named as typed. After each: { n, still (nothing that showed moved,
+    // the text and the window's left, top, and width the same), grew (px), f, whole, the window's y and bottom, slack }.
+    const adds = async n => {
+      const steps = [];
+      let was = await tdSettle(p, k);
+      for (let i = 0; i < n; i++) {
+        if (i % 2 === 0) await ftTap(p, k, '#add'); else await p.keyboard.press('Enter');
+        await p.keyboard.type(TD_NAMES[was.rows.length % TD_NAMES.length]);
+        const now = await tdSettle(p, k);
+        steps.push({ n: now.rows.length, still: tdStill(was, now), grew: now.win.h - was.win.h, f: now.f, whole: now.whole, y: now.win.y, bottom: now.win.y + now.win.h, slack: now.slack });
+        was = now;
+      }
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+      return steps;
+    };
+    const say = s => s.map(x => `${x.n}: ${x.still ? 'still' : 'MOVED'}, ${x.grew > 0.5 ? '+' + Math.round(x.grew) + ' px' : 'same height'}, ${x.f} px${x.whole ? '' : ', CUT OFF'}`).join('; ');
+
+    // ---- At the usual size and the smallest: each item added past the window's room grows it down, and nothing moves.
+    for (const [w, h, n] of [[640, 480, 6], [MIN.w, MIN.h, 5]]) {
+      await part(`${w} × ${h}`, async () => {
+        await clear(); await ftSize(p, k, w, h);
+        const s = await adds(n);
+        ok(s.length === n && s.every(x => x.still && x.whole) && s.some(x => x.grew > 0.5),
+          `${w} × ${h}: each new item that needs room grows the window down; every row stays where it was, the text keeps its size, the window keeps its left, top, and width, and every item shows (${say(s)})`);
+      });
+    }
+
+    // ---- With another window just below: To Do grows down over it, its left and top kept. Then the teacher makes it shorter:
+    // it isn't grown back, the text shrinks, and nothing scrolls.
+    await part('a window below, then shorter by hand', async () => {
+      await clear(); await ftSize(p, k, 640, 480);
+      const nk = await addWin(p, 'notes');
+      await p.evaluate(nk => window.__board21.setRect(nk, { x: 40, y: 40 + 520 + 8, w: 640, h: 340 }), nk);
+      await place(null);
+      const s = await adds(5);
+      const over = await p.evaluate(([k, nk]) => { const a = window.__board21.state.wins.get(k).disp, b = window.__board21.state.wins.get(nk).disp; return Math.round(a.y + a.h - b.y); }, [k, nk]);
+      ok(s.every(x => x.still && x.whole) && s.some(x => x.grew > 0.5) && over > 0, `with a window just below, To Do grows down over it by ${over} px and keeps its left and top (${say(s)})`);
+      const was = await tdSettle(p, k);
+      await place({ x: 40, y: 40, w: 640, h: 380 + 40 }); await p.waitForTimeout(1200);
+      const now = await tdSettle(p, k);
+      ok(Math.abs(now.win.h - 420) <= 0.5 && now.f < was.f && now.whole, `made shorter by hand, the window stays that height (${Math.round(now.win.h)}), the text shrinks (${was.f} to ${now.f} px), and every item shows (${now.whole})`);
+      await p.evaluate(nk => window.__board21.closeWin(nk), nk);
+    });
+
+    // ---- Near the board's bottom edge: the window grows to the edge, then each new item shrinks the text just enough.
+    // Removing items then keeps the window's size, and the text grows back to the list's size, never past it.
+    await part('the board’s bottom edge, then removing items', async () => {
+      await clear(); await place({ x: 40, y: B.h - 520 - 150, w: 640, h: 520 });
+      await ftSize(p, k, 640, 480).catch(() => {});
+      await place({ x: 40, y: B.h - 520 - 150, w: 640, h: 520 });
+      const y0 = (await tdSettle(p, k)).win.y;
+      const s = await adds(6);
+      const edge = s.findIndex(x => x.f < s[0].f - 0.01), last = s[s.length - 1];
+      ok(edge > 0 && s.slice(0, edge).every(x => x.still) && s.every(x => x.whole && Math.abs(x.y - y0) <= 0.5) && Math.abs(last.bottom - B.h) <= 0.5 && s.slice(edge).every(x => x.slack < x.f),
+        `at the board’s bottom edge the window grows to the edge (${Math.round(last.bottom)} of ${B.h}), its top kept; then each new item shrinks the text just enough, and every item shows (${say(s)}; room left ${s.map(x => Math.round(x.slack)).join(', ')} px)`);
+      const listF = s[0].f, h = last.bottom - y0, fs = [];
+      let held = true;
+      for (let i = 0; i < 4; i++) {
+        const n = (await tdGeo(p, k)).rows.length;
+        await ftTap(p, k, `#list .row:nth-child(${n}) .more`); await p.waitForTimeout(300);
+        await ftTap(p, k, '#rowmenu [data-act="delete"]');
+        const g = await tdSettle(p, k);
+        fs.push(g.f);
+        if (Math.abs(g.win.h - h) > 0.5 || !g.whole) held = false;
+      }
+      ok(held && fs.every((f, i) => f <= listF + 0.01 && (!i || f >= fs[i - 1] - 0.01)) && Math.abs(fs[fs.length - 1] - listF) < 0.01,
+        `removing items keeps the window’s size, and the text grows back to the list’s size, ${listF} px, never past it (${fs.join(', ')} px)`);
+    });
+
+    // ---- A window that fills the board never grows: the text shrinks instead.
+    await part('filling the board', async () => {
+      await clear(); await place(null, true);
+      const before = await p.evaluate(k => JSON.stringify(window.__board21.state.insts.get(k).rect), k);
+      const s = await adds(6);
+      const g = await tdSettle(p, k), after = await p.evaluate(k => JSON.stringify(window.__board21.state.insts.get(k).rect), k);
+      ok(g.win.max && after === before && s.every(x => x.whole && x.grew <= 0.5) && s[s.length - 1].f < s[0].f, `a window that fills the board never grows: the text shrinks and every item shows (${say(s)})`);
+      await place({ x: 40, y: 40, w: MIN.w, h: MIN.h + 40 });
+    });
+
+    // ---- A long list loaded in a small window: it shrinks to fit, and the window doesn't grow.
+    await part('a long list loaded', async () => {
+      const LONG = TD_NAMES.slice(0, 10);   // (13 px at 560 × 260, far under the floor; MIN_F, 10 px, holds 14 at most there)
+      await saveData(p, k, { title: '', items: LONG.map((name, i) => ({ id: 'l' + i, name, emoji: '', done: false })) });
+      await p.reload(); await boardUp(p);
+      await eventually(() => p.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected && w.menuItems.length); }, k));
+      await p.waitForTimeout(800);
+      const g = await tdSettle(p, k);
+      ok(g.rows.length === LONG.length && Math.abs(g.win.h - (MIN.h + 40)) <= 0.5 && g.whole, `${LONG.length} items loaded at ${MIN.w} × ${MIN.h}: the window keeps its size (${Math.round(g.win.w)} × ${Math.round(g.win.h - 40)}), and all of them show at ${g.f} px (${g.whole})`);
+    });
+
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['To Do: ⋯ on every item, very muted (a tap opens its menu, a drag moves the item, Escape puts it back)', async (browser) => {
+    const errors = [];
+    const { ctx, p, k } = await tdBoard(browser, errors);
+    const EN = wordsOf('todo', 'en');
+    const frame = p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html');
+    await ftSize(p, k, 640, 480);
+    await ftPut(p, k, TD_LIST()); await p.waitForTimeout(400);
+    // Each row's ⋯: how strong it shows (its opacity, with its dots'), or 0 where it doesn't.
+    const dots = () => frame.evaluate(() => [...document.querySelectorAll('#list .row')].map(r => {
+      const m = r.querySelector('.more'), s = m && m.querySelector('svg'), cs = e => getComputedStyle(e);
+      return m && m.getClientRects().length && cs(m).visibility !== 'hidden' ? Math.round(+cs(m).opacity * +cs(s).opacity * 100) / 100 : 0;
+    }));
+    const menu = () => frame.evaluate(() => { const m = document.getElementById('rowmenu'); return m.hidden ? null : [...m.querySelectorAll('button')].map(b => b.textContent + (b.disabled ? ' (off)' : '')).join(' | '); });
+    const saves = () => p.evaluate(k => window.__board21.state.wins.get(k).lastSaveAt || 0, k);
+    const where = () => p.evaluate(k => JSON.stringify(window.__board21.state.wins.get(k).disp), k);
+    const muted = a => a.length === 3 && a.every(o => o > 0 && o < 0.5);
+
+    // ---- Not selected, selected, and while an item is typed in: ⋯ on every row, muted.
+    await p.mouse.click(1250, 690); await p.waitForTimeout(300);
+    const off = await dots(), sel = await p.evaluate(() => window.__board21.state.focused);
+    await p.evaluate(k => window.__board21.focusWin(k), k); await p.waitForTimeout(300);
+    const on = await dots();
+    await ftTap(p, k, '#list .row:nth-child(2) .name'); await p.waitForTimeout(300);
+    const typing = await dots();
+    ok(sel !== k && muted(off) && muted(on) && muted(typing), `⋯ shows on every item, muted, with the window not selected (${off.join(', ')}), selected (${on.join(', ')}), and while an item is typed in (${typing.join(', ')})`);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+
+    // ---- A tap opens its item's menu; a second tap closes it.
+    await ftTap(p, k, '#list .row:nth-child(1) .more'); await p.waitForTimeout(300);
+    const m1 = await menu();
+    await ftTap(p, k, '#list .row:nth-child(1) .more'); await p.waitForTimeout(300);
+    const m2 = await menu();
+    ok(m1 === `${EN.t('up')} (off) | ${EN.t('down')} | ${EN.t('emoji.remove')} | ${EN.t('delete', { name: 'Line up' })}` && m2 === null, `a tap on ⋯ opens its item’s menu (${m1}), and a second tap closes it (${m2 === null ? 'closed' : m2})`);
+
+    // ---- A drag of the third item's ⋯ above the first moves it there, saved; no menu opens, and the window stays put.
+    const win0 = await where();
+    const a = await ftAt(p, k, '#list .row:nth-child(3) .more'), top = await ftAt(p, k, '#list .row:nth-child(1) .name');
+    if (a && top) {
+      await p.mouse.move(a.x, a.y); await p.mouse.down();
+      for (let i = 1; i <= 12; i++) await p.mouse.move(a.x, a.y + (top.y - 30 - a.y) * i / 12);
+      await p.waitForTimeout(250); await p.mouse.up(); await p.waitForTimeout(600);
+    }
+    let s = await tdSaved(p, k), L = await tdLook(p, k);
+    ok(!!a && s.items.map(x => x.name).join(' | ') === 'Read | Line up | Snack' && tdNames(L) === 'Read | Line up | Snack' && await menu() === null && await where() === win0,
+      `a drag of the third item’s ⋯ above the first moves it there and saves the order (${s.items.map(x => x.name).join(' | ')}); no menu opens, and the window stays put`);
+
+    // ---- Escape mid-drag puts it back and saves nothing.
+    await frame.evaluate(() => window.focus());
+    const b = await ftAt(p, k, '#list .row:nth-child(1) .more'), n0 = await saves(), s0 = JSON.stringify(await tdSaved(p, k));
+    if (b) {
+      await p.mouse.move(b.x, b.y); await p.mouse.down();
+      for (let i = 1; i <= 8; i++) await p.mouse.move(b.x, b.y + 18 * i);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+      await p.mouse.up(); await p.waitForTimeout(600);
+    }
+    s = await tdSaved(p, k); L = await tdLook(p, k);
+    ok(!!b && JSON.stringify(s) === s0 && await saves() === n0 && tdNames(L) === 'Read | Line up | Snack' && await menu() === null && await where() === win0,
+      `Escape mid-drag puts the item back and saves nothing (${tdNames(L)}; ${await saves() === n0 ? 'no save' : 'SAVED'})`);
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['To Do: Numbers (in To Do ⌄ between Title and Emoji symbols; 1 to n before the boxes, lined up; a tap on a number checks its item; kept in config)', async (browser) => {
+    const errors = [];
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const { ctx, p, k } = await tdBoard(browser, errors);
+    const EN = wordsOf('todo', 'en'), RU = wordsOf('todo', 'ru'), MENU = key => (EN.table.board[key] || {}).en;
+    const seq = n => Array.from({ length: n }, (_, i) => String(i + 1)).join(',');
+    const nums = N => N.map(x => x.n || '·').join(',');
+    await ftSize(p, k, 640, 480);
+    await ftPut(p, k, TD_LIST()); await p.waitForTimeout(400);
+    await part('the menu row', async () => {
+      const rows = await tdRows(p, k), N = await tdNums(p, k);
+      ok(rows === `${MENU('menu.title')} | ${MENU('menu.numbers')} | ✓ ${MENU('menu.emoji')} | ${MENU('menu.uncheck')} (off) | ${MENU('menu.clear')} (off)` && N.every(x => !x.n),
+        `To Do ⌄: Title, Numbers, then Emoji symbols; Numbers is off at first, and no number shows (${rows}; ${nums(N)})`);
+      await tdChoose(p, k, 'numbers');
+      const M = await tdNums(p, k), c = await tdConf(p, k);
+      ok(nums(M) === seq(3) && M.every(x => x.inCheck && x.right <= x.boxL + 0.5) && !!c && c.numbers === true && Object.keys(c).sort().join(',') === 'emoji,numbers,title' && (await tdRows(p, k)).includes(`✓ ${MENU('menu.numbers')}`),
+        `Numbers on: 1, 2, and 3 before the boxes, each part of its box’s button, and kept in config (${nums(M)}; ${JSON.stringify(c)})`);
+      ok(M.every((x, i) => x.label === EN.t('item.numbered', { n: i + 1, name: x.name })), `screen readers hear each number before its name (${M.map(x => x.label).join(' | ')})`);
+    });
+    await part('a tap on a number', async () => {
+      await ftTap(p, k, '#list .row:nth-child(2) .num'); await p.waitForTimeout(450);
+      const s = await tdSaved(p, k);
+      ok(s.items.map(x => (x.done ? '✓' : '·')).join('') === '·✓·', `a tap on 2 checks the second item (${s.items.map(x => (x.done ? '✓' : '·')).join('')})`);
+    });
+    await part('ten items, a move, and Emoji symbols off', async () => {
+      await ftPut(p, k, { title: '', items: TD_NAMES.slice(0, 10).map((name, i) => ({ id: 'n' + i, name, emoji: '', done: i === 3 })) }); await p.waitForTimeout(800);
+      let N = await tdNums(p, k);
+      ok(nums(N) === seq(10) && N.every(x => x.left >= 0 && x.right <= x.boxL + 0.5) && Math.abs(N[8].right - N[9].right) < 0.5,
+        `with ten items, 1 to 10 before the boxes, 9 and 10 lined up on the right (${nums(N)}; right edges ${N.slice(7).map(x => (x.right == null ? '–' : x.right.toFixed(1))).join(', ')})`);
+      await ftTap(p, k, '#list .row:nth-child(1) .more'); await p.waitForTimeout(300);
+      await ftTap(p, k, '#rowmenu [data-act="down"]'); await p.waitForTimeout(500);
+      N = await tdNums(p, k);
+      ok(N[0].name === TD_NAMES[1] && N[1].name === TD_NAMES[0] && nums(N) === seq(10), `a move renumbers: ${N.slice(0, 2).map(x => x.n + ' ' + x.name).join(', ')} (${nums(N)})`);
+      await tdChoose(p, k, 'emoji');
+      N = await tdNums(p, k);
+      ok(nums(N) === seq(10) && N.every(x => x.right <= x.boxL + 0.5), `with Emoji symbols off too, the numbers show (${nums(N)})`);
+      await tdChoose(p, k, 'emoji');
+    });
+    await part('Русский', async () => {
+      await setLanguage(p, k, 'ru'); await p.waitForTimeout(800);
+      const rows = await tdRows(p, k), N = await tdNums(p, k);
+      ok(rows.includes(`✓ ${MENU('menu.numbers')}`) && nums(N) === seq(10) && N[0].label === RU.t('item.numbered', { n: 1, name: N[0].name }),
+        `Русский: the menu row stays Numbers, the numbers show, and the box’s name is ${N[0] && N[0].label} (${rows})`);
+    });
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['To Do: pasting lines (each line an item with its own emoji, bullets and numbers dropped; into a name, the title, or the window; one link stays the board’s; at most 60; nothing while locked)', async (browser) => {
+    const errors = [];
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const { ctx, p, k } = await tdBoard(browser, errors);
+    const EN = wordsOf('todo', 'en');
+    const frame = p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html');
+    const paste = text => sendFiles(p, k, 'paste', [], { text });
+    const list = s => (s ? s.items : []).map(x => (x.emoji ? x.emoji + ' ' : '') + x.name).join(' | ');
+    const suggested = names => frame.evaluate((html, names) => Promise.all(names.map(n => Board21.suggestEmoji(n))), names);
+    const blur = () => frame.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); window.focus(); });
+    await ftSize(p, k, 640, 480);
+    await ftPut(p, k, TD_LIST()); await p.waitForTimeout(400);
+
+    // ---- Into a name, at its caret: the first line joins it, each other line is a new item after it, and every new item
+    // gets the emoji Board21.suggestEmoji gives for its name. A line that starts with an emoji keeps it.
+    await part('into a name', async () => {
+      await ftTap(p, k, '#list .row:nth-child(2) .name'); await p.keyboard.press('End'); await p.waitForTimeout(200);
+      const took = await paste('s\n• Reading\r\n2) Lunch\n\n(3)\tMath\r🦄 Art - [ ] Recess *');
+      await p.waitForTimeout(1500);
+      const s = await tdSaved(p, k), e = await suggested(['Reading', 'Lunch', 'Math', 'Recess']);
+      const caret = await frame.evaluate(() => { const a = document.activeElement, g = getSelection(); return { name: a && a.classList.contains('name') ? a.textContent : '', at: g.rangeCount ? g.getRangeAt(0).startOffset : -1 }; });
+      ok(took && !!s && s.items.map(x => x.name).join(' | ') === 'Line up | Snacks | Reading | Lunch | Math | Art | Recess | Read',
+        `a paste of seven lines into Snack’s name: the first joins it at the caret, each other line is an item after it, its bullet or number gone, and the empty lines make none (${list(s)})`);
+      ok(!!s && e.every(Boolean) && s.items.slice(2, 7).map(x => x.emoji).join(' ') === [e[0], e[1], e[2], '🦄', e[3]].join(' '),
+        `every pasted item gets the emoji Board21.suggestEmoji gives for its name, and Art keeps the 🦄 it started with (${list(s)}; suggested ${e.join(' ')})`);
+      ok(caret.name === 'Recess' && caret.at === 6, `the caret ends at the end of the last new item (${JSON.stringify(caret)})`);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    });
+
+    // ---- Into the title: the first line goes in the title, and the others become items at the top.
+    await part('into the title', async () => {
+      await tdChoose(p, k, 'title');
+      await ftTap(p, k, '#title'); await p.waitForTimeout(200);
+      const n = ((await tdSaved(p, k)) || { items: [] }).items.length;
+      const took = await paste('Friday jobs\nUnpack\nMorning work');
+      await p.waitForTimeout(800);
+      const s = await tdSaved(p, k);
+      ok(took && s.title === 'Friday jobs' && s.items.slice(0, 2).map(x => x.name).join(' | ') === 'Unpack | Morning work' && s.items.length === n + 2,
+        `a paste into the title: Friday jobs goes in the title, and the other lines are items at the top (${JSON.stringify(s.title)}; ${list(s)})`);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    });
+
+    // ---- With nothing typed in: the lines go at the end, even one. One link alone stays the board's.
+    await part('nothing typed in', async () => {
+      await blur(); await p.waitForTimeout(200);
+      const n = (await tdSaved(p, k)).items.length;
+      const took = await paste('Spelling\nGym'), one = await paste('Writing');
+      await p.waitForTimeout(800);
+      let s = await tdSaved(p, k);
+      ok(took && one && s.items.length === n + 3 && s.items.slice(-3).map(x => x.name).join(' | ') === 'Spelling | Gym | Writing', `with nothing typed in, pasted lines go at the end, even one (${list(s)})`);
+      const link = await paste('https://example.com/lesson'); await p.waitForTimeout(400);
+      s = await tdSaved(p, k);
+      ok(!link && s.items.length === n + 3, `one link alone isn’t taken, so it goes to the board (${link ? 'taken' : 'not taken'}, ${s.items.length} items)`);
+    });
+
+    // ---- Past 60: the rest are dropped, and the board says so.
+    await part('at most 60', async () => {
+      await blur();
+      await p.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
+      const n = (await tdSaved(p, k)).items.length;
+      await paste(Array.from({ length: 70 }, (_, i) => 'Job ' + (i + 1)).join('\n')); await p.waitForTimeout(1500);
+      const s = await tdSaved(p, k), toasts = await p.locator('#toasts .toast').allTextContents(), g = await tdSettle(p, k);
+      ok(s.items.length === 60 && s.items[59].name === 'Job ' + (60 - n) && toasts.some(t => t.includes(EN.ui('toast.max', { n: 60 }))) && g.whole,
+        `a paste past 60 items keeps the first ${60 - n} lines (${s.items.length} items, the last ${s.items[59] && s.items[59].name}), the board says “${EN.ui('toast.max', { n: 60 })}” (${toasts.join(' | ')}), and every item shows (${g.whole}, ${g.f} px)`);
+    });
+
+    // ---- Locked: a paste adds nothing and isn't taken.
+    await part('locked', async () => {
+      await ftPut(p, k, TD_LIST()); await p.waitForTimeout(400);
+      await lockBoard(p, 'widgets'); await blur();
+      const took = await paste('Read\nWrite'); await p.waitForTimeout(600);
+      const s = await tdSaved(p, k);
+      await unlockBoard(p);
+      ok(!took && s.items.length === 3, `locked, a paste adds nothing and isn’t taken (${took ? 'taken' : 'not taken'}, ${list(s)})`);
+    });
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
   }],
   ];
 };

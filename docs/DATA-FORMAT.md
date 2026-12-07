@@ -706,8 +706,9 @@ up to 60. `id` is the item's own, up to 24 letters, digits, `-`, or `_`, so a ch
 item on another. `name` is as typed, up to 120 characters, and `""` when empty. `emoji` is any one the emoji picker
 gives, and `""` for none. `done` is `true` when checked. `title` is the title row's words, `""` for none. A new window
 starts empty and saves nothing until the teacher adds an item. A list saved in 2026.12.01-45 can hold its three samples,
-with the ids `s-unpack`, `s-morning`, and `s-cleanUp`. Its config is `{ title, emoji }`. `title` is the Title row, off unless it's saved `true`. `emoji` is Emoji
-symbols, on unless it's saved `false`. Off hides the emoji and keeps them in the content. Any other key is ignored, such
+with the ids `s-unpack`, `s-morning`, and `s-cleanUp`. Its config is `{ title, numbers, emoji }`. `title` is the Title row, off unless it's saved `true`. `numbers` is the
+Numbers row, from 2026.12.07-7, off unless it's saved `true`. The numbers come from the list's order and aren't saved.
+An older release ignores `numbers`. `emoji` is Emoji symbols, on unless it's saved `false`. Off hides the emoji and keeps them in the content. Any other key is ignored, such
 as `checked`, `box`, or `cheer` from the mockup. When two devices change the same list at once, Board Sync keeps the
 later change (`clash: 'later'`), and Board history keeps the other. Board history lists the items' names, or the title
 when no item has one.

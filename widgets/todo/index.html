@@ -25,7 +25,9 @@
     --gap2: calc(var(--f) * .26);    /* emoji to name */
     --hit: 44px;                     /* 44 screen px, in the window's CSS px (fit sets it from the zoom) */
     --slot: max(calc(var(--f) * 1.15), var(--hit));   /* ⋯'s column at the end of every row, kept while unlocked, so tapping a name never moves it */
-    --checkl: max(var(--padx), calc(var(--hit) - var(--box) - var(--gap1)));   /* the checkbox's left margin: its button is at least 44 screen px wide */
+    --numw: 0px; --numgap: 0px;      /* Numbers: the column as wide as the largest number, and its gap to the box */
+    --numk: .62;                     /* the largest number's width at 1 px, tabular figures (fit measures it) */
+    --checkl: max(var(--padx), calc(var(--hit) - var(--box) - var(--gap1) - var(--numw) - var(--numgap)));   /* the checkbox's left margin: its button, with its number, is at least 44 screen px wide */
     --emow: max(var(--emocol), calc(var(--hit) - var(--gap2)));   /* the emoji's column: with gap2, its button is at least 44 screen px wide */
     --lineh: calc(var(--f) * var(--line));
     --tick: #ffffff;                 /* the ✓: white or dark ink, by contrast with the accent (inkOn) */
@@ -34,18 +36,21 @@
     background: var(--b21-bg); color: var(--b21-text); font-family: var(--b21-font);
     overflow: hidden; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   }
+  body.numbers { --numw: calc(var(--f) * var(--numk)); --numgap: calc(var(--f) * .3); }
   button { font: inherit; color: inherit; margin: 0; border: 0; background: none; padding: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
   #app { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: var(--top); padding-bottom: var(--low); box-sizing: border-box; }
 
-  /* The title row (menu: Title, off at first): bold, a step larger than the items (--tk). It scrolls with the list, so a
+  /* The title row (menu: Title, off at first): bold, a step larger than the items (--tk). It sits in the list, so a
      long title never hides the items. */
   #head { flex: none; padding: var(--pady) var(--padx); border-bottom: max(2px, calc(var(--f) * .05)) solid var(--b21-border); }
   #head[hidden] { display: none; }
   #title { font-size: calc(var(--f) * var(--tk)); font-weight: 800; line-height: var(--line); letter-spacing: -.01em; outline: none; white-space: pre-wrap; overflow-wrap: break-word; caret-color: var(--b21-accent); min-height: calc(var(--f) * var(--tk) * var(--line)); }
 
-  #scroller { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: calc(var(--f) * .14) 0; box-sizing: border-box; overscroll-behavior: contain; }
-  /* More below: the bottom edge fades, so a teacher sees the list goes on. */
-  body.below #scroller { -webkit-mask-image: linear-gradient(#000 calc(100% - var(--f) * 1.1), transparent); mask-image: linear-gradient(#000 calc(100% - var(--f) * 1.1), transparent); }
+  /* The list never scrolls: fit() sizes it to show every item. Only past the smallest size, MIN_F, does it scroll. */
+  #scroller { flex: 1; min-height: 0; overflow: hidden; padding: calc(var(--f) * .14) 0; box-sizing: border-box; overscroll-behavior: contain; }
+  body.scrolls #scroller { overflow-y: auto; }
+  /* Scrolling, with more below: the bottom edge fades, so a teacher sees the list goes on. */
+  body.scrolls.below #scroller { -webkit-mask-image: linear-gradient(#000 calc(100% - var(--f) * 1.1), transparent); mask-image: linear-gradient(#000 calc(100% - var(--f) * 1.1), transparent); }
   #list { list-style: none; margin: 0; padding: 0; }
 
   /* A row. The checkbox's button is the whole row's height, so the row's height is its tap target. Box and emoji sit
@@ -68,6 +73,12 @@
   .row.done.anim .tick { animation: draw 230ms cubic-bezier(.4, 0, .2, 1) 60ms both; }
   @keyframes pop { 0% { transform: scale(1); } 30% { transform: scale(.84); } 68% { transform: scale(1.1); } 100% { transform: scale(1); } }
   @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  /* Numbers (menu: Numbers, off at first): 1, 2, 3 before the boxes, part of the box's button. The name's size and weight,
+     tabular figures, right-aligned in a column as wide as the largest number. A checked item's fades with its name. */
+  .num { display: none; }
+  body.numbers .num { display: block; flex: none; width: var(--numw); margin-right: var(--numgap); text-align: right; font-size: var(--f); font-weight: 700; line-height: var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; transition: color .2s; }
+  .row.done .num { color: var(--b21-muted); }
+  #probe { position: absolute; left: -9999px; top: 0; visibility: hidden; font-size: 100px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; white-space: pre; }
   .check:focus-visible { outline: none; }
   .check:focus-visible .box { outline: 3px solid var(--b21-accent); outline-offset: 3px; }
 
@@ -96,15 +107,20 @@
   .row.done .glyph { opacity: .42; filter: grayscale(.6); }
   [data-b21-theme="dark"] .row.done .glyph { opacity: .5; }
 
-  /* ⋯ on the row being typed in: Move up, Move down, Remove emoji, and Delete. */
-  .more { display: none; position: absolute; right: 0; top: 0; width: var(--slot); height: calc(var(--lineh) + 2 * var(--pady)); color: var(--b21-muted); align-items: center; justify-content: center; }
-  .more svg { width: calc(var(--f) * .8); height: calc(var(--f) * .8); fill: currentColor; }
-  .row.active .more { display: flex; }
+  /* ⋯ at the end of every item, unlocked: a tap opens Move up, Move down, Remove emoji, and Delete; a drag moves the item.
+     Very muted, a third of the gray words, and full while pressed, with its menu open, dragged, or under the mouse. */
+  .more { display: flex; position: absolute; right: 0; top: 0; width: var(--slot); height: calc(var(--lineh) + 2 * var(--pady)); color: var(--b21-muted); align-items: center; justify-content: center; touch-action: none; }
+  .more svg { width: calc(var(--f) * .8); height: calc(var(--f) * .8); fill: currentColor; opacity: .35; transition: opacity .15s; }
+  @media (hover: hover) { .more:hover svg { opacity: 1; } }
+  .more.pressed svg, .more[aria-expanded="true"] svg, .row.lifted .more svg { opacity: 1; }
   body.locked .more { display: none !important; }
+  /* A dragged item: lifted over the others, with a soft shadow. The others slide aside to show where it lands. */
+  #list.sorting .row:not(.lifted) { transition: transform 150ms ease; }
+  .row.lifted { z-index: 3; box-shadow: 0 calc(var(--f) * .12) calc(var(--f) * .5) rgba(0, 0, 0, .28); }
 
-  /* Add item, the list's last row. Its + sits in the checkbox's column. */
+  /* Add item, the list's last row. Its + sits in the checkbox's column, under the boxes. */
   #add { display: flex; align-items: stretch; width: 100%; text-align: left; color: var(--b21-accent); font-weight: 650; box-shadow: 0 -1px 0 var(--b21-border); }
-  #add .plus { flex: none; padding: var(--pady) var(--gap1) var(--pady) var(--checkl); display: flex; align-items: flex-start; }
+  #add .plus { flex: none; padding: var(--pady) var(--gap1) var(--pady) calc(var(--checkl) + var(--numw) + var(--numgap)); display: flex; align-items: flex-start; }
   #add .plus span { width: var(--box); height: var(--lineh); display: grid; place-items: center; }
   #add svg { width: calc(var(--f) * .82); height: calc(var(--f) * .82); stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; fill: none; }
   #add .words { padding: var(--pady) 0; font-size: calc(var(--f) * .86); line-height: calc(var(--line) / .86); }
@@ -138,10 +154,11 @@
   .spark { position: absolute; width: calc(var(--f) * .2); height: calc(var(--f) * .2); margin: calc(var(--f) * -.1) 0 0 calc(var(--f) * -.1); border-radius: 50%; background: var(--b21-accent); animation: spark 650ms cubic-bezier(.15, .7, .3, 1) both; }
   @keyframes spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(.6); } 60% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--f) * 1.5)) scale(1); } }
 
-  /* Reduced motion: no bounce, no fades, and no 🎉. */
+  /* Reduced motion: no bounce, no fades, no 🎉, and a dragged item's neighbors jump aside. */
   @media (prefers-reduced-motion: reduce) {
     .row.done.anim .box, .row.done.anim .tick { animation: none; }
-    .box, .glyph, .name { transition: none; }
+    .box, .glyph, .name, .num { transition: none; }
+    #list.sorting .row { transition: none !important; }
   }
 </style>
 </head>
@@ -159,19 +176,20 @@
     <div class="btns"><button type="button" id="no" data-t="b21.cancel">Cancel</button><button type="button" id="yes" class="danger" data-t="clear.yes">Clear</button></div>
   </div>
   <div id="fx" aria-hidden="true"></div>
+  <span id="probe" aria-hidden="true"></span>
 <script>
   // Content: { title, items: [{ id, name, emoji, done }] }, the items in order. Board Sync carries it as it does every
   //   widget's. No content yet: an empty list.
-  // Config: { title: false, emoji: true }, the menu's Title and Emoji symbols. Emoji symbols off hides the column and
-  //   keeps each item's emoji. Any other key, such as the mockup's checked, box, and cheer, is ignored.
-  // A checked item keeps its place. Locked with Widgets still work, only the checkbox takes a tap (Lock everything makes
-  //   the whole window inert): names, the title, emoji, adding, deleting, moving, ⋯, Uncheck all, and Clear checked…
-  //   wait for unlock.
+  // Config: { title: false, numbers: false, emoji: true }, the menu's Title, Numbers, and Emoji symbols. Emoji symbols off
+  //   hides the column and keeps each item's emoji. Any other key, such as the mockup's checked, box, and cheer, is ignored.
+  // A checked item keeps its place. Locked with Widgets still work, only the checkbox (and its number) takes a tap (Lock
+  //   everything makes the whole window inert): names, the title, emoji, adding, deleting, moving, pasting, ⋯, Uncheck
+  //   all, and Clear checked… wait for unlock.
   const $ = id => document.getElementById(id);
-  const list = $('list'), scroller = $('scroller'), head = $('head'), titleEl = $('title'), addBtn = $('add'), rowmenu = $('rowmenu'), confirmEl = $('confirm'), fx = $('fx');
+  const list = $('list'), scroller = $('scroller'), head = $('head'), titleEl = $('title'), addBtn = $('add'), rowmenu = $('rowmenu'), confirmEl = $('confirm'), fx = $('fx'), probe = $('probe');
   const body = document.body;
   const MAX_ITEMS = 60, MAX_NAME = 120;
-  const DEFAULTS = { title: false, emoji: true };
+  const DEFAULTS = { title: false, numbers: false, emoji: true };
   const ICON_MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>';
   // A list saved in 2026.12.01-45 can hold its three samples. Each one's emoji still follows its name until one is picked.
   const SAMPLE_EMOJI = { 's-unpack': '🎒', 's-morning': '✏️', 's-cleanUp': '🧹' };
@@ -199,7 +217,7 @@
   }
   function readConfig(c) {
     c = c && typeof c === 'object' ? c : {};
-    return { title: c.title === true, emoji: c.emoji !== false };
+    return { title: c.title === true, numbers: c.numbers === true, emoji: c.emoji !== false };
   }
   function setContent(d) {
     const r = readData(d);
@@ -234,7 +252,7 @@
     li.className = 'row'; li.dataset.id = id;
     const check = document.createElement('button');
     check.type = 'button'; check.className = 'check'; check.setAttribute('role', 'checkbox');
-    check.innerHTML = '<span class="box" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="tick" pathLength="1" d="M5.2 12.7l4.5 4.4L18.9 7.4"/></svg></span>';
+    check.innerHTML = '<span class="num" aria-hidden="true"></span><span class="box" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="tick" pathLength="1" d="M5.2 12.7l4.5 4.4L18.9 7.4"/></svg></span>';
     const emo = document.createElement('button');
     emo.type = 'button'; emo.className = 'emoji';
     emo.setAttribute('aria-label', Board21.t('emoji')); emo.title = Board21.t('emoji');
@@ -244,6 +262,7 @@
     name.spellcheck = false; name.setAttribute('translate', 'no'); name.dataset.ph = Board21.t('item.name');
     const more = document.createElement('button');
     more.type = 'button'; more.className = 'more'; more.innerHTML = ICON_MORE; more.tabIndex = -1;
+    more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('data-b21-nodrag', '');   // (a drag on ⋯ moves the item, never the window)
     li.append(check, emo, name, more);
     return li;
   }
@@ -253,13 +272,19 @@
     try { el.contentEditable = 'plaintext-only'; } catch (e) { /* (older browsers) */ }
     if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
   }
+  // The checkbox's name for screen readers: the item's name, or "Item", and with Numbers on, its number first.
+  function labelOf(it) {
+    const name = it.name.trim() || Board21.t('item.fallback');
+    return config.numbers ? Board21.t('item.numbered', { n: items.indexOf(it) + 1, name }) : name;
+  }
   function paintRow(li, it) {
     li.classList.toggle('done', it.done);
     li.classList.toggle('active', it.id === activeId && !locked);
     const check = li.querySelector('.check'), emo = li.querySelector('.emoji'), name = li.querySelector('.name'), more = li.querySelector('.more');
     const label = it.name.trim() || Board21.t('item.fallback');
     check.setAttribute('aria-checked', String(it.done));
-    check.setAttribute('aria-label', label);
+    check.setAttribute('aria-label', labelOf(it));
+    li.querySelector('.num').textContent = String(items.indexOf(it) + 1);
     emo.classList.toggle('none', !it.emoji);
     emo.setAttribute('aria-disabled', String(locked));
     li.querySelector('.glyph').textContent = it.emoji;
@@ -269,8 +294,11 @@
     editable(name, !locked && (!it.done || document.activeElement === name));
     more.setAttribute('aria-label', Board21.t('more', { name: label }));
   }
-  function render() {
+  // Draws the list. how: what fit() does next (fitSoon): 'pick' a new size, 'grow' the window for a change to the list,
+  // or 'keep' the list's size.
+  function render(how = 'keep') {
     body.classList.toggle('noemoji', !config.emoji);
+    body.classList.toggle('numbers', !!config.numbers && items.length > 0);
     body.classList.toggle('locked', locked);
     body.classList.toggle('focused', focused);
     body.classList.toggle('empty', !items.length);
@@ -283,17 +311,21 @@
     for (const it of items) { if (!rows.has(it.id)) rows.set(it.id, buildRow(it.id)); paintRow(rows.get(it.id), it); }
     placeRows();
     updateMenu();
-    fitSoon();
+    fitSoon(how);
   }
-  // The rows in the items' order. A focused name that has to move keeps its focus and caret.
+  // The rows in the items' order. The row with the focus stays put and the others move around it, so a name being
+  // typed in keeps the keyboard and its caret.
   function placeRows() {
     const order = items.map(x => rows.get(x.id));
     const now = Array.from(list.children);
     if (order.length === now.length && order.every((r, i) => r === now[i])) return;
-    const a = document.activeElement, caret = a && a.classList && a.classList.contains('name') ? caretOf(a) : null;
-    list.replaceChildren(...order);
-    if (caret != null && a.isConnected && document.activeElement !== a) { a.focus({ preventScroll: true }); setCaret(a, caret); }
+    const a = document.activeElement, keep = a && list.contains(a) ? a.closest('.row') : null, k = keep ? order.indexOf(keep) : -1;
+    if (k < 0) { list.replaceChildren(...order); return; }
+    for (let i = 0; i < k; i++) list.insertBefore(order[i], keep);
+    for (let i = k + 1; i < order.length; i++) list.appendChild(order[i]);
   }
+  // A name or the title, shown only while the list scrolls (the last resort, past the smallest size).
+  function reveal(el) { if (body.classList.contains('scrolls')) el.scrollIntoView({ block: 'nearest' }); }
   // ---- Caret helpers for a name being typed in.
   function caretOf(el) {
     const s = getSelection();
@@ -306,6 +338,17 @@
     const t = el.firstChild;
     if (t && t.nodeType === 3) r.setStart(t, Math.min(at == null ? t.length : at, t.length)); else r.setStart(el, 0);
     r.collapse(true); s.removeAllRanges(); s.addRange(r);
+  }
+  // Where the selection starts and ends in el's text: [start, end]. With none in it, both at its end.
+  function selOf(el) {
+    const s = getSelection(), n = el.textContent.length;
+    if (!s.rangeCount) return [n, n];
+    const r = s.getRangeAt(0);
+    if (!el.contains(r.startContainer) || !el.contains(r.endContainer)) return [n, n];
+    const pre = document.createRange(); pre.selectNodeContents(el);
+    pre.setEnd(r.startContainer, r.startOffset); const a = pre.toString().length;
+    pre.setEnd(r.endContainer, r.endOffset); const b = pre.toString().length;
+    return [a, Math.max(a, b)];
   }
 
   // ---- Checking. A second tap on the same box within 350 ms is the same tap (a double tap checks once).
@@ -367,8 +410,8 @@
     if (!name.textContent && name.firstChild) name.replaceChildren();   // (so it shows its gray words again)
     it.name = name.textContent;
     commit();
-    li.querySelector('.check').setAttribute('aria-label', it.name.trim() || Board21.t('item.fallback'));
-    fitSoon();
+    li.querySelector('.check').setAttribute('aria-label', labelOf(it));
+    fitSoon('grow');   // (a name typed onto another line grows the window)
     // Its emoji, once typing stops: Board21.suggestEmoji, for an item with none, until one is picked.
     if (following(it)) suggestSoon(it.id);
   }
@@ -383,13 +426,27 @@
     now.emoji = e || ''; if (e) follows.add(id); else follows.delete(id);
     commit(); paintRow(rows.get(id), now);
   }
+  // Several items' emoji at once, as after a paste: every lookup together, then one save.
+  async function suggestAll(ids) {
+    const asks = ids.map(byId).filter(it => it && following(it)).map(it => ({ id: it.id, text: it.name.trim() }));
+    for (const a of asks) { clearTimeout(suggestTimers.get(a.id)); suggestTimers.delete(a.id); }
+    const got = await Promise.all(asks.map(a => (a.text.replace(/\s+/g, '').length >= 3 ? Promise.resolve(Board21.suggestEmoji(a.text)).catch(() => null) : null)));
+    let any = false;
+    asks.forEach((a, i) => {
+      const now = byId(a.id), e = got[i] || '';
+      if (!now || now.name.trim() !== a.text || !following(now) || e === now.emoji) return;
+      now.emoji = e; if (e) follows.add(a.id); else follows.delete(a.id);
+      paintRow(rows.get(a.id), now); any = true;
+    });
+    if (any) commit();
+  }
   function addAfter(id, focus = true) {
     if (items.length >= MAX_ITEMS) return null;
     const it = { id: newId(), name: '', emoji: '', done: false };
     const i = id ? items.findIndex(x => x.id === id) : -1;
     items.splice(i < 0 ? items.length : i + 1, 0, it);
-    commit(); render();
-    if (focus) { const n = rows.get(it.id).querySelector('.name'); n.focus(); n.scrollIntoView({ block: 'nearest' }); }
+    commit(); render('grow');
+    if (focus) { const n = rows.get(it.id).querySelector('.name'); n.focus({ preventScroll: true }); reveal(n); }
     return it;
   }
   function removeItem(id, focusPrev) {
@@ -400,7 +457,7 @@
     clearTimeout(suggestTimers.get(id)); suggestTimers.delete(id);
     if (activeId === id) activeId = null;
     closeRowMenu();
-    commit(); render();
+    commit(); render('keep');
     if (focusPrev && prev && rows.get(prev.id)) focusName(rows.get(prev.id).querySelector('.name'), null);
   }
   list.addEventListener('input', e => { if (e.target.classList.contains('name')) onNameInput(e.target); });
@@ -433,10 +490,10 @@
       if (it && !it.name.trim() && !it.emoji && !rows.get(id).contains(document.activeElement) && rowmenu.hidden) removeItem(id, false);
       else if (it && rows.get(id)) paintRow(rows.get(id), it);   // (a checked name stops being editable)
     }, 0);
-    fitSoon();   // (the size held while typing)
+    fitSoon('keep');   // (typing held the text's size; now it can grow back to the list's)
   });
-  // A tap on the checkbox checks or unchecks, locked or not. Locked, nothing else on a row takes a tap. Unlocked, the
-  // name is for typing, and the emoji and ⋯ are buttons.
+  // A tap on the checkbox, or its number, checks or unchecks, locked or not. Locked, nothing else on a row takes a tap.
+  // Unlocked, the name is for typing, and the emoji and ⋯ are buttons.
   list.addEventListener('click', e => {
     const row = e.target.closest && e.target.closest('.row');
     if (!row) return;
@@ -446,7 +503,7 @@
     if (b.classList.contains('check')) tap(id);
     else if (locked) return;
     else if (b.classList.contains('emoji')) pickFor(id);
-    else if (b.classList.contains('more')) openRowMenu(id, b);
+    else if (b.classList.contains('more') && performance.now() > skipClick) openRowMenu(id, b);
   });
   // A tap on a checked name makes it editable just before the browser places the caret.
   list.addEventListener('pointerdown', e => {
@@ -457,7 +514,7 @@
   [list, rowmenu].forEach(el => el.addEventListener('mousedown', e => { if (e.target.closest('.more, #rowmenu button')) e.preventDefault(); }));
   addBtn.addEventListener('click', () => { if (!locked) addAfter(null); });
 
-  // The row being typed in shows ⋯, until a tap elsewhere.
+  // The row being typed in, until a tap elsewhere.
   function setActive(id) {
     if (activeId === id) return;
     const old = activeId && rows.get(activeId);
@@ -485,13 +542,13 @@
     clip(titleEl);
     if (!titleEl.textContent && titleEl.firstChild) titleEl.replaceChildren();
     title = titleEl.textContent;
-    commit(); fitSoon();
+    commit(); fitSoon('grow');
   });
   titleEl.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); const first = items[0]; if (first) focusName(rows.get(first.id).querySelector('.name'), null); else titleEl.blur(); }
     else if (e.key === 'Escape') titleEl.blur();
   });
-  titleEl.addEventListener('focusout', () => fitSoon());
+  titleEl.addEventListener('focusout', () => fitSoon('keep'));
 
   // ---- The emoji: the board's own picker, as a sheet beside the window. Its search starts with the item's name, when
   // the name has words, so emoji like it show first.
@@ -508,12 +565,13 @@
   }
 
   // ---- ⋯: Move up, Move down, Remove emoji (when it has one), and Delete.
-  let menuFor = null;
+  let menuFor = null, menuBtn = null;
   function openRowMenu(id, from) {
     const it = byId(id);
     if (!it || locked) return;
     if (menuFor === id && !rowmenu.hidden) { closeRowMenu(); return; }
-    menuFor = id;
+    closeRowMenu();
+    menuFor = id; menuBtn = from; from.setAttribute('aria-expanded', 'true');
     const at = items.findIndex(x => x.id === id);
     const label = it.name.trim() || Board21.t('item.fallback');
     const item = (act, text, off, cls) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.dataset.act = act; b.textContent = text; b.disabled = !!off; if (cls) b.className = cls; return b; };
@@ -527,7 +585,7 @@
     const y = a.bottom + 4 + r.height <= innerHeight - 6 ? a.bottom + 4 : Math.max(6, a.top - 4 - r.height);
     rowmenu.style.left = x + 'px'; rowmenu.style.top = y + 'px';
   }
-  function closeRowMenu() { rowmenu.hidden = true; menuFor = null; }
+  function closeRowMenu() { rowmenu.hidden = true; menuFor = null; if (menuBtn) menuBtn.removeAttribute('aria-expanded'); menuBtn = null; }
   rowmenu.addEventListener('click', e => {
     const b = e.target.closest('button[data-act]');
     if (!b || !menuFor) return;
@@ -540,24 +598,202 @@
     if (!other) return;
     const i = items.indexOf(it), j = items.indexOf(other);
     items[i] = other; items[j] = it;
-    commit(); render();
+    commit(); render('keep');
     const n = rows.get(id).querySelector('.name');
-    if (n) { focusName(n); n.scrollIntoView({ block: 'nearest' }); }
+    if (n) { focusName(n); reveal(n); }
   });
+
+  // ---- A drag on ⋯ moves its item. A press becomes a drag once it moves 8 screen px; less is a tap, for the menu. The
+  // item lifts and follows the finger up and down, kept in the list, and the others slide aside to show where it lands.
+  // Release drops it there and saves once. Escape, or a cancelled pointer, puts it back and saves nothing.
+  let press = null, skipClick = 0, settleT = 0;
+  list.addEventListener('pointerdown', e => {
+    const more = !locked && !press && e.button === 0 && e.target.closest && e.target.closest('.more');
+    if (!more) return;
+    e.preventDefault();   // (the keyboard stays where it was)
+    try { more.setPointerCapture(e.pointerId); } catch (err) { /* (a pointer already gone) */ }
+    press = { li: more.closest('.row'), more, pid: e.pointerId, x: e.clientX, y: e.clientY, lifted: false, done: false };
+    more.classList.add('pressed');
+  });
+  list.addEventListener('pointermove', e => {
+    const p = press;
+    if (!p || p.pid !== e.pointerId || p.done) return;
+    const dy = e.clientY - p.y;
+    if (!p.lifted) { if (Math.hypot(e.clientX - p.x, dy) < 8 / zoom()) return; if (!lift(p)) return; }
+    dragTo(p, dy);
+  });
+  list.addEventListener('pointerup', e => {
+    const p = press;
+    if (!p || p.pid !== e.pointerId) return;
+    press = null; p.more.classList.remove('pressed');
+    if (!p.lifted) return;   // (a tap: its click opens the menu)
+    skipClick = performance.now() + 500;
+    if (!p.done) drop(p);
+  });
+  const lost = e => { if (press && press.pid === e.pointerId) endPress(); };
+  list.addEventListener('pointercancel', lost);
+  list.addEventListener('lostpointercapture', lost);
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !press || !press.lifted || press.done) return;
+    e.preventDefault(); e.stopPropagation(); putBack(press);
+  }, true);
+  // A press that ends with no release: a dragged item goes back. New content or Lock ends it too.
+  function endPress() {
+    const p = press;
+    if (!p) return;
+    press = null; p.more.classList.remove('pressed');
+    if (p.lifted) { skipClick = performance.now() + 500; if (!p.done) putBack(p); }
+  }
+  function lift(p) {
+    const order = items.map(x => rows.get(x.id)), from = order.indexOf(p.li);
+    if (from < 0) { endPress(); return false; }
+    clearTimeout(settleT); clearRows(); closeRowMenu();
+    const last = order.length - 1;
+    Object.assign(p, { lifted: true, order, from, to: from, t: 0, tops: order.map(r => r.offsetTop), hs: order.map(r => r.offsetHeight) });
+    p.min = p.tops[0] - p.tops[from]; p.max = p.tops[last] + p.hs[last] - p.tops[from] - p.hs[from];
+    list.classList.add('sorting'); p.li.classList.add('lifted');
+    return true;
+  }
+  // The lifted item dy px from where it started, kept in the list. A row above moves down once the item's top passes its
+  // middle, and a row below moves up once the item's bottom does.
+  function dragTo(p, dy) {
+    const t = Math.max(p.min, Math.min(p.max, dy)), h = p.hs[p.from], top = p.tops[p.from] + t, bottom = top + h;
+    let to = p.from;
+    p.order.forEach((r, i) => {
+      if (i === p.from) return;
+      const mid = p.tops[i] + p.hs[i] / 2;
+      let s = 0;
+      if (i < p.from && top < mid) { s = h; to--; } else if (i > p.from && bottom > mid) { s = -h; to++; }
+      r.style.transform = s ? `translateY(${s}px)` : '';
+    });
+    p.t = t; p.to = to;
+    p.li.style.transform = `translateY(${t}px)`;
+  }
+  function drop(p) {
+    p.done = true;
+    const was = p.tops[p.from] + p.t;
+    list.classList.remove('sorting');
+    p.order.forEach(r => { r.style.transform = ''; });
+    const it = byId(p.li.dataset.id), i = it ? items.indexOf(it) : -1;
+    if (i >= 0 && p.to !== i) { items.splice(i, 1); items.splice(Math.min(p.to, items.length), 0, it); commit(); render('keep'); }
+    // It settles into its place from where the finger left it.
+    const d = was - p.li.offsetTop;
+    if (reduced() || Math.abs(d) < 0.5) { clearRows(); return; }
+    p.li.style.transition = 'none'; p.li.style.transform = `translateY(${d}px)`; void p.li.offsetHeight;
+    p.li.style.transition = 'transform 150ms ease'; p.li.style.transform = '';
+    settleT = setTimeout(clearRows, 170);
+  }
+  function putBack(p) {
+    p.done = true;
+    p.order.forEach(r => { r.style.transform = ''; });   // (the others slide back: .sorting's transition)
+    if (reduced()) { clearRows(); return; }
+    p.li.style.transition = 'transform 150ms ease';
+    settleT = setTimeout(clearRows, 170);
+  }
+  function clearRows() {
+    list.classList.remove('sorting');
+    for (const r of list.children) { r.classList.remove('lifted'); r.style.transition = ''; r.style.transform = ''; }
+  }
+  function abortDrag() { if (press) { clearTimeout(settleT); endPress(); clearRows(); } }
+
+  // ---- Pasted lines become items. In a name, a paste with a line break: the first line goes in at the caret, and each
+  // other line is a new item after it. In the title: the first line goes in the title, and the others are items at the
+  // top. Anywhere else: every line is an item at the end, even one. One link alone, a picture, or a file stays the
+  // board's (the SDK sends it on). Locked: nothing.
+  const LINES = /\r\n|[\n\r\u2028\u2029]/;
+  // A bullet, a number such as 1. 2) (3), or a checkbox such as ☐ or [x], at a line's start, with its space.
+  const MARK = /^(?:[•◦▪‣·–—]\s*|[-*+](?:\s+|$)|\d{1,3}[.)](?:\s+|$)|\(\d{1,3}\)(?:\s+|$)|[☐☑✓✔]\s*|\[[ xX]?\](?:\s+|$))/;
+  const graphemes = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+  function cleanLine(s) {
+    s = s.replace(/\t/g, ' ').trim();
+    for (let i = 0; i < 4; i++) { const m = MARK.exec(s); if (!m) break; s = s.slice(m[0].length).trimStart(); }
+    return s;
+  }
+  // A line that starts with an emoji and a space: { emoji, name }. Otherwise null.
+  function leadEmoji(s) {
+    const first = graphemes ? ((graphemes.segment(s)[Symbol.iterator]().next().value || {}).segment || '') : (Array.from(s)[0] || '');
+    if (!first || !/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(first) || !emojiOk(first)) return null;
+    const rest = s.slice(first.length);
+    return /^\s/.test(rest) && rest.trim() ? { emoji: first, name: rest.trim() } : null;
+  }
+  const clipName = s => { s = s.slice(0, MAX_NAME); return /[\uD800-\uDBFF]$/.test(s) ? s.slice(0, -1) : s; };
+  // A new item from a cleaned line. An emoji at its start, while Emoji symbols is on, is its own.
+  function itemOf(line) {
+    const e = config.emoji ? leadEmoji(line) : null;
+    const it = { id: newId(), name: clipName(e ? e.name : line), emoji: e ? e.emoji : '', done: false };
+    if (e) noSuggest.add(it.id);
+    return it;
+  }
+  // As many of these lines as the list has room for, as new items. Past 60, the board says so.
+  function itemsOf(lines) {
+    const room = Math.max(0, MAX_ITEMS - items.length);
+    if (lines.length > room) Board21.toast(Board21.ui('toast.max', { n: MAX_ITEMS }));
+    return lines.slice(0, room).map(itemOf);
+  }
+  document.addEventListener('paste', e => {
+    const dt = e.clipboardData;
+    if (locked || e.defaultPrevented || !dt) return;
+    if ((dt.files && dt.files.length) || Array.from(dt.items || []).some(x => x.kind === 'file')) return;
+    const raw = String(dt.getData('text/plain') || ''), lines = raw.split(LINES);
+    const a = document.activeElement, name = a && a.classList && a.classList.contains('name') && list.contains(a) ? a : null;
+    if (name || a === titleEl) {
+      if (lines.length < 2) return;   // (one line: the browser's own paste)
+      e.preventDefault();
+      pasteInto(name || titleEl, lines);
+      return;
+    }
+    const t = raw.trim(), made = lines.map(cleanLine).filter(Boolean);
+    if (!made.length || /^https?:\/\/\S+$/i.test(t)) return;
+    e.preventDefault();
+    const add = itemsOf(made);
+    if (!add.length) return;
+    items.push(...add);
+    commit(); render('grow');
+    suggestAll(add.map(x => x.id));
+  });
+  function pasteInto(el, lines) {
+    const inTitle = el === titleEl, it = inTitle ? null : byId(el.closest('.row').dataset.id);
+    if (!inTitle && !it) return;
+    const text = el.textContent, [s0, s1] = selOf(el), before = text.slice(0, s0), after = text.slice(s1);
+    // The first line joins the text at the caret. At the start of the text it loses its bullet too, and in an empty
+    // name, its emoji becomes the item's.
+    let first = lines[0].replace(/\t/g, ' '), emoji = null;
+    if (!before.trim()) {
+      first = cleanLine(first);
+      const e = !inTitle && !after.trim() && config.emoji ? leadEmoji(first) : null;
+      if (e) { first = e.name; emoji = e.emoji; }
+    } else first = first.replace(/\s+$/, '');
+    const joined = clipName(before + first + after), at = Math.min(joined.length, (before + first).length);
+    const add = itemsOf(lines.slice(1).map(cleanLine).filter(Boolean));
+    if (inTitle) { title = joined; items.unshift(...add); } else {
+      it.name = joined;
+      if (emoji) { it.emoji = emoji; follows.delete(it.id); noSuggest.add(it.id); }
+      items.splice(items.indexOf(it) + 1, 0, ...add);
+    }
+    el.textContent = joined;
+    commit(); render('grow');
+    // The caret: at the end of the last new item, or after the pasted words.
+    if (!inTitle && add.length) focusName(rows.get(add[add.length - 1].id).querySelector('.name'), null);
+    else setCaret(el, at);
+    const ask = add.filter(x => !noSuggest.has(x.id)).map(x => x.id);
+    if (it && !emoji && following(it)) ask.unshift(it.id);
+    if (ask.length) suggestAll(ask);
+  }
 
   // ---- Clear checked…: asks first.
   function askClear() { if (!items.some(x => x.done) || locked) return; confirmEl.hidden = false; $('yes').focus({ preventScroll: true }); }
   function closeConfirm() { confirmEl.hidden = true; }
   $('no').onclick = closeConfirm;
-  $('yes').onclick = () => { closeConfirm(); items = items.filter(x => !x.done); commit(); render(); };
+  $('yes').onclick = () => { closeConfirm(); items = items.filter(x => !x.done); commit(); render('keep'); };
 
-  // ---- The window menu: To Do ⌄. The board adds its own rows after these. Title and Emoji symbols are settings, and
-  // work while locked, as the Task Timer's do. Uncheck all and Clear checked… are greyed with nothing checked, and while
-  // locked.
+  // ---- The window menu: To Do ⌄. The board adds its own rows after these. Title, Numbers, and Emoji symbols are
+  // settings, and work while locked, as the Task Timer's do. Uncheck all and Clear checked… are greyed with nothing
+  // checked, and while locked.
   function updateMenu() {
     const any = items.some(x => x.done);
     Board21.menu.set([
       { id: 'title', label: Board21.ui('menu.title'), checked: !!config.title, keepOpen: false },
+      { id: 'numbers', label: Board21.ui('menu.numbers'), checked: !!config.numbers, keepOpen: false },
       { id: 'emoji', label: Board21.ui('menu.emoji'), checked: !!config.emoji, keepOpen: false },
       { separator: true },
       { id: 'uncheck', label: Board21.ui('menu.uncheck'), disabled: !any || locked },
@@ -565,31 +801,68 @@
     ]);
   }
   Board21.on('menu', id => {
-    if (id === 'title' || id === 'emoji') { config[id] = !config[id]; Board21.saveConfig({ title: config.title, emoji: config.emoji }); render(); return; }
+    if (id === 'title' || id === 'numbers' || id === 'emoji') {
+      config[id] = !config[id];
+      Board21.saveConfig({ title: config.title, numbers: config.numbers, emoji: config.emoji });
+      render(config[id] ? 'grow' : 'keep');   // (turned on, it needs more room: the window grows)
+      return;
+    }
     if (id === 'uncheck' && !locked) { items.forEach(x => { x.done = false; }); commit(); items.forEach(x => paintRow(rows.get(x.id), x)); }
     if (id === 'clear') askClear();
   });
 
-  // ---- Size: one factor for checkbox, emoji, and name, so they grow and shrink together with the window.
-  // f (the name's size, CSS px) is the largest that
-  //   - fits every item, wrapping long names, in the window's height (the title row too, which scrolls with the list),
+  // ---- Size: one factor for checkbox, emoji, and name, so they grow and shrink together. Every item always shows.
+  // The list's size, listF (the name's size, CSS px), is picked at load and whenever the teacher resizes the window. It
+  // is the largest that
+  //   - fits every item, wrapping long names, plus Add item, in the window's height (the title row too),
   //   - keeps the longest word of each name on its line (and the title's); a word too wide for its line even at the
   //     floor breaks inside its own name instead, and the rest of the list keeps its size,
   //   - keeps a short name (three words or fewer) on one line, where that size is still above the floor,
   //   - is no bigger than with three items (deleting items never makes the rest grow past it),
   //   - and is no bigger than 5.5% of the board's width (a comfortable largest size for a few items in a big window).
-  // Below the floor, the size for the middle of the room, the list scrolls instead of shrinking. A title that would take
-  // more than half the window's height even at the floor is sized like a name, so items still show under it. The floor
-  // is 1.93% of the board's width: 26 screen px on a 1366 × 768 Chromebook board, 37 on a 1920 × 1080 panel, at any Size.
-  // Every row keeps room for ⋯ at its end while the board is unlocked, and the checkbox, the emoji, and ⋯ are at least
-  // 44 screen px wide. While a name or the title is typed in, f holds still; it fits again once typing stops.
-  const K = { line: 1.22, pady: .24, padx: .34, box: 1, gap1: .28, emocol: 1.4, gap2: .26, slot: 1.15, title: 1.26, scroll: .28, row: 1.22 + .48 };
+  // A change to the list (an item added, a name typed onto another line, Title, Numbers, or Emoji symbols turned on, new
+  // content from another tab or device) keeps that size and grows the window down by the room it needs, its left, top,
+  // and width kept, so nothing on screen moves. It may grow over a window below. Only when it can't grow (its bottom at
+  // the board's bottom edge, or filling the board) does the text shrink, just enough. The window never shrinks by
+  // itself, and a forced shrink undoes itself as items go, back to the list's size and never past it. While a name or
+  // the title is typed in, the text never grows. Below MIN_F, the smallest size, the list scrolls, as a last resort.
+  // The floor is 1.93% of the board's width: 26 screen px on a 1366 × 768 Chromebook board, 37 on a 1920 × 1080 panel, at
+  // any Size. A title that would take more than half the window's height at the floor is sized like a name. Every row
+  // keeps room for ⋯ at its end while the board is unlocked, and the checkbox (with its number), the emoji, and ⋯ are at
+  // least 44 screen px wide.
+  const K = { line: 1.22, pady: .24, padx: .34, box: 1, gap1: .28, emocol: 1.4, gap2: .26, slot: 1.15, title: 1.26, scroll: .28, row: 1.22 + .48, numgap: .3 };
   const FLOOR = 0.0193, MAX = 0.055, MIN_F = 10;
-  let fitQueued = false, fitForce = false;
-  const fitSoon = force => {
-    if (force) fitForce = true;
-    if (!fitQueued) { fitQueued = true; requestAnimationFrame(() => { fitQueued = false; const f = fitForce; fitForce = false; fit(f); }); }
-  };
+  const RANK = { keep: 1, grow: 2, pick: 3 };
+  let listF = null, curF = null, changed = false;
+  let fitMode = null, fitCheck = false, fitQueued = false, held = null;
+  let lastW = -1, lastH = -1, lastZ = -1, lastB = -1;
+  let grow = null, growSeq = 0;   // the window's own growth, asked of the board: { seq, w, from, want, timer }
+  const higher = (a, b) => (!a ? b : !b ? a : RANK[a] >= RANK[b] ? a : b);
+  // how: 'pick' a new list's size (load, a teacher's resize), 'grow' the window for a change to the list, 'keep' the
+  // list's size, or 'check' the window's size (a resize: the teacher's, or the window's own growth).
+  function fitSoon(how = 'keep') {
+    if (how === 'check') fitCheck = true;
+    else { if (how === 'grow') changed = true; fitMode = higher(fitMode, how); }
+    if (!fitQueued) { fitQueued = true; requestAnimationFrame(runFit); }
+  }
+  function runFit() {
+    fitQueued = false;
+    let how = fitMode; fitMode = null;
+    const check = fitCheck; fitCheck = false;
+    if (check && (innerWidth !== lastW || innerHeight !== lastH || zoom() !== lastZ || boardW() !== lastB)) {
+      const g = grow;
+      if (g && innerWidth === g.w && innerHeight > g.from && innerHeight <= g.want + 1 && zoom() === lastZ && boardW() === lastB) {
+        // Its own growth, not the teacher's resize: the list keeps its size. All of it: fit (and grow again if typing
+        // needs more). Part of it: the board's bottom edge, so the text shrinks just enough.
+        clearTimeout(g.timer); grow = null;
+        how = higher(higher(how, held), innerHeight >= g.want - 1 ? 'grow' : 'keep'); held = null;
+      } else { if (g) { clearTimeout(g.timer); grow = null; } held = null; how = 'pick'; }
+    }
+    if (!how) return;
+    if (grow && how !== 'pick') { held = higher(held, how); return; }   // (waiting for the board)
+    if (how === 'pick' && grow) { clearTimeout(grow.timer); grow = null; held = null; }
+    fit(how);
+  }
   let measureCtx = null;
   function textW(text, weight) {   // the text's width at 1 px
     if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
@@ -608,16 +881,69 @@
   }
   const floorPx = () => FLOOR * boardW();
   const typing = () => { const a = document.activeElement; return document.hasFocus() && !!a && (a === titleEl || !!(a.classList && a.classList.contains('name'))); };
-  function fit(force) {
+  const numbersOn = () => body.classList.contains('numbers');
+  // The largest number's width at 1 px, in tabular figures: its column. (--numk)
+  function numK() {
+    probe.textContent = '0'.repeat(String(Math.max(1, items.length)).length);
+    const k = probe.getBoundingClientRect().width / 100 + .02;
+    body.style.setProperty('--numk', k.toFixed(4));
+    return k;
+  }
+  const fits = f => { body.style.setProperty('--f', f + 'px'); return scroller.scrollHeight <= scroller.clientHeight + 0.5; };
+  function apply(f) {
+    body.style.setProperty('--f', f + 'px');
+    body.dataset.f = f; body.dataset.listF = listF;
+    body.classList.toggle('scrolls', f <= MIN_F && scroller.scrollHeight > scroller.clientHeight + 0.5);
+    edges();
+  }
+  function fit(how) {
     const hit = 45 / zoom();   // (44 screen px, with room for the board rounding the zoom it sends)
     body.style.setProperty('--hit', hit + 'px');
-    if (!force && typing()) { edges(); return; }
+    lastW = innerWidth; lastH = innerHeight; lastZ = zoom(); lastB = boardW();
+    const nk = numK();
+    if (how === 'pick' || listF == null) {
+      const f = pick(hit, nk);
+      if (f == null) return;
+      listF = curF = f; apply(f); return;
+    }
+    const cap = typing() ? Math.min(curF, listF) : listF;
+    // A change to the list: the window grows by the room it needs, unless it fills the board. Until the board answers,
+    // the text holds its size.
+    const w = Board21.context && Board21.context.window;
+    if (how === 'grow' && !(w && w.maximized) && !fits(cap)) {
+      const need = Math.ceil(scroller.scrollHeight - scroller.clientHeight - 0.5);
+      if (need > 0) { apply(Math.min(curF, cap)); askGrow(need); return; }
+    }
+    curF = settle(cap); apply(curF);
+  }
+  // The largest size up to cap at which every item shows, in quarter px. MIN_F at the least.
+  function settle(cap) {
+    if (fits(cap)) return cap;
+    if (!fits(MIN_F)) return MIN_F;
+    let lo = MIN_F, hi = cap;
+    for (let i = 0; i < 18 && hi - lo > 0.1; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
+    return Math.max(MIN_F, Math.floor(lo * 4) / 4);
+  }
+  // Asks the board for need more px at the bottom, the top-left kept ({ inPlace }). No growth (the board's bottom edge,
+  // or an older board), or no answer: the text shrinks instead.
+  function askGrow(need) {
+    if (grow) clearTimeout(grow.timer);
+    const seq = ++growSeq, want = innerHeight + need;
+    grow = { seq, w: innerWidth, from: innerHeight, want };
+    const none = () => { if (!grow || grow.seq !== seq) return; clearTimeout(grow.timer); grow = null; const h = held; held = null; fitSoon('keep'); if (h === 'pick') fitSoon('pick'); };
+    grow.timer = setTimeout(none, 1500);
+    Board21.window.setSize(innerWidth, want, { inPlace: true });
+    Board21.window.getInfo().then(info => { if (grow && grow.seq === seq && !(info && info.height > grow.from)) none(); }, none);
+  }
+  // The list's size: the largest that shows everything, within the caps above.
+  function pick(hit, nk) {
     const W = scroller.clientWidth || innerWidth, H = innerHeight - parseFloat(getComputedStyle($('app')).paddingTop) - parseFloat(getComputedStyle($('app')).paddingBottom);
-    if (!W || !H) return;
+    if (!W || !H) return null;
     const n = items.length;
+    // The checkbox's column at size f: its number (with Numbers on) and box, and at least 44 screen px wide.
+    const checkW = f => Math.max((K.padx + K.box + K.gap1) * f + (numbersOn() ? (nk + K.numgap) * f : 0), hit);
     // A row's width beside its name at size f: the checkbox, the emoji, and ⋯'s room (as the CSS draws them).
-    const beside = f => Math.max(K.padx * f, hit - (K.box + K.gap1) * f) + (K.box + K.gap1) * f
-      + (config.emoji ? Math.max(K.emocol * f, hit - K.gap2 * f) + K.gap2 * f : 0)
+    const beside = f => checkW(f) + (config.emoji ? Math.max(K.emocol * f, hit - K.gap2 * f) + K.gap2 * f : 0)
       + (locked ? K.padx * f : Math.max(K.slot * f, hit));
     // The largest f at which text w wide at 1 px fits on one line of its row.
     const across = (w, side = beside) => { let lo = 0, hi = W / Math.max(w, .01); for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (m * w * 1.015 + side(m) <= W) lo = m; else hi = m; } return lo; };
@@ -632,41 +958,46 @@
     for (const it of items) if (short(it.name)) { const b = across(textW(it.name.trim(), 700)); if (b >= floor) lineF = Math.min(lineF, b); }
     // Add item's words on one line: beside the +, and past the emoji's column once there are items.
     if (!locked) {
-      const side = f => Math.max(K.padx * f, hit - (K.box + K.gap1) * f) + (K.box + K.gap1) * f + K.padx * f
-        + (config.emoji && n ? Math.max(K.emocol * f, hit - K.gap2 * f) + K.gap2 * f : 0);
+      const side = f => checkW(f) + K.padx * f + (config.emoji && n ? Math.max(K.emocol * f, hit - K.gap2 * f) + K.gap2 * f : 0);
       const b = across(textW(addBtn.querySelector('.words').textContent, 650) * .86, side);
       if (b >= floor) lineF = Math.min(lineF, b);
     }
     const units = (Math.max(n, 3) + 1) * K.row + K.scroll + (config.title ? tk * K.line + K.pady * 2 + .05 : 0);
     const capF = H / units;
-    const fits = f => { body.style.setProperty('--f', f + 'px'); return scroller.scrollHeight <= scroller.clientHeight + 0.5; };
     let hi = Math.max(MIN_F, Math.min(capF, wordF, lineF, MAX * boardW())), best = MIN_F;
     if (fits(hi)) best = hi;
     else { let lo = MIN_F; for (let i = 0; i < 16 && hi - lo > 0.25; i++) { const mid = (lo + hi) / 2; if (fits(mid)) { best = mid; lo = mid; } else hi = mid; } }
-    // Below the floor the list scrolls instead. Round down in quarter px, never under the floor.
-    best = best < floor ? floor : Math.max(floor, Math.floor(best * 4) / 4);
-    body.style.setProperty('--f', best + 'px');
-    body.dataset.f = best; body.dataset.floor = floor.toFixed(2); body.dataset.wordF = isFinite(wordF) ? wordF.toFixed(2) : ''; body.dataset.capF = capF.toFixed(2);
-    edges();
+    body.dataset.floor = floor.toFixed(2); body.dataset.wordF = isFinite(wordF) ? wordF.toFixed(2) : ''; body.dataset.capF = capF.toFixed(2);
+    return Math.max(MIN_F, Math.floor(best * 4) / 4);   // (round down in quarter px)
   }
-  function edges() { body.classList.toggle('below', scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2); }
+  // Nothing scrolls unless the list is past its smallest size. Then the bottom edge fades while there's more below.
+  function edges() {
+    const scrolls = body.classList.contains('scrolls');
+    if (!scrolls && scroller.scrollTop) scroller.scrollTop = 0;
+    body.classList.toggle('below', scrolls && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2);
+  }
   scroller.addEventListener('scroll', edges, { passive: true });
 
   // ---- The board.
+  let cornersWere = '';
+  // The board's ▦ buttons, clock, or padlocks over the window: the list keeps clear of them. Filling the board, and
+  // also when a list grows down into a corner of the board.
   function corners(info) {
-    const c = info && info.maximized && info.corners;
-    body.style.setProperty('--low', (c && (c.left || c.right) ? c.height : 0) + 'px');
-    body.style.setProperty('--top', (c && c.top && (c.top.left || c.top.right) ? c.top.height : 0) + 'px');
+    const c = info && info.corners;
+    const low = (c && (c.left || c.right) ? c.height : 0) + 'px', top = (c && c.top && (c.top.left || c.top.right) ? c.top.height : 0) + 'px';
+    body.style.setProperty('--low', low); body.style.setProperty('--top', top);
+    const was = cornersWere; cornersWere = low + ' ' + top;
+    return was !== cornersWere;
   }
-  Board21.on('resize', info => { focused = !!info.focused; body.classList.toggle('focused', focused); corners(info); fitSoon(true); });
+  Board21.on('resize', info => { focused = !!info.focused; body.classList.toggle('focused', focused); if (corners(info)) fitSoon('keep'); fitSoon('check'); });
   Board21.on('focus', () => { focused = true; body.classList.add('focused'); });
   Board21.on('blur', () => { focused = false; body.classList.remove('focused'); setActive(null); closeConfirm(); });
-  Board21.on('lock', on => { locked = !!on; if (locked) { setActive(null); confirmEl.hidden = true; if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur(); } render(); });
+  Board21.on('lock', on => { locked = !!on; abortDrag(); if (locked) { setActive(null); confirmEl.hidden = true; if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur(); } render('keep'); });
   Board21.on('theme', () => applyAccent());
-  Board21.on('data', d => { const keep = document.activeElement; setContent(d); render(); if (keep && keep.isConnected && document.activeElement !== keep) keep.focus({ preventScroll: true }); });
-  Board21.on('config', c => { config = readConfig(c); render(); });
-  addEventListener('resize', () => fitSoon(true));
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitSoon(true));
+  Board21.on('data', d => { abortDrag(); const keep = document.activeElement; setContent(d); render('grow'); if (keep && keep.isConnected && document.activeElement !== keep) keep.focus({ preventScroll: true }); });
+  Board21.on('config', c => { config = readConfig(c); render('grow'); });
+  addEventListener('resize', () => fitSoon('check'));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitSoon(changed ? 'keep' : 'pick'));
 
   Board21.ready().then(ctx => {
     config = readConfig(ctx.config);
@@ -675,7 +1006,7 @@
     focused = !!(ctx.window && ctx.window.focused);
     corners(ctx.window);
     applyAccent();
-    render();
+    render('pick');
   });
 </script>
 </body>

@@ -349,19 +349,20 @@ SCENES['w-first-then-board-choices'] = async () => {
   await ctx.close();
 };
 
-// ---- 4a. w-todo.jpg and w-todo-search.jpg: the To Do card. Title on, Morning jobs, and five items through its own
-// typing: Reading after Morning work, and Line up after Clean up, their emoji suggested. Unpack and Morning work checked.
-// Then a tap on Reading's emoji: the picker beside the window, its search starting with Reading, which finds five.
+// ---- 4a. w-todo.jpg and w-todo-search.jpg: the To Do card. Title on, Morning jobs, and five items typed in with Add
+// item and Enter, their emoji suggested. The window grows down as they come, so it's set back to the card's size after,
+// as a teacher would. Unpack and Morning work checked, and ⋯ faint on every item. Then a tap on Reading's emoji: the
+// picker beside the window, its search starting with Reading, which finds five.
 const TODO_R = { w: 900, h: 780 };
-async function todoList(p, ik) {
+async function todoList(p, ik, rect) {
   const f = frame(p, ik);
   await choose(p, ik, 'Title', { exact: true });
   await f.locator('#title').click(); await p.keyboard.type('Morning jobs'); await wait(p, 300);
-  for (const [i, name] of [[2, 'Reading'], [4, 'Line up']]) {
-    await f.locator(`#list .row:nth-child(${i}) .name`).click(); await wait(p, 200);
-    await p.keyboard.press('End'); await p.keyboard.press('Enter'); await p.keyboard.type(name); await wait(p, 900);
-  }
+  await f.locator('#add').click(); await wait(p, 300);
+  const names = ['Unpack', 'Morning work', 'Reading', 'Clean up', 'Line up'];
+  for (let i = 0; i < names.length; i++) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(names[i]); await wait(p, 900); }
   await p.keyboard.press('Escape'); await wait(p, 600);
+  await setRect(p, ik, rect); await wait(p, 800);
   for (const i of [1, 2]) { await f.locator(`#list .row:nth-child(${i}) .check`).click(); await wait(p, 600); }
   await wait(p, 600);
   log('  items', JSON.stringify(await f.locator('#list .row').evaluateAll(rs => rs.map(r => (r.classList.contains('done') ? '✓ ' : '') + r.querySelector('.emoji').textContent + ' ' + r.querySelector('.name').textContent))));
@@ -369,9 +370,10 @@ async function todoList(p, ik) {
 SCENES['w-todo'] = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'todo');
-  await setRect(p, ik, { x: Math.round((2400 - TODO_R.w) / 2), y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h });
+  const rect = { x: Math.round((2400 - TODO_R.w) / 2), y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h };
+  await setRect(p, ik, rect);
   await wait(p, 800);
-  await todoList(p, ik);
+  await todoList(p, ik, rect);
   await deselect(p);
   await wait(p, 300);
   await shot(p, 'w-todo.jpg', await around(p, ik, 24));
@@ -380,9 +382,10 @@ SCENES['w-todo'] = async () => {
 SCENES['w-todo-search'] = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'todo');
-  await setRect(p, ik, { x: 420, y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h });
+  const rect = { x: 420, y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h };
+  await setRect(p, ik, rect);
   await wait(p, 800);
-  await todoList(p, ik);
+  await todoList(p, ik, rect);
   await frame(p, ik).locator('#list .row:nth-child(3) .emoji').click();
   await p.waitForSelector('#emoji-sheet'); await wait(p, 900);
   log('  search', JSON.stringify(await p.locator('#emoji-sheet').evaluate(h => { const r = h.shadowRoot; const i = r.querySelector('.b21ep-search input'), c = r.querySelector('.b21ep-cell[aria-current]'); return [i && i.value, c && c.dataset.ch, Array.from(r.querySelectorAll('.b21ep-cell')).slice(0, 8).map(x => x.dataset.ch).join('')]; })));

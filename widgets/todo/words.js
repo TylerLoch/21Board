@@ -3,7 +3,7 @@
 // board: menu rows. English for now.
 // The names a teacher types stay as typed.
 // Move up, Move down, More, Delete, and Choose emoji are the Task Timer's.
-// Change any text in quotes. Keep {name} as it is. Rules: docs/TRANSLATING.md.
+// Change any text in quotes. Keep {name} and {n} as they are. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {
     list: { note: 'Screen readers only: the name of the list of items. In Spanish, an item is a pendiente, not a tarea, so it matches the list’s name, Pendientes.',
@@ -26,6 +26,11 @@ Board21.words({
       es: 'Pendiente',
       ru: 'Дело',
       uk: 'Справа' },
+    'item.numbered': { note: 'Screen readers only, while Numbers is on: the name of an item’s checkbox. {n} is the number before it, as 3, and {name} is its name as it shows, or Item.', to: 'teacher',
+      en: '{n}. {name}',
+      es: '{n}. {name}',
+      ru: '{n}. {name}',
+      uk: '{n}. {name}' },
     'title.name': { note: 'Gray words in the empty title row at the top, until the teacher types a title such as Today’s jobs. Also its screen reader name.', to: 'teacher',
       en: 'Title',
       es: 'Título',
@@ -36,7 +41,7 @@ Board21.words({
       es: 'Elegir emoji',
       ru: 'Выбрать эмодзи',
       uk: 'Вибрати емодзі' },
-    more: { note: 'Screen reader name of the ⋯ button on the item being typed in, which opens its menu. {name} is its name as it shows. The colon keeps the name out of grammar cases. The Task Timer’s words.', to: 'teacher',
+    more: { note: 'Screen reader name of the ⋯ button at the end of every item. A tap opens its menu, and a drag moves the item. {name} is its name as it shows. The colon keeps the name out of grammar cases. The Task Timer’s words.', to: 'teacher',
       en: 'More: {name}',
       es: 'Más: {name}',
       ru: 'Ещё: {name}',
@@ -74,9 +79,11 @@ Board21.words({
   },
   board: {
     'menu.title': { note: 'Menu row with a check. Shows a title row at the top of the list. Off at first.', en: 'Title' },
+    'menu.numbers': { note: 'Menu row with a check. Shows 1, 2, 3, and so on before each item’s checkbox. Off at first.', en: 'Numbers' },
     'menu.emoji': { note: 'Menu row with a check. Shows each item’s emoji between its checkbox and its name. On at first.', en: 'Emoji symbols' },
     'menu.uncheck': { note: 'Menu row. Every checked item goes back to unchecked.', en: 'Uncheck all' },
-    'menu.clear': { note: 'Menu row. Asks, then removes every checked item.', en: 'Clear checked…' }
+    'menu.clear': { note: 'Menu row. Asks, then removes every checked item.', en: 'Clear checked…' },
+    'toast.max': { note: 'Message on the board when pasted lines would make more items than a list can hold, 60. The lines past that are left out.', en: { one: 'At most {n} item.', other: 'At most {n} items.' } }
   }
 });
 // Common words used here (edit them in sdk/board21.js):

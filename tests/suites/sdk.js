@@ -1641,6 +1641,35 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
+  ['SDK: Board21.window.setSize(w, h, { inPlace: true }) keeps the window’s top-left exactly, grows over a window below, stops at the board’s edges, and leaves a window that fills the board as it is', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const a = await addWin(page, 'notes'), b = await addWin(page, 'notes');
+    await eventually(() => page.evaluate(ks => ks.every(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected); }), [a, b]));
+    const B = await page.evaluate(() => { const b = window.__board21.boundsRect(); return { w: b.w, h: b.h }; });
+    // Two windows, one just below the other, on spots no snap would keep (101, 203).
+    await page.evaluate(([a, b]) => { const B = window.__board21; B.setRect(a, { x: 101, y: 203, w: 400, h: 300 }); B.setRect(b, { x: 101, y: 511, w: 400, h: 300 }); B.focusWin(a); }, [a, b]);
+    await page.waitForTimeout(400);
+    const rect = k => page.evaluate(k => { const d = window.__board21.state.wins.get(k).disp; return { x: d.x, y: d.y, w: d.w, h: d.h }; }, k);
+    const size = (k, w, h, o) => page.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate((html, [w, h, o]) => Board21.window.setSize(w, h, o), [w, h, o]).then(() => page.waitForTimeout(500));
+    const say = r => `${r.x}, ${r.y}, ${r.w} × ${r.h}`;
+    await size(a, 400, 400, { inPlace: true });
+    let r = await rect(a);
+    const over = r.y + r.h - (await rect(b)).y;
+    ok(r.x === 101 && r.y === 203 && r.w === 400 && r.h === 440 && over > 0, `{ inPlace: true }: 100 px taller, its top-left kept to the pixel and over the window below by ${over} px (${say(r)})`);
+    await size(a, 5000, 5000, { inPlace: true });
+    r = await rect(a);
+    ok(r.x === 101 && r.y === 203 && Math.abs(r.x + r.w - B.w) < 1 && Math.abs(r.y + r.h - B.h) < 1, `asked for more than fits, it stops at the board’s right and bottom edges, its top-left kept (${say(r)} on a ${B.w} × ${B.h} board)`);
+    await page.evaluate(a => window.__board21.setMaximized(a, true), a); await page.waitForTimeout(400);
+    const full = JSON.stringify(await rect(a)), saved = await page.evaluate(a => JSON.stringify(window.__board21.state.insts.get(a).rect), a);
+    await size(a, 300, 200, { inPlace: true });
+    ok(JSON.stringify(await rect(a)) === full && await page.evaluate(a => !!window.__board21.state.insts.get(a).maximized && JSON.stringify(window.__board21.state.insts.get(a).rect), a) === saved,
+      'a window that fills the board stays as it is, and keeps the size it goes back to');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
   ['SDK: Board21.pdf() (loaded once on first use, in any widget; read() keeps a PDF up to 10 MB whole and turns away a bigger one, a picture, and an empty file; open() counts, sizes, and draws pages, never over 16,777,216 pixels; a password and a broken PDF; four stand-ins for built-ins an older browser lacks)', async (browser) => {
     const errors = [], b64 = n => fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', n)).toString('base64');
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });

@@ -33,7 +33,7 @@
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
 
-  var SDK_VERSION = '1.16.0';
+  var SDK_VERSION = '1.17.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -1241,7 +1241,8 @@
 
     // ---- Window control. Sizes are the content area (excluding the title bar), in CSS px.
     window: {
-      setSize: function (width, height) { return windowOp('setSize', [width, height]); },
+      /** opts.inPlace: the top-left corner stays exactly where it is, even over another window, up to the board's edges. */
+      setSize: function (width, height, opts) { return windowOp('setSize', opts && opts.inPlace === true ? [width, height, { inPlace: true }] : [width, height]); },
       /** ratio: width / height, or null. opts.extra: a fixed height in CSS px added under the shape, such as a toolbar. */
       setAspectRatio: function (ratio, opts) {
         var extra = opts && typeof opts.extra === 'number' && opts.extra > 0 && isFinite(opts.extra) ? opts.extra : 0;

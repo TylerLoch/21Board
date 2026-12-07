@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.07-5';
-  const BOARD_BUILD = '4b2e409d';
+  const BOARD_VERSION = '2026.12.07-7';
+  const BOARD_BUILD = '6200f6e8';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2613,6 +2613,19 @@
           const cw = posOrNull(args[0]), ch = posOrNull(args[1]);
           if (!cw || !ch) return;
           const view = boundsRect();
+          // { inPlace: true }: the top-left corner stays exactly where it shows, even over another window, and the size
+          // stops at the board's right and bottom edges. No snap, and no move. A window that fills the board stays as it
+          // is. (To Do grows down as items are added.)
+          if (args[2] && typeof args[2] === 'object' && args[2].inPlace === true) {
+            if (inst.maximized) break;
+            const d = this.disp || inst.rect;
+            const s = fitSize(cw, ch + TITLE_H, this.constraints(), { w: view.x + view.w - d.x, h: view.y + view.h - d.y });
+            // (A width asked as it shows, rounded, keeps the width exactly as it shows.)
+            saveInst(this.ikey, Object.assign({}, inst, { rect: { x: d.x, y: d.y, w: Math.round(cw) === Math.round(d.w) ? d.w : s.w, h: s.h } }));
+            Pins.setSize(this.ikey);
+            this.layout();
+            break;
+          }
           const s = fitSize(cw, ch + TITLE_H, this.constraints(), view);
           // (A window opened for a picture pasted or dropped on the board keeps its middle there: section 15c.)
           const at = this.keepAt; this.keepAt = null;
