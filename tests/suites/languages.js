@@ -376,13 +376,12 @@ module.exports = T => {
   // tile's name for a screen reader, or before a status line's dot (Timer · ［…］); a font or license name in About; a
   // language's own name on an element marked with that language; a Widget Picker tile's tooltip as registry.js gives it;
   // a test widget's name, as it was uploaded; and a time or date as the browser writes it (8:10 PM, Dec 6, Sun, Dec 6). A
-  // license's own text is skipped. Three places the pseudo language can't reach are checked against the table's rows
-  // instead: the note once 21Board has updated, a page the offline copy doesn't keep, and the start-up card with
-  // board-words.js missing. Each scene is tagged with the phase 5 chunk that moves its words. PSEUDO_LANDED is the last
-  // chunk on main, and PSEUDO_UPTO=N overrides it: those chunks' scenes must be clean, and the later ones only list
+  // license's own text is skipped. Each scene is tagged with the phase 5 chunk that moves its words. PSEUDO_LANDED is the
+  // last chunk on main, and PSEUDO_UPTO=N overrides it: those chunks' scenes must be clean, and the later ones only list
   // what's left. Cut-offs are warnings for now. At the end, nothing saved may hold the pseudo language: the board saves
   // keys and data, never the words it shows. tests/output/board-pseudo.json keeps every finding, and PSEUDO_SHOTS=folder
-  // saves a screenshot of each part as it's checked.
+  // saves a screenshot of each part as it's checked. The pseudo language can't reach the note once 21Board has updated,
+  // sw.js's offline pages, or the start-up card. tools/words.js and the Updating and Offline suites check their words.
   ['Languages: the board’s own words in the pseudo language', async (browser) => {
     // The chunks landed on main. Each drop sets it to its last chunk: 2, then 6, then 9, then 10.
     const PSEUDO_LANDED = 9;
@@ -875,46 +874,17 @@ module.exports = T => {
       const ready = '#toasts .toast:not(.out):has(button.quiet)';
       if (await up.waitForSelector(ready, { timeout: 15000 }).then(() => true, () => false)) { await up.waitForTimeout(250); await look('A new version is ready', 9, { sel: ready }, up); }
       else ok(false, 'a new version shows its toast');
-      // Update (Settings' top), with the latest changes not saved: its question. Then Update: the note once it has
-      // updated, and, offline, a page of this site the offline copy doesn't keep. The board starts again in English (the
-      // pseudo language is never saved), and sw.js has no words table: those two are checked against the table's rows.
+      // Update (Settings' top), with the latest changes not saved: its question. Then Later.
       await up.evaluate(() => { window.__failPut = 'disk'; window.__board21.openWidget('dice'); });
       if (await up.waitForFunction(() => !!window.__board21.writer.failing, null, { timeout: 5000 }).then(() => true, () => false)) {
         await openSettings(up); await up.click('#settings [data-act="update"]');
         if (await up.waitForSelector('#modal.open', { timeout: 8000 }).then(() => true, () => false)) { await up.waitForTimeout(250); await look('Update’s question', 9, { sel: '#modal' }, up); }
         else ok(false, 'Update asks first while the latest changes aren’t saved');
+        await up.click('#modal.open .btn[data-i="1"]').catch(() => {});
         await up.evaluate(() => { window.__failPut = null; });
-        await up.click('#modal.open .btn[data-i="0"]').catch(() => {});
-        let updated = false;
-        for (let i = 0; i < 80 && !updated; i++) {
-          try { updated = await up.evaluate(() => document.body.dataset.rel === 'pseudo-2' && !!window.__board21 && window.__board21.store.loaded); } catch (e) { /* starting again */ }
-          if (!updated) await up.waitForTimeout(250);
-        }
-        if (updated) {
-          await boardUp(up);
-          const note = await up.waitForFunction(() => Array.from(document.querySelectorAll('#toasts .toast'), t => t.textContent).find(t => /PSEUDO-2/.test(t)) || false, null, { timeout: 8000 }).then(h => h.jsonValue(), () => '');
-          const row = await up.evaluate(() => ((self.BOARD21_WORDS && self.BOARD21_WORDS.board['update.done']) || {}).en || '');
-          ok(!!row && note === row.replace('{version}', 'PSEUDO-2'), `the note once it has updated is the table’s row (“${note}”; “${row}”)`);
-          await uctx.setOffline(true);
-          const unlisted = await up.evaluate(() => new Promise(res => { const f = document.createElement('iframe'); f.onload = () => { try { res(f.contentDocument.body.innerText.replace(/\n/g, ' / ')); } catch (e) { res(String(e)); } }; f.src = 'widgets/not-in-the-copy/index.html'; document.body.appendChild(f); setTimeout(() => res('(not loaded)'), 8000); }));
-          const rows = await up.evaluate(() => ['offline.widgetTitle', 'offline.widgetText'].map(k => ((self.BOARD21_WORDS && self.BOARD21_WORDS.board[k]) || {}).en || ''));
-          ok(rows.every(Boolean) && unlisted === rows.join(' / '), `offline, a page the offline copy doesn’t keep says the table’s rows (“${unlisted}”)`);
-          await uctx.setOffline(false);
-        } else ok(false, 'Update starts the board again on the new version');
       } else ok(false, 'saving can fail in the release under test');
     } else ok(false, 'the release under test gets its offline copy');
     await uctx.close();
-
-    // ---- The start-up card with board-words.js missing: its words are the table's rows, kept in board.js for this card
-    // (ui.boot), since the pseudo language can't reach a board that didn't start. (No offline copy: it would answer.)
-    const sctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' }), sp = await sctx.newPage();
-    await sp.route(/board-words\.js/, r => r.fulfill({ status: 404, contentType: 'text/plain', body: '' }));
-    await sp.goto(BASE);
-    const card = await sp.waitForSelector('#startup [data-go="retry"]', { timeout: 30000 }).then(() => true, () => false);
-    const says = card ? await sp.evaluate(() => { const c = document.getElementById('startup'); return [c.querySelector('h3').textContent, c.querySelector('p').textContent, c.querySelector('[data-go="retry"]').textContent, c.getAttribute('aria-label')]; }) : [];
-    const want = await B(() => ['startup.startFailed', 'startup.failedText', 'common.tryAgain', 'startup.openFailed'].map(k => (self.BOARD21_WORDS.board[k] || {}).en || ''));
-    ok(card && want.every(Boolean) && JSON.stringify(says) === JSON.stringify(want), `the start-up card, with board-words.js missing, says the table’s rows (${JSON.stringify(says)})`);
-    await sctx.close();
 
     // ---- The full desk: a board with many windows at 1366 × 768, then at 1024 × 768 with the Widget Picker open.
     await B(ids => { for (const id of ids) window.__board21.openWidget(id); }, ['clock', 'calendar', 'todo', 'traffic-light', 'name-picker', 'stopwatch', 'calculator', 'weather']);
@@ -1019,12 +989,38 @@ module.exports = T => {
     // (Chrome's window closed, a folder with other files, the folder couldn't be made there, Chrome's window open,
     // linking, and the last step), then Board Sync on, and a merge's message. Then Board history there with several kinds
     // of versions (a reset, an import, a merge, and one the teacher saved, with its question and message), each open
-    // beside it, going back, and its Undo.
+    // beside it, going back, and its Undo. Set-up's steps, the first device's last step too, are drawn in English, then
+    // switched to the pseudo language and back while they show, as is Board history's Put back.
+    const MAIN = '#sync-setup .ss-foot .btn.primary', SETUP = 'Board Sync set-up: each step';
+    // Words drawn in one language, then switched with them showing: in the pseudo language look() finds no English, and
+    // back in English nothing is left in ［ ］.
+    const stuck = [];
+    const pseudoNow = (pg, on) => pg.evaluate(on => window.__board21.boardPseudo(on), on).then(() => pg.waitForTimeout(200));
+    const switched = async (pg, name, chunk, sel, where) => {
+      await pseudoNow(pg, true); await look(name, chunk, { sel }, pg);
+      await pseudoNow(pg, false);
+      const left = await pg.evaluate(sel => Array.from(document.querySelectorAll(sel)).flatMap(e => [e.innerText, ...Array.from(e.querySelectorAll('[aria-label]'), x => x.getAttribute('aria-label'))])
+        .flatMap(t => t.split('\n')).filter(l => l.includes('［')), sel);
+      stuck.push(...left.map(l => `${where}: ${l.trim()}`));
+    };
     const U = await driveDevice(browser);
     U.p.on('pageerror', e => errors.push('other device: ' + e.message));
     await U.p.goto(BASE); await boardUp(U.p); await nameDevice(U.p, ''); await syncWaits(U.p);
     const uNote = await addNote(U.p, NOTE);
-    ok(!!await linkFolder(U.p), 'Board Sync: the other device, with no name, links its folder');
+    await openSettings(U.p, ['advanced']); await U.p.click('#settings [data-act="devmode"]'); await U.p.waitForTimeout(300); await U.p.keyboard.press('Escape');
+    await openSettings(U.p); await U.p.click('#settings [data-act="link-setup"]');
+    const uStep = s => setupStep(U.p, s).then(() => true, () => false);
+    let uLinked = false;
+    if (await uStep('start') && (await U.p.locator('#sync-setup .ss-tile').nth(0).click(), await uStep('pick')) && (await U.p.click(MAIN), await uStep('done'))) {
+      await U.p.waitForTimeout(400); await switched(U.p, SETUP, 7, '#sync-setup', 'the first device’s last step');
+      await U.p.click(MAIN);
+      uLinked = await U.p.evaluate(async () => {   // (until the first round is done, as linkFolder waits)
+        const l = window.__board21.link;
+        for (let i = 0; i < 300 && (l.running || l.timers.full || window.__board21.pages.busy || (l.sync && l.sync.mode && l.sync.mode !== 'wait')); i++) await new Promise(r => setTimeout(r, 50));
+        return !!l.dir && !document.querySelector('#sync-setup.open');
+      });
+    }
+    ok(uLinked, 'Board Sync: the other device, with no name, links its folder through set-up');
     const vctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     await vctx.addInitScript(DRIVE_PICK); await vctx.addInitScript(CLOCK);
     const V = await vctx.newPage();
@@ -1032,39 +1028,37 @@ module.exports = T => {
     await V.goto(BASE); await boardUp(V); await nameDevice(V, DEVICE); await syncWaits(V);
     await V.evaluate(() => window.__board21.history.cfg({ quiet: 300, every: 900, skipOpen: true }));
     await openSettings(V, ['advanced']); await V.click('#settings [data-act="devmode"]'); await V.waitForTimeout(300); await V.keyboard.press('Escape');
-    await V.evaluate(() => window.__board21.boardPseudo(true)); await V.waitForTimeout(300);
     await deliver(U.p, V);
     const vOpen = (sel, ms = 8000) => V.waitForSelector(sel, { timeout: ms }).then(() => true, () => false);
     const step = (s, ms = 8000) => setupStep(V, s, ms).then(() => true, () => false);
-    const MAIN = '#sync-setup .ss-foot .btn.primary', SETUP = 'Board Sync set-up: each step';
     await openSettings(V); await V.click('#settings [data-act="link-setup"]');
     if (await step('start') && (await V.locator('#sync-setup .ss-tile').nth(0).click(), await step('pick'))) {   // (Already have a folder)
       await V.waitForTimeout(300);
       await V.evaluate(() => { window.__drive = { pickFails: 'AbortError' }; });
       await V.click(MAIN);
-      if (await vOpen('#sync-setup .ss-note')) { await V.waitForTimeout(250); await look(SETUP, 7, { sel: '#sync-setup' }, V); }
+      if (await vOpen('#sync-setup .ss-note')) { await V.waitForTimeout(250); await switched(V, SETUP, 7, '#sync-setup', 'Chrome’s window closed'); }
       else ok(false, 'set-up says Chrome’s window was closed');
       await seedFolder(V, FOLDER, { 'notes.txt': 'notes' });
       await V.evaluate(f => { window.__drive = { pick: f, mkdirFails: 'UnknownError' }; }, FOLDER);
       await V.click(MAIN);
       if (await step('q')) {
-        await V.waitForTimeout(250); await look(SETUP, 7, { sel: '#sync-setup' }, V);
+        await V.waitForTimeout(250); await switched(V, SETUP, 7, '#sync-setup', 'a folder with other files');
         const asked = await V.locator('#ss-title').textContent();
         await V.click(MAIN);
-        if (await V.waitForFunction(t => document.getElementById('ss-title').textContent !== t, asked, { timeout: 5000 }).then(() => true, () => false)) { await V.waitForTimeout(250); await look(SETUP, 7, { sel: '#sync-setup' }, V); }
+        if (await V.waitForFunction(t => document.getElementById('ss-title').textContent !== t, asked, { timeout: 5000 }).then(() => true, () => false)) { await V.waitForTimeout(250); await switched(V, SETUP, 7, '#sync-setup', 'the folder couldn’t be made'); }
         else ok(false, 'set-up says the folder couldn’t be made');
         await V.keyboard.press('Escape'); await step('pick');
       } else ok(false, 'set-up asks about a folder with other files');
       // (Chrome's window held open until the test settles it)
       await V.evaluate(() => { window.__drive = { pick: '21Board', slow: 1500 }; const real = window.showDirectoryPicker; window.showDirectoryPicker = (...a) => new Promise((res, rej) => { window.__settle = () => { window.showDirectoryPicker = real; real(...a).then(res, rej); }; }); });
       await V.click(MAIN);
-      if (await step('picking')) { await V.waitForTimeout(250); await look(SETUP, 7, { sel: '#sync-setup' }, V); }
+      if (await step('picking')) { await V.waitForTimeout(250); await switched(V, SETUP, 7, '#sync-setup', 'Chrome’s window open'); }
       else ok(false, 'set-up waits while Chrome’s window is open');
       await V.evaluate(() => window.__settle && window.__settle());
-      if (await step('look', 5000)) await look(SETUP, 7, { sel: '#sync-setup' }, V);
+      if (await step('look', 5000)) await switched(V, SETUP, 7, '#sync-setup', 'linking');
       else ok(false, 'set-up says it’s linking');
       if (await step('done', 20000)) {
-        await V.waitForTimeout(400); await look(SETUP, 7, { sel: '#sync-setup' }, V);
+        await V.waitForTimeout(400); await switched(V, SETUP, 7, '#sync-setup', 'the last step');
         await V.evaluate(() => { window.__drive = {}; });
         await V.click(MAIN);
       } else ok(false, 'set-up’s last step shows');
@@ -1072,6 +1066,7 @@ module.exports = T => {
     for (let i = 0; i < 4 && await V.locator('#sync-setup.open').count(); i++) { await V.keyboard.press('Escape'); await V.waitForTimeout(150); }
     await V.evaluate(() => { window.__drive = {}; });
     await V.keyboard.press('Escape'); await V.waitForTimeout(300);
+    await pseudoNow(V, true);
     // The other device moves its note and adds a page: a merge, and its message.
     await U.p.evaluate(ik => window.__board21.setRect(ik, { x: 420, y: 160, w: 420, h: 320 }), uNote);
     await U.p.evaluate(name => window.__board21.pages.create({ end: true, name }), PAGE2); await U.p.waitForTimeout(800);
@@ -1118,12 +1113,18 @@ module.exports = T => {
         await markToasts(V); await go.click();
         if (await vOpen(NEW_TOAST)) {
           await V.waitForTimeout(250); await look('Board history: going back', 8, { sel: NEW_TOAST }, V);
+          // (Board history's Put back, drawn in the pseudo language: in English, then switched.)
+          await V.evaluate(() => window.__board21.historySheet.open('left'));
+          if (await vOpen('#history.open .hist-undo')) { await pseudoNow(V, false); await switched(V, 'Board history: going back', 8, '#history .hist-undo', 'Board history’s Put back'); await pseudoNow(V, true); }
+          else ok(false, 'Board history offers to put the board back');
+          await V.evaluate(() => window.__board21.historySheet.close()); await V.waitForTimeout(300);
           await markToasts(V); await V.locator('#toasts .toast:not(.out) button:not(.quiet)').last().click();
           if (await vOpen(NEW_TOAST)) { await V.waitForTimeout(250); await look('Board history: going back', 8, { sel: NEW_TOAST }, V); }
           else ok(false, 'going back’s Undo says so');
         } else ok(false, 'going back says so');
       } else ok(false, 'a version not like the board now offers Go back');
     } else ok(false, 'the second device’s Board history lists its versions');
+    ok(!stuck.length, `set-up and Board history’s Put back follow a switch to English while they show${stuck.length ? `: ${stuck.join('; ')}` : ''}`);
     await vctx.close(); await U.c.close();
 
     // ---- What's left, scene by scene: the chunks done must be clean; the rest are the list still to do.

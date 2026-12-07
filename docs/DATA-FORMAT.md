@@ -977,9 +977,9 @@ shows its text. One that isn't installed has none.
 `{ code: "closePin", values: { name: "Spelling" } }` for "Before closing “Spelling”". Each value is a name as it read
 when saved, or a list of device names, with `""` for a device with no name. Board history writes the line when shown,
 in the board's language. `label` keeps the line as written when saved, 80 characters at most, for older 21Boards. A
-version with no `why`, such as one saved before 2026.12, shows its `label`. So does a code this 21Board doesn't know.
-A version the teacher saved has no `why`. Its name is in `label` and `manualLabel`. The copy in the Google Drive
-folder carries `why` in `snapshot`.
+version with no `why`, such as one saved before 2026.12.07-4, shows its `label`. So does a code this 21Board doesn't
+know. A version the teacher saved has no `why`. Its name is in `label`, or in `manualLabel` when it was saved over a
+matching version. The copy in the Google Drive folder carries `why` in `snapshot`.
 
 **Codes.** Each code's line is the row `history.why.<code>` in board-words.js. `label` and each `excerpt` are saved in
 English, even with the pseudo language on.
@@ -987,7 +987,7 @@ English, even with the pseudo language on.
 - `name`, a window's name: `reset`, `delete`, `emptied`, and `putBack`.
 - `name`, a pin's name: `pin`, `closePin`, `resetPin`, `unpin`, `deleteCopy`, `emptiedPin`, and `putBackPin`.
 - `file`, the file's name without `.21board`: `importFile` and `addFile`.
-- `folder`, the folder's name: `join` and `switch`. Switching folders saves `switch`. There is no `switchFolder`.
+- `folder`, the folder's name: `join` and `switch`. Switching folders saves `switch`.
 - `device`, the name of the device whose board it switched to: `switchFrom`.
 - `names`, a list of device names: `merge` and `undoSync`.
 - No values: `import`, `add`, `undoImport`, `undidImport`, `undoAdd`, `undidAdd`, `photoChange`, `photoRemove`,

@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.07-4';
-  const BOARD_BUILD = '7669f5d5';
+  const BOARD_BUILD = 'ea2e81b6';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -6526,7 +6526,7 @@
         <div class="btns"><button class="btn small" data-act="link-choose">${ui.html('sync.settings.change')}</button><button class="btn small" data-act="link-unlink">${ui.html('sync.settings.unlink')}</button></div></div>
       <div class="row stack"><label class="lbl" for="set-link-label">${ui.html('sync.deviceName')}</label>
         <input type="text" class="text-input" id="set-link-label" maxlength="40" value="${esc(dev.label)}" autocomplete="off" aria-describedby="set-link-label-hint"><div class="hint" id="set-link-label-hint">${ui.html('sync.deviceNameHint')}</div></div>
-      ${H.enabled() ? `<div class="row"><div><div class="lbl">${ui.html('sync.settings.historyCopies')}</div><div class="hint">${ui.html('sync.settings.historyCopiesHint')}${H.folderStatus ? ' ' + esc(H.folderStatus) : ''}</div></div>${sw('hist-folder', S.settings.historyFolder !== false, ui('sync.settings.historyCopies'))}</div>` : ''}`;
+      ${H.enabled() ? `<div class="row"><div><div class="lbl">${ui.html('sync.settings.historyCopies')}</div><div class="hint">${ui.html('sync.settings.historyCopiesHint')}${H.folderStatus ? ' ' + esc(ui('history.folderCopyFailed')) : ''}</div></div>${sw('hist-folder', S.settings.historyFolder !== false, ui('sync.settings.historyCopies'))}</div>` : ''}`;
   }
 
   // Where Board Sync can't work (Safari, Firefox, any browser on an iPad): one row that says where it does.
@@ -8226,7 +8226,7 @@
             return true;
           }
           if (got === 'cancel' || !SetupUI.on) { SetupUI.close(); return false; }
-          note = got === 'error' ? ui('sync.chooseFailed') : got === 'abort' ? ui('sync.chooseNone') : '';
+          note = got === 'error' ? () => ui('sync.chooseFailed') : got === 'abort' ? () => ui('sync.chooseNone') : '';
         }
       } finally {
         if (!linked) this.afterDecide = null;
@@ -8265,36 +8265,38 @@
         if (inSetup) SetupUI.show({ step: 'look', looking: h.name });
         const look = await this.peek(h);
         if (look.history || look.photos) {   // (a folder can't reach the one it's in: the teacher picks that)
-          const title = ui('sync.choose.wrongFolder', { folder: look.history ? LINK_HISTORY : LINK_PHOTOS }), line = ui('sync.choose.wrongFolderLine');
-          const again = await ask({ kind: look.history ? 'history' : 'photos', folder: h.name, title, line, main: { label: ui('common.chooseAgain'), value: true } },
-            { title, message: line, actions: [{ label: ui('common.chooseAgain'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
+          const title = () => ui('sync.choose.wrongFolder', { folder: look.history ? LINK_HISTORY : LINK_PHOTOS }), line = () => ui('sync.choose.wrongFolderLine'), choose = () => ui('common.chooseAgain');
+          const again = await ask({ kind: look.history ? 'history' : 'photos', folder: h.name, title, line, main: { label: choose, value: true } },
+            { title: title(), message: line(), actions: [{ label: choose(), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
           if (again === true) continue;   // (this tap opens the picker again)
           return out(again);
         }
         if (look.subs && look.subs.length > 1) {
           // Two devices each made a 21Board folder before Google Drive brought the other's: the one with device files first.
-          const names = look.subs.map(x => x.name), title = ui('sync.choose.twoTitle'), line = ui('sync.choose.twoLine');
-          const pick = await ask({ kind: 'two', folder: h.name, names, marks: look.marks || [], title, line, main: { label: ui('sync.choose.use', { folder: names[0] }), value: 1 }, alts: names.slice(1).map((n, i) => ({ label: ui('sync.choose.use', { folder: n }), value: i + 2 })) },
-            { title, message: line, actions: names.map((n, i) => ({ label: ui('sync.choose.use', { folder: n }), value: i + 1, kind: i ? '' : 'primary' })).concat([{ label: ui('common.cancel'), value: null }]) });
+          const names = look.subs.map(x => x.name), title = () => ui('sync.choose.twoTitle'), line = () => ui('sync.choose.twoLine'), use = n => () => ui('sync.choose.use', { folder: n });
+          const pick = await ask({ kind: 'two', folder: h.name, names, marks: look.marks || [], title, line, main: { label: use(names[0]), value: 1 }, alts: names.slice(1).map((n, i) => ({ label: use(n), value: i + 2 })) },
+            { title: title(), message: line(), actions: names.map((n, i) => ({ label: use(n)(), value: i + 1, kind: i ? '' : 'primary' })).concat([{ label: ui('common.cancel'), value: null }]) });
           if (typeof pick !== 'number') return out(pick);
           h = look.subs[pick - 1];
         } else if (look.sub) {
-          const title = ui('sync.choose.insideTitle', { name: look.sub.name, folder: h.name }), line = ui('sync.choose.insideLine');
-          const pick = await ask({ kind: 'inside', folder: h.name, sub: look.sub.name, title, line, main: { label: ui('sync.choose.use', { folder: look.sub.name }), value: 'sub' }, alts: [{ label: ui('sync.choose.useItself', { folder: h.name }), value: 'this' }] },
-            { title, message: line, actions: [{ label: ui('sync.choose.use', { folder: look.sub.name }), value: 'sub', kind: 'primary' }, { label: ui('sync.choose.useItself', { folder: h.name }), value: 'this' }, { label: ui('common.cancel'), value: null }] });
+          const title = () => ui('sync.choose.insideTitle', { name: look.sub.name, folder: h.name }), line = () => ui('sync.choose.insideLine');
+          const use = () => ui('sync.choose.use', { folder: look.sub.name }), itself = () => ui('sync.choose.useItself', { folder: h.name });
+          const pick = await ask({ kind: 'inside', folder: h.name, sub: look.sub.name, title, line, main: { label: use, value: 'sub' }, alts: [{ label: itself, value: 'this' }] },
+            { title: title(), message: line(), actions: [{ label: use(), value: 'sub', kind: 'primary' }, { label: itself(), value: 'this' }, { label: ui('common.cancel'), value: null }] });
           if (pick !== 'sub' && pick !== 'this') return out(pick);
           if (pick === 'sub') h = look.sub;
         } else if (look.other) {
-          const title = ui('sync.choose.otherTitle', { folder: h.name }), line = ui('sync.choose.otherLine', { folder: h.name });
-          const pick = await ask({ kind: 'other', folder: h.name, title, line, main: { label: ui('sync.choose.make'), value: 'make' }, alts: [{ label: ui('sync.choose.useAnyway', { folder: h.name }), value: 'this' }, { label: ui('common.chooseAgain'), value: 'again' }] },
-            { title, message: line, actions: [{ label: ui('sync.choose.make'), value: 'make', kind: 'primary' }, { label: ui('sync.choose.useAnyway', { folder: h.name }), value: 'this' }, { label: ui('common.chooseAgain'), value: 'again' }, { label: ui('common.cancel'), value: null }] });
+          const title = () => ui('sync.choose.otherTitle', { folder: h.name }), line = () => ui('sync.choose.otherLine', { folder: h.name });
+          const make = () => ui('sync.choose.make'), anyway = () => ui('sync.choose.useAnyway', { folder: h.name }), choose = () => ui('common.chooseAgain');
+          const pick = await ask({ kind: 'other', folder: h.name, title, line, main: { label: make, value: 'make' }, alts: [{ label: anyway, value: 'this' }, { label: choose, value: 'again' }] },
+            { title: title(), message: line(), actions: [{ label: make(), value: 'make', kind: 'primary' }, { label: anyway(), value: 'this' }, { label: choose(), value: 'again' }, { label: ui('common.cancel'), value: null }] });
           if (pick !== 'make' && pick !== 'this' && pick !== 'again') return out(pick);
           if (pick === 'again') continue;   // (this tap opens the picker again)
           if (pick === 'make') {
             try { h = await h.getDirectoryHandle(LINK_ROOT, { create: true }); } catch (err) {
               console.warn('21Board: couldn’t make a folder in the folder chosen', err);
               const n = err && err.name, q = SetupUI.failQ(/^(NoModificationAllowed|NotAllowed|Security)Error$/.test(n) ? 'view' : n === 'QuotaExceededError' ? 'full' : 'fail', h.name);
-              const again = await ask(q, { title: q.title, message: q.line, actions: [{ label: q.main.label, value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
+              const again = await ask(q, { title: q.title(), message: q.line(), actions: [{ label: q.main.label(), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
               if (again === true) continue;
               return out(again);
             }
@@ -8379,29 +8381,30 @@
       const L = this.linked || {}, name = this.dir.name;
       this.welcoming = false;   // (a board that arrives after this is said with a toast)
       // (L.from: the other device's name, '' when it has none, or null with no other device. See linkedSay.)
-      const board = L.from == null ? '' : L.from ? (L.pages ? ui('setup.done.boardFromPages', { n: L.pages, from: L.from }) : ui('setup.done.boardFrom', { from: L.from }))
+      // (Each line is drawn as it shows, in the language then: see SetupUI.say.)
+      const board = () => L.from == null ? '' : L.from ? (L.pages ? ui('setup.done.boardFromPages', { n: L.pages, from: L.from }) : ui('setup.done.boardFrom', { from: L.from }))
         : L.pages ? ui('setup.done.boardFromPagesAnother', { n: L.pages }) : ui('setup.done.boardFromAnother');
       const d = { kind: 'seed', lines: [], next: '', warn: '', folder: name };
-      if (this.problem() === 'missing') { d.kind = 'wait'; d.lines.push(ui('setup.done.folderComing')); }
-      else if (got.readOnly) { d.kind = 'readonly'; d.warn = ui('setup.done.viewOnly'); d.lines.push(ui('setup.done.viewOnlyLine')); }
-      else if (!L.mode || L.mode === 'wait') { d.kind = 'wait'; d.lines.push(ui('setup.done.boardComing')); }
+      if (this.problem() === 'missing') { d.kind = 'wait'; d.lines.push(() => ui('setup.done.folderComing')); }
+      else if (got.readOnly) { d.kind = 'readonly'; d.warn = () => ui('setup.done.viewOnly'); d.lines.push(() => ui('setup.done.viewOnlyLine')); }
+      else if (!L.mode || L.mode === 'wait') { d.kind = 'wait'; d.lines.push(() => ui('setup.done.boardComing')); }
       else if (L.mode === 'seed') {
-        d.lines.push(L.empty ? ui('setup.done.folderReady', { folder: name }) : ui('setup.done.boardInFolder', { folder: name }));
-        d.next = L.empty ? ui('setup.done.otherDeviceEmpty') : ui('setup.done.otherDevice');
+        d.lines.push(() => L.empty ? ui('setup.done.folderReady', { folder: name }) : ui('setup.done.boardInFolder', { folder: name }));
+        d.next = () => L.empty ? ui('setup.done.otherDeviceEmpty') : ui('setup.done.otherDevice');
       }
-      else if (L.mode === 'carry') { d.kind = 'carry'; d.lines.push(ui('setup.done.carry')); }
-      else if (L.mode === 'join') { d.kind = 'join'; d.lines.push(`${board}${L.added ? ` ${ui('setup.done.added', { n: L.added })}` : ''}`); }
+      else if (L.mode === 'carry') { d.kind = 'carry'; d.lines.push(() => ui('setup.done.carry')); }
+      else if (L.mode === 'join') { d.kind = 'join'; d.lines.push(() => `${board()}${L.added ? ` ${ui('setup.done.added', { n: L.added })}` : ''}`); }
       else if (L.mode === 'take') {
         d.kind = 'take';
         // (both folders are often called 21Board, as set-up suggests: then "the one this device used before". A page
         // deleted there, brought back here by its Undo after Unlink, say: not "still in" it. Each place is a whole row.)
-        const gone = L.goneThere || [], n = gone.length, list = ui.list(gone.map(x => `“${x}”`));
+        const gone = L.goneThere || [], n = gone.length, list = () => ui.list(gone.map(x => `“${x}”`));
         const stillIn = () => !L.other ? ui('setup.done.stillInOther') : L.other === name ? ui('setup.done.stillInBefore', { folder: L.other }) : ui('setup.done.stillInFolder', { folder: L.other });
-        const deletedIn = () => !L.other ? ui('setup.done.deletedInOther', { list, n }) : L.other === name ? ui('setup.done.deletedInBefore', { list, folder: L.other, n }) : ui('setup.done.deletedInFolder', { list, folder: L.other, n });
-        const rest = !L.switched ? '' : !n ? ` ${stillIn()} ${ui('setup.done.alsoInDeleted')}`
-          : L.keptThere ? ` ${stillIn()} ${ui('setup.done.deletedThere', { list, n })} ${ui('setup.done.allInDeleted')}`
+        const deletedIn = () => !L.other ? ui('setup.done.deletedInOther', { list: list(), n }) : L.other === name ? ui('setup.done.deletedInBefore', { list: list(), folder: L.other, n }) : ui('setup.done.deletedInFolder', { list: list(), folder: L.other, n });
+        const rest = () => !L.switched ? '' : !n ? ` ${stillIn()} ${ui('setup.done.alsoInDeleted')}`
+          : L.keptThere ? ` ${stillIn()} ${ui('setup.done.deletedThere', { list: list(), n })} ${ui('setup.done.allInDeleted')}`
           : ` ${deletedIn()} ${ui('setup.done.inDeleted', { n })}`;
-        d.lines.push(`${board}${rest}${L.pins ? ` ${ui('setup.done.pins')}` : ''}`);
+        d.lines.push(() => `${board()}${rest()}${L.pins ? ` ${ui('setup.done.pins')}` : ''}`);
       }
       if (bare) { toast(ui('setup.done.toast')); return d.kind; }
       // This device's name, as the others say it ("Updated from the laptop."): 21Board's guess (see guess) or the name
@@ -9821,11 +9824,14 @@
       if (probe) { probe.remove(); twin.style.display = ''; }
     },
     btn(label, value, cls = '', attrs = '') { this.vals.push(value); return `<button type="button" class="btn ${cls}" data-ss="${this.vals.length - 1}"${attrs}>${label}</button>`; },
+    // A word kept in a step (a question's, a note, the last step's lines) is a function that draws it, so each render,
+    // and boardPseudo's, says it in the language then.
+    say(w) { return typeof w === 'function' ? w() : w || ''; },
     // The question after a 21Board folder couldn't be made in the folder picked (choose): 'view', 'full', or 'fail'.
     failQ(kind, folder) {
-      const title = kind === 'view' ? ui('setup.fail.viewTitle', { folder }) : kind === 'full' ? ui('setup.fail.fullTitle') : ui('setup.fail.otherTitle');
-      const line = kind === 'view' ? ui('setup.fail.viewLine') : kind === 'full' ? ui('setup.fail.fullLine') : ui('setup.fail.otherLine');
-      return { kind, folder, title, line, main: { label: ui('common.chooseAgain'), value: true } };
+      const title = () => kind === 'view' ? ui('setup.fail.viewTitle', { folder }) : kind === 'full' ? ui('setup.fail.fullTitle') : ui('setup.fail.otherTitle');
+      const line = () => kind === 'view' ? ui('setup.fail.viewLine') : kind === 'full' ? ui('setup.fail.fullLine') : ui('setup.fail.otherLine');
+      return { kind, folder, title, line, main: { label: () => ui('common.chooseAgain'), value: true } };
     },
     // This device in the picture, from its name: 'laptop', 'desktop', 'smartboard', or '' (another name: "This device").
     devKind(label) { const l = String(label || ''); return /smartboard/i.test(l) ? 'smartboard' : /laptop/i.test(l) ? 'laptop' : /desktop/i.test(l) ? 'desktop' : ''; },
@@ -9930,11 +9936,11 @@
     },
     note(s) {
       if (s.step === 'picking') return `<div class="ss-note wait"><span class="ss-spin sm"></span>${ui.html('setup.pick.waiting')}</div>`;
-      return s.note ? `<div class="ss-note"><span class="status-dot warn"></span>${esc(s.note)}</div>` : '';
+      return s.note ? `<div class="ss-note"><span class="status-dot warn"></span>${esc(this.say(s.note))}</div>` : '';
     },
     // The last step's other lines: what to do next on the first device, or how soon changes show.
     after(d) {
-      return d.kind === 'seed' ? `<div class="ss-next"><span class="ss-chip">${ui.html('setup.done.nextLabel')}</span> ${esc(d.next)}</div><div class="ss-small">${ui.html('setup.done.coTeach')}</div>`
+      return d.kind === 'seed' ? `<div class="ss-next"><span class="ss-chip">${ui.html('setup.done.nextLabel')}</span> ${esc(this.say(d.next))}</div><div class="ss-small">${ui.html('setup.done.coTeach')}</div>`
         : ['take', 'join', 'carry'].includes(d.kind) ? `<div class="ss-small">${ui.html('setup.done.soon')}</div>` : '';
     },
     nameField() {
@@ -9960,14 +9966,14 @@
       }
       if (s.step === 'q') {
         const q = s.q;
-        return `${h2(esc(q.title))}<p class="ss-p" id="ss-line">${esc(q.line)}</p>` +
-          (q.alts && q.alts.length ? `<div class="ss-alts">${q.alts.map(a => this.btn(esc(a.label), a.value, 'ss-alt')).join('')}</div>` : '');
+        return `${h2(esc(this.say(q.title)))}<p class="ss-p" id="ss-line">${esc(this.say(q.line))}</p>` +
+          (q.alts && q.alts.length ? `<div class="ss-alts">${q.alts.map(a => this.btn(esc(this.say(a.label)), a.value, 'ss-alt')).join('')}</div>` : '');
       }
       if (s.step === 'look') return `${h2(ui.html('setup.look.title'))}<p class="ss-p" role="status">${ui.html('setup.look.line')}</p><div class="ss-spin"></div>`;
       if (s.step === 'done') {
         const d = s.done;
-        return `${h2(ui.html('setup.done.title'))}` + (d.warn ? `<div class="ss-note first"><span class="status-dot warn"></span>${esc(d.warn)}</div>` : '') +
-          `<p class="ss-p strong" id="ss-line">${esc(d.lines.join(' '))}</p>` + this.after(d) + this.nameField();
+        return `${h2(ui.html('setup.done.title'))}` + (d.warn ? `<div class="ss-note first"><span class="status-dot warn"></span>${esc(this.say(d.warn))}</div>` : '') +
+          `<p class="ss-p strong" id="ss-line">${esc(d.lines.map(l => this.say(l)).join(' '))}</p>` + this.after(d) + this.nameField();
       }
       return '';
     },
@@ -9977,7 +9983,7 @@
         const off = s.step === 'picking' ? ' disabled' : '';
         return this.btn(`${svg('back')}${ui.html('setup.back')}`, 'back', '', off) + sp + this.btn(ui.html('setup.pick.choose'), true, 'primary', off + ' aria-describedby="ss-title ss-steps"');
       }
-      if (s.step === 'q') return this.btn(`${svg('back')}${ui.html('setup.back')}`, 'back') + sp + this.btn(esc(s.q.main.label), s.q.main.value, 'primary', desc);
+      if (s.step === 'q') return this.btn(`${svg('back')}${ui.html('setup.back')}`, 'back') + sp + this.btn(esc(this.say(s.q.main.label)), s.q.main.value, 'primary', desc);
       if (s.step === 'done') return sp + this.btn(ui.html('setup.done.finish'), true, 'primary', desc);
       return '';   // (the first step: its two tiles are the buttons. Linking: nothing to tap.)
     },
@@ -10990,7 +10996,7 @@
       if (undoId === false) return false;
       await this.capture('restored', opts.undo ? { label: { code: codes[1] } } : { label: { code: 'wentBack' }, target: at });
       Link.changed([Keys.board(S.boardId)]);
-      this.undoable = undoId && !opts.undo ? { id: undoId, label: ui('history.putBoardBack', { when: when(Date.now()) }), until: Date.now() + HIST.undoMs } : null;
+      this.undoable = undoId && !opts.undo ? { id: undoId, at: Date.now(), until: Date.now() + HIST.undoMs } : null;   // (its line is drawn as it shows)
       if (opts.undo) toast(ui('history.undone'));
       else { const undo = undoAction(undoId, 'back', pins); toast([ui('history.backTo', { when: when(at) }), gone ? ui('history.photoNotKept') : '', lost ? ui('history.picturesLost', { n: lost }) : ''].filter(Boolean).join(' '), undo); }
       HistorySheet.refresh();
@@ -11140,7 +11146,7 @@
         await this.folderPrune(dir);
         await this.reload();
         HistorySheet.refresh();
-      } catch (err) { this.folderStatus = ui('history.folderCopyFailed'); console.warn('21Board: board history copy failed', err); }
+      } catch (err) { this.folderStatus = 'failed'; console.warn('21Board: board history copy failed', err); }
     },
     writeFolderReadme(dir) {
       return Link.writeNote(LINK_HISTORY_README, LINK_HISTORY_README_TEXT, dir);
@@ -11403,7 +11409,7 @@
     renderBoard() {
       const H = BoardHistory, metas = H.metas, now = this.now;
       let html = `<p class="hist-intro">${ui.html('history.sheet.intro')}</p>`;
-      if (H.undoable && H.undoable.until > Date.now()) html += `<div class="hist-undo"><span>${esc(H.undoable.label)}</span><button class="btn small primary" data-act="undo">${ui.html('common.undo')}</button></div>`;
+      if (H.undoable && H.undoable.until > Date.now()) html += `<div class="hist-undo"><span>${esc(ui('history.putBoardBack', { when: when(H.undoable.at) }))}</span><button class="btn small primary" data-act="undo">${ui.html('common.undo')}</button></div>`;
       if (H.unread) return html + `<p class="empty-note">${ui.html('history.sheet.readFailed')}</p><p><button class="btn" data-act="retry">${ui.html('common.tryAgain')}</button></p>` + this.renderFoot();
       if (!metas.length) return html + `<p class="empty-note">${ui.html('history.sheet.none')}</p>` + this.renderFoot();
       // The version most likely wanted after a disaster.

@@ -1829,11 +1829,11 @@ self.BOARD21_WORDS = {
       en: 'All of them are in Board history › Deleted pages for 30 days.' },
     'setup.done.deletedInOther': { note: 'Set-up’s last step, after the board came from another folder. {list} is the names of the pages, each in quotes. {n} counts them.', fill: { list: '“Math”' },
       en: { one: 'This device’s page {list} was deleted in your other folder.', other: 'This device’s pages {list} were deleted in your other folder.' } },
-    'setup.done.deletedInBefore': { note: 'Set-up’s last step, after the board came from another folder with the same name. {list} is the names of the pages, each in quotes. {n} counts them. {folder} is the folder’s name.', fill: { list: '“Math”', folder: '21Board' },
+    'setup.done.deletedInBefore': { note: 'Set-up’s last step, after the board came from another folder with the same name, {folder}. {list} names the pages, each in quotes, and {n} counts them.', fill: { list: '“Math”', folder: '21Board' },
       en: { one: 'This device’s page {list} was deleted in the “{folder}” folder this device used before.', other: 'This device’s pages {list} were deleted in the “{folder}” folder this device used before.' } },
-    'setup.done.deletedInFolder': { note: 'Set-up’s last step, after the board came from another folder. {list} is the names of the pages, each in quotes. {n} counts them. {folder} is the name of the folder this device used before.', fill: { list: '“Math”', folder: 'Room 12' },
+    'setup.done.deletedInFolder': { note: 'Set-up’s last step, after the board came from {folder}, the folder this device used before. {list} names the pages, each in quotes, and {n} counts them.', fill: { list: '“Math”', folder: 'Room 12' },
       en: { one: 'This device’s page {list} was deleted in your “{folder}” folder.', other: 'This device’s pages {list} were deleted in your “{folder}” folder.' } },
-    'setup.done.inDeleted': { note: 'Set-up’s last step, after the line about deleted pages. {n} counts them. Neither form shows the number. “Board history › Deleted pages” names a place in Board history. Use the same words as there.',
+    'setup.done.inDeleted': { note: 'Set-up’s last step, after the line about deleted pages. {n} counts them, and neither form shows it. Name Board history › Deleted pages as Board history does.',
       en: { one: 'It’s in Board history › Deleted pages for 30 days.', other: 'They’re in Board history › Deleted pages for 30 days.' } },
     'setup.done.pins': { note: 'Set-up’s last step, when the teacher’s pinned widgets came along to the other folder.',
       en: 'Your pins came along.' },
@@ -1899,7 +1899,7 @@ self.BOARD21_WORDS = {
       en: 'Full' },
     'setup.art.didntWork': { note: 'Tag beside a folder in set-up’s picture, when 21Board couldn’t make it.', max: 17,
       en: 'Didn’t work' },
-    'setup.pick.stepNew': { note: 'Set-up’s folder step, item 2 of a list, for a new folder. Match Chrome’s words for New folder. Keep “21Board” as it is. It names the folder.',
+    'setup.pick.stepNew': { note: 'Set-up’s folder step, item 2 of a list, for a new folder. Match Chrome’s words for New folder, and keep “21Board”, the folder’s name.',
       en: 'Tap <b>New folder</b>. Name it <b>21Board</b>, then open it.' },
     'setup.pick.stepHave': { note: 'Set-up’s folder step, item 2 of a list, for a folder the teacher has. Keep “21Board” as it is. It names the folder.',
       en: 'Open your <b>21Board</b> folder.' },
@@ -2051,9 +2051,9 @@ self.BOARD21_WORDS = {
       en: '{device} changed the theme to {theme}, the accent color to {accent}, and the default widget language to {lang}.' },
     'merge.styleAllCustom': { note: 'The same message for a custom accent color. {device} is the other device’s name, with a capital, such as The laptop. {theme} is the theme’s name as Settings shows it, and {lang} is the language’s own name.', fill: { device: 'The laptop', theme: 'Dark', lang: 'English' },
       en: '{device} changed the theme to {theme}, the accent color to a custom one, and the default widget language to {lang}.' },
-    'merge.broughtBack': { note: 'A Board Sync message when a page deleted here was brought back on another device. {name} is the page’s name. {names} is one or more device names.', fill: { name: 'Science', names: 'the laptop' },
+    'merge.broughtBack': { note: 'A Board Sync message when a page deleted here was brought back on another device. {name} is the page’s name. {names} is one or more device names, joined as a list.', fill: { name: 'Science', names: 'the laptop' },
       en: '“{name}” was brought back on {names}.' },
-    'merge.backAfterChange': { note: 'A Board Sync message when a page deleted here was changed on another device first. {name} is the page’s name. {names} is one or more device names.', fill: { name: 'Science', names: 'the laptop' },
+    'merge.backAfterChange': { note: 'A Board Sync message when a page deleted here was changed on another device first. {name} is the page’s name. {names} is one or more device names, joined as a list.', fill: { name: 'Science', names: 'the laptop' },
       en: '“{name}” is back. It was changed on {names} before the deletion reached it.' },
     'merge.undoFailed': { note: 'A message when Board Sync’s Undo can’t read the board.',
       en: 'Couldn’t undo that. Try again in a moment.' },
@@ -2134,4 +2134,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.']
 };
-self.BOARD21_WORDS_BUILD = '7669f5d5';
+self.BOARD21_WORDS_BUILD = 'ea2e81b6';
