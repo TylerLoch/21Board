@@ -38,11 +38,10 @@ Done:
 - Every widget but the district apps has its words in English, Spanish, Russian, and Ukrainian.
 - Each switches from its window menu. Settings sets the language new windows start in.
 - One font, Inter, draws all four languages.
-- The board's words for the Widget Picker, window menus, pages, pins, Lock, Export, Import, and most of Settings and
-  Board Sync are in one table, in English.
+- All of the board's words are in one table, in English.
 
 Next:
-- The board's own words. Its menus and Settings stay English for now.
+- The board's words in Spanish, Russian, and Ukrainian.
 
 ## 21Board apps
 

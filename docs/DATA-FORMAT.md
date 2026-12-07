@@ -972,7 +972,7 @@ with the board's records and never exported. Three object stores:
 | Store | Key | Value |
 | --- | --- | --- |
 | `meta` | `id` = `<b>:<at, 13 digits>:<tab id>` | what a version looks like (below), for lists, previews, and comparisons |
-| `body` | `id` | `{ id, exp }`: a full export of the board (as in a `.21board` file) with `instances[].createdAt`, `snapshot: {at, kind, label}`, and `media: {ref, look}` instead of the photo |
+| `body` | `id` | `{ id, exp }`: a full export of the board (as in a `.21board` file) with `instances[].createdAt`, `snapshot: {at, kind, label, why}`, and `media: {ref, look}` instead of the photo |
 | `photo` | `key` = `<addedAt>-<bytes>-<w>x<h>`, or `pic-<hash>-<length>` for a window's picture | each background photo once: `{ key, data, w, h, bytes, name, addedAt, thumb, lastUsed }`. Also each picture in a window's content once (below) |
 
 ```js
@@ -980,7 +980,8 @@ with the board's records and never exported. Three object stores:
 { v: 1, id, b, at, kind: "auto" | "open" | "manual" | "before" | "restored",
   reason: null | "reset" | "delete" | "close-all" | "emptied" | "photo" | "import" | "add" | "load" | "restore" | "window" | "erase"
         | "merge" | "undo" | "join" | "take" | "pin",
-  label, sig, uid, name, bytes, photo: "<key>" | null | "gone", pics: ["pic-…"],     // only with pictures
+  label, why: { code, values },                                                       // why: see "Labels" below
+  sig, uid, name, bytes, photo: "<key>" | null | "gone", pics: ["pic-…"],             // only with pictures
   thumb: { bg, pattern, shape, vw, vh, wins: [[ikey, x, y, w, h], …] },              // open windows, back to front
   wins: { "<ikey>": [open, createdAt, dataHash, confHash, dataLength, excerpt, maximized, wid, [pinWid, pinName]] },   // the last for a pinned window
   beforeBig, keepUntil, manual, manualLabel, folder, tab,
@@ -989,6 +990,27 @@ with the board's records and never exported. Three object stores:
 
 `excerpt` is a few words about the window's content, such as a Timer's `5 minutes`. A widget that isn't built in
 shows its text. One that isn't installed has none.
+
+**Labels.** `why` is the version's line as a code and its values, such as
+`{ code: "closePin", values: { name: "Spelling" } }` for "Before closing “Spelling”". Each value is a name as it read
+when saved, or a list of device names, with `""` for a device with no name. Board history writes the line when shown,
+in the board's language. `label` keeps the line as written when saved, 80 characters at most, for older 21Boards. A
+version with no `why`, such as one saved before 2026.12.07-4, shows its `label`. So does a code this 21Board doesn't
+know. A version the teacher saved has no `why`. Its name is in `label`, or in `manualLabel` when it was saved over a
+matching version. The copy in the Google Drive folder carries `why` in `snapshot`.
+
+**Codes.** Each code's line is the row `history.why.<code>` in board-words.js. `label` and each `excerpt` are saved in
+English, even with the pseudo language on.
+
+- `name`, a window's name: `reset`, `delete`, `emptied`, and `putBack`.
+- `name`, a pin's name: `pin`, `closePin`, `resetPin`, `unpin`, `deleteCopy`, `emptiedPin`, and `putBackPin`.
+- `file`, the file's name without `.21board`: `importFile` and `addFile`.
+- `folder`, the folder's name: `join` and `switch`. Switching folders saves `switch`.
+- `device`, the name of the device whose board it switched to: `switchFrom`.
+- `names`, a list of device names: `merge` and `undoSync`.
+- No values: `import`, `add`, `undoImport`, `undidImport`, `undoAdd`, `undidAdd`, `photoChange`, `photoRemove`,
+  `closeAll`, `empty`, `erase`, `undoErase`, `undidErase`, `emptiedWindow`, `undo`, `undid`, `undoBack`, `undidBack`,
+  `back`, and `wentBack`.
 
 Two entries are the same window when both have a `wid` and they're equal. When either has none (a version from before
 2026.11.29-5), their keys and `createdAt` must both be equal. So a window whose number moved keeps its history, and a

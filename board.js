@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.07-5';
-  const BOARD_BUILD = 'a1936808';
+  const BOARD_BUILD = '8113576d';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -135,7 +135,9 @@
   // page1: a new board's first page. pageN: a new page, by its place. copy: a duplicated page. anotherDevice: a copy's
   // device name when that device has none. (Merge.read compares "Page 1" itself, in the merge region.) dataName()
   // fills each {name} from vars.
-  const DATA_NAMES = { page1: 'Page 1', pageN: 'Page {n}', anotherDevice: 'another device', copy: '{name} (copy)', photo: 'Photo' };   // (photo: a background photo saved with no name)
+  // test: a widget uploaded in Developer mode (its record stays on this device), and testLabel its name when its file
+  // gives none.
+  const DATA_NAMES = { test: '{label} (test)', testLabel: 'Test widget', page1: 'Page 1', pageN: 'Page {n}', anotherDevice: 'another device', copy: '{name} (copy)', photo: 'Photo' };   // (photo: a background photo saved with no name)
   const dataName = (key, vars = {}) => DATA_NAMES[key].replace(/\{([A-Za-z0-9]+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m));
   // Board Sync's folder and file names, and its notes in the folder. Each device finds them by name.
   const LINK_ROOT = '21Board';               // the folder Board Sync makes in the one chosen (see Link.choose)
@@ -417,6 +419,7 @@
     ui.list = items => andList(items);   // (the English rule, "a, b, and c")
     ui.boot = (key, en) => (ui.has(key) ? ui(key) : en);   // words shown at start-up, when board-words.js may be missing
     ui.pseudo = on => { pseudo = !!on; };
+    ui.en = fn => { const was = pseudo; pseudo = false; try { return fn(); } finally { pseudo = was; } };   // (words that are saved: never in the pseudo language)
     ui.report = () => missed.slice();   // every row missing and every {name} left empty, once each
     return ui;
   })();
@@ -597,7 +600,7 @@
   function rebuildCatalog() {
     catalog = new Map(REGISTRY.map(a => [a.id, a]));
     for (const f of (LAB || NODEV ? [] : S.devFiles.values())) {
-      const widget = normalizeWidget({ id: f.id, name: f.name, entry: 'about:srcdoc', version: f.version, window: f.window, languages: f.languages, color: '#64748b', description: 'Uploaded test widget' }, { dev: true, sealed: true });
+      const widget = normalizeWidget({ id: f.id, name: f.name, entry: 'about:srcdoc', version: f.version, window: f.window, languages: f.languages, color: '#64748b', description: ui('dev.tileHint') }, { dev: true, sealed: true });
       if (widget && !catalog.has(widget.id)) catalog.set(widget.id, widget);
     }
   }
@@ -656,7 +659,7 @@
     async page(id) {
       const f = S.devFiles.get(id);
       let sdk;
-      try { sdk = await this.sdk(); } catch (err) { return this.note('This widget can’t start', 'Couldn’t load the widget SDK. Connect to the Internet, then reload.'); }
+      try { sdk = await this.sdk(); } catch (err) { return this.note(ui('dev.noSdkTitle'), ui('dev.noSdkText')); }
       const tag = `<script>${sdk.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')}</script>`;
       // (Inter once, after the policy, outside the file's own markup: a comment in the file can't swallow it. A slow
       // font doesn't hold up the start: after 1.5 s the widget starts without it, and gets it next time.)
@@ -673,9 +676,9 @@
     // What its window shows: its page, or a note if its page left (see Win.onFrameLoad) or it stopped
     // responding last time (see begin).
     async start(id, left) {
-      if (left) return this.note('This test widget left its page', 'A test widget can’t go to another address or reload. Upload its file again.');
+      if (left) return this.note(ui('dev.leftTitle'), ui('dev.leftText'));
       const html = await this.page(id);
-      return this.begin(id) ? html : this.note('This test widget wasn’t started', 'It stopped responding last time. Fix it, then upload it again.');
+      return this.begin(id) ? html : this.note(ui('dev.frozeTitle'), ui('dev.frozeText'));
     },
     // A file that hangs (an endless loop) can freeze the whole board where the browser runs it in the board's own
     // process (iPad Safari; Chrome where sandboxed frames aren't kept apart), and its window reopens on every
@@ -713,28 +716,28 @@
     // Reads an uploaded file and keeps it; its window opens, or its open windows start again with it.
     // Throws, with a message to show, if the file can't be used.
     async add(file, side) {
-      if (location.protocol === 'file:') throw new Error('To upload a widget, open 21Board from its web address.');
-      if (!/\.html?$/i.test(file.name || '') && file.type !== 'text/html') throw new Error('Choose the widget’s .html file.');
-      if (file.size > DEV_FILE_MAX) throw new Error(`This file is ${fmtBytes(file.size)}. A widget file can be at most 5 MB.`);
+      if (location.protocol === 'file:') throw new Error(ui('error.uploadFromDisk'));
+      if (!/\.html?$/i.test(file.name || '') && file.type !== 'text/html') throw new Error(ui('error.uploadNotHtml'));
+      if (file.size > DEV_FILE_MAX) throw new Error(ui('error.uploadTooBig', { size: fmtBytes(file.size) }));
       const src = await file.text();
-      if (src.includes('\0') || !/<[a-z!]/i.test(src)) throw new Error('This file isn’t a web page. Choose the widget’s .html file.');
+      if (src.includes('\0') || !/<[a-z!]/i.test(src)) throw new Error(ui('error.uploadNotPage'));
       // Its manifest block, if it has one. (A parsed copy: nothing in it runs or loads.)
       const doc = new DOMParser().parseFromString(src, 'text/html');
       let m = null;
       try { const el = doc.getElementById('board21-widget'); m = el && JSON.parse(el.textContent); } catch (e) { /* not valid JSON: as if there were none */ }
       if (!m || typeof m !== 'object' || Array.isArray(m)) m = {};
-      const label = String(m.name || doc.title || file.name.replace(/\.html?$/i, '')).trim().slice(0, 60) || 'Test widget';
+      const label = String(m.name || doc.title || file.name.replace(/\.html?$/i, '')).trim().slice(0, 60) || DATA_NAMES.testLabel;
       // 'dev-' and the widget's own id (or its name). (A registered widget with the same id would win: an upload
       // never stands in for one.)
       const slug = String(ID_RE.test(m.id || '') ? m.id : label).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '') || 'widget';
       const id = ('dev-' + slug).slice(0, 64).replace(/-+$/, '');
-      const rec = { id, name: label + ' (test)', file: String(file.name).slice(0, 120), size: file.size, src, version: String(m.version || '').slice(0, 40),
+      const rec = { id, name: dataName('test', { label }), file: String(file.name).slice(0, 120), size: file.size, src, version: String(m.version || '').slice(0, 40),
         window: m.window && typeof m.window === 'object' && !Array.isArray(m.window) ? m.window : null,
         languages: Array.isArray(m.languages) ? m.languages.slice(0, 8).map(String) : null, at: Date.now() };
       Writer.put(Keys.devfile(id), 'devfile', rec);
       this.forget(id);   // (a new upload starts, even if the last one froze the board)
       this.apply(id, rec);
-      if (Array.from(S.insts.values()).some(i => i.widgetId === id && i.open)) toast(`${rec.name} is updated.`);
+      if (Array.from(S.insts.values()).some(i => i.widgetId === id && i.open)) toast(ui('dev.updated', { name: rec.name }));
       else openWidget(id, { side });
     },
     remove(id) {
@@ -1684,7 +1687,7 @@
       const b = S.boardId, still = () => { if (b !== S.boardId) throw new Error(ui('error.photoPageChanged')); };
       const m = await this.process(file);
       still();
-      if (this.media()) { await BoardHistory.before('photo', 'Before changing the background photo'); still(); }
+      if (this.media()) { await BoardHistory.before('photo', { code: 'photoChange' }); still(); }
       const prev = this.settings();
       const look = { on: true, fit: prev ? prev.fit : 'fill', focus: { x: 0.5, y: 0.5 }, fade: prev ? prev.fade : 0 };
       S.media.set('background', m); S.media.set('background-look', look);
@@ -1701,7 +1704,7 @@
       this.render();
     },
     async remove() {
-      const beforeId = await BoardHistory.before('photo', 'Before removing the background photo');
+      const beforeId = await BoardHistory.before('photo', { code: 'photoRemove' });
       for (const n of ['background', 'background-look']) { S.media.delete(n); Writer.del(Keys.media(S.boardId, n)); }
       this.render();
       return beforeId;
@@ -3345,7 +3348,7 @@
       // (content a pin leaves out, as First/Then's own cards: Board history keeps it first, as it does for a pin's Close)
       if (this.leavesOut(ikey)) {
         const b = S.boardId;
-        await BoardHistory.before('pin', `Before pinning ${this.q(name)}`);
+        await BoardHistory.before('pin', { code: 'pin', values: { name } });
         if (S.boardId !== b || !can()) return null;
       }
       const i = S.insts.get(ikey);
@@ -3447,7 +3450,7 @@
       if (!S.insts.get(ikey)) return;
       // (content of its own, from an older release: Board history keeps it first; if it can't, the window stays, closed,
       // a regular one with that content, as one whose page's version failed does in an Unpin)
-      const own = this.ownContent(ikey), id = own ? await BoardHistory.before('close', `Before closing ${this.q(pin.inst.name)}`, { pins: [pin.inst.wid] }) : null;
+      const own = this.ownContent(ikey), id = own ? await BoardHistory.before('close', { code: 'closePin', values: { name: pin.inst.name } }, { pins: [pin.inst.wid] }) : null;
       if (S.boardId !== b || !S.insts.get(ikey)) return;
       if (own && !id && BoardHistory.enabled()) {
         await saveInst(ikey, Object.assign({}, S.insts.get(ikey), { pin: null, open: false }));
@@ -3470,7 +3473,7 @@
     async reset(ikey) {
       const inst = S.insts.get(ikey), pin = this.ofWin(ikey);
       if (!inst || !pin) return null;
-      const beforeId = await BoardHistory.before('reset', `Before resetting ${this.q(pin.inst.name)}`, { pins: [pin.inst.wid] });
+      const beforeId = await BoardHistory.before('reset', { code: 'resetPin', values: { name: pin.inst.name } }, { pins: [pin.inst.wid] });
       const cur = this.byWid(pin.inst.wid), now = S.insts.get(ikey);
       if (!cur || !now) return beforeId;
       const widget = getWidget(now.widgetId), def = widget ? defaultOuterSize(widget) : { w: now.rect.w, h: now.rect.h };
@@ -3539,7 +3542,7 @@
     async unpin(ikey) {
       const i0 = S.insts.get(ikey), pin0 = this.ofWin(ikey);
       if (!i0 || !pin0 || Lock.on()) return;
-      const failed = await this.keepFirst(pin0, 'unpin', `Before unpinning ${this.q(pin0.inst.name)}`, this.ownContent(ikey));
+      const failed = await this.keepFirst(pin0, 'unpin', { code: 'unpin', values: { name: pin0.inst.name } }, this.ownContent(ikey));
       const i = S.insts.get(ikey), pin = this.ofWin(ikey);
       if (!i || !pin || pin.inst.wid !== pin0.inst.wid || Lock.on()) return;
       // (this window's own content, which step 1 replaces, is in no version: nothing changes)
@@ -3592,7 +3595,7 @@
         actions: [{ label: ui('common.unpin'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] })) return null;
       const pin = this.byWid(wid);
       if (!pin || Lock.on()) return null;
-      return this.drop(pin, 'unpin', `Before unpinning ${this.q(pin.inst.name)}`);
+      return this.drop(pin, 'unpin', { code: 'unpin', values: { name: pin.inst.name } });
     },
     async drop(pin0, reason, label) {
       const failed = await this.keepFirst(pin0, reason, label);
@@ -3625,7 +3628,7 @@
         actions: [{ label: ui('common.delete'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] })) return;
       const pin = this.byWid(pin0.inst.wid);
       if (!pin) return;
-      const d = await this.drop(pin, 'delete', `Before deleting the copy of ${this.q(name)}`);
+      const d = await this.drop(pin, 'delete', { code: 'deleteCopy', values: { name } });
       if (!d) return;
       toast(ui('pin.deleteCopy.done', { name }), { noTranslate: true, action: ui('common.undo'), timeout: 15000, onAction: () => {
         if (Lock.on() || this.byWid(d.pin.inst.wid)) return;
@@ -3709,7 +3712,7 @@
     const inst = S.insts.get(ikey);
     if (!inst) return null;
     if (Pins.ofWin(ikey)) return Pins.reset(ikey);
-    const beforeId = await BoardHistory.before('reset', `Before resetting ${instName(inst.widgetId, inst.n)}`);
+    const beforeId = await BoardHistory.before('reset', { code: 'reset', values: { name: instName(inst.widgetId, inst.n) } });
     const widget = getWidget(inst.widgetId);
     const b = S.boardId;
     S.data.delete(ikey); S.conf.delete(ikey);
@@ -3725,7 +3728,7 @@
 
   async function deleteInstance(ikey, opts = {}) {
     const i0 = S.insts.get(ikey);
-    const beforeId = i0 && opts.history !== false ? await BoardHistory.before('delete', `Before deleting ${instName(i0.widgetId, i0.n)}`) : null;
+    const beforeId = i0 && opts.history !== false ? await BoardHistory.before('delete', { code: 'delete', values: { name: instName(i0.widgetId, i0.n) } }) : null;
     const b = S.boardId;
     const w = S.wins.get(ikey);
     if (w) { if (Menu.win === w) Menu.close(); w.destroy(); S.wins.delete(ikey); }
@@ -3737,7 +3740,7 @@
 
   async function closeAll() {
     const open = Array.from(S.insts.entries()).filter(([, i]) => i.open).map(([k]) => k);
-    const beforeId = open.length ? await BoardHistory.before('close-all', 'Before closing all windows') : null;
+    const beforeId = open.length ? await BoardHistory.before('close-all', { code: 'closeAll' }) : null;
     const was = new Map(open.map(k => [k, Object.assign({}, S.insts.get(k))]));
     await Promise.all(open.map(k => closeWin(k, { quiet: true })));
     // Undo reopens those windows where they were (their content was never touched; a running timer keeps running).
@@ -6622,7 +6625,7 @@
         <div class="btns"><button class="btn small" data-act="link-choose">${ui.html('sync.settings.change')}</button><button class="btn small" data-act="link-unlink">${ui.html('sync.settings.unlink')}</button></div></div>
       <div class="row stack"><label class="lbl" for="set-link-label">${ui.html('sync.deviceName')}</label>
         <input type="text" class="text-input" id="set-link-label" maxlength="40" value="${esc(dev.label)}" autocomplete="off" aria-describedby="set-link-label-hint"><div class="hint" id="set-link-label-hint">${ui.html('sync.deviceNameHint')}</div></div>
-      ${H.enabled() ? `<div class="row"><div><div class="lbl">${ui.html('sync.settings.historyCopies')}</div><div class="hint">${ui.html('sync.settings.historyCopiesHint')}${H.folderStatus ? ' ' + esc(H.folderStatus) : ''}</div></div>${sw('hist-folder', S.settings.historyFolder !== false, ui('sync.settings.historyCopies'))}</div>` : ''}`;
+      ${H.enabled() ? `<div class="row"><div><div class="lbl">${ui.html('sync.settings.historyCopies')}</div><div class="hint">${ui.html('sync.settings.historyCopiesHint')}${H.folderStatus ? ' ' + esc(ui('history.folderCopyFailed')) : ''}</div></div>${sw('hist-folder', S.settings.historyFolder !== false, ui('sync.settings.historyCopies'))}</div>` : ''}`;
   }
 
   // Where Board Sync can't work (Safari, Firefox, any browser on an iPad): one row that says where it does.
@@ -7177,7 +7180,7 @@
           if (ok === 'erase') {
             // (The question promised a way back: if the board as it is couldn't be kept, ask once more.)
             // (and every pin, and every entry of Recently unpinned: going back to it brings them back)
-            kept = await BoardHistory.before('erase', temp ? 'Before emptying the board' : 'Before erasing everything', { timeout: 3000, pins: 'all', unpinned: Pins.listed() });
+            kept = await BoardHistory.before('erase', { code: temp ? 'empty' : 'erase' }, { timeout: 3000, pins: 'all', unpinned: Pins.listed() });
             if (!kept && hist && (S.insts.size || BoardPhoto.media() || S.pins.size || Pins.listed().length) && !await dialog({ title: temp ? ui('settings.empty.anywayAsk') : ui('settings.erase.anywayAsk'), message: ui('common.unsavedNoUndo'),
               actions: [{ label: temp ? ui('settings.empty.anyway') : ui('settings.erase.anyway'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] })) break;
           } else await BoardHistory.clearAll();
@@ -7198,7 +7201,7 @@
           this.render();
           if (!temp) { this.close(); Welcome.show(); }
           toast(temp ? ui('settings.empty.done') + (temp === 'unopened' ? ' ' + ui('settings.empty.doneUntouched') : '') : ui('settings.erase.done'), !temp && kept ? { action: ui('settings.erase.goBack'), timeout: 20000,
-            onAction: async () => { if (await BoardHistory.restore(kept, { undo: true, what: 'erasing everything' }) !== false) Welcome.done(); } } : {});
+            onAction: async () => { if (await BoardHistory.restore(kept, { undo: true, what: 'erase' }) !== false) Welcome.done(); } } : {});
           break;
         }
       }
@@ -7655,14 +7658,14 @@
     Lock.letGo();   // ("Unlock and open": now, section 12b)
     if (mode === 'page') return openAsPages(parsed.pages || [parsed], file, false);
     try {
-      const label = `${mode === 'replace' ? 'Before importing' : 'Before adding windows from'} “${file.name.replace(/\.21board$/i, '')}”`;
+      const label = { code: mode === 'replace' ? 'importFile' : 'addFile', values: { file: file.name.replace(/\.21board$/i, '') } };   // (Board history saves the code; its line is written when shown)
       const replace = mode === 'replace';
       const opened = () => Array.from(S.insts.values()).filter(i => i.open).length, before = opened();   // (Add: a district app's window isn't added twice)
       // (Board Sync: no round runs while it is put on the board, see Link.swap; then one syncs it.)
       const pins = { added: [], replaced: [] };
       const undoId = await Link.swap(() => applyImport(parsed, mode, { uid: replace ? uid : null, keepCreated: replace, photo: 'file', history: { reason: replace ? 'import' : 'add', label }, pins: replace ? 'take' : 'keep', added: pins.added, replaced: pins.replaced }));
       if (Link.supported) Link.changed([Keys.board(S.boardId)]);
-      const added = opened() - before, undo = undoAction(undoId, replace ? 'the import' : 'adding windows', pins);
+      const added = opened() - before, undo = undoAction(undoId, replace ? 'import' : 'add', pins);
       // (its Undo puts back the theme, accent and default widget language the file replaced too, chosen again here, so
       // that with Board Sync it reaches the other devices: going back in Board history never changes them)
       const back = {};
@@ -7704,7 +7707,7 @@
     // (Replace all pages: a version of the page shown first, with every pin it takes, §4.19)
     if (replace && !quiet && file) {
       const takes = Array.from(new Set(list.flatMap(x => (x.pinned || []).map(P => P.wid)))).filter(w => Pins.byWid(w));
-      await BoardHistory.before('import', `Before importing “${file.name.replace(/\.21board$/i, '')}”`, takes.length ? { pins: takes } : {});
+      await BoardHistory.before('import', { code: 'importFile', values: { file: file.name.replace(/\.21board$/i, '') } }, takes.length ? { pins: takes } : {});
     }
     Pages.busy = true;
     let failed = null;
@@ -7749,7 +7752,7 @@
     const b = S.boardId;
     let undoId = null;
     if (opts.history !== false) {
-      const h = opts.history || (mode === 'add' ? { reason: 'add', label: 'Before adding windows from a file' } : { reason: 'import', label: 'Before importing a board' });
+      const h = opts.history || (mode === 'add' ? { reason: 'add', label: { code: 'add' } } : { reason: 'import', label: { code: 'import' } });
       const takes = opts.pins === 'take' && p.kind === 'full' ? (p.pinned || []).map(P => P.wid).filter(w => Pins.byWid(w)) : [];
       undoId = await BoardHistory.before(h.reason, h.label, Object.assign({ target: h.target }, opts.mustSnapshot ? { timeout: 30000 } : {}, takes.length ? { pins: takes } : {}));
       if (!undoId && opts.mustSnapshot && BoardHistory.enabled() && (S.insts.size || BoardPhoto.media())) {   // (an empty board has nothing to lose)
@@ -8322,7 +8325,7 @@
             return true;
           }
           if (got === 'cancel' || !SetupUI.on) { SetupUI.close(); return false; }
-          note = got === 'error' ? ui('sync.chooseFailed') : got === 'abort' ? ui('sync.chooseNone') : '';
+          note = got === 'error' ? () => ui('sync.chooseFailed') : got === 'abort' ? () => ui('sync.chooseNone') : '';
         }
       } finally {
         if (!linked) this.afterDecide = null;
@@ -8361,36 +8364,38 @@
         if (inSetup) SetupUI.show({ step: 'look', looking: h.name });
         const look = await this.peek(h);
         if (look.history || look.photos) {   // (a folder can't reach the one it's in: the teacher picks that)
-          const title = ui('sync.choose.wrongFolder', { folder: look.history ? LINK_HISTORY : LINK_PHOTOS }), line = ui('sync.choose.wrongFolderLine');
-          const again = await ask({ kind: look.history ? 'history' : 'photos', folder: h.name, title, line, main: { label: ui('common.chooseAgain'), value: true } },
-            { title, message: line, actions: [{ label: ui('common.chooseAgain'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
+          const title = () => ui('sync.choose.wrongFolder', { folder: look.history ? LINK_HISTORY : LINK_PHOTOS }), line = () => ui('sync.choose.wrongFolderLine'), choose = () => ui('common.chooseAgain');
+          const again = await ask({ kind: look.history ? 'history' : 'photos', folder: h.name, title, line, main: { label: choose, value: true } },
+            { title: title(), message: line(), actions: [{ label: choose(), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
           if (again === true) continue;   // (this tap opens the picker again)
           return out(again);
         }
         if (look.subs && look.subs.length > 1) {
           // Two devices each made a 21Board folder before Google Drive brought the other's: the one with device files first.
-          const names = look.subs.map(x => x.name), title = ui('sync.choose.twoTitle'), line = ui('sync.choose.twoLine');
-          const pick = await ask({ kind: 'two', folder: h.name, names, marks: look.marks || [], title, line, main: { label: ui('sync.choose.use', { folder: names[0] }), value: 1 }, alts: names.slice(1).map((n, i) => ({ label: ui('sync.choose.use', { folder: n }), value: i + 2 })) },
-            { title, message: line, actions: names.map((n, i) => ({ label: ui('sync.choose.use', { folder: n }), value: i + 1, kind: i ? '' : 'primary' })).concat([{ label: ui('common.cancel'), value: null }]) });
+          const names = look.subs.map(x => x.name), title = () => ui('sync.choose.twoTitle'), line = () => ui('sync.choose.twoLine'), use = n => () => ui('sync.choose.use', { folder: n });
+          const pick = await ask({ kind: 'two', folder: h.name, names, marks: look.marks || [], title, line, main: { label: use(names[0]), value: 1 }, alts: names.slice(1).map((n, i) => ({ label: use(n), value: i + 2 })) },
+            { title: title(), message: line(), actions: names.map((n, i) => ({ label: use(n)(), value: i + 1, kind: i ? '' : 'primary' })).concat([{ label: ui('common.cancel'), value: null }]) });
           if (typeof pick !== 'number') return out(pick);
           h = look.subs[pick - 1];
         } else if (look.sub) {
-          const title = ui('sync.choose.insideTitle', { name: look.sub.name, folder: h.name }), line = ui('sync.choose.insideLine');
-          const pick = await ask({ kind: 'inside', folder: h.name, sub: look.sub.name, title, line, main: { label: ui('sync.choose.use', { folder: look.sub.name }), value: 'sub' }, alts: [{ label: ui('sync.choose.useItself', { folder: h.name }), value: 'this' }] },
-            { title, message: line, actions: [{ label: ui('sync.choose.use', { folder: look.sub.name }), value: 'sub', kind: 'primary' }, { label: ui('sync.choose.useItself', { folder: h.name }), value: 'this' }, { label: ui('common.cancel'), value: null }] });
+          const title = () => ui('sync.choose.insideTitle', { name: look.sub.name, folder: h.name }), line = () => ui('sync.choose.insideLine');
+          const use = () => ui('sync.choose.use', { folder: look.sub.name }), itself = () => ui('sync.choose.useItself', { folder: h.name });
+          const pick = await ask({ kind: 'inside', folder: h.name, sub: look.sub.name, title, line, main: { label: use, value: 'sub' }, alts: [{ label: itself, value: 'this' }] },
+            { title: title(), message: line(), actions: [{ label: use(), value: 'sub', kind: 'primary' }, { label: itself(), value: 'this' }, { label: ui('common.cancel'), value: null }] });
           if (pick !== 'sub' && pick !== 'this') return out(pick);
           if (pick === 'sub') h = look.sub;
         } else if (look.other) {
-          const title = ui('sync.choose.otherTitle', { folder: h.name }), line = ui('sync.choose.otherLine', { folder: h.name });
-          const pick = await ask({ kind: 'other', folder: h.name, title, line, main: { label: ui('sync.choose.make'), value: 'make' }, alts: [{ label: ui('sync.choose.useAnyway', { folder: h.name }), value: 'this' }, { label: ui('common.chooseAgain'), value: 'again' }] },
-            { title, message: line, actions: [{ label: ui('sync.choose.make'), value: 'make', kind: 'primary' }, { label: ui('sync.choose.useAnyway', { folder: h.name }), value: 'this' }, { label: ui('common.chooseAgain'), value: 'again' }, { label: ui('common.cancel'), value: null }] });
+          const title = () => ui('sync.choose.otherTitle', { folder: h.name }), line = () => ui('sync.choose.otherLine', { folder: h.name });
+          const make = () => ui('sync.choose.make'), anyway = () => ui('sync.choose.useAnyway', { folder: h.name }), choose = () => ui('common.chooseAgain');
+          const pick = await ask({ kind: 'other', folder: h.name, title, line, main: { label: make, value: 'make' }, alts: [{ label: anyway, value: 'this' }, { label: choose, value: 'again' }] },
+            { title: title(), message: line(), actions: [{ label: make(), value: 'make', kind: 'primary' }, { label: anyway(), value: 'this' }, { label: choose(), value: 'again' }, { label: ui('common.cancel'), value: null }] });
           if (pick !== 'make' && pick !== 'this' && pick !== 'again') return out(pick);
           if (pick === 'again') continue;   // (this tap opens the picker again)
           if (pick === 'make') {
             try { h = await h.getDirectoryHandle(LINK_ROOT, { create: true }); } catch (err) {
               console.warn('21Board: couldn’t make a folder in the folder chosen', err);
               const n = err && err.name, q = SetupUI.failQ(/^(NoModificationAllowed|NotAllowed|Security)Error$/.test(n) ? 'view' : n === 'QuotaExceededError' ? 'full' : 'fail', h.name);
-              const again = await ask(q, { title: q.title, message: q.line, actions: [{ label: q.main.label, value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
+              const again = await ask(q, { title: q.title(), message: q.line(), actions: [{ label: q.main.label(), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
               if (again === true) continue;
               return out(again);
             }
@@ -8474,29 +8479,33 @@
       if (!this.dir) { if (alone) SetupUI.close(); return; }
       const L = this.linked || {}, name = this.dir.name;
       this.welcoming = false;   // (a board that arrives after this is said with a toast)
-      const pages = n => `${n} page${n === 1 ? '' : 's'}`;
-      const board = L.from ? `The ${L.pages ? `${L.pages}-page ` : ''}board from ${L.from} is here.` : '';
+      // (L.from: the other device's name, '' when it has none, or null with no other device. See linkedSay.)
+      // (Each line is drawn as it shows, in the language then: see SetupUI.say.)
+      const board = () => L.from == null ? '' : L.from ? (L.pages ? ui('setup.done.boardFromPages', { n: L.pages, from: L.from }) : ui('setup.done.boardFrom', { from: L.from }))
+        : L.pages ? ui('setup.done.boardFromPagesAnother', { n: L.pages }) : ui('setup.done.boardFromAnother');
       const d = { kind: 'seed', lines: [], next: '', warn: '', folder: name };
-      if (this.problem() === 'missing') { d.kind = 'wait'; d.lines.push('Google Drive is still bringing the folder to this device. 21Board keeps looking.'); }
-      else if (got.readOnly) { d.kind = 'readonly'; d.warn = 'You can only view this folder. Changes made here stay on this device.'; d.lines.push('Changes from your other devices still show here.'); }
-      else if (!L.mode || L.mode === 'wait') { d.kind = 'wait'; d.lines.push('Google Drive is still bringing your board. It shows up here by itself.'); }
+      if (this.problem() === 'missing') { d.kind = 'wait'; d.lines.push(() => ui('setup.done.folderComing')); }
+      else if (got.readOnly) { d.kind = 'readonly'; d.warn = () => ui('setup.done.viewOnly'); d.lines.push(() => ui('setup.done.viewOnlyLine')); }
+      else if (!L.mode || L.mode === 'wait') { d.kind = 'wait'; d.lines.push(() => ui('setup.done.boardComing')); }
       else if (L.mode === 'seed') {
-        d.lines.push(L.empty ? `Your “${name}” folder is ready.` : `Your board is in your “${name}” folder now.`);
-        d.next = 'On your other device, set up Board Sync and choose this same folder.' + (L.empty ? ' Its board then shows up here.' : '');
+        d.lines.push(() => L.empty ? ui('setup.done.folderReady', { folder: name }) : ui('setup.done.boardInFolder', { folder: name }));
+        d.next = () => L.empty ? ui('setup.done.otherDeviceEmpty') : ui('setup.done.otherDevice');
       }
-      else if (L.mode === 'carry') { d.kind = 'carry'; d.lines.push('This device syncs again. Changes made here while it was unlinked are added to the board.'); }
-      else if (L.mode === 'join') { d.kind = 'join'; d.lines.push(board + (L.added ? ` This device’s ${L.added === 1 ? 'page was' : pages(L.added) + ' were'} added at the end.` : '')); }
+      else if (L.mode === 'carry') { d.kind = 'carry'; d.lines.push(() => ui('setup.done.carry')); }
+      else if (L.mode === 'join') { d.kind = 'join'; d.lines.push(() => `${board()}${L.added ? ` ${ui('setup.done.added', { n: L.added })}` : ''}`); }
       else if (L.mode === 'take') {
         d.kind = 'take';
-        // (both folders are often called 21Board, as set-up suggests: then "the one this device used before")
-        const where = !L.other ? 'your other folder' : L.other === name ? `the “${L.other}” folder this device used before` : `your “${L.other}” folder`;
-        // (a page deleted there, brought back here by its Undo after Unlink, say: not "still in" it)
-        const gone = L.goneThere || [], them = andList(gone.map(n => `“${n}”`)), one = gone.length === 1;
-        d.lines.push(board + (!L.switched ? '' : !gone.length ? ` This device’s other pages are still in ${where}. They’re also in Board history › Deleted pages for 30 days.`
-          : L.keptThere ? ` This device’s other pages are still in ${where}. ${them} ${one ? 'was' : 'were'} deleted there. All of them are in Board history › Deleted pages for 30 days.`
-          : ` This device’s ${one ? 'page' : 'pages'} ${them} ${one ? 'was' : 'were'} deleted in ${where}. ${one ? 'It’s' : 'They’re'} in Board history › Deleted pages for 30 days.`) + (L.pins ? ' Your pins came along.' : ''));
+        // (both folders are often called 21Board, as set-up suggests: then "the one this device used before". A page
+        // deleted there, brought back here by its Undo after Unlink, say: not "still in" it. Each place is a whole row.)
+        const gone = L.goneThere || [], n = gone.length, list = () => ui.list(gone.map(x => `“${x}”`));
+        const stillIn = () => !L.other ? ui('setup.done.stillInOther') : L.other === name ? ui('setup.done.stillInBefore', { folder: L.other }) : ui('setup.done.stillInFolder', { folder: L.other });
+        const deletedIn = () => !L.other ? ui('setup.done.deletedInOther', { list: list(), n }) : L.other === name ? ui('setup.done.deletedInBefore', { list: list(), folder: L.other, n }) : ui('setup.done.deletedInFolder', { list: list(), folder: L.other, n });
+        const rest = () => !L.switched ? '' : !n ? ` ${stillIn()} ${ui('setup.done.alsoInDeleted')}`
+          : L.keptThere ? ` ${stillIn()} ${ui('setup.done.deletedThere', { list: list(), n })} ${ui('setup.done.allInDeleted')}`
+          : ` ${deletedIn()} ${ui('setup.done.inDeleted', { n })}`;
+        d.lines.push(() => `${board()}${rest()}${L.pins ? ` ${ui('setup.done.pins')}` : ''}`);
       }
-      if (bare) { toast('Board Sync is on.'); return d.kind; }
+      if (bare) { toast(ui('setup.done.toast')); return d.kind; }
       // This device's name, as the others say it ("Updated from the laptop."): 21Board's guess (see guess) or the name
       // it has, kept or changed with a tap (LINK_NAMES) or typed. The field gets the keyboard only on a device without
       // a touch screen: on a smartboard or an iPad, that would bring up the on-screen keyboard unasked. A name in the
@@ -8512,7 +8521,7 @@
       const f = $('#ss-name'), quick = $$('#sync-setup .name-quick button'), note = $('#ss-twin');
       const mark = () => {   // (as the teacher types too)
         for (const b of quick) b.setAttribute('aria-pressed', String(b.dataset.name === same(f.value)));
-        const v = same(f.value), twin = v && others.find(n => same(n) === v), line = twin ? `Another device in this folder is called “${twin}” too.` : '';
+        const v = same(f.value), twin = v && others.find(n => same(n) === v), line = twin ? ui('setup.done.twin', { name: twin }) : '';
         note.hidden = !twin;
         if (note.textContent !== line) note.textContent = line;   // (emptied when hidden: a screen reader reads it with the field even then)
         SetupUI.devArt(f.value);
@@ -8887,8 +8896,8 @@
         // (a take's own page shown then, removed here at the next round, is labelled as the switch too)
         const top = Object.values(files).filter(f => f.dev !== me).sort((a, b) => b.at - a.at)[0];
         const switching = mode === 'take' || Object.values(pages).every(p => p.here);
-        const label = mode === 'join' ? `Before joining “${this.dir.name}”` : switching ? (sync.other && sync.other === this.dir.name && top && top.devName ? `Before switching to the board from ${top.devName}` : `Before switching to “${this.dir.name}”`)
-          : `Before changes from ${names}`;
+        const label = mode === 'join' ? { code: 'join', values: { folder: this.dir.name } } : switching ? (sync.other && sync.other === this.dir.name && top && top.devName ? { code: 'switchFrom', values: { device: top.devName } } : { code: 'switch', values: { folder: this.dir.name } })
+          : { code: 'merge', values: { names: plan.summary.from.length ? plan.summary.from.map(d => String(this.names()[d] || '')) : [''] } };   // (device names, '' for one with no name: whyText joins them when shown)
         const histOf = {};
         for (const uid of Object.keys(pages)) histOf[uid] = (ledger.mine[uid] || {}).hist || null;
         // (its own time limit, not what is left of the round's: a page whose version isn't saved in time is held, as one
@@ -9029,7 +9038,7 @@
       const mine = Object.keys(stamped.mine || {}).filter(uid => !stamped.mine[uid].gone && uid !== Merge.PIN_UID);
       const PM = (stamped.mine || {})[Merge.PIN_UID], pins = mode === 'take' && PM ? Object.keys(PM.w || {}).length : 0;   // (the pins a take brought)
       const theirs = new Set(others.flatMap(f => (f.uids || []).concat(f.peer ? Array.from(f.peer.gone.pages.keys()) : [])));   // (and pages the folder deleted)
-      return { mode, from: top ? top.devName || 'another device' : '', pages: top ? top.pages : 0, empty: !mine.length,
+      return { mode, from: top ? top.devName || '' : null, pages: top ? top.pages : 0, empty: !mine.length,
         added: mode === 'join' ? mine.filter(uid => !theirs.has(uid)).length : 0, other: sync.other || null, switched: !!sync.switched, goneThere: sync.goneThere || [], keptThere: sync.keptThere || 0, pins };
     },
     // Notes what this look found of each device (for the status and the idle test): its name, when it last
@@ -9817,9 +9826,6 @@
   // open it has Escape and Tab (initUI), and a paste or a drop opens nothing.
   const SS_FOLD = '<svg class="pk-f" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
   const SS_FOLD_NEW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5.5M9.25 13.75h5.5"/></svg>';
-  const SS_LEAD = 'Use one board on your laptop and smartboard. It’s stored in your Google Drive.';
-  const SS_COTEACH = 'Co-teaching? Share this folder with your <span class="nobr">co-teacher</span> as an Editor.';   // (never split at its hyphen)
-  const SS_SOON = 'Changes show up on your other devices in about a minute.';
   const SetupUI = {
     on: false, el: null, st: { step: 'start' }, first: null, from: 'settings', resolve: null, vals: [], back: null,
     // first: null until a tile on the first step is chosen; true for Make a 21Board folder, false for Already have a folder.
@@ -9862,6 +9868,18 @@
       dialogBack(this.back); this.back = null;   // (Set up… in Settings, or the welcome's Sync your board)
     },
     show(st) { this.st = st; this.render(); },
+    // Its words again (the pseudo language). On the last step, the name field, its three buttons, and the line under
+    // it stay the elements Link.welcome listens to, so a name being typed is kept. The buttons take their new words,
+    // and the field's input event writes the line again.
+    label() {
+      if (!this.on) return;
+      const ids = ['#ss-name', '#ss-twin'], kept = ids.map(s => $(s, this.el)), quick = $$('.name-quick button', this.el), had = document.activeElement;
+      this.render();
+      kept.forEach((old, i) => { const now = old && $(ids[i], this.el); if (now) now.replaceWith(old); });
+      $$('.name-quick button', this.el).forEach((now, i) => { const old = quick[i]; if (old) { old.innerHTML = now.innerHTML; now.replaceWith(old); } });
+      if (kept[0] && kept[0].isConnected) kept[0].dispatchEvent(new Event('input'));
+      if (had && had !== document.activeElement && had.isConnected) had.focus({ preventScroll: true });
+    },
     ask(st) {
       if (this.resolve) this.resolve(null);
       this.show(st);
@@ -9903,7 +9921,7 @@
       if (twin && longest) {   // (a stand-in for the line: the line itself is read aloud when it changes)
         twin.style.display = 'none';
         probe = document.createElement('div'); probe.className = 'ss-twin'; probe.setAttribute('aria-hidden', 'true');
-        probe.textContent = `Another device in this folder is called “${longest}” too.`;
+        probe.textContent = ui('setup.done.twin', { name: longest });
         twin.after(probe);
       }
       const over = () => body.scrollHeight > body.clientHeight + 1;
@@ -9912,11 +9930,14 @@
       if (probe) { probe.remove(); twin.style.display = ''; }
     },
     btn(label, value, cls = '', attrs = '') { this.vals.push(value); return `<button type="button" class="btn ${cls}" data-ss="${this.vals.length - 1}"${attrs}>${label}</button>`; },
+    // A word kept in a step (a question's, a note, the last step's lines) is a function that draws it, so each render,
+    // and boardPseudo's, says it in the language then.
+    say(w) { return typeof w === 'function' ? w() : w || ''; },
     // The question after a 21Board folder couldn't be made in the folder picked (choose): 'view', 'full', or 'fail'.
     failQ(kind, folder) {
-      const title = kind === 'view' ? `You can only view “${folder}”` : kind === 'full' ? 'Google Drive is full' : 'Couldn’t make the folder';
-      const line = kind === 'view' ? 'Choose a folder you can change, such as one in My Drive.' : kind === 'full' ? 'Make room in Google Drive, or choose another folder.' : 'Try again, or choose another folder.';
-      return { kind, folder, title, line, main: { label: 'Choose again…', value: true } };
+      const title = () => kind === 'view' ? ui('setup.fail.viewTitle', { folder }) : kind === 'full' ? ui('setup.fail.fullTitle') : ui('setup.fail.otherTitle');
+      const line = () => kind === 'view' ? ui('setup.fail.viewLine') : kind === 'full' ? ui('setup.fail.fullLine') : ui('setup.fail.otherLine');
+      return { kind, folder, title, line, main: { label: () => ui('common.chooseAgain'), value: true } };
     },
     // This device in the picture, from its name: 'laptop', 'desktop', 'smartboard', or '' (another name: "This device").
     devKind(label) { const l = String(label || ''); return /smartboard/i.test(l) ? 'smartboard' : /laptop/i.test(l) ? 'laptop' : /desktop/i.test(l) ? 'desktop' : ''; },
@@ -9944,12 +9965,12 @@
       const topShape = desk
         ? `<rect class="${tc}" x="72" y="8" width="156" height="96" rx="7"/>${scr(tc, 81, 17, 138, 78)}<path class="${tc}" d="M150 104v14m-32 0h64"/>`
         : `<rect class="${tc}" x="72" y="10" width="156" height="98" rx="7"/>${scr(tc, 81, 19, 138, 80)}<path class="${tc}" d="M52 114h196l-12 13H64z"/>`;
-      const sub = (on, other) => on ? 'This device' : o.next && other ? 'Next' : '';
-      const subT = me === '' ? '' : sub(top, sb), subB = me === '' ? (o.next ? 'Next' : '') : sub(sb, top);
+      const sub = (on, other) => on ? 'me' : o.next && other ? 'next' : '';   // (codes: words() shows their words)
+      const subT = me === '' ? '' : sub(top, sb), subB = me === '' ? (o.next ? 'next' : '') : sub(sb, top);
       // (a name in the middle of its screen, with its second line under it)
       const words = (cy, name, s, cls, big) => {
         const b = big ? ' big' : '';
-        return s ? `<text class="nm${cls}${b}" x="150" y="${cy - (big ? 8 : 6)}">${name}</text><text class="sub${s === 'Next' ? ' nx' : ''}${b}" x="150" y="${cy + (big ? 24 : 20)}">${s}</text>`
+        return s ? `<text class="nm${cls}${b}" x="150" y="${cy - (big ? 8 : 6)}">${name}</text><text class="sub${s === 'next' ? ' nx' : ''}${b}" x="150" y="${cy + (big ? 24 : 20)}">${s === 'next' ? ui.html('setup.art.next') : ui.html('setup.device.me')}</text>`
           : `<text class="nm${cls}${b}" x="150" y="${cy + (big ? 9 : 7)}">${name}</text>`;
       };
       // (the arrows: both ways, or toward this device only)
@@ -9959,12 +9980,12 @@
       const tickB = (sb && !o.wait) || ((o.both || o.wait) && top) ? tick(290, 360) : '';
       return `<svg class="ss-dev tall${o.busy || o.wait ? ' busy' : ''}" viewBox="-10 -10 320 534" aria-hidden="true">
         ${topShape}
-        ${words(desk ? 56 : 59, desk ? 'Desktop' : me === '' ? 'This device' : 'Laptop', subT, me === '' ? ' me' : '', false)}
+        ${words(desk ? 56 : 59, desk ? ui.html('setup.device.desktop') : me === '' ? ui.html('setup.device.me') : ui.html('setup.device.laptop'), subT, me === '' ? ' me' : '', false)}
         <path class="fold" d="M96 199a7 7 0 0 1 7-7h25l9 10h60a7 7 0 0 1 7 7v50a7 7 0 0 1-7 7H103a7 7 0 0 1-7-7z"/>
         <text class="fold-t" x="150" y="241">21Board</text>
-        <text class="lb" x="150" y="294">Google Drive</text>
+        <text class="lb" x="150" y="294">${ui.html('setup.google.drive')}</text>
         <rect class="${bc}" x="10" y="360" width="280" height="158" rx="9"/>${scr(bc, 21, 371, 258, 127)}${bc.includes('next') ? '' : '<circle class="dot" cx="150" cy="509" r="2.6"/>'}
-        ${words(435, 'Smartboard', subB, '', true)}
+        ${words(435, ui.html('setup.device.smartboard'), subB, '', true)}
         <path class="arr" d="${arr}"/>
         ${tickT}${tickB}
       </svg>`;
@@ -9976,32 +9997,32 @@
       const t = n => `<span class="pk-tag">${n}</span>`, made = first === true;
       const ph = w => `<div class="pk-row ph"><i class="pk-fi"></i><i class="pk-bar ${w}"></i></div>`;
       return `<div class="ss-pk tall" aria-hidden="true">
-        <div class="pk-top">${t(1)}<span class="pk-c">Google Drive</span><span class="pk-sep">›</span><span class="pk-c">My Drive</span><span class="pk-sep">›</span></div>
+        <div class="pk-top">${t(1)}<span class="pk-c">${ui.html('setup.google.drive')}</span><span class="pk-sep">›</span><span class="pk-c">${ui.html('setup.google.myDrive')}</span><span class="pk-sep">›</span></div>
         <div class="pk-here${made ? ' new' : ''}">${SS_FOLD}<span>21Board</span>${made ? '' : t(2)}</div>
-        <div class="pk-list">${first === false ? ph('w1') + ph('w2') + ph('w3') : '<div class="pk-empty">No files</div>'}</div>
-        <div class="pk-foot"><span class="pk-b${made ? ' on' : first === false ? ' off' : ''}">${svg('plus')}New folder</span>${made ? t(2) : ''}<span class="pk-gap"></span><span class="pk-b pri">Open</span>${t(3)}</div>
+        <div class="pk-list">${first === false ? ph('w1') + ph('w2') + ph('w3') : `<div class="pk-empty">${ui.html('setup.google.noFiles')}</div>`}</div>
+        <div class="pk-foot"><span class="pk-b${made ? ' on' : first === false ? ' off' : ''}">${svg('plus')}${ui.html('setup.google.newFolder')}</span>${made ? t(2) : ''}<span class="pk-gap"></span><span class="pk-b pri">${ui.html('setup.google.open')}</span>${t(3)}</div>
       </div>
-      <div class="pk-ask" aria-hidden="true"><span class="pk-then">Then</span><div class="pk-box"><i class="pk-bar w4"></i><i class="pk-bar w2"></i><div class="pk-bfoot"><span class="pk-b pri">Allow</span>${t(3)}</div></div></div>`;
+      <div class="pk-ask" aria-hidden="true"><span class="pk-then">${ui.html('setup.art.then')}</span><div class="pk-box"><i class="pk-bar w4"></i><i class="pk-bar w2"></i><div class="pk-bfoot"><span class="pk-b pri">${ui.html('setup.google.allow')}</span>${t(3)}</div></div></div>`;
     },
     // A folder question's picture, in a tall Google Drive window: the folder picked, and the one to use outlined. Plain
     // words beside the folders, not buttons.
     artQ(q) {
-      const tag = w => `<span class="fq-tag">${w}</span>`, ok = tag('This one'), you = tag('You picked');
+      const tag = w => `<span class="fq-tag">${w}</span>`, ok = tag(ui.html('setup.art.thisOne')), you = tag(ui.html('setup.art.youPicked'));
       const row = (name, cls, chip, kid, icon = SS_FOLD) => `<div class="fq-row ${cls}${kid ? ' kid' : ''}">${icon}<span class="fq-t"><span class="fq-n">${esc(name)}</span>${chip || ''}</span></div>`;
       const fnew = SS_FOLD_NEW.replace('<svg', '<svg class="pk-f"'), n = q.folder;
       let rows = '';
       if (q.kind === 'history' || q.kind === 'photos') rows = row('21Board', 'good', ok) + row(n, 'bad', you, true);
       else if (q.kind === 'inside') rows = row(n, 'bad', you) + row(q.sub, 'good', ok, true);
-      else if (q.kind === 'other') rows = row(n, 'bad', you) + row('21Board', 'good new', tag('New'), true, fnew);
+      else if (q.kind === 'other') rows = row(n, 'bad', you) + row('21Board', 'good new', tag(ui.html('setup.art.new')), true, fnew);
       else if (q.kind === 'two') {
         const marked = (q.marks || []).filter(Boolean).length === 1;   // (only when exactly one has a device file)
-        rows = row(n, 'plain', '') + q.names.map((x, i) => row(x, i === 0 ? 'good' : 'bad', marked && q.marks[i] ? tag('Has your board') : '', true)).join('');
+        rows = row(n, 'plain', '') + q.names.map((x, i) => row(x, i === 0 ? 'good' : 'bad', marked && q.marks[i] ? tag(ui.html('setup.art.hasBoard')) : '', true)).join('');
       }
-      else if (q.kind === 'view') rows = row(n, 'bad', tag('View only')) + row('My Drive', 'plain', '') + row('21Board', 'good', ok, true);
-      else if (q.kind === 'full') rows = row(n, 'plain', '') + row('21Board', 'bad new', tag('No room'), true, fnew) +
-        '<div class="fq-meter"><div class="fq-mt"><span>Google Drive</span><span>Full</span></div><div class="fq-bar"><i></i></div></div>';
-      else rows = row(n, 'plain', '') + row('21Board', 'bad new', tag('Didn’t work'), true, fnew);
-      return `<div class="ss-pk tall fqw" aria-hidden="true"><div class="pk-top"><span class="pk-c">Google Drive</span></div><div class="ss-fq">${rows}</div></div>`;
+      else if (q.kind === 'view') rows = row(n, 'bad', tag(ui.html('setup.art.viewOnly'))) + row(ui('setup.google.myDrive'), 'plain', '') + row('21Board', 'good', ok, true);
+      else if (q.kind === 'full') rows = row(n, 'plain', '') + row('21Board', 'bad new', tag(ui.html('setup.art.noRoom')), true, fnew) +
+        `<div class="fq-meter"><div class="fq-mt"><span>${ui.html('setup.google.drive')}</span><span>${ui.html('setup.google.full')}</span></div><div class="fq-bar"><i></i></div></div>`;
+      else rows = row(n, 'plain', '') + row('21Board', 'bad new', tag(ui.html('setup.art.didntWork')), true, fnew);
+      return `<div class="ss-pk tall fqw" aria-hidden="true"><div class="pk-top"><span class="pk-c">${ui.html('setup.google.drive')}</span></div><div class="ss-fq">${rows}</div></div>`;
     },
     art(s) {
       if (s.step === 'q') return this.artQ(s.q);
@@ -10016,22 +10037,23 @@
 
     // ---- words
     steps(first) {
-      const two = first ? 'Tap <b>New folder</b>. Name it <b>21Board</b>, then open it.' : 'Open your <b>21Board</b> folder.';
-      return `<div class="ss-lbl">In the window that opens</div><ol class="ss-steps" id="ss-steps"><li>Go to <b>Google Drive › My Drive</b>.</li><li>${two}</li><li>Tap <b>Open</b>, then <b>Allow</b>.</li></ol>`;
+      const two = first ? ui.html('setup.pick.stepNew') : ui.html('setup.pick.stepHave');
+      return `<div class="ss-lbl">${ui.html('setup.pick.label')}</div><ol class="ss-steps" id="ss-steps"><li>${ui.html('setup.pick.stepDrive')}</li><li>${two}</li><li>${ui.html('setup.pick.stepOpen')}</li></ol>`;
     },
     note(s) {
-      if (s.step === 'picking') return '<div class="ss-note wait"><span class="ss-spin sm"></span>Choose your folder in Chrome’s window.</div>';
-      return s.note ? `<div class="ss-note"><span class="status-dot warn"></span>${esc(s.note)}</div>` : '';
+      if (s.step === 'picking') return `<div class="ss-note wait"><span class="ss-spin sm"></span>${ui.html('setup.pick.waiting')}</div>`;
+      return s.note ? `<div class="ss-note"><span class="status-dot warn"></span>${esc(this.say(s.note))}</div>` : '';
     },
     // The last step's other lines: what to do next on the first device, or how soon changes show.
     after(d) {
-      return d.kind === 'seed' ? `<div class="ss-next"><span class="ss-chip">Next</span> ${esc(d.next)}</div><div class="ss-small">${SS_COTEACH}</div>`
-        : ['take', 'join', 'carry'].includes(d.kind) ? `<div class="ss-small">${SS_SOON}</div>` : '';
+      return d.kind === 'seed' ? `<div class="ss-next"><span class="ss-chip">${ui.html('setup.done.nextLabel')}</span> ${esc(this.say(d.next))}</div><div class="ss-small">${ui.html('setup.done.coTeach')}</div>`
+        : ['take', 'join', 'carry'].includes(d.kind) ? `<div class="ss-small">${ui.html('setup.done.soon')}</div>` : '';
     },
     nameField() {
-      return `<div class="ss-name"><div class="r1"><label for="ss-name">This device’s name</label><span class="h" id="ss-name-hint">Shown on your other devices.</span></div>
+      const quick = { laptop: ui.html('setup.device.laptop'), smartboard: ui.html('setup.device.smartboard'), desktop: ui.html('setup.device.desktop') };   // (LINK_NAMES' buttons: the word for each kind)
+      return `<div class="ss-name"><div class="r1"><label for="ss-name">${ui.html('sync.deviceName')}</label><span class="h" id="ss-name-hint">${ui.html('sync.deviceNameHint')}</span></div>
         <input type="text" class="text-input" id="ss-name" maxlength="40" autocomplete="off" aria-describedby="ss-name-hint ss-twin">
-        <div class="seg name-quick" role="group" aria-label="Choose a name">${LINK_NAMES.map(([l, v]) => `<button type="button" aria-pressed="false" data-name="${v}">${l}</button>`).join('')}</div>
+        <div class="seg name-quick" role="group" aria-label="${esc(ui('setup.done.nameQuick'))}">${LINK_NAMES.map(([, v]) => `<button type="button" aria-pressed="false" data-name="${v}">${quick[this.devKind(v)]}</button>`).join('')}</div>
         <div class="ss-twin" id="ss-twin" aria-live="polite" hidden></div></div>`;
     },
     // A step's title and words. Its line is #ss-line: the main button is described by the title and the line, so a
@@ -10040,24 +10062,24 @@
       const h2 = t => `<h2 id="ss-title" tabindex="-1">${t}</h2>`;
       if (s.step === 'start') {
         const tile = (v, ic, b, sm) => `<button type="button" class="ss-tile" data-ss="${this.vals.push(v) - 1}" aria-labelledby="ss-t-${v}" aria-describedby="ss-d-${v}"><span class="ic">${ic}</span><span class="tx"><b id="ss-t-${v}">${b}</b><small id="ss-d-${v}">${sm}</small></span>${svg('chevRight', 'chev')}</button>`;
-        return `${h2('Set up Board Sync')}<p class="ss-p" id="ss-line">${SS_LEAD}</p>
-        <div class="ss-lbl ask" id="ss-ask">Do you already have a 21Board folder?</div>
-        <div class="ss-tiles" role="group" aria-labelledby="ss-ask">${tile('have', SS_FOLD.replace(' class="pk-f"', ''), 'Already have a folder', 'From your other device or a <span class="nobr">co-teacher</span>.')}${tile('new', SS_FOLD_NEW, 'Make a 21Board folder', 'For your first device.')}</div>`;
+        return `${h2(ui.html('setup.start.title'))}<p class="ss-p" id="ss-line">${ui.html('setup.start.line')}</p>
+        <div class="ss-lbl ask" id="ss-ask">${ui.html('setup.start.ask')}</div>
+        <div class="ss-tiles" role="group" aria-labelledby="ss-ask">${tile('have', SS_FOLD.replace(' class="pk-f"', ''), ui.html('setup.start.have'), ui.html('setup.start.haveHint'))}${tile('new', SS_FOLD_NEW, ui.html('setup.start.new'), ui.html('setup.start.newHint'))}</div>`;
       }
       if (s.step === 'pick' || s.step === 'picking') {
-        return `${h2(this.first ? 'Make your folder' : 'Choose your folder')}${this.steps(this.first)}` +
-          `${this.first === false ? '<div class="ss-small">A co-teacher’s folder? Add it to My Drive first.</div>' : ''}${this.note(s)}`;
+        return `${h2(this.first ? ui.html('setup.pick.titleNew') : ui.html('setup.pick.titleHave'))}${this.steps(this.first)}` +
+          `${this.first === false ? `<div class="ss-small">${ui.html('setup.pick.coTeacher')}</div>` : ''}${this.note(s)}`;
       }
       if (s.step === 'q') {
         const q = s.q;
-        return `${h2(esc(q.title))}<p class="ss-p" id="ss-line">${esc(q.line)}</p>` +
-          (q.alts && q.alts.length ? `<div class="ss-alts">${q.alts.map(a => this.btn(esc(a.label), a.value, 'ss-alt')).join('')}</div>` : '');
+        return `${h2(esc(this.say(q.title)))}<p class="ss-p" id="ss-line">${esc(this.say(q.line))}</p>` +
+          (q.alts && q.alts.length ? `<div class="ss-alts">${q.alts.map(a => this.btn(esc(this.say(a.label)), a.value, 'ss-alt')).join('')}</div>` : '');
       }
-      if (s.step === 'look') return `${h2('Setting up Board Sync…')}<p class="ss-p" role="status">This takes a few seconds.</p><div class="ss-spin"></div>`;
+      if (s.step === 'look') return `${h2(ui.html('setup.look.title'))}<p class="ss-p" role="status">${ui.html('setup.look.line')}</p><div class="ss-spin"></div>`;
       if (s.step === 'done') {
         const d = s.done;
-        return `${h2('Board Sync is on')}` + (d.warn ? `<div class="ss-note first"><span class="status-dot warn"></span>${esc(d.warn)}</div>` : '') +
-          `<p class="ss-p strong" id="ss-line">${esc(d.lines.join(' '))}</p>` + this.after(d) + this.nameField();
+        return `${h2(ui.html('setup.done.title'))}` + (d.warn ? `<div class="ss-note first"><span class="status-dot warn"></span>${esc(this.say(d.warn))}</div>` : '') +
+          `<p class="ss-p strong" id="ss-line">${esc(d.lines.map(l => this.say(l)).join(' '))}</p>` + this.after(d) + this.nameField();
       }
       return '';
     },
@@ -10065,21 +10087,21 @@
       const sp = '<span class="sp"></span>', desc = ' aria-describedby="ss-title ss-line"';
       if (s.step === 'pick' || s.step === 'picking') {
         const off = s.step === 'picking' ? ' disabled' : '';
-        return this.btn(`${svg('back')}Back`, 'back', '', off) + sp + this.btn('Choose folder…', true, 'primary', off + ' aria-describedby="ss-title ss-steps"');
+        return this.btn(`${svg('back')}${ui.html('setup.back')}`, 'back', '', off) + sp + this.btn(ui.html('setup.pick.choose'), true, 'primary', off + ' aria-describedby="ss-title ss-steps"');
       }
-      if (s.step === 'q') return this.btn(`${svg('back')}Back`, 'back') + sp + this.btn(esc(s.q.main.label), s.q.main.value, 'primary', desc);
-      if (s.step === 'done') return sp + this.btn('Done', true, 'primary', desc);
+      if (s.step === 'q') return this.btn(`${svg('back')}${ui.html('setup.back')}`, 'back') + sp + this.btn(esc(this.say(s.q.main.label)), s.q.main.value, 'primary', desc);
+      if (s.step === 'done') return sp + this.btn(ui.html('setup.done.finish'), true, 'primary', desc);
       return '';   // (the first step: its two tiles are the buttons. Linking: nothing to tap.)
     },
     prog(s) {
-      const i = s.step === 'start' ? 1 : s.step === 'done' ? 3 : 2, names = ['Start', 'Folder', 'Name'];
-      return `<div class="ss-prog" role="img" aria-label="Step ${i} of 3, ${names[i - 1]}">${names.map((t, k) => `<span class="${k + 1 < i ? 'on' : k + 1 === i ? 'cur' : ''}">${t}</span>`).join('')}</div>`;
+      const i = s.step === 'start' ? 1 : s.step === 'done' ? 3 : 2, names = [ui('setup.prog.start'), ui('setup.prog.folder'), ui('setup.prog.name')];
+      return `<div class="ss-prog" role="img" aria-label="${esc(ui('setup.prog.label', { step: i, total: 3, name: names[i - 1] }))}">${names.map((t, k) => `<span class="${k + 1 < i ? 'on' : k + 1 === i ? 'cur' : ''}">${esc(t)}</span>`).join('')}</div>`;
     },
     // × on every step, in the same corner: Cancel on start, pick, and q (nothing is linked); Close on the last step
     // (the name is kept, as Done keeps it). While Chrome's window is open or the folder links, it shows but can't be tapped.
     x(s) {
       const done = s.step === 'done', busy = s.step === 'picking' || s.step === 'look';
-      return this.btn(svg('close'), done ? true : 'cancel', 'ss-x', ` aria-label="${done ? 'Close' : 'Cancel'}"${busy ? ' disabled' : ''}`);
+      return this.btn(svg('close'), done ? true : 'cancel', 'ss-x', ` aria-label="${esc(done ? ui('common.close') : ui('common.cancel'))}"${busy ? ' disabled' : ''}`);
     },
     render() {
       if (!this.el) this.build();
@@ -10166,14 +10188,14 @@
   function dayTime(t) {
     const d = new Date(t), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
     const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    if (d.toDateString() === now.toDateString()) return `Today ${time}`;
-    if (d.toDateString() === y.toDateString()) return `Yesterday ${time}`;
-    return `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${time}`;
+    if (d.toDateString() === now.toDateString()) return ui('history.today', { time });
+    if (d.toDateString() === y.toDateString()) return ui('history.yesterday', { time });
+    return ui('history.dayTime', { day: d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }), time });
   }
   // Toast options with an Undo that goes back to a Board history version.
   // (pins: { added, replaced } by an import or going back, §4.19: its Undo takes the added ones away and puts back the others)
   function undoAction(id, what, pins) {
-    return id ? { action: 'Undo', timeout: 20000, onAction: async () => { const ok = await BoardHistory.restore(id, { undo: true, what }); if (ok !== false && pins) undoPins(pins.added, pins.replaced); return ok; } } : {};
+    return id ? { action: ui('common.undo'), timeout: 20000, onAction: async () => { const ok = await BoardHistory.restore(id, { undo: true, what }); if (ok !== false && pins) undoPins(pins.added, pins.replaced); return ok; } } : {};
   }
   // Readers for each window's line in Board history. strOf gives a string, trimmed, or ''. listOf gives an array,
   // or [].
@@ -10253,6 +10275,7 @@
         case 'root': { const x = draw(n.b, 'index'); return (/^[0-9]+$/.test(x) ? x.replace(/[0-9]/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]) : `(${x})`) + '√' + inBox(n.a); }
         case 'frac': return p(p(draw(n.a, ''), !alone(n.a)) + '/' + p(draw(n.b, ''), !alone(n.b)), FRAC[c]);
         case '^': return p(draw(n.a, 'base'), n.a.k === '^') + '^' + inBox(n.b);
+        case 'of': return ui('history.line.percentOf', { percent: draw(n.a, c === 'right' || c === 'divisor' || c === 'neg' ? 'right' : c === 'box' ? 'box' : ''), total: draw(n.b, 'right') });
       }
       // + − × ÷ and % of. 2π, 2(3 + 4) and 3√16 have no ×, but a number or fraction after another part shows it: √16 × 2.
       const op = n.k !== 'imp' ? OP[n.k] : /^(num|ans|mixed|frac)$/.test(first(n.b)) || last(n.a) === '%' ? ' × ' : '';
@@ -10301,7 +10324,7 @@
         let reqErr = null;
         t.oncomplete = () => resolve(result);
         t.onerror = e => { reqErr = e.target && e.target.error; };   // a request failed: the abort that follows says why
-        t.onabort = () => reject(t.error || reqErr || new Error('Transaction aborted'));
+        t.onabort = () => reject(t.error || reqErr || new Error(ui('error.transactionAborted')));
       });
     },
     range(b) { return IDBKeyRange.bound(`${b}:`, `${b}:￿`); },
@@ -10314,11 +10337,11 @@
       this.metas.sort((a, b) => b.at - a.at);
     },
     // A version of another page is never put on this one (an Undo offered there, say): false after saying so.
-    ours(meta) { if (!meta || meta.b === undefined || +meta.b === S.boardId) return true; toast('That was on another page, so it can’t be done here.'); return false; },
+    ours(meta) { if (!meta || meta.b === undefined || +meta.b === S.boardId) return true; toast(ui('history.otherPage')); return false; },
     // A version to go back to, or null after saying why not: it is gone, or history can't be read just now.
     async find(id) {
-      try { const r = await this.get(id); if (!r) toast('That version can’t be found anymore.'); return r; }
-      catch (e) { toast('Couldn’t read Board history. Try again in a moment.'); return null; }
+      try { const r = await this.get(id); if (!r) toast(ui('history.versionGone')); return r; }
+      catch (e) { toast(ui('history.readFailed')); return null; }
     },
     // (With its pictures put back: see pack.)
     async get(id) {
@@ -10409,16 +10432,16 @@
       // The marks' names in date order, each once: what the teacher typed, or the kind's own word. These five words mirror
       // kind.* in widgets/calendar/words.js. With no marks, how many imported dates ("12 imported dates").
       calendar: d => {
-        const KIND = { trip: 'Field trip', test: 'Test', birthday: 'Birthday', noschool: 'No school', event: 'Event' };
+        const KIND = { trip: 'history.line.kindTrip', test: 'history.line.kindTest', birthday: 'history.line.kindBirthday', noschool: 'history.line.kindNoSchool', event: 'history.line.kindEvent' };
         const marks = listOf(d.marks).filter(m => m && Object.prototype.hasOwnProperty.call(KIND, m.kind) && typeof m.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.d));
         const names = [];
-        for (const m of marks.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))) { const n = strOf(m.label) || KIND[m.kind]; if (!names.includes(n)) names.push(n); }
+        for (const m of marks.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))) { const n = strOf(m.label) || ui(KIND[m.kind]); if (!names.includes(n)) names.push(n); }
         if (names.length) return names.join(', ');
         const n = listOf(d.imports).reduce((k, i) => k + listOf(i && i.events).length, 0);
-        return n ? `${n.toLocaleString('en-US')} imported ${n === 1 ? 'date' : 'dates'}` : '';
+        return n ? ui('history.line.importedDates', { n, count: n.toLocaleString('en-US') }) : '';
       },
       calculator: d => calcLine(listOf(listOf(d.expr).length ? d.expr : (listOf(d.history)[0] || {}).expr)),
-      'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? `First ${f}, then ${t}` : f ? `First ${f}` : t ? `Then ${t}` : ''; },
+      'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? ui('history.line.firstThen', { first: f, then: t }) : f ? ui('history.line.first', { first: f }) : t ? ui('history.line.then', { then: t }) : ''; },
       'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : n; }).filter(Boolean).join(', '),
       // The items' names in order, without their emoji ("Line up, Snack"). With no names, the title.
       todo: d => listOf(d.items).map(x => strOf(x && x.name)).filter(Boolean).join(', ') || strOf(d.title),
@@ -10435,18 +10458,18 @@
         if (d.pdf && typeof d.pdf === 'object' && (typeof d.pdf.src === 'string' ? d.pdf.src : d.pdf.src === undefined && strOf(d.pdf.name)) && typeof d.videoId !== 'string') return strOf(d.pdf.name).replace(/\.pdf$/i, '') || 'PDF';
         const L = self.B21VideoLinks, s = d.source === undefined ? 'youtube' : d.source;
         const pub = v => !!(L && L.PUB_ID && L.PUB_ID.test(v));
-        const sites = { youtube: ['YouTube', v => L.isId(v)], drive: ['Google Drive', v => (d.published === true ? pub(v) : L.DRIVE_ID.test(v)), 'resourceKey', v => L.DRIVE_KEY.test(v)],
-          vimeo: ['Vimeo', v => L.VIMEO_ID.test(v), 'hash', v => L.VIMEO_HASH.test(v)], slides: ['Google Slides', v => L.SLIDES_ID.test(v)], forms: [ui('history.line.forms'), pub] };
+        const sites = { youtube: ['history.line.siteYouTube', v => L.isId(v)], drive: ['history.line.siteDrive', v => (d.published === true ? pub(v) : L.DRIVE_ID.test(v)), 'resourceKey', v => L.DRIVE_KEY.test(v)],
+          vimeo: ['history.line.siteVimeo', v => L.VIMEO_ID.test(v), 'hash', v => L.VIMEO_HASH.test(v)], slides: ['history.line.siteSlides', v => L.SLIDES_ID.test(v)], forms: ['history.line.forms', pub] };
         const [name, isId, key, isKey] = Object.prototype.hasOwnProperty.call(sites, s) ? sites[s] : [];
         if (!name || typeof d.videoId !== 'string' || typeof d.videoUrl !== 'string' || ((s === 'slides' || s === 'drive') && d.published !== undefined && d.published !== true)) return '';
         if (L && (!isId(d.videoId) || d.videoUrl.length > L.MAX_LINK || (key && d[key] !== undefined && d[key] !== '' && !(typeof d[key] === 'string' && isKey(d[key]))))) return '';
         const e = listOf(d.history).find(e => e && e.videoId === d.videoId), kinds = { doc: ui('history.line.docs'), sheet: ui('history.line.sheets'), drawing: ui('history.line.drawings') };
-        return strOf(e && e.title) || (s === 'drive' && Object.prototype.hasOwnProperty.call(kinds, d.kind) ? kinds[d.kind] : s === 'drive' ? ui('history.line.driveFile') : s === 'slides' || s === 'forms' ? name : `${name} video`);
+        return strOf(e && e.title) || (s === 'drive' && Object.prototype.hasOwnProperty.call(kinds, d.kind) ? kinds[d.kind] : s === 'drive' ? ui('history.line.driveFile') : s === 'slides' || s === 'forms' ? ui(name) : ui('history.line.siteVideo', { site: ui(name) }));
       },
       timer: d => {
         if (typeof d.duration !== 'number' || !(d.duration >= 0 && d.duration <= 864e5)) return '';   // a day at most, as the Timer allows
         const s = Math.ceil(d.duration / 1000), m = Math.floor(s / 60);
-        return s % 60 ? `${m}:${String(s % 60).padStart(2, '0')}` : m === 1 ? '1 minute' : `${m} minutes`;
+        return s % 60 ? `${m}:${String(s % 60).padStart(2, '0')}` : ui('history.line.minutes', { n: m });
       },
       // The time on it, as it shows it, and its laps ("1:13.90, 2 laps"). Running, the time when the version was saved.
       stopwatch: (d, c, at) => {
@@ -10457,16 +10480,17 @@
         const cs = Math.floor(ms / 10), h = Math.floor(cs / 360000), m = Math.floor(cs / 6000) % 60, s = Math.floor(cs / 100) % 60, p2 = n => String(n).padStart(2, '0');
         const time = (h ? `${h}:${p2(m)}:${p2(s)}` : `${m}:${p2(s)}`) + (!(c && c.hundredths === false) && ms < 600000 ? '.' + p2(cs % 100) : '');
         const n = listOf(d.laps).filter(num).length;
-        return n ? `${time}, ${n} ${n === 1 ? 'lap' : 'laps'}` : time;
+        return n ? ui('history.line.laps', { time, n }) : time;
       },
-      dice: d => { const v = listOf(d.values).slice(0, 6).filter(v => Number.isInteger(v) && v >= 1 && v <= 6); return andList(v); },
-      'traffic-light': d => ['red', 'yellow', 'green'].includes(d.active) ? d.active[0].toUpperCase() + d.active.slice(1) : '',
+      dice: d => { const v = listOf(d.values).slice(0, 6).filter(v => Number.isInteger(v) && v >= 1 && v <= 6); return ui.list(v); },
+      'traffic-light': d => ['red', 'yellow', 'green'].includes(d.active) ? ui({ red: 'history.line.lightRed', yellow: 'history.line.lightYellow', green: 'history.line.lightGreen' }[d.active]) : '',
       // A set time, as the Clock reads it ("Set to 2:50 p.m."). Following the real time, or not setting it: no line.
       clock: d => {
         const t = d.set && d.set.at;
         if (!Number.isInteger(t) || t < 0 || t >= 1440) return '';
         const h = Math.floor(t / 60);
-        return `Set to ${h % 12 || 12}:${String(t % 60).padStart(2, '0')} ${h < 12 ? 'a.m.' : 'p.m.'}`;
+        const time = `${h % 12 || 12}:${String(t % 60).padStart(2, '0')}`;
+        return ui(h < 4 ? 'history.line.setNight' : h < 12 ? 'history.line.setMorning' : h < 18 ? 'history.line.setAfternoon' : 'history.line.setEvening', { time });
       },
       // The zones with check-ins, in order ("Blue 2, Green 9, Red 1"), as the window showed them: whole numbers, 9999 at
       // most. With Clear each day on, counts from a day before the version's show as none.
@@ -10475,10 +10499,10 @@
         const t = typeof at === 'string' || typeof at === 'number' ? new Date(at) : null;   // (an export's exportedAt)
         const then = t && !isNaN(t) ? t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0') : null;
         if (!(c && c.daily === false) && day && then && day !== then) return '';
-        return [['blue', 'Blue'], ['green', 'Green'], ['yellow', 'Yellow'], ['red', 'Red']]
-          .filter(([k]) => Object.prototype.hasOwnProperty.call(n, k) && Number.isInteger(n[k]) && n[k] >= 1).map(([k, name]) => `${name} ${Math.min(n[k], 9999)}`).join(', ');
+        return [['blue', 'history.line.zoneBlue'], ['green', 'history.line.zoneGreen'], ['yellow', 'history.line.zoneYellow'], ['red', 'history.line.zoneRed']]
+          .filter(([k]) => Object.prototype.hasOwnProperty.call(n, k) && Number.isInteger(n[k]) && n[k] >= 1).map(([k, key]) => ui(key, { count: Math.min(n[k], 9999) })).join(', ');
       },
-      image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || 'Pasted picture' : '',   // (Old Picture's, and the Player's picture)
+      image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (Old Picture's, and the Player's picture)
       // The place and the day its forecast arrived ("Wheeling forecast, Nov 23"), not the forecast's numbers. A window
       // with no settings saved is on Wheeling. A saved forecast for another place than the window's says nothing.
       weather: (d, c) => {
@@ -10487,7 +10511,7 @@
         const name = strOf(p.name);
         let day = '';
         try { day = new Date(s.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: typeof p.tz === 'string' ? p.tz : undefined }); } catch (e) { day = new Date(s.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
-        return name ? `${name} forecast, ${day}` : '';
+        return name ? ui('history.line.forecast', { place: name, day }) : '';
       },
       notes: d => strOf(d.text)
     },
@@ -10608,22 +10632,32 @@
       const ap = pos(a.thumb), bp = pos(b.thumb);
       const moved = keys.filter(k => { const ka = aKey[k] || k; return ap[ka] && bp[k] && ap[ka] !== bp[k]; });
       const say = (list, one, many) => { if (list.length === 1) items.push(one(nm(list[0]))); else if (list.length) items.push(many(list.length)); };
-      say(emptied, n => `${n} emptied`, c => `${c} windows emptied`);
-      say(deleted, n => `${n} deleted`, c => `${c} windows deleted`);
-      say(closed, n => `${n} closed`, c => `${c} windows closed`);
-      say(added, n => `${n} added`, c => `${c} windows added`);
-      say(opened, n => `${n} opened`, c => `${c} windows opened`);
-      say(edited, n => `${n} changed`, c => `${c} windows changed`);
-      say(moved, () => 'A window moved', c => `${c} windows moved`);
+      say(emptied, n => ui('history.diff.emptied', { name: n }), c => ui('history.diff.windowsEmptied', { n: c }));
+      say(deleted, n => ui('history.diff.deleted', { name: n }), c => ui('history.diff.windowsDeleted', { n: c }));
+      say(closed, n => ui('history.diff.closed', { name: n }), c => ui('history.diff.windowsClosed', { n: c }));
+      say(added, n => ui('history.diff.added', { name: n }), c => ui('history.diff.windowsAdded', { n: c }));
+      say(opened, n => ui('history.diff.opened', { name: n }), c => ui('history.diff.windowsOpened', { n: c }));
+      say(edited, n => ui('history.diff.changed', { name: n }), c => ui('history.diff.windowsChanged', { n: c }));
+      say(moved, () => ui('history.diff.windowMoved'), c => ui('history.diff.windowsMoved', { n: c }));
       const filled = keys.filter(k => aw[k] && bw[k] && bw[k][0] && !aw[k][6] && bw[k][6]), unfilled = keys.filter(k => aw[k] && bw[k] && bw[k][0] && aw[k][6] && !bw[k][6]);
-      say(filled, n => `${n} filled the board`, c => `${c} windows filled the board`);
-      say(unfilled, n => `${n} back to normal size`, c => `${c} windows back to normal size`);
-      if (a.thumb && b.thumb && (bgColor(a.thumb.bg) !== bgColor(b.thumb.bg) || a.thumb.pattern !== b.thumb.pattern)) items.push('Background changed');   // (the old Paper and Sand: the new Paper)
-      if ((a.photo || null) !== (b.photo || null)) items.push(b.photo ? 'Photo changed' : 'Photo removed');
-      if (a.name !== b.name) items.push('Name changed');
+      say(filled, n => ui('history.diff.filledBoard', { name: n }), c => ui('history.diff.windowsFilledBoard', { n: c }));
+      say(unfilled, n => ui('history.diff.backNormalSize', { name: n }), c => ui('history.diff.windowsBackNormalSize', { n: c }));
+      if (a.thumb && b.thumb && (bgColor(a.thumb.bg) !== bgColor(b.thumb.bg) || a.thumb.pattern !== b.thumb.pattern)) items.push(ui('history.diff.backgroundChanged'));   // (the old Paper and Sand: the new Paper)
+      if ((a.photo || null) !== (b.photo || null)) items.push(ui(b.photo ? 'history.diff.photoChanged' : 'history.diff.photoRemoved'));
+      if (a.name !== b.name) items.push(ui('history.diff.nameChanged'));
       return items;
     },
 
+    // A version's line from its code and values (meta.why, W12). '' for a version with none, such as an older one,
+    // and for a code this 21Board doesn't know: those show their saved label. A list is device names, joined here in the
+    // board's language; '' in it is a device with no name.
+    whyText(why) {
+      const k = why && typeof why.code === 'string' ? 'history.why.' + why.code : '';
+      if (!k || !ui.has(k)) return '';
+      const v = Object.assign({}, why.values && typeof why.values === 'object' ? why.values : {});
+      for (const n of Object.keys(v)) if (Array.isArray(v[n])) v[n] = ui.list(v[n].map(d => (d ? String(d) : ui('common.anotherDevice'))));
+      return ui(k, v).slice(0, 80);
+    },
     // ---- saving a version
     async capture(kind, opts = {}) {
       if (!this.enabled()) return null;
@@ -10659,13 +10693,15 @@
       if (exp.media) exp.media = photoM ? { ref: photoKey, look: exp.media.look } : undefined;
       if (!exp.media) delete exp.media;
       const at = Math.max(Date.now(), (here && this.metas[0] && this.metas[0].tab === TAB_ID ? this.metas[0].at + 1 : 0));
-      exp.snapshot = { at, kind, label: String(opts.label || '').slice(0, 80) };
+      // (opts.label: { code, values } for a line Board history writes when shown (why), or the name a teacher typed)
+      const said = opts.label && typeof opts.label === 'object' && typeof opts.label.code === 'string' ? { code: opts.label.code, values: Object.assign({}, opts.label.values) } : null;
+      exp.snapshot = Object.assign({ at, kind, label: String(said ? ui.en(() => this.whyText(said)) : opts.label || '').slice(0, 80) }, said ? { why: said } : {});
       const packed = this.pack(exp), picKeys = Array.from(packed.pics.keys());   // (each window's picture kept once: pack)
       const bytes = JSON.stringify(packed.exp).length;
       if (bytes > HIST.maxBody || ((kind === 'auto' || kind === 'open') && bytes > HIST.maxAuto)) { this.status = 'too-big'; return null; }
       const uid = here ? S.board.uid : exp.board.uid, name = here ? S.board.name : exp.board.name;
-      const meta = { v: 1, id: `${b}:${String(at).padStart(13, '0')}:${TAB_ID}`, b, at, kind, reason: opts.reason || null, label: exp.snapshot.label,
-        sig, uid: uid || null, name, bytes, photo: photoKey, ...(picKeys.length ? { pics: picKeys } : {}), thumb: this.thumbOf(exp), wins: this.winsOf(exp),
+      const meta = { v: 1, id: `${b}:${String(at).padStart(13, '0')}:${TAB_ID}`, b, at, kind, reason: opts.reason || null, label: exp.snapshot.label, ...(exp.snapshot.why ? { why: exp.snapshot.why } : {}),
+        sig, uid: uid || null, name, bytes, photo: photoKey, ...(picKeys.length ? { pics: picKeys } : {}), thumb: this.thumbOf(exp), wins: ui.en(() => this.winsOf(exp)),
         target: opts.target || null,   // going back: the time gone back to (labels are written when shown)
         beforeBig: false,
         keepUntil: kind === 'before' || kind === 'restored' ? at + HIST.safetyKeep : 0, manual: kind === 'manual', folder: null, tab: TAB_ID };
@@ -10794,8 +10830,8 @@
       if (g && g.h === h && Date.now() - g.t < HIST.emptyEvery) return;   // that same content was just kept
       this.guardAt.set(gk, { t: Date.now(), h });
       const inst = S.insts.get(ikey), pin = pinWid ? Pins.byWid(pinWid) : null;
-      const what = pin ? `“${pin.inst.name}”` : inst ? instName(inst.widgetId, inst.n) : 'a window';
-      this.before('emptied', `Before ${what} was emptied`, { wait: false, patch: { ikey, data: clone(old), pin: pinWid || null }, pins: pinWid ? [pinWid] : undefined });
+      const label = pin ? { code: 'emptiedPin', values: { name: pin.inst.name } } : inst ? { code: 'emptied', values: { name: instName(inst.widgetId, inst.n) } } : { code: 'emptiedWindow' };
+      this.before('emptied', label, { wait: false, patch: { ikey, data: clone(old), pin: pinWid || null }, pins: pinWid ? [pinWid] : undefined });
     },
     // The board changed in this tab (other tabs' changes are theirs to save).
     changed(keys) {
@@ -10920,7 +10956,7 @@
           for (const k of new Set(old.flatMap(m => m.pics || []))) if (!named.has(k)) o.photo.delete(k);
         });
         // Said once: history is never given up silently.
-        if (!this.thinned) toast('This device is almost out of space. Some of the oldest versions in Board history were removed. Make room on this device.', { timeout: 12000 });
+        if (!this.thinned) toast(ui('history.thinned'), { timeout: 12000 });
         this.thinned = true;
         await this.reload();
         HistorySheet.refresh(); updateHint();
@@ -10977,11 +11013,11 @@
       Pages.busy = true;
       let made = [];
       try { made = await Pages.addFrom([p], { end: true }); } finally { Pages.busy = false; }
-      if (!made.length) { toast('Couldn’t bring that page back. Try again in a moment.'); return false; }
+      if (!made.length) { toast(ui('history.bringBackFailed')); return false; }
       await Pages.go(made[0], { quiet: true });
       Pages.flash();
       Picker.renderControls();
-      toast(`“${p.board.name || 'The page'}” is back.`, { noTranslate: true });
+      toast(p.board.name ? ui('history.pageBack', { name: p.board.name }) : ui('history.pageBackUnnamed'), { noTranslate: true });
       return true;
     },
     async purgeBoard(b) {
@@ -11034,7 +11070,7 @@
     // the board is as it was: applyImport stores the whole board or nothing.
     async restore(src, opts = {}) {
       try { return await this.restoreNow(src, opts); }
-      catch (err) { console.error(err); toast(`Couldn’t ${opts.undo ? 'undo that' : 'go back'}: ` + ((err && err.message) || err)); return false; }
+      catch (err) { console.error(err); toast(ui(opts.undo ? 'history.undoFailed' : 'history.goBackFailed', { why: String((err && err.message) || err) })); return false; }
     },
     async restoreNow(src, opts) {
       let exp, meta = null;
@@ -11058,20 +11094,21 @@
       } else if ((meta && meta.photo === 'gone') || !meta) { photo = 'keep'; gone = !!(meta && meta.photo === 'gone'); }
       // (The version may be another board, e.g. undoing an Import: no Board Sync round runs across the change, see
       // Link.swap. Its windows keep their wid, so going back syncs as edits.)
+      // (what is undone, as a code: Board history writes its lines when shown, from history.why)
+      const codes = { import: ['undoImport', 'undidImport'], add: ['undoAdd', 'undidAdd'], back: ['undoBack', 'undidBack'], erase: ['undoErase', 'undidErase'] }[opts.what] || ['undo', 'undid'];
       const pins = { added: [], replaced: [] };
       const undoId = await Link.swap(async () => {
         // (this page stays this page, also when the version is of another one: Board Sync would otherwise delete this page
         // and copy that one on every device)
         return applyImport(p, 'replace', { uid: S.board.uid, photo, keepCreated: true, mustSnapshot: true, pins: 'take', added: pins.added, replaced: pins.replaced, unpinned: p.unpinned,
-          history: opts.undo ? { reason: 'undo', label: `Before undoing ${opts.what || 'a change'}` } : { reason: 'restore', label: 'Before going back', target: at } });
+          history: opts.undo ? { reason: 'undo', label: { code: codes[0] } } : { reason: 'restore', label: { code: 'back' }, target: at } });
       });
       if (undoId === false) return false;
-      await this.capture('restored', opts.undo ? { label: `Undid ${opts.what || 'a change'}` } : { label: 'Went back', target: at });
+      await this.capture('restored', opts.undo ? { label: { code: codes[1] } } : { label: { code: 'wentBack' }, target: at });
       Link.changed([Keys.board(S.boardId)]);
-      this.undoable = undoId && !opts.undo ? { id: undoId, label: `Put the board back to how it was ${when(Date.now())}`, until: Date.now() + HIST.undoMs } : null;
-      if (opts.undo) toast('Undone. The board is back as it was.');
-      else toast(`Your board is back to how it was ${when(at)}.` + (gone ? ' The background photo from then wasn’t kept. Your current photo stays.' : '') +
-        (lost ? (lost === 1 ? ' A picture from then can’t be found.' : ` ${lost} pictures from then can’t be found.`) : ''), undoAction(undoId, 'going back', pins));
+      this.undoable = undoId && !opts.undo ? { id: undoId, at: Date.now(), until: Date.now() + HIST.undoMs } : null;   // (its line is drawn as it shows)
+      if (opts.undo) toast(ui('history.undone'));
+      else { const undo = undoAction(undoId, 'back', pins); toast([ui('history.backTo', { when: when(at) }), gone ? ui('history.photoNotKept') : '', lost ? ui('history.picturesLost', { n: lost }) : ''].filter(Boolean).join(' '), undo); }
       HistorySheet.refresh();
       return true;
     },
@@ -11079,7 +11116,7 @@
     // (As with restore: if it can't, it says so.)
     async putBack(id, ikey, opts = {}) {
       try { return await this.putBackNow(id, ikey, opts); }
-      catch (err) { console.error(err); toast('Couldn’t put that window back: ' + ((err && err.message) || err)); return false; }
+      catch (err) { console.error(err); toast(ui('history.putBackFailed', { why: String((err && err.message) || err) })); return false; }
     },
     async putBackNow(id, ikey, opts) {
       const r = await this.find(id);
@@ -11094,7 +11131,7 @@
       if (!src0) return false;
       const widget = getWidget(src0.widgetId);
       // (a widget that isn't installed: only Undo brings its window back, as it was, and it stays hidden)
-      if (!widget && !opts.exact) { toast('That widget isn’t installed on this device.'); return false; }
+      if (!widget && !opts.exact) { toast(ui('history.widgetMissing')); return false; }
       // (the version's window, read as a file is: a pinned one with its pin's content then, §3.4)
       const tmp0 = Object.assign({}, exp); delete tmp0.media;
       const parsed = parseBoardFile(JSON.stringify(tmp0)), src = Object.assign({}, src0, (parsed.instances.find(i => ikeyOf(i.widgetId, i.n) === ikey) || {}));
@@ -11103,7 +11140,7 @@
       const to = opts.to && S.insts.get(opts.to) ? opts.to : null, toPin = to ? Pins.ofWin(to) : null;
       const pin = src.pin ? Pins.byWid(src.pin) : toPin && opts.here ? toPin : null;
       if (pin) return this.putPinBack(pin, src, r, opts);
-      const beforeId = await this.before('window', `Before putting back ${instName(src.widgetId, src.instance)}`);
+      const beforeId = await this.before('window', { code: 'putBack', values: { name: instName(src.widgetId, src.instance) } });
       let target = to || ikey;
       const cur = S.insts.get(target);
       if (!to && !opts.exact && !opts.here && cur && !(src.wid ? cur.wid === src.wid : src.createdAt && cur.createdAt === src.createdAt)) {
@@ -11131,20 +11168,20 @@
       const w = S.wins.get(target);
       if (w) { if (existed) w.reload(); focusWin(target); w.attention(); }
       afterBulkApply();
-      const name = instName(src.widgetId, n) + (open ? '' : ' (closed)');
-      if (!opts.quiet) toast(`${name} is back as it was ${when(r.meta.at)}.`, beforeId ? { action: 'Undo', timeout: 20000, onAction: async () => {
+      const name = instName(src.widgetId, n);
+      if (!opts.quiet) toast(ui(open ? 'history.windowBackWhen' : 'history.closedWindowBackWhen', { name, when: when(r.meta.at) }), beforeId ? { action: ui('common.undo'), timeout: 20000, onAction: async () => {
         const prev = await this.get(beforeId).catch(() => null);
         if (prev && prev.body.exp.instances.some(i => ikeyOf(i.widgetId, i.instance) === target)) this.putBack(beforeId, target, { exact: true, quiet: true });
         else deleteInstance(target, { history: false });
       } } : {});
-      else toast(`${name} is back.`);
+      else toast(ui(open ? 'history.windowBack' : 'history.closedWindowBack', { name }));
       HistorySheet.refresh();
       return true;
     },
     // Put back of a pinned window: the pin takes the version's content, config, and language; every window of it shows it.
     async putPinBack(pin0, src, r, opts) {
-      const q = `“${pin0.inst.name}”`;
-      const beforeId = opts.quiet ? null : await this.before('window', `Before putting back ${q}`, { pins: [pin0.inst.wid] });
+      const name = pin0.inst.name;
+      const beforeId = opts.quiet ? null : await this.before('window', { code: 'putBackPin', values: { name } }, { pins: [pin0.inst.wid] });
       const pin = Pins.byWid(pin0.inst.wid);
       if (!pin) return false;
       const e = S.pins.get(pin.ik) || {}, inst = Object.assign({}, pin.inst);
@@ -11161,13 +11198,13 @@
       if (ik) { const w = S.wins.get(ik); if (w) { focusWin(ik); w.attention(); } }
       Pins.changed();
       afterBulkApply();
-      if (!opts.quiet) toast(`${q} is back as it was ${when(r.meta.at)}.`, beforeId ? { noTranslate: true, action: 'Undo', timeout: 20000, onAction: async () => {
+      if (!opts.quiet) toast(ui('history.pinBackWhen', { name, when: when(r.meta.at) }), beforeId ? { noTranslate: true, action: ui('common.undo'), timeout: 20000, onAction: async () => {
         const prev = await this.get(beforeId).catch(() => null), x = prev && prev.body.exp.instances.find(i => i.pin === pin.inst.wid);
         const ent = prev && prev.body.exp.pinned && prev.body.exp.pinned.instances.find(i => i.wid === pin.inst.wid);
         const cur = Pins.byWid(pin.inst.wid);
         if (cur && (x || ent)) this.putPinBack(cur, Object.assign({}, ent || {}, x || {}, ent && ent.data !== undefined ? { data: ent.data, config: ent.config } : {}), prev, { quiet: true });
       } } : { noTranslate: true });
-      else toast(`${q} is back.`, { noTranslate: true });
+      else toast(ui('history.pinBack', { name }), { noTranslate: true });
       HistorySheet.refresh();
       return true;
     },
@@ -11219,7 +11256,7 @@
         await this.folderPrune(dir);
         await this.reload();
         HistorySheet.refresh();
-      } catch (err) { this.folderStatus = 'Couldn’t save a copy to your folder. 21Board keeps trying.'; console.warn('21Board: board history copy failed', err); }
+      } catch (err) { this.folderStatus = 'failed'; console.warn('21Board: board history copy failed', err); }
     },
     writeFolderReadme(dir) {
       return Link.writeNote(LINK_HISTORY_README, LINK_HISTORY_README_TEXT, dir);
@@ -11243,7 +11280,7 @@
     },
     async readFolderFile(name) {
       const dir = await this.folderDir(false);
-      if (!dir) throw new Error('The folder isn’t available.');
+      if (!dir) throw new Error(ui('error.folderUnavailable'));
       return JSON.parse(await Link.readFile(name, dir));
     },
     async deleteFolderCopies(uid) {
@@ -11280,19 +11317,19 @@
   function historyOpenRow() {
     const H = BoardHistory;
     if (LAB) return '';
-    if (!H.enabled()) return `<div class="row"><div><div class="lbl">Go back to an earlier version</div><div class="hint">Board history isn’t available in this browser window.</div></div></div>`;
-    const warn = H.paused === 'quota' ? 'Board history is paused. This device is out of space.' : H.paused === 'over' ? 'Board history is using its share of this device’s storage. It now saves about once an hour.' : H.low || H.tight ? `Space is low on this device.${H.thinned ? ' Some of the oldest versions were removed.' : ''} Make room so 21Board can keep saving.` : H.status === 'too-big' ? 'This page is too big for automatic versions.' : H.unread ? 'Couldn’t read Board history. Try again in a moment.' : '';
-    return `<div class="row"><div><div class="lbl">Go back to an earlier version</div>${warn ? `<div class="hint warn-line"><span class="status-dot warn"></span>${warn}</div>` : ''}</div>
-        <button class="btn" data-act="hist-open" aria-controls="history" aria-expanded="${HistorySheet.beside}">${svg('history')}Board history…</button></div>`;
+    if (!H.enabled()) return `<div class="row"><div><div class="lbl">${ui.html('common.goBackEarlier')}</div><div class="hint">${ui.html('history.unavailable')}</div></div></div>`;
+    const warn = H.paused === 'quota' ? ui.html('history.paused') : H.paused === 'over' ? ui.html('history.overShare') : H.low || H.tight ? ui.html(H.thinned ? 'history.spaceLowThinned' : 'history.spaceLow') : H.status === 'too-big' ? ui.html('history.tooBig') : H.unread ? ui.html('history.readFailed') : '';
+    return `<div class="row"><div><div class="lbl">${ui.html('common.goBackEarlier')}</div>${warn ? `<div class="hint warn-line"><span class="status-dot warn"></span>${warn}</div>` : ''}</div>
+        <button class="btn" data-act="hist-open" aria-controls="history" aria-expanded="${HistorySheet.beside}">${svg('history')}${ui.html('history.openButton')}</button></div>`;
   }
   // Settings → Advanced → Board history: how often a version is saved, and deleting them. (Copies in the Google Drive
   // folder: Settings → Board Sync → Keep history copies in the folder, linkSettings.)
   function historySettings(sw, seg) {
     if (LAB || !BoardHistory.enabled()) return '';
     const every = String(S.settings.historyEvery == null ? 10 : S.settings.historyEvery);
-    return `<h4>Board history</h4>
-      <div class="row stack"><div><div class="lbl">Save a version automatically</div>${every === '0' ? '<div class="hint">One is still saved before big changes, like Close all.</div>' : ''}</div>${seg('hist-every', every, [['10', 'Every 10 min'], ['60', 'Every hour'], ['1440', 'Once a day'], ['0', 'Off']], false, 'Save a version automatically')}</div>
-      <div class="row"><div><div class="lbl">Delete all versions</div><div class="hint">The board itself stays.</div></div><button class="btn small danger" data-act="hist-delete">Delete…</button></div>`;
+    return `<h4>${ui.html('common.boardHistory')}</h4>
+      <div class="row stack"><div><div class="lbl">${ui.html('history.settings.autoSave')}</div>${every === '0' ? `<div class="hint">${ui.html('history.settings.autoSaveOffHint')}</div>` : ''}</div>${seg('hist-every', every, [['10', ui.html('history.settings.everyTenMin')], ['60', ui.html('history.settings.everyHour')], ['1440', ui.html('history.settings.daily')], ['0', ui.html('history.settings.off')]], false, ui('history.settings.autoSave'))}</div>
+      <div class="row"><div><div class="lbl">${ui.html('history.settings.deleteAll')}</div><div class="hint">${ui.html('history.settings.deleteAllHint')}</div></div><button class="btn small danger" data-act="hist-delete">${ui.html('history.settings.deleteButton')}</button></div>`;
   }
 
   // Board history: every version of the board, in columns from a screen edge, each as wide as Settings (place):
@@ -11338,7 +11375,7 @@
       this.isOpen = true;
       this.marked();
       this.place();
-      this.body.innerHTML = '<p class="hist-intro">Loading…</p>';
+      this.body.innerHTML = `<p class="hist-intro">${ui.html('history.sheet.loading')}</p>`;
       this.el.focus({ preventScroll: true });
       await BoardHistory.reload();
       await this.loadExtras();
@@ -11385,10 +11422,10 @@
         const at = Math.min(k, fit - 1);
         el.style.setProperty('--col', String(at));
         if (at === k) return;
-        const under = cols[k - 1], to = under === Settings.el ? 'Settings' : 'Board history', bk = $('[data-back]', el);
+        const under = cols[k - 1], toSettings = under === Settings.el, bk = $('[data-back]', el);
         under.classList.add('covered');
-        bk.innerHTML = `${svg('chevLeft')}<span>${to}</span>`;
-        bk.setAttribute('aria-label', `Back to ${to}`);
+        bk.innerHTML = `${svg('chevLeft')}<span>${ui.html(toSettings ? 'common.settings' : 'common.boardHistory')}</span>`;
+        bk.setAttribute('aria-label', ui(toSettings ? 'history.sheet.backToSettings' : 'history.sheet.backToHistory'));
         bk.hidden = false; $('[data-close]', el).hidden = true;
       });
     },
@@ -11412,14 +11449,14 @@
       this.rt = setTimeout(async () => { await this.loadExtras(); this.render(); }, 150);
     },
     label(m) {
-      if (m.manual) { const l = m.manualLabel || (m.kind === 'manual' ? m.label : ''); return 'Saved by you' + (l ? ` · ${l}` : ''); }
-      if (m.target && m.reason === 'restore') return `Before going back to ${dayTime(m.target)}`;
-      if (m.target && m.kind === 'restored') return `Went back to ${dayTime(m.target)}`;
-      return m.kind === 'auto' ? 'Saved automatically' : m.kind === 'open' ? 'When 21Board opened' : (m.label || 'Saved');
+      if (m.manual) { const l = m.manualLabel || (m.kind === 'manual' ? m.label : ''); return l ? ui('history.sheet.savedByYouNamed', { name: l }) : ui('history.sheet.savedByYou'); }
+      if (m.target && m.reason === 'restore') return ui('history.sheet.beforeBackTo', { time: dayTime(m.target) });
+      if (m.target && m.kind === 'restored') return ui('history.sheet.wentBackTo', { time: dayTime(m.target) });
+      return m.kind === 'auto' ? ui('history.sheet.savedAuto') : m.kind === 'open' ? ui('history.sheet.whenOpened') : (BoardHistory.whyText(m.why) || m.label || ui('history.sheet.saved'));
     },
     dayName(t) {
       const d = new Date(t), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
-      return d.toDateString() === now.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+      return d.toDateString() === now.toDateString() ? ui('history.sheet.today') : d.toDateString() === y.toDateString() ? ui('history.sheet.yesterday') : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
     },
     minimap(t, opts = {}) {
       if (!t) return '';
@@ -11433,13 +11470,13 @@
       }).join('');
       return `<svg class="minimap" viewBox="0 0 ${t.vw} ${t.vh}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${t.vw}" height="${t.vh}" fill="${bg}"/>${img}${wins}</svg>`;
     },
-    chips(items, cls = 'chip') { return items.length ? `<span class="chips">${items.slice(0, 3).map(t => `<span class="${cls}">${esc(t)}</span>`).join('')}${items.length > 3 ? `<span class="${cls}">+${items.length - 3} more</span>` : ''}</span>` : ''; },
+    chips(items, cls = 'chip') { return items.length ? `<span class="chips">${items.slice(0, 3).map(t => `<span class="${cls}">${esc(t)}</span>`).join('')}${items.length > 3 ? `<span class="${cls}">${ui.html('history.sheet.more', { n: items.length - 3 })}</span>` : ''}</span>` : ''; },
     photoOf(m) { return m.photo && m.photo !== 'gone' ? this.thumbs.get(m.photo) : null; },
 
     render() {
       if (!this.isOpen) return;
       const H = BoardHistory;
-      if (!H.enabled()) { this.body.innerHTML = '<p class="hist-intro">Board history isn’t available in this browser window.</p>'; this.sel = null; this.renderSel(); return; }
+      if (!H.enabled()) { this.body.innerHTML = `<p class="hist-intro">${ui.html('history.unavailable')}</p>`; this.sel = null; this.renderSel(); return; }
       this.fill(this.body, this.ikey ? this.renderWindow() : this.renderBoard());
       this.renderSel();
     },
@@ -11481,17 +11518,17 @@
     },
     renderBoard() {
       const H = BoardHistory, metas = H.metas, now = this.now;
-      let html = '<p class="hist-intro">Tap a time to see how your board looked. Nothing changes until you tap Go back.</p>';
-      if (H.undoable && H.undoable.until > Date.now()) html += `<div class="hist-undo"><span>${esc(H.undoable.label)}</span><button class="btn small primary" data-act="undo">Undo</button></div>`;
-      if (H.unread) return html + '<p class="empty-note">Couldn’t read Board history. Your earlier versions haven’t been deleted.</p><p><button class="btn" data-act="retry">Try again</button></p>' + this.renderFoot();
-      if (!metas.length) return html + '<p class="empty-note">No earlier versions yet. 21Board saves one when the board changes, and before risky actions like Reset or Import.</p>' + this.renderFoot();
+      let html = `<p class="hist-intro">${ui.html('history.sheet.intro')}</p>`;
+      if (H.undoable && H.undoable.until > Date.now()) html += `<div class="hist-undo"><span>${esc(ui('history.putBoardBack', { when: when(H.undoable.at) }))}</span><button class="btn small primary" data-act="undo">${ui.html('common.undo')}</button></div>`;
+      if (H.unread) return html + `<p class="empty-note">${ui.html('history.sheet.readFailed')}</p><p><button class="btn" data-act="retry">${ui.html('common.tryAgain')}</button></p>` + this.renderFoot();
+      if (!metas.length) return html + `<p class="empty-note">${ui.html('history.sheet.none')}</p>` + this.renderFoot();
       // The version most likely wanted after a disaster.
       const noneOpen = now && !Object.values(now.wins).some(w => w[0]);
       const hero = noneOpen ? metas.find(m => m.thumb && m.thumb.wins.length && (!now || !now.sigs.includes(m.sig)))
         : metas.find(m => m.beforeBig && Date.now() - m.at < 3 * H_DAY && (!now || !now.sigs.includes(m.sig)));
       if (hero) {
         const after = H.diff(hero, metas[metas.indexOf(hero) - 1] || now);
-        html += `<button class="hist-hero${this.sel === hero.id ? ' sel' : ''}" data-act="sel" data-val="${esc(hero.id)}" aria-controls="history-detail" aria-expanded="${this.sel === hero.id}">${this.minimap(hero.thumb, { photo: this.photoOf(hero) })}<span><b>${noneOpen ? 'Before the windows were closed' : 'Before the last big change'}</b><span>${esc(dayTime(hero.at))}${after.length ? '. After it: ' + esc(after.slice(0, 3).join(', ').toLowerCase()) : ''}</span></span></button>`;
+        html += `<button class="hist-hero${this.sel === hero.id ? ' sel' : ''}" data-act="sel" data-val="${esc(hero.id)}" aria-controls="history-detail" aria-expanded="${this.sel === hero.id}">${this.minimap(hero.thumb, { photo: this.photoOf(hero) })}<span><b>${ui.html(noneOpen ? 'history.sheet.heroClosed' : 'history.sheet.heroBig')}</b><span>${after.length ? ui.html('history.sheet.heroAfter', { time: dayTime(hero.at), changes: after.slice(0, 3).join(', ').toLowerCase() }) : esc(dayTime(hero.at))}</span></span></button>`;
       }
       let day = '';
       metas.forEach((m, i) => {
@@ -11499,8 +11536,8 @@
         if (dk !== day) { day = dk; html += `<div class="hist-day">${esc(this.dayName(m.at))}</div>`; }
         const older = metas[i + 1];
         const tags = [];
-        if (m.beforeBig) tags.push('<span class="tag big">Before a big change</span>');
-        const called = `Then called “${esc(m.name)}”`;   // (a long name ends in … in its row: all of it in the tooltip)
+        if (m.beforeBig) tags.push(`<span class="tag big">${ui.html('history.sheet.tagBig')}</span>`);
+        const called = ui.html('history.sheet.thenCalled', { name: m.name });   // (a long name ends in … in its row: all of it in the tooltip)
         if (m.name !== S.board.name) tags.push(`<span class="tag" title="${called}">${called}</span>`);
         const sel = this.sel === m.id;
         html += `<button class="hist-row${sel ? ' sel' : ''}" data-act="sel" data-val="${esc(m.id)}" aria-controls="history-detail" aria-expanded="${sel}">${this.minimap(m.thumb, { photo: this.photoOf(m) })}<span class="meta2">` +
@@ -11514,51 +11551,51 @@
       const same = now && now.sigs.includes(m.sig);
       const after = newer ? H.diff(m, newer) : null, vsNow = now ? H.diff(m, now) : [];
       const notes = [];
-      if (m.uid && S.board.uid && m.uid !== S.board.uid) notes.push(`This version is from another page, “${m.name}”. Going back puts its windows on this page.`);
-      if (m.photo === 'gone') notes.push('The background photo from then wasn’t kept. Going back keeps your current photo.');
-      if (Link.dir) notes.push('Going back changes this page on your other devices too.');
+      if (m.uid && S.board.uid && m.uid !== S.board.uid) notes.push(ui('history.sheet.otherPage', { name: m.name }));
+      if (m.photo === 'gone') notes.push(ui('history.sheet.photoNotKept'));
+      if (Link.dir) notes.push(ui('history.sheet.otherDevices'));
       const wins = Object.keys(m.wins || {}).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       const rows = wins.map(ik => {
         const [wid] = ik.split(':'), widget = getWidget(wid), w = m.wins[ik], nk = now ? H.match(now.wins, ik, w) : null, cur = nk && now.wins[nk];
-        const state = !cur ? 'Not on the board now' : (w[0] && !cur[0]) ? 'Closed now' : (w[2] !== cur[2] || w[3] !== cur[3]) ? 'Different now' : 'Same as now';
-        const differs = state !== 'Same as now';
+        const state = !cur ? 'gone' : (w[0] && !cur[0]) ? 'closed' : (w[2] !== cur[2] || w[3] !== cur[3]) ? 'changed' : 'same';   // (a code: the pill's words are rows)
+        const differs = state !== 'same';
         // (matched to the window now by wid: Put back writes to it, whatever its number now)
         return `<div class="inst"><span class="widget-icon" style="--c:${esc(widget ? widget.color : '#9ca3af')}">${widget ? widget.icon : svg('widget')}</span>` +
-          `<div class="meta"><b${w[8] ? ' translate="no"' : ''}>${esc(H.winName(ik, w))}${w[0] ? '' : ' (closed then)'}</b><span>${esc(w[5] || (widget ? '' : 'Widget not installed'))}</span></div>` +
-          `<span class="pill${differs ? ' diff' : ''}">${state}</span>` +
-          (differs && widget ? `<button class="btn small" data-act="put" data-val="${esc(m.id + '|' + ik + (nk ? '|' + nk : ''))}">Put back</button>` : '') + '</div>';
+          `<div class="meta"><b${w[8] ? ' translate="no"' : ''}>${w[0] ? esc(H.winName(ik, w)) : ui.html('history.sheet.closedThen', { name: H.winName(ik, w) })}</b><span>${w[5] ? esc(w[5]) : widget ? '' : ui.html('common.widgetNotInstalled')}</span></div>` +
+          `<span class="pill${differs ? ' diff' : ''}">${ui.html(state === 'gone' ? 'history.sheet.stateGone' : state === 'closed' ? 'history.sheet.stateClosed' : state === 'changed' ? 'history.sheet.stateChanged' : 'history.sheet.stateSame')}</span>` +
+          (differs && widget ? `<button class="btn small" data-act="put" data-val="${esc(m.id + '|' + ik + (nk ? '|' + nk : ''))}">${ui.html('history.sheet.putBack')}</button>` : '') + '</div>';
       }).join('');
       // (The column's heading is its date and time: dayTime.)
       return `<div class="hist-detail"><div class="hist-sum">${this.minimap(m.thumb, { photo: this.photoOf(m), labels: true })}
         <p><b>${esc(this.label(m))}</b></p>
-        <p>${after ? (after.length ? 'After this: ' + esc(after.join(', ')) + '.' : 'Nothing changed after this until the next version.') : 'This is the newest version.'}</p>
-        <p>${same ? 'Same as your board now.' : vsNow.length ? 'Compared with now: ' + esc(vsNow.join(', ')) + '.' : 'Small differences from your board now.'}</p>
+        <p>${after ? (after.length ? ui.html('history.sheet.afterThis', { changes: after.join(', ') }) : ui.html('history.sheet.nothingAfter')) : ui.html('history.sheet.newest')}</p>
+        <p>${same ? ui.html('history.sheet.sameAsNow') : vsNow.length ? ui.html('history.sheet.comparedNow', { changes: vsNow.join(', ') }) : ui.html('history.sheet.smallDiff')}</p>
         ${notes.map(t => `<p class="hint">${esc(t)}</p>`).join('')}</div>
-        ${same ? '' : `<button class="btn primary" data-act="go" data-val="${esc(m.id)}">${svg('history')}Go back to ${esc(dayTime(m.at))}</button>`}
-        <div class="hist-day">Windows in this version</div>
-        ${rows ? `<div class="inst-list">${rows}</div>` : '<p class="hint">No windows.</p>'}</div>`;
+        ${same ? '' : `<button class="btn primary" data-act="go" data-val="${esc(m.id)}">${svg('history')}${ui.html('history.sheet.goBackTo', { time: dayTime(m.at) })}</button>`}
+        <div class="hist-day">${ui.html('history.sheet.windows')}</div>
+        ${rows ? `<div class="inst-list">${rows}</div>` : `<p class="hint">${ui.html('history.sheet.noWindows')}</p>`}</div>`;
     },
     renderFoot() {
       const H = BoardHistory;
       // Pages deleted in the last 30 days (here, or on another device through Board Sync), to bring back.
-      const del = this.deleted.length ? `<div class="hist-day">Deleted pages</div><p class="hint">${Link.dir ? 'Pages deleted in the last 30 days, here or on your other devices.' : 'Pages deleted in the last 30 days.'}</p><div class="inst-list">` +
-        this.deleted.map(d => `<div class="inst"><div class="meta"><b>“${esc(d.name)}” · deleted ${esc(when(d.deletedAt))}</b></div><button class="btn small" data-act="${d.waiting ? 'bring-now' : 'bring'}" data-val="${esc(d.waiting ? String(d.b) : d.id)}">Bring back</button></div>`).join('') + '</div>' : '';
+      const del = this.deleted.length ? `<div class="hist-day">${ui.html('history.sheet.deletedPages')}</div><p class="hint">${ui.html(Link.dir ? 'history.sheet.deletedHintSync' : 'history.sheet.deletedHint')}</p><div class="inst-list">` +
+        this.deleted.map(d => `<div class="inst"><div class="meta"><b>${ui.html('history.sheet.deletedWhen', { name: d.name == null ? '' : d.name, when: when(d.deletedAt) })}</b></div><button class="btn small" data-act="${d.waiting ? 'bring-now' : 'bring'}" data-val="${esc(d.waiting ? String(d.b) : d.id)}">${ui.html('history.sheet.bringBack')}</button></div>`).join('') + '</div>' : '';
       // What's kept (T_LOCAL, as historyPlan keeps it: "Daily" is the first and last of each day). Counted only where
       // there are versions, so each "past …" is at least that long. At its share of the device's storage (prune's byte
       // budget: the device may have plenty of room) or on a full device (thin), history gives up the oldest first,
       // never what you saved: so "when board history needs more room", whichever it is.
       const T = T_LOCAL;
-      let html = del + `<div class="hist-foot"><button class="btn" data-act="save">${svg('plus')}Save this version now</button>
-        <div class="hist-keeps"><p id="hist-keeps">Board history keeps, on this device:</p>
-          <ul aria-labelledby="hist-keeps"><li>The ${T.newest} most recent versions</li><li>Hourly versions for the past ${T.hours / 24} days</li><li>Daily versions for the past ${T.days} days</li><li>Weekly versions for the past ${T.weeks} weeks</li></ul>
-          <p>Versions you save are kept until you delete them. When Board history needs room, the oldest go first.</p>
-          <p>Board history isn’t a backup. Clearing this browser’s data for 21Board clears it too.</p></div></div>`;
+      let html = del + `<div class="hist-foot"><button class="btn" data-act="save">${svg('plus')}${ui.html('history.sheet.saveNow')}</button>
+        <div class="hist-keeps"><p id="hist-keeps">${ui.html('history.sheet.keeps')}</p>
+          <ul aria-labelledby="hist-keeps"><li>${ui.html('history.sheet.keepNewest', { n: T.newest })}</li><li>${ui.html('history.sheet.keepHourly', { n: T.hours / 24 })}</li><li>${ui.html('history.sheet.keepDaily', { n: T.days })}</li><li>${ui.html('history.sheet.keepWeekly', { n: T.weeks })}</li></ul>
+          <p>${ui.html('history.sheet.savedKept')}</p>
+          <p>${ui.html('history.sheet.notBackup')}</p></div></div>`;
       if (Link.dir && Link.perm === 'granted' && S.settings.historyFolder !== false) {
         const t = H.tag(S.board.uid, 6), mine = this.folder.filter(f => f.uidTag === t).slice(0, 20), others = this.folder.filter(f => f.uidTag !== t);
-        html += `<div class="hist-day">In your Google Drive folder</div>` + (mine.length ? `<div class="inst-list">${mine.map(f => `<div class="inst"><div class="meta"><b>${esc(dayTime(f.at))}${f.saved ? ' · saved by you' : ''}</b><span>From ${esc(f.device)}</span></div><button class="btn small" data-act="folder-go" data-val="${esc(f.name)}">Go back</button></div>`).join('')}</div>` : '<p class="hint">No copies of this board there yet. 21Board adds about one an hour.</p>');
+        html += `<div class="hist-day">${ui.html('history.sheet.inFolder')}</div>` + (mine.length ? `<div class="inst-list">${mine.map(f => `<div class="inst"><div class="meta"><b>${f.saved ? ui.html('history.sheet.copySaved', { time: dayTime(f.at) }) : esc(dayTime(f.at))}</b><span>${ui.html('history.sheet.copyFrom', { device: f.device == null ? '' : f.device })}</span></div><button class="btn small" data-act="folder-go" data-val="${esc(f.name)}">${ui.html('history.sheet.goBack')}</button></div>`).join('')}</div>` : `<p class="hint">${ui.html('history.sheet.noCopies')}</p>`);
         if (others.length) {
-          html += `<button class="btn small" data-act="others">${this.showOthers ? 'Hide' : 'Show'} other boards’ copies (${others.length})</button>`;
-          if (this.showOthers) html += `<div class="inst-list">${others.slice(0, 40).map(f => `<div class="inst"><div class="meta"><b>${esc(f.board)}</b><span>${esc(dayTime(f.at))} · from ${esc(f.device)}</span></div><button class="btn small" data-act="folder-go" data-val="${esc(f.name)}">Use</button></div>`).join('')}</div>`;
+          html += `<button class="btn small" data-act="others">${ui.html(this.showOthers ? 'history.sheet.hideOthers' : 'history.sheet.showOthers', { count: others.length })}</button>`;
+          if (this.showOthers) html += `<div class="inst-list">${others.slice(0, 40).map(f => `<div class="inst"><div class="meta"><b>${esc(f.board)}</b><span>${ui.html('history.sheet.copyTimeFrom', { time: dayTime(f.at), device: f.device == null ? '' : f.device })}</span></div><button class="btn small" data-act="folder-go" data-val="${esc(f.name)}">${ui.html('history.sheet.use')}</button></div>`).join('')}</div>`;
         }
       }
       return html;
@@ -11568,9 +11605,9 @@
       // (a pinned window: the versions in which any window showed its pin, under its name; else the versions of this
       // window, by wid, never another window's that once had its number)
       const pin = inst && inst.pin ? Pins.byWid(inst.pin) : null;
-      let html = pin ? `<p class="hist-intro" translate="no"><b>Earlier versions of “${esc(pin.inst.name)}”</b>. Putting one back changes only “${esc(pin.inst.name)}”.</p>`
-        : `<p class="hist-intro"><b>Earlier versions of ${esc(instName(wid, +n))}</b>. Putting one back changes only this window.</p>`;
-      html += `<div class="inst-list"><div class="inst"><div class="meta"><b>Now</b><span>${esc(cur ? cur[5] || '(empty)' : 'Not on the board')}</span></div></div>`;
+      let html = pin ? `<p class="hist-intro" translate="no">${ui.html('history.sheet.pinVersions', { name: pin.inst.name })}</p>`
+        : `<p class="hist-intro">${ui.html('history.sheet.windowVersions', { name: instName(wid, +n) })}</p>`;
+      html += `<div class="inst-list"><div class="inst"><div class="meta"><b>${ui.html('history.sheet.now')}</b><span>${cur ? (cur[5] ? esc(cur[5]) : ui.html('history.sheet.empty')) : ui.html('history.sheet.notOnBoard')}</span></div></div>`;
       let last = cur ? cur[2] + '|' + cur[3] : null, count = 0;
       const me = cur || (inst ? [inst.open ? 1 : 0, inst.createdAt || 0, '', '', 0, '', 0, inst.wid || ''] : null);
       for (const m of H.metas) {
@@ -11580,11 +11617,11 @@
         const key = w[2] + '|' + w[3];
         if (key === last) continue;
         last = key; count++;
-        html += `<div class="inst"><div class="meta"><b>${esc(dayTime(m.at))}</b><span>${esc(w[5] || '(empty)')}</span></div><button class="btn small" data-act="put-here" data-val="${esc(m.id + '|' + vk + '|' + ik)}">Put back this version</button></div>`;
+        html += `<div class="inst"><div class="meta"><b>${esc(dayTime(m.at))}</b><span>${w[5] ? esc(w[5]) : ui.html('history.sheet.empty')}</span></div><button class="btn small" data-act="put-here" data-val="${esc(m.id + '|' + vk + '|' + ik)}">${ui.html('history.sheet.putBackVersion')}</button></div>`;
       }
       html += '</div>';
-      if (!count) html += `<p class="hint">${H.unread ? 'Couldn’t read Board history. Close this and try again.' : 'No other versions of this window yet.'}</p>`;
-      return html + `<p><button class="btn small" data-act="whole">Show the whole board’s history</button></p>`;
+      if (!count) html += `<p class="hint">${ui.html(H.unread ? 'history.sheet.windowReadFailed' : 'history.sheet.noWindowVersions')}</p>`;
+      return html + `<p><button class="btn small" data-act="whole">${ui.html('history.sheet.wholeBoard')}</button></p>`;
     },
 
     async act(act, val, el) {
@@ -11596,33 +11633,33 @@
         case 'go': closePopups(); await H.restore(val); break;
         case 'put': { const [id, ik, nk] = val.split('|'); closePopups(); await H.putBack(id, ik, nk ? { to: nk } : {}); break; }
         case 'put-here': { const [id, vk, ik] = val.split('|'); closePopups(); await H.putBack(id, vk, ik ? { here: true, to: ik } : { here: true }); break; }
-        case 'undo': if (H.undoable) { const id = H.undoable.id; H.undoable = null; closePopups(); await H.restore(id, { undo: true, what: 'going back' }); } break;
+        case 'undo': if (H.undoable) { const id = H.undoable.id; H.undoable = null; closePopups(); await H.restore(id, { undo: true, what: 'back' }); } break;
         case 'whole': this.ikey = null; this.render(); break;
         case 'bring': closePopups(); await H.bringBack(val); break;
         case 'bring-now': {   // (deleted just now: its Undo, staying on the page shown)
           const b = +val, name = (Pages.info.get(b) || {}).name || '';
           closePopups();
           if (!Pages.purges.has(b)) {   // (its Undo ended since the list was drawn: its kept version, once noted as deleted)
-            if (Pages.ids().includes(b)) { toast(`“${name}” is back.`, { noTranslate: true }); break; }   // (another device brought it back meanwhile)
+            if (Pages.ids().includes(b)) { toast(ui('history.pageBack', { name }), { noTranslate: true }); break; }   // (another device brought it back meanwhile)
             let d = null;
             for (let i = 0; i < 20 && !d; i++) { d = (await H.deletedPages()).find(x => x.b === b && x.id); if (!d) await sleep(150); }
-            if (d) await H.bringBack(d.id); else toast('Couldn’t bring that page back. Try again in a moment.');
+            if (d) await H.bringBack(d.id); else toast(ui('history.bringBackFailed'));
             break;
           }
           await Pages.undrop([b], Pages.ids().concat(b), () => {});
-          if (Pages.ids().includes(b)) toast(`“${name}” is back.`, { noTranslate: true });
+          if (Pages.ids().includes(b)) toast(ui('history.pageBack', { name }), { noTranslate: true });
           break;
         }
         case 'retry': await H.reload(); await this.loadExtras(); this.render(); if (this.beside) Settings.render(); break;
         case 'others': this.showOthers = !this.showOthers; this.render(); break;
         case 'save': {
-          const r = await dialog({ title: 'Save this version', message: 'It’s kept until you delete it.', input: { label: 'Name (optional)', placeholder: 'Monday setup', maxlength: 60 }, actions: [{ label: 'Save', value: true, kind: 'primary' }, { label: 'Cancel', value: false }] });
-          if (r && r.value) { const id = await H.save(r.text); toast(id ? 'Version saved.' : 'Couldn’t save this version. Try again.'); }
+          const r = await dialog({ title: ui('history.sheet.saveTitle'), message: ui('history.sheet.saveMessage'), input: { label: ui('history.sheet.saveName'), placeholder: ui('history.sheet.savePlaceholder'), maxlength: 60 }, actions: [{ label: ui('history.sheet.saveButton'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
+          if (r && r.value) { const id = await H.save(r.text); toast(ui(id ? 'history.versionSaved' : 'history.saveFailed')); }
           break;
         }
         case 'folder-go': {
           let exp;
-          try { exp = await H.readFolderFile(val); } catch (e) { toast('Couldn’t read that copy: ' + ((e && e.message) || e)); break; }
+          try { exp = await H.readFolderFile(val); } catch (e) { toast(ui('history.copyReadFailed', { why: String((e && e.message) || e) })); break; }
           closePopups();
           await H.restore({ exp });
           break;
@@ -13489,11 +13526,15 @@
   // again) and its Undo then covers every round it has shown; a plain "Updated from …" gets a new node at most once a
   // minute. The page shown only: other pages change quietly and say so once when next shown (pageShown).
   const MergeUI = {
-    t: null, text: '', newAt: 0, plainAt: 0, ops: [], swaps: [], from: [], timer: 0, said: [], round: 0, left: null,
-    nameOf(d) {
-      return String(Link.names()[d] || 'another device');
+    t: null, text: '', plain: false, newAt: 0, plainAt: 0, ops: [], swaps: [], from: [], timer: 0, said: [], round: 0, left: null,
+    // A device's name, or "another device". cap: at the start of a sentence, "The laptop" or "Another device".
+    nameOf(d, cap) {
+      const n = Link.names()[d];
+      if (!n) return ui(cap ? 'merge.anotherDeviceStart' : 'common.anotherDevice');
+      const s = String(n);
+      return cap ? s.charAt(0).toUpperCase() + s.slice(1) : s;
     },
-    names(list, cap) { const s = andList(Array.from(new Set(list)).map(d => this.nameOf(d))); return cap ? s.charAt(0).toUpperCase() + s.slice(1) : s; },
+    names(list, cap) { return ui.list(Array.from(new Set(list)).map((d, i) => this.nameOf(d, cap && !i))); },
     shown(summary, seed = {}) {
       if (!summary || !summary.pages) return;
       this.round++;
@@ -13501,15 +13542,15 @@
       // pages added and deleted (not the untouched placeholder, nor this device's own pages when switching boards, nor a
       // deletion made on this device: in an earlier stay in this folder, sent as it left)
       const added = Object.values(pages).filter(p => p.added), deleted = Object.entries(pages).filter(([, p]) => p.deleted && !p.here && !(p.from.length && p.from.every(d => d === devKey())));
-      if ((summary.placeholder || Object.values(pages).some(p => p.placeholder)) && added.length) this.say(`The board from ${this.names(summary.from)} is here.`);
-      else if (added.length) this.say(added.length === 1 ? `“${added[0].name}” was added on ${this.names(added[0].from.length ? added[0].from : summary.from)}.` : `${added.length} pages were added on ${this.names(summary.from)}.`);
+      if ((summary.placeholder || Object.values(pages).some(p => p.placeholder)) && added.length) this.say(ui('merge.boardHere', { names: this.names(summary.from) }));
+      else if (added.length) this.say(added.length === 1 ? ui('merge.pageAdded', { name: added[0].name, names: this.names(added[0].from.length ? added[0].from : summary.from) }) : ui('merge.pagesAdded', { n: added.length, names: this.names(summary.from) }));
       // (pages deleted on another device: one message, with one Undo, however many. The Undo stays on the page shown:
       // the page shown deleted elsewhere was left first, see Link's step 11, and its Undo goes back to it)
       if (deleted.length) {
         const by = this.names(Array.from(new Set(deleted.flatMap(([, p]) => (p.from.length ? p.from : summary.from)))));
-        const left = deleted.some(([uid]) => uid === this.left), bs = deleted.slice().sort((x, y) => (y[0] === this.left) - (x[0] === this.left)).map(([, p]) => p.b), one = deleted.length === 1 ? `“${deleted[0][1].name}” was deleted on ${by}.` : `${deleted.length} pages were deleted on ${by}.`;
-        if (locked) this.say(one + (deleted.length === 1 ? ' Find it in Board history › Deleted pages.' : ' Find them in Board history › Deleted pages.'));
-        else this.say(one, { action: 'Undo', pages: true, timeout: PAGE_UNDO_MS, onAction: () => Pages.undrop(bs, Pages.ids().concat(bs), left ? undefined : () => {}) });
+        const left = deleted.some(([uid]) => uid === this.left), bs = deleted.slice().sort((x, y) => (y[0] === this.left) - (x[0] === this.left)).map(([, p]) => p.b), v = deleted.length === 1 ? { name: deleted[0][1].name, names: by } : { n: deleted.length, names: by };
+        if (locked) this.say(ui(deleted.length === 1 ? 'merge.pageDeletedFind' : 'merge.pagesDeletedFind', v));
+        else this.say(ui(deleted.length === 1 ? 'merge.pageDeleted' : 'merge.pagesDeleted', v), { action: ui('common.undo'), pages: true, timeout: PAGE_UNDO_MS, onAction: () => Pages.undrop(bs, Pages.ids().concat(bs), left ? undefined : () => {}) });
       }
       for (const [uid, p] of Object.entries(pages)) if (p.back && uid !== mine && !p.added) this.say(this.back(p, p.from.length ? p.from : summary.from));
       for (const x of summary.style || []) { const t = this.style(x); if (t) this.say(t); }
@@ -13523,42 +13564,45 @@
       const by = area.from.length ? area.from : summary.from, ops = (seed.ops || []).filter(o => Keys.parse(o.key).board === S.boardId || (pinHere && pinOps(o)));
       const skip = new Set((seed.skip || (summary.undo && summary.undo.skip) || []));
       const seedHere = { ops: ops.filter(o => !skip.has(o.key)), swaps: (seed.swaps || []).filter(w => w.page === mine), from: by };
-      let text, button = 'Undo';
+      let text, plain = false, button = ui('common.undo');
       const hc = area === here ? here.clashes : [], clash = hc.find(c => !c.arrived) || hc[0];
       if (area.back) text = this.back(area, by), button = null;
-      else if (area.undone) { text = area.mineUndone ? `${this.names(by, true)} undid the changes from this device.` : `${this.names(by, true)} undid the latest changes.`; button = 'Redo'; }
+      else if (area.undone) { text = ui(area.mineUndone ? 'merge.undidMine' : 'merge.undidLatest', { names: this.names(by, true) }); button = ui('merge.redo'); }
       else if (clash) text = this.clashLine(clash, by);
-      else if (area.renamed) text = `This page was also renamed on ${this.names([area.renamed.by])}. It’s called “${area.renamed.name}” now.`;
-      else text = `Updated from ${this.names(by)}.`;
+      else if (area.renamed) text = ui('merge.renamed', { device: this.names([area.renamed.by]), name: area.renamed.name });
+      else text = ui('merge.updated', { names: this.names(by) }), plain = true;
       // (nothing written here to undo: the device whose text stayed in the window, where the copy arrived made elsewhere)
       if (!seedHere.ops.length && !seedHere.swaps.length) button = null;
-      if (locked || !button) { this.merge(text, null, seedHere); return; }   // (locked: no Undo; Board history has it)
-      this.merge(text, button, seedHere);
+      if (locked || !button) { this.merge(text, null, seedHere, plain); return; }   // (locked: no Undo; Board history has it)
+      this.merge(text, button, seedHere, plain);
     },
     // "Notes was changed here and on the laptop at once. Both versions are kept." A pin's, or an older device's typing in a
     // window that shows a pin: the pin's name, in quotes.
     clashLine(c, by) {
       const pin = c.pin ? Pins.byWid(c.pin) : c.wid && Pins.byWid(c.wid), w = getWidget(c.widgetId);
-      const name = pin ? `“${pin.inst.name}”` : w ? w.name : 'A window', others = (c.devs || []).filter(d => d && d !== devKey());
+      const name = pin ? pin.inst.name : w ? w.name : null, others = (c.devs || []).filter(d => d && d !== devKey());
       const both = Array.from(new Set((c.devs || []).filter(Boolean))).map(d => this.nameOf(d));
-      return c.mine || both.length < 2 ? `${name} was changed here and on ${this.names(others.length ? others : by)} at once. Both versions are kept.`
-        : `${name} was changed on ${both.length === 2 ? `${both[0]} and on ${both[1]}` : andList(both)} at once. Both versions are kept.`;
+      if (c.mine || both.length < 2) return ui(pin ? 'merge.clashHerePin' : name != null ? 'merge.clashHere' : 'merge.clashHereWindow', { name, names: this.names(others.length ? others : by) });
+      if (both.length === 2) return ui(pin ? 'merge.clashTwoPin' : name != null ? 'merge.clashTwo' : 'merge.clashTwoWindow', { name, first: both[0], second: both[1] });
+      return ui(pin ? 'merge.clashManyPin' : name != null ? 'merge.clashMany' : 'merge.clashManyWindow', { name, names: ui.list(both) });
     },
     // The theme, accent color or default widget language changed on another device ({by, theme, accent, accentColor,
     // widgetLanguage; an older release's letters says nothing}): they are the whole board's, on every device. No Undo:
     // changing it back in Settings is one tap, and syncs. The accent is named as it shows now (accentShown): "a custom
     // one" for a custom color.
     style(x) {
-      const a = ('accent' in x || 'accentColor' in x) && accentNow(), accent = a && (a[0] === '#' ? 'a custom one' : accentName(a));
-      const theme = { light: 'Light', dark: 'Dark', system: 'Auto' }[x.theme];
+      const a = ('accent' in x || 'accentColor' in x) && accentNow(), custom = !!a && a[0] === '#', accent = a && !custom ? accentName(a) : '';
+      const theme = { light: 'look.theme.light', dark: 'look.theme.dark', system: 'look.theme.auto' }[x.theme];
       const lang = Merge.LANGS.includes(x.widgetLanguage) ? LANG_NAMES[x.widgetLanguage] : null;
-      const what = andList([theme && `the theme to ${theme}`, accent && `the accent color to ${accent}`, lang && `the default widget language to ${lang}`].filter(Boolean));
-      return what ? `${this.names([x.by], true)} changed ${what}.` : '';
+      // (a whole row for each set of changes; a custom accent has its own rows)
+      const row = theme ? (a ? (lang ? (custom ? 'merge.styleAllCustom' : 'merge.styleAll') : custom ? 'merge.styleThemeAccentCustom' : 'merge.styleThemeAccent') : lang ? 'merge.styleThemeLanguage' : 'merge.styleTheme')
+        : a ? (lang ? (custom ? 'merge.styleAccentCustomLanguage' : 'merge.styleAccentLanguage') : custom ? 'merge.styleAccentCustom' : 'merge.styleAccent') : lang ? 'merge.styleLanguage' : '';
+      return row ? ui(row, { device: this.names([x.by], true), theme: theme ? ui(theme) : '', accent, lang: lang || '' }) : '';
     },
     // A page deleted here is back: brought back on another device (its Undo, Bring back), or changed there before the
     // deletion reached it (Merge.plan's back).
     back(p, by) {
-      return p.back === 'returned' ? `“${p.name}” was brought back on ${this.names(by)}.` : `“${p.name}” is back. It was changed on ${this.names(by)} before the deletion reached it.`;
+      return ui(p.back === 'returned' ? 'merge.broughtBack' : 'merge.backAfterChange', { name: p.name, names: this.names(by) });
     },
     // Another merge toast, shown at once: it replaces the merge toasts of earlier rounds that are up. (One round that
     // deletes or adds pages and changes the page shown says each.)
@@ -13567,12 +13611,12 @@
     dropSaid() { this.said = this.said.filter(t => { if (t.round === this.round) return t.isConnected; if (t.isConnected) t.remove2(); return false; }); },
     // The merge toast of the page shown: updated in place, or a new one. (A plain "Updated from …" gets a new node at
     // most once a minute: until then it joins the toast that is up, which keeps its text if it says more.)
-    merge(text, button, seed) {
+    // (plain: a plain "Updated from …", set by shown)
+    merge(text, button, seed, plain = false) {
       const up = this.t && this.t.isConnected && this.t.board === S.boardId;
-      const plain = /^Updated from /.test(text);
       const run = () => { const o = this.ops, w = this.swaps, f = this.from; this.drop(); this.undo(o, w, f); };
       if (up && (this.text === text || (plain && Date.now() - this.newAt < Link.waits.toast))) {
-        if (/^Updated from /.test(this.text)) { $('span', this.t).textContent = text; this.text = text; }
+        if (this.plain) { $('span', this.t).textContent = text; this.text = text; this.plain = plain; }
         this.ops = this.ops.concat(seed.ops); this.swaps = this.swaps.concat(seed.swaps); this.from = this.from.concat(seed.from);
         // (a round that brought something to undo, joining a message that had nothing: its Undo is added in place)
         if (button && !$('button', this.t)) { const b = document.createElement('button'); b.textContent = button; b.addEventListener('click', () => { const t = this.t; run(); if (t && t.isConnected) t.remove2(); }); this.t.appendChild(b); }
@@ -13580,7 +13624,7 @@
         return;   // (a plain "Updated from …" gets a new message at most once a minute: until then the page changes quietly)
       } else {
         this.drop(); this.dropSaid();
-        this.ops = seed.ops; this.swaps = seed.swaps; this.from = seed.from; this.text = text; this.newAt = Date.now();
+        this.ops = seed.ops; this.swaps = seed.swaps; this.from = seed.from; this.text = text; this.plain = plain; this.newAt = Date.now();
         if (plain) this.plainAt = this.newAt;
         this.t = toast(text, button ? { action: button, timeout: 0, onAction: run, noTranslate: true } : { timeout: 0, noTranslate: true });
         this.t.board = S.boardId;   // (an Undo of this page: it goes when another page is shown)
@@ -13598,11 +13642,11 @@
       const b = S.boardId;
       // (and the pins among its records: the version holds them, with their content then)
       const pins = Array.from(new Set(ops.map(o => Keys.parse(o.key)).filter(k => /^(pin|pdata|pconf)$/.test(k.kind)).map(k => ((S.pins.get(k.ikey) || {}).inst || {}).wid).filter(Boolean)));
-      await BoardHistory.before('undo', `Before undoing the changes from ${this.names(from)}`, { pins });
+      await BoardHistory.before('undo', { code: 'undoSync', values: { names: Array.from(new Set(from)).map(d => String(Link.names()[d] || '')) } }, { pins });
       if (b !== S.boardId) return;
       const keys = Array.from(new Set(ops.map(o => o.key)));
       let cur = [];
-      try { cur = await Store.getMany(keys); } catch (e) { toast('Couldn’t undo that. Try again in a moment.'); return; }
+      try { cur = await Store.getMany(keys); } catch (e) { toast(ui('merge.undoFailed')); return; }
       const now = new Map(keys.map((k, i) => [k, cur[i] || null]));
       // (the copies made for this device's versions: they take the other device's version instead of going)
       const copyKeys = new Set(), swapped = [];
@@ -13631,7 +13675,7 @@
         applyRecord(dk, w.other == null ? undefined : { key: dk, rev: (Known.get(dk) || 0) + 1, value: w.other });
         if (w.other == null) Writer.del(dk); else Writer.put(dk, 'data', w.other, { undo: true });
         if (inst) {
-          const v = Object.assign({}, inst, { copyOf: { wid: S.insts.get(w.orig) ? S.insts.get(w.orig).wid : w.label.wid, from: who, name: this.nameOf(who), at: w.t || Date.now() } });   // (the other device's version, and its own time)
+          const v = Object.assign({}, inst, { copyOf: { wid: S.insts.get(w.orig) ? S.insts.get(w.orig).wid : w.label.wid, from: who, name: String(Link.names()[who] || DATA_NAMES.anotherDevice), at: w.t || Date.now() } });   // (the other device's version, and its own time)
           applyRecord(ik, { key: ik, rev: (Known.get(ik) || 0) + 1, value: v });
           Writer.put(ik, 'inst', v, { undo: true });
         }
@@ -13639,13 +13683,13 @@
       afterBulkApply();
       Picker.renderControls();
       Link.changed(keys, { now: true });   // (a round at once, and this device's file written at once)
-      toast(missed ? 'Undone, except for later changes.' : 'Undone. Your other devices get this too.');
+      toast(ui(missed ? 'merge.undoneExcept' : 'merge.undoneSynced'));
     },
     // A page is shown again: if another device changed it while it wasn't shown here, say so once.
     pageShown(uid) {
       const q = Link.quietNote(uid);
       if (!q || !q.from || !q.from.length) return;
-      toast(`Changed on ${this.names(q.from)} ${when(q.t || q.at)}.`, { action: 'Board history', timeout: 8000, onAction: () => HistorySheet.open(Settings.side || 'left'), noTranslate: true });
+      toast(ui('merge.changedOn', { names: this.names(q.from), when: when(q.t || q.at) }), { action: ui('common.boardHistory'), timeout: 8000, onAction: () => HistorySheet.open(Settings.side || 'left'), noTranslate: true });
     }
   };
 
@@ -13928,7 +13972,7 @@
       S.sw.updateReady = update;
       Picker.renderControls();
       status();
-      if (first) toast('A new version of 21Board is ready.', { action: 'Update', onAction: askUpdate, dismiss: 'Later', timeout: 20000 });
+      if (first) toast(ui('update.ready'), { action: ui('update.start'), onAction: askUpdate, dismiss: ui('update.later'), timeout: 20000 });
     };
     // A copy's {version, build, copy}. (null: it didn't answer. No build: a copy saved by a version from before
     // builds.) copy false: its files aren't all saved any more. It saves them again and then answers once more;
@@ -14019,9 +14063,9 @@
   async function askUpdate() {
     if (Writer.failing) { Writer.retry(); await Writer.settled(3000); }   // (one more try)
     const unsaved = SaveNote.state();
-    if (unsaved && !await dialog({ title: 'Update 21Board now?',
-      message: unsaved === 'unsaved' ? 'Your latest changes aren’t saved yet. Update now and they’ll be lost.' : 'This board isn’t being saved. Update now and it’ll be lost.',
-      actions: [{ label: 'Update', value: true, kind: 'danger' }, { label: 'Later', value: false }] })) return;
+    if (unsaved && !await dialog({ title: ui('update.title'),
+      message: unsaved === 'unsaved' ? ui('update.unsaved') : ui('update.notSaving'),
+      actions: [{ label: ui('update.start'), value: true, kind: 'danger' }, { label: ui('update.later'), value: false }] })) return;
     applyUpdate();
   }
 
@@ -14049,7 +14093,7 @@
     const record = () => { try { localStorage.setItem(KEY, JSON.stringify({ version: BOARD_VERSION, build: BOARD_BUILD })); } catch (e) { /* it may be said again */ } };
     if (!(last && last.build) && !ranBefore) { record(); return; }   // a new device
     if (document.visibilityState !== 'visible') { document.addEventListener('visibilitychange', () => updatedNote(ranBefore), { once: true }); return; }
-    if (toast(`Updated to ${BOARD_VERSION}.`, { minor: true })) record();
+    if (toast(ui('update.done', { version: BOARD_VERSION }), { minor: true })) record();
   }
 
   /*
@@ -14422,7 +14466,7 @@
         if (empty.connected) this.deliver(empty);
         return true;
       }
-      if (all.length > pics.length) toast(ui(reason === 'paste' ? 'paste.tenFiles' : 'paste.tenFilesDropped'));
+      if (all.length > pics.length) toast(reason === 'paste' ? ui('paste.tooManyPasted') : ui('paste.tooManyDropped'));
       for (const file of pics) {
         const ik = openWidget(VIDEO_ID, { fresh: true, at: at || undefined }), w = ik && S.wins.get(ik);
         if (!w) continue;
@@ -14505,9 +14549,9 @@
     // The tiles: [what, icon, label, line]. Kiosk mode: a board comes from a USB drive (Settings says so too), and no
     // Board Sync.
     acts() {
-      return [['open', KIOSK ? 'usb' : 'import', 'Open an old board', KIOSK ? 'From a USB drive.' : 'From a file you saved.'],
-        ['sync', 'send', 'Sync your board', 'Use one board on all your devices.'],
-        ['start', 'open', 'Get started', 'Start with a blank board.']].filter(x => x[0] !== 'sync' || Link.supported);
+      return [['open', KIOSK ? 'usb' : 'import', ui.html('welcome.open.label'), KIOSK ? ui.html('welcome.open.hintUsb') : ui.html('welcome.open.hint')],
+        ['sync', 'send', ui.html('welcome.sync.label'), ui.html('welcome.sync.hint')],
+        ['start', 'open', ui.html('welcome.start.label'), ui.html('welcome.start.hint')]].filter(x => x[0] !== 'sync' || Link.supported);
     },
     lang() { return Merge.LANGS.includes(S.settings.widgetLanguage) ? S.settings.widgetLanguage : 'en'; },
     langs() {
@@ -14528,8 +14572,8 @@
       // (Each tile's name is its label; its line is the description, so a screen reader doesn't run them together.)
       const acts = `<div class="wl-acts">${this.acts().map(([k, ic, b, s]) => `<button type="button" class="wl-btn${k === 'start' ? ' primary' : ''}" data-welcome="${k}" aria-labelledby="wl-b-${k}" aria-describedby="wl-d-${k}">` +
         `<span class="ic" data-icon="${ic}">${svg(ic)}</span><span class="tx"><b id="wl-b-${k}">${b}</b><small id="wl-d-${k}">${s}</small></span></button>`).join('')}</div>`;
-      const lang = `<div class="wl-lang"><div class="wl-lbl" id="welcome-lang">Widgets use this language</div><div class="wl-opts" role="radiogroup" aria-labelledby="welcome-lang">${this.langs()}</div></div>`;
-      el.innerHTML = `<div class="wc" tabindex="-1"><img class="wl-icon" src="icons/icon-192.png" alt=""><h2 id="welcome-title">Welcome to 21Board!</h2>${lang}${acts}</div>`;
+      const lang = `<div class="wl-lang"><div class="wl-lbl" id="welcome-lang">${ui.html('welcome.langLabel')}</div><div class="wl-opts" role="radiogroup" aria-labelledby="welcome-lang">${this.langs()}</div></div>`;
+      el.innerHTML = `<div class="wc" tabindex="-1"><img class="wl-icon" src="icons/icon-192.png" alt=""><h2 id="welcome-title">${ui.html('welcome.title')}</h2>${lang}${acts}</div>`;
       el.addEventListener('click', e => {
         const l = e.target.closest('[data-lang]');
         if (l) { this.pick(l.dataset.lang); return; }
@@ -14540,6 +14584,13 @@
       $('.wc', el).addEventListener('animationend', () => { if (this.on) this.fit(); });   // (again once it has come in)
       window.addEventListener('resize', () => { if (this.on) this.fit(); });
       if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { if (this.on) this.fit(); });
+    },
+    // Its words again, where they are (the pseudo language).
+    label() {
+      if (!this.el) return;
+      $('#welcome-title', this.el).innerHTML = ui.html('welcome.title');
+      $('#welcome-lang', this.el).innerHTML = ui.html('welcome.langLabel');
+      for (const [k, , b, s] of this.acts()) { const t = $(`#wl-b-${k}`, this.el), d = $(`#wl-d-${k}`, this.el); if (t) t.innerHTML = b; if (d) d.innerHTML = s; }
     },
     // At start-up, once the board is up. A start that finds 'open' and shouldn't show it saves what happened, so 'open'
     // never lingers on a used board: a folder linked (a reload before set-up's last step ended) is 'synced'; a locked
@@ -14653,14 +14704,14 @@
         const missing = new Set(list.flatMap(p => p.instances).filter(i => !getWidget(i.widgetId)).map(i => i.widgetId)).size;
         let ok = false, why = '';
         try { ok = await openAsPages(list, file, true, true); } catch (err) { console.error(err); why = String((err && err.message) || err); }
-        if (!ok) { toast('Couldn’t open this board. ' + (why || 'Try again.')); return; }
+        if (!ok) { toast(why ? ui('welcome.file.failed', { why }) : ui('welcome.file.failedRetry')); return; }
         const q = Object.assign({}, parsed, parsed.accent ? accentSet(parsed.accent) : {}), look = {};
         for (const k of lookParts()) if (q[k]) look[k] = q[k];
         if (lang) look.widgetLanguage = lang;
         const change = Object.fromEntries(Object.entries(look).filter(([k, v]) => S.settings[k] !== v));
         if (Object.keys(change).length) updateSettings(change);
         this.done();
-        toast((list.length > 1 ? `Board opened with ${list.length} pages.` : 'Board opened.') + (missing ? ` ${missing} widget${missing === 1 ? ' isn’t' : 's aren’t'} installed here.` : '') + picsLost(lost));
+        toast(`${list.length > 1 ? ui('welcome.file.openedPages', { n: list.length }) : ui('welcome.file.opened')}${missing ? ` ${ui('welcome.file.missing', { n: missing })}` : ''}${picsLost(lost)}`);
       } finally { this.busy = false; }
     }
   };
@@ -14955,13 +15006,13 @@
   // can't be opened or read, or start-up throws, the cover says so: never an empty board that looks ready.
   // It is made here, not in index.html, so it also shows when the page and this script are different versions.
   const Startup = {
-    el: null, ready: false, failed: null, says: 'Opening your board…',
+    el: null, ready: false, failed: null, says: null,   // (what the cover says after 1.5 s: mixedStart’s words, else startup.opening, read when shown)
     cover() {
       const el = this.el = document.createElement('div');
       el.id = 'startup';
       el.style.cssText = 'position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:16px;color:var(--muted,#6b7280);font-size:18px';
       document.body.appendChild(el);
-      setTimeout(() => { if (this.el === el && !this.failed) el.textContent = this.says; }, 1500);
+      setTimeout(() => { if (this.el === el && !this.failed) el.textContent = this.says || ui.boot('startup.opening', 'Opening your board…'); }, 1500);
     },
     done() { if (this.el) this.el.remove(); this.el = null; this.failed = null; this.ready = true; },
     // opts.storage: the board couldn't be opened or read. The teacher can try again (a reload), or carry on
@@ -14975,11 +15026,12 @@
       const why = String((err && [err.name, err.message].filter(Boolean).join(': ')) || err || 'Unknown').slice(0, 200);
       el.style.background = 'rgba(0, 0, 0, .45)';
       el.setAttribute('role', 'alertdialog');
-      el.setAttribute('aria-label', '21Board couldn’t open your board');
-      el.innerHTML = `<div class="modal-card"><h3>${opts.storage ? '21Board couldn’t open your board' : '21Board couldn’t start'}</h3>
-        <p>Nothing was changed. Your board is still saved on this device. Try again. If this keeps happening, restart the device or tell your school’s IT.</p>
-        <div class="modal-actions"><button class="btn primary" data-go="retry">Try again</button>
-          ${opts.storage ? '<button class="btn choice" data-go="on">Use 21Board without saving<small>An empty board for now. Your saved board isn’t touched.</small></button>' : ''}</div>
+      // (ui.boot: this card shows even when board-words.js didn’t load, in English then. Details for IT stays English.)
+      el.setAttribute('aria-label', ui.boot('startup.openFailed', '21Board couldn’t open your board'));
+      el.innerHTML = `<div class="modal-card"><h3>${esc(opts.storage ? ui.boot('startup.openFailed', '21Board couldn’t open your board') : ui.boot('startup.startFailed', '21Board couldn’t start'))}</h3>
+        <p>${esc(ui.boot('startup.failedText', 'Nothing was changed. Your board is still saved on this device. Try again. If this keeps happening, restart the device or tell your school’s IT.'))}</p>
+        <div class="modal-actions"><button class="btn primary" data-go="retry">${esc(ui.boot('common.tryAgain', 'Try again'))}</button>
+          ${opts.storage ? `<button class="btn choice" data-go="on">${esc(ui.boot('startup.noSave', 'Use 21Board without saving'))}<small>${esc(ui.boot('startup.noSaveHint', 'An empty board for now. Your saved board isn’t touched.'))}</small></button>` : ''}</div>
         <p style="font-size:12px;margin:14px 0 0;overflow-wrap:anywhere">Details for IT: ${esc(why)} · 21Board ${esc(RELEASE)}${pageBuild() === BOARD_BUILD ? '' : esc(` on a page from ${pageBuild() || 'an earlier version'}`)}</p></div>`;
       $('[data-go="retry"]', el).focus();
       return (this.failed = new Promise(resolve => {
@@ -15015,7 +15067,7 @@
       sessionStorage.setItem('21board-mixed', mix);
     } catch (e) { return false; }
     console.warn(`21Board: the page (${pageBuild() || 'an earlier version'}), board.js (${BOARD_BUILD}), and board-words.js (${wordsBuild() || 'missing'}) are different builds: starting again`);
-    Startup.says = 'Updating 21Board…';
+    Startup.says = ui.boot('startup.updating', 'Updating 21Board…');
     const soon = (p, ms) => Promise.race([p, sleep(ms)]);
     try {
       const sws = /^https?:$/.test(location.protocol) && navigator.serviceWorker;
@@ -15074,7 +15126,7 @@
         if (!LAB) {
           console.error('21Board: storage is blocked', err);
           Store.failed = 'blocked';
-          toast('This browser is blocking storage. Nothing will be saved. Use a normal window, not a private one.', { timeout: 10000 });
+          toast(ui('startup.storageBlocked'), { timeout: 10000 });
         }
       }
       // (window numbers, while no other tab is open or starting; then this tab holds the lock shared for its life, so a
@@ -15129,12 +15181,15 @@
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },
     // The board's own words in the pseudo language, and what ui() missed (a row, or a {name}'s value). The page's words
     // go first: drawn after them, the labels code sets (Exit full screen, a new version ready) stay. Open windows' title
-    // bars switch too, and so do the words set once: the padlocks, Not saved, Board Sync's note, and the shape hint
-    // (each one's label()). Dialogs and messages opened afterwards follow it.
+    // bars switch too, and so do the words set once: the padlocks, Not saved, Board Sync's note, the shape hint, the
+    // welcome, and set-up (each one's label()), Board history, and a test widget's tile. Dialogs and messages opened
+    // afterwards follow it.
     boardPseudo: on => {
       if (!(S.settings.devMode || LAB)) return;
       ui.pseudo(on); applyWords(document); Picker.renderControls(); S.wins.forEach(w => w.renderTitle());
-      Lock.label(); SaveNote.label(); FolderNote.label(); ShapeHint.label(); ShapeHint.update();
+      Lock.label(); SaveNote.label(); FolderNote.label(); ShapeHint.label(); ShapeHint.update(); Welcome.label(); SetupUI.label();
+      rebuildCatalog(); Picker.render();
+      if (HistorySheet.isOpen) HistorySheet.render();
       if (Settings.isOpen) Settings.render();
     },
     wordsReport: () => ui.report(),

@@ -15,12 +15,12 @@
 const VERSION = '2026.12.07-5';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'a1936808';
+const BUILD = '8113576d';
 const FILES = {
-  './': '9bcc5afe82d81498',
-  'index.html': '9bcc5afe82d81498',
-  'board.js': '8879403f24ec60db',
-  'board-words.js': '4bb32fca9a507e37',
+  './': '4c1103ebc8bc00ff',
+  'index.html': '4c1103ebc8bc00ff',
+  'board.js': '152e83842f39d712',
+  'board-words.js': '3bdd2cc5d8afdc5a',
   'sdk/board21.js': '1c7c65eaba871945',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': 'f0549bface9f2412',
@@ -38,7 +38,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'd88c3a655c08e118',
+  'sdk/app.js': '21594ec0cb5f28b6',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': '44d9ee0e295a4a46',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -349,9 +349,10 @@ self.addEventListener('fetch', event => {
       const board = req.destination === 'document' && await cache.match('index.html');
       if (board) return board;
       // One of this version's own files, or the board: the copy isn't there. Anything else in a window was never
-      // part of it.
-      return req.destination === 'document' || PRECACHE.some(file => address(file) === url.origin + url.pathname) ? offlinePage('Not available offline yet', 'Connect to the internet once so 21Board can save this for offline use.')
-        : offlinePage('This widget needs a connection', 'Only the widgets in 21Board’s own list are kept for offline use.');
+      // part of it. (Each text is a mirror of its row in board-words.js, which a worker can’t read. node tools/words.js
+      // checks that they match.)
+      return req.destination === 'document' || PRECACHE.some(file => address(file) === url.origin + url.pathname) ? offlinePage(/* words: offline.notYetTitle */ 'Not available offline yet', /* words: offline.notYetText */ 'Connect to the internet once so 21Board can save this for offline use.')
+        : offlinePage(/* words: offline.widgetTitle */ 'This widget needs a connection', /* words: offline.widgetText */ 'Only the widgets in 21Board’s own list are kept for offline use.');
     }
   })());
 });
