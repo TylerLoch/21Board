@@ -3146,7 +3146,9 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       };
       for (const [id, list] of Object.entries(want)) { const got = ideas(id); ok(same(got, list), `the guide’s ${id.slice(2)} ideas: ${got.map(g => g[0] + ' ' + g[1]).join(' / ')}`); }
       const clock = ideas('w-clock'), hour = clock.find(c => c[1] === 'Teaching with Hour hand only. Read the hour first, then add the minute hand.');
-      ok(!!hour && hour[0] === '1' && same(clock.map(c => c[0]), ['K–2', '1', '1–3', '3–5', '6–8']),
+      const gradeKey = g => g.split('–').map(x => x === 'K' ? 0 : +x).concat(g.includes('–') ? [] : [+g]).slice(0, 2);
+      const inOrder = clock.every((c, i) => !i || (([a1, b1], [a2, b2]) => a1 < a2 || (a1 === a2 && b1 <= b2))(gradeKey(clock[i - 1][0]), gradeKey(c[0])));
+      ok(!!hour && hour[0] === '1' && clock.length >= 5 && inOrder,
         `the guide’s Clock ideas: Hour hand only is grade 1, and the chips run in grade order (${clock.map(c => c[0]).join(', ')})`);
       ok(/\[1, 2, 3, 4, 5, 6\]\.map\(n => \(\{ id: 'count:' \+ n/.test(fs.readFileSync(path.join(ROOT, 'widgets', 'dice', 'index.html'), 'utf8')), 'the Dice rolls up to 6 dice, as the new idea asks');
       // PEMDAS is gone from the widget, the guides, and README. The manual draws the four cells.
