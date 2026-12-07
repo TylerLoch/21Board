@@ -1116,11 +1116,12 @@ module.exports = T => {
     await A.evaluate(() => window.__board21.closeWin('youtube-player:2', { quiet: true })); await A.evaluate(() => window.__board21.closeWin('youtube-player:3', { quiet: true }));
     await ytShow(A, `https://drive.google.com/file/d/${D1}/view`, 'youtube-player:1');
     ok(await eventually(async () => (await ytLook(A)).src === DRIVE_EMBED(D1)), 'a Drive video');
-    for (const [label, want, go] of [['Drive', DRIVE_EMBED(D1), null], ['Vimeo', VIMEO_EMBED(V2, VH), `https://vimeo.com/${V2}/${VH}`]]) {
+    // (A Drive link with no kind is a file, never a video.)
+    for (const [label, want, go, what] of [['Drive', DRIVE_EMBED(D1), null, 'file'], ['Vimeo', VIMEO_EMBED(V2, VH), `https://vimeo.com/${V2}/${VH}`, 'video']]) {
       await ctx.setOffline(true); await A.waitForTimeout(500);
       if (go) { await removeShown(A); await ytShow(A, go); }
       const x = await ytLook(A);
-      ok(x.offline && x.frames === 0 && vidFrames(A).length === 0 && x.text === 'You’re offline. The video comes back when you’re online.', `${label}, offline: the frame goes and the message shows (“${x.text}”)`);
+      ok(x.offline && x.frames === 0 && vidFrames(A).length === 0 && x.text === `You’re offline. The ${what} comes back when you’re online.`, `${label}, offline: the frame goes and the message shows (“${x.text}”)`);
       await ctx.setOffline(false);
       ok(await eventually(async () => { const y = await ytLook(A); return y.player && y.src === want && vidFrames(A).length === 1; }), `${label}: back online, the video comes back by itself`);
     }
