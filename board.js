@@ -2201,7 +2201,7 @@
       el.dataset.ikey = this.ikey;
       el.setAttribute('aria-label', this.widget.name);
       el.innerHTML =
-        `<div class="win-title"><button class="win-label" aria-haspopup="menu" title="Window menu"><span class="pin-icon" aria-hidden="true" hidden>${svg('pin')}</span><span class="name"></span><span class="num"></span><span class="copy-label" translate="no" hidden></span><span class="sub" translate="no"></span>${svg('chevron')}</button></div>` +
+        `<div class="win-title"><button class="win-label" aria-haspopup="menu" title="${esc(ui('window.menu'))}"><span class="pin-icon" aria-hidden="true" hidden>${svg('pin')}</span><span class="name"></span><span class="num"></span><span class="copy-label" translate="no" hidden></span><span class="sub" translate="no"></span>${svg('chevron')}</button></div>` +
         `<div class="win-body"><div class="win-loading"></div>${this.widget.external ? '<div class="win-shield" hidden></div>' : ''}</div>` +
         ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'].map(h => `<div class="grip ${h}" data-h="${h}"></div>`).join('');
       this.el = el;
@@ -2287,20 +2287,22 @@
       if (pin) nm.setAttribute('translate', 'no'); else nm.removeAttribute('translate');
       if (pi) pi.hidden = !pin;
       $('.num', this.labelEl).textContent = !pin && this.inst && n > 1 && n < PIN_N ? String(n) : '';
-      $('.sub', this.labelEl).textContent = this.subtitle || (this.widget.external && navigator.onLine === false ? 'Offline' : '');   // (AppsOffline)
+      $('.sub', this.labelEl).textContent = this.subtitle || (this.widget.external && navigator.onLine === false ? ui('window.offline') : '');   // (AppsOffline)
       // A copy kept from a clash (Board Sync): a short label of its own (.sub is the widget's subtitle), the whole
       // sentence in its title and in the window name's label.
       const c = pin ? pin.inst.copyOf : this.inst && this.inst.copyOf, cl = $('.copy-label', this.labelEl);
       cl.hidden = !c;
-      cl.textContent = c ? `Copy · ${copyWhen(c.at, false)}` : '';
-      if (c) cl.title = `${copyWhose(c)} version from ${copyWhen(c.at, true)}. This window was changed on two devices at once.`; else cl.removeAttribute('title');
+      cl.textContent = c ? ui('common.copyLabel', { time: copyWhen(c.at, false) }) : '';
+      if (c) cl.title = copyVersion(c, true); else cl.removeAttribute('title');
+      const version = c && copyVersion(c);
       if (pin) {
-        this.labelEl.setAttribute('aria-label', `${pin.inst.name}${c ? `, ${copyWhose(c, true)} version from ${copyWhen(c.at, true)}` : ''}, pinned ${this.widget.name}, window menu`);
+        this.labelEl.setAttribute('aria-label', c ? ui('window.menuLabelPinnedCopy', { name: pin.inst.name, version, widget: this.widget.name }) : ui('window.menuLabelPinned', { name: pin.inst.name, widget: this.widget.name }));
         this.el.setAttribute('aria-label', `${pin.inst.name}, ${this.widget.name}`);
         return;
       }
       this.el.setAttribute('aria-label', this.widget.name);
-      this.labelEl.setAttribute('aria-label', `${this.widget.name}${this.inst && n > 1 && n < PIN_N ? ' ' + n : ''}${c ? `, ${copyWhose(c, true)} version from ${copyWhen(c.at, true)},` : ''} window menu`);
+      const named = this.widget.name + (this.inst && n > 1 && n < PIN_N ? ' ' + n : '');
+      this.labelEl.setAttribute('aria-label', c ? ui('window.menuLabelCopy', { name: named, version }) : ui('window.menuLabel', { name: named }));
     }
 
     // One finger / mouse anywhere inside: only for click-only widgets (registry or SDK), never when maximized.
@@ -2875,11 +2877,15 @@
     }
   };
 
-  // A copy kept from a clash (Board Sync): whose version it is ("The laptop’s", "This device’s"; lower case inside a
-  // sentence) and when it was made ("9:41 AM", or "Nov 9" on another day; long: "Nov 9 at 9:41 AM").
-  function copyWhose(c, inner) {
-    const who = c.from && c.from === devKey() ? 'this device' : String(c.name || '').trim() || 'another device';
-    return (inner ? who : who.charAt(0).toUpperCase() + who.slice(1)) + '’s';
+  // A copy kept from a clash (Board Sync): whose version it is and when it was made, one whole row for each case: this
+  // device, a device with no name, or a named device. title: the tooltip's sentence. copyWhen gives "9:41 AM", or
+  // "Nov 9" on another day; long: "Nov 9 at 9:41 AM".
+  function copyVersion(c, title) {
+    const time = copyWhen(c.at, true);
+    if (c.from && c.from === devKey()) return title ? ui('window.copy.titleHere', { time }) : ui('window.copy.versionHere', { time });
+    const name = String(c.name || '').trim();
+    if (!name) return title ? ui('window.copy.titleAnother', { time }) : ui('window.copy.versionAnother', { time });
+    return title ? ui('window.copy.titleNamed', { device: name.charAt(0).toUpperCase() + name.slice(1), time }) : ui('window.copy.versionNamed', { device: name, time });   // (a name is data: its capital stays in code)
   }
   // This device in Board Sync's versions: its id (link:state), 12 characters (see section 13d).
   function devKey() { return Link.st.device ? Link.dev() : ''; }
@@ -3106,7 +3112,8 @@
       try { shown = +localStorage.getItem('21board-tip-close') || 0; } catch (e) { /* ignore */ }
       if (shown < 3) {
         const widget = getWidget(inst.widgetId);
-        toast(`${widget ? widget.name : 'Widget'} closed. ` + (SaveNote.state() || (widget && widget.external) ? 'Open it again from the Widget Picker.' : 'It’s saved. Open it again from the Widget Picker.'));
+        const plain = SaveNote.state() || (widget && widget.external);
+        toast(widget ? (plain ? ui('window.closed', { name: widget.name }) : ui('window.closedSaved', { name: widget.name })) : plain ? ui('window.closedUnknown') : ui('window.closedUnknownSaved'));
         try { localStorage.setItem('21board-tip-close', String(shown + 1)); } catch (e) { /* ignore */ }
       }
     }
@@ -3141,7 +3148,7 @@
   // What a window shows: its pin's content and config, or its own. Its name: the pin's, or "Name Picker 2".
   function winData(ikey) { const p = Pins.ofWin(ikey); return p ? p.data : S.data.get(ikey); }
   function winConf(ikey) { const p = Pins.ofWin(ikey); return p ? p.conf : S.conf.get(ikey); }
-  function winName(ikey, quoted) { const p = Pins.ofWin(ikey), i = S.insts.get(ikey); return p ? (quoted ? `“${p.inst.name}”` : p.inst.name) : i ? instName(i.widgetId, i.n) : ''; }
+  function winName(ikey) { const p = Pins.ofWin(ikey), i = S.insts.get(ikey); return p ? p.inst.name : i ? instName(i.widgetId, i.n) : ''; }
   const Pins = {
     MAX: 18, N: PIN_N,
     shownList: null,   // the pins the Widget Picker drew when it opened: it never redraws them while open (decision 19)
@@ -3663,7 +3670,7 @@
     const was = new Map(open.map(k => [k, Object.assign({}, S.insts.get(k))]));
     await Promise.all(open.map(k => closeWin(k, { quiet: true })));
     // Undo reopens those windows where they were (their content was never touched; a running timer keeps running).
-    if (open.length) toast(`Closed ${open.length} window${open.length === 1 ? '' : 's'}.` + (SaveNote.state() ? '' : ' They’re saved.'), { action: 'Undo', timeout: 20000, onAction: async () => {
+    if (open.length) toast(SaveNote.state() ? ui('window.closedAll', { n: open.length }) : ui('window.closedAllSaved', { n: open.length }), { action: ui('common.undo'), timeout: 20000, onAction: async () => {
       for (const [k, inst] of was) {
         const cur = S.insts.get(k);
         if (cur && !cur.open) await saveInst(k, Object.assign({}, cur, { open: true, rect: inst.rect, maximized: inst.maximized, z: maxZ() + 1 }));
@@ -4167,7 +4174,7 @@
         if (!t) return;
         const side = this.side, wid = t.dataset.pin, was = (this.pinned || []).find(p => p.wid === wid);
         this.close();
-        if (!Pins.byWid(wid)) { if (was) toast(`${Pins.q(was.name)} was unpinned.`, { noTranslate: true }); return; }   // (unpinned while the picker was open)
+        if (!Pins.byWid(wid)) { if (was) toast(ui('picker.unpinned', { name: was.name }), { noTranslate: true }); return; }   // (unpinned while the picker was open)
         Pins.open(wid, { side });
       });
       $('.panel-widgets', this.el).addEventListener('scroll', () => this.fitMore(), { passive: true });
@@ -4241,9 +4248,9 @@
         return `<button class="widget-tile" role="listitem" data-widget="${esc(a.id)}" aria-label="${esc(a.name)}"` +
           `${about ? ` aria-description="${esc(about)}"` : ''} title="${esc(about ? a.name + '\n' + about : a.name)}">` +
           `<span class="widget-icon" style="--c:${esc(a.color)}">${a.icon}</span><span class="widget-name">${a.dev || a.devOnly ? esc(a.name) : tileName(a.name)}</span>` +
-          (c ? `<span class="badge" aria-label="${c} open">${c}</span>` : '') +
-          (a.dev || a.devOnly ? '<span class="devtag">DEV</span>' : '') + '</button>';
-      }).join('') || '<div class="empty-note" style="grid-column:1/-1;padding:16px">No widgets installed.</div>';
+          (c ? `<span class="badge" aria-label="${esc(ui('picker.openCount', { n: c }))}">${c}</span>` : '') +
+          (a.dev || a.devOnly ? `<span class="devtag">${ui.html('picker.devTag')}</span>` : '') + '</button>';
+      }).join('') || `<div class="empty-note" style="grid-column:1/-1;padding:16px">${ui.html('picker.none')}</div>`;
       const pinTiles = pins.map(p => this.pinTile(p, pinCounts.get(p.wid) || 0)).join('');
       // With pins: the Pinned section (its header with Edit, then its rows on the accent band), then the widgets, both
       // in .panel-widgets, which scrolls as one list. Without pins, or on a page from another build (none of the new CSS),
@@ -4252,8 +4259,8 @@
       this.el.classList.toggle('has-pins', sec);
       if (sec) {
         g.removeAttribute('role');
-        g.innerHTML = `<div class="pin-sec"><div class="pin-head"><span class="pin-title" aria-hidden="true">${svg('pin')}Pinned</span><button class="pin-edit" data-pin-edit aria-label="Edit pinned widgets">Edit</button></div>` +
-          `<div class="tile-grid pin-rows" role="list" aria-label="Pinned">${pinTiles}</div></div><div class="tile-grid" role="list" aria-label="Widgets">${tiles}</div>`;
+        g.innerHTML = `<div class="pin-sec"><div class="pin-head"><span class="pin-title" aria-hidden="true">${svg('pin')}${ui.html('picker.pinned')}</span><button class="pin-edit" data-pin-edit aria-label="${esc(ui('picker.editPinsLabel'))}">${ui.html('picker.editPins')}</button></div>` +
+          `<div class="tile-grid pin-rows" role="list" aria-label="${esc(ui('picker.pinned'))}">${pinTiles}</div></div><div class="tile-grid" role="list" aria-label="${esc(ui('picker.widgets'))}">${tiles}</div>`;
       } else { g.setAttribute('role', 'list'); g.innerHTML = pinTiles + tiles; }
       this.fitNames();
       this.fitCols();
@@ -4264,11 +4271,11 @@
     pinTile(p, count) {
       const w = getWidget(p.widgetId);
       if (!w) return '';
-      const copy = p.copyOf ? `Copy · ${copyWhen(p.copyOf.at, false)}` : '';
-      const desc = p.copyOf ? `${w.name}, ${copyWhose(p.copyOf, true)} version from ${copyWhen(p.copyOf.at, true)}` : w.name;
+      const copy = p.copyOf ? ui('common.copyLabel', { time: copyWhen(p.copyOf.at, false) }) : '';
+      const desc = p.copyOf ? ui('picker.pinCopyDesc', { widget: w.name, version: copyVersion(p.copyOf) }) : w.name;
       return `<button class="widget-tile pin-tile${copy ? ' copy' : ''}" role="listitem" data-pin="${esc(p.wid)}" aria-label="${esc(p.name)}" aria-description="${esc(desc)}" title="${esc(p.name + '\n' + w.name)}">` +
         `<span class="widget-icon" style="--c:${esc(w.color)}">${w.icon}</span><span class="widget-name" translate="no">${esc(p.name)}</span>` +
-        (copy ? `<span class="pin-copy" translate="no">${esc(copy)}</span>` : '') + (count ? `<span class="badge" aria-label="${count} open">${count}</span>` : '') + '</button>';
+        (copy ? `<span class="pin-copy" translate="no">${esc(copy)}</span>` : '') + (count ? `<span class="badge" aria-label="${esc(ui('picker.openCount', { n: count }))}">${count}</span>` : '') + '</button>';
     },
     // While open, after drawing: the even space under the last pinned row (one-line names: .end-one), and on any picker
     // that scrolls, the fades and the "6 more" pill: the tiles whose icons are under the bottom fade or below.
@@ -4288,8 +4295,8 @@
       const n = below ? $$('.widget-tile', g).filter(t => { let y = t.offsetTop; for (let o = t.offsetParent; o && o !== g; o = o.offsetParent) y += o.offsetTop; return y + 60 > bottom; }).length : 0;   // (an icon, 10 to 64 px down its tile, more than a few px under the fade)
       pill.hidden = !n;
       if (!n) return;
-      $('.n', pill).textContent = `${n} more`;
-      pill.setAttribute('aria-label', `Show ${n} more`);
+      $('.n', pill).textContent = ui('picker.more', { n });
+      pill.setAttribute('aria-label', ui('picker.showMore', { n }));
       const sep = $('.panel-sep', P);
       if (sep) pill.style.top = (sep.offsetTop + sep.offsetHeight / 2 - pill.offsetHeight / 2) + 'px';
     },
@@ -4346,23 +4353,23 @@
       // (A control the page doesn't have, from another build: nothing to draw.)
       const set = (ctl, icon, label) => { const b = $(`[data-ctl="${ctl}"]`, this.el); if (!b) return {}; b.innerHTML = svg(icon); b.title = label; b.setAttribute('aria-label', label); return b; };
       Pages.renderControls(this.el);
-      set('help', 'help', 'Help').hidden = KIOSK;
-      set('export', 'export', 'Export board');
-      set('import', 'import', 'Import board');
-      set('quit', 'quit', 'Quit 21Board').hidden = !KIOSK;
-      set('lock', 'lock', 'Lock').hidden = !!LAB;   // (section 12b; never on in the widget dev window. Dark mode is in Settings › Appearance › Theme)
-      const fs = set('fullscreen', fsOn ? 'fullscreenExit' : 'fullscreen', fsOn ? 'Exit full screen' : 'Full screen');
+      set('help', 'help', ui('picker.help')).hidden = KIOSK;
+      set('export', 'export', ui('common.exportBoard'));
+      set('import', 'import', ui('picker.import'));
+      set('quit', 'quit', ui('picker.quit')).hidden = !KIOSK;
+      set('lock', 'lock', ui('picker.lock')).hidden = !!LAB;   // (section 12b; never on in the widget dev window. Dark mode is in Settings › Appearance › Theme)
+      const fs = set('fullscreen', fsOn ? 'fullscreenExit' : 'fullscreen', fsOn ? ui('picker.fullScreenExit') : ui('picker.fullScreen'));
       fs.hidden = KIOSK || !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
       // A new version is waiting (section 15): a dot on the ▦ buttons and on Settings, where "Update now" is.
-      const update = !!S.sw.updateReady, ready = update ? ', new version ready' : '';
-      const gear = set('settings', 'gear', 'Settings' + ready);
+      const update = !!S.sw.updateReady;
+      const gear = set('settings', 'gear', update ? ui('picker.settingsReady') : ui('common.settings'));
       for (const b of [this.btns.left, this.btns.right, gear]) {
         let dot = $('.dot', b);
         if (update && !dot) { dot = document.createElement('span'); dot.className = 'dot'; b.appendChild(dot); }
         if (!update && dot) dot.remove();
         if (b === gear) continue;
-        b.setAttribute('aria-label', 'Widget Picker' + ready);
-        if (update) b.title = 'A new version is ready. Open Settings to update.'; else b.removeAttribute('title');
+        b.setAttribute('aria-label', update ? ui('picker.titleReady') : ui('common.widgetPicker'));
+        if (update) b.title = ui('picker.updateHint'); else b.removeAttribute('title');
       }
       this.fitRow();   // (‹ Page › and the buttons shown may have changed)
     },
@@ -4426,7 +4433,7 @@
       this.subEl = $('#menu-sub');
       if (!this.subEl) {   // (a page from an earlier release, for a launch or two after an update: the flyout is made here)
         const s = this.subEl = document.createElement('div');
-        s.id = 'menu-sub'; s.className = 'menu'; s.setAttribute('role', 'menu'); s.setAttribute('aria-label', 'Language');
+        s.id = 'menu-sub'; s.className = 'menu'; s.setAttribute('role', 'menu'); s.setAttribute('aria-label', ui('menu.language'));
         this.el.after(s);
       }
       this.el.addEventListener('click', e => {
@@ -4541,8 +4548,8 @@
         this.sub = null;
         this.subEl.classList.remove('open');
         const pin = Pins.ofWin(w.ikey), name = instName(w.inst.widgetId, w.inst.n);
-        show(`<div class="menu-confirm"><b>Reset ${pin ? `<span translate="no">${esc(Pins.q(pin.inst.name))}</span>` : esc(name)}?</b><br>${pin ? 'This clears everything you did in it.' : 'This clears everything you did in this window.'}${BoardHistory.enabled() ? ' Board history keeps a version.' : ''}</div>` +
-          item('reset-yes', svg('reset'), 'Reset', '', 'danger') + item('reset-no', '', 'Cancel'));
+        show(`<div class="menu-confirm"><b>${pin ? ui.html('menu.resetAskPin', { name: ui.raw(`<span translate="no">${esc(pin.inst.name)}</span>`) }) : ui.html('menu.resetAsk', { name })}</b><br>${pin ? ui.html('menu.resetWhatPin') : ui.html('menu.resetWhat')}${BoardHistory.enabled() ? ' ' + ui.html('menu.resetKept') : ''}</div>` +
+          item('reset-yes', svg('reset'), ui('menu.resetYes'), '', 'danger') + item('reset-no', '', ui('common.cancel')));
         return;
       }
       // A heading and the items under it (up to a line or the next heading) are one group, named by the heading, so a
@@ -4579,31 +4586,31 @@
       endGroup();
       if (html) html += '<div class="menu-sep"></div>';
       const locked = Lock.on();   // (locked: the widget's own items, and a district app's, section 12b)
-      if (!locked) html += w.inst.maximized ? item('restore', svg('restore'), 'Zoom back out') : item('maximize', svg('maximize'), 'Zoom to fill');
+      if (!locked) html += w.inst.maximized ? item('restore', svg('restore'), ui('menu.zoomOut')) : item('maximize', svg('maximize'), ui('menu.zoomFill'));
       // Language, where the widget has more than English: the window's language, muted, and a chevron to its flyout.
       if (!locked && w.widget.languages.length > 1) {
         const cur = w.pseudo ? 'en' : winLang(w);
         html += `<button class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="${this.sub === 'lang'}" aria-controls="menu-sub" data-act="lang"><span class="icon-slot">${svg('globe')}</span>` +
-          `<span class="label">Language</span><span class="value" lang="${cur}">${LANG_NAMES[cur]}</span>${svg('chevRight', 'more')}</button>`;
+          `<span class="label">${ui.html('menu.language')}</span><span class="value" lang="${cur}">${LANG_NAMES[cur]}</span>${svg('chevRight', 'more')}</button>`;
       }
       if (w.widget.external) {
         // A district app keeps its own work: there is none here to reset or to go back to. Refresh: a window that
         // opened while the site couldn't be reached stays on the browser's error page. (A kiosk can't open tabs.)
-        html += item('reload', svg('reload'), `Refresh ${w.widget.name}`);
-        if (!KIOSK) html += item('own', svg('external'), 'Open in new tab');
+        html += item('reload', svg('reload'), ui('menu.refresh', { name: w.widget.name }));
+        if (!KIOSK) html += item('own', svg('external'), ui('menu.openTab'));
       } else if (!locked) {
         // Pin… on a window that isn't pinned (greyed at 18 pins, with why under it); Rename… and Unpin on a pinned one.
         // Not in the widget dev window, nor on a widget uploaded in Developer mode (it lives on one device only).
         const pin = Pins.ofWin(w.ikey);
-        if (pin) html += item('pin-rename', svg('pencil'), 'Rename…') + item('unpin', svg('unpin'), 'Unpin');
-        else if (!LAB && !w.widget.sealed) html += !Pins.full() ? item('pin', svg('pin'), 'Pin…')
-          : `<button class="menu-item pin-full" role="menuitem" aria-disabled="true" aria-label="Pin…" aria-describedby="pin-full-why"><span class="icon-slot">${svg('pin')}</span>` +
-            `<span class="label"><span class="t">Pin…</span><span class="why" id="pin-full-why">18 pins is the most. Unpin one first.</span></span></button>`;
-        if (BoardHistory.hasWindow(w.ikey)) html += item('history', svg('history'), 'Go back…');
-        html += item('reset', svg('reset'), 'Reset…');
-        if (w.inst.copyOf || (pin && pin.inst.copyOf)) html += item('delete-copy', svg('trash'), 'Delete this copy', '', 'danger');   // (Board Sync: a copy kept from a clash, or a copy pin)
+        if (pin) html += item('pin-rename', svg('pencil'), ui('menu.rename')) + item('unpin', svg('unpin'), ui('common.unpin'));
+        else if (!LAB && !w.widget.sealed) html += !Pins.full() ? item('pin', svg('pin'), ui('menu.pin'))
+          : `<button class="menu-item pin-full" role="menuitem" aria-disabled="true" aria-label="${esc(ui('menu.pin'))}" aria-describedby="pin-full-why"><span class="icon-slot">${svg('pin')}</span>` +
+            `<span class="label"><span class="t">${ui.html('menu.pin')}</span><span class="why" id="pin-full-why">${ui.html('menu.pinFull')}</span></span></button>`;
+        if (BoardHistory.hasWindow(w.ikey)) html += item('history', svg('history'), ui('menu.goBack'));
+        html += item('reset', svg('reset'), ui('menu.reset'));
+        if (w.inst.copyOf || (pin && pin.inst.copyOf)) html += item('delete-copy', svg('trash'), ui('menu.deleteCopy'), '', 'danger');   // (Board Sync: a copy kept from a clash, or a copy pin)
       }
-      html += locked ? (w.widget.external ? '<div class="menu-sep"></div>' : '') + Lock.menuNote() : item('close', svg('close'), 'Close');
+      html += locked ? (w.widget.external ? '<div class="menu-sep"></div>' : '') + Lock.menuNote() : item('close', svg('close'), ui('common.close'));
       show(html);
       if (this.el.classList.contains('open')) this.fitChoices();
       // The flyout, while open and its row is still there (Language: not locked; a widget's: the same id, still with a
@@ -4622,7 +4629,7 @@
         const cur = w.pseudo ? 'en' : winLang(w);
         this.subEl.innerHTML = w.widget.languages.map(c => `<button class="menu-item" role="menuitemradio" aria-checked="${c === cur}" lang="${c}" data-act="lang-set" data-id="${c}">` +
           `<span class="label">${LANG_NAMES[c]}</span>${c === cur ? svg('check', 'check') : ''}</button>`).join('');
-        this.subEl.setAttribute('aria-label', 'Language');
+        this.subEl.setAttribute('aria-label', ui('menu.language'));
       } else {
         const it = w.menuItems.find(i => i.sub && 'w:' + i.id === this.sub);
         let html = '', group = false;
@@ -4765,8 +4772,8 @@
         case 'reset': this.confirming = true; this.render(); this.position(); break;
         case 'reset-yes': {
           this.close();
-          const ik = w.ikey, name = winName(ik, true), pinned = !!Pins.ofWin(ik);
-          resetWin(ik).then(id => toast(`${name} was reset.`, Object.assign(pinned ? { noTranslate: true } : {}, id ? { action: 'Undo', timeout: 15000, onAction: () => BoardHistory.putBack(id, ik, { exact: true, quiet: true }) } : {})));
+          const ik = w.ikey, name = winName(ik), pinned = !!Pins.ofWin(ik);
+          resetWin(ik).then(id => toast(pinned ? ui('window.resetDonePin', { name }) : ui('window.resetDone', { name }), Object.assign(pinned ? { noTranslate: true } : {}, id ? { action: ui('common.undo'), timeout: 15000, onAction: () => BoardHistory.putBack(id, ik, { exact: true, quiet: true }) } : {})));
           break;
         }
         case 'history': this.close(); HistorySheet.open(Settings.side || 'left', { ikey: w.ikey, back: () => w.labelEl }); break;
@@ -4787,11 +4794,11 @@
     const i = S.insts.get(ikey);
     if (!i) return;
     const widget = getWidget(i.widgetId), name = `${widget ? widget.name : i.widgetId}${i.n > 1 || !widget ? ' ' + i.n : ''}`;
-    const ok = await dialog({ title: `Delete this copy of ${widget ? widget.name : 'the window'}?`, message: 'Its window and everything in it are deleted. ' +
-      (BoardHistory.enabled() ? 'You can bring it back from Board history for a while.' : 'This can’t be undone.'), actions: [{ label: 'Delete', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] });
+    const ok = await dialog({ title: widget ? ui('window.deleteCopy.ask', { name: widget.name }) : ui('window.deleteCopy.askWindow'), message: ui('window.deleteWhat') + ' ' +
+      (BoardHistory.enabled() ? ui('window.deleteKept') : ui('window.deleteFinal')), actions: [{ label: ui('common.delete'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
     if (!ok || !S.insts.has(ikey)) return;
     const id = await deleteInstance(ikey);
-    toast(`Deleted ${name}.`, id ? { action: 'Undo', timeout: 15000, onAction: () => BoardHistory.putBack(id, ikey, { exact: true, quiet: true }) } : {});
+    toast(ui('window.deleted', { name }), id ? { action: ui('common.undo'), timeout: 15000, onAction: () => BoardHistory.putBack(id, ikey, { exact: true, quiet: true }) } : {});
   }
 
   // =====================================================================
@@ -13586,8 +13593,9 @@
     }
     t.remove2 = remove;
     // An Undo acts on the page shown: it goes when another page is shown (Pages.leave). (opts.pages: it undoes a
-    // change to the pages themselves, and stays.)
-    if (opts.action === 'Undo' && !opts.pages) t.board = S.boardId;
+    // change to the pages themselves, and stays.) An Undo is a button that shows common.undo: every Undo uses that one
+    // row, so this holds in every language.
+    if (opts.action === ui('common.undo') && !opts.pages) t.board = S.boardId;
     host.appendChild(t);
     const timeout = opts.timeout === undefined ? 4200 : opts.timeout;
     if (timeout) setTimeout(remove, timeout); else t.sticky = true;
