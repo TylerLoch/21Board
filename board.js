@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.07-2';
-  const BOARD_BUILD = '172cb62d';
+  const BOARD_VERSION = '2026.12.07-4';
+  const BOARD_BUILD = '7669f5d5';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -417,6 +417,7 @@
     ui.list = items => andList(items);   // (the English rule, "a, b, and c")
     ui.boot = (key, en) => (ui.has(key) ? ui(key) : en);   // words shown at start-up, when board-words.js may be missing
     ui.pseudo = on => { pseudo = !!on; };
+    ui.en = fn => { const was = pseudo; pseudo = false; try { return fn(); } finally { pseudo = was; } };   // (words that are saved: never in the pseudo language)
     ui.report = () => missed.slice();   // every row missing and every {name} left empty, once each
     return ui;
   })();
@@ -9758,6 +9759,18 @@
       dialogBack(this.back); this.back = null;   // (Set up… in Settings, or the welcome's Sync your board)
     },
     show(st) { this.st = st; this.render(); },
+    // Its words again (the pseudo language). On the last step, the name field, its three buttons, and the line under
+    // it stay the elements Link.welcome listens to, so a name being typed is kept. The buttons take their new words,
+    // and the field's input event writes the line again.
+    label() {
+      if (!this.on) return;
+      const ids = ['#ss-name', '#ss-twin'], kept = ids.map(s => $(s, this.el)), quick = $$('.name-quick button', this.el), had = document.activeElement;
+      this.render();
+      kept.forEach((old, i) => { const now = old && $(ids[i], this.el); if (now) now.replaceWith(old); });
+      $$('.name-quick button', this.el).forEach((now, i) => { const old = quick[i]; if (old) { old.innerHTML = now.innerHTML; now.replaceWith(old); } });
+      if (kept[0] && kept[0].isConnected) kept[0].dispatchEvent(new Event('input'));
+      if (had && had !== document.activeElement && had.isConnected) had.focus({ preventScroll: true });
+    },
     ask(st) {
       if (this.resolve) this.resolve(null);
       this.show(st);
@@ -10566,13 +10579,13 @@
       const at = Math.max(Date.now(), (here && this.metas[0] && this.metas[0].tab === TAB_ID ? this.metas[0].at + 1 : 0));
       // (opts.label: { code, values } for a line Board history writes when shown (why), or the name a teacher typed)
       const said = opts.label && typeof opts.label === 'object' && typeof opts.label.code === 'string' ? { code: opts.label.code, values: Object.assign({}, opts.label.values) } : null;
-      exp.snapshot = Object.assign({ at, kind, label: String(said ? this.whyText(said) : opts.label || '').slice(0, 80) }, said ? { why: said } : {});
+      exp.snapshot = Object.assign({ at, kind, label: String(said ? ui.en(() => this.whyText(said)) : opts.label || '').slice(0, 80) }, said ? { why: said } : {});
       const packed = this.pack(exp), picKeys = Array.from(packed.pics.keys());   // (each window's picture kept once: pack)
       const bytes = JSON.stringify(packed.exp).length;
       if (bytes > HIST.maxBody || ((kind === 'auto' || kind === 'open') && bytes > HIST.maxAuto)) { this.status = 'too-big'; return null; }
       const uid = here ? S.board.uid : exp.board.uid, name = here ? S.board.name : exp.board.name;
       const meta = { v: 1, id: `${b}:${String(at).padStart(13, '0')}:${TAB_ID}`, b, at, kind, reason: opts.reason || null, label: exp.snapshot.label, ...(exp.snapshot.why ? { why: exp.snapshot.why } : {}),
-        sig, uid: uid || null, name, bytes, photo: photoKey, ...(picKeys.length ? { pics: picKeys } : {}), thumb: this.thumbOf(exp), wins: this.winsOf(exp),
+        sig, uid: uid || null, name, bytes, photo: photoKey, ...(picKeys.length ? { pics: picKeys } : {}), thumb: this.thumbOf(exp), wins: ui.en(() => this.winsOf(exp)),
         target: opts.target || null,   // going back: the time gone back to (labels are written when shown)
         beforeBig: false,
         keepUntil: kind === 'before' || kind === 'restored' ? at + HIST.safetyKeep : 0, manual: kind === 'manual', folder: null, tab: TAB_ID };
@@ -14449,6 +14462,13 @@
       window.addEventListener('resize', () => { if (this.on) this.fit(); });
       if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { if (this.on) this.fit(); });
     },
+    // Its words again, where they are (the pseudo language).
+    label() {
+      if (!this.el) return;
+      $('#welcome-title', this.el).innerHTML = ui.html('welcome.title');
+      $('#welcome-lang', this.el).innerHTML = ui.html('welcome.langLabel');
+      for (const [k, , b, s] of this.acts()) { const t = $(`#wl-b-${k}`, this.el), d = $(`#wl-d-${k}`, this.el); if (t) t.innerHTML = b; if (d) d.innerHTML = s; }
+    },
     // At start-up, once the board is up. A start that finds 'open' and shouldn't show it saves what happened, so 'open'
     // never lingers on a used board: a folder linked (a reload before set-up's last step ended) is 'synced'; a locked
     // board, a window, a second page, or a background photo is 'done'.
@@ -15038,12 +15058,15 @@
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },
     // The board's own words in the pseudo language, and what ui() missed (a row, or a {name}'s value). The page's words
     // go first: drawn after them, the labels code sets (Exit full screen, a new version ready) stay. Open windows' title
-    // bars switch too, and so do the words set once: the padlocks, Not saved, Board Sync's note, and the shape hint
-    // (each one's label()). Dialogs and messages opened afterwards follow it.
+    // bars switch too, and so do the words set once: the padlocks, Not saved, Board Sync's note, the shape hint, the
+    // welcome, and set-up (each one's label()), Board history, and a test widget's tile. Dialogs and messages opened
+    // afterwards follow it.
     boardPseudo: on => {
       if (!(S.settings.devMode || LAB)) return;
       ui.pseudo(on); applyWords(document); Picker.renderControls(); S.wins.forEach(w => w.renderTitle());
-      Lock.label(); SaveNote.label(); FolderNote.label(); ShapeHint.label(); ShapeHint.update();
+      Lock.label(); SaveNote.label(); FolderNote.label(); ShapeHint.label(); ShapeHint.update(); Welcome.label(); SetupUI.label();
+      rebuildCatalog(); Picker.render();
+      if (HistorySheet.isOpen) HistorySheet.render();
       if (Settings.isOpen) Settings.render();
     },
     wordsReport: () => ui.report(),

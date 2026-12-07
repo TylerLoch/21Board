@@ -54,6 +54,50 @@ module.exports = T => {
     await page.locator('.toast', { hasText: 'Closed 2 windows' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(2500);
     ok(await page.locator('.win').count() === 2 && await noteText() === 'Version A', 'and Undo opens them again');
 
+    // ---- Each version's line. One saved now keeps why as a code, its line written when shown, and its label for an
+    // older 21Board. One an older 21Board saved has only its label, and one with a code this 21Board doesn't know shows
+    // its label too. (A page of its own, where no version has been saved yet, so Reset saves one of its own.)
+    {
+      const wctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), wp = await wctx.newPage();
+      wp.on('pageerror', e => errors.push('why: ' + e.message));
+      await wp.goto(BASE); await wp.waitForTimeout(600); await freeBoard(wp);
+      const W = (fn, arg) => wp.evaluate(fn, arg);
+      await W(() => window.__board21.history.cfg({ quiet: 120000, every: 900, skipOpen: true }));
+      await W(() => window.__board21.openWidget('notes')); await wp.waitForTimeout(1200);
+      await fillNote(wp.frameLocator('.win[data-ikey="notes:1"] iframe'), 'Version W'); await wp.waitForTimeout(600);
+      await wp.locator('.win[data-ikey="notes:1"] .win-label').click(); await wp.waitForTimeout(250);
+      await wp.click('#menu [data-act="reset"]'); await wp.click('#menu [data-act="reset-yes"]'); await wp.waitForTimeout(1500);
+      const reset = await W(async () => {
+        const h = window.__board21.history; await h.reload();
+        const m = h.metas.find(x => x.reason === 'reset'), got = m && await h.get(m.id);
+        return m ? { id: m.id, why: m.why || null, label: m.label, inBody: (got && got.body.exp.snapshot.why) || null } : null;
+      });
+      // (Two versions as other 21Boards saved them, a minute and two before it.)
+      const older = !reset ? [] : await W(id => new Promise(res => {
+        const o = indexedDB.open('21Board-history');
+        o.onerror = () => res([]);
+        o.onsuccess = () => {
+          try {
+            const t = o.result.transaction(['meta', 'body'], 'readwrite'), ids = [], gm = t.objectStore('meta').get(id), gb = t.objectStore('body').get(id);
+            gb.onsuccess = () => [{ label: 'Before importing “Monday”' }, { label: 'Before a change from a newer 21Board', why: { code: 'somethingNew', values: {} } }].forEach((x, k) => {
+              const at = gm.result.at - (k + 1) * 60000, m = Object.assign({}, gm.result, x, { id: `${gm.result.b}:${String(at).padStart(13, '0')}:older`, at, sig: 'older' + k, keepUntil: 0 });
+              if (!x.why) delete m.why;
+              t.objectStore('meta').put(m); t.objectStore('body').put(Object.assign({}, gb.result, { id: m.id })); ids.push(m.id);
+            });
+            t.oncomplete = () => { o.result.close(); res(ids); }; t.onabort = () => { o.result.close(); res([]); };
+          } catch (e) { o.result.close(); res([]); }
+        };
+      }), reset.id);
+      await W(() => window.__board21.history.reload());
+      await W(() => window.__board21.historySheet.open('left'));
+      const listed = await wp.waitForSelector('#history.open .hist-row', { timeout: 8000 }).then(() => true, () => false);
+      const lines = !listed ? [] : await wp.evaluate(ids => ids.map(id => { const r = document.querySelector(`#history .hist-row[data-val="${CSS.escape(id)}"] .what`); return r ? r.textContent : null; }), [reset && reset.id, ...older]);
+      ok(!!reset && !!reset.why && reset.why.code === 'reset' && !!reset.inBody && reset.inBody.code === 'reset' && reset.label === 'Before resetting Notes' && lines[0] === 'Before resetting Notes',
+        `a version saved now keeps why as a code (reset), in its row and its copy, and its label as before; its line reads “Before resetting Notes” (${JSON.stringify(reset)}; ${lines[0]})`);
+      ok(older.length === 2 && lines[1] === 'Before importing “Monday”' && lines[2] === 'Before a change from a newer 21Board', `a version with only a label, as an older 21Board saved it, shows its label, and so does one with a code this 21Board doesn’t know (${lines.slice(1).join(' | ')})`);
+      await wctx.close();
+    }
+
     // ---- A widget's content suddenly emptied (a cleared note) is kept first.
     const long = 'The quick brown fox jumps over the lazy dog. '.repeat(6);
     await fillNote(note(), long); await settle(); await settle();
