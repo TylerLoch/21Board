@@ -641,9 +641,11 @@
     const teach = c.face === 'teaching' && showA;
     root.className = [showA && showD ? 'both' : '', setOn && timeOn && !prac ? 'set' : '', quizOn() ? 'quiz' : '', prac ? 'prac' : '', prac && setOn ? 'pick' : '',
       prac && matched ? 'ok' : '', prac && !showD ? 'inwords' : '', showD && showY && !showA && c.led ? 'panel' : ''].filter(Boolean).join(' ');
-    // New time: under the digital time, or without it under Time in words.
-    const home = prac && !showD ? root : dig;
-    if (act.parentNode !== home) { if (home === root) wordsEl.after(act); else readout.after(act); }
+    // New time: under the digital time, or without it under Time in words. Moved, it would start its lit pulse again,
+    // so the pulse goes on from where it was, and one that ended stays ended.
+    const home = prac && !showD ? root : dig, moved = act.parentNode !== home;
+    const pulse = () => newBtn.getAnimations ? newBtn.getAnimations().filter(a => a.animationName) : [], held = moved ? pulse().map(a => a.currentTime) : null;
+    if (moved) { if (home === root) wordsEl.after(act); else readout.after(act); }
     face.set({ kind: c.face, iv: c.iv, upright: c.upright });
     const settable = (setOn || prac) && showA, markable = c.mark && showA && !prac;
     face.svg.classList.toggle('settable', settable);
@@ -651,6 +653,7 @@
     if (settable) { face.svg.setAttribute('tabindex', '0'); face.svg.setAttribute('role', 'slider'); face.svg.setAttribute('aria-valuemin', '0'); face.svg.setAttribute('aria-valuemax', prac ? '719' : '1439'); }
     else { face.svg.removeAttribute('tabindex'); face.svg.setAttribute('role', 'img'); ['aria-valuetext', 'aria-valuenow', 'aria-valuemin', 'aria-valuemax'].forEach(a => face.svg.removeAttribute(a)); }
     ana.hidden = !showA; dig.hidden = !showD; dayEl.hidden = !showY;
+    if (moved) pulse().forEach((a, i) => { if (held[i] != null) a.currentTime = held[i]; else a.finish(); });
     // (Set the clock: the time to match has no seconds and no part of the day.)
     const key = [c.led, c.seconds && !setOn && !prac, c.hour24 && !prac, teach, prac].join();
     if (key !== rkey) {
@@ -811,13 +814,14 @@
   // Time in words with 24-hour time: only while 24-hour time is on and Digital shows, as its menu row says.
   const words24 = () => config.hour24 && showD;
   // Time in words: the day's widest phrase at 8 px, so a window gives it two lines all day where it needs them. (At 8 px,
-  // since letters snap to whole pixels. The longest phrases by letters are the widest.) en: English's.
+  // since letters snap to whole pixels. The longest phrases by letters are the widest.) en: English's. In Set the
+  // clock, with no part of the day, as it shows them.
   const wlCache = {};
   function widestWords(en) {
-    const key = getComputedStyle(document.body).fontFamily + (en ? '|en' : '') + (words24() ? '|24' : '');
+    const key = getComputedStyle(document.body).fontFamily + (en ? '|en' : '') + (words24() ? '|24' : '') + (prac ? '|bare' : '');
     if (key in wlCache) return wlCache[key];
     const t = en ? Board21.ui : Board21.t, all = [];
-    for (let i = 0; i < DAY; i++) all.push(inWords(Math.floor(i / 60), i % 60, t, words24()));
+    for (let i = 0; i < DAY; i++) all.push(inWords(Math.floor(i / 60), i % 60, t, words24(), prac));
     const s = document.createElement('span');
     Object.assign(s.style, { fontSize: '8px', fontWeight: getComputedStyle(wordsEl).fontWeight });
     ruler.append(s);
@@ -1031,6 +1035,8 @@
     const base = arrange(W, H, null, 0, m);
     const size = o => Math.min(o.A && base.d ? o.d / base.d : 1, o.D && base.t ? o.t / base.t : 1);
     const words = !showA || !showD || config.words;
+    // (wf: Time in words' size for the widest phrase, as fitWords sets it.)
+    const toMatch = prac && !showD && m.wl > 0, wf = o => !o.L ? Infinity : Math.min(o.L[3] * .62, o.L[2] * .94 * 8 / m.wl);
     // The least room that keeps the date readable at `where` in `style`, in a window W2 wide, or 0 when there's none.
     const least = (W2, where, len, style, small) => {
       const at = x => arrange(W2, H, where, x, m, style, small);
@@ -1057,6 +1063,22 @@
         lo = hi; hi = len - 1;
         if (keep(hi)) lo = hi;
         else while (hi - lo > .25) { const mid = (lo + hi) / 2; if (keep(mid)) lo = mid; else hi = mid; }
+        // Set the clock without the digital time: Time in words is the time to match. Where the date's room squeezes
+        // the words, they get the size they have where the date first reaches its biggest (b), or 12 px if that's
+        // smaller (never more than in the date's least room). The date then takes the most room that leaves them that
+        // size, so it sits close beside.
+        if (toMatch && wf(at(lo)) < wf(o) - 1e-3) {
+          const top = at(lo).date.md - 1e-3;
+          let a = o.x, b = lo;
+          if (at(a).date.md >= top) b = a;
+          else while (b - a > .25) { const mid = (a + b) / 2; if (at(mid).date.md < top) a = mid; else b = mid; }
+          const tw = Math.max(wf(at(b)), Math.min(MIN_PX, wf(o))) - 1e-3;
+          if (wf(at(lo)) < tw) {
+            a = o.x; b = lo;
+            while (b - a > .25) { const mid = (a + b) / 2; if (wf(at(mid)) >= tw) a = mid; else b = mid; }
+            lo = a;
+          }
+        }
         tries.push({ s, o: at(lo) });
       } };
       // With analog and digital, under the digital time, and under both clocks only when that can't be readable.
@@ -1319,10 +1341,11 @@
   // do in English's smallest window, in the view showing: the digital time and its part of the day, the date (a stack
   // where English's is a stack), and Time in words. Where English's are bigger than the layout needs, the size it needs
   // is enough (AIM): the part of the day 12 px, the LCD or LED look's AM and PM 12 px, the date's line 12 px, a stack's
-  // year 12 px, and Time in words 10 px, where it would take two lines. The window's widest time of the day is measured
-  // against English's narrowest, and Time in words minute by minute. The window grows in the shape of English's smallest,
-  // 2% at a time. English asks for nothing new. A window already bigger keeps its size, and the board keeps the size it
-  // saved. The Clock lays out the same at every zoom, so these sizes do too.
+  // year 12 px, and Time in words 10 px, where it would take two lines, or 12 px as Set the clock's time to match
+  // without the digital time. The window's widest time of the day is measured against English's narrowest, and Time in
+  // words minute by minute. The window grows in the shape of English's smallest, 2% at a time. English asks for nothing
+  // new. A window already bigger keeps its size, and the board keeps the size it saved. The Clock lays out the same at
+  // every zoom, so these sizes do too.
   const REG_MIN = [140, 140];   // (the Clock's smallest window in widgets/registry.js)
   const AIM = { t: MIN_PX / .38, led: MIN_PX / .15, md: MIN_PX * ST.md / ST.yr, ln: MIN_PX, w: 10 };   // (.pd-ap is .38em; .ind is 15 of a digit's 100)
   const minCache = {};
@@ -1339,7 +1362,7 @@
     let best = null;
     try {
       const en = look(w0, h0, true, mins);
-      const want = { t: Math.min(en.t, c.led ? AIM.led : AIM.t), md: Math.min(en.md, en.stack ? AIM.md : AIM.ln), stack: en.stack, w: en.w.map(v => Math.min(v, AIM.w)) };
+      const want = { t: Math.min(en.t, c.led ? AIM.led : AIM.t), md: Math.min(en.md, en.stack ? AIM.md : AIM.ln), stack: en.stack, w: en.w.map(v => Math.min(v, prac && !showD ? MIN_PX : AIM.w)) };
       const ok = p => { const g = look(...at(p), false, mins); return g.t >= want.t - .01 && g.md >= want.md - .01 && (g.stack || !want.stack) && g.w.every((v, i) => v >= want.w[i] - .01); };
       if (!ok(100)) {
         let p = 110, f;
@@ -1361,7 +1384,7 @@
     return {
       t: !o.D || !disp ? 0 : disp.vb ? parseFloat(disp.el.style.getPropertyValue('--u')) * 100 || 0 : parseFloat(getComputedStyle(disp.el).fontSize),
       stack, md: f ? Math.max(8, stack ? f.size * ST.md : f.size) : 0,
-      w: !o.L ? mins.map(() => 0) : mins.map(i => { wordsEl.firstChild.textContent = inWords(Math.floor(i / 60), i % 60, t, words24()); fitWords(); return parseFloat(wordsEl.style.fontSize) || 0; })
+      w: !o.L ? mins.map(() => 0) : mins.map(i => { wordsEl.firstChild.textContent = inWords(Math.floor(i / 60), i % 60, t, words24(), prac); fitWords(); return parseFloat(wordsEl.style.fontSize) || 0; })
     };
   }
   // The minutes Time in words is compared at: those where no other minute has a wider phrase in the window's language and a
@@ -1373,14 +1396,14 @@
     return out;
   }
   // Each minute's Time in words, its width at 8 px, in English (en) or the window's language. All 1,440 are laid out at
-  // once, so a slow Chromebook measures them in one go.
+  // once, so a slow Chromebook measures them in one go. (In Set the clock, with no part of the day.)
   const wwCache = {};
   function wordWidths(en) {
-    const key = getComputedStyle(document.body).fontFamily + (en ? '|en' : '') + (words24() ? '|24' : '');
+    const key = getComputedStyle(document.body).fontFamily + (en ? '|en' : '') + (words24() ? '|24' : '') + (prac ? '|bare' : '');
     if (key in wwCache) return wwCache[key];
     const t = en ? Board21.ui : Board21.t, box = document.createElement('div'), all = [];
     Object.assign(box.style, { fontSize: '8px', fontWeight: getComputedStyle(wordsEl).fontWeight });
-    for (let i = 0; i < DAY; i++) { const s = document.createElement('span'); s.textContent = inWords(Math.floor(i / 60), i % 60, t, words24()); box.append(s); all.push(s); }
+    for (let i = 0; i < DAY; i++) { const s = document.createElement('span'); s.textContent = inWords(Math.floor(i / 60), i % 60, t, words24(), prac); box.append(s); all.push(s); }
     ruler.append(box);
     const out = all.map(s => s.getBoundingClientRect().width);
     box.remove();

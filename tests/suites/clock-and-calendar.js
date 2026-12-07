@@ -2705,8 +2705,8 @@ module.exports = T => {
     // What the window shows: the time to match, whether it's green, the ✓ on the rim, New time and whether it's lit, the
     // hands' angles, whether the minute hand shows, the Teaching face's a.m. or p.m., Follow timers' wedge, what a screen
     // reader hears, and Choose the time's arrows, badge, and Now. Time in words, whether it's green, and the Simple face's
-    // rim. Every ▲ and ▼ that shows anywhere (all), whether each is right above or below the time (around), and whether
-    // New time is under the words (under).
+    // rim. Every ▲ and ▼ that shows anywhere (all), whether each is right above or below the time (around), whether
+    // New time is under the words (under), and whether its lit pulse is running (pulse).
     const seen = (p, ik) => F(p, ik, () => {
       const q = s => document.querySelector(s);
       const vis = el => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none';
@@ -2724,7 +2724,7 @@ module.exports = T => {
         words: vis(w) ? w.textContent : null, wgreen: vis(w) && w.firstChild && getComputedStyle(w.firstChild).color === green,
         rim: !!rim && getComputedStyle(rim).stroke === green, all: shown.length,
         around: !!tr && shown.length > 0 && shown.every(a => a.left < tr.right && a.right > tr.left && (a.bottom <= tr.top + 1 || a.top >= tr.bottom - 1)),
-        under: !!text && vis(b) && b.getBoundingClientRect().top >= text.bottom };
+        under: !!text && vis(b) && b.getBoundingClientRect().top >= text.bottom, pulse: !!b && b.getAnimations().some(a => a.animationName === 'lit' && a.playState === 'running') };
     });
     const mins = s => { const [h, m] = String(s).split(':').map(Number); return (h % 12) * 60 + m; };   // 4:30 → 270
     // The next new time, as the Level's step picks it: Math.random lands on that step.
@@ -2935,7 +2935,7 @@ module.exports = T => {
     });
 
     // ---- 8. With Digital and Words, Digital off keeps Set the clock going: the same time to match, hands, and match.
-    // Words off too ends it. Words on starts it again, with a new time.
+    // New time stays lit, with no second pulse. Words off too ends it. Words on starts it again, with a new time.
     await part('Digital off and on', async () => {
       const { ctx, page, ik } = await start();
       await choose(page, ik, 'words'); await choose(page, ik, 'setClock'); await choose(page, ik, 'lv:half');
@@ -2943,13 +2943,14 @@ module.exports = T => {
       await dragFace(page, ik, 300, 300 + 101.5 * 6, 70);
       const a = await seen(page, ik);
       ok(a.time === '4:30' && a.words === 'four thirty' && a.green && a.wgreen && a.check && a.lit, `with Digital, a match turns the words green too (${JSON.stringify(a)})`);
+      await F(page, ik, () => document.getElementById('newtime').getAnimations().forEach(a => a.finish()));   // (its pulse ends, as 3 s later)
       await choose(page, ik, 'digital');
       let s = await seen(page, ik);
-      ok(!s.time && s.words === 'four thirty' && s.h === a.h && s.m === a.m && s.rim && s.check && s.wgreen && s.lit && s.button === 'New time',
-        `Digital off: the same time to match, the same hands, and still a match (${JSON.stringify(s)})`);
+      ok(!s.time && s.words === 'four thirty' && s.h === a.h && s.m === a.m && s.rim && s.check && s.wgreen && s.lit && !s.pulse && s.button === 'New time',
+        `Digital off: the same time to match, the same hands, and still a match, with New time lit and no new pulse (${JSON.stringify(s)})`);
       await choose(page, ik, 'digital');
       s = await seen(page, ik);
-      ok(s.time === '4:30' && s.words === 'four thirty' && s.h === a.h && s.m === a.m && s.green && s.check && s.lit, `Digital on again: the same (${JSON.stringify(s)})`);
+      ok(s.time === '4:30' && s.words === 'four thirty' && s.h === a.h && s.m === a.m && s.green && s.check && s.lit && !s.pulse, `Digital on again: the same (${JSON.stringify(s)})`);
       await choose(page, ik, 'digital'); await choose(page, ik, 'words');
       s = await seen(page, ik);
       ok((await confOf(page, ik)).setClock === true && !s.button && !s.check && !s.words && !/^Set the clock/.test(s.label || ''), `then Words off: Set the clock ends, and New time goes (${JSON.stringify(s)})`);
@@ -2973,21 +2974,25 @@ module.exports = T => {
       await ctx.close();
     });
 
-    // ---- 10. Analog and Words: the words and New time inside the window, clear of the dial and of each other, and the
-    // words at least 12 px. The smallest window and filling the board at 1366 × 768, where they stay clear of the board's
-    // buttons in the bottom corners too. Ukrainian's smallest. Each with its language's widest words, at Any minute.
+    // ---- 10. Analog and Words: the words and New time inside the window, clear of the dial, the date, and each other,
+    // and the words at least 12 px. The smallest window and filling the board at 1366 × 768, where they stay clear of
+    // the board's buttons in the bottom corners too. Ukrainian's smallest. Russian with the date, at its smallest and
+    // wide. Each with its language's widest words, at Any minute.
     await part('Fits, in words', async () => {
       const fits = (page, ik) => F(page, ik, () => {
         const box = r => ({ x: r.left, y: r.top, r: r.right, b: r.bottom });
         const hit = (a, b) => a.x < b.r - 1 && b.x < a.r - 1 && a.y < b.b - 1 && b.y < a.b - 1, inWin = a => a.x >= -1 && a.y >= -1 && a.r <= innerWidth + 1 && a.b <= innerHeight + 1;
+        const ink = el => { if (!el || el.closest('[hidden]') || !el.getClientRects().length) return null; const g = document.createRange(); g.selectNodeContents(el); return box(g.getBoundingClientRect()); };
         const w = document.getElementById('words'), g = document.createRange();
         if (w.firstChild) g.selectNodeContents(w.firstChild);
         const t = box(g.getBoundingClientRect()), b = box(document.getElementById('newtime').getBoundingClientRect()), d = box(document.getElementById('analog').getBoundingClientRect());
+        const y = ink(document.getElementById('stack')) || ink(document.getElementById('line'));
         const i = Board21.context && Board21.context.window, c = i && i.maximized && i.corners, H = innerHeight, W = innerWidth;
         const low = c && c.height > 0 ? [[0, H - c.height, c.left, H], [W - c.right, H - c.height, W, H]].filter(k => k[2] > k[0]).map(k => ({ x: k[0], y: k[1], r: k[2], b: k[3] })) : [];
         const bad = [], fs = parseFloat(getComputedStyle(w).fontSize);
         if (!inWin(t) || !inWin(b) || b.r - b.x < 1) bad.push('past the window, or no New time');
         if (hit(t, b) || hit(t, d) || hit(b, d) || b.y < t.b) bad.push('the words, New time, and the dial overlap, or New time is over the words');
+        if (y && [t, b, d].some(k => hit(k, y))) bad.push('the date overlaps');
         if (low.some(k => hit(k, t) || hit(k, b))) bad.push('under the board’s buttons');
         if (!(fs >= 12)) bad.push(`words ${fs} px`);
         return { size: W + ' × ' + H, bad: bad.concat(Board21.__audit().cut.map(c => 'cut off: ' + c)), words: w.textContent, fs: Math.round(fs), corners: low.length };
@@ -3003,15 +3008,17 @@ module.exports = T => {
         return at;
       });
       const out = [], all = [];
-      for (const lang of ['en', 'uk']) {
+      for (const [lang, date, wheres] of [['en', false, ['smallest', 'filling the board']], ['uk', false, ['smallest']], ['ru', true, ['smallest', '1000 × 300']]]) {
         const { ctx, page } = await newBoard(AT, { viewport: { width: 1366, height: 768 }, lang: lang === 'en' ? undefined : lang }), ik = await openClock(page);
-        await choose(page, ik, 'words'); await choose(page, ik, 'setClock'); await choose(page, ik, 'lv:any');
+        await choose(page, ik, 'words'); if (date) await choose(page, ik, 'date');
+        await choose(page, ik, 'setClock'); await choose(page, ik, 'lv:any');
         if ((await seen(page, ik)).button) { await nextIs(page, ik, 'any', await widest(page, ik)); await newTime(page, ik); }
-        for (const where of lang === 'en' ? ['smallest', 'filling the board'] : ['smallest']) {
+        for (const where of wheres) {
           if (where === 'filling the board') { await page.evaluate(ik => window.__board21.setMaximized(ik, true), ik); await page.waitForTimeout(800); }
-          else await size(page, ik, 100, 100);
+          else if (where === 'smallest') await size(page, ik, 100, 100);
+          else await size(page, ik, 1000, 300);
           const f = await fits(page, ik);
-          all.push(`${lang}, ${where}: ${f.size}, “${f.words}” at ${f.fs} px`);
+          all.push(`${lang}${date ? ' with the date' : ''}, ${where}: ${f.size}, “${f.words}” at ${f.fs} px`);
           if (f.bad.length || (where === 'filling the board' && !f.corners)) out.push(`${lang}, ${where}: ${JSON.stringify(f)}`);
         }
         await ctx.close();
