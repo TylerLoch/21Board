@@ -2871,7 +2871,7 @@
         // (once on this device: a tab that plays it holds the lock for the minute after)
         navigator.locks.request(`21Board timer away ${a.key}@${e.at}`, { ifAvailable: true }, lock => lock ? (this.play(snd), sleep(TIMER_LATE_MS)) : null).catch(() => {});
       }
-      toast(`${a.name} · ${e.last && a.task ? 'All done' : 'Time’s up'}`, Object.assign({ action: 'Go to page', timeout: TIMER_LATE_MS, onAction: () => { if (S.boardId !== a.b) Pages.go(a.b); } }, a.pinned ? { noTranslate: true } : {}));
+      toast(e.last && a.task ? ui('timers.allDone', { name: a.name }) : ui('timers.timesUp', { name: a.name }), Object.assign({ action: ui('timers.goToPage'), timeout: TIMER_LATE_MS, onAction: () => { if (S.boardId !== a.b) Pages.go(a.b); } }, a.pinned ? { noTranslate: true } : {}));
     },
     play(snd) {
       try {
@@ -4409,16 +4409,16 @@
   // Everything is saved first. A window the browser won't let a page close (a normal tab) gets a message instead.
   async function quitApp() {
     const unsaved = SaveNote.state();
-    const ok = await dialog({ title: 'Quit 21Board?', message: !unsaved ? 'Your board is saved on this device and will be here next time.'
-      : unsaved === 'unsaved' ? 'Your latest changes aren’t saved yet. Quit now and they’ll be lost.' : 'This board isn’t being saved. Quit now and it’ll be lost.',
-      actions: [{ label: 'Quit', value: true, kind: 'danger' }, { label: 'Cancel', value: false }] });
+    const ok = await dialog({ title: ui('quit.title'), message: !unsaved ? ui('quit.saved')
+      : unsaved === 'unsaved' ? ui('quit.unsaved') : ui('quit.notSaving'),
+      actions: [{ label: ui('quit.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
     if (!ok) return;
     closePopups();
     if (Writer.failing) Writer.retry();   // (one more try before leaving)
     await Writer.settled(3000);
     if (BoardHistory.dirty) { try { await Promise.race([BoardHistory.check(true), sleep(2000)]); } catch (e) { /* quit anyway */ } }
     window.close();
-    const refused = () => toast(`21Board can’t close itself.${SaveNote.state() ? '' : ' Your board is saved.'} To leave, restart the device or ask your school’s IT.`, { timeout: 10000 });
+    const refused = () => toast(SaveNote.state() ? ui('quit.cantClose') : ui('quit.cantCloseSaved'), { timeout: 10000 });
     if (!window.closed) setTimeout(() => { if (!window.closed) refused(); }, 600);
   }
 
@@ -4428,7 +4428,7 @@
     try {
       if (on) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
       else (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
-    } catch (err) { toast('Full screen isn’t available here.'); }
+    } catch (err) { toast(ui('fullscreen.unavailable')); }
   }
 
   // =====================================================================
@@ -5501,8 +5501,8 @@
   const LOCK_NOTICE_MS = 3000;        // how long the notice after a Lock choice shows
   const LOCK_NOTICE_WAIT_MS = 30000;  // how long at most its countdown waits for the keyboard (a Lock chosen with it)
   const LOCK_ICON = svg('lock');
-  // 🔒 in a sentence: the padlock's own picture.
-  const LOCK_KEY = `<svg class="lock-key" viewBox="0 0 24 24" role="img" aria-label="the padlock">${ICONS.lock}</svg>`;
+  // 🔒 in a sentence: the padlock's own picture. Made where it's shown, since its name is a row.
+  const lockKey = () => `<svg class="lock-key" viewBox="0 0 24 24" role="img" aria-label="${esc(ui('lock.padlock'))}">${ICONS.lock}</svg>`;
   // The ring around 🔒: a rounded square around the button's (3 px out, the same curve), from the top middle, clockwise.
   const LOCK_RING = 'M34 3H46A19 19 0 0 1 65 22V46A19 19 0 0 1 46 65H22A19 19 0 0 1 3 46V22A19 19 0 0 1 22 3Z';
   const Lock = {
@@ -5523,38 +5523,38 @@
     refuse() {
       if (!this.on()) return false;
       if (LockNotice.open) return true;   // (while the notice shows: not a word, and the 5 seconds don't start)
-      if (Date.now() - this.toldAt > 5000) { this.toldAt = Date.now(); toast('The board is locked.'); }
+      if (Date.now() - this.toldAt > 5000) { this.toldAt = Date.now(); toast(ui('lock.boardLocked')); }
       return true;
     },
     // At the end of a window's menu, in place of Zoom to fill, Reset… and Close.
-    menuNote() { return `<div class="lock-note" role="note">${LOCK_ICON}<span>The board is locked. Hold the padlock to unlock.</span></div>`; },
+    menuNote() { return `<div class="lock-note" role="note">${LOCK_ICON}<span>${ui.html('lock.menuNote')}</span></div>`; },
     // The Widget Picker's Lock: how, with how to unlock. Then the notice, and the keyboard goes to a padlock once it
     // closes: ▦ won't open. (A page from an earlier build has no styles for the notice: "Locked.", and a padlock at once.)
     async ask(side) {
       if (LAB) return;
-      const c = S.settings.pickerCorners, where = c === 'left' ? 'the top left corner' : c === 'right' ? 'the top right corner' : 'a top corner';
-      const mode = await dialog({ title: 'Lock the board', html: `<p>To unlock, hold ${LOCK_KEY} in ${where} for 2 seconds.</p>`, actions: [
-        { label: 'Lock everything', sub: 'Nothing on the board responds. Timers and videos keep going.', value: 'all', choice: true },
-        { label: 'Widgets still work', sub: 'Widgets can’t move, but can still be used.', value: 'widgets', choice: true },
-        { label: 'Cancel', value: null }] });
+      const c = S.settings.pickerCorners, padlock = ui.raw(lockKey());
+      const mode = await dialog({ title: ui('lock.title'), html: `<p>${c === 'left' ? ui.html('lock.howLeft', { padlock }) : c === 'right' ? ui.html('lock.howRight', { padlock }) : ui.html('lock.howEither', { padlock })}</p>`, actions: [
+        { label: ui('lock.everything'), sub: ui('lock.everythingHint'), value: 'all', choice: true },
+        { label: ui('lock.widgets'), sub: ui('lock.widgetsHint'), value: 'widgets', choice: true },
+        { label: ui('common.cancel'), value: null }] });
       if (mode !== 'all' && mode !== 'widgets') return;
       Welcome.lockedHere = true;   // (the welcome ends in this tab once the notice goes; other tabs only hide it meanwhile)
       updateSettings({ locked: mode });
       if (LockNotice.show(mode, side)) return;
-      toast('Locked.');
+      toast(ui('lock.done'));
       const pad = [this.pads[side], this.pads.left, this.pads.right].find(b => b && !b.hidden);
       if (pad) pad.focus({ preventScroll: true });
     },
-    unlock() { updateSettings({ locked: false }); toast('Unlocked.'); },
+    unlock() { updateSettings({ locked: false }); toast(ui('lock.unlockDone')); },
     // A file opened onto the board (dropped on it, or opened with 21Board) changes its windows. Lock everything
     // refuses it. Widgets still work asks to unlock first: the lock goes when the teacher then picks how to open it
     // (letGo), and backing out of that question leaves it locked.
-    async letIn(file, verb = 'open') {
+    async letIn(file) {
       this.letting = false;
       if (!this.on()) return true;
       if (this.mode() === 'all') { this.refuse(); return false; }
-      const yes = await dialog({ title: 'The board is locked', message: `To ${verb} “${String(file && file.name || 'this file').replace(/\.21board$/i, '')}”, unlock the board first.`,
-        actions: [{ label: `Unlock and ${verb}`, value: true, kind: 'primary' }, { label: 'Cancel', value: false }] });
+      const yes = await dialog({ title: ui('lock.file.title'), message: file && file.name ? ui('lock.file.ask', { file: String(file.name).replace(/\.21board$/i, '') }) : ui('lock.file.askNoName'),
+        actions: [{ label: ui('lock.file.yes'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
       this.letting = !!yes && this.on();   // (unlocked meanwhile, in another tab: it just opens)
       return !!yes;
     },
@@ -5571,9 +5571,9 @@
         const b = this.pads[side] = document.createElement('button');
         b.className = 'lock-pad ' + side;
         b.hidden = true;
-        b.setAttribute('aria-label', 'Unlock');
-        b.setAttribute('aria-description', 'Hold for 2 seconds.');
-        b.innerHTML = `${LOCK_ICON}<span class="lock-tip" role="status" hidden>Hold to unlock</span>`;
+        b.setAttribute('aria-label', ui('lock.unlock'));
+        b.setAttribute('aria-description', ui('lock.holdHint'));
+        b.innerHTML = `${LOCK_ICON}<span class="lock-tip" role="status" hidden>${ui.html('lock.holdTip')}</span>`;
         document.body.appendChild(b);
         // A page from before the padlocks has no styles for them (for a launch or two after an update, the page and
         // this script can be from different builds). A padlock that didn't show would leave a board under Lock
@@ -5607,7 +5607,7 @@
       });
       // A locked empty page says so, in place of "Tap ▦ … to open a widget" (and of "Go back to an earlier version").
       const hint = $('#empty-hint .small');
-      if (hint) hint.insertAdjacentHTML('afterend', '<div class="small lock-hint">The board is locked.</div>');
+      if (hint) hint.insertAdjacentHTML('afterend', `<div class="small lock-hint">${ui.html('lock.boardLocked')}</div>`);
     },
     // A padlock above each ▦ (Settings › Advanced › Widget Picker) while locked, and the one held to unlock until let go.
     place() {
@@ -5667,7 +5667,7 @@
     async clicked(e, side) {
       if (this.eat) { this.eat = false; e.preventDefault(); return; }
       if (!e.isTrusted || !this.on() || this.hold) return;
-      const yes = await dialog({ title: 'Unlock the board?', actions: [{ label: 'Unlock', value: true, kind: 'primary' }, { label: 'Cancel', value: false }] });
+      const yes = await dialog({ title: ui('lock.unlockAsk'), actions: [{ label: ui('lock.unlock'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
       if (!yes || !this.on()) return;
       this.unlock();
       const b = [Picker.btns[side], Picker.btns.left, Picker.btns.right].find(x => !x.hidden);   // (the padlock is gone)
@@ -5743,14 +5743,14 @@
       if (this.open) this.close('replaced');
       for (const gone of $$('.lock-notice')) gone.remove();   // (one still fading out: the new one takes its ids)
       const c = S.settings.pickerCorners, corners = c === 'left' ? ['left'] : c === 'right' ? ['right'] : ['left', 'right'];
-      const where = (c === 'left' ? 'the top left corner' : c === 'right' ? 'the top right corner' : 'a top corner').replace(/ /g, '&nbsp;');   // (never split across lines)
+      const padlock = ui.raw(lockKey());   // (the corner's words never split across lines: their rows hold &nbsp;)
       const el = document.createElement('div');
       el.className = 'lock-notice';
       el.innerHTML = '<div class="ln-card" role="alertdialog" tabindex="-1" aria-labelledby="ln-title" aria-describedby="ln-sub ln-how">' +
         `<span class="ln-board lit" aria-hidden="true"><i class="ln-w w1"></i><i class="ln-w w2"></i><i class="ln-w w3"></i>${corners.map(s => `<span class="ln-mini ${s}">${LOCK_ICON}</span>`).join('')}</span>` +
-        `<h2 id="ln-title">Board locked</h2><p class="ln-sub" id="ln-sub">${mode === 'all' ? 'Nothing on the board responds.' : 'Widgets can’t move, but can still be used.'}</p>` +
-        `<p class="ln-how" id="ln-how">To unlock, hold ${LOCK_KEY} in&nbsp;${where} for 2 seconds.</p>` +
-        '<button class="btn ln-cancel">Cancel</button><span class="ln-bar" aria-hidden="true"><i></i></span></div>';
+        `<h2 id="ln-title">${ui.html('lock.notice.title')}</h2><p class="ln-sub" id="ln-sub">${mode === 'all' ? ui.html('lock.notice.everything') : ui.html('lock.notice.widgets')}</p>` +
+        `<p class="ln-how" id="ln-how">${c === 'left' ? ui.html('lock.notice.howLeft', { padlock }) : c === 'right' ? ui.html('lock.notice.howRight', { padlock }) : ui.html('lock.notice.howEither', { padlock })}</p>` +
+        `<button class="btn ln-cancel">${ui.html('lock.notice.cancel')}</button><span class="ln-bar" aria-hidden="true"><i></i></span></div>`;
       document.body.appendChild(el);
       if (getComputedStyle(el).position !== 'fixed') { el.remove(); return false; }   // (no styles for it)
       this.el = el; this.open = true; this.mode = mode; this.side = side;
@@ -5880,8 +5880,8 @@
 
   // Settings → Classroom → Close all windows (Settings.render). Settings doesn't open while the board is locked.
   function closeAllRow() {
-    const hint = SaveNote.state() ? 'On this page. Their content is kept while 21Board stays open.' : 'On this page. Their content is kept.';
-    return `<div class="row"><div><div class="lbl">Close all windows</div><div class="hint">${hint}</div></div><button class="btn" data-act="close-all">${svg('windows')}Close all</button></div>`;
+    const hint = SaveNote.state() ? ui.html('window.closeAll.hintUnsaved') : ui.html('window.closeAll.hint');
+    return `<div class="row"><div><div class="lbl">${ui.html('window.closeAll.title')}</div><div class="hint">${hint}</div></div><button class="btn" data-act="close-all">${svg('windows')}${ui.html('window.closeAll.button')}</button></div>`;
   }
 
   // ---- Stay awake
@@ -5942,9 +5942,9 @@
     // For Settings, only when it isn't working: { dot: 'warn', text }, or null (off, on, or still being asked for).
     status() {
       // (Browsers only offer it to pages served over https, or from this device: a school server on plain http gets none.)
-      if (!this.supported()) return { dot: 'warn', text: window.isSecureContext === false ? 'Needs https to keep the screen on.' : 'This browser can’t keep the screen on.' };
+      if (!this.supported()) return { dot: 'warn', text: window.isSecureContext === false ? ui('awake.needsHttps') : ui('awake.unsupported') };
       if (this.mode() === 'off' || this.lock) return null;
-      if (this.refused) return { dot: 'warn', text: 'This device didn’t allow it. Its settings or your school’s IT may block it.' };
+      if (this.refused) return { dot: 'warn', text: ui('awake.refused') };
       return null;
     },
     statusHTML() { const s = this.status(); return s ? `<span class="status-dot ${s.dot}"></span>${esc(s.text)}` : ''; },
@@ -5967,10 +5967,10 @@
     if (LAB) return '';
     const on = Awake.mode() === 'on', ok = Awake.supported(), status = Awake.statusHTML(), warn = on && ok && !KIOSK;
     // (The warning is read with the switch: Settings is drawn afresh when it is turned on, with the keyboard back on it.)
-    return `<div class="row awake-row"><div><div class="lbl">Stay awake</div>${deviceOnly() ? `<div class="hint">${deviceOnly()}</div>` : ''}
-        ${warn ? '<div class="hint warn-line" id="set-awake-warn"><span class="status-dot warn"></span>This makes your account less secure.</div>' : ''}
+    return `<div class="row awake-row"><div><div class="lbl">${ui.html('awake.title')}</div>${deviceOnly() ? `<div class="hint">${deviceOnly()}</div>` : ''}
+        ${warn ? `<div class="hint warn-line" id="set-awake-warn"><span class="status-dot warn"></span>${ui.html('awake.warn')}</div>` : ''}
         <div class="hint awake-status" id="set-awake-status" aria-live="polite"${status ? '' : ' hidden'}>${status}</div></div>
-      ${sw('awake', on, 'Stay awake', !ok, warn ? 'set-awake-warn' : '')}</div>`;
+      ${sw('awake', on, ui('awake.title'), !ok, warn ? 'set-awake-warn' : '')}</div>`;
   }
 
   function awakeAct(act) {
@@ -6139,7 +6139,7 @@
     // For Settings: what doesn't fit in this window right now ('' when it all does, or it isn't meant to show).
     fitNote() {
       if (!this.on() || this.bare) return '';
-      return !this.fit ? 'Not enough room in this window.' : this.fit === 'time' ? 'Only the time fits in this window.' : '';
+      return !this.fit ? ui('clock.noRoom') : this.fit === 'time' ? ui('clock.timeOnly') : '';
     }
   };
 
@@ -6214,8 +6214,8 @@
   // now (when it's meant to show) is said too, by CornerClock.place.
   function clockSettings(sw, seg) {
     if (LAB) return '';
-    return `<div class="row"><div><div class="lbl">Clock in the corner</div>${deviceOnly() ? `<div class="hint">${deviceOnly()}</div>` : ''}<div class="hint">Auto: only in full screen.</div><div class="hint" id="set-clock-fit">${esc(CornerClock.fitNote())}</div></div>
-      ${seg('clock', clockMode(), [['on', 'On'], ['off', 'Off'], ['auto', 'Auto']], false, 'Clock in the corner')}</div>`;
+    return `<div class="row"><div><div class="lbl">${ui.html('clock.title')}</div>${deviceOnly() ? `<div class="hint">${deviceOnly()}</div>` : ''}<div class="hint">${ui.html('clock.autoHint')}</div><div class="hint" id="set-clock-fit">${esc(CornerClock.fitNote())}</div></div>
+      ${seg('clock', clockMode(), [['on', ui.html('clock.on')], ['off', ui.html('clock.off')], ['auto', ui.html('clock.auto')]], false, ui('clock.title'))}</div>`;
   }
 
   function clockAct(act, val) {
