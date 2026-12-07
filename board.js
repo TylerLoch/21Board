@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.07-5';
-  const BOARD_BUILD = '84d49c4f';
+  const BOARD_BUILD = '13aa84f9';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -14452,6 +14452,7 @@
       if (!w) return true;
       // (Sent as the 'file' event, as a picture is: a text/uri-list file. The widget shows it as if pasted into it.)
       if (!empty) w.filling = performance.now();   // (Board Sync waits for its video: Link.filling)
+      if (!empty) w.keepAt = w.middle();   // (a Drive file's 720 × 540 stays where it opened, as a picture's shape does)
       w.files = (w.files || []).concat({ file: new File([link], 'link.uri', { type: 'text/uri-list' }), reason: reason === 'paste' ? 'paste' : 'drop' });
       if (w.connected) this.deliver(w);
       return true;
