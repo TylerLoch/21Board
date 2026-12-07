@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.07-5';
-  const BOARD_BUILD = 'db7bb575';
+  const BOARD_BUILD = 'd53d57ab';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2544,12 +2544,12 @@
                 })).filter(s => s.id && s.color)
               });
             }
-            // A row of short choices, such as numbers: drawn like the swatches, each label at most 4 characters ("100%"). A choice
+            // A row of short choices, such as numbers: drawn like the swatches, each label at most 3 characters. A choice
             // with no label is left out, as a swatch with no color is.
             if (Array.isArray(i.choices)) {
               return Object.assign(item, keepOpen(i), {
                 choices: i.choices.slice(0, 12).map(c => ({
-                  id: String((c && c.id) || '').slice(0, 64), label: Array.from(String((c && c.label) || '')).slice(0, 4).join(''), checked: !!(c && c.checked)
+                  id: String((c && c.id) || '').slice(0, 64), label: Array.from(String((c && c.label) || '')).slice(0, 3).join(''), checked: !!(c && c.checked)
                 })).filter(c => c.id && c.label.trim())
               });
             }
