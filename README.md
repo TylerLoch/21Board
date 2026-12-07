@@ -269,6 +269,7 @@ tests/timings.json      How long each suite takes, to split the tests evenly
 | **Zones Check-In** | Check-ins kept as *content*, so templates never carry them. A tap counts when the finger lifts, so two students tapping at once both count. "−" and Undo, the last 20 changes. Clear each day, by the device's date. A face beside each feeling word, and an Ideas view with a breathing circle. The four zones sit in one row once the window is about 830 px wide and wider than it is tall, and always when it fills a board at least 850 × 480 px. The cards keep clear of the board's own buttons |
 | **Dice** | Responsive SVG sizing; blank dice tumble in 3D and land on the saved values in every open copy |
 | **Traffic Light** | Turns sideways in a window wider than tall, and keeps its shape in any window. Follow timers follows the board's Timers and Task Timers, from its `timers` event. A new time's up keeps it red for 30 seconds. Then it follows the running or paused one with the least time left. With none, it stays red until that one starts again or is reset, or the next morning. One running on another page counts too. That color is worked out in every tab and never saved. Title status text |
+| **Noise Meter** | How loud the room is, as a Level, a Face, or a Dial, against a goal. The one window that asks for the microphone (`permissions`), and only after Start. A tile shown only on a device with a microphone (`needs`). Settings only in its config, never a level. See [Noise Meter](#noise-meter) |
 | **Player** | A YouTube, Google Drive, or Vimeo video, or Google Slides, from its link, a picture, or a video file. *Paste link* reads a copied link or picture. *Select file…* opens a picture or an MP4, WebM, or MOV video. Icons under each button name what it takes. Where the browser won't read the clipboard, a link box takes *Paste link*'s place. Slides fill the window at 16:9, with Google's toolbar under them at first. A finger can tap its ‹ and ›. The window grows by the toolbar's height, so no black bars show. The board keeps its handles off the toolbar (`setBottomBar`). Show slide toolbar, Auto-advance, Loop slides, and Seconds per slide are in its menu. Switching pages starts the slides over. A link pasted or dropped on the board opens one too. The board reads it with the widget's own `video-links.js`. YouTube, Google Drive, and Vimeo see what they would on their own sites: the video, the device, and any account signed in. YouTube and Vimeo also see the board's address. Google sees what it would on its own site: the slides, the device, and any account signed in. It doesn't see the board's address. Controls in the window menu, since nothing may cover the player. A History of the last 5 videos or slides, kept in the content and titled by YouTube's and Vimeo's oEmbed without cookies. Clear of the board's corner buttons when it fills the board (`corners`). Never under 200 × 200 px on screen with a video or slides (`zoom`). A message when offline. A picture opened, pasted, or dropped on the board or the window: PNG, JPEG, GIF, WebP, or AVIF, animations too. An SVG is drawn as a picture, so nothing in it runs. Kept in the window's content, never in History. A still over 1 MB or 3840 px is redrawn as a WebP, 2560 px at most. An animation is kept as it is, up to 5 MB. The window takes the picture's shape. *Whole picture* or *Crop to fill* in its menu. Board history keeps each picture once. A saved Picture window opens as a Player with its picture. A video file plays from where it is. It's never copied. The window saves only its name, size, and shape. On Chromebooks, Chrome, and Edge, an installed 21Board keeps the file's handle on this device, so it plays again after a reload. Chrome may ask first. Elsewhere, or on another device, the window asks for the file again. A video file dropped on the window plays too. *Start over* and *Loop video* in its menu |
 | **Old Picture** | In Developer mode only. The Picture widget before the Player took pictures (`image`), so a Picture window from a device on an older release opens until 21Board starts again |
 | **Calculator** | Its math in one engine, `calc-engine.js`, with its own Node tests. Every menu setting kept in the window's config. The window widens for History, grows for Advanced keys, and gives the room back (`setSize`). The canvas sits beside the keys or above them, and History beside them or across the top, whichever makes the keys bigger. See [Calculator](#calculator) |
@@ -773,6 +774,43 @@ only. Notes, places, and guests are never read.
 
   Keep old blocks. A look back at last year still shows its days off, and the tests use 2026-27.
 
+## Noise Meter
+
+How loud the room is, for the class to see. It opens paused and listens only after **Start**. Records nothing.
+
+**What it shows.** *Look* has Level, a column that fills; Face, a ring with a face; and Dial, a needle. Each shows Just
+right, Getting loud, or Too loud, in color, shape, and words. The level moves only once the room stays there, 2 seconds
+to go up and 3 to come back. A short burst changes nothing. A small window shows a strip or just the shape.
+
+**Goal.** Silent, Whisper, Partner voice, or Group voice. Whisper is the first. Drag the goal's mark, or use the arrow
+keys, for a goal of your own. Getting loud starts a little below the goal.
+
+**Set to room…** listens to the quiet room for 5 seconds, and counts everything after from that quiet. If the room is
+too loud, it says Still too loud and keeps the last one. Set it again when the device moves to another room.
+
+**Sound.** Chime, Gentle, or No sound, the first. It plays when the room turns Too loud, at most once every 30 seconds,
+and not again until the room has stayed under the goal for 10 seconds.
+
+**When it stops.** Pause, a hidden tab, or closing the window turns the microphone off. When the tab comes back, it
+starts again only if the microphone is still allowed. A locked board keeps it listening, with no Pause, and its menu
+greyed.
+
+**No microphone, no tile.** The Widget Picker shows Noise Meter only on a device with a microphone, and checks again
+when one is plugged in or out. iPads always show it. A Noise Meter that arrives another way, such as by Board Sync,
+says No microphone and keeps its settings.
+
+**Saved.** Only its settings: the look, the goal, the room's quiet, and the sound. They save and sync like any widget's.
+The level is never saved, synced, in Board history, or in a `.21board` file.
+
+**For IT**
+
+- Audio never leaves the device. Every 50 ms the window turns a slice of sound into one loudness number and drops the
+  slice. No recording, no storage, and no network. No voiceprint is made.
+- To skip the prompt on managed Chromebooks, list `https://boardapp.ccsd21.org` in *Audio input allowed URLs*, policy
+  `AudioCaptureAllowedUrls`.
+- A server that sends `Permissions-Policy: microphone=()` turns the Noise Meter off. Allow `microphone=(self)`.
+- Developer mode can't try a microphone widget from an uploaded file. Test it from the repo.
+
 ## District apps
 
 21Sketch and 21DocCam are the district's own apps, each its own website. They open from the Widget Picker
@@ -1005,7 +1043,8 @@ changed, and that a clean-up never loses an offline copy, or saves it again if i
 ## Browser support
 
 Built for current **Chrome** and Chromium-based Edge. Works with **Safari 16+** on iPadOS and macOS, and current
-Firefox. Full screen is hidden where the browser doesn't support it.
+Firefox. Full screen is hidden where the browser doesn't support it. Noise Meter works in all four wherever there's a
+microphone.
 
 ## Third-party files
 

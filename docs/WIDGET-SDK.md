@@ -677,6 +677,7 @@ Add an entry to `widgets/registry.js`:
     // dragFromContent: false          if the widget needs drags itself (text, drawing): see "Moving windows from inside"
   },
   permissions: [],                     // e.g. ['microphone', 'camera'], added to the iframe's allow=""
+  // needs: 'microphone'               the Widget Picker shows its tile only on a device with a microphone
   // devOnly: true                     only listed when Developer mode is on
   // single: true                      one window only: the Widget Picker brings it forward (or opens it again)
   //                                   instead of opening a second one, and "Add to this page" adds none
@@ -691,6 +692,11 @@ picture and its History, the Calculator's problem and History, and the forecast 
 window saved. When Board Sync finds a window's content changed on two devices at once, it keeps the later change, and
 Board history keeps the other. Without `clash`, it keeps both, the other as a labeled copy beside the window. Leave it
 out when the content holds anything typed, such as notes or names, so nothing anyone typed is lost.
+
+`needs: 'microphone'` is for a widget that's no use without one, such as the Noise Meter. The board checks for a
+microphone when it starts, when one is plugged in or out, when the tab comes back, and each time the Widget Picker
+opens. iPads always show the tile. Each device decides for itself, and nothing about it syncs. A window that arrives
+another way, such as by Board Sync, a file, or a pin, still opens. The widget says so itself.
 
 To Do takes `clash: 'later'` anyway. Its boxes get checked all day, often on two devices, and a copy for each clash
 would crowd the board. A name typed while a box is checked on another device can lose. The device that lost it offers
@@ -885,6 +891,8 @@ storage, so it can't read this site's real boards. *Edit code* goes back to the 
     template, nor in Board history or the Google Drive folder. Those carry the window and its content only,
     and another device shows *Widget not installed* for it. Importing a `.21board` file never brings code that
     runs. **Erase everything** deletes it.
+  - **No microphone or camera.** A widget that asks for one can't be tried this way, since its sandbox has no
+    origin to allow. Test it from a copy of the repo, listed in `widgets/registry.js`.
   - **Works offline.** 21Board puts its own copy of the SDK into the page in place of your SDK tag, or first
     if the file has none, so the tag's address doesn't matter.
   - **If it freezes 21Board.** Some browsers, iPad Safari among them, run the widget in the board's own

@@ -26,6 +26,19 @@ Next:
 - More sources in the row under the link box.
 - Old Picture goes once no device runs a release from before 2026.12.01-12.
 
+## Noise Meter
+
+Done:
+- How loud the room is, as a Level, a Face, or a Dial, against a goal set by voice level or by hand.
+- Set to room…, a chime when it stays too loud, and a tile only on devices with a microphone.
+- Records nothing. Only its settings save and sync.
+
+Next, as later ideas:
+- Stars, a night sky that earns a star for every quiet minute.
+- Calm sea, water that rises over a band as the room gets loud.
+- Sensitivity, Low, Medium, or High.
+- Follow Noise Meter, so a Traffic Light shows its level.
+
 ## 21Board in other languages
 
 Done:
