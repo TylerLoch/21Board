@@ -37,6 +37,21 @@ module.exports = T => {
       }
       ok(seen > 5 && !missing.length, `every file a widget’s page loads from 21Board’s site is in the offline copy’s list (${missing.join(', ') || seen + ' files checked'})`);
     }
+    // The board's own page loads only files in the offline copy too. iPhone and iPad take its Home Screen icon from
+    // apple-touch-icon: square, and with no see-through corners, which they would fill with black.
+    {
+      const reg = { self: {} };
+      require('vm').runInNewContext(fs.readFileSync(path.join(ROOT, 'widgets', 'registry.js'), 'utf8'), reg);
+      const shell = new Set((/const SHELL_FILES = \[([\s\S]*?)\];/.exec(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')) || ['', ''])[1].match(/'[^']+'/g).map(x => x.slice(1, -1))
+        .concat(...reg.self.BOARD21_WIDGETS.filter(w => !w.external).map(w => w.files && w.files.length ? w.files : [w.entry])));
+      const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+      const loads = Array.from(html.matchAll(/<(?:script|img|link)\b[^>]*?\s(?:src|href)="([^"#?]+)/gi), m => m[1]).filter(f => !/^([a-z]+:|\/\/)/i.test(f));
+      const touch = (/<link rel="apple-touch-icon" href="([^"]+)">/.exec(html) || [])[1];
+      const png = touch && fs.existsSync(path.join(ROOT, touch)) ? fs.readFileSync(path.join(ROOT, touch)) : null;
+      const size = png ? png.readUInt32BE(16) + ' × ' + png.readUInt32BE(20) : '', solid = !!png && [0, 2].includes(png[25]);   // (PNG color type 0 or 2: no alpha)
+      ok(loads.length >= 3 && loads.every(f => shell.has(f)) && touch === 'icons/apple-touch-icon.png' && size === '180 × 180' && solid,
+        `the board’s page loads only files in the offline copy, and its Home Screen icon for iPhone and iPad is 180 × 180 with no see-through corners (${loads.filter(f => !shell.has(f)).join(', ') || loads.length + ' files'}; ${touch}; ${size}; ${solid})`);
+    }
     ok(stamped(), STAMPED);
     if (!stamped()) return;   // (no offline copy is saved then)
       const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });

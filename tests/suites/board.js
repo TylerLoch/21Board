@@ -1163,10 +1163,10 @@ module.exports = T => {
     const dupSays = await page.evaluate(() => Array.from(document.querySelectorAll('#toasts .toast span'), t => t.textContent));
     ok(dupSays.some(t => /^Page 3 · .+ is ready\.$/.test(t)) && !dupSays.some(t => / is a copy\.$/.test(t)), `Duplicate this page says the copy is ready (${dupSays.join(' | ')})`);
 
-    // Timer: Play sound, as Task Timer says it.
+    // Timer and Task Timer: no Play sound.
     const menuOf = ik => page.evaluate(ik => { const row = i => i.separator ? '—' : i.heading ? `[${i.label}]` : i.sub ? `${i.label} › ` + i.sub.map(row).join(' | ') : (i.checked ? '✓ ' : '') + i.label; return window.__board21.state.wins.get(ik).menuItems.map(row).join(' | '); }, ik);
     for (const id of ['timer', 'task-timer']) await page.evaluate(id => window.__board21.openWidget(id), id);
-    ok(await eventually(async () => /(^| \| )Play sound( \||$)/.test(await menuOf('timer:1'))), `Timer’s menu says “Play sound” (${await menuOf('timer:1')})`);
+    ok(await eventually(async () => { const m = await menuOf('timer:1'); return /(^| \| )Sound › /.test(m) && !m.includes('Play sound'); }), `Timer’s menu has no “Play sound” (${await menuOf('timer:1')})`);
     ok(await eventually(async () => (await menuOf('task-timer:1')).startsWith('Undo | Start over | Reset activity | Edit schedule… |')), `Task Timer’s menu in sentence case, and nothing a button on its face does (${await menuOf('task-timer:1')})`);
     const tt = page.frameLocator('.win[data-ikey="task-timer:1"] iframe');
     // With no activities: one name for the action, as in the editor, and no hint. Its button opens the editor.
@@ -1175,7 +1175,7 @@ module.exports = T => {
     await tt.locator('#btn-playpause').click();
     await tt.locator('#view-edit:not(.hidden)').waitFor();
     const ed = await tt.locator('html').evaluate(() => [document.querySelector('.total-time-label').textContent, document.getElementById('btn-mode-sum').textContent.replace(/:.*/, ''), document.getElementById('btn-mode-custom').textContent, ...Array.from(document.querySelectorAll('.editor-footer button'), b => b.textContent)].join(' | '));
-    ok(ed === '⏱ Total time | Activities | Fixed time | + Add activity', `Task Timer’s editor: short labels, plain words on the Total time buttons, and Play sound moved to its menu (${ed})`);
+    ok(ed === '⏱ Total time | Activities | Fixed time | + Add activity', `Task Timer’s editor: short labels, plain words on the Total time buttons, and no Play sound (${ed})`);
 
     // Settings › Board Sync with one, two and three other devices: the latest change, and which device made it.
     const shared = await page.evaluate(() => {

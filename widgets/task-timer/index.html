@@ -860,7 +860,7 @@
       for (let t = when + len + 0.6; t + len <= when + RING_S; t += len + 0.6) end = addNotes(ctx, snd, t, more).end;
       return { name, at: when, end, firstEnd: first.end, first: first.out, more };
     }
-    // Plays a sound once now (picking one in the menu, Play sound, the warning sound in a copy that didn't set it ahead).
+    // Plays a sound once now (picking one in the menu, the warning sound in a copy that didn't set it ahead).
     function playSound(snd) {
       if (!snd) return;
       try {
@@ -1203,8 +1203,8 @@
 
     // --- 21Board Window Menu ---
     // Nothing a button on the face does: Undo, Start over, Reset activity, and Edit schedule…, then Keep going, Sound (a
-    // flyout of the end sounds, picking one plays it, and Play sound while one is picked), and the warning, with Warning
-    // sound while a warning and a sound are picked, as the Timer's. In the editor, Done. Sent only when it changes.
+    // flyout of the end sounds, picking one plays it), and the warning, with Warning sound while a warning and a sound
+    // are picked, as the Timer's. In the editor, Done. Sent only when it changes.
     const SOUND_KEYS = ['chime', 'beep', 'bell', 'marimba', 'gentle', 'alarm'];
     const ICON_RESET = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';
     const ICON_PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
@@ -1215,7 +1215,6 @@
         const n = state.tasks.length, left = secsLeft(), snd = soundName(), w = warnMin();
         const atStart = !n || (state.activeIndex === 0 && !state.running && !state.alarm && left === fullOf(state.tasks[0]));
         const sounds = SOUND_KEYS.concat('off').map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: snd === k }));
-        if (snd !== 'off') sounds.push({ separator: true }, { id: 'test', label: Board21.ui('sound.test') });
         items = [
           { id: 'undo', label: Board21.ui('menu.undo'), disabled: !state.undo.length },
           { id: 'start_over', label: Board21.ui('controls.startOver'), icon: ICON_RESET, disabled: atStart },
@@ -1249,7 +1248,6 @@
         config.sound = id.slice(6); keep();
         if (config.sound !== 'off') playSound(SOUNDS[config.sound]);
       }
-      else if (id === 'test') playSound(SOUNDS[soundName()]);
       else if (id === 'warnsound') { config.warnSound = !warnSoundOn(); keep(); }
       else if (/^warn:\d$/.test(id) && WARNS.includes(+id.slice(5))) { config.warn = +id.slice(5); keep(); }
     }

@@ -37,6 +37,7 @@ module.exports = T => {
       { what: 'Digital, choosing the time', config: { analog: false, digital: true, dateView: false }, data: { set: { at: 1356 } }, sizes: [[440, 200]] },
       { what: 'the LCD look and Quiz', config: { analog: true, digital: true, dateView: false, led: true, quiz: true }, sizes: [[300, 300]] },
       { what: 'Set the clock, with Choose the time', config: { analog: true, digital: true, dateView: false, led: false, quiz: false, setClock: true }, data: { set: { at: 1356 } }, sizes: [[520, 360], [360, 220]] },
+      { what: 'Set the clock, with Time in words', config: { analog: true, digital: false, dateView: false, words: true, setClock: true }, sizes: [[100, 100], [400, 530]] },
       { what: 'Digital and Date', config: { analog: false, digital: true, dateView: true, led: false, quiz: false }, sizes: [[300, 300]] }].map(s => Object.assign(s, { at: [22, 36] })),
     calculator: [
       { what: 'History, In words, and Advanced keys', config: { history: true, words: true, advanced: true }, sizes: [[900, 600], [280, 400]],
