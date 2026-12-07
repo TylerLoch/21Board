@@ -2162,4 +2162,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.']
 };
-self.BOARD21_WORDS_BUILD = '9aa3cb7c';
+self.BOARD21_WORDS_BUILD = '5a2f1139';

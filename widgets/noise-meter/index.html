@@ -178,7 +178,7 @@
   // ---- Sizes (design "Sizes from across the room"): text as a share of the board's width, lines and targets in screen px
   let Z = {};
   function sizes() {
-    const w = (Board21.context && Board21.context.window) || {}, zoom = w.zoom > 0 ? w.zoom : 1, c = w.corners || {};
+    const w = (Board21.context && Board21.context.window) || {}, zoom = w.zoom > 0 ? w.zoom : 1, c = (w.maximized && w.corners) || {};
     const BW = w.board && w.board.width > 0 ? w.board.width : Math.max(innerWidth, 1366 / zoom), SP = 1 / zoom;
     const t = c.top || {}, top = (+t.left > 0 || +t.right > 0) ? Math.min(1000, Math.max(0, +t.height || 0)) : 0, bot = (+c.left > 0 || +c.right > 0) ? Math.max(0, +c.height || 0) : 0;
     Z = { BW, SP, U: BW / 2400, cw: Math.max(1, innerWidth), ch: Math.max(1, innerHeight - top - bot), top, bot,
