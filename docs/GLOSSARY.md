@@ -457,7 +457,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | goal (the loudest the room should be) | meta | цель | мета | — | The goal mark's name after a drag: "Meta", "Цель", "Мета". uk "мета", not "ціль", which is a target to hit. |
 | microphone | micrófono | микрофон | мікрофон | — | "No microphone": "Sin micrófono", "Нет микрофона", "Немає мікрофона". |
 | level (how loud the room is) | nivel | уровень | рівень | — | The Noise Meter says levels, never zones. "Noise level": "Nivel de ruido", "Уровень шума", "Рівень шуму". |
-| just right (the room's level) | Muy bien | В самый раз | Якраз добре | — | The class reads it from across the room. Warm and short. |
+| just right (the room's level) | Así está bien | В самый раз | Якраз добре | — | The class reads it from across the room. It names the level. In es, each level starts with a different word. |
 | getting loud | Un poco fuerte | Громковато | Гучнувато | — | A gentle nudge, never a scolding. es "fuerte" is loud, as in "habla más fuerte". |
 | too loud | Muy fuerte | Слишком громко | Занадто гучно | — | Asks the class to bring it down. Never points at anyone. |
 | silent (voice level) | Silencio | Тишина | Тиша | — | Voice levels name how a class talks. They show on the goal mark. |

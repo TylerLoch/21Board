@@ -777,23 +777,24 @@ only. Notes, places, and guests are never read.
 ## Noise Meter
 
 How loud the room is, for the class to see. It opens paused and listens only after **Start**. Records nothing.
+One window at a time, even from a pin.
 
 **What it shows.** *Look* has Level, a column that fills; Face, a ring with a face; and Dial, a needle. Each shows Just
 right, Getting loud, or Too loud, in color, shape, and words. The level moves only once the room stays there, 2 seconds
 to go up and 3 to come back. A short burst changes nothing. A small window shows a strip or just the shape.
 
-**Goal.** Silent, Whisper, Partner voice, or Group voice. Whisper is the first. Drag the goal's mark, or use the arrow
+**Goal.** Silent, Whisper, Partner voice, or Group voice. Whisper at first. Drag the goal's mark, or use the arrow
 keys, for a goal of your own. Getting loud starts a little below the goal.
 
 **Set to room…** listens to the quiet room for 5 seconds, and counts everything after from that quiet. If the room is
-too loud, it says Still too loud and keeps the last one. Set it again when the device moves to another room.
+too loud, it says Still too loud and keeps the old quiet. Set it again when the device moves to another room.
 
-**Sound.** Chime, Gentle, or No sound, the first. It plays when the room turns Too loud, at most once every 30 seconds,
+**Sound.** Chime, Gentle, or No sound. No sound at first. It plays when the room turns Too loud, at most once every 30 seconds,
 and not again until the room has stayed under the goal for 10 seconds.
 
 **When it stops.** Pause, a hidden tab, or closing the window turns the microphone off. When the tab comes back, it
-starts again only if the microphone is still allowed. A locked board keeps it listening, with no Pause, and its menu
-greyed.
+starts again only if the microphone is still allowed. If the microphone stops, it pauses, or says No microphone when
+none is left. A locked board keeps it listening, with no Pause, and its menu greyed.
 
 **No microphone, no tile.** The Widget Picker shows Noise Meter only on a device with a microphone, and checks again
 when one is plugged in or out. iPads always show it. A Noise Meter that arrives another way, such as by Board Sync,

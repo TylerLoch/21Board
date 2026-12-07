@@ -216,7 +216,7 @@ self.BOARD21_WIDGETS = [
   {
     id: 'traffic-light',
     name: 'Traffic Light',
-    description: 'Show noise level or work time in red, yellow, and green.',
+    description: 'Show voice levels or work time in red, yellow, and green.',
     version: '1.0.0',
     entry: 'widgets/traffic-light/index.html',
     files: ['widgets/traffic-light/index.html', 'widgets/traffic-light/words.js'],

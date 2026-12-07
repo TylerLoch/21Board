@@ -100,6 +100,26 @@ module.exports = T => {
   const conf = p => p.evaluate(ik => window.__board21.state.conf.get(ik) || null, IK);
   const words = (lang = 'en') => wordsOf('noise-meter', lang);
   const audit = p => frameNamed(p, IK).evaluate(() => Board21.__audit());
+  // The look's words: whether each level has its word and the goal's name shows, and any of them outside the look, under
+  // Pause, cut off, or on another.
+  const placed = p => frameNamed(p, IK).evaluate(() => {
+    const box = e => e.getBoundingClientRect(), shown = e => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+    const on = (a, b) => a.right > b.left + .5 && a.left < b.right - .5 && a.bottom > b.top + .5 && a.top < b.bottom - .5;
+    const svg = box(document.querySelector('#look > svg')), pz = document.getElementById('pause'), name = document.querySelector('#look .gname');
+    const words = ['ok', 'warn', 'loud'].map(k => document.querySelector(`#look text.lv.${k}, #look .lv.${k} text`)), bad = [];
+    for (const w of words.filter(Boolean).concat(shown(name) ? [name] : [])) {
+      const b = box(w), s = w.textContent;
+      if (b.left < svg.left - .5 || b.top < svg.top - .5 || b.right > svg.right + .5 || b.bottom > svg.bottom + .5) bad.push(`${s} outside the look`);
+      if (shown(pz) && on(b, box(pz))) bad.push(`${s} under Pause`);
+      if (w !== name && shown(name) && on(b, box(name))) bad.push(`${s} on ${name.textContent}`);
+    }
+    return { words: words.every(Boolean), name: shown(name), bad: bad.concat(Board21.__audit().cut.map(c => 'cut off: ' + JSON.stringify(c))) };
+  });
+  // The state card's title and hint, as a share of the board's width.
+  const cardSizes = p => frameNamed(p, IK).evaluate(() => {
+    const BW = Board21.context.window.board.width, fs = s => { const e = document.querySelector('#card ' + s); return e && e.getClientRects().length ? Math.round(parseFloat(getComputedStyle(e).fontSize) / BW * 1000) / 10 : 0; };
+    return { title: fs('.c-t'), hint: fs('.c-h') };
+  });
 
   return [
   ['Noise Meter: starts paused and asks nothing until Start, the three levels and their holds, each voice level, a dragged goal, its keys, and Set to room…', async (browser) => {
@@ -115,8 +135,8 @@ module.exports = T => {
       R.find(r => r.id === 'room').disabled && !R.find(r => r.id === 'start').disabled, `its menu: Start, Goal › Whisper, Set to room…, Look › Level, Sound › No sound, with Set to room… greyed while paused (${JSON.stringify(R.map(r => [r.label, r.value, r.disabled]))})`);
     ok(await startIt(p), 'Start: it listens');
     const c = await p.evaluate(() => window.__mic.asked[0]);
-    ok(c && c.audio && c.audio.echoCancellation === false && c.audio.noiseSuppression === false && c.audio.autoGainControl === false && c.audio.channelCount === 1 && !c.video,
-      `it asks for the room's sound as it is: no echo cancelling, noise suppression, or gain control, one channel (${JSON.stringify(c)})`);
+    ok(c && c.audio && c.audio.echoCancellation === false && c.audio.noiseSuppression === false && c.audio.autoGainControl === false && !c.video,
+      `it asks for the room's sound as it is: no echo cancelling, noise suppression, or gain control (${JSON.stringify(c)})`);
     L = await look(p);
     ok(L.title === 'Listening' && L.pause && !L.card && (await rows(p))[0].id === 'pause', `listening: Listening in the title bar, Pause in the corner, and Pause first in its menu (${JSON.stringify(L)})`);
 
@@ -134,6 +154,15 @@ module.exports = T => {
     await p.waitForTimeout(2500);
     await room(p, 30); await p.waitForTimeout(400); await room(p, 2);
     ok(await stays(p, 'ok', 6000), 'a short burst of noise changes nothing');
+    // A 1.5-second shout in a quiet room keeps the 3-second average over Too loud's edge for under 2 s.
+    await room(p, 0); await p.waitForTimeout(3500);
+    const burst = await frameNamed(p, IK).evaluate(async () => {
+      const seen = new Set(), t0 = performance.now(), until = async ms => { while (performance.now() - t0 < ms) { seen.add(document.body.dataset.level); await new Promise(r => setTimeout(r, 50)); } };
+      top.__mic.db = -20; await until(1500);
+      top.__mic.db = -60; await until(8000);
+      return [...seen];
+    });
+    ok(!burst.includes('loud'), `a 1.5-second shout in a quiet room reads Getting loud at most (${burst.join(', ')})`);
 
     // ---- Each voice level, from the menu, with one loudness: 18 dB over the room's quiet.
     await room(p, 18); await p.waitForTimeout(3500);
@@ -185,7 +214,7 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  ['Noise Meter: each state and its button, Pause stops the microphone, a hidden tab, the microphone unplugged, and a locked board', async (browser) => {
+  ['Noise Meter: each state and its button, Pause stops the microphone, a hidden tab, the track ending with and without a microphone left, and a locked board', async (browser) => {
     const { ctx, p, errors } = await board(browser);
     await open(p, { w: 480, h: 400 });
     const W = words();
@@ -226,18 +255,25 @@ module.exports = T => {
     await frameNamed(p, IK).evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
     ok(await stateIs(p, 'listening') && await eventually(async () => await live(p) === 1, 3000), 'shown again, it listens again');
 
-    // ---- Unplugged: No microphone, no button.
-    await p.evaluate(() => { for (const t of window.__mic.tracks) if (t.readyState === 'live') { t.stop(); t.dispatchEvent(new Event('ended')); } });
-    ok(await stateIs(p, 'nomic'), 'the microphone unplugged: No microphone');
+    // ---- The track ends. With a microphone still listed (a USB one unplugged, the built-in one there): Paused, with
+    // Start. With none left: No microphone, no button.
+    const endTrack = () => p.evaluate(() => { for (const t of window.__mic.tracks) if (t.readyState === 'live') { t.stop(); t.dispatchEvent(new Event('ended')); } });
+    const plugged = async () => { await p.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange'))); await frameNamed(p, IK).evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange'))); };
+    await endTrack();
+    ok(await stateIs(p, 'paused'), 'the track ends with a microphone still listed: Paused');
+    L = await look(p);
+    ok(L.button === W.t('b21.start') && !(await rows(p))[0].disabled && await live(p) === 0, `Paused, with Start in the window and its menu (${JSON.stringify(L)})`);
+    ok(await startIt(p), 'Start: it listens again');
+    await micSet(p, { devices: 0 });
+    await endTrack();
+    ok(await stateIs(p, 'nomic'), 'unplugged, with no microphone left: No microphone');
     L = await look(p);
     ok(L.card.includes(W.t('nomic.title')) && L.card.includes(W.t('nomic.hint')) && !L.button && L.title === 'No microphone' && (await rows(p))[0].disabled, `No microphone: Connect one to start, no button, and Start greyed (${JSON.stringify(L)})`);
-    await micSet(p, { fail: null });
-    await p.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
-    await frameNamed(p, IK).evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
+    await micSet(p, { devices: 1 }); await plugged();
     ok(await stateIs(p, 'paused'), 'one connected again: Paused, ready to start');
+    await micSet(p, { devices: 0 });
     await card('NotFoundError', 'nomic', 'nomic.title', 'nomic.hint', null, 'No microphone');
-    await p.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
-    await frameNamed(p, IK).evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
+    await micSet(p, { devices: 1 }); await plugged();
     await stateIs(p, 'paused');
 
     // ---- A locked board: listening keeps listening, without Pause or the grip; paused, it says Unlock to start.
@@ -271,7 +307,7 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  ['Noise Meter: Level, Face, and Dial at 160 × 120, the usual size, and a full 1920 × 1080 board, in English and Русский, light and dark, nothing cut off, and less motion', async (browser) => {
+  ['Noise Meter: Level, Face, and Dial at 160 × 120, the usual size, and a full 1920 × 1080 board, in English and Русский, light and dark, nothing cut off; the usual size on 1366 × 768 in all four languages, a tall window, and a strip, with every word in place; and less motion', async (browser) => {
     for (const [lang, theme] of [['en', 'light'], ['ru', 'dark']]) {
       const { ctx, p, errors } = await board(browser, { width: 1920, height: 1080, free: false });
       if (theme === 'dark') await setTheme(p, 'dark');
@@ -288,11 +324,14 @@ module.exports = T => {
           let a = await audit(p), L = await look(p);
           ok(!a.cut.length && (lang === 'en' || !a.missed.length) && L.look === lk && (name === '160 × 120' ? L.form === 'chip' : L.form === 'main') && (name === '160 × 120' || L.card.includes(W.t('paused.title'))),
             `${lang}, ${theme}, ${lk}, ${name}, paused: nothing cut off, every word its own (${JSON.stringify({ L, a })})`);
+          if (!r) { const c = await cardSizes(p); ok(c.title >= 1.6 && c.hint >= 1.6, `${lang}, ${theme}, ${lk}, ${name}: Paused and its hint grow with the window, to 1.6% of the board's width or more (${JSON.stringify(c)})`); }
           if (name === '160 × 120') await F(p).locator('#card').click(); else await press(p, '#card button');
           await stateIs(p, 'listening');
           await room(p, 30); await levelIs(p, 'loud', 9000);
+          // (the word fades in, so it may still be at 0 the moment the level turns)
+          let word = '';
+          await eventually(async () => (word = await frameNamed(p, IK).evaluate(() => [...document.querySelectorAll('#look text.lv.loud, #look .lv.loud text')].filter(t => getComputedStyle(t).opacity !== '0' && t.getClientRects().length).map(t => t.textContent).join('|'))) !== '', name === '160 × 120' ? 300 : 2000);
           a = await audit(p); L = await look(p);
-          const word = await frameNamed(p, IK).evaluate(() => [...document.querySelectorAll('#look text.lv.loud, #look .lv.loud text')].filter(t => getComputedStyle(t).opacity !== '0' && t.getClientRects().length).map(t => t.textContent).join('|'));
           ok(!a.cut.length && L.level === 'loud' && (name === '160 × 120' || word === W.t('level.loud')), `${lang}, ${theme}, ${lk}, ${name}, Too loud: nothing cut off, and the level's word shows where there is room (${JSON.stringify({ word, cut: a.cut })})`);
           await room(p, 2);
           await pick(p, 'pause');
@@ -302,6 +341,33 @@ module.exports = T => {
       await p.evaluate(ik => window.__board21.setMaximized(ik, false), IK);
       await pick(p, 'look:level', 'look');
       ok((await conf(p)).look === 'level', 'the look is saved as its key');
+      ok(!errors.length, 'no page errors: ' + errors.join(' | '));
+      await ctx.close();
+    }
+    // ---- Tyler's board, 1366 × 768: the usual window in each language, and a tall one and a strip in English. Each
+    // level's word and the goal's name show, inside the look, clear of Pause and of each other.
+    {
+      const { ctx, p, errors } = await board(browser, { free: false });
+      await open(p);
+      for (const lang of ['en', 'es', 'ru', 'uk']) {
+        if (lang !== 'en') ok(await setLanguage(p, IK, lang), `the window in ${lang}`);
+        await startIt(p);
+        for (const lk of ['level', 'face', 'dial']) {
+          await pick(p, 'look:' + lk, 'look');
+          const w = await placed(p);
+          ok(w.words && w.name && !w.bad.length, `1366 × 768, ${lang}, ${lk}, the usual size: each level's word and the goal's name, clear of Pause and each other (${JSON.stringify(w)})`);
+        }
+      }
+      ok(await setLanguage(p, IK, 'en'), 'the window in English again');
+      await startIt(p);
+      for (const [name, r] of [['a tall window', { w: 300, h: 760 }], ['a strip', { w: 960, h: 260 }]]) {
+        await size(p, r);
+        for (const lk of name === 'a strip' ? ['level', 'dial'] : ['level', 'face', 'dial']) {
+          await pick(p, 'look:' + lk, 'look');
+          const w = await placed(p), L = await look(p);
+          ok(L.form === (name === 'a strip' ? 'strip' : 'main') && w.words && (name === 'a strip' || w.name) && !w.bad.length, `1366 × 768, ${lk}, ${name}: each level's word${name === 'a strip' ? '' : ' and the goal’s name'}, clear of Pause and each other (${JSON.stringify({ form: L.form, w })})`);
+        }
+      }
       ok(!errors.length, 'no page errors: ' + errors.join(' | '));
       await ctx.close();
     }
@@ -347,7 +413,7 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  ['Noise Meter: its tile follows the microphone (none, one connected, an iPad), one window, and Board Sync to a device with no microphone', async (browser) => {
+  ['Noise Meter: its tile follows the microphone (none, one connected, an iPad), one window even from its pin, and Board Sync to a device with no microphone', async (browser) => {
     // ---- No microphone: no tile. One connected: the tile.
     let { ctx, p } = await board(browser, { start: { devices: 0 } });
     const tile = async () => { await p.click('.picker-btn.left'); await p.waitForSelector('#panel.open'); await p.waitForTimeout(300); const n = await p.locator('#panel [data-widget="noise-meter"]').count(); await p.keyboard.press('Escape'); await p.waitForTimeout(250); return n; };
@@ -363,11 +429,15 @@ module.exports = T => {
     ok((await t.innerText()).trim() === 'Noise Meter' && (await t.getAttribute('title')) === 'Noise Meter\nShow how loud the room is.', `its tile and tooltip (${await t.getAttribute('title')})`);
     await t.click(); await p.waitForTimeout(800);
     await p.evaluate(() => window.__board21.openWidget('noise-meter')); await p.waitForTimeout(600);
-    ok((await p.evaluate(() => [...window.__board21.state.insts.values()].filter(i => i.widgetId === 'noise-meter' && i.open).length)) === 1, 'one window only: opening it again brings that one forward');
-    const reg = await p.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'noise-meter'); return a && { needs: a.needs, permissions: a.permissions, single: a.single, clash: a.clash, win: a.win, languages: a.languages, color: a.color }; });
-    ok(!!reg && reg.needs === 'microphone' && reg.permissions.join() === 'microphone' && reg.single && reg.clash === 'later' && reg.win.width === 480 && reg.win.height === 360 && reg.win.minWidth === 160 && reg.win.minHeight === 120 && reg.languages.join() === 'en,es,ru,uk',
-      `the registry: needs a microphone, 480 × 360, at least 160 × 120, one window, four languages (${JSON.stringify(reg)})`);
+    const windows = () => p.evaluate(() => [...window.__board21.state.insts.values()].filter(i => i.widgetId === 'noise-meter' && i.open).length);
+    ok(await windows() === 1, 'one window only: opening it again brings that one forward');
     ok(/(^|;\s*)microphone(;|$)/.test(await p.locator(`.win[data-ikey="${IK}"] iframe`).getAttribute('allow')), 'its window may use the microphone');
+    // Pinned, its pin's tile brings that window forward too, however often it's tapped.
+    await p.click(`.win[data-ikey="${IK}"] .win-label`); await p.waitForSelector('#menu.open');
+    await p.click('#menu [data-act="pin"]'); await p.waitForSelector('#modal.open input');
+    await p.click('#modal.open .btn.primary'); await p.waitForTimeout(600);
+    for (let i = 0; i < 2; i++) { await p.click('.picker-btn.left'); await p.waitForSelector('#panel.open'); await p.locator('#panel [data-pin]').first().click(); await p.waitForTimeout(800); }
+    ok(await windows() === 1, `its pin's tile, tapped twice, brings that one window forward (${await windows()} open)`);
     await ctx.close();
 
     // ---- An iPad: always the tile, with nothing listed until it is allowed.

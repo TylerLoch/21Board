@@ -1322,7 +1322,7 @@ module.exports = T => {
     const tips = await page.evaluate(() => Object.fromEntries(window.__board21.catalog().map(w => [w.id, w.description])));
     const want = { timer: 'Count down with presets and an alarm.', 'task-timer': 'Count down a schedule of activities on a pie, with an alarm.', calendar: 'See the month, mark days, and count down.',
       clock: 'Show the time, analog or digital, and the date.', notes: 'Write directions, reminders, or the day’s agenda.', 'name-picker': 'Pick names at random, or make groups and brackets.',
-      'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll one to six dice.', 'traffic-light': 'Show noise level or work time in red, yellow, and green.',
+      'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll one to six dice.', 'traffic-light': 'Show voice levels or work time in red, yellow, and green.',
       'youtube-player': 'Show a video, Google Slides, or a picture.', image: 'Try the Picture as it was.', '21sketch': 'Draw with the district’s whiteboard app.',
       '21doccam': 'Show work with the district’s document camera app.', 'zones-check-in': 'Check in on how your class feels.',
       weather: 'See the weather and what to wear.' };
@@ -1977,7 +1977,7 @@ module.exports = T => {
     // ---- 1. The strings in the spec's table, as the page and the widgets show them.
     const tips = await B(() => Object.fromEntries(window.__board21.catalog().map(w => [w.id, w.description])));
     ok(tips.notes === 'Write directions, reminders, or the day’s agenda.', `Notes: “${tips.notes}”`);
-    ok(tips['traffic-light'] === 'Show noise level or work time in red, yellow, and green.', `Traffic Light: “${tips['traffic-light']}”`);
+    ok(tips['traffic-light'] === 'Show voice levels or work time in red, yellow, and green.', `Traffic Light: “${tips['traffic-light']}”`);
     const vp = await B(() => window.__board21.openWidget('youtube-player')); await connected(vp);
     const vpHelp = await ytWin(page, vp).locator('#help').textContent();
     ok(vpHelp === 'From YouTube, Google Drive, Vimeo, or Google Slides.', `the Player’s help: “${vpHelp}”`);

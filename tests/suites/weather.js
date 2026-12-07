@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, openSettings, setTheme, lockBoard, unlockBoard, setCornerClock, setClock, linkFolder,
     syncNow, syncDev, eventually, stamped, STAMPED, parts, boardUp, contrast, rgbOf, WX_AT, WX_FIX, stubWeather, WXT,
-    BASE, setLanguage, wordsOf, leftovers
+    BASE, setLanguage, wordsOf, leftovers, MIC_LISTED
   } = T;
   return [
   // ---- Weather (2026.11.24-3): a new built-in widget that goes online for the weather. Its sites never answer for real:
@@ -41,9 +41,10 @@ module.exports = T => {
       vm.createContext(box);
       const list = vm.runInContext(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8') + '\n;PRECACHE;', box);
       ok(!!reg && reg.files.every(f => list.includes(f)), 'its files are in the offline copy (sw.js PRECACHE)');
+      await page.evaluate(MIC_LISTED);   // (a microphone, as in most classrooms: the Noise Meter's tile too)
       await page.click('.picker-btn.left'); await page.waitForTimeout(300);
       const tiles = await page.locator('#panel .widget-tile').count(), tile = page.locator('#panel [data-widget="weather"]');
-      const teachers = await page.evaluate(() => window.__board21.catalog().filter(a => !a.devOnly && !a.dev && !a.needs).length);   // (no microphone here: no Noise Meter)
+      const teachers = await page.evaluate(() => window.__board21.catalog().filter(a => !a.devOnly && !a.dev).length);
       ok(tiles === teachers && await tile.count() === 1 && (await tile.innerText()).trim() === 'Weather' && (await tile.getAttribute('title')) === 'Weather\nSee the weather and what to wear.', `the Widget Picker has a tile for each of a teacher’s widgets, Weather’s with its tooltip (${tiles} of ${teachers})`);
       await page.keyboard.press('Escape');
       await ctx.close();

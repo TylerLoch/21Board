@@ -1062,8 +1062,8 @@ removed.
   21Board starts and its tab holds the Web Lock `21board-tab` alone, it moves pinned windows below 1000 up to 1000 and
   up, and a window numbered 1000 or more that shows no pin down below it. Each moved window keeps its records, under
   its new key, with a new `rev`. The start tells other tabs the old and new keys. Board Sync makes no version for it.
-- A widget marked `single` in the registry, as the district apps are, has one window. Opening it while it is
-  open brings that window forward instead of creating a second instance. *Add to this page* leaves out the
+- A widget marked `single` in the registry, as the district apps and the Noise Meter are, has one window. Opening
+  it while it is open, from a tile or a pin, brings that window forward instead of creating a second instance. *Add to this page* leaves out the
   file's instances of it when the page has one, open or closed. *Replace this page* with a file that has more
   than one shows them all.
 

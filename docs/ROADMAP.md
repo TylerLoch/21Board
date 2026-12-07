@@ -30,7 +30,7 @@ Next:
 
 Done:
 - How loud the room is, as a Level, a Face, or a Dial, against a goal set by voice level or by hand.
-- Set to room…, a chime when it stays too loud, and a tile only on devices with a microphone.
+- Set to room…, a soft sound when the room turns too loud, and a tile only on devices with a microphone.
 - Records nothing. Only its settings save and sync.
 
 Next, as later ideas:

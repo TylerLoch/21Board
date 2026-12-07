@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.07-6';
-  const BOARD_BUILD = '5bb6acb7';
+  const BOARD_BUILD = '9a30ae5d';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -3448,6 +3448,14 @@
       const pin = this.byWid(wid), widget = pin && getWidget(pin.inst.widgetId);
       if (!pin || !widget || !Store.loaded) return null;
       Timers.freshPin(pin);   // (a Timer closed at time's up opens ready)
+      // (One window only, as openWidget: the one there is comes forward. A second Noise Meter would be a second microphone.)
+      const shown = widget.single && Array.from(S.insts.entries()).find(([, i]) => i.widgetId === widget.id && i.open);
+      if (shown) {
+        const w = S.wins.get(shown[0]);
+        focusWin(shown[0]);
+        if (w) w.attention();
+        return shown[0];
+      }
       const closed = Array.from(S.insts.entries()).find(([, i]) => i.pin === wid && !i.open);
       if (closed) { openSpecific(closed[0]); return closed[0]; }
       const used = new Set(Array.from(S.insts.values()).filter(i => i.widgetId === widget.id).map(i => i.n));
