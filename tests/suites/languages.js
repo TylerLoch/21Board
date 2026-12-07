@@ -382,7 +382,7 @@ module.exports = T => {
   // screenshot of each part as it's checked.
   ['Languages: the board’s own words in the pseudo language', async (browser) => {
     // The chunks landed on main. Each drop sets it to its last chunk: 2, then 6, then 10.
-    const PSEUDO_LANDED = 2;
+    const PSEUDO_LANDED = 6;
     const { DRIVE_PICK, STORAGE_FAULTS, fillNote, linkFolder, deploy, marked, updateCheck } = T;
     const env = process.env.PSEUDO_UPTO, UPTO = env == null || env === '' ? PSEUDO_LANDED : Number(env);
     if (!Number.isInteger(UPTO) || UPTO < 0 || UPTO > 10) { ok(false, `PSEUDO_UPTO is a chunk from 0 to 10 (it is ${env})`); return; }

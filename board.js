@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.01-48';
-  const BOARD_BUILD = '12f26591';
+  const BOARD_VERSION = '2026.12.01-49';
+  const BOARD_BUILD = '6381ceff';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -1884,9 +1884,7 @@
     hidden: (() => { try { return sessionStorage.getItem('21board-shape-hint') === 'hidden'; } catch (e) { return false; } })(),
     init() {
       this.el = $('#shape-hint');
-      this.el.innerHTML = `<div class="msg">${ui.html('shape.hint.text')}</div>` +
-        `<div class="acts"><button class="btn primary small" data-act="unlock">${ui.html('shape.hint.fill')}</button></div>` +
-        `<button class="hide" data-act="hide" aria-label="${esc(ui('shape.hint.hideLabel'))}" title="${esc(ui('shape.hint.hide'))}">${svg('close')}</button>`;
+      this.label();
       this.el.addEventListener('click', e => {
         const b = e.target.closest('[data-act]');
         if (!b) return;
@@ -1899,6 +1897,13 @@
         else { this.hidden = true; try { sessionStorage.setItem('21board-shape-hint', 'hidden'); } catch (err) { /* private mode */ } }
         this.update();
       });
+    },
+    // Its words, which init sets, and boardPseudo again. (Its clicks are heard on the note itself, so they stay.)
+    label() {
+      if (!this.el) return;
+      this.el.innerHTML = `<div class="msg">${ui.html('shape.hint.text')}</div>` +
+        `<div class="acts"><button class="btn primary small" data-act="unlock">${ui.html('shape.hint.fill')}</button></div>` +
+        `<button class="hide" data-act="hide" aria-label="${esc(ui('shape.hint.hideLabel'))}" title="${esc(ui('shape.hint.hide'))}">${svg('close')}</button>`;
     },
     update() {
       if (!this.el) return;
@@ -5618,9 +5623,7 @@
         const b = this.pads[side] = document.createElement('button');
         b.className = 'lock-pad ' + side;
         b.hidden = true;
-        b.setAttribute('aria-label', ui('lock.unlock'));
-        b.setAttribute('aria-description', ui('lock.holdHint'));
-        b.innerHTML = `${LOCK_ICON}<span class="lock-tip" role="status" hidden>${ui.html('lock.holdTip')}</span>`;
+        b.innerHTML = `${LOCK_ICON}<span class="lock-tip" role="status" hidden></span>`;
         document.body.appendChild(b);
         // A page from before the padlocks has no styles for them (for a launch or two after an update, the page and
         // this script can be from different builds). A padlock that didn't show would leave a board under Lock
@@ -5654,7 +5657,19 @@
       });
       // A locked empty page says so, in place of "Tap ▦ … to open a widget" (and of "Go back to an earlier version").
       const hint = $('#empty-hint .small');
-      if (hint) hint.insertAdjacentHTML('afterend', `<div class="small lock-hint">${ui.html('lock.boardLocked')}</div>`);
+      if (hint) hint.insertAdjacentHTML('afterend', '<div class="small lock-hint"></div>');
+      this.label();
+    },
+    // The words init sets, and boardPseudo again: each padlock's name, what it says, and its tip, and the line on a
+    // locked empty page.
+    label() {
+      for (const b of Object.values(this.pads)) {
+        b.setAttribute('aria-label', ui('lock.unlock'));
+        b.setAttribute('aria-description', ui('lock.holdHint'));
+        $('.lock-tip', b).innerHTML = ui.html('lock.holdTip');
+      }
+      const hint = $('#empty-hint .lock-hint');
+      if (hint) hint.innerHTML = ui.html('lock.boardLocked');
     },
     // A padlock above each ▦ (Settings › Advanced › Widget Picker) while locked, and the one held to unlock until let go.
     place() {
@@ -13666,6 +13681,11 @@
     state() { return Store.failed || (Writer.failing ? 'unsaved' : ''); },
     init() {
       this.els = cornerNotes('save-note', () => this.explain());
+      this.label();
+    },
+    // Its words, which init sets, and boardPseudo again.
+    label() {
+      if (!this.els) return;
       for (const { b } of this.els) { b.innerHTML = '<span class="status-dot warn"></span>' + ui.html('save.note.button'); b.setAttribute('aria-label', ui('save.note.buttonLabel')); }
     },
     update() {
@@ -14986,8 +15006,14 @@
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },
     // The board's own words in the pseudo language, and what ui() missed (a row, or a {name}'s value). The page's words
     // go first: drawn after them, the labels code sets (Exit full screen, a new version ready) stay. Open windows' title
-    // bars switch too. Dialogs and messages opened afterwards follow it.
-    boardPseudo: on => { if (!(S.settings.devMode || LAB)) return; ui.pseudo(on); applyWords(document); Picker.renderControls(); S.wins.forEach(w => w.renderTitle()); if (Settings.isOpen) Settings.render(); },
+    // bars switch too, and so do the words set once at start: the padlocks, Not saved, and the shape hint (each one's
+    // label()). Dialogs and messages opened afterwards follow it.
+    boardPseudo: on => {
+      if (!(S.settings.devMode || LAB)) return;
+      ui.pseudo(on); applyWords(document); Picker.renderControls(); S.wins.forEach(w => w.renderTitle());
+      Lock.label(); SaveNote.label(); ShapeHint.label(); ShapeHint.update();
+      if (Settings.isOpen) Settings.render();
+    },
     wordsReport: () => ui.report(),
     winLang: ikey => { const w = S.wins.get(ikey); return w ? w.frameLang : null; },
     pins: Pins, timers: Timers, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
