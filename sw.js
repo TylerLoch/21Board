@@ -12,15 +12,15 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.07-1';
+const VERSION = '2026.12.07-3';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '4d647d2e';
+const BUILD = 'd28d8775';
 const FILES = {
-  './': 'b48834194ba43447',
-  'index.html': 'b48834194ba43447',
-  'board.js': '979863587844979e',
-  'board-words.js': '54fdf2984aa7110e',
+  './': '2274069ed2426b0b',
+  'index.html': '2274069ed2426b0b',
+  'board.js': '4027c27f285da3d6',
+  'board-words.js': 'a08df9a649608f8d',
   'sdk/board21.js': '3bb2007442fd9a69',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': 'f0549bface9f2412',
@@ -31,13 +31,14 @@ const FILES = {
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
+  'icons/apple-touch-icon.png': '09b26d6d95e89484',
   'icons/gear-21.png': '1c2c1163ae6ee714',
   'icons/goat.png': 'c6072947ca83bc84',
   'LICENSE': 'cfc7749b96f63bd3',
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '071aa8d809fd7afb',
+  'sdk/app.js': '24d4fe262035823a',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': '44d9ee0e295a4a46',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -47,20 +48,20 @@ const FILES = {
   'sdk/emoji/words-ru.json': 'b53aa6c644614d4d',
   'sdk/emoji/words-uk.json': 'd5f39503e36aa0ad',
   'sdk/emoji/LICENSE.txt': '17d2c0aac30505d4',
-  'widgets/timer/index.html': '1b1553e3e3e2812e',
-  'widgets/timer/words.js': '803b204fe0fbc1d5',
+  'widgets/timer/index.html': 'cc223598d494b8b2',
+  'widgets/timer/words.js': 'e1fc12a1aeddb79c',
   'widgets/stopwatch/index.html': 'cd8acdeebb7b5dd5',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': 'fa6e2ff6f26f2f57',
-  'widgets/task-timer/words.js': 'e118386f7bee2141',
+  'widgets/task-timer/index.html': 'd5b58edb0a9961fd',
+  'widgets/task-timer/words.js': '3909e194ad2281d5',
   'widgets/calendar/index.html': '59a2dd61c7d5e89c',
   'widgets/calendar/words.js': '2b08920694f79b02',
   'widgets/calendar/cal-core.js': 'a4294a005c7669ae',
   'widgets/calendar/ccsd21.js': '5c56b2d6a1c6cd87',
   'widgets/calendar/ics.js': '975865f63b69a2da',
   'widgets/calendar/links.js': '57fecf07cc94471c',
-  'widgets/clock/index.html': '92e88478e4c7a9b2',
-  'widgets/clock/words.js': '7e344e98c1a7b53a',
+  'widgets/clock/index.html': '16b6351be74d3f47',
+  'widgets/clock/words.js': '1de69ee264151977',
   'widgets/notes/index.html': '8d5ab6597038504b',
   'widgets/notes/words.js': '9c9ba72be2083e8f',
   'widgets/notes/fonts/CrayonLibre-21Board.woff2': '7456bd198b414e6c',
@@ -154,6 +155,7 @@ const SHELL_FILES = [
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/apple-touch-icon.png',   // iPhone and iPad's Home Screen icon (index.html)
   // Settings → About (board.js, aboutSettings): the 21 gear, the goat, and the license texts it opens
   'icons/gear-21.png',
   'icons/goat.png',

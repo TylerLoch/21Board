@@ -32,8 +32,8 @@
 (function () {
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.07-1';
-  const APP_BUILD = '4d647d2e';
+  const APP_VERSION = '2026.12.07-3';
+  const APP_BUILD = 'd28d8775';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -1094,7 +1094,7 @@
         return '<button class="swatch" type="button" role="radio" data-id="' + esc(s.id) + '" aria-checked="' + s.checked + '" aria-label="' + esc(s.label) + '" title="' + esc(s.label) + '" style="--sw:' + s.color + ';--swbg:' + (s.background || 'transparent') + '"><i></i></button>';
       }).join('') + '</div>';
     }
-    // A submenu: its checked rows as choices, and any other row (the Timer's Play sound) as an action after them. The
+    // A submenu: its checked rows as choices, and any other row as an action after them. The
     // checked chip shows its value, so the label is the row's name alone.
     if (r.kind === 'sub') {
       var rows = i.sub.filter(function (x) { return !x.separator && !x.heading; });

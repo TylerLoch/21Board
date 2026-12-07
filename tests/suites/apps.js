@@ -628,11 +628,11 @@ module.exports = T => {
         : { [e.getAttribute('role') === 'switch' ? 'sw' : 'row']: (e.querySelector('.lab') || e).innerText.trim() }));
       const sounds = ['beep', 'chime', 'bell', 'marimba', 'gentle', 'alarm', 'off'].map(k => tm.ui('sound.' + k));
       const iS = items.findIndex(x => x.radio !== undefined && JSON.stringify(x.chips) === JSON.stringify(sounds) && x.on.length === 1);
-      const iP = items.findIndex(x => x.row === tm.ui('sound.test')), iL = items.findIndex(x => x.row === aw('language'));
+      const iL = items.findIndex(x => x.row === aw('language')), play = items.some(x => x.row === 'Play sound');
       const heads = await p.$$eval('#rows h2', hs => hs.map(h => h.innerText.trim())), labs = await p.$$eval('#rows .rowlab', ls => ls.map(l => l.innerText.trim()));
       const twice = items.some(x => x.radio === tm.ui('warn') || x.row === tm.ui('menu.minus'));
-      ok(iS >= 0 && labs.join() === tm.ui('sound') && iP > iS && (items[iP + 1] || {}).sw === tm.ui('warn.sound') && heads.join() === tm.ui('warn') && iL === iP + 2 && (items[iL + 1] || {}).row === aw('theme') && !twice,
-        '21Timer’s Settings: its sounds as one row of choices under Sound, Play sound, Warning sound under Warning, then Language and Theme, and not the rows its first menu shows: ' + JSON.stringify({ items, labs, heads }));
+      ok(iS >= 0 && labs.join() === tm.ui('sound') && !play && (items[iS + 1] || {}).sw === tm.ui('warn.sound') && heads.join() === tm.ui('warn') && iL === iS + 2 && (items[iL + 1] || {}).row === aw('theme') && !twice,
+        '21Timer’s Settings: its sounds as one row of choices under Sound, no Play sound, Warning sound under Warning, then Language and Theme, and not the rows its first menu shows: ' + JSON.stringify({ items, labs, heads }));
       // Settings is one column, centered where the window is wider, with Done over its right edge, and Reset… last, below
       // every other group, as wide as the column, 18 px apart on a window 880 px tall or less and 24 px on a taller one.
       const column = () => p.evaluate(() => {
@@ -685,11 +685,10 @@ module.exports = T => {
       const after = await backLabels(p);
       ok(withInstall.includes(aw('install')) && prompted === 1 && !after.includes(aw('install')) && await isFlipped(p), `Install shows on Settings while Chrome offers it, shows Chrome’s prompt, and goes once the app is installed (${prompted}; ${after.join(' | ')})`);
       ok(kbRow === 'app:reset', `Install, chosen from the keyboard, hands the keyboard to the row now in its place (${kbRow})`);
-      // 4. A choice saves; Play sound acts here.
+      // 4. A choice saves, and Settings stays.
       await p.locator('#rows [role="radio"]', { hasText: tm.ui('sound.chime') }).click(); await p.waitForTimeout(600);
       const conf = (await records(p))['conf:timer:1'] || {};
-      await backRow(p, tm.ui('sound.test')).click(); await p.waitForTimeout(400);
-      ok(conf.sound === 'chime' && await isFlipped(p), `a tap on Chime saves it in conf:timer:1 (${JSON.stringify(conf)}), and Play sound leaves Settings showing`);
+      ok(conf.sound === 'chime' && await isFlipped(p), `a tap on Chime saves it in conf:timer:1 (${JSON.stringify(conf)}), and Settings stays`);
       // 5. Theme: Dark and Green reach the widget and the bar, and are saved.
       await backRow(p, aw('theme')).click(); await p.waitForTimeout(200);
       await p.click('#rows [data-id="app:look:dark"]'); await p.waitForTimeout(300);
