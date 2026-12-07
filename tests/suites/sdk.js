@@ -1651,7 +1651,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('notes:1'); return !!(w && w.connected); }));
     const f = page.frameLocator('.win[data-ikey="notes:1"] iframe').locator('body');
     ok(!fetched.length, 'a window that never asks loads none of the PDF reader');
-    const r = await f.evaluate(async ([water, locked, broken]) => {
+    const r = await f.evaluate(async (body, [water, locked, broken]) => {
       const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
       const why = async p => { try { await p; return 'none'; } catch (e) { return e.why || e.message; } };
       const pdf = await Board21.pdf(), again = await Board21.pdf();

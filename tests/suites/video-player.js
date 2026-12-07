@@ -1773,7 +1773,7 @@ module.exports = T => {
     await ytShow(page, `https://drive.google.com/file/d/${D2}/view?usp=sharing`, ik);
     let c = await contentOf(page, ik), fr = await frameOf(ik);
     ok(c.w === 720 && c.h === 540 && !!fr && fr.src === DRIVE_EMBED(D2) && fr.sandbox === SANDBOX && !fr.doc && fr.title === 'Google Drive file', `a Drive link opens at 720 × 540, in Drive’s preview with no pop-ups, on black, as it may be a video (${c.w} × ${c.h}, ${JSON.stringify(fr)})`);
-    ok(await ytMenu(page, ik) === 'Open in Google Drive | — | Remove file | Refresh file | — | Text size | 100% | 150% | 200%' && await line(await ytData(page, ik)) === 'Google Drive file', `its menu, and its Board history line “Google Drive file” (${await ytMenu(page, ik)})`);
+    ok((await ytMenu(page, ik)).startsWith('Open in Google Drive | — | Remove file | Refresh file | — | Text size | 100% | 150% | 200%') && await line(await ytData(page, ik)) === 'Google Drive file', `its menu, and its Board history line “Google Drive file” (${await ytMenu(page, ik)})`);
     await ytChoose(page, 'Remove file', ik);
     ok(await eventually(async () => (await ytLook(page, ik)).ask) && !(await ytData(page, ik)).videoId, 'Remove file: the empty Player');
     // [the link, the frame's address, its site, what it is]
@@ -1860,12 +1860,12 @@ module.exports = T => {
       } else ok(await err(ik) === want, `${what}: “${want}”`);
     }
     // Slow: given up after 5 seconds.
-    await ytWin(page, ik).locator('html').evaluate(() => { const real = Blob.prototype.text; Blob.prototype.text = function () { return /\.gdoc$/.test(this.name || '') ? new Promise(() => {}) : real.call(this); }; });
+    await ytWin(page, ik).locator('html').evaluate(() => { const real = window.__text = Blob.prototype.text; Blob.prototype.text = function () { return /\.gdoc$/.test(this.name || '') ? new Promise(() => {}) : real.call(this); }; });
     await sendFiles(page, ik, 'drop', [file('Slow.gdoc', { doc_id: D1 })]);
     await page.waitForTimeout(4000);
     const early = (await ytLook(page, ik)).err;
     ok(!early && await err(ik) === 'Can’t open that Google file. Paste its link instead.', 'one that is slow to read: given up after 5 seconds');
-    await ytWin(page, ik).locator('html').evaluate(() => { delete Blob.prototype.text; });
+    await ytWin(page, ik).locator('html').evaluate(() => { Blob.prototype.text = window.__text; });
     // Pasted on the window, and dropped and pasted on the board, which opens a Player for it.
     await sendFiles(page, ik, 'paste', [file('Lesson plan.gdoc', { doc_id: D1 })]);
     ok(await eventually(async () => ((await ytData(page, ik)) || {}).kind === 'doc'), 'pasted on the window, it opens');

@@ -1115,6 +1115,8 @@
     await Board21.ready();
     if (n !== busy) { d.close(); return; }
     const was = [video, picture, vfile, pdf], name = cleanName(file.name).slice(0, 120);
+    // (A PDF over 10 MB chosen again, as on another device or after a reload: it stays on its page and its shape.)
+    const again = big && bigPdf() && pdfKey(pdf) === pdfKey({ name: name || 'PDF', bytes: r.bytes });
     pdf = Object.assign(big ? {} : { src: r.src }, { name: big ? name || 'PDF' : how === 'paste' ? '' : name, bytes: r.bytes, pages: d.pages, w: Math.round(first.w * 100) / 100, h: Math.round(first.h * 100) / 100 });
     video = null; picture = null; vfile = null;   // (in the place of what showed; the History stays)
     try { save(); } catch (e) { [video, picture, vfile, pdf] = was; d.close(); throw pdfErr({ why: 'broken' }); }
@@ -1128,9 +1130,10 @@
     closePdf();
     doc = d; docOf = docId(pdf); sizes.set(1, first);
     changing = false; link.value = ''; link.blur();
-    config.page = undefined; pageNow = 1; zoomBy = 1; ox = oy = 0;
-    Board21.saveConfig(Object.assign({}, config)).catch(() => {});
-    show(); takeShape(pdf, config.pageBar !== false ? pageBarHeight() : 0);
+    zoomBy = 1; ox = oy = 0;
+    if (!again) { config.page = undefined; pageNow = 1; Board21.saveConfig(Object.assign({}, config)).catch(() => {}); }
+    show();
+    if (!again) takeShape(pdf, config.pageBar !== false ? pageBarHeight() : 0);
   }
 
   let doc = null, docOf = '', docGen = 0, docWhy = '';   // the PDF open in PDF.js (its src), or why it can't open

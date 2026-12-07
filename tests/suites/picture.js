@@ -934,8 +934,10 @@ module.exports = T => {
     await f.locator('#select').click(); await page.waitForTimeout(300);
     const asked = JSON.parse((await page.evaluate(() => window.__picks || []))[0] || '{}'), types = JSON.stringify(asked.types || []), accept = await f.locator('#file').getAttribute('accept');
     ok(icons.join() === 'Pictures,Videos,PDFs' && /"application\/pdf":\[".pdf"\]/.test(types) && /application\/pdf/.test(accept) && /\.pdf\b/.test(accept), `the empty window names Pictures, Videos, and PDFs, and Select file… takes PDFs (${icons.join(', ')}; ${types})`);
+    ok(await sendFiles(page, k, 'paste', [pdfFile('Water cycle.pdf')]) && await shows(k, '1 of 3') && ((await pdfData(page, k)) || {}).name === '',
+      'Ctrl+V with a PDF on the empty window shows it there, with no name of its own');
     await f.locator('#file').setInputFiles(pdfFile('Water cycle.pdf'));
-    ok(await shows(k, '1 of 3'), 'Select file…: page 1 of 3');
+    ok(await eventually(async () => ((await pdfData(page, k)) || {}).name === 'Water cycle.pdf') && await shows(k, '1 of 3'), 'Select file…: page 1 of 3');
     let d = await pdfData(page, k);
     ok(!!d && d.name === 'Water cycle.pdf' && d.bytes === WATER.length && d.pages === 3 && d.src === 28 + 4 * Math.ceil(WATER.length / 3), `saved with the board, as a picture is (${JSON.stringify(d)})`);
     let L = await pdfLook(page, k), c = await contentOf(page, k);
@@ -948,8 +950,6 @@ module.exports = T => {
     // Dropped on the window, and pasted there: it takes the place of the PDF showing.
     await sendFiles(page, k, 'drop', [pdfFile('Rain.pdf', makePdf(0, 'Rain', { pages: 2 }))]);
     ok(await shows(k, '1 of 2') && ((await pdfData(page, k)) || {}).name === 'Rain.pdf', 'a PDF dropped on the window takes its place');
-    await sendFiles(page, k, 'paste', [pdfFile('Water cycle.pdf')]);
-    ok(await shows(k, '1 of 3') && ((await pdfData(page, k)) || {}).pages === 3, 'Ctrl+V with a PDF on the window too');
     await f.locator('#file').setInputFiles(pdfFile('Water cycle.pdf')); await shows(k, '1 of 3');
 
     // ---- Turning pages. The page is saved in the window's settings: the PDF isn't saved again.
@@ -958,7 +958,8 @@ module.exports = T => {
     ok(L.prevOff && !L.nextOff, '‹ is greyed out on the first page');
     await f.locator('#pnext').click(); await f.locator('#pnext').click();
     L = await pdfLook(page, k);
-    ok(L.count === '3 of 3' && L.nextOff && !L.prevOff && L.alt === 'Page 3 of 3' && ((await picConf(page, k)) || {}).page === 3, `› twice: 3 of 3, › greyed out, and the page saved in config (${L.count})`);
+    ok(L.count === '3 of 3' && L.nextOff && !L.prevOff && L.alt === 'Page 3 of 3' && await eventually(async () => ((await picConf(page, k)) || {}).page === 3, 3000),
+      `› twice: 3 of 3, › greyed out, and the page saved in config (${L.count}, ${L.nextOff}, ${L.prevOff}, ${L.alt}, ${JSON.stringify(await picConf(page, k))})`);
     await f.locator('#pprev').click();
     ok(await count() === '2 of 3', '‹: back to 2 of 3');
     await f.locator('#pcount').click();
@@ -1026,6 +1027,7 @@ module.exports = T => {
       `a password, a broken PDF, a picture named .pdf, a Word file, and PDF.js off each say what to do, and nothing is saved (${msgs.join(' | ')})`);
 
     // ---- Русский: the count, the names a screen reader hears, and a message.
+    await page.evaluate(ik => window.__board21.focusWin(ik), k); await page.waitForTimeout(200);   // (the message window, km, may sit over its title bar)
     ok(await setLanguage(page, k, 'ru') && await shows(k, RU.t('pdf.pages', { n: '1', total: '3' })), 'a PDF window in Русский');
     L = await pdfLook(page, k);
     ok(RU.t('pdf.prev') !== 'Previous page' && L.alt === RU.t('pdf.alt', { n: '1', total: '3' }) && await f.locator('#pprev').getAttribute('aria-label') === RU.t('pdf.prev') && await f.locator('#pnext').getAttribute('aria-label') === RU.t('pdf.next'),
@@ -1034,10 +1036,15 @@ module.exports = T => {
     ok(await count() === RU.t('pdf.pages', { n: '2', total: '3' }), `and › still turns it (${await count()})`);
     await f.locator('#pprev').click();
     ok(await setLanguage(page, km, 'ru') && RU.t('pdf.password') !== 'That PDF needs a password. Save a copy without one.' && await said('Water cycle.pdf', FIXTURE('water-cycle-password.pdf')) === RU.t('pdf.password'), `a message in Русский (${RU.t('pdf.password')})`);
+    await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), km); await page.waitForTimeout(200);   // (done with it: it sat on top)
     await setLanguage(page, k, 'en');
 
     // ---- Light and dark: the page is never inverted.
-    const corner = () => f.locator('#pg').evaluate(cv => Array.from(cv.getContext('2d').getImageData(3, 3, 1, 1).data).slice(0, 3));
+    const corner = async () => {   // (once the page is drawn: a new language loads the window again)
+      let px = [];
+      await eventually(async () => (px = await f.locator('#pg').evaluate(cv => Array.from(cv.getContext('2d').getImageData(3, 3, 1, 1).data)))[3] === 255, 5000);
+      return px.slice(0, 3);
+    };
     const light = await corner();
     await setTheme(page, 'dark'); await page.waitForTimeout(600);
     const dark = await corner(), filters = [await f.locator('#pg').evaluate(e => getComputedStyle(e).filter), await page.locator(`.win[data-ikey="${k}"] iframe`).evaluate(e => getComputedStyle(e).filter)];
@@ -1059,6 +1066,11 @@ module.exports = T => {
     ok(await shows(k, '3 of 3', kp), 'and › turns it');
     await kp.close();
     ok(!away.length, `nothing a Player or PDF.js asked for left 21Board’s own address (${away.slice(0, 3).join(', ')})`);
+    // Ctrl+V on a window showing a PDF: as with a picture, the board opens a new window for it.
+    const had = (await picWins(page)).length, kept = await sendFiles(page, k, 'paste', [pdfFile('Rain.pdf', makePdf(0, 'Rain', { pages: 2 }))]);
+    ok(!kept && await eventually(async () => (await picWins(page)).length === had + 1, 10000) && await shows(k, '3 of 3'),
+      'Ctrl+V on a window showing a PDF leaves it to the board, which opens a new window, as for a picture');
+    for (const w of await picWins(page)) if (w.ik !== k && w.ik !== km) await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), w.ik);
 
     // ---- Offline, once loaded: the PDF still shows, and turns.
     if (stamped()) {

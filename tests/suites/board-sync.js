@@ -683,7 +683,7 @@ module.exports = T => {
     // A pin keeps its PDF, on both devices.
     await A.p.evaluate(d => window.__board21.pins.make([{ widgetId: 'youtube-player', name: 'Water cycle pin', data: d }]), await A.p.evaluate(ik => window.__board21.state.data.get(ik), k1));
     await A.p.waitForTimeout(700); await syncNow(A.p); await exchange(A, B);
-    const pinned = p => p.evaluate(async tail => (await window.__board21.store.getAll()).some(r => /^pin:/.test(r.key || r.id || '') && JSON.stringify(r).includes(tail)), src.slice(-300));
+    const pinned = p => p.evaluate(tail => Array.from(window.__board21.state.pins.values()).some(x => JSON.stringify(x.data || null).includes(tail)), src.slice(-300));
     ok(await pinned(A.p) && await eventually(() => pinned(B.p)) && Object.keys(await readPhotos(A.p) || {}).length === 1, 'a pinned Player keeps its PDF on both devices, still one file in Photos');
 
     // A device whose Board Sync doesn't know PDFs, as on 2026.12.07-3 and before (this release's board.js, its PDF parts
@@ -704,11 +704,14 @@ module.exports = T => {
     ok(!!(await readPhotos(A.p) || {})[RAIN_NAME], 'a second PDF goes to Photos');
     await A.p.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), k2); await A.p.waitForTimeout(700);
     await syncNow(A.p); await exchange(A, B, C);
+    // (The stand-in folders copy Photos one way and never delete, so the old device's copy would put it back. In a real
+    // shared folder a deletion is gone for every device: its Photos goes along with none here.)
+    const swap = async () => { for (let k = 0; k < 2; k++) for (const a of [A, B, C]) { for (const b of [A, B, C]) if (a !== b) await deliver(b.p, a.p, { photos: b !== C }); await syncNow(a.p); } };
     for (const d of [8, 9]) {
       for (const D of [A, B, C]) { await setClock(D.p, d * DAY); await D.p.evaluate(() => window.__board21.link.awake()); }
-      await A.p.waitForTimeout(2700); await exchange(A, B, C);
+      await A.p.waitForTimeout(2700); await swap();
     }
-    ok(await eventually(async () => { await syncNow(A.p); const ph = await readPhotos(A.p) || {}; return !ph[RAIN_NAME] && !!ph[NAME]; }), 'a week on, the PDF nobody names is deleted from Photos, and the one a window names stays');
+    ok(await eventually(async () => { await syncNow(A.p); const ph = await readPhotos(A.p) || {}; return !ph[RAIN_NAME] && !!ph[NAME]; }), `a week on, the PDF nobody names is deleted from Photos, and the one a window names stays (${Object.keys(await readPhotos(A.p) || {}).map(n => n.slice(0, 6)).join(', ')})`);
     for (const D of [A, B, C]) await setClock(D.p, 0);
     await C.c.close();
 
