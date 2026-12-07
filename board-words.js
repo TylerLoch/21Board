@@ -549,6 +549,16 @@ self.BOARD21_WORDS = {
       en: 'Go back anyway?' },
     'history.goBackUnsaved.yes': { note: 'Button in the Go back anyway dialog. Goes back to the earlier version, with no way to undo it.',
       en: 'Go back anyway' },
+    'history.line.docs': { note: 'A Player window’s line in Board history, when it shows a Google Doc. Google gives no title. A brand: keep it as it is.',
+      en: 'Google Docs' },
+    'history.line.sheets': { note: 'The same line when the Player shows a Google Sheet. A brand: keep it as it is.',
+      en: 'Google Sheets' },
+    'history.line.drawings': { note: 'The same line when the Player shows a Google Drawing. A brand: keep it as it is.',
+      en: 'Google Drawings' },
+    'history.line.forms': { note: 'The same line when the Player shows a Google Form. A brand: keep it as it is.',
+      en: 'Google Forms' },
+    'history.line.driveFile': { note: 'The same line when the Player shows a file from a Google Drive link, such as a video or a Word file. Google Drive is a brand: keep it as it is.',
+      en: 'Google Drive file' },
 
     // ---- Pins and copies (sections 7 and 8)
     'pin.copy.dayAt': { note: 'When a copy was made, on another day. {day} is a short date, such as Nov 9. {time} is a time, such as 9:41 AM.', fill: { day: 'Nov 9', time: '9:41 AM' },
@@ -799,6 +809,10 @@ self.BOARD21_WORDS = {
       en: 'Remove photo' },
     'photo.remove.done': { note: 'Message after Remove photo, with Undo.',
       en: 'Photo removed.' },
+    'paste.tenFiles': { note: 'Message after more than 10 pictures or PDFs were pasted onto the board at once. Each of the first 10 opens in a Player window.',
+      en: 'Opened 10 files. Paste the rest again.' },
+    'paste.tenFilesDropped': { note: 'The same message when they were dragged onto the board.',
+      en: 'Opened 10 files. Drop the rest again.' },
 
     // ---- About (section 12)
     'about.license.code': { note: 'A group under License in Settings › About for the license of 21Board’s code.',

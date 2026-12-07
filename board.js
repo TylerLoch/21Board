@@ -10431,16 +10431,17 @@
       // "Google Docs", "Google Sheets", "Google Drawings", or "Google Forms", and a Drive link's "Google Drive file".
       'youtube-player': d => {
         if (d.picture && typeof d.picture === 'object' && typeof d.picture.src === 'string' && d.picture.src && typeof d.videoId !== 'string') return BoardHistory.lines.image(d.picture);
-        if (d.pdf && typeof d.pdf === 'object' && typeof d.pdf.src === 'string' && d.pdf.src && typeof d.videoId !== 'string') return strOf(d.pdf.name).replace(/\.pdf$/i, '') || 'PDF';
+        // (A PDF over 10 MB has no src, only its name: it stays on its device.)
+        if (d.pdf && typeof d.pdf === 'object' && (typeof d.pdf.src === 'string' ? d.pdf.src : d.pdf.src === undefined && strOf(d.pdf.name)) && typeof d.videoId !== 'string') return strOf(d.pdf.name).replace(/\.pdf$/i, '') || 'PDF';
         const L = self.B21VideoLinks, s = d.source === undefined ? 'youtube' : d.source;
         const pub = v => !!(L && L.PUB_ID && L.PUB_ID.test(v));
         const sites = { youtube: ['YouTube', v => L.isId(v)], drive: ['Google Drive', v => (d.published === true ? pub(v) : L.DRIVE_ID.test(v)), 'resourceKey', v => L.DRIVE_KEY.test(v)],
-          vimeo: ['Vimeo', v => L.VIMEO_ID.test(v), 'hash', v => L.VIMEO_HASH.test(v)], slides: ['Google Slides', v => L.SLIDES_ID.test(v)], forms: ['Google Forms', pub] };
+          vimeo: ['Vimeo', v => L.VIMEO_ID.test(v), 'hash', v => L.VIMEO_HASH.test(v)], slides: ['Google Slides', v => L.SLIDES_ID.test(v)], forms: [ui('history.line.forms'), pub] };
         const [name, isId, key, isKey] = Object.prototype.hasOwnProperty.call(sites, s) ? sites[s] : [];
         if (!name || typeof d.videoId !== 'string' || typeof d.videoUrl !== 'string' || ((s === 'slides' || s === 'drive') && d.published !== undefined && d.published !== true)) return '';
         if (L && (!isId(d.videoId) || d.videoUrl.length > L.MAX_LINK || (key && d[key] !== undefined && d[key] !== '' && !(typeof d[key] === 'string' && isKey(d[key]))))) return '';
-        const e = listOf(d.history).find(e => e && e.videoId === d.videoId), kinds = { doc: 'Google Docs', sheet: 'Google Sheets', drawing: 'Google Drawings' };
-        return strOf(e && e.title) || (s === 'drive' && Object.prototype.hasOwnProperty.call(kinds, d.kind) ? kinds[d.kind] : s === 'drive' ? 'Google Drive file' : s === 'slides' || s === 'forms' ? name : `${name} video`);
+        const e = listOf(d.history).find(e => e && e.videoId === d.videoId), kinds = { doc: ui('history.line.docs'), sheet: ui('history.line.sheets'), drawing: ui('history.line.drawings') };
+        return strOf(e && e.title) || (s === 'drive' && Object.prototype.hasOwnProperty.call(kinds, d.kind) ? kinds[d.kind] : s === 'drive' ? ui('history.line.driveFile') : s === 'slides' || s === 'forms' ? name : `${name} video`);
       },
       timer: d => {
         if (typeof d.duration !== 'number' || !(d.duration >= 0 && d.duration <= 864e5)) return '';   // a day at most, as the Timer allows
@@ -14421,7 +14422,7 @@
         if (empty.connected) this.deliver(empty);
         return true;
       }
-      if (all.length > pics.length) toast(reason === 'paste' ? 'Opened 10 files. Paste the rest again.' : 'Opened 10 files. Drop the rest again.');
+      if (all.length > pics.length) toast(ui(reason === 'paste' ? 'paste.tenFiles' : 'paste.tenFilesDropped'));
       for (const file of pics) {
         const ik = openWidget(VIDEO_ID, { fresh: true, at: at || undefined }), w = ik && S.wins.get(ik);
         if (!w) continue;

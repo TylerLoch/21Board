@@ -215,8 +215,6 @@
     { "text": "Open", "before": "…rive</b>.</li><li>${two}</li><li>Tap <b>" },
     { "text": "Open an old board", "before": "…[['open', KIOSK ? 'usb' : 'import', '" },
     { "text": "Open your", "before": "…it <b>21Board</b>, then open it.' : '" },
-    { "text": "Opened 10 pictures. Drop the rest again.", "before": "…10 pictures. Paste the rest again.' : '" },
-    { "text": "Opened 10 pictures. Paste the rest again.", "before": "…toast(reason === 'paste' ? '" },
     { "text": "Opening your board…", "before": "…ready: false, failed: null, says: '" },
     { "text": "Page 1", "before": "…=== 'string' ? v.name.slice(0, 60) : '" },
     { "text": "Page 1", "before": "…tv.name === 'string' ? tv.name : '" },
