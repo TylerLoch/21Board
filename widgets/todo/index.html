@@ -101,8 +101,9 @@
   }
   .name:empty::before { content: attr(data-ph); color: var(--b21-muted); font-weight: 600; opacity: .8; }
   #title:empty::before { content: attr(data-ph); color: var(--b21-muted); font-weight: 700; opacity: .8; }
-  /* While fit() picks the list's size: every word on one line, even one too wide for it (see pick). */
+  /* While fit() picks the list's size: every word on one line, even one too wide for it (see pick). A link still breaks. */
   body.whole .name, body.whole #title { overflow-wrap: normal; }
+  body.whole .name.linky, body.whole #title.linky { overflow-wrap: break-word; }
   /* Checked: the emoji and the name fade, with a line through the name. */
   .row.done .name { color: var(--b21-muted); text-decoration: line-through; text-decoration-thickness: max(2px, .075em); }
   .row.done .name:not(:focus) { white-space: normal; }   /* (no line over the space where a name wraps: see paintRow) */
@@ -298,7 +299,7 @@
     more.setAttribute('aria-label', Board21.t('more', { name: label }));
   }
   // Draws the list. how: what fit() does next (fitSoon): 'pick' a new size, 'grow' the window for a change to the list,
-  // or 'keep' the list's size.
+  // 'keep' the list's size, or nothing (null).
   function render(how = 'keep') {
     body.classList.toggle('noemoji', !config.emoji);
     body.classList.toggle('numbers', !!config.numbers && items.length > 0);
@@ -314,7 +315,7 @@
     for (const it of items) { if (!rows.has(it.id)) rows.set(it.id, buildRow(it.id)); paintRow(rows.get(it.id), it); }
     placeRows();
     updateMenu();
-    fitSoon(how);
+    if (how) fitSoon(how);
   }
   // The rows in the items' order. The row with the focus stays put and the others move around it, so a name being
   // typed in keeps the keyboard and its caret.
@@ -830,10 +831,11 @@
   // A change to the list (an item added, a paste, Title, Numbers, or Emoji symbols turned on, new content from another tab
   // or device, or Unlock, which brings back Add item) keeps that size and grows the window down by the room it needs, its
   // left, top, and width kept, so nothing on screen moves. It may grow over a window below. A name or the title typed onto
-  // another line waits for the pause (paused): until then nothing changes size, and the list scrolls only to keep the
-  // caret in view. Only when it can't grow (its bottom at the board's bottom edge, or filling the board) does the text
-  // shrink, just enough. The window never shrinks by itself, and a forced shrink undoes itself as items go, back to the
-  // list's size and never past it. While a name or the title is typed in, and as the board locks, the text never grows.
+  // another line, here or in another tab, waits for the pause (paused): until then nothing changes size, and the list
+  // scrolls only to keep the caret in view. Only when it can't grow (its bottom at the board's bottom edge, or filling the
+  // board) does the text shrink, just enough. The window never shrinks by itself, and a forced shrink undoes itself as
+  // items go, back to the list's size and never past it. While a name or the title is typed in, and as the board locks,
+  // the text never grows.
   // No word breaks in half, in any of these, nor at load or after a resize: a word too wide for its line shrinks the text
   // just enough for it to fit whole (wholeF), and when it goes, the text settles back toward the list's size, never past
   // it. A word typed in may break until the pause, which first keeps it whole, then grows the window by the room still
@@ -892,9 +894,9 @@
   }
   // The spaces a line may break at: not a no-break space (U+00A0, U+2007, U+202F, or U+FEFF), as pasted text may hold.
   const SPACES = /[^\S\u00A0\u2007\u202F\uFEFF]+/;
-  // A link (LINK, as a paste reads one, even with a sentence's . , ) ! ? : or ; after it) breaks inside its own name
-  // wherever it must, so it never counts as a word below.
-  const isLink = w => LINK.test(w.replace(/[.,)!?:;]+$/, ''));
+  // A link (LINK, as a paste reads one, even in brackets or quotes, or with a sentence's . , ! ? : or ; after it) breaks
+  // inside its own name wherever it must, so it never counts as a word below.
+  const isLink = w => LINK.test(w.replace(/^[(\[{<"'“‘«„]+/, '').replace(/[.,)\]}>"'”’»“!?:;]+$/, ''));
   const words = text => String(text).split(SPACES).filter(w => w && !isLink(w));
   const wordW = (text, weight) => words(text).reduce((w, word) => Math.max(w, textW(word, weight)), 0);   // the widest word's
   const plain = text => { const t = String(text).trim(); return t.split(SPACES).some(isLink) ? words(t).join(' ') : t; };   // (links aside)
@@ -1050,7 +1052,11 @@
     const capF = H / units;
     let hi = Math.max(MIN_F, Math.min(capF, lineF, MAX * boardW())), best = MIN_F;
     // Measured with every word whole, as no word breaks wherever wholeF can help: a long word's extra lines don't make the
-    // list's size smaller, so once it goes, the text settles back to the size picked without it.
+    // list's size smaller, so once it goes, the text settles back to the size picked without it. A link breaks in every
+    // fit, so its lines count (linky).
+    const linky = t => String(t).split(SPACES).some(w => w && isLink(w));
+    for (const it of items) { const li = rows.get(it.id); if (li) li.querySelector('.name').classList.toggle('linky', linky(it.name)); }
+    titleEl.classList.toggle('linky', linky(title));
     body.classList.add('whole');
     if (fits(hi)) best = hi;
     else { let lo = MIN_F; for (let i = 0; i < 16 && hi - lo > 0.25; i++) { const mid = (lo + hi) / 2; if (fits(mid)) { best = mid; lo = mid; } else hi = mid; } }
@@ -1086,7 +1092,16 @@
   // Lock keeps the text's size. Unlock is a change to the list: Add item and ⋯ come back, and the window grows for them.
   Board21.on('lock', on => { locked = !!on; abortDrag(); if (locked) { setActive(null); confirmEl.hidden = true; if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur(); } holdF = locked; render(locked ? 'keep' : 'grow'); });
   Board21.on('theme', () => applyAccent());
-  Board21.on('data', d => { abortDrag(); const keep = document.activeElement; setContent(d); render('grow'); if (keep && keep.isConnected && document.activeElement !== keep) keep.focus({ preventScroll: true }); });
+  // New content grows the window now. A change within the same items, in the same order, such as a name or the title
+  // typed in another tab or window, grows it at the pause, as typing here does, so the window doesn't grow on each key.
+  let remoteT = 0;
+  Board21.on('data', d => {
+    abortDrag(); const keep = document.activeElement, ids = items.map(x => x.id).join(' ');
+    setContent(d); clearTimeout(remoteT);
+    if (items.map(x => x.id).join(' ') === ids) { changed = true; listAt = performance.now(); render(null); remoteT = setTimeout(() => fitSoon('grow'), PAUSE + 20); }
+    else render('grow');
+    if (keep && keep.isConnected && document.activeElement !== keep) keep.focus({ preventScroll: true });
+  });
   Board21.on('config', c => { config = readConfig(c); render('grow'); });
   addEventListener('resize', () => fitSoon('check'));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitSoon(changed ? 'keep' : 'pick'));

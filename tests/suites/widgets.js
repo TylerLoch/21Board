@@ -3690,13 +3690,14 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     }
 
     // ---- Every link breaks in its own row, even one that could stay whole at a smaller size: its row grows taller, and the
-    // text keeps the size it has without it. Alone and in a name, the bare, www., and https:// forms, and with a period
-    // after it. Long real words stay whole beside them. The usual width, a wide window, and the smallest.
-    const DOCS = 'docs.google.com/document/d/1PMg4nqUaJc9xYzAbCdEfGhIjKlMnOpQrStUvWxYz0123456/edit';
+    // text keeps the size it has without it. Alone and in a name, the bare, www., and https:// forms, with a period after
+    // it, and in brackets. Long real words stay whole beside them. The usual width, a wide window, and the smallest. Then,
+    // resized with a link there, as by the teacher: a new item keeps the text's size and grows the window by its row.
+    const DOCS = 'docs.google.com/document/d/1PMg4nqUaJc9xYzAbCdEfGhIjKlMnOpQrStUvWxYz0123456/edit', CLS = 'classroom.google.com/c/NjI0MjM1';
     const LINKS = {
-      alone: ['classroom.google.com/c/NjI0MjM1', `Read ${DOCS}`],
-      'in a name': [DOCS, 'Post it on classroom.google.com/c/NjI0MjM1 today'],
-      forms: ['See classroom.google.com/c/NjI0MjM1.', 'www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://classroom.google.com/c/NjI0MjM1']
+      alone: [CLS, DOCS],
+      'in a name': [`Read ${DOCS}`, `Post it on ${CLS} today`],
+      forms: [`See ${CLS}.`, 'www.youtube.com/watch?v=dQw4w9WgXcQ', `https://${CLS}`, 'Watch (youtu.be/dQw4w9WgXcQ)']
     };
     const REAL = ['Handwriting', 'Математика', 'Прибирання'];
     const linky = s => /\.(com|be)\//.test(s), linkWord = b => linky(b.slice(0, b.indexOf(' (')));   // (tdBroken: 'word (name)')
@@ -3713,6 +3714,13 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
         const good = ({ x, rows }) => Math.abs(x.f - base.f) <= 0.25 && x.broken.every(linkWord) && x.add === 1 && x.whole && rows.length >= 2 && rows.every(r => r.lines > 1 && !r.cut);
         ok(fine(base) && seen.every(good),
           `${w} wide: each link breaks in its own row, which grows taller and shows whole, and the text keeps its size without the links (${sayW(base)}; ${seen.map(({ s, x, rows }) => `${s}: ${x.f} px, ${rows.map(r => `${r.lines} lines${r.cut ? ' CUT' : ''}`).join(' and ')}, broken ${x.broken.map(b => b.slice(0, 14)).join(', ') || 'none'}${x.whole ? '' : ', NOT ALL SHOWN'}`).join('; ')})`);
+        await ftPut(p, k, wlist(['Unpack', 'Morning work', 'Lunch', `Read ${DOCS}`])); await look();
+        await ftSize(p, k, w, 400);
+        const was = await tdSettle(p, k);
+        await ftTap(p, k, '#add'); await p.keyboard.type('Art'); await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+        const now = await tdSettle(p, k), grew = now.win.h - was.win.h;
+        ok(tdStill(was, now) && grew > 0.5 && grew <= (now.rows[now.rows.length - 1][3] || 0) + 1 && now.whole,
+          `${w} wide, resized with a link there: a new item keeps every row where it was and the text’s size (${was.f} then ${now.f} px), and grows the window by its own row (${Math.round(grew)} px)`);
       });
     }
 
@@ -3744,7 +3752,8 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     // ---- Typing waits for the pause, in the usual window: Tyler's list, its first four names typed, then a long Russian name
     // typed key by key. Until the pause, the window keeps its height and the text its size, and the caret stays in view.
     // At the pause, the long word shrinks the text just enough, and the window grows only by the room still needed. Then,
-    // in a new list, that name, Handwriting practice, and a long link: no room left over under Add item.
+    // in a new list, that name, Handwriting practice, and a long link: no room left over under Add item. Last, a short
+    // window with the board open in a second tab too, which hears each key: the window still waits for the pause.
     await part('typing waits for the pause', async () => {
       await clear(); await place({ x: 40, y: 40, w: 640, h: 520 });
       await ftTap(p, k, '#add');
@@ -3766,6 +3775,22 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       const b = await look();
       await p.keyboard.press('Escape');
       ok(gap(b) && b.whole && b.broken.every(linkWord), `typed into a new list, Самостоятельное чтение, Handwriting practice, and a long link leave ${Math.round(b.slack)} px under Add item, and every item shows (${sayW(b)})`);
+      const q = await ctx.newPage(); q.on('pageerror', e => errors.push('second tab: ' + e.message));
+      try {
+        await q.goto(BASE); await boardUp(q);
+        await eventually(() => q.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected && w.menuItems.length); }, k));
+        await p.bringToFront();
+        await clear(); await place({ x: 40, y: 40, w: 640, h: 360 });
+        await ftPut(p, k, wlist(['Unpack', 'Morning work'])); await tdSettle(p, k);
+        await ftTap(p, k, '#add'); await tdSettle(p, k); await p.waitForTimeout(600);
+        await tracer.start(); await p.waitForTimeout(100);
+        await p.keyboard.type('Самостоятельное чтение', { delay: 120 });
+        const t2 = await tracer.at();
+        await p.waitForTimeout(1500);
+        const c = await look(), tr2 = await tracer.stop(), b2 = tr2.filter(x => x.t <= t2 + 300);
+        await p.keyboard.press('Escape');
+        ok(b2.length > 10 && b2.every(x => x.h === b2[0].h) && c.whole, `with the board in a second tab too, the window keeps its height until the pause (${[...new Set(b2.map(x => x.h))].join(', ')} px), then fits (${tr2[tr2.length - 1].h} px, ${sayW(c)})`);
+      } finally { await q.close(); }
     });
 
     // ---- Typing, then Enter or a tap elsewhere, in the smallest window: nothing changes while typing, then the window fits
