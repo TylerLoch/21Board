@@ -32,6 +32,8 @@ Next:
 
 ## Noise Meter
 
+In Developer mode only until it's ready for teachers.
+
 Done:
 - How loud the room is, as a Level, a Face, or a Dial, against a goal set by voice level or by hand.
 - Set to room…, a soft sound when the room turns too loud, and a tile only on devices with a microphone.

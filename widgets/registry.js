@@ -243,7 +243,9 @@ self.BOARD21_WIDGETS = [
     single: true,
     clash: 'later',
     permissions: ['microphone'],
-    needs: 'microphone'
+    needs: 'microphone',
+    devOnly: true   // (not ready for teachers yet: listed in Developer mode only, with the DEV tag. A window already on a
+                    // board stays and works.)
   },
   {
     // Its window plays a video from another company's site, YouTube, Google Drive, or Vimeo, or Google Slides (README),
