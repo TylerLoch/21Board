@@ -15,12 +15,12 @@
 const VERSION = '2026.12.08-6';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '5b4bbd44';
+const BUILD = '660e32cb';
 const FILES = {
-  './': '6b49b0b94f54360c',
-  'index.html': '6b49b0b94f54360c',
-  'board.js': '6bb3d76e2ad9398e',
-  'board-words.js': 'e999b4cb950a25d7',
+  './': 'ac235332b7303470',
+  'index.html': 'ac235332b7303470',
+  'board.js': '4a44f0ade2d97cd3',
+  'board-words.js': 'f1cdb65d91ed25e5',
   'sdk/board21.js': '8659a54caeac4849',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '7fb115685248f63a',
@@ -38,7 +38,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '02e3b6b6ee216d93',
+  'sdk/app.js': '375f66d86cae3521',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': '44d9ee0e295a4a46',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -105,7 +105,7 @@ const FILES = {
   'widgets/first-then-board/words.js': '18fda59ff89e0f74',
   'widgets/zones-check-in/index.html': '02bb223802ebaaf5',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
-  'widgets/this-or-that/index.html': '3c5d163fddc30441',
+  'widgets/this-or-that/index.html': '38fa1f27edbedc08',
   'widgets/this-or-that/words.js': '3bd5f69af378bb93',
   'widgets/dice/index.html': '1bc3810b52bab194',
   'widgets/dice/words.js': '6943019d7028e8fa',

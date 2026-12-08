@@ -62,7 +62,16 @@ module.exports = T => {
     return x;
   };
   const tap = async (p, side, k = K) => { await tf(p, k).locator(`#face .card[data-side="${side}"] .tap`).click(); await p.waitForTimeout(450); };
-  const openEdit = async (p, k = K) => { await choose(p, 'Edit…', k); await eventually(async () => (await look(p, k)).view === 'edit'); await p.waitForTimeout(300); };
+  // (Edit… is in the menu only on the face, once the widget has said so: after Done or a restart, wait for it. If it
+  // still can't be chosen, say what the window and the menu showed.)
+  const openEdit = async (p, k = K) => {
+    await eventually(async () => /(^|\| )Edit…( \||$)/.test(await menuOf(p, k)));
+    try { await choose(p, 'Edit…', k); } catch (e) {
+      const open = await p.evaluate(() => { const m = document.getElementById('menu'); return m ? `${getComputedStyle(m).display}: ${m.textContent.replace(/\s+/g, ' ').slice(0, 160)}` : 'none'; });
+      throw new Error(`Edit… couldn't be chosen (view ${(await look(p, k)).view}; menu items ${await menuOf(p, k)}; #menu ${open}): ${String(e.message).split('\n')[0]}`);
+    }
+    await eventually(async () => (await look(p, k)).view === 'edit'); await p.waitForTimeout(300);
+  };
   const done = async (p, k = K) => { await tf(p, k).locator('#done').click(); await p.waitForTimeout(500); };
   const typeIn = async (p, sel, text, k = K) => { await tf(p, k).locator(sel).fill(text); await p.waitForTimeout(150); };
   // The counts, typed in Edit as a teacher does.
