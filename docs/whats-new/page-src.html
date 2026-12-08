@@ -1,0 +1,251 @@
+<title>What’s New in 21Board?</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE everyday: a note home to teachers, in the Teacher Guide's classroom voice
+   IDEA the classroom board again: a chalkboard header announcing the news, then a card for each change
+   PICTURE the new windows themselves, real screenshots of To Do, Noise Meter, and a PDF in the Player, on the board
+   COLOUR the guide's slate chalkboard, chalk, a yellow sticker and note, white cards on the light board
+   TYPE Crayon Libre for the chalk headline, Inter for everything else (both bundled, Latin and Cyrillic)
+   LAYOUT laptop: headline and lede over the three windows; below, cards with the picture beside the words.
+          Phone: headline, the windows two by two, then each card with its picture on top */
+@font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url(data:font/woff2;base64,__INTER__) format("woff2"); }
+@font-face { font-family: "Crayon Libre"; font-display: swap; src: url(data:font/woff2;base64,__CHALK__) format("woff2"); }
+:root {
+  --board: #f3f4f6; --surface: #ffffff; --ink: #1f2937; --muted: #5b6472; --line: #e5e7eb; --soft: #f7f8fa;
+  --accent: #2563eb; --accent-soft: #eff6ff;
+  --slate: #2c4a3b; --chalk: #f5f2e9; --chalk-dim: #cfd8cf; --tray: #8a6a4a;
+  --note: #fef08a; --note-ink: #3b3414; --new: #fde047; --new-ink: #3b3414;
+  --ui-ink: #0b1220;
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --chalkfont: "Crayon Libre", "Chalkboard SE", "Comic Sans MS", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --board: #121212; --surface: #1e1e1e; --ink: #f3f4f6; --muted: #a3acb9; --line: #333333; --soft: #191919;
+  --accent: #60a5fa; --accent-soft: rgba(96, 165, 250, 0.16);
+  --slate: #1f3529; --chalk: #f5f2e9; --chalk-dim: #b9c6bb; --tray: #5e4732;
+  --note: #5c5320; --note-ink: #fbf5cf; --new: #facc15; --new-ink: #1f1a05;
+  --ui-ink: #ffffff;
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --board: #121212; --surface: #1e1e1e; --ink: #f3f4f6; --muted: #a3acb9; --line: #333333; --soft: #191919;
+  --accent: #60a5fa; --accent-soft: rgba(96, 165, 250, 0.16);
+  --slate: #1f3529; --chalk: #f5f2e9; --chalk-dim: #b9c6bb; --tray: #5e4732;
+  --note: #5c5320; --note-ink: #fbf5cf; --new: #facc15; --new-ink: #1f1a05;
+  --ui-ink: #ffffff;
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--board); color: var(--ink); font: 18px/1.6 var(--font); overflow-x: clip; }
+.pad { padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1240px; margin: 0 auto; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.2; margin: 0; }
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+img { display: block; max-width: 100%; height: auto; }
+/* Words a teacher finds on screen are bold, a step bolder and darker, as in the Teacher Guide. */
+b { font-weight: 800; color: var(--ui-ink); }
+.hero b, footer b { color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.waf { width: 1.05em; height: 1.05em; vertical-align: -0.16em; fill: currentColor; display: inline-block; }
+
+/* The chalkboard */
+.hero { background: var(--slate); color: var(--chalk); margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 44px); overflow-x: clip;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.2px), radial-gradient(rgba(0, 0, 0, 0.12) 1px, transparent 1.2px); background-size: 7px 7px, 11px 11px; --h1: clamp(46px, 8.6vw, 100px); }
+.hero .wrap { display: grid; gap: 22px; }
+.title { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px 16px; }
+.title .logo { width: 72px; height: 72px; }
+.kicker { font-size: 19px; font-weight: 700; color: var(--chalk-dim); }
+.title h1 { grid-column: 1 / -1; font-family: var(--chalkfont); font-weight: 400; font-size: var(--h1); line-height: 1.02; letter-spacing: 0.01em; }
+@media (min-width: 700px) {
+  .hero { --h1: clamp(46px, 7vw, 92px); }
+  .title { column-gap: clamp(20px, 2.4vw, 32px); row-gap: 6px; align-items: end; }
+  .title .logo { grid-row: 1 / span 2; width: calc(var(--h1) * 2.04 + 30px); height: auto; align-self: center; }
+  .title .kicker { grid-column: 2; font-size: 20px; }
+  .title h1 { grid-column: 2; }
+}
+.lede { font-size: clamp(19px, 2.3vw, 23px); max-width: 40ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 10px 26px; font-weight: 700; font-size: 17px; color: var(--chalk-dim); }
+.facts span::before { content: "✓"; margin-right: 8px; color: var(--chalk); }
+.sticker { justify-self: start; display: inline-flex; align-items: center; gap: 14px; max-width: min(100%, 360px); padding: 14px 22px 14px 16px; margin: 4px 0 6px 6px;
+  background: #fde047; color: #1f2937; border: 6px solid #ffffff; border-radius: 20px; font-weight: 800; font-size: 22px; line-height: 1.2; text-decoration: none;
+  transform: rotate(-4deg); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.12), 0 16px 30px rgba(0, 0, 0, 0.35); }
+.sticker svg { width: 40px; height: 40px; flex: none; }
+.sticker:hover { transform: rotate(-2deg) scale(1.04); }
+.sticker:focus-visible { outline: 3px solid var(--chalk); outline-offset: 6px; }
+@media (min-width: 1000px) {
+  .hero .wrap { grid-template-columns: minmax(0, 1fr) auto; }
+  .hero .wrap > * { grid-column: 1 / -1; }
+  .hero .wrap > .lede { grid-column: 1; }
+  .hero .wrap > .sticker { grid-column: 2; grid-row: 2 / span 2; align-self: center; margin: 0 28px 0 0; }
+  .hero .wrap > .facts { grid-column: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sticker { animation: slam 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) 0.4s backwards; transition: transform 0.15s ease-out; }
+  @keyframes slam { from { transform: rotate(-14deg) scale(1.9); opacity: 0; } 55% { opacity: 1; } to { transform: rotate(-4deg) scale(1); } }
+}
+/* The board on screen: the new windows, as they sit on a light board */
+.screen { margin-top: 18px; background: #0f1412; border-radius: 18px 18px 0 0; padding: 12px 12px 0; box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.25); }
+.wins { background: #f3f4f6; border-radius: 8px 8px 0 0; padding: clamp(8px, 2vw, 22px); display: grid; grid-template-columns: 114fr 140fr 70fr; gap: clamp(6px, 1.4vw, 16px); align-items: center; }
+.wins img { width: 100%; }
+.tray { height: 14px; background: var(--tray); border-radius: 0 0 6px 6px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.12); }
+
+/* Contents */
+.toc { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 26px 6px; }
+.toc a { text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--line); padding: 7px 14px; border-radius: 999px; font-size: 16px; font-weight: 700; }
+.toc a:hover { border-color: var(--accent); color: var(--accent); }
+
+section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin-top: 12px; }
+.block > header { display: grid; gap: 10px; max-width: 66ch; }
+.block h2 { font-size: clamp(30px, 4.2vw, 42px); letter-spacing: -0.01em; }
+.block > header p { color: var(--muted); font-size: 19px; }
+
+/* A change: its picture floats right on a soft panel, and the words wrap around it, as the guide's widget cards */
+.w { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); display: flow-root; padding: 24px 26px 4px; overflow: hidden; scroll-margin-top: 16px; }
+.w .shot { float: right; width: max(46%, 500px); margin: 0 0 22px 30px; background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 14px; }
+.w .shot.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.w .shot img { width: 100%; border-radius: 8px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); }
+.w .txt { padding-bottom: 22px; }
+.w .txt > * + * { margin-top: 16px; }
+.head { display: flex; gap: 14px; align-items: center; }
+.head h3 { font-size: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.head p { color: var(--muted); font-size: 17px; text-wrap: pretty; }
+.new { font-size: 14px; font-weight: 800; letter-spacing: 0.01em; background: var(--new); color: var(--new-ink); border-radius: 999px; padding: 2px 10px; line-height: 1.5; }
+.w h4 { font-size: 15px; font-weight: 700; color: var(--muted); margin: 0 0 6px; }
+.w ol, .w ul { margin: 0; padding-left: 22px; font-size: 17px; }
+.w li { text-wrap: pretty; max-width: 46em; }
+.w li + li { margin-top: 5px; }
+.good { color: var(--muted); }
+.ticon { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; color: #fff; background: var(--c); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.12); flex: none; }
+.ticon svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .ticon { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(255, 255, 255, 0.16); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .ticon { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.12); } }
+
+/* Two smaller changes side by side */
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.card { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 22px; display: grid; gap: 12px; align-content: start; }
+.card h3 { font-size: 22px; }
+.card p, .card li { font-size: 17px; color: var(--muted); }
+.card ul { margin: 0; padding-left: 22px; display: grid; gap: 5px; }
+.card .pic { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; justify-items: center; }
+.card .pic img { max-height: 330px; width: auto; border-radius: 8px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); }
+
+/* And a few more: short notes, three across */
+.minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.mini { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 20px; display: grid; gap: 8px; align-content: start; }
+.mini h3 { font-size: 19px; }
+.mini p { font-size: 17px; color: var(--muted); text-wrap: pretty; }
+
+.note { background: var(--note); color: var(--note-ink); border-radius: 4px 4px 14px 4px; padding: 18px 20px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12); display: grid; gap: 6px; transform: rotate(-0.6deg); max-width: 62ch; }
+.note h3 { font-size: 19px; }
+.note p { font-size: 17px; }
+.note b { color: inherit; }
+
+footer.end { padding-block: 64px 56px; color: var(--muted); font-size: 15px; display: grid; gap: 6px; text-align: center; }
+footer.end b { color: var(--ink); font-weight: 700; }
+
+@media (max-width: 1000px) {
+  .w .shot { float: none; width: auto; margin: -24px -26px 22px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 18px; justify-items: center; }
+  .w .shot img { max-height: 380px; width: auto; }
+  .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) { .duo { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  body { font-size: 17px; }
+  .wins { grid-template-columns: 1fr 1fr; }
+  .wins img:first-child { grid-column: 1 / -1; width: 78%; justify-self: center; }
+  .minis { grid-template-columns: minmax(0, 1fr); }
+  .w { padding: 20px 18px 4px; }
+  .w .txt { padding-bottom: 18px; }
+  .w .shot { margin: -20px -18px 20px; padding: 16px; }
+  .w .shot.two { grid-template-columns: minmax(0, 1fr); }
+  .screen { padding: 6px 6px 0; border-radius: 12px 12px 0 0; }
+}
+</style>
+
+<header class="hero pad">
+  <div class="wrap">
+    <div class="title"><img class="logo" src="shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">Issue 1 · <span style="white-space:nowrap">December 4 to 8, 2026</span></div><h1>What’s New<br>in 21Board?</h1></div>
+    <p class="lede">Two new widgets, PDFs and Google files in the Player, and menus that close when you’re done.</p>
+    <div class="facts"><span>Updates arrive by themselves</span><span>Your boards stay as they are</span></div>
+    <a class="sticker" href="#todo"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Two new widgets!</span></a>
+    <div class="screen"><div class="wins">
+      <img src="shots/w-todo.jpg" width="1120" height="984" alt="A To Do list titled Morning jobs, with Unpack and Morning work checked off.">
+      <img src="shots/w-noise-meter-face.jpg" width="1120" height="802" alt="Noise Meter’s Face look, an amber ring around a face, over Getting loud.">
+      <img src="shots/w-youtube-player-pdf.jpg" width="818" height="1176" alt="A Player showing page 1 of 3 of a PDF about the water cycle.">
+    </div></div>
+  </div>
+</header>
+<div class="pad"><div class="wrap"><div class="tray"></div></div></div>
+
+<main class="pad">
+<div class="wrap">
+
+<nav class="toc" aria-label="On this page">
+  <a href="#todo">To Do</a><a href="#noise-meter">Noise Meter</a><a href="#player">Player</a><a href="#clock">Clock</a><a href="#menus">Menus</a><a href="#more">And more</a>
+</nav>
+
+<section class="block" id="new">
+  <header><h2>Two new widgets</h2><p>Tap [W] to find them in the Widget Picker.</p></header>
+
+  <article class="w" id="todo">
+    <figure class="shot"><img src="shots/w-todo.jpg" width="1120" height="984" loading="lazy" alt="To Do titled Morning jobs, with five items: Unpack, Morning work, Reading, Clean up, and Line up. Unpack and Morning work are checked, their names faded with a line through them. Each item has its emoji between its box and its name."><img src="shots/w-todo-search.jpg" width="1972" height="1056" loading="lazy" alt="The same list with the emoji picker beside it. Its search box holds Reading, and five books show."></figure>
+    <div class="txt">
+      <div class="head">{{icon:todo}}<div><h3>To Do <span class="new">New</span></h3><p>A list for the class, with big boxes to check off.</p></div></div>
+      <div><h4>Try it</h4><ol><li>Tap <b>Add item</b> and type. Press Enter for the next one.</li><li>Tap a box to check an item off.</li><li>Check them all, and a 🎉 pops up.</li></ol></div>
+      <div><h4>Good to know</h4><ul class="good"><li>An emoji follows each name. Tap it to pick another. The search starts with the item’s name.</li><li>Paste a list, and each line becomes an item.</li><li>The window grows as the list does. Every item always shows.</li><li>Tap ⋯ for <b>Move up</b>, <b>Move down</b>, <b>Remove emoji</b>, and <b>Delete</b>. Or drag ⋯ to move an item.</li><li><b>Title</b> and <b>Numbers</b> are in <b>To Do ⌄</b>.</li><li>Lock the board with <b>Widgets still work</b>, and students can check boxes and nothing else.</li></ul></div>
+    </div>
+  </article>
+
+  <article class="w" id="noise-meter">
+    <figure class="shot two"><img src="shots/w-noise-meter.jpg" width="1120" height="802" loading="lazy" alt="Noise Meter’s Level look: a column filled a little in green, below the Whisper goal, beside a green check and Just right."><img src="shots/w-noise-meter-dial.jpg" width="1120" height="802" loading="lazy" alt="Noise Meter’s Dial look: a needle in the red past the Whisper mark, over Too loud."></figure>
+    <div class="txt">
+      <div class="head">{{icon:noise-meter}}<div><h3>Noise Meter <span class="new">New</span></h3><p>Show how loud the room is.</p></div></div>
+      <div><h4>Try it</h4><ol><li>Open it and tap <b>Start</b>. When the browser asks, choose <b>Allow</b>.</li><li>Pick a <b>Goal</b> in <b>Noise Meter ⌄</b>: <b>Silent</b>, <b>Whisper</b>, <b>Partner voice</b>, or <b>Group voice</b>.</li><li>Pick <b>Level</b>, <b>Face</b>, or <b>Dial</b> in <b>Look</b>.</li></ol></div>
+      <div><h4>Good to know</h4><ul class="good"><li><b>Records nothing.</b> It only measures how loud the room is.</li><li>It waits a moment before it changes, so a dropped book doesn’t count.</li><li><b>Sound</b> plays a chime once when the room gets too loud.</li><li>It shows in the Widget Picker only on a device with a microphone.</li></ul></div>
+    </div>
+  </article>
+</section>
+
+<section class="block" id="better">
+  <header><h2>Better than before</h2><p>The Player, the Clock, and window menus learned new tricks.</p></header>
+
+  <article class="w" id="player">
+    <figure class="shot two"><img src="shots/w-youtube-player-pdf.jpg" width="818" height="1176" loading="lazy" alt="A Player showing the first page of a PDF about the water cycle. Under the page are ‹, 1 of 3, and ›."><img src="shots/w-youtube-player-sheet.jpg" width="1098" height="846" loading="lazy" alt="A Player showing a Sheet at Text size 150%, a reading log with eight students’ minutes for each school day."></figure>
+    <div class="txt">
+      <div class="head">{{icon:youtube-player}}<div><h3>Player</h3><p>PDFs and Google files, right on the board.</p></div></div>
+      <div><h4>Try it</h4><ol><li>Tap <b>Select file…</b> and pick a PDF. Or drag one onto the Player.</li><li>Swipe, or tap › under the page, for the next one.</li><li>Copy a link to a Google Doc, Sheet, Drawing, or Form. Press Ctrl+V on the board.</li></ol></div>
+      <div><h4>Good to know</h4><ul class="good"><li><b>Text size</b> in <b>Player ⌄</b> makes a Google file bigger.</li><li>A PDF up to 10 MB goes to your other devices with <b>Board Sync</b>. A bigger one stays on this device.</li><li>Google files show when this device’s Google account can open them.</li><li>21Board saves the link, never the Google file.</li></ul></div>
+    </div>
+  </article>
+
+  <div class="duo">
+    <div class="card" id="clock"><div class="head">{{icon:clock}}<h3>Set the clock, in words</h3></div><p><b>Set the clock</b> now works with <b>Words</b>. Students read the time in words and drag the hands to match.</p><ul><li>In <b>Clock ⌄</b>, check <b>Set the clock</b> and <b>Words</b>.</li><li>Uncheck <b>Digital</b> to hide the numbers.</li><li>A match gets a ✓ and a chime. Tap <b>New time</b> for another.</li></ul></div>
+    <div class="card" id="menus"><div class="head">{{icon:notes}}<h3>Menus close when you’re done</h3></div><p>Pick something in a window menu, and it closes. You’re back to class in one tap.</p><ul><li>Choices you try one after another keep it open, such as <b>Larger text</b> in Notes.</li><li>Tap outside a menu to close it.</li></ul><div class="pic"><img src="shots/menu.jpg" width="1028" height="1340" loading="lazy" alt="The Notes window menu open, with themes, paper colors, Larger text, Smaller text, Zoom to fill, Language, Pin…, Reset…, and Close."></div></div>
+  </div>
+</section>
+
+<section class="block" id="more">
+  <header><h2>And a few more</h2></header>
+  <div class="minis">
+    <div class="mini"><h3>Sounds play as you pick</h3><p>In the Timer and Task Timer, tap a sound to hear it. The extra <b>Play sound</b> row is gone.</p></div>
+    <div class="mini"><h3>Emoji search</h3><p>In Task Timer and First/Then Board, the emoji search starts with the name you typed.</p></div>
+    <div class="mini"><h3>iPad and iPhone</h3><p>21Board on your Home Screen shows its own icon.</p></div>
+    <div class="mini"><h3>Quicker updates</h3><p>Only the files that changed download.</p></div>
+    <div class="mini"><h3>Drive links</h3><p>A pasted Google Drive link opens in the middle of the board.</p></div>
+    <div class="mini"><h3>Russian and Ukrainian</h3><p>The Player’s messages are shorter, so they fit a small window.</p></div>
+  </div>
+</section>
+
+<footer class="end">
+  <p><b>21Board</b> · Issue 1 · December 8, 2026</p>
+  <p>Every widget, step by step, is in the <a href="https://static.ccsd21.org/21boardguide">Teacher Guide</a>.</p>
+  <p>Made with Love and Stubbornness by the CCSD21 Technology Services team at Gill Center, Wheeling, Illinois.</p>
+  <p>Screenshots are from the real app. Names, notes, and pictures in them are examples.</p>
+</footer>
+
+</div>
+</main>
