@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.08-5';
-  const BOARD_BUILD = '809eb396';
+  const BOARD_VERSION = '2026.12.08-6';
+  const BOARD_BUILD = '39578b1a';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -10569,6 +10569,19 @@
         if (!(c && c.daily === false) && day && then && day !== then) return '';
         return [['blue', 'history.line.zoneBlue'], ['green', 'history.line.zoneGreen'], ['yellow', 'history.line.zoneYellow'], ['red', 'history.line.zoneRed']]
           .filter(([k]) => Object.prototype.hasOwnProperty.call(n, k) && Number.isInteger(n[k]) && n[k] >= 1).map(([k, key]) => ui(key, { count: Math.min(n[k], 9999) })).join(', ');
+      },
+      // Both cards' words and votes ("Dogs 14, Cats 11"), as the window showed them: whole numbers, 9999 at most. A word
+      // from one of its Ideas is in English here. An empty word is This or That. No votes, no line.
+      'this-or-that': (d, c) => {
+        const n = v => (Number.isInteger(v) ? Math.min(9999, Math.max(0, v)) : 0), a = n(d && d.a), b = n(d && d.b);
+        if (!a && !b) return '';
+        const IDEAS = ['pets', 'seasons', 'lunch', 'story', 'fact', 'truefalse', 'agree', 'yesno', 'oddeven', 'living', 'solid', 'fiction'];
+        const idea = c && IDEAS.includes(c.idea) ? c.idea : 'pets';
+        const word = s => {
+          const w = c && c[s] && typeof c[s] === 'object' && typeof c[s].word === 'string' ? strOf(c[s].word) : null;
+          return w === null ? ui(`history.line.tot.${idea}.${s}`) : w || ui(`history.line.tot.${s}`);
+        };
+        return [['a', a], ['b', b]].map(([s, count]) => ui('history.line.tot', { word: word(s), count })).join(', ');
       },
       image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (Old Picture's, and the Player's picture)
       // The place and the day its forecast arrived ("Wheeling forecast, Nov 23"), not the forecast's numbers. A window

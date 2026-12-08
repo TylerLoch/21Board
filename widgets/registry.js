@@ -200,6 +200,20 @@ self.BOARD21_WIDGETS = [
     permissions: []
   },
   {
+    // Students' votes are its content: no clash, so Board Sync keeps both. Not single: each window keeps its own votes.
+    id: 'this-or-that',
+    name: 'This or That',
+    description: 'Ask the class to pick one of two.',
+    version: '1.0.0',
+    entry: 'widgets/this-or-that/index.html',
+    files: ['widgets/this-or-that/index.html', 'widgets/this-or-that/words.js'],
+    languages: ['en', 'es', 'ru', 'uk'],
+    color: '#c2410c',
+    icon: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="8.5" height="14" rx="2"/><rect x="13" y="5" width="8.5" height="14" rx="2"/><path d="M4.6 12.2l1.6 1.6 2.6-3.2"/><circle cx="17.25" cy="12" r="2"/></svg>',
+    window: { width: 540, height: 360, minWidth: 280, minHeight: 200 }, // Edit and Ideas grow the window while open (setMinSize)
+    permissions: []
+  },
+  {
     id: 'dice',
     name: 'Dice',
     description: 'Roll one to six dice.',

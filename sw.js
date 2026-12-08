@@ -12,20 +12,20 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.08-5';
+const VERSION = '2026.12.08-6';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '809eb396';
+const BUILD = '39578b1a';
 const FILES = {
-  './': '29b5ede07fd79692',
-  'index.html': '29b5ede07fd79692',
-  'board.js': '0c6794260e41b470',
-  'board-words.js': '8be4cc8a10c5262b',
+  './': '634937b66921e06c',
+  'index.html': '634937b66921e06c',
+  'board.js': 'ef532f50de8a322f',
+  'board-words.js': '9556f12f841e2f98',
   'sdk/board21.js': '8659a54caeac4849',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '7fb115685248f63a',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '569b471655bddeb6',
+  'widgets/registry.js': 'ee716f1249a89779',
   'widgets/cards.js': '926d1814a853eadd',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
   'manifest.webmanifest': '31bc5d66238072ca',
@@ -38,7 +38,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '20ba50d11b88f53f',
+  'sdk/app.js': '356bacd939147d6c',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': '44d9ee0e295a4a46',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -105,6 +105,8 @@ const FILES = {
   'widgets/first-then-board/words.js': '18fda59ff89e0f74',
   'widgets/zones-check-in/index.html': '02bb223802ebaaf5',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
+  'widgets/this-or-that/index.html': 'e0efd1309969c155',
+  'widgets/this-or-that/words.js': '9cf984261c1b29da',
   'widgets/dice/index.html': '1bc3810b52bab194',
   'widgets/dice/words.js': '6943019d7028e8fa',
   'widgets/traffic-light/index.html': '3ac73171a0daf974',

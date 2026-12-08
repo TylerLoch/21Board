@@ -91,6 +91,12 @@ async function zonesCounts(p, ik, counts) {
   await f.locator('#edit-done').click();
   await wait(p, 900);   // (the bar grows to its place)
 }
+// This or That: votes tapped on its cards, each a moment after the last (two taps on one card that close are one).
+async function totVotes(p, ik, a, b) {
+  const f = frame(p, ik);
+  for (const [side, n] of [['a', a], ['b', b]]) for (let k = 0; k < n; k++) { await f.locator(`#face .card[data-side="${side}"] .tap`).click(); await wait(p, 420); }
+  await wait(p, 600);
+}
 async function calcType(p, ik, keys) {
   const f = frame(p, ik);
   await f.locator('#app').click({ position: { x: 5, y: 5 } }).catch(() => {});
@@ -168,7 +174,7 @@ SCENES.heroDark = async () => {
   await ctx.close();
 };
 
-// ---- 3. picker.jpg: the Widget Picker, all 17 tiles
+// ---- 3. picker.jpg: the Widget Picker, all 18 tiles
 SCENES.picker = async () => {
   const { ctx, p } = await newBoard();
   await pickerOpen(p, 'left');
@@ -211,6 +217,7 @@ const W = {
     await frame(p, ik).locator('html').evaluate(() => { crypto.getRandomValues = a => { a[0] = 4; return a; }; }); await pickName(p, ik); } },
   'first-then-board': { r: { w: 1080, h: 760 }, set: async (p, ik) => { await ftCard(p, ik, 'first', 'math', 'Math'); await ftCard(p, ik, 'then', 'play', 'Playground'); await ftTap(p, ik, 'first'); } },
   'zones-check-in': { r: { w: 560, h: 460 }, set: (p, ik) => zonesCounts(p, ik, { blue: 2, green: 9, yellow: 4, red: 1 }) },   // (the size it opens at)
+  'this-or-that': { r: { w: 720, h: 520 }, set: (p, ik) => totVotes(p, ik, 7, 5) },   // (the alt text says Dogs 7, Cats 5)
   dice: { r: { w: 820, h: 560 }, set: (p, ik) => rollDice(p, ik, 3, [5, 6, 1]) },   // (the alt text says 5, 6, and 1)
   'youtube-player': { r: { w: 960, h: 580 } },
   calculator: { r: { w: 900, h: 640 }, at: { x: 200, y: 120 }, set: async (p, ik) => { await choose(p, ik, 'History', { exact: true }); await calcType(p, ik, ['Digit2', 'Digit5', 'Shift+Equal', 'Digit1', 'Digit7', 'Enter']); await calcType(p, ik, ['Digit1', 'Digit2', 'Shift+Digit8', 'Digit4', 'Enter']); } },
@@ -324,6 +331,28 @@ SCENES['w-task-timer-up'] = async () => {
   await shot(p, 'w-task-timer-up.jpg', await around(p, ik, 24));
   await ctx.close();
 };
+
+// ---- 4a. w-this-or-that-edit.jpg and w-this-or-that-ideas.jpg: the This or That card. Edit on the cards, from This or
+// That ⌄ › Edit…, then Ideas, in the window w-this-or-that.jpg shows.
+for (const view of ['edit', 'ideas']) {
+  SCENES['w-this-or-that-' + view] = async () => {
+    const { ctx, p } = await newBoard();
+    const ik = await addWin(p, 'this-or-that'), r = W['this-or-that'].r;
+    await setRect(p, ik, { x: Math.round((2400 - r.w) / 2), y: Math.round((1290 - r.h) / 2), w: r.w, h: r.h });
+    await wait(p, 800);
+    await totVotes(p, ik, 7, 5);
+    await choose(p, ik, 'Edit…', { exact: true });
+    const f = frame(p, ik);
+    if (view === 'ideas') await f.locator('#ideas-btn').click();
+    await wait(p, 600);
+    await f.locator('html').evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); });   // (no blinking caret or selection in the picture)
+    await deselect(p);
+    await wait(p, 300);
+    log('  view', JSON.stringify(await f.locator('.view.on').getAttribute('id')));
+    await shot(p, `w-this-or-that-${view}.jpg`, await around(p, ik, 24));
+    await ctx.close();
+  };
+}
 
 // ---- 4a. w-first-then-board-choices.jpg: the First/Then Board card. Math on FIRST, and Choices in THEN's picker with
 // iPad / tablet, Building blocks, and Bubble popping. A tap on THEN opens them, in the window w-first-then-board.jpg shows.

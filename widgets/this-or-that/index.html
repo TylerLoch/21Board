@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en" data-pair="bo">
+<head>
+<meta charset="utf-8">
+<script src="../../sdk/board21.js"></script>
+<script src="words.js"></script>
+<script type="application/json" id="board21-widget">{"id":"this-or-that","name":"This or That","version":"1.0.0","description":"Ask the class to pick one of two.","color":"#c2410c","window":{"width":540,"height":360,"minWidth":280,"minHeight":200},"languages":["en","es","ru","uk"]}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>This or That</title>
+<style>
+  /* The two cards' colors, by the pair chosen in the menu (data-pair on html): --a and --b fill each card's band and
+     the bar, -on is text on them, -tint is the card, -ink is text on the card. Each element with data-side="a" or "b"
+     gets its card's as --strong, --on, --tint, and --ink. */
+  :root { --a: #2563eb; --a-on: #fff; --a-tint: #dbeafe; --a-ink: #1e3a8a;
+          --b: #c2410c; --b-on: #fff; --b-tint: #ffedd5; --b-ink: #7c2d12;
+          --well: rgb(255 255 255 / .72); --dash: 45%; --glow: #fde047; }
+  [data-b21-theme="dark"] { --a-tint: #172554; --a-ink: #dbeafe; --b-tint: #431407; --b-ink: #ffedd5; --well: rgb(255 255 255 / .1); --dash: 55%; --glow: #ca8a04; }
+  [data-pair="pg"] { --a: #7c3aed; --a-tint: #ede9fe; --a-ink: #4c1d95; --b: #15803d; --b-tint: #dcfce7; --b-ink: #14532d; }
+  [data-pair="pt"] { --a: #be185d; --a-tint: #fce7f3; --a-ink: #831843; --b: #0f766e; --b-tint: #ccfbf1; --b-ink: #134e4a; }
+  [data-pair="rb"] { --a: #dc2626; --a-tint: #fee2e2; --a-ink: #7f1d1d; --b: #2563eb; --b-tint: #dbeafe; --b-ink: #1e3a8a; }
+  [data-b21-theme="dark"][data-pair="pg"] { --a-tint: #2e1065; --a-ink: #ede9fe; --b-tint: #052e16; --b-ink: #dcfce7; }
+  [data-b21-theme="dark"][data-pair="pt"] { --a-tint: #500724; --a-ink: #fce7f3; --b-tint: #042f2e; --b-ink: #ccfbf1; }
+  [data-b21-theme="dark"][data-pair="rb"] { --a-tint: #450a0a; --a-ink: #fee2e2; --b-tint: #172554; --b-ink: #dbeafe; }
+  [data-side="a"] { --strong: var(--a); --on: var(--a-on); --tint: var(--a-tint); --ink: var(--a-ink); }
+  [data-side="b"] { --strong: var(--b); --on: var(--b-on); --tint: var(--b-tint); --ink: var(--b-ink); }
+
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: var(--b21-bg); color: var(--b21-text); font-family: var(--b21-font);
+         touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  button, input, textarea { font: inherit; color: inherit; margin: 0; }
+  input, textarea { user-select: text; -webkit-user-select: text; }   /* (iPad types only in boxes that can be selected) */
+  button { cursor: pointer; border: 0; background: none; padding: 0; }
+  svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  [hidden] { display: none !important; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Views. --top: how far down the padlocks of a locked board sit over the window's top corners. --low: how far up the
+     board's own buttons sit over its bottom corners. Whenever the board says (fitCorners). */
+  .view { position: absolute; inset: 0; display: none; flex-direction: column; box-sizing: border-box;
+          --pad: clamp(8px, 2.5vmin, 18px); gap: var(--pad); padding: calc(var(--pad) + var(--top, 0px)) var(--pad) max(var(--pad), var(--low, 0px)); }
+  .view.on { display: flex; }
+
+  /* ---- The face: the question, the bar, and the two cards, side by side or (in a tall window) one over the other */
+  .top { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+  .top:not(:has(> :not([hidden]))) { display: none; }
+  #q { margin: 0; font-size: var(--qpx, clamp(16px, min(6.5vh, 5vw), 64px)); font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance;
+       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--qlines, 2); overflow: hidden; overflow-wrap: anywhere; }
+  .bar { display: flex; justify-content: space-between; height: clamp(8px, 2.4vh, 16px); border-radius: 999px; background: var(--b21-surface-2); overflow: hidden; }
+  .bar i { height: 100%; width: 0; transition: width .3s ease; }
+  #ba { background: var(--a); } #bb { background: var(--b); }
+  .pill { display: flex; justify-content: center; }
+  .pill span { display: inline-flex; align-items: center; height: clamp(24px, 6.5vh, 48px); padding: 0 1em; border-radius: 999px; background: var(--b21-surface-2);
+               font-size: clamp(14px, 3.6vh, 28px); font-weight: 700; }
+  @media (max-height: 299px) { .bar, .pill { display: none !important; } }
+
+  .cards { flex: 1; min-height: 0; container: cards / size; position: relative; }
+  .grid { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--pad); }
+  @container cards (aspect-ratio < 0.75) { .grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } }
+  .card { position: relative; min-width: 0; min-height: 0; container: card / size;
+          --bandh: clamp(40px, min(19cqh, 26cqw), 150px); --in: clamp(6px, 3cqh, 28px);
+          --cnt: clamp(20px, min(17cqh, 30cqw, calc(110cqw / max(2, var(--len, 1)))), 220px); }
+  .tap { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: var(--tint); color: var(--ink);
+         box-shadow: inset 0 0 0 2px var(--strong); text-align: center; transition: transform .08s, filter .15s, opacity .2s; }
+  .pressed .tap { transform: scale(.985); filter: brightness(.96); }
+  .tap:focus-visible { outline: 4px solid var(--b21-accent); outline-offset: 2px; }
+  .head { flex: none; box-sizing: border-box; min-height: var(--bandx, var(--bandh)); display: flex; align-items: center; justify-content: center;
+          padding: 0 clamp(10px, 5cqw, 40px); background: var(--strong); color: var(--on); }
+  .name { display: block; width: 100%; font-size: max(14px, min(calc(var(--bandh) * .56), var(--name-px, 84px))); font-weight: 800; line-height: 1.25; white-space: nowrap; overflow: hidden; }
+  .wrapn .name { white-space: normal; overflow-wrap: anywhere; padding: .12em 0; }
+  .body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--in); padding: var(--in) 0; }
+  .face { display: block; font-size: max(24px, min(calc((100cqh - var(--bandx, var(--bandh)) - var(--cnt) - 3 * var(--in)) * .9), 64cqw)); line-height: 1; }
+  .count { display: flex; align-items: baseline; justify-content: center; gap: .2em; font-size: var(--cnt); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pct { font-size: max(14px, .46em); font-weight: 700; opacity: .8; }
+  .hidev .face { font-size: max(24px, min(calc((100cqh - var(--bandx, var(--bandh)) - 2 * var(--in)) * .9), 70cqw)); }
+  .hidev .count, .nopct .pct { display: none; }
+  @container card (aspect-ratio > 1.6) {
+    #face .body { flex-direction: row; gap: 5cqw; }
+    #face .face { font-size: max(24px, min(calc((100cqh - var(--bandx, var(--bandh)) - 2 * var(--in)) * .9), 34cqw)); }
+    #face .count { font-size: max(20px, min(calc((100cqh - var(--bandx, var(--bandh)) - 2 * var(--in)) * .7), calc(70cqw / max(2, var(--len, 1))))); }
+  }
+  .paused #face .tap { opacity: .55; filter: saturate(.4); }
+  /* Who's ahead, after the reveal and while voting is paused: an outline in its color */
+  .card.lead::after { content: ""; position: absolute; inset: calc(-1 * min(6px, var(--pad) / 2)); border: min(6px, calc(var(--pad) / 2)) solid var(--strong);
+                      border-radius: calc(18px + min(6px, var(--pad) / 2)); pointer-events: none; }
+  /* "+1" after a tap, or a check mark while votes are hidden */
+  .float { position: absolute; top: 4%; right: 8%; font-size: clamp(16px, min(16cqh, 12cqw), 60px); font-weight: 800; color: var(--ink); pointer-events: none; animation: rise .8s ease-out forwards; }
+  .check { position: absolute; width: 1.5em; height: 1.5em; margin: -.75em 0 0 -.75em; border-radius: 50%; background: var(--strong); color: var(--on);
+           font-size: clamp(20px, min(28cqh, 22cqw), 100px); display: grid; place-items: center; pointer-events: none; animation: checked 1s ease-out forwards; }
+  .check svg { width: 62%; height: 62%; stroke-width: 3; }
+  .count.pop { animation: pop .3s ease-out; }
+  @keyframes rise { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-60%); } }
+  @keyframes checked { 0% { opacity: 0; transform: scale(.6); } 20% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes pop { 40% { transform: scale(1.18); } }
+  /* The hold: a ring fills around the emoji, and Edit opens when it's full */
+  .ring { position: absolute; pointer-events: none; border-radius: 50%; z-index: 3;
+          background: conic-gradient(var(--b21-accent) 0 var(--p, 0%), color-mix(in srgb, var(--b21-accent) 18%, transparent) var(--p, 0%) 100%);
+          -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); }
+
+  /* ---- Edit: the cards themselves, made editable, under the question, 💡 Ideas, and Done */
+  .etop { flex: none; display: flex; align-items: stretch; gap: var(--pad); --qf: clamp(16px, min(6.5vh, 5vw), 64px); --tall: max(48px, calc(1.2 * var(--qf) + 14px)); }
+  /* The question box: one line, centered; a long question in a narrow window shrinks, then wraps to two lines */
+  #qin { flex: 1; min-width: 0; box-sizing: border-box; height: var(--tall); resize: none; overflow: hidden; white-space: pre; line-height: 1.2;
+         padding: max(0px, calc((var(--tall) - 1.2em - 6px) / 2)) .5em 0; border-radius: 14px; border: 2px dashed color-mix(in srgb, var(--b21-text) 38%, transparent);
+         background: transparent; color: var(--b21-text); font-size: var(--qpx, var(--qf)); font-weight: 800; text-align: center; outline: none; }
+  .wrapq #qin { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.15; padding-top: max(0px, calc((var(--tall) - 2.3em - 6px) / 2)); padding-bottom: 0; }
+  #qin::placeholder { color: var(--b21-muted); font-weight: 700; opacity: 1; }
+  #qin:focus, #qin.held { border: 3px solid var(--b21-accent); }
+  .ideas { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .3em; min-height: var(--tall); padding: 0 .9em 0 .7em; border-radius: 999px;
+           background: var(--b21-surface-2); color: var(--b21-text); font-size: clamp(16px, 3.6vmin, 32px); font-weight: 700; white-space: nowrap; }
+  .ideas b { font-weight: inherit; }   /* as heavy as Done, as Zones' pill */
+  .ideas svg { width: 1.25em; height: 1.25em; flex: none; stroke-width: 2.1; }
+  .bulb .glass { fill: var(--glow); }
+  @media (max-width: 479px) { .ideas b { display: none; } .ideas { width: var(--tall); padding: 0; } }
+  .done, .cancel { flex: none; min-height: max(48px, 1.9em); padding: 0 clamp(18px, 4vmin, 30px); border-radius: 999px; font-size: clamp(16px, 3.6vmin, 32px); font-weight: 700; white-space: nowrap; }
+  .done { min-height: var(--tall, max(48px, 1.9em)); background: var(--b21-accent); color: var(--b21-on-accent); }
+  .cancel { background: var(--b21-surface-2); color: var(--b21-text); }
+  :is(.done, .cancel, .ideas, .idea):focus-visible { outline: 4px solid var(--b21-text); outline-offset: 2px; }
+  :is(.emo, .step > button, .eye):focus-visible { outline: 3px solid var(--b21-accent); outline-offset: 2px; }
+
+  #edit .card { --bandh: max(56px, clamp(40px, min(19cqh, 26cqw), 150px)); --hp: clamp(4px, 1.3cqh, 14px); --in: clamp(6px, 2.5cqh, 28px);
+                --step: clamp(48px, min(9cqh, 16cqw), 112px); --ebox: min(calc(100cqh - var(--bandh) - var(--step) - 3 * var(--in)), calc(100cqw - 2 * var(--in))); }
+  .shell { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: var(--tint); color: var(--ink); box-shadow: inset 0 0 0 2px var(--strong); }
+  #edit .head { min-height: var(--bandh); padding: var(--hp) clamp(6px, 3cqw, 24px); }
+  .word { display: block; box-sizing: border-box; width: 100%; min-height: 48px; height: calc(var(--bandh) - 2 * var(--hp)); resize: none; overflow: hidden;
+          font-size: max(16px, min(calc(var(--bandh) * .5), var(--word-px, 84px))); font-weight: 800; line-height: 1.15; text-align: center; color: var(--on);
+          background: transparent; caret-color: var(--on); border: 2px dashed rgb(255 255 255 / .72); border-radius: 12px; outline: none; white-space: pre;
+          padding: max(0px, calc((var(--bandh) - 2 * var(--hp) - 1.15em - 4px) / 2)) .35em 0; }
+  .word::placeholder { color: rgb(255 255 255 / .72); opacity: 1; }
+  .word:focus, .word.held { border: 3px solid #fff; background: rgb(0 0 0 / .16); }
+  .word::selection { background: rgb(255 255 255 / .92); color: var(--strong); }
+  .wrapw .word { white-space: pre-wrap; padding-top: 4px; padding-bottom: 4px; }
+  #edit .body { justify-content: space-between; padding: var(--in); }
+  .emo { position: relative; flex: none; box-sizing: border-box; width: var(--ebox); height: var(--ebox); min-width: 48px; min-height: 48px;
+         border-radius: clamp(14px, calc(var(--ebox) * .12), 36px); background: var(--well); border: 2px dashed color-mix(in srgb, var(--ink) var(--dash), transparent);
+         display: grid; place-items: center; }
+  .emo .e { font-size: calc(var(--ebox) * .62); line-height: 1; }
+  .chip { position: absolute; top: calc(var(--ebox) * .03); right: calc(var(--ebox) * .03); --chip: clamp(24px, calc(var(--ebox) * .2), 72px); width: var(--chip); height: var(--chip);
+          border-radius: 50%; background: #fff; color: #1f2937; box-shadow: 0 1px 3px rgb(0 0 0 / .28); display: grid; place-items: center; }
+  .chip svg { width: 50%; height: 50%; stroke-width: 2.3; }
+  .step { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 4px; width: min(100%, calc(var(--step) * 4.6)); height: var(--step); }
+  .step > button { flex: none; width: var(--step); height: var(--step); border-radius: 50%; background: var(--well); color: var(--ink); font-size: calc(var(--step) * .56); font-weight: 700; line-height: 1;
+                   display: grid; place-items: center; touch-action: manipulation; }
+  .step > button:disabled { opacity: .38; cursor: default; }
+  .numbox { position: relative; flex: 1 1 0; min-width: 0; max-width: calc(var(--step) * 2); height: var(--step); }
+  .num { display: block; box-sizing: border-box; width: 100%; height: 100%; border-radius: 12px; border: 0; background: var(--well); color: var(--ink); text-align: center; padding: 0;
+         font-size: calc(var(--step) * .54 * var(--nf, 1)); font-weight: 800; font-variant-numeric: tabular-nums; outline: none; }
+  .num:focus { box-shadow: inset 0 0 0 3px var(--b21-accent); }
+  .eye { position: absolute; inset: 0; border-radius: 12px; background: var(--well); color: var(--ink); display: none; place-items: center; }
+  .eye svg { width: calc(var(--step) * .5); height: calc(var(--step) * .5); }
+  .closed .num { visibility: hidden; } .closed .eye { display: grid; }
+  @container card (aspect-ratio > 1.45) {
+    #edit .body { flex-direction: row; justify-content: center; gap: calc(var(--in) * 2); }
+    #edit .step { flex-direction: column; width: auto; height: auto; }
+    #edit .emo { --ebox: min(calc(100cqh - var(--bandh) - 2 * var(--in)), calc(100cqw - var(--step) * 2 - 4 * var(--in))); }
+    #edit .numbox { flex: none; width: calc(var(--step) * 1.6); height: var(--step); }
+  }
+
+  /* ---- Ideas: a heading with Cancel, then a tile for each ready-made pair */
+  .sub-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .sub-head h2 { margin: 0; min-width: 0; display: flex; align-items: center; gap: .3em; font-size: clamp(20px, 6vmin, 56px); font-weight: 800; line-height: 1.25;
+                 white-space: nowrap; overflow: hidden; }
+  .sub-head h2 svg { width: 1.05em; height: 1.05em; flex: none; stroke-width: 2; }
+  .idea-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; grid-auto-rows: max-content; gap: var(--pad); padding: 3px;
+               grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(136px, 28vmin, 300px)), 1fr)); }
+  .idea { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em; min-width: 0; min-height: 48px; box-sizing: border-box;
+          padding: clamp(8px, 2vmin, 20px) 8px; border-radius: 16px; background: var(--b21-surface); color: var(--b21-text); box-shadow: inset 0 0 0 1px var(--b21-border); text-align: center; }
+  .idea:active { transform: scale(.98); }
+  .idea .em { display: flex; gap: .15em; font-size: clamp(28px, 8vmin, 72px); line-height: 1.15; }
+  .idea .pn { max-width: 100%; font-size: clamp(16px, 3.2vmin, 30px); font-weight: 700; line-height: 1.25; overflow-wrap: break-word; }
+
+  /* Windows High Contrast: borders in place of the edges and fills it takes away */
+  @media (forced-colors: active) {
+    .tap, .shell, .done, .cancel, .ideas, .idea, .step > button { border: 2px solid; }
+    .bar { border: 1px solid; } .bar i { forced-color-adjust: none; background: CanvasText; }
+    .card.lead::after { border-color: Highlight; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tap, .pressed .tap, .idea:active { transition: none; transform: none; }
+    .count.pop { animation: none; }
+    .float, .check { animation: fade 1s ease-in forwards; }
+    @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
+    .bar i { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <section class="view" id="face">
+    <div class="top">
+      <p id="q"></p>
+      <div class="bar" id="bar" aria-hidden="true"><i id="ba"></i><i id="bb"></i></div>
+      <div class="pill" id="paused"><span data-t="paused">Voting paused</span></div>
+    </div>
+    <div class="cards"><div class="grid" id="grid"></div></div>
+  </section>
+
+  <section class="view" id="edit">
+    <div class="etop">
+      <textarea id="qin" rows="1" maxlength="120" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Question" data-t-aria-label="q.label" placeholder="Ask a question" data-t-placeholder="q.placeholder"></textarea>
+      <button type="button" class="ideas" id="ideas-btn" aria-label="Ideas" data-t-aria-label="ideas"><svg class="bulb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path class="glass" d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v.2h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg><b data-t="ideas">Ideas</b></button>
+      <button type="button" class="done" id="done" data-t="b21.done">Done</button>
+    </div>
+    <div class="cards"><div class="grid" id="egrid"></div></div>
+  </section>
+
+  <section class="view" id="ideas">
+    <div class="sub-head">
+      <h2><svg class="bulb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path class="glass" d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v.2h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg><span data-t="ideas">Ideas</span></h2>
+      <button type="button" class="cancel" id="ideas-cancel" data-t="b21.cancel">Cancel</button>
+    </div>
+    <div class="idea-grid" id="idea-grid"></div>
+  </section>
+  <div class="sr" id="said" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <template id="card-tpl">
+    <div class="card">
+      <button type="button" class="tap">
+        <span class="head"><span class="name"></span></span>
+        <span class="body"><span class="face" aria-hidden="true"></span><span class="count" aria-hidden="true"><span class="n"></span><span class="pct"></span></span></span>
+      </button>
+    </div>
+  </template>
+  <template id="edit-tpl">
+    <div class="card">
+      <div class="shell">
+        <div class="head"><textarea class="word" rows="1" maxlength="40" spellcheck="false" autocomplete="off"></textarea></div>
+        <div class="body">
+          <button type="button" class="emo"><span class="e" aria-hidden="true"></span><span class="chip" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button>
+          <div class="step">
+            <button type="button" class="minus">−</button>
+            <span class="numbox"><input class="num" type="text" inputmode="numeric" maxlength="5" autocomplete="off"><button type="button" class="eye"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M4 4l16 16"/></svg></button></span>
+            <button type="button" class="plus">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+<script>
+  // Content (Board21.save): { a, b, undo }
+  //   a, b    each card's votes, a whole number from 0 to 9999. The class's votes are content: templates never carry them.
+  //   undo    what each of the last 20 changes took away, oldest first: { a, b } for a vote or a Start over, and
+  //           { a, b, setup } for a visit to Edit, its setup as below.
+  // Config (Board21.saveConfig): { idea, question, a, b, pair, paused, showVotes, showPercent, sound }
+  //   idea      the ready-made pair the words and emoji come from, by its key, such as 'pets'.
+  //   question  null: the idea's, in the window's language. '': none. Else the question as typed.
+  //   a, b      each card: { word, emoji, picked }. word null: the idea's, in the window's language. '': none, so the
+  //             card shows This or That. emoji null: the idea's. picked: the teacher chose the emoji, so typing a word
+  //             no longer suggests one.
+  //   pair      the cards' colors: 'bo', 'pg', 'pt', or 'rb'.
+  //   paused, showVotes, showPercent, sound: the menu's switches. Votes and sound are on unless saved off (false).
+  // Each idea: its key, and its two emoji. Its name, question, and words are keys in words.js: idea.<key>.name, .q, .a,
+  // and .b.
+  const IDEAS = [
+    ['pets', '🐶', '🐱'], ['seasons', '☀️', '❄️'], ['lunch', '🍕', '🌮'], ['story', '📚', '🎬'],
+    ['fact', '📘', '💭'], ['truefalse', '✅', '❌'], ['agree', '👍', '👎'], ['yesno', '🙋', '🙅'],
+    ['oddeven', '1️⃣', '2️⃣'], ['living', '🌱', '🪨'], ['solid', '🧊', '💧'], ['fiction', '🐉', '📰']
+  ].map(([key, a, b]) => ({ key, emoji: { a, b } }));
+  const IDEA = Object.fromEntries(IDEAS.map(i => [i.key, i]));
+  // The four color pairs, each the first card's color and the second's (their swatch in the menu).
+  const PAIRS = { bo: ['#2563eb', '#c2410c'], pg: ['#7c3aed', '#15803d'], pt: ['#be185d', '#0f766e'], rb: ['#dc2626', '#2563eb'] };
+  const SIDES = ['a', 'b'];
+  const MOST = 9999;      // votes on one card
+  const KEEP = 20;        // changes Undo can take back
+  const GUARD = 350;      // ms: a second press on the same card that starts this soon after a vote is one vote (a double touch)
+  const RING = 200, HOLD = 2000;   // ms: a hold shows its ring, then opens Edit
+  const SLOP = 14;        // px a press may move and still be a tap or a hold
+  const MAX_Q = 120, MAX_W = 40;   // characters in the question and in a word
+  const $ = id => document.getElementById(id);
+  const now = () => performance.now();
+  const motion = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const reduced = () => !!(motion && motion.matches);
+  const t = (key, vars) => Board21.t(key, vars);
+  const fmt = n => Board21.format.number(n);
+  const norm = s => String(s == null ? '' : s).trim().toLowerCase();
+  const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const clone = v => JSON.parse(JSON.stringify(v));
+
+  // Saved content and config can come from an imported file, so every field is checked: a count is a whole number from
+  // 0 to 9999, an unknown idea or pair is the first one, and long text is cut.
+  const whole = v => (Number.isInteger(v) ? Math.min(MOST, Math.max(0, v)) : 0);
+  const text = (v, most) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, most) : null);
+  const isEmoji = v => typeof v === 'string' && v.length > 0 && v.length <= 32 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u.test(v);
+  function readCard(c) { c = obj(c); const emoji = isEmoji(c.emoji) ? c.emoji : null; return { word: text(c.word, MAX_W), emoji, picked: !!emoji && c.picked === true }; }
+  function readSetup(c) { c = obj(c); return { idea: Object.prototype.hasOwnProperty.call(IDEA, c.idea) ? c.idea : 'pets', question: text(c.question, MAX_Q), a: readCard(c.a), b: readCard(c.b) }; }
+  function readConfig(c) {
+    c = obj(c);
+    return Object.assign(readSetup(c), { pair: Object.prototype.hasOwnProperty.call(PAIRS, c.pair) ? c.pair : 'bo', paused: c.paused === true,
+      showVotes: c.showVotes !== false, showPercent: c.showPercent === true, sound: c.sound !== false });
+  }
+  function readState(d) {
+    d = obj(d);
+    const undo = Array.isArray(d.undo) ? d.undo.filter(u => u && typeof u === 'object' && !Array.isArray(u)).slice(-KEEP).map(u => {
+      const s = { a: whole(u.a), b: whole(u.b) };
+      if (u.setup && typeof u.setup === 'object') s.setup = readSetup(u.setup);
+      return s;
+    }) : [];
+    return { a: whole(d.a), b: whole(d.b), undo };
+  }
+  let state = readState(null);
+  let config = readConfig(null);
+  let locked = false, view = 'face';
+  const save = () => Promise.resolve(Board21.save(state)).catch(() => {});   // (21Board keeps trying by itself)
+  const saveConfig = () => Promise.resolve(Board21.saveConfig(config)).catch(() => {});
+  const setupOf = c => clone({ idea: c.idea, question: c.question, a: c.a, b: c.b });
+
+  // What the cards show: an idea's words in the window's language, or what the teacher typed. An empty word shows This
+  // or That.
+  const ideaWord = (s, c = config) => t(`idea.${c.idea}.${s}`);
+  const wordOf = (s, c = config) => (c[s].word === null ? ideaWord(s, c) : c[s].word.trim());
+  const shownWord = s => wordOf(s) || t('word.' + s);
+  const emojiOf = (s, c = config) => c[s].emoji || IDEA[c.idea].emoji[s];
+  const questionOf = (c = config) => (c.question === null ? t(`idea.${c.idea}.q`) : c.question.trim());
+
+  // ---- Every change to the votes keeps the votes before it for Undo, and is saved
+  function change(fn) {
+    const before = { a: state.a, b: state.b }, next = { a: state.a, b: state.b };
+    fn(next);
+    next.a = whole(next.a); next.b = whole(next.b);
+    if (next.a === before.a && next.b === before.b) return false;
+    state = { a: next.a, b: next.b, undo: state.undo.concat([before]).slice(-KEEP) };
+    stopReveal(); revealed = false;
+    save(); render();
+    return true;
+  }
+  let undoAt = -Infinity;
+  function undo() {
+    if (locked || !state.undo.length || now() - undoAt < GUARD) return;   // (a double touch takes back one change, not two)
+    undoAt = now();
+    const rest = state.undo.slice(), u = rest.pop();
+    state = { a: u.a, b: u.b, undo: rest };
+    if (u.setup) { Object.assign(config, clone(u.setup)); saveConfig(); }
+    stopReveal(); revealed = false;
+    save(); render(); fit();
+    say(t('say.undone'));
+  }
+  function startOver() {
+    if (!locked && change(c => { c.a = 0; c.b = 0; })) say(t('say.cleared'));
+  }
+
+  // ---- A student votes
+  const last = { a: -Infinity, b: -Infinity };
+  let viewAt = -Infinity, ignoreUntil = 0;
+  const settling = () => now() - viewAt < GUARD;   // (the view has just changed: a double touch's second touch)
+  function vote(s, downAt) {
+    if (config.paused || view !== 'face' || settling()) return;
+    const at = now();
+    if (downAt > last[s] && at - last[s] < GUARD) return;   // (two fingers down at once: two students, and both count)
+    last[s] = at;
+    if (!change(c => { c[s] += 1; })) return;
+    cheer(s);
+    Sound.vote(s);
+    say(config.showVotes ? t('say.count', { word: shownWord(s), count: fmt(state[s]) }) : t('say.voted'));
+  }
+  const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
+  function cheer(s) {
+    const c = face[s];
+    if (config.showVotes) {
+      const f = document.createElement('span');
+      f.className = 'float'; f.setAttribute('aria-hidden', 'true'); f.textContent = '+1';
+      c.body.appendChild(f); setTimeout(() => f.remove(), 900);
+      c.count.classList.remove('pop'); void c.count.offsetWidth; c.count.classList.add('pop');
+    } else {
+      const k = document.createElement('span');
+      k.className = 'check'; k.innerHTML = CHECK;
+      k.style.left = c.face.offsetLeft + c.face.offsetWidth / 2 + 'px'; k.style.top = c.face.offsetTop + c.face.offsetHeight / 2 + 'px';
+      c.body.appendChild(k); setTimeout(() => k.remove(), 1050);
+    }
+  }
+
+  // ---- The reveal: turning Show votes on, both counts climb to the result over 1.5 s
+  let disp = null, revealed = false, revealRaf = 0;
+  function stopReveal() { cancelAnimationFrame(revealRaf); disp = null; }
+  function reveal() {
+    stopReveal();
+    const done = () => { revealed = true; say(SIDES.map(s => t('say.count', { word: shownWord(s), count: fmt(state[s]) })).join('. ')); };
+    if (reduced() || !(state.a + state.b)) { done(); render(); return; }
+    Sound.rising();
+    const t0 = now(), A = state.a, B = state.b, D = 1500;
+    disp = { a: 0, b: 0 }; render();
+    const step = () => {
+      if (!disp) return;
+      const k = Math.min(1, (now() - t0) / D), e = 1 - Math.pow(1 - k, 3);
+      disp = { a: Math.round(A * e), b: Math.round(B * e) };
+      if (k >= 1) { disp = null; done(); }
+      render();
+      if (k < 1) revealRaf = requestAnimationFrame(step);
+    };
+    revealRaf = requestAnimationFrame(step);
+  }
+
+  // ---- The cards, made once and then only updated (a button replaced under a finger loses its tap)
+  const face = {}, edit = {};
+  for (const s of SIDES) {
+    const n = $('card-tpl').content.firstElementChild.cloneNode(true);
+    n.dataset.side = s;
+    face[s] = { node: n, tap: n.querySelector('.tap'), name: n.querySelector('.name'), body: n.querySelector('.body'), face: n.querySelector('.face'),
+      count: n.querySelector('.count'), n: n.querySelector('.n'), pct: n.querySelector('.pct') };
+    $('grid').appendChild(n);
+    const e = $('edit-tpl').content.firstElementChild.cloneNode(true);
+    e.dataset.side = s;
+    edit[s] = { node: e, word: e.querySelector('.word'), emo: e.querySelector('.emo'), e: e.querySelector('.emo .e'), minus: e.querySelector('.minus'),
+      plus: e.querySelector('.plus'), num: e.querySelector('.num'), eye: e.querySelector('.eye'), box: e.querySelector('.numbox') };
+    edit[s].word.placeholder = t('word.' + s);
+    const labelKey = s === 'a' ? 'word.labelA' : 'word.labelB';
+    edit[s].word.setAttribute('aria-label', t(labelKey));
+    edit[s].word.enterKeyHint = s === 'a' ? 'next' : 'done';
+    $('egrid').appendChild(e);
+  }
+
+  // ---- Taps and the hold. A tap votes when the finger lifts. A hold shows a ring from 0.2 s and opens Edit at 2 s, and
+  // never votes. A press that moves, or that becomes a drag of the window, does neither. On a locked board a hold is a tap.
+  const press = new Map();   // pointerId → { side, x, y, at, type, moved, done, ringT, openT, ring, raf }
+  function unpress(s) { if (![...press.values()].some(p => p.side === s)) face[s].node.classList.remove('pressed'); }
+  function stopHold(p) { clearTimeout(p.ringT); clearTimeout(p.openT); cancelAnimationFrame(p.raf); if (p.ring) { p.ring.remove(); p.ring = null; } }
+  function drop(id) { const p = press.get(id); if (!p) return; press.delete(id); stopHold(p); unpress(p.side); }
+  function showRing(p) {
+    const c = face[p.side], f = c.face, d = Math.min(f.offsetWidth, f.offsetHeight) + 24, el = document.createElement('i');
+    el.className = 'ring';
+    Object.assign(el.style, { width: d + 'px', height: d + 'px', left: f.offsetLeft + f.offsetWidth / 2 - d / 2 + 'px', top: f.offsetTop + f.offsetHeight / 2 - d / 2 + 'px' });
+    c.body.appendChild(el);
+    p.ring = el;
+    const t0 = now(), len = HOLD - RING;
+    const tick = () => {
+      let k = Math.min(1, (now() - t0) / len);
+      if (reduced()) k = Math.ceil(k * 4) / 4;
+      el.style.setProperty('--p', k * 100 + '%');
+      if (k < 1 && p.ring) p.raf = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+  for (const s of SIDES) {
+    const c = face[s];
+    c.tap.addEventListener('pointerdown', e => {
+      if (view !== 'face' || now() < ignoreUntil || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (e.pointerType !== 'mouse' && e.isPrimary) for (const id of [...press.keys()]) drop(id);   // (a new first finger: no other is down)
+      const same = [...press.values()].some(q => q.side === s);
+      for (const q of press.values()) if (q.side === s) stopHold(q);   // (two fingers on one card: two students, no hold)
+      const p = { side: s, x: e.clientX, y: e.clientY, at: now(), type: e.pointerType, moved: false, done: false };
+      press.set(e.pointerId, p);
+      c.node.classList.add('pressed');
+      if (same || locked) return;
+      p.ringT = setTimeout(() => showRing(p), RING);
+      p.openT = setTimeout(() => {
+        p.done = true; ignoreUntil = now() + 800; stopHold(p); c.node.classList.remove('pressed');
+        openEdit(s, p.type === 'mouse' ? 'mouse' : 'touch');
+      }, HOLD);
+    });
+    // The keyboard: Enter or Space on a card votes (a click with no press before it).
+    c.tap.addEventListener('click', e => { if (e.detail === 0) vote(s, 0); });
+    c.tap.addEventListener('keydown', e => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); });
+    c.tap.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  addEventListener('pointermove', e => {
+    const p = press.get(e.pointerId);
+    if (!p || p.moved || Math.hypot(e.clientX - p.x, e.clientY - p.y) <= SLOP) return;
+    p.moved = true; stopHold(p); face[p.side].node.classList.remove('pressed');
+  });
+  addEventListener('pointerup', e => {
+    const p = press.get(e.pointerId);
+    if (!p) return;
+    press.delete(e.pointerId); stopHold(p); unpress(p.side);
+    if (!p.done && !p.moved && now() >= ignoreUntil) vote(p.side, p.at);
+  });
+  addEventListener('pointercancel', e => drop(e.pointerId));
+  // The board moves the window when a press drags it, and takes the pointer: that press is no tap and no hold.
+  addEventListener('gotpointercapture', e => { if (e.target === document.documentElement) drop(e.pointerId); }, true);
+  addEventListener('blur', () => { for (const id of [...press.keys()]) drop(id); });
+  // The finger that held a card lifts over Edit: that lift taps nothing there.
+  addEventListener('click', e => { if (now() < ignoreUntil && view !== 'face') { e.preventDefault(); e.stopPropagation(); } }, true);
+
+  // ---- Drawing
+  let menuWas = '', titleWas = null;
+  function render() {
+    const root = document.documentElement;
+    if (root.dataset.pair !== config.pair) root.dataset.pair = config.pair;
+    document.body.classList.toggle('hidev', !config.showVotes);
+    document.body.classList.toggle('paused', config.paused);
+    const q = questionOf(), qEl = $('q');
+    if (qEl.textContent !== q) { qEl.textContent = q; fitSoon(); }
+    qEl.hidden = !q;
+    const d = disp || { a: state.a, b: state.b }, tot = d.a + d.b, real = state.a + state.b;
+    $('bar').hidden = !config.showVotes || config.paused;
+    $('paused').hidden = !config.paused;
+    $('ba').style.width = `calc((100% - 3px) * ${tot ? d.a / tot : 0})`;
+    $('bb').style.width = `calc((100% - 3px) * ${tot ? d.b / tot : 0})`;
+    const pa = tot ? Math.round(d.a / tot * 100) : 0, share = { a: pa, b: tot ? 100 - pa : 0 }, pct = config.showPercent && tot > 0;
+    document.body.classList.toggle('nopct', !pct);
+    const lead = (revealed || config.paused) && config.showVotes && real > 0 && !disp;
+    // (Both counts the same size: as long as the longer, with its share.)
+    const len = Math.max(...SIDES.map(s => fmt(d[s]).length)) + (pct ? 2.4 : 0);
+    $('grid').style.setProperty('--len', len);
+    for (const s of SIDES) {
+      const c = face[s], w = shownWord(s), e = emojiOf(s);
+      if (c.name.textContent !== w) { c.name.textContent = w; fitSoon(); }
+      if (c.face.textContent !== e) c.face.textContent = e;
+      if (c.n.textContent !== fmt(d[s])) c.n.textContent = fmt(d[s]);
+      c.pct.textContent = share[s] + '%';
+      c.node.classList.toggle('lead', lead && state[s] === Math.max(state.a, state.b));
+      const label = !config.showVotes ? t('card.label', { word: w }) : t(pct ? 'card.labelShare' : 'card.labelCount', { word: w, n: state[s], count: fmt(state[s]), share: share[s] });
+      if (c.tap.getAttribute('aria-label') !== label) c.tap.setAttribute('aria-label', label);
+    }
+    // The title bar stays English: Paused, or all the votes.
+    const title = config.paused ? Board21.ui('title.paused') : real ? Board21.ui('title.votes', { n: real, count: fmt(real) }) : '';
+    if (title !== titleWas) { titleWas = title; Board21.window.setTitle(title); }
+    setMenu();
+    if (view === 'edit') fillEdit();
+  }
+  // Start over's picture: the board's Reset picture, the circle arrow. Edit…'s: the board's pencil.
+  const START_OVER = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';
+  const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+  function setMenu() {
+    const ui = Board21.ui;
+    const items = view !== 'face' ? [{ id: 'done', label: ui('menu.done') }] : [
+      { id: 'undo', label: ui('menu.undo'), disabled: locked || !state.undo.length },
+      { id: 'clear', label: ui('menu.startOver'), icon: START_OVER, disabled: locked || !(state.a + state.b) },
+      { id: 'edit', label: ui('menu.edit'), icon: PENCIL, disabled: locked },
+      { separator: true },
+      { id: 'pause', label: ui('menu.pause'), checked: config.paused, keepOpen: false },
+      { id: 'votes', label: ui('menu.showVotes'), checked: config.showVotes, keepOpen: false },
+      { id: 'percent', label: ui('menu.percent'), checked: config.showPercent, disabled: !config.showVotes, keepOpen: false },
+      { id: 'sound', label: ui('menu.sound'), checked: config.sound, keepOpen: false },
+      { separator: true },
+      { id: 'colors', label: ui('menu.colors'), swatches: Object.keys(PAIRS).map(k => ({ id: 'pair:' + k, label: ui('menu.pair.' + k), checked: config.pair === k, color: PAIRS[k][0], background: PAIRS[k][1] })) },
+      { heading: true, label: ui('menu.pair.' + config.pair) }
+    ];
+    const key = JSON.stringify(items);
+    if (key !== menuWas) { menuWas = key; Board21.menu.set(items); }
+  }
+  // Screen readers hear each vote ("Dogs, 5", or "Vote counted" while votes are hidden), Undo, and Start over.
+  let sayTimer = 0;
+  function say(words) {
+    clearTimeout(sayTimer);
+    $('said').textContent = '';
+    sayTimer = setTimeout(() => { $('said').textContent = words; }, 80);   // (a change, even for the same words)
+  }
+
+  // ---- Fit. Both words share one size: they shrink together to 75%, then wrap to two lines, then shrink to 14 px. The
+  // question takes up to two lines, shrinking to 14 px, and then more lines. Again whenever the cards change size, a
+  // font loads, or a word changes.
+  const wide = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
+  function fit() {
+    const g = $('grid'), v = $('face');
+    if (view !== 'face' || !g.clientWidth) return;
+    g.style.removeProperty('--name-px'); g.style.removeProperty('--bandx'); g.classList.remove('wrapn');
+    const names = SIDES.map(s => face[s].name);
+    const over = () => names.some(n => wide(n).width > n.getBoundingClientRect().width + 0.01);
+    const base = parseFloat(getComputedStyle(names[0]).fontSize), least = Math.max(14, base * 0.75);
+    let px = base;
+    const set = () => g.style.setProperty('--name-px', px + 'px');
+    if (over()) {
+      // (Letters don't scale exactly with the size, so a little smaller, then half a pixel at a time.)
+      px = Math.max(least, Math.floor(Math.min(...names.map(n => base * n.getBoundingClientRect().width / Math.max(1, wide(n).width))) * 0.98 * 2) / 2);
+      set();
+      while (over() && px > least) { px -= 0.5; set(); }
+    }
+    if (over()) {
+      g.classList.add('wrapn');
+      const tall = () => names.some(n => { const r = wide(n), b = n.getBoundingClientRect(); return r.width > b.width + 0.01 || r.height > px * 1.25 * 2 + 1; });
+      while (tall() && px > 14) { px -= 0.5; set(); }
+      g.style.setProperty('--bandx', Math.max(...names.map(n => n.parentElement.getBoundingClientRect().height)) + 'px');
+    }
+    const q = $('q');
+    v.style.removeProperty('--qpx'); v.style.removeProperty('--qlines');
+    if (!q.hidden) {
+      let qp = parseFloat(getComputedStyle(q).fontSize), lines = 2;
+      while (q.scrollHeight > q.clientHeight + 1 && qp > 14) { qp -= 0.5; v.style.setProperty('--qpx', qp + 'px'); }
+      while (q.scrollHeight > q.clientHeight + 1 && lines < 6) { lines++; v.style.setProperty('--qlines', lines); }
+    }
+  }
+  // Edit: both words shrink together to 16 px, then wrap. The question shrinks to 14 px.
+  function fitEdit() {
+    const v = $('edit');
+    if (view !== 'edit' || !v.clientWidth) return;
+    v.style.removeProperty('--word-px'); v.classList.remove('wrapw');
+    const ws = SIDES.map(s => edit[s].word);
+    ws.forEach(w => { w.style.height = ''; });
+    let px = parseFloat(getComputedStyle(ws[0]).fontSize);
+    const over = () => ws.some(w => w.scrollWidth > w.clientWidth + 1);
+    while (over() && px > 16) { px -= 0.5; v.style.setProperty('--word-px', px + 'px'); }
+    if (over()) {
+      v.classList.add('wrapw');
+      ws.forEach(w => { w.style.height = 'auto'; w.style.height = Math.min(w.scrollHeight + 4, px * 2.6 + 12) + 'px'; });
+    }
+    const q = $('qin');
+    v.style.removeProperty('--qpx'); v.classList.remove('wrapq');
+    let qp = parseFloat(getComputedStyle(q).fontSize);
+    while (q.scrollWidth > q.clientWidth + 1 && qp > 14) { qp -= 0.5; v.style.setProperty('--qpx', qp + 'px'); }
+    if (q.scrollWidth > q.clientWidth + 1) v.classList.add('wrapq');
+  }
+  let fitDue = 0;
+  function fitSoon() { if (!fitDue) fitDue = requestAnimationFrame(() => { fitDue = 0; fit(); fitEdit(); }); }
+  const seen = new ResizeObserver(fitSoon);
+  for (const el of document.querySelectorAll('.cards')) seen.observe(el);
+  addEventListener('resize', fitSoon);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
+
+  // ---- Edit, on the cards. One Undo takes back the whole visit. A new word starts its card at 0 votes. Back to the
+  // word it had when Edit opened (in any capitals, with spaces at the ends), the card's votes come back, unless the
+  // teacher set them with −, +, or the number in between.
+  let ed = null;
+  const baseOf = () => Object.fromEntries(SIDES.map(s => [s, { word: norm(wordOf(s)), n: state[s] }]));
+  function openEdit(side, how) {
+    if (locked || view !== 'face') return;
+    for (const id of [...press.keys()]) drop(id);
+    stopReveal();
+    ed = { snap: { a: state.a, b: state.b, setup: setupOf(config) }, base: baseOf(), zeroed: { a: false, b: false }, kept: { a: 0, b: 0 }, touched: { a: false, b: false },
+      peek: { a: false, b: false }, timers: {} };
+    setView('edit');
+    fillEdit(true);
+    fitEdit();
+    // No keyboard pops up by itself on a touch screen: the box is outlined, and a tap on it brings the keyboard.
+    const box = side ? edit[side].word : $('qin'), keys = navigator.maxTouchPoints === 0;
+    if (how === 'mouse' || (how === 'menu' && keys)) { box.focus({ preventScroll: true }); box.select(); }
+    else box.classList.add('held');
+  }
+  function closeEdit() {
+    if (!ed) return;
+    for (const s of SIDES) clearTimeout(ed.timers[s]);
+    stopRepeat();
+    const snap = ed.snap, was = JSON.stringify(snap), is = JSON.stringify({ a: state.a, b: state.b, setup: setupOf(config) });
+    if (is !== was) { state = { a: state.a, b: state.b, undo: state.undo.concat([snap]).slice(-KEEP) }; save(); }
+    ed = null;
+    for (const el of document.querySelectorAll('.held')) el.classList.remove('held');
+    if (document.activeElement && $('edit').contains(document.activeElement) || $('ideas').contains(document.activeElement)) document.activeElement.blur();
+    revealed = false;
+    setView('face');
+    fit();
+  }
+  // The boxes show what's saved. A box being typed in keeps what's typed (what is typed next wins).
+  function fillEdit(all) {
+    if (!ed) return;
+    const a = document.activeElement, q = questionOf();
+    if ((all || a !== $('qin')) && $('qin').value !== q) $('qin').value = q;
+    for (const s of SIDES) {
+      const c = edit[s], w = wordOf(s), word = shownWord(s);
+      if ((all || a !== c.word) && c.word.value !== w) c.word.value = w;
+      if (c.e.textContent !== emojiOf(s)) c.e.textContent = emojiOf(s);
+      c.emo.setAttribute('aria-label', t('emoji.label', { word }));
+      c.minus.setAttribute('aria-label', t('less.label', { word }));
+      c.plus.setAttribute('aria-label', t('more.label', { word }));
+      c.num.setAttribute('aria-label', t('count.label', { word }));
+      c.eye.setAttribute('aria-label', t('eye.label', { word }));
+      fillNum(s, all);
+    }
+  }
+  function fillNum(s, all) {
+    const c = edit[s], n = state[s], closed = !config.showVotes && !ed.peek[s];
+    if ((all || document.activeElement !== c.num)) { const v = fmt(n); if (c.num.value !== v) c.num.value = v; }
+    c.box.classList.toggle('closed', closed);
+    const len = String(n).length;
+    c.box.style.setProperty('--nf', len >= 4 ? 0.72 : len === 3 ? 0.86 : 1);
+    c.minus.disabled = closed || n <= 0;
+    c.plus.disabled = closed || n >= MOST;
+  }
+  function setCount(s, n) {
+    n = whole(n);
+    if (state[s] === n) return;
+    state = { a: state.a, b: state.b, undo: state.undo, [s]: n };
+    save(); render();
+  }
+  // A word typed: saved as typed (null when it's the idea's word), its votes as above, and, until the teacher picks an
+  // emoji, the emoji for it once typing stops.
+  function typed(s) {
+    const c = edit[s], one = c.word.value.replace(/[\r\n]+/g, ' ');
+    if (one !== c.word.value) c.word.value = one;
+    const w = one.trim().slice(0, MAX_W);
+    config[s].word = w === ideaWord(s) ? null : w;
+    const same = norm(w) === ed.base[s].word;
+    if (!same && !ed.zeroed[s]) { ed.zeroed[s] = true; ed.kept[s] = state[s]; ed.touched[s] = false; setCount(s, 0); }
+    else if (same && ed.zeroed[s]) { ed.zeroed[s] = false; if (!ed.touched[s]) setCount(s, ed.kept[s]); }
+    saveConfig(); render(); fitEdit();
+    clearTimeout(ed.timers[s]);
+    if (config[s].picked) return;
+    const mine = ed;
+    ed.timers[s] = setTimeout(async () => {
+      const word = config[s].word;
+      let e = word === null ? null : word.replace(/\s+/g, '').length >= 3 ? await Board21.suggestEmoji(word) : null;
+      if (ed !== mine || config[s].picked || config[s].word !== word) return;
+      if (word !== null && !e) { if (!ed.zeroed[s] || !word) return; e = '✨'; }
+      if (config[s].emoji === e) return;
+      config[s].emoji = e; saveConfig(); render();
+    }, 400);
+  }
+  function bump(s, by) {
+    if (!ed || !config.showVotes && !ed.peek[s]) return;
+    ed.touched[s] = true;
+    setCount(s, state[s] + by);
+  }
+  let rpT = 0, rpI = 0;
+  function stopRepeat() { clearTimeout(rpT); clearInterval(rpI); rpT = rpI = 0; }
+  for (const s of SIDES) {
+    const c = edit[s];
+    c.word.addEventListener('input', () => { if (ed) typed(s); });
+    c.word.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      if (s === 'a') edit.b.word.focus(); else closeEdit();
+    });
+    c.emo.addEventListener('click', async () => {
+      if (!ed || settling()) return;
+      const mine = ed, word = shownWord(s);
+      let v = null;
+      try { v = await Board21.pickEmoji({ value: emojiOf(s), title: t('emoji.label', { word }), search: wordOf(s) }); } catch (e) { v = null; }
+      if (!v || ed !== mine) return;
+      config[s].emoji = v; config[s].picked = true;
+      saveConfig(); render();
+    });
+    for (const [b, by] of [[c.minus, -1], [c.plus, 1]]) {
+      // − and +: once on a press, then again and again while held. The keyboard: a click with no press before it.
+      b.addEventListener('pointerdown', e => {
+        if (b.disabled || now() < ignoreUntil || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        e.preventDefault();
+        bump(s, by); stopRepeat();
+        rpT = setTimeout(() => { rpI = setInterval(() => { if (b.disabled) stopRepeat(); else bump(s, by); }, 125); }, 500);
+      });
+      b.addEventListener('click', e => { if (e.detail === 0 && !b.disabled) bump(s, by); });
+    }
+    c.num.addEventListener('focus', () => { c.num.value = String(state[s]); setTimeout(() => c.num.select(), 0); });
+    c.num.addEventListener('input', () => {
+      const dg = c.num.value.replace(/\D/g, '').slice(0, 4);
+      if (dg !== c.num.value) c.num.value = dg;
+      if (!ed) return;
+      ed.touched[s] = true;
+      setCount(s, dg ? parseInt(dg, 10) : 0);
+    });
+    c.num.addEventListener('blur', () => { if (ed) fillNum(s, true); });
+    c.num.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); c.num.blur(); } });
+    // The eye: a hold shows the card's votes while held. A tap shows them until Edit closes.
+    let eyeAt = 0;
+    c.eye.addEventListener('pointerdown', e => { if (!ed) return; e.preventDefault(); eyeAt = now(); ed.peek[s] = true; fillNum(s, true); });
+    const eyeUp = () => { if (!ed || !eyeAt) return; if (now() - eyeAt > 400) { ed.peek[s] = false; fillNum(s, true); } eyeAt = 0; };
+    c.eye.addEventListener('pointerup', eyeUp);
+    c.eye.addEventListener('pointercancel', eyeUp);
+    c.eye.addEventListener('click', e => { if (ed && e.detail === 0) { ed.peek[s] = true; fillNum(s, true); c.num.focus(); } });
+  }
+  addEventListener('pointerup', stopRepeat);
+  addEventListener('pointercancel', stopRepeat);
+  $('qin').addEventListener('input', () => {
+    if (!ed) return;
+    const q = $('qin').value.replace(/[\r\n]+/g, ' ').trim().slice(0, MAX_Q);
+    config.question = q === t(`idea.${config.idea}.q`) ? null : q;
+    saveConfig(); render(); fitEdit();
+  });
+  $('qin').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); closeEdit(); } });
+  $('done').addEventListener('click', () => { if (!settling()) closeEdit(); });
+  // A tap on a box puts it in focus: the outline of a hold goes.
+  addEventListener('focusin', e => {
+    for (const el of document.querySelectorAll('.held')) if (el !== e.target) el.classList.remove('held');
+    const w = e.target;
+    if (w.classList && w.classList.contains('word') && !w.dataset.seen) { w.dataset.seen = '1'; setTimeout(() => { if (document.activeElement === w) w.select(); }, 0); }
+  });
+
+  // ---- Ideas: a pair fills the question, both words, and both emoji, and starts both cards at 0
+  for (const i of IDEAS) {
+    const b = document.createElement('button'), em = document.createElement('span'), pn = document.createElement('span');
+    b.type = 'button'; b.className = 'idea'; b.dataset.idea = i.key;
+    em.className = 'em'; em.setAttribute('aria-hidden', 'true');
+    for (const s of SIDES) { const x = document.createElement('span'); x.textContent = i.emoji[s]; em.appendChild(x); }
+    pn.className = 'pn'; pn.textContent = t(`idea.${i.key}.name`);
+    b.append(em, pn);
+    b.addEventListener('click', () => { if (!settling()) pickIdea(i.key); });
+    $('idea-grid').appendChild(b);
+  }
+  function openIdeas() {
+    if (!ed || settling()) return;
+    setView('ideas');
+    $('idea-grid').scrollTop = 0;
+    if ($('ideas-btn').matches(':focus-visible')) ($('idea-grid').querySelector(`[data-idea="${config.idea}"]`) || $('idea-grid').firstElementChild).focus();
+  }
+  function backToEdit(focus) {
+    setView('edit');
+    fillEdit(true);
+    fitEdit();
+    focus.focus({ preventScroll: true });
+  }
+  function pickIdea(key) {
+    if (!ed) return;
+    for (const s of SIDES) clearTimeout(ed.timers[s]);
+    config.idea = key; config.question = null;
+    for (const s of SIDES) { config[s] = { word: null, emoji: null, picked: false }; edit[s].word.removeAttribute('data-seen'); }
+    state = { a: 0, b: 0, undo: state.undo };
+    ed.base = baseOf(); ed.zeroed = { a: false, b: false }; ed.touched = { a: false, b: false };
+    save(); saveConfig();
+    backToEdit($('done'));
+    render();
+  }
+  $('ideas-btn').addEventListener('click', openIdeas);
+  $('ideas-cancel').addEventListener('click', () => { if (!settling()) backToEdit($('ideas-btn')); });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || view === 'face') return;
+    e.preventDefault();
+    if (view === 'ideas') backToEdit($('ideas-btn')); else closeEdit();
+  });
+
+  // ---- Views. Edit and Ideas need room for a while: the window grows to fit them, then goes back.
+  function setView(v) {
+    const was = view;
+    view = v;
+    if (v !== was) viewAt = now();
+    for (const id of ['face', 'edit', 'ideas']) $(id).classList.toggle('on', id === v);
+    if (v === 'edit') Board21.window.setMinSize(360, 280);
+    else if (v === 'ideas') Board21.window.setMinSize(400, 300);
+    else if (was !== 'face') Board21.window.setMinSize(null, null);
+    Board21.window.setDragFromContent(v !== 'edit');   // (typing)
+    render();
+    fitSoon();
+  }
+
+  // ---- Sound: on until a teacher unticks it. A short rising note for each vote, higher for the second card, and three
+  // notes for the reveal. Made here with Web Audio, and started by the first tap in the window (browsers allow sound
+  // only after one).
+  const Sound = (() => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    let ctx = null;
+    function note(at, f, len, vol, bend) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(f, at);
+      if (bend) o.frequency.exponentialRampToValueAtTime(f * bend, at + 0.085);
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + len + 0.02);
+    }
+    const ok = () => config.sound && ctx && !document.hidden;
+    return {
+      wake() {
+        if (!config.sound || !AC || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
+        try {
+          if (!ctx || ctx.state === 'closed') ctx = new AC();
+          if (ctx.state !== 'running') ctx.resume().catch(() => {});
+        } catch (e) { ctx = null; /* no sound on this device */ }
+      },
+      vote(s) { if (!ok()) return; try { note(ctx.currentTime + 0.01, s === 'a' ? 523.25 : 659.25, 0.12, 0.13, 1.18); } catch (e) { /* no sound */ } },
+      rising() { if (!ok()) return; try { const t0 = ctx.currentTime + 0.01; [523.25, 659.25, 783.99].forEach((f, i) => note(t0 + i * 0.12, f, 0.5, 0.13)); } catch (e) { /* no sound */ } },
+      sample() { this.wake(); if (ctx) Promise.resolve(ctx.state === 'running' || ctx.resume()).then(() => this.vote('a'), () => {}); },
+      stop() { if (ctx) ctx.close().catch(() => {}); ctx = null; }
+    };
+  })();
+  for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(type, () => Sound.wake(), true);
+
+  // ---- The window menu
+  Board21.on('menu', id => {
+    id = String(id);
+    if (id === 'done') { if (view !== 'face') closeEdit(); }
+    else if (id === 'undo') undo();
+    else if (id === 'clear') startOver();
+    else if (id === 'edit') openEdit(null, 'menu');
+    else if (id === 'pause') { config.paused = !config.paused; saveConfig(); render(); }
+    else if (id === 'votes') {
+      config.showVotes = !config.showVotes; saveConfig();
+      if (config.showVotes) reveal(); else { stopReveal(); revealed = false; }
+      render();
+    } else if (id === 'percent') { if (config.showVotes) { config.showPercent = !config.showPercent; saveConfig(); render(); } }
+    else if (id === 'sound') { config.sound = !config.sound; saveConfig(); render(); if (config.sound) Sound.sample(); else Sound.stop(); }
+    else if (id.startsWith('pair:') && Object.prototype.hasOwnProperty.call(PAIRS, id.slice(5))) { config.pair = id.slice(5); saveConfig(); render(); }
+  });
+
+  // ---- Changed in another copy of the board (the smartboard and a laptop), or by an import
+  Board21.on('data', d => { state = readState(d); if (disp) stopReveal(); render(); });
+  Board21.on('config', c => { config = readConfig(c); if (!config.sound) Sound.stop(); render(); fitSoon(); });
+  // A locked board: no hold, and Edit closes.
+  Board21.on('lock', on => {
+    locked = !!on;
+    if (locked) { for (const p of press.values()) stopHold(p); if (view !== 'face') closeEdit(); }
+    render();
+  });
+
+  // ---- The board's own buttons and padlocks over the window: the cards keep clear of them
+  function fitCorners() {
+    const w = Board21.context && Board21.context.window, c = w && w.corners;
+    const px = v => Math.min(2000, Math.max(0, Number(v) || 0));
+    const low = c && (px(c.left) || px(c.right)) ? px(c.height) : 0;
+    const top = c && c.top && (px(c.top.left) || px(c.top.right)) ? px(c.top.height) : 0;
+    const s = document.documentElement.style;
+    s.setProperty('--low', low + 'px'); s.setProperty('--top', top + 'px');
+    fitSoon();
+  }
+  Board21.on('resize', fitCorners);
+
+  async function start() {
+    const ctx = await Board21.ready();
+    state = readState(ctx.data);
+    config = readConfig(ctx.config);
+    locked = !!ctx.locked;
+    fitCorners();
+    setView('face');
+    render();
+    fit();
+  }
+  start();
+</script>
+</body>
+</html>

@@ -290,7 +290,7 @@ footer.end b { color: var(--ink); }
   <header><h2>Start in three taps</h2><p>There’s nothing to install, no account, and no Save button. Every change is saved on the device as you work.</p></header>
   <ol class="steps">
     <li><h3>Open 21Board</h3><p>Open it from your Apps menu. A new board says <b>Welcome to 21Board!</b> Tap <b>Get started</b>, or open or sync a board you have.</p><img src="shots/welcome.jpg" width="1312" height="808" loading="lazy" alt="Welcome to 21Board! above four languages and three big buttons, Open an old board, Sync your board, and Get started."></li>
-    <li><h3>Tap [W]</h3><p>The Widget Picker sits in both bottom corners, so you can reach it from either side of the board. <b>Settings</b> is the gear in its bottom row. [H] opens this guide.</p><img src="shots/picker.jpg" width="990" height="892" loading="lazy" alt="The Widget Picker open, with 17 colorful widget tiles and a row of buttons below: Help, Export, Import, Lock, Full screen, Settings, and the page control."></li>
+    <li><h3>Tap [W]</h3><p>The Widget Picker sits in both bottom corners, so you can reach it from either side of the board. <b>Settings</b> is the gear in its bottom row. [H] opens this guide.</p><img src="shots/picker.jpg" width="990" height="892" loading="lazy" alt="The Widget Picker open, with 18 colorful widget tiles and a row of buttons below: Help, Export, Import, Lock, Full screen, Settings, and the page control."></li>
     <li><h3>Tap a widget</h3><p>It opens in its own window. Open as many as you like, and come back to them tomorrow just as you left them.</p><img src="shots/w-timer.jpg" width="1280" height="960" loading="lazy" alt="A Timer window counting down from 5 minutes, with Reset, Pause, and +1:00."></li>
   </ol>
 </section>
@@ -302,7 +302,7 @@ footer.end b { color: var(--ink); }
       <div class="grp"><h3>Time</h3><div class="tiles">{{tile:timer}}{{tile:stopwatch}}{{tile:task-timer}}{{tile:clock}}{{tile:calendar}}</div></div>
       <div class="grp"><h3>Words and pictures</h3><div class="tiles">{{tile:notes}}{{tile:youtube-player}}</div></div>
       <div class="grp"><h3>Math and chance</h3><div class="tiles">{{tile:calculator}}{{tile:dice}}{{tile:name-picker}}</div></div>
-      <div class="grp"><h3>Routines</h3><div class="tiles">{{tile:traffic-light}}{{tile:first-then-board}}{{tile:todo}}{{tile:zones-check-in}}{{tile:weather}}</div></div>
+      <div class="grp"><h3>Routines</h3><div class="tiles">{{tile:traffic-light}}{{tile:first-then-board}}{{tile:todo}}{{tile:zones-check-in}}{{tile:this-or-that}}{{tile:weather}}</div></div>
       <div class="grp"><h3>District apps</h3><div class="tiles">{{tile:21sketch}}{{tile:21doccam}}</div></div>
     </div>
   </div>
@@ -414,7 +414,7 @@ footer.end b { color: var(--ink); }
     </div>
   </article>
 
-  <h3 class="gtitle">Routines <span>Traffic Light, First/Then Board, To Do, Zones Check-In, Weather</span></h3>
+  <h3 class="gtitle">Routines <span>Traffic Light, First/Then Board, To Do, Zones Check-In, This or That, Weather</span></h3>
 
   <article class="w" id="w-traffic-light">
     <figure class="shot"><img src="shots/w-traffic-light.jpg" width="1460" height="586" loading="lazy" alt="A traffic light on its side with yellow lit, beside an amber Timer."></figure>
@@ -467,6 +467,16 @@ footer.end b { color: var(--ink); }
       <div><h4>Try it</h4><ol><li>Students tap their zone’s card as they come in.</li><li>Tap − on a card to take back a wrong tap.</li><li>Tap <b>Ideas</b> for ways to calm down or wake up, with a breathing circle.</li><li>Tap <b>Zones Check-In ⌄</b> › <b>Edit…</b> to set your class size.</li></ol></div>
       <div><h4>Ideas for class</h4><ul class="ideas"><li><span class="grade">K–2</span><span>Morning arrival. Each student taps a card before sitting down.</span></li><li><span class="grade">3–5</span><span>Check in again after recess. <b>Start over</b> is in the menu.</span></li><li><span class="grade">6–8</span><span>Turn off <b>Show counts</b>, so no one sees how many chose each zone.</span></li><li><span class="grade">Any</span><span>Open <b>Ideas</b> for the zone most students chose, and breathe with the circle together.</span></li></ul></div>
       <div><h4>Good to know</h4><ul class="good"><li>Make the window wide and the zones line up in one row. <b>Zoom to fill</b> puts them in every student’s reach.</li><li>Counts clear each new day. Turn off <b>Clear each day</b> in the menu to keep them.</li><li>Counts are only stored on your computer and your school Google Drive.</li><li>A <b>Blank template</b> never keeps the counts.</li><li>In <b>Zones Check-In ⌄</b>, <b>Language</b> puts its words in Spanish, Russian, or Ukrainian.</li></ul></div>
+    </div>
+  </article>
+
+  <article class="w" id="w-this-or-that">
+    <figure class="shot"><img src="shots/w-this-or-that.jpg" width="916" height="688" loading="lazy" alt="This or That asking Which pet is best?, with a blue Dogs card at 7 votes beside an orange Cats card at 5, and a split bar above them, longer on the blue side."><img src="shots/w-this-or-that-edit.jpg" width="916" height="688" loading="lazy" alt="The same window in Edit. The question and the words Dogs and Cats sit in dashed boxes. Each card has its emoji with a pencil, and − 7 + or − 5 + under it. Ideas and Done are beside the question."><img src="shots/w-this-or-that-ideas.jpg" width="916" height="688" loading="lazy" alt="Ideas, with tiles for ready-made pairs, each two emoji over a name: Dogs or cats, Summer or winter, Pizza or tacos, Books or movies, Fact or opinion, True or false, and more."></figure>
+    <div class="txt">
+      <div class="head">{{icon:this-or-that}}<div><h3>This or That</h3><p>A quick class vote between two choices.</p></div></div>
+      <div><h4>Try it</h4><ol><li>Open This or That. It asks <b>Which pet is best?</b></li><li>Students tap the card they pick. Each tap is one vote.</li><li>Hold a card for 2 seconds. Type your question and words right on the cards.</li><li>Tap <b>Ideas</b> for a ready-made pair, then <b>Done</b>.</li></ol></div>
+      <div><h4>Ideas for class</h4><ul class="ideas"><li><span class="grade">K–2</span><span><b>Dogs or cats</b>. Count the votes together.</span></li><li><span class="grade">3–5</span><span>Turn off <b>Show votes</b> while students vote. Turn it back on for the big reveal.</span></li><li><span class="grade">6–8</span><span><b>Fact or opinion</b>. Read a sentence aloud and let the class vote.</span></li><li><span class="grade">Any</span><span>A quick check with <b>True or false</b>. Type your own question.</span></li></ul></div>
+      <div><h4>Good to know</h4><ul class="good"><li>With <b>Show votes</b> off, a tap shows a check mark. Turn it on and both counts climb to the result.</li><li><b>Pause voting</b> stops taps. The title bar says <b>Paused</b>.</li><li>A new word or a pair from <b>Ideas</b> starts at 0 votes. Fix a count with − and +.</li><li>Type a word and a matching emoji appears. Tap the emoji to pick your own.</li><li><b>Edit…</b> is also in <b>This or That ⌄</b>.</li><li><b>Undo</b> takes back a vote, <b>Start over</b>, or a whole visit to Edit.</li><li>Pick from four color pairs in the menu, such as <b>Purple and green</b>.</li><li>A locked board still takes votes. <b>Undo</b>, <b>Start over</b>, and <b>Edit…</b> wait until you unlock.</li><li>Votes are only stored on your computer and your school Google Drive.</li><li>A <b>Blank template</b> never keeps the votes.</li><li>In <b>This or That ⌄</b>, <b>Language</b> puts its words in Spanish, Russian, or Ukrainian. Words you typed stay as you typed them.</li></ul></div>
     </div>
   </article>
 

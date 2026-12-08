@@ -139,9 +139,9 @@ module.exports = T => {
     await check('the right corner’s panel');
     await page.locator('#panel').screenshot({ path: OUT + 'widget-picker-right.png' });
     // 200% on 1366 × 768: the panel is drawn as big as the screen's height allows, and still fits on the screen. Where
-    // five columns would need four rows, it has six (since the Zones Check-In, 2026.11.20-1): a teacher's 17 tiles (with
-    // the Stopwatch, and without the Noise Meter, which is Developer mode's for now) are three rows, all in view. Developer
-    // mode's 21 are four, and the tiles scroll.
+    // five columns would need four rows, it has six (since the Zones Check-In, 2026.11.20-1): a teacher's 18 tiles (with
+    // the Stopwatch and This or That, and without the Noise Meter, which is Developer mode's for now) are three rows, all
+    // in view. Developer mode's 22 are four, and the tiles scroll.
     await page.evaluate(() => window.__board21.setBoardScale(2)); await page.waitForTimeout(300);
     await openPicker('left');
     await check('200%');

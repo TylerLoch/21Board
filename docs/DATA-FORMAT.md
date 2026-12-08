@@ -790,6 +790,18 @@ The Zones Check-In (`zones-check-in`) saves `{ day, counts: { blue, green, yello
 the last change, `YYYY-MM-DD`. `undo` is up to 20 earlier counts, each `[blue, green, yellow, red]`. Its config is
 `{ classSize, showCounts, daily, sound }`. `sound` is on unless it's `false`.
 
+This or That (`this-or-that`) saves `{ a, b, undo }`. `a` and `b` are each card's votes, whole numbers from 0 to 9999.
+`undo` is up to 20 earlier steps, oldest first: `{ a, b }` for a vote or Start over, and `{ a, b, setup }` for a whole
+visit to Edit, `setup` being `{ idea, question, a, b }` as in its config. Its config is `{ idea, question, a, b, pair,
+paused, showVotes, showPercent, sound }`. `idea` is the key of the ready-made pair the words come from, such as `pets`
+or `truefalse`. `question` is `null` for the idea's question in the window's language, `""` for none, or the question
+as typed, 120 characters at most. `a` and `b` are each card's `{ word, emoji, picked }`. `word` is `null` for the idea's
+word, `""` for none, which shows This or That, or the word as typed, 40 characters at most. `emoji` is `null` for the
+idea's. `picked: true` means the teacher chose the emoji, so a typed word no longer suggests one. `pair` is `"bo"`,
+`"pg"`, `"pt"`, or `"rb"`, for Blue and orange, Purple and green, Pink and teal, and Red and blue. `showVotes` and
+`sound` are on unless they're `false`. `paused` and `showPercent` are on only when `true`. Anything else reads as the
+first idea, the first pair, and 0 votes.
+
 The Timer (`timer`) saves `{ duration, remaining, endsAt, endedAt, startedOn, undo }`, in ms. `endsAt` is when it ends while
 running, else `null`. `endedAt` is when its time ran out, at time's up. `startedOn` is the device where Start was tapped,
 its Board Sync key, while it runs or shows Time's up with Board Sync on. A time's up from before today, by `endedAt` or an `endsAt` that

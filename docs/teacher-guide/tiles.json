@@ -70,6 +70,13 @@
   "description": "Check in on how your class feels."
  },
  {
+  "id": "this-or-that",
+  "name": "This or That",
+  "color": "#c2410c",
+  "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"2.5\" y=\"5\" width=\"8.5\" height=\"14\" rx=\"2\"/><rect x=\"13\" y=\"5\" width=\"8.5\" height=\"14\" rx=\"2\"/><path d=\"M4.6 12.2l1.6 1.6 2.6-3.2\"/><circle cx=\"17.25\" cy=\"12\" r=\"2\"/></svg>",
+  "description": "Ask the class to pick one of two."
+ },
+ {
   "id": "dice",
   "name": "Dice",
   "color": "#a16207",
