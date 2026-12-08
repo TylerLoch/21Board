@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.08-4';
-  const BOARD_BUILD = 'c0025ea3';
+  const BOARD_BUILD = '00746ed4';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -13855,11 +13855,13 @@
       t.appendChild(row);
       const a = document.createElement('a'), { label, href, onClick } = opts.link;
       a.textContent = label; a.href = href; a.target = '_blank'; a.rel = 'noopener';
-      // A middle click opens it too. A second tap while the message goes opens nothing more.
+      // A middle click opens it too. A second tap opens nothing more. (A first one works as the message fades, as its
+      // buttons do.)
+      let used = false;
       const go = e => {
         if (e.type === 'auxclick' && e.button !== 1) return;
-        if (t.classList.contains('out')) { e.preventDefault(); return; }
-        remove(); if (onClick) onClick();
+        if (used) { e.preventDefault(); return; }
+        used = true; remove(); if (onClick) onClick();
       };
       a.addEventListener('click', go); a.addEventListener('auxclick', go);
       row.appendChild(a);

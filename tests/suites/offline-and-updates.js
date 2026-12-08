@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, fillNote, DEV_WIDGET, eventually, STORAGE_FAULTS, NP_STYLES,
     storedRecords, release, stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, endWelcome, TESTS_DIR, BASE,
-    lockBoard, unlockBoard, setCornerClock
+    lockBoard, unlockBoard, setCornerClock, setTheme, contrast
   } = T;
   // The What’s New page, linked from both update messages. Its address is routed and aborted: no test reaches it.
   const WHATS_NEW = 'https://static.ccsd21.org/21board/whatsnew/';
@@ -431,14 +431,15 @@ module.exports = T => {
     const shown = async p => { await settings(p); const t = await p.locator('#settings .about').innerText(); await p.keyboard.press('Escape'); return t; };
     const prompt = p => p.locator('.toast', { hasText: 'A new version of 21Board is ready.' });
     const offered = () => both(p => p.waitForFunction(() => !!window.__board21.state.sw.updateReady && !!document.querySelector('.toast'), null, { timeout: 20000 }));
-    // Every tab on that release, in all four parts, with the board up. Returns how long it took.
-    const allOn = async (v, ms = 20000) => {
-      const t0 = Date.now(), want = `${v} ${v} ${v} ${v}`;
+    // Every tab on that release, in all four parts, with the board up. Returns how long it took. (pages: the tabs, a and
+    // b unless given.)
+    const allOn = async (v, ms = 20000, pages = [a, b]) => {
+      const t0 = Date.now(), want = `${v} ${v} ${v} ${v}`, each = fn => Promise.all(pages.map(fn));
       for (;;) {
-        const now = await both(p => parts(p).catch(() => 'starting'));
-        if (now.every(x => x === want) && (await both(p => p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false))).every(Boolean)) return Date.now() - t0;
+        const now = await each(p => parts(p).catch(() => 'starting'));
+        if (now.every(x => x === want) && (await each(p => p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false))).every(Boolean)) return Date.now() - t0;
         if (Date.now() - t0 > ms) return `never (${now.join(' | ')})`;
-        await a.waitForTimeout(100);
+        await pages[0].waitForTimeout(100);
       }
     };
     const noteText = p => p.frameLocator('.win[data-ikey="notes:1"] iframe').locator('#t').inputValue();
@@ -576,17 +577,6 @@ module.exports = T => {
       });
     }, null, { timeout: 5000 }).catch(() => []);
     const WORDS = 'A new version of 21Board is ready.', LINK = `link What’s New ${WHATS_NEW} _blank noopener`;
-    // Every board tab on that release, in all four parts, with the board up (as allOn above).
-    const allOnW = async (v, ms = 20000) => {
-      const t0 = Date.now(), want = `${v} ${v} ${v} ${v}`;
-      for (;;) {
-        const now = await Promise.all(boards.map(p => parts(p).catch(() => 'starting')));
-        const up = await Promise.all(boards.map(p => p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false)));
-        if (now.every(x => x === want) && up.every(Boolean)) return Date.now() - t0;
-        if (Date.now() - t0 > ms) return `never (${now.join(' | ')})`;
-        await boards[0].waitForTimeout(100);
-      }
-    };
     const w = await board();
     await w.evaluate(() => window.__board21.openWidget('dice'));
     const k = await board('?kiosk=yes');
@@ -631,23 +621,52 @@ module.exports = T => {
     const l = await board();
     await ready(l);
     const madeLocked = await look(l);
-    ok(madeLocked.join(' | ') === WORDS, `a tab opened on the locked board: its message shows the words only, with no What’s New (${madeLocked.join(' | ')})`);
+    ok(seen.includes(LINK) && madeLocked.join(' | ') === WORDS, `a tab opened on the locked board: its message shows the words only, with no What’s New (${madeLocked.join(' | ')})`);
     await unlockBoard(l);
     await l.close(); boards.splice(boards.indexOf(l), 1);
     // A tap on What’s New: one new tab asks for the page, with no way back to the board, and every tab starts again on
     // the new version.
     const n = await board();
     await ready(n);
+    // Later under a mouse or touchpad: its words stay clear, on the dark message (light theme) and the light one (dark).
+    const hoverLater = async p => {
+      await msg(p).locator('button.quiet').hover({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(250);   // (its color fades in)
+      return msg(p).evaluate(t => {
+        const b = t.querySelector('button.quiet'), nums = c => c.match(/[\d.]+/g).map(Number);
+        const [r, g, bl, al = 1] = nums(getComputedStyle(b).backgroundColor), under = nums(getComputedStyle(t).backgroundColor);
+        return [getComputedStyle(b).color, `rgb(${[r, g, bl].map((c, i) => Math.round(c * al + under[i] * (1 - al))).join(', ')})`];
+      }, null, { timeout: 5000 }).catch(() => null);
+    };
+    const onDark = await hoverLater(n);
+    await setTheme(n, 'dark');
+    const clear = [onDark, await hoverLater(n)].map(c => c ? contrast(...c).toFixed(1) : '0');
+    ok(clear.every(c => +c >= 4.5), `Later under the mouse keeps its words clear, on the dark message and the light one (${clear.join(' and ')} to 1)`);
     await msg(n).locator('a').click({ timeout: 5000 }).catch(() => {});
-    const tookW = await allOnW('w2');
+    const tookW = await allOn('w2', 20000, boards);
     await eventually(async () => extra().length > 0 && asked.length > 0, 3000);
     let opener = await openerOf(extra()[0]);
     ok(extra().length === 1 && asked[0] === WHATS_NEW && opener === 'none' && tookW < 8000,
       `What’s New opens the page in one new tab, with no way back to the board, and in the same tap every tab starts again on the new version (${JSON.stringify({ tabs: extra().length, asked, opener, took: tookW })})`);
     for (const t of extra()) await t.close();
     asked.length = 0;
-    // The board not all saved: the page still opens, and “Update 21Board now?” asks first.
+    // A tap as the message goes by itself (its time is up, and it fades): What’s New still opens the page and updates,
+    // as Update does. A second tap opens nothing more.
     deploy('wn', { version: 'TEST-3', change: marked('w3') });
+    await updateCheck(n);
+    await ready(n);
+    const at = await msg(n).locator('a').boundingBox({ timeout: 5000 }).catch(() => null);
+    await msg(n).evaluate(t => t.remove2(), null, { timeout: 5000 }).catch(() => {});
+    await n.waitForTimeout(60);
+    if (at) await n.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2);
+    const tookF = await allOn('w3', 20000, boards);
+    await eventually(async () => extra().length > 0 && asked.length > 0, 3000);
+    ok(!!at && extra().length === 1 && asked[0] === WHATS_NEW && tookF < 8000,
+      `a double tap on What’s New as the message goes by itself opens the page in one new tab, and every tab starts again on the new version (${JSON.stringify({ tabs: extra().length, asked, took: tookF })})`);
+    for (const t of extra()) await t.close();
+    asked.length = 0;
+    // The board not all saved: the page still opens, and “Update 21Board now?” asks first.
+    deploy('wn', { version: 'TEST-4', change: marked('w4') });
     await updateCheck(n);
     await ready(n);
     await n.evaluate(() => { window.__same = 1; window.__failPut = 'unnamed'; window.__board21.setRect('dice:1', { x: 140, y: 90, w: 320, h: 260 }); });
@@ -1126,6 +1145,14 @@ module.exports = T => {
     const opener = await openerOf(tabs[0]);
     const gone = await eventually(async () => !(await page.locator('#toasts .toast', { hasText: 'Updated to' }).count()), 2000);
     ok(tabs.length === 1 && asked[0] === WHATS_NEW && opener === 'none' && gone, `a tap on What’s New opens the page in a new tab, with no way back to the board, and the message goes (${JSON.stringify({ tabs: tabs.length, asked, opener, gone })})`);
+    // A board locked overnight: the next version’s note shows its words only, with nothing to open.
+    for (const t of tabs) await t.close();
+    await lockBoard(page, 'all');
+    await page.evaluate(([k, old]) => localStorage.setItem(k, old), [KEY, OLD]);
+    await page.reload(); await boardUp(page); await settle(page);
+    const lockedLinks = await page.locator('#toasts .toast', { hasText: 'Updated to' }).evaluateAll(ts => ts.map(t => t.querySelectorAll('a').length));
+    ok(look.length === 1 && look[0].link === `What’s New ${WHATS_NEW} _blank noopener` && (await said(page)).join(' | ') === NOTE && lockedLinks.join() === '0',
+      `on a locked board it shows its words only, with no What’s New (${(await said(page)).join(' | ') || 'nothing'}; ${lockedLinks.length ? lockedLinks[0] + ' links' : 'no message'})`);
     await ctx.close();
 
     // ---- a later release recorded (a device that ran a test build, then this one): said as well
@@ -1191,7 +1218,7 @@ module.exports = T => {
     page = await open(ctx, BASE + '?kiosk=yes'); await settle(page);
     ok(await page.evaluate(() => document.body.classList.contains('kiosk')) && (await said(page)).join(' | ') === NOTE, `kiosk mode says it too (${(await said(page)).join(' | ') || 'nothing'})`);
     const kiosk = await page.locator('#toasts .toast', { hasText: 'Updated to' }).evaluateAll(ts => ts.map(t => t.querySelectorAll('a').length));
-    ok(kiosk.join() === '0', `with no What’s New, as a kiosk can’t open a tab (${kiosk.length ? kiosk[0] + ' links' : 'no message'})`);
+    ok(look.length === 1 && look[0].link === `What’s New ${WHATS_NEW} _blank noopener` && kiosk.join() === '0', `with no What’s New, as a kiosk can’t open a tab (${kiosk.length ? kiosk[0] + ' links' : 'no message'})`);
     await ctx.close();
 
     // ---- the widget dev window and the widget lab: their test board says nothing and records nothing; the board then does
