@@ -83,7 +83,7 @@ Board21.words({
     'menu.emoji': { note: 'Menu row with a check. Shows each item’s emoji between its checkbox and its name. On at first.', en: 'Emoji symbols' },
     'menu.uncheck': { note: 'Menu row. Every checked item goes back to unchecked.', en: 'Uncheck all' },
     'menu.clear': { note: 'Menu row. Asks, then removes every checked item.', en: 'Clear checked…' },
-    'toast.max': { note: 'Message on the board when pasted lines would make more items than a list can hold, 60. The lines past that are left out.', en: { one: 'At most {n} item.', other: 'At most {n} items.' } }
+    'toast.max': { note: 'Message on the board when pasted lines would make more items than a list can hold. {n} is 60, the most it holds. The lines past that are left out.', en: { one: 'Added the first {n}.', other: 'Added the first {n}.' } }
   }
 });
 // Common words used here (edit them in sdk/board21.js):

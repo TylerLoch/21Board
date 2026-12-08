@@ -1489,8 +1489,9 @@ module.exports = T => {
 
     // ---- 8. Every other widget that reads corners reads it only while its window fills the board, so in a window dragged
     // under the board's buttons it is drawn exactly as before: every element where it was when the board sent no corners to
-    // such a window. Size 200%, the clock on, unlocked and locked. And no widget but the Zones Check-In and the SDK
-    // Playground (which shows what it hears) reads corners without maximized beside it.
+    // such a window. Size 200%, the clock on, unlocked and locked. And no widget but the Zones Check-In, the SDK
+    // Playground (which shows what it hears), and To Do reads corners without maximized beside it. To Do keeps its list
+    // clear of ▦ in any window, so a list grown to the board's edge never hides Add item.
     await part('Other widgets', async () => {
       // (Animations and transitions stopped, so an idle animation, such as the First/Then Board's, doesn't move anything.)
       const layout = k => page.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => {
@@ -1539,7 +1540,7 @@ module.exports = T => {
       const readers = [];
       for (const d of fs.readdirSync(path.join(ROOT, 'widgets'))) {
         const f = path.join(ROOT, 'widgets', d, 'index.html');
-        if (!fs.existsSync(f) || ['zones-check-in', 'sdk-playground'].includes(d)) continue;
+        if (!fs.existsSync(f) || ['zones-check-in', 'sdk-playground', 'todo'].includes(d)) continue;
         fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => { if (/\.corners\b/.test(line) && !/maximized/.test(line)) readers.push(`${d}:${i + 1}`); });
       }
       ok(!readers.length, `no other widget reads corners without maximized beside it (${readers.join(', ') || 'none'})`);

@@ -15,12 +15,12 @@
 const VERSION = '2026.12.07-7';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '8d3123c3';
+const BUILD = 'dfa297bf';
 const FILES = {
-  './': '19d7148302c04dd0',
-  'index.html': '19d7148302c04dd0',
-  'board.js': '269da62984a7b374',
-  'board-words.js': 'f6c135b5633f72e9',
+  './': '899b583d025918a4',
+  'index.html': '899b583d025918a4',
+  'board.js': '24e5ea400522ce0d',
+  'board-words.js': 'c6dcf8f2a3542b8f',
   'sdk/board21.js': '8659a54caeac4849',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': 'f0549bface9f2412',
@@ -38,7 +38,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'a447d5d1a0cd227b',
+  'sdk/app.js': 'b5332727ac90586c',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': '44d9ee0e295a4a46',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -85,8 +85,8 @@ const FILES = {
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
-  'widgets/todo/index.html': '59aecbb916239571',
-  'widgets/todo/words.js': 'a265071e4401cce7',
+  'widgets/todo/index.html': 'ff650b904d419e25',
+  'widgets/todo/words.js': '89741aac544750b7',
   'widgets/name-picker/index.html': '539453809303eced',
   'widgets/name-picker/style-bigname.js': '6930076736447e0b',
   'widgets/name-picker/style-wheel.js': '0ec5c04897b187bf',

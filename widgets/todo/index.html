@@ -412,7 +412,7 @@
     it.name = name.textContent;
     commit();
     li.querySelector('.check').setAttribute('aria-label', labelOf(it));
-    fitSoon('grow');   // (a name typed onto another line grows the window)
+    keyed(); fitSoon('grow');   // (a name typed onto another line grows the window)
     // Its emoji, once typing stops: Board21.suggestEmoji, for an item with none, until one is picked.
     if (following(it)) suggestSoon(it.id);
   }
@@ -543,7 +543,7 @@
     clip(titleEl);
     if (!titleEl.textContent && titleEl.firstChild) titleEl.replaceChildren();
     title = titleEl.textContent;
-    commit(); fitSoon('grow');
+    commit(); keyed(); fitSoon('grow');
   });
   titleEl.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); const first = items[0]; if (first) focusName(rows.get(first.id).querySelector('.name'), null); else titleEl.blur(); }
@@ -820,17 +820,20 @@
   // The list's size, listF (the name's size, CSS px), is picked at load and whenever the teacher resizes the window. It
   // is the largest that
   //   - fits every item, wrapping long names, plus Add item, in the window's height (the title row too),
-  //   - keeps the longest word of each name on its line (and the title's); a word too wide for its line even at the
-  //     floor breaks inside its own name instead, and the rest of the list keeps its size,
+  //   - keeps every word whole: each name's longest word on its line, the title's too, and Add item on one line (wholeF),
   //   - keeps a short name (three words or fewer) on one line, where that size is still above the floor,
   //   - is no bigger than with three items (deleting items never makes the rest grow past it),
   //   - and is no bigger than 5.5% of the board's width (a comfortable largest size for a few items in a big window).
   // A change to the list (an item added, a name typed onto another line, Title, Numbers, or Emoji symbols turned on, new
-  // content from another tab or device) keeps that size and grows the window down by the room it needs, its left, top,
-  // and width kept, so nothing on screen moves. It may grow over a window below. Only when it can't grow (its bottom at
-  // the board's bottom edge, or filling the board) does the text shrink, just enough. The window never shrinks by
-  // itself, and a forced shrink undoes itself as items go, back to the list's size and never past it. While a name or
-  // the title is typed in, the text never grows. Below MIN_F, the smallest size, the list scrolls, as a last resort.
+  // content from another tab or device, or Unlock, which brings back Add item) keeps that size and grows the window down
+  // by the room it needs, its left, top, and width kept, so nothing on screen moves. It may grow over a window below.
+  // Only when it can't grow (its bottom at the board's bottom edge, or filling the board) does the text shrink, just
+  // enough. The window never shrinks by itself, and a forced shrink undoes itself as items go, back to the list's size
+  // and never past it. While a name or the title is typed in, and as the board locks, the text never grows.
+  // No word breaks in half, in any of these: a word too wide for its line shrinks the text just enough for it to fit
+  // whole (wholeF), and when it goes, the text settles back toward the list's size, never past it. A word typed in may
+  // break until typing stops, so nothing changes size on each key. Only at MIN_F, the smallest size, may a word break,
+  // and only there does the list scroll, as a last resort.
   // The floor is 1.93% of the board's width: 26 screen px on a 1366 × 768 Chromebook board, 37 on a 1920 × 1080 panel, at
   // any Size. A title that would take more than half the window's height at the floor is sized like a name. Every row
   // keeps room for ⋯ at its end while the board is unlocked, and the checkbox (with its number), the emoji, and ⋯ are at
@@ -838,7 +841,7 @@
   const K = { line: 1.22, pady: .24, padx: .34, box: 1, gap1: .28, emocol: 1.4, gap2: .26, slot: 1.15, title: 1.26, scroll: .28, row: 1.22 + .48, numgap: .3 };
   const FLOOR = 0.0193, MAX = 0.055, MIN_F = 10;
   const RANK = { keep: 1, grow: 2, pick: 3 };
-  let listF = null, curF = null, changed = false;
+  let listF = null, curF = null, changed = false, holdF = false;
   let fitMode = null, fitCheck = false, fitQueued = false, held = null;
   let lastW = -1, lastH = -1, lastZ = -1, lastB = -1;
   let grow = null, growSeq = 0;   // the window's own growth, asked of the board: { seq, w, from, want, timer }
@@ -893,6 +896,12 @@
   }
   const floorPx = () => FLOOR * boardW();
   const typing = () => { const a = document.activeElement; return document.hasFocus() && !!a && (a === titleEl || !!(a.classList && a.classList.contains('name'))); };
+  // Typing stops half a second after the last key, as for an emoji suggestion. Until then, a word in the name or title
+  // typed in (typedEl) may break. Then its words count too.
+  const PAUSE = 500;
+  let keyAt = -1e9, keyT = 0;
+  function keyed() { keyAt = performance.now(); clearTimeout(keyT); keyT = setTimeout(() => fitSoon('keep'), PAUSE + 20); }
+  const typedEl = () => (typing() && performance.now() - keyAt < PAUSE ? document.activeElement : null);
   const numbersOn = () => body.classList.contains('numbers');
   // The largest number's width at 1 px, in tabular figures: its column. (--numk)
   function numK() {
@@ -919,13 +928,16 @@
     const hit = 45 / zoom();   // (44 screen px, with room for the board rounding the zoom it sends)
     body.style.setProperty('--hit', hit + 'px');
     lastW = innerWidth; lastH = innerHeight; lastZ = zoom(); lastB = boardW();
-    const nk = numK();
+    const nk = numK(), hold = holdF;
+    holdF = false;
     if (how === 'pick' || listF == null) {
       const f = pick(hit, nk);
       if (f == null) return;
       listF = curF = f; apply(f); return;
     }
-    const cap = typing() ? Math.min(curF, listF) : listF;
+    // The list's size, with every word whole. While typing, or as the board locks, no bigger than it shows now.
+    let cap = Math.min(listF, wholeF(hit, nk, typedEl()));
+    if (hold || typing()) cap = Math.min(cap, curF);
     // A change to the list: the window grows by the room it needs, unless it fills the board. Until the board answers,
     // the text holds its size.
     const w = Board21.context && Board21.context.window;
@@ -954,34 +966,50 @@
     Board21.window.setSize(innerWidth, want, { inPlace: true });
     Board21.window.getInfo().then(info => { if (grow && grow.seq === seq && !(info && info.height > grow.from)) none(); }, none);
   }
+  // The room beside a row's name at size f, as the CSS draws it, and the largest f at which text w wide at 1 px fits on
+  // one line of that row.
+  function room(hit, nk) {
+    const W = scroller.clientWidth || innerWidth;
+    // The checkbox's column: its number (with Numbers on) and box, and at least 44 screen px wide. The emoji's column.
+    const checkW = (f, num = numbersOn()) => Math.max((K.padx + K.box + K.gap1) * f + (num ? (nk + K.numgap) * f : 0), hit);
+    const emoji = f => (config.emoji ? Math.max(K.emocol * f, hit - K.gap2 * f) + K.gap2 * f : 0);
+    // A name's row: the checkbox, the emoji, and ⋯'s room. Add item's words: beside the +, and past the emoji's column and
+    // the numbers' once there are items. (Counted in an empty list too, so the first item keeps them on one line.)
+    const beside = f => checkW(f) + emoji(f) + (locked ? K.padx * f : Math.max(K.slot * f, hit));
+    const addSide = f => checkW(f, !!config.numbers) + K.padx * f + emoji(f);
+    const across = (w, side = beside) => { let lo = 0, hi = W / Math.max(w, .01); for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (m * w * 1.015 + side(m) <= W) lo = m; else hi = m; } return lo; };
+    return { W, addSide, across };
+  }
+  // The largest size at which no word breaks in half: each name's longest word on its line, the title's too, and Add
+  // item's words on one line. In quarter px, and MIN_F at the least, the one size where a word may break. skip: a name or
+  // the title still typed in, whose words wait until typing stops.
+  function wholeF(hit, nk, skip) {
+    const r = room(hit, nk);
+    if (!r.W) return Infinity;
+    let f = Infinity;
+    for (const it of items) {
+      const li = rows.get(it.id), w = skip && li && li.contains(skip) ? 0 : wordW(it.name, 700);
+      if (w) f = Math.min(f, r.across(w));
+    }
+    if (config.title && title && skip !== titleEl) {
+      const w = wordW(title, 800) * (parseFloat(body.style.getPropertyValue('--tk')) || K.title);
+      if (w) f = Math.min(f, r.across(w, g => K.padx * 2 * g));
+    }
+    if (!locked) f = Math.min(f, r.across(textW(addBtn.querySelector('.words').textContent, 650) * .86, r.addSide));
+    return isFinite(f) ? Math.max(MIN_F, Math.floor(f * 4) / 4) : Infinity;
+  }
   // The list's size: the largest that shows everything, within the caps above.
   function pick(hit, nk) {
     const W = scroller.clientWidth || innerWidth, H = innerHeight - parseFloat(getComputedStyle($('app')).paddingTop) - parseFloat(getComputedStyle($('app')).paddingBottom);
     if (!W || !H) return null;
-    const n = items.length;
-    // The checkbox's column at size f: its number (with Numbers on) and box, and at least 44 screen px wide.
-    const checkW = (f, num = numbersOn()) => Math.max((K.padx + K.box + K.gap1) * f + (num ? (nk + K.numgap) * f : 0), hit);
-    // A row's width beside its name at size f: the checkbox, the emoji, and ⋯'s room (as the CSS draws them).
-    const beside = f => checkW(f) + (config.emoji ? Math.max(K.emocol * f, hit - K.gap2 * f) + K.gap2 * f : 0)
-      + (locked ? K.padx * f : Math.max(K.slot * f, hit));
-    // The largest f at which text w wide at 1 px fits on one line of its row.
-    const across = (w, side = beside) => { let lo = 0, hi = W / Math.max(w, .01); for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (m * w * 1.015 + side(m) <= W) lo = m; else hi = m; } return lo; };
+    const n = items.length, r = room(hit, nk);
     const floor = floorPx();
     let tk = K.title;
     if (config.title && title) { body.style.setProperty('--tk', tk); body.style.setProperty('--f', floor + 'px'); if (head.offsetHeight > H / 2) tk = 1; }
     body.style.setProperty('--tk', tk);
-    let wordF = Infinity;
-    for (const it of items) { const w = wordW(it.name, 700); if (w) { const f = across(w); if (f >= floor) wordF = Math.min(wordF, f); } }
-    if (config.title && title) { const w = wordW(title, 800) * tk; if (w) { const f = across(w, f => K.padx * 2 * f); if (f >= floor) wordF = Math.min(wordF, f); } }
+    const wordF = wholeF(hit, nk, null);
     let lineF = Infinity;
-    for (const it of items) if (short(it.name)) { const b = across(textW(it.name.trim(), 700)); if (b >= floor) lineF = Math.min(lineF, b); }
-    // Add item's words on one line: beside the +, and past the emoji's column and the numbers' once there are items. (Counted
-    // in an empty list too, so the first item keeps them on one line.)
-    if (!locked) {
-      const side = f => checkW(f, !!config.numbers) + K.padx * f + (config.emoji ? Math.max(K.emocol * f, hit - K.gap2 * f) + K.gap2 * f : 0);
-      const b = across(textW(addBtn.querySelector('.words').textContent, 650) * .86, side);
-      if (b >= floor) lineF = Math.min(lineF, b);
-    }
+    for (const it of items) if (short(it.name)) { const b = r.across(textW(it.name.trim(), 700)); if (b >= floor) lineF = Math.min(lineF, b); }
     const units = (Math.max(n, 3) + 1) * K.row + K.scroll + (config.title ? tk * K.line + K.pady * 2 + .05 : 0);
     const capF = H / units;
     let hi = Math.max(MIN_F, Math.min(capF, wordF, lineF, MAX * boardW())), best = MIN_F;
@@ -1014,7 +1042,8 @@
   Board21.on('resizeend', () => fitSoon('pick'));   // (only a teacher's drag sends it: the list's size is picked again)
   Board21.on('focus', () => { focused = true; body.classList.add('focused'); });
   Board21.on('blur', () => { focused = false; body.classList.remove('focused'); setActive(null); closeConfirm(); });
-  Board21.on('lock', on => { locked = !!on; abortDrag(); if (locked) { setActive(null); confirmEl.hidden = true; if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur(); } render('keep'); });
+  // Lock keeps the text's size. Unlock is a change to the list: Add item and ⋯ come back, and the window grows for them.
+  Board21.on('lock', on => { locked = !!on; abortDrag(); if (locked) { setActive(null); confirmEl.hidden = true; if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur(); } holdF = locked; render(locked ? 'keep' : 'grow'); });
   Board21.on('theme', () => applyAccent());
   Board21.on('data', d => { abortDrag(); const keep = document.activeElement; setContent(d); render('grow'); if (keep && keep.isConnected && document.activeElement !== keep) keep.focus({ preventScroll: true }); });
   Board21.on('config', c => { config = readConfig(c); render('grow'); });
