@@ -805,9 +805,9 @@ and not again until the room has stayed under the goal for 10 seconds.
 starts again only if the microphone is still allowed. If the microphone stops, it pauses, or says No microphone when
 none is left. A locked board keeps it listening, with no Pause, and its menu greyed.
 
-**No microphone, no tile.** The Widget Picker shows Noise Meter only on a device with a microphone, and checks again
-when one is plugged in or out. iPads always show it. A Noise Meter that arrives another way, such as by Board Sync,
-says No microphone and keeps its settings.
+**No microphone, no tile.** In Developer mode, the Widget Picker shows Noise Meter only on a device with a
+microphone, and checks again when one is plugged in or out. iPads always show it. A Noise Meter that arrives another
+way, such as by Board Sync, says No microphone and keeps its settings.
 
 **Saved.** Only its settings: the look, the goal, the room's quiet, and the sound. They save and sync like any widget's.
 The level is never saved, synced, in Board history, or in a `.21board` file.
