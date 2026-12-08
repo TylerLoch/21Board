@@ -98,7 +98,8 @@ b { font-weight: 800; color: var(--ui-ink); }
   .hero .wrap { grid-template-columns: minmax(0, 1fr) auto; }
   .hero .wrap > * { grid-column: 1 / -1; }
   .hero .wrap > .lede, .hero .wrap > .facts { grid-column: 1; }
-  .hero .wrap > .sticker { grid-column: 2; grid-row: 2; align-self: center; margin: 0 28px 0 0; }
+  /* (420px, not a percentage: then the column fits the sticker, and What's new? lands under its end.) */
+  .hero .wrap > .sticker { grid-column: 2; grid-row: 2; align-self: center; margin: 0 28px 0 0; max-width: 420px; }
   .hero .wrap > .sticker.news { grid-row: 3; justify-self: end; margin: 4px 52px 0 0; }
 }
 @media (prefers-reduced-motion: no-preference) {

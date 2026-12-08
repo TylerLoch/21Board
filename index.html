@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="af08102d">
+<html lang="en" data-build="bc0d2564">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -615,12 +615,12 @@
     .rl-txt { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
     .rl-lbl { font-size: 15px; font-weight: 500; }
     .rl-hint { font-size: 12.5px; margin-top: 2px; line-height: 1.35; }
-    .rl-chev { flex: 0 0 20px; height: 20px; }
+    .rl-chev { flex: 0 1 20px; min-width: 0; height: 20px; }
     .row .hint-link::before { content: " "; content: " " / ""; }
     .row .hint-link::after { content: attr(data-link); content: attr(data-link) / ""; visibility: hidden; }
     .row .hint-link::after, .row-link a { font-weight: 500; white-space: nowrap; }
     .row-link a { visibility: visible; pointer-events: auto; color: var(--primary); text-decoration: underline; text-underline-offset: 2px; border-radius: 4px; }
-    .row-link a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .row-link a:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
     .drawer { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 14px; }
     .drawer.inset { display: block; margin: 0 0 10px 2px; padding: 0 0 2px 14px; border-left: 2px solid var(--border); }
     .drawer[hidden] { display: none; }

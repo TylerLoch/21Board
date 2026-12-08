@@ -8,9 +8,10 @@
  * At 1366 × 768, 1920 × 1080 and 390 × 844, light and dark, it fails on: a console error, a page that scrolls
  * sideways, a screenshot that doesn't load or has no alt text, a link to a section that isn't there, a widget
  * tile with no section, widget icons of different sizes or at different places in their tiles, the page's Inter
- * face not loaded, or a chalkboard whose What’s new? sticker doesn't open the What’s New page in a new tab or covers
- * the headline, the lede, the facts, the YouTube sticker, or the board's screenshot. Screenshots of the first screen
- * go to dist/check/.
+ * face not loaded, or a chalkboard whose What’s new? sticker doesn't open the What’s New page in a new tab, covers
+ * the headline, the lede, the facts, the YouTube sticker, or the board's screenshot, or isn't under the YouTube
+ * sticker's right half. At 1366 and 1920 it also fails on facts that don't fit on one line. Screenshots of the first
+ * screen go to dist/check/.
  */
 'use strict';
 const { chromium } = require('playwright');
@@ -103,13 +104,19 @@ async function checkOne(browser, base, w, h, scheme) {
     if (!link) return null;
     const box = link.getBoundingClientRect(), over = q => box.left < q.right && q.left < box.right && box.top < q.bottom && q.top < box.bottom;
     const parts = [['the headline', '.hero h1'], ['the lede', '.hero .lede'], ['the facts', '.hero .facts'], ['the YouTube sticker', '.hero a[href*="youtube.com"]'], ['the screenshot', '.hero .screen']];
-    return { href: link.getAttribute('href'), target: link.target, rel: link.rel, covers: parts.filter(([, sel]) => { const e = document.querySelector(sel); return e && over(e.getBoundingClientRect()); }).map(([name]) => name) };
+    const yt = document.querySelector('.hero a[href*="youtube.com"]').getBoundingClientRect();
+    return { href: link.getAttribute('href'), target: link.target, rel: link.rel, covers: parts.filter(([, sel]) => { const e = document.querySelector(sel); return e && over(e.getBoundingClientRect()); }).map(([name]) => name),
+      under: box.top >= yt.bottom - 4 && box.left >= (yt.left + yt.right) / 2 && box.right <= yt.right, gap: Math.round(yt.right - box.right),
+      factLines: new Set([...document.querySelectorAll('.hero .facts > *')].map(f => Math.round(f.getBoundingClientRect().top))).size };
   });
   if (!news) fail(where, 'no What’s new? sticker on the chalkboard');
   else {
     if (news.href !== WHATS_NEW || news.target !== '_blank' || !/\bnoopener\b/.test(news.rel)) fail(where, `What’s new? goes to ${news.href} (target ${news.target}, rel ${news.rel}), not to ${WHATS_NEW} in a new tab`);
     else ok(`What’s new? opens ${WHATS_NEW} in a new tab`);
     if (news.covers.length) fail(where, 'What’s new? covers ' + news.covers.join(', ')); else ok('What’s new? covers nothing on the chalkboard');
+    if (!news.under) fail(where, `What’s new? isn’t under the YouTube sticker’s right half (its right edge ${news.gap}px in from the YouTube sticker’s)`); else ok(`What’s new? sits under the YouTube sticker’s right half (${news.gap}px in from its right edge)`);
+    // (The phone's facts wrap.)
+    if (w >= 1366 && news.factLines !== 1) fail(where, `the facts take ${news.factLines} lines, not one`); else if (w >= 1366) ok('the facts fit on one line');
   }
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: path.join(OUT, `${w}x${h}-${scheme}.png`) });

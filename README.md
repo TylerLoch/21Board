@@ -188,7 +188,7 @@ time Settings opens.
     when that would help. Storage used, kiosk mode, and *Erase everything* for every page.
   - **Developer:** Developer mode adds the SDK Playground and *Test a widget*, which runs an unregistered widget
     from a file you upload.
-- **About ▸** shows the version on its row, with *What’s new?* beside it. It opens the list of changes in a new tab.
+- **About ▸** shows the version on its row. *What’s new?* beside it opens the list of changes in a new tab.
   Inside: the 21 gear, who made 21Board, the version, where your work is stored, the licenses in full, credits, and
   the goat. The dev window shows only the version and where your work is stored.
 

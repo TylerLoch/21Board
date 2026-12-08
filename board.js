@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.08-4';
-  const BOARD_BUILD = 'af08102d';
+  const BOARD_BUILD = 'bc0d2564';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -6793,9 +6793,18 @@
       const closeBtn = $('[data-close]', this.el);
       closeBtn.innerHTML = svg('close');
       closeBtn.addEventListener('click', () => this.close(true));
+      // A group's link (settingsGroup) opens in a new tab, and nothing else happens. One tab at a time: a second tap,
+      // middle click, or Enter within a second opens nothing more, as after a hurried double tap.
+      let tabAt = -Infinity;
+      const newTab = e => {
+        if (e.type === 'auxclick' && e.button !== 1) return;
+        if (performance.now() - tabAt < 1000) e.preventDefault(); else tabAt = performance.now();
+      };
+      this.body.addEventListener('auxclick', e => { if (e.target.closest('a[data-act="new-tab"]')) newTab(e); });
       this.body.addEventListener('click', e => {
         const b = e.target.closest('[data-act]');
         if (!b || b.disabled) return;
+        if (b.dataset.act === 'new-tab') return newTab(e);
         // (Where it was before anything changed: Size changes the page before Settings is drawn again.)
         this.tapped = this.spot(b);
         try { this.act(b.dataset.act, b.dataset.val, b); } finally { this.tapped = null; }
@@ -7128,7 +7137,6 @@
           if (this.groups.has(val)) this.groups.delete(val); else { this.groups.add(val); LicenseText.again(val); }
           this.render();
           break;
-        case 'new-tab': break;   // a group's link (settingsGroup): the browser opens it, and nothing else happens
         case 'theme': updateSettings({ theme: val }); break;
         case 'accent': if (accentKey(val)) updateSettings(accentSet(val)); break;
         case 'accent-custom': this.picker($('#set-accent-custom', this.body)); break;   // (from the keyboard, as Background's, below)

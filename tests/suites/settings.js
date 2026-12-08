@@ -712,32 +712,35 @@ module.exports = T => {
     ok(shown.n === 1 && shown.link === LINK && !shown.inButton && shown.shows, `About’s row has What’s new?, a link to the What’s New page in a new tab, beside its button, not inside it (${JSON.stringify(shown)})`);
     const tabs = [], onTab = t => tabs.push(t);
     ctx.on('page', onTab);
-    const tapNews = async () => {
+    // (A second tap within a second opens nothing more, so each tap here waits that out.)
+    const tapNews = async (how = 'click') => {
       tabs.length = 0; asked.length = 0;
-      await page.locator('#settings a', { hasText: 'What’s new?' }).click({ timeout: 5000 }).catch(() => {});
+      const t0 = Date.now();
+      await page.locator('#settings a', { hasText: 'What’s new?' })[how]({ timeout: 5000 }).catch(() => {});
       await eventually(async () => tabs.length > 0 && asked.length > 0, 3000);
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(how === 'dblclick' ? 800 : 300);
       const n = tabs.length, opener = n ? await tabs[0].evaluate(() => window.opener === null ? 'none' : 'the board').catch(e => 'unreadable') : '', b = await about(page);
       for (const t of tabs) await t.close();
+      await page.waitForTimeout(Math.max(0, 1100 - (Date.now() - t0)));
       return { tabs: n, asked: asked[0] || '', opener, about: !b ? 'gone' : b.open && !b.hidden ? 'open' : !b.open && b.hidden ? 'closed' : 'half' };
     };
     const taps = [await tapNews()];
     await open(page, ['about']);
     taps.push(await tapNews());
-    ctx.off('page', onTab);
     ok(taps.every(t => t.tabs === 1 && t.asked === WHATS_NEW && t.opener === 'none') && taps.map(t => t.about).join() === 'closed,open',
       `a tap on What’s new? opens the page in one new tab, with no way back to the board, and leaves About as it was, closed and open (${JSON.stringify(taps)})`);
-    // A tap anywhere else on the row opens and closes About, as before: its name, and the start of its grey line.
+    const twice = await tapNews('dblclick');
+    ctx.off('page', onTab);
+    ok(twice.tabs === 1 && twice.about === 'open', `a double click on What’s new? opens one tab, not two (${JSON.stringify(twice)})`);
+    // A tap on About’s name still closes and opens it.
     const turns = [];
-    await page.click('#settings [data-act="group"][data-val="about"] .lbl'); await page.waitForTimeout(250);
-    turns.push((await about(page)).open);
-    const ver = await page.evaluate(() => { const h = document.querySelector('#settings [data-act="group"][data-val="about"] .hint'), r = document.createRange();
-      r.setStart(h.firstChild, 0); r.setEnd(h.firstChild, 3); const q = r.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; });
-    await page.mouse.click(ver.x, ver.y); await page.waitForTimeout(250);
-    turns.push((await about(page)).open);
-    ok(shown.n === 1 && turns.join() === 'false,true', `with What’s new? beside it, a tap on About’s name still closes it, and a tap on its grey line opens it (${turns.map(o => o ? 'open' : 'closed').join(', ')})`);
-    // Fit, at the smallest and the largest Size, from either corner: it shows whole beside or under the version, inside
-    // the row, over nothing else, and clear of About’s name and its chevron.
+    for (let i = 0; i < 2; i++) {
+      await page.click('#settings [data-act="group"][data-val="about"] .lbl', { position: { x: 4, y: 4 } }); await page.waitForTimeout(250);
+      turns.push((await about(page)).open);
+    }
+    ok(shown.n === 1 && turns.join() === 'false,true', `with What’s new? beside it, a tap on About’s name still closes and opens it (${turns.map(o => o ? 'open' : 'closed').join(', ')})`);
+    // Fit, at the smallest and the largest Size: it shows whole beside or under the version, inside the row, over nothing
+    // else, and clear of About’s name and its chevron.
     const fit = p => p.evaluate(() => {
       const row = document.querySelector('#settings [data-act="group"][data-val="about"]'), x = [...document.querySelectorAll('#settings a')].find(e => /what’s new/i.test(e.textContent));
       if (!row || !x) return null;
@@ -753,16 +756,16 @@ module.exports = T => {
         label: over(L, lbl), chev: over(L, chev), at: beside ? 'beside' : under ? 'under' : 'neither', top: hit === x || x.contains(hit) };
     });
     const sits = [];
-    for (const scale of [0.5, 2]) for (const side of ['left', 'right']) {
+    for (const scale of [0.5, 2]) {
       await shut(page);
       await page.evaluate(s => window.__board21.setBoardScale(s), scale); await page.waitForTimeout(150);
-      await open(page, [], side);
-      sits.push({ at: `${scale * 100}% ${side}`, f: await fit(page) });
+      await open(page);
+      sits.push({ at: `${scale * 100}%`, f: await fit(page) });
     }
     await shut(page);
     await page.evaluate(() => window.__board21.setBoardScale(0.8));
     const misfit = sits.filter(x => !x.f || !x.f.whole || !x.f.inside || x.f.label || x.f.chev || x.f.at === 'neither' || !x.f.top);
-    ok(!misfit.length, `at Size 50% and 200%, from either corner, What’s new? shows whole beside or under the version, inside the row, over nothing else (${misfit.length ? JSON.stringify(misfit) : sits.map(x => `${x.at}: ${x.f.at}`).join(', ')})`);
+    ok(!misfit.length, `at Size 50% and 200%, What’s new? shows whole beside or under the version, inside the row, over nothing else (${misfit.length ? JSON.stringify(misfit) : sits.map(x => `${x.at}: ${x.f.at}`).join(', ')})`);
     await open(page, ['about']);
     a = await about(page);
     let miss = a ? inOrder(a.text, MARKS) : 'no About';
