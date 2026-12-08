@@ -162,11 +162,12 @@ module.exports = T => {
   const tdNames = L => L.rows.map(r => r.name).join(' | ');
   // To Do's smallest window, from the board's catalog: { w, h } in CSS px.
   const tdMin = p => p.evaluate(() => { const w = window.__board21.catalog().find(c => c.id === 'todo').win; return { w: w.minWidth, h: w.minHeight }; });
-  // The words of a To Do window's names that break across two lines, each with its name.
+  // The words of a To Do window's names that break across two lines, each with its name. Words joined by a no-break space
+  // count as one, as the browser keeps them on one line.
   const tdBroken = (p, k) => p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => [...document.querySelectorAll('#list .name')].flatMap(n => {
     const t = n.firstChild, out = [];
     if (!t || t.nodeType !== 3) return out;
-    for (const m of t.data.matchAll(/\S+/g)) {
+    for (const m of t.data.matchAll(/(?:\S|[   ﻿])+/g)) {
       const g = document.createRange(); g.setStart(t, m.index); g.setEnd(t, m.index + m[0].length);
       if (new Set([...g.getClientRects()].filter(q => q.width > 0.5).map(q => Math.round(q.top))).size > 1) out.push(`${m[0]} (${t.data})`);
     }
@@ -3444,7 +3445,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     } finally { await D1.c.close(); await D2.c.close(); }
     ok(errs.length === 0, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
   }],
-  ['To Do: every item always shows (a new item, or Unlock, grows the window down and nothing on screen moves; the text shrinks only at the board’s bottom edge, filling the board, or after the teacher makes the window smaller; it never scrolls)', async (browser) => {
+  ['To Do: every item always shows (a new item, or Unlock, grows the window down and nothing on screen moves; the text shrinks only at the board’s bottom edge, filling the board, after the teacher makes the window smaller, or to keep a word whole; it never scrolls)', async (browser) => {
     const errors = [];
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
     const { ctx, p, k } = await tdBoard(browser, errors);
@@ -3593,28 +3594,11 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       ok(now.rows.length === was.rows.length && tdStill(was, now), `near the board’s top-left corner, locking the board moves no row (${now.rows.map((r, i) => Math.round(r[1] - was.rows[i][1])).join(', ')} px)`);
     });
 
-    // ---- Русский, in a new list in the usual window: Add item stays on one line once the first items come.
-    await part('Русский', async () => {
-      await clear(); await place({ x: 40, y: 40, w: 640, h: 520 });
-      await setLanguage(p, k, 'ru'); await p.waitForTimeout(800);
-      await ftTap(p, k, '#add');
-      for (const [i, name] of ['Обед', 'Чтение'].entries()) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(name); }
-      await p.keyboard.press('Escape');
-      await tdSettle(p, k);
-      const lines = await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => { const g = document.createRange(); g.selectNodeContents(document.querySelector('#add .words')); return new Set([...g.getClientRects()].filter(q => q.width > 0.5).map(q => Math.round(q.top))).size; });
-      ok(lines === 1, `in Русский, Add item stays on one line once there are items (${lines} lines)`);
-    });
-
-    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
-    await ctx.close();
-  }],
-  ['To Do: whole words (no word breaks in half above the smallest size: the text shrinks just enough for the longest word, settles back when it goes, and keeps Add item on one line; English, Русский, and Українська, the usual window and 560 wide, Numbers and Emoji symbols on and off)', async (browser) => {
-    const errors = [];
-    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
-    const { ctx, p, k } = await tdBoard(browser, errors);
+    // ---- Whole words: no word breaks in half above the smallest size. A word too wide for its line shrinks the text just
+    // enough, and the text settles back when the word goes. Add item stays on one line. English, Русский, and Українська,
+    // the usual window and 560 wide, Numbers and Emoji symbols on and off.
     const frame = p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html');
-    const MIN = await tdMin(p);
-    const list = names => ({ title: '', items: names.map((name, i) => ({ id: 'w' + i, name, emoji: '🎒', done: false })) });
+    const wlist = names => ({ title: '', items: names.map((name, i) => ({ id: 'w' + i, name, emoji: '🎒', done: false })) });
     // What shows once it has settled and typing has stopped: the text's size and the list's, the words broken across two
     // lines (tdBroken), Add item's lines, and the most of its line any one word takes (1 is all of it).
     const look = async () => {
@@ -3629,23 +3613,23 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
           for (const m of t.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); widest = Math.max(widest, [...r.getClientRects()].reduce((w, q) => w + q.width, 0) / room); }
         }
         return { f: +document.body.dataset.f, listF: +document.body.dataset.listF, add: lines(document.querySelector('#add .words')), widest };
-      }), { broken: await tdBroken(p, k), win: g.win, whole: g.whole });
+      }), { broken: await tdBroken(p, k), win: g.win, whole: g.whole, slack: g.slack });
     };
-    const say = x => `${x.f} px of the list’s ${x.listF}, ${x.broken.length ? 'BROKEN: ' + x.broken.join(', ') : 'every word whole'}, Add item on ${x.add} line${x.add === 1 ? '' : 's'}`;
+    const sayW = x => `${x.f} px of the list’s ${x.listF}, ${x.broken.length ? 'BROKEN: ' + x.broken.join(', ') : 'every word whole'}, Add item on ${x.add} line${x.add === 1 ? '' : 's'}`;
     const fine = x => !x.broken.length && x.add === 1 && x.whole && x.f <= x.listF + 0.01;
 
     // ---- English, a new list in the usual window: Handwriting, typed. Nothing changes size on a key. Once typing stops,
     // the text shrinks just enough for it, and the window keeps its left, top, and width. Lock and Unlock keep that size,
     // and deleting it brings the list's size back.
-    await part('English, the usual window', async () => {
-      await ftSize(p, k, 640, 480);
+    await part('whole words, typed', async () => {
+      await clear(); await ftSize(p, k, 600, 480); await ftSize(p, k, 640, 480);   // (a new size for the new list)
       const g0 = await tdSettle(p, k);
       await ftTap(p, k, '#add'); await p.keyboard.type('Unpack'); await p.keyboard.press('Enter');
       const fs = [];
       for (const ch of 'Handwriting') { await p.keyboard.type(ch); fs.push(+(await frame.evaluate(() => document.body.dataset.f))); }
       const a = await look();
       ok(fs.every(f => f === fs[0]) && fine(a) && a.f < a.listF && a.widest > 0.9 && ['x', 'y', 'w'].every(q => Math.abs(a.win[q] - g0.win[q]) <= 0.5),
-        `Handwriting typed into a new list: no key changes the text’s size (${[...new Set(fs)].join(', ')} px); once typing stops, it shrinks just enough for the word, which takes ${Math.round(a.widest * 100)}% of its line, and the window keeps its left, top, and width (${say(a)})`);
+        `Handwriting typed into a new list: no key changes the text’s size (${[...new Set(fs)].join(', ')} px); once typing stops, it shrinks just enough for the word, which takes ${Math.round(a.widest * 100)}% of its line, and the window keeps its left, top, and width (${sayW(a)})`);
       await p.keyboard.press('Escape');
       const b = await look();
       await lockBoard(p, 'widgets');
@@ -3656,12 +3640,12 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       await ftTap(p, k, '#list .row:nth-child(2) .more'); await p.waitForTimeout(300);
       await ftTap(p, k, '#rowmenu [data-act="delete"]');
       const e = await look();
-      ok(fine(e) && e.f === e.listF, `Handwriting deleted, the text settles back to the list’s size (${say(e)})`);
+      ok(fine(e) && e.f === e.listF, `Handwriting deleted, the text settles back to the list’s size (${sayW(e)})`);
     });
 
     // ---- English: Unpack, Morning work, and Handwriting, with Numbers and Emoji symbols turned on and off.
-    await part('English, Numbers and Emoji symbols', async () => {
-      await ftPut(p, k, list(['Unpack', 'Morning work', 'Handwriting']));
+    await part('whole words, Numbers and Emoji symbols', async () => {
+      await ftPut(p, k, wlist(['Unpack', 'Morning work', 'Handwriting']));
       const seen = [];
       for (const [what, id] of [['as it came', null], ['Numbers on', 'numbers'], ['Emoji symbols off', 'emoji'], ['Numbers off', 'numbers'], ['Emoji symbols on', 'emoji']]) {
         if (id) await tdChoose(p, k, id);
@@ -3669,29 +3653,74 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       }
       const f = seen.map(([, x]) => x.f);
       ok(seen.every(([, x]) => fine(x)) && f[1] < f[0] && f[2] >= f[1] && f[3] >= f[2] && f[4] === f[0],
-        `every word whole as Numbers and Emoji symbols turn on and off: smaller for Numbers, larger again as each goes, and back to ${f[0]} px (${seen.map(([w, x]) => `${w}: ${say(x)}`).join('; ')})`);
+        `every word whole as Numbers and Emoji symbols turn on and off: smaller for Numbers, larger again as each goes, and back to ${f[0]} px (${seen.map(([w, x]) => `${w}: ${sayW(x)}`).join('; ')})`);
+    });
+
+    // ---- A new size picked with a long word there, as after the teacher's resize or at load: the text is only as small as
+    // the word needs, and once the word goes, it settles back to the size picked without it.
+    await part('whole words at a new size', async () => {
+      await ftSize(p, k, 640, 480);
+      await ftPut(p, k, wlist(['Unpack', 'Lunch', 'Handwriting']));
+      await ftSize(p, k, 660, 500);
+      const a = await look();
+      await ftTap(p, k, '#list .row:nth-child(3) .more'); await p.waitForTimeout(300);
+      await ftTap(p, k, '#rowmenu [data-act="delete"]');
+      const b = await look();
+      await ftSize(p, k, 640, 480); await ftSize(p, k, 660, 500);
+      const c = await look();
+      ok(fine(a) && a.f < c.f && fine(b) && Math.abs(b.f - c.f) < 0.01,
+        `resized with Handwriting there, the text is only as small as the word needs (${sayW(a)}); Handwriting deleted, it settles back to the size picked without it (${sayW(b)}; picked without it ${c.f} px)`);
+    });
+
+    // ---- A link too long for its line even at the smallest size breaks in its own row. The text keeps the list's size,
+    // or shrinks only for height once the window has grown to the board's bottom edge. Words joined by a no-break space,
+    // as pasted from a web page, stay whole together. The usual window and the smallest.
+    for (const w of [640, MIN.w]) {
+      await part(`whole words, a link and no-break spaces, ${w} wide`, async () => {
+        await ftSize(p, k, w, 480);
+        await ftPut(p, k, wlist(['Unpack', 'Morning work', 'Read https://docs.google.com/document/d/1PMg4nqUaJc9xYzAbCdEfGhIjKlMnOpQrStUvWxYz0123456/edit', 'Lunch']));
+        const a = await look();
+        await ftPut(p, k, wlist(['Unpack', 'Mrs.\u00a0Garcia’s reading group', 'Lunch']));
+        const b = await look();
+        const edge = Math.abs(a.win.y + a.win.h - B.h) <= 0.5;
+        ok((a.f === a.listF || (edge && a.slack < a.f)) && a.broken.length > 0 && a.broken.every(x => x.startsWith('https:')) && a.add === 1 && a.whole,
+          `${w} wide: a link too long for its line even at 10 px breaks in its own row, and every other word stays whole; the text keeps the list’s size, or at the board’s bottom edge shrinks only to fit every row (${sayW(a)}${edge ? ', at the board’s bottom edge' : ''})`);
+        ok(fine(b), `${w} wide: words joined by a no-break space stay whole together (${sayW(b)})`);
+      });
+    }
+
+    // ---- Русский, in a new list in the usual window: Add item stays on one line once the first items come.
+    await part('Русский', async () => {
+      await clear(); await place({ x: 40, y: 40, w: 640, h: 520 });
+      await setLanguage(p, k, 'ru'); await p.waitForTimeout(800);
+      await ftTap(p, k, '#add');
+      for (const [i, name] of ['Обед', 'Чтение'].entries()) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(name); }
+      await p.keyboard.press('Escape');
+      await tdSettle(p, k);
+      const lines = await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => { const g = document.createRange(); g.selectNodeContents(document.querySelector('#add .words')); return new Set([...g.getClientRects()].filter(q => q.width > 0.5).map(q => Math.round(q.top))).size; });
+      ok(lines === 1, `in Русский, Add item stays on one line once there are items (${lines} lines)`);
     });
 
     // ---- Русский, the usual window: Математика in a list that came from another tab, with Numbers off, on, and off.
-    await part('Русский, the usual window', async () => {
+    await part('whole words, Русский', async () => {
       await ftPut(p, k, { title: '', items: [] });
       await setLanguage(p, k, 'ru'); await p.waitForTimeout(800);
-      await ftPut(p, k, list(['Разобрать', 'Утреннее задание', 'Чтение', 'Математика', 'Обед']));
+      await ftPut(p, k, wlist(['Разобрать', 'Утреннее задание', 'Чтение', 'Математика', 'Обед']));
       const a = await look();
       await tdChoose(p, k, 'numbers');
       const b = await look();
       await tdChoose(p, k, 'numbers');
       const c = await look();
-      ok([a, b, c].every(fine) && b.f <= a.f && c.f === a.f, `Русский: every word whole, Математика too, and Add item on one line, with Numbers off, on, and off again (${[a, b, c].map(say).join('; ')})`);
+      ok([a, b, c].every(fine) && b.f <= a.f && c.f === a.f, `Русский: every word whole, Математика too, and Add item on one line, with Numbers off, on, and off again (${[a, b, c].map(sayW).join('; ')})`);
     });
 
     // ---- Українська, 560 wide: twelve items, so two-digit Numbers, with Emoji symbols on. As they come, after the teacher
     // resizes the window, and with Emoji symbols, then Numbers, turned off.
-    await part('Українська, 560 wide', async () => {
+    await part('whole words, Українська, 560 wide', async () => {
       await ftPut(p, k, { title: '', items: [] });
       await setLanguage(p, k, 'uk'); await p.waitForTimeout(800);
       await ftSize(p, k, MIN.w, 1100);
-      await ftPut(p, k, list(['Прибирання', 'Математика', 'Рюкзак', 'Читання', 'Обід', 'Музика', 'Спорт', 'Перерва', 'Наука', 'Письмо', 'Співи', 'Гра']));
+      await ftPut(p, k, wlist(['Прибирання', 'Математика', 'Рюкзак', 'Читання', 'Обід', 'Музика', 'Спорт', 'Перерва', 'Наука', 'Письмо', 'Співи', 'Гра']));
       await tdChoose(p, k, 'numbers');
       const a = await look();
       await ftSize(p, k, MIN.w, 1100);
@@ -3700,7 +3729,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       const c = await look();
       await tdChoose(p, k, 'numbers');
       const d = await look();
-      ok([a, b, c, d].every(fine) && c.f >= b.f && d.f >= c.f, `${MIN.w} wide, Українська: every word whole, Прибирання and Математика too, and Add item on one line, as the items come with Numbers on, after a resize, with Emoji symbols off, and with Numbers off too (${[a, b, c, d].map(say).join('; ')})`);
+      ok([a, b, c, d].every(fine) && c.f >= b.f && d.f >= c.f, `${MIN.w} wide, Українська: every word whole, Прибирання and Математика too, and Add item on one line, as the items come with Numbers on, after a resize, with Emoji symbols off, and with Numbers off too (${[a, b, c, d].map(sayW).join('; ')})`);
     });
 
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
@@ -3875,15 +3904,20 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       ok(links.every(x => !x) && s.items.length === n + 3, `one link alone isn’t taken, with or without its https://, so it goes to the board (${links.map(x => (x ? 'taken' : 'not taken')).join(', ')}; ${s.items.length} items)`);
     });
 
-    // ---- Past 60: the rest are dropped, and the board says so.
+    // ---- Past 60: the rest are dropped, and the board says how many went in. A list already full takes none, and says so.
     await part('at most 60', async () => {
       await blur();
-      await p.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
+      const toasts = async () => { const t = await p.locator('#toasts .toast').allTextContents(); await p.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove())); return t; };
+      await toasts();
       const n = (await tdSaved(p, k)).items.length;
       await paste(Array.from({ length: 70 }, (_, i) => 'Job ' + (i + 1)).join('\n')); await p.waitForTimeout(1500);
-      const s = await tdSaved(p, k), toasts = await p.locator('#toasts .toast').allTextContents(), g = await tdSettle(p, k);
-      ok(s.items.length === 60 && s.items[59].name === 'Job ' + (60 - n) && toasts.some(t => t.includes(EN.ui('toast.max', { n: 60 }))) && g.whole,
-        `a paste past 60 items keeps the first ${60 - n} lines (${s.items.length} items, the last ${s.items[59] && s.items[59].name}), the board says “${EN.ui('toast.max', { n: 60 })}” (${toasts.join(' | ')}), and every item shows (${g.whole}, ${g.f} px)`);
+      const s = await tdSaved(p, k), t = await toasts(), g = await tdSettle(p, k);
+      ok(s.items.length === 60 && s.items[59].name === 'Job ' + (60 - n) && t.some(x => x.includes(EN.ui('toast.max', { n: 60 - n }))) && g.whole,
+        `a paste past 60 items keeps the first ${60 - n} lines (${s.items.length} items, the last ${s.items[59] && s.items[59].name}), the board says “${EN.ui('toast.max', { n: 60 - n })}” (${t.join(' | ')}), and every item shows (${g.whole}, ${g.f} px)`);
+      await paste('Spelling\nGym'); await p.waitForTimeout(800);
+      const s2 = await tdSaved(p, k), t2 = await toasts();
+      ok(s2.items.length === 60 && s2.items[59].name === 'Job ' + (60 - n) && t2.length === 1 && t2[0].includes(EN.ui('toast.full')),
+        `a paste into a full list adds nothing, and the board says “${EN.ui('toast.full')}” (${s2.items.length} items; ${t2.join(' | ')})`);
     });
 
     // ---- Locked: a paste adds nothing and isn't taken.

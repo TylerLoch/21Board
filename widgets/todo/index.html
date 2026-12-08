@@ -101,6 +101,8 @@
   }
   .name:empty::before { content: attr(data-ph); color: var(--b21-muted); font-weight: 600; opacity: .8; }
   #title:empty::before { content: attr(data-ph); color: var(--b21-muted); font-weight: 700; opacity: .8; }
+  /* While fit() picks the list's size: every word on one line, even one too wide for it (see pick). */
+  body.whole .name, body.whole #title { overflow-wrap: normal; }
   /* Checked: the emoji and the name fade, with a line through the name. */
   .row.done .name { color: var(--b21-muted); text-decoration: line-through; text-decoration-thickness: max(2px, .075em); }
   .row.done .name:not(:focus) { white-space: normal; }   /* (no line over the space where a name wraps: see paintRow) */
@@ -729,10 +731,11 @@
     if (e) noSuggest.add(it.id);
     return it;
   }
-  // As many of these lines as the list has room for, as new items. Past 60, the board says so.
+  // As many of these lines as the list has room for, as new items. Past 60, the board says how many went in, or that the
+  // list is full.
   function itemsOf(lines) {
     const room = Math.max(0, MAX_ITEMS - items.length);
-    if (lines.length > room) Board21.toast(Board21.ui('toast.max', { n: MAX_ITEMS }));
+    if (lines.length > room) Board21.toast(room ? Board21.ui('toast.max', { n: room }) : Board21.ui('toast.full'));
     return lines.slice(0, room).map(itemOf);
   }
   document.addEventListener('paste', e => {
@@ -820,8 +823,8 @@
   // The list's size, listF (the name's size, CSS px), is picked at load and whenever the teacher resizes the window. It
   // is the largest that
   //   - fits every item, wrapping long names, plus Add item, in the window's height (the title row too),
-  //   - keeps every word whole: each name's longest word on its line, the title's too, and Add item on one line (wholeF),
-  //   - keeps a short name (three words or fewer) on one line, where that size is still above the floor,
+  //   - keeps a short name of two or three words on one line, where that size is still above the floor (a name of one
+  //     word is kept whole in every fit, below),
   //   - is no bigger than with three items (deleting items never makes the rest grow past it),
   //   - and is no bigger than 5.5% of the board's width (a comfortable largest size for a few items in a big window).
   // A change to the list (an item added, a name typed onto another line, Title, Numbers, or Emoji symbols turned on, new
@@ -830,10 +833,11 @@
   // Only when it can't grow (its bottom at the board's bottom edge, or filling the board) does the text shrink, just
   // enough. The window never shrinks by itself, and a forced shrink undoes itself as items go, back to the list's size
   // and never past it. While a name or the title is typed in, and as the board locks, the text never grows.
-  // No word breaks in half, in any of these: a word too wide for its line shrinks the text just enough for it to fit
-  // whole (wholeF), and when it goes, the text settles back toward the list's size, never past it. A word typed in may
-  // break until typing stops, so nothing changes size on each key. Only at MIN_F, the smallest size, may a word break,
-  // and only there does the list scroll, as a last resort.
+  // No word breaks in half, in any of these, nor at load or after a resize: a word too wide for its line shrinks the text
+  // just enough for it to fit whole (wholeF), and when it goes, the text settles back toward the list's size, never past
+  // it. A word typed in may break until typing stops, so nothing changes size on each key. Only at MIN_F, the smallest
+  // size, may a word break, and only there does the list scroll, as a last resort. A word too wide for its line even at
+  // MIN_F, such as a long link, breaks inside its own name instead, as no size keeps it whole, and the rest keep theirs.
   // The floor is 1.93% of the board's width: 26 screen px on a 1366 × 768 Chromebook board, 37 on a 1920 × 1080 panel, at
   // any Size. A title that would take more than half the window's height at the floor is sized like a name. Every row
   // keeps room for ⋯ at its end while the board is unlocked, and the checkbox (with its number), the emoji, and ⋯ are at
@@ -884,8 +888,10 @@
     measureCtx.font = `${weight} 100px ${getComputedStyle(body).fontFamily}`;
     return measureCtx.measureText(text).width / 100;
   }
-  const wordW = (text, weight) => String(text).split(/\s+/).reduce((w, word) => (word ? Math.max(w, textW(word, weight)) : w), 0);   // the widest word's
-  const short = text => { const t = text.trim(); return t && t.length <= 18 && t.split(/\s+/).length <= 3; };
+  // The spaces a line may break at: not a no-break space (U+00A0, U+2007, U+202F, or U+FEFF), as pasted text may hold.
+  const SPACES = /[^\S\u00A0\u2007\u202F\uFEFF]+/;
+  const wordW = (text, weight) => String(text).split(SPACES).reduce((w, word) => (word ? Math.max(w, textW(word, weight)) : w), 0);   // the widest word's
+  const short = text => { const t = text.trim(), n = t.split(SPACES).length; return t.length <= 18 && n > 1 && n <= 3; };
   function zoom() { const z = Board21.context && Board21.context.window && Board21.context.window.zoom; return z > 0 ? z : 1; }
   // The board's width in CSS px: as the board sends it, the same on every screen. (Without it, from the screen's: the
   // board fills the screen's width on a 16:9 or narrower screen.)
@@ -933,7 +939,8 @@
     if (how === 'pick' || listF == null) {
       const f = pick(hit, nk);
       if (f == null) return;
-      listF = curF = f; apply(f); return;
+      // Every word whole, on top of the list's size, so the text is smaller only while a long word is there.
+      listF = f; curF = settle(Math.min(f, wholeF(hit, nk, typedEl()))); apply(curF); return;
     }
     // The list's size, with every word whole. While typing, or as the board locks, no bigger than it shows now.
     let cap = Math.min(listF, wholeF(hit, nk, typedEl()));
@@ -981,19 +988,21 @@
     return { W, addSide, across };
   }
   // The largest size at which no word breaks in half: each name's longest word on its line, the title's too, and Add
-  // item's words on one line. In quarter px, and MIN_F at the least, the one size where a word may break. skip: a name or
-  // the title still typed in, whose words wait until typing stops.
+  // item's words on one line. In quarter px, and MIN_F at the least, the one size where a word may break. A word that
+  // can't fit whole even at MIN_F doesn't count. skip: a name or the title still typed in, whose words wait until typing
+  // stops.
   function wholeF(hit, nk, skip) {
     const r = room(hit, nk);
     if (!r.W) return Infinity;
     let f = Infinity;
+    const word = b => { if (b >= MIN_F) f = Math.min(f, b); };
     for (const it of items) {
       const li = rows.get(it.id), w = skip && li && li.contains(skip) ? 0 : wordW(it.name, 700);
-      if (w) f = Math.min(f, r.across(w));
+      if (w) word(r.across(w));
     }
     if (config.title && title && skip !== titleEl) {
       const w = wordW(title, 800) * (parseFloat(body.style.getPropertyValue('--tk')) || K.title);
-      if (w) f = Math.min(f, r.across(w, g => K.padx * 2 * g));
+      if (w) word(r.across(w, g => K.padx * 2 * g));
     }
     if (!locked) f = Math.min(f, r.across(textW(addBtn.querySelector('.words').textContent, 650) * .86, r.addSide));
     return isFinite(f) ? Math.max(MIN_F, Math.floor(f * 4) / 4) : Infinity;
@@ -1007,15 +1016,18 @@
     let tk = K.title;
     if (config.title && title) { body.style.setProperty('--tk', tk); body.style.setProperty('--f', floor + 'px'); if (head.offsetHeight > H / 2) tk = 1; }
     body.style.setProperty('--tk', tk);
-    const wordF = wholeF(hit, nk, null);
     let lineF = Infinity;
     for (const it of items) if (short(it.name)) { const b = r.across(textW(it.name.trim(), 700)); if (b >= floor) lineF = Math.min(lineF, b); }
     const units = (Math.max(n, 3) + 1) * K.row + K.scroll + (config.title ? tk * K.line + K.pady * 2 + .05 : 0);
     const capF = H / units;
-    let hi = Math.max(MIN_F, Math.min(capF, wordF, lineF, MAX * boardW())), best = MIN_F;
+    let hi = Math.max(MIN_F, Math.min(capF, lineF, MAX * boardW())), best = MIN_F;
+    // Measured with every word whole, as no word breaks wherever wholeF can help: a long word's extra lines don't make the
+    // list's size smaller, so once it goes, the text settles back to the size picked without it.
+    body.classList.add('whole');
     if (fits(hi)) best = hi;
     else { let lo = MIN_F; for (let i = 0; i < 16 && hi - lo > 0.25; i++) { const mid = (lo + hi) / 2; if (fits(mid)) { best = mid; lo = mid; } else hi = mid; } }
-    body.dataset.floor = floor.toFixed(2); body.dataset.wordF = isFinite(wordF) ? wordF.toFixed(2) : ''; body.dataset.capF = capF.toFixed(2);
+    body.classList.remove('whole');
+    body.dataset.floor = floor.toFixed(2); body.dataset.capF = capF.toFixed(2);
     return Math.max(MIN_F, Math.floor(best * 4) / 4);   // (round down in quarter px)
   }
   // Nothing scrolls unless the list is past its smallest size. Then the bottom edge fades while there's more below.
