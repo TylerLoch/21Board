@@ -405,7 +405,7 @@
     el.textContent = el.textContent.slice(0, MAX_NAME);
     setCaret(el, Math.min(c == null ? MAX_NAME : c, MAX_NAME));
   }
-  function onNameInput(name) {
+  function onNameInput(name, how) {
     const li = name.closest('.row'), it = li && byId(li.dataset.id);
     if (!it) return;
     if (name.textContent.includes('\n')) name.textContent = name.textContent.replace(/\n+/g, ' ');
@@ -414,7 +414,7 @@
     it.name = name.textContent;
     commit();
     li.querySelector('.check').setAttribute('aria-label', labelOf(it));
-    keyed(); fitSoon('grow');   // (a name typed onto another line grows the window)
+    typed(name, how);   // (a name typed onto another line grows the window at the pause, and a paste grows it now)
     // Its emoji, once typing stops: Board21.suggestEmoji, for an item with none, until one is picked.
     if (following(it)) suggestSoon(it.id);
   }
@@ -463,7 +463,7 @@
     commit(); render('keep');
     if (focusPrev && prev && rows.get(prev.id)) focusName(rows.get(prev.id).querySelector('.name'), null);
   }
-  list.addEventListener('input', e => { if (e.target.classList.contains('name')) onNameInput(e.target); });
+  list.addEventListener('input', e => { if (e.target.classList.contains('name')) onNameInput(e.target, e.inputType); });
   // Backspace removes an empty item only on a fresh press. Held down, it stops at the empty item, and after a removal its
   // repeats erase nothing in the item before.
   let bsHeld = false;
@@ -476,7 +476,7 @@
     if (e.key === 'Enter') {
       e.preventDefault();
       if (e.repeat) return;
-      suggestNow(id);
+      suggestNow(id); paused(name);
       if (!name.textContent.trim() && !byId(id).emoji) { name.blur(); return; }
       addAfter(id);
     } else if (e.key === 'Backspace' && !name.textContent) { e.preventDefault(); if (!e.repeat) { bsHeld = true; removeItem(id, true); } }
@@ -493,7 +493,7 @@
       if (it && !it.name.trim() && !it.emoji && !rows.get(id).contains(document.activeElement) && rowmenu.hidden) removeItem(id, false);
       else if (it && rows.get(id)) paintRow(rows.get(id), it);   // (a checked name stops being editable)
     }, 0);
-    fitSoon('keep');   // (typing held the text's size; now it can grow back to the list's)
+    if (!paused(e.target)) fitSoon('keep');   // (typing held the text's size; now it can grow back to the list's)
   });
   // A tap on the checkbox, or its number, checks or unchecks, locked or not. Locked, nothing else on a row takes a tap.
   // Unlocked, the name is for typing, and the emoji and ⋯ are buttons.
@@ -540,18 +540,18 @@
   });
 
   // ---- Title.
-  titleEl.addEventListener('input', () => {
+  titleEl.addEventListener('input', e => {
     if (titleEl.textContent.includes('\n')) titleEl.textContent = titleEl.textContent.replace(/\n+/g, ' ');
     clip(titleEl);
     if (!titleEl.textContent && titleEl.firstChild) titleEl.replaceChildren();
     title = titleEl.textContent;
-    commit(); keyed(); fitSoon('grow');
+    commit(); typed(titleEl, e.inputType);
   });
   titleEl.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); const first = items[0]; if (first) focusName(rows.get(first.id).querySelector('.name'), null); else titleEl.blur(); }
+    if (e.key === 'Enter') { e.preventDefault(); paused(titleEl); const first = items[0]; if (first) focusName(rows.get(first.id).querySelector('.name'), null); else titleEl.blur(); }
     else if (e.key === 'Escape') titleEl.blur();
   });
-  titleEl.addEventListener('focusout', () => fitSoon('keep'));
+  titleEl.addEventListener('focusout', () => { if (!paused(titleEl)) fitSoon('keep'); });
 
   // ---- The emoji: the board's own picker, as a sheet beside the window. Its search starts with the item's name, when
   // the name has words, so emoji like it show first.
@@ -823,21 +823,23 @@
   // The list's size, listF (the name's size, CSS px), is picked at load and whenever the teacher resizes the window. It
   // is the largest that
   //   - fits every item, wrapping long names, plus Add item, in the window's height (the title row too),
-  //   - keeps a short name of two or three words on one line, where that size is still above the floor (a name of one
-  //     word is kept whole in every fit, below),
+  //   - keeps a short name of two or three words, links aside, on one line, where that size is still above the floor (a
+  //     name of one word is kept whole in every fit, below),
   //   - is no bigger than with three items (deleting items never makes the rest grow past it),
   //   - and is no bigger than 5.5% of the board's width (a comfortable largest size for a few items in a big window).
-  // A change to the list (an item added, a name typed onto another line, Title, Numbers, or Emoji symbols turned on, new
-  // content from another tab or device, or Unlock, which brings back Add item) keeps that size and grows the window down
-  // by the room it needs, its left, top, and width kept, so nothing on screen moves. It may grow over a window below.
-  // Only when it can't grow (its bottom at the board's bottom edge, or filling the board) does the text shrink, just
-  // enough. The window never shrinks by itself, and a forced shrink undoes itself as items go, back to the list's size
-  // and never past it. While a name or the title is typed in, and as the board locks, the text never grows.
+  // A change to the list (an item added, a paste, Title, Numbers, or Emoji symbols turned on, new content from another tab
+  // or device, or Unlock, which brings back Add item) keeps that size and grows the window down by the room it needs, its
+  // left, top, and width kept, so nothing on screen moves. It may grow over a window below. A name or the title typed onto
+  // another line waits for the pause (paused): until then nothing changes size, and the list scrolls only to keep the
+  // caret in view. Only when it can't grow (its bottom at the board's bottom edge, or filling the board) does the text
+  // shrink, just enough. The window never shrinks by itself, and a forced shrink undoes itself as items go, back to the
+  // list's size and never past it. While a name or the title is typed in, and as the board locks, the text never grows.
   // No word breaks in half, in any of these, nor at load or after a resize: a word too wide for its line shrinks the text
   // just enough for it to fit whole (wholeF), and when it goes, the text settles back toward the list's size, never past
-  // it. A word typed in may break until typing stops, so nothing changes size on each key. Only at MIN_F, the smallest
-  // size, may a word break, and only there does the list scroll, as a last resort. A word too wide for its line even at
-  // MIN_F, such as a long link, breaks inside its own name instead, as no size keeps it whole, and the rest keep theirs.
+  // it. A word typed in may break until the pause, which first keeps it whole, then grows the window by the room still
+  // needed. Only at MIN_F, the smallest size, may a word break, and only there does the list scroll, as a last resort.
+  // A link never counts: it breaks inside its own name wherever it must, as does a word too wide for its line even at
+  // MIN_F, and the rest keep their size.
   // The floor is 1.93% of the board's width: 26 screen px on a 1366 × 768 Chromebook board, 37 on a 1920 × 1080 panel, at
   // any Size. A title that would take more than half the window's height at the floor is sized like a name. Every row
   // keeps room for ⋯ at its end while the board is unlocked, and the checkbox (with its number), the emoji, and ⋯ are at
@@ -877,7 +879,7 @@
         how = higher(higher(how, held), 'grow'); held = null;
       } else { if (g) { clearTimeout(g.timer); grow = null; } held = null; how = 'pick'; }
     }
-    if (!how) return;
+    if (!how || (how === 'keep' && typedEl())) return;   // (typing: the pause fits)
     if (grow && how !== 'pick') { held = higher(held, how); return; }   // (waiting for the board)
     if (how === 'pick' && grow) { clearTimeout(grow.timer); grow = null; held = null; }
     fit(how);
@@ -890,8 +892,13 @@
   }
   // The spaces a line may break at: not a no-break space (U+00A0, U+2007, U+202F, or U+FEFF), as pasted text may hold.
   const SPACES = /[^\S\u00A0\u2007\u202F\uFEFF]+/;
-  const wordW = (text, weight) => String(text).split(SPACES).reduce((w, word) => (word ? Math.max(w, textW(word, weight)) : w), 0);   // the widest word's
-  const short = text => { const t = text.trim(), n = t.split(SPACES).length; return t.length <= 18 && n > 1 && n <= 3; };
+  // A link (LINK, as a paste reads one, even with a sentence's . , ) ! ? : or ; after it) breaks inside its own name
+  // wherever it must, so it never counts as a word below.
+  const isLink = w => LINK.test(w.replace(/[.,)!?:;]+$/, ''));
+  const words = text => String(text).split(SPACES).filter(w => w && !isLink(w));
+  const wordW = (text, weight) => words(text).reduce((w, word) => Math.max(w, textW(word, weight)), 0);   // the widest word's
+  const plain = text => { const t = String(text).trim(); return t.split(SPACES).some(isLink) ? words(t).join(' ') : t; };   // (links aside)
+  const short = text => { const t = plain(text), n = t ? t.split(SPACES).length : 0; return t.length <= 18 && n > 1 && n <= 3; };
   function zoom() { const z = Board21.context && Board21.context.window && Board21.context.window.zoom; return z > 0 ? z : 1; }
   // The board's width in CSS px: as the board sends it, the same on every screen. (Without it, from the screen's: the
   // board fills the screen's width on a 16:9 or narrower screen.)
@@ -902,12 +909,33 @@
   }
   const floorPx = () => FLOOR * boardW();
   const typing = () => { const a = document.activeElement; return document.hasFocus() && !!a && (a === titleEl || !!(a.classList && a.classList.contains('name'))); };
-  // Typing stops half a second after the last key, as for an emoji suggestion. Until then, a word in the name or title
-  // typed in (typedEl) may break. Then its words count too.
+  // Typing waits for the pause: half a second after the last key, as for an emoji suggestion, a tap elsewhere, or Enter.
+  // Until then the window doesn't grow, the text keeps its size, and a word in the name or title typed in (typedEl) may
+  // break. At the pause its words count too, and the list fits once (paused). A paste isn't typing: it fits now.
   const PAUSE = 500;
-  let keyAt = -1e9, keyT = 0;
-  function keyed() { keyAt = performance.now(); clearTimeout(keyT); keyT = setTimeout(() => fitSoon('keep'), PAUSE + 20); }
-  const typedEl = () => (typing() && performance.now() - keyAt < PAUSE ? document.activeElement : null);
+  let keyT = 0, pending = null;   // the name or title typed in, until its pause
+  function typed(el, how) {
+    clearTimeout(keyT); changed = true; listAt = performance.now();   // (a change to the list: see runFit)
+    if (/^insertFrom/.test(how || '')) { pending = null; fitSoon('grow'); return; }
+    pending = el; keyT = setTimeout(() => paused(), PAUSE + 20);
+    showCaret(el);
+  }
+  function paused(el) {
+    if (!pending || (el && el !== pending)) return false;
+    clearTimeout(keyT); pending = null; fitSoon('grow');
+    return true;
+  }
+  const typedEl = () => (pending && pending.isConnected && document.activeElement === pending && typing() ? pending : null);
+  // The caret's line stays in view while typing: past the list's bottom edge, the list scrolls just enough, until the
+  // pause (edges).
+  function showCaret(el) {
+    const s = getSelection();
+    if (!s.rangeCount || !el.contains(s.focusNode)) return;
+    const g = s.getRangeAt(0).cloneRange(); g.collapse(false);
+    const c = Array.from(g.getClientRects()).pop() || el.getBoundingClientRect(), b = scroller.getBoundingClientRect();
+    if (c.bottom > b.bottom) scroller.scrollTop += Math.ceil(c.bottom - b.bottom);
+    else if (c.top < b.top) scroller.scrollTop -= Math.ceil(b.top - c.top);
+  }
   const numbersOn = () => body.classList.contains('numbers');
   // The largest number's width at 1 px, in tabular figures: its column. (--numk)
   function numK() {
@@ -950,7 +978,7 @@
     const w = Board21.context && Board21.context.window;
     if (how === 'grow' && !(w && w.maximized) && !fits(cap)) {
       const need = Math.ceil(scroller.scrollHeight - scroller.clientHeight - 0.5);
-      if (need > 0) { apply(Math.min(curF, cap)); askGrow(need); return; }
+      if (need > 0) { askGrow(need); apply(Math.min(curF, cap)); return; }
     }
     curF = settle(cap); apply(curF);
   }
@@ -988,9 +1016,9 @@
     return { W, addSide, across };
   }
   // The largest size at which no word breaks in half: each name's longest word on its line, the title's too, and Add
-  // item's words on one line. In quarter px, and MIN_F at the least, the one size where a word may break. A word that
-  // can't fit whole even at MIN_F doesn't count. skip: a name or the title still typed in, whose words wait until typing
-  // stops.
+  // item's words on one line. In quarter px, and MIN_F at the least, the one size where a word may break. A link doesn't
+  // count (words), nor does a word that can't fit whole even at MIN_F. skip: a name or the title still typed in, whose
+  // words wait for the pause.
   function wholeF(hit, nk, skip) {
     const r = room(hit, nk);
     if (!r.W) return Infinity;
@@ -1017,7 +1045,7 @@
     if (config.title && title) { body.style.setProperty('--tk', tk); body.style.setProperty('--f', floor + 'px'); if (head.offsetHeight > H / 2) tk = 1; }
     body.style.setProperty('--tk', tk);
     let lineF = Infinity;
-    for (const it of items) if (short(it.name)) { const b = r.across(textW(it.name.trim(), 700)); if (b >= floor) lineF = Math.min(lineF, b); }
+    for (const it of items) if (short(it.name)) { const b = r.across(textW(plain(it.name), 700)); if (b >= floor) lineF = Math.min(lineF, b); }
     const units = (Math.max(n, 3) + 1) * K.row + K.scroll + (config.title ? tk * K.line + K.pady * 2 + .05 : 0);
     const capF = H / units;
     let hi = Math.max(MIN_F, Math.min(capF, lineF, MAX * boardW())), best = MIN_F;
@@ -1030,10 +1058,11 @@
     body.dataset.floor = floor.toFixed(2); body.dataset.capF = capF.toFixed(2);
     return Math.max(MIN_F, Math.floor(best * 4) / 4);   // (round down in quarter px)
   }
-  // Nothing scrolls unless the list is past its smallest size. Then the bottom edge fades while there's more below.
+  // Nothing scrolls unless the list is past its smallest size, or typing keeps the caret in view (showCaret). Past the
+  // smallest size, the bottom edge fades while there's more below.
   function edges() {
     const scrolls = body.classList.contains('scrolls');
-    if (!scrolls && scroller.scrollTop) scroller.scrollTop = 0;
+    if (!scrolls && scroller.scrollTop && !typedEl() && !grow) scroller.scrollTop = 0;   // (typing may scroll it, until the pause and its growth)
     body.classList.toggle('below', scrolls && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2);
   }
   scroller.addEventListener('scroll', edges, { passive: true });

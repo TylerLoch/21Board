@@ -3445,7 +3445,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     } finally { await D1.c.close(); await D2.c.close(); }
     ok(errs.length === 0, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
   }],
-  ['To Do: every item always shows (a new item, or Unlock, grows the window down and nothing on screen moves; the text shrinks only at the board’s bottom edge, filling the board, after the teacher makes the window smaller, or to keep a word whole; it never scrolls)', async (browser) => {
+  ['To Do: every item always shows (a new item, or Unlock, grows the window down and nothing on screen moves, and a typed name grows it at the pause; the text shrinks only at the board’s bottom edge, filling the board, after the teacher makes the window smaller, or to keep a word whole, never for a link; it never scrolls)', async (browser) => {
     const errors = [];
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
     const { ctx, p, k } = await tdBoard(browser, errors);
@@ -3459,7 +3459,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       let was = await tdSettle(p, k);
       for (let i = 0; i < n; i++) {
         if (i % 2 === 0) await ftTap(p, k, '#add'); else await p.keyboard.press('Enter');
-        await p.keyboard.type(TD_NAMES[was.rows.length % TD_NAMES.length]);
+        await p.keyboard.type(TD_NAMES[was.rows.length % TD_NAMES.length]); await p.waitForTimeout(700);   // (a name typed onto another line grows the window at the pause)
         const now = await tdSettle(p, k);
         steps.push({ n: now.rows.length, still: tdStill(was, now), grew: now.win.h - was.win.h, f: now.f, whole: now.whole, y: now.win.y, bottom: now.win.y + now.win.h, slack: now.slack });
         was = now;
@@ -3688,6 +3688,126 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
         ok(fine(b), `${w} wide: words joined by a no-break space stay whole together (${sayW(b)})`);
       });
     }
+
+    // ---- Every link breaks in its own row, even one that could stay whole at a smaller size: its row grows taller, and the
+    // text keeps the size it has without it. Alone and in a name, the bare, www., and https:// forms, and with a period
+    // after it. Long real words stay whole beside them. The usual width, a wide window, and the smallest.
+    const DOCS = 'docs.google.com/document/d/1PMg4nqUaJc9xYzAbCdEfGhIjKlMnOpQrStUvWxYz0123456/edit';
+    const LINKS = {
+      alone: ['classroom.google.com/c/NjI0MjM1', `Read ${DOCS}`],
+      'in a name': [DOCS, 'Post it on classroom.google.com/c/NjI0MjM1 today'],
+      forms: ['See classroom.google.com/c/NjI0MjM1.', 'www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://classroom.google.com/c/NjI0MjM1']
+    };
+    const REAL = ['Handwriting', 'Математика', 'Прибирання'];
+    const linky = s => /\.(com|be)\//.test(s), linkWord = b => linky(b.slice(0, b.indexOf(' (')));   // (tdBroken: 'word (name)')
+    for (const [w, h, sets] of [[640, 300, ['alone', 'in a name', 'forms']], [1000, 400, ['alone', 'in a name']], [MIN.w, MIN.h, ['alone', 'in a name', 'forms']]]) {
+      await part(`links, ${w} wide`, async () => {
+        await clear(); await place({ x: 40, y: 40, w, h: h + 40 });
+        await ftPut(p, k, wlist(REAL));
+        const base = await look(), seen = [];
+        for (const s of sets) {
+          await ftPut(p, k, wlist([...REAL, ...LINKS[s]]));
+          const x = await look(), rows = (await tdLook(p, k)).rows.filter(r => linky(r.name));
+          seen.push({ s, x, rows });
+        }
+        const good = ({ x, rows }) => Math.abs(x.f - base.f) <= 0.25 && x.broken.every(linkWord) && x.add === 1 && x.whole && rows.length >= 2 && rows.every(r => r.lines > 1 && !r.cut);
+        ok(fine(base) && seen.every(good),
+          `${w} wide: each link breaks in its own row, which grows taller and shows whole, and the text keeps its size without the links (${sayW(base)}; ${seen.map(({ s, x, rows }) => `${s}: ${x.f} px, ${rows.map(r => `${r.lines} lines${r.cut ? ' CUT' : ''}`).join(' and ')}, broken ${x.broken.map(b => b.slice(0, 14)).join(', ') || 'none'}${x.whole ? '' : ', NOT ALL SHOWN'}`).join('; ')})`);
+      });
+    }
+
+    // Every frame in the window from start() to stop(): its height, the text's size, and whether the caret shows inside the
+    // list (null with none). at(): the window's clock now. changes(): how many times key changed.
+    const tracer = {
+      start: () => frame.evaluate(() => {
+        const sc = document.getElementById('scroller');
+        const caret = () => {
+          const s = getSelection(), a = document.activeElement;
+          if (!document.hasFocus() || !s.rangeCount || !a || !a.isContentEditable) return null;
+          const g = s.getRangeAt(0).cloneRange(); g.collapse(false);
+          const q = [...g.getClientRects()].pop() || a.getBoundingClientRect(), b = sc.getBoundingClientRect();
+          return q.top >= b.top - 1 && q.bottom <= Math.min(b.bottom, innerHeight) + 1;
+        };
+        window.__trace = []; window.__tracing = true;
+        const tick = () => { if (!window.__tracing) return; window.__trace.push({ t: performance.now(), h: innerHeight, f: +document.body.dataset.f, caret: caret() }); requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+      }),
+      at: () => frame.evaluate(() => performance.now()),
+      stop: () => frame.evaluate(() => { window.__tracing = false; return window.__trace; })
+    };
+    const changes = (tr, key) => tr.reduce((n, x, i) => n + (i && x[key] !== tr[i - 1][key] ? 1 : 0), 0);
+    // No more than a row's own padding under Add item. fresh: the height a fresh fit gives the window that was h0 tall before
+    // typing, now that the list shows g (its room under Add item, past the list's bottom padding, is room it didn't need).
+    const gap = x => x.slack <= x.f * 0.48 + 1;
+    const fresh = (h0, h, g) => Math.max(h0, h - (g.slack - g.f * 0.14));   // (0.14: the list's bottom padding, in --f)
+
+    // ---- Typing waits for the pause, in the usual window: Tyler's list, its first four names typed, then a long Russian name
+    // typed key by key. Until the pause, the window keeps its height and the text its size, and the caret stays in view.
+    // At the pause, the long word shrinks the text just enough, and the window grows only by the room still needed. Then,
+    // in a new list, that name, Handwriting practice, and a long link: no room left over under Add item.
+    await part('typing waits for the pause', async () => {
+      await clear(); await place({ x: 40, y: 40, w: 640, h: 520 });
+      await ftTap(p, k, '#add');
+      for (const [i, name] of ['Разобрать рюкзак', 'Утреннее задание', 'Математика', 'Чистописание'].entries()) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(name); await p.waitForTimeout(800); }
+      await p.keyboard.press('Enter'); await tdSettle(p, k);
+      await tracer.start(); await p.waitForTimeout(100);
+      await p.keyboard.type('Самостоятельное чтение', { delay: 120 });
+      const t1 = await tracer.at();
+      await p.waitForTimeout(1500);
+      const a = await look(), tr = await tracer.stop();
+      const before = tr.filter(x => x.t <= t1 + 300), h0 = before[0].h, h = tr[tr.length - 1].h, want = fresh(h0, h, a);
+      const still = before.length > 10 && before.every(x => x.h === h0 && x.f === before[0].f);
+      ok(still && tr.every(x => x.caret !== false) && Math.abs(h - want) <= 1.5 && a.whole && !a.broken.length,
+        `Самостоятельное чтение typed key by key: until the pause the window keeps its height (${[...new Set(before.map(x => x.h))].join(', ')} px) and the text its size (${[...new Set(before.map(x => x.f))].join(', ')} px), and the caret stays in view (${tr.filter(x => x.caret === false).length} frames hidden); after it the window is ${h} px, as a fresh fit gives (${Math.round(want)} px) (${sayW(a)})`);
+      await p.keyboard.press('Escape');
+      await clear(); await place({ x: 40, y: 40, w: 640, h: 520 });
+      await ftTap(p, k, '#add');
+      for (const [i, name] of ['Самостоятельное чтение', 'Handwriting practice', 'https://' + DOCS].entries()) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(name, { delay: 20 }); await p.waitForTimeout(900); }
+      const b = await look();
+      await p.keyboard.press('Escape');
+      ok(gap(b) && b.whole && b.broken.every(linkWord), `typed into a new list, Самостоятельное чтение, Handwriting practice, and a long link leave ${Math.round(b.slack)} px under Add item, and every item shows (${sayW(b)})`);
+    });
+
+    // ---- Typing, then Enter or a tap elsewhere, in the smallest window: nothing changes while typing, then the window fits
+    // once, its height changing in one step at most and the text's size at most once, to what a fresh fit gives.
+    await part('typing, then Enter or a tap elsewhere', async () => {
+      await clear(); await place({ x: 40, y: 40, w: MIN.w, h: MIN.h + 40 });
+      await ftPut(p, k, wlist(['Unpack', 'Morning work', 'Reading'])); await tdSettle(p, k);
+      await ftTap(p, k, '#add'); await tdSettle(p, k);
+      const once = async end => {
+        await tracer.start(); await p.waitForTimeout(100);
+        await p.keyboard.type('Самостоятельное чтение', { delay: 60 });
+        const t1 = await tracer.at();
+        await end(); await p.waitForTimeout(1500);
+        const g = await tdSettle(p, k), tr = await tracer.stop();
+        const before = tr.filter(x => x.t <= t1), after = tr.filter(x => x.t > t1), from = before[0].h, to = tr[tr.length - 1].h;
+        return { still: before.length > 5 && before.every(x => x.h === from && x.f === before[0].f), h: changes(after, 'h'), f: changes(after, 'f'), from, to, want: fresh(from, to, g), g };
+      };
+      const sayO = x => `${x.still ? 'nothing changed while typing' : 'CHANGED WHILE TYPING'}; then ${x.from} to ${x.to} px in ${x.h} step${x.h === 1 ? '' : 's'}, as a fresh fit gives (${Math.round(x.want)} px), and the text’s size changed ${x.f} time${x.f === 1 ? '' : 's'}`;
+      const good = x => x.still && x.h <= 1 && x.f <= 1 && Math.abs(x.to - x.want) <= 1.5 && x.g.whole;
+      const e = await once(() => p.keyboard.press('Enter'));
+      const t = await once(() => p.mouse.click(1250, 690));
+      ok(good(e), `${MIN.w} × ${MIN.h}, typing then Enter fits once (${sayO(e)})`);
+      ok(good(t), `${MIN.w} × ${MIN.h}, typing then a tap elsewhere fits once (${sayO(t)})`);
+    });
+
+    // ---- Add item, a paste into a name, and Numbers still grow the window straight away, well before a pause would.
+    await part('Add item, a paste, and Numbers grow the window straight away', async () => {
+      await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+      await clear(); await place({ x: 40, y: 40, w: 640, h: 520 });
+      await ftPut(p, k, wlist(['Line up', 'Snack', 'Go to gym'])); await tdSettle(p, k);
+      const soon = async act => { const h = (await tdGeo(p, k)).win.h; await act(); await p.waitForTimeout(300); return Math.round((await tdGeo(p, k)).win.h - h); };
+      const add = await soon(() => ftTap(p, k, '#add'));
+      await p.keyboard.type('Read'); await p.waitForTimeout(800);
+      await copyText(p, ' a book, then put it back on the cart by the door');
+      const paste = await soon(() => p.keyboard.press('Control+V'));
+      await p.keyboard.press('Escape'); await tdSettle(p, k); await p.waitForTimeout(600);
+      const numbers = await soon(async () => { await p.click(`.win[data-ikey="${k}"] .win-label`); await p.waitForSelector('#menu.open'); await p.click('#menu [data-id="numbers"]'); });
+      if (await p.locator('#menu.open').count()) await p.keyboard.press('Escape');
+      const g = await tdSettle(p, k);
+      await tdChoose(p, k, 'numbers');
+      ok(add > 0 && paste > 0 && numbers > 0 && g.whole, `within 300 ms the window grows for Add item (${add} px), a paste into a name (${paste} px), and Numbers (${numbers} px), and every item shows (${g.whole})`);
+    });
 
     // ---- Русский, in a new list in the usual window: Add item stays on one line once the first items come.
     await part('Русский', async () => {
