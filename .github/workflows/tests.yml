@@ -1,17 +1,23 @@
 # Runs the whole of tests/run.js on every push, in 15 parts at once. tools/ci-wait.js waits for it and prints the
 # failures. To change the number of parts, change the list under matrix. PART reads the count from it.
+# Started by hand with words_record, it also records the board's words. tests/recorder.js has the details.
 name: Tests
 
 on:
   push:
   workflow_dispatch:
+    inputs:
+      words_record:
+        description: Record the board's words
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# A newer push to the same branch stops the older run.
+# A newer push to the same branch stops the older run. A run that records words doesn't stop one that doesn't.
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.ref }}${{ inputs.words_record && '-words' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -49,6 +55,7 @@ jobs:
         run: node tests/run.js
         env:
           PART: ${{ matrix.part }}/${{ strategy.job-total }}
+          WORDS_RECORD: ${{ inputs.words_record && '1' || '' }}
 
       # The 21Board Helper's own tests, in Node (labs only). Part 1 runs them, after its browser tests, pass or fail.
       - name: Test the Helper
@@ -61,5 +68,14 @@ jobs:
         with:
           name: output-part-${{ matrix.part }}
           path: tests/output/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Keep the words seen
+        if: always() && inputs.words_record
+        uses: actions/upload-artifact@v4
+        with:
+          name: words-seen-part-${{ matrix.part }}
+          path: tests/output/words-seen/
           retention-days: 7
           if-no-files-found: ignore

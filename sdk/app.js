@@ -32,8 +32,8 @@
 (function () {
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.01-46';
-  const APP_BUILD = '4b467f33';
+  const APP_VERSION = '2026.12.07-6';
+  const APP_BUILD = 'a06ca335';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -142,13 +142,14 @@
     } catch (e) { return ''; }
   }
   // The widget's menu, exactly as board.js's handle() 'menu' case keeps it (an app's widget is never a sealed file).
+  function keepOpen(i) { return typeof i.keepOpen === 'boolean' ? { keepOpen: i.keepOpen } : {}; }
   function cleanMenu(items) {
     return (Array.isArray(items) ? items : []).slice(0, 24).map(function (i) {
       i = i || {};
       var item = { id: String(i.id || '').slice(0, 64), label: String(i.label || '').slice(0, 80) };
       if (i.heading) return Object.assign(item, { heading: true });
       if (Array.isArray(i.swatches)) {
-        return Object.assign(item, {
+        return Object.assign(item, keepOpen(i), {
           swatches: i.swatches.slice(0, 12).map(function (s) {
             return { id: String((s && s.id) || '').slice(0, 64), label: String((s && s.label) || '').slice(0, 40),
               color: safeColor(s && s.color), background: safeColor(s && s.background), checked: !!(s && s.checked) };
@@ -157,13 +158,13 @@
       }
       // A row of short choices, such as numbers: each label at most 3 characters. A choice with no label is left out.
       if (Array.isArray(i.choices)) {
-        return Object.assign(item, {
+        return Object.assign(item, keepOpen(i), {
           choices: i.choices.slice(0, 12).map(function (c) {
             return { id: String((c && c.id) || '').slice(0, 64), label: Array.from(String((c && c.label) || '')).slice(0, 3).join(''), checked: !!(c && c.checked) };
           }).filter(function (c) { return c.id && c.label.trim(); })
         });
       }
-      Object.assign(item, { icon: safeSVG(i.icon), checked: typeof i.checked === 'boolean' ? i.checked : undefined, disabled: !!i.disabled, separator: !!i.separator });
+      Object.assign(item, { icon: safeSVG(i.icon), checked: typeof i.checked === 'boolean' ? i.checked : undefined, disabled: !!i.disabled, separator: !!i.separator }, keepOpen(i));
       if (i.value != null && String(i.value) !== '') item.value = String(i.value).slice(0, 40);
       // A submenu row: plain rows, lines, and headings, 16 at most, one level deep, no icons. With no id, it's left out.
       if (Array.isArray(i.sub) && !item.separator) {
@@ -173,7 +174,7 @@
           if (x.separator) return { separator: true };
           if (x.heading) return { heading: true, label: String(x.label || '').slice(0, 80) };
           if (x.sub || x.swatches || x.choices) return null;
-          var o = { id: String(x.id || '').slice(0, 64), label: String(x.label || '').slice(0, 80), checked: typeof x.checked === 'boolean' ? x.checked : undefined, disabled: !!x.disabled };
+          var o = Object.assign({ id: String(x.id || '').slice(0, 64), label: String(x.label || '').slice(0, 80), checked: typeof x.checked === 'boolean' ? x.checked : undefined, disabled: !!x.disabled }, keepOpen(x));
           if (x.value != null && String(x.value) !== '') o.value = String(x.value).slice(0, 40);
           return o;
         }).filter(Boolean);
@@ -1093,7 +1094,7 @@
         return '<button class="swatch" type="button" role="radio" data-id="' + esc(s.id) + '" aria-checked="' + s.checked + '" aria-label="' + esc(s.label) + '" title="' + esc(s.label) + '" style="--sw:' + s.color + ';--swbg:' + (s.background || 'transparent') + '"><i></i></button>';
       }).join('') + '</div>';
     }
-    // A submenu: its checked rows as choices, and any other row (the Timer's Play sound) as an action after them. The
+    // A submenu: its checked rows as choices, and any other row as an action after them. The
     // checked chip shows its value, so the label is the row's name alone.
     if (r.kind === 'sub') {
       var rows = i.sub.filter(function (x) { return !x.separator && !x.heading; });
@@ -1116,9 +1117,27 @@
     if (/^app:page:/.test(id)) { showPage(id.slice(9)); return; }
     if (/^app:/.test(id)) { appAct(id); return; }
     // A settings row whose label ends in "…" opens something in the widget: the window turns back over first. Any other
-    // (Play sound, a link) acts here, and Settings stays.
+    // (a link, say) acts here, and Settings stays.
     if (b.dataset.kind === 'action' && /…$/.test(b.querySelector('.lab').textContent)) { flip(false, 'tap').then(function () { act(id); }); return; }
     act(id);
+  }
+  // A widget's row, by id: a plain one, a submenu's, or the row of swatches or choices it's in. null if there's none.
+  function findItem(id) {
+    for (var k = 0; k < S.menu.length; k++) {
+      var i = S.menu[k], row = i.swatches || i.choices;
+      if (row) { if (row.some(function (c) { return c.id === id; })) return i; continue; }
+      if (i.sub) { var x = i.sub.filter(function (x) { return x.id === id && !x.heading && !x.separator; })[0]; if (x) return x; continue; }
+      if (i.id === id && !i.heading && !i.separator) return i;
+    }
+    return null;
+  }
+  // Whether a pick in the list leaves it open, as on the board's window menu: the row's keepOpen, else a choice, a
+  // number, a swatch, or a switch keeps it, and an action or a row ending in "…" closes it.
+  function keeps(id) {
+    var i = findItem(id);
+    if (!i) return false;
+    if (typeof i.keepOpen === 'boolean') return i.keepOpen;
+    return !!(i.swatches || i.choices) || (i.checked !== undefined && !/…\s*$/.test(i.label));
   }
   // A widget's row. After one that erases work (app.undo), Undo puts back what was there before.
   function act(id) {
@@ -1204,6 +1223,8 @@
     var id = b.dataset.id, how = e.detail === 0 ? 'key' : 'tap';   // (0: Enter or Space, not a tap)
     // Mini window asks for its window straight from the tap, before anything else, so the tap still counts.
     if (id === 'app:pip') { Pip.open(); closePop(); if (S.flipped) flip(false, 'tap'); return; }
+    // A choice keeps the list open for the next, the keyboard on its row; the widget's rows come back drawn in place.
+    if (!/^app:/.test(id) && !S.flipped && keeps(id)) { act(id); return; }
     closePop();
     if (id === 'app:settings') { if (S.flipped) showPage('main'); else flip(true); return; }
     if (/^app:/.test(id)) { appAct(id); return; }

@@ -126,9 +126,9 @@
   function setMenu() {
     Board21.menu.set([
       { heading: true, label: Board21.ui('menu.count') },
-      { id: 'count', label: Board21.ui('menu.count'), choices: [1, 2, 3, 4, 5, 6].map(n => ({ id: 'count:' + n, label: String(n), checked: config.count === n })) },
+      { id: 'count', label: Board21.ui('menu.count'), choices: [1, 2, 3, 4, 5, 6].map(n => ({ id: 'count:' + n, label: String(n), checked: config.count === n })), keepOpen: false },
       { separator: true },
-      { id: 'total', label: Board21.ui('menu.total'), checked: !!config.showTotal }
+      { id: 'total', label: Board21.ui('menu.total'), checked: !!config.showTotal, keepOpen: false }
     ]);
   }
 

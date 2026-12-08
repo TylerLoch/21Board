@@ -54,6 +54,50 @@ module.exports = T => {
     await page.locator('.toast', { hasText: 'Closed 2 windows' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(2500);
     ok(await page.locator('.win').count() === 2 && await noteText() === 'Version A', 'and Undo opens them again');
 
+    // ---- Each version's line. One saved now keeps why as a code, its line written when shown, and its label for an
+    // older 21Board. One an older 21Board saved has only its label, and one with a code this 21Board doesn't know shows
+    // its label too. (A page of its own, where no version has been saved yet, so Reset saves one of its own.)
+    {
+      const wctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), wp = await wctx.newPage();
+      wp.on('pageerror', e => errors.push('why: ' + e.message));
+      await wp.goto(BASE); await wp.waitForTimeout(600); await freeBoard(wp);
+      const W = (fn, arg) => wp.evaluate(fn, arg);
+      await W(() => window.__board21.history.cfg({ quiet: 120000, every: 900, skipOpen: true }));
+      await W(() => window.__board21.openWidget('notes')); await wp.waitForTimeout(1200);
+      await fillNote(wp.frameLocator('.win[data-ikey="notes:1"] iframe'), 'Version W'); await wp.waitForTimeout(600);
+      await wp.locator('.win[data-ikey="notes:1"] .win-label').click(); await wp.waitForTimeout(250);
+      await wp.click('#menu [data-act="reset"]'); await wp.click('#menu [data-act="reset-yes"]'); await wp.waitForTimeout(1500);
+      const reset = await W(async () => {
+        const h = window.__board21.history; await h.reload();
+        const m = h.metas.find(x => x.reason === 'reset'), got = m && await h.get(m.id);
+        return m ? { id: m.id, why: m.why || null, label: m.label, inBody: (got && got.body.exp.snapshot.why) || null } : null;
+      });
+      // (Two versions as other 21Boards saved them, a minute and two before it.)
+      const older = !reset ? [] : await W(id => new Promise(res => {
+        const o = indexedDB.open('21Board-history');
+        o.onerror = () => res([]);
+        o.onsuccess = () => {
+          try {
+            const t = o.result.transaction(['meta', 'body'], 'readwrite'), ids = [], gm = t.objectStore('meta').get(id), gb = t.objectStore('body').get(id);
+            gb.onsuccess = () => [{ label: 'Before importing “Monday”' }, { label: 'Before a change from a newer 21Board', why: { code: 'somethingNew', values: {} } }].forEach((x, k) => {
+              const at = gm.result.at - (k + 1) * 60000, m = Object.assign({}, gm.result, x, { id: `${gm.result.b}:${String(at).padStart(13, '0')}:older`, at, sig: 'older' + k, keepUntil: 0 });
+              if (!x.why) delete m.why;
+              t.objectStore('meta').put(m); t.objectStore('body').put(Object.assign({}, gb.result, { id: m.id })); ids.push(m.id);
+            });
+            t.oncomplete = () => { o.result.close(); res(ids); }; t.onabort = () => { o.result.close(); res([]); };
+          } catch (e) { o.result.close(); res([]); }
+        };
+      }), reset.id);
+      await W(() => window.__board21.history.reload());
+      await W(() => window.__board21.historySheet.open('left'));
+      const listed = await wp.waitForSelector('#history.open .hist-row', { timeout: 8000 }).then(() => true, () => false);
+      const lines = !listed ? [] : await wp.evaluate(ids => ids.map(id => { const r = document.querySelector(`#history .hist-row[data-val="${CSS.escape(id)}"] .what`); return r ? r.textContent : null; }), [reset && reset.id, ...older]);
+      ok(!!reset && !!reset.why && reset.why.code === 'reset' && !!reset.inBody && reset.inBody.code === 'reset' && reset.label === 'Before resetting Notes' && lines[0] === 'Before resetting Notes',
+        `a version saved now keeps why as a code (reset), in its row and its copy, and its label as before; its line reads “Before resetting Notes” (${JSON.stringify(reset)}; ${lines[0]})`);
+      ok(older.length === 2 && lines[1] === 'Before importing “Monday”' && lines[2] === 'Before a change from a newer 21Board', `a version with only a label, as an older 21Board saved it, shows its label, and so does one with a code this 21Board doesn’t know (${lines.slice(1).join(' | ')})`);
+      await wctx.close();
+    }
+
     // ---- A widget's content suddenly emptied (a cleared note) is kept first.
     const long = 'The quick brown fox jumps over the lazy dog. '.repeat(6);
     await fillNote(note(), long); await settle(); await settle();
@@ -210,6 +254,7 @@ module.exports = T => {
     const H = (fn, arg) => page.evaluate(fn, arg);
     const line = (data, id) => H(([d, id]) => window.__board21.history.excerptOf(d, id), [data, id]);
     const NAMES = ['Ava', 'Ben', 'Carlos', 'Dana', 'Eli', 'Fatima', 'Gus', 'Hana'];
+    const PDF = 'data:application/pdf;base64,JVBERi0xLjQK', FORM = '1FAIpQLSe1DMaYGBXDDk9PPZdcSWMuplI2WKM2vAMcC6m6_ExDpHG4DQ';
     const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
     const AGENDA = 'Friday\n1. Morning meeting\n2. Reading groups\n3. Math: fractions\n4. Lunch at 11:30\n5. Science lab';
     const BUNNY = { source: 'youtube', videoId: 'aqz-KE-bpKQ', videoUrl: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' };
@@ -250,6 +295,13 @@ module.exports = T => {
       ['image', { src: null }, '', 'a Picture with no picture: no line'],
       ['youtube-player', { videoId: null, videoUrl: '', picture: { src: PNG, w: 1, h: 1, name: 'photo.jpg', bytes: 70 }, history: [] }, 'photo.jpg', 'a Player with a picture: its name'],
       ['youtube-player', { videoId: null, videoUrl: '', picture: { src: PNG, w: 1, h: 1, name: '', bytes: 70 }, history: [] }, 'Pasted picture', 'a Player with a pasted picture'],
+      ['youtube-player', { videoId: null, videoUrl: '', pdf: { src: PDF, name: 'Water cycle.pdf', bytes: 9, pages: 3, w: 612, h: 792 }, history: [] }, 'Water cycle', 'a Player with a PDF: its name'],
+      ['youtube-player', { videoId: null, videoUrl: '', pdf: { src: PDF, name: '', bytes: 9, pages: 1, w: 612, h: 792 }, history: [] }, 'PDF', 'a Player with a pasted PDF'],
+      ['youtube-player', { videoId: null, videoUrl: '', pdf: { name: 'Big scan.pdf', bytes: 10485761, pages: 40, w: 612, h: 792 }, history: [] }, 'Big scan', 'a Player with a PDF over 10 MB, kept on its device: its name'],
+      ...[['document', 'doc', 'Google Docs'], ['spreadsheets', 'sheet', 'Google Sheets'], ['drawings', 'drawing', 'Google Drawings']].map(([path, kind, line]) =>
+        ['youtube-player', { source: 'drive', kind, videoId: D1, videoUrl: `https://docs.google.com/${path}/d/${D1}/edit`, history: [] }, line, `a Player with a ${line.slice(7, -1)}: its site’s name`]),
+      ['youtube-player', { source: 'drive', videoId: D1, videoUrl: `https://drive.google.com/file/d/${D1}/view`, history: [] }, 'Google Drive file', 'a Player with a Drive file: “Google Drive file”'],
+      ['youtube-player', { source: 'forms', published: true, videoId: FORM, videoUrl: `https://docs.google.com/forms/d/e/${FORM}/viewform`, history: [] }, 'Google Forms', 'a Player with a Form: its site’s name'],
       ['timer', { duration: 150000, remaining: 150000, endsAt: null }, '2:30', 'a Timer at 2½ minutes'],
       ['timer', { duration: 60000, remaining: 60000, endsAt: null }, '1 minute', 'a Timer at 1 minute'],
       ['timer', { duration: 45000, remaining: 45000, endsAt: null }, '0:45', 'a Timer at 45 seconds'],
@@ -397,7 +449,7 @@ module.exports = T => {
     await page.waitForTimeout(700); await win('name-picker:1').locator('#stage').click();
     await win('timer:1').locator('#chips button[data-min="5"]').click(); await win('timer:1').locator('#go').click();
     await win('dice:1').locator('#roll').click();
-    const DRIVE_LINK = `https://drive.google.com/file/d/${D1}/view?usp=sharing`;   // (Drive gives no title: the line is “Google Drive video”)
+    const DRIVE_LINK = `https://drive.google.com/file/d/${D1}/view?usp=sharing`;   // (Drive gives no title: the line is “Google Drive file”)
     await ytShow(page, DRIVE_LINK);
     ok(await eventually(async () => ((await data('timer:1')) || {}).endsAt > 0 && (((await data('dice:1')) || {}).values || []).length === 2), '(a Name Picker with a pick, a Timer running and two Dice rolled)');
     const rolled = (await data('dice:1')).values;
@@ -414,7 +466,7 @@ module.exports = T => {
     ok(np === NAMES.join(', ') && NAMES.every(n => np.split(n).length === 2), `Windows in this version: the Name Picker’s line has each name once (${np})`);
     ok(rows.Timer === '5 minutes', `the Timer’s says 5 minutes (${rows.Timer})`);
     ok(rows.Dice === `${rolled[0]} and ${rolled[1]}`, `the Dice’s says what they rolled, ${rolled.join(' and ')} (${rows.Dice})`);
-    ok(rows['Player'] === 'Google Drive video', `a Player with no title: its site’s name, “Google Drive video” (${rows['Player']})`);
+    ok(rows['Player'] === 'Google Drive file', `a Player with no title: its site’s name, “Google Drive file” (${rows['Player']})`);
     const fits = () => page.$$eval('.open .inst .meta', els => els.map(m => {
       const row = m.closest('.inst').getBoundingClientRect(), s = m.querySelector('span').getBoundingClientRect();
       return s.right <= row.right + 0.5 && m.scrollWidth <= m.clientWidth ? '' : m.querySelector('b').textContent;

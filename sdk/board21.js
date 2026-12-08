@@ -33,7 +33,7 @@
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
 
-  var SDK_VERSION = '1.15.0';
+  var SDK_VERSION = '1.16.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -91,8 +91,22 @@
     try { s = JSON.stringify(v); } catch (err) {
       throw new Error('21Board: ' + what + ' must be JSON-serializable (' + err.message + ')');
     }
-    if (s && s.length > 8 * 1024 * 1024) console.warn('21Board: ' + what + ' is ' + Math.round(s.length / 1048576) + ' MB. Keep widget data small.');
+    // (A picture's or a PDF's data: URL is left out of the count: the board keeps each one once.)
+    if (s && s.length > 8 * 1024 * 1024 && s.length - dataUrlChars(s) > 8 * 1024 * 1024) console.warn('21Board: ' + what + ' is ' + Math.round(s.length / 1048576) + ' MB. Keep widget data small.');
     return s === undefined ? null : JSON.parse(s);
+  }
+  // The characters of JSON text s that are long data: URLs, 32,768 or more each, as "data:<type>;base64,…". Found
+  // with indexOf: a regular expression runs out of stack on a PDF's URL of several million characters.
+  function dataUrlChars(s) {
+    var n = 0, i = 0, j, e;
+    while ((i = s.indexOf('"data:', i)) >= 0) {
+      e = s.indexOf('"', i + 1);   // (the string's end: base64 has no quotes)
+      if (e < 0) break;
+      j = s.substr(i, 100).indexOf(';base64,');
+      if (j > 0 && i + j < e && e - i + 1 >= 32768) n += e - i + 1;
+      i = e + 1;
+    }
+    return n;
   }
 
   function emit(event) {
@@ -1076,6 +1090,9 @@
   // are the common words b21.emoji.*, in the window's language. It never opens while the board is locked. Words to
   // start the search with (options.search, such as a row's name) go to either picker; an older board ignores them.
   var emojiBase = /sdk\/board21(\.min)?\.js$/.test(sdkFile) ? sdkFile.replace(/board21(\.min)?\.js$/, '') + 'emoji/' : '';
+  // Board21.pdf(): sdk/pdf.mjs, beside this file, loaded on first use (a promise of its reader, kept).
+  var pdfBase = /sdk\/board21(\.min)?\.js$/.test(sdkFile) ? sdkFile.replace(/board21(\.min)?\.js$/, '') : '';
+  var pdfReader = null, pdfTries = 0;   // (a browser keeps a module that failed to load, by its address: each try after asks with a new one)
   var emojiScript = null, emojiLayer = null, emojiAsk = null, emojiSeq = 0;
   // Whether the last press came from the keyboard. The picker shows the keyboard's ring only then, or after a key in it.
   var emojiKeys = false;
@@ -1256,19 +1273,24 @@
        *            each label up to 3 characters)
        *          | { id, label, value?, sub: [plain items, { separator: true }, { heading: true, label }] }]  (a row that opens a
        *            submenu beside the menu: up to 16 items, one level deep)
-       *        Any plain item can have value: short muted text at its right, such as "Off". */
+       *        Any plain item can have value: short muted text at its right, such as "Off".
+       *        By default a choice keeps the menu open, so the teacher can make another: an on/off row (checked true or
+       *        false), a row of swatches or choices. An action, and a row whose label ends in "…", close it. keepOpen: true
+       *        or false on a row (a plain one, a row of swatches or choices, or a submenu's) says which, as the menus
+       *        Sheet's Keeps menu open column does: false on a row it leaves blank. */
       set: function (items) {
+        var keep = function (from, item) { if (typeof from.keepOpen === 'boolean') item.keepOpen = from.keepOpen; return item; };
         menuItems = (items || []).map(function (i) {
           i = i || {};
           if (i.heading) return { heading: true, label: String(i.label || '') };
-          if (Array.isArray(i.swatches)) return { id: String(i.id || ''), label: String(i.label || ''), swatches: i.swatches.map(function (s) {
+          if (Array.isArray(i.swatches)) return keep(i, { id: String(i.id || ''), label: String(i.label || ''), swatches: i.swatches.map(function (s) {
             return { id: String(s.id || ''), label: String(s.label || ''), color: String(s.color || ''), background: s.background ? String(s.background) : undefined, checked: !!s.checked };
-          }) };
-          if (Array.isArray(i.choices)) return { id: String(i.id || ''), label: String(i.label || ''), choices: i.choices.map(function (c) {
+          }) });
+          if (Array.isArray(i.choices)) return keep(i, { id: String(i.id || ''), label: String(i.label || ''), choices: i.choices.map(function (c) {
             c = c || {};
             return { id: String(c.id || ''), label: String(c.label == null ? '' : c.label), checked: !!c.checked };
-          }) };
-          var item = { id: String(i.id || ''), label: String(i.label || ''), icon: i.icon || '', checked: i.checked == null ? undefined : !!i.checked, disabled: !!i.disabled, separator: !!i.separator };
+          }) });
+          var item = keep(i, { id: String(i.id || ''), label: String(i.label || ''), icon: i.icon || '', checked: i.checked == null ? undefined : !!i.checked, disabled: !!i.disabled, separator: !!i.separator });
           if (i.value != null && i.value !== '') item.value = String(i.value);
           // A submenu's items as they are (the board cuts to 16 and leaves out a nested one, swatches, and choices, marked as
           // sub; the dev window's Checks name them).
@@ -1276,7 +1298,7 @@
             x = x || {};
             if (x.separator) return { separator: true };
             if (x.heading) return { heading: true, label: String(x.label || '') };
-            var o = { id: String(x.id || ''), label: String(x.label || ''), checked: x.checked == null ? undefined : !!x.checked, disabled: !!x.disabled };
+            var o = keep(x, { id: String(x.id || ''), label: String(x.label || ''), checked: x.checked == null ? undefined : !!x.checked, disabled: !!x.disabled });
             if (x.value != null && x.value !== '') o.value = String(x.value);
             if (x.sub || Array.isArray(x.swatches) || Array.isArray(x.choices)) o.sub = true;
             return o;
@@ -1286,6 +1308,17 @@
         return readyPromise.then(function () { post('menu', { items: menuItems }); renderStandaloneMenu(); });
       },
       clear: function () { return Board21.menu.set([]); }
+    },
+
+    // ---- PDFs (docs/WIDGET-SDK.md, "PDFs from a file").
+    /** Resolves with 21Board's PDF reader, sdk/pdf.mjs: PDF.js set up once, safely. Loaded the first time it's asked
+     *  for, from the SDK's own address. See sdk/pdf.mjs for what it has: supported, MAX_BYTES, read, open. */
+    pdf: function () {
+      if (!pdfReader) {
+        pdfReader = pdfBase ? import(pdfBase + 'pdf.mjs' + (pdfTries ? '?try=' + pdfTries : '')).then(function (m) { return m.default; }) : Promise.reject(new Error('21Board: the PDF reader is next to sdk/board21.js, in sdk/pdf.mjs.'));
+        pdfReader.catch(function () { pdfReader = null; pdfTries++; });
+      }
+      return pdfReader;
     },
 
     /** Show a short message from the board. */

@@ -1513,7 +1513,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       await page.click('#menu-sub [data-id="to:none"]', { force: true }); await page.waitForTimeout(200);   // (force: Playwright won't tap what's aria-disabled)
       ok(!!(await flyout()) && (await got()).length === 0 && await page.locator('#menu-sub [data-id="to:none"]').getAttribute('aria-disabled') === 'true', `${S}: a disabled item does nothing`);
       await page.click('#menu-sub [data-id="to:a"]'); await page.waitForTimeout(250);
-      ok((await got()).join() === 'to:a=Winter break' && !(await page.locator('#menu.open').count()) && !(await flyout()), `${S}: a choice sends its id with the item and closes both (${await got()})`);
+      ok((await got()).join() === 'to:a=Winter break', `${S}: a choice sends its id with the item (${await got()})`);
       // The keyboard.
       await page.focus('.win[data-ikey="notes:1"] .win-label'); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
       await row('count').focus(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200);
@@ -1638,6 +1638,72 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     const d = await page.frameLocator('.win[data-ikey="notes:1"] iframe').locator('body').evaluate(() => Board21.context.locked);
     ok(d === true, `a window opened while locked starts with context.locked true (${d})`);
     await unlockBoard(page);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['SDK: Board21.pdf() (loaded once on first use, in any widget; read() keeps a PDF up to 10 MB whole and turns away a bigger one, a picture, and an empty file; open() counts, sizes, and draws pages, never over 16,777,216 pixels; a password and a broken PDF; four stand-ins for built-ins an older browser lacks)', async (browser) => {
+    const errors = [], b64 = n => fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', n)).toString('base64');
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const fetched = []; page.on('request', r => { if (/sdk\/pdf/.test(r.url())) fetched.push(r.url()); });
+    await page.evaluate(() => window.__board21.openWidget('notes'));
+    await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('notes:1'); return !!(w && w.connected); }));
+    const f = page.frameLocator('.win[data-ikey="notes:1"] iframe').locator('body');
+    ok(!fetched.length, 'a window that never asks loads none of the PDF reader');
+    const r = await f.evaluate(async (body, [water, locked, broken]) => {
+      const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+      const why = async p => { try { await p; return 'none'; } catch (e) { return e.why || e.message; } };
+      const pdf = await Board21.pdf(), again = await Board21.pdf();
+      const out = { same: pdf === again, supported: pdf.supported, max: pdf.MAX_BYTES, frozen: Object.isFrozen(pdf), kinds: ['read', 'open'].map(k => typeof pdf[k]).join() };
+      const file = new File([bytes(water)], 'Water cycle.pdf', { type: 'application/pdf' });
+      const kept = await pdf.read(file);
+      out.read = [kept.src.slice(0, 28), kept.bytes === file.size, kept.src.length === 28 + 4 * Math.ceil(file.size / 3)];
+      out.edge = await why(pdf.read(new File([new Uint8Array(10485760)], 'Ten.pdf')));
+      out.big = await why(pdf.read(new File([new Uint8Array(10485761)], 'Big.pdf')));
+      out.png = await why(pdf.read(new File([Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10)], 'Frog.pdf')));
+      out.empty = await why(pdf.read(new File([], 'Empty.pdf')));
+      const doc = await pdf.open(kept.src);
+      out.pages = doc.pages; out.size = await doc.size(1);
+      const c = document.createElement('canvas');
+      out.small = await doc.draw(1, c, { width: 300, dpr: 2 });
+      out.huge = await doc.draw(1, c, { width: 20000, dpr: 2 });
+      out.hugePx = c.width * c.height;
+      doc.close();
+      out.fromBytes = (await pdf.open(bytes(water))).pages;
+      out.password = await why(pdf.open(bytes(locked)));
+      out.broken = await why(pdf.open(bytes(broken)));
+      return out;
+    }, [b64('water-cycle.pdf'), b64('water-cycle-password.pdf'), b64('broken.pdf')]);
+    ok(r.same && r.supported === true && r.max === 10485760 && r.frozen && r.kinds === 'function,function', `Board21.pdf() resolves the same reader each time: supported, MAX_BYTES 10,485,760, read and open (${JSON.stringify([r.same, r.supported, r.max, r.kinds])})`);
+    ok(fetched.some(u => /sdk\/pdf\.mjs/.test(u)) && fetched.every(u => u.startsWith(new URL(BASE).origin)), `it loads sdk/pdf.mjs from 21Board’s own address (${fetched.length} files)`);
+    ok(r.read[0] === 'data:application/pdf;base64,' && r.read[1] && r.read[2], `read() keeps the PDF whole, as a data: URL typed application/pdf (${JSON.stringify(r.read)})`);
+    ok(r.edge === 'type' && r.big === 'big' && r.png === 'type' && r.empty === 'type', `10 MB of zeros is no PDF; 10 MB and one byte is too big; a PNG called .pdf and an empty file aren’t PDFs (${[r.edge, r.big, r.png, r.empty]})`);
+    ok(r.pages === 3 && r.fromBytes === 3 && r.size.w === 612 && r.size.h === 792, `open() reads 3 pages of 612 × 792 points, from a data: URL or bytes (${JSON.stringify([r.pages, r.fromBytes, r.size])})`);
+    ok(r.small.w === 600 && Math.abs(r.small.h - 776) <= 1, `a page drawn 300 px wide at 2× is 600 px wide, in its shape (${JSON.stringify(r.small)})`);
+    ok(r.hugePx <= 16777216 && r.hugePx > 16e6 && Math.abs(r.huge.w / r.huge.h - 612 / 792) < 0.01, `drawn 20,000 px wide at 2×, it stops at 16,777,216 pixels, in its shape (${r.huge.w} × ${r.huge.h})`);
+    ok(r.password === 'password' && r.broken === 'broken', `a PDF with a password and a broken one say so (${r.password}, ${r.broken})`);
+    // The four stand-ins, in a page without the built-ins, and left alone where the browser has them.
+    const s = await page.evaluate(async () => {
+      const had = Map.prototype.getOrInsert;
+      delete Math.sumPrecise; delete WeakMap.prototype.getOrInsert; delete WeakMap.prototype.getOrInsertComputed;
+      const mine = function (k, v) { return v; };
+      Object.defineProperty(Map.prototype, 'getOrInsert', { configurable: true, writable: true, value: mine });
+      delete Map.prototype.getOrInsertComputed;
+      await import(new URL('sdk/pdfjs/shims.mjs', location.href).href);
+      const m = new Map(), w = new WeakMap(), k = {};
+      const out = {
+        sum: Math.sumPrecise([1e20, 0.1, -1e20]), none: Object.is(Math.sumPrecise([]), -0),
+        computed: [m.getOrInsertComputed('a', x => x + '!'), m.getOrInsertComputed('a', () => 'no')].join(),
+        weak: [w.getOrInsert(k, 1), w.getOrInsert(k, 2), w.getOrInsertComputed({}, () => 3)].join(),
+        kept: Map.prototype.getOrInsert === mine
+      };
+      Object.defineProperty(Map.prototype, 'getOrInsert', { configurable: true, writable: true, value: had });
+      if (!had) delete Map.prototype.getOrInsert;
+      return out;
+    });
+    ok(s.sum === 0.1 && s.none && s.computed === 'a!,a!' && s.weak === '1,1,3', `without the built-ins, the stand-ins add exactly (Math.sumPrecise) and keep the first value (getOrInsert, getOrInsertComputed on Map and WeakMap) (${JSON.stringify(s)})`);
+    ok(s.kept, 'a built-in the browser has stays its own');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

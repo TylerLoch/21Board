@@ -170,6 +170,9 @@ board's own *Zoom to fill*, *Reset…*, and *Close*. Set it with `Board21.menu.s
   has its own id.
   Short labels. Icons are optional (an inline `<svg …>` string only).
 - **Call `menu.set()` again whenever a checkmark, label, or disabled state changes** (not on every tick).
+- By default, a tap on a checkmark item, a swatch, or a choice keeps the menu open, and it shows the new state. A
+  command or a label ending in "…" closes it. Add `keepOpen: false` to any other item that should close it, or
+  `keepOpen: true` to a command teachers tap again and again.
 
 ## Window size
 

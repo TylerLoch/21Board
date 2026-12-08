@@ -251,8 +251,8 @@
       { id: 'colors', label: heading, swatches: Object.keys(th.colors).map(k => Object.assign({ id: th.key + ':' + k, label: Board21.ui('color.' + k), checked: cur === k }, swatch(k))) },
       { separator: true },
       { id: 'fit', label: Board21.ui('fit'), checked: !!config.fit },
-      { id: 'bigger', label: Board21.ui('bigger'), disabled: !config.fit && config.px >= MAX_PX },
-      { id: 'smaller', label: Board21.ui('smaller'), disabled: !config.fit && config.px <= MIN_PX },
+      { id: 'bigger', label: Board21.ui('bigger'), disabled: !config.fit && config.px >= MAX_PX, keepOpen: true },
+      { id: 'smaller', label: Board21.ui('smaller'), disabled: !config.fit && config.px <= MIN_PX, keepOpen: true },
       { separator: true },
       { id: 'clear', label: Board21.ui('clear'), disabled: !t.value }
     ]);

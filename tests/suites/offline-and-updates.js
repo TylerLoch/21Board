@@ -37,6 +37,21 @@ module.exports = T => {
       }
       ok(seen > 5 && !missing.length, `every file a widget’s page loads from 21Board’s site is in the offline copy’s list (${missing.join(', ') || seen + ' files checked'})`);
     }
+    // The board's own page loads only files in the offline copy too. iPhone and iPad take its Home Screen icon from
+    // apple-touch-icon: square, and with no see-through corners, which they would fill with black.
+    {
+      const reg = { self: {} };
+      require('vm').runInNewContext(fs.readFileSync(path.join(ROOT, 'widgets', 'registry.js'), 'utf8'), reg);
+      const shell = new Set((/const SHELL_FILES = \[([\s\S]*?)\];/.exec(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')) || ['', ''])[1].match(/'[^']+'/g).map(x => x.slice(1, -1))
+        .concat(...reg.self.BOARD21_WIDGETS.filter(w => !w.external).map(w => w.files && w.files.length ? w.files : [w.entry])));
+      const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+      const loads = Array.from(html.matchAll(/<(?:script|img|link)\b[^>]*?\s(?:src|href)="([^"#?]+)/gi), m => m[1]).filter(f => !/^([a-z]+:|\/\/)/i.test(f));
+      const touch = (/<link rel="apple-touch-icon" href="([^"]+)">/.exec(html) || [])[1];
+      const png = touch && fs.existsSync(path.join(ROOT, touch)) ? fs.readFileSync(path.join(ROOT, touch)) : null;
+      const size = png ? png.readUInt32BE(16) + ' × ' + png.readUInt32BE(20) : '', solid = !!png && [0, 2].includes(png[25]);   // (PNG color type 0 or 2: no alpha)
+      ok(loads.length >= 3 && loads.every(f => shell.has(f)) && touch === 'icons/apple-touch-icon.png' && size === '180 × 180' && solid,
+        `the board’s page loads only files in the offline copy, and its Home Screen icon for iPhone and iPad is 180 × 180 with no see-through corners (${loads.filter(f => !shell.has(f)).join(', ') || loads.length + ' files'}; ${touch}; ${size}; ${solid})`);
+    }
     ok(stamped(), STAMPED);
     if (!stamped()) return;   // (no offline copy is saved then)
       const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
@@ -588,12 +603,12 @@ module.exports = T => {
         'a device new to that deploy runs it from the network, saves no offline copy of it, and says so in Settings');
       await fresh.close();
 
-      // ---- a release that doesn't download whole
+      // ---- a release that doesn't download whole (one of the files it changed; the rest come from the copy)
       const s4 = deploy('kiosk', { version: 'TEST-4', change: marked('v4') });
-      s4.fault['widgets/notes/index.html'] = res => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>Sign in to this network</html>'); return true; };
-      const portal = await tried(page, s4, 'widgets/notes/index.html') && !(await page.evaluate(() => window.__board21.state.sw.updateReady));
-      s4.fault['widgets/notes/index.html'] = res => { res.destroy(); return true; };
-      const dropped = await tried(page, s4, 'widgets/notes/index.html') && !(await page.evaluate(() => window.__board21.state.sw.updateReady));
+      s4.fault['widgets/dice/index.html'] = res => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>Sign in to this network</html>'); return true; };
+      const portal = await tried(page, s4, 'widgets/dice/index.html') && !(await page.evaluate(() => window.__board21.state.sw.updateReady));
+      s4.fault['widgets/dice/index.html'] = res => { res.destroy(); return true; };
+      const dropped = await tried(page, s4, 'widgets/dice/index.html') && !(await page.evaluate(() => window.__board21.state.sw.updateReady));
       await ctx.setOffline(true);
       await page.reload(); await boardUp(page);
       await page.evaluate(() => window.__board21.openWidget('notes'));
@@ -601,7 +616,7 @@ module.exports = T => {
       ok(portal && dropped && await parts(page) === 'v2 v2 v2 v2' && await page.evaluate(() => caches.keys().then(k => k.length)) === 1,
         'a release with one file that doesn’t arrive right (a sign-in page in its place, then a dropped connection) is not taken: no prompt, and offline the device still runs the whole old release');
       await ctx.setOffline(false);
-      delete s4.fault['widgets/notes/index.html'];
+      delete s4.fault['widgets/dice/index.html'];
       await updateCheck(page); await offered(page);
       await page.locator('.toast button', { hasText: 'Update' }).click();
       ok(await on(page, 'v4') && await label(page) === `TEST-4 (${s4.build})`, 'once every file arrives, the release is offered and Update moves the device to it whole');
@@ -662,14 +677,14 @@ module.exports = T => {
       // the file arrives a moment later, before release 2 has tidied up (Chromium does that about a second on).
       const s3 = deploy('three', { version: 'TEST-3', change: marked('v3') });
       let go; const hold = new Promise(res => { go = res; });
-      s3.fault['widgets/notes/index.html'] = () => hold;
+      s3.fault['widgets/dice/index.html'] = () => hold;
       s3.asked.length = 0;
       await updateCheck(page);
-      for (const t0 = Date.now(); !s3.asked.includes('widgets/notes/index.html') && Date.now() - t0 < 10000;) await page.waitForTimeout(50);
+      for (const t0 = Date.now(); !s3.asked.includes('widgets/dice/index.html') && Date.now() - t0 < 10000;) await page.waitForTimeout(50);
       await page.click('.picker-btn.left'); await page.click('[data-ctl="settings"]');
       await page.locator('#settings [data-act="update"]').click();
       await page.waitForTimeout(150);
-      delete s3.fault['widgets/notes/index.html']; go();
+      delete s3.fault['widgets/dice/index.html']; go();
       const on2 = await on(page, 'v2');
       await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing && r.active.state === 'activated'), null, { timeout: 15000 }).catch(() => {});   // (tidied up by then)
       const kept = await copies(page);
@@ -729,10 +744,11 @@ module.exports = T => {
     // ---- the offline copy saved by the release before builds (it replaced its files one at a time)
     {
       // (Without the icons that release had and the site no longer does: icon.svg, icon-maskable-512.png and
-      // apple-touch-icon.png, removed in 2026.11.16-7. Its worker saves its copy only if every file arrives.)
+      // apple-touch-icon.png, removed in 2026.11.16-7. Its worker saves its copy only if every file arrives. And with
+      // board-words.js, as a worker lists every file of its own release: this one's page loads it.)
       const oldSw = fs.readFileSync(path.join(TESTS_DIR, 'fixtures', 'sw-2026.11.10-30.js'), 'utf8').replace("'2026.11.10-30'", "'OLD-1'")
-        .replace(/\n  'icons\/(icon\.svg|icon-maskable-512\.png|apple-touch-icon\.png)',?/g, '');
-      ok(oldSw.includes("'OLD-1'") && oldSw.includes('refresh in the background') && !/icon\.svg|maskable|apple-touch/.test(oldSw),
+        .replace(/\n  'icons\/(icon\.svg|icon-maskable-512\.png|apple-touch-icon\.png)',?/g, '').replace("\n  'board.js',\n", "\n  'board.js',\n  'board-words.js',\n");
+      ok(oldSw.includes("'OLD-1'") && oldSw.includes('refresh in the background') && !/icon\.svg|maskable|apple-touch/.test(oldSw) && oldSw.includes("'board-words.js'"),
         '(the fixture is the service worker of release 2026.11.10-30)');
       // (That release had no district apps: its worker would try to save their pages, on another site, with its own
       // files, and never install. A device that has it keeps the list it installed with.)
@@ -786,6 +802,123 @@ module.exports = T => {
       ok(loads === 2 && await page.evaluate(() => document.documentElement.dataset.build === '00000000') && await page.locator('.win').count() === 1, 'if they still differ after that, it doesn’t go round in circles: the board starts with what there is');
       await ctx.close();
     }
+
+    // ---- the board's words (board-words.js) from another build, missing, or not loaded by an old page
+    {
+      deploy('words', { version: 'TEST-1', change: marked('v1') });
+      const url = BASE + '__site/words/', wordsUrl = url + 'board-words.js';
+      const words = String(SITES.words.files['board-words.js']), html = String(SITES.words.files['index.html']);
+      const tab = async () => {
+        const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' });
+        const page = watch(await ctx.newPage());
+        const t = { ctx, page, loads: 0 };
+        page.on('framenavigated', fr => { if (fr === page.mainFrame()) t.loads++; });
+        return t;
+      };
+      const same = p => p.evaluate(() => !!self.BOARD21_WORDS && self.BOARD21_WORDS_BUILD === window.__board21.build && document.documentElement.dataset.build === window.__board21.build);
+      ok(words.includes(`self.BOARD21_WORDS_BUILD = '${SITES.words.build}';`), '(the release’s board-words.js carries its build)');
+      // Words from another build: one fresh start, then the board with its words.
+      {
+        const seen = await tab(), { ctx, page } = seen;
+        let stale = 1;
+        await page.route(wordsUrl, r => stale-- > 0 ? r.fulfill({ contentType: 'text/javascript', body: words.replace(/BOARD21_WORDS_BUILD = '[^']*'/, "BOARD21_WORDS_BUILD = '00000000'") }) : r.continue());
+        await page.goto(url); await boardUp(page);
+        ok(seen.loads === 2 && await same(page) && await parts(page) === 'v1 v1', 'board-words.js from another build than board.js isn’t started on: all three are fetched afresh and 21Board starts again, once, with its words');
+        await ctx.close();
+      }
+      // Words from another build even after that, with none of this build's rows, as from a cache on the way that keeps
+      // the old file: once more from the build's own address, and the board shows its words, never a row's key.
+      {
+        const seen = await tab(), { ctx, page } = seen;
+        const old = words.replace(/BOARD21_WORDS_BUILD = '[^']*'/, "BOARD21_WORDS_BUILD = '00000000'").replace(/\n  board: \{[\s\S]*?\n  \},\n/, '\n  board: {},\n');
+        await page.route(u => u.href === wordsUrl, r => r.fulfill({ contentType: 'text/javascript', body: old }));
+        await page.goto(url); await boardUp(page);
+        const label = await page.locator('.picker-btn.left').getAttribute('aria-label'), missed = await page.evaluate(() => window.__board21.wordsReport());
+        ok(old.includes('board: {},') && seen.loads === 2 && await same(page) && label === 'Widget Picker' && !missed.length,
+          `if they still differ after that, it fetches the words once more from an address only this build asks for, and starts with them (${label}; ${missed.length} rows missing)`);
+        await ctx.close();
+      }
+      // No words at all: one fresh start, then the Try again card.
+      {
+        const seen = await tab(), { ctx, page } = seen;
+        await page.route(wordsUrl, r => r.fulfill({ status: 404, contentType: 'text/plain', body: 'Not found' }));
+        await page.goto(url);
+        await page.waitForSelector('#startup [data-go="retry"]', { timeout: 20000 }).catch(() => {});
+        const card = await page.locator('#startup').innerText().catch(() => '');
+        ok(seen.loads === 2 && (await page.locator('#startup h3').innerText().catch(() => '')) === '21Board couldn’t start' && await page.locator('#startup [data-go="retry"]').count() === 1 && card.includes('board-words.js didn’t load'),
+          `if board-words.js doesn’t load, 21Board starts again once, then says it couldn’t start, with Try again (${card.replace(/\s+/g, ' ').slice(0, 160)})`);
+        await ctx.close();
+      }
+      // A page from before board-words.js (no script tag for it): board.js loads the words itself.
+      {
+        const seen = await tab(), { ctx, page } = seen;
+        const old = html.replace(/\n?<script src="board-words\.js"><\/script>/, '');
+        await page.route(url, r => r.fulfill({ contentType: 'text/html', body: old }));
+        await page.goto(url); await boardUp(page);
+        ok(html !== old && !old.includes('board-words.js') && seen.loads === 1 && await same(page), 'a page with no script tag for board-words.js still starts once, with the words board.js loads itself');
+        await ctx.close();
+      }
+    }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  // An update downloads only the files that changed (sw.js, saveCopy). The rest come from the copy on the device, each
+  // checked against its fingerprint first, as a download is.
+  ['Updating: only the files that changed download', async (browser) => {
+    const errors = [];
+    const watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; };
+    const controlled = p => p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
+    const offered = p => p.waitForFunction(() => !!window.__board21 && !!window.__board21.state.sw.updateReady, null, { timeout: 20000 });
+    const connected = (p, key) => p.waitForFunction(k => { const w = window.__board21.state.wins.get(k); return w && w.connected; }, key, { timeout: 15000 }).then(() => true, () => false);
+    const reached = async (p, want) => { let now; for (const t0 = Date.now(); Date.now() - t0 < 15000; await p.waitForTimeout(100)) { now = await parts(p).catch(() => 'starting'); if (now === want) { await boardUp(p); return true; } } console.log('    ' + now); return false; };
+    // The files of a release's copy, as the server is asked for them ("./" and a folder are its index.html), with
+    // the fingerprints tools/release.js wrote into its sw.js.
+    const served = f => f === './' ? 'index.html' : f.endsWith('/') ? f + 'index.html' : f;
+    const prints = site => new Map((String(site.files['sw.js']).match(/^  '[^']+': '[0-9a-f]{16}',?$/gm) || []).map(l => /'([^']+)': '([0-9a-f]{16})'/.exec(l).slice(1)).map(([f, h]) => [served(f), h]));
+    const differ = (a, b) => [...b.keys()].filter(f => a.get(f) !== b.get(f)).sort().join(', ');
+    // Has the device look for the new release, and lists the files of its copy that it asked the server for. (The
+    // browser asks for sw.js and widgets/registry.js at every check, to see whether there is a new release.)
+    const fetched = async (p, site) => {
+      site.asked.length = 0;
+      await updateCheck(p); await offered(p);
+      const files = prints(site);
+      return Array.from(new Set(site.asked)).filter(f => files.has(f) && f !== 'widgets/registry.js').sort().join(', ');
+    };
+    const copies = p => p.evaluate(async () => { const out = []; for (const k of await caches.keys()) out.push((await (await caches.open(k)).keys()).length); return out.join(' '); });
+    const dice = v => ({ 'widgets/dice/index.html': marked(v)['widgets/dice/index.html'] });
+
+    const s1 = deploy('lean', { version: 'TEST-1', change: marked('v1') });
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = watch(await ctx.newPage());
+    await page.goto(BASE + '__site/lean/'); await controlled(page); await boardUp(page);
+    await page.evaluate(() => window.__board21.openWidget('dice')); await connected(page, 'dice:1');
+    const one = prints(s1), n = (String(s1.files['sw.js']).match(/^  '[^']+': '[0-9a-f]{16}',?$/gm) || []).length;
+
+    // ---- a release that changes one widget: only that file and the stamped ones come down
+    const s2 = deploy('lean', { version: 'TEST-2', change: Object.assign(marked('v1'), dice('v2')) });
+    const two = prints(s2), want2 = differ(one, two), got2 = await fetched(page, s2);
+    ok(n > 50 && want2.includes('widgets/dice/index.html') && !want2.includes('widgets/notes/index.html') && got2 === want2,
+      `an update downloads only the files that changed (${got2.split(', ').length} of ${n}: ${got2})`);
+    await page.locator('.toast button', { hasText: 'Update' }).click();
+    ok(await reached(page, 'v1 v1 v2 v1') && await copies(page) === String(n), `Update moves the device to it whole, with every file in its copy (${await copies(page)})`);
+
+    // ---- a file in the copy that doesn't match its fingerprint is downloaded, never copied
+    await page.evaluate(async () => {
+      const k = (await caches.keys()).find(name => name.startsWith('21board-'));
+      await (await caches.open(k)).put('widgets/notes/index.html', new Response('<p>damaged</p>', { headers: { 'Content-Type': 'text/html' } }));
+    });
+    const s3 = deploy('lean', { version: 'TEST-3', change: Object.assign(marked('v1'), dice('v3')) });
+    const got3 = await fetched(page, s3), want3 = differ(two, prints(s3)) + ', widgets/notes/index.html';
+    ok(got3 === want3.split(', ').sort().join(', '), `a file in the copy that isn’t the one released (damaged) is downloaded again (${got3})`);
+    await page.locator('.toast button', { hasText: 'Update' }).click();
+    const on3 = await reached(page, 'v1 v1 v3 v1');
+    const notes = await page.evaluate(() => caches.match('widgets/notes/index.html').then(r => r.text()));
+    await ctx.setOffline(true);
+    await page.reload(); await boardUp(page);
+    await page.evaluate(() => window.__board21.openWidget('notes'));
+    ok(on3 && notes === fs.readFileSync(path.join(ROOT, 'widgets', 'notes', 'index.html'), 'utf8') && await connected(page, 'notes:1') && await connected(page, 'dice:1') && await copies(page) === String(n),
+      'and offline the new release runs whole, the files it copied included');
+    await ctx.setOffline(false);
+    await ctx.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   // "Updated to …" (board.js section 15, updatedNote): the first time a tab runs a release this device hasn't run before,

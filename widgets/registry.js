@@ -35,6 +35,8 @@
  *                                      text, drawing...): then it moves by its title bar or with
  *                                      two fingers. Default true: drag from anywhere inside.
  *   permissions  Browser features the iframe may use, e.g. ["microphone"].
+ *   needs        Optional. 'microphone': the Widget Picker shows the tile only on a device that lists one (an iPad
+ *                always). A window that arrives another way still opens, and says there's no microphone.
  *   app          Optional. The widget also runs as an app of its own, at widgets/<id>/app/, which tools/apps.js
  *                writes from this entry. name: the app's name, if not the widget's. menu: where its name ⌄ goes when
  *                it has no title bar to draw in, 'tab' (a small tab over the top edge) or 'strip' (a slim bar above
@@ -214,7 +216,7 @@ self.BOARD21_WIDGETS = [
   {
     id: 'traffic-light',
     name: 'Traffic Light',
-    description: 'Show noise level or work time in red, yellow, and green.',
+    description: 'Show voice levels or work time in red, yellow, and green.',
     version: '1.0.0',
     entry: 'widgets/traffic-light/index.html',
     files: ['widgets/traffic-light/index.html', 'widgets/traffic-light/words.js'],
@@ -226,12 +228,30 @@ self.BOARD21_WIDGETS = [
     permissions: []
   },
   {
+    // Measures how loud the room is, and keeps nothing: no sound, no recording, and no level is saved or synced. Its
+    // settings sync like any widget's. One window, since two would only fight over the microphone.
+    id: 'noise-meter',
+    name: 'Noise Meter',
+    description: 'Show how loud the room is.',
+    version: '1.0.0',
+    entry: 'widgets/noise-meter/index.html',
+    files: ['widgets/noise-meter/index.html', 'widgets/noise-meter/words.js'],
+    languages: ['en', 'es', 'ru', 'uk'],
+    color: '#4d7c0f',
+    icon: '<svg viewBox="0 0 24 24"><path d="M4 10v4M8 7.5v9M12 5v14M16 7.5v9M20 10v4" stroke-width="2.4"/></svg>',
+    window: { width: 480, height: 360, minWidth: 160, minHeight: 120 },
+    single: true,
+    clash: 'later',
+    permissions: ['microphone'],
+    needs: 'microphone'
+  },
+  {
     // Its window plays a video from another company's site, YouTube, Google Drive, or Vimeo, or Google Slides (README),
     // or shows a picture opened, pasted, or dropped (board.js section 15c opens one for each picture pasted or dropped
     // on the board). Its id is from when it played YouTube only, kept so saved boards and files still open it.
     id: 'youtube-player',
     name: 'Player',
-    description: 'Show a video, Google Slides, or a picture.',
+    description: 'Show a video, a Google file, a picture, or a PDF.',
     version: '1.0.0',
     entry: 'widgets/youtube-player/index.html',
     files: ['widgets/youtube-player/index.html', 'widgets/youtube-player/video-links.js', 'widgets/youtube-player/words.js'],   // (the board loads video-links.js too)

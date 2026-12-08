@@ -1,8 +1,9 @@
 /*
  * 21Board service worker — makes the whole board work offline, one complete version at a time.
  *
- * On install it downloads the board shell plus every file listed by every widget in
- * widgets/registry.js, and checks each one against the fingerprint tools/release.js wrote below.
+ * On install it saves the board shell plus every file listed by every widget in widgets/registry.js:
+ * a file the device already has comes from its copy, and the rest are downloaded. Each one is checked
+ * against the fingerprint tools/release.js wrote below.
  * The offline copy is saved only if every file is right. After that, this version answers with
  * its own saved files and nothing else: they are never replaced one by one, so a board never runs
  * part old and part new. A new version arrives as a whole new copy and waits; teachers see
@@ -11,31 +12,33 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.01-46';
+const VERSION = '2026.12.07-6';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '4b467f33';
+const BUILD = 'a06ca335';
 const FILES = {
-  './': '6f8a15528dbe17ed',
-  'index.html': '6f8a15528dbe17ed',
-  'board.js': 'f7ccdfc770173e9b',
-  'sdk/board21.js': '26dcd2c4c1e40d23',
+  './': '5b61c7b7583e053d',
+  'index.html': '5b61c7b7583e053d',
+  'board.js': '2a3a30cb9cab6199',
+  'board-words.js': '893f3cc09eec1734',
+  'sdk/board21.js': '1c7c65eaba871945',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
-  'sdk/dev/board-shell.js': 'd6280322ca3d9d3e',
+  'sdk/dev/board-shell.js': '960d50bb5a7f4105',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'bf1d13f77aea5229',
+  'widgets/registry.js': '3aae2c50096b599f',
   'widgets/cards.js': '926d1814a853eadd',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
+  'icons/apple-touch-icon.png': '09b26d6d95e89484',
   'icons/gear-21.png': '1c2c1163ae6ee714',
   'icons/goat.png': 'c6072947ca83bc84',
   'LICENSE': 'cfc7749b96f63bd3',
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '8dba65f166c06cf2',
+  'sdk/app.js': 'efe2a521f77ec931',
   'sdk/app-words.js': 'c66249d9b037dfff',
   'sdk/emoji/picker.js': '44d9ee0e295a4a46',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -45,29 +48,46 @@ const FILES = {
   'sdk/emoji/words-ru.json': 'b53aa6c644614d4d',
   'sdk/emoji/words-uk.json': 'd5f39503e36aa0ad',
   'sdk/emoji/LICENSE.txt': '17d2c0aac30505d4',
-  'widgets/timer/index.html': 'fb83a4214418e91a',
-  'widgets/timer/words.js': '803b204fe0fbc1d5',
-  'widgets/stopwatch/index.html': '45c894eb21c5b981',
+  'sdk/pdf.mjs': 'aff05333e11116e8',
+  'sdk/pdfjs/pdf.min.mjs': '3a88402882cfa3e7',
+  'sdk/pdfjs/pdf.worker.min.mjs': '1e64c8240e54735e',
+  'sdk/pdfjs/worker.mjs': '21f144522427f3a0',
+  'sdk/pdfjs/shims.mjs': '3471dd7a8b1d45c8',
+  'sdk/pdfjs/LICENSE': '0d542e0c8804e39a',
+  'sdk/pdfjs/wasm/openjpeg.wasm': '7ea4b2b04613370a',
+  'sdk/pdfjs/wasm/jbig2.wasm': '466f45c2a61a6981',
+  'sdk/pdfjs/wasm/qcms_bg.wasm': '663d86126d5f5fcb',
+  'sdk/pdfjs/wasm/LICENSE_OPENJPEG': 'a6af136f3e15038a',
+  'sdk/pdfjs/wasm/LICENSE_JBIG2': '9e66b7f1b934a28b',
+  'sdk/pdfjs/wasm/LICENSE_QCMS': '36d847ae882f6574',
+  'sdk/pdfjs/wasm/LICENSE_PDFJS_OPENJPEG': '717fc62da03292db',
+  'sdk/pdfjs/wasm/LICENSE_PDFJS_JBIG2': 'aad3cce09842e00e',
+  'sdk/pdfjs/wasm/LICENSE_PDFJS_QCMS': '508a77d2e7b51d98',
+  'sdk/pdfjs/iccs/CGATS001Compat-v2-micro.icc': '73e1ba37d2bad5ba',
+  'sdk/pdfjs/iccs/LICENSE': '286e4fd7b447330b',
+  'widgets/timer/index.html': 'cc223598d494b8b2',
+  'widgets/timer/words.js': 'e1fc12a1aeddb79c',
+  'widgets/stopwatch/index.html': 'cd8acdeebb7b5dd5',
   'widgets/stopwatch/words.js': '991e6326020a861a',
-  'widgets/task-timer/index.html': '3f0d19ba5fe441aa',
-  'widgets/task-timer/words.js': 'e118386f7bee2141',
-  'widgets/calendar/index.html': 'b86358c3674abf77',
+  'widgets/task-timer/index.html': 'd5b58edb0a9961fd',
+  'widgets/task-timer/words.js': '3909e194ad2281d5',
+  'widgets/calendar/index.html': '59a2dd61c7d5e89c',
   'widgets/calendar/words.js': '2b08920694f79b02',
   'widgets/calendar/cal-core.js': 'a4294a005c7669ae',
   'widgets/calendar/ccsd21.js': '5c56b2d6a1c6cd87',
   'widgets/calendar/ics.js': '975865f63b69a2da',
   'widgets/calendar/links.js': '57fecf07cc94471c',
-  'widgets/clock/index.html': 'eb390f392ccbe6de',
-  'widgets/clock/words.js': '7e344e98c1a7b53a',
-  'widgets/notes/index.html': 'c41de1e44b4f1214',
+  'widgets/clock/index.html': '16b6351be74d3f47',
+  'widgets/clock/words.js': '1de69ee264151977',
+  'widgets/notes/index.html': '8d5ab6597038504b',
   'widgets/notes/words.js': '9c9ba72be2083e8f',
   'widgets/notes/fonts/CrayonLibre-21Board.woff2': '7456bd198b414e6c',
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
-  'widgets/todo/index.html': '8c4e702ecf76acbf',
+  'widgets/todo/index.html': '80b9c83479478b96',
   'widgets/todo/words.js': '35eedbb30f9c4756',
-  'widgets/name-picker/index.html': '79da15a1469671d5',
+  'widgets/name-picker/index.html': '539453809303eced',
   'widgets/name-picker/style-bigname.js': '6930076736447e0b',
   'widgets/name-picker/style-wheel.js': '0ec5c04897b187bf',
   'widgets/name-picker/style-spotlight.js': '00e098d90792c5e7',
@@ -81,28 +101,30 @@ const FILES = {
   'widgets/name-picker/style-groups.js': 'cfee5f4aa96a5a80',
   'widgets/name-picker/style-bracket.js': 'f156084fd455d96d',
   'widgets/name-picker/words.js': '929e4d3def56aeaf',
-  'widgets/first-then-board/index.html': '12234ea2b95b10bb',
+  'widgets/first-then-board/index.html': 'ea671c4e64906733',
   'widgets/first-then-board/words.js': '18fda59ff89e0f74',
-  'widgets/zones-check-in/index.html': '1b4619460b5adc46',
+  'widgets/zones-check-in/index.html': '02bb223802ebaaf5',
   'widgets/zones-check-in/words.js': '293fad2e7773ee32',
-  'widgets/dice/index.html': '9683c85b2ed4ca37',
+  'widgets/dice/index.html': '1bc3810b52bab194',
   'widgets/dice/words.js': '6943019d7028e8fa',
-  'widgets/traffic-light/index.html': '90a02e45b8a20b3a',
+  'widgets/traffic-light/index.html': '3ac73171a0daf974',
   'widgets/traffic-light/words.js': 'fdb19ea10bfd8c2b',
-  'widgets/youtube-player/index.html': '44b8b514b9681143',
-  'widgets/youtube-player/video-links.js': '393d75a845b6649d',
-  'widgets/youtube-player/words.js': 'b31a67e74d49d739',
+  'widgets/noise-meter/index.html': '8991608fdf1dc30a',
+  'widgets/noise-meter/words.js': '56b458f17a0ca78a',
+  'widgets/youtube-player/index.html': '65711436b5fa0034',
+  'widgets/youtube-player/video-links.js': 'eb5822fd863afea5',
+  'widgets/youtube-player/words.js': '8f2b340e6f414761',
   'widgets/image/index.html': '68cb3be3189cde86',
   'widgets/image/words.js': 'a1ec67b2f97a73f9',
-  'widgets/calculator/index.html': 'd8b44c0061c17f57',
+  'widgets/calculator/index.html': 'f25b045e1723e951',
   'widgets/calculator/words.js': 'f310145fc3ba80bc',
   'widgets/calculator/calc-engine.js': '08703d9439c65399',
   'widgets/calculator/fonts/InterItalic-21Board.woff2': '010ed49308b8e8d4',
   'widgets/calculator/fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'widgets/weather/index.html': '85d35170a92d3780',
+  'widgets/weather/index.html': '51edccfd4caa0413',
   'widgets/weather/calendar.js': '6b801ee9abb6d70d',
   'widgets/weather/words.js': '6442ee3b1c8c4cde',
-  'widgets/sdk-playground/index.html': 'dbe7b92ad18f010c',
+  'widgets/sdk-playground/index.html': '7412ad8cdceab4d8',
   'widgets/timer/app/': 'e1874cd3098aa1bf',
   'widgets/timer/app/index.html': 'e1874cd3098aa1bf',
   'widgets/timer/app/manifest.webmanifest': '59762237de8e023b',
@@ -141,6 +163,7 @@ const SHELL_FILES = [
   './',
   'index.html',
   'board.js',
+  'board-words.js',            // the board’s own words (board.js waits for them)
   'sdk/board21.js',
   'sdk/board21-dev.js',        // the widget dev window and lab (for widget developers; small)
   'sdk/dev/board-shell.js',
@@ -151,6 +174,7 @@ const SHELL_FILES = [
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/apple-touch-icon.png',   // iPhone and iPad's Home Screen icon (index.html)
   // Settings → About (board.js, aboutSettings): the 21 gear, the goat, and the license texts it opens
   'icons/gear-21.png',
   'icons/goat.png',
@@ -170,7 +194,26 @@ const SHELL_FILES = [
   'sdk/emoji/words-es.json',
   'sdk/emoji/words-ru.json',
   'sdk/emoji/words-uk.json',
-  'sdk/emoji/LICENSE.txt'
+  'sdk/emoji/LICENSE.txt',
+  // PDFs (Board21.pdf): 21Board's wrapper, and PDF.js with its WebAssembly parts, color profile, and licenses, loaded
+  // on the first PDF
+  'sdk/pdf.mjs',
+  'sdk/pdfjs/pdf.min.mjs',
+  'sdk/pdfjs/pdf.worker.min.mjs',
+  'sdk/pdfjs/worker.mjs',
+  'sdk/pdfjs/shims.mjs',
+  'sdk/pdfjs/LICENSE',
+  'sdk/pdfjs/wasm/openjpeg.wasm',
+  'sdk/pdfjs/wasm/jbig2.wasm',
+  'sdk/pdfjs/wasm/qcms_bg.wasm',
+  'sdk/pdfjs/wasm/LICENSE_OPENJPEG',
+  'sdk/pdfjs/wasm/LICENSE_JBIG2',
+  'sdk/pdfjs/wasm/LICENSE_QCMS',
+  'sdk/pdfjs/wasm/LICENSE_PDFJS_OPENJPEG',
+  'sdk/pdfjs/wasm/LICENSE_PDFJS_JBIG2',
+  'sdk/pdfjs/wasm/LICENSE_PDFJS_QCMS',
+  'sdk/pdfjs/iccs/CGATS001Compat-v2-micro.icc',
+  'sdk/pdfjs/iccs/LICENSE'
 ];
 
 // (Not the district's own apps, `external`: they come from their own sites, which keep their own offline copies.
@@ -194,7 +237,20 @@ const saveCopy = () => saving || (saving = (async () => {
   const wrong = why => { why = `21Board ${VERSION} (${BUILD}) wasn’t saved for offline use: ${why}`; console.error(why); throw new Error(why); };
   // (The list itself comes from widgets/registry.js as the server has it now.)
   if (PRECACHE.length !== Object.keys(FILES).length) wrong('the list of files on the server is not the one this version was released with');
+  // A file this version shares with a copy already on this device comes from that copy, checked against its
+  // fingerprint as a download is. Only the files that changed are downloaded. (The newest copy is tried first.)
+  const copies = await Promise.all((await caches.keys()).filter(n => n.startsWith(CACHE_PREFIX)).reverse().map(n => caches.open(n)));
+  const kept = async url => {
+    for (const copy of copies) {
+      const res = await copy.match(url);
+      const body = res && await res.arrayBuffer();
+      if (body && await fingerprint(body) === FILES[url]) return new Response(body, { headers: res.headers });
+    }
+    return null;
+  };
   const files = await Promise.all(PRECACHE.map(async url => {
+    const have = await kept(url);
+    if (have) return [url, have];
     const res = await fetch(new Request(url, { cache: 'reload' }));   // 'reload' skips the HTTP cache
     const body = res.ok ? await res.arrayBuffer() : null;
     if (!body) wrong(`${url} on the server answered ${res.status}`);
@@ -295,9 +351,10 @@ self.addEventListener('fetch', event => {
       const board = req.destination === 'document' && await cache.match('index.html');
       if (board) return board;
       // One of this version's own files, or the board: the copy isn't there. Anything else in a window was never
-      // part of it.
-      return req.destination === 'document' || PRECACHE.some(file => address(file) === url.origin + url.pathname) ? offlinePage('Not available offline yet', 'Connect to the internet once so 21Board can save this for offline use.')
-        : offlinePage('This widget needs a connection', 'Only the widgets in 21Board’s own list are kept for offline use.');
+      // part of it. (Each text is a mirror of its row in board-words.js, which a worker can’t read. node tools/words.js
+      // checks that they match.)
+      return req.destination === 'document' || PRECACHE.some(file => address(file) === url.origin + url.pathname) ? offlinePage(/* words: offline.notYetTitle */ 'Not available offline yet', /* words: offline.notYetText */ 'Connect to the internet once so 21Board can save this for offline use.')
+        : offlinePage(/* words: offline.widgetTitle */ 'This widget needs a connection', /* words: offline.widgetText */ 'Only the widgets in 21Board’s own list are kept for offline use.');
     }
   })());
 });

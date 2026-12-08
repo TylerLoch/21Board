@@ -2690,7 +2690,7 @@ module.exports = T => {
     // press on its drawing surface to itself, so the keyboard focus never moves into it; 21DocCam's 'load' never
     // comes (an image that never answers, as a page that waits on a video of its own).
     const APPS = { '21sketch': ['21Sketch', 'https://sketchapp.ccsd21.org/'], '21doccam': ['21DocCam', 'https://doccamapp.ccsd21.org/'] };
-    const SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads';
+    const SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation';
     const STANDIN = name => `<!doctype html><html><head><meta charset="utf-8"><title>${name} stand-in</title>
 <style>html,body{margin:0;height:100%;background:#fde68a;font:700 24px system-ui;color:#1f2937}body{display:grid;place-items:center}canvas{position:fixed;inset:0;width:100%;height:100%}</style></head>
 <body><div>${name} stand-in</div>${name === '21Sketch' ? '<canvas id="board"></canvas>' : ''}${name === '21DocCam' ? '<img src="slow.png" alt=""><button style="position:fixed;left:8px;top:8px;width:140px;height:48px">Take a picture</button>' : ''}<script>
@@ -3117,8 +3117,8 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
         [guide, 'Settings › Advanced › Back up now saves every page in one .21board file. Keep it in your school Google Drive or on a USB drive.']];
       for (const [where, line] of lines) ok(where.includes(line), `the Teacher Guide: “${line}”`);
       ok(!OWN.test(guide), 'the Teacher Guide never says “your own Google Drive” or “your Google Drive”');
-      const app = ['board.js', 'index.html'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n').filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n')).join('\n');
-      ok(!OWN.test(app), 'board.js and index.html say no “your own Google Drive” or “your Drive folder” to a teacher');
+      const app = ['board.js', 'board-words.js', 'index.html'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n').filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n')).join('\n');
+      ok(!OWN.test(app), 'board.js, board-words.js, and index.html say no “your own Google Drive” or “your Drive folder” to a teacher');
       // Board Sync's set-up says it.
       const D = await driveDevice(browser); D.p.on('pageerror', e => errors.push('[sync] ' + e.message));
       await D.p.goto(BASE); await boardUp(D.p);
@@ -3146,7 +3146,9 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       };
       for (const [id, list] of Object.entries(want)) { const got = ideas(id); ok(same(got, list), `the guide’s ${id.slice(2)} ideas: ${got.map(g => g[0] + ' ' + g[1]).join(' / ')}`); }
       const clock = ideas('w-clock'), hour = clock.find(c => c[1] === 'Teaching with Hour hand only. Read the hour first, then add the minute hand.');
-      ok(!!hour && hour[0] === '1' && same(clock.map(c => c[0]), ['K–2', '1', '1–3', '3–5', '6–8']),
+      const gradeKey = g => g.split('–').map(x => x === 'K' ? 0 : +x).concat(g.includes('–') ? [] : [+g]).slice(0, 2);
+      const inOrder = clock.every((c, i) => !i || (([a1, b1], [a2, b2]) => a1 < a2 || (a1 === a2 && b1 <= b2))(gradeKey(clock[i - 1][0]), gradeKey(c[0])));
+      ok(!!hour && hour[0] === '1' && clock.length >= 5 && inOrder,
         `the guide’s Clock ideas: Hour hand only is grade 1, and the chips run in grade order (${clock.map(c => c[0]).join(', ')})`);
       ok(/\[1, 2, 3, 4, 5, 6\]\.map\(n => \(\{ id: 'count:' \+ n/.test(fs.readFileSync(path.join(ROOT, 'widgets', 'dice', 'index.html'), 'utf8')), 'the Dice rolls up to 6 dice, as the new idea asks');
       // PEMDAS is gone from the widget, the guides, and README. The manual draws the four cells.

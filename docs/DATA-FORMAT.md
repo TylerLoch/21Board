@@ -783,7 +783,8 @@ later change (`clash: 'later'`), and Board history keeps the other. Board histor
 when no item has one.
 
 The Player (`youtube-player`) saves a video or a Google Slides deck: `{ source, videoId, hash?, resourceKey?,
-published?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, or `"slides"`. Content
+published?, kind?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, `"slides"`, or
+`"forms"`. Content
 with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash` is an unlisted Vimeo video's key, and
 `resourceKey` the key an older Drive file needs. A video may have `start`, in seconds. A deck has `published: true` when
 it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `videoUrl` is the link as pasted.
@@ -812,6 +813,23 @@ Chrome, and Edge, when `navigator.storage.persisted()` is true, as it is for an 
 file's handle. Elsewhere it is `true`, so the window knows the file was opened here. Incognito and Guest mode never keep
 a handle, because Chrome there can't read one back. Board Sync, exports, and Board history carry only `file`, so on
 another device the window asks for the file. An older release reads it as no video.
+
+A Player showing a Google file saves it as a Drive link: `source: "drive"` with `kind` `"doc"`, `"sheet"`, or
+`"drawing"`. A published one has `published: true` and its published id. A Google Form is `source: "forms"`, always
+published. A Drive link with no `kind` is any file Drive can preview. Its config's `textSize` is 100, 150, or 200,
+saved once chosen. An older release shows a Doc, Sheet, or Drawing in Drive's preview, and a Form as no video.
+
+A Player showing a PDF saves `{ videoId: null, videoUrl: "", pdf: { src, name, bytes, pages, w, h }, history }`. `src`
+is a `data:application/pdf;base64,` URL of 10 MB at most, `name` the file's name, `bytes` its size, `pages` its page
+count, and `w` and `h` its first page's size in points. Its config adds `page`, `pageFit` (`"whole"`, the default, or
+`"width"`), and `pageBar`, each saved once changed. In Board Sync and Board history, a PDF goes through `Photos/` as a
+picture does, as `<fingerprint>.pdf`. An older release reads it as no video.
+
+A PDF over 10 MB has no `src`: `pdf: { name, bytes, pages, w, h }`. No `src` means the PDF is on this device only. It
+opens like a video file, from where it is, found by its `fileKey` (name and size) in the `21Board files` database,
+and the window asks for it where that has nothing. Its `name` is never empty and `bytes` is over 10,485,760. Nothing
+of it goes to `Photos/`, an export, Board history, or another device, beyond these fields. Another device shows its
+name and asks for the file.
 
 A Picture window (`image`) saved `{ src, w, h, name, bytes }`, or `{ src: null }` for no picture, with the config
 `{ fit }`. In Developer mode, Old Picture still opens one.
@@ -877,6 +895,13 @@ chose. Its config is `{ follow: true }` while Follow timers is on. While it foll
 left. With none, it stays red. The color it follows is never saved. A color
 tapped while following is kept as the window closes, with `over` naming the window and color it followed then, such as
 `"timer:1 green"`. The window drops `over` when it starts again, and the tap shows until that color changes.
+
+The Noise Meter (`noise-meter`) saves no content. Its config is `{ look, goal, floor, sound }`. `look` is `"level"`,
+`"face"`, or `"dial"`. `goal` is a voice level, `"silent"`, `"whisper"`, `"partner"`, or `"group"`, or a goal of the
+teacher's own as a number of dB above the room's quiet, from `3` to `28`. `floor` is the room's quiet from *Set to
+room…*, in dBFS from `-100` to `0`, and is left out until it's set. `sound` is `"chime"`, `"gentle"`, or `"off"`. Each
+key is checked when read. A bad one takes its default, which is Level, Whisper, the built-in quiet, and No sound. The
+level and everything heard are never saved, synced, in Board history, or in a `.21board` file.
 
 The Clock (`clock`) saves `{ set, markAt }`, the lesson. `set` is `null` when not setting the time, `{ at: null }`
 while setting it but following the real time after *Now*, and `{ at }` for a set time, in minutes since midnight from
@@ -1024,7 +1049,7 @@ with the board's records and never exported. Three object stores:
 | Store | Key | Value |
 | --- | --- | --- |
 | `meta` | `id` = `<b>:<at, 13 digits>:<tab id>` | what a version looks like (below), for lists, previews, and comparisons |
-| `body` | `id` | `{ id, exp }`: a full export of the board (as in a `.21board` file) with `instances[].createdAt`, `snapshot: {at, kind, label}`, and `media: {ref, look}` instead of the photo |
+| `body` | `id` | `{ id, exp }`: a full export of the board (as in a `.21board` file) with `instances[].createdAt`, `snapshot: {at, kind, label, why}`, and `media: {ref, look}` instead of the photo |
 | `photo` | `key` = `<addedAt>-<bytes>-<w>x<h>`, or `pic-<hash>-<length>` for a window's picture | each background photo once: `{ key, data, w, h, bytes, name, addedAt, thumb, lastUsed }`. Also each picture in a window's content once (below) |
 
 ```js
@@ -1032,7 +1057,8 @@ with the board's records and never exported. Three object stores:
 { v: 1, id, b, at, kind: "auto" | "open" | "manual" | "before" | "restored",
   reason: null | "reset" | "delete" | "close-all" | "emptied" | "photo" | "import" | "add" | "load" | "restore" | "window" | "erase"
         | "merge" | "undo" | "join" | "take" | "pin",
-  label, sig, uid, name, bytes, photo: "<key>" | null | "gone", pics: ["pic-…"],     // only with pictures
+  label, why: { code, values },                                                       // why: see "Labels" below
+  sig, uid, name, bytes, photo: "<key>" | null | "gone", pics: ["pic-…"],             // only with pictures
   thumb: { bg, pattern, shape, vw, vh, wins: [[ikey, x, y, w, h], …] },              // open windows, back to front
   wins: { "<ikey>": [open, createdAt, dataHash, confHash, dataLength, excerpt, maximized, wid, [pinWid, pinName]] },   // the last for a pinned window
   beforeBig, keepUntil, manual, manualLabel, folder, tab,
@@ -1041,6 +1067,27 @@ with the board's records and never exported. Three object stores:
 
 `excerpt` is a few words about the window's content, such as a Timer's `5 minutes`. A widget that isn't built in
 shows its text. One that isn't installed has none.
+
+**Labels.** `why` is the version's line as a code and its values, such as
+`{ code: "closePin", values: { name: "Spelling" } }` for "Before closing “Spelling”". Each value is a name as it read
+when saved, or a list of device names, with `""` for a device with no name. Board history writes the line when shown,
+in the board's language. `label` keeps the line as written when saved, 80 characters at most, for older 21Boards. A
+version with no `why`, such as one saved before 2026.12.07-4, shows its `label`. So does a code this 21Board doesn't
+know. A version the teacher saved has no `why`. Its name is in `label`, or in `manualLabel` when it was saved over a
+matching version. The copy in the Google Drive folder carries `why` in `snapshot`.
+
+**Codes.** Each code's line is the row `history.why.<code>` in board-words.js. `label` and each `excerpt` are saved in
+English, even with the pseudo language on.
+
+- `name`, a window's name: `reset`, `delete`, `emptied`, and `putBack`.
+- `name`, a pin's name: `pin`, `closePin`, `resetPin`, `unpin`, `deleteCopy`, `emptiedPin`, and `putBackPin`.
+- `file`, the file's name without `.21board`: `importFile` and `addFile`.
+- `folder`, the folder's name: `join` and `switch`. Switching folders saves `switch`.
+- `device`, the name of the device whose board it switched to: `switchFrom`.
+- `names`, a list of device names: `merge` and `undoSync`.
+- No values: `import`, `add`, `undoImport`, `undidImport`, `undoAdd`, `undidAdd`, `photoChange`, `photoRemove`,
+  `closeAll`, `empty`, `erase`, `undoErase`, `undidErase`, `emptiedWindow`, `undo`, `undid`, `undoBack`, `undidBack`,
+  `back`, and `wentBack`.
 
 Two entries are the same window when both have a `wid` and they're equal. When either has none (a version from before
 2026.11.29-5), their keys and `createdAt` must both be equal. So a window whose number moved keeps its history, and a
@@ -1103,8 +1150,8 @@ removed.
   21Board starts and its tab holds the Web Lock `21board-tab` alone, it moves pinned windows below 1000 up to 1000 and
   up, and a window numbered 1000 or more that shows no pin down below it. Each moved window keeps its records, under
   its new key, with a new `rev`. The start tells other tabs the old and new keys. Board Sync makes no version for it.
-- A widget marked `single` in the registry, as the district apps are, has one window. Opening it while it is
-  open brings that window forward instead of creating a second instance. *Add to this page* leaves out the
+- A widget marked `single` in the registry, as the district apps and the Noise Meter are, has one window. Opening
+  it while it is open, from a tile or a pin, brings that window forward instead of creating a second instance. *Add to this page* leaves out the
   file's instances of it when the page has one, open or closed. *Replace this page* with a file that has more
   than one shows them all.
 
@@ -1258,11 +1305,13 @@ gets the photo from `Photos/` in the folder this device is linked to, or from th
 Otherwise the device keeps its own. To give a board to someone, use Export, since the board files in the folder
 don't hold their photos. Exports, backups, and Board history work as before, with the photo inside or left out.
 
-**Pictures in windows.** A device file, and a Board history copy in the folder, names each picture in a window's
+**Pictures and PDFs in windows.** A device file, and a Board history copy in the folder, names each picture in a window's
 content in `Photos/` instead of holding it. A picture is a base64 `data:` URL in a top-level field of `data`, or one
-field down, such as a Player's `picture.src`, at least 32,768 and under 16e6 characters long. Its first bytes make it a PNG, JPEG, GIF, WebP, or AVIF. Its base64 is
+field down, such as a Player's `picture.src`, at least 32,768 and under 16e6 characters long. Its first bytes make it a PNG, JPEG, GIF, WebP, AVIF, or PDF. Its base64 is
 standard, so the picture read back is the same string. Board history keeps each picture of 32,768 characters or more
-once, too. The rule holds for every widget. Anything else stays in the file, a small icon too.
+once, too. The rule holds for every widget. Anything else stays in the file, a small icon too. A PDF counts as a
+picture here, as `<fingerprint>.pdf`. A device on 2026.11.18-15 or later, but older than 2026.12.07-5, can't read one: it skips that window and
+merges the rest, never taking the skip as a deletion, and its tidy never deletes a `.pdf`.
 
 ```js
 "data": { "videoId": null, "videoUrl": "", "picture": { "src": { "b21photo": "3fa9c1d2e4b5a6f70123456789abcdef.gif" }, "w": 480, "h": 360, "name": "Volcano.gif", "bytes": 61234 }, "history": [] },

@@ -86,7 +86,6 @@ Board21.words({
     'sound.gentle': { note: 'A soft, slow sound.', en: 'Gentle' },
     'sound.alarm': { note: 'A loud, buzzing sound.', en: 'Alarm' },
     'sound.off': { note: 'Menu row. No sound at the end.', en: 'No sound' },
-    'sound.test': { note: 'Row beside Sound, while a sound is picked. Plays it once.', en: 'Play sound' },
 
     warn: { note: 'Menu heading over the warning choices: Off, 1m, 2m, and 5m. Also the row’s name for screen readers. In its last minutes the timer turns amber.', en: 'Warning' },
     'warn.off': { note: 'A choice under Warning, three letters at most. No warning.', en: 'Off' },

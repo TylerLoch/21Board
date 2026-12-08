@@ -612,9 +612,9 @@ window.NamePicker = {
       ...STYLES.map(id => ({ id: 'style:' + id, label: Board21.ui('style.' + id), checked: config.style === id })),
       ...(grouping() ? row('groups', Board21.ui('menu.groups'), 2, MOST_GROUPS, config.groups) : bracketing() || versus() ? [] : row('winners', Board21.ui('menu.winners'), 1, MOST, config.winners)),
       { separator: true },
-      ...(picking() ? [{ id: 'norepeat', label: Board21.ui('menu.noRepeats'), checked: config.noRepeats }, { id: 'round', label: Board21.ui('startOver'), disabled: !canStartOver() }] : []),
-      { id: 'sound', label: Board21.ui('menu.sound'), checked: config.sound, icon: SPEAKER },
-      { id: 'quick', label: Board21.ui('menu.quick'), checked: config.quick }
+      ...(picking() ? [{ id: 'norepeat', label: Board21.ui('menu.noRepeats'), checked: config.noRepeats, keepOpen: false }, { id: 'round', label: Board21.ui('startOver'), disabled: !canStartOver() }] : []),
+      { id: 'sound', label: Board21.ui('menu.sound'), checked: config.sound, icon: SPEAKER, keepOpen: false },
+      { id: 'quick', label: Board21.ui('menu.quick'), checked: config.quick, keepOpen: false }
     ]);
   }
   // Screen readers hear the winners once they are on screen ("Picked: Ava, Leo", in Versus "Ava versus Leo."), or the

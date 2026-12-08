@@ -2,7 +2,7 @@
 // default size (80%) is 2400 x 1350, drawn at 1366 x 768 (zoom 0.569).
 const path = require('path');
 const S = require('./shoot.js');
-const { SCENES, newBoard, addWin, frame, setRect, deselect, choose, rectOf, around, shot, log, HERE } = S;
+const { SCENES, newBoard, addWin, frame, setRect, deselect, choose, menuDone, rectOf, around, shot, log, HERE } = S;
 const wait = (p, ms) => p.waitForTimeout(ms);
 
 const NAMES = ['Ava', 'Ben', 'Carlos', 'Dana', 'Eli', 'Fatima', 'Gus', 'Hana'];
@@ -71,7 +71,7 @@ async function ftTap(p, ik, which) {
 // Rolls until the dice don't all match (a first roll of all 1s looks like dice that never rolled). With `want`, one
 // roll that lands on those values, so the shot keeps matching its alt text.
 async function rollDice(p, ik, n = 3, want) {
-  if (n !== 1) { await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.click(`#menu [data-id="count:${n}"]`); await wait(p, 400); }   // (Number of dice: a row of choices)
+  if (n !== 1) { await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.click(`#menu [data-id="count:${n}"]`); await wait(p, 400); await menuDone(p, ik); }   // (Number of dice: a row of choices)
   for (let i = 0; i < 6; i++) {
     // (The roll draws one Math.random per die first: those give the values. The rest are its tumble.)
     if (want) await frame(p, ik).locator('html').evaluate((html, want) => { const q = want.map(v => (v - 0.5) / 6), r = Math.random; Math.random = () => q.length ? q.shift() : r(); }, want);
@@ -195,6 +195,7 @@ const W = {
       await p.click(`.win[data-ikey="${ik}"] .win-label`); await wait(p, 300);
       if (sub) { await p.click(`#menu [data-act="sub"][data-sub="${sub}"]`); await wait(p, 300); await p.click(`#menu-sub [data-id="${id}"]`); } else await p.click(`#menu [data-id="${id}"]`);
       await wait(p, 500);
+      await menuDone(p, ik);
     };
     await menu('edit');
     await f.locator('[data-d="2026-12-03"]').click(); await wait(p, 400);
@@ -249,6 +250,46 @@ for (const [id, cfg] of Object.entries(W)) {
     await ctx.close();
   };
 }
+
+// ---- 4a. w-youtube-player-pdf.jpg and w-youtube-player-sheet.jpg: the Player card. The water cycle PDF from the tests,
+// through Select file…, on Whole page with its page toolbar. Then a Sheet's link, pasted on the window, at Text size 150%.
+// The Sheet's page is a stand-in (work/sheet.html): nothing reaches Google.
+SCENES['w-youtube-player-pdf'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'youtube-player');
+  await setRect(p, ik, { x: 820, y: 120, w: 760, h: 900 });
+  await wait(p, 800);
+  await frame(p, ik).locator('#file').setInputFiles({ name: 'Water cycle.pdf', mimeType: 'application/pdf', buffer: require('fs').readFileSync(path.join(S.ROOT, 'tests', 'fixtures', 'water-cycle.pdf')) });
+  await p.waitForFunction(ik => { const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`); const d = f && f.contentDocument; const c = d && d.getElementById('pcount'); return !!c && /1 of 3/.test(c.textContent); }, ik, { timeout: 30000 }).catch(() => {});
+  await wait(p, 1500);
+  // (It takes the page's shape. Then made taller, in that shape, to be read in the guide.)
+  const r0 = await p.evaluate(ik => window.__board21.state.insts.get(ik).rect, ik), h = 1060, w = Math.round(r0.w * h / r0.h);
+  await setRect(p, ik, { x: Math.round((2400 - w) / 2), y: Math.round((1290 - h) / 2), w, h });
+  await wait(p, 1500);
+  const gap = Math.round(await frame(p, ik).locator('#pgarea').evaluate(a => a.clientHeight - document.getElementById('pg').getBoundingClientRect().height));   // (the page bar doesn't grow with it)
+  if (gap > 2) { await setRect(p, ik, { x: Math.round((2400 - w) / 2), y: Math.round((1290 - h + gap) / 2), w, h: h - gap }); await wait(p, 1500); }
+  await deselect(p);
+  log('  shown', JSON.stringify(await frame(p, ik).locator('#pcount').innerText().catch(() => '?')), 'rect', JSON.stringify(await p.evaluate(ik => window.__board21.state.insts.get(ik).rect, ik)));
+  await shot(p, 'w-youtube-player-pdf.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+SCENES['w-youtube-player-sheet'] = async () => {
+  const { ctx, p } = await newBoard();
+  await ctx.route(/^https:\/\/drive\.google\.com\/file\/d\/[^/?#]+\/preview/, r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: require('fs').readFileSync(path.join(HERE, 'sheet.html')) }));
+  const ik = await addWin(p, 'youtube-player');
+  await setRect(p, ik, { x: 760, y: 200, w: 880, h: 660 });
+  await wait(p, 800);
+  await p.frame({ name: 'b21-board:' + ik }).evaluate(text => { const dt = new DataTransfer(); dt.setData('text/plain', text); (document.activeElement || document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, 'https://docs.google.com/spreadsheets/d/1Fq7nZ0yXc9vB8mN2lK3jH4gF5dS6aP7o/edit');
+  await wait(p, 1500);
+  await setRect(p, ik, { x: 760, y: 200, w: 880, h: 660 });
+  await wait(p, 600);
+  await choose(p, ik, '150%', { exact: true });
+  await wait(p, 1200);
+  await deselect(p);
+  log('  frame', JSON.stringify(await frame(p, ik).locator('#player iframe').evaluate(f => ({ src: f.src, t: getComputedStyle(f).transform })).catch(() => '?')));
+  await shot(p, 'w-youtube-player-sheet.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
 
 // ---- 4a. w-timer-keypad.jpg: the Timer card. The dial pad tapped and 7 3 0 typed, in the window w-timer.jpg shows.
 // (The window stays chosen: the keypad closes when another window is.)
@@ -533,6 +574,47 @@ SCENES['w-weather'] = async () => {
   await wait(p, 300);
   log('  text', JSON.stringify((await frame(p, ik).locator('#app').innerText()).replace(/\s+/g, ' ').slice(0, 160)));
   await shot(p, 'w-weather.jpg', await around(p, ik, 24));
+  if (blocked.length) log('  blocked', JSON.stringify(blocked.slice(0, 10)));
+  await ctx.close();
+};
+
+// ---- Noise Meter: one window through its own buttons and menu, at each level the stand-in microphone sets (dBFS; the
+// room's quiet is -60, and Whisper's goal 12 dB above it). A new window Paused, then Start: Level at Just right, Face at
+// Getting loud, Dial at Too loud, and its menu with Goal open.
+SCENES['w-noise-meter'] = async () => {
+  const { ctx, p, blocked } = await newBoard();
+  const ik = await addWin(p, 'noise-meter');
+  await setRect(p, ik, { x: 750, y: 300, w: 900, h: 620 });
+  await wait(p, 800);
+  await deselect(p);
+  const settle = async ms => { await wait(p, ms); await deselect(p); await wait(p, 300); };
+  const state = () => frame(p, ik).locator('body').evaluate(b => b.dataset.state + ' ' + b.dataset.level + ' ' + b.dataset.look);
+  log('  new', await state());
+  await shot(p, 'w-noise-meter-paused.jpg', await around(p, ik, 24));
+  await S.micDb(p, -56);   // (4 dB: Just right)
+  await frame(p, ik).locator('#card button').click();
+  await settle(5000);
+  log('  level', await state());
+  await shot(p, 'w-noise-meter.jpg', await around(p, ik, 24));
+  await choose(p, ik, 'Face', { exact: true, sub: 'look' });
+  await S.micDb(p, -50);   // (10 dB: Getting loud)
+  await settle(7000);
+  log('  face', await state());
+  await shot(p, 'w-noise-meter-face.jpg', await around(p, ik, 24));
+  await choose(p, ik, 'Dial', { exact: true, sub: 'look' });
+  await S.micDb(p, -42);   // (18 dB: Too loud)
+  await settle(7000);
+  log('  dial', await state());
+  await shot(p, 'w-noise-meter-dial.jpg', await around(p, ik, 24));
+  await choose(p, ik, 'Level', { exact: true, sub: 'look' });
+  await S.micDb(p, -56);
+  await settle(6000);
+  await p.click(`.win[data-ikey="${ik}"] .win-label`); await wait(p, 400);
+  await p.click('#menu [data-act="sub"][data-sub="goal"]'); await wait(p, 600);
+  log('  menu', JSON.stringify(await p.$$eval('#menu .menu-item', els => els.map(e => e.innerText.replace(/\s+/g, ' ').trim()))));
+  log('  goal', JSON.stringify(await p.$$eval('#menu-sub .menu-item', els => els.map(e => e.innerText.trim() + (e.getAttribute('aria-checked') === 'true' ? ' ✓' : '')))));
+  const b = union(await rectOf(p, ik), await p.locator('#menu').boundingBox(), await p.locator('#menu-sub').boundingBox());
+  await shot(p, 'w-noise-meter-menu.jpg', padded(b, 24));
   if (blocked.length) log('  blocked', JSON.stringify(blocked.slice(0, 10)));
   await ctx.close();
 };

@@ -253,12 +253,37 @@ Board21.on('menu', (id, item) => { /* 'to:off', 'count:all', … A submenu row i
 ```
 
 A submenu holds plain rows, lines, and headings, up to 16. Its row needs an id and counts as one of the 24. Tapping
-an item in it sends its id and closes the menu. Enter, Space, or the right arrow opens a submenu with the keyboard on
-its checked item, and the left arrow or Escape goes back. An older 21Board shows a submenu row as a plain row that
-sends its id.
+an item in it sends its id. The menu stays open or closes by the rule below. Enter, Space, or the right arrow opens a
+submenu with the keyboard on its checked item, and the left arrow or Escape goes back. An older 21Board shows a
+submenu row as a plain row that sends its id.
 
 Call `menu.set()` again whenever an item's state changes. Icons must be inline `<svg>`; scripts
 and links are stripped. Up to 24 items. A row of swatches or choices counts as one and holds up to 12.
+
+**Some choices keep the menu open.** By default, a tap on an on/off row, a choice, a number, or a swatch leaves the
+menu open, so the teacher can make another. Send the items again and the menu shows the new state in place. A submenu
+stays open the same way. A tap on an action or a row whose label ends in "…" closes it. So do Escape and a tap outside.
+
+| Kind | After a tap, by default |
+| --- | --- |
+| On/off row or choice (`checked: true` or `false`) | Stays open |
+| Row of swatches or choices | Stays open |
+| Action (no `checked`) | Closes |
+| Label ending in "…" | Closes |
+
+The [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet's
+Keeps menu open column says which rows stay open. Set `keepOpen` where the Sheet differs from the table above. Use
+`false` on an on/off row or choice the Sheet leaves blank, such as Beat the record. Use `true` on an action marked Yes,
+such as Larger text. In a widget of your own, use `false` on a row that starts work on the window, such as Edit
+Calendar.
+
+```js
+{ id: 'bigger', label: 'Larger text', keepOpen: true },                       // tapped again and again
+{ id: 'record', label: 'Beat the record', checked: record, keepOpen: false }  // blank in the Sheet
+```
+
+`keepOpen` works on a plain row, a row of swatches or choices, and a submenu's row. An older 21Board ignores it and
+closes the menu after every tap.
 
 ### Events
 
@@ -561,6 +586,28 @@ Save a picture in a top-level field of your content, or one field down. One of 3
 in Board history and in Board Sync's `Photos/` folder (DATA-FORMAT.md). The board keeps `pictures.js` for offline use,
 as it does `cards.js`.
 
+### PDFs from a file
+
+`await Board21.pdf()` loads 21Board's PDF reader, `sdk/pdf.mjs`, the first time a widget asks. It is PDF.js, set up
+once and safely. Nothing loads until then. If it couldn't load, the next call tries again.
+
+- `read(file)` takes a File or Blob of 10 MB at most and resolves with `{ src, bytes }`, where `src` is a `data:` URL
+  typed `application/pdf`, ready to save.
+- `open(src)` takes that `src`, or a File or Blob of any size, and resolves with a document: `pages`, `size(n)` for
+  page n's size in points, `draw(n, canvas, { width, height, dpr, region })`, and `close()`. Each open document has a
+  worker of its own. Close it when the window shows something else.
+- `draw` keeps each canvas under 16,777,216 pixels, iPadOS's limit. When a page zoomed in would pass it, pass
+  `region`, the part in view as `{ x, y, w, h }` in CSS pixels of the page, to draw just that part sharp.
+- `supported` is false below iPadOS 26 and Chrome 140, and in a sealed widget.
+
+When a file can't be used, it fails with an Error whose `why` is `type`, `big`, `password`, `broken`, `old`, or
+`cancelled`. Say each in your own words, from your words table. A PDF saved in your content syncs as a picture does,
+through Board Sync's `Photos/` folder. Over 10 MB, keep it out of your content. The Player opens one from where it is,
+as it does a video file. The board keeps PDF.js for offline use.
+
+**For IT:** PDF.js runs no PDF scripts and fetches nothing. Its WebAssembly and color files come from 21Board's own
+address.
+
 ### Listing your languages
 
 Add `"languages": ["en", "es", "ru", "uk"]` to your manifest and your registry entry. Without it, the window has no
@@ -652,6 +699,7 @@ Add an entry to `widgets/registry.js`:
     // dragFromContent: false          if the widget needs drags itself (text, drawing): see "Moving windows from inside"
   },
   permissions: [],                     // e.g. ['microphone', 'camera'], added to the iframe's allow=""
+  // needs: 'microphone'               the Widget Picker shows its tile only on a device with a microphone
   // devOnly: true                     only listed when Developer mode is on
   // single: true                      one window only: the Widget Picker brings it forward (or opens it again)
   //                                   instead of opening a second one, and "Add to this page" adds none
@@ -666,6 +714,11 @@ picture and its History, the Calculator's problem and History, and the forecast 
 window saved. When Board Sync finds a window's content changed on two devices at once, it keeps the later change, and
 Board history keeps the other. Without `clash`, it keeps both, the other as a labeled copy beside the window. Leave it
 out when the content holds anything typed, such as notes or names, so nothing anyone typed is lost.
+
+`needs: 'microphone'` is for a widget that's no use without one, such as the Noise Meter. The board checks for a
+microphone when it starts, when one is plugged in or out, when the tab comes back, and each time the Widget Picker
+opens. iPads always show the tile. Each device decides for itself, and nothing about it syncs. A window that arrives
+another way, such as by Board Sync, a file, or a pin, still opens. The widget says so itself.
 
 To Do takes `clash: 'later'` anyway. Its boxes get checked all day, often on two devices, and a copy for each clash
 would crowd the board. A name typed while a box is checked on another device can lose. The device that lost it offers
@@ -749,9 +802,11 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
 - `setTitle` reaches screen readers only. `requestAttention` turns Settings back over and flashes the title bar.
 - The rows `first` names go in the list under the app's name ⌄, as the board's window menu draws them. A heading
   shows over its group, an action shows its icon, an on/off row or a choice shows a check, and a number row shows its
-  circles. Lines fall between groups. Every other row goes on Settings, drawn by its kind, with its heading if any of
-  its group is left. Colors and submenus always go there. Settings is one column. With no first rows and no Mini
-  window, the name ⌄ opens Settings.
+  circles. Lines fall between groups. After a tap, the list stays open or closes as the window menu does. Every other
+  row goes on Settings, drawn by its kind, with its heading if any of its group is left.
+  Colors and submenus always go there. Settings is one column. A row there that ends in "…" turns the window back
+  over first. Any other row acts in place, and Settings stays. With no first rows and no Mini window, the name ⌄ opens
+  Settings.
 - `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `timers`, `ring`, or `file`.
 
 ---
@@ -858,6 +913,8 @@ storage, so it can't read this site's real boards. *Edit code* goes back to the 
     template, nor in Board history, the Google Drive folder, or the copy in Chrome. Those carry the window and its content only,
     and another device shows *Widget not installed* for it. Importing a `.21board` file never brings code that
     runs. **Erase everything** deletes it.
+  - **No microphone or camera.** A widget that asks for one can't be tried this way, since its sandbox has no
+    origin to allow. Test it from a copy of the repo, listed in `widgets/registry.js`.
   - **Works offline.** 21Board puts its own copy of the SDK into the page in place of your SDK tag, or first
     if the file has none, so the tag's address doesn't matter.
   - **If it freezes 21Board.** Some browsers, iPad Safari among them, run the widget in the board's own

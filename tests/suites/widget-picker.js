@@ -3,11 +3,12 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, lockBoard, unlockBoard, addWin, heard, eventually, boardUp,
-    picLook, picOpen, picFile, picMenu, drawPic, copyPic, BASE, hear, setLanguage, frameNamed, contrast
+    picLook, picOpen, picFile, picMenu, drawPic, copyPic, BASE, hear, setLanguage, frameNamed, contrast, MIC_LISTED
   } = T;
   return [
   ['Widget Picker: icons in line whatever the name, two lines of room, a longer name cut with … (5 and 3 columns, 100–150%, both corners, badges and DEV, 200%, four rows of tiles, a ring in dark mode)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.addInitScript(MIC_LISTED);   // (a microphone, as in most classrooms: the Noise Meter's tile too)
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page); await freeBoard(page);

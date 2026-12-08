@@ -14,7 +14,7 @@ const ROOT = path.resolve(__dirname, '..', '..', '..');   // the 21Board checkou
 const HERE = __dirname;
 const SHOTS = path.resolve(HERE, '..', 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.css': 'text/css', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.icc': 'application/vnd.iccprofile' };
 
 function serve() {
   return new Promise(res => {
@@ -88,12 +88,34 @@ const MORNING = Date.parse('2026-11-20T08:20:00-06:00');
 const SHIFT = () => { const D = Date, real = D.now.bind(D), off = () => +window.__shift || 0; window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(real() + off()); } static now() { return real() + off(); } }; };
 // Moves the board's clock on (in every frame), as if that much time had passed.
 const later = async (p, ms) => { for (const f of p.frames()) await f.evaluate(ms => { window.__shift = (+window.__shift || 0) + ms; }, ms).catch(() => {}); };
+// A stand-in microphone, as a classroom device has: Noise Meter's tile shows, and its window hears a steady tone as loud
+// as the page's __micDb, in dBFS (quiet, -58, at first). Only in 21Board's own frames, and only for sound: the camera
+// is the real one.
+const MIC = origin => {
+  if (location.origin !== origin || !navigator.mediaDevices) return;
+  const md = navigator.mediaDevices, real = md.getUserMedia.bind(md), list = md.enumerateDevices.bind(md);
+  const db = () => { try { return Number.isFinite(window.top.__micDb) ? window.top.__micDb : -58; } catch (e) { return -58; } };
+  md.enumerateDevices = async () => { const got = await list().catch(() => []); return got.some(d => d.kind === 'audioinput') ? got : got.concat([{ kind: 'audioinput', deviceId: '', groupId: '', label: '', toJSON() { return {}; } }]); };
+  md.getUserMedia = async c => {
+    if (!c || c.video || !c.audio) return real(c);
+    const ac = new AudioContext(), o = ac.createOscillator(), g = ac.createGain(), d = ac.createMediaStreamDestination();
+    o.frequency.value = 440; o.connect(g); g.connect(d); o.start();
+    const set = () => { g.gain.value = Math.SQRT2 * Math.pow(10, db() / 20); };
+    set();
+    const iv = setInterval(set, 20), tr = d.stream.getAudioTracks()[0], stop = tr.stop.bind(tr);
+    tr.stop = () => { stop(); clearInterval(iv); ac.close().catch(() => {}); };
+    return d.stream;
+  };
+};
+// The stand-in microphone's loudness, in dBFS.
+const micDb = (p, db) => p.evaluate(db => { window.__micDb = db; }, db);
 // A fresh board is a brand-new device, which opens with the welcome: ended as a device from before never shows it, unless
 // welcome (the scene that shows it).
 // (No permissions given but the camera's: the rest read as a new browser's, not as blocked. A Player then shows Paste link.)
-async function newBoard({ query = '', dark = false, camera = false, at = MORNING, weatherDays = 0, welcome = false } = {}) {
+async function newBoard({ query = '', dark = false, camera = false, at = MORNING, weatherDays = 0, welcome = false, mic = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', serviceWorkers: 'block', permissions: camera ? ['camera'] : undefined, timezoneId: 'America/Chicago', locale: 'en-US' });
   if (at) await ctx.addInitScript(`window.__shift = ${at - Date.now()}; (${SHIFT})();`);
+  if (mic) await ctx.addInitScript(`(${MIC})(${JSON.stringify(new URL(BASE).origin)});`);
   const blocked = [];
   await ctx.route('**/*', async r => {
     const u = r.request().url();
@@ -124,6 +146,8 @@ const addWin = (p, id) => p.evaluate(async id => { const before = new Set(window
 const frame = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
 const setRect = (p, ik, r) => p.evaluate(([ik, r]) => window.__board21.setRect(ik, r), [ik, r]);
 const deselect = async p => { await p.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); }); await p.mouse.click(683, 5); await p.waitForTimeout(250); };
+// A window menu that a choice left open, closed with a tap on the window's name, as a teacher does.
+const menuDone = async (p, ik) => { if (await p.locator('#menu.open').count()) { await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.waitForTimeout(250); } };
 // Chooses an item in a window's ⌄ menu, as a teacher does. sub: the id of the flyout it's in, such as the Clock's 'look'.
 async function choose(p, ik, label, { exact = false, sub = null } = {}) {
   await p.click(`.win[data-ikey="${ik}"] .win-label`);
@@ -132,6 +156,7 @@ async function choose(p, ik, label, { exact = false, sub = null } = {}) {
   const it = exact ? items.filter({ hasText: new RegExp('^\\s*' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$') }) : items.filter({ hasText: label });
   await it.first().click();
   await p.waitForTimeout(400);
+  await menuDone(p, ik);
 }
 const rectOf = (p, ik) => p.locator(`.win[data-ikey="${ik}"]`).boundingBox();
 // Screen box around these windows, with a margin of board, kept on screen.
@@ -197,7 +222,7 @@ async function main() {
 }
 if (require.main === module) {
   // Scenes are defined in scenes.js, which adds to SCENES.
-  Object.assign(module.exports, { later, MORNING, newBoard, addWin, frame, setRect, deselect, choose, rectOf, around, shot, clearToasts, toastsShown, log, SHOTS, HERE, ROOT, get BASE() { return BASE; } });
+  Object.assign(module.exports, { later, micDb, MORNING, newBoard, addWin, frame, setRect, deselect, choose, menuDone, rectOf, around, shot, clearToasts, toastsShown, log, SHOTS, HERE, ROOT, get BASE() { return BASE; } });
   require('./scenes.js');
   main();
 }

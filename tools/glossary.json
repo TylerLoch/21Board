@@ -2112,6 +2112,94 @@
   "note": "Mexican stop signs say \"ALTO\" (COBB-ES p2 \"ALTO/PARE\", \"LENTO\"). The children's game is \"Luz roja, luz verde\". \"Вперёд\"/\"Вперед\" also work for go."
  },
  {
+  "en": "goal (the loudest the room should be)",
+  "es": "meta",
+  "ru": "цель",
+  "uk": "мета",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The goal mark's name after a drag: \"Meta\", \"Цель\", \"Мета\". uk \"мета\", not \"ціль\", which is a target to hit."
+ },
+ {
+  "en": "microphone",
+  "es": "micrófono",
+  "ru": "микрофон",
+  "uk": "мікрофон",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"No microphone\": \"Sin micrófono\", \"Нет микрофона\", \"Немає мікрофона\"."
+ },
+ {
+  "en": "level (how loud the room is)",
+  "es": "nivel",
+  "ru": "уровень",
+  "uk": "рівень",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The Noise Meter says levels, never zones. \"Noise level\": \"Nivel de ruido\", \"Уровень шума\", \"Рівень шуму\"."
+ },
+ {
+  "en": "just right (the room's level)",
+  "es": "Así está bien",
+  "ru": "В самый раз",
+  "uk": "Якраз добре",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The class reads it from across the room. It names the level. In es, each level starts with a different word."
+ },
+ {
+  "en": "getting loud",
+  "es": "Un poco fuerte",
+  "ru": "Громковато",
+  "uk": "Гучнувато",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A gentle nudge, never a scolding. es \"fuerte\" is loud, as in \"habla más fuerte\"."
+ },
+ {
+  "en": "too loud",
+  "es": "Muy fuerte",
+  "ru": "Слишком громко",
+  "uk": "Занадто гучно",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Asks the class to bring it down. Never points at anyone."
+ },
+ {
+  "en": "silent (voice level)",
+  "es": "Silencio",
+  "ru": "Тишина",
+  "uk": "Тиша",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Voice levels name how a class talks. They show on the goal mark."
+ },
+ {
+  "en": "whisper (voice level)",
+  "es": "Susurro",
+  "ru": "Шёпот",
+  "uk": "Шепіт",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "uk \"Шепіт\", not \"Шопіт\"."
+ },
+ {
+  "en": "partner voice (voice level)",
+  "es": "Voz en pareja",
+  "ru": "Голос в паре",
+  "uk": "Голос у парі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Talking with one partner."
+ },
+ {
+  "en": "group voice (voice level)",
+  "es": "Voz de grupo",
+  "ru": "Голос в группе",
+  "uk": "Голос у групі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Talking in a small group."
+ },
+ {
+  "en": "quiet check",
+  "es": "prueba de silencio",
+  "ru": "проверка тишины",
+  "uk": "перевірка тиші",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Five seconds of quiet that set the room's quiet. \"Stay quiet for 5 seconds.\": \"Quédense en silencio 5 segundos.\", \"Посидите тихо 5 секунд.\", \"Посидьте тихо 5 секунд.\""
+ },
+ {
   "en": "show (button or heading)",
   "es": "Mostrar",
   "ru": "Показать",
@@ -2229,7 +2317,7 @@
   "ru": "папка",
   "uk": "папка",
   "source": "HB-RU p34 (https://ccsd21.org/wp-content/uploads/2017/04/1617ParentStudentHandbookRussian.pdf)",
-  "note": "A Google Drive folder. \"That’s a folder. Copy a link to one video.\": \"Es una carpeta. Copia el enlace de un solo video.\", \"Это папка. Скопируйте ссылку на одно видео.\", \"Це папка. Скопіюйте посилання на одне відео.\""
+  "note": "A Google Drive folder. \"That’s a folder. Copy a link to one file.\": \"Es una carpeta. Copia el enlace de un solo archivo.\", \"Это папка. Скопируйте ссылку на один файл.\", \"Це папка. Скопіюйте посилання на один файл.\""
  },
  {
   "en": "document; spreadsheet; presentation",
@@ -2262,6 +2350,54 @@
   "uk": "відеоплеєр",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
   "note": "A screen reader name. ru and uk write it as one word, uk with є. The brand comes after it and never declines: \"Reproductor de video de YouTube\", \"Видеоплеер YouTube\", \"Відеоплеєр YouTube\"."
+ },
+ {
+  "en": "PDF",
+  "es": "PDF",
+  "ru": "PDF",
+  "uk": "PDF",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A kind of file: keep the Latin letters in every language. es \"el PDF\", ru and uk \"этот PDF\", \"цей PDF\", each masculine, as \"archivo\", \"файл\", \"файл\". The plural stays \"PDF\" in es, ru, and uk, so the icon \"PDFs\" is \"PDF\": \"Couldn’t open that PDF. Try another one.\": \"No se pudo abrir ese PDF. Prueba con otro.\", \"Не удалось открыть этот PDF. Попробуйте другой.\", \"Не вдалося відкрити цей PDF. Спробуйте інший.\""
+ },
+ {
+  "en": "page (of a PDF)",
+  "es": "página",
+  "ru": "страница",
+  "uk": "сторінка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The count under a PDF follows the Calculator's step row, without the word: \"3 of 12\": \"3 de 12\", \"3 из 12\", \"3 з 12\". A screen reader hears \"Page 3 of 12\": \"Página 3 de 12\", \"Страница 3 из 12\", \"Сторінка 3 з 12\". uk \"сторінка\", never \"страница\"."
+ },
+ {
+  "en": "previous page; next page",
+  "es": "Página anterior; Página siguiente",
+  "ru": "Предыдущая страница; Следующая страница",
+  "uk": "Попередня сторінка; Наступна сторінка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The screen reader names of ‹ and › under a PDF. As \"Previous month\" and \"Next month\"."
+ },
+ {
+  "en": "password",
+  "es": "contraseña",
+  "ru": "пароль",
+  "uk": "пароль",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "es \"contraseña\", not \"clave\". \"That PDF needs a password. Save a copy without one.\": \"Ese PDF necesita contraseña. Guarda una copia sin contraseña.\", \"Этот PDF защищён паролем. Сохраните копию без пароля.\", \"Цей PDF захищено паролем. Збережіть копію без пароля.\""
+ },
+ {
+  "en": "short link",
+  "es": "enlace corto",
+  "ru": "короткая ссылка",
+  "uk": "коротке посилання",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A link such as forms.gle that hides the real address. uk \"посилання\" is neuter: \"Це коротке посилання. Відкрийте його\"."
+ },
+ {
+  "en": "Google file",
+  "es": "archivo de Google",
+  "ru": "файл Google",
+  "uk": "файл Google",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A Doc, Sheet, Slides, Drawing, or Form. Google's name never declines and comes after the noun in ru and uk: \"файл Google\", \"этот файл Google\". The brand names Docs, Sheets, Slides, Drawings, and Forms stay English. Google's own buttons keep the names in each language's Google: Send is \"Enviar\", \"Отправить\", \"Надіслати\". Share is \"Compartir\", \"Настройки доступа\", \"Надати доступ\"."
  },
  {
   "en": "plus; add",

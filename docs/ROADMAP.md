@@ -21,10 +21,27 @@ Dropped: naming a window without pinning it. Pin covers it.
 Done:
 - Videos, Google Slides, and pictures in one window.
 - Saved Picture windows open as Players, with their pictures.
+- PDFs, with big page buttons and a swipe. Up to 10 MB they travel like pictures. A bigger one stays on its device.
+- Google Docs, Sheets, Drawings, and Forms from their links, with Text size. Any other Drive file from its link.
+- A `.gdoc`, `.gsheet`, `.gslides`, or `.gdraw` file opens as its link.
 
 Next:
 - More sources in the row under the link box.
 - Old Picture goes once no device runs a release from before 2026.12.01-12.
+- Check PDFs and Google files on a classroom Chromebook, an iPad, and a panel, signed in to a school account.
+
+## Noise Meter
+
+Done:
+- How loud the room is, as a Level, a Face, or a Dial, against a goal set by voice level or by hand.
+- Set to room…, a soft sound when the room turns too loud, and a tile only on devices with a microphone.
+- Records nothing. Only its settings save and sync.
+
+Next, as later ideas:
+- Stars, a night sky that earns a star for every quiet minute.
+- Calm sea, water that rises over a band as the room gets loud.
+- Sensitivity, Low, Medium, or High.
+- Follow Noise Meter, so a Traffic Light shows its level.
 
 ## 21Board in other languages
 
@@ -34,9 +51,10 @@ Done:
 - Every widget but the district apps has its words in English, Spanish, Russian, and Ukrainian.
 - Each switches from its window menu. Settings sets the language new windows start in.
 - One font, Inter, draws all four languages.
+- All of the board's words are in one table, in English.
 
 Next:
-- The board's own words. Its menus and Settings stay English for now.
+- The board's words in Spanish, Russian, and Ukrainian.
 
 ## 21Board apps
 

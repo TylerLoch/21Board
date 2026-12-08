@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="../../sdk/board21.js"></script>
+<script type="application/json" id="board21-widget">{"id":"noise-meter","name":"Noise Meter","version":"1.0.0","description":"Show how loud the room is.","color":"#4d7c0f","window":{"width":480,"height":360,"minWidth":160,"minHeight":120},"languages":["en","es","ru","uk"],"permissions":["microphone"]}</script>
+<script src="words.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noise Meter</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  /* The window's colors, and the three levels' (design "Three levels"): a fill, a word color, a tint, and the color of
+     the shape's mark on the fill. Yellow keeps a darker edge in light mode. */
+  :root {
+    --w-bg: var(--b21-bg, #ffffff); --w-text: var(--b21-text, #1f2937); --w-muted: var(--b21-muted, #6b7280); --w-s2: var(--b21-surface-2, #f3f4f6);
+    --w-accent: var(--b21-accent, #2563eb); --w-on-accent: var(--b21-on-accent, #ffffff); --w-accent-soft: var(--b21-accent-soft, #dbe6fd);
+    --col-bg: var(--w-bg);
+    --ok-f: #16a34a; --ok-w: #166534; --ok-t: #dcfce7; --ok-g: #ffffff;
+    --warn-f: #fbbf24; --warn-e: #b45309; --warn-w: #92400e; --warn-t: #fef3c7; --warn-g: #78350f;
+    --loud-f: #b91c1c; --loud-w: #991b1b; --loud-t: #fee2e2; --loud-g: #ffffff;
+    --u: 1; --sp: 1;
+  }
+  [data-b21-theme="dark"] {
+    --col-bg: var(--w-s2);
+    --ok-f: #22c55e; --ok-w: #86efac; --ok-t: #052e16; --ok-g: #052e16;
+    --warn-f: #fde68a; --warn-e: #fde68a; --warn-w: #fde68a; --warn-t: #3b2a07; --warn-g: #3b2a07;
+    --loud-f: #dc2626; --loud-w: #fca5a5; --loud-t: #450a0a; --loud-g: #ffffff;
+  }
+  body {
+    position: relative; overflow: hidden; background: var(--w-bg); color: var(--w-text); font-family: var(--b21-font);
+    user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  }
+  body[data-level="ok"] { --Lf: var(--ok-f); --Lw: var(--ok-w); --Lt: var(--ok-t); --Le: var(--ok-f); }
+  body[data-level="warn"] { --Lf: var(--warn-f); --Lw: var(--warn-w); --Lt: var(--warn-t); --Le: var(--warn-e); }
+  body[data-level="loud"] { --Lf: var(--loud-f); --Lw: var(--loud-w); --Lt: var(--loud-t); --Le: var(--loud-f); }
+  .lv { opacity: 0; transition: opacity .4s; }
+  body[data-level="ok"] .lv.ok, body[data-level="warn"] .lv.warn, body[data-level="loud"] .lv.loud { opacity: 1; }
+  .tf { transition: fill .4s, stroke .4s; }
+
+  /* The look, clear of the padlocks above and the board's own buttons below (corners). */
+  #look, #card { position: absolute; left: 0; right: 0; top: var(--top, 0px); bottom: var(--bot, 0px); }
+  #look > svg { display: block; overflow: hidden; }
+  #look text { font-family: var(--b21-font); font-weight: 700; }
+  body:not([data-state="listening"]) #look { filter: grayscale(1); opacity: .25; }
+  body:not([data-state="listening"]) #look text, body:not([data-state="listening"]) #look .wd { visibility: hidden; }
+  .halo { paint-order: stroke; stroke: var(--w-bg); stroke-width: calc(4px * var(--sp)); stroke-linejoin: round; }
+  /* The goal mark's grip: only while the window is selected, listening, and the board is unlocked. */
+  .gg { display: none; cursor: grab; touch-action: none; }
+  body.sel:not(.locked)[data-state="listening"] .gg { display: inline; }
+  .gl { outline: none; }
+  body:not(.locked)[data-state="listening"] .gl:focus-visible .gg { display: inline; }
+  .gl:focus-visible .gname { fill: var(--w-accent) !important; }
+
+  #pause {
+    position: absolute; z-index: 3; right: var(--pz-r); bottom: var(--pz-b); width: var(--pz-d); height: var(--pz-d); padding: 0; border: 0;
+    border-radius: 50%; background: var(--w-s2); color: var(--w-muted); display: grid; place-items: center; cursor: pointer;
+  }
+  #pause::before { content: ""; position: absolute; inset: calc(-8px * var(--sp)); border-radius: 50%; }
+  #pause svg { width: 58%; height: 58%; }
+  #pause:hover { color: var(--w-text); }
+  #pause[hidden] { display: none; }
+  #pause:focus-visible { outline: calc(3px * var(--sp)) solid var(--w-accent); outline-offset: calc(2px * var(--sp)); }
+
+  /* Paused: the Timer's pause sign behind the words. */
+  #psign { position: absolute; z-index: 1; left: 50%; top: var(--pmid, 50%); translate: -50% -50%; display: flex; gap: var(--pg); pointer-events: none; }
+  #psign i { display: block; width: var(--pw); height: var(--ph); border-radius: calc(var(--pw) * .32); background: var(--w-accent-soft); }
+  #psign[hidden] { display: none; }
+
+  /* Every state but listening: an icon, a title, a hint, and a button if there is one. Sizes follow the board's width. */
+  #card {
+    z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: calc(9px * var(--u));
+    padding: calc(12px * var(--u)) calc(16px * var(--u)); box-sizing: border-box; text-align: center; overflow: hidden;
+  }
+  #card[hidden] { display: none; }
+  #card:not(.ps):not(.chip)::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--w-bg) 94%, transparent) 50%, transparent);
+  }
+  .c-ic, .c-ok, .c-ring { flex: none; }
+  .c-ic svg { display: block; width: calc(63px * var(--u)); height: calc(63px * var(--u)); fill: none; stroke: var(--w-text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .c-t { max-width: 100%; font-size: calc(31.6px * var(--u)); font-weight: 750; line-height: 1.12; letter-spacing: -.01em; color: var(--w-text); }
+  .c-h { max-width: min(100%, 18.5em); font-size: calc(23.7px * var(--u)); line-height: 1.3; color: var(--w-muted); text-wrap: balance; }
+  .c-btn {
+    max-width: 100%; min-height: max(calc(70px * var(--u)), calc(44px * var(--sp))); margin-top: calc(6px * var(--u)); padding: calc(6px * var(--u)) calc(38px * var(--u));
+    border: 0; border-radius: 999px; background: var(--w-accent); color: var(--w-on-accent); font: 650 calc(28px * var(--u))/1.1 var(--b21-font); cursor: pointer;
+  }
+  .c-btn:focus-visible { outline: calc(4px * var(--u)) solid var(--w-text); outline-offset: calc(3px * var(--u)); }
+  #card.ps .c-h { color: var(--w-text); }
+  #card.nohint .c-h, #card.notitle .c-t { display: none; }
+  #card.tight { gap: calc(6px * var(--u)); padding: calc(8px * var(--u)) calc(12px * var(--u)); }
+  #card.tight .c-btn { min-height: max(calc(60px * var(--u)), calc(44px * var(--sp))); margin-top: calc(2px * var(--u)); padding: calc(4px * var(--u)) calc(28px * var(--u)); font-size: calc(26px * var(--u)); }
+  #card.tight .c-ic svg { width: calc(48px * var(--u)); height: calc(48px * var(--u)); }
+  #card.tight .c-ring { width: calc(84px * var(--u)); height: calc(84px * var(--u)); }
+  #card.tight .c-num { font-size: calc(40px * var(--u)); }
+  #card.noicon .c-ic, #card.noicon .c-ring, #card.noicon .c-ok { display: none; }
+  #card.chip .c-t, #card.chip .c-h, #card.chip .c-btn { display: none; }
+  #card.chip.ps { cursor: pointer; }
+  .c-ring { position: relative; width: calc(110px * var(--u)); height: calc(110px * var(--u)); display: grid; place-items: center; }
+  .c-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
+  .c-ring circle { fill: none; stroke-width: 9; }
+  .c-ring .trk { stroke: var(--w-s2); }
+  .c-ring .prog { stroke: var(--w-accent); stroke-linecap: round; stroke-dasharray: 100 100; }
+  .c-num { position: relative; font-size: calc(52px * var(--u)); font-weight: 750; line-height: 1; color: var(--w-text); font-variant-numeric: tabular-nums; }
+  .c-ok svg { display: block; width: calc(70px * var(--u)); height: calc(70px * var(--u)); overflow: visible; }
+
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lv, .tf, .blk { transition: none !important; }
+  }
+</style>
+</head>
+<body data-state="paused" data-level="ok" data-look="level" data-form="main">
+  <div id="look"></div>
+  <div id="meter" class="sr" role="meter" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0"></div>
+  <div id="psign" hidden><i></i><i></i></div>
+  <div id="card" hidden></div>
+  <button id="pause" type="button" hidden></button>
+<script>
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const r1 = n => Math.round(n * 10) / 10, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const t = (k, v) => Board21.t(k, v), ui = (k, v) => Board21.ui(k, v);
+  const body = document.body, lookEl = $('#look'), card = $('#card'), pauseBtn = $('#pause'), psign = $('#psign'), meter = $('#meter');
+  const RM = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // ---- What it measures. Sound becomes one loudness number 20 times a second (RMS in dBFS), and the sound is gone.
+  // The room's quiet until Set to room… runs, in dBFS: a starting value for a laptop's own microphone in a quiet
+  // classroom. Tune it in a real room.
+  const QUIET_DBFS = -60;
+  const STEP = 50;        // ms between readings
+  const SCALE = 30;       // the meter runs from the room's quiet to 30 dB above it
+  // Voice levels: dB above the room's quiet. Getting loud starts 6 dB under the goal (3 dB with Silent).
+  const GOALS = { silent: 6, whisper: 12, partner: 20, group: 26 }, GOAL_KEYS = Object.keys(GOALS);
+  const LOOKS = ['level', 'face', 'dial'], SOUND_KEYS = ['chime', 'gentle'], LV = ['ok', 'warn', 'loud'];
+
+  // ---- Settings (config), keys only: { look, goal (a voice level's key or dB), floor (dBFS, after Set to room…), sound }
+  let conf = read(null), locked = false;
+  function read(c) {
+    c = c && typeof c === 'object' ? c : {};
+    const goal = hasOwn(GOALS, c.goal) ? c.goal : typeof c.goal === 'number' && isFinite(c.goal) ? clamp(r1(c.goal), 3, 28) : 'whisper';
+    return { look: LOOKS.includes(c.look) ? c.look : 'level', goal, floor: typeof c.floor === 'number' && isFinite(c.floor) ? clamp(r1(c.floor), -100, 0) : null, sound: SOUND_KEYS.includes(c.sound) ? c.sound : 'off' };
+  }
+  function saveConf() {
+    const c = { look: conf.look, goal: conf.goal, sound: conf.sound };
+    if (conf.floor != null) c.floor = conf.floor;
+    Board21.saveConfig(c);
+  }
+  const goalKey = () => (typeof conf.goal === 'string' ? conf.goal : null);
+  const goalDb = () => (goalKey() ? GOALS[conf.goal] : conf.goal);
+  const warnEdge = () => goalDb() - (conf.goal === 'silent' ? 3 : 6);
+  const floorDb = () => (conf.floor == null ? QUIET_DBFS : conf.floor);
+  const goalName = () => (goalKey() ? t('goal.' + conf.goal) : t('goal.custom'));
+
+  // ---- Icons (21Board's style: a 24 grid, round lines)
+  const I = (d, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${extra}>${d}</svg>`;
+  const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/>';
+  const MIC_L = '<rect x="7" y="3" width="6" height="11" rx="3"/><path d="M3.5 11a6.5 6.5 0 0 0 10 5.4"/><path d="M10 17.5V21"/>';
+  const IC = {
+    pause: '<rect x="6.5" y="5" width="4" height="14" rx="1.6" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.6" fill="currentColor" stroke="none"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
+    flag: '<path d="M5.5 21V3.5"/><path d="M5.5 4.5h11.5l-2.8 4 2.8 4H5.5"/>',
+    room: '<path d="M20.5 12a8.5 8.5 0 1 1-8.5-8.5"/><path d="M12 7.5V12l3 2"/>',
+    look: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><circle cx="17" cy="7" r="3.5"/><path d="M7 13.5l3.6 6.5H3.4z"/><rect x="13.5" y="13.5" width="7" height="7" rx="3.5"/>',
+    sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/>',
+    mic: MIC,
+    micOff: MIC + '<path d="M3.5 3.5l17 17"/>',
+    micX: MIC_L + '<path d="M16.5 15.5l4.5 4.5M21 15.5l-4.5 4.5"/>',
+    micBusy: MIC_L + '<circle cx="18" cy="17.5" r="4"/><path d="M18 15.6v2l1.3.9"/>',
+    micWave: MIC_L + '<path d="M16 14.5c1 1.4 1 3.6 0 5"/><path d="M19 12.5c2 2.5 2 6.5 0 9"/>'
+  };
+  const MENU_IC = k => `<svg viewBox="0 0 24 24">${IC[k]}</svg>`;
+  pauseBtn.innerHTML = I(IC.pause);
+
+  // ---- Sizes (design "Sizes from across the room"): text as a share of the board's width, lines and targets in screen px
+  let Z = {};
+  function sizes() {
+    const w = (Board21.context && Board21.context.window) || {}, zoom = w.zoom > 0 ? w.zoom : 1, c = (w.maximized && w.corners) || {};
+    const BW = w.board && w.board.width > 0 ? w.board.width : Math.max(innerWidth, 1366 / zoom), SP = 1 / zoom;
+    const t = c.top || {}, top = (+t.left > 0 || +t.right > 0) ? Math.min(1000, Math.max(0, +t.height || 0)) : 0, bot = (+c.left > 0 || +c.right > 0) ? Math.max(0, +c.height || 0) : 0;
+    Z = { BW, SP, U: BW / 2400, cw: Math.max(1, innerWidth), ch: Math.max(1, innerHeight - top - bot), top, bot,
+      WMAX: BW * .044, WMIN: BW * .016, LMIN: BW * .0025, SMIN: 24 * SP, PZ_D: 28 * SP, PZ_M: 6 * SP, GRIP_R: 9 * SP, GRIP_T: 22 * SP, HALO: 4 * SP, EDGE: 2 * SP };
+  }
+  const flagFs = ch => clamp(ch * .06, Z.BW * .01, Z.BW * .02);
+  // Face has a small form of its own, so only Level and Dial turn into the Strip.
+  const formOf = () => (Math.max(Z.cw, innerHeight) < 220 ? 'chip' : Z.cw >= 3 * Z.ch && conf.look !== 'face' ? 'strip' : 'main');
+  const W = {
+    form: () => body.dataset.form,
+    pzD() { return this.form() === 'strip' ? Math.min(Z.PZ_D, Z.ch * .8) : Z.PZ_D; },
+    pzZone() { if (this.form() === 'chip') return [0, 0]; const z = this.pzD() + 2 * Z.PZ_M; return [z, z]; }
+  };
+
+  // ---- Measuring words, so they fit
+  const cv = document.createElement('canvas').getContext('2d');
+  let FONT = '', EMW = 0;
+  function tw(text, fs, wt = 700) { cv.font = `${wt} ${fs}px ${FONT}`; return cv.measureText(text).width; }
+  const word = k => t('level.' + k);
+  // (4% to spare: the window draws its letters a little wider or narrower than the canvas measures them)
+  const emWord = () => EMW || (EMW = Math.max(...LV.map(k => tw(word(k), 100))) / 100 * 1.04);
+  const emInline = () => .876 + .3 + emWord();
+  const widestGoal = fs => Math.max(...GOAL_KEYS.map(k => tw(t('goal.' + k), fs, 650)), tw(t('goal.custom'), fs, 650));
+
+  // ---- Geometry
+  const P = (cx, cy, r, deg) => [cx + r * Math.cos(deg * Math.PI / 180), cy + r * Math.sin(deg * Math.PI / 180)];
+  function arc(cx, cy, r, a0, a1) {
+    if (Math.abs(a1 - a0) < .01) a1 = a0 + .01;
+    const [x0, y0] = P(cx, cy, r, a0), [x1, y1] = P(cx, cy, r, a1);
+    return `M${r1(x0)} ${r1(y0)}A${r1(r)} ${r1(r)} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} ${a1 > a0 ? 1 : 0} ${r1(x1)} ${r1(y1)}`;
+  }
+  const svgWrap = (cw, ch, deco, goal = '') => `<svg viewBox="0 0 ${r1(cw)} ${r1(ch)}" width="${r1(cw)}" height="${r1(ch)}"><g aria-hidden="true">${deco}</g>${goal}</svg>`;
+  const setT = (el, x, y) => { if (el) el.setAttribute('transform', `translate(${r1(x)} ${r1(y)})`); };
+
+  // ---- The level's shape (✓ in a circle, ! in a rounded triangle, ↓ in a rounded square) and word
+  function shapeK(k, S, mono) {
+    const sw = r1(S * .13), f = mono ? `var(--${k}-w)` : `var(--${k}-f)`, g = mono ? `var(--${k}-t)` : `var(--${k}-g)`;
+    const line = `fill:none;stroke:${g};stroke-width:${sw}px;stroke-linecap:round;stroke-linejoin:round`;
+    if (k === 'ok') return `<circle r="${r1(S / 2)}" style="fill:${f}"/><path d="M${r1(-.22 * S)} ${r1(.01 * S)}L${r1(-.06 * S)} ${r1(.17 * S)}L${r1(.23 * S)} ${r1(-.15 * S)}" style="${line}"/>`;
+    if (k === 'warn') {
+      const tri = `M0 ${r1(-.43 * S)}L${r1(.5 * S)} ${r1(.4 * S)}L${r1(-.5 * S)} ${r1(.4 * S)}Z`;
+      return (mono ? '' : `<path d="${tri}" style="fill:var(--warn-e);stroke:var(--warn-e);stroke-width:${r1(.12 * S + Z.HALO)}px;stroke-linejoin:round"/>`) +
+        `<path d="${tri}" style="fill:${f};stroke:${f};stroke-width:${r1(.12 * S)}px;stroke-linejoin:round"/><path d="M0 ${r1(-.13 * S)}V${r1(.1 * S)}" style="${line}"/><circle cy="${r1(.26 * S)}" r="${r1(.075 * S)}" style="fill:${g}"/>`;
+    }
+    return `<rect x="${r1(-.46 * S)}" y="${r1(-.46 * S)}" width="${r1(.92 * S)}" height="${r1(.92 * S)}" rx="${r1(.22 * S)}" style="fill:${f}"/><path d="M0 ${r1(-.24 * S)}V${r1(.2 * S)}M${r1(-.18 * S)} ${r1(.04 * S)}L0 ${r1(.22 * S)}L${r1(.18 * S)} ${r1(.04 * S)}" style="${line}"/>`;
+  }
+  const shapeG = (S, mono) => LV.map(k => `<g class="lv ${k} wd">${shapeK(k, S, mono)}</g>`).join('');
+  // A block of shape and word: 'stack' (shape over word), 'inline' (shape before word), or 'shape'. Origin at its top left.
+  function block(type, fs, S) {
+    const em = emWord();
+    if (type === 'shape') return { type, w: S, h: S, svg: `<g transform="translate(${r1(S / 2)} ${r1(S / 2)})">${shapeG(S)}</g>` };
+    if (type === 'stack') {
+      const s = .876 * fs, w = Math.max(s, em * fs), h = s + .2 * fs + fs;
+      return { type, w, h, svg: `<g transform="translate(${r1(w / 2)} ${r1(s / 2)})">${shapeG(s)}</g>` + LV.map(k => `<text class="lv ${k}" x="${r1(w / 2)}" y="${r1(s + .2 * fs + .76 * fs)}" font-size="${r1(fs)}" text-anchor="middle" style="fill:var(--${k}-w)">${esc(word(k))}</text>`).join('') };
+    }
+    const s = .876 * fs, gap = .3 * fs, w = s + gap + em * fs, h = fs;
+    return { type, w, h, svg: LV.map(k => { const off = (w - (s + gap + tw(word(k), fs))) / 2; return `<g class="lv ${k} wd" transform="translate(${r1(off)} 0)"><g transform="translate(${r1(s / 2)} ${r1(.395 * fs)})">${shapeK(k, s)}</g><text x="${r1(s + gap)}" y="${r1(.76 * fs)}" font-size="${r1(fs)}" style="fill:var(--${k}-w)">${esc(word(k))}</text></g>`; }).join('') };
+  }
+  // The goal mark's name, with its halo
+  const flagText = fs => `<text class="halo gname" font-size="${r1(fs)}" style="fill:var(--w-text);font-weight:650">${esc(goalName())}</text>`;
+  const grip = () => {
+    const R = Z.GRIP_R;
+    return `<g class="gg" data-b21-nodrag><circle r="${r1(Z.GRIP_T)}" style="fill:transparent"/><circle r="${r1(R)}" style="fill:var(--w-accent);stroke:var(--w-bg);stroke-width:${r1(Z.EDGE)}px"/>` +
+      `<path d="M${r1(-R * .38)} ${r1(-R * .18)}L0 ${r1(-R * .55)}L${r1(R * .38)} ${r1(-R * .18)}M${r1(-R * .38)} ${r1(R * .18)}L0 ${r1(R * .55)}L${r1(R * .38)} ${r1(R * .18)}" style="fill:none;stroke:var(--w-on-accent);stroke-width:${r1(1.5 * Z.SP)}px;stroke-linecap:round;stroke-linejoin:round"/></g>`;
+  };
+  const goalLines = lw => `<line class="hl" style="stroke:var(--w-bg);stroke-width:${r1(lw + Z.HALO)}px;stroke-linecap:round"/><line class="ln" style="stroke:var(--w-text);stroke-width:${r1(lw)}px;stroke-linecap:round"/>`;
+
+  // ======================================================================= Looks
+  // Each look draws into #look (Z.cw × Z.ch) and returns { update(v), goal(), at(x, y) }. v and the goal are dB above the
+  // room's quiet, 0 to 30.
+  const BUILD = {};
+
+  // ---- The Strip and the Chip, for Level and Dial
+  function smallForm(form) {
+    const cw = Z.cw, ch = Z.ch;
+    if (form === 'chip') {
+      const S = Math.min(cw, ch) * .62;
+      lookEl.innerHTML = svgWrap(cw, ch, `<rect class="tf" width="${r1(cw)}" height="${r1(ch)}" style="fill:var(--Lt)"/><g transform="translate(${r1(cw / 2)} ${r1(ch / 2)})">${shapeG(S, true)}</g>`);
+      return { update() {}, goal() {} };
+    }
+    const pad = ch * .16, S = Math.min(ch * .6, 92), [pzW] = W.pzZone(), em = emWord(), x0 = pad + S + pad * .9;
+    let x1 = cw - pad - pzW;
+    // The word, as big as fits beside a bar that keeps at least 22% of the window
+    const fs = Math.min(Z.WMAX, ch * .46, (x1 - x0 - pad - cw * .22) / em), showWord = fs >= Z.WMIN;
+    if (showWord) x1 -= em * fs + pad;
+    const bh = Math.max(Z.LMIN * 1.6, ch * .24), by = (ch - bh) / 2, bw = x1 - x0, ext = ch * .12;
+    lookEl.innerHTML = svgWrap(cw, ch,
+      `<defs><clipPath id="sc"><rect x="${r1(x0)}" y="${r1(by)}" width="${r1(bw)}" height="${r1(bh)}" rx="${r1(bh / 2)}"/></clipPath></defs>` +
+      `<g transform="translate(${r1(pad + S / 2)} ${r1(ch / 2)})">${shapeG(S)}</g>` +
+      `<rect x="${r1(x0)}" y="${r1(by)}" width="${r1(bw)}" height="${r1(bh)}" rx="${r1(bh / 2)}" style="fill:var(--col-bg)"/>` +
+      `<g clip-path="url(#sc)"><rect class="tint" y="${r1(by)}" height="${r1(bh)}" style="fill:var(--loud-t)"/><rect class="fill tf" x="${r1(x0 - 4)}" y="${r1(by - 4)}" height="${r1(bh + 8)}" style="fill:var(--Lf);stroke:var(--Le);stroke-width:${r1(Z.HALO)}px"/></g>` +
+      `<rect x="${r1(x0)}" y="${r1(by)}" width="${r1(bw)}" height="${r1(bh)}" rx="${r1(bh / 2)}" style="fill:none;stroke:var(--w-muted);stroke-width:${r1(Z.EDGE)}px"/>` +
+      (showWord ? LV.map(k => `<text class="lv ${k}" x="${r1(x1 + pad)}" y="${r1(ch / 2 + .365 * fs)}" font-size="${r1(fs)}" style="fill:var(--${k}-w)">${esc(word(k))}</text>`).join('') : ''),
+      `<g class="gl">${goalLines(Z.LMIN)}<g class="gp">${grip()}</g></g>`);
+    const svg = lookEl.firstElementChild, fill = $('.fill', svg), tint = $('.tint', svg), lns = $$('.gl line', svg), gp = $('.gp', svg);
+    return {
+      update(v) { fill.setAttribute('width', r1(Math.max(0, bw * v / SCALE) + 4)); },
+      goal() {
+        const gx = x0 + bw * clamp(goalDb(), 0, SCALE) / SCALE;
+        tint.setAttribute('x', r1(gx)); tint.setAttribute('width', r1(Math.max(0, x1 - gx)));
+        lns.forEach(l => { l.setAttribute('x1', r1(gx)); l.setAttribute('x2', r1(gx)); l.setAttribute('y1', r1(by - ext)); l.setAttribute('y2', r1(by + bh + ext)); });
+        setT(gp, gx, by - ext - Z.GRIP_R * .2);
+      },
+      at(x) { return (x - x0) / bw * SCALE; },
+      vertical: false
+    };
+  }
+
+  // ---- 1. Level: a column that fills, a goal line, and the word beside it (wide) or under it (tall)
+  BUILD.level = function () {
+    const form = W.form();
+    if (form !== 'main') return smallForm(form);
+    const cw = Z.cw, ch = Z.ch, em = emWord();
+    const pad = clamp(Math.min(cw, ch) * .06, 10, 64), [pzW, pzH] = W.pzZone();
+    let fsF = flagFs(ch);
+    const colOf = h => Math.min(clamp(h * .27, 24, Z.BW * .09), cw * (tall ? .3 : .2));
+    let tall = ch > cw * 1.05;
+    const wideFs = () => { const colH = Math.min(ch - 2 * pad, ch * .86), colW = Math.min(clamp(colH * .27, 24, Z.BW * .09), cw * .2), o = Math.max(8, colW * .2); return Math.min(Z.WMAX, (cw - pad - (pad + 2 * o + colW + pad * .8)) / em, (ch - 2 * pad) / 2.3); };
+    const tallFs = () => { const bottom = ch - Math.max(pad, pzH); return Math.min(Z.WMAX, (cw - 2 * pad) / emInline(), bottom - pad - pad * .6 - ch * .42); };
+    // A word that can't fit beside the column at its smallest size goes under it, where it can (a long word, such as Russian's)
+    if (!tall && wideFs() < Z.WMIN && tallFs() >= Z.WMIN) tall = true;
+    let colX, colY, colW, colH, o, blk = null, bx = 0, by = 0;
+    if (!tall) {
+      colH = Math.min(ch - 2 * pad, ch * .86); colW = colOf(colH); o = Math.max(8, colW * .2);
+      const rw = cw - pad - (pad + 2 * o + colW + pad * .8);
+      const fs = Math.min(Z.WMAX, rw / em, (ch - 2 * pad) / 2.3);
+      if (fs >= Z.WMIN) blk = block('stack', fs);
+      else { const S = Math.min(rw, (ch - 2 * pad) * .5, 92); if (S >= Z.SMIN) blk = block('shape', 0, S); }
+      const bw = blk ? blk.w : 0, lab = widestGoal(fsF) + fsF;
+      const spare = cw - 2 * pad - (2 * o + colW) - bw;
+      const gap = blk ? clamp(spare, pad * .8, blk.type === 'stack' ? pad * .8 + lab + pad * .4 : pad * 2) : 0;
+      const gx = Math.max(pad, (cw - (2 * o + colW + gap + bw)) / 2);
+      colX = gx + o; colY = (ch - colH) / 2; bx = colX + colW + o + gap;
+    } else {
+      const bottom = ch - Math.max(pad, pzH), gap = pad * .6, room = bottom - pad - gap - ch * .42;
+      // The word under the column: beside its shape, or under it where that's the only way it fits
+      let fs = Math.min(Z.WMAX, (cw - 2 * pad) / emInline(), room);
+      if (fs >= Z.WMIN) blk = block('inline', fs);
+      else {
+        fs = Math.min(Z.WMAX, (cw - 2 * pad) / em, room / 2.076);
+        if (fs >= Z.WMIN) blk = block('stack', fs);
+        else { const S = Math.min(cw - 2 * pad, room, 92); if (S >= Z.SMIN) blk = block('shape', 0, S); }
+      }
+      colY = pad; colH = bottom - pad - (blk ? gap + blk.h : 0);
+      colW = colOf(colH); o = Math.max(8, colW * .2);
+      // The column and the goal's name beside it, centered together. In a narrow window the name gets smaller, then
+      // the column narrower, so the name fits where it can.
+      const lab = f => 2 * o + f * .64 + widestGoal(f), space = cw - pad - 4;
+      while (fsF > Z.BW * .01 && colW + lab(fsF) > space) fsF = Math.max(Z.BW * .01, fsF - 2);
+      while (colW > cw * .2 && colW + lab(fsF) > space) { colW = Math.max(cw * .2, colW - 2); o = Math.max(8, colW * .2); }
+      colX = colW + lab(fsF) <= space ? clamp((cw - colW - lab(fsF)) / 2 + o, pad + o, (cw - colW) / 2) : (cw - colW) / 2;
+      bx = (cw - (blk ? blk.w : 0)) / 2; by = bottom - (blk ? blk.h : 0);
+    }
+    const showName = tall || (!!blk && blk.type !== 'shape');
+    const lw = Math.max(Z.LMIN, colW * .07), rx = colW / 2;
+    lookEl.innerHTML = svgWrap(cw, ch,
+      `<defs><clipPath id="cp"><rect x="${r1(colX)}" y="${r1(colY)}" width="${r1(colW)}" height="${r1(colH)}" rx="${r1(rx)}"/></clipPath></defs>` +
+      `<rect x="${r1(colX)}" y="${r1(colY)}" width="${r1(colW)}" height="${r1(colH)}" rx="${r1(rx)}" style="fill:var(--col-bg)"/>` +
+      `<g clip-path="url(#cp)"><rect class="tint" x="${r1(colX)}" y="${r1(colY)}" width="${r1(colW)}" style="fill:var(--loud-t)"/><rect class="fill tf" x="${r1(colX - 4)}" width="${r1(colW + 8)}" style="fill:var(--Lf);stroke:var(--Le);stroke-width:${r1(Z.HALO)}px"/></g>` +
+      `<rect x="${r1(colX)}" y="${r1(colY)}" width="${r1(colW)}" height="${r1(colH)}" rx="${r1(rx)}" style="fill:none;stroke:var(--w-muted);stroke-width:${r1(Z.EDGE)}px"/>` +
+      (blk ? `<g class="blk" style="transition:transform .3s">${blk.svg}</g>` : ''),
+      `<g class="gl">${goalLines(lw)}<path class="pen halo" style="fill:var(--w-text)"/>${showName ? flagText(fsF) : ''}<g class="gp">${grip()}</g></g>`);
+    const svg = lookEl.firstElementChild, fill = $('.fill', svg), tint = $('.tint', svg), lns = $$('.gl line', svg), pen = $('.pen', svg), name = $('.gname', svg), gp = $('.gp', svg), bg = $('.blk', svg);
+    const Y = v => colY + colH * (1 - clamp(v, 0, SCALE) / SCALE);
+    return {
+      update(v) { const y = Y(v); fill.setAttribute('y', r1(y)); fill.setAttribute('height', r1(colY + colH - y + 6)); },
+      goal() {
+        const gy = Y(goalDb()), ex = colX + colW + o, p = fsF * .3;
+        tint.setAttribute('height', r1(Math.max(0, gy - colY)));
+        lns.forEach(l => { l.setAttribute('x1', r1(colX - o)); l.setAttribute('x2', r1(colX + colW + o)); l.setAttribute('y1', r1(gy)); l.setAttribute('y2', r1(gy)); });
+        pen.setAttribute('d', `M${r1(ex)} ${r1(gy - p)}L${r1(ex + p * 1.3)} ${r1(gy)}L${r1(ex)} ${r1(gy + p)}Z`);
+        setT(gp, colX - o, gy);
+        let nb = null;
+        if (name) {
+          const nm = goalName(), nx = ex + p * 1.3 + fsF * .25, nw = tw(nm, fsF, 650);
+          name.textContent = nm; name.setAttribute('x', r1(nx)); name.setAttribute('y', r1(gy + fsF * .35));
+          const top = gy - fsF * .85, bottom = gy + fsF * .85;
+          name.style.display = nx + nw <= cw - 4 && top >= 0 && bottom <= ch ? '' : 'none';
+          if (name.style.display !== 'none') nb = { x0: nx, x1: nx + nw, y0: top, y1: bottom };
+        }
+        if (!bg) return;
+        let y = tall ? by : colY + colH / 2 - blk.h / 2;
+        if (!tall) {
+          const pzTop = bx + blk.w > cw - pzW ? ch - pzH : ch - pad;
+          const hit = b => nb && nb.x1 > bx && nb.x0 < bx + blk.w && nb.y1 > b && nb.y0 < b + blk.h;
+          y = clamp(y, pad, Math.max(pad, pzTop - blk.h));
+          if (hit(y)) {
+            // The word moves above or below the goal's name. With no room either way, the name drops and the mark stays.
+            const up = [pad, nb.y0], dn = [nb.y1, pzTop];
+            const r = (up[1] - up[0]) >= (dn[1] - dn[0]) ? up : dn;
+            if (r[1] - r[0] >= blk.h) y = clamp((r[0] + r[1]) / 2 - blk.h / 2, r[0], r[1] - blk.h);
+            else name.style.display = 'none';
+          }
+        }
+        bg.style.transform = `translate(${r1(bx)}px, ${r1(y)}px)`;
+      },
+      at(x, y) { return (colY + colH - y) / colH * SCALE; },
+      vertical: true
+    };
+  };
+
+  // ---- 2. Face: a ring that fills, and one face whose expression follows the level
+  const FACE = {
+    ok: sw => `<circle cx="-.34" cy="-.18" r=".095" style="fill:var(--ok-w)"/><circle cx=".34" cy="-.18" r=".095" style="fill:var(--ok-w)"/><path d="M-.4 .17Q0 .56 .4 .17" style="fill:none;stroke:var(--ok-w);stroke-width:${sw};stroke-linecap:round"/>`,
+    warn: sw => `<circle cx="-.34" cy="-.2" r=".165" style="fill:var(--w-bg);stroke:var(--warn-w);stroke-width:${sw * .9}"/><circle cx=".34" cy="-.2" r=".165" style="fill:var(--w-bg);stroke:var(--warn-w);stroke-width:${sw * .9}"/><circle cx="-.34" cy="-.2" r=".065" style="fill:var(--warn-w)"/><circle cx=".34" cy="-.2" r=".065" style="fill:var(--warn-w)"/><path d="M-.27 .33H.27" style="fill:none;stroke:var(--warn-w);stroke-width:${sw};stroke-linecap:round"/>`,
+    // Too loud squeezes its eyes into > < and makes a small wavy mouth, as if the noise is a lot. Never angry.
+    loud: sw => `<path d="M-.48 -.33L-.2 -.19L-.48 -.05M.48 -.33L.2 -.19L.48 -.05" style="fill:none;stroke:var(--loud-w);stroke-width:${sw};stroke-linecap:round;stroke-linejoin:round"/><path d="M-.3 .35q.075 -.1 .15 0t.15 0t.15 0t.15 0" style="fill:none;stroke:var(--loud-w);stroke-width:${sw};stroke-linecap:round;stroke-linejoin:round"/>`
+  };
+  function faceG(cx, cy, fr) {
+    const sw = r1(Math.max(.075, Z.LMIN / fr) * 1000) / 1000;
+    return `<g transform="translate(${r1(cx)} ${r1(cy)}) scale(${r1(fr * 100) / 100})"><circle class="tf" r="1" style="fill:var(--Lt);stroke:var(--Lw);stroke-width:${sw}"/>` + LV.map(k => `<g class="lv ${k}">${FACE[k](sw)}</g>`).join('') + '</g>';
+  }
+  BUILD.face = function () {
+    const cw = Z.cw, ch = Z.ch, em = emWord(), chip = W.form() === 'chip';
+    const pad = clamp(Math.min(cw, ch) * .06, 10, 64), fsF = flagFs(ch), m = fsF * 1.8;
+    const veryWide = cw / ch > 1.6, [pzW0, pzH0] = chip ? [0, 0] : W.pzZone();
+    let R, cx, cy, fs, wx, wy, anchor = 'middle';
+    // The word keeps clear of Pause in the bottom-right corner: it narrows once its line reaches Pause's height
+    if (!veryWide) {
+      const lay = side => {
+        fs = Math.min(Z.WMAX, (cw - 2 * side) / em, ch * .15);
+        const wordH = fs * 1.08, gap = pad * .5;
+        R = Math.min((ch - 2 * pad - wordH - gap - m) / 1.74, (cw - 2 * pad) / 2);
+        cx = cw / 2; cy = pad + m + R; wx = cx; wy = cy + .76 * R + gap + .76 * fs;
+      };
+      lay(pad);
+      if (wy + .24 * fs > ch - pzH0 && em * fs > cw - 2 * pzW0) {
+        lay(Math.max(pad, pzW0));
+        // Too small to read there (a long word, such as Russian's): full width, with a smaller face lifting it above Pause
+        if (fs < Z.WMIN) {
+          lay(pad);
+          const gap = pad * .5;
+          R = Math.min(R, (ch - pzH0 - pad - m - gap - fs) / 1.76); cy = pad + m + R; wy = cy + .76 * R + gap + .76 * fs;
+        }
+      }
+      // A tall window: the face and its word in the middle, still above Pause
+      if (ch > cw * 1.05) { const b = wy + .24 * fs, dy = Math.max(0, Math.min((ch - pad - b) / 2, ch - pzH0 - b)); cy += dy; wy += dy; }
+    } else {
+      R = (ch - 2 * pad - m) / 1.74;
+      // Room on the left for a voice level's name, up and to the left of the ring. One that can't fit drops.
+      const reach = R + Math.max(Z.LMIN * 1.6, R * .13) * .95 + 4 + fsF * .5;
+      const gxMin = Math.max(1.5 * pad, ...GOAL_KEYS.map(k => { const c = Math.cos((135 + 270 * GOALS[k] / SCALE) * Math.PI / 180); return c < -.3 && c > -.75 ? tw(t('goal.' + k), fsF, 650) - R - reach * c + 6 : 0; }));
+      const lay = right => {
+        const x1 = cw - right;
+        fs = Math.min(Z.WMAX, (x1 - gxMin - 2 * R - 2.1 * pad) / em);
+        const gw = 2 * R + 1.6 * pad + em * fs, gx = clamp((cw - gw) / 2, gxMin, Math.max(gxMin, x1 - .5 * pad - gw));
+        cx = gx + R; cy = pad + m + R; wx = gx + 2 * R + 1.6 * pad; wy = cy + .365 * fs; anchor = 'start';
+      };
+      lay(pad);
+      if (wy + .24 * fs > ch - pzH0) lay(Math.max(pad, pzW0));
+    }
+    if (chip || fs < Z.WMIN || R < 60) {   // Small: the face alone
+      const [pzW, pzH] = chip ? [0, 0] : W.pzZone();
+      const fr = Math.min(cw, ch) * .4, fy = ch / 2;
+      let fx = cw / 2;
+      if (fy + fr > ch - pzH) fx = Math.max(fr + 4, Math.min(fx, cw - pzW - fr - 4));
+      lookEl.innerHTML = svgWrap(cw, ch, faceG(fx, fy, fr));
+      return { update() {}, goal() {} };
+    }
+    const tk = Math.max(Z.LMIN * 1.6, R * .13), rr = R - tk / 2, fr = (R - tk) * .82, L = rr * Math.PI * 1.5;
+    const ring = arc(cx, cy, rr, 135, 405), lw = Math.max(Z.LMIN, tk * .42);
+    lookEl.innerHTML = svgWrap(cw, ch,
+      `<path d="${ring}" style="fill:none;stroke:var(--w-s2);stroke-width:${r1(tk)}px;stroke-linecap:round"/>` +
+      `<path class="re tf" d="${ring}" style="fill:none;stroke:var(--Le);stroke-width:${r1(tk + Z.HALO)}px;stroke-linecap:round"/>` +
+      `<path class="rf tf" d="${ring}" style="fill:none;stroke:var(--Lf);stroke-width:${r1(tk)}px;stroke-linecap:round"/>` +
+      faceG(cx, cy, fr) +
+      LV.map(k => `<text class="lv ${k}" x="${r1(wx)}" y="${r1(wy)}" font-size="${r1(fs)}" text-anchor="${anchor}" style="fill:var(--${k}-w)">${esc(word(k))}</text>`).join(''),
+      `<g class="gl">${goalLines(lw)}${flagText(fsF)}<g class="gp">${grip()}</g></g>`);
+    const svg = lookEl.firstElementChild, re = $('.re', svg), rf = $('.rf', svg), lns = $$('.gl line', svg), name = $('.gname', svg), gp = $('.gp', svg);
+    const ang = v => 135 + 270 * clamp(v, 0, SCALE) / SCALE;
+    return {
+      update(v) { const d = `${r1(L * clamp(v, 0, SCALE) / SCALE)} ${r1(L + 10)}`; re.setAttribute('stroke-dasharray', d); rf.setAttribute('stroke-dasharray', d); },
+      goal() {
+        const a = ang(goalDb()), [x0, y0] = P(cx, cy, R + 3, a), [x1, y1] = P(cx, cy, R + tk * .95 + 4, a);
+        lns.forEach(l => { l.setAttribute('x1', r1(x0)); l.setAttribute('y1', r1(y0)); l.setAttribute('x2', r1(x1)); l.setAttribute('y2', r1(y1)); });
+        setT(gp, x1, y1);
+        const off = body.classList.contains('sel') && !locked ? Z.GRIP_R * 1.5 : 0, nm = goalName();
+        const [lx0, ly0] = P(cx, cy, R + tk * .95 + 4 + fsF * .5, a), c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180), nw = tw(nm, fsF, 650);
+        let an = c > .3 ? 'start' : c < -.3 ? 'end' : 'middle';
+        let lx = lx0 + (an === 'start' ? off : an === 'end' ? -off : 0), ly = ly0 + (an === 'middle' ? (s < 0 ? -off : off) : 0);
+        let left = an === 'start' ? lx : an === 'end' ? lx - nw : lx - nw / 2;
+        let ny = ly + fsF * .35 + (s < -.6 ? -fsF * .3 : 0);
+        // A tall window has no room beside the mark, so the name sits in the middle above the ring and its marks
+        if ((left < 4 || left + nw > cw - 4) && ch > cw * 1.05) { an = 'middle'; lx = cx; left = cx - nw / 2; ny = cy - R - tk * .95 - 4 - pad * .5 - fsF * .3 - off; }
+        name.textContent = nm; name.setAttribute('text-anchor', an); name.setAttribute('x', r1(lx)); name.setAttribute('y', r1(ny));
+        // The name drops and the mark stays when it would leave the window or touch the level word
+        const wl = anchor === 'start' ? wx : wx - em * fs / 2, onWord = left < wl + em * fs + 6 && left + nw > wl - 6 && ny + fsF * .3 > wy - .8 * fs && ny - fsF * .8 < wy + .3 * fs;
+        name.style.display = left >= 4 && left + nw <= cw - 4 && ny - fsF * .85 >= 0 && ny + fsF * .3 <= ch && !onWord ? '' : 'none';
+      },
+      at(x, y) { let a = Math.atan2(y - cy, x - cx) * 180 / Math.PI; if (a < 90) a += 360; return (a - 135) / 270 * SCALE; },
+      vertical: false
+    };
+  };
+
+  // ---- 3. Dial: a half circle in three bands, and a needle
+  function dialSmall() {
+    const cw = Z.cw, ch = Z.ch, [pzW, pzH] = W.pzZone(), pad = Math.max(8, Math.min(cw, ch) * .07);
+    const ra = Math.min(cw / 2 - pad, ch - Math.max(pad, pzH) - pad * 1.4);
+    const rb = Math.min((cw - pzW - pad) / 2, ch - 2 * pad - pad * .4);
+    const d = ra >= rb ? { R: ra, cx: cw / 2, cy: ch - Math.max(pad, pzH) - pad * .4 } : { R: rb, cx: pad + rb, cy: ch - pad - pad * .4 };
+    if (ch > cw) d.cy = Math.min(d.cy, (ch + d.R) / 2);   // (in a tall window, in the middle)
+    return d;
+  }
+  BUILD.dial = function () {
+    const form = W.form();
+    if (form !== 'main') return smallForm(form);
+    const cw = Z.cw, ch = Z.ch;
+    const pad = clamp(Math.min(cw, ch) * .06, 10, 64), fsF = flagFs(ch), m = fsF * 1.8, [pzW, pzH] = W.pzZone(), gap = pad * .5;
+    // The word sits under the hub: beside its shape, or under it when that's the only way it fits. Beside Pause, it keeps
+    // clear of Pause's corner. Where that leaves it too small to read, the dial shrinks to lift it above Pause.
+    const fit = (room, bottom) => {
+      let type = 'inline', fs = Math.min(Z.WMAX, room / emInline(), ch * .15);
+      if (fs < Z.WMIN) { const f2 = Math.min(Z.WMAX, room / emWord(), ch * .12); if (f2 >= Z.WMIN) { fs = f2; type = 'stack'; } }
+      const blkH = type === 'inline' ? fs * 1.05 : 2.1 * fs;
+      // (below the bands' round ends, even the thick one Too loud draws)
+      const R = Math.min((cw - 2 * pad) / 2 - fsF * .3, (bottom - pad - m - blkH - gap) / 1.105);
+      return { type, fs, blkH, R, bottom, ok: fs >= Z.WMIN && R >= 70 };
+    };
+    let F = fit(cw - 2 * Math.max(pad, pzW), ch - pad);
+    if (!F.ok) { const up = fit(cw - 2 * pad, ch - Math.max(pad, pzH)); if (up.ok) F = up; }
+    const { type, fs, blkH } = F;
+    let R = F.R, cx = cw / 2, cy, small = !F.ok;
+    if (small) ({ R, cx, cy } = dialSmall());
+    else cy = pad + m + R + Math.max(0, (F.bottom - pad - (m + 1.105 * R + gap + blkH)) / 2);   // (in the middle of a tall window)
+    const bt = Math.max(Z.LMIN * 2, R * .14), rB = R - bt / 2, nw = Math.max(Z.LMIN, R * .035), hubR = Math.max(nw * 1.6, R * .065);
+    const ang = v => 180 + 180 * clamp(v, 0, SCALE) / SCALE, nl = R - bt - Math.max(6, R * .06);
+    const blk = small ? null : block(type, fs);
+    let dots = '';
+    if (!small) for (let v = 0; v <= SCALE; v += 5) { const [x, y] = P(cx, cy, rB - bt * .5 - Math.max(8, R * .06), ang(v)); dots += `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(Math.max(3, bt * .1))}" style="fill:var(--w-muted)"/>`; }
+    lookEl.innerHTML = svgWrap(cw, ch,
+      `<g class="bands"></g>${dots}` +
+      `<line class="nh" x1="${r1(cx)}" y1="${r1(cy)}" style="stroke:var(--w-bg);stroke-width:${r1(nw + Z.HALO)}px;stroke-linecap:round"/><line class="nd" x1="${r1(cx)}" y1="${r1(cy)}" style="stroke:var(--w-text);stroke-width:${r1(nw)}px;stroke-linecap:round"/>` +
+      `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(hubR)}" style="fill:var(--w-text);stroke:var(--w-bg);stroke-width:${r1(Z.EDGE)}px"/>` +
+      (blk ? `<g transform="translate(${r1(cx - blk.w / 2)} ${r1(cy + Math.max(hubR, bt * .75) + gap)})">${blk.svg}</g>` : ''),
+      `<g class="gl">${goalLines(Z.LMIN)}${small ? '' : flagText(fsF)}<g class="gp">${grip()}</g></g>`);
+    const svg = lookEl.firstElementChild, bands = $('.bands', svg), nd = $('.nd', svg), nh = $('.nh', svg), lns = $$('.gl line', svg), name = $('.gname', svg), gp = $('.gp', svg);
+    return {
+      update(v) { const [x, y] = P(cx, cy, nl, ang(v)); [nd, nh].forEach(l => { l.setAttribute('x2', r1(x)); l.setAttribute('y2', r1(y)); }); },
+      goal() {
+        const we = clamp(warnEdge(), 0, SCALE), g = clamp(goalDb(), 0, SCALE), st = `fill:none;stroke-width:${r1(bt)}px`;
+        const [sx, sy] = P(cx, cy, rB, 180), [ex, ey] = P(cx, cy, rB, 360);
+        // Too loud: the red band grows thicker and the other two fade to half
+        bands.innerHTML =
+          `<path class="b-ok" d="${arc(cx, cy, rB, 180, ang(we))}" style="${st};stroke:var(--ok-f)"/><circle class="b-ok" cx="${r1(sx)}" cy="${r1(sy)}" r="${r1(bt / 2)}" style="fill:var(--ok-f)"/>` +
+          `<path class="b-warn" d="${arc(cx, cy, rB + bt / 2 + Z.EDGE * .5, ang(we), ang(g))}" style="fill:none;stroke:var(--warn-e);stroke-width:${r1(Z.EDGE)}px"/>` +
+          `<path class="b-warn" d="${arc(cx, cy, rB, ang(we), ang(g))}" style="${st};stroke:var(--warn-f)"/>` +
+          `<path d="${arc(cx, cy, rB, ang(g), 360)}" style="${st};stroke:var(--loud-f)"/><circle cx="${r1(ex)}" cy="${r1(ey)}" r="${r1(bt / 2)}" style="fill:var(--loud-f)"/>` +
+          `<path class="lv loud" d="${arc(cx, cy, rB + bt * .12, ang(g), 360)}" style="fill:none;stroke-width:${r1(bt * 1.5)}px;stroke:var(--loud-f)"/><circle class="lv loud" cx="${r1(cx + rB + bt * .12)}" cy="${r1(cy)}" r="${r1(bt * .75)}" style="fill:var(--loud-f)"/>`;
+        const a = ang(g), [x0, y0] = P(cx, cy, R + 3, a), [x1, y1] = P(cx, cy, R + Math.max(12, bt * .7), a);
+        lns.forEach(l => { l.setAttribute('x1', r1(x0)); l.setAttribute('y1', r1(y0)); l.setAttribute('x2', r1(x1)); l.setAttribute('y2', r1(y1)); });
+        setT(gp, x1, y1);
+        if (name) {
+          const off = body.classList.contains('sel') && !locked ? Z.GRIP_R * 1.5 : 0, nm = goalName();
+          const [lx0, ly] = P(cx, cy, R + Math.max(12, bt * .7) + fsF * .45, a), c = Math.cos(a * Math.PI / 180), nwid = tw(nm, fsF, 650);
+          const an0 = c > .3 ? 'start' : c < -.3 ? 'end' : 'middle';
+          let an = an0 === 'middle' && off ? 'start' : an0;
+          let lx = lx0 + (an === 'start' ? off : an === 'end' ? -off : 0), left = an === 'start' ? lx : an === 'end' ? lx - nwid : lx - nwid / 2;
+          let ny = ly + (Math.abs(c) > .3 ? fsF * .35 : 0);
+          // A tall window has no room beside the mark, so the name sits in the middle above the dial and its marks
+          if ((left < 4 || left + nwid > cw - 4) && ch > cw * 1.05) { an = 'middle'; lx = cx; left = cx - nwid / 2; ny = cy - R - Math.max(12, bt * .7) - gap * .5 - fsF * .3 - off; }
+          name.textContent = nm; name.setAttribute('text-anchor', an); name.setAttribute('x', r1(lx)); name.setAttribute('y', r1(ny));
+          name.style.display = left >= 4 && left + nwid <= cw - 4 && ny - fsF > 0 && ny + fsF * .3 <= ch ? '' : 'none';
+        }
+      },
+      at(x, y) { let a = Math.atan2(y - cy, x - cx) * 180 / Math.PI; if (a < 0) a += 360; if (a < 90) a = 360; if (a < 180) a = 180; return (a - 180) / 180 * SCALE; },
+      vertical: false
+    };
+  };
+
+  // ======================================================================= The window
+  let state = 'paused', phase = null, parts = null, lastCard = '';
+  // Every state but listening: icon, title, hint, and button (window rows). The quiet check has three steps.
+  const CARD = {
+    paused: { title: 'paused.title', hint: 'paused.hint', btn: 'b21.start' },
+    asking: { icon: 'mic', title: 'asking.title', hint: 'asking.hint' },
+    denied: { icon: 'micOff', title: 'denied.title', hint: 'denied.hint', btn: 'again' },
+    nomic: { icon: 'micX', title: 'nomic.title', hint: 'nomic.hint' },
+    busy: { icon: 'micBusy', title: 'busy.title', hint: 'busy.hint', btn: 'again' },
+    silent: { icon: 'micWave', title: 'silent.title', hint: 'silent.hint', btn: 'again' },
+    count: { ring: true, title: 'check.title', hint: 'check.hint' },
+    done: { shape: 'ok', title: 'check.done' },
+    loud: { shape: 'loud', title: 'check.loud', btn: 'again' }
+  };
+  const cardKey = () => (state === 'check' ? phase || 'count' : state);
+
+  function layout() {
+    sizes();
+    FONT = getComputedStyle(body).fontFamily || 'sans-serif'; EMW = 0;
+    const st = document.documentElement.style;
+    st.setProperty('--u', String(Math.max(.2, Z.U * clamp(Math.min(Z.cw / 480, Z.ch / 360), 1, 2))));   // (the card grows with the window)
+    st.setProperty('--sp', String(Z.SP));
+    st.setProperty('--top', Z.top + 'px'); st.setProperty('--bot', Z.bot + 'px');
+    body.dataset.look = conf.look;
+    body.dataset.form = formOf();
+    const strip = W.form() === 'strip', d = W.pzD();
+    st.setProperty('--pz-d', r1(d) + 'px'); st.setProperty('--pz-r', r1(Z.PZ_M) + 'px');
+    st.setProperty('--pz-b', strip ? r1(Z.bot + (Z.ch - d) / 2) + 'px' : r1(Z.bot + Z.PZ_M) + 'px');
+    const h = Math.min(Z.cw, Z.ch) * .64;
+    st.setProperty('--ph', r1(h) + 'px'); st.setProperty('--pw', r1(h * .27) + 'px'); st.setProperty('--pg', r1(h * .2) + 'px'); st.setProperty('--pmid', r1(Z.top + Z.ch / 2) + 'px');
+    parts = BUILD[conf.look]();
+    parts.goal(); parts.update(D.v);
+    lastCard = '';
+    paint();
+  }
+  let layoutQueued = 0;
+  const relayout = () => { if (!layoutQueued) layoutQueued = requestAnimationFrame(() => { layoutQueued = 0; layout(); }); };
+
+  // The goal mark is a slider: the arrow keys move it 1 dB, Page Up and Page Down jump between voice levels.
+  function ariaGoal() {
+    for (const g of $$('.gl', lookEl)) {
+      g.setAttribute('role', 'slider'); g.setAttribute('aria-label', t('goal.custom'));
+      g.setAttribute('aria-orientation', parts && parts.vertical ? 'vertical' : 'horizontal');
+      g.setAttribute('aria-valuemin', '3'); g.setAttribute('aria-valuemax', '28');
+      g.setAttribute('aria-valuenow', String(Math.round(goalDb()))); g.setAttribute('aria-valuetext', goalName());
+      g.setAttribute('tabindex', state === 'listening' && !locked ? '0' : '-1');
+    }
+  }
+
+  // While Pause shows, the board keeps its bottom resize handles off it (Board21.window.setBottomBar), so a tap on
+  // Pause never grabs the window's corner. Sent only when it changes. An older board ignores it.
+  let barNow = 0;
+  function keepBar() {
+    const d = W.pzD();
+    const bar = pauseBtn.hidden ? 0 : Math.ceil(Z.bot + Z.PZ_M + (W.form() === 'strip' ? (Z.ch + d) / 2 : Z.PZ_M + d));
+    if (bar !== barNow) { barNow = bar; Board21.window.setBottomBar(bar); }
+  }
+
+  function paint() {
+    const st = state, listening = st === 'listening', chip = W.form() === 'chip', ps = st === 'paused';
+    body.dataset.state = st;
+    Board21.window.setTitle(ui('title.' + st));
+    pauseBtn.hidden = !listening || locked || chip;
+    pauseBtn.setAttribute('aria-label', t('b21.pause'));
+    keepBar();
+    psign.hidden = !ps || chip;
+    meter.setAttribute('aria-label', t('meter'));
+    meter.setAttribute('aria-hidden', String(!listening));
+    ariaGoal();
+    menu();
+    if (listening) { card.hidden = true; lastCard = ''; return; }
+    const C = CARD[cardKey()];
+    let icon = C.icon ? `<span class="c-ic">${I(IC[C.icon])}</span>` : '';
+    if (C.ring) icon = `<span class="c-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="44"/><circle class="prog" cx="50" cy="50" r="44" pathLength="100"/></svg><b class="c-num">5</b></span>`;
+    if (C.shape) icon = `<span class="c-ok"><svg viewBox="-35 -35 70 70" aria-hidden="true">${shapeK(C.shape, 66)}</svg></span>`;
+    if (chip && ps) icon = `<span class="c-ic">${I(IC.pause, ' style="stroke:none;fill:var(--w-accent)"')}</span>`;
+    const title = t(C.title), hint = locked && ps ? t('locked.hint') : C.hint ? t(C.hint) : '', btn = C.btn && !locked ? t(C.btn) : '';
+    const html = `${icon}<div class="c-t">${esc(title)}</div>${hint ? `<div class="c-h">${esc(hint)}</div>` : ''}${btn ? `<button class="c-btn" type="button">${esc(btn)}</button>` : ''}`;
+    // (rebuilt only when it changes: a button replaced under a finger loses its press)
+    if (html !== lastCard) { card.innerHTML = html; lastCard = html; }
+    card.className = (chip ? 'chip' : '') + (ps ? ' ps' : '');
+    card.hidden = false;
+    card.removeAttribute('title');
+    if (C.ring) ring();
+    if (chip) {
+      const s = Math.min(Z.cw, Z.ch) * .5, rg = $('.c-ring', card), num = $('.c-num', card);
+      $$('.c-ic svg, .c-ok svg', card).forEach(e => { e.style.width = e.style.height = r1(s) + 'px'; });
+      if (rg) { rg.style.width = rg.style.height = r1(s * 1.3) + 'px'; num.style.fontSize = r1(s * .55) + 'px'; }
+      card.title = title;
+      return;
+    }
+    // Small windows drop the hint, then the title, which moves to the button's tooltip and screen reader name
+    const over = () => card.scrollHeight > card.clientHeight + 1 || card.scrollWidth > card.clientWidth + 1;
+    if (over()) card.classList.add('nohint');
+    if (over()) card.classList.add('notitle');
+    if (over()) card.classList.add('tight');
+    const ic = $('.c-ic svg, .c-ok svg', card);
+    if (over() && ic) { const s = ic.getBoundingClientRect().height - (card.scrollHeight - card.clientHeight) - 2; if (s >= 30 * Z.SP) ic.style.width = ic.style.height = r1(s) + 'px'; }
+    if (over()) card.classList.add('noicon');
+    const b = $('.c-btn', card);
+    if (b) {
+      if (card.classList.contains('notitle')) { b.title = title; b.setAttribute('aria-label', `${title}. ${btn}`); }
+      else { b.removeAttribute('title'); b.removeAttribute('aria-label'); }
+    }
+  }
+
+  function setLevel(k) {
+    body.dataset.level = k; D.lvl = k;
+    meter.setAttribute('aria-valuenow', String(LV.indexOf(k))); meter.setAttribute('aria-valuetext', word(k));
+  }
+
+  function setState(st) {
+    state = st;
+    if (st !== 'check') phase = null;
+    cancelAnimationFrame(A.raf); A.raf = 0;
+    if (st === 'listening') { D.lastF = 0; A.raf = requestAnimationFrame(frame); }
+    paint();
+  }
+
+  // ---- The window menu. Board words, English for now.
+  function menu() {
+    const L = locked, st = state, on = st === 'listening' || st === 'check' || st === 'asking';
+    Board21.menu.set([
+      on ? { id: 'pause', label: ui('b21.pause'), icon: MENU_IC('pause'), disabled: L } : { id: 'start', label: ui('b21.start'), icon: MENU_IC('play'), disabled: L || st === 'nomic' },
+      { separator: true },
+      { id: 'goal', label: ui('menu.goal'), value: goalKey() ? ui('goal.' + conf.goal) : ui('menu.custom'), icon: MENU_IC('flag'), disabled: L,
+        sub: GOAL_KEYS.map(k => ({ id: 'goal:' + k, label: ui('goal.' + k), checked: conf.goal === k, disabled: L })) },
+      { id: 'room', label: ui('menu.room'), icon: MENU_IC('room'), disabled: L || st !== 'listening' },
+      { separator: true },
+      { id: 'look', label: ui('menu.look'), value: ui('look.' + conf.look), icon: MENU_IC('look'), disabled: L,
+        sub: LOOKS.map(k => ({ id: 'look:' + k, label: ui('look.' + k), checked: conf.look === k, disabled: L })) },
+      { id: 'sound', label: ui('sound'), value: ui('sound.' + conf.sound), icon: MENU_IC('sound'), disabled: L,
+        sub: SOUND_KEYS.concat('off').map(k => ({ id: 'sound:' + k, label: ui('sound.' + k), checked: conf.sound === k, disabled: L })) }
+    ]);
+  }
+  Board21.on('menu', id => {
+    if (locked) return;
+    if (id === 'pause') pause();
+    else if (id === 'start') { if (state !== 'nomic') start(); }
+    else if (id === 'room') startCheck();
+    else if (/^goal:/.test(id) && hasOwn(GOALS, id.slice(5))) setGoal(id.slice(5));
+    else if (/^look:/.test(id) && LOOKS.includes(id.slice(5))) { conf.look = id.slice(5); saveConf(); layout(); }
+    else if (/^sound:/.test(id) && (SOUND_KEYS.includes(id.slice(6)) || id === 'sound:off')) {
+      conf.sound = id.slice(6); saveConf(); menu();
+      if (conf.sound !== 'off') playSound(conf.sound);   // (picking one plays it once; it doesn't count toward the 30 s)
+    }
+  });
+
+  // The goal: a voice level's key, or dB above the room's quiet. A new goal decides the level again at once, quietly.
+  function setGoal(g, quiet) {
+    if (typeof g === 'number') { g = clamp(r1(g), 3, 28); const k = GOAL_KEYS.find(x => GOALS[x] === g); if (k) g = k; }
+    conf.goal = g;
+    if (parts) parts.goal();
+    ariaGoal();
+    if (quiet) return;
+    saveConf(); menu();
+    if (state === 'listening' && D.hist.length) {
+      const z = D.avg > goalDb() ? 2 : D.avg > warnEdge() ? 1 : 0;
+      D.over = [0, 0]; D.below = [0, 0];
+      if (LV[z] !== D.lvl) { D.last = performance.now(); setLevel(LV[z]); }
+    }
+  }
+
+  // ======================================================================= Listening
+  // Measuring (research 1.1 to 1.3): RMS in dBFS every 50 ms. The display layer eases the graphic (rise τ 0.25 s, fall
+  // τ 1 s). The decision layer averages 3 s, needs 2 dB past an edge, and holds 2 s to get louder and 3 s to get quieter,
+  // with at most one change every 2 s.
+  const A = { gen: 0, ctx: null, stream: null, track: null, an: null, buf: null, iv: 0, raf: 0, resume: false, zero: 0, muted: false };
+  const D = { hist: [], recent: [], avg: 0, raw: 0, v: 0, lvl: 'ok', over: [0, 0], below: [0, 0], last: -1e9, lastT: 0, lastF: 0, step: 0, under: 0, armed: true, played: -1e9 };
+
+  function stopAll() {
+    A.gen++;
+    clearInterval(A.iv); A.iv = 0;
+    cancelAnimationFrame(A.raf); A.raf = 0;
+    clearTimeout(check.tmr);
+    if (A.stream) A.stream.getTracks().forEach(tr => { tr.onended = tr.onmute = tr.onunmute = null; try { tr.stop(); } catch (e) { /* already stopped */ } });
+    if (A.ctx) A.ctx.close().catch(() => {});
+    A.ctx = A.stream = A.track = A.an = A.buf = null; A.zero = 0; A.muted = false;
+  }
+  function pause() { A.resume = false; stopAll(); setState('paused'); }
+  const problem = e => {
+    const n = e && e.name;
+    if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') return 'denied';
+    if (n === 'NotFoundError' || n === 'OverconstrainedError' || n === 'DevicesNotFoundError' || n === 'TypeError') return 'nomic';
+    return 'busy';
+  };
+  const permission = async () => { try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) { return 'prompt'; } };
+
+  // Start: only from a tap (or coming back to a tab that was listening, when the browser allows it without asking).
+  async function start(again) {
+    if (locked && !again) return;
+    stopAll();
+    const gen = A.gen, md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) { setState('nomic'); return; }
+    let ctx;
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { setState('busy'); return; }
+    A.ctx = ctx;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});   // (inside the tap, so the browser lets it run)
+    const perm = await permission();
+    if (gen !== A.gen) return;
+    if (perm !== 'granted') setState('asking');
+    let stream;
+    try {
+      stream = await md.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+    } catch (e) {
+      if (gen !== A.gen) return;
+      stopAll();
+      if (problem(e) === 'nomic') lost(); else setState(problem(e));
+      return;
+    }
+    if (gen !== A.gen) { stream.getTracks().forEach(tr => tr.stop()); return; }
+    A.stream = stream;
+    const track = A.track = stream.getAudioTracks()[0];
+    if (!track) { stopAll(); lost(); return; }
+    track.onended = () => { if (gen === A.gen) { stopAll(); lost(); } };
+    track.onmute = () => { A.muted = true; };
+    track.onunmute = () => { A.muted = false; A.zero = 0; };
+    if (ctx.state !== 'running') {
+      await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+      if (gen !== A.gen) return;
+      if (ctx.state !== 'running') { stopAll(); setState('paused'); return; }   // (it needs a tap: Start)
+    }
+    const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
+    an.fftSize = 2048; src.connect(an);
+    A.an = an; A.buf = new Float32Array(an.fftSize);
+    resetDecision();
+    A.iv = setInterval(sample, STEP);
+    setState('listening');
+  }
+
+  function resetDecision() {
+    Object.assign(D, { hist: [], recent: [], avg: 0, raw: 0, v: 0, over: [0, 0], below: [0, 0], last: -1e9, lastT: 0, under: 0 });
+    setLevel('ok');
+  }
+
+  function sample() {
+    const an = A.an, b = A.buf;
+    if (!an) return;
+    an.getFloatTimeDomainData(b);
+    let s = 0;
+    for (let i = 0; i < b.length; i++) s += b[i] * b[i];
+    const now = performance.now();
+    // 10 s of pure digital silence, or a muted track: a microphone switched off, or one the device took away
+    if (s === 0 || A.muted) {
+      if (!A.zero) A.zero = now;
+      else if (now - A.zero >= 10000) { stopAll(); setState('silent'); return; }
+    } else A.zero = 0;
+    const db = s > 0 ? 10 * Math.log10(s / b.length) : -120;
+    if (state === 'check') { checkSample(db, now); return; }
+    if (state !== 'listening') return;
+    const rel = clamp(db - floorDb(), 0, SCALE);
+    D.raw = rel;
+    D.recent.push([now, rel]);
+    while (D.recent.length && D.recent[0][0] < now - 250) D.recent.shift();
+    decide(rel, now);
+  }
+
+  function decide(rel, now) {
+    const H = D.hist;
+    H.push([now, rel]);
+    while (H.length && H[0][0] < now - 3000) H.shift();
+    let a = 0;
+    for (const h of H) a += h[1];
+    D.avg = a / H.length;
+    const dt = D.lastT ? Math.min(250, now - D.lastT) : 0;
+    D.lastT = now;
+    // The sound comes back once the room spends 10 s under the goal
+    if (D.avg < goalDb()) { D.under += dt; if (D.under >= 10000) D.armed = true; } else D.under = 0;
+    // Each edge holds on its own: how long the average has stayed 2 dB over it, and 2 dB under it. So a shout that keeps
+    // the average over Too loud's edge for under 2 s reads Getting loud at most.
+    const E = [warnEdge(), goalDb()], cur = LV.indexOf(D.lvl);
+    for (let i = 0; i < 2; i++) {
+      D.over[i] = D.avg > E[i] + 2 ? D.over[i] + dt : 0;
+      D.below[i] = D.avg < E[i] - 2 ? D.below[i] + dt : 0;
+    }
+    if (now - D.last < 2000) return;
+    // Louder: the highest level whose edge has held 2 s. Quieter: the lowest whose edge has held 3 s.
+    let z = cur;
+    for (let i = 1; i >= cur; i--) if (D.over[i] >= 2000) { z = i + 1; break; }
+    if (z === cur) for (let i = 0; i < cur; i++) if (D.below[i] >= 3000) { z = i; break; }
+    if (z !== cur) turn(LV[z], now);
+  }
+
+  // Sound when too loud: once as the level turns Too loud, then not until the room has spent 10 s under the goal, and
+  // never more than once every 30 s.
+  function turn(k, now) {
+    const was = D.lvl;
+    D.last = now;
+    setLevel(k);
+    if (k === 'loud' && was !== 'loud') {
+      if (D.armed && conf.sound !== 'off' && Date.now() - D.played >= 30000) { D.played = Date.now(); playSound(conf.sound); }
+      D.armed = false;
+    }
+  }
+
+  // The display layer, drawn with the screen. With less motion, it steps 4 times a second with no easing.
+  function frame(now) {
+    A.raf = requestAnimationFrame(frame);
+    const dt = D.lastF ? Math.min(.25, Math.max(0, (now - D.lastF) / 1000)) : 0;
+    D.lastF = now;
+    if (RM.matches) {
+      if (now - D.step < 250) return;
+      D.step = now;
+      if (D.recent.length) D.v = D.recent.reduce((s, r) => s + r[1], 0) / D.recent.length;
+    } else D.v += (D.raw - D.v) * (1 - Math.exp(-dt / (D.raw > D.v ? .25 : 1)));
+    if (parts) parts.update(D.v);
+  }
+
+  // ---- Set to room…: five seconds of quiet. The middle reading becomes the room's quiet, so one cough doesn't count.
+  const check = { xs: [], t0: 0, tmr: 0 };
+  function startCheck() {
+    if (locked || !(state === 'listening' || (state === 'check' && phase === 'loud'))) return;
+    clearTimeout(check.tmr);
+    check.xs = []; check.t0 = performance.now();
+    phase = 'count'; lastCard = '';
+    setState('check');
+  }
+  function ring() {
+    const el = performance.now() - check.t0, num = $('.c-num', card), prog = $('.prog', card);
+    if (num) num.textContent = String(Math.max(1, 5 - Math.floor(el / 1000)));
+    if (prog) prog.style.strokeDasharray = `${r1(100 * Math.max(0, 1 - el / 5000))} 100`;
+  }
+  function checkSample(db, now) {
+    if (phase !== 'count') return;
+    check.xs.push(db);
+    ring();
+    if (now - check.t0 < 5000) return;
+    const xs = check.xs.slice().sort((a, b) => a - b), mid = xs[Math.floor(xs.length / 2)];
+    if (mid - floorDb() >= goalDb()) { phase = 'loud'; paint(); return; }   // (it never got under the goal: the room's quiet stays)
+    conf.floor = r1(clamp(mid, -100, 0)); saveConf();
+    phase = 'done'; paint();
+    check.tmr = setTimeout(() => { if (state === 'check' && phase === 'done') { resetDecision(); setState('listening'); } }, 1500);
+  }
+
+  // ---- The sounds: the Task Timer's Chime and Gentle (widgets/task-timer/index.html, SOUNDS), at half its volume.
+  // Each note: [start (s), frequency (Hz), length (s), wave, volume].
+  const SOUNDS = {
+    chime: { notes: [[0, 1318.5, 1.2, 'sine', 0.15], [0.45, 1046.5, 1.6, 'sine', 0.15]] },
+    gentle: { notes: [[0, 392, 1.4, 'sine', 0.11], [0.6, 523.25, 1.6, 'sine', 0.11]], slowAttack: true }
+  };
+  function playSound(name) {
+    const snd = SOUNDS[name];
+    if (!snd) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)(), at0 = ctx.currentTime;
+      let end = 0;
+      for (const [s, f, len, wave, vol] of snd.notes) {
+        const o = ctx.createOscillator(), g = ctx.createGain(), at = at0 + s;
+        o.type = wave; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(vol, at + (snd.slowAttack ? 0.25 : 0.015));
+        g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+        o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + len + 0.05);
+        end = Math.max(end, s + len);
+      }
+      setTimeout(() => ctx.close().catch(() => {}), (end + 0.5) * 1000);
+    } catch (e) { /* no sound here */ }
+  }
+
+  // ---- A microphone on this device. iPads list nothing until it's allowed, so they always have one. No microphone
+  // shows only while none is listed.
+  const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  async function hasMic() {
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) return false;
+    if (apple) return true;
+    try { return !!md.enumerateDevices && (await md.enumerateDevices()).some(d => d.kind === 'audioinput'); } catch (e) { return false; }
+  }
+  async function micCheck() {
+    const has = await hasMic();
+    if (!has && state === 'paused') setState('nomic');
+    else if (has && state === 'nomic' && !A.ctx) setState('paused');   // (never on by itself: Start)
+  }
+  // The track ended, or the browser found no microphone: Paused with Start while another is listed (a USB one unplugged,
+  // the built-in one still there), or No microphone.
+  async function lost() {
+    const gen = A.gen, has = await hasMic();
+    if (gen === A.gen) setState(has ? 'paused' : 'nomic');
+  }
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', micCheck);
+
+  // ---- Hidden, closed, or another page: every track stops. Coming back, it starts again only if the browser allows it
+  // without asking.
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) {
+      const on = state === 'listening' || state === 'check' || state === 'asking';
+      if (on || A.ctx) { A.resume = on; stopAll(); setState('paused'); }
+      return;
+    }
+    micCheck();
+    if (!A.resume) return;
+    A.resume = false;
+    if (await permission() === 'granted' && !document.hidden && state === 'paused') start(true);
+  });
+  addEventListener('pagehide', () => { A.resume = false; stopAll(); });
+  Board21.on('beforeclose', () => { A.resume = false; stopAll(); });
+
+  // ---- Taps: the card's button, the Chip (Start from Paused), Pause, and the goal mark's grip and keys
+  card.addEventListener('click', e => {
+    if (locked) return;
+    const k = cardKey();
+    if (e.target.closest('.c-btn')) { if (k === 'loud') startCheck(); else if (k === 'paused' || k === 'denied' || k === 'busy' || k === 'silent') start(); }
+    else if (card.classList.contains('chip') && k === 'paused') start();
+  });
+  pauseBtn.addEventListener('click', () => { if (!locked) pause(); });
+  lookEl.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.gg');
+    if (!g || locked || !parts || !parts.at || state !== 'listening') return;
+    e.preventDefault(); e.stopPropagation();
+    try { g.setPointerCapture(e.pointerId); } catch (err) { /* the window keeps it */ }
+    const svg = lookEl.firstElementChild;
+    const at = ev => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+    let moved = false;
+    const move = ev => { moved = true; const p = at(ev); setGoal(clamp(parts.at(p.x, p.y), 3, 28), true); };
+    const up = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      if (moved) setGoal(conf.goal);
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
+  lookEl.addEventListener('keydown', e => {
+    if (!e.target.closest('.gl') || locked) return;
+    const g = goalDb(), k = e.key;
+    if (k === 'ArrowUp' || k === 'ArrowRight') setGoal(Math.round(g) + 1);
+    else if (k === 'ArrowDown' || k === 'ArrowLeft') setGoal(Math.round(g) - 1);
+    else if (k === 'PageUp') { const n = GOAL_KEYS.find(x => GOALS[x] > g + .01); if (n) setGoal(n); }
+    else if (k === 'PageDown') { const n = GOAL_KEYS.slice().reverse().find(x => GOALS[x] < g - .01); if (n) setGoal(n); }
+    else return;
+    e.preventDefault();
+  });
+
+  // ---- The board
+  Board21.on('resize', relayout);
+  addEventListener('resize', relayout);
+  Board21.on('focus', () => { body.classList.add('sel'); if (parts) parts.goal(); });
+  Board21.on('blur', () => { body.classList.remove('sel'); if (parts) parts.goal(); });
+  Board21.on('lock', () => {
+    locked = !!(Board21.context && Board21.context.locked);
+    body.classList.toggle('locked', locked);
+    if (parts) parts.goal();
+    paint();
+  });
+  Board21.on('config', c => {
+    const n = read(c), relook = n.look !== conf.look;
+    conf = n;
+    if (relook) layout(); else { if (parts) parts.goal(); ariaGoal(); menu(); }
+  });
+
+  Board21.ready().then(ctx => {
+    conf = read(ctx && ctx.config);
+    locked = !!(ctx && ctx.locked);
+    body.classList.toggle('locked', locked);
+    body.classList.toggle('sel', !!(ctx && ctx.window && ctx.window.focused));
+    setLevel('ok');
+    layout();
+    micCheck();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
+  });
+})();
+</script>
+</body>
+</html>

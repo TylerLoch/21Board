@@ -90,6 +90,9 @@ const MergeOld = region(fs.readFileSync(path.join(__dirname, 'fixtures', 'merge-
 // 2026.11.29-4: its region as it shipped (tests/fixtures), the last before pins. It reads sync.v 1 and 2 only: a file
 // above 2 is a newer 21Board's to it, and it merges nothing from one.
 const Merge29 = region(fs.readFileSync(path.join(__dirname, 'fixtures', 'merge-2026.11.29-4.js'), 'utf8'));
+// 2026.12.07-3: its region as it shipped (tests/fixtures), the last before PDFs. It skips a window whose content names a
+// .pdf in Photos.
+const Merge7 = region(fs.readFileSync(path.join(__dirname, 'fixtures', 'merge-2026.12.07-3.js'), 'utf8'));
 // The helpers the board passes in, taken from board.js as they are.
 const H = vm.compileFunction([named(/const TITLE_H = \d+;/, 'TITLE_H'), named(/const r2 = .*;/, 'r2'), named(/const scaleRect = .*;/, 'scaleRect'),
   named(/const BG_RENAMED = .*;/, 'BG_RENAMED'), named(/const bgColor = .*;/, 'bgColor'), fnText('normalizePhotoSettings'),
@@ -1241,7 +1244,7 @@ function pair(n = 2, first, rels = {}) {   // (first: the name of each device's 
   rnd = seeded(42); NOW = Date.UTC(2026, 10, 2, 13); uidN = 0; LOG = newLog(); LOG.n = 0; PHOTOS.clear(); PICS.clear();
   const folder = new Folder('Room 12');
   const devs = ['laptop', 'board', 'home'].slice(0, n).map(x => new Device(x, { first }));
-  for (const [i, M] of Object.entries(rels)) asRel(devs[i], M, M === Merge29 ? '29' : '27');
+  for (const [i, M] of Object.entries(rels)) asRel(devs[i], M, M === Merge29 ? '29' : M === Merge7 ? '7' : '27');
   const A = devs[0];
   const b = A.addPage('Math');
   const ik = A.addWindow(b, W.NOTES);
@@ -2921,6 +2924,70 @@ function pictures() {
 }
 
 // ---------------------------------------------------------------------
+// 2c. PDFs in Player windows: kept once in Photos as <hash>.pdf, as a picture is
+// ---------------------------------------------------------------------
+// A PDF of n bytes as the Player keeps it: a base64 data: URL, starting %PDF- (and noise after).
+const pdfURL = (n, seed, as = 'application/pdf') => {
+  const b = picBytes('png', n, seed);
+  Buffer.from('%PDF-1.7\n%\xe2\xe3\xcf\xd3\n', 'latin1').copy(b);
+  return `data:${as};base64,` + b.toString('base64');
+};
+
+function pdfs() {
+  console.log('\nPDFs in Player windows: kept once in Photos, named by the device files');
+  if (typeof Merge.picType !== 'function') { ok(false, 'Merge.picType: which content goes to Photos'); return; }
+  block(() => {
+    const T = Merge.picType;
+    ok(T(pdfURL(40000, 1)) === 'pdf' && Merge.sniff(Uint8Array.from(Buffer.from('%PDF-1.4\n%abcdefgh'))) === 'pdf' && Merge.PIC_FILE_RE.test('0123456789abcdef0123456789abcdef.pdf') && Merge.PIC_EXT.pdf === 'pdf',
+      'a PDF data URL of 32,768 characters or more goes to Photos, as <SHA-256>.pdf');
+    ok(T(pdfURL(20000, 1)) === '' && T('data:application/pdf;base64,' + picBytes('png', 40000, 2).toString('base64')) === '' && T(pdfURL(40000, 3, 'image/png')) === '' && T(pdfURL(40000, 4, 'application/x-pdf')) === '',
+      'one under 32,768 characters, a PNG called a PDF, a PDF called a PNG, or another type stays in the file');
+    const edge = n => T('data:application/pdf;base64,' + Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(n - 9, 0x41)]).toString('base64'));
+    ok(edge(11999976) === 'pdf' && edge(11999977) === '', 'a PDF of 11,999,976 bytes goes to Photos; one byte more stays in the file, under 16,000,000 characters as a picture');
+  });
+  block(() => {
+    const { A, B, b, sync } = pair();
+    const uid = A.boardOf(b).uid;
+    const src = pdfURL(60000, 51), name = 'Water cycle.pdf';
+    const i1 = A.addWindow(b, 'youtube-player'), i2 = A.addWindow(b, 'youtube-player');
+    A.put(`data:${b}:${i1}`, 'data', { videoId: null, videoUrl: '', pdf: { src, name, bytes: 60000, pages: 3, w: 612, h: 792 }, history: [] });
+    A.put(`data:${b}:${i2}`, 'data', { videoId: null, videoUrl: '', pdf: { name: 'Big scan.pdf', bytes: 10485761, pages: 40, w: 612, h: 792 }, history: [] });
+    A.put(`conf:${b}:${i1}`, 'conf', { page: 2 });
+    const w1 = A.winVal(b, i1).wid, w2 = A.winVal(b, i2).wid;
+    sync();
+    const text = A.folder.files.get(A.fileName()), ins = instsOf(JSON.parse(text)), f1 = ins.find(i => i.wid === w1), f2 = ins.find(i => i.wid === w2);
+    const ref = i => i && i.data && i.data.pdf && i.data.pdf.src && i.data.pdf.src.b21photo;
+    ok(!bigURL(text) && /^[0-9a-f]{32}\.pdf$/.test(ref(f1) || '') && PICS.get(ref(f1)) === src && f1.data.pdf.name === name && f1.data.pdf.pages === 3 && f1.vh && f1.vh.data,
+      `the device file names the PDF in Photos (<SHA-256>.pdf), with its other fields and the fingerprint beside it (${ref(f1)})`);
+    ok(dataOf(B, uid, w1).pdf.src === src && dataOf(B, uid, w1).pdf.name === name && dataOf(B, uid, w1).pdf.w === 612, 'the other device gets the PDF whole');
+    const big = dataOf(B, uid, w2);
+    ok(f2 && !('src' in f2.data.pdf) && big && big.pdf && !('src' in big.pdf) && big.pdf.name === 'Big scan.pdf' && big.pdf.pages === 40,
+      'a PDF over 10 MB, with no src, goes as its name, size, and pages, and nothing else');
+    const wa = A.writes, wb = B.writes; sync(2);
+    ok(A.canon() === B.canon() && A.writes === wa && B.writes === wb, 'the devices agree, with nothing written again');
+  });
+  block(() => {
+    // A device on 2026.12.07-3, before PDFs: it skips a window naming a .pdf and deletes nothing.
+    const { A, B, C, b, ik, sync } = pair(3, undefined, { 2: Merge7 });
+    const uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    const src = pdfURL(50000, 61);
+    const i1 = A.addWindow(b, 'youtube-player');
+    A.put(`data:${b}:${i1}`, 'data', { videoId: null, videoUrl: '', pdf: { src, name: 'Rain.pdf', bytes: 50000, pages: 2, w: 612, h: 792 }, history: [] });
+    const w1 = A.winVal(b, i1).wid;
+    NOW += 1000; sync();
+    const has = d => (dataOf(d, uid, w1) || {}).pdf;
+    ok(has(B) && has(B).src === src && !has(C), `the device on 2026.12.07-3 doesn’t take the PDF’s window (${JSON.stringify(has(C) || null).slice(0, 80)})`);
+    const note = 'From the old device';
+    C.put(`data:${bOf(C, uid)}:${ikOf(C, uid, W)}`, 'data', { text: note }); LOG.typed.add(note); NOW += 1000; sync(4);
+    ok([A, B].every(d => (dataOf(d, uid, W) || {}).text === note && (has(d) || {}).src === src), 'its note reaches the others, and they keep the PDF and its window');
+    NOW += 31 * DAY; sync(); NOW += DAY; sync();
+    ok([A, B].every(d => (has(d) || {}).src === src) && PICS.has(picOf(src)), 'a month on, the PDF is still on both, and in Photos');
+    asRel(C, null); NOW += 1000; sync(4);
+    ok((has(C) || {}).src === src && A.canon() === C.canon(), 'once updated, the device takes the PDF whole');
+  });
+}
+
+// ---------------------------------------------------------------------
 // The window's language and the default widget language: the later change wins. Rule 1: a version is stamped only for
 // a language chosen, never for English no one chose. Rule 2: a window's language never brings a deleted window or page
 // back. Devices on 2026.11.27-1 run its region as it shipped (Merge27). One block each.
@@ -3793,6 +3860,7 @@ else (async () => {
   styles();
   files();
   pictures();
+  pdfs();
   languages();
   pins();
   timers();

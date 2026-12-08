@@ -34,6 +34,8 @@ step bolder and darker than the words around it (`--ui-ink`).
 - The screenshots come from this checkout of 21Board, served on this computer. Nothing reaches YouTube, Vimeo, or
   Google. 21Sketch and 21DocCam are fetched from their sites. Weather gets the tests' saved answers, so
   nothing reaches Open-Meteo or the National Weather Service.
+- Noise Meter hears a stand-in microphone, a steady tone each scene sets. Every board has one, as a classroom device
+  does, so the Widget Picker shows its tile.
 - 21DocCam films `work/worksheet.png`. To change that picture, run `work/worksheet.py` (Python with Pillow), then make
   5 frames at 5 fps and gzip them:
   `ffmpeg -loop 1 -i worksheet.png -frames:v 5 -r 5 -pix_fmt yuvj420p -f yuv4mpegpipe worksheet.y4m && gzip -9 worksheet.y4m`.

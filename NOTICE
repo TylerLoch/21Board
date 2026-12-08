@@ -18,3 +18,11 @@ Emoji data for the emoji picker, each under its own license:
 - emojibase-data, by Miles Johnson. MIT License.
 - Emoji names and search words from Unicode CLDR, by Unicode, Inc. Unicode License v3.
 Both licenses are in sdk/emoji/LICENSE.txt.
+
+The PDF reader for PDFs in the Player, in sdk/pdfjs/, each part under its own license:
+- PDF.js, by Mozilla. Apache License 2.0.
+- OpenJPEG, by the OpenJPEG authors, and its WebAssembly build by Mozilla. BSD 2-Clause License.
+- JBIG2, by the PDFium Authors. BSD-style license. Its WebAssembly build by Mozilla. Apache License 2.0.
+- qcms, by Mozilla and Marti Maria, and its WebAssembly build by Mozilla. MIT License.
+- A color profile, CGATS001Compat-v2-micro. CC0 1.0.
+Each license is beside its file.

@@ -81,14 +81,21 @@
   "name": "Traffic Light",
   "color": "#27272a",
   "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"3\"/><circle cx=\"12\" cy=\"7\" r=\"1.6\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\"/><circle cx=\"12\" cy=\"17\" r=\"1.6\"/></svg>",
-  "description": "Show noise level or work time in red, yellow, and green."
+  "description": "Show voice levels or work time in red, yellow, and green."
+ },
+ {
+  "id": "noise-meter",
+  "name": "Noise Meter",
+  "color": "#4d7c0f",
+  "icon": "<svg viewBox=\"0 0 24 24\"><path d=\"M4 10v4M8 7.5v9M12 5v14M16 7.5v9M20 10v4\" stroke-width=\"2.4\"/></svg>",
+  "description": "Show how loud the room is."
  },
  {
   "id": "youtube-player",
   "name": "Player",
   "color": "#b91c1c",
   "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"2.5\" y=\"4.5\" width=\"19\" height=\"15\" rx=\"3.5\"/><path d=\"M10 9.2v5.6l4.8-2.8z\" fill=\"currentColor\"/></svg>",
-  "description": "Show a video, Google Slides, or a picture."
+  "description": "Show a video, a Google file, a picture, or a PDF."
  },
  {
   "id": "calculator",
