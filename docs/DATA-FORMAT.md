@@ -827,6 +827,13 @@ left. With none, it stays red. The color it follows is never saved. A color
 tapped while following is kept as the window closes, with `over` naming the window and color it followed then, such as
 `"timer:1 green"`. The window drops `over` when it starts again, and the tap shows until that color changes.
 
+The Noise Meter (`noise-meter`) saves no content. Its config is `{ look, goal, floor, sound }`. `look` is `"level"`,
+`"face"`, or `"dial"`. `goal` is a voice level, `"silent"`, `"whisper"`, `"partner"`, or `"group"`, or a goal of the
+teacher's own as a number of dB above the room's quiet, from `3` to `28`. `floor` is the room's quiet from *Set to
+room…*, in dBFS from `-100` to `0`, and is left out until it's set. `sound` is `"chime"`, `"gentle"`, or `"off"`. Each
+key is checked when read. A bad one takes its default, which is Level, Whisper, the built-in quiet, and No sound. The
+level and everything heard are never saved, synced, in Board history, or in a `.21board` file.
+
 The Clock (`clock`) saves `{ set, markAt }`, the lesson. `set` is `null` when not setting the time, `{ at: null }`
 while setting it but following the real time after *Now*, and `{ at }` for a set time, in minutes since midnight from
 `0` to `1439`. A mark tapped on a set time is kept with it as `{ at, mark }`, in minutes since midnight too. *Now* and
@@ -1074,8 +1081,8 @@ removed.
   21Board starts and its tab holds the Web Lock `21board-tab` alone, it moves pinned windows below 1000 up to 1000 and
   up, and a window numbered 1000 or more that shows no pin down below it. Each moved window keeps its records, under
   its new key, with a new `rev`. The start tells other tabs the old and new keys. Board Sync makes no version for it.
-- A widget marked `single` in the registry, as the district apps are, has one window. Opening it while it is
-  open brings that window forward instead of creating a second instance. *Add to this page* leaves out the
+- A widget marked `single` in the registry, as the district apps and the Noise Meter are, has one window. Opening
+  it while it is open, from a tile or a pin, brings that window forward instead of creating a second instance. *Add to this page* leaves out the
   file's instances of it when the page has one, open or closed. *Replace this page* with a file that has more
   than one shows them all.
 

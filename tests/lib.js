@@ -1346,6 +1346,9 @@ const MENU_PICKS = () => {
   }, true);
 };
 const keepMenu = p => p.evaluate(() => { window.__keepMenu = true; });
+// A device that lists a microphone, as most classroom laptops and smartboards do, so the Widget Picker shows the Noise
+// Meter. An init script, or run in a page before the Widget Picker opens, which checks again.
+const MIC_LISTED = () => { const md = navigator.mediaDevices; if (md) md.enumerateDevices = async () => [{ kind: 'audioinput', deviceId: '', groupId: '', label: '', toJSON() { return {}; } }]; };
 
 // The folder this file is in, for a suite's fixtures: path.join(TESTS_DIR, 'fixtures', …).
 const TESTS_DIR = __dirname;
@@ -1368,5 +1371,5 @@ module.exports = {
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, setBase, setSuite, counts
+  stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts
 };

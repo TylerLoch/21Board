@@ -2112,6 +2112,94 @@
   "note": "Mexican stop signs say \"ALTO\" (COBB-ES p2 \"ALTO/PARE\", \"LENTO\"). The children's game is \"Luz roja, luz verde\". \"Вперёд\"/\"Вперед\" also work for go."
  },
  {
+  "en": "goal (the loudest the room should be)",
+  "es": "meta",
+  "ru": "цель",
+  "uk": "мета",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The goal mark's name after a drag: \"Meta\", \"Цель\", \"Мета\". uk \"мета\", not \"ціль\", which is a target to hit."
+ },
+ {
+  "en": "microphone",
+  "es": "micrófono",
+  "ru": "микрофон",
+  "uk": "мікрофон",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"No microphone\": \"Sin micrófono\", \"Нет микрофона\", \"Немає мікрофона\"."
+ },
+ {
+  "en": "level (how loud the room is)",
+  "es": "nivel",
+  "ru": "уровень",
+  "uk": "рівень",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The Noise Meter says levels, never zones. \"Noise level\": \"Nivel de ruido\", \"Уровень шума\", \"Рівень шуму\"."
+ },
+ {
+  "en": "just right (the room's level)",
+  "es": "Así está bien",
+  "ru": "В самый раз",
+  "uk": "Якраз добре",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The class reads it from across the room. It names the level. In es, each level starts with a different word."
+ },
+ {
+  "en": "getting loud",
+  "es": "Un poco fuerte",
+  "ru": "Громковато",
+  "uk": "Гучнувато",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A gentle nudge, never a scolding. es \"fuerte\" is loud, as in \"habla más fuerte\"."
+ },
+ {
+  "en": "too loud",
+  "es": "Muy fuerte",
+  "ru": "Слишком громко",
+  "uk": "Занадто гучно",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Asks the class to bring it down. Never points at anyone."
+ },
+ {
+  "en": "silent (voice level)",
+  "es": "Silencio",
+  "ru": "Тишина",
+  "uk": "Тиша",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Voice levels name how a class talks. They show on the goal mark."
+ },
+ {
+  "en": "whisper (voice level)",
+  "es": "Susurro",
+  "ru": "Шёпот",
+  "uk": "Шепіт",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "uk \"Шепіт\", not \"Шопіт\"."
+ },
+ {
+  "en": "partner voice (voice level)",
+  "es": "Voz en pareja",
+  "ru": "Голос в паре",
+  "uk": "Голос у парі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Talking with one partner."
+ },
+ {
+  "en": "group voice (voice level)",
+  "es": "Voz de grupo",
+  "ru": "Голос в группе",
+  "uk": "Голос у групі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Talking in a small group."
+ },
+ {
+  "en": "quiet check",
+  "es": "prueba de silencio",
+  "ru": "проверка тишины",
+  "uk": "перевірка тиші",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Five seconds of quiet that set the room's quiet. \"Stay quiet for 5 seconds.\": \"Quédense en silencio 5 segundos.\", \"Посидите тихо 5 секунд.\", \"Посидьте тихо 5 секунд.\""
+ },
+ {
   "en": "show (button or heading)",
   "es": "Mostrar",
   "ru": "Показать",

@@ -450,6 +450,22 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | red / yellow / green light | luz roja / amarilla / verde | красный / жёлтый / зелёный свет | червоне / жовте / зелене світло | — | ru "свет" is masculine; uk "світло" is neuter. The Traffic Light shows no words in the window. |
 | stop / slow / go | Alto / Despacio / Siga | Стоп / Медленно / Иди | Стоп / Повільно / Іди | COBB-ES p2 | Mexican stop signs say "ALTO" (COBB-ES p2 "ALTO/PARE", "LENTO"). The children's game is "Luz roja, luz verde". "Вперёд"/"Вперед" also work for go. |
 
+### Noise Meter
+
+| English | Español (MX/US) | Русский | Українська | Source | Note |
+| --- | --- | --- | --- | --- | --- |
+| goal (the loudest the room should be) | meta | цель | мета | — | The goal mark's name after a drag: "Meta", "Цель", "Мета". uk "мета", not "ціль", which is a target to hit. |
+| microphone | micrófono | микрофон | мікрофон | — | "No microphone": "Sin micrófono", "Нет микрофона", "Немає мікрофона". |
+| level (how loud the room is) | nivel | уровень | рівень | — | The Noise Meter says levels, never zones. "Noise level": "Nivel de ruido", "Уровень шума", "Рівень шуму". |
+| just right (the room's level) | Así está bien | В самый раз | Якраз добре | — | The class reads it from across the room. It names the level. In es, each level starts with a different word. |
+| getting loud | Un poco fuerte | Громковато | Гучнувато | — | A gentle nudge, never a scolding. es "fuerte" is loud, as in "habla más fuerte". |
+| too loud | Muy fuerte | Слишком громко | Занадто гучно | — | Asks the class to bring it down. Never points at anyone. |
+| silent (voice level) | Silencio | Тишина | Тиша | — | Voice levels name how a class talks. They show on the goal mark. |
+| whisper (voice level) | Susurro | Шёпот | Шепіт | — | uk "Шепіт", not "Шопіт". |
+| partner voice (voice level) | Voz en pareja | Голос в паре | Голос у парі | — | Talking with one partner. |
+| group voice (voice level) | Voz de grupo | Голос в группе | Голос у групі | — | Talking in a small group. |
+| quiet check | prueba de silencio | проверка тишины | перевірка тиші | — | Five seconds of quiet that set the room's quiet. "Stay quiet for 5 seconds.": "Quédense en silencio 5 segundos.", "Посидите тихо 5 секунд.", "Посидьте тихо 5 секунд." |
+
 ### Pictures and files
 
 | English | Español (MX/US) | Русский | Українська | Source | Note |

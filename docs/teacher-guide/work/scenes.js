@@ -581,6 +581,47 @@ SCENES['w-weather'] = async () => {
   await ctx.close();
 };
 
+// ---- Noise Meter: one window through its own buttons and menu, at each level the stand-in microphone sets (dBFS; the
+// room's quiet is -60, and Whisper's goal 12 dB above it). A new window Paused, then Start: Level at Just right, Face at
+// Getting loud, Dial at Too loud, and its menu with Goal open.
+SCENES['w-noise-meter'] = async () => {
+  const { ctx, p, blocked } = await newBoard();
+  const ik = await addWin(p, 'noise-meter');
+  await setRect(p, ik, { x: 750, y: 300, w: 900, h: 620 });
+  await wait(p, 800);
+  await deselect(p);
+  const settle = async ms => { await wait(p, ms); await deselect(p); await wait(p, 300); };
+  const state = () => frame(p, ik).locator('body').evaluate(b => b.dataset.state + ' ' + b.dataset.level + ' ' + b.dataset.look);
+  log('  new', await state());
+  await shot(p, 'w-noise-meter-paused.jpg', await around(p, ik, 24));
+  await S.micDb(p, -56);   // (4 dB: Just right)
+  await frame(p, ik).locator('#card button').click();
+  await settle(5000);
+  log('  level', await state());
+  await shot(p, 'w-noise-meter.jpg', await around(p, ik, 24));
+  await choose(p, ik, 'Face', { exact: true, sub: 'look' });
+  await S.micDb(p, -50);   // (10 dB: Getting loud)
+  await settle(7000);
+  log('  face', await state());
+  await shot(p, 'w-noise-meter-face.jpg', await around(p, ik, 24));
+  await choose(p, ik, 'Dial', { exact: true, sub: 'look' });
+  await S.micDb(p, -42);   // (18 dB: Too loud)
+  await settle(7000);
+  log('  dial', await state());
+  await shot(p, 'w-noise-meter-dial.jpg', await around(p, ik, 24));
+  await choose(p, ik, 'Level', { exact: true, sub: 'look' });
+  await S.micDb(p, -56);
+  await settle(6000);
+  await p.click(`.win[data-ikey="${ik}"] .win-label`); await wait(p, 400);
+  await p.click('#menu [data-act="sub"][data-sub="goal"]'); await wait(p, 600);
+  log('  menu', JSON.stringify(await p.$$eval('#menu .menu-item', els => els.map(e => e.innerText.replace(/\s+/g, ' ').trim()))));
+  log('  goal', JSON.stringify(await p.$$eval('#menu-sub .menu-item', els => els.map(e => e.innerText.trim() + (e.getAttribute('aria-checked') === 'true' ? ' ✓' : '')))));
+  const b = union(await rectOf(p, ik), await p.locator('#menu').boundingBox(), await p.locator('#menu-sub').boundingBox());
+  await shot(p, 'w-noise-meter-menu.jpg', padded(b, 24));
+  if (blocked.length) log('  blocked', JSON.stringify(blocked.slice(0, 10)));
+  await ctx.close();
+};
+
 // ---- 5. menu.jpg: the Notes window's menu
 SCENES.menu = async () => {
   const { ctx, p } = await newBoard();

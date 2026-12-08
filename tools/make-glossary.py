@@ -514,6 +514,19 @@ add(C, 'red / yellow / green light', 'luz roja / amarilla / verde', 'красн�
 add(C, 'stop / slow / go', 'Alto / Despacio / Siga', 'Стоп / Медленно / Иди', 'Стоп / Повільно / Іди', ['COBB-ES p2'],
     'Mexican stop signs say "ALTO" (COBB-ES p2 "ALTO/PARE", "LENTO"). The children\'s game is "Luz roja, luz verde". "Вперёд"/"Вперед" also work for go.')
 
+C = 'Noise Meter'
+add(C, 'goal (the loudest the room should be)', 'meta', 'цель', 'мета', [], 'The goal mark\'s name after a drag: "Meta", "Цель", "Мета". uk "мета", not "ціль", which is a target to hit.')
+add(C, 'microphone', 'micrófono', 'микрофон', 'мікрофон', [], '"No microphone": "Sin micrófono", "Нет микрофона", "Немає мікрофона".')
+add(C, 'level (how loud the room is)', 'nivel', 'уровень', 'рівень', [], 'The Noise Meter says levels, never zones. "Noise level": "Nivel de ruido", "Уровень шума", "Рівень шуму".')
+add(C, 'just right (the room\'s level)', 'Así está bien', 'В самый раз', 'Якраз добре', [], 'The class reads it from across the room. It names the level. In es, each level starts with a different word.')
+add(C, 'getting loud', 'Un poco fuerte', 'Громковато', 'Гучнувато', [], 'A gentle nudge, never a scolding. es "fuerte" is loud, as in "habla más fuerte".')
+add(C, 'too loud', 'Muy fuerte', 'Слишком громко', 'Занадто гучно', [], 'Asks the class to bring it down. Never points at anyone.')
+add(C, 'silent (voice level)', 'Silencio', 'Тишина', 'Тиша', [], 'Voice levels name how a class talks. They show on the goal mark.')
+add(C, 'whisper (voice level)', 'Susurro', 'Шёпот', 'Шепіт', [], 'uk "Шепіт", not "Шопіт".')
+add(C, 'partner voice (voice level)', 'Voz en pareja', 'Голос в паре', 'Голос у парі', [], 'Talking with one partner.')
+add(C, 'group voice (voice level)', 'Voz de grupo', 'Голос в группе', 'Голос у групі', [], 'Talking in a small group.')
+add(C, 'quiet check', 'prueba de silencio', 'проверка тишины', 'перевірка тиші', [], 'Five seconds of quiet that set the room\'s quiet. "Stay quiet for 5 seconds.": "Quédense en silencio 5 segundos.", "Посидите тихо 5 секунд.", "Посидьте тихо 5 секунд."')
+
 C = 'Pictures and files'
 add(C, 'show (button or heading)', 'Mostrar', 'Показать', 'Показати', [],
     'The heading of an empty Picture window names what to do, like a button: "Mostrar una imagen", "Показать картинку", "Показати картинку". The Player\'s link box has the button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock\'s Read the clock: "Mostrar la hora", "Показать время", "Показати час".')

@@ -683,6 +683,24 @@ self.BOARD21_WORDS = {
       en: 'Pasted picture' },
     'history.line.forecast': { note: 'A Weather window’s line in Board history. {place} is the town. {day} is when its forecast came, such as Nov 23.', fill: { place: 'Wheeling', day: 'Nov 23' },
       en: '{place} forecast, {day}' },
+    'history.line.noise': { note: 'A Noise Meter window’s line in Board history. {look} is its look, such as Level. {goal} is its goal, a voice level, such as Whisper.', fill: { look: 'Level', goal: 'Partner voice' },
+      en: '{look}, {goal} goal' },
+    'history.line.noiseCustom': { note: 'A Noise Meter window’s line in Board history when the teacher dragged its goal between voice levels. {look} is its look, such as Level.', fill: { look: 'Level' },
+      en: '{look}, custom goal' },
+    'history.line.noiseLevel': { note: 'The Noise Meter’s look, in its window’s line in Board history. Use the Noise Meter’s Level.',
+      en: 'Level' },
+    'history.line.noiseFace': { note: 'The Noise Meter’s look, in its window’s line in Board history. Use the Noise Meter’s Face.',
+      en: 'Face' },
+    'history.line.noiseDial': { note: 'The Noise Meter’s look, in its window’s line in Board history. Use the Noise Meter’s Dial.',
+      en: 'Dial' },
+    'history.line.noiseSilent': { note: 'A voice level, the Noise Meter’s goal, in its window’s line in Board history. Use the Noise Meter’s Silent.',
+      en: 'Silent' },
+    'history.line.noiseWhisper': { note: 'A voice level, the Noise Meter’s goal, in its window’s line in Board history. Use the Noise Meter’s Whisper.',
+      en: 'Whisper' },
+    'history.line.noisePartner': { note: 'A voice level, the Noise Meter’s goal, in its window’s line in Board history. Use the Noise Meter’s Partner voice.',
+      en: 'Partner voice' },
+    'history.line.noiseGroup': { note: 'A voice level, the Noise Meter’s goal, in its window’s line in Board history. Use the Noise Meter’s Group voice.',
+      en: 'Group voice' },
     'history.diff.emptied': { note: 'A change in Board history when one window lost most of its content. {name} is the window’s name.', fill: { name: 'Notes' },
       en: '{name} emptied' },
     'history.diff.windowsEmptied': { note: 'A change in Board history when windows lost most of their content. {n} counts them. Always 2 or more.',
@@ -2144,4 +2162,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.']
 };
-self.BOARD21_WORDS_BUILD = '6dc34ad7';
+self.BOARD21_WORDS_BUILD = '8d3123c3';
