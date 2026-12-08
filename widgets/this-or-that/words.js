@@ -237,7 +237,7 @@ Board21.words({
       en: 'Recess should be longer.',
       es: 'El recreo debería ser más largo.',
       ru: 'Перемена должна быть длиннее.',
-      uk: 'Перерва має бути довшою.' },
+      uk: 'Велика перерва має бути довшою.' },
     'idea.agree.a': { note: 'Each student’s answer. Russian and Ukrainian use the plural, which has no gender.', max: 14,
       en: 'Agree',
       es: 'De acuerdo',

@@ -66,7 +66,8 @@
   .head { flex: none; box-sizing: border-box; min-height: var(--bandx, var(--bandh)); display: flex; align-items: center; justify-content: center;
           padding: 0 clamp(10px, 5cqw, 40px); background: var(--strong); color: var(--on); }
   .name { display: block; width: 100%; font-size: max(14px, min(calc(var(--bandh) * .56), var(--name-px, 84px))); font-weight: 800; line-height: 1.25; white-space: nowrap; overflow: hidden; }
-  .wrapn .name { white-space: normal; overflow-wrap: anywhere; padding: .12em 0; }
+  .wrapn .name { white-space: normal; padding: .12em 0; }
+  .breakn .name { overflow-wrap: anywhere; }
   .body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--in); padding: var(--in) 0; }
   .face { display: block; font-size: max(24px, min(calc((100cqh - var(--bandx, var(--bandh)) - var(--cnt) - 3 * var(--in)) * .9), 64cqw)); line-height: 1; }
   .count { display: flex; align-items: baseline; justify-content: center; gap: .2em; font-size: var(--cnt); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -97,12 +98,14 @@
           -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); }
 
   /* ---- Edit: the cards themselves, made editable, under the question, 💡 Ideas, and Done */
-  .etop { flex: none; display: flex; align-items: stretch; gap: var(--pad); --qf: clamp(16px, min(6.5vh, 5vw), 64px); --tall: max(48px, calc(1.2 * var(--qf) + 14px)); }
-  /* The question box: one line, centered; a long question in a narrow window shrinks, then wraps to two lines */
+  .etop { flex: none; display: flex; align-items: center; gap: var(--pad); --qf: clamp(16px, min(6.5vh, 5vw), 64px); --tall: max(48px, calc(1.2 * var(--qf) + 14px)); }
+  /* The question box: one line, centered. A long question in a narrow window shrinks, then wraps, and the box grows to
+     three lines (growq), then scrolls. */
   #qin { flex: 1; min-width: 0; box-sizing: border-box; height: var(--tall); resize: none; overflow: hidden; white-space: pre; line-height: 1.2;
          padding: max(0px, calc((var(--tall) - 1.2em - 6px) / 2)) .5em 0; border-radius: 14px; border: 2px dashed color-mix(in srgb, var(--b21-text) 38%, transparent);
          background: transparent; color: var(--b21-text); font-size: var(--qpx, var(--qf)); font-weight: 800; text-align: center; outline: none; }
   .wrapq #qin { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.15; padding-top: max(0px, calc((var(--tall) - 2.3em - 6px) / 2)); padding-bottom: 0; }
+  .growq #qin { padding-top: 4px; padding-bottom: 4px; overflow-y: auto; }
   #qin::placeholder { color: var(--b21-muted); font-weight: 700; opacity: 1; }
   #qin:focus, #qin.held { border: 3px solid var(--b21-accent); }
   .ideas { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .3em; min-height: var(--tall); padding: 0 .9em 0 .7em; border-radius: 999px;
@@ -338,8 +341,9 @@
 
   // ---- A student votes
   const last = { a: -Infinity, b: -Infinity };
-  let viewAt = -Infinity, ignoreUntil = 0;
+  let viewAt = -Infinity, ignoreUntil = 0, held = null;   // held: the finger whose hold opened Edit, until it lifts
   const settling = () => now() - viewAt < GUARD;   // (the view has just changed: a double touch's second touch)
+  const guarded = () => now() < ignoreUntil || !!held && now() - held.at < 10000;
   function vote(s, downAt) {
     if (config.paused || view !== 'face' || settling()) return;
     const at = now();
@@ -430,17 +434,17 @@
   for (const s of SIDES) {
     const c = face[s];
     c.tap.addEventListener('pointerdown', e => {
-      if (view !== 'face' || now() < ignoreUntil || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (view !== 'face' || guarded() || (e.pointerType === 'mouse' && e.button !== 0)) return;
       if (e.pointerType !== 'mouse' && e.isPrimary) for (const id of [...press.keys()]) drop(id);   // (a new first finger: no other is down)
       const same = [...press.values()].some(q => q.side === s);
       for (const q of press.values()) if (q.side === s) stopHold(q);   // (two fingers on one card: two students, no hold)
-      const p = { side: s, x: e.clientX, y: e.clientY, at: now(), type: e.pointerType, moved: false, done: false };
-      press.set(e.pointerId, p);
+      const id = e.pointerId, p = { side: s, x: e.clientX, y: e.clientY, at: now(), type: e.pointerType, moved: false, done: false };
+      press.set(id, p);
       c.node.classList.add('pressed');
       if (same || locked) return;
       p.ringT = setTimeout(() => showRing(p), RING);
       p.openT = setTimeout(() => {
-        p.done = true; ignoreUntil = now() + 800; stopHold(p); c.node.classList.remove('pressed');
+        p.done = true; held = { id, at: now() }; stopHold(p); c.node.classList.remove('pressed');
         openEdit(s, p.type === 'mouse' ? 'mouse' : 'touch');
       }, HOLD);
     });
@@ -454,18 +458,23 @@
     if (!p || p.moved || Math.hypot(e.clientX - p.x, e.clientY - p.y) <= SLOP) return;
     p.moved = true; stopHold(p); face[p.side].node.classList.remove('pressed');
   });
+  // The finger that held lifts: what it lifts over in the next moment is no tap either.
+  const lifted = e => { if (held && e.pointerId === held.id) { held = null; ignoreUntil = now() + 400; } };
   addEventListener('pointerup', e => {
+    lifted(e);
     const p = press.get(e.pointerId);
     if (!p) return;
     press.delete(e.pointerId); stopHold(p); unpress(p.side);
     if (!p.done && !p.moved && now() >= ignoreUntil) vote(p.side, p.at);
   });
-  addEventListener('pointercancel', e => drop(e.pointerId));
+  addEventListener('pointercancel', e => { lifted(e); drop(e.pointerId); });
+  addEventListener('pointerdown', e => { if (held && e.isPrimary && e.pointerId !== held.id) held = null; }, true);   // (a new first finger: that one is up)
   // The board moves the window when a press drags it, and takes the pointer: that press is no tap and no hold.
   addEventListener('gotpointercapture', e => { if (e.target === document.documentElement) drop(e.pointerId); }, true);
   addEventListener('blur', () => { for (const id of [...press.keys()]) drop(id); });
-  // The finger that held a card lifts over Edit: that lift taps nothing there.
-  addEventListener('click', e => { if (now() < ignoreUntil && view !== 'face') { e.preventDefault(); e.stopPropagation(); } }, true);
+  // The finger that held a card lifts over Edit: that lift taps nothing there, and puts no box in focus (no keyboard).
+  addEventListener('click', e => { if (guarded() && view !== 'face') { e.preventDefault(); e.stopPropagation(); } }, true);
+  addEventListener('mousedown', e => { if (guarded() && view !== 'face') e.preventDefault(); }, true);
 
   // ---- Drawing
   let menuWas = '', titleWas = null;
@@ -540,7 +549,7 @@
   function fit() {
     const g = $('grid'), v = $('face');
     if (view !== 'face' || !g.clientWidth) return;
-    g.style.removeProperty('--name-px'); g.style.removeProperty('--bandx'); g.classList.remove('wrapn');
+    g.style.removeProperty('--name-px'); g.style.removeProperty('--bandx'); g.classList.remove('wrapn', 'breakn');
     const names = SIDES.map(s => face[s].name);
     const over = () => names.some(n => wide(n).width > n.getBoundingClientRect().width + 0.01);
     const base = parseFloat(getComputedStyle(names[0]).fontSize), least = Math.max(14, base * 0.75);
@@ -550,41 +559,53 @@
       // (Letters don't scale exactly with the size, so a little smaller, then half a pixel at a time.)
       px = Math.max(least, Math.floor(Math.min(...names.map(n => base * n.getBoundingClientRect().width / Math.max(1, wide(n).width))) * 0.98 * 2) / 2);
       set();
-      while (over() && px > least) { px -= 0.5; set(); }
+      while (over() && px > least) { px = Math.max(least, px - 0.5); set(); }
     }
     if (over()) {
+      // (Lines break only between words. A word too long for the band even at 14 px splits.)
       g.classList.add('wrapn');
       const tall = () => names.some(n => { const r = wide(n), b = n.getBoundingClientRect(); return r.width > b.width + 0.01 || r.height > px * 1.25 * 2 + 1; });
-      while (tall() && px > 14) { px -= 0.5; set(); }
+      while (tall() && px > 14) { px = Math.max(14, px - 0.5); set(); }
+      if (over()) g.classList.add('breakn');
       g.style.setProperty('--bandx', Math.max(...names.map(n => n.parentElement.getBoundingClientRect().height)) + 'px');
     }
     const q = $('q');
     v.style.removeProperty('--qpx'); v.style.removeProperty('--qlines');
     if (!q.hidden) {
       let qp = parseFloat(getComputedStyle(q).fontSize), lines = 2;
-      while (q.scrollHeight > q.clientHeight + 1 && qp > 14) { qp -= 0.5; v.style.setProperty('--qpx', qp + 'px'); }
+      while (q.scrollHeight > q.clientHeight + 1 && qp > 14) { qp = Math.max(14, qp - 0.5); v.style.setProperty('--qpx', qp + 'px'); }
       while (q.scrollHeight > q.clientHeight + 1 && lines < 6) { lines++; v.style.setProperty('--qlines', lines); }
     }
   }
-  // Edit: both words shrink together to 16 px, then wrap. The question shrinks to 14 px.
+  // Edit: both words shrink together to 16 px, then wrap to two lines, then scroll. The question shrinks to 14 px, then
+  // wraps, and its box grows to three lines, then scrolls.
   function fitEdit() {
     const v = $('edit');
     if (view !== 'edit' || !v.clientWidth) return;
     v.style.removeProperty('--word-px'); v.classList.remove('wrapw');
     const ws = SIDES.map(s => edit[s].word);
-    ws.forEach(w => { w.style.height = ''; });
+    ws.forEach(w => { w.style.height = ''; w.style.overflowY = ''; });
     let px = parseFloat(getComputedStyle(ws[0]).fontSize);
     const over = () => ws.some(w => w.scrollWidth > w.clientWidth + 1);
-    while (over() && px > 16) { px -= 0.5; v.style.setProperty('--word-px', px + 'px'); }
+    while (over() && px > 16) { px = Math.max(16, px - 0.5); v.style.setProperty('--word-px', px + 'px'); }
     if (over()) {
       v.classList.add('wrapw');
-      ws.forEach(w => { w.style.height = 'auto'; w.style.height = Math.min(w.scrollHeight + 4, px * 2.6 + 12) + 'px'; });
+      const most = px * 2.6 + 12;
+      ws.forEach(w => { w.style.height = 'auto'; const h = w.scrollHeight + 4; w.style.height = Math.min(h, most) + 'px'; if (h > most + 1) w.style.overflowY = 'auto'; });
     }
     const q = $('qin');
-    v.style.removeProperty('--qpx'); v.classList.remove('wrapq');
+    v.style.removeProperty('--qpx'); v.classList.remove('wrapq', 'growq'); q.style.height = '';
     let qp = parseFloat(getComputedStyle(q).fontSize);
-    while (q.scrollWidth > q.clientWidth + 1 && qp > 14) { qp -= 0.5; v.style.setProperty('--qpx', qp + 'px'); }
-    if (q.scrollWidth > q.clientWidth + 1) v.classList.add('wrapq');
+    while (q.scrollWidth > q.clientWidth + 1 && qp > 14) { qp = Math.max(14, qp - 0.5); v.style.setProperty('--qpx', qp + 'px'); }
+    if (q.scrollWidth > q.clientWidth + 1) {
+      v.classList.add('wrapq');
+      if (q.scrollHeight > q.clientHeight + 1) {
+        v.classList.add('growq');
+        const most = Math.ceil(3 * parseFloat(getComputedStyle(q).lineHeight) + 8);   // (three lines and the padding)
+        if (q.scrollHeight > q.clientHeight + 1) q.style.height = Math.min(q.scrollHeight, most) + 6 + 'px';   // (and the borders, 3 px in focus)
+        else v.classList.remove('growq');
+      }
+    }
   }
   let fitDue = 0;
   function fitSoon() { if (!fitDue) fitDue = requestAnimationFrame(() => { fitDue = 0; fit(); fitEdit(); }); }
@@ -603,7 +624,7 @@
     for (const id of [...press.keys()]) drop(id);
     stopReveal();
     ed = { snap: { a: state.a, b: state.b, setup: setupOf(config) }, base: baseOf(), zeroed: { a: false, b: false }, kept: { a: 0, b: 0 }, touched: { a: false, b: false },
-      peek: { a: false, b: false }, timers: {} };
+      peek: { a: false, b: false }, timers: {}, wait: {}, marked: false };
     setView('edit');
     fillEdit(true);
     fitEdit();
@@ -612,12 +633,25 @@
     if (how === 'mouse' || (how === 'menu' && keys)) { box.focus({ preventScroll: true }); box.select(); }
     else box.classList.add('held');
   }
+  // The visit's first change keeps what was there before for Undo, saved at once: a reload, or a new language, can end
+  // the visit before Done. Done takes the step back out if nothing changed after all.
+  function begin() {
+    if (!ed || ed.marked) return;
+    ed.marked = true;
+    state = { a: state.a, b: state.b, undo: state.undo.concat([ed.snap]) };
+    save();
+  }
   function closeEdit() {
     if (!ed) return;
-    for (const s of SIDES) clearTimeout(ed.timers[s]);
+    // A word's emoji still to come comes now (an emoji is suggested once typing stops).
+    for (const s of SIDES) { clearTimeout(ed.timers[s]); if (ed.wait[s]) suggest(s, ed.wait[s]); }
     stopRepeat();
     const snap = ed.snap, was = JSON.stringify(snap), is = JSON.stringify({ a: state.a, b: state.b, setup: setupOf(config) });
-    if (is !== was) { state = { a: state.a, b: state.b, undo: state.undo.concat([snap]).slice(-KEEP) }; save(); }
+    const last = state.undo[state.undo.length - 1], kept = ed.marked && !!last && (last === snap || JSON.stringify(last) === was);
+    let undo = state.undo;
+    if (is !== was && !kept) undo = undo.concat([snap]);
+    else if (is === was && kept) undo = undo.slice(0, -1);
+    if (undo !== state.undo || undo.length > KEEP) { state = { a: state.a, b: state.b, undo: undo.slice(-KEEP) }; save(); }
     ed = null;
     for (const el of document.querySelectorAll('.held')) el.classList.remove('held');
     if (document.activeElement && $('edit').contains(document.activeElement) || $('ideas').contains(document.activeElement)) document.activeElement.blur();
@@ -654,12 +688,14 @@
   function setCount(s, n) {
     n = whole(n);
     if (state[s] === n) return;
+    begin();
     state = { a: state.a, b: state.b, undo: state.undo, [s]: n };
     save(); render();
   }
   // A word typed: saved as typed (null when it's the idea's word), its votes as above, and, until the teacher picks an
-  // emoji, the emoji for it once typing stops.
+  // emoji, the emoji for it: the idea's at once for the idea's word, and for another word once typing stops.
   function typed(s) {
+    begin();
     const c = edit[s], one = c.word.value.replace(/[\r\n]+/g, ' ');
     if (one !== c.word.value) c.word.value = one;
     const w = one.trim().slice(0, MAX_W);
@@ -667,18 +703,21 @@
     const same = norm(w) === ed.base[s].word;
     if (!same && !ed.zeroed[s]) { ed.zeroed[s] = true; ed.kept[s] = state[s]; ed.touched[s] = false; setCount(s, 0); }
     else if (same && ed.zeroed[s]) { ed.zeroed[s] = false; if (!ed.touched[s]) setCount(s, ed.kept[s]); }
+    clearTimeout(ed.timers[s]); delete ed.wait[s];
+    if (!config[s].picked && config[s].word === null) config[s].emoji = null;
     saveConfig(); render(); fitEdit();
-    clearTimeout(ed.timers[s]);
-    if (config[s].picked) return;
-    const mine = ed;
-    ed.timers[s] = setTimeout(async () => {
-      const word = config[s].word;
-      let e = word === null ? null : word.replace(/\s+/g, '').length >= 3 ? await Board21.suggestEmoji(word) : null;
-      if (ed !== mine || config[s].picked || config[s].word !== word) return;
-      if (word !== null && !e) { if (!ed.zeroed[s] || !word) return; e = '✨'; }
-      if (config[s].emoji === e) return;
-      config[s].emoji = e; saveConfig(); render();
-    }, 400);
+    if (config[s].picked || config[s].word === null) return;
+    ed.wait[s] = { word: config[s].word, fresh: ed.zeroed[s] };
+    ed.timers[s] = setTimeout(() => { const w = ed && ed.wait[s]; if (!w) return; delete ed.wait[s]; suggest(s, w); }, 400);
+  }
+  // The emoji for a typed word, if it's still the word and the teacher hasn't picked one. None found: ✨ for a new word.
+  async function suggest(s, { word, fresh }) {
+    let e = null;
+    if (word.replace(/\s+/g, '').length >= 3) try { e = await Board21.suggestEmoji(word); } catch (err) { e = null; }
+    if (config[s].picked || config[s].word !== word) return;
+    if (!e) { if (!fresh || !word) return; e = '✨'; }
+    if (config[s].emoji === e) return;
+    config[s].emoji = e; saveConfig(); render();
   }
   function bump(s, by) {
     if (!ed || !config.showVotes && !ed.peek[s]) return;
@@ -701,13 +740,14 @@
       let v = null;
       try { v = await Board21.pickEmoji({ value: emojiOf(s), title: t('emoji.label', { word }), search: wordOf(s) }); } catch (e) { v = null; }
       if (!v || ed !== mine) return;
+      begin();
       config[s].emoji = v; config[s].picked = true;
       saveConfig(); render();
     });
     for (const [b, by] of [[c.minus, -1], [c.plus, 1]]) {
       // − and +: once on a press, then again and again while held. The keyboard: a click with no press before it.
       b.addEventListener('pointerdown', e => {
-        if (b.disabled || now() < ignoreUntil || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        if (b.disabled || guarded() || (e.pointerType === 'mouse' && e.button !== 0)) return;
         e.preventDefault();
         bump(s, by); stopRepeat();
         rpT = setTimeout(() => { rpI = setInterval(() => { if (b.disabled) stopRepeat(); else bump(s, by); }, 125); }, 500);
@@ -736,6 +776,7 @@
   addEventListener('pointercancel', stopRepeat);
   $('qin').addEventListener('input', () => {
     if (!ed) return;
+    begin();
     const q = $('qin').value.replace(/[\r\n]+/g, ' ').trim().slice(0, MAX_Q);
     config.question = q === t(`idea.${config.idea}.q`) ? null : q;
     saveConfig(); render(); fitEdit();
@@ -774,7 +815,9 @@
   }
   function pickIdea(key) {
     if (!ed) return;
+    begin();
     for (const s of SIDES) clearTimeout(ed.timers[s]);
+    ed.wait = {};
     config.idea = key; config.question = null;
     for (const s of SIDES) { config[s] = { word: null, emoji: null, picked: false }; edit[s].word.removeAttribute('data-seen'); }
     state = { a: 0, b: 0, undo: state.undo };

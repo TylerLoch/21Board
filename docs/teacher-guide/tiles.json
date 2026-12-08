@@ -73,7 +73,7 @@
   "id": "this-or-that",
   "name": "This or That",
   "color": "#c2410c",
-  "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"2.5\" y=\"5\" width=\"8.5\" height=\"14\" rx=\"2\"/><rect x=\"13\" y=\"5\" width=\"8.5\" height=\"14\" rx=\"2\"/><path d=\"M4.6 12.2l1.6 1.6 2.6-3.2\"/><circle cx=\"17.25\" cy=\"12\" r=\"2\"/></svg>",
+  "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M12 4v16\"/><path d=\"M5.6 15.5l1.9-6.5 1.9 6.5\"/><path d=\"M6.3 13.3h2.4\"/><path d=\"M14.8 9h1.9a1.6 1.6 0 0 1 0 3.2h-1.9zM14.8 12.2h2.2a1.65 1.65 0 0 1 0 3.3h-2.2z\"/></svg>",
   "description": "Ask the class to pick one of two."
  },
  {

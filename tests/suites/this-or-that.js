@@ -9,14 +9,17 @@ module.exports = T => {
   const saved = (p, k = K) => ZC.saved(p, k), conf = (p, k = K) => ZC.conf(p, k), menuOf = (p, k = K) => ZC.menuOf(p, k);
   const choose = (p, label, k = K) => ZC.choose(p, label, k), connected = (p, k = K, ms) => ZC.connected(p, k, ms);
 
-  // A board with one This or That window, its content size w × h.
-  const board = async (browser, w = 540, h = 360) => {
-    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  // The board's own steps (a window opens, connects, or starts again in a language): not checks, but the suite stops
+  // if one doesn't happen.
+  const must = async (step, what) => { if (!(await step)) throw new Error(what + ' did not happen'); };
+  // A board with one This or That window, its content size w × h (opts: more for the browser, such as touch).
+  const board = async (browser, w = 540, h = 360, opts = {}) => {
+    const ctx = await browser.newContext(Object.assign({ viewport: { width: 1366, height: 768 } }, opts));
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
     const k = await page.evaluate(() => window.__board21.openWidget('this-or-that'));
-    ok(k === K && await connected(page, K), `This or That opens from the board and connects (${k})`);
+    await must(k === K && connected(page, K), `This or That opening as ${K}`);
     await sizeTo(page, K, w, h);
     return { ctx, page, errors };
   };
@@ -126,7 +129,7 @@ module.exports = T => {
       for (const e of parts) {
         const r = R(e), name = e.id || e.className.split(' ')[0] || e.tagName;
         if (!inside(r, page, 1) && !e.closest('.idea-grid')) out.push(`${name} runs out of the window`);
-        if ((e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') && e.scrollWidth > e.clientWidth + 1 && e.value) out.push(`${name}: its words are cut`);
+        if ((e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') && e.value && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 && !/auto|scroll/.test(getComputedStyle(e).overflowY))) out.push(`${name}: its words are cut`);
         if ((e.tagName === 'BUTTON' || e.tagName === 'H2') && e.scrollWidth > e.clientWidth + 1) out.push(`${name}: its words are cut`);
         if (e.tagName !== 'INPUT' && e.tagName !== 'TEXTAREA') for (const t of e.querySelectorAll('b, .pn, .e')) if (vis(t) && !inside(text(t), r, 1)) out.push(`${name}: “${t.textContent}” runs out of it`);
       }
@@ -223,6 +226,23 @@ module.exports = T => {
     await unlockBoard(page);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
+    // A finger kept down well after Edit opens: when it lifts, it taps nothing in Edit, so no keyboard and no emoji sheet.
+    const lifts = [];
+    for (const [w, h] of [[540, 360], [280, 200]]) {
+      const t = await board(browser, w, h, { hasTouch: true });
+      const cdp = await t.ctx.newCDPSession(t.page);
+      const b = await tf(t.page).locator('#face .card[data-side="a"] .tap').boundingBox();
+      const pt = [{ x: b.x + b.width / 2, y: b.y + b.height / 2, id: 1, radiusX: 4, radiusY: 4, force: 1 }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt });
+      await t.page.waitForTimeout(3000);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await t.page.waitForTimeout(700);
+      const y = await look(t.page), sheet = await t.page.locator('#emoji-sheet .b21ep').count();
+      lifts.push({ size: `${w} × ${h}`, view: y.view, focus: y.focus, sheet, nums: y.nums.join(), errors: t.errors.length });
+      await t.ctx.close();
+    }
+    ok(lifts.every(l => l.view === 'edit' && !l.sheet && !/word|num|qin/.test(l.focus) && l.nums === '0,0' && !l.errors),
+      `a touch hold kept down for 3 s opens Edit and nothing more: no emoji sheet, no box in focus, no vote (${JSON.stringify(lifts)})`);
   }],
 
   ['This or That: Edit on the cards', async (browser) => {
@@ -251,9 +271,14 @@ module.exports = T => {
     await typeIn(page, '#edit .card[data-side="a"] .word', 'Dogs');
     x = await look(page);
     ok(x.nums.join() === '2,2', `+ and − change the counts, and after + the old word keeps the count the teacher set (${x.nums})`);
-    // An emoji the teacher picks sticks: typing no longer suggests one.
-    await typeIn(page, '#edit .card[data-side="b"] .word', 'Pizza');
+    // A word typed key by key, and Enter at once: Edit closes, and the card still gets the word's emoji.
+    const wb = tf(page).locator('#edit .card[data-side="b"] .word');
+    await wb.click(); await wb.press('Control+a'); await wb.pressSequentially('Pizza', { delay: 40 }); await wb.press('Enter');
     await page.waitForTimeout(900);
+    x = await look(page);
+    ok(x.view === 'face' && x.names[1] === 'Pizza' && x.faces[1] === '🍕', `Pizza typed and Enter pressed at once: Edit closes on Pizza 🍕 (${x.view}; ${x.names}; ${x.faces})`);
+    // An emoji the teacher picks sticks: typing no longer suggests one.
+    await openEdit(page);
     const suggested = (await look(page)).emo[1];
     await tf(page).locator('#edit .card[data-side="b"] .emo').click();
     const up = await page.locator('#emoji-sheet .b21ep').waitFor({ timeout: 5000 }).then(() => true, () => false);
@@ -316,6 +341,22 @@ module.exports = T => {
     ok(!p.length, `Ideas at 400 × 300: nothing cut off or overlapping (${p.join(', ') || 'clear'})`);
     await page.keyboard.press('Escape'); await page.waitForTimeout(400);
     ok((await look(page)).view === 'edit', 'Escape in Ideas goes back to Edit');
+    // Every idea's question, and a long one typed in, whole in Edit at the smallest window. Russian has the longest.
+    await done(page);
+    await sizeTo(page, K, 280, 200);
+    await must(setLanguage(page, K, 'ru'), 'the window starting again in Русский');
+    await openEdit(page);
+    const cut = [];
+    for (const { id } of tiles) {
+      await tf(page).locator('#ideas-btn').click(); await page.waitForTimeout(350);
+      await tf(page).locator(`#ideas .idea[data-idea="${id}"]`).click(); await page.waitForTimeout(350);
+      const q = await problems(page);
+      if (q.length) cut.push(`${id}: ${q.join(', ')}`);
+    }
+    await typeIn(page, '#qin', 'Какое животное быстрее пробежит через всю школьную площадку?'); await page.waitForTimeout(200);
+    const lq = await problems(page);
+    if (lq.length) cut.push(`a long question: ${lq.join(', ')}`);
+    ok(!cut.length, `in Русский at 280 × 200, Edit shows each idea's question, and a long one typed in, whole (${cut.join(' | ') || 'clear'})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -336,6 +377,18 @@ module.exports = T => {
     const steps = [];
     for (let i = 0; i < 3; i++) { await choose(page, 'Undo', K); x = await look(page); steps.push(`${x.q}|${x.names}|${x.counts}`); }
     ok(steps.join(' ; ') === 'Which pet is best?|Dogs,Cats|0,0 ; Which pet is best?|Dogs,Cats|1,1 ; Which pet is best?|Dogs,Cats|1,0', `Undo takes back the whole Edit visit, then Start over, then a vote, one step each (${steps.join(' ; ')})`);
+    // A visit to Edit cut short, by a reload or by a new language, is still one step for Undo.
+    await seed(page, 12, 9);
+    await openEdit(page); await typeIn(page, '#edit .card[data-side="a"] .word', 'Wolves'); await page.waitForTimeout(500);
+    await page.reload(); await boardUp(page); await must(connected(page, K), 'the window connecting after a reload'); await page.waitForTimeout(600);
+    await choose(page, 'Undo', K);
+    const reloaded = await look(page);
+    await openEdit(page); await typeIn(page, '#edit .card[data-side="b"] .word', 'Ponies'); await page.waitForTimeout(500);
+    await must(setLanguage(page, K, 'es'), 'the window starting again in Español');
+    await choose(page, 'Undo', K);
+    const ES = wordsOf('this-or-that', 'es'), relang = await look(page);
+    ok(reloaded.names.join() === 'Dogs,Cats' && reloaded.counts.join() === '12,9' && relang.names.join() === [ES.t('idea.pets.a'), ES.t('idea.pets.b')].join() && relang.counts.join() === '12,9',
+      `Edit left by a reload, then by a new language: each time one Undo brings back the words and votes from before (${reloaded.names} ${reloaded.counts}; ${relang.names} ${relang.counts})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -364,7 +417,7 @@ module.exports = T => {
     await choose(page, 'Show percentages', K);
     const bad = [], seen = [];
     for (const lang of ['en', 'es', 'ru', 'uk']) {
-      if (lang !== 'en') ok(await setLanguage(page, K, lang), `it switches to ${lang} from its menu`);
+      if (lang !== 'en') await must(setLanguage(page, K, lang), `the window starting again in ${lang}`);
       for (const [w, h] of [[280, 200], [540, 360], ['board']]) {
         if (w === 'board') await fillBoard(page); else await sizeTo(page, K, w, h);
         const where = `${lang} ${w === 'board' ? 'filling the board' : `${w} × ${h}`}`;
@@ -387,6 +440,17 @@ module.exports = T => {
       (back.length ? bad : seen).push(`${lang} after Zoom to fill and back: ${back.join(', ') || 'clear'}`);
     }
     ok(!bad.length && seen.length === 28, `nothing cut off or overlapping at 280 × 200, 540 × 360, and filling the board, face and Edit, in all four languages, with 9,999 and 1,234 and their shares, and after Zoom to fill and back (${bad.join(' | ') || seen.length + ' clear'})`);
+    // A long word that fits whole at 14 px stays whole on one line in the smallest window: it shrinks, never splits.
+    await openEdit(page);
+    await typeIn(page, '#edit .card[data-side="a"] .word', 'Rhinoceroses'); await typeIn(page, '#edit .card[data-side="b"] .word', 'Hipopótamos');
+    await done(page);
+    await sizeTo(page, K, 280, 200);
+    const split = await tf(page).locator('html').evaluate(() => [...document.querySelectorAll('#face .name')].map(n => {
+      const r = document.createRange(); r.selectNodeContents(n);
+      return `${n.textContent} ${new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size} ${parseFloat(getComputedStyle(n).fontSize).toFixed(1)}px`;
+    }));
+    const p = await problems(page);
+    ok(split.every(x => / 1 \d/.test(x)) && !p.length, `at 280 × 200, Rhinoceroses and Hipopótamos each stay whole on one line (${split.join(', ')}; ${p.join(', ') || 'clear'})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -399,7 +463,7 @@ module.exports = T => {
     await choose(page, 'Show percentages', K); await choose(page, 'Sound', K); await choose(page, 'Pause voting', K);
     await page.waitForTimeout(800);
     await page.reload(); await boardUp(page);
-    ok(await connected(page, K), 'after a reload the window connects again');
+    await must(connected(page, K), 'the window connecting after a reload');
     await page.waitForTimeout(600);
     let x = await look(page);
     const menu = await menuOf(page, K);
@@ -411,17 +475,17 @@ module.exports = T => {
     // An idea's words follow the window's language until they are edited.
     const ES = wordsOf('this-or-that', 'es');
     await choose(page, 'Pause voting', K);
-    ok(await setLanguage(page, K, 'es'), 'it switches to Español from its menu');
+    await must(setLanguage(page, K, 'es'), 'the window starting again in Español');
     x = await look(page);
     ok(x.names.join() === [ES.t('idea.pets.a'), ES.t('idea.pets.b')].join() && x.q === 'Which is better?', `in Español the idea's words are Spanish, and the typed question stays as typed (${x.names}; ${x.q})`);
     await openEdit(page); await typeIn(page, '#edit .card[data-side="a"] .word', 'Lobos'); await done(page);
-    ok(await setLanguage(page, K, 'en'), 'and back to English');
+    await must(setLanguage(page, K, 'en'), 'the window starting again in English');
     x = await look(page);
     ok(x.names.join() === 'Lobos,Cats', `back in English, the edited word stays Lobos and the other follows the language (${x.names})`);
     // Whatever was saved, it reads counts as whole numbers from 0 to 9999, and an unknown pair as Blue and orange.
     await page.evaluate(([ik]) => { const B = window.__board21; return B.writer.put(`conf:${B.state.boardId}:${ik}`, 'conf', { pair: 'calm', question: 'x'.repeat(500), a: { word: 7, emoji: {} }, sound: 'yes' }); }, [K]);
     await saveData(page, K, { a: 1e9, b: -3, undo: 'x' });
-    await page.reload(); await boardUp(page); await connected(page, K); await page.waitForTimeout(600);
+    await page.reload(); await boardUp(page); await must(connected(page, K), 'the window connecting after a reload'); await page.waitForTimeout(600);
     x = await look(page);
     const pair = await tf(page).locator('html').evaluate(() => document.documentElement.dataset.pair);
     ok(x.counts.join() === '9,999,0' && pair === 'bo' && x.q.length <= 120 && x.names[0] === 'Dogs' && x.faces[0] === '🐶' && !errors.length, `odd saved data: 9,999 and 0, Blue and orange, a question cut to 120 characters, and the idea's word and emoji (${x.counts}; ${pair}; ${x.q.length}; ${x.names}; ${x.faces})`);

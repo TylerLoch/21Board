@@ -798,7 +798,7 @@ emoji, and sets both counts to 0. An idea's words follow the window's language u
 
 **Undo** takes back a vote, *Start over*, or a whole visit to Edit, the last 20 changes. *Colors* has four pairs.
 
-**Saved.** The votes are the window's content, so a template or pin starts at 0. The question, words, emoji, colors,
+**Saved.** The votes are the window's content, so a template starts at 0. The question, words, emoji, colors,
 and switches are its config. A locked board still takes votes, and greys Undo, Start over, and Edit….
 
 ## Noise Meter
