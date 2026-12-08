@@ -560,6 +560,34 @@ SCENES['w-clock-set'] = async () => {
   await shot(p, 'w-clock-set.jpg', await around(p, ik, 24));
   await ctx.close();
 };
+// Set the clock in words, for What's New: Words on, Digital off, 4:30 to match, and the hands dragged there. The words
+// are green, with a ✓ on the rim. (New time lands on 4:30, as in w-clock-set.)
+SCENES['w-clock-words'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'clock');
+  await wait(p, 800);
+  await choose(p, ik, 'Words', { exact: true });
+  await choose(p, ik, 'Set the clock', { exact: true });
+  await choose(p, ik, 'Half hours', { exact: true, sub: 'level' });
+  await setRect(p, ik, { x: 650, y: 130, w: 620, h: 850 });   // (Its shape: the words and New time under the dial.)
+  await wait(p, 800);
+  log('  rect', JSON.stringify(await rectOf(p, ik)));
+  const f = frame(p, ik);
+  await f.locator('html').evaluate(() => { Math.random = () => 9.5 / 24; });
+  await f.locator('#newtime').click(); await wait(p, 600);
+  const b = await f.locator('#analog').boundingBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2, r = b.width * .35;
+  const at = deg => [cx + r * Math.sin(deg * Math.PI / 180), cy - r * Math.cos(deg * Math.PI / 180)];
+  const now = await f.locator('#analog').evaluate(svg => +svg.getAttribute('aria-valuenow'));
+  const from = (now % 60) * 6, to = from + ((((270 - now) % 720) + 1080) % 720 - 360) * 6, n = Math.ceil(Math.abs(to - from) / 3);
+  await p.mouse.move(...at(from)); await p.mouse.down();
+  for (let i = 1; i <= n; i++) await p.mouse.move(...at(from + (to - from) * i / n));
+  await p.mouse.up(); await wait(p, 900);
+  await deselect(p);
+  await wait(p, 600);
+  log('  set', JSON.stringify(await f.locator('html').evaluate(() => ({ words: (document.querySelector('#words') || {}).textContent, digital: !!document.querySelector('#dig:not([hidden])'), ok: document.getElementById('clock').classList.contains('ok') }))));
+  await shot(p, 'w-clock-words.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
 // The three faces at 8:20: Simple, Old, and Teaching.
 SCENES['w-clock-faces'] = async () => {
   const { ctx, p } = await newBoard();
