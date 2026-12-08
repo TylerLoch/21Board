@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.08-3';
-  const BOARD_BUILD = '55d04fe4';
+  const BOARD_VERSION = '2026.12.08-4';
+  const BOARD_BUILD = 'c0025ea3';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -4259,6 +4259,9 @@
   // Help, first in the row of buttons, opens the Teacher Guide in a new tab. Not in kiosk mode (a kiosk can't open a tab),
   // and never while the board is locked: ▦ doesn't open, and no control works (control).
   const GUIDE_URL = 'https://static.ccsd21.org/21boardguide';
+  // What's New, a link on both update messages (section 15), opens this page in a new tab. Not in kiosk mode, and not
+  // while the board is locked (toast).
+  const WHATS_NEW_URL = 'https://static.ccsd21.org/21board/whatsnew/';
   const Picker = {
     side: null,
     btns: {},
@@ -13822,11 +13825,16 @@
   // At most three show. A new one makes room by taking away the oldest, keeping waiting questions (no timeout).
   // opts.minor: a note that matters least ("Updated to …", updatedNote). It never takes another's place (with three
   // showing, it isn't shown: null), and it is the first to make room. While the board is locked (section 12b), its
-  // words show without its buttons: anyone can tap the smartboard. (A question with nothing left to tap goes in time.)
+  // words show without its buttons and link: anyone can tap the smartboard. (A question with nothing left to tap goes
+  // in time.)
+  // opts.primary: the action button is filled with the accent (Update). opts.link: { label, href, onClick }, a link
+  // after the words that opens href in a new tab, takes the message away, then calls onClick. Not in kiosk mode, where
+  // a tab can't open.
   function toast(text, opts = {}) {
     const host = $('#toasts');
-    if (Lock.on() && (opts.action || opts.dismiss)) {
-      opts = Object.assign({}, opts, { action: null, dismiss: null });
+    if (KIOSK && opts.link) opts = Object.assign({}, opts, { link: null });
+    if (Lock.on() && (opts.action || opts.dismiss || opts.link)) {
+      opts = Object.assign({}, opts, { action: null, dismiss: null, link: null });
       if (opts.timeout === 0) opts.timeout = PAGE_UNDO_MS;
     }
     if (opts.minor && host.children.length >= 3) return null;
@@ -13837,18 +13845,38 @@
     if (opts.noTranslate) t.setAttribute('translate', 'no');   // (it names a page, a device or a folder: no browser translation)
     t.innerHTML = `<span>${esc(text)}</span>`;
     const remove = () => { t.classList.add('out'); setTimeout(() => t.remove(), 260); };
+    // A message with a link keeps the link and its buttons in one row (.toast-acts), which goes under the words where
+    // it doesn't fit beside them.
+    let row = t;
+    if (opts.link) {
+      row = document.createElement('div');
+      row.className = 'toast-acts';
+      t.classList.add('linked');
+      t.appendChild(row);
+      const a = document.createElement('a'), { label, href, onClick } = opts.link;
+      a.textContent = label; a.href = href; a.target = '_blank'; a.rel = 'noopener';
+      // A middle click opens it too. A second tap while the message goes opens nothing more.
+      const go = e => {
+        if (e.type === 'auxclick' && e.button !== 1) return;
+        if (t.classList.contains('out')) { e.preventDefault(); return; }
+        remove(); if (onClick) onClick();
+      };
+      a.addEventListener('click', go); a.addEventListener('auxclick', go);
+      row.appendChild(a);
+    }
     if (opts.action) {
       const b = document.createElement('button');
       b.textContent = opts.action;
+      if (opts.primary) b.className = 'primary';
       b.addEventListener('click', () => { remove(); opts.onAction && opts.onAction(); });
-      t.appendChild(b);
+      row.appendChild(b);
     }
     if (opts.dismiss) {   // a second, quieter button ("Not now")
       const b = document.createElement('button');
       b.textContent = opts.dismiss;
       b.className = 'quiet';
       b.addEventListener('click', () => { remove(); opts.onDismiss && opts.onDismiss(); });
-      t.appendChild(b);
+      row.appendChild(b);
     }
     t.remove2 = remove;
     // An Undo acts on the page shown: it goes when another page is shown (Pages.leave). (opts.pages: it undoes a
@@ -13861,12 +13889,13 @@
     return t;
   }
 
-  // The board has just been locked (applyLock): the messages showing lose their buttons. One left with nothing to tap
-  // goes in time. (A merge's goes with its Undo time: MergeUI.merge.)
+  // The board has just been locked (applyLock): the messages showing lose their buttons and links. One left with
+  // nothing to tap goes in time. (A merge's goes with its Undo time: MergeUI.merge.)
   function toastsLocked() {
     for (const t of $$('#toasts .toast')) {
-      const had = $$('button', t);
+      const had = $$('button, a', t);
       for (const b of had) b.remove();
+      for (const r of $$('.toast-acts', t)) r.remove();   // (the row the link and its buttons were in)
       if (had.length && t.sticky && t !== MergeUI.t) setTimeout(() => t.remove2(), PAGE_UNDO_MS);
     }
   }
@@ -14012,7 +14041,7 @@
   // Versions. sw.js keeps one complete copy of 21Board for offline use and answers this tab from it; a new
   // version arrives as a whole new copy, which waits. This side of it:
   //   - offers "Update" when a new copy is waiting ("Later" leaves it: it takes over by itself the next time
-  //     21Board starts);
+  //     21Board starts). "What's New" beside it opens the What's New page in a new tab and updates in the same tap;
   //   - starts again when a new copy takes over: "Update" was tapped, in this tab or in another one (a tab
   //     whose board isn't saved is left alone, with "Update" still on offer: nothing is lost unasked);
   //   - says "Updated to …" once, the first time a new version opens (updatedNote);
@@ -14030,7 +14059,8 @@
       S.sw.updateReady = update;
       Picker.renderControls();
       status();
-      if (first) toast(ui('update.ready'), { action: ui('update.start'), onAction: askUpdate, dismiss: ui('update.later'), timeout: 20000 });
+      if (first) toast(ui('update.ready'), { link: { label: ui('update.whatsNew'), href: WHATS_NEW_URL, onClick: askUpdate },
+        action: ui('update.start'), onAction: askUpdate, primary: true, dismiss: ui('update.later'), timeout: 20000 });
     };
     // A copy's {version, build, copy}. (null: it didn't answer. No build: a copy saved by a version from before
     // builds.) copy false: its files aren't all saved any more. It saves them again and then answers once more;
@@ -14139,6 +14169,7 @@
   //     more. (Two tabs that start at the very same moment may both say it. That is fine.)
   //   - A tab that starts hidden, restored in the background, waits until it is seen.
   //   - It never takes another message's place (toast's minor). With three showing, it waits for the next start.
+  //   - "What's New" beside it opens the What's New page in a new tab. It stays 10 seconds, time to tap that.
   //   - Not in test mode (the dev window's board shares this site's storage), where the board isn't saved
   //     (Store.failed), or where storage throws.
   function updatedNote(ranBefore) {
@@ -14151,7 +14182,7 @@
     const record = () => { try { localStorage.setItem(KEY, JSON.stringify({ version: BOARD_VERSION, build: BOARD_BUILD })); } catch (e) { /* it may be said again */ } };
     if (!(last && last.build) && !ranBefore) { record(); return; }   // a new device
     if (document.visibilityState !== 'visible') { document.addEventListener('visibilitychange', () => updatedNote(ranBefore), { once: true }); return; }
-    if (toast(ui('update.done', { version: BOARD_VERSION }), { minor: true })) record();
+    if (toast(ui('update.done', { version: BOARD_VERSION }), { minor: true, timeout: 10000, link: { label: ui('update.whatsNew'), href: WHATS_NEW_URL } })) record();
   }
 
   /*

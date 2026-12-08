@@ -63,12 +63,13 @@ What devices do with a release:
   release it has, and tries again every hour and each time 21Board starts.
 - An update downloads only the files that changed. The device copies the rest from the release it has, and checks
   each one against the stamp.
-- Once a new release is saved, open boards say **“A new version of 21Board is ready.”** with *Update* and *Later*.
-  *Update* takes a second or two and restarts every open 21Board tab on the new release. The board and its content
-  stay. With *Later*, or no answer, the new release takes over the next time 21Board starts, after every tab or the
-  app has closed. In a kiosk, that's after Quit or a restart. Until then a dot stays on the ▦ buttons and the
-  Settings gear, and Settings opens with *A new version is ready* and *Update now* at the top. After an update, the
-  board says **“Updated to …”** once.
+- Once a new release is saved, open boards say **“A new version of 21Board is ready.”** with *What’s New*, *Update*,
+  and *Later*. *What’s New* opens the list of changes in a new tab and updates in the same tap. *Update* takes a
+  second or two and restarts every open 21Board tab on the new release. The board and its content stay. With *Later*,
+  or no answer, the new release takes over the next time 21Board starts, after every tab or the app has closed. In a
+  kiosk, that's after Quit or a restart. Until then a dot stays on the ▦ buttons and the Settings gear, and Settings
+  opens with *A new version is ready* and *Update now* at the top. After an update, the board says **“Updated to …”**
+  once, with *What’s New*.
 - **Settings → About** shows the release the device is running, by name and build, such as `21Board 2026.11.12-1
   (3fa9c1d2)`. Exported files carry the same text. Ask for it when you need to know which version someone has.
 - **Uploaded without a new stamp?** If step 2 was skipped, devices that have 21Board keep their whole release.
@@ -114,7 +115,7 @@ widget.
 | **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks and First/Then with its cards. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in the top corner above each ▦. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
 | **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen and Board Sync go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
 | **Several tabs** | 21Board tabs and windows on one computer stay in sync. |
-| **Updates** | When a new version is ready, a message offers *Update* or *Later*. *Update* takes a second or two, and the board and its content stay as they are. Otherwise the new version takes over the next time 21Board starts. Until then, a dot shows on ▦ and the Settings gear, and *Update now* is at the top of Settings. After an update, the board says “Updated to …” once. Settings → About shows the version in use. |
+| **Updates** | When a new version is ready, a message offers *What’s New*, *Update*, and *Later*. *What’s New* opens the list of changes in a new tab and updates in the same tap. *Update* takes a second or two, and the board and its content stay as they are. Otherwise the new version takes over the next time 21Board starts. Until then, a dot shows on ▦ and the Settings gear, and *Update now* is at the top of Settings. After an update, the board says “Updated to …” once, with *What’s New*. Settings → About shows the version in use. |
 
 A right-click or a long press shows no browser menu, except on links and in text boxes. Developer mode brings it
 back. District apps and videos keep their own.
@@ -633,8 +634,8 @@ For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes
   *Anyone with the link*, or published to the web. PDFs work as anywhere else.
 - Everything else works as usual: widgets, saving on the device, Board history, and Undo. Widgets can check
   `Board21.context.kiosk`. Without the parameter, or with `?kiosk=no`, nothing changes.
-- Updates arrive as everywhere else. The board offers *Update* or *Later*, and the new version takes over by itself
-  the next time the kiosk starts. See [Deploying](#deploying).
+- Updates arrive as everywhere else. The board offers *Update* or *Later*, with no *What’s New*. The new version takes
+  over by itself the next time the kiosk starts. See [Deploying](#deploying).
 
 **Admin console setup.** It follows Google's documentation and Chromium's source, so try it on one device first.
 

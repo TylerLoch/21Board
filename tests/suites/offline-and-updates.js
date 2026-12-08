@@ -3,8 +3,14 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, fillNote, DEV_WIDGET, eventually, STORAGE_FAULTS, NP_STYLES,
-    storedRecords, release, stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, endWelcome, TESTS_DIR, BASE
+    storedRecords, release, stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, endWelcome, TESTS_DIR, BASE,
+    lockBoard, unlockBoard, setCornerClock
   } = T;
+  // The What’s New page, linked from both update messages. Its address is routed and aborted: no test reaches it.
+  const WHATS_NEW = 'https://static.ccsd21.org/21board/whatsnew/';
+  const toWhatsNew = async c => { const asked = []; await c.route(u => u.hostname === 'static.ccsd21.org', r => { asked.push(r.request().url()); return r.abort('internetdisconnected').catch(() => {}); }); return asked; };
+  // A new tab's opener, as 'none' when the board can't reach it (noopener).
+  const openerOf = t => t ? t.evaluate(() => window.opener === null ? 'none' : 'the board').catch(e => 'unreadable: ' + e.message.split('\n')[0]) : Promise.resolve('');
   return [
   ['Offline', async (browser) => {
     // The offline copy holds the files each widget lists in widgets/registry.js (`files`), with the board's own (sw.js
@@ -474,7 +480,7 @@ module.exports = T => {
       'both tabs then say the new release in Settings, and only its offline copy is kept');
     await settings(a);
     // (Each tab may also say “Updated to TEST-2.” once as it starts again: suite "Updated to:". Any other message counts.)
-    ok((await both(noteText)).join() === 'kept through the update,kept through the update' && (await both(p => p.locator('.win').count())).join() === '2,2' && (await both(p => p.locator('.toast').allTextContents())).every(ts => ts.length <= 1 && ts.every(t => t === 'Updated to TEST-2.')) &&
+    ok((await both(noteText)).join() === 'kept through the update,kept through the update' && (await both(p => p.locator('.win').count())).join() === '2,2' && (await both(p => p.locator('.toast > span').allTextContents())).every(ts => ts.length <= 1 && ts.every(t => t === 'Updated to TEST-2.')) &&
       (await both(p => p.locator('.picker-btn .dot').count())).join() === '0,0' && await a.locator('#settings #st-update').isHidden() && (await both(p => p.evaluate(() => [...document.querySelectorAll('.picker-btn')].map(b => b.getAttribute('aria-label')).join()))).join() === 'Widget Picker,Widget Picker,Widget Picker,Widget Picker',
       'the windows and their content are as they were, and the prompt, the dots and the line in Settings are gone');
     await a.keyboard.press('Escape');
@@ -541,6 +547,121 @@ module.exports = T => {
     ok(took6 < 15000, `Update still reaches every open tab when the release in charge was busy as it was tapped (${typeof took6 === 'number' ? (took6 / 1000).toFixed(1) + ' s' : took6})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
+
+    // ---- What’s New on the new version message: the words, a link to the What’s New page, Update filled with the
+    // accent, then Later. None in kiosk mode or on a locked board. A tap opens the page in a new tab and updates in the
+    // same tap. A release of its own, in a context of its own, with a Dice window for parts().
+    deploy('wn', { version: 'TEST-1', change: marked('w1') });
+    const wurl = BASE + '__site/wn/', werrors = [];
+    const wctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await wctx.addInitScript(STORAGE_FAULTS);
+    const asked = await toWhatsNew(wctx);
+    const boards = [], extra = () => wctx.pages().filter(p => !boards.includes(p));
+    const board = async (q = '') => {
+      const p = await wctx.newPage(); boards.push(p); p.on('pageerror', e => werrors.push(e.message));
+      await p.goto(wurl + q); await p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }); await boardUp(p);
+      return p;
+    };
+    const ready = p => p.waitForFunction(() => !!window.__board21.state.sw.updateReady && !!document.querySelector('#toasts .toast'), null, { timeout: 20000 }).then(() => true, () => false);
+    const msg = p => p.locator('#toasts .toast:not(.out)', { hasText: 'A new version of 21Board is ready.' }).first();
+    // Its parts in order: the words; the link, with its address, target, and rel; each button, filled with the accent or not.
+    const look = p => msg(p).evaluate(t => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.background = 'var(--primary)';
+      const accent = getComputedStyle(probe).backgroundColor; probe.remove();
+      return Array.from(t.querySelectorAll(':scope > span, a, button'), e => {
+        const bg = getComputedStyle(e).backgroundColor;
+        if (e.tagName === 'A') return ['link', e.textContent, e.getAttribute('href'), e.target, e.rel].join(' ');
+        return e.tagName === 'BUTTON' ? e.textContent + (bg !== 'rgba(0, 0, 0, 0)' && bg === accent ? ' filled' : ' plain') : e.textContent;
+      });
+    }, null, { timeout: 5000 }).catch(() => []);
+    const WORDS = 'A new version of 21Board is ready.', LINK = `link What’s New ${WHATS_NEW} _blank noopener`;
+    // Every board tab on that release, in all four parts, with the board up (as allOn above).
+    const allOnW = async (v, ms = 20000) => {
+      const t0 = Date.now(), want = `${v} ${v} ${v} ${v}`;
+      for (;;) {
+        const now = await Promise.all(boards.map(p => parts(p).catch(() => 'starting')));
+        const up = await Promise.all(boards.map(p => p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false)));
+        if (now.every(x => x === want) && up.every(Boolean)) return Date.now() - t0;
+        if (Date.now() - t0 > ms) return `never (${now.join(' | ')})`;
+        await boards[0].waitForTimeout(100);
+      }
+    };
+    const w = await board();
+    await w.evaluate(() => window.__board21.openWidget('dice'));
+    const k = await board('?kiosk=yes');
+    await k.waitForSelector('.win[data-ikey="dice:1"] iframe');
+    deploy('wn', { version: 'TEST-2', change: marked('w2') });
+    await updateCheck(w);
+    await ready(w); await ready(k);
+    const seen = await look(w);
+    ok(seen.join(' | ') === [WORDS, LINK, 'Update filled', 'Later plain'].join(' | '), `the new version message: its words, What’s New linking to the page in a new tab, Update filled with the accent, then Later (${seen.join(' | ')})`);
+    const kiosk = await look(k);
+    ok(seen.includes(LINK) && kiosk.join(' | ') === [WORDS, 'Update filled', 'Later plain'].join(' | '), `kiosk mode: no What’s New, as a kiosk can’t open a tab; Update and Later stay (${kiosk.join(' | ')})`);
+    // Fit: the words may wrap; the link and each button stay whole on one line, inside the message, with nothing over
+    // another, and the message on screen, clear of the corner clocks.
+    const fit = p => msg(p).evaluate(t => {
+      const box = e => e.getBoundingClientRect(), tb = box(t), kids = Array.from(t.querySelectorAll(':scope > span, a, button')), bad = [];
+      if (tb.left < 0 || tb.top < 0 || tb.right > innerWidth || tb.bottom > innerHeight) bad.push('the message off screen');
+      kids.forEach((e, i) => {
+        const r = box(e), name = e.textContent;
+        if (r.left < tb.left - 0.5 || r.right > tb.right + 0.5 || r.top < tb.top - 0.5 || r.bottom > tb.bottom + 0.5) bad.push(name + ' outside');
+        if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(name + ' cut off');
+        if (e.tagName !== 'SPAN') {
+          const range = document.createRange(); range.selectNodeContents(e);
+          if (new Set(Array.from(range.getClientRects(), q => Math.round(q.top))).size > 1) bad.push(name + ' wraps');
+        }
+        for (const f of kids.slice(i + 1)) { const q = box(f); if (r.left < q.right - 0.5 && q.left < r.right - 0.5 && r.top < q.bottom - 0.5 && q.top < r.bottom - 0.5) bad.push(name + ' over ' + f.textContent); }
+      });
+      for (const c of document.querySelectorAll('.corner-clock:not([hidden])')) { const q = box(c); if (q.width && tb.left < q.right && q.left < tb.right && tb.top < q.bottom && q.top < tb.bottom) bad.push('under a corner clock'); }
+      return { n: kids.length, bad };
+    }, null, { timeout: 5000 }).catch(() => ({ n: 0, bad: ['no message'] }));
+    // (The largest Size with Clock in the corner on, where the message has the least room.)
+    for (const sc of [0.5, 2]) {
+      if (sc === 2) await setCornerClock(w, 'on');
+      await w.evaluate(sc => window.__board21.setBoardScale(sc), sc); await w.waitForTimeout(300);
+      const f = await fit(w);
+      ok(f.n === 4 && !f.bad.length, `Size ${sc * 100}%${sc === 2 ? ' with Clock in the corner on' : ''}, 1366 × 768: the new version message’s four parts each show whole inside it (${f.n} parts; ${f.bad.join(', ') || 'all whole'})`);
+    }
+    await w.evaluate(() => window.__board21.setBoardScale(0.8));
+    // A locked board: the link goes with the buttons, when the board locks while it shows and in a message made locked.
+    await lockBoard(w);
+    const locked = await look(w);
+    ok(seen.includes(LINK) && locked.join(' | ') === WORDS, `the board locked while it shows: What’s New goes with Update and Later, and the words stay (${locked.join(' | ')})`);
+    const l = await board();
+    await ready(l);
+    const madeLocked = await look(l);
+    ok(madeLocked.join(' | ') === WORDS, `a tab opened on the locked board: its message shows the words only, with no What’s New (${madeLocked.join(' | ')})`);
+    await unlockBoard(l);
+    await l.close(); boards.splice(boards.indexOf(l), 1);
+    // A tap on What’s New: one new tab asks for the page, with no way back to the board, and every tab starts again on
+    // the new version.
+    const n = await board();
+    await ready(n);
+    await msg(n).locator('a').click({ timeout: 5000 }).catch(() => {});
+    const tookW = await allOnW('w2');
+    await eventually(async () => extra().length > 0 && asked.length > 0, 3000);
+    let opener = await openerOf(extra()[0]);
+    ok(extra().length === 1 && asked[0] === WHATS_NEW && opener === 'none' && tookW < 8000,
+      `What’s New opens the page in one new tab, with no way back to the board, and in the same tap every tab starts again on the new version (${JSON.stringify({ tabs: extra().length, asked, opener, took: tookW })})`);
+    for (const t of extra()) await t.close();
+    asked.length = 0;
+    // The board not all saved: the page still opens, and “Update 21Board now?” asks first.
+    deploy('wn', { version: 'TEST-3', change: marked('w3') });
+    await updateCheck(n);
+    await ready(n);
+    await n.evaluate(() => { window.__same = 1; window.__failPut = 'unnamed'; window.__board21.setRect('dice:1', { x: 140, y: 90, w: 320, h: 260 }); });
+    await n.waitForSelector('.save-note.left:visible');
+    await msg(n).locator('a').click({ timeout: 5000 }).catch(() => {});
+    const asks = await n.waitForSelector('#modal.open h3', { timeout: 8000 }).then(h => h.textContent(), () => 'no question');
+    await eventually(async () => extra().length > 0, 3000);
+    opener = await openerOf(extra()[0]);
+    ok(extra().length === 1 && asked[0] === WHATS_NEW && opener === 'none' && asks === 'Update 21Board now?' && await n.evaluate(() => window.__same === 1),
+      `the board not all saved: What’s New still opens the page, and “Update 21Board now?” asks first (${JSON.stringify({ tabs: extra().length, asked, asks })})`);
+    await n.locator('#modal.open .btn', { hasText: 'Later' }).click().catch(() => {});
+    await n.evaluate(() => { window.__failPut = null; });
+    if (werrors.length) ok(false, 'no page errors: ' + werrors.join(' | '));
+    await wctx.close();
   }],
   ['Updating: never part old and part new', async (browser) => {
     const errors = [];
@@ -929,11 +1050,11 @@ module.exports = T => {
     // Every toast a page shows from its start (window.__said), and on cue (sessionStorage 'test-fake') messages already
     // showing as the board starts: 'nv' (“A new version of 21Board is ready.”) or '3' (three messages).
     const HEAR = () => {
-      window.__said = [];
+      window.__said = []; window.__saidAt = [];
       let fake = null;
       try { fake = window.top === window && sessionStorage.getItem('test-fake'); if (fake) sessionStorage.removeItem('test-fake'); } catch (e) { /* no storage */ }
       new MutationObserver(ms => {
-        for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('toast')) window.__said.push((n.querySelector('span') || n).textContent);
+        for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('toast')) { window.__said.push((n.querySelector('span') || n).textContent); window.__saidAt.push(performance.now()); }
         const host = fake && document.getElementById('toasts');
         if (!host) return;
         for (const t of fake === 'nv' ? ['A new version of 21Board is ready.'] : ['One', 'Two', 'Three']) { const d = document.createElement('div'); d.className = 'toast fake'; d.innerHTML = `<span>${t}</span>`; host.appendChild(d); }
@@ -976,14 +1097,35 @@ module.exports = T => {
     ctx = await device(OLD);
     page = await open(ctx);
     await settle(page);
-    const look = await page.locator('#toasts .toast', { hasText: 'Updated to' }).evaluateAll(ts => ts.map(t => ({ text: t.textContent, buttons: t.querySelectorAll('button').length })));
+    const look = await page.locator('#toasts .toast', { hasText: 'Updated to' }).evaluateAll(ts => ts.map(t => ({ text: t.firstElementChild.textContent, buttons: t.querySelectorAll('button').length,
+      link: Array.from(t.querySelectorAll('a'), a => [a.textContent, a.getAttribute('href'), a.target, a.rel].join(' ')).join() })));
     ok((await said(page)).join(' | ') === NOTE && look.length === 1 && look[0].text === NOTE && look[0].buttons === 0, `a device that last ran another release says “${NOTE}” once as the board opens, with no button (${(await said(page)).join(' | ') || 'nothing'})`);
+    ok(look.length === 1 && look[0].link === `What’s New ${WHATS_NEW} _blank noopener`, `What’s New follows its words, a link to the page in a new tab (${look.length ? look[0].link : 'no message'})`);
     ok(await keptAs(page, v), `and records this release at once (${await kept(page)})`);
-    ok(await eventually(async () => !(await page.locator('#toasts .toast', { hasText: 'Updated to' }).count()), 6000), 'it goes by itself, as other messages do');
+    // It stays 10 seconds, time to tap What’s New, then goes by itself.
+    const shownAt = await page.evaluate(() => window.__saidAt[window.__said.findIndex(t => /^Updated to/.test(t))]);
+    const upFor = ms => page.waitForFunction(([at, ms]) => performance.now() - at >= ms, [shownAt, ms], { polling: 100, timeout: 15000 }).catch(() => {});
+    await upFor(6000);
+    const at6 = await page.locator('#toasts .toast:not(.out)', { hasText: 'Updated to' }).count();
+    await upFor(12000);
+    const at12 = await page.locator('#toasts .toast', { hasText: 'Updated to' }).count();
+    ok(shownAt != null && at6 === 1 && at12 === 0, `it is still there after 6 seconds, and gone by 12 (${at6}, then ${at12})`);
     await page.reload(); await boardUp(page); await settle(page);
     ok(!(await said(page)).length, `a reload says nothing (${(await said(page)).join(' | ') || 'nothing'})`);
     const p2 = await open(ctx); await settle(p2);
     ok(!(await said(p2)).length, `nor does another tab opened after it (${(await said(p2)).join(' | ') || 'nothing'})`);
+    await ctx.close();
+
+    // ---- What’s New on it: a tap opens the page in a new tab, with no way back to the board, and the message goes
+    ctx = await device(OLD);
+    const asked = await toWhatsNew(ctx);
+    page = await open(ctx); await settle(page);
+    const tabs = []; ctx.on('page', t => tabs.push(t));
+    await page.locator('#toasts .toast', { hasText: 'Updated to' }).locator('a').click({ timeout: 5000 }).catch(() => {});
+    await eventually(async () => tabs.length > 0 && asked.length > 0, 3000);
+    const opener = await openerOf(tabs[0]);
+    const gone = await eventually(async () => !(await page.locator('#toasts .toast', { hasText: 'Updated to' }).count()), 2000);
+    ok(tabs.length === 1 && asked[0] === WHATS_NEW && opener === 'none' && gone, `a tap on What’s New opens the page in a new tab, with no way back to the board, and the message goes (${JSON.stringify({ tabs: tabs.length, asked, opener, gone })})`);
     await ctx.close();
 
     // ---- a later release recorded (a device that ran a test build, then this one): said as well
@@ -1048,6 +1190,8 @@ module.exports = T => {
     ctx = await device(OLD);
     page = await open(ctx, BASE + '?kiosk=yes'); await settle(page);
     ok(await page.evaluate(() => document.body.classList.contains('kiosk')) && (await said(page)).join(' | ') === NOTE, `kiosk mode says it too (${(await said(page)).join(' | ') || 'nothing'})`);
+    const kiosk = await page.locator('#toasts .toast', { hasText: 'Updated to' }).evaluateAll(ts => ts.map(t => t.querySelectorAll('a').length));
+    ok(kiosk.join() === '0', `with no What’s New, as a kiosk can’t open a tab (${kiosk.length ? kiosk[0] + ' links' : 'no message'})`);
     await ctx.close();
 
     // ---- the widget dev window and the widget lab: their test board says nothing and records nothing; the board then does
@@ -1085,10 +1229,10 @@ module.exports = T => {
     await page.evaluate(([k, old]) => { localStorage.setItem(k, old); sessionStorage.setItem('test-fake', 'nv'); }, [KEY, OLD]);
     await page.reload(); await boardUp(page);
     await page.locator('#toasts .toast', { hasText: NOTE }).waitFor({ timeout: 5000 }).catch(() => {});
-    const order = await page.locator('#toasts .toast').allTextContents();
+    const order = await page.locator('#toasts .toast > span').allTextContents();
     await page.evaluate(() => Promise.all([window.__board21.closeWin('notes:1'), window.__board21.closeWin('notes:2')]));
     await page.waitForTimeout(400);
-    const after = await page.locator('#toasts .toast:not(.out)').allTextContents();
+    const after = await page.locator('#toasts .toast:not(.out) > span').allTextContents();
     ok(order.join(' | ') === `A new version of 21Board is ready. | ${NOTE}` && after.length === 3 && after[0] === 'A new version of 21Board is ready.' && after.filter(t => /closed\./.test(t)).length === 2 && !after.includes(NOTE),
       `with “A new version of 21Board is ready.” showing, it comes after it; when two more messages come, it goes, not that one (${order.join(' | ')} → ${after.join(' | ')})`);
     await ctx.close();

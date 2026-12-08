@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="55d04fe4">
+<html lang="en" data-build="c0025ea3">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -929,6 +929,14 @@
     body.dark .toast button { color: #1d4ed8; }
     .toast button.quiet { color: #cbd5e1; font-weight: 500; }
     body.dark .toast button.quiet { color: #475569; }
+    /* The main button, filled with the accent (Update), and a link (What's New): underlined, whole on one line. */
+    .toast button.primary, body.dark .toast button.primary { background: var(--primary); color: var(--on-primary); padding: 0 16px; white-space: nowrap; }
+    .toast a { color: #93c5fd; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; flex-shrink: 0; line-height: 32px; padding: 0 10px; border-radius: 16px; }
+    body.dark .toast a { color: #1d4ed8; }
+    .toast a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    /* A message with a link (board.js toast): the link and its buttons stay together, under the words if need be. */
+    .toast.linked { flex-wrap: wrap; row-gap: 4px; }
+    .toast-acts { display: flex; align-items: center; gap: 12px; margin-left: auto; }
     .toast.out { opacity: 0; transform: translateY(8px); transition: all .25s; }
     @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
