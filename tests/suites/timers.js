@@ -328,8 +328,9 @@ module.exports = T => {
     // Start in the other copy: the sound stops, and both go on to the next activity.
     await fB.locator('#btn-playpause').click();
     ok(await eventually(async () => (await audio(fA))[0].state === 'closed'), 'Start in one copy silences the copy that rang');
-    [a, b] = [await look(fA), await look(fB)];
-    ok(/Snack$/.test(a.name) && /Snack$/.test(b.name) && !a.alarm && !b.alarm && a.btn.includes('Pause'), `both go on to the next activity (${a.name} ${a.time} / ${b.name} ${b.time})`);
+    // (The tap's stop silences the first copy before Board Sync brings it the change: wait for it.)
+    ok(await eventually(async () => { [a, b] = [await look(fA), await look(fB)]; return /Snack$/.test(a.name) && /Snack$/.test(b.name) && !a.alarm && !b.alarm && a.btn.includes('Pause'); }),
+      `both go on to the next activity (${a.name} ${a.time} / ${b.name} ${b.time})`);
     await B.close();
 
     // A file made on purpose: whatever it says the Task Timer saved, nothing becomes markup or runs as script.
