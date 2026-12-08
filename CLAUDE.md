@@ -73,3 +73,9 @@ link.
 docs/teacher-guide/ is the Teacher Guide, published at https://claude.ai/artifact/2vXnMT4JJAkm5y6dnjC8YG.
 Every change to the interface, a widget, or how the board behaves updates the guide in the same change: its words and
 the screenshots that show it. Build it, check it, then publish it again to that link. Its README has the steps.
+
+## What's New
+
+docs/whats-new/ is What's New in 21Board?, published at https://claude.ai/artifact/1coqr6JRvdVVL1QtKLCnpr. Teachers
+open it from What's new? at https://static.ccsd21.org/21board/whatsnew/. Every change teachers will notice adds to the
+newest issue in the same change. Build it, check it, then publish it again to that link. Its README has the steps.
