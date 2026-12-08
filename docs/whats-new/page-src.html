@@ -3,7 +3,7 @@
 <style>
 /* VOICE everyday: a note home to teachers, in the Teacher Guide's classroom voice
    IDEA the classroom board again: a chalkboard header announcing the news, then a card for each change
-   PICTURE the new windows themselves, real screenshots of To Do, Noise Meter, and a PDF in the Player, on the board
+   PICTURE the new windows themselves, real screenshots of To Do, and of a Sheet and a PDF in the Player, on the board
    COLOUR the guide's slate chalkboard, chalk, a yellow sticker and note, white cards on the light board
    TYPE Crayon Libre for the chalk headline, Inter for everything else (both bundled, Latin and Cyrillic)
    LAYOUT laptop: headline and lede over the three windows; below, cards with the picture beside the words.
@@ -89,7 +89,7 @@ b { font-weight: 800; color: var(--ui-ink); }
 }
 /* The board on screen: the new windows, as they sit on a light board */
 .screen { margin-top: 18px; background: #0f1412; border-radius: 18px 18px 0 0; padding: 12px 12px 0; box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.25); }
-.wins { background: #f3f4f6; border-radius: 8px 8px 0 0; padding: clamp(8px, 2vw, 22px); display: grid; grid-template-columns: 114fr 140fr 70fr; gap: clamp(6px, 1.4vw, 16px); align-items: center; }
+.wins { background: #f3f4f6; border-radius: 8px 8px 0 0; padding: clamp(8px, 2vw, 22px); display: grid; grid-template-columns: 114fr 130fr 70fr; gap: clamp(6px, 1.4vw, 16px); align-items: center; }
 .wins img { width: 100%; }
 .tray { height: 14px; background: var(--tray); border-radius: 0 0 6px 6px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.12); }
 
@@ -169,12 +169,12 @@ footer.end b { color: var(--ink); font-weight: 700; }
 <header class="hero pad">
   <div class="wrap">
     <div class="title"><img class="logo" src="shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">Issue 1 · <span style="white-space:nowrap">December 4 to 8, 2026</span></div><h1>What’s New<br>in 21Board?</h1></div>
-    <p class="lede">Two new widgets, PDFs and Google files in the Player, and menus that close when you’re done.</p>
+    <p class="lede">A new To Do list, PDFs and Google files in the Player, and menus that close when you’re done.</p>
     <div class="facts"><span>Updates arrive by themselves</span><span>Your boards stay as they are</span></div>
-    <a class="sticker" href="#todo"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Two new widgets!</span></a>
+    <a class="sticker" href="#todo"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meet To Do!</span></a>
     <div class="screen"><div class="wins">
       <img src="shots/w-todo.jpg" width="1120" height="984" alt="A To Do list titled Morning jobs, with Unpack and Morning work checked off.">
-      <img src="shots/w-noise-meter-face.jpg" width="1120" height="802" alt="Noise Meter’s Face look, an amber ring around a face, over Getting loud.">
+      <img src="shots/w-youtube-player-sheet.jpg" width="1098" height="846" alt="A Player showing a Sheet, a reading log with eight students’ minutes for each school day.">
       <img src="shots/w-youtube-player-pdf.jpg" width="818" height="1176" alt="A Player showing page 1 of 3 of a PDF about the water cycle.">
     </div></div>
   </div>
@@ -185,11 +185,11 @@ footer.end b { color: var(--ink); font-weight: 700; }
 <div class="wrap">
 
 <nav class="toc" aria-label="On this page">
-  <a href="#todo">To Do</a><a href="#noise-meter">Noise Meter</a><a href="#player">Player</a><a href="#clock">Clock</a><a href="#menus">Menus</a><a href="#more">And more</a>
+  <a href="#todo">To Do</a><a href="#player">Player</a><a href="#clock">Clock</a><a href="#menus">Menus</a><a href="#more">And more</a>
 </nav>
 
 <section class="block" id="new">
-  <header><h2>Two new widgets</h2><p>Tap [W] to find them in the Widget Picker.</p></header>
+  <header><h2>A new widget</h2><p>Tap [W] to find it in the Widget Picker.</p></header>
 
   <article class="w" id="todo">
     <figure class="shot"><img src="shots/w-todo.jpg" width="1120" height="984" loading="lazy" alt="To Do titled Morning jobs, with five items: Unpack, Morning work, Reading, Clean up, and Line up. Unpack and Morning work are checked, their names faded with a line through them. Each item has its emoji between its box and its name."><img src="shots/w-todo-search.jpg" width="1972" height="1056" loading="lazy" alt="The same list with the emoji picker beside it. Its search box holds Reading, and five books show."></figure>
@@ -197,15 +197,6 @@ footer.end b { color: var(--ink); font-weight: 700; }
       <div class="head">{{icon:todo}}<div><h3>To Do <span class="new">New</span></h3><p>A list for the class, with big boxes to check off.</p></div></div>
       <div><h4>Try it</h4><ol><li>Tap <b>Add item</b> and type. Press Enter for the next one.</li><li>Tap a box to check an item off.</li><li>Check them all, and a 🎉 pops up.</li></ol></div>
       <div><h4>Good to know</h4><ul class="good"><li>An emoji follows each name. Tap it to pick another. The search starts with the item’s name.</li><li>Paste a list, and each line becomes an item.</li><li>The window grows as the list does. Every item always shows.</li><li>Tap ⋯ for <b>Move up</b>, <b>Move down</b>, <b>Remove emoji</b>, and <b>Delete</b>. Or drag ⋯ to move an item.</li><li><b>Title</b> and <b>Numbers</b> are in <b>To Do ⌄</b>.</li><li>Lock the board with <b>Widgets still work</b>, and students can check boxes and nothing else.</li></ul></div>
-    </div>
-  </article>
-
-  <article class="w" id="noise-meter">
-    <figure class="shot two"><img src="shots/w-noise-meter.jpg" width="1120" height="802" loading="lazy" alt="Noise Meter’s Level look: a column filled a little in green, below the Whisper goal, beside a green check and Just right."><img src="shots/w-noise-meter-dial.jpg" width="1120" height="802" loading="lazy" alt="Noise Meter’s Dial look: a needle in the red past the Whisper mark, over Too loud."></figure>
-    <div class="txt">
-      <div class="head">{{icon:noise-meter}}<div><h3>Noise Meter <span class="new">New</span></h3><p>Show how loud the room is.</p></div></div>
-      <div><h4>Try it</h4><ol><li>Open it and tap <b>Start</b>. When the browser asks, choose <b>Allow</b>.</li><li>Pick a <b>Goal</b> in <b>Noise Meter ⌄</b>: <b>Silent</b>, <b>Whisper</b>, <b>Partner voice</b>, or <b>Group voice</b>.</li><li>Pick <b>Level</b>, <b>Face</b>, or <b>Dial</b> in <b>Look</b>.</li></ol></div>
-      <div><h4>Good to know</h4><ul class="good"><li><b>Records nothing.</b> It only measures how loud the room is.</li><li>It waits a moment before it changes, so a dropped book doesn’t count.</li><li><b>Sound</b> plays a chime once when the room gets too loud.</li><li>It shows in the Widget Picker only on a device with a microphone.</li></ul></div>
     </div>
   </article>
 </section>

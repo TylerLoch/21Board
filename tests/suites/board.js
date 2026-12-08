@@ -2324,7 +2324,8 @@ module.exports = T => {
       ['Every change to the interface, a widget or how the board behaves', 'Every change to the interface, a widget, or how the board behaves']]) {
       ok(claude.includes(now) && !claude.includes(was), `CLAUDE.md: “${now}”`);
     }
-    ok(claude.split('Build it, check it, then publish it again to that link.').length === 3, 'CLAUDE.md: “Build it, check it, then publish it”, a sequence, stays as it is');
+    const seq = claude.split('Build it, check it, then publish it again to that link.').length - 1;
+    ok(seq === 3 && !/check it, and then publish/.test(claude), `CLAUDE.md: “Build it, check it, then publish it”, a sequence, stays as it is for the Calculator manual, the Teacher Guide, and What’s New (${seq})`);
 
     // The docs say links keep the menu.
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').replace(/\s+/g, ' '), sdkDoc = fs.readFileSync(path.join(ROOT, 'docs', 'WIDGET-SDK.md'), 'utf8').replace(/\s+/g, ' ');
