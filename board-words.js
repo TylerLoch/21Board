@@ -2111,10 +2111,10 @@ self.BOARD21_WORDS = {
       en: '{name} is updated.' },
 
     // ---- Updates (section 15)
-    'update.ready': { note: 'Message when a new version of 21Board has downloaded. What’s New, Update, and Later sit beside it for 20 seconds.',
+    'update.ready': { note: 'Message when a new version of 21Board has downloaded. What’s new?, Update, and Later sit beside it for 20 seconds.',
       en: 'A new version of 21Board is ready.' },
-    'update.whatsNew': { note: 'Link on the new version message and the Updated to message. Opens the What’s New page in a new browser tab. On the new version message, it also updates 21Board.', max: 12,
-      en: 'What’s New' },
+    'update.whatsNew': { note: 'Link on the new version message, the Updated to message, and beside the version in Settings › About. Opens the What’s New page in a new browser tab. On the new version message, it also updates 21Board.', max: 12,
+      en: 'What’s new?' },
     'update.start': { note: 'Button on the new version message and in the dialog after it. A verb that starts 21Board again on the new version.', max: 12,
       en: 'Update' },
     'update.later': { note: 'Button on the new version message and in the dialog after it. Leaves the update until 21Board next starts.', max: 11,
@@ -2125,7 +2125,7 @@ self.BOARD21_WORDS = {
       en: 'Your latest changes aren’t saved yet. Update now and they’ll be lost.' },
     'update.notSaving': { note: 'Line in the “Update 21Board now?” dialog when this board isn’t saved at all, such as in a private window.',
       en: 'This board isn’t being saved. Update now and it’ll be lost.' },
-    'update.done': { note: 'Message the first time a new version opens. {version} is its number, such as 2026.12.01-46. What’s New sits beside it.', fill: { version: '2026.12.01-46' },
+    'update.done': { note: 'Message the first time a new version opens. {version} is its number, such as 2026.12.01-46. What’s new? sits beside it.', fill: { version: '2026.12.01-46' },
       en: 'Updated to {version}.' },
 
     // ---- Paste and drop (section 15c)
@@ -2164,4 +2164,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.']
 };
-self.BOARD21_WORDS_BUILD = '00746ed4';
+self.BOARD21_WORDS_BUILD = 'af08102d';

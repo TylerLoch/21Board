@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.08-4';
-  const BOARD_BUILD = '00746ed4';
+  const BOARD_BUILD = 'af08102d';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -4259,8 +4259,8 @@
   // Help, first in the row of buttons, opens the Teacher Guide in a new tab. Not in kiosk mode (a kiosk can't open a tab),
   // and never while the board is locked: ▦ doesn't open, and no control works (control).
   const GUIDE_URL = 'https://static.ccsd21.org/21boardguide';
-  // What's New, a link on both update messages (section 15), opens this page in a new tab. Not in kiosk mode, and not
-  // while the board is locked (toast).
+  // What's new?, a link on both update messages (section 15) and beside the version in Settings › About (aboutSettings),
+  // opens this page in a new tab. Not in kiosk mode, and not while the board is locked (toast).
   const WHATS_NEW_URL = 'https://static.ccsd21.org/21board/whatsnew/';
   const Picker = {
     side: null,
@@ -6482,13 +6482,18 @@
   // closed group is still in the page, hidden.
   // opts: sub (a grey line under the name), preview (HTML before the value), valueId, warn (an amber dot, shown while
   // true: something inside needs a look; warnLabel, what a screen reader says for it), inset (drawn indented, with a
-  // line beside it).
+  // line beside it), link ({ label, href }: a link at the end of the grey line, opened in a new tab).
+  // A link can't go in the row's button, where it couldn't be reached or announced. It sits in a layer over the row
+  // (.row-link), laid out as the row is, with all but the link hidden, and only the link takes taps. The grey line
+  // keeps the link's room (.hint-link), so the two wrap alike. A tap anywhere else is the row's.
   function settingsGroup(key, label, value, content, opts = {}) {
-    const open = Settings.groups.has(key), id = 'grp-' + key;
+    const open = Settings.groups.has(key), id = 'grp-' + key, link = opts.sub && opts.link;
     return `<button class="row disc" data-act="group" data-val="${key}" aria-expanded="${open}" aria-controls="${id}">` +
-      `<span class="txt"><span class="lbl">${label}</span>${opts.sub ? `<span class="hint">${opts.sub}</span>` : ''}</span>` +
+      `<span class="txt"><span class="lbl">${label}</span>${opts.sub ? `<span class="hint">${opts.sub}${link ? `<span class="hint-link" data-link="${esc(link.label)}" aria-hidden="true"></span>` : ''}</span>` : ''}</span>` +
       `<span class="val">${'warn' in opts ? `<span class="status-dot warn" id="${id}-warn" role="img" aria-label="${opts.warnLabel || ui.html('settings.needsLook')}"${opts.warn ? '' : ' hidden'}></span>` : ''}${opts.preview || ''}` +
       `${value ? `<span class="v"${opts.valueId ? ` id="${opts.valueId}"` : ''}>${value}</span>` : ''}<span class="chev" aria-hidden="true">${svg('chevRight')}</span></span></button>` +
+      (link ? `<div class="row-link"><div><span class="rl-txt"><span class="rl-lbl">${label}</span><span class="rl-hint">${opts.sub} ` +
+        `<a href="${esc(link.href)}" target="_blank" rel="noopener" data-act="new-tab" data-val="${key}">${esc(link.label)}</a></span></span><span class="rl-chev"></span></div></div>` : '') +
       `<div class="drawer${opts.inset ? ' inset' : ''}" id="${id}" role="group" aria-label="${label}"${open ? '' : ' hidden'}>${content}</div>`;
   }
 
@@ -6578,7 +6583,8 @@
   // bottom: the 21 gear, the team's line, the release (name and build, to read out to IT) and where the work is stored,
   // License (each license's full text opens in place: LicenseText), Credits, and the goat. The two pictures are the
   // district's files exactly as given, in light and dark alike; they and the license texts are part of the offline
-  // copy (sw.js). Nothing in it leaves 21Board (no links: a kiosk can't open them).
+  // copy (sw.js). Nothing in it leaves 21Board. One link beside the version, What's new?, opens the What's New page in
+  // a new tab. Not in kiosk mode, where a tab can't open, nor in the widget dev window.
   // The widget dev window shows only the release and the storage line: in an AI tool's preview it runs on the tool's
   // site, and the pictures and texts would have to come from 21Board's (see FONT_HERE).
   // note: the board isn't being saved (SaveNote), so the storage line is left out.
@@ -6607,7 +6613,8 @@
       <ul class="about-credits">${ABOUT_FONTS.map(([font, maker, license]) => `<li><b>${aboutText(font)}</b> ${aboutText(maker)} <span>${aboutText(license)}</span></li>`).join('')}
         <li>${ui.html('about.trademarks')}</li></ul>
       <img class="about-goat" src="icons/goat.png" alt="${esc(ui('about.goatAlt'))}">`;
-    return settingsGroup('about', ui.html('about.title'), '', content, { sub: ui.html('about.version', { version: BOARD_VERSION }), inset: true });
+    return settingsGroup('about', ui.html('about.title'), '', content, { sub: ui.html('about.version', { version: BOARD_VERSION }), inset: true,
+      link: LAB || KIOSK ? null : { label: ui('update.whatsNew'), href: WHATS_NEW_URL } });
   }
   // About's license texts, read from the offline copy the first time their group opens, then kept for this tab. They
   // are shown as paragraphs that flow to the width of Settings (the files break their lines for a text editor), except
@@ -7121,6 +7128,7 @@
           if (this.groups.has(val)) this.groups.delete(val); else { this.groups.add(val); LicenseText.again(val); }
           this.render();
           break;
+        case 'new-tab': break;   // a group's link (settingsGroup): the browser opens it, and nothing else happens
         case 'theme': updateSettings({ theme: val }); break;
         case 'accent': if (accentKey(val)) updateSettings(accentSet(val)); break;
         case 'accent-custom': this.picker($('#set-accent-custom', this.body)); break;   // (from the keyboard, as Background's, below)
@@ -14043,7 +14051,7 @@
   // Versions. sw.js keeps one complete copy of 21Board for offline use and answers this tab from it; a new
   // version arrives as a whole new copy, which waits. This side of it:
   //   - offers "Update" when a new copy is waiting ("Later" leaves it: it takes over by itself the next time
-  //     21Board starts). "What's New" beside it opens the What's New page in a new tab and updates in the same tap;
+  //     21Board starts). "What's new?" beside it opens the What's New page in a new tab and updates in the same tap;
   //   - starts again when a new copy takes over: "Update" was tapped, in this tab or in another one (a tab
   //     whose board isn't saved is left alone, with "Update" still on offer: nothing is lost unasked);
   //   - says "Updated to …" once, the first time a new version opens (updatedNote);
@@ -14171,7 +14179,7 @@
   //     more. (Two tabs that start at the very same moment may both say it. That is fine.)
   //   - A tab that starts hidden, restored in the background, waits until it is seen.
   //   - It never takes another message's place (toast's minor). With three showing, it waits for the next start.
-  //   - "What's New" beside it opens the What's New page in a new tab. It stays 10 seconds, time to tap that.
+  //   - "What's new?" beside it opens the What's New page in a new tab. It stays 10 seconds, time to tap that.
   //   - Not in test mode (the dev window's board shares this site's storage), where the board isn't saved
   //     (Store.failed), or where storage throws.
   function updatedNote(ranBefore) {

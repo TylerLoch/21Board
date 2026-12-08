@@ -685,6 +685,9 @@ module.exports = T => {
     deploy('about');
     const url = BASE + '__site/about/';
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    // What’s new?, beside the version, opens the What’s New page. Its address is routed and aborted: no test reaches it.
+    const WHATS_NEW = 'https://static.ccsd21.org/21board/whatsnew/', asked = [];
+    await ctx.route(u => u.hostname === 'static.ccsd21.org', r => { asked.push(r.request().url()); return r.abort('internetdisconnected').catch(() => {}); });
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
     await page.goto(url); await boardUp(page);
     await open(page);
@@ -695,6 +698,71 @@ module.exports = T => {
     const adv = await page.evaluate(() => (document.querySelector('#settings [data-act="group"][data-val="advanced"] .hint') || {}).textContent);
     ok(!!a && !a.inAdvanced && adv === 'Widget Picker, clock, size, moving windows, history, backups, developer, erase',
       `the version and the storage line are no longer in Advanced, and Advanced’s grey line lists what it did (“${adv}”)`);
+
+    // ---- What’s new? beside the version: a link to the What’s New page in a new tab, beside the row’s button, never
+    // inside it (a link in a button can’t be reached or announced). A tap on it does nothing else.
+    const LINK = `link What’s new? ${WHATS_NEW} _blank noopener`;
+    const news = p => p.evaluate(W => {
+      const row = document.querySelector('#settings [data-act="group"][data-val="about"]');
+      const all = [...document.querySelectorAll('#settings a')].filter(x => /what’s new/i.test(x.textContent) || x.getAttribute('href') === W), x = all[0];
+      return { n: all.length, link: x ? `link ${x.textContent} ${x.getAttribute('href')} ${x.target} ${x.rel}` : '', inButton: !!x && (!!x.closest('button') || row.contains(x)),
+        shows: !!x && x.getClientRects().length > 0 && getComputedStyle(x).visibility === 'visible' };
+    }, WHATS_NEW);
+    const shown = await news(page);
+    ok(shown.n === 1 && shown.link === LINK && !shown.inButton && shown.shows, `About’s row has What’s new?, a link to the What’s New page in a new tab, beside its button, not inside it (${JSON.stringify(shown)})`);
+    const tabs = [], onTab = t => tabs.push(t);
+    ctx.on('page', onTab);
+    const tapNews = async () => {
+      tabs.length = 0; asked.length = 0;
+      await page.locator('#settings a', { hasText: 'What’s new?' }).click({ timeout: 5000 }).catch(() => {});
+      await eventually(async () => tabs.length > 0 && asked.length > 0, 3000);
+      await page.waitForTimeout(300);
+      const n = tabs.length, opener = n ? await tabs[0].evaluate(() => window.opener === null ? 'none' : 'the board').catch(e => 'unreadable') : '', b = await about(page);
+      for (const t of tabs) await t.close();
+      return { tabs: n, asked: asked[0] || '', opener, about: !b ? 'gone' : b.open && !b.hidden ? 'open' : !b.open && b.hidden ? 'closed' : 'half' };
+    };
+    const taps = [await tapNews()];
+    await open(page, ['about']);
+    taps.push(await tapNews());
+    ctx.off('page', onTab);
+    ok(taps.every(t => t.tabs === 1 && t.asked === WHATS_NEW && t.opener === 'none') && taps.map(t => t.about).join() === 'closed,open',
+      `a tap on What’s new? opens the page in one new tab, with no way back to the board, and leaves About as it was, closed and open (${JSON.stringify(taps)})`);
+    // A tap anywhere else on the row opens and closes About, as before: its name, and the start of its grey line.
+    const turns = [];
+    await page.click('#settings [data-act="group"][data-val="about"] .lbl'); await page.waitForTimeout(250);
+    turns.push((await about(page)).open);
+    const ver = await page.evaluate(() => { const h = document.querySelector('#settings [data-act="group"][data-val="about"] .hint'), r = document.createRange();
+      r.setStart(h.firstChild, 0); r.setEnd(h.firstChild, 3); const q = r.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; });
+    await page.mouse.click(ver.x, ver.y); await page.waitForTimeout(250);
+    turns.push((await about(page)).open);
+    ok(shown.n === 1 && turns.join() === 'false,true', `with What’s new? beside it, a tap on About’s name still closes it, and a tap on its grey line opens it (${turns.map(o => o ? 'open' : 'closed').join(', ')})`);
+    // Fit, at the smallest and the largest Size, from either corner: it shows whole beside or under the version, inside
+    // the row, over nothing else, and clear of About’s name and its chevron.
+    const fit = p => p.evaluate(() => {
+      const row = document.querySelector('#settings [data-act="group"][data-val="about"]'), x = [...document.querySelectorAll('#settings a')].find(e => /what’s new/i.test(e.textContent));
+      if (!row || !x) return null;
+      row.scrollIntoView({ block: 'nearest' });   // (at 200% About starts below the fold)
+      const box = el => { const q = el.getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom }; };
+      const R = box(row), L = box(x), lbl = box(row.querySelector('.lbl')), chev = box(row.querySelector('.chev')), body = box(document.querySelector('#settings .sheet-body'));
+      const over = (m, n) => m.l < n.r - 0.5 && n.l < m.r - 0.5 && m.t < n.b - 0.5 && n.t < m.b - 0.5;
+      const range = document.createRange(); range.selectNodeContents(row.querySelector('.hint').firstChild);
+      const vs = [...range.getClientRects()], v0 = vs[0], v1 = vs[vs.length - 1];
+      const beside = Math.abs((L.t + L.b) / 2 - (v1.top + v1.bottom) / 2) < 2 && L.l >= v1.right, under = Math.abs(L.l - v0.left) < 2 && L.t >= v1.bottom - 1;
+      const hit = document.elementFromPoint((L.l + L.r) / 2, (L.t + L.b) / 2);
+      return { whole: x.getClientRects().length === 1, inside: L.l >= R.l - 0.5 && L.r <= R.r + 0.5 && L.t >= R.t - 0.5 && L.b <= R.b + 0.5 && L.l >= body.l && L.r <= body.r && L.t >= body.t && L.b <= body.b,
+        label: over(L, lbl), chev: over(L, chev), at: beside ? 'beside' : under ? 'under' : 'neither', top: hit === x || x.contains(hit) };
+    });
+    const sits = [];
+    for (const scale of [0.5, 2]) for (const side of ['left', 'right']) {
+      await shut(page);
+      await page.evaluate(s => window.__board21.setBoardScale(s), scale); await page.waitForTimeout(150);
+      await open(page, [], side);
+      sits.push({ at: `${scale * 100}% ${side}`, f: await fit(page) });
+    }
+    await shut(page);
+    await page.evaluate(() => window.__board21.setBoardScale(0.8));
+    const misfit = sits.filter(x => !x.f || !x.f.whole || !x.f.inside || x.f.label || x.f.chev || x.f.at === 'neither' || !x.f.top);
+    ok(!misfit.length, `at Size 50% and 200%, from either corner, What’s new? shows whole beside or under the version, inside the row, over nothing else (${misfit.length ? JSON.stringify(misfit) : sits.map(x => `${x.at}: ${x.f.at}`).join(', ')})`);
     await open(page, ['about']);
     a = await about(page);
     let miss = a ? inOrder(a.text, MARKS) : 'no About';
@@ -814,6 +882,8 @@ module.exports = T => {
     a = await about(k);
     miss = a ? inOrder(a.text, MARKS) : 'no About';
     ok(!miss && a.afterAdvanced && a.links === 0, `kiosk mode: the same About below Advanced, with no links out (${miss || a.parts.length + ' parts'})`);
+    const kioskNews = await news(k), kioskLine = await k.evaluate(() => document.querySelector('#settings [data-act="group"][data-val="about"] .hint').innerText);
+    ok(shown.link === LINK && kioskNews.n === 0 && kioskLine === `Version ${VERSION}`, `and no What’s new?, as a kiosk can’t open a tab: its grey line is the version alone (“${kioskLine}”, ${kioskNews.n} links)`);
     await k.close();
     await ctx.close();
 
@@ -873,6 +943,8 @@ module.exports = T => {
     });
     ok(!!labAbout && labAbout.after === 'grp-advanced' && labAbout.sub === `Version ${VERSION}` && !labAbout.imgs && !labAbout.groups && /^21Board \S+ \([0-9a-f]{8}\) · Widget SDK protocol 1 Your work is stored only on this device\.$/.test(labAbout.text),
       `the widget dev window: a short About below Advanced, the version and the SDK protocol, no pictures (${JSON.stringify(labAbout)})`);
+    const labNews = board && await board.evaluate(() => [...document.querySelectorAll('#settings a')].filter(x => /what’s new/i.test(x.textContent) || /whatsnew/.test(x.getAttribute('href') || '')).length);
+    ok(shown.link === LINK && labNews === 0, `and no What’s new? beside its version (${labNews} links)`);
     await lab.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
