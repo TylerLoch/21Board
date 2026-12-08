@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.07-7';
-  const BOARD_BUILD = '6200f6e8';
+  const BOARD_BUILD = '6dc34ad7';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -14492,7 +14492,8 @@
     },
     // What a window's widget didn't take (the SDK passes it on): as on the board. A picture dropped opens beside that
     // window; a .21board file dropped imports. A link pasted there (text: the SDK passes one only) may be a video's. (A
-    // paste is for the window selected: a tap on a title bar leaves the keyboard where it was.)
+    // paste is for the window selected: a tap on a title bar leaves the keyboard where it was. Other text pasted on the
+    // board goes to that window: init.)
     fromWin(w, files, reason, text) {
       const f = files[0];
       if (reason === 'drop' && f && typeof f.text === 'function' && /\.21board$|\.json$/i.test(f.name || '')) importFile(f);
@@ -14529,8 +14530,12 @@
       document.addEventListener('paste', e => {
         const t = e.target;
         if (e.defaultPrevented || $('#modal.open') || SetupUI.on || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
-        const dt = e.clipboardData;
-        if (this.open(dt && dt.files, 'paste', null, S.focused && S.wins.get(S.focused)) || (dt && this.openLink(dt.getData('text/plain'), 'paste', null, S.focused && S.wins.get(S.focused)))) e.preventDefault();
+        const dt = e.clipboardData, into = S.focused && S.wins.get(S.focused);
+        if (this.open(dt && dt.files, 'paste', null, into) || (dt && this.openLink(dt.getData('text/plain'), 'paste', null, into))) { e.preventDefault(); return; }
+        // Other text, with a window selected: that window's, as if pasted into it (the SDK's 'paste'). To Do makes an item of
+        // each line.
+        const text = dt && !(dt.files && dt.files.length) ? dt.getData('text/plain') : '';
+        if (text && text.trim() && into && into.connected && !into.widget.sealed) { into.post('paste', { text }); e.preventDefault(); }
       });
     }
   };

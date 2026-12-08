@@ -117,6 +117,7 @@
   /* A dragged item: lifted over the others, with a soft shadow. The others slide aside to show where it lands. */
   #list.sorting .row:not(.lifted) { transition: transform 150ms ease; }
   .row.lifted { z-index: 3; box-shadow: 0 calc(var(--f) * .12) calc(var(--f) * .5) rgba(0, 0, 0, .28); }
+  [data-b21-theme="dark"] .row.lifted { box-shadow: 0 0 0 1px var(--b21-border), 0 calc(var(--f) * .12) calc(var(--f) * .5) rgba(0, 0, 0, .6); }   /* (a soft shadow hardly shows on the dark window) */
 
   /* Add item, the list's last row. Its + sits in the checkbox's column, under the boxes. */
   #add { display: flex; align-items: stretch; width: 100%; text-align: left; color: var(--b21-accent); font-weight: 650; box-shadow: 0 -1px 0 var(--b21-border); }
@@ -610,7 +611,9 @@
   list.addEventListener('pointerdown', e => {
     const more = !locked && !press && e.button === 0 && e.target.closest && e.target.closest('.more');
     if (!more) return;
-    e.preventDefault();   // (the keyboard stays where it was)
+    e.preventDefault();   // (a name typed in keeps the keyboard)
+    // With the keyboard on the board, it comes into the window, so Escape reaches a drag. (Not into a name typed in before.)
+    if (!document.hasFocus()) { const a = document.activeElement; if (a && a !== body && a.blur) a.blur(); window.focus(); }
     try { more.setPointerCapture(e.pointerId); } catch (err) { /* (a pointer already gone) */ }
     press = { li: more.closest('.row'), more, pid: e.pointerId, x: e.clientX, y: e.clientY, lifted: false, done: false };
     more.classList.add('pressed');
@@ -698,9 +701,11 @@
 
   // ---- Pasted lines become items. In a name, a paste with a line break: the first line goes in at the caret, and each
   // other line is a new item after it. In the title: the first line goes in the title, and the others are items at the
-  // top. Anywhere else: every line is an item at the end, even one. One link alone, a picture, or a file stays the
+  // top. Anywhere else: every line is an item at the end, even one, as is text pasted on the board while the window is
+  // selected (the board passes it on). One link alone, with or without its https://, a picture, or a file stays the
   // board's (the SDK sends it on). Locked: nothing.
   const LINES = /\r\n|[\n\r\u2028\u2029]/;
+  const LINK = /^(?:https?:\/\/\S+|www\.\S+|(?:[a-z\d-]+\.)+[a-z]{2,}\/\S*)$/i;   // (such as youtu.be/… or www.youtube.com/…: the board's to open)
   // A bullet, a number such as 1. 2) (3), or a checkbox such as ☐ or [x], at a line's start, with its space.
   const MARK = /^(?:[•◦▪‣·–—]\s*|[-*+](?:\s+|$)|\d{1,3}[.)](?:\s+|$)|\(\d{1,3}\)(?:\s+|$)|[☐☑✓✔]\s*|\[[ xX]?\](?:\s+|$))/;
   const graphemes = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
@@ -735,7 +740,7 @@
     if (locked || e.defaultPrevented || !dt) return;
     if ((dt.files && dt.files.length) || Array.from(dt.items || []).some(x => x.kind === 'file')) return;
     const raw = String(dt.getData('text/plain') || ''), lines = raw.split(LINES);
-    const a = document.activeElement, name = a && a.classList && a.classList.contains('name') && list.contains(a) ? a : null;
+    const a = e.target, name = a && a.classList && a.classList.contains('name') && list.contains(a) ? a : null;
     if (name || a === titleEl) {
       if (lines.length < 2) return;   // (one line: the browser's own paste)
       e.preventDefault();
@@ -743,7 +748,7 @@
       return;
     }
     const t = raw.trim(), made = lines.map(cleanLine).filter(Boolean);
-    if (!made.length || /^https?:\/\/\S+$/i.test(t)) return;
+    if (!made.length || LINK.test(t)) return;
     e.preventDefault();
     const add = itemsOf(made);
     if (!add.length) return;
@@ -837,12 +842,13 @@
   let fitMode = null, fitCheck = false, fitQueued = false, held = null;
   let lastW = -1, lastH = -1, lastZ = -1, lastB = -1;
   let grow = null, growSeq = 0;   // the window's own growth, asked of the board: { seq, w, from, want, timer }
+  let listAt = -1e9;   // when the list last changed, here or from another tab or device
   const higher = (a, b) => (!a ? b : !b ? a : RANK[a] >= RANK[b] ? a : b);
   // how: 'pick' a new list's size (load, a teacher's resize), 'grow' the window for a change to the list, 'keep' the
   // list's size, or 'check' the window's size (a resize: the teacher's, or the window's own growth).
   function fitSoon(how = 'keep') {
     if (how === 'check') fitCheck = true;
-    else { if (how === 'grow') changed = true; fitMode = higher(fitMode, how); }
+    else { if (how === 'grow') { changed = true; listAt = performance.now(); } fitMode = higher(fitMode, how); }
     if (!fitQueued) { fitQueued = true; requestAnimationFrame(runFit); }
   }
   function runFit() {
@@ -856,6 +862,12 @@
         // needs more). Part of it: the board's bottom edge, so the text shrinks just enough.
         clearTimeout(g.timer); grow = null;
         how = higher(higher(how, held), innerHeight >= g.want - 1 ? 'grow' : 'keep'); held = null;
+      } else if (innerWidth === lastW && innerHeight > lastH && zoom() === lastZ && boardW() === lastB && performance.now() - listAt < 1500 && outgrew()) {
+        // Only taller, just as the list changed and needed more room than it had: the growth another tab or device asked
+        // for the same change, as its content came. The list keeps its size here too. (A teacher's drag ends with a new
+        // size: resizeend.)
+        if (g) { clearTimeout(g.timer); grow = null; }
+        how = higher(higher(how, held), 'grow'); held = null;
       } else { if (g) { clearTimeout(g.timer); grow = null; } held = null; how = 'pick'; }
     }
     if (!how) return;
@@ -890,6 +902,13 @@
     return k;
   }
   const fits = f => { body.style.setProperty('--f', f + 'px'); return scroller.scrollHeight <= scroller.clientHeight + 0.5; };
+  // The list at its size needs more room than the window had before it grew (lastH): its rows, title, and Add item.
+  const outgrew = () => {
+    if (listF == null) return false;
+    body.style.setProperty('--f', listF + 'px');
+    const cs = getComputedStyle(scroller), h = [head, list, addBtn].reduce((t, e) => t + e.getBoundingClientRect().height, 0) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    return h > scroller.clientHeight - (innerHeight - lastH) + 0.5;
+  };
   function apply(f) {
     body.style.setProperty('--f', f + 'px');
     body.dataset.f = f; body.dataset.listF = listF;
@@ -941,7 +960,7 @@
     if (!W || !H) return null;
     const n = items.length;
     // The checkbox's column at size f: its number (with Numbers on) and box, and at least 44 screen px wide.
-    const checkW = f => Math.max((K.padx + K.box + K.gap1) * f + (numbersOn() ? (nk + K.numgap) * f : 0), hit);
+    const checkW = (f, num = numbersOn()) => Math.max((K.padx + K.box + K.gap1) * f + (num ? (nk + K.numgap) * f : 0), hit);
     // A row's width beside its name at size f: the checkbox, the emoji, and ⋯'s room (as the CSS draws them).
     const beside = f => checkW(f) + (config.emoji ? Math.max(K.emocol * f, hit - K.gap2 * f) + K.gap2 * f : 0)
       + (locked ? K.padx * f : Math.max(K.slot * f, hit));
@@ -956,9 +975,10 @@
     if (config.title && title) { const w = wordW(title, 800) * tk; if (w) { const f = across(w, f => K.padx * 2 * f); if (f >= floor) wordF = Math.min(wordF, f); } }
     let lineF = Infinity;
     for (const it of items) if (short(it.name)) { const b = across(textW(it.name.trim(), 700)); if (b >= floor) lineF = Math.min(lineF, b); }
-    // Add item's words on one line: beside the +, and past the emoji's column once there are items.
+    // Add item's words on one line: beside the +, and past the emoji's column and the numbers' once there are items. (Counted
+    // in an empty list too, so the first item keeps them on one line.)
     if (!locked) {
-      const side = f => checkW(f) + K.padx * f + (config.emoji && n ? Math.max(K.emocol * f, hit - K.gap2 * f) + K.gap2 * f : 0);
+      const side = f => checkW(f, !!config.numbers) + K.padx * f + (config.emoji ? Math.max(K.emocol * f, hit - K.gap2 * f) + K.gap2 * f : 0);
       const b = across(textW(addBtn.querySelector('.words').textContent, 650) * .86, side);
       if (b >= floor) lineF = Math.min(lineF, b);
     }
@@ -980,16 +1000,18 @@
 
   // ---- The board.
   let cornersWere = '';
-  // The board's ▦ buttons, clock, or padlocks over the window: the list keeps clear of them. Filling the board, and
-  // also when a list grows down into a corner of the board.
+  // The board's own buttons over the window: the list keeps clear of them. The ▦ buttons and the clock over its bottom
+  // corners in any window, so a list grown down to the board's bottom edge ends above them. The padlocks over its top
+  // corners only while it fills the board, so locking never moves the rows.
   function corners(info) {
-    const c = info && info.corners;
-    const low = (c && (c.left || c.right) ? c.height : 0) + 'px', top = (c && c.top && (c.top.left || c.top.right) ? c.top.height : 0) + 'px';
+    const c = info && info.corners, full = !!(info && info.maximized);
+    const low = (c && (c.left || c.right) ? c.height : 0) + 'px', top = (full && c && c.top && (c.top.left || c.top.right) ? c.top.height : 0) + 'px';
     body.style.setProperty('--low', low); body.style.setProperty('--top', top);
     const was = cornersWere; cornersWere = low + ' ' + top;
     return was !== cornersWere;
   }
   Board21.on('resize', info => { focused = !!info.focused; body.classList.toggle('focused', focused); if (corners(info)) fitSoon('keep'); fitSoon('check'); });
+  Board21.on('resizeend', () => fitSoon('pick'));   // (only a teacher's drag sends it: the list's size is picked again)
   Board21.on('focus', () => { focused = true; body.classList.add('focused'); });
   Board21.on('blur', () => { focused = false; body.classList.remove('focused'); setActive(null); closeConfirm(); });
   Board21.on('lock', on => { locked = !!on; abortDrag(); if (locked) { setActive(null); confirmEl.hidden = true; if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur(); } render('keep'); });

@@ -79,6 +79,7 @@
   var pending = {};
   var menuItems = [];
   var heldFiles = [];   // 'file' events that came before any listener: given to the first one (see on)
+  var boardPaste = false;   // while a paste from the board (its 'paste' message) goes to the page: not passed back
   var readyResolve;
   var readyPromise = new Promise(function (r) { readyResolve = r; });
 
@@ -886,6 +887,19 @@
         if ((listeners.file || []).length) emit('file', f[0], f[1]); else heldFiles.push(f);
         break;
       }
+      // Text pasted on the board while this window was selected, which the board didn't open itself: a paste on the page,
+      // as if pasted here. (Not passed back to the board if the widget doesn't take it.)
+      case 'paste': {
+        if (typeof m.text !== 'string' || !m.text || typeof DataTransfer !== 'function') break;
+        try {
+          var dt = new DataTransfer();
+          dt.setData('text/plain', m.text);
+          var pe = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+          boardPaste = true;
+          (document.body || document.documentElement).dispatchEvent(pe);
+        } catch (err) { /* (a browser that can't make one) */ } finally { boardPaste = false; }
+        break;
+      }
       // The Timers and Task Timers on the page, for the built-in Traffic Light and Clock:
       // [{ id, endsAt, remaining, warnMs }].
       case 'timers':
@@ -1063,7 +1077,7 @@
     var hasFiles = function (dt) { return !!dt && Array.prototype.indexOf.call(dt.types || [], 'Files') >= 0; };
     var typing = function (el) { return !!el && el.nodeType === 1 && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)); };
     window.addEventListener('paste', function (e) {
-      if (e.defaultPrevented || typing(e.target) || typing(document.activeElement)) return;
+      if (boardPaste || e.defaultPrevented || typing(e.target) || typing(document.activeElement)) return;
       var files = filesOf(e.clipboardData), text = files.length || !e.clipboardData ? '' : String(e.clipboardData.getData('text/plain') || '').trim();
       if (files.length) post('paste', { files: files });
       else if (text && text.length <= 2000 && !/\s/.test(text)) post('paste', { files: [], text: text });

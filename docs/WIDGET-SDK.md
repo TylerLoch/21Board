@@ -316,7 +316,9 @@ Tapping anywhere in your widget brings its window to the front.
 the board. So does a dropped file. A picture, video link, or Google Slides link opens in a new Player, and a `.21board`
 file imports. In a widget uploaded in Developer mode, they do nothing. A dropped file never
 opens in place of your widget. To take them yourself, call `preventDefault()` in a `paste` or `drop` listener on the
-document or an element.
+document or an element. Other text pasted on the board while your window is selected comes to your page as a `paste`
+event on its body, as if pasted there. To Do makes an item of each line. If you don't take it, nothing happens. An older
+21Board doesn't send it.
 
 **Right-click.** The SDK turns off the browser's menu in your widget, except on links, in text boxes, in Developer
 mode, and in the dev window. To show a menu of your own, listen for `contextmenu` and call `preventDefault()`.

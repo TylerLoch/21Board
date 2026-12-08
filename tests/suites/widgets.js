@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, driveDevice, linkFolder, addWin, heard, eventually,
     release, stamped, STAMPED, boardUp, endWelcome, contrast, wordsOf, pictureCards, setLanguage, fillNote, leftovers, BASE, setCornerClock, lockBoard, unlockBoard,
-    drawPic, picFile, copyPic, sendFiles, picWins, syncDev, deliver, exchange, readPhotos, ownJSON, ikOf, saveData
+    drawPic, picFile, copyPic, copyText, sendFiles, picWins, syncDev, deliver, exchange, readPhotos, ownJSON, ikOf, saveData
   } = T;
   // A window's menu as one line: a line as —, a heading in [ ], a row of swatches in { }, ✓ where ticked, (off) where greyed.
   // (A no-break space reads as a space.)
@@ -3191,7 +3191,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     const errors = [];
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
     const { ctx, p, k } = await tdBoard(browser, errors);
-    const EN = wordsOf('todo', 'en'), MENU = key => (EN.table.board[key] || {}).en;
+    const EN = wordsOf('todo', 'en'), MENU = key => EN.table.board[key].en;
     const LONG = 'Put your library book back on the cart by the door';
     const tap = async i => { await ftTap(p, k, tdBox(i)); await p.waitForTimeout(450); };   // (a second tap within 350 ms is the same tap)
     const custom = async hex => {
@@ -3374,7 +3374,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
   ['To Do on a locked board: with Widgets still work a tap on the box checks it and nothing else does, and Lock everything checks nothing', async (browser) => {
     const errors = [];
     const { ctx, p, k } = await tdBoard(browser, errors);
-    const EN = wordsOf('todo', 'en'), MENU = key => (EN.table.board[key] || {}).en;
+    const EN = wordsOf('todo', 'en'), MENU = key => EN.table.board[key].en;
     await ftSize(p, k, 640, 480);
     await ftPut(p, k, TD_LIST()); await p.waitForTimeout(400);
     const tap = async i => { await ftTap(p, k, tdBox(i)); await p.waitForTimeout(450); };
@@ -3541,6 +3541,51 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       ok(g.rows.length === LONG.length && Math.abs(g.win.h - (MIN.h + 40)) <= 0.5 && g.whole, `${LONG.length} items loaded at ${MIN.w} × ${MIN.h}: the window keeps its size (${Math.round(g.win.w)} × ${Math.round(g.win.h - 40)}), and all of them show at ${g.f} px (${g.whole})`);
     });
 
+    // ---- In a second tab of the board, the items added in the first grow the window there too, and nothing moves.
+    await part('a second tab', async () => {
+      await clear(); await place({ x: 40, y: 40, w: 640, h: 520 });
+      const q = await ctx.newPage(); q.on('pageerror', e => errors.push('second tab: ' + e.message));
+      await q.goto(BASE); await boardUp(q);
+      await eventually(() => q.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected && w.menuItems.length); }, k));
+      await p.bringToFront(); await p.waitForTimeout(500);
+      const steps = [];
+      let was = await tdSettle(q, k);
+      await ftTap(p, k, '#add');
+      for (let i = 0; i < 6; i++) {
+        if (i) await p.keyboard.press('Enter');
+        await p.keyboard.type(TD_NAMES[i]);
+        await tdSettle(p, k); await p.waitForTimeout(500);
+        const now = await tdSettle(q, k);
+        steps.push({ n: now.rows.length, still: tdStill(was, now), grew: now.win.h - was.win.h, f: now.f, whole: now.whole });
+        was = now;
+      }
+      await p.keyboard.press('Escape');
+      await q.close();
+      ok(steps.length === 6 && steps.every(x => x.still && x.whole) && steps.some(x => x.grew > 0.5), `in a second tab, each item added in the first keeps every row where it was and the text’s size there too (${say(steps)})`);
+    });
+
+    // ---- Near the board's top corner: locking the board moves nothing.
+    await part('locked near a corner', async () => {
+      await place({ x: 8, y: 8, w: 640, h: 520 });
+      const was = await tdSettle(p, k);
+      await lockBoard(p, 'widgets'); await p.waitForTimeout(600);
+      const now = await tdSettle(p, k);
+      await unlockBoard(p); await p.waitForTimeout(400);
+      ok(now.rows.length === was.rows.length && tdStill(was, now), `near the board’s top-left corner, locking the board moves no row (${now.rows.map((r, i) => Math.round(r[1] - was.rows[i][1])).join(', ')} px)`);
+    });
+
+    // ---- Русский, in a new list in the usual window: Add item stays on one line once the first items come.
+    await part('Русский', async () => {
+      await clear(); await place({ x: 40, y: 40, w: 640, h: 520 });
+      await setLanguage(p, k, 'ru'); await p.waitForTimeout(800);
+      await ftTap(p, k, '#add');
+      for (const [i, name] of ['Обед', 'Чтение'].entries()) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(name); }
+      await p.keyboard.press('Escape');
+      await tdSettle(p, k);
+      const lines = await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => { const g = document.createRange(); g.selectNodeContents(document.querySelector('#add .words')); return new Set([...g.getClientRects()].filter(q => q.width > 0.5).map(q => Math.round(q.top))).size; });
+      ok(lines === 1, `in Русский, Add item stays on one line once there are items (${lines} lines)`);
+    });
+
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
   }],
@@ -3590,8 +3635,8 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     ok(!!a && s.items.map(x => x.name).join(' | ') === 'Read | Line up | Snack' && tdNames(L) === 'Read | Line up | Snack' && await menu() === null && await where() === win0,
       `a drag of the third item’s ⋯ above the first moves it there and saves the order (${s.items.map(x => x.name).join(' | ')}); no menu opens, and the window stays put`);
 
-    // ---- Escape mid-drag puts it back and saves nothing.
-    await frame.evaluate(() => window.focus());
+    // ---- Escape mid-drag puts it back and saves nothing, with the keyboard on the board before the drag.
+    await p.mouse.click(1250, 690); await p.waitForTimeout(300);
     const b = await ftAt(p, k, '#list .row:nth-child(1) .more'), n0 = await saves(), s0 = JSON.stringify(await tdSaved(p, k));
     if (b) {
       await p.mouse.move(b.x, b.y); await p.mouse.down();
@@ -3601,7 +3646,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     }
     s = await tdSaved(p, k); L = await tdLook(p, k);
     ok(!!b && JSON.stringify(s) === s0 && await saves() === n0 && tdNames(L) === 'Read | Line up | Snack' && await menu() === null && await where() === win0,
-      `Escape mid-drag puts the item back and saves nothing (${tdNames(L)}; ${await saves() === n0 ? 'no save' : 'SAVED'})`);
+      `Escape mid-drag puts the item back and saves nothing, after a tap on the board (${tdNames(L)}; ${await saves() === n0 ? 'no save' : 'SAVED'})`);
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
   }],
@@ -3661,7 +3706,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     const paste = text => sendFiles(p, k, 'paste', [], { text });
     const list = s => (s ? s.items : []).map(x => (x.emoji ? x.emoji + ' ' : '') + x.name).join(' | ');
     const suggested = names => frame.evaluate((html, names) => Promise.all(names.map(n => Board21.suggestEmoji(n))), names);
-    const blur = () => frame.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); window.focus(); });
+    const blur = () => frame.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
     await ftSize(p, k, 640, 480);
     await ftPut(p, k, TD_LIST()); await p.waitForTimeout(400);
 
@@ -3694,17 +3739,23 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     });
 
-    // ---- With nothing typed in: the lines go at the end, even one. One link alone stays the board's.
+    // ---- With nothing typed in: the lines go at the end, even one, pasted with Ctrl+V after a tap on the board and one on
+    // the window's title bar (the keyboard stays on the board). One link alone stays the board's, with or without its https://.
     await part('nothing typed in', async () => {
-      await blur(); await p.waitForTimeout(200);
+      await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+      await p.mouse.click(1250, 690); await p.waitForTimeout(200);   // (the keyboard on the board)
+      const bar = await p.locator(`.win[data-ikey="${k}"] .win-title`).boundingBox();
+      await p.mouse.click(bar.x + bar.width * 0.7, bar.y + bar.height / 2); await p.waitForTimeout(300);
       const n = (await tdSaved(p, k)).items.length;
-      const took = await paste('Spelling\nGym'), one = await paste('Writing');
-      await p.waitForTimeout(800);
+      for (const t of ['Spelling\nGym', 'Writing']) { await copyText(p, t); await p.keyboard.press('Control+V'); await p.waitForTimeout(600); }
+      await p.waitForTimeout(400);
       let s = await tdSaved(p, k);
-      ok(took && one && s.items.length === n + 3 && s.items.slice(-3).map(x => x.name).join(' | ') === 'Spelling | Gym | Writing', `with nothing typed in, pasted lines go at the end, even one (${list(s)})`);
-      const link = await paste('https://example.com/lesson'); await p.waitForTimeout(400);
+      ok(s.items.length === n + 3 && s.items.slice(-3).map(x => x.name).join(' | ') === 'Spelling | Gym | Writing', `with the window selected by its title bar, Ctrl+V puts pasted lines at the end, even one (${list(s)})`);
+      const links = [];
+      for (const t of ['https://example.com/lesson', 'example.com/lesson', 'www.example.com']) links.push(await paste(t));
+      await p.waitForTimeout(400);
       s = await tdSaved(p, k);
-      ok(!link && s.items.length === n + 3, `one link alone isn’t taken, so it goes to the board (${link ? 'taken' : 'not taken'}, ${s.items.length} items)`);
+      ok(links.every(x => !x) && s.items.length === n + 3, `one link alone isn’t taken, with or without its https://, so it goes to the board (${links.map(x => (x ? 'taken' : 'not taken')).join(', ')}; ${s.items.length} items)`);
     });
 
     // ---- Past 60: the rest are dropped, and the board says so.
