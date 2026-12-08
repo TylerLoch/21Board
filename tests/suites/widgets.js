@@ -3691,17 +3691,18 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
 
     // ---- Every link breaks in its own row, even one that could stay whole at a smaller size: its row grows taller, and the
     // text keeps the size it has without it. Alone and in a name, the bare, www., and https:// forms, with a period after
-    // it, and in brackets. Long real words stay whole beside them. The usual width, a wide window, and the smallest. Then,
+    // it, and in brackets. A web address without a path, and an email, count too. Long real words stay whole beside them. The usual width, a wide window, and the smallest. Then,
     // resized with a link there, as by the teacher: a new item keeps the text's size and grows the window by its row.
     const DOCS = 'docs.google.com/document/d/1PMg4nqUaJc9xYzAbCdEfGhIjKlMnOpQrStUvWxYz0123456/edit', CLS = 'classroom.google.com/c/NjI0MjM1';
     const LINKS = {
       alone: [CLS, DOCS],
       'in a name': [`Read ${DOCS}`, `Post it on ${CLS} today`],
-      forms: [`See ${CLS}.`, 'www.youtube.com/watch?v=dQw4w9WgXcQ', `https://${CLS}`, 'Watch (youtu.be/dQw4w9WgXcQ)']
+      forms: [`See ${CLS}.`, 'www.youtube.com/watch?v=dQw4w9WgXcQ', `https://${CLS}`, 'Watch (youtu.be/dQw4w9WgXcQ)'],
+      'addresses and emails': ['Go to classroom.google.com', 'Go to classroom.google.com.', 'Email ms.lee@example.org']
     };
     const REAL = ['Handwriting', 'Математика', 'Прибирання'];
-    const linky = s => /\.(com|be)\//.test(s), linkWord = b => linky(b.slice(0, b.indexOf(' (')));   // (tdBroken: 'word (name)')
-    for (const [w, h, sets] of [[640, 300, ['alone', 'in a name', 'forms']], [1000, 400, ['alone', 'in a name']], [MIN.w, MIN.h, ['alone', 'in a name', 'forms']]]) {
+    const linky = s => /\.(com|be)\/|classroom\.google\.com|@example\.org/.test(s), linkWord = b => linky(b.slice(0, b.indexOf(' (')));   // (tdBroken: 'word (name)')
+    for (const [w, h, sets] of [[640, 300, ['alone', 'in a name', 'forms', 'addresses and emails']], [1000, 400, ['alone', 'in a name']], [MIN.w, MIN.h, ['alone', 'in a name', 'forms', 'addresses and emails']]]) {
       await part(`links, ${w} wide`, async () => {
         await clear(); await place({ x: 40, y: 40, w, h: h + 40 });
         await ftPut(p, k, wlist(REAL));
@@ -4032,6 +4033,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
 
     // ---- With nothing typed in: the lines go at the end, even one, pasted with Ctrl+V after a tap on the board and one on
     // the window's title bar (the keyboard stays on the board). One link alone stays the board's, with or without its https://.
+    // A web address with no path, or an email, alone is an item.
     await part('nothing typed in', async () => {
       await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
       await p.mouse.click(1250, 690); await p.waitForTimeout(200);   // (the keyboard on the board)
@@ -4047,6 +4049,12 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       await p.waitForTimeout(400);
       s = await tdSaved(p, k);
       ok(links.every(x => !x) && s.items.length === n + 3, `one link alone isn’t taken, with or without its https://, so it goes to the board (${links.map(x => (x ? 'taken' : 'not taken')).join(', ')}; ${s.items.length} items)`);
+      const plain = [];
+      for (const t of ['classroom.google.com', 'ms.lee@example.org']) plain.push(await paste(t));
+      await p.waitForTimeout(400);
+      s = await tdSaved(p, k);
+      ok(plain.every(Boolean) && s.items.slice(-2).map(x => x.name).join(' | ') === 'classroom.google.com | ms.lee@example.org',
+        `a web address without a path, or an email, pasted alone is still an item (${plain.map(x => (x ? 'taken' : 'not taken')).join(', ')}; ${list(s)})`);
     });
 
     // ---- Past 60: the rest are dropped, and the board says how many went in. A list already full takes none, and says so.

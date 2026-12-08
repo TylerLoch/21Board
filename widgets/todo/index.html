@@ -895,8 +895,10 @@
   // The spaces a line may break at: not a no-break space (U+00A0, U+2007, U+202F, or U+FEFF), as pasted text may hold.
   const SPACES = /[^\S\u00A0\u2007\u202F\uFEFF]+/;
   // A link (LINK, as a paste reads one, even in brackets or quotes, or with a sentence's . , ! ? : or ; after it) breaks
-  // inside its own name wherever it must, so it never counts as a word below.
-  const isLink = w => LINK.test(w.replace(/^[(\[{<"'“‘«„]+/, '').replace(/[.,)\]}>"'”’»“!?:;]+$/, ''));
+  // inside its own name wherever it must, so it never counts as a word below. So does a web address with no path, or an
+  // email (ADDRESS), though one pasted alone is still an item.
+  const ADDRESS = /^(?:(?:[a-z\d-]+\.)+[a-z]{2,}|[^\s@]+@(?:[a-z\d-]+\.)+[a-z]{2,})$/i;
+  const isLink = w => { const t = w.replace(/^[(\[{<"'“‘«„]+/, '').replace(/[.,)\]}>"'”’»“!?:;]+$/, ''); return LINK.test(t) || ADDRESS.test(t); };
   const words = text => String(text).split(SPACES).filter(w => w && !isLink(w));
   const wordW = (text, weight) => words(text).reduce((w, word) => Math.max(w, textW(word, weight)), 0);   // the widest word's
   const plain = text => { const t = String(text).trim(); return t.split(SPACES).some(isLink) ? words(t).join(' ') : t; };   // (links aside)
