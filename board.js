@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.09-4';
-  const BOARD_BUILD = '64eae705';
+  const BOARD_VERSION = '2026.12.09-5';
+  const BOARD_BUILD = 'a30fef68';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -519,10 +519,11 @@
       const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
       const root = doc.documentElement;
       if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return '';
-      root.querySelectorAll('script, foreignObject, iframe, image, use').forEach(n => n.remove());
+      // (A style restyles the whole board, and a url( in one loads from anywhere.)
+      root.querySelectorAll('*').forEach(n => { if (/^(script|foreignobject|iframe|image|use|style)$/i.test(n.localName)) n.remove(); });
       [root, ...root.querySelectorAll('*')].forEach(node => {
         for (const a of Array.from(node.attributes)) {
-          if (/^on/i.test(a.name) || /javascript:/i.test(a.value) || /href$/i.test(a.name)) node.removeAttribute(a.name);
+          if (/^on/i.test(a.name) || /javascript:/i.test(a.value) || /href$/i.test(a.name) || (/^style$/i.test(a.name) && /url\s*\(|image(-set)?\s*\(|\\/i.test(a.value))) node.removeAttribute(a.name);
         }
       });
       root.setAttribute('aria-hidden', 'true');

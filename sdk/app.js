@@ -32,8 +32,8 @@
 (function () {
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.09-4';
-  const APP_BUILD = '64eae705';
+  const APP_VERSION = '2026.12.09-5';
+  const APP_BUILD = 'a30fef68';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -131,10 +131,11 @@
       var doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
       var root = doc.documentElement;
       if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return '';
-      root.querySelectorAll('script, foreignObject, iframe, image, use').forEach(function (n) { n.remove(); });
+      // (A style restyles the whole page, and a url( in one loads from anywhere.)
+      root.querySelectorAll('*').forEach(function (n) { if (/^(script|foreignobject|iframe|image|use|style)$/i.test(n.localName)) n.remove(); });
       [root].concat(Array.from(root.querySelectorAll('*'))).forEach(function (node) {
         Array.from(node.attributes).forEach(function (a) {
-          if (/^on/i.test(a.name) || /javascript:/i.test(a.value) || /href$/i.test(a.name)) node.removeAttribute(a.name);
+          if (/^on/i.test(a.name) || /javascript:/i.test(a.value) || /href$/i.test(a.name) || (/^style$/i.test(a.name) && /url\s*\(|image(-set)?\s*\(|\\/i.test(a.value))) node.removeAttribute(a.name);
         });
       });
       root.setAttribute('aria-hidden', 'true');
@@ -772,7 +773,7 @@
     var d = direct();
     [el.barbtn, el.tabbtn].forEach(function (b) {
       b.title = d ? ui('settings') : ui('menu');
-      if (d) { b.setAttribute('aria-label', NAME + ' ' + ui('settings')); b.removeAttribute('aria-haspopup'); b.setAttribute('aria-expanded', String(S.flipped)); }
+      if (d) { b.setAttribute('aria-label', ui('settings.app')); b.removeAttribute('aria-haspopup'); b.setAttribute('aria-expanded', String(S.flipped)); }
       else { b.removeAttribute('aria-label'); b.setAttribute('aria-haspopup', 'menu'); if (!S.popOpen) b.setAttribute('aria-expanded', 'false'); }
     });
   }

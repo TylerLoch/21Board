@@ -186,7 +186,8 @@
     if (!s) return;
     hush();
     const now = Date.now(), runNow = running(), startedOn = state.startedOn || s.startedOn;
-    const run = runNow !== s.then.run ? runNow : s.endsAt !== null;
+    const paused = !runNow && !s.then.run && left() < s.then.left;   // (started and paused again since)
+    const run = runNow !== s.then.run || paused ? runNow : s.endsAt !== null;
     let ran = Math.max(0, s.then.left - left());
     if (s.endsAt !== null && !s.then.run && typeof s.then.at === 'number' && (runNow || ran === 0)) ran = Math.max(ran, now - s.then.at);   // (a Reset that stopped it)
     const ms = s.remaining - ran;

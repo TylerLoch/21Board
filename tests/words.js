@@ -1085,6 +1085,8 @@ const TIME_IN_WORDS = {
   '24-hour': {
     '17:27': ['seventeen twenty-seven', 'las diecisiete veintisiete', 'семнадцать двадцать семь', 'сімнадцята двадцять сім'],
     '17:00': ['seventeen hundred', 'las diecisiete en punto', 'семнадцать часов', 'сімнадцята година'],
+    '9:00': ['oh nine hundred', 'las nueve en punto', 'девять часов', 'дев’ята година'],
+    '1:00': ['oh one hundred', null, null, null],
     '0:05': ['zero oh five', 'las cero y cinco', 'ноль ноль пять', 'нуль нуль п’ять'],
     '12:00': ['noon', null, null, null],
     '0:00': ['midnight', null, null, null],

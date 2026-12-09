@@ -1247,13 +1247,26 @@ const WXT = {
     await page.goto(BASE + query); await boardUp(page); await freeBoard(page);
     return { ctx, page, wx };
   },
+  // Weather as a 21Board app at w × h, in Chicago at the fixtures' moment, with the weather sites stubbed. k is its
+  // frame's, for F, problems, and the rest.
+  app: async (browser, errors, w, h) => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, serviceWorkers: 'block', timezoneId: 'America/Chicago', locale: 'en-US' });
+    await stubWeather(ctx);
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.clock.setFixedTime(WX_AT);
+    await page.goto(BASE + 'widgets/weather/app/');
+    let k = null;
+    await eventually(async () => { const f = page.frames().find(x => /^b21-board:app-weather-/.test(x.name())); k = f ? f.name().slice(10).split(';')[0] : null; return !!k; }, 10000);
+    if (k) await WXT.drawn(page, k);
+    return { ctx, page, k };
+  },
   // Runs an installed clock on by min minutes, a minute at a time, letting each minute's answers arrive. (Jumping
   // further at once would fire each request's 10-second wait before its stubbed answer could come.)
   later: async (p, min) => { for (let i = 0; i < min; i++) { await p.clock.fastForward(60e3); await p.waitForTimeout(25); } await p.waitForTimeout(300); },
   open: async (p, k = WXT.K) => { await p.evaluate(() => window.__board21.openWidget('weather', { fresh: true })); await WXT.connected(p, k); await WXT.drawn(p, k); await p.waitForTimeout(300); },
   // What is wrong with the window as drawn now: it scrolls, text under 14 px, text cut off or running out of its card or
   // the window, text over text, and (corners: it fills the board) a part or a line of Now under the board's corner
-  // buttons or padlocks.
+  // buttons or padlocks, or in a 21Board app (WXT.app) under its name tab.
   problems: async (p, corners, k = WXT.K) => {
     const f = await WXT.F(p, () => {
       const out = [], de = document.documentElement, words = [];
@@ -1302,8 +1315,8 @@ const WXT = {
     }, null, k);
     const top = await p.evaluate(k => {
       const vis = e => { const s = getComputedStyle(e), b = e.getBoundingClientRect(); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && b.width > 0; };
-      const r = document.querySelector(`.win[data-ikey="${k}"] iframe`).getBoundingClientRect();
-      return { x: r.left, y: r.top, w: r.width, h: r.height, marks: [...document.querySelectorAll('.picker-btn, .corner-clock, .lock-pad')].filter(vis).map(e => { const b = e.getBoundingClientRect(); return { name: e.className.split(' ').slice(0, 2).join('.'), x: b.left, y: b.top, w: b.width, h: b.height }; }) };
+      const r = (document.querySelector(`.win[data-ikey="${k}"] iframe`) || document.getElementById('frame')).getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height, marks: [...document.querySelectorAll('.picker-btn, .corner-clock, .lock-pad, #tab:not([hidden]) .pill')].filter(vis).map(e => { const b = e.getBoundingClientRect(); return { name: e.matches('.pill') ? 'the app’s name tab' : e.className.split(' ').slice(0, 2).join('.'), x: b.left, y: b.top, w: b.width, h: b.height }; }) };
     }, k);
     const sx = top.w / f.iw, sy = top.h / f.ih;
     for (const m of corners ? top.marks : []) for (const q of f.parts) {

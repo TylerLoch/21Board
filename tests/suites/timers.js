@@ -4444,6 +4444,14 @@ module.exports = T => {
       const c = await saved(), offC = c && typeof c.endsAt === 'number' ? c.endsAt - r2.endsAt : null;
       ok(!!a && Math.abs(a.endsAt - r.endsAt) < 100 && !!b && b.duration === M5 && leftB !== null && leftB < M5 - 1000 && leftB > M5 - 10000 && offC !== null && Math.abs(offC) < 100,
         `running, +1:00 then Undo ends when it would have (${a && a.endsAt - r.endsAt} ms off); 10m, Start, then Undo runs on, 5 minutes less the time that ran (${leftB === null ? 'not running' : Math.round(leftB / 1000) + ' s left'}); running, Reset, then Undo 2 s later ends when it would have (${offC === null ? 'not running' : offC + ' ms off'})`);
+      // Running, Reset, Start, and Pause, 3 s apart, then Undo 3 s later: paused, it has no more than 4:00 less the time
+      // that ran; running, it ends when it would have.
+      const r3 = { duration: M5, remaining: M5, endsAt: Date.now() + 240000 };
+      await put(r3);
+      for (const sel of ['#reset', '#go', '#go']) { await tap(sel); await page.waitForTimeout(3000); }
+      await undo();
+      const d = await saved(), runD = !!d && typeof d.endsAt === 'number', leftD = d ? (runD ? d.endsAt - Date.now() : d.remaining) : null, most = runD ? r3.endsAt - Date.now() : 237000;
+      ok(leftD !== null && leftD <= most + 300, `running, Reset, Start, and Pause, 3 s apart, then Undo: the time that passed doesn’t come back (${leftD === null ? 'nothing' : (leftD / 1000).toFixed(1) + ' s left, ' + (runD ? 'running' : 'paused')}; at most ${(most / 1000).toFixed(1)} s)`);
       await tap('#reset');
     });
 

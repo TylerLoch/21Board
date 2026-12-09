@@ -349,8 +349,10 @@
    browser can't tell how it was opened.) */
 .b21ep-keys :is(.b21ep-tab, .b21ep-cell, .b21ep-tone, .b21ep-btn, .b21ep-clear):focus { outline: 3px solid var(--ep-accent); outline-offset: -3px; }
 .b21ep-pointer :is(.b21ep-tab, .b21ep-cell, .b21ep-tone, .b21ep-btn, .b21ep-clear):focus-visible { outline: none; }
-/* Tab words that don't fit: smaller, then pictures only. */
+/* Tab words that don't fit: closer and smaller, then pictures only. In the page, closer only, never smaller than the
+   board's. */
 .b21ep-tight .b21ep-tab { min-width: 0; padding: 0 1px; font-size: 12px; letter-spacing: -.03em; }
+.b21ep[data-kind="page"].b21ep-tight .b21ep-tab { font-size: 14px; }
 .b21ep-icons .b21ep-tab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .b21ep-icons .b21ep-tab svg { width: 26px; height: 26px; }
 /* In the page, filling it: a panel, as the window's own. Below an app's name tab, its top corners stay round. */

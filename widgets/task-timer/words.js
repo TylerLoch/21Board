@@ -20,7 +20,7 @@ Board21.words({
       es: '¡Se acabó el tiempo!',
       ru: 'Время вышло!',
       uk: 'Час сплив!' },
-    almost: { note: 'Shown in amber with the time in an activity’s last minutes. The time, not a task, is nearly up. Glossary: almost done.',
+    almost: { note: 'Shown in amber with the time in an activity’s last minutes. The time, not a task, is nearly up. It may take two lines. Glossary: almost done.',
       en: 'Almost done',
       es: 'Queda poco tiempo',
       ru: 'Осталось немного',
