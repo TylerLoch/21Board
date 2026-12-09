@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, lockBoard, unlockBoard, fillNote, DEV_WIDGET, AWAY,
     DRIVE_PICK, readFolder, eventually, readHistory, release, stamped, STAMPED, boardUp, stubVideos, picOpen,
-    picFile, drawPic, wordsOf, oneFile, setLanguage, deploy, updateCheck, addWin, frameNamed, BASE
+    picFile, drawPic, wordsOf, oneFile, setLanguage, deploy, updateCheck, UPDATE_WAITS, addWin, frameNamed, BASE
   } = T;
   return [
   ['SDK, developer mode, standalone', async (browser) => {
@@ -2152,6 +2152,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     {
       deploy('emoji', { version: 'TEST-1' });
       const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      await ctx.addInitScript(UPDATE_WAITS, { old: 0 });   // (a tab open 3 days or more: Update is on the message, as before)
       const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
       await page.goto(BASE + '__site/emoji/'); await boardUp(page);
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });

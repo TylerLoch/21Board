@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.09-1';
-  const BOARD_BUILD = 'f1fc81ef';
+  const BOARD_VERSION = '2026.12.09-2';
+  const BOARD_BUILD = 'ab6119ed';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -1274,7 +1274,7 @@
     focused: null,
     deselected: false,  // true after tapping the empty board: no window is focused (and no grips show)
     appliedTheme: null,
-    sw: { state: 'checking', version: null, build: null, updateReady: null }   // the offline copy in charge of this tab (section 15)
+    sw: { state: 'checking', version: null, build: null, updateReady: null, quiet: false }   // the offline copy in charge of this tab (section 15)
   };
 
   // Counts rebuildAll(): what was being read when the whole board was read afresh is left to that read.
@@ -4486,8 +4486,9 @@
       set('lock', 'lock', ui('picker.lock')).hidden = !!LAB;   // (section 12b; never on in the widget dev window. Dark mode is in Settings › Appearance › Theme)
       const fs = set('fullscreen', fsOn ? 'fullscreenExit' : 'fullscreen', fsOn ? ui('picker.fullScreenExit') : ui('picker.fullScreen'));
       fs.hidden = KIOSK || !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-      // A new version is waiting (section 15): a dot on the ▦ buttons and on Settings, where "Update now" is.
-      const update = !!S.sw.updateReady;
+      // A new version is waiting and the board says so (section 15): a dot on the ▦ buttons and on Settings, where
+      // "Update now" is. (Not while it waits quietly, to install itself.)
+      const update = !!S.sw.updateReady && !S.sw.quiet;
       const gear = set('settings', 'gear', update ? ui('picker.settingsReady') : ui('common.settings'));
       for (const b of [this.btns.left, this.btns.right, gear]) {
         let dot = $('.dot', b);
@@ -14073,27 +14074,55 @@
   // =====================================================================
   // Versions. sw.js keeps one complete copy of 21Board for offline use and answers this tab from it; a new
   // version arrives as a whole new copy, which waits. This side of it:
-  //   - offers "Update" when a new copy is waiting ("Later" leaves it: it takes over by itself the next time
-  //     21Board starts). "What's new?" beside it opens the What's New page in a new tab and updates in the same tap;
+  //   - a copy that downloads while the board is open waits quietly: no message and no dot, only "Update now" in
+  //     Settings. It installs itself when 21Board next starts in its only tab (launchUpdate), or when the board is
+  //     seen again after an hour out of sight with nothing going on (back). Never in the middle of a lesson;
+  //   - a tab open 3 days or more, with a copy waiting, says so as before (nudge): "A new version of 21Board is
+  //     ready." with "What's new?", "Update", and "Later". Once per tab. "Later" leaves the dot and "Update now".
+  //     "What's new?" opens the What's New page in a new tab and updates in the same tap;
   //   - starts again when a new copy takes over: "Update" was tapped, in this tab or in another one (a tab
-  //     whose board isn't saved is left alone, with "Update" still on offer: nothing is lost unasked);
+  //     whose board isn't saved is left alone, with "Update" on offer at once: nothing is lost unasked);
   //   - says "Updated to …" once, the first time a new version opens (updatedNote);
   //   - a tab that was opened before there was a copy (the first visit) is handed to the copy only when both
   //     are the same build: until then it keeps using the network. (Handing over takes every such tab at
   //     once. One that runs another build offers "Update" there and then; until it is tapped, a widget it
   //     opens comes from the copy, as it came from the server before.)
+  // The timings. Tests change UPDATE_WAITS through window.__board21.updateWaits: away, old, and tick.
+  const UPDATE_AWAY_MS = 60 * 60 * 1000;            // out of sight this long, or asleep: a waiting copy installs itself (back)
+  const UPDATE_OLD_MS = 3 * 24 * 60 * 60 * 1000;    // a tab open this long says a copy is waiting (nudge)
+  const UPDATE_LOOK_MS = 1500;                      // at most this long, at start, to see whether a copy waits (launchUpdate)
+  const UPDATE_SWITCH_MS = 4000;                    // and to see it take over, before the board starts as it is
+  const UPDATE_TICK_MS = 60 * 1000;                 // how often the clock is checked for a jump (the device slept)
+  const UPDATE_WAITS = { away: UPDATE_AWAY_MS, old: UPDATE_OLD_MS, tick: UPDATE_TICK_MS };
+  // The 21Board tabs open, from the Web Locks: each board tab holds 21board-tab for its life (see boot), and each app's
+  // window one of its own (sdk/app.js: claim), held or waiting. An app restarts when a new copy takes over, as a board
+  // tab does, so it counts. null: the browser can't say.
+  async function boardTabs() {
+    try { const q = await navigator.locks.query(); return q.held.concat(q.pending).filter(l => l.name === '21board-tab' || /^21Board app /.test(l.name || '')).length; } catch (e) { return null; }
+  }
+
   function registerSW() {
     const sws = navigator.serviceWorker;
     if (!sws || !/^https?:$/.test(location.protocol)) { S.sw.state = 'unsupported'; return; }
     const status = () => { if (Settings.isOpen) Settings.refreshStatus(); };
-    // update: the copy that is waiting, or true when starting again is all it takes.
-    const offer = update => {
-      const first = !S.sw.updateReady;
-      S.sw.updateReady = update;
+    // A copy is waiting. update: that copy, or true when starting again is all it takes. now: say so at once, with the
+    // message and the dots (for a tab that is wrong until it starts again). Otherwise it waits quietly, with only
+    // "Update now" in Settings, unless this tab is open 3 days or more. Once said, it isn't said again in this tab.
+    const old = () => Date.now() - performance.timeOrigin >= UPDATE_WAITS.old;
+    const nudge = () => {
+      if (!S.sw.updateReady || !S.sw.quiet) return;
+      S.sw.quiet = false;
       Picker.renderControls();
       status();
-      if (first) toast(ui('update.ready'), { link: { label: ui('update.whatsNew'), href: WHATS_NEW_URL, onClick: askUpdate },
+      toast(ui('update.ready'), { link: { label: ui('update.whatsNew'), href: WHATS_NEW_URL, onClick: askUpdate },
         action: ui('update.start'), onAction: askUpdate, primary: true, dismiss: ui('update.later'), timeout: 20000 });
+    };
+    const offer = (update, now) => {
+      const said = !!S.sw.updateReady && !S.sw.quiet;
+      S.sw.updateReady = update;
+      if (!said) S.sw.quiet = true;
+      if (!said && (now || old())) nudge();
+      else { Picker.renderControls(); status(); }
     };
     // A copy's {version, build, copy}. (null: it didn't answer. No build: a copy saved by a version from before
     // builds.) copy false: its files aren't all saved any more. It saves them again and then answers once more;
@@ -14114,19 +14143,19 @@
       const v = await ask(sws.controller);
       if (v) { S.sw.version = v.version; S.sw.build = v.build || null; }
       status();
-      if (v && v.build && !same(v)) offer(S.sw.updateReady || true);
+      if (v && v.build && !same(v)) offer(S.sw.updateReady || true, true);   // (said at once: this tab is wrong until it starts again)
     };
     // A copy that is in use, while this tab still runs on the network. newest: it has only just been saved.
     const meet = async (sw, newest) => {
       const v = await ask(sw);
       if (sws.controller || !v) return;
       if (same(v)) sw.postMessage({ type: 'CLAIM' });
-      else if (newest) offer(S.sw.updateReady || true);
+      else if (newest) offer(S.sw.updateReady || true, true);   // (said at once: its widgets now come from the new copy)
     };
     let had = !!sws.controller;
     sws.addEventListener('controllerchange', () => {
       if (!had) { had = true; controlled(); }
-      else if (SaveNote.state() && !updating) offer(true);   // (Update was tapped in another tab)
+      else if (SaveNote.state() && !updating) offer(true, true);   // (Update was tapped in another tab: said at once, as this board isn't saved)
       else restart();
     });
     let reg = null;
@@ -14135,13 +14164,13 @@
       const watch = sw => {
         if (!sw) return;
         sw.addEventListener('statechange', () => {
-          if (sw.state === 'installed' && sws.controller) offer(sw);
+          if (sw.state === 'installed' && sws.controller) offer(sw);   // (downloaded while the board is open: quietly)
           if (sw.state === 'activated' && !sws.controller) meet(sw, true);
           // It couldn't be saved (a file didn't download, or wasn't this version's). The browser tries again later.
           if (sw.state === 'redundant' && !reg.active && !reg.installing && !reg.waiting) { S.sw.state = 'error'; status(); }
         });
       };
-      if (reg.waiting && sws.controller) offer(reg.waiting);
+      if (reg.waiting && sws.controller) offer(reg.waiting);   // (left waiting at start, as another tab is open: quietly)
       [reg.installing, reg.waiting, reg.active].forEach(watch);
       reg.addEventListener('updatefound', () => watch(reg.installing));
       if (sws.controller) controlled();
@@ -14152,8 +14181,97 @@
       status();
     });
     start();
-    // Boards stay open all day: look for a new version every hour (and if no copy could be saved, try again).
-    setInterval(() => { if (reg && (reg.active || reg.waiting || reg.installing)) reg.update().catch(() => {}); else start(); }, 60 * 60 * 1000);
+    // Boards stay open all day: look for a new version every hour (and if no copy could be saved, try again). A tab
+    // open 3 days or more says one is waiting.
+    setInterval(() => {
+      if (old()) nudge();
+      if (reg && (reg.active || reg.waiting || reg.installing)) reg.update().catch(() => {}); else start();
+    }, 60 * 60 * 1000);
+
+    // Back after an hour away: out of sight that long (hidden, or the device asleep with the board showing, which the
+    // clock's jump between two checks tells), then seen again. A waiting copy installs itself then, with no question,
+    // unless that would get in the way (inTheWay): then it waits for the next hour away or the next start. Seen
+    // again sooner, a tab open 3 days or more says a copy is waiting.
+    let hiddenAt = document.visibilityState === 'visible' ? 0 : Date.now(), tick = Date.now();
+    const back = async () => {
+      if (!S.sw.updateReady || updating || restarting) return;
+      if (await inTheWay()) { if (old()) nudge(); return; }
+      if (S.sw.updateReady && !updating) applyUpdate();
+    };
+    document.addEventListener('visibilitychange', () => {
+      tick = Date.now();
+      if (document.visibilityState !== 'visible') { if (!hiddenAt) hiddenAt = Date.now(); return; }
+      const away = !!hiddenAt && Date.now() - hiddenAt >= UPDATE_WAITS.away;
+      hiddenAt = 0;
+      if (away) back(); else if (old()) nudge();
+    });
+    const beat = () => {
+      const now = Date.now(), slept = document.visibilityState === 'visible' && now - tick - UPDATE_WAITS.tick >= UPDATE_WAITS.away;
+      tick = now;
+      if (slept) back();
+      setTimeout(beat, UPDATE_WAITS.tick);
+    };
+    setTimeout(beat, UPDATE_WAITS.tick);
+    // A finger or mouse down on the board. (One left behind, as its lifting went to a widget's frame, counts for a minute.)
+    const downs = new Map();
+    document.addEventListener('pointerdown', e => downs.set(e.pointerId, Date.now()), true);
+    for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, e => downs.delete(e.pointerId), true);
+    const pressed = () => { for (const [id, at] of downs) if (Date.now() - at > 60000) downs.delete(id); return downs.size > 0; };
+    // Would starting again now get in the way? The board isn't saved; a gesture, a dialog, Settings, the Widget Picker,
+    // or a menu is open; a Timer, Task Timer, or Stopwatch runs on any page; a Player shows a file from this device (a
+    // video, or a PDF over 10 MB, kept in this tab only: see the Player's opened); another 21Board tab or app is open.
+    const inTheWay = async () => {
+      if (SaveNote.state() || Writer.failing) return true;
+      if (Inter.active || pressed() || dialogResolve || $('#modal.open') || Settings.isOpen || Picker.side || Menu.win || Pages.open || EmojiSheet.win ||
+        HistorySheet.isOpen || LockNotice.open || SetupUI.on || Welcome.on) return true;
+      if (Timers.list().some(e => e.endsAt !== null)) return true;
+      if (anyWin('stopwatch', d => typeof d.startedAt === 'number')) return true;
+      const files = window.__b21PlayerFiles;
+      if (files && files.size && anyWin('youtube-player', d => (!!d.file && files.has(d.file.name + '\n' + d.file.size)) || (!!d.pdf && !d.pdf.src && files.has(d.pdf.name + '\n' + d.pdf.bytes)))) return true;
+      return (await boardTabs()) !== 1;
+    };
+    // Is test(content) true for an open window of this widget, on the page shown or on another one?
+    const anyWin = (id, test) => {
+      const is = d => !!d && typeof d === 'object' && test(d);
+      for (const [ik, w] of S.wins) if (w.widget.id === id && is(winData(ik))) return true;
+      const gone = Pages.gone();
+      for (const [key, r] of Pages.held) {
+        const k = Keys.parse(key), v = r.value;
+        if (k.kind !== 'inst' || k.widgetId !== id || !v || !v.open || gone.has(k.board)) continue;
+        const pin = v.pin ? Pins.byWid(v.pin) : null;
+        if (is(pin ? pin.data : (Pages.held.get(Keys.data(k.board, k.ikey)) || {}).value)) return true;
+      }
+      return false;
+    };
+  }
+
+  // A copy that waits takes over as 21Board starts, before the board is opened, when this is the only 21Board tab:
+  // the cover says "Updating 21Board…" after 1.5 seconds, the copy takes over, and the tab starts again on it. It looks
+  // for at most UPDATE_LOOK_MS, and not at all when no copy waits. Not with another tab or app open, which would be left
+  // on the old version or start again, nor where the browser can't tell (no Web Locks). Once per tab for each copy (sessionStorage): one that
+  // doesn't take over within UPDATE_SWITCH_MS is left, and the board starts as it is. true: starting again.
+  async function launchUpdate() {
+    const sws = navigator.serviceWorker;
+    if (!sws || !sws.controller || !navigator.locks || !/^https?:$/.test(location.protocol)) return false;
+    const until = Date.now() + UPDATE_LOOK_MS, soon = p => Promise.race([p, sleep(Math.max(0, until - Date.now())).then(() => null)]);
+    try {
+      const reg = await soon(sws.getRegistration()), sw = reg && reg.waiting;
+      if (!sw) return false;
+      // (A tab reloaded may still see its own lock from before for a moment: look once more.)
+      let tabs = await soon(boardTabs());
+      if (tabs) { await sleep(250); tabs = await soon(boardTabs()); }
+      if (tabs !== 0) return false;
+      const v = await soon(new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data || null); sw.postMessage({ type: 'GET_VERSION' }, [ch.port2]); }));
+      if (!v || !v.build || v.copy === false) return false;
+      if (sessionStorage.getItem('21board-launch') === v.build) return false;   // tried already: start as it is
+      sessionStorage.setItem('21board-launch', v.build);
+      Startup.say(ui.boot('startup.updating', 'Updating 21Board…'));
+      const taken = new Promise(res => sws.addEventListener('controllerchange', () => res(true), { once: true }));
+      sw.postMessage({ type: 'SKIP_WAITING' });
+      if (await Promise.race([taken, sleep(UPDATE_SWITCH_MS).then(() => false)])) { restart(); return true; }
+    } catch (e) { /* start as it is */ }
+    Startup.say(null);
+    return false;
   }
 
   // Starts this tab again, on the version that is in charge by then. What is waiting to be saved goes first.
@@ -15133,7 +15251,7 @@
   // can't be opened or read, or start-up throws, the cover says so: never an empty board that looks ready.
   // It is made here, not in index.html, so it also shows when the page and this script are different versions.
   const Startup = {
-    el: null, ready: false, failed: null, says: null,   // (what the cover says after 1.5 s: mixedStart’s words, else startup.opening, read when shown)
+    el: null, ready: false, failed: null, says: null,   // (what the cover says after 1.5 s: mixedStart’s or launchUpdate’s words, else startup.opening, read when shown)
     cover() {
       const el = this.el = document.createElement('div');
       el.id = 'startup';
@@ -15142,6 +15260,8 @@
       setTimeout(() => { if (this.el === el && !this.failed) el.textContent = this.says || ui.boot('startup.opening', 'Opening your board…'); }, 1500);
     },
     done() { if (this.el) this.el.remove(); this.el = null; this.failed = null; this.ready = true; },
+    // What the cover says from 1.5 s (null: startup.opening), at once if it says something already.
+    say(t) { this.says = t; if (this.el && !this.failed && this.el.textContent) this.el.textContent = t || ui.boot('startup.opening', 'Opening your board…'); },
     // opts.storage: the board couldn't be opened or read. The teacher can try again (a reload), or carry on
     // with an empty board that isn't saved: the promise resolves only then. Otherwise: Try again only.
     fail(err, opts = {}) {
@@ -15240,6 +15360,7 @@
     try { openMaximized(); } catch (e) { /* an installed app's window (section 15): the board starts anyway */ }
     if (!LAB && !KIOSK) Install.init(); // before anything async: Chrome can fire beforeinstallprompt early
     document.body.classList.toggle('kiosk', KIOSK);
+    if (!LAB && await launchUpdate()) return;   // (a new version waiting, and no other tab: it takes over first)
     initUI();
     Mic.init();
     SaveNote.init();
@@ -15303,7 +15424,7 @@
     buildExport, applyImport: (obj, mode) => applyImport(parseBoardFile(JSON.stringify(obj)), mode), reloadAll, rebuildAll,
     catalog: () => Array.from(catalog.values()), link: Link, history: BoardHistory, historySheet: HistorySheet, historyPlan, pages: Pages, updateBoard,
     merge: Merge, mergeUI: MergeUI, applyMerged, placeCopy, zTop, raced: Raced, writer: Writer, accentNow, lock: Lock,
-    lockNotice: LockNotice, lockNoticeMs: LOCK_NOTICE_MS, lockNoticeWaitMs: LOCK_NOTICE_WAIT_MS, welcome: Welcome,
+    lockNotice: LockNotice, lockNoticeMs: LOCK_NOTICE_MS, lockNoticeWaitMs: LOCK_NOTICE_WAIT_MS, welcome: Welcome, updateWaits: UPDATE_WAITS,
     // A window in the pseudo language (tests, Developer mode or the dev window only): never saved, kept while the window
     // is open. And the language a window shows.
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },

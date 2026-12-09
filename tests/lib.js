@@ -497,6 +497,15 @@ function deploy(name, { version, change = {}, stamp = true, sw } = {}) {
   if (sw) files['sw.js'] = Buffer.from(sw);
   return (SITES[name] = { files, build, asked: was.asked, fault: was.fault });
 }
+// The update timings (board.js section 15, window.__board21.updateWaits), set in every tab of a context as the board
+// starts: ctx.addInitScript(UPDATE_WAITS, { old: 0 }) counts every tab as open 3 days or more, so a new version says so
+// as soon as it downloads. sessionStorage["test-waits"] (JSON) adds to them in one tab, from its next start.
+const UPDATE_WAITS = w => {
+  if (window.top !== window) return;
+  try { Object.assign(w, JSON.parse(sessionStorage.getItem('test-waits') || '{}')); } catch (e) { /* none */ }
+  let b;
+  Object.defineProperty(window, '__board21', { configurable: true, enumerable: true, get: () => b, set: v => { b = v; if (v && v.updateWaits) Object.assign(v.updateWaits, w); } });
+};
 // A release that can be told apart: its board.js, page, Dice widget and SDK each carry its name.
 const marked = v => ({
   'board.js': t => `window.__rel = '${v}';\n` + t.replace(/^window\.__rel = '[^']*';\n/, ''),
@@ -1364,7 +1373,7 @@ module.exports = {
   setUpSync, setupStep, setupSaid, SHORT, syncWaits, nameDevice, linkFolder, syncNow, shownBoard, sorted, sameBoards, notesText,
   loseLedger, typeNote, addNote, noteOf, addWin, winList, copiesOf, ikOf, saveData, syncDev, exchange, ownJSON, hear,
   heard, eventually, readHistory, writeHistory, OLD_NOTE, OLD_HIST_NOTE, STORAGE_FAULTS, storedRecords, release, wordsOf, pictureCards,
-  stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, endWelcome, fontsIn, VID, VID2, YT_TITLES, YT_LABEL, OEMBED,
+  stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, UPDATE_WAITS, boardUp, endWelcome, fontsIn, VID, VID2, YT_TITLES, YT_LABEL, OEMBED,
   EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES, DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED,
   DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_BAR, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, VMSG, vidFrames,
   DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,

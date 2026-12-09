@@ -2,7 +2,7 @@
 // The helpers and stand-ins are kept here, not in tests/lib.js.
 'use strict';
 module.exports = T => {
-  const { fs, path, ROOT, ok, eventually, stubWeather, deploy, updateCheck, stamped, STAMPED, boardUp, contrast, wordsOf, BASE } = T;
+  const { fs, path, ROOT, ok, eventually, stubWeather, deploy, updateCheck, UPDATE_WAITS, stamped, STAMPED, boardUp, contrast, wordsOf, BASE } = T;
   const vm = require('vm'), child = require('child_process');
   const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
@@ -1102,6 +1102,7 @@ module.exports = T => {
       deploy('both', { version: 'TEST-1' });
       const base = BASE + '__site/both/';
       const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      await ctx.addInitScript(UPDATE_WAITS, { old: 0 });   // (the board's tab open 3 days or more: Update is on its message, as before)
       await ctx.addInitScript(() => { if (window.top !== window) return; const tx = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = function (s, mode) { if (this.name === '21Board-apps' && mode === 'readwrite' && window.__failTx) throw new DOMException('The transaction was aborted.', 'AbortError'); return tx.apply(this, arguments); }; });
       const board = watch(await ctx.newPage());
       await board.goto(base); await boardUp(board); await controlled(board);

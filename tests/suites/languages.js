@@ -385,7 +385,7 @@ module.exports = T => {
   ['Languages: the board’s own words in the pseudo language', async (browser) => {
     // The chunks landed on main. Each drop sets it to its last chunk: 2, then 6, then 9, then 10.
     const PSEUDO_LANDED = 9;
-    const { DRIVE_PICK, CLOCK, STORAGE_FAULTS, fillNote, linkFolder, deploy, marked, updateCheck, driveDevice, nameDevice, syncWaits, addNote, seedFolder, deliver, syncNow,
+    const { DRIVE_PICK, CLOCK, STORAGE_FAULTS, fillNote, linkFolder, deploy, marked, updateCheck, UPDATE_WAITS, driveDevice, nameDevice, syncWaits, addNote, seedFolder, deliver, syncNow,
       setupStep, drawPic, sendFiles, picFile } = T;
     const env = process.env.PSEUDO_UPTO, UPTO = env == null || env === '' ? PSEUDO_LANDED : Number(env);
     if (!Number.isInteger(UPTO) || UPTO < 0 || UPTO > 10) { ok(false, `PSEUDO_UPTO is a chunk from 0 to 10 (it is ${env})`); return; }
@@ -862,6 +862,7 @@ module.exports = T => {
     deploy('pseudo', { version: 'PSEUDO-1' });
     const uctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     await uctx.addInitScript(STORAGE_FAULTS);   // (saving can fail, for Update's question)
+    await uctx.addInitScript(UPDATE_WAITS, { old: 0 });   // (a tab open 3 days or more: the toast shows as soon as the version downloads)
     const up = await uctx.newPage();
     up.on('pageerror', e => errors.push('update: ' + e.message));
     await up.goto(BASE + '__site/pseudo/');

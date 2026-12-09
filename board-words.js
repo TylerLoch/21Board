@@ -2165,13 +2165,13 @@ self.BOARD21_WORDS = {
       en: '{name} is updated.' },
 
     // ---- Updates (section 15)
-    'update.ready': { note: 'Message when a new version of 21Board has downloaded. What’s new?, Update, and Later sit beside it for 20 seconds.',
+    'update.ready': { note: 'Message in a tab open 3 days or more, when a new version of 21Board has downloaded. Elsewhere the new version installs itself, with no message. What’s new?, Update, and Later sit beside it for 20 seconds.',
       en: 'A new version of 21Board is ready.' },
-    'update.whatsNew': { note: 'Link on the new version message, the Updated to message, and beside the version in Settings › About. Opens the What’s New page in a new browser tab. On the new version message, it also updates 21Board.', max: 12,
+    'update.whatsNew': { note: 'Link on the new version message, the Updated to message, and beside the version in Settings › About. The new version message shows in a tab open 3 days or more. Opens the What’s New page in a new browser tab. On the new version message, it also updates 21Board.', max: 12,
       en: 'What’s new?' },
-    'update.start': { note: 'Button on the new version message and in the dialog after it. A verb that starts 21Board again on the new version.', max: 12,
+    'update.start': { note: 'Button on the new version message and in the dialog after it. The message shows in a tab open 3 days or more. A verb that starts 21Board again on the new version.', max: 12,
       en: 'Update' },
-    'update.later': { note: 'Button on the new version message and in the dialog after it. Leaves the update until 21Board next starts.', max: 11,
+    'update.later': { note: 'Button on the new version message and in the dialog after it. The message shows in a tab open 3 days or more. Leaves the update until 21Board next starts, or until the board is seen again after an hour away.', max: 11,
       en: 'Later' },
     'update.title': { note: 'Title of the dialog after Update, when the board isn’t all saved.',
       en: 'Update 21Board now?' },
@@ -2218,4 +2218,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = 'f1fc81ef';
+self.BOARD21_WORDS_BUILD = 'ab6119ed';
