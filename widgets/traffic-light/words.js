@@ -21,7 +21,15 @@ Board21.words({
       uk: 'Зелений' }
   },
   board: {
-    'menu.off': { note: 'Menu row. Turns the light off.', en: 'All off' },
-    'menu.follow': { note: 'Menu row with a check. The light shows the color of the timer closest to ending.', en: 'Follow timers' }
+    'menu.off': { note: 'Menu row. Turns the light off.',
+      en: 'All off',
+      es: 'Apagar todo',
+      ru: 'Выключить всё',
+      uk: 'Вимкнути все' },
+    'menu.follow': { note: 'Menu row with a check. The light shows the color of the timer closest to ending.',
+      en: 'Follow timers',
+      es: 'Seguir los temporizadores',
+      ru: 'Следить за таймерами',
+      uk: 'Стежити за таймерами' }
   }
 });

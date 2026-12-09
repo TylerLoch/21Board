@@ -526,7 +526,7 @@ Board21.words({
       en: 'Time’s up',
       es: 'Se acabó el tiempo',
       ru: 'Время вышло',
-      uk: 'Час вийшов' }
+      uk: 'Час сплив' }
   }
 });
 ```
