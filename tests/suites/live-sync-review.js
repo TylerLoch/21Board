@@ -6,7 +6,7 @@
 module.exports = T => {
   const {
     ok, openSettings, linkFolder, syncNow, notesText, addNote, hear, heard, eventually, deliver, matchServer, liveWaits,
-    liveDev, liveState, pairLive, shownBoard, BASE
+    liveDev, liveState, pairLive, shownBoard, liveSwitch, BASE
   } = T;
   const folderOf = p => p.evaluate(() => (window.__board21.link.sync || {}).folder || null);
   const rowOf = p => p.evaluate(() => { const L = window.__board21.live, d = document.createElement('div'); d.innerHTML = L.settings(); return d.textContent.replace(/\s+/g, ' ').trim(); });
@@ -75,6 +75,7 @@ module.exports = T => {
     await note(A2.p, ik, 'Alpha: edited while apart');
     await A2.p.waitForTimeout(1500);
     await deliver(C2.p, B2.p);
+    await B2.p.evaluate(() => window.__board21.live.setAuto(false));   // (Live sync's switch off before Board Sync links, so the remembered pair stays)
     await linkFolder(B2.p);
     for (let i = 0; i < 2; i++) { await syncNow(B2.p); await B2.p.waitForTimeout(400); }
     ok((await notesText(B2.p)).includes('Charlie'), 'the smartboard took Room 30’s board through Board Sync');
@@ -130,6 +131,7 @@ module.exports = T => {
     await linkFolder(C.p);
     await deliver(C.p, D.p);
     await linkFolder(D.p);
+    await liveSwitch(C.p, false); await liveSwitch(D.p, false);   // (Live sync's switch off on both, so they pair with a code)
     await pairLive(C, D);
     await D.p.evaluate(() => { window.__drive = Object.assign({}, window.__drive, { perm: 'prompt' }); window.__board21.link.perm = 'prompt'; });
     await D.p.waitForTimeout(500);

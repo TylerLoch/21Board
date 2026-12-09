@@ -29,7 +29,6 @@
     { "text": "Can’t connect. Try again in a minute.", "before": "…{ if (typing) this.guestFail('" },
     { "text": "Change it in your other 21Board tab.", "before": "if (!lock) { toast('" },
     { "text": "Change it in your other 21Board tab.", "before": "if (this.claiming) { toast('" },
-    { "text": "Change it in your other 21Board tab.", "before": "…: 'Connect another device', '" },
     { "text": "Changes show on both in about a\\u00a0second.", "before": "return row('Connect another device', '" },
     { "text": "Chrome", "before": "kind: 'directory', name: '" },
     { "text": "Chrome is busy.", "before": "…'Board in Chrome is off.' : r.busy ? '" },
@@ -58,7 +57,6 @@
     { "text": "Enter it on your other device, in Settings\\u00a0›\\u00a0Live\\u00a0sync.", "before": "<p class=\"lv-text\">" },
     { "text": "Files", "before": "…e => { if (dropped(e, '" },
     { "text": "Forget", "before": "…again.`, code + btn('live-forget', '" },
-    { "text": "Getting the board from {}…", "before": "…? (Link.sync && Link.sync.mode ? `" },
     { "text": "Google Drive didn’t answer", "before": "…=> { throw Object.assign(new Error('" },
     { "text": "Graph paper", "before": "…'Handwriting'], ['graph', '" },
     { "text": "Grid", "before": "…'None'], ['dots', 'Dots'], ['grid', '" },
@@ -69,7 +67,6 @@
     { "text": "Last connected to {} {}. Show or enter a code to connect again.", "before": "…return row('Not connected', `" },
     { "text": "Lines", "before": "…'Dots'], ['grid', 'Grid'], ['lines', '" },
     { "text": "Live again with {}.", "before": "else if (back) toast(`" },
-    { "text": "Live sync", "before": "…(lbl, hint, btns) => `<h3 id=\"live-h\">" },
     { "text": "Live sync stopped. This device has another board now.", "before": "toast('" },
     { "text": "Live sync stops. The other device keeps the board.", "before": "…: '', Live.on() && !Link.dir ? '" },
     { "text": "Live with {}", "before": "return row(`" },
@@ -92,7 +89,6 @@
     { "text": "Opens on any school {} you sign in to", "before": "…link-folder\"><div class=\"lbl\">" },
     { "text": "Page 1", "before": "…=== 'string' ? v.name.slice(0, 60) : '" },
     { "text": "Page 1", "before": "…tv.name === 'string' ? tv.name : '" },
-    { "text": "Paused until Board Sync can use its folder. Tap “Reconnect folder” on the board.", "before": "…Link.dir && Link.perm !== 'granted' ? '" },
     { "text": "Photo", "before": "…0), name: String(bg.name || '" },
     { "text": "Photos", "before": "kind: 'directory', name: '" },
     { "text": "Pick a board on {}.", "before": "<p class=\"lv-text\" translate=\"no\">" },
@@ -127,7 +123,6 @@
     { "text": "That device is already connected.", "before": "…work. Check it and try again.', busy: '" },
     { "text": "That’s a 21Cast code. Use the code from 21Board.", "before": "if (this.typed) this.guestFail('" },
     { "text": "The board is too big to sync", "before": "…throw Object.assign(new Error('" },
-    { "text": "The board is too big to sync. Remove some long notes, then try again.", "before": "…device to keep syncing.` : this.big ? '" },
     { "text": "The copy in Chrome is deleted. Each {} keeps the board it has now.", "before": "…'Turn off Board in Chrome?', message: `" },
     { "text": "The copy in Chrome stays.", "before": "…: '', Chan.inChrome() ? '" },
     { "text": "These sync different boards. Pick the same Board Sync folder on both.", "before": "…|| (c.peer && c.peer.chrome) ? '" },
@@ -204,7 +199,6 @@
     { "text": "{} has another board now. Live sync stopped.", "before": "toast(why === 'board' ? `" },
     { "text": "{} host {}", "before": "…{ a: `${LIVE_ID} guest ${f.g}`, b: `" },
     { "text": "{} items", "before": "…sum = t === 'menu' && dir === 'in' ? `" },
-    { "text": "{} stopped live sync.", "before": "…board now. Live sync stopped.` : `" },
-    { "text": "{} uses a newer 21Board. Update 21Board on this device to keep syncing.", "before": "const hint = this.newer ? `" }
+    { "text": "{} stopped live sync.", "before": "…board now. Live sync stopped.` : `" }
   ]
 }

@@ -9,7 +9,7 @@ module.exports = T => {
     eventually, readHistory, writeHistory, OLD_NOTE, OLD_HIST_NOTE, release, boardUp, ytChoose, picLook, picData,
     picConf, picOpen, picFile, FIXTURE, drawPic, padGif, padWebp, pngHeader, copyPic, copyText, setTheme, setupStep, setupSaid,
     endWelcome, TESTS_DIR, BASE,
-    makePdf, picWin, pdfLook, deploy
+    makePdf, picWin, pdfLook, deploy, LIVE_FILE_RE, liveName, liveRecord, liveWrites, countRounds, roundsRun, settleRounds, liveSwitch, autoWaits
   } = T;
   return [
   ['Board Sync: pictures in windows (each kept once in Photos and named by the device file, the other device gets them whole, typing writes no picture again, a write cut off between two pictures, a picture still arriving, a file in Photos that lies, the folder’s note from the release before, a device file from the release before, Export and Import, background photos as before, pictures pasted just before 21Board is hidden)', async (browser) => {
@@ -412,7 +412,9 @@ module.exports = T => {
     await setUp(C.p, 'new');
     ok((await said(C.p)).includes('Your “Empty” folder is ready. Next On your other device, set up Board Sync and choose this same folder. Its board then shows up here.'), 'a device with only the untouched first page: “… Its board then shows up here.”');
     await done(C.p); await C.p.waitForTimeout(1500);
-    ok((await seedFolder(C.p, 'Empty')).join() === 'About this folder.txt', 'and it writes no file: an empty “Page 1” would be added to every board that joins');
+    // (Live sync's start write, its own live file, is no board: design 11.6)
+    const boardFiles = async (p, at) => (await seedFolder(p, at)).filter(n => !LIVE_FILE_RE.test(n));
+    ok((await boardFiles(C.p, 'Empty')).join() === 'About this folder.txt', 'and it writes no file: an empty “Page 1” would be added to every board that joins');
     await C.c.close();
     // A device set up before 2026.11.18-12 has "My Board" as its untouched first page: that is never sent either.
     const C2 = await dev('an older computer');
@@ -421,7 +423,7 @@ module.exports = T => {
     await setUp(C2.p, 'new');
     ok((await said(C2.p)).includes('Its board then shows up here.'), 'a device with only an untouched “My Board” is told the board then shows up there');
     await done(C2.p); await C2.p.waitForTimeout(1500);
-    ok((await seedFolder(C2.p, 'Empty')).join() === 'About this folder.txt' && await C2.p.evaluate(() => window.__board21.state.board.name) === 'My Board',
+    ok((await boardFiles(C2.p, 'Empty')).join() === 'About this folder.txt' && await C2.p.evaluate(() => window.__board21.state.board.name) === 'My Board',
       'and it writes no file either, and keeps its page’s name');
     await C2.c.close();
 
@@ -1527,7 +1529,7 @@ module.exports = T => {
     await syncNow(B.p);
     const took = Date.now() - t1, bj = await ownJSON(B.p);
     ok(!!bj && bj.instances.some(i => i.data && i.data.text === 'One, typed while a read hangs') && took < 9000, `a read that never settles: the smartboard’s own change is still written, and its round gives up in time (${took} ms)`);
-    ok(await B2.evaluate(() => new Promise(r => { const t = Date.now(); setTimeout(() => r(Date.now() - t < 1000), 50); })) && await B2.evaluate(() => navigator.locks.query()).then(q => q.held.filter(l => l.name !== '21board-tab').length === 0),   // (every tab holds 21board-tab, shared, for its life)
+    ok(await B2.evaluate(() => new Promise(r => { const t = Date.now(); setTimeout(() => r(Date.now() - t < 1000), 50); })) && await B2.evaluate(() => navigator.locks.query()).then(q => q.held.filter(l => l.name !== '21board-tab' && l.name !== '21board-live').length === 0),   // (every tab holds 21board-tab, shared, for its life; one tab holds Live sync's 21board-live while its switch is on, design 11.6)
       'another tab on the smartboard isn’t held up (the lock is free again)');
     await B2.close();
     await B.p.evaluate(() => { window.__drive = {}; }); await syncWaits(B.p);
@@ -3126,6 +3128,94 @@ module.exports = T => {
     ok(labels(cc) === labels(before) && evCount(cc) === evCount(before), `a full backup imported on a third board has every mark and import (${labels(cc)}; ${evCount(cc)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     for (const d of [A, B, C]) await d.c.close();
+  }],
+
+  // Live sync pairs itself through the folder (labs): each device writes its own "21Board live [<dev>].json" beside the
+  // device files. Board Sync leaves it alone, and writing it changes nothing Board Sync keeps.
+  ['Board Sync: live files beside the device files (B1 left alone by rounds, the daily tidy, Try again, and another device’s Unlink, and starting no round; B2 writing one changes no seq, device file, Board history, or backup, and starts no round on the other device; B3 a merge is the same with them)', async (browser) => {
+    const errors = [];
+    const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
+    await addNote(A.p, 'Field trip');
+    await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
+
+    // ---- B1: another device's live file and a file of the teacher's own, in both folders
+    const LIVE = '21Board live [abcdef012345].json', liveText = JSON.stringify({ format: '21board-live', v: 1, dev: 'abcdef012345', open: false, at: Date.now() }), NOTE = 'Bring the permission slips.';
+    const kept = async () => { for (const d of [A, B]) { const f = await readFolder(d.p); if (f[LIVE] !== liveText || f['notes.txt'] !== NOTE) return false; } return true; };
+    await A.p.waitForTimeout(4000);
+    for (const d of [A, B]) { await countRounds(d.p); await putText(d.p, LIVE, liveText); await putText(d.p, 'notes.txt', NOTE); }
+    await A.p.waitForTimeout(6000);
+    const quiet = [await roundsRun(A.p), await roundsRun(B.p)];
+    ok(quiet[0] === 0 && quiet[1] === 0, `B1: a live file and a file of the teacher’s own arriving start no round (${quiet.join(' and ')} rounds in 6 s)`);
+    const lost = [];
+    await addNote(A.p, 'Bus at 9'); await addNote(B.p, 'Lunch at 11');
+    for (let i = 0; i < 3; i++) { await deliver(A.p, B.p); await syncNow(B.p); await deliver(B.p, A.p); await syncNow(A.p); }
+    if (!await kept()) lost.push('3 rounds');
+    for (const d of [A, B]) await d.p.evaluate(() => { const l = window.__board21.link; l.dailyAt = 0; l.notedAt = 0; if (l.sync) l.sync.gcAt = 0; });
+    await syncNow(A.p); await syncNow(B.p);
+    if (!await kept()) lost.push('the daily tidy');
+    for (const d of [A, B]) await d.p.evaluate(() => window.__board21.link.retryNow());
+    if (!await kept()) lost.push('Try again');
+    const C = await syncDev(browser, 'the desktop', errors);
+    await deliver(A.p, C.p); await linkFolder(C.p); await exchange(A, B, C);
+    const fileC = await ownFile(C.p);
+    await C.p.evaluate(() => window.__board21.link.unlink()); await C.p.waitForTimeout(500);
+    for (const d of [A, B]) { await deliver(C.p, d.p, { files: [fileC] }); await syncNow(d.p); }
+    if (!await kept()) lost.push('the desktop’s Unlink');
+    ok(!lost.length && await sameBoards(A.p, B.p) && /Bus at 9/.test(await notesText(B.p)) && /Lunch at 11/.test(await notesText(A.p)), `B1: both files stay as they were in both folders, while the boards merge${lost.length ? ` (changed after ${lost.join(', ')})` : ''}`);
+    const look = await A.p.evaluate(async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('21Board'); return window.__board21.link.peek({ kind: 'directory', name: 'Room 12', entries: () => d.entries() }); });
+    ok(look && look.ours === true, `B1: a folder with them, under another name, is still taken as a 21Board folder, so linking again asks nothing (${JSON.stringify(look)})`);
+    await C.c.close();
+
+    // ---- B2: ten writes of the laptop's live file. The smartboard's switch is off, so it leaves the laptop alone.
+    await liveSwitch(B.p, false);
+    await autoWaits(A.p, { writeGap: 50 });
+    const histOf = p => p.evaluate(() => window.__board21.history.metas.length), backupOf = p => p.evaluate(() => window.__board21.state.settings.lastBackupAt || 0);
+    await syncNow(A.p); await syncNow(B.p); await A.p.waitForTimeout(1000);
+    const was = { seq: await A.p.evaluate(() => (window.__board21.link.sync || {}).seq), file: await fileText(A.p, await ownFile(A.p)), hist: [await histOf(A.p), await histOf(B.p)], backup: [await backupOf(A.p), await backupOf(B.p)] };
+    const w0 = await liveWrites(A.p), canWrite = await A.p.evaluate(() => typeof window.__board21.live.writeLive === 'function');
+    await settleRounds(B.p);
+    for (let i = 0; i < 10 && canWrite; i++) {
+      await A.p.evaluate(() => window.__board21.live.writeLive()); await A.p.waitForTimeout(150);
+      await deliver(A.p, B.p, { files: [await liveName(A.p)] });
+    }
+    await B.p.waitForTimeout(6000);
+    const wrote = await liveWrites(A.p) - w0;
+    ok(canWrite && wrote >= 10, `B2: the laptop writes its live file ten times (Live.writeLive: ${canWrite ? wrote + ' writes' : 'not there'})`);
+    // (each check below holds only after the ten writes: with none, it would hold whatever the code did)
+    const ten = canWrite && wrote >= 10, none = ten ? '' : ' (no writes to check)';
+    ok(ten && await A.p.evaluate(() => (window.__board21.link.sync || {}).seq) === was.seq && await fileText(A.p, await ownFile(A.p)) === was.file, `B2: its seq and its device file stay byte for byte as they were${none}`);
+    const peerRounds = await roundsRun(B.p);
+    ok(ten && peerRounds === 0, `B2: the smartboard runs no round (${peerRounds})${none}`);
+    const hist = [await histOf(A.p), await histOf(B.p)], backup = [await backupOf(A.p), await backupOf(B.p)];
+    ok(ten && hist.join() === was.hist.join() && backup.join() === was.backup.join(), `B2: Board history gains no version, and no backup is noted, on either (${was.hist.join(', ')} → ${hist.join(', ')} versions)${none}`);
+    await A.c.close(); await B.c.close();
+
+    // ---- B3: one two-device merge, with live files in the folders and with none. The device files are the same, but
+    // for each device's own ids, times, and checksum.
+    const merge = async on => {
+      const X = await syncDev(browser, 'the laptop', errors), Y = await syncDev(browser, 'the smartboard', errors);
+      await addNote(X.p, 'Spelling words');
+      await linkFolder(X.p); if (!on) await liveSwitch(X.p, false);
+      await deliver(X.p, Y.p); await linkFolder(Y.p); if (!on) await liveSwitch(Y.p, false);
+      await exchange(X, Y);
+      await addNote(Y.p, 'Math facts'); await addNote(X.p, 'Reading log');
+      await exchange(X, Y);
+      const out = { files: [await ownJSON(X.p), await ownJSON(Y.p)], live: [!!await liveRecord(X.p), !!await liveRecord(Y.p)], same: await sameBoards(X.p, Y.p) };
+      await X.c.close(); await Y.c.close();
+      return out;
+    };
+    const canon = j => {
+      const norm = v => typeof v === 'number' ? (v > 1e11 ? 'T' : v)
+        : typeof v === 'string' ? v.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'T').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'ID').replace(/[0-9a-zA-Z]{8,}/g, 'ID')
+        : Array.isArray(v) ? v.map(norm).map(x => JSON.stringify(x)).sort().map(x => JSON.parse(x))
+        : v && typeof v === 'object' ? Object.keys(v).filter(k => k !== 'sum').map(k => [k.replace(/[0-9a-z]{8,}/g, 'ID'), norm(v[k])]).map(x => JSON.stringify(x)).sort().map(x => JSON.parse(x)) : v;
+      return JSON.stringify(norm(j));
+    };
+    const withLive = await merge(true), without = await merge(false);
+    ok(withLive.live.every(Boolean) && !without.live.some(Boolean), `B3: each device’s live file is in its folder with the switch on, and none with it off (on: ${withLive.live.join(', ')}; off: ${without.live.join(', ')})`);
+    ok(withLive.live.every(Boolean) && withLive.same && without.same && withLive.files.every(Boolean) && canon(withLive.files[0]) === canon(without.files[0]) && canon(withLive.files[1]) === canon(without.files[1]),
+      `B3: the merge gives the same device files with live files in the folders as without, but for ids, times, and checksums${withLive.live.every(Boolean) ? '' : ' (no live files to merge beside)'}`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }]
   ];
 };

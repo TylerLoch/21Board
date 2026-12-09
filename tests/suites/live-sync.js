@@ -5,7 +5,7 @@ module.exports = T => {
   const {
     path, OUT, ok, openSettings, lockBoard, unlockBoard, syncWaits, nameDevice, linkFolder, syncNow, shownBoard, sameBoards,
     notesText, addNote, ikOf, saveData, hear, heard, eventually, deliver, TESTS_DIR, castHits, matchServer, liveWaits, liveDev,
-    liveState, pairLive, BASE
+    liveState, pairLive, fitsIn, rawOf, liveSwitch, BASE
   } = T;
   const live = (p, fn, arg) => p.evaluate(fn, arg);
   // the group's heading (the h3 just before its row, as every Settings group) and its row
@@ -57,7 +57,7 @@ module.exports = T => {
     const t0 = Date.now();
     const code = await pairLive(A, B);
     const took = Date.now() - t0;
-    ok(/^K7QX [ACDEFGHJKMNPQRTUVWXYZ234679]{4}$/.test(code), `the code is the server's four characters and four made on the device: ${code}`);
+    ok(/^K7QX [ACEHKMPRWY234679]{4}$/.test(code), `the code is the server's four characters and four made on the device from 21Cast's 16: ${code}`);
     ok(took < 8000, `both live within seconds of Connect (${took} ms, with Settings opened on both)`);
     ok(!await A.p.locator('#live-card.open').count() && !await B.p.locator('#live-card.open').count(), 'the card closes on both');
     const ra = await rowText(A.p), rb = await rowText(B.p);
@@ -118,6 +118,13 @@ module.exports = T => {
     await cardSays(E, 'Connect Room 16 laptop?');
     await E.p.click('#live-card [data-lv="allow"]');
     ok(await eventually(async () => await liveState(E.p) === 'live' && await liveState(F.p) === 'live', 10000), 'Allow: live');
+    // the newer matching service: a typed code when this address's guesses are spent gets rateLimited, and the card says
+    // to wait (the device tried nothing, so it's not "didn't work")
+    const s2 = matchServer({ mode: 'new' }), G = await liveDev(browser, 'Room 17 laptop', errors, s2);
+    s2.bucket('school').tokens = 0;
+    await enterCode(G, 'ACEH KMPR');
+    ok(await cardSays(G, 'Can’t connect. Try again in a minute.'), `a typed code answered rateLimited: ${await cardText(G.p)}`);
+    await G.c.close();
     // kiosk: no row, no socket
     const K = await liveDev(browser, 'kiosk', errors, server, { kiosk: true });
     await openSettings(K.p);
@@ -198,6 +205,8 @@ module.exports = T => {
     await deliver(C.p, D.p);
     await linkFolder(D.p);
     ok(await eventually(() => sameBoards(C.p, D.p), 6000), 'Board Sync: one board on both through the folder');
+    // (the Live sync switch off on both, so this still covers pairing with a code while Board Sync is on)
+    ok(await liveSwitch(C.p, false) && await liveSwitch(D.p, false), 'with Board Sync on, Settings › Live sync has its switch');
     await pairLive(C, D);
     const folders = await Promise.all([C, D].map(d => live(d.p, () => window.__board21.link.sync.folder)));
     ok(folders[0] && folders[0] === folders[1], 'paired on one board: both carry it');
@@ -293,21 +302,7 @@ module.exports = T => {
   ['Live sync: words and layout (the rows and cards at 1366, 1920, and 1024 wide, Size 100% and 200%)', async (browser) => {
     const errors = [], server = matchServer({ codes: ['K7QX', 'ACDE', 'FGHJ', 'MNPQ'] });
     const A = await liveDev(browser, 'Room 12 laptop', errors, server, { dpr: 2 }), B = await liveDev(browser, 'Room 12 smartboard', errors, server, { dpr: 2 });
-    // nothing cut off: every text box in the card and the row fits (no clipped line, no word past its box)
-    const fits = (p, sel) => p.evaluate(sel => {
-      const bad = [];
-      for (const el of document.querySelectorAll(sel + ' *')) {
-        if (!el.offsetParent || !el.textContent.trim() || el.children.length) continue;
-        const cs = getComputedStyle(el), r = el.getBoundingClientRect(), box = el.closest(sel).getBoundingClientRect();
-        if (el.scrollWidth > el.clientWidth + 1 && cs.overflow !== 'visible') bad.push('clipped: ' + el.textContent.slice(0, 30));
-        if (r.right > box.right + 1 || r.left < box.left - 1) bad.push('outside: ' + el.textContent.slice(0, 30));
-        if (parseFloat(cs.fontSize) * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1) < 11) bad.push('small: ' + el.textContent.slice(0, 30));
-      }
-      const code = document.querySelector('#live-card .lv-code');
-      // (its box is zoomed with the card, --ui: its height is compared in its own units)
-      if (code && code.offsetParent && code.offsetHeight > parseFloat(getComputedStyle(code).lineHeight || '0') * 1.5 + 2) bad.push('the code wraps');
-      return bad;
-    }, sel);
+    const fits = fitsIn;
     const sizes = [[1366, 768], [1920, 1080], [1024, 768]];
     for (const [w, h] of sizes) {
       for (const d of [A, B]) await d.p.setViewportSize({ width: w, height: h });
@@ -359,6 +354,7 @@ module.exports = T => {
     const ikA = await addNote(A.p, 'Spelling words');
     await addNote(B.p, 'Lunch count');
     await linkFolder(A.p);   // (a board on Board Sync stays, and a device that never synced joins it. Two boards with pages and no folder ask: see live-sync-review.js)
+    await liveSwitch(A.p, false);   // (an iPad pairs with a code: the laptop's switch off first)
     await A.p.waitForTimeout(500);
     await pairLive(A, B);
     ok(await eventually(async () => { const a = await notesText(A.p), b = await notesText(B.p); return [a, b].every(t => t.includes('Spelling words') && t.includes('Lunch count')); }, 8000), 'the laptop’s board is on Board Sync and the iPad never synced: the iPad’s page joins, and both have both notes');
@@ -394,8 +390,8 @@ module.exports = T => {
     for (const d of [A, B]) await d.c.close();
     // two devices that sync through two different Board Sync folders can't connect
     const C = await liveDev(browser, 'Room 20 laptop', errors, server), D = await liveDev(browser, 'Room 20 smartboard', errors, server);
-    await addNote(C.p, 'Field trip'); await linkFolder(C.p);
-    await addNote(D.p, 'Book club'); await linkFolder(D.p);
+    await addNote(C.p, 'Field trip'); await linkFolder(C.p); await liveSwitch(C.p, false);
+    await addNote(D.p, 'Book club'); await linkFolder(D.p); await liveSwitch(D.p, false);
     await pairLive(C, D, { wait: false });
     ok(await cardSays(D, 'These sync through different folders. Pick the same Board Sync folder on both.'), `two folders: ${await cardText(D.p)}`);
     ok(await cardSays(C, 'These sync through different folders. Pick the same Board Sync folder on both.'), `two folders: the device that showed the code says why too: ${await cardText(C.p)}`);
@@ -406,65 +402,8 @@ module.exports = T => {
 
   ['Live sync: safety and the rest (a message before the proof, an older build, a middle box, two tabs, Lock, and the matching service restarting)', async (browser) => {
     const errors = [], server = matchServer({ codes: ['K7QX', 'ACDE', 'FGHJ', 'MNPQ', 'RTUV', 'WXYZ'] });
-    // A page that speaks to the matching service and over WebRTC as the test says: a stranger, never 21Board.
-    const rawPeer = async label => {
-      const c = await browser.newContext();
-      await c.routeWebSocket(/21cast\.ccsd21\.org/, ws => server.accept(ws, label));
-      const p = await c.newPage();
-      await p.goto(BASE + 'manifest.webmanifest');
-      await p.evaluate(() => {
-        const R = window.__raw = { got: [], closed: false, relayed: 0 };
-        const sock = onMsg => new Promise(res => { const ws = new WebSocket('wss://21cast.ccsd21.org:8443/'); ws.onmessage = e => { const m = JSON.parse(e.data); R.got.push(m); if (m.type === 'config') res(ws); else onMsg(m, ws); }; });
-        const say = (ws, m) => ws.send(JSON.stringify(Object.assign(m, { app: '21board', lv: 1 })));
-        // a sender: registers with code, offers a channel named as 21Board's
-        const sender = async (code, dc0) => {
-          const pc = new RTCPeerConnection({ iceServers: [] }), dc = pc.createDataChannel('21board-live', { ordered: true });
-          dc.binaryType = 'arraybuffer';
-          let chain = Promise.resolve();
-          const ws = await sock(m => {
-            if (m.type === 'codeAccepted') chain = chain.then(async () => { await pc.setLocalDescription(await pc.createOffer()); say(ws, { type: 'senderOffer', offer: { type: 'offer', sdp: pc.localDescription.sdp } }); });
-            else if (m.type === 'receiverAnswer') chain = chain.then(() => pc.setRemoteDescription(m.answer));
-            else if (m.type === 'receiverIceCandidate') chain = chain.then(() => pc.addIceCandidate(m.candidate)).catch(() => {});
-          });
-          pc.onicecandidate = e => { if (e.candidate) say(ws, { type: 'senderIceCandidate', candidate: e.candidate.toJSON() }); };
-          ws.send(JSON.stringify({ type: 'registerSender', code }));
-          return { pc, dc, ws };
-        };
-        window.rawGuest = async (code, mode) => {
-          const { dc } = await sender(code);
-          dc.onmessage = e => R.got.push(typeof e.data === 'string' ? JSON.parse(e.data) : { binary: true });
-          dc.onclose = () => { R.closed = true; };
-          dc.onopen = () => {
-            R.open = true;
-            const hello = { op: 'hello', app: '21board', v: 1, min: 1, build: 'test', nonce: 'AAAAAAAAAAAAAAAAAAAAAA' };
-            if (mode === 'old') { dc.send(JSON.stringify(Object.assign(hello, { v: 2, min: 2 }))); return; }
-            dc.send(JSON.stringify(hello));
-            dc.send(JSON.stringify({ op: 'file', id: 1, size: 16, count: 1 }));
-            const f = new Uint8Array(24); f[3] = 1; dc.send(f);
-          };
-        };
-        // a middle box: a sender to the code's device, and a receiver for the device that types it, copying the
-        // channel's messages both ways
-        window.rawRelay = async code => {
-          const q1 = [], q2 = []; let d1 = null, d2 = null;
-          const flush = () => { if (!d1 || !d2) return; for (const x of q1.splice(0)) { d2.send(x); R.relayed++; } for (const x of q2.splice(0)) { d1.send(x); R.relayed++; } };
-          const { dc } = await sender(code);
-          dc.onopen = () => { d1 = dc; flush(); };
-          dc.onmessage = e => { q1.push(e.data); flush(); };
-          const pc2 = new RTCPeerConnection({ iceServers: [] });
-          pc2.ondatachannel = e => { const c2 = e.channel; c2.binaryType = 'arraybuffer'; c2.onmessage = ev => { q2.push(ev.data); flush(); }; c2.onopen = () => { d2 = c2; flush(); }; if (c2.readyState === 'open') { d2 = c2; flush(); } };
-          let chain = Promise.resolve();
-          const ws2 = await sock(m => {
-            if (m.type === 'senderOffer') chain = chain.then(async () => { await pc2.setRemoteDescription(m.offer); await pc2.setLocalDescription(await pc2.createAnswer()); say(ws2, { type: 'receiverAnswer', answer: { type: 'answer', sdp: pc2.localDescription.sdp } }); });
-            else if (m.type === 'senderIceCandidate') chain = chain.then(() => pc2.addIceCandidate(m.candidate)).catch(() => {});
-          });
-          pc2.onicecandidate = e => { if (e.candidate) say(ws2, { type: 'receiverIceCandidate', candidate: e.candidate.toJSON() }); };
-          ws2.send(JSON.stringify({ type: 'registerReceiver' }));
-        };
-      });
-      return { c, p, label };
-    };
-    const raw = p => p.evaluate(() => window.__raw);
+    const rawPeer = label => T.rawPeer(browser, server, label);
+    const raw = rawOf;
     const H = await liveDev(browser, 'Room 12 laptop', errors, server);
     await addNote(H.p, 'Morning work');
     // a stranger's file before any proof: the connection is closed, and nothing is taken

@@ -136,8 +136,9 @@ const DEV_ROUTES = {
 // read, the date that long ago, but whose content can't yet), hang: [names] (reading them never settles), stamp:
 // {name: {size, lastModified}} (the size and date a file shows, whatever its content: see deliver's sameStamp), slow:
 // ms (the folder takes that long to list), failWrite: [names] (writing one fails once, as when the device sleeps),
-// badDirs: [names] (folders that can't be opened or listed just now)}. window.__writes: the name of each file 21Board
-// writes, in order; window.__wrote: {name, bytes} for each, the bytes it wrote.
+// badDirs: [names] (folders that can't be opened or listed just now), denyWrite: [names] (writing them is refused, as
+// Google Drive refuses someone who can only view the folder; window.__denied counts the tries)}. window.__writes: the
+// name of each file 21Board writes, in order; window.__wrote: {name, bytes} for each, the bytes it wrote.
 // The picker gives the folder named by window.__drive.pick: a path in the private file system, 'My Drive' or
 // 'My Drive/21Board' (made if it isn't there; '21Board' when not set). pickFails: the name of the error the picker
 // throws instead ('AbortError': the teacher cancelled). readOnly also stops new folders being made in it. mkdirFails:
@@ -161,6 +162,7 @@ const DRIVE_PICK = () => {
         return age === undefined ? f : { size: f.size, lastModified: f.lastModified - age, text: async () => unread(), slice: () => ({ text: async () => unread() }) };
       },
       createWritable: async () => {
+        if ((F().denyWrite || []).includes(fh.name)) { window.__denied = (window.__denied || 0) + 1; throw new DOMException('The request is not allowed by the user agent or the platform in the current context.', 'NotAllowedError'); }
         if (F().readOnly) throw new DOMException('An attempt was made to modify an object where modifications are not allowed.', 'NoModificationAllowedError');
         if (F().full) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
         if ((F().failWrite || []).includes(fh.name)) { window.__drive.failWrite = F().failWrite.filter(n => n !== fh.name); throw new DOMException('The device went to sleep.', 'AbortError'); }
@@ -1332,15 +1334,27 @@ const WXT = {
 // closes every socket to it and notes it in castHits. A live suite's stand-in, routed later on the same context, wins.
 const castHits = [];
 const CAST_CHARS = 'ACDEFGHJKMNPQRTUVWXYZ234679';
+// The 16 characters the newer server's codes use (21Cast's README, "Guessing codes").
+const CAST16 = 'ACEHKMPRWY234679';
 // The matching service's stand-in for the Live sync suites. matchServer(opts) answers every device's socket to
 // 21cast.ccsd21.org as 21Cast's matching service does on the wire. A device that shows a code is a receiver and holds
 // the code. A device that types it is a sender, and is joined to that receiver. The two then pass offers, answers, and
-// candidates through it, and nothing else. It keeps everything in memory and sends no pings.
+// candidates through it, and nothing else. It keeps everything in memory.
 // opts: codes (handed out in order, then random ones), codeLength (4), expireMs (how long a code waits for someone to
-// type it, 15 minutes), and pairMs (how long a joined receiver has to answer, 30 s).
+// type it, 15 minutes, counted again from each unpair), and pairMs (how long a joined receiver has to answer, 30 s).
+// mode: 'old' (the default) is the server Live sync was first built on: 27 codeChars, no limits, no pings. 'new' is the
+// server of 21Cast's README ("For IT", "Guessing codes", "Heartbeat"): 16 codeChars, codeLength 4 to 8, wrong codes
+// slowed per connection and per address, a paired sender that sends nothing let go after 5 s, and a pairing that never
+// connects blocked for 5 min. heartbeat: true closes a socket that misses two pings (60 to 90 s after it went silent).
+// origins: the pages' origins it lets in (any, when not given). A socket from another closes before config.
+// blockIce: candidates aren't passed on (also blockIce(on) later), so two devices pair and answer but never connect.
+// Its clock: now() and every wait run on real time plus advance(ms), which fires what falls due, in order. still: true
+// stops real time for it, so a check with no browser moves only with advance(ms).
 // The suites use frames (every message, both ways), clients, codes, accept, open, drop, restart, mitm (a server that
-// lies, for the safety suite), and display and castSender (21Cast's own pages, with no socket).
+// lies, for the safety suite), display and castSender (21Cast's own pages, with no socket), silentDrop (a network that
+// stops carrying a socket's messages, with no close), advance, and the counts: held, maxHeld, sockets, refused, and wrong.
 const MATCH_LIMIT = 64 * 1024;
+const RATE_LIMITED = 'Too many tries. Wait a minute, then try again.';
 const later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; };
 // What each message does, by its type. d is the stand-in, c the client that sent it, and m the message.
 const MATCH_ON = {
@@ -1349,12 +1363,13 @@ const MATCH_ON = {
     if (c.code) { d.unpair(c); d.letGo(c); }
     const code = d.pickCode();
     if (!code) { d.fault(c, 'No codes available. Try again shortly.'); return; }
-    c.code = code; d.codes.set(code, c.id);
+    c.code = code; d.codes.set(code, c.id); d.mark();
     d.holdOn(c);
     d.tell(c, { type: 'codeRegistered', code });
   },
   registerSender(d, c, m) {
     if (!d.claim(c, 'sender')) return;
+    if (d.mode === 'new') { d.check(c, m); return; }
     if (typeof m.code !== 'string' || m.code.length !== d.size) { d.fault(c, 'Invalid code.'); return; }
     const code = m.code.toUpperCase(), lie = d.relay;
     let rx = [...code].every(ch => CAST_CHARS.includes(ch)) ? d.clients.get(d.codes.get(code)) : null;
@@ -1369,34 +1384,64 @@ const MATCH_ON = {
   senderIceCandidate: (d, c, m) => d.pass(c, m, 'sender'),
   receiverAnswer: (d, c, m) => d.pass(c, m, 'receiver'),
   receiverIceCandidate: (d, c, m) => d.pass(c, m, 'receiver'),
-  disconnectPeer(d, c) { if (c.partner) d.unpair(c); }
+  disconnectPeer(d, c) { d.cancel(c.pending); c.pending = null; if (c.partner) d.unpair(c); }
 };
 class Matchmaker {
   constructor(opts) {
+    this.mode = opts.mode || 'old';
+    if (this.mode !== 'old' && this.mode !== 'new') throw new Error(`matchServer: mode is 'old' or 'new', not ${this.mode}`);
     this.size = opts.codeLength || 4;
+    if (this.mode === 'new' && !(Number.isInteger(this.size) && this.size >= 4 && this.size <= 8)) throw new Error(`matchServer: the new server's codeLength is 4 to 8, not ${this.size}`);
+    this.chars = this.mode === 'new' ? CAST16 : CAST_CHARS;
     this.queue = (opts.codes || []).slice();
     this.waitMs = opts.expireMs || 15 * 60e3;
     this.answerMs = opts.pairMs || 30e3;
+    this.beat = !!opts.heartbeat;
+    this.iceBlocked = !!opts.blockIce;
+    this.origins = opts.origins || null;
     this.frames = []; this.clients = new Map(); this.codes = new Map();
     this.relay = null; this.made = 0;
+    this.skew = 0; this.timers = new Set(); this.still = opts.still ? Date.now() : 0;
+    this.addrs = new Map(); this.wrongs = new Map(); this.blocks = [];
+    this.opened = new Map(); this.peak = new Map(); this.peakAll = 0; this.refused = [];
   }
 
   // ---- what the suites call
-  accept(ws, label) {
+  // o: addr (the address the socket comes from: 'school' unless said, so every device shares one, as behind a school's
+  // NAT), and origin (the page's: the board's own unless said).
+  accept(ws, label, o = {}) {
+    const origin = o.origin !== undefined ? o.origin : BASE ? new URL(BASE).origin : '';
+    if (this.origins && !this.origins.includes(origin)) {   // (refused at the upgrade: no config)
+      this.refused.push(label);
+      try { Promise.resolve(ws.close({ code: 1008 })).catch(() => {}); } catch (e) { /* closed */ }
+      return null;
+    }
     const c = this.seat(label, {
       socket: true,
       put: text => { try { ws.send(text); } catch (e) { /* closed */ } },
       shut: code => { try { Promise.resolve(ws.close({ code })).catch(() => {}); } catch (e) { /* closed */ } }
-    });
+    }, o.addr);
+    this.opened.set(label, (this.opened.get(label) || 0) + 1);
     ws.onMessage(raw => this.hear(c, String(raw)));
     ws.onClose(() => this.forget(c));
+    if (this.beat) this.ping(c);
     this.greet(c);
     return c;
   }
   open(label) { return [...this.clients.values()].filter(c => c.wire.socket && c.label === label); }
   drop(label) { for (const c of this.open(label)) this.hangUp(c, 4001); }
-  restart() { for (const c of [...this.clients.values()]) this.hangUp(c, 1001); this.codes.clear(); }
+  restart() { for (const c of [...this.clients.values()]) this.hangUp(c, 1001); this.codes.clear(); this.addrs.clear(); this.blocks = []; }
   mitm(code, label) { this.relay = { code, label }; }
+  blockIce(on) { this.iceBlocked = !!on; }
+  // The network stops carrying label's sockets both ways, and nothing closes. With heartbeat, the server lets go of them
+  // at its first ping 60 s or more after; without, they stay until their codes expire.
+  silentDrop(label) { for (const c of this.open(label)) if (c.silentAt == null) c.silentAt = this.now(); }
+  // Codes held now (by label's clients, or by all), the most held at once, sockets label opened, labels refused at
+  // the upgrade, and wrong codes charged to an address (always 0 on the old server, which counts none).
+  held(label) { let n = 0; for (const c of this.clients.values()) if (c.code && (label === undefined || c.label === label)) n++; return n; }
+  maxHeld(label) { return label === undefined ? this.peakAll : this.peak.get(label) || 0; }
+  sockets(label) { return this.opened.get(label) || 0; }
+  wrong(addr = 'school') { return this.wrongs.get(addr) || 0; }
   display(code) {
     this.queue.unshift(code);
     const answer = { type: 'answer', sdp: 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n' };
@@ -1422,23 +1467,48 @@ class Matchmaker {
     return c;
   }
 
+  // ---- the clock: real time plus advance(ms)
+  real() { return this.still || Date.now(); }
+  now() { return this.real() + this.skew; }
+  after(fn, ms) {
+    const t = { due: this.now() + ms, fn, off: false, real: null };
+    t.real = later(() => this.fire(t), ms);
+    this.timers.add(t);
+    return t;
+  }
+  fire(t) { if (t.off) return; t.off = true; clearTimeout(t.real); this.timers.delete(t); t.fn(); }
+  cancel(t) { if (!t) return; t.off = true; clearTimeout(t.real); this.timers.delete(t); }
+  // ms go by at once: each wait that falls due fires in turn, at its own time.
+  advance(ms) {
+    const end = this.now() + ms;
+    for (;;) {
+      let next = null;
+      for (const t of this.timers) if (t.due <= end && (!next || t.due < next.due)) next = t;
+      if (!next) break;
+      this.skew = next.due - this.real();
+      this.fire(next);
+    }
+    this.skew = end - this.real();
+  }
+
   // ---- one client a connection: its messages in and out
-  seat(label, wire) {
-    const c = { id: `mc${++this.made}.${Math.random().toString(36).slice(2, 10)}`, label, role: null, code: null, partner: null, bond: null, holdT: null, wire };
+  seat(label, wire, addr) {
+    const c = { id: `mc${++this.made}.${Math.random().toString(36).slice(2, 10)}`, label, role: null, code: null, partner: null, bond: null, holdT: null, wire,
+      addr: addr || 'school', wrongN: 0, inUse: new Set(), pending: null, silentAt: null, beatT: null };
     this.clients.set(c.id, c);
     return c;
   }
   here(c) { return !!c && this.clients.get(c.id) === c; }
-  greet(c) { this.tell(c, { type: 'config', codeLength: this.size, codeChars: CAST_CHARS }); }
+  greet(c) { this.tell(c, { type: 'config', codeLength: this.size, codeChars: this.chars }); }
   tell(c, m) {
-    if (!this.here(c)) return;
+    if (!this.here(c) || c.silentAt != null) return;
     const text = JSON.stringify(m);
     this.frames.push({ to: c.label, bytes: Buffer.byteLength(text), type: m.type, text });
     c.wire.put(text);
   }
   fault(c, message, errorType = 'general') { this.tell(c, { type: 'error', errorType, message }); }
   hear(c, text) {
-    if (!this.here(c)) return;
+    if (!this.here(c) || c.silentAt != null) return;
     if (text.length > MATCH_LIMIT) { this.hangUp(c, 1009); return; }
     this.frames.push({ from: c.label, bytes: Buffer.byteLength(text), text });
     let m;
@@ -1454,48 +1524,114 @@ class Matchmaker {
     c.role = role;
     return true;
   }
+  // The heartbeat: a ping every 30 s from connect. A socket that went silent 60 s or more before a ping is let go.
+  ping(c) {
+    c.beatT = this.after(() => {
+      if (!this.here(c)) return;
+      if (c.silentAt != null && this.now() - c.silentAt >= 60e3) { this.forget(c); return; }
+      this.ping(c);
+    }, 30e3);
+  }
+
+  // ---- the newer server's guessing rules (21Cast's README, "Guessing codes")
+  // An address's wrong-code budget: 30, earning 3 back a minute.
+  bucket(addr) {
+    const now = this.now();
+    let b = this.addrs.get(addr);
+    if (!b) this.addrs.set(addr, b = { tokens: 30, at: now });
+    b.tokens = Math.min(30, b.tokens + (now - b.at) * 3 / 60e3); b.at = now;
+    return b;
+  }
+  // A check waits its turn: 3 wrong codes on a connection answer at once, then 1, 2, 4, and 8 s; past an address's 30,
+  // its turn comes as the budget earns one back. A wait past 8 s is answered rateLimited at once, and checks nothing. A
+  // check that comes while another waits replaces it and keeps its turn.
+  check(c, m) {
+    const now = this.now();
+    if (c.pending) { const due = c.pending.due; this.cancel(c.pending); c.pending = this.after(() => this.decide(c, m), Math.max(0, due - now)); c.pending.due = due; return; }
+    const b = this.bucket(c.addr);
+    const wait = Math.max(c.wrongN < 3 ? 0 : 1000 * 2 ** (c.wrongN - 3), b.tokens >= 1 ? 0 : (1 - b.tokens) * 20e3);
+    if (wait > 8000) { this.fault(c, RATE_LIMITED, 'rateLimited'); return; }
+    b.tokens -= 1;
+    if (wait <= 0) { this.decide(c, m); return; }
+    c.pending = this.after(() => this.decide(c, m), wait);
+  }
+  decide(c, m) {
+    c.pending = null;
+    if (!this.here(c)) return;
+    const b = this.bucket(c.addr), back = () => { b.tokens = Math.min(30, b.tokens + 1); };
+    const charge = () => { c.wrongN++; this.wrongs.set(c.addr, this.wrong(c.addr) + 1); };
+    if (typeof m.code !== 'string' || m.code.length !== this.size) { charge(); this.fault(c, 'Invalid code.'); return; }
+    const code = m.code.toUpperCase(), lie = this.relay, now = this.now();
+    let rx = [...code].every(ch => this.chars.includes(ch)) ? this.clients.get(this.codes.get(code)) : null;
+    if (rx && lie && String(lie.code).toUpperCase() === code && c.label !== lie.label) rx = [...this.clients.values()].find(x => x.role === 'receiver' && x.label === lie.label);
+    if (!rx) { charge(); this.fault(c, `Code ${code} not found or expired.`); return; }
+    if (c.partner === rx.id) { back(); this.tell(c, { type: 'codeAccepted', receiverId: rx.id }); return; }
+    const blocked = this.blocks.some(k => k.rx === rx.id && (k.tx === c.id ? now < k.until : k.addr === c.addr && now < k.addrUntil));
+    if (rx.partner || blocked) {   // (in use: charged once a connection, as 21Board repeats it while it reconnects)
+      if (c.inUse.has(code)) back(); else { c.inUse.add(code); charge(); }
+      this.fault(c, `Code ${code} is already in use.`);
+      return;
+    }
+    back(); c.wrongN = 0;
+    if (c.partner) this.unpair(c);
+    this.join(rx, c);
+  }
 
   // ---- codes and pairs
+  mark() {
+    this.peakAll = Math.max(this.peakAll, this.held());
+    for (const c of this.clients.values()) if (c.code) this.peak.set(c.label, Math.max(this.peak.get(c.label) || 0, this.held(c.label)));
+  }
   pickCode() {
     while (this.queue.length) { const k = this.queue.shift(); if (!this.codes.has(k)) return k; }
     for (let i = 0; i < 500; i++) {
       let k = '';
-      while (k.length < this.size) k += CAST_CHARS[Math.floor(Math.random() * CAST_CHARS.length)];
+      while (k.length < this.size) k += this.chars[Math.floor(Math.random() * this.chars.length)];
       if (!this.codes.has(k)) return k;
     }
     return null;
   }
   // A receiver with a code and no partner waits for someone to type it. When the wait runs out, the code goes.
   holdOn(rx) {
-    clearTimeout(rx.holdT);
-    rx.holdT = later(() => {
+    this.cancel(rx.holdT);
+    rx.holdT = this.after(() => {
       if (!this.here(rx) || !rx.code || rx.partner) return;
       this.letGo(rx);
       this.fault(rx, 'Your code has expired.', 'codeExpired');
     }, this.waitMs);
   }
   letGo(rx) {
-    clearTimeout(rx.holdT); rx.holdT = null;
+    this.cancel(rx.holdT); rx.holdT = null;
     if (rx.code && this.codes.get(rx.code) === rx.id) this.codes.delete(rx.code);
     rx.code = null;
   }
-  // A new pair. The receiver has answerMs to answer the sender's offer, or the pair ends.
+  // A new pair. The receiver has answerMs to answer the sender's offer, or the pair ends. On the newer server, a pair
+  // that ends so blocks that sender from that receiver for 5 min, and others from its address for 10 s; and a sender
+  // that says nothing in 5 s is let go.
   join(rx, tx) {
-    clearTimeout(rx.holdT); rx.holdT = null;
-    const bond = { answered: false, timer: null };
+    this.cancel(rx.holdT); rx.holdT = null;
+    const bond = { answered: false, timer: null, quiet: null, said: false };
     rx.partner = tx.id; tx.partner = rx.id; rx.bond = tx.bond = bond;
-    bond.timer = later(() => {
+    bond.timer = this.after(() => {
       if (!this.here(rx) || !this.here(tx) || rx.bond !== bond || tx.bond !== bond || bond.answered) return;
+      if (this.mode === 'new') { const now = this.now(); this.blocks.push({ rx: rx.id, tx: tx.id, addr: tx.addr, until: now + 5 * 60e3, addrUntil: now + 10e3 }); }
       this.tell(tx, { type: 'peerDisconnected' });
       this.unpair(tx);
     }, this.answerMs);
+    if (this.mode === 'new') {
+      bond.quiet = this.after(() => {
+        if (!this.here(tx) || tx.bond !== bond || bond.said) return;
+        this.tell(tx, { type: 'peerDisconnected' });
+        this.unpair(tx);
+      }, 5000);
+    }
     this.tell(tx, { type: 'codeAccepted', receiverId: rx.id });
     this.tell(rx, { type: 'senderConnecting', senderId: tx.id });
   }
   // Ends c's pair. Both lose their partner, a receiver that still holds its code waits again, and the other is told.
   unpair(c) {
     const other = this.clients.get(c.partner) || null;
-    if (c.bond) clearTimeout(c.bond.timer);
+    if (c.bond) { this.cancel(c.bond.timer); this.cancel(c.bond.quiet); }
     for (const x of [c, other]) if (x) { x.partner = null; x.bond = null; if (x.role === 'receiver' && x.code) this.holdOn(x); }
     if (other) this.tell(other, { type: 'peerDisconnected' });
   }
@@ -1503,12 +1639,15 @@ class Matchmaker {
   pass(c, m, role) {
     const to = c.role === role ? this.clients.get(c.partner) : null;
     if (!to) return;
-    if (m.type === 'receiverAnswer' && c.bond && !c.bond.answered) { c.bond.answered = true; clearTimeout(c.bond.timer); }
+    if (c.bond && role === 'sender') c.bond.said = true;
+    if (this.iceBlocked && /IceCandidate$/.test(m.type)) return;   // (blockIce: the two can't reach each other)
+    if (m.type === 'receiverAnswer' && c.bond && !c.bond.answered) { c.bond.answered = true; this.cancel(c.bond.timer); }
     this.tell(to, { ...m, targetId: to.id, senderId: c.id });
   }
   // A socket closed: its pair ends, its code goes, and the client is forgotten.
   forget(c) {
     if (!this.here(c)) return;
+    this.cancel(c.pending); c.pending = null; this.cancel(c.beatT);
     if (c.partner) this.unpair(c);
     this.letGo(c);
     this.clients.delete(c.id);
@@ -1522,12 +1661,13 @@ const LIVE_SHORT = { grace: 2000, retry: 800, gone: 4000, ping: 1000, ask: 3000,
 const liveWaits = (p, w = {}) => p.evaluate(w => Object.assign(window.__board21.live.waits, w), Object.assign({}, LIVE_SHORT, w));
 // A device for the Live sync suites: driveDevice's (its own profile, the fake Drive, its clock), its socket to 21Cast's
 // matching service answered by server, named label, with short waits. opts: viewport, screen (a smartboard's is
-// 3840 × 2160), kiosk, welcome (left open), url (the address after the board's), ipad (a browser without Board Sync).
+// 3840 × 2160), kiosk, welcome (left open), url (the address after the board's), ipad (a browser without Board Sync),
+// addr and origin (what the stand-in sees the socket come from: matchServer's accept).
 const liveDev = async (browser, label, errors, server, opts = {}) => {
   const c = await browser.newContext({ viewport: opts.viewport || { width: 1280, height: 720 }, screen: opts.screen, deviceScaleFactor: opts.dpr || 1 });
   await c.addInitScript(DRIVE_PICK); await c.addInitScript(CLOCK);
   if (opts.ipad) await c.addInitScript(() => { window.showDirectoryPicker = undefined; });   // (Safari and the iPad: no Board Sync)
-  await c.routeWebSocket(/21cast\.ccsd21\.org/, ws => server.accept(ws, label));
+  await c.routeWebSocket(/21cast\.ccsd21\.org/, ws => server.accept(ws, label, { addr: opts.addr, origin: opts.origin }));
   const p = await c.newPage();
   p.on('pageerror', e => errors.push(label + ': ' + e.message));
   await p.goto(BASE + (opts.kiosk ? '?kiosk=yes' : opts.url || ''));
@@ -1552,6 +1692,135 @@ const pairLive = async (host, guest, opts = {}) => {
   await Promise.all([host, guest].map(d => d.p.waitForFunction(() => { const L = window.__board21.live; return L.state === 'live' && L.met; }, null, { timeout: 15000 })));
   return code;
 };
+// A note's text written on a device as its widget saves it: when the other device shows it, in ms (-1: not within ms).
+// (not within Link.waits.race of a merged write of it, as typeNote: a save that soon counts as one made without the merge)
+const typeAndTime = async (from, to, ik, text, ms = 6000) => {
+  await from.p.evaluate(async ik => { const W = window.__board21, r = W.raced.recent.get(`data:${W.state.boardId}:${ik}`); if (r && r.until > performance.now()) await new Promise(res => setTimeout(res, r.until - performance.now() + 50)); }, ik);
+  await from.p.evaluate(([ik, text]) => { const B = window.__board21; return B.writer.put(`data:${B.state.boardId}:${ik}`, 'data', { text }); }, [ik, text]);
+  const t0 = Date.now();
+  return await eventually(async () => (await notesText(to.p)).includes(text), ms) ? Date.now() - t0 : -1;
+};
+
+// Live sync's rows and cards: nothing cut off. Every text box in sel fits (no clipped line, no word past its box, no text
+// under 11 px), and a code shown doesn't wrap. Resolves to what's wrong (empty: nothing).
+const fitsIn = (p, sel) => p.evaluate(sel => {
+  const bad = [];
+  for (const el of document.querySelectorAll(sel + ' *')) {
+    if (!el.offsetParent || !el.textContent.trim() || el.children.length) continue;
+    const cs = getComputedStyle(el), r = el.getBoundingClientRect(), box = el.closest(sel).getBoundingClientRect();
+    if (el.scrollWidth > el.clientWidth + 1 && cs.overflow !== 'visible') bad.push('clipped: ' + el.textContent.slice(0, 30));
+    if (r.right > box.right + 1 || r.left < box.left - 1) bad.push('outside: ' + el.textContent.slice(0, 30));
+    if (parseFloat(cs.fontSize) * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1) < 11) bad.push('small: ' + el.textContent.slice(0, 30));
+  }
+  const code = document.querySelector('#live-card .lv-code');
+  // (its box is zoomed with the card, --ui: its height is compared in its own units)
+  if (code && code.offsetParent && code.offsetHeight > parseFloat(getComputedStyle(code).lineHeight || '0') * 1.5 + 2) bad.push('the code wraps');
+  return bad;
+}, sel);
+// A page that speaks to the matching service (server, as label) and over WebRTC as the test says: a stranger, never
+// 21Board. In it, rawGuest(code, mode) dials code as a guest that sends a file before any proof ('file') or says it's
+// from a newer 21Board ('old'), and rawRelay(code) is a middle box (with server.mitm). rawOf(p): what it heard.
+const rawPeer = async (browser, server, label) => {
+  const c = await browser.newContext();
+  await c.routeWebSocket(/21cast\.ccsd21\.org/, ws => server.accept(ws, label));
+  const p = await c.newPage();
+  await p.goto(BASE + 'manifest.webmanifest');
+  await p.evaluate(() => {
+    const R = window.__raw = { got: [], closed: false, relayed: 0 };
+    const sock = onMsg => new Promise(res => { const ws = new WebSocket('wss://21cast.ccsd21.org:8443/'); ws.onmessage = e => { const m = JSON.parse(e.data); R.got.push(m); if (m.type === 'config') res(ws); else onMsg(m, ws); }; });
+    const say = (ws, m) => ws.send(JSON.stringify(Object.assign(m, { app: '21board', lv: 1 })));
+    // a sender: registers with code, offers a channel named as 21Board's
+    const sender = async (code, dc0) => {
+      const pc = new RTCPeerConnection({ iceServers: [] }), dc = pc.createDataChannel('21board-live', { ordered: true });
+      dc.binaryType = 'arraybuffer';
+      let chain = Promise.resolve();
+      const ws = await sock(m => {
+        if (m.type === 'codeAccepted') chain = chain.then(async () => { await pc.setLocalDescription(await pc.createOffer()); say(ws, { type: 'senderOffer', offer: { type: 'offer', sdp: pc.localDescription.sdp } }); });
+        else if (m.type === 'receiverAnswer') chain = chain.then(() => pc.setRemoteDescription(m.answer));
+        else if (m.type === 'receiverIceCandidate') chain = chain.then(() => pc.addIceCandidate(m.candidate)).catch(() => {});
+      });
+      pc.onicecandidate = e => { if (e.candidate) say(ws, { type: 'senderIceCandidate', candidate: e.candidate.toJSON() }); };
+      ws.send(JSON.stringify({ type: 'registerSender', code }));
+      return { pc, dc, ws };
+    };
+    window.rawGuest = async (code, mode) => {
+      const { dc } = await sender(code);
+      dc.onmessage = e => R.got.push(typeof e.data === 'string' ? JSON.parse(e.data) : { binary: true });
+      dc.onclose = () => { R.closed = true; };
+      dc.onopen = () => {
+        R.open = true;
+        const hello = { op: 'hello', app: '21board', v: 1, min: 1, build: 'test', nonce: 'AAAAAAAAAAAAAAAAAAAAAA' };
+        if (mode === 'old') { dc.send(JSON.stringify(Object.assign(hello, { v: 2, min: 2 }))); return; }
+        dc.send(JSON.stringify(hello));
+        dc.send(JSON.stringify({ op: 'file', id: 1, size: 16, count: 1 }));
+        const f = new Uint8Array(24); f[3] = 1; dc.send(f);
+      };
+    };
+    // a middle box: a sender to the code's device, and a receiver for the device that types it, copying the
+    // channel's messages both ways
+    window.rawRelay = async code => {
+      const q1 = [], q2 = []; let d1 = null, d2 = null;
+      const flush = () => { if (!d1 || !d2) return; for (const x of q1.splice(0)) { d2.send(x); R.relayed++; } for (const x of q2.splice(0)) { d1.send(x); R.relayed++; } };
+      const { dc } = await sender(code);
+      dc.onopen = () => { d1 = dc; flush(); };
+      dc.onmessage = e => { q1.push(e.data); flush(); };
+      const pc2 = new RTCPeerConnection({ iceServers: [] });
+      pc2.ondatachannel = e => { const c2 = e.channel; c2.binaryType = 'arraybuffer'; c2.onmessage = ev => { q2.push(ev.data); flush(); }; c2.onopen = () => { d2 = c2; flush(); }; if (c2.readyState === 'open') { d2 = c2; flush(); } };
+      let chain = Promise.resolve();
+      const ws2 = await sock(m => {
+        if (m.type === 'senderOffer') chain = chain.then(async () => { await pc2.setRemoteDescription(m.offer); await pc2.setLocalDescription(await pc2.createAnswer()); say(ws2, { type: 'receiverAnswer', answer: { type: 'answer', sdp: pc2.localDescription.sdp } }); });
+        else if (m.type === 'senderIceCandidate') chain = chain.then(() => pc2.addIceCandidate(m.candidate)).catch(() => {});
+      });
+      pc2.onicecandidate = e => { if (e.candidate) say(ws2, { type: 'receiverIceCandidate', candidate: e.candidate.toJSON() }); };
+      ws2.send(JSON.stringify({ type: 'registerReceiver' }));
+    };
+  });
+  return { c, p, label };
+};
+const rawOf = p => p.evaluate(() => window.__raw);
+
+// ---- Live sync that pairs itself through Board Sync (labs): each device's own live file in the folder's root, written
+// only by that device, which Board Sync leaves alone. Its name, as a reader takes it ("(1)": a copy Drive made).
+const LIVE_FILE_RE = /^21Board live \[([0-9a-z]{12})\](?: \((\d+)\))?\.json$/i;
+// A device's live file's name (from Link.dev()), and its record as a folder holds it: of is whose (p's own unless said),
+// read from p's folder (null: none there, or not JSON).
+const liveName = async p => `21Board live [${await p.evaluate(() => window.__board21.link.dev())}].json`;
+const liveRecord = async (p, of = p) => { const t = await fileText(p, await liveName(of)); try { return t === null ? null : JSON.parse(t); } catch (e) { return null; } };
+// How many times a device has written a live file (window.__wrote, which keeps every write): take two counts' difference.
+const liveWrites = p => p.evaluate(src => (window.__wrote || []).filter(w => new RegExp(src, 'i').test(w.name)).length, LIVE_FILE_RE.source);
+// Board Sync rounds a device runs from now on (each Link.attempt), and how many so far.
+const countRounds = p => p.evaluate(() => {
+  const l = window.__board21.link;
+  if (!l.__counted) { const at = l.attempt; l.attempt = function () { window.__rounds = (window.__rounds || 0) + 1; return at.apply(this, arguments); }; l.__counted = true; }
+  window.__rounds = 0;
+});
+const roundsRun = p => p.evaluate(() => window.__rounds || 0);
+// Waits until a device has run no round for ms (at most tries times), so a round left over from before isn't counted,
+// then counts from 0 again. A page deleted a moment ago goes first: its records go once its Undo is over (Pages.purge),
+// and that change is sent in a round of its own.
+const settleRounds = async (p, ms = 4000, tries = 5) => {
+  await p.waitForFunction(() => !window.__board21.pages.purges.size, null, { timeout: 30000 }).catch(() => {});
+  for (let i = 0; i < tries; i++) { await countRounds(p); await p.waitForTimeout(ms); if (!await roundsRun(p)) break; }
+  await countRounds(p);
+};
+// Settings › Live sync's switch set on or off, as a teacher does, then Settings closed. Resolves to whether it was there.
+const liveSwitch = async (p, on) => {
+  await openSettings(p);
+  const sw = p.locator('#settings [data-act="live-auto"]'), there = await sw.count() > 0;
+  if (there && (await sw.first().getAttribute('aria-checked') === 'true') !== !!on) { await sw.first().click(); await p.waitForTimeout(300); }
+  await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  return there;
+};
+// Short waits for pairing through the folder (Live.waits, ms), as LIVE_SHORT for the rest. look, lookFast, lookHidden:
+// how often Live looks at the folder (visible, visible and waiting, hidden); reread: a live file read again anyway;
+// linger: a code let go stays registered; answer: a dial with no answer lets go; reply: no config or codeRegistered on an
+// open socket; crossed: the higher id knocks when crossed starts bring nothing; guestWait: a drop's guest waits for the
+// host's knock after a wake; again: a failed dial's knock for that peer (60 s); writeGap: between live-file writes; reopen: the most a knocker waits to open its socket
+// again. The rest stay as labs ships them, and the suites move the clock (setClock) past them.
+const AUTO_SHORT = { look: 1000, lookFast: 400, lookHidden: 3000, reread: 3000, linger: 4000, answer: 3000, reply: 2000, crossed: 5000, guestWait: 3000,
+  again: 5000, writeGap: 400, reopen: 1500, fresh: 12 * 36e5, refresh: 11 * 36e5, newcomer: 3 * 60e3, dropHold: 13 * 60e3, pause: 10 * 60e3, unreach: 5 * 60e3,
+  unreachLong: 36e5, keep: 60 * 864e5 };
+const autoWaits = (p, w = {}) => p.evaluate(w => Object.assign(window.__board21.live.waits, w), Object.assign({}, LIVE_SHORT, AUTO_SHORT, w));
 
 // A pick in a window menu: the menu then closes, as every pick did before choices kept it open, so a suite that picks a
 // row and opens the menu again for the next needs no change. Every context runs it (tests/run.js, ownProfile). A suite that
@@ -1736,5 +2005,6 @@ module.exports = {
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, castHits, matchServer, LIVE_SHORT, liveWaits, liveDev, liveState, pairLive
+  stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, castHits, matchServer, CAST16, LIVE_SHORT, liveWaits, liveDev, liveState, pairLive,
+  typeAndTime, LIVE_FILE_RE, liveName, liveRecord, liveWrites, countRounds, roundsRun, settleRounds, liveSwitch, AUTO_SHORT, autoWaits, fitsIn, rawPeer, rawOf
 };

@@ -137,9 +137,9 @@ time Settings opens.
 - **Board in Chrome**, with the 21Board Helper: your board on any school Chromebook you sign in to. *Turn off* stops
   it on every one. Not in kiosk mode or the dev window. An experiment. See
   [Board in Chrome](#board-in-chrome-experiment).
-- **Live sync:** connect two devices with a code, and changes show on both in about a second. *Show code* on one,
-  *Enter code* on the other. Once live, it shows the other device's name, with *Stop*. Not in kiosk mode or the dev
-  window. See [Live sync](#live-sync).
+- **Live sync:** changes show on two devices in about a second. With Board Sync on, devices on one folder go live by
+  themselves, and a switch turns it off. Otherwise, *Show code* on one and *Enter code* on the other. Once live, it
+  shows the other device's name. Not in kiosk mode or the dev window. See [Live sync](#live-sync).
 - **Classroom**
   - **Pinned:** every pin, with Rename and Unpin. With Board Sync, on all your devices. *Recently unpinned* keeps a
     pin unpinned here for 30 days, with *Bring back*, on this device only. Shown once you pin a window.
@@ -671,34 +671,51 @@ Chromebook*. A name the teacher typed stays.
 Your board on two devices, with changes on both in about a second. Keep 21Board open on both. No folder needed, and
 it works with Board Sync and Board in Chrome too.
 
-**Connect:** on one device, Settings → **Live sync** → *Show code*. On the other, tap *Enter code*, type the code,
-and tap *Connect*. A 4K smartboard that shows the code asks first: "Connect the laptop?" Tap *Allow*.
+**With Board Sync on,** two devices on the same folder go live by themselves, with no code. They come back by themselves
+after a reload, a sleep, or a Wi-Fi drop. Going live takes one trip through Google Drive, about 10 seconds to a minute.
+A short Wi-Fi drop heals in a few seconds. To connect an iPad, turn off the *Live sync* switch on the other device in
+Settings, then use a code.
+
+**Connect with a code:** on one device, Settings → **Live sync** → *Show code*. On the other, tap *Enter code*, type the
+code, and tap *Connect*. A 4K smartboard that shows the code asks first: "Connect the laptop?" Tap *Allow*.
 
 **The first time,** a blank board takes the other device's board. If only one has a board, that one is kept. If both
 have one, the device that entered the code asks which to keep on both. The other is saved in Board history. A board
 on Board Sync or in Chrome always stays, and a device that never synced adds its pages to it. Two devices on the same
 Board Sync folder already share one board. Two that sync different boards can't connect, and the card says so.
 
-**After that,** the two remember each other. After a Wi-Fi drop, or a reload of the device that entered the code,
-they reconnect by themselves. If the device that showed the code reloads, or they're apart for 15 minutes, show and
-enter a code again. If either one moves to another board, live sync stops and says so. With Board Sync on, live sync
-waits while Chrome asks to allow the folder again. *Stop* ends live sync, and both keep the board as it is. *Forget*
-clears the remembered device. *Erase everything* clears it too.
+**After that,** two devices that connected with a code remember each other. After a Wi-Fi drop, or a reload of the
+device that entered the code, they reconnect by themselves. If the device that showed the code reloads, or they're apart
+for 15 minutes, show and enter a code again. If either one moves to another board, live sync stops and says so. With
+Board Sync on, live sync waits while Chrome asks to allow the folder again. *Stop* ends live sync, and both keep the
+board as it is. *Forget* clears the remembered device. *Erase everything* clears it too.
 
 A third device can't join while two are live. It sees "That device is already connected." Live sync isn't in kiosk
 mode or the dev window. Pictures and background photos come along.
 
 **For IT:**
 
-- **The matching service.** Live sync finds the other device through 21Cast's service at
-  `wss://21cast.ccsd21.org:8443` (TCP 8443, TLS). It sees each device's IP address, the first half of the code, and
-  the WebRTC set-up messages: network candidates, ports, and encryption fingerprints. It never sees the second half
-  of the code, device names, the board, or pictures. It stores nothing but its logs: connection ids, IP addresses,
-  codes, and the first 80 characters of a message it can't read. Each live device keeps one WebSocket open to it. If
-  that drops, the boards stay live and the socket opens again.
-- **The data.** The board goes device to device over a WebRTC data channel, encrypted with DTLS. Both devices prove
-  the second half of the code to each other with SPAKE2, bound to the DTLS fingerprints. The matching service and
-  the rest of the network can't read or join it. Nothing is stored online.
+- **The matching service.** Live sync finds the other device through 21Cast's service at `wss://21cast.ccsd21.org:8443`
+  (TCP 8443, TLS). It sees each device's IP address, the first half of the code, and the WebRTC set-up messages: network
+  candidates, ports, and encryption fingerprints. It never sees the second half of the code, device names, the board, or
+  pictures. It stores nothing but its logs: connection ids, IP addresses, codes, and the first 80 characters of a
+  message it can't read. Each live device keeps one WebSocket open to it. If that drops, the boards stay live. A pair
+  made with a code opens it again.
+- **With Board Sync.** Each open device writes one small file to the Board Sync folder, `21Board live [<device
+  id>].json`, about 600 bytes. It holds the device's name, a public key, whether it's open, and, while it waits for
+  another device, one code for that device. Never the board. About one write an hour on a school day, none while
+  live or alone, and 12 an hour at most. Board Sync doesn't run a round for it.
+- **Codes and guesses.** A device tries a code only when another device wrote it for that device, and never the same
+  code twice. Expect about 0.1 wrong codes per device a day, and 3 at most. For 80 devices behind one address, that's
+  about 0.3% of the guesses the matching service allows a day.
+- **Who can go live.** Only a device that can change the Board Sync folder. It can already change the board there.
+  A device that can only view the folder can't go live, and one removed from the folder can't work out new keys.
+- **The labs build.** List its origin in the matching service's `ALLOWED_ORIGINS`, or every device shows "Not live"
+  with "Live sync works on the school network."
+- **The data.** The board goes device to device over a WebRTC data channel, encrypted with DTLS. Both devices prove the
+  second half of the code to each other with SPAKE2, bound to the DTLS fingerprints. Devices on one folder prove a key
+  only the two of them can work out, also bound to the fingerprints. The matching service and the rest of the network
+  can't read or join it. Nothing is stored online.
 - **Network paths.** UDP between the two devices on the school network, on ports the browser picks. The Chrome
   policy `WebRtcUdpPortRange` sets the range, for sites that firewall UDP between networks. No STUN or TURN
   servers, and nothing over the Internet (`iceServers: []`, as in 21Cast). Chrome hides local IP addresses behind

@@ -421,7 +421,9 @@ this device's board when deciding whether an old device file can go.
   read too;
 - `Photos/`;
 - `Board history/`;
-- `About this folder.txt`.
+- `About this folder.txt`;
+- in labs, one small file per open device with Live sync on, `21Board live [<device id>].json` (see "Live files"
+  below). Older builds leave it alone, since it doesn't end in `.21board`.
 
 Google Drive may make a `Photos (1)` or `Board history (1)` beside the first. 21Board reads both. It writes
 `About this folder.txt` again when the one there says something else.
@@ -510,7 +512,10 @@ names that is missing from `Photos/` is put again at the next round. Other files
 
 ```js
 { v: 1,
-  pair: null | {
+  auto: true | false,                              // labs: the Live sync switch, with Board Sync on. Missing means on.
+  met: { "<device id>": <when last live with it> },   // labs: up to 8, newest first. A device's first time shows "Live with …."
+  wrong: { day: "Tue Dec 08 2026", n: 0 },         // labs: wrong codes today, by this device's own count. At 3, it stops dialing until the next date.
+  pair: null | {                                   // a pair made with a code. A pair made through the folder is never saved.
     dev: "m2k8c0x1q9a3", name: "the smartboard",   // the other device's key and name
     board: "f7q2m9x0c1d4",                         // the board id both share (link:sync.folder)
     key: "<base64url>",                            // the 32-byte pair key from the code's proof. Never leaves the two devices.
@@ -520,7 +525,8 @@ names that is missing from `Photos/` is put again at the next round. Other files
     at, seenAt } }                                 // when they paired, and when they last met
 ```
 
-Stop, Forget, and Erase everything set `pair` to null. A device with no folder still keeps `link:sync` and its
+`v` stays 1. Stop, Forget, and Erase everything set `pair` to null. Turning the switch on forgets it too, since the
+switch is the mode with Board Sync on. A device with no folder still keeps `link:sync` and its
 ledger. Live sync uses Board Sync's rounds. The other device's file joins every round, whether the board syncs
 through a Drive folder, Board in Chrome, or neither. With neither, this device's own file is kept in memory in place
 of a folder. The other device's file lives only in memory, and it names its pictures as a folder file does, by their
@@ -536,6 +542,40 @@ seq is newer. It goes through the same checks as a folder file, and up to 20 MB 
 window's picture goes by its `Photos/` name: `want` asks for it, and the other device answers with `pic` and its
 bytes, chunked as a file is, or `none`, one at a time. A `pic` is taken only when it was asked for, and only up to
 12 MB. At most two files and two pictures arrive at once.
+
+**Live files (labs).** With Board Sync on and the Live sync switch on, each open device writes its own small file in
+the folder's root, `21Board live [<device id>].json`, so the two devices find each other with no code. Only its owner
+writes it, with the same write as its device file, so it bumps no seq and starts no round on any device. Never
+exported, never in Board history or a backup, and not named in `About this folder.txt` yet.
+
+```js
+{ format: "21board-live", v: 1,
+  about: "21Board’s Live sync uses this file to find this board’s other open devices. It holds none of the board.",
+  dev: "3fa9c01b7e22",                  // this device's id, as in the file's name: 12 of 0-9 and a-z
+  board: "f7q2m9x0c1d4",                // link:sync.folder
+  name: "the laptop", big: false,       // this device's name, up to 60 characters. big: it's a smartboard
+  lv: 1, lmin: 1,                       // the Live sync versions it speaks. A device outside them shows an update hint
+  pub: "<base64url, 87 characters>",    // this page's ECDH P-256 public key, new at each start. null once deleted
+  open: true,                           // false once the page closes
+  dial: true,                           // false after 3 wrong codes today: other devices knock it instead
+  n: 7,                                 // one more at each write. The newest version of a record counts
+  knock: null | { for: "a07d55e1c904",  // a code this device holds for one other device, as the matching service wrote it
+    code: "K7WA", seed: "<32 bytes, base64url>", pid: "<16 bytes, base64url>", until: 1765212345678 },
+  at: 1765211505678 }                   // when it was written, by the writer's clock
+```
+
+It's written at a start (page load, Board Sync links, the switch turns on, or another tab takes over), at a knock, at
+an early release, every 11 hours, and when the page closes. At most once in 5 seconds and 12 times an hour. Unlink,
+Change folder, Erase everything, and the switch off delete it. A device reads another's file only when it's at most
+4 KB and valid, names this board, says open, was written within 12 hours, and its device has a device file that isn't
+marked left. A file 60 days old is deleted by the daily tidy, only if it hasn't changed since it was read. A
+`(1)` copy is Google Drive's. The newest version counts, and its owner deletes its own copies.
+
+The pair key of a pair made this way is `HKDF-SHA256(ECDH(my private key, their pub) ‖ seed, salt: the board id,
+info: "21board-live/1 auto|<lower device id>|<higher device id>")`. `pid` and `room` come from it as a remembered
+pair's do. Only the two devices a knock names can work it out, and only while they can read the folder. The private
+key never leaves the page and is never saved. The public keys and seeds are in the folder, and the proof is the
+remembered pair's: both nonces and both DTLS fingerprints, under the key.
 
 ### `link:chan` (this device only, labs)
 

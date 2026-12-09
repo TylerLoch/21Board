@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.07-6';
-  const BOARD_BUILD = 'a06ca335';
+  const BOARD_BUILD = 'a7e91da5';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -148,6 +148,10 @@
   const LINK_UNNAMED = 'Board';              // a name with nothing left that a file name can hold (see Link.safeName)
   const LINK_UNNAMED_DEVICE = 'device';      // the same for this device's name, in its file's name (see Link.fileName)
   const LINK_FILE_NAME = (name, tag) => `21Board (${name}) [${tag}].21board`;   // a device file's name (LINK_FILE_RE)
+  // Live sync through the folder (labs): each open device's own live file in the folder's root, and the line in it that
+  // says what it is. Data in a file, as the folder's note is (docs/DATA-FORMAT.md, Live files).
+  const LIVE_FILE_NAME = dev => `21Board live [${dev}].json`;
+  const LIVE_ABOUT = '21Board’s Live sync uses this file to find this board’s other open devices. It holds none of the board.';
   // Set-up's last step (welcome): the quick names under "This device’s name", and the name each one saves.
   // The saved name is data. Chunk 7 shows each button's words from the table, by the kind of name it saves.
   const LINK_NAMES = [['Laptop', 'the laptop'], ['Smartboard', 'the smartboard'], ['Desktop', 'the desktop']];
@@ -1193,7 +1197,7 @@
     const out = new Map(), b = S.boardId;
     for (const key of Known.keys()) {
       const k = Keys.parse(key);
-      const value = k.kind === 'settings' ? S.settings : k.kind === 'link' ? (k.name === 'folder' ? Link.dir : k.name === 'state' ? Link.st : k.name === 'live' ? (Live.pair ? { v: 1, pair: Live.pair } : null)
+      const value = k.kind === 'settings' ? S.settings : k.kind === 'link' ? (k.name === 'folder' ? Link.dir : k.name === 'state' ? Link.st : k.name === 'live' ? Live.record()
         : k.name === 'chan' ? (Object.keys(Chan.st || {}).length ? Chan.st : null) : null) : k.kind === 'devfile' ? S.devFiles.get(k.id)
         : k.kind === 'pin' || k.kind === 'pdata' || k.kind === 'pconf' ? (S.pins.get(k.ikey) || {})[{ pin: 'inst', pdata: 'data', pconf: 'conf' }[k.kind]] : k.kind === 'unpinned' ? S.unpinned.get(key)
         : k.board !== b ? (Pages.held.get(key) || {}).value : k.kind === 'board' ? S.board : k.kind === 'inst' ? S.insts.get(k.ikey)
@@ -7199,6 +7203,7 @@
         case 'live-enter': Live.enter(); break;
         case 'live-stop': await Live.stop(); this.render(); break;
         case 'live-forget': Live.forgetPair(); this.render(); break;
+        case 'live-auto': await Live.setAuto(!Live.auto); this.render(); break;   // (the switch: through Board Sync's folder)
         case 'link-send': await Link.retryNow(); this.render(); break;   // (Try again: a round at once)
         case 'link-check': if (await Link.ensurePerm()) await Link.check(true); this.render(); break;
         case 'update': askUpdate(); break;
@@ -8638,6 +8643,7 @@
     reaches() { return this.shared() || Live.on(); },
     // The last write before Unlink or Erase (under the lock): sync.left = {at} or {at, erased: true}.
     async farewell(erased) {
+      try { await Live.leaveFolder(); } catch (err) { console.warn('21Board: Live sync couldn’t leave the folder', err); }   // (its live file goes: design 5.3)
       if (!this.ready() || !this.sync || this.sync.mode) return;
       try { await this.attempt('send', this.gen, { left: Object.assign({ at: Date.now() }, erased ? { erased: true } : {}) }); }
       catch (err) { console.warn('21Board: the last write to the folder didn’t work', err); }
@@ -8792,7 +8798,7 @@
     // while 21Board runs, hidden or not.
     awake() {
       const now = Date.now();
-      if (now - this.beatAt > LINK_SLEPT_MS) this.freshAt = now;
+      if (now - this.beatAt > LINK_SLEPT_MS) { this.freshAt = now; Live.event('wake'); }   // (Live sync looks again, and knocks if no knock comes)
       this.beatAt = now;
     },
 
@@ -9649,6 +9655,7 @@
       if (sync.file) await this.tidyOwn(sync.file, this.dev(), r.ledger);
       // (the note about the files, once a session and then once a day: one an earlier release wrote is written again)
       if (!folder) return;
+      await Live.tidy();   // (other devices' live files 60 days old)
       if (now - this.notedAt >= 20 * 36e5) { this.notedAt = now; try { await this.writeReadme(); } catch (e) { /* a folder that can only be viewed keeps its note */ } }
       this.tidyPhotos();
     },
@@ -14267,14 +14274,19 @@
       return md(toBig(bits), n) || 1n;
     };
     const pairKey = Ke => hkdf(Ke, new Uint8Array(0), '21board-live/1 pair', 32);
-    // ---- the code: matchWSS's alphabet; the first group is matchWSS's, the second is made here
-    const ALPHABET = 'ACDEFGHJKMNPQRTUVWXYZ234679';
-    const group = len => { let s = ''; while (s.length < len) for (const x of crypto.getRandomValues(new Uint8Array(len * 2))) if (x < 243 && s.length < len) s += ALPHABET[x % 27]; return s; };
-    const parseCode = (typed, firstLen) => {
-      const s = String(typed || '').toUpperCase().split('').filter(c => ALPHABET.includes(c)).join('');
-      return s.length === firstLen + 4 ? { first: s.slice(0, firstLen), second: s.slice(firstLen) } : null;
+    // ---- the code: the first group is the server's (its config's codeChars and codeLength), the second is made here
+    // from 21Cast's 16. 256 = 16 × 16, so every byte maps to one character, evenly. OLD27 is the older server's set; it
+    // holds all 16, so typing before config arrives keeps it.
+    const ALPHABET = 'ACEHKMPRWY234679', OLD27 = 'ACDEFGHJKMNPQRTUVWXYZ234679';
+    const group = len => Array.from(crypto.getRandomValues(new Uint8Array(len)), x => ALPHABET[x % 16]).join('');
+    const only = (typed, chars) => String(typed || '').toUpperCase().split('').filter(c => chars.includes(c)).join('');
+    const parseCode = (typed, firstLen, firstChars = OLD27) => {
+      const s = only(typed, OLD27 + String(firstChars || ''));
+      if (s.length !== firstLen + 4) return null;
+      const first = s.slice(0, firstLen), second = s.slice(firstLen);
+      return [...first].every(c => String(firstChars || OLD27).includes(c)) && [...second].every(c => ALPHABET.includes(c)) ? { first, second } : null;
     };
-    const keep = (typed, max) => String(typed || '').toUpperCase().split('').filter(c => ALPHABET.includes(c)).join('').slice(0, max);
+    const keep = (typed, max, chars = OLD27) => only(typed, chars).slice(0, max);
     const showCode = (first, second) => `${first} ${second}`;
     // ---- chunks: [u32 id][u32 index][bytes], big-endian
     const frame = (id, idx, bytes) => { const o = new Uint8Array(8 + bytes.length), v = new DataView(o.buffer); v.setUint32(0, id >>> 0); v.setUint32(4, idx >>> 0); o.set(bytes, 8); return o; };
@@ -14314,8 +14326,46 @@
     const fingerprint = sdp => { const m = /^a=fingerprint:sha-256 ([0-9a-f:]+)\s*$/im.exec(String(sdp || '')); return m ? m[1].toLowerCase() : null; };
     const b64u = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const unb64u = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    // ---- an auto pair (Live sync through the folder). Each device's live file holds its ECDH P-256 public key; a knock
+    // adds a seed. K = HKDF-SHA256(ECDH ‖ seed, the board, both devices in order). Only the two devices named, while
+    // they can read the folder, can work it out. pid and room come from K as a remembered pair's do.
+    const autoKey = async (myPrivate, theirPub, seed, devA, devB, board) => {
+      const pub = await crypto.subtle.importKey('raw', theirPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+      const Z = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: pub }, myPrivate, 256));
+      const [lo, hi] = [String(devA), String(devB)].sort();
+      const key = await hkdf(cat(Z, seed), String(board), `21board-live/1 auto|${lo}|${hi}`, 32);
+      return { key, pid: b64u((await hmac(key, '21board-live/1 id')).slice(0, 16)), room: b64u(await hmac(key, '21board-live/1 room')) };
+    };
+    // A live file's record, checked: null for anything that isn't one (docs/DATA-FORMAT.md). A v above 1 comes back
+    // with newer: true and only what this build can read of it.
+    const LIVE_NAME = /^21Board live \[([0-9a-z]{12})\](?: \((\d+)\))?\.json$/i;
+    const liveRecord = (text, fileName, myDev) => {
+      if (typeof text !== 'string' || text.length > 4096) return null;
+      const m = LIVE_NAME.exec(String(fileName || ''));
+      let r;
+      try { r = JSON.parse(text); } catch (e) { return null; }
+      if (!m || !r || typeof r !== 'object' || r.format !== '21board-live' || !Number.isInteger(r.v) || r.v < 1) return null;
+      const dev = r.dev, at = r.at;
+      if (typeof dev !== 'string' || !/^[0-9a-z]{12}$/.test(dev) || m[1] !== dev || dev === myDev) return null;
+      if (typeof r.name !== 'string' || r.name.length > 60 || typeof r.board !== 'string' || r.board.length > 64) return null;
+      if (typeof r.open !== 'boolean' || !Number.isFinite(at)) return null;
+      if (r.v > 1) return { v: r.v, dev, board: r.board, name: r.name, open: r.open, at, newer: true };
+      const b64 = (x, len) => typeof x === 'string' && x.length === len && /^[A-Za-z0-9_-]+$/.test(x);
+      if (r.pub === null ? r.open : !b64(r.pub, 87)) return null;
+      if (r.pub !== null) { try { pointFrom(unb64u(r.pub)); } catch (e) { return null; } }
+      if (!Number.isInteger(r.lv) || !Number.isInteger(r.lmin) || !Number.isInteger(r.n) || r.n < 0) return null;
+      const k = r.knock;
+      if (k !== null && k !== undefined) {
+        if (typeof k !== 'object' || r.pub === null || typeof k.for !== 'string' || !/^[0-9a-z]{12}$/.test(k.for)) return null;
+        if (typeof k.code !== 'string' || k.code.length < 4 || k.code.length > 8 || [...k.code].some(c => !OLD27.includes(c))) return null;
+        if (!b64(k.seed, 43) || !b64(k.pid, 22) || !Number.isFinite(k.until)) return null;
+      }
+      return { v: 1, dev, board: r.board, name: r.name, big: r.big === true, lv: r.lv, lmin: r.lmin, pub: r.pub, open: r.open, dial: r.dial !== false, n: r.n,
+        knock: k ? { for: k.for, code: k.code, seed: k.seed, pid: k.pid, until: k.until } : null, at };
+    };
     return { p, n, G, M, N, mul, add, pointBytes, pointFrom, spakeStart, spakeFinish, passwordW, pairKey, sha256, hmac, hkdf, same, cat,
-      ALPHABET, group, parseCode, keep, showCode, frame, unframe, chunks, chunkSize, inbound, gzip, gunzip, fingerprint, b64u, unb64u };
+      ALPHABET, OLD27, group, parseCode, keep, showCode, frame, unframe, chunks, chunkSize, inbound, gzip, gunzip, fingerprint, b64u, unb64u,
+      autoKey, liveRecord, LIVE_NAME };
   })();
   // #endregion
 
@@ -14390,7 +14440,14 @@
     lostAt: 0, saidLost: false, graceT: 0, retryT: 0, askT: 0, beatT: 0,
     big: false,         // this device's file is too big to send (Board Sync's limit): the row says so
     card: null, cardKind: null,
-    waits: { quiet: LIVE_QUIET_MS, max: LIVE_MAX_MS, grace: 20000, retry: 5000, gone: 15000, ping: 5000, ask: 60000, hold: 15 * 60e3, apart: 15 * 60e3, trial: 15000 },   // (tests shorten them. hold: a guest tries as long as the host keeps its code, apart. trial: a connection that hasn't said who it is by then is let go)
+    waits: { quiet: LIVE_QUIET_MS, max: LIVE_MAX_MS, grace: 20000, retry: 5000, gone: 15000, ping: 5000, ask: 60000, hold: 15 * 60e3, apart: 15 * 60e3, trial: 15000,
+      // through the folder (design 4.6): looks (waiting and visible, visible, hidden), a live file read again anyway, fresh,
+      // refresh, the holds, the linger, the answer and server reply waits, crossed starts, a drop's guest after a wake, a
+      // failed dial's knock, the write gap and cap, the rateLimited pause, unreachable marks, a knocker's socket reopen,
+      // keep (then tidied), and how long a try shows Connecting
+      look: 5000, lookFast: 2000, lookHidden: 60000, reread: 60000, fresh: 12 * 36e5, refresh: 11 * 36e5, newcomer: 3 * 60e3, dropHold: 13 * 60e3,
+      linger: 60000, answer: 10000, reply: 5000, crossed: 60000, guestWait: 20000, again: 60000, writeGap: 5000, cap: 12, pause: 10 * 60e3,
+      unreach: 5 * 60e3, unreachLong: 36e5, reopen: 15000, keep: 60 * 864e5, trying: 60000 },   // (tests shorten them. hold: a guest tries as long as the host keeps its code, apart. trial: a connection that hasn't said who it is by then is let go)
     math: LiveMath,
     get pc() { return this.conn ? this.conn.pc : null; },
     get dc() { return this.conn ? this.conn.dc : null; },
@@ -14450,29 +14507,39 @@
     },
     peerName() { const p = (this.conn && this.conn.peer) || this.pair; return (p && p.name) || 'your other device'; },
     // Rounds run in the tab that holds the link (it alone sends); another tab asks it.
-    elsewhere() { return this.on() && !this.held && !!this.chan; },
+    elsewhere() { return (this.on() || (!!this.remote && this.remote.state === 'live')) && !this.held && !!this.chan; },   // (an auto pair is never saved: the holder's state says it's live)
     ask(kind) { try { this.chan.postMessage({ op: 'round', kind }); } catch (e) { /* closed */ } },
 
     applyRecord(value) {
-      const p = value && typeof value === 'object' && value.pair && typeof value.pair === 'object' ? value.pair : null;
-      this.pair = p && typeof p.dev === 'string' && typeof p.key === 'string' ? p : null;
+      const v = value && typeof value === 'object' ? value : {};
+      const p = v.pair && typeof v.pair === 'object' ? v.pair : null;
+      const was = this.auto;
+      this.auto = v.auto !== false;   // (the switch: missing means on)
+      if (this.auto && !was) this.leftDir = null;   // (turned on in another tab)
+      this.metAt = v.met && typeof v.met === 'object' ? Object.assign({}, v.met) : {};
+      this.wrong = v.wrong && typeof v.wrong === 'object' && typeof v.wrong.day === 'string' ? { day: v.wrong.day, n: Math.max(0, +v.wrong.n || 0) } : { day: '', n: 0 };
+      const saved = p && typeof p.dev === 'string' && typeof p.key === 'string' && !p.auto ? p : null;
+      if (!(this.pair && this.pair.auto && !saved)) this.pair = saved;   // (an auto pair lives in this page's memory only)
       if (!this.started) return;
       if (!this.pair && this.held && (this.conn || this.state === 'away' || this.state === 'lost')) this.end('off');   // (forgotten in another tab)
       if (this.pair && !this.held) this.claim();   // (paired in another tab: this one takes over once that one closes)
       this.letGo();
       this.refresh();
     },
-    savePair() { return Writer.put(Keys.link('live'), 'link', { v: 1, pair: this.pair }); },
+    // link:live as this page keeps it (also for Writer.restore): an auto pair and its key are never stored.
+    record() { return { v: 1, auto: this.auto, met: this.metAt, wrong: this.wrong, pair: this.pair && !this.pair.auto ? this.pair : null }; },
+    savePair() { return Writer.put(Keys.link('live'), 'link', this.record()); },
 
     // ---- states
     setState(s) {
       if (this.state === s) return;
       this.state = s;
-      if (this.held && this.chan) try { this.chan.postMessage({ op: 'state', state: s, name: this.peerName(), met: this.met, pair: !!this.pair }); } catch (e) { /* closed */ }
+      this.tell();
       if (s === 'off') this.letGo();
       this.refresh();
     },
     refresh() { if (typeof Settings !== 'undefined' && Settings.isOpen) Settings.refresh(); },
+    tell() { if (this.held && this.chan) try { this.chan.postMessage({ op: 'state', state: this.state, name: this.peerName(), met: this.met, pair: !!this.pair, auto: !!(this.pair && this.pair.auto) }); } catch (e) { /* closed */ } },
 
     // ---- the socket to matchWSS (only while a code is shown, typed, live, or being reconnected)
     openSocket() {
@@ -14480,11 +14547,16 @@
       let ws;
       try { ws = new WebSocket(LIVE_URL); } catch (e) { this.unreachable(); return; }
       this.ws = ws; this.cfg = null; this.server = { paired: false, sid: null };
-      ws.onmessage = e => { if (ws === this.ws) this.onServer(e.data); };
-      ws.onclose = () => { if (ws !== this.ws) return; const had = !!this.cfg; this.ws = null; this.cfg = null; this.server = { paired: false, sid: null }; this.socketGone(had); };
+      this.askedAt = performance.now();   // (config is due: see autoCheck's server reply wait)
+      ws.onmessage = e => { if (ws === this.ws) this.onServer(e.data); else if (this.spare && ws === this.spare.ws) this.onSpare(e.data); };
+      ws.onclose = () => {
+        if (this.spare && ws === this.spare.ws) { this.spare = null; this.loss(); return; }   // (a code let go, or parked, that the service closed)
+        if (ws !== this.ws) return;
+        const had = !!this.cfg; this.ws = null; this.cfg = null; this.server = { paired: false, sid: null }; this.askedAt = 0; this.socketGone(had);
+      };
       ws.onerror = () => {};
     },
-    closeSocket() { const ws = this.ws; this.ws = null; this.cfg = null; this.server = { paired: false, sid: null }; if (ws) try { ws.close(); } catch (e) { /* closed */ } },
+    closeSocket() { const ws = this.ws; this.ws = null; this.cfg = null; this.server = { paired: false, sid: null }; this.askedAt = 0; if (ws) try { ws.close(); } catch (e) { /* closed */ } },
     say(m) { if (!this.ws || this.ws.readyState !== 1 || !this.cfg) return false; try { this.ws.send(JSON.stringify(m)); return true; } catch (e) { return false; } },
     // Every message matchWSS sends. (Its words in its errors are matched; 21Board says its own.)
     onServer(text) {
@@ -14492,22 +14564,34 @@
       try { m = JSON.parse(text); } catch (e) { console.warn('21Board: Live sync couldn’t read a message from the matching service', String(text).slice(0, 80)); return; }
       if (!m || typeof m.type !== 'string') return;
       switch (m.type) {
-        case 'config': this.cfg = { len: Math.max(1, +m.codeLength || 4) }; this.register(); break;
-        case 'codeRegistered': this.registered(String(m.code || '')); break;
-        case 'codeAccepted': this.server.paired = true; if (this.role === 'guest') this.call().catch(e => this.failTrial(e)); break;
+        case 'config': this.cfg = { len: Math.max(1, +m.codeLength || 4), chars: typeof m.codeChars === 'string' ? m.codeChars : '' }; this.askedAt = 0; this.register(); break;
+        case 'codeRegistered': this.askedAt = 0; this.registered(String(m.code || '')); break;
+        case 'codeAccepted':
+          this.server.paired = true; this.askedAt = 0;
+          if (this.dialing) { this.dialing.accepted = performance.now(); this.refresh(); }
+          if (this.role === 'guest') this.call().catch(e => this.failTrial(e));
+          break;
         case 'senderConnecting': this.server.sid = m.senderId || null; this.server.paired = true; break;
         case 'senderOffer': this.onOffer(m).catch(e => console.warn('21Board: Live sync couldn’t answer', e)); break;
-        case 'receiverAnswer': this.onAnswer(m).catch(e => this.failTrial(e)); break;
+        case 'receiverAnswer': if (this.dialing && !this.dialing.answered) this.dialing.answered = performance.now(); this.onAnswer(m).catch(e => this.failTrial(e)); break;
         case 'senderIceCandidate': case 'receiverIceCandidate': this.onCandidate(m); break;
         case 'peerDisconnected': this.server.paired = false; this.server.sid = null; this.peerLeftServer(); break;
         case 'error': this.onError(m); break;
       }
     },
     register() {
-      if (this.role === 'host') { this.say({ type: 'registerReceiver' }); return; }
+      if (this.netFail) { this.netFail = false; this.refresh(); }   // (this network reaches the service)
+      if (this.role === 'host') { this.say({ type: 'registerReceiver' }); this.askedAt = performance.now(); return; }
       if (this.role !== 'guest') return;
+      if (this.dialing) {   // (a knock's code, as its knocker's server wrote it: sent only if this server's config says it fits)
+        const d = this.dialing, chars = this.cfg.chars;
+        if (d.code.length !== this.cfg.len || (chars && [...d.code].some(c => !chars.includes(c)))) { this.dialFailed('fit'); return; }
+        d.sent = performance.now();
+        this.say({ type: 'registerSender', code: d.code });
+        return;
+      }
       if (this.state === 'connecting' && this.typedRaw != null) {
-        const code = LiveMath.parseCode(this.typedRaw, this.cfg.len);
+        const code = LiveMath.parseCode(this.typedRaw, this.cfg.len, this.cfg.chars || undefined);
         this.typedRaw = null;
         if (!code) { this.guestFail('That code didn’t work. Check it and try again.'); return; }
         this.typed = code; this.target = code.first;
@@ -14516,6 +14600,7 @@
     },
     registered(code) {
       if (this.role !== 'host' || !code) return;
+      if (this.knock && !this.conn) { this.knocked(code).catch(e => { console.warn('21Board: Live sync couldn’t knock', e); this.dropKnock(false); }); return; }
       this.first = code;
       if (this.state === 'showing' || this.state === 'asking') {
         this.second = LiveMath.group(4); this.tries = 0;
@@ -14525,18 +14610,21 @@
     },
     onError(m) {
       const msg = String(m.message || '');
+      if (this.autoRun || (this.pair && this.pair.auto)) { if (this.autoError(m, msg)) return; }
       if (m.errorType === 'codeExpired') { if (this.role === 'host' && (this.state === 'showing' || this.conn || this.state === 'lost')) this.say({ type: 'registerReceiver' }); return; }
       if (this.role === 'host') { if (/^No codes available/.test(msg)) this.hostFail('Can’t connect. Try again in a minute.'); return; }
-      const typing = !!this.typed;
-      if (/not found or expired|^Invalid code/.test(msg)) { if (typing) this.guestFail('That code didn’t work. Check it and try again.'); else this.away(); }
+      const typing = !!this.typed, spent = m.errorType === 'rateLimited';   // (spent: the address's guesses, CT C2)
+      if (spent && !typing) { this.away(); return; }
+      if (/not found or expired|^Invalid code/.test(msg) && !spent) { if (typing) this.guestFail('That code didn’t work. Check it and try again.'); else this.away(); }
       else if (/already in use/.test(msg)) {
         if (typing) this.guestFail('That device is already connected.');
         else if (this.conn && this.conn.dc && this.conn.dc.readyState === 'open') this.send({ op: 'free' });   // (C4: the service still holds a socket of this device that died)
-      } else if (/^No codes available/.test(msg)) { if (typing) this.guestFail('Can’t connect. Try again in a minute.'); }
+      } else if (/^No codes available/.test(msg) || spent) { if (typing) this.guestFail('Can’t connect. Try again in a minute.'); }
       else console.warn('21Board: the matching service said', msg.slice(0, 80));
     },
     // The socket closed. Before it answered at all: it can't be reached. Otherwise it comes back while it's needed.
     socketGone(had) {
+      if (this.autoRun || (this.pair && this.pair.auto)) { this.autoSocketGone(had); return; }
       if (!had && (this.state === 'showing' || (this.state === 'connecting' && (this.typed || this.typedRaw != null)))) { this.unreachable(); return; }
       if (this.role === 'host' && (this.conn || this.state === 'lost' || this.state === 'showing')) { clearTimeout(this.sockT); this.sockT = setTimeout(() => { if (!this.ws && (this.conn || this.state === 'lost' || this.state === 'showing')) this.openSocket(); }, this.waits.retry); }
     },
@@ -14546,6 +14634,7 @@
     },
     // The other side's socket left the service (it closed, reloaded, or was let go).
     peerLeftServer() {
+      if (this.autoRun || (this.pair && this.pair.auto)) { if (this.autoPeerLeft()) return; }
       if (this.role === 'guest' && this.trial && !this.trial.proven && this.typed) this.guestFail('That code didn’t work. Check it and try again.');
     },
 
@@ -14571,7 +14660,9 @@
       const dc = c.dc;
       dc.binaryType = 'arraybuffer';
       dc.bufferedAmountLowThreshold = LIVE_LOW;
-      dc.onopen = () => this.hello(c);
+      // (the guest says hello once its side opens, and the host answers it: a hello the host sent the moment its own side
+      // opened was sometimes never heard)
+      dc.onopen = () => { if (c.guest) this.hello(c); };
       dc.onmessage = e => {
         c.heard = Date.now();
         // (Two boards is open here, and the chain waits on it: the other device's bye is heard at once, and closes it)
@@ -14579,7 +14670,7 @@
         c.chain = c.chain.then(() => this.onData(c, e.data)).catch(err => { console.warn('21Board: Live sync message', err); this.failConn(c, 'bad'); });
       };
       dc.onclose = () => this.dropped(c);
-      if (dc.readyState === 'open') this.hello(c);
+      if (dc.readyState === 'open' && c.guest) this.hello(c);
     },
     // Guest: a new connection, the channel made before the offer, no media.
     async call() {
@@ -14594,7 +14685,7 @@
     // Host: an offer. A 21Cast sender's (no app, or with media) is let go, and the code stays.
     async onOffer(m) {
       const sdp = String((m.offer && m.offer.sdp) || '');
-      if (this.role !== 'host' || m.app !== LIVE_APP || /^m=(audio|video)/m.test(sdp) || !/^m=application/m.test(sdp)) { this.say({ type: 'disconnectPeer' }); return; }
+      if (this.role !== 'host' || m.app !== LIVE_APP || /^m=(audio|video)/m.test(sdp) || !/^m=application/m.test(sdp)) { this.say({ type: 'disconnectPeer' }); this.stranger21(); return; }
       if (this.trial) this.closeConn(this.trial);
       const c = this.trial = this.newConn({ guest: false, sid: m.senderId || null });
       c.pc.ondatachannel = e => { if (e.channel.label !== LIVE_LABEL) { try { e.channel.close(); } catch (x) { /* closed */ } this.failConn(c, 'label'); return; } c.dc = e.channel; this.wire(c); };
@@ -14669,6 +14760,7 @@
       if (m.op === 'hello') {
         if (m.app !== LIVE_APP || typeof m.nonce !== 'string') return this.failConn(c, 'app');
         c.theirNonce = m.nonce; c.theirHello = m;
+        if (host) this.hello(c);
         if (+m.min > LIVE_V) return this.failConn(c, 'old', 'Update 21Board on this device to connect.');
         if (+m.v < LIVE_MIN) return this.failConn(c, 'new', 'Update 21Board on the other device to connect.');
         if (host) {
@@ -14722,6 +14814,7 @@
         c.peer = { name: String(m.name || '').slice(0, 60) || 'your other device', dev: String(m.dev || '').slice(0, 24), board: String(m.board || '').slice(0, 40), linked: !!m.linked, chrome: !!m.chrome, blank: !!m.blank };
         if (!c.peer.dev || c.peer.dev === Link.dev()) return this.failConn(c, 'self');
         if (host) {
+          if (this.pair && this.pair.auto && c.peer.dev !== this.pair.dev) return this.failConn(c, 'code');   // (a knock names one device)
           const ask = c.kind === 'code' && Link.guess() === 'the smartboard' && !(this.pair && this.pair.dev === c.peer.dev);
           if (ask) return this.askFirst(c);
           return this.accept(c);
@@ -14818,7 +14911,8 @@
       setTimeout(() => this.closeConn(c), 200);
       if (c === this.trial) this.trial = null;
       if (c === this.conn) { this.lost(); return; }
-      if (!c.guest) { this.say({ type: 'disconnectPeer' }); if (msg) this.status(msg); return; }
+      if (!c.guest) { this.say({ type: 'disconnectPeer' }); if (msg) this.status(msg); this.stranger21(); return; }
+      if (this.dialing) { this.dialFailed('proof'); return; }   // (a right code and a proof that failed: never tried again)
       if (why === 'cancel') { this.cancel(); return; }   // (Cancel on Two boards: the card just closes)
       if (this.typed) this.guestFail(msg || 'That code didn’t work. Check it and try again.');
       else if (why === 'pair' || why === 'code') this.away();
@@ -14830,12 +14924,14 @@
       const why = String(m.why || '');
       if (c === this.conn) {
         if (why === 'stop' || why === 'board') { this.stopped(why); return; }
+        if (this.pair && this.pair.auto) { this.byeFrom(why); return; }
         this.lost(true);
         return;
       }
       this.closeConn(c);
       if (c === this.trial) this.trial = null;
       if (!c.guest) { this.hostLeft(c); return; }
+      if (this.dialing) { this.dialFailed('proof'); return; }
       if (c.picking && dialogResolve) dialogResolve(null);   // (Two boards, open here: the other device let go)
       if (why === 'board') { this.stopped('board'); return; }
       if (!this.typed) { if (why === 'pair' || why === 'code') this.away(); return; }
@@ -14874,14 +14970,16 @@
         const key = LiveMath.b64u(c.key), pid = LiveMath.b64u((await LiveMath.hmac(c.key, `${LIVE_ID} id`)).slice(0, 16)), room = LiveMath.b64u(await LiveMath.hmac(c.key, `${LIVE_ID} room`));
         this.pair = { dev: p.dev, name: p.name, board: p.board || (c.mine && c.mine.board) || '', key, pid, room, role: c.guest ? 'guest' : 'host', code: c.guest ? this.target : '', codeAt: Date.now(), at: Date.now(), seenAt: Date.now() };
       } else this.pair = Object.assign({}, this.pair, { name: p.name, seenAt: Date.now() });
-      this.savePair();
+      const auto = !!this.pair.auto;
+      if (!auto) this.savePair();   // (an auto pair is never saved: its key is this page's)
       this.role = this.pair.role;
       this.typed = null; this.typedRaw = null; this.tries = 0; this.tooMany = false; this.strikes = 0; this.newer = null;
       this.sent = null; this.met = this.mineMet = this.theirsMet = false; this.saidLost = false;
       clearTimeout(this.graceT); clearTimeout(this.retryT);
       this.closeCard();
       this.setState('live');
-      if (c.kind === 'code') toast(`Live with ${p.name}.`, { noTranslate: true });
+      if (auto) this.autoLive(p);
+      else if (c.kind === 'code') toast(`Live with ${p.name}.`, { noTranslate: true });
       else if (back) toast(`Live again with ${p.name}.`, { noTranslate: true });
       await this.meetNow(c, res);
     },
@@ -15068,6 +15166,8 @@
     dropped(c) {
       if (!c || c.closed) return;
       if (c === this.conn) { this.lost(); return; }
+      if (c === this.trial && c.guest && this.dialing) { this.dialTrialGone(); return; }
+      if (c === this.trial && !c.guest && this.knock && this.knock.code && !c.proven) { this.closeConn(c); this.trial = null; if (c.remote && this.ws && this.cfg) { this.markUnreach(this.knock.for); this.say({ type: 'disconnectPeer' }); this.dropKnock(false); } return; }
       if (c === this.trial && !c.proven) { this.closeConn(c); this.trial = null; if (c.guest && this.typed) this.guestFail('That code didn’t work. Check it and try again.'); }
       else if (c === this.trial && !c.guest) { this.closeConn(c); this.trial = null; this.hostLeft(c); }
     },
@@ -15075,6 +15175,7 @@
       const c = this.conn;
       this.conn = null; this.closeConn(c); this.wantsGone();
       this.met = this.mineMet = this.theirsMet = false;
+      if (this.pair && this.pair.auto) { this.autoLost(); return; }
       if (!this.pair) { this.end('off'); return; }
       this.pair = Object.assign({}, this.pair, { seenAt: Date.now() }); this.savePair();
       this.lostAt = Date.now();
@@ -15087,7 +15188,7 @@
     // Guest: a new connection on the same pairing, or registered again with the host's latest code first.
     reconnect() {
       clearTimeout(this.retryT);
-      if (!this.held || !this.pair || this.pair.role !== 'guest' || this.conn || this.typed) return;
+      if (!this.held || !this.pair || this.pair.auto || this.pair.role !== 'guest' || this.conn || this.typed) return;
       if (Date.now() - this.lostAt > this.waits.hold) { this.away(); return; }
       this.retryT = setTimeout(() => this.reconnect(), Date.now() - this.lostAt > 60e3 ? this.waits.retry * 6 : this.waits.retry);   // (after a minute, every half minute)
       this.role = 'guest';
@@ -15116,10 +15217,15 @@
         if (now - c.said >= this.waits.ping) this.send({ op: 'ping' });
         if (this.state === 'live' && Link.owed && Link.ready() && !Link.running) Link.want('full', 0);
       }
-      if (this.state === 'lost' && this.pair && this.pair.role === 'host' && now - this.lostAt > this.waits.apart) this.away();
-      // (a device that took the shown code and never said who it is: let go, so the code is free for the real one)
+      if (this.state === 'lost' && this.pair && this.pair.auto) { if (performance.now() >= this.healUntil) this.healFailed(); }
+      else if (this.state === 'lost' && this.pair && this.pair.role === 'host' && now - this.lostAt > this.waits.apart) this.away();
+      // (a device that took the shown code and never said who it is: let go, so the code is free for the real one. A
+      // knock's: the answer went, both sockets stayed up, and no channel opened, so the two can't reach each other)
       const t = this.trial;
-      if (t && !t.guest && !t.closed && !t.peer && now - t.at > this.waits.trial) { if (t.kind === 'code' && !t.proven) this.wrongCode(t); else this.failConn(t, 'code'); }
+      if (t && !t.guest && !t.closed && !t.peer && now - t.at > this.waits.trial) {
+        if (this.knock && this.knock.code && t.remote && !t.proven && this.ws && this.cfg) { this.closeConn(t); this.trial = null; this.markUnreach(this.knock.for); this.say({ type: 'disconnectPeer' }); this.dropKnock(false); }
+        else if (t.kind === 'code' && !t.proven) this.wrongCode(t); else this.failConn(t, 'code');
+      }
     },
     // The tick runs only while this tab holds the link.
     beat(on) {
@@ -15192,7 +15298,7 @@
     // Board Sync's ledger notes the peer left, so it no longer holds deletions back (Merge.gc).
     async left(why) {
       const dev = this.pair && this.pair.dev;
-      if (!dev || !Link.sync || !(Link.sync.peers || {})[dev]) return;
+      if (!dev || !Link.sync || !(Link.sync.peers || {})[dev] || this.devFile(dev)) return;   // (still on this folder: Board Sync marks it through its own file)
       try { await Link.locked(() => Link.noteSync(s => (s.peers && s.peers[dev] ? Object.assign(s, { peers: Object.assign({}, s.peers, { [dev]: Object.assign({}, s.peers[dev], { left: { at: Date.now(), by: why } }) }) }) : null))); } catch (e) { /* noted at the next round */ }
     },
     forgetPair() {
@@ -15212,22 +15318,713 @@
     // Erase everything (Link.forget): the store is cleared; this forgets in memory.
     forget() { if (this.started) this.end('off'); this.pair = null; this.files.clear(); LiveDir.files.clear(); this.stats = { sent: 0, got: 0, refused: 0 }; this.letGo(); },
 
+    // ---- through the folder (labs): with Board Sync on and the switch on, each open device writes
+    // its own live file in the folder's root, and the device that knocks hosts. A knock is a code this device holds for one
+    // peer, with a seed; the pair key K needs that peer's private key too, so only it can dial. No typing. An auto pair
+    // lives in this page's memory only: never saved, never resumed, and a new key pair at every start.
+    auto: true,          // link:live.auto: the switch (missing means on)
+    autoRun: false, autoGen: 0, keys: null, pub: '', myN: 0, startPending: false, firstLook: false,
+    metAt: {},           // link:live.met: {dev: when last live with it}, so the last partner comes first after a reload
+    wrong: { day: '', n: 0 },   // link:live.wrong: wrong codes today, by this device's own count (design 4.4)
+    peers: new Map(),    // dev -> {dev, rec, ver, seenAt, kd, fresh}: each other device's newest live record
+    reads: new Map(),    // a live file's name -> {size, lm, readAt, rec}
+    seen: new Map(),     // 'dev pub:n' -> when that record was first seen open (performance.now), so a look that can't read it doesn't make it new
+    knock: null,         // the code this device holds for one peer: {for, pub, name, hold, pending} then {code, seed, pid, until, pair}
+    spare: null,         // a second socket: {ws, why: 'linger' (a code let go, for linger) | 'parked' (my knock while I dial), until}
+    dialing: null,       // a dial: {dev, pid, code, at, sent, accepted, answered}
+    tried: new Set(),    // knocks dialed this page session (by pid), whatever the answer
+    unreach: new Map(),  // dev -> {n, until, done}: no channel opened with it (design 3.4)
+    due: new Map(),      // knocks to make: dev (or '*', the top candidate) -> {at, why, not}
+    againDone: new Set(), reknocks: new Map(), dropInfo: null,
+    byes: new Map(),     // dev -> its record's version when it said bye: never knocked until that changes
+    pending: null,       // a loss event while live or healing: {kind, at}, acted on if the link then drops
+    lossAt: 0, pausedTo: 0, netRetryAt: 0, reopenAt: 0, netFail: false, tryAt: 0, healUntil: 0, askedAt: 0,
+    lookAt: 0, looking: null, lookPosted: 0, lookAsked: 0, lastTick: 0, wokeAt: 0, hiddenAt: 0, leftDir: null, viewOnly: null,
+    wRun: null, wNext: null, wLast: -1e9, wTimes: [], wCapT: 0, wFailAt: -1e9, wFailT: 0, wLeaving: false, wroteDial: true, wroteAt: 0, copies: [],
+    trips: [],           // the last 20 Drive trips measured (seen − at, ms): their median goes to the console
+
+    // The folder can only be viewed (Board Sync's note says so, or a write here was refused): no live file, no switch.
+    // viewOnly: the folder a write was refused in, until another is linked.
+    readOnly() { return (!!this.viewOnly && this.viewOnly === Link.dir) || !!(Link.trouble && Link.trouble.code === 'readonly'); },
+    // The switch shows where a Drive folder is linked and this device can write it (Board in Chrome alone, the iPad: no).
+    switchShown() { return !!Link.supported && !!Link.dir && !this.readOnly(); },
+    autoMode() { return this.auto && this.switchShown(); },
+    // Auto runs with the switch on, a joined Drive folder, and its permission.
+    autoWanted() {
+      const s = Link.sync;
+      return this.started && this.autoMode() && Link.perm === 'granted' && Link.door() === Link.dir && Link.dir !== this.leftDir && !!s && !s.mode && !!s.folder;
+    },
+    loss() { this.lossAt = performance.now(); },   // a knock seen before this is never dialed (design 2.3)
+    today() { return new Date().toDateString(); },
+    wrongToday() { return this.wrong.day === this.today() ? this.wrong.n : 0; },
+    devFile(dev) { for (const e of Link.files.values()) if (e.dev === dev && e.peer && !e.bad && !e.newer && !e.left) return e; return null; },
+    // A peer looks open: its record is this build's and this board's, open, fresh, and its device is in the folder.
+    looksOpen(p) {
+      const r = p && p.rec, s = Link.sync;
+      if (!r || r.newer || !r.open || !r.pub || !s || r.board !== s.folder || !(Date.now() - r.at < this.waits.fresh)) return false;
+      if (r.lmin > LIVE_V || r.lv < LIVE_MIN) return false;
+      return !!this.devFile(p.dev);
+    },
+    newerRec(a, b) { return a.pub && a.pub === b.pub && Number.isInteger(a.n) && Number.isInteger(b.n) ? a.n > b.n : a.at > b.at; },
+    isUnreach(dev) { const u = this.unreach.get(dev); return !!u && Date.now() < u.until; },
+    // A knock this device may dial (design 2.3).
+    usable(p) {
+      const k = p.rec && p.rec.knock;
+      if (!k || k.for !== Link.dev() || !p.kd || p.kd.pid !== k.pid || !this.looksOpen(p) || !p.seenAt || p.seenAt <= this.lossAt) return false;
+      return Date.now() < k.until && !this.tried.has(k.pid) && this.byes.get(p.dev) !== p.ver && this.wrongToday() < 3 && Date.now() >= this.pausedTo && Date.now() >= this.netRetryAt && !this.isUnreach(p.dev);
+    },
+    canKnock(p) {
+      return this.looksOpen(p) && p.rec.dial !== false && !this.isUnreach(p.dev) && !this.usable(p) && this.byes.get(p.dev) !== p.ver;
+    },
+    // The top candidate: my last live partner, then the other kind (a smartboard for a laptop), then the lowest id.
+    rank(a, b) {
+      const ma = +this.metAt[a.dev] || 0, mb = +this.metAt[b.dev] || 0;
+      if (ma !== mb) return mb - ma;
+      const big = Link.guess() === 'the smartboard', oa = a.rec.big !== big, ob = b.rec.big !== big;
+      if (oa !== ob) return oa ? -1 : 1;
+      return a.dev < b.dev ? -1 : 1;
+    },
+    topCandidate(not) { return Array.from(this.peers.values()).filter(p => p.dev !== not && this.canKnock(p)).sort((a, b) => this.rank(a, b))[0] || null; },
+
+    // The switch, the folder, the lock, and the waits, each second in every tab.
+    autoCheck() {
+      if (!this.started) return;
+      const now = Date.now();
+      if (this.lastTick && now - this.lastTick > LINK_SLEPT_MS) this.event('wake');   // (the page stood still: the device slept)
+      this.lastTick = now;
+      if (!Link.dir) this.leftDir = null;
+      const want = this.autoWanted();
+      if (!this.held) {
+        if (!want) return;
+        if (navigator.locks && navigator.locks.request) this.claim();
+        // (a front tab that doesn't hold the link: the holder, hidden, still looks at this tab's pace)
+        if (document.visibilityState === 'visible' && this.chan && now - this.lookPosted >= this.waits.look) { this.lookPosted = now; try { this.chan.postMessage({ op: 'look' }); } catch (e) { /* closed */ } }
+        return;
+      }
+      if (want && !this.autoRun) { if (!(this.conn && this.pair && !this.pair.auto)) this.autoStart().catch(e => { console.warn('21Board: Live sync couldn’t start', e); this.autoRun = false; }); return; }
+      if (!want && this.autoRun) { this.autoStop(); return; }
+      if (!this.autoRun || !this.keys) return;
+      const mono = performance.now();
+      if (this.spare && this.spare.why === 'linger' && mono >= this.spare.until) this.closeSpare();
+      // (no config, or no codeRegistered, from an open socket: the service dropped it without a word, CT C9)
+      if (this.ws && this.askedAt && !this.conn && !this.dialing && mono - this.askedAt > this.waits.reply) this.stuck();
+      const d = this.dialing;
+      if (d && d.accepted && !d.answered && mono - d.accepted > this.waits.answer) this.dialFailed('noanswer');
+      else if (d && d.sent && !d.accepted && mono - d.sent > this.waits.answer + 8000) this.dialFailed('noanswer');
+      else if (d && !d.sent && mono - d.at > this.waits.reply + this.waits.answer) this.dialFailed('closed');
+      else if (d && d.answered && !this.conn && mono - d.answered > this.waits.trial) { if (this.ws && this.cfg) { this.markUnreach(d.dev); this.dialFailed('unreach'); } else this.dialFailed('closed'); }
+      if (this.wroteDial !== (this.wrongToday() < 3) && !this.wRun && this.wroteAt) this.writeLive();   // (dial: false, then true again the next date)
+      if (this.wroteAt && now - this.wroteAt >= this.waits.refresh && !this.wRun) this.writeLive();   // (a device open all day stays fresh)
+      if (mono >= this.lookAt && !this.looking) this.look().catch(e => console.warn('21Board: Live sync couldn’t look at the folder', e));
+      else this.decide();
+    },
+    event(kind) {
+      if (!this.started) return;
+      const now = Date.now();
+      if (kind === 'hidden') { this.hiddenAt = now; return; }
+      if (kind === 'visible') { const long = this.hiddenAt && now - this.hiddenAt >= 5 * 60e3; this.hiddenAt = 0; this.lookAt = 0; if (!long) return; }
+      if (kind === 'wake') { if (now - this.wokeAt < 10000) return; this.wokeAt = now; }
+      if (kind === 'wake' || kind === 'online') { this.loss(); this.netRetryAt = 0; }
+      this.lookAt = 0;
+      if (!this.autoRun) return;
+      // (while live or healing: kept, and acted on if the link then drops, as when a device wakes before it sees the drop)
+      if (this.conn || this.state === 'lost') { this.pending = { kind, at: now }; return; }
+      this.eventDue(kind);
+    },
+    // Wake, online, or shown after 5 min: knock if no usable knock comes. A drop's guest gives its host time first.
+    eventDue(kind) {
+      const guest = this.dropInfo && this.dropInfo.role === 'guest';
+      this.due.set('*', { at: Date.now() + (guest ? this.waits.guestWait : 0), why: kind });
+    },
+
+    // ---- start and stop
+    async autoStart() {
+      if (this.autoRun) return;
+      this.autoRun = true;
+      const gen = ++this.autoGen, me = Link.dev(), dir = Link.dir;
+      if (this.pair && !this.pair.auto) this.end('off', true);   // (the switch is the mode: a manual pair is forgotten quietly)
+      this.keys = null; this.peers.clear(); this.reads.clear(); this.seen.clear(); this.due.clear(); this.knock = null; this.dialing = null; this.dropInfo = null; this.byes.clear(); this.pending = null;
+      this.firstLook = false; this.startPending = true; this.netFail = false; this.netRetryAt = 0; this.wroteAt = 0; this.wLeaving = false; this.loss();
+      const keys = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+      const pub = LiveMath.b64u(new Uint8Array(await crypto.subtle.exportKey('raw', keys.publicKey)));
+      let n = 0;
+      try { const r = JSON.parse(await within(Link.readFile(LIVE_FILE_NAME(me), dir), 3000)); if (Number.isInteger(r.n) && r.n >= 0) n = r.n; } catch (e) { /* none yet */ }
+      if (gen !== this.autoGen || !this.autoRun) return;
+      this.keys = keys; this.pub = pub; this.myN = n;
+      this.refresh();
+      await this.look();
+    },
+    // Auto stops (the switch, the folder, or its permission went). A live link is kept until it drops; leaving ends it.
+    // A knock's code lingers, as when it's let go: a dial Drive already brought is busy, not wrong.
+    autoStop(leaving) {
+      const was = this.autoRun, k = this.knock;
+      if (k && !k.pending && !this.conn) {
+        if (this.spare && this.spare.why === 'parked') this.linger();
+        else if (this.ws && this.cfg && this.role === 'host' && !this.dialing) { this.park('linger', 0); this.linger(); }
+      }
+      this.autoRun = false; this.autoGen++;
+      this.startPending = false; this.due.clear(); this.dialing = null; this.knock = null; this.keys = null; this.peers.clear(); this.reads.clear(); this.seen.clear(); this.pending = null;
+      if (this.spare && this.spare.why !== 'linger') this.closeSpare();
+      if (this.pair && this.pair.auto) {
+        if (this.conn && !leaving) { this.refresh(); return; }
+        this.end('off', true);
+      } else if (was && !this.pair && !this.conn) { this.closeConn(this.trial); this.trial = null; this.closeSocket(); this.role = null; this.setState('off'); }
+      this.refresh();
+    },
+    // Unlink, Change folder, Erase everything, or the switch off: bye 'off' if live, the live file deleted, the auto pair
+    // dropped. No left mark: Board Sync marks the device through its own file (design 5.3).
+    async leaveFolder() {
+      if (!this.started || !Link.dir) return;
+      const dir = Link.dir;
+      if (!this.held) {   // (another tab holds the link: it leaves, then this one makes sure the file's gone)
+        if (this.chan) try { this.chan.postMessage({ op: 'leave' }); } catch (e) { /* closed */ }
+        await sleep(300);
+        try { await dir.removeEntry(LIVE_FILE_NAME(Link.dev())); } catch (e) { /* gone already */ }
+        return;
+      }
+      this.leftDir = dir; this.viewOnly = null; this.wFailAt = -1e9;   // (a refused or failed write was about this folder)
+      if (this.conn && this.pair && this.pair.auto) { this.send({ op: 'bye', why: 'off' }); await sleep(150); }
+      this.autoStop(true);
+      await this.removeLive(dir);
+      this.letGo();
+    },
+    async setAuto(on) {
+      on = !!on;
+      if (on === this.auto) return;
+      if (!on) { this.auto = false; this.savePair(); await this.leaveFolder(); this.refresh(); return; }
+      if (this.conn && this.pair && !this.pair.auto) { this.send({ op: 'bye', why: 'stop' }); await sleep(150); }
+      this.auto = true; this.leftDir = null;
+      if (this.pair && !this.pair.auto) this.end('off', true);   // (a manual pair is forgotten: the switch is the mode)
+      this.savePair();
+      this.refresh();
+      this.autoCheck();
+    },
+
+    // ---- looking at the folder: the folder's root listed, each live file stat'ed, and read when it changed
+    look() {
+      if (this.looking) return this.looking;
+      this.looking = this.lookNow().finally(() => {
+        this.looking = null;
+        const waiting = !this.conn && Array.from(this.peers.values()).some(p => this.looksOpen(p));
+        this.lookAt = performance.now() + (document.visibilityState !== 'visible' ? this.waits.lookHidden : waiting ? this.waits.lookFast : this.waits.look);
+      });
+      return this.looking;
+    },
+    async lookNow() {
+      const dir = Link.dir, gen = this.autoGen, me = Link.dev();
+      if (!this.autoRun || !this.keys || !dir) return;
+      const found = new Map(), copies = [];
+      let unscanned = false;
+      try {
+        for await (const [name, h] of dir.entries()) {
+          if (h.kind !== 'file') continue;
+          const m = LiveMath.LIVE_NAME.exec(name);
+          if (m) { if (m[1].toLowerCase() === me) { if (m[2]) copies.push(name); } else found.set(name, h); continue; }
+          if (/\.21board$/i.test(name) && !Link.files.has(name)) unscanned = true;
+        }
+      } catch (e) { return; }
+      if (gen !== this.autoGen) return;
+      this.copies = copies;
+      const now = Date.now(), best = new Map();
+      for (const [name, h] of found) {
+        let f, was = this.reads.get(name);
+        try { f = await within(h.getFile(), 3000); } catch (e) { f = null; }
+        if (f && (!was || was.size !== f.size || was.lm !== f.lastModified || now - was.readAt >= this.waits.reread)) {
+          let rec = null, read = false;
+          if (f.size <= 4096) { try { const t = await within(f.text(), 3000); JSON.parse(t); read = true; rec = LiveMath.liveRecord(t, name, me); } catch (e) { rec = null; } }
+          // (a file Drive is still bringing, half there, or one it can't give just now: its last record stands, read again next look)
+          if (!read && f.size <= 4096 && was && was.rec) was = { size: -1, lm: -1, readAt: now, rec: was.rec };
+          else was = { size: f.size, lm: f.lastModified, readAt: now, rec };
+          this.reads.set(name, was);
+        }
+        if (!was) continue;
+        const r = was.rec;
+        if (r && now - r.at < this.waits.keep) { const b = best.get(r.dev); if (!b || this.newerRec(r, b)) best.set(r.dev, r); }
+      }
+      for (const n of Array.from(this.reads.keys())) if (!found.has(n)) this.reads.delete(n);
+      if (gen !== this.autoGen) return;
+      for (const [dev, rec] of best) {
+        let p = this.peers.get(dev);
+        if (p && p.rec && !this.newerRec(rec, p.rec)) continue;
+        const newKey = !p || !p.rec || p.rec.pub !== rec.pub;
+        if (!p) { p = { dev, rec: null, ver: '', seenAt: 0, kd: null, fresh: false }; this.peers.set(dev, p); }
+        p.rec = rec; p.ver = `${rec.pub}:${rec.n}`; p.seenAt = 0; p.kd = null;
+        if (newKey && this.firstLook) p.fresh = true;
+        if (Number.isFinite(rec.at) && this.firstLook) this.trip(now - rec.at);
+        const k = rec.knock;
+        if (k && k.for === me && rec.pub) {
+          try { p.kd = await LiveMath.autoKey(this.keys.privateKey, LiveMath.unb64u(rec.pub), LiveMath.unb64u(k.seed), me, dev, Link.sync.folder); } catch (e) { p.kd = null; }
+          if (gen !== this.autoGen) return;
+        }
+      }
+      for (const dev of Array.from(this.peers.keys())) if (!best.has(dev)) this.peers.delete(dev);
+      // (a record whose device file Board Sync hasn't read yet: read now, so its arrival counts now, not at the next check)
+      if (unscanned && Array.from(this.peers.values()).some(p => p.rec.open && !p.rec.newer && !this.devFile(p.dev))) { try { await Link.check(true, true); } catch (e) { /* the next look */ } }
+      if (gen !== this.autoGen) return;
+      const mono = performance.now();
+      for (const p of this.peers.values()) {
+        if (!this.looksOpen(p)) continue;
+        if (!p.seenAt) {
+          const key = `${p.dev} ${p.ver}`;
+          p.seenAt = this.seen.get(key) || mono;
+          if (!this.seen.has(key)) { this.seen.set(key, p.seenAt); if (this.seen.size > 64) this.seen.delete(this.seen.keys().next().value); }
+        }
+        // (a peer's new start, with no usable knock for me: the lower id knocks, the higher at crossed if nothing came)
+        if (p.fresh) {
+          p.fresh = false;
+          const k = p.rec.knock, waits = k && k.for === me && !!p.kd && p.kd.pid === k.pid && Date.now() < k.until && !this.tried.has(k.pid);   // (a knock made for my old key never counts)
+          if (!this.usable(p) && !waits && p.rec.dial !== false && !this.conn) this.due.set(p.dev, { at: Date.now() + (me < p.dev || this.wrongToday() >= 3 ? 0 : this.waits.crossed), why: 'new' });
+        }
+      }
+      this.firstLook = true;
+      this.decide();
+      this.refresh();
+    },
+    trip(ms) {
+      if (!(ms >= 0) || ms > 36e5) return;
+      this.trips.push(ms); if (this.trips.length > 20) this.trips.shift();
+      const t = this.trips.slice().sort((a, b) => a - b), mid = t[Math.floor(t.length / 2)];
+      console.info(`21Board: Live sync’s Drive trip, median of ${t.length}: ${(mid / 1000).toFixed(1)} s`);
+    },
+
+    // ---- who knocks, who dials (design 3.2), after each look and each second
+    decide() {
+      if (!this.autoRun || !this.keys || !this.held) return;
+      const now = Date.now(), me = Link.dev();
+      for (const [dev, u] of this.unreach) if (!u.done && now >= u.until) { u.done = true; this.refresh(); this.due.set(dev, { at: now + (me < dev ? 0 : this.waits.crossed), why: 'unreach' }); }
+      const k = this.knock;
+      if (k && !k.pending && !this.conn) {
+        const p = this.peers.get(k.for);
+        if (now >= k.until || !p || !this.looksOpen(p) || p.rec.pub !== k.pub) this.dropKnock(false);   // (it won't be dialed now: let go, no write)
+      }
+      if (this.conn || this.state === 'live' || this.state === 'lost' || this.dialing || this.trial || (this.knock && this.knock.pending)) return;
+      if (!this.firstLook) return;
+      // 1. a usable knock: dial it. Crossed (I hold a knock for it too): the lower id dials, unless it can't.
+      const ready = Array.from(this.peers.values()).filter(p => this.usable(p)).sort((a, b) => this.rank(a, b));
+      for (const p of ready) {
+        const crossed = this.knock && !this.knock.pending && this.knock.for === p.dev;
+        if (crossed && me > p.dev && p.rec.dial !== false) continue;
+        this.dial(p);
+        return;
+      }
+      if (now < this.netRetryAt || now < this.reopenAt) return;
+      // 2. the start: a knock for the top candidate (its write is the start), else the start alone
+      if (this.startPending && !this.knock) {
+        const top = this.topCandidate();
+        if (top) { this.knockFor(top.dev, this.waits.newcomer); return; }
+        this.writeLive();
+        return;
+      }
+      // 3. knocks that are due, a retry after a failed dial last. '*': the top candidate (not: but that one).
+      if (this.knock) return;
+      const due = Array.from(this.due.entries()).filter(([, x]) => x.at <= now).sort((a, b) => (a[1].why === 'again') - (b[1].why === 'again') || a[1].at - b[1].at);
+      for (const [key, x] of due) {
+        this.due.delete(key);
+        const p = key[0] === '*' ? this.topCandidate(x.not) : this.peers.get(key);
+        if (!p || !this.canKnock(p)) continue;
+        const drop = this.dropInfo && Date.now() - this.dropInfo.at < this.waits.dropHold;
+        this.knockFor(p.dev, x.why === 'drop' || drop ? this.waits.dropHold : this.waits.newcomer);
+        return;
+      }
+    },
+
+    // A knock: a code registered on my socket (one per role), then a seed and K, then the write.
+    knockFor(dev, hold) {
+      const p = this.peers.get(dev);
+      if (!p || this.conn) return;
+      for (const key of Array.from(this.due.keys())) if (key === dev || key[0] === '*') this.due.delete(key);
+      this.knock = { for: dev, pub: p.rec.pub, name: p.rec.name, hold, pending: true };
+      this.tryAt = Date.now();
+      this.pair = null; this.role = 'host';
+      if (this.ws && this.cfg) { this.say({ type: 'registerReceiver' }); this.askedAt = performance.now(); }
+      else { this.closeSocket(); this.openSocket(); }
+      this.refresh();
+    },
+    async knocked(code) {
+      const k = this.knock, gen = this.autoGen;
+      if (!k || this.conn || !this.keys) return;
+      const p = this.peers.get(k.for);
+      // (a code readers would refuse is never written: design 1.2)
+      if (!p || code.length < 4 || code.length > 8 || [...code].some(c => !LiveMath.OLD27.includes(c))) { this.dropKnock(false); return; }
+      const seed = crypto.getRandomValues(new Uint8Array(32)), me = Link.dev(), board = Link.sync.folder;
+      const kd = await LiveMath.autoKey(this.keys.privateKey, LiveMath.unb64u(p.rec.pub), seed, me, k.for, board);
+      if (gen !== this.autoGen || this.knock !== k || this.conn) return;
+      const pair = { dev: k.for, name: p.rec.name, board, key: LiveMath.b64u(kd.key), pid: kd.pid, room: kd.room, role: 'host', auto: true, at: Date.now() };
+      Object.assign(k, { pending: false, code, seed: LiveMath.b64u(seed), pid: kd.pid, until: Date.now() + k.hold, pair });
+      clearTimeout(this.untilT); this.untilT = setTimeout(() => this.decide(), k.hold + 50);   // (let go when it runs out, not at the next look)
+      if (!this.dialing) { this.pair = pair; this.role = 'host'; }
+      this.writeLive();
+      this.refresh();
+    },
+    // My knock is let go (it ran out, its peer closed or has a new key, or it was used): the code lingers, answering any
+    // pairing with disconnectPeer, so a late dial is busy, not wrong. write: a write that says so (an early release).
+    dropKnock(write) {
+      const k = this.knock;
+      if (!k) return;
+      this.knock = null;
+      if (!this.conn && !this.dialing) {
+        if (this.trial && !this.trial.guest) { this.closeConn(this.trial); this.trial = null; }
+        if (this.pair && this.pair.auto && this.pair.role === 'host') this.pair = null;
+        if (this.ws && !k.pending && this.role === 'host') { this.park('linger', 0); this.linger(); }
+        else this.closeSocket();
+        this.role = null;
+      } else if (this.spare && this.spare.why === 'parked') this.linger();
+      if (write) this.writeLive();
+      this.refresh();
+    },
+    // A stranger took my knock's code (a 21Cast sender, a dial that failed its proof): a new code, at most twice a peer.
+    stranger21() {
+      const k = this.knock;
+      if (!this.autoRun || !k || !k.code || this.conn || this.dialing) return;
+      const n = this.reknocks.get(k.for) || 0;
+      if (n >= 2) return;
+      this.reknocks.set(k.for, n + 1);
+      this.knock = { for: k.for, pub: k.pub, name: k.name, hold: k.hold, pending: true };
+      this.pair = null; this.role = 'host';
+      if (this.ws && this.cfg) { this.say({ type: 'registerReceiver' }); this.askedAt = performance.now(); }
+    },
+    // A dial: a new socket, registerSender with the knock's code, then today's offer, answer, and proof.
+    dial(p) {
+      const k = p.rec.knock;
+      this.tried.add(k.pid);
+      if (this.knock && this.knock.for !== p.dev) this.dropKnock(true);   // (an early release: my knock names another device)
+      if (this.knock && !this.knock.pending && this.ws) this.park('parked', 0);
+      else this.closeSocket();
+      this.pair = { dev: p.dev, name: p.rec.name, board: Link.sync.folder, key: LiveMath.b64u(p.kd.key), pid: p.kd.pid, room: p.kd.room, role: 'guest', auto: true, at: Date.now() };
+      this.dialing = { dev: p.dev, pid: k.pid, code: k.code, at: performance.now(), sent: 0, accepted: 0, answered: 0 };
+      this.role = 'guest'; this.typed = null; this.typedRaw = null; this.target = '';
+      this.tryAt = Date.now();
+      this.openSocket();
+      this.refresh();
+    },
+    // A dial that didn't go live. why: 'wrong' (counted), 'noanswer', 'closed' (its socket closed mid-pair), 'net' (no
+    // config: never sent), 'busy' (let go at once: a code lingering), 'rate', 'fit', 'proof', or 'unreach'.
+    dialFailed(why) {
+      const d = this.dialing;
+      if (!d) return;
+      this.dialing = null;
+      if (this.trial && this.trial.guest) { this.closeConn(this.trial); this.trial = null; }
+      if (this.ws && (why === 'noanswer' || why === 'unreach')) this.say({ type: 'disconnectPeer' });   // (before the server's 30-s pairing timeout: no pair block)
+      this.closeSocket();
+      this.pair = null; this.role = null;
+      if (why === 'net') { this.tried.delete(d.pid); this.netFail = true; this.netRetryAt = Date.now() + this.waits.again; }
+      if (why === 'closed') this.loss();
+      const k = this.knock;
+      if (k && !k.pending) {   // (my own knock, parked while I dialed: back to the front)
+        if (this.spare && this.spare.why === 'parked') { const sp = this.spare; this.spare = null; this.ws = sp.ws; this.cfg = sp.cfg; this.server = { paired: false, sid: null }; this.pair = k.pair; this.role = 'host'; }
+        else this.knock = null;
+      }
+      if ((why === 'wrong' || why === 'noanswer' || why === 'closed') && !this.againDone.has(d.dev)) { this.againDone.add(d.dev); this.due.set(d.dev, { at: Date.now() + this.waits.again, why: 'again' }); }
+      if (why === 'rate') this.due.set(d.dev, { at: this.pausedTo, why: 'again' });   // (nobody else knocks: the peer's knock is spent)
+      this.refresh();
+    },
+    dialTrialGone() {
+      const d = this.dialing;
+      if (d && d.answered && this.ws && this.cfg) { this.markUnreach(d.dev); this.dialFailed('unreach'); }
+      else this.dialFailed('closed');
+    },
+    markUnreach(dev) {
+      const u = this.unreach.get(dev), n = (u ? u.n : 0) + 1;
+      this.unreach.set(dev, { n, until: Date.now() + (n > 1 ? this.waits.unreachLong : this.waits.unreach), done: false });
+      this.refresh();
+    },
+    addWrong() {
+      const day = this.today();
+      this.wrong = { day, n: (this.wrong.day === day ? this.wrong.n : 0) + 1 };
+      this.savePair();
+      if (this.wrong.n >= 3) this.writeLive();   // (dial: false: peers knock it instead, until its next date)
+    },
+    // The service's errors while auto runs. True when handled.
+    autoError(m, msg) {
+      if (this.dialing && this.role === 'guest') {
+        if (m.errorType === 'rateLimited') { this.pausedTo = Date.now() + this.waits.pause; this.dialFailed('rate'); return true; }   // (not counted: the address's budget is spent)
+        if (/not found or expired|^Invalid code|already in use/.test(msg)) { this.addWrong(); this.dialFailed('wrong'); return true; }
+        this.dialFailed('busy');
+        return true;
+      }
+      if (this.conn && this.pair && this.pair.auto) return true;   // (live: the code may go, nothing is registered again)
+      if (this.knock && this.role === 'host') {
+        if (m.errorType === 'codeExpired') { this.dropKnock(false); return true; }
+        if (/^No codes available/.test(msg) || m.errorType === 'rateLimited') { const k = this.knock; this.knock = null; this.pair = null; this.closeSocket(); this.role = null; this.reopenAt = Date.now() + this.waits.again; this.due.set(k.for, { at: this.reopenAt, why: 'retry' }); this.refresh(); return true; }
+      }
+      return m.errorType === 'codeExpired' && !this.conn;
+    },
+    // The socket closed, and not by me. Before config: this network can't reach the service. While live: never reopened.
+    autoSocketGone(had) {
+      this.loss();
+      if (!had) { this.netFail = true; this.netRetryAt = Date.now() + this.waits.again; }
+      if (this.conn) { this.refresh(); return; }
+      if (this.state === 'lost') { this.healFailed(); return; }
+      if (this.dialing) { this.dialFailed(had ? 'closed' : 'net'); return; }
+      const k = this.knock;
+      if (k) {
+        this.knock = null;
+        if (this.trial && !this.trial.guest) { this.closeConn(this.trial); this.trial = null; }
+        if (this.pair && this.pair.auto && this.pair.role === 'host') this.pair = null;
+        this.role = null;
+        const n = this.reknocks.get(k.for) || 0;
+        if (!had) this.due.set(k.for, { at: this.netRetryAt, why: 'retry' });
+        else if (n < 2) { this.reknocks.set(k.for, n + 1); this.reopenAt = Date.now() + 1000 + Math.random() * Math.max(0, this.waits.reopen - 1000); this.due.set(k.for, { at: this.reopenAt, why: 'reknock' }); }
+      }
+      this.refresh();
+    },
+    // peerDisconnected while auto runs. True when handled.
+    autoPeerLeft() {
+      const d = this.dialing;
+      if (d && !d.answered) { this.dialFailed('busy'); return true; }   // (let go before any answer: a code lingering)
+      if (d) { this.dialTrialGone(); return true; }
+      if (this.state === 'lost' && this.pair && this.pair.auto) { this.healFailed(); return true; }
+      if (this.knock && this.trial && !this.trial.guest && !this.trial.proven) { this.closeConn(this.trial); this.trial = null; return true; }
+      return !!(this.pair && this.pair.auto) || !!this.knock;
+    },
+    // No reply on an open socket: closed, and another opened after a random 1 to 15 s (a knock).
+    stuck() {
+      const k = this.knock;
+      this.closeSocket();
+      if (k) { this.knock = null; this.pair = null; this.role = null; this.reopenAt = Date.now() + 1000 + Math.random() * Math.max(0, this.waits.reopen - 1000); this.due.set(k.for, { at: this.reopenAt, why: 'reknock' }); }
+      this.refresh();
+    },
+    // The second socket.
+    park(why, until) {
+      this.closeSpare();
+      this.spare = { ws: this.ws, cfg: this.cfg, why, until };
+      this.ws = null; this.cfg = null; this.server = { paired: false, sid: null }; this.askedAt = 0;
+    },
+    // The second socket's code lingers, then closes.
+    linger() {
+      const sp = this.spare;
+      if (!sp) return;
+      sp.why = 'linger'; sp.until = performance.now() + this.waits.linger;
+      clearTimeout(this.spareT); this.spareT = setTimeout(() => { if (this.spare === sp) this.closeSpare(); }, this.waits.linger + 20);
+    },
+    closeSpare() { const sp = this.spare; this.spare = null; clearTimeout(this.spareT); if (sp) try { sp.ws.close(); } catch (e) { /* closed */ } },
+    onSpare(text) {
+      let m;
+      try { m = JSON.parse(text); } catch (e) { return; }
+      if (!m || !this.spare) return;
+      if (m.type === 'senderConnecting' || m.type === 'senderOffer') { try { this.spare.ws.send(JSON.stringify({ type: 'disconnectPeer' })); } catch (e) { /* closed */ } }
+      else if (m.type === 'error' && m.errorType === 'codeExpired') this.closeSpare();
+    },
+    closeAll() { this.closeSocket(); this.closeSpare(); },
+
+    // ---- live, dropped, and ended
+    autoLive(p) {
+      this.dialing = null; this.dropInfo = null; this.pending = null; this.netFail = false; this.due.clear(); this.unreach.delete(p.dev); this.byes.delete(p.dev);
+      const k = this.knock;
+      if (k) {
+        this.knock = null;
+        if (this.spare && this.spare.why === 'parked') this.linger();
+        if (k.for !== p.dev) this.writeLive();   // (an early release: my knock named another device)
+      }
+      const peer = this.peers.get(p.dev), pk = peer && peer.rec && peer.rec.knock;
+      if (pk && pk.for === Link.dev()) this.tried.add(pk.pid);   // (its knock for me, if it holds one, is spent: crossed knocks)
+      const first = !this.metAt[p.dev];
+      this.metAt = Object.fromEntries(Object.entries(Object.assign({}, this.metAt, { [p.dev]: Date.now() })).sort((a, b) => b[1] - a[1]).slice(0, 8));
+      this.savePair();
+      if (first) toast(ui('live.toast.live', { name: p.name }), { noTranslate: true });   // (the first time with that device only: no toast when a link drops or heals)
+    },
+    // Live dropped with no bye: the guest offers again on the same pairing for grace, if its socket is still paired. The
+    // host waits that long, then knocks. With no socket (a server restart took it), it knocks at once.
+    autoLost() {
+      this.loss();
+      if (!this.autoRun) { this.end('off', true); return; }
+      this.lostAt = Date.now();
+      if (this.ws && this.cfg && this.server.paired) {
+        this.healUntil = performance.now() + this.waits.grace;
+        this.setState('lost');
+        if (this.pair.role === 'guest') { clearTimeout(this.retryT); this.retryT = setTimeout(() => this.heal(), 0); }
+        return;
+      }
+      this.healFailed();
+    },
+    heal() {
+      clearTimeout(this.retryT);
+      if (this.conn || !this.pair || !this.pair.auto || this.state !== 'lost' || this.pair.role !== 'guest') return;
+      if (performance.now() >= this.healUntil || !this.ws || !this.cfg || !this.server.paired) { this.healFailed(); return; }
+      if (!(this.trial && !this.trial.closed && Date.now() - this.trial.at < 3000)) this.call().catch(e => this.failTrial(e));
+      this.retryT = setTimeout(() => this.heal(), Math.min(this.waits.retry, 1000));
+    },
+    healFailed() {
+      const p = this.pair;
+      clearTimeout(this.retryT);
+      if (!p || !p.auto || this.conn) return;
+      this.dropInfo = { dev: p.dev, role: p.role, at: Date.now() };
+      this.closeConn(this.trial); this.trial = null;
+      if (!(p.role === 'host' && this.ws && this.cfg)) this.closeSocket();   // (a host knocks on its own socket again)
+      this.closeSpare();
+      this.pair = null; this.role = null;
+      this.setState('off');
+      if (!this.autoRun) return;
+      // (the host knocks the device it lost; the guest, free, knocks another open device, and after a wake its host too)
+      if (p.role === 'host') this.due.set(p.dev, { at: 0, why: 'drop' }); else this.due.set('*free', { at: 0, why: 'free', not: p.dev });
+      const ev = this.pending;
+      this.pending = null;
+      if (ev && Date.now() - ev.at < this.waits.gone + this.waits.grace + 10000) this.eventDue(ev.kind);
+    },
+    // The other device said bye ('away': it closed or reloaded, and its new page knocks; 'off': it left the folder or
+    // turned the switch off). Nobody knocks (design 3.2). A waiting knock for this device is still dialed: a bye isn't a
+    // loss event.
+    byeFrom(why) {
+      const p = this.pair, peer = p && this.peers.get(p.dev);
+      if (p) this.byes.set(p.dev, peer ? peer.ver : '');
+      this.dropInfo = null; this.pending = null;
+      this.end('off', true);
+      this.closeSpare();
+      this.decide();
+    },
+
+    // ---- the live file: written at most every writeGap and cap times an hour, only the newest content
+    recordFor(over) {
+      const s = Link.sync, k = this.knock && !this.knock.pending && this.knock.code ? this.knock : null;
+      return Object.assign({ format: '21board-live', v: 1, about: LIVE_ABOUT, dev: Link.dev(), board: (s && s.folder) || '', name: String(Link.device().label || '').slice(0, 60),
+        big: Link.guess() === 'the smartboard', lv: LIVE_V, lmin: LIVE_MIN, pub: this.pub || null, open: true, dial: this.wrongToday() < 3, n: 0,
+        knock: k ? { for: k.for, code: k.code, seed: k.seed, pid: k.pid, until: k.until } : null, at: Date.now() }, over);
+    },
+    writeLive() {
+      if (!this.autoRun || !this.keys || this.wLeaving) return Promise.resolve();
+      this.wNext = true;
+      if (this.wRun) return this.wRun;
+      this.wRun = (async () => {
+        try {
+          while (this.wNext && this.autoRun && !this.wLeaving) {
+            const hold = this.wFailAt + this.waits.again - performance.now();
+            if (hold > 0) { clearTimeout(this.wFailT); this.wFailT = setTimeout(() => this.writeLive(), hold + 50); break; }   // (a write failed: the next try in a minute)
+            const gap = this.wLast + this.waits.writeGap - performance.now();
+            if (gap > 0) { await sleep(gap); continue; }
+            const hour = performance.now() - 36e5;
+            this.wTimes = this.wTimes.filter(t => t > hour);
+            if (this.wTimes.length >= this.waits.cap) {   // (past the cap: the next hour, and Board Sync carries on)
+              clearTimeout(this.wCapT); this.wCapT = setTimeout(() => this.writeLive(), this.wTimes[0] + 36e5 - performance.now() + 50);
+              break;
+            }
+            this.wNext = false;
+            const dir = Link.dir, rec = this.recordFor();
+            if (!dir) break;
+            rec.n = ++this.myN;
+            try {
+              await Link.writeFile(LIVE_FILE_NAME(rec.dev), JSON.stringify(rec), dir);
+              this.wLast = performance.now(); this.wTimes.push(this.wLast); this.wroteAt = Date.now(); this.wroteDial = rec.dial; this.startPending = false;
+              for (const n of this.copies.splice(0)) { try { await dir.removeEntry(n); } catch (e) { /* gone */ } }   // (my own file copied by Drive, "(1)")
+            } catch (e) {
+              console.warn('21Board: Live sync couldn’t write its file', e);
+              this.wLast = this.wFailAt = performance.now(); this.wTimes.push(this.wLast);   // (a failed write counts toward the cap)
+              if (await Link.codeOf(e).catch(() => 'other') === 'readonly') { this.viewOnly = dir; this.refresh(); }   // (a folder this device can only view: no auto)
+              else this.wNext = true;   // (tried again after the wait, with the newest content)
+            }
+          }
+        } finally { this.wRun = null; }
+      })();
+      return this.wRun;
+    },
+    // pagehide: the record says closed, best effort, at once.
+    closeWrite() {
+      if (!this.autoRun || !this.held || !this.keys || !Link.dir || this.wLeaving || !this.wroteAt) return;
+      try {
+        const rec = this.recordFor({ open: false, knock: null });
+        rec.n = ++this.myN;
+        Link.writeFile(LIVE_FILE_NAME(rec.dev), JSON.stringify(rec), Link.dir).catch(() => {});
+      } catch (e) { /* the page is going */ }
+    },
+    // The live file deleted: pending writes dropped, one under way waited for. If the delete fails: open false, pub null.
+    async removeLive(dir) {
+      this.wLeaving = true; this.wNext = false; clearTimeout(this.wCapT); clearTimeout(this.wFailT);
+      try {
+        if (this.wRun) await this.wRun.catch(() => {});
+        const name = LIVE_FILE_NAME(Link.dev());
+        try { await dir.removeEntry(name); }
+        catch (e) {
+          if (!e || e.name !== 'NotFoundError') { try { await Link.writeFile(name, JSON.stringify(this.recordFor({ open: false, pub: null, knock: null, n: ++this.myN })), dir); } catch (x) { /* can't */ } }
+        }
+      } finally { this.wLeaving = false; this.wroteAt = 0; }
+    },
+    // The daily tidy (Link.daily): another device's live file 60 days old, unchanged since it was read, is deleted.
+    async tidy() {
+      const dir = Link.dir, me = Link.dev();
+      if (!dir) return;
+      try {
+        for await (const [name, h] of dir.entries()) {
+          const m = h.kind === 'file' && LiveMath.LIVE_NAME.exec(name);
+          if (!m || m[1].toLowerCase() === me) continue;
+          try {
+            const f = await within(h.getFile(), 3000);
+            if (f.size > 4096) continue;
+            const r = JSON.parse(await within(f.text(), 3000));
+            if (!r || r.format !== '21board-live' || !Number.isFinite(r.at) || Date.now() - r.at < this.waits.keep) continue;
+            const f2 = await within(h.getFile(), 3000);
+            if (f2.size === f.size && f2.lastModified === f.lastModified) await dir.removeEntry(name);
+          } catch (e) { /* not now: the next day */ }
+        }
+      } catch (e) { /* not readable now */ }
+    },
+
+    // ---- Settings › Live sync with the switch (design 10.1)
+    autoStatus() {
+      if (this.conn && this.state === 'live') {
+        const nm = this.peerName();
+        const hint = this.newer ? ui('live.hint.newer', { name: this.newer, Name: cap(this.newer) }) : this.big ? ui('live.hint.tooBig')
+          : Link.dir && Link.perm !== 'granted' ? ui('live.hint.paused')
+          : !this.met && Link.sync && Link.sync.mode ? ui('live.hint.getting', { name: nm }) : '';
+        return { lbl: ui('live.status.live', { name: nm }), hint };
+      }
+      if (this.state === 'lost' && this.pair) return { lbl: ui('live.status.live', { name: this.peerName() }), hint: '' };
+      const trying = this.tryingName();
+      if (trying && !this.netFail) return { lbl: ui('live.status.connecting', { name: trying }), hint: '' };
+      return { lbl: ui('live.status.notLive'), hint: this.notLiveHint() };
+    },
+    tryingName() {
+      if (!this.autoRun || Date.now() - this.tryAt > this.waits.trying) return '';
+      const dev = this.dialing ? this.dialing.dev : this.knock ? this.knock.for : this.trial && this.pair && this.pair.auto ? this.pair.dev : '';
+      const p = dev && this.peers.get(dev);
+      return dev ? (p && p.rec.name) || (this.knock && this.knock.name) || (this.pair && this.pair.name) || '' : '';
+    },
+    notLiveHint() {
+      if (!this.autoRun) return '';
+      if (this.netFail) return ui('live.hint.network');
+      for (const [dev, u] of this.unreach) { const p = this.peers.get(dev); if (Date.now() < u.until && p) return ui('live.hint.reach', { name: p.rec.name }); }
+      const s = Link.sync;
+      for (const p of this.peers.values()) {
+        const r = p.rec;
+        if (!r || !s || r.board !== s.folder || !r.open || !(Date.now() - r.at < this.waits.fresh) || !this.devFile(p.dev)) continue;
+        if (r.newer || r.lmin > LIVE_V) return ui('live.hint.updateThis');
+        if (r.lv < LIVE_MIN) return ui('live.hint.updatePeer', { name: r.name });
+      }
+      return '';
+    },
+    autoSettings(manual) {
+      const h = `<h3 id="live-h">${ui.html('live.title')}</h3>`, sw = switchHTML('live-auto', this.auto, ui('live.title'));
+      const txt = (lbl, hint) => `<div class="live-txt"><div class="lbl" translate="no">${esc(lbl)}</div><div class="hint" translate="no">${esc(hint)}</div></div>`;
+      if (!this.auto) return `${h}<div class="live-group" role="group" aria-labelledby="live-h"><div class="row live-row">${txt(ui('live.status.off'), '')}${sw}</div>${manual}</div>`;
+      // (another tab: this one waits in line for the lock, or hears the holder's state. Not yet claimed, as just after
+      // linking, is this tab: the switch shows)
+      if (!this.held && (this.claiming || (this.remote && this.remote.state && this.remote.state !== 'off'))) {
+        const r = this.remote;
+        return `${h}<div class="row live-row live-group" role="group" aria-labelledby="live-h">${txt(r && r.state === 'live' ? ui('live.status.live', { name: r.name || '' }) : ui('live.status.notLive'), ui('live.hint.otherTab'))}</div>`;
+      }
+      const st = this.autoStatus();
+      return `${h}<div class="row live-row live-group" role="group" aria-labelledby="live-h">${txt(st.lbl, st.hint)}${sw}</div>`;
+    },
+
     // ---- Settings › Live sync (after Board Sync)
     settings() {
       if (!this.supported() || !this.started) return '';
+      // (Board Sync on, in a folder this device can write: the switch. On, auto alone; off, the manual row under it)
+      const sw = this.switchShown();
+      if (sw && this.auto) return this.autoSettings('');
       const btn = (act, label, primary) => `<button class="btn small${primary ? ' primary' : ''}" data-act="${act}">${label}</button>`;
       const board = Link.guess() === 'the smartboard', name = esc(this.peerName());
       // (a group of its own, as Board Sync's: its h3 beside its row, so each group reads up to the next h3)
-      const row = (lbl, hint, btns) => `<h3 id="live-h">Live sync</h3><div class="row live-row live-group" role="group" aria-labelledby="live-h"><div class="live-txt"><div class="lbl" translate="no">${lbl}</div><div class="hint" translate="no">${hint}</div></div>${btns ? `<div class="btns">${btns}</div>` : ''}</div>`;
+      const txt = (lbl, hint, btns) => `<div class="live-txt"><div class="lbl" translate="no">${lbl}</div><div class="hint" translate="no">${hint}</div></div>${btns ? `<div class="btns">${btns}</div>` : ''}`;
+      const row = (lbl, hint, btns) => sw ? this.autoSettings(`<div class="row live-row">${txt(lbl, hint, btns)}</div>`)
+        : `<h3 id="live-h">${ui.html('live.title')}</h3><div class="row live-row live-group" role="group" aria-labelledby="live-h">${txt(lbl, hint, btns)}</div>`;
       if (!this.held && (this.claiming || (this.remote && this.remote.state && this.remote.state !== 'off'))) {
         const r = this.remote;
-        return row(r && r.state === 'live' ? `Live with ${esc(r.name)}` : r && r.pair ? 'Not connected' : 'Connect another device', 'Change it in your other 21Board tab.', '');
+        return row(r && r.state === 'live' ? `Live with ${esc(r.name)}` : r && r.pair ? 'Not connected' : 'Connect another device', ui.html('live.hint.otherTab'), '');
       }
       const code = `${btn('live-show', 'Show code', !board)}${btn('live-enter', 'Enter code', board)}`;
       if (this.conn && this.state === 'live') {
-        const hint = this.newer ? `${cap(esc(this.newer))} uses a newer 21Board. Update 21Board on this device to keep syncing.` : this.big ? 'The board is too big to sync. Remove some long notes, then try again.'
-          : Link.dir && Link.perm !== 'granted' ? 'Paused until Board Sync can use its folder. Tap “Reconnect folder” on the board.'   // (rounds wait for the folder: nothing merges or goes)
-          : !this.met ? (Link.sync && Link.sync.mode ? `Getting the board from ${name}…` : 'Connecting…') : 'Up to date.';
+        const hint = this.newer ? ui.html('live.hint.newer', { name: this.newer, Name: cap(this.newer) }) : this.big ? ui.html('live.hint.tooBig')
+          : Link.dir && Link.perm !== 'granted' ? ui.html('live.hint.paused')   // (rounds wait for the folder: nothing merges or goes)
+          : !this.met ? (Link.sync && Link.sync.mode ? ui.html('live.hint.getting', { name: this.peerName() }) : 'Connecting…') : 'Up to date.';
         return row(`Live with ${name}`, hint, btn('live-stop', 'Stop'));
       }
       if (this.pair && this.state === 'lost') return row(`Live with ${name}`, 'Reconnecting…', btn('live-stop', 'Stop'));
@@ -15311,14 +16108,18 @@
       else if (this.pair) this.claim();
       // (Safari and the iPad: Board Sync's start doesn't run there, so the hide send is here too)
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && this.open() && !Link.supported) { Link.urgent = true; Link.round('send'); } });
-      window.addEventListener('pagehide', () => { if (this.conn) this.send({ op: 'bye', why: 'away' }); });   // (the other device sees the drop at once)
+      window.addEventListener('pagehide', () => { if (this.conn) this.send({ op: 'bye', why: 'away' }); this.closeWrite(); });   // (the other device sees the drop at once; the live file says closed)
+      // Through the folder: the switch, the folder, and the lock looked at each second; the network back, and the page shown.
+      setInterval(() => this.autoCheck(), 1000);
+      window.addEventListener('online', () => this.event('online'));
+      document.addEventListener('visibilitychange', () => this.event(document.visibilityState === 'hidden' ? 'hidden' : 'visible'));
     },
     // The Web Lock is held only while there's live work: a remembered pair, a code shown or typed, a connection. A tab
     // with a pair waits in line for it (claim); Show code and Enter code take it at once, when no other tab has it.
     claim() {
       if (this.held || this.claiming) return;
       this.claiming = true;
-      navigator.locks.request(LIVE_LOCK, () => new Promise(release => { this.claiming = false; this.release = release; this.held = true; this.beat(true); this.resume(); this.letGo(); }))
+      navigator.locks.request(LIVE_LOCK, () => new Promise(release => { this.claiming = false; this.release = release; this.held = true; this.beat(true); this.resume(); this.letGo(); this.autoCheck(); }))
         .catch(() => { this.claiming = false; });
     },
     claimNow() {
@@ -15334,20 +16135,23 @@
     },
     // Nothing live here any more: the lock goes back, so no tab holds it for nothing.
     letGo() {
-      if (!this.held || !this.release || this.pair || this.conn || this.trial || this.state !== 'off') return;
+      if (!this.held || !this.release || this.pair || this.conn || this.trial || this.state !== 'off' || this.autoRun || this.autoWanted()) return;
       const r = this.release;
       this.held = false; this.release = null; this.beat(false);
       r();
     },
     resume() {
-      if (!this.pair) { this.refresh(); return; }
+      if (this.pair && !this.pair.auto && this.autoMode()) { this.pair = null; this.savePair(); }   // (the switch is the mode: a manual pair's reconnect would send old codes)
+      if (!this.pair || this.pair.auto) { this.refresh(); return; }
       if (this.pair.role === 'guest') { this.lostAt = Date.now(); this.role = 'guest'; this.setState('lost'); this.reconnect(); }
       else this.setState('away');   // (a host's code went with the page that showed it)
     },
     onChan(m) {
       if (m.op === 'round' && this.held) { if (Link.ready()) Link.want(m.kind === 'send' ? 'send' : 'full', 0); }
       else if (m.op === 'state' && !this.held) { this.remote = m; this.refresh(); }
-      else if (m.op === 'tell' && this.held && this.state !== 'off') try { this.chan.postMessage({ op: 'state', state: this.state, name: this.peerName(), met: this.met, pair: !!this.pair }); } catch (e) { /* closed */ }
+      else if (m.op === 'tell' && this.held && this.state !== 'off') this.tell();
+      else if (m.op === 'look' && this.held && this.autoRun && performance.now() - (this.lookAsked || 0) > 500) { this.lookAsked = performance.now(); this.look().catch(() => {}); }   // (a front tab: a hidden holder looks at its pace)
+      else if (m.op === 'leave' && this.held) this.leaveFolder().catch(() => {});
     }
   };
 

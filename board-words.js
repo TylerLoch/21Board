@@ -1800,6 +1800,38 @@ self.BOARD21_WORDS = {
     'sync.note.back': { note: 'Message after Look again now, when the folder is found.',
       en: 'The folder is back.' },
 
+    // ---- Live sync (section 13f)
+    'live.title': { note: 'Heading of the group in Settings, and the switch’s name. Live sync shows changes on another device within a second. Drafts to check. es: Sincronización en vivo · ru: Живая синхронизация · uk: Жива синхронізація',
+      en: 'Live sync' },
+    'live.status.live': { note: 'Status in Settings › Live sync. {name} is the other device, such as the smartboard. Drafts to check. es: En vivo con {name} · ru: На связи: {name} · uk: На зв’язку: {name}', fill: { name: 'the smartboard' },
+      en: 'Live with {name}' },
+    'live.status.connecting': { note: 'Status shown a few seconds while two devices connect. {name} is the other device, such as the smartboard. Drafts to check. es: Conectando con {name}… · ru: Подключение: {name}… · uk: Підключення: {name}…', fill: { name: 'the smartboard' },
+      en: 'Connecting to {name}…' },
+    'live.status.notLive': { note: 'Status when changes aren’t showing on another device right now. Drafts to check. es: No está en vivo · ru: Не на связи · uk: Не на зв’язку',
+      en: 'Not live' },
+    'live.status.off': { note: 'Status when the Live sync switch is off. Drafts to check. es: Desactivada · ru: Выключено · uk: Вимкнено',
+      en: 'Off' },
+    'live.hint.network': { note: 'Under Not live, when this device couldn’t reach the matching service. Drafts to check. es: La sincronización en vivo funciona en la red de la escuela. · ru: Живая синхронизация работает в школьной сети. · uk: Жива синхронізація працює в шкільній мережі.',
+      en: 'Live sync works on the school network.' },
+    'live.hint.reach': { note: 'Under Not live, when both devices reached the service but not each other. {name} is the other device. Drafts to check. es: No se puede conectar con {name} desde esta red. · ru: Не удаётся подключиться к устройству «{name}» из этой сети. · uk: Не вдається підключитися до пристрою «{name}» з цієї мережі.', fill: { name: 'the smartboard' },
+      en: 'Can’t reach {name} from this network.' },
+    'live.hint.updateThis': { note: 'Under Not live, when the other device has a newer 21Board. Drafts to check. es: Actualiza 21Board en este dispositivo para conectarte en vivo. · ru: Обновите 21Board на этом устройстве, чтобы выйти на связь. · uk: Оновіть 21Board на цьому пристрої, щоб вийти на зв’язок.',
+      en: 'Update 21Board on this device to go live.' },
+    'live.hint.updatePeer': { note: 'Under Not live, when the other device has an older 21Board. {name} is that device. Drafts to check. es: Actualiza 21Board en {name} para conectarte en vivo. · ru: Обновите 21Board на устройстве «{name}», чтобы выйти на связь. · uk: Оновіть 21Board на пристрої «{name}», щоб вийти на зв’язок.', fill: { name: 'the smartboard' },
+      en: 'Update 21Board on {name} to go live.' },
+    'live.toast.live': { note: 'A short message on the board the first time two devices connect. {name} is the other device. Drafts to check. es: En vivo con {name}. · ru: На связи: {name}. · uk: На зв’язку: {name}.', fill: { name: 'the smartboard' },
+      en: 'Live with {name}.' },
+    'live.hint.getting': { note: 'Under Live with, while this device takes the board from the other one the first time. {name} is that device. Drafts to check. es: Recibiendo el pizarrón de {name}… · ru: Получение доски с устройства «{name}»… · uk: Отримання дошки з пристрою «{name}»…', fill: { name: 'the smartboard' },
+      en: 'Getting the board from {name}…' },
+    'live.hint.newer': { note: 'Under Live with, when the other device has a newer 21Board. {Name} is that device with a capital, such as The laptop, and {name} is it as typed, for a name in quotes. Drafts to check. es: {Name} usa un 21Board más nuevo. Actualiza 21Board en este dispositivo para seguir sincronizando. · ru: На устройстве «{name}» более новый 21Board. Обновите 21Board на этом устройстве, чтобы продолжить синхронизацию. · uk: На пристрої «{name}» новіший 21Board. Оновіть 21Board на цьому пристрої, щоб продовжити синхронізацію.', fill: { name: 'the laptop', Name: 'The laptop' },
+      en: '{Name} uses a newer 21Board. Update 21Board on this device to keep syncing.' },
+    'live.hint.tooBig': { note: 'Under Live with, when this board is too big to send to the other device. Drafts to check. es: El pizarrón es demasiado grande para sincronizar. Quita algunas notas largas y vuelve a intentarlo. · ru: Доска слишком большая для синхронизации. Удалите несколько длинных заметок и попробуйте снова. · uk: Дошка завелика для синхронізації. Видаліть кілька довгих нотаток і спробуйте ще раз.',
+      en: 'The board is too big to sync. Remove some long notes, then try again.' },
+    'live.hint.paused': { note: 'Under Live with, while Board Sync waits for permission to use its folder. Reconnect folder is a button on the board. Drafts to check. es: En pausa hasta que Board Sync pueda usar su carpeta. Toca “Reconnect folder” en el pizarrón. · ru: На паузе, пока Board Sync не получит доступ к своей папке. Нажмите «Reconnect folder» на доске. · uk: На паузі, доки Board Sync не отримає доступ до своєї папки. Натисніть «Reconnect folder» на дошці.',
+      en: 'Paused until Board Sync can use its folder. Tap “Reconnect folder” on the board.' },
+    'live.hint.otherTab': { note: 'Under the status, when 21Board is open in another browser tab on this device, and that tab runs Live sync. Drafts to check. es: Cámbialo en tu otra pestaña de 21Board. · ru: Измените это в другой вкладке 21Board. · uk: Змініть це в іншій вкладці 21Board.',
+      en: 'Change it in your other 21Board tab.' },
+
     // ---- Backup reminder (section 13b)
     'backup.never': { note: 'Under Back up every page in Settings › Advanced, when no backup was ever exported.',
       en: 'Last backup: never' },
@@ -2162,4 +2194,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.']
 };
-self.BOARD21_WORDS_BUILD = 'a06ca335';
+self.BOARD21_WORDS_BUILD = 'a7e91da5';

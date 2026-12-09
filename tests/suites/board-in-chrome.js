@@ -3,7 +3,7 @@
 // Chrome Sync (tests/lib.js chromeSync and helperDevice). Checks of r-chrome/design.md 5.3 and 5.4, step 1a.
 'use strict';
 module.exports = T => {
-  const { ok, BASE, boardUp, openSettings, addWin, addNote, typeNote, notesText, chromeSync, helperDevice, chanWaits, chanState, eventually, syncWaits, linkFolder, matchServer, liveDev, liveWaits, pairLive } = T;
+  const { ok, BASE, boardUp, openSettings, addWin, addNote, typeNote, notesText, chromeSync, helperDevice, chanWaits, chanState, eventually, syncWaits, linkFolder, matchServer, liveDev, liveWaits, pairLive, liveSwitch } = T;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const CROS = 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36';
   const about = async p => { await openSettings(p, ['about']); const t = await p.locator('#settings .about').innerText(); await p.keyboard.press('Escape'); await sleep(300); return t; };
@@ -536,6 +536,7 @@ module.exports = T => {
         ok(!hub2.keys().length, 'and nothing goes to Chrome: ' + JSON.stringify(hub2.keys()));
         P = await liveDev(browser, 'the smartboard', errors, server);
         await addNote(P.p, 'Book club');
+        await liveSwitch(D.p, false);   // (Live sync's switch off on the laptop on a folder, so it pairs with a code)
         await pairLive(P, D);
         await until(async () => (await notesText(P.p)).includes('Field trip') && (await notesText(D.p)).includes('Book club'), 20000);
         ok((await notesText(P.p)).includes('Field trip') && (await notesText(D.p)).includes('Book club'), 'the laptop and the smartboard share one board: ' + JSON.stringify([await notesText(D.p), await notesText(P.p)]));
@@ -596,6 +597,7 @@ module.exports = T => {
         const L = await S2.p.evaluate(() => window.__board21.link.sync.folder);
         // (the smartboard's board is held back, so the Chromebook's first meeting waits for it)
         await S2.p.evaluate(() => { const V = window.__board21.live, orig = V.offer; window.__hold = true; V.offer = async function (...a) { while (window.__hold) await new Promise(r => setTimeout(r, 100)); return orig.apply(this, a); }; });
+        await liveSwitch(S2.p, false);   // (Live sync's switch off on the smartboard on a folder, so it pairs with a code)
         await pairLive(S2, A2, { wait: false });
         ok(await until(async () => { const s = await info(A2.p); return s.mode === 'wait' && s.want === 'live-first'; }, 20000), 'DR-8: the first meeting waits for the smartboard’s board');
         const used = A2.p.evaluate(() => window.__board21.chan.use('take'));
@@ -632,6 +634,7 @@ module.exports = T => {
         ok(await until(async () => (await chanState(B.p)).state === 'off', 15000), 'DR-2: Turn off, on every Chromebook');
         S = await liveDev(browser, 'the smartboard', errors, server);
         await addNote(S.p, 'Morning work'); await linkFolder(S.p);
+        await liveSwitch(S.p, false);   // (Live sync's switch off on the smartboard on a folder, so it pairs with a code)
         await pairLive(S, A);
         ok(await until(async () => (await notesText(A.p)).includes('Morning work'), 20000), 'DR-2: the Chromebook shares the smartboard’s board live');
         const L = await S.p.evaluate(() => window.__board21.link.sync.folder);
@@ -724,6 +727,7 @@ module.exports = T => {
         ok(JSON.stringify(hub2.keys().map(k => [k, hub2.item(k)])) === before, 'T4: and Chrome’s items stay as they were while Board Sync runs');
         P = await liveDev(browser, 'the smartboard', errors, server);
         await addNote(P.p, 'Book club');
+        await liveSwitch(D.p, false);   // (Live sync's switch off on the laptop on a folder, so it pairs with a code)
         await pairLive(P, D);
         ok(await until(async () => (await notesText(P.p)).includes('Field trip') && (await notesText(D.p)).includes('Book club'), 20000), 'T4: Live sync works on the folder');
         await D.p.evaluate(() => window.__board21.link.unlink());
@@ -753,6 +757,7 @@ module.exports = T => {
           await addNote(S.p, 'Book club'); await linkFolder(S.p);
           const Y = await S.p.evaluate(() => window.__board21.link.sync.folder);
           const [host, guest] = order.startsWith('the smartboard') ? [S, A] : [A, S];
+          await liveSwitch(S.p, false);   // (Live sync's switch off on the smartboard on a folder, so it pairs with a code)
           await pairLive(host, guest, { wait: false });
           ok(await until(async () => (await cardText(guest.p)).includes(want), 10000), `T2, ${order}: the device that typed the code says why: ${await cardText(guest.p)}`);
           ok(await until(async () => (await cardText(host.p)).includes(want), 10000), `T1, ${order}: the device that showed the code says why too: ${await cardText(host.p)}`);
