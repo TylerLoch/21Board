@@ -8,6 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>This or That</title>
 <style>
+  @property --stp { syntax: "<length>"; inherits: true; initial-value: 48px; }
   /* The two cards' colors, by the pair chosen in Edit (data-pair on html): --a and --b fill each card's band and
      the bar, -on is text on them, -tint is the card, -ink is text on the card. Each element with data-side="a" or "b"
      gets its card's as --strong, --on, --tint, and --ink. */
@@ -118,9 +119,9 @@
   .done { min-height: var(--tall, max(48px, 1.9em)); background: var(--b21-accent); color: var(--b21-on-accent); }
   .cancel { background: var(--b21-surface-2); color: var(--b21-text); }
   :is(.done, .cancel, .ideas, .idea):focus-visible { outline: 4px solid var(--b21-text); outline-offset: 2px; }
-  :is(.emo, .step > button, .eye, .sq):focus-visible { outline: 3px solid var(--b21-accent); outline-offset: 2px; }
+  :is(.emo, .step > button, .eye):focus-visible { outline: 3px solid var(--b21-accent); outline-offset: 2px; }
 
-  #edit .card { --bandh: max(56px, clamp(40px, min(19cqh, 26cqw), 150px)); --hp: clamp(4px, 1.3cqh, 14px); --in: clamp(6px, 2.5cqh, 28px);
+  #edit .card { --bandh: max(56px, clamp(40px, min(19cqh, 26cqw), 150px)); --hp: clamp(4px, 1.3cqh, 14px); --in: clamp(6px, min(2.5cqh, 4cqw), 28px);
                 --step: clamp(48px, min(9cqh, 16cqw), 112px); --ebox: min(calc(100cqh - var(--bandh) - var(--step) - 3 * var(--in)), calc(100cqw - 2 * var(--in))); }
   .shell { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: var(--tint); color: var(--ink); box-shadow: inset 0 0 0 2px var(--strong); }
   #edit .head { min-height: var(--bandh); padding: var(--hp) clamp(6px, 3cqw, 24px); }
@@ -144,12 +145,14 @@
   .step > button { flex: none; width: var(--step); height: var(--step); border-radius: 50%; background: var(--well); color: var(--ink); font-size: calc(var(--step) * .56); font-weight: 700; line-height: 1;
                    display: grid; place-items: center; touch-action: manipulation; }
   .step > button:disabled { opacity: .38; cursor: default; }
-  .numbox { position: relative; flex: 1 1 0; min-width: 0; max-width: calc(var(--step) * 2); height: var(--step); container-type: inline-size; }
+  /* The count: as big as the step allows, and smaller only to fit its box whole (--nw: its width in em, from fillNum).
+     The box is a container for that, so --stp carries the card's step into it, worked out against the card. */
+  .numbox { position: relative; flex: 1 1 0; min-width: 0; max-width: calc(var(--step) * 2); height: var(--step); container-type: inline-size; --stp: var(--step); }
   .num { display: block; box-sizing: border-box; width: 100%; height: 100%; border-radius: 12px; border: 0; background: var(--well); color: var(--ink); text-align: center; padding: 0;
-         font-size: min(calc(var(--step) * .54 * var(--nf, 1)), calc((100cqw - 4px) / var(--nw, 1))); font-weight: 800; font-variant-numeric: tabular-nums; outline: none; }
+         font-size: min(calc(var(--stp) * .54 * var(--nf, 1)), calc((100cqw - 2px) / var(--nw, 1))); font-weight: 800; font-variant-numeric: tabular-nums; outline: none; }
   .num:focus { box-shadow: inset 0 0 0 3px var(--b21-accent); }
   .eye { position: absolute; inset: 0; border-radius: 12px; background: var(--well); color: var(--ink); display: none; place-items: center; }
-  .eye svg { width: calc(var(--step) * .5); height: calc(var(--step) * .5); }
+  .eye svg { width: calc(var(--stp) * .5); height: calc(var(--stp) * .5); }
   .closed .num { visibility: hidden; } .closed .eye { display: grid; }
   @container card (aspect-ratio > 1.45) {
     #edit .body { flex-direction: row; justify-content: center; gap: calc(var(--in) * 2); }
@@ -168,8 +171,10 @@
         background: linear-gradient(90deg, var(--x) 50%, var(--y) 50%); --edge: inset 0 0 0 1px color-mix(in srgb, var(--b21-text) 16%, transparent);
         box-shadow: var(--edge); transition: transform .12s; }
   .sq[aria-pressed="true"] { box-shadow: var(--edge), 0 0 0 3px var(--b21-bg), 0 0 0 6px var(--b21-accent); }
-  /* (The chosen one's ring is where the keyboard's would be: that one goes outside it, as in the board's menus.) */
-  .sq[aria-pressed="true"]:focus-visible { outline-offset: 8px; }
+  /* The keyboard's outline in the text color, so it never looks like the chosen one's ring. On the chosen one it sits
+     on the ring's edge, 8 px out, and clears the cards (--pad is 8 px at least). */
+  .sq:focus-visible { outline: 3px solid var(--b21-text); outline-offset: 2px; }
+  .sq[aria-pressed="true"]:focus-visible { outline-offset: 5px; }
   @media (hover: hover) { .sq:hover { transform: scale(1.06); } }
   @container cards (aspect-ratio < 0.75) {
     #egrid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); }
@@ -265,11 +270,11 @@
   //   a, b    each card's votes, a whole number from 0 to 9999. The class's votes are content: templates never carry them.
   //   setup   the question, words, and emoji these votes were cast for: { idea, question, a, b }, as in config. Kept
   //           with the votes, so Board Sync never puts one device's votes under another's words: a change on both
-  //           devices is one clash, and each window it keeps has its own words and votes. Content saved without it
-  //           shows its config's.
+  //           devices is one clash, and each window it keeps has its own words and votes. A visit to Edit that only
+  //           picks colors is a change too, for Undo. Content saved without it shows its config's.
   //   undo    what each of the last 20 changes took away, oldest first: { a, b } for a vote or a Start over, and
-  //           { a, b, setup, pair } for a visit to Edit, pair the colors it opened with. A step without one (from
-  //           2026.12.08-6), or with an unknown one, leaves the colors alone.
+  //           { a, b, setup, pair } for a visit to Edit, pair the colors it opened with. Steps from 2026.12.08-6 have
+  //           none. A step with no known pair leaves the colors alone.
   // Config (Board21.saveConfig): { idea, question, a, b, pair, paused, showVotes, showPercent, sound }
   //   idea, question, a, b: a copy of the content's setup, for templates, which carry config only. A window with no
   //             setup in its content yet, such as one from a template, shows it. Saved again at the next change
@@ -726,8 +731,8 @@
     c.box.classList.toggle('closed', closed);
     const len = String(n).length;
     c.box.style.setProperty('--nf', len >= 4 ? 0.72 : len === 3 ? 0.86 : 1);
-    // How wide the count is, in em, so a narrow box shrinks it to fit: 9,999 in the smallest Edit.
-    c.box.style.setProperty('--nw', (len * .64 + (v.length - len) * .32).toFixed(2));
+    // How wide the count is, in em (Inter's digits, .646 em each, and its comma, .27), so a narrow box shrinks it to fit.
+    c.box.style.setProperty('--nw', (len * .646 + (v.length - len) * .27).toFixed(3));
     c.minus.disabled = closed || n <= 0;
     c.plus.disabled = closed || n >= MOST;
   }
@@ -851,12 +856,14 @@
   }, true);
 
   // ---- The colors: a tap on a square, or Enter or Space, picks its pair for both cards at once, saved in config. Focus
-  // stays on it. Its first change of the visit keeps the Undo step, as a word's does.
+  // stays where it was, as with − and +: a box being typed in keeps its words as typed. Its first change of the visit
+  // keeps the Undo step, as a word's does.
   for (const k of Object.keys(PAIRS)) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'sq'; b.dataset.pair = k;
     b.style.setProperty('--x', PAIRS[k][0]); b.style.setProperty('--y', PAIRS[k][1]);
     b.setAttribute('aria-label', t('pair.' + k));
+    b.addEventListener('pointerdown', e => e.preventDefault());
     b.addEventListener('click', () => { if (!settling()) pickPair(k); });
     $('colors').appendChild(b);
   }

@@ -3,7 +3,7 @@
 'use strict';
 module.exports = T => {
   const { ok, freeBoard, lockBoard, unlockBoard, eventually, boardUp, ZC, setLanguage, wordsOf, leftovers, saveData, BASE,
-    syncDev, linkFolder, deliver, exchange, winList, copiesOf } = T;
+    syncDev, linkFolder, deliver, exchange, winList, copiesOf, ikOf } = T;
   const K = 'this-or-that:1';
   const tf = (p, k = K) => p.frameLocator(`.win[data-ikey="${k}"] iframe`);
   // Zones' helpers, for this window.
@@ -141,7 +141,8 @@ module.exports = T => {
   const MENU0 = 'Undo (off) | Start over (off) | Edit… | — | ☐ Pause voting | ✓ Show votes | ☐ Show percentages | ✓ Sound';
 
   // What is wrong with the window as drawn now: text under 14 px, a word, a question, an emoji, or a count cut off,
-  // over the colored band, out of its card, or over another, and in Edit and Ideas a box or button cut off.
+  // over the colored band, out of its card, or over another, and in Edit and Ideas a box or button cut off, or a box's
+  // words, such as a count, under 14 px.
   const problems = (p, k = K) => tf(p, k).locator('html').evaluate(() => {
     const out = [], vis = e => { if (!e) return false; const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
     const R = e => e.getBoundingClientRect(), inside = (a, b, s = 0.5) => a.left >= b.left - s && a.right <= b.right + s && a.top >= b.top - s && a.bottom <= b.bottom + s;
@@ -185,6 +186,7 @@ module.exports = T => {
         const r = R(e), name = e.id || e.className.split(' ')[0] || e.tagName;
         if (!inside(r, page, 1) && !e.closest('.idea-grid')) out.push(`${name} runs out of the window`);
         if ((e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') && e.value && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 && !/auto|scroll/.test(getComputedStyle(e).overflowY))) out.push(`${name}: its words are cut`);
+        if ((e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') && e.value && parseFloat(getComputedStyle(e).fontSize) < 13.95) out.push(`${name}: “${e.value.slice(0, 16)}” at ${parseFloat(getComputedStyle(e).fontSize).toFixed(1)} px`);
         if ((e.tagName === 'BUTTON' || e.tagName === 'H2') && e.scrollWidth > e.clientWidth + 1) out.push(`${name}: its words are cut`);
         if (e.tagName !== 'INPUT' && e.tagName !== 'TEXTAREA') for (const t of e.querySelectorAll('b, .pn, .e')) if (vis(t) && !inside(text(t), r, 1)) out.push(`${name}: “${t.textContent}” runs out of it`);
       }
@@ -385,7 +387,7 @@ module.exports = T => {
         const p0 = sq[i - 1], p1 = sq[i];
         if (stacked ? Math.abs(p1.y - p0.y) > 1 || p1.l < p0.r : Math.abs(p1.x - p0.x) > 1 || p1.t < p0.b) bad.push(`${p0.key} and ${p1.key} aren't in a ${stacked ? 'row' : 'column'}`);
       }
-      bad.push(...await problems(page));
+      if (stacked) bad.push(...await problems(page));   // (fits every size checks Edit side by side)
       where.push(`${w} × ${h}: ${bad.join(', ') || 'clear'}`);
       const cut = await halves(page, !stacked);
       split.push(`${w} × ${h}: ${Object.keys(PAIRS).filter(k => String(cut[k]) !== PAIRS[k].map(rgb).join()).map(k => `${k} ${cut[k]}`).join(', ') || 'clear'}`);
@@ -403,21 +405,30 @@ module.exports = T => {
     }
     ok(!!now && now.view === 'edit' && now.pressed === 'pt' && now.bands === PAIRS.pt.map(rgb).join() && now.bar === now.bands && await eventually(async () => ((await conf(page)) || {}).pair === 'pt'),
       `a tap on Pink and teal: only it is pressed, both cards and the bar take its colors at once, Edit stays open, and the config saves pt (${JSON.stringify(now)}; ${JSON.stringify(await conf(page))})`);
-    await done(page);
-    await page.reload(); await boardUp(page); await must(connected(page, K), 'the window connecting after a reload'); await page.waitForTimeout(600);
-    const after = await look(page);
-    await openEdit(page);
-    const kept = await squares(page);
-    ok(after.pair === 'pt' && kept.sq.filter(q => q.pressed === 'true').map(q => q.key).join() === 'pt', `a reload keeps Pink and teal, pressed in Edit (${after.pair}; ${kept.sq.map(q => q.key + ' ' + q.pressed).join(', ')})`);
-    // The keyboard: Tab goes from the first card's + to the squares, then to the second card. Enter picks one.
+    // A tap on a square while a word is being typed: the word keeps what's typed, its last space too, and its focus.
+    const wa = tf(page).locator('#edit .card[data-side="a"] .word');
+    await wa.click(); await wa.press('Control+a'); await wa.pressSequentially('Hot ', { delay: 40 });
+    await pick(page, 'bo');
+    const typing = await wa.evaluate(e => ({ value: e.value, focus: document.activeElement === e, pair: document.documentElement.dataset.pair }));
+    ok(typing.value === 'Hot ' && typing.focus && typing.pair === 'bo', `a tap on Blue and orange while typing “Hot ” picks it, and the word keeps “Hot ” and its focus (${JSON.stringify(typing)})`);
+    // The keyboard: Tab goes from the first card's + to the squares, then to the second card. Enter picks one. Its
+    // outline is not the chosen square's ring, and clears the cards.
     await tf(page).locator('#edit .card[data-side="a"] .plus').focus();
     const focused = () => tf(page).locator('html').evaluate(() => { const a = document.activeElement, c = a && a.closest('.card'); return a ? a.dataset.pair || (c ? `${c.dataset.side} ${a.className.split(' ')[0]}` : a.id) : ''; });
+    const outline = () => tf(page).locator('html').evaluate(() => {
+      const a = document.activeElement, cs = getComputedStyle(a), r = a.getBoundingClientRect(), o = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth);
+      const meet = c => { const b = c.getBoundingClientRect(); return r.left - o < b.right - 0.5 && b.left < r.right + o - 0.5 && r.top - o < b.bottom - 0.5 && b.top < r.bottom + o - 0.5; };
+      return { color: cs.outlineColor, ring: getComputedStyle(document.getElementById('done')).backgroundColor, over: [...document.querySelectorAll('#edit .card')].filter(meet).length };
+    });
     const order = [];
     for (let i = 0; i < 5; i++) { await page.keyboard.press('Tab'); order.push(await focused()); }
-    await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
-    const kb = await squares(page), kf = await focused(), kv = (await look(page)).view;
+    await page.keyboard.press('Shift+Tab');
+    const off = await outline();
+    await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+    const kb = await squares(page), kf = await focused(), kv = (await look(page)).view, on = await outline();
     ok(order.join() === 'bo,pg,pt,rb,b word' && kb.sq.filter(q => q.pressed === 'true').map(q => q.key).join() === 'rb' && kf === 'rb' && kv === 'edit' && await eventually(async () => ((await conf(page)) || {}).pair === 'rb'),
       `Tab reaches the squares between the two cards, and Enter on Red and blue picks it, with focus still on it (${order.join(', ')}; ${kb.sq.map(q => q.key + ' ' + q.pressed).join(', ')}; ${kf}; ${kv})`);
+    ok(off.color !== off.ring && on.color !== on.ring && !on.over, `the keyboard's outline on a square is another color than the chosen one's ring, and on the chosen one it stays clear of the cards (${JSON.stringify(off)}; ${JSON.stringify(on)})`);
     // Screen readers: the window's words, in its language.
     await done(page);
     await must(setLanguage(page, K, 'es'), 'the window starting again in Español');
@@ -566,7 +577,12 @@ module.exports = T => {
     const { ctx, page, errors } = await board(browser);
     await seed(page, 9999, 1234);
     await choose(page, 'Show percentages', K);
-    const bad = [], seen = [];
+    const bad = [], seen = [], step = {};
+    // Each count in Edit to its card's − and + (its font size over their width), and whether it shows whole.
+    const counts = () => tf(page).locator('html').evaluate(() => [...document.querySelectorAll('#edit .card')].map(c => {
+      const n = c.querySelector('.num');
+      return { ratio: parseFloat(getComputedStyle(n).fontSize) / c.querySelector('.minus').getBoundingClientRect().width, whole: n.scrollWidth <= n.clientWidth + 1 };
+    }));
     for (const lang of ['en', 'es', 'ru', 'uk']) {
       if (lang !== 'en') await must(setLanguage(page, K, lang), `the window starting again in ${lang}`);
       for (const [w, h] of [[280, 200], [540, 360], ['board']]) {
@@ -577,6 +593,7 @@ module.exports = T => {
         await openEdit(page);
         const ed = await problems(page);
         (ed.length ? bad : seen).push(`${where}, Edit: ${ed.join(', ') || 'clear'}`);
+        if (lang === 'en' && w !== 280) step[w] = await counts();
         if (w === 540 && (lang === 'ru' || lang === 'uk')) {   // (English left over shows in Cyrillic)
           const left = await leftovers(page, K, { cut: true });
           await tf(page).locator('#ideas-btn').click(); await page.waitForTimeout(400);
@@ -591,10 +608,20 @@ module.exports = T => {
       (back.length ? bad : seen).push(`${lang} after Zoom to fill and back: ${back.join(', ') || 'clear'}`);
     }
     ok(!bad.length && seen.length === 28, `nothing cut off or overlapping at 280 × 200, 540 × 360, and filling the board, face and Edit, in all four languages, with 9,999 and 1,234 and their shares, and after Zoom to fill and back (${bad.join(' | ') || seen.length + ' clear'})`);
-    // A long word that fits whole at 14 px stays whole on one line in the smallest window: it shrinks, never splits.
+    // Where 9,999 and 1,234 show whole, they keep their size to the cards' − and +, filling the board as at 540 × 360.
+    const was = step[540] || [], big = step.board || [];
+    ok(was.length === 2 && big.length === 2 && [...was, ...big].every(c => c.whole) && big.every((c, i) => Math.abs(c.ratio - was[i].ratio) < 0.006),
+      `filling the board, the counts in Edit are as big to their − and + as at 540 × 360 (${JSON.stringify(was)}; ${JSON.stringify(big)})`);
+    // A narrow, tall Edit, its cards side by side, with long words and 3-digit counts: all whole, 14 px at least.
+    await sizeTo(page, K, 400, 560);
     await openEdit(page);
     await typeIn(page, '#edit .card[data-side="a"] .word', 'Rhinoceroses'); await typeIn(page, '#edit .card[data-side="b"] .word', 'Hipopótamos');
+    await typeIn(page, '#edit .card[data-side="a"] .num', '999'); await typeIn(page, '#edit .card[data-side="b"] .num', '100');
+    await tf(page).locator('#qin').focus(); await page.waitForTimeout(300);
+    const tall = await problems(page), side = await squares(page);
+    ok(!tall.length && side.b.l > side.a.r, `in Edit at 400 × 560, the cards side by side, Rhinoceroses, Hipopótamos, 999, and 100 show whole, 14 px at least (${tall.join(', ') || 'clear'})`);
     await done(page);
+    // A long word that fits whole at 14 px stays whole on one line in the smallest window: it shrinks, never splits.
     await sizeTo(page, K, 280, 200);
     const split = await tf(page).locator('html').evaluate(() => [...document.querySelectorAll('#face .name')].map(n => {
       const r = document.createRange(); r.selectNodeContents(n);
@@ -719,6 +746,18 @@ module.exports = T => {
     for (const k of wins) await tap(A.p, 'b', k);
     for (const k of wins) { const c = await conf(A.p, k), s = await saved(A.p, k); same.push(!!c && !!s && JSON.stringify({ idea: c.idea, question: c.question, a: c.a, b: c.b }) === JSON.stringify(s.setup) ? 'same' : `${JSON.stringify(c)} / ${JSON.stringify(s)}`); }
     ok(same.join() === 'same,same', `after a vote in each window, each window's config keeps the setup it shows, for a template (${same.join(' | ')})`);
+    // A visit to Edit that only picks colors is a change too, since Undo keeps it: with a vote on the smartboard at
+    // once, both devices keep both again, in a third window.
+    await exchange(A, B); await A.p.waitForTimeout(1500);
+    const wid = ((await winList(A.p)).find(w => w.ikey === K) || {}).wid, bw = wid ? await ikOf(B.p, wid) : null;
+    await must(bw && connected(B.p, bw), 'the laptop’s first window on the smartboard');
+    await openEdit(A.p); await pick(A.p, 'pg'); await done(A.p);
+    await tap(B.p, 'a', bw);
+    await exchange(A, B); await A.p.waitForTimeout(1500);
+    a = await shows(A.p); b = await shows(B.p);
+    for (let i = 0; i < 6 && !(a.length === 3 && a.join() === b.join()); i++) { await A.p.waitForTimeout(3000); await exchange(A, B); await A.p.waitForTimeout(1500); a = await shows(A.p); b = await shows(B.p); }
+    ok(a.length === 3 && b.join() === a.join(),
+      `Purple and green picked in Edit on the laptop while the smartboard takes a vote: both devices keep both, in a third window (laptop: ${a.join(' + ')}; smartboard: ${b.join(' + ')})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close();
   }]

@@ -793,10 +793,11 @@ the last change, `YYYY-MM-DD`. `undo` is up to 20 earlier counts, each `[blue, g
 This or That (`this-or-that`) saves `{ a, b, setup, undo }`. `a` and `b` are each card's votes, whole numbers from 0 to
 9999. `setup` is the question, words, and emoji they were cast for, `{ idea, question, a, b }`, as below. Saved with
 the votes, it keeps Board Sync from showing one device's votes under another's words. A change on both devices is one
-clash, and each window Board Sync keeps has its own words and votes. Content saved without `setup` shows the config's.
-`undo` is up to 20 earlier steps, oldest first: `{ a, b }` for a vote or Start over, and `{ a, b, setup, pair }` for a
-whole visit to Edit. `pair` is the colors Edit opened with. A step without one, from 2026.12.08-6, or with an unknown
-one, leaves the colors alone. Its config is `{ idea, question, a, b, pair, paused, showVotes, showPercent, sound }`.
+clash, and each window Board Sync keeps has its own words and votes. A visit to Edit that only picks colors is a change
+too, since Undo keeps it. Content saved without `setup` shows the config's. `undo` is up to 20 earlier steps, oldest
+first: `{ a, b }` for a vote or Start over, and `{ a, b, setup, pair }` for a whole visit to Edit. `pair` is the colors
+Edit opened with. Steps from 2026.12.08-6 have none. A step with no known `pair` leaves the colors alone. Its config is
+`{ idea, question, a, b, pair, paused, showVotes, showPercent, sound }`.
 `idea`, `question`, `a`, and `b` are a copy of the setup, for templates, which carry config only. A window shows them
 until its content has a setup, as one made from a template does at first. Whenever the copy differs from the content's,
 the window saves it again at its next change. `idea` is the key of the ready-made pair the words come from, such as
