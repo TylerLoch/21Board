@@ -32,8 +32,8 @@
 (function () {
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.09-4';
-  const APP_BUILD = '64eae705';
+  const APP_VERSION = '2026.12.09-5';
+  const APP_BUILD = '010e7533';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -464,7 +464,7 @@
     '#ask button.yes { background: var(--danger); color: #fff; }',
     '#ask button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }',
     '#toast { position: fixed; left: var(--tst-l, 0px); right: var(--tst-r, 0px); bottom: var(--tst-b, 14px); margin-inline: auto; width: max-content; z-index: 9; display: flex; align-items: center; gap: 14px; transform: translateY(20px); max-width: var(--tst-w, calc(100vw - 32px)); padding: 10px 16px; border-radius: 12px; background: #111827; color: #fff; font-size: 15px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }',
-    '#toast.on { opacity: 1; transform: none; } #toast.on.act { pointer-events: auto; padding-right: 6px; }',
+    '#toast.on { opacity: 1; transform: none; } #toast.on.act { padding-right: 6px; } #toast.on.act button { pointer-events: auto; }',
     '#toast button { height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: none; color: #93c5fd; font-weight: 700; cursor: pointer; } #toast button[hidden] { display: none; }',
     '#toast button:focus-visible { outline: 3px solid #93c5fd; outline-offset: -3px; }',
     '#ring { position: fixed; z-index: 4; left: var(--bx, 0px); top: calc(var(--st-top, 0px) + var(--by, 0px)); width: var(--bw, 100%); height: var(--bh, 100%); pointer-events: none; box-shadow: inset 0 0 0 0 var(--accent); }',

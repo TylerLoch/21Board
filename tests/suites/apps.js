@@ -946,6 +946,9 @@ module.exports = T => {
       ok(!(reset['conf:timer:1'] || {}).sound && !(reset['data:timer:1'] || {}).late && !(reset['conf:timer:1'] || {}).late && !fresh.config && JSON.stringify(reset['data:timer:1'] || null) !== JSON.stringify(before['data:timer:1']) && (reset['app:timer:1'] || {}).look === 'dark' && fresh.theme === 'dark',
         `Reset clears the window’s content and settings, keeps its language and theme, and nothing the old widget sends lands (${JSON.stringify(reset)})`);
       ok(msg[0] && msg[1] === aw('reset.done', nameOf('timer')) && msg[2] === aw('undo') && msg[3] === 'status', 'and says so, with Undo: ' + msg.join(' / '));
+      // A message with a button never catches a tap meant for the window under it, such as on the Timer's Start.
+      const taps = await p.evaluate(() => { const t = document.getElementById('toast'), at = e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); }, s = at(t.querySelector('span')); return [s ? s.id || s.tagName : null, !!(s && s.closest('#toast')), at(t.querySelector('button')) === t.querySelector('button')]; });
+      ok(!taps[1] && taps[2], 'A tap on the message’s words goes through to what’s under it. Undo still takes its tap: ' + JSON.stringify(taps));
       await p.click('#toast button');
       await connected(p); await p.waitForTimeout(800);
       const undone = await records(p), back = await ctxOf(p);
