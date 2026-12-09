@@ -794,12 +794,13 @@ This or That (`this-or-that`) saves `{ a, b, setup, undo }`. `a` and `b` are eac
 9999. `setup` is the question, words, and emoji they were cast for, `{ idea, question, a, b }`, as below. Saved with
 the votes, it keeps Board Sync from showing one device's votes under another's words. A change on both devices is one
 clash, and each window Board Sync keeps has its own words and votes. Content saved without `setup` shows the config's.
-`undo` is up to 20 earlier steps, oldest first: `{ a, b }` for a vote or Start over, and `{ a, b, setup }` for a whole
-visit to Edit. Its config is `{ idea, question, a, b, pair, paused, showVotes, showPercent, sound }`. `idea`,
-`question`, `a`, and `b` are a copy of the setup, for templates, which carry config only. A window shows them until its
-content has a setup, as one made from a template does at first. Whenever the copy differs from the content's, the
-window saves it again at its next change. `idea` is the key of the ready-made pair the words come from, such as `pets`
-or `truefalse`. `question` is `null` for the idea's question in the window's language, `""` for none, or the question
+`undo` is up to 20 earlier steps, oldest first: `{ a, b }` for a vote or Start over, and `{ a, b, setup, pair }` for a
+whole visit to Edit. `pair` is the colors Edit opened with. A step without one, from 2026.12.08-6, or with an unknown
+one, leaves the colors alone. Its config is `{ idea, question, a, b, pair, paused, showVotes, showPercent, sound }`.
+`idea`, `question`, `a`, and `b` are a copy of the setup, for templates, which carry config only. A window shows them
+until its content has a setup, as one made from a template does at first. Whenever the copy differs from the content's,
+the window saves it again at its next change. `idea` is the key of the ready-made pair the words come from, such as
+`pets` or `truefalse`. `question` is `null` for the idea's question in the window's language, `""` for none, or the question
 as typed, 120 characters at most. `a` and `b` are each card's `{ word, emoji, picked }`. `word` is `null` for the idea's
 word, `""` for none, which shows This or That, or the word as typed, 40 characters at most. `emoji` is `null` for the
 idea's. `picked: true` means the teacher chose the emoji, so a typed word no longer suggests one. `pair` is `"bo"`,

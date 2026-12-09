@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>This or That</title>
 <style>
-  /* The two cards' colors, by the pair chosen in the menu (data-pair on html): --a and --b fill each card's band and
+  /* The two cards' colors, by the pair chosen in Edit (data-pair on html): --a and --b fill each card's band and
      the bar, -on is text on them, -tint is the card, -ink is text on the card. Each element with data-side="a" or "b"
      gets its card's as --strong, --on, --tint, and --ink. */
   :root { --a: #2563eb; --a-on: #fff; --a-tint: #dbeafe; --a-ink: #1e3a8a;
@@ -118,7 +118,7 @@
   .done { min-height: var(--tall, max(48px, 1.9em)); background: var(--b21-accent); color: var(--b21-on-accent); }
   .cancel { background: var(--b21-surface-2); color: var(--b21-text); }
   :is(.done, .cancel, .ideas, .idea):focus-visible { outline: 4px solid var(--b21-text); outline-offset: 2px; }
-  :is(.emo, .step > button, .eye):focus-visible { outline: 3px solid var(--b21-accent); outline-offset: 2px; }
+  :is(.emo, .step > button, .eye, .sq):focus-visible { outline: 3px solid var(--b21-accent); outline-offset: 2px; }
 
   #edit .card { --bandh: max(56px, clamp(40px, min(19cqh, 26cqw), 150px)); --hp: clamp(4px, 1.3cqh, 14px); --in: clamp(6px, 2.5cqh, 28px);
                 --step: clamp(48px, min(9cqh, 16cqw), 112px); --ebox: min(calc(100cqh - var(--bandh) - var(--step) - 3 * var(--in)), calc(100cqw - 2 * var(--in))); }
@@ -144,9 +144,9 @@
   .step > button { flex: none; width: var(--step); height: var(--step); border-radius: 50%; background: var(--well); color: var(--ink); font-size: calc(var(--step) * .56); font-weight: 700; line-height: 1;
                    display: grid; place-items: center; touch-action: manipulation; }
   .step > button:disabled { opacity: .38; cursor: default; }
-  .numbox { position: relative; flex: 1 1 0; min-width: 0; max-width: calc(var(--step) * 2); height: var(--step); }
+  .numbox { position: relative; flex: 1 1 0; min-width: 0; max-width: calc(var(--step) * 2); height: var(--step); container-type: inline-size; }
   .num { display: block; box-sizing: border-box; width: 100%; height: 100%; border-radius: 12px; border: 0; background: var(--well); color: var(--ink); text-align: center; padding: 0;
-         font-size: calc(var(--step) * .54 * var(--nf, 1)); font-weight: 800; font-variant-numeric: tabular-nums; outline: none; }
+         font-size: min(calc(var(--step) * .54 * var(--nf, 1)), calc((100cqw - 4px) / var(--nw, 1))); font-weight: 800; font-variant-numeric: tabular-nums; outline: none; }
   .num:focus { box-shadow: inset 0 0 0 3px var(--b21-accent); }
   .eye { position: absolute; inset: 0; border-radius: 12px; background: var(--well); color: var(--ink); display: none; place-items: center; }
   .eye svg { width: calc(var(--step) * .5); height: calc(var(--step) * .5); }
@@ -156,6 +156,25 @@
     #edit .step { flex-direction: column; width: auto; height: auto; }
     #edit .emo { --ebox: min(calc(100cqh - var(--bandh) - 2 * var(--in)), calc(100cqw - var(--step) * 2 - 4 * var(--in))); }
     #edit .numbox { flex: none; width: calc(var(--step) * 1.6); height: var(--step); }
+  }
+
+  /* The colors: between the cards, a square for each pair, half the first card's color and half the second's, split
+     the way the cards sit. A column beside them, a row between them stacked. As big as the cards' − and + (--step, from
+     the room each card gets once the squares have theirs), 48 px at least, and smaller only to fit all four. */
+  #egrid { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .sqs { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--sq) / 6);
+         --sq: max(48px, min(clamp(48px, min(9cqh, (100cqw - 2 * var(--pad)) * 2 / 27), 112px), 100cqh / 4.5)); }
+  .sq { flex: none; box-sizing: border-box; width: var(--sq); height: var(--sq); border-radius: calc(var(--sq) / 5); touch-action: manipulation;
+        background: linear-gradient(90deg, var(--x) 50%, var(--y) 50%); --edge: inset 0 0 0 1px color-mix(in srgb, var(--b21-text) 16%, transparent);
+        box-shadow: var(--edge); transition: transform .12s; }
+  .sq[aria-pressed="true"] { box-shadow: var(--edge), 0 0 0 3px var(--b21-bg), 0 0 0 6px var(--b21-accent); }
+  /* (The chosen one's ring is where the keyboard's would be: that one goes outside it, as in the board's menus.) */
+  .sq[aria-pressed="true"]:focus-visible { outline-offset: 8px; }
+  @media (hover: hover) { .sq:hover { transform: scale(1.06); } }
+  @container cards (aspect-ratio < 0.75) {
+    #egrid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); }
+    .sqs { flex-direction: row; --sq: max(48px, min(clamp(48px, min((100cqh - 2 * var(--pad)) * 9 / 209, 16cqw), 112px), 100cqw / 4.5)); }
+    .sq { background: linear-gradient(180deg, var(--x) 50%, var(--y) 50%); }
   }
 
   /* ---- Ideas: a heading with Cancel, then a tile for each ready-made pair */
@@ -176,9 +195,13 @@
     .tap, .shell, .done, .cancel, .ideas, .idea, .step > button { border: 2px solid; }
     .bar { border: 1px solid; } .bar i { forced-color-adjust: none; background: CanvasText; }
     .card.lead::after { border-color: Highlight; }
+    .sq { forced-color-adjust: none; border: 2px solid CanvasText; box-shadow: none; }
+    .sq[aria-pressed="true"] { box-shadow: 0 0 0 3px Canvas, 0 0 0 6px Highlight; }
+    .sq:focus-visible { outline-color: CanvasText; }
   }
   @media (prefers-reduced-motion: reduce) {
     .tap, .pressed .tap, .idea:active { transition: none; transform: none; }
+    .sq { transition: none; }
     .count.pop { animation: none; }
     .float, .check { animation: fade 1s ease-in forwards; }
     @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
@@ -202,7 +225,7 @@
       <button type="button" class="ideas" id="ideas-btn" aria-label="Ideas" data-t-aria-label="ideas"><svg class="bulb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path class="glass" d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v.2h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg><b data-t="ideas">Ideas</b></button>
       <button type="button" class="done" id="done" data-t="b21.done">Done</button>
     </div>
-    <div class="cards"><div class="grid" id="egrid"></div></div>
+    <div class="cards"><div class="grid" id="egrid"><div class="sqs" id="colors" role="group" aria-label="Colors" data-t-aria-label="edit.colors"></div></div></div>
   </section>
 
   <section class="view" id="ideas">
@@ -245,7 +268,8 @@
   //           devices is one clash, and each window it keeps has its own words and votes. Content saved without it
   //           shows its config's.
   //   undo    what each of the last 20 changes took away, oldest first: { a, b } for a vote or a Start over, and
-  //           { a, b, setup } for a visit to Edit.
+  //           { a, b, setup, pair } for a visit to Edit, pair the colors it opened with. A step without one (from
+  //           2026.12.08-6), or with an unknown one, leaves the colors alone.
   // Config (Board21.saveConfig): { idea, question, a, b, pair, paused, showVotes, showPercent, sound }
   //   idea, question, a, b: a copy of the content's setup, for templates, which carry config only. A window with no
   //             setup in its content yet, such as one from a template, shows it. Saved again at the next change
@@ -255,7 +279,7 @@
   //   a, b      each card: { word, emoji, picked }. word null: the idea's, in the window's language. '': none, so the
   //             card shows This or That. emoji null: the idea's. picked: the teacher chose the emoji, so typing a word
   //             no longer suggests one.
-  //   pair      the cards' colors: 'bo', 'pg', 'pt', or 'rb'.
+  //   pair      the cards' colors, picked in Edit: 'bo', 'pg', 'pt', or 'rb'.
   //   paused, showVotes, showPercent, sound: the menu's switches. Votes and sound are on unless saved off (false).
   // Each idea: its key, and its two emoji. Its name, question, and words are keys in words.js: idea.<key>.name, .q, .a,
   // and .b.
@@ -265,7 +289,8 @@
     ['oddeven', '1️⃣', '2️⃣'], ['living', '🌱', '🪨'], ['solid', '🧊', '💧'], ['fiction', '🐉', '📰']
   ].map(([key, a, b]) => ({ key, emoji: { a, b } }));
   const IDEA = Object.fromEntries(IDEAS.map(i => [i.key, i]));
-  // The four color pairs, each the first card's color and the second's (their swatch in the menu).
+  // The four color pairs, each the first card's color and the second's (their square in Edit). Their names are keys in
+  // words.js: pair.<key>.
   const PAIRS = { bo: ['#2563eb', '#c2410c'], pg: ['#7c3aed', '#15803d'], pt: ['#be185d', '#0f766e'], rb: ['#dc2626', '#2563eb'] };
   const SIDES = ['a', 'b'];
   const MOST = 9999;      // votes on one card
@@ -301,6 +326,7 @@
     const undo = Array.isArray(d.undo) ? d.undo.filter(u => u && typeof u === 'object' && !Array.isArray(u)).slice(-KEEP).map(u => {
       const s = { a: whole(u.a), b: whole(u.b) };
       if (u.setup && typeof u.setup === 'object') s.setup = readSetup(u.setup);
+      if (Object.prototype.hasOwnProperty.call(PAIRS, u.pair)) s.pair = u.pair;
       return s;
     }) : [];
     return { a: whole(d.a), b: whole(d.b), setup: d.setup && typeof d.setup === 'object' && !Array.isArray(d.setup) ? readSetup(d.setup) : null, undo };
@@ -313,11 +339,11 @@
   const cur = () => state.setup || config;
   function own() { if (!state.setup) state.setup = setupOf(config); return state.setup; }
   const keep = p => Promise.resolve(p).catch(() => {});   // (21Board keeps trying by itself)
-  // The votes are saved with their setup, and the config's copy follows it.
-  function save() {
+  // The votes are saved with their setup, and the config's copy follows it. conf: the config changed too (the colors).
+  function save(conf) {
     const setup = own();
     keep(Board21.save({ a: state.a, b: state.b, setup, undo: state.undo }));
-    if (JSON.stringify(setupOf(config)) !== JSON.stringify(setup)) saveConfig();
+    if (conf || JSON.stringify(setupOf(config)) !== JSON.stringify(setup)) saveConfig();
   }
   function saveConfig() {
     if (state.setup) Object.assign(config, setupOf(state.setup));
@@ -347,10 +373,11 @@
   function undo() {
     if (locked || !state.undo.length || now() - undoAt < GUARD) return;   // (a double touch takes back one change, not two)
     undoAt = now();
-    const rest = state.undo.slice(), u = rest.pop();
+    const rest = state.undo.slice(), u = rest.pop(), pair = !!u.pair && u.pair !== config.pair;
     state = { a: u.a, b: u.b, setup: u.setup ? setupOf(u.setup) : state.setup, undo: rest };
+    if (pair) config.pair = u.pair;
     stopReveal(); revealed = false;
-    save(); render(); fit();
+    save(pair); render(); fit();
     say(t('say.undone'));
   }
   function startOver() {
@@ -425,7 +452,7 @@
     const labelKey = s === 'a' ? 'word.labelA' : 'word.labelB';
     edit[s].word.setAttribute('aria-label', t(labelKey));
     edit[s].word.enterKeyHint = s === 'a' ? 'next' : 'done';
-    $('egrid').appendChild(e);
+    $('egrid').insertBefore(e, s === 'a' ? $('colors') : null);   // (the squares between the cards)
   }
 
   // ---- Taps and the hold. A tap votes when the finger lifts. A hold shows a ring from 0.2 s and opens Edit at 2 s, and
@@ -499,6 +526,7 @@
   function render() {
     const root = document.documentElement;
     if (root.dataset.pair !== config.pair) root.dataset.pair = config.pair;
+    for (const b of $('colors').children) { const on = String(b.dataset.pair === config.pair); if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); }
     document.body.classList.toggle('hidev', !config.showVotes);
     document.body.classList.toggle('paused', config.paused);
     const q = questionOf(), qEl = $('q');
@@ -544,10 +572,7 @@
       { id: 'pause', label: ui('menu.pause'), checked: config.paused, keepOpen: false },
       { id: 'votes', label: ui('menu.showVotes'), checked: config.showVotes, keepOpen: false },
       { id: 'percent', label: ui('menu.percent'), checked: config.showPercent, disabled: !config.showVotes, keepOpen: false },
-      { id: 'sound', label: ui('menu.sound'), checked: config.sound, keepOpen: false },
-      { separator: true },
-      { id: 'colors', label: ui('menu.colors'), swatches: Object.keys(PAIRS).map(k => ({ id: 'pair:' + k, label: ui('menu.pair.' + k), checked: config.pair === k, color: PAIRS[k][0], background: PAIRS[k][1] })) },
-      { heading: true, label: ui('menu.pair.' + config.pair) }
+      { id: 'sound', label: ui('menu.sound'), checked: config.sound, keepOpen: false }
     ];
     const key = JSON.stringify(items);
     if (key !== menuWas) { menuWas = key; Board21.menu.set(items); }
@@ -632,7 +657,7 @@
   addEventListener('resize', fitSoon);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
 
-  // ---- Edit, on the cards. One Undo takes back the whole visit. A new word starts its card at 0 votes. Back to the
+  // ---- Edit, on the cards. One Undo takes back the whole visit, colors too. A new word starts its card at 0 votes. Back to the
   // word it had when Edit opened (in any capitals, with spaces at the ends), the card's votes come back, unless the
   // teacher set them with −, +, or the number in between.
   let ed = null;
@@ -641,7 +666,7 @@
     if (locked || view !== 'face') return;
     for (const id of [...press.keys()]) drop(id);
     stopReveal();
-    ed = { snap: { a: state.a, b: state.b, setup: setupOf(cur()) }, base: baseOf(), zeroed: { a: false, b: false }, kept: { a: 0, b: 0 }, touched: { a: false, b: false },
+    ed = { snap: { a: state.a, b: state.b, setup: setupOf(cur()), pair: config.pair }, base: baseOf(), zeroed: { a: false, b: false }, kept: { a: 0, b: 0 }, touched: { a: false, b: false },
       peek: { a: false, b: false }, timers: {}, wait: {}, marked: false };
     setView('edit');
     fillEdit(true);
@@ -664,7 +689,7 @@
     // A word's emoji still to come comes now (an emoji is suggested once typing stops).
     for (const s of SIDES) { clearTimeout(ed.timers[s]); if (ed.wait[s]) suggest(s, ed.wait[s]); }
     stopRepeat();
-    const snap = ed.snap, was = JSON.stringify(snap), is = JSON.stringify({ a: state.a, b: state.b, setup: setupOf(cur()) });
+    const snap = ed.snap, was = JSON.stringify(snap), is = JSON.stringify({ a: state.a, b: state.b, setup: setupOf(cur()), pair: config.pair });
     const last = state.undo[state.undo.length - 1], kept = ed.marked && !!last && (last === snap || JSON.stringify(last) === was);
     let undo = state.undo;
     if (is !== was && !kept) undo = undo.concat([snap]);
@@ -696,10 +721,13 @@
   }
   function fillNum(s, all) {
     const c = edit[s], n = state[s], closed = !config.showVotes && !ed.peek[s];
-    if ((all || document.activeElement !== c.num)) { const v = fmt(n); if (c.num.value !== v) c.num.value = v; }
+    const v = fmt(n);
+    if ((all || document.activeElement !== c.num)) { if (c.num.value !== v) c.num.value = v; }
     c.box.classList.toggle('closed', closed);
     const len = String(n).length;
     c.box.style.setProperty('--nf', len >= 4 ? 0.72 : len === 3 ? 0.86 : 1);
+    // How wide the count is, in em, so a narrow box shrinks it to fit: 9,999 in the smallest Edit.
+    c.box.style.setProperty('--nw', (len * .64 + (v.length - len) * .32).toFixed(2));
     c.minus.disabled = closed || n <= 0;
     c.plus.disabled = closed || n >= MOST;
   }
@@ -822,6 +850,23 @@
     if (f && e.target === f.box && document.activeElement === f.box && f.box.value === f.was) f.box.select();
   }, true);
 
+  // ---- The colors: a tap on a square, or Enter or Space, picks its pair for both cards at once, saved in config. Focus
+  // stays on it. Its first change of the visit keeps the Undo step, as a word's does.
+  for (const k of Object.keys(PAIRS)) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sq'; b.dataset.pair = k;
+    b.style.setProperty('--x', PAIRS[k][0]); b.style.setProperty('--y', PAIRS[k][1]);
+    b.setAttribute('aria-label', t('pair.' + k));
+    b.addEventListener('click', () => { if (!settling()) pickPair(k); });
+    $('colors').appendChild(b);
+  }
+  function pickPair(k) {
+    if (!ed || config.pair === k) return;
+    config.pair = k;
+    begin();
+    saveConfig(); render();
+  }
+
   // ---- Ideas: a pair fills the question, both words, and both emoji, and starts both cards at 0
   for (const i of IDEAS) {
     const b = document.createElement('button'), em = document.createElement('span'), pn = document.createElement('span');
@@ -873,8 +918,7 @@
     view = v;
     if (v !== was) viewAt = now();
     for (const id of ['face', 'edit', 'ideas']) $(id).classList.toggle('on', id === v);
-    if (v === 'edit') Board21.window.setMinSize(360, 280);
-    else if (v === 'ideas') Board21.window.setMinSize(400, 300);
+    if (v === 'edit' || v === 'ideas') Board21.window.setMinSize(400, 300);
     else if (was !== 'face') Board21.window.setMinSize(null, null);
     Board21.window.setDragFromContent(v !== 'edit');   // (typing)
     render();
@@ -927,7 +971,6 @@
       render();
     } else if (id === 'percent') { if (config.showVotes) { config.showPercent = !config.showPercent; saveConfig(); render(); } }
     else if (id === 'sound') { config.sound = !config.sound; saveConfig(); render(); if (config.sound) Sound.sample(); else Sound.stop(); }
-    else if (id.startsWith('pair:') && Object.prototype.hasOwnProperty.call(PAIRS, id.slice(5))) { config.pair = id.slice(5); saveConfig(); render(); }
   });
 
   // ---- Changed in another copy of the board (the smartboard and a laptop), or by an import

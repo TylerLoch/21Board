@@ -85,6 +85,31 @@ Board21.words({
       es: 'Mostrar votos para {word}',
       ru: 'Показать голоса: {word}',
       uk: 'Показати голоси: {word}' },
+    'edit.colors': { note: 'Screen reader name of the four color squares between the cards in Edit. Use the Calendar’s Colors.', to: 'teacher',
+      en: 'Colors',
+      es: 'Colores',
+      ru: 'Цвета',
+      uk: 'Кольори' },
+    'pair.bo': { note: 'A color square’s name in Edit, for screen readers: the first card’s color and the second’s. Medium blue: синий, not голубой. Glossary: blue.', to: 'teacher',
+      en: 'Blue and orange',
+      es: 'Azul y naranja',
+      ru: 'Синий и оранжевый',
+      uk: 'Синій і помаранчевий' },
+    'pair.pg': { note: 'As pair.bo. Use the Task Timer’s Purple and Green.', to: 'teacher',
+      en: 'Purple and green',
+      es: 'Morado y verde',
+      ru: 'Фиолетовый и зелёный',
+      uk: 'Фіолетовий і зелений' },
+    'pair.pt': { note: 'As pair.bo. Use the Task Timer’s Pink and Teal. Teal is blue-green, like turquoise.', to: 'teacher',
+      en: 'Pink and teal',
+      es: 'Rosa y turquesa',
+      ru: 'Розовый и бирюзовый',
+      uk: 'Рожевий і бірюзовий' },
+    'pair.rb': { note: 'As pair.bo. Glossary: red and blue.', to: 'teacher',
+      en: 'Red and blue',
+      es: 'Rojo y azul',
+      ru: 'Красный и синий',
+      uk: 'Червоний і синій' },
 
     'say.voted': { note: 'A screen reader says it after a tap while votes are hidden. It tells the student the vote counted. No gender.',
       en: 'Vote counted',
@@ -360,14 +385,9 @@ Board21.words({
     'menu.showVotes': { note: 'Menu row with a check. Shows each card’s votes and the bar. Off, a tap shows only a check mark.', en: 'Show votes' },
     'menu.percent': { note: 'Menu row with a check. Shows each card’s share of the votes beside its count.', en: 'Show percentages' },
     'menu.sound': { note: 'Menu row with a check. A short sound for each vote.', en: 'Sound' },
-    'menu.colors': { note: 'Name of the row of color swatches in the menu, for screen readers.', en: 'Colors' },
-    'menu.pair.bo': { note: 'A swatch’s name, and the words under the swatches once it’s chosen: the first card’s color and the second’s.', en: 'Blue and orange' },
-    'menu.pair.pg': { note: 'As menu.pair.bo.', en: 'Purple and green' },
-    'menu.pair.pt': { note: 'As menu.pair.bo.', en: 'Pink and teal' },
-    'menu.pair.rb': { note: 'As menu.pair.bo.', en: 'Red and blue' },
     'menu.done': { note: 'The only menu row while Edit is open. Closes Edit.', en: 'Done' }
   },
-  dynamic: ['idea.', 'word.', 'menu.pair.']
+  dynamic: ['idea.', 'word.', 'pair.']
 });
 // Common words used here (edit them in sdk/board21.js):
 // b21.cancel  Cancel | Cancelar | Отмена | Скасувати

@@ -56,6 +56,7 @@ module.exports = T => {
         nums: ed.map(c => c.querySelector('.num').value),
         closed: ed.map(c => c.querySelector('.numbox').classList.contains('closed')),
         focus: document.activeElement ? (document.activeElement.id || document.activeElement.className) : '',
+        pair: document.documentElement.dataset.pair,
         w: innerWidth, h: innerHeight
       };
     });
@@ -99,13 +100,45 @@ module.exports = T => {
     await p.mouse.up(); await p.waitForTimeout(500);
     return seen;
   };
-  const swatch = async (p, label, k = K) => {
-    await p.click(`.win[data-ikey="${k}"] .win-label`); await p.waitForSelector('#menu.open');
-    await p.click(`#menu .swatch[aria-label="${label}"]`); await p.waitForTimeout(300);
-    if (await p.locator('#menu.open').count()) await p.keyboard.press('Escape');
-    await p.waitForTimeout(200);
+  // The color pairs, each the first card's color and the second's, by their keys.
+  const PAIRS = { bo: ['#2563eb', '#c2410c'], pg: ['#7c3aed', '#15803d'], pt: ['#be185d', '#0f766e'], rb: ['#dc2626', '#2563eb'] };
+  const rgb = h => `rgb(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(', ')})`;
+  // A tap on a color square in Edit, by its pair's key. False if Edit has no such square.
+  const pick = async (p, key, k = K) => {
+    const q = tf(p, k).locator(`#edit .sq[data-pair="${key}"]`);
+    if (!(await q.count())) return false;
+    await q.click(); await p.waitForTimeout(250);
+    return true;
   };
-  const MENU0 = 'Undo (off) | Start over (off) | Edit… | — | ☐ Pause voting | ✓ Show votes | ☐ Show percentages | ✓ Sound | — | Colors | [Blue and orange]';
+  // Edit's color squares and the two cards around them, as drawn now (the mouse moved off them first: a hover grows one).
+  const squares = async (p, k = K) => {
+    await p.mouse.move(2, 2);
+    await p.waitForTimeout(200);
+    return tf(p, k).locator('html').evaluate(() => {
+      const R = e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+      const card = s => R(document.querySelector(`#edit .card[data-side="${s}"]`)), g = document.querySelector('#edit [role="group"]');
+      return { a: card('a'), b: card('b'), group: g ? g.getAttribute('aria-label') : null, w: innerWidth, h: innerHeight,
+        sq: [...document.querySelectorAll('#edit .sq')].map(q => Object.assign(R(q), { key: q.dataset.pair, name: q.getAttribute('aria-label'), pressed: q.getAttribute('aria-pressed') })) };
+    });
+  };
+  // One pixel of the page, as the Apps suite reads one: 'rgb(r, g, b)'.
+  const colorAt = async (p, x, y) => {
+    const png = await p.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } });
+    return p.evaluate(async b64 => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return `rgb(${Array.from(g.getImageData(0, 0, 1, 1).data.slice(0, 3)).join(', ')})`; }, png.toString('base64'));
+  };
+  // Each square's two halves, as drawn: the middle of its left and right halves, or of its top and bottom.
+  const halves = async (p, across, k = K) => {
+    const out = {};
+    for (const key of Object.keys(PAIRS)) {
+      const q = tf(p, k).locator(`#edit .sq[data-pair="${key}"]`);
+      const b = (await q.count()) ? await q.boundingBox() : null;
+      if (!b) { out[key] = 'none'; continue; }
+      const at = across ? [[b.x + b.width * 0.25, b.y + b.height / 2], [b.x + b.width * 0.75, b.y + b.height / 2]] : [[b.x + b.width / 2, b.y + b.height * 0.25], [b.x + b.width / 2, b.y + b.height * 0.75]];
+      out[key] = [await colorAt(p, ...at[0]), await colorAt(p, ...at[1])];
+    }
+    return out;
+  };
+  const MENU0 = 'Undo (off) | Start over (off) | Edit… | — | ☐ Pause voting | ✓ Show votes | ☐ Show percentages | ✓ Sound';
 
   // What is wrong with the window as drawn now: text under 14 px, a word, a question, an emoji, or a count cut off,
   // over the colored band, out of its card, or over another, and in Edit and Ideas a box or button cut off.
@@ -165,9 +198,9 @@ module.exports = T => {
   });
 
   return [
-  ['This or That: a new window, taps, the title bar, and the colors', async (browser) => {
+  ['This or That: a new window, taps, the title bar, and the menu', async (browser) => {
     const { ctx, page, errors } = await board(browser);
-    ok(await eventually(async () => await menuOf(page, K) === MENU0), `its menu: Undo, Start over, Edit…, Pause voting, Show votes (on), Show percentages, Sound (on), and Colors with Blue and orange (${await menuOf(page, K)})`);
+    ok(await eventually(async () => await menuOf(page, K) === MENU0), `its menu: Undo, Start over, Edit…, Pause voting, Show votes (on), Show percentages, and Sound (on) (${await menuOf(page, K)})`);
     let x = await look(page);
     ok(x.view === 'face' && x.q === 'Which pet is best?' && x.names.join() === 'Dogs,Cats' && x.faces.join() === '🐶,🐱' && x.counts.join() === '0,0' && x.title === '',
       `a new window is ready to vote: “Which pet is best?”, Dogs 🐶 and Cats 🐱, 0 each, nothing in the title bar (${JSON.stringify(x)})`);
@@ -187,10 +220,14 @@ module.exports = T => {
     ok(s && s.a === 2 && s.b === 3 && Array.isArray(s.undo) && s.undo.length === 5 && s.setup && s.setup.idea === 'pets' && s.setup.question === null && s.setup.a.word === null,
       `the counts, the setup they go with, and 5 steps for Undo are its content (${JSON.stringify(s)})`);
     ok(await menuOf(page, K) === MENU0.replace('Undo (off) | Start over (off)', 'Undo | Start over'), `Undo and Start over can now be chosen (${await menuOf(page, K)})`);
-    await swatch(page, 'Purple and green');
-    ok(await eventually(async () => ((await conf(page)) || {}).pair === 'pg') && (await menuOf(page, K)).endsWith('Colors | [Purple and green]'), `a swatch picks Purple and green, saved by its key, and its name shows below (${JSON.stringify(await conf(page))}; ${await menuOf(page, K)})`);
-    const band = await tf(page).locator('#face .card[data-side="a"] .head').evaluate(e => getComputedStyle(e).backgroundColor);
-    ok(band === 'rgb(124, 58, 237)', `the first card's band is purple (${band})`);
+    // The menu as drawn: no colors, and Sound, one line, then the board's Zoom to fill.
+    await page.click(`.win[data-ikey="${K}"] .win-label`); await page.waitForSelector('#menu.open');
+    const rows = await page.evaluate(() => [...document.querySelectorAll('#menu .menu-item, #menu .menu-sep, #menu .menu-swatches, #menu .menu-heading')]
+      .map(e => e.classList.contains('menu-sep') ? '—' : e.classList.contains('menu-swatches') ? 'swatches' : e.classList.contains('menu-heading') ? `[${e.textContent}]` : e.querySelector('.label').textContent.trim()));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const at = rows.indexOf('Sound');
+    ok(!rows.includes('swatches') && !rows.some(r => r.startsWith('[')) && at > 0 && rows.slice(at + 1, at + 3).join() === '—,Zoom to fill' && !rows.some((r, i) => r === '—' && rows[i + 1] === '—'),
+      `the menu has no color swatches and no pair under them: Sound, one line, then Zoom to fill (${rows.join(' | ')})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -272,8 +309,8 @@ module.exports = T => {
     const { ctx, page, errors } = await board(browser, 280, 200);
     await openEdit(page);
     let x = await look(page);
-    ok(x.w >= 360 && x.h >= 280 && x.focus === 'qin' && x.qin === 'Which pet is best?' && x.words.join() === 'Dogs,Cats' && x.nums.join() === '0,0',
-      `Edit… opens Edit on the cards, 360 × 280 at least, the question box in focus (${x.w} × ${x.h}; ${x.focus}; ${x.qin}; ${x.words}; ${x.nums})`);
+    ok(x.w >= 400 && x.h >= 300 && x.focus === 'qin' && x.qin === 'Which pet is best?' && x.words.join() === 'Dogs,Cats' && x.nums.join() === '0,0',
+      `Edit… opens Edit on the cards, 400 × 300 at least, the question box in focus (${x.w} × ${x.h}; ${x.focus}; ${x.qin}; ${x.words}; ${x.nums})`);
     ok(await menuOf(page, K) === 'Done', `while Edit is open, the menu shows only Done (${await menuOf(page, K)})`);
     await typeIn(page, '#edit .card[data-side="a"] .num', '5'); await typeIn(page, '#edit .card[data-side="b"] .num', '3');
     await done(page);
@@ -325,6 +362,69 @@ module.exports = T => {
     await done(page);
     x = await look(page);
     ok(x.names[0] === 'This', `an empty word shows This (${x.names})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['This or That: colors in Edit, as four squares between the cards', async (browser) => {
+    const { ctx, page, errors } = await board(browser);
+    await openEdit(page);
+    // Side by side at 540 × 360 and at Edit's smallest, then stacked in a tall window: resized while Edit is open.
+    const where = [], split = [];
+    for (const [w, h, stacked] of [[540, 360, false], [400, 300, false], [400, 640, true]]) {
+      await sizeTo(page, K, w, h);
+      const g = await squares(page), sq = g.sq, bad = [];
+      if (sq.map(q => q.key).join() !== 'bo,pg,pt,rb') bad.push(`the squares: ${sq.map(q => q.key).join() || 'none'}`);
+      if (stacked !== (g.b.t >= g.a.b - 0.5)) bad.push(`the cards ${stacked ? "don't stack" : 'stack'}`);
+      for (const q of sq) {
+        if (q.w < 47.5 || Math.abs(q.w - q.h) > 1) bad.push(`${q.key} is ${q.w.toFixed(1)} × ${q.h.toFixed(1)}`);
+        if (q.l < -0.5 || q.t < -0.5 || q.r > g.w + 0.5 || q.b > g.h + 0.5) bad.push(`${q.key} runs out of the window`);
+        if (stacked ? !(q.t >= g.a.b - 0.5 && q.b <= g.b.t + 0.5 && q.x > g.a.l && q.x < g.a.r) : !(q.l >= g.a.r - 0.5 && q.r <= g.b.l + 0.5 && q.y > g.a.t && q.y < g.a.b)) bad.push(`${q.key} isn't between the cards`);
+      }
+      for (let i = 1; i < sq.length; i++) {
+        const p0 = sq[i - 1], p1 = sq[i];
+        if (stacked ? Math.abs(p1.y - p0.y) > 1 || p1.l < p0.r : Math.abs(p1.x - p0.x) > 1 || p1.t < p0.b) bad.push(`${p0.key} and ${p1.key} aren't in a ${stacked ? 'row' : 'column'}`);
+      }
+      bad.push(...await problems(page));
+      where.push(`${w} × ${h}: ${bad.join(', ') || 'clear'}`);
+      const cut = await halves(page, !stacked);
+      split.push(`${w} × ${h}: ${Object.keys(PAIRS).filter(k => String(cut[k]) !== PAIRS[k].map(rgb).join()).map(k => `${k} ${cut[k]}`).join(', ') || 'clear'}`);
+    }
+    ok(where.every(x => x.endsWith(': clear')), `four squares, Blue and orange to Red and blue, sit between the cards, 48 px at least, in the window, and over nothing: a column while the cards sit side by side at 540 × 360 and 400 × 300, a row while they stack (${where.join(' | ')})`);
+    ok(split.every(x => x.endsWith(': clear')), `each square shows its pair half and half, the first card's color first: left and right beside the cards, top and bottom between them stacked (${split.join(' | ')})`);
+    // A tap on Pink and teal: both cards and the face's bar change at once, and Edit stays open.
+    await sizeTo(page, K, 540, 360);
+    const pt = tf(page).locator('#edit .sq[data-pair="pt"]');
+    let now = null;
+    if (await pt.count()) {
+      await pt.click();
+      now = await tf(page).locator('html').evaluate(() => ({ view: document.querySelector('.view.on').id, pressed: [...document.querySelectorAll('#edit .sq[aria-pressed="true"]')].map(q => q.dataset.pair).join(),
+        bands: [...document.querySelectorAll('#edit .card .head')].map(e => getComputedStyle(e).backgroundColor).join(), bar: ['ba', 'bb'].map(id => getComputedStyle(document.getElementById(id)).backgroundColor).join() }));
+    }
+    ok(!!now && now.view === 'edit' && now.pressed === 'pt' && now.bands === PAIRS.pt.map(rgb).join() && now.bar === now.bands && await eventually(async () => ((await conf(page)) || {}).pair === 'pt'),
+      `a tap on Pink and teal: only it is pressed, both cards and the bar take its colors at once, Edit stays open, and the config saves pt (${JSON.stringify(now)}; ${JSON.stringify(await conf(page))})`);
+    await done(page);
+    await page.reload(); await boardUp(page); await must(connected(page, K), 'the window connecting after a reload'); await page.waitForTimeout(600);
+    const after = await look(page);
+    await openEdit(page);
+    const kept = await squares(page);
+    ok(after.pair === 'pt' && kept.sq.filter(q => q.pressed === 'true').map(q => q.key).join() === 'pt', `a reload keeps Pink and teal, pressed in Edit (${after.pair}; ${kept.sq.map(q => q.key + ' ' + q.pressed).join(', ')})`);
+    // The keyboard: Tab goes from the first card's + to the squares, then to the second card. Enter picks one.
+    await tf(page).locator('#edit .card[data-side="a"] .plus').focus();
+    const focused = () => tf(page).locator('html').evaluate(() => { const a = document.activeElement, c = a && a.closest('.card'); return a ? a.dataset.pair || (c ? `${c.dataset.side} ${a.className.split(' ')[0]}` : a.id) : ''; });
+    const order = [];
+    for (let i = 0; i < 5; i++) { await page.keyboard.press('Tab'); order.push(await focused()); }
+    await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+    const kb = await squares(page), kf = await focused(), kv = (await look(page)).view;
+    ok(order.join() === 'bo,pg,pt,rb,b word' && kb.sq.filter(q => q.pressed === 'true').map(q => q.key).join() === 'rb' && kf === 'rb' && kv === 'edit' && await eventually(async () => ((await conf(page)) || {}).pair === 'rb'),
+      `Tab reaches the squares between the two cards, and Enter on Red and blue picks it, with focus still on it (${order.join(', ')}; ${kb.sq.map(q => q.key + ' ' + q.pressed).join(', ')}; ${kf}; ${kv})`);
+    // Screen readers: the window's words, in its language.
+    await done(page);
+    await must(setLanguage(page, K, 'es'), 'the window starting again in Español');
+    await openEdit(page);
+    const ES = wordsOf('this-or-that', 'es'), EN = wordsOf('this-or-that', 'en'), es = await squares(page);
+    ok(es.sq.length === 4 && es.group === ES.t('edit.colors') && es.sq.every(q => q.name === ES.t('pair.' + q.key) && q.name !== EN.t('pair.' + q.key)),
+      `in Español, the squares are named in Spanish, such as ${ES.t('pair.bo')}, in a group named ${ES.t('edit.colors')} (${es.group}; ${es.sq.map(q => q.name).join(', ')})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -413,6 +513,33 @@ module.exports = T => {
     const ES = wordsOf('this-or-that', 'es'), relang = await look(page);
     ok(reloaded.names.join() === 'Dogs,Cats' && reloaded.counts.join() === '12,9' && relang.names.join() === [ES.t('idea.pets.a'), ES.t('idea.pets.b')].join() && relang.counts.join() === '12,9',
       `Edit left by a reload, then by a new language: each time one Undo brings back the words and votes from before (${reloaded.names} ${reloaded.counts}; ${relang.names} ${relang.counts})`);
+    // The colors are part of a visit to Edit. (The window is in Español now.)
+    const undos = async () => (((await saved(page)) || {}).undo || []).length, n0 = await undos();
+    await openEdit(page); const picked = await pick(page, 'pg'); await done(page);
+    const pg = await look(page), entry = (((await saved(page)) || {}).undo || []).slice(-1)[0] || {}, n1 = await undos();
+    await choose(page, 'Undo', K);
+    const unpg = await look(page), n2 = await undos();
+    ok(picked && pg.pair === 'pg' && n1 === n0 + 1 && entry.pair === 'bo' && unpg.pair === 'bo' && unpg.counts.join() === '12,9' && n2 === n0 && ((await conf(page)) || {}).pair === 'bo',
+      `a visit that only picks Purple and green is one step, kept with the colors Edit opened with, and one Undo brings back Blue and orange and the same counts (${picked}; ${pg.pair}; ${n1 - n0} step, ${JSON.stringify(entry)}; ${unpg.pair} ${unpg.counts}; ${n2 - n0})`);
+    await openEdit(page); await pick(page, 'pt'); await typeIn(page, '#edit .card[data-side="a"] .word', 'Lobos'); await done(page);
+    const both = await look(page);
+    await choose(page, 'Undo', K);
+    const unboth = await look(page);
+    ok(both.pair === 'pt' && both.names[0] === 'Lobos' && unboth.pair === 'bo' && unboth.names.join() === relang.names.join() && unboth.counts.join() === '12,9' && await undos() === n0,
+      `a visit that picks Pink and teal and types a word: one Undo brings back both (${both.pair} ${both.names}; ${unboth.pair} ${unboth.names} ${unboth.counts})`);
+    await openEdit(page); await pick(page, 'rb'); await pick(page, 'bo'); await done(page);
+    const again = await look(page);
+    ok(again.pair === 'bo' && await undos() === n0, `Red and blue, then Blue and orange again: Done adds no step (${again.pair}; ${(await undos()) - n0})`);
+    // Undo steps saved before the colors were in Edit have no pair: they leave the colors alone. So does an unknown pair.
+    await openEdit(page); await pick(page, 'pg'); await done(page);
+    const card = { word: null, emoji: null, picked: false }, setupOf = idea => ({ idea, question: null, a: card, b: card });
+    await saveData(page, K, { a: 12, b: 9, setup: setupOf('pets'), undo: [{ a: 1, b: 2, setup: setupOf('truefalse'), pair: 'calm' }, { a: 3, b: 4, setup: setupOf('yesno') }] });
+    await page.reload(); await boardUp(page); await must(connected(page, K), 'the window connecting after a reload'); await page.waitForTimeout(600);
+    await choose(page, 'Undo', K); const old1 = await look(page);
+    await choose(page, 'Undo', K); const old2 = await look(page);
+    ok(old1.names.join() === [ES.t('idea.yesno.a'), ES.t('idea.yesno.b')].join() && old1.counts.join() === '3,4' && old1.pair === 'pg'
+      && old2.names.join() === [ES.t('idea.truefalse.a'), ES.t('idea.truefalse.b')].join() && old2.counts.join() === '1,2' && old2.pair === 'pg',
+      `an Undo step saved without a pair, then one with an unknown pair, each brings back its words and votes and leaves Purple and green alone (${old1.names} ${old1.counts} ${old1.pair}; ${old2.names} ${old2.counts} ${old2.pair})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -482,8 +609,7 @@ module.exports = T => {
   ['This or That: saved data, a reload, the window’s language, and Board history', async (browser) => {
     const { ctx, page, errors } = await board(browser);
     await seed(page, 3, 2);
-    await openEdit(page); await typeIn(page, '#qin', 'Which is better?'); await done(page);
-    await swatch(page, 'Pink and teal');
+    await openEdit(page); await typeIn(page, '#qin', 'Which is better?'); await pick(page, 'pt'); await done(page);
     await choose(page, 'Show percentages', K); await choose(page, 'Sound', K); await choose(page, 'Pause voting', K);
     await page.waitForTimeout(800);
     await page.reload(); await boardUp(page);
@@ -491,8 +617,8 @@ module.exports = T => {
     await page.waitForTimeout(600);
     let x = await look(page);
     const menu = await menuOf(page, K);
-    ok(x.q === 'Which is better?' && x.names.join() === 'Dogs,Cats' && x.counts.join() === '3,2' && x.pct.join() === '60%,40%' && x.title === 'Paused' && menu.includes('✓ Pause voting | ✓ Show votes | ✓ Show percentages | ☐ Sound') && menu.endsWith('[Pink and teal]'),
-      `a reload keeps the counts, the setup, and every switch (${x.q}; ${x.names}; ${x.counts}; ${x.pct}; ${x.title}; ${menu})`);
+    ok(x.q === 'Which is better?' && x.names.join() === 'Dogs,Cats' && x.counts.join() === '3,2' && x.pct.join() === '60%,40%' && x.title === 'Paused' && menu.includes('✓ Pause voting | ✓ Show votes | ✓ Show percentages | ☐ Sound') && x.pair === 'pt',
+      `a reload keeps the counts, the setup, the colors, and every switch (${x.q}; ${x.names}; ${x.counts}; ${x.pct}; ${x.title}; ${x.pair}; ${menu})`);
     const c = await conf(page), s = await saved(page);
     ok(c.idea === 'pets' && c.question === 'Which is better?' && c.a.word === null && c.pair === 'pt' && c.paused === true && c.showPercent === true && c.sound === false && c.showVotes === true && s.a === 3 && s.b === 2
       && s.setup.idea === 'pets' && s.setup.question === 'Which is better?' && s.setup.a.word === null,
