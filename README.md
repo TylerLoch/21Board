@@ -64,9 +64,10 @@ What devices do with a release:
 - An update downloads only the files that changed. The device copies the rest from the release it has, and checks
   each one against the stamp.
 - Once a new release is saved, it installs itself when 21Board next starts, or when the board is seen again after an
-  hour out of sight. Nothing pops up in the middle of a lesson. It waits while another 21Board tab or app is open, a
-  timer or stopwatch runs, a Player shows a video from the device, the board isn't saved, or a dialog or menu is
-  open. Until then, Settings opens with *A new version is ready* and *Update now* at the top.
+  hour out of sight. Either way it waits while another 21Board tab or app is open. After an hour out of sight it also
+  waits while a timer or stopwatch runs, a Player shows a video or large PDF from the device, the board is in full
+  screen or isn't saved, or a dialog or menu is open. Until then, Settings opens with *A new version is ready* and
+  *Update now* at the top. An app's window still says so as soon as the release is saved, with *Update*.
 - A board open 3 days or more says **“A new version of 21Board is ready.”** with *What’s new?*, *Update*, and
   *Later*. *What’s new?* opens the list of changes in a new tab and updates in the same tap. *Update* takes a second
   or two and restarts every open 21Board tab on the new release. The board and its content stay. After *Later*, a dot

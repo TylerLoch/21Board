@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="ab6119ed">
+<html lang="en" data-build="ab77067e">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -310,6 +310,7 @@
     .picker-btn svg { width: 28px; height: 28px; }
     .picker-btn.active { background: var(--active-bg); color: var(--primary); box-shadow: none; border-color: transparent; backdrop-filter: none; }
     .picker-btn[hidden] { display: none; }
+    .picker-btn:empty { visibility: hidden; }   /* (no icon until board.js draws it, which can take a second as a new version takes over) */
     .picker-btn .dot, .ctl .dot { position: absolute; top: 7px; right: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); border: 2px solid var(--surface); }
     /* "Not saved" (SaveNote in board.js): stays above the Widget Picker button while the board isn't stored.
        "Reconnect folder" and the like (FolderNote): the same, while the linked Google Drive folder can't be used. */

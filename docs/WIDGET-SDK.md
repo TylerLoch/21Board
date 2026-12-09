@@ -934,8 +934,8 @@ storage, so it can't read this site's real boards. *Edit code* goes back to the 
     anymore. A board that still lists one opens without it, and Settings shows its window as *Widget not
     installed*, where you can delete it.
 - **Changing a registered widget:** 21Board runs from its offline copy, which only changes as a whole
-  release. To see your change inside 21Board, run `node tools/release.js`, reload, and tap *Update* when
-  it's offered a few seconds later. Ctrl+Shift+R shows the page from the server at once, but an open widget
+  release. To see your change inside 21Board, run `node tools/release.js`, reload, then reload again a few
+  seconds later. Ctrl+Shift+R shows the page from the server at once, but an open widget
   window still comes from the saved copy. Reload once more, or close and open the widget.
 - **SDK Playground:** with Developer mode on, open *SDK Playground* from the Widget Picker. Run any call
   with your own values and copy its code. Watch the window's state, the palette, and every event.

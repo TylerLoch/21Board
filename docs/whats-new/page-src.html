@@ -133,8 +133,9 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 .card .pic { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; justify-items: center; }
 .card .pic img { max-height: 330px; width: auto; border-radius: 8px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); }
 
-/* And a few more: short notes, three across */
+/* And a few more: short notes, three across, or two by two when there are four */
 .minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+@media (min-width: 1001px) { .minis:has(> .mini:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .mini { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 20px; display: grid; gap: 8px; align-content: start; }
 .mini h3 { font-size: 19px; }
 .mini p { font-size: 17px; color: var(--muted); text-wrap: pretty; }
@@ -234,7 +235,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
     <div class="mini"><h3>Emoji search</h3><p>In Task Timer and First/Then Board, the emoji search starts with the name you typed.</p></div>
     <div class="mini"><h3>Drive links</h3><p>A pasted Google Drive link opens in the middle of the board.</p></div>
     <div class="mini"><h3>“What’s New” is new!</h3><p>Tap <b>What’s new?</b> on an update message, beside the version in <b>Settings</b> › <b>About</b>, or in the Teacher Guide.</p></div>
-    <div class="mini"><h3>Updates install themselves</h3><p>21Board updates as it opens, or when you’re back after an hour away. It waits while a timer runs.</p></div>
+    <div class="mini"><h3>Updates install themselves</h3><p>21Board updates as it opens, or when it comes back after an hour out of sight. It waits while a timer runs.</p></div>
   </div>
 </section>
 

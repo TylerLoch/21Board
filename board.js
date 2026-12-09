@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.09-2';
-  const BOARD_BUILD = 'ab6119ed';
+  const BOARD_BUILD = 'ab77067e';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -1560,9 +1560,12 @@
     rebuildCatalog();
     for (const ikey of S.insts.keys()) reconcileWin(ikey);
   }
+  let darkHint = null;   // (what this tab last kept for Startup.cover)
   function applySettings() {
     const theme = resolvedTheme();
     document.body.classList.toggle('dark', theme === 'dark');
+    // Kept on this device for its next start, which shows before the settings are read (Startup.cover).
+    if (!LAB && Store.loaded && darkHint !== theme) { darkHint = theme; try { localStorage.setItem('21board-dark', theme === 'dark' ? '1' : ''); } catch (e) { /* ignore */ } }
     applyAccent(theme);
     const palette = paletteFor(theme);
     window.__board21Host = { theme, palette, version: BOARD_VERSION };
@@ -14077,8 +14080,9 @@
   //   - a copy that downloads while the board is open waits quietly: no message and no dot, only "Update now" in
   //     Settings. It installs itself when 21Board next starts in its only tab (launchUpdate), or when the board is
   //     seen again after an hour out of sight with nothing going on (back). Never in the middle of a lesson;
-  //   - a tab open 3 days or more, with a copy waiting, says so as before (nudge): "A new version of 21Board is
-  //     ready." with "What's new?", "Update", and "Later". Once per tab. "Later" leaves the dot and "Update now".
+  //   - a tab open 3 days or more, with a copy waiting, says so as before (nudge), once the board is in sight: "A new
+  //     version of 21Board is ready." with "What's new?", "Update", and "Later". Once per tab. "Later" leaves the dot
+  //     and "Update now".
   //     "What's new?" opens the What's New page in a new tab and updates in the same tap;
   //   - starts again when a new copy takes over: "Update" was tapped, in this tab or in another one (a tab
   //     whose board isn't saved is left alone, with "Update" on offer at once: nothing is lost unasked);
@@ -14108,9 +14112,14 @@
     // A copy is waiting. update: that copy, or true when starting again is all it takes. now: say so at once, with the
     // message and the dots (for a tab that is wrong until it starts again). Otherwise it waits quietly, with only
     // "Update now" in Settings, unless this tab is open 3 days or more. Once said, it isn't said again in this tab.
+    // The message waits until the board is in sight, so that its 20 seconds aren't spent out of sight: owed, one to
+    // say at once, is said when the board is seen again.
     const old = () => Date.now() - performance.timeOrigin >= UPDATE_WAITS.old;
+    let owed = false;
+    const due = () => owed || old();
     const nudge = () => {
-      if (!S.sw.updateReady || !S.sw.quiet) return;
+      if (!S.sw.updateReady || !S.sw.quiet || document.visibilityState !== 'visible') return;
+      owed = false;
       S.sw.quiet = false;
       Picker.renderControls();
       status();
@@ -14121,8 +14130,9 @@
       const said = !!S.sw.updateReady && !S.sw.quiet;
       S.sw.updateReady = update;
       if (!said) S.sw.quiet = true;
-      if (!said && (now || old())) nudge();
-      else { Picker.renderControls(); status(); }
+      if (!said && now) owed = true;
+      Picker.renderControls(); status();
+      if (!said && due()) nudge();
     };
     // A copy's {version, build, copy}. (null: it didn't answer. No build: a copy saved by a version from before
     // builds.) copy false: its files aren't all saved any more. It saves them again and then answers once more;
@@ -14191,11 +14201,11 @@
     // Back after an hour away: out of sight that long (hidden, or the device asleep with the board showing, which the
     // clock's jump between two checks tells), then seen again. A waiting copy installs itself then, with no question,
     // unless that would get in the way (inTheWay): then it waits for the next hour away or the next start. Seen
-    // again sooner, a tab open 3 days or more says a copy is waiting.
+    // again sooner, a tab open 3 days or more says a copy is waiting, and so does one owed the message.
     let hiddenAt = document.visibilityState === 'visible' ? 0 : Date.now(), tick = Date.now();
     const back = async () => {
       if (!S.sw.updateReady || updating || restarting) return;
-      if (await inTheWay()) { if (old()) nudge(); return; }
+      if (await inTheWay()) { if (due()) nudge(); return; }
       if (S.sw.updateReady && !updating) applyUpdate();
     };
     document.addEventListener('visibilitychange', () => {
@@ -14203,7 +14213,7 @@
       if (document.visibilityState !== 'visible') { if (!hiddenAt) hiddenAt = Date.now(); return; }
       const away = !!hiddenAt && Date.now() - hiddenAt >= UPDATE_WAITS.away;
       hiddenAt = 0;
-      if (away) back(); else if (old()) nudge();
+      if (away) back(); else if (due()) nudge();
     });
     const beat = () => {
       const now = Date.now(), slept = document.visibilityState === 'visible' && now - tick - UPDATE_WAITS.tick >= UPDATE_WAITS.away;
@@ -14218,10 +14228,13 @@
     for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, e => downs.delete(e.pointerId), true);
     const pressed = () => { for (const [id, at] of downs) if (Date.now() - at > 60000) downs.delete(id); return downs.size > 0; };
     // Would starting again now get in the way? The board isn't saved; a gesture, a dialog, Settings, the Widget Picker,
-    // or a menu is open; a Timer, Task Timer, or Stopwatch runs on any page; a Player shows a file from this device (a
-    // video, or a PDF over 10 MB, kept in this tab only: see the Player's opened); another 21Board tab or app is open.
+    // or a menu is open; the board is in full screen (starting again would leave it, and only a tap brings it back, with
+    // the clock in the corner on Auto); a Timer, Task Timer, or Stopwatch runs on any page; a Player shows a file from
+    // this device (a video, or a PDF over 10 MB, kept in this tab only: see the Player's opened); another 21Board tab or
+    // app is open.
     const inTheWay = async () => {
       if (SaveNote.state() || Writer.failing) return true;
+      if (document.fullscreenElement || document.webkitFullscreenElement) return true;
       if (Inter.active || pressed() || dialogResolve || $('#modal.open') || Settings.isOpen || Picker.side || Menu.win || Pages.open || EmojiSheet.win ||
         HistorySheet.isOpen || LockNotice.open || SetupUI.on || Welcome.on) return true;
       if (Timers.list().some(e => e.endsAt !== null)) return true;
@@ -15253,6 +15266,9 @@
   const Startup = {
     el: null, ready: false, failed: null, says: null,   // (what the cover says after 1.5 s: mixedStart’s or launchUpdate’s words, else startup.opening, read when shown)
     cover() {
+      // A dark board starts dark, as it was last on this device, until its settings are read (applySettings). The
+      // start can take a second or two when a new version takes over first (launchUpdate).
+      if (!LAB) try { if (localStorage.getItem('21board-dark')) document.body.classList.add('dark'); } catch (e) { /* ignore */ }
       const el = this.el = document.createElement('div');
       el.id = 'startup';
       el.style.cssText = 'position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:16px;color:var(--muted,#6b7280);font-size:18px';
