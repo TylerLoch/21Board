@@ -33,7 +33,7 @@
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
   const APP_VERSION = '2026.12.09-4';
-  const APP_BUILD = '5e61f7ef';
+  const APP_BUILD = '64eae705';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -1585,12 +1585,13 @@
     document.addEventListener('pointerdown', function (e) { downs.set(e.pointerId, Date.now()); }, true);
     ['pointerup', 'pointercancel'].forEach(function (t) { document.addEventListener(t, function (e) { downs.delete(e.pointerId); }, true); });
     var pressed = function () { downs.forEach(function (at, id) { if (Date.now() - at > 60000) downs.delete(id); }); return downs.size > 0; };
-    // Would starting again now get in the way? A write is failing or still settling; the window is in full screen; a
-    // finger or mouse is down; the list, Settings, or Reset's question is open; the mini window is open (starting again
-    // would close it); its widget is at work (RUNS); another 21Board tab or app is open.
+    // Would starting again now get in the way? The window's work isn't stored (storage blocked: it is kept in memory),
+    // or a write is failing or still settling; the window is in full screen; a finger or mouse is down; the list,
+    // Settings, or Reset's question is open; the mini window is open (starting again would close it); its widget is at
+    // work (RUNS); another 21Board tab or app is open.
     var inTheWay = function () {
       var d = S.data, runs = RUNS[ID];
-      if (failing() || writes > 0 || document.fullscreenElement || document.webkitFullscreenElement) return Promise.resolve(true);
+      if (Store.mem || failing() || writes > 0 || document.fullscreenElement || document.webkitFullscreenElement) return Promise.resolve(true);
       if (pressed() || S.popOpen || S.flipped || S.busy || !el.ask.hidden || Pip.win) return Promise.resolve(true);
       if (runs && d && typeof d === 'object' && runs(d, Date.now())) return Promise.resolve(true);
       return boardTabs().then(function (n) { return n !== 1; });

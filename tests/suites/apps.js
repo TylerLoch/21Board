@@ -1088,6 +1088,8 @@ module.exports = T => {
     const vn = n => ({ 'sdk/app.js': t => t + `\nwindow.__appRel = 'v${n}';\n`, 'widgets/timer/index.html': t => t.replace('<head>', `<head><meta name="rel" content="v${n}">`) });
     const v2 = vn(2), v3 = vn(3);
     const rel = async p => [await p.evaluate(() => window.__appRel || 'v1'), await wframe(p).evaluate(() => (document.querySelector('meta[name="rel"]') || { content: 'v1' }).content)].join(' ');
+    const waiting = p => eventually(() => p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing)), 20000);
+    const away = async (p, ms) => { await p.evaluate(() => { window.__same = 1; window.__sight('hidden'); }); await p.waitForTimeout(ms); await p.evaluate(() => window.__sight('visible')); };
     {
       deploy('appup', { version: 'TEST-1' });
       const base = BASE + '__site/appup/';
@@ -1111,29 +1113,27 @@ module.exports = T => {
       await nav; await p.waitForLoadState(); await connected(p); await p.waitForTimeout(500);
       ok(await rel(p) === 'v2 v2', 'Update starts the app again: its page and its widget are both the new version (' + await rel(p) + ')');
       const now = () => rel(p).catch(() => 'starting');
-      const waiting = () => eventually(() => p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing)), 20000);
       // At launch, with no other 21Board tab or app open, it starts on the new version; with a board tab open, on its own.
       deploy('appup', { version: 'TEST-3', change: v3 });
       await updateCheck(p);
-      const got3 = await waiting();
+      const got3 = await waiting(p);
       await p.reload();
       ok(got3 && await eventually(async () => await isConnected(p) && await now() === 'v3 v3', 15000), `at launch, with no other tab or app open, the app starts on the new version (${await now()})`);
       const board = watch(await ctx.newPage());
       await board.goto(base); await boardUp(board);
       deploy('appup', { version: 'TEST-4', change: vn(4) });
       await updateCheck(p);
-      const got4 = await waiting();
+      const got4 = await waiting(p);
       await p.reload(); await connected(p); await p.waitForTimeout(1000);
       ok(got4 && await now() === 'v3 v3', `with a board tab open, it starts on the version it has (${await now()})`);
       await board.close();
       // An hour out of sight, then seen again: with the Timer running, nothing restarts; then, stopped, the app starts
       // again on the new version.
-      const away = async ms => { await p.evaluate(() => { window.__same = 1; window.__sight('hidden'); }); await p.waitForTimeout(ms); await p.evaluate(() => window.__sight('visible')); };
       await startTimer(p);
-      await away(3500); await p.waitForTimeout(1500);
+      await away(p, 3500); await p.waitForTimeout(1500);
       ok(await p.evaluate(() => window.__same === 1).catch(() => false) && await now() === 'v3 v3', `an hour away with the Timer running: nothing restarts (${await now()})`);
       await startTimer(p);   // (paused)
-      await away(3500);
+      await away(p, 3500);
       ok(await eventually(async () => await isConnected(p) && await now() === 'v4 v4', 15000), `once it has stopped, the next hour away starts the app again on the new version (${await now()})`);
       // A window open 3 days or more says so, with Update.
       await p.evaluate(() => Object.assign(window.__board21.updateWaits, { old: 0 }));
@@ -1142,6 +1142,25 @@ module.exports = T => {
       const msg = () => p.evaluate(() => document.getElementById('toast').classList.contains('on') ? document.querySelector('#toast span').innerText.trim() + ' | ' + document.querySelector('#toast button').innerText.trim() : '');
       const want5 = aw('update.ready', nameOf('timer')) + ' | ' + aw('update');
       ok(await eventually(async () => await msg() === want5, 20000), `a window open 3 days or more says “${aw('update.ready', nameOf('timer'))}” with ${aw('update')} (${await msg()})`);
+      await ctx.close();
+    }
+    // With its storage blocked, the app keeps its work only in memory: an hour away doesn't start it again.
+    {
+      deploy('appmem', { version: 'TEST-1' });
+      const base = BASE + '__site/appmem/';
+      const ctx = await browser.newContext({ viewport: { width: 500, height: 400 } });
+      await ctx.addInitScript(SIGHT);
+      await ctx.addInitScript(UPDATE_WAITS, { away: 3000 });
+      await ctx.addInitScript(() => { if (window.top !== window) return; const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (name) { if (name === '21Board-apps') throw new DOMException('The operation is insecure.', 'SecurityError'); return open.apply(this, arguments); }; });
+      const p = watch(await ctx.newPage());
+      await p.goto(appUrl('timer', '', base)); await connected(p); await controlled(p);
+      await startTimer(p); await startTimer(p);   // (started, then paused)
+      deploy('appmem', { version: 'TEST-2', change: v2 });
+      await updateCheck(p);
+      const got = await waiting(p);
+      await away(p, 3500); await p.waitForTimeout(1500);
+      const s = { same: await p.evaluate(() => window.__same === 1).catch(() => false), on: await rel(p).catch(() => 'starting') };
+      ok(got && s.same && s.on === 'v1 v1', `with its storage blocked, an hour away doesn’t start the app again (${JSON.stringify(s)})`);
       await ctx.close();
     }
     // 4. Update in the board starts the app again too; with a write failing, the app offers Update instead.
