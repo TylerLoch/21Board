@@ -763,7 +763,7 @@ function check(opts = {}) {
         if (!Words.KEY_RE.test(k)) problems.push(`${at(row.line)}: “${k}” isn’t a key. Use words joined by dots, such as chip.min.`);
         else if (!t.common && /^b21\./.test(k)) problems.push(`${at(row.line)}: ${k} is a common word. Use it without a row.`);
         else if (t.boardTable && !BOARD_AREAS.includes(k.split('.')[0])) problems.push(`${at(row.line)}: ${k} needs one of the board’s areas first, such as common or picker. BOARD_AREAS in tools/words.js lists them.`);
-        if (!row.isObj || !v || typeof v !== 'object' || Array.isArray(v)) { problems.push(`${at(row.line)}: ${k} needs braces: ${sec === 'board' ? '{ en: … }' : '{ en: …, es: …, ru: …, uk: … }'}.`); continue; }
+        if (!row.isObj || !v || typeof v !== 'object' || Array.isArray(v)) { problems.push(`${at(row.line)}: ${k} needs braces: { en: …, es: …, ru: …, uk: … }.`); continue; }
         if (t.cards) for (const f of Object.keys(v)) { if (!META.includes(f) && !CARD_FIELDS.includes(f) && !LANGS.includes(f)) problems.push(`${at(row.line)}: ${k || 'a card'} has “${f}”. A card takes key, word, pic, group, min, only, note, and its languages.`); }
         else for (const f of Object.keys(v)) if (!META.includes(f) && !LANGS.includes(f) && !(t.boardTable && f === 'noList')) problems.push(`${at(row.line)}: ${k} has “${f}”. A row takes note, max, fill, to, and its languages.`);
         if (loads && cardWords.has(k)) problems.push(`${at(row.line)}: ${k} is a picture card’s word too, in ${CARDS}. Use another key.`);
@@ -771,16 +771,13 @@ function check(opts = {}) {
         // (a board row whose English only looks like a list to the comma check: its English can't change)
         if (t.boardTable && v.noList !== undefined && v.noList !== true) problems.push(`${ln('noList')}: ${k}’s noList can only be true.`);
         if (v.max !== undefined && !(Number.isInteger(v.max) && v.max > 0)) problems.push(`${ln('max')}: ${k}’s max is a number of characters, such as 6.`);
-        // Languages: window rows all four, board rows English only, and all the board's own words.
-        const langs = sec === 'window' && !t.boardTable ? LANGS : ['en'];
+        // Languages: every row takes all four, window rows and board rows alike, and the board's own words. Board rows
+        // still show in English for now (ui() in the SDK and in board.js), but they're translated, ready for the Sheet.
+        const langs = LANGS;
         for (const l of langs) {
           if (v[l] === undefined) { problems.push(`${at(row.line)}: ${k} has no ${NAME[l]}.`); continue; }
           if (typeof v[l] !== 'string' && !(v[l] && typeof v[l] === 'object' && !Array.isArray(v[l]))) { problems.push(`${ln(l)}: ${k}’s ${NAME[l]} isn’t text in quotes.`); continue; }
           if (typeof v[l] === 'string' ? !v[l].trim() : Object.keys(v[l]).some(f => typeof v[l][f] !== 'string' || !v[l][f].trim())) problems.push(`${ln(l)}: ${k}’s ${NAME[l]} is empty.`);
-        }
-        if (sec === 'board' || t.boardTable) {
-          const extra = LANGS.filter(l => l !== 'en' && v[l] !== undefined);
-          if (extra.length) problems.push(t.boardTable ? `${ln(extra[0])}: ${k} has ${NAME[extra[0]]}. The board’s words are English for now.` : `${ln(extra[0])}: ${k} is a menu or title bar row. It takes English only for now.`);
         }
         const present = langs.filter(l => v[l] && (typeof v[l] === 'string' || typeof v[l] === 'object'));
         // Plural forms, exactly as each language needs them.
