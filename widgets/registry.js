@@ -200,7 +200,8 @@ self.BOARD21_WIDGETS = [
     permissions: []
   },
   {
-    // Students' votes are its content: no clash, so Board Sync keeps both. Not single: each window keeps its own votes.
+    // Students' votes, with the words they were cast for, are its content: no clash, so Board Sync keeps both. Not
+    // single: each window keeps its own votes.
     id: 'this-or-that',
     name: 'This or That',
     description: 'Ask the class to pick one of two.',

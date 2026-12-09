@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.08-6';
-  const BOARD_BUILD = '660e32cb';
+  const BOARD_BUILD = '9dd999ff';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -10570,15 +10570,17 @@
         return [['blue', 'history.line.zoneBlue'], ['green', 'history.line.zoneGreen'], ['yellow', 'history.line.zoneYellow'], ['red', 'history.line.zoneRed']]
           .filter(([k]) => Object.prototype.hasOwnProperty.call(n, k) && Number.isInteger(n[k]) && n[k] >= 1).map(([k, key]) => ui(key, { count: Math.min(n[k], 9999) })).join(', ');
       },
-      // Both cards' words and votes ("Dogs 14, Cats 11"), as the window showed them: whole numbers, 9999 at most. A word
-      // from one of its Ideas is in English here. An empty word is This or That. No votes, no line.
+      // Both cards' words and votes ("Dogs 14, Cats 11"), as the window showed them: whole numbers, 9999 at most. The
+      // words are the content's setup, or the config's when the content has none. A word from one of its Ideas is in
+      // English here. An empty word is This or That. No votes, no line.
       'this-or-that': (d, c) => {
         const n = v => (Number.isInteger(v) ? Math.min(9999, Math.max(0, v)) : 0), a = n(d && d.a), b = n(d && d.b);
         if (!a && !b) return '';
         const IDEAS = ['pets', 'seasons', 'lunch', 'story', 'fact', 'truefalse', 'agree', 'yesno', 'oddeven', 'living', 'solid', 'fiction'];
-        const idea = c && IDEAS.includes(c.idea) ? c.idea : 'pets';
+        const set = d.setup && typeof d.setup === 'object' && !Array.isArray(d.setup) ? d.setup : c;
+        const idea = set && IDEAS.includes(set.idea) ? set.idea : 'pets';
         const word = s => {
-          const w = c && c[s] && typeof c[s] === 'object' && typeof c[s].word === 'string' ? strOf(c[s].word) : null;
+          const w = set && set[s] && typeof set[s] === 'object' && typeof set[s].word === 'string' ? strOf(set[s].word) : null;
           return w === null ? ui(`history.line.tot.${idea}.${s}`) : w || ui(`history.line.tot.${s}`);
         };
         return [['a', a], ['b', b]].map(([s, count]) => ui('history.line.tot', { word: word(s), count })).join(', ');

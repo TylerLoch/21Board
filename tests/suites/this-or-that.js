@@ -2,7 +2,8 @@
 // Undo, a locked board, every size in every language, and what it saves.
 'use strict';
 module.exports = T => {
-  const { ok, freeBoard, lockBoard, unlockBoard, eventually, boardUp, ZC, setLanguage, wordsOf, leftovers, saveData, BASE } = T;
+  const { ok, freeBoard, lockBoard, unlockBoard, eventually, boardUp, ZC, setLanguage, wordsOf, leftovers, saveData, BASE,
+    syncDev, linkFolder, deliver, exchange, winList, copiesOf } = T;
   const K = 'this-or-that:1';
   const tf = (p, k = K) => p.frameLocator(`.win[data-ikey="${k}"] iframe`);
   // Zones' helpers, for this window.
@@ -63,8 +64,9 @@ module.exports = T => {
   };
   const tap = async (p, side, k = K) => { await tf(p, k).locator(`#face .card[data-side="${side}"] .tap`).click(); await p.waitForTimeout(450); };
   // (Edit… is in the menu only on the face, once the widget has said so: after Done or a restart, wait for it. If it
-  // still can't be chosen, say what the window and the menu showed.)
+  // still can't be chosen, say what the window and the menu showed. Already in Edit: nothing to do.)
   const openEdit = async (p, k = K) => {
+    if ((await look(p, k)).view === 'edit') return;
     await eventually(async () => /(^|\| )Edit…( \||$)/.test(await menuOf(p, k)));
     try { await choose(p, 'Edit…', k); } catch (e) {
       const open = await p.evaluate(() => { const m = document.getElementById('menu'); return m ? `${getComputedStyle(m).display}: ${m.textContent.replace(/\s+/g, ' ').slice(0, 160)}` : 'none'; });
@@ -72,7 +74,18 @@ module.exports = T => {
     }
     await eventually(async () => (await look(p, k)).view === 'edit'); await p.waitForTimeout(300);
   };
-  const done = async (p, k = K) => { await tf(p, k).locator('#done').click(); await p.waitForTimeout(500); };
+  // Done, until the face shows. (Done takes no press in the first moment after the view changes, a double touch's second
+  // touch: a press then, as after Escape in Ideas, is pressed again.) True once the face shows.
+  const done = async (p, k = K) => {
+    const shut = await eventually(async () => {
+      if ((await look(p, k)).view === 'face') return true;
+      await tf(p, k).locator('#done').click({ timeout: 3000 });
+      await p.waitForTimeout(400);
+      return (await look(p, k)).view === 'face';
+    }, 10000);
+    await p.waitForTimeout(100);
+    return shut;
+  };
   const typeIn = async (p, sel, text, k = K) => { await tf(p, k).locator(sel).fill(text); await p.waitForTimeout(150); };
   // The counts, typed in Edit as a teacher does.
   const seed = async (p, a, b, k = K) => { await openEdit(p, k); await typeIn(p, '#edit .card[data-side="a"] .num', String(a), k); await typeIn(p, '#edit .card[data-side="b"] .num', String(b), k); await done(p, k); };
@@ -171,7 +184,8 @@ module.exports = T => {
     x = await look(page);
     ok(x.counts.join() === '2,3', `Enter and Space on a card each vote once (${x.counts})`);
     const s = await saved(page);
-    ok(s && s.a === 2 && s.b === 3 && Array.isArray(s.undo) && s.undo.length === 5, `the counts and 5 steps for Undo are its content (${JSON.stringify(s)})`);
+    ok(s && s.a === 2 && s.b === 3 && Array.isArray(s.undo) && s.undo.length === 5 && s.setup && s.setup.idea === 'pets' && s.setup.question === null && s.setup.a.word === null,
+      `the counts, the setup they go with, and 5 steps for Undo are its content (${JSON.stringify(s)})`);
     ok(await menuOf(page, K) === MENU0.replace('Undo (off) | Start over (off)', 'Undo | Start over'), `Undo and Start over can now be chosen (${await menuOf(page, K)})`);
     await swatch(page, 'Purple and green');
     ok(await eventually(async () => ((await conf(page)) || {}).pair === 'pg') && (await menuOf(page, K)).endsWith('Colors | [Purple and green]'), `a swatch picks Purple and green, saved by its key, and its name shows below (${JSON.stringify(await conf(page))}; ${await menuOf(page, K)})`);
@@ -302,9 +316,10 @@ module.exports = T => {
     await typeIn(page, '#qin', '');
     await tf(page).locator('#qin').press('Enter'); await page.waitForTimeout(500);
     x = await look(page);
-    const c = await conf(page);
+    const c = await conf(page), cs = ((await saved(page)) || {}).setup;
     ok(x.view === 'face' && x.q === '' && x.names.join() === 'Dogs,Tacos' && x.faces[1] === pick && x.counts.join() === '2,0', `Enter in the empty question box closes Edit: no question line, Dogs and Tacos with its emoji, and Tacos, a new word, at 0 (${x.view}; “${x.q}”; ${x.names}; ${x.faces}; ${x.counts})`);
     ok(c && c.question === '' && c.a.word === null && c.b.word === 'Tacos' && c.b.emoji === pick && c.b.picked === true, `the setup is saved: no question, the idea's word for Dogs, Tacos as typed, and its picked emoji (${JSON.stringify(c)})`);
+    ok(cs && JSON.stringify(cs) === JSON.stringify({ idea: c.idea, question: c.question, a: c.a, b: c.b }), `the content keeps the same setup with its votes (${JSON.stringify(cs)})`);
     await openEdit(page);
     await typeIn(page, '#edit .card[data-side="a"] .word', '');
     await done(page);
@@ -334,9 +349,9 @@ module.exports = T => {
       `True or false fills the question, the words, and the emoji, sets both counts to 0, and goes back to Edit on Done (${JSON.stringify([x.qin, x.words, x.emo, x.nums, x.focus])})`);
     await done(page);
     x = await look(page);
-    const c = await conf(page);
-    ok(x.q === 'A spider has 8 legs.' && x.names.join() === 'True,False' && x.counts.join() === '0,0' && c.idea === 'truefalse' && c.question === null && c.a.word === null && c.b.word === null,
-      `Done: the face shows the pair, saved as its idea's key (${x.q}; ${x.names}; ${x.counts}; ${JSON.stringify(c)})`);
+    const c = await conf(page), s = await saved(page);
+    ok(x.q === 'A spider has 8 legs.' && x.names.join() === 'True,False' && x.counts.join() === '0,0' && c.idea === 'truefalse' && c.question === null && c.a.word === null && c.b.word === null
+      && s.setup.idea === 'truefalse' && s.setup.question === null && s.setup.a.word === null && s.a === 0, `Done: the face shows the pair, saved as its idea's key with its votes and in config (${x.q}; ${x.names}; ${x.counts}; ${JSON.stringify(c)}; ${JSON.stringify(s.setup)})`);
     await choose(page, 'Undo', K);
     x = await look(page);
     ok(x.q === 'Which pet is best?' && x.names.join() === 'Dogs,Cats' && x.faces.join() === '🐶,🐱' && x.counts.join() === '4,2', `one Undo brings back the old pair and its counts (${x.q}; ${x.names}; ${x.counts})`);
@@ -442,7 +457,7 @@ module.exports = T => {
           await page.keyboard.press('Escape'); await page.waitForTimeout(300);
           if (left.length) bad.push(`${where}: ${left.join(', ')}`);
         }
-        await done(page);
+        if (!(await done(page))) bad.push(`${where}: Done left Edit open`);
       }
       await sizeTo(page, K, 540, 360);
       const back = await problems(page);
@@ -479,8 +494,19 @@ module.exports = T => {
     ok(x.q === 'Which is better?' && x.names.join() === 'Dogs,Cats' && x.counts.join() === '3,2' && x.pct.join() === '60%,40%' && x.title === 'Paused' && menu.includes('✓ Pause voting | ✓ Show votes | ✓ Show percentages | ☐ Sound') && menu.endsWith('[Pink and teal]'),
       `a reload keeps the counts, the setup, and every switch (${x.q}; ${x.names}; ${x.counts}; ${x.pct}; ${x.title}; ${menu})`);
     const c = await conf(page), s = await saved(page);
-    ok(c.idea === 'pets' && c.question === 'Which is better?' && c.a.word === null && c.pair === 'pt' && c.paused === true && c.showPercent === true && c.sound === false && c.showVotes === true && s.a === 3 && s.b === 2,
-      `it saves keys, not words: the idea's key, the typed question, and the switches as its config; the counts as its content (${JSON.stringify(c)}; ${JSON.stringify(s)})`);
+    ok(c.idea === 'pets' && c.question === 'Which is better?' && c.a.word === null && c.pair === 'pt' && c.paused === true && c.showPercent === true && c.sound === false && c.showVotes === true && s.a === 3 && s.b === 2
+      && s.setup.idea === 'pets' && s.setup.question === 'Which is better?' && s.setup.a.word === null,
+      `it saves keys, not words: the counts with their setup as its content; the setup again and the switches as its config (${JSON.stringify(c)}; ${JSON.stringify(s)})`);
+    // A template carries config only: its window keeps the question, the words, the emoji, and the switches, at 0 votes.
+    const tpl = await page.evaluate(() => window.__board21.buildExport('template')), ti = tpl.instances.find(i => i.widgetId === 'this-or-that');
+    ok(!!ti && ti.data === null && !JSON.stringify(tpl).includes('"undo"'), `a template has no votes (${JSON.stringify(ti)})`);
+    await page.evaluate(f => window.__board21.applyImport(f, 'add'), tpl);
+    await must(connected(page, 'this-or-that:2'), 'the template’s window connecting');
+    await page.waitForTimeout(500);
+    const t2 = await look(page, 'this-or-that:2');
+    ok(t2.q === 'Which is better?' && t2.names.join() === 'Dogs,Cats' && t2.faces.join() === '🐶,🐱' && t2.counts.join() === '0,0' && t2.title === 'Paused',
+      `its window shows the question, the words, and the emoji, paused, at 0 votes (${t2.q}; ${t2.names}; ${t2.faces}; ${t2.counts}; ${t2.title})`);
+    await page.evaluate(() => window.__board21.closeWin('this-or-that:2')); await page.waitForTimeout(300);
     // An idea's words follow the window's language until they are edited.
     const ES = wordsOf('this-or-that', 'es');
     await choose(page, 'Pause voting', K);
@@ -504,10 +530,71 @@ module.exports = T => {
       H.excerptOf({ a: 3, b: 0 }, 'this-or-that', { idea: 'truefalse' }),
       H.excerptOf({ a: 5, b: 1 }, 'this-or-that', { idea: 'pets', a: { word: 'Wolves' }, b: { word: '' } }),
       H.excerptOf({ a: 0, b: 0, undo: [{ a: 1, b: 0 }] }, 'this-or-that', null),
-      H.excerptOf({ a: 'x', b: 1e9 }, 'this-or-that', { idea: 'nope' })]; });
-    ok(lines.join(' | ') === 'Dogs 14, Cats 11 | True 3, False 0 | Wolves 5, That 1 |  | Dogs 0, Cats 9999', `Board history's line: each card's word and count, in English, or none at 0 votes (${lines.join(' | ')})`);
+      H.excerptOf({ a: 'x', b: 1e9 }, 'this-or-that', { idea: 'nope' }),
+      H.excerptOf({ a: 2, b: 1, setup: { idea: 'yesno', question: null, a: { word: null }, b: { word: 'Nope' } } }, 'this-or-that', { idea: 'pets', a: { word: 'Wolves' } })]; });
+    ok(lines.join(' | ') === 'Dogs 14, Cats 11 | True 3, False 0 | Wolves 5, That 1 |  | Dogs 0, Cats 9999 | Yes 2, Nope 1',
+      `Board history's line: each card's word and count, in English, or none at 0 votes, with the words saved with the votes first (${lines.join(' | ')})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
+  }],
+
+  // Two devices on one folder. The laptop changes the setup in Edit while the class votes on the smartboard: each
+  // window's votes stay under the question and words they were cast for (TOT-5).
+  ['This or That: Board Sync keeps each window’s votes with its words', async (browser) => {
+    const errors = [];
+    const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
+    const ak = await A.p.evaluate(() => window.__board21.openWidget('this-or-that'));
+    await must(ak === K && connected(A.p, K), `This or That opening on the laptop as ${K}`);
+    await A.p.evaluate(k => window.__board21.setRect(k, { x: 40, y: 40, w: 540, h: 400 }), K); await A.p.waitForTimeout(600);
+    await tap(A.p, 'a'); await tap(A.p, 'a'); await tap(A.p, 'b');
+    await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
+    const bk = await B.p.evaluate(() => { for (const [k, i] of window.__board21.state.insts) if (i.widgetId === 'this-or-that' && i.open) return k; return null; });
+    await must(bk && connected(B.p, bk), 'the window opening on the smartboard');
+    await B.p.waitForTimeout(800);
+    // What each device shows, window by window: "question|words|counts", in order.
+    const shows = async p => {
+      const out = [];
+      for (const w of (await winList(p)).filter(w => w.widgetId === 'this-or-that' && w.open)) {
+        if (!(await connected(p, w.ikey, 8000))) { out.push(`${w.ikey} not connected`); continue; }
+        const x = await look(p, w.ikey);
+        out.push(`${x.q}|${x.names}|${x.counts}`);
+      }
+      return out.sort();
+    };
+    let b = await shows(B.p);
+    ok(b.join() === 'Which pet is best?|Dogs,Cats|2,1', `the laptop's votes arrive on the smartboard (${b.join(' + ')})`);
+    // A change on one device at a time: no clash, no copy.
+    await tap(B.p, 'b', bk); await tap(B.p, 'b', bk);
+    await exchange(A, B); await A.p.waitForTimeout(1500);
+    let a = await shows(A.p);
+    ok(a.join() === 'Which pet is best?|Dogs,Cats|2,3', `the smartboard's votes arrive on the laptop (${a.join(' + ')})`);
+    await openEdit(A.p); await typeIn(A.p, '#qin', 'Which pet is cutest?'); await done(A.p);
+    await exchange(A, B); await B.p.waitForTimeout(1500);
+    a = await shows(A.p); b = await shows(B.p);
+    ok(b.join() === 'Which pet is cutest?|Dogs,Cats|2,3' && b.join() === a.join() && !(await copiesOf(A.p)).length && !(await copiesOf(B.p)).length,
+      `the laptop's new question arrives on the smartboard over the same votes, with no copy (laptop: ${a.join(' + ')}; smartboard: ${b.join(' + ')})`);
+    // At once: Yes or no from Ideas on the laptop, and a vote for Dogs on the smartboard.
+    await openEdit(A.p);
+    await tf(A.p).locator('#ideas-btn').click(); await A.p.waitForTimeout(400);
+    await tf(A.p).locator('#ideas .idea[data-idea="yesno"]').click(); await A.p.waitForTimeout(400);
+    await done(A.p);
+    await tap(B.p, 'a', bk);
+    const LAPTOP = 'Are you ready?|Yes,No|0,0', BOARD = 'Which pet is cutest?|Dogs,Cats|3,3', fits = s => s === LAPTOP || s === BOARD;
+    await exchange(A, B); await A.p.waitForTimeout(1500);
+    a = await shows(A.p); b = await shows(B.p);
+    ok([...a, ...b].every(fits), `just after the merge, each window's votes are under the words they were cast for (laptop: ${a.join(' + ')}; smartboard: ${b.join(' + ')})`);
+    // (A copy waits for the device that made it to be idle: a few more rounds.)
+    for (let i = 0; i < 6 && !(a.length === 2 && a.join() === b.join()); i++) { await A.p.waitForTimeout(3000); await exchange(A, B); await A.p.waitForTimeout(1500); a = await shows(A.p); b = await shows(B.p); }
+    const copies = [(await copiesOf(A.p)).length, (await copiesOf(B.p)).length];
+    ok(a.join(' + ') === [BOARD, LAPTOP].sort().join(' + ') && b.join() === a.join() && copies.join() === '1,1',
+      `then both devices keep both, one in a copy: the smartboard's Dogs 3 and Cats 3, and the laptop's Yes 0 and No 0, each under its own words (laptop: ${a.join(' + ')}; smartboard: ${b.join(' + ')}; copies ${copies})`);
+    // A vote in each window on the laptop: each window's config, which a template carries, has the setup it shows again.
+    const wins = (await winList(A.p)).filter(w => w.widgetId === 'this-or-that' && w.open).map(w => w.ikey), same = [];
+    for (const k of wins) await tap(A.p, 'b', k);
+    for (const k of wins) { const c = await conf(A.p, k), s = await saved(A.p, k); same.push(!!c && !!s && JSON.stringify({ idea: c.idea, question: c.question, a: c.a, b: c.b }) === JSON.stringify(s.setup) ? 'same' : `${JSON.stringify(c)} / ${JSON.stringify(s)}`); }
+    ok(same.join() === 'same,same', `after a vote in each window, each window's config keeps the setup it shows, for a template (${same.join(' | ')})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await A.c.close(); await B.c.close();
   }]
   ];
 };

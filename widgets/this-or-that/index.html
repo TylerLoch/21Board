@@ -238,11 +238,18 @@
     </div>
   </template>
 <script>
-  // Content (Board21.save): { a, b, undo }
+  // Content (Board21.save): { a, b, setup, undo }
   //   a, b    each card's votes, a whole number from 0 to 9999. The class's votes are content: templates never carry them.
+  //   setup   the question, words, and emoji these votes were cast for: { idea, question, a, b }, as in config. Kept
+  //           with the votes, so Board Sync never puts one device's votes under another's words: a change on both
+  //           devices is one clash, and each window it keeps has its own words and votes. Content saved without it
+  //           shows its config's.
   //   undo    what each of the last 20 changes took away, oldest first: { a, b } for a vote or a Start over, and
-  //           { a, b, setup } for a visit to Edit, its setup as below.
+  //           { a, b, setup } for a visit to Edit.
   // Config (Board21.saveConfig): { idea, question, a, b, pair, paused, showVotes, showPercent, sound }
+  //   idea, question, a, b: a copy of the content's setup, for templates, which carry config only. A window with no
+  //             setup in its content yet, such as one from a template, shows it. Saved again at the next change
+  //             whenever it differs.
   //   idea      the ready-made pair the words and emoji come from, by its key, such as 'pets'.
   //   question  null: the idea's, in the window's language. '': none. Else the question as typed.
   //   a, b      each card: { word, emoji, picked }. word null: the idea's, in the window's language. '': none, so the
@@ -296,22 +303,34 @@
       if (u.setup && typeof u.setup === 'object') s.setup = readSetup(u.setup);
       return s;
     }) : [];
-    return { a: whole(d.a), b: whole(d.b), undo };
+    return { a: whole(d.a), b: whole(d.b), setup: d.setup && typeof d.setup === 'object' && !Array.isArray(d.setup) ? readSetup(d.setup) : null, undo };
   }
   let state = readState(null);
   let config = readConfig(null);
   let locked = false, view = 'face';
-  const save = () => Promise.resolve(Board21.save(state)).catch(() => {});   // (21Board keeps trying by itself)
-  const saveConfig = () => Promise.resolve(Board21.saveConfig(config)).catch(() => {});
   const setupOf = c => clone({ idea: c.idea, question: c.question, a: c.a, b: c.b });
+  // The setup the votes go with: the content's, else the config's until the content has its own.
+  const cur = () => state.setup || config;
+  function own() { if (!state.setup) state.setup = setupOf(config); return state.setup; }
+  const keep = p => Promise.resolve(p).catch(() => {});   // (21Board keeps trying by itself)
+  // The votes are saved with their setup, and the config's copy follows it.
+  function save() {
+    const setup = own();
+    keep(Board21.save({ a: state.a, b: state.b, setup, undo: state.undo }));
+    if (JSON.stringify(setupOf(config)) !== JSON.stringify(setup)) saveConfig();
+  }
+  function saveConfig() {
+    if (state.setup) Object.assign(config, setupOf(state.setup));
+    keep(Board21.saveConfig(config));
+  }
 
   // What the cards show: an idea's words in the window's language, or what the teacher typed. An empty word shows This
   // or That.
-  const ideaWord = (s, c = config) => t(`idea.${c.idea}.${s}`);
-  const wordOf = (s, c = config) => (c[s].word === null ? ideaWord(s, c) : c[s].word.trim());
+  const ideaWord = (s, c = cur()) => t(`idea.${c.idea}.${s}`);
+  const wordOf = (s, c = cur()) => (c[s].word === null ? ideaWord(s, c) : c[s].word.trim());
   const shownWord = s => wordOf(s) || t('word.' + s);
-  const emojiOf = (s, c = config) => c[s].emoji || IDEA[c.idea].emoji[s];
-  const questionOf = (c = config) => (c.question === null ? t(`idea.${c.idea}.q`) : c.question.trim());
+  const emojiOf = (s, c = cur()) => c[s].emoji || IDEA[c.idea].emoji[s];
+  const questionOf = (c = cur()) => (c.question === null ? t(`idea.${c.idea}.q`) : c.question.trim());
 
   // ---- Every change to the votes keeps the votes before it for Undo, and is saved
   function change(fn) {
@@ -319,7 +338,7 @@
     fn(next);
     next.a = whole(next.a); next.b = whole(next.b);
     if (next.a === before.a && next.b === before.b) return false;
-    state = { a: next.a, b: next.b, undo: state.undo.concat([before]).slice(-KEEP) };
+    state = { a: next.a, b: next.b, setup: state.setup, undo: state.undo.concat([before]).slice(-KEEP) };
     stopReveal(); revealed = false;
     save(); render();
     return true;
@@ -329,8 +348,7 @@
     if (locked || !state.undo.length || now() - undoAt < GUARD) return;   // (a double touch takes back one change, not two)
     undoAt = now();
     const rest = state.undo.slice(), u = rest.pop();
-    state = { a: u.a, b: u.b, undo: rest };
-    if (u.setup) { Object.assign(config, clone(u.setup)); saveConfig(); }
+    state = { a: u.a, b: u.b, setup: u.setup ? setupOf(u.setup) : state.setup, undo: rest };
     stopReveal(); revealed = false;
     save(); render(); fit();
     say(t('say.undone'));
@@ -623,7 +641,7 @@
     if (locked || view !== 'face') return;
     for (const id of [...press.keys()]) drop(id);
     stopReveal();
-    ed = { snap: { a: state.a, b: state.b, setup: setupOf(config) }, base: baseOf(), zeroed: { a: false, b: false }, kept: { a: 0, b: 0 }, touched: { a: false, b: false },
+    ed = { snap: { a: state.a, b: state.b, setup: setupOf(cur()) }, base: baseOf(), zeroed: { a: false, b: false }, kept: { a: 0, b: 0 }, touched: { a: false, b: false },
       peek: { a: false, b: false }, timers: {}, wait: {}, marked: false };
     setView('edit');
     fillEdit(true);
@@ -638,7 +656,7 @@
   function begin() {
     if (!ed || ed.marked) return;
     ed.marked = true;
-    state = { a: state.a, b: state.b, undo: state.undo.concat([ed.snap]) };
+    state = { a: state.a, b: state.b, setup: state.setup, undo: state.undo.concat([ed.snap]) };
     save();
   }
   function closeEdit() {
@@ -646,12 +664,12 @@
     // A word's emoji still to come comes now (an emoji is suggested once typing stops).
     for (const s of SIDES) { clearTimeout(ed.timers[s]); if (ed.wait[s]) suggest(s, ed.wait[s]); }
     stopRepeat();
-    const snap = ed.snap, was = JSON.stringify(snap), is = JSON.stringify({ a: state.a, b: state.b, setup: setupOf(config) });
+    const snap = ed.snap, was = JSON.stringify(snap), is = JSON.stringify({ a: state.a, b: state.b, setup: setupOf(cur()) });
     const last = state.undo[state.undo.length - 1], kept = ed.marked && !!last && (last === snap || JSON.stringify(last) === was);
     let undo = state.undo;
     if (is !== was && !kept) undo = undo.concat([snap]);
     else if (is === was && kept) undo = undo.slice(0, -1);
-    if (undo !== state.undo || undo.length > KEEP) { state = { a: state.a, b: state.b, undo: undo.slice(-KEEP) }; save(); }
+    if (undo !== state.undo || undo.length > KEEP) { state = { a: state.a, b: state.b, setup: state.setup, undo: undo.slice(-KEEP) }; save(); }
     ed = null;
     for (const el of document.querySelectorAll('.held')) el.classList.remove('held');
     if (document.activeElement && $('edit').contains(document.activeElement) || $('ideas').contains(document.activeElement)) document.activeElement.blur();
@@ -689,35 +707,36 @@
     n = whole(n);
     if (state[s] === n) return;
     begin();
-    state = { a: state.a, b: state.b, undo: state.undo, [s]: n };
+    state = { a: state.a, b: state.b, setup: state.setup, undo: state.undo, [s]: n };
     save(); render();
   }
   // A word typed: saved as typed (null when it's the idea's word), its votes as above, and, until the teacher picks an
   // emoji, the emoji for it: the idea's at once for the idea's word, and for another word once typing stops.
   function typed(s) {
     begin();
-    const c = edit[s], one = c.word.value.replace(/[\r\n]+/g, ' ');
+    const S = own(), c = edit[s], one = c.word.value.replace(/[\r\n]+/g, ' ');
     if (one !== c.word.value) c.word.value = one;
     const w = one.trim().slice(0, MAX_W);
-    config[s].word = w === ideaWord(s) ? null : w;
+    S[s].word = w === ideaWord(s) ? null : w;
     const same = norm(w) === ed.base[s].word;
     if (!same && !ed.zeroed[s]) { ed.zeroed[s] = true; ed.kept[s] = state[s]; ed.touched[s] = false; setCount(s, 0); }
     else if (same && ed.zeroed[s]) { ed.zeroed[s] = false; if (!ed.touched[s]) setCount(s, ed.kept[s]); }
     clearTimeout(ed.timers[s]); delete ed.wait[s];
-    if (!config[s].picked && config[s].word === null) config[s].emoji = null;
-    saveConfig(); render(); fitEdit();
-    if (config[s].picked || config[s].word === null) return;
-    ed.wait[s] = { word: config[s].word, fresh: ed.zeroed[s] };
+    if (!S[s].picked && S[s].word === null) S[s].emoji = null;
+    save(); render(); fitEdit();
+    if (S[s].picked || S[s].word === null) return;
+    ed.wait[s] = { word: S[s].word, fresh: ed.zeroed[s] };
     ed.timers[s] = setTimeout(() => { const w = ed && ed.wait[s]; if (!w) return; delete ed.wait[s]; suggest(s, w); }, 400);
   }
   // The emoji for a typed word, if it's still the word and the teacher hasn't picked one. None found: ✨ for a new word.
   async function suggest(s, { word, fresh }) {
     let e = null;
     if (word.replace(/\s+/g, '').length >= 3) try { e = await Board21.suggestEmoji(word); } catch (err) { e = null; }
-    if (config[s].picked || config[s].word !== word) return;
+    const S = cur();
+    if (S[s].picked || S[s].word !== word) return;
     if (!e) { if (!fresh || !word) return; e = '✨'; }
-    if (config[s].emoji === e) return;
-    config[s].emoji = e; saveConfig(); render();
+    if (S[s].emoji === e) return;
+    own()[s].emoji = e; save(); render();
   }
   function bump(s, by) {
     if (!ed || !config.showVotes && !ed.peek[s]) return;
@@ -741,8 +760,9 @@
       try { v = await Board21.pickEmoji({ value: emojiOf(s), title: t('emoji.label', { word }), search: wordOf(s) }); } catch (e) { v = null; }
       if (!v || ed !== mine) return;
       begin();
-      config[s].emoji = v; config[s].picked = true;
-      saveConfig(); render();
+      const S = own();
+      S[s].emoji = v; S[s].picked = true;
+      save(); render();
     });
     for (const [b, by] of [[c.minus, -1], [c.plus, 1]]) {
       // − and +: once on a press, then again and again while held. The keyboard: a click with no press before it.
@@ -754,7 +774,7 @@
       });
       b.addEventListener('click', e => { if (e.detail === 0 && !b.disabled) bump(s, by); });
     }
-    c.num.addEventListener('focus', () => { c.num.value = String(state[s]); setTimeout(() => c.num.select(), 0); });
+    c.num.addEventListener('focus', () => { c.num.value = String(state[s]); selectAll(c.num); });
     c.num.addEventListener('input', () => {
       const dg = c.num.value.replace(/\D/g, '').slice(0, 4);
       if (dg !== c.num.value) c.num.value = dg;
@@ -777,9 +797,9 @@
   $('qin').addEventListener('input', () => {
     if (!ed) return;
     begin();
-    const q = $('qin').value.replace(/[\r\n]+/g, ' ').trim().slice(0, MAX_Q);
-    config.question = q === t(`idea.${config.idea}.q`) ? null : q;
-    saveConfig(); render(); fitEdit();
+    const q = $('qin').value.replace(/[\r\n]+/g, ' ').trim().slice(0, MAX_Q), S = own();
+    S.question = q === t(`idea.${S.idea}.q`) ? null : q;
+    save(); render(); fitEdit();
   });
   $('qin').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); closeEdit(); } });
   $('done').addEventListener('click', () => { if (!settling()) closeEdit(); });
@@ -787,8 +807,20 @@
   addEventListener('focusin', e => {
     for (const el of document.querySelectorAll('.held')) if (el !== e.target) el.classList.remove('held');
     const w = e.target;
-    if (w.classList && w.classList.contains('word') && !w.dataset.seen) { w.dataset.seen = '1'; setTimeout(() => { if (document.activeElement === w) w.select(); }, 0); }
+    if (w.classList && w.classList.contains('word') && !w.dataset.seen) { w.dataset.seen = '1'; selectAll(w); }
   });
+  // A box takes focus with all its text selected, so what's typed replaces it: at once, and again on the click that put
+  // it in focus, which places the caret. That click comes before any key typed after it, even in a busy window (a
+  // timer can come after the first key, and select it).
+  let fresh = null;   // { box, was }: the box just put in focus, until the next press or key
+  function selectAll(box) { box.select(); fresh = { box, was: box.value }; }
+  addEventListener('pointerdown', () => { fresh = null; }, true);   // (before the focus it brings)
+  addEventListener('keydown', () => { fresh = null; }, true);
+  addEventListener('click', e => {
+    const f = fresh;
+    fresh = null;
+    if (f && e.target === f.box && document.activeElement === f.box && f.box.value === f.was) f.box.select();
+  }, true);
 
   // ---- Ideas: a pair fills the question, both words, and both emoji, and starts both cards at 0
   for (const i of IDEAS) {
@@ -805,7 +837,7 @@
     if (!ed || settling()) return;
     setView('ideas');
     $('idea-grid').scrollTop = 0;
-    if ($('ideas-btn').matches(':focus-visible')) ($('idea-grid').querySelector(`[data-idea="${config.idea}"]`) || $('idea-grid').firstElementChild).focus();
+    if ($('ideas-btn').matches(':focus-visible')) ($('idea-grid').querySelector(`[data-idea="${cur().idea}"]`) || $('idea-grid').firstElementChild).focus();
   }
   function backToEdit(focus) {
     setView('edit');
@@ -818,11 +850,12 @@
     begin();
     for (const s of SIDES) clearTimeout(ed.timers[s]);
     ed.wait = {};
-    config.idea = key; config.question = null;
-    for (const s of SIDES) { config[s] = { word: null, emoji: null, picked: false }; edit[s].word.removeAttribute('data-seen'); }
-    state = { a: 0, b: 0, undo: state.undo };
+    const S = own();
+    S.idea = key; S.question = null;
+    for (const s of SIDES) { S[s] = { word: null, emoji: null, picked: false }; edit[s].word.removeAttribute('data-seen'); }
+    state = { a: 0, b: 0, setup: S, undo: state.undo };
     ed.base = baseOf(); ed.zeroed = { a: false, b: false }; ed.touched = { a: false, b: false };
-    save(); saveConfig();
+    save();
     backToEdit($('done'));
     render();
   }
