@@ -1,6 +1,6 @@
 // 21Board apps: every word a widget's own app shows around it, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
-// board: the list, Settings, and messages. English for now.
+// board: the list, Settings, and messages. All four languages, shown in English for now.
 // Change any text in quotes. Keep {name} as it is. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {

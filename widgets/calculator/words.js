@@ -1,6 +1,6 @@
 // Calculator: every word it shows or says, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window’s language.
-// board: menu rows. English for now.
+// board: menu rows. All four languages, shown in English for now.
 // Messages, In words, and what a screen reader hears come from the rows that start with err., need., say., and word.
 // The math stays as it is in every language: digits, a point for decimals, a comma for thousands, AC, ans, R, π, and %.
 // Change any text in quotes. Keep {n}, {total}, {x}, and the other names in braces as they are. Rules: docs/TRANSLATING.md.

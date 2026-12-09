@@ -88,8 +88,8 @@ The template also has a words table, so its window comes in four languages. See 
    events) can come from a `.21board` file someone imported. Check types and ranges before you use
    them. Put them on the page as text (`textContent`, `setAttribute`), never as HTML (`innerHTML`).
 10. **Four languages.** Every word a window shows comes from your words table, in English, Spanish, Russian, and
-    Ukrainian. Menu rows and title bar words are English for now. Numbers always use English rules. Save keys in
-    data and config, never the words shown. Never use a translation service.
+    Ukrainian. Menu rows and title bar words too, though they show English for now. Numbers always use English
+    rules. Save keys in data and config, never the words shown. Never use a translation service.
 
 ---
 
@@ -522,13 +522,17 @@ Board21.words({
       uk: 'Додати хвилину' }
   },
   board: {
-    'title.timesUp': { note: 'Title bar when the time is up. The title bar pulses then.', en: 'Time’s up' }
+    'title.timesUp': { note: 'Title bar when the time is up. The title bar pulses then.',
+      en: 'Time’s up',
+      es: 'Se acabó el tiempo',
+      ru: 'Время вышло',
+      uk: 'Час вийшов' }
   }
 });
 ```
 
 - `window` rows are the words inside the window. Each needs all four languages.
-- `board` rows are menu rows and title bar words. They need only `en`, and stay English for now.
+- `board` rows are menu rows and title bar words. Each needs all four languages too. They show English for now.
 - `note` tells a translator where the words show and who reads them. `max` is the most characters the spot holds, in
   every language. `fill` gives each placeholder's longest value, for `max`. `to: 'teacher'` marks words only the
   teacher sees.

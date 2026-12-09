@@ -1,6 +1,6 @@
 // Calendar: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
-// board: menu rows and the title bar. English for now.
+// board: menu rows and the title bar. All four languages, shown in English for now.
 // The month, the days of the week, and each day's name come from the browser, in the window's language.
 // Change any text in quotes. Rules: docs/TRANSLATING.md.
 Board21.words({

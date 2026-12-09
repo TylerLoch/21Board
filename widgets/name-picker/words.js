@@ -1,6 +1,6 @@
 // Name Picker: every word it shows, in English, Spanish, Russian, and Ukrainian. Its pick styles use it too.
 // window: inside the window. It follows the window's language.
-// board: menu rows. English for now.
+// board: menu rows. All four languages, shown in English for now.
 // The names a teacher types are never translated.
 // Change any text in quotes. Keep {n}, {total}, {size}, {lo}, {hi}, {name}, {names}, {a}, and {b} as they are.
 // Rules: docs/TRANSLATING.md.

@@ -1,6 +1,6 @@
 // Player: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
-// board: menu rows. English for now.
+// board: menu rows. All four languages, shown in English for now.
 // A video's title and link, and the names YouTube, Google Drive, Vimeo, Google Slides, Google Docs, Google Sheets,
 // Google Drawings, and Google Forms, stay as they are. So do the names under Paste link: YouTube, Drive, Vimeo, Slides,
 // and Docs. So does a video file's or a PDF's name. PDF stays PDF.

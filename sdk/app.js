@@ -27,7 +27,7 @@
  *   - Its own work: IndexedDB 21Board-apps, apart from the board's (docs/DATA-FORMAT.md, "21Board apps"). Each window
  *     holds a Web Lock for its number, so a second window takes the next free number and its own work.
  *   - The board's one service worker, for the offline copy and updates.
- * Its words are sdk/app-words.js, a words table: board rows (English for now) shown with ui(), window rows with t().
+ * Its words are sdk/app-words.js, a words table: board rows (shown in English for now) with ui(), window rows with t().
  */
 (function () {
   'use strict';

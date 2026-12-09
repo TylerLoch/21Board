@@ -1,6 +1,6 @@
 // Task Timer: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
-// board: the title bar, the menu, and the message it shows on the board. English for now.
+// board: the title bar, the menu, and the message it shows on the board. All four languages, shown in English for now.
 // Activity names typed by the teacher stay as typed. A picture card's name is in widgets/cards.js, shared with First/Then.
 // Change any text in quotes. Keep {name}, {time}, and {n} as they are. Rules: docs/TRANSLATING.md.
 Board21.words({

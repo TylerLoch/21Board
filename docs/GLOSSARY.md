@@ -65,11 +65,14 @@ student pages ("Muestra tus ideas. Show your thinking", "Dibuja Draw", ADM3-ES p
 
 ## Choices for the board
 
-**"You" to a student.** The interface and menus stay English for now, so translated text speaks to
-children. Use the singular informal: *tú* (es), *ты* (ru), *ти* (uk). That matches Amplify's student pages
-and how Russian and Ukrainian children's material talks to a child. Never *vosotros*. When a line clearly
-speaks to the whole class, use the plural: *ustedes* ("¡Fórmense!"), *вы* ("Постройтесь"), *ви*
-("Шикуйтеся"). Example lines: "Toma agua", "Попей воды", "Попий води".
+**"You" to a student.** Text inside a window speaks to children. Use the singular informal: *tú* (es), *ты* (ru),
+*ти* (uk). That matches Amplify's student pages and how Russian and Ukrainian children's material talks to a child.
+Never *vosotros*. When a line clearly speaks to the whole class, use the plural: *ustedes* ("¡Fórmense!"), *вы*
+("Постройтесь"), *ви* ("Шикуйтеся"). Example lines: "Toma agua", "Попей воды", "Попий води".
+
+**"You" to the teacher.** Menus, title bars, and the board's own words speak to the teacher, unless a note says the
+class reads them. Spanish takes *tú*. Russian and Ukrainian take *вы* and *ви*, lowercase, or leave "you" out. They
+show English for now.
 
 **Buttons.** Spanish takes the infinitive (Iniciar, Pausar, Reanudar, Restablecer), as Apple's es-MX
 Clock does. Russian and Ukrainian take a short noun or infinitive (Старт, Стоп, Пауза; Продолжить /

@@ -85,11 +85,27 @@ Board21.words({
       uk: 'Відняти хвилину' }
   },
   board: {
-    'title.done': { note: 'Title bar when the time is up.', en: 'Done!' },
+    'title.done': { note: 'Title bar when the time is up.',
+      en: 'Done!',
+      es: '¡Listo!',
+      ru: 'Готово!',
+      uk: 'Готово!' },
 
-    'sound.beep': { en: 'Beep' },
-    'sound.chime': { en: 'Chime' },
-    warn: { note: 'Menu heading over the warning choices.', en: 'Warning' }
+    'sound.beep': {
+      en: 'Beep',
+      es: 'Pitido',
+      ru: 'Писк',
+      uk: 'Писк' },
+    'sound.chime': {
+      en: 'Chime',
+      es: 'Campanita',
+      ru: 'Звон',
+      uk: 'Дзвін' },
+    warn: { note: 'Menu heading over the warning choices.',
+      en: 'Warning',
+      es: 'Aviso',
+      ru: 'Предупреждение',
+      uk: 'Попередження' }
   },
   dynamic: ['sound.']
 });
@@ -182,8 +198,8 @@ const BITES = [
   ['a field a row doesn’t take', FIX, t => swap(t, 'max: 6,', 'mx: 6,'), t => `${FIX} line ${lineOf(t, "'chip.min'")}: chip.min has “mx”. A row takes note, max, fill, to, and its languages.`],
   ['a missing language', FIX, t => swap(t, "      ru: '{n} мин',\n", ''), t => `${FIX} line ${lineOf(t, "'chip.min'")}: chip.min has no Russian.`],
   ['an empty language', FIX, t => swap(t, "es: '{n} min',", "es: '',"), t => `${FIX} line ${lineOf(t, "es: '',")}: chip.min’s Spanish is empty.`],
-  ['a board row with Russian', FIX, t => swap(t, "en: 'Done!' }", "en: 'Done!', ru: 'Готово!' }"), t => `${FIX} line ${lineOf(t, "'title.done'")}: title.done is a menu or title bar row. It takes English only for now.`],
-  ['a board row without braces', FIX, t => swap(t, "'sound.chime': { en: 'Chime' }", "'sound.chime': 'Chime'"), t => `${FIX} line ${lineOf(t, "'sound.chime'")}: sound.chime needs braces: { en: … }.`],
+  ['a board row with no Russian', FIX, t => swap(t, "      ru: 'Готово!',\n", ''), t => `${FIX} line ${lineOf(t, "'title.done'")}: title.done has no Russian.`],
+  ['a board row without braces', FIX, t => swap(t, "'sound.chime': {\n      en: 'Chime',\n      es: 'Campanita',\n      ru: 'Звон',\n      uk: 'Дзвін' }", "'sound.chime': 'Chime'"), t => `${FIX} line ${lineOf(t, "'sound.chime'")}: sound.chime needs braces: { en: …, es: …, ru: …, uk: … }.`],
   ['a window row without braces', FIX, t => swap(t, '    minus: {', "    'chip.more': 'More',\n    minus: {"), t => `${FIX} line ${lineOf(t, "'chip.more'")}: chip.more needs braces: { en: …, es: …, ru: …, uk: … }.`],
   ['plural forms missing', FIX, t => swap(t, "ru: { one: '{n} минута', few: '{n} минуты', ", "ru: { one: '{n} минута', "), t => `${FIX} line ${lineOf(t, "ru: { one: '{n} минута'")}: chip.label in Russian needs one, few, many, and other.`],
   ['a plural form too many', FIX, t => swap(t, "en: { one: '{n} minute', other", "en: { one: '{n} minute', few: '{n} minutes', other"), t => `${FIX} line ${lineOf(t, "few: '{n} minutes'")}: chip.label in English has few. English uses one and other.`],
@@ -238,14 +254,14 @@ test('never words: only at a word’s start, in their own language', () => {
   const hit = r.problems.filter(p => /Never use it/.test(p));
   yes(!hit.length, hit.join('\n'));
 });
-// The apps' words (sdk/app-words.js) are a table too: a board row there takes English only, as a widget's does.
-test('the apps’ words: a board row with Spanish is turned away, with its file and line', () => {
+// The apps' words (sdk/app-words.js) are a table too: a board row there takes all four languages, as a widget's does.
+test('the apps’ words: a board row with no Spanish is turned away, with its file and line', () => {
   need();
-  const file = 'sdk/app-words.js', text = read(file), at = text.indexOf("en: 'Window menu'");
-  yes(at > 0, `${file} has its menu row`);
-  const broken = text.slice(0, at) + "es: 'Menú de la ventana', " + text.slice(at);
+  const file = 'sdk/app-words.js', text = read(file), at = text.indexOf("en: 'Window menu',"), es = text.indexOf('\n      es: ', at);
+  yes(at > 0 && es > at, `${file} has its menu row, in Spanish`);
+  const broken = text.slice(0, es) + text.slice(text.indexOf('\n', es + 1));
   const r = W.check({ files: { [file]: broken } });
-  const want = `${file} line ${lineOf(broken, "es: 'Menú de la ventana'")}: menu is a menu or title bar row. It takes English only for now.`;
+  const want = `${file} line ${lineOf(broken, "menu: { note: 'Tooltip")}: menu has no Spanish.`;
   yes(r.problems.includes(want), `want “${want}” in:\n${r.problems.join('\n') || '(no problems)'}`);
 });
 // The picture cards (widgets/cards.js) are a table too, checked once for every widget that loads them.
@@ -364,24 +380,69 @@ self.BOARD21_WORDS = {
   board: {
     // ---- The Widget Picker.
     'picker.title': { note: 'Heading over the Widget Picker.',
-      en: 'Widgets' },
+      en: 'Widgets',
+      es: 'Widgets',
+      ru: 'Виджеты',
+      uk: 'Віджети' },
     'picker.count': { note: 'How many widgets the board has.',
-      en: { one: '{n} widget', other: '{n} widgets' } },
-    'picker.help': { en: 'Tap a widget to add it. <b>Hold</b> to pin it.' },
-    'picker.lock': { en: 'Lock' },
+      en: { one: '{n} widget', other: '{n} widgets' },
+      es: { one: '{n} widget', other: '{n} widgets' },
+      ru: { one: '{n} виджет', few: '{n} виджета', many: '{n} виджетов', other: '{n} виджета' },
+      uk: { one: '{n} віджет', few: '{n} віджети', many: '{n} віджетів', other: '{n} віджета' } },
+    'picker.help': {
+      en: 'Tap a widget to add it. <b>Hold</b> to pin it.',
+      es: 'Toca un widget para agregarlo. <b>Mantén presionado</b> para fijarlo.',
+      ru: 'Нажмите на виджет, чтобы добавить его. <b>Удерживайте</b>, чтобы закрепить.',
+      uk: 'Торкніться віджета, щоб додати його. <b>Утримуйте</b>, щоб закріпити.' },
+    'picker.lock': {
+      en: 'Lock',
+      es: 'Bloquear',
+      ru: 'Заблокировать',
+      uk: 'Заблокувати' },
 
     // ---- The empty board.
-    'desk.tap': { en: 'Tap {icon} in either bottom corner to open a widget.' },
-    'desk.rescue': { en: 'Windows gone? {go}' },
-    'desk.rescueGo': { en: 'Go back to an earlier version' },
-    'look.dark': { en: 'Dark' },
-    'look.light': { en: 'Light' },
+    'desk.tap': {
+      en: 'Tap {icon} in either bottom corner to open a widget.',
+      es: 'Toca {icon} en cualquier esquina de abajo para abrir un widget.',
+      ru: 'Нажмите {icon} в любом нижнем углу, чтобы открыть виджет.',
+      uk: 'Торкніться {icon} у будь-якому нижньому куті, щоб відкрити віджет.' },
+    'desk.rescue': {
+      en: 'Windows gone? {go}',
+      es: '¿No ves las ventanas? {go}',
+      ru: 'Окна пропали? {go}',
+      uk: 'Вікна зникли? {go}' },
+    'desk.rescueGo': {
+      en: 'Go back to an earlier version',
+      es: 'Volver a una versión anterior',
+      ru: 'Вернуться к прежней версии',
+      uk: 'Повернутися до попередньої версії' },
+    'look.dark': {
+      en: 'Dark',
+      es: 'Oscuro',
+      ru: 'Тёмный',
+      uk: 'Темний' },
+    'look.light': {
+      en: 'Light',
+      es: 'Claro',
+      ru: 'Светлый',
+      uk: 'Світлий' },
 
     // ---- Messages.
     'startup.fail': { note: 'Shown when the board can’t start.',
-      en: 'Something went wrong.' },
-    'toast.saved': { en: 'Saved {name}.' },
-    'offline.notYet': { en: 'Not available offline yet' }
+      en: 'Something went wrong.',
+      es: 'Algo salió mal.',
+      ru: 'Что-то пошло не так.',
+      uk: 'Щось пішло не так.' },
+    'toast.saved': {
+      en: 'Saved {name}.',
+      es: 'Se guardó {name}.',
+      ru: 'Сохранено: {name}.',
+      uk: 'Збережено: {name}.' },
+    'offline.notYet': {
+      en: 'Not available offline yet',
+      es: 'Aún no funciona sin conexión',
+      ru: 'Пока не работает офлайн',
+      uk: 'Поки не працює офлайн' }
   },
   dynamic: ['look.']
 };
@@ -442,12 +503,12 @@ test('the board fixture alone has no problems', () => {
 const twin = key => { const text = read('sdk/app-words.js'); return swap(text, "The board\\'s windows say the same.", `Same as the board’s ${key}.`); };
 const BOARD_BITES = [
   ['ui() with no row', 'board.js', t => swap(t, "ui('picker.title')", "ui('picker.nope')"), t => `board.js line ${lineOf(t, 'picker.nope')}: no row for picker.nope.`],
-  ['a row nobody uses', BW, t => swap(t, "    'picker.lock': { en: 'Lock' },\n", "    'picker.lock': { en: 'Lock' },\n    'picker.extra': { en: 'More' },\n"), t => `${BW} line ${lineOf(t, "'picker.extra'")}: picker.extra isn’t used. Remove it, or add its prefix to dynamic.`],
-  ['a window section', BW, t => swap(t, '  board: {\n', "  window: {\n    'picker.more': { en: 'More' }\n  },\n  board: {\n"), t => `${BW} line ${lineOf(t, 'window:')}: the board’s words are English for now. Put them in board, not window.`],
-  ['a row with Spanish', BW, t => swap(t, "'picker.lock': { en: 'Lock' }", "'picker.lock': { en: 'Lock', es: 'Bloquear' }"), t => `${BW} line ${lineOf(t, "es: 'Bloquear'")}: picker.lock has Spanish. The board’s words are English for now.`],
+  ['a row nobody uses', BW, t => swap(t, "      uk: 'Заблокувати' },\n", "      uk: 'Заблокувати' },\n    'picker.extra': {\n      en: 'More',\n      es: 'Más',\n      ru: 'Ещё',\n      uk: 'Ще' },\n"), t => `${BW} line ${lineOf(t, "'picker.extra'")}: picker.extra isn’t used. Remove it, or add its prefix to dynamic.`],
+  ['a window section', BW, t => swap(t, '  board: {\n', "  window: {\n    'picker.more': { en: 'More' }\n  },\n  board: {\n"), t => `${BW} line ${lineOf(t, 'window:')}: the board’s own words are board rows. Put them in board, not window.`],
+  ['a row with no Spanish', BW, t => swap(t, "      es: 'Bloquear',\n", ''), t => `${BW} line ${lineOf(t, "'picker.lock'")}: picker.lock has no Spanish.`],
   ['a key with an unknown area', BW, t => swap(t, "'toast.saved':", "'note.saved':"), t => `${BW} line ${lineOf(t, "'note.saved'")}: note.saved needs one of the board’s areas first, such as common or picker. BOARD_AREAS in tools/words.js lists them.`],
   ['a plural row with no other', BW, t => swap(t, "en: { one: '{n} widget', other: '{n} widgets' }", "en: { one: '{n} widget' }"), t => `${BW} line ${lineOf(t, "en: { one: '{n} widget' }")}: picker.count in English needs one and other.`],
-  ['a board table not laid out', BW, t => swap(t, "'look.dark': { en: 'Dark' },", "'look.dark': {en: 'Dark'},"), () => `${BW} isn’t laid out. Run node tools/words.js --format.`],
+  ['a board table not laid out', BW, t => swap(t, "'look.dark': {\n      en: 'Dark',", "'look.dark': {en: 'Dark',"), () => `${BW} isn’t laid out. Run node tools/words.js --format.`],
   ['an HTML row shown with ui()', 'board.js', t => swap(t, "ui.html('picker.help')", "ui('picker.help')"), t => `board.js line ${lineOf(t, "ui('picker.help')")}: picker.help holds HTML. Show it with ui.html().`],
   ['ui.boot whose English doesn’t match', 'board.js', t => swap(t, "'Something went wrong.'", "'Something broke.'"), t => `board.js line ${lineOf(t, 'Something broke.')}: “Something broke.” doesn’t match startup.fail in English, “Something went wrong.”`],
   ['ui.boot whose English isn’t in quotes', 'board.js', t => swap(t, "'Something went wrong.')", 'msg)'), t => `board.js line ${lineOf(t, 'ui.boot(')}: ui.boot('startup.fail', …) needs its English in quotes.`],
@@ -462,8 +523,8 @@ const BOARD_BITES = [
   ['an sw.js copy with no row', 'sw.js', t => swap(t, 'offline.notYet', 'offline.gone'), t => `sw.js line ${lineOf(t, 'offline.gone')}: no row for offline.gone.`],
   ['an app row the same as a board row with no row', 'sdk/app-words.js', () => twin('picker.gone'), t => `sdk/app-words.js line ${lineOf(t, 'picker.gone')}: menu’s note names the board’s picker.gone, which has no row.`],
   ['an app row the same as a board row whose English differs', 'sdk/app-words.js', () => twin('picker.lock'), t => `sdk/app-words.js line ${lineOf(t, 'picker.lock')}: “Window menu” doesn’t match the board’s picker.lock in English, “Lock”.`],
-  ['noList that isn’t true', BW, t => swap(t, "'picker.lock': { en: 'Lock' }", "'picker.lock': { noList: 1,\n      en: 'Lock' }"), t => `${BW} line ${lineOf(t, 'noList: 1')}: picker.lock’s noList can only be true.`],
-  ['noList on English with no list', BW, t => swap(t, "'picker.lock': { en: 'Lock' }", "'picker.lock': { noList: true,\n      en: 'Lock' }"), t => `${BW} line ${lineOf(t, 'noList: true')}: picker.lock doesn’t need noList. Take it out.`],
+  ['noList that isn’t true', BW, t => swap(t, "'picker.lock': {\n", "'picker.lock': { noList: 1,\n"), t => `${BW} line ${lineOf(t, 'noList: 1')}: picker.lock’s noList can only be true.`],
+  ['noList on English with no list', BW, t => swap(t, "'picker.lock': {\n", "'picker.lock': { noList: true,\n"), t => `${BW} line ${lineOf(t, 'noList: true')}: picker.lock doesn’t need noList. Take it out.`],
   ['a new word in board.js', 'board.js', t => swap(t, "  t('done');\n", "  t('done');\n  toast('Copied.');\n"), t => `board.js line ${lineOf(t, 'Copied.')}: “Copied.” has no row. Add it to board-words.js and show it with ui().`],
   ['a word in a label attribute', 'board.js', t => swap(t, "  t('done');\n", "  t('done');\n  const b = n => `<span class=\"badge\" aria-label=\"${n} open\">${n}</span>`;\n"), t => `board.js line ${lineOf(t, 'aria-label')}: “{} open” has no row. Add it to board-words.js and show it with ui().`],
   ['a word the list holds that board.js no longer has', 'board.js', t => swap(t, "{ name: 'Board 1' }", '{ name }'), () => `${LEFT} lists 1 text board.js no longer has, such as “Board 1”. Run node tools/words.js --left --write.`],
@@ -496,11 +557,11 @@ test('the Oxford comma check: a phrase after a comma, or a count, isn’t a list
 });
 test('the Oxford comma check: a board row whose English only looks like a list passes with noList, and only with it', () => {
   need();
-  const row = english => swap(BOARD_TABLE, "    'picker.lock': { en: 'Lock' },\n", `    'picker.lock': { en: 'Lock' },\n    'quit.cantClose': {${english}\n      en: 'To leave, restart the device or ask your school’s IT.' },\n`);
+  const row = english => swap(BOARD_TABLE, "      uk: 'Заблокувати' },\n", `      uk: 'Заблокувати' },\n    'quit.cantClose': {${english}\n      en: 'To leave, restart the device or ask your school’s IT.',\n      es: 'Para salir, reinicia el dispositivo o pide ayuda al equipo de IT de tu escuela.',\n      ru: 'Чтобы выйти, перезагрузите устройство или обратитесь в IT-отдел школы.',\n      uk: 'Щоб вийти, перезавантажте пристрій або зверніться до IT-відділу школи.' },\n`);
   const js = swap(BOARD_JS, "  t('done');\n", "  t('done');\n  const quit = () => ui('quit.cantClose');\n");
   let r = W.check({ files: boardFixture({ [BW]: row(''), 'board.js': js }) });
   const at = lineOf(row(''), 'To leave');
-  eq(r.problems, [`${BW} line ${at}: quit.cantClose in English needs a comma before “or”.`, `${BW} isn’t laid out. Run node tools/words.js --format.`], 'without noList');
+  eq(r.problems, [`${BW} line ${at}: quit.cantClose in English needs a comma before “or”.`], 'without noList');
   r = W.check({ files: boardFixture({ [BW]: row(' noList: true,'), 'board.js': js }) });
   eq(r.problems, [], 'with noList');
   // noList lets only the first through. A list after it still needs its comma.
@@ -683,8 +744,8 @@ test('--format leaves the board’s words as they are: the real file with its bu
   yes(/^self\.BOARD21_WORDS = \{$/m.test(real) && /\nself\.BOARD21_WORDS_BUILD = '[0-9a-f]*';\n$/.test(real), 'the real file: its table, then its build line');
   eq(W.layout(BW, real) === real, true, 'the real file');
   const scrambled = BOARD_TABLE
-    .replace("'picker.title': { note: 'Heading over the Widget Picker.',\n      en: 'Widgets' },", "'picker.title': { en: 'Widgets', note: 'Heading over the Widget Picker.' },")
-    .replace("'picker.lock': { en: 'Lock' }", '"picker.lock":{en:\'Lock\'}')
+    .replace("'picker.title': { note: 'Heading over the Widget Picker.',\n      en: 'Widgets',", "'picker.title': { en: 'Widgets', note: 'Heading over the Widget Picker.',")
+    .replace("'picker.lock': {\n      en: 'Lock',", '"picker.lock":{en:\'Lock\',')
     .replace('\n\n    // ---- Messages.', '\n\n\n    // ---- Messages.');
   yes(scrambled !== BOARD_TABLE, 'scrambled');
   const once = W.layout(BW, scrambled, { files: boardFixture() });

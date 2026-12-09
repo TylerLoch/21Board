@@ -371,7 +371,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // #region Board words lookup
-  // The board's words: rows in board-words.js, English for now. ui('key', vars) gives a row's text with each {name}
+  // The board's words: board-words.js, shown in English for now. ui('key', vars) gives a row's text with each {name}
   // filled from vars, and vars.n picks one or other, as Board21.ui() does in a widget. ui.html() is for HTML: the row may
   // hold tags, and each value is escaped unless it's ui.raw(html). A row that's missing shows its key and says so once,
   // as does a {name} with no value. A row is read only where it's shown, never as this file loads.

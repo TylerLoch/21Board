@@ -49,7 +49,7 @@ widget ships all four.
 - Write for students. Short, plain, and warm, at their reading level.
 - Math always follows English rules, with a point for decimals and a comma for thousands.
 - Dates follow the window's language. Weeks start on Sunday. Clocks show 12 hours unless the teacher picks 24.
-- A widget's menu rows and title bar words stay English for now. They still go in its words table.
+- Menus, title bars, and the board's own words show English for now. Their words still get all four languages.
 - Every font a widget uses needs Latin and Cyrillic letters.
 - Save keys in data and config, never the words shown.
 - No translation services, on the device or online.

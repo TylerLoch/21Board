@@ -402,8 +402,8 @@ The next line is a manifest:
 Replace "my-widget" and "My Widget" with my widget's name. Add `"dragFromContent":false` to `window` if the widget needs typing, drawing, or dragging.
 
 Put every word the widget shows in `Board21.words({ window: {…}, board: {…} })` right after the manifest. Write each
-window row in English, Spanish (US, Mexican words), Russian, and Ukrainian, and show it with `Board21.t('key')`. Menu
-rows and the title bar use `Board21.ui('key')`, English only. Keep `"languages"` in the manifest.
+window row in English, Spanish (US, Mexican words), Russian, and Ukrainian, and show it with `Board21.t('key')`. Write menu
+rows and the title bar in all four languages too, and show them with `Board21.ui('key')`. They show English for now. Keep `"languages"` in the manifest.
 
 Start with `const ctx = await Board21.ready()` and draw from `ctx.data`. Save content with `Board21.save(state)` and preferences with `Board21.saveConfig(cfg)`; anything about students (names, scores) is content, never config. Handle `Board21.on('data', …)` and `Board21.on('config', …)` by re-rendering from the value given and setting the menu again (your own saves don't come back as events). Check the type of every loaded field and show text with `textContent`, never `innerHTML`. Save timers as wall-clock times (`endsAt`). Never use localStorage, sessionStorage, IndexedDB, or cookies (don't even name them in comments).
 

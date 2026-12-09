@@ -19,7 +19,7 @@
  * words in sdk/board21.js, the starter's (widgets/_template/index.html, inline), and the words around a widget running
  * as its own app (sdk/app-words.js, id app, shown by sdk/app.js), and the picture cards (widgets/cards.js, id cards: a
  * list of cards that each carry their words, which any widget may load), and the board's own words (board-words.js,
- * id board: English for now, shown by board.js with ui() and by index.html with data-t; see "The board's own words"
+ * id board: all four languages, shown in English for now by board.js with ui() and by index.html with data-t; see "The board's own words"
  * below). Until they're all there, tools/words-left.json lists the words still written in board.js, and a new one is a
  * problem (see "The ratchet" below). A widget with a table lists its languages in the registry (the starter, in its
  * manifest). The rules: docs/WIDGET-SDK.md, "Languages", and docs/TRANSLATING.md.
@@ -60,7 +60,7 @@ const HTML_ATTRS = ['aria-label', 'title', 'placeholder', 'alt'];
 // children's text (docs/GLOSSARY.md).
 const NEVER = { es: ['tont', 'atont', 'excitad'], ru: ['возбужд'], uk: ['збудж'] };
 const DATA_T = /\bdata-t(-aria-label|-title|-placeholder|-alt|-aria-description)?\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-// The board's own words: one table, English for now. A key starts with its area, one of these, from board.js's sections.
+// The board's own words: one table, all four languages. A key starts with its area, one of these, from board.js's sections.
 const BOARD_WORDS = 'board-words.js';
 const BOARD_AREAS = ['common', 'desk', 'window', 'menu', 'picker', 'emoji', 'pages', 'settings', 'look', 'shape', 'about', 'pin', 'apps',
   'lock', 'awake', 'clock', 'font', 'timers', 'quit', 'fullscreen', 'photo', 'paste', 'dev', 'export', 'import', 'sync', 'save', 'backup',
@@ -452,7 +452,7 @@ function tables(r) {
   }
   if (r.has(APP_WORDS)) out.push({ id: 'app', file: APP_WORDS, files: ['sdk/app.js'].filter(f => r.has(f)), text: r.read(APP_WORDS), offset: 0, langs: ['en', 'es', 'ru', 'uk'] });
   if (r.has(CARDS)) out.push({ id: 'cards', file: CARDS, cards: true, files: [], text: r.read(CARDS), offset: 0, langs: ['en', 'es', 'ru', 'uk'] });
-  // (the board's own words: English only, so no languages)
+  // (the board's own words: all four languages, shown in English for now, so no registry list to match)
   if (r.has(BOARD_WORDS)) out.push({ id: 'board', file: BOARD_WORDS, boardTable: true, files: ['board.js', 'index.html', 'sw.js'].filter(f => r.has(f)), text: r.read(BOARD_WORDS), offset: 0 });
   return out;
 }
@@ -751,8 +751,8 @@ function check(opts = {}) {
     const secs = rd.model.sections, rowsOf = n => (secs.find(s => s.name === n && s.rows) || { rows: [] }).rows;
     let count = 0;
     for (const s of secs) if (!SECTIONS.includes(s.name)) problems.push(`${at(s.line)}: “${s.name}” isn’t a section. Use window, board, or dynamic.`);
-    // (the board's own words: board rows, English for now, each key starting with its area)
-    if (t.boardTable) for (const s of secs) if (s.name === 'window') problems.push(`${at(s.line)}: the board’s words are English for now. Put them in board, not window.`);
+    // (the board's own words: board rows only, each key starting with its area)
+    if (t.boardTable) for (const s of secs) if (s.name === 'window') problems.push(`${at(s.line)}: the board’s own words are board rows. Put them in board, not window.`);
     const seen = new Map();
     for (const sec of ['window', 'board']) {
       for (const row of rowsOf(sec)) {
@@ -771,8 +771,8 @@ function check(opts = {}) {
         // (a board row whose English only looks like a list to the comma check: its English can't change)
         if (t.boardTable && v.noList !== undefined && v.noList !== true) problems.push(`${ln('noList')}: ${k}’s noList can only be true.`);
         if (v.max !== undefined && !(Number.isInteger(v.max) && v.max > 0)) problems.push(`${ln('max')}: ${k}’s max is a number of characters, such as 6.`);
-        // Languages: every row takes all four, window rows and board rows alike, and the board's own words. Board rows
-        // still show in English for now (ui() in the SDK and in board.js), but they're translated, ready for the Sheet.
+        // Languages: every row takes all four: window rows, board rows, and the board's own words. Board rows still show
+        // in English for now (ui() in the SDK and in board.js).
         const langs = LANGS;
         for (const l of langs) {
           if (v[l] === undefined) { problems.push(`${at(row.line)}: ${k} has no ${NAME[l]}.`); continue; }

@@ -1,6 +1,6 @@
 // Clock: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window’s language.
-// board: menu rows. English for now.
+// board: menu rows. All four languages, shown in English for now.
 // The Words line under the clock is built from the rows that start with words., hour., hour24., min., and ap.
 // The weekday, the month, and the year come from the browser, in the window’s language.
 // Change any text in quotes. Keep {h}, {m}, {time}, and {ap} as they are. Rules: docs/TRANSLATING.md.

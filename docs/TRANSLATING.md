@@ -2,7 +2,8 @@
 
 For translators and reviewers. Each widget's words are in its `words.js`, with all four languages side by side. The
 common words, such as Start and Reset, are in `sdk/board21.js`. The words around a widget running as its own app are
-in `sdk/app-words.js`. The board's own words are in `board-words.js`, in English for now.
+in `sdk/app-words.js`. The board's own words are in `board-words.js`. Menus, title bars, and the board's own words show English for now,
+but they're translated too.
 
 Use the words in [GLOSSARY.md](GLOSSARY.md). They're the ones CCSD21 uses.
 
@@ -99,7 +100,7 @@ It lets one “and” or “or” through in each form, such as “To leave, res
 
 Reviewers who don't edit files use the Google Sheet
 ["21Board words"](https://docs.google.com/spreadsheets/d/107RhnGYFn33v23lR9u0lvW4Zh0ePw5TJz60BoHrne-U/edit), with a tab
-for each widget and one for the emoji picker's School words. Edit your language's cell, tick OK, and add a comment if
+for each widget, eight for the board's own words, and one for the emoji picker's School words. Edit your language's cell, tick OK, and add a comment if
 you like. The words files stay the source. Edits come back to them on request.
 
 **For IT.** `node tools/words.js --sheet timer` prints the Timer's tab. `node tools/words.js --apply edits.tsv`

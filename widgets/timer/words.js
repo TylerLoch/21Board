@@ -1,6 +1,6 @@
 // Timer: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
-// board: menu rows and the title bar. English for now.
+// board: menu rows and the title bar. All four languages, shown in English for now.
 // Change any text in quotes. Keep {n} and {time} as they are. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {

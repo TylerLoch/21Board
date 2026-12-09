@@ -1,6 +1,6 @@
 // Picture: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
-// board: menu rows. English for now.
+// board: menu rows. All four languages, shown in English for now.
 // Change any text in quotes. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {

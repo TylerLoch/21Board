@@ -1,6 +1,6 @@
 // To Do: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
-// board: menu rows. English for now.
+// board: menu rows. All four languages, shown in English for now.
 // The names a teacher types stay as typed.
 // Move up, Move down, More, Delete, and Choose emoji are the Task Timer's.
 // Change any text in quotes. Keep {name} and {n} as they are. Rules: docs/TRANSLATING.md.

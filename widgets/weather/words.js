@@ -1,6 +1,6 @@
 // Weather: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window’s language.
-// board: menu rows. English for now.
+// board: menu rows. All four languages, shown in English for now.
 // Weekday and month names come from the browser, in the window’s language. Town and airport names, and the National
 // Weather Service’s watches and warnings, stay in English, as the services send them.
 // Change any text in quotes. Keep each word in braces, such as {t} and {time}, as it is. Rules: docs/TRANSLATING.md.
