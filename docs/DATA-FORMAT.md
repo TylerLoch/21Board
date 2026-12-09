@@ -74,6 +74,10 @@ Outside the database, `localStorage["21board-last-release"]` notes the last rele
 `{"version":"2026.11.12-1","build":"3fa9c1d2"}`. When another one opens, the board says "Updated to …" once. This
 device only. Never synced or exported, and not in Board history.
 
+`localStorage["21board-dark"]` is `"1"` while the board shows dark, and empty otherwise. The starting screen reads it
+before the settings load, so a dark board starts dark. This device only. Never synced or exported, and not in Board
+history.
+
 The emoji picker keeps two things in `localStorage` too, shared by every widget, window, and 21Board app on this
 device. `21board-emoji-recent` holds the last 24 emoji picked, newest first, such as `["🌈","📚"]`. `21board-emoji-tone`
 holds the skin tone, from `0` for yellow to `5`. This device only. Never in a board, Board Sync, a file, or Board
