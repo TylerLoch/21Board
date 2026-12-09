@@ -65,9 +65,9 @@ What devices do with a release:
   each one against the stamp.
 - Once a new release is saved, it installs itself when 21Board next starts, or when the board is seen again after an
   hour out of sight. Either way it waits while another 21Board tab or app is open. After an hour out of sight it also
-  waits while a timer or stopwatch runs, a Player shows a video or large PDF from the device, the board is in full
-  screen or isn't saved, or a dialog or menu is open. Until then, Settings opens with *A new version is ready* and
-  *Update now* at the top. An app's window still says so as soon as the release is saved, with *Update*.
+  waits while a timer or stopwatch runs, a Player shows a video, slides, or a large PDF from the device, the board is
+  in full screen or isn't saved, or a dialog or menu is open. Until then, Settings opens with *A new version is ready*
+  and *Update now* at the top. A 21Board app updates the same way.
 - A board open 3 days or more says **“A new version of 21Board is ready.”** with *What’s new?*, *Update*, and
   *Later*. *What’s new?* opens the list of changes in a new tab and updates in the same tap. *Update* takes a second
   or two and restarts every open 21Board tab on the new release. The board and its content stay. After *Later*, a dot
@@ -118,7 +118,7 @@ widget.
 | **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks and First/Then with its cards. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in the top corner above each ▦. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons or links. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
 | **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen and Board Sync go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
 | **Several tabs** | 21Board tabs and windows on one computer stay in sync. |
-| **Updates** | A new version installs itself when 21Board starts, or when the board is seen again after an hour out of sight. It waits while a timer runs, a dialog is open, or another 21Board tab is open. Until then, *Update now* is at the top of Settings. A board open 3 days or more says so, with *What’s new?*, *Update*, and *Later*. *What’s new?* opens the list of changes in a new tab and updates in the same tap. *Update* takes a second or two, and the board and its content stay as they are. After an update, the board says “Updated to …” once, with *What’s new?*. Settings → About shows the version in use. |
+| **Updates** | A new version installs itself when 21Board starts, or when the board is seen again after an hour out of sight. It waits while a timer runs, a Player shows a video or slides, a dialog is open, or another 21Board tab is open. Until then, *Update now* is at the top of Settings. A 21Board app updates the same way. A board open 3 days or more says so, with *What’s new?*, *Update*, and *Later*. *What’s new?* opens the list of changes in a new tab and updates in the same tap. *Update* takes a second or two, and the board and its content stay as they are. After an update, the board says “Updated to …” once, with *What’s new?*. Settings → About shows the version in use. |
 
 A right-click or a long press shows no browser menu, except on links and in text boxes. Developer mode brings it
 back. District apps and videos keep their own.

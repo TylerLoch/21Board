@@ -226,6 +226,14 @@ module.exports = T => {
   const listen = p => p.evaluate(() => { window.__said = []; const t = document.getElementById('toast'); new MutationObserver(() => { const s = t.querySelector('span').textContent; if (t.classList.contains('on') && window.__said[window.__said.length - 1] !== s) window.__said.push(s); }).observe(t, { subtree: true, childList: true, characterData: true, attributes: true }); });
   // Starts the Timer in its frame (its own Start button).
   const startTimer = async p => { await wframe(p).locator('#go').click(); await p.waitForTimeout(400); };
+  // Out of sight: document.visibilityState as the test sets it, with window.__sight('hidden') or ('visible').
+  const SIGHT = () => {
+    if (window.top !== window) return;
+    let seen = 'visible';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => seen });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => seen !== 'visible' });
+    window.__sight = v => { seen = v; document.dispatchEvent(new Event('visibilitychange')); };
+  };
 
   return [
   // ======================================================================================================================
@@ -1072,29 +1080,68 @@ module.exports = T => {
       ok(await p.locator('.picker-btn.left').isVisible(), 'offline, the board’s address still opens the board');
       await ctx.close();
     }
-    // 3. Update in the app: the message and the list's Update; Update starts it again, page and widget new.
-    const v2 = { 'sdk/app.js': t => t + "\nwindow.__appRel = 'v2';\n", 'widgets/timer/index.html': t => t.replace('<head>', '<head><meta name="rel" content="v2">') };
-    const v3 = { 'sdk/app.js': t => t + "\nwindow.__appRel = 'v3';\n", 'widgets/timer/index.html': t => t.replace('<head>', '<head><meta name="rel" content="v3">') };
+    // 3. Updates by the board's rules (board.js section 15). A new version that downloads waits without a word, with
+    // Update in Settings, which starts the app again on it. It takes over when the app next starts with no other 21Board
+    // tab or app open, or when the app is seen again after an hour out of sight with nothing going on. A window open 3
+    // days or more says so. The hour is 3 seconds here (window.__board21.updateWaits), and out of sight is the page's
+    // visibilityState, set by the test (SIGHT).
+    const vn = n => ({ 'sdk/app.js': t => t + `\nwindow.__appRel = 'v${n}';\n`, 'widgets/timer/index.html': t => t.replace('<head>', `<head><meta name="rel" content="v${n}">`) });
+    const v2 = vn(2), v3 = vn(3);
     const rel = async p => [await p.evaluate(() => window.__appRel || 'v1'), await wframe(p).evaluate(() => (document.querySelector('meta[name="rel"]') || { content: 'v1' }).content)].join(' ');
     {
       deploy('appup', { version: 'TEST-1' });
       const base = BASE + '__site/appup/';
       const ctx = await browser.newContext({ viewport: { width: 500, height: 400 } });
       await ctx.addInitScript(TITLE_BAR, true);
+      await ctx.addInitScript(SIGHT);
+      await ctx.addInitScript(UPDATE_WAITS, { away: 3000 });
       const p = watch(await ctx.newPage());
       await p.goto(appUrl('timer', '', base)); await connected(p); await controlled(p);
+      await listen(p);
       deploy('appup', { version: 'TEST-2', change: v2 });
       await updateCheck(p);
-      const offered = await eventually(() => p.evaluate(() => document.getElementById('toast').classList.contains('on') && document.querySelector('#toast span').innerText.trim()), 20000);
-      const said = await p.evaluate(() => document.querySelector('#toast span').innerText.trim());
       await p.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => Promise.resolve(); dispatchEvent(e); });
       await settings(p);
-      const rows = await backLabels(p), want = [aw('language'), aw('theme'), aw('install'), aw('update'), aw('reset')];
-      ok(offered && said === aw('update.ready', nameOf('timer')) && JSON.stringify(rows.slice(-5)) === JSON.stringify(want), `a new version waiting: “${said}”, and Settings ends with Language, Theme, Install, Update, and Reset… (${rows.join(' | ')})`);
+      const want = JSON.stringify([aw('language'), aw('theme'), aw('install'), aw('update'), aw('reset')]);
+      const offered = await eventually(async () => JSON.stringify((await backLabels(p)).slice(-5)) === want, 20000);
+      const said = await p.evaluate(() => window.__said.slice());
+      ok(offered && !said.length, `a new version that downloads while the app is open says nothing, and Settings ends with Language, Theme, Install, Update, and Reset… (${JSON.stringify({ said, rows: await backLabels(p) })})`);
       const nav = p.waitForEvent('framenavigated', { timeout: 15000 }).catch(() => null);
       if (await backRow(p, aw('update')).count()) await backRow(p, aw('update')).click();
       await nav; await p.waitForLoadState(); await connected(p); await p.waitForTimeout(500);
       ok(await rel(p) === 'v2 v2', 'Update starts the app again: its page and its widget are both the new version (' + await rel(p) + ')');
+      const now = () => rel(p).catch(() => 'starting');
+      const waiting = () => eventually(() => p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing)), 20000);
+      // At launch, with no other 21Board tab or app open, it starts on the new version; with a board tab open, on its own.
+      deploy('appup', { version: 'TEST-3', change: v3 });
+      await updateCheck(p);
+      const got3 = await waiting();
+      await p.reload();
+      ok(got3 && await eventually(async () => await isConnected(p) && await now() === 'v3 v3', 15000), `at launch, with no other tab or app open, the app starts on the new version (${await now()})`);
+      const board = watch(await ctx.newPage());
+      await board.goto(base); await boardUp(board);
+      deploy('appup', { version: 'TEST-4', change: vn(4) });
+      await updateCheck(p);
+      const got4 = await waiting();
+      await p.reload(); await connected(p); await p.waitForTimeout(1000);
+      ok(got4 && await now() === 'v3 v3', `with a board tab open, it starts on the version it has (${await now()})`);
+      await board.close();
+      // An hour out of sight, then seen again: with the Timer running, nothing restarts; then, stopped, the app starts
+      // again on the new version.
+      const away = async ms => { await p.evaluate(() => { window.__same = 1; window.__sight('hidden'); }); await p.waitForTimeout(ms); await p.evaluate(() => window.__sight('visible')); };
+      await startTimer(p);
+      await away(3500); await p.waitForTimeout(1500);
+      ok(await p.evaluate(() => window.__same === 1).catch(() => false) && await now() === 'v3 v3', `an hour away with the Timer running: nothing restarts (${await now()})`);
+      await startTimer(p);   // (paused)
+      await away(3500);
+      ok(await eventually(async () => await isConnected(p) && await now() === 'v4 v4', 15000), `once it has stopped, the next hour away starts the app again on the new version (${await now()})`);
+      // A window open 3 days or more says so, with Update.
+      await p.evaluate(() => Object.assign(window.__board21.updateWaits, { old: 0 }));
+      deploy('appup', { version: 'TEST-5', change: vn(5) });
+      await updateCheck(p);
+      const msg = () => p.evaluate(() => document.getElementById('toast').classList.contains('on') ? document.querySelector('#toast span').innerText.trim() + ' | ' + document.querySelector('#toast button').innerText.trim() : '');
+      const want5 = aw('update.ready', nameOf('timer')) + ' | ' + aw('update');
+      ok(await eventually(async () => await msg() === want5, 20000), `a window open 3 days or more says “${aw('update.ready', nameOf('timer'))}” with ${aw('update')} (${await msg()})`);
       await ctx.close();
     }
     // 4. Update in the board starts the app again too; with a write failing, the app offers Update instead.

@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, fillNote, DEV_WIDGET, eventually, STORAGE_FAULTS, NP_STYLES,
     storedRecords, release, stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, UPDATE_WAITS, boardUp, endWelcome, TESTS_DIR, BASE,
-    lockBoard, unlockBoard, setCornerClock, setTheme, contrast, addWin, sendFiles, picFile, FIXTURE, vfLook, vfData
+    lockBoard, unlockBoard, setCornerClock, setTheme, contrast, addWin, sendFiles, picFile, FIXTURE, vfLook, vfData, VID, D1
   } = T;
   // The What’s New page, linked from both update messages. Its address is routed and aborted: no test reaches it.
   const WHATS_NEW = 'https://static.ccsd21.org/21board/whatsnew/';
@@ -544,7 +544,7 @@ module.exports = T => {
     // An app's window counts as a tab: it would start again as the new version took over.
     const app = await ctx.newPage(); app.on('pageerror', e => errors.push('app: ' + e.message));
     await app.goto(url + 'widgets/timer/app/');
-    await app.waitForFunction(() => navigator.locks.query().then(q => q.held.some(l => /^21Board app /.test(l.name))), null, { timeout: 15000 });
+    await eventually(() => app.evaluate(() => navigator.locks.query().then(q => q.held.some(l => /^21Board app /.test(l.name)))), 15000);
     await a.reload(); await boardUp(a); await a.waitForTimeout(500);
     ok(await on(a, 'l2', 2000), `so does a reload with an app’s window open (${await where(a)})`);
     await app.close();
@@ -593,6 +593,7 @@ module.exports = T => {
     const home = await a.evaluate(() => window.__board21.state.boardId);
     await a.evaluate(() => window.__board21.pages.create({ end: true, name: 'Two' })); await a.waitForTimeout(600);
     const sw = await addWin(a, 'stopwatch');
+    const yt = await addWin(a, 'youtube-player');   // (empty until its check, below)
     await a.evaluate(b => window.__board21.pages.go(b), home); await boardUp(a);
     next();   // TEST-7
     await updateCheck(a);
@@ -661,8 +662,17 @@ module.exports = T => {
     ok(kept(sTm, 'l6'), `an hour away with a Timer running: nothing restarts (${JSON.stringify(sTm)})`);
     await frame(a, tm).locator('#go').click();
     ok(await eventually(async () => !(await running(tm))), '(the Timer paused)');
+    // A Player showing a YouTube video on page Two. The hold reads its saved content, written here as the board writes
+    // it, so no player loads. Then it shows a Google Doc instead.
+    const ytKey = `data:${await a.evaluate(() => window.__board21.pages.ids()[1])}:${yt}`;
+    const playerShows = v => a.evaluate(([k, v]) => window.__board21.writer.put(k, 'data', v), [ytKey, v]);
+    await playerShows({ source: 'youtube', videoId: VID, videoUrl: 'https://youtu.be/' + VID });
     await away(a, 3500);
-    ok(await on(a, 'l7'), `once the Timer has stopped, the next hour away starts the same tab again on the new version (${await where(a)})`);
+    const sYt = await stayed(a);
+    ok(kept(sYt, 'l6'), `an hour away with a Player showing a YouTube video on another page: nothing restarts (${JSON.stringify(sYt)})`);
+    await playerShows({ source: 'drive', kind: 'doc', videoId: D1, videoUrl: `https://docs.google.com/document/d/${D1}/edit` });
+    await away(a, 3500);
+    ok(await on(a, 'l7'), `once the Timer has stopped and the Player shows a Google Doc, the next hour away starts the same tab again on the new version (${await where(a)})`);
 
     // ---- 7. a tab open 3 days or more: the message as before, once. While the board is out of sight it waits, so
     // that it shows when someone can read it. (It looks as in the suites below, where every tab counts as open 3 days.

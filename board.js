@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.09-3';
-  const BOARD_BUILD = 'ccec8b29';
+  const BOARD_VERSION = '2026.12.09-4';
+  const BOARD_BUILD = '5e61f7ef';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -14229,9 +14229,11 @@
     const pressed = () => { for (const [id, at] of downs) if (Date.now() - at > 60000) downs.delete(id); return downs.size > 0; };
     // Would starting again now get in the way? The board isn't saved; a gesture, a dialog, Settings, the Widget Picker,
     // or a menu is open; the board is in full screen (starting again would leave it, and only a tap brings it back, with
-    // the clock in the corner on Auto); a Timer, Task Timer, or Stopwatch runs on any page; a Player shows a file from
-    // this device (a video, or a PDF over 10 MB, kept in this tab only: see the Player's opened); another 21Board tab or
-    // app is open.
+    // the clock in the corner on Auto); a Timer, Task Timer, or Stopwatch runs on any page; a Player shows a video or a
+    // deck on any page, playing or paused (YouTube's, Vimeo's, a Drive video, or Google Slides: music may be playing from
+    // one, even out of sight); a Player shows a file from this device (a video, or a PDF over 10 MB, kept in this tab
+    // only: see the Player's opened); another 21Board tab or app is open. (sdk/app.js inTheWay asks the same of an app's
+    // widget: keep the two in step.)
     const inTheWay = async () => {
       if (SaveNote.state() || Writer.failing) return true;
       if (document.fullscreenElement || document.webkitFullscreenElement) return true;
@@ -14239,6 +14241,10 @@
         HistorySheet.isOpen || LockNotice.open || SetupUI.on || Welcome.on) return true;
       if (Timers.list().some(e => e.endsAt !== null)) return true;
       if (anyWin('stopwatch', d => typeof d.startedAt === 'number')) return true;
+      // (A video's or deck's id, from a site that plays one, read as the Player's readEntry reads saved content: no source
+      // is YouTube's. A Google file is 'drive' with a kind, and a Form is 'forms'.)
+      if (anyWin('youtube-player', d => typeof d.videoId === 'string' && !!d.videoId &&
+        (d.source === undefined || d.source === 'youtube' || d.source === 'vimeo' || d.source === 'slides' || (d.source === 'drive' && d.kind === undefined)))) return true;
       const files = window.__b21PlayerFiles;
       if (files && files.size && anyWin('youtube-player', d => (!!d.file && files.has(d.file.name + '\n' + d.file.size)) || (!!d.pdf && !d.pdf.src && files.has(d.pdf.name + '\n' + d.pdf.bytes)))) return true;
       return (await boardTabs()) !== 1;

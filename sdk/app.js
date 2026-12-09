@@ -32,8 +32,8 @@
 (function () {
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.09-3';
-  const APP_BUILD = 'ccec8b29';
+  const APP_VERSION = '2026.12.09-4';
+  const APP_BUILD = '5e61f7ef';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -1394,15 +1394,70 @@
   function hideToast() { el.toast.classList.remove('on', 'act'); S.toastAction = null; clearTimeout(S.toastT); }
 
   // ------------------------------------------------------------------ updates and offline: the board's one worker
-  // An app is one more page of the board's service worker (sw.js), as board.js section 15 runs it. The page's build is
-  // APP_BUILD. A worker change after the first starts the app again once its writes have settled, unless a write is
-  // failing: then it offers Update, so the work isn't lost. An app never runs one version's page with another's files.
+  // An app is one more page of the board's service worker (sw.js), and it updates by the board's rules (board.js section
+  // 15). The page's build is APP_BUILD. A new version arrives as a whole new copy, which waits. This side of it:
+  //   - a copy that downloads while the app is open waits quietly: no message, only Update in Settings. It installs
+  //     itself when the app next starts with no other 21Board tab or app open (launchUpdate), or when the app is seen
+  //     again after an hour out of sight with nothing going on (back). Never in the middle of a lesson;
+  //   - a window open 3 days or more, with a copy waiting, says so once, in sight (nudge): "A new version of … is
+  //     ready." with Update;
+  //   - a window that is wrong until it starts again says so at once, in sight (owed): it runs another build than its
+  //     copy, or a new copy took over while a write was failing;
+  //   - starts again when a new copy takes over: Update was tapped, here or in another tab or app. Its writes settle
+  //     first. With one failing, it offers Update instead, so the work isn't lost.
+  // An app never runs one version's page with another's files.
+  // The timings, the board's. Tests change UPDATE_WAITS through window.__board21.updateWaits: away, old, and tick. (So
+  // tests/lib.js UPDATE_WAITS reaches a board tab and an app window alike. Nothing else reads it.)
+  var UPDATE_AWAY_MS = 60 * 60 * 1000;            // out of sight this long, or asleep: a waiting copy installs itself (back)
+  var UPDATE_OLD_MS = 3 * 24 * 60 * 60 * 1000;    // a window open this long says a copy is waiting (nudge)
+  var UPDATE_LOOK_MS = 1500;                      // at most this long, at start, to see whether a copy waits (launchUpdate)
+  var UPDATE_SWITCH_MS = 4000;                    // and to see it take over, before the app starts as it is
+  var UPDATE_TICK_MS = 60 * 1000;                 // how often the clock is checked for a jump (the device slept)
+  var UPDATE_WAITS = { away: UPDATE_AWAY_MS, old: UPDATE_OLD_MS, tick: UPDATE_TICK_MS };
+  window.__board21 = { updateWaits: UPDATE_WAITS };
   var updating = false, restarting = false;
-  function offer(update) {
-    var first = !S.update;
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  // The 21Board tabs and apps open, from the Web Locks (board.js boardTabs): each board tab holds 21board-tab, and each
+  // app's window one of its own (claim). null: the browser can't say.
+  function boardTabs() {
+    try {
+      return navigator.locks.query().then(function (q) {
+        return q.held.concat(q.pending).filter(function (l) { return l.name === '21board-tab' || /^21Board app /.test(l.name || ''); }).length;
+      }, function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+  // A widget at work, by its content, as the board tells (board.js inTheWay, with Timers.ofTimer and ofTask): keep the
+  // two in step. A Timer with an end (one from before today is over), a Task Timer running, a Stopwatch running, and a
+  // Player showing a video or a deck.
+  var RUNS = {
+    timer: function (d, now) { return typeof d.endsAt === 'number' && d.endsAt - now <= 864e5 && !(d.endsAt <= now && d.endsAt < new Date(now).setHours(0, 0, 0, 0)); },
+    'task-timer': function (d, now) {
+      var tasks = Array.isArray(d.tasks) ? d.tasks.slice(0, 50) : [], i = Number.isInteger(d.activeIndex) && d.activeIndex >= 0 && d.activeIndex < tasks.length ? d.activeIndex : 0, t = tasks[i];
+      var full = (t && Number.isInteger(t.minutes) && t.minutes >= 1 && t.minutes <= 720 ? t.minutes : 5) * 60000;
+      return tasks.length > 0 && d.running === true && typeof d.endsAt === 'number' && isFinite(d.endsAt) && d.endsAt - now <= full + 3601000 && d.endsAt >= new Date(now).setHours(0, 0, 0, 0);
+    },
+    stopwatch: function (d) { return typeof d.startedAt === 'number'; },
+    'youtube-player': function (d) {
+      return typeof d.videoId === 'string' && !!d.videoId && (d.source === undefined || d.source === 'youtube' || d.source === 'vimeo' || d.source === 'slides' || (d.source === 'drive' && d.kind === undefined));
+    }
+  };
+  // A copy is waiting. update: that copy, or true when starting again is all it takes. now: say so at once (owed), for a
+  // window that is wrong until it starts again. Otherwise it waits quietly, with only Update in Settings, unless this
+  // window is open 3 days or more. Once said, it isn't said again in this window. The message waits until the app is in
+  // sight, so that its 20 seconds aren't spent out of sight.
+  var said = false, owed = false;
+  var old = function () { return Date.now() - performance.timeOrigin >= UPDATE_WAITS.old; };
+  var due = function () { return owed || old(); };
+  function nudge() {
+    if (!S.update || said || document.visibilityState !== 'visible') return;
+    said = true; owed = false;
+    toast(ui('update.ready'), { label: ui('update'), run: applyUpdate }, 20000);
+  }
+  function offer(update, now) {
     S.update = update;
+    if (!said && now) owed = true;
     if (S.flipped || S.busy) renderBack();
-    if (first) toast(ui('update.ready'), { label: ui('update'), run: applyUpdate }, 20000);
+    if (due()) nudge();
   }
   function restart() {
     if (restarting) return;
@@ -1420,6 +1475,34 @@
     try { sw.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { /* gone */ }
     setTimeout(restart, 4000);
   }
+  // A copy that waits takes over as the app starts, when no other 21Board tab or app is open, as board.js launchUpdate
+  // does: the copy takes over, and the app starts again on it. No cover and no words: the app has no start screen. It
+  // looks before this window takes its number (claim), so that it doesn't count itself, for at most UPDATE_LOOK_MS, and
+  // not at all when no copy waits. Not where the browser can't tell (no Web Locks). Once per window for each copy
+  // (sessionStorage): one that doesn't take over within UPDATE_SWITCH_MS is left, and the app starts as it is. true:
+  // starting again.
+  function launchUpdate() {
+    var sws; try { sws = navigator.serviceWorker; } catch (e) { return Promise.resolve(false); }
+    if (!sws || !sws.controller || !navigator.locks || !/^https?:$/.test(location.protocol)) return Promise.resolve(false);
+    var until = Date.now() + UPDATE_LOOK_MS, sw = null;
+    var soon = function (p) { return Promise.race([p, sleep(Math.max(0, until - Date.now())).then(function () { return null; })]); };
+    return soon(sws.getRegistration()).then(function (reg) {
+      sw = reg && reg.waiting;
+      if (!sw) return false;
+      // (A window reloaded may still see its own lock from before for a moment: look once more.)
+      return soon(boardTabs()).then(function (tabs) { return tabs ? sleep(250).then(function () { return soon(boardTabs()); }) : tabs; }).then(function (tabs) {
+        if (tabs !== 0) return null;
+        return soon(new Promise(function (res) { var ch = new MessageChannel(); ch.port1.onmessage = function (e) { res(e.data || null); }; sw.postMessage({ type: 'GET_VERSION' }, [ch.port2]); }));
+      }).then(function (v) {
+        if (!v || !v.build || v.copy === false) return false;
+        if (sessionStorage.getItem('21app-launch') === v.build) return false;   // tried already: start as it is
+        sessionStorage.setItem('21app-launch', v.build);
+        var taken = new Promise(function (res) { sws.addEventListener('controllerchange', function () { res(true); }, { once: true }); });
+        sw.postMessage({ type: 'SKIP_WAITING' });
+        return Promise.race([taken, sleep(UPDATE_SWITCH_MS).then(function () { return false; })]);
+      });
+    }).then(function (go) { if (go) restart(); return !!go; }, function () { return false; });
+  }
   function registerSW() {
     if (!/^https?:$/.test(location.protocol)) return;
     var sws; try { sws = navigator.serviceWorker; } catch (e) { return; }
@@ -1432,12 +1515,13 @@
       });
     };
     var same = function (v) { return !!v && v.build === APP_BUILD; };
-    var controlled = function () { if (sws.controller) ask(sws.controller).then(function (v) { if (v && v.build && !same(v)) offer(S.update || true); }); };
-    var meet = function (sw, newest) { ask(sw).then(function (v) { if (sws.controller || !v) return; if (same(v)) sw.postMessage({ type: 'CLAIM' }); else if (newest) offer(S.update || true); }); };
+    // (Said at once: this window is wrong until it starts again, or its widget now comes from the new copy.)
+    var controlled = function () { if (sws.controller) ask(sws.controller).then(function (v) { if (v && v.build && !same(v)) offer(S.update || true, true); }); };
+    var meet = function (sw, newest) { ask(sw).then(function (v) { if (sws.controller || !v) return; if (same(v)) sw.postMessage({ type: 'CLAIM' }); else if (newest) offer(S.update || true, true); }); };
     var had = !!sws.controller;
     sws.addEventListener('controllerchange', function () {
       if (!had) { had = true; controlled(); }
-      else if (failing() && !updating) offer(true);
+      else if (failing() && !updating) offer(true, true);   // (a write is failing: said at once, so the work isn't lost)
       else restart();
     });
     var reg = null, failed = false;
@@ -1451,11 +1535,11 @@
         var watch = function (sw) {
           if (!sw) return;
           sw.addEventListener('statechange', function () {
-            if (sw.state === 'installed' && sws.controller) offer(sw);
+            if (sw.state === 'installed' && sws.controller) offer(sw);   // (downloaded while the app is open: quietly)
             if (sw.state === 'activated' && !sws.controller) meet(sw, true);
           });
         };
-        if (reg.waiting && sws.controller) offer(reg.waiting);
+        if (reg.waiting && sws.controller) offer(reg.waiting);   // (left waiting at start, as another tab or app is open: quietly)
         [reg.installing, reg.waiting, reg.active].forEach(watch);
         reg.addEventListener('updatefound', function () { watch(reg.installing); });
         if (sws.controller) controlled();
@@ -1463,8 +1547,54 @@
       }, function () { failed = true; });
     };
     start();
-    // An app window may stay open all day: look for a new version every hour.
-    setInterval(function () { if (reg) reg.update().catch(function () {}); else if (failed) start(); }, 60 * 60 * 1000);
+    // An app window may stay open all day: look for a new version every hour. A window open 3 days or more says one is
+    // waiting.
+    setInterval(function () {
+      if (old()) nudge();
+      if (reg) reg.update().catch(function () {}); else if (failed) start();
+    }, 60 * 60 * 1000);
+
+    // Back after an hour away: out of sight that long (hidden, or the device asleep with the app showing, which the
+    // clock's jump between two checks tells), then seen again. A waiting copy installs itself then, with no question,
+    // unless that would get in the way (inTheWay): then it waits for the next hour away or the next start. Seen again
+    // sooner, a window open 3 days or more says a copy is waiting, and so does one owed the message.
+    var hiddenAt = document.visibilityState === 'visible' ? 0 : Date.now(), tick = Date.now();
+    var back = function () {
+      if (!S.update || updating || restarting) return;
+      inTheWay().then(function (busy) {
+        if (busy) { if (due()) nudge(); return; }
+        if (S.update && !updating) applyUpdate();
+      });
+    };
+    document.addEventListener('visibilitychange', function () {
+      tick = Date.now();
+      if (document.visibilityState !== 'visible') { if (!hiddenAt) hiddenAt = Date.now(); return; }
+      var away = !!hiddenAt && Date.now() - hiddenAt >= UPDATE_WAITS.away;
+      hiddenAt = 0;
+      if (away) back(); else if (due()) nudge();
+    });
+    var beat = function () {
+      var now = Date.now(), slept = document.visibilityState === 'visible' && now - tick - UPDATE_WAITS.tick >= UPDATE_WAITS.away;
+      tick = now;
+      if (slept) back();
+      setTimeout(beat, UPDATE_WAITS.tick);
+    };
+    setTimeout(beat, UPDATE_WAITS.tick);
+    // A finger or mouse down on the app. (One left behind, as its lifting went to the widget's frame, counts for a minute.)
+    var downs = new Map();
+    document.addEventListener('pointerdown', function (e) { downs.set(e.pointerId, Date.now()); }, true);
+    ['pointerup', 'pointercancel'].forEach(function (t) { document.addEventListener(t, function (e) { downs.delete(e.pointerId); }, true); });
+    var pressed = function () { downs.forEach(function (at, id) { if (Date.now() - at > 60000) downs.delete(id); }); return downs.size > 0; };
+    // Would starting again now get in the way? A write is failing or still settling; the window is in full screen; a
+    // finger or mouse is down; the list, Settings, or Reset's question is open; the mini window is open (starting again
+    // would close it); its widget is at work (RUNS); another 21Board tab or app is open.
+    var inTheWay = function () {
+      var d = S.data, runs = RUNS[ID];
+      if (failing() || writes > 0 || document.fullscreenElement || document.webkitFullscreenElement) return Promise.resolve(true);
+      if (pressed() || S.popOpen || S.flipped || S.busy || !el.ask.hidden || Pip.win) return Promise.resolve(true);
+      if (runs && d && typeof d === 'object' && runs(d, Date.now())) return Promise.resolve(true);
+      return boardTabs().then(function (n) { return n !== 1; });
+    };
   }
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.installEvent = e; if (S.flipped || S.busy) renderBack(); });
   window.addEventListener('appinstalled', function () { S.installed = true; S.installEvent = null; if (S.flipped || S.busy) renderBack(); });
@@ -1481,7 +1611,10 @@
     // A missing or unreadable record is none. A language, look, or accent the app doesn't know reads as the device's,
     // auto, and blue.
     var read = function (k) { return Store.get(k).then(function (v) { return v === undefined ? null : v; }, function () { return null; }); };
-    Store.open().then(claim).then(function (n) {
+    // A copy that waits takes over first, before this window takes its number (launchUpdate).
+    Promise.all([Store.open(), launchUpdate()]).then(function (r) {
+      return r[1] ? new Promise(function () {}) : claim();   // (starting again on the new copy)
+    }).then(function (n) {
       S.n = n;
       return Promise.all([read(K.data()), read(K.conf()), read(K.app())]);
     }).then(function (r) {
