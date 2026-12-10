@@ -738,12 +738,13 @@ module.exports = T => {
     }
     ok(!tiny.size, `every control is at least 36 px tall${tiny.size ? ': ' + [...tiny].join(', ') : ''}`);
 
-    // ---- A menu icon with a style, and a style with url(: the board looks as it did, and the icon keeps neither.
-    await run('Board21.menu.set', { items: JSON.stringify([{ id: 'styled', label: 'Styled', icon: '<svg viewBox="0 0 24 24"><style>svg,body{display:none}</style><path style="fill:url(nothing.svg#a)" d="M2 2h20v20z"/></svg>' }]) });
+    // ---- A menu icon with a style, a style with url(, a fill with url(, and a style after a processing instruction or
+    // CDATA (the page reads the icon again as HTML): the board looks as it did, and the icon keeps none of them.
+    await run('Board21.menu.set', { items: JSON.stringify([{ id: 'styled', label: 'Styled', icon: '<svg viewBox="0 0 24 24"><?x ><style>svg,body{display:none}</style>?><style>svg,body{display:none}</style><p/><![CDATA[><style>body{display:none}</style>]]><path style="fill:url(nothing.svg#a)" fill="url(nothing.svg#b)" d="M2 2h20v20z"/></svg>' }]) });
     await page.click(`.win[data-ikey="${ik}"] .win-label`); await page.waitForTimeout(200);
-    const styled = await page.evaluate(() => { const i = document.querySelector('#menu [data-id="styled"] svg'); return { body: getComputedStyle(document.body).display, icon: i ? getComputedStyle(i).display : 'missing', kept: i ? i.querySelectorAll('style, [style*="url("]').length : 0 }; });
+    const styled = await page.evaluate(() => { const i = document.querySelector('#menu [data-id="styled"] svg'); return { body: getComputedStyle(document.body).display, icon: i ? getComputedStyle(i).display : 'missing', path: !!(i && i.querySelector('path')), styles: document.querySelectorAll('#menu style').length, kept: i ? i.querySelectorAll('[style*="url("], [fill*="url("]').length : 0 }; });
     await page.keyboard.press('Escape');
-    ok(styled.body !== 'none' && !['none', 'missing'].includes(styled.icon) && styled.kept === 0, `a menu icon with a style, and a style with url(, changes nothing on the board and keeps neither (${JSON.stringify(styled)})`);
+    ok(styled.body !== 'none' && !['none', 'missing'].includes(styled.icon) && styled.path && !styled.styles && styled.kept === 0, `a menu icon with a style, a style or fill with url(, or a style after a processing instruction or CDATA changes nothing on the board and keeps none of them (${JSON.stringify(styled)})`);
 
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

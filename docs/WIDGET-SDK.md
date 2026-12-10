@@ -257,8 +257,9 @@ an item in it sends its id. The menu stays open or closes by the rule below. Ent
 submenu with the keyboard on its checked item, and the left arrow or Escape goes back. An older 21Board shows a
 submenu row as a plain row that sends its id.
 
-Call `menu.set()` again whenever an item's state changes. Icons must be inline `<svg>`; scripts, links, and styles
-that reach past the icon are stripped. Up to 24 items. A row of swatches or choices counts as one and holds up to 12.
+Call `menu.set()` again whenever an item's state changes. Icons must be inline `<svg>` drawn with paths, shapes,
+groups, gradients, and clip paths. Styles, scripts, links, and anything else are stripped. Up to 24 items. A row of
+swatches or choices counts as one and holds up to 12.
 
 **Some choices keep the menu open.** By default, a tap on an on/off row, a choice, a number, or a swatch leaves the
 menu open, so the teacher can make another. Send the items again and the menu shows the new state in place. A submenu

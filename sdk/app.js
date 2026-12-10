@@ -33,7 +33,7 @@
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
   const APP_VERSION = '2026.12.09-5';
-  const APP_BUILD = 'a30fef68';
+  const APP_BUILD = '05344970';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -129,13 +129,17 @@
     if (typeof markup !== 'string' || !/^\s*<svg[\s>]/i.test(markup) || markup.length > 8000) return '';
     try {
       var doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
-      var root = doc.documentElement;
-      if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return '';
-      // (A style restyles the whole page, and a url( in one loads from anywhere.)
-      root.querySelectorAll('*').forEach(function (n) { if (/^(script|foreignobject|iframe|image|use|style)$/i.test(n.localName)) n.remove(); });
+      var root = doc.documentElement, svg = function (n) { return n.namespaceURI === 'http://www.w3.org/2000/svg' || n.namespaceURI === null; };
+      if (!root || !svg(root) || root.localName !== 'svg' || doc.querySelector('parsererror')) return '';
+      // Only paths, shapes, groups, gradients, and clip paths, with no style, link, or url( to another file. (The page reads
+      // the icon again as HTML, so no processing instruction, comment, or CDATA stays either.)
+      var KEEP = /^(svg|g|path|circle|ellipse|line|polyline|polygon|rect|defs|lineargradient|radialgradient|stop|clippath|symbol)$/i;
+      var drop = [], walk = doc.createTreeWalker(root, NodeFilter.SHOW_ALL);
+      for (var n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeType === 1 ? !svg(n) || !KEEP.test(n.localName) : n.nodeType !== 3) drop.push(n);
+      drop.forEach(function (x) { x.remove(); });
       [root].concat(Array.from(root.querySelectorAll('*'))).forEach(function (node) {
         Array.from(node.attributes).forEach(function (a) {
-          if (/^on/i.test(a.name) || /javascript:/i.test(a.value) || /href$/i.test(a.name) || (/^style$/i.test(a.name) && /url\s*\(|image(-set)?\s*\(|\\/i.test(a.value))) node.removeAttribute(a.name);
+          if (/^on/i.test(a.name) || /href$/i.test(a.name) || /^style$/i.test(a.name) || /javascript:|\\/i.test(a.value) || /(url|image(-set)?)\s*\((?!\s*['"]?#)/i.test(a.value)) node.removeAttribute(a.name);
         });
       });
       root.setAttribute('aria-hidden', 'true');

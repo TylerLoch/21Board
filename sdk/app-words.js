@@ -21,7 +21,7 @@ Board21.words({
       es: 'Menú de la ventana',
       ru: 'Меню окна',
       uk: 'Меню вікна' },
-    settings: { note: 'The last row of the list, and the title of the back. Turns the app over to every other setting. An app with nothing else in its list opens it from its name ⌄, which screen readers then call 21Timer Settings.', max: 16,
+    settings: { note: 'The last row of the list, and the title of the back. Turns the app over to every other setting.', max: 16,
       en: 'Settings',
       es: 'Configuración',
       ru: 'Настройки',
