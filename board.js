@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.09-7';
-  const BOARD_BUILD = 'f21aedf0';
+  const BOARD_VERSION = '2026.12.10-1';
+  const BOARD_BUILD = '8bfbc8c5';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -133,8 +133,8 @@
   // #region Not words: saved names
   // These are saved in the board and synced. Changing one breaks Board Sync between devices. They stay English.
   // page1: a new board's first page. pageN: a new page, by its place. copy: a duplicated page. anotherDevice: a copy's
-  // device name when that device has none. (Merge.read compares "Page 1" itself, in the merge region.) dataName()
-  // fills each {name} from vars.
+  // device name when that device has none. (The merge region can’t reach these: it keeps its own page1 and photo, in
+  // MERGE_NAMES.) dataName() fills each {name} from vars.
   // test: a widget uploaded in Developer mode (its record stays on this device), and testLabel its name when its file
   // gives none.
   const DATA_NAMES = { test: '{label} (test)', testLabel: 'Test widget', page1: 'Page 1', pageN: 'Page {n}', anotherDevice: 'another device', copy: '{name} (copy)', photo: 'Photo' };   // (photo: a background photo saved with no name)
@@ -305,7 +305,8 @@
   // still keeps its background.pattern: it is read, checked, saved, exported and imported as before, so turning
   // them back on brings back each board's choice, and an older 21Board keeps showing it. They just aren't drawn.
   // Handwriting and Graph paper came later: an older 21Board shows no pattern for them (and an import there makes it "none").
-  const PATTERNS = [['none', 'None'], ['dots', 'Dots'], ['grid', 'Grid'], ['lines', 'Lines'], ['handwriting', 'Handwriting'], ['graph', 'Graph paper']];
+  // Each saved id, with its name's row.
+  const PATTERNS = [['none', 'look.pattern.none'], ['dots', 'look.pattern.dots'], ['grid', 'look.pattern.grid'], ['lines', 'look.pattern.lines'], ['handwriting', 'look.pattern.handwriting'], ['graph', 'look.pattern.graph']];
   const PATTERN_IDS = PATTERNS.map(p => p[0]);
   const bgColorName = c => { const s = c && BG_SWATCHES.find(([h]) => h === c); return !c ? ui('look.bg.matchThemeName') : s ? ui('look.bg.' + s[1]) : ui('look.customColor'); };
   // The hint's text and the shaded margins, in shades that suit the board color (light, dark, or the theme's), and
@@ -417,7 +418,8 @@
     ui.raw = html => ({ [RAW]: true, html: String(html) });
     ui.has = key => own(rows(), key);
     ui.list = items => andList(items);   // (the English rule, "a, b, and c")
-    ui.boot = (key, en) => (ui.has(key) ? ui(key) : en);   // words shown at start-up, when board-words.js may be missing
+    // Words shown at start-up, when board-words.js may be missing: its row, else its English, each {name} filled from vars.
+    ui.boot = (key, en, vars) => (ui.has(key) ? ui(key, vars) : en.replace(/\{([A-Za-z0-9]+)\}/g, (m, k) => (own(vars, k) ? String(vars[k]) : m)));
     ui.pseudo = on => { pseudo = !!on; };
     ui.en = fn => { const was = pseudo; pseudo = false; try { return fn(); } finally { pseudo = was; } };   // (words that are saved: never in the pseudo language)
     ui.report = () => missed.slice();   // every row missing and every {name} left empty, once each
@@ -909,7 +911,7 @@
       for (const wait of [0, 300, 1200]) {
         if (wait) await sleep(wait);
         try {
-          return await Promise.race([this.open(), sleep(10000).then(() => { throw Object.assign(new Error('Storage didn’t answer'), { name: 'TimeoutError' }); })]);
+          return await Promise.race([this.open(), sleep(10000).then(() => { throw Object.assign(new Error(ui.boot('error.storageTimeout', 'Storage didn’t answer')), { name: 'TimeoutError' }); })]);
         } catch (err) { last = err; if (isBlocked(err) || (err && err.name === 'TimeoutError')) break; }
       }
       throw last;
@@ -6538,11 +6540,11 @@
     return settingsGroup('bg', ui.html('look.bg.title'), esc(photoShown ? ui('look.bg.photo') : bgColorName(color)), content, { preview, valueId: 'bg-color-name' });
   }
   /* Patterns (removed 2026-11-16; uncomment to bring them back): their tiles in the Background group, after the
-     swatches, with a "pattern" case in Settings.act. (PATTERNS still names them; their CSS is in index.html.)
+     swatches, with a "pattern" case in Settings.act. (PATTERNS still names them, by their rows; their CSS is in index.html.)
     const pattern = PATTERN_IDS.includes(bg.pattern) ? bg.pattern : 'none';
     const ink = bgInk(color), look = `background-color:${color || 'var(--board-bg)'};--pattern:${ink.pattern};--pattern-strong:${ink.strong}`;
     `<div class="pat-tiles${photoShown ? ' disabled' : ''}" role="radiogroup" aria-label="Pattern">${PATTERNS.map(([p, n]) => { const on = p === pattern;
-      return `<button class="pat-tile${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-act="pattern" data-val="${p}"${photoShown ? ' disabled' : ''}><span class="pv${p === 'none' ? '' : ' pattern-' + p}" style="${look}"></span>${n}${tick(on)}</button>`; }).join('')}</div>`
+      return `<button class="pat-tile${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-act="pattern" data-val="${p}"${photoShown ? ' disabled' : ''}><span class="pv${p === 'none' ? '' : ' pattern-' + p}" style="${look}"></span>${ui.html(n)}${tick(on)}</button>`; }).join('')}</div>`
   */
   // An accent's name, from its key in ACCENTS. Board Sync's message names it too (style, section 13d).
   const accentName = k => ui('look.accent.' + k);
@@ -7367,8 +7369,11 @@
   // for long, for the same reason.
   async function readForExport() {
     let recs = [], unread = null;
+    // #region Not words: a timeout no one sees
+    // Only the console says it: the catch below logs it, and the export goes on with what this tab holds.
     try { ({ recs, skipped: unread } = await Promise.race([Store.readAll(), sleep(8000).then(() => { throw new Error('Storage didn’t answer'); })])); }
     catch (err) { console.warn('21Board: the stored board can’t be read; exporting what this window holds', err); }
+    // #endregion
     return { recs, unread };
   }
   // opts.allPins: pinned lists every pin (a backup of the whole board); opts.history: a version saved before an
@@ -7497,7 +7502,7 @@
     const d = new Date();
     const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
     const safeName = (S.board.name || '21Board').replace(/[\\/:*?"<>|]+/g, '').trim() || '21Board';
-    const filename = kind === 'all' ? `21Board ${pages} pages ${stamp}.21board` : `${safeName} ${stamp}${kind === 'template' ? ' template' : ''}.21board`;
+    const filename = kind === 'all' ? ui('export.fileAll', { n: pages, date: stamp }) : `${safeName} ${stamp}${kind === 'template' ? ' template' : ''}.21board`;
     // Where the browser has a native Save dialog (Chrome/Edge on desktop and ChromeOS), use it: the teacher
     // chooses where the file goes (e.g. Google Drive), and a backup is only recorded once it's really written.
     // Elsewhere, fall back to a normal download (which can't confirm the file was kept).
@@ -8059,7 +8064,10 @@
   const LINK_FILE_RE = /^21Board \((.{0,60})\) \[([0-9a-z]{4,8})\]( \(\d+\))?\.21board$/i;
   const SMARTBOARD_NATIVE_W = 3000, SMARTBOARD_SHAPE_TOL = 0.05;   // the first name: a 16:9 screen 3,000 device pixels wide or more, as CCSD21's smartboards are, is the smartboard
   // A promise that gives up (rejects with a TimeoutError) after ms.
+  // #region Not words: a timeout no one sees
+  // Each caller checks its name, TimeoutError, and drops or logs it.
   const within = (p, ms) => Promise.race([p, sleep(ms).then(() => { throw Object.assign(new Error('Google Drive didn’t answer'), { name: 'TimeoutError' }); })]);
+  // #endregion
   const randomId = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => '0123456789abcdefghijklmnopqrstuvwxyz'[b % 36]).join('');
   // "The smartboard" at the start of a sentence.
   const cap = s => String(s || '').replace(/^./, c => c.toUpperCase());
@@ -9436,12 +9444,15 @@
         if (gen !== this.gen) return;
         // (pictures first: no file names a picture that isn't there)
         const refs = await this.putPhotos(r, ledger, reput), names = await this.putPics(want, reput);
+        // #region Not words: errors no one sees
+        // The catch below logs each one, and codeOf turns it into a code for Board Sync’s own words ('big' for the second).
         const pic = s => { if (!this.picKind(s)) return ''; const f = names.get(s); if (!f) throw new Error('A picture isn’t in Photos'); return f; };
         const { obj, partsH, pics } = Merge.encode(ledger, local, Object.assign(meta, { seq, write, at: Date.now(), refs: this.byPhoto(refs), pic }));
         obj.sync.sum = '';
         obj.sync.sum = await this.digest(new TextEncoder().encode(Merge.sumText(obj)));
         const text = JSON.stringify(obj);
         if (text.length > this.waits.maxFile) throw Object.assign(new Error('The board is too big to sync'), { code: 'big' });
+        // #endregion
         this.big = text.length > this.waits.bigFile ? text.length : 0;
         this.writing = true;
         try { await this.writeFile(name, text); } finally { this.writing = false; }
@@ -10084,21 +10095,25 @@
     // A folder question's picture, in a tall Google Drive window: the folder picked, and the one to use outlined. Plain
     // words beside the folders, not buttons.
     artQ(q) {
+      // #region Not words: the rows' CSS classes
+      // A folder to use (good) or not (bad) that isn't made yet (new): .fq-row's classes in index.html.
+      const GOOD_NEW = 'good new', BAD_NEW = 'bad new';
+      // #endregion
       const tag = w => `<span class="fq-tag">${w}</span>`, ok = tag(ui.html('setup.art.thisOne')), you = tag(ui.html('setup.art.youPicked'));
       const row = (name, cls, chip, kid, icon = SS_FOLD) => `<div class="fq-row ${cls}${kid ? ' kid' : ''}">${icon}<span class="fq-t"><span class="fq-n">${esc(name)}</span>${chip || ''}</span></div>`;
       const fnew = SS_FOLD_NEW.replace('<svg', '<svg class="pk-f"'), n = q.folder;
       let rows = '';
       if (q.kind === 'history' || q.kind === 'photos') rows = row('21Board', 'good', ok) + row(n, 'bad', you, true);
       else if (q.kind === 'inside') rows = row(n, 'bad', you) + row(q.sub, 'good', ok, true);
-      else if (q.kind === 'other') rows = row(n, 'bad', you) + row('21Board', 'good new', tag(ui.html('setup.art.new')), true, fnew);
+      else if (q.kind === 'other') rows = row(n, 'bad', you) + row('21Board', GOOD_NEW, tag(ui.html('setup.art.new')), true, fnew);
       else if (q.kind === 'two') {
         const marked = (q.marks || []).filter(Boolean).length === 1;   // (only when exactly one has a device file)
         rows = row(n, 'plain', '') + q.names.map((x, i) => row(x, i === 0 ? 'good' : 'bad', marked && q.marks[i] ? tag(ui.html('setup.art.hasBoard')) : '', true)).join('');
       }
       else if (q.kind === 'view') rows = row(n, 'bad', tag(ui.html('setup.art.viewOnly'))) + row(ui('setup.google.myDrive'), 'plain', '') + row('21Board', 'good', ok, true);
-      else if (q.kind === 'full') rows = row(n, 'plain', '') + row('21Board', 'bad new', tag(ui.html('setup.art.noRoom')), true, fnew) +
+      else if (q.kind === 'full') rows = row(n, 'plain', '') + row('21Board', BAD_NEW, tag(ui.html('setup.art.noRoom')), true, fnew) +
         `<div class="fq-meter"><div class="fq-mt"><span>${ui.html('setup.google.drive')}</span><span>${ui.html('setup.google.full')}</span></div><div class="fq-bar"><i></i></div></div>`;
-      else rows = row(n, 'plain', '') + row('21Board', 'bad new', tag(ui.html('setup.art.didntWork')), true, fnew);
+      else rows = row(n, 'plain', '') + row('21Board', BAD_NEW, tag(ui.html('setup.art.didntWork')), true, fnew);
       return `<div class="ss-pk tall fqw" aria-hidden="true"><div class="pk-top"><span class="pk-c">${ui.html('setup.google.drive')}</span></div><div class="ss-fq">${rows}</div></div>`;
     },
     art(s) {
@@ -10282,6 +10297,10 @@
   // √16 × 2, 6 ÷ (3/4), 5 − (−3) or 25% of 80. A power reads 2^3, where the Calculator shows 2³, and an earlier answer
   // reads Ans. It reads the tokens calc-engine.js saves (tokenOut) as its parse() does, and adds the × and parentheses
   // its draw() adds in plain text. A token it doesn't know throws.
+  // #region Not words: the Calculator's Ans, and errors no one sees
+  // Ans is math, the same in every language, and the Calculator reads it as typed. excerptOf catches each error.
+  const CALC_ANS = 'Ans', CALC_NO_TOKEN = 'Not a Calculator token', CALC_NO_PROBLEM = 'Not a Calculator problem';
+  // #endregion
   function calcLine(t) {
     let i = 0;
     const at = (...a) => a.includes(t[i]);
@@ -10308,7 +10327,7 @@
     const part = () => {
       const x = t[i++];
       if (x && typeof x === 'object') {
-        if (typeof x.n !== 'string') { if ('ans' in x) return { k: 'ans' }; throw new Error('Not a Calculator token'); }
+        if (typeof x.n !== 'string') { if ('ans' in x) return { k: 'ans' }; throw new Error(CALC_NO_TOKEN); }
         if (whole(x) && t[i] === 'frac' && whole(t[i + 1]) && t[i + 2] === 'sep' && whole(t[i + 3]) && (i + 4 === t.length || t[i + 4] === 'end')) {
           const s = `${x.n} ${t[i + 1].n}/${t[i + 3].n}`;   // a whole number, then a fraction of whole numbers: 1 1/2
           i += t[i + 4] ? 5 : 4;
@@ -10328,7 +10347,7 @@
       return { k: '' };   // nothing there yet, as after 3 +
     };
     const tree = sum();
-    if (i < t.length) throw new Error('Not a Calculator problem');
+    if (i < t.length) throw new Error(CALC_NO_PROBLEM);
     // The tree as text. c is where a part sits: right after a sign ('right'), after ÷ ('divisor'), as a power's base
     // ('base'), after a minus sign ('neg'), alone in a power or root ('box'), or as a root's index ('index').
     const NEG = { right: 1, divisor: 1, base: 1, neg: 1, box: 1, index: 1 }, FRAC = { divisor: 1, base: 1, index: 1 };
@@ -10342,7 +10361,7 @@
       switch (n.k) {
         case 'num': return p(n.s, n.neg && NEG[c]);
         case 'mixed': return p(n.s, FRAC[c] || c === 'box');
-        case 'ans': return 'Ans';
+        case 'ans': return CALC_ANS;
         case 'pi': return 'π';
         case '': return '';
         case '(': return '(' + draw(n.a, '') + (n.closed ? ')' : '');
@@ -10598,7 +10617,10 @@
       // The place and the day its forecast arrived ("Wheeling forecast, Nov 23"), not the forecast's numbers. A window
       // with no settings saved is on Wheeling. A saved forecast for another place than the window's says nothing.
       weather: (d, c) => {
+        // #region Not words: the Weather widget's first place
+        // A copy of the place the widget saves (WHEELING in its page), whose name shows as it's saved, in every language.
         const s = d && d.saved, p = c && c.place && typeof c.place === 'object' ? c.place : { id: 4916311, name: 'Wheeling', tz: 'America/Chicago' };
+        // #endregion
         if (!s || typeof s !== 'object' || typeof s.at !== 'number' || !isFinite(s.at) || s.place !== p.id) return '';
         const name = strOf(p.name);
         let day = '';
@@ -11789,6 +11811,11 @@
   // =====================================================================
   // #region Board Sync merge
   const Merge = (() => {
+    // #region Not words: saved names, and what a file leaves out
+    // Every device saves and compares the names (page1 and photo copy DATA_NAMES'), and LEFT_OUT only reaches the console.
+    const MERGE_NAMES = { page1: 'Page 1', photo: 'Photo', pinned: 'Pinned' };
+    const LEFT_OUT = { win: wid => `window ${wid}`, page: uid => `page ${uid}`, pin: wid => `pin ${wid}`, deletedPage: 'deleted page', deletedWindow: 'deleted window' };
+    // #endregion
     const PAGE_PARTS = ['name', 'look', 'size', 'pos', 'photo', 'photoLook'];
     const PAGE_BACK = ['name', 'look', 'size', 'photo', 'photoLook'];   // an unseen edit to one brings a deleted page back (moving it doesn't)
     // language: the window's language (inst.language, from 2026.11.28-1), the later change winning, as for its name. A
@@ -11912,7 +11939,7 @@
     function pageVals(v, H) {
       const bg = (v && v.background) || {}, scale = vscale(v && v.scale) || H.scale;
       return {
-        name: v && typeof v.name === 'string' ? v.name.slice(0, 60) : 'Page 1',
+        name: v && typeof v.name === 'string' ? v.name.slice(0, 60) : MERGE_NAMES.page1,
         look: { color: H.bgColor(bg.color), pattern: typeof bg.pattern === 'string' && /^[a-z-]{1,24}$/.test(bg.pattern) ? bg.pattern : 'none' },
         size: { scale, shape: v && v.shape === 'free' ? 'free' : '16:9' },
         pos: fin(v && v.pos, null)
@@ -12219,7 +12246,7 @@
         const P = { uid: PIN_UID, b: PIN_B, key: null, rec: { rev: 0 }, value: {}, scale: 1, held: false, gone: false, pins: true, parts: {}, wins: new Map(), all: [] };
         const K = (val, h, x) => lp(null, val, h, null, Object.assign({ skipped: true }, x));
         const look = { color: null, pattern: 'none' }, size = { scale: 1, shape: '16:9' };
-        P.parts = { name: K('Pinned', hj('Pinned')), look: K(look, hj(look)), size: K(size, hj(size)), pos: K(0, hj(0)), photo: K(null, '-', { media: null }), photoLook: K(null, NULL_H) };
+        P.parts = { name: K(MERGE_NAMES.pinned, hj(MERGE_NAMES.pinned)), look: K(look, hj(look)), size: K(size, hj(size)), pos: K(0, hj(0)), photo: K(null, '-', { media: null }), photoLook: K(null, NULL_H) };
         for (const [ik, ir] of Array.from(pinSlot.inst).sort((a, c) => (a[0] < c[0] ? -1 : 1))) P.all.push(winOf(P, ik, ir, pinSlot.data.get(ik), pinSlot.conf.get(ik)));
         P.placeholder = !P.all.length;
         index(P);
@@ -12243,7 +12270,7 @@
         // The untouched first page of a new or erased device: never synced (it would be added to every board that joins).
         // "Page 1", or "My Board" on a device set up before 2026.11.18-12. While its welcome is open, or a folder was linked
         // from it, a Size, shape, or background chosen there doesn't count: the folder's board still comes in whole.
-        P.placeholder = (pv.name === 'Page 1' || pv.name === 'My Board') && (blankAny || (pv.look.color === null && pv.look.pattern === 'none' && pv.size.scale === H.scale && pv.size.shape === '16:9')) && !pkey &&
+        P.placeholder = (pv.name === MERGE_NAMES.page1 || pv.name === 'My Board') && (blankAny || (pv.look.color === null && pv.look.pattern === 'none' && pv.size.scale === H.scale && pv.size.shape === '16:9')) && !pkey &&
           !P.all.some(W => W.parts.open.val || W.parts.data.val !== null || W.parts.conf.val !== null || W.parts.data.skipped || W.parts.conf.skipped);
         index(P);
         // (Import › Replace all pages puts new pages in place of the old ones with their uids, and the old ones wait for
@@ -12918,7 +12945,7 @@
         const oldName = LP ? LP.parts.name.val : null;
         if (!pins && (!LP || LP.gone || ['name', 'look', 'size', 'pos'].some(k => S.parts[k] && !held[k] && (!LP.parts[k] || LP.parts[k].h !== S.parts[k].main.h)))) {
           const base = LP ? clone(LP.value) || {} : {};
-          boardRev = put(`board:${b}`, 'board', Object.assign(base, { id: b, uid, name: typeof tv.name === 'string' ? tv.name : 'Page 1', background: clone(tv.look) || { color: null, pattern: 'none' },
+          boardRev = put(`board:${b}`, 'board', Object.assign(base, { id: b, uid, name: typeof tv.name === 'string' ? tv.name : MERGE_NAMES.page1, background: clone(tv.look) || { color: null, pattern: 'none' },
             scale: size.scale, shape: size.shape, layout: H.canvasFor(size.scale), pos: fin(tv.pos, 0) }));
         }
         nm.p.exists = { h: '1', v: arr(ex), rev: boardRev || (LP ? LP.rec.rev || 0 : 0) };
@@ -13442,21 +13469,21 @@
           let key = null, ref = null;
           if (bg && typeof bg === 'object') {
             if (!H.PHOTO_FILE_RE.test(bg.file || '') || !(bg.w > 0) || !(bg.h > 0)) key = undefined;
-            else { ref = { file: bg.file, w: +bg.w, h: +bg.h, bytes: fin(bg.bytes, 0), name: String(bg.name || 'Photo').slice(0, 80), addedAt: fin(bg.addedAt, 0) }; key = H.photoKeyOf(ref); }
+            else { ref = { file: bg.file, w: +bg.w, h: +bg.h, bytes: fin(bg.bytes, 0), name: String(bg.name || MERGE_NAMES.photo).slice(0, 80), addedAt: fin(bg.addedAt, 0) }; key = H.photoKeyOf(ref); }
           }
           const x = key === undefined ? null : V(v.photo, { h: key || '-', val: key, ref });
           if (x) pp.parts.photo = x;
         }
         if (v.photoLook) { const look = media.look ? H.look(media.look) : null, x = V(v.photoLook, { h: hj(look), val: look }); if (x) pp.parts.photoLook = x; }
         for (const i of Array.isArray(e.instances) ? e.instances : []) {
-          try { winIn(i, sc, false, pp.wins); } catch (err) { skipped.push(`window ${i && i.wid}`); }
+          try { winIn(i, sc, false, pp.wins); } catch (err) { skipped.push(LEFT_OUT.win(i && i.wid)); }
         }
         return pp;
       };
       const list = [obj].concat(Array.isArray(obj.pages) ? obj.pages.filter(e => e && !e.main) : []);
       for (const e of list) {
         if (e === obj && !obj.board) continue;
-        try { const pp = pageOf(e); if (pp && !peer.pages.has(pp.uid)) peer.pages.set(pp.uid, pp); } catch (err) { skipped.push(`page ${e && e.board && e.board.uid}`); }
+        try { const pp = pageOf(e); if (pp && !peer.pages.has(pp.uid)) peer.pages.set(pp.uid, pp); } catch (err) { skipped.push(LEFT_OUT.page(e && e.board && e.board.uid)); }
       }
       // The pins (a sync.v 3 file only): their page, at scale 1, and their tombstones.
       const pn = v3 && obj.pinned && typeof obj.pinned === 'object' ? obj.pinned : null;
@@ -13465,8 +13492,8 @@
         if (ex) {
           const pp = { uid: PIN_UID, scale: 1, exists: ex, parts: {}, wins: new Map() };
           for (const i of Array.isArray(pn.instances) ? pn.instances : []) {
-            if (i && H.noPin(i.widgetId)) { skipped.push(`pin ${i.wid}`); continue; }   // (a district app's: never a pin here)
-            try { winIn(i, 1, true, pp.wins); } catch (err) { skipped.push(`pin ${i && i.wid}`); }
+            if (i && H.noPin(i.widgetId)) { skipped.push(LEFT_OUT.pin(i.wid)); continue; }   // (a district app's: never a pin here)
+            try { winIn(i, 1, true, pp.wins); } catch (err) { skipped.push(LEFT_OUT.pin(i && i.wid)); }
           }
           peer.pages.set(PIN_UID, pp);
         } else if (pn.v) skipped.push('pins');
@@ -13479,12 +13506,12 @@
       for (const t of Array.isArray(g.pages) ? g.pages : []) {
         if (t && t.uid === PIN_UID) continue;   // (never a page)
         const x = t && H.UID_RE.test(t.uid || '') && !peer.pages.has(t.uid) ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
-        if (x) peer.gone.pages.set(t.uid, x); else skipped.push('deleted page');
+        if (x) peer.gone.pages.set(t.uid, x); else skipped.push(LEFT_OUT.deletedPage);
       }
       for (const t of Array.isArray(g.windows) ? g.windows : []) {
         if (t && t.page === PIN_UID) continue;   // (a pin's tombstone is in the pinned block only)
         const x = t && H.UID_RE.test(t.page || '') && WID_RE.test(t.wid || '') ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
-        if (x && !(peer.pages.get(t.page) && peer.pages.get(t.page).wins.has(t.wid))) peer.gone.wins.set(`${t.page} ${t.wid}`, { page: t.page, wid: t.wid, exists: x }); else skipped.push('deleted window');
+        if (x && !(peer.pages.get(t.page) && peer.pages.get(t.page).wins.has(t.wid))) peer.gone.wins.set(`${t.page} ${t.wid}`, { page: t.page, wid: t.wid, exists: x }); else skipped.push(LEFT_OUT.deletedWindow);
       }
       // the theme, accent and text style: a version in sync.style, with a value this release knows (a file from before
       // 2026.11.16-4 has none, and one from 2026.11.16-4 none of the text style: it says nothing about them)
@@ -13617,7 +13644,7 @@
       partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
       PIN_UID, PIN_B, PIN_N, SYNC_V, normPin, normName, mineKey, keyOf };
   })();
-  // #endregion
+  // #endregion Board Sync merge
 
   // What a Board Sync round did, told to the teacher (§8.3), and its Undo. Link (section 13b) hands each round's summary
   // and undo seed to shown(): { at, from, ops: [{ key, rev (written), prev: record | null }], swaps, skip } (swaps and skip:
@@ -14595,12 +14622,12 @@
     },
     log(dir, w, m) {
       let json = '';
-      try { json = JSON.stringify(m); } catch (e) { json = '(not JSON)'; }
+      try { json = JSON.stringify(m); } catch (e) { json = ui('dev.log.notJson'); }
       const t = m && m.type;
-      const sum = t === 'menu' && dir === 'in' ? `${(m.items || []).length} items` : t === 'menu' ? JSON.stringify(m.id)
+      const sum = t === 'menu' && dir === 'in' ? ui('dev.log.items', { n: (m.items || []).length }) : t === 'menu' ? JSON.stringify(m.id)
         : t === 'window' && dir === 'in' ? `${m.op}(${(m.args || []).map(a => JSON.stringify(a)).join(', ')})`
         : t === 'window' ? `${m.info && m.info.width}×${m.info && m.info.height}${m.info && m.info.maximized ? ' maximized' : ''}`
-        : (t === 'save' || t === 'saveConfig' || t === 'data' || t === 'config') ? `${json.length} bytes` : t === 'ack' ? (m.ok ? 'ok' : 'failed: ' + m.error) : '';
+        : (t === 'save' || t === 'saveConfig' || t === 'data' || t === 'config') ? ui('dev.log.bytes', { n: json.length }) : t === 'ack' ? (m.ok ? 'ok' : 'failed: ' + m.error) : '';
       this.post('log', { dir, ikey: w.ikey, mtype: String(t), summary: sum, json: json.length > 3000 ? json.slice(0, 3000) + '…' : json });
       if (/^(save|saveConfig|hello|data|config)$/.test(t)) this.stateSoon();
     },
@@ -15015,7 +15042,10 @@
         const keys = await new Promise((resolve, reject) => {
           const t = db.transaction(DB_STORE, 'readwrite'), s = t.objectStore(DB_STORE), out = [];
           t.oncomplete = () => resolve(out);
+          // #region Not words: an error no one sees
+          // The catch at the end of tidy only logs it.
           t.onabort = () => reject(t.error || new Error('Transaction aborted'));
+          // #endregion
           const range = p => IDBKeyRange.bound(p, p + '￿');
           const qi = s.getAll(range('inst:')), qp = s.getAll(range('pin:')), ql = s.get('link:pinned'), qs = s.get('settings');
           let left = 4;
@@ -15237,7 +15267,10 @@
     // nothing, as for a paste.
     const dropped = (e, type) => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes(type);
     const field = t => !!t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && /^(text|search|url|email|tel|password)$/.test(t.type)));
+    // #region Not words: a drag's data type
+    // Files is the type a browser gives a drag of files.
     window.addEventListener('dragover', e => { if (dropped(e, 'Files') || (dropped(e, 'text/uri-list') && !field(e.target))) e.preventDefault(); });
+    // #endregion
     window.addEventListener('drop', e => {
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0], at = () => toLayout({ left: e.clientX, top: e.clientY, width: 0, height: 0 });
       // Board Sync's set-up open: nothing opens, as while a dialog is open. (Still taken: the browser would open it.)
@@ -15297,16 +15330,18 @@
       Store.loaded = false;   // nothing is saved from here on
       if (!this.el) this.cover();
       const el = this.el;
-      const why = String((err && [err.name, err.message].filter(Boolean).join(': ')) || err || 'Unknown').slice(0, 200);
+      const why = String((err && [err.name, err.message].filter(Boolean).join(': ')) || err || ui.boot('error.unknown', 'Unknown')).slice(0, 200);
       el.style.background = 'rgba(0, 0, 0, .45)';
       el.setAttribute('role', 'alertdialog');
-      // (ui.boot: this card shows even when board-words.js didn’t load, in English then. Details for IT stays English.)
+      // (ui.boot: this card shows even when board-words.js didn’t load, in English then.)
       el.setAttribute('aria-label', ui.boot('startup.openFailed', '21Board couldn’t open your board'));
       el.innerHTML = `<div class="modal-card"><h3>${esc(opts.storage ? ui.boot('startup.openFailed', '21Board couldn’t open your board') : ui.boot('startup.startFailed', '21Board couldn’t start'))}</h3>
         <p>${esc(ui.boot('startup.failedText', 'Nothing was changed. Your board is still saved on this device. Try again. If this keeps happening, restart the device or tell your school’s IT.'))}</p>
         <div class="modal-actions"><button class="btn primary" data-go="retry">${esc(ui.boot('common.tryAgain', 'Try again'))}</button>
           ${opts.storage ? `<button class="btn choice" data-go="on">${esc(ui.boot('startup.noSave', 'Use 21Board without saving'))}<small>${esc(ui.boot('startup.noSaveHint', 'An empty board for now. Your saved board isn’t touched.'))}</small></button>` : ''}</div>
-        <p style="font-size:12px;margin:14px 0 0;overflow-wrap:anywhere">Details for IT: ${esc(why)} · 21Board ${esc(RELEASE)}${pageBuild() === BOARD_BUILD ? '' : esc(` on a page from ${pageBuild() || 'an earlier version'}`)}</p></div>`;
+        <p style="font-size:12px;margin:14px 0 0;overflow-wrap:anywhere">${esc(pageBuild() === BOARD_BUILD ? ui.boot('startup.details', 'Details for IT: {why} · 21Board {release}', { why, release: RELEASE })
+          : pageBuild() ? ui.boot('startup.detailsPage', 'Details for IT: {why} · 21Board {release} on a page from {build}', { why, release: RELEASE, build: pageBuild() })
+          : ui.boot('startup.detailsOldPage', 'Details for IT: {why} · 21Board {release} on a page from an earlier version', { why, release: RELEASE }))}</p></div>`;
       $('[data-go="retry"]', el).focus();
       return (this.failed = new Promise(resolve => {
         el.onclick = e => {

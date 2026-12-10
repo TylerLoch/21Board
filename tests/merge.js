@@ -59,7 +59,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = r
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'board.js'), 'utf8');
-const start = SRC.indexOf('// #region Board Sync merge'), end = SRC.indexOf('// #endregion', start);
+const start = SRC.indexOf('// #region Board Sync merge'), end = SRC.indexOf('// #endregion Board Sync merge', start);
 if (start < 0 || end < 0) throw new Error('board.js: the "Board Sync merge" region is missing');
 const named = (re, what) => { const m = re.exec(SRC); if (!m) throw new Error(`board.js: ${what} not found`); return m[0]; };
 const fnText = name => {   // a function declaration, up to its closing brace at the same indent

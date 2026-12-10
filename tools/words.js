@@ -520,7 +520,7 @@ function lineFinder(text) {
 const SIMPLE_ESC = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v', 0: '\0' };
 const unquote = s => s.replace(/\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([\s\S]))/g,
   (m, cp, u, x, c) => (cp ? String.fromCodePoint(parseInt(cp, 16)) : u || x ? String.fromCharCode(parseInt(u || x, 16)) : c === '\n' ? '' : SIMPLE_ESC[c] || c));
-// board.js: ui('key'), ui.html('key'), ui.has('key'), and ui.boot('key', 'English'), by their first argument only, on
+// board.js: ui('key'), ui.html('key'), ui.has('key'), and ui.boot('key', 'English', vars), by their first argument only, on
 // lines that aren't comments. A key built in code, ui('look.' + mode), is left to dynamic. A t( scan would misread
 // board.js, where t is a message, a time, and a counter. Each with how (ui, html, has, or boot) and, for ui.boot, its
 // English (null when it isn't in quotes).
@@ -529,7 +529,7 @@ function scanBoardCode(text) {
   for (const m of text.matchAll(/(?<![\w$.])ui(?:\.(html|has|boot))?\(\s*(['"])([^'"\n]+)\2(?=\s*[,)])/g)) {
     if (/^\s*(\/\/|\*|\/\*)/.test(text.slice(text.lastIndexOf('\n', m.index) + 1, m.index))) continue;   // (a comment)
     const u = { key: m[3], how: m[1] || 'ui', line: line(m.index) };
-    if (u.how === 'boot') { const b = /^\s*,\s*(['"])((?:\\.|(?!\1)[^\\\n])*)\1\s*\)/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 2000)); u.en = b ? unquote(b[2]) : null; }
+    if (u.how === 'boot') { const b = /^\s*,\s*(['"])((?:\\.|(?!\1)[^\\\n])*)\1\s*[,)]/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 2000)); u.en = b ? unquote(b[2]) : null; }
     out.push(u);
   }
   return out;

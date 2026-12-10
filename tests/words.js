@@ -613,6 +613,10 @@ test('the ratchet: --left counts what’s left by board.js’s numbered sections
   const l = W.left({ files: boardFixture({ 'board.js': js, [LEFT]: null }) });
   eq([l.counts, l.added.length, l.gone], [[['1. Constants', 1], ['2. Widget Picker', 2], ['2a. Its pages', 1]], 4, []], 'by section');
 });
+test('board.js has no words left outside the table', () => {
+  need();
+  eq(W.left().runs.map(x => `line ${x.line}: ${x.text}`), [], 'what node tools/words.js --left counts');
+});
 
 // ---- The ratchet's scan, tools/wordy.js: what reads as words, and what doesn't. [name, source, the texts it finds]
 let wordy = null;
