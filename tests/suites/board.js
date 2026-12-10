@@ -853,6 +853,14 @@ module.exports = T => {
     ok(/- \[ \] Menu: [^\n]*swatches `#hex` and choices of 3 characters or fewer/.test(aiPrompt), 'docs/AI-PROMPT.md’s checklist has the row of choices');
     const aiFile = require(path.join(ROOT, 'tools', 'ai-prompt.js'));
     ok(aiFile.current() === aiFile.fullPrompt(aiPrompt) && /^# Build a 21Board widget\n/.test(aiFile.current()), 'docs/21Board-AI-prompt.md is the full prompt in docs/AI-PROMPT.md, and nothing else (node tools/ai-prompt.js)');
+    // The full prompt teaches what tools/words.js asks for: every row in all four languages, menu rows and the title bar too,
+    // and every example in docs/AI-PROMPT.md, the short prompt too, takes its words from the table.
+    const full = aiFile.fullPrompt(aiPrompt), exTable = /<script>\n(Board21\.words\([\s\S]*?\);)\n<\/script>/.exec(full);
+    ok(exTable, 'the full prompt’s skeleton has its words table');
+    const exWords = exTable ? require(path.join(ROOT, 'tools', 'words.js')).parse('docs/21Board-AI-prompt.md', exTable[1]) : {};
+    const oneLang = [...Object.entries(exWords.window || {}), ...Object.entries(exWords.board || {})].filter(([, r]) => !['en', 'es', 'ru', 'uk'].every(l => r[l])).map(([k]) => k);
+    const inCode = aiPrompt.match(/label: '[^']*[A-Za-z][^']*'|setTitle\('[^']|toast\('/g) || [];
+    ok(!oneLang.length && !/need only `en`|`board` rows in `en`/.test(full) && !inCode.length, `the full prompt’s example has every row in all four languages, it never says board rows need only English, and its examples take words from the table (${[...oneLang, ...inCode].join(', ') || 'all four, none in code'})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   // Some choices in a window menu keep it open, so the teacher can make another: an on/off row and a number row show

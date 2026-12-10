@@ -33,11 +33,13 @@ the widget I describe in my message. If I haven't described one, ask me what it 
   `Board21.saveConfig`.
 - **Four languages.** Every word the widget shows goes in one words table, right after the manifest:
   `<script>Board21.words({ window: { … }, board: { … } });</script>`. Each `window` row has `en`, `es`
-  (US Spanish, Mexican words), `ru`, and `uk` side by side. `board` rows are for menu rows and the title bar,
-  and need only `en`. Show words with `Board21.t('key')` in the window and `Board21.ui('key')` in the menu
-  and title bar. Keep `"languages"` in the manifest, or the window gets no Language row. Never use a
-  translation service. Never build a sentence from pieces in code: give each sentence its own row, with
-  `{name}` for what goes in it.
+  (US Spanish, Mexican words), `ru`, and `uk` side by side. `board` rows are for menu rows, the title bar, and
+  toasts. They take all four languages too, and show English for now. Show words with `Board21.t('key')` in the
+  window and `Board21.ui('key')` in the menu, the title bar, and toasts. Start, Pause, Reset, Cancel, Today, Done,
+  and Now are ready-made as `b21.start`, `b21.pause`, `b21.reset`, `b21.cancel`, `b21.today`, `b21.done`, and
+  `b21.now`. Use them with no row of your own. Type ’ for an apostrophe. A straight `'` ends the text early. Keep
+  `"languages"` in the manifest, or the window gets no Language row. Never use a translation service. Never build
+  a sentence from pieces in code: give each sentence its own row, with `{name}` for what goes in it.
 - **Numbers in English form** in every language, with a point for decimals. Show dates and times with
   `Board21.format.date(date, options)`, never with the device's language.
 - No `alert()`, `confirm()`, or `prompt()` (nor functions of your own with those names): show messages and
@@ -56,11 +58,11 @@ the widget I describe in my message. If I haven't described one, ask me what it 
 <script>
 Board21.words({
   window: {
-    done: { note: 'Closes the editor.', en: 'Done', es: 'Listo', ru: 'Готово', uk: 'Готово' }
+    next: { note: 'The big button. Shows the next one.', en: 'Next', es: 'Siguiente', ru: 'Далее', uk: 'Далі' }
   },
   board: {
-    edit: { note: 'Menu row. Opens the editor.', en: 'Edit…' },
-    big: { note: 'Menu row. Bigger text.', en: 'Big text' }
+    edit: { note: 'Menu row. Opens the editor.', en: 'Edit…', es: 'Editar…', ru: 'Изменить…', uk: 'Змінити…' },
+    big: { note: 'Menu row. Bigger text.', en: 'Big text', es: 'Texto grande', ru: 'Крупный текст', uk: 'Великий текст' }
   }
 });
 </script>
@@ -85,8 +87,8 @@ Board21.words({
 </style>
 </head>
 <body>
-  <section class="view" id="use"> … the stage and ONE big primary button … </section>
-  <section class="view" id="edit"> … the editor … <button class="primary" id="done" data-t="done">Done</button></section>
+  <section class="view" id="use"> … the stage and ONE big primary button, such as <button class="primary" id="next" data-t="next">Next</button> … </section>
+  <section class="view" id="edit"> … the editor … <button class="primary" id="done" data-t="b21.done">Done</button></section>
 <script>
   let state = { items: [] };    // content (the work)   -> Board21.save
   let config = { big: false };  // preferences          -> Board21.saveConfig
@@ -153,22 +155,23 @@ Board21.words({
 
 Settings and rarely used commands go in the window's menu (the ⌄ beside the widget's name), above the
 board's own *Zoom to fill*, *Reset…*, and *Close*. Set it with `Board21.menu.set([...])`, react in
-`Board21.on('menu', id => …)`.
+`Board21.on('menu', id => …)`. Every label with words comes from your words table, with `Board21.ui('key')`.
 
-- `{ id: 'edit', label: 'Edit names…' }`: a command.
-- `{ id: 'norepeat', label: 'No repeats', checked: true }`: a checkmark item (`checked: false` shows it
+- `{ id: 'edit', label: Board21.ui('edit') }`: a command.
+- `{ id: 'norepeat', label: Board21.ui('norepeat'), checked: true }`: a checkmark item (`checked: false` shows it
   unchecked). Use one per option, or a group of them for pick-one choices.
-- `{ id: 'clear', label: 'Clear', disabled: true }`, `{ separator: true }`, `{ heading: true, label: 'Size' }`.
-- `{ label: 'Color', swatches: [{ id: 'color:blue', label: 'Blue', color: '#bfdbfe', checked: true }, …] }`:
+- `{ id: 'clear', label: Board21.ui('clear'), disabled: true }`, `{ separator: true }`, `{ heading: true, label: Board21.ui('size') }`.
+- `{ label: Board21.ui('color'), swatches: [{ id: 'color:blue', label: Board21.ui('blue'), color: '#bfdbfe', checked: true }, …] }`:
   a row of up to 12 color circles; tapping one sends its id. Colors `#rgb` or `#rrggbb` only.
-- `{ label: 'Size', choices: [{ id: 'size:1', label: '1', checked: true }, …] }`: a row of up to 12 short
+- `{ label: Board21.ui('size'), choices: [{ id: 'size:1', label: '1', checked: true }, …] }`: a row of up to 12 short
   choices, such as numbers, drawn like the swatches. A label shows up to 3 characters.
-- `{ id: 'speed', label: 'Speed', value: 'Fast', sub: [ … ] }`: a row that opens a short list beside the menu, up to 16
+- `{ id: 'speed', label: Board21.ui('speed'), value: Board21.ui('fast'), sub: [ … ] }`: a row that opens a short list beside the menu, up to 16
   plain rows, lines, and headings. Tapping one sends its id.
-- `value: 'Fast'`: short grey text at the right of any row.
+- `value: Board21.ui('fast')`: short grey text at the right of any row.
 - At most **24 items** (a row of swatches or choices, or a submenu row, counts as one). Every command and checkmark item
   has its own id.
-  Short labels. Icons are optional (an inline `<svg …>` string only).
+  Short labels. Icons are optional. Each is an inline `<svg>` of paths and shapes, with no text or styles. A
+  widget uploaded as a file shows none.
 - **Call `menu.set()` again whenever a checkmark, label, or disabled state changes** (not on every tick).
 - By default, a tap on a checkmark item, a swatch, or a choice keeps the menu open, and it shows the new state. A
   command or a label ending in "…" closes it. Add `keepOpen: false` to any other item that should close it, or
@@ -208,9 +211,9 @@ content. Keep your buttons out of them.
   the bottom.
 - `setMinSize`, `setMaxSize`, `setAspectRatio`, `setResizable`, `setDragFromContent`, `setBottomBar`, `setTitle`,
   and the menu last until the widget reloads: set them again in `start()` from config and state.
-- **While the window fills the board**, the board's two Widget Picker buttons cover the window's bottom-left and
-  bottom-right corners, up to about 140px in from each side on a small screen. Center the main button
-  and any bottom row of buttons.
+- **While the window fills the board**, the board's own buttons cover its bottom corners: ▦ on each side, and the
+  clock beside one in full screen. Center the main button and any bottom row of buttons, and keep them out of
+  `corners` (see `getInfo()` above).
 - `Board21.window.maximize()` / `restore()`: *Zoom to fill* and *Zoom back out*. The window menu already
   offers both, so use them only for a widget's own "Present" button. `focus()` and `close()` also exist.
 - Lay out with CSS so a resize needs no code beyond the skeleton's `fitAll()`.
@@ -219,12 +222,13 @@ content. Keep your buttons out of them.
 
 ## Status, attention, messages, events
 
-- `Board21.window.setTitle('Running')`: a word or two after the widget's name in the title bar (`''`
+- `Board21.window.setTitle(Board21.ui('running'))`: a word or two after the widget's name in the title bar (`''`
   clears it; hidden in narrow windows).
 - `Board21.window.requestAttention()`: pulses the title bar, e.g. when a timer ends.
-- `Board21.toast('Copied!')`: a short message at the bottom of the board. Use rarely.
-- `const emoji = await Board21.pickEmoji({ value: item.emoji, title: Board21.t('emoji') })`: 21Board's emoji picker, from
-  your own button. It resolves with the emoji, or `null` when closed. Save the emoji itself. Never build an emoji list of
+- `Board21.toast(Board21.ui('copied'))`: a short message at the bottom of the board. Use rarely.
+- `const emoji = await Board21.pickEmoji({ value: item.emoji, title: Board21.t('emoji'), search: item.name })`: 21Board's
+  emoji picker, from your own button. Pass the item's name as `search` when it has one, so emoji like it show first. It
+  resolves with the emoji, or `null` when closed. Save the emoji itself. Never build an emoji list of
   your own. `await Board21.suggestEmoji(name)` gives the emoji for a typed name, or `null`.
 - `Board21.on('theme', (theme, palette) => …)`: the CSS variables are already updated; redraw only
   canvases (take colors from `palette` or `getComputedStyle`).
@@ -293,7 +297,7 @@ The teacher can move the window by dragging anywhere inside it; a tap is still a
 - [ ] `const ctx = await Board21.ready()`; draws from `ctx.data` / `ctx.config`; `data` and `config` handlers re-render and call `setMenu()`.
 - [ ] Anything about a student saved with `save()`, preferences with `saveConfig()`; loaded values checked; saved text shown with `textContent`.
 - [ ] Menu: at most 24 items, each with its own id, swatches `#hex` and choices of 3 characters or fewer (at most 12 per row); `menu.set()` called again when state changes.
-- [ ] Words: every word in the table, `window` rows in `en`, `es`, `ru`, and `uk`, `board` rows in `en`; shown with `Board21.t`, `Board21.ui`, or `data-t`; every plural form; no words saved in content or config.
+- [ ] Words: every word in the table, each row in `en`, `es`, `ru`, and `uk`, `board` rows too; shown with `Board21.t`, `Board21.ui`, or `data-t`; every plural form; no words saved in content or config.
 - [ ] Works and reads well at `minWidth` × `minHeight` with the most items (no text under 14px) and when it fills the board (no buttons in the bottom corners, or in the top ones while the board is locked), in light and dark; only an editor's list scrolls; 48px tap targets.
 - [ ] Typing, drawing, or dragging areas: `dragFromContent: false`, `data-b21-nodrag`, or `setDragFromContent`.
 - [ ] A bigger editor uses `setMinSize(…)` and `setMinSize(null, null)`; `setSize` only after a tap and never when maximized.
