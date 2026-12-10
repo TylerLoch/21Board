@@ -71,9 +71,9 @@ What devices do with a release:
   its Settings.
 - A board open 3 days or more says **“A new version of 21Board is ready.”** with *What’s new?*, *Update*, and
   *Later*. *What’s new?* opens the list of changes in a new tab and updates in the same tap. *Update* takes a second
-  or two and restarts every open 21Board tab on the new release. The board and its content stay. After *Later*, a dot
-  stays on the ▦ buttons and the Settings gear. After an update, the board says **“Updated to …”** once, with *What’s
-  new?*.
+  or two and restarts every open 21Board tab on the new release. The board and its content stay. A tab or app whose
+  work isn't saved offers *Update* instead, so nothing is lost. After *Later*, a dot stays on the ▦ buttons and the
+  Settings gear. After an update, the board says **“Updated to …”** once, with *What’s new?*.
 - **Settings → About** shows the release the device is running, by name and build, such as `21Board 2026.11.12-1
   (3fa9c1d2)`. Exported files carry the same text. Ask for it when you need to know which version someone has.
 - **Uploaded without a new stamp?** If step 2 was skipped, devices that have 21Board keep their whole release.

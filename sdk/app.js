@@ -32,8 +32,8 @@
 (function () {
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.10-3';
-  const APP_BUILD = '229fe208';
+  const APP_VERSION = '2026.12.10-4';
+  const APP_BUILD = 'eb3d5200';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -854,6 +854,9 @@
     }, 5000);
   }
   var failing = function () { return !!(retrying.data || retrying.conf); };
+  // The window's work isn't stored: storage is blocked, so it's kept in memory, or a write is failing. (The board
+  // asks the same with SaveNote.state().)
+  var unsaved = function () { return !!Store.mem || failing(); };
   // The database came back after it closed: the window's work goes in it again, as the board writes back what it holds.
   function restore() {
     if (!S.loaded) return;   // (nothing read yet: the start reads it from the new database)
@@ -1533,7 +1536,7 @@
     var had = !!sws.controller;
     sws.addEventListener('controllerchange', function () {
       if (!had) { had = true; controlled(); }
-      else if (failing() && !updating) offer(true, true);   // (a write is failing: said at once, so the work isn't lost)
+      else if (unsaved() && !updating) offer(true, true);   // (its work isn't stored: said at once, so it isn't lost)
       else restart();
     });
     var reg = null, failed = false;
@@ -1603,7 +1606,7 @@
     // work (RUNS); another 21Board tab or app is open.
     var inTheWay = function () {
       var d = S.data, runs = RUNS[ID];
-      if (Store.mem || failing() || writes > 0 || document.fullscreenElement || document.webkitFullscreenElement) return Promise.resolve(true);
+      if (unsaved() || writes > 0 || document.fullscreenElement || document.webkitFullscreenElement) return Promise.resolve(true);
       if (pressed() || S.popOpen || S.flipped || S.busy || !el.ask.hidden || Pip.win) return Promise.resolve(true);
       if (runs && d && typeof d === 'object' && runs(d, Date.now())) return Promise.resolve(true);
       return boardTabs().then(function (n) { return n !== 1; });

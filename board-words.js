@@ -5529,4 +5529,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = '229fe208';
+self.BOARD21_WORDS_BUILD = 'eb3d5200';

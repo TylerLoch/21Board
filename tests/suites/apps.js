@@ -1213,6 +1213,30 @@ module.exports = T => {
       ok(offered && await app.evaluate(() => window.__stay === 1), 'with a write failing, the app offers Update instead of starting again');
       await ctx.close();
     }
+    // 5. With its storage blocked, the app keeps its work only in memory: Update in the board makes it offer Update
+    // instead of starting again, as the board does.
+    {
+      deploy('bothmem', { version: 'TEST-1' });
+      const base = BASE + '__site/bothmem/';
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      await ctx.addInitScript(UPDATE_WAITS, { old: 0 });
+      await ctx.addInitScript(() => { if (window.top !== window) return; const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (name) { if (name === '21Board-apps') throw new DOMException('The operation is insecure.', 'SecurityError'); return open.apply(this, arguments); }; });
+      const board = watch(await ctx.newPage());
+      await board.goto(base); await boardUp(board); await controlled(board);
+      const app = watch(await ctx.newPage());
+      await app.goto(appUrl('timer', '', base)); await connected(app); await controlled(app);
+      await app.evaluate(() => { window.__stay = 1; });
+      deploy('bothmem', { version: 'TEST-2', change: v2 });
+      await updateCheck(board);
+      await board.waitForSelector('#toasts .toast button:has-text("Update")', { timeout: 20000 }).catch(() => {});
+      const anew = board.waitForEvent('domcontentloaded', { timeout: 15000 }).catch(() => {});
+      await board.locator('#toasts .toast button', { hasText: 'Update' }).first().click().catch(() => {});
+      await anew; await boardUp(board);
+      const offered = await eventually(() => app.evaluate(() => document.querySelector('#toast span').innerText.trim()).then(t => t === aw('update.ready', nameOf('timer'))), 15000);
+      const s = { stay: await app.evaluate(() => window.__stay === 1).catch(() => false), on: await rel(app).catch(() => 'starting') };
+      ok(offered && s.stay && s.on === 'v1 v1', `with its storage blocked, Update in the board makes the app offer Update instead of starting again (${JSON.stringify(s)})`);
+      await ctx.close();
+    }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }]
   ];
