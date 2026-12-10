@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.10-1';
-  const BOARD_BUILD = '8bfbc8c5';
+  const BOARD_BUILD = '1c8189bc';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -7502,7 +7502,8 @@
     const d = new Date();
     const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
     const safeName = (S.board.name || '21Board').replace(/[\\/:*?"<>|]+/g, '').trim() || '21Board';
-    const filename = kind === 'all' ? ui('export.fileAll', { n: pages, date: stamp }) : `${safeName} ${stamp}${kind === 'template' ? ' template' : ''}.21board`;
+    // (A file name is saved: never in the pseudo language. Its extension is code.)
+    const filename = ui.en(() => (kind === 'all' ? ui('export.fileAll', { n: pages, date: stamp }) : kind === 'template' ? ui('export.fileTemplate', { name: safeName, date: stamp }) : `${safeName} ${stamp}`)) + '.21board';
     // Where the browser has a native Save dialog (Chrome/Edge on desktop and ChromeOS), use it: the teacher
     // chooses where the file goes (e.g. Google Drive), and a backup is only recorded once it's really written.
     // Elsewhere, fall back to a normal download (which can't confirm the file was kept).
@@ -14623,11 +14624,12 @@
     log(dir, w, m) {
       let json = '';
       try { json = JSON.stringify(m); } catch (e) { json = ui('dev.log.notJson'); }
-      const t = m && m.type;
+      const t = m && m.type, size = t === 'window' ? `${m.info && m.info.width}×${m.info && m.info.height}` : '';
       const sum = t === 'menu' && dir === 'in' ? ui('dev.log.items', { n: (m.items || []).length }) : t === 'menu' ? JSON.stringify(m.id)
         : t === 'window' && dir === 'in' ? `${m.op}(${(m.args || []).map(a => JSON.stringify(a)).join(', ')})`
-        : t === 'window' ? `${m.info && m.info.width}×${m.info && m.info.height}${m.info && m.info.maximized ? ' maximized' : ''}`
-        : (t === 'save' || t === 'saveConfig' || t === 'data' || t === 'config') ? ui('dev.log.bytes', { n: json.length }) : t === 'ack' ? (m.ok ? 'ok' : 'failed: ' + m.error) : '';
+        : t === 'window' ? (m.info && m.info.maximized ? ui('dev.log.maximized', { size }) : size)
+        : (t === 'save' || t === 'saveConfig' || t === 'data' || t === 'config') ? ui('dev.log.bytes', { n: json.length, count: json.length.toLocaleString('en-US') })
+        : t === 'ack' ? (m.ok ? ui('dev.log.ok') : ui('dev.log.failed', { error: m.error })) : '';
       this.post('log', { dir, ikey: w.ikey, mtype: String(t), summary: sum, json: json.length > 3000 ? json.slice(0, 3000) + '…' : json });
       if (/^(save|saveConfig|hello|data|config)$/.test(t)) this.stateSoon();
     },

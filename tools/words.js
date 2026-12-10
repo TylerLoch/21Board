@@ -13,7 +13,7 @@
  *   node tools/words.js --left                how many words board.js still has to move, by section
  *   node tools/words.js --left --write        writes tools/words-left.json again, taking out what's gone. It never adds
  *                                             one: with a new word in board.js it writes nothing. --grow lets it add,
- *                                             for a merge commit only (docs/RELEASING.md)
+ *                                             but the list stays empty, and tests/words.js fails (docs/RELEASING.md)
  *
  * A table is a widget's words.js (or an inline <script> that is one Board21.words(…) call in its page), the common
  * words in sdk/board21.js, the starter's (widgets/_template/index.html, inline), and the words around a widget running
@@ -639,9 +639,9 @@ const Words_placeholders = s => Array.from(new Set(Array.from(String(s).matchAll
 // ---- The ratchet: the words still written in board.js, until each has a row. tools/wordy.js finds the text in board.js
 // that reads like words. tools/words-left.json lists what it found, each text with the code just before it when it was
 // listed, sorted, with no line numbers, so it changes only when words do. Text the list doesn't hold is a problem, by its
-// line. So is an entry board.js no longer has, until --left --write takes it out. The list only shrinks: a merge commit
-// may grow it with --grow (docs/RELEASING.md). No list is an empty one. It counts by text, so a word that moves to ui()
-// while a copy of it turns up elsewhere in the same change goes unseen.
+// line. So is an entry board.js no longer has, until --left --write takes it out. The list is empty now, and stays empty
+// (docs/RELEASING.md). tests/words.js fails if --grow adds to it. No list is an empty one. It counts by text, so a word
+// that moves to ui() while a copy of it turns up elsewhere in the same change goes unseen.
 const LEFT = 'tools/words-left.json';
 const LEFT_NOTE = 'Words still written in board.js, each with the code just before it. Give each a row in board-words.js, then run node tools/words.js --left --write. The list only shrinks.';
 let wordyLast = null;   // (the last board.js scanned: tests/words.js checks the real files more than once)

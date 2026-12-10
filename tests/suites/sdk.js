@@ -811,6 +811,18 @@ module.exports = T => {
     // Board view shows the whole screen.
     await preview.evaluate(() => document.getElementById('b21-dev').shadowRoot.querySelector('[data-view="board"]').click()); await page.waitForTimeout(500);
     ok(await preview.evaluate(() => { const d = window.__board21DevWindow, r = d.frame.getBoundingClientRect(); return r.width <= 760 + 1 && Math.abs(r.width / r.height - 16 / 9) < 0.01; }), 'Board view shows the whole 1920 × 1080 screen');
+    // Events' summaries are the board's words: in its pseudo language, a save's size (with a comma for thousands), its
+    // ok, and a window filling the board.
+    await board.evaluate(() => window.__board21.boardPseudo(true));
+    const ev0 = await preview.evaluate(() => Date.now());   // (the list keeps the last 500)
+    await widget.evaluate(() => Board21.save({ count: 7, note: 'x'.repeat(1500) })); await page.waitForTimeout(300);
+    await board.evaluate(() => window.__board21.setMaximized('counter:1', true)); await page.waitForTimeout(400);
+    await board.evaluate(() => window.__board21.setMaximized('counter:1', false)); await page.waitForTimeout(400);
+    await board.evaluate(() => window.__board21.boardPseudo(false));
+    const evs = await preview.evaluate(n => window.__board21DevWindow.state().events.filter(e => !e.level && e.t >= n).map(e => ({ type: e.type, dir: e.dir, summary: e.summary || '', max: /"maximized":true/.test(e.json || '') })), ev0);
+    const sumOf = f => (evs.find(f) || {}).summary;
+    const said = { save: sumOf(e => e.type === 'save' && e.dir === 'in'), ack: sumOf(e => e.type === 'ack'), max: sumOf(e => e.type === 'window' && e.dir === 'out' && e.max) };
+    ok(/^［.*1,5\d\d.*］$/.test(said.save || '') && /^［.*］$/.test(said.ack || '') && /^［.*\d+×\d+.*］$/.test(said.max || ''), `in the board’s pseudo language, Events’ summaries are its words (${JSON.stringify(said)})`);
 
     // ---- blob: preview, and a fully sandboxed preview (no storage).
     await page.goto(BASE + '__dev/top.html?s=shim-blob.html'); await page.waitForTimeout(3500);

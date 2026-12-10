@@ -384,14 +384,14 @@ module.exports = T => {
   // sw.js's offline pages, or the start-up card. tools/words.js and the Updating and Offline suites check their words.
   ['Languages: the board’s own words in the pseudo language', async (browser) => {
     // The chunks landed on main. Each drop sets it to its last chunk: 2, then 6, then 9, then 10.
-    const PSEUDO_LANDED = 9;
+    const PSEUDO_LANDED = 10;
     const { DRIVE_PICK, CLOCK, STORAGE_FAULTS, fillNote, linkFolder, deploy, marked, updateCheck, UPDATE_WAITS, driveDevice, nameDevice, syncWaits, addNote, seedFolder, deliver, syncNow,
       setupStep, drawPic, sendFiles, picFile } = T;
     const env = process.env.PSEUDO_UPTO, UPTO = env == null || env === '' ? PSEUDO_LANDED : Number(env);
     if (!Number.isInteger(UPTO) || UPTO < 0 || UPTO > 10) { ok(false, `PSEUDO_UPTO is a chunk from 0 to 10 (it is ${env})`); return; }
     // Settings' groups, by key, and its sections, by their English heading: the chunk that moves their words. A group
-    // or section not listed here waits for chunk 10. Board history's rows in Classroom and Advanced wait for chunk 8, so
-    // they are a part of their own (HISTORY_ROWS).
+    // or section not listed here is chunk 10's, the last. Board history's rows in Classroom and Advanced wait for chunk 8,
+    // so they are a part of their own (HISTORY_ROWS).
     const GROUP_CHUNK = { pinned: 2, 'widget-language': 3, saved: 3, bg: 3, advanced: 6, about: 3, 'code-license': 3, 'docs-license': 3 };
     const SECTION_CHUNK = { 'the top': 9, 'Board Sync': 6, Classroom: 4, 'This page': 3, Appearance: 3, 'Advanced and About': 3 };
     const HISTORY_ROWS = ['.row:has(> [data-act="hist-open"])', 'h4:has(+ .row [data-act="hist-every"])', '.row:has([data-act="hist-every"])', '.row:has([data-act="hist-delete"])'];
@@ -1169,6 +1169,18 @@ module.exports = T => {
       return hits;
     });
     ok(!saved.length, `nothing saved holds the pseudo language${saved.length ? ': ' + saved.slice(0, 5).join(' | ') : ''}`);
+    // Nor does an export's file name, which the browser saves: all pages, then a blank template.
+    const fileNames = [];
+    for (const i of [0, 2]) {
+      await esc(2); await picker(); await page.click('#panel.open [data-ctl="export"]');
+      if (!await open('#modal.open')) break;
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click(`#modal.open .btn[data-i="${i}"]`)]).catch(() => [null]);
+      fileNames.push(dl ? dl.suggestedFilename() : 'no download');
+      await page.waitForTimeout(400);
+    }
+    const pageCount = await B(() => window.__board21.pages.ids().length);
+    ok(new RegExp(`^21Board ${pageCount} pages \\d{4}-\\d\\d-\\d\\d \\d{4}\\.21board$`).test(fileNames[0] || '') && / \d{4}-\d\d-\d\d \d{4} template\.21board$/.test(fileNames[1] || '') && !fileNames.join('').includes('［'),
+      `nor does an export’s file name: all pages, and a blank template (${fileNames.join(' | ')})`);
 
     // Off again: the board's English, as before. Then the test's row is taken out.
     await B(() => window.__board21.boardPseudo(false)); await page.waitForTimeout(400);

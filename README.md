@@ -243,7 +243,7 @@ tools/apps.js           Writes each app's folder from the registry. --check find
 tools/ai-prompt.js      Writes docs/21Board-AI-prompt.md from docs/AI-PROMPT.md. --check finds a stale one.
 tools/words.js          Checks every words table, and moves words to and from the review Sheet
 tools/wordy.js          Finds the words still written in board.js, for tools/words.js
-tools/words-left.json   The words in board.js still waiting for a row. It only shrinks.
+tools/words-left.json   Words in board.js with no row. It stays empty.
 tools/ccsd21.js         Checks the CCSD21 dates. See Calendar.
 tools/emoji.js          Builds sdk/emoji/ from emojibase-data and tools/emoji-school.js, the School tab's pictures and words
 tools/make-glossary.py  Builds docs/GLOSSARY.md and tools/glossary.json from one list
