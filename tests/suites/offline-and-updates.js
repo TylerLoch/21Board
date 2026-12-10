@@ -477,7 +477,7 @@ module.exports = T => {
     // What the tab runs, for a check's message: its parts, or that it is still starting.
     const where = p => p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).then(up => up ? parts(p).catch(() => 'starting') : 'starting', () => 'starting');
     // A new version has downloaded and waits, and this tab knows.
-    const arrived = p => p.waitForFunction(() => !!window.__board21 && !!window.__board21.state.sw.updateReady && navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing), null, { timeout: 20000 }).then(() => true, () => false);
+    const arrived = p => eventually(() => p.evaluate(() => !!window.__board21 && !!window.__board21.state.sw.updateReady && navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing)), 20000);
     const NEW = 'A new version of 21Board is ready.';
     const said = p => p.evaluate(() => window.__said.slice()).catch(() => []);
     const dots = p => p.locator('.picker-btn .dot, [data-ctl="settings"] .dot').count();
@@ -993,7 +993,7 @@ module.exports = T => {
     const watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; };
     const controlled = p => p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
     const offered = p => p.waitForFunction(() => !!window.__board21 && !!window.__board21.state.sw.updateReady, null, { timeout: 20000 });
-    const idle = p => p.waitForFunction(() => navigator.serviceWorker.getRegistration().then(r => !!r && !r.installing), null, { timeout: 20000 });   // no download going on
+    const idle = p => eventually(() => p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => !!r && !r.installing)), 20000);   // no download going on
     // Has the device look for a new release and waits until its download has asked for that file and ended.
     const tried = async (p, site, file) => {
       site.asked.length = 0;
@@ -1146,7 +1146,7 @@ module.exports = T => {
       await page.waitForTimeout(150);
       delete s3.fault['widgets/dice/index.html']; go();
       const on2 = await on(page, 'v2');
-      await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing && r.active.state === 'activated'), null, { timeout: 15000 }).catch(() => {});   // (tidied up by then)
+      await eventually(() => page.evaluate(() => navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing && r.active.state === 'activated')), 15000);   // (tidied up by then)
       const kept = await copies(page);
       ok(on2 && n > 20 && kept === `TEST-2-${s2.build}:${n} TEST-3-${s3.build}:${n}`,
         'a release that takes over removes the copies saved before its own, and never the copy of a still newer release that finished downloading meanwhile: ' + kept);
