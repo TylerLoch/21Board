@@ -2135,7 +2135,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     }
     {
       const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true });
-      await ctx.route(BASE + '__app/sdk-playground.html', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>SDK Playground</title>
+      await ctx.route(u => u.href.split('?')[0] === BASE + '__app/sdk-playground.html', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>SDK Playground</title>
 <script src="${BASE}widgets/registry.js"></script><script>BOARD21_WIDGETS.find(w => w.id === 'sdk-playground').languages = ['en', 'es', 'ru', 'uk'];</script>
 <script src="${BASE}sdk/app.js" data-widget="sdk-playground"></script><script src="${BASE}sdk/app-words.js"></script></head><body></body></html>` }));
       const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
@@ -2177,6 +2177,12 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       await page.keyboard.press('Escape'); await page.waitForTimeout(200);
       ok(boardPx > 0 && words.length === 5 && words.every(w => /null$/.test(w) || parseFloat(w.split(' ').pop()) >= boardPx - 0.01),
         `in a phone-wide app, the tab words are no smaller than the board picker’s ${boardPx.toFixed(1)} px (${words.map(w => w.replace(/(\d+\.\d)\d*$/, '$1')).join(', ')})`);
+      // With the strip, no tab sits over the page, so the picker starts at its top.
+      const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push(e.message));
+      await page2.goto(BASE + '__app/sdk-playground.html?menu=strip');
+      let f2 = null;
+      await eventually(async () => { f2 = page2.frames().find(x => /^b21-board:app-/.test(x.name())); return !!f2 && await f2.evaluate(() => !!window.Board21 && !!Board21.context && !!document.getElementById('emoji-btn')).catch(() => false); }, 10000);
+      if (f2) await tryIn(page2, f2, 'In a 360 × 740 app with the strip', true); else ok(false, 'In a 360 × 740 app with the strip: the Playground started');
       await ctx.close();
     }
     // ---- The dev window: the widget's own file, opened on its own.

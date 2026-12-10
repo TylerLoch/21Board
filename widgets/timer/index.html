@@ -271,9 +271,9 @@
   // 45% of the width (side), or under the time with the presets below them where that makes them a quarter bigger, as in
   // a tall, narrow window, or where side leaves them under 48 px. y is the
   // top of the buttons' row less a gap, so the room is from top to y. In the 21Timer app the keys start below its name
-  // tab, which sits over the window's top edge.
+  // tab, where one sits over the window's top edge.
   function keypad(W, top0, y, m) {
-    const top = Board21.context && Board21.context.host === 'app' ? Math.max(top0, 50) : top0;
+    const info = Board21.context && Board21.context.window, top = info && info.tab > 0 ? Math.max(top0, 50) : top0;
     const room = y - top, across = W - 2 * m.pad, least = 3 * m.chipH + 16;   // (the presets' least: 1, 5, and the dial pad)
     const most = (across - m.gap - least - 2 * m.kg) / 3;
     const sideK = Math.floor(Math.min((room - 3 * m.kg) / 4, Math.max((across * 0.45 - 2 * m.kg) / 3, Math.min(48, most)), 130));

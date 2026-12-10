@@ -12,16 +12,16 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.10-2';
+const VERSION = '2026.12.10-3';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '2e27b4c1';
+const BUILD = '229fe208';
 const FILES = {
-  './': 'ab2b3bacdb8bf729',
-  'index.html': 'ab2b3bacdb8bf729',
-  'board.js': 'ae593d5c6996fa33',
-  'board-words.js': '4a5513a9ede9913c',
-  'sdk/board21.js': '8659a54caeac4849',
+  './': '10dc8ff742e89266',
+  'index.html': '10dc8ff742e89266',
+  'board.js': '4a191e7d9d31f9da',
+  'board-words.js': '156c6b3ebe5d90c9',
+  'sdk/board21.js': '36909c0c5a37160d',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '216eaaf1e73d9559',
   'sdk/lab.html': '0f64e592aad54c02',
@@ -38,7 +38,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '03117d603c0e449f',
+  'sdk/app.js': '9345ac121d21221e',
   'sdk/app-words.js': 'd58b9cb252177b92',
   'sdk/emoji/picker.js': '9784499141a2d793',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -65,7 +65,7 @@ const FILES = {
   'sdk/pdfjs/wasm/LICENSE_PDFJS_QCMS': '508a77d2e7b51d98',
   'sdk/pdfjs/iccs/CGATS001Compat-v2-micro.icc': '73e1ba37d2bad5ba',
   'sdk/pdfjs/iccs/LICENSE': '286e4fd7b447330b',
-  'widgets/timer/index.html': '44950ed72772b19c',
+  'widgets/timer/index.html': 'c493b24f23527103',
   'widgets/timer/words.js': 'aaf653f124624fec',
   'widgets/stopwatch/index.html': 'cd8acdeebb7b5dd5',
   'widgets/stopwatch/words.js': '27f182155fc7c716',
@@ -123,10 +123,10 @@ const FILES = {
   'widgets/calculator/calc-engine.js': '08703d9439c65399',
   'widgets/calculator/fonts/InterItalic-21Board.woff2': '010ed49308b8e8d4',
   'widgets/calculator/fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'widgets/weather/index.html': '3dbf39b150cff2eb',
+  'widgets/weather/index.html': '7e6b85be4974d3fa',
   'widgets/weather/calendar.js': '6b801ee9abb6d70d',
   'widgets/weather/words.js': '93eb44062de46f5b',
-  'widgets/sdk-playground/index.html': '7412ad8cdceab4d8',
+  'widgets/sdk-playground/index.html': 'e2786cc4d77c26cc',
   'widgets/timer/app/': 'e1874cd3098aa1bf',
   'widgets/timer/app/index.html': 'e1874cd3098aa1bf',
   'widgets/timer/app/manifest.webmanifest': '59762237de8e023b',

@@ -1247,14 +1247,14 @@ const WXT = {
     await page.goto(BASE + query); await boardUp(page); await freeBoard(page);
     return { ctx, page, wx };
   },
-  // Weather as a 21Board app at w × h, in Chicago at the fixtures' moment, with the weather sites stubbed. k is its
-  // frame's, for F, problems, and the rest.
-  app: async (browser, errors, w, h) => {
+  // Weather as a 21Board app at w × h, in Chicago at the fixtures' moment, with the weather sites stubbed. q is its
+  // query, such as '?menu=strip'. k is its frame's, for F, problems, and the rest.
+  app: async (browser, errors, w, h, q = '') => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, serviceWorkers: 'block', timezoneId: 'America/Chicago', locale: 'en-US' });
     await stubWeather(ctx);
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
     await page.clock.setFixedTime(WX_AT);
-    await page.goto(BASE + 'widgets/weather/app/');
+    await page.goto(BASE + 'widgets/weather/app/' + q);
     let k = null;
     await eventually(async () => { const f = page.frames().find(x => /^b21-board:app-weather-/.test(x.name())); k = f ? f.name().slice(10).split(';')[0] : null; return !!k; }, 10000);
     if (k) await WXT.drawn(page, k);

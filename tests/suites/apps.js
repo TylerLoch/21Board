@@ -423,10 +423,18 @@ module.exports = T => {
       const fr = await rect(p, '#frame'), tap = await rect(p, '#tabbtn'), pill = await rect(p, '#tabbtn .pill');
       ok(fr && near(fr.x, 0) && near(fr.y, 0) && near(fr.w, 500) && near(fr.h, 400), `with the tab, the widget gets the whole window (${JSON.stringify(fr)})`);
       ok(tap && pill && near(tap.y, 0) && near(tap.h, 44) && near(pill.h, 32) && near(tap.x + tap.w / 2, 250), `the tab: top center, 44 px to tap and 32 drawn (${JSON.stringify({ tap, pill })})`);
+      const reach = () => wframe(p).evaluate(() => Board21.context.window.tab);
+      // (the Timer's keypad: the top of its first key, in the widget's px)
+      const keyTop = async () => { await wframe(p).locator('#typeChip').click(); await p.waitForTimeout(400); return wframe(p).evaluate(() => { const b = document.querySelector('#keys button'); return b ? Math.round(b.getBoundingClientRect().top) : null; }); };
+      const t1 = await reach(), k1 = await keyTop();
+      ok(near(t1, 44), `the widget is told the tab reaches 44 px into its window (${t1})`);
       await p.close();
       p = await openApp(ctx, 'timer', '?menu=strip');
       const fr2 = await rect(p, '#frame'), bar = await rect(p, '#bar'), btn = await rect(p, '#barbtn');
       ok(fr2 && near(fr2.y, 44) && near(fr2.w, 500) && near(fr2.b, 400) && bar && near(bar.h, 44) && btn && near(btn.x + btn.w / 2, 250), `with the strip, the widget starts below its 44 px, its button centered (${JSON.stringify({ fr2, bar, btn })})`);
+      const t2 = await reach(), k2 = await keyTop();
+      ok(t2 === 0, `with the strip, nothing reaches into the widget’s window (${t2})`);
+      ok(k1 >= 50 && k2 < k1, `the Timer’s keypad starts below the tab, and higher with the strip (${k1} and ${k2} px)`);
       await ctx.close();
     }
     // 5. Safe areas: every control and the widget inside them, and the widget's color to the edges.
@@ -460,6 +468,8 @@ module.exports = T => {
       const ctx = await appContext(browser, { dev: 'panel' });
       let p = await openApp(ctx, 'timer', '?menu=tab');
       const tap = await rect(p, '#tabbtn'), pill = await rect(p, '#tabbtn .pill');
+      const big = await wframe(p).evaluate(() => [Board21.context.window.tab, Board21.context.window.zoom]);
+      ok(big && near(big[0] * big[1], 66), `on the panel the tab reaches 66 px of the screen into the widget (${big && big.join(' at zoom ')})`);
       await p.close();
       p = await openApp(ctx, 'timer', '?menu=strip');
       const bar = await rect(p, '#bar');
