@@ -13,7 +13,7 @@ something works. Leave out fixes nobody would notice, and work behind the scenes
 1. Add the change to the newest issue in `page-src.html`. Say what teachers can do now, in the Teacher Guide's words.
    A big change gets a card with a picture. A small one gets a line under **And a few more**.
 2. A new issue starts each Monday. Put it at the top with the next number, and move the older issue below it. The
-   header names the newest issue and its dates.
+   header names the newest issue and when it’s from, such as Early December 2026.
 3. Pictures come from the Teacher Guide's `shots/`. Retake one there if it no longer matches.
 4. Build it: `node docs/whats-new/build.js`.
 5. Check it: `node docs/whats-new/check.js`.

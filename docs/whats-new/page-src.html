@@ -67,7 +67,7 @@ b { font-weight: 800; color: var(--ui-ink); }
   .title .kicker { grid-column: 2; font-size: 20px; }
   .title h1 { grid-column: 2; }
 }
-.lede { font-size: clamp(19px, 2.3vw, 23px); max-width: 40ch; }
+.lede { font-size: clamp(19px, 2.3vw, 23px); max-width: 40ch; text-wrap: balance; }
 .facts { display: flex; flex-wrap: wrap; gap: 10px 26px; font-weight: 700; font-size: 17px; color: var(--chalk-dim); }
 .facts span::before { content: "✓"; margin-right: 8px; color: var(--chalk); }
 .sticker { justify-self: start; display: inline-flex; align-items: center; gap: 14px; max-width: min(100%, 360px); padding: 14px 22px 14px 16px; margin: 4px 0 6px 6px;
@@ -153,7 +153,15 @@ footer.end b { color: var(--ink); font-weight: 700; }
   .w .shot img { max-height: 380px; width: auto; }
   .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 860px) { .duo { grid-template-columns: minmax(0, 1fr); } }
+/* A card on its own spans the row, with its picture beside the words */
+.duo > .card:only-child { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 28px; }
+.duo > .card:only-child > :not(.pic) { grid-column: 1; align-self: start; }
+.duo > .card:only-child > .pic { grid-column: 2; grid-row: 1 / span 3; align-self: start; }
+@media (max-width: 860px) {
+  .duo { grid-template-columns: minmax(0, 1fr); }
+  .duo > .card:only-child { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .duo > .card:only-child > .pic { grid-column: 1; grid-row: auto; }
+}
 @media (max-width: 600px) {
   body { font-size: 17px; }
   .wins { grid-template-columns: 1fr 1fr; }
@@ -169,10 +177,10 @@ footer.end b { color: var(--ink); font-weight: 700; }
 
 <header class="hero pad">
   <div class="wrap">
-    <div class="title"><img class="logo" src="shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">Issue 1 · <span style="white-space:nowrap">December 4 to 9, 2026</span></div><h1>What’s New<br>in 21Board?</h1></div>
-    <p class="lede">Two new widgets, PDFs and Google files in the Player, and menus that close when you’re done.</p>
+    <div class="title"><img class="logo" src="shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">Issue 1 · <span style="white-space:nowrap">Early December 2026</span></div><h1>What’s New<br>in 21Board?</h1></div>
+    <p class="lede">Two new widgets, plus PDFs and Google files in the Player.</p>
     <div class="facts"><span>Updates arrive by themselves</span><span>Your boards stay as they are</span></div>
-    <a class="sticker" href="#todo"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meet To Do!</span></a>
+    <a class="sticker" href="#new"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meet To Do<br>&amp; This or That!</span></a>
     <div class="screen"><div class="wins">
       <img src="shots/w-todo.jpg" width="1120" height="984" alt="A To Do list titled Morning jobs, with Unpack and Morning work checked off.">
       <img src="shots/w-youtube-player-sheet.jpg" width="1098" height="846" alt="A Player showing a Sheet, a reading log with eight students’ minutes for each school day.">
@@ -186,7 +194,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
 <div class="wrap">
 
 <nav class="toc" aria-label="On this page">
-  <a href="#todo">To Do</a><a href="#this-or-that">This or That</a><a href="#player">Player</a><a href="#clock">Clock</a><a href="#menus">Menus</a><a href="#more">And more</a>
+  <a href="#todo">To Do</a><a href="#this-or-that">This or That</a><a href="#player">Player</a><a href="#clock">Clock</a><a href="#more">And more</a>
 </nav>
 
 <section class="block" id="new">
@@ -212,7 +220,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
 </section>
 
 <section class="block" id="better">
-  <header><h2>Better than before</h2><p>The Player, the Clock, and window menus learned new tricks.</p></header>
+  <header><h2>Better than before</h2><p>The Player and the Clock learned new tricks.</p></header>
 
   <article class="w" id="player">
     <figure class="shot two"><img src="shots/w-youtube-player-pdf.jpg" width="818" height="1176" loading="lazy" alt="A Player showing the first page of a PDF about the water cycle. Under the page are ‹, 1 of 3, and ›."><img src="shots/w-youtube-player-sheet.jpg" width="1098" height="846" loading="lazy" alt="A Player showing a Sheet at Text size 150%, a reading log with eight students’ minutes for each school day."></figure>
@@ -225,7 +233,6 @@ footer.end b { color: var(--ink); font-weight: 700; }
 
   <div class="duo">
     <div class="card" id="clock"><div class="head">{{icon:clock}}<h3>Set the clock, in words</h3></div><p><b>Set the clock</b> now works with <b>Words</b>. Students read the time in words and drag the hands to match.</p><ul><li>In <b>Clock ⌄</b>, check <b>Set the clock</b> and <b>Words</b>.</li><li>Uncheck <b>Digital</b> to hide the numbers.</li><li>A match gets a ✓ and a chime. Tap <b>New time</b> for another.</li><li>Great for language learning!</li></ul><div class="pic"><img src="shots/w-clock-words.jpg" width="802" height="1108" loading="lazy" alt="A clock in Set the clock with Words. The words four thirty are green. The hands show 4:30, with a green check on the rim, and New time is under the words."></div></div>
-    <div class="card" id="menus"><div class="head">{{icon:notes}}<h3>Menus close when you’re done</h3></div><p>Pick something in a window menu, and it closes. You’re back to class in one tap.</p><ul><li>Choices you try one after another keep it open, such as <b>Larger text</b> in Notes.</li><li>Tap outside a menu to close it.</li></ul><div class="pic"><img src="shots/menu.jpg" width="1028" height="1340" loading="lazy" alt="The Notes window menu open, with themes, paper colors, Larger text, Smaller text, Zoom to fill, Language, Pin…, Reset…, and Close."></div></div>
   </div>
 </section>
 
@@ -233,10 +240,9 @@ footer.end b { color: var(--ink); font-weight: 700; }
   <header><h2>And a few more</h2></header>
   <div class="minis">
     <div class="mini"><h3>Emoji search</h3><p>In Task Timer and First/Then Board, the emoji search starts with the name you typed.</p></div>
-    <div class="mini"><h3>Drive links</h3><p>A pasted Google Drive link opens in the middle of the board.</p></div>
+    <div class="mini"><h3>Drive links</h3><p>A pasted Google Drive link opens on its own.</p></div>
     <div class="mini"><h3>“What’s New” is new!</h3><p>Tap <b>What’s new?</b> on an update message, beside the version in <b>Settings</b> › <b>About</b>, or in the Teacher Guide.</p></div>
-    <div class="mini"><h3>24-hour words</h3><p>With <b>24-hour time</b>, the Clock’s <b>Words</b> read 9:00 as <b>oh nine hundred</b>.</p></div>
-    <div class="mini"><h3>Updates install themselves</h3><p>21Board updates as it opens, or when it comes back after an hour out of sight. It waits while a timer runs or a Player shows a video or slides. 21Timer and the other 21Board apps update the same way.</p></div>
+    <div class="mini"><h3>Updates install themselves</h3><p>21Board updates as it opens, or when it comes back after an hour out of sight.</p></div>
   </div>
 </section>
 
