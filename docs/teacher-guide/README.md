@@ -22,8 +22,9 @@ Teachers open it from Help in the Widget Picker, at https://static.ccsd21.org/21
 
 Words a teacher finds on screen are bold, exactly as the screen shows them: buttons, menus with their ⌄, menu rows,
 Settings and its rows, tabs, presets, values, and messages. Bold replaces the quote marks around a message. A path keeps
-its › plain: `<b>Settings</b> › <b>Appearance</b>`. Feature names that are also labels, such as Board Sync and Board
-history, are bold every time. A widget's name is bold only when it's the thing to tap.
+its › plain: `<b>Settings</b> › <b>Appearance</b>`. A window menu is its name and ⌄, then the word menu:
+`the <b>Clock ⌄</b> menu`. Feature names that are also labels, such as Board Sync and Board history, are bold every
+time. A widget's name is bold only when it's the thing to tap.
 
 Leave plain: headings, the questions, tiles, table cells, captions, alt text, keys such as Ctrl+V, signs on their own
 (▶, ‹, ›, ⌄, +), and things with no printed label, such as the Widget Picker, a window, or the title bar. Bold text is a
