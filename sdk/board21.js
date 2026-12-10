@@ -1138,7 +1138,7 @@
     return out;
   }
   // In the page: the whole page, as a panel, when the page is less than half again the picker's own size (the board's
-  // sheet's, 520 × 600). In a 21Board app it starts below the app's name tab, which sits over the widget's top edge. On a
+  // sheet's, 520 × 600). In a 21Board app it starts below the app's name tab, where one sits over the widget's top edge. On a
   // bigger page, that size, centered over the widget, with the widget faded behind it. A tap outside closes it. Resolves
   // with { emoji, focus }.
   function pickInPage(value, title, search) {
@@ -1149,7 +1149,8 @@
       if (emojiLayer) emojiLayer.close(null, 'outside');
       return new Promise(function (resolve) {
         var zoom = (context && context.window && context.window.zoom) || 1;
-        var z = Math.max(0.8, 0.8 / zoom), M = 8, top = context && context.host === 'app' ? 44 / zoom : 0;   // (the tab's 44 px)
+        var tab = context && context.window && context.window.tab > 0 ? Math.min(2000, Number(context.window.tab)) : 0;
+        var z = Math.max(0.8, 0.8 / zoom), M = 8, top = tab;   // (an app's name tab, where it reaches in)
         var host = document.createElement('div');
         host.setAttribute('data-b21-emoji', '');
         host.setAttribute('data-b21-chrome', '');

@@ -747,9 +747,16 @@
   function ack(reqId, ok, result, error) { if (reqId != null) post('ack', { reqId: reqId, ok: ok, result: result === undefined ? null : result, error: error || null }); }
   // An app takes nothing from its widget's window: every corner is 0.
   var NO_CORNERS = { left: 0, right: 0, height: 0, top: { left: 0, right: 0, height: 0 } };
+  // How far the name tab reaches down into the widget, in the widget's px: 0 with the bar or the strip, and in a mini window.
+  function tabReach() {
+    var g = S.geo;
+    if (!g || g.ui !== 'tab' || Pip.win || !(lay.s > 0)) return 0;
+    var gap = (g.box.h - lay.h * lay.s) / 2;   // (a shape lock centers the widget, below the tab's top)
+    return Math.max(0, Math.round((STRIP_H * g.k - gap) / lay.s * 100) / 100);
+  }
   function info() {
     var focused = Pip.win ? Pip.win.document.hasFocus() : S.focused;
-    return { width: Math.round(lay.w), height: Math.round(lay.h), x: 0, y: 0, maximized: true, focused: focused, zoom: Math.round(lay.s * 100) / 100, corners: NO_CORNERS };
+    return { width: Math.round(lay.w), height: Math.round(lay.h), x: 0, y: 0, maximized: true, focused: focused, zoom: Math.round(lay.s * 100) / 100, corners: NO_CORNERS, tab: tabReach() };
   }
   function notifyInfo() {
     if (!S.connected) return;

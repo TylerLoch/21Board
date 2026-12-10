@@ -1347,6 +1347,20 @@ module.exports = T => {
         await a.ctx.close();
       }
       ok(phone.every(x => x.endsWith('fits')), `in the Weather app on a phone, On a date fits, clear of the app’s name tab (${phone.join('; ')})`);
+      // With the strip, nothing sits over the window's top edge, so On a date leaves no room for a tab.
+      {
+        const a = await WXT.app(browser, errors, 360, 740, '?menu=strip');
+        await a.page.click('#barbtn'); await a.page.waitForTimeout(300);
+        await a.page.click('#pop [data-id="date"]'); await a.page.waitForTimeout(600);
+        const pick = a.page.frameLocator('#frame').locator('#app input[type="date"]');
+        await pick.fill('2019-01-30'); await pick.dispatchEvent('change'); await a.page.waitForTimeout(900);
+        const r = await WXT.F(a.page, () => {
+          const bar = document.querySelector('.wx.V-date .bar2'), em = parseFloat(getComputedStyle(document.querySelector('.wx.V-date .in')).fontSize);
+          return bar ? { top: bar.getBoundingClientRect().top, em } : null;
+        }, null, a.k);
+        ok(r && r.top <= r.em + 4.5, `in the Weather app with the strip, On a date’s bar starts at the top, with no room left for a tab (${r ? `${r.top.toFixed(1)} px, 1em is ${r.em.toFixed(1)}` : 'no bar'})`);
+        await a.ctx.close();
+      }
     });
 
     // ---- 3. Simple words, for the day What to wear shows.
