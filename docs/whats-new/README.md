@@ -19,5 +19,5 @@ something works. Leave out fixes nobody would notice, and work behind the scenes
 5. Check it: `node docs/whats-new/check.js`.
 6. Publish `dist/page.html` to the link above, with the screenshots in `dist/files.json` as its files.
 
-The words follow CLAUDE.md's voice, and the Teacher Guide's rules for bold. `{{icon:id}}` draws a widget's icon from
+The words follow CLAUDE.md's voice, and the Teacher Guide's rules for bold. Name a window menu by its title and ⌄, then the word menu, such as the **To Do ⌄** menu. `{{icon:id}}` draws a widget's icon from
 the Teacher Guide's `tiles.json`, and `[W]` the Widget Picker button.
