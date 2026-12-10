@@ -546,7 +546,7 @@
 
   // ---- State: content, config, window info and the context, as they are now.
   const CONTEXT_KEYS = ['widgetId', 'widgetName', 'widgetVersion', 'instance', 'theme', 'palette', 'locale', 'language', 'uiLanguage', 'uiLocale', 'devMode', 'boardVersion', 'sdkProtocol', 'host', 'kiosk', 'locked', 'emojiSheet', 'timers', 'ring', 'standalone'];   // (on the board, only the Traffic Light and Clock get timers: — here; only the Timer gets ring)
-  const WINDOW_KEYS = ['width', 'height', 'x', 'y', 'maximized', 'focused', 'zoom', 'board', 'corners'];
+  const WINDOW_KEYS = ['width', 'height', 'x', 'y', 'maximized', 'focused', 'zoom', 'board', 'corners', 'tab'];
   const SECTIONS = { data: 'Content', config: 'Config' };
   function row(attr, key, label, derived) {
     const v = h('dd', { class: 'v' });
