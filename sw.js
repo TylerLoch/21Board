@@ -12,20 +12,20 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.10-1';
+const VERSION = '2026.12.10-2';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '1c8189bc';
+const BUILD = '2e27b4c1';
 const FILES = {
-  './': '8819fb87b74c0f37',
-  'index.html': '8819fb87b74c0f37',
-  'board.js': '5a4c9be3db330377',
-  'board-words.js': 'c4f83052d3392416',
+  './': 'ab2b3bacdb8bf729',
+  'index.html': 'ab2b3bacdb8bf729',
+  'board.js': 'ae593d5c6996fa33',
+  'board-words.js': '4a5513a9ede9913c',
   'sdk/board21.js': '8659a54caeac4849',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '216eaaf1e73d9559',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '48c27739fccc99b2',
+  'widgets/registry.js': '1623e0a06bd21e9a',
   'widgets/cards.js': '926d1814a853eadd',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
   'manifest.webmanifest': '31bc5d66238072ca',
@@ -38,7 +38,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '85092dc8e8397d45',
+  'sdk/app.js': '03117d603c0e449f',
   'sdk/app-words.js': 'd58b9cb252177b92',
   'sdk/emoji/picker.js': '9784499141a2d793',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -85,7 +85,7 @@ const FILES = {
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
-  'widgets/todo/index.html': '67e23b03801be486',
+  'widgets/todo/index.html': 'f304c293a5c35d4a',
   'widgets/todo/words.js': 'ea73d59a60be002c',
   'widgets/name-picker/index.html': '539453809303eced',
   'widgets/name-picker/style-bigname.js': '6930076736447e0b',
