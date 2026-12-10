@@ -151,7 +151,7 @@ self.BOARD21_WIDGETS = [
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#4338ca',
     icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.8"/><path d="M4.9 7.6l1.5 1.5 2.6-3"/><path d="M13.5 7.5h7.5"/><rect x="3" y="13.5" width="7" height="7" rx="1.8"/><path d="M13.5 17h7.5"/></svg>',
-    window: { width: 640, height: 480, minWidth: 560, minHeight: 260 },   // 560: Homework and Прибирання stay whole at the floor. Names type in place; editable text never starts a window drag
+    window: { width: 640, height: 480, minWidth: 320, minHeight: 260 },   // 320: smaller text keeps Homework and Прибирання whole. With Emoji symbols on, a word as long as Математика may break. Names type in place; editable text never starts a window drag
     clash: 'later',   // its content is a list and its checks: the later change wins, Board history keeps the other
     permissions: []
   },

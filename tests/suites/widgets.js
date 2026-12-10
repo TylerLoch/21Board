@@ -3205,6 +3205,13 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     // the next one. A long name wraps and is never cut off, at the smallest size and the usual one, and at the smallest
     // size no word breaks in two. ⋯'s menu stays inside the window.
     const MIN = await tdMin(p);
+    // A teacher can make To Do 320 px wide, and no narrower.
+    await part('the narrowest window', async () => {
+      await p.evaluate(k => { const B = window.__board21; B.setMaximized(k, false); B.setRect(k, { x: 40, y: 40, w: 100, h: 340 }); B.focusWin(k); }, k);
+      await p.waitForTimeout(500);
+      const w = await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => innerWidth);
+      ok(MIN.w === 320 && w === 320, `To Do can be made 320 px wide, and no narrower (${MIN.w} px in the catalog; ${w} px when asked for 100)`);
+    });
     await part('an empty list, typing, and a long name', async () => {
       await ftSize(p, k, 640, 480);
       const broken = [];
@@ -3469,12 +3476,14 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     };
     const say = s => s.map(x => `${x.n}: ${x.still ? 'still' : 'MOVED'}, ${x.grew > 0.5 ? '+' + Math.round(x.grew) + ' px' : 'same height'}, ${x.f} px${x.whole ? '' : ', CUT OFF'}`).join('; ');
 
-    // ---- At the usual size and the smallest: each item added past the window's room grows it down, and nothing moves.
+    // ---- At the usual size: each item added past the window's room grows it down, and nothing moves. At the smallest, a
+    // long word may make the text smaller instead, and every item still shows.
     for (const [w, h, n] of [[640, 480, 6], [MIN.w, MIN.h, 5]]) {
       await part(`${w} × ${h}`, async () => {
         await clear(); await ftSize(p, k, w, h);
         const s = await adds(n);
-        ok(s.length === n && s.every(x => x.still && x.whole) && s.some(x => x.grew > 0.5),
+        if (w === MIN.w) ok(s.length === n && s.every(x => x.whole), `${w} × ${h}: every new item shows, though a long word may make the text smaller (${say(s)})`);
+        else ok(s.length === n && s.every(x => x.still && x.whole) && s.some(x => x.grew > 0.5),
           `${w} × ${h}: each new item that needs room grows the window down; every row stays where it was, the text keeps its size, the window keeps its left, top, and width, and every item shows (${say(s)})`);
       });
     }
@@ -3683,8 +3692,9 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
         await ftPut(p, k, wlist(['Unpack', 'Mrs.\u00a0Garcia’s reading group', 'Lunch']));
         const b = await look();
         const edge = Math.abs(a.win.y + a.win.h - B.h) <= 0.5;
-        ok((a.f === a.listF || (edge && a.slack < a.f)) && a.broken.length > 0 && a.broken.every(x => x.startsWith('https:')) && a.add === 1 && a.whole,
-          `${w} wide: a link too long for its line even at 10 px breaks in its own row, and every other word stays whole; the text keeps the list’s size, or at the board’s bottom edge shrinks only to fit every row (${sayW(a)}${edge ? ', at the board’s bottom edge' : ''})`);
+        const narrow = w === MIN.w;   // (at the smallest, the other words may make the text smaller)
+        ok((a.f === a.listF || (edge && a.slack < a.f) || (narrow && a.f < a.listF)) && a.broken.length > 0 && a.broken.every(x => x.startsWith('https:')) && a.add === 1 && a.whole,
+          `${w} wide: a link too long for its line even at 10 px breaks in its own row, and every other word stays whole; the text keeps the list’s size${narrow ? ', or shrinks for a long word' : ''}, or at the board’s bottom edge shrinks only to fit every row (${sayW(a)}${edge ? ', at the board’s bottom edge' : ''})`);
         ok(fine(b), `${w} wide: words joined by a no-break space stay whole together (${sayW(b)})`);
       });
     }
@@ -3712,9 +3722,11 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
           const x = await look(), rows = (await tdLook(p, k)).rows.filter(r => linky(r.name));
           seen.push({ s, x, rows });
         }
-        const good = ({ x, rows }) => Math.abs(x.f - base.f) <= 0.25 && x.broken.every(linkWord) && x.add === 1 && x.whole && rows.length >= 2 && rows.every(r => r.lines > 1 && !r.cut);
-        ok(fine(base) && seen.every(good),
-          `${w} wide: each link breaks in its own row, which grows taller and shows whole, and the text keeps its size without the links (${sayW(base)}; ${seen.map(({ s, x, rows }) => `${s}: ${x.f} px, ${rows.map(r => `${r.lines} lines${r.cut ? ' CUT' : ''}`).join(' and ')}, broken ${x.broken.map(b => b.slice(0, 14)).join(', ') || 'none'}${x.whole ? '' : ', NOT ALL SHOWN'}`).join('; ')})`);
+        // (At the smallest, with Emoji symbols on, a word as long as Математика may break in two on a Chromebook.)
+        const narrow = w === MIN.w, realWord = b => narrow && REAL.some(r => b.startsWith(r + ' ('));
+        const good = ({ x, rows }) => Math.abs(x.f - base.f) <= 0.25 && x.broken.every(b => linkWord(b) || realWord(b)) && x.add === 1 && x.whole && rows.length >= 2 && rows.every(r => r.lines > 1 && !r.cut);
+        ok((narrow ? base.broken.every(realWord) && base.add === 1 && base.whole : fine(base)) && seen.every(good),
+          `${w} wide: each link breaks in its own row, which grows taller and shows whole, and the text keeps its size without the links${narrow ? ', though a long word may break' : ''} (${sayW(base)}; ${seen.map(({ s, x, rows }) => `${s}: ${x.f} px, ${rows.map(r => `${r.lines} lines${r.cut ? ' CUT' : ''}`).join(' and ')}, broken ${x.broken.map(b => b.slice(0, 14)).join(', ') || 'none'}${x.whole ? '' : ', NOT ALL SHOWN'}`).join('; ')})`);
         await ftPut(p, k, wlist(['Unpack', 'Morning work', 'Lunch', `Read ${DOCS}`])); await look();
         await ftSize(p, k, w, 400);
         const was = await tdSettle(p, k);
@@ -3860,9 +3872,10 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       ok([a, b, c].every(fine) && b.f <= a.f && c.f === a.f, `Русский: every word whole, Математика too, and Add item on one line, with Numbers off, on, and off again (${[a, b, c].map(sayW).join('; ')})`);
     });
 
-    // ---- Українська, 560 wide: twelve items, so two-digit Numbers, with Emoji symbols on. As they come, after the teacher
-    // resizes the window, and with Emoji symbols, then Numbers, turned off.
-    await part('whole words, Українська, 560 wide', async () => {
+    // ---- Українська, the smallest width: twelve items, so two-digit Numbers, with Emoji symbols on. As they come, after
+    // the teacher resizes the window, and with Emoji symbols, then Numbers, turned off. With Emoji symbols on, a word as
+    // long as Математика may break in two on a Chromebook.
+    await part('whole words, Українська, the smallest width', async () => {
       await ftPut(p, k, { title: '', items: [] });
       await setLanguage(p, k, 'uk'); await p.waitForTimeout(800);
       await ftSize(p, k, MIN.w, 1100);
@@ -3875,7 +3888,8 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       const c = await look();
       await tdChoose(p, k, 'numbers');
       const d = await look();
-      ok([a, b, c, d].every(fine) && c.f >= b.f && d.f >= c.f, `${MIN.w} wide, Українська: every word whole, Прибирання and Математика too, and Add item on one line, as the items come with Numbers on, after a resize, with Emoji symbols off, and with Numbers off too (${[a, b, c, d].map(sayW).join('; ')})`);
+      const shows = x => x.add === 1 && x.whole && x.broken.every(w => /^Математика /.test(w));
+      ok([a, b].every(shows) && [c, d].every(fine) && c.f >= b.f && d.f >= c.f, `${MIN.w} wide, Українська: every name shows and Add item stays on one line as the items come with Numbers on, and after a resize, where only Математика may break; with Emoji symbols off, and with Numbers off too, every word is whole (${[a, b, c, d].map(sayW).join('; ')})`);
     });
 
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
