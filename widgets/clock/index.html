@@ -252,7 +252,7 @@
   function inWords(hh, mm, t, h24, bare) {
     if (mm === 0 && hh % 12 === 0 && !bare) return t(hh ? 'words.noon' : 'words.midnight');
     const n = h24 && !bare ? hh : hh % 12 || 12, h = t(h24 && !bare ? `hour24.h${n}` : `hour.h${n}`);
-    const time = mm === 0 ? t(h24 && !bare ? 'words.hundred' : 'words.oclock', { n, h }) : t(mm < 10 ? 'words.oh' : 'words.time', { h, m: t(`min.m${mm}`) });
+    const time = mm === 0 ? t(h24 && !bare ? (n < 10 ? 'words.ohHundred' : 'words.hundred') : 'words.oclock', { n, h }) : t(mm < 10 ? 'words.oh' : 'words.time', { h, m: t(`min.m${mm}`) });
     return h24 || bare ? time : t('words.ap', { time, ap: t('ap.' + dayPart(hh)) });
   }
   // #endregion Time in words

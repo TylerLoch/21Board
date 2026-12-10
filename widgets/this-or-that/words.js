@@ -396,7 +396,7 @@ Board21.words({
       es: 'Empezar de nuevo',
       ru: 'Начать заново',
       uk: 'Почати знову' },
-    'menu.edit': { note: 'Menu row. Opens Edit, where the teacher changes the question, the words, the emoji, and the votes.',
+    'menu.edit': { note: 'Menu row. Opens Edit, where the teacher changes the question, the words, the emoji, the colors, and the votes.',
       en: 'Edit…',
       es: 'Editar…',
       ru: 'Изменить…',

@@ -1335,6 +1335,18 @@ module.exports = T => {
       await WXT.choose(page, 'date'); await page.waitForTimeout(500);
       ok(/On a date needs the Internet\./.test(await text(page)), 'offline: “On a date needs the Internet.”');
       await ctx.close();
+      // In the Weather app on a phone, On a date fits, its bar clear of the app's name tab.
+      const phone = [];
+      for (const [w, h] of [[360, 740], [430, 932]]) {
+        const a = await WXT.app(browser, errors, w, h);
+        await a.page.locator('#tabbtn:visible, #barbtn:visible').first().click(); await a.page.waitForTimeout(300);
+        await a.page.click('#pop [data-id="date"]'); await a.page.waitForTimeout(600);
+        const pick = a.page.frameLocator('#frame').locator('#app input[type="date"]');
+        await pick.fill('2019-01-30'); await pick.dispatchEvent('change'); await a.page.waitForTimeout(900);
+        phone.push(`${w} × ${h}: ${(await WXT.problems(a.page, true, a.k)).list.join(', ') || 'fits'}`);
+        await a.ctx.close();
+      }
+      ok(phone.every(x => x.endsWith('fits')), `in the Weather app on a phone, On a date fits, clear of the app’s name tab (${phone.join('; ')})`);
     });
 
     // ---- 3. Simple words, for the day What to wear shows.

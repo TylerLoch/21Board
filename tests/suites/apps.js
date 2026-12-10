@@ -601,6 +601,7 @@ module.exports = T => {
         const nctx = await appContext(browser, dev === 'ipad' ? { dev, home: true, pip: false } : { dev, bar: true, pip: false });
         await nctx.route(new RegExp('/widgets/' + bare.id + '/index\\.html'), r => r.fulfill({ contentType: 'text/html', body: `<!DOCTYPE html><html><head><script src="../../sdk/board21.js"></script></head><body>Stand-in<script>
           Board21.ready().then(() => Board21.menu.set([{ id: 'not-first', label: 'Not first' }]));</script></body></html>` }));
+        if (dev === 'chromebook') await nctx.route(/\/sdk\/app-words\.js/, r => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: read('sdk/app-words.js').replace("en: '{name} Settings'", "en: 'Settings for {name}'") }));
         const q = await openApp(nctx, bare.id, '', { ins: DEV[dev].ins });
         const b = '#' + await label(q);
         const said = await q.evaluate(b => { const e = document.querySelector(b); return { pop: e.getAttribute('aria-haspopup'), name: e.getAttribute('aria-label') || e.innerText.trim() }; }, b);
@@ -609,6 +610,12 @@ module.exports = T => {
         await q.keyboard.press('Escape');
         const back = await eventually(async () => !await isFlipped(q), 3000);
         ok(over && !list && back && !said.pop && said.name.includes(aw('settings')), `with nothing up front and no mini window on ${dev}: one tap on the name ⌄ turns the window over to Settings, and Escape turns it back (${JSON.stringify({ over, list, back, said })})`);
+        // Screen readers hear the name ⌄ in the app's word for its Settings, with its name. (A stand-in word here, in
+        // another order, so the check sees where it comes from.)
+        if (dev === 'chromebook') {
+          const name = await q.title();
+          ok(said.name === 'Settings for ' + name, `screen readers hear the name ⌄ in the app’s word for its Settings, with its name (“${said.name}”)`);
+        }
         await nctx.close();
       }
       // Before its widget sends its menu, an app with first rows still opens its list, and the rows come in when it does.
@@ -857,14 +864,14 @@ module.exports = T => {
       await mctx.route(new RegExp('/widgets/' + host.id + '/index\\.html'), r => r.fulfill({ contentType: 'text/html', body: `<!DOCTYPE html><html><head><script src="../../sdk/board21.js"></script></head><body>Stand-in<script>
         Board21.ready().then(() => Board21.menu.set([
           { id: '${f1}', label: 'Frame', icon: '<svg viewBox="0 0 24 24"><foreignObject width="24" height="24"><iframe src="about:blank" onload="parent.parent.__pwned = 1"></iframe></foreignObject><path d="M2 2h20"/></svg>' },
-          { id: '${f2}', label: 'Load', icon: '<svg viewBox="0 0 24 24" onload="parent.parent.__pwned = 2"><path d="M2 2h20"/></svg>' }
+          { id: '${f2}', label: 'Load', icon: '<svg viewBox="0 0 24 24" onload="parent.parent.__pwned = 2" style="position:fixed;inset:0"><?x ><style>body{display:none}</style>?><style>body{display:none}</style><p/><![CDATA[><style>body{display:none}</style>]]><path style="fill:url(nothing.svg#a)" fill="url(nothing.svg#b)" d="M2 2h20"/></svg>' }
         ]));</script></body></html>` }));
       const p = await openApp(mctx, host.id);
       await p.waitForTimeout(400);
       await openList(p);
       await p.waitForTimeout(300);
-      const bad = await p.evaluate(() => ({ count: document.querySelectorAll('#pop svg').length, bad: document.querySelectorAll('foreignObject, #pop iframe, [onload]').length, pwned: window.__pwned || 0 }));
-      ok(bad.count >= 2 && bad.bad === 0 && !bad.pwned, `a widget’s menu icons with a foreignObject, an iframe, or an onload reach the page cleaned (${JSON.stringify(bad)})`);
+      const bad = await p.evaluate(() => ({ count: document.querySelectorAll('#pop svg path').length, bad: document.querySelectorAll('foreignObject, #pop iframe, [onload], #pop style, #pop svg[style], #pop svg [style], #pop [fill*="url("]').length, pwned: window.__pwned || 0, body: getComputedStyle(document.body).display }));
+      ok(bad.count >= 2 && bad.bad === 0 && !bad.pwned && bad.body !== 'none', `a widget’s menu icons with a foreignObject, an iframe, an onload, a style, a style attribute, a fill with url(, or a style after a processing instruction or CDATA reach the page cleaned (${JSON.stringify(bad)})`);
       // The list follows the widget's menu: the keyboard stays in it when its row goes or turns grey.
       await p.keyboard.press('Escape'); await p.waitForTimeout(150);
       const set = rows => wframe(p).evaluate(rows => Board21.menu.set(rows), rows).then(() => p.waitForTimeout(250));

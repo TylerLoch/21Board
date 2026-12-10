@@ -738,6 +738,14 @@ module.exports = T => {
     }
     ok(!tiny.size, `every control is at least 36 px tall${tiny.size ? ': ' + [...tiny].join(', ') : ''}`);
 
+    // ---- A menu icon with a style, a style with url(, a fill with url(, and a style after a processing instruction or
+    // CDATA (the page reads the icon again as HTML): the board looks as it did, and the icon keeps none of them.
+    await run('Board21.menu.set', { items: JSON.stringify([{ id: 'styled', label: 'Styled', icon: '<svg viewBox="0 0 24 24"><?x ><style>svg,body{display:none}</style>?><style>svg,body{display:none}</style><p/><![CDATA[><style>body{display:none}</style>]]><path style="fill:url(nothing.svg#a)" fill="url(nothing.svg#b)" d="M2 2h20v20z"/></svg>' }]) });
+    await page.click(`.win[data-ikey="${ik}"] .win-label`); await page.waitForTimeout(200);
+    const styled = await page.evaluate(() => { const i = document.querySelector('#menu [data-id="styled"] svg'); return { body: getComputedStyle(document.body).display, icon: i ? getComputedStyle(i).display : 'missing', path: !!(i && i.querySelector('path')), styles: document.querySelectorAll('#menu style').length, kept: i ? i.querySelectorAll('[style*="url("], [fill*="url("]').length : 0 }; });
+    await page.keyboard.press('Escape');
+    ok(styled.body !== 'none' && !['none', 'missing'].includes(styled.icon) && styled.path && !styled.styles && styled.kept === 0, `a menu icon with a style, a style or fill with url(, or a style after a processing instruction or CDATA changes nothing on the board and keeps none of them (${JSON.stringify(styled)})`);
+
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -2098,7 +2106,21 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       } else ok(false, 'the Playground runs as an app');
       await ctx.close();
     }
-    // ---- A phone-wide app, in each window language: every tab fits the row (smaller words, else pictures only).
+    // ---- A phone-wide app, in each window language: every tab fits the row (smaller words, else pictures only), and its
+    // words are no smaller than the board's own picker's (To Do's, on a board at its usual Size).
+    const tabPx = sh => { const s = [...sh.querySelectorAll('.b21ep-tab span')].filter(e => e.getBoundingClientRect().width > 2); return s.length ? Math.min(...s.map(e => parseFloat(getComputedStyle(e).fontSize) * e.currentCSSZoom)) : null; };
+    let boardPx = 0;
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+      await page.goto(BASE); await boardUp(page);
+      await page.evaluate(() => window.__board21.openWidget('todo'));
+      await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('todo:1'); return !!w && w.connected; }));
+      page.frames().find(x => x.name() === 'b21-board:todo:1').evaluate(() => Board21.pickEmoji({})).catch(() => {});
+      await page.locator('#emoji-sheet .b21ep-tab').first().waitFor({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(300);
+      boardPx = await page.evaluate(`(${tabPx})(document.getElementById('emoji-sheet').shadowRoot)`).catch(() => 0);
+      await ctx.close();
+    }
     {
       const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true });
       await ctx.route(BASE + '__app/sdk-playground.html', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>SDK Playground</title>
@@ -2107,15 +2129,18 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
       await page.goto(BASE + '__app/sdk-playground.html');
       const app = l => page.frames().find(x => /^b21-board:app-/.test(x.name()) && (l === 'en' ? !x.name().includes(';') : x.name().endsWith(';' + l)));
-      const fits = [];
-      for (const l of ['es', 'ru', 'uk']) {
+      const fits = [], words = [];
+      const wordsPx = async (f, at) => words.push(`${at} ${await f.locator('html').evaluate(`(${tabPx})(document.querySelector('[data-b21-emoji]').shadowRoot)`)}`);
+      for (const l of ['en', 'es', 'ru', 'uk']) {
         // The app's Language, on its Settings (its name ⌄ opens Settings: the Playground has no list of its own).
-        await page.locator('#barbtn:visible, #tabbtn:visible').first().click(); await page.waitForTimeout(250);
-        if (await page.locator('#pop [data-id="app:settings"]').isVisible()) await page.click('#pop [data-id="app:settings"]');
-        await page.waitForTimeout(700);
-        if (await page.locator('#rows [data-id="app:page:language"]').isVisible()) { await page.click('#rows [data-id="app:page:language"]'); await page.waitForTimeout(300); }
-        await page.click(`#rows [data-id="app:lang:${l}"]`);
-        await page.click('#done'); await page.waitForTimeout(700);
+        if (l !== 'en') {
+          await page.locator('#barbtn:visible, #tabbtn:visible').first().click(); await page.waitForTimeout(250);
+          if (await page.locator('#pop [data-id="app:settings"]').isVisible()) await page.click('#pop [data-id="app:settings"]');
+          await page.waitForTimeout(700);
+          if (await page.locator('#rows [data-id="app:page:language"]').isVisible()) { await page.click('#rows [data-id="app:page:language"]'); await page.waitForTimeout(300); }
+          await page.click(`#rows [data-id="app:lang:${l}"]`);
+          await page.click('#done'); await page.waitForTimeout(700);
+        }
         let f = null;
         await eventually(async () => { f = app(l); return !!f && await f.evaluate(() => !!window.Board21 && !!Board21.context && Board21.context.host === 'app' && !!document.getElementById('emoji-btn')).catch(() => false); }, 10000);
         if (!f) { fits.push(l + ' didn’t start'); continue; }
@@ -2127,11 +2152,19 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
           const cut = tabs.filter(t => { const s = t.querySelector('span'); return s.getBoundingClientRect().width > 2 && s.scrollWidth > s.clientWidth + 1; }).map(t => t.textContent);
           return `${l} ${how}: ${row.scrollWidth <= row.clientWidth + 1 && !past.length && !cut.length ? 'fits' : 'past ' + past.join(', ') + ' cut ' + cut.join(', ')}`;
         }, l));
+        await wordsPx(f, `${l} at 360`);
         await page.keyboard.press('Escape'); await page.waitForTimeout(200);
         await f.locator('[data-b21-emoji]').waitFor({ state: 'detached', timeout: 2000 }).catch(() => {});
         if (l === 'uk') await tryIn(page, f, 'In a 360 × 740 app', true);
       }
-      ok(fits.length === 3 && fits.every(x => x.endsWith('fits')), `in a 360 px-wide app, every tab fits the row in each language (${fits.join('; ')})`);
+      ok(fits.length === 4 && fits.every(x => x.endsWith('fits')), `in a 360 px-wide app, every tab fits the row in each language (${fits.join('; ')})`);
+      await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(500);
+      const f390 = app('uk');
+      await f390.locator('#emoji-btn').tap(); await f390.locator('[data-b21-emoji] .b21ep-tab').first().waitFor({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(300);
+      await wordsPx(f390, 'uk at 390');
+      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+      ok(boardPx > 0 && words.length === 5 && words.every(w => /null$/.test(w) || parseFloat(w.split(' ').pop()) >= boardPx - 0.01),
+        `in a phone-wide app, the tab words are no smaller than the board picker’s ${boardPx.toFixed(1)} px (${words.map(w => w.replace(/(\d+\.\d)\d*$/, '$1')).join(', ')})`);
       await ctx.close();
     }
     // ---- The dev window: the widget's own file, opened on its own.

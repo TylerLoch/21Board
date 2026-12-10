@@ -640,6 +640,8 @@
 .wx.filled .in { padding-top: max(1em, var(--top, 0px) + 4px); padding-bottom: max(1em, var(--low, 0px) + 4px); }
 .wx.filled.L-l .in { padding-top: max(1.1em, var(--top, 0px) + 4px); padding-bottom: max(1.1em, var(--low, 0px) + 4px); }
 .wx.filled.L-xl .in { padding-top: max(1.3em, var(--top, 0px) + 4px); padding-bottom: max(1.3em, var(--low, 0px) + 4px); }
+/* In a 21Board app, its name tab sits over the window's top edge: On a date's bar starts below it */
+.in-app .wx.V-date .in { padding-top: max(1em, var(--tab) + 4px); }
 
 /* Filling the window (fill()): each part draws at its own size, set on it in px. The wind's compass and the moon fill
    the room their words leave (--pic), beside them or over them (.col). */
@@ -3496,6 +3498,9 @@
     const low = c && (px(c.left) || px(c.right)) ? px(c.height) : 0;
     const t = c && c.top, top = t && (px(t.left) || px(t.right)) ? px(t.height) : 0;
     document.documentElement.style.setProperty('--low', low + 'px'); document.documentElement.style.setProperty('--top', top + 'px');
+    // (A 21Board app's name tab is 44 px tall on its screen, over the window's top edge.)
+    const app = Board21.context && Board21.context.host === 'app', z = w && w.zoom > 0 ? w.zoom : 1;
+    document.documentElement.classList.toggle('in-app', !!app); document.documentElement.style.setProperty('--tab', (app ? 44 / Math.min(1, z) : 0) + 'px');
     corners.low = low; corners.top = top;
   }
   const corners = { low: 0, top: 0 };

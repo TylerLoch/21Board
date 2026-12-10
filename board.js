@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.09-5';
-  const BOARD_BUILD = '010e7533';
+  const BOARD_VERSION = '2026.12.09-6';
+  const BOARD_BUILD = '706459ac';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -517,12 +517,17 @@
     if (typeof markup !== 'string' || !/^\s*<svg[\s>]/i.test(markup) || markup.length > 8000) return '';
     try {
       const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
-      const root = doc.documentElement;
-      if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return '';
-      root.querySelectorAll('script, foreignObject, iframe, image, use').forEach(n => n.remove());
+      const root = doc.documentElement, svg = n => n.namespaceURI === 'http://www.w3.org/2000/svg' || n.namespaceURI === null;
+      if (!root || !svg(root) || root.localName !== 'svg' || doc.querySelector('parsererror')) return '';
+      // Only paths, shapes, groups, gradients, and clip paths, with no style, link, or url( to another file. (The menu reads
+      // the icon again as HTML, so no processing instruction, comment, or CDATA stays either.)
+      const KEEP = /^(svg|g|path|circle|ellipse|line|polyline|polygon|rect|defs|lineargradient|radialgradient|stop|clippath|symbol)$/i;
+      const drop = [], walk = doc.createTreeWalker(root, NodeFilter.SHOW_ALL);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeType === 1 ? !svg(n) || !KEEP.test(n.localName) : n.nodeType !== 3) drop.push(n);
+      drop.forEach(n => n.remove());
       [root, ...root.querySelectorAll('*')].forEach(node => {
         for (const a of Array.from(node.attributes)) {
-          if (/^on/i.test(a.name) || /javascript:/i.test(a.value) || /href$/i.test(a.name)) node.removeAttribute(a.name);
+          if (/^on/i.test(a.name) || /href$/i.test(a.name) || /^style$/i.test(a.name) || /javascript:|\\/i.test(a.value) || /(url|image(-set)?)\s*\((?!\s*['"]?#)/i.test(a.value)) node.removeAttribute(a.name);
         }
       });
       root.setAttribute('aria-hidden', 'true');
