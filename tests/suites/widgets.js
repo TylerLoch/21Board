@@ -830,8 +830,9 @@ module.exports = T => {
       `a drag on the First card moves the window ${Math.round(r1.x - r0.x)} px, opens no picker, and marks nothing`);
     await ft(k).locator('.pen[data-pen="first"]').click();
     ok(await eventually(async () => (await look(k)).picker), 'a tap on its pencil opens the picker');
-    // (The board hears the picker is open a moment after it shows. The drag waits for that.)
-    const held = await eventually(() => B(k => !window.__board21.state.wins.get(k).canDragFromContent(), k));
+    // (The board hears the picker is open a moment after it shows. The drag waits up to a second for that. Any longer,
+    // and a teacher's drag could move the window.)
+    const held = await eventually(() => B(k => !window.__board21.state.wins.get(k).canDragFromContent(), k), 1000);
     r0 = await winAt();
     await drag('.picker-topbar', 120);
     r1 = await winAt();
