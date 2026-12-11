@@ -73,17 +73,6 @@ Next:
 - The list and Settings in the window's language.
 - More widgets as apps.
 
-## Mini Browser
-
-Next:
-- A widget that shows a website in a window.
-- The Teacher Guide and the other guides, built in.
-
-## Chrome Sync
-
-Next:
-- Syncing through Chrome itself, beside Board Sync's Google Drive folder.
-
 ## Students' devices
 
 Next:
