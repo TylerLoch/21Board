@@ -155,8 +155,8 @@ time Settings opens.
     screen. It uses the browser's screen wake lock. A screen that never sleeps never locks, so while it's on,
     Settings warns *This makes your account less secure.* Kiosks skip the warning, since no one is signed in. A line
     says when it can't work: in an older browser, when 21Board isn't served over https, or on a device that doesn't
-    allow it. IT can turn it off by [policy](docs/CHROME-POLICIES.md#smartboards). It needs Chrome 84 or later, or Safari 16.4 or later. As a Home Screen
-    app, it needs Safari 18.4 or later. This device only. An old *School hours* setting reads as on.
+    allow it. It needs Chrome 84 or later, or Safari 16.4 or later. As a Home Screen app, it needs Safari 18.4 or
+    later. This device only. An old *School hours* setting reads as on.
 - **This page ▸ Windows:** how many windows this page has, open or closed. Open the group to see each one, with Open
   and Delete. A pinned window shows its pin's name and Pinned, with no Delete. To rename the page, use ‹ Page › →
   *Rename this page…*.
