@@ -124,8 +124,8 @@ widget.
 A right-click or a long press shows no browser menu, except on links and in text boxes. Developer mode brings it
 back. District apps and videos keep their own.
 
-**For IT:** *Paste link* in a Player asks once to see the clipboard. The Chrome policy `ClipboardAllowedForUrls` with
-`https://boardapp.ccsd21.org` allows it ahead of time. Ctrl+V never asks.
+**For IT:** *Paste link* in a Player asks once to see the clipboard. A Chrome policy allows it ahead of time. See
+[Chrome policies](docs/CHROME-POLICIES.md). Ctrl+V never asks.
 
 ### Settings
 
@@ -152,7 +152,7 @@ time Settings opens.
     screen. It uses the browser's screen wake lock. A screen that never sleeps never locks, so while it's on,
     Settings warns *This makes your account less secure.* Kiosks skip the warning, since no one is signed in. A line
     says when it can't work: in an older browser, when 21Board isn't served over https, or on a device that doesn't
-    allow it. IT can turn it off by policy. It needs Chrome 84 or later, or Safari 16.4 or later. As a Home Screen
+    allow it. IT can turn it off by [policy](docs/CHROME-POLICIES.md#smartboards). It needs Chrome 84 or later, or Safari 16.4 or later. As a Home Screen
     app, it needs Safari 18.4 or later. This device only. An old *School hours* setting reads as on.
 - **This page ▸ Windows:** how many windows this page has, open or closed. Open the group to see each one, with Open
   and Delete. A pinned window shows its pin's name and Pinned, with no Delete. To rename the page, use ‹ Page › →
@@ -337,9 +337,9 @@ remembers the answer. With *Block*, or an older Chrome, the window still fills t
 21Board starts, not when it updates or reloads. A window you resize or move stays as you left it. Not in a browser
 tab or kiosk mode.
 
-**For IT:** the Chrome policy `WindowManagementAllowedForUrls` with `https://boardapp.ccsd21.org` grants the
-permission ahead of time, so Chrome never asks. Where it's blocked (`DefaultWindowManagementSetting` set to 2, or
-`WindowManagementBlockedForUrls`), or Chrome doesn't offer it yet, the window just fills the screen.
+**For IT:** a Chrome policy grants the permission ahead of time, so Chrome never asks. See
+[Chrome policies](docs/CHROME-POLICIES.md). Where it's blocked, or Chrome doesn't offer it yet, the window just fills
+the screen.
 
 ### If the board can't be opened or saved
 
@@ -399,7 +399,7 @@ in its own window.
 
 **For IT:**
 
-- Force-install an app in the Google Admin console by its address.
+- Force-install an app by its address. See [Chrome policies](docs/CHROME-POLICIES.md).
 - **21Timer replaces the old 21Timer**, in this order. Once 21Timer 2.0 takes the 21Timer tile off the board, point
   timerapp.ccsd21.org at `https://boardapp.ccsd21.org/widgets/timer/app/` with a 301 redirect, where its host or DNS
   can set one. A GitHub Pages site can't, so then the old 21Timer's last update sends teachers on, in its own repo.
@@ -598,16 +598,9 @@ In a plain tab it may ask again after a restart, unless you choose *Allow on eve
 student names and class photos, so share the folder only with people who should see them. Every device must run a
 release with this Board Sync, since an older one can't read the device files.
 
-**For IT:** nothing to set up in the Google Admin console. Leave these as they are:
-
-- Google Drive on for teachers, with `DriveDisabled` not set.
-- Chrome's file-access policies, `DefaultFileSystemReadGuardSetting` and `DefaultFileSystemWriteGuardSetting`, not
-  set to *Block*. Or add the 21Board site to `FileSystemReadAskForUrls` and `FileSystemWriteAskForUrls`. No policy
-  can grant the permission ahead of time, so each teacher taps Allow once per device.
-
-Smartboards signed in with a room or shared account need the folder shared with that account, or a shared drive.
-Force-installing 21Board keeps the permission across restarts. Optional: mark the folder *Available offline* on
-smartboards.
+**For IT:** nothing to set up in the Google Admin console. Leave Google Drive and Chrome's file access on. No policy
+can grant the permission ahead of time, so each teacher taps Allow once per device. Smartboards signed in with a room
+account need the folder shared with that account. [Chrome policies](docs/CHROME-POLICIES.md) has the details.
 
 **Before rollout, try it on a few real laptops and smartboards.** Check how quickly files arrive, that the folder
 stays allowed after a reboot, how a file shows up before Drive has brought its content, and how DriveFS records a
@@ -653,10 +646,8 @@ For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes
    data", unless the kiosk account itself is set to keep its data.
 4. Launch it the first time while online and leave it open for a minute, so its offline copy is complete. Leave the
    kiosk web app offline setting on, its default.
-5. Keep **Kiosk troubleshooting tools** off, since an open developer tools window keeps the session going after
-   Quit. Leave *new windows in kiosk* off too. Optional: turn off pinch-to-zoom for touch panels.
-6. For Import, Export, or a Player's *Select file…*, don't block USB drives, downloads, or file-system access for
-   this OU.
+5. Set this OU's kiosk policies as [Chrome policies](docs/CHROME-POLICIES.md#kiosks) says. Optional: turn off
+   pinch-to-zoom for touch panels.
 
 Then check on a real device: Quit, both auto-launched and from Apps; Import and Export to the device and to USB;
 typing on a touch-only panel; and that the board is still there after airplane mode and a restart.
@@ -842,8 +833,8 @@ The level is never saved, synced, in Board history, or in a `.21board` file.
 
 - Audio never leaves the device. Every 50 ms the window turns a slice of sound into one loudness number and drops the
   slice. No recording, no storage, and no network. No voiceprint is made.
-- To skip the prompt on managed Chromebooks, list `https://boardapp.ccsd21.org` in *Audio input allowed URLs*, policy
-  `AudioCaptureAllowedUrls`.
+- To skip the prompt on managed Chromebooks, allow the microphone by policy. See
+  [Chrome policies](docs/CHROME-POLICIES.md).
 - A server that sends `Permissions-Policy: microphone=()` turns the Noise Meter off. Allow `microphone=(self)`.
 - Developer mode can't try a microphone widget from an uploaded file. Test it from the repo.
 
@@ -909,8 +900,8 @@ copy of 21Sketch and a test worker. Offline, the window opened 21Sketch with the
   https://www.youtube.com https://vimeo.com` for titles, and `media-src blob:` for a video file. For PDFs it needs
   `worker-src 'self'`, `script-src 'self' 'wasm-unsafe-eval'`, and `img-src blob: data:`. WebAssembly must be
   allowed, or PDFs say the device can't show them. Docs, Sheets, Drawings, and Forms show what the signed-in account
-  can open. If `BlockThirdPartyCookies` is on, private files need `CookiesAllowedForUrls` for
-  `https://[*.]google.com,https://boardapp.ccsd21.org`. On an iPad, Google's *Allow cookies* button needs the
+  can open. With third-party cookies blocked, private files need a
+  [cookie policy](docs/CHROME-POLICIES.md). On an iPad, Google's *Allow cookies* button needs the
   widget frame's `allow-storage-access-by-user-activation`, which 21Board sets. The web filter must allow
   `drive.google.com` and `docs.google.com`. A `.gdoc` file holds its owner's email. 21Board never reads it. Drive plays what the signed-in account can open. In a
   kiosk, or with third-party cookies blocked, only files shared with *Anyone with the link* play. Google Slides shows
@@ -923,9 +914,8 @@ copy of 21Sketch and a test worker. Offline, the window opened 21Sketch with the
   uses the National Weather Service's forecast.
 - **Camera (21DocCam).** Chrome asks for the camera on behalf of the page in the address bar, `boardapp.ccsd21.org`.
   Its prompt names that site and remembers the answer for it. On managed devices, allow the camera for
-  `https://boardapp.ccsd21.org`, and for `https://doccamapp.ccsd21.org` so the app works on its own too. In the
-  Admin console that's *Video input allowed URLs*, policy `VideoCaptureAllowedUrls`. Only the 21DocCam window gets
-  the camera.
+  `https://boardapp.ccsd21.org`, and for `https://doccamapp.ccsd21.org` so the app works on its own too. See
+  [Chrome policies](docs/CHROME-POLICIES.md). Only the 21DocCam window gets the camera.
 - **What the windows allow:** the same sandbox as every widget, which allows scripts, the app's own storage, forms,
   alerts and printing, pop-ups, and downloads. They also allow full screen, the clipboard, sound, and the camera
   for 21DocCam. Tested with copies of the apps, all of this works: saving PNG and project files, full screen,
