@@ -288,7 +288,8 @@ a window tombstone that `keepW` names is kept as long as the page's. Neither is 
 tombstone's `seq` is the first write of this device's file that carried it, and `seen` when this device first held
 it.
 
-The parts, versions, and rules belong to the merge (`board.js` section 13d, the region `Board Sync merge`). A lost
+The parts, versions, and rules belong to the merge (`board.js` section 13d, the region `Board Sync merge`).
+[BOARD-SYNC.md](BOARD-SYNC.md) explains them, with the section numbers the code cites. A lost
 ledger (the browser threw the database away) is rebuilt from this device's own file in the folder; with no file
 there, the folder's board is joined as on a first set-up.
 

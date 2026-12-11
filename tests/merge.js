@@ -1,5 +1,6 @@
 /*
  * 21Board — Node test of Board Sync's merge (board.js section 13d), no browser:  node tests/merge.js
+ * Its § numbers are the sections of docs/BOARD-SYNC.md.
  *
  * Loads the "// #region Board Sync merge" region of board.js (and hash53, clone and sameJSON, by name) into a vm,
  * then checks:
