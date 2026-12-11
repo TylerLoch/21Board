@@ -2,6 +2,9 @@ The Calculator's manual, with the real Calculator to try.
 
 Build it with `node docs/calculator-manual/build.js`, then check it with `node docs/calculator-manual/check.js`.
 
+Commit `index.html` with the change. The build writes it for GitHub Pages, which serves it at
+https://tylerloch.github.io/21Board/docs/calculator-manual/. The check fails when it's stale.
+
 Publish `dist/page.html` to https://claude.ai/artifact/8p3dg4r8xSduSD2DmNVjXB. It has no other files.
 
 ## Bold

@@ -19,13 +19,16 @@
  *                   table of answers read from Desmos, each problem once, typed into the engine with the widget's own
  *                   options
  *
+ * It also writes index.html, the same page with a doctype, for GitHub Pages (../static-page.js). Commit it.
+ *
  * It stops with an error on a missing file, a placeholder left over, text that would end a <script> or <style>
  * early, document tags, alert/confirm/prompt/print, a call to a server, or a new difference from Desmos that the
  * page doesn't explain.
  */
 'use strict';
 const fs = require('fs'), path = require('path');
-const HERE = __dirname, ROOT = path.join(HERE, '..', '..'), DIST = path.join(HERE, 'dist');
+const STATIC = require('../static-page');
+const HERE = __dirname, ROOT = path.join(HERE, '..', '..'), DIST = STATIC.out(HERE).dist;
 
 function fail(msg) { console.error('build.js: ' + msg); process.exit(1); }
 function read(rel, base = ROOT) {
@@ -195,5 +198,6 @@ if (out.length > 16 * 1024 * 1024) fail('the page is over 16 MB');
 
 fs.mkdirSync(DIST, { recursive: true });
 fs.writeFileSync(path.join(DIST, 'page.html'), out);
+STATIC.write(HERE, out, { style: ':root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}' });
 console.log(`dist/page.html, ${(out.length / 1024).toFixed(0)} KB. Desmos: ${figures.total} problems, ${figures.same} the same, ${figures.words} in words, ${figures.apart} on purpose, ${figures.open} unfinished in both.`);
 console.log('Publish ' + path.join(DIST, 'page.html') + ' to https://claude.ai/artifact/8p3dg4r8xSduSD2DmNVjXB. It has no other files.');

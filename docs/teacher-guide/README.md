@@ -2,7 +2,8 @@ The Teacher Guide: 21Board for K-8 teachers, with every widget.
 
 It's published at https://claude.ai/artifact/2vXnMT4JJAkm5y6dnjC8YG.
 
-Teachers open it from Help in the Widget Picker, at https://static.ccsd21.org/21boardguide.
+Teachers open it from Help in the Widget Picker, at https://static.ccsd21.org/21boardguide. GitHub Pages serves a
+copy at https://tylerloch.github.io/21Board/docs/teacher-guide/.
 
 ## Update it
 
@@ -16,7 +17,8 @@ Teachers open it from Help in the Widget Picker, at https://static.ccsd21.org/21
    all. The scenes are in `work/scenes.js`.
 3. Build it: `node docs/teacher-guide/build.js`.
 4. Check it: `node docs/teacher-guide/check.js`.
-5. Publish `dist/page.html` to the link above, with the screenshots in `dist/files.json` as its files.
+5. Commit `index.html` with the change. The build writes it for GitHub Pages, and the check fails when it's stale.
+6. Publish `dist/page.html` to the link above, with the screenshots in `dist/files.json` as its files.
 
 ## Bold
 

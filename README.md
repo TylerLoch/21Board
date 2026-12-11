@@ -12,6 +12,9 @@ Widgets are built on their own and dropped in.
   21Board has no servers and no accounts. See [Privacy](docs/PRIVACY.md).
 - **Online only when needed.** For updates, district apps, videos, the weather, and calendar links.
 - Production: <https://boardapp.ccsd21.org>
+- Guides: the [Teacher Guide](https://tylerloch.github.io/21Board/docs/teacher-guide/),
+  [What's New](https://tylerloch.github.io/21Board/docs/whats-new/), and the
+  [Calculator manual](https://tylerloch.github.io/21Board/docs/calculator-manual/)
 
 ---
 
