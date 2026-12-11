@@ -1069,7 +1069,7 @@
   const saveConfig = () => Promise.resolve(Board21.saveConfig(config)).catch(() => {});
 
   // ---- State. A part that fails leaves what it feeds as it was.
-  let config = readConfig(null), saved = null, kiosk = false, locked = false, started = false;   // (kiosk or locked: no link out of the board)
+  let config = readConfig(null), saved = null, kiosk = false, locked = false, started = false;   // kiosk or locked, no link out of the board
   let gen = 0;                 // the place's turn: an answer for an earlier place is dropped
   let nws = null;              // the Weather Service's lookup: { grid, x, y, station, name } | { abroad: true }
   let nwsAsk = null;           // its request, while asking

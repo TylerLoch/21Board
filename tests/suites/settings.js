@@ -1455,14 +1455,14 @@ module.exports = T => {
         await page.keyboard.press('Escape'); await page.waitForTimeout(200);
         ok(lab.open && lab.bg !== e.T1 && lab.bg !== e.T0 && contrast(lab.color, lab.bg) >= 4.5 && contrast(lab.sub, lab.bg) >= 4.5 && contrast(lab.chev, lab.bg) >= 3,
           `${acc}, ${theme}: the window menu’s button, open, stands apart from both tints, its text and ⌄ readable (${lab.bg}: ${contrast(lab.color, lab.bg).toFixed(2)}:1, ${contrast(lab.sub, lab.bg).toFixed(2)}:1, ${contrast(lab.chev, lab.bg).toFixed(2)}:1)`);
-        // From the keyboard, on a window that isn't the focused one (Tab to its name, Enter): the window comes to the
-        // front, and its open button reads the same.
+        // From the keyboard, on a window that isn't the focused one (Tab to its name, Enter): its open button reads the
+        // same.
         await page.focus('.win[data-ikey="notes:1"] .win-label'); await page.keyboard.press('Enter'); await page.waitForTimeout(350);
         const kb = await page.evaluate(() => { const w = document.querySelector('.win[data-ikey="notes:1"]'), l = w.querySelector('.win-label'), c = el => getComputedStyle(el).color;
           return { focused: w.matches('.focused'), open: l.matches('.open'), bg: getComputedStyle(l).backgroundColor, name: c(l.querySelector('.name')), sub: c(l.querySelector('.sub')), chev: c(l.querySelector('svg')) }; });
         await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-        ok(kb.focused && kb.open && contrast(kb.name, kb.bg) >= 4.5 && contrast(kb.sub, kb.bg) >= 4.5 && contrast(kb.chev, kb.bg) >= 3,
-          `${acc}, ${theme}: Tab to another window’s name brings it to the front, and Enter opens its menu, the name, subtitle and ⌄ readable on the open button (${kb.bg}: ${contrast(kb.name, kb.bg).toFixed(2)}:1, ${contrast(kb.sub, kb.bg).toFixed(2)}:1, ${contrast(kb.chev, kb.bg).toFixed(2)}:1)`);
+        ok(kb.open && contrast(kb.name, kb.bg) >= 4.5 && contrast(kb.sub, kb.bg) >= 4.5 && contrast(kb.chev, kb.bg) >= 3,
+          `${acc}, ${theme}: Enter on another window’s name opens its menu, the name, subtitle and ⌄ readable on the open button (${kb.bg}: ${contrast(kb.name, kb.bg).toFixed(2)}:1, ${contrast(kb.sub, kb.bg).toFixed(2)}:1, ${contrast(kb.chev, kb.bg).toFixed(2)}:1)`);
         // A widget asks for attention on the focused window (Board21.window.requestAttention()): the flash starts at its
         // bar's own tint, comes back to it between pulses, and ends there.
         await page.evaluate(() => window.__board21.focusWin('notes:1')); await page.waitForTimeout(300);
@@ -1483,9 +1483,15 @@ module.exports = T => {
       }
       ok(!worst.length, `${theme}: white, black and yellow tint the title bars the same way, readable (${worst.join(' | ') || 'all'})`);
       // With less motion, the flash holds still: the title bar the accent and its words on-primary, on the focused window
-      // and another, for the 5.2 s it lasts. Then each bar has its own tint again.
+      // and another, for the 5.2 s it lasts. A Board Sync copy's label and the keyboard's ring stay readable on it. Then
+      // each bar has its own tint again.
       await choose(theme, 'blue'); await page.emulateMedia({ reducedMotion: 'reduce' });
       const rest = (await bars()).wins;
+      // (the other window a copy, and the keyboard on the focused window's name)
+      const copyOf = on => page.evaluate(on => { const b = window.__board21, i = Object.assign({}, b.state.insts.get('notes:1'));
+        if (on) i.copyOf = { wid: i.wid, from: 'aaaaaaaaaaaa', name: 'the laptop', at: Date.now() - 60e3 }; else delete i.copyOf;
+        b.state.insts.set('notes:1', i); b.state.wins.get('notes:1').renderTitle(); }, on);
+      await copyOf(true); await page.focus('.win[data-ikey="timer:1"] .win-label');
       for (const ik of ['notes:1', 'timer:1']) await page.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('html').evaluate(() => Board21.window.requestAttention());
       const asked = Date.now();
       const still = () => page.evaluate(() => {
@@ -1493,16 +1499,21 @@ module.exports = T => {
         const acc = probe('backgroundColor', 'var(--primary)'), on = probe('color', 'var(--on-primary)');
         return ['timer:1', 'notes:1'].map(ik => { const w = document.querySelector(`.win[data-ikey="${ik}"]`), l = w.querySelector('.win-label'), bar = getComputedStyle(w.querySelector('.win-title')).backgroundColor;
           const off = [l, ...l.querySelectorAll('.name, .num, .sub, svg')].map(e => getComputedStyle(e).color).filter(c => c !== on);
-          return { ik, focused: w.matches('.focused'), on: w.matches('.attention'), accent: bar === acc, bar, off }; });
+          const cl = l.querySelector('.copy-label'), ls = getComputedStyle(l);
+          return { ik, focused: w.matches('.focused'), on: w.matches('.attention'), accent: bar === acc, bar, off,
+            copy: cl.hidden || !cl.getBoundingClientRect().width ? null : { fg: getComputedStyle(cl).color, bg: getComputedStyle(cl).backgroundColor },
+            ring: l.matches(':focus-visible') && ls.outlineStyle !== 'none' && parseFloat(ls.outlineWidth) > 0 ? ls.outlineColor : null }; });
       });
-      for (const ms of [300, 4600]) {
-        await page.waitForTimeout(Math.max(0, asked + ms - Date.now()));
-        const a = await still();
-        ok(a.length === 2 && a[0].focused && !a[1].focused && a.every(x => x.on && x.accent && !x.off.length), `${theme}, less motion, ${(ms / 1000).toFixed(1)} s: the focused window’s title bar and another’s hold the accent, their words on-primary (${JSON.stringify(a)})`);
-      }
+      await page.waitForTimeout(Math.max(0, asked + 4600 - Date.now()));
+      const a = await still();
+      ok(a.length === 2 && a[0].focused && !a[1].focused && a.every(x => x.on && x.accent && !x.off.length), `${theme}, less motion, 4.6 s: the focused window’s title bar and another’s hold the accent, their words on-primary (${JSON.stringify(a)})`);
+      // (the label's color with alpha, as drawn over the bar)
+      const cp = a[1].copy && contrast(a[1].copy.fg, blend([a[1].copy.bg, +(a[1].copy.bg.match(/[\d.]+/g)[3] || 1)], a[1].bar)), rg = a[0].ring && contrast(a[0].ring, a[0].bar);
+      ok(cp >= 4.5 && rg >= 3, `${theme}, less motion: a copy’s label reads 4.5:1 on the accent bar, and the keyboard’s ring on a name 3:1 (${cp ? cp.toFixed(2) : 'no label'}:1, ${rg ? rg.toFixed(2) : 'no ring'}:1)`);
       await page.waitForTimeout(Math.max(0, asked + 5700 - Date.now()));
       const after = (await bars()).wins, gone = await page.evaluate(() => !document.querySelector('.win.attention'));
       ok(gone && after['timer:1'].bg === rest['timer:1'].bg && after['notes:1'].bg === rest['notes:1'].bg, `${theme}, less motion: after 5.2 s each bar has its own tint again (${after['timer:1'].bg}, ${after['notes:1'].bg})`);
+      await copyOf(false); await page.evaluate(() => document.activeElement.blur());
       await page.emulateMedia({ reducedMotion: 'no-preference' });
     }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));

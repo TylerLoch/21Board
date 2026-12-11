@@ -128,8 +128,7 @@
 
   // ---- Links: http(s)://… or www.… become tappable while reading.
   const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"']*[^\s<>"'.,;:!?)\]}]/gi;
-  // Off in kiosk mode, where a link can't open a new window (it would seem to do nothing), and while the board is locked:
-  // a link would take a student out of the board.
+  // Off in kiosk mode, where a link can't open a window. Off while the board is locked, so students stay on it.
   let linksOn = true, kiosk = false;
   function renderView() {
     view.textContent = '';

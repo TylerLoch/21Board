@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     chromium, http, fs, path, ROOT, OUT, TYPES, ok, freeBoard, openSettings, setTheme, lockBoard, unlockBoard,
-    setCornerClock, fillNote, release, marked, boardUp, endWelcome, TESTS_DIR, BASE, stubVideos, stubWeather, ytShow, VID
+    setCornerClock, fillNote, release, marked, boardUp, endWelcome, TESTS_DIR, BASE, stubVideos, stubWeather, ytShow, ytMenu, WXT, VID
   } = T;
   return [
   ['Kiosk mode (?kiosk=yes)', async (browser) => {
@@ -1157,42 +1157,30 @@ module.exports = T => {
       await unlockBoard(page);
     }
     ok(await tipShown(), 'unlocked: the tip is back');
+    // ---- Widgets still work, and no way out to a browser tab: a link in Notes is plain text, and no window menu opens a
+    // tab, the district app's, the Player's, or Weather's. All back once unlocked.
+    await stubVideos(ctx); await stubWeather(ctx);
+    await fillNote(frame('notes:1'), 'See https://example.org today'); await frame('notes:1').locator('#t').evaluate(t => t.blur());
+    await B(() => { for (const id of ['youtube-player', 'weather']) window.__board21.openWidget(id); }); await page.waitForTimeout(1500);
+    await ytShow(page, `https://www.youtube.com/watch?v=${VID}`);
+    const ways = async () => {
+      const out = { links: await frame('notes:1').locator('#view a').count(), text: await frame('notes:1').locator('#view').textContent() };
+      await B(() => window.__board21.focusWin('21doccam:1')); await page.click('.win[data-ikey="21doccam:1"] .win-label'); await page.waitForTimeout(250);
+      out.app = await page.locator('#menu [data-act="own"]').count();
+      await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+      out.player = (await ytMenu(page)).includes('Open in YouTube'); out.weather = (await WXT.menuOf(page)).includes('Forecast from Open-Meteo');
+      return out;
+    };
+    await lockBoard(page, 'widgets'); await page.waitForTimeout(400);
+    let w = await ways();
+    ok(!w.links && w.text === 'See https://example.org today' && !w.app && !w.player && !w.weather, `Widgets still work: the link in Notes is plain text, and no menu opens a tab: the district app’s, the Player’s, or Weather’s (${JSON.stringify(w)})`);
+    await unlockBoard(page); await page.waitForTimeout(400);
+    w = await ways();
+    ok(w.links === 1 && w.app === 1 && w.player && w.weather, `unlocked: the link and the rows are back (${JSON.stringify(w)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
 
-  ['Lock: no way out to a browser tab with Widgets still work (links in Notes, a district app’s Open in new tab, the Player’s and Weather’s open rows), and all back once unlocked', async (browser) => {
-    const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
-    // (A district app: a stand-in page here, never the real site.)
-    await ctx.route(/^https?:\/\/([^/]*\.)?ccsd21\.org(:\d+)?\//, route => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>21DocCam stand-in</title><body>21DocCam stand-in</body>' }));
-    await stubVideos(ctx); await stubWeather(ctx);
-    const page = await ctx.newPage();
-    const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.goto(BASE); await boardUp(page); await freeBoard(page);
-    await page.evaluate(() => { for (const id of ['notes', '21doccam', 'youtube-player', 'weather']) window.__board21.openWidget(id); }); await page.waitForTimeout(1500);
-    await ytShow(page, `https://www.youtube.com/watch?v=${VID}`);
-    const notes = page.frameLocator('.win[data-ikey="notes:1"] iframe');
-    await fillNote(notes, 'See https://example.org today'); await notes.locator('#t').evaluate(t => t.blur()); await page.waitForTimeout(400);
-    // The ways out: a link in Notes, and the rows that open a tab in each window menu.
-    const ways = async () => {
-      const out = { links: await notes.locator('#view a').count(), text: await notes.locator('#view').textContent() };
-      await page.click('.win[data-ikey="21doccam:1"] .win-label'); await page.waitForTimeout(250);
-      out.app = await page.locator('#menu [data-act="own"]').count();
-      await page.keyboard.press('Escape'); await page.waitForTimeout(150);
-      Object.assign(out, await page.evaluate(() => { const open = ik => window.__board21.state.wins.get(ik).menuItems.filter(i => i.id === 'open').length; return { player: open('youtube-player:1'), weather: open('weather:1') }; }));
-      return out;
-    };
-    const all = JSON.stringify({ links: 1, text: 'See https://example.org today', app: 1, player: 1, weather: 1 }), none = JSON.stringify({ links: 0, text: 'See https://example.org today', app: 0, player: 0, weather: 0 });
-    ok(JSON.stringify(await ways()) === all, `(unlocked: the link, Open in new tab, and both open rows: ${JSON.stringify(await ways())})`);
-    await lockBoard(page, 'widgets'); await page.waitForTimeout(400);
-    let w = await ways();
-    ok(JSON.stringify(w) === none, `Widgets still work: the link in Notes is plain text, and no menu opens a tab: the district app’s, the Player’s, or Weather’s (${JSON.stringify(w)})`);
-    await unlockBoard(page); await page.waitForTimeout(400);
-    w = await ways();
-    ok(JSON.stringify(w) === all, `unlocked: the link and the rows are back (${JSON.stringify(w)})`);
-    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
-    await ctx.close();
-  }],
   ['Lock: the notice after a Lock choice (both choices, the countdown, Cancel and Enter held on it, Escape, a tap on the card, taps elsewhere, a padlock pressed, the keyboard and its wait, a slow press, another tab, Reduce motion, one corner, reload, Size 50% and 200%, a resize, an iPad upright, a page without its styles)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     // On the page's clock: choseAt, a tap or Enter on a dialog's button (the Lock choice); closedAt, the notice starting

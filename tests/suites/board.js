@@ -478,7 +478,7 @@ module.exports = T => {
     const keys = () => page.evaluate(() => { const a = document.activeElement, w = a && a.closest('.win'); return w ? w.dataset.ikey + (a.tagName === 'IFRAME' ? ' frame' : a.matches('.win-label') ? ' name' : '') : a ? a.tagName : ''; });
     const tabTo = async (want, key = 'Tab', most = 40) => { for (let i = 0; i < most && await keys() !== want; i++) { await page.keyboard.press(key); await page.waitForTimeout(80); } await page.waitForTimeout(300); return keys(); };
     ok(await front() === 'notes:1', `(Notes over the Timer: ${await front()})`);
-    await page.mouse.click(1350, 820); await page.waitForTimeout(200);
+    await page.mouse.click(700, 60); await page.waitForTimeout(200);
     let at = await tabTo('timer:1 name');
     ok(at === 'timer:1 name' && await front() === 'timer:1', `Tab to the Timer’s name brings it in front (${at}; in front: ${await front()})`);
     await page.keyboard.press('Tab'); await page.waitForTimeout(400);
@@ -486,6 +486,14 @@ module.exports = T => {
     ok(at === 'timer:1 frame' && await front() === 'timer:1', `Tab into its frame: it stays in front (${at}; in front: ${await front()})`);
     at = await tabTo('notes:1 frame', 'Shift+Tab', 10);
     ok(at === 'notes:1 frame' && await front() === 'notes:1', `Shift+Tab back into Notes brings Notes in front (${at}; in front: ${await front()})`);
+    // The keyboard stays in Notes while a tap on the Timer's title bar brings the Timer forward. A dialog then gives the
+    // keyboard back to Notes, and the Timer stays in front.
+    const tb = await page.locator('.win[data-ikey="timer:1"] .win-title').boundingBox();
+    await page.mouse.click(tb.x + tb.width - 60, tb.y + tb.height / 2); await page.waitForTimeout(300);
+    await page.evaluate(() => { window.__board21.pages.rename(); }); await page.waitForSelector('#modal.open'); await page.waitForTimeout(200);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+    at = await keys();
+    ok(at === 'notes:1 frame' && await front() === 'timer:1', `the keyboard given back to Notes after a dialog leaves the Timer in front (${at}; in front: ${await front()})`);
     const stack = () => page.evaluate(() => { const z = ik => window.__board21.state.insts.get(ik).z; return z('notes:1') > z('timer:1') ? 'notes:1' : 'timer:1'; });
     await page.evaluate(() => window.__board21.focusWin('timer:1')); await page.waitForTimeout(300);
     await page.evaluate(async () => { await window.__board21.pages.add(); await window.__board21.pages.go(1); });

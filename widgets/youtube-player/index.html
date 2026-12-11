@@ -437,7 +437,7 @@
   let changing = false;   // the link box shows in place of a saved video, picture, or video file (see 'data'): Cancel puts it back
   let frame = null;       // the player's frame, while it shows
   let kiosk = false;      // ChromeOS kiosk: no new windows, so no Open in …
-  let locked = false;     // the board is locked: no Open in … either, so no way out of the board
+  let locked = false;     // locked, no Open in … either
   const canOpen = () => !kiosk && !locked;
   let started = false;
 
@@ -885,8 +885,8 @@
 
   // From another tab or device (or imported, or a Reset): the deck shows with them at once, and is loaded again only
   // if its address changed.
-  Board21.on('config', c => { config = readConfig(c); vel.loop = !!config.loopVideo; setMenu(); if (started) show(); });
-  Board21.on('lock', on => { locked = on; setMenu(); });   // (a picture's fit too: show places it)
+  Board21.on('config', c => { config = readConfig(c); vel.loop = !!config.loopVideo; setMenu(); if (started) show(); });   // (a picture's fit too: show places it)
+  Board21.on('lock', on => { locked = on; setMenu(); });
 
   addEventListener('online', () => { if (started) { show(); askMissing(); } });
   addEventListener('offline', () => { if (started) show(); });

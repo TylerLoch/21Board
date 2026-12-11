@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.11-2';
-  const BOARD_BUILD = '4e7283bc';
+  const BOARD_BUILD = 'b99a1c82';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2320,7 +2320,7 @@
       this.shieldEl = $('.win-shield', el);   // (district apps: see coverApps)
       el.addEventListener('animationend', e => { if (e.target === el) el.classList.remove('opening'); });
       this.labelEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Menu.toggle(this); } });
-      // Tab to the window's name brings the window to the front. (A tap already has.)
+      // Tab to the window's name brings the window to the front, as a tap does.
       this.labelEl.addEventListener('focus', () => { if (this.labelEl.matches(':focus-visible')) focusWin(this.ikey); });
       this.renderTitle();
       this.createFrame();
@@ -4787,8 +4787,8 @@
       }
       if (w.widget.external) {
         // A district app keeps its own work: there is none here to reset or to go back to. Refresh: a window that
-        // opened while the site couldn't be reached stays on the browser's error page. (A kiosk can't open tabs, and a
-        // locked board doesn't: no way out of the board.)
+        // opened while the site couldn't be reached stays on the browser's error page. A kiosk can't open tabs. A locked
+        // board doesn't, so students stay on it.
         html += item('reload', svg('reload'), ui('menu.refresh', { name: w.widget.name }));
         if (!KIOSK && !locked) html += item('own', svg('external'), ui('menu.openTab'));
       } else if (!locked) {
@@ -15266,15 +15266,20 @@
       if (Settings.isOpen && !cols && !t.closest('#settings') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('.picker-btn') && !t.closest('#panel')) Settings.close();
       if (HistorySheet.isOpen && !cols && !t.closest('#history, #history-detail') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('#toasts') && !t.closest('.picker-btn') && !t.closest('#panel') && !t.closest('#empty-hint')) HistorySheet.close();
     }, true);
-    // Focus moving into a widget iframe, by a tap inside it or by Tab, closes popups and brings its window forward. For a
-    // district app it's all the board learns of a tap inside (one on its buttons, not on 21Sketch's drawing surface).
-    // (The iframe itself gets no 'focus' event.)
+    // Focus moving into a widget iframe closes popups. Tab into one brings its window forward. So does a tap inside a
+    // district app, since the board learns of it no other way. A tap on 21Sketch's drawing surface doesn't reach the
+    // board this way. The keyboard given back to a frame after a dialog leaves the windows as they are. Tab out of a
+    // frame lands on a window's name, which brings that window forward. The iframe itself gets no 'focus' event.
+    let tabbed = false;
+    document.addEventListener('keydown', e => { tabbed = e.key === 'Tab'; }, true);
+    document.addEventListener('pointerdown', () => { tabbed = false; }, true);
     window.addEventListener('blur', () => setTimeout(() => {
-      const f = document.activeElement;
+      const f = document.activeElement, byTab = tabbed;
+      tabbed = false;
       if (!f || f.tagName !== 'IFRAME') return;
       Picker.close(); Menu.close();
       const w = S.wins.get((f.closest('.win') || { dataset: {} }).dataset.ikey);
-      if (w) focusWin(w.ikey);
+      if (w && (w.widget.external || byTab)) focusWin(w.ikey);
     }, 0));
 
     document.addEventListener('keydown', e => {
