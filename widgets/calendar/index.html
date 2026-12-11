@@ -339,9 +339,9 @@
    *     imports: [{ id, src: 'file' | 'paste' | 'link', url?, name, events: [{ d, to?, t?, label }] }] }
    * Everything else is the moment, never saved: the month or week on screen, the tap ring, Edit Calendar, an open sheet,
    * and Change color… open below the calendar.
-   * cal-core.js has the date engine, ../ccsd21.js the district's school years, shared with Weather, ics.js the .ics
-   * reader, and links.js the only reads from the network. A press on a day never calls preventDefault() or takes the
-   * pointer: the board's drag from inside still starts when it moves.
+   * cal-core.js has the date engine, ../ccsd21.js the district's school years, ics.js the .ics reader, and links.js the
+   * only reads from the network. A press on a day never calls preventDefault() or takes the pointer: the board's drag
+   * from inside still starts when it moves.
    */
   const Cal = self.B21Cal, Ics = self.B21Ics, L = self.B21CalLinks, BLOCKS = self.B21CCSD21 || [];
   const $ = id => document.getElementById(id);

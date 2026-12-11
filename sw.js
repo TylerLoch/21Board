@@ -15,12 +15,12 @@
 const VERSION = '2026.12.11-3';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '10ddc114';
+const BUILD = 'b2b9bbdb';
 const FILES = {
-  './': '28eb50eac612e85e',
-  'index.html': '28eb50eac612e85e',
-  'board.js': '23b1c25667e89432',
-  'board-words.js': '2e411ed0fafa4cd1',
+  './': 'e526145f89af2669',
+  'index.html': 'e526145f89af2669',
+  'board.js': '3b16ff1d31f5db31',
+  'board-words.js': '97f4f3fc462adfd1',
   'sdk/board21.js': '36909c0c5a37160d',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '2e938e28c4a56c37',
@@ -39,7 +39,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'fb6f956fccaafdab',
+  'sdk/app.js': '86beab548d411d13',
   'sdk/app-words.js': 'd58b9cb252177b92',
   'sdk/emoji/picker.js': '9784499141a2d793',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -72,7 +72,7 @@ const FILES = {
   'widgets/stopwatch/words.js': '27f182155fc7c716',
   'widgets/task-timer/index.html': 'd5b58edb0a9961fd',
   'widgets/task-timer/words.js': '1107c68f88119afe',
-  'widgets/calendar/index.html': '30003f37e4ffa4b6',
+  'widgets/calendar/index.html': '49e0efe842ff4c26',
   'widgets/calendar/words.js': 'dee64e033488fad7',
   'widgets/calendar/cal-core.js': 'a4294a005c7669ae',
   'widgets/calendar/ics.js': '975865f63b69a2da',
@@ -123,7 +123,7 @@ const FILES = {
   'widgets/calculator/calc-engine.js': '08703d9439c65399',
   'widgets/calculator/fonts/InterItalic-21Board.woff2': '010ed49308b8e8d4',
   'widgets/calculator/fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'widgets/weather/index.html': '87c4c82f2e1dc7df',
+  'widgets/weather/index.html': '37586cb1d688584d',
   'widgets/weather/words.js': '93eb44062de46f5b',
   'widgets/sdk-playground/index.html': 'e2786cc4d77c26cc',
   'widgets/timer/app/': 'e1874cd3098aa1bf',

@@ -104,8 +104,9 @@ function check(fileText, wordsText) {
       if (!Array.isArray(b.staffDays)) at(L('staffDays'), 'staffDays must be a list of dates.');
       else {
         let prev = null;
+        const sl = L('staffDays');
         for (const s of b.staffDays) {
-          const d = parseDay(s), n = L(String(s));
+          const d = parseDay(s), n = lineOf(String(s), sl - 1);
           if (!d) at(n, `${s} in staffDays isn’t a real date.`);
           else if (d < from) at(n, `${say(d)} in staffDays is outside ${b.year}, July 1 to June 30.`);
           else if (weekend(d)) at(n, `${sayLong(d)} in staffDays is on a weekend.`);

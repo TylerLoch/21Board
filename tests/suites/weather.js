@@ -611,10 +611,21 @@ module.exports = T => {
       });
       ok(JSON.stringify(y2627.off) === JSON.stringify(NO_2627) && JSON.stringify(y2627.half) === JSON.stringify(HALF_2627),
         `2026-27's weekdays with no school and half days are as they were (${y2627.off.filter(s => !NO_2627.includes(s)).concat(NO_2627.filter(s => !y2627.off.includes(s)).map(s => 'not ' + s)).join(', ') || y2627.off.length + ' days off'}; ${y2627.half.join(', ')})`);
-      // 2027-28 from the same file: Institute days before the first day, a day off and a break, e-learning, and a half day.
-      const y2728 = await F(page, ts => ts.map(t => window.B21Weather.plan(Date.parse(t)).next).concat(window.B21Weather.hours('2027-09-24').join('–')),
-        ['2027-08-13T15:00:00-05:00', '2027-11-18T15:00:00-06:00', '2028-03-20T15:00:00-05:00']);
-      ok(y2728.join() === '2027-08-18,2027-11-29,2028-03-22,8–11', `2027-28: after Fri Aug 13, Wed Aug 18 (Institute days Aug 16 and 17); after Thu Nov 18, Mon Nov 29; after Mon Mar 20, Wed Mar 22 (e-learning); Sep 24 a half day (${y2728.join()})`);
+      // Every year in the shared file: no school on its weekdays off, Institute days before the first day, and e-learning
+      // days, and its half days end at 11.
+      const every = await F(page, () => {
+        const W = window.B21Weather, years = [].concat(window.B21CCSD21 || []), out = [];
+        const next = s => new Date(Date.parse(s + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+        const weekday = s => { const d = new Date(s + 'T12:00:00Z').getUTCDay(); return d > 0 && d < 6; };
+        for (const b of years) {
+          const no = [].concat(b.staffDays || [], b.eLearning || []);
+          for (const e of b.off || []) for (let d = e.day || e.from; d <= (e.day || e.to); d = next(d)) no.push(d);
+          for (const s of no.filter(weekday)) if (W.plan(Date.parse(s + 'T12:00:00-06:00')).today) out.push(s + ' has school');
+          for (const s of b.halfDays || []) if (W.hours(s)[1] !== 11) out.push(s + ' isn’t a half day');
+        }
+        return { years: years.length, out };
+      });
+      ok(every.years > 0 && !every.out.length, `every year in the shared file: no school on its weekdays off, Institute days, and e-learning days, and half days end at 11 (${every.out.slice(0, 6).join(', ') || every.years + ' years'})`);
       const labels = await F(page, () => [window.B21Weather.label('2026-11-24', '2026-11-23'), window.B21Weather.label('2026-11-29', '2026-11-23'), window.B21Weather.label('2026-11-30', '2026-11-23')]);
       ok(labels.join(' | ') === 'Tue | Sun | Mon, Nov 30', `its name: “Tue” within 6 days, “Mon, Nov 30” from 7 (${labels.join(' | ')})`);
       const tier = f => F(page, f => { const a = window.B21Weather.advise([{ temp: f, feels: f, pop: 0 }]); return a.advice + ' ' + a.items.join(','); }, f);

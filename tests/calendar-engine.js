@@ -49,7 +49,8 @@ const dayNumbered = (ix, n) => { for (let d = D('2026-08-01'); d <= D('2027-07-3
     need();
     const r = Tool.check(read('widgets/ccsd21.js'), read('widgets/calendar/words.js'));
     eq(r.problems, [], 'problems');
-    eq(['2026-27: Aug 19, 2026 to May 28, 2027. 174 school days. 14 days off and breaks. OK.', '2027-28: Aug 18, 2027 to May 25, 2028. 174 school days. 13 days off and breaks. OK.'].filter(y => !r.years.includes(y)), [], 'years');
+    eq(r.years.find(y => y.startsWith('2026-27:')), '2026-27: Aug 19, 2026 to May 28, 2027. 174 school days. 14 days off and breaks. OK.', '2026-27');
+    yes(r.years.length === BLOCKS.length && r.years.every(y => / OK\.$/.test(y)), 'one OK line for each year: ' + r.years.join(' | '));
   });
   await test('tools/ccsd21.js finds each problem in a bad copy once', () => {
     need();
@@ -74,6 +75,9 @@ const dayNumbered = (ix, n) => { for (let d = D('2026-08-01'); d <= D('2027-07-3
       if (r.problems.length !== 1) off.push(`${what}: ${r.problems.length} problems (${r.problems.join(' | ')})`);
     }
     eq(off, [], 'each bad copy');
+    const onFirst = swap("'2026-08-18'],", "'2026-08-19'],"), staffLine = onFirst.split('\n').findIndex(l => l.includes('staffDays:')) + 1;
+    const said = Tool.check(onFirst, words).problems[0] || '';
+    yes(said.includes(`line ${staffLine}:`), `a staff day’s problem names the staffDays line, ${staffLine}: ${said}`);
   });
   await test('tools/release.js warns once the last block’s last day is under 90 days away', () => {
     need();
@@ -83,11 +87,16 @@ const dayNumbered = (ix, n) => { for (let d = D('2026-08-01'); d <= D('2027-07-3
     yes(/May 25, 2028/.test(warn('2028-02-26') || '') && /\b89 days\b/.test(warn('2028-02-26')), 'a warning at 89 days: ' + warn('2028-02-26'));
     yes(/May 25, 2028/.test(warn('2028-06-01') || ''), 'and after it: ' + warn('2028-06-01'));
   });
-  await test('2027-28: the first and last day, and Institute days before the first day show nothing', () => {
+  await test('Each year’s first and last day, and nothing on Institute days before the first day', () => {
     need();
-    const ix = ixOf(), fl = ix.firstLast(D('2027-11-30'));
-    eq([ymd(fl.first), ymd(fl.last)], ['2027-08-18', '2028-05-25'], 'first and last day');
-    eq([ix.ccsd(D('2027-08-16')).length, ix.ccsd(D('2027-08-17')).length], [0, 0], 'August 16 and 17');
+    const ix = ixOf(), off = [];
+    for (const b of BLOCKS) {
+      const fl = ix.firstLast(D(b.firstDay));
+      if (ymd(fl.first) !== b.firstDay || ymd(fl.last) !== b.lastDay) off.push(`${b.year}: ${ymd(fl.first)} to ${ymd(fl.last)}`);
+      for (const s of b.staffDays || []) if (ix.ccsd(D(s)).length) off.push(`${s} shows a day`);
+    }
+    eq(off, [], 'each year');
+    yes(BLOCKS.some(b => (b.staffDays || []).length), 'a year has Institute days before the first day');
   });
 
   // ---- 2026-27, from the district's Academic Calendar ---------------------------------------------------------------

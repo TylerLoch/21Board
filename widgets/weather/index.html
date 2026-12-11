@@ -915,8 +915,8 @@
   const OFFSET = Math.floor(Math.random() * 15);
   function quiet(ms) { const t = new Date(ms), h = t.getHours(); return h >= 20 || h < 6 || (h === 6 && t.getMinutes() < OFFSET); }
 
-  // ---- School days: the district's school years (../ccsd21.js), whatever the place, for elementary and middle school
-  // alike. No school: every day off, Institute Days before the first day, and e-learning days, since students are home.
+  // ---- School days come from ../ccsd21.js. They're the same for every place, and for elementary and middle school.
+  // No school: every day off, Institute Days before the first day, and e-learning days, since students are home.
   // Half days are mornings only. Any other weekday is a school day, as in summer and after the last year.
   const NO_SCHOOL = new Set(), HALF = new Set();
   for (const b of [].concat(self.B21CCSD21 || [])) {
