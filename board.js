@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.11-1';
-  const BOARD_BUILD = 'be77cf86';
+  const BOARD_BUILD = '80296b31';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -4391,13 +4391,14 @@
       // With pins: the Pinned section (its header with Edit, then its rows on the accent band), then the widgets, both
       // in .panel-widgets. The pins and the widgets each scroll on their own where they don't both fit (fitSplit). Without
       // pins, or on a page from another build (none of the new CSS), the tiles straight in .panel-widgets, pinned ones
-      // first. Drawn again while open (a badge), the pins and the widgets keep their place.
+      // first. Drawn again while open (a badge), the pins and the widgets keep their place. Each list's id gives its pill
+      // a description, the list's name, so a screen reader can tell the two pills apart (index.html, aria-describedby).
       const sec = !!pinTiles && modern, kept = open ? this.lists().map(l => l.scrollTop) : null;
       this.el.classList.toggle('has-pins', sec);
       if (sec) {
         g.removeAttribute('role');
         g.innerHTML = `<div class="pin-sec"><div class="pin-head"><span class="pin-title" aria-hidden="true">${svg('pin')}${ui.html('picker.pinned')}</span><button class="pin-edit" data-pin-edit aria-label="${esc(ui('picker.editPinsLabel'))}">${ui.html('picker.editPins')}</button></div>` +
-          `<div class="tile-grid pin-rows" role="list" aria-label="${esc(ui('picker.pinned'))}">${pinTiles}</div></div><div class="tile-grid" role="list" aria-label="${esc(ui('picker.widgets'))}">${tiles}</div>`;
+          `<div class="tile-grid pin-rows" id="picker-pins" role="list" aria-label="${esc(ui('picker.pinned'))}">${pinTiles}</div></div><div class="tile-grid" id="picker-widgets" role="list" aria-label="${esc(ui('picker.widgets'))}">${tiles}</div>`;
       } else { g.setAttribute('role', 'list'); g.innerHTML = pinTiles + tiles; }
       this.fitNames();
       this.fitCols();
@@ -4446,7 +4447,7 @@
     },
     // Each list that scrolls: its foot fades while more is below, its top once scrolled, and its pill says how many tiles
     // are under the fade or below. The widgets' pill (the tiles', without pins or as one list) sits on the line above the
-    // buttons; the pins' on the band's line, centered.
+    // buttons; the pins' on the band's line, centered, with its ring just clear of the widgets' icons under it.
     fitPills() {
       const P = this.el, g = $('.panel-widgets', P), rows = $('.pin-rows', P), ws = $('.pin-sec + .tile-grid', P), pills = this.pills();
       const more = el => {
@@ -4469,7 +4470,7 @@
       };
       const all = more(g), pins = more(rows), widgets = more(ws), sep = $('.panel-sep', P), sec = $('.pin-sec', P);
       show(pills.widgets, all || widgets, () => sep ? sep.offsetTop + sep.offsetHeight / 2 : null);
-      show(pills.pins, pins, () => g.offsetTop + sec.offsetTop + sec.offsetHeight - 0.5 - g.scrollTop);   // (the middle of the band's 1px line)
+      show(pills.pins, pins, () => g.offsetTop + sec.offsetTop + sec.offsetHeight - 2.5 - g.scrollTop);   // (2px above the middle of the band's 1px line)
     },
     // A pill: its list down by what shows less one row (a row at least). The widgets' scrolls the tiles where they
     // scroll as one list.

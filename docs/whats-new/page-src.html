@@ -136,6 +136,12 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 /* And a few more: short notes, three across, or two by two when there are four */
 .minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 @media (min-width: 1001px) { .minis:has(> .mini:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Five: three on top, and two wider below */
+@media (min-width: 1001px) {
+  .minis:has(> .mini:nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .minis:has(> .mini:nth-child(5):last-child) > .mini { grid-column: span 2; }
+  .minis:has(> .mini:nth-child(5):last-child) > .mini:nth-child(n+4) { grid-column: span 3; }
+}
 .mini { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 20px; display: grid; gap: 8px; align-content: start; }
 .mini h3 { font-size: 19px; }
 .mini p { font-size: 17px; color: var(--muted); text-wrap: pretty; }
@@ -152,6 +158,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
   .w .shot { float: none; width: auto; margin: -24px -26px 22px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 18px; justify-items: center; }
   .w .shot img { max-height: 380px; width: auto; }
   .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .minis > .mini:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* (an odd one out spans the row) */
 }
 /* A card on its own spans the row, with its picture beside the words */
 .duo > .card:only-child { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 28px; }

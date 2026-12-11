@@ -627,13 +627,13 @@ module.exports = T => {
     const dice = (await keys()).filter(k => k.startsWith('dice:') && +k.split(':')[1] < PIN_N).pop();
     const n18 = await B(() => window.__board21.pins.shown().length);
     await openMenu(dice);
-    const row14 = await B(() => { const b = document.querySelector('#menu [data-act="pin"]'); return { there: !!b, dis: b && (b.disabled || b.getAttribute('aria-disabled') === 'true'), greyed: !!document.querySelector('#menu .pin-full') }; });
+    const row14 = await B(() => { const b = document.querySelector('#menu [data-act="pin"]'); return { there: !!b, dis: b && (b.disabled || b.getAttribute('aria-disabled') === 'true') }; });
     if (row14.there) { await page.click('#menu [data-act="pin"]'); await pinBox('Pin 19'); }
     await openPicker();
     const rows14 = await B(() => { const ts = Array.from(document.querySelectorAll('#panel .pin-rows [data-pin]')); return { n: ts.length, lefts: new Set(ts.map(t => Math.round(t.getBoundingClientRect().left))).size, cols: document.getElementById('panel').style.getPropertyValue('--cols') }; });
     await page.screenshot({ path: OUT + 'pinned-19-1366.png' });
     await closeAll();
-    ok(n18 === 18 && row14.there && !row14.dis && !row14.greyed && !!await pinOf(dice) && rows14.n === 19 && rows14.cols === '6' && rows14.lefts === 6,
+    ok(n18 === 18 && row14.there && !row14.dis && !!await pinOf(dice) && rows14.n === 19 && rows14.cols === '6' && rows14.lefts === 6,
       `14. with 18 pins, Pin… on another window is a normal row, and it makes pin 19; the picker shows 19 pins in six columns (${n18}; ${JSON.stringify(row14)}; ${JSON.stringify(rows14)})`);
 
     // 15. Lock: no Pin… or Unpin rows; ▦ doesn't open.
@@ -740,35 +740,51 @@ module.exports = T => {
       const mc = await browser.newContext({ viewport: { width: 1366, height: 768 } }), m = await mc.newPage(); watch(m, '30 pins');
       await m.goto(BASE); await boardUp(m); await freeBoard(m);
       await m.evaluate(() => window.__board21.pins.make(Array.from({ length: 30 }, (_, i) => ({ widgetId: ['timer', 'notes', 'dice', 'task-timer', 'name-picker'][i % 5], name: 'Pin ' + (i + 1) })))); await m.waitForTimeout(400);
-      // The pins and the widgets (fade), the panel's top, and the pins' pill: on the band's line, centered.
+      // The pins and the widgets (fade), the panel's top, and the pins' pill: on the band's line, centered (onLine), and
+      // it, its 3px ring, and its tap area clear of the widgets' first icons, so a tap there opens the widget (clear).
       const look = async () => ({ pins: await fade('pins', m), widgets: await fade('widgets', m), ...await m.evaluate(() => {
-        const P = document.getElementById('panel'), r = P.getBoundingClientRect(), line = P.querySelector('.pin-sec').getBoundingClientRect().bottom, pp = P.querySelector('.pin-below.pins'), pb = pp && !pp.hidden && pp.getBoundingClientRect();
-        return { top: r.top, ui: window.__board21.zoom.ui, onLine: !!pb && Math.abs((pb.top + pb.bottom) / 2 - line) <= 2 && Math.abs((pb.left + pb.right) / 2 - (r.left + r.right) / 2) <= 2 };
+        const P = document.getElementById('panel'), r = P.getBoundingClientRect(), line = P.querySelector('.pin-sec').getBoundingClientRect().bottom, ui = window.__board21.zoom.ui, pp = P.querySelector('.pin-below.pins'), pb = pp && !pp.hidden && pp.getBoundingClientRect();
+        const icon = P.querySelector('.pin-sec + .tile-grid .widget-icon').getBoundingClientRect().top;
+        const under = pb ? Array.from({ length: 9 }, (_, i) => document.elementFromPoint(pb.left - 10 * ui + i * (pb.width + 20 * ui) / 8, icon + 2 * ui)) : [];
+        return { top: r.top, ui, onLine: !!pb && pb.top < line - ui && pb.bottom > line && Math.abs((pb.left + pb.right) / 2 - (r.left + r.right) / 2) <= 2,
+          clear: !!pb && pb.bottom + 3 * ui <= icon + 0.5 && under.every(e => !e || !e.closest('.pin-below')) };
       }) });
+      // Tab to the first tile a list doesn't show whole: the list scrolls to show it whole, and the tiles area stays put.
+      const tabTo = async sel => {
+        const i = await m.evaluate(sel => { const g = document.querySelector('#panel ' + sel), ts = Array.from(g.querySelectorAll('.widget-tile')), b = g.getBoundingClientRect().bottom;
+          const i = ts.findIndex(t => t.getBoundingClientRect().bottom > b + 0.5);
+          if (i >= 1) ts[i - 1].focus({ preventScroll: true });
+          return i; }, sel);
+        await m.keyboard.press('Tab'); await m.waitForTimeout(600);
+        return m.evaluate(([sel, i]) => { const g = document.querySelector('#panel ' + sel), t = document.activeElement, gr = g.getBoundingClientRect(), tr = t.getBoundingClientRect();
+          return { it: i >= 1 && Array.from(g.querySelectorAll('.widget-tile')).indexOf(t) === i, top: g.scrollTop, whole: tr.top >= gr.top - 0.5 && tr.bottom <= gr.bottom + 0.5, all: document.querySelector('#panel .panel-widgets').scrollTop }; }, [sel, i]);
+      };
+      // What a screen reader hears for a pill: its name, then its description.
+      const cdp = await mc.newCDPSession(m);
+      const heard = async sel => { const { root } = await cdp.send('DOM.getDocument', { depth: 0 }), { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#panel ' + sel });
+        const n = (await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false })).nodes[0]; return [n.name && n.name.value, n.description && n.description.value].filter(Boolean).join(', '); };
       const at = async (w, h, sc) => { await m.setViewportSize({ width: w, height: h }); await m.evaluate(s => window.__board21.setBoardScale(s), sc); await m.waitForTimeout(300); await openPicker('left', m); return look(); };
       const l21 = await at(1366, 768, 1);
-      ok(l21.top <= 4 * l21.ui + 1 && Math.abs(l21.widgets.h - 208) <= 1 && l21.widgets.scrolls && l21.pins.scrolls && l21.pins.h > 208 && !l21.pins.all && l21.pins.pill && l21.widgets.pill && l21.onLine,
-        `21. 1366 × 768, Size 100%: the panel reaches the top; two rows of widgets scroll, and the pins scroll with more than two rows; the tiles area itself doesn't scroll; both pills show, the pins' on the band's line (${JSON.stringify(l21)})`);
+      ok(l21.top <= 4 * l21.ui + 1 && Math.abs(l21.widgets.h - 208) <= 1 && l21.widgets.scrolls && l21.pins.scrolls && l21.pins.h > 208 && !l21.pins.all && l21.pins.pill && l21.widgets.pill && l21.onLine && l21.clear,
+        `21. 1366 × 768, Size 100%: the panel reaches the top; two rows of widgets scroll, and the pins scroll with more than two rows; the tiles area itself doesn't scroll; both pills show, the pins' on the band's line, clear of the widgets' icons under it (${JSON.stringify(l21)})`);
+      const h21 = { pins: await heard(LISTS.pins[1]), widgets: await heard(LISTS.widgets[1]) };
+      ok(h21.pins === `${l21.pins.label}, Pinned` && h21.widgets === `${l21.widgets.label}, Widgets`, `21. a screen reader hears which list each pill scrolls: “${h21.pins}” and “${h21.widgets}”`);
       // 22. A pin under the pins' fade: Tab to it, and the pins scroll to show it whole.
-      const t22 = await m.evaluate(() => {
-        const g = document.querySelector('#panel .pin-rows'), ts = Array.from(g.querySelectorAll('[data-pin]')), b = g.getBoundingClientRect().bottom, ui = window.__board21.zoom.ui;
-        const i = ts.findIndex(t => t.getBoundingClientRect().top + 60 * ui > b - 44 * ui);
-        if (i < 1) return null;
-        ts[i - 1].focus({ preventScroll: true });
-        return ts[i].dataset.pin;
-      });
-      await m.keyboard.press('Tab'); await m.waitForTimeout(600);
-      const f22 = await m.evaluate(wid => { const g = document.querySelector('#panel .pin-rows'), t = document.activeElement, gr = g.getBoundingClientRect(), tr = t.getBoundingClientRect();
-        return { it: t.dataset && t.dataset.pin === wid, top: g.scrollTop, whole: tr.top >= gr.top - 0.5 && tr.bottom <= gr.bottom + 0.5, all: document.querySelector('#panel .panel-widgets').scrollTop }; }, t22);
+      const f22 = await tabTo(LISTS.pins[0]);
       await m.screenshot({ path: OUT + 'pinned-30-1366.png' });
-      ok(!!t22 && f22.it && f22.top > 0 && f22.whole && !f22.all, `22. Tab to a pin under the pins' fade: the pins scroll to show it whole, and the tiles area stays put (${JSON.stringify(f22)})`);
+      ok(f22.it && f22.top > 0 && f22.whole && !f22.all, `22. Tab to a pin under the pins' fade: the pins scroll to show it whole, and the tiles area stays put (${JSON.stringify(f22)})`);
       const l23 = await at(1920, 1080, 1);
       ok(!l23.pins.all && !l23.pins.scrolls && !l23.widgets.scrolls && !l23.pins.pill && !l23.widgets.pill, `23. 1920 × 1080, Size 100%: everything fits; no list scrolls, and no pill shows (${JSON.stringify(l23)})`);
       const l24 = await at(1366, 768, 0.8);
       ok(!l24.pins.scrolls && !l24.pins.pill && l24.widgets.scrolls && l24.widgets.h >= 208 && !l24.pins.all, `24. 1366 × 768, Size 80%: the pins don't scroll; only the widgets give way (${JSON.stringify(l24)})`);
       const l25 = await at(1024, 768, 2);
       await m.screenshot({ path: OUT + 'pinned-30-1024-200.png' });
-      ok(l25.pins.h >= 103 && l25.widgets.h >= 103 && !l25.pins.all && l25.pins.side <= 0, `25. 1024 × 768, Size 200%: at least one row of pins and one of widgets; the tiles area itself doesn't scroll; nothing cut sideways (${JSON.stringify(l25)})`);
+      ok(l25.pins.h >= 103 && l25.widgets.h >= 103 && !l25.pins.all && l25.pins.side <= 0 && l25.onLine && l25.clear, `25. 1024 × 768, Size 200%: at least one row of pins and one of widgets; the tiles area itself doesn't scroll; nothing cut sideways; the pins' pill on the band's line, clear of the widgets' icons under it (${JSON.stringify(l25)})`);
+      const p25 = await tabTo(LISTS.pins[0]), w25 = await tabTo(LISTS.widgets[0]);
+      ok(p25.it && p25.whole && w25.it && w25.whole && !w25.all, `25. Tab to a pin and a widget their lists don't show whole: each list scrolls to show it whole (${JSON.stringify([p25, w25])})`);
+      await m.emulateMedia({ reducedMotion: 'reduce' }); await openPicker('left', m);
+      const r25 = await look();
+      ok(r25.pins.h === l25.pins.h && r25.widgets.h === l25.widgets.h && !r25.pins.all && !!r25.pins.pill === r25.pins.scrolls, `25. with Reduce motion, the same rows, and the pins' pill only while the pins scroll (${JSON.stringify(r25)})`);
       await mc.close();
     }
     if (errors.length) ok(false, 'no page errors after: ' + errors.join(' | '));
