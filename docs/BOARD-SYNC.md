@@ -94,9 +94,9 @@ window here. Entries stay on this device only, for 30 days, with *Bring back*.
 | A page's scale on one side, and a window moved on the other | The move lands right at the new scale. |
 | A page or window deleted on one side, and edited on another that hadn't seen it | It comes back, with the edit. |
 
-A widget whose registry entry has `clash: 'later'` makes no copy. The later content wins. Today that's the Timer,
-Stopwatch, Clock, To Do, Dice, Traffic Light, Noise Meter, Player, Calculator, and Weather. Later means the version's time. Of a deletion and a shown version with the same vector, the larger fingerprint
-wins, so every device picks the same one.
+A widget with `clash: 'later'` in widgets/registry.js, such as the Timer, To Do, the Player, or Weather, makes no
+copy. The later content wins. Later means the version's time. Of a deletion and a shown version with the same vector,
+the larger fingerprint wins, so every device picks the same one.
 
 ### 4.2 Copies
 
