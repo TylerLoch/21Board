@@ -9,7 +9,7 @@ For developers. How one board stays the same on every device through a Google Dr
 - The tests: `tests/merge.js` runs the merge in Node. The Board Sync suites play two or three devices in a browser.
 
 **About this page.** The first spec, from November 2026, was lost. This page was rebuilt from the code in December
-2026, so it says what the code does, not what was meant. It keeps the section numbers that comments in `board.js` and
+2026, so it says what the code does. It keeps the section numbers that comments in `board.js` and
 `tests/merge.js` cite. Sections nothing cites are folded into the ones around them. Where the code and this page
 disagree, the tests decide.
 
