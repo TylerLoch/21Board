@@ -15,12 +15,12 @@
 const VERSION = '2026.12.11-3';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'b2b9bbdb';
+const BUILD = '1da03e8a';
 const FILES = {
-  './': 'e526145f89af2669',
-  'index.html': 'e526145f89af2669',
-  'board.js': '3b16ff1d31f5db31',
-  'board-words.js': '97f4f3fc462adfd1',
+  './': '08e8e781ccd95aed',
+  'index.html': '08e8e781ccd95aed',
+  'board.js': '219f792b66b389c6',
+  'board-words.js': 'a1f9c4915f0e70f3',
   'sdk/board21.js': '36909c0c5a37160d',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '2e938e28c4a56c37',
@@ -39,7 +39,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '86beab548d411d13',
+  'sdk/app.js': 'e32d9603cb43fcc5',
   'sdk/app-words.js': 'd58b9cb252177b92',
   'sdk/emoji/picker.js': '9784499141a2d793',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -171,7 +171,7 @@ const SHELL_FILES = [
   'sdk/lab.html',
   'widgets/registry.js',
   'widgets/cards.js',          // the picture cards the Task Timer and First/Then share (any widget may load them)
-  'widgets/ccsd21.js',         // CCSD21's school years, which the Calendar and Weather share (any widget may load them)
+  'widgets/ccsd21.js',         // the school years the Calendar and Weather share (any widget may load them)
   'widgets/pictures.js',       // the picture code the Player and First/Then share (any widget may load it)
   'manifest.webmanifest',
   'icons/icon-192.png',
