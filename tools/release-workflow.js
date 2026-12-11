@@ -47,7 +47,7 @@ const built = await agent(`You are building a release of 21Board, a static offli
 
 Work only in the worktree ${A.wt} (branch ${A.branch}, already created at ${A.base}). ${CPU} ${TESTS} ${VOICE} ${GUIDES}${A.buildNote ? '\n\n' + A.buildNote : ''}
 
-Order of work: read the spec and the code it names; write the spec's tests and run them on the unchanged code to show they fail (keep the log next to the spec); build; docs and guides; stamp the release (VERSION in sw.js is '${A.version}'; node tools/build-sdk.js, then node tools/release.js, then both again with --check); run the spec's suites; commit with the spec's trailers. Never push. Screenshots (deviceScaleFactor 2) of the result into the spec's folder under shots/.
+Order of work: read the spec and the code it names; write the spec's tests and run them on the unchanged code to show they fail (keep the log next to the spec); build; docs and guides; stamp the release (VERSION in sw.js is '${A.version}'; node tools/build-sdk.js, then node tools/release.js, then both again with --check; commit the guides' index.html files release.js builds again); run the spec's suites; commit with the spec's trailers. Never push. Screenshots (deviceScaleFactor 2) of the result into the spec's folder under shots/.
 
 Return the structured result: decisions (everything the spec left to you), every user-visible string added or changed exactly (old and new), in every language it has, tests_changed = each existing test you changed and why, every suite run with pass/fail counts (both runs if one was rerun), the screenshot paths, and what is left open.`,
   { label: 'build', phase: 'Build', schema: BUILD_SCHEMA })

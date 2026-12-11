@@ -6,7 +6,10 @@
  *      site in its table is still in the code. The shipped code is what a release uploads: board.js, board-words.js,
  *      index.html, sw.js, the manifest, sdk/ but its vendored PDF.js, and widgets/.
  *   2. The rule bites, on small copies in memory: a new site in the code, and a site the code dropped.
- * It writes no file.
+ *   3. Each guide's index.html, the copy GitHub Pages serves, is what its build.js makes from the files as they are
+ *      (docs/static-page.js). The Teacher Guide and the Calculator manual show the version, and the manual holds the
+ *      Calculator and the SDK, so a release that doesn't stamp them again fails here.
+ * It writes no file in the repo. Check 3 builds into a folder of its own in the system's temp folder.
  */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -93,6 +96,13 @@ test('a new site in the code, and a site the code dropped, each fail with its fi
   // A site named only in a row's When or What it sees isn't listed.
   const named = page.replace('| Weather | The place. |', '| Weather, like `new.example.org` | The place. |');
   eq(privacyProblems(code, named)[0], 'widgets/demo/index.html line 3 names “new.example.org”. Add it to docs/PRIVACY.md’s table: when 21Board contacts it, and what it sees.', 'a site in a later cell');
+});
+
+// ---- 3. The guides' pages for GitHub Pages.
+test('each guide’s index.html is built from the files as they are', () => {
+  const STATIC = require(path.join(ROOT, 'docs', 'static-page'));
+  const stale = ['teacher-guide', 'whats-new', 'calculator-manual'].map(g => [g, STATIC.stale(path.join(ROOT, 'docs', g))]).filter(([, why]) => why);
+  eq(stale.map(([g, why]) => `docs/${g}: ${why}`), [], 'stale guides');
 });
 
 // ---- Results ----------------------------------------------------------------------------------------------------------

@@ -1071,7 +1071,7 @@ the board, and open each converted widget in the pseudo language and in Russian,
 words cut off.
 
 `node tests/docs.js` checks the docs that must follow the code, in Node. docs/PRIVACY.md must list every site the
-shipped code names. It runs as a suite too.
+shipped code names, and each guide's `index.html` must match its build. It runs as a suite too.
 
 The tests check that the release stamp matches the files, with `node tools/release.js --check`. If that fails, run
 `node tools/release.js`. The *Updating* suites serve one release, then a changed one. They check that it installs
