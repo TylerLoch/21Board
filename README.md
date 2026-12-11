@@ -9,7 +9,7 @@ Widgets are built on their own and dropped in.
 - Plain HTML, CSS, JavaScript, and SVG. **No libraries, build step, or server code.**
 - Installable PWA that **works offline**
 - **Private.** Your work is stored only on your device, and in your school Google Drive if you turn on Board Sync.
-  21Board has no servers and no accounts.
+  21Board has no servers and no accounts. See [Privacy](docs/PRIVACY.md).
 - **Online only when needed.** For updates, district apps, videos, the weather, and calendar links.
 - Production: <https://boardapp.ccsd21.org>
 
@@ -1066,6 +1066,9 @@ runs as a suite too.
 suite too. `node tools/words.js` runs just the table check. The *Languages* suites also switch windows' languages on
 the board, and open each converted widget in the pseudo language and in Russian, to find English left over or
 words cut off.
+
+`node tests/docs.js` checks the docs that must follow the code, in Node. docs/PRIVACY.md must list every site the
+shipped code names. It runs as a suite too.
 
 The tests check that the release stamp matches the files, with `node tools/release.js --check`. If that fails, run
 `node tools/release.js`. The *Updating* suites serve one release, then a changed one. They check that it installs
