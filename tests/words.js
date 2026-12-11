@@ -23,6 +23,8 @@
  *   15. Weather's sentences, against typed cases, and the English dates Intl gives.
  *   16. The Calendar's sentences: "Yesterday was …" for each day of the week in Russian and Ukrainian, whose verb
  *      follows the weekday, against typed cases.
+ *   17. One list of languages: every copy of the SDK's list, in the shipped code, the tools, and the docs, agrees with
+ *      it. A fifth language in a copy of the SDK names every other place to change.
  * The rule checks, the Sheet, and the engine's plurals run on a widget of the tests' own (FIXTURE below), so a
  * reviewer's edit to a real widget's words never breaks them, but for 13 to 15. It writes no file: every broken copy and
  * round trip stays in memory.
@@ -1337,6 +1339,92 @@ test('the Calendar’s “Yesterday was …” in Russian and Ukrainian, for eac
     if (w.said.length) off.push(`${lang}: ${w.said.slice(0, 3).map(s => s.join(' ')).join(' | ')}`);
   }
   eq(off, [], 'the Calendar’s sentences');
+});
+
+// ---- 17. One list of languages. The SDK's Words region holds it: LANGS, LOCALES, NAMES, IN_ENGLISH, and FORMS. The
+// board, the app host, the emoji picker, and the tools can't load that region, so they keep copies. Every copy must
+// agree with it: each list of codes, such as ['en', 'es', 'ru', 'uk'], in the shipped code, the tools, and the docs, and
+// each map below. Adding a language changes the SDK first. Then this names every other place (docs/TRANSLATING.md,
+// "Adding a language").
+const LANG_FILES = (() => {
+  const out = ['board.js', 'index.html', 'sw.js', 'README.md'];
+  const walk = dir => { for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+    const rel = dir + '/' + e.name;
+    if (e.isDirectory()) { if (rel !== 'sdk/pdfjs') walk(rel); } else if (/\.(js|mjs|html|json)$/.test(e.name)) out.push(rel);
+  } };
+  ['sdk', 'widgets', 'tools'].forEach(walk);
+  return out.concat(fs.readdirSync(path.join(ROOT, 'docs')).filter(f => f.endsWith('.md')).map(f => 'docs/' + f));
+})();
+const CODE_LIST = /\[\s*(['"])en\1(?:\s*,\s*(['"])[a-z]{2,3}\2)+\s*\]/g;
+// The maps beside the list: [file, what, its literal (group 1), what it must be]. A new copy joins this list.
+const LANG_MAPS = [
+  ['board.js', 'LANG_NAMES', /const LANG_NAMES = (\{[^}]*\})/, 'names'],
+  ['board.js', 'LANG_LOCALES', /const LANG_LOCALES = (\{[^}]*\})/, 'locales'],
+  ['sdk/app.js', 'NAMES', /var NAMES = (\{[^}]*\})/, 'names'],
+  ['sdk/app.js', 'LOCALES', /var LOCALES = (\{[^}]*\})/, 'locales, no qps'],
+  ['sdk/emoji/picker.js', 'LOCALES', /const LOCALES = (\{[^}]*\})/, 'locales, no qps'],
+  ['sdk/emoji/picker.js', 'the dialog’s lang', /lang: (\{ en: '[^}]*\})\[/, 'codes'],   // (shorter tags than LOCALES: ru, uk)
+  ['tools/words.js', 'LANG_COLS', /const LANG_COLS = (\{[^}]*\})/, 'names'],
+  ['tools/emoji.js', 'SOURCE', /const SOURCE = (\{[^}]*\})/, 'codes']
+];
+function langProblems(readText) {
+  const sdkText = readText('sdk/board21.js'), S = W.loadRegion(sdkText), out = [];
+  const L = S.LANGS, show = v => JSON.stringify(v).replace(/"/g, '\'').replace(/,/g, ', ').replace(/:/g, ': ');
+  const at = (text, i) => text.slice(0, i).split('\n').length;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const only = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
+  // The SDK's own record is whole: a name, a locale, and plural forms for each code.
+  for (const [what, o, extra] of [['LOCALES', S.LOCALES, [S.PSEUDO]], ['NAMES', S.NAMES, []], ['IN_ENGLISH', S.IN_ENGLISH, [S.PSEUDO]], ['FORMS', S.FORMS, []]])
+    if (!same(Object.keys(o).filter(k => !extra.includes(k)).sort(), L.slice().sort())) out.push(`sdk/board21.js: ${what} must have a row for each of ${show(L)}, and no other.`);
+  const want = {
+    names: only(S.NAMES, L),
+    locales: Object.assign(only(S.LOCALES, L), S.LOCALES[S.PSEUDO] ? { [S.PSEUDO]: S.LOCALES[S.PSEUDO] } : {}),
+    'locales, no qps': only(S.LOCALES, L)
+  };
+  for (const f of LANG_FILES) {
+    const text = readText(f);
+    for (const m of text.matchAll(CODE_LIST)) {
+      const got = JSON.parse(m[0].replace(/'/g, '"'));
+      if (!same(got, L)) out.push(`${f} line ${at(text, m.index)}: ${show(got)} isn’t the SDK’s list, ${show(L)}.`);
+    }
+  }
+  for (const [f, what, re, kind] of LANG_MAPS) {
+    const text = readText(f), m = re.exec(text);
+    if (!m) { out.push(`${f}: ${what} isn’t there. Update tests/words.js’s LANG_MAPS.`); continue; }
+    const got = vm.runInNewContext('(' + m[1] + ')'), line = at(text, m.index);
+    if (kind === 'codes' ? !same(Object.keys(got), L) : !same(got, want[kind])) out.push(`${f} line ${line}: ${what} must be ${kind === 'codes' ? 'a row for each of ' + show(L) : show(want[kind])}.`);
+  }
+  // The Sheet's columns: each language's name, then an OK column for each but English.
+  const words = readText('tools/words.js'), cols = /const COLUMNS = (\[[^\]]*\])/.exec(words);
+  const colsGot = cols ? vm.runInNewContext(cols[1]).filter(c => Object.values(S.NAMES).includes(c) || /^OK /.test(c)) : null;
+  const colsWant = L.map(l => S.NAMES[l]).concat(L.filter(l => l !== 'en').map(l => 'OK ' + l));
+  if (!same(colsGot, colsWant)) out.push(`tools/words.js${cols ? ' line ' + at(words, cols.index) : ''}: COLUMNS must have ${show(colsWant)}.`);
+  // The board's merge reads a saved language with normLang: every code but English, and nothing else.
+  const board = readText('board.js'), nl = /const normLang = (v => \(.*\));/.exec(board);
+  const fn = nl ? vm.runInNewContext('(' + nl[1] + ')') : null;
+  const takes = fn ? L.concat(['en', 'xx', '', undefined]).filter(c => fn(c) === c && c !== undefined) : null;
+  if (!same(takes, L.filter(l => l !== 'en'))) out.push(`board.js${nl ? ' line ' + at(board, nl.index) : ''}: normLang must take ${show(L.filter(l => l !== 'en'))}, and nothing else.`);
+  return out;
+}
+test('one list of languages: every copy agrees with the SDK’s', () => {
+  need();
+  eq(langProblems(read), [], 'problems');
+});
+test('one list of languages: a fifth language in the SDK names every other place to change', () => {
+  need();
+  const SDK_FIX = read('sdk/board21.js');
+  const five = SDK_FIX.replace("var LANGS = ['en', 'es', 'ru', 'uk'];", "var LANGS = ['en', 'es', 'ru', 'uk', 'pl'];")
+    .replace("uk: 'uk-UA', qps: 'ru-RU' };", "uk: 'uk-UA', pl: 'pl-PL', qps: 'ru-RU' };")
+    .replace("uk: 'Українська' };", "uk: 'Українська', pl: 'Polski' };")
+    .replace("uk: 'Ukrainian', qps:", "uk: 'Ukrainian', pl: 'Polish', qps:")
+    .replace("uk: ['one', 'few', 'many', 'other'] };", "uk: ['one', 'few', 'many', 'other'], pl: ['one', 'few', 'many', 'other'] };");
+  const named = new Set(langProblems(f => (f === 'sdk/board21.js' ? five : read(f))).map(p => p.split(/[: ]/)[0]));
+  const lists = LANG_FILES.filter(f => f !== 'sdk/board21.js' && [...read(f).matchAll(CODE_LIST)].length);
+  const missing = lists.concat(LANG_MAPS.map(m => m[0]), ['board.js', 'tools/words.js']).filter(f => !named.has(f));
+  eq([...new Set(missing)], [], 'places not named');
+  yes(!named.has('sdk/board21.js'), 'a whole SDK record has no problem of its own');
+  const half = five.replace("uk: 'Українська', pl: 'Polski' };", "uk: 'Українська' };");
+  yes(langProblems(f => (f === 'sdk/board21.js' ? half : read(f))).includes('sdk/board21.js: NAMES must have a row for each of [\'en\', \'es\', \'ru\', \'uk\', \'pl\'], and no other.'), 'a code with no name in NAMES');
 });
 
 // ---- Results ----------------------------------------------------------------------------------------------------------
