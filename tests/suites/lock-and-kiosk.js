@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     chromium, http, fs, path, ROOT, OUT, TYPES, ok, freeBoard, openSettings, setTheme, lockBoard, unlockBoard,
-    setCornerClock, fillNote, release, marked, boardUp, endWelcome, TESTS_DIR, BASE
+    setCornerClock, fillNote, release, marked, boardUp, endWelcome, TESTS_DIR, BASE, stubVideos, stubWeather, ytShow, ytMenu, WXT, VID
   } = T;
   return [
   ['Kiosk mode (?kiosk=yes)', async (browser) => {
@@ -1157,6 +1157,26 @@ module.exports = T => {
       await unlockBoard(page);
     }
     ok(await tipShown(), 'unlocked: the tip is back');
+    // ---- Widgets still work, and no way out to a browser tab: a link in Notes is plain text, and no window menu opens a
+    // tab, the district app's, the Player's, or Weather's. All back once unlocked.
+    await stubVideos(ctx); await stubWeather(ctx);
+    await fillNote(frame('notes:1'), 'See https://example.org today'); await frame('notes:1').locator('#t').evaluate(t => t.blur());
+    await B(() => { for (const id of ['youtube-player', 'weather']) window.__board21.openWidget(id); }); await page.waitForTimeout(1500);
+    await ytShow(page, `https://www.youtube.com/watch?v=${VID}`);
+    const ways = async () => {
+      const out = { links: await frame('notes:1').locator('#view a').count(), text: await frame('notes:1').locator('#view').textContent() };
+      await B(() => window.__board21.focusWin('21doccam:1')); await page.click('.win[data-ikey="21doccam:1"] .win-label'); await page.waitForTimeout(250);
+      out.app = await page.locator('#menu [data-act="own"]').count();
+      await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+      out.player = (await ytMenu(page)).includes('Open in YouTube'); out.weather = (await WXT.menuOf(page)).includes('Forecast from Open-Meteo');
+      return out;
+    };
+    await lockBoard(page, 'widgets'); await page.waitForTimeout(400);
+    let w = await ways();
+    ok(!w.links && w.text === 'See https://example.org today' && !w.app && !w.player && !w.weather, `Widgets still work: the link in Notes is plain text, and no menu opens a tab: the district app’s, the Player’s, or Weather’s (${JSON.stringify(w)})`);
+    await unlockBoard(page); await page.waitForTimeout(400);
+    w = await ways();
+    ok(w.links === 1 && w.app === 1 && w.player && w.weather, `unlocked: the link and the rows are back (${JSON.stringify(w)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

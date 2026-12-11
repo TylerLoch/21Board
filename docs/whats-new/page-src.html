@@ -136,11 +136,11 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 /* And a few more: short notes, three across, or two by two when there are four */
 .minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 @media (min-width: 1001px) { .minis:has(> .mini:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* Five: three on top, and two wider below */
+/* Five or eight: rows of three, and the last two wider */
 @media (min-width: 1001px) {
-  .minis:has(> .mini:nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .minis:has(> .mini:nth-child(5):last-child) > .mini { grid-column: span 2; }
-  .minis:has(> .mini:nth-child(5):last-child) > .mini:nth-child(n+4) { grid-column: span 3; }
+  .minis:has(> .mini:nth-child(3n+5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .minis:has(> .mini:nth-child(3n+5):last-child) > .mini { grid-column: span 2; }
+  .minis:has(> .mini:nth-child(3n+5):last-child) > .mini:nth-last-child(-n+2) { grid-column: span 3; }
 }
 .mini { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 20px; display: grid; gap: 8px; align-content: start; }
 .mini h3 { font-size: 19px; }
@@ -251,6 +251,9 @@ footer.end b { color: var(--ink); font-weight: 700; }
     <div class="mini"><h3>“What’s New” is new!</h3><p>Tap <b>What’s new?</b> on an update message, beside the version in <b>Settings</b> › <b>About</b>, or in the Teacher Guide.</p></div>
     <div class="mini"><h3>Updates install themselves</h3><p>21Board updates as it opens, or when it comes back after an hour out of sight.</p></div>
     <div class="mini"><h3>More pins</h3><p>Pin as many widgets as you like. When they don’t all fit, <b>Pinned</b> scrolls.</p></div>
+    <div class="mini"><h3>One Zones chime</h3><p>Every zone in Zones Check-In plays the same chime. The room can’t hear which zone a student picked.</p></div>
+    <div class="mini"><h3>Tab to a window</h3><p>Press Tab to reach a window, and it comes to the front.</p></div>
+    <div class="mini"><h3>No links while locked</h3><p>Links in Notes and window menus don’t open on a locked board.</p></div>
   </div>
 </section>
 

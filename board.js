@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.11-1';
-  const BOARD_BUILD = '80296b31';
+  const BOARD_VERSION = '2026.12.11-2';
+  const BOARD_BUILD = 'b99a1c82';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -788,7 +788,7 @@
       else S.devFiles.delete(id);
       updateCatalog();
       const widget = getWidget(id);
-      for (const w of open) if (widget && S.wins.get(w.ikey) === w) { w.widget = widget; w.el.setAttribute('aria-label', widget.name); w.reload(); }
+      for (const w of open) if (widget && S.wins.get(w.ikey) === w) { w.widget = widget; w.reload(); }
       Picker.render();
       if (Settings.isOpen) Settings.render();
     }
@@ -2308,7 +2308,6 @@
       const el = document.createElement('section');
       el.className = 'win opening';
       el.dataset.ikey = this.ikey;
-      el.setAttribute('aria-label', this.widget.name);
       el.innerHTML =
         `<div class="win-title"><button class="win-label" aria-haspopup="menu"><span class="pin-icon" aria-hidden="true" hidden>${svg('pin')}</span><span class="name"></span><span class="num"></span><span class="copy-label" translate="no" hidden></span><span class="sub" translate="no"></span>${svg('chevron')}</button></div>` +
         `<div class="win-body"><div class="win-loading"></div>${this.widget.external ? '<div class="win-shield" hidden></div>' : ''}</div>` +
@@ -2321,6 +2320,8 @@
       this.shieldEl = $('.win-shield', el);   // (district apps: see coverApps)
       el.addEventListener('animationend', e => { if (e.target === el) el.classList.remove('opening'); });
       this.labelEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Menu.toggle(this); } });
+      // Tab to the window's name brings the window to the front, as a tap does.
+      this.labelEl.addEventListener('focus', () => { if (this.labelEl.matches(':focus-visible')) focusWin(this.ikey); });
       this.renderTitle();
       this.createFrame();
       desk().appendChild(el);
@@ -2331,7 +2332,7 @@
       if (this.iframe) this.iframe.remove();
       const f = document.createElement('iframe');
       const sealed = this.widget.sealed;
-      f.title = this.widget.name;
+      f.title = this.spokenName();
       f.setAttribute('sandbox', sealed ? SEALED_SANDBOX : SANDBOX);
       f.setAttribute('allow', (sealed ? ['fullscreen', 'clipboard-write', 'autoplay'] : ['fullscreen', 'clipboard-read', 'clipboard-write', 'autoplay', ...this.widget.permissions]).join('; '));
       f.addEventListener('load', () => this.onFrameLoad());
@@ -2406,14 +2407,21 @@
       cl.textContent = c ? ui('common.copyLabel', { time: copyWhen(c.at, false) }) : '';
       if (c) cl.title = copyVersion(c, true); else cl.removeAttribute('title');
       const version = c && copyVersion(c);
+      const name = this.spokenName();
+      if (this.el.getAttribute('aria-label') !== name) this.el.setAttribute('aria-label', name);
+      if (this.iframe && this.iframe.title !== name) this.iframe.title = name;
       if (pin) {
         this.labelEl.setAttribute('aria-label', c ? ui('window.menuLabelPinnedCopy', { name: pin.inst.name, version, widget: this.widget.name }) : ui('window.menuLabelPinned', { name: pin.inst.name, widget: this.widget.name }));
-        this.el.setAttribute('aria-label', `${pin.inst.name}, ${this.widget.name}`);
         return;
       }
-      this.el.setAttribute('aria-label', this.widget.name);
-      const named = this.widget.name + (this.inst && n > 1 && n < PIN_N ? ' ' + n : '');
-      this.labelEl.setAttribute('aria-label', c ? ui('window.menuLabelCopy', { name: named, version }) : ui('window.menuLabel', { name: named }));
+      this.labelEl.setAttribute('aria-label', c ? ui('window.menuLabelCopy', { name, version }) : ui('window.menuLabel', { name }));
+    }
+
+    // The window's name for a screen reader, on the window and its frame: "Timer 2", as its name button shows it, or a
+    // pin's "Recess, Timer".
+    spokenName() {
+      const pin = Pins.ofWin(this.ikey), n = this.inst ? this.inst.n : 1;
+      return pin ? `${pin.inst.name}, ${this.widget.name}` : this.widget.name + (this.inst && n > 1 && n < PIN_N ? ' ' + n : '');
     }
 
     // One finger / mouse anywhere inside: only for click-only widgets (registry or SDK), never when maximized.
@@ -4779,9 +4787,10 @@
       }
       if (w.widget.external) {
         // A district app keeps its own work: there is none here to reset or to go back to. Refresh: a window that
-        // opened while the site couldn't be reached stays on the browser's error page. (A kiosk can't open tabs.)
+        // opened while the site couldn't be reached stays on the browser's error page. A kiosk can't open tabs. A locked
+        // board doesn't, so students stay on it.
         html += item('reload', svg('reload'), ui('menu.refresh', { name: w.widget.name }));
-        if (!KIOSK) html += item('own', svg('external'), ui('menu.openTab'));
+        if (!KIOSK && !locked) html += item('own', svg('external'), ui('menu.openTab'));
       } else if (!locked) {
         // Pin… on a window that isn't pinned, however many pins there are; Rename… and Unpin on a pinned one.
         // Not in the widget dev window, nor on a widget uploaded in Developer mode (it lives on one device only).
@@ -5043,7 +5052,7 @@
           break;
         }
         case 'history': this.close(); HistorySheet.open(Settings.side || 'left', { ikey: w.ikey, back: () => w.labelEl }); break;
-        case 'own': this.close(); if (w.widget.external) window.open(w.widget.entry, '_blank', 'noopener'); break;
+        case 'own': this.close(); if (w.widget.external && !KIOSK && !Lock.on()) window.open(w.widget.entry, '_blank', 'noopener'); break;
         case 'reload': this.close(); if (w.widget.external) { w.reload(); focusWin(w.ikey); } break;
         case 'reset-no': this.close(); break;   // (Cancel closes it; it opens again on the window's rows)
         case 'close': this.close(); closeWin(w.ikey); break;
@@ -15257,15 +15266,20 @@
       if (Settings.isOpen && !cols && !t.closest('#settings') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('.picker-btn') && !t.closest('#panel')) Settings.close();
       if (HistorySheet.isOpen && !cols && !t.closest('#history, #history-detail') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('#toasts') && !t.closest('.picker-btn') && !t.closest('#panel') && !t.closest('#empty-hint')) HistorySheet.close();
     }, true);
-    // Focus moving into a widget iframe (a tap inside it) also closes popups. For a district app it's all the board
-    // learns of a tap inside (one on its buttons, not on 21Sketch's drawing surface), so its window comes forward.
-    // (The iframe itself gets no 'focus' event.)
+    // Focus moving into a widget iframe closes popups. Tab into one brings its window forward. So does a tap inside a
+    // district app, since the board learns of it no other way. A tap on 21Sketch's drawing surface doesn't reach the
+    // board this way. The keyboard given back to a frame after a dialog leaves the windows as they are. Tab out of a
+    // frame lands on a window's name, which brings that window forward. The iframe itself gets no 'focus' event.
+    let tabbed = false;
+    document.addEventListener('keydown', e => { tabbed = e.key === 'Tab'; }, true);
+    document.addEventListener('pointerdown', () => { tabbed = false; }, true);
     window.addEventListener('blur', () => setTimeout(() => {
-      const f = document.activeElement;
+      const f = document.activeElement, byTab = tabbed;
+      tabbed = false;
       if (!f || f.tagName !== 'IFRAME') return;
       Picker.close(); Menu.close();
       const w = S.wins.get((f.closest('.win') || { dataset: {} }).dataset.ikey);
-      if (w && w.widget.external) focusWin(w.ikey);
+      if (w && (w.widget.external || byTab)) focusWin(w.ikey);
     }, 0));
 
     document.addEventListener('keydown', e => {

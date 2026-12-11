@@ -182,6 +182,20 @@ module.exports = T => {
     ok(asks === 'Reset Notes? This clears everything you did in this window. Board history keeps a version. | Reset | Cancel', `Reset… asks first (${asks})`);
     await page.click('#menu [data-act="reset-yes"]'); await page.waitForTimeout(800);
     ok(await frameOf(page, 'notes:1').locator('textarea').inputValue() === '', 'reset clears content');
+
+    // ---- each window's name for a screen reader, on the window and its frame: the widget and its number, as on its name
+    // button, or its pin's name
+    const names = () => page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll('.win')).map(w => [w.dataset.ikey, w.getAttribute('aria-label') + ' / ' + w.querySelector('iframe').title])));
+    await page.evaluate(() => window.__board21.openWidget('timer')); await page.waitForTimeout(900);
+    let said = await names();
+    ok(said['timer:1'] === 'Timer / Timer' && said['timer:2'] === 'Timer 2 / Timer 2', `two Timers are “Timer” and “Timer 2”, the window and its frame (${JSON.stringify(said)})`);
+    await page.evaluate(() => window.__board21.closeWin('timer:2', { quiet: true })); await page.waitForTimeout(400);
+    await page.evaluate(() => window.__board21.openWidget('timer')); await page.waitForTimeout(900);
+    said = await names();
+    ok(said['timer:2'] === 'Timer 2 / Timer 2', `closed and opened again, it’s still “Timer 2” (${said['timer:2']})`);
+    await page.evaluate(() => window.__board21.pins.pin('timer:1', 'Recess')); await page.waitForTimeout(600);
+    said = await names();
+    ok(said['timer:1'] === 'Recess, Timer / Recess, Timer' && said['timer:2'] === 'Timer 2 / Timer 2', `a pinned Timer is “Recess, Timer” (${JSON.stringify(said)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   ['Export / import', async (browser) => {
@@ -449,6 +463,45 @@ module.exports = T => {
     await page.evaluate(() => window.__board21.focusWin('notes:1'));
     await setTheme(page, 'dark');
     await page.screenshot({ path: OUT + '63-focus-dark.png' });
+
+    // ---- #5 Tab brings each window to the front, as a tap does: on its name, and into its frame. A page switch and a
+    // reload keep the stacking.
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await page.evaluate(() => { const b = window.__board21; b.setRect('notes:1', { x: 300, y: 150, w: 420, h: 320 }); b.setRect('timer:1', { x: 480, y: 260, w: 420, h: 320 }); b.focusWin('notes:1'); });
+    await page.waitForTimeout(400);
+    // (the window drawn where the two overlap, and where the keyboard is)
+    const front = () => page.evaluate(() => {
+      const r = ik => document.querySelector(`.win[data-ikey="${ik}"]`).getBoundingClientRect(), a = r('notes:1'), b = r('timer:1');
+      const e = document.elementFromPoint((Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2, (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2);
+      return e && e.closest('.win') ? e.closest('.win').dataset.ikey : null;
+    });
+    const keys = () => page.evaluate(() => { const a = document.activeElement, w = a && a.closest('.win'); return w ? w.dataset.ikey + (a.tagName === 'IFRAME' ? ' frame' : a.matches('.win-label') ? ' name' : '') : a ? a.tagName : ''; });
+    const tabTo = async (want, key = 'Tab', most = 40) => { for (let i = 0; i < most && await keys() !== want; i++) { await page.keyboard.press(key); await page.waitForTimeout(80); } await page.waitForTimeout(300); return keys(); };
+    ok(await front() === 'notes:1', `(Notes over the Timer: ${await front()})`);
+    await page.mouse.click(700, 60); await page.waitForTimeout(200);
+    let at = await tabTo('timer:1 name');
+    ok(at === 'timer:1 name' && await front() === 'timer:1', `Tab to the Timer’s name brings it in front (${at}; in front: ${await front()})`);
+    await page.keyboard.press('Tab'); await page.waitForTimeout(400);
+    at = await keys();
+    ok(at === 'timer:1 frame' && await front() === 'timer:1', `Tab into its frame: it stays in front (${at}; in front: ${await front()})`);
+    at = await tabTo('notes:1 frame', 'Shift+Tab', 10);
+    ok(at === 'notes:1 frame' && await front() === 'notes:1', `Shift+Tab back into Notes brings Notes in front (${at}; in front: ${await front()})`);
+    // The keyboard stays in Notes while a tap on the Timer's title bar brings the Timer forward. A dialog then gives the
+    // keyboard back to Notes, and the Timer stays in front.
+    const tb = await page.locator('.win[data-ikey="timer:1"] .win-title').boundingBox();
+    await page.mouse.click(tb.x + tb.width - 60, tb.y + tb.height / 2); await page.waitForTimeout(300);
+    await page.evaluate(() => { window.__board21.pages.rename(); }); await page.waitForSelector('#modal.open'); await page.waitForTimeout(200);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+    at = await keys();
+    ok(at === 'notes:1 frame' && await front() === 'timer:1', `the keyboard given back to Notes after a dialog leaves the Timer in front (${at}; in front: ${await front()})`);
+    const stack = () => page.evaluate(() => { const z = ik => window.__board21.state.insts.get(ik).z; return z('notes:1') > z('timer:1') ? 'notes:1' : 'timer:1'; });
+    await page.evaluate(() => window.__board21.focusWin('timer:1')); await page.waitForTimeout(300);
+    await page.evaluate(async () => { await window.__board21.pages.add(); await window.__board21.pages.go(1); });
+    await page.waitForFunction(() => window.__board21.state.boardId === 1 && window.__board21.state.wins.size === 2 && !window.__board21.pages.busy, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    ok(await front() === 'timer:1' && await stack() === 'timer:1', `a page switch keeps the Timer in front (${await front()}, ${await stack()})`);
+    await page.reload(); await boardUp(page); await page.waitForTimeout(1500);
+    ok(await front() === 'timer:1' && await stack() === 'timer:1', `and so does a reload (${await front()}, ${await stack()})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
