@@ -108,19 +108,20 @@ words, the Calculator's problems read aloud, Weather's sentences, and the Calend
 
 ## Adding a language
 
-For developers. A new language is mostly words: about 1,500 for the windows, each drafted by one agent, checked by a
-second, then reviewed by people in the Sheet. The board's own words show in English for now, so they can wait.
+For developers. A new language is mostly words: about 1,500 strings for the windows, some 4,200 words. One agent
+drafts each, a second checks it, then people review it in the Sheet. The board's own words show in English for now,
+so they can wait.
 
 1. **The SDK.** In the Words region of `sdk/board21.js`, add the code to `LANGS`, with an entry in `LOCALES`, `NAMES`,
    `IN_ENGLISH`, and `FORMS`. `FORMS` takes the forms `new Intl.PluralRules(locale).resolvedOptions().pluralCategories`
    gives.
-2. **Every other copy.** Run `node tests/words.js`. Its check, one list of languages, names each place to change with
-   its file and line: the board, the app host, the emoji picker, the tools, the registry, the widgets' manifests, and
-   the docs.
+2. **Every other copy.** Run `node tests/words.js`. Its check, one list of languages, names each copy of the list, its
+   maps, and its counts by file and line. They're in the board, the app host, the emoji picker, the dev window, the
+   tools, the registry, the widgets' manifests, and the docs.
 3. **The words.** Give the language a column in every words table, the common words, `sdk/app-words.js`, the School
    words, and the Calendar's CCSD21 days off. `node tools/words.js` names each row without it. Give it a column in
-   GLOSSARY.md, and a `look.lang.<code>` row in `board-words.js` for Settings. `node tools/emoji.js` brings the emoji
-   names, if emojibase has the language.
+   GLOSSARY.md, and a `look.lang.<code>` row in `board-words.js` for Settings. `node tools/emoji.js <folder>` builds
+   the emoji names from emojibase-data, if it has the language.
 4. **Its rules.** Add a section to this page: who reads it, and how to say "you" to each. Then teach
    `tools/words.js` its rules: the letters it never uses, and the words never to use. Decide whether the
    Calculator's comma key means a decimal point, and how dates say the time of day.

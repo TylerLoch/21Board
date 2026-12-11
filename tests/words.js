@@ -23,8 +23,8 @@
  *   15. Weather's sentences, against typed cases, and the English dates Intl gives.
  *   16. The Calendar's sentences: "Yesterday was …" for each day of the week in Russian and Ukrainian, whose verb
  *      follows the weekday, against typed cases.
- *   17. One list of languages: every copy of the SDK's list, in the shipped code, the tools, and the docs, agrees with
- *      it. A fifth language in a copy of the SDK names every other place to change.
+ *   17. One list of languages: every copy of the SDK's list, and each count that follows it, in the shipped code, the
+ *      tools, and the docs, agrees with it. A fifth language in a copy of the SDK names every other place to change.
  * The rule checks, the Sheet, and the engine's plurals run on a widget of the tests' own (FIXTURE below), so a
  * reviewer's edit to a real widget's words never breaks them, but for 13 to 15. It writes no file: every broken copy and
  * round trip stays in memory.
@@ -1343,9 +1343,9 @@ test('the Calendar’s “Yesterday was …” in Russian and Ukrainian, for eac
 
 // ---- 17. One list of languages. The SDK's Words region holds it: LANGS, LOCALES, NAMES, IN_ENGLISH, and FORMS. The
 // board, the app host, the emoji picker, and the tools can't load that region, so they keep copies. Every copy must
-// agree with it: each list of codes, such as ['en', 'es', 'ru', 'uk'], in the shipped code, the tools, and the docs, and
-// each map below. Adding a language changes the SDK first. Then this names every other place (docs/TRANSLATING.md,
-// "Adding a language").
+// agree with it: each list of codes, such as ['en', 'es', 'ru', 'uk'], in the shipped code, the tools, and the docs,
+// each other run of codes, and each map and count below. Adding a language changes the SDK first. Then this names
+// every other place (docs/TRANSLATING.md, "Adding a language").
 const LANG_FILES = (() => {
   const out = ['board.js', 'index.html', 'sw.js', 'README.md'];
   const walk = dir => { for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
@@ -1367,6 +1367,22 @@ const LANG_MAPS = [
   ['tools/words.js', 'LANG_COLS', /const LANG_COLS = (\{[^}]*\})/, 'names'],
   ['tools/emoji.js', 'SOURCE', /const SOURCE = (\{[^}]*\})/, 'codes']
 ];
+// Any other run of three codes or more, in code, strings, comments, and the docs: every code but English, such as the
+// pseudo language's ['es', 'ru', 'uk'], a run in a pattern, such as en|es|ru|uk, a list in words, such as 'en', 'es',
+// 'ru', or 'uk', and keys with an empty or … value, such as { en: [], es: [], ru: [], uk: [] }. Each must be every
+// language, or every one but English. (Fewer than three, such as ru|uk|qps, is a choice, not a copy.)
+const CODE_TOKEN = String.raw`['"\x60]?[a-z]{2,3}['"\x60]?(?:\s*:\s*(?:\[\]|\{\}|…|''|""))?`;
+const CODE_SEP = String.raw`\s*[,|]\s*(?:(?:and|or)\s+)?`;
+const CODE_RUN = new RegExp(String.raw`(?<![\w-])${CODE_TOKEN}(?:${CODE_SEP}${CODE_TOKEN}){2,}(?![\w-])`, 'g');
+// Counts that follow the number of languages: [file, what, the count (group 1), the count for n languages].
+const LANG_COUNTS = [
+  ['tools/words.js', 'a School row’s length', /row\.length !== (\d+)\)/, n => n + 1],   // (its emoji, then each language)
+  ['tools/words.js', 'the School names’ count', /parts\.length !== (\d+) \|\|/, n => n],
+  ['tools/words.js', 'the School names’ count when read', /if \(parts\.length === (\d+)\) add\(/, n => n],
+  ['tools/words.js', 'the Sheet’s mixes', /mix < (\d+)/, n => 2 ** n],   // (each language from the file or the Sheet)
+  ['sdk/emoji/picker.js', 'the search’s languages', /i < (\d+); i\+\+\) \{\s*const \[nw, tg, full, kw\] = IDX/, n => n],
+  ['sdk/emoji/picker.js', 'the best match’s languages', /i < (\d+); i\+\+\) \{\s*const \[nw, , , kw\] = IDX/, n => n]
+];
 function langProblems(readText) {
   const sdkText = readText('sdk/board21.js'), S = W.loadRegion(sdkText), out = [];
   const L = S.LANGS, show = v => JSON.stringify(v).replace(/"/g, '\'').replace(/,/g, ', ').replace(/:/g, ': ');
@@ -1381,12 +1397,30 @@ function langProblems(readText) {
     locales: Object.assign(only(S.LOCALES, L), S.LOCALES[S.PSEUDO] ? { [S.PSEUDO]: S.LOCALES[S.PSEUDO] } : {}),
     'locales, no qps': only(S.LOCALES, L)
   };
+  const known = new Set(L.concat(S.PSEUDO || [])), rest = L.filter(l => l !== 'en');
   for (const f of LANG_FILES) {
-    const text = readText(f);
+    const text = readText(f), spans = [];
     for (const m of text.matchAll(CODE_LIST)) {
+      spans.push([m.index, m.index + m[0].length]);
       const got = JSON.parse(m[0].replace(/'/g, '"'));
       if (!same(got, L)) out.push(`${f} line ${at(text, m.index)}: ${show(got)} isn’t the SDK’s list, ${show(L)}.`);
     }
+    for (const m of text.matchAll(CODE_RUN)) {
+      if (spans.some(([a, b]) => m.index < b && m.index + m[0].length > a)) continue;
+      // (the longest stretch of codes the SDK knows, so a word such as "or" beside them is left out)
+      let got = [], now = [];
+      for (const t of m[0].split(new RegExp(CODE_SEP)).map(t => t.replace(/\s*:.*$/, '').replace(/['"\x60]/g, ''))) {
+        now = known.has(t) ? now.concat(t) : [];
+        if (now.length > got.length) got = now;
+      }
+      got = got.filter(c => c !== S.PSEUDO);
+      if (got.length >= 3 && !same(got, L) && !same(got, rest)) out.push(`${f} line ${at(text, m.index)}: ${show(got)} isn’t ${got.includes('en') ? 'the SDK’s list, ' + show(L) : 'every language but English, ' + show(rest)}.`);
+    }
+  }
+  for (const [f, what, re, count] of LANG_COUNTS) {
+    const text = readText(f), m = re.exec(text);
+    if (!m) { out.push(`${f}: ${what} isn’t there. Update tests/words.js’s LANG_COUNTS.`); continue; }
+    if (+m[1] !== count(L.length)) out.push(`${f} line ${at(text, m.index)}: ${what} must be ${count(L.length)}, for ${L.length} languages.`);
   }
   for (const [f, what, re, kind] of LANG_MAPS) {
     const text = readText(f), m = re.exec(text);
@@ -1418,11 +1452,21 @@ test('one list of languages: a fifth language in the SDK names every other place
     .replace("uk: 'Українська' };", "uk: 'Українська', pl: 'Polski' };")
     .replace("uk: 'Ukrainian', qps:", "uk: 'Ukrainian', pl: 'Polish', qps:")
     .replace("uk: ['one', 'few', 'many', 'other'] };", "uk: ['one', 'few', 'many', 'other'], pl: ['one', 'few', 'many', 'other'] };");
-  const named = new Set(langProblems(f => (f === 'sdk/board21.js' ? five : read(f))).map(p => p.split(/[: ]/)[0]));
+  const problems = langProblems(f => (f === 'sdk/board21.js' ? five : read(f)));
+  const named = new Set(problems.map(p => p.split(/[: ]/)[0])), namedLines = new Set(problems.map(p => (/^(\S+ line \d+):/.exec(p) || [])[1]));
   const lists = LANG_FILES.filter(f => f !== 'sdk/board21.js' && [...read(f).matchAll(CODE_LIST)].length);
   const missing = lists.concat(LANG_MAPS.map(m => m[0]), ['board.js', 'tools/words.js']).filter(f => !named.has(f));
   eq([...new Set(missing)], [], 'places not named');
-  yes(!named.has('sdk/board21.js'), 'a whole SDK record has no problem of its own');
+  // A net apart from the check's own patterns: every line where es, ru, and uk stand side by side, in any quotes,
+  // with commas or bars, is named by its file and line. (The SDK's own LANGS line holds the fifth.)
+  const NET = /\bes\b\W{1,6}\bru\b\W{1,6}\buk\b/;
+  const unnamed = [];
+  for (const f of LANG_FILES) read(f).split('\n').forEach((line, i) => {
+    if (NET.test(line) && !(f === 'sdk/board21.js' && /var LANGS = /.test(line)) && !namedLines.has(`${f} line ${i + 1}`)) unnamed.push(`${f} line ${i + 1}`);
+  });
+  eq(unnamed, [], 'lines with es, ru, and uk not named');
+  eq(LANG_COUNTS.filter(([f, what]) => !problems.some(p => p.startsWith(f + ' line ') && p.includes(`: ${what} must be `))).map(c => c[1]), [], 'counts not named');
+  yes(!problems.some(p => p.startsWith('sdk/board21.js:')), 'a whole SDK record has no problem of its own');
   const half = five.replace("uk: 'Українська', pl: 'Polski' };", "uk: 'Українська' };");
   yes(langProblems(f => (f === 'sdk/board21.js' ? half : read(f))).includes('sdk/board21.js: NAMES must have a row for each of [\'en\', \'es\', \'ru\', \'uk\', \'pl\'], and no other.'), 'a code with no name in NAMES');
 });
