@@ -9,6 +9,7 @@ Done:
 - Pin a window with a name. It opens from the top of the Widget Picker, on any page, with everything in it.
 - Every window of a pin shows the same. Board Sync, Board history, and backups keep pins.
 - Settings › Pinned renames and unpins. Unpin keeps what's inside, in its window or in Settings for 30 days.
+- Any number of pins. Once the widgets are down to two rows, Pinned scrolls.
 
 Next:
 - A Player’s History shared by all its windows, pinned or not.
@@ -32,7 +33,7 @@ Next:
 
 ## Noise Meter
 
-In Developer mode only until it's ready for teachers.
+Paused for now. In Developer mode only until it's ready for teachers.
 
 Done:
 - How loud the room is, as a Level, a Face, or a Dial, against a goal set by voice level or by hand.
@@ -53,10 +54,12 @@ Done:
 - Every widget but the district apps has its words in English, Spanish, Russian, and Ukrainian.
 - Each switches from its window menu. Settings sets the language new windows start in.
 - One font, Inter, draws all four languages.
-- All of the board's words are in one table, in English.
+- The board's own words are in all four languages. They show in English for now.
 
 Next:
-- The board's words in Spanish, Russian, and Ukrainian.
+- A Board language setting in Settings, beside the widget language.
+- Right-to-left languages, such as Arabic and Urdu, once a school needs one. Each needs a new font and mirrored
+  windows.
 
 ## 21Board apps
 
@@ -69,3 +72,20 @@ Next:
 - Moving a widget's work between the board and its app.
 - The list and Settings in the window's language.
 - More widgets as apps.
+
+## Mini Browser
+
+Next:
+- A widget that shows a website in a window.
+- The Teacher Guide and the other guides, built in.
+
+## Chrome Sync
+
+Next:
+- Syncing through Chrome itself, beside Board Sync's Google Drive folder.
+
+## Students' devices
+
+Next:
+- Students join the board from their own devices with a QR code.
+- Only after a design review and a privacy review.
