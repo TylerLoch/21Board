@@ -39,7 +39,7 @@
   "Task Timer: the warning the Traffic Light follows, time’s up with what’s next, Keep going, and All done": 77,
   "Pages (multiple boards)": 70,
   "Board Sync review: what merges say, and their Undo (UX-3, UX-4, UX-7…UX-12)": 68,
-  "Pinned widgets: Pin…, the Pinned rows, Edit, a tap, Rename…, Unpin, closing, Reset…, a language, a reload, numbers freed at the next start, the picker held still, the 18-pin limit, names, two windows, another page, Lock, a copy’s tile, the narrowest picker, kiosk, a page from another build, and the fade and “N more” without pins": 68,
+  "Pinned widgets: Pin…, the Pinned rows, Edit, a tap, Rename…, Unpin, closing, Reset…, a language, a reload, numbers freed at the next start, the picker held still, no pin limit, names, two windows, another page, Lock, a copy’s tile, the narrowest picker, kiosk, a page from another build, the fade and “N more” without pins, and 30 pins: the widgets give way to two rows, then the pins scroll": 68,
   "Traffic Light sideways, Follow timers, and the Timer's warning": 64,
   "Calculator: Answers group, Desmos %, and no Test practice": 63,
   "Lock: hold the padlock to unlock (its ring, a quick tap, the 16 px slide margin, a script’s press, Reduce motion, the keyboard), ▦ doesn’t open, one message every 5 seconds, two tabs, reload, kiosk, a page from an earlier build": 63,

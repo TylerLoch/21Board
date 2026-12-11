@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.10-4';
-  const BOARD_BUILD = 'eb3d5200';
+  const BOARD_VERSION = '2026.12.11-1';
+  const BOARD_BUILD = '80296b31';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -3275,7 +3275,7 @@
   function winConf(ikey) { const p = Pins.ofWin(ikey); return p ? p.conf : S.conf.get(ikey); }
   function winName(ikey) { const p = Pins.ofWin(ikey), i = S.insts.get(ikey); return p ? p.inst.name : i ? instName(i.widgetId, i.n) : ''; }
   const Pins = {
-    MAX: 18, N: PIN_N,
+    N: PIN_N,
     shownList: null,   // the pins the Widget Picker drew when it opened: it never redraws them while open (decision 19)
     q: name => `“${name}”`,
     entry(ik) { const e = S.pins.get(ik); return e && e.inst ? { ik, inst: e.inst, data: e.data === undefined ? null : e.data, conf: e.conf === undefined ? null : e.conf } : null; },
@@ -3284,7 +3284,6 @@
     // Every pin here, in the order pinned; the ones whose widget is installed (the Pinned section's).
     all() { return Array.from(S.pins.keys()).map(ik => this.entry(ik)).filter(Boolean).sort((a, b) => (a.inst.createdAt - b.inst.createdAt) || (a.inst.wid < b.inst.wid ? -1 : a.inst.wid > b.inst.wid ? 1 : 0)); },
     shown() { return this.all().filter(p => getWidget(p.inst.widgetId)); },
-    full() { return this.shown().length >= this.MAX; },
     // The windows of a pin on the page shown (ikeys), and on every page this tab holds ({b, ikey, inst}).
     wins(wid) { return wid ? Array.from(S.insts.entries()).filter(([, i]) => i.pin === wid).map(([k]) => k) : []; },
     allWins(wid) {
@@ -3359,7 +3358,7 @@
     // ---- Pin…
     async ask(ikey) {
       const i = S.insts.get(ikey);
-      if (!i || this.ofWin(ikey) || Lock.on() || this.full()) return;
+      if (!i || this.ofWin(ikey) || Lock.on()) return;
       const message = !this.leavesOut(ikey) ? ui('pin.add.where') : BoardHistory.enabled() ? ui('pin.add.whereNoCardsKept') : ui('pin.add.whereNoCards');
       const box = dialog({ title: ui('pin.add.ask'), message, input: { label: ui('common.name'), maxlength: 40, html: '<div class="modal-note" id="pin-note" aria-live="polite" hidden></div>' },
         actions: [{ label: ui('pin.add.yes'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: null }] });
@@ -3393,7 +3392,7 @@
     async pin(ikey, name) {
       name = Merge.normName(name);
       const can = () => { const i = S.insts.get(ikey), widget = i && getWidget(i.widgetId);
-        return !(!i || !widget || widget.external || widget.sealed || LAB || this.ofWin(ikey) || !name || this.taken(name) || this.full() || Lock.on() || !S.wins.has(ikey)); };
+        return !(!i || !widget || widget.external || widget.sealed || LAB || this.ofWin(ikey) || !name || this.taken(name) || Lock.on() || !S.wins.has(ikey)); };
       if (!can()) return null;
       // (content a pin leaves out, as First/Then's own cards: Board history keeps it first, as it does for a pin's Close)
       if (this.leavesOut(ikey)) {
@@ -4300,11 +4299,12 @@
         this.close();
         openWidget(t.dataset.widget, { side });
       });
-      // Pinned: a tap on a pinned tile opens a window of it on the page shown; Edit opens Settings at Pinned; the "6 more"
-      // pill scrolls down. (A page from another build has no pill: null-safe.)
+      // Pinned: a tap on a pinned tile opens a window of it on the page shown; Edit opens Settings at Pinned; a "6 more"
+      // pill scrolls its list down, the pins' or the widgets'. (A page from another build has no pill: null-safe.)
       this.el.addEventListener('click', e => {
         if (e.target.closest('[data-pin-edit]')) { const side = this.side || 'left'; this.close(); Settings.open(side, { group: 'pinned' }); return; }
-        if (e.target.closest('[data-pin-below]')) { this.below(); return; }
+        const more = e.target.closest('[data-pin-below]');
+        if (more) { this.below(more.dataset.pinBelow === 'pins'); return; }
         const t = e.target.closest('[data-pin]');
         if (!t) return;
         const side = this.side, wid = t.dataset.pin, was = (this.pinned || []).find(p => p.wid === wid);
@@ -4312,7 +4312,7 @@
         if (!Pins.byWid(wid)) { if (was) toast(ui('picker.unpinned', { name: was.name }), { noTranslate: true }); return; }   // (unpinned while the picker was open)
         Pins.open(wid, { side });
       });
-      $('.panel-widgets', this.el).addEventListener('scroll', () => this.fitMore(), { passive: true });
+      $('.panel-widgets', this.el).addEventListener('scroll', () => this.fitMore(true), { passive: true, capture: true });   // (and the pins' and the widgets' own)
       // Inter can arrive after the first paint, and change where names wrap and the row's width: measure again.
       if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { this.fitRow(); this.fitNames(); });
     },
@@ -4335,8 +4335,8 @@
       this.fitNames();
       this.fitCols();
       this.fitMore();
-      const g = $('.panel-widgets', this.el); if (g) g.scrollTop = 0;
-      this.fitMore();
+      for (const l of this.lists()) l.scrollTop = 0;   // (the tiles, and with pins, the pins and the widgets: all at the top)
+      this.fitMore(true);
       Mic.check();   // (a microphone plugged in or out since: the tile follows)
       for (const s of ['left', 'right']) {
         this.btns[s].classList.toggle('active', s === side);
@@ -4367,7 +4367,7 @@
       // The pins, in the order pinned: while the picker is open, those it opened with (one added, renamed, or removed
       // meanwhile shows at the next open). Badges still update.
       if (!open || !this.pinned) this.pinned = Pins.shown().map(p => ({ wid: p.inst.wid, name: p.inst.name, widgetId: p.inst.widgetId, copyOf: p.inst.copyOf || null }));
-      const pins = this.pinned, modern = !!$('[data-pin-below]', this.el);
+      const pins = this.pinned, modern = !!this.pills().widgets;
       // The panel is drawn at Zoom.ui. Five columns where the screen has room for them, else four or three, with
       // ‹ Page › on a row of its own above the controls (narrow). With five, ‹ Page › ends the controls' row where that
       // row clears the other corner's ▦ button (fitRow). Six where five rows wouldn't all fit and six do (fitCols).
@@ -4389,18 +4389,21 @@
       }).join('') || `<div class="empty-note" style="grid-column:1/-1;padding:16px">${ui.html('picker.none')}</div>`;
       const pinTiles = pins.map(p => this.pinTile(p, pinCounts.get(p.wid) || 0)).join('');
       // With pins: the Pinned section (its header with Edit, then its rows on the accent band), then the widgets, both
-      // in .panel-widgets, which scrolls as one list. Without pins, or on a page from another build (none of the new CSS),
-      // the tiles straight in .panel-widgets, pinned ones first.
-      const sec = !!pinTiles && modern;
+      // in .panel-widgets. The pins and the widgets each scroll on their own where they don't both fit (fitSplit). Without
+      // pins, or on a page from another build (none of the new CSS), the tiles straight in .panel-widgets, pinned ones
+      // first. Drawn again while open (a badge), the pins and the widgets keep their place. Each list's id gives its pill
+      // a description, the list's name, so a screen reader can tell the two pills apart (index.html, aria-describedby).
+      const sec = !!pinTiles && modern, kept = open ? this.lists().map(l => l.scrollTop) : null;
       this.el.classList.toggle('has-pins', sec);
       if (sec) {
         g.removeAttribute('role');
         g.innerHTML = `<div class="pin-sec"><div class="pin-head"><span class="pin-title" aria-hidden="true">${svg('pin')}${ui.html('picker.pinned')}</span><button class="pin-edit" data-pin-edit aria-label="${esc(ui('picker.editPinsLabel'))}">${ui.html('picker.editPins')}</button></div>` +
-          `<div class="tile-grid pin-rows" role="list" aria-label="${esc(ui('picker.pinned'))}">${pinTiles}</div></div><div class="tile-grid" role="list" aria-label="${esc(ui('picker.widgets'))}">${tiles}</div>`;
+          `<div class="tile-grid pin-rows" id="picker-pins" role="list" aria-label="${esc(ui('picker.pinned'))}">${pinTiles}</div></div><div class="tile-grid" id="picker-widgets" role="list" aria-label="${esc(ui('picker.widgets'))}">${tiles}</div>`;
       } else { g.setAttribute('role', 'list'); g.innerHTML = pinTiles + tiles; }
       this.fitNames();
       this.fitCols();
       this.fitMore();
+      if (kept) { this.lists().forEach((l, i) => { if (kept[i]) l.scrollTop = kept[i]; }); this.fitMore(true); }
     },
     // A pinned tile: the widget's icon and color, and the pin's name, cut to two lines (one, on a copy pin, whose second
     // line says whose copy it is). Its badge: its windows open on the page shown.
@@ -4413,45 +4416,80 @@
         `<span class="widget-icon" style="--c:${esc(w.color)}">${w.icon}</span><span class="widget-name" translate="no">${esc(p.name)}</span>` +
         (copy ? `<span class="pin-copy" translate="no">${esc(copy)}</span>` : '') + (count ? `<span class="badge" aria-label="${esc(ui('picker.openCount', { n: count }))}">${count}</span>` : '') + '</button>';
     },
-    // While open, after drawing: the even space under the last pinned row (one-line names: .end-one), and on any picker
-    // that scrolls, the fades and the "6 more" pill: the tiles whose icons are under the bottom fade or below.
-    fitMore() {
-      const P = this.el, g = P && $('.panel-widgets', P), pill = P && $('.pin-below', P);
-      if (!P || !g || !P.classList.contains('open')) return;
-      const sec = $('.pin-sec', P);
-      if (sec) {
-        const ts = $$('.pin-rows .pin-tile', sec), last = ts.length ? Math.max(...ts.map(t => t.offsetTop)) : 0;
-        sec.classList.toggle('end-one', ts.length > 0 && ts.filter(t => t.offsetTop === last).every(t => !t.classList.contains('copy') && $('.widget-name', t).offsetHeight < 20));
+    // The lists that can scroll: the tiles area, and with pins, the pins and the widgets.
+    lists() { return [$('.panel-widgets', this.el), $('.pin-rows', this.el), $('.pin-sec + .tile-grid', this.el)].filter(Boolean); },
+    // The "6 more" pills: the widgets' (the tiles', without pins) and the pins'. A page from another build may have neither,
+    // or only the widgets'.
+    pills() { return { widgets: $('.pin-below:not(.pins)', this.el), pins: $('.pin-below.pins', this.el) }; },
+    // While open, after drawing: the even space under the last pinned row (one-line names: .end-one) and how the pins
+    // and the widgets share the room (fitSplit). Then, and at each scroll, the fades and the pills (fitPills).
+    fitMore(scrolled) {
+      const P = this.el, sec = P && $('.pin-sec', P);
+      if (!P || !$('.panel-widgets', P) || !P.classList.contains('open')) return;
+      if (!scrolled) {
+        if (sec) {
+          const ts = $$('.pin-rows .pin-tile', sec), last = ts.length ? Math.max(...ts.map(t => t.offsetTop)) : 0;
+          sec.classList.toggle('end-one', ts.length > 0 && ts.filter(t => t.offsetTop === last).every(t => !t.classList.contains('copy') && $('.widget-name', t).offsetHeight < 20));
+        }
+        this.fitSplit();
       }
-      const scrolls = g.scrollHeight > g.clientHeight + 1, below = scrolls && g.scrollTop + g.clientHeight < g.scrollHeight - 2;
-      g.classList.toggle('more-below', below);
-      g.classList.toggle('more-above', scrolls && g.scrollTop > 2);
-      if (!pill) return;
-      const bottom = g.scrollTop + g.clientHeight - 44;
-      const n = below ? $$('.widget-tile', g).filter(t => { let y = t.offsetTop; for (let o = t.offsetParent; o && o !== g; o = o.offsetParent) y += o.offsetTop; return y + 60 > bottom; }).length : 0;   // (an icon, 10 to 64 px down its tile, more than a few px under the fade)
-      pill.hidden = !n;
-      if (!n) return;
-      $('.n', pill).textContent = ui('picker.more', { n });
-      pill.setAttribute('aria-label', ui('picker.showMore', { n }));
-      const sep = $('.panel-sep', P);
-      if (sep) pill.style.top = (sep.offsetTop + sep.offsetHeight / 2 - pill.offsetHeight / 2) + 'px';
+      this.fitPills();
     },
-    // The pill: down by what shows less one row (a row at least).
-    below() {
-      const g = $('.panel-widgets', this.el);
-      if (g) g.scrollBy({ top: Math.max(104, g.clientHeight - 104), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    // With pins, where the pins and the widgets don't both fit (index.html, .has-pins): the widgets give way first, down
+    // to two rows, then the pins, down to one, and each scrolls on its own. Where even that doesn't fit, the widgets go
+    // down to one row (.tight), and below that the tiles scroll as one list, as without pins (.one).
+    fitSplit() {
+      const P = this.el, g = $('.panel-widgets', P), over = () => g.scrollHeight > g.clientHeight + 1;
+      P.classList.remove('tight', 'one');
+      if (!$('.pin-sec', P) || !over()) return;
+      P.classList.add('tight');
+      if (over()) P.classList.replace('tight', 'one');
+    },
+    // Each list that scrolls: its foot fades while more is below, its top once scrolled, and its pill says how many tiles
+    // are under the fade or below. The widgets' pill (the tiles', without pins or as one list) sits on the line above the
+    // buttons; the pins' on the band's line, centered, with its ring just clear of the widgets' icons under it.
+    fitPills() {
+      const P = this.el, g = $('.panel-widgets', P), rows = $('.pin-rows', P), ws = $('.pin-sec + .tile-grid', P), pills = this.pills();
+      const more = el => {
+        if (!el) return 0;
+        const scrolls = el.scrollHeight > el.clientHeight + 1, below = scrolls && el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+        el.classList.toggle('more-below', below);
+        el.classList.toggle('more-above', scrolls && el.scrollTop > 2);
+        if (!below) return 0;
+        const bottom = el.scrollTop + el.clientHeight - 44;
+        return $$('.widget-tile', el).filter(t => { let y = t.offsetTop; for (let o = t.offsetParent; o && o !== el; o = o.offsetParent) y += o.offsetTop; return y + 60 > bottom; }).length;   // (an icon, 10 to 64 px down its tile, more than a few px under the fade)
+      };
+      const show = (pill, n, mid) => {
+        if (!pill) return;
+        pill.hidden = !n;
+        if (!n) return;
+        $('.n', pill).textContent = ui('picker.more', { n });
+        pill.setAttribute('aria-label', ui('picker.showMore', { n }));
+        const y = mid();
+        if (y !== null) pill.style.top = (y - pill.offsetHeight / 2) + 'px';
+      };
+      const all = more(g), pins = more(rows), widgets = more(ws), sep = $('.panel-sep', P), sec = $('.pin-sec', P);
+      show(pills.widgets, all || widgets, () => sep ? sep.offsetTop + sep.offsetHeight / 2 : null);
+      show(pills.pins, pins, () => g.offsetTop + sec.offsetTop + sec.offsetHeight - 2.5 - g.scrollTop);   // (2px above the middle of the band's 1px line)
+    },
+    // A pill: its list down by what shows less one row (a row at least). The widgets' scrolls the tiles where they
+    // scroll as one list.
+    below(pins) {
+      const ws = $('.pin-sec + .tile-grid', this.el), l = pins ? $('.pin-rows', this.el) : ws && ws.scrollHeight > ws.clientHeight + 1 ? ws : $('.panel-widgets', this.el);
+      if (l) l.scrollBy({ top: Math.max(104, l.clientHeight - 104), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     },
 
-    // Five columns whose rows don't all fit the screen's height (a large size on a short screen): six, a little closer
-    // together (index.html, .panel.six), where all of their rows fit. Else five, and the tiles scroll. Measured as
-    // drawn, so only while the panel is open.
+    // Five columns where something scrolls (a large size on a short screen): six, a little closer together (index.html,
+    // .panel.six), where nothing scrolls then: not the tiles, the pins, or the widgets. Else five, and they scroll.
+    // Measured as drawn, so only while the panel is open.
     fitCols() {
       const P = this.el;
       if (!P || !P.classList.contains('open') || P.style.getPropertyValue('--cols') !== '5') return;
-      const g = $('.panel-widgets', P), fits = () => g.scrollHeight <= g.clientHeight + 1 && g.scrollWidth <= g.clientWidth + 1 && P.scrollWidth <= P.clientWidth + 1;
+      const g = $('.panel-widgets', P);
+      const fits = () => this.lists().every(l => l.scrollHeight <= l.clientHeight + 1) && g.scrollWidth <= g.clientWidth + 1 && P.scrollWidth <= P.clientWidth + 1;
       const six = on => { P.style.setProperty('--cols', on ? '6' : '5'); P.classList.toggle('six', on); this.fitRow(); };
-      // (With pins: six with 16 to 18 of them, so they take three rows at most, and six wherever five don't fit, even
-      // where six still scroll: fewer rows to scroll past.)
+      // (With pins: six with more than 15 of them, so they take fewer rows, and six wherever five don't fit, even where
+      // six still scroll: fewer rows to scroll past.)
       const pins = $$('.pin-rows .pin-tile', P).length;
       if (pins > 15) { six(true); return; }
       if (fits()) return;
@@ -4745,13 +4783,11 @@
         html += item('reload', svg('reload'), ui('menu.refresh', { name: w.widget.name }));
         if (!KIOSK) html += item('own', svg('external'), ui('menu.openTab'));
       } else if (!locked) {
-        // Pin… on a window that isn't pinned (greyed at 18 pins, with why under it); Rename… and Unpin on a pinned one.
+        // Pin… on a window that isn't pinned, however many pins there are; Rename… and Unpin on a pinned one.
         // Not in the widget dev window, nor on a widget uploaded in Developer mode (it lives on one device only).
         const pin = Pins.ofWin(w.ikey);
         if (pin) html += item('pin-rename', svg('pencil'), ui('menu.rename')) + item('unpin', svg('unpin'), ui('common.unpin'));
-        else if (!LAB && !w.widget.sealed) html += !Pins.full() ? item('pin', svg('pin'), ui('menu.pin'))
-          : `<button class="menu-item pin-full" role="menuitem" aria-disabled="true" aria-label="${esc(ui('menu.pin'))}" aria-describedby="pin-full-why"><span class="icon-slot">${svg('pin')}</span>` +
-            `<span class="label"><span class="t">${ui.html('menu.pin')}</span><span class="why" id="pin-full-why">${ui.html('menu.pinFull')}</span></span></button>`;
+        else if (!LAB && !w.widget.sealed) html += item('pin', svg('pin'), ui('menu.pin'));
         if (BoardHistory.hasWindow(w.ikey)) html += item('history', svg('history'), ui('menu.goBack'));
         html += item('reset', svg('reset'), ui('menu.reset'));
         if (w.inst.copyOf || (pin && pin.inst.copyOf)) html += item('delete-copy', svg('trash'), ui('menu.deleteCopy'), '', 'danger');   // (Board Sync: a copy kept from a clash, or a copy pin)

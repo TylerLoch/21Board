@@ -6,8 +6,9 @@
  *   node docs/whats-new/check.js
  *
  * At 1366 × 768, 1920 × 1080, 720 × 900, and 390 × 844, light and dark, it fails on: a console error, a page that
- * scrolls sideways, a screenshot that doesn't load or has no alt text, a link to a section that isn't there, or
- * the Inter face not loaded. Screenshots of the first screen and the whole page go to dist/check/.
+ * scrolls sideways, a screenshot that doesn't load or has no alt text, a link to a section that isn't there, the
+ * Inter face not loaded, or a row of minis that ends short. Screenshots of the first screen and the whole page go
+ * to dist/check/.
  */
 'use strict';
 const { chromium } = require('playwright');
@@ -64,6 +65,8 @@ const ok = msg => console.log(`  ok   ${msg}`);
       chalk: document.fonts.check('40px "Crayon Libre"'),
       // Text that runs out of its box: an element whose words are wider than it is.
       overflow: Array.from(document.querySelectorAll('h1, h2, h3, p, li, a, span')).filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === 'visible' && e.clientWidth > 0).map(e => e.tagName + ': ' + e.textContent.trim().slice(0, 40)).slice(0, 5),
+      // A row of minis that ends short, with an empty space after its last one.
+      short: Array.from(document.querySelectorAll('.minis')).filter(g => g.lastElementChild && g.getBoundingClientRect().right - g.lastElementChild.getBoundingClientRect().right > 1).map(g => (g.closest('section') || g).id),
     }));
     if (errors.length) fail(where, 'console errors: ' + errors.join(' | ')); else ok('no console errors');
     if (r.sideways > 0) fail(where, `scrolls sideways by ${r.sideways}px`); else ok('no sideways scroll');
@@ -72,6 +75,7 @@ const ok = msg => console.log(`  ok   ${msg}`);
     if (r.deadLinks.length) fail(where, 'links to missing sections: ' + r.deadLinks.join(', ')); else ok('every section link has its section');
     if (!r.inter || !r.chalk) fail(where, `fonts: Inter ${r.inter}, Crayon Libre ${r.chalk}`); else ok('Inter and Crayon Libre loaded');
     if (r.overflow.length) fail(where, 'words run out of their box: ' + r.overflow.join(' | ')); else ok('no words run out of their box');
+    if (r.short.length) fail(where, 'a row of minis ends short: ' + r.short.join(', ')); else ok('every row of minis is full');
     await p.screenshot({ path: path.join(OUT, `first-${w}x${h}-${scheme}.png`) });
     if (scheme === 'light' || w === 390) await p.screenshot({ path: path.join(OUT, `full-${w}x${h}-${scheme}.png`), fullPage: true });
     await ctx.close();

@@ -136,6 +136,12 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 /* And a few more: short notes, three across, or two by two when there are four */
 .minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 @media (min-width: 1001px) { .minis:has(> .mini:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Five: three on top, and two wider below */
+@media (min-width: 1001px) {
+  .minis:has(> .mini:nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .minis:has(> .mini:nth-child(5):last-child) > .mini { grid-column: span 2; }
+  .minis:has(> .mini:nth-child(5):last-child) > .mini:nth-child(n+4) { grid-column: span 3; }
+}
 .mini { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 20px; display: grid; gap: 8px; align-content: start; }
 .mini h3 { font-size: 19px; }
 .mini p { font-size: 17px; color: var(--muted); text-wrap: pretty; }
@@ -152,6 +158,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
   .w .shot { float: none; width: auto; margin: -24px -26px 22px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 18px; justify-items: center; }
   .w .shot img { max-height: 380px; width: auto; }
   .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .minis > .mini:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* (an odd one out spans the row) */
 }
 /* A card on its own spans the row, with its picture beside the words */
 .duo > .card:only-child { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 28px; }
@@ -243,11 +250,12 @@ footer.end b { color: var(--ink); font-weight: 700; }
     <div class="mini"><h3>Drive links</h3><p>A pasted Google Drive link opens on its own.</p></div>
     <div class="mini"><h3>“What’s New” is new!</h3><p>Tap <b>What’s new?</b> on an update message, beside the version in <b>Settings</b> › <b>About</b>, or in the Teacher Guide.</p></div>
     <div class="mini"><h3>Updates install themselves</h3><p>21Board updates as it opens, or when it comes back after an hour out of sight.</p></div>
+    <div class="mini"><h3>More pins</h3><p>Pin as many widgets as you like. When they don’t all fit, <b>Pinned</b> scrolls.</p></div>
   </div>
 </section>
 
 <footer class="end">
-  <p><b>21Board</b> · Issue 1 · December 10, 2026</p>
+  <p><b>21Board</b> · Issue 1 · December 11, 2026</p>
   <p>Every widget, step by step, is in the <a href="https://static.ccsd21.org/21boardguide">Teacher Guide</a>.</p>
   <p>Made with Love and Stubbornness by the CCSD21 Technology Services team at Gill Center, Wheeling, Illinois.</p>
   <p>Screenshots are from the real app. Names, notes, and pictures in them are examples.</p>

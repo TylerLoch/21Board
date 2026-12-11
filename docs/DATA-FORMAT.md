@@ -986,7 +986,7 @@ that widget. Every window that shows it (`inst.pin`, on any page) shows its cont
 batch with the window's `inst` (now with `pin`) and deletes the window's own `data:` and `conf:`. Unpin from a window
 gives that window the pin's content and deletes the pin. If that window has content of its own and Board history can't
 keep it, nothing changes. Rename writes `name` and drops `copyOf`. Typing in a copy pin's window drops `copyOf` too.
-At most 18 pins can be made here. Board Sync, an import, or Bring back may bring more.
+There is no limit on pins.
 
 ### `unpinned:<wid>:<at>` (this device only)
 

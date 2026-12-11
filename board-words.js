@@ -314,12 +314,12 @@ self.BOARD21_WORDS = {
       es: '{widget}, {version}',
       ru: '{widget}, {version}',
       uk: '{widget}, {version}' },
-    'picker.more': { note: 'Small pill at the bottom of the Widget Picker when more widgets are below. {n} counts them.', max: 12, fill: { n: '6' },
+    'picker.more': { note: 'Small pill in the Widget Picker when more widgets or pins are below. {n} counts them.', max: 12, fill: { n: '6' },
       en: { one: '{n} more', other: '{n} more' },
       es: { one: '{n} más', other: '{n} más' },
       ru: { one: 'Ещё {n}', few: 'Ещё {n}', many: 'Ещё {n}', other: 'Ещё {n}' },
       uk: { one: 'Ще {n}', few: 'Ще {n}', many: 'Ще {n}', other: 'Ще {n}' } },
-    'picker.showMore': { note: 'Screen readers say it for that pill. {n} counts the widgets below.',
+    'picker.showMore': { note: 'Screen readers say it for that pill. {n} counts the widgets or the pins below.',
       en: { one: 'Show {n} more', other: 'Show {n} more' },
       es: { one: 'Mostrar {n} widget más', other: 'Mostrar {n} widgets más' },
       ru: { one: 'Показать ещё {n} виджет', few: 'Показать ещё {n} виджета', many: 'Показать ещё {n} виджетов', other: 'Показать ещё {n} виджета' },
@@ -436,11 +436,6 @@ self.BOARD21_WORDS = {
       es: 'Fijar…',
       ru: 'Закрепить…',
       uk: 'Закріпити…' },
-    'menu.pinFull': { note: 'Small line under Pin… when it’s greyed. 18 is the most pins a board can have.', max: 52,
-      en: '18 pins is the most. Unpin one first.',
-      es: 'Puedes fijar hasta 18 widgets. Desfija uno primero.',
-      ru: 'Не больше 18 виджетов. Сначала открепите один.',
-      uk: 'Не більше 18 віджетів. Спочатку відкріпіть один.' },
     'menu.goBack': { note: 'Window menu row. Opens Board history for this window.', max: 14,
       en: 'Go back…',
       es: 'Volver…',
@@ -5529,4 +5524,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = 'eb3d5200';
+self.BOARD21_WORDS_BUILD = '80296b31';

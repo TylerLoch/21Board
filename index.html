@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="eb3d5200">
+<html lang="en" data-build="80296b31">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -371,9 +371,9 @@
     .widget-tile .devtag { position: absolute; top: 3px; left: 8px; font-size: 9px; font-weight: 800; letter-spacing: .04em; color: var(--muted); }
     .panel-sep { height: 1px; background: var(--border); margin: 0 6px; flex: 0 0 auto; }
     /* Pinned widgets (board.js, Picker and Pins). With pins, the tiles area holds the Pinned band (.pin-sec: its header
-       and the pinned tiles) and then the widgets' grid, and scrolls as one list. The band reaches the panel's top, left,
-       and right edges in the title bars' tint, with a line at its foot in a stronger one. --pg is the one even space: from
-       the band's top to its header's text, from the last pins' names to the line, and from the line to the widgets' icons. */
+       and the pinned tiles) and then the widgets' grid. The band reaches the panel's top, left, and right edges in the
+       title bars' tint, with a line at its foot in a stronger one. --pg is the one even space: from the band's top to its
+       header's text, from the last pins' names to the line, and from the line to the widgets' icons. */
     .panel { --pg: 14px; --pin-line: color-mix(in srgb, var(--primary) 34%, #ffffff); }
     body.dark .panel { --pin-line: color-mix(in srgb, var(--primary) 45%, #1e1e1e); }
     .tile-grid { display: grid; grid-template-columns: repeat(var(--cols, 4), 96px); gap: 0 6px; justify-content: space-between; flex: 0 0 auto; }
@@ -390,30 +390,48 @@
     .pin-rows { margin-bottom: calc(var(--pg) - 4px); }   /* (a two-line name ends 4px above its tile's foot) */
     .pin-sec.end-one .pin-rows { margin-bottom: calc(var(--pg) - 19px); }   /* (a one-line name, 19px) */
     .pin-sec + .tile-grid { margin-top: calc(var(--pg) - 10px); }   /* (a tile has 10px above its icon) */
+    /* The panel grows to the window's height first. Where the pins and the widgets still don't both fit, the widgets give
+       way first, down to two rows, then the pins, down to one row under their header, and each scrolls on its own. Where
+       even that doesn't fit, the widgets go down to one row (.tight), and below that the tiles scroll as one list, as
+       without pins (.one: board.js, Picker.fitSplit). Each list keeps 2px at its sides for a name's … (.widget-name).
+       Tab scrolls a tile clear of its list's fades (scroll-padding), or, in a list too short for that, whole. */
+    .panel.has-pins .pin-sec { flex: 0 1 auto; display: flex; flex-direction: column;
+      min-height: calc(var(--pg) - 10px + 30px + 104px + var(--pg) - 4px + 1px); }   /* (its top, the header, a row, the space under it, and the line) */
+    .panel.has-pins .pin-sec.end-one { min-height: calc(var(--pg) - 10px + 30px + 104px + var(--pg) - 19px + 1px); }
+    .panel.has-pins .pin-rows, .panel.has-pins .pin-sec + .tile-grid { position: relative; flex: 0 1 auto; min-height: 104px; margin-left: -2px; margin-right: -2px; padding: 0 2px;
+      overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+      scroll-padding: min(32px, (100% - 104px) * 32 / 76) 0 min(44px, (100% - 104px) * 44 / 76); }   /* (the room beyond a 104px tile, shared as 32 to 44) */
+    .panel.has-pins .pin-sec + .tile-grid { flex-shrink: 1000; min-height: 208px; }
+    .panel.has-pins.tight .pin-sec + .tile-grid { min-height: 104px; }
+    .panel.has-pins.one .pin-sec, .panel.has-pins.one .pin-rows, .panel.has-pins.one .pin-sec + .tile-grid { flex: none; min-height: 0; }
+    .panel.has-pins.one .pin-rows, .panel.has-pins.one .pin-sec + .tile-grid { overflow: visible; }
+    .panel.has-pins .tile-grid .widget-tile:focus-visible { outline-offset: -2px; }   /* (its ring inside it: nothing clips it at a list's edge) */
+    .panel.has-pins .pin-sec, .panel.has-pins .pin-rows, .panel.has-pins .pin-sec + .tile-grid { transition: none !important; }   /* (Reduce motion's .01ms transitions would hold their old sizes while fitSplit measures) */
     .pin-sec .widget-tile .badge { border-color: var(--titlebar); }
     @media (hover: hover) { .pin-sec .widget-tile:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); } }
     .pin-sec .widget-tile:active { background: color-mix(in srgb, var(--primary) 16%, transparent); }
     .pin-tile.copy .widget-name { -webkit-line-clamp: 1; }
     .pin-copy { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: -4px; }
-    /* Any picker that scrolls: its foot fades while more is below, its top once scrolled, and a pill on the line above
-       the buttons says how many tiles are under the fade or below. 26px tall, so it covers no tile and no button. */
+    /* Any list that scrolls (the tiles, or with pins, the pins and the widgets): its foot fades while more is below, its
+       top once scrolled, and its pill says how many tiles are under the fade or below. The tiles' and the widgets' pill
+       sits on the line above the buttons, and the pins' on the band's line, with its ring and its tap area clear of the
+       widgets' icons under it (board.js, Picker.fitPills). 26px tall, so it covers no tile and no button. The pins' can
+       cover the top of a badge in the widgets' first row. */
     .panel-widgets { position: relative; }
     .panel-widgets.more-below { -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent); mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
     .panel-widgets.more-above { -webkit-mask-image: linear-gradient(transparent 10px, #000 42px); mask-image: linear-gradient(transparent 10px, #000 42px); }
     .panel-widgets.more-above.more-below { -webkit-mask-image: linear-gradient(transparent 10px, #000 42px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(transparent 10px, #000 42px, #000 calc(100% - 44px), transparent); }
+    .tile-grid.more-below { -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent); mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
+    .tile-grid.more-above { -webkit-mask-image: linear-gradient(transparent 0, #000 32px); mask-image: linear-gradient(transparent 0, #000 32px); }
+    .tile-grid.more-above.more-below { -webkit-mask-image: linear-gradient(transparent 0, #000 32px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(transparent 0, #000 32px, #000 calc(100% - 44px), transparent); }
     .pin-below { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); height: 26px; padding: 0 8px 0 12px; gap: 2px;
       border-radius: 13px; background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 700; white-space: nowrap;
       box-shadow: 0 0 0 3px var(--toolbar-bg); }
     .pin-below[hidden] { display: none; }
     .pin-below svg { width: 16px; height: 16px; stroke-width: 2.6; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
     .pin-below::after { content: ''; position: absolute; inset: -11px -10px; }   /* (48px tall to tap) */
+    .pin-below.pins::after { bottom: 0; }   /* (the pins': none under it, where the widgets' icons are) */
     @media (hover: hover) { .pin-below:hover { background: var(--primary); color: var(--on-primary); filter: brightness(1.08); } }
-    /* Pin… at 18 pins: greyed, with its line under it, not greyed. */
-    .menu-item.pin-full { cursor: default; }
-    .menu-item.pin-full .icon-slot, .menu-item.pin-full .t { opacity: .45; }
-    .menu-item.pin-full .label { display: flex; flex-direction: column; }
-    .menu-item.pin-full .why { font-size: 12px; font-weight: 500; color: var(--muted); white-space: normal; }
-    @media (hover: hover) { .menu-item.pin-full:hover { background: none; } }
     /* The Pin and Rename box: Pin waits for a name no other pin has, and the note under the field says so. */
     .modal-actions .btn:disabled { opacity: .45; cursor: default; }
     .modal-note { margin: -4px 2px 10px; font-size: 13px; font-weight: 600; color: var(--danger); }
@@ -1242,7 +1260,8 @@
 
   <div id="panel" class="panel" role="dialog" aria-label="Widget Picker" data-t-aria-label="common.widgetPicker">
     <div class="panel-widgets" role="list"></div>
-    <button class="pin-below" data-pin-below hidden><span class="n"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button class="pin-below" data-pin-below aria-describedby="picker-widgets" hidden><span class="n"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button class="pin-below pins" data-pin-below="pins" aria-describedby="picker-pins" hidden><span class="n"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="panel-sep"></div>
     <div class="panel-controls">
       <span class="picker-spacer" aria-hidden="true"></span>
