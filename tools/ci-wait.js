@@ -4,7 +4,8 @@
  *
  *   node tools/ci-wait.js                  the run for HEAD
  *   node tools/ci-wait.js <commit>         the run for that commit or branch
- *   node tools/ci-wait.js --save-timings   also saves each suite's seconds to tests/timings.json, to balance the parts
+ *   node tools/ci-wait.js --save-timings   also saves each suite's seconds in this run to tests/timings.json, in place
+ *                                          of the old ones, to balance the parts. Never from a run started by hand.
  *
  * .github/workflows/tests.yml runs tests/run.js in 15 parts at once on every push. This prints nothing while it waits,
  * so Claude can run it in the background for free. It needs the GitHub CLI, gh, signed in.
@@ -110,14 +111,23 @@ const mins = ms => `${Math.max(1, Math.round(ms / 60e3))} min`;
   console.log(`\n${passed} passed, ${failed} failed. The longest part took ${mins(longest)}. ${run.html_url}`);
   if (run.conclusion === 'cancelled') console.log('The run was stopped. A newer push stops an older run.');
 
+  // Only this run's times, so a suite renamed or removed leaves no old time behind.
+  const whole = !broken && Object.keys(times).length > 0;
   if (save) {
-    if (broken || !Object.keys(times).length) console.log('Timings not saved. Every part has to finish.');
+    if (!whole) console.log('Timings not saved. Every part has to finish.');
+    else if (run.event === 'workflow_dispatch') console.log('Timings not saved. A run started by hand can record words, which slows it. Use one from a push.');
     else {
-      let old = {};
-      try { old = JSON.parse(fs.readFileSync(TIMINGS, 'utf8')); } catch (e) {}
-      const all = Object.entries({ ...old, ...times }).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      const all = Object.entries(times).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
       fs.writeFileSync(TIMINGS, JSON.stringify(Object.fromEntries(all), null, 2) + '\n');
-      console.log(`Saved ${Object.keys(times).length} suites’ times to tests/timings.json. Commit it.`);
+      console.log(`Saved ${all.length} suites’ times to tests/timings.json. Commit it.`);
+    }
+  } else if (whole) {
+    let old = {};
+    try { old = JSON.parse(fs.readFileSync(TIMINGS, 'utf8')); } catch (e) {}
+    const missing = Object.keys(times).filter(t => !(t in old)).length, gone = Object.keys(old).filter(t => !(t in times)).length;
+    if (missing || gone) {
+      console.log(['tests/timings.json is out of date.', missing && `${missing} ${missing === 1 ? 'suite has' : 'suites have'} no time.`,
+        gone && `${gone} saved ${gone === 1 ? 'suite is' : 'suites are'} gone.`, 'Add --save-timings.'].filter(Boolean).join(' '));
     }
   }
   process.exit(failed || broken || !passed ? 1 : 0);

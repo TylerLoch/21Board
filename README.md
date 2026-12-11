@@ -1033,15 +1033,21 @@ opened, and keep their layout as it looks on that screen. The code is section **
 
 ```bash
 npm install --no-save playwright && npx playwright install chromium
-node tests/run.js            # all suites
-node tests/run.js offline    # only the suites whose title contains "offline"
-node tests/run.js offline --verbose   # every check, not only the failures
+node tests/run.js                    # all suites
+node tests/run.js weather            # only the suites whose title has "weather"
+node tests/run.js "Board history"    # only that suite, since it's a whole title
+node tests/run.js weather --verbose  # every check, not only the failures
 ```
 
 Each suite prints its failures and how many checks passed. The suites are in `tests/suites/`, one file per area,
 and `tests/run.js` runs every file there. A new suite goes in its area's file. A new area gets a file of its own.
 `WORDS_RECORD=1` saves every text the board shows, per suite, to `tests/output/words-seen/`. `node tools/words-seen.js`
 compares two runs.
+
+A typed ' matches a title's ’, and " matches “ and ”. Words that match no title stop the run and show the closest
+titles. Each suite may run three times its time in `tests/timings.json`, and at least 10 minutes. Then it fails, its
+windows close, and the next suite starts. `TEST_LIMIT=<minutes>` sets one limit for every suite, and `TEST_LIMIT=0`
+turns it off.
 
 The *District apps* suite uses stand-ins for 21Sketch and 21DocCam. The *Video Player* and *Player* suites use
 stand-ins for YouTube, Google Drive, Google Slides, and Vimeo. The *Weather* suites answer for Open-Meteo and the
@@ -1050,7 +1056,8 @@ calendar links, Google's Calendar API, and `keys.json`. The tests never reach th
 
 The second *Opens maximized* suite installs 21Board as an app in a real Chrome window, on an Xvfb screen of its own,
 and in Chrome's headless mode. It needs Xvfb, the package with `xvfb-run`, and the full Chromium that `npx
-playwright install chromium` brings. If either is missing, it says *skipped* and goes on.
+playwright install chromium` brings. If either is missing, it says *skipped* and goes on. The count says how many
+checks were skipped. On GitHub, a skip fails.
 
 The *Board Sync* suites play two or three devices sharing a Google Drive folder, in scenarios numbered 1 to 61. Each
 device is a browser profile of its own. The tests bring files from one device's folder to another's as Google Drive
@@ -1061,11 +1068,12 @@ For a deeper run, `MERGE_LANG` and `MERGE_OLD` make language changes and devices
 `node tools/test-halves.js` runs the whole of `tests/run.js` as two halves at once, in about 40 minutes, and adds up
 the results. It takes a filter too. It won't start while 15 or more test runs are going.
 
-GitHub runs the whole of `tests/run.js` for every push, in 15 parts at once, in about 9 minutes. It installs the
+GitHub runs the whole of `tests/run.js` for every push, in 15 parts at once, in about 15 minutes. It installs the
 fonts the tests are written with, so text measures the same. `.github/fonts/` makes Inter the system font too, for text the board's own font doesn't draw.
 `node tools/ci-wait.js` waits for the pushed commit's run, then prints each part and every failure. It prints nothing
-while it waits. It needs the GitHub CLI, `gh`. Add `--save-timings` to save how long each suite took to
-`tests/timings.json`. `PART=k/n` uses those times to give each part about the same work.
+while it waits. It needs the GitHub CLI, `gh`. Add `--save-timings` to save how long each suite took in that run to
+`tests/timings.json`, in place of the old times. It says when the file is out of date. `PART=k/n` uses those times to
+give each part about the same work.
 
 `node tests/calc-engine.js` tests the Calculator's math in Node, with the answers Desmos gave. It runs as a suite too.
 

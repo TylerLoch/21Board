@@ -2,7 +2,7 @@
 'use strict';
 module.exports = T => {
   const {
-    chromium, fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, setCornerClock, setClock, addWin,
+    chromium, fs, path, ROOT, OUT, ok, skip, freeBoard, openSettings, setTheme, setCornerClock, setClock, addWin,
     eventually, release, boardUp, TESTS_DIR, setLanguage, defaultLanguage, wordsOf, BASE
   } = T;
 
@@ -1663,7 +1663,6 @@ module.exports = T => {
   // F11 is Chrome's window in its own full screen: CDP's Browser.setWindowBounds with windowState 'fullscreen'.
   ['Clock in the corner: real Chrome windows (Auto: a tab and an installed app’s window, normal, maximized, Chrome’s own full screen as F11 gives it, the Fullscreen API; On in the app’s window)', async () => {
     const os = require('os'), { spawn } = require('child_process');
-    const skip = why => console.log('  - skipped: ' + why);
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const errors = [];
     // What the page sees and shows, read without a user gesture (page.evaluate passes one).

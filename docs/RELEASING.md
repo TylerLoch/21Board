@@ -30,6 +30,7 @@ Test what the change does, with the fewest checks that prove it.
 - Don't tie a check to this release. A recorded layout or a version number fails the next one.
 - Set a window's language through the board, never the browser's locale.
 - Board Sync gets the most thorough tests. Never cut `tests/merge.js`'s runs to save time.
+- A check that can't run on this machine calls `skip(why)`. On GitHub, a skip fails.
 
 ## 1. Spec
 
@@ -93,7 +94,7 @@ or icon, run `node tools/apps.js` before the stamp.
 
 ## 4. Test everything
 
-Push the release branch. GitHub runs the whole of `tests/run.js` in 15 parts at once, in about 9 minutes.
+Push the release branch. GitHub runs the whole of `tests/run.js` in 15 parts at once, in about 15 minutes.
 
 ```bash
 git push -u origin <key>
@@ -106,7 +107,7 @@ node tools/ci-wait.js
 ```
 
 It prints each part and every failure. Before a failure counts, rerun its suite alone with
-`node tests/run.js "<suite title>"`.
+`node tests/run.js "<suite title>"`. A whole title runs just that suite.
 
 `node tools/test-halves.js` runs everything on this machine instead, in two parts. To go faster, run
 `PART=k/12 node tests/run.js` for each k from 1 to 12, all at once. That takes about 20 minutes.
