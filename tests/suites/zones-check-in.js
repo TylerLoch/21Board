@@ -10,6 +10,13 @@ module.exports = T => {
   // ---- Zones Check-In (2026.11.20-1). Students tap the zone that matches how they feel; the teacher sees how many.
   ['Zones Check-In: check in, −, the menu, Counts, two tabs', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    // (Each note the window plays: its pitch, in window.__notes.)
+    await ctx.addInitScript(() => {
+      const P = (window.BaseAudioContext || window.AudioContext || {}).prototype, make = P && P.createOscillator;
+      if (!make) return;
+      window.__notes = [];
+      P.createOscillator = function () { const o = make.call(this), set = o.frequency.setValueAtTime.bind(o.frequency); o.frequency.setValueAtTime = (f, at) => { window.__notes.push(f); return set(f, at); }; return o; };
+    });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
@@ -136,6 +143,15 @@ module.exports = T => {
     x = await look(page);
     ok(x.view === 'main' && x.status === 'Everyone’s checked in' && x.title === '6 of 6', `6 of a class of 6: “Everyone’s checked in” (${x.status}; ${x.title})`);
     await page.locator(`.win[data-ikey="${K}"]`).screenshot({ path: OUT + 'zones-check-in.png' });
+
+    // One chime for every zone, with counts shown and hidden: the room can't hear which zone a student tapped.
+    for (const counts of ['shown', 'hidden']) {
+      if (counts === 'hidden') await choose(page, 'Show counts');
+      const from = await z.locator('html').evaluate(() => (window.__notes || []).length);
+      for (const zone of ['blue', 'green', 'yellow', 'red']) { await tap(zone); await page.waitForTimeout(300); }
+      const firsts = (await z.locator('html').evaluate((e, n) => (window.__notes || []).slice(n), from)).filter((f, i) => i % 2 === 0);
+      ok(firsts.length === 4 && firsts.every(f => f === firsts[0]), `with counts ${counts}, blue, green, yellow, and red each start the same chime (${firsts.join(', ') || 'none'} Hz)`);
+    }
     await page2.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

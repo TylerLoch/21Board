@@ -262,21 +262,21 @@
   // Each zone: its big face, its feelings (a face and a word each, the words of the page this widget came from), and
   // its ideas (a picture, a title, and a hint). Its words are keys in words.js, shown in the window's language.
   const ZONES = [
-    { id: 'blue', name: 'zone.blue.name', title: 'zone.blue.title', face: '😴', feelings: [['😢', 'feel.blue.sad'], ['😴', 'feel.blue.tired'], ['🤒', 'feel.blue.sick'], ['🐢', 'feel.blue.slow']], lead: 'lead.blue', pitch: 392, ideas: [
+    { id: 'blue', name: 'zone.blue.name', title: 'zone.blue.title', face: '😴', feelings: [['😢', 'feel.blue.sad'], ['😴', 'feel.blue.tired'], ['🤒', 'feel.blue.sick'], ['🐢', 'feel.blue.slow']], lead: 'lead.blue', ideas: [
       ['💧', 'idea.blue.water', 'idea.blue.water.hint'],
       ['🙆', 'idea.blue.stretch', 'idea.blue.stretch.hint'],
       ['🌬️', 'idea.blue.breaths', 'idea.blue.breaths.hint'],
       ['🚶', 'idea.blue.walk', 'idea.blue.walk.hint']] },
-    { id: 'green', name: 'zone.green.name', title: 'zone.green.title', face: '😊', feelings: [['🤓', 'feel.green.ready'], ['😌', 'feel.green.calm'], ['😊', 'feel.green.happy']], lead: 'lead.green', pitch: 523.25, ideas: [
+    { id: 'green', name: 'zone.green.name', title: 'zone.green.title', face: '😊', feelings: [['🤓', 'feel.green.ready'], ['😌', 'feel.green.calm'], ['😊', 'feel.green.happy']], lead: 'lead.green', ideas: [
       ['⭐', 'idea.green.learn', 'idea.green.learn.hint'],
       ['🤝', 'idea.green.help', 'idea.green.help.hint'],
       ['🎯', 'idea.green.goal', 'idea.green.goal.hint']] },
-    { id: 'yellow', name: 'zone.yellow.name', title: 'zone.yellow.title', face: '🤪', feelings: [['🤩', 'feel.yellow.elevated'], ['🤪', 'feel.yellow.silly'], ['😤', 'feel.yellow.frustrated']], lead: 'lead.yellow', pitch: 659.25, ideas: [
+    { id: 'yellow', name: 'zone.yellow.name', title: 'zone.yellow.title', face: '🤪', feelings: [['🤩', 'feel.yellow.elevated'], ['🤪', 'feel.yellow.silly'], ['😤', 'feel.yellow.frustrated']], lead: 'lead.yellow', ideas: [
       ['🧱', 'idea.yellow.pushups', 'idea.yellow.pushups.hint'],
       ['🖐️', 'idea.yellow.senses', 'idea.yellow.senses.hint'],
       ['🪑', 'idea.yellow.corner', 'idea.yellow.corner.hint'],
       ['🧸', 'idea.yellow.fidget', 'idea.yellow.fidget.hint']] },
-    { id: 'red', name: 'zone.red.name', title: 'zone.red.title', face: '😡', feelings: [['😡', 'feel.red.angry'], ['😣', 'feel.red.intense'], ['🤯', 'feel.red.overwhelmed']], lead: 'lead.red', pitch: 783.99, ideas: [
+    { id: 'red', name: 'zone.red.name', title: 'zone.red.title', face: '😡', feelings: [['😡', 'feel.red.angry'], ['😣', 'feel.red.intense'], ['🤯', 'feel.red.overwhelmed']], lead: 'lead.red', ideas: [
       ['🛑', 'idea.red.space', 'idea.red.space.hint'],
       ['🌬️', 'idea.red.breathe', 'idea.red.breathe.hint'],
       ['🧊', 'idea.red.cool', 'idea.red.cool.hint'],
@@ -360,7 +360,7 @@
     if (!change(c => { c[id] += 1; })) return;
     const n = shown().counts[id];
     cheer(id);
-    Sound.play(ZONE[id].pitch);
+    Sound.play(CHIME);
     say(config.showCounts ? Board21.t('say.count', { zone: zoneName(id), n }) : Board21.t('say.checkedIn'));
   }
   // "−" on a card: a student tapped the wrong zone.
@@ -636,8 +636,10 @@
     if (key !== breathWas) { breathWas = key; $('breath-word').textContent = Board21.t(word); $('breath-count').textContent = left; }
   }
 
-  // ---- Sound: on until a teacher unticks it. A soft two-note chime for each check-in, higher from blue to red.
-  // Made here with Web Audio, and started by the first tap in the window (browsers allow sound only after one).
+  // ---- Sound: on until a teacher unticks it. A soft two-note chime for each check-in. The same chime for every zone, so
+  // the room can't tell which one. Made here with Web Audio, and started by the first tap in the window (browsers allow
+  // sound only after one).
+  const CHIME = 523.25;   // Hz: C5, then the fifth above it
   const Sound = (() => {
     const AC = window.AudioContext || window.webkitAudioContext;
     let ctx = null;
@@ -661,7 +663,7 @@
         if (!config.sound || !ctx || document.hidden) return;
         try { const t = ctx.currentTime + 0.01; note(t, f, 0.35, 0.16); note(t + 0.09, f * 1.5, 0.6, 0.12); } catch (e) { /* no sound */ }
       },
-      sample() { this.wake(); if (ctx) Promise.resolve(ctx.state === 'running' || ctx.resume()).then(() => this.play(ZONE.green.pitch), () => {}); },
+      sample() { this.wake(); if (ctx) Promise.resolve(ctx.state === 'running' || ctx.resume()).then(() => this.play(CHIME), () => {}); },
       stop() { if (ctx) ctx.close().catch(() => {}); ctx = null; }
     };
   })();

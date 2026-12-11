@@ -1069,7 +1069,7 @@
   const saveConfig = () => Promise.resolve(Board21.saveConfig(config)).catch(() => {});
 
   // ---- State. A part that fails leaves what it feeds as it was.
-  let config = readConfig(null), saved = null, kiosk = false, started = false;
+  let config = readConfig(null), saved = null, kiosk = false, locked = false, started = false;   // (kiosk or locked: no link out of the board)
   let gen = 0;                 // the place's turn: an answer for an earlier place is dropped
   let nws = null;              // the Weather Service's lookup: { grid, x, y, station, name } | { abroad: true }
   let nwsAsk = null;           // its request, while asking
@@ -3380,7 +3380,7 @@
     const items = [{ heading: true, label: ui('menu.show') }, ...PARTS.map(([k, l]) => ({ id: 'show:' + k, label: ui(l), checked: shown(k) })), { separator: true },
       { id: 'date', label: ui('menu.date'), icon: DATE_ICON }, { id: 'place', label: ui('menu.place'), icon: PLACE_ICON }, { id: 'simple', label: ui('menu.simple'), checked: config.simple, keepOpen: false }, { id: 'still', label: ui('menu.still'), checked: config.still, keepOpen: false },
       { separator: true }, { heading: true, label: ui('menu.units') }, { id: 'units:f', label: ui('menu.unitsF'), checked: config.units === 'f', keepOpen: false }, { id: 'units:c', label: ui('menu.unitsC'), checked: config.units === 'c', keepOpen: false },
-      { separator: true }, ...(kiosk ? [] : [{ id: 'open', label: ui('credit.om'), icon: EXT_ICON }]),
+      { separator: true }, ...(kiosk || locked ? [] : [{ id: 'open', label: ui('credit.om'), icon: EXT_ICON }]),
       ...(nws && nws.abroad ? [] : [{ id: 'credit-nws', label: ui('menu.nowNws'), disabled: true }]),
       { id: 'credit-air', label: ui('menu.airCredit'), disabled: true }];
     const key = JSON.stringify(items);
@@ -3396,7 +3396,7 @@
     else if (id === 'simple') { config.simple = !config.simple; saveConfig(); draw(); }
     else if (id === 'still') { config.still = !config.still; saveConfig(); draw(); }
     else if (id === 'units:f' || id === 'units:c') { config.units = id.slice(6); saveConfig(); draw(); }
-    else if (id === 'open' && !kiosk) window.open(SITE, '_blank', 'noopener,noreferrer');
+    else if (id === 'open' && !kiosk && !locked) window.open(SITE, '_blank', 'noopener,noreferrer');
   });
 
   // ---- Location: search for a town. Other towns named Wheeling never show. No location services.
@@ -3515,6 +3515,7 @@
     draw();
   });
   Board21.on('data', d => { saved = readSaved(d); draw(); });
+  Board21.on('lock', on => { locked = on; setMenu(); });
   Board21.on('resize', resized);
   addEventListener('resize', resized);
   Board21.on('resizestart', () => { drag.on = true; });
@@ -3532,6 +3533,7 @@
   async function start() {
     const ctx = await Board21.ready();
     kiosk = !!ctx.kiosk;
+    locked = !!ctx.locked;
     config = readConfig(ctx.config);
     saved = readSaved(ctx.data);
     started = true;

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="80296b31">
+<html lang="en" data-build="4e7283bc">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -981,6 +981,10 @@
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+      /* A window asking for attention holds the accent still, for as long as it asks. (.win-title in the label's rule
+         puts it over an unfocused window's muted name.) */
+      .win.attention .win-title { animation: none; background: var(--primary); }
+      .win.attention .win-title .win-label, .win.attention .win-title .win-label :is(.num, .sub, svg) { animation: none; color: var(--on-primary); }
     }
 
     /* Board chrome is drawn at the board's scale (Settings → Size of windows and menus; board.js sets --ui). */

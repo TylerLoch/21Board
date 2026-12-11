@@ -128,7 +128,9 @@
 
   // ---- Links: http(s)://… or www.… become tappable while reading.
   const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"']*[^\s<>"'.,;:!?)\]}]/gi;
-  let linksOn = true;   // off in kiosk mode, where a link can't open a new window (it would seem to do nothing)
+  // Off in kiosk mode, where a link can't open a new window (it would seem to do nothing), and while the board is locked:
+  // a link would take a student out of the board.
+  let linksOn = true, kiosk = false;
   function renderView() {
     view.textContent = '';
     const text = t.value;
@@ -322,12 +324,14 @@
   };
   Board21.on('config', c => { config = readConfig(c); applyLook(); setMenu(); });
   Board21.on('theme', () => { applyLook(); setMenu(); });   // the board's light/dark theme
+  Board21.on('lock', locked => { linksOn = !kiosk && !locked; const top = view.scrollTop; renderView(); view.scrollTop = top; });
   addEventListener('resize', fitSoon);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
 
   Board21.ready().then(ctx => {
     t.value = readText(ctx.data);
-    linksOn = !ctx.kiosk;
+    kiosk = !!ctx.kiosk;
+    linksOn = !ctx.kiosk && !ctx.locked;
     config = readConfig(ctx.config);
     renderView(); applyLook(); setMenu();
   });

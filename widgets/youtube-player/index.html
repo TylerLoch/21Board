@@ -437,6 +437,8 @@
   let changing = false;   // the link box shows in place of a saved video, picture, or video file (see 'data'): Cancel puts it back
   let frame = null;       // the player's frame, while it shows
   let kiosk = false;      // ChromeOS kiosk: no new windows, so no Open in …
+  let locked = false;     // the board is locked: no Open in … either, so no way out of the board
+  const canOpen = () => !kiosk && !locked;
   let started = false;
 
   // Saved content can come from an imported file or another device, so it is checked before it is used, by its
@@ -644,7 +646,7 @@
       { separator: true },
       { id: 'remove', label: Board21.ui('menu.remove') }
     ] : !video || changing ? [] : isGfile(video) ? [
-      ...(kiosk ? [] : [{ id: 'open', label: Board21.ui('menu.open', { site: siteOf(video) }) }, { separator: true }]),
+      ...(canOpen() ? [{ id: 'open', label: Board21.ui('menu.open', { site: siteOf(video) }) }, { separator: true }] : []),
       { id: 'remove', label: Board21.ui('menu.removeFile') },
       { id: 'refresh', label: Board21.ui('menu.refreshFile') },
       { separator: true },
@@ -652,7 +654,7 @@
       // (Rows, not the board's round choices: "100%" in a circle shrinks too small to read.)
       ...TEXT_SIZES.map(n => ({ id: 'textSize:' + n, label: n + '%', checked: (config.textSize || 100) === n, keepOpen: false }))
     ] : [
-      ...(kiosk ? [] : [{ id: 'open', label: Board21.ui('menu.open', { site: SOURCES[video.source].name }) }, { separator: true }]),
+      ...(canOpen() ? [{ id: 'open', label: Board21.ui('menu.open', { site: SOURCES[video.source].name }) }, { separator: true }] : []),
       { id: 'remove', label: Board21.ui(deck ? 'menu.removeSlides' : 'menu.remove') },
       ...(deck ? [{ id: 'refresh', label: Board21.ui('menu.refresh') }, { separator: true },
         { id: 'lock', label: Board21.ui('menu.lock'), checked: config.lock16x9, keepOpen: false }, { id: 'toolbar', label: Board21.ui('menu.toolbar'), checked: config.toolbar, keepOpen: false }, { separator: true },
@@ -738,7 +740,7 @@
       return;
     }
     if (!video) return;
-    if (id === 'open' && !kiosk) window.open(pageUrl(video), '_blank', 'noopener,noreferrer');
+    if (id === 'open' && canOpen()) window.open(pageUrl(video), '_blank', 'noopener,noreferrer');
     else if (id === 'remove') { video = null; changing = false; link.value = ''; say(''); save(); show(); }
     else if (id === 'refresh') { if ((isDeck(video) || isGfile(video)) && !changing) { dropFrame(); show(); } }   // (loaded again, with any edits: a deck from its start slide)
     else if (/^textSize:\d+$/.test(id)) {
@@ -883,7 +885,8 @@
 
   // From another tab or device (or imported, or a Reset): the deck shows with them at once, and is loaded again only
   // if its address changed.
-  Board21.on('config', c => { config = readConfig(c); vel.loop = !!config.loopVideo; setMenu(); if (started) show(); });   // (a picture's fit too: show places it)
+  Board21.on('config', c => { config = readConfig(c); vel.loop = !!config.loopVideo; setMenu(); if (started) show(); });
+  Board21.on('lock', on => { locked = on; setMenu(); });   // (a picture's fit too: show places it)
 
   addEventListener('online', () => { if (started) { show(); askMissing(); } });
   addEventListener('offline', () => { if (started) show(); });
@@ -1691,6 +1694,7 @@
 
   Board21.ready().then(ctx => {
     kiosk = !!ctx.kiosk;
+    locked = !!ctx.locked;
     config = readConfig(ctx.config);
     video = readVideo(ctx.data);
     vfile = video ? null : readFile(ctx.data && ctx.data.file);
