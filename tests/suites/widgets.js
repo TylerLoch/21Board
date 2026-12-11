@@ -2884,8 +2884,8 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     s = await subs();
     ok(Object.values(s).every(v => v === ''), 'back online, the hint goes');
 
-    // ---- Not part of 21Board's offline copy or its release stamp. (Their addresses are on ccsd21.org. The Calendar's own
-    // widgets/calendar/ccsd21.js is in both, as it should be.)
+    // ---- Not part of 21Board's offline copy or its release stamp. (Their addresses are on ccsd21.org. CCSD21's school
+    // years, widgets/ccsd21.js, are in both, as they should be.)
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     const listed = Object.keys(require('vm').runInNewContext('(' + /\bconst FILES = (\{[^}]*\});/.exec(sw)[1] + ')'));
     ok(stamped() && listed.length > 10 && !listed.some(f => /ccsd21\.org|^https?:/.test(f)), 'the release stamp lists none of their addresses (and matches the files)');

@@ -24,6 +24,9 @@
  * Both also check that no file git tracks holds a Google API key (AIza and 35 more letters): the Calendar's key lives
  * only in keys.json on the host, which git ignores (README, "Calendar"). Without git, that check is skipped.
  *
+ * Both warn once the last school year in widgets/ccsd21.js ends in under 90 days, so the next one goes in on time
+ * (README, "Calendar"). The warning never stops a stamp.
+ *
  * No dependencies.
  */
 'use strict';
@@ -113,7 +116,21 @@ function keyCheck(root) {
   return out;
 }
 
-module.exports = { stamp, keyCheck };
+// The warning once the last school year in widgets/ccsd21.js ends in under 90 days, or has ended. Else null, as when the
+// file can't be read. text is the file. today is a Date, read as its own day.
+function calendarWarning(text, today) {
+  let last = null;
+  try { const box = { self: {} }; vm.runInNewContext(String(text), box); const b = box.self.B21CCSD21; last = b[b.length - 1].lastDay; } catch (e) { return null; }
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(last || '');
+  if (!m) return null;
+  const end = Date.UTC(+m[1], +m[2] - 1, +m[3]), n = Math.round((end - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5);
+  if (n >= 90) return null;
+  const day = new Date(end).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' });
+  const when = n > 1 ? `ends in ${n} days, on ${day}` : n === 1 ? `ends tomorrow, ${day}` : n === 0 ? `ends today, ${day}` : `ended on ${day}`;
+  return `The district calendar ${when}. Add the next school year to widgets/ccsd21.js. See README, Calendar.`;
+}
+
+module.exports = { stamp, keyCheck, calendarWarning };
 
 if (require.main === module) {
   const ROOT = path.join(__dirname, '..');
@@ -127,6 +144,8 @@ if (require.main === module) {
   }
   let r;
   try { r = stamp(read); } catch (e) { console.error('The release can’t be stamped: ' + (e.code === 'ENOENT' ? `${path.relative(ROOT, e.path)} is listed for offline use but doesn’t exist` : e.message)); process.exit(1); }
+  const warn = calendarWarning(fs.existsSync(path.join(ROOT, 'widgets/ccsd21.js')) ? read('widgets/ccsd21.js') : '', new Date());
+  if (warn) console.warn('Warning: ' + warn);
   const keys = keyCheck(ROOT);
   if (keys === null) console.log('Can’t list tracked files. Key check skipped.');
   else if (keys.length) { for (const k of keys) console.error(k); process.exit(1); }

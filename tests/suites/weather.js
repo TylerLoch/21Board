@@ -593,6 +593,28 @@ module.exports = T => {
       ok(!got.length, `the next school day: Fri Nov 20 before 2 PM opens on Today with Mon, Nov 30; from 2 PM on Mon, Nov 30; Nov 23 only Mon, Nov 30; Dec 18 after 2 PM Jan 5; Mar 19 Mar 29; Apr 5 Apr 7; May 27 May 28; May 28 after 2 PM Jun 1, a weekday after the calendar; Fri Jan 15 Tue Jan 19 (${got.join(' | ') || CASES.length + ' cases'})`);
       const dates = await F(page, ts => ts.map(t => { const p = window.B21Weather.plan(Date.parse(t)); return p.next; }), CASES.map(c => c[0]));
       ok(dates.join() === '2026-11-30,2026-11-30,2026-11-30,2027-01-05,2027-03-29,2027-04-07,2027-05-28,2027-06-01,2027-01-19', `and its dates (${dates.join()})`);
+      // 2026-27 as Weather had it in widgets/weather/calendar.js before it read the district's shared file: every weekday
+      // with no school, and the half days.
+      const NO_2627 = ['2026-08-17', '2026-08-18', '2026-09-07', '2026-09-21', '2026-10-12', '2026-10-28', '2026-11-03', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27',
+        '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-04', '2027-01-18', '2027-02-15',
+        '2027-03-22', '2027-03-23', '2027-03-24', '2027-03-25', '2027-03-26', '2027-04-06', '2027-05-07', '2027-05-31', '2027-06-18'];
+      const HALF_2627 = ['2026-09-30', '2027-02-18', '2027-05-20'];
+      const y2627 = await F(page, () => {
+        const off = [], half = [], W = window.B21Weather;
+        for (let t = Date.UTC(2026, 6, 1); t <= Date.UTC(2027, 5, 30); t += 864e5) {
+          const s = new Date(t).toISOString().slice(0, 10), d = new Date(t).getUTCDay();
+          if (d === 0 || d === 6) continue;
+          if (!W.plan(Date.parse(s + 'T12:00:00-06:00')).today) off.push(s);
+          if (W.hours(s)[1] === 11) half.push(s);
+        }
+        return { off, half };
+      });
+      ok(JSON.stringify(y2627.off) === JSON.stringify(NO_2627) && JSON.stringify(y2627.half) === JSON.stringify(HALF_2627),
+        `2026-27's weekdays with no school and half days are as they were (${y2627.off.filter(s => !NO_2627.includes(s)).concat(NO_2627.filter(s => !y2627.off.includes(s)).map(s => 'not ' + s)).join(', ') || y2627.off.length + ' days off'}; ${y2627.half.join(', ')})`);
+      // 2027-28 from the same file: Institute days before the first day, a day off and a break, e-learning, and a half day.
+      const y2728 = await F(page, ts => ts.map(t => window.B21Weather.plan(Date.parse(t)).next).concat(window.B21Weather.hours('2027-09-24').join('–')),
+        ['2027-08-13T15:00:00-05:00', '2027-11-18T15:00:00-06:00', '2028-03-20T15:00:00-05:00']);
+      ok(y2728.join() === '2027-08-18,2027-11-29,2028-03-22,8–11', `2027-28: after Fri Aug 13, Wed Aug 18 (Institute days Aug 16 and 17); after Thu Nov 18, Mon Nov 29; after Mon Mar 20, Wed Mar 22 (e-learning); Sep 24 a half day (${y2728.join()})`);
       const labels = await F(page, () => [window.B21Weather.label('2026-11-24', '2026-11-23'), window.B21Weather.label('2026-11-29', '2026-11-23'), window.B21Weather.label('2026-11-30', '2026-11-23')]);
       ok(labels.join(' | ') === 'Tue | Sun | Mon, Nov 30', `its name: “Tue” within 6 days, “Mon, Nov 30” from 7 (${labels.join(' | ')})`);
       const tier = f => F(page, f => { const a = window.B21Weather.advise([{ temp: f, feels: f, pop: 0 }]); return a.advice + ' ' + a.items.join(','); }, f);

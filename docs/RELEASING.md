@@ -169,3 +169,11 @@ Each one's README has the steps.
 - If the release answers a row in the tracker, update that row.
 - Remove the worktree, then its branch. GitHub deletes the branch there once main has it
   (.github/workflows/prune-branches.yml).
+
+## Once a year
+
+- **Each spring:** the district calendar in `widgets/ccsd21.js`. Check a draft year against the Board's final copy, and
+  add the next year once it's out. `node tools/release.js` warns once the last one ends in under 90 days. README,
+  "Calendar", has the steps.
+- **Each fall:** the emoji. Point `tools/emoji.js` at the newest emojibase-data, and build `sdk/emoji/` again.
+- **When Inter updates:** point `tools/build-inter.py` at the new files, and build both fonts again.

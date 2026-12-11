@@ -12,21 +12,22 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.11-1';
+const VERSION = '2026.12.11-3';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '80296b31';
+const BUILD = '10ddc114';
 const FILES = {
-  './': '3a3058b429183a79',
-  'index.html': '3a3058b429183a79',
-  'board.js': '6029db32cd075faa',
-  'board-words.js': '1de43759d6ce1b3f',
+  './': '28eb50eac612e85e',
+  'index.html': '28eb50eac612e85e',
+  'board.js': '23b1c25667e89432',
+  'board-words.js': '2e411ed0fafa4cd1',
   'sdk/board21.js': '36909c0c5a37160d',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '2e938e28c4a56c37',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '1623e0a06bd21e9a',
+  'widgets/registry.js': '5e4d3a7925832534',
   'widgets/cards.js': '926d1814a853eadd',
+  'widgets/ccsd21.js': '76d68de35734d70a',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
@@ -38,7 +39,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'ec4981a3a18de2f8',
+  'sdk/app.js': 'fb6f956fccaafdab',
   'sdk/app-words.js': 'd58b9cb252177b92',
   'sdk/emoji/picker.js': '9784499141a2d793',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -71,10 +72,9 @@ const FILES = {
   'widgets/stopwatch/words.js': '27f182155fc7c716',
   'widgets/task-timer/index.html': 'd5b58edb0a9961fd',
   'widgets/task-timer/words.js': '1107c68f88119afe',
-  'widgets/calendar/index.html': '59a2dd61c7d5e89c',
+  'widgets/calendar/index.html': '30003f37e4ffa4b6',
   'widgets/calendar/words.js': 'dee64e033488fad7',
   'widgets/calendar/cal-core.js': 'a4294a005c7669ae',
-  'widgets/calendar/ccsd21.js': '5c56b2d6a1c6cd87',
   'widgets/calendar/ics.js': '975865f63b69a2da',
   'widgets/calendar/links.js': '57fecf07cc94471c',
   'widgets/clock/index.html': 'f305690d3acbcf24',
@@ -123,8 +123,7 @@ const FILES = {
   'widgets/calculator/calc-engine.js': '08703d9439c65399',
   'widgets/calculator/fonts/InterItalic-21Board.woff2': '010ed49308b8e8d4',
   'widgets/calculator/fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'widgets/weather/index.html': '7e6b85be4974d3fa',
-  'widgets/weather/calendar.js': '6b801ee9abb6d70d',
+  'widgets/weather/index.html': '87c4c82f2e1dc7df',
   'widgets/weather/words.js': '93eb44062de46f5b',
   'widgets/sdk-playground/index.html': 'e2786cc4d77c26cc',
   'widgets/timer/app/': 'e1874cd3098aa1bf',
@@ -172,6 +171,7 @@ const SHELL_FILES = [
   'sdk/lab.html',
   'widgets/registry.js',
   'widgets/cards.js',          // the picture cards the Task Timer and First/Then share (any widget may load them)
+  'widgets/ccsd21.js',         // CCSD21's school years, which the Calendar and Weather share (any widget may load them)
   'widgets/pictures.js',       // the picture code the Player and First/Then share (any widget may load it)
   'manifest.webmanifest',
   'icons/icon-192.png',

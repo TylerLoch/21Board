@@ -1,5 +1,6 @@
 // Tests for the Calendar's date engine (widgets/calendar/cal-core.js), its .ics reader (ics.js), its links (links.js),
-// and the CCSD21 dates (ccsd21.js, checked by tools/ccsd21.js). Run: node tests/calendar-engine.js
+// and the CCSD21 dates (widgets/ccsd21.js, checked by tools/ccsd21.js, with tools/release.js's warning before they run
+// out). Run: node tests/calendar-engine.js
 // (plain asserts, no dependencies; prints passed / failed counts). It runs in America/Chicago, as the district does: it
 // starts itself again with TZ set when it isn't. Nothing reaches the Internet: every read gets a stand-in fetch.
 'use strict';
@@ -21,16 +22,17 @@ const eq = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(wan
 const yes = (cond, what) => { if (!cond) throw new Error(what); };
 
 // ---- The files, as the page loads them: cal-core.js, ics.js, and links.js as modules; ccsd21.js in a box with self.
-let Cal, Ics, Links, Tool, BLOCKS, loadError = '';
+let Cal, Ics, Links, Tool, Release, BLOCKS, loadError = '';
 try {
   Cal = require(path.join(DIR, 'cal-core.js'));
   Ics = require(path.join(DIR, 'ics.js'));
   Links = require(path.join(DIR, 'links.js'));
   Tool = require(path.join(ROOT, 'tools', 'ccsd21.js'));
-  const box = { self: {} }; vm.createContext(box); vm.runInContext(read('widgets/calendar/ccsd21.js'), box);
+  Release = require(path.join(ROOT, 'tools', 'release.js'));
+  const box = { self: {} }; vm.createContext(box); vm.runInContext(read('widgets/ccsd21.js'), box);
   BLOCKS = box.self.B21CCSD21;
 } catch (e) { loadError = e.message; }
-const need = () => { if (!Cal || !Ics || !Links || !Tool || !BLOCKS) throw new Error('not loaded: ' + loadError); };
+const need = () => { if (!Cal || !Ics || !Links || !Tool || !Release || !BLOCKS) throw new Error('not loaded: ' + loadError); };
 const D = s => Cal.parse(s);
 const ymd = d => d && Cal.ymd(d);
 // The engine's index of one window: the teacher's marks, CCSD21's blocks (the row on unless ccsd: false), and config.
@@ -43,36 +45,49 @@ const dayNumbered = (ix, n) => { for (let d = D('2026-08-01'); d <= D('2027-07-3
 
 (async () => {
   // ---- CCSD21 data: tools/ccsd21.js passes the shipped file, and finds each problem in a bad copy once ---------------
-  await test('tools/ccsd21.js passes the shipped CCSD21 dates, words.js, and Weather’s calendar.js', () => {
+  await test('tools/ccsd21.js passes the shipped CCSD21 dates and words.js', () => {
     need();
-    const r = Tool.check(read('widgets/calendar/ccsd21.js'), read('widgets/calendar/words.js'), read('widgets/weather/calendar.js'));
+    const r = Tool.check(read('widgets/ccsd21.js'), read('widgets/calendar/words.js'));
     eq(r.problems, [], 'problems');
-    eq(r.years, ['2026-27: Aug 19, 2026 to May 28, 2027. 174 school days. 14 days off and breaks. OK.'], 'years');
+    eq(['2026-27: Aug 19, 2026 to May 28, 2027. 174 school days. 14 days off and breaks. OK.', '2027-28: Aug 18, 2027 to May 25, 2028. 174 school days. 13 days off and breaks. OK.'].filter(y => !r.years.includes(y)), [], 'years');
   });
   await test('tools/ccsd21.js finds each problem in a bad copy once', () => {
     need();
-    const file = read('widgets/calendar/ccsd21.js'), words = read('widgets/calendar/words.js'), wx = read('widgets/weather/calendar.js');
+    const file = read('widgets/ccsd21.js'), words = read('widgets/calendar/words.js');
     const swap = (a, b) => { yes(file.includes(a), 'the copy has ' + a); return file.replace(a, b); };
     const block2025 = "  },\n  {\n    year: '2025-26',\n    source: 'test',\n    firstDay: '2025-08-20',\n    lastDay: '2026-05-29',\n    off: []\n  }\n];";
     const cases = [
-      ['a date that doesn’t exist', swap("'2026-09-21'", "'2026-09-31'"), null],
-      ['a day off outside July 1 to June 30', swap("'2027-06-18'", "'2027-07-02'"), null],
-      ['overlapping runs', swap("to: '2026-11-27'", "to: '2026-12-22'"), null],
-      ['a day off on a weekend', swap("{ day: '2026-10-28'", "{ day: '2026-10-31'"), null],
-      ['a first day on a Saturday', swap("firstDay: '2026-08-19'", "firstDay: '2026-08-22'"), null],
-      ['a last day inside a day off', swap("lastDay: '2027-05-28'", "lastDay: '2027-05-31'"), null],
-      ['a name with no words row', swap("name: 'laborDay'", "name: 'workersDay'"), null],
-      ['a block out of order', file.replace(/\n  }\n\];/, '\n' + block2025), null],
-      ['a last day that disagrees with Weather’s', swap("lastDay: '2027-05-28'", "lastDay: '2027-06-07'"), wx]
+      ['a date that doesn’t exist', swap("'2026-09-21'", "'2026-09-31'")],
+      ['a day off outside July 1 to June 30', swap("'2027-06-18'", "'2027-07-02'")],
+      ['overlapping runs', swap("to: '2026-11-27'", "to: '2026-12-22'")],
+      ['a day off on a weekend', swap("{ day: '2026-10-28'", "{ day: '2026-10-31'")],
+      ['a first day on a Saturday', swap("firstDay: '2026-08-19'", "firstDay: '2026-08-22'")],
+      ['a last day inside a day off', swap("lastDay: '2027-05-28'", "lastDay: '2027-05-31'")],
+      ['a name with no words row', swap("name: 'laborDay'", "name: 'workersDay'")],
+      ['a block out of order', file.replace(/\n  }\n\];/, '\n' + block2025)],
+      ['a staff day on a weekend', swap("staffDays: ['2026-08-17'", "staffDays: ['2026-08-15'")],
+      ['a staff day on the first day', swap("'2026-08-18'],", "'2026-08-19'],")]
     ];
     const off = [];
-    for (const [what, text, weather] of cases) {
-      const r = Tool.check(text, words, weather);
+    for (const [what, text] of cases) {
+      const r = Tool.check(text, words);
       if (r.problems.length !== 1) off.push(`${what}: ${r.problems.length} problems (${r.problems.join(' | ')})`);
     }
     eq(off, [], 'each bad copy');
-    const wxSaid = Tool.check(swap("lastDay: '2027-05-28'", "lastDay: '2027-06-07'"), words, wx).problems[0];
-    yes(/Weather’s calendar\.js says the last day is May 28, 2027\. Make the two agree\./.test(wxSaid), 'the Weather problem says what Weather has: ' + wxSaid);
+  });
+  await test('tools/release.js warns once the last block’s last day is under 90 days away', () => {
+    need();
+    const file = "self.B21CCSD21 = [{ year: '2026-27', lastDay: '2027-05-28' }, { year: '2027-28', lastDay: '2028-05-25' }];";
+    const warn = d => Release.calendarWarning(file, new Date(d + 'T12:00:00'));
+    eq([warn('2027-04-01'), warn('2028-02-25')], [null, null], 'none while the last block’s last day is 90 days or more away');
+    yes(/May 25, 2028/.test(warn('2028-02-26') || '') && /\b89 days\b/.test(warn('2028-02-26')), 'a warning at 89 days: ' + warn('2028-02-26'));
+    yes(/May 25, 2028/.test(warn('2028-06-01') || ''), 'and after it: ' + warn('2028-06-01'));
+  });
+  await test('2027-28: the first and last day, and Institute days before the first day show nothing', () => {
+    need();
+    const ix = ixOf(), fl = ix.firstLast(D('2027-11-30'));
+    eq([ymd(fl.first), ymd(fl.last)], ['2027-08-18', '2028-05-25'], 'first and last day');
+    eq([ix.ccsd(D('2027-08-16')).length, ix.ccsd(D('2027-08-17')).length], [0, 0], 'August 16 and 17');
   });
 
   // ---- 2026-27, from the district's Academic Calendar ---------------------------------------------------------------
