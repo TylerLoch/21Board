@@ -93,8 +93,13 @@ async function renamePage(p, name) {
   await p.click('#modal.open .btn.primary'); await p.waitForTimeout(250);
 }
 
-// Notes shows its text (with tappable links) until tapped; tap it, then type.
-async function fillNote(f, text) { const v = f.locator('#view'); if (await v.isVisible()) await v.click(); await f.locator('#t').fill(text); }
+// Notes shows its text (with tappable links) until tapped; tap it, then type. A window just opened is waited for. Notes
+// shows its text once the board has sent the note, and anything typed before then is lost.
+async function fillNote(f, text) {
+  await f.locator('#view:not(:empty), #t').filter({ visible: true }).first().waitFor();
+  const v = f.locator('#view'); if (await v.isVisible()) await v.click();
+  await f.locator('#t').fill(text);
+}
 
 // Pages for the widget dev window tests: a widget as an AI tool would make it, and stand-ins for how AI previews
 // show it (fetch the code, then document.write it or open it as a blob: URL) on another origin than the page.
