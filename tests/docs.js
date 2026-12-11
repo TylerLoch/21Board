@@ -38,7 +38,8 @@ function shipped() {
 // ---- 1. The privacy page's sites.
 // Named in the code but never contacted. Each needs its reason.
 const NOT_CONTACTED = {
-  'www.youtube-nocookie.com': 'the Player names it in a comment, as a choice for later'
+  'www.youtube-nocookie.com': 'the Player names it in a comment, as a choice for later',
+  'tylerloch.github.io': 'the widget dev window shows it as the SDK address for AI tools'
 };
 // In the table but not in the code.
 const NOT_IN_CODE = {
@@ -47,13 +48,13 @@ const NOT_IN_CODE = {
 const HOST = /https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
 const lineOf = (text, i) => text.slice(0, i).split('\n').length;
 
-// The sites in the page's table: every `host` in a table row of the section.
+// The sites in the page's table: every `host` in the first cell of a table row of the section.
 function tableSites(page) {
   const start = page.indexOf('## Sites 21Board contacts');
   if (start < 0) return null;
   const end = page.indexOf('\n## ', start + 3), sec = page.slice(start, end < 0 ? undefined : end);
   const sites = new Set();
-  for (const row of sec.split('\n').filter(l => l.startsWith('| '))) for (const m of row.matchAll(/`([a-z0-9-]+(?:\.[a-z0-9-]+)+)`/g)) sites.add(m[1]);
+  for (const row of sec.split('\n').filter(l => l.startsWith('| '))) for (const m of row.split('|')[1].matchAll(/`([a-z0-9-]+(?:\.[a-z0-9-]+)+)`/g)) sites.add(m[1]);
   return sites;
 }
 
@@ -83,12 +84,15 @@ test('docs/PRIVACY.md lists every site the shipped code names, and no site it dr
 test('a new site in the code, and a site the code dropped, each fail with its file and line', () => {
   const page = '# Privacy\n\n## Sites 21Board contacts\n\n| Site | When | What it sees |\n| --- | --- | --- |\n' +
     '| `boardapp.ccsd21.org` | Always | Its files. |\n| `api.weather.gov` | Weather | The place. |\n| `old.example.org` | Never | Nothing. |\n\n## Never\n';
-  const code = { 'widgets/demo/index.html': '<p>\n  fetch(\'https://api.weather.gov/points\');\n  fetch(\'https://new.example.org/x\');\n  // \'https://www.youtube-nocookie.com\'\n</p>\n' };
+  const code = { 'widgets/demo/index.html': '<p>\n  fetch(\'https://api.weather.gov/points\');\n  fetch(\'https://new.example.org/x\');\n  // \'https://www.youtube-nocookie.com\'\n  // \'https://tylerloch.github.io/21Board/sdk/board21.js\'\n</p>\n' };
   eq(privacyProblems(code, page), [
     'widgets/demo/index.html line 3 names “new.example.org”. Add it to docs/PRIVACY.md’s table: when 21Board contacts it, and what it sees.',
     'docs/PRIVACY.md lists “old.example.org”, but the shipped code no longer names it. Take its row out.'
   ], 'problems');
   eq(privacyProblems(code, '# Privacy\n'), ['docs/PRIVACY.md has no “Sites 21Board contacts” section.'], 'no section');
+  // A site named only in a row's When or What it sees isn't listed.
+  const named = page.replace('| Weather | The place. |', '| Weather, like `new.example.org` | The place. |');
+  eq(privacyProblems(code, named)[0], 'widgets/demo/index.html line 3 names “new.example.org”. Add it to docs/PRIVACY.md’s table: when 21Board contacts it, and what it sees.', 'a site in a later cell');
 });
 
 // ---- Results ----------------------------------------------------------------------------------------------------------

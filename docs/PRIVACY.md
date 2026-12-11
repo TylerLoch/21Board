@@ -8,10 +8,10 @@ Board Sync is on. 21Board has no servers and no accounts.
 - **This device.** The board, every page, and Board history live in the browser's storage for 21Board's address.
 - **The Google Drive folder,** with Board Sync on. 21Board writes files to a folder the teacher picks in Google Drive ›
   My Drive. ChromeOS syncs that folder. 21Board never talks to Google itself.
+- **21Board apps.** Each app, such as Name Picker, keeps its own work on the device, apart from the board.
 - **Files a teacher exports.** A `.21board` file goes where the teacher saves it.
 
-21Sketch and 21DocCam are the district's own apps. They keep their own work on the device. 21Board keeps only where
-their window is.
+21Sketch and 21DocCam are the district's own apps. 21Board keeps only where their window is, never their work.
 
 ## What can hold student information
 
@@ -20,18 +20,22 @@ their window is.
 - **Photos.** Pictures in a Player, a First/Then Board's My cards, the board's background photo, and the Photos folder
   inside the Drive folder.
 
-A *Blank template* leaves all of this out, so it's safe to share. Share the Drive folder only with people who should
-see it.
+A *Blank template* leaves out content, pins, and the background photo. It keeps page names and settings, such as a
+This or That question. Share the Drive folder only with people who should see it.
 
 ## How long it stays
 
 - Until the teacher deletes it, uses *Erase everything*, or the browser clears 21Board's data.
+- **An app's work** stays until *Reset…* in the app. *Erase everything* doesn't clear it.
 - **Board history** keeps the newest 20 versions, one an hour for 48 hours, the first and last of each day for 30
   days, and one a week for 12 weeks. Hours, days, and weeks count only when the board was used. A version the teacher
   saves stays until they delete it.
 - **Deleted pages** and **Recently unpinned** stay 30 days.
 - **Board history's copies in the Drive folder:** the newest 6, one an hour for 8 hours, one a day for 14 days, and
   one a week for 12 weeks, 60 at most. Saved versions stay. Each device thins its own.
+- **Each device's file in the Drive folder** is a full copy of the board. An unlinked device's file goes 60 days after
+  it left. A device no longer used leaves its file and its Board history copies until someone deletes them.
+- **A picture in Photos** that nothing uses is deleted after 7 days.
 - **Zones Check-In** clears each day when *Clear each day* is on.
 
 ## Sites 21Board contacts
@@ -43,15 +47,15 @@ Each site sees the device's Internet address. None gets the board.
 | `boardapp.ccsd21.org` | When 21Board starts, and every hour for updates | Requests for 21Board's own files. |
 | `static.ccsd21.org` | A teacher taps Help or *What's new?* | It opens in a new tab. |
 | `sketchapp.ccsd21.org` and `doccamapp.ccsd21.org` | A 21Sketch or 21DocCam window opens | The app, as if opened on its own. |
-| `www.youtube.com` | A Player shows a YouTube video or its title | The video's ID. YouTube's player also contacts Google's ad servers. |
-| `player.vimeo.com` and `vimeo.com` | A Player shows a Vimeo video or its title | The video's ID. The player is asked not to track. |
+| `www.youtube.com` | A Player shows a YouTube video or its title | The video's ID, the board's address, and the signed-in Google account. YouTube's player also contacts Google's ad servers. |
+| `player.vimeo.com` and `vimeo.com` | A Player shows a Vimeo video or its title | The video's ID, the board's address, and any signed-in Vimeo account. The player is asked not to track. |
 | `drive.google.com` and `docs.google.com` | A Player shows a Drive file, Slides, a Doc, a Sheet, a Drawing, or a Form | The file's ID and the signed-in Google account. |
-| `www.googleapis.com` | A Calendar window reads a public `calendar.google.com` link, every 6 hours while it shows | The calendar's ID and 21Board's key. |
+| `www.googleapis.com` | A Calendar window reads a public `calendar.google.com` link, every 6 hours while it shows | The calendar's ID, 21Board's key, and the board's address. |
+| `calendar.google.com` | A teacher taps *Download it* when a Calendar window can't read a Google calendar | It opens in a new tab. |
 | Any calendar site a teacher pastes | A Calendar window reads its `.ics` link, every 6 hours while it shows | The link and the board's address. |
-| `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `archive-api.open-meteo.com`, and `geocoding-api.open-meteo.com` | A Weather window shows, about once an hour | The place, or the name typed to find one. |
-| `api.weather.gov` | Weather, when Open-Meteo can't answer | The place. |
+| `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `archive-api.open-meteo.com`, and `geocoding-api.open-meteo.com` | A Weather window shows, about once an hour | The board's address, and the place or the name typed to find one. |
+| `api.weather.gov` | While a Weather window shows a US place, every 30 minutes for the weather now and every 5 for watches and warnings. The forecast too, when Open-Meteo can't answer | The place and the board's address. |
 | `open-meteo.com` | A teacher taps *Forecast from Open-Meteo* | It opens in a new tab. |
-| `tylerloch.github.io` | The test copy only | The test copy's own files. The widget dev window shows its SDK address to developers. |
 
 A link a teacher taps in Notes or To Do opens in a new tab, like any link.
 
