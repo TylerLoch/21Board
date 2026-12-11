@@ -1059,7 +1059,7 @@ itself, `board.js` section 13d, in Node with no browser: the rules, reading devi
 devices changing and merging one board. It takes a couple of minutes, and `tests/run.js` runs it as a suite too.
 For a deeper run, `MERGE_LANG` and `MERGE_OLD` make language changes and devices on the older release more common.
 `node tools/test-halves.js` runs the whole of `tests/run.js` as two halves at once, in about 40 minutes, and adds up
-the results. It takes a filter too. It won't start while another test run is going.
+the results. It takes a filter too. It won't start while 15 or more test runs are going.
 
 GitHub runs the whole of `tests/run.js` for every push, in 15 parts at once, in about 9 minutes. It installs the
 fonts the tests are written with, so text measures the same. `.github/fonts/` makes Inter the system font too, for text the board's own font doesn't draw.

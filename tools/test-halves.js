@@ -5,10 +5,9 @@
  *   node tools/test-halves.js              every suite
  *   node tools/test-halves.js "Lock:"      only the suites whose title has this text, as node tests/run.js "Lock:"
  *
- * The two take about 40 minutes. More at once can run a 16 GB machine with no swap out of memory. So it won't start
- * while another tests/run.js is running.
+ * At most 16 test runs share the machine (docs/RELEASING.md, step 4). So it won't start while 15 or more run.
  * Each half's log is tests/output/half-1.log and half-2.log. Failures print as they happen.
- * Exits 1 if a test fails or no suite runs. Exits 2 if another test run is going.
+ * Exits 1 if a test fails or no suite runs. Exits 2 if 15 or more test runs are going.
  */
 'use strict';
 const { spawn, spawnSync } = require('child_process');
@@ -38,7 +37,7 @@ function testRuns() {
     return r.stdout.split('\n').filter(Boolean).length;
   }
 }
-if (testRuns()) { console.error('test-halves: another test run is going. Wait for it to finish.'); process.exit(2); }
+if (testRuns() > 14) { console.error('test-halves: 15 or more test runs are going. Wait for some to finish.'); process.exit(2); }
 
 fs.mkdirSync(OUT, { recursive: true });
 const t0 = Date.now();

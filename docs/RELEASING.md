@@ -108,8 +108,12 @@ node tools/ci-wait.js
 It prints each part and every failure. Before a failure counts, rerun its suite alone with
 `node tests/run.js "<suite title>"`.
 
-`node tools/test-halves.js` runs everything on this machine instead, in about 40 minutes. Never run more than two test
-processes at once. The machine has 16 GB and no swap.
+`node tools/test-halves.js` runs everything on this machine instead, in two parts. To go faster, run
+`PART=k/12 node tests/run.js` for each k from 1 to 12, all at once. That takes about 20 minutes.
+
+Other builds may be testing on the same machine. Count test processes with `pgrep -fc '^node tests/run.js'`, and
+start one only while fewer than 16 run. Run at most 4 of your own at once. A whole run in 12 parts waits until 4 or
+fewer run.
 
 ## 5. Merge
 
