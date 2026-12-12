@@ -1,6 +1,9 @@
-# Runs the whole of tests/run.js on every push, in 15 parts at once. tools/ci-wait.js waits for it and prints the
-# failures. To change the number of parts, change the list under matrix. PART reads the count from it.
-# Started by hand with words_record, it also records the board's words. tests/recorder.js has the details.
+# Runs tests/quick.js, then the whole of tests/run.js in 15 parts at once, on every push. The parts start only once the
+# quick checks pass. A push whose files already passed skips the parts, such as main after a --no-ff merge of a tested
+# branch, or a change to docs/whats-new/ alone (tools/ci-tested.js). A run started by hand, or run again, never skips.
+# tools/ci-wait.js waits for it and prints the failures. To change the number of parts, change the list under matrix.
+# PART reads the count from it. Started by hand with words_record, it also records the board's words.
+# tests/recorder.js has the details.
 name: Tests
 
 on:
@@ -21,8 +24,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  quick:
+    name: Quick checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.tested.outputs.run }}
+    steps:
+      # The last 30 commits, to find one whose files differ only in docs/whats-new/.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 30
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # If this step breaks, the parts run.
+      - name: Find a run that tested the same files
+        id: tested
+        if: github.event_name == 'push' && github.run_attempt == '1'
+        continue-on-error: true
+        run: node tools/ci-tested.js
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Quick checks
+        run: node tests/quick.js
+
   test:
     name: Part ${{ matrix.part }}
+    needs: quick
+    if: needs.quick.outputs.tested == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:

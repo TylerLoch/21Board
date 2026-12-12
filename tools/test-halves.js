@@ -7,7 +7,8 @@
  *
  * At most 16 test runs share the machine (docs/RELEASING.md, step 4). So it won't start while 15 or more run.
  * Each half's log is tests/output/half-1.log and half-2.log. Failures print as they happen.
- * Exits 1 if a test fails or no suite runs. Exits 2 if 15 or more test runs are going.
+ * Exits 1 if a test fails or no check runs. Exits 2 for --help or an unknown option, if 15 or more test runs are going,
+ * or if tests/run.js stops at the start, as it does for a title that matches no suite.
  */
 'use strict';
 const { spawn, spawnSync } = require('child_process');
@@ -17,6 +18,11 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'tests', 'output');
 const args = process.argv.slice(2);
+const USAGE = `node tools/test-halves.js             every suite, in two halves at once
+node tools/test-halves.js "<words>"   only the suites whose title has those words
+node tools/test-halves.js --verbose   every check, not only the failures`;
+const option = args.find(a => (a.startsWith('--') && a !== '--verbose') || a === '-h');
+if (option) { console.error((['--help', '-h'].includes(option) ? '' : `tools/test-halves.js has no ${option}.\n`) + USAGE); process.exit(2); }
 
 // Counts node processes running tests/run.js, with any node options and from any folder. pgrep -f would also count
 // a shell that only mentions it.
@@ -50,14 +56,18 @@ const half = k => new Promise(resolve => {
   // A relative path, so pgrep -f "node tests/run.js" finds it.
   const p = spawn(process.execPath, ['tests/run.js', ...args], { cwd: ROOT, env: { ...process.env, PART: `${k}/2` } });
   kids.add(p);
-  let suite = '', summary = null;
+  let suite = '', summary = null, skips = 0, said = '';
+  const skippedIn = new Set();
   // Each stream has its own buffer, so a line from one never joins a line from the other. Only stdout has titles.
   const reader = titles => {
     let rest = '', prev = '';
     const line = s => {
-      const m = titles && /^(\d+) passed, (\d+) failed$/.exec(s);
+      const m = titles && /^(\d+) passed, (\d+) failed$/.exec(s), n = titles && /^(\d+) skipped$/.exec(s);
       if (m) summary = { passed: +m[1], failed: +m[2] };
+      else if (n) skips = +n[1];
       else if (titles && prev === '' && /^\S/.test(s)) suite = s;   // run.js prints each title after a blank line
+      else if (titles && s.startsWith('  - skipped: ')) skippedIn.add(suite);
+      if (!titles) said += s + '\n';
       prev = s;
       if (s.includes('✗ FAIL')) console.log(`[half ${k}] ${suite}\n[half ${k}] ${s.trim()}`);
     };
@@ -69,21 +79,24 @@ const half = k => new Promise(resolve => {
   const out = reader(true), err = reader(false);
   p.stdout.setEncoding('utf8').on('data', out.take);
   p.stderr.setEncoding('utf8').on('data', err.take);
-  p.on('close', code => { kids.delete(p); out.end(); err.end(); log.end(); resolve({ k, code, summary }); });
+  p.on('close', code => { kids.delete(p); out.end(); err.end(); log.end(); resolve({ k, code, summary, skips, skippedIn, said }); });
 });
 
 (async () => {
   console.log('Running tests/run.js in two halves. Logs: tests/output/half-1.log, half-2.log');
   const results = await Promise.all([half(1), half(2)]);
+  // Both halves stopped at the start, as for a title that matches no suite: what tests/run.js said, once.
+  if (results.every(r => r.code === 2 && !r.summary)) { process.stderr.write(results[0].said); process.exit(2); }
   let passed = 0, failed = 0, broken = false;
+  const skippedIn = new Set(results.flatMap(r => [...r.skippedIn])), skips = results.reduce((a, r) => a + r.skips, 0);
   for (const r of results) {
     if (!r.summary) { broken = true; console.log(`Half ${r.k}: stopped before the end (exit ${r.code}). See tests/output/half-${r.k}.log.`); continue; }
     passed += r.summary.passed; failed += r.summary.failed;
     console.log(`Half ${r.k}: ${r.summary.passed} passed, ${r.summary.failed} failed`);
   }
   console.log(`\n${passed} passed, ${failed} failed in ${Math.round((Date.now() - t0) / 60e3)} min`);
-  // A filter that matches no suite tests nothing.
+  if (skips) console.log(`${skips} skipped\n` + [...skippedIn].map(t => '  ' + t).join('\n'));
   const none = !broken && !passed && !failed;
-  if (none) console.log(args[0] ? `No suite has “${args[0]}” in its title.` : 'No suites ran.');
+  if (none) console.log('No checks ran.');
   process.exit(failed || broken || none ? 1 : 0);
 })();

@@ -1,5 +1,5 @@
 /*
- * What every suite shares: ok(), the page helpers, the fixtures, and the stand-in sites.
+ * What every suite shares: ok(), skip(), the page helpers, the fixtures, and the stand-in sites.
  * tests/run.js loads it, and each file in tests/suites/ takes the names it uses.
  */
 'use strict';
@@ -13,7 +13,7 @@ const OUT = path.join(__dirname, 'output') + path.sep;
 fs.mkdirSync(OUT, { recursive: true });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.21board': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.icc': 'application/vnd.iccprofile', '.pdf': 'application/pdf' };
 
-let fails = 0, passes = 0, SUITE = '';
+let fails = 0, passes = 0, skips = 0, SUITE = '';
 // On GitHub, each failure is also an annotation, so it shows on the run's page.
 const ghEscape = (x, prop) => {
   const s = String(x).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
@@ -21,10 +21,28 @@ const ghEscape = (x, prop) => {
 };
 // Only failures print, unless --verbose: a suite's checks pass by the hundred, and someone has to read the output.
 const VERBOSE = process.argv.includes('--verbose');
+// tests/run.js runs each suite in a store of its own. A check that comes after its suite ended was left waiting. If it
+// fails, it fails in the suite running then, and names its own. A suite stopped for running too long has failed
+// already, so its late checks don't count.
+const RUNNING = new (require('async_hooks').AsyncLocalStorage)();
+const lateFrom = () => { const s = RUNNING.getStore(); return s && s.done ? s : null; };
 const ok = (cond, msg) => {
+  const late = lateFrom();
+  if (late && (late.stopped || cond)) return;
+  if (late) msg = `late, after “${late.title}” ended: ${msg}`;
   if (cond) passes++; else fails++;
   if (!cond || VERBOSE) console.log((cond ? '  ✓ ' : '  ✗ FAIL ') + msg);
   if (!cond && process.env.GITHUB_ACTIONS) console.log(`::error title=${ghEscape(SUITE, true)}::${ghEscape(msg)}`);
+};
+// A check that can't run on this machine, such as one that needs Xvfb. It's counted apart. GitHub has all a suite
+// needs, so there a skip fails.
+const skip = why => {
+  const late = lateFrom();
+  if (late && late.stopped) return;
+  if (process.env.GITHUB_ACTIONS) return ok(false, 'skipped: ' + why);
+  if (late) why = `late, after “${late.title}” ended: ${why}`;
+  skips++;
+  console.log('  - skipped: ' + why);
 };
 let BASE;
 
@@ -1377,10 +1395,10 @@ const TESTS_DIR = __dirname;
 // For tests/run.js: the board's address once its server is up, the suite running, and the counts so far.
 const setBase = b => { BASE = b; };
 const setSuite = t => { SUITE = t; };
-const counts = () => ({ passes, fails });
+const counts = () => ({ passes, fails, skips });
 
 module.exports = {
-  chromium, http, fs, path, ROOT, OUT, TYPES, ghEscape, VERBOSE, ok, freeBoard, openSettings, setTheme, lockBoard,
+  chromium, http, fs, path, ROOT, OUT, TYPES, ghEscape, VERBOSE, ok, skip, freeBoard, openSettings, setTheme, lockBoard,
   unlockBoard, setCornerClock, renamePage, fillNote, DEV_WIDGET, AWAY, DEV_ROUTES, DRIVE_PICK, CLOCK, setClock,
   driveDevice, readFolder, fileText, putText, readPhotos, addPhotos, ownFile, deliver, dupFolder, seedFolder,
   setUpSync, setupStep, setupSaid, SHORT, syncWaits, nameDevice, linkFolder, syncNow, shownBoard, sorted, sameBoards, notesText,
@@ -1393,5 +1411,5 @@ module.exports = {
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts
+  stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, RUNNING
 };

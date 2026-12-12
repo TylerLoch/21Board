@@ -2,7 +2,7 @@
 'use strict';
 module.exports = T => {
   const {
-    chromium, http, fs, path, ROOT, OUT, TYPES, ok, freeBoard, openSettings, setTheme, lockBoard, unlockBoard,
+    chromium, http, fs, path, ROOT, OUT, TYPES, ok, skip, freeBoard, openSettings, setTheme, lockBoard, unlockBoard,
     setCornerClock, fillNote, release, marked, boardUp, endWelcome, TESTS_DIR, BASE, stubVideos, stubWeather, ytShow, ytMenu, WXT, VID
   } = T;
   return [
@@ -354,7 +354,6 @@ module.exports = T => {
   // the full Chromium (for its headless mode) isn't there.
   ['Opens maximized: a real app window (Chrome under Xvfb, installed and launched with CDP’s PWA domain; maximize() with the DevTrial flag, under Xvfb and in Chrome’s headless mode)', async () => {
     const os = require('os'), { spawn } = require('child_process');
-    const skip = why => console.log('  - skipped: ' + why);
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const errors = [];
     const corner = v => !!v.right && v.right.right <= v.iw && v.right.right >= v.iw - 30 && v.right.bottom <= v.ih && v.right.bottom >= v.ih - 30;   // (▦ in the window's corner)

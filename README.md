@@ -246,18 +246,24 @@ tools/wordy.js          Finds the words still written in board.js, for tools/wor
 tools/words-left.json   Words in board.js with no row. It stays empty.
 tools/ccsd21.js         Checks CCSD21's school years. See Calendar.
 tools/emoji.js          Builds sdk/emoji/ from emojibase-data and tools/emoji-school.js, the School tab's pictures and words
+tools/vendor.js         Lists the third-party files and their hashes. See Third-party files.
 tools/make-glossary.py  Builds docs/GLOSSARY.md and tools/glossary.json from one list
 tools/test-halves.js    Runs tests/run.js as two halves at once. See Tests.
 tools/ci-wait.js        Waits for GitHub to test a push and prints the failures. See Tests.
+tools/ci-tested.js      Finds a GitHub run that already tested the same files. See Tests.
+tools/flakes.js         Shows which suites fail on GitHub, and how often. See Tests.
 tools/release-workflow.js  Builds, reviews, and fixes a release with Claude Code. See docs/RELEASING.md.
 tools/release-name.js   Names a release's run after the release, and checks the script runs. See docs/RELEASING.md.
 tests/run.js            Runs the browser tests. See Tests.
+tests/quick.js          Runs the checks that need no browser, in about 10 seconds. See Tests.
 tests/words.js          The Node test of the words tables and the SDK's words engine
 tests/calendar-engine.js  The Node test of the Calendar's dates, .ics reader, and links
 tests/suites/<area>.js  The browser tests, one file per area, such as calculator.js or board-sync.js
 tests/lib.js            What the suites share: ok(), page helpers, fixtures, and stand-in sites
+tests/titles.js         How typed words match a suite's title, for tests/run.js and tools/flakes.js
 tests/timings.json      How long each suite takes, to split the tests evenly
 .github/workflows/tests.yml  Runs the tests on GitHub for every push. See Tests.
+.github/workflows/vendor.yml  Asks npm each month for newer third-party versions. See Third-party files.
 ```
 
 ### Included widgets
@@ -1038,15 +1044,23 @@ opened, and keep their layout as it looks on that screen. The code is section **
 
 ```bash
 npm install --no-save playwright && npx playwright install chromium
-node tests/run.js            # all suites
-node tests/run.js offline    # only the suites whose title contains "offline"
-node tests/run.js offline --verbose   # every check, not only the failures
+node tests/run.js                    # all suites
+node tests/run.js weather            # only the suites whose title has "weather"
+node tests/run.js "Board history"    # only that suite, since it's a whole title
+node tests/run.js weather --verbose  # every check, not only the failures
+node tests/quick.js                  # the checks that need no browser, before each push
 ```
 
 Each suite prints its failures and how many checks passed. The suites are in `tests/suites/`, one file per area,
 and `tests/run.js` runs every file there. A new suite goes in its area's file. A new area gets a file of its own.
 `WORDS_RECORD=1` saves every text the board shows, per suite, to `tests/output/words-seen/`. `node tools/words-seen.js`
 compares two runs.
+
+A typed ' matches a title's ’, and " matches “ and ”. Words that match no title stop the run and show the closest
+titles. Each suite may run three times its time in `tests/timings.json`, and at least 10 minutes. Then it fails, its
+windows close, and the next suite starts. `TEST_LIMIT=<minutes>` sets one limit for every suite, and `TEST_LIMIT=0`
+turns it off. A check that fails after its suite ended still fails, and names its suite. A stopped suite's late
+checks don't count. The *Test runner* suite checks these rules on the suites in `tests/fixtures/runner/`.
 
 The *District apps* suite uses stand-ins for 21Sketch and 21DocCam. The *Video Player* and *Player* suites use
 stand-ins for YouTube, Google Drive, Google Slides, and Vimeo. The *Weather* suites answer for Open-Meteo and the
@@ -1055,22 +1069,38 @@ calendar links, Google's Calendar API, and `keys.json`. The tests never reach th
 
 The second *Opens maximized* suite installs 21Board as an app in a real Chrome window, on an Xvfb screen of its own,
 and in Chrome's headless mode. It needs Xvfb, the package with `xvfb-run`, and the full Chromium that `npx
-playwright install chromium` brings. If either is missing, it says *skipped* and goes on.
+playwright install chromium` brings. If either is missing, it says *skipped* and goes on. The count says how many
+checks were skipped. On GitHub, a skip fails.
 
 The *Board Sync* suites play two or three devices sharing a Google Drive folder, in scenarios numbered 1 to 61. Each
 device is a browser profile of its own. The tests bring files from one device's folder to another's as Google Drive
 would: late, cut short, out of order, or twice, with clocks that disagree. `node tests/merge.js` tests the merge
 itself, `board.js` section 13d, in Node with no browser: the rules, reading device files, and a randomized run of
-devices changing and merging one board. It takes a couple of minutes, and `tests/run.js` runs it as a suite too.
+devices changing and merging one board. It takes about 4 minutes on up to 4 of the machine's cores, and
+`tests/run.js` runs it as a suite too. `MERGE_THREADS` sets another number of cores.
 For a deeper run, `MERGE_LANG` and `MERGE_OLD` make language changes and devices on the older release more common.
 `node tools/test-halves.js` runs the whole of `tests/run.js` as two halves at once, in about 40 minutes, and adds up
 the results. It takes a filter too. It won't start while 15 or more test runs are going.
 
-GitHub runs the whole of `tests/run.js` for every push, in 15 parts at once, in about 9 minutes. It installs the
+GitHub runs the whole of `tests/run.js` for every push, in 15 parts at once, in about 15 minutes. It installs the
 fonts the tests are written with, so text measures the same. `.github/fonts/` makes Inter the system font too, for text the board's own font doesn't draw.
-`node tools/ci-wait.js` waits for the pushed commit's run, then prints each part and every failure. It prints nothing
-while it waits. It needs the GitHub CLI, `gh`. Add `--save-timings` to save how long each suite took to
-`tests/timings.json`. `PART=k/n` uses those times to give each part about the same work.
+First it runs `node tests/quick.js`, and the parts start only once that passes. A push whose files already passed
+skips the parts, such as main after a merge of a tested branch, or a change to `docs/whats-new/` alone.
+`tools/ci-tested.js` finds the run that tested them. A run started by hand, or run again, never skips.
+`node tools/ci-wait.js` waits for the pushed commit's run, then prints each part and every failure, or the quick
+checks' failures, or the run that already tested the files. It prints nothing while it waits. It needs the GitHub
+CLI, `gh`. Add `--save-timings` to save how long each suite took in that run to
+`tests/timings.json`, in place of the old times. It says when the file is out of date. `PART=k/n` uses those times to
+give each part about the same work.
+
+`node tests/quick.js` runs the checks that need no browser, all at once, in about 10 seconds. They cover the release
+stamp, the built files, the words, the third-party files, and the Calculator's and Calendar's engines. Most of them run
+in a suite too.
+
+`node tools/flakes.js` reads the logs of the GitHub runs that failed in the last 30 days, and lists each suite by how
+many runs it failed in, with each failure and its log. A suite that failed in three or more needs fixing. After a
+failure, `tools/ci-wait.js` says how often that suite failed before. Nothing is saved in the repo. GitHub keeps each
+failure with its run.
 
 `node tests/calc-engine.js` tests the Calculator's math in Node, with the answers Desmos gave. It runs as a suite too.
 
@@ -1126,7 +1156,9 @@ Full screen is hidden where the browser doesn't support it. Noise Meter works in
   a, b, n, and x, and the word "of" in all four languages. About 5 KB.
 
 **For IT:** The tool checks each original's SHA-256 before it builds. `tools/build-inter.py --check` rebuilds and
-compares the bytes.
+compares the bytes. `node tools/vendor.js` lists every third-party file, its version, license, and source, and the
+SHA-256 of each file kept as it came. `--check` fails if one changed, and the tests run it. `--outdated` asks npm for a
+newer PDF.js or emojibase-data, and `.github/workflows/vendor.yml` runs it on the 1st of each month.
 
 ## License
 

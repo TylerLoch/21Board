@@ -1690,6 +1690,11 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
+  ['Third-party files: every one listed, with its hash (tools/vendor.js --check)', async () => {
+    const r = require('child_process').spawnSync(process.execPath, [path.join(ROOT, 'tools', 'vendor.js'), '--check'], { encoding: 'utf8', timeout: 60e3 });
+    for (const line of String(r.stdout || '').split('\n').filter(l => /^  /.test(l)).slice(0, 20)) console.log('   ' + line.trim());
+    ok(r.status === 0, `tools/vendor.js --check: ${String(r.stdout || r.stderr || '').trim().split('\n').pop()}`);
+  }],
   ['SDK: Board21.pdf() (loaded once on first use, in any widget; read() keeps a PDF up to 10 MB whole and turns away a bigger one, a picture, and an empty file; open() counts, sizes, and draws pages, never over 16,777,216 pixels; a password and a broken PDF; four stand-ins for built-ins an older browser lacks)', async (browser) => {
     const errors = [], b64 = n => fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', n)).toString('base64');
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
