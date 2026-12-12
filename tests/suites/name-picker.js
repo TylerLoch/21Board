@@ -326,11 +326,13 @@ module.exports = T => {
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await page.waitForTimeout(500); await freeBoard(page);
-    await page.evaluate(() => window.__board21.openWidget('name-picker')); await page.waitForTimeout(1000);
+    await page.evaluate(() => window.__board21.openWidget('name-picker'));
     let np = page.frameLocator('.win[data-ikey="name-picker:1"] iframe');
     const saved = () => page.evaluate(() => window.__board21.state.data.get('name-picker:1') || null);
+    // (Typed once the window is up: it has saved its settings, and its list is there.)
+    const up = await eventually(async () => (await page.evaluate(() => (window.__board21.state.conf.get('name-picker:1') || {}).style)) === 'wheel' && await np.locator('#list').isVisible());
     await np.locator('#list').fill('Emma\nLiam\nEmma');
-    ok(await eventually(async () => ((await saved()) || { names: [] }).names.join() === 'Emma,Liam,Emma'), 'the list is saved as it is typed, both Emmas in it, without pressing Done');
+    ok(up && await eventually(async () => ((await saved()) || { names: [] }).names.join() === 'Emma,Liam,Emma'), 'the list is saved as it is typed, both Emmas in it, without pressing Done');
     await page.waitForTimeout(300); await page.reload(); await boardUp(page);
     np = page.frameLocator('.win[data-ikey="name-picker:1"] iframe');
     ok(await eventually(async () => await np.locator('#status').textContent() === '3 of 3 left'), 'after the page is loaded again the list is still there (3 of 3 left)');
@@ -445,7 +447,7 @@ module.exports = T => {
     // ---- Nothing runs between picks, and a show ends when the page can't be seen.
     await idle(); await page.waitForTimeout(300);
     const c0 = await inFrame(() => window.__calls);
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(1500);   // (nothing may run in this span)
     ok(await inFrame(() => window.__calls) === c0, `nothing runs between picks: no timers or animation frames (${await inFrame(() => window.__calls) - c0})`);
     await pickNow();
     await inFrame(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
@@ -1077,7 +1079,7 @@ module.exports = T => {
     await page.screenshot({ path: OUT + 'name-picker-groups-6.png' });
     // Nothing runs between shows.
     await page.waitForTimeout(300);
-    let c0 = await inFrame(() => window.__calls); await page.waitForTimeout(1200);
+    let c0 = await inFrame(() => window.__calls); await page.waitForTimeout(1200);   // (nothing may run in this span)
     ok(await inFrame(() => window.__calls) === c0, 'nothing runs after the show: no timers or animation frames');
 
     // ---- Shuffle again starts from the groups on screen; a tap skips to the end; Quick halves the show.
@@ -1708,7 +1710,7 @@ module.exports = T => {
     let fl = await fitLook();
     ok(!fl.bad.length && fl.sizes.length === 1, `every spot apart, every name in its spot and one size, the lines meeting their spots (${fl.sizes.join()}; ${fl.bad.slice(0, 3).join('; ') || 'ok'})`);
     await page.screenshot({ path: OUT + 'name-picker-bracket-24.png' });
-    let c0 = await inFrame(() => window.__calls); await page.waitForTimeout(1200);
+    let c0 = await inFrame(() => window.__calls); await page.waitForTimeout(1200);   // (nothing may run in this span)
     ok(await inFrame(() => window.__calls) === c0 && !(await quiet()), 'nothing runs after the show: no timers, animation frames, or animations');
 
     // ---- Taps: only a spot in a ready match counts. The winner slides on, the other dims.
@@ -2978,7 +2980,7 @@ module.exports = T => {
     ok(!bad.length && clicks >= 15, `with Sound on, the wheel clicks as the pegs pass (${clicks} clicks, at most about 30 a second) and a chime ends the spin`);
     await page.waitForTimeout(300);
     const c0 = await inFrame(page, () => window.__calls);
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(1500);   // (nothing may run in this span)
     ok(await inFrame(page, () => window.__calls) === c0, `nothing runs between picks: no timers or animation frames (${await inFrame(page, () => window.__calls) - c0})`);
     await menu(page, 'sound'); await menu(page, 'quick');
 
@@ -3205,21 +3207,31 @@ module.exports = T => {
     };
     // The window's content at w × h (its title bar is 40 px).
     const size = (p, w, h) => p.evaluate(([ik, w, h]) => { window.__board21.setMaximized(ik, false); window.__board21.setRect(ik, { x: 30, y: 30, w, h: h + 40 }); }, [IK, w, h]);
-    // What the light does, as it happens: every tile it lights ("hot"), and every winner it stops on ("lock"), with
-    // whether that tile was crossed out then and the number on its badge. (Watched again after the style starts again.)
+    // What the light does, as it happens: every tile it lights ("hot") and leaves ("cool"), and every winner it stops on
+    // ("lock"), with whether that tile was crossed out then and the number on its badge. Each says which frame it came
+    // in (b), and a stop says which tiles were still lit when that frame ended, and which were still in the draw (free:
+    // not crossed out, not stopped on). (Watched again after the style starts again.)
     const spy = p => inFrame(p, () => {
       const grid = document.querySelector('.spotlight-grid');
       if (!grid || window.__spyOn === grid) { window.__spot = []; return !!grid; }
       window.__spyOn = grid; window.__spot = [];
+      const at = el => Array.prototype.indexOf.call(grid.querySelectorAll(':scope > .spotlight-tile'), el);
+      let b = 0;
       new MutationObserver(list => {
+        b++;   // (one call for each frame that changed a tile)
+        const locks = [];
         for (const m of list) {
           const el = m.target;
           if (!el.classList.contains('spotlight-tile')) continue;
-          const was = (m.oldValue || '').split(' '), i = Array.prototype.indexOf.call(el.parentNode.querySelectorAll(':scope > .spotlight-tile'), el);
+          const was = (m.oldValue || '').split(' '), i = at(el);
           const got = c => el.classList.contains(c) && !was.includes(c);
-          if (got('spotlight-hot')) window.__spot.push({ e: 'hot', i, done: el.classList.contains('spotlight-done') });
-          if (got('spotlight-locked')) window.__spot.push({ e: 'lock', i, badge: el.querySelector('.spotlight-badge').textContent });
+          if (got('spotlight-hot')) window.__spot.push({ e: 'hot', i, b, done: el.classList.contains('spotlight-done') });
+          if (!el.classList.contains('spotlight-hot') && was.includes('spotlight-hot')) window.__spot.push({ e: 'cool', i, b });
+          if (got('spotlight-locked')) { const l = { e: 'lock', i, b, badge: el.querySelector('.spotlight-badge').textContent }; window.__spot.push(l); locks.push(l); }
         }
+        const lit = [...grid.querySelectorAll(':scope > .spotlight-hot:not(.spotlight-locked)')].map(at);   // (a winner can keep its class)
+        const free = [...grid.querySelectorAll(':scope > .spotlight-tile:not(.spotlight-done):not(.spotlight-locked)')].map(at);
+        for (const l of locks) { l.lit = lit; l.free = free; }
       }).observe(grid, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
       return true;
     });
@@ -3247,13 +3259,21 @@ module.exports = T => {
     // Checks a finished pick against what was saved: the light stopped on exactly the saved winners, in order (and,
     // unless it was cut short, it was on each one just before it stopped); it never lit a crossed-out tile; the cards
     // show the winners in order, numbered when there are several; with No repeats the earlier picks are crossed out.
+    // (On a busy machine one frame can run both the light's hop onto a winner and its stop 30 ms later, so that tile is
+    // never drawn lit. Then that same frame takes the light off the tile it was on, or the light comes from the winner it
+    // stopped on last when this winner was the only name left in the draw. No other tile is left lit.)
     const landed = async (p, st, { skipped = false } = {}) => {
       const ev = await seen(p), s = await stage(p), bad = [];
       const want = st.picked.map(n => st.names.indexOf(n));
       const locks = ev.filter(e => e.e === 'lock');
       if (locks.map(e => e.i).join() !== want.join()) bad.push(`stopped on ${locks.map(e => st.names[e.i]).join(',')} not ${st.picked.join(',')}`);
       if (want.length > 1 && locks.map(e => e.badge).join() !== want.map((_, j) => j + 1).join()) bad.push(`badges ${locks.map(e => e.badge).join(',')}`);
-      if (!skipped) locks.forEach(l => { const k = ev.indexOf(l), hot = ev.slice(0, k).filter(e => e.e === 'hot').pop(); if (!hot || hot.i !== l.i) bad.push(`it stopped on ${st.names[l.i]} without lighting it first`); });
+      if (!skipped) locks.forEach(l => {
+        const k = ev.indexOf(l), before = ev.slice(0, k), hot = before.filter(e => e.e === 'hot').pop();
+        const left = !!hot && ((!l.free.length && before.some(e => e.e === 'lock' && e.i === hot.i)) || ev.some(e => e.e === 'cool' && e.i === hot.i && e.b === l.b));
+        const oneFrame = left && hot.i !== l.i && !l.lit.length;
+        if (!hot || (hot.i !== l.i && !oneFrame)) bad.push(`it stopped on ${st.names[l.i]} without lighting it first${hot && hot.i !== l.i ? ` (the light was on ${st.names[hot.i]}${l.lit.length ? `, still lit: ${l.lit.map(i => st.names[i]).join(',')}` : ''})` : ''}`);
+      });
       if (ev.some(e => e.e === 'hot' && e.done)) bad.push('it lit a crossed-out tile');
       if (s.cards.map(c => c.name).join() !== st.picked.join()) bad.push(`cards ${s.cards.map(c => c.name).join(',')}`);
       if (want.length > 1 && s.cards.map(c => c.num).join() !== want.map((_, j) => j + 1).join()) bad.push(`card numbers ${s.cards.map(c => c.num).join(',')}`);
@@ -3298,7 +3318,7 @@ module.exports = T => {
     ok(s.cards.length === 1 && s.cards[0].fs > winTile.fs * 2 && s.cards[0].r.w > winTile.r.w, `its tile grows into a big name card (${Math.round(s.cards[0].fs)} px, the tile ${Math.round(winTile.fs)} px)`);
     await page.waitForTimeout(300);
     let c0 = await inFrame(page, () => window.__calls);
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(1500);   // (nothing may run in this span)
     ok(await inFrame(page, () => window.__calls) === c0, `then nothing runs: no timers or animation frames (${await inFrame(page, () => window.__calls) - c0})`);
 
     // ---- Five winners: one light collects them in turn, numbered, in about 6 s. Last pick's winner is crossed out.
@@ -3314,7 +3334,7 @@ module.exports = T => {
     // ---- A tap skips: the result at once, and nothing left running. (A tap in the first moment doesn't count.)
     await spy(page);
     let was = (await saved(page)).pickId;
-    await np(page).locator('#go').click(); await np(page).locator('#go').click();
+    await np(page).locator('#go').dblclick();   // (two taps in one action, so they stay quick on a slow machine)
     await eventually(async () => (await saved(page)).pickId !== was, 3000);
     st = await saved(page);
     ok(await showing(page) && st.pickId !== was, 'a double tap picks once, and the show goes on');
@@ -3322,7 +3342,7 @@ module.exports = T => {
     await np(page).locator('#stage').click(); await page.waitForTimeout(120);
     bad = await landed(page, st, { skipped: true });
     ok(!(await showing(page)) && !bad.length && (await saved(page)).pickId === st.pickId, `a tap on the stage after that ends the show at once, on the saved winners (${st.picked}; ${bad.join('; ') || 'ok'})`);
-    c0 = await inFrame(page, () => window.__calls); await page.waitForTimeout(1000);
+    c0 = await inFrame(page, () => window.__calls); await page.waitForTimeout(1000);   // (nothing may run in this span)
     ok(await inFrame(page, () => window.__calls) === c0, 'and nothing is left running');
 
     // ---- Quick: about 1½ s, for one winner and for five.
@@ -3680,7 +3700,7 @@ module.exports = T => {
     ok(L.balls.length === 12 && L.balls.every((b, i) => b.where === 'drum' && b.label === initials(C12[i])) && L.balls[10].label === 'AS',
       `the drum holds a ball for each of the 12 students, with their initials (${L.balls.map(b => b.label).join(' ')})`);
     ok(L.socks === 1 && L.open === 1 && L.head === 'Picked' && !L.overlap && L.trayIn, 'the Picked tray shows one “?” socket for the name to come');
-    const calls0 = await inFrame(() => window.__calls); await page.waitForTimeout(1200);
+    const calls0 = await inFrame(() => window.__calls); await page.waitForTimeout(1200);   // (nothing may run in this span)
     ok(await inFrame(() => window.__calls) === calls0, 'nothing runs while it waits for a pick (no timers or animation frames)');
     // A first character made of several codes is whole on the ball: an emoji with a skin tone, a flag, an accent typed
     // as a letter and a mark.
@@ -3703,7 +3723,7 @@ module.exports = T => {
     let bad = await landsOn(st, C12);
     ok(!bad.length, `it lands on the saved winner, ${st.picked[0]}: the name in the tray, its ball in the socket, 11 balls left in the drum${bad.length ? ': ' + bad.join('; ') : ''}`);
     ok(await eventually(async () => await said() === 'Picked: ' + st.picked[0]), 'screen readers hear the winner (the host’s “Picked: …”)');
-    const calls1 = await inFrame(() => window.__calls); await page.waitForTimeout(1500);
+    const calls1 = await inFrame(() => window.__calls); await page.waitForTimeout(1500);   // (nothing may run in this span)
     ok(await inFrame(() => window.__calls) === calls1, 'once the show is over nothing runs (no timers or animation frames)');
 
     // ---- Five winners: five "?" sockets first, then the balls come out about a second apart, in turn order; about 6 s.
@@ -3846,7 +3866,7 @@ module.exports = T => {
     bad = await landsOn(st, C12);
     ok(!(await showing()) && !bad.length, `a tap during the show skips straight to the three winners${bad.length ? ': ' + bad.join('; ') : ''}`);
     await page.waitForTimeout(300);
-    let c = await inFrame(() => window.__calls); L = await look(); await page.waitForTimeout(1000);
+    let c = await inFrame(() => window.__calls); L = await look(); await page.waitForTimeout(1000);   // (nothing may move or run in this span)
     ok(await inFrame(() => window.__calls) === c && JSON.stringify((await look()).balls.map(b => b.at)) === JSON.stringify(L.balls.map(b => b.at)), 'and nothing moves or runs after it');
     // A page that can't be seen ends the show at once.
     st = await pickNow(); await page.waitForTimeout(400);
@@ -3866,7 +3886,7 @@ module.exports = T => {
 
     // ---- A resize during the show: it carries on and still lands on the winners, fitted to the new size. (Measured once
     // the last name has popped up: the show ends while its pop, which grows it a little for a moment, is still going.)
-    st = await pickNow(); await page.waitForTimeout(1600);
+    st = await pickNow(); await page.waitForTimeout(1600);   // (partway into the show, to resize it there)
     await size(420, 320);
     if (!(await showing())) bad = ['the show was over before the resize'];
     else { await idle(); await inFrame(() => Promise.all(document.querySelector('.lotto').getAnimations({ subtree: true }).map(a => a.finished.catch(() => {})))); bad = await landsOn(st, C12); }
@@ -4070,10 +4090,15 @@ module.exports = T => {
       const R = await page.evaluate(w => window.__board21.pins.open(w, { side: 'right' }), wid); await page.waitForTimeout(800);
       await page.evaluate(([L, R]) => { window.__board21.setRect(L, { x: 20, y: 40, w: 560, h: 460 }); window.__board21.setRect(R, { x: 620, y: 40, w: 560, h: 460 }); }, [L, R]);
       const p2 = await ctx.newPage(); p2.on('pageerror', e => errors.push('[p2] ' + e.message)); await p2.goto(BASE); await boardUp(p2);
-      await page.waitForTimeout(1500);
       const np = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
       const status = (p, ik) => np(p, ik).locator('#status').textContent();
       const showingIn = (p, ik) => np(p, ik).locator('body').evaluate(b => b.classList.contains('showing'));
+      // Both windows in both tabs connected, each showing the pin's six names, before the tap.
+      const four = [[page, L], [page, R], [p2, L], [p2, R]];
+      const ready = await eventually(async () => {
+        for (const [p, ik] of four) if (!await p.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected); }, ik) || !/^6\b/.test(await status(p, ik))) return false;
+        return true;
+      }, 15000);
       const audio = (p, ik) => np(p, ik).locator('html').evaluate(() => window.__audio || 0);
       const shown = (p, ik) => np(p, ik).locator('html').evaluate(() => Array.from(document.querySelectorAll('#stage .pick, #stage [class*="name"]')).map(e => e.textContent.trim()).filter(Boolean).join(','));
       const before = { status: await status(page, R), shown: await shown(page, R) };
@@ -4084,19 +4109,25 @@ module.exports = T => {
       await np(page, L).locator('#go').click();
       await page.waitForTimeout(reduce ? 600 : 700);
       const mid = { showL: await showingIn(page, L), showR: await showingIn(page, R), status: await status(page, R), shown: await shown(page, R), showP2: [await showingIn(p2, L), await showingIn(p2, R)] };
-      await page.waitForTimeout(reduce ? 1500 : 12000);
+      // Every show over, in both tabs, the right window showing the left one's names, and the pin's content saying so.
+      const over = await eventually(async () => {
+        for (const [p, ik] of four) if (await showingIn(p, ik)) return false;
+        const l = await shown(page, L), last = recs.filter(Boolean).pop();
+        return !!l && l === await shown(page, R) && !!last && last.shown === last.pickId;
+      }, 20000);
+      await page.waitForTimeout(1000);   // (a save from the other tab comes as its show ends, and this second catches it)
       clearInterval(poll);
       const after = { L: await shown(page, L), R: await shown(page, R) };
       const a1 = [await audio(page, L), await audio(page, R), await audio(p2, L), await audio(p2, R)].map((v, i) => v - a0[i]);
       const last = recs.filter(Boolean).pop(), bys = new Set(recs.filter(Boolean).map(r => r.by));
       if (!reduce) {
-        ok(mid.showL && !mid.showR && mid.status === before.status, `while the left window's show runs, the right one still shows the last name and count (${JSON.stringify([mid, before])})`);
-        ok(after.L === after.R && !!after.L, `after the left one's reveal, the right one shows the same names (${after.L} / ${after.R})`);
+        ok(ready && mid.showL && !mid.showR && mid.status === before.status, `while the left window's show runs, the right one still shows the last name and count (${JSON.stringify([ready, mid, before])})`);
+        ok(over && after.L === after.R && !!after.L, `after the left one's reveal, the right one shows the same names (${after.L} / ${after.R})`);
         ok(mid.showP2.filter(Boolean).length === 1, `one show in each tab: one window shows it in the other tab (${mid.showP2})`);
         // (the other tab has had no tap, so the browser may let it play none: never two)
         ok(a1[0] + a1[1] === 1 && a1[2] + a1[3] <= 1, `one window's sound in this tab, and never two in the other (${a1})`);
         ok(bys.size === 1 && last && last.shown === last.pickId, `the other tab saves nothing: the pin's content is written by this tab only, and its last value's shown is the pick's id (${Array.from(bys)}; ${JSON.stringify(last)})`);
-      } else ok(after.R === after.L && !!after.R && !mid.showR, `with Reduce motion, the right one shows it at once (${JSON.stringify([mid, after])})`);
+      } else ok(ready && over && after.R === after.L && !!after.R && !mid.showR, `with Reduce motion, the right one shows it at once (${JSON.stringify([ready, over, mid, after])})`);
       await ctx.close();
     };
     await run(false);

@@ -1677,6 +1677,21 @@ module.exports = T => {
     })()`);
     const up = async (ctx, p) => { for (let i = 0; i < 100; i++) { if ((await look(ctx, p).catch(() => ({}))).up) return; await sleep(100); } };
     const said = v => `${v.mode}${v.state !== '-' ? ', display-state ' + v.state : ''}${v.fs ? ', fullscreenElement' : ''}: ${v.clock ? 'clock' : 'none'}`;
+    // What the page sees once the board has had its chance to follow a window change. The page reads the new display-mode
+    // at once, but hears of it (resize, the display-mode change, fullscreenchange) only as it next draws, and the board
+    // follows then. Chrome on a slow machine can take over a second to draw after the first full screen (GitHub saw
+    // "fullscreen: none"). So, in the page: until it sees the change Chrome was asked for, then two frames, 10 s at most
+    // for each. Then a look.
+    const SEEN = { fullscreen: v => v.mode === 'fullscreen', maximized: v => v.state === 'maximized', normal: v => v.mode !== 'fullscreen' && (v.state === '-' || v.state === 'normal') };
+    const settle = async (ctx, p, seen) => {
+      await run(ctx, p, `new Promise(done => {
+        const mm = q => matchMedia(q).matches, end = Date.now() + 10000;
+        const now = () => ({ mode: ['browser', 'standalone', 'fullscreen'].find(m => mm('(display-mode: ' + m + ')')) || '', state: ['normal', 'maximized', 'fullscreen'].find(m => mm('(display-state: ' + m + ')')) || '-', fs: !!document.fullscreenElement });
+        const frames = () => { const t = setTimeout(done, 10000); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); done(); })); };
+        (function wait() { if ((${seen})(now())) frames(); else if (Date.now() > end) done(); else setTimeout(wait, 20); })();
+      })`).catch(() => {});
+      return look(ctx, p);
+    };
     // (As in "Opens maximized: a real app window": a profile of its own, started by Playwright, the only kind given the PWA domain.)
     const start = async ({ display, headless }) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b21-clock-'));
@@ -1696,10 +1711,10 @@ module.exports = T => {
       // The window's state, as Chrome is asked to make it (as the teacher, F11 or the maximize button would), then what the page sees.
       B.state = async (p, windowState) => {
         const { windowId } = await bs.send('Browser.getWindowForTarget', { targetId: await target(p) });
-        await bs.send('Browser.setWindowBounds', { windowId, bounds: { windowState } }); await sleep(1000);
-        return look(ctx, p);
+        await bs.send('Browser.setWindowBounds', { windowId, bounds: { windowState } });
+        return settle(ctx, p, SEEN[windowState]);
       };
-      B.api = async (p, on) => { await run(ctx, p, on ? 'document.documentElement.requestFullscreen().then(() => 1, () => 0)' : 'document.exitFullscreen().then(() => 1, () => 0)', on); await sleep(600); return look(ctx, p); };
+      B.api = async (p, on) => { await run(ctx, p, on ? 'document.documentElement.requestFullscreen().then(() => 1, () => 0)' : 'document.exitFullscreen().then(() => 1, () => 0)', on); return settle(ctx, p, on ? v => v.fs : v => !v.fs); };
       B.app = async () => {
         try {
           await bs.send('PWA.install', { manifestId: BASE, installUrlOrBundleUrl: BASE });
@@ -1709,7 +1724,7 @@ module.exports = T => {
         await bs.send('PWA.launch', { manifestId: BASE });
         for (let i = 0; i < 100 && !ctx.pages().some(p => !before.includes(p)); i++) await sleep(100);
         const app = ctx.pages().find(p => !before.includes(p));
-        if (app) { await app.waitForLoadState('load'); await up(ctx, app); await sleep(1500); }
+        if (app) { await app.waitForLoadState('load'); await up(ctx, app); await sleep(1500); }   // (the window fills the screen at launch: time to get there)
         return app || null;
       };
       return B;
@@ -1764,8 +1779,8 @@ module.exports = T => {
       await note.locator('html').evaluate(() => { window.__got = []; Board21.on('resize', i => window.__got.push(i)); });
       const info = i => `${i.width}×${i.height} zoom ${i.zoom} corners ${i.corners ? [i.corners.left, i.corners.right, i.corners.height].join('/') : '-'}`;
       const got = async () => { const m = (await note.locator('html').evaluate(() => window.__got.splice(0))).map(info).join(' then '), now = info(await H.tab.evaluate(() => window.__board21.state.wins.get('notes:1').info())); return { one: m === now, text: `${m} (now ${now})` }; };
-      await H.state(H.tab, 'fullscreen'); const gIn = await got();
-      await H.state(H.tab, 'normal'); const gOut = await got();
+      await H.state(H.tab, 'fullscreen'); await sleep(1000); const gIn = await got();   // (time for a second message: one is the check)
+      await H.state(H.tab, 'normal'); await sleep(1000); const gOut = await got();   // (the same)
       ok(gIn.one && gOut.one, `a window filling the board: one message as Chrome’s full screen comes, and one as it goes, its size, zoom and corners together (in: ${gIn.text}; out: ${gOut.text})`);
       await H.tab.evaluate(() => window.__board21.closeWin('notes:1')); await sleep(300);
       const app = await H.app();

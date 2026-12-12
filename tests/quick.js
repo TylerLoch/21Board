@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
  * The checks that need no browser, in about 10 seconds: the release stamp, the built files, the words, the third-party
- * files, and the Calculator's and Calendar's engines. Run it before each push. On GitHub it runs first, and the parts
- * start only once it passes.
+ * files, the tests' waits, and the Calculator's and Calendar's engines. Run it before each push. On GitHub it runs
+ * first, and the parts start only once it passes.
  *
  *   node tests/quick.js
  *
@@ -23,6 +23,7 @@ const CHECKS = [
   ['tools/vendor.js', '--check'],
   ['tools/words.js'],
   ['tests/words.js'],
+  ['tests/waits.js'],
   ['tests/calc-engine.js'],
   ['tests/calendar-engine.js'],   // in Central time, as its suite runs it
   ['tests/release-tool.js'],

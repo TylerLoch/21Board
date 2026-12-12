@@ -1095,8 +1095,12 @@ CLI, `gh`. Add `--save-timings` to save how long each suite took in that run to
 give each part about the same work.
 
 `node tests/quick.js` runs the checks that need no browser, all at once, in about 10 seconds. They cover the release
-stamp, the built files, the words, the third-party files, and the Calculator's and Calendar's engines. Most of them run
-in a suite too.
+stamp, the built files, the words, the third-party files, the tests' waits, and the Calculator's and Calendar's
+engines. Most of them run in a suite too.
+
+`node tests/waits.js` fails a new wait of 1 s or more that doesn't say why, and an `eventually()` whose answer is
+dropped. It counts `waitForTimeout`, `sleep()`, and waits in the page. A helper's wait counts at each call. A wait it
+can't time, such as one to a deadline, counts too.
 
 `node tools/flakes.js` reads the logs of the GitHub runs that failed in the last 30 days, and lists each suite by how
 many runs it failed in, with each failure and its log. A suite that failed in three or more needs fixing. After a

@@ -1009,16 +1009,18 @@ module.exports = T => {
       ok(await isConnected(p) && (shownNow.includes(aw('notStored')) || said.includes(aw('notStored'))) && !said.slice(1).includes(aw('notStored')), `storage blocked: the app works and says “${aw('notStored')}” once (${shownNow}; ${said.join(' | ')})`);
       await ctx.close();
       const ctx2 = await appContext(browser, { bar: true });
+      await ctx2.clock.install();   // (a failed write is tried again every 5 s: runFor moves the app's clock on)
       await ctx2.addInitScript(() => { if (window.top !== window) return; window.__tx = { rw: 0 }; const tx = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = function (s, mode) { if (this.name === '21Board-apps' && mode === 'readwrite') { window.__tx.rw++; if (window.__failTx) throw new DOMException('The transaction was aborted.', 'AbortError'); } return tx.apply(this, arguments); }; });
       const q = await openApp(ctx2, 'timer');
       await q.evaluate(() => { window.__failTx = true; });
       const rw0 = await q.evaluate(() => window.__tx.rw);
       await startTimer(q); await q.waitForTimeout(500);
       const said2 = await q.evaluate(() => document.getElementById('toast').innerText.trim());
-      await q.waitForTimeout(5600);
+      await q.clock.runFor(5600);   // the next try, 5 s on
       const tries = await q.evaluate(() => window.__tx.rw);
       await q.evaluate(() => { window.__failTx = false; });
       const want = (await ctxOf(q)).data;
+      await q.clock.runFor(5000);   // and the one after, which works
       const landed = await eventually(async () => JSON.stringify((await records(q))['data:timer:1']) === JSON.stringify(want), 8000);
       ok(said2.includes(aw('notSaved')) && tries >= rw0 + 2 && landed, `a write that throws says “${aw('notSaved')}”, tries the database again, and the value lands once writes work (${said2}; ${tries - rw0} tries; ${landed})`);
       // Reset while writes fail: the old work goes once they work again, so a reload never brings it back.
@@ -1027,6 +1029,7 @@ module.exports = T => {
       await askReset(q); await q.click('#ask .yes');
       await connected(q); await q.waitForTimeout(600);
       await q.evaluate(() => { window.__failTx = false; });
+      await q.clock.runFor(5000);   // the next try
       const gone = await eventually(async () => !(await records(q))['data:timer:1'], 8000);
       await q.reload(); await connected(q); await q.waitForTimeout(400);
       const after = (await ctxOf(q)).data;
@@ -1105,7 +1108,7 @@ module.exports = T => {
     // 3. Updates by the board's rules (board.js section 15). A new version that downloads waits without a word, with
     // Update in Settings, which starts the app again on it. It takes over when the app next starts with no other 21Board
     // tab or app open, or when the app is seen again after an hour out of sight with nothing going on. A window open 3
-    // days or more says so. The hour is 3 seconds here (window.__board21.updateWaits), and out of sight is the page's
+    // days or more says so. The hour is 1 second here (window.__board21.updateWaits), and out of sight is the page's
     // visibilityState, set by the test (SIGHT).
     const vn = n => ({ 'sdk/app.js': t => t + `\nwindow.__appRel = 'v${n}';\n`, 'widgets/timer/index.html': t => t.replace('<head>', `<head><meta name="rel" content="v${n}">`) });
     const v2 = vn(2), v3 = vn(3);
@@ -1118,7 +1121,7 @@ module.exports = T => {
       const ctx = await browser.newContext({ viewport: { width: 500, height: 400 } });
       await ctx.addInitScript(TITLE_BAR, true);
       await ctx.addInitScript(SIGHT);
-      await ctx.addInitScript(UPDATE_WAITS, { away: 3000 });
+      await ctx.addInitScript(UPDATE_WAITS, { away: 1000 });
       const p = watch(await ctx.newPage());
       await p.goto(appUrl('timer', '', base)); await connected(p); await controlled(p);
       await listen(p);
@@ -1152,10 +1155,10 @@ module.exports = T => {
       // An hour out of sight, then seen again: with the Timer running, nothing restarts; then, stopped, the app starts
       // again on the new version.
       await startTimer(p);
-      await away(p, 3500); await p.waitForTimeout(1500);
+      await away(p, 1500); await p.waitForTimeout(1500);   // (a restart would start by now: there must be none)
       ok(await p.evaluate(() => window.__same === 1).catch(() => false) && await now() === 'v3 v3', `an hour away with the Timer running: nothing restarts (${await now()})`);
       await startTimer(p);   // (paused)
-      await away(p, 3500);
+      await away(p, 1500);   // (the hour away)
       ok(await eventually(async () => await isConnected(p) && await now() === 'v4 v4', 15000), `once it has stopped, the next hour away starts the app again on the new version (${await now()})`);
       // A window open 3 days or more says so, with Update.
       await p.evaluate(() => Object.assign(window.__board21.updateWaits, { old: 0 }));
@@ -1184,23 +1187,25 @@ module.exports = T => {
       deploy('appurgent', { version: '2026.12.11-16', change: urgent(2, '2026.12.11-16') });
       await updateCheck(p);
       ok(await waiting(p), '(2026.12.11-16 downloaded, marked urgent)');
-      await p.evaluate(() => { window.__same = 1; });
-      await p.waitForTimeout(8000);
+      // The 10 minutes gone at once (idle 0) for 2 s of checks every quarter second: nothing installs while the Timer runs.
+      await p.evaluate(() => { window.__same = 1; window.__board21.updateWaits.idle = 0; });
+      await p.waitForTimeout(2000);   // (an install would start by now: there must be none)
+      await p.evaluate(() => { window.__board21.updateWaits.idle = 6000; });
       ok(await waits() && await now() === 'v1 v1', `an urgent copy waits, 10 minutes untouched or not, while the Timer runs (${await now()})`);
       await startTimer(p);   // (paused)
-      await p.waitForTimeout(3000);
+      await p.waitForTimeout(3000);   // (half the 10 minutes, untouched)
       await wframe(p).locator('#display').click();
-      await p.waitForTimeout(3000);
+      await p.waitForTimeout(3000);   // (the 10 minutes since the pause: the tap must have started them again)
       const d = await p.locator('iframe[name^="b21-board:app-"]').boundingBox();
       await p.mouse.move(d.x + d.width / 2, d.y + d.height / 2); await p.mouse.wheel(0, 120);
-      await p.waitForTimeout(4500);
+      await p.waitForTimeout(4500);   // (past the 10 minutes since the tap: the wheel must have started them again)
       ok(await waits(), 'once it stops, a tap and the wheel each start the 10 minutes again');
       ok(await eventually(async () => await isConnected(p) && await now() === 'v2 v2', 15000), `then the urgent copy installs itself (${await now()})`);
       deploy('appurgent', { version: '2026.12.11-17', change: urgent(3, '2026.12.11-16') });
       await updateCheck(p);
       ok(await waiting(p), '(2026.12.11-17 downloaded, its mark still 2026.12.11-16)');
-      await p.evaluate(() => { window.__same = 1; });
-      await p.waitForTimeout(8000);
+      await p.evaluate(() => { window.__same = 1; window.__board21.updateWaits.idle = 0; });   // (the 10 minutes gone at once)
+      await p.waitForTimeout(2000);   // (an install would start by now: there must be none)
       ok(await waits(), 'an app already on the marked release ignores the mark: 10 minutes untouched installs nothing');
       await ctx.close();
     }
@@ -1210,7 +1215,7 @@ module.exports = T => {
       const base = BASE + '__site/appmem/';
       const ctx = await browser.newContext({ viewport: { width: 500, height: 400 } });
       await ctx.addInitScript(SIGHT);
-      await ctx.addInitScript(UPDATE_WAITS, { away: 3000 });
+      await ctx.addInitScript(UPDATE_WAITS, { away: 1000 });
       await ctx.addInitScript(() => { if (window.top !== window) return; const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (name) { if (name === '21Board-apps') throw new DOMException('The operation is insecure.', 'SecurityError'); return open.apply(this, arguments); }; });
       const p = watch(await ctx.newPage());
       await p.goto(appUrl('timer', '', base)); await connected(p); await controlled(p);
@@ -1218,7 +1223,7 @@ module.exports = T => {
       deploy('appmem', { version: 'TEST-2', change: v2 });
       await updateCheck(p);
       const got = await waiting(p);
-      await away(p, 3500); await p.waitForTimeout(1500);
+      await away(p, 1500); await p.waitForTimeout(1500);   // (a restart would start by now: there must be none)
       const s = { same: await p.evaluate(() => window.__same === 1).catch(() => false), on: await rel(p).catch(() => 'starting') };
       ok(got && s.same && s.on === 'v1 v1', `with its storage blocked, an hour away doesn’t start the app again (${JSON.stringify(s)})`);
       await ctx.close();

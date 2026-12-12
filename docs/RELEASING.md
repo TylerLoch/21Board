@@ -24,6 +24,7 @@ Test what the change does, with the fewest checks that prove it.
 - Check each rule once, at two or three sizes: the smallest, the usual, and the largest.
 - Use the helpers the area's tests already have before writing new ones.
 - Check what teachers see and what's saved. Leave out exact pixel positions unless the spec sets them.
+- Wait for what you check, not for time. A wait of 1 s or more says why.
 - Don't check the docs' words. The review reads them.
 - Change an old test only when the behavior it checks has changed.
 - Add to the feature's suite, in its area's file in `tests/suites/`. Start a new suite only for a new feature.

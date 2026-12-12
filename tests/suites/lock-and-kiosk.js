@@ -2,7 +2,7 @@
 'use strict';
 module.exports = T => {
   const {
-    chromium, http, fs, path, ROOT, OUT, TYPES, ok, skip, freeBoard, openSettings, setTheme, lockBoard, unlockBoard,
+    chromium, http, fs, path, ROOT, OUT, TYPES, ok, eventually, skip, freeBoard, openSettings, setTheme, lockBoard, unlockBoard,
     setCornerClock, fillNote, release, marked, boardUp, endWelcome, TESTS_DIR, BASE, stubVideos, stubWeather, ytShow, ytMenu, WXT, VID
   } = T;
   return [
@@ -43,9 +43,11 @@ module.exports = T => {
     });
     await page.waitForTimeout(400);
     const front = p => p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });   // the reminder is looked at 2 s after 21Board comes to the front
-    await front(page); await page.waitForTimeout(2600);
+    await front(page); const frontAt = Date.now();
+    const p0 = await ctx.newPage(); await p0.goto(BASE + ''); await boardUp(p0);   // (the normal tab starts meanwhile)
+    await page.waitForTimeout(Math.max(0, frontAt + 2600 - Date.now()));   // (past the kiosk's 2 s: no reminder must come)
     const nagged = await page.locator('.toast', { hasText: 'Save a backup?' }).count();
-    const p0 = await ctx.newPage(); await p0.goto(BASE + ''); await boardUp(p0); await front(p0);
+    await front(p0);
     const shown = await p0.waitForSelector('.toast:has-text("Save a backup?")', { timeout: 6000 }).then(() => true, () => false);
     const safe = await p0.evaluate(() => navigator.storage.persisted());
     ok(nagged === 0 && (shown || safe), `kiosk mode shows no backup reminder (a normal tab ${shown ? 'does' : 'has protected storage here, so it has none either'})`);
@@ -314,17 +316,18 @@ module.exports = T => {
     ok(JSON.stringify(await calls(p)) === '[]', `kiosk mode: nothing (${(await calls(p)).join(', ') || 'no calls'})`);
     await c.close();
     const everyFrame = async p => (await Promise.all(p.frames().map(fr => fr.evaluate(() => window.__max ? window.__max.calls.map(c => c[0]) : []).catch(() => [])))).flat();
+    // A board in a frame has started: its openMaximized has run.
+    const frameUp = f => f.evaluate(() => !!(window.__board21 && window.__board21.store.loaded && !document.getElementById('startup'))).catch(() => false);
     ({ c, p } = await launch(APP, { url: 'sdk/lab.html', board: false }));
-    await p.waitForTimeout(400); await p.click('#sample'); await p.click('#run'); await p.waitForTimeout(3500);
-    const lab = p.mainFrame().childFrames()[0];
-    const labUp = !!lab && await lab.evaluate(() => !!window.__board21);
+    await p.waitForTimeout(400); await p.click('#sample'); await p.click('#run');
+    let lab = null;
+    const labUp = await eventually(async () => !!(lab = p.mainFrame().childFrames()[0]) && await frameUp(lab), 15000);
     const lb = lab && await (await lab.frameElement()).boundingBox();
     if (lb) { await p.mouse.click(lb.x + lb.width / 2, lb.y + lb.height / 2); await p.waitForTimeout(400); }   // (a tap on the lab's board)
     ok(labUp && JSON.stringify(await everyFrame(p)) === '[]', `the lab (sdk/lab.html): nothing, in any frame (${(await everyFrame(p)).join(', ') || 'no calls'})`);
     await c.close();
     ({ c, p } = await launch(APP, { url: '__dev/widget.html', board: false }));
-    await p.waitForTimeout(3000);
-    const devUp = await p.evaluate(() => !!window.__board21DevWindow).catch(() => false);
+    const devUp = await eventually(async () => await p.evaluate(() => !!window.__board21DevWindow) && (await Promise.all(p.mainFrame().childFrames().map(frameUp))).some(Boolean), 15000);
     await p.mouse.click(200, 200); await p.waitForTimeout(400);
     ok(devUp && JSON.stringify(await everyFrame(p)) === '[]', `the widget dev window: nothing, in any frame (${(await everyFrame(p)).join(', ') || 'no calls'})`);
     await c.close();
@@ -466,7 +469,7 @@ module.exports = T => {
           ok(!v.spy || !v.spy.length, v.spy ? 'no maximize() at the tap after the reload' : 'this Chrome (no flag) has no window.maximize(): the fill is all there is');
           // Launched again while open: launch_handler focus-existing brings the window forward, nothing else.
           const n = B.ctx.pages().length;
-          await B.bs.send('PWA.launch', { manifestId: BASE }); await sleep(2000);
+          await B.bs.send('PWA.launch', { manifestId: BASE }); await sleep(2000);   // (a second window would show by now: there must be none)
           ok(B.ctx.pages().length === n && JSON.stringify(await B.bounds(app.id)) === JSON.stringify(b), 'launched again while open: the same window comes forward, as it was');
           // Closed and launched again: a new launch, filled again.
           await app.close(); await sleep(500);
@@ -541,7 +544,9 @@ module.exports = T => {
           await run(H.ctx, fr, `window.__board21.openWidget('clock'), 1`); await sleep(1500);
           const at0 = await H.bounds(fr.id);
           const f = await run(H.ctx, fr, `(() => { const r = document.querySelector('.win[data-ikey="clock:1"] iframe').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
-          await fr.mouse.click(f.x, f.y, { delay: 150 }); await sleep(2500);   // (a press as long as a person's)
+          await fr.mouse.click(f.x, f.y, { delay: 150 });   // (a press as long as a person's)
+          // maximize() comes a second after a tap in a widget's frame: until it has answered and the window is maximized, 2.5 s at most.
+          for (const end = Date.now() + 2500; Date.now() < end && !((v = await look(H.ctx, fr)).spy && v.spy.length && v.spy[0].outcome && (await H.bounds(fr.id)).windowState === 'maximized');) await sleep(100);
           v = await look(H.ctx, fr); b = await H.bounds(fr.id);
           const clock = await (await fr.$('.win[data-ikey="clock:1"] iframe')).contentFrame();
           const fc = clock && await clock.evaluate(() => window.__clicks || null).catch(() => null);
@@ -726,11 +731,12 @@ module.exports = T => {
 
     // ---- Not in the widget dev window (Lock is always off there).
     const dev = await ctx.newPage(); dev.on('pageerror', e => { if (!/boom from the widget/.test(e.message)) errors.push('dev window: ' + e.message); });
-    await dev.goto(BASE + '__dev/top.html?s=shim-write.html'); await dev.waitForTimeout(3500);
+    await dev.goto(BASE + '__dev/top.html?s=shim-write.html');
     const kids = f => dev.frames().filter(x => x.parentFrame() === f);
-    const board = (kids(kids(dev.mainFrame())[0] || dev.mainFrame()) || [])[0];
+    let board = null;   // (its board, once it has started)
+    const started = await eventually(async () => !!(board = (kids(kids(dev.mainFrame())[0] || dev.mainFrame()) || [])[0]) && await board.evaluate(() => !!(window.__board21 && window.__board21.store.loaded && !document.getElementById('startup'))), 15000);
     const lab = board && await board.evaluate(() => { document.querySelector('.picker-btn.left').click(); const l = document.querySelector('[data-ctl="lock"]'); return { open: document.getElementById('panel').classList.contains('open'), lock: !!l, hidden: !l || l.hidden }; });
-    ok(lab && lab.open && lab.hidden, `the widget dev window’s Widget Picker has no Lock (${JSON.stringify(lab)})`);
+    ok(started && lab && lab.open && lab.hidden, `the widget dev window’s Widget Picker has no Lock (${started ? JSON.stringify(lab) : 'its board didn’t start'})`);
     await dev.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
@@ -750,6 +756,10 @@ module.exports = T => {
     const clear = (p = page) => p.evaluate(() => { document.getElementById('toasts').innerHTML = ''; });
     const pickerOpen = (p = page) => p.evaluate(() => document.getElementById('panel').classList.contains('open'));
     const padsShown = (p = page) => p.evaluate(() => Array.from(document.querySelectorAll('.lock-pad')).filter(b => !b.hidden && b.offsetWidth).length);
+    // Held down: true once it unlocks, within the 2 s and a little.
+    const unlocks = (p = page) => eventually(async () => !await locked(p), 2300);
+    // The padlocks at rest: no press held, no “Hold to unlock”, and no click still to be eaten (board.js Lock.eat).
+    const atRest = () => eventually(() => B(() => { const L = window.__board21.lock; return !(L.hold && L.hold.state === 'holding') && !L.eat && !Array.from(document.querySelectorAll('.lock-tip')).some(t => !t.hidden); }), 3000);
     await B(() => window.__board21.openWidget('dice')); await page.waitForTimeout(800);
     await lockBoard(page, 'widgets');
     ok(await locked() && await padsShown() === 2, 'locked, with a padlock in each top corner');
@@ -761,27 +771,27 @@ module.exports = T => {
     const tb = await B(() => { const t = document.querySelector('.lock-pad.left .lock-tip').getBoundingClientRect(), p = document.querySelector('.lock-pad.left').getBoundingClientRect(); return { right: t.left >= p.right, mid: Math.abs((t.top + t.bottom) / 2 - (p.top + p.bottom) / 2) < 1.5 }; });
     ok(tb.right && tb.mid, `on the left padlock it shows to its right, level with it (${JSON.stringify(tb)})`);
     await page.screenshot({ path: OUT + 'lock-hint.png', clip: { x: 0, y: 0, width: 420, height: 130 } });
-    await page.waitForTimeout(2300);
-    ok(!await tip() && await locked(), 'and goes after about 2 seconds');
+    const tipGone = await eventually(async () => !await tip(), 2300);
+    ok(tipGone && await locked(), 'and goes after about 2 seconds');
     // Let go after a second: the ring was half full; that’s a tap too.
-    await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.waitForTimeout(1000);
+    await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.waitForTimeout(1000);   // (held a second)
     const mid = await ring('left');
     await page.mouse.up(); await page.waitForTimeout(250);
     ok(mid > 35 && mid < 65, `holding fills a ring around the padlock (half-way after a second: ${mid})`);
     ok(await locked() && !await page.locator('.lock-ring').count() && await tip() === 'Hold to unlock', 'let go sooner: still locked, the ring goes, and it says “Hold to unlock”');
-    await page.waitForTimeout(2300);
+    let rest = await atRest();
 
     // ---- The slide margin is 16 px, the board's tap slop for a finger: 15 px off the padlock still holds, 17 px cancels.
     await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.waitForTimeout(200);
-    await page.mouse.move(c.r.x + c.r.width + 17, c.y, { steps: 4 }); await page.waitForTimeout(2200);
+    await page.mouse.move(c.r.x + c.r.width + 17, c.y, { steps: 4 }); await page.waitForTimeout(2200);   // (past the 2 s: it must not unlock)
     const off = await locked() && !await page.locator('.lock-ring').count();
     await page.mouse.up(); await page.waitForTimeout(250);
-    ok(off && !await tip(), 'sliding 17 px off the padlock cancels: still locked, no ring, and no “Hold to unlock” when let go');
+    ok(rest && off && !await tip(), 'sliding 17 px off the padlock cancels: still locked, no ring, and no “Hold to unlock” when let go');
     await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.waitForTimeout(200);
-    await page.mouse.move(c.r.x + c.r.width + 15, c.y + 10, { steps: 4 }); await page.waitForTimeout(2200);
-    const at15 = await B(() => window.__board21.state.settings.locked);
+    await page.mouse.move(c.r.x + c.r.width + 15, c.y + 10, { steps: 4 });
+    const at15 = await eventually(async () => await B(() => window.__board21.state.settings.locked) === false, 2200);
     await page.mouse.up(); await page.waitForTimeout(600);
-    ok(at15 === false && (await said('Unlocked.')) === 1, 'a hand that slides 15 px still unlocks at 2 seconds, without waiting to let go, and the message says “Unlocked.”');
+    ok(at15 && (await said('Unlocked.')) === 1, 'a hand that slides 15 px still unlocks at 2 seconds, without waiting to let go, and the message says “Unlocked.”');
     ok(!await locked() && !await padsShown() && !await pickerOpen(), 'let go: the padlocks go, and no Widget Picker opens');
 
     // ---- A finger on the right padlock (no long-press menu), with the ring.
@@ -789,9 +799,9 @@ module.exports = T => {
     const cdp = await ctx.newCDPSession(page);
     c = await pad('right');
     const menuWay = await B(() => { const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); document.querySelector('.lock-pad.right').dispatchEvent(e); return e.defaultPrevented; });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.x, y: c.y, id: 1 }] }); await page.waitForTimeout(1000);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.x, y: c.y, id: 1 }] }); await page.waitForTimeout(1000);   // (held a second)
     const ringR = await ring('right');
-    await page.waitForTimeout(1300);
+    await page.waitForTimeout(1300);   // (and on past the 2 s)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(600);
     ok(menuWay && ringR > 30 && !await locked() && !await pickerOpen(), `held with a finger, the right padlock unlocks too, with its ring (${ringR}) and no long-press menu`);
     const css = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -800,7 +810,7 @@ module.exports = T => {
     // ---- A script's press, or one the browser takes away, never unlocks. Nor does a script's click.
     await lockBoard(page, 'widgets');
     await B(() => document.querySelector('.lock-pad.left').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 77, pointerType: 'touch', isPrimary: true, bubbles: true, clientX: 40, clientY: 40 })));
-    await page.waitForTimeout(2300);
+    await page.waitForTimeout(2300);   // (past the 2 s: it must not unlock)
     ok(await locked() && !await page.locator('.lock-ring').count(), 'a script’s press on a padlock doesn’t unlock 2 seconds later');
     await B(() => document.querySelector('.lock-pad.left').click()); await page.waitForTimeout(300);
     ok(await locked() && !await page.locator('#modal.open').count(), 'and a script’s click asks nothing');
@@ -808,11 +818,11 @@ module.exports = T => {
     c = await pad('left');
     await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.waitForTimeout(300);
     await B(() => document.querySelector('.lock-pad.left').releasePointerCapture(window.__pid));
-    await page.mouse.move(c.x + 1, c.y); await page.waitForTimeout(2000);
+    await page.mouse.move(c.x + 1, c.y); await page.waitForTimeout(2000);   // (the 2 s since the press: it must not unlock)
     const lost = await locked() && !await page.locator('.lock-ring').count();
     await page.mouse.up(); await page.waitForTimeout(300);
     ok(lost, 'a press the browser takes away doesn’t unlock 2 seconds later');
-    await page.waitForTimeout(2200);
+    rest = await atRest();
 
     // ---- Reduce motion: the ring fills in four steps.
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -821,13 +831,13 @@ module.exports = T => {
     for (let i = 0; i < 8; i++) { steps.push(await ring('left')); await page.waitForTimeout(100); }
     await page.mouse.up(); await page.waitForTimeout(300);
     await page.emulateMedia({ reducedMotion: null });
-    ok(steps.every(v => v === null || v % 25 === 0) && steps.some(v => v === 25 || v === 50) && await locked(), `with Reduce motion the ring fills in steps of a quarter (${steps.join(', ')})`);
-    await page.waitForTimeout(2300);
+    ok(rest && steps.every(v => v === null || v % 25 === 0) && steps.some(v => v === 25 || v === 50) && await locked(), `with Reduce motion the ring fills in steps of a quarter (${steps.join(', ')})`);
+    rest = await atRest();
 
     // ---- The keyboard (or a screen reader, or Switch Access): a click with no press asks first.
     await page.locator('.lock-pad.left').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
     const q = await B(() => { const m = document.querySelector('#modal.open'); return m && { title: m.querySelector('h3').textContent, p: (m.querySelector('#modal-text') || {}).textContent || '', btns: Array.from(m.querySelectorAll('.modal-actions .btn')).map(b => b.textContent.trim()) }; });
-    ok(q && q.title === 'Unlock the board?' && !q.p && q.btns.join() === 'Unlock,Cancel', `Enter on a padlock asks “Unlock the board?” with Unlock and Cancel (${JSON.stringify(q)})`);
+    ok(rest && q && q.title === 'Unlock the board?' && !q.p && q.btns.join() === 'Unlock,Cancel', `Enter on a padlock asks “Unlock the board?” with Unlock and Cancel (${JSON.stringify(q)})`);
     await page.locator('#modal.open .btn', { hasText: 'Cancel' }).click(); await page.waitForTimeout(300);
     ok(await locked() && await B(() => document.activeElement === document.querySelector('.lock-pad.left')), 'Cancel: still locked, the keyboard back on the padlock');
     await clear(); await page.keyboard.press('Space'); await page.waitForTimeout(300);
@@ -843,7 +853,7 @@ module.exports = T => {
       ok(!await pickerOpen() && (await said('The board is locked.')) === 1 && await locked(), `${mode === 'all' ? 'Lock everything' : 'Widgets still work'}: a tap on ▦ opens nothing and says “The board is locked.”`);
       await page.focus('.picker-btn.left'); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
       ok(!await pickerOpen(), 'nor does Enter on ▦');
-      await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.waitForTimeout(2300); await page.mouse.up(); await page.waitForTimeout(300);
+      await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.waitForTimeout(2300); await page.mouse.up(); await page.waitForTimeout(300);   // (held past the 2 s: it must not unlock)
       ok(await locked() && !await pickerOpen() && !await page.locator('.picker-btn .lock-ring').count(), 'holding ▦ for 2 seconds doesn’t unlock, and draws no ring');
       await unlockBoard(page);
     }
@@ -857,7 +867,7 @@ module.exports = T => {
     await page.mouse.move(t.x + t.width - 30, t.y + 15); await page.mouse.down(); await page.mouse.move(t.x + t.width + 60, t.y + 80, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(200);
     await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2); await page.waitForTimeout(300);
     ok(await B(() => window.__told) === 1, 'a tap on ▦, a window dragged and ▦ again within 5 seconds: one message');
-    await page.waitForTimeout(5000);
+    await B(() => { window.__board21.lock.toldAt -= 5000; });   // (the 5 seconds gone by, on the board's own clock)
     await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2); await page.waitForTimeout(300);
     ok(await B(() => window.__told) === 2, '5 seconds later, it says so again');
 
@@ -866,8 +876,8 @@ module.exports = T => {
     await p2.goto(BASE); await boardUp(p2); await p2.waitForTimeout(500);
     ok(await locked(p2) && await padsShown(p2) === 2 && !await p2.evaluate(() => document.body.classList.contains('lock-everything')), 'a tab opened later is locked too, Widgets still work, with its padlocks');
     const c2 = await pad('right', p2);
-    await p2.mouse.move(c2.x, c2.y); await p2.mouse.down(); await p2.waitForTimeout(2300); await p2.mouse.up(); await page.waitForTimeout(800);
-    ok(!await locked() && !await padsShown(), 'holding a padlock in the other tab unlocks this one, and its padlocks go');
+    await p2.mouse.move(c2.x, c2.y); await p2.mouse.down(); const held2 = await unlocks(p2); await p2.mouse.up(); await page.waitForTimeout(800);
+    ok(held2 && !await locked() && !await padsShown(), 'holding a padlock in the other tab unlocks this one, and its padlocks go');
     await lockBoard(page, 'all'); await p2.waitForTimeout(800);
     ok(await locked(p2) && await p2.evaluate(() => document.body.classList.contains('lock-everything') && document.getElementById('desk').inert), 'Lock everything here: the other tab is under Lock everything too');
     await p2.close();
@@ -880,8 +890,8 @@ module.exports = T => {
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
     ok(await locked(k) && await padsShown(k) === 2, 'kiosk mode keeps it, with the padlocks');
     const ck = await pad('left', k);
-    await k.mouse.move(ck.x, ck.y); await k.mouse.down(); await k.waitForTimeout(2300); await k.mouse.up(); await k.waitForTimeout(500);
-    ok(!await locked(k), 'holding a padlock unlocks in kiosk mode too');
+    await k.mouse.move(ck.x, ck.y); await k.mouse.down(); const heldK = await unlocks(k); await k.mouse.up(); await k.waitForTimeout(500);
+    ok(heldK && !await locked(k), 'holding a padlock unlocks in kiosk mode too');
     await k.click('.picker-btn.left'); await k.waitForTimeout(250);
     const ctl = await k.evaluate(() => Array.from(document.querySelectorAll('.panel-controls .ctl')).filter(b => !b.hidden).map(b => b.dataset.ctl));
     ok(JSON.stringify(ctl) === JSON.stringify(['export', 'import', 'lock', 'settings', 'quit']), `its Widget Picker has Lock (${ctl.join(', ')})`);
@@ -907,8 +917,8 @@ module.exports = T => {
       const bare = await old.evaluate(() => Array.from(document.querySelectorAll('.lock-pad')).map(b => { const r = b.getBoundingClientRect(), cs = getComputedStyle(b); return { pos: cs.position, w: r.width, h: r.height, top: r.top, x: r.left < innerWidth / 2 ? r.left : innerWidth - r.right, shown: cs.display !== 'none' && cs.visibility !== 'hidden', hit: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b || b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }));
       ok(bare.length === 2 && bare.every(b => b.pos === 'fixed' && b.shown && b.hit && b.w >= 44 && b.h >= 44 && b.top < 40 && b.x < 40), `the padlocks show anyway, in the top corners, 44 px or more, and take a press (${JSON.stringify(bare[0])})`);
       const co = await pad('left', old);
-      await old.mouse.move(co.x, co.y); await old.mouse.down(); await old.waitForTimeout(2300); await old.mouse.up(); await old.waitForTimeout(500);
-      ok(!await locked(old) && await old.evaluate(() => Array.from(document.querySelectorAll('.lock-pad')).every(b => getComputedStyle(b).display === 'none')), 'and holding one unlocks, and they go');
+      await old.mouse.move(co.x, co.y); await old.mouse.down(); const heldOld = await unlocks(old); await old.mouse.up(); await old.waitForTimeout(500);
+      ok(heldOld && !await locked(old) && await old.evaluate(() => Array.from(document.querySelectorAll('.lock-pad')).every(b => getComputedStyle(b).display === 'none')), 'and holding one unlocks, and they go');
       await old.click('.picker-btn.left'); await old.waitForTimeout(300);
       const row = await old.evaluate(() => { const l = document.querySelector('#panel [data-ctl="lock"]'); return { ctl: Array.from(document.querySelectorAll('#panel .panel-controls .ctl')).filter(b => !b.hidden).map(b => b.dataset.ctl), title: l && l.title, pad: !!l && /M8 10\.5V7\.5a4 4 0 0 1 8 0v3/.test(l.innerHTML) }; });
       ok(JSON.stringify(row.ctl) === JSON.stringify(['export', 'import', 'lock', 'fullscreen', 'settings']) && row.title === 'Lock' && row.pad, `its Widget Picker has Lock where Dark mode was (${row.ctl.join(', ')})`);
@@ -1335,15 +1345,14 @@ module.exports = T => {
     await page.mouse.move(pc.x, pc.y); await page.mouse.down();
     const fast = await page.waitForFunction(() => !document.querySelector('.lock-notice:not(.out)'), null, { timeout: 200 }).then(() => true, () => false);
     ok(fast && await gone() && await locked() && await focusOn('.lock-pad.left'), 'a press on the left padlock: the notice goes at once, the board stays locked, and the keyboard is on that padlock');
-    await page.waitForTimeout(2300);
-    const freed = !await locked();
+    const freed = await eventually(async () => !await locked(), 2300);   // (held: it unlocks at 2 s)
     await page.mouse.up(); await page.waitForTimeout(400);
     ok(freed && /Rolled/.test(await frame('dice:1').locator('#said').textContent()), 'held 2 seconds, it unlocks, and Dice rolled');
 
     // ---- A Lock chosen with the keyboard: the countdown waits while the keyboard is on the card, until a press.
     await clearStamps(); await keyLock('all');
     st = await stamps();
-    await page.waitForTimeout(Math.max(0, st.choseAt + MS + 600 - st.now));
+    await page.waitForTimeout(Math.max(0, st.choseAt + MS + 600 - st.now));   // (past the notice's MS: it must stay up)
     ok(st.choseAt > 0 && await up() && await focusOn('.ln-card'), `chosen with the keyboard: ${MS + 600} ms later the notice is still up, with the keyboard on it`);
     await page.mouse.click(1150, 200);
     const tapAt = (await stamps()).now;
@@ -1359,7 +1368,7 @@ module.exports = T => {
     }, on);
     await fullScreen(true); await clearStamps(); await keyLock('all');
     st = await stamps();
-    await page.waitForTimeout(Math.max(0, st.choseAt + MS + 600 - st.now));
+    await page.waitForTimeout(Math.max(0, st.choseAt + MS + 600 - st.now));   // (the same)
     const waited = st.choseAt > 0 && await up() && await focusOn('.ln-card');
     await fullScreen(false);
     const leftAt = (await stamps()).now;
@@ -1371,7 +1380,7 @@ module.exports = T => {
     await clearStamps();
     await page.click('.picker-btn.left'); await page.click('#panel.open [data-ctl="lock"]');
     const lb = await page.locator('#modal.open .btn', { hasText: 'Lock everything' }).boundingBox();
-    await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2); await page.mouse.down(); await page.waitForTimeout(1700); await page.mouse.up();
+    await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2); await page.mouse.down(); await page.waitForTimeout(1700); await page.mouse.up();   // (a slow press)
     st = await closed(MS + 1000);
     ok(st.closedAt > 0 && Math.abs(st.closedAt - st.choseAt - MS) <= 300, `the choice pressed for 1.7 s: it closes ${st.closedAt ? Math.round(st.closedAt - st.choseAt) + ' ms' : 'never'} after it (${MS} ± 300)`);
     await unlockBoard(page);
