@@ -105,7 +105,7 @@ module.exports = T => {
       .map(i => i.separator ? '—' : i.heading ? '# ' + i.label : i.choices ? '[' + i.choices.map(c => c.label + (c.checked ? ' ✓' : '')).join(' ') + ']'
         : i.label + (i.checked ? ' ✓' : '') + (i.disabled ? ' (off)' : '')).join(' | '), ik);
     // Versus: always two, so no row of numbers. No repeats and Start over stay, as in the other ways to pick.
-    const MENU_V = ({ noRepeats = true, startOver = false, sound = false, quick = false } = {}) => ['Edit names', 'Absent…', '—', '# Pick with', ...NP_STYLES.map(([id, l]) => l + (id === 'versus' ? ' ✓' : '')),
+    const MENU_V = ({ noRepeats = true, startOver = false, sound = false, quick = false } = {}) => ['Edit list', 'Absent…', '—', '# Pick with', ...NP_STYLES.map(([id, l]) => l + (id === 'versus' ? ' ✓' : '')),
       '—', 'No repeats' + (noRepeats ? ' ✓' : ''), 'Start over' + (startOver ? '' : ' (off)'), 'Sound' + (sound ? ' ✓' : ''), 'Quick' + (quick ? ' ✓' : '')].join(' | ');
     const showing = (p = page, ik) => np(p, ik).locator('body').evaluate(b => b.classList.contains('showing'));
     const idle = (p = page, ik) => eventually(async () => !(await showing(p, ik)), 12000);
@@ -383,15 +383,15 @@ module.exports = T => {
     const items = (p = page, ik = 'name-picker:1') => p.evaluate(ik => window.__board21.state.wins.get(ik).menuItems
       .map(i => i.separator ? '—' : i.heading ? '# ' + i.label : i.choices ? '[' + i.choices.map(c => c.label + (c.checked ? ' ✓' : '')).join(' ') + ']'
         : i.label + (i.checked ? ' ✓' : '') + (i.disabled ? ' (off)' : '')).join(' | '), ik);
-    const MENU = (style, n, { noRepeats = true, startOver = false, sound = true, quick = false, absent = true } = {}) => ['Edit names', 'Absent…' + (absent ? '' : ' (off)'), '—', '# Pick with',
+    const MENU = (style, n, { noRepeats = true, startOver = false, sound = true, quick = false, absent = true } = {}) => ['Edit list', 'Absent…' + (absent ? '' : ' (off)'), '—', '# Pick with',
       ...NP_STYLES.map(([id, label]) => label + (id === style ? ' ✓' : '')),
-      '# Names at a time', '[' + [1, 2, 3, 4, 5, 6].map(k => k + (k === n ? ' ✓' : '')).join(' ') + ']', '—',
+      '# Picks at a time', '[' + [1, 2, 3, 4, 5, 6].map(k => k + (k === n ? ' ✓' : '')).join(' ') + ']', '—',
       'No repeats' + (noRepeats ? ' ✓' : ''), 'Start over' + (startOver ? '' : ' (off)'), 'Sound' + (sound ? ' ✓' : ''), 'Quick' + (quick ? ' ✓' : '')].join(' | ');
     // Bracket: everyone plays, so no row of numbers; No repeats and Start over are for picking, so they leave, as in Groups.
-    const MENU_B = ({ sound = true, quick = false } = {}) => ['Edit names', 'Absent…', '—', '# Pick with', ...NP_STYLES.map(([id, label]) => label + (id === 'bracket' ? ' ✓' : '')),
+    const MENU_B = ({ sound = true, quick = false } = {}) => ['Edit list', 'Absent…', '—', '# Pick with', ...NP_STYLES.map(([id, label]) => label + (id === 'bracket' ? ' ✓' : '')),
       '—', 'Sound' + (sound ? ' ✓' : ''), 'Quick' + (quick ? ' ✓' : '')].join(' | ');
     // Versus: always two, so no row of numbers. No repeats and Start over stay.
-    const MENU_V = ({ startOver = false } = {}) => ['Edit names', 'Absent…', '—', '# Pick with', ...NP_STYLES.map(([id, label]) => label + (id === 'versus' ? ' ✓' : '')),
+    const MENU_V = ({ startOver = false } = {}) => ['Edit list', 'Absent…', '—', '# Pick with', ...NP_STYLES.map(([id, label]) => label + (id === 'versus' ? ' ✓' : '')),
       '—', 'No repeats ✓', 'Start over' + (startOver ? '' : ' (off)'), 'Sound ✓', 'Quick'].join(' | ');
     const showing = (p = page, ik) => np(p, ik).locator('body').evaluate(b => b.classList.contains('showing'));
     const idle = (p = page, ik) => eventually(async () => !(await showing(p, ik)), 12000);
@@ -409,15 +409,37 @@ module.exports = T => {
       return saved(p, ik);
     };
 
+    // ---- Its tile in the Widget Picker reads Picker, after Notes and before Player. A tap opens a window titled Picker,
+    // and a second one Picker 2. A new window's list asks for one item per line, and Done with none asks for a list.
+    await page.click('.picker-btn.left'); await page.waitForSelector('#panel.open');
+    const tile = await page.evaluate(() => {
+      const ts = [...document.querySelectorAll('#panel .widget-tile[data-widget]')], i = ts.findIndex(t => t.dataset.widget === 'name-picker'), t = ts[i];
+      return { name: t.querySelector('.widget-name').textContent, label: t.getAttribute('aria-label'), tip: t.title.split('\n')[0], before: ts[i - 1].dataset.widget, after: ts[i + 1].dataset.widget };
+    });
+    ok(tile.name === 'Picker' && tile.label === 'Picker' && tile.tip === 'Picker' && tile.before === 'notes' && tile.after === 'youtube-player',
+      `the Widget Picker’s tile reads “Picker”, its screen reader name and tooltip too, after Notes and before Player (${JSON.stringify(tile)})`);
+    await page.click('#panel .widget-tile[data-widget="name-picker"]');
+    const titled = ik => page.evaluate(ik => { const l = document.querySelector(`.win[data-ikey="${ik}"] .win-label`); return l ? [l.querySelector('.name').textContent, l.querySelector('.num').textContent].filter(Boolean).join(' ') : null; }, ik);
+    ok(await eventually(async () => await titled('name-picker:1') === 'Picker'), `a tap opens a window titled “Picker” (“${await titled('name-picker:1')}”)`);
+    const second = await page.evaluate(() => window.__board21.openWidget('name-picker'));
+    ok(await eventually(async () => await titled(second) === 'Picker 2'), `a second window is titled “Picker 2” (“${await titled(second)}”)`);
+    await page.evaluate(ik => window.__board21.closeWin(ik, { quiet: true }), second); await page.waitForTimeout(300);
+    const listUp = await eventually(() => np().locator('#list').isVisible());
+    const asks = { head: await text('.edit-head [data-t="edit.title"]'), label: await np().locator('#list').getAttribute('aria-label') };
+    ok(listUp && asks.head === 'One per line' && asks.label === 'One per line, to pick from', `the new window’s list: “${asks.head}”, heard as “${asks.label}”`);
+    await np().locator('#done').click(); await page.waitForTimeout(300);
+    const none = { note: await text('#empty'), go: await text('#go') };
+    ok(none.note === 'Make a list to get started' && none.go === 'Make a list', `Done with an empty list: “${none.note}”, and the button “${none.go}”`);
+    await menu('edit');
+
     // ---- A new Name Picker opens as the Spinning wheel; the menu has everything (option A).
-    await page.evaluate(() => window.__board21.openWidget('name-picker'));
     ok(await eventually(async () => ((await conf()) || {}).style === 'wheel'), `a new Name Picker opens as the Spinning wheel, and saves that (${JSON.stringify(await conf())})`);
-    ok(await eventually(async () => await items() === MENU('wheel', 1, { absent: false })), 'its menu: Edit names on top, then Absent… (greyed with no names), “Pick with” every way, “Names at a time” 1 to 6 in a row, then No repeats, Start over, Sound, Quick: ' + await items());
+    ok(await eventually(async () => await items() === MENU('wheel', 1, { absent: false })), 'its menu: Edit list on top, then Absent… (greyed with no names), “Pick with” every way, “Picks at a time” 1 to 6 in a row, then No repeats, Start over, Sound, Quick: ' + await items());
     const npPics = await page.evaluate(() => window.__board21.state.wins.get('name-picker:1').menuItems.filter(i => i.icon).map(i => i.id).join());
-    ok(npPics === 'edit,absent,sound', `Edit names, Absent…, and Sound have pictures, and no other item does (${npPics})`);
+    ok(npPics === 'edit,absent,sound', `Edit list, Absent…, and Sound have pictures, and no other item does (${npPics})`);
     await np().locator('#list').fill('Ava\nLeo\nMia\nNoah\nZoe\nEthan');
     await np().locator('#done').click(); await page.waitForTimeout(300);
-    ok(await text('#status') === '6 of 6 left' && await text('#go') === 'Pick a name' && await np().locator('#round').isHidden(), 'with names: “6 of 6 left”, “Pick a name”, and no Start over yet');
+    ok(await text('#status') === '6 of 6 left' && await text('#go') === 'Pick' && await np().locator('#round').isHidden(), 'with names: “6 of 6 left”, “Pick”, and no Start over yet');
 
     // ---- Sound is on at first: a tap starts it, and the show plays. A double tap picks once; a tap during the show (after
     // the guard) skips to the result.
@@ -490,7 +512,7 @@ module.exports = T => {
 
     // ---- Several winners in Big name. No repeats across picks; fewer left than asked.
     await menu('winners:3');
-    ok((await conf()).winners === 3 && await text('#go') === 'Pick 3' && await items() === MENU('name', 3), 'Names at a time: 3 is saved, ticked, and the button says “Pick 3”');
+    ok((await conf()).winners === 3 && await text('#go') === 'Pick 3' && await items() === MENU('name', 3), 'Picks at a time: 3 is saved, ticked, and the button says “Pick 3”');
     let t0 = Date.now();
     const p1 = await pickNow();
     const rolling = await np().locator('.bn-list').getAttribute('aria-hidden');
@@ -509,7 +531,7 @@ module.exports = T => {
     const p2 = await pickNow(); await idle();
     ok(p2.picked.length === 3 && !p2.left.length && sameList(p1.picked.concat(p2.picked), ['Ava', 'Leo', 'Mia', 'Noah', 'Zoe', 'Ethan']),
       `it picks the 3 left; over the two picks everyone was picked once (${p1.picked} / ${p2.picked})`);
-    ok(await text('#status') === '0 of 6 left' && await text('#go') === 'Start over' && await np().locator('#round').isHidden() && await eventually(async () => /^Picked: .*\. Everyone has been picked\.$/.test(await said())),
+    ok(await text('#status') === '0 of 6 left' && await text('#go') === 'Start over' && await np().locator('#round').isHidden() && await eventually(async () => /^Picked: .*\. All picked\.$/.test(await said())),
       '“0 of 6 left”, the button says “Start over” (the small Start over beside it hides: never two side by side), and screen readers hear that everyone has been picked');
     await np().locator('#go').click(); await page.waitForTimeout(200);
     ok((await saved()).left.length === 6 && await text('#status') === '6 of 6 left', 'the button starts over');
@@ -808,7 +830,7 @@ module.exports = T => {
     await np(xp).locator('#list').fill(TWELVE.join('\n')); await np(xp).locator('#done').click(); await xp.waitForTimeout(300);
     await menu('winners:6', xp); await menu('norepeat', xp);
     ok((await conf(xp)).winners === 6 && await text('#go', xp) === 'Pick 6' && await items(xp) === MENU('wheel', 6, { noRepeats: false }),
-      `Names at a time: 6 is saved, ticked in the row, and the button says “Pick 6” (${await items(xp)})`);
+      `Picks at a time: 6 is saved, ticked in the row, and the button says “Pick 6” (${await items(xp)})`);
     const SHOWN = { name: '.bn-name', wheel: '.wheel-nm', spotlight: '.spotlight-cname', lotto: '.lotto-name .lotto-text' };
     for (const quick of [false, true]) {
       if (quick) await menu('quick', xp);
@@ -845,11 +867,11 @@ module.exports = T => {
     const RU = wordsOf('name-picker', 'ru'), EIGHT = ['Аня', 'Борис', 'Вика', 'Гриша', 'Даша', 'Егор', 'Женя', 'Зоя'];
     await menu('quick', lp, lk);
     ok(await setLanguage(lp, lk, 'ru'), 'a new Name Picker switches to Русский from its menu');
-    const lf = np(lp, lk), sizeTo = async (w, h) => { await lp.evaluate(([k, w, h]) => window.__board21.setRect(k, { x: 40, y: 40, w, h: h + 40 }), [lk, w, h]); await lp.waitForTimeout(600); };
-    const list = async names => { if (!(await lf.locator('#list').isVisible())) await menu('edit', lp, lk); await lf.locator('#list').fill(names.join('\n')); await lf.locator('#done').click(); await lp.waitForTimeout(300); };
+    const lf = np(lp, lk), sizeTo = async (w, h, k = lk) => { await lp.evaluate(([k, w, h]) => window.__board21.setRect(k, { x: 40, y: 40, w, h: h + 40 }), [k, w, h]); await lp.waitForTimeout(600); };
+    const list = async (names, k = lk) => { const f = np(lp, k); if (!(await f.locator('#list').isVisible())) await menu('edit', lp, k); await f.locator('#list').fill(names.join('\n')); await f.locator('#done').click(); await lp.waitForTimeout(300); };
     // Taps the main button and waits for the show to end (Quick: about 1.5 s).
     const go = async (L = RU) => { await lf.locator('#go').click(); await lp.waitForTimeout(300); await eventually(async () => await lf.locator('#go').textContent() !== L.t('go.showNow'), 8000); await lp.waitForTimeout(300); };
-    const shows = sel => lf.locator(sel).evaluate(e => { const r = e.getBoundingClientRect(); return { text: e.textContent, whole: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1,
+    const shows = (sel, f = lf) => f.locator(sel).evaluate(e => { const r = e.getBoundingClientRect(); return { text: e.textContent, whole: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1,
       inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, size: innerWidth + ' × ' + innerHeight }; });
     await sizeTo(420, 320);
     await list(EIGHT);
@@ -919,6 +941,22 @@ module.exports = T => {
     await go(ES);
     const groupsLine = await lf.locator('#status').textContent();
     ok(make === ES.t('go.makeGroups', { n: 3 }) && groupsLine === ES.t('status.groups', { n: 3, size: '7 u 8' }), `Español: “${make}”, then “${groupsLine}”`);
+    // A new window in Español, Русский, and Українська: with no list, then 3 on it, then 2 at a time, each line whole
+    // and inside the window at its smallest and its usual size.
+    const nk = await lp.evaluate(() => window.__board21.openWidget('name-picker')), nf = np(lp, nk);
+    await pickerUp(lp, nk);
+    const SAYS = { es: ['Haz una lista para empezar', 'Hacer una lista', 'Elegir', 'Elegir 2'], ru: ['Составьте список, чтобы начать', 'Составить список', 'Выбрать', 'Выбрать 2'],
+      uk: ['Складіть список, щоб почати', 'Скласти список', 'Вибрати', 'Вибрати 2'] };
+    for (const [code, [note, make1, pick, pick2]] of Object.entries(SAYS)) {
+      ok(await setLanguage(lp, nk, code), `a new window switches to ${code} from its menu`);
+      const seen = [], see = async (...want) => { for (const [w, h] of [[260, 200], [420, 320]]) { await sizeTo(w, h, nk); for (const [sel, t] of want) seen.push([t, await shows(sel, nf)]); } };
+      await list([], nk); await see(['#empty', note], ['#go', make1]);
+      await list(['Аня', 'Борис', 'Вика'], nk); await see(['#go', pick]);
+      await menu('winners:2', lp, nk); await see(['#go', pick2]);
+      await menu('winners:1', lp, nk);
+      const off = seen.filter(([t, x]) => x.text !== t || !x.whole || !x.inside);
+      ok(!off.length, `${code}: “${note}”, “${make1}”, “${pick}”, and “${pick2}”, each whole and inside the window at 260 × 200 and 420 × 320 (${off.map(([t, x]) => t + ': ' + JSON.stringify(x)).join('; ') || 'all'})`);
+    }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await lctx.close();
   }],
@@ -971,10 +1009,10 @@ module.exports = T => {
       .map(i => i.separator ? '—' : i.heading ? '# ' + i.label : i.choices ? '[' + i.choices.map(c => c.label + (c.checked ? ' ✓' : '')).join(' ') + ']'
         : i.label + (i.checked ? ' ✓' : '') + (i.disabled ? ' (off)' : '')).join(' | '), ik);
     const STYLES = NP_STYLES;
-    const MENU_G = (k, { sound = false, quick = false } = {}) => ['Edit names', 'Absent…', '—', '# Pick with', ...STYLES.map(([id, l]) => l + (id === 'groups' ? ' ✓' : '')),
+    const MENU_G = (k, { sound = false, quick = false } = {}) => ['Edit list', 'Absent…', '—', '# Pick with', ...STYLES.map(([id, l]) => l + (id === 'groups' ? ' ✓' : '')),
       '# Groups', '[' + [2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(x => x + (x === k ? ' ✓' : '')).join(' ') + ']', '—', 'Sound' + (sound ? ' ✓' : ''), 'Quick' + (quick ? ' ✓' : '')].join(' | ');
-    const MENU_P = (style, n, { startOver = false, sound = false, quick = false } = {}) => ['Edit names', 'Absent…', '—', '# Pick with', ...STYLES.map(([id, l]) => l + (id === style ? ' ✓' : '')),
-      '# Names at a time', '[' + [1, 2, 3, 4, 5, 6].map(x => x + (x === n ? ' ✓' : '')).join(' ') + ']', '—', 'No repeats ✓', 'Start over' + (startOver ? '' : ' (off)'),
+    const MENU_P = (style, n, { startOver = false, sound = false, quick = false } = {}) => ['Edit list', 'Absent…', '—', '# Pick with', ...STYLES.map(([id, l]) => l + (id === style ? ' ✓' : '')),
+      '# Picks at a time', '[' + [1, 2, 3, 4, 5, 6].map(x => x + (x === n ? ' ✓' : '')).join(' ') + ']', '—', 'No repeats ✓', 'Start over' + (startOver ? '' : ' (off)'),
       'Sound' + (sound ? ' ✓' : ''), 'Quick' + (quick ? ' ✓' : '')].join(' | ');
     const showing = (p = page, ik) => np(p, ik).locator('body').evaluate(b => b.classList.contains('showing'));
     const idle = (p = page, ik) => eventually(async () => !(await showing(p, ik)), 12000);
@@ -1544,7 +1582,7 @@ module.exports = T => {
     const items = (p = page, ik = 'name-picker:1') => p.evaluate(ik => window.__board21.state.wins.get(ik).menuItems
       .map(i => i.separator ? '—' : i.heading ? '# ' + i.label : i.choices ? '[' + i.choices.map(c => c.label + (c.checked ? ' ✓' : '')).join(' ') + ']'
         : i.label + (i.checked ? ' ✓' : '') + (i.disabled ? ' (off)' : '')).join(' | '), ik);
-    const MENU_B = ({ sound = false, quick = false } = {}) => ['Edit names', 'Absent…', '—', '# Pick with', ...NP_STYLES.map(([id, l]) => l + (id === 'bracket' ? ' ✓' : '')),
+    const MENU_B = ({ sound = false, quick = false } = {}) => ['Edit list', 'Absent…', '—', '# Pick with', ...NP_STYLES.map(([id, l]) => l + (id === 'bracket' ? ' ✓' : '')),
       '—', 'Sound' + (sound ? ' ✓' : ''), 'Quick' + (quick ? ' ✓' : '')].join(' | ');
     const showing = (p = page, ik) => np(p, ik).locator('body').evaluate(b => b.classList.contains('showing'));
     const idle = (p = page, ik) => eventually(async () => !(await showing(p, ik)), 12000);
@@ -1919,7 +1957,7 @@ module.exports = T => {
     ok(JSON.stringify((await saved()).bracket) === JSON.stringify(sw) && (await board()).spots.length === 47 && (await board()).won.length === 2 && await text('#status') === '21 matches left',
       'and back: the same bracket, with its taps');
 
-    // ---- Editing names keeps the bracket as drawn; Shuffle again uses the new list. Fewer than 2 names: Add names.
+    // ---- Editing names keeps the bracket as drawn; Shuffle again uses the new list. Fewer than 2: Edit list.
     const kept = (await saved()).bracket, N8 = N24.slice(0, 8);
     await setNames(N8);
     ok(JSON.stringify((await saved()).bracket) === JSON.stringify(kept) && await text('#status') === '21 matches left' && (await board()).spots.length === 47 && await text('#go') === 'Shuffle again',
@@ -1927,9 +1965,9 @@ module.exports = T => {
     st = await drawNow(); await idle();
     ok(sameList(st.bracket.seeds, N8) && (await board()).spots.length === 15 && await text('#status') === '7 matches left', `Shuffle again uses the new list (${st.bracket.seeds.join(', ')})`);
     await setNames(N24.concat(N24.map(n => n + ' B'), N24.slice(0, 17).map(n => n + ' C')));
-    ok((await board()).spots.length === 15 && await text('#go') === 'Edit names' && await text('#status') === '65 names', `65 names: the bracket stays, “${await text('#status')}”, and “${await text('#go')}”`);
+    ok((await board()).spots.length === 15 && await text('#go') === 'Edit list' && await text('#status') === '65 names', `65 names: the bracket stays, “${await text('#status')}”, and “${await text('#go')}”`);
     await setNames(['Ava']);
-    ok((await board()).spots.length === 15 && await text('#go') === 'Add names' && await text('#status') === '', `one name left: the bracket stays, no status, and the button reads “Add names” (${await text('#status')})`);
+    ok((await board()).spots.length === 15 && await text('#go') === 'Edit list' && await text('#status') === '', `one name left: the bracket stays, no status, and the button reads “Edit list” (${await text('#status')})`);
     await np().locator('#go').click(); await page.waitForTimeout(200);
     ok(await np().locator('#edit').evaluate(e => e.classList.contains('on')), 'which opens the names list');
     await np().locator('#list').fill(N24.join('\n')); await np().locator('#done').click(); await page.waitForTimeout(300);
@@ -1995,17 +2033,17 @@ module.exports = T => {
     await np(page, ikM).locator('#list').fill('Ava'); await np(page, ikM).locator('#done').click(); await page.waitForTimeout(300);
     await menu('style:bracket', page, ikM);
     let m = await msg(ikM);
-    ok(m.empty === 'A bracket needs 2 names.' && m.go === 'Add names' && m.status === '', `one name: “${m.empty}”, “${m.go}”`);
+    ok(m.empty === 'A bracket needs 2 to pick from.' && m.go === 'Edit list' && m.status === '', `one name: “${m.empty}”, “${m.go}”`);
     await page.screenshot({ path: OUT + 'name-picker-bracket-needs-2.png' });
     await np(page, ikM).locator('#go').click(); await page.waitForTimeout(200);
-    ok(await np(page, ikM).locator('#edit').evaluate(e => e.classList.contains('on')), '“Add names” opens the names list');
+    ok(await np(page, ikM).locator('#edit').evaluate(e => e.classList.contains('on')), '“Edit list” opens the list');
     const N65 = Array.from({ length: 65 }, (_, i) => 'Student ' + (i + 1));
     await np(page, ikM).locator('#list').fill(N65.join('\n')); await np(page, ikM).locator('#done').click(); await page.waitForTimeout(300);
     m = await msg(ikM);
-    ok(m.empty === 'A bracket holds up to 64 names.' && m.go === 'Edit names' && m.status === '65 names', `65 names: “${m.empty}”, “${m.status}”, “${m.go}”`);
+    ok(m.empty === 'A bracket holds up to 64.' && m.go === 'Edit list' && m.status === '65 names', `65 names: “${m.empty}”, “${m.status}”, “${m.go}”`);
     await page.screenshot({ path: OUT + 'name-picker-bracket-65.png' });
     await np(page, ikM).locator('#go').click(); await page.waitForTimeout(200);
-    ok(await np(page, ikM).locator('#edit').evaluate(e => e.classList.contains('on')), '“Edit names” opens the names list');
+    ok(await np(page, ikM).locator('#edit').evaluate(e => e.classList.contains('on')), '“Edit list” opens the list');
     await np(page, ikM).locator('#list').fill(N65.slice(0, 64).join('\n')); await np(page, ikM).locator('#done').click(); await page.waitForTimeout(300);
     m = await msg(ikM);
     ok(!m.empty && m.go === 'Make a bracket' && m.status === '64 names', `64 names: “${m.status}”, “${m.go}”`);
@@ -2442,13 +2480,13 @@ module.exports = T => {
     ok(tpl.kind === 'template' && tp && tp.data === null && tp.config.style === 'versus' && !N24.some(n => JSON.stringify(tpl).includes('"' + n + '"')),
       `a template keeps Versus, and no names (${JSON.stringify(tp && tp.config)})`);
 
-    // ---- One name: Versus needs 2. "Add names" opens the list.
+    // ---- One name: Versus needs 2. "Edit list" opens the list.
     await setNames(['Ava']);
     const one = { empty: await np().locator('#empty').isVisible() ? await text('#empty') : '', go: await text('#go'), status: await text('#status'), round: await np().locator('#round').isHidden() };
-    ok(one.empty === 'Versus needs 2 names.' && one.go === 'Add names' && one.status === '' && one.round, `one name: “${one.empty}”, “${one.go}” (${JSON.stringify(one)})`);
+    ok(one.empty === 'Versus needs 2 to pick from.' && one.go === 'Edit list' && one.status === '' && one.round, `one name: “${one.empty}”, “${one.go}” (${JSON.stringify(one)})`);
     await page.screenshot({ path: OUT + 'name-picker-versus-one-name.png' });
     await np().locator('#go').click(); await page.waitForTimeout(200);
-    ok(await np().locator('#edit').evaluate(e => e.classList.contains('on')), '“Add names” opens the names list');
+    ok(await np().locator('#edit').evaluate(e => e.classList.contains('on')), '“Edit list” opens the list');
     await np().locator('#list').fill('Mateo\nJamal'); await np().locator('#done').click(); await page.waitForTimeout(300);
     ok(!(await np().locator('#empty').isVisible()) && await text('#go') === 'Pick 2', 'two names: Pick 2');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
@@ -2502,7 +2540,7 @@ module.exports = T => {
     let r = await pairs(12);
     ok(r.out.length === 12 && r.out.every(x => x.picked.length === 2) && sameList(r.out.flatMap(x => x.picked), N24) && r.go === 'Start over' && r.status === '0 of 24 left',
       `No repeats: 24 names go in 12 pairs, everyone once (${r.out.map(x => x.picked.join('/')).slice(0, 4).join(', ')}, …); then “${r.go}”, “${r.status}”`);
-    ok(await eventually(async () => / Everyone has been picked\.$/.test(await said(rp))), `screen readers hear that everyone has been picked (${await said(rp)})`);
+    ok(await eventually(async () => / All picked\.$/.test(await said(rp))), `screen readers hear that everyone has been picked (${await said(rp)})`);
     await rp.waitForTimeout(700);   // (a tap of its own, not the second of a double tap)
     await np(rp).locator('#go').click(); await rp.waitForTimeout(200);
     const N25 = N24.concat(['Xavier']);
@@ -2830,8 +2868,8 @@ module.exports = T => {
     ok(!bad.length, `1 winner, No repeats: 8 picks (SPIN or the main button) land on exactly the saved winner, and the wheel holds just the names still in the draw${bad.length ? ': ' + bad.join(' | ') : ''}`);
     ok(times.every(t => t > 1000 && t < 2400), `with Quick each spin takes about 1½ s (${times.join(', ')} ms)`);
     st = await saved(page); w = await look(page);
-    ok(!st.left.length && w.hub === 'Start over' && w.note === 'Everyone has been picked' && await np(page).locator('#go').textContent() === 'Start over',
-      `after everyone has been picked, SPIN reads “Start over” and the banner says “Everyone has been picked” (“${w.hub}”, “${w.note}”)`);
+    ok(!st.left.length && w.hub === 'Start over' && w.note === 'All picked' && await np(page).locator('#go').textContent() === 'Start over',
+      `after everyone has been picked, SPIN reads “Start over” and the banner says “All picked” (“${w.hub}”, “${w.note}”)`);
     await np(page).locator('.wheel-hub').click(); await page.waitForTimeout(300);
     st = await saved(page); w = await look(page);
     ok(st.left.length === 8 && !st.picked.length && w.wheel.length === 8 && !w.shown && w.hub === 'SPIN' && w.labels.shown === 8, 'a tap on it starts over: all 8 names back on the wheel, no banner');
@@ -3298,7 +3336,9 @@ module.exports = T => {
     let s = await stage(page);
     ok(s.tiles.length === 24 && s.tiles.map(t => t.text).join() === CLASS.join() && !s.cards.length && s.tiles.every(t => !t.done && !t.locked && !t.over),
       'the whole class is on the stage, a tile for each name, in list order, every name whole');
-    ok(await text(page, '#status') === '24 of 24 left' && await text(page, '#go') === 'Pick a name', 'with No repeats: “24 of 24 left”');
+    ok(await text(page, '#status') === '24 of 24 left' && await text(page, '#go') === 'Pick', 'with No repeats: “24 of 24 left”');
+    const gridName = await np(page).locator('.spotlight-grid').getAttribute('aria-label');
+    ok(gridName === 'The list', `screen readers call the grid “The list” (“${gridName}”)`);
 
     // ---- One winner at the usual speed: about 4 s, the class dims, the light hops and slows, and lands on the saved winner.
     let t0 = Date.now();
@@ -4294,16 +4334,41 @@ module.exports = T => {
     ok(reads[1] === '2 of 2 left\n2 absent', `names not in the list are dropped one for one: both Leos are absent, and Zed isn’t counted (“${A.flat(reads[1])}”)`);
     ok(reads.slice(2).every(r => r === '4 of 4 left'), `another day’s marks, and malformed ones, read as nobody absent (${reads.slice(2).join(' | ')})`);
 
-    // ---- The Name Picker app: its short menu lists Absent… right after Edit names.
+    // ---- A board saved before the rename opens as it was. The window is titled Picker, and a pin keeps the name it was
+    // saved with. What it saved is as it was, under name-picker, and the next pick saves the same fields.
+    const PW = 'name-picker@1790000000020', OLD = { names: ['Ava', 'Ben', 'Cy', 'Dee', 'Eli'], left: ['Ben', 'Cy', 'Dee'], picked: ['Ava', 'Eli'], pickId: 'mwp2g7b7-pg6utk' };
+    const OLD_CONF = { style: 'versus', winners: 3, noRepeats: true };
+    const older = { format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Before' }, instances: [
+      { widgetId: 'name-picker', instance: 1, open: true, z: 1, rect: { x: 20, y: 20, w: 420, h: 360 }, createdAt: 1790000000010, wid: 'name-picker@1790000000010', data: OLD, config: OLD_CONF },
+      { widgetId: 'name-picker', instance: 2, open: true, z: 2, rect: { x: 460, y: 20, w: 420, h: 360 }, createdAt: 1790000000021, wid: 'name-picker@1790000000021', pin: PW, data: null, config: null }],
+      pinned: { instances: [{ widgetId: 'name-picker', instance: 2, wid: PW, name: 'Name Picker', rect: { x: 0, y: 0, w: 420, h: 360 }, createdAt: 1790000000020, data: { names: ['Fay', 'Gus'] }, config: { style: 'wheel' } }] } };
+    fs.writeFileSync(OUT + 'name-picker-before-picker.21board', JSON.stringify(older));
+    await page.setInputFiles('#import-input', OUT + 'name-picker-before-picker.21board'); await page.waitForTimeout(300);
+    await page.click('#modal .btn:has-text("Replace this page")');
+    const PK = await eventually(() => page.evaluate(w => [...window.__board21.state.insts.values()].some(i => i.pin === w), PW), 15000) && await page.evaluate(w => [...window.__board21.state.insts].find(([, i]) => i.pin === w)[0], PW);
+    const titleOf = k => page.evaluate(k => { const l = document.querySelector(`.win[data-ikey="${k}"] .win-label`); return l ? [l.querySelector('.name').textContent, l.querySelector('.num').textContent].filter(Boolean).join(' ') : null; }, k);
+    ok(await eventually(async () => await statusOf(1) === '3 of 5 left') && await titleOf('name-picker:1') === 'Picker' && PK && await titleOf(PK) === 'Name Picker',
+      `the window is titled “${await titleOf('name-picker:1')}”, and the pinned one keeps “${PK && await titleOf(PK)}”`);
+    const was = { data: await page.evaluate(() => window.__board21.state.data.get('name-picker:1')), conf: await page.evaluate(() => window.__board21.state.conf.get('name-picker:1')), id: await page.evaluate(() => window.__board21.state.insts.get('name-picker:1').widgetId) };
+    ok(was.id === 'name-picker' && JSON.stringify(was.data) === JSON.stringify(OLD) && JSON.stringify(was.conf) === JSON.stringify(OLD_CONF), `its list, its pick, and its settings are as saved, under name-picker (${JSON.stringify(was)})`);
+    const O = absentKit(page, 'name-picker:1'), next = await O.go();
+    const FIELDS = 'absent,bracket,bracketId,current,groupId,groups,left,names,pickId,picked,shown,versusLook';
+    ok(Object.keys(next).sort().join() === FIELDS && next.pickId !== OLD.pickId && next.picked.length === 2 && JSON.stringify(next.names) === JSON.stringify(OLD.names)
+      && await page.evaluate(() => window.__board21.state.insts.get('name-picker:1').widgetId) === 'name-picker',
+      `one more pick saves under name-picker, with the same fields (${Object.keys(next).sort().join()}; ${next.picked})`);
+
+    // ---- The Picker app: its name ⌄ and its page say Picker. Its short menu lists Absent… right after Edit list.
     const ap = watch(await ctx.newPage(), 'app');
     await ap.goto(BASE + 'widgets/name-picker/app/');
     const af = () => ap.frames().find(fr => /^b21-board:app-/.test(fr.name()));
-    ok(await eventually(async () => !!af() && await af().evaluate(() => !!(window.Board21 && Board21.context)).catch(() => false), 10000), 'the Name Picker app opens');
+    ok(await eventually(async () => !!af() && await af().evaluate(() => !!(window.Board21 && Board21.context)).catch(() => false), 10000), 'the Picker app opens');
     await af().locator('#list').fill('Ava\nBen'); await af().locator('#done').click(); await ap.waitForTimeout(400);
     const btn = await ap.evaluate(() => { const b = ['barbtn', 'tabbtn'].map(id => document.getElementById(id)).find(x => x && !x.closest('[hidden]')); return b ? b.id : null; });
+    const appName = { button: await ap.locator(`#${btn} .name`).textContent(), page: await ap.title() };
+    ok(appName.button === 'Picker' && appName.page === 'Picker', `the app’s name ⌄ reads “${appName.button}”, and its page “${appName.page}”`);
     await ap.click('#' + btn); await ap.waitForTimeout(300);
     const list = await ap.evaluate(() => Array.from(document.querySelectorAll('#pop button')).map(b => (b.disabled ? '(off) ' : '') + b.innerText.replace(/\s+/g, ' ').trim()));
-    ok(list[0] === 'Edit names' && list[1] === 'Absent…', `the app’s short menu: ${list.join(' | ')}`);
+    ok(list[0] === 'Edit list' && list[1] === 'Absent…', `the app’s short menu: ${list.join(' | ')}`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

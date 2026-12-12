@@ -483,8 +483,8 @@ module.exports = T => {
     await page.locator(`#history .hist-row[data-val="${vid}"]`).click();
     await page.waitForSelector('#history-detail.open .inst');
     const rows = Object.fromEntries(await page.$$eval('#history-detail.open .inst .meta', els => els.map(e => [e.querySelector('b').textContent, e.querySelector('span').textContent])));
-    const np = rows['Name Picker'] || '';
-    ok(np === NAMES.join(', ') && NAMES.every(n => np.split(n).length === 2), `Windows in this version: the Name Picker’s line has each name once (${np})`);
+    const np = rows['Picker'] || '';
+    ok(np === NAMES.join(', ') && NAMES.every(n => np.split(n).length === 2), `Windows in this version: the Picker’s line has each name once (${np})`);
     ok(rows.Timer === '5 minutes', `the Timer’s says 5 minutes (${rows.Timer})`);
     ok(rows.Dice === `${rolled[0]} and ${rolled[1]}`, `the Dice’s says what they rolled, ${rolled.join(' and ')} (${rows.Dice})`);
     ok(rows['Player'] === 'Google Drive file', `a Player with no title: its site’s name, “Google Drive file” (${rows['Player']})`);

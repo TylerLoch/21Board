@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.12-4';
-  const BOARD_BUILD = '4c228643';
+  const BOARD_VERSION = '2026.12.12-6';
+  const BOARD_BUILD = '31e7f63d';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -3336,7 +3336,7 @@
   // ---------------------------------------------------------------------
   const PIN_N = 1000, UNPIN_KEEP_MS = 30 * 864e5;   // (PIN_N: Merge.PIN_N, defined later)
   const PIN_SLOT = { pin: 'inst', pdata: 'data', pconf: 'conf' };
-  // What a window shows: its pin's content and config, or its own. Its name: the pin's, or "Name Picker 2".
+  // What a window shows: its pin's content and config, or its own. Its name: the pin's, or "Picker 2".
   function winData(ikey) { const p = Pins.ofWin(ikey); return p ? p.data : S.data.get(ikey); }
   function winConf(ikey) { const p = Pins.ofWin(ikey); return p ? p.conf : S.conf.get(ikey); }
   function winName(ikey) { const p = Pins.ofWin(ikey), i = S.insts.get(ikey); return p ? p.inst.name : i ? instName(i.widgetId, i.n) : ''; }
@@ -4804,7 +4804,7 @@
         return;
       }
       // A heading and the items under it (up to a line or the next heading) are one group, named by the heading, so a
-      // screen reader says "Names at a time, 3, checked". (The group takes no room: .menu-group is display: contents.)
+      // screen reader says "Picks at a time, 3, checked". (The group takes no room: .menu-group is display: contents.)
       let html = '', group = false;
       const endGroup = () => { if (group) html += '</div>'; group = false; };
       for (const i of w.menuItems) {
@@ -8153,7 +8153,7 @@
   const LINK_MAX_MS = 15000;                 // …but at least this often while changes keep coming
   const LINK_GAP_MS = 20000;                 // the least time between two writes of this device's file (not on hide, after an Undo or at set-up)
   const LINK_RETRY_MS = 60 * 1000;           // a write that didn't work is tried again after this long (not at every look)
-  const LINK_BUSY_MS = 12000;                // a window saved this recently (typing, a Name Picker show) keeps its own version this round
+  const LINK_BUSY_MS = 12000;                // a window saved this recently (typing, a Picker show) keeps its own version this round
   const LINK_FOCUS_MS = 60000;               // …and this long while it has the keyboard
   const LINK_FILL_MS = 30000;                // a window opened for something pasted or dropped holds this device's file back at most this long (filling)
   const LINK_HOLD_MS = 60000;                // an open window menu or Pages menu holds a merge at most this long, then closes

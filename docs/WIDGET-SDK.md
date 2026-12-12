@@ -389,7 +389,7 @@ Each window (instance) has two separate saved values:
 | Reset | cleared | cleared |
 
 Templates are how teachers share layouts, so **anything that could identify a student must be
-content, never config.** The Name Picker keeps its names in content for this reason. The Calendar keeps marks and
+content, never config.** The Picker keeps its list in content for this reason. The Calendar keeps marks and
 imported dates in content for the same reason.
 
 ---

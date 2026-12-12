@@ -1397,7 +1397,7 @@ module.exports = T => {
     // The Widget Picker: its name, and for each widget a tooltip of one short sentence that starts with a verb.
     const tips = await page.evaluate(() => Object.fromEntries(window.__board21.catalog().map(w => [w.id, w.description])));
     const want = { timer: 'Count down with presets and an alarm.', 'task-timer': 'Count down a schedule of activities on a pie, with an alarm.', calendar: 'See the month, mark days, and count down.',
-      clock: 'Show the time, analog or digital, and the date.', notes: 'Write directions, reminders, or the day’s agenda.', 'name-picker': 'Pick names at random, or make groups and brackets.',
+      clock: 'Show the time, analog or digital, and the date.', notes: 'Write directions, reminders, or the day’s agenda.', 'name-picker': 'Pick names or anything else at random, or make groups and brackets.',
       'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll one to six dice.', 'traffic-light': 'Show voice levels or work time in red, yellow, and green.',
       'youtube-player': 'Show a video, a Google file, a picture, or a PDF.', image: 'Try the Picture as it was.', '21sketch': 'Draw with the district’s whiteboard app.',
       '21doccam': 'Show work with the district’s document camera app.', 'zones-check-in': 'Check in on how your class feels.',
@@ -1646,24 +1646,24 @@ module.exports = T => {
     await mp.focus('.win[data-ikey="name-picker:1"] .win-label'); await mp.keyboard.press('Enter');
     const walk = [await where()];
     for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp', 'End', 'ArrowDown', 'Home', 'ArrowUp']) { await mp.keyboard.press(key); walk.push(await where()); }
-    ok(walk.join(', ') === 'Edit names, Absent…, Big name, Absent…, Close, Edit names, Edit names, Close', `the arrow keys, Home and End go from item to item, round from the last to the first (${walk.join(', ')})`);
+    ok(walk.join(', ') === 'Edit list, Absent…, Big name, Absent…, Close, Edit list, Edit list, Close', `the arrow keys, Home and End go from item to item, round from the last to the first (${walk.join(', ')})`);
     await mp.keyboard.press('Home'); for (let i = 0; i < 4; i++) await mp.keyboard.press('ArrowDown'); await mp.keyboard.press('Enter');
     ok(await eventually(async () => await style() === 'spotlight'), `Enter chooses one (Spotlight) (${await style()})`);
     await mp.keyboard.press('Enter');
-    ok(await mp.getByRole('group', { name: 'Names at a time' }).getByRole('menuitemradio').count() === 6
-      && await mp.getByRole('group', { name: 'Names at a time' }).getByRole('menuitemradio', { name: '1', checked: true }).count() === 1
+    ok(await mp.getByRole('group', { name: 'Picks at a time' }).getByRole('menuitemradio').count() === 6
+      && await mp.getByRole('group', { name: 'Picks at a time' }).getByRole('menuitemradio', { name: '1', checked: true }).count() === 1
       && await mp.getByRole('group', { name: 'Pick with' }).getByRole('menuitemcheckbox', { name: 'Spotlight', checked: true }).count() === 1,
-      'screen readers hear each heading with the items under it (“Names at a time”: 1 to 6, 1 checked; “Pick with”: Spotlight, checked)');
+      'screen readers hear each heading with the items under it (“Picks at a time”: 1 to 6, 1 checked; “Pick with”: Spotlight, checked)');
     await mp.keyboard.press('End'); await mp.keyboard.press('ArrowUp'); await mp.keyboard.press('Enter');
     ok(await mp.locator('#menu.open .menu-confirm').count() === 1 && await where() === 'Reset', `Reset by keyboard asks first, with the keyboard on its answer (${await where()})`);
     await mp.keyboard.press('Escape');
     ok(await where() === 'the window’s name' && await mp.evaluate(() => window.__board21.state.insts.has('name-picker:1')), 'Escape leaves it as it was');
-    // A widget that takes the keyboard for what was chosen still gets it: Edit names puts it in the names list.
+    // A widget that takes the keyboard for what was chosen still gets it: Edit list puts it in the list.
     await mp.keyboard.press('Enter'); await mp.keyboard.press('Home');
-    ok(await where() === 'Edit names', `Edit names is the menu’s first item (${await where()})`);
+    ok(await where() === 'Edit list', `Edit list is the menu’s first item (${await where()})`);
     await mp.keyboard.press('Enter'); await mp.waitForTimeout(300);
     const inList = await mp.frameLocator('.win[data-ikey="name-picker:1"] iframe').locator('html').evaluate(() => document.hasFocus() && document.activeElement.id === 'list');
-    ok(inList, 'choosing Edit names by keyboard puts the keyboard in the names list, as a tap does');
+    ok(inList, 'choosing Edit list by keyboard puts the keyboard in the list, as a tap does');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await mctx.close();
   }],
@@ -2098,9 +2098,9 @@ module.exports = T => {
 
     // ---- 2. No list of three or more without its comma, wherever a teacher reads: "A, B and C" and "A, B or C".
     // Reviewed exceptions, each [pattern, reason]: a sentence that matches but isn't a list of three. One in the app, the
-    // Name Picker's tooltip; the rest are in the Calculator manual and the widget starter's notes.
+    // Picker's tooltip; the rest are in the Calculator manual and the widget starter's notes.
     const EXCEPT = [
-      [/Pick names at random, or make groups and brackets/, 'two things to do'],
+      [/Pick names or anything else at random, or make groups and brackets/, 'two things to do'],
       [/such as a power or a fraction/, 'two examples'],
       [/then powers and roots/, 'two items after “then”'],
       [/without the problem or History/, 'two items'],

@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Name Picker</title>
+<title>Picker</title>
 <script src="../../sdk/board21.js"></script>
 <script src="words.js"></script>
 <script>
 /*
- * Name Picker: this page (the "host") and the pick styles that plug into it
- * ==========================================================================
+ * Picker (folder name-picker): this page (the "host") and the pick styles that plug into it
+ * =========================================================================================
  * The host owns everything except the stage: the names, the edit view, Absent…, saving and syncing between copies,
  * the fair draw, the window menu, the main button, the status line, Start over, Undo, Sound, Quick, reduce motion,
  * the double-tap guard and what screen readers hear. A style owns only the stage: it draws the names, and puts
@@ -30,7 +30,7 @@
  *
  * What the host calls (show and play are needed; the others if the style has a use for them):
  *   show(view, how)  Draw `view` as it is, with no show. The first draw; after a reload; after a change of style,
- *                    names, No repeats, Names at a time, Groups or Start over; and a pick that gets no show here.
+ *                    names, No repeats, Picks at a time, Groups or Start over; and a pick that gets no show here.
  *                    It may come again with nothing new: leave the stage as it is then.
  *                    how.fade is true for a NEW pick (or new groups, or a new bracket) shown without its show (reduce
  *                    motion is on, or it was made in another copy a while ago), and for the bracket Undo brings back:
@@ -60,7 +60,7 @@
  *   winners    the entries picked last time, in pick order (number 1 first): 1 to 6 of them, or none before the
  *              first pick and after Start over.
  *   pickId     changes with every pick (null before the first). The same pickId is the same pick.
- *   count      "Names at a time", 1 to 6, as the teacher chose it. Versus: always 2.
+ *   count      "Picks at a time", 1 to 6, as the teacher chose it. Versus: always 2.
  *   next       how many the next pick will take: count, or fewer when fewer names are left (0: everyone has been
  *              picked, and the main button starts over). Versus: 2 until everyone has been picked, as the last one
  *              left is picked with someone else.
@@ -265,8 +265,8 @@ window.NamePicker = {
     <div class="sr" id="said" role="status" aria-live="polite" aria-atomic="true"></div>
   </section>
   <section class="view" id="edit">
-    <div class="edit-head"><span data-t="edit.title">One name per line</span><button class="small primary" id="done" style="min-width:0" data-t="b21.done">Done</button></div>
-    <textarea id="list" data-t-placeholder="edit.placeholder" spellcheck="false" aria-label="Names, one per line" data-t-aria-label="edit.label" translate="no"></textarea>
+    <div class="edit-head"><span data-t="edit.title">One per line</span><button class="small primary" id="done" style="min-width:0" data-t="b21.done">Done</button></div>
+    <textarea id="list" data-t-placeholder="edit.placeholder" spellcheck="false" aria-label="One per line, to pick from" data-t-aria-label="edit.label" translate="no"></textarea>
   </section>
   <section class="view" id="absent">
     <div class="absent-head"><span id="absent-title" data-t="absent.title">Tap who’s absent</span><span class="btns"><button class="small" id="everyone" data-t="absent.everyone">Everyone’s here</button><button class="small primary" id="absent-done" style="min-width:0" data-t="b21.done">Done</button></span></div>
@@ -296,7 +296,7 @@ window.NamePicker = {
   //           { seeds, picks, id } (id: its bracketId), or null: Undo brings it back, with its id, once this one has no
   //           taps left. One level only.
   //   bracketId a new one with every draw of a bracket, made as pickId is: a copy that sees a new one plays the draw.
-  //   shown   a pinned Name Picker: the id (pickId, groupId, or bracketId) of the last draw whose show the window that
+  //   shown   a pinned Picker: the id (pickId, groupId, or bracketId) of the last draw whose show the window that
   //           made it finished. Its other windows show the result then, never a second show. Null otherwise.
   //   absent  who's out today, from Absent…: { day, names }. day: the date the marks were made, on this device
   //           ("2026-12-11"). names: each absent student once, as `left` has them. Nobody absent: { day: null, names: [] }.
@@ -304,7 +304,7 @@ window.NamePicker = {
   //           students out. With No repeats they stay in the round, still to go. Groups and a bracket already drawn
   //           stay as drawn until the next Shuffle again.
   // Config (Board21.saveConfig): { noRepeats, style: 'name' | 'wheel' | 'spotlight' | 'lotto' | 'versus' | 'groups' |
-  //   'bracket', winners: 1-6, groups: 2-11, quick, sound }. Settings, so templates keep them. A new Name Picker starts as the wheel;
+  //   'bracket', winners: 1-6, groups: 2-11, quick, sound }. Settings, so templates keep them. A new Picker starts as the wheel;
   //   one from before styles keeps Big name. Sound is on unless it's saved off (false).
   const STYLES = ['name', 'wheel', 'spotlight', 'lotto', 'versus', 'groups', 'bracket'];   // (their names: style.<id> in words.js)
   const MOST = 6;           // names at a time
@@ -322,9 +322,9 @@ window.NamePicker = {
   let config = readConfig(null);
   let mounted = null;       // the style on the stage: { id, root, api, live }
   let showing = null;       // the show running: { at (when it started), timer (ends it if the style never says) }
-  let editAsked = false;    // the names list was opened here on purpose (Edit names, Add names), not just for a new picker
+  let editAsked = false;    // the names list was opened here on purpose (Edit list, Make a list), not just for a new picker
   let drewAt = -1e9;        // when this copy last drew a pick, groups, or a bracket (performance.now())
-  // A pinned Name Picker shows in every window of its pin. Only the window where it was tapped saves `shown`, once its
+  // A pinned Picker shows in every window of its pin. Only the window where it was tapped saves `shown`, once its
   // show is over: mine is the id it made, until then. held: a pick made in another window of the pin, waiting for that
   // window's show to end ({ next, id, timer }).
   let mine = null, held = null;
@@ -416,9 +416,9 @@ window.NamePicker = {
   // chime in the rest.
   const ending = () => versus() ? 'challenge' : bracketing() ? 'zap' : 'chime';
   // The ways that pick winners (all but Groups and Bracket): they share the pick round, No repeats, and Start over, and
-  // all but Versus Names at a time.
+  // all but Versus Picks at a time.
   const picking = () => !grouping() && !bracketing();
-  // How many a pick takes: Names at a time, or always 2 in Versus (config.winners stays as the teacher chose it).
+  // How many a pick takes: Picks at a time, or always 2 in Versus (config.winners stays as the teacher chose it).
   const want = () => versus() ? 2 : config.winners;
   // The bracket on the stage, played through its taps (null: none yet).
   const played = () => state.bracket && NamePicker.bracket.play(state.bracket.seeds, state.bracket.picks);
@@ -582,15 +582,15 @@ window.NamePicker = {
       // The button draws a bracket ("Make a bracket", then "Shuffle again"), or opens the list when there are too few
       // names or too many. The status says what is on the stage: "24 names", "23 matches left", "Ava wins".
       const B = played(), left = B ? state.bracket.seeds.length - 1 - B.picks.length : 0;
-      $('go').textContent = Board21.t(showing ? 'go.showNow' : N < 2 ? 'go.addNames' : n < 2 ? 'absent' : n > MOST_SEEDS ? 'editNames' : B ? 'go.shuffleAgain' : 'go.makeBracket');
-      // (Too few names, or too many: as with no bracket, so the button's Add names or Edit names has its reason.)
+      $('go').textContent = Board21.t(showing ? 'go.showNow' : !N ? 'go.addNames' : N < 2 ? 'editNames' : n < 2 ? 'absent' : n > MOST_SEEDS ? 'editNames' : B ? 'go.shuffleAgain' : 'go.makeBracket');
+      // (Too few names, or too many: as with no bracket, so the button's Make a list or Edit list has its reason.)
       if (!showing) setStatus(N < 2 ? '' : n > MOST_SEEDS || !B ? (n ? Board21.t('status.names', { n }) : '') : left ? Board21.t('status.matchesLeft', { n: left }) : Board21.t('status.wins', { name: state.bracket.seeds[B.at[1]] }));
       $('round').hidden = true;
     } else {
       // The button says how many it will pick ("Pick 3"), and when fewer are left than that ("Pick the last 2"). Versus
       // picks 2 ("Pick 2"), and needs 2 names.
       const min = versus() ? 2 : 1;
-      $('go').textContent = N < min ? Board21.t('go.addNames') : showing ? Board21.t('go.showNow') : n < min ? Board21.t('absent') : !p.length ? Board21.t('startOver')
+      $('go').textContent = !N ? Board21.t('go.addNames') : N < min ? Board21.t('editNames') : showing ? Board21.t('go.showNow') : n < min ? Board21.t('absent') : !p.length ? Board21.t('startOver')
         : k < want() && config.noRepeats ? (k === 1 ? Board21.t('go.pickLastOne') : Board21.t('go.pickLast', { n: k }))
         : k > 1 ? Board21.t('go.pick', { n: k }) : Board21.t(state.picked.length ? 'go.pickAgain' : 'go.pickName');
       // (The count changes once the winners are on screen, so it gives nothing away during the show.)
@@ -650,7 +650,7 @@ window.NamePicker = {
     go.style.fontSize = Math.max(12, Math.floor(fs * (room - pad) / (w() - pad) * 10) / 10) + 'px';
     if (w() > room) go.classList.add('wrap');
   }
-  // Edit names on top, with the board's own pencil, and Absent… under it. Then the ways to pick, and a row of numbers: Names at a time, or in
+  // Edit list on top, with the board's own pencil, and Absent… under it. Then the ways to pick, and a row of numbers: Picks at a time, or in
   // Groups how many groups. Versus and Bracket have no number: Versus is always two, and in Bracket everyone plays. No
   // repeats and Start over are for picking, so Groups and Bracket leave them out.
   const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
@@ -703,7 +703,7 @@ window.NamePicker = {
 
   // ---- Picking. The winners are drawn and saved first; the show only lands on them.
   function pick() {
-    if (state.names.length < (versus() ? 2 : 1)) { setView('edit', true); return; }   // (the button reads "Add names")
+    if (state.names.length < (versus() ? 2 : 1)) { setView('edit', true); return; }   // (the button reads "Make a list", or "Edit list")
     if (showing) { if (performance.now() - showing.at >= GUARD) skipShow(); return; }
     // A double tap with no show to skip (reduce motion is on): the second tap draws nothing.
     if (performance.now() - drewAt < GUARD) return;
@@ -744,8 +744,8 @@ window.NamePicker = {
     startShow();
   }
   // A bracket, as fair as the picks: every name here shuffled onto seeds 1 to N (see NamePicker.bracket), so every
-  // student is as likely to get a bye, or any spot. Too few names or too many: the list opens (the button says Add names
-  // or Edit names). Too few here: the tiles open (Absent…). The bracket on the stage is kept as `before`, with its
+  // student is as likely to get a bye, or any spot. Too few names or too many: the list opens (the button says Make a list
+  // or Edit list). Too few here: the tiles open (Absent…). The bracket on the stage is kept as `before`, with its
   // bracketId, for Undo. Saved before the show, as a pick is.
   function makeBracket() {
     const names = here();
@@ -1300,7 +1300,7 @@ window.NamePicker = {
     state = readState(ctx.data);
     config = readConfig(ctx.config);
     lookPlayed(state.versusLook);
-    // A brand-new Name Picker opens as the Spinning wheel. One that already has names or settings (from before there
+    // A brand-new Picker opens as the Spinning wheel. One that already has names or settings (from before there
     // were styles) keeps Big name, as it looked before.
     if (!ctx.config && !state.names.length) { config.style = 'wheel'; saveConfig(); }
     mountStyle();

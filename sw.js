@@ -12,23 +12,23 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.12-4';
+const VERSION = '2026.12.12-6';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '4c228643';
+const BUILD = '31e7f63d';
 const FILES = {
-  './': 'f9bc86edb3d51b67',
-  'index.html': 'f9bc86edb3d51b67',
-  'board.js': 'e31a4c1840a30c52',
-  'board-words.js': '166fe4bc8d3b4c4c',
+  './': 'ae58aa8fa3c84c67',
+  'index.html': 'ae58aa8fa3c84c67',
+  'board.js': 'a565ea1c05da9fce',
+  'board-words.js': 'f1d9cf937c1feec8',
   'sdk/board21.js': '03dd147faa395f22',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': 'c2e01e98220a80ad',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'edc034354d865bdc',
+  'widgets/registry.js': '5e4e250b2d4652a8',
   'widgets/cards.js': '926d1814a853eadd',
   'widgets/ccsd21.js': '76d68de35734d70a',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
@@ -42,8 +42,8 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '8ed6dbe4485e4d6d',
-  'sdk/app-words.js': 'd58b9cb252177b92',
+  'sdk/app.js': '4785270c8c1689b6',
+  'sdk/app-words.js': '290b93e79d1a1d86',
   'sdk/emoji/picker.js': '43d07df42b9cf870',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
   'sdk/emoji/school.json': 'd62202f3dd9ce86c',
@@ -90,7 +90,7 @@ const FILES = {
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
   'widgets/todo/index.html': '01da07e008adf8e0',
   'widgets/todo/words.js': 'ea73d59a60be002c',
-  'widgets/name-picker/index.html': '0bf8a02d6c0cfd79',
+  'widgets/name-picker/index.html': 'e755f092328f2d8f',
   'widgets/name-picker/style-bigname.js': '5086b3551d76937d',
   'widgets/name-picker/style-wheel.js': 'e28738b80f08c47e',
   'widgets/name-picker/style-spotlight.js': '372834669a090973',
@@ -103,7 +103,7 @@ const FILES = {
   'widgets/name-picker/vs-flame.js': 'f7f0828ff757f68c',
   'widgets/name-picker/style-groups.js': '197797693e456b00',
   'widgets/name-picker/style-bracket.js': '71f93b101d168ea8',
-  'widgets/name-picker/words.js': '5d5b1dd9fa259043',
+  'widgets/name-picker/words.js': '647c767790ed2977',
   'widgets/first-then-board/index.html': '72318f27f7393e9c',
   'widgets/first-then-board/words.js': '1cdd234adae209b5',
   'widgets/zones-check-in/index.html': '9d02794a934f5082',
@@ -136,9 +136,9 @@ const FILES = {
   'widgets/timer/app/icon-512.png': 'ca2204cfc7f6765e',
   'widgets/timer/app/icon-maskable-512.png': '8bffee9088f0271f',
   'widgets/timer/app/apple-touch-icon.png': '9c85eb45c5eddfe1',
-  'widgets/name-picker/app/': '93858846be908a31',
-  'widgets/name-picker/app/index.html': '93858846be908a31',
-  'widgets/name-picker/app/manifest.webmanifest': 'ba9395b4be2bb0ec',
+  'widgets/name-picker/app/': 'b4272da1b576470c',
+  'widgets/name-picker/app/index.html': 'b4272da1b576470c',
+  'widgets/name-picker/app/manifest.webmanifest': '8b94e48cac3589f1',
   'widgets/name-picker/app/icon-192.png': '8928cd5692a22d83',
   'widgets/name-picker/app/icon-512.png': 'dd07e88096474a8e',
   'widgets/name-picker/app/icon-maskable-512.png': '20d4098f431b53f8',

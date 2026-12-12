@@ -8,14 +8,14 @@ Board Sync is on. 21Board has no servers and no accounts.
 - **This device.** The board, every page, and Board history live in the browser's storage for 21Board's address.
 - **The Google Drive folder,** with Board Sync on. 21Board writes files to a folder the teacher picks in Google Drive ›
   My Drive. ChromeOS syncs that folder. 21Board never talks to Google itself.
-- **21Board apps.** Each app, such as Name Picker, keeps its own work on the device, apart from the board.
+- **21Board apps.** Each app, such as Picker, keeps its own work on the device, apart from the board.
 - **Files a teacher exports.** A `.21board` file goes where the teacher saves it.
 
 21Sketch and 21DocCam are the district's own apps. 21Board keeps only where their window is, never their work.
 
 ## What can hold student information
 
-- **Names.** Name Picker, To Do, Notes, Calendar marks such as birthdays, and the names of pins and pages.
+- **Names.** Picker, To Do, Notes, Calendar marks such as birthdays, and the names of pins and pages.
 - **How the class feels.** Zones Check-In keeps a count for each zone, with no names.
 - **Photos.** Pictures in a Player, a First/Then Board's My cards, the board's background photo, and the Photos folder
   inside the Drive folder.
