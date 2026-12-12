@@ -1901,21 +1901,30 @@ module.exports = T => {
     for (const k of await pinWins(W2)) await B(ik => window.__board21.closeWin(ik, { quiet: true }), k.split(':').slice(2).join(':'));
     await page.waitForTimeout(500);
     await pinned();
-    await page.click(`#settings [data-act="pinned-unpin"][data-val="${W2}"]`); await page.waitForTimeout(400);
-    if (await page.locator('#modal.open').count()) await page.locator('#modal.open .btn', { hasText: /^Unpin$/ }).click();
-    await page.waitForTimeout(600);
-    const at8 = (await entries())[0], pins8 = await B(() => window.__board21.state.pins.size);
+    // (Its window is closed, so Unpin asks first. Each step below waits for its result.)
+    await page.click(`#settings [data-act="pinned-unpin"][data-val="${W2}"]`);
+    const asked8 = await page.locator('#modal.open').waitFor({ timeout: 8000 }).then(() => true, () => false);
+    if (asked8) await page.locator('#modal.open .btn', { hasText: /^Unpin$/ }).click();
+    let at8 = null;
+    const kept8 = await eventually(async () => !!(at8 = (await entries())[0]));
+    const pins8 = await B(() => window.__board21.state.pins.size);
     await esc();
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="erase"]'); await page.waitForSelector('#modal.open');
     const em = await B(() => (document.querySelector('#modal.open .modal-card p') || {}).textContent);
-    await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click(); await page.waitForTimeout(2500);
-    await endWelcome(page); await page.waitForTimeout(300);
-    const after = { pins: await B(() => window.__board21.state.pins.size), entries: (await entries()).length };
-    await page.locator('.toast', { hasText: 'Everything erased.' }).locator('button', { hasText: 'Go back' }).click(); await page.waitForTimeout(3000);
+    await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click();
+    const erased = page.locator('.toast', { hasText: 'Everything erased.' });
+    await erased.waitFor();
     await endWelcome(page);
-    const restored = { pins: await B(() => window.__board21.state.pins.size), entries: await entries() };
-    ok(/your pins, and your settings are deleted from this device/.test(em) && after.pins === 0 && after.entries === 0 && pins8 >= 1 && restored.pins === pins8 && restored.entries.length === 1 && at8 && restored.entries[0].at === at8.at,
-      `8. Erase everything names “your pins”; after it, no pin and no entry; Go back brings the pins back, and Recently unpinned again with its first time (${em}; ${JSON.stringify([after, restored.pins, restored.entries.map(e => e.at), at8 && at8.at])})`);
+    const after = { pins: 0, entries: 0 };
+    // (GUARD: 2 s for anything erased to come back. Ends at once if something does.)
+    const cameBack = await eventually(async () => { after.pins = await B(() => window.__board21.state.pins.size); after.entries = (await entries()).length; return after.pins > 0 || after.entries > 0; }, 2000);
+    await hear(page);
+    await erased.locator('button', { hasText: 'Go back' }).click();
+    const restored = { pins: null, entries: [] };
+    const back8 = await eventually(async () => { restored.pins = await B(() => window.__board21.state.pins.size); restored.entries = await entries(); return restored.pins === pins8 && restored.entries.length === 1; }, 15000);
+    await endWelcome(page);
+    ok(/your pins, and your settings are deleted from this device/.test(em) && asked8 && kept8 && back8 && !cameBack && after.pins === 0 && after.entries === 0 && pins8 >= 1 && restored.pins === pins8 && restored.entries.length === 1 && restored.entries[0].at === at8.at,
+      `8. Erase everything names “your pins”; after it, no pin and no entry; Go back brings the pins back, and Recently unpinned again with its first time (${asked8 ? '' : 'Unpin asked nothing; '}${em}; ${JSON.stringify([after, pins8, restored.pins, restored.entries.map(e => e.at), at8 && at8.at])}; ${(await heard(page)).join(' | ')})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
 

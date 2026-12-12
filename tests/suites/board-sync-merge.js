@@ -775,17 +775,18 @@ module.exports = T => {
     const look = await B.p.evaluate(() => { const h = getComputedStyle(document.querySelector('#history .sheet-body > .hint')), i = getComputedStyle(document.querySelector('#history .hist-intro')); return { size: h.fontSize, muted: h.color === i.color }; });
     ok(look.size === '13px' && look.muted, `its hint is set as a hint: 13 px, muted (${JSON.stringify(look)})`);
     await B.p.locator('#history .inst', { hasText: '“Gym” · deleted' }).locator('button', { hasText: 'Bring back' }).click();
-    ok(await eventually(async () => (await pageNames(B.p)).includes('Gym') && await B.p.evaluate(() => window.__board21.state.board.name === 'Gym')) && !(await heard(B.p)).includes('That can’t be undone anymore.'),
+    // (Bring back makes the page and goes to it, then puts its windows back. It is done once it says so.)
+    ok(await eventually(async () => (await heard(B.p)).includes('“Gym” is back.') && (await pageNames(B.p)).includes('Gym') && await B.p.evaluate(() => window.__board21.state.board.name === 'Gym')) && !(await heard(B.p)).includes('That can’t be undone anymore.'),
       `and its Bring back brings the page back, and goes to it (${(await heard(B.p)).join(' | ')})`);
     const drama = await drop1('Drama');
     await B.p.evaluate(() => window.__board21.historySheet.open('left'));
-    await eventually(async () => await actOf('Drama') !== null, 8000);
-    const act1 = await B.p.evaluate(b => {   // (tapped just as its Undo ends: the row is still the Undo)
+    const listed = await eventually(async () => await actOf('Drama') !== null, 8000);
+    const act1 = !listed ? 'no row' : await B.p.evaluate(b => {   // (tapped just as its Undo ends: the row is still the Undo)
       window.__board21.pages.purge([b]);
       const r = Array.from(document.querySelectorAll('#history .inst')).find(e => e.textContent.includes('“Drama” · deleted')).querySelector('button'), act = r.dataset.act;
       r.click(); return act;
     }, drama);
-    ok(act1 === 'bring-now' && await eventually(async () => (await pageNames(B.p)).includes('Drama'), 8000) && !(await heard(B.p)).includes('That can’t be undone anymore.'),
+    ok(act1 === 'bring-now' && await eventually(async () => (await heard(B.p)).includes('“Drama” is back.') && (await pageNames(B.p)).includes('Drama'), 8000) && !(await heard(B.p)).includes('That can’t be undone anymore.'),
       `Bring back tapped just as the Undo ends brings the page back too (${act1}; ${(await heard(B.p)).join(' | ')})`);
 
     // UX-9: another device on a newer 21Board: Settings says to update; its Update button only once the update is here.
