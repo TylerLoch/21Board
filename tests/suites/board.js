@@ -1638,8 +1638,8 @@ module.exports = T => {
     await mp.focus('.win[data-ikey="name-picker:1"] .win-label'); await mp.keyboard.press('Enter');
     const walk = [await where()];
     for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp', 'End', 'ArrowDown', 'Home', 'ArrowUp']) { await mp.keyboard.press(key); walk.push(await where()); }
-    ok(walk.join(', ') === 'Edit names, Big name, Spinning wheel, Big name, Close, Edit names, Edit names, Close', `the arrow keys, Home and End go from item to item, round from the last to the first (${walk.join(', ')})`);
-    await mp.keyboard.press('Home'); for (let i = 0; i < 3; i++) await mp.keyboard.press('ArrowDown'); await mp.keyboard.press('Enter');
+    ok(walk.join(', ') === 'Edit names, Absent…, Big name, Absent…, Close, Edit names, Edit names, Close', `the arrow keys, Home and End go from item to item, round from the last to the first (${walk.join(', ')})`);
+    await mp.keyboard.press('Home'); for (let i = 0; i < 4; i++) await mp.keyboard.press('ArrowDown'); await mp.keyboard.press('Enter');
     ok(await eventually(async () => await style() === 'spotlight'), `Enter chooses one (Spotlight) (${await style()})`);
     await mp.keyboard.press('Enter');
     ok(await mp.getByRole('group', { name: 'Names at a time' }).getByRole('menuitemradio').count() === 6

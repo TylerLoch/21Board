@@ -12,20 +12,20 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.11-3';
+const VERSION = '2026.12.11-7';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '0e9abf6a';
+const BUILD = 'b0b95c52';
 const FILES = {
-  './': 'b945b31c5e444abb',
-  'index.html': 'b945b31c5e444abb',
-  'board.js': 'd5eddda0f93a4770',
-  'board-words.js': 'eebd4a09bf8cdf11',
+  './': '6c7381ed449333e7',
+  'index.html': '6c7381ed449333e7',
+  'board.js': 'c1909fb9769676bb',
+  'board-words.js': '96db3f3db15d6de0',
   'sdk/board21.js': '36909c0c5a37160d',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '2728e6bd131e50ad',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '5e4d3a7925832534',
+  'widgets/registry.js': 'edc034354d865bdc',
   'widgets/cards.js': '926d1814a853eadd',
   'widgets/ccsd21.js': '76d68de35734d70a',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
@@ -39,7 +39,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '4b6596fc7e7ffb55',
+  'sdk/app.js': 'b306166b6562753d',
   'sdk/app-words.js': 'd58b9cb252177b92',
   'sdk/emoji/picker.js': '9784499141a2d793',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -87,7 +87,7 @@ const FILES = {
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
   'widgets/todo/index.html': 'f304c293a5c35d4a',
   'widgets/todo/words.js': 'ea73d59a60be002c',
-  'widgets/name-picker/index.html': '539453809303eced',
+  'widgets/name-picker/index.html': '11b4fb9d4a2dd32c',
   'widgets/name-picker/style-bigname.js': '6930076736447e0b',
   'widgets/name-picker/style-wheel.js': '0ec5c04897b187bf',
   'widgets/name-picker/style-spotlight.js': '00e098d90792c5e7',
@@ -100,7 +100,7 @@ const FILES = {
   'widgets/name-picker/vs-flame.js': 'f7f0828ff757f68c',
   'widgets/name-picker/style-groups.js': 'cfee5f4aa96a5a80',
   'widgets/name-picker/style-bracket.js': 'f156084fd455d96d',
-  'widgets/name-picker/words.js': '6f8ca45e882c0762',
+  'widgets/name-picker/words.js': '3958f42a90f4878b',
   'widgets/first-then-board/index.html': 'ea671c4e64906733',
   'widgets/first-then-board/words.js': '1cdd234adae209b5',
   'widgets/zones-check-in/index.html': '38080a9501eb2d36',

@@ -80,6 +80,14 @@
   "note": "\"Your turn\": \"Es tu turno\", \"Твой ход\", \"Твій хід\". \"Take turns\": \"Tomar turnos\", \"По очереди\", \"По черзі\"."
  },
  {
+  "en": "absent (out today)",
+  "es": "ausente",
+  "ru": "отсутствует; отсутствующие",
+  "uk": "немає; відсутні",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "In Name Picker's Absent…, a word under one student's name must fit anyone: es \"Ausente\", ru the verb \"Отсутствует\", uk \"Немає\", as at roll call (\"відсутній\" and \"відсутня\" have a gender). Plurals have none: \"Ausentes…\", \"Отсутствующие…\", \"Відсутні…\". \"2 absent\": \"2 ausentes\", \"Отсутствуют: 2\", \"Відсутніх: 2\". \"Tap who's absent\", to the teacher: \"Toca a los ausentes\", \"Отметьте отсутствующих\", \"Позначте відсутніх\"."
+ },
+ {
   "en": "winner",
   "es": "ganador; ganadora",
   "ru": "победитель; победительница",

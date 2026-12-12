@@ -82,6 +82,8 @@ add(C, 'team', 'equipo', 'команда', 'команда', ['HB-ES p38', 'HB-R
     '"Deportes de equipo", "командных видах спорта".')
 add(C, 'turn', 'turno', 'ход; очередь', 'хід; черга', [],
     '"Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Tomar turnos", "По очереди", "По черзі".')
+add(C, 'absent (out today)', 'ausente', 'отсутствует; отсутствующие', 'немає; відсутні', [],
+    'In Name Picker\'s Absent…, a word under one student\'s name must fit anyone: es "Ausente", ru the verb "Отсутствует", uk "Немає", as at roll call ("відсутній" and "відсутня" have a gender). Plurals have none: "Ausentes…", "Отсутствующие…", "Відсутні…". "2 absent": "2 ausentes", "Отсутствуют: 2", "Відсутніх: 2". "Tap who\'s absent", to the teacher: "Toca a los ausentes", "Отметьте отсутствующих", "Позначте відсутніх".')
 add(C, 'winner', 'ganador; ganadora', 'победитель; победительница', 'переможець; переможниця', [],
     'Gendered in all three, and the board does not know a name\'s gender. Prefer a verb: "{name} wins" as "¡Gana {name}!", "Побеждает {name}!", "Перемагає {name}!". Ukrainian puts names in the vocative when you speak to someone ("Аню"); a name the teacher typed cannot be inflected, so avoid direct address with a name.')
 add(C, 'name / names', 'nombre; nombres', 'имя; имени; имён', 'ім’я; імені; імен', [],

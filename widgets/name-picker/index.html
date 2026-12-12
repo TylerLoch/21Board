@@ -10,7 +10,7 @@
 /*
  * Name Picker: this page (the "host") and the pick styles that plug into it
  * ==========================================================================
- * The host owns everything except the stage: the names and the edit view, saving and syncing between copies,
+ * The host owns everything except the stage: the names, the edit view, Absent…, saving and syncing between copies,
  * the fair draw, the window menu, the main button, the status line, Start over, Undo, Sound, Quick, reduce motion,
  * the double-tap guard and what screen readers hear. A style owns only the stage: it draws the names, and puts
  * on the show that lands on the winners (or, for Groups, deals the groups; for Bracket, deals the names into the
@@ -240,6 +240,21 @@ window.NamePicker = {
   textarea { flex: 1; min-height: 0; resize: none; border-radius: 12px; border: 1px solid var(--b21-border); background: var(--b21-surface); color: var(--b21-text); font: inherit; font-size: clamp(14px, 4vh, 20px); padding: 10px 12px; outline: none; line-height: 1.4; }
   textarea:focus { border-color: var(--b21-accent); }
   .edit-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; font-size: clamp(14px, 4vh, 19px); }
+  /* The status's second line: how many are absent today. */
+  #status .out { display: block; }
+  /* Absent…: the words over the tiles (a second row for the buttons where they don't fit beside them), then a tile for
+     each student, sized by fitTiles(). An absent student's tile is dashed and grey, with Absent under the name. */
+  .absent-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; font-weight: 700; font-size: clamp(14px, 4vh, 19px); }
+  .absent-head .btns { display: flex; gap: 8px; margin-left: auto; }
+  .absent-head.measure { flex-wrap: nowrap; width: max-content; }
+  .absent-head.measure > * { white-space: nowrap; }
+  #tiles { flex: 1; min-height: 0; display: grid; align-content: start; overflow: hidden; outline: none; }
+  .tile { height: auto; min-width: 0; padding: calc(.15em + 3px) calc(.35em + 4px); border: 2px solid transparent; border-radius: calc(.3em + 4px); background: var(--b21-surface-2); color: var(--b21-text); font-size: inherit; font-weight: 700; line-height: 1.15; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+  .tile .nm, .tile .tag { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; }
+  .tile .tag { font-size: .62em; font-weight: 600; }
+  .tile[aria-pressed="true"] { background: transparent; border: 2px dashed var(--b21-muted); color: var(--b21-muted); }
+  .tile:focus-visible { outline: 3px solid var(--b21-accent); outline-offset: -3px; }
+  #tiles.short .tag { display: none; }
   @media (max-height: 200px) { #status { visibility: hidden; } }
 </style>
 </head>
@@ -253,8 +268,12 @@ window.NamePicker = {
     <div class="edit-head"><span data-t="edit.title">One name per line</span><button class="small primary" id="done" style="min-width:0" data-t="b21.done">Done</button></div>
     <textarea id="list" data-t-placeholder="edit.placeholder" spellcheck="false" aria-label="Names, one per line" data-t-aria-label="edit.label" translate="no"></textarea>
   </section>
+  <section class="view" id="absent">
+    <div class="absent-head"><span id="absent-title" data-t="absent.title">Tap who’s absent</span><span class="btns"><button class="small" id="everyone" data-t="absent.everyone">Everyone’s here</button><button class="small primary" id="absent-done" style="min-width:0" data-t="b21.done">Done</button></span></div>
+    <div id="tiles" role="group" aria-labelledby="absent-title" tabindex="-1"></div>
+  </section>
 <script>
-  // Content (Board21.save): { names, left, picked, pickId, current, versusLook, groups, groupId, bracket, bracketId, shown }.
+  // Content (Board21.save): { names, left, picked, pickId, current, versusLook, groups, groupId, bracket, bracketId, shown, absent }.
   // Names are content, so templates never carry them.
   //   names   the list. The same name can be in it more than once: two Emmas are two students.
   //   left    with No repeats: the names not picked yet in this round, once for each student still to go (null: all).
@@ -279,6 +298,11 @@ window.NamePicker = {
   //   bracketId a new one with every draw of a bracket, made as pickId is: a copy that sees a new one plays the draw.
   //   shown   a pinned Name Picker: the id (pickId, groupId, or bracketId) of the last draw whose show the window that
   //           made it finished. Its other windows show the result then, never a second show. Null otherwise.
+  //   absent  who's out today, from Absent…: { day, names }. day: the date the marks were made, on this device
+  //           ("2026-12-11"). names: each absent student once, as `left` has them. Nobody absent: { day: null, names: [] }.
+  //           Marks count only on their own day, so tomorrow everyone is back. Picks, groups, and brackets leave absent
+  //           students out. With No repeats they stay in the round, still to go. Groups and a bracket already drawn
+  //           stay as drawn until the next Shuffle again.
   // Config (Board21.saveConfig): { noRepeats, style: 'name' | 'wheel' | 'spotlight' | 'lotto' | 'versus' | 'groups' |
   //   'bracket', winners: 1-6, groups: 2-11, quick, sound }. Settings, so templates keep them. A new Name Picker starts as the wheel;
   //   one from before styles keeps Big name. Sound is on unless it's saved off (false).
@@ -292,7 +316,10 @@ window.NamePicker = {
   const motion = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   const reduced = () => !!(motion && motion.matches);
 
-  let state = { names: [], left: null, picked: [], pickId: null, current: null, versusLook: null, groups: [], groupId: null, bracket: null, bracketId: null, shown: null };
+  // Today on this device, as `absent` saves it, and nobody absent.
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const NOBODY = () => ({ day: null, names: [] });
+  let state = { names: [], left: null, picked: [], pickId: null, current: null, versusLook: null, groups: [], groupId: null, bracket: null, bracketId: null, shown: null, absent: NOBODY() };
   let config = readConfig(null);
   let mounted = null;       // the style on the stage: { id, root, api, live }
   let showing = null;       // the show running: { at (when it started), timer (ends it if the style never says) }
@@ -321,10 +348,17 @@ window.NamePicker = {
     const names = texts(d.names) || [], left = texts(d.left);
     // (Content from before several winners has only `current`.)
     const picked = among(names, texts(d.picked) || texts([d.current]) || []).slice(0, MOST);
-    const groups = readGroups(d.groups, names), bracket = readBracket(d.bracket, true);
+    const absent = readAbsent(d.absent, names), groups = readGroups(d.groups, names, absent.names), bracket = readBracket(d.bracket, true);
     return { names, left: left && without(names, without(names, left)), picked, pickId: id(d.pickId), current: picked[0] || null, versusLook: lookOf(d.versusLook),
       groups, groupId: groups.length ? id(d.groupId) : null, bracket, bracketId: bracket ? id(d.bracketId) : null,
-      shown: typeof d.shown === 'string' && d.shown.length > 0 && d.shown.length <= 64 ? d.shown : null };
+      shown: typeof d.shown === 'string' && d.shown.length > 0 && d.shown.length <= 64 ? d.shown : null, absent };
+  }
+  // Only today's marks count, each a name in the list (names that aren't are dropped, one for one). Anything else reads
+  // as nobody absent.
+  function readAbsent(a, names) {
+    if (!a || typeof a !== 'object' || a.day !== today() || !Array.isArray(a.names) || a.names.length > 10000 || !a.names.every(n => typeof n === 'string')) return NOBODY();
+    const out = among(names, a.names.map(n => n.trim()));
+    return out.length ? { day: a.day, names: out } : NOBODY();
   }
   // A look we have, or null (a file may name one we don't).
   const lookOf = v => typeof v === 'string' && Object.prototype.hasOwnProperty.call(NamePicker.looks, v) ? v : null;
@@ -339,17 +373,18 @@ window.NamePicker = {
     return top ? { seeds, picks, before: readBracket(b.before, false) } : { seeds, picks, id: id(b.id) };
   }
   // Groups hold only names in the list, each student in one group at most, 11 groups at most, none empty. (A huge list
-  // in a file is cut short first.) Every student is in a group: one the groups leave out joins the smallest, the first
-  // of them, so every copy of the board reads the same groups.
-  function readGroups(list, names) {
-    const room = tally(names), out = [];
+  // in a file is cut short first.) Every student here is in a group: one the groups leave out joins the smallest, the
+  // first of them, so every copy of the board reads the same groups. Of those, the students absent today (`away`, as
+  // many of each name as are absent) stay out.
+  function readGroups(list, names, away = []) {
+    const room = tally(names), skip = tally(away), out = [];
     for (const g of Array.isArray(list) ? list.slice(0, 100) : []) {
       if (!Array.isArray(g)) continue;
       const kept = g.slice(0, names.length + 1000).filter(n => typeof n === 'string' && takeOne(room, n.trim())).map(n => n.trim());
       if (kept.length) out.push(kept);
       if (out.length === MOST_GROUPS) break;
     }
-    if (out.length) for (const n of names) if (takeOne(room, n)) out.reduce((a, b) => b.length < a.length ? b : a).push(n);
+    if (out.length) for (const n of names) if (takeOne(room, n) && !takeOne(skip, n)) out.reduce((a, b) => b.length < a.length ? b : a).push(n);
     return out;
   }
   function readConfig(c) {
@@ -363,11 +398,18 @@ window.NamePicker = {
       sound: c.sound !== false
     };
   }
-  const save = () => Promise.resolve(Board21.save(state)).catch(() => {});        // (21Board keeps trying by itself)
+  // Who's absent today (yesterday's marks count for nothing), and who's here: the list without them. Of two Emmas, the
+  // first one in the list takes a mark.
+  const absentNow = () => state.absent.day === today() ? state.absent.names : [];
+  const here = () => without(state.names, absentNow());
+  // (Marks from another day are saved as nobody absent.)
+  const save = () => Promise.resolve(Board21.save(Object.assign({}, state, { absent: absentNow().length ? state.absent : NOBODY() }))).catch(() => {});        // (21Board keeps trying by itself)
   const saveConfig = () => Promise.resolve(Board21.saveConfig(config)).catch(() => {});
-  const pool = () => config.noRepeats ? (state.left || state.names) : state.names;
+  // The round: with No repeats, the names not picked yet in it, absent or not. A pick draws from those of them here.
+  const round = () => config.noRepeats ? (state.left || state.names) : state.names;
+  const pool = () => among(here(), round());
   const pickVisible = () => $('pick').classList.contains('on');
-  const canStartOver = () => config.noRepeats && state.names.length > 0 && pool().length < state.names.length;
+  const canStartOver = () => config.noRepeats && state.names.length > 0 && round().length < state.names.length;
   const grouping = () => config.style === 'groups';
   const bracketing = () => config.style === 'bracket';
   const versus = () => config.style === 'versus';
@@ -425,10 +467,12 @@ window.NamePicker = {
 
   // ---- What a style is given (see the top of the page). Names are matched to entries of the list: students picked
   // earlier in the round take the first entries with their name, so a picked Emma stays the same Emma all round.
+  // The stage shows the students here. Groups on the stage keep everyone dealt into them, so a mark made after the draw
+  // doesn't change them.
   function view() {
-    const names = state.names, free = names.map(() => true);
+    const H = here(), names = grouping() && state.groups.length ? among(state.groups.flat(), state.names) : H, free = names.map(() => true);
     const take = n => { const i = names.findIndex((x, j) => free[j] && x === n); if (i >= 0) free[i] = false; return i; };
-    const gone = config.noRepeats && state.left ? without(names, state.left) : [];   // picked in this round
+    const gone = config.noRepeats && state.left ? without(H, pool()) : [];   // here, and picked in this round
     const earlier = without(gone, state.picked);
     const last = without(gone, earlier);   // the last pick's winners that are out of the round (all, unless it started again)
     const picked = names.map(() => false), winners = [];
@@ -446,7 +490,7 @@ window.NamePicker = {
     const B = played();
     const bracket = B && { seeds: state.bracket.seeds.slice(), P: B.P, at: B.at, shown: B.shown, picks: B.picks, ready: B.ready };
     // (Versus: the last one in the round is picked with someone else, so a pick is 2 until everyone has been picked.)
-    const next = versus() ? (pool().length && names.length > 1 ? 2 : 0) : Math.min(config.winners, pool().length);
+    const next = versus() ? (pool().length && H.length > 1 ? 2 : 0) : Math.min(config.winners, pool().length);
     return { names: names.slice(), picked, winners, pickId: state.pickId, count: want(), next,
       noRepeats: config.noRepeats, quick: config.quick, reduced: reduced(), groups, groupId: state.groupId, bracket, bracketId: state.bracketId, versusLook: state.versusLook };
   }
@@ -505,12 +549,14 @@ window.NamePicker = {
 
   // ---- Drawing
   function render(how) { renderChrome(); renderStage(how); }
-  // What the stage says instead of the style, if anything: there are no names, or (with no bracket up) too few or too
-  // many for a bracket.
+  // What the stage says instead of the style, if anything: there are no names, everyone is absent (unless groups or a
+  // bracket are up), or (with no bracket up) too few here or too many for a bracket.
   function stageNote() {
-    const N = state.names.length;
-    if (bracketing() && !state.bracket) return N < 2 ? Board21.t('stage.bracketMin') : N > MOST_SEEDS ? Board21.t('stage.bracketMax') : '';
+    const N = state.names.length, n = here().length;
+    if (bracketing() && !state.bracket) { const k = N < 2 ? 'stage.bracketMin' : !n ? 'stage.allAbsent' : n < 2 ? 'stage.bracketMin' : n > MOST_SEEDS ? 'stage.bracketMax' : ''; return k ? Board21.t(k) : ''; }
     if (versus() && N === 1) return Board21.t('stage.versusMin');
+    if (N && !n && !bracketing() && !(grouping() && state.groups.length)) return Board21.t('stage.allAbsent');
+    if (versus() && n === 1) return Board21.t('stage.versusMin');
     return N || bracketing() ? '' : Board21.t('stage.addNames');
   }
   const staged = () => !stageNote();
@@ -521,41 +567,49 @@ window.NamePicker = {
     if (mounted) mounted.root.hidden = !!note;
     if (!note && !showing && pickVisible()) call('show', view(), how || {});
   }
+  // The counts are of the students here. Too few here to pick from, the main button says Absent… and opens the tiles.
   function renderChrome() {
-    const N = state.names.length, p = pool(), k = Math.min(want(), p.length);
+    const N = state.names.length, n = here().length, p = pool(), k = Math.min(want(), p.length);
     if (grouping()) {
       // The button says what it will do: "Make 4 groups" (as many as there are names, at most), or "Shuffle again" for
       // groups made with the menu's number, when a tap makes as many groups as that draw did, or as are on screen. (Names
       // added or taken out since don't change it, unless the number of groups would.) The status says what is on
       // screen: "24 names", or "4 groups of 6 or 7".
-      const g = Math.min(config.groups, N), G = state.groups, was = drawnAs();
-      $('go').textContent = !N ? Board21.t('go.addNames') : showing ? Board21.t('go.showNow') : G.length && was.with === config.groups && (g === was.k || g === G.length) ? Board21.t('go.shuffleAgain')
+      const g = Math.min(config.groups, n), G = state.groups, was = drawnAs();
+      $('go').textContent = !N ? Board21.t('go.addNames') : showing ? Board21.t('go.showNow') : !n ? Board21.t('absent') : G.length && was.with === config.groups && (g === was.k || g === G.length) ? Board21.t('go.shuffleAgain')
         : Board21.t('go.makeGroups', { n: g });
-      if (!showing) { $('status').textContent = !N ? '' : G.length ? groupsLine(G) : Board21.t('status.names', { n: N }); $('round').hidden = true; }
+      if (!showing) { setStatus(!N ? '' : G.length ? groupsLine(G) : n ? Board21.t('status.names', { n }) : ''); $('round').hidden = true; }
     } else if (bracketing()) {
       // The button draws a bracket ("Make a bracket", then "Shuffle again"), or opens the list when there are too few
       // names or too many. The status says what is on the stage: "24 names", "23 matches left", "Ava wins".
       const B = played(), left = B ? state.bracket.seeds.length - 1 - B.picks.length : 0;
-      $('go').textContent = Board21.t(showing ? 'go.showNow' : N < 2 ? 'go.addNames' : N > MOST_SEEDS ? 'editNames' : B ? 'go.shuffleAgain' : 'go.makeBracket');
+      $('go').textContent = Board21.t(showing ? 'go.showNow' : N < 2 ? 'go.addNames' : n < 2 ? 'absent' : n > MOST_SEEDS ? 'editNames' : B ? 'go.shuffleAgain' : 'go.makeBracket');
       // (Too few names, or too many: as with no bracket, so the button's Add names or Edit names has its reason.)
-      if (!showing) $('status').textContent = N < 2 ? '' : N > MOST_SEEDS || !B ? Board21.t('status.names', { n: N }) : left ? Board21.t('status.matchesLeft', { n: left }) : Board21.t('status.wins', { name: state.bracket.seeds[B.at[1]] });
+      if (!showing) setStatus(N < 2 ? '' : n > MOST_SEEDS || !B ? (n ? Board21.t('status.names', { n }) : '') : left ? Board21.t('status.matchesLeft', { n: left }) : Board21.t('status.wins', { name: state.bracket.seeds[B.at[1]] }));
       $('round').hidden = true;
     } else {
       // The button says how many it will pick ("Pick 3"), and when fewer are left than that ("Pick the last 2"). Versus
       // picks 2 ("Pick 2"), and needs 2 names.
-      $('go').textContent = N < (versus() ? 2 : 1) ? Board21.t('go.addNames') : showing ? Board21.t('go.showNow') : !p.length ? Board21.t('startOver')
+      const min = versus() ? 2 : 1;
+      $('go').textContent = N < min ? Board21.t('go.addNames') : showing ? Board21.t('go.showNow') : n < min ? Board21.t('absent') : !p.length ? Board21.t('startOver')
         : k < want() && config.noRepeats ? (k === 1 ? Board21.t('go.pickLastOne') : Board21.t('go.pickLast', { n: k }))
         : k > 1 ? Board21.t('go.pick', { n: k }) : Board21.t(state.picked.length ? 'go.pickAgain' : 'go.pickName');
       // (The count changes once the winners are on screen, so it gives nothing away during the show.)
       if (!showing) {
-        const few = N < (versus() ? 2 : 1);
-        $('status').textContent = few ? '' : config.noRepeats ? Board21.t('status.left', { n: p.length, total: N }) : Board21.t('status.names', { n: N });
-        $('round').hidden = few || !canStartOver() || !p.length;   // (with everyone picked the main button says Start over: never two side by side)
+        const few = N < min;
+        setStatus(few || !n ? '' : config.noRepeats ? Board21.t('status.left', { n: p.length, total: n }) : Board21.t('status.names', { n }));
+        $('round').hidden = few || n < min || !canStartOver() || !p.length;   // (with everyone picked the main button says Start over: never two side by side)
       }
     }
     $('undo').hidden = !!showing || !canUndo();
     setMenu();
     fitFoot();
+  }
+  // The status's line, and under it how many are absent today ("2 absent"), if any.
+  function setStatus(line) {
+    const st = $('status'), out = state.names.length - here().length;
+    st.textContent = line;
+    if (out) el('span', 'out', st, Board21.t('status.absent', { n: out }));
   }
   // "6 groups of 4", "4 groups of 6 or 7". (Names taken out after the draw can make it "4 groups of 5 to 7".)
   function groupsLine(G) {
@@ -569,7 +623,7 @@ window.NamePicker = {
     const w = Board21.context && Board21.context.window, c = w && w.maximized && w.corners;
     // (While the board is locked, its padlocks over the top corners: both views start below them.)
     const t = c && c.top, top = t && (Number(t.left) > 0 || Number(t.right) > 0) ? Math.min(1000, Math.max(0, Number(t.height) || 0)) : 0;
-    for (const v of document.querySelectorAll('.view')) { v.classList.toggle('clear-top', top > 0); if (top) v.style.setProperty('--np-top', top + 'px'); else v.style.removeProperty('--np-top'); }
+    for (const v of document.querySelectorAll('.view:not(#absent)')) { v.classList.toggle('clear-top', top > 0); if (top) v.style.setProperty('--np-top', top + 'px'); else v.style.removeProperty('--np-top'); }   // (the tiles: fitTiles())
     const reach = c ? Math.min(2000, Math.max(0, Number(c.left) || 0, Number(c.right) || 0)) : 0;
     const foot = $('go').parentNode;
     if (reach) foot.style.setProperty('--np-corners', reach + 'px'); else foot.style.removeProperty('--np-corners');
@@ -597,16 +651,18 @@ window.NamePicker = {
     go.style.fontSize = Math.max(12, Math.floor(fs * (room - pad) / (w() - pad) * 10) / 10) + 'px';
     if (w() > room) go.classList.add('wrap');
   }
-  // Edit names on top, with the board's own pencil. Then the ways to pick, and a row of numbers: Names at a time, or in
+  // Edit names on top, with the board's own pencil, and Absent… under it. Then the ways to pick, and a row of numbers: Names at a time, or in
   // Groups how many groups. Versus and Bracket have no number: Versus is always two, and in Bracket everyone plays. No
   // repeats and Start over are for picking, so Groups and Bracket leave them out.
   const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+  const PERSON = '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2.5 20.5v-.5a6.5 6.5 0 0 1 10.6-5"/><path d="M15 17.5l2.5 2.5 4.5-4.5"/></svg>';
   const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.2 6.4a7.6 7.6 0 0 1 0 11.2"/></svg>';
   function setMenu() {
     const row = (id, label, from, to, on) => [{ heading: true, label },
       { id, label, choices: Array.from({ length: to - from + 1 }, (_, i) => ({ id: id + ':' + (from + i), label: String(from + i), checked: on === from + i })) }];
     Board21.menu.set([
       { id: 'edit', label: Board21.ui('editNames'), icon: PENCIL },
+      { id: 'absent', label: Board21.ui('absent'), icon: PERSON, disabled: !state.names.length },
       { separator: true },
       { heading: true, label: Board21.ui('menu.pickWith') },
       ...STYLES.map(id => ({ id: 'style:' + id, label: Board21.ui('style.' + id), checked: config.style === id })),
@@ -634,13 +690,15 @@ window.NamePicker = {
   }
 
   function setView(v, focus, draw = true) {
-    if (v === 'edit') skipShow();
+    if (v !== 'pick') skipShow();
+    const wasAbsent = absentOn();
     editAsked = v === 'edit' && !!focus;
-    $('pick').classList.toggle('on', v === 'pick');
-    $('edit').classList.toggle('on', v === 'edit');
-    // Picking is tap-only, so the window can be dragged from anywhere; editing the list needs text selection.
-    Board21.window.setDragFromContent(v === 'pick');
+    for (const id of ['pick', 'edit', 'absent']) $(id).classList.toggle('on', v === id);
+    // Picking and the tiles are tap-only, so the window can be dragged from anywhere; editing the list needs text selection.
+    Board21.window.setDragFromContent(v !== 'edit');
     if (v === 'edit') { $('list').value = state.names.join('\n'); if (focus) setTimeout(() => $('list').focus(), 50); }
+    if (v === 'absent') { marksFromState(); renderTiles(); grow(); if (focus) setTimeout(() => $('tiles').focus({ preventScroll: true }), 50); }
+    else if (wasAbsent) Board21.window.setMinSize(null, null);   // (the teacher's size again)
     if (draw) render();
   }
 
@@ -650,20 +708,21 @@ window.NamePicker = {
     if (showing) { if (performance.now() - showing.at >= GUARD) skipShow(); return; }
     // A double tap with no show to skip (reduce motion is on): the second tap draws nothing.
     if (performance.now() - drewAt < GUARD) return;
+    if (!bracketing() && here().length < (versus() ? 2 : 1)) { setView('absent', true); return; }   // (the button reads "Absent…")
     if (grouping()) { makeGroups(); return; }
     if (bracketing()) { makeBracket(); return; }
     const p = pool();
     if (!p.length) { startOver(); return; }   // (the button reads "Start over")
     if (versus() && p.length === 1) {
-      // Versus, the last one in the round: that student and one more, drawn from everyone else in the list, on either
-      // side. The round is then done.
-      const rest = without(state.names, p), other = rest[random(rest.length)];
-      state.left = [];
+      // Versus, the last one here in the round: that student and one more, drawn from everyone else here, on either
+      // side. The round is then done, but for anyone absent.
+      const rest = without(here(), p), other = rest[random(rest.length)];
+      state.left = without(round(), p);
       state.picked = random(2) ? [p[0], other] : [other, p[0]];
     } else {
       const k = Math.min(want(), p.length), at = draw(p.length, k);
-      if (config.noRepeats) state.left = p.filter((x, i) => !at.includes(i));
       state.picked = at.map(i => p[i]);
+      if (config.noRepeats) state.left = without(round(), state.picked);   // (absent students stay in the round)
     }
     state.current = state.picked[0];
     state.versusLook = versus() ? dealLook() : null;   // (saved with the pick: every copy plays it in the same look)
@@ -673,11 +732,11 @@ window.NamePicker = {
     save();   // before the show: every copy of the board shows these winners, and a reload shows them too
     startShow();
   }
-  // Groups, as fair as the picks: every name shuffled, then dealt out in turn (Group 1, Group 2, … and round again), so
-  // the groups differ by one at most, and every student is as likely to be in any group. Fewer names than the menu's
+  // Groups, as fair as the picks: every name here shuffled, then dealt out in turn (Group 1, Group 2, … and round again),
+  // so the groups differ by one at most, and every student is as likely to be in any group. Fewer names than the menu's
   // number: one group for each name. Saved before the show, as a pick is.
   function makeGroups() {
-    const names = state.names, k = Math.min(config.groups, names.length), order = draw(names.length, names.length);
+    const names = here(), k = Math.min(config.groups, names.length), order = draw(names.length, names.length);
     state.groups = Array.from({ length: k }, (_, g) => order.filter((_, j) => j % k === g).map(i => names[i]));
     state.groupId = newPickId() + '-' + config.groups + k;   // (see drawnAs())
     drewAt = performance.now();
@@ -685,11 +744,13 @@ window.NamePicker = {
     save();
     startShow();
   }
-  // A bracket, as fair as the picks: every name shuffled onto seeds 1 to N (see NamePicker.bracket), so every student is
-  // as likely to get a bye, or any spot. Too few names or too many: the list opens (the button says Add names or Edit
-  // names). The bracket on the stage is kept as `before`, with its bracketId, for Undo. Saved before the show, as a pick is.
+  // A bracket, as fair as the picks: every name here shuffled onto seeds 1 to N (see NamePicker.bracket), so every
+  // student is as likely to get a bye, or any spot. Too few names or too many: the list opens (the button says Add names
+  // or Edit names). Too few here: the tiles open (Absent…). The bracket on the stage is kept as `before`, with its
+  // bracketId, for Undo. Saved before the show, as a pick is.
   function makeBracket() {
-    const names = state.names;
+    const names = here();
+    if (state.names.length >= 2 && names.length < 2) { setView('absent', true); return; }
     if (names.length < 2 || names.length > MOST_SEEDS) { setView('edit', true); return; }
     const was = state.bracket;
     state.bracket = { seeds: draw(names.length, names.length).map(i => names[i]), picks: [], before: was ? { seeds: was.seeds, picks: was.picks, id: state.bracketId } : null };
@@ -789,23 +850,26 @@ window.NamePicker = {
   document.addEventListener('visibilitychange', () => { if (document.hidden) skipShow(); });
 
   // The list is saved as it is typed, so it isn't lost if Done is never pressed. Editing it doesn't start the
-  // round again: whoever was picked already stays picked, and new names join the ones still to go.
+  // round again: whoever was picked already stays picked, and new names join the ones still to go. A name taken out
+  // takes its absent mark with it, and a new name starts here.
   function readList() {
     const names = $('list').value.split('\n').map(s => s.trim()).filter(Boolean);
     if (names.join('\n') === state.names.join('\n')) return;
-    const gone = without(state.names, state.left || state.names), picked = among(names, state.picked);
-    state = { names, left: without(names, gone), picked, pickId: state.pickId, current: picked[0] || null, versusLook: state.versusLook, groups: regroup(names), groupId: state.groupId,
-      bracket: state.bracket, bracketId: state.bracketId };   // (a bracket stays as it was drawn: Shuffle again uses the new list)
+    const gone = without(state.names, state.left || state.names), picked = among(names, state.picked), away = among(names, absentNow());
+    state = { names, left: without(names, gone), picked, pickId: state.pickId, current: picked[0] || null, versusLook: state.versusLook, groups: regroup(names, away), groupId: state.groupId,
+      bracket: state.bracket, bracketId: state.bracketId,   // (a bracket stays as it was drawn: Shuffle again uses the new list)
+      absent: away.length ? { day: state.absent.day, names: away } : NOBODY() };
     if (!state.groups.length) state.groupId = null;
     save();
   }
   // The groups on screen, for an edited list: a name taken out leaves its group (a group left with no one goes, and the
-  // ones after it move up), and a new name joins the smallest group (one of them at random).
-  function regroup(names) {
-    const room = tally(names);
+  // ones after it move up), and a new name joins the smallest group (one of them at random). Students absent today
+  // (`away`) that no group has stay out.
+  function regroup(names, away) {
+    const room = tally(names), skip = tally(away);
     const groups = state.groups.map(g => g.filter(n => takeOne(room, n))).filter(g => g.length);
     if (groups.length) for (const n of names) {
-      if (!takeOne(room, n)) continue;
+      if (!takeOne(room, n) || takeOne(skip, n)) continue;
       const least = Math.min(...groups.map(g => g.length)), small = groups.filter(g => g.length === least);
       small[random(small.length)].push(n);
     }
@@ -813,6 +877,137 @@ window.NamePicker = {
   }
   $('list').oninput = readList;
   $('done').onclick = () => { const had = document.activeElement === $('done'); readList(); setView('pick'); if (had) $('go').focus(); };
+
+  // ---- Absent…: a tile for each student. A tap marks one absent today, and a second tap brings them back. The tile
+  // tapped is the one that shows it, so of two Emmas the right one greys. What's saved is how many of each name are
+  // absent, and after a reload the first tiles with that name take the marks.
+  let marks = [];   // while the tiles show: for each entry of the list, absent today
+  const absentOn = () => $('absent').classList.contains('on');
+  function marksFromState() { const m = tally(absentNow()); marks = state.names.map(n => takeOne(m, n)); }
+  // Students here again join the groups on the stage, as a new name does, so every copy of the board reads the same groups.
+  function settleGroups() {
+    if (!state.groups.length) return;
+    state.groups = readGroups(state.groups, state.names, absentNow());
+    if (!state.groups.length) state.groupId = null;
+  }
+  function writeMarks() {
+    const names = state.names.filter((_, i) => marks[i]);
+    state.absent = names.length ? { day: today(), names } : NOBODY();
+    settleGroups();
+    save(); renderTiles(); renderChrome();
+  }
+  // Only what changed: a tile replaced under a finger would lose its tap.
+  function renderTiles() {
+    const box = $('tiles'), names = state.names;
+    if (box.children.length !== names.length || names.some((n, i) => box.children[i].firstChild.textContent !== n)) {
+      box.replaceChildren(...names.map((n, i) => { const b = el('button', 'tile'); b.type = 'button'; b.dataset.i = i; el('span', 'nm', b, n).translate = false; return b; }));
+    }
+    names.forEach((n, i) => {
+      const b = box.children[i], on = !!marks[i];
+      b.setAttribute('aria-pressed', String(on));
+      if (on) b.setAttribute('aria-label', Board21.t('absent.tile', { name: n })); else b.removeAttribute('aria-label');
+      const tag = b.querySelector('.tag');
+      if (on && !tag) el('span', 'tag', b, Board21.t('absent.tag')).setAttribute('aria-hidden', 'true');
+      else if (!on && tag) tag.remove();
+    });
+    $('everyone').disabled = !marks.some(Boolean);
+    fitTiles();
+  }
+  $('tiles').addEventListener('click', e => { const b = e.target.closest('.tile'); if (!b || !absentOn()) return; marks[+b.dataset.i] = !marks[+b.dataset.i]; writeMarks(); });
+  $('everyone').onclick = () => {
+    const had = document.activeElement === $('everyone');   // (it greys: the keyboard goes on to Done)
+    marks = marks.map(() => false); writeMarks();
+    if (had) $('absent-done').focus();
+  };
+  // Done: picking again, and screen readers hear the count ("2 absent"), or that everyone's here.
+  $('absent-done').onclick = () => {
+    const had = $('absent').contains(document.activeElement), out = absentNow().length;
+    setView('pick');
+    say(out ? Board21.t('status.absent', { n: out }) : Board21.t('absent.everyone'));
+    if (had) $('go').focus();
+  };
+
+  // The tiles' letters: as big as the window allows, up to 40 px, every name one size and on one line, with Absent
+  // under an absent name while the letters are 16 px or more. Opening the tiles makes the window bigger for a while
+  // (grow()), so the names fit at 24 px where the board has room. Only names that still don't fit at 14 px take smaller
+  // letters: the tiles never scroll. They keep clear of the board's buttons and clock in the bottom corners, and of the
+  // padlocks in the top ones.
+  // A tile, at letters fs px: (L + 0.7) × fs + 12 wide, for the widest name L (in em), and 1.45 × fs + 10 high, or
+  // 2.163 × fs + 10 with its tag (its padding, border, and lines, from the CSS above).
+  const TILES = { max: 40, comfy: 24, tagAt: 16, tag: 0.62 };
+  const tileW = (L, fs) => (L + 0.7) * fs + 12, tileH = (tag, fs) => (tag ? 2.163 : 1.45) * fs + 10;
+  const measurer = document.createElement('canvas').getContext('2d');
+  // The widest name, and the widest with the tag under it, in em of the tiles' letters.
+  function widest() {
+    const fam = token('font') || 'system-ui, sans-serif', w = (text, weight) => { measurer.font = weight + ' 100px ' + fam; return measurer.measureText(text).width / 100; };
+    const L = Math.max(0.5, ...[...new Set(state.names)].map(n => w(n, 700)));
+    return { L, Lt: Math.max(L, w(Board21.t('absent.tag'), 600) * TILES.tag) };
+  }
+  // The grid with the biggest letters in a box W × H: { c (columns), fs, tag, g (the gap) }. With tags where they can be
+  // 16 px or more, else without.
+  function bestGrid(W, H, N, { L, Lt }) {
+    const g = Math.max(4, Math.min(10, Math.min(W, H) * 0.015));
+    let withTag = null, plain = null;
+    for (let c = 1; c <= N; c++) {
+      const r = Math.ceil(N / c);
+      if (c > 1 && Math.ceil(N / (c - 1)) === r) continue;   // (the same rows with fewer columns are wider)
+      const tw = (W - (c - 1) * g) / c, th = (H - (r - 1) * g) / r;
+      if (tw <= 12 || th <= 10) continue;
+      const a = Math.min((tw - 12) / (Lt + 0.7), (th - 10) / 2.163, TILES.max), b = Math.min((tw - 12) / (L + 0.7), (th - 10) / 1.45, TILES.max);
+      if (!withTag || a > withTag.fs) withTag = { c, r, fs: a, tag: true, g, th };
+      if (!plain || b > plain.fs) plain = { c, r, fs: b, tag: false, g, th };
+    }
+    return withTag && withTag.fs >= TILES.tagAt ? withTag : plain;
+  }
+  function fitTiles() {
+    if (!absentOn()) return;
+    const box = $('tiles'), view = $('absent'), N = state.names.length;
+    // (The board's buttons and clock over the bottom corners, its padlocks over the top ones, and an app's name tab over
+    // the top edge: Board21 says how far.)
+    const w = Board21.context && Board21.context.window, c = w && w.corners, t = c && c.top;
+    const reach = (x, ...sides) => x && sides.some(s => Number(x[s]) > 0) ? Math.min(1000, Math.max(0, Number(x.height) || 0)) : 0;
+    const bottom = reach(c, 'left', 'right'), top = Math.max(reach(t, 'left', 'right'), w && w.tab > 0 ? Math.min(1000, Number(w.tab)) : 0), pad = 'clamp(8px, 3vmin, 20px)';
+    view.style.paddingBottom = bottom ? `calc(${pad} + ${bottom}px)` : '';
+    view.style.paddingTop = top ? `calc(${pad} + ${top}px)` : '';
+    if (!N || !box.clientWidth || !box.clientHeight) return;
+    const ems = widest();
+    let best = bestGrid(box.clientWidth, box.clientHeight, N, ems);
+    if (!best) return;
+    let fs = Math.max(4, Math.floor(best.fs * 10) / 10);
+    const apply = () => {
+      box.classList.toggle('short', !best.tag);
+      box.style.gridTemplateColumns = `repeat(${best.c}, minmax(0, 1fr))`;
+      box.style.gap = best.g + 'px';
+      box.style.fontSize = fs + 'px';
+      // (No taller than the letters need, with a little air: a few names leave the rest of the window empty.)
+      box.style.gridAutoRows = Math.floor(Math.min(best.th, tileH(best.tag, fs) * 1.3)) + 'px';
+    };
+    apply();
+    // (The letters as drawn may be a little wider than measured: smaller until every name fits.)
+    const over = () => [...box.querySelectorAll('.nm, .tag')].some(e => e.scrollWidth > e.clientWidth + 0.5) || box.scrollHeight > box.clientHeight + 0.5;
+    for (let i = 0; i < 12 && fs > 4 && over(); i++) { fs = Math.max(4, Math.floor(fs * 0.95 * 10) / 10); apply(); }
+  }
+  // The window's size for the tiles at 24 px letters, with tags: the grid that grows it least, within the board. Done
+  // gives the window back its size (setView()).
+  function grow() {
+    const N = state.names.length, w = Board21.context && Board21.context.window, b = w && w.board;
+    if (!N || !w || w.maximized || !b) return;   // (filling the board, or an app of its own: as big as it gets)
+    const ems = widest(), fs = TILES.comfy, tw = tileW(ems.Lt, fs), th = tileH(true, fs), g = 10;
+    const head = document.querySelector('.absent-head');
+    head.classList.add('measure'); const headW = head.offsetWidth; head.classList.remove('measure');
+    // (Around the tiles: the view's padding, 20 px a side, the words over them, 44 px, and the gap under those, 14 px.)
+    const maxW = b.width > 0 ? b.width : 1e5, maxH = b.height > 40 ? b.height - 40 : 1e5, W = innerWidth, H = innerHeight;
+    let best = null;
+    for (let c = 1; c <= N; c++) {
+      const r = Math.ceil(N / c);
+      if (c > 1 && Math.ceil(N / (c - 1)) === r) continue;
+      const needW = Math.max(c * tw + (c - 1) * g, headW) + 40, needH = r * th + (r - 1) * g + 98;
+      const fits = needW <= maxW && needH <= maxH;
+      const score = fits ? Math.max(W, needW) * Math.max(H, needH) : 1e12 * Math.max(needW / maxW, needH / maxH);
+      if (!best || score < best.score) best = { score, needW, needH };
+    }
+    Board21.window.setMinSize(Math.ceil(Math.min(best.needW, maxW)), Math.ceil(Math.min(best.needH, maxH)));
+  }
 
   // ---- Sound: on until a teacher unticks it. Made here with Web Audio (no sound files); the sound is started by
   // the first tap in the window (browsers allow sound only after one), and stays silent wherever it can't be.
@@ -983,6 +1178,7 @@ window.NamePicker = {
       saveConfig(); save(); render();
     } else if (id === 'round') startOver();
     else if (id === 'edit') setView('edit', true);
+    else if (id === 'absent') { if (state.names.length) setView('absent', true); }
     else if (id === 'sound') {
       config.sound = !config.sound; saveConfig(); setMenu();
       // No sample during a show. Its own sounds play.
@@ -997,7 +1193,16 @@ window.NamePicker = {
     const h = held;
     held = null; clearTimeout(h.timer);
     state = Object.assign(h.next, { shown: state.shown });
+    if (absentOn()) freshTiles();
     render({ fade: true }); announce();
+  }
+  // The tiles, once the names or the marks change in another copy: the marks as they are now (the tiles tapped here kept
+  // where the count of each name is the same). With no names left (a Reset), the names list.
+  function freshTiles() {
+    if (!state.names.length) { setView('edit', false, false); return; }
+    const mine = state.names.filter((_, i) => marks[i]), now = absentNow();
+    if (marks.length !== state.names.length || mine.length !== now.length || without(mine, now).length) marksFromState();
+    renderTiles();
   }
   const sansShown = x => JSON.stringify(Object.assign({}, x, { shown: null }));
   Board21.on('data', (d, info) => {
@@ -1030,6 +1235,7 @@ window.NamePicker = {
       if (state.names.length && !editAsked && !(document.hasFocus() && document.activeElement === $('list'))) setView('pick', false, false);
       else $('list').value = state.names.join('\n');
     }
+    if (absentOn()) freshTiles();
     const newPick = !!state.pickId && state.pickId !== was.pickId && state.picked.length > 0;
     if (newPick) lookPlayed(state.versusLook);   // (so this copy doesn't play it again next)
     const newGroups = !!state.groupId && state.groupId !== was.groupId && state.groups.length > 0;
@@ -1062,12 +1268,27 @@ window.NamePicker = {
   // zoom changes with almost every step of resizing the browser window: that refit waits until it stops (150 ms).
   let refitting = 0, zoomWas = 0, zoomTimer = 0;
   const refit = () => { if (!refitting) refitting = requestAnimationFrame(() => { refitting = 0; if (pickVisible() && staged()) call('resize'); }); };
-  addEventListener('resize', () => { refit(); fitFoot(); });
+  addEventListener('resize', () => { refit(); fitFoot(); fitTiles(); });
   Board21.on('resize', () => {
-    fitFoot();
+    fitFoot(); fitTiles();
     if (zoom() !== zoomWas) { zoomWas = zoom(); clearTimeout(zoomTimer); zoomTimer = setTimeout(refit, 150); }
   });
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('stage'));
+
+  // Marks count only on their own day: the date is checked every 20 seconds, and when the board shows again. At
+  // midnight everyone is back, and the next save writes no marks.
+  let dayWas = today();
+  function newDay() {
+    if (today() === dayWas) return;
+    dayWas = today();
+    if (!state.absent.day || state.absent.day === dayWas) return;
+    state.absent = NOBODY();
+    settleGroups();
+    if (absentOn()) { marksFromState(); renderTiles(); }
+    render();
+  }
+  setInterval(newDay, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
 
   Board21.ready().then(ctx => {
     state = readState(ctx.data);
