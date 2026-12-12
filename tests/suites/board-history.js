@@ -308,7 +308,6 @@ module.exports = T => {
       ['dice', { values: [4] }, '4', 'one die'],
       ['dice', { values: [3, 5, 1] }, '3, 5, and 1', 'three dice'],
       ['dice', { values: [] }, '', 'Dice not rolled: no line'],
-      ['dice', { values: [3, 5, 1], coins: ['heads'], heads: 4, tails: 3, d20: [17] }, '3, 5, and 1', 'a Chance window with no config: its dice, as today'],
       ['traffic-light', { active: null }, '', 'a Traffic Light with no light on: no line'],
       ['traffic-light', { active: 'red' }, 'Red', 'a red Traffic Light'],
       ['first-then-board', Object.assign({}, FT, { then: null }), 'First Math', 'a First/Then Board with only a first card'],
@@ -365,9 +364,10 @@ module.exports = T => {
     // A Chance window's line follows the mode in its config: the coin's counts, or its D20s.
     const chance = await H(() => { const h = window.__board21.history, x = (...a) => h.excerptOf(...a), D = { values: [6, 2], coins: ['heads', 'tails'], heads: 4, tails: 3, d20: [3, 17, 9] };
       return [x(D, 'dice', { mode: 'coin' }), x({ coins: ['heads'], heads: 2, tails: 0 }, 'dice', { mode: 'coin' }), x({ coins: [], heads: 0, tails: 0 }, 'dice', { mode: 'coin' }),
-        x({ d20: [17] }, 'dice', { mode: 'd20' }), x(D, 'dice', { mode: 'd20', d20Count: 3 }), x({ d20: [] }, 'dice', { mode: 'd20' }), x(D, 'dice', { mode: 'dice' })]; });
-    ok(chance.join(' | ') === 'Heads 4, Tails 3 | Heads 2, Tails 0 |  | D20: 17 | D20: 3, 17, and 9 |  | 6 and 2',
-      `a Chance window's line: Heads 4, Tails 3 for a coin, none with no flips, D20: 17 or D20: 3, 17, and 9, none with no roll, and its dice in Dice mode (${chance.join(' | ')})`);
+        x({ d20: [17] }, 'dice', { mode: 'd20' }), x(D, 'dice', { mode: 'd20', d20Count: 3 }), x({ d20: [] }, 'dice', { mode: 'd20' }), x(D, 'dice', { mode: 'dice' }),
+        x({ values: [3, 5, 1], coins: ['heads'], heads: 4, tails: 3, d20: [17] }, 'dice')]; });
+    ok(chance.join(' | ') === 'Heads 4, Tails 3 | Heads 2, Tails 0 |  | D20: 17 | D20: 3, 17, and 9 |  | 6 and 2 | 3, 5, and 1',
+      `a Chance window's line: Heads 4, Tails 3 for a coin, none with no flips, D20: 17 or D20: 3, 17, and 9, none with no roll, and its dice in Dice mode or with no config (${chance.join(' | ')})`);
 
     // The Calculator's line is the problem as the Calculator writes it (state().expression.text), apart from its powers:
     // the line's 2^3 is its 2³. Problems typed with its own keys, then 3000 random ones.

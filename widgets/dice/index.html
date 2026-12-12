@@ -37,6 +37,8 @@
   #readout[hidden] { display: none; }
   #readout .line { display: inline-block; }
   #readout .hint { font-size: max(15px, .3em); font-weight: 650; letter-spacing: 0; color: var(--b21-muted); }
+  /* Too long for its column even at 12 px: it wraps. */
+  #readout .hint.wrap { white-space: normal; text-align: center; line-height: 1.15; }
   #readout .part { font-size: .54em; font-weight: 750; }
   #readout .op { font-size: .54em; font-weight: 600; color: var(--b21-muted); margin: 0 .2em; }
   #readout .val { margin: 0 .1em; }
@@ -253,10 +255,14 @@
       } else vals.forEach((v, k) => { if (k) line.append(' '); line.append(span('val', v)); });
       ro.classList.toggle('two', !!line.querySelector('.eq'));
       ro.replaceChildren(line);
-      // Narrowed to fit: the box keeps its height, so the dice above never move.
+      // Narrowed to fit: the box keeps its height, so the dice above never move. Tap to roll gets smaller on its own,
+      // down to 12 px, then wraps.
       ro.style.fontSize = '';
       const avail = ro.clientWidth - parseFloat(getComputedStyle(ro).paddingLeft) * 2, w = line.offsetWidth;
-      if (w > avail && w > 0) ro.style.fontSize = (parseFloat(getComputedStyle(ro).fontSize) * avail / w).toFixed(1) + 'px';
+      if (!(w > avail && w > 0)) return;
+      if (!line.classList.contains('hint')) { ro.style.fontSize = (parseFloat(getComputedStyle(ro).fontSize) * avail / w).toFixed(1) + 'px'; return; }
+      line.style.fontSize = Math.max(12, Math.floor(parseFloat(getComputedStyle(line).fontSize) * avail / w * 10) / 10) + 'px';
+      if (line.offsetWidth > avail + 0.5) line.classList.add('wrap');
     }
     function renderTotal() {
       const vals = faces(), tot = $('total');
@@ -404,6 +410,7 @@
       }
     }
     function paintCoin(c) {
+      if (c.side !== 'heads' && c.side !== 'tails') { c.side = 'heads'; c.angle = 0; c.shown = false; }   // (never a side that isn't one)
       c.coin.style.transform = `translate3d(0px, 0px, 0px) scale(1) rotateX(${c.angle}deg)`;
       [c.hS, c.hG, c.tS, c.tG].forEach(e => { e.style.opacity = ''; });
       c.shadow.style.transform = ''; c.shadow.style.opacity = '';
@@ -593,7 +600,10 @@
       state.throwId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6).padEnd(4, '0') + '-' + mode;
       seen.add(state.throwId);
       Board21.save(content());
-      go(true);
+      // The throw starts in the next task, once the save is on its way to the board, so two copies that throw at once
+      // land on one result, as Dice did. Until then a tap does nothing, and landing at once shows this one.
+      const wait = T = { mode, mine: true, calm: false, timers: [], anims: [] };
+      wait.timers.push(setTimeout(() => { if (T === wait) { T = null; go(true); } }, 0));
     }
     function go(mine) {
       const calm = Board21.lessMotion;
@@ -617,8 +627,8 @@
         paintCounts();
         say(state.coins.map(s => t(s)).join(', '));
       } else {
-        const sh = shape();
-        dice.forEach((d, i) => { if (was.vals) d.value = was.vals[i]; d.q = sh.target(d.value); d.h = 0; d.anim = null; name(d); });
+        const sh = shape(), vals = was.vals || faces();
+        dice.forEach((d, i) => { d.value = vals[i]; d.q = sh.target(d.value); d.h = 0; d.anim = null; name(d); });
         layer.getAnimations().forEach(a => a.cancel());
         draw();
         landedSolid(false);
@@ -712,7 +722,9 @@
     // result, in silence. Anything else redraws at once.
     Board21.on('data', d => {
       const s = readState(d), id = idOf(s.throwId);
-      const fresh = !!id && !seen.has(s.throwId) && id.mode === config.mode && Math.abs(Date.now() - id.at) <= 10000;
+      // (Content with a throw's throwId and no result in it, such as Start over's, is no throw.)
+      const full = !!id && (id.mode === 'dice' ? s.values.length > 0 : id.mode === 'coin' ? s.coins.length === config.coinCount : s.d20.length === config.d20Count);
+      const fresh = full && !seen.has(s.throwId) && id.mode === config.mode && Math.abs(Date.now() - id.at) <= 10000;
       if (s.throwId) seen.add(s.throwId);
       landNow();
       state = s;

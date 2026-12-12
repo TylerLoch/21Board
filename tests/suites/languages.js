@@ -46,11 +46,16 @@ module.exports = T => {
           history: [{ expr: [{ n: '2' }, '+', { n: '3' }, '*', { n: '4' }], pct: 'of' }, { expr: [{ n: '10' }, '%of', { n: '50' }], pct: 'of' }, { expr: [{ n: '1024' }, '*', { n: '1' }], pct: 'of' }] } }],
     // check: a test of its own in the window, which answers { ok, what }.
     dice: [
-      { what: 'Coin with 3 coins at 999,999 heads and 999,999 tails', config: { mode: 'coin', coinCount: 3 }, data: { coins: ['heads', 'tails', 'heads'], heads: 999999, tails: 999999 } },
+      { what: 'Coin with 3 coins at 999,999 heads and 999,999 tails', config: { mode: 'coin', coinCount: 3 }, data: { coins: ['heads', 'tails', 'heads'], heads: 999999, tails: 999999 },
+        check: () => { const c = document.getElementById('counts'), n = document.querySelectorAll('.coin').length; return { ok: n === 3 && !!c && /999,999.*999,999/.test(c.textContent), what: `3 coins and both counts at 999,999 (${n}; ${c && c.textContent})` }; } },
       { what: 'Coin with 3 coins before its first flip', config: { mode: 'coin', coinCount: 3 }, data: {},
         check: () => { const h = document.getElementById('hint'), px = h ? parseFloat(getComputedStyle(h).fontSize) : 0; return { ok: px >= 12 && !!h.textContent.trim(), what: `Tap to flip at ${px} px` }; } },
-      { what: 'D20 with 3 dice and the total', config: { mode: 'd20', d20Count: 3, showTotal: true }, data: { d20: [7, 15, 3] } },
-      { what: 'D20 before its first roll', config: { mode: 'd20', d20Count: 1 }, data: {} }].map(s => Object.assign(s, { sizes: [[200, 160], [420, 380], [280, 480]] })),
+      { what: 'D20 with 3 dice and the total', config: { mode: 'd20', d20Count: 3, showTotal: true }, data: { d20: [7, 15, 3] },
+        check: () => { const r = document.getElementById('readout'), t = r ? r.textContent.replace(/\s+/g, '') : ''; return { ok: t === '7+15+3=25', what: `7 + 15 + 3 = 25 under the D20s (${t})` }; } },
+      // (300 × 200 is wide: Tap to roll has a column beside the D20)
+      { what: 'D20 before its first roll', config: { mode: 'd20', d20Count: 1 }, data: {}, sizes: [[200, 160], [420, 380], [280, 480], [300, 200]],
+        check: () => { const h = document.querySelector('#readout .hint'), n = window.__chance ? window.__chance.state().length : 0; return { ok: !!h && !!h.textContent.trim() && n === 1, what: `one D20 and Tap to roll (${n}; ${h && h.textContent})` }; } }
+    ].map(s => Object.assign({ sizes: [[200, 160], [420, 380], [280, 480]] }, s)),
     weather: [
       { what: 'Large', config: {}, sizes: [[900, 560]] },
       { what: 'On a date, Jan 30, 2019', config: { date: '2019-01-30' }, sizes: [[480, 360], [900, 560]] },

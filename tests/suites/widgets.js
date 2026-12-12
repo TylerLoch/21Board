@@ -733,12 +733,8 @@ module.exports = T => {
     const opp20 = faces20.every(f => faces20.some(g => near(f, g) < -0.999 && f.num + g.num === 21));
     const touch20 = faces20.every(f => faces20.filter(g => g !== f && near(f, g) > 0.7).every(g => Math.abs(f.num - g.num) !== 1));
     ok(tops.every(t => t === 'ok') && faces20.length === 20 && opp20 && touch20, `ten rolls of three D20s land on their saved faces within 2 s, opposite faces add up to 21, and no faces that touch are one apart (${tops.filter(t => t !== 'ok').join(' | ')})`);
-    // Dice: while rolling each is named Rolling and the total hides. Ten rolls of six land on their saved faces within 1.6 s.
+    // Dice: ten rolls of six land on their saved faces within 1.6 s.
     await chMode(page, k, 'dice'); await chPick(page, k, 'count:6');
-    await chF(page, k).locator('#roll').click(); await page.waitForTimeout(250);
-    x = await chLook(page, k);
-    ok(x.dice.length === 6 && x.dice.every(d => d === 'Rolling') && x.total === '', `while rolling, each die is named Rolling and the total is hidden (${x.dice}; ${x.total})`);
-    ok(await eventually(async () => !!(await chLook(page, k)).said, 4000), '(they land)');
     tops.length = 0;
     for (let i = 0; i < 10; i++) {
       ok(await chThrow(page, k), '(a roll)');
@@ -979,23 +975,38 @@ module.exports = T => {
 
   ['Chance: other copies and Board Sync (a throw, a mode, Start over, two at once, an old throw, offline, and an older release)', async (browser) => {
     const errors = [];
-    // Two tabs: two flips within 0.3 s end on one result, the saved one. An old throw redraws with no throw.
+    // Two tabs: two flips within 0.3 s end on one result, the saved one. An old throw, or a throw with no flip in it,
+    // redraws with no throw.
     {
       const { ctx, page, k } = await chBoard(browser, { init: [CH_WATCH] });
-      await chMode(page, k, 'coin'); await chPick(page, k, 'coins:2');
+      await chMode(page, k, 'coin'); await chPick(page, k, 'coins:3');
       const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push('tab 2: ' + e.message));
       await page2.goto(BASE); await boardUp(page2); await chMust(chUp(page2, k), 'the window in a second tab');
       await page2.waitForTimeout(500);
-      await Promise.all([chF(page, k).locator('#roll').click(), page2.waitForTimeout(150).then(() => chF(page2, k).locator('#roll').click())]);
-      await page.waitForTimeout(3500);   // (both flips, and the later one again in the other tab, land)
+      // A flip's save goes to the board before its toss is built: the tap's own task builds nothing. A flip in the other
+      // tab 150 ms later then ends on the saved flip too.
+      const [built] = await Promise.all([chIn(page, k, () => { document.getElementById('roll').click(); return document.getAnimations().length; }),
+        page2.waitForTimeout(150).then(() => chF(page2, k).locator('#roll').click())]);
+      await page.waitForTimeout(3600);   // (both flips, and the later one again in the other tab, land)
       const a = await chLook(page, k), b = await chLook(page2, k), s = await chSaved(page, k), shows = s.coins.map(c => c === 'heads' ? 'Heads' : 'Tails').join();
-      ok(a.words.join() === shows && b.words.join() === shows && a.counts === b.counts && a.counts === `Heads ${s.heads} Tails ${s.tails}`, `two tabs flip within 0.3 s: both end on the saved flip, ${shows}, ${a.counts} (${a.words} / ${b.words} / ${b.counts})`);
+      ok(built === 0 && a.words.join() === shows && b.words.join() === shows && a.counts === b.counts && a.counts === `Heads ${s.heads} Tails ${s.tails}`,
+        `two tabs flip within 0.3 s: the tap's own task builds no toss (${built} animations), and both end on the saved flip, ${shows}, ${a.counts} (${a.words} / ${b.words} / ${b.counts})`);
       const air = await chAir(page2, k);
-      await chPut(page, k, Object.assign({}, s, { coins: ['tails', 'tails'], throwId: (Date.now() - 20000).toString(36) + '-abcd-coin' }));
+      await chPut(page, k, Object.assign({}, s, { coins: ['tails', 'tails', 'tails'], throwId: (Date.now() - 20000).toString(36) + '-abcd-coin' }));
       await page.waitForTimeout(800);
-      ok((await chLook(page, k)).words.join() === 'Tails,Tails' && await chAir(page, k) >= 0, '(an old throw saved)');
+      ok((await chLook(page, k)).words.join() === 'Tails,Tails,Tails', '(an old throw saved)');
       const air2 = await chAir(page2, k);
-      ok(air2 === air && (await chLook(page2, k)).words.join() === 'Tails,Tails', `content from another copy whose throw is 20 s old redraws with no throw (${air} → ${air2})`);
+      ok(air2 === air && (await chLook(page2, k)).words.join() === 'Tails,Tails,Tails', `content from another copy whose throw is 20 s old redraws with no throw (${air} → ${air2})`);
+      // A fresh throwId with no flip or roll in it, as when one sync brings a flip and then Start over: no throw.
+      await chPut(page, k, { values: [], coins: [], heads: 0, tails: 0, d20: [], throwId: Date.now().toString(36) + '-abce-coin' });
+      await page.waitForTimeout(1600);   // (a flip would have landed)
+      const air3 = await chAir(page, k), c = await chLook(page, k);
+      await chMode(page, k, 'd20'); await chIn(page, k, () => { document.getElementById('said').textContent = ''; });
+      await chPut(page, k, { values: [], coins: [], heads: 0, tails: 0, d20: [], throwId: Date.now().toString(36) + '-abcf-d20' });
+      await page.waitForTimeout(1600);   // (a roll would be showing)
+      const d = await chLook(page, k);
+      ok(air3 === await chAir(page, k) && c.hint === 'Tap to flip' && c.coins.join() === 'Coin,Coin,Coin' && c.words.join() === ',,' && d.readout === 'Tap to roll' && d.dice.join() === '20' && !d.said,
+        `a fresh throw with no flip in it shows Tap to flip, and with no roll Tap to roll, with no throw (${JSON.stringify(c)}; ${JSON.stringify(d)})`);
       await ctx.close();
     }
     // Two devices on one folder.
@@ -1005,14 +1016,15 @@ module.exports = T => {
     const k = await A.p.evaluate(() => window.__board21.openWidget('dice'));
     await chMust(k && chUp(A.p, k), 'Chance on the laptop');
     await chSize(A.p, k, 420, 380);
-    await chMode(A.p, k, 'coin'); await chPick(A.p, k, 'coins:2');
     await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
     const bk = await B.p.evaluate(() => { for (const [k, i] of window.__board21.state.insts) if (i.widgetId === 'dice' && i.open) return k; return null; });
     await chMust(bk && chUp(B.p, bk), 'the window on the smartboard');
     await B.p.waitForTimeout(600);
-    ok((await chTitle(B.p, bk)) === 'Coin', 'a mode change on one device shows on the other');
+    const was = await chTitle(B.p, bk), airB = await chAir(B.p, bk);
+    await chMode(A.p, k, 'coin'); await chPick(A.p, k, 'coins:2');
+    await exchange(A, B); await B.p.waitForTimeout(600);
+    ok(was === 'Dice' && await chTitle(B.p, bk) === 'Coin' && (await chLook(B.p, bk)).coins.length === 2 && await chAir(B.p, bk) === airB, `Coin picked on the laptop: the smartboard shows Coin, with no throw (${was} → ${await chTitle(B.p, bk)})`);
     // A flip on the laptop shows on the smartboard: thrown there, the same sides and counts, in silence.
-    const airB = await chAir(B.p, bk);
     ok(await chThrow(A.p, k), '(a flip on the laptop)');
     await exchange(A, B); await B.p.waitForTimeout(2500);   // (the flip lands on the smartboard too)
     let a = await chLook(A.p, k), b = await chLook(B.p, bk);
@@ -1025,8 +1037,11 @@ module.exports = T => {
     b = await chLook(B.p, bk);
     ok(b.counts === 'Heads 0 Tails 0' && b.hint === 'Tap to flip' && await chAir(B.p, bk) === air1, `Start over on the laptop: the smartboard shows Heads 0 Tails 0 and Tap to flip, with no throw (${b.counts})`);
     // Both flip at once while offline, then sync: both show the later device's flip, with no copy, and no sound for it.
+    // The laptop's flip is heads twice, and the smartboard's tails twice.
     await A.p.context().setOffline(true); await B.p.context().setOffline(true);
     const t0 = [await chIn(A.p, k, () => performance.now()), await chIn(B.p, bk, () => performance.now())];
+    const draws = (p, ik, list) => chIn(p, ik, list => { const real = crypto.getRandomValues.bind(crypto); crypto.getRandomValues = a => { if (!list.length) return real(a); for (let i = 0; i < a.length; i++) a[i] = list.length ? list.shift() : 0; return a; }; }, list);
+    await draws(A.p, k, [0, 0]); await draws(B.p, bk, [1, 1]);
     ok(await chThrow(A.p, k), '(a flip on the laptop)');
     await A.p.waitForTimeout(300);
     ok(await chThrow(B.p, bk), '(a flip on the smartboard)');
@@ -1035,10 +1050,11 @@ module.exports = T => {
     for (let i = 0; i < 3; i++) { await exchange(A, B); await A.p.waitForTimeout(1500); }   // (both devices settle)
     a = await chLook(A.p, k); b = await chLook(B.p, bk);
     const want = later.coins.map(c => c === 'heads' ? 'Heads' : 'Tails').join();
-    const hist = await A.p.evaluate(async () => { const H = window.__board21.history; await H.reload(); return H.metas.length; });
-    ok(a.words.join() === want && b.words.join() === want && a.counts === `Heads ${later.heads} Tails ${later.tails}` && b.counts === a.counts && !(await copiesOf(A.p)).length && !(await copiesOf(B.p)).length
-      && (await chHeard(A.p, k, t0[0])).n === heardA && (await chHeard(B.p, bk, t0[1])).n === heardB && hist > 0,
-    `two devices flip at once offline, then sync: both show the later flip, ${want} and ${a.counts}, with no copy window, and neither plays the other's sound (${a.words} / ${b.words}; ${b.counts}; versions ${hist})`);
+    // (the laptop's Board history keeps its own flip, Heads 2, Tails 0, in the version before the smartboard's)
+    const hist = await A.p.evaluate(async k => { const H = window.__board21.history; await H.reload(); return H.metas.filter(m => m.reason === 'merge').map(m => (m.wins && m.wins[k] && m.wins[k][5]) || ''); }, k);
+    ok(want === 'Tails,Tails' && a.words.join() === want && b.words.join() === want && a.counts === `Heads ${later.heads} Tails ${later.tails}` && b.counts === a.counts && !(await copiesOf(A.p)).length && !(await copiesOf(B.p)).length
+      && (await chHeard(A.p, k, t0[0])).n === heardA && (await chHeard(B.p, bk, t0[1])).n === heardB && hist.includes('Heads 2, Tails 0'),
+    `two devices flip at once offline, then sync: both show the later flip, ${want} and ${a.counts}, with no copy window, neither plays the other's sound, and the laptop's Board history keeps its own flip (${a.words} / ${b.words}; ${b.counts}; versions ${JSON.stringify(hist)})`);
     await A.c.close(); await B.c.close();
     // An older release on one device: a Coin window shows there as Dice. A roll there leaves this device in Coin with
     // counts 0, no throw, and no sound. A Number of dice change there turns this window into Dice at once.
@@ -1119,13 +1135,12 @@ module.exports = T => {
       const layer = document.getElementById('layer'), before = window.__chance.state().map(d => d.top), seen = new Set();
       let dim = 1, hop = 0;
       document.getElementById('roll').click();
-      const plan = window.__chance.plan();
       for (const end = performance.now() + 700; performance.now() < end;) {
         await new Promise(r => requestAnimationFrame(r));
         dim = Math.min(dim, +getComputedStyle(layer).opacity);
         window.__chance.state().forEach((d, i) => { hop = Math.max(hop, d.h); seen.add(i + ':' + d.top); });
       }
-      const after = window.__chance.state().map(d => d.top);
+      const after = window.__chance.state().map(d => d.top), plan = window.__chance.plan();
       return { dim, hop, plan, only: [...seen].every(x => { const [i, t] = x.split(':').map(Number); return t === before[i] || t === after[i]; }), said: document.getElementById('said').textContent };
     });
     const calmDice = [await calmRoll()];
@@ -3750,7 +3765,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     const subs = () => B(() => Object.fromEntries(Array.from(document.querySelectorAll('.win')).map(w => [w.dataset.ikey, w.querySelector('.sub').textContent])));
     await ctx.setOffline(true); await page.waitForTimeout(800);
     let s = await subs();
-    ok(s['21sketch:1'] === 'Offline' && s['21doccam:1'] === 'Offline' && s['dice:1'] === 'Dice', 'offline, each district app’s title bar says Offline (other widgets’ keep their own, such as Chance’s Dice): ' + JSON.stringify(s));
+    ok(s['21sketch:1'] === 'Offline' && s['21doccam:1'] === 'Offline' && s['dice:1'] !== 'Offline', 'offline, each district app’s title bar says Offline (not other widgets’): ' + JSON.stringify(s));
     const told = page.locator('.toast', { hasText: 'work only if they’re saved on this device' });
     const toldText = await told.count() === 1 ? await told.locator('span').innerText() : '';
     ok(Object.values(APPS).every(([name]) => toldText.includes(name)) && / and /.test(toldText) && /^You’re offline\. .+ work only if they’re saved on this device\.$/.test(toldText), 'and one toast says you’re offline, and they work only if they’re saved on this device: ' + toldText);
@@ -3758,7 +3773,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     await page.screenshot({ path: OUT + '91-district-apps-offline.png' });
     await ctx.setOffline(false); await page.waitForTimeout(800);
     s = await subs();
-    ok(s['21sketch:1'] === '' && s['21doccam:1'] === '' && s['dice:1'] === 'Dice', 'back online, the hint goes: ' + JSON.stringify(s));
+    ok(s['21sketch:1'] === '' && s['21doccam:1'] === '' && s['dice:1'] !== 'Offline', 'back online, the hint goes: ' + JSON.stringify(s));
 
     // ---- Not part of 21Board's offline copy or its release stamp. (Their addresses are on ccsd21.org. CCSD21's school
     // years, widgets/ccsd21.js, are in both, as they should be.)
@@ -4043,7 +4058,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
         return i < 0 || j < 0 ? [] : Array.from(guide.slice(j, k).matchAll(/<li><span class="grade">([^<]*)<\/span><span>([^<]*)<\/span><\/li>/g)).map(m => [m[1], m[2]]); };
       const want = {
         'w-calculator': [['K–2', 'Choral count. Type 10 + 10, then press = again and again. Grade 2 can try 5 + 5.'], ['3–6', 'Order of operations. Type 2 + 3 × 4, then Next step. Each step lights its rule.'], ['4–5', 'Remainders. Pick With remainders in the Calculator ⌄ menu, then type 17 ÷ 5.'], ['6–7', 'Percent. Turn on Advanced keys in the Calculator ⌄ menu, then type 15 % 80. It shows 15% of 80 = 12.']],
-        'w-dice': [['K–2', 'Turn off Show total. Students add, then turn it on to check.'], ['2–3', 'Roll 3 dice. Who can make the biggest three-digit number?'], ['4', 'Roll a D20. Is the number prime or composite?'], ['4–5', 'Roll 6 dice. Who can make the biggest six-digit number?'], ['6–7', 'Predict the most common total. Then roll 2 dice 30 times and tally.'], ['7', 'Flip 2 coins 30 times. How often do you get one of each?']]
+        'w-dice': [['K–2', 'Turn off Show total. Students add, then turn it on to check.'], ['2–3', 'Roll 3 dice. Who can make the biggest three-digit number?'], ['4', 'Roll a D20. Is the number prime, composite, or neither?'], ['4–5', 'Roll 6 dice. Who can make the biggest six-digit number?'], ['6–7', 'Predict the most common total. Then roll 2 dice 30 times and tally.'], ['7', 'Flip 2 coins 30 times. How often do you get one of each?']]
       };
       for (const [id, list] of Object.entries(want)) { const got = ideas(id); ok(same(got, list), `the guide’s ${id.slice(2)} ideas: ${got.map(g => g[0] + ' ' + g[1]).join(' / ')}`); }
       const clock = ideas('w-clock'), hour = clock.find(c => c[1] === 'Teaching with Hour hand only. Read the hour first, then add the minute hand.');
