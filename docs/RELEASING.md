@@ -11,7 +11,8 @@ layout, and nothing to saved data. Most are under 50 lines of code.
 2. Make a branch from main. Write the test, see it fail, then make the change.
 3. Update the docs and guides where they say otherwise. A word a window shows changes in all four languages, and
    node tools/words.js passes. Stamp the next free version, as in step 3.
-4. Run the suites the change touches. Then push the branch and wait for GitHub, as in step 4.
+4. Run the suites the change touches and `node tests/quick.js`. Then push the branch and wait for GitHub, as in
+   step 4.
 5. Merge, push, publish, and report, as in steps 5 to 8.
 
 No workflow and no reviews. If the change grows, or touches layout or saved data, take the full steps instead.
@@ -94,7 +95,10 @@ or icon, run `node tools/apps.js` before the stamp.
 
 ## 4. Test everything
 
-Push the release branch. GitHub runs the whole of `tests/run.js` in 15 parts at once, in about 15 minutes.
+Run `node tests/quick.js` first. It checks the stamp, the words, and the engines in about 10 seconds.
+
+Then push the release branch. GitHub runs the same quick checks, then the whole of `tests/run.js` in 15 parts at once,
+in about 15 minutes.
 
 ```bash
 git push -u origin <key>
@@ -108,6 +112,9 @@ node tools/ci-wait.js
 
 It prints each part and every failure. Before a failure counts, rerun its suite alone with
 `node tests/run.js "<suite title>"`. A whole title runs just that suite.
+
+It also says how often each failing suite failed in other runs. `node tools/flakes.js` shows how often every suite has
+failed. At three, fix it.
 
 `node tools/test-halves.js` runs everything on this machine instead, in two parts. To go faster, run
 `PART=k/12 node tests/run.js` for each k from 1 to 12, all at once. That takes about 20 minutes.
@@ -144,7 +151,8 @@ node tools/ci-wait.js
 
 ## 6. Push
 
-Push the main branch. No pull requests. If the push fails, try again.
+Push the main branch. No pull requests. If the push fails, try again. If main hadn't moved, the merge has the
+branch's files, so GitHub reuses the branch's run and skips the parts.
 
 ```bash
 git push -u origin claude/focused-curie-9oovoy

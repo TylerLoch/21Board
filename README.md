@@ -250,9 +250,12 @@ tools/vendor.js         Lists the third-party files and their hashes. See Third-
 tools/make-glossary.py  Builds docs/GLOSSARY.md and tools/glossary.json from one list
 tools/test-halves.js    Runs tests/run.js as two halves at once. See Tests.
 tools/ci-wait.js        Waits for GitHub to test a push and prints the failures. See Tests.
+tools/ci-tested.js      Finds a GitHub run that already tested the same files. See Tests.
+tools/flakes.js         Shows which suites fail on GitHub, and how often. See Tests.
 tools/release-workflow.js  Builds, reviews, and fixes a release with Claude Code. See docs/RELEASING.md.
 tools/release-name.js   Names a release's run after the release, and checks the script runs. See docs/RELEASING.md.
 tests/run.js            Runs the browser tests. See Tests.
+tests/quick.js          Runs the checks that need no browser, in about 10 seconds. See Tests.
 tests/words.js          The Node test of the words tables and the SDK's words engine
 tests/calendar-engine.js  The Node test of the Calendar's dates, .ics reader, and links
 tests/suites/<area>.js  The browser tests, one file per area, such as calculator.js or board-sync.js
@@ -1039,6 +1042,7 @@ node tests/run.js                    # all suites
 node tests/run.js weather            # only the suites whose title has "weather"
 node tests/run.js "Board history"    # only that suite, since it's a whole title
 node tests/run.js weather --verbose  # every check, not only the failures
+node tests/quick.js                  # the checks that need no browser, before each push
 ```
 
 Each suite prints its failures and how many checks passed. The suites are in `tests/suites/`, one file per area,
@@ -1073,10 +1077,23 @@ the results. It takes a filter too. It won't start while 15 or more test runs ar
 
 GitHub runs the whole of `tests/run.js` for every push, in 15 parts at once, in about 15 minutes. It installs the
 fonts the tests are written with, so text measures the same. `.github/fonts/` makes Inter the system font too, for text the board's own font doesn't draw.
-`node tools/ci-wait.js` waits for the pushed commit's run, then prints each part and every failure. It prints nothing
-while it waits. It needs the GitHub CLI, `gh`. Add `--save-timings` to save how long each suite took in that run to
+First it runs `node tests/quick.js`, and the parts start only once that passes. A push whose files already passed
+skips the parts, such as main after a merge of a tested branch, or a change to `docs/whats-new/` alone.
+`tools/ci-tested.js` finds the run that tested them. A run started by hand, or run again, never skips.
+`node tools/ci-wait.js` waits for the pushed commit's run, then prints each part and every failure, or the quick
+checks' failures, or the run that already tested the files. It prints nothing while it waits. It needs the GitHub
+CLI, `gh`. Add `--save-timings` to save how long each suite took in that run to
 `tests/timings.json`, in place of the old times. It says when the file is out of date. `PART=k/n` uses those times to
 give each part about the same work.
+
+`node tests/quick.js` runs the checks that need no browser, all at once, in about 10 seconds. They cover the release
+stamp, the built files, the words, the third-party files, and the Calculator's and Calendar's engines. Most of them run
+in a suite too.
+
+`node tools/flakes.js` reads the logs of the GitHub runs that failed in the last 30 days, and lists each suite by how
+many runs it failed in, with each failure and its log. A suite that failed in three or more needs fixing. After a
+failure, `tools/ci-wait.js` says how often that suite failed before. Nothing is saved in the repo. GitHub keeps each
+failure with its run.
 
 `node tests/calc-engine.js` tests the Calculator's math in Node, with the answers Desmos gave. It runs as a suite too.
 

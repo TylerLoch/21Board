@@ -7,9 +7,12 @@
  *   node tools/ci-wait.js --save-timings   also saves each suite's seconds in this run to tests/timings.json, in place
  *                                          of the old ones, to balance the parts. Never from a run started by hand.
  *
- * .github/workflows/tests.yml runs tests/run.js in 15 parts at once on every push. This prints nothing while it waits,
- * so Claude can run it in the background for free. It needs the GitHub CLI, gh, signed in.
- * Exits 0 if every test passed, 1 if a test failed or a part stopped, and 2 if there's no run to wait for.
+ * .github/workflows/tests.yml runs tests/quick.js, then tests/run.js in 15 parts at once, on every push. This prints
+ * nothing while it waits, so Claude can run it in the background for free. If the quick checks failed, it prints them,
+ * since the parts never started. If GitHub had already tested the same files, the parts skipped, and it prints the run
+ * that tested them. After failures, it says how often each failing suite failed in the last 30 days (tools/flakes.js).
+ * It needs the GitHub CLI, gh, signed in.
+ * Exits 0 if every test passed, 1 if a check failed or a part stopped, and 2 if there's no run to wait for.
  */
 'use strict';
 const { spawnSync } = require('child_process');
@@ -22,8 +25,10 @@ const MAX_FAILS = 40;   // past this, something broke everywhere: the log says t
 const args = process.argv.slice(2);
 const save = args.includes('--save-timings');
 const ref = args.find(a => !a.startsWith('--')) || 'HEAD';
+const QUICK = 'Quick checks';   // tests.yml's first job
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const stop = msg => { console.error('ci-wait: ' + msg); process.exit(2); };
+const { readLog, history } = require('./flakes.js');
 
 function git(...a) {
   const r = spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' });
@@ -46,6 +51,11 @@ async function gh(api, { text = false, quiet = false } = {}) {
 }
 
 const mins = ms => `${Math.max(1, Math.round(ms / 60e3))} min`;
+// What came just before a step's error, the last one in the log.
+const errorTail = lines => {
+  const end = lines.findLastIndex(s => s.startsWith('##[error]'));
+  return (end < 0 ? lines : lines.slice(0, end + 1)).filter(s => s.trim()).slice(-12);
+};
 
 (async () => {
   const repo = process.env.GITHUB_REPOSITORY ||
@@ -71,43 +81,76 @@ const mins = ms => `${Math.max(1, Math.round(ms / 60e3))} min`;
   console.log(`Waiting for the tests of ${short}: ${run.html_url}`);
   while (run.status !== 'completed') { await sleep(30e3); run = await gh(`repos/${repo}/actions/runs/${run.id}`); }
 
-  const jobs = (await gh(`repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`)).jobs
+  const jobsOf = async run => (await gh(`repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`)).jobs
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  const logOf = async job => readLog(await gh(`repos/${repo}/actions/jobs/${job.id}/logs`, { text: true, quiet: true }) || '');
+  let jobs = await jobsOf(run);
+  // The quick checks run first. If they failed, the parts never started. If GitHub had tested the same files, the parts
+  // skipped, and the run that tested them has the results. That run may have skipped too, so follow a few.
+  for (let hops = 0; ; hops++) {
+    const quick = jobs.find(j => j.name === QUICK);
+    if (!quick) break;
+    const { lines } = await logOf(quick);
+    if (quick.conclusion === 'cancelled' || run.conclusion === 'cancelled') {
+      console.log('The run was stopped. A newer push stops an older run.');
+      process.exit(1);
+    }
+    if (quick.conclusion !== 'success') {
+      console.log(`The quick checks failed, so the parts didn’t run. ${quick.html_url}`);
+      const from = lines.findIndex(s => s.startsWith('✗ FAIL ')), to = lines.findIndex(s => /^\d+ passed, \d+ failed in /.test(s));
+      for (const s of from < 0 ? errorTail(lines) : lines.slice(from, to < 0 ? undefined : to + 1)) console.log('    ' + s.slice(0, 300));
+      process.exit(1);
+    }
+    const m = lines.map(s => /^Already tested: (\S+\/actions\/runs\/(\d+))/.exec(s)).find(Boolean);
+    if (!m || hops === 5) break;
+    console.log(`Already tested, with the same files: ${m[1]}`);
+    run = await gh(`repos/${repo}/actions/runs/${m[2]}`);
+    jobs = await jobsOf(run);
+  }
+
   let passed = 0, failed = 0, broken = 0, shown = 0, more = 0, longest = 0;
-  const times = {}, fails = [];
-  for (const job of jobs) {
+  const times = {}, fails = [], failing = new Map();
+  for (const job of jobs.filter(j => j.name !== QUICK)) {
     const k = (/\d+/.exec(job.name) || [job.name])[0];
+    if (job.conclusion === 'skipped') { broken++; console.log(`Part ${k}: didn’t run.`); continue; }
     const took = job.started_at && job.completed_at ? new Date(job.completed_at) - new Date(job.started_at) : 0;
     longest = Math.max(longest, took);
-    const log = await gh(`repos/${repo}/actions/jobs/${job.id}/logs`, { text: true, quiet: true }) || '';
-    const lines = log.split('\n').map(l => l.replace(/^﻿?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').replace(/\r$/, ''));
-    let suite = '', prev = '', said = '', summary = null;
-    for (const s of lines) {
-      const m = /^(\d+) passed, (\d+) failed$/.exec(s);
-      if (m) summary = { passed: +m[1], failed: +m[2] };
-      else if (s.startsWith('Suite times: ')) { try { Object.assign(times, JSON.parse(s.slice(13))); } catch (e) {} }
-      else if (prev === '' && /^\S/.test(s)) suite = s;   // run.js prints each title after a blank line
-      else if (s.includes('✗ FAIL') && shown >= MAX_FAILS) more++;
-      else if (s.includes('✗ FAIL')) {
-        if (said !== suite) fails.push(`[part ${k}] ${suite}`), said = suite;
-        fails.push(`[part ${k}] ${s.trim()}`); shown++;
-      }
-      prev = s;
+    const log = await logOf(job), { lines, summary } = log;
+    Object.assign(times, log.times);
+    let said = '';
+    for (const f of log.fails) {
+      if (shown >= MAX_FAILS) { more++; continue; }
+      if (said !== f.suite) fails.push(`[part ${k}] ${f.suite}`), said = f.suite;
+      fails.push(`[part ${k}] ✗ FAIL ${f.check}`); shown++;
+      if (f.suite && !failing.has(f.suite)) failing.set(f.suite, k);
     }
     if (summary) {
       passed += summary.passed; failed += summary.failed;
       console.log(`Part ${k}: ${summary.passed} passed, ${summary.failed} failed in ${mins(took)}`);
       continue;
     }
-    // Stopped before the end: show what came just before the step's error, the last one in the log.
+    // Stopped before the end: show what came just before the step's error.
     broken++;
     console.log(`Part ${k}: stopped before the end (${job.conclusion || job.status}). ${job.html_url}`);
-    const end = lines.findLastIndex(s => s.startsWith('##[error]'));
-    const tail = (end < 0 ? lines : lines.slice(0, end + 1)).filter(s => s.trim()).slice(-12);
-    for (const s of tail) console.log('    ' + s.slice(0, 300));
+    const step = (job.steps || []).find(s => s.conclusion === 'failure');
+    if (step) failing.set(`Stopped in “${step.name}”`, k);
+    for (const s of errorTail(lines)) console.log('    ' + s.slice(0, 300));
   }
   if (fails.length) console.log('\n' + fails.join('\n'));
   if (more) console.log(`and ${more} more failures. See ${run.html_url}`);
+  // A suite that failed in other runs too may be a flake. node tools/flakes.js has the details.
+  if (failing.size) {
+    const past = await history(repo, { days: 30, skip: run.id }).catch(() => null);
+    if (past) {
+      console.log('\nIn the last 30 days:');
+      for (const [key, k] of failing) {
+        const other = past.get(key) || [], n = other.length, runs = `${n} other run${n > 1 ? 's' : ''}`;
+        const since = n && new Date(other[n - 1].date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
+        const said = key.startsWith('Stopped in') ? (n ? `${runs} stopped there since ${since}.` : 'no other run stopped there.') : (n ? `failed in ${runs} since ${since}.` : 'no other failures.');
+        console.log(`[part ${k}] ${key}: ${said}`);
+      }
+    }
+  }
   console.log(`\n${passed} passed, ${failed} failed. The longest part took ${mins(longest)}. ${run.html_url}`);
   if (run.conclusion === 'cancelled') console.log('The run was stopped. A newer push stops an older run.');
 
