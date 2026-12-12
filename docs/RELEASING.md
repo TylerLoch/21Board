@@ -46,10 +46,10 @@ Keep the spec in a folder of its own outside the repo. The build puts its logs a
 
 ## 2. Build, review, fix
 
-The main branch is `claude/focused-curie-9oovoy`, GitHub's default. Make a branch and a worktree from its tip:
+The main branch is `main`, GitHub's default. Make a branch and a worktree from its tip:
 
 ```bash
-git worktree add -b <key> <spec folder>/wt claude/focused-curie-9oovoy
+git worktree add -b <key> <spec folder>/wt main
 ```
 
 Write the args to `release-args.json` in the spec's folder. The top of `tools/release-workflow.js` lists them. Give it a
@@ -181,7 +181,7 @@ Push the main branch. No pull requests. If the push fails, try again. If main ha
 branch's files, so GitHub reuses the branch's run and skips the parts.
 
 ```bash
-git push -u origin claude/focused-curie-9oovoy
+git push -u origin main
 ```
 
 ## 7. Publish
