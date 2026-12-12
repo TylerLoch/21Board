@@ -79,3 +79,9 @@ the screenshots that show it. Build it, check it, then publish it again to that 
 docs/whats-new/ is What's New in 21Board?, published at https://claude.ai/artifact/1coqr6JRvdVVL1QtKLCnpr. Teachers
 open it from What's new? at https://static.ccsd21.org/21board/whatsnew/. Every change teachers will notice adds to the
 newest issue in the same change. Build it, check it, then publish it again to that link. Its README has the steps.
+
+## Releases page
+
+docs/releases/ is 21Board releases, published at https://claude.ai/artifact/4gr3FnZHWStwttf7rvNDDH. It lists every
+release number with one line on what changed for teachers. Every release adds its line in the merge commit, with its
+final version. Build it, then publish it again to that link. Its README has the steps.

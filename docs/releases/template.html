@@ -1,0 +1,151 @@
+<title>21Board releases</title>
+<meta name="claude:search" content="A running list of every 21Board release, newest first, one short line each saying what changed for teachers. A chalkboard band at the top tallies releases per day. A search box filters the list by version or words.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Crayon+Libre&family=Inter:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, a reference list teachers and IT scan
+   IDEA the classroom chalkboard where the day's changes get tallied, then a printed log below
+   PICTURE a chalk tally of releases per day across the whole history, busiest day marked
+   COLOUR 21Board's slate #2c4a3b and chalk, white ground, blue #2563eb versions, sticky-note yellow for New
+   TYPE Crayon Libre for the board's title + Inter
+   LAYOUT laptop: slate band, title and big count left, tally right; log in one column with hanging versions. phone: title, count, tally, then log */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#1f2937,#f3f4f6);--muted:light-dark(#5b6472,#a3acb9);--faint:light-dark(#8a93a0,#7d8692);--line:light-dark(#e5e7eb,#2c2c2c);--accent:light-dark(#2563eb,#7cb3fb);--slate:light-dark(#2c4a3b,#1f3529);--chalk:#f5f2e9;--chalk-dim:#c9d4ca;--note:light-dark(#fde047,#facc15);--note-ink:#2a2406}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.board{background:var(--slate);color:var(--chalk);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,4vw,56px))}
+.board .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:end}
+h1{font:400 clamp(40px,6vw,64px)/1.05 "Crayon Libre","Chalkboard SE","Comic Sans MS",system-ui,sans-serif;letter-spacing:-.01em;margin:0 0 12px}
+.lede{color:var(--chalk-dim);margin:0 0 22px;max-width:34ch}
+.count{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.count b{font:400 clamp(56px,8vw,88px)/1 "Crayon Libre","Chalkboard SE",system-ui,sans-serif}
+.count span{color:var(--chalk-dim)}
+.tally{position:relative}
+.bars{display:flex;align-items:flex-end;gap:3px;height:clamp(150px,18vw,210px);border-bottom:2px solid var(--chalk-dim);padding-top:26px}
+.bars button{flex:1;height:100%;display:flex;align-items:flex-end;padding:0;border:0;background:none;cursor:pointer;border-radius:3px 3px 0 0}
+.bars button i{display:block;width:100%;background:var(--chalk);border-radius:3px 3px 0 0;opacity:.88;min-height:2px}
+.bars button.none{cursor:default}
+.bars button.none i{opacity:.25}
+.bars button:hover i,.bars button:focus-visible i{opacity:1;background:var(--note)}
+.bars button:focus-visible{outline:2px solid var(--note);outline-offset:2px}
+.peak{position:absolute;top:0;font-size:13px;color:var(--chalk);white-space:nowrap;transform:translateX(-50%)}
+.ticks{position:relative;height:22px;margin-top:6px;font-size:13px;color:var(--chalk-dim)}
+.ticks span{position:absolute;white-space:nowrap;transform:translateX(-50%)}
+.ticks span.first{transform:none}
+.ticks span.last{transform:translateX(-100%)}
+.tools{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.tools input{font:inherit;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:min(100%,360px)}
+.tools input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.tools output{color:var(--muted);font-size:14px}
+.day{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:0 24px;padding-block:18px;border-top:1px solid var(--line)}
+.day h2{font-size:15px;font-weight:700;margin:3px 0 0;color:var(--muted)}
+.day h2 small{display:block;font-weight:400;font-size:13px;color:var(--faint)}
+.day ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.day li{display:grid;grid-template-columns:8.6em minmax(0,1fr);gap:16px;align-items:baseline}
+.v{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+.s{margin:0}
+.k-behind .s{color:var(--muted)}
+.chip{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--note);color:var(--note-ink);font-size:12px;font-weight:700;vertical-align:2px;white-space:nowrap}
+.empty{color:var(--muted);padding:24px 0}
+.foot{color:var(--muted);font-size:14px;border-top:1px solid var(--line);padding-top:18px;margin-top:8px}
+@media(max-width:860px){.board .wrap{grid-template-columns:minmax(0,1fr)}.lede{max-width:none}}
+@media(max-width:640px){.ticks span.alt{display:none}.day{grid-template-columns:minmax(0,1fr);gap:8px}.day h2 small{display:inline;margin-left:8px}.day li{grid-template-columns:minmax(0,1fr);gap:2px}.bars{gap:2px}}
+</style>
+
+<header class="band board">
+  <div class="wrap">
+    <div>
+      <h1>21Board releases</h1>
+      <p class="lede">Every release, newest first, with one line on what changed.</p>
+      <p class="count"><b id="total">0</b><span id="since"></span></p>
+    </div>
+    <div class="tally" aria-label="Releases per day">
+      <div class="bars" id="bars"></div>
+      <div class="ticks" id="ticks" aria-hidden="true"></div>
+    </div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <div class="tools">
+      <label for="q" class="sr" hidden>Find a release</label>
+      <input id="q" type="search" placeholder="Find a release or a word" autocomplete="off" aria-label="Find a release or a word">
+      <output id="shown" for="q"></output>
+    </div>
+    <div id="log"></div>
+    <p class="foot">Updated with every release. Dates are in Central time. Lines in grey changed nothing teachers see.</p>
+  </div>
+</main>
+
+<script type="application/json" id="releases">
+/*DATA*/
+</script>
+<script>
+{
+  const R = JSON.parse(document.getElementById('releases').textContent);
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const dayOf = v => v.split('-')[0];
+  const toDate = d => { const [y, m, dd] = d.split('.').map(Number); return new Date(y, m - 1, dd); };
+  const short = dt => MON[dt.getMonth()] + ' ' + dt.getDate();
+  const key = dt => dt.getFullYear() + '.' + String(dt.getMonth() + 1).padStart(2, '0') + '.' + String(dt.getDate()).padStart(2, '0');
+
+  // Group by the day in the version, newest first, as the data comes.
+  const groups = [];
+  for (const r of R) {
+    const d = dayOf(r.v);
+    if (!groups.length || groups[groups.length - 1].d !== d) groups.push({ d, items: [] });
+    groups[groups.length - 1].items.push(r);
+  }
+  const per = new Map(groups.map(g => [g.d, g.items.length]));
+  const first = toDate(groups[groups.length - 1].d), last = toDate(groups[0].d);
+
+  $('total').textContent = R.length;
+  $('since').textContent = 'releases since ' + short(first) + ', ' + first.getFullYear();
+
+  // The tally: one bar per day, first release to last.
+  const days = [];
+  for (let t = new Date(first); t <= last; t.setDate(t.getDate() + 1)) days.push(new Date(t));
+  const max = Math.max(...per.values());
+  $('bars').innerHTML = days.map(dt => {
+    const n = per.get(key(dt)) || 0, label = short(dt) + ': ' + (n ? n + (n === 1 ? ' release' : ' releases') : 'no releases');
+    return `<button type="button" class="${n ? '' : 'none'}" data-d="${key(dt)}" title="${label}" aria-label="${label}"${n ? '' : ' tabindex="-1"'}><i style="height:${n ? Math.max(4, n / max * 100) : 1.5}%"></i></button>`;
+  }).join('');
+  const pk = days.findIndex(dt => (per.get(key(dt)) || 0) === max), at = i => (i + 0.5) / days.length * 100;
+  $('bars').insertAdjacentHTML('beforeend', `<span class="peak" style="left:${Math.min(88, Math.max(12, at(pk)))}%">${max} on ${short(days[pk])}</span>`);
+  const ticks = [];
+  days.forEach((dt, i) => { if (i === 0 || i === days.length - 1 || (dt.getDay() === 0 && i > 2 && i < days.length - 3)) ticks.push({ i, t: short(dt) }); });
+  $('ticks').innerHTML = ticks.map((t, n) => `<span class="${n === 0 ? 'first' : n === ticks.length - 1 ? 'last' : n % 2 ? 'alt' : ''}" style="left:${n === 0 ? 0 : n === ticks.length - 1 ? 100 : at(t.i)}%">${t.t}</span>`).join('');
+  $('bars').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.classList.contains('none')) return;
+    $('q').value = ''; render('');
+    const g = document.getElementById('d-' + b.dataset.d); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  // The log.
+  function render(q) {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = r => words.every(w => (r.v + ' ' + r.s).toLowerCase().includes(w));
+    let shown = 0;
+    const used = new Set();
+    const html = groups.map(g => {
+      const items = g.items.filter(hit); if (!items.length) return '';
+      shown += items.length;
+      const dt = toDate(g.d);
+      const id = used.has(g.d) ? '' : ` id="d-${g.d}"`; used.add(g.d);
+      return `<section class="day"${id}><h2>${short(dt)}<small>${DAYS[dt.getDay()]}</small></h2><ol>${items.map(r =>
+        `<li class="k-${esc(r.k)}"><span class="v">${esc(r.v)}</span><p class="s">${esc(r.s)}${r.k === 'new' ? '<span class="chip">New</span>' : ''}</p></li>`).join('')}</ol></section>`;
+    }).join('');
+    $('log').innerHTML = html || '<p class="empty">No release matches that.</p>';
+    $('shown').textContent = words.length ? shown + ' of ' + R.length : '';
+  }
+  render('');
+  $('q').addEventListener('input', e => render(e.target.value.trim()));
+}
+</script>

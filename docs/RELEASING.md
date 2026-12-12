@@ -162,6 +162,8 @@ commit with the spec's trailers.
 tools/words-left.json stays empty. If the merge brings a new word into board.js, give it a row in board-words.js, in
 all four languages, before you push.
 
+Add the release's line to `docs/releases/releases.json` in the merge commit, with its final version. Its README says how.
+
 If the main branch moved, test the merge before you push it:
 
 ```bash
@@ -192,6 +194,7 @@ Build, check, and publish each one again to its link in CLAUDE.md:
   each changed tab from `node tools/words.js --sheet <id>`. The School list's id is `emoji-school`;
 - the [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet, with
   every menu row change.
+- 21Board releases, after every release.
 
 Each one's README has the steps.
 
