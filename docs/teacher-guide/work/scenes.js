@@ -531,6 +531,24 @@ SCENES['w-name-picker-bracket'] = async () => {
   await ctx.close();
 };
 
+// ---- 4e. w-name-picker-absent.jpg: Absent… with the same 24 names, Ben, Dana, and Omar tapped absent, under the bracket in
+// the card.
+SCENES['w-name-picker-absent'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'name-picker');
+  await setRect(p, ik, { x: 450, y: 250, w: 1500, h: 790 });   // (the bracket's size and place)
+  await wait(p, 800);
+  await addNames(p, ik, NAMES24);
+  await choose(p, ik, 'Absent…', { exact: true });
+  const f = frame(p, ik);
+  for (const n of ['Ben', 'Dana', 'Omar']) { await f.locator('#tiles .nm', { hasText: new RegExp('^' + n + '$') }).click(); await wait(p, 200); }
+  await deselect(p);
+  await wait(p, 400);
+  log('  absent', JSON.stringify(await f.locator('html').evaluate(() => [...document.querySelectorAll('.tile[aria-pressed="true"]')].map(t => t.innerText.replace(/\s+/g, ' ')))));
+  await shot(p, 'w-name-picker-absent.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+
 // The Traffic Light on its side, following a Timer in its warning (Follow timers): yellow beside the amber Timer.
 SCENES['w-traffic-light'] = async () => {
   const { ctx, p, blocked } = await newBoard();

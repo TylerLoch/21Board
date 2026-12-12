@@ -914,14 +914,14 @@ key. An older 21Board shows the plain month with Sunday first, and leaves the ma
 changed there drops `background` and `colors`, so the Calendar reads as Off.
 
 The Name Picker (`name-picker`) saves
-`{ names, left, picked, pickId, current, versusLook, groups, groupId, bracket, bracketId }`. `names` is the list, once
+`{ names, left, picked, pickId, current, versusLook, groups, groupId, bracket, bracketId, absent }`. `names` is the list, once
 for each student. `left` is who is still to go in a round of No repeats, or `null` for everyone. `picked` is the last
 pick, 1 to 6 names, and `pickId` changes with every pick. `current` is `picked[0]`, for releases before several winners.
 `versusLook` is the look of a Versus pick: `"lightning"`, `"forged"`, `"crest"`, `"comic"`, `"flame"`, or `null` for
 other picks. An unknown look gets one at random. `groups` is each group's names in deal order, 11 groups at most.
 `groupId` changes with every draw. It ends with the Groups number and how many groups that made, side by side, such as
 `-43` for Groups 4 with 3 names, or `-1110` for Groups 11 with 10 names. Names in `left`, `picked`, and `groups` that
-aren't in `names` are dropped when read, and a name in no group joins the smallest group. `bracket` is the bracket on
+aren't in `names` are dropped when read, and a name in no group joins the smallest group, unless it's absent today. `bracket` is the bracket on
 the stage, or `null`: `{ seeds, picks, before }`.
 `seeds` is its 2 to 64 names, seed 1 first, as they were drawn. Editing `names` doesn't change them. `picks` is each tap
 in order, as the number of the spot whose name moved on. Spot 1 is the champion's, and spots `2k` and `2k + 1` play for
@@ -932,7 +932,13 @@ those two stay empty. `before` is the bracket the last Shuffle again replaced, a
 `id` is that bracket's `bracketId`, and Undo brings both back. `bracketId` changes with every draw, and is kept only
 with a bracket. When read, seeds that aren't text or are blank are dropped, and the rest are trimmed. A bracket with
 more than 64 seeds, or fewer than 2 left, is dropped. Its taps stop at the first one that can't be made. `before` is
-read the same way, with no `before` of its own. Its config is `{ noRepeats, style, winners, groups, quick, sound }`.
+read the same way, with no `before` of its own. `absent` is who's out today, from Absent…: `{ day, names }`. `day` is
+the date the marks were made, on this device, such as `"2026-12-11"`. `names` lists each absent student once, as `left`
+does, so two absent Emmas are `["Emma", "Emma"]`. Nobody absent is `{ day: null, names: [] }`. When read, a `day` that
+isn't today on this device reads as nobody absent, so the next save writes it empty. Names that aren't in `names` are
+dropped one for one, and anything else malformed reads as nobody absent. Like the names, it's content: kept with Board
+Sync, in every window of a pin, in exports, and in Board history, never in a template. An older 21Board drops `absent`
+when it saves the window. Its config is `{ noRepeats, style, winners, groups, quick, sound }`.
 `style` is `"name"`, `"wheel"`, `"spotlight"`, `"lotto"`, `"versus"`, `"groups"`, or `"bracket"`. `winners` is 1 to 6
 and `groups` is 2 to 11. A bad one takes its default, 1 or 4. `sound` is on unless it's `false`. An older 21Board
 shows 7 or more groups as 6, and Groups 7 to 11 as 4. A change there saves them that way.
