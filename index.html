@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="b2d6977b">
+<html lang="en" data-build="29db5ebb">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -157,13 +157,13 @@
     #empty-hint .small svg { width: 22px; height: 22px; }
     /* Its one line, "Tap ▦ to open a widget.": a button that opens the Widget Picker (board.js EmptyHint). Its ink suits the
        board color (board.js bgInk). On a photo it sits on a soft pill. (It's .small too: Lock puts its own line after it
-       and hides it, as it did the line before.) */
+       and hides it, as it did the line before.) Its words and ▦ flow as one line of text, so a comma stays against ▦ and
+       a wrapped line never starts with one. One line is 48 px high. */
     #empty-hint .tap {
-      pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; gap: .4em; flex-wrap: wrap;
-      min-height: 48px; padding: 8px 20px; border-radius: 999px; color: inherit;
+      pointer-events: auto; display: inline-block; padding: max(8px, calc((48px - 1.3em) / 2)) 20px; border-radius: 999px; color: inherit;
       font-size: clamp(16px, 1.4vw, 22px); font-weight: 500; line-height: 1.3;
     }
-    #empty-hint .tap svg { width: 1.15em; height: 1.15em; }
+    #empty-hint .tap svg { width: 1.15em; height: 1.15em; vertical-align: -.22em; }
     @media (hover: hover) { #empty-hint .tap:hover { background: color-mix(in srgb, currentColor 8%, transparent); } }
     body.has-photo #empty-hint .tap, body.has-photo #empty-hint .rescue, body.has-photo #empty-hint .lock-hint {
       background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--text); box-shadow: 0 2px 12px rgba(0, 0, 0, .18);
