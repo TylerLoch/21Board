@@ -150,6 +150,12 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
   .minis:has(> .mini:nth-child(3n+5):last-child) > .mini { grid-column: span 2; }
   .minis:has(> .mini:nth-child(3n+5):last-child) > .mini:nth-last-child(-n+2) { grid-column: span 3; }
 }
+/* Seven or ten: rows of three, and the last four two by two */
+@media (min-width: 1001px) {
+  .minis:has(> .mini:nth-child(3n+7):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .minis:has(> .mini:nth-child(3n+7):last-child) > .mini { grid-column: span 2; }
+  .minis:has(> .mini:nth-child(3n+7):last-child) > .mini:nth-last-child(-n+4) { grid-column: span 3; }
+}
 .mini { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 20px; display: grid; gap: 8px; align-content: start; }
 .mini h3 { font-size: 19px; }
 .mini p { font-size: 17px; color: var(--muted); text-wrap: pretty; }
@@ -265,6 +271,8 @@ footer.end b { color: var(--ink); font-weight: 700; }
     <div class="mini"><h3>Next school year</h3><p>The Calendar now shows the proposed days off for 2027–28.</p></div>
     <div class="mini"><h3>Captions</h3><p>YouTube and Vimeo videos now show captions in the window’s language. To hide them, uncheck <b>Show captions</b> in the <b>Player ⌄</b> menu.</p></div>
     <div class="mini"><h3>Shorter rings</h3><p>Timer and Task Timer now ring for 10 seconds, down from 30. Pick <b>Once</b> or <b>30 seconds</b> in <b>Sound</b> › <b>Rings for</b>.</p></div>
+    <div class="mini"><h3>Windows stand out</h3><p>Every window has a firm gray edge, easy to see on a projector.</p></div>
+    <div class="mini"><h3>Empty pages</h3><p>An empty page shows one clear line, <b>Tap <svg class="waf" viewBox="0 0 24 24" role="img" aria-label="the Widget Picker button"><rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/></svg> to open a widget.</b> Tap it, and the Widget Picker opens.</p></div>
   </div>
 </section>
 

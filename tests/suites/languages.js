@@ -565,7 +565,7 @@ module.exports = T => {
     }, PROBE);
     // With Developer mode off, it does nothing.
     const said = () => B(() => [document.querySelector('.picker-btn.left').getAttribute('aria-label'), document.querySelector('#desk').getAttribute('aria-label'),
-      document.querySelector('#panel').getAttribute('aria-label'), document.querySelector('#empty-hint .big').textContent, document.querySelector('#settings .sheet-head h2').textContent,
+      document.querySelector('#panel').getAttribute('aria-label'), document.querySelector('#empty-hint [data-t="desk.tap"]').textContent, document.querySelector('#settings .sheet-head h2').textContent,
       document.getElementById('pseudo-probe').textContent]);
     const before = await said();
     await B(() => window.__board21.boardPseudo(true)); await page.waitForTimeout(300);

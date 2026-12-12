@@ -1013,8 +1013,8 @@ module.exports = T => {
     ok(await B(() => window.__board21.pages.ids().length === 2), 'no new page');
     // An empty page: “The board is locked.”, and no “Go back to an earlier version”.
     const empty = await B(() => { const h = document.getElementById('empty-hint'), shown = el => !!el && !el.closest('[hidden]') && getComputedStyle(el).display !== 'none';
-      return { lock: shown(h.querySelector('.lock-hint')) && h.querySelector('.lock-hint').textContent, ready: shown(h.querySelector('.big')), tap: shown(h.querySelector(':scope > .small:not(.lock-hint)')), rescue: shown(h.querySelector('.rescue')) }; });
-    ok(empty.lock === 'The board is locked.' && !empty.ready && !empty.tap && !empty.rescue, `an empty page says only “The board is locked.”: not “Your board is ready”, “Tap ▦…” or “Go back to an earlier version” (${JSON.stringify(empty)})`);
+      return { lock: shown(h.querySelector('.lock-hint')) && h.querySelector('.lock-hint').textContent, tap: shown(h.querySelector(':scope > .small:not(.lock-hint)')), rescue: shown(h.querySelector('.rescue')) }; });
+    ok(empty.lock === 'The board is locked.' && !empty.tap && !empty.rescue, `an empty page says only “The board is locked.”: not “Tap ▦ to open a widget.” or “Go back to an earlier version” (${JSON.stringify(empty)})`);
     await B(() => window.__board21.pages.go(1)); await page.waitForFunction(() => window.__board21.state.boardId === 1 && window.__board21.state.wins.size === 5 && !window.__board21.pages.busy, null, { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(400);
     // Messages show with no buttons.

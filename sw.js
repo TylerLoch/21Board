@@ -12,21 +12,21 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.12-1';
+const VERSION = '2026.12.12-2';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '5b6eb0fe';
+const BUILD = '0b4f594a';
 const FILES = {
-  './': '582f1d2aca552544',
-  'index.html': '582f1d2aca552544',
-  'board.js': 'ffd5e474da84cfd7',
-  'board-words.js': '7d9b6eac0e15eb0a',
+  './': 'a777e7e054362781',
+  'index.html': 'a777e7e054362781',
+  'board.js': '6739516af6860dae',
+  'board-words.js': '59401c71d2d2fc12',
   'sdk/board21.js': 'd9da7a8bdbd094fe',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
-  'sdk/dev/board-shell.js': '2728e6bd131e50ad',
+  'sdk/dev/board-shell.js': '9e8ad9741681bba0',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': '5e4d3a7925832534',
   'widgets/cards.js': '926d1814a853eadd',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '3ca1f1c530efb79e',
+  'sdk/app.js': '3f14d630650fc396',
   'sdk/app-words.js': 'd58b9cb252177b92',
   'sdk/emoji/picker.js': '9784499141a2d793',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',

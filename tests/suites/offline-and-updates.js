@@ -154,7 +154,7 @@ module.exports = T => {
     const loseDatabase = () => page.evaluate(() => new Promise(res => { const r = indexedDB.deleteDatabase('21Board'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
 
     await page.goto(BASE); await started(); await freeBoard(page);
-    ok(await B(() => !document.getElementById('empty-hint').hidden && !document.getElementById('boot-note')), 'a new board says “Your board is ready” only once it has really been opened');
+    ok(await B(() => !document.getElementById('empty-hint').hidden && !document.getElementById('boot-note')), 'a new board shows its empty page only once it has really been opened');
     await B(() => { window.__board21.openWidget('notes'); window.__board21.openWidget('timer'); });
     await fillNote(note, 'A week of lesson notes');
     await until(async () => (await storedRecords(page))['data:1:notes:1'].text === 'A week of lesson notes');
@@ -167,7 +167,7 @@ module.exports = T => {
     await faults({ read: 'all' }); await page.reload(); await failed();
     ok(/couldn’t open your board/.test(await page.locator('#startup h3').innerText()) && await page.locator('#startup [data-go="retry"]').count() === 1,
       'when the board can’t be read, 21Board says so, with Try again');
-    ok(await B(() => document.getElementById('empty-hint').hidden && window.__board21.state.wins.size === 0), 'and never shows an empty board that says “Your board is ready”');
+    ok(await B(() => document.getElementById('empty-hint').hidden && window.__board21.state.wins.size === 0), 'and never shows an empty page');
     await B(() => { window.__board21.openWidget('notes'); window.__board21.setBoardShape('16:9'); window.__board21.setBoardScale(0.8); });
     await page.waitForTimeout(400);
     ok(await stored() === before, 'nothing is saved over the stored board (not a default board record, not a new board id)');
@@ -340,7 +340,7 @@ module.exports = T => {
     await page.waitForSelector('.save-note.left', { state: 'hidden' });
     await page.reload(); await started();
     ok(await noteIs('typed after the database was lost') && await B(() => window.__board21.state.wins.size === 2 && window.__board21.state.insts.get('notes:1').rect.x === 100) && JSON.parse(await stored())['board:1'].uid === uid,
-      'the next start opens the whole board (not an empty one that says “Your board is ready”)');
+      'the next start opens the whole board, not an empty page');
     // An import is the first thing to find the stored board gone (no version is saved first here): the board is
     // written back before it is replaced, so nothing of the old board is written into the imported one afterwards.
     const noTimer = await B(async () => { const e = await window.__board21.buildExport('full'); e.instances = e.instances.filter(i => i.widgetId !== 'timer'); return e; });
