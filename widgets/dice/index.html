@@ -3,151 +3,772 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dice</title>
+<title>Chance</title>
 <script src="../../sdk/board21.js"></script>
 <script src="words.js"></script>
+<script src="penny.js"></script>
+<script src="solid.js"></script>
+<script src="webgl.js"></script>
+<script src="canvas.js"></script>
 <style>
+  :root { --floor: rgba(15, 23, 42, .30); --face-shadow: rgba(60, 24, 8, .30); --side: 0px; --top: 0px; }
+  [data-b21-theme="dark"] { --floor: rgba(0, 0, 0, .62); --face-shadow: rgba(0, 0, 0, .55); }
   html, body { margin: 0; height: 100%; }
-  body { background: var(--b21-bg); color: var(--b21-text); font-family: var(--b21-font); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; display: flex; flex-direction: column; }
-  #tray { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: var(--gap); padding: var(--gap); cursor: pointer; }
-  .die { width: var(--die); height: var(--die); }
-  .die rect { fill: #fff; stroke: #d1d5db; stroke-width: 3; }
-  .die circle { fill: #111827; }
-  [data-b21-theme="dark"] .die rect { fill: #f3f4f6; stroke: #9ca3af; }
-  /* Rolling: blank dice tumble (3D spin + bounce), then each one lands and shows its value. */
-  #tray { perspective: 700px; }
-  .die { --dir: 1; }
-  .die.rolling { animation: tumble var(--t, 900ms) cubic-bezier(.25, .7, .35, 1) both; }
-  .die.rolling rect { fill: #f8fafc; }
-  [data-b21-theme="dark"] .die.rolling rect { fill: #e5e7eb; }
-  @keyframes tumble {
-    0%   { transform: translateY(-38%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(.82); }
-    22%  { transform: translateY(6%) rotateX(calc(var(--dir) * 220deg)) rotateY(calc(var(--dir) * -120deg)) rotateZ(calc(var(--dir) * 120deg)) scale(1); }
-    40%  { transform: translateY(-16%) rotateX(calc(var(--dir) * 330deg)) rotateY(calc(var(--dir) * -230deg)) rotateZ(calc(var(--dir) * 190deg)) scale(1.02); }
-    58%  { transform: translateY(3%) rotateX(calc(var(--dir) * 390deg)) rotateY(calc(var(--dir) * -320deg)) rotateZ(calc(var(--dir) * 240deg)) scale(1); }
-    74%  { transform: translateY(-6%) rotateX(calc(var(--dir) * 372deg)) rotateY(calc(var(--dir) * -352deg)) rotateZ(calc(var(--dir) * 262deg)) scale(1); }
-    88%  { transform: translateY(0) rotateX(calc(var(--dir) * 362deg)) rotateY(calc(var(--dir) * -361deg)) rotateZ(calc(var(--dir) * 268deg)) scale(1); }
-    100% { transform: translateY(0) rotateX(calc(var(--dir) * 360deg)) rotateY(calc(var(--dir) * -360deg)) rotateZ(calc(var(--dir) * 270deg)) scale(1); }
+  body {
+    background: var(--b21-bg); color: var(--b21-text); font-family: var(--b21-font); overflow: hidden; user-select: none; -webkit-user-select: none;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto;
   }
-  .die.landed { animation: land .28s ease-out; }
-  .die.landed circle { animation: pips .22s ease-out; }
-  @keyframes land { 0% { transform: scale(1.1); } 55% { transform: scale(.95); } 100% { transform: none; } }
-  @keyframes pips { from { opacity: 0; } to { opacity: 1; } }
-  /* Reduce motion (see the SDK): a gentle wobble while the dice are blank (important: over the SDK's own rule, which ends
-     every animation at once), and no bounce as they land. */
-  :root[data-b21-motion="less"] .die.rolling { animation: wobble var(--t, 600ms) ease-in-out both !important; }
-  @keyframes wobble { 0%, 100% { transform: none; } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
-  :root[data-b21-motion="less"] .die.landed { animation: none; }
-  #total.hide { visibility: hidden; }
-  /* (In a tall, thin window a longer word on the button puts the total on a line of its own.) */
-  footer { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 0 12px clamp(8px, 3vh, 16px); }
-  button { font: inherit; border: 0; cursor: pointer; border-radius: 999px; background: var(--b21-accent); color: var(--b21-on-accent); height: clamp(34px, 12vh, 60px); padding: 0 clamp(16px, 5vw, 32px); font-size: clamp(14px, 4.6vh, 22px); font-weight: 700; }
+  /* The dice, the coins, or the D20s. A tap on them throws. Its padding keeps them clear of the padlocks (--top). */
+  #tray { grid-column: 1; grid-row: 1; position: relative; min-height: 0; cursor: pointer; box-sizing: border-box; padding-top: var(--top); }
+  /* Over each die, its name for a screen reader. The die itself is drawn in #layer. */
+  .die { position: absolute; }
+  /* The drawing: the dice and their shadows, over the window. Nothing in it takes taps. */
+  #layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  #layer > * { position: absolute; }
+  .floor { left: 0; top: 0; border-radius: 50%; background: radial-gradient(closest-side, var(--floor), transparent); will-change: transform, opacity; }
+
+  /* The D20s' number, under them. A wide window puts it and Roll beside them. */
+  #readout {
+    grid-column: 1; grid-row: 2; position: relative; min-width: 0; height: calc(var(--big, 64px) * 1.06); padding: 0 max(8px, var(--side));
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    font-size: var(--big, 64px); line-height: 1; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  #readout[hidden] { display: none; }
+  #readout .line { display: inline-block; }
+  #readout .hint { font-size: max(15px, .3em); font-weight: 650; letter-spacing: 0; color: var(--b21-muted); }
+  #readout .part { font-size: .54em; font-weight: 750; }
+  #readout .op { font-size: .54em; font-weight: 600; color: var(--b21-muted); margin: 0 .2em; }
+  #readout .val { margin: 0 .1em; }
+  body.wide { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr); }
+  body.wide #tray { grid-row: 1 / 5; }
+  body.wide #readout { grid-column: 2; grid-row: 2; height: auto; min-height: calc(var(--big, 64px) * 1.06); }
+  body.wide footer { grid-column: 2; grid-row: 3; }
+  #readout.two .line { text-align: center; }
+  #readout.two .eq { display: block; font-size: .46em; font-weight: 750; margin-bottom: .12em; }
+  #readout.two .eq .part, #readout.two .eq .op { font-size: 1em; }
+  #readout.two .sum { display: block; }
+  #readout.wait .line { visibility: hidden; }
+
+  /* The coins: each with its word above it. */
+  body.mode-coin #tray { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: var(--gapY, 8px) var(--gapX, 16px); padding: calc(var(--pad, 12px) + var(--top)) var(--pad, 12px) var(--pad, 12px); }
+  .cell { position: relative; width: var(--s); display: flex; flex-direction: column; align-items: center; }
+  .label { height: var(--band); width: calc(var(--s) + var(--lx, 16px)); margin: 0 calc(var(--lx, 16px) / -2) var(--labelGap); display: flex; align-items: center; justify-content: center; }
+  .label span { display: block; font-size: var(--f); line-height: 1; font-weight: 800; letter-spacing: -0.015em; white-space: nowrap; }
+  .label.out span { visibility: hidden; }
+  .arena { position: relative; width: var(--s); height: calc(var(--s) * 1.1); perspective: calc(var(--s) * 5); }
+  .coin { position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); transform-style: preserve-3d; will-change: transform; }
+  /* The copper rim: slices of it, about one a pixel, so it looks solid as the coin turns. */
+  .edge { position: absolute; inset: 1.4%; border-radius: 50%; background: linear-gradient(135deg, #e9b89c 0%, #a5603f 40%, #5a2914 72%, #c27f5f 100%); box-shadow: inset 0 0 0 1.5px #3b170b; }
+  .face { position: absolute; inset: 0; border-radius: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 calc(var(--s) * .012) calc(var(--s) * .035) var(--face-shadow); }
+  .face.heads { transform: translateZ(var(--half)); }
+  .face.tails { transform: rotateX(180deg) translateZ(var(--half)); }
+  .face img { display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+  .shade, .glint { position: absolute; inset: 1%; border-radius: 50%; opacity: 0; pointer-events: none; }
+  .shade { background: #1c0b04; }
+  .glint { background: linear-gradient(120deg, rgba(255, 236, 220, 0) 28%, rgba(255, 240, 228, .9) 50%, rgba(255, 236, 220, 0) 72%); }
+  .shadow { position: absolute; left: 13%; width: 74%; top: calc(var(--s) * .955); height: calc(var(--s) * .11); border-radius: 50%; background: radial-gradient(ellipse at center, var(--floor) 0%, rgba(0, 0, 0, 0) 70%); opacity: .85; pointer-events: none; }
+  /* Tap to flip: once, across the top row's words, before the first flip. It may grow up into the room above. */
+  #hint { position: absolute; display: flex; align-items: flex-end; justify-content: center; text-align: center; color: var(--b21-muted); font-weight: 650; line-height: 1.1; white-space: nowrap; pointer-events: none; }
+  #hint.wrap { white-space: normal; }
+  #hint[hidden] { display: none; }
+
+  /* The bottom row: Roll or Flip, with the total or the counts beside it. It stays clear of ▦ and the clock (--side). */
+  footer { grid-column: 1; grid-row: 3; position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; padding: 0 max(12px, var(--side)) clamp(8px, 3vh, 16px); }
+  body.mode-d20 footer { padding-top: clamp(4px, 1.5vh, 10px); }
+  button { font: inherit; border: 0; cursor: pointer; border-radius: 999px; background: var(--b21-accent); color: var(--b21-on-accent); height: clamp(34px, 12vh, 60px); padding: 0 clamp(16px, 5vw, 32px); font-size: clamp(14px, 4.6vh, 22px); font-weight: 700; white-space: nowrap; }
   #total { font-size: clamp(14px, 5vh, 26px); font-weight: 700; color: var(--b21-muted); min-width: 3ch; }
+  #total.hide { visibility: hidden; }
+  #total[hidden], #counts[hidden] { display: none; }
+  #counts { font-size: clamp(14px, 5vh, 26px); font-weight: 600; color: var(--b21-muted); white-space: nowrap; }
+  #counts .n { color: var(--b21-text); font-weight: 800; font-variant-numeric: tabular-nums; }
+  #counts .pair { white-space: nowrap; }
+  #counts .pair + .pair { margin-left: .5em; }
+  /* Too long for one line even at 12 px: heads over tails. */
+  #counts.wrap { white-space: normal; text-align: center; }
+  #counts.wrap .pair { display: block; margin: 0; }
   @media (max-height: 150px) { footer { display: none; } }
+  @media (max-height: 200px) { body.mode-d20 footer { display: none; } }
 </style>
 </head>
-<body>
-  <div id="tray" title="Tap to roll" data-t-title="tray.hint"></div>
+<body class="mode-dice">
+  <div id="tray" title="Tap to roll" data-t-title="tray.hint"><div id="hint" hidden><span data-t="coin.tap">Tap to flip</span></div></div>
+  <div id="readout" hidden></div>
   <div id="said" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
-  <footer><button id="roll" data-t="roll">Roll</button><span id="total"></span></footer>
+  <footer><button id="roll" data-t="roll">Roll</button><span id="total"></span><span id="counts" hidden><span class="pair"><span data-t="heads">Heads</span> <span class="n" id="nH">0</span></span> <span class="pair"><span data-t="tails">Tails</span> <span class="n" id="nT">0</span></span></span></footer>
+  <div id="layer" aria-hidden="true"></div>
 <script>
-  // Content: { values: [..] }     Config: { count, showTotal }
-  const PIPS = { 0: [], 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]] };
-  let config = { count: 2, showTotal: true };
-  let state = { values: [] };
+  // Chance: Dice, a coin, or a D20, picked in the window menu (Chance ⌄ › Use). It was Dice, and keeps Dice's id and
+  // keys, so every Dice window opens as Chance in Dice mode.
+  //
+  // Config: { mode, count, showTotal, coinCount, d20Count, showCounts, sound }
+  //   mode: 'dice', 'coin', or 'd20' (missing: Dice). count: dice, 1 to 6 (2). showTotal: the total in Dice and D20
+  //   mode. coinCount, d20Count: 1 to 3 (1). showCounts: heads and tails beside Flip. sound: the coin's landing sound.
+  //   On/off keys are on unless they're false.
+  // Content: { values, coins, heads, tails, d20, throwId }
+  //   values: dice faces, 1 to 6. coins: the last flip, each 'heads' or 'tails'. heads, tails: counts since Start
+  //   over, 0 to 999,999. d20: D20 faces, 1 to 20. throwId: new with every throw, such as mj4k2x1a-q8z3-coin: the time
+  //   in ms in base 36, a random part, and the mode. Another copy throws only for a fresh one (see onData).
+  // Saved content and config can come from an imported file. Anything else reads as blank, 0, or the default, and
+  // nothing saved ever becomes markup.
+  (() => {
+    const S = ChanceSolid, $ = id => document.getElementById(id), root = document.documentElement, body = document.body;
+    const MODES = ['dice', 'coin', 'd20'], MAX = 999999;
+    const t = (k, v) => Board21.t(k, v), num = n => Board21.format.number(n);
+    // The modes' pictures in the menu, Start over's (the board's Reset picture), and Sound's speaker.
+    const ICON = {
+      dice: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>',
+      coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5.2"/></svg>',
+      d20: '<svg viewBox="0 0 24 24"><path d="M12 2.6l8.2 4.7v9.4L12 21.4l-8.2-4.7V7.3z"/><path d="M12 7.2l4.3 7.4H7.7z"/><path d="M12 2.6v4.6M20.2 16.7l-3.9-2.1M3.8 16.7l3.9-2.1"/></svg>'
+    };
+    const START_OVER = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';
+    const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.2 6.4a7.6 7.6 0 0 1 0 11.2"/></svg>';
 
-  // Saved content and settings can come from an imported file, so they are checked before they are used, and
-  // nothing saved is ever written into the page as HTML: a die is a whole number from 1 to 6, or it is blank.
-  const face = v => Number.isInteger(v) && v >= 1 && v <= 6 ? v : 0;
-  const readState = d => ({ values: d && Array.isArray(d.values) ? d.values.slice(0, 6).map(face) : [] });
-  const readConfig = c => ({ count: c && face(c.count) || 2, showTotal: !c || c.showTotal !== false });
+    // ---- What's saved, read with care
+    const face = (v, top) => (Number.isInteger(v) && v >= 1 && v <= top ? v : 0);
+    const upTo3 = v => (Number.isInteger(v) && v >= 1 && v <= 3 ? v : 1);
+    const tally = v => (Number.isInteger(v) && v >= 0 ? Math.min(v, MAX) : 0);
+    const list = (v, good, most) => (Array.isArray(v) && v.length <= most && v.every(good) ? v.slice() : []);
+    const readConfig = c => {
+      c = c && typeof c === 'object' ? c : {};
+      return { mode: MODES.includes(c.mode) ? c.mode : 'dice', count: face(c.count, 6) || 2, showTotal: c.showTotal !== false,
+        coinCount: upTo3(c.coinCount), d20Count: upTo3(c.d20Count), showCounts: c.showCounts !== false, sound: c.sound !== false };
+    };
+    const readState = d => {
+      d = d && typeof d === 'object' ? d : {};
+      return { values: Array.isArray(d.values) ? d.values.slice(0, 6).map(v => face(v, 6)) : [], coins: list(d.coins, x => x === 'heads' || x === 'tails', 3),
+        heads: tally(d.heads), tails: tally(d.tails), d20: list(d.d20, x => face(x, 20) > 0, 3),
+        throwId: typeof d.throwId === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(d.throwId) ? d.throwId : '' };
+    };
+    const content = () => ({ values: state.values.slice(), coins: state.coins.slice(), heads: state.heads, tails: state.tails, d20: state.d20.slice(), throwId: state.throwId });
+    let config = readConfig(null), state = readState(null), locked = false, up = false;
 
-  // v = 0 draws a blank die (used while rolling, so nobody sees a value until the dice land). Its name, Rolling, is
-  // set after it is drawn (render), so words from the table never become markup.
-  const pips = v => PIPS[face(v)].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9"/>`).join('');
-  const die = (v, cls, style) => `<svg class="die ${cls || ''}" viewBox="0 0 100 100" role="img"${face(v) ? ` aria-label="${face(v)}"` : ''}${style ? ` style="${style}"` : ''}><rect x="4" y="4" width="92" height="92" rx="18"/>${pips(v)}</svg>`;
-  let rollTimers = [];
-  const rolling = () => rollTimers.length > 0;
+    const solid = () => config.mode !== 'coin';
+    const shape = () => S.shapes[config.mode === 'd20' ? 'd20' : 'dice'];
+    const rolledD20 = () => state.d20.length === config.d20Count;
+    const flipped = () => state.coins.length === config.coinCount;
+    // The faces the dice or D20s show: a die not rolled yet shows a starting face (1, 2, 3, …), and a D20 shows 20.
+    const faces = () => (config.mode === 'dice' ? Array.from({ length: config.count }, (_, i) => state.values[i] || i % 6 + 1)
+      : Array.from({ length: config.d20Count }, (_, i) => (rolledD20() ? state.d20[i] : 20)));
+    const dark = () => root.getAttribute('data-b21-theme') === 'dark';
+    const font = () => getComputedStyle(body).fontFamily;
 
-  function size() {
-    const n = config.count, W = innerWidth, H = document.getElementById('tray').clientHeight || innerHeight;
-    let best = 0;
-    // c dice across take c*s + (c+1)*gap, with gap = 0.18*s (padding counts as a gap on each side)
-    for (let cols = 1; cols <= n; cols++) {
-      const rows = Math.ceil(n / cols);
-      best = Math.max(best, Math.min(W / (cols + 0.18 * (cols + 1)), H / (rows + 0.18 * (rows + 1))) - 1);
+    // ---- The throw in the air: { mode, mine, calm, timers, anims, vals }. Everything it shows lands on a timer set at
+    // the throw, never on a frame or an animation's end. plan: those times, in ms after the tap (for tests).
+    let T = null, plan = { lands: [], said: 0 };
+    const seen = new Set();   // every throwId this copy has seen, its own and from every data event
+    const after = (ms, fn) => { const t0 = T; T.timers.push(setTimeout(() => { if (T === t0) fn(); }, Math.max(0, ms))); };
+    let sayT = 0;
+    function say(text) { clearTimeout(sayT); $('said').textContent = ''; if (text) sayT = setTimeout(() => { $('said').textContent = text; }, 0); }
+
+    // ---- Dice and D20s, drawn in 3D (webgl.js), or on a canvas (canvas.js) when WebGL can't start or is lost
+    let dice = [], renderer = null, noGL = false, raf = 0, box = null;
+    const layer = $('layer');
+    function lostGL() {   // (the browser took the context back unasked: canvas until the window reloads)
+      noGL = true;
+      if (renderer) renderer.canvas.remove();
+      renderer = null;
+      if (solid()) { makeRenderer(); layoutSolid(); }
     }
-    document.body.style.setProperty('--die', Math.floor(best) + 'px');
-    document.body.style.setProperty('--gap', Math.floor(best * 0.18) + 'px');
-  }
-
-  function render(animate) {
-    const vals = Array.from({ length: config.count }, (_, i) => state.values[i] || i % 6 + 1);   // (a die not rolled yet shows a starting face)
-    const tray = document.getElementById('tray');
-    const total = document.getElementById('total');
-    rollTimers.forEach(clearTimeout); rollTimers = [];
-    total.textContent = config.showTotal && config.count > 1 ? '= ' + vals.reduce((a, b) => a + b, 0) : '';
-    total.classList.remove('hide');
-    if (!animate) {
-      tray.innerHTML = vals.map(v => die(v)).join('');
-      size();
-      return;
+    function makeRenderer() {
+      if (renderer || document.visibilityState === 'hidden') return;
+      if (!noGL) renderer = ChanceWebGL.make(layer, S, font, lostGL);
+      if (!renderer) renderer = ChanceCanvas.make(layer, S, font);
+      if (renderer) renderer.shape(shape(), dark());
     }
-    // Blank dice tumble; each lands a little after the one before, then shows its value.
-    const base = Board21.lessMotion ? 550 : 850;   // (Reduce motion, or the device asks for less)
-    const times = vals.map((_, i) => Math.round(base + i * 110 + Math.random() * 120));
-    tray.innerHTML = vals.map((v, i) => die(0, 'rolling', `--t:${times[i]}ms;--dir:${Math.random() < 0.5 ? -1 : 1}`)).join('');
-    total.classList.add('hide');
-    size();
-    const dice = [...tray.children];
-    dice.forEach(d => d.setAttribute('aria-label', Board21.t('die.rolling')));
-    vals.forEach((v, i) => rollTimers.push(setTimeout(() => {
-      const d = dice[i];
-      d.classList.remove('rolling'); d.style.removeProperty('--t');
-      d.innerHTML = '<rect x="4" y="4" width="92" height="92" rx="18"/>' + pips(v);
-      d.setAttribute('aria-label', face(v));
-      d.classList.add('landed');
-    }, times[i])));
-    rollTimers.push(setTimeout(() => {
-      total.classList.remove('hide'); rollTimers = [];
-      const values = vals.join(', '), sum = vals.reduce((a, b) => a + b, 0);
-      document.getElementById('said').textContent = vals.length > 1 ? Board21.t('say.rolledTotal', { values, sum }) : Board21.t('say.rolled', { values });
-    }, Math.max(...times) + 30));
-  }
+    function dropRenderer() { if (renderer) { renderer.release(); renderer = null; } }
+    const FLOOR = { dice: [0.36, 0.8], d20: [0.43, 0.74] };
+    function buildDice() {
+      const vals = faces(), sh = shape(), tray = $('tray');
+      tray.querySelectorAll('.die').forEach(e => e.remove());
+      layer.querySelectorAll('.floor').forEach(e => e.remove());
+      dice = vals.map(v => {
+        const el = document.createElement('div'), fl = document.createElement('div');
+        el.className = 'die'; el.setAttribute('role', 'img'); fl.className = 'floor';
+        tray.appendChild(el); layer.prepend(fl);
+        return { value: v, q: sh.target(v), cx: 0, cy: 0, size: 0, h: 0, anim: null, el, fl };
+      });
+      dice.forEach(d => name(d));
+    }
+    // A die's name: its number, or Rolling while it tumbles.
+    const name = (d, rolling) => d.el.setAttribute('aria-label', rolling ? t('die.rolling') : String(d.value));
+    function layoutSolid() {
+      if (!solid()) return;
+      sizeReadout();
+      renderReadout();
+      const tray = $('tray'), r = tray.getBoundingClientRect(), top = parseFloat(getComputedStyle(tray).paddingTop) || 0;
+      const L = S.layout(dice.length, r.width, Math.max(1, r.height - top), config.mode === 'dice' ? 0.18 : 0.14), reach = S.reach(shape());
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      dice.forEach((d, i) => {
+        d.cx = r.left + L[i].cx; d.cy = r.top + top + L[i].cy; d.size = L[i].size;
+        Object.assign(d.el.style, { left: (L[i].cx - d.size / 2) + 'px', top: (top + L[i].cy - d.size / 2) + 'px', width: d.size + 'px', height: d.size + 'px' });
+        x0 = Math.min(x0, d.cx - d.size * reach); x1 = Math.max(x1, d.cx + d.size * reach); y0 = Math.min(y0, d.cy - d.size * reach); y1 = Math.max(y1, d.cy + d.size * reach);
+      });
+      // The drawing covers the dice and room for the hop. Device pixels times the window's zoom, at most 3, and at most
+      // about 2.2 million pixels in all.
+      box = { x: Math.floor(Math.max(0, x0)), y: Math.floor(Math.max(0, y0)) };
+      box.w = Math.max(1, Math.ceil(Math.min(innerWidth, x1) - box.x)); box.h = Math.max(1, Math.ceil(Math.min(innerHeight, y1) - box.y));
+      const zoom = (Board21.context && Board21.context.window && Number(Board21.context.window.zoom)) || 1;
+      const ratio = Math.min(3, (devicePixelRatio || 1) * zoom, Math.sqrt(2.2e6 / (box.w * box.h)));
+      if (renderer) { renderer.shape(shape(), dark()); renderer.layout(box, ratio); }
+      draw();
+    }
+    function draw() {
+      const [fy, fw] = FLOOR[shape().name];
+      for (const d of dice) {
+        const w = d.size * fw, h = d.size * 0.14;
+        Object.assign(d.fl.style, { width: w + 'px', height: h + 'px', opacity: (1 - 0.55 * d.h).toFixed(3),
+          transform: `translate(${(d.cx - w / 2).toFixed(1)}px, ${(d.cy + d.size * fy - h / 2).toFixed(1)}px) scale(${(1 - 0.35 * d.h).toFixed(3)})` });
+      }
+      if (renderer) renderer.draw(dice);
+    }
+    function tick(now) {
+      raf = 0;
+      let moving = false;
+      for (const d of dice) if (d.anim) { const s = S.at(d.anim, now); d.q = s.q; d.h = s.h; if (s.done) d.anim = null; else moving = true; }
+      draw();
+      if (moving) raf = requestAnimationFrame(tick);
+    }
+    // The D20s' number: one D20's, or 7 + 15 + 3 = 25, or each number in a row. Tap to roll before the first roll.
+    function sizeReadout() {
+      const on = config.mode === 'd20', vw = innerWidth, vh = innerHeight, wide = on && vw >= 1.45 * vh && vh >= 160;
+      $('readout').hidden = !on;
+      body.classList.toggle('wide', wide);
+      const big = wide ? Math.min(vh * 0.3, vw * 0.17) : Math.min(vh * 0.25, vw * 0.3);
+      root.style.setProperty('--big', Math.round(Math.min(230, Math.max(26, big))) + 'px');
+    }
+    const span = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = String(text); return s; };
+    function renderReadout() {
+      const ro = $('readout');
+      if (config.mode !== 'd20') { ro.replaceChildren(); return; }
+      const line = span('line', ''), vals = faces();
+      if (!rolledD20()) { line.classList.add('hint'); line.textContent = t('d20.tap'); }
+      else if (vals.length === 1) line.append(span('sum', vals[0]));
+      else if (config.showTotal) {
+        const eq = body.classList.contains('wide') ? span('eq', '') : line;
+        vals.forEach((v, k) => { if (k) eq.append(span('op', '+')); eq.append(span('part', v)); });
+        eq.append(span('op', '='));
+        if (eq !== line) line.append(eq);
+        line.append(span('sum', vals.reduce((a, b) => a + b, 0)));
+      } else vals.forEach((v, k) => { if (k) line.append(' '); line.append(span('val', v)); });
+      ro.classList.toggle('two', !!line.querySelector('.eq'));
+      ro.replaceChildren(line);
+      // Narrowed to fit: the box keeps its height, so the dice above never move.
+      ro.style.fontSize = '';
+      const avail = ro.clientWidth - parseFloat(getComputedStyle(ro).paddingLeft) * 2, w = line.offsetWidth;
+      if (w > avail && w > 0) ro.style.fontSize = (parseFloat(getComputedStyle(ro).fontSize) * avail / w).toFixed(1) + 'px';
+    }
+    function renderTotal() {
+      const vals = faces(), tot = $('total');
+      tot.hidden = config.mode !== 'dice';
+      tot.textContent = config.mode === 'dice' && config.showTotal && vals.length > 1 ? '= ' + vals.reduce((a, b) => a + b, 0) : '';
+    }
 
-  function roll() {
-    if (rolling()) return;   // let the dice land before the next roll
-    state = { values: Array.from({ length: config.count }, () => 1 + Math.floor(Math.random() * 6)) };
-    Board21.save(state);
-    render(true);
-  }
+    function throwSolid(calm) {
+      const vals = faces(), sh = shape(), now = performance.now();
+      T.vals = vals;
+      $('total').classList.add('hide'); $('readout').classList.add('wait');
+      dice.forEach(d => name(d, true));
+      if (calm) {
+        // Reduce motion: the drawing dims, changes, and comes back. Nothing turns or hops.
+        plan = { lands: vals.map(() => 150), said: 150 };
+        T.anims = [layer.animate([{ opacity: 1 }, { opacity: 0.15 }], { duration: 150, easing: 'ease-out', fill: 'forwards' })];
+        after(150, () => {
+          dice.forEach((d, i) => { d.value = vals[i]; d.q = sh.target(vals[i]); d.h = 0; d.anim = null; name(d); });
+          draw();
+          T.anims.forEach(a => a.cancel());
+          const back = layer.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 250, easing: 'ease-in' });
+          back.onfinish = () => back.cancel();
+          landedSolid(false);
+        });
+        return;
+      }
+      // Each die hops, tumbles 2 to 3 turns, bounces twice, and lands. Dice: the first about 0.85 s after the tap, each
+      // next about 0.11 s later. D20s: about 1.5 s each, 150 ms apart.
+      const lands = dice.map((d, i) => {
+        const delay = config.mode === 'dice' ? 0 : Math.round(i * 150 + Math.random() * 60);
+        const dur = config.mode === 'dice' ? Math.round(850 + i * 110 + Math.random() * 120) : Math.round(1350 + Math.random() * 250);
+        d.value = vals[i];
+        d.anim = S.tumble(d.q, sh.target(vals[i]), now + delay, dur);
+        after(delay + dur, () => { d.anim = null; d.q = sh.target(vals[i]); d.h = 0; name(d); draw(); });
+        return delay + dur;
+      });
+      plan = { lands, said: Math.max(...lands) + 30 };
+      after(plan.said, () => landedSolid(true));
+      if (!raf) raf = requestAnimationFrame(tick);
+    }
+    function landedSolid(pop) {
+      T = null;
+      renderTotal(); $('total').classList.remove('hide');
+      const ro = $('readout');
+      ro.classList.remove('wait'); renderReadout();
+      const line = ro.firstChild;
+      if (pop && line && line.animate) line.animate(Board21.lessMotion ? [{ opacity: 0 }, { opacity: 1 }]
+        : [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'scale(1.05)', opacity: 1, offset: 0.65 }, { transform: 'none', opacity: 1 }], { duration: Board21.lessMotion ? 250 : 340, easing: 'cubic-bezier(.2, .9, .3, 1)' });
+      const vals = faces(), values = vals.join(', ');
+      say(vals.length > 1 ? t('say.rolledTotal', { values, sum: vals.reduce((a, b) => a + b, 0) }) : t('say.rolled', { values }));
+    }
 
-  function setMenu() {
-    Board21.menu.set([
-      { heading: true, label: Board21.ui('menu.count') },
-      { id: 'count', label: Board21.ui('menu.count'), choices: [1, 2, 3, 4, 5, 6].map(n => ({ id: 'count:' + n, label: String(n), checked: config.count === n })), keepOpen: false },
-      { separator: true },
-      { id: 'total', label: Board21.ui('menu.total'), checked: !!config.showTotal, keepOpen: false }
-    ]);
-  }
+    // ---- The coin: Tyler's penny (penny.js), decoded off the page as the window starts. Only Coin mode puts it in the page.
+    const PENNY = self.CHANCE_PENNY || {};
+    for (const side of ['heads', 'tails']) { const i = new Image(); i.src = PENNY[side]; i.decode().catch(() => {}); }
+    const BAND = 0.36, LGAP = 0.03, ARENA = 1.1, GAP = 0.16;
+    let coins = [], geo = { s: 200, f: 64, half: 6 }, shownCounts = { heads: 0, tails: 0 }, rocking = [], rockT = 0;
+    const measure = document.createElement('canvas').getContext('2d');
+    const mod = (a, m) => ((a % m) + m) % m;
+    function makeCoin() {
+      const cell = document.createElement('div'), label = document.createElement('div'), arena = document.createElement('div'), coin = document.createElement('div');
+      const edges = document.createElement('div'), shadow = document.createElement('div');
+      cell.className = 'cell'; label.className = 'label out'; label.appendChild(document.createElement('span'));
+      arena.className = 'arena'; coin.className = 'coin'; coin.setAttribute('role', 'img');
+      edges.style.cssText = 'position:absolute;inset:0;transform-style:preserve-3d';
+      const faceOf = side => {
+        const f = document.createElement('div'), img = document.createElement('img'), sh = document.createElement('i'), gl = document.createElement('i');
+        f.className = 'face ' + side;
+        // (decoding sync: drawn every frame of a toss. Chromium may leave an async picture blank while it moves.)
+        img.alt = ''; img.draggable = false; img.decoding = 'sync'; img.src = PENNY[side] || '';
+        sh.className = 'shade'; gl.className = 'glint';
+        f.append(img, sh, gl);
+        return { sh, gl, f };
+      };
+      const H = faceOf('heads'), Tl = faceOf('tails');
+      coin.append(edges, H.f, Tl.f);
+      shadow.className = 'shadow';
+      arena.append(coin, shadow);
+      cell.append(label, arena);
+      return { side: 'heads', angle: 0, shown: false, el: cell, label, arena, coin, edges, shadow, hS: H.sh, hG: H.gl, tS: Tl.sh, tG: Tl.gl, live: null, params: null };
+    }
+    function buildCoins() {
+      const tray = $('tray');
+      if (coins.length !== config.coinCount || !tray.contains(coins[0] && coins[0].el)) {
+        coins.forEach(c => c.el.remove());
+        coins = Array.from({ length: config.coinCount }, makeCoin);
+        coins.forEach(c => tray.appendChild(c.el));
+      }
+      const sides = flipped() ? state.coins : null;
+      coins.forEach((c, i) => { c.side = sides ? sides[i] : 'heads'; c.angle = c.side === 'tails' ? 180 : 0; c.shown = !!sides; c.live = null; });
+    }
+    function dropCoins() { settleRock(); coins.forEach(c => c.el.remove()); coins = []; }
+    // The biggest coins that fit, in a row or rows, each with its word above it. Heads and Tails share one size, at most
+    // 0.3 of the coin, narrowed to fit its column.
+    function layoutCoins() {
+      const tray = $('tray'), n = coins.length;
+      if (!n) return;
+      const top = parseFloat(getComputedStyle(root).getPropertyValue('--top')) || 0;
+      const W = tray.clientWidth, H = tray.clientHeight - top;
+      const pad = Math.round(Math.max(8, Math.min(20, Math.min(W, H) * 0.035)));
+      const iw = W - 2 * pad, ih = H - 2 * pad;
+      let s = 0;
+      for (let cols = 1; cols <= n; cols++) {
+        const rows = Math.ceil(n / cols);
+        s = Math.max(s, Math.min(iw / (cols + GAP * (cols - 1)), ih / (rows * (BAND + LGAP + ARENA) + GAP * 0.5 * (rows - 1))));
+      }
+      s = Math.max(24, Math.floor(Math.min(s, 560)));
+      measure.font = '800 100px ' + font();
+      const wide = Math.max(measure.measureText(t('heads')).width, measure.measureText(t('tails')).width) / 100;
+      // (A word may reach over the gap beside its coin, and into the window's side padding, never past it.)
+      const lx = Math.min(Math.round(s * GAP), 2 * pad), f = Math.max(6, Math.floor(Math.min(s * 0.3, (s + lx - 6) / (wide * 1.02))));
+      geo = { s, f, half: Math.max(2.5, s * 0.034), pad };
+      tray.style.setProperty('--lx', lx + 'px');
+      const st = tray.style;
+      st.setProperty('--s', s + 'px'); st.setProperty('--f', f + 'px'); st.setProperty('--band', Math.round(s * BAND) + 'px');
+      st.setProperty('--labelGap', Math.round(s * LGAP) + 'px'); st.setProperty('--half', geo.half.toFixed(2) + 'px'); st.setProperty('--pad', pad + 'px');
+      st.setProperty('--gapX', Math.round(s * GAP) + 'px'); st.setProperty('--gapY', Math.round(s * GAP * 0.5) + 'px');
+      coins.forEach(c => {
+        // The rim: about one slice a pixel of its thickness.
+        const th = geo.half * 2, k = Math.max(7, Math.min(15, Math.round(th)));
+        c.edges.replaceChildren(...Array.from({ length: k }, (_, i) => { const e = document.createElement('div'); e.className = 'edge'; e.style.transform = `translateZ(${(-th / 2 + 0.4 + (th - 0.8) * i / (k - 1)).toFixed(2)}px)`; return e; }));
+      });
+      // Rows: a lower row draws under the one above it.
+      const tops = [...new Set(coins.map(c => c.el.offsetTop))].sort((a, b) => a - b);
+      coins.forEach(c => { c.row = tops.indexOf(c.el.offsetTop); c.el.style.zIndex = String(tops.length - c.row); });
+      fitHint();
+    }
+    // Tap to flip: small grey words centered across the top row's words, about half a word's size, shrinking to 12 px,
+    // then on two lines.
+    function fitHint() {
+      const h = $('hint'), tray = $('tray');
+      h.hidden = config.mode !== 'coin' || flipped() || !!T || !coins.length;
+      if (h.hidden) return;
+      const band = coins[0].label.getBoundingClientRect(), tr = tray.getBoundingClientRect(), top = parseFloat(getComputedStyle(tray).paddingTop) || 0;
+      Object.assign(h.style, { left: geo.pad + 'px', right: geo.pad + 'px', top: Math.min(top, band.top - tr.top) + 'px', height: Math.max(1, band.bottom - tr.top - Math.min(top, band.top - tr.top)) + 'px' });
+      h.classList.remove('wrap');
+      const sp = h.firstChild, room = h.clientWidth;
+      const f = Math.max(12, Math.round(geo.f * 0.55));
+      h.style.fontSize = f + 'px';
+      const w = sp.getBoundingClientRect().width;
+      if (w > room && w > 0) {
+        const px = Math.max(12, Math.floor(f * room / w * 10) / 10);
+        h.style.fontSize = px + 'px';
+        if (sp.getBoundingClientRect().width > room + 0.5) h.classList.add('wrap');
+      }
+    }
+    function paintCoin(c) {
+      c.coin.style.transform = `translate3d(0px, 0px, 0px) scale(1) rotateX(${c.angle}deg)`;
+      [c.hS, c.hG, c.tS, c.tG].forEach(e => { e.style.opacity = ''; });
+      c.shadow.style.transform = ''; c.shadow.style.opacity = '';
+      c.label.firstChild.textContent = c.shown ? t(c.side) : '';
+      c.label.classList.toggle('out', !c.shown);
+      c.coin.setAttribute('aria-label', c.shown ? t(c.side) : t('mode.coin'));
+    }
+    function paintCounts() {
+      const on = config.mode === 'coin' && config.showCounts, el = $('counts');
+      el.hidden = !on;
+      $('nH').textContent = num(shownCounts.heads); $('nT').textContent = num(shownCounts.tails);
+      if (!on) return;
+      // On a line of its own when it doesn't fit beside Flip (the footer wraps), then smaller, down to 12 px, then heads
+      // over tails.
+      el.style.fontSize = ''; el.classList.remove('wrap');
+      const f = el.parentElement, room = f.clientWidth - parseFloat(getComputedStyle(f).paddingLeft) - parseFloat(getComputedStyle(f).paddingRight), w = el.scrollWidth;
+      if (w > room && w > 0) el.style.fontSize = Math.max(12, Math.floor(parseFloat(getComputedStyle(el).fontSize) * room / w * 10) / 10) + 'px';
+      if (el.scrollWidth > room + 0.5) {
+        el.classList.add('wrap');
+        const most = Math.max(...[...el.children].map(p => p.scrollWidth));
+        if (most > room) el.style.fontSize = Math.max(8, Math.floor(parseFloat(getComputedStyle(el).fontSize) * room / most * 10) / 10) + 'px';
+      }
+    }
+    // The light on a face as it turns: brightest toward the room, darker edge-on, with a quick glint on the way.
+    function light(a) {
+      const r = a * Math.PI / 180, c = Math.cos(r), g = Math.max(0, Math.cos(r + 0.42));
+      return { shade: 0.58 * (1 - Math.max(0, c)), glint: 0.55 * Math.pow(g, 36) * (c > 0 ? 1 : 0) };
+    }
+    // How high a coin may rise: never past the window's top, and in a lower row never past the coins above it.
+    function headroom(c, grow) {
+      const a = c.arena.getBoundingClientRect(), s = geo.s, extra = (grow - 1) * s / 2 + s * 0.07;
+      if (!c.row) return Math.max(0, a.top - 4 - extra);
+      const above = coins.filter(o => o.row === c.row - 1).map(o => o.arena.getBoundingClientRect().top + s);
+      return Math.max(0, a.top - Math.max(...above) - 2 - extra);
+    }
+    // The toss: straight up end over end into the room above the coin, a bounce, and a rock to a stop. Its x never
+    // moves. Toward the room means bigger, never a move in depth. t in ms → { x, y, sc, a, shS, shO }.
+    function pathToss(c) {
+      const P = c.params, grow = coins.length > 1 ? 1.04 : 1.14, rise = Math.min(geo.s * 1.1, headroom(c, grow));
+      const Tf = P.Tf, Tb = 230, Ts = 300, D = Tf + Tb + Ts, a0 = P.a0;
+      let k = P.k;
+      if (mod(a0 + k * 180, 360) !== P.target) k += 1;
+      const aEnd = a0 + k * 180, hop = Math.min(rise * 0.16, geo.s * 0.07), wob = P.wob, lag = P.lag;
+      const at = t => {
+        if (t <= Tf) { const u = t / Tf, h = 4 * u * (1 - u); return { x: 0, y: -rise * h, sc: 1 + (grow - 1) * h, a: a0 + (aEnd - a0) * u, shS: 1 - 0.5 * h, shO: 0.85 - 0.6 * h }; }
+        const tau = t - Tf, rock = wob * Math.exp(-tau / 150) * Math.sin(2 * Math.PI * tau / 210);
+        if (tau <= Tb) { const v = tau / Tb, h = 4 * v * (1 - v); return { x: 0, y: -hop * h, sc: 1 + 0.03 * h, a: aEnd + rock, shS: 1 - 0.08 * h, shO: 0.85 - 0.12 * h }; }
+        return { x: 0, y: 0, sc: 1, a: aEnd + rock * Math.max(0, 1 - (tau - Tb) / Ts), shS: 1, shO: 0.85 };
+      };
+      return { D: D + lag, fn: t => at(Math.max(0, t - lag)), aEnd, lands: [Tf + lag, Tf + Tb + lag], word: Tf + Tb + lag };
+    }
+    // A toss as keyframes, one per 60th of a second, so the shading follows the turn. Web Animations run them.
+    function bake(c, path) {
+      const frames = Math.max(2, Math.ceil(path.D / (1000 / 60)) + 1), K = { coin: [], shadow: [], hS: [], hG: [], tS: [], tG: [] };
+      for (let i = 0; i < frames; i++) {
+        const offset = i / (frames - 1), p = path.fn(path.D * offset), h = light(p.a), tl = light(p.a + 180);
+        K.coin.push({ offset, transform: `translate3d(0px, ${p.y.toFixed(2)}px, 0px) scale(${p.sc.toFixed(4)}) rotateX(${p.a.toFixed(2)}deg)` });
+        K.shadow.push({ offset, transform: `scale(${p.shS.toFixed(4)})`, opacity: p.shO.toFixed(3) });
+        K.hS.push({ offset, opacity: h.shade.toFixed(3) }); K.hG.push({ offset, opacity: h.glint.toFixed(3) });
+        K.tS.push({ offset, opacity: tl.shade.toFixed(3) }); K.tG.push({ offset, opacity: tl.glint.toFixed(3) });
+      }
+      const o = { duration: path.D, easing: 'linear', fill: 'forwards' };
+      return [c.coin.animate(K.coin, o), c.shadow.animate(K.shadow, o), c.hS.animate(K.hS, o), c.hG.animate(K.hG, o), c.tS.animate(K.tS, o), c.tG.animate(K.tG, o)];
+    }
+    // A coin's word as it lands: it pops in, or with Reduce motion fades in. Landing at once, it just shows.
+    function showWord(c, how) {
+      c.shown = true;
+      paintCoin(c);
+      const sp = c.label.firstChild;
+      if (how && sp.animate) sp.animate(how === 'fade' ? [{ opacity: 0 }, { opacity: 1 }]
+        : [{ transform: 'scale(0.84)', opacity: 0.35 }, { transform: 'scale(1.06)', opacity: 1, offset: 0.65 }, { transform: 'scale(1)', opacity: 1 }], { duration: how === 'fade' ? 220 : 300, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' });
+    }
+    function throwCoins(calm) {
+      const sides = state.coins.slice(), now = performance.now();
+      T.anims = [];
+      $('hint').hidden = true;
+      coins.forEach(c => { c.shown = false; c.label.classList.add('out'); c.coin.setAttribute('aria-label', t('coin.flipping')); });
+      if (calm) {
+        // Reduce motion: the box around each coin dims, the coin shows its new side, and the box comes back. (Never the
+        // coin itself: a faded 3D coin shows blank or mirrored.) One tap for all of them.
+        plan = { lands: coins.map(() => 150), said: 150 };
+        coins.forEach(c => T.anims.push(c.arena.animate([{ opacity: 1 }, { opacity: 0.15 }], { duration: 150, easing: 'ease-out', fill: 'forwards' })));
+        after(150, () => {
+          coins.forEach((c, i) => { c.side = sides[i]; c.angle = sides[i] === 'tails' ? 180 : 0; showWord(c, 'fade'); });
+          T.anims.forEach(a => a.cancel());
+          coins.forEach(c => { const b = c.arena.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 250, easing: 'ease-in' }); b.onfinish = () => b.cancel(); });
+          clink(1);
+          landedCoins();
+        });
+        return;
+      }
+      const lands = coins.map((c, i) => {
+        // Each next coin lands 70 to 130 ms after the one before.
+        c.params = { Tf: 860 + Math.random() * 150, k: 8 + Math.floor(Math.random() * 3), wob: (Math.random() < 0.5 ? -1 : 1) * 14, lag: i ? i * 70 + Math.random() * 60 : 0, a0: c.angle, target: sides[i] === 'tails' ? 180 : 0 };
+        const path = pathToss(c);
+        c.live = { path, t0: now };
+        c.el.classList.add('flying');
+        T.anims.push(...bake(c, path));
+        after(path.lands[0], () => clink(1));
+        after(path.lands[1], () => clink(0.4));
+        after(path.word, () => { c.side = sides[i]; c.angle = c.params.target; showWord(c, 'pop'); });
+        return Math.round(path.word);
+      });
+      plan = { lands, said: Math.max(...lands) };
+      after(plan.said, landedCoins);
+    }
+    // Every word shows: the counts change, a screen reader hears the sides, and the next flip can start. The last rock
+    // settles on its own.
+    function landedCoins() {
+      const was = T;
+      T = null;
+      rocking = (was && was.anims) || [];
+      clearTimeout(rockT);
+      const end = Math.max(0, ...coins.map(c => (c.live ? c.live.t0 + c.live.path.D : 0))) - performance.now();
+      if (rocking.length) rockT = setTimeout(settleRock, Math.max(0, end) + 20);
+      coins.forEach((c, i) => { c.side = state.coins[i] || c.side; c.angle = c.side === 'tails' ? 180 : 0; c.shown = true; });
+      shownCounts = { heads: state.heads, tails: state.tails };
+      paintCounts();
+      say(state.coins.map(s => t(s)).join(', '));
+      setMenu();
+    }
+    function settleRock() {
+      clearTimeout(rockT);
+      rocking.forEach(a => a.cancel()); rocking = [];
+      coins.forEach(c => { if (c.live) { c.live = null; c.el.classList.remove('flying'); paintCoin(c); } });
+    }
+    // A new size in the air: the same tosses, at the same moments, in the new size.
+    function rebake() {
+      if (!T || T.mode !== 'coin' || T.calm) { settleRock(); return; }
+      const now = performance.now();
+      T.anims.forEach(a => a.cancel()); T.anims = [];
+      coins.forEach(c => { if (!c.live) return; c.live.path = pathToss(c); const as = bake(c, c.live.path); as.forEach(a => { a.currentTime = now - c.live.t0; }); T.anims.push(...as); });
+    }
 
-  document.getElementById('roll').onclick = roll;
-  document.getElementById('tray').onclick = roll;
-  addEventListener('resize', size);
+    // ---- The coin's sound: a soft tap and a short, high ring, made on the device. Only the copy that threw plays it,
+    // in a tab that's showing, from its own landing timer. The AudioContext starts on a tap, as browsers ask.
+    const AC = window.AudioContext || window.webkitAudioContext;
+    let ac = null, noise = null, sounds = [];
+    function wake() {
+      if (!AC || !config.sound || config.mode !== 'coin') return;
+      try { if (!ac || ac.state === 'closed') ac = new AC(); if (ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) { ac = null; }
+    }
+    for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, true);
+    function clink(level, sample) {
+      if ((!sample && !(T && T.mine)) || !config.sound || !ac || document.hidden) return;
+      try {
+        const a = ac, at = a.currentTime + 0.005, out = a.createGain();
+        out.gain.value = 0.7 * level;
+        out.connect(a.destination);
+        // The tap of the penny on the desk: a short burst of noise, high and soft.
+        if (!noise) {
+          noise = a.createBuffer(1, Math.round(a.sampleRate * 0.03), a.sampleRate);
+          const d = noise.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
+        }
+        const src = a.createBufferSource(), bp = a.createBiquadFilter(), ng = a.createGain();
+        src.buffer = noise; bp.type = 'bandpass'; bp.frequency.value = 3000; bp.Q.value = 0.9;
+        ng.gain.setValueAtTime(0.12, at); ng.gain.exponentialRampToValueAtTime(0.001, at + 0.03);
+        src.connect(bp); bp.connect(ng); ng.connect(out); src.start(at); src.stop(at + 0.04);
+        sounds.push(src);
+        // The ring of a light copper disc: three partials from about 3,000 Hz, all gone within 0.2 s.
+        const base = 3000 + Math.random() * 300;
+        for (const [r, g, d] of [[1, 0.03, 0.16], [1.59, 0.014, 0.11], [2.33, 0.006, 0.07]]) {
+          const o = a.createOscillator(), gg = a.createGain();
+          o.type = 'sine'; o.frequency.value = base * r;
+          gg.gain.setValueAtTime(0.0001, at); gg.gain.linearRampToValueAtTime(g, at + 0.003); gg.gain.exponentialRampToValueAtTime(0.0001, at + d);
+          o.connect(gg); gg.connect(out); o.start(at); o.stop(at + d + 0.02);
+          sounds.push(o);
+        }
+        if (sounds.length > 40) sounds = sounds.slice(-20);
+      } catch (e) { /* no sound on this device */ }
+    }
+    function hush() { sounds.forEach(s => { try { s.stop(); } catch (e) { /* done */ } }); sounds = []; }
 
-  Board21.on('menu', id => {
-    if (id === 'total') config.showTotal = !config.showTotal;
-    else if (/^count:[1-6]$/.test(id)) { config.count = +id.slice(6); state.values = []; }
-    Board21.saveConfig(config); setMenu(); render();
-  });
-  Board21.on('data', d => { state = readState(d); render(true); });
-  Board21.on('config', c => { config = readConfig(c); setMenu(); render(); });
+    // ---- Throws
+    const idOf = s => { const m = /^([0-9a-z]+)-[0-9a-z]+-(dice|coin|d20)$/.exec(s || ''); return m ? { at: parseInt(m[1], 36), mode: m[2] } : null; };
+    function tap() {
+      if (T || !up) return;
+      settleRock();
+      const mode = config.mode;
+      if (mode === 'dice') state.values = Array.from({ length: config.count }, () => S.randInt(6) + 1);
+      else if (mode === 'd20') state.d20 = Array.from({ length: config.d20Count }, () => S.randInt(20) + 1);
+      else {
+        state.coins = Array.from({ length: config.coinCount }, () => (S.randInt(2) ? 'tails' : 'heads'));
+        for (const s of state.coins) state[s] = Math.min(MAX, state[s] + 1);
+      }
+      state.throwId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6).padEnd(4, '0') + '-' + mode;
+      seen.add(state.throwId);
+      Board21.save(content());
+      go(true);
+    }
+    function go(mine) {
+      const calm = Board21.lessMotion;
+      T = { mode: config.mode, mine, calm, timers: [], anims: [] };
+      say('');
+      if (solid()) throwSolid(calm); else throwCoins(calm);
+    }
+    // Land a throw at once: a menu change, a mode change, new data from another copy, Reduce motion, or a close. Its
+    // result shows with no pop and no sound.
+    function landNow() {
+      settleRock();
+      if (!T) return;
+      const was = T;
+      T = null;
+      was.timers.forEach(clearTimeout);
+      was.anims.forEach(a => a.cancel());
+      hush();
+      if (was.mode === 'coin') {
+        coins.forEach((c, i) => { c.side = state.coins[i] || 'heads'; c.angle = c.side === 'tails' ? 180 : 0; c.live = null; c.el.classList.remove('flying'); c.arena.getAnimations().forEach(a => a.cancel()); showWord(c, null); });
+        shownCounts = { heads: state.heads, tails: state.tails };
+        paintCounts();
+        say(state.coins.map(s => t(s)).join(', '));
+      } else {
+        const sh = shape();
+        dice.forEach((d, i) => { if (was.vals) d.value = was.vals[i]; d.q = sh.target(d.value); d.h = 0; d.anim = null; name(d); });
+        layer.getAnimations().forEach(a => a.cancel());
+        draw();
+        landedSolid(false);
+      }
+    }
 
-  Board21.ready().then(ctx => {
-    config = readConfig(ctx.config);
-    state = readState(ctx.data);
-    setMenu(); render();
-  });
+    // ---- The window
+    function render() {
+      body.classList.remove('mode-dice', 'mode-coin', 'mode-d20');
+      body.classList.add('mode-' + config.mode);
+      const roll = $('roll'), key = config.mode === 'coin' ? 'flip' : 'roll';
+      roll.setAttribute('data-t', key); roll.textContent = t(key);
+      const tray = $('tray'), hint = config.mode === 'coin' ? 'coin.hint' : 'tray.hint';
+      tray.setAttribute('data-t-title', hint); tray.title = t(hint);
+      Board21.window.setTitle(Board21.ui('mode.' + config.mode));
+      if (solid()) {
+        dropCoins();
+        $('hint').hidden = true;
+        buildDice();
+        makeRenderer();
+        renderTotal(); $('total').classList.remove('hide');
+        $('readout').classList.remove('wait');
+        layoutSolid();
+      } else {
+        dropRenderer();
+        dice = []; tray.querySelectorAll('.die').forEach(e => e.remove()); layer.replaceChildren();
+        $('readout').hidden = true; body.classList.remove('wide');
+        renderTotal();
+        buildCoins();
+        layoutCoins();
+        coins.forEach(paintCoin);
+        fitHint();
+      }
+      shownCounts = { heads: state.heads, tails: state.tails };
+      paintCounts();
+      setMenu();
+    }
+    function relayout() {
+      if (solid()) layoutSolid();
+      else { layoutCoins(); if (T) rebake(); else { settleRock(); coins.forEach(paintCoin); } paintCounts(); }
+    }
+
+    // ---- The window menu: Use, then the mode's own rows. Use's rows keep it open. Every other row closes it.
+    let menuWas = '';
+    function setMenu() {
+      const ui = Board21.ui, m = config.mode;
+      const rows = [{ heading: true, label: ui('menu.use') }, ...MODES.map(id => ({ id: 'mode:' + id, label: ui('mode.' + id), icon: ICON[id], checked: m === id })), { separator: true }];
+      if (m === 'dice') rows.push({ heading: true, label: ui('menu.count') },
+        { id: 'count', label: ui('menu.count'), choices: [1, 2, 3, 4, 5, 6].map(n => ({ id: 'count:' + n, label: String(n), checked: config.count === n })), keepOpen: false },
+        { separator: true }, { id: 'total', label: ui('menu.total'), checked: config.showTotal, keepOpen: false });
+      else if (m === 'd20') rows.push({ heading: true, label: ui('menu.count') },
+        { id: 'd20', label: ui('menu.count'), choices: [1, 2, 3].map(n => ({ id: 'd20:' + n, label: String(n), checked: config.d20Count === n })), keepOpen: false },
+        { separator: true }, { id: 'total', label: ui('menu.total'), checked: config.showTotal, keepOpen: false });
+      else rows.push({ heading: true, label: ui('menu.coins') },
+        { id: 'coins', label: ui('menu.coins'), choices: [1, 2, 3].map(n => ({ id: 'coins:' + n, label: String(n), checked: config.coinCount === n })), keepOpen: false },
+        { separator: true }, { id: 'counts', label: ui('menu.counts'), checked: config.showCounts, keepOpen: false },
+        // (greyed while the board is locked, so no one wipes the class's counts)
+        { id: 'startOver', label: ui('menu.startOver'), icon: START_OVER, disabled: locked || !(state.heads + state.tails) },
+        { id: 'sound', label: ui('menu.sound'), icon: SPEAKER, checked: config.sound, keepOpen: false });
+      const k = JSON.stringify(rows);
+      if (k !== menuWas) { menuWas = k; Board21.menu.set(rows); }
+    }
+    Board21.on('menu', id => {
+      id = String(id);
+      landNow();
+      let m;
+      if ((m = /^mode:(dice|coin|d20)$/.exec(id))) config.mode = m[1];
+      else if ((m = /^count:([1-6])$/.exec(id))) { config.count = +m[1]; state.values = []; }
+      else if ((m = /^d20:([1-3])$/.exec(id))) { config.d20Count = +m[1]; state.d20 = []; Board21.save(content()); }
+      else if ((m = /^coins:([1-3])$/.exec(id))) { config.coinCount = +m[1]; state.coins = []; Board21.save(content()); }
+      else if (id === 'total') config.showTotal = !config.showTotal;
+      else if (id === 'counts') config.showCounts = !config.showCounts;
+      else if (id === 'sound') {
+        config.sound = !config.sound;
+        // Checked, it plays once, if the window has been tapped since it opened (browsers allow sound only then).
+        if (config.sound && navigator.userActivation && navigator.userActivation.hasBeenActive && config.mode === 'coin') { wake(); setTimeout(() => clink(1, true), 30); }
+      } else if (id === 'startOver') {
+        if (locked || !(state.heads + state.tails)) return;
+        state.heads = 0; state.tails = 0; state.coins = [];
+        Board21.save(content());
+        render();
+        say(t('say.cleared'));
+        return;
+      } else return;
+      Board21.saveConfig(config);
+      render();
+    });
+
+    // ---- Another copy (another tab, another window of the same pin, Board Sync), an import, or Board history. It throws
+    // only for a fresh throw: a throwId it hasn't seen, in the mode it shows, from the last 10 s. It lands on the same
+    // result, in silence. Anything else redraws at once.
+    Board21.on('data', d => {
+      const s = readState(d), id = idOf(s.throwId);
+      const fresh = !!id && !seen.has(s.throwId) && id.mode === config.mode && Math.abs(Date.now() - id.at) <= 10000;
+      if (s.throwId) seen.add(s.throwId);
+      landNow();
+      state = s;
+      // (A fresh throw starts from the faces this copy shows now, and its counts change as it lands.)
+      const same = solid() ? dice.length > 0 && dice.length === faces().length : coins.length > 0 && coins.length === config.coinCount;
+      if (fresh && same && up) go(false); else render();
+    });
+    Board21.on('config', c => { landNow(); config = readConfig(c); render(); });
+    Board21.on('motion', less => { if (less && T && !T.calm) landNow(); });
+    Board21.on('lock', on => { locked = !!on; setMenu(); });
+    Board21.on('theme', () => { if (renderer) { renderer.shape(shape(), dark()); draw(); } });
+    // The board's buttons and clock over the bottom corners, and its padlocks over the top ones: the words and buttons keep
+    // clear of them.
+    function fitCorners() {
+      const w = Board21.context && Board21.context.window, c = w && w.corners, px = v => Math.min(2000, Math.max(0, Number(v) || 0));
+      const side = c && (px(c.left) || px(c.right)) ? Math.max(px(c.left), px(c.right)) + 6 : 0;
+      const top = c && c.top && (px(c.top.left) || px(c.top.right)) ? px(c.top.height) : 0;
+      root.style.setProperty('--side', side + 'px'); root.style.setProperty('--top', top + 'px');
+    }
+    let sizeT = 0;
+    const resized = () => { fitCorners(); relayout(); clearTimeout(sizeT); sizeT = setTimeout(relayout, 160); };
+    Board21.on('resize', resized);
+    addEventListener('resize', resized);
+    // A hidden tab lets the WebGL context go. Shown again, the window makes a new one and draws once.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { if (renderer && renderer.name === 'webgl') { renderer.release(); renderer = null; } }
+      else if (solid() && !renderer && up) { makeRenderer(); layoutSolid(); if (dice.some(d => d.anim) && !raf) raf = requestAnimationFrame(tick); }
+    });
+    const bye = () => { landNow(); hush(); dropRenderer(); };
+    Board21.on('beforeclose', bye);
+    addEventListener('pagehide', bye);
+
+    $('roll').addEventListener('click', tap);
+    $('tray').addEventListener('click', tap);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (renderer) renderer.glyphs(); if (up) relayout(); });
+
+    // For tests only, as the Calendar's window.__cal.
+    window.__chance = {
+      get renderer() { return solid() && renderer ? renderer.name : ''; },
+      state: () => dice.map(d => ({ value: d.value, top: shape().top(d.q), h: d.h, rect: S.rect(shape(), d) })),
+      coins: () => coins.map(c => { const p = c.live ? c.live.path.fn(performance.now() - c.live.t0) : null; return { side: c.side, angle: p ? p.a : c.angle, x: p ? p.x : 0, y: p ? p.y : 0 }; }),
+      faces: () => shape().faces.map(F => ({ num: F.num, n: F.n.slice() })),
+      randInt: n => S.randInt(n),
+      plan: () => ({ lands: plan.lands.slice(), said: plan.said })
+    };
+
+    Board21.ready().then(ctx => {
+      config = readConfig(ctx.config);
+      state = readState(ctx.data);
+      if (state.throwId) seen.add(state.throwId);
+      locked = !!ctx.locked;
+      up = true;
+      fitCorners();
+      render();
+    });
+  })();
 </script>
 </body>
 </html>

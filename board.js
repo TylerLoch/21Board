@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.12-4';
-  const BOARD_BUILD = '4c228643';
+  const BOARD_VERSION = '2026.12.12-5';
+  const BOARD_BUILD = 'ce9a02ab';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -391,7 +391,7 @@
   // filled from vars, and vars.n picks one or other, as Board21.ui() does in a widget. ui.html() is for HTML: the row may
   // hold tags, and each value is escaped unless it's ui.raw(html). A row that's missing shows its key and says so once,
   // as does a {name} with no value. A row is read only where it's shown, never as this file loads.
-  // "21Sketch", "21Sketch and 21DocCam", "Dice, Notes, and Timer".
+  // "21Sketch", "21Sketch and 21DocCam", "Chance, Notes, and Timer".
   const andList = names => names.length > 2 ? `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}` : names.join(' and ');
   // The board's pseudo language (Developer mode and the dev window): each row in look-alike letters with one Cyrillic
   // letter, inside ［ ］, as long as its max, else its English and 40 percent more. As the SDK's, but tags, entities, and
@@ -585,7 +585,7 @@
       single: !!a.single,   // one window only (see openWidget)
       needs: a.needs === 'microphone' ? 'microphone' : null,   // its tile shows only on a device with one (see Mic)
       several: !!a.several,   // opened several times side by side (see placeNew)
-      // Board Sync: content changed on two devices at once keeps the later (a Timer's, Dice's, Traffic light's content is
+      // Board Sync: content changed on two devices at once keeps the later (a Timer's, Chance's, Traffic light's content is
       // only a setting); otherwise both are kept, the other as a labelled copy (section 13d).
       clash: a.clash === 'later' ? 'later' : null,
       // A district app from its own site (registry only: a test widget never is). Its address comes from the
@@ -10697,7 +10697,15 @@
         const n = listOf(d.laps).filter(num).length;
         return n ? ui('history.line.laps', { time, n }) : time;
       },
-      dice: d => { const v = listOf(d.values).slice(0, 6).filter(v => Number.isInteger(v) && v >= 1 && v <= 6); return ui.list(v); },
+      // Chance, by the mode in its config. Dice (or no config, as Dice saved it): its faces ("3, 5, and 1"). Coin: both
+      // counts once there's a flip ("Heads 4, Tails 3"), up to 9999. D20: its faces ("D20: 3, 17, and 9"). A coins or
+      // d20 list with any bad entry is no roll.
+      dice: (d, c) => {
+        const mode = c && (c.mode === 'coin' || c.mode === 'd20') ? c.mode : 'dice', n = v => (Number.isInteger(v) && v >= 0 ? Math.min(v, 9999) : 0);
+        if (mode === 'coin') { const h = n(d.heads), t = n(d.tails); return h || t ? [ui('history.line.heads', { count: h }), ui('history.line.tails', { count: t })].join(', ') : ''; }
+        if (mode === 'd20') { const v = Array.isArray(d.d20) && d.d20.length <= 3 && d.d20.every(x => Number.isInteger(x) && x >= 1 && x <= 20) ? d.d20 : []; return v.length ? ui('history.line.d20', { values: ui.list(v) }) : ''; }
+        const v = listOf(d.values).slice(0, 6).filter(v => Number.isInteger(v) && v >= 1 && v <= 6); return ui.list(v);
+      },
       'traffic-light': d => ['red', 'yellow', 'green'].includes(d.active) ? ui({ red: 'history.line.lightRed', yellow: 'history.line.lightYellow', green: 'history.line.lightGreen' }[d.active]) : '',
       // A set time, as the Clock reads it ("Set to 2:50 p.m."). Following the real time, or not setting it: no line.
       clock: d => {
@@ -13166,7 +13174,7 @@
             // (the same for a page window's pin; a pin keeps this device's language, in every mode)
             if (!J) { t[k] = (k === 'language' || k === 'pin') && mode === 'take' && !pins ? null : lp ? lp.val : k === 'rect' ? { rect: normRect(null), maximized: false } : k === 'open' ? false : null; continue; }
             if (histFailed.has(uid) && J.clash && J.main.src !== 'local') { (T.held || (T.held = {}))[k] = true; t[k] = lp ? lp.val : null; sum.held++; continue; }
-            if (k === 'data' && isLater(T.widgetId) && J.pending.length) {   // Timer, Dice, Traffic light: the later state wins
+            if (k === 'data' && isLater(T.widgetId) && J.pending.length) {   // Timer, Chance, Traffic light: the later state wins
               SW.parts.data = Object.assign({}, J, { main: Object.assign({}, J.main, { vv: J.pending.reduce((a, v) => vjoin(a, v.vv), J.main.vv) }), pending: [], copy: [] });
             }
             const J2 = SW.parts[k];
@@ -13214,7 +13222,7 @@
         // before the pin arrived, or an older tab's): it goes into a copy window beside it, a regular one with the copy
         // label of the version's device, whose wid comes from that version, so every device makes the same one, once.
         // The window's own content and config then get a version, null, built on it, so no device finds that clash again.
-        // (The Timer, Dice, and Traffic Light make no copy: the pin's state is the later one.)
+        // (The Timer, Chance, and Traffic Light make no copy: the pin's state is the later one.)
         for (const T of targets) {
           if (pins || !T.t.pin) continue;
           const own = ['data', 'conf'].filter(k => T.SW.parts[k] && T.t[k] !== null && T.t[k] !== undefined && !(T.held && T.held[k]));

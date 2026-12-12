@@ -529,14 +529,14 @@ const UPDATE_WAITS = w => {
   let b;
   Object.defineProperty(window, '__board21', { configurable: true, enumerable: true, get: () => b, set: v => { b = v; if (v && v.updateWaits) Object.assign(v.updateWaits, w); } });
 };
-// A release that can be told apart: its board.js, page, Dice widget and SDK each carry its name.
+// A release that can be told apart: its board.js, page, Chance widget and SDK each carry its name.
 const marked = v => ({
   'board.js': t => `window.__rel = '${v}';\n` + t.replace(/^window\.__rel = '[^']*';\n/, ''),
   'index.html': t => t.replace(/<body[^>]*>/, `<body data-rel="${v}">`),
   'widgets/dice/index.html': t => t.replace(/<head>(<meta name="rel"[^>]*>)?/, `<head><meta name="rel" content="${v}">`),
   'sdk/board21.js': t => t.replace(/\nwindow\.__sdkRel = '[^']*';\n$/, '') + `\nwindow.__sdkRel = '${v}';\n`
 });
-// Which release each part of a tab is from: "script page widget sdk" (the last two from its open Dice window).
+// Which release each part of a tab is from: "script page widget sdk" (the last two from its open Chance window).
 const parts = async page => {
   const top = await page.evaluate(() => [window.__rel, document.body.dataset.rel]);
   const dice = page.frameLocator('.win[data-ikey="dice:1"] iframe').locator('html');
@@ -988,6 +988,33 @@ const hslOf = hex => {
 };
 const hueGap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
 
+// Chance (widgets/dice), for every frame: AudioContext as a stand-in that keeps each oscillator (its frequency, when
+// it starts and stops, and when that was asked) and each filter, in window.__audio.
+const CH_AUDIO = () => {
+  const log = window.__audio = { oscs: [], filters: [], made: 0 };
+  const param = v => ({ value: v, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
+  const node = o => Object.assign({ connect(n) { return n; }, disconnect() {} }, o);
+  class FakeAudio {
+    constructor() { log.made++; this.t0 = performance.now(); this.state = 'running'; this.sampleRate = 48000; this.destination = node({}); }
+    get currentTime() { return (performance.now() - this.t0) / 1000; }
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    suspend() { return Promise.resolve(); }
+    close() { this.state = 'closed'; return Promise.resolve(); }
+    createGain() { return node({ gain: param(1) }); }
+    createBiquadFilter() { const f = node({ type: 'lowpass', frequency: param(350), Q: param(1), gain: param(0) }); log.filters.push(f); return f; }
+    createOscillator() { const o = node({ type: 'sine', frequency: param(440), start(t) { o.at = performance.now(); o.t = t || 0; o.f = o.frequency.value; log.oscs.push(o); }, stop(t) { o.end = t; } }); return o; }
+    createBufferSource() { return node({ buffer: null, start() {}, stop() {} }); }
+    createBuffer(c, n, r) { const d = new Float32Array(n); return { getChannelData: () => d, length: n, sampleRate: r, numberOfChannels: c }; }
+  }
+  window.AudioContext = FakeAudio; window.webkitAudioContext = FakeAudio;
+};
+// Chance, for every frame: counts the moments its window shows a coin or die in the air (named Flipping or Rolling), in
+// window.__air.
+const CH_WATCH = () => {
+  if (!/\/widgets\/dice\//.test(location.pathname)) return;
+  window.__air = 0;
+  setInterval(() => { if (document.querySelector('.coin[aria-label="Flipping"], .die[aria-label="Rolling"]')) window.__air++; }, 25);
+};
 // The Zones Check-In's windows (2026.11.20-1): the frame, what it shows, what the board saved, its menu, and an item
 // chosen from it as a teacher does.
 const ZC = {
@@ -1418,6 +1445,6 @@ module.exports = {
   DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
-  oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
+  oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, CH_AUDIO, CH_WATCH, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
   stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, RUNNING
 };

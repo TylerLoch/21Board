@@ -1984,7 +1984,7 @@
   "note": "es \"Tirar\" is also common; \"Lanzar\" avoids the \"throw away\" sense. uk \"Кинути\", not \"Бросити\"."
  },
  {
-  "en": "rolled (what the dice show)",
+  "en": "rolled (what the dice or D20s show)",
   "es": "salió; salieron",
   "ru": "выпало",
   "uk": "випало",
@@ -1992,20 +1992,68 @@
   "note": "Said after a roll: \"Salió 4\", \"Salieron 3, 5. Suma: 8\"; \"Выпало: 3, 5. Сумма: 8\"; \"Випало: 3, 5. Сума: 8\". es: the verb agrees with the number of dice, with no article, so it also works for a list. ru and uk: no gender, and no noun after the number."
  },
  {
-  "en": "rolling (a die in the air)",
+  "en": "rolling (a die or D20 in the air)",
   "es": "rodando",
   "ru": "катится",
   "uk": "котиться",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Screen reader name of a die before it lands."
+  "note": "Screen reader name of a die or D20 before it lands."
  },
  {
-  "en": "total (dice sum)",
+  "en": "total (dice or D20 sum)",
   "es": "Suma; total",
   "ru": "Сумма",
   "uk": "Сума",
   "source": "ADM3-ES p3 (https://amplify.com/wp-content/uploads/2025/09/ADM-3-4-caregiver-unit-overview-1E-ES.pdf)",
   "note": "uk has one м. Amplify: \"cantidad total\"."
+ },
+ {
+  "en": "chance (the widget's name)",
+  "es": "azar",
+  "ru": "жребий",
+  "uk": "жереб",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "es \"al azar\" is at random. ru \"бросить жребий\" and uk \"кинути жереб\" are to cast lots. Not es \"suerte\", which is luck. Not ru \"случай\" or uk \"випадок\", which mean an incident."
+ },
+ {
+  "en": "coin",
+  "es": "moneda",
+  "ru": "монетка",
+  "uk": "монетка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The word kids use: \"lanzar una moneda\", \"подбросить монетку\", \"підкинути монетку\". \"Number of coins\": \"Número de monedas\", \"Количество монет\", \"Кількість монет\"."
+ },
+ {
+  "en": "heads; tails",
+  "es": "cara; cruz",
+  "ru": "орёл; решка",
+  "uk": "орел; решка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Cara is Lincoln's face. Not Mexico's \"águila o sol\". On US coins the eagle is on tails, and the penny has none. Not \"sello\", which is South American. ru writes ё. uk has none. Counts read \"Cara 4\", \"Орёл 4\", \"Орел 4\"."
+ },
+ {
+  "en": "flip (button)",
+  "es": "Lanzar",
+  "ru": "Подбросить",
+  "uk": "Підкинути",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The coin's button. Roll stays \"Lanzar\", \"Бросить\", \"Кинути\". Not \"Voltear\" or \"Echar un volado\". To one student, \"Tap to flip\" is \"Toca para lanzar\", \"Нажми, чтобы подбросить\", \"Натисни, щоб підкинути\"."
+ },
+ {
+  "en": "flipping (a coin in the air)",
+  "es": "en el aire",
+  "ru": "в воздухе",
+  "uk": "у повітрі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Screen reader name of a coin before it lands. es, ru, and uk say in the air."
+ },
+ {
+  "en": "D20",
+  "es": "D20",
+  "ru": "D20",
+  "uk": "D20",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A game's name, kept as written. If words are needed: \"dado de 20\", \"двадцатигранник\", \"двадцятигранник\". Not \"dado de 20 caras\", which clashes with cara."
  },
  {
   "en": "shuffle",

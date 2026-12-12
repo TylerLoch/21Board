@@ -488,10 +488,21 @@ add(C, 'at (a clock time)', 'a la 1; a las 2', 'в 2 дня', 'о 2 дня; об
 C = 'Games and traffic light'
 add(C, 'die; dice', 'dado; dados', 'кубик; кубики', 'кубик; кубики', [], 'ru "игральные кости" is formal; kids say "кубик". "Number of dice": "Número de dados", "Количество кубиков", "Кількість кубиків".')
 add(C, 'roll (button)', 'Lanzar', 'Бросить', 'Кинути', [], 'es "Tirar" is also common; "Lanzar" avoids the "throw away" sense. uk "Кинути", not "Бросити".')
-add(C, 'rolled (what the dice show)', 'salió; salieron', 'выпало', 'випало', [],
+add(C, 'rolled (what the dice or D20s show)', 'salió; salieron', 'выпало', 'випало', [],
     'Said after a roll: "Salió 4", "Salieron 3, 5. Suma: 8"; "Выпало: 3, 5. Сумма: 8"; "Випало: 3, 5. Сума: 8". es: the verb agrees with the number of dice, with no article, so it also works for a list. ru and uk: no gender, and no noun after the number.')
-add(C, 'rolling (a die in the air)', 'rodando', 'катится', 'котиться', [], 'Screen reader name of a die before it lands.')
-add(C, 'total (dice sum)', 'Suma; total', 'Сумма', 'Сума', ['ADM3-ES p3'], 'uk has one м. Amplify: "cantidad total".')
+add(C, 'rolling (a die or D20 in the air)', 'rodando', 'катится', 'котиться', [], 'Screen reader name of a die or D20 before it lands.')
+add(C, 'total (dice or D20 sum)', 'Suma; total', 'Сумма', 'Сума', ['ADM3-ES p3'], 'uk has one м. Amplify: "cantidad total".')
+add(C, 'chance (the widget\'s name)', 'azar', 'жребий', 'жереб', [],
+    'es "al azar" is at random. ru "бросить жребий" and uk "кинути жереб" are to cast lots. Not es "suerte", which is luck. Not ru "случай" or uk "випадок", which mean an incident.')
+add(C, 'coin', 'moneda', 'монетка', 'монетка', [],
+    'The word kids use: "lanzar una moneda", "подбросить монетку", "підкинути монетку". "Number of coins": "Número de monedas", "Количество монет", "Кількість монет".')
+add(C, 'heads; tails', 'cara; cruz', 'орёл; решка', 'орел; решка', [],
+    'Cara is Lincoln\'s face. Not Mexico\'s "águila o sol". On US coins the eagle is on tails, and the penny has none. Not "sello", which is South American. ru writes ё. uk has none. Counts read "Cara 4", "Орёл 4", "Орел 4".')
+add(C, 'flip (button)', 'Lanzar', 'Подбросить', 'Підкинути', [],
+    'The coin\'s button. Roll stays "Lanzar", "Бросить", "Кинути". Not "Voltear" or "Echar un volado". To one student, "Tap to flip" is "Toca para lanzar", "Нажми, чтобы подбросить", "Натисни, щоб підкинути".')
+add(C, 'flipping (a coin in the air)', 'en el aire', 'в воздухе', 'у повітрі', [], 'Screen reader name of a coin before it lands. es, ru, and uk say in the air.')
+add(C, 'D20', 'D20', 'D20', 'D20', [],
+    'A game\'s name, kept as written. If words are needed: "dado de 20", "двадцатигранник", "двадцятигранник". Not "dado de 20 caras", which clashes with cara.')
 add(C, 'shuffle', 'Mezclar', 'Перемешать', 'Перемішати', [], 'Name Picker "Shuffle again": "Mezclar otra vez", "Перемешать снова", "Перемішати знову".')
 add(C, 'bracket (tournament)', 'torneo', 'турнир', 'турнір', [],
     'Name Picker\'s Bracket. Kids know the tournament word, not the chart\'s ("cuadro de eliminatorias", "турнирная сетка", "турнірна сітка"). "Make a bracket": "Hacer un torneo", "Устроить турнир", "Влаштувати турнір".')

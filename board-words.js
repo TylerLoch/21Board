@@ -1679,6 +1679,21 @@ self.BOARD21_WORDS = {
       es: 'Roja {count}',
       ru: 'Красная {count}',
       uk: 'Червона {count}' },
+    'history.line.heads': { note: 'Part of a Chance window’s line in Board history, in Coin mode, such as Heads 4, Tails 0. Both sides show once there is a flip. No flips, no line. {count} is a number up to 9999. Use the Chance widget’s heads.', fill: { count: '9999' },
+      en: 'Heads {count}',
+      es: 'Cara {count}',
+      ru: 'Орёл {count}',
+      uk: 'Орел {count}' },
+    'history.line.tails': { note: 'The same, for tails. Use the Chance widget’s tails.', fill: { count: '9999' },
+      en: 'Tails {count}',
+      es: 'Cruz {count}',
+      ru: 'Решка {count}',
+      uk: 'Решка {count}' },
+    'history.line.d20': { note: 'A Chance window’s line in Board history, in D20 mode, such as D20: 17, or D20: 3, 17, and 9. {values} is its faces, joined as the Dice line joins them. The colon keeps D20 apart from the first number. Keep D20 as written.', fill: { values: '3, 17, and 9' },
+      en: 'D20: {values}',
+      es: 'D20: {values}',
+      ru: 'D20: {values}',
+      uk: 'D20: {values}' },
     'history.line.tot': { note: 'A This or That card and its votes, in Board history. {word} is the card’s word. {count} is a number up to 9999.', fill: { word: 'Dogs', count: '14' },
       en: '{word} {count}',
       es: '{word} {count}',
@@ -5539,4 +5554,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = '4c228643';
+self.BOARD21_WORDS_BUILD = 'ce9a02ab';

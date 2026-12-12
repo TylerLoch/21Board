@@ -44,6 +44,13 @@ module.exports = T => {
         // (2 + 3 × 4 = 14 on the canvas and in words; History: 1,024 × 1, 10% of 50, and 2 + 3 × 4)
         data: { v: 2, expr: [{ n: '2' }, '+', { n: '3' }, '*', { n: '4' }], mode: 'done', pct: 'of', closed: 0,
           history: [{ expr: [{ n: '2' }, '+', { n: '3' }, '*', { n: '4' }], pct: 'of' }, { expr: [{ n: '10' }, '%of', { n: '50' }], pct: 'of' }, { expr: [{ n: '1024' }, '*', { n: '1' }], pct: 'of' }] } }],
+    // check: a test of its own in the window, which answers { ok, what }.
+    dice: [
+      { what: 'Coin with 3 coins at 999,999 heads and 999,999 tails', config: { mode: 'coin', coinCount: 3 }, data: { coins: ['heads', 'tails', 'heads'], heads: 999999, tails: 999999 } },
+      { what: 'Coin with 3 coins before its first flip', config: { mode: 'coin', coinCount: 3 }, data: {},
+        check: () => { const h = document.getElementById('hint'), px = h ? parseFloat(getComputedStyle(h).fontSize) : 0; return { ok: px >= 12 && !!h.textContent.trim(), what: `Tap to flip at ${px} px` }; } },
+      { what: 'D20 with 3 dice and the total', config: { mode: 'd20', d20Count: 3, showTotal: true }, data: { d20: [7, 15, 3] } },
+      { what: 'D20 before its first roll', config: { mode: 'd20', d20Count: 1 }, data: {} }].map(s => Object.assign(s, { sizes: [[200, 160], [420, 380], [280, 480]] })),
     weather: [
       { what: 'Large', config: {}, sizes: [[900, 560]] },
       { what: 'On a date, Jan 30, 2019', config: { date: '2019-01-30' }, sizes: [[480, 360], [900, 560]] },
@@ -352,12 +359,13 @@ module.exports = T => {
             const w = window.__board21.state.wins.get(ik), F = w.iframe.contentWindow.Board21, c = Object.assign({}, window.__board21.state.conf.get(ik) || {}, s.config), d = s.data || {};
             await F.saveConfig(c); w.post('config', { config: c, reason: 'remote' });
             await F.save(d); w.post('data', { data: d, reason: 'remote' });
-          }, [ik, s]);
+          }, [ik, Object.assign({}, s, { check: null })]);
           for (const sz of s.sizes) {
             await at(sz);
             const a = await inWin(page, ik, () => ({ html: document.documentElement.lang, size: innerWidth + ' × ' + innerHeight, audit: Board21.__audit(), words: Board21.__words() }));
             ok((lang === 'ru' || !a.audit.missed.length) && !a.audit.cut.length && clean(a.words),
               `${id}, ${s.what}, at ${a.size} in ${lang === 'ru' ? 'Русский' : 'the pseudo language'}: ${lang === 'ru' ? '' : 'no English left, '}nothing cut off, and no word missing (${JSON.stringify(a)})`);
+            if (s.check) { const c = await inWin(page, ik, s.check); ok(c.ok, `${id}, ${s.what}, at ${a.size} in ${lang === 'ru' ? 'Русский' : 'the pseudo language'}: ${c.what}`); }
           }
           if (s.at) await page.clock.setSystemTime(new Date());
         }
