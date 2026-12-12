@@ -2629,6 +2629,19 @@ function styles() {
     asRel(B, null); NOW += 2000; sync();
     ok(old === undefined && A.settings.motion === 'less' && B.settings.motion === 'less', `a smartboard on 2026.11.29-4 ignores Reduce motion; updated, it takes the laptop’s (${old}; ${A.settings.motion} / ${B.settings.motion})`);
   });
+  for (const how of ['join', 'take']) block(() => {
+    // Turned on before a cart first links, and nobody else has chosen it. With pages of its own it joins, with none it
+    // takes. No file named it, so the cart's choice is the only one: on on every device.
+    const { A, B, folder } = pair();
+    const C = new Device('cart');
+    if (how === 'join') C.addPage('Cart');
+    C.setStyle({ motion: 'less' }); NOW += 1000;
+    C.linkTo(folder);
+    const all = [A, B, C];
+    for (let k = 0; k < 3; k++) { for (const d of all) { for (const o of all) if (o !== d) d.deliver(o); d.round(); } NOW += MIN; }
+    const got = all.map(d => d.settings.motion).join(' / ');
+    ok(C.linkedAs === how && got === 'less / less / less', `Reduce motion turned on before the cart ${how === 'join' ? 'joins' : 'takes'} the folder: on on every device (${C.linkedAs}; ${got})`);
+  });
 }
 
 // ---------------------------------------------------------------------

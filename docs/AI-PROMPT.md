@@ -366,8 +366,9 @@ The teacher can move the window by dragging anywhere inside it; a tap is still a
 - **Touch first**: tap targets at least 48px, no hover-only controls, `touch-action: manipulation`, no
   double-tap or long-press-only actions.
 - **Motion**: short and purposeful. While Reduce motion is on, `<html>` has `data-b21-motion="less"`, every
-  animation ends at once, and no transition runs. Style a calm version under `[data-b21-motion="less"]`, and check `Board21.lessMotion`
-  before moving anything from script.
+  animation ends at once, and no transition runs. Style a calm version under `[data-b21-motion="less"]`, with
+  `!important` on an animation that should still play, and check `Board21.lessMotion` before moving anything from
+  script.
 - **Sound on at first**, with a checkmark menu item to turn it off, saved in config. Make it with the
   Web Audio API (no sound files), and create the `AudioContext` on a tap: browsers block sound before one.
   A timer's end sound is on at first. Its warning sound is off.

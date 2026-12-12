@@ -423,9 +423,10 @@
     return items.length < 3 ? items.join(' and ') : items.slice(0, -1).join(', ') + ', and ' + items[items.length - 1];
   }
 
-  // The language at the end of a frame's name, 'b21-board:<window>;<language>', or English.
+  // The language at the end of a frame's name, 'b21-board:<window>;<language>', or English. (A name may end in ';calm'
+  // after that: see Reduce motion.)
   function langFromName(name) {
-    var m = /^b21-board:[^;]*;([a-z]+)$/.exec(String(name || ''));
+    var m = /^b21-board:[^;]*;([a-z]+)$/.exec(String(name || '').replace(/;calm$/, ''));
     return m && isCode(m[1]) ? m[1] : 'en';
   }
   // b21-lang=<language> in the address's #, or English.
@@ -1087,11 +1088,13 @@
   }
 
   if (embedded) {
-    // Avoid a flash of the wrong theme: peek at the host synchronously when same-origin.
+    // Avoid a flash of the wrong theme: peek at the host synchronously when same-origin. Calm from the start too: a
+    // frame that can't reach the board's page (an uploaded file's) has a name that ends in ';calm' while it's on.
+    boardMotion = /;calm$/.test(window.name || '');
     try {
       var host = window.parent.__board21Host;
       if (host && host.theme) applyTheme(host.theme, host.palette);
-      if (host) boardMotion = host.lessMotion === true;   // (calm from the start, as the theme)
+      if (host) boardMotion = host.lessMotion === true;
     } catch (e) { /* cross-origin host: wait for init */ }
     applyMotion();
 

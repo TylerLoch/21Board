@@ -851,7 +851,7 @@ self.BOARD21_WORDS = {
       en: 'Set by this device.',
       es: 'Configurado por este dispositivo.',
       ru: 'Задано этим устройством.',
-      uk: 'Задано цим пристроєм.' },
+      uk: 'Задано на цьому пристрої.' },
     'settings.storage.title': { note: 'A heading in Settings › Advanced, in the widget dev window.',
       en: 'Storage',
       es: 'Almacenamiento',
@@ -5544,4 +5544,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = '8c92da7c';
+self.BOARD21_WORDS_BUILD = '9081e942';

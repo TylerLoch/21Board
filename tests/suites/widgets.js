@@ -321,7 +321,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Reduce motion: the board and the widgets calm down with the device’s own setting off (Dice wobbles with no roll, Name Picker draws at once, Zones Check-In’s +1 fades in place, a title bar asking for attention holds the accent, the Widget Picker’s pill scrolls at once, a Timer that starts calm fits as one that doesn’t)', async (browser) => {
+  ['Reduce motion: the board and the widgets calm down with the device’s own setting off (Dice wobbles with no roll, Name Picker draws at once, Zones Check-In’s +1 fades in place, a title bar asking for attention holds the accent and its name reads under the pointer, the Widget Picker’s pill scrolls at once, a Timer that starts calm fits as one that doesn’t), and the start-up error card shows at once while the device asks', async (browser) => {
     const errors = [];
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'no-preference' });
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
@@ -360,6 +360,11 @@ module.exports = T => {
     const bar = await page.evaluate(ik => { const t = document.querySelector(`.win[data-ikey="${ik}"] .win-title`), e = document.createElement('i'); e.style.color = 'var(--primary)'; document.body.append(e); const acc = getComputedStyle(e).color; e.remove();
       const s = getComputedStyle(t); return { on: t.closest('.win').matches('.attention'), name: s.animationName, accent: s.backgroundColor === acc }; }, dk);
     ok(bar.on && bar.name === 'none' && bar.accent, `a title bar asking for attention holds the accent, with no flashing (${JSON.stringify(bar)})`);
+    // The pointer resting on the window's name: the name still reads.
+    await page.hover(`.win[data-ikey="${dk}"] .win-label`); await page.waitForTimeout(150);
+    const hov = await page.evaluate(ik => { const l = document.querySelector(`.win[data-ikey="${ik}"] .win-label`), s = getComputedStyle(l), bg = s.backgroundColor;
+      return { on: l.closest('.win').matches('.attention'), fg: s.color, bg: bg === 'transparent' || /,\s*0\)$/.test(bg) ? getComputedStyle(l.closest('.win-title')).backgroundColor : bg }; }, dk);
+    ok(hov.on && contrast(hov.fg, hov.bg) >= 4.5, `with the pointer on its name, the name still reads (${hov.fg} on ${hov.bg}, ${contrast(hov.fg, hov.bg).toFixed(2)}:1)`);
     // The Widget Picker's pill, where its widgets scroll (1024 × 768 at Size 200%): a tap scrolls them at once.
     await page.setViewportSize({ width: 1024, height: 768 }); await page.evaluate(() => window.__board21.setBoardScale(2)); await page.waitForTimeout(300);
     await page.click('.picker-btn.left'); await page.waitForSelector('#panel.open'); await page.waitForTimeout(300);
@@ -373,6 +378,14 @@ module.exports = T => {
     ok(fit2.chips === fit1.chips && fit2.go === fit1.go && /Start/.test(fit2.go), `a Timer that starts calm fits as one that doesn’t: the same presets, and Start in words (${JSON.stringify([fit1, fit2])})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
+    // The device asks for less motion, and the board can't be opened: the card that says so shows at once.
+    const c2 = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    await c2.addInitScript(() => { try { Object.defineProperty(IDBFactory.prototype, 'open', { value() { throw new Error('blocked'); } }); } catch (e) { /* ignore */ } });
+    const p2 = await c2.newPage();
+    await p2.goto(BASE); await p2.waitForSelector('#startup .modal-card', { timeout: 15000 });
+    const card = await p2.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#startup .modal-card')).animationDuration));
+    ok(card < 0.001, `while the device asks for less motion, the card that says the board couldn’t open shows at once (${card} s)`);
+    await c2.close();
   }],
   ['Notes: fit, links, chalkboard', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });

@@ -343,8 +343,9 @@ board as a whole, in `link:sync.style` (the text style from 2026.11.17-2, `accen
 `widgetLanguage` from 2026.11.28-1, `motion` from 2026.12.11-8): `h` is the fingerprint of the value this device has,
 `v` its version.
 They take the later change, as a page's name does, with no copy and no Board history version. A change made here is a
-version whose counter is when it was chosen (`themeAt`, `accentAt`, `lettersAt`, `accentColorAt`), not the newest
-change stamped with it, so that two made apart (one while unlinked, say) resolve to the later on every device. An
+version whose counter is when it was chosen (`themeAt`, `accentAt`, `lettersAt`, `accentColorAt`, `widgetLanguageAt`,
+`motionAt`), not the newest change stamped with it, so that two made apart (one while unlinked, say) resolve to the
+later on every device. An
 entry with no `v` is a value this device had before it synced with this folder: joining it or switching to it (the
 folder's then applies), or a ledger from before 2026.11.16-4, or from before 2026.11.17-2 for the text style (each
 device keeps its own until one is chosen on any device, and takes the folder's if one was). It is no change, and
@@ -365,8 +366,10 @@ when the files arrive: joining or switching to the folder, the folder's applies.
 text style a newer 21Board added, say) is skipped in a file, as any part is.
 
 Reduce motion is a quiet part. It gets a version only once someone turns it on or off. Linking an empty folder gives
-it none. Until then no file names it, so a board where nobody has is written byte for byte as before. A device on an
-earlier release reads past `motion` and `sync.style.motion`. Updated, it takes the choice made elsewhere.
+it none. Until then no file names it, so a board where nobody has is written byte for byte as before. A choice made
+before joining or switching to a folder counts too, at its `motionAt`, when no file there names it. When one does, the
+folder's applies. A device on an earlier release reads past `motion` and `sync.style.motion`. Updated, it takes the
+choice made elsewhere.
 
 A device on a release before 2026.11.18-2 doesn't know `accentColor`. It reads and writes `accent` alone, always a
 value it knows. So it shows Blue for a custom color, and never takes the accent for a change of its own, even in a tab

@@ -192,7 +192,7 @@ time Settings opens.
   - **Size of windows and menus** for this page. The default is 80%.
   - **Reduce motion:** off by default. On, the board and every widget skip their animations. When the device asks for
     less motion, it's on and can't be turned off here. It says *Set by this device.* With Board Sync, on all your
-    devices. Never in an export. Not in the dev window, which follows the device.
+    devices. Never in an export. Not in the dev window or an app of its own. They follow the device.
   - **Moving windows:** *Windows stop at each other's edges* and *Drag windows from inside*. The first sets how hard
     you push to overlap windows: Off, Light, Medium, or Firm.
   - **Board history:** *Save a version automatically*, set to every 10 minutes while the board changes, every hour,

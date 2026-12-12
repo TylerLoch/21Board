@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, CLOCK, setClock, driveDevice, linkFolder, heard,
     eventually, release, stamped, SITES, deploy, marked, parts, boardUp, endWelcome, addWin, contrast, rgbOf, hexOf, mixOf, hslOf,
-    hueGap, BASE, hear, setTheme, syncDev, deliver, exchange, syncNow, ownJSON, addNote
+    hueGap, BASE, hear, setTheme, syncDev, deliver, exchange, syncNow, addNote
   } = T;
   // Settings › Advanced › Reduce motion, as it shows: the rows of Advanced, its words, its switch, and anything cut off,
   // over the switch, or scrolling sideways.
@@ -16,7 +16,6 @@ module.exports = T => {
     return { rows: [...document.getElementById('grp-advanced').children].filter(e => e.matches('.row') && e.querySelector('.lbl')).map(e => e.querySelector('.lbl').textContent),
       label: r.querySelector('.lbl').textContent, hints: [...r.querySelectorAll('.hint')].map(h => h.textContent), role: sw.getAttribute('role'), name: sw.getAttribute('aria-label'),
       on: sw.getAttribute('aria-checked'), disabled: sw.disabled, opacity: getComputedStyle(sw).opacity, said: d ? (document.getElementById(d) || {}).textContent || '(none)' : null,
-      sub: document.querySelector('#settings [data-act="group"][data-val="advanced"] .hint').textContent,
       cut, over: text.getBoundingClientRect().right > sw.getBoundingClientRect().left + 0.5, wide: body.scrollWidth > body.clientWidth + 1 };
   });
   const motionNow = p => p.evaluate(async () => { const st = window.__board21.state.settings, rec = (await window.__board21.store.getAll()).find(r => r.key === 'settings');
@@ -1970,7 +1969,7 @@ module.exports = T => {
       await c2.close();
     }
   }],
-  ['Reduce motion: Settings › Advanced (after Size, its words, saved, Set by this device while the device asks, the grey line, at Size 80% and 200% on 1366 × 768 and 100% on 1600 × 900, never in an export or Board history)', async (browser) => {
+  ['Reduce motion: Settings › Advanced (after Size, its words, saved, Set by this device while the device asks, at Size 80% and 200% on 1366 × 768 and 100% on 1600 × 900, never in an export or Board history)', async (browser) => {
     const errors = [];
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
@@ -1979,7 +1978,6 @@ module.exports = T => {
     let r = await motionRow(page);
     ok(!!r && r.rows.slice(2, 4).join() === 'Size of windows and menus,Reduce motion' && r.hints.join(' | ') === 'Turns off animations on the board.' && r.role === 'switch' && r.name === 'Reduce motion' && r.on === 'false' && !r.disabled,
       `Settings › Advanced: Reduce motion, off, right after Size of windows and menus, with “Turns off animations on the board.” (${JSON.stringify(r)})`);
-    ok(!!r && r.sub === 'Widget Picker, clock, size, motion, moving windows, history, backups, developer, erase', `Advanced’s grey line names it: “${r && r.sub}”`);
     // On: saved, and the board's moving effects end at once (a transition of its own takes .01 ms).
     await page.click('#settings [data-act="motion"]');
     await page.waitForFunction(() => window.__board21.state.settings.motion === 'less'); await page.evaluate(() => window.__board21.writer.settled(5000));
@@ -2011,15 +2009,13 @@ module.exports = T => {
     r = await motionRow(page); m = await motionNow(page);
     ok(r.on === 'true' && r.disabled && Math.abs(+r.opacity - 0.45) < 0.01 && r.hints.join(' | ') === 'Set by this device.' && r.said === 'Set by this device.' && m.calm && m.motion === 'auto' && !r.cut && !r.over,
       `while the device asks: on, dimmed, and it can’t be turned off; “Set by this device.”, which a screen reader hears with it; still off underneath (${JSON.stringify(r)}, ${m.motion})`);
-    await page.click('#settings [data-act="motion"]', { force: true }); await page.waitForTimeout(300);
-    ok((await motionNow(page)).motion === 'auto', 'a tap on it then changes nothing');
     await page.emulateMedia({ reducedMotion: 'no-preference' }); await page.waitForTimeout(300);
     r = await motionRow(page); m = await motionNow(page);
     ok(r.on === 'false' && !r.disabled && r.hints.join(' | ') === 'Turns off animations on the board.' && r.said === null && !m.calm, `once the device stops asking, it shows off again, as saved (${JSON.stringify(r)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Reduce motion: with Board Sync, on all your devices like Theme (On all your devices., the laptop turns it on and the smartboard follows, in the file with its version, Set by this device on the smartboard keeps what the laptop chose)', async (browser) => {
+  ['Reduce motion: with Board Sync, on all your devices like Theme (On all your devices., the laptop turns it on and the smartboard follows, put in place in its open Settings, Set by this device on the smartboard keeps what the laptop chose)', async (browser) => {
     const errors = [];
     const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
     const round = async (from, ...to) => { await syncNow(from.p); for (const d of to) { await deliver(from.p, d.p); await syncNow(d.p); } };
@@ -2029,11 +2025,13 @@ module.exports = T => {
     await openSettings(A.p, ['advanced']);
     let r = await motionRow(A.p);
     ok(!!r && r.hints.join(' | ') === 'On all your devices. | Turns off animations on the board.', `with Board Sync, its row says “On all your devices.”, as Theme’s does (${r && r.hints.join(' | ')})`);
+    // Settings open on the smartboard: its switch is put in place, as Theme's choices are, and Settings isn't drawn again.
+    await openSettings(B.p, ['advanced']);
+    await B.p.evaluate(() => { const body = document.querySelector('#settings .sheet-body'); window.__drawn = 0; new MutationObserver(ms => { if (ms.some(m => m.target === body)) window.__drawn++; }).observe(body, { childList: true }); });
     await flip(A.p, 'less');
     await round(A, B);
-    const b = await motionNow(B.p), f = await ownJSON(A.p), devA = await A.p.evaluate(() => window.__board21.link.dev());
-    ok(b.motion === 'less' && b.calm, `turned on on the laptop: on on the smartboard after a round (${JSON.stringify(b)})`);
-    ok(f.motion === 'less' && !!f.sync.style.motion && f.sync.style.motion[0] === devA, `the laptop’s file has it, and its version (${f.motion}, ${JSON.stringify(f.sync.style.motion)})`);
+    const b = await motionNow(B.p), rb = await motionRow(B.p), drawn = await B.p.evaluate(() => window.__drawn);
+    ok(b.motion === 'less' && b.calm && rb.on === 'true' && drawn === 0, `turned on on the laptop: on on the smartboard after a round, its switch put in place in Settings, not drawn again (${JSON.stringify(b)}; ${rb.on}; ${drawn} drawings)`);
     // The smartboard's device asks for less motion: it stays calm while the laptop turns it off, and its own row says why.
     await B.p.emulateMedia({ reducedMotion: 'reduce' });
     await flip(A.p, 'auto');

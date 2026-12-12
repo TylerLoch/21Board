@@ -145,15 +145,17 @@ const stale = Object.keys(ON_PURPOSE).filter(k => !apartSeen.has(k));
 if (stale.length) fail('ON_PURPOSE lists what no longer differs from Desmos: ' + stale.join(', ') + '. Take it off the page and out of ON_PURPOSE.');
 if (figures.same + figures.words + figures.apart + figures.open !== figures.total) fail('the Desmos figures don\'t add up');
 
-// ---- The engine's stylesheet, every selector under .cx (the page's examples)
+// ---- The engine's stylesheet, every selector under .cx (the page's examples). A selector that starts at :root, such as
+// :root[data-b21-motion="less"] .ce-cursor, keeps :root first: .cx goes after it.
+const under = s => { s = s.trim(); const r = s.match(/^:root(?:\[[^\]]*\])*/); return r ? r[0] + ' .cx' + s.slice(r[0].length) : '.cx ' + s; };
 const scoped = E.CSS.trim().split('\n').map(line => {
   const m = line.match(/^([^@{][^{]*)\{(.*)$/);
   if (!m) {
     const media = line.match(/^(@media[^{]*\{\s*)([^{]+)\{(.*)$/);   // @media (…) { .ce-cursor { … } }
-    if (media) return media[1] + media[2].split(',').map(s => '.cx ' + s.trim()).join(', ') + ' {' + media[3];
+    if (media) return media[1] + media[2].split(',').map(under).join(', ') + ' {' + media[3];
     return line;
   }
-  return m[1].split(',').map(s => '.cx ' + s.trim()).join(', ') + ' {' + m[2];
+  return m[1].split(',').map(under).join(', ') + ' {' + m[2];
 }).join('\n');
 if (/<\/style/i.test(scoped)) fail('calc-engine.js: its stylesheet holds "</style", which would end the page\'s <style> early');
 

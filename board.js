@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.11-8';
-  const BOARD_BUILD = '8c92da7c';
+  const BOARD_BUILD = '9081e942';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2356,7 +2356,8 @@
       // in its menu afterwards ends it (Menu.act).
       if (this.pseudo === undefined) this.pseudo = labPseudo;
       this.frameLang = Lang.want(this);
-      if (!this.widget.external) f.name = 'b21-board:' + this.ikey + (this.frameLang === 'en' ? '' : ';' + this.frameLang);
+      // An uploaded file's frame can't read __board21Host: ';calm' at the end tells it Reduce motion is on as it starts.
+      if (!this.widget.external) f.name = 'b21-board:' + this.ikey + (this.frameLang === 'en' ? '' : ';' + this.frameLang) + (sealed && lessMotion() ? ';calm' : '');
       if (sealed) {
         // An uploaded file: its page is put together first (DevFiles.start), then the frame goes in.
         this.iframe = f; this.loads = 0; this.helloed = false;
@@ -6781,7 +6782,8 @@
   const backupLine = late => `<div class="hint${late ? ' warn-line' : ''}" id="st-backup">${late ? '<span class="status-dot warn"></span>' : ''}${esc(backupAgo())}</div>`;
   // ... and without which theme, accent color and default widget language are chosen (the swatches' shades, which
   // follow the theme, and the check; Custom…'s dot and its input's color; the language's card ticked, and the name on
-  // its row): put in place when only they changed, chosen on another device or in another tab (putLook).
+  // its row), nor whether Reduce motion is on (while the device doesn't ask): put in place when only they changed,
+  // chosen on another device or in another tab (putLook).
   const noLook = h => h.replace(/<button role="radio" aria-checked="\w+" data-act="theme"([^>]*) class="\w*">/g, '<button data-act="theme"$1>')
     .replace(/<button class="swatch[^"]*" style="[^"]*" role="radio" aria-checked="\w+" data-act="accent"/g, '<button data-act="accent"')
     .replace(/(data-act="accent"[^>]*>)<span class="tick" aria-hidden="true"><svg[^>]*>[\s\S]*?<\/svg><\/span>/g, '$1')
@@ -6790,7 +6792,8 @@
     .replace(/(id="set-accent-custom" value=")[^"]*/, '$1')
     .replace(/<button class="lang-opt[^"]*" role="radio" aria-checked="\w+" data-act="widget-language"/g, '<button data-act="widget-language"')
     .replace(/(data-act="widget-language"[^>]*><span class="txt">[\s\S]*?<\/span>)<span class="tick" aria-hidden="true"><svg[^>]*>[\s\S]*?<\/svg><\/span>/g, '$1')
-    .replace(/(data-val="widget-language"[^>]*>[\s\S]*?<span class="v">)<span lang="\w+">[^<]*<\/span>/, '$1');
+    .replace(/(data-val="widget-language"[^>]*>[\s\S]*?<span class="v">)<span lang="\w+">[^<]*<\/span>/, '$1')
+    .replace(/<button class="switch(?: on)?" role="switch" aria-checked="\w+"( aria-label="[^"]*" data-act="motion">)/, '<button$1');
 
   const Settings = {
     el: null,
@@ -6817,14 +6820,15 @@
     // the status line put in place otherwise. (Each merge drew it two or three times: a screen reader read the control
     // it was on again, and a tap whose press and release straddled a drawing was lost.)
     refresh() { this.render(false, true); },
-    // The theme's, accent color's and default widget language's choices as html has them, put in place: Settings isn't
-    // drawn again for a choice made elsewhere (the keyboard, a tap and a screen reader stay where they were, and nothing
-    // moves).
+    // The theme's, accent color's and default widget language's choices, and Reduce motion's switch, as html has them,
+    // put in place: Settings isn't drawn again for a choice made elsewhere (the keyboard, a tap and a screen reader stay
+    // where they were, and nothing moves).
     putLook(html) {
       const t = document.createElement('template');
       t.innerHTML = html;
-      for (const b of t.content.querySelectorAll('[data-act="theme"], [data-act="accent"], [data-act="accent-custom"], [data-act="widget-language"], [data-act="accent-custom"] > .dot')) {
-        const el = b.matches('.dot') ? $('[data-act="accent-custom"] > .dot', this.body) : $(`[data-act="${b.dataset.act}"][data-val="${CSS.escape(b.dataset.val)}"]`, this.body);
+      for (const b of t.content.querySelectorAll('[data-act="theme"], [data-act="accent"], [data-act="accent-custom"], [data-act="widget-language"], [data-act="accent-custom"] > .dot, [data-act="motion"]')) {
+        const el = b.matches('.dot') ? $('[data-act="accent-custom"] > .dot', this.body) : b.dataset.val === undefined ? $(`[data-act="${b.dataset.act}"]`, this.body)
+          : $(`[data-act="${b.dataset.act}"][data-val="${CSS.escape(b.dataset.val)}"]`, this.body);
         if (!el) continue;
         for (const a of ['class', 'style', 'aria-checked']) if (el.getAttribute(a) !== b.getAttribute(a)) { if (b.hasAttribute(a)) el.setAttribute(a, b.getAttribute(a)); else el.removeAttribute(a); }
         const tick = $(':scope > .tick', b), had = $(':scope > .tick', el);   // (the color or language that is ticked)
@@ -12600,12 +12604,15 @@
       const style = Object.assign({}, L.sync.style), fresh = o.mode === 'join' || o.mode === 'take';
       let sn = 0, styled = 0;
       for (const k of only ? [] : STYLE_PARTS) {
-        const lp = local.style && local.style[k], E = style[k];
-        if (!lp || (E && E.h === lp.h)) continue;
+        const lp = local.style && local.style[k], E = style[k], quiet = QUIET_STYLE.includes(k);
+        // (a quiet part chosen here that no file names: chosen before joining or switching to a folder that didn't name it,
+        // say, whose value the merge then left as it was. It's a change, as old as the choice.)
+        const unnamed = quiet && lp && lp.chosen && E && !E.v;
+        if (!lp || (E && E.h === lp.h && !unnamed)) continue;
         // (a quiet part never chosen here gets no version, not even in an empty folder: no file names it until someone
         // chooses it, and that choice wins everywhere)
-        if ((o.mode !== 'seed' || QUIET_STYLE.includes(k)) && (!lp.chosen || (!E && fresh))) { style[k] = { h: lp.h }; continue; }
-        const low = !E && !lp.chosen, n = low ? 1 : !E ? Math.max(1, fin(lp.at, now)) : Math.max(fin(lp.at, now), fin(o.ctr, 0) + 1, fin(o.maxSeen, 0) + 1);
+        if ((o.mode !== 'seed' || quiet) && (!lp.chosen || (!E && fresh))) { style[k] = { h: lp.h }; continue; }
+        const low = !E && !lp.chosen, n = low ? 1 : !E || unnamed ? Math.max(1, fin(lp.at, now)) : Math.max(fin(lp.at, now), fin(o.ctr, 0) + 1, fin(o.maxSeen, 0) + 1);
         style[k] = { h: lp.h, v: arr({ by: dev, vv: vjoin(E && E.v ? E.v[1] : {}, { [dev]: n }), t: low ? 0 : fin(lp.at, now), u: false }) };
         sn = Math.max(sn, n); styled++;
       }
@@ -15447,6 +15454,8 @@
       // A dark board starts dark, as it was last on this device, until its settings are read (applySettings). The
       // start can take a second or two when a new version takes over first (launchUpdate).
       if (!LAB) try { if (localStorage.getItem('21board-dark')) document.body.classList.add('dark'); } catch (e) { /* ignore */ }
+      // Calm from the start while the device asks for less motion: the card that says the board couldn't open shows at once.
+      document.body.classList.toggle('less-motion', deviceMotion());
       const el = this.el = document.createElement('div');
       el.id = 'startup';
       el.style.cssText = 'position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:16px;color:var(--muted,#6b7280);font-size:18px';

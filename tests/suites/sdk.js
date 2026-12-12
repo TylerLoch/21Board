@@ -1690,6 +1690,17 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await page.reload(); await boardUp(page); await up();
     const c = await look();
     ok(c.start === 'less' && c.ctx === true && c.now === true && c.attr === 'less' && c.quick, `a window opened with it on starts calm, before the board has answered (${JSON.stringify(c)})`);
+    // A widget made by others, uploaded in Developer mode: its sealed frame can't reach the board's page, and it starts
+    // calm too.
+    const dir = OUT + 'upload' + path.sep; fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(dir + 'calm.html', `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><script src="../../sdk/board21.js"></script>
+<script type="application/json" id="board21-widget">{"id":"calm","name":"Calm","version":"1.0.0","window":{"width":320,"height":240}}</script>
+<title>Calm</title></head><body><script>window.__start = document.documentElement.getAttribute('data-b21-motion') + ' ' + Board21.lessMotion;</script></body></html>`);
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape');
+    await page.setInputFiles('#widget-input', dir + 'calm.html');
+    await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('dev-calm:1'); return !!(w && w.connected); }));
+    const u = await page.frameLocator('.win[data-ikey="dev-calm:1"] iframe').locator('html').evaluate(() => window.__start);
+    ok(u === 'less true', `an uploaded widget starts calm too, before the board has answered (${u})`);
     await flip('auto');
     const d = await look();
     ok(d.now === false && d.attr === null && d.heard === 'false' && !d.quick, `turned off: motion with false, and the widget moves again (${JSON.stringify(d)})`);

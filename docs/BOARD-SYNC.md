@@ -118,7 +118,7 @@ copy, a version its own device had typed over. That's clutter, never a loss. A p
 They belong to the board. The later choice wins on every device. A device that only ever had the defaults, or the
 folder's, never replaces a choice. A choice made while unlinked counts when the same folder is linked again. Board
 history and the Undo of a merge never change them. No file names Reduce motion until someone turns it on, and a change
-to it says nothing.
+to it says nothing. Turned on before a device links, it counts when the folder doesn't name it yet.
 
 ### 4.16 Widgets that can't be pinned
 
