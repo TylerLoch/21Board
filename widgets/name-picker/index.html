@@ -697,7 +697,7 @@ window.NamePicker = {
     // Picking and the tiles are tap-only, so the window can be dragged from anywhere; editing the list needs text selection.
     Board21.window.setDragFromContent(v !== 'edit');
     if (v === 'edit') { $('list').value = state.names.join('\n'); if (focus) setTimeout(() => $('list').focus(), 50); }
-    if (v === 'absent') { marksFromState(); renderTiles(); grow(); if (focus) setTimeout(() => $('tiles').focus({ preventScroll: true }), 50); }
+    if (v === 'absent') { if (!wasAbsent) cornerRoom = 0; marksFromState(); renderTiles(); grow(); if (focus) setTimeout(() => $('tiles').focus({ preventScroll: true }), 50); }
     else if (wasAbsent) Board21.window.setMinSize(null, null);   // (the teacher's size again)
     if (draw) render();
   }
@@ -928,10 +928,10 @@ window.NamePicker = {
   };
 
   // The tiles' letters: as big as the window allows, up to 40 px, every name one size and on one line, with Absent
-  // under an absent name while the letters are 16 px or more. Opening the tiles makes the window bigger for a while
-  // (grow()), so the names fit at 24 px where the board has room. Only names that still don't fit at 14 px take smaller
-  // letters: the tiles never scroll. They keep clear of the board's buttons and clock in the bottom corners, and of the
-  // padlocks in the top ones.
+  // under an absent name where the tiles still fit it with letters of 16 px or more. Opening the tiles makes the window
+  // bigger for a while (grow()), so the names fit at 24 px where the board has room. Only names that still don't fit at
+  // 14 px take smaller letters: the tiles never scroll. They keep clear of the board's buttons and clock in the bottom
+  // corners, and of the padlocks in the top ones.
   // A tile, at letters fs px: (L + 0.7) × fs + 12 wide, for the widest name L (in em), and 1.45 × fs + 10 high, or
   // 2.163 × fs + 10 with its tag (its padding, border, and lines, from the CSS above).
   const TILES = { max: 40, comfy: 24, tagAt: 16, tag: 0.62 };
@@ -943,8 +943,8 @@ window.NamePicker = {
     const L = Math.max(0.5, ...[...new Set(state.names)].map(n => w(n, 700)));
     return { L, Lt: Math.max(L, w(Board21.t('absent.tag'), 600) * TILES.tag) };
   }
-  // The grid with the biggest letters in a box W × H: { c (columns), fs, tag, g (the gap) }. With tags where they can be
-  // 16 px or more, else without.
+  // The grid with the biggest letters in a box W × H: { c (columns), fs, tag, g (the gap) }. With tags where the letters
+  // can still be 16 px or more with them, else without.
   function bestGrid(W, H, N, { L, Lt }) {
     const g = Math.max(4, Math.min(10, Math.min(W, H) * 0.015));
     let withTag = null, plain = null;
@@ -965,8 +965,7 @@ window.NamePicker = {
     // (The board's buttons and clock over the bottom corners, its padlocks over the top ones, and an app's name tab over
     // the top edge: Board21 says how far.)
     const w = Board21.context && Board21.context.window, c = w && w.corners, t = c && c.top;
-    const reach = (x, ...sides) => x && sides.some(s => Number(x[s]) > 0) ? Math.min(1000, Math.max(0, Number(x.height) || 0)) : 0;
-    const bottom = reach(c, 'left', 'right'), top = Math.max(reach(t, 'left', 'right'), w && w.tab > 0 ? Math.min(1000, Number(w.tab)) : 0), pad = 'clamp(8px, 3vmin, 20px)';
+    const bottom = lowCorners(), top = Math.max(reach(t), w && w.tab > 0 ? Math.min(1000, Number(w.tab)) : 0), pad = 'clamp(8px, 3vmin, 20px)';
     view.style.paddingBottom = bottom ? `calc(${pad} + ${bottom}px)` : '';
     view.style.paddingTop = top ? `calc(${pad} + ${top}px)` : '';
     if (!N || !box.clientWidth || !box.clientHeight) return;
@@ -987,10 +986,17 @@ window.NamePicker = {
     const over = () => [...box.querySelectorAll('.nm, .tag')].some(e => e.scrollWidth > e.clientWidth + 0.5) || box.scrollHeight > box.clientHeight + 0.5;
     for (let i = 0; i < 12 && fs > 4 && over(); i++) { fs = Math.max(4, Math.floor(fs * 0.95 * 10) / 10); apply(); }
   }
+  // How far up the board's buttons and clock reach over the window's bottom corners, while they are over it. (x.top: the
+  // padlocks, down over its top corners.)
+  const reach = x => x && (Number(x.left) > 0 || Number(x.right) > 0) ? Math.min(1000, Math.max(0, Number(x.height) || 0)) : 0;
+  const lowCorners = () => reach(Board21.context && Board21.context.window && Board21.context.window.corners);
   // The window's size for the tiles at 24 px letters, with tags: the grid that grows it least, within the board. Done
-  // gives the window back its size (setView()).
+  // gives the window back its size (setView()). Grown into the bottom corners, it grows again to make room for what's
+  // there, and keeps that room until Done, so it can't step back and forth.
+  let cornerRoom = 0;
   function grow() {
     const N = state.names.length, w = Board21.context && Board21.context.window, b = w && w.board;
+    cornerRoom = Math.max(cornerRoom, lowCorners());
     if (!N || !w || w.maximized || !b) return;   // (filling the board, or an app of its own: as big as it gets)
     const ems = widest(), fs = TILES.comfy, tw = tileW(ems.Lt, fs), th = tileH(true, fs), g = 10;
     const head = document.querySelector('.absent-head');
@@ -1001,7 +1007,7 @@ window.NamePicker = {
     for (let c = 1; c <= N; c++) {
       const r = Math.ceil(N / c);
       if (c > 1 && Math.ceil(N / (c - 1)) === r) continue;
-      const needW = Math.max(c * tw + (c - 1) * g, headW) + 40, needH = r * th + (r - 1) * g + 98;
+      const needW = Math.max(c * tw + (c - 1) * g, headW) + 40, needH = r * th + (r - 1) * g + 98 + cornerRoom;
       const fits = needW <= maxW && needH <= maxH;
       const score = fits ? Math.max(W, needW) * Math.max(H, needH) : 1e12 * Math.max(needW / maxW, needH / maxH);
       if (!best || score < best.score) best = { score, needW, needH };
@@ -1270,6 +1276,7 @@ window.NamePicker = {
   const refit = () => { if (!refitting) refitting = requestAnimationFrame(() => { refitting = 0; if (pickVisible() && staged()) call('resize'); }); };
   addEventListener('resize', () => { refit(); fitFoot(); fitTiles(); });
   Board21.on('resize', () => {
+    if (absentOn() && lowCorners() > cornerRoom) grow();
     fitFoot(); fitTiles();
     if (zoom() !== zoomWas) { zoomWas = zoom(); clearTimeout(zoomTimer); zoomTimer = setTimeout(refit, 150); }
   });

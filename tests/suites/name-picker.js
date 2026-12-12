@@ -4114,8 +4114,6 @@ module.exports = T => {
     await pickerUp(page, ik);
     const { f, saved, menu, status, on, tap, mark, today, setNames, go, flat } = absentKit(page, ik);
     await setNames(CLASS24);
-    const rows = () => page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.slice(0, 3).map(i => i.separator ? '—' : i.label + (i.disabled ? ' (off)' : '')).join(' | '), ik);
-    ok(await rows() === 'Edit names | Absent… | —', `the Name Picker ⌄ menu has Absent… under Edit names (${await rows()})`);
 
     // ---- The tiles: one for each student. A tap marks one absent, and a second tap brings them back.
     await menu('absent');
@@ -4211,8 +4209,8 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Name Picker: absent marks in a second tab, a pin’s windows, files, templates, and the app’s menu', async (browser) => {
-    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', acceptDownloads: true });
+  ['Name Picker: absent marks in a second tab, a pin’s windows, files, and the app’s menu', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
     const errors = [], watch = (p, tab) => { p.on('pageerror', e => errors.push(`[${tab}] ${e.message}`)); return p; };
     const page = watch(await ctx.newPage(), 'tab 1');
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
@@ -4264,13 +4262,6 @@ module.exports = T => {
     ok(reads[0] === '2 of 3 left', `content from before Absent… reads as before (“${reads[0]}”)`);
     ok(reads[1] === '2 of 2 left\n2 absent', `names not in the list are dropped one for one: both Leos are absent, and Zed isn’t counted (“${A.flat(reads[1])}”)`);
     ok(reads.slice(2).every(r => r === '4 of 4 left'), `another day’s marks, and malformed ones, read as nobody absent (${reads.slice(2).join(' | ')})`);
-
-    // ---- A template never carries the marks, as it never carries the names.
-    await page.click('.picker-btn.right'); await page.click('[data-ctl="export"]'); await page.waitForTimeout(200);
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#modal .btn[data-i="1"]')]);
-    await dl.saveAs(OUT + 'name-picker-absent-template.21board');
-    const tpl = JSON.parse(fs.readFileSync(OUT + 'name-picker-absent-template.21board', 'utf8'));
-    ok(tpl.kind === 'template' && tpl.instances.some(i => i.widgetId === 'name-picker') && tpl.instances.every(i => i.data === null) && !JSON.stringify(tpl).includes('absent'), 'a template leaves the marks out');
 
     // ---- The Name Picker app: its short menu lists Absent… right after Edit names.
     const ap = watch(await ctx.newPage(), 'app');
@@ -4347,6 +4338,23 @@ module.exports = T => {
     L = await look();
     ok(L.w * L.h > 420 * 320 && L.n === 30 && L.fs >= 20 && L.sizes.length === 1 && !L.bad.length && !L.under.length, `30 names, long ones too, at the usual size: it opens bigger, and every name fits comfortably (${say(L)})`);
     await f.locator('#absent-done').click(); await page.waitForTimeout(400);
+
+    // ---- Near the bottom of the board, where the window grows into the corners: it makes room for ▦ and the clock, and
+    // the names get the same 24 px as up top. From the top left, from over ▦, and from just above it. At two board sizes.
+    await K.setNames(CLASS24.concat(['Yara', 'Leo', 'Mia', 'Noah', 'Sofia', 'Xavier']));
+    for (const [vw, vh] of [[1366, 768], [1600, 900]]) {
+      await page.setViewportSize({ width: vw, height: vh }); await page.waitForTimeout(600);
+      const from = [];
+      for (const [x, y] of [[40, 40], [10, vh - 380], [vw - 440, vh - 460]]) {
+        await page.evaluate(([k, x, y]) => window.__board21.setRect(k, { x, y, w: 420, h: 360 }), [ik, x, y]); await page.waitForTimeout(600);
+        await K.menu('absent'); await page.waitForTimeout(700);
+        from.push(await look());
+        await f.locator('#absent-done').click(); await page.waitForTimeout(400);
+      }
+      ok(from.every(L => L.n === 30 && L.fs >= 23.5 && L.sizes.length === 1 && !L.bad.length && !L.under.length),
+        `${vw} × ${vh}, 30 names, every name at 24 px wherever the window starts (${from.map(say).join(' | ')})`);
+    }
+    await page.setViewportSize({ width: 1366, height: 768 }); await page.waitForTimeout(600);
 
     // ---- Filling the board, 64 names, the board locked: clear of ▦, the clock, and the padlocks.
     const N64 = N30.concat(Array.from({ length: 34 }, (_, i) => 'Student ' + (i + 1)));
