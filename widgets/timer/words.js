@@ -146,7 +146,7 @@ Board21.words({
       es: 'Sin sonido',
       ru: 'Без звука',
       uk: 'Без звуку' },
-    ring: { note: 'Heading in the Sound flyout, under the sounds, over Once, 10 seconds, and 30 seconds: how long the sound plays at time’s up. Greyed while No sound is picked.',
+    ring: { note: 'Heading in the Sound flyout, under the sounds, over Once, 10 seconds, and 30 seconds: how long the sound plays at time’s up. Its three rows are greyed while No sound is picked.',
       en: 'Rings for',
       es: 'Suena',
       ru: 'Звучит',

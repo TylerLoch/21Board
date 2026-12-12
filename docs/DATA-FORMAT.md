@@ -734,9 +734,9 @@ an older config may hold `false` only as the old default. Once this release save
 older release shows the same toolbar, with black bars beside the slide. An older release that changes a deck's settings
 drops `toolbarChosen`, so this release shows the toolbar again. `loopVideo` is a video file's *Loop video*, saved once
 chosen. `captions` is *Show captions* for a YouTube or Vimeo video: `false` for off, and on when it's `true` or missing.
-A new Player starts with the `captions` of the Player on its page whose config changed last. An older release drops
-`captions` when it saves the config, so captions come back on. An older release reads a deck as no video. It shows the
-empty box, and its History leaves decks out.
+A new Player starts with the `captions` of the Player on its page whose config changed last, among those that saved
+one. An older release drops `captions` when it saves the config, so captions come back on. An older release reads a
+deck as no video. It shows the empty box, and its History leaves decks out.
 
 A Player showing a picture saves `{ videoId: null, videoUrl: "", picture: { src, w, h, name, bytes }, history }`.
 `picture` is what the Picture widget saved, before the Player took its work in 2026.12.01-12. `src` is a PNG, JPEG,

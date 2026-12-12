@@ -15,12 +15,12 @@
 const VERSION = '2026.12.11-6';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '1ef6669f';
+const BUILD = '78542a55';
 const FILES = {
-  './': '762d40520a4496ee',
-  'index.html': '762d40520a4496ee',
-  'board.js': '7c5b9b39d50df214',
-  'board-words.js': '3191ad4daed40a5e',
+  './': '906e8a1df85f57e1',
+  'index.html': '906e8a1df85f57e1',
+  'board.js': '5573d71cc247f295',
+  'board-words.js': 'bd624c355a836294',
   'sdk/board21.js': '36909c0c5a37160d',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '2728e6bd131e50ad',
@@ -39,7 +39,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'eaa56e33edbe093e',
+  'sdk/app.js': 'e2fd8514f02e4118',
   'sdk/app-words.js': 'd58b9cb252177b92',
   'sdk/emoji/picker.js': '9784499141a2d793',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -67,11 +67,11 @@ const FILES = {
   'sdk/pdfjs/iccs/CGATS001Compat-v2-micro.icc': '73e1ba37d2bad5ba',
   'sdk/pdfjs/iccs/LICENSE': '286e4fd7b447330b',
   'widgets/timer/index.html': '3ce15d159806c220',
-  'widgets/timer/words.js': 'dcf1df4e51be2328',
+  'widgets/timer/words.js': 'acd7f31762eb1118',
   'widgets/stopwatch/index.html': 'cd8acdeebb7b5dd5',
   'widgets/stopwatch/words.js': '27f182155fc7c716',
   'widgets/task-timer/index.html': 'c20bc690f38b6505',
-  'widgets/task-timer/words.js': '27fe50a7d2942440',
+  'widgets/task-timer/words.js': 'b35210880cbacf7d',
   'widgets/calendar/index.html': '49e0efe842ff4c26',
   'widgets/calendar/words.js': 'dee64e033488fad7',
   'widgets/calendar/cal-core.js': 'a4294a005c7669ae',
@@ -109,7 +109,7 @@ const FILES = {
   'widgets/this-or-that/words.js': 'f3c170f5b7909816',
   'widgets/dice/index.html': '1bc3810b52bab194',
   'widgets/dice/words.js': '6ff779ece1b7a8dc',
-  'widgets/traffic-light/index.html': '3ac73171a0daf974',
+  'widgets/traffic-light/index.html': 'd42156198241d49c',
   'widgets/traffic-light/words.js': 'b748db2c1c9e5048',
   'widgets/noise-meter/index.html': 'd79dd1b41be67e33',
   'widgets/noise-meter/words.js': 'd1485063d6bc9e4f',
