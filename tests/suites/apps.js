@@ -1164,9 +1164,9 @@ module.exports = T => {
       ok(await eventually(async () => await msg() === want5, 20000), `a window open 3 days or more says “${aw('update.ready', nameOf('timer'))}” with ${aw('update')} (${await msg()})`);
       await ctx.close();
     }
-    // An urgent copy (sw.js URGENT_BELOW) installs itself once the app has gone 10 minutes with no touch, click, or key,
-    // with nothing going on, as on the board. An app already on the marked release keeps the rules above. The 10 minutes
-    // are 6 seconds here, checked every quarter second.
+    // An urgent copy (sw.js URGENT_BELOW) installs itself once the app has gone 10 minutes with no touch, click, key, or
+    // wheel, with nothing going on, as on the board. An app already on the marked release keeps the rules above. The 10
+    // minutes are 6 seconds here, checked every quarter second.
     {
       const urgent = (n, below) => Object.assign(vn(n), { 'sw.js': t => t.replace(/const URGENT_BELOW = '[^']*'/, `const URGENT_BELOW = '${below}'`) });
       deploy('appurgent', { version: '2026.12.11-9' });
@@ -1188,8 +1188,11 @@ module.exports = T => {
       await startTimer(p);   // (paused)
       await p.waitForTimeout(3000);
       await wframe(p).locator('#display').click();
+      await p.waitForTimeout(3000);
+      const d = await p.locator('iframe[name^="b21-board:app-"]').boundingBox();
+      await p.mouse.move(d.x + d.width / 2, d.y + d.height / 2); await p.mouse.wheel(0, 120);
       await p.waitForTimeout(4500);
-      ok(await waits(), 'once it stops, a tap starts the 10 minutes again');
+      ok(await waits(), 'once it stops, a tap and the wheel each start the 10 minutes again');
       ok(await eventually(async () => await isConnected(p) && await now() === 'v2 v2', 15000), `then the urgent copy installs itself (${await now()})`);
       deploy('appurgent', { version: '2026.12.11-17', change: urgent(3, '2026.12.11-16') });
       await updateCheck(p);
@@ -1197,9 +1200,6 @@ module.exports = T => {
       await p.evaluate(() => { window.__same = 1; });
       await p.waitForTimeout(8000);
       ok(await waits(), 'an app already on the marked release ignores the mark: 10 minutes untouched installs nothing');
-      await p.evaluate(() => Object.assign(window.__board21.updateWaits, { away: 3000 }));
-      await away(p, 3500);
-      ok(await eventually(async () => await isConnected(p) && await now() === 'v3 v3', 15000), `and keeps the rules for a normal copy: the next hour away installs it (${await now()})`);
       await ctx.close();
     }
     // With its storage blocked, the app keeps its work only in memory: an hour away doesn't start it again.

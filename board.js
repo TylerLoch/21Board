@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.11-4';
-  const BOARD_BUILD = '0cb03254';
+  const BOARD_BUILD = 'ae791bf8';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2574,7 +2574,7 @@
         // A paste or drop the widget didn't take, as if on the board (section 15c). Not from a widget uploaded in
         // Developer mode: it is sealed off, and opens nothing.
         case 'paste': case 'drop': if (!this.widget.sealed && Array.isArray(m.files)) Pictures.fromWin(this, m.files, m.type, m.text); break;
-        case 'key': touched(); if (m.key === 'Escape') closePopups(); break;
+        case 'key': touched(); if (m.key === 'Escape') closePopups(); break;   // (a key or the wheel: someone is there)
         case 'save': this.saveContent('data', m.data, m.reqId); break;
         case 'saveConfig': this.saveContent('conf', m.config, m.reqId); break;
         case 'getInfo': this.ack(m.reqId, true, this.info()); break;
@@ -14158,9 +14158,10 @@
   //   - a copy that downloads while the board is open waits quietly: no message and no dot, only "Update now" in
   //     Settings. It installs itself when 21Board next starts in its only tab (launchUpdate), or when the board is
   //     seen again after an hour out of sight with nothing going on (back). Never in the middle of a lesson;
-  //   - an urgent copy (sw.js URGENT_BELOW, newer than this release: tools/release.js --urgent) installs itself sooner,
-  //     with no message first: once the board in sight has gone 10 minutes with no touch, click, or key, with nothing
-  //     in the way. Full screen doesn't hold it (quiet);
+  //   - an urgent copy installs itself sooner, with no message first (quiet). A copy is urgent when its URGENT_BELOW,
+  //     which tools/release.js --urgent writes, is newer than this release. It waits until the board in sight has gone
+  //     10 minutes with no touch, click, key, or wheel, with nothing in the way. Full screen doesn't hold it. A window
+  //     whose page the board can't hear does (unheard);
   //   - a tab open 3 days or more, with a copy waiting, says so as before (nudge), once the board is in sight: "A new
   //     version of 21Board is ready." with "What's new?", "Update", and "Later". Once per tab. "Later" leaves the dot
   //     and "Update now".
@@ -14180,7 +14181,8 @@
   const UPDATE_SWITCH_MS = 4000;                    // and to see it take over, before the board starts as it is
   const UPDATE_TICK_MS = 60 * 1000;                 // how often the clock is checked for a jump (the device slept), and for a quiet moment
   const UPDATE_WAITS = { away: UPDATE_AWAY_MS, old: UPDATE_OLD_MS, idle: UPDATE_IDLE_MS, tick: UPDATE_TICK_MS };
-  // The last touch, click, or key: on the board, in a widget's window (its 'activate' and 'key'), or the board seen again.
+  // The last touch, click, key, or wheel: on the board, in a widget's window (its 'activate' and 'key'), or the board
+  // seen again.
   let touchedAt = Date.now();
   const touched = () => { touchedAt = Date.now(); };
   // Is release a older than release b? Each is a date and a counter, such as 2026.12.11-16, compared as numbers. Any
@@ -14322,7 +14324,7 @@
       if (await inTheWay(true)) return;
       if (urgent && S.sw.updateReady && !updating && untouched()) applyUpdate();
     };
-    for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, touched, true);
+    for (const t of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(t, touched, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => {
       tick = Date.now();
       if (document.visibilityState !== 'visible') { if (!hiddenAt) hiddenAt = Date.now(); return; }
@@ -14348,8 +14350,9 @@
     // the clock in the corner on Auto), unless the copy is urgent; a Timer, Task Timer, or Stopwatch runs on any page; a
     // Player shows a video or a deck on any page, playing or paused (YouTube's, Vimeo's, a Drive video, or Google
     // Slides: music may be playing from one, even out of sight); a Player shows a file from this device (a video, or a
-    // PDF over 10 MB, kept in this tab only: see the Player's opened); another 21Board tab or app is open. (sdk/app.js
-    // inTheWay asks the same of an app's widget: keep the two in step.)
+    // PDF over 10 MB, kept in this tab only: see the Player's opened); another 21Board tab or app is open. An urgent copy
+    // also waits for a window whose page the board can't hear (unheard). (sdk/app.js inTheWay asks the same of an app's
+    // widget: keep the two in step.)
     const inTheWay = async urgent => {
       if (SaveNote.state() || Writer.failing) return true;
       if (!urgent && (document.fullscreenElement || document.webkitFullscreenElement)) return true;
@@ -14363,7 +14366,19 @@
         (d.source === undefined || d.source === 'youtube' || d.source === 'vimeo' || d.source === 'slides' || (d.source === 'drive' && d.kind === undefined)))) return true;
       const files = window.__b21PlayerFiles;
       if (files && files.size && anyWin('youtube-player', d => (!!d.file && files.has(d.file.name + '\n' + d.file.size)) || (!!d.pdf && !d.pdf.src && files.has(d.pdf.name + '\n' + d.pdf.bytes)))) return true;
+      if (urgent && unheard()) return true;
       return (await boardTabs()) !== 1;
+    };
+    // Does a window on the page shown hold a page the board can't hear a tap or key in? Someone may be using it: a
+    // district app (21Sketch, 21DocCam), or Google's page in a Player (a Doc, Sheet, Drawing, or Form). A window on
+    // another page isn't open in this tab.
+    const unheard = () => {
+      for (const [ik, w] of S.wins) {
+        if (w.widget.external) return true;
+        const d = w.widget.id === 'youtube-player' ? winData(ik) : null;
+        if (d && typeof d === 'object' && typeof d.videoId === 'string' && !!d.videoId && (d.source === 'drive' || d.source === 'forms')) return true;
+      }
+      return false;
     };
     // Is test(content) true for an open window of this widget, on the page shown or on another one?
     const anyWin = (id, test) => {

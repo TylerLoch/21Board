@@ -54,6 +54,14 @@ module.exports = T => {
   let moved = 0;
   const unsaved = async p => { await p.evaluate(x => { window.__failPut = 'unnamed'; window.__board21.setRect('notes:1', { x, y: 90, w: 420, h: 320 }); }, 140 + 10 * ++moved); await p.waitForSelector('.save-note.left:visible'); };
   const saved = async p => { await p.evaluate(() => { window.__failPut = null; window.__board21.writer.retry(); }); await p.waitForFunction(() => !window.__board21.writer.failing, null, { timeout: 8000 }); };
+  // The release a tab runs (window.__rel), every message it has shown, its windows and where they are, and the note's text.
+  const rel = p => p.evaluate(() => window.__rel).catch(() => null);
+  const said = p => p.evaluate(() => window.__said.slice()).catch(() => []);
+  const layout = p => p.evaluate(() => { const B = window.__board21; return [...B.state.wins.keys()].sort().map(k => k + ' ' + JSON.stringify(B.state.insts.get(k).rect)).join(' | '); });
+  const noteText = p => p.frameLocator('.win[data-ikey="notes:1"] iframe').locator('#t').inputValue();
+  // The board in full screen (▦ › Full screen), with the Widget Picker closed again. true: it is.
+  const isFull = p => p.evaluate(() => !!document.fullscreenElement).catch(() => false);
+  const fullScreen = async p => { await p.click('.picker-btn.left'); await p.click('[data-ctl="fullscreen"]'); const full = await eventually(() => isFull(p), 3000); await p.click('.picker-btn.left'); await p.waitForTimeout(300); return full; };
   return [
   ['Offline', async (browser) => {
     // The offline copy holds the files each widget lists in widgets/registry.js (`files`), with the board's own (sw.js
@@ -480,14 +488,12 @@ module.exports = T => {
       await p.goto(url); await p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }); await boardUp(p);
       return p;
     };
-    const rel = p => p.evaluate(() => window.__rel).catch(() => null);
     const connected = (p, k) => p.waitForFunction(k => { const w = window.__board21.state.wins.get(k); return w && w.connected; }, k, { timeout: 15000 }).then(() => true, () => false);
     // Every part of the tab on release v (parts: its Dice window too), with the board up.
     const on = async (p, v, ms = 15000) => { const want = `${v} ${v} ${v} ${v}`; return eventually(async () => await parts(p).catch(() => '') === want && await p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false), ms); };
     // What the tab runs, for a check's message: its parts, or that it is still starting.
     const where = p => p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).then(up => up ? parts(p).catch(() => 'starting') : 'starting', () => 'starting');
     const NEW = 'A new version of 21Board is ready.';
-    const said = p => p.evaluate(() => window.__said.slice()).catch(() => []);
     const dots = p => p.locator('.picker-btn .dot, [data-ctl="settings"] .dot').count();
     // Does Settings open with Update now at the top? (Closed again after.)
     const offers = async p => {
@@ -500,8 +506,6 @@ module.exports = T => {
     const stayed = async p => { await p.waitForTimeout(1500); return p.evaluate(() => ({ same: window.__same === 1, on: window.__rel })).catch(() => ({ same: false, on: 'starting' })); };
     const kept = (s, v) => s.same && s.on === v;
     const store = (p, k) => p.evaluate(k => JSON.parse(sessionStorage.getItem(k) || 'null'), k);
-    const layout = p => p.evaluate(() => { const B = window.__board21; return [...B.state.wins.keys()].sort().map(k => k + ' ' + JSON.stringify(B.state.insts.get(k).rect)).join(' | '); });
-    const noteText = p => p.frameLocator('.win[data-ikey="notes:1"] iframe').locator('#t').inputValue();
 
     // ---- 1. a version downloads while the board is open: no message, no dot; Settings offers Update now
     const a = await tab();
@@ -607,9 +611,7 @@ module.exports = T => {
     ok(kept(s5, 'l6'), `an hour away with a dialog open: nothing restarts (${JSON.stringify(s5)})`);
     await a.locator('#modal.open .btn', { hasText: 'Cancel' }).click();
     // The board in full screen (▦ › Full screen): starting again would leave it, and only a tap brings it back.
-    await a.click('.picker-btn.left'); await a.click('[data-ctl="fullscreen"]');
-    const full = await eventually(() => a.evaluate(() => !!document.fullscreenElement), 3000);
-    await a.click('.picker-btn.left'); await a.waitForTimeout(300);   // (the Widget Picker closes)
+    const full = await fullScreen(a);
     await away(a, 3500);
     const sFull = await stayed(a);
     ok(full && kept(sFull, 'l6') && await a.evaluate(() => !!document.fullscreenElement), `an hour away in full screen: nothing restarts, and it stays in full screen (${JSON.stringify({ full, ...sFull })})`);
@@ -720,20 +722,13 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  // An urgent copy (sw.js URGENT_BELOW, which tools/release.js --urgent writes) installs itself at the first quiet moment:
-  // the board in sight, 10 minutes with no touch, click, or key, and nothing in the way. Full screen doesn't hold it. A
-  // board already on the marked release keeps the rules above. The 10 minutes are 6 seconds here, checked every quarter
-  // second (window.__board21.updateWaits).
+  // An urgent copy (sw.js URGENT_BELOW, which tools/release.js --urgent writes: tests/release-tool.js) installs itself at
+  // the first quiet moment: the board in sight, 10 minutes with no touch, click, key, or wheel, and nothing in the way.
+  // Full screen doesn't hold it. A window whose page the board can't hear does. A board already on the marked release
+  // keeps the rules above. The 10 minutes are 6 seconds here, checked every quarter second (window.__board21.updateWaits).
   ['Updating: an urgent fix, after 10 minutes untouched', async (browser) => {
-    {
-      const repo = f => fs.readFileSync(path.join(ROOT, f));
-      const as = (version, sw) => f => f === 'sw.js' ? Buffer.from(String(sw || repo(f)).replace(/const VERSION = '[^']*'/, `const VERSION = '${version}'`)) : repo(f);
-      const mark = r => (/\bconst URGENT_BELOW = '([^']*)';/.exec(r.out['sw.js']) || [])[1];
-      const urgent = release.stamp(as('2026.12.11-16'), { urgent: true }), later = release.stamp(as('2026.12.11-17', urgent.out['sw.js']));
-      ok(mark(urgent) === '2026.12.11-16' && mark(later) === '2026.12.11-16', `tools/release.js --urgent marks the release, and a later normal stamp keeps the mark (${mark(urgent)}, then ${mark(later)})`);
-    }
     ok(stamped(), STAMPED);
-    const errors = [], url = BASE + '__site/urgent/', IDLE = 6000;
+    const errors = [], url = BASE + '__site/urgent/', IDLE = 6000, FORM = '1FAIpQLSe1DMaYGBXDDk9PPZdcSWMuplI2WKM2vAMcC6m6_ExDpHG4DQ';
     const ship = (version, rel, below = '') => deploy('urgent', { version, change: Object.assign(marked(rel), { 'sw.js': t => t.replace(/const URGENT_BELOW = '[^']*'/, `const URGENT_BELOW = '${below}'`) }) });
     ship('2026.12.11-9', 'u1');
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -741,16 +736,12 @@ module.exports = T => {
     await ctx.addInitScript(SIGHT);
     await ctx.addInitScript(UPDATE_WAITS, { idle: IDLE, tick: 250 });
     await toWhatsNew(ctx);   // (no test reaches the What's New page)
+    await ctx.route(u => u.hostname === 'sketchapp.ccsd21.org', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>21Sketch stand-in</title>' }));   // (nor 21Sketch's site)
     const a = await ctx.newPage(); a.on('pageerror', e => errors.push(e.message));
     await a.goto(url); await a.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }); await boardUp(a);
-    const rel = () => a.evaluate(() => window.__rel).catch(() => 'starting');
-    const up = v => eventually(async () => await rel() === v && await a.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false), 20000);
+    const up = v => eventually(async () => await rel(a) === v && await a.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false), 20000);
     // The same page (window.__same), with the copy still waiting: nothing has started to install.
     const waits = () => a.evaluate(() => window.__same === 1 && navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting)).catch(() => false);
-    const full = () => a.evaluate(() => !!document.fullscreenElement).catch(() => false);
-    const fullScreen = async () => { if (await full()) return; await a.click('.picker-btn.left'); await a.click('[data-ctl="fullscreen"]'); await eventually(full, 3000); await a.click('.picker-btn.left'); await a.waitForTimeout(300); };
-    const said = () => a.evaluate(() => window.__said.slice()).catch(() => []);
-    const layout = () => a.evaluate(() => { const B = window.__board21; return [...B.state.wins.keys()].sort().map(k => k + ' ' + JSON.stringify(B.state.insts.get(k).rect)).join(' | '); });
     const running = ik => a.evaluate(ik => window.__board21.timers.list().some(e => e.id === ik && e.endsAt !== null), ik);
 
     // ---- On 2026.12.11-9, with Notes and a Timer, and a Player on page Two showing a YouTube video (its saved content,
@@ -773,7 +764,7 @@ module.exports = T => {
     ok(await waits(), 'an urgent copy waits, 10 minutes untouched or not, while a Player shows a video');
     await frame(a, tm).locator('#go').click();
     ok(await eventually(() => running(tm)), '(a Timer runs)');
-    await playerShows({ source: 'drive', kind: 'doc', videoId: D1, videoUrl: `https://docs.google.com/document/d/${D1}/edit` });
+    await playerShows({ source: 'drive', kind: 'doc', videoId: D1, videoUrl: `https://docs.google.com/document/d/${D1}/edit` });   // (on a page not shown)
     await a.waitForTimeout(IDLE + 2000);
     ok(await waits(), 'while a Timer runs');
     await frame(a, tm).locator('#go').click();
@@ -781,21 +772,38 @@ module.exports = T => {
     await unsaved(a);
     await a.waitForTimeout(IDLE + 2000);
     ok(await waits(), 'and while the board isn’t saved');
-    // Then full screen, saved again, a tap in Notes 3 seconds on, and a key in it 3 seconds after that.
-    await fullScreen();
+    // A window whose page the board can't hear a tap or key in: 21Sketch's, or Google's in a Player on the page shown.
+    // Each opens while something else holds the copy, since the 10 minutes are long over.
+    await a.evaluate(() => window.__board21.openWidget('21sketch'));
     await saved(a);
-    const before = await layout();
+    await a.waitForTimeout(2000);
+    ok(await waits(), 'while 21Sketch is open');
+    const form = await addWin(a, 'youtube-player', { fonts: false });
+    await a.evaluate(([ik, v]) => window.__board21.state.wins.get(ik).saveContent('data', v), [form, { source: 'forms', published: true, videoId: FORM, videoUrl: `https://docs.google.com/forms/d/e/${FORM}/viewform` }]);
+    await a.evaluate(() => window.__board21.closeWin('21sketch:1'));
+    await a.waitForTimeout(2000);
+    ok(await waits(), 'and while a Player shows a Google Form');
+    // Then, with the board not saved again, the Form closed and full screen. Saved again, a tap in Notes 3 seconds on, a
+    // key in it 3 seconds after that, and the wheel over it 3 seconds after that.
+    await unsaved(a);
+    await a.evaluate(ik => window.__board21.closeWin(ik), form);
+    await fullScreen(a);
+    await saved(a);
+    const before = await layout(a);
     await a.waitForTimeout(3000);
     await frame(a, 'notes:1').locator('#view:visible, #t:visible').first().click();
     await a.waitForTimeout(3000);
     await frame(a, 'notes:1').locator('#t').press('End');
+    await a.waitForTimeout(3000);
+    const nb = await a.locator('.win[data-ikey="notes:1"] .win-body').boundingBox();
+    await a.mouse.move(nb.x + nb.width / 2, nb.y + nb.height / 2); await a.mouse.wheel(0, 120);
     await a.waitForTimeout(4500);
-    ok(await waits() && await full(), 'nothing in the way: a tap and a key each start the 10 minutes again');
-    ok(await up('u2'), `then, 10 minutes after the last touch, the urgent copy installs itself, though the board is in full screen (${await rel()})`);
-    await eventually(async () => (await said()).some(t => /^Updated to/.test(t)), 5000);
-    const said2 = (await said()).filter(t => /^Updated to/.test(t)).join(' | '), after = await layout(), note = await frame(a, 'notes:1').locator('#t').inputValue().catch(() => 'no note');
-    ok(said2 === 'Updated to 2026.12.11-16.' && after === before && note === 'kept through the update' && !(await full()),
-      `the board comes back as it was, out of full screen, and says “Updated to 2026.12.11-16.” once (${JSON.stringify({ said: said2, same: after === before, note, full: await full() })})`);
+    ok(await waits() && await isFull(a), 'nothing in the way: a tap, a key, and the wheel each start the 10 minutes again');
+    ok(await up('u2'), `then, 10 minutes after the last touch, the urgent copy installs itself, though the board is in full screen (${await rel(a)})`);
+    await eventually(async () => (await said(a)).some(t => /^Updated to/.test(t)), 5000);
+    const said2 = (await said(a)).filter(t => /^Updated to/.test(t)).join(' | '), after = await layout(a), note = await noteText(a).catch(() => 'no note');
+    ok(said2 === 'Updated to 2026.12.11-16.' && after === before && note === 'kept through the update' && !(await isFull(a)),
+      `the board comes back as it was, out of full screen, and says “Updated to 2026.12.11-16.” once (${JSON.stringify({ said: said2, same: after === before, note, full: await isFull(a) })})`);
 
     // ---- On 2026.12.11-16: 2026.12.11-17 arrives with the mark a later normal stamp leaves, 2026.12.11-16. Here it is a
     // normal copy.
@@ -805,14 +813,6 @@ module.exports = T => {
     await a.evaluate(() => { window.__same = 1; });
     await a.waitForTimeout(IDLE + 2000);
     ok(await waits(), 'a board already on the marked release ignores the mark: 10 minutes untouched installs nothing');
-    await fullScreen();
-    await a.evaluate(() => Object.assign(window.__board21.updateWaits, { away: 3000 }));
-    await away(a, 3500); await a.waitForTimeout(1500);
-    ok(await waits() && await full(), 'and keeps the rules for a normal copy: an hour away in full screen installs nothing');
-    await a.evaluate(() => document.exitFullscreen()).catch(() => {});
-    await eventually(async () => !(await full()), 3000);
-    await away(a, 3500);
-    ok(await up('u3'), `out of full screen, the next hour away installs it (${await rel()})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

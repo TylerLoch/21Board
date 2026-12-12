@@ -73,7 +73,8 @@ function offlineFiles(read) {
  * read(file) returns a file's bytes (a Buffer). Returns the stamp for those files:
  *   { version, build, urgent, out: { 'sw.js', 'board.js', 'index.html', 'board-words.js', 'sdk/app.js': the files as they should be }, changed: [...] }
  * `changed` lists the files that are not the ones the stamp in sw.js was made for. opts.urgent: mark this release
- * urgent (URGENT_BELOW). urgent is the mark the stamp leaves, '' for none.
+ * urgent (URGENT_BELOW). urgent is the mark the stamp leaves, '' for none. urgentWas: the mark, when it is the name
+ * this plain stamp changes (the release got a new VERSION after --urgent, or is the next one), else ''.
  */
 function stamp(read, opts = {}) {
   const out = {};
@@ -92,9 +93,10 @@ function stamp(read, opts = {}) {
   const bytes = url => { const f = page(url); return f in out ? Buffer.from(out[f]) : read(f); };
 
   // The build: every file with the stamp taken out (it can't be part of its own fingerprint).
-  set('version', version); set('appVersion', version);
+  const was = set('version', version); set('appVersion', version);
   if (opts.urgent) set('urgent', version);
   const urgent = (SLOTS.urgent[1].exec(out['sw.js']) || [])[2] || '';
+  const urgentWas = urgent && urgent === was && was !== version ? urgent : '';
   set('board', ''); set('page', ''); set('words', ''); set('app', ''); set('build', '');
   const before = set('files', '{}');
   const build = sha(['sw.js'].concat(list).map(url => `${url} ${sha(bytes(url))}\n`).join('')).slice(0, 8);
@@ -108,7 +110,7 @@ function stamp(read, opts = {}) {
   let old = {};
   try { old = vm.runInNewContext('(' + before + ')'); } catch (e) { /* no stamp yet */ }
   const changed = Array.from(new Set(list.concat(Object.keys(old)))).filter(url => old[url] !== (list.includes(url) ? sha(read(page(url))).slice(0, 16) : undefined));
-  return { version, build, urgent, out, changed };
+  return { version, build, urgent, urgentWas, out, changed };
 }
 
 // Every file git tracks, read for a Google API key. Returns the problems (none: []), or null when git can't list them.
@@ -171,6 +173,7 @@ if (require.main === module) {
     for (const f of stale) fs.writeFileSync(path.join(ROOT, f), r.out[f]);
     console.log(stale.length ? `stamped ${r.version} (${r.build}): wrote ${stale.join(', ')}` : `already stamped: ${r.version} (${r.build})`);
     if (r.urgent) console.log(`Urgent for boards on a release before ${r.urgent}.`);
+    if (r.urgentWas) console.log(`The last stamp marked ${r.urgentWas} urgent. If this is still that release, stamp it with --urgent again.`);
     const built = [];
     for (const g of ['docs/teacher-guide', 'docs/whats-new', 'docs/calculator-manual']) {
       if (!fs.existsSync(path.join(ROOT, g, 'build.js'))) continue;

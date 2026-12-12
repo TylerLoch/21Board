@@ -74,7 +74,8 @@ What devices do with a release:
   its Settings.
 - An **urgent** release, stamped with `node tools/release.js --urgent`, doesn't wait for an hour out of sight. A board
   on an older release installs it after 10 minutes untouched, even in full screen. It still waits for everything else
-  above. Later releases keep the mark. docs/RELEASING.md, "Urgent fixes", says when to use it.
+  above. It also waits while 21Sketch, 21DocCam, or a Google file or Form is open. The board can't hear a tap in them.
+  Later releases keep the mark. docs/RELEASING.md, "Urgent fixes", says when to use it.
 - A board open 3 days or more says **“A new version of 21Board is ready.”** with *What’s new?*, *Update*, and
   *Later*. *What’s new?* opens the list of changes in a new tab and updates in the same tap. *Update* takes a second
   or two and restarts every open 21Board tab on the new release. The board and its content stay. A tab or app whose
@@ -835,9 +836,9 @@ too loud, it says Still too loud and keeps the old quiet. Set it again when the 
 **Sound.** Chime, Gentle, or No sound. No sound at first. It plays when the room turns Too loud, at most once every 30 seconds,
 and not again until the room has stayed under the goal for 10 seconds.
 
-**When it stops.** Pause, a hidden tab, or closing the window turns the microphone off. When the tab comes back, it
-starts again only if the microphone is still allowed. If the microphone stops, it pauses, or says No microphone when
-none is left. A locked board keeps it listening, with no Pause, and its menu greyed.
+**When it stops.** Pause, a hidden tab, or closing the window turns the microphone off. When the tab comes back, or
+21Board restarts, it starts again only if the microphone is still allowed. If the microphone stops, it pauses, or says
+No microphone when none is left. A locked board keeps it listening, with no Pause, and its menu greyed.
 
 **No microphone, no tile.** In Developer mode, the Widget Picker shows Noise Meter only on a device with a
 microphone, and checks again when one is plugged in or out. iPads always show it. A Noise Meter that arrives another

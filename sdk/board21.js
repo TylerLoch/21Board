@@ -1058,14 +1058,16 @@
     } catch (e) { /* cross-origin host: wait for init */ }
 
     post('hello', { sdkVersion: SDK_VERSION, protocol: PROTOCOL });
-    // Tapping anywhere in the widget brings its window to the front. Escape closes the board's menus. Any key, at most
-    // once in 30 seconds, tells the board someone is there: an urgent update waits for 10 minutes with no touch or key.
-    var keyAt = 0;
+    // Tapping anywhere in the widget brings its window to the front. Escape closes the board's menus. Any key or turn of
+    // the wheel, at most once in 30 seconds each, tells the board someone is there: an urgent update waits for 10 minutes
+    // with no touch, key, or wheel.
+    var keyAt = 0, wheelAt = 0;
     window.addEventListener('pointerdown', function () { post('activate'); }, true);
     window.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !emojiLayer) post('key', { key: 'Escape' });
       else if (Date.now() - keyAt > 30000) { keyAt = Date.now(); post('key', {}); }
     }, true);
+    window.addEventListener('wheel', function () { if (Date.now() - wheelAt > 30000) { wheelAt = Date.now(); post('key', {}); } }, { capture: true, passive: true });
     // No browser menu on a right-click or a long press, as on the board. Links and text boxes keep it, even inside a web
     // component. So does Developer mode, for Inspect. A widget can still listen for 'contextmenu' to show a menu of its
     // own.

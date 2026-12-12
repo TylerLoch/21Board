@@ -33,7 +33,7 @@
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
   const APP_VERSION = '2026.12.11-4';
-  const APP_BUILD = '0cb03254';
+  const APP_BUILD = 'ae791bf8';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -1415,7 +1415,7 @@
   //     itself when the app next starts with no other 21Board tab or app open (launchUpdate), or when the app is seen
   //     again after an hour out of sight with nothing going on (back). Never in the middle of a lesson;
   //   - an urgent copy (sw.js URGENT_BELOW, newer than APP_VERSION) installs itself sooner, with no message first: once
-  //     the app in sight has gone 10 minutes with no touch, click, or key, with nothing going on (quiet);
+  //     the app in sight has gone 10 minutes with no touch, click, key, or wheel, with nothing going on (quiet);
   //   - a window open 3 days or more, with a copy waiting, says so once, in sight (nudge): "A new version of … is
   //     ready." with Update;
   //   - a window that is wrong until it starts again says so at once, in sight (owed): it runs another build than its
@@ -1434,7 +1434,7 @@
   var UPDATE_WAITS = { away: UPDATE_AWAY_MS, old: UPDATE_OLD_MS, idle: UPDATE_IDLE_MS, tick: UPDATE_TICK_MS };
   window.__board21 = { updateWaits: UPDATE_WAITS };
   var updating = false, restarting = false;
-  // The last touch, click, or key: on the app, in its widget (its 'activate' and 'key'), or the app seen again.
+  // The last touch, click, key, or wheel: on the app, in its widget (its 'activate' and 'key'), or the app seen again.
   var touchedAt = Date.now();
   function touched() { touchedAt = Date.now(); }
   // Is release a older than release b, as board.js olderRelease tells? A date and a counter, such as 2026.12.11-16,
@@ -1616,7 +1616,7 @@
       if (!urgent || !S.update || updating || restarting || document.visibilityState !== 'visible' || !untouched()) return;
       inTheWay(true).then(function (busy) { if (!busy && urgent && S.update && !updating && untouched()) applyUpdate(); });
     };
-    ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, touched, true); });
+    ['pointerdown', 'keydown', 'wheel'].forEach(function (t) { document.addEventListener(t, touched, { capture: true, passive: true }); });
     document.addEventListener('visibilitychange', function () {
       tick = Date.now();
       if (document.visibilityState !== 'visible') { if (!hiddenAt) hiddenAt = Date.now(); return; }
