@@ -85,6 +85,21 @@ const errorTail = lines => {
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   const logOf = async job => readLog(await gh(`repos/${repo}/actions/jobs/${job.id}/logs`, { text: true, quiet: true }) || '');
   let jobs = await jobsOf(run);
+  // The run that tested the same files, as tools/ci-tested.js named it: in the quick job's log, or else in its note on
+  // the run's page. Its address, its id, and the line that says why.
+  const testedBy = async (quick, lines) => {
+    const RUN = /(\S+\/actions\/runs\/(\d+))/;
+    const at = lines.findIndex(s => s.startsWith('Already tested: ') && RUN.test(s));
+    let text = at >= 0 ? lines.slice(at, at + 2).join('\n') : '';
+    if (!text) {
+      const notes = await gh(`repos/${repo}/check-runs/${quick.id}/annotations`, { quiet: true }) || [];
+      text = (notes.find(a => a.title === 'Already tested' && RUN.test(a.message)) || {}).message || '';
+    }
+    const m = RUN.exec(text);
+    if (!m) return null;
+    const why = text.replace(m[1], '').split('\n').map(s => s.trim()).find(s => s.includes(' had the same files')) || '';
+    return { url: m[1], id: m[2], why };
+  };
   // The quick checks run first. If they failed, the parts never started. If GitHub had tested the same files, the parts
   // skipped, and the run that tested them has the results. That run may have skipped too, so follow a few.
   for (let hops = 0; ; hops++) {
@@ -101,10 +116,16 @@ const errorTail = lines => {
       for (const s of from < 0 ? errorTail(lines) : lines.slice(from, to < 0 ? undefined : to + 1)) console.log('    ' + s.slice(0, 300));
       process.exit(1);
     }
-    const m = lines.map(s => /^Already tested: (\S+\/actions\/runs\/(\d+))/.exec(s)).find(Boolean);
-    if (!m || hops === 5) break;
-    console.log(`Already tested, with the same files: ${m[1]}`);
-    run = await gh(`repos/${repo}/actions/runs/${m[2]}`);
+    // The parts skip only when GitHub had tested the same files.
+    const parts = jobs.filter(j => j !== quick);
+    if (!parts.length || parts.some(j => j.conclusion !== 'skipped') || hops === 5) break;
+    const tested = await testedBy(quick, lines);
+    if (!tested) {
+      console.log(`The parts skipped, since GitHub had tested these files. Its log couldn’t be read: ${quick.html_url}`);
+      process.exit(1);
+    }
+    console.log(`Already tested: ${tested.url}` + (tested.why ? '\n' + tested.why : ''));
+    run = await gh(`repos/${repo}/actions/runs/${tested.id}`);
     jobs = await jobsOf(run);
   }
 
@@ -151,7 +172,7 @@ const errorTail = lines => {
       }
     }
   }
-  console.log(`\n${passed} passed, ${failed} failed. The longest part took ${mins(longest)}. ${run.html_url}`);
+  console.log(`\n${passed} passed, ${failed} failed.${longest ? ` The longest part took ${mins(longest)}.` : ''} ${run.html_url}`);
   if (run.conclusion === 'cancelled') console.log('The run was stopped. A newer push stops an older run.');
 
   // Only this run's times, so a suite renamed or removed leaves no old time behind.
