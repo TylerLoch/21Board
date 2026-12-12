@@ -19,7 +19,7 @@ async function typeNote(p, ik, text) {
 }
 async function addNames(p, ik, names = NAMES) {
   const f = frame(p, ik);
-  if (!await f.locator('#list').isVisible()) await f.locator('#go').click();   // (a new Name Picker opens on its list; else "Add names" opens it)
+  if (!await f.locator('#list').isVisible()) await f.locator('#go').click();   // (a new Picker opens on its list; else "Make a list" opens it)
   await f.locator('#list').fill(names.join('\n'));
   await f.locator('#done').click();
   await wait(p, 400);
@@ -457,7 +457,7 @@ SCENES['w-todo-search'] = async () => {
   await ctx.close();
 };
 
-// ---- 4b. w-name-picker-groups.jpg: the guide's eight names in two groups, beside the wheel in the Name Picker's card.
+// ---- 4b. w-name-picker-groups.jpg: the guide's eight names in two groups, beside the wheel in the Picker's card.
 SCENES['w-name-picker-groups'] = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'name-picker');

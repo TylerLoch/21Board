@@ -158,8 +158,8 @@ self.BOARD21_WIDGETS = [
   },
   {
     id: 'name-picker',
-    name: 'Name Picker',
-    description: 'Pick names at random, or make groups and brackets.',
+    name: 'Picker',
+    description: 'Pick names or anything else at random, or make groups and brackets.',
     version: '2.0.0',
     entry: 'widgets/name-picker/index.html',
     // (One file for each pick style, and for each of Versus's looks: the page loads them all.)

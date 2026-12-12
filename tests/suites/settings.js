@@ -1821,7 +1821,7 @@ module.exports = T => {
     await pinned();
     const r1 = await rows(), line = await B(() => (document.querySelector('#settings #grp-pinned > .hint') || {}).textContent);
     ok(g1 && g1.first === 'Classroom' && g1.value === '3 pins' && !g1.sub, `1. Settings › Classroom: Pinned first, “3 pins”, and no “On all your devices.” (${JSON.stringify(g1)})`);
-    ok(line === 'They open from the top of the Widget Picker.' && r1.map(r => r.line).join(' | ') === 'Name Picker · Closed | Name Picker · On another page | Name Picker · Open' && r1.every(r => r.no === 'no')
+    ok(line === 'They open from the top of the Widget Picker.' && r1.map(r => r.line).join(' | ') === 'Picker · Closed | Picker · On another page | Picker · Open' && r1.every(r => r.no === 'no')
       && r1[0].btns.map(b => b[0]).join() === 'Rename…,Unpin' && r1[0].btns[0][1] === 'Rename Period 1' && r1[0].btns[1][1] === 'Unpin Period 1',
       `1. open: its line, three rows in order, Closed, On another page, and Open, each name not translated, with Rename… and Unpin named for screen readers (${JSON.stringify(r1)})`);
 
@@ -1859,8 +1859,8 @@ module.exports = T => {
     await page.locator('#modal.open .btn', { hasText: /^Unpin$/ }).click(); await page.waitForTimeout(800);
     const g4 = await gone(), e4 = await entries();
     ok(q.t === 'Unpin “Period 2”?' && q.m === 'You can bring it back from Settings for 30 days.' && q.b.join() === 'Unpin,Cancel' && still, `4. the question: “Unpin “Period 2”?” and its line, with Unpin and Cancel; Cancel changes nothing (${JSON.stringify(q)})`);
-    ok(!(await heard(page)).length && g4.length === 1 && g4[0].line === 'Name Picker · Unpinned today' && g4[0].btn === 'Bring back' && g4[0].label === 'Bring back Period 2' && g4[0].focus && !(await pinWins(W2)).length && e4.length === 1 && (e4[0].names || []).join() === 'Ava2,Ben2,Cy2',
-      `4. Unpin: no toast; Recently unpinned shows “Name Picker · Unpinned today” with Bring back, and the keyboard is on it; page 2 has no window of it; an entry holds its names (${JSON.stringify(g4)}; ${JSON.stringify(e4)})`);
+    ok(!(await heard(page)).length && g4.length === 1 && g4[0].line === 'Picker · Unpinned today' && g4[0].btn === 'Bring back' && g4[0].label === 'Bring back Period 2' && g4[0].focus && !(await pinWins(W2)).length && e4.length === 1 && (e4[0].names || []).join() === 'Ava2,Ben2,Cy2',
+      `4. Unpin: no toast; Recently unpinned shows “Picker · Unpinned today” with Bring back, and the keyboard is on it; page 2 has no window of it; an entry holds its names (${JSON.stringify(g4)}; ${JSON.stringify(e4)})`);
 
     // 5. Bring back.
     await hear(page);

@@ -402,13 +402,13 @@ module.exports = T => {
     await closeAll();
     await openMenu(NP); await page.click('#menu [data-act="pin"]'); await page.waitForSelector('#modal.open input');
     const box = await B(() => { const f = document.querySelector('#modal.open input'); return { v: f.value, all: f.selectionStart === 0 && f.selectionEnd === f.value.length, max: f.maxLength, title: (document.getElementById('modal-title') || {}).textContent }; });
-    ok(box.v === 'Name Picker' && box.all && box.max === 40, `1. the Pin box's field says “Name Picker”, all of it selected, up to 40 characters (${JSON.stringify(box)})`);
+    ok(box.v === 'Picker' && box.all && box.max === 40, `1. the Pin box's field says “Picker”, all of it selected, up to 40 characters (${JSON.stringify(box)})`);
     ok(box.title === 'Pin this widget with its settings?', `1. the Pin box asks “Pin this widget with its settings?” (“${box.title}”)`);
     await hear(page);
     await pinBox('Period 3');
     const p3 = await pinOf(NP);
     const title = await B(ik => { const l = document.querySelector(`.win[data-ikey="${ik}"] .win-label`); return { icon: !!l.querySelector('.pin-icon svg'), name: l.querySelector('.name').textContent, no: l.querySelector('.name').getAttribute('translate'), num: l.querySelector('.num').textContent, aria: l.getAttribute('aria-label') }; }, NP);
-    ok((await heard(page)).includes('“Period 3” is pinned to the Widget Picker.') && !!p3 && title.icon && title.name === 'Period 3' && title.no === 'no' && title.num === '' && title.aria === 'Period 3, pinned Name Picker, window menu',
+    ok((await heard(page)).includes('“Period 3” is pinned to the Widget Picker.') && !!p3 && title.icon && title.name === 'Period 3' && title.no === 'no' && title.num === '' && title.aria === 'Period 3, pinned Picker, window menu',
       `1. Pin: “Period 3” is pinned to the Widget Picker.; the title shows the pin icon and “Period 3”, no number (${JSON.stringify(title)}; ${(await heard(page)).join(' | ')})`);
     const st1 = await stored();
     ok(await shows(NP, 3) && !st1.some(k => /^(data|conf):\d+:name-picker:1$/.test(k)) && st1.some(k => /^pdata:name-picker:\d+$/.test(k)), '1. the window still shows its names, and its own content moved into the pin (no data: or conf: record of its own)');
@@ -426,8 +426,8 @@ module.exports = T => {
         above: (line - textBottom) / ui, below: first ? (first.getBoundingClientRect().top - line) / ui : null, npBadge: !!P.querySelector('[data-widget="name-picker"] .badge') };
     });
     ok(sec.head && /Pinned/.test(sec.title || '') && sec.edit === 'Edit' && sec.editLabel === 'Edit pinned widgets', `2. the Pinned header with Edit (${JSON.stringify([sec.title, sec.edit, sec.editLabel])})`);
-    ok(t2.length === 1 && t2[0].name === 'Period 3' && t2[0].wid === P3 && !t2[0].widget && t2[0].badge === '1' && t2[0].badgeLabel === '1 open' && t2[0].desc === 'Name Picker' && t2[0].no === 'no' && !sec.npBadge,
-      `2. one tile, “Period 3”, with data-pin and no data-widget, its badge 1 (“1 open”), described as Name Picker, its name not translated; the Name Picker tile has no badge (${JSON.stringify(t2)})`);
+    ok(t2.length === 1 && t2[0].name === 'Period 3' && t2[0].wid === P3 && !t2[0].widget && t2[0].badge === '1' && t2[0].badgeLabel === '1 open' && t2[0].desc === 'Picker' && t2[0].no === 'no' && !sec.npBadge,
+      `2. one tile, “Period 3”, with data-pin and no data-widget, its badge 1 (“1 open”), described as Picker, its name not translated; the Picker tile has no badge (${JSON.stringify(t2)})`);
     ok(sec.band === sec.tb && Math.abs(sec.above - 14) <= 2 && Math.abs(sec.below - 14) <= 2, `2. the band is the title bars' color, and the space from the name to the line and from the line to the first widget icon are each 14 px (${JSON.stringify([sec.band, sec.tb, sec.above, sec.below])})`);
     const k2 = await ink();
     ok(inkOk(k2), `2. “Pinned” and Edit read 4.5:1 or more on the band (light, Blue: ${inkSays(k2)})`);
@@ -459,7 +459,7 @@ module.exports = T => {
     const k4 = await keys();
     await openPicker(); await tapPin('Period 3');
     const reopened = await B(ik => !!(window.__board21.state.insts.get(ik) || {}).open, `name-picker:${PIN_N + 7}`);
-    ok(k4.includes('name-picker:2') && reopened, `4. the Name Picker tile opens a new regular window, “Name Picker 2” (1 is still taken), and the Period 3 tile opens the closed one of it (${k4.join(', ')}; ${reopened})`);
+    ok(k4.includes('name-picker:2') && reopened, `4. the Picker tile opens a new regular window, “Picker 2” (1 is still taken), and the Period 3 tile opens the closed one of it (${k4.join(', ')}; ${reopened})`);
     await B(ik => window.__board21.closeWin(ik, { quiet: true }), `name-picker:${PIN_N + 7}`); await page.waitForTimeout(400);
 
     // 5. Another page: Period 3 there, a name added, back on page 1.
@@ -496,7 +496,7 @@ module.exports = T => {
     await openPicker(); await page.click('#panel [data-widget="name-picker"]'); await page.waitForTimeout(900);
     const k7b = await keys();
     ok(still && !k7.includes(NP) && moved.length === 2 && p3title === 'Period 3' && k7.includes('name-picker:2') && k7b.includes(NP) && await shows(moved[0], 4),
-      `7. with a second tab open nothing moves; at the next start alone, Period 3's windows take numbers from ${PIN_N}, still titled Period 3; Name Picker 2 stays 2, and the tile opens “Name Picker” (number 1) (${still}; ${k7.join(', ')}; ${k7b.join(', ')})`);
+      `7. with a second tab open nothing moves; at the next start alone, Period 3's windows take numbers from ${PIN_N}, still titled Period 3; Picker 2 stays 2, and the tile opens “Picker” (number 1) (${still}; ${k7.join(', ')}; ${k7b.join(', ')})`);
     await B(() => window.__board21.closeWin('name-picker:1', { quiet: true })); await page.waitForTimeout(400);
     const P3ik = moved[0];
     // Two tabs starting at once.
@@ -596,8 +596,8 @@ module.exports = T => {
     await openPicker(); const noSec = !await page.locator('#panel .pin-sec').count(); await closeAll();
     await openSettings(page); const noGroup = !await page.locator('#settings [data-act="group"][data-val="pinned"]').count(); await closeAll();
     const noEntry = !(await stored()).some(k => k.startsWith('unpinned:'));
-    ok(/Its other windows closed\.$/.test(said11) && kept === 'Name Picker' && noSec && noGroup && noEntry && await allWins(p4.wid) === 0 && n11 > 2,
-      `11. Unpin from a window: no question, “${said11}”; the window stays, titled Name Picker; the Pinned section and Settings' Pinned group are gone; nothing in Recently unpinned (${kept}; ${noSec}, ${noGroup}, ${noEntry})`);
+    ok(/Its other windows closed\.$/.test(said11) && kept === 'Picker' && noSec && noGroup && noEntry && await allWins(p4.wid) === 0 && n11 > 2,
+      `11. Unpin from a window: no question, “${said11}”; the window stays, titled Picker; the Pinned section and Settings' Pinned group are gone; nothing in Recently unpinned (${kept}; ${noSec}, ${noGroup}, ${noEntry})`);
     await page.click(`.win[data-ikey="${P3ik}"] .win-label`); await page.click('#menu [data-id="edit"]');
     await frame(P3ik).locator('#list').fill('Ava\nBen\nCy\nDee\nEli'); await frame(P3ik).locator('#done').click(); await page.waitForTimeout(800);
     await page.locator('.toast', { hasText: 'is unpinned.' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(1500);

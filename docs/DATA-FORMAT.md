@@ -681,8 +681,8 @@ release shows a card it doesn't know, such as Nurse, as Classwork on First and F
 one as Classwork on First and Free choice on Then, and drops it from `recent`, `pairs`, `choices`, and `undo`. A Task
 Timer activity saved with one keeps its name and emoji.
 
-The Name Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made
-it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
+The Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made it
+finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
 until then, so no window gives away a pick before its show ends.
 
 The Task Timer saves `{ totalMode, totalMinutes, tasks, activeIndex, secondsLeft, running, endsAt, alarm, undo }`, with
@@ -927,7 +927,7 @@ defaults. CCSD21's dates come from `widgets/ccsd21.js` and are never saved, and 
 key. An older 21Board shows the plain month with Sunday first, and leaves the marks and imports as they are. A setting
 changed there drops `background` and `colors`, so the Calendar reads as Off.
 
-The Name Picker (`name-picker`) saves
+The Picker (`name-picker`) was called Name Picker until December 2026. Nothing it saves changed. It saves
 `{ names, left, picked, pickId, current, versusLook, groups, groupId, bracket, bracketId, absent }`. `names` is the list, once
 for each student. `left` is who is still to go in a round of No repeats, or `null` for everyone. `picked` is the last
 pick, 1 to 6 names, and `pickId` changes with every pick. `current` is `picked[0]`, for releases before several winners.

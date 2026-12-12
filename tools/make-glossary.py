@@ -83,11 +83,11 @@ add(C, 'team', 'equipo', 'команда', 'команда', ['HB-ES p38', 'HB-R
 add(C, 'turn', 'turno', 'ход; очередь', 'хід; черга', [],
     '"Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Tomar turnos", "По очереди", "По черзі".')
 add(C, 'absent (out today)', 'ausente', 'отсутствует; отсутствующие', 'немає; відсутні', [],
-    'In Name Picker\'s Absent…, a word under one student\'s name must fit anyone: es "Ausente", ru the verb "Отсутствует", uk "Немає", as at roll call ("відсутній" and "відсутня" have a gender). Plurals have none: "Ausentes…", "Отсутствующие…", "Відсутні…". "2 absent": "2 ausentes", "Отсутствуют: 2", "Відсутніх: 2". "Tap who\'s absent", to the teacher: "Toca a los ausentes", "Отметьте отсутствующих", "Позначте відсутніх".')
+    'In Picker\'s Absent…, a word under one student\'s name must fit anyone: es "Ausente", ru the verb "Отсутствует", uk "Немає", as at roll call ("відсутній" and "відсутня" have a gender). Plurals have none: "Ausentes…", "Отсутствующие…", "Відсутні…". "2 absent": "2 ausentes", "Отсутствуют: 2", "Відсутніх: 2". "Tap who\'s absent", to the teacher: "Toca a los ausentes", "Отметьте отсутствующих", "Позначте відсутніх".')
 add(C, 'winner', 'ganador; ganadora', 'победитель; победительница', 'переможець; переможниця', [],
     'Gendered in all three, and the board does not know a name\'s gender. Prefer a verb: "{name} wins" as "¡Gana {name}!", "Побеждает {name}!", "Перемагає {name}!". Ukrainian puts names in the vocative when you speak to someone ("Аню"); a name the teacher typed cannot be inflected, so avoid direct address with a name.')
 add(C, 'name / names', 'nombre; nombres', 'имя; имени; имён', 'ім’я; імені; імен', [],
-    'ru 1 имя, 2 имени, 5 имён; uk 1 ім’я, 2 імені, 5 імен. "Pick a name": "Elegir un nombre", "Выбрать имя", "Вибрати ім’я".')
+    'ru 1 имя, 2 имени, 5 имён; uk 1 ім’я, 2 імені, 5 імен. "8 names": "8 nombres", "8 имён", "8 імен".')
 add(C, 'grade (school level)', 'grado', 'класс', 'клас', ['CAL-ES p2', 'ADM3-ES p1', 'CAL-RU p2', 'CAL-UK p2'],
     'Ordinals: es "3.er grado", "2.º grado" (Amplify style); ru "3-й класс"; uk "3-й клас". District: "Grados 1-8", "1-8 классы", "1–8 класи".')
 add(C, 'kindergarten', 'kínder', 'подготовительный класс', 'підготовчий клас', ['CAL-ES p2', 'CAL-RU p2', 'CAL-UK p2'],
@@ -158,13 +158,13 @@ add(C, 'reset', 'Restablecer', 'Сбросить', 'Скинути', [],
 add(C, 'undo', 'Deshacer', 'Отменить', 'Скасувати', [],
     'uk "Скасувати" is also "Cancel"; if both sit on one screen, make Cancel "Закрити" or rephrase. Avoid "Відмінити" (a Russism in this sense). Said after it happens: "Se deshizo el cambio", "Отменено", "Скасовано". The button stays "Deshacer".')
 add(C, 'cancel', 'Cancelar', 'Отмена', 'Скасувати', [], '')
-add(C, 'start over', 'Empezar de nuevo', 'Начать заново', 'Почати знову', [], 'Name Picker, Zones, Task Timer, and First/Then "Start over".')
+add(C, 'start over', 'Empezar de nuevo', 'Начать заново', 'Почати знову', [], 'Picker, Zones, Task Timer, and First/Then "Start over".')
 add(C, 'tap', 'tocar; Toca', 'нажать; Нажми; Нажмите', 'натиснути; Натисни; Натисніть', [],
     'One student: "Toca", "Нажми", "Натисни". The teacher, or anyone at a mouse: "Toca", "Нажмите", "Натисніть". The whole class: "Toquen", "Нажмите", "Натисніть". Not Spain\'s "Pulsa". A title tooltip shows only with a mouse, so it takes the teacher form: "Toca para lanzar", "Нажмите, чтобы бросить", "Натисніть, щоб кинути". Notes too: "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". Phones say "Коснитесь" and "Торкніться"; children know "нажми" and "натисни" better.')
 add(C, 'press (a key)', 'Presiona', 'Нажми', 'Натисни', [],
     '"Press = to work it out.": "Presiona = para resolver la operación.", "Нажми =, чтобы решить.", "Натисни =, щоб розв’язати." On-screen buttons still take "Toca" (see tap).')
 add(C, 'edit', 'editar', 'изменить', 'змінити', [],
-    '"Tap to edit": "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". ru "редактировать" and uk "редагувати" are longer and bookish. "Edit schedule": "Editar horario", "Изменить расписание", "Змінити розклад". "Edit names": "Editar nombres", "Изменить имена", "Змінити імена".')
+    '"Tap to edit": "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". ru "редактировать" and uk "редагувати" are longer and bookish. "Edit schedule": "Editar horario", "Изменить расписание", "Змінити розклад". "Edit list": "Editar lista", "Изменить список", "Змінити список".')
 add(C, 'type (text)', 'escribir; Escribe', 'написать; Напишите', 'написати; Напишіть', [],
     '"Type a note…": "Escribe una nota…", "Напишите заметку…", "Напишіть нотатку…". All three say write, as apps do. Not es "teclear". ru "Введите" is bookish.')
 add(C, 'clear (empty it)', 'borrar; borrada', 'очистить; очищена', 'очистити; очищено', [],
@@ -176,7 +176,7 @@ add(C, 'time left', 'quedan; restante', 'осталось', 'залишилос�
 add(C, 'running; paused (a timer\'s state)', 'en marcha; en pausa', 'идёт; на паузе', 'триває; на паузі', [],
     'Inside a window. The title bar\'s Running and Paused stay English. Not the Pause button: "Pausar", "Пауза", "Пауза".')
 add(C, 'add (to a list)', 'agregar', 'добавить', 'додати', [],
-    'Not the math "sumar", "сложить" (see plus; add). "Add activity": "Agregar actividad", "Добавить занятие", "Додати заняття". "Add names": "Agregar nombres", "Добавить имена", "Додати імена". Mexico "agregar", not "añadir".')
+    'Not the math "sumar", "сложить" (see plus; add). "Add activity": "Agregar actividad", "Добавить занятие", "Додати заняття". Mexico "agregar", not "añadir".')
 add(C, 'delete', 'Eliminar', 'Удалить', 'Видалити', [], 'A ✕ that removes a row.')
 add(C, 'To Do (a list)', 'Pendientes', 'Список дел', 'Список справ', [],
     'To Do\'s list, for screen readers. The widget\'s name stays English in the Widget Picker.')
@@ -492,15 +492,17 @@ add(C, 'rolled (what the dice show)', 'salió; salieron', 'выпало', 'ви�
     'Said after a roll: "Salió 4", "Salieron 3, 5. Suma: 8"; "Выпало: 3, 5. Сумма: 8"; "Випало: 3, 5. Сума: 8". es: the verb agrees with the number of dice, with no article, so it also works for a list. ru and uk: no gender, and no noun after the number.')
 add(C, 'rolling (a die in the air)', 'rodando', 'катится', 'котиться', [], 'Screen reader name of a die before it lands.')
 add(C, 'total (dice sum)', 'Suma; total', 'Сумма', 'Сума', ['ADM3-ES p3'], 'uk has one м. Amplify: "cantidad total".')
-add(C, 'shuffle', 'Mezclar', 'Перемешать', 'Перемішати', [], 'Name Picker "Shuffle again": "Mezclar otra vez", "Перемешать снова", "Перемішати знову".')
+add(C, 'shuffle', 'Mezclar', 'Перемешать', 'Перемішати', [], 'Picker "Shuffle again": "Mezclar otra vez", "Перемешать снова", "Перемішати знову".')
+add(C, 'list (to pick from)', 'lista', 'список', 'список', [],
+    'Picker\'s list, often a class list. "Make a list": "Hacer una lista", "Составить список", "Скласти список". "One per line": "Uno por línea", "По одному в строке", "По одному в рядку". "The list": "La lista", "Список", "Список". "To pick from" has no short noun, so es, ru, and uk say options: "Versus needs 2 to pick from": "Versus necesita 2 opciones", "Для поединка нужно 2 варианта", "Для поєдинку потрібно 2 варіанти". The widget\'s name, Picker, stays English, as every widget\'s does.')
 add(C, 'bracket (tournament)', 'torneo', 'турнир', 'турнір', [],
-    'Name Picker\'s Bracket. Kids know the tournament word, not the chart\'s ("cuadro de eliminatorias", "турнирная сетка", "турнірна сітка"). "Make a bracket": "Hacer un torneo", "Устроить турнир", "Влаштувати турнір".')
+    'Picker\'s Bracket. Kids know the tournament word, not the chart\'s ("cuadro de eliminatorias", "турнирная сетка", "турнірна сітка"). "Make a bracket": "Hacer un torneo", "Устроить турнир", "Влаштувати турнір".')
 add(C, 'match (in a bracket)', 'partido', 'матч', 'матч', [],
     '"1 match left": "Queda 1 partido", "Остался 1 матч", "Залишився 1 матч". ru 1 матч, 2 матча, 5 матчей; uk 1 матч, 2 матчі, 5 матчів.')
 add(C, 'spin (the wheel\'s button)', 'GIRAR', 'КРУТИ', 'КРУТИ', [],
     'In capitals, 5 letters at most. "Tap SPIN to pick": "Toca GIRAR para elegir", "Нажми КРУТИ, чтобы выбрать", "Натисни КРУТИ, щоб вибрати".')
 add(C, 'picked (a result)', 'salió; salieron', 'выбрано', 'вибрано', [],
-    'The raffle verb in Spanish ("Salió: Ana"), as in rolled. ru and uk use a colon and the neuter, so no gender: "Выбрано: Аня, Лео". As a heading, ru "Выбрано", uk "Вибрані". "Everyone has been picked": "Ya salieron todos los nombres", "Все уже выбраны", "Усіх уже вибрано". es keeps "los nombres": a bare "todos" reads as people leaving.')
+    'The raffle verb in Spanish ("Salió: Ana"), as in rolled. ru and uk use a colon and the neuter, so no gender: "Выбрано: Аня, Лео". As a heading, ru "Выбрано", uk "Вибрані". "All picked": "Ya se eligieron todos", "Все уже выбраны", "Усі вже вибрані". es avoids "salieron todos", which reads as people leaving.')
 add(C, 'versus (two names face to face)', 'contra', 'поединок', 'поєдинок', [],
     '"Ava versus Leo": "Ava contra Leo", but "Поединок: Ава и Лео", "Поєдинок: Ава і Лео". "против" and "проти" take the genitive, which a typed name can\'t follow.')
 add(C, 'move on (to the next round)', 'avanzar', 'проходит дальше', 'проходить далі', [],

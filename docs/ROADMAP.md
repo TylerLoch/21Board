@@ -64,7 +64,7 @@ Next:
 ## 21Board apps
 
 Done:
-- 21Timer, Weather, Calculator, and Name Picker as apps of their own, with the title bar, the tab or the strip,
+- 21Timer, Weather, Calculator, and Picker as apps of their own, with the title bar, the tab or the strip,
   Settings on the back, a mini window, and themes.
 
 Next:

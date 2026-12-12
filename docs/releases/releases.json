@@ -217,5 +217,6 @@
 {"v": "2026.12.12-1", "s": "the Player shows captions unless you turn them off, and you can pick how long the Timer and Task Timer ring", "k": "new"},
 {"v": "2026.12.12-2", "s": "every window gets a firm edge, and an empty page shows one line you can tap to open the Widget Picker", "k": "better"},
 {"v": "2026.12.12-3", "s": "you can mark who's absent in the Name Picker, and its picks, groups, and brackets leave them out until tomorrow", "k": "new"},
-{"v": "2026.12.12-4", "s": "a new Reduce motion switch in Settings turns off animations on the board and every widget, on all your devices", "k": "new"}
+{"v": "2026.12.12-4", "s": "a new Reduce motion switch in Settings turns off animations on the board and every widget, on all your devices", "k": "new"},
+{"v": "2026.12.12-5", "s": "the Name Picker is now Picker, and picks from any list, such as spelling words or class jobs", "k": "better"}
 ]

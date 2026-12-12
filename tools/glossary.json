@@ -85,7 +85,7 @@
   "ru": "отсутствует; отсутствующие",
   "uk": "немає; відсутні",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "In Name Picker's Absent…, a word under one student's name must fit anyone: es \"Ausente\", ru the verb \"Отсутствует\", uk \"Немає\", as at roll call (\"відсутній\" and \"відсутня\" have a gender). Plurals have none: \"Ausentes…\", \"Отсутствующие…\", \"Відсутні…\". \"2 absent\": \"2 ausentes\", \"Отсутствуют: 2\", \"Відсутніх: 2\". \"Tap who's absent\", to the teacher: \"Toca a los ausentes\", \"Отметьте отсутствующих\", \"Позначте відсутніх\"."
+  "note": "In Picker's Absent…, a word under one student's name must fit anyone: es \"Ausente\", ru the verb \"Отсутствует\", uk \"Немає\", as at roll call (\"відсутній\" and \"відсутня\" have a gender). Plurals have none: \"Ausentes…\", \"Отсутствующие…\", \"Відсутні…\". \"2 absent\": \"2 ausentes\", \"Отсутствуют: 2\", \"Відсутніх: 2\". \"Tap who's absent\", to the teacher: \"Toca a los ausentes\", \"Отметьте отсутствующих\", \"Позначте відсутніх\"."
  },
  {
   "en": "winner",
@@ -101,7 +101,7 @@
   "ru": "имя; имени; имён",
   "uk": "ім’я; імені; імен",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "ru 1 имя, 2 имени, 5 имён; uk 1 ім’я, 2 імені, 5 імен. \"Pick a name\": \"Elegir un nombre\", \"Выбрать имя\", \"Вибрати ім’я\"."
+  "note": "ru 1 имя, 2 имени, 5 имён; uk 1 ім’я, 2 імені, 5 імен. \"8 names\": \"8 nombres\", \"8 имён\", \"8 імен\"."
  },
  {
   "en": "grade (school level)",
@@ -421,7 +421,7 @@
   "ru": "Начать заново",
   "uk": "Почати знову",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Name Picker, Zones, Task Timer, and First/Then \"Start over\"."
+  "note": "Picker, Zones, Task Timer, and First/Then \"Start over\"."
  },
  {
   "en": "tap",
@@ -445,7 +445,7 @@
   "ru": "изменить",
   "uk": "змінити",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Tap to edit\": \"Toca para editar\", \"Нажмите, чтобы изменить\", \"Натисніть, щоб змінити\". ru \"редактировать\" and uk \"редагувати\" are longer and bookish. \"Edit schedule\": \"Editar horario\", \"Изменить расписание\", \"Змінити розклад\". \"Edit names\": \"Editar nombres\", \"Изменить имена\", \"Змінити імена\"."
+  "note": "\"Tap to edit\": \"Toca para editar\", \"Нажмите, чтобы изменить\", \"Натисніть, щоб змінити\". ru \"редактировать\" and uk \"редагувати\" are longer and bookish. \"Edit schedule\": \"Editar horario\", \"Изменить расписание\", \"Змінити розклад\". \"Edit list\": \"Editar lista\", \"Изменить список\", \"Змінити список\"."
  },
  {
   "en": "type (text)",
@@ -493,7 +493,7 @@
   "ru": "добавить",
   "uk": "додати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Not the math \"sumar\", \"сложить\" (see plus; add). \"Add activity\": \"Agregar actividad\", \"Добавить занятие\", \"Додати заняття\". \"Add names\": \"Agregar nombres\", \"Добавить имена\", \"Додати імена\". Mexico \"agregar\", not \"añadir\"."
+  "note": "Not the math \"sumar\", \"сложить\" (see plus; add). \"Add activity\": \"Agregar actividad\", \"Добавить занятие\", \"Додати заняття\". Mexico \"agregar\", not \"añadir\"."
  },
  {
   "en": "delete",
@@ -2013,7 +2013,15 @@
   "ru": "Перемешать",
   "uk": "Перемішати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Name Picker \"Shuffle again\": \"Mezclar otra vez\", \"Перемешать снова\", \"Перемішати знову\"."
+  "note": "Picker \"Shuffle again\": \"Mezclar otra vez\", \"Перемешать снова\", \"Перемішати знову\"."
+ },
+ {
+  "en": "list (to pick from)",
+  "es": "lista",
+  "ru": "список",
+  "uk": "список",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Picker's list, often a class list. \"Make a list\": \"Hacer una lista\", \"Составить список\", \"Скласти список\". \"One per line\": \"Uno por línea\", \"По одному в строке\", \"По одному в рядку\". \"The list\": \"La lista\", \"Список\", \"Список\". \"To pick from\" has no short noun, so es, ru, and uk say options: \"Versus needs 2 to pick from\": \"Versus necesita 2 opciones\", \"Для поединка нужно 2 варианта\", \"Для поєдинку потрібно 2 варіанти\". The widget's name, Picker, stays English, as every widget's does."
  },
  {
   "en": "bracket (tournament)",
@@ -2021,7 +2029,7 @@
   "ru": "турнир",
   "uk": "турнір",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Name Picker's Bracket. Kids know the tournament word, not the chart's (\"cuadro de eliminatorias\", \"турнирная сетка\", \"турнірна сітка\"). \"Make a bracket\": \"Hacer un torneo\", \"Устроить турнир\", \"Влаштувати турнір\"."
+  "note": "Picker's Bracket. Kids know the tournament word, not the chart's (\"cuadro de eliminatorias\", \"турнирная сетка\", \"турнірна сітка\"). \"Make a bracket\": \"Hacer un torneo\", \"Устроить турнир\", \"Влаштувати турнір\"."
  },
  {
   "en": "match (in a bracket)",
@@ -2045,7 +2053,7 @@
   "ru": "выбрано",
   "uk": "вибрано",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The raffle verb in Spanish (\"Salió: Ana\"), as in rolled. ru and uk use a colon and the neuter, so no gender: \"Выбрано: Аня, Лео\". As a heading, ru \"Выбрано\", uk \"Вибрані\". \"Everyone has been picked\": \"Ya salieron todos los nombres\", \"Все уже выбраны\", \"Усіх уже вибрано\". es keeps \"los nombres\": a bare \"todos\" reads as people leaving."
+  "note": "The raffle verb in Spanish (\"Salió: Ana\"), as in rolled. ru and uk use a colon and the neuter, so no gender: \"Выбрано: Аня, Лео\". As a heading, ru \"Выбрано\", uk \"Вибрані\". \"All picked\": \"Ya se eligieron todos\", \"Все уже выбраны\", \"Усі вже вибрані\". es avoids \"salieron todos\", which reads as people leaving."
  },
  {
   "en": "versus (two names face to face)",
