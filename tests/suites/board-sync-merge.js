@@ -11,8 +11,9 @@ module.exports = T => {
   // (end of classroom features)
 
   // ---- Board Sync merge (section 13d), on one device: its hooks in the board. The two-device scenarios use the Drive fakes.
+  // merge.js shares its runs out over the machine's cores, at most 4. MERGE_THREADS sets another number.
   ['Board Sync merge: the Node test of the merge (tests/merge.js)', async () => {
-    const r = require('child_process').spawnSync(process.execPath, [path.join(TESTS_DIR, 'merge.js')], { encoding: 'utf8', timeout: 25 * 60e3, env: Object.assign({}, process.env, { MERGE_THREADS: process.env.MERGE_THREADS || '2' }) });
+    const r = require('child_process').spawnSync(process.execPath, [path.join(TESTS_DIR, 'merge.js')], { encoding: 'utf8', timeout: 25 * 60e3 });
     const m = /(\d+) passed, (\d+) failed/.exec(r.stdout || '');
     for (const line of String(r.stdout || '').split('\n').filter(l => /✗ FAIL/.test(l))) console.log('   ' + line.trim());
     ok(r.status === 0 && m && +m[2] === 0, `tests/merge.js: ${m ? `${m[1]} passed, ${m[2]} failed` : r.error && r.error.code === 'ETIMEDOUT' ? 'timed out' : 'no result'}${r.status !== 0 && !m ? ': ' + (r.signal ? `(${r.signal}) ` : '') + String(r.stderr || '').slice(0, 400) : ''}`);

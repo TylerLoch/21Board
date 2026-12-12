@@ -1063,7 +1063,8 @@ The *Board Sync* suites play two or three devices sharing a Google Drive folder,
 device is a browser profile of its own. The tests bring files from one device's folder to another's as Google Drive
 would: late, cut short, out of order, or twice, with clocks that disagree. `node tests/merge.js` tests the merge
 itself, `board.js` section 13d, in Node with no browser: the rules, reading device files, and a randomized run of
-devices changing and merging one board. It takes a couple of minutes, and `tests/run.js` runs it as a suite too.
+devices changing and merging one board. It takes about 4 minutes on up to 4 of the machine's cores, and
+`tests/run.js` runs it as a suite too. `MERGE_THREADS` sets another number of cores.
 For a deeper run, `MERGE_LANG` and `MERGE_OLD` make language changes and devices on the older release more common.
 `node tools/test-halves.js` runs the whole of `tests/run.js` as two halves at once, in about 40 minutes, and adds up
 the results. It takes a filter too. It won't start while 15 or more test runs are going.
