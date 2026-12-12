@@ -7,7 +7,8 @@
 <script src="../../sdk/board21.js"></script>
 <script src="words.js"></script>
 <!-- The Timer: the time as big as the window allows, three big buttons, presets while set, and a pause sign in the
-     accent behind the time while paused. At the end, Time's up! in the time's place and 30 seconds of sound. The dial
+     accent behind the time while paused. At the end, Time's up! in the time's place and its sound: once, or for 10 or 30
+     seconds, as Rings for under Sound says. The dial
      pad after the presets opens a keypad beside the time, and End time shows when it ends under the time while it runs.
      Every size comes from the window's own size in layout(), so it fits at any size the board allows, clear of ▦, the
      corner clock, and the padlocks while it fills the board. -->
@@ -117,11 +118,13 @@
   //   endsAt is a wall-clock time while running, so every open copy of 21Board shows the same countdown. endedAt: when its
   //   time ran out, at time's up. startedOn: with Board Sync, the device where Start was tapped (context.ring.device), kept
   //   while it runs and at time's up. undo: the last 20 changes, oldest first, while there are any (Undo, below).
-  // Config (Board21.saveConfig):          { sound: 'beep' | 'chime' | 'bell' | 'marimba' | 'gentle' | 'alarm' | 'off', warn, warnSound, endTime }
+  // Config (Board21.saveConfig):          { sound: 'beep' | 'chime' | 'bell' | 'marimba' | 'gentle' | 'alarm' | 'off', warn, warnSound, endTime, ring }
   //   (older timers saved sound: true/false, read as 'beep'/'off')
+  //   ring: how long the sound rings at time's up (Rings for), 0 for once, 10, or 30 seconds. Missing or anything else
+  //   reads as 10 (ringS).
   //   warn: the warning near the end, in minutes: 0 (Off), 1, 2, or 5. Older timers have none: 1. warnSound: true for a
   //   soft tone as the warning starts, off at first. endTime: true for Ends at … under the time while it runs, off at
-  //   first. Every key is kept, and each is checked when it is read (soundName, warnMin, warnSoundOn, endTimeOn).
+  //   first. Every key is kept, and each is checked when it is read (soundName, warnMin, warnSoundOn, endTimeOn, ringS).
   let state = { duration: 5 * 60000, remaining: 5 * 60000, endsAt: null };
   let undo = [];
   let config = { sound: 'beep' };
@@ -622,10 +625,12 @@
     render();
   }
 
-  // Time's up, seen here as it happens (end: when the time ran out). The title bar pulses, and the board brings the window
-  // to the front. Then the sound, unless none is picked, another device rings it (ringsHere), or it is more than a minute
-  // late, as after a laptop slept.
-  const RING_S = 30, LATE_MS = 60000;
+  // Time's up, seen here as it happens (end: when the time ran out). The title bar pulses, and the board brings the
+  // window to the front. Then the sound, unless none is picked, another device rings it (ringsHere), or it is more than
+  // a minute late, as after a laptop slept. How long it rings (Rings for): once (0), 10, or 30 seconds; 10 when none is
+  // saved. RING_MAX_S: the longest, how long another Timer's ring may go on (rang).
+  const RINGS = [0, 10, 30], RING_WORDS = { 0: 'ring.once', 10: 'ring.ten', 30: 'ring.thirty' }, RING_MAX_S = 30, LATE_MS = 60000;
+  const ringS = () => (RINGS.includes(config.ring) ? config.ring : 10);
   function alertDone(end) {
     if (finishedAlerted) return;
     finishedAlerted = true;
@@ -674,14 +679,14 @@
     out.connect(to || ctx.destination);
     return { at: when, end: when + end, out };
   }
-  // The alarm: the sound, then again and again until RING_S seconds after its start. The first time and the rest go out
-  // through two nodes, so the rest can be called off alone (once: a newer time's up rings) or both (a tap).
-  function addRing(ctx, name, when) {
+  // The alarm: the sound, then again and again until secs seconds after its start (0: once). The first time and the
+  // rest go out through two nodes, so the rest can be called off alone (once: a newer time's up rings) or both (a tap).
+  function addRing(ctx, name, when, secs) {
     const snd = SOUNDS[name], first = addNotes(ctx, snd, when), more = ctx.createGain(), len = first.end - when;
     more.connect(ctx.destination);
     let end = first.end;
-    for (let t = when + len + 0.6; t + len <= when + RING_S; t += len + 0.6) end = addNotes(ctx, snd, t, more).end;
-    return { name, at: when, end, firstEnd: first.end, first: first.out, more };
+    for (let t = when + len + 0.6; t + len <= when + secs; t += len + 0.6) end = addNotes(ctx, snd, t, more).end;
+    return { name, secs, at: when, end, firstEnd: first.end, first: first.out, more };
   }
 
   // Plays a sound once now (picking one in the menu, the warning sound in a copy that didn't set it ahead).
@@ -704,7 +709,7 @@
   // if nobody holds it.
   const LOCK = () => '21Board timer alarm ' + (Board21.context ? (Board21.context.pin || Board21.context.instance) : '');
   let audio = null;    // the sound, from the tap on Start until the alarm has rung
-  let alarm = null;    // the alarm that is set: { name, at, end, firstEnd, first, more } (times on the sound's clock)
+  let alarm = null;    // the alarm that is set: { name, secs, at, end, firstEnd, first, more } (times on the sound's clock)
   let tone = null;     // the warning sound that is set: { at, out }
   let unlock = null;   // lets go of the lock
   const tapped = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
@@ -735,7 +740,7 @@
   function rang(end) {
     ringEnd = end;
     if (RING) RING.postMessage({ kind: 'ring', at: end, id: ME });
-    if (newer && later(newer.at, newer.id, end, ME) && Date.now() - newer.heard < RING_S * 1000) once();
+    if (newer && later(newer.at, newer.id, end, ME) && Date.now() - newer.heard < RING_MAX_S * 1000) once();
   }
   function once() { if (alarm && alarm.more) { alarm.more.disconnect(); alarm.more = null; alarm.end = alarm.firstEnd; } }
   function stopRing(tell) {
@@ -766,7 +771,7 @@
   }
   function setAlarm(name, at) {
     if (alarm) { alarm.first.disconnect(); if (alarm.more) alarm.more.disconnect(); }
-    alarm = name && SOUNDS[name] && audio ? addRing(audio, name, at) : null;
+    alarm = name && SOUNDS[name] && audio ? addRing(audio, name, at, ringS()) : null;
   }
   function setTone(at) {
     if (tone) tone.out.disconnect();
@@ -792,7 +797,7 @@
       if (audio.state === 'suspended' && navigator.userActivation && navigator.userActivation.hasBeenActive) audio.resume().catch(() => {});
       if (running() && left() > 0) {
         if (!here) { if (alarm) setAlarm(null); }
-        else if (!alarm || alarm.name !== name || Math.abs(alarm.at - now - left() / 1000) > 0.5) setAlarm(name, now + left() / 1000);
+        else if (!alarm || alarm.name !== name || alarm.secs !== ringS() || Math.abs(alarm.at - now - left() / 1000) > 0.5) setAlarm(name, now + left() / 1000);
         const W = warnMin() * 60000, at = here && warnSoundOn() && W > 0 && state.duration > W && left() > W ? now + (left() - W) / 1000 : null;
         if (at === null ? tone : !tone || Math.abs(tone.at - at) > 0.5) setTone(at);
       } else if (!running()) {
@@ -981,14 +986,16 @@
   });
 
   // ---- Window menu: Undo (greyed with nothing to undo), Subtract one minute (with more than a minute left), End time,
-  // Sound (a flyout of the alarm sounds, picking one plays it), and the warning near the end, with Warning sound while a
-  // warning and a sound are picked. Sent only when it changes.
+  // Sound (a flyout of the alarm sounds, picking one plays it, then Rings for, greyed under No sound, picking one plays
+  // nothing), and the warning near the end, with Warning sound while a warning and a sound are picked. Sent only when
+  // it changes.
   let menuSig = '';
   function setMenu() {
     const cur = soundName(), w = warnMin(), items = [{ id: 'undo', label: Board21.ui('menu.undo'), disabled: !undo.length }];
     if (canMinus()) items.push({ id: 'minus', label: Board21.ui('menu.minus'), icon: MINUS });
     items.push({ id: 'endtime', label: Board21.ui('menu.endTime'), checked: endTimeOn(), keepOpen: false }, { separator: true });
-    const sounds = Object.keys(SOUNDS).concat('off').map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: cur === k }));
+    const sounds = Object.keys(SOUNDS).concat('off').map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: cur === k }))
+      .concat({ separator: true }, { heading: true, label: Board21.ui('ring') }, RINGS.map(n => ({ id: 'ring:' + n, label: Board21.ui(RING_WORDS[n]), checked: ringS() === n, disabled: cur === 'off' })));
     items.push({ id: 'sound', label: Board21.ui('sound'), value: Board21.ui('sound.' + cur), sub: sounds },
       { separator: true },
       { heading: true, label: Board21.ui('warn') },
@@ -1010,6 +1017,8 @@
       if (config.sound !== 'off') playSound(SOUNDS[config.sound]);
     }
     if (id === 'warnsound') { config.warnSound = !warnSoundOn(); Board21.saveConfig(config); setMenu(); plan(); }
+    const r = /^ring:(\d+)$/.exec(id);
+    if (r && RINGS.includes(+r[1])) { config.ring = +r[1]; Board21.saveConfig(config); setMenu(); plan(); }   // (a running Timer's alarm is set again: plan)
     const w = /^warn:(\d)$/.exec(id);
     if (w && WARNS.includes(+w[1])) {
       config.warn = +w[1];

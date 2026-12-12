@@ -686,11 +686,13 @@ the teacher changes something. Time's up! shows for 10 seconds from it. At time'
 red from it. With Keep going, the light follows the next activity. `startedOn` is the Board Sync device where Start was
 tapped, while it runs and at time's up, as the Timer's.
 
-Its config is `{ sound, warn, warnSound, autoNext }`. `sound` is `chime`, `beep`, `bell`, `marimba`, `gentle`, `alarm`,
-or `off`, and Chime when none is saved. `warn` is the warning in minutes, 0, 1, 2, or 5, and 2 when none is saved.
-`warnSound` is the warning's soft tone, off at first. `autoNext` is Keep going. It's on unless it's saved `false`.
-board.js reads it the same way for a Task Timer on another page. An older 21Board reads none as off, so a Task Timer
-saves `true` when it opens with none. A Task Timer from before has no config, and reads each default.
+Its config is `{ sound, warn, warnSound, autoNext, ring }`. `sound` is `chime`, `beep`, `bell`, `marimba`, `gentle`,
+`alarm`, or `off`, and Chime when none is saved. `warn` is the warning in minutes, 0, 1, 2, or 5, and 2 when none is
+saved. `warnSound` is the warning's soft tone, off at first. `ring` is how long the sound rings, *Rings for*: `0` for
+once, `10`, or `30` seconds. Missing or anything else reads as `10`. An older release keeps it and rings for 30 seconds.
+`autoNext` is Keep going. It's on unless it's saved `false`. board.js reads it the same way for a Task Timer on another
+page. An older 21Board reads none as off, so a Task Timer saves `true` when it opens with none. A Task Timer from before
+has no config, and reads each default.
 
 `undo` is the content before each of the last 20 changes, oldest first, `[]` when empty. A step has `activeIndex`,
 `secondsLeft`, `running`, `endsAt`, and `alarm`, plus `endedAt` when it was set, and `tasks`, `totalMode`, and
@@ -720,19 +722,21 @@ when no item has one.
 
 The Player (`youtube-player`) saves a video or a Google Slides deck: `{ source, videoId, hash?, resourceKey?,
 published?, kind?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, `"slides"`, or
-`"forms"`. Content
-with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash` is an unlisted Vimeo video's key, and
-`resourceKey` the key an older Drive file needs. A video may have `start`, in seconds. A deck has `published: true` when
-it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `videoUrl` is the link as pasted.
-`{ videoId: null, videoUrl: "", history }` is none. `history` is the last 5 videos and decks shown, newest first,
-each with the same fields and a `title` when YouTube or Vimeo gave one. It never lists a picture or a video file. Its
-config is `{ lock16x9, toolbar, advance, loop, seconds, fit, loopVideo, toolbarChosen }`, for decks: `true`, `true`,
-`false`, `false`, and `5` at first. `seconds` is 3, 5, 10, or 15. `toolbarChosen` is `true` once a teacher turns *Show
-slide toolbar* off or on in 2026.12.01-37 or later. Without it, `toolbar` reads as `true`, since an older config may hold
-`false` only as the old default. Once this release saves it, `toolbar` is what shows, so an older release shows the same
-toolbar, with black bars beside the slide. An older release that changes a deck's settings drops `toolbarChosen`, so this
-release shows the toolbar again. `loopVideo` is a video file's *Loop video*, saved once chosen. An older release reads a deck as no video. It shows the empty box, and its History leaves
-decks out.
+`"forms"`. Content with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash` is an unlisted Vimeo
+video's key, and `resourceKey` the key an older Drive file needs. A video may have `start`, in seconds. A deck has
+`published: true` when it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `videoUrl` is the
+link as pasted. `{ videoId: null, videoUrl: "", history }` is none. `history` is the last 5 videos and decks shown,
+newest first, each with the same fields and a `title` when YouTube or Vimeo gave one. It never lists a picture or a
+video file. Its config is `{ lock16x9, toolbar, advance, loop, seconds, fit, loopVideo, toolbarChosen, captions }`, for
+decks: `true`, `true`, `false`, `false`, and `5` at first. `seconds` is 3, 5, 10, or 15. `toolbarChosen` is `true` once
+a teacher turns *Show slide toolbar* off or on in 2026.12.01-37 or later. Without it, `toolbar` reads as `true`, since
+an older config may hold `false` only as the old default. Once this release saves it, `toolbar` is what shows, so an
+older release shows the same toolbar, with black bars beside the slide. An older release that changes a deck's settings
+drops `toolbarChosen`, so this release shows the toolbar again. `loopVideo` is a video file's *Loop video*, saved once
+chosen. `captions` is *Show captions* for a YouTube or Vimeo video: `false` for off, and on when it's `true` or missing.
+A new Player starts with the `captions` of the Player on its page whose config changed last. An older release drops
+`captions` when it saves the config, so captions come back on. An older release reads a deck as no video. It shows the
+empty box, and its History leaves decks out.
 
 A Player showing a picture saves `{ videoId: null, videoUrl: "", picture: { src, w, h, name, bytes }, history }`.
 `picture` is what the Picture widget saved, before the Player took its work in 2026.12.01-12. `src` is a PNG, JPEG,
@@ -824,11 +828,12 @@ then }` and never with `undo` inside. A step's `remaining` is its time left when
 step's time left less the time that ran since, so time that has passed never comes back. After a Reset that stopped it,
 all the time since `at` has passed. Each step is checked when read, and one
 that doesn't fit is dropped. An older release ignores `endedAt`, `startedOn`, and `undo` and drops them when it saves.
-Its config is `{ sound, warn, warnSound, endTime }`. `warn` is how many minutes before
+Its config is `{ sound, warn, warnSound, endTime, ring }`. `warn` is how many minutes before
 the end it turns amber. It's `0` for Off, `1`, `2`, or `5`, and a missing or unknown one reads as `1`. `warnSound` is
 `true` for a soft tone as the warning starts, and off when missing. `endTime` is `true` while End time is on, and off
-when missing. Whether it is amber is never saved. A new Timer
-starts with the `sound`, `warn`, and `warnSound` of the Timer on its page whose config changed last.
+when missing. `ring` is how long the sound rings at time's up, *Rings for*: `0` for once, `10`, or `30` seconds. Missing
+or anything else reads as `10`. An older release keeps it and rings for 30 seconds. Whether it is amber is never saved.
+A new Timer starts with the `sound`, `warn`, `warnSound`, and `ring` of the Timer on its page whose config changed last.
 
 The Stopwatch (`stopwatch`) saves `{ v, startedAt, banked, laps, undo, records, earlier, beat, race }`, with times in
 ms. `v` is `1`. `startedAt` is when the run last started while it runs, else `null`. `banked` is the time before that.

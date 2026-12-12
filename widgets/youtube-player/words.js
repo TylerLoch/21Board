@@ -349,6 +349,11 @@ Board21.words({
       uk: 'Файл {site}' }
   },
   board: {
+    'menu.captions': { note: 'Menu row with a check. It’s first in the menu of a YouTube or Vimeo video. The video shows its captions in the window’s language when the video has them. On at first. Glossary: captions.',
+      en: 'Show captions',
+      es: 'Mostrar subtítulos',
+      ru: 'Показывать субтитры',
+      uk: 'Показувати субтитри' },
     'menu.open': { note: 'Menu row. Opens the video, slides, or file on its own site, in a new tab. {site} is YouTube, Vimeo, Google Drive, Google Slides, Google Docs, Google Sheets, Google Drawings, or Google Forms.',
       en: 'Open in {site}',
       es: 'Abrir en {site}',

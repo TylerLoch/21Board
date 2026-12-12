@@ -576,7 +576,9 @@ const YT_LABEL = { [VID]: 'Rick Astley - Never Gonna Give You Up…', [VID2]: 'B
   'w4tErCyc1e0': 'The Water Cycle for Kids: Evaporation…', 'mU1t1pl1c8n': 'Multiplication Song: The 3 Times Table', 'pLaNtsGr0w5': 'How Do Plants Grow? | Science for Kids',
   'S0larSyst3m': 'The Solar System Song | Planets for Kids', 'r3adAl0udPd': 'Read Aloud: A Rainy Day at the Pond', 'fR4ct10nsK1': 'Fractions for Kids | Halves, Thirds and Quarters' };
 const OEMBED = id => `https://www.youtube.com/oembed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}&format=json`;
-const EMBED = (id, more = '') => `https://www.youtube.com/embed/${id}?rel=0&iv_load_policy=3&playsinline=1${more}`;
+// The address YouTube's frame gets: more is a start time, such as '&start=90'; cc the window's language while Show
+// captions is on (as it is at first), or '' with it off.
+const EMBED = (id, more = '', cc = 'en') => `https://www.youtube.com/embed/${id}?rel=0&iv_load_policy=3&playsinline=1${more}${cc ? '&cc_load_policy=1&cc_lang_pref=' + cc : ''}`;
 // What YouTube's Share › Embed gives for a video, and for a playlist ("videoseries" is no video's id).
 const EMBED_CODE = `<iframe width="560" height="315" src="https://www.youtube.com/embed/${VID}?si=AbCdEf123" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
 const PLAYLIST_EMBED = 'https://www.youtube.com/embed/videoseries?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG';
@@ -587,7 +589,8 @@ const V1 = '76979871', V2 = '1084537', VH = '8272103f6e';
 const VIMEO_TITLES = { [V1]: 'The New Vimeo Player (You Know, For Videos)', [`${V2}/${VH}`]: 'Big Buck Bunny, Our Class Copy',
   '148751763': 'Volcanoes 101 | National Geographic Education', '22439234': 'The Mountain' };
 const DRIVE_EMBED = (id, key) => `https://drive.google.com/file/d/${id}/preview${key ? '?resourcekey=' + key : ''}`;
-const VIMEO_EMBED = (id, hash, start) => `https://player.vimeo.com/video/${id}?${hash ? 'h=' + hash + '&' : ''}dnt=1&title=0&byline=0&portrait=0${start ? '#t=' + start + 's' : ''}`;
+// (Vimeo's: cc as EMBED's, before any start time.)
+const VIMEO_EMBED = (id, hash, start, cc = 'en') => `https://player.vimeo.com/video/${id}?${hash ? 'h=' + hash + '&' : ''}dnt=1&title=0&byline=0&portrait=0${cc ? '&texttrack=' + cc : ''}${start ? '#t=' + start + 's' : ''}`;
 const VIMEO_OEMBED = (id, hash) => `https://vimeo.com/api/oembed.json?url=${encodeURIComponent('https://vimeo.com/' + id + (hash ? '/' + hash : ''))}`;
 // Where Open in Google Drive and Open in Vimeo go.
 const DRIVE_OPEN = (id, key) => `https://drive.google.com/file/d/${id}/view${key ? '?resourcekey=' + key : ''}`;

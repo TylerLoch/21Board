@@ -1794,8 +1794,8 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  // ---- The Task Timer's end, as the Timer's: its sound for 30 seconds, one ring at a time, and one ring with Board Sync.
-  ['Task Timer: its sound for 30 seconds, any tap stops it, one ring at a time, and one ring with Board Sync', async (browser) => {
+  // ---- The Task Timer's end, as the Timer's: its sound for 10 seconds at first, one ring at a time, and one ring with Board Sync.
+  ['Task Timer: its sound for 10 seconds at first, any tap stops it, one ring at a time, and one ring with Board Sync', async (browser) => {
     const errors = [];
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -1812,14 +1812,14 @@ module.exports = T => {
     await ttStop(page, TT);   // (one end at a time: time's up here waits for Start)
     const T1 = await addWin(page, 'timer'); await place(T1, 700, 40, 520, 360);
 
-    await part('30 seconds of sound', async () => {
+    await part('10 seconds of sound at first', async () => {
       await ttPut(page, TT, ttPlan()); await tap(TT);
       const t0 = Date.now(), end = t0 + 1500;
       await ttPut(page, TT, ttRun(0, 0, TT_RWC, { endsAt: end }));   // (as another tab starts it)
       await up(TT); await page.waitForTimeout(800);
       const n = (await notesSince(page, TT, t0)).map(x => ({ s: (x.wall - end) / 1000 + x.s, e: (x.wall - end) / 1000 + x.e }));
       const first = Math.min(...n.map(x => x.s)), last = Math.max(...n.map(x => x.e)), late = Math.max(...n.map(x => x.s));
-      ok(n.length > 3 && Math.abs(first) < 0.8 && late > 20 && last <= 30.5, `at an activity’s end its sound rings again and again for 30 seconds, then stops (${n.length} notes from ${first.toFixed(1)} s to ${last.toFixed(1)} s)`);
+      ok(n.length > 3 && Math.abs(first) < 0.8 && late > 7 && last <= 10.5, `at an activity’s end, with no ring length saved, its sound rings again and again for 10 seconds, then stops (${n.length} notes from ${first.toFixed(1)} s to ${last.toFixed(1)} s)`);
     });
 
     await part('Any tap stops it', async () => {
@@ -1993,8 +1993,8 @@ module.exports = T => {
     const conf = async () => (await page.evaluate(k => window.__board21.state.conf.get(k), ik)) || {};
     const menuOf = () => page.evaluate(k => { const row = i => i.separator ? '—' : i.heading ? `[${i.label}]` : i.choices ? i.choices.map(c => (c.checked ? '✓ ' : '') + c.label).join(', ') : i.sub ? `${i.label} › ` + i.sub.map(row).join(' | ') : (i.checked ? '✓ ' : '') + i.label; return window.__board21.state.wins.get(k).menuItems.map(row).join(' | '); }, ik);
     const menu = await menuOf();
-    ok([/(^| \| )✓ Keep going( \||$)/, /(^| \| )Sound › ✓ Chime \| Beep \| Bell \| Marimba \| Gentle \| Alarm \| No sound \| — \| \[Warning\]/, /\[Warning\] \| Off, 1m, ✓ 2m, 5m \| Warning sound( \||$)/].every(r => r.test(menu)) && !menu.includes('Play sound'),
-      `its menu: Keep going, checked, the Timer’s Sound with Chime at first and no Play sound, Warning with 2 minutes at first, and Warning sound (${menu})`);
+    ok([/(^| \| )✓ Keep going( \||$)/, /(^| \| )Sound › ✓ Chime \| Beep \| Bell \| Marimba \| Gentle \| Alarm \| No sound \| — \| \[Rings for\] \| Once \| ✓ 10 seconds \| 30 seconds \| — \| \[Warning\]/, /\[Warning\] \| Off, 1m, ✓ 2m, 5m \| Warning sound( \||$)/].every(r => r.test(menu)) && !menu.includes('Play sound'),
+      `its menu: Keep going, checked, the Timer’s Sound with Chime and Rings for 10 seconds at first and no Play sound, Warning with 2 minutes at first, and Warning sound (${menu})`);
     const c0 = await conf(), end = Date.now() + 1000;
     await put(ttRun(0, 0, TT_RWC, { endsAt: end }));
     await eventually(async () => (await saved()).activeIndex === 1, 4000); await page.waitForTimeout(300);
@@ -2401,7 +2401,7 @@ module.exports = T => {
       const bg0 = (await look()).bg;
       const items = await page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.flatMap(i => i.choices || [i]).filter(i => /^warn:/.test(i.id)).map(i => i.id).join(), ik);
       const menu = await menuOf(page, ik);
-      ok(menu === 'Undo | Subtract one minute | End time | — | Sound › ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && items === 'warn:0,warn:1,warn:2,warn:5',
+      ok(menu === 'Undo | Subtract one minute | End time | — | Sound › ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | [Rings for] | Once | ✓ 10 seconds | 30 seconds | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && items === 'warn:0,warn:1,warn:2,warn:5',
         `the menu: after Sound, a line, then Warning with Off, 1m, 2m, and 5m; 1m is checked (${menu}; ${items})`);
       ok(await choose(page, ik, 'warn:2') && ((await confOf(page, ik)) || {}).warn === 2 && /✓ 2m\b/.test(await menuOf(page, ik)), `2m is saved with the Timer and checked (${JSON.stringify(await confOf(page, ik))})`);
       // A config saved before this release has no warn: 1 minute.
@@ -3791,8 +3791,8 @@ module.exports = T => {
       const m = await menu();
       const flyout = () => page.evaluate(k => { const i = window.__board21.state.wins.get(k).menuItems.find(x => x.id === 'sound'); return i ? `${i.value}: ` + i.sub.map(x => x.separator ? '—' : (x.checked ? '✓ ' : '') + x.label).join(' | ') : ''; }, ik);
       const f = await flyout();
-      ok(m === 'Undo | Subtract one minute | End time | — | Sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && f === 'Beep: ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound',
-        `the menu at 5:00, with the sounds in Sound’s flyout, and no Play sound (${m}; ${f})`);
+      ok(m === 'Undo | Subtract one minute | End time | — | Sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && f === 'Beep: ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | Rings for | Once | ✓ 10 seconds | 30 seconds',
+        `the menu at 5:00, with the sounds and Rings for in Sound’s flyout, and no Play sound (${m}; ${f})`);
       await put(paused(45000)); await page.waitForTimeout(300);
       const m2 = await menu();
       ok(m2.startsWith('Undo | End time | — | Sound |'), `at 0:45: no Subtract one minute (${m2})`);
@@ -4119,7 +4119,7 @@ module.exports = T => {
   }],
   // ---- Time's up and the next morning. Every frame notes each note it plays: its start and stop on the sound's clock,
   // from when it was set, and the wall-clock time it was set (window.__audio, one entry for each AudioContext).
-  ['Timer: a calm Time’s up, 30 seconds of sound, Start over, one ring at a time, and ready the next morning', async (browser) => {
+  ['Timer: a calm Time’s up, 10 seconds of sound at first, Start over, one ring at a time, and ready the next morning', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     await ctx.addInitScript(RING_SPY);
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -4178,15 +4178,15 @@ module.exports = T => {
       await B21(k => window.__board21.setMaximized(k, false), T1); await place(T1, 60, 40);
     });
 
-    await part('30 seconds of sound', async () => {
+    await part('10 seconds of sound at first', async () => {
       await ttPut(page, T1, { duration: M5, remaining: M5, endsAt: null }); await tap(T1);
       const t0 = Date.now(), end = t0 + 1500;
       await ttPut(page, T1, { duration: M5, remaining: M5, endsAt: end });
       await up(T1); await page.waitForTimeout(800);
       const n = (await notesSince(T1, t0)).map(x => ({ s: (x.wall - end) / 1000 + x.s, e: (x.wall - end) / 1000 + x.e }));
       const first = Math.min(...n.map(x => x.s)), last = Math.max(...n.map(x => x.e)), late = Math.max(...n.map(x => x.s));
-      ok(n.length > 3 && Math.abs(first) < 0.8 && late > 20 && last <= 30.5 && await F(T1, () => document.getElementById('display').textContent.trim()) === W.en.t('timesUp'),
-        `at the end the sound rings again and again for 30 seconds, then stops, and Time’s up! stays (${n.length} notes from ${first.toFixed(1)} s to ${last.toFixed(1)} s)`);
+      ok(n.length > 3 && Math.abs(first) < 0.8 && late > 7 && last <= 10.5 && await F(T1, () => document.getElementById('display').textContent.trim()) === W.en.t('timesUp'),
+        `at the end, with no ring length saved, the sound rings again and again for 10 seconds, then stops, and Time’s up! stays (${n.length} notes from ${first.toFixed(1)} s to ${last.toFixed(1)} s)`);
     });
 
     const T2 = await addWin(page, 'timer'); await connected(T2); await place(T2, 640, 40);
@@ -4291,6 +4291,132 @@ module.exports = T => {
       ok(c === '5:00' && d === '2:00', `a Timer closed at Time’s up opens ready from the Widget Picker, from its tile or a pin’s (${c}, ${d})`);
     });
     await closeAll();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  // ---- How long the sound rings: Rings for, under Sound, in the Timer and the Task Timer.
+  ['Timer and Task Timer: Rings for under Sound (Once, 10 seconds, or 30 seconds), greyed under No sound, changed while running, a new Timer, and the flyout at every Size', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.addInitScript(RING_SPY);
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const part = async (name, fn) => { try { await shut(); await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };   // (each part starts with no menu open)
+    const B21 = (fn, arg) => page.evaluate(fn, arg);
+    const place = (ik, x, y, w, h) => B21(([k, x, y, w, h]) => { const B = window.__board21, v = B.boundsRect(); B.setRect(k, { x: v.x + x, y: v.y + y, w, h: h + 40 }); }, [ik, x, y, w, h]);
+    const conf = ik => B21(k => window.__board21.state.conf.get(k) || null, ik);
+    // The notes played or set since t0, in seconds from end (a wall-clock time): how many, the first's start, the last
+    // start, and the last stop.
+    const heardFrom = async (ik, t0, end) => {
+      const n = (await ttIn(page, ik, t0 => (window.__audio || []).flatMap(r => r.notes).filter(n => n.wall >= t0), t0)).map(x => ({ s: (x.wall - end) / 1000 + x.s, e: (x.wall - end) / 1000 + x.e }));
+      return { n: n.length, first: n.length ? +Math.min(...n.map(x => x.s)).toFixed(2) : null, late: n.length ? +Math.max(...n.map(x => x.s)).toFixed(2) : null, last: n.length ? +Math.max(...n.map(x => x.e)).toFixed(2) : null };
+    };
+    const tap = async ik => { await ttFrame(page, ik).locator(ik.startsWith('timer') ? '#display' : '#clock-task-time').click({ force: true }); await page.waitForTimeout(150); };   // (a window can make sound once tapped)
+    // The Sound flyout as the board draws it, opened if it isn't: — a line, # a heading, ✓ a check, (off) a greyed row.
+    const flyout = async ik => {
+      if (!await page.locator('#menu-sub.open').count()) {
+        await page.click(`.win[data-ikey="${ik}"] .win-label`); await page.waitForSelector('#menu.open');
+        await page.click('#menu [data-act="sub"][data-sub="sound"]'); await page.waitForSelector('#menu-sub.open');
+      }
+      await page.waitForTimeout(250);
+      return B21(() => Array.from(document.querySelectorAll('#menu-sub .menu-sep, #menu-sub .menu-heading, #menu-sub .menu-item'), e => e.classList.contains('menu-sep') ? '—'
+        : e.classList.contains('menu-heading') ? '# ' + e.textContent.trim() : (e.getAttribute('aria-checked') === 'true' ? '✓ ' : '') + e.querySelector('.label').textContent.trim() + (e.getAttribute('aria-disabled') === 'true' ? ' (off)' : '')).join(' | '));
+    };
+    const pick = async (ik, id) => { await flyout(ik); await page.click(`#menu-sub [data-id="${id}"]`); await page.waitForTimeout(350); };
+    const shut = async () => { for (let i = 0; i < 3 && await page.locator('#menu.open').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); } };
+    const subOpen = () => page.locator('#menu-sub.open').count();
+    // The flyout as it should read: the sounds, a line, Rings for, and its three rows, greyed under No sound.
+    const want = (W, keys, sound, ring) => keys.concat('off').map(k => (k === sound ? '✓ ' : '') + W.ui('sound.' + k)).concat('—', '# ' + W.ui('ring'),
+      ...[[0, 'ring.once'], [10, 'ring.ten'], [30, 'ring.thirty']].map(([n, key]) => (n === ring ? '✓ ' : '') + W.ui(key) + (sound === 'off' ? ' (off)' : ''))).join(' | ');
+    const M5 = 300000, WT = wordsOf('timer', 'en'), WK = wordsOf('task-timer', 'en');
+    const T1 = await addWin(page, 'timer'); await place(T1, 40, 40, 520, 360);
+    const TT = await addWin(page, 'task-timer'); await ttUp(page, TT); await place(TT, 640, 40, 560, 420);
+    await ttStop(page, TT);   // (time's up waits for Start)
+    // Each kind: its sounds, its sound with none saved, how many notes that sound has and when the last one stops, how to
+    // get it ready, run it out from another tab, start it here, and when it ends.
+    const KINDS = [
+      { ik: T1, name: 'the Timer', W: WT, keys: ['beep', 'chime', 'bell', 'marimba', 'gentle', 'alarm'], sound: 'beep', notes: 3, len: 0.98,
+        ready: () => ttPut(page, T1, { duration: M5, remaining: M5, endsAt: null }), run: end => ttPut(page, T1, { duration: M5, remaining: M5, endsAt: end }),
+        up: () => eventually(() => ttIn(page, T1, () => document.body.classList.contains('done')), 6000), start: () => ttFrame(page, T1).locator('#go').click(), endsAt: async () => ((await ttSaved(page, T1)) || {}).endsAt },
+      { ik: TT, name: 'the Task Timer', W: WK, keys: ['chime', 'beep', 'bell', 'marimba', 'gentle', 'alarm'], sound: 'chime', notes: 2, len: 2.05,
+        ready: () => ttPut(page, TT, ttPlan()), run: end => ttPut(page, TT, ttRun(0, 0, TT_RWC, { endsAt: end })),
+        up: () => eventually(() => ttIn(page, TT, () => state.alarm === true), 6000), start: () => ttFrame(page, TT).locator('#btn-playpause').click(), endsAt: async () => ((await ttSaved(page, TT)) || {}).endsAt }];
+    // One time's up, 1.5 s away, as another tab starts it: the notes it plays.
+    const ringOut = async k => {
+      await k.ready(); await page.waitForTimeout(200); await tap(k.ik);
+      const t0 = Date.now(), end = t0 + 1500;
+      await k.run(end); await k.up(); await page.waitForTimeout(800);
+      const h = await heardFrom(k.ik, t0, end);
+      await k.ready(); await page.waitForTimeout(200);
+      return h;
+    };
+
+    for (const k of KINDS) {
+      await part(`${k.name}: the rows, and Once`, async () => {
+        const at = await flyout(k.ik);
+        ok(at === want(k.W, k.keys, k.sound, 10), `${k.name}: the Sound flyout has its sounds, a line, then Rings for with Once, 10 seconds, and 30 seconds, and 10 seconds is checked with nothing saved (${at})`);
+        const t0 = Date.now();
+        await pick(k.ik, 'ring:0');
+        const after = await flyout(k.ik), c = await conf(k.ik), quiet = await heardFrom(k.ik, t0, t0);
+        ok(after === want(k.W, k.keys, k.sound, 0) && await subOpen() === 1 && (c || {}).ring === 0 && quiet.n === 0, `${k.name}: Once is checked, saved as ring: 0, the flyout stays open, and nothing plays (${after}; ${JSON.stringify(c)}; ${quiet.n} notes)`);
+        await shut();
+        const h = await ringOut(k);
+        ok(h.n === k.notes && Math.abs(h.first) < 0.8 && h.last <= k.len + 0.8, `${k.name}: Once plays the sound one time through (${JSON.stringify(h)})`);
+      });
+      await part(`${k.name}: 30 seconds`, async () => {
+        await pick(k.ik, 'ring:30'); await shut();
+        const h = await ringOut(k);
+        ok(((await conf(k.ik)) || {}).ring === 30 && h.n > 6 && h.late > 25 && h.last <= 30.5, `${k.name}: 30 seconds rings again and again for 30 seconds, then stops (${JSON.stringify(h)})`);
+      });
+      await part(`${k.name}: greyed under No sound`, async () => {
+        await pick(k.ik, 'sound:off');
+        const off = await flyout(k.ik);
+        await page.click('#menu-sub [data-id="ring:0"]', { force: true }); await page.waitForTimeout(350);   // (greyed: a tap anyway)
+        const kept = ((await conf(k.ik)) || {}).ring;
+        await pick(k.ik, 'sound:' + k.sound);
+        const back = await flyout(k.ik);
+        ok(off === want(k.W, k.keys, 'off', 30) && kept === 30 && back === want(k.W, k.keys, k.sound, 30), `${k.name}: under No sound, Rings for’s rows are greyed and a tap does nothing; a sound brings them back (${off} | ring ${kept} | ${back})`);
+        await shut();
+      });
+      await part(`${k.name}: changed while it runs`, async () => {
+        await k.ready(); await page.waitForTimeout(200);
+        await k.start();
+        let end = null;
+        for (let i = 0; i < 30 && typeof end !== 'number'; i++) { await page.waitForTimeout(100); end = await k.endsAt(); }
+        await page.waitForTimeout(300);
+        const t0 = Date.now();
+        await pick(k.ik, 'ring:10'); await shut();
+        const h = await heardFrom(k.ik, t0, end);
+        ok(typeof end === 'number' && h.n > 3 && Math.abs(h.first) < 0.8 && h.late > 7 && h.last <= 10.5, `${k.name}: running, 10 seconds picked: its sound is set again to ring for 10 seconds at the end (${JSON.stringify(h)})`);
+        await k.ready(); await page.waitForTimeout(300);
+      });
+    }
+
+    await part('A new Timer takes the last one’s ring length', async () => {
+      await pick(T1, 'ring:30'); await shut();
+      const T2 = await addWin(page, 'timer'); await place(T2, 40, 420, 420, 300);
+      const c = await conf(T2), rows = await flyout(T2);
+      ok((c || {}).ring === 30 && rows === want(WT, KINDS[0].keys, 'beep', 30), `a new Timer starts with 30 seconds, as the Timer changed last (${JSON.stringify(c)}; ${rows})`);
+      await shut();
+      await B21(k => window.__board21.closeWin(k, { quiet: true }), T2); await page.waitForTimeout(300);
+    });
+
+    await part('The flyout fits at every Size', async () => {
+      const bad = [];
+      for (const [w, h, size] of [[1366, 768, 0.5], [1600, 900, 1], [1366, 768, 2]]) {
+        await page.setViewportSize({ width: w, height: h }); await B21(s => window.__board21.setBoardScale(s), size); await page.waitForTimeout(500);
+        await place(T1, 40, 40, 420, 300); await page.waitForTimeout(300);
+        await flyout(T1);
+        const f = await B21(() => {
+          const s = document.getElementById('menu-sub'), r = s.getBoundingClientRect();
+          const cut = Array.from(s.querySelectorAll('.menu-item .label, .menu-heading')).filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim());
+          return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, vw: innerWidth, vh: innerHeight, rows: s.querySelectorAll('.menu-item').length, scrolls: s.scrollHeight > s.clientHeight + 1, cut };
+        });
+        if (f.rows !== 10 || f.top < -1 || f.bottom > f.vh + 1 || f.left < -1 || f.right > f.vw + 1 || f.scrolls || f.cut.length) bad.push(`${w} × ${h} at ${size * 100}%: ${JSON.stringify(f)}`);
+        await shut();
+      }
+      await page.setViewportSize({ width: 1366, height: 768 }); await B21(() => window.__board21.setBoardScale(1));
+      ok(!bad.length, `the Sound flyout’s 10 rows fit on the board, nothing to scroll or cut off, at 1366 × 768 at Size 50% and 200%, and 1600 × 900 at 100%${bad.length ? ': ' + bad.join(' | ') : ''}`);
+    });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

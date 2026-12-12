@@ -297,6 +297,41 @@ SCENES['w-youtube-player-sheet'] = async () => {
   await shot(p, 'w-youtube-player-sheet.jpg', await around(p, ik, 24));
   await ctx.close();
 };
+// ---- 4b. w-youtube-player-menu.jpg: a YouTube video with the Player ⌄ menu open, Show captions checked at its top, and
+// a History of three, pasted on the window. YouTube's player is a stand-in (work/hills.jpg, with a caption line while the
+// address asks for captions), and so is its oEmbed for the titles: nothing reaches YouTube.
+SCENES['w-youtube-player-menu'] = async () => {
+  const { ctx, p } = await newBoard();
+  const hills = require('fs').readFileSync(path.join(HERE, 'hills.jpg')).toString('base64');
+  const TITLES = { w4tErCyc1e0: 'The Water Cycle for Kids', mU1t1pl1c8n: 'Multiplication Song: The 3 Times Table', r3adAl0udPd: 'Read Aloud: A Rainy Day at the Pond' };
+  await ctx.route(/^https:\/\/www\.youtube\.com\/embed\//, r => {
+    const cc = /[?&]cc_load_policy=1(&|$)/.test(r.request().url());
+    return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:#000 url(data:image/jpeg;base64,' + hills +
+      ') center/cover}p{position:absolute;left:0;right:0;bottom:8%;margin:0;text-align:center}span{background:rgba(8,8,8,.75);color:#fff;font:500 5.2vh/1.4 system-ui,sans-serif;padding:.1em .35em}</style>' +
+      (cc ? '<p><span>The sun warms the water, and it rises as vapor.</span></p>' : '') });
+  });
+  await ctx.route(/^https:\/\/www\.youtube\.com\/oembed\?/, r => {
+    const id = (/v%3D([\w-]{11})/.exec(r.request().url()) || [])[1];
+    return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ title: TITLES[id] || '', type: 'video', provider_name: 'YouTube' }) });
+  });
+  const ik = await addWin(p, 'youtube-player');
+  await setRect(p, ik, { x: 300, y: 120, w: 1240, h: 740 });
+  await wait(p, 800);
+  const paste = text => p.frame({ name: 'b21-board:' + ik }).evaluate(text => { const dt = new DataTransfer(); dt.setData('text/plain', text); (document.activeElement || document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, text);
+  for (const [i, id] of ['r3adAl0udPd', 'mU1t1pl1c8n', 'w4tErCyc1e0'].entries()) {
+    if (i) await choose(p, ik, 'Remove video');
+    await paste(`https://youtu.be/${id}`); await wait(p, 1500);
+  }
+  await setRect(p, ik, { x: 300, y: 120, w: 1240, h: 740 });
+  await wait(p, 1200);
+  await deselect(p);
+  await p.click(`.win[data-ikey="${ik}"] .win-label`); await wait(p, 600);
+  log('  menu', JSON.stringify(await p.$$eval('#menu .menu-item, #menu .menu-heading', els => els.map(e => e.innerText.replace(/\s+/g, ' ').trim() + (e.getAttribute('aria-checked') === 'true' ? ' ✓' : '')))));
+  log('  frame', JSON.stringify(await frame(p, ik).locator('#player iframe').evaluate(f => f.src).catch(() => '?')));
+  const b = union(await rectOf(p, ik), await p.locator('#menu').boundingBox());
+  await shot(p, 'w-youtube-player-menu.jpg', padded(b, 24));
+  await ctx.close();
+};
 
 // ---- 4a. w-timer-keypad.jpg: the Timer card. The dial pad tapped and 7 3 0 typed, in the window w-timer.jpg shows.
 // (The window stays chosen: the keypad closes when another window is.)

@@ -653,11 +653,13 @@ module.exports = T => {
         : { [e.getAttribute('role') === 'switch' ? 'sw' : 'row']: (e.querySelector('.lab') || e).innerText.trim() }));
       const sounds = ['beep', 'chime', 'bell', 'marimba', 'gentle', 'alarm', 'off'].map(k => tm.ui('sound.' + k));
       const iS = items.findIndex(x => x.radio !== undefined && JSON.stringify(x.chips) === JSON.stringify(sounds) && x.on.length === 1);
+      const rings = ['ring.once', 'ring.ten', 'ring.thirty'].map(k => tm.ui(k)), r = items[iS + 1] || {};
       const iL = items.findIndex(x => x.row === aw('language')), play = items.some(x => x.row === 'Play sound');
       const heads = await p.$$eval('#rows h2', hs => hs.map(h => h.innerText.trim())), labs = await p.$$eval('#rows .rowlab', ls => ls.map(l => l.innerText.trim()));
       const twice = items.some(x => x.radio === tm.ui('warn') || x.row === tm.ui('menu.minus'));
-      ok(iS >= 0 && labs.join() === tm.ui('sound') && !play && (items[iS + 1] || {}).sw === tm.ui('warn.sound') && heads.join() === tm.ui('warn') && iL === iS + 2 && (items[iL + 1] || {}).row === aw('theme') && !twice,
-        '21Timer’s Settings: its sounds as one row of choices under Sound, no Play sound, Warning sound under Warning, then Language and Theme, and not the rows its first menu shows: ' + JSON.stringify({ items, labs, heads }));
+      ok(iS >= 0 && r.radio === tm.ui('ring') && JSON.stringify(r.chips) === JSON.stringify(rings) && r.on.join() === tm.ui('ring.ten') && labs.join() === [tm.ui('sound'), tm.ui('ring')].join() && !play &&
+        (items[iS + 2] || {}).sw === tm.ui('warn.sound') && heads.join() === tm.ui('warn') && iL === iS + 3 && (items[iL + 1] || {}).row === aw('theme') && !twice,
+        '21Timer’s Settings: its sounds as one row of choices under Sound, then Rings for as another with 10 seconds on, no Play sound, Warning sound under Warning, then Language and Theme, and not the rows its first menu shows: ' + JSON.stringify({ items, labs, heads }));
       // Settings is one column, centered where the window is wider, with Done over its right edge, and Reset… last, below
       // every other group, as wide as the column, 18 px apart on a window 880 px tall or less and 24 px on a taller one.
       const column = () => p.evaluate(() => {
