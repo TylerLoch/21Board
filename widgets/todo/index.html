@@ -158,12 +158,10 @@
   .spark { position: absolute; width: calc(var(--f) * .2); height: calc(var(--f) * .2); margin: calc(var(--f) * -.1) 0 0 calc(var(--f) * -.1); border-radius: 50%; background: var(--b21-accent); animation: spark 650ms cubic-bezier(.15, .7, .3, 1) both; }
   @keyframes spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(.6); } 60% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--f) * 1.5)) scale(1); } }
 
-  /* Reduced motion: no bounce, no fades, no 🎉, and a dragged item's neighbors jump aside. */
-  @media (prefers-reduced-motion: reduce) {
-    .row.done.anim .box, .row.done.anim .tick { animation: none; }
-    .box, .glyph, .name, .num { transition: none; }
-    #list.sorting .row { transition: none !important; }
-  }
+  /* Reduce motion (see the SDK): no bounce, no fades, no 🎉, and a dragged item's neighbors jump aside. */
+  :root[data-b21-motion="less"] :is(.row.done.anim .box, .row.done.anim .tick) { animation: none; }
+  :root[data-b21-motion="less"] :is(.box, .glyph, .name, .num) { transition: none; }
+  :root[data-b21-motion="less"] #list.sorting .row { transition: none !important; }
 </style>
 </head>
 <body>
@@ -198,7 +196,7 @@
   // A list saved in 2026.12.01-45 can hold its three samples. Each one's emoji still follows its name until one is picked.
   const SAMPLE_EMOJI = { 's-unpack': '🎒', 's-morning': '✏️', 's-cleanUp': '🧹' };
   const newId = () => 'i' + Math.random().toString(36).slice(2, 9);
-  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = () => Board21.lessMotion;   // (Reduce motion, or the device asks for less)
 
   let items = [], title = '';
   let config = Object.assign({}, DEFAULTS);

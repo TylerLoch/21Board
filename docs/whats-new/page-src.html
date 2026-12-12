@@ -142,6 +142,12 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
   .minis:has(> .mini:nth-child(3n+5):last-child) > .mini { grid-column: span 2; }
   .minis:has(> .mini:nth-child(3n+5):last-child) > .mini:nth-last-child(-n+2) { grid-column: span 3; }
 }
+/* Seven or ten: rows of three, and the last four two by two */
+@media (min-width: 1001px) {
+  .minis:has(> .mini:nth-child(3n+7):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .minis:has(> .mini:nth-child(3n+7):last-child) > .mini { grid-column: span 2; }
+  .minis:has(> .mini:nth-child(3n+7):last-child) > .mini:nth-last-child(-n+4) { grid-column: span 3; }
+}
 .mini { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 20px; display: grid; gap: 8px; align-content: start; }
 .mini h3 { font-size: 19px; }
 .mini p { font-size: 17px; color: var(--muted); text-wrap: pretty; }
@@ -253,6 +259,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
     <div class="mini"><h3>More pins</h3><p>Pin as many widgets as you like. When they don’t all fit, <b>Pinned</b> scrolls.</p></div>
     <div class="mini"><h3>One Zones chime</h3><p>Every zone in Zones Check-In plays the same chime. The room can’t hear which zone a student picked.</p></div>
     <div class="mini"><h3>Tab to a window</h3><p>Press Tab to reach a window, and it comes to the front.</p></div>
+    <div class="mini"><h3>Reduce motion</h3><p>In <b>Settings</b> › <b>Advanced</b>, <b>Reduce motion</b> turns off the animations on the board and in every widget.</p></div>
     <div class="mini"><h3>No links while locked</h3><p>Links in Notes and window menus don’t open on a locked board.</p></div>
     <div class="mini"><h3>Next school year</h3><p>The Calendar now shows the proposed days off for 2027–28.</p></div>
   </div>

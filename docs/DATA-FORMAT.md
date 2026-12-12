@@ -110,12 +110,14 @@ history. A widget saves the emoji itself in its own content, never its name. See
   lettersAt: 1794460420000,//   the later wins on every device (accentColorAt from 2026.11.18-2, widgetLanguageAt from
   accentColorAt: 1794460410000,     // 2026.11.28-1). lettersAt: the text style's, kept for releases up to 2026.11.28-1
   widgetLanguageAt: 1794460430000,
+  motionAt: 1794460440000, //   (Reduce motion's, from 2026.12.11-8)
   locked: false,           // Lock in the Widget Picker: false | "all" (Lock everything) | "widgets" (Widgets still work)
   awake: "off",            // Settings → Classroom → Stay awake: "off" | "on" (the screen is kept on while 21Board is showing)
   clock: "auto",           // Settings → Advanced → Clock in the corner: "on" | "off" | "auto" (the default: only in full screen)
   welcome: "open",         // the welcome on a brand-new board: "open" | "synced" | "done"; missing on a device from before 2026.11.29-4
   letters: "standard",     // the text style, shown and chosen only by releases up to 2026.11.28-1: "standard" | "legible" | "early". Later releases never choose one. They keep it, and take a later one from an older device through Board Sync.
   widgetLanguage: "en",    // Settings → Classroom → Default widget language: "en" | "es" | "ru" | "uk", the language new windows start in
+  motion: "auto",          // Settings → Advanced → Reduce motion: "auto" (off, the default: the device decides) | "less" (on)
   lastBackupAt: null,      // ms of the last full backup (an export of every page, or Board Sync writing this device's
                            //   file), for backup reminders and the amber dot on Settings → Advanced (only when overdue)
   devMode: false,          // Settings → Advanced → Developer mode
@@ -139,6 +141,10 @@ board's welcome takes them the same way, with no Undo. A default widget language
 then chosen again. The other ways to import, and going back in Board history, never change them. `locked`, `awake`,
 `clock`, and `welcome` belong to this device. They are never in exports, Board history, or the Google Drive folder,
 and an import leaves them as they are.
+
+`motion`, Reduce motion, is new in 2026.12.11-8. With Board Sync it's on every device, like `theme`. It's never in an
+export or Board history, and an import leaves it as it is. While the device asks for less motion, Reduce motion is on
+whatever `motion` says, and `motion` stays as saved. An older release ignores it.
 
 Before 2026.11.18-18, `locked` was a switch in Settings, `true` or `false`, that kept windows in place. A device
 locked then now reads as `"widgets"`, which does the same. So does any other truthy value but `"all"`. An older
@@ -254,7 +260,7 @@ fingerprints and versions of the board's parts, never the board's values:
   peers: { "<dev>": { seq, seen, changedAt, name, file, at, left, missingSince, folder } },   // every device seen in the folder; changedAt and missingSince are this device's clock
   last: { dev, name, at }, gcAt, left: null,       // the last merge that changed something here; Unlink or Erase's last write
   dropped: { "<page uid>" | "<page uid> <wid>": { vv, at } },   // deletions collected here (gc) in the last 30 days
-  style: { theme: { h, v: [by, {dev: n}, t] }, accent: { h, v }, letters: { h, v }, accentColor: { h, v }, widgetLanguage: { h, v } } }   // the board's theme, accent, text style, and default widget language: their parts (below)
+  style: { theme: { h, v: [by, {dev: n}, t] }, accent: { h, v }, letters: { h, v }, accentColor: { h, v }, widgetLanguage: { h, v }, motion: { h, v } } }   // the board's theme, accent, text style, default widget language, and Reduce motion: their parts (below)
 
 // link:mine-<page uid>: the page's parts and its windows' parts, each { h: fingerprint, v: [by, {dev: n}, t], rev }
 { uid, b, p: { exists, name, look, size, pos, photo, photoLook }, w: { "<wid>": { ikey, p: { exists, rect, open, data, conf, label, language } } },
@@ -331,10 +337,11 @@ A **take** (a switch to another folder's board, or set-up picking a folder with 
 the new ledger: every pin here joins that board, even one it unpinned, since the device's counters carry over. The
 old folder keeps its own copy. From then on the two are separate.
 
-**The theme, accent, text style, and default widget language** (`settings.theme`, `settings.accent` and
-`settings.accentColor`, `settings.letters`, `settings.widgetLanguage`) are five more parts, of the board as a whole,
-in `link:sync.style` (the text style from 2026.11.17-2, `accentColor` from 2026.11.18-2, `widgetLanguage` from
-2026.11.28-1): `h` is the fingerprint of the value this device has, `v` its version.
+**The theme, accent, text style, default widget language, and Reduce motion** (`settings.theme`, `settings.accent`
+and `settings.accentColor`, `settings.letters`, `settings.widgetLanguage`, `settings.motion`) are six more parts, of the
+board as a whole, in `link:sync.style` (the text style from 2026.11.17-2, `accentColor` from 2026.11.18-2,
+`widgetLanguage` from 2026.11.28-1, `motion` from 2026.12.11-8): `h` is the fingerprint of the value this device has,
+`v` its version.
 They take the later change, as a page's name does, with no copy and no Board history version. A change made here is a
 version whose counter is when it was chosen (`themeAt`, `accentAt`, `lettersAt`, `accentColorAt`), not the newest
 change stamped with it, so that two made apart (one while unlinked, say) resolve to the later on every device. An
@@ -356,6 +363,10 @@ switching to the folder. Linking the same folder again (`carry`) keeps the entri
 counts. A choice made after linking while Google Drive is still bringing the folder (`wait`) is this device's own
 when the files arrive: joining or switching to the folder, the folder's applies. A value this release doesn't know (a
 text style a newer 21Board added, say) is skipped in a file, as any part is.
+
+Reduce motion is a quiet part. It gets a version only once someone turns it on or off. Linking an empty folder gives
+it none. Until then no file names it, so a board where nobody has is written byte for byte as before. A device on an
+earlier release reads past `motion` and `sync.style.motion`. Updated, it takes the choice made elsewhere.
 
 A device on a release before 2026.11.18-2 doesn't know `accentColor`. It reads and writes `accent` alone, always a
 value it knows. So it shows Blue for a custom color, and never takes the accent for a change of its own, even in a tab
@@ -449,7 +460,7 @@ it since the last round goes in the file with no version.
           "merged": { "<dev>": <seq> },                                        // the newest seq of each other device this file includes
           "gone": { "pages": [{ "uid", "exists", "cover" }], "windows": [{ "page", "wid", "exists", "cover" }] },   // deletions
           "left": null | { "at": … } | { "at": …, "erased": true },              // Unlink, Erase everything
-          "style": { "theme": [by, {dev: n}, t], "accent": [ … ], "letters": [ … ], "accentColor": [ … ], "widgetLanguage": [ … ] },   // the versions of the top-level theme, accent, text style, and default widget language (one with none says nothing about it)
+          "style": { "theme": [by, {dev: n}, t], "accent": [ … ], "letters": [ … ], "accentColor": [ … ], "widgetLanguage": [ … ], "motion": [ … ] },   // the versions of the top-level theme, accent, text style, default widget language, and Reduce motion (one with none says nothing about it)
           "sum": "9be0c3…" }                                                   // the first 32 hex digits of SHA-256 of the file with "sum": ""
 ```
 

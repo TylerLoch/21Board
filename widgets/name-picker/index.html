@@ -289,8 +289,7 @@ window.NamePicker = {
   const GUARD = 600;        // ms: a second tap this soon after Pick is a double tap, not "skip to the result"
   const FRESH = 10000;      // ms: a pick made in another copy this recently gets its show here too
   const $ = id => document.getElementById(id);
-  const motion = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-  const reduced = () => !!(motion && motion.matches);
+  const reduced = () => Board21.lessMotion;   // (Reduce motion, or the device asks for less)
 
   let state = { names: [], left: null, picked: [], pickId: null, current: null, versusLook: null, groups: [], groupId: null, bracket: null, bracketId: null, shown: null };
   let config = readConfig(null);

@@ -105,9 +105,7 @@
 
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  @media (prefers-reduced-motion: reduce) {
-    .lv, .tf, .blk { transition: none !important; }
-  }
+  :root[data-b21-motion="less"] :is(.lv, .tf, .blk) { transition: none !important; }   /* (Reduce motion: see the SDK) */
 </style>
 </head>
 <body data-state="paused" data-level="ok" data-look="level" data-form="main">
@@ -125,7 +123,6 @@
   const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const t = (k, v) => Board21.t(k, v), ui = (k, v) => Board21.ui(k, v);
   const body = document.body, lookEl = $('#look'), card = $('#card'), pauseBtn = $('#pause'), psign = $('#psign'), meter = $('#meter');
-  const RM = matchMedia('(prefers-reduced-motion: reduce)');
 
   // ---- What it measures. Sound becomes one loudness number 20 times a second (RMS in dBFS), and the sound is gone.
   // The room's quiet until Set to room… runs, in dBFS: a starting value for a laptop's own microphone in a quiet
@@ -848,7 +845,7 @@
     A.raf = requestAnimationFrame(frame);
     const dt = D.lastF ? Math.min(.25, Math.max(0, (now - D.lastF) / 1000)) : 0;
     D.lastF = now;
-    if (RM.matches) {
+    if (Board21.lessMotion) {
       if (now - D.step < 250) return;
       D.step = now;
       if (D.recent.length) D.v = D.recent.reduce((s, r) => s + r[1], 0) / D.recent.length;

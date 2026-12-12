@@ -321,6 +321,59 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
+  ['Reduce motion: the board and the widgets calm down with the device’s own setting off (Dice wobbles with no roll, Name Picker draws at once, Zones Check-In’s +1 fades in place, a title bar asking for attention holds the accent, the Widget Picker’s pill scrolls at once, a Timer that starts calm fits as one that doesn’t)', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'no-preference' });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const fr = ik => page.frameLocator(`.win[data-ikey="${ik}"] iframe`);
+    // A Timer opened before, and one opened after: the same size, so the same presets and the word on Start.
+    const timerFit = ik => fr(ik).locator('html').evaluate(() => ({ chips: [...document.querySelectorAll('#chips button')].filter(b => !b.hidden).map(b => b.textContent).join(' '), go: document.getElementById('go').textContent.trim() }));
+    const tk1 = await addWin(page, 'timer');
+    await page.evaluate(ik => window.__board21.setRect(ik, { x: 900, y: 80, w: 720, h: 460 }), tk1); await page.waitForTimeout(500);
+    const fit1 = await timerFit(tk1);
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="motion"]');
+    await page.waitForFunction(() => window.__board21.state.settings.motion === 'less'); await page.keyboard.press('Escape');
+    // Dice: a gentle wobble while the dice are blank, never the tumble, and no bounce as they land.
+    const dk = await addWin(page, 'dice');
+    const dice = await fr(dk).locator('html').evaluate(async () => {
+      document.getElementById('roll').click();
+      const s = getComputedStyle(document.querySelector('.die')), rolling = { name: s.animationName, secs: parseFloat(s.animationDuration) };
+      await new Promise(r => setTimeout(r, 1400));
+      return { rolling, landed: getComputedStyle(document.querySelector('.die')).animationName, shown: !!document.querySelector('.die circle') };
+    });
+    ok(dice.rolling.name === 'wobble' && dice.rolling.secs >= 0.3 && dice.landed === 'none' && dice.shown, `Dice: a gentle wobble with no roll, then the dice land with no bounce (${JSON.stringify(dice)})`);
+    // Name Picker: no show, the winner at once.
+    const nk = await addWin(page, 'name-picker');
+    await fr(nk).locator('#list').fill('Ava\nLeo\nMia\nNoah\nZoe'); await fr(nk).locator('#done').click(); await page.waitForTimeout(300);
+    await fr(nk).locator('#go').click();
+    const np = await fr(nk).locator('body').evaluate(b => ({ showing: b.classList.contains('showing') }));
+    const npSaid = await eventually(async () => (await fr(nk).locator('#said').textContent()).startsWith('Picked:'), 1000);
+    ok(!np.showing && npSaid, `Name Picker: no show, the winner is on screen at once (${JSON.stringify(np)}, ${await fr(nk).locator('#said').textContent()})`);
+    // Zones Check-In: a tap's +1 fades where it is, long enough to see, and the card doesn't shrink.
+    const zk = await addWin(page, 'zones-check-in');
+    await fr(zk).locator('.zone[data-z="green"] .tap').click();
+    const zone = await fr(zk).locator('html').evaluate(() => { const fl = document.querySelector('.float'), s = fl && getComputedStyle(fl); return fl ? { name: s.animationName, secs: parseFloat(s.animationDuration), card: getComputedStyle(document.querySelector('.zone[data-z="green"] .tap')).transform } : null; });
+    ok(!!zone && zone.name === 'fade' && zone.secs >= 0.9 && zone.card === 'none', `Zones Check-In: the +1 fades in place for a second, and the card holds still (${JSON.stringify(zone)})`);
+    // A window asking for attention: its title bar holds the accent, with no flashing.
+    await fr(dk).locator('html').evaluate(() => Board21.window.requestAttention()); await page.waitForTimeout(400);
+    const bar = await page.evaluate(ik => { const t = document.querySelector(`.win[data-ikey="${ik}"] .win-title`), e = document.createElement('i'); e.style.color = 'var(--primary)'; document.body.append(e); const acc = getComputedStyle(e).color; e.remove();
+      const s = getComputedStyle(t); return { on: t.closest('.win').matches('.attention'), name: s.animationName, accent: s.backgroundColor === acc }; }, dk);
+    ok(bar.on && bar.name === 'none' && bar.accent, `a title bar asking for attention holds the accent, with no flashing (${JSON.stringify(bar)})`);
+    // The Widget Picker's pill, where its widgets scroll (1024 × 768 at Size 200%): a tap scrolls them at once.
+    await page.setViewportSize({ width: 1024, height: 768 }); await page.evaluate(() => window.__board21.setBoardScale(2)); await page.waitForTimeout(300);
+    await page.click('.picker-btn.left'); await page.waitForSelector('#panel.open'); await page.waitForTimeout(300);
+    const pill = await page.evaluate(() => { const P = document.getElementById('panel'), g = P.querySelector('.panel-widgets'), b = P.querySelector('.pin-below');
+      if (!b || b.hidden) return { pill: false }; b.click(); return { pill: true, top: g.scrollTop }; });
+    ok(pill.pill && pill.top > 0, `the Widget Picker’s pill scrolls its widgets at once, with no glide (${JSON.stringify(pill)})`);
+    await page.keyboard.press('Escape'); await page.setViewportSize({ width: 1366, height: 768 }); await page.evaluate(() => window.__board21.setBoardScale(0.8)); await page.waitForTimeout(300);
+    const tk2 = await addWin(page, 'timer');
+    await page.evaluate(ik => window.__board21.setRect(ik, { x: 120, y: 600, w: 720, h: 460 }), tk2); await page.waitForTimeout(500);
+    const fit2 = await timerFit(tk2);
+    ok(fit2.chips === fit1.chips && fit2.go === fit1.go && /Start/.test(fit2.go), `a Timer that starts calm fits as one that doesn’t: the same presets, and Start in words (${JSON.stringify([fit1, fit2])})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
   ['Notes: fit, links, chalkboard', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
     const page = await ctx.newPage();

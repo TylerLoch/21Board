@@ -81,7 +81,7 @@
     .bar > div { background: Highlight; }
     .sign { display: none; }
   }
-  @media (prefers-reduced-motion: reduce) { .bar > div, .sign { transition: none; } }
+  :root[data-b21-motion="less"] :is(.bar > div, .sign) { transition: none; }   /* (Reduce motion: see the SDK) */
 </style>
 </head>
 <body>

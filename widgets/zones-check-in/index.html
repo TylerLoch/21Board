@@ -196,14 +196,14 @@
     .ring, .ball { box-sizing: border-box; border: 3px solid; }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .tap, .tap:active { transition: none; transform: none; }
-    .chip, .pill, .tools button:active .chip, .tools button:active .pill { transition: none; transform: none; }
-    .count.pop { animation: none; }
-    .float, .float.check { animation: fade 1s ease-in forwards; }
-    @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
-    .bar i { transition: none; }
-  }
+  /* Reduce motion (see the SDK): nothing moves. The +1 and ✓ fade where they are, for a second (important: over the SDK's
+     own rule, which ends every animation at once). */
+  :root[data-b21-motion="less"] :is(.tap, .tap:active) { transition: none; transform: none; }
+  :root[data-b21-motion="less"] :is(.chip, .pill, .tools button:active .chip, .tools button:active .pill) { transition: none; transform: none; }
+  :root[data-b21-motion="less"] .count.pop { animation: none; }
+  :root[data-b21-motion="less"] :is(.float, .float.check) { animation: fade 1s ease-in forwards !important; }
+  @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
+  :root[data-b21-motion="less"] .bar i { transition: none; }
 </style>
 </head>
 <body>
@@ -291,8 +291,7 @@
   const GUARD = 350;       // ms: a second tap on the same zone this soon is one tap (a double touch)
   const BREATH = [['breath.in', 4], ['breath.hold', 4], ['breath.out', 4], ['breath.hold', 4]];   // seconds
   const $ = id => document.getElementById(id);
-  const motion = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-  const reduced = () => !!(motion && motion.matches);
+  const reduced = () => Board21.lessMotion;   // (Reduce motion, or the device asks for less)
 
   const blank = () => ({ day: null, counts: Object.fromEntries(IDS.map(id => [id, 0])), undo: [] });
   let state = blank();

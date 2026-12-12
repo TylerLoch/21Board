@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.11-4';
-  const BOARD_BUILD = 'ae791bf8';
+  const BOARD_VERSION = '2026.12.11-8';
+  const BOARD_BUILD = '8c92da7c';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -128,7 +128,10 @@
     // brand-new board, this device only: see Welcome.
 
     // The whole board's, like the theme and accent color: exported, and with Board Sync on every device.
-    widgetLanguage: 'en'     // Default widget language: 'en' | 'es' | 'ru' | 'uk', for windows opened from now on
+    widgetLanguage: 'en',    // Default widget language: 'en' | 'es' | 'ru' | 'uk', for windows opened from now on
+
+    // With Board Sync on every device, like the theme, but never exported: the teacher's, not the board's to give away.
+    motion: 'auto'           // Reduce motion: 'auto' (follows the device) | 'less' (on: see lessMotion)
   };
   // #region Not words: saved names
   // These are saved in the board and synced. Changing one breaks Board Sync between devices. They stay English.
@@ -1281,6 +1284,7 @@
     focused: null,
     deselected: false,  // true after tapping the empty board: no window is focused (and no grips show)
     appliedTheme: null,
+    appliedMotion: null,   // what the windows were last told of Reduce motion (applySettings)
     sw: { state: 'checking', version: null, build: null, updateReady: null, quiet: false }   // the offline copy in charge of this tab (section 15)
   };
 
@@ -1557,6 +1561,11 @@
 
   const mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false, addEventListener() {} };
   const resolvedTheme = () => S.settings.theme === 'system' ? (mqDark.matches ? 'dark' : 'light') : (S.settings.theme === 'dark' ? 'dark' : 'light');
+  // Reduce motion (Settings › Advanced): on, or the device asks for less motion. The board's moving effects then end at
+  // once (body.less-motion, index.html), and every window hears it (lessMotion at init, then the motion message).
+  const mqMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false, addEventListener() {} };
+  const deviceMotion = () => !!mqMotion.matches;
+  const lessMotion = () => S.settings.motion === 'less' || deviceMotion();
 
   let lastCatalogSig = '';
   // The catalog follows the test widgets uploaded as files (DevFiles).
@@ -1574,8 +1583,11 @@
     // Kept on this device for its next start, which shows before the settings are read (Startup.cover).
     if (!LAB && Store.loaded && darkHint !== theme) { darkHint = theme; try { localStorage.setItem('21board-dark', theme === 'dark' ? '1' : ''); } catch (e) { /* ignore */ } }
     applyAccent(theme);
-    const palette = paletteFor(theme);
-    window.__board21Host = { theme, palette, version: BOARD_VERSION };
+    const palette = paletteFor(theme), less = lessMotion();
+    document.body.classList.toggle('less-motion', less);
+    // (a widget's frame reads it as its page starts, so it starts in the right theme and calm: sdk/board21.js)
+    window.__board21Host = { theme, palette, version: BOARD_VERSION, lessMotion: less };
+    if (less !== S.appliedMotion) { S.appliedMotion = less; for (const w of S.wins.values()) w.post('motion', { lessMotion: less }); }
     const themeSig = theme + '|' + accentNow();
     if (themeSig !== S.appliedTheme) {
       const themeChanged = !S.appliedTheme || S.appliedTheme.split('|')[0] !== theme;
@@ -2561,6 +2573,7 @@
             host: LAB ? 'dev' : 'board',  // 'dev': the widget dev window (the SDK then reports errors to it)
             kiosk: KIOSK,                 // ChromeOS kiosk: links can't open new windows, no file access by default
             locked: !!Lock.mode(),        // the board is locked (section 12b): a widget can hold back its own editing
+            lessMotion: lessMotion(),     // Reduce motion is on, or the device asks for less motion (the motion message keeps it current)
             emojiSheet: !LAB              // Board21.pickEmoji() asks the board for its sheet (section 11a), an uploaded file's too
           };
           if (Timers.follows(this)) context.timers = Timers.forInit(this);   // (the Traffic Light and the Clock only)
@@ -4484,7 +4497,7 @@
     // scroll as one list.
     below(pins) {
       const ws = $('.pin-sec + .tile-grid', this.el), l = pins ? $('.pin-rows', this.el) : ws && ws.scrollHeight > ws.clientHeight + 1 ? ws : $('.panel-widgets', this.el);
-      if (l) l.scrollBy({ top: Math.max(104, l.clientHeight - 104), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      if (l) l.scrollBy({ top: Math.max(104, l.clientHeight - 104), behavior: lessMotion() ? 'auto' : 'smooth' });
     },
 
     // Five columns where something scrolls (a large size on a short screen): six, a little closer together (index.html,
@@ -5143,7 +5156,7 @@
       this.handle = E.open({
         mount: box, kind: 'board', lang, locale: LANG_LOCALES[lang], words: this.words(m.words), keyboard: m.keyboard === true,
         value: typeof m.value === 'string' ? m.value.slice(0, 32) : null, title: String(m.title || '').slice(0, 80),
-        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '', done: (ch, how) => this.done(req, ch, how)
+        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '', calm: lessMotion(), done: (ch, how) => this.done(req, ch, how)
       });
       this.place();
       document.addEventListener('pointerdown', this.away, true);
@@ -5956,9 +5969,8 @@
     draw(h) {
       if (this.hold !== h || h.state !== 'holding') return;
       const t = Math.min(1, (performance.now() - h.at) / LOCK_HOLD_MS);
-      // (None for a quick tap. With less motion: in four steps.)
-      const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (t > 0.1) this.ring(h, calm ? Math.floor(t * 4) / 4 : t);
+      // (None for a quick tap. With Reduce motion: in four steps.)
+      if (t > 0.1) this.ring(h, lessMotion() ? Math.floor(t * 4) / 4 : t);
       h.raf = requestAnimationFrame(() => this.draw(h));
     },
     ring(h, t) {
@@ -6005,7 +6017,7 @@
     kbd: false,        // the Lock was chosen without a press: the countdown may wait (held)
     mode: null,
     side: 'left',      // the ▦ it was locked from
-    calm() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); },
+    calm() { return lessMotion(); },
     pads() { return ['left', 'right'].map(s => Lock.pads[s]).filter(b => b && !b.hidden); },
     // The card's size: the Size of windows and menus, or Size 75% if that's bigger, each as it fits this screen.
     ui() { return uiAt(Math.max(boardScale(), 0.75)); },
@@ -6488,6 +6500,16 @@
     if (LAB) return '';
     return `<div class="row"><div><div class="lbl">${ui.html('clock.title')}</div>${deviceOnly() ? `<div class="hint">${deviceOnly()}</div>` : ''}<div class="hint">${ui.html('clock.autoHint')}</div><div class="hint" id="set-clock-fit">${esc(CornerClock.fitNote())}</div></div>
       ${seg('clock', clockMode(), [['on', ui.html('clock.on')], ['off', ui.html('clock.off')], ['auto', ui.html('clock.auto')]], false, ui('clock.title'))}</div>`;
+  }
+
+  // Settings → Advanced, after Size of windows and menus: Reduce motion. While the device asks for less motion, it shows on
+  // and can't be turned off, and says why. Its saved choice stays, and shows again once the device stops asking. With
+  // Board Sync, the whole board's, like the theme. Not in the widget dev window, which follows the device.
+  function motionSettings(sw) {
+    if (LAB) return '';
+    const forced = deviceMotion(), scope = !forced && allDevices() ? `<div class="hint">${allDevices()}</div>` : '';
+    return `<div class="row"><div><div class="lbl">${ui.html('settings.motion.title')}</div>${scope}<div class="hint"${forced ? ' id="set-motion-device"' : ''}>${forced ? ui.html('settings.motion.device') : ui.html('settings.motion.hint')}</div></div>
+      ${sw('motion', forced || S.settings.motion === 'less', ui('settings.motion.title'), forced, forced ? 'set-motion-device' : '')}</div>`;
   }
 
   function clockAct(act, val) {
@@ -7027,6 +7049,7 @@
         <div class="row"><div class="lbl">${ui.html('common.widgetPicker')}</div>${seg('corners', st.pickerCorners, [['both', ui.html('settings.corners.both')], ['left', ui.html('settings.corners.left')], ['right', ui.html('settings.corners.right')]], false, ui('common.widgetPicker'))}</div>
         ${clockSettings(sw, seg)}
         ${scaleSettingsRow()}
+        ${motionSettings(sw)}
         <h4>${ui.html('settings.moving.title')}</h4>
         <div class="row stack"><div class="lbl">${ui.html('settings.snap.title')}</div>${seg('snap', snap, [['off', ui.html('settings.snap.off')], ['light', ui.html('settings.snap.light')], ['medium', ui.html('settings.snap.medium')], ['firm', ui.html('settings.snap.firm')]], false, ui('settings.snap.title'))}</div>
         <div class="row"><div><div class="lbl">${ui.html('settings.dragInside.title')}</div><div class="hint">${ui.html('settings.dragInside.hint')}</div></div>${sw('dragcontent', st.dragFromContent !== false, ui('settings.dragInside.title'))}</div>
@@ -7049,7 +7072,7 @@
       // The keyboard stays on the control it was on (a group's row, a choice): Settings is drawn afresh below.
       const was = this.body.contains(document.activeElement) && document.activeElement.dataset.act ? document.activeElement : null;
       const link = this.linkShown = Link.supported ? linkSettings(sw, seg) : !LAB && !KIOSK ? noSyncSettings() : '';   // (see linkChanged)
-      const inside = [ui.html('common.widgetPicker')].concat(LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size'), ui.html('settings.advanced.movingWindows')],
+      const inside = [ui.html('common.widgetPicker')].concat(LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size')], LAB ? [] : [ui.html('settings.advanced.motion')], [ui.html('settings.advanced.movingWindows')],
         !LAB && BoardHistory.enabled() ? [ui.html('settings.advanced.history')] : [], LAB ? [] : [ui.html('settings.advanced.backups')], dev ? [ui.html('settings.advanced.developer')] : [], [ui.html('settings.advanced.erase')]);   // (the Widget Picker's name first: its row has its own capital)
 
       const html = `
@@ -7203,6 +7226,7 @@
           break;
         }
         case 'dragcontent': updateSettings({ dragFromContent: S.settings.dragFromContent === false }); break;
+        case 'motion': if (!deviceMotion()) updateSettings({ motion: S.settings.motion === 'less' ? 'auto' : 'less' }); break;   // (Reduce motion)
         case 'scale-down': case 'scale-up': scaleStep(act === 'scale-up' ? 1 : -1); this.render(); break;
         case 'shape': setBoardShape(val); this.render(); break;
         case 'corners': updateSettings({ pickerCorners: val }); if (val !== 'both' && val !== this.side) this.open(val, { again: true }); break;
@@ -7601,7 +7625,7 @@
 
 
   // The style parts this release shows and changes: Import's.
-  const lookParts = () => Merge.STYLE_PARTS.filter(k => k !== 'letters');   // 'letters', the text style, is chosen only by releases up to 2026.11.28-1. Board Sync carries it for them.
+  const lookParts = () => Merge.STYLE_PARTS.filter(k => k !== 'letters' && k !== 'motion');   // 'letters', the text style, is chosen only by releases up to 2026.11.28-1. Board Sync carries it for them. Reduce motion is never exported.
 
   // A widget never pinned: a district app, or a widget file uploaded in Developer mode. A file or a merge that pins one
   // brings its windows as regular ones (§4.16).
@@ -11893,16 +11917,18 @@
     // The ledger's record of a page: the pins' page is link:pinned (an older tab would read a link:mine-* it can't match
     // to a page as a page deleted here).
     const mineKey = uid => (uid === PIN_UID ? 'link:pinned' : `link:mine-${uid}`);
-    // The board's theme, accent color, text style and default widget language (settings.theme, settings.accent and
-    // settings.accentColor, settings.letters, settings.widgetLanguage): on every device linked to the folder, the later
-    // change winning, as for a page's name. (The device's other settings, and the page shown, stay its own.) Everything
-    // below that handles them goes through STYLE_PARTS. (tests/merge.js stands in for the releases before
+    // The board's theme, accent color, text style, default widget language and Reduce motion (settings.theme,
+    // settings.accent and settings.accentColor, settings.letters, settings.widgetLanguage, settings.motion): on every
+    // device linked to the folder, the later change winning, as for a page's name. (The device's other settings, and the
+    // page shown, stay its own.) Everything below that handles them goes through STYLE_PARTS. (tests/merge.js stands in for the releases before
     // 2026.11.18-2 and 2026.11.17-2 with 2026.11.27-1's region, tests/fixtures, without 'accentColor', and 'letters' too.)
     // accentColor: the accent chosen from 2026.11.18-2 ('' before any), see accentShown.
-    const STYLE_PARTS = ['theme', 'accent', 'letters', 'accentColor', 'widgetLanguage'], THEMES = ['light', 'dark', 'system'], LETTER_KEYS = ['standard', 'legible', 'early'];
-    const STYLE_DEF = { theme: 'system', accent: 'blue', letters: 'standard', accentColor: '', widgetLanguage: 'en' };
+    // motion: Reduce motion, from 2026.12.11-8. A quiet part: a file names it only once someone has turned it on (it has a
+    // version) or it isn't the default, so a board where nobody has is written byte for byte as before (encode).
+    const STYLE_PARTS = ['theme', 'accent', 'letters', 'accentColor', 'widgetLanguage', 'motion'], THEMES = ['light', 'dark', 'system'], LETTER_KEYS = ['standard', 'legible', 'early'];
+    const STYLE_DEF = { theme: 'system', accent: 'blue', letters: 'standard', accentColor: '', widgetLanguage: 'en', motion: 'auto' }, QUIET_STYLE = ['motion'];
     const styleOk = (k, v, H) => (k === 'theme' ? THEMES.includes(v) : k === 'accent' ? H.accentOk(v) : k === 'accentColor' ? v === '' || H.accentColorOk(v)
-      : k === 'letters' ? LETTER_KEYS.includes(v) : k === 'widgetLanguage' ? LANGS.includes(v) : false);
+      : k === 'letters' ? LETTER_KEYS.includes(v) : k === 'widgetLanguage' ? LANGS.includes(v) : k === 'motion' ? v === 'auto' || v === 'less' : false);
     const WID_RE = /^[\w.@~-]{1,120}$/, DEV_RE = /^[0-9a-z]{12}$/, KEY_RE = /^[0-9a-z]{1,40}$/, WIDGET_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
     const DAY = 864e5;
     // (remadeMs: a record a merge deleted, made again this long after it, is a change made after seeing that, see stamp)
@@ -12576,7 +12602,9 @@
       for (const k of only ? [] : STYLE_PARTS) {
         const lp = local.style && local.style[k], E = style[k];
         if (!lp || (E && E.h === lp.h)) continue;
-        if (o.mode !== 'seed' && (!lp.chosen || (!E && fresh))) { style[k] = { h: lp.h }; continue; }
+        // (a quiet part never chosen here gets no version, not even in an empty folder: no file names it until someone
+        // chooses it, and that choice wins everywhere)
+        if ((o.mode !== 'seed' || QUIET_STYLE.includes(k)) && (!lp.chosen || (!E && fresh))) { style[k] = { h: lp.h }; continue; }
         const low = !E && !lp.chosen, n = low ? 1 : !E ? Math.max(1, fin(lp.at, now)) : Math.max(fin(lp.at, now), fin(o.ctr, 0) + 1, fin(o.maxSeen, 0) + 1);
         style[k] = { h: lp.h, v: arr({ by: dev, vv: vjoin(E && E.v ? E.v[1] : {}, { [dev]: n }), t: low ? 0 : fin(lp.at, now), u: false }) };
         sn = Math.max(sn, n); styled++;
@@ -13426,7 +13454,7 @@
       // (formatVersion 2: it names pictures in Photos, which an older 21Board's Import can't open)
       const obj = { format: '21board', formatVersion: named.length ? 2 : 1, kind: 'full', exportedAt: new Date(fin(m.at, 0)).toISOString(), generator: m.generator || '21Board',
         viewport: main.viewport };
-      for (const k of STYLE_PARTS) obj[k] = val(k);
+      for (const k of STYLE_PARTS) { const v = val(k); if (!QUIET_STYLE.includes(k) || style[k] || (v !== null && v !== STYLE_DEF[k])) obj[k] = v; }
       obj.board = main.board;
       if (main.media) obj.media = main.media;
       obj.instances = main.instances;
@@ -13437,7 +13465,7 @@
       obj.sync = { v: v3 ? SYNC_V : 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
         gone: { pages: goneP, windows: goneW }, style, left: m.left || null, sum: '' };
       // Bookkeeping (seq, write, at, merged) and z never make a write: only the parts do.
-      const partsH = hash53(JSON.stringify([m.name || '', m.folder || null, m.left || null, goneP, goneW, canon, STYLE_PARTS.map(k => obj[k]).concat([style])]));
+      const partsH = hash53(JSON.stringify([m.name || '', m.folder || null, m.left || null, goneP, goneW, canon, STYLE_PARTS.filter(k => k in obj).map(k => obj[k]).concat([style])]));
       return { obj, partsH, pics: Array.from(new Set(named)) };
     }
     // The text a file's checksum is taken over: the file with its sum left empty (as its writer had it).
@@ -15401,6 +15429,7 @@
     document.addEventListener('fullscreenchange', onFs);
     document.addEventListener('webkitfullscreenchange', onFs);
     mqDark.addEventListener && mqDark.addEventListener('change', () => applySettings());
+    mqMotion.addEventListener && mqMotion.addEventListener('change', () => { applySettings(); if (Settings.isOpen) Settings.refresh(); });   // (Reduce motion's row)
 
     // Catch up on anything another tab changed while this one was hidden or frozen.
     const resync = () => { if (!Store.loaded) return; if (Inter.active) Inter.deferredReload = true; else reloadAll(); };

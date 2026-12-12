@@ -89,10 +89,8 @@ NamePicker.register('spotlight', {
   100% { transform: scale(calc(1 + var(--spotlight-lift, .07))); }
 }
 @keyframes spotlight-fade { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .spotlight-tile { transform: none !important; transition: opacity .25s, background-color .25s, border-color .25s; }
-  .spotlight-tile.spotlight-pulse { animation: none; }
-}
+:root[data-b21-motion="less"] .spotlight-tile { transform: none !important; transition: opacity .25s, background-color .25s, border-color .25s; }
+:root[data-b21-motion="less"] .spotlight-tile.spotlight-pulse { animation: none; }
 `,
   mount(root, host) {
     const P = 'spotlight-';

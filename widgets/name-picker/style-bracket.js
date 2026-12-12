@@ -49,7 +49,8 @@ NamePicker.register('bracket', {
 .bracket-fade { animation: bracket-fade .3s ease-out; }
 @keyframes bracket-land { 0% { transform: scale(.8); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
 @keyframes bracket-fade { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .bracket-land { animation: none; } .bracket-spot { transition: none; } }
+:root[data-b21-motion="less"] .bracket-land { animation: none; }
+:root[data-b21-motion="less"] .bracket-spot { transition: none; }
 `,
   mount(root, host) {
     const P_ = 'bracket-';

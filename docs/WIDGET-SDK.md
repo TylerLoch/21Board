@@ -105,6 +105,7 @@ All methods are safe to call before `ready()` resolves; they wait for it.
 | `Board21.context` | The context object (or `null` before ready). |
 | `Board21.embedded` | `true` inside 21Board (or the dev window), `false` in [standalone mode](#testing-a-widget). |
 | `Board21.theme` | `'light'` or `'dark'`. |
+| `Board21.lessMotion` | `true` while Reduce motion is on in Settings, or the device asks for less motion. See [Reduce motion](#reduce-motion). |
 | `Board21.version` | SDK version string. |
 
 The **context**:
@@ -131,6 +132,7 @@ The **context**:
   host: 'board',             // 'board', 'dev' (the dev window's test board), 'app' (an app of its own), or 'standalone'
   kiosk: false,              // ChromeOS kiosk mode (?kiosk=yes): links can't open new windows
   locked: false,             // the board is locked (Lock in the Widget Picker): hold back editing
+  lessMotion: false,         // Reduce motion is on, or the device asks for less motion (see Reduce motion)
   emojiSheet: true,          // the board draws Board21.pickEmoji()'s picker beside the window (see Emoji)
   timers: [ ... ],           // the built-in Traffic Light and Clock only (see Events); [] standalone
   ring: { device, smartboard } | null,   // the built-in Timer and Task Timer only (see Events)
@@ -164,7 +166,7 @@ Sizes are the **content area**, the iframe, without the 40px title bar.
 | `Board21.window.setResizable(bool)` | Show or hide the resize grips. |
 | `Board21.window.setDragFromContent(bool)` | Whether the window can be dragged from anywhere inside it right now (see [Moving windows from inside](#moving-windows-from-inside)). |
 | `Board21.window.setTitle(text)` | Short status shown after the widget name in the title bar, e.g. `"Running"`. Hidden in narrow windows. An app's title bar shows its name only. Screen readers still hear it. |
-| `Board21.window.requestAttention()` | Pulse the title bar, such as when a timer ends. With less motion, the title bar turns the accent color for 5 seconds. |
+| `Board21.window.requestAttention()` | Pulse the title bar, such as when a timer ends. With Reduce motion, the title bar turns the accent color for 5 seconds. |
 | `Board21.window.focus()` | Select the window and bring it to the front. |
 | `Board21.window.maximize()` / `restore()` | *Zoom to fill* / *Zoom back out*. |
 | `Board21.window.close()` | Close the window. Its data is kept. |
@@ -301,6 +303,7 @@ closes the menu after every tap.
 | `menu` | `(id, item)` | One of your menu items was tapped. |
 | `beforeclose` | — | The window is about to close. Save anything pending *synchronously* (call `save()`). |
 | `lock` | `(locked)` | The board was locked or unlocked. `context.locked` has it from the start. An older 21Board doesn't send it. |
+| `motion` | `(lessMotion)` | `Board21.lessMotion` changed: Reduce motion was turned on or off, or the device's own setting changed. |
 | `file` | `(file, { reason })` | A picture or a link to a video or slides pasted or dropped on the board, for the window the board opened for it. An empty Player that's selected, or whose title bar a picture is dropped on, gets the picture too. A link comes as a `text/uri-list` file. `reason` is `'paste'` or `'drop'`. Only the built-in Player gets it. |
 | `timers` | `(timers)` | The Timers on the page shown that are running, paused, or done, each Task Timer there by its current activity, the Timers running on other pages, and the Task Timers there that are running or done, each `{ id, endsAt, remaining, warnMs, endedAt }`. With Keep going, a Task Timer on another page gives the activity running now. After its last end, it's done, with `endedAt` that end. `endsAt` is the end while running, else `null`. `remaining` is the time left while paused, `0` when done, else `null`. `warnMs` is the warning, or `0`. `endedAt` is when a done one's time ran out, else `null`. A 21Board before 2026.12.01-26 doesn't send it. Times are in ms. A time's up from before today isn't listed. Fires when the list changes. `context.timers` has it from the start. Only the built-in Traffic Light and Clock get it. |
 | `ring` | `(ring)` | Board Sync's ring device: `{ device, smartboard }`, this device's key and the smartboard's in the folder, or `null` without Board Sync. One device rings a Timer or a Task Timer: the smartboard, else the one where Start was tapped. Fires when it changes. `context.ring` has it from the start. Only the built-in Timer and Task Timer get it. |
@@ -488,6 +491,24 @@ Its regular is a little heavier, for the back of the room. Keep writing `font-we
 proportional, so give numbers that tick `font-variant-numeric: tabular-nums`.
 
 Use `[data-b21-theme="dark"] .thing { … }` for anything else that should change in dark mode.
+
+### Reduce motion
+
+Some students find motion distracting. *Reduce motion* in Settings › Advanced turns it off on the board and in every
+widget. With Board Sync, it's on all the teacher's devices. When the device asks for less motion, it's on too.
+
+While it's on, the SDK puts `data-b21-motion="less"` on your `<html>`. Every animation ends at once, and no transition
+runs, so don't wait for `transitionend`. Your widget calms down without a line of code. To do better than that, style
+a calm version, and give it `!important` when it should still play:
+
+```css
+:root[data-b21-motion="less"] .card { transition: none; }
+:root[data-b21-motion="less"] .done { animation: fade 1s forwards !important; }   /* a fade in place, not a bounce */
+```
+
+Before moving anything from script, check `Board21.lessMotion`. `Board21.on('motion', less => …)` tells you when it
+changes. On its own, outside 21Board, a widget follows the device. To try it, turn on Reduce motion in 21Board, or
+emulate reduced motion in Chrome's DevTools (Rendering).
 
 ---
 
@@ -835,7 +856,8 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
   Colors and submenus always go there. Settings is one column. A row there that ends in "…" turns the window back
   over first. Any other row acts in place, and Settings stays. With no first rows and no Mini window, the name ⌄ opens
   Settings.
-- `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `timers`, `ring`, or `file`.
+- `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `motion`, `timers`, `ring`, or `file`.
+  `Board21.lessMotion` follows the device.
 
 ---
 

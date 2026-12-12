@@ -4,8 +4,23 @@ module.exports = T => {
   const {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, CLOCK, setClock, driveDevice, linkFolder, heard,
     eventually, release, stamped, SITES, deploy, marked, parts, boardUp, endWelcome, addWin, contrast, rgbOf, hexOf, mixOf, hslOf,
-    hueGap, BASE, hear, setTheme
+    hueGap, BASE, hear, setTheme, syncDev, deliver, exchange, syncNow, ownJSON, addNote
   } = T;
+  // Settings › Advanced › Reduce motion, as it shows: the rows of Advanced, its words, its switch, and anything cut off,
+  // over the switch, or scrolling sideways.
+  const motionRow = p => p.evaluate(() => {
+    const sw = document.querySelector('#settings [data-act="motion"]');
+    if (!sw) return null;
+    const r = sw.closest('.row'), text = r.querySelector('.lbl').parentElement, d = sw.getAttribute('aria-describedby'), body = document.querySelector('#settings .sheet-body');
+    const cut = [...r.querySelectorAll('.lbl, .hint')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > r.getBoundingClientRect().right + 0.5).length;
+    return { rows: [...document.getElementById('grp-advanced').children].filter(e => e.matches('.row') && e.querySelector('.lbl')).map(e => e.querySelector('.lbl').textContent),
+      label: r.querySelector('.lbl').textContent, hints: [...r.querySelectorAll('.hint')].map(h => h.textContent), role: sw.getAttribute('role'), name: sw.getAttribute('aria-label'),
+      on: sw.getAttribute('aria-checked'), disabled: sw.disabled, opacity: getComputedStyle(sw).opacity, said: d ? (document.getElementById(d) || {}).textContent || '(none)' : null,
+      sub: document.querySelector('#settings [data-act="group"][data-val="advanced"] .hint').textContent,
+      cut, over: text.getBoundingClientRect().right > sw.getBoundingClientRect().left + 0.5, wide: body.scrollWidth > body.clientWidth + 1 };
+  });
+  const motionNow = p => p.evaluate(async () => { const st = window.__board21.state.settings, rec = (await window.__board21.store.getAll()).find(r => r.key === 'settings');
+    return { motion: st.motion, at: typeof st.motionAt === 'number', stored: rec && rec.value.motion, calm: document.body.classList.contains('less-motion') }; });
   return [
   ['Board shape and scale (16:9 by default)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
@@ -419,7 +434,7 @@ module.exports = T => {
     const adv = await page.evaluate(() => ({ rows: [...document.getElementById('grp-advanced').children].filter(e => e.matches('.row') && e.querySelector('.lbl')).slice(0, 3).map(e => e.querySelector('.lbl').textContent),
       clock: [...document.querySelectorAll('#grp-advanced [data-act="clock"]')].map(b => b.textContent + (b.classList.contains('on') ? ' (chosen)' : '')).join(', '),
       sub: document.querySelector('#settings [data-act="group"][data-val="advanced"] .hint').textContent }));
-    ok(adv.rows.join() === 'Widget Picker,Clock in the corner,Size of windows and menus' && adv.clock === 'On, Off, Auto (chosen)' && adv.sub === 'Widget Picker, clock, size, moving windows, history, backups, developer, erase',
+    ok(adv.rows.join() === 'Widget Picker,Clock in the corner,Size of windows and menus' && adv.clock === 'On, Off, Auto (chosen)' && adv.sub === 'Widget Picker, clock, size, motion, moving windows, history, backups, developer, erase',
       `Advanced: ${adv.rows.join(', ')}…, the clock ${adv.clock}; its row says “${adv.sub}”`);
     // Every set of choices says which setting it is, for a screen reader: Theme's Auto isn't the clock's Auto.
     const named = await page.evaluate(() => [...document.querySelectorAll('#settings [role="radiogroup"]')].map(g => `${g.getAttribute('aria-label') || '(no name)'}: ${[...g.querySelectorAll('[role="radio"]')].map(r => r.textContent).join('/')}`));
@@ -696,7 +711,7 @@ module.exports = T => {
       `About is a group of its own, the last row, directly below Advanced, closed when Settings opens (${a ? a.groups.join(', ') : 'no About'})`);
     ok(!!a && a.sub === `Version ${VERSION}` && !a.value, `closed, its grey line says the version (“${a && a.sub}”)`);
     const adv = await page.evaluate(() => (document.querySelector('#settings [data-act="group"][data-val="advanced"] .hint') || {}).textContent);
-    ok(!!a && !a.inAdvanced && adv === 'Widget Picker, clock, size, moving windows, history, backups, developer, erase',
+    ok(!!a && !a.inAdvanced && adv === 'Widget Picker, clock, size, motion, moving windows, history, backups, developer, erase',
       `the version and the storage line are no longer in Advanced, and Advanced’s grey line lists what it did (“${adv}”)`);
 
     // ---- What’s new? beside the version: a link to the What’s New page in a new tab, beside the row’s button, never
@@ -1954,6 +1969,82 @@ module.exports = T => {
         `at 1920 × 1080, Size 200%, dark: the 40-character name shows whole, on more than one line; Rename… and Unpin stay whole beside it; nothing cut or overlapping (${JSON.stringify(look)}${errs.length ? '; ' + errs.join(' | ') : ''})`);
       await c2.close();
     }
+  }],
+  ['Reduce motion: Settings › Advanced (after Size, its words, saved, Set by this device while the device asks, the grey line, at Size 80% and 200% on 1366 × 768 and 100% on 1600 × 900, never in an export or Board history)', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    await openSettings(page, ['advanced']);
+    let r = await motionRow(page);
+    ok(!!r && r.rows.slice(2, 4).join() === 'Size of windows and menus,Reduce motion' && r.hints.join(' | ') === 'Turns off animations on the board.' && r.role === 'switch' && r.name === 'Reduce motion' && r.on === 'false' && !r.disabled,
+      `Settings › Advanced: Reduce motion, off, right after Size of windows and menus, with “Turns off animations on the board.” (${JSON.stringify(r)})`);
+    ok(!!r && r.sub === 'Widget Picker, clock, size, motion, moving windows, history, backups, developer, erase', `Advanced’s grey line names it: “${r && r.sub}”`);
+    // On: saved, and the board's moving effects end at once (a transition of its own takes .01 ms).
+    await page.click('#settings [data-act="motion"]');
+    await page.waitForFunction(() => window.__board21.state.settings.motion === 'less'); await page.evaluate(() => window.__board21.writer.settled(5000));
+    const quick = () => page.evaluate(() => { const e = document.createElement('i'); e.style.transition = 'opacity 2s'; document.body.append(e); const t = parseFloat(getComputedStyle(e).transitionDuration); e.remove(); return t; });
+    let m = await motionNow(page);
+    r = await motionRow(page);
+    ok(r.on === 'true' && m.motion === 'less' && m.at && m.stored === 'less' && m.calm && await quick() < 0.001, `a tap turns it on: saved, and the board’s moving effects end at once (${JSON.stringify(m)}, ${await quick()} s)`);
+    // Its words fit beside the switch, at three sizes.
+    const fits = [];
+    for (const [w, h, size] of [[1366, 768, 0.8], [1366, 768, 2], [1600, 900, 1]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.evaluate(k => window.__board21.setBoardScale(k), size); await page.waitForTimeout(400);
+      const x = await motionRow(page);
+      if (!x || x.cut || x.over || x.wide) fits.push(`${w} × ${h} at ${size * 100}%: ${JSON.stringify(x)}`);
+    }
+    await page.setViewportSize({ width: 1366, height: 768 }); await page.evaluate(() => window.__board21.setBoardScale(0.8));
+    ok(!fits.length, `the row’s words fit beside the switch, uncut, at 1366 × 768 Size 80% and 200%, and 1600 × 900 Size 100% (${fits.join(' | ') || 'all'})`);
+    await page.reload(); await boardUp(page); await openSettings(page, ['advanced']);
+    m = await motionNow(page); r = await motionRow(page);
+    ok(m.motion === 'less' && m.calm && r.on === 'true', `after a reload it’s still on (${JSON.stringify(m)})`);
+    // Not in an export or a Board history version: Reduce motion is the teacher’s, not the board’s to give away.
+    const hid = await page.evaluate(async () => { const exp = await window.__board21.buildExport('full'), id = await window.__board21.history.save('Calm'), v = id && await window.__board21.history.find(id);
+      return { exp: 'motion' in exp, hist: !v || JSON.stringify(v.body).includes('"motion"') }; });
+    ok(!hid.exp && !hid.hist, `it isn’t in an export, nor in a Board history version (${JSON.stringify(hid)})`);
+    // The device asks for less motion: the switch shows on and can't be turned off, and says why. The saved choice stays,
+    // and shows again once the device stops asking.
+    await page.click('#settings [data-act="motion"]');
+    await page.waitForFunction(() => window.__board21.state.settings.motion === 'auto'); await page.evaluate(() => window.__board21.writer.settled(5000));
+    await page.emulateMedia({ reducedMotion: 'reduce' }); await page.waitForTimeout(300);
+    r = await motionRow(page); m = await motionNow(page);
+    ok(r.on === 'true' && r.disabled && Math.abs(+r.opacity - 0.45) < 0.01 && r.hints.join(' | ') === 'Set by this device.' && r.said === 'Set by this device.' && m.calm && m.motion === 'auto' && !r.cut && !r.over,
+      `while the device asks: on, dimmed, and it can’t be turned off; “Set by this device.”, which a screen reader hears with it; still off underneath (${JSON.stringify(r)}, ${m.motion})`);
+    await page.click('#settings [data-act="motion"]', { force: true }); await page.waitForTimeout(300);
+    ok((await motionNow(page)).motion === 'auto', 'a tap on it then changes nothing');
+    await page.emulateMedia({ reducedMotion: 'no-preference' }); await page.waitForTimeout(300);
+    r = await motionRow(page); m = await motionNow(page);
+    ok(r.on === 'false' && !r.disabled && r.hints.join(' | ') === 'Turns off animations on the board.' && r.said === null && !m.calm, `once the device stops asking, it shows off again, as saved (${JSON.stringify(r)})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Reduce motion: with Board Sync, on all your devices like Theme (On all your devices., the laptop turns it on and the smartboard follows, in the file with its version, Set by this device on the smartboard keeps what the laptop chose)', async (browser) => {
+    const errors = [];
+    const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
+    const round = async (from, ...to) => { await syncNow(from.p); for (const d of to) { await deliver(from.p, d.p); await syncNow(d.p); } };
+    const flip = async (p, to) => { await p.click('#settings [data-act="motion"]'); await p.waitForFunction(v => window.__board21.state.settings.motion === v, to); await p.evaluate(() => window.__board21.writer.settled(5000)); };
+    await addNote(A.p, 'Morning meeting');
+    await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
+    await openSettings(A.p, ['advanced']);
+    let r = await motionRow(A.p);
+    ok(!!r && r.hints.join(' | ') === 'On all your devices. | Turns off animations on the board.', `with Board Sync, its row says “On all your devices.”, as Theme’s does (${r && r.hints.join(' | ')})`);
+    await flip(A.p, 'less');
+    await round(A, B);
+    const b = await motionNow(B.p), f = await ownJSON(A.p), devA = await A.p.evaluate(() => window.__board21.link.dev());
+    ok(b.motion === 'less' && b.calm, `turned on on the laptop: on on the smartboard after a round (${JSON.stringify(b)})`);
+    ok(f.motion === 'less' && !!f.sync.style.motion && f.sync.style.motion[0] === devA, `the laptop’s file has it, and its version (${f.motion}, ${JSON.stringify(f.sync.style.motion)})`);
+    // The smartboard's device asks for less motion: it stays calm while the laptop turns it off, and its own row says why.
+    await B.p.emulateMedia({ reducedMotion: 'reduce' });
+    await flip(A.p, 'auto');
+    await round(A, B);
+    await openSettings(B.p, ['advanced']);
+    const b2 = await motionNow(B.p), r2 = await motionRow(B.p);
+    ok(b2.motion === 'auto' && b2.calm && r2.on === 'true' && r2.disabled && r2.hints.join(' | ') === 'Set by this device.', `turned off on the laptop while the smartboard’s device asks: off underneath, still calm there, and “Set by this device.” (${JSON.stringify(b2)}; ${r2.hints.join(' | ')})`);
+    await B.p.emulateMedia({ reducedMotion: 'no-preference' }); await B.p.waitForTimeout(300);
+    ok(!(await motionNow(B.p)).calm && (await motionRow(B.p)).on === 'false', 'once its device stops asking, the smartboard moves again');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await A.c.close(); await B.c.close();
   }],
   ];
 };

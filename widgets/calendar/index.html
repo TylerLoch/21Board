@@ -309,7 +309,7 @@
   .confetti i { position: absolute; top: -16px; width: 7px; height: 12px; border-radius: 2px; animation: fall 2.8s cubic-bezier(.3, .6, .5, 1) forwards; }
   .confetti.still i { width: 5px; height: 8px; animation: none; }
   @keyframes fall { to { transform: translateY(var(--fall, 400px)) rotate(var(--spin, 540deg)); opacity: .9; } }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  :root[data-b21-motion="less"] *, :root[data-b21-motion="less"] *::before, :root[data-b21-motion="less"] *::after { animation: none !important; transition: none !important; }   /* (Reduce motion: see the SDK) */
 </style>
 </head>
 <body data-view="month">
@@ -1718,7 +1718,7 @@
   function party() {
     if (dayNo(m.today) !== 100 || m.partied === Cal.ymd(m.today)) return;
     m.partied = Cal.ymd(m.today);
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = Board21.lessMotion;
     const layer = h('div', { class: 'confetti' + (still ? ' still' : ''), 'aria-hidden': 'true' });
     const colors = ['var(--b21-accent)', 'var(--gold)', 'var(--k-birthday)', 'var(--k-trip)', 'var(--k-event)'];
     for (let i = 0; i < 40; i++) {
