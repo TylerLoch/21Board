@@ -502,7 +502,7 @@ module.exports = T => {
       && inVersus.go === (mid.left.length > 1 ? 'Pick 2' : 'Pick the last one') && inVersus.status === `${mid.left.length} of 6 left` && inVersus.round,
       `Versus: ticked under Pick with, no row of numbers, then No repeats, Start over, Sound, and Quick; “${inVersus.go}”, and the round as it was, “${inVersus.status}” (saved: ${inVersus.conf.style}, ${inVersus.conf.winners} at a time, ${inVersus.left} left; menu: ${inVersus.items})`);
     await menu('style:name');
-    ok(await items() === MENU('name', 1, { startOver: true }) && sameList(await bigNames(), mid.picked), 'back to Big name: Names at a time is 1 again, with the last pick as it was');
+    ok(await items() === MENU('name', 1, { startOver: true }) && sameList(await bigNames(), mid.picked), 'back to Big name: Picks at a time is 1 again, with the last pick as it was');
 
     // ---- Start over: everyone back in.
     await menu('round');
@@ -596,7 +596,7 @@ module.exports = T => {
     await dl.saveAs(OUT + 'name-picker-template.21board');
     const tpl = JSON.parse(fs.readFileSync(OUT + 'name-picker-template.21board', 'utf8')), tp = tpl.instances.find(i => i.widgetId === 'name-picker');
     ok(tpl.kind === 'template' && tp && tp.data === null && tp.config.style === 'name' && tp.config.winners === 3 && tp.config.noRepeats === false && !JSON.stringify(tpl).includes('Secretname'),
-      `a template keeps the style and Names at a time, not the names (${JSON.stringify(tp && tp.config)})`);
+      `a template keeps the style and Picks at a time, not the names (${JSON.stringify(tp && tp.config)})`);
 
     // ---- A board from a file: pickers from before styles keep Big name; older content loads; junk falls back.
     const win = (instance, data, config) => ({ widgetId: 'name-picker', instance, open: true, z: instance, rect: { x: 20 + (instance - 1) * 430, y: 20, w: 420, h: 360 }, data, config });
@@ -2387,7 +2387,7 @@ module.exports = T => {
     }, page, undefined, v);
     const CUTS = [['the page hidden', 0, [700, 2050], () => hide(true)],
       ['a switch to Big name and back', 280, [700, 2050], async () => { await menu('style:name'); await eventually(async () => (await conf()).style === 'name'); await menu('style:versus'); await eventually(async () => (await conf()).style === 'versus'); }],
-      ['Edit names and Done', 280, [700, 2050], async () => { await menu('edit'); await np().locator('#done').click(); await page.waitForTimeout(200); }],
+      ['Edit list and Done', 280, [700, 2050], async () => { await menu('edit'); await np().locator('#done').click(); await page.waitForTimeout(200); }],
       ['a resize', 0, [700, 1750, 2050], () => page.evaluate(() => window.__board21.setRect('name-picker:1', { x: 40, y: 40, w: 600, h: 440 }))]];
     const cutShort = [];
     for (const [how, lead, times, act] of CUTS) for (const ms of times) {
@@ -2406,7 +2406,7 @@ module.exports = T => {
       if (on || style !== 'versus' || !clean(s) || s.names.join() !== st.picked.join() || s.look !== st.versusLook || after.length || !(heard === '' || heard === 'slam' || (how === 'a resize' && heard === 'slam,challenge')))
         cutShort.push(`${how} at ${ms} ms: ${JSON.stringify({ on, style, heard, after: after.join(' '), s })}`);
     }
-    ok(!cutShort.length, `a show cut short by the page hidden, a switch of style and back, Edit names, or a resize ends at once and as clean, with no sound after, and no challenge sound but after a resize’s thud (${cutShort.slice(0, 2).join(' | ') || 'all 9'})`);
+    ok(!cutShort.length, `a show cut short by the page hidden, a switch of style and back, Edit list, or a resize ends at once and as clean, with no sound after, and no challenge sound but after a resize’s thud (${cutShort.slice(0, 2).join(' | ') || 'all 9'})`);
 
     // ---- The names stay hidden until the impact. With a pair on the stage, the tap on Pick 2 empties both names in its own
     // task, and they stay empty until the look's moment of impact. The pair shows in the first frame drawn at or after it.
@@ -2441,7 +2441,7 @@ module.exports = T => {
     // ---- Names at a time stays as the teacher chose it: back in Big name, the button picks 3. Ticking Sound here plays the
     // chime as its sample.
     await menu('style:name');
-    ok((await conf()).winners === 3 && /^Pick (3|the last)/.test(await text('#go')), `back in Big name, Names at a time is still 3 (${await text('#go')})`);
+    ok((await conf()).winners === 3 && /^Pick (3|the last)/.test(await text('#go')), `back in Big name, Picks at a time is still 3 (${await text('#go')})`);
     await played(); await menu('sound');
     sample = [];
     ok(await eventually(async () => (sample = sample.concat(await played())).length > 0) && sample.join() === 'chime', `in Big name, ticking Sound plays the chime as a sample (${sample.join()})`);
@@ -3363,7 +3363,7 @@ module.exports = T => {
 
     // ---- Five winners: one light collects them in turn, numbered, in about 6 s. Last pick's winner is crossed out.
     await menu(page, 'winners:5');
-    ok(await text(page, '#go') === 'Pick 5', 'Names at a time 5: “Pick 5”');
+    ok(await text(page, '#go') === 'Pick 5', 'Picks at a time 5: “Pick 5”');
     await spy(page);
     t0 = Date.now(); st = await pickNow(page); await idle(page); took = Date.now() - t0;
     bad = await landed(page, st);
@@ -4255,7 +4255,7 @@ module.exports = T => {
     await menu('style:wheel');
     await setNames(['Ava', 'Ben', 'Eli', 'Zed']);
     st = await saved();
-    ok(JSON.stringify(st.absent.names) === '["Eli"]', `Edit names: Dana and Fatima leave with their marks, Eli stays absent, and Zed starts here (${JSON.stringify(st.absent)})`);
+    ok(JSON.stringify(st.absent.names) === '["Eli"]', `Edit list: Dana and Fatima leave with their marks, Eli stays absent, and Zed starts here (${JSON.stringify(st.absent)})`);
 
     // ---- Everyone absent: the stage says so, and the main button opens the tiles.
     await mark('Ava', 'Ben', 'Zed');
@@ -4335,13 +4335,15 @@ module.exports = T => {
     ok(reads.slice(2).every(r => r === '4 of 4 left'), `another day’s marks, and malformed ones, read as nobody absent (${reads.slice(2).join(' | ')})`);
 
     // ---- A board saved before the rename opens as it was. The window is titled Picker, and a pin keeps the name it was
-    // saved with. What it saved is as it was, under name-picker, and the next pick saves the same fields.
-    const PW = 'name-picker@1790000000020', OLD = { names: ['Ava', 'Ben', 'Cy', 'Dee', 'Eli'], left: ['Ben', 'Cy', 'Dee'], picked: ['Ava', 'Eli'], pickId: 'mwp2g7b7-pg6utk' };
+    // saved with. What it saved is as it was, under name-picker, and the next pick saves every field it saved. The file
+    // is as an export wrote it then: every field of the content, and a pinned window with its pin's content.
+    const PW = 'name-picker@1790000000020', OLD = { names: ['Ava', 'Ben', 'Cy', 'Dee', 'Eli'], left: ['Ben', 'Cy', 'Dee'], picked: ['Ava', 'Eli'], pickId: 'mwp2g7b7-pg6utk',
+      current: 'Ava', versusLook: null, groups: [], groupId: null, bracket: null, bracketId: null, shown: null, absent: { day: null, names: [] } };
     const OLD_CONF = { style: 'versus', winners: 3, noRepeats: true };
     const older = { format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Before' }, instances: [
       { widgetId: 'name-picker', instance: 1, open: true, z: 1, rect: { x: 20, y: 20, w: 420, h: 360 }, createdAt: 1790000000010, wid: 'name-picker@1790000000010', data: OLD, config: OLD_CONF },
-      { widgetId: 'name-picker', instance: 2, open: true, z: 2, rect: { x: 460, y: 20, w: 420, h: 360 }, createdAt: 1790000000021, wid: 'name-picker@1790000000021', pin: PW, data: null, config: null }],
-      pinned: { instances: [{ widgetId: 'name-picker', instance: 2, wid: PW, name: 'Name Picker', rect: { x: 0, y: 0, w: 420, h: 360 }, createdAt: 1790000000020, data: { names: ['Fay', 'Gus'] }, config: { style: 'wheel' } }] } };
+      { widgetId: 'name-picker', instance: 2, open: true, z: 2, rect: { x: 460, y: 20, w: 420, h: 360 }, createdAt: 1790000000021, wid: 'name-picker@1790000000021', pin: PW, config: { style: 'wheel' }, data: { names: ['Fay', 'Gus'] } }],
+      pinned: { instances: [{ widgetId: 'name-picker', instance: 2, wid: PW, name: 'Name Picker', rect: { x: 0, y: 0, w: 420, h: 360 }, createdAt: 1790000000020 }] } };
     fs.writeFileSync(OUT + 'name-picker-before-picker.21board', JSON.stringify(older));
     await page.setInputFiles('#import-input', OUT + 'name-picker-before-picker.21board'); await page.waitForTimeout(300);
     await page.click('#modal .btn:has-text("Replace this page")');
@@ -4352,10 +4354,10 @@ module.exports = T => {
     const was = { data: await page.evaluate(() => window.__board21.state.data.get('name-picker:1')), conf: await page.evaluate(() => window.__board21.state.conf.get('name-picker:1')), id: await page.evaluate(() => window.__board21.state.insts.get('name-picker:1').widgetId) };
     ok(was.id === 'name-picker' && JSON.stringify(was.data) === JSON.stringify(OLD) && JSON.stringify(was.conf) === JSON.stringify(OLD_CONF), `its list, its pick, and its settings are as saved, under name-picker (${JSON.stringify(was)})`);
     const O = absentKit(page, 'name-picker:1'), next = await O.go();
-    const FIELDS = 'absent,bracket,bracketId,current,groupId,groups,left,names,pickId,picked,shown,versusLook';
-    ok(Object.keys(next).sort().join() === FIELDS && next.pickId !== OLD.pickId && next.picked.length === 2 && JSON.stringify(next.names) === JSON.stringify(OLD.names)
+    const lost = Object.keys(OLD).filter(k => !(k in next));
+    ok(!lost.length && next.pickId !== OLD.pickId && next.picked.length === 2 && JSON.stringify(next.names) === JSON.stringify(OLD.names)
       && await page.evaluate(() => window.__board21.state.insts.get('name-picker:1').widgetId) === 'name-picker',
-      `one more pick saves under name-picker, with the same fields (${Object.keys(next).sort().join()}; ${next.picked})`);
+      `one more pick saves under name-picker, with every field it saved (${lost.length ? 'not ' + lost.join() : Object.keys(next).sort().join()}; ${next.picked})`);
 
     // ---- The Picker app: its name ⌄ and its page say Picker. Its short menu lists Absent… right after Edit list.
     const ap = watch(await ctx.newPage(), 'app');

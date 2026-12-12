@@ -1009,7 +1009,7 @@ module.exports = T => {
     await menuOf(np);
     await row('winners:3').click();
     const three = await eventually(async () => ((await state('winners:3')) || {}).checked === 'true', 3000);
-    ok(three && await isOpen() && ((await state('winners:1')) || {}).checked === 'false', `Names at a time › 3 keeps the menu open, with 3 chosen (${JSON.stringify(await state('winners:3'))})`);
+    ok(three && await isOpen() && ((await state('winners:1')) || {}).checked === 'false', `Picks at a time › 3 keeps the menu open, with 3 chosen (${JSON.stringify(await state('winners:3'))})`);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     const esc = !await isOpen();
     await menuOf(np);
