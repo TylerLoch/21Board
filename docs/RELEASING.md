@@ -170,3 +170,20 @@ Each one's README has the steps.
 - If the release answers a row in the tracker, update that row.
 - Remove the worktree, then its branch. GitHub deletes the branch there once main has it
   (.github/workflows/prune-branches.yml).
+
+## Third-party files
+
+`node tools/vendor.js` lists them. On the 1st of each month, GitHub asks npm for a newer PDF.js or emojibase-data. The
+run fails when there is one, and GitHub sends an email.
+
+Read what changed. A PDF.js security fix ships in a small release. Other updates wait for the next full one.
+
+To update PDF.js:
+
+1. In a scratch folder outside the repo, run `npm pack pdfjs-dist@<version>` and unpack it.
+2. Copy each PDF.js file that `node tools/vendor.js` lists from the package to its place in `sdk/pdfjs/`.
+3. Put the new version and each file's SHA-256 in `tools/vendor.js`, and the version in `sdk/pdf.mjs` and README.md.
+   `node tools/vendor.js --check` passes.
+4. Run `node tests/run.js pdf`.
+
+A newer emojibase-data is a new release of the emoji picker. `tools/emoji.js` has the steps.

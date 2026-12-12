@@ -246,6 +246,7 @@ tools/wordy.js          Finds the words still written in board.js, for tools/wor
 tools/words-left.json   Words in board.js with no row. It stays empty.
 tools/ccsd21.js         Checks the CCSD21 dates. See Calendar.
 tools/emoji.js          Builds sdk/emoji/ from emojibase-data and tools/emoji-school.js, the School tab's pictures and words
+tools/vendor.js         Lists the third-party files and their hashes. See Third-party files.
 tools/make-glossary.py  Builds docs/GLOSSARY.md and tools/glossary.json from one list
 tools/test-halves.js    Runs tests/run.js as two halves at once. See Tests.
 tools/ci-wait.js        Waits for GitHub to test a push and prints the failures. See Tests.
@@ -258,6 +259,7 @@ tests/suites/<area>.js  The browser tests, one file per area, such as calculator
 tests/lib.js            What the suites share: ok(), page helpers, fixtures, and stand-in sites
 tests/timings.json      How long each suite takes, to split the tests evenly
 .github/workflows/tests.yml  Runs the tests on GitHub for every push. See Tests.
+.github/workflows/vendor.yml  Asks npm each month for newer third-party versions. See Third-party files.
 ```
 
 ### Included widgets
@@ -1130,7 +1132,9 @@ Full screen is hidden where the browser doesn't support it. Noise Meter works in
   a, b, n, and x, and the word "of" in all four languages. About 5 KB.
 
 **For IT:** The tool checks each original's SHA-256 before it builds. `tools/build-inter.py --check` rebuilds and
-compares the bytes.
+compares the bytes. `node tools/vendor.js` lists every third-party file, its version, license, and source, and the
+SHA-256 of each file kept as it came. `--check` fails if one changed, and the tests run it. `--outdated` asks npm for a
+newer PDF.js or emojibase-data, and `.github/workflows/vendor.yml` runs it on the 1st of each month.
 
 ## License
 
