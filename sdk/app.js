@@ -32,8 +32,8 @@
 (function () {
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.11-4';
-  const APP_BUILD = 'ae791bf8';
+  const APP_VERSION = '2026.12.12-1';
+  const APP_BUILD = '5b6eb0fe';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -1109,14 +1109,21 @@
         return '<button class="swatch" type="button" role="radio" data-id="' + esc(s.id) + '" aria-checked="' + s.checked + '" aria-label="' + esc(s.label) + '" title="' + esc(s.label) + '" style="--sw:' + s.color + ';--swbg:' + (s.background || 'transparent') + '"><i></i></button>';
       }).join('') + '</div>';
     }
-    // A submenu: its checked rows as choices, and any other row as an action after them. The
-    // checked chip shows its value, so the label is the row's name alone.
+    // A submenu: its checked rows as choices, and any other row as an action after them. The checked chip shows its
+    // value, so the label is the row's name alone. A heading in it starts another group of choices, under the heading's
+    // words, as the Timer's Rings for under its sounds.
     if (r.kind === 'sub') {
-      var rows = i.sub.filter(function (x) { return !x.separator && !x.heading; });
-      return '<div class="rowlab" aria-hidden="true">' + esc(i.label) + '</div><div class="chips" role="radiogroup" aria-label="' + esc(i.label) + '">' + rows.filter(function (x) { return x.checked !== undefined; }).map(function (x) {
-        return '<button class="chip" type="button" role="radio" data-id="' + esc(x.id) + '" aria-checked="' + !!x.checked + '"' + (x.disabled ? ' disabled' : '') + '>' + esc(x.label) + '</button>';
-      }).join('') + '</div>' + rows.filter(function (x) { return x.checked === undefined; }).map(function (x) {
-        return '<button class="row act" type="button" data-id="' + esc(x.id) + '" data-kind="action"' + (x.disabled ? ' disabled' : '') + '><span class="lab">' + esc(x.label) + '</span></button>';
+      var groups = [{ label: i.label, rows: [] }];
+      i.sub.forEach(function (x) {
+        if (x.heading) groups.push({ label: x.label, rows: [] });
+        else if (!x.separator) groups[groups.length - 1].rows.push(x);
+      });
+      return groups.filter(function (g) { return g.rows.length; }).map(function (g) {
+        return '<div class="rowlab" aria-hidden="true">' + esc(g.label) + '</div><div class="chips" role="radiogroup" aria-label="' + esc(g.label) + '">' + g.rows.filter(function (x) { return x.checked !== undefined; }).map(function (x) {
+          return '<button class="chip" type="button" role="radio" data-id="' + esc(x.id) + '" aria-checked="' + !!x.checked + '"' + (x.disabled ? ' disabled' : '') + '>' + esc(x.label) + '</button>';
+        }).join('') + '</div>' + g.rows.filter(function (x) { return x.checked === undefined; }).map(function (x) {
+          return '<button class="row act" type="button" data-id="' + esc(x.id) + '" data-kind="action"' + (x.disabled ? ' disabled' : '') + '><span class="lab">' + esc(x.label) + '</span></button>';
+        }).join('');
       }).join('');
     }
     if (r.kind === 'info') return '<div class="row info">' + esc(i.label) + '</div>';

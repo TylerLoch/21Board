@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.11-4';
-  const BOARD_BUILD = 'ae791bf8';
+  const BOARD_VERSION = '2026.12.12-1';
+  const BOARD_BUILD = '5b6eb0fe';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2754,7 +2754,7 @@
   // comes from its content and config, which sync already. So nothing new is saved, and every tab and device works out
   // the same colors.
   // Timers also ring (TM2-9 to TM2-11): a tap anywhere stops a Timer's or a Task Timer's ringing (tapped), a Timer at
-  // time's up comes to the front (front), a new Timer takes the sound and warning of the last one changed (seed), one
+  // time's up comes to the front (front), a new Timer takes the sound settings of the last one changed (seedConf), one
   // closed at time's up opens ready (fresh), Board Sync's one ring device goes to each Timer and Task Timer window (ring),
   // and a Timer or Task Timer on a page that isn't shown still ends here (away).
   // ---------------------------------------------------------------------
@@ -2769,7 +2769,7 @@
     gentle:  { notes: [[0, 392, 1.4, 'sine', 0.22], [0.6, 523.25, 1.6, 'sine', 0.22]], slowAttack: true },
     alarm:   { notes: [0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75].map((t, i) => [t, i % 2 ? 660 : 880, 0.22, 'square', 0.12]) }
   };
-  const TIMER_LATE_MS = 60000, TIMER_RING_MS = 30000;   // (a sound this late doesn't ring; how long a Timer rings)
+  const TIMER_LATE_MS = 60000, TIMER_RING_MS = 30000;   // (a sound this late doesn't ring; the longest a Timer rings, its Rings for)
   const Timers = {
     t: 0,
     follows: w => TIMER_FOLLOWERS.has(w.widget.id) && !w.widget.sealed,
@@ -2877,20 +2877,6 @@
       if (typing(a)) return;
       if (a && a.tagName === 'IFRAME' && a !== w.iframe) { try { if (typing(a.contentDocument && a.contentDocument.activeElement)) return; } catch (e) { return; } }
       focusWin(w.ikey);
-    },
-
-    // ---- A new Timer starts with the sound and warning of the Timer whose settings changed last on this page.
-    seed() {
-      let best = null, rev = -1;
-      for (const [ik, i] of S.insts) {
-        if (i.widgetId !== 'timer') continue;
-        const pin = Pins.ofWin(ik), c = winConf(ik), r = Known.get(pin ? Keys.pconf(pin.ik) : Keys.conf(S.boardId, ik)) || 0;
-        if (c && typeof c === 'object' && r > rev) { rev = r; best = c; }
-      }
-      if (!best) return null;
-      const out = {};
-      for (const k of ['sound', 'warn', 'warnSound']) if (best[k] !== undefined) out[k] = best[k];
-      return Object.keys(out).length ? out : null;
     },
 
     // ---- A Timer closed at time's up opens ready from the Widget Picker (its tile, or its pin's while no window of the
@@ -3192,8 +3178,8 @@
       // Settings › Classroom › Default widget language, where the widget has it. (A window opened again keeps its own.)
       const d = S.settings.widgetLanguage;
       if (d && d !== 'en' && widget.languages.includes(d)) inst.language = d;
-      // (a new Timer: the sound and warning of the Timer changed last here)
-      const seed = widgetId === 'timer' ? Timers.seed() : null;
+      // (a new Timer or Player: some settings of the one changed last here)
+      const seed = seedConf(widgetId);
       if (seed) { S.conf.set(ikey, seed); Writer.put(Keys.conf(S.boardId, ikey), 'conf', seed); }
     }
     S.deselected = false;
@@ -3204,6 +3190,26 @@
     updateHint();
     if (Settings.isOpen) Settings.render();
     return ikey;
+  }
+
+  // A new window starts with some settings (SEED_KEYS) of the window of its kind, among those with any of them saved,
+  // whose settings changed last on this page: a Timer's sound, warning, Warning sound, and Rings for, and a Player's
+  // Show captions. (So a PDF's page turns, saved in its config too, don't hide another Player's captions.) null: none
+  // to copy.
+  const SEED_KEYS = { timer: ['sound', 'warn', 'warnSound', 'ring'], 'youtube-player': ['captions'] };
+  function seedConf(widgetId) {
+    const keys = SEED_KEYS[widgetId];
+    let best = null, rev = -1;
+    if (!keys) return null;
+    for (const [ik, i] of S.insts) {
+      if (i.widgetId !== widgetId) continue;
+      const pin = Pins.ofWin(ik), c = winConf(ik), r = Known.get(pin ? Keys.pconf(pin.ik) : Keys.conf(S.boardId, ik)) || 0;
+      if (c && typeof c === 'object' && keys.some(k => c[k] !== undefined) && r > rev) { rev = r; best = c; }
+    }
+    if (!best) return null;
+    const out = {};
+    for (const k of keys) if (best[k] !== undefined) out[k] = best[k];
+    return Object.keys(out).length ? out : null;
   }
 
   function constraintsFor(widget) {

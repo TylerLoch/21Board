@@ -832,9 +832,10 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
   shows over its group, an action shows its icon, an on/off row or a choice shows a check, and a number row shows its
   circles. Lines fall between groups. After a tap, the list stays open or closes as the window menu does. Every other
   row goes on Settings, drawn by its kind, with its heading if any of its group is left.
-  Colors and submenus always go there. Settings is one column. A row there that ends in "…" turns the window back
-  over first. Any other row acts in place, and Settings stays. With no first rows and no Mini window, the name ⌄ opens
-  Settings.
+  Colors and submenus always go there. A submenu shows as a row of choices under its name. A heading in it starts
+  another row, under the heading's words, as 21Timer's Rings for. Settings is one column. A row there that ends in "…"
+  turns the window back over first. Any other row acts in place, and Settings stays. With no first rows and no Mini
+  window, the name ⌄ opens Settings.
 - `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `timers`, `ring`, or `file`.
 
 ---

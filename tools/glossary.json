@@ -2352,6 +2352,14 @@
   "note": "A screen reader name. ru and uk write it as one word, uk with є. The brand comes after it and never declines: \"Reproductor de video de YouTube\", \"Видеоплеер YouTube\", \"Відеоплеєр YouTube\"."
  },
  {
+  "en": "captions (on a video)",
+  "es": "subtítulos",
+  "ru": "субтитры",
+  "uk": "субтитри",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The words a video says, shown on it. Plural in all three, as YouTube and Chrome have it. \"Show captions\": \"Mostrar subtítulos\", \"Показывать субтитры\", \"Показувати субтитри\". A row with a check takes the ongoing verb in ru and uk, as \"Show seconds\" does."
+ },
+ {
   "en": "PDF",
   "es": "PDF",
   "ru": "PDF",

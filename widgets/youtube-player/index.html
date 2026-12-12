@@ -260,8 +260,9 @@
   //   picked on another device at the same time, so a later Remove video would lose. (A Reset, or a window from a
   //   blank template, has null: no video either.)
   // Config (Board21.saveConfig), the window's settings: { lock16x9, toolbar, advance, loop, seconds, fit, loopVideo,
-  // toolbarChosen }, read with defaults (readConfig: true, true, false, false, 5, none: 'whole', none: off, none), and
-  // saved only once one is changed. loopVideo: a video file plays again and again (Loop video). lock16x9: the window
+  // toolbarChosen, captions }, read with defaults (readConfig: true, true, false, false, 5, none: 'whole', none: off,
+  // none, none: on), and saved only once one is changed. loopVideo: a video file plays again and again (Loop video).
+  // captions: Show captions, for a YouTube or Vimeo video, false for off (see Captions, below). lock16x9: the window
   // keeps the shape of a 16:9 slide, plus Google's toolbar when it shows, so the slides fill it (keepShape).
   // toolbar: Google's toolbar under the slides, with ‹, the slide number, ›, and ⋮ (off: rm=minimal). It is on unless a
   // teacher turned it off: toolbarChosen (true) says Show slide toolbar was changed in 2026.12.01-37 or later. A config
@@ -295,6 +296,12 @@
   // the slide, even on Google's own site: a swipe does, and so do the arrows on Google's toolbar, which is why it is on
   // at first, and why the board keeps its handles off it (keepBar). It shows what the account signed in on the device can
   // open (in a kiosk, a deck shared with "Anyone with the link", or published).
+  //
+  // Captions: Show captions, first in the menu of a YouTube or Vimeo video, on unless config.captions is false. The
+  // embed address asks the site for captions in the window's language (YouTube's cc_load_policy and cc_lang_pref,
+  // Vimeo's texttrack), and the site shows them when the video has them. Changing it loads the video again, from its
+  // start time, here and in every other tab and device. A new Player takes the choice of the Player changed last
+  // (board.js, seedConf). Drive's player has its own CC button, and Chrome's Live Caption covers a video file.
 
   // Titles, for the History. When a YouTube or Vimeo video is shown here (from Paste link, Ctrl+V, the link box, or the
   // History), the widget asks that site's oEmbed for its title, with no cookies and no Referer (both answer the board's site: they allow it
@@ -355,13 +362,14 @@
   const KIND_SITES = { doc: 'Google Docs', sheet: 'Google Sheets', drawing: 'Google Drawings' };
   const KIND_PATHS = { doc: 'document', sheet: 'spreadsheets', drawing: 'drawings' };
   const parseLink = text => readText(text).video || null;
+  const lang = () => Board21.language || 'en';   // (the window's: captions ask for it)
   // The four sites: their name (a brand: it stays as it is in every language), ids, whether a video can start from a
-  // time, the player's address (c: the window's settings, for a deck) and frame, where the video or deck opens on its
-  // own, and its oEmbed for titles (none for Drive or Google Slides).
+  // time, the player's address (c: the window's settings, for captions and a deck) and frame, where the video or deck
+  // opens on its own, and its oEmbed for titles (none for Drive or Google Slides).
   const SOURCES = {
     youtube: {
       name: 'YouTube', isId, starts: true,
-      embed: v => `${EMBED_HOST}/embed/${v.videoId}?rel=0&iv_load_policy=3&playsinline=1${v.start ? '&start=' + v.start : ''}`,
+      embed: (v, c) => `${EMBED_HOST}/embed/${v.videoId}?rel=0&iv_load_policy=3&playsinline=1${v.start ? '&start=' + v.start : ''}${c.captions !== false ? '&cc_load_policy=1&cc_lang_pref=' + lang() : ''}`,
       page: v => `https://www.youtube.com/watch?v=${v.videoId}${v.start ? '&t=' + v.start + 's' : ''}`,
       frame: { allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write', referrer: 'strict-origin-when-cross-origin' },
       oembed: v => 'https://www.youtube.com/oembed?url=' + encodeURIComponent(`https://www.youtube.com/watch?v=${v.videoId}`) + '&format=json'
@@ -391,7 +399,7 @@
     // title, byline or portrait over the video.
     vimeo: {
       name: 'Vimeo', isId: s => VIMEO_ID.test(s), starts: true,
-      embed: v => `https://player.vimeo.com/video/${v.videoId}?${v.hash ? 'h=' + v.hash + '&' : ''}dnt=1&title=0&byline=0&portrait=0${v.start ? '#t=' + v.start + 's' : ''}`,
+      embed: (v, c) => `https://player.vimeo.com/video/${v.videoId}?${v.hash ? 'h=' + v.hash + '&' : ''}dnt=1&title=0&byline=0&portrait=0${c.captions !== false ? '&texttrack=' + lang() : ''}${v.start ? '#t=' + v.start + 's' : ''}`,
       page: v => `https://vimeo.com/${v.videoId}${v.hash ? '/' + v.hash : ''}${v.start ? '#t=' + v.start + 's' : ''}`,
       frame: { allow: 'autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media', referrer: 'strict-origin-when-cross-origin' },
       oembed: v => 'https://vimeo.com/api/oembed.json?url=' + encodeURIComponent(`https://vimeo.com/${v.videoId}${v.hash ? '/' + v.hash : ''}`)
@@ -511,6 +519,7 @@
   const entryOf = e => Object.assign({ source: e.source, videoId: e.videoId }, e.kind ? { kind: e.kind } : {}, e.hash ? { hash: e.hash } : {}, e.resourceKey ? { resourceKey: e.resourceKey } : {},
     e.published ? { published: true } : {}, { videoUrl: e.videoUrl }, e.start ? { start: e.start } : {}, e.slide ? { slide: e.slide } : {});
   const isDeck = v => !!v && v.source === 'slides';
+  const hasCaptions = v => !!v && (v.source === 'youtube' || v.source === 'vimeo');   // (Show captions: see Captions, above)
   // A Google file or a Drive link: Drive's preview, or a Form. (A Drive link with no kind is a file, maybe a video.)
   const isGfile = v => !!v && (v.source === 'drive' || v.source === 'forms');
   // Its site's name: Google Docs, Sheets, Drawings, Forms, or Drive, and the others' (a brand: the same in every language).
@@ -526,7 +535,8 @@
       // (A PDF's and a Google file's, each saved once chosen: none is page 1, Whole page, the toolbar showing, and 100%.)
       page: Number.isInteger(o.page) && o.page >= 1 && o.page <= 1e5 ? o.page : undefined,
       pageFit: o.pageFit === 'whole' || o.pageFit === 'width' ? o.pageFit : undefined, pageBar: yes(o.pageBar, undefined),
-      textSize: TEXT_SIZES.includes(o.textSize) ? o.textSize : undefined };
+      textSize: TEXT_SIZES.includes(o.textSize) ? o.textSize : undefined,
+      captions: yes(o.captions, undefined) };   // (saved once chosen: none is on)
   }
 
   function save() {
@@ -614,12 +624,13 @@
   }
 
   // Window menu: the player's controls (nothing may be drawn over the player itself), then the History, the video
-  // showing checked. (The empty window: just the History.) Remove video takes the video out, back to the empty window.
-  // With a deck, Remove slides does the same, and the deck's settings follow (see the top). With a picture: Select
-  // file…, Paste link (where the browser can read the clipboard), Whole picture and Crop to fill, and Remove picture.
-  // With a video file: Select file…, Paste link, Start over (greyed out until it can play), Loop video, and Remove video.
-  // With a PDF: Select file…, Paste link, Back to page 1 (greyed out on it), Whole page and Fit width, Show page toolbar, and
-  // Remove PDF. With a Google file or a Drive link: Open in its site, Remove file, Refresh file, and Text size.
+  // showing checked. (The empty window: just the History.) A YouTube or Vimeo video's start with Show captions, in a
+  // group of its own. Remove video takes the video out, back to the empty window. With a deck, Remove slides does the
+  // same, and the deck's settings follow (see the top). With a picture: Select file…, Paste link (where the browser can
+  // read the clipboard), Whole picture and Crop to fill, and Remove picture. With a video file: Select file…, Paste
+  // link, Start over (greyed out until it can play), Loop video, and Remove video. With a PDF: Select file…, Paste
+  // link, Back to page 1 (greyed out on it), Whole page and Fit width, Show page toolbar, and Remove PDF. With a Google
+  // file or a Drive link: Open in its site, Remove file, Refresh file, and Text size.
   let menuNow = null;
   function setMenu() {
     const deck = isDeck(video), more = [{ id: 'select', label: Board21.ui('menu.select') }, ...(canPaste ? [{ id: 'paste', label: Board21.ui('menu.paste') }] : []), { separator: true }];
@@ -654,6 +665,7 @@
       // (Rows, not the board's round choices: "100%" in a circle shrinks too small to read.)
       ...TEXT_SIZES.map(n => ({ id: 'textSize:' + n, label: n + '%', checked: (config.textSize || 100) === n, keepOpen: false }))
     ] : [
+      ...(hasCaptions(video) ? [{ id: 'captions', label: Board21.ui('menu.captions'), checked: config.captions !== false, keepOpen: false }, { separator: true }] : []),
       ...(canOpen() ? [{ id: 'open', label: Board21.ui('menu.open', { site: SOURCES[video.source].name }) }, { separator: true }] : []),
       { id: 'remove', label: Board21.ui(deck ? 'menu.removeSlides' : 'menu.remove') },
       ...(deck ? [{ id: 'refresh', label: Board21.ui('menu.refresh') }, { separator: true },
@@ -743,6 +755,12 @@
     if (id === 'open' && canOpen()) window.open(pageUrl(video), '_blank', 'noopener,noreferrer');
     else if (id === 'remove') { video = null; changing = false; link.value = ''; say(''); save(); show(); }
     else if (id === 'refresh') { if ((isDeck(video) || isGfile(video)) && !changing) { dropFrame(); show(); } }   // (loaded again, with any edits: a deck from its start slide)
+    else if (id === 'captions') {
+      if (!hasCaptions(video)) return;
+      config.captions = config.captions === false;   // (none was on)
+      Board21.saveConfig(Object.assign({}, config)).catch(() => {});
+      setMenu(); show();   // (a new address: the video loads again)
+    }
     else if (/^textSize:\d+$/.test(id)) {
       const n = +id.split(':')[1];
       if (!TEXT_SIZES.includes(n) || !isGfile(video)) return;

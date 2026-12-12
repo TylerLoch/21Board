@@ -3,7 +3,7 @@
 The words CCSD21 uses in Spanish, Russian, and Ukrainian. The Spanish is US Spanish with Mexican words. For
 everyone who writes or reviews 21Board's words tables. [TRANSLATING.md](TRANSLATING.md) says how.
 
-The same 304 entries are in tools/glossary.json, which `node tools/words.js --glossary <id>` reads. Both come from
+The same 336 entries are in tools/glossary.json, which `node tools/words.js --glossary <id>` reads. Both come from
 one list in tools/make-glossary.py. Change the list there, then run `python3 tools/make-glossary.py`.
 
 How to read a row: the words to use on the board, in the form a widget shows them. "a; b" means two forms, such as
@@ -492,6 +492,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | slides | diapositivas | слайды | слайди | — | A Google Slides presentation in a short label, such as "The slides come back…" and "Remove slides". The Player keeps Google's English names, Google Slides and Google Drive, in every language. The presentation row has the names in Google's own menus. |
 | list of videos; playlist | lista de videos | список видео | список відео | — | A YouTube playlist or channel, a Vimeo showcase. Plain words, not "lista de reproducción" or "плейлист". |
 | video player | reproductor de video | видеоплеер | відеоплеєр | — | A screen reader name. ru and uk write it as one word, uk with є. The brand comes after it and never declines: "Reproductor de video de YouTube", "Видеоплеер YouTube", "Відеоплеєр YouTube". |
+| captions (on a video) | subtítulos | субтитры | субтитри | — | The words a video says, shown on it. Plural in all three, as YouTube and Chrome have it. "Show captions": "Mostrar subtítulos", "Показывать субтитры", "Показувати субтитри". A row with a check takes the ongoing verb in ru and uk, as "Show seconds" does. |
 | PDF | PDF | PDF | PDF | — | A kind of file: keep the Latin letters in every language. es "el PDF", ru and uk "этот PDF", "цей PDF", each masculine, as "archivo", "файл", "файл". The plural stays "PDF" in es, ru, and uk, so the icon "PDFs" is "PDF": "Couldn’t open that PDF. Try another one.": "No se pudo abrir ese PDF. Prueba con otro.", "Не удалось открыть этот PDF. Попробуйте другой.", "Не вдалося відкрити цей PDF. Спробуйте інший." |
 | page (of a PDF) | página | страница | сторінка | — | The count under a PDF follows the Calculator's step row, without the word: "3 of 12": "3 de 12", "3 из 12", "3 з 12". A screen reader hears "Page 3 of 12": "Página 3 de 12", "Страница 3 из 12", "Сторінка 3 з 12". uk "сторінка", never "страница". |
 | previous page; next page | Página anterior; Página siguiente | Предыдущая страница; Следующая страница | Попередня сторінка; Наступна сторінка | — | The screen reader names of ‹ and › under a PDF. As "Previous month" and "Next month". |

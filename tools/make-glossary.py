@@ -566,6 +566,8 @@ add(C, 'list of videos; playlist', 'lista de videos', 'список видео',
     'A YouTube playlist or channel, a Vimeo showcase. Plain words, not "lista de reproducción" or "плейлист".')
 add(C, 'video player', 'reproductor de video', 'видеоплеер', 'відеоплеєр', [],
     'A screen reader name. ru and uk write it as one word, uk with є. The brand comes after it and never declines: "Reproductor de video de YouTube", "Видеоплеер YouTube", "Відеоплеєр YouTube".')
+add(C, 'captions (on a video)', 'subtítulos', 'субтитры', 'субтитри', [],
+    'The words a video says, shown on it. Plural in all three, as YouTube and Chrome have it. "Show captions": "Mostrar subtítulos", "Показывать субтитры", "Показувати субтитри". A row with a check takes the ongoing verb in ru and uk, as "Show seconds" does.')
 add(C, 'PDF', 'PDF', 'PDF', 'PDF', [],
     'A kind of file: keep the Latin letters in every language. es "el PDF", ru and uk "этот PDF", "цей PDF", each masculine, as "archivo", "файл", "файл". The plural stays "PDF" in es, ru, and uk, so the icon "PDFs" is "PDF": "Couldn’t open that PDF. Try another one.": "No se pudo abrir ese PDF. Prueba con otro.", "Не удалось открыть этот PDF. Попробуйте другой.", "Не вдалося відкрити цей PDF. Спробуйте інший."')
 add(C, 'page (of a PDF)', 'página', 'страница', 'сторінка', [],
