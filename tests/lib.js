@@ -221,17 +221,34 @@ const CLOCK = () => {
 };
 const setClock = (p, ms) => p.evaluate(ms => localStorage.setItem('test-clock', String(ms)), ms);
 async function driveDevice(browser) { const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await c.addInitScript(DRIVE_PICK); await c.addInitScript(CLOCK); const p = await c.newPage(); return { c, p }; }
-// (A file the page is writing just then can't be read for a moment: read again. One removed meanwhile is left out.)
-const readFolder = p => p.evaluate(async () => {
-  const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('21Board', { create: true }), out = {};
+// The files in a folder of a device's private file system, at a path such as '21Board/Board history': {name: its text},
+// or its bytes in base64 (b64). The folder is made if it isn't there (make), or else the answer is null.
+// While the page writes a file, Chrome lists a swap file beside it, name.crswap, and the file keeps what it had until the
+// write ends. A new file is empty until then. The swap file is left out: it is gone once the write ends, and reading it
+// then throws NotFoundError. A file that can't be read for a moment is read again. One removed meanwhile is left out.
+const readDir = (p, at, { b64 = false, make = true } = {}) => p.evaluate(async ([at, b64, make]) => {
+  let d = await navigator.storage.getDirectory();
+  try { for (const n of at.split('/')) d = await d.getDirectoryHandle(n, { create: make }); } catch (e) { if (make) throw e; return null; }
+  const out = {};
   for await (const [n, h] of d.entries()) {
-    if (h.kind !== 'file') continue;
+    if (h.kind !== 'file' || n.endsWith('.crswap')) continue;
     for (let i = 0; ; i++) {
-      try { out[n] = await (await h.getFile()).text(); break; } catch (e) { if (e.name === 'NotFoundError') break; if (i > 8) throw e; await new Promise(r => setTimeout(r, 100)); }
+      try {
+        const f = await h.getFile();
+        if (!b64) out[n] = await f.text();
+        else {
+          const b = new Uint8Array(await f.arrayBuffer());
+          let s = '';
+          for (let j = 0; j < b.length; j += 0x8000) s += String.fromCharCode.apply(null, b.subarray(j, j + 0x8000));
+          out[n] = btoa(s);
+        }
+        break;
+      } catch (e) { if (e.name === 'NotFoundError') break; if (i > 8) throw e; await new Promise(r => setTimeout(r, 100)); }
     }
   }
   return out;
-});
+}, [at, b64, make]);
+const readFolder = p => readDir(p, '21Board');
 // One file's text in a device's folder (null: not there), and a file written there (an older revision arriving, say).
 const fileText = async (p, name) => (await readFolder(p))[name] ?? null;
 const putText = (p, name, text) => p.evaluate(async ([name, text]) => {
@@ -240,19 +257,7 @@ const putText = (p, name, text) => p.evaluate(async ([name, text]) => {
   const w = await (await d.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close();
 }, [name, text]);
 // The "Photos" subfolder of the shared folder (or "Photos (1)"…): {name: its bytes, in base64} (null: there is none).
-const readPhotos = (p, sub = 'Photos') => p.evaluate(async sub => {
-  let d;
-  try { d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('21Board')).getDirectoryHandle(sub); } catch (e) { return null; }
-  const out = {};
-  for await (const [n, h] of d.entries()) {
-    if (h.kind !== 'file') continue;
-    const b = new Uint8Array(await (await h.getFile()).arrayBuffer());
-    let s = '';
-    for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
-    out[n] = btoa(s);
-  }
-  return out;
-}, sub);
+const readPhotos = (p, sub = 'Photos') => readDir(p, `21Board/${sub}`, { b64: true, make: false });
 // Photos added to the other device's Photos (files it has stay; files that differ are written).
 const addPhotos = (p, files, sub = 'Photos') => p.evaluate(async ([files, sub]) => {
   const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('21Board', { create: true })).getDirectoryHandle(sub, { create: true });
@@ -422,7 +427,7 @@ const heard = p => p.evaluate(() => window.__heard || []);
 // Waits (up to ms) until fn, run here, answers true; false if it never does.
 const eventually = async (fn, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 150))) if (await fn().catch(() => false)) return true; return false; };
 // The "Board history" subfolder of the shared folder.
-const readHistory = p => p.evaluate(async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('21Board', { create: true })).getDirectoryHandle('Board history', { create: true }); const out = {}; for await (const [n, h] of d.entries()) if (h.kind === 'file') out[n] = await (await h.getFile()).text(); return out; });
+const readHistory = p => readDir(p, '21Board/Board history');
 const writeHistory = (p, files) => p.evaluate(async files => {
   const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('21Board', { create: true })).getDirectoryHandle('Board history', { create: true });
   for (const [n, t] of Object.entries(files)) { const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); }

@@ -5,7 +5,7 @@
     "tests/suites/apps.js": { "waits": 5, "eventually": 4 },
     "tests/suites/board-history.js": { "waits": 42, "eventually": 2 },
     "tests/suites/board-sync-merge.js": { "waits": 37, "eventually": 6 },
-    "tests/suites/board-sync.js": { "waits": 108, "eventually": 12 },
+    "tests/suites/board-sync.js": { "waits": 108, "eventually": 11 },
     "tests/suites/board.js": { "waits": 47, "eventually": 6 },
     "tests/suites/calculator.js": { "waits": 12, "eventually": 5 },
     "tests/suites/clock-and-calendar.js": { "waits": 31, "eventually": 3 },
