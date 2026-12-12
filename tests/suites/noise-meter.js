@@ -214,7 +214,7 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  ['Noise Meter: each state and its button, Pause stops the microphone, a hidden tab, the track ending with and without a microphone left, and a locked board', async (browser) => {
+  ['Noise Meter: each state and its button, Pause stops the microphone, a hidden tab, the track ending with and without a microphone left, a locked board, and the board starting again', async (browser) => {
     const { ctx, p, errors } = await board(browser);
     await open(p, { w: 480, h: 400 });
     const W = words();
@@ -303,6 +303,18 @@ module.exports = T => {
     L = await look(p);
     ok(L.state === 'busy' && L.card.includes(W.t('busy.title')) && L.card.includes(W.t('busy.hint')) && !L.button, `a problem on a locked board keeps its words, without Try again (${JSON.stringify(L)})`);
     await unlockBoard(p);
+
+    // ---- The board starts again while it listens, as an update does: it listens again, since the browser still allows
+    // the microphone. Closed while listening and opened again: Paused.
+    await micSet(p, { fail: null });
+    await startIt(p);
+    await ctx.addInitScript(() => { if (window.__mic) window.__mic.perm = 'granted'; });   // (the browser remembers)
+    await p.reload(); await boardUp(p);
+    await eventually(() => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }, IK), 10000);
+    ok(await stateIs(p, 'listening') && await eventually(async () => await live(p) === 1, 3000), `the board starting again while it listens: it listens again (${(await look(p)).state})`);
+    await p.evaluate(ik => window.__board21.closeWin(ik), IK); await p.waitForTimeout(400);
+    await open(p);
+    ok((await look(p)).state === 'paused' && await live(p) === 0, 'closed while it listens, and opened again: Paused');
     ok(!errors.length, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

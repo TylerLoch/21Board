@@ -930,7 +930,8 @@
   if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', micCheck);
 
   // ---- Hidden, closed, or another page: every track stops. Coming back, it starts again only if the browser allows it
-  // without asking.
+  // without asking. The board starting again, as after an update, counts as coming back: each window leaves a note in
+  // this tab's sessionStorage. Closing the window or going to another page doesn't (beforeclose).
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) {
       const on = state === 'listening' || state === 'check' || state === 'asking';
@@ -942,8 +943,14 @@
     A.resume = false;
     if (await permission() === 'granted' && !document.hidden && state === 'paused') start(true);
   });
-  addEventListener('pagehide', () => { A.resume = false; stopAll(); });
-  Board21.on('beforeclose', () => { A.resume = false; stopAll(); });
+  let me = '', closing = false;
+  const again = () => 'b21-noise-again:' + me;
+  addEventListener('pagehide', () => {
+    const on = state === 'listening' || state === 'check' || state === 'asking' || A.resume;
+    try { if (on && me && !closing) sessionStorage.setItem(again(), '1'); } catch (e) { /* no storage */ }
+    A.resume = false; stopAll();
+  });
+  Board21.on('beforeclose', () => { closing = true; A.resume = false; stopAll(); });
 
   // ---- Taps: the card's button, the Chip (Start from Paused), Pause, and the goal mark's grip and keys
   card.addEventListener('click', e => {
@@ -1005,6 +1012,10 @@
     layout();
     micCheck();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
+    me = String((ctx && ctx.instance) || '');
+    let on = false;
+    try { on = !!sessionStorage.getItem(again()); sessionStorage.removeItem(again()); } catch (e) { /* no storage */ }
+    if (on && me) permission().then(p => { if (p === 'granted' && !document.hidden && state === 'paused') start(true); });
   });
 })();
 </script>
