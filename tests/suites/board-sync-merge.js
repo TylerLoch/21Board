@@ -207,10 +207,12 @@ module.exports = T => {
     await page.evaluate(() => window.__board21.historySheet.open('left')); await settle(1200);
     const row = await page.locator('#history .hist-day:has-text("Deleted pages") + .hint + .inst-list .inst').first().textContent().catch(() => '');
     ok(row.includes(`“${name1}” · deleted`) && row.includes('Bring back'), `Board history › Deleted pages lists it (“${row.trim()}”)`);
-    await page.click('#history [data-act="bring"]'); await settle(2000);
+    await page.click('#history [data-act="bring"]');
+    // (Bring back makes the page and goes to it, then puts its windows back. It is done once it says so.)
+    const said = await eventually(async () => await page.locator('#toasts .toast', { hasText: `“${name1}” is back.` }).count() === 1);
     const back = await page.evaluate(() => ({ uid: window.__board21.state.board.uid, wins: Array.from(window.__board21.state.insts.keys()) }));
     ok(back.uid === uid1 && back.wins.includes('timer:1'), `Bring back adds it again under its uid, with its windows (${JSON.stringify(back)})`);
-    ok(await page.locator('#toasts .toast', { hasText: `“${name1}” is back.` }).count() === 1, 'and says so');
+    ok(said, 'and says so');
     await page.evaluate(b1 => new Promise(res => { const o = indexedDB.open('21Board-history'); o.onsuccess = () => { const t = o.result.transaction('meta', 'readwrite'), s = t.objectStore('meta'); const q = s.getAll(); q.onsuccess = () => { for (const m of q.result) if (m.b === b1) { m.deletedAt = Date.now() - 31 * 864e5; s.put(m); } }; t.oncomplete = () => { o.result.close(); res(); }; }; }), b1);
     await page.evaluate(() => window.__board21.history.prune()); await settle(800);
     ok((await metasOf(b1)).length === 0, 'after 30 days, a deleted page’s versions go');
@@ -311,9 +313,10 @@ module.exports = T => {
         'a fresh smartboard takes the board; once its first round is done, the mode is applied (not kept for the next round)');
       await done(B.p);
       await addNote(B.p, 'Typed a second after Done');
-      await B.p.waitForTimeout(5000);
-      await eventually(() => B.p.evaluate(() => { const l = window.__board21.link; return !l.running && !l.timers.full; }), 10000);
-      ok(/Typed a second after Done/.test(await notesText(B.p)), 'a note opened and typed in a second after Done is kept');
+      // (once the board has the note, the round its change starts after LINK_QUIET_MS is run now)
+      const typed = await eventually(() => B.p.evaluate(() => Array.from(window.__board21.state.data.values()).some(d => d && d.text === 'Typed a second after Done')));
+      await syncNow(B.p);
+      ok(typed && /Typed a second after Done/.test(await notesText(B.p)), 'a note opened and typed in a second after Done is kept' + (typed ? '' : ' (the board never had it)'));
       await syncNow(B.p); await deliver(B.p, A.p); await syncNow(A.p);
       ok(/Typed a second after Done/.test(await notesText(A.p)), 'and reaches the laptop');
       await A.c.close(); await B.c.close();
@@ -361,28 +364,31 @@ module.exports = T => {
       await renamePage(C.p, 'Room 14'); await addNote(C.p, 'Room 14 plans');
       await C.p.evaluate(() => { window.__drive = { pick: 'Room 14' }; }); await linkFolder(C.p);
       await seedFolder(A.p, 'Room 14', await folderFiles(C.p, 'Room 14'));
-      await syncWaits(A.p, { quiet: 3000, max: 15000, gap: 20000 });
+      await syncWaits(A.p, { quiet: 3000, max: 15000, gap: 60000 });   // (a wide gap: the last write may be from exchange)
       await syncNow(A.p);
       await typeNote(A.p, n1, 'Lesson plan v2: typed just before Change…');
-      await A.p.waitForTimeout(3500);   // (the round after the change ran; its write waits for LINK_GAP_MS)
+      // (the round after the change ran; its write waits for LINK_GAP_MS)
+      const held = await eventually(() => A.p.evaluate(() => { const l = window.__board21.link; return !!l.timers.send && !l.running && !l.timers.full; }), 10000);
       await A.p.evaluate(() => { window.__drive = { pick: 'Room 14' }; });
       await openSettings(A.p); await A.p.click('#settings [data-act="link-choose"]');
       await lastStep(A.p); await done(A.p);
       const f21 = await folderFiles(A.p, '21Board'), mine = Object.entries(f21).filter(([n, t]) => /\.21board$/.test(n) && JSON.parse(t).sync.name === 'the laptop').map(([, t]) => JSON.parse(t));
-      ok(mine.some(f => /typed just before/.test(JSON.stringify(f))), 'the work typed just before Change… is in the laptop’s file in the folder it left');
+      ok(held && mine.some(f => /typed just before/.test(JSON.stringify(f))), 'the work typed just before Change… is in the laptop’s file in the folder it left' + (held ? '' : ' (its write never waited for the gap)'));
       ok(mine.length && mine.every(f => f.sync.left && f.sync.left.at && !f.sync.left.erased), 'and that file says the laptop left (as Unlink does)');
       await deliver(A.p, B.p, { files: Object.keys(f21).filter(n => /\.21board$/.test(n)) }); await syncNow(B.p);
       ok(/typed just before/.test(await notesText(B.p)), 'the smartboard, which stays on that folder, gets that work');
       const st = await B.p.evaluate(() => window.__board21.link.status());
       ok(!/Shared with the laptop/.test(st), `and stops listing the laptop as sharing it (${st})`);
       ok(/The laptop stopped syncing through this folder at \d/.test(st) && !/No other devices yet/.test(st), `and says the laptop stopped syncing through this folder, and when (${st})`);
+      // (the laptop's own page goes here at the round after Room 14's is shown, and its Undo runs)
+      const gone = await eventually(() => A.p.evaluate(() => { const P = window.__board21.pages; return Array.from(P.purges.keys()).some(b => P.info.has(b) && P.info.get(b).name === 'Main'); }), 15000);
       await syncWaits(A.p);
       await A.p.evaluate(() => { window.__drive = { pick: '21Board' }; });
       await openSettings(A.p); await A.p.click('#settings [data-act="link-choose"]');
       // (switched back within the Undo time of its page there, removed here: the switch waits until that is over, so the
       // page comes back with the work in this device's own file there)
       await lastStep(A.p, 40000); await done(A.p);
-      ok(await eventually(async () => /typed just before/.test(await notesText(A.p)), 20000), `back on the first folder, the laptop shows the work typed before switching (${JSON.stringify(await notesText(A.p))})`);
+      ok(gone && await eventually(async () => /typed just before/.test(await notesText(A.p)), 20000), `back on the first folder, the laptop shows the work typed before switching (${JSON.stringify(await notesText(A.p))}${gone ? '' : '; its page was never removed here'})`);
       await A.c.close(); await B.c.close(); await C.c.close();
     }
 
@@ -422,27 +428,44 @@ module.exports = T => {
         IDBObjectStore.prototype.put = function (rec) { try { if (this.name === 'records') window.__puts.push(rec && rec.key); } catch (e) { /* counting only */ } return P.apply(this, arguments); };
         IDBObjectStore.prototype.delete = function (k) { try { if (this.name === 'records') window.__puts.push('DEL ' + k); } catch (e) { /* counting only */ } return D.apply(this, arguments); };
       };
+      // (Playwright's clock, from the start, runs in step with real time until pass moves it on)
       const mk = async label => {
-        const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await c.addInitScript(DRIVE_PICK); await c.addInitScript(CLOCK); await c.addInitScript(COUNT);
+        const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await c.clock.install(); await c.addInitScript(DRIVE_PICK); await c.addInitScript(CLOCK); await c.addInitScript(COUNT);
         const p = await c.newPage(); p.on('pageerror', e => errors.push(label + ': ' + e.message)); await p.goto(BASE); await boardUp(p); await nameDevice(p, label); await syncWaits(p); return { c, p };
+      };
+      // Time goes by on the devices' clocks 5 s at a time, so each look at the folder (every 5 s) runs to its end before
+      // the next. Answers whether each did. (A file read still going as the clock jumps can pass its 2 s limit. That look
+      // then skips the file.)
+      const pass = async (ds, ms) => {
+        let looked = true;
+        for (let left = ms; left > 0; left -= 5000) {
+          const n = await Promise.all(ds.map(d => d.p.evaluate(() => window.__looks)));
+          await Promise.all(ds.map(d => d.c.clock.runFor(Math.min(5000, left))));
+          if (left >= 5000) looked = await eventually(async () => (await Promise.all(ds.map((d, i) => d.p.evaluate(n => { const l = window.__board21.link; return window.__looks > n && !l.running && !l.timers.full; }, n[i])))).every(Boolean)) && looked;
+        }
+        return looked;
       };
       const A = await mk('the laptop'), B = await mk('the smartboard');
       await addNote(A.p, 'One'); await addNote(A.p, 'Two');
       await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
-      await A.p.waitForTimeout(4000);
+      // (the smartboard's own first page, deleted as it joined, goes for good now, as its timer does 23 s after the join.
+      // Then nothing is on its way on either device.)
+      for (const d of [A, B]) await d.p.evaluate(() => { const P = window.__board21.pages; return P.purge(Array.from(P.purges.keys())); });
+      const settled = await eventually(async () => (await Promise.all([A, B].map(d => d.p.evaluate(() => { const B = window.__board21, l = B.link; return !l.running && !l.timers.full && !l.timers.send && !l.syncing() && !B.pages.purges.size; })))).every(Boolean), 15000);
       for (const d of [A, B]) await d.p.evaluate(() => {
-        const l = window.__board21.link, at = l.attempt.bind(l);
+        const l = window.__board21.link, at = l.attempt.bind(l), ck = l.check.bind(l);
         window.__att = 0; l.attempt = function () { window.__att++; return at.apply(this, arguments); };
+        window.__looks = 0; l.check = async function () { try { return await ck.apply(this, arguments); } finally { window.__looks++; } };
         // (not the clock in the corner, which shows the minute)
         window.__puts = []; window.__mut = [];
         new MutationObserver(ms => { for (const m of ms) { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (el && el.closest('.corner-clock')) continue; window.__mut.push(m.type + ' ' + (el ? el.id || el.className || el.nodeName : '?') + (m.attributeName ? ' @' + m.attributeName : '')); } })
           .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
       });
       const seq0 = [(await ownJSON(A.p)).sync.seq, (await ownJSON(B.p)).sync.seq];
-      await A.p.waitForTimeout(16000);
+      const looked = await pass([A, B], 16000);
       for (const [n, d] of [['laptop', A], ['smartboard', B]]) {
-        const r = await d.p.evaluate(() => ({ att: window.__att, puts: window.__puts.slice(0, 8), mut: window.__mut }));
-        ok(r.att === 0 && r.puts.length === 0, `the ${n}, 16 s with nothing changing anywhere: no round, no IndexedDB write (${r.att} rounds, ${JSON.stringify(r.puts)})`);
+        const r = await d.p.evaluate(() => ({ att: window.__att, puts: window.__puts.slice(0, 8), mut: window.__mut, looks: window.__looks }));
+        ok(settled && looked && r.att === 0 && r.puts.length === 0, `the ${n}, 16 s with nothing changing anywhere: no round, no IndexedDB write (${r.att} rounds, ${JSON.stringify(r.puts)}; ${r.looks} looks${settled ? '' : '; never quiet first'})`);
         ok(r.mut.length === 0, `and nothing on the page changes (${JSON.stringify(r.mut.slice(0, 6))})`);
       }
       ok((await ownJSON(A.p)).sync.seq === seq0[0] && (await ownJSON(B.p)).sync.seq === seq0[1], 'and no file is written');
@@ -450,9 +473,9 @@ module.exports = T => {
       const f = B.p.locator('#set-link-label');
       await f.click(); await f.fill('the smart');
       await B.p.evaluate(() => { window.__field = document.getElementById('set-link-label'); window.__rend = []; new MutationObserver(ms => { for (const m of ms) if (m.type === 'childList') window.__rend.push((m.target.id || m.target.className || m.target.nodeName) + ' ' + Array.from(m.addedNodes, x => x.textContent).join('|').slice(0, 80)); }).observe(document.querySelector('#settings'), { subtree: true, childList: true }); });
-      await B.p.waitForTimeout(11000);
-      const st = await B.p.evaluate(() => ({ rend: window.__rend, same: window.__field === document.getElementById('set-link-label'), focus: document.activeElement && document.activeElement.id, val: (document.getElementById('set-link-label') || {}).value }));
-      ok(st.same && st.focus === 'set-link-label' && st.val === 'the smart' && !st.rend.length, `Settings open while this device’s name is typed: not drawn again, and the field keeps its text (${JSON.stringify(st)})`);
+      const looked2 = await pass([A, B], 11000);
+      const st = await B.p.evaluate(() => ({ rend: window.__rend, same: window.__field === document.getElementById('set-link-label'), focus: document.activeElement && document.activeElement.id, val: (document.getElementById('set-link-label') || {}).value, looks: window.__looks }));
+      ok(looked2 && st.same && st.focus === 'set-link-label' && st.val === 'the smart' && !st.rend.length, `Settings open while this device’s name is typed: not drawn again, and the field keeps its text (${JSON.stringify(st)})`);
       // A change elsewhere still arrives at the next look, and Settings' status is put in place.
       await f.press('Escape').catch(() => {}); await B.p.keyboard.press('Escape');
       await typeNote(A.p, await A.p.evaluate(() => Array.from(window.__board21.state.insts.keys())[0]), 'One, changed'); await syncNow(A.p); await deliver(A.p, B.p);
@@ -474,10 +497,12 @@ module.exports = T => {
       await deliver(A.p, B.p);
       const photo = await A.p.evaluate(() => (window.__board21.link.sync.refs && Object.values(window.__board21.link.sync.refs)[0] || {}).file);
       await B.p.evaluate(f => { window.__drive = { hang: [f] }; }, photo);
-      await B.p.evaluate(() => { const H = window.__board21.history, c = H.capture.bind(H); H.capture = async function () { await new Promise(r => setTimeout(r, 1500)); return c.apply(this, arguments); }; });
-      await syncNow(B.p); await B.p.waitForTimeout(2500);
-      const r = await B.p.evaluate(async () => { const H = window.__board21.history; await H.reload(); return { name: window.__board21.state.board.name, metas: H.metas.map(m => m.name) }; });
-      ok(r.name !== 'Laptop name' || r.metas.includes('Smartboard name'), `Board history out of time: the smartboard’s name is kept, or in a version before the laptop’s replaces it (${JSON.stringify(r)})`);
+      await B.p.evaluate(() => { const H = window.__board21.history, c = H.capture.bind(H); window.__caps = [0, 0]; H.capture = async function () { window.__caps[0]++; try { await new Promise(r => setTimeout(r, 1500)); return await c.apply(this, arguments); } finally { window.__caps[1]++; } }; });   // (a slow capture)
+      await syncNow(B.p);
+      // (read once every version has settled and no round is running or on its way, so a late replace shows)
+      const ended = await eventually(() => B.p.evaluate(() => { const l = window.__board21.link, [on, off] = window.__caps; return on > 0 && off === on && !l.running && !l.timers.full && !l.timers.send; }), 15000);
+      const r = await B.p.evaluate(async () => { const H = window.__board21.history; await H.reload(); return { name: window.__board21.state.board.name, metas: H.metas.map(m => m.name), caps: window.__caps }; });
+      ok(ended && (r.name !== 'Laptop name' || r.metas.includes('Smartboard name')), `Board history out of time: the smartboard’s name is kept, or in a version before the laptop’s replaces it (${JSON.stringify(r)}${ended ? '' : '; the round never ended'})`);
       await A.c.close(); await B.c.close();
     }
 
@@ -548,7 +573,8 @@ module.exports = T => {
       await renamePage(A.p, 'Morning'); await addNote(A.p, 'Morning note'); await linkFolder(A.p);
       const C = await syncDev(browser, 'the art room Chromebook', errors);
       await deliver(A.p, C.p); await linkFolder(C.p);
-      const look = async () => { await A.p.evaluate(() => window.__board21.link.check(true, true)); await A.p.waitForTimeout(3500); await A.p.evaluate(() => window.__board21.link.check(true, true)); await A.p.waitForTimeout(800); return A.p.evaluate(() => window.__board21.link.status()); };
+      // (a look at the folder, then the status once it says a file is still arriving: Link.waits.idle after it failed)
+      const look = async () => { await A.p.evaluate(() => window.__board21.link.check(true, true)); let s = ''; return await eventually(async () => /Waiting for Google Drive to bring .+ latest changes\./.test(s = await A.p.evaluate(() => window.__board21.link.status()))) ? s : `not said: ${s}`; };
       await deliver(C.p, A.p, { cut: 0.5 });
       const s1 = await look();
       ok(/Waiting for Google Drive to bring another device’s latest changes\./.test(s1), `its first file still arriving: “another device” (${s1})`);
@@ -570,10 +596,12 @@ module.exports = T => {
       const n = await addNote(A.p, 'Homework: page 12');
       await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
       await openSettings(B.p);
-      // (once nothing has been on its way for 2 s, and the smartboard's own first page, deleted as it joined, has gone
-      // for good: that is a change here too)
+      // (the smartboard's own first page, deleted as it joined, goes for good now, as its timer does 23 s after the join.
+      // That is a change here too. Then nothing on its way for 2 s.)
+      await B.p.evaluate(() => { const P = window.__board21.pages; return P.purge(Array.from(P.purges.keys())); });
       const idle = () => B.p.evaluate(() => !window.__board21.link.syncing() && !window.__board21.pages.purges.size);
-      await eventually(async () => /^Up to date\./.test(await B.p.locator('#set-link-status').innerText()) && await idle() && !await B.p.waitForTimeout(2000) && await idle(), 40000);
+      const calm = await eventually(async () => /^Up to date\./.test(await B.p.locator('#set-link-status').innerText()) && await idle()
+        && !await B.p.waitForTimeout(2000) && await idle(), 40000);   // (2 s with nothing new on its way)
       await B.p.evaluate(() => {
         const body = document.querySelector('#settings .sheet-body');
         window.__ys = []; window.__said = []; window.__lines = []; window.__drawn = 0; window.__what = [];
@@ -616,7 +644,7 @@ module.exports = T => {
       await eventually(() => B.p.evaluate(() => window.__said.join() === 'not syncing,Syncing…,not syncing'), 25000);
       await B.p.waitForTimeout(500);
       let out = await B.p.evaluate(() => ({ ys: Array.from(new Set(window.__ys)), said: window.__said.slice(), lines: window.__lines.slice(), drawn: window.__drawn, what: window.__what.slice() }));
-      ok(out.said.join() === 'not syncing,Syncing…,not syncing' && out.ys.length === 1, `then it hides once the change is in the folder, and Classroom’s Board history row stays put (${out.said.join(' → ')}; y ${out.ys.join(' → ')})`);
+      ok(calm && out.said.join() === 'not syncing,Syncing…,not syncing' && out.ys.length === 1, `then it hides once the change is in the folder, and Classroom’s Board history row stays put (${out.said.join(' → ')}; y ${out.ys.join(' → ')}${calm ? '' : '; never quiet first'})`);
       ok(out.lines.length && out.lines.every(t => /^Up to date\. This device’s latest changes went to your folder at \d/.test(t)), `the grey line never says “Syncing…”: it says how things stand (${out.lines.join(' | ')})`);
       ok(out.drawn === 0, `and Settings isn’t drawn again (${out.drawn} drawings${out.what.length ? ': ' + out.what.join(' | ') : ''})`);
       // Close all tapped while syncing (as JOIN-3): the same, but for the drawing Close all does itself.
@@ -742,9 +770,14 @@ module.exports = T => {
     const quiet = (await heard(B.p)).find(t => /^Changed on the laptop/.test(t)) || '';
     ok(quiet.includes(whenA0) || quiet.includes(whenA1), `the note on a page changed while not shown says when it was changed there (${quiet}; the laptop’s clock said ${whenA})`);
     await go(B.p, 'Morning');
-    await B.p.waitForTimeout(23500);   // (Art's Undo time over: it goes to Board history › Deleted pages)
-    const rows = await B.p.evaluate(async () => { window.__board21.historySheet.open('left'); await new Promise(r => setTimeout(r, 1500)); const h = document.getElementById('history'); const out = Array.from(h.querySelectorAll('.inst-list .inst')).map(e => e.innerText.replace(/\s+/g, ' ')).filter(t => /deleted/.test(t)); window.__board21.historySheet.close(); return out; });
-    ok(rows.some(r => r.includes('“Art”') && whenArt.some(w => r.includes(w))), `Board history › Deleted pages: “Art”, deleted when the laptop deleted it (${JSON.stringify(rows)}; the laptop’s clock said ${whenArt.join(' or ')})`);
+    // (Art's Undo time ends now, as its timer does 23 s after the deletion. It goes to Board history › Deleted pages.)
+    const art = await B.p.evaluate(async () => { const P = window.__board21.pages, b = Array.from(P.purges.keys()).find(x => P.info.has(x) && P.info.get(x).name === 'Art'); if (b === undefined) return false; await P.purge([b]); return true; });
+    const deletedRows = p => p.evaluate(() => Array.from(document.querySelectorAll('#history .inst-list .inst')).map(e => e.innerText.replace(/\s+/g, ' ') + ' [' + ((e.querySelector('button') || {}).dataset || {}).act + ']').filter(t => /deleted/.test(t)));
+    await B.p.evaluate(() => window.__board21.historySheet.open('left'));
+    let rows = [];
+    const keptArt = await eventually(async () => (rows = await deletedRows(B.p)).some(r => r.includes('“Art”') && r.endsWith('[bring]')));
+    await B.p.evaluate(() => window.__board21.historySheet.close());
+    ok(art && keptArt && rows.some(r => r.includes('“Art”') && whenArt.some(w => r.includes(w))), `Board history › Deleted pages: “Art”, deleted when the laptop deleted it (${art ? '' : 'no Undo running; '}${JSON.stringify(rows)}; the laptop’s clock said ${whenArt.join(' or ')})`);
     await setClock(A.p, 0);
 
     // UX-12: a locked smartboard's page shown deleted on the laptop: the message points to Board history › Deleted
@@ -755,8 +788,10 @@ module.exports = T => {
     await fresh(B.p); await dropPages(A.p, ['Math']); await syncNow(A.p); await deliver(A.p, B.p);
     ok(await eventually(async () => { await syncNow(B.p); return (await heard(B.p)).includes('“Math” was deleted on the laptop. Find it in Board history › Deleted pages.'); }, 15000), 'locked: “… Find it in Board history › Deleted pages.”');
     await unlockBoard(B.p);   // (Board history doesn't open while locked)
-    const now12 = await B.p.evaluate(async () => { window.__board21.historySheet.open('left'); await new Promise(r => setTimeout(r, 1500)); const h = document.getElementById('history'); const out = Array.from(h.querySelectorAll('.inst-list .inst')).map(e => e.innerText.replace(/\s+/g, ' ')).filter(t => /“Math” · deleted/.test(t)); return out; });
-    ok(now12.length === 1, `and Board history › Deleted pages lists it at once (${JSON.stringify(now12)})`);
+    await B.p.evaluate(() => window.__board21.historySheet.open('left'));
+    let now12 = [];
+    const listed12 = await eventually(async () => (now12 = (await deletedRows(B.p)).filter(t => /“Math” · deleted/.test(t))).length === 1);
+    ok(listed12 && now12.length === 1, `and Board history › Deleted pages lists it at once (${JSON.stringify(now12)})`);
     await B.p.locator('#history .inst', { hasText: '“Math” · deleted' }).locator('button', { hasText: 'Bring back' }).click();
     ok(await eventually(async () => (await pageNames(B.p)).includes('Math')), 'and Bring back brings it back');
 
@@ -805,8 +840,11 @@ module.exports = T => {
     await renamePage(C.p, 'Morning');
     await C.p.evaluate(() => window.__board21.pages.create({ end: true, name: 'Spelling' })); await C.p.waitForTimeout(700); await addNote(C.p, 'because');
     await dropPages(C.p, ['Spelling']);
-    const hint = await C.p.evaluate(async () => { window.__board21.historySheet.open('left'); await new Promise(r => setTimeout(r, 1500)); const h = document.getElementById('history'), d = Array.from(h.querySelectorAll('.hist-day')).find(x => /Deleted pages/.test(x.textContent)); const t = d && d.nextElementSibling.textContent; window.__board21.historySheet.close(); return t; });
-    ok(hint === 'Pages deleted in the last 30 days.', `not linked: “Pages deleted in the last 30 days.” (${hint})`);
+    await C.p.evaluate(() => window.__board21.historySheet.open('left'));
+    let hint = null;
+    const listedC = await eventually(async () => (hint = await C.p.evaluate(() => { const d = Array.from(document.querySelectorAll('#history .hist-day')).find(x => /Deleted pages/.test(x.textContent)); return d ? d.nextElementSibling.textContent : null; })) !== null);
+    await C.p.evaluate(() => window.__board21.historySheet.close());
+    ok(listedC && hint === 'Pages deleted in the last 30 days.', `not linked: “Pages deleted in the last 30 days.” (${hint})`);
     ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await A.c.close(); await B.c.close(); await C.c.close();
   }],

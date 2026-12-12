@@ -6,6 +6,15 @@ module.exports = T => {
     eventually, readHistory, writeHistory, STORAGE_FAULTS, storedRecords, marked, parts, boardUp, endWelcome, D1, stubVideos,
     ytShow, TESTS_DIR, BASE
   } = T;
+  // Does act, then waits up to ms for a new message with these words. Go back, Undo, Put back, and Erase each say so
+  // last, so this is when they are done. True if one showed. (The messages already showing don't count.)
+  const toastAfter = async (p, words, act, ms = 10000) => {
+    await p.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => { t.dataset.seen = '1'; }));
+    await act();
+    return p.locator('#toasts .toast:not([data-seen])', { hasText: words }).first().waitFor({ timeout: ms }).then(() => true, () => false);
+  };
+  // A Notes window's text now, or null while its page loads.
+  const textNow = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('#t').inputValue({ timeout: 1000 }).catch(() => null);
   return [
   // ---- end of Board Sync suites ----
   ['Board history', async (browser) => {
@@ -20,7 +29,6 @@ module.exports = T => {
     const safety = async text => { for (const x of await metas()) if (x.kept && (!text || JSON.stringify(await body(x.id)).includes(text))) return x; return null; };
     const body = id => H(async id => (await window.__board21.history.get(id)).body.exp, id);
     const note = (ik = 'notes:1') => page.frameLocator(`.win[data-ikey="${ik}"] iframe`);
-    const noteText = ik => note(ik).locator('#t').inputValue();
     const settle = () => page.waitForTimeout(1600);
     const modal = text => page.locator('#modal.open .btn', { hasText: text }).click();
 
@@ -43,16 +51,16 @@ module.exports = T => {
     await page.locator('.win[data-ikey="notes:1"] .win-label').click(); await page.waitForTimeout(250);
     await page.click('#menu [data-act="reset"]'); await page.click('#menu [data-act="reset-yes"]'); await page.waitForTimeout(1500);
     ok(!!(await safety('Version A')), 'Reset keeps a version from just before (kept for at least a week)');
-    await page.locator('.toast', { hasText: 'was reset' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(1500);
-    ok(await noteText() === 'Version A', 'Undo after Reset brings the note back');
+    await page.locator('.toast', { hasText: 'was reset' }).locator('button', { hasText: 'Undo' }).click();
+    ok(await eventually(async () => await textNow(page, 'notes:1') === 'Version A'), 'Undo after Reset brings the note back');
     await H(() => window.__board21.openWidget('timer')); await page.waitForTimeout(1000);
     await H(() => { window.__board21.state.wins.get('timer:1'); }); await settle();
     // Close all, then Undo.
     await page.click('.picker-btn.left'); await page.click('[data-ctl="settings"]'); await page.waitForTimeout(300);
     await page.click('#settings [data-act="close-all"]'); await page.waitForTimeout(1500);
     ok(await page.locator('.win').count() === 0 && (await metas()).some(x => x.kept && x.open === 2), '“Close all windows” keeps a version from just before');
-    await page.locator('.toast', { hasText: 'Closed 2 windows' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(2500);
-    ok(await page.locator('.win').count() === 2 && await noteText() === 'Version A', 'and Undo opens them again');
+    await page.locator('.toast', { hasText: 'Closed 2 windows' }).locator('button', { hasText: 'Undo' }).click();
+    ok(await eventually(async () => await page.locator('.win').count() === 2 && await textNow(page, 'notes:1') === 'Version A'), 'and Undo opens them again');
 
     // ---- Each version's line. One saved now keeps why as a code, its line written when shown, and its label for an
     // older 21Board. One an older 21Board saved has only its label, and one with a code this 21Board doesn't know shows
@@ -132,16 +140,17 @@ module.exports = T => {
     const detail = await page.evaluate(() => { const d = document.querySelector('#history-detail.open .hist-detail'); return d && { rects: d.querySelectorAll('.minimap g').length, text: d.textContent }; });
     ok(detail && detail.rects === 3 && /Not on the board now/.test(detail.text) && /Compared with now/.test(detail.text), `tapping a version shows a preview (3 windows), and what’s different now`);
     await page.screenshot({ path: OUT + '81-history-detail.png' });
-    await page.click('#history-detail [data-act="go"]'); await page.waitForTimeout(3500);
+    const wentBack = await toastAfter(page, 'back to how it was', () => page.click('#history-detail [data-act="go"]'));
     ok(await page.locator('#settings.open, #history.open, #history-detail.open').count() === 0, 'Go back closes Board history and Settings, so the board can be seen');
-    const back = await page.evaluate(() => ({ wins: document.querySelectorAll('.win').length, bg: window.__board21.state.board.background.color, theme: window.__board21.state.settings.theme }));
-    ok(back.wins === 3 && await noteText() === 'Good setup' && back.bg === '#e0f2fe', 'Go back brings back the windows, their content and the background');
+    let back = {};
+    const backAll = await eventually(async () => { back = await page.evaluate(() => ({ wins: document.querySelectorAll('.win').length, bg: window.__board21.state.board.background.color, theme: window.__board21.state.settings.theme })); back.text = await textNow(page, 'notes:1'); return back.wins === 3 && back.text === 'Good setup' && back.bg === '#e0f2fe'; });
+    ok(wentBack && backAll, `Go back brings back the windows, their content and the background (${JSON.stringify(back)}${wentBack ? '' : '; it never said so'})`);
     ok(back.theme === 'dark', `but leaves the settings alone (dark mode: ${back.theme})`);
     m = await metas();
     ok(m[0].kind === 'restored' && !!(await safety('scribble')), 'going back keeps the board as it was first, so it can be undone');
-    await page.locator('.toast', { hasText: 'back to how it was' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(3500);
-    ok(await page.locator('.win').count() === 1 && await noteText() === 'scribble', 'Undo puts the wrecked board back (if that’s what you wanted)');
-    await H(id => window.__board21.history.restore(id), goodId); await page.waitForTimeout(3500);
+    const undone = await toastAfter(page, 'Undone.', () => page.locator('.toast', { hasText: 'back to how it was' }).locator('button', { hasText: 'Undo' }).click());
+    ok(undone && await eventually(async () => await page.locator('.win').count() === 1 && await textNow(page, 'notes:1') === 'scribble'), 'Undo puts the wrecked board back (if that’s what you wanted)');
+    await H(id => window.__board21.history.restore(id), goodId);   // (done when it answers: the next steps wait for their windows)
 
     // ---- Put back one window, leaving the rest as they are.
     await H(() => window.__board21.openWidget('notes')); await page.waitForTimeout(1200);
@@ -149,8 +158,8 @@ module.exports = T => {
     const twoId = await H(() => window.__board21.history.save('Two notes'));
     await fillNote(note('notes:2'), ''); await fillNote(note('notes:1'), 'Edited after'); await page.waitForTimeout(800);
     const rect1 = await H(() => JSON.stringify(window.__board21.state.insts.get('notes:1').rect));
-    await H(id => window.__board21.history.putBack(id, 'notes:2'), twoId); await page.waitForTimeout(2000);
-    ok(await noteText('notes:2') === 'Second note' && await noteText('notes:1') === 'Edited after' && await H(() => JSON.stringify(window.__board21.state.insts.get('notes:1').rect)) === rect1,
+    await H(id => window.__board21.history.putBack(id, 'notes:2'), twoId);
+    ok(await eventually(async () => await textNow(page, 'notes:2') === 'Second note' && await textNow(page, 'notes:1') === 'Edited after' && await H(() => JSON.stringify(window.__board21.state.insts.get('notes:1').rect)) === rect1),
       '“Put back” brings back one window (Notes 2) and leaves the others as they are');
     // The window menu: Go back…, to this window's earlier versions.
     await page.locator('.win[data-ikey="notes:1"] .win-label').click(); await page.waitForTimeout(250);
@@ -159,8 +168,11 @@ module.exports = T => {
     await page.click('#menu [data-act="history"]'); await page.waitForTimeout(1200);
     const versions = await page.locator('#history [data-act="put-here"]').count();
     ok(versions >= 2 && /Earlier versions of Notes/.test(await page.locator('#history .hist-intro').textContent()), `it lists that window’s earlier versions (${versions})`);
-    await page.locator('#history [data-act="put-here"]').first().click(); await page.waitForTimeout(2000);
-    ok(await noteText('notes:1') !== 'Edited after', 'and puts one back');
+    const putHere = await toastAfter(page, 'is back as it was', () => page.locator('#history [data-act="put-here"]').first().click());
+    // (The window shows the text put back: not what was typed after, and the same as what is stored.)
+    let shown1 = null, stored1 = null;
+    const putShown = await eventually(async () => { stored1 = await H(() => (window.__board21.state.data.get('notes:1') || {}).text); shown1 = await textNow(page, 'notes:1'); return stored1 !== 'Edited after' && shown1 === stored1; });
+    ok(putHere && putShown && shown1 !== 'Edited after', `and puts one back (${shown1}; ${stored1})`);
 
     // ---- Windows gone? The empty board offers Board history.
     await H(() => Array.from(window.__board21.state.insts.keys()).forEach(k => window.__board21.closeWin(k))); await page.waitForTimeout(800);
@@ -173,9 +185,10 @@ module.exports = T => {
     await H(() => window.__board21.openWidget('timer')); await page.waitForTimeout(1200);
     await page.frameLocator('.win[data-ikey="timer:1"] iframe').locator('#go').click(); await page.waitForTimeout(500);
     const tId = await H(() => window.__board21.history.save('Timer running'));
-    await H(id => window.__board21.history.restore(id), tId); await page.waitForTimeout(3500);
-    const td = await H(() => window.__board21.state.data.get('timer:1'));
-    ok(td && td.endsAt === null && td.remaining > 0, `a running timer comes back paused with its time left (${td && Math.round(td.remaining / 1000)} s)`);
+    await H(id => window.__board21.history.restore(id), tId);
+    let td = null;
+    const paused = await eventually(async () => { td = await H(() => window.__board21.state.data.get('timer:1')); return !!td && td.endsAt === null && td.remaining > 0; });
+    ok(paused, `a running timer comes back paused with its time left (${td && Math.round(td.remaining / 1000)} s)`);
 
     // ---- Which versions are kept (a pure function).
     const plan = await H(() => {
@@ -196,29 +209,36 @@ module.exports = T => {
     const p2 = await ctx.newPage(); await p2.goto(BASE); await p2.waitForTimeout(800);
     await p2.evaluate(() => window.__board21.history.cfg({ quiet: 300, every: 900, skipOpen: true }));
     const beforeIds = new Set((await metas()).map(x => x.id));
-    await H(() => window.__board21.openWidget('clock')); await page.waitForTimeout(2500);
+    await H(() => window.__board21.openWidget('clock'));
+    const newOne = await eventually(async () => (await metas()).some(x => !beforeIds.has(x.id)));
+    await page.waitForTimeout(2000);   // (2 s for a second version, from the other tab, which must not come)
     const after2 = await metas(), fresh = after2.filter(x => !beforeIds.has(x.id));
-    ok(fresh.length === 1, `a change saves exactly one version, though two tabs are open (only the tab that made it saves) (${fresh.length} new)`);
+    ok(newOne && fresh.length === 1, `a change saves exactly one version, though two tabs are open (only the tab that made it saves) (${fresh.length} new)`);
     await p2.waitForTimeout(500);
     ok(await p2.evaluate(id => window.__board21.history.metas.some(m => m.id === id), fresh[0] && fresh[0].id), 'other open tabs see it');
     await p2.close();
 
     // ---- Erase everything keeps board history; going back undoes it.
     await openSettings(page, ['advanced']);
-    await page.click('#settings [data-act="erase"]'); await page.waitForTimeout(300); await modal('Erase everything'); await page.waitForTimeout(4000);
+    await page.click('#settings [data-act="erase"]'); await page.waitForTimeout(300);
+    const erasedAll = await toastAfter(page, 'Everything erased.', () => modal('Erase everything'));
     await endWelcome(page);   // (an erased board is a brand-new one, with the welcome)
     m = await metas();
     const erased = m.find(x => x.kept && x.open > 0);
-    ok(await page.locator('.win').count() === 0 && !!erased, '“Erase everything” keeps board history (a version from just before)');
-    await H(id => window.__board21.history.restore(id), erased.id); await page.waitForTimeout(3500);
-    ok(await page.locator('.win').count() >= 1, 'so the erased board can be brought back');
-    // Off: no automatic versions; saving by hand still works.
+    ok(erasedAll && await page.locator('.win').count() === 0 && !!erased, '“Erase everything” keeps board history (a version from just before)');
+    await H(id => window.__board21.history.restore(id), erased.id);
+    ok(await eventually(async () => await page.locator('.win').count() >= 1), 'so the erased board can be brought back');
+    // Off: no automatic versions; saving by hand still works. (Board history tidies its list 2 s after a version is
+    // saved, here the one going back saved. Tidied now, so the count only changes if a version is saved.)
+    await H(async () => { const h = window.__board21.history; clearTimeout(h.pruneT); await h.prune(); });
     await H(() => { window.__board21.state.settings.historyEvery = 0; });
     const nOff = (await metas()).length;
-    await H(() => window.__board21.openWidget('dice')); await page.waitForTimeout(2500);
-    ok((await metas()).length === nOff, 'with board history off, nothing is saved automatically');
+    await H(() => window.__board21.openWidget('dice')); await page.waitForTimeout(2500);   // (2.5 s: a version would be saved by now, and none must be)
+    const nOn = (await metas()).length;
+    ok(nOn === nOff, `with board history off, nothing is saved automatically (${nOn} of ${nOff})`);
     await H(() => window.__board21.history.save('By hand')); await page.waitForTimeout(300);
-    ok((await metas()).length === nOff + 1, 'but “Save this version now” still works');
+    const nHand = (await metas()).length;
+    ok(nHand === nOff + 1, `but “Save this version now” still works (${nHand} of ${nOff})`);
     await H(() => { window.__board21.state.settings.historyEvery = 10; });
     // Delete all versions.
     await openSettings(page, ['advanced']);
@@ -227,8 +247,9 @@ module.exports = T => {
     ok((await metas()).length === 0 && await page.locator('.win').count() >= 1, '“Delete all versions” deletes the versions and leaves the board as it is');
     // Erase, including Board history.
     await H(() => window.__board21.history.save('x')); await page.waitForTimeout(300);
-    await page.click('#settings [data-act="erase"]'); await page.waitForTimeout(300); await modal('including Board history'); await page.waitForTimeout(2500);
-    ok((await metas()).length === 0, '“Erase, including Board history” removes it too');
+    await page.click('#settings [data-act="erase"]'); await page.waitForTimeout(300);
+    const erasedHist = await toastAfter(page, 'Everything erased.', () => modal('including Board history'));
+    ok(erasedHist && (await metas()).length === 0, '“Erase, including Board history” removes it too');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
 
@@ -510,21 +531,26 @@ module.exports = T => {
     await A.p.goto(BASE); await A.p.waitForTimeout(600); await endWelcome(A.p);
     await L(A.p, () => window.__board21.history.cfg({ quiet: 300, every: 900, skipOpen: true }));
     await L(A.p, () => window.__board21.openWidget('notes')); await A.p.waitForTimeout(1200);
-    await fillNote(A.p.frameLocator('.win[data-ikey="notes:1"] iframe'), 'Lesson plan'); await A.p.waitForTimeout(400);
+    await fillNote(A.p.frameLocator('.win[data-ikey="notes:1"] iframe'), 'Lesson plan');
+    // (The typed note's version is saved before the folder is linked. Saved after, it goes to the folder as a copy.)
+    const savedFirst = await eventually(() => L(A.p, async () => { const H = window.__board21.history, m = H.metas[0]; return !H.dirty && !H.capturing && !!m && JSON.stringify((await H.get(m.id)).body.exp).includes('Lesson plan'); }));
     await linkFolder(A.p, 'my laptop');
     // Before any copy of this board is there, Board history says so under “In your Google Drive folder”.
     await A.p.click('.picker-btn.left'); await A.p.click('[data-ctl="settings"]'); await A.p.waitForTimeout(300);
     await A.p.click('#settings [data-act="hist-open"]');
     // (Listing the folder can take a while on a busy machine: wait up to 8 s for the note.)
     let noCopies = [];
-    await eventually(async () => (noCopies = await A.p.locator('#history .hint', { hasText: 'No copies' }).allTextContents()).length > 0);
-    ok(noCopies.join(' | ') === 'No copies of this board there yet. 21Board adds about one an hour.', `with no copies of this board in the folder yet, Board history says so (${noCopies.join(' | ')})`);
+    const said = await eventually(async () => (noCopies = await A.p.locator('#history .hint', { hasText: 'No copies' }).allTextContents()).length > 0);
+    const inFolder = said ? '' : `; the folder has ${Object.keys(await readHistory(A.p)).join(', ') || 'nothing'}`;
+    ok(savedFirst && noCopies.join(' | ') === 'No copies of this board there yet. 21Board adds about one an hour.',
+      `with no copies of this board in the folder yet, Board history says so (${noCopies.join(' | ')}${savedFirst ? '' : '; the typed note was never saved as a version'}${inFolder})`);
     await A.p.keyboard.press('Escape'); await A.p.waitForTimeout(200); await A.p.keyboard.press('Escape'); await A.p.waitForTimeout(200);
-    await L(A.p, () => window.__board21.history.save('Monday')); await A.p.waitForTimeout(1500);
-    let hist = await readHistory(A.p);
-    const saved = Object.keys(hist).find(n => / saved \(my laptop\) \[[0-9a-z]{6}-[0-9a-z]{4}\]\.21board$/.test(n));
+    await L(A.p, () => window.__board21.history.save('Monday'));
+    // (Its copy goes to the folder after it is saved, and then the note about the files.)
+    let hist = {}, saved;
+    const copied = await eventually(async () => !!(saved = Object.keys(hist = await readHistory(A.p)).find(n => / saved \(my laptop\) \[[0-9a-z]{6}-[0-9a-z]{4}\]\.21board$/.test(n))) && !!hist['About these files.txt']);
     const j = saved && JSON.parse(hist[saved]);
-    ok(!!saved && j.format === '21board' && j.history && j.history.from === 'my laptop' && !j.sent && !j.theme && j.instances.some(i => JSON.stringify(i.data).includes('Lesson plan')),
+    ok(copied && !!saved && j.format === '21board' && j.history && j.history.from === 'my laptop' && !j.sent && !j.theme && j.instances.some(i => JSON.stringify(i.data).includes('Lesson plan')),
       `a saved version is copied to “Board history” in the folder (“${saved}”), without the theme and not as a sent version`);
     ok(/^Earlier versions of your 21Board boards, to go back to after a big change or a device reset\.\r\n/.test(hist['About these files.txt'] || ''), `with a note explaining the files (${(hist['About these files.txt'] || '').split('\r\n')[0]})`);
     await syncNow(A.p);
@@ -554,8 +580,9 @@ module.exports = T => {
     await C.p.click('#history [data-act="others"]'); await C.p.waitForTimeout(300);
     const use = C.p.locator(`#history [data-act="folder-go"][data-val="${saved}"]`);
     ok(await use.count() === 1, 'on another device, Board history lists the folder’s copies of other boards');
-    await use.click(); await C.p.waitForTimeout(3500);
-    ok(await C.p.frameLocator('.win[data-ikey="notes:1"] iframe').locator('#t').inputValue() === 'Lesson plan', '“Use” brings that board back on this device');
+    const used = await toastAfter(C.p, 'back to how it was', () => use.click());
+    let usedText = null;
+    ok(used && await eventually(async () => (usedText = await textNow(C.p, 'notes:1')) === 'Lesson plan'), `“Use” brings that board back on this device (${usedText})`);
     // (Versions of work merged from another device aren't copied to the folder: see BoardHistory.maybeFolder.)
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await C.c.close();
@@ -568,7 +595,6 @@ module.exports = T => {
     const H = (fn, arg) => page.evaluate(fn, arg);
     await H(() => window.__board21.history.cfg({ quiet: 300, every: 900, skipOpen: true }));
     const note = ik => page.frameLocator(`.win[data-ikey="${ik}"] iframe`);
-    const noteText = ik => note(ik).locator('#t').inputValue();
     const modal = text => page.locator('#modal.open .btn', { hasText: text }).click();
     const settings = groups => openSettings(page, groups);
     // Two deletes within 2 minutes, with typing in between: Undo of the second brings back what was typed.
@@ -578,8 +604,8 @@ module.exports = T => {
     await fillNote(note('notes:2'), 'homework p.42'); await page.waitForTimeout(500);
     await settings(['saved']);
     await page.click('#settings [data-act="inst-delete"][data-val="notes:2"]'); await page.waitForTimeout(300); await modal('Delete'); await page.waitForTimeout(1500);
-    await page.locator('.toast', { hasText: 'Deleted Notes 2' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(2000);
-    ok(await noteText('notes:2') === 'homework p.42', 'a second delete soon after the first keeps what was typed in between (Undo brings it back)');
+    await page.locator('.toast', { hasText: 'Deleted Notes 2' }).locator('button', { hasText: 'Undo' }).click();
+    ok(await eventually(async () => await textNow(page, 'notes:2') === 'homework p.42'), 'a second delete soon after the first keeps what was typed in between (Undo brings it back)');
     await page.keyboard.press('Escape');
     // With automatic versions off, Reset still keeps a version and can be undone.
     await H(() => { window.__board21.state.settings.historyEvery = 0; });
@@ -587,15 +613,15 @@ module.exports = T => {
     await page.click('#menu [data-act="reset"]');
     ok(/Board history keeps a version\./.test(await page.locator('#menu').textContent()), 'the Reset question still promises a version with automatic versions off…');
     await page.click('#menu [data-act="reset-yes"]'); await page.waitForTimeout(1500);
-    await page.locator('.toast', { hasText: 'was reset' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(2000);
-    ok(await noteText('notes:2') === 'homework p.42', '…and keeps it: Undo works');
+    await page.locator('.toast', { hasText: 'was reset' }).locator('button', { hasText: 'Undo' }).click();
+    ok(await eventually(async () => await textNow(page, 'notes:2') === 'homework p.42'), '…and keeps it: Undo works');
     await H(() => { window.__board21.state.settings.historyEvery = 10; });
     // Undo after deleting a closed window keeps it closed (it doesn't pop up in front of the class).
     await H(() => window.__board21.closeWin('notes:2')); await page.waitForTimeout(600);
     await settings(['saved']);
     await page.click('#settings [data-act="inst-delete"][data-val="notes:2"]'); await page.waitForTimeout(300); await modal('Delete'); await page.waitForTimeout(1500);
-    await page.locator('.toast', { hasText: 'Deleted Notes 2' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(1500);
-    ok(await H(() => { const i = window.__board21.state.insts.get('notes:2'); return !!i && !i.open; }) && await page.locator('.win[data-ikey="notes:2"]').count() === 0, 'Undo after deleting a closed window brings it back closed');
+    await page.locator('.toast', { hasText: 'Deleted Notes 2' }).locator('button', { hasText: 'Undo' }).click();
+    ok(await eventually(async () => await H(() => { const i = window.__board21.state.insts.get('notes:2'); return !!i && !i.open; }) && await page.locator('.win[data-ikey="notes:2"]').count() === 0), 'Undo after deleting a closed window brings it back closed');
     await page.keyboard.press('Escape');
     // Undo after Close all reopens the windows without pausing a running timer.
     await H(() => window.__board21.openWidget('timer')); await page.waitForTimeout(1200);
@@ -623,7 +649,7 @@ module.exports = T => {
     await H(() => { window.__board21.history.paused = ''; });
     // Labels are written when shown ("Went back to Today …").
     const id = await H(() => window.__board21.history.save('L'));
-    await H(i => window.__board21.history.restore(i), id); await page.waitForTimeout(3500);
+    await H(i => window.__board21.history.restore(i), id);   // (done when it answers, with its version saved)
     await settings(); await page.click('#settings [data-act="hist-open"]'); await page.waitForTimeout(1200);
     ok(await page.locator('#history .hist-row .what', { hasText: /^Went back to Today/ }).count() >= 1 && await page.locator('#history .hist-day').first().textContent() === 'Today', 'the list says “Went back to Today …” under a “Today” heading');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
@@ -989,7 +1015,6 @@ module.exports = T => {
     await page.goto(BASE); await boardUp(page); await freeBoard(page); await page.evaluate(() => window.__board21.setBoardScale(0.8));
     const H = (f, a) => page.evaluate(f, a);
     const note = ik => page.frameLocator(`.win[data-ikey="${ik}"] iframe`);
-    const text = async ik => { await page.waitForTimeout(300); return note(ik).locator('#t').inputValue().catch(() => null); };
     const set = async (ik, t) => { await fillNote(note(ik), t); await page.waitForTimeout(900); };
     const pinText = wid => H(w => { const x = window.__board21.pins.byWid(w); return x && x.data ? x.data.text : null; }, wid);
     const winsOf = wid => H(w => Array.from(window.__board21.state.insts.entries()).filter(([, i]) => i.pin === w).map(([k]) => k), wid);
@@ -1003,9 +1028,10 @@ module.exports = T => {
     const ik2 = await open(SP);
     const v1 = await H(() => window.__board21.history.save('With words'));
     await set('notes:1', 'Changed'); await page.waitForTimeout(500);
-    await H(id => window.__board21.history.restore(id), v1); await page.waitForTimeout(3500);
-    const back1 = [await text('notes:1'), await text(ik2)];
-    ok(back1.every(t => t === 'Spelling words') && await pinText(SP) === 'Spelling words', `1. Go back to a version with a pinned window: the pin's text is back in every window of it (${back1})`);
+    await H(id => window.__board21.history.restore(id), v1);
+    let back1 = [];
+    const in1 = await eventually(async () => (back1 = [await textNow(page, 'notes:1'), await textNow(page, ik2)]).every(t => t === 'Spelling words') && await pinText(SP) === 'Spelling words');
+    ok(in1, `1. Go back to a version with a pinned window: the pin's text is back in every window of it (${back1})`);
     await H(() => window.__board21.historySheet.open('left')); await page.waitForTimeout(800);
     await page.locator(`#history .hist-row[data-val="${v1}"]`).click(); await page.waitForTimeout(800);
     const rowName = await H(() => Array.from(document.querySelectorAll('#history-detail .inst-list .inst b')).map(b => b.textContent));
@@ -1021,11 +1047,11 @@ module.exports = T => {
     const sp2 = await open(SP);
     const sheet = await H(async ik => { window.__board21.historySheet.open('left', { ikey: ik }); await new Promise(r => setTimeout(r, 900)); return Array.from(document.querySelectorAll('#history [data-act="put-here"]')).map(b => b.closest('.hist-row, .inst, li, div').textContent); }, sp2);
     ok(sheet.length >= 1 && !sheet.some(t => /Other/.test(t)), `2. Spelling's window lists only versions with Spelling's text, none with “Other” (${sheet.length})`);
-    await page.locator('#history [data-act="put-here"]').first().click(); await page.waitForTimeout(2000);
+    const put2done = await toastAfter(page, 'is back as it was', () => page.locator('#history [data-act="put-here"]').first().click());
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     // (the first row is the newest version unlike now: “Changed”, from before going back)
     const put2 = await pinText(SP);
-    ok(!!put2 && sheet[0].includes(put2) && (await winsOf(SP)).includes(sp2) && (await labels()).includes('Before putting back “Spelling”'), `2. Put back: the row's text is the pin's now, it stays pinned, and “Before putting back “Spelling”” is in the list (${put2}; ${(await labels()).slice(0, 3)})`);
+    ok(put2done && !!put2 && sheet[0].includes(put2) && (await winsOf(SP)).includes(sp2) && (await labels()).includes('Before putting back “Spelling”'), `2. Put back: the row's text is the pin's now, it stays pinned, and “Before putting back “Spelling”” is in the list (${put2}; ${(await labels()).slice(0, 3)})`);
 
     // 3. A moved window keeps its history.
     const RD = await H(() => window.__board21.pins.pin('notes:1', 'Reading'));
@@ -1040,9 +1066,9 @@ module.exports = T => {
     await page.locator(`#history .hist-row[data-val="${vR}"]`).click(); await page.waitForTimeout(800);
     const nWins = (await H(() => Array.from(window.__board21.state.insts.keys()).length));
     const put = page.locator('#history-detail .inst', { hasText: 'Reading' }).locator('[data-act="put"]');
-    if (await put.count()) await put.first().click();
-    await page.waitForTimeout(2000); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
-    ok(await H(() => Array.from(window.__board21.state.insts.keys()).length) === nWins && await pinText(RD) === 'Other', `3. Put back on Reading's row of that version: no new window, and Reading takes the version's content (${await pinText(RD)})`);
+    const put3 = await put.count() ? await toastAfter(page, 'is back as it was', () => put.first().click()) : false;
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    ok(put3 && await H(() => Array.from(window.__board21.state.insts.keys()).length) === nWins && await pinText(RD) === 'Other', `3. Put back on Reading's row of that version: no new window, and Reading takes the version's content (${await pinText(RD)})`);
     await H(() => window.__board21.openWidget('notes')); await page.waitForTimeout(900);
     ok(!(await H(() => window.__board21.history.hasWindow('notes:1'))), '3. a new regular Notes that takes notes:1 lists none of Reading’s versions');
 
@@ -1057,11 +1083,11 @@ module.exports = T => {
     await open(P3);
     await H(w => window.__board21.pins.save(window.__board21.pins.byWid(w), 'data', { names: ['Ava', 'Ben', 'Cy'] }), P3); await page.waitForTimeout(600);
     await H(b => window.__board21.pages.go(b), pg1); await page.waitForTimeout(800);
-    await H(id => window.__board21.history.restore(id), V1); await page.waitForTimeout(3500);
+    await H(id => window.__board21.history.restore(id), V1);   // (done when it answers)
     const n4 = await H(w => (window.__board21.pins.byWid(w).data || {}).names.join(), P3);
-    await page.locator('.toast button', { hasText: 'Undo' }).first().click(); await page.waitForTimeout(3500);
+    const undo4 = await toastAfter(page, 'Undone.', () => page.locator('.toast button', { hasText: 'Undo' }).first().click());
     const n4b = await H(w => (window.__board21.pins.byWid(w).data || {}).names.join(), P3);
-    ok(n4 === 'Ava' && n4b === 'Ava,Ben,Cy', `4. Go back to V1 over a pin changed on another page: Period 3 holds “Ava”; Undo: “Ava, Ben, Cy” (${n4} → ${n4b})`);
+    ok(undo4 && n4 === 'Ava' && n4b === 'Ava,Ben,Cy', `4. Go back to V1 over a pin changed on another page: Period 3 holds “Ava”; Undo: “Ava, Ben, Cy” (${n4} → ${n4b})`);
 
     // 5. Emptied in two windows.
     const s1 = await open(SP), s2 = await open(SP);
@@ -1071,14 +1097,14 @@ module.exports = T => {
     const em = await H(async () => { const H = window.__board21.history, m = H.metas.filter(x => x.label === 'Before “Spelling” was emptied').pop(); if (!m) return null; const r = await H.get(m.id); return { id: m.id, exp: r.body.exp }; });
     const inExp = em && JSON.stringify(em.exp), both = em && em.exp.instances.filter(i => i.pin === SP).every(i => i.data && i.data.text === long5);
     ok(!!em && both && /Spelling words for the week/.test(JSON.stringify(em.exp.pinned || {})), `5. emptied in one of two windows: “Before “Spelling” was emptied” holds the text in both windows and in pinned (${!!em})`);
-    if (em) await H(id => window.__board21.history.restore(id), em.id); await page.waitForTimeout(3500);
-    ok([await text(s1), await text(s2)].every(t => t === long5), '5. going back to it: the text is back in both');
+    if (em) await H(id => window.__board21.history.restore(id), em.id);
+    ok(!!em && await eventually(async () => [await textNow(page, s1), await textNow(page, s2)].every(t => t === long5)), '5. going back to it: the text is back in both');
 
     // 6. An older device's typing in a pinned window, closed, then gone back to.
     await H(([ik]) => { const W = window.__board21; return W.writer.put(`data:${W.state.boardId}:${ik}`, 'data', { text: 'Older' }).then(() => W.rebuildAll()); }, [s2]); await page.waitForTimeout(800);
     await H(ik => window.__board21.closeWin(ik, { quiet: true }), s2); await page.waitForTimeout(800);
     const bc = await H(() => { const m = window.__board21.history.metas.filter(x => x.label === 'Before closing “Spelling”').pop(); return m && m.id; });
-    if (bc) await H(id => window.__board21.history.restore(id), bc); await page.waitForTimeout(3500);
+    if (bc) await H(id => window.__board21.history.restore(id), bc);   // (done when it answers)
     const older = await H(() => Array.from(window.__board21.state.insts.entries()).some(([k, i]) => !i.pin && (window.__board21.state.data.get(k) || {}).text === 'Older'));
     ok(!!bc && older && await pinText(SP) === long5, `6. an older device's typing: closing saves “Before closing “Spelling””; going back gives a regular Notes window with “Older”, and Spelling keeps its text (${!!bc}, ${older}, ${await pinText(SP)})`);
     const pg2 = await H(() => window.__board21.pages.ids().find(b => b !== window.__board21.state.boardId));
@@ -1115,28 +1141,28 @@ module.exports = T => {
     const vp = await H(() => window.__board21.history.save('Has Period 3'));
     for (const k of await winsOf(P3)) await H(ik => window.__board21.closeWin(ik, { quiet: true }), k);
     await H(w => window.__board21.pins.unpinClosed(w, { ask: false }), P3); await page.waitForTimeout(800);
-    await H(id => window.__board21.history.restore(id), vp); await page.waitForTimeout(3500);
+    await H(id => window.__board21.history.restore(id), vp);   // (done when it answers)
     const b7 = await H(w => { const x = window.__board21.pins.byWid(w); return x && x.inst.name + ':' + (x.data || {}).names.join(); }, P3);
-    await page.locator('.toast button', { hasText: 'Undo' }).first().click(); await page.waitForTimeout(3500);
+    const undo7 = await toastAfter(page, 'Undone.', () => page.locator('.toast button', { hasText: 'Undo' }).first().click());
     const g7 = await H(w => !!window.__board21.pins.byWid(w), P3);
-    ok(b7 === 'Period 3:Ava,Ben,Cy' && !g7, `7. unpinned, then Go back to a version with it: the pin is back, named and filled; Undo removes it again (${b7}, ${g7})`);
+    ok(undo7 && b7 === 'Period 3:Ava,Ben,Cy' && !g7, `7. unpinned, then Go back to a version with it: the pin is back, named and filled; Undo removes it again (${b7}, ${g7})`);
 
     // 8. Erase everything with a closed pin and one Recently unpinned entry, then back; and Erase anyway.
     const [Q1, Q2] = await H(() => window.__board21.pins.make([{ widgetId: 'notes', name: 'Closed one', data: { text: 'kept closed' } }, { widgetId: 'notes', name: 'Gone one', data: { text: 'kept gone' } }]));
     await H(w => window.__board21.pins.unpinClosed(w, { ask: false }), Q2); await page.waitForTimeout(600);
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="erase"]'); await page.waitForSelector('#modal.open');
     const msg = await H(() => (document.querySelector('#modal.open .modal-card p') || {}).textContent);
-    await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click(); await page.waitForTimeout(2500); await endWelcome(page);
+    const erased8 = await toastAfter(page, 'Everything erased.', () => page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click()); await endWelcome(page);
     const kept = await H(() => { const m = window.__board21.history.metas.filter(x => x.label === 'Before erasing everything').pop(); return m && m.id; });
-    await H(id => window.__board21.history.restore(id), kept); await page.waitForTimeout(3500); await endWelcome(page);
+    await H(id => window.__board21.history.restore(id), kept); await endWelcome(page);   // (done when it answers)
     const e8 = { closed: await H(w => { const x = window.__board21.pins.byWid(w); return x && x.data && x.data.text; }, Q1), listed: await H(() => window.__board21.pins.listed().map(e => e.value.name)) };
-    ok(/your pins/.test(msg) && e8.closed === 'kept closed' && e8.listed.includes('Gone one'), `8. Erase everything names “your pins”; going back to “Before erasing everything” brings the closed pin back with its text, and the entry is listed again (${JSON.stringify(e8)})`);
+    ok(erased8 && /your pins/.test(msg) && e8.closed === 'kept closed' && e8.listed.includes('Gone one'), `8. Erase everything names “your pins”; going back to “Before erasing everything” brings the closed pin back with its text, and the entry is listed again (${JSON.stringify(e8)})`);
     // (a page with no window or photo and a closed pin, the version failing: Erase anyway? asks; Cancel keeps the pin)
     for (const k of Array.from(await H(() => Array.from(window.__board21.state.insts.keys())))) await H(ik => window.__board21.deleteInstance(ik, { history: false }), k);
     await H(() => { window.__failHist = 'write'; });
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="erase"]'); await page.waitForSelector('#modal.open');
-    await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click(); await page.waitForTimeout(3500);
-    const anyway = await page.locator('#modal.open', { hasText: 'Erase anyway?' }).count();
+    await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click();
+    const anyway = await page.locator('#modal.open', { hasText: 'Erase anyway?' }).waitFor({ timeout: 10000 }).then(() => 1, () => 0);   // (it asks once the version fails, within 3 s)
     if (anyway) await page.locator('#modal.open .btn', { hasText: 'Cancel' }).click();
     await page.waitForTimeout(400); await H(() => { window.__failHist = null; });
     ok(anyway === 1 && !!(await H(w => window.__board21.pins.byWid(w), Q1)), `8. with a closed pin on a page with no window, the version failing: “Erase anyway?” asks, and Cancel leaves the pin (${anyway})`);
