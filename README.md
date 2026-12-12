@@ -72,6 +72,9 @@ What devices do with a release:
   or a dialog or menu is open. It also waits while a Player shows a large PDF from the device. Until then, Settings
   opens with *A new version is ready* and *Update now* at the top. A 21Board app updates the same way, with *Update* in
   its Settings.
+- An **urgent** release, stamped with `node tools/release.js --urgent`, doesn't wait for an hour out of sight. A board
+  on an older release installs it after 10 minutes untouched, even in full screen. It still waits for everything else
+  above. Later releases keep the mark. docs/RELEASING.md, "Urgent fixes", says when to use it.
 - A board open 3 days or more says **“A new version of 21Board is ready.”** with *What’s new?*, *Update*, and
   *Later*. *What’s new?* opens the list of changes in a new tab and updates in the same tap. *Update* takes a second
   or two and restarts every open 21Board tab on the new release. The board and its content stay. A tab or app whose

@@ -94,6 +94,22 @@ Pages serves. Commit them with the release. `node tests/docs.js` fails when one 
 An app's folder comes from the registry. After a change to an `app` entry, or to its widget's name, description, color,
 or icon, run `node tools/apps.js` before the stamp.
 
+### Urgent fixes
+
+Use `--urgent` only when the release before lost work or broke a widget. Say why in the commit message.
+
+```bash
+node tools/build-sdk.js && node tools/release.js --urgent
+```
+
+A board on an older release then installs it after 10 minutes untouched, even in full screen. It still waits for
+unsaved work, a running timer, a video, an open dialog, and another 21Board tab. Later stamps keep the mark, so a board
+two releases behind still gets the fix fast. It helps only boards already on 2026.12.11-4 or later.
+
+The last resort is a `sw.js` that calls `self.skipWaiting()` on install. It takes over every open board within the hour,
+and the controllerchange handler restarts each tab, even mid-lesson. Use it only for a release that loses work, and only
+when the board's own update code is what's broken.
+
 ## 4. Test everything
 
 Run `node tests/quick.js` first. It checks the stamp, the words, and the engines in about 10 seconds.

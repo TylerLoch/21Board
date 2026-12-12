@@ -1164,6 +1164,44 @@ module.exports = T => {
       ok(await eventually(async () => await msg() === want5, 20000), `a window open 3 days or more says “${aw('update.ready', nameOf('timer'))}” with ${aw('update')} (${await msg()})`);
       await ctx.close();
     }
+    // An urgent copy (sw.js URGENT_BELOW) installs itself once the app has gone 10 minutes with no touch, click, or key,
+    // with nothing going on, as on the board. An app already on the marked release keeps the rules above. The 10 minutes
+    // are 6 seconds here, checked every quarter second.
+    {
+      const urgent = (n, below) => Object.assign(vn(n), { 'sw.js': t => t.replace(/const URGENT_BELOW = '[^']*'/, `const URGENT_BELOW = '${below}'`) });
+      deploy('appurgent', { version: '2026.12.11-9' });
+      const base = BASE + '__site/appurgent/';
+      const ctx = await browser.newContext({ viewport: { width: 500, height: 400 } });
+      await ctx.addInitScript(SIGHT);
+      await ctx.addInitScript(UPDATE_WAITS, { idle: 6000, tick: 250 });
+      const p = watch(await ctx.newPage());
+      await p.goto(appUrl('timer', '', base)); await connected(p); await controlled(p);
+      const now = () => rel(p).catch(() => 'starting');
+      const waits = () => p.evaluate(() => window.__same === 1 && navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting)).catch(() => false);
+      await startTimer(p);
+      deploy('appurgent', { version: '2026.12.11-16', change: urgent(2, '2026.12.11-16') });
+      await updateCheck(p);
+      ok(await waiting(p), '(2026.12.11-16 downloaded, marked urgent)');
+      await p.evaluate(() => { window.__same = 1; });
+      await p.waitForTimeout(8000);
+      ok(await waits() && await now() === 'v1 v1', `an urgent copy waits, 10 minutes untouched or not, while the Timer runs (${await now()})`);
+      await startTimer(p);   // (paused)
+      await p.waitForTimeout(3000);
+      await wframe(p).locator('#display').click();
+      await p.waitForTimeout(4500);
+      ok(await waits(), 'once it stops, a tap starts the 10 minutes again');
+      ok(await eventually(async () => await isConnected(p) && await now() === 'v2 v2', 15000), `then the urgent copy installs itself (${await now()})`);
+      deploy('appurgent', { version: '2026.12.11-17', change: urgent(3, '2026.12.11-16') });
+      await updateCheck(p);
+      ok(await waiting(p), '(2026.12.11-17 downloaded, its mark still 2026.12.11-16)');
+      await p.evaluate(() => { window.__same = 1; });
+      await p.waitForTimeout(8000);
+      ok(await waits(), 'an app already on the marked release ignores the mark: 10 minutes untouched installs nothing');
+      await p.evaluate(() => Object.assign(window.__board21.updateWaits, { away: 3000 }));
+      await away(p, 3500);
+      ok(await eventually(async () => await isConnected(p) && await now() === 'v3 v3', 15000), `and keeps the rules for a normal copy: the next hour away installs it (${await now()})`);
+      await ctx.close();
+    }
     // With its storage blocked, the app keeps its work only in memory: an hour away doesn't start it again.
     {
       deploy('appmem', { version: 'TEST-1' });

@@ -11,6 +11,49 @@ module.exports = T => {
   const toWhatsNew = async c => { const asked = []; await c.route(u => u.hostname === 'static.ccsd21.org', r => { asked.push(r.request().url()); return r.abort('internetdisconnected').catch(() => {}); }); return asked; };
   // A new tab's opener, as 'none' when the board can't reach it (noopener).
   const openerOf = t => t ? t.evaluate(() => window.opener === null ? 'none' : 'the board').catch(e => 'unreadable: ' + e.message.split('\n')[0]) : Promise.resolve('');
+  // The update suites’ helpers.
+  // In each tab: every message shown (window.__said); visibilityState as the test sets it (window.__sight); and in
+  // sessionStorage, how many times the page loaded (test-loads) and what the start-up cover said (test-cover). With
+  // test-noskip set, a waiting version's SKIP_WAITING is never sent: the switch at launch doesn't take. With test-look
+  // set, test-look-seen lists what showed behind the cover that a dark board shouldn't: a light page, or the Widget
+  // Picker buttons empty.
+  const SIGHT = () => {
+    if (window.top !== window) return;
+    const kept = (k, f) => { try { sessionStorage.setItem(k, JSON.stringify(f(JSON.parse(sessionStorage.getItem(k) || 'null')))); } catch (e) { /* no storage */ } };
+    kept('test-loads', n => (n || 0) + 1);
+    window.__said = [];
+    new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('toast')) window.__said.push((n.querySelector('span') || n).textContent); }).observe(document, { childList: true, subtree: true });
+    let seen = 'visible', said = '';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => seen });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => seen !== 'visible' });
+    window.__sight = v => { seen = v; document.dispatchEvent(new Event('visibilitychange')); };
+    let look = false;
+    try { look = !!sessionStorage.getItem('test-look'); } catch (e) { /* no storage */ }
+    setInterval(() => {
+      const c = document.getElementById('startup'), t = c ? c.textContent : '';
+      if (t && t !== said) { said = t; kept('test-cover', l => (l || []).concat(t)); }
+      if (!look || !c) return;
+      const wrong = [];
+      if (!document.body.classList.contains('dark')) wrong.push('a light page');
+      if ([...document.querySelectorAll('.picker-btn')].some(b => !b.firstElementChild && b.offsetWidth > 0 && getComputedStyle(b).visibility === 'visible')) wrong.push('empty Widget Picker buttons');
+      if (wrong.length) kept('test-look-seen', l => [...new Set((l || []).concat(wrong))]);
+    }, 50);
+    try {
+      if (sessionStorage.getItem('test-noskip')) {
+        const post = ServiceWorker.prototype.postMessage;
+        ServiceWorker.prototype.postMessage = function (m) { if (m && m.type === 'SKIP_WAITING') return; return post.apply(this, arguments); };
+      }
+    } catch (e) { /* no storage */ }
+  };
+  // A new version has downloaded and waits, and this tab knows.
+  const arrived = p => eventually(() => p.evaluate(() => !!window.__board21 && !!window.__board21.state.sw.updateReady && navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing)), 20000);
+  // Out of sight for ms, then seen again. window.__same marks the page: gone once it starts again.
+  const away = async (p, ms) => { await p.evaluate(() => { window.__same = 1; window.__sight('hidden'); }); await p.waitForTimeout(ms); await p.evaluate(() => window.__sight('visible')); };
+  const frame = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
+  // The board not saved (window.__failPut), or saved again.
+  let moved = 0;
+  const unsaved = async p => { await p.evaluate(x => { window.__failPut = 'unnamed'; window.__board21.setRect('notes:1', { x, y: 90, w: 420, h: 320 }); }, 140 + 10 * ++moved); await p.waitForSelector('.save-note.left:visible'); };
+  const saved = async p => { await p.evaluate(() => { window.__failPut = null; window.__board21.writer.retry(); }); await p.waitForFunction(() => !window.__board21.writer.failing, null, { timeout: 8000 }); };
   return [
   ['Offline', async (browser) => {
     // The offline copy holds the files each widget lists in widgets/registry.js (`files`), with the board's own (sw.js
@@ -424,39 +467,6 @@ module.exports = T => {
   ['Updating: at launch, after an hour away, and after 3 days', async (browser) => {
     ok(stamped(), STAMPED);
     const errors = [], url = BASE + '__site/launch/';
-    // In each tab: every message shown (window.__said); visibilityState as the test sets it (window.__sight); and in
-    // sessionStorage, how many times the page loaded (test-loads) and what the start-up cover said (test-cover). With
-    // test-noskip set, a waiting version's SKIP_WAITING is never sent: the switch at launch doesn't take. With test-look
-    // set, test-look-seen lists what showed behind the cover that a dark board shouldn't: a light page, or the Widget
-    // Picker buttons empty.
-    const SIGHT = () => {
-      if (window.top !== window) return;
-      const kept = (k, f) => { try { sessionStorage.setItem(k, JSON.stringify(f(JSON.parse(sessionStorage.getItem(k) || 'null')))); } catch (e) { /* no storage */ } };
-      kept('test-loads', n => (n || 0) + 1);
-      window.__said = [];
-      new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('toast')) window.__said.push((n.querySelector('span') || n).textContent); }).observe(document, { childList: true, subtree: true });
-      let seen = 'visible', said = '';
-      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => seen });
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => seen !== 'visible' });
-      window.__sight = v => { seen = v; document.dispatchEvent(new Event('visibilitychange')); };
-      let look = false;
-      try { look = !!sessionStorage.getItem('test-look'); } catch (e) { /* no storage */ }
-      setInterval(() => {
-        const c = document.getElementById('startup'), t = c ? c.textContent : '';
-        if (t && t !== said) { said = t; kept('test-cover', l => (l || []).concat(t)); }
-        if (!look || !c) return;
-        const wrong = [];
-        if (!document.body.classList.contains('dark')) wrong.push('a light page');
-        if ([...document.querySelectorAll('.picker-btn')].some(b => !b.firstElementChild && b.offsetWidth > 0 && getComputedStyle(b).visibility === 'visible')) wrong.push('empty Widget Picker buttons');
-        if (wrong.length) kept('test-look-seen', l => [...new Set((l || []).concat(wrong))]);
-      }, 50);
-      try {
-        if (sessionStorage.getItem('test-noskip')) {
-          const post = ServiceWorker.prototype.postMessage;
-          ServiceWorker.prototype.postMessage = function (m) { if (m && m.type === 'SKIP_WAITING') return; return post.apply(this, arguments); };
-        }
-      } catch (e) { /* no storage */ }
-    };
     let n = 1;
     const next = () => { n++; return deploy('launch', { version: `TEST-${n}`, change: marked('l' + n) }); };
     deploy('launch', { version: 'TEST-1', change: marked('l1') });
@@ -476,8 +486,6 @@ module.exports = T => {
     const on = async (p, v, ms = 15000) => { const want = `${v} ${v} ${v} ${v}`; return eventually(async () => await parts(p).catch(() => '') === want && await p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false), ms); };
     // What the tab runs, for a check's message: its parts, or that it is still starting.
     const where = p => p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).then(up => up ? parts(p).catch(() => 'starting') : 'starting', () => 'starting');
-    // A new version has downloaded and waits, and this tab knows.
-    const arrived = p => eventually(() => p.evaluate(() => !!window.__board21 && !!window.__board21.state.sw.updateReady && navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing)), 20000);
     const NEW = 'A new version of 21Board is ready.';
     const said = p => p.evaluate(() => window.__said.slice()).catch(() => []);
     const dots = p => p.locator('.picker-btn .dot, [data-ctl="settings"] .dot').count();
@@ -488,19 +496,12 @@ module.exports = T => {
       await p.keyboard.press('Escape'); await p.waitForTimeout(200);
       return shown;
     };
-    // Out of sight for ms, then seen again. window.__same marks the page: gone once it starts again.
-    const away = async (p, ms) => { await p.evaluate(() => { window.__same = 1; window.__sight('hidden'); }); await p.waitForTimeout(ms); await p.evaluate(() => window.__sight('visible')); };
     // After an hour away: is it the same page, and which release? kept(s, v): nothing restarted, still on v.
     const stayed = async p => { await p.waitForTimeout(1500); return p.evaluate(() => ({ same: window.__same === 1, on: window.__rel })).catch(() => ({ same: false, on: 'starting' })); };
     const kept = (s, v) => s.same && s.on === v;
     const store = (p, k) => p.evaluate(k => JSON.parse(sessionStorage.getItem(k) || 'null'), k);
     const layout = p => p.evaluate(() => { const B = window.__board21; return [...B.state.wins.keys()].sort().map(k => k + ' ' + JSON.stringify(B.state.insts.get(k).rect)).join(' | '); });
     const noteText = p => p.frameLocator('.win[data-ikey="notes:1"] iframe').locator('#t').inputValue();
-    const frame = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
-    // The board not saved (window.__failPut), or saved again.
-    let moved = 0;
-    const unsaved = async p => { await p.evaluate(x => { window.__failPut = 'unnamed'; window.__board21.setRect('notes:1', { x, y: 90, w: 420, h: 320 }); }, 140 + 10 * ++moved); await p.waitForSelector('.save-note.left:visible'); };
-    const saved = async p => { await p.evaluate(() => { window.__failPut = null; window.__board21.writer.retry(); }); await p.waitForFunction(() => !window.__board21.writer.failing, null, { timeout: 8000 }); };
 
     // ---- 1. a version downloads while the board is open: no message, no dot; Settings offers Update now
     const a = await tab();
@@ -716,6 +717,102 @@ module.exports = T => {
     const cover9b = await store(a, 'test-cover') || [];
     ok(await rel(a) === 'l8' && await store(a, 'test-loads') === 1 && !cover9b.includes('Updating 21Board…'), `and the next reload doesn’t try again: no loop (${JSON.stringify({ on: await rel(a), loads: await store(a, 'test-loads'), cover: cover9b })})`);
     await a.evaluate(() => sessionStorage.removeItem('test-noskip'));
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  // An urgent copy (sw.js URGENT_BELOW, which tools/release.js --urgent writes) installs itself at the first quiet moment:
+  // the board in sight, 10 minutes with no touch, click, or key, and nothing in the way. Full screen doesn't hold it. A
+  // board already on the marked release keeps the rules above. The 10 minutes are 6 seconds here, checked every quarter
+  // second (window.__board21.updateWaits).
+  ['Updating: an urgent fix, after 10 minutes untouched', async (browser) => {
+    {
+      const repo = f => fs.readFileSync(path.join(ROOT, f));
+      const as = (version, sw) => f => f === 'sw.js' ? Buffer.from(String(sw || repo(f)).replace(/const VERSION = '[^']*'/, `const VERSION = '${version}'`)) : repo(f);
+      const mark = r => (/\bconst URGENT_BELOW = '([^']*)';/.exec(r.out['sw.js']) || [])[1];
+      const urgent = release.stamp(as('2026.12.11-16'), { urgent: true }), later = release.stamp(as('2026.12.11-17', urgent.out['sw.js']));
+      ok(mark(urgent) === '2026.12.11-16' && mark(later) === '2026.12.11-16', `tools/release.js --urgent marks the release, and a later normal stamp keeps the mark (${mark(urgent)}, then ${mark(later)})`);
+    }
+    ok(stamped(), STAMPED);
+    const errors = [], url = BASE + '__site/urgent/', IDLE = 6000;
+    const ship = (version, rel, below = '') => deploy('urgent', { version, change: Object.assign(marked(rel), { 'sw.js': t => t.replace(/const URGENT_BELOW = '[^']*'/, `const URGENT_BELOW = '${below}'`) }) });
+    ship('2026.12.11-9', 'u1');
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.addInitScript(STORAGE_FAULTS);
+    await ctx.addInitScript(SIGHT);
+    await ctx.addInitScript(UPDATE_WAITS, { idle: IDLE, tick: 250 });
+    await toWhatsNew(ctx);   // (no test reaches the What's New page)
+    const a = await ctx.newPage(); a.on('pageerror', e => errors.push(e.message));
+    await a.goto(url); await a.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }); await boardUp(a);
+    const rel = () => a.evaluate(() => window.__rel).catch(() => 'starting');
+    const up = v => eventually(async () => await rel() === v && await a.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false), 20000);
+    // The same page (window.__same), with the copy still waiting: nothing has started to install.
+    const waits = () => a.evaluate(() => window.__same === 1 && navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting)).catch(() => false);
+    const full = () => a.evaluate(() => !!document.fullscreenElement).catch(() => false);
+    const fullScreen = async () => { if (await full()) return; await a.click('.picker-btn.left'); await a.click('[data-ctl="fullscreen"]'); await eventually(full, 3000); await a.click('.picker-btn.left'); await a.waitForTimeout(300); };
+    const said = () => a.evaluate(() => window.__said.slice()).catch(() => []);
+    const layout = () => a.evaluate(() => { const B = window.__board21; return [...B.state.wins.keys()].sort().map(k => k + ' ' + JSON.stringify(B.state.insts.get(k).rect)).join(' | '); });
+    const running = ik => a.evaluate(ik => window.__board21.timers.list().some(e => e.id === ik && e.endsAt !== null), ik);
+
+    // ---- On 2026.12.11-9, with Notes and a Timer, and a Player on page Two showing a YouTube video (its saved content,
+    // written as the board writes it, so no player loads). 2026.12.11-16 arrives, marked urgent for every release before
+    // it: a counter of 16 is after 9.
+    const home = await a.evaluate(() => window.__board21.state.boardId);
+    await a.evaluate(() => window.__board21.openWidget('notes'));
+    await fillNote(frame(a, 'notes:1'), 'kept through the update');
+    const tm = await addWin(a, 'timer');
+    await a.evaluate(() => window.__board21.pages.create({ end: true, name: 'Two' })); await a.waitForTimeout(600);
+    const player = `data:${await a.evaluate(() => window.__board21.pages.ids()[1])}:${await addWin(a, 'youtube-player')}`;
+    const playerShows = v => a.evaluate(([k, v]) => window.__board21.writer.put(k, 'data', v), [player, v]);
+    await playerShows({ source: 'youtube', videoId: VID, videoUrl: 'https://youtu.be/' + VID });
+    await a.evaluate(b => window.__board21.pages.go(b), home); await boardUp(a);
+    ship('2026.12.11-16', 'u2', '2026.12.11-16');
+    await updateCheck(a);
+    ok(await arrived(a), '(2026.12.11-16 downloaded, marked urgent)');
+    await a.evaluate(() => { window.__same = 1; });
+    await a.waitForTimeout(IDLE + 2000);
+    ok(await waits(), 'an urgent copy waits, 10 minutes untouched or not, while a Player shows a video');
+    await frame(a, tm).locator('#go').click();
+    ok(await eventually(() => running(tm)), '(a Timer runs)');
+    await playerShows({ source: 'drive', kind: 'doc', videoId: D1, videoUrl: `https://docs.google.com/document/d/${D1}/edit` });
+    await a.waitForTimeout(IDLE + 2000);
+    ok(await waits(), 'while a Timer runs');
+    await frame(a, tm).locator('#go').click();
+    ok(await eventually(async () => !(await running(tm))), '(the Timer paused)');
+    await unsaved(a);
+    await a.waitForTimeout(IDLE + 2000);
+    ok(await waits(), 'and while the board isn’t saved');
+    // Then full screen, saved again, a tap in Notes 3 seconds on, and a key in it 3 seconds after that.
+    await fullScreen();
+    await saved(a);
+    const before = await layout();
+    await a.waitForTimeout(3000);
+    await frame(a, 'notes:1').locator('#view:visible, #t:visible').first().click();
+    await a.waitForTimeout(3000);
+    await frame(a, 'notes:1').locator('#t').press('End');
+    await a.waitForTimeout(4500);
+    ok(await waits() && await full(), 'nothing in the way: a tap and a key each start the 10 minutes again');
+    ok(await up('u2'), `then, 10 minutes after the last touch, the urgent copy installs itself, though the board is in full screen (${await rel()})`);
+    await eventually(async () => (await said()).some(t => /^Updated to/.test(t)), 5000);
+    const said2 = (await said()).filter(t => /^Updated to/.test(t)).join(' | '), after = await layout(), note = await frame(a, 'notes:1').locator('#t').inputValue().catch(() => 'no note');
+    ok(said2 === 'Updated to 2026.12.11-16.' && after === before && note === 'kept through the update' && !(await full()),
+      `the board comes back as it was, out of full screen, and says “Updated to 2026.12.11-16.” once (${JSON.stringify({ said: said2, same: after === before, note, full: await full() })})`);
+
+    // ---- On 2026.12.11-16: 2026.12.11-17 arrives with the mark a later normal stamp leaves, 2026.12.11-16. Here it is a
+    // normal copy.
+    ship('2026.12.11-17', 'u3', '2026.12.11-16');
+    await updateCheck(a);
+    ok(await arrived(a), '(2026.12.11-17 downloaded, its mark still 2026.12.11-16)');
+    await a.evaluate(() => { window.__same = 1; });
+    await a.waitForTimeout(IDLE + 2000);
+    ok(await waits(), 'a board already on the marked release ignores the mark: 10 minutes untouched installs nothing');
+    await fullScreen();
+    await a.evaluate(() => Object.assign(window.__board21.updateWaits, { away: 3000 }));
+    await away(a, 3500); await a.waitForTimeout(1500);
+    ok(await waits() && await full(), 'and keeps the rules for a normal copy: an hour away in full screen installs nothing');
+    await a.evaluate(() => document.exitFullscreen()).catch(() => {});
+    await eventually(async () => !(await full()), 3000);
+    await away(a, 3500);
+    ok(await up('u3'), `out of full screen, the next hour away installs it (${await rel()})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

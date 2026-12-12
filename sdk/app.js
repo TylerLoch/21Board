@@ -32,8 +32,8 @@
 (function () {
   'use strict';
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.11-3';
-  const APP_BUILD = '0e9abf6a';
+  const APP_VERSION = '2026.12.11-4';
+  const APP_BUILD = '0cb03254';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -808,8 +808,8 @@
         S.lastInfo = JSON.stringify(info());
         setTimeout(sampleEdges, 300); setTimeout(sampleEdges, 1500);
         break;
-      case 'activate': if (S.popOpen) closePop(); break;
-      case 'key': if (m.key === 'Escape') escape(); break;
+      case 'activate': touched(); if (S.popOpen) closePop(); break;
+      case 'key': touched(); if (m.key === 'Escape') escape(); break;
       case 'save': saveKind('data', m.data, m.reqId); break;
       case 'saveConfig': saveKind('conf', m.config, m.reqId); break;
       case 'getInfo': ack(m.reqId, true, info()); break;
@@ -1414,6 +1414,8 @@
   //   - a copy that downloads while the app is open waits quietly: no message, only Update in Settings. It installs
   //     itself when the app next starts with no other 21Board tab or app open (launchUpdate), or when the app is seen
   //     again after an hour out of sight with nothing going on (back). Never in the middle of a lesson;
+  //   - an urgent copy (sw.js URGENT_BELOW, newer than APP_VERSION) installs itself sooner, with no message first: once
+  //     the app in sight has gone 10 minutes with no touch, click, or key, with nothing going on (quiet);
   //   - a window open 3 days or more, with a copy waiting, says so once, in sight (nudge): "A new version of … is
   //     ready." with Update;
   //   - a window that is wrong until it starts again says so at once, in sight (owed): it runs another build than its
@@ -1421,16 +1423,38 @@
   //   - starts again when a new copy takes over: Update was tapped, here or in another tab or app. Its writes settle
   //     first. With one failing, it offers Update instead, so the work isn't lost.
   // An app never runs one version's page with another's files.
-  // The timings, the board's. Tests change UPDATE_WAITS through window.__board21.updateWaits: away, old, and tick. (So
+  // The timings, the board's. Tests change UPDATE_WAITS through window.__board21.updateWaits: away, old, idle, and tick. (So
   // tests/lib.js UPDATE_WAITS reaches a board tab and an app window alike. Nothing else reads it.)
   var UPDATE_AWAY_MS = 60 * 60 * 1000;            // out of sight this long, or asleep: a waiting copy installs itself (back)
   var UPDATE_OLD_MS = 3 * 24 * 60 * 60 * 1000;    // a window open this long says a copy is waiting (nudge)
+  var UPDATE_IDLE_MS = 10 * 60 * 1000;            // untouched this long: an urgent copy installs itself (quiet)
   var UPDATE_LOOK_MS = 1500;                      // at most this long, at start, to see whether a copy waits (launchUpdate)
   var UPDATE_SWITCH_MS = 4000;                    // and to see it take over, before the app starts as it is
-  var UPDATE_TICK_MS = 60 * 1000;                 // how often the clock is checked for a jump (the device slept)
-  var UPDATE_WAITS = { away: UPDATE_AWAY_MS, old: UPDATE_OLD_MS, tick: UPDATE_TICK_MS };
+  var UPDATE_TICK_MS = 60 * 1000;                 // how often the clock is checked for a jump (the device slept), and for a quiet moment
+  var UPDATE_WAITS = { away: UPDATE_AWAY_MS, old: UPDATE_OLD_MS, idle: UPDATE_IDLE_MS, tick: UPDATE_TICK_MS };
   window.__board21 = { updateWaits: UPDATE_WAITS };
   var updating = false, restarting = false;
+  // The last touch, click, or key: on the app, in its widget (its 'activate' and 'key'), or the app seen again.
+  var touchedAt = Date.now();
+  function touched() { touchedAt = Date.now(); }
+  // Is release a older than release b, as board.js olderRelease tells? A date and a counter, such as 2026.12.11-16,
+  // compared as numbers. Any other name, or '', is never older.
+  function olderRelease(a, b) {
+    var parts = function (v) { var m = /^(\d{4})\.(\d{1,2})\.(\d{1,2})-(\d+)$/.exec(typeof v === 'string' ? v : ''); return m ? m.slice(1).map(Number) : null; };
+    var x = parts(a), y = parts(b);
+    if (!x || !y) return false;
+    for (var i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] < y[i];
+    return false;
+  }
+  // Is the copy waiting urgent? Its URGENT_BELOW (tools/release.js --urgent) is a release newer than this one.
+  var urgent = false;
+  function urgentFor(sw) {
+    return new Promise(function (resolve) {
+      var ch = new MessageChannel(), t = setTimeout(function () { resolve(false); }, 3000);
+      ch.port1.onmessage = function (e) { clearTimeout(t); resolve(!!e.data && olderRelease(APP_VERSION, e.data.urgent)); };
+      try { sw.postMessage({ type: 'GET_VERSION' }, [ch.port2]); } catch (e) { clearTimeout(t); resolve(false); }
+    });
+  }
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   // The 21Board tabs and apps open, from the Web Locks (board.js boardTabs): each board tab holds 21board-tab, and each
   // app's window one of its own (claim). null: the browser can't say.
@@ -1469,6 +1493,10 @@
     toast(ui('update.ready'), { label: ui('update'), run: applyUpdate }, 20000);
   }
   function offer(update, now) {
+    if (update !== S.update) {
+      urgent = false;
+      if (update !== true) urgentFor(update).then(function (u) { if (S.update === update) urgent = u; });
+    }
     S.update = update;
     if (!said && now) owed = true;
     if (S.flipped || S.busy) renderBack();
@@ -1576,14 +1604,23 @@
     var hiddenAt = document.visibilityState === 'visible' ? 0 : Date.now(), tick = Date.now();
     var back = function () {
       if (!S.update || updating || restarting) return;
-      inTheWay().then(function (busy) {
+      inTheWay(urgent).then(function (busy) {
         if (busy) { if (due()) nudge(); return; }
         if (S.update && !updating) applyUpdate();
       });
     };
+    // An urgent copy installs itself at the first quiet moment, checked on each beat: the app in sight, untouched for
+    // UPDATE_WAITS.idle, and nothing going on (inTheWay), as board.js quiet does.
+    var untouched = function () { return Date.now() - touchedAt >= UPDATE_WAITS.idle; };
+    var quiet = function () {
+      if (!urgent || !S.update || updating || restarting || document.visibilityState !== 'visible' || !untouched()) return;
+      inTheWay(true).then(function (busy) { if (!busy && urgent && S.update && !updating && untouched()) applyUpdate(); });
+    };
+    ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, touched, true); });
     document.addEventListener('visibilitychange', function () {
       tick = Date.now();
       if (document.visibilityState !== 'visible') { if (!hiddenAt) hiddenAt = Date.now(); return; }
+      touched();
       var away = !!hiddenAt && Date.now() - hiddenAt >= UPDATE_WAITS.away;
       hiddenAt = 0;
       if (away) back(); else if (due()) nudge();
@@ -1591,7 +1628,7 @@
     var beat = function () {
       var now = Date.now(), slept = document.visibilityState === 'visible' && now - tick - UPDATE_WAITS.tick >= UPDATE_WAITS.away;
       tick = now;
-      if (slept) back();
+      if (slept) back(); else quiet();
       setTimeout(beat, UPDATE_WAITS.tick);
     };
     setTimeout(beat, UPDATE_WAITS.tick);
@@ -1601,12 +1638,12 @@
     ['pointerup', 'pointercancel'].forEach(function (t) { document.addEventListener(t, function (e) { downs.delete(e.pointerId); }, true); });
     var pressed = function () { downs.forEach(function (at, id) { if (Date.now() - at > 60000) downs.delete(id); }); return downs.size > 0; };
     // Would starting again now get in the way? The window's work isn't stored (storage blocked: it is kept in memory),
-    // or a write is failing or still settling; the window is in full screen; a finger or mouse is down; the list,
-    // Settings, or Reset's question is open; the mini window is open (starting again would close it); its widget is at
-    // work (RUNS); another 21Board tab or app is open.
-    var inTheWay = function () {
+    // or a write is failing or still settling; the window is in full screen, unless the copy is urgent; a finger or
+    // mouse is down; the list, Settings, or Reset's question is open; the mini window is open (starting again would close
+    // it); its widget is at work (RUNS); another 21Board tab or app is open.
+    var inTheWay = function (urgent) {
       var d = S.data, runs = RUNS[ID];
-      if (unsaved() || writes > 0 || document.fullscreenElement || document.webkitFullscreenElement) return Promise.resolve(true);
+      if (unsaved() || writes > 0 || (!urgent && (document.fullscreenElement || document.webkitFullscreenElement))) return Promise.resolve(true);
       if (pressed() || S.popOpen || S.flipped || S.busy || !el.ask.hidden || Pip.win) return Promise.resolve(true);
       if (runs && d && typeof d === 'object' && runs(d, Date.now())) return Promise.resolve(true);
       return boardTabs().then(function (n) { return n !== 1; });

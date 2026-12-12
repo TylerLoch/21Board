@@ -12,16 +12,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.11-3';
+const VERSION = '2026.12.11-4';
+// Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
+// the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
+const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '0e9abf6a';
+const BUILD = '0cb03254';
 const FILES = {
-  './': 'b945b31c5e444abb',
-  'index.html': 'b945b31c5e444abb',
-  'board.js': 'd5eddda0f93a4770',
-  'board-words.js': 'eebd4a09bf8cdf11',
-  'sdk/board21.js': '36909c0c5a37160d',
+  './': 'c33f1532041fe144',
+  'index.html': 'c33f1532041fe144',
+  'board.js': '3dc6c41927245ecc',
+  'board-words.js': 'e59f665329a5fc0d',
+  'sdk/board21.js': '73d53e8d05ea3d95',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '2728e6bd131e50ad',
   'sdk/lab.html': '0f64e592aad54c02',
@@ -39,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '4b6596fc7e7ffb55',
+  'sdk/app.js': '96be2a8439794754',
   'sdk/app-words.js': 'd58b9cb252177b92',
   'sdk/emoji/picker.js': '9784499141a2d793',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -309,7 +312,8 @@ self.addEventListener('message', event => {
   if (msg.type === 'GET_VERSION' && event.ports && event.ports[0]) {
     // copy: are this version's files all saved? If not, they are saved again now, and a second answer says
     // whether that worked (until then, board.js doesn't say "Ready to work offline").
-    const port = event.ports[0], answer = copy => port.postMessage({ version: VERSION, build: BUILD, files: PRECACHE.length, copy });
+    // urgent: URGENT_BELOW, read by a tab that has this copy waiting.
+    const port = event.ports[0], answer = copy => port.postMessage({ version: VERSION, build: BUILD, files: PRECACHE.length, copy, urgent: URGENT_BELOW });
     event.waitUntil((async () => {
       const copy = await copyWhole().catch(() => false);
       answer(copy);

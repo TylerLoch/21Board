@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.11-3';
-  const BOARD_BUILD = '0e9abf6a';
+  const BOARD_VERSION = '2026.12.11-4';
+  const BOARD_BUILD = '0cb03254';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2570,11 +2570,11 @@
           Pictures.deliver(this);   // (a picture pasted or dropped on the board, for this new window: section 15c)
           break;
         }
-        case 'activate': focusWin(this.ikey); closePopups(); if (!Timers.rings(this)) Timers.tapped(); break;   // (a Timer or a Task Timer stops a ring itself)
+        case 'activate': touched(); focusWin(this.ikey); closePopups(); if (!Timers.rings(this)) Timers.tapped(); break;   // (a Timer or a Task Timer stops a ring itself)
         // A paste or drop the widget didn't take, as if on the board (section 15c). Not from a widget uploaded in
         // Developer mode: it is sealed off, and opens nothing.
         case 'paste': case 'drop': if (!this.widget.sealed && Array.isArray(m.files)) Pictures.fromWin(this, m.files, m.type, m.text); break;
-        case 'key': if (m.key === 'Escape') closePopups(); break;
+        case 'key': touched(); if (m.key === 'Escape') closePopups(); break;
         case 'save': this.saveContent('data', m.data, m.reqId); break;
         case 'saveConfig': this.saveContent('conf', m.config, m.reqId); break;
         case 'getInfo': this.ack(m.reqId, true, this.info()); break;
@@ -14158,6 +14158,9 @@
   //   - a copy that downloads while the board is open waits quietly: no message and no dot, only "Update now" in
   //     Settings. It installs itself when 21Board next starts in its only tab (launchUpdate), or when the board is
   //     seen again after an hour out of sight with nothing going on (back). Never in the middle of a lesson;
+  //   - an urgent copy (sw.js URGENT_BELOW, newer than this release: tools/release.js --urgent) installs itself sooner,
+  //     with no message first: once the board in sight has gone 10 minutes with no touch, click, or key, with nothing
+  //     in the way. Full screen doesn't hold it (quiet);
   //   - a tab open 3 days or more, with a copy waiting, says so as before (nudge), once the board is in sight: "A new
   //     version of 21Board is ready." with "What's new?", "Update", and "Later". Once per tab. "Later" leaves the dot
   //     and "Update now".
@@ -14169,13 +14172,26 @@
   //     are the same build: until then it keeps using the network. (Handing over takes every such tab at
   //     once. One that runs another build offers "Update" there and then; until it is tapped, a widget it
   //     opens comes from the copy, as it came from the server before.)
-  // The timings. Tests change UPDATE_WAITS through window.__board21.updateWaits: away, old, and tick.
+  // The timings. Tests change UPDATE_WAITS through window.__board21.updateWaits: away, old, idle, and tick.
   const UPDATE_AWAY_MS = 60 * 60 * 1000;            // out of sight this long, or asleep: a waiting copy installs itself (back)
   const UPDATE_OLD_MS = 3 * 24 * 60 * 60 * 1000;    // a tab open this long says a copy is waiting (nudge)
+  const UPDATE_IDLE_MS = 10 * 60 * 1000;            // untouched this long: an urgent copy installs itself (quiet)
   const UPDATE_LOOK_MS = 1500;                      // at most this long, at start, to see whether a copy waits (launchUpdate)
   const UPDATE_SWITCH_MS = 4000;                    // and to see it take over, before the board starts as it is
-  const UPDATE_TICK_MS = 60 * 1000;                 // how often the clock is checked for a jump (the device slept)
-  const UPDATE_WAITS = { away: UPDATE_AWAY_MS, old: UPDATE_OLD_MS, tick: UPDATE_TICK_MS };
+  const UPDATE_TICK_MS = 60 * 1000;                 // how often the clock is checked for a jump (the device slept), and for a quiet moment
+  const UPDATE_WAITS = { away: UPDATE_AWAY_MS, old: UPDATE_OLD_MS, idle: UPDATE_IDLE_MS, tick: UPDATE_TICK_MS };
+  // The last touch, click, or key: on the board, in a widget's window (its 'activate' and 'key'), or the board seen again.
+  let touchedAt = Date.now();
+  const touched = () => { touchedAt = Date.now(); };
+  // Is release a older than release b? Each is a date and a counter, such as 2026.12.11-16, compared as numbers. Any
+  // other name, such as a test build's, or '', is never older.
+  const releaseParts = v => { const m = /^(\d{4})\.(\d{1,2})\.(\d{1,2})-(\d+)$/.exec(typeof v === 'string' ? v : ''); return m ? m.slice(1).map(Number) : null; };
+  function olderRelease(a, b) {
+    const x = releaseParts(a), y = releaseParts(b);
+    if (!x || !y) return false;
+    for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] < y[i];
+    return false;
+  }
   // The 21Board tabs open, from the Web Locks: each board tab holds 21board-tab for its life (see boot), and each app's
   // window one of its own (sdk/app.js: claim), held or waiting. An app restarts when a new copy takes over, as a board
   // tab does, so it counts. null: the browser can't say.
@@ -14206,12 +14222,24 @@
     };
     const offer = (update, now) => {
       const said = !!S.sw.updateReady && !S.sw.quiet;
+      if (update !== S.sw.updateReady) {
+        urgent = false;
+        if (update !== true) urgentFor(update).then(u => { if (S.sw.updateReady === update) urgent = u; });
+      }
       S.sw.updateReady = update;
       if (!said) S.sw.quiet = true;
       if (!said && now) owed = true;
       Picker.renderControls(); status();
       if (!said && due()) nudge();
     };
+    // Is the copy waiting urgent? Its URGENT_BELOW (tools/release.js --urgent) is a release newer than this one. (A copy
+    // from before urgent copies has none.)
+    let urgent = false;
+    const urgentFor = sw => new Promise(resolve => {
+      const ch = new MessageChannel(), t = setTimeout(() => resolve(false), 3000);
+      ch.port1.onmessage = e => { clearTimeout(t); resolve(!!e.data && olderRelease(BOARD_VERSION, e.data.urgent)); };
+      try { sw.postMessage({ type: 'GET_VERSION' }, [ch.port2]); } catch (e) { clearTimeout(t); resolve(false); }
+    });
     // A copy's {version, build, copy}. (null: it didn't answer. No build: a copy saved by a version from before
     // builds.) copy false: its files aren't all saved any more. It saves them again and then answers once more;
     // until that says it worked, Settings doesn't say "Ready to work offline".
@@ -14283,12 +14311,22 @@
     let hiddenAt = document.visibilityState === 'visible' ? 0 : Date.now(), tick = Date.now();
     const back = async () => {
       if (!S.sw.updateReady || updating || restarting) return;
-      if (await inTheWay()) { if (due()) nudge(); return; }
+      if (await inTheWay(urgent)) { if (due()) nudge(); return; }
       if (S.sw.updateReady && !updating) applyUpdate();
     };
+    // An urgent copy installs itself at the first quiet moment, checked on each beat: the board in sight, untouched for
+    // UPDATE_WAITS.idle, and nothing in the way. Full screen ends, as it does when Update is tapped.
+    const untouched = () => Date.now() - touchedAt >= UPDATE_WAITS.idle;
+    const quiet = async () => {
+      if (!urgent || !S.sw.updateReady || updating || restarting || document.visibilityState !== 'visible' || !untouched()) return;
+      if (await inTheWay(true)) return;
+      if (urgent && S.sw.updateReady && !updating && untouched()) applyUpdate();
+    };
+    for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, touched, true);
     document.addEventListener('visibilitychange', () => {
       tick = Date.now();
       if (document.visibilityState !== 'visible') { if (!hiddenAt) hiddenAt = Date.now(); return; }
+      touched();
       const away = !!hiddenAt && Date.now() - hiddenAt >= UPDATE_WAITS.away;
       hiddenAt = 0;
       if (away) back(); else if (due()) nudge();
@@ -14296,7 +14334,7 @@
     const beat = () => {
       const now = Date.now(), slept = document.visibilityState === 'visible' && now - tick - UPDATE_WAITS.tick >= UPDATE_WAITS.away;
       tick = now;
-      if (slept) back();
+      if (slept) back(); else quiet();
       setTimeout(beat, UPDATE_WAITS.tick);
     };
     setTimeout(beat, UPDATE_WAITS.tick);
@@ -14307,14 +14345,14 @@
     const pressed = () => { for (const [id, at] of downs) if (Date.now() - at > 60000) downs.delete(id); return downs.size > 0; };
     // Would starting again now get in the way? The board isn't saved; a gesture, a dialog, Settings, the Widget Picker,
     // or a menu is open; the board is in full screen (starting again would leave it, and only a tap brings it back, with
-    // the clock in the corner on Auto); a Timer, Task Timer, or Stopwatch runs on any page; a Player shows a video or a
-    // deck on any page, playing or paused (YouTube's, Vimeo's, a Drive video, or Google Slides: music may be playing from
-    // one, even out of sight); a Player shows a file from this device (a video, or a PDF over 10 MB, kept in this tab
-    // only: see the Player's opened); another 21Board tab or app is open. (sdk/app.js inTheWay asks the same of an app's
-    // widget: keep the two in step.)
-    const inTheWay = async () => {
+    // the clock in the corner on Auto), unless the copy is urgent; a Timer, Task Timer, or Stopwatch runs on any page; a
+    // Player shows a video or a deck on any page, playing or paused (YouTube's, Vimeo's, a Drive video, or Google
+    // Slides: music may be playing from one, even out of sight); a Player shows a file from this device (a video, or a
+    // PDF over 10 MB, kept in this tab only: see the Player's opened); another 21Board tab or app is open. (sdk/app.js
+    // inTheWay asks the same of an app's widget: keep the two in step.)
+    const inTheWay = async urgent => {
       if (SaveNote.state() || Writer.failing) return true;
-      if (document.fullscreenElement || document.webkitFullscreenElement) return true;
+      if (!urgent && (document.fullscreenElement || document.webkitFullscreenElement)) return true;
       if (Inter.active || pressed() || dialogResolve || $('#modal.open') || Settings.isOpen || Picker.side || Menu.win || Pages.open || EmojiSheet.win ||
         HistorySheet.isOpen || LockNotice.open || SetupUI.on || Welcome.on) return true;
       if (Timers.list().some(e => e.endsAt !== null)) return true;
