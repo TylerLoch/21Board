@@ -109,12 +109,10 @@
 .wheel-fade .wheel-banner.wheel-show { animation: wheel-in .3s ease-out both; }
 @keyframes wheel-dim { from { opacity: .3; } to { opacity: 1; } }
 @keyframes wheel-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .wheel-banner { transform: none !important; transition: opacity .25s, visibility 0s linear .25s; }
-  .wheel-banner.wheel-show { transition: opacity .25s; }
-  .wheel-hub { transition: none; transform: none !important; }
-  .wheel-banner.wheel-pop { animation: none; }
-}
+:root[data-b21-motion="less"] .wheel-banner { transform: none !important; transition: opacity .25s, visibility 0s linear .25s; }
+:root[data-b21-motion="less"] .wheel-banner.wheel-show { transition: opacity .25s; }
+:root[data-b21-motion="less"] .wheel-hub { transition: none; transform: none !important; }
+:root[data-b21-motion="less"] .wheel-banner.wheel-pop { animation: none; }
 `,
     mount(root, host) {
       const box = host.el('div', 'wheel', root);

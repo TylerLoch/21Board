@@ -8,8 +8,10 @@
  *
  *   Board21Emoji.load()           loads the data in this folder (emoji.json, school.json, and words-<lang>.json), once
  *   Board21Emoji.open(options)    draws a picker in options.mount: { kind: 'board' | 'page', lang, locale, words, value,
- *                                 title, search, keyboard, done(emoji | null, how) }. how: 'pick', 'key' (Escape or ✕),
- *                                 or 'outside'. keyboard: it was opened from the keyboard, so the keyboard's ring shows.
+ *                                 title, search, keyboard, calm, done(emoji | null, how) }. how: 'pick', 'key' (Escape or
+ *                                 ✕), or 'outside'. keyboard: it was opened from the keyboard, so the keyboard's ring
+ *                                 shows. calm: Reduce motion is on, so it opens without moving (so does the device's own
+ *                                 setting).
  *                                 search: words to start with, such as a row's name. They show in the search box with
  *                                 their results, unless they find nothing. The first key typed replaces them, and
  *                                 Escape closes at once while only they are there. Returns { root, close(emoji, how) }.
@@ -412,7 +414,8 @@
     const foot = h('div', { class: 'b21ep-foot', 'aria-hidden': 'true' }, [h('span', { class: 'big' }), h('span', { class: 'nm' })]);
     const bubble = h('div', { class: 'b21ep-bubble', hidden: true, 'aria-hidden': 'true' }, [h('span', { class: 'big' }), h('span', { class: 'nm' })]);
     const live = h('div', { class: 'b21ep-sr', 'aria-live': 'polite' });
-    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // (o.calm: Reduce motion is on, as the board or the SDK says; the device's own setting counts too)
+    const reduce = o.calm === true || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
     const root = h('div', { class: 'b21ep' + (reduce ? '' : ' b21ep-in'), 'data-kind': o.kind === 'board' ? 'board' : 'page', role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title || t('title'), lang: { en: 'en-US', es: 'es-US', ru: 'ru', uk: 'uk' }[lang], translate: 'no', tabindex: '-1' },
       [h('div', { class: 'b21ep-top' }, [searchBox, toneBtn, closeBtn]), tonesEl, tabsEl, body, foot, bubble, live]);
     root.addEventListener('animationend', () => root.classList.remove('b21ep-in'), { once: true });

@@ -245,10 +245,9 @@
   @supports not (text-box: trim-both cap alphabetic) {
     .slot, .note, .cue, .btn .bl, .rec > span, .lhead span, .lrow > span { line-height: .74; }
   }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { transition: none !important; animation: none !important; }
-    .face.veiled .dig::after, .face.veiled .colon > i { opacity: calc(var(--rest) + .22); }
-  }
+  /* Reduce motion: see the SDK. */
+  :root[data-b21-motion="less"] *, :root[data-b21-motion="less"] *::before, :root[data-b21-motion="less"] *::after { transition: none !important; animation: none !important; }
+  :root[data-b21-motion="less"] .face.veiled .dig::after, :root[data-b21-motion="less"] .face.veiled .colon > i { opacity: calc(var(--rest) + .22); }
 </style>
 </head>
 <body>
@@ -296,7 +295,6 @@
   Array.prototype.forEach.call(timeEl.querySelectorAll('.slot'), function (el) { slots[el.dataset.k] = el; glyph[el.dataset.k] = el.firstChild; });
   var ALL = ['h1', 'h2', 'c1', 'm1', 'm2', 'c2', 's1', 's2', 'pt', 'f1', 'f2'];
   var DIGS = ['h1', 'h2', 'm1', 'm2', 's1', 's2', 'f1', 'f2'];
-  var reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   var MAX_MS = 100 * 3600 * 1000 - 10;   // 99:59:59.99
   var TEN = 600000, HOUR = 3600000;
@@ -1087,7 +1085,7 @@
     var L = plan(innerWidth, innerHeight);
     var key = JSON.stringify(L);
     if (key === cur.key) return;
-    var doFlip = animate && cur.key && !reduced.matches;
+    var doFlip = animate && cur.key && !Board21.lessMotion;
     var before = doFlip ? snap() : null;
     var M = metrics(), z = zoom || 1;
     face.style.setProperty('--dw', M.dw.toFixed(4)); face.style.setProperty('--cw', M.cw.toFixed(4));
@@ -1219,7 +1217,7 @@
       var r = rowAt(n - 1);
       noteLbl.textContent = Board21.t('lapN', { n: r.n }); noteVal.textContent = fmtAs(r.split, r.sh); noteVal2.textContent = fmtAs(r.total, r.th);
     } else { noteLbl.textContent = Board21.t('lap'); noteVal.textContent = '0'; noteVal2.textContent = '0'; }   // holds the line's height
-    if (lapped && lapLine && !reduced.matches) { note.classList.remove('new'); void note.offsetWidth; note.classList.add('new'); }
+    if (lapped && lapLine && !Board21.lessMotion) { note.classList.remove('new'); void note.offsetWidth; note.classList.add('new'); }
   }
 
   // The Lap list's rows: every lap, then the lap in progress (a pale row that counts) while the run takes more laps,
@@ -1280,7 +1278,7 @@
     while (lrows.childElementCount < slotsN) lrows.appendChild(document.createElement('li'));
     while (lrows.childElementCount > slotsN) lrows.removeChild(lrows.lastChild);
     var lis = lrows.children, newest = state.laps.length - 1;
-    for (var i = 0; i < slotsN; i++) fillRow(lis[i], rows[i] || null, !!fast[i], lapped && i === newest && !reduced.matches, G.word);
+    for (var i = 0; i < slotsN; i++) fillRow(lis[i], rows[i] || null, !!fast[i], lapped && i === newest && !Board21.lessMotion, G.word);
     // The newest row comes into view, unless the teacher has scrolled away from it.
     var sk = rows.length + '|' + nCols + '|' + G.k + '|' + G.R;
     if (sk !== listScroll) {
@@ -1468,14 +1466,14 @@
   // glides to the new time. Nothing flashes.
   var cheerTimer = 0, glideTimer = 0;
   function cheer() {
-    if (reduced.matches) return;
+    if (Board21.lessMotion) return;
     face.classList.remove('cheer'); void face.offsetWidth; face.classList.add('cheer');
     clearTimeout(cheerTimer);
     cheerTimer = setTimeout(function () { face.classList.remove('cheer'); }, 2400);
   }
   function calm() { clearTimeout(cheerTimer); face.classList.remove('cheer'); }
   function glide() {
-    if (reduced.matches) return;
+    if (Board21.lessMotion) return;
     face.classList.add('glide');
     clearTimeout(glideTimer);
     glideTimer = setTimeout(function () { face.classList.remove('glide'); }, 1000);
@@ -1498,7 +1496,7 @@
   }
   var settleTimer = 0;
   function revealAnim() {
-    if (reduced.matches) return;
+    if (Board21.lessMotion) return;
     face.classList.remove('reveal'); void face.offsetWidth; face.classList.add('reveal');
     face.classList.add('settle-late');
     clearTimeout(revealAnim.t); clearTimeout(settleTimer);

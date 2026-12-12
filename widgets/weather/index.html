@@ -68,7 +68,7 @@
 @keyframes wx-fall10 { to { transform: translateY(10em); } }
 @keyframes wx-flash { 0%, 90%, 100% { opacity: 0; } 91% { opacity: .3; } 92% { opacity: 0; } 93.5% { opacity: .18; } 95% { opacity: 0; } }
 .wx.still .fx i { animation: none; }
-@media (prefers-reduced-motion: reduce) { .wx .fx i { animation: none; } }
+:root[data-b21-motion="less"] .wx .fx i { animation: none; }   /* (Reduce motion: see the SDK) */
 
 .wx .in { position: relative; height: 100%; display: grid; gap: .75em; padding: 1em; min-height: 0; }
 .wx .hero { padding-inline: var(--inset); min-width: 0; }

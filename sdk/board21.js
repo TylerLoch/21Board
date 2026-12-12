@@ -126,6 +126,34 @@
     applyFace(palette.font);
   }
 
+  // ---------------------------------------------------------------- Reduce motion
+  // On while the board's Reduce motion is (context.lessMotion, then the motion message) or this device asks for less
+  // motion. <html> then has data-b21-motion="less": every animation ends at once and no transition runs, so any widget
+  // calms down. (Not a very short transition: one would hold an old size while a widget measures, as the Timer does
+  // when it fits its presets.) A widget's own rules under that attribute come later in the page and win a tie.
+  // Board21.lessMotion says it, and the motion event tells of a change.
+  var motionMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var boardMotion = false, lessNow = null, motionCss = null;
+  // (read as it is now: the device's change event comes a moment after a change)
+  function lessLive() { return boardMotion || !!(motionMq && motionMq.matches); }
+  function applyMotion() {
+    var less = lessLive(), root = document.documentElement;
+    if (less) root.setAttribute('data-b21-motion', 'less'); else root.removeAttribute('data-b21-motion');
+    if (!motionCss) {
+      var on = ':root[data-b21-motion="less"]';
+      motionCss = document.createElement('style');
+      motionCss.setAttribute('data-b21-motion-css', '');
+      motionCss.textContent = on + ', ' + on + ' *, ' + on + ' *::before, ' + on + ' *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }';
+      var head = document.head || root;
+      head.insertBefore(motionCss, head.firstChild);   // (first: the widget's own styles win a tie)
+      if (motionMq && motionMq.addEventListener) motionMq.addEventListener('change', applyMotion); else if (motionMq && motionMq.addListener) motionMq.addListener(applyMotion);
+    }
+    if (context) context.lessMotion = less;
+    var was = lessNow;
+    lessNow = less;
+    if (was !== null && was !== less) emit('motion', less);
+  }
+
   // ---------------------------------------------------------------- the board's font
   // Inside 21Board, --b21-font starts with Inter, 21Board's font. Its face is added here, pointing at the board's fonts/
   // folder next to this script (…/sdk/board21.js), and loads at once. A widget on another site that loads this script
@@ -395,9 +423,10 @@
     return items.length < 3 ? items.join(' and ') : items.slice(0, -1).join(', ') + ', and ' + items[items.length - 1];
   }
 
-  // The language at the end of a frame's name, 'b21-board:<window>;<language>', or English.
+  // The language at the end of a frame's name, 'b21-board:<window>;<language>', or English. (A name may end in ';calm'
+  // after that: see Reduce motion.)
   function langFromName(name) {
-    var m = /^b21-board:[^;]*;([a-z]+)$/.exec(String(name || ''));
+    var m = /^b21-board:[^;]*;([a-z]+)$/.exec(String(name || '').replace(/;calm$/, ''));
     return m && isCode(m[1]) ? m[1] : 'en';
   }
   // b21-lang=<language> in the address's #, or English.
@@ -755,7 +784,8 @@
       widgetId: standaloneId(), widgetName: String(man.name || document.title || 'Widget'), widgetVersion: String(man.version || ''), instance: 1,
       data: s.data === undefined ? null : s.data, config: s.config === undefined ? null : s.config, pin: null, locked: false,
       theme: theme, palette: paletteOf(theme), window: windowInfo(),
-      locale: navigator.language || 'en-US', language: language, uiLanguage: 'en', uiLocale: 'en-US', devMode: true, host: 'standalone', timers: []
+      locale: navigator.language || 'en-US', language: language, uiLanguage: 'en', uiLocale: 'en-US', devMode: true, host: 'standalone', timers: [],
+      lessMotion: lessLive()   // (the device's own setting: see applyMotion)
     };
     applyTheme(theme, context.palette);
     window.addEventListener('resize', function () { emit('resize', windowInfo()); });
@@ -832,6 +862,8 @@
         context.standalone = false;
         takeLanguage(context);
         applyTheme(context.theme, context.palette);
+        boardMotion = context.lessMotion === true;   // (an older board sends none: the device's own setting)
+        applyMotion();
         devReport(context.host === 'dev');
         readyResolve(context);
         break;
@@ -863,6 +895,11 @@
         if (context) { context.theme = m.theme; context.palette = m.palette; }
         applyTheme(m.theme, m.palette);
         emit('theme', m.theme, m.palette);
+        break;
+      // Reduce motion was turned on or off, or the device's own setting changed (see applyMotion).
+      case 'motion':
+        boardMotion = m.lessMotion === true;
+        applyMotion();
         break;
       case 'window':
         if (context) context.window = m.info;
@@ -1051,11 +1088,15 @@
   }
 
   if (embedded) {
-    // Avoid a flash of the wrong theme: peek at the host synchronously when same-origin.
+    // Avoid a flash of the wrong theme: peek at the host synchronously when same-origin. Calm from the start too: a
+    // frame that can't reach the board's page (an uploaded file's) has a name that ends in ';calm' while it's on.
+    boardMotion = /;calm$/.test(window.name || '');
     try {
       var host = window.parent.__board21Host;
       if (host && host.theme) applyTheme(host.theme, host.palette);
+      if (host) boardMotion = host.lessMotion === true;
     } catch (e) { /* cross-origin host: wait for init */ }
+    applyMotion();
 
     post('hello', { sdkVersion: SDK_VERSION, protocol: PROTOCOL });
     // Tapping anywhere in the widget brings its window to the front. Escape closes the board's menus. Any key or turn of
@@ -1099,6 +1140,7 @@
     // Safety net: if the board never answers, run on its own.
     setTimeout(function () { if (!context) startStandalone(); }, 4000);
   } else {
+    applyMotion();
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startStandalone);
     else startStandalone();
   }
@@ -1187,7 +1229,7 @@
           emojiLayer = null;
           resolve({ emoji: ch, focus: how !== 'outside' });
         };
-        handle = E.open({ mount: box, kind: 'page', lang: language, locale: currentLocale(), words: emojiWords(), value: value, title: title, search: search, keyboard: emojiKeys, done: done });
+        handle = E.open({ mount: box, kind: 'page', lang: language, locale: currentLocale(), words: emojiWords(), value: value, title: title, search: search, keyboard: emojiKeys, calm: lessLive(), done: done });
         place();
         window.addEventListener('resize', place);
         host.addEventListener('pointerdown', function (e) { if (e.composedPath && e.composedPath()[0] === host) handle.close(null, 'outside'); });
@@ -1232,7 +1274,10 @@
     /** 'light' or 'dark'. */
     get theme() { return context ? context.theme : 'light'; },
 
-    /** Subscribe: 'data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Player's), 'timers' (the Traffic Light's and the Clock's), 'ring' (the Timer's and the Task Timer's). Returns an unsubscribe function. */
+    /** true while Reduce motion is on in 21Board, or the device asks for less motion: skip moving effects. */
+    get lessMotion() { return lessLive(); },
+
+    /** Subscribe: 'data', 'config', 'theme', 'motion' (Board21.lessMotion changed), 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Player's), 'timers' (the Traffic Light's and the Clock's), 'ring' (the Timer's and the Task Timer's). Returns an unsubscribe function. */
     on: function (event, fn) {
       (listeners[event] = listeners[event] || []).push(fn);
       if (event === 'file' && heldFiles.length) {

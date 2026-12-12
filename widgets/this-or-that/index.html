@@ -204,14 +204,14 @@
     .sq[aria-pressed="true"] { box-shadow: 0 0 0 3px Canvas, 0 0 0 6px Highlight; }
     .sq:focus-visible { outline-color: CanvasText; }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .tap, .pressed .tap, .idea:active { transition: none; transform: none; }
-    .sq { transition: none; }
-    .count.pop { animation: none; }
-    .float, .check { animation: fade 1s ease-in forwards; }
-    @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
-    .bar i { transition: none; }
-  }
+  /* Reduce motion (see the SDK): nothing moves. The +1 and ✓ fade where they are, for a second (important: over the SDK's
+     own rule, which ends every animation at once). */
+  :root[data-b21-motion="less"] :is(.tap, .pressed .tap, .idea:active) { transition: none; transform: none; }
+  :root[data-b21-motion="less"] .sq { transition: none; }
+  :root[data-b21-motion="less"] .count.pop { animation: none; }
+  :root[data-b21-motion="less"] :is(.float, .check) { animation: fade 1s ease-in forwards !important; }
+  @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
+  :root[data-b21-motion="less"] .bar i { transition: none; }
 </style>
 </head>
 <body>
@@ -306,8 +306,7 @@
   const MAX_Q = 120, MAX_W = 40;   // characters in the question and in a word
   const $ = id => document.getElementById(id);
   const now = () => performance.now();
-  const motion = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-  const reduced = () => !!(motion && motion.matches);
+  const reduced = () => Board21.lessMotion;   // (Reduce motion, or the device asks for less)
   const t = (key, vars) => Board21.t(key, vars);
   const fmt = n => Board21.format.number(n);
   const norm = s => String(s == null ? '' : s).trim().toLowerCase();

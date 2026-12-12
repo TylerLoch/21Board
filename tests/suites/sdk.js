@@ -1661,6 +1661,65 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
+  ['SDK: Reduce motion reaches widgets (context.lessMotion, data-b21-motion on <html>, Board21.lessMotion, the motion event, at load and live, the device’s own setting too, and a widget made by others calms down)', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    // (in each window, what <html> says as its page is parsed, before the board has answered)
+    await ctx.addInitScript(() => { if (window.top !== window) document.addEventListener('DOMContentLoaded', () => { window.__motionAtStart = document.documentElement.getAttribute('data-b21-motion'); }); });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const up = () => eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('notes:1'); return !!(w && w.connected); }));
+    await page.evaluate(() => window.__board21.openWidget('notes')); await up();
+    const f = () => page.frameLocator('.win[data-ikey="notes:1"] iframe').locator('body');
+    // A widget's own moving effects, as any widget might have them: a transition and an endless animation.
+    const look = () => f().evaluate(() => {
+      if (!window.__heardMotion) { window.__heardMotion = []; Board21.on('motion', v => window.__heardMotion.push(v)); }
+      let e = document.getElementById('mine');
+      if (!e) { e = document.createElement('i'); e.id = 'mine'; e.style.cssText = 'transition: opacity 2s; animation: mine 3s linear infinite'; document.body.append(e); }
+      const cs = getComputedStyle(e);
+      return { ctx: Board21.context.lessMotion, now: Board21.lessMotion, attr: document.documentElement.getAttribute('data-b21-motion'), heard: window.__heardMotion.join(), start: window.__motionAtStart,
+        quick: parseFloat(cs.transitionDuration) < 0.001 && parseFloat(cs.animationDuration) < 0.001 && cs.animationIterationCount === '1' };
+    });
+    const flip = async to => { await openSettings(page, ['advanced']); await page.click('#settings [data-act="motion"]'); await page.waitForFunction(v => window.__board21.state.settings.motion === v, to); await page.keyboard.press('Escape'); await page.waitForTimeout(300); };
+    const a = await look();
+    ok(a.ctx === false && a.now === false && a.attr === null && !a.quick, `off: context.lessMotion and Board21.lessMotion are false, <html> has no data-b21-motion, and the widget moves as it likes (${JSON.stringify(a)})`);
+    await flip('less');
+    const b = await look();
+    ok(b.ctx === true && b.now === true && b.attr === 'less' && b.heard === 'true' && b.quick,
+      `Reduce motion turned on: the open window hears motion with true, Board21.lessMotion and context.lessMotion are true, <html> says data-b21-motion="less", and the widget’s own transition and endless animation end at once (${JSON.stringify(b)})`);
+    await page.reload(); await boardUp(page); await up();
+    const c = await look();
+    ok(c.start === 'less' && c.ctx === true && c.now === true && c.attr === 'less' && c.quick, `a window opened with it on starts calm, before the board has answered (${JSON.stringify(c)})`);
+    // A widget made by others, uploaded in Developer mode: its sealed frame can't reach the board's page, and it starts
+    // calm too.
+    const dir = OUT + 'upload' + path.sep; fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(dir + 'calm.html', `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><script src="../../sdk/board21.js"></script>
+<script type="application/json" id="board21-widget">{"id":"calm","name":"Calm","version":"1.0.0","window":{"width":320,"height":240}}</script>
+<title>Calm</title></head><body><script>window.__start = document.documentElement.getAttribute('data-b21-motion') + ' ' + Board21.lessMotion;</script></body></html>`);
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape');
+    await page.setInputFiles('#widget-input', dir + 'calm.html');
+    await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('dev-calm:1'); return !!(w && w.connected); }));
+    const u = await page.frameLocator('.win[data-ikey="dev-calm:1"] iframe').locator('html').evaluate(() => window.__start);
+    ok(u === 'less true', `an uploaded widget starts calm too, before the board has answered (${u})`);
+    await flip('auto');
+    const d = await look();
+    ok(d.now === false && d.attr === null && d.heard === 'false' && !d.quick, `turned off: motion with false, and the widget moves again (${JSON.stringify(d)})`);
+    // The device asks for less motion, with the setting off: the same, live.
+    await page.emulateMedia({ reducedMotion: 'reduce' }); await page.waitForTimeout(300);
+    const e = await look();
+    await page.emulateMedia({ reducedMotion: 'no-preference' }); await page.waitForTimeout(300);
+    const g = await look();
+    ok(e.now === true && e.attr === 'less' && e.quick && e.heard === 'false,true' && g.now === false && g.attr === null && g.heard === 'false,true,false',
+      `the device asking for less motion does the same, once each way (${JSON.stringify([e, g])})`);
+    // A widget on its own follows the device.
+    const bare = await ctx.newPage(); bare.on('pageerror', x => errors.push('on its own: ' + x.message));
+    await bare.emulateMedia({ reducedMotion: 'reduce' });
+    await bare.goto(BASE + 'widgets/notes/index.html#b21-bare'); await bare.waitForFunction(() => window.Board21 && Board21.context);
+    const h = await bare.evaluate(() => ({ now: Board21.lessMotion, attr: document.documentElement.getAttribute('data-b21-motion') }));
+    ok(h.now === true && h.attr === 'less', `a widget on its own, outside 21Board, follows the device (${JSON.stringify(h)})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
   ['SDK: Board21.window.setSize(w, h, { inPlace: true }) keeps the window’s top-left exactly, grows over a window below, stops at the board’s edges, and leaves a window that fills the board as it is', async (browser) => {
     const errors = [];
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });

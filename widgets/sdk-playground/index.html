@@ -263,8 +263,8 @@
   Board21.words(EXAMPLE_WORDS);
 
   // ---- Events, and what a handler gets.
-  const EVENTS = ['data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock', 'file', 'timers', 'ring'];
-  const SIGNATURES = { data: '(data, { reason })', config: '(config, { reason })', theme: '(theme, palette)', resize: '(info)', resizestart: '()', resizeend: '()', focus: '()', blur: '()', menu: '(id, item)', beforeclose: '()', lock: '(locked)', file: '(file, { reason })', timers: '(timers)', ring: '(ring)' };
+  const EVENTS = ['data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock', 'motion', 'file', 'timers', 'ring'];
+  const SIGNATURES = { data: '(data, { reason })', config: '(config, { reason })', theme: '(theme, palette)', resize: '(info)', resizestart: '()', resizeend: '()', focus: '()', blur: '()', menu: '(id, item)', beforeclose: '()', lock: '(locked)', motion: '(lessMotion)', file: '(file, { reason })', timers: '(timers)', ring: '(ring)' };
 
   // ---- Every call. args: [name, kind, default, nullable]. prop: a value read, not called.
   const json = v => JSON.stringify(v, null, 2);
@@ -311,6 +311,7 @@
       { call: 'Board21.context', prop: true },
       { call: 'Board21.embedded', prop: true },
       { call: 'Board21.theme', prop: true },
+      { call: 'Board21.lessMotion', prop: true },
       { call: 'Board21.version', prop: true }
     ]],
     ['Words', 'Open this page with #b21-bare&b21-lang=es to try Spanish.', [
@@ -545,7 +546,7 @@
   wide.addEventListener('change', () => { showTab(current); if (wide.matches) Log.toEnd(); });
 
   // ---- State: content, config, window info and the context, as they are now.
-  const CONTEXT_KEYS = ['widgetId', 'widgetName', 'widgetVersion', 'instance', 'theme', 'palette', 'locale', 'language', 'uiLanguage', 'uiLocale', 'devMode', 'boardVersion', 'sdkProtocol', 'host', 'kiosk', 'locked', 'emojiSheet', 'timers', 'ring', 'standalone'];   // (on the board, only the Traffic Light and Clock get timers: — here; only the Timer gets ring)
+  const CONTEXT_KEYS = ['widgetId', 'widgetName', 'widgetVersion', 'instance', 'theme', 'palette', 'locale', 'language', 'uiLanguage', 'uiLocale', 'devMode', 'boardVersion', 'sdkProtocol', 'host', 'kiosk', 'locked', 'lessMotion', 'emojiSheet', 'timers', 'ring', 'standalone'];   // (on the board, only the Traffic Light and Clock get timers: — here; only the Timer gets ring)
   const WINDOW_KEYS = ['width', 'height', 'x', 'y', 'maximized', 'focused', 'zoom', 'board', 'corners', 'tab'];
   const SECTIONS = { data: 'Content', config: 'Config' };
   function row(attr, key, label, derived) {

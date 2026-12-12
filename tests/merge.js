@@ -2606,6 +2606,42 @@ function styles() {
     ok(only.length === 1 && only[0] === A.fileName() && took && back === 'take' && A.styleNow() === 'system blue' && B.styleNow() === 'system blue' && A.canon() === B.canon(),
       `Change… back to a folder that holds only the laptop’s own file: the laptop takes the board there, and both keep its Auto, not the Dark picked in the other folder (${only.length} file there; ${back}; ${A.styleNow()} / ${B.styleNow()})`);
   });
+  block(() => {
+    // Reduce motion (settings.motion, 'auto' or 'less'): the board's, like the theme, the later choice winning. Until
+    // someone turns it on, no file names it.
+    const { A, B, sync } = pair();
+    A.addWindow(A.ids()[0], W.NOTES); NOW += 1000; sync();
+    const f0 = fileOf(A);
+    ok(!('motion' in f0) && !('motion' in f0.sync.style), `nobody turned on Reduce motion: the files don’t name it (${Object.keys(f0.sync.style).join(', ')})`);
+    A.setStyle({ motion: 'less' }); NOW += 2000; sync();
+    const f = fileOf(A);
+    ok(B.settings.motion === 'less' && f.motion === 'less' && !!f.sync.style.motion && f.sync.style.motion[0] === A.dev,
+      `Reduce motion turned on on the laptop: on on the smartboard, and in the laptop’s file with its version (${B.settings.motion}; ${JSON.stringify(f.sync.style.motion)})`);
+    B.setStyle({ motion: 'auto' }); NOW += 2000; sync();
+    ok(A.settings.motion === 'auto' && B.settings.motion === 'auto' && fileOf(A).motion === 'auto', `turned off later on the smartboard: off on both (${A.settings.motion} / ${B.settings.motion})`);
+  });
+  block(() => {
+    // A device on 2026.11.29-4 doesn't know it. Updated, it takes the laptop's, and its own Off, never chosen, doesn't win.
+    const { A, B, sync } = pair();
+    asRel(B, Merge29, '29');
+    A.setStyle({ motion: 'less' }); NOW += 2000; sync();
+    const old = B.settings.motion;
+    asRel(B, null); NOW += 2000; sync();
+    ok(old === undefined && A.settings.motion === 'less' && B.settings.motion === 'less', `a smartboard on 2026.11.29-4 ignores Reduce motion; updated, it takes the laptop’s (${old}; ${A.settings.motion} / ${B.settings.motion})`);
+  });
+  for (const how of ['join', 'take']) block(() => {
+    // Turned on before a cart first links, and nobody else has chosen it. With pages of its own it joins, with none it
+    // takes. No file named it, so the cart's choice is the only one: on on every device.
+    const { A, B, folder } = pair();
+    const C = new Device('cart');
+    if (how === 'join') C.addPage('Cart');
+    C.setStyle({ motion: 'less' }); NOW += 1000;
+    C.linkTo(folder);
+    const all = [A, B, C];
+    for (let k = 0; k < 3; k++) { for (const d of all) { for (const o of all) if (o !== d) d.deliver(o); d.round(); } NOW += MIN; }
+    const got = all.map(d => d.settings.motion).join(' / ');
+    ok(C.linkedAs === how && got === 'less / less / less', `Reduce motion turned on before the cart ${how === 'join' ? 'joins' : 'takes'} the folder: on on every device (${C.linkedAs}; ${got})`);
+  });
 }
 
 // ---------------------------------------------------------------------

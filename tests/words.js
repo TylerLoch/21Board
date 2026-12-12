@@ -971,7 +971,7 @@ test('format: numbers in English form, the time of day in words, weekdays, lists
 // ---- 9. Frame names and addresses.
 test('the language from a frame’s name, from the address, and the board’s, and the board’s locale', () => {
   need();
-  const N = { 'b21-board:timer:1;es': 'es', 'b21-board:dev-my-widget:2;uk': 'uk', 'b21-board:timer:1;qps': 'qps', 'b21-board:timer:1': 'en', 'b21-board:timer:1;fr': 'en', 'b21-board:timer:1;ES': 'en', 'b21-board:timer:1;': 'en', 'b21-board:timer:1;es;ru': 'en', 'b21-bare': 'en', '': 'en' };
+  const N = { 'b21-board:timer:1;es': 'es', 'b21-board:dev-my-widget:2;uk': 'uk', 'b21-board:timer:1;qps': 'qps', 'b21-board:timer:1': 'en', 'b21-board:timer:1;fr': 'en', 'b21-board:timer:1;ES': 'en', 'b21-board:timer:1;': 'en', 'b21-board:timer:1;es;ru': 'en', 'b21-board:dev-my-widget:2;uk;calm': 'uk', 'b21-board:dev-my-widget:2;calm': 'en', 'b21-bare': 'en', '': 'en' };
   eq(Object.keys(N).map(Words.langFromName), Object.values(N), 'names');
   const H = { '#b21-bare&b21-lang=ru': 'ru', '#b21-lang=ru&b21-bare': 'ru', '#x&b21-lang=es': 'es', '#b21-lang=xx': 'en', '#b21-language=es': 'en', '': 'en' };
   eq(Object.keys(H).map(Words.langFromHash), Object.values(H), 'addresses');

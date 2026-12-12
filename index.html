@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="95afdd4b">
+<html lang="en" data-build="4c228643">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -815,7 +815,7 @@
     .ss-spin { width: 34px; height: 34px; border-radius: 50%; border: 4px solid var(--primary-soft); border-top-color: var(--primary); animation: ss-spin .9s linear infinite; }
     .ss-spin.sm { flex: 0 0 auto; width: 20px; height: 20px; border-width: 3px; }
     @keyframes ss-spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .ss-spin { display: none; } }
+    body.less-motion .ss-spin { display: none; }
     .ss-x { position: absolute; top: 14px; right: 14px; z-index: 1; width: max(44px, calc(44px / var(--ui, 1))) !important; height: max(44px, calc(44px / var(--ui, 1))) !important; padding: 0 !important; border-radius: 50% !important; color: var(--icon-color); background: var(--hover-bg); }
     .ss-x svg { width: 20px !important; height: 20px !important; }
 
@@ -1003,16 +1003,17 @@
     .toast.out { opacity: 0; transform: translateY(8px); transition: all .25s; }
     @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-      /* A window asking for attention holds the accent still, for as long as it asks. The label's rule names .win-title,
-         so it beats an unfocused window's muted name. A copy's label and the keyboard's ring take on-primary, so both
-         read on the accent. */
-      .win.attention .win-title { animation: none; background: var(--primary); }
-      .win.attention .win-title .win-label, .win.attention .win-title .win-label :is(.num, .sub, svg) { animation: none; color: var(--on-primary); }
-      .win.attention .win-title .copy-label { background: var(--on-primary); color: var(--primary); }
-      .win.attention .win-title .win-label:focus-visible { outline-color: var(--on-primary); }
-    }
+    /* Reduce motion (Settings › Advanced), or the device asks for less motion: board.js puts less-motion on the body
+       (lessMotion). Every moving effect ends at once. */
+    body.less-motion, body.less-motion *, body.less-motion *::before, body.less-motion *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    /* A window asking for attention holds the accent still, for as long as it asks. The label's rule names .win-title,
+       so it beats an unfocused window's muted name. A copy's label and the keyboard's ring take on-primary, so both
+       read on the accent, and the pointer on the name puts no pill behind it. */
+    body.less-motion .win.attention .win-title { animation: none; background: var(--primary); }
+    body.less-motion .win.attention .win-title .win-label, body.less-motion .win.attention .win-title .win-label :is(.num, .sub, svg) { animation: none; color: var(--on-primary); }
+    body.less-motion .win.attention .win-title .copy-label { background: var(--on-primary); color: var(--primary); }
+    body.less-motion .win.attention .win-title .win-label:focus-visible { outline-color: var(--on-primary); }
+    body.less-motion .win.attention .win-title .win-label:not(.open):hover { background: none; }
 
     /* Board chrome is drawn at the board's scale (Settings → Size of windows and menus; board.js sets --ui). */
     .picker-btn, .save-note, .folder-note, .panel, .menu, .sheet, #toasts, .modal-card, #shape-hint, #page-flash { zoom: var(--ui, 1); }
