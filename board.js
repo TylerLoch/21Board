@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.11-3';
-  const BOARD_BUILD = '0e9abf6a';
+  const BOARD_VERSION = '2026.12.11-5';
+  const BOARD_BUILD = 'adca3d33';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -309,12 +309,20 @@
   const PATTERNS = [['none', 'look.pattern.none'], ['dots', 'look.pattern.dots'], ['grid', 'look.pattern.grid'], ['lines', 'look.pattern.lines'], ['handwriting', 'look.pattern.handwriting'], ['graph', 'look.pattern.graph']];
   const PATTERN_IDS = PATTERNS.map(p => p[0]);
   const bgColorName = c => { const s = c && BG_SWATCHES.find(([h]) => h === c); return !c ? ui('look.bg.matchThemeName') : s ? ui('look.bg.' + s[1]) : ui('look.customColor'); };
-  // The hint's text and the shaded margins, in shades that suit the board color (light, dark, or the theme's), and
+  // The empty page's words and the shaded margins, in shades that suit the board color (light, dark, or the theme's), and
   // the pattern lines (pattern, strong: for the patterns, not drawn for now).
   function bgInk(color) {
     const dark = color ? luminance(color) < 0.3 : resolvedTheme() === 'dark';
-    return dark ? { dark, pattern: 'rgba(255,255,255,0.11)', strong: 'rgba(255,255,255,0.24)', hint: 'rgba(255,255,255,0.7)', margin: 'rgba(255,255,255,0.05)' }
-      : { dark, pattern: 'rgba(0,0,0,0.09)', strong: 'rgba(0,0,0,0.2)', hint: 'rgba(0,0,0,0.55)', margin: 'rgba(0,0,0,0.05)' };
+    const hint = hintInk(color || (resolvedTheme() === 'dark' ? '#121212' : '#f3f4f6'));   // (index.html's --board-bg)
+    return dark ? { dark, pattern: 'rgba(255,255,255,0.11)', strong: 'rgba(255,255,255,0.24)', hint, margin: 'rgba(255,255,255,0.05)' }
+      : { dark, pattern: 'rgba(0,0,0,0.09)', strong: 'rgba(0,0,0,0.2)', hint, margin: 'rgba(0,0,0,0.05)' };
+  }
+  // The empty page's ink for board color bg: that color moved toward black or white, whichever reads more, until 6:1. A
+  // light board gets a soft gray in its own hue. Where no shade reaches 6:1, as on a mid blue, black or white itself.
+  function hintInk(bg) {
+    const end = contrast(bg, '#000000') >= contrast(bg, '#ffffff') ? '#000000' : '#ffffff';
+    for (let i = 1; i < 100; i++) { const c = mixHex(bg, end, i / 100); if (contrast(c, bg) >= 6) return c; }
+    return end;
   }
 
   const ICONS = {
@@ -1748,6 +1756,19 @@
     }
   };
 
+  // The empty page's line, "Tap ▦ to open a widget.", is a button: it opens the Widget Picker on the side the teacher used
+  // last, or the only side there is (Settings › Advanced › Widget Picker). Before any, the right, as Get started does.
+  // (A page from an earlier build has no button: nothing to do.)
+  const EmptyHint = {
+    init() {
+      const b = $('#empty-hint .tap');
+      if (b) b.addEventListener('click', () => this.open());
+    },
+    open() {
+      const { left, right } = Picker.btns, last = Picker.last;
+      Picker.toggle(right.hidden ? 'left' : left.hidden ? 'right' : last === 'left' ? 'left' : 'right');
+    }
+  };
   function updateHint() {
     let open = 0;
     for (const w of S.wins.values()) if (w) open++;
@@ -1844,6 +1865,8 @@
     // Resize handles and the focus ring stay at the board's scale even when the board is drawn
     // smaller (CSS uses --zi), so they stay touchable on a small screen.
     d.style.setProperty('--zi', String(gripZoom()));
+    // A window's edge is one screen pixel at every size: thinner, it blurs to a lighter gray (index.html, --win-edge).
+    d.style.setProperty('--win-edge-w', 1 / Zoom.s + 'px');
     // Lightly shade the screen outside the 16:9 board, so it's clear why windows stop at its edge.
     const fr = document.getElementById('layout-frame');
     if (fr) {
@@ -4281,6 +4304,7 @@
   const WHATS_NEW_URL = 'https://static.ccsd21.org/21board/whatsnew/';
   const Picker = {
     side: null,
+    last: null,   // (the side it last opened on, for the empty page's line: EmptyHint)
     btns: {},
     el: null,
 
@@ -4331,7 +4355,7 @@
     open(side) {
       if (Lock.on()) return;
       closePopups();
-      this.side = side;
+      this.side = this.last = side;
       this.pinned = null;   // (drawn afresh now, then held while open: decision 19)
       this.el.classList.add('open');   // (drawn as open, so the pins are held from here)
       this.render();
@@ -5865,7 +5889,7 @@
       for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, () => {
         if (LockNotice.open && !(document.fullscreenElement || document.webkitFullscreenElement)) LockNotice.kbd = false;
       });
-      // A locked empty page says so, in place of "Tap ▦ … to open a widget" (and of "Go back to an earlier version").
+      // A locked empty page says so, in place of "Tap ▦ to open a widget." (and of "Go back to an earlier version").
       const hint = $('#empty-hint .small');
       if (hint) hint.insertAdjacentHTML('afterend', '<div class="small lock-hint"></div>');
       this.label();
@@ -15232,6 +15256,7 @@
     applyWords(document);   // (index.html's words first, before anything draws over them)
     applyFont();   // (section 12b: before the Widget Picker, Settings, and the clock in the corner first draw)
     Picker.init();
+    EmptyHint.init();
     Pages.initMenu();
     Menu.init();
     Settings.init();

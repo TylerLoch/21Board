@@ -5,7 +5,7 @@ module.exports = T => {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, renamePage, fillNote, DEV_WIDGET, DRIVE_PICK,
     readFolder, setUpSync, linkFolder, syncDev, hear, eventually, stamped, STAMPED, SITES, marked, parts, boardUp,
     VID2, YT_TITLES, D1, RK, V1, VH, VIMEO_TITLES, S1, VMSG, stubVideos, ytWin, ytLook, ytShow, picLook, picOpen,
-    picFile, PMSG, BASE, addWin, keepMenu, TESTS_DIR
+    picFile, PMSG, BASE, addWin, keepMenu, TESTS_DIR, contrast
   } = T;
   return [
   ['Docs: the Node check of the docs that follow the code (tests/docs.js)', async () => {
@@ -2502,6 +2502,109 @@ module.exports = T => {
     ok(a10.win && !a10.pin && !a10.pinned, `10. a file that pins 21Sketch: its window comes, regular, and no pin (${JSON.stringify(a10)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await c2.close(); await ctx.close();
+  }],
+  // An unfocused window's edge, as the screen draws it: one full pixel just outside its side, at 3:1 or more on the board,
+  // and the pixel past it is board again (plus the window's soft shadow).
+  ['Window edges: a firm edge one screen pixel wide, 3:1 on the board (light and dark, Size 50%, 80%, and 200%)', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    await page.evaluate(() => { const b = window.__board21; b.openWidget('clock'); b.openWidget('notes'); }); await page.waitForTimeout(1200);
+    // A screen pixel's color, as drawn: a screenshot of it, read back in the page.
+    const pixel = async (x, y) => page.evaluate(async b64 => {
+      const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode();
+      const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+      const d = g.getImageData(0, 0, 1, 1).data; return `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
+    }, (await page.screenshot({ clip: { x, y, width: 1, height: 1 } })).toString('base64'));
+    const rows = [], bad = [];
+    for (const theme of ['light', 'dark']) {
+      await setTheme(page, theme);
+      for (const sc of [0.5, 0.8, 2]) {
+        await page.evaluate(sc => {
+          const b = window.__board21; b.setBoardScale(sc); const r = b.boundsRect(), at = x => ({ x: Math.round(r.w * x), y: Math.round(r.h * 0.25), w: Math.round(r.w * 0.25), h: Math.round(r.h * 0.4) });
+          b.setRect('clock:1', at(0.2)); b.setRect('notes:1', at(0.55)); b.focusWin('notes:1');
+        }, sc);
+        await page.waitForTimeout(500);
+        const at = await page.evaluate(() => { const w = document.querySelector('.win[data-ikey="clock:1"]'), r = w.getBoundingClientRect();
+          return { x: Math.round(r.left), y: Math.round(r.top + r.height / 2), focused: w.matches('.focused'), board: getComputedStyle(document.getElementById('desk')).backgroundColor }; });
+        const edge = await pixel(at.x - 1, at.y), past = await pixel(at.x - 2, at.y), ce = contrast(edge, at.board), cp = contrast(past, at.board);
+        const row = `${theme} ${Math.round(sc * 100)}%: ${edge} ${ce.toFixed(2)}:1, then ${cp.toFixed(2)}:1`;
+        rows.push(row); if (at.focused || ce < 3 || cp >= 2) bad.push(row);
+      }
+    }
+    ok(!bad.length, `an unfocused window’s edge is one screen pixel at 3:1 or more on the board, light and dark, at Size 50%, 80%, and 200% (${(bad.length ? bad : rows).join('; ')})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  // The empty page: one line, its ink picked for the board color, and a tap on it opens the Widget Picker.
+  ['The empty page: one line that reads on every board color and opens the Widget Picker (light, dark, Slate, a custom color; the side last used, Left only, and Right only; Tab and Enter)', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const LINE = '#empty-hint [data-t="desk.tap"]';
+    // The line's ink as drawn (its color's alpha and every opacity down to the board, over the board's color), and the
+    // empty page's lines that show.
+    const ink = () => page.evaluate(sel => {
+      const e = document.querySelector(sel), board = getComputedStyle(document.getElementById('desk')).backgroundColor;
+      let op = 1; for (let x = e; x && x.id !== 'desk'; x = x.parentElement) op *= +getComputedStyle(x).opacity;
+      const [r, g, b, a = 1] = getComputedStyle(e).color.match(/[\d.]+/g).map(Number), z = board.match(/[\d.]+/g).map(Number), k = a * op;
+      const lines = Array.from(document.querySelectorAll('#empty-hint > *')).filter(x => !x.closest('[hidden]') && getComputedStyle(x).display !== 'none' && x.textContent.trim()).map(x => x.textContent.replace(/\s+/g, ' ').trim());
+      return { board, ink: `rgb(${[r, g, b].map((v, i) => Math.round(z[i] + (v - z[i]) * k)).join(', ')})`, lines };
+    }, LINE);
+    const rows = [], low = [];
+    let lines = [];
+    for (const [name, theme, color] of [['Light', 'light', null], ['Dark', 'dark', null], ['Slate', 'light', '#334155'], ['a custom #2563eb', 'light', '#2563eb']]) {
+      await setTheme(page, theme);
+      await page.evaluate(color => window.__board21.updateBoard({ background: { color, pattern: 'none' } }), color); await page.waitForTimeout(500);
+      const k = await ink(), c = contrast(k.ink, k.board);
+      rows.push(`${name} ${c.toFixed(2)}:1`); if (c < 4.5) low.push(name);
+      lines = k.lines;
+    }
+    ok(!low.length && lines.join(' | ') === 'Tap to open a widget.', `one line, “Tap ▦ to open a widget.”, at 4.5:1 or more on Light, Dark, Slate, and a custom #2563eb (${rows.join(', ')}; ${lines.join(' | ')})`);
+
+    // A tap on it: the Widget Picker opens on the side the teacher used last, at two sizes.
+    const tap = async () => {
+      const b = await page.locator(LINE).boundingBox();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(450);
+      const side = await page.evaluate(() => { const p = document.getElementById('panel'); return p.classList.contains('open') ? (p.classList.contains('left') ? 'left' : 'right') : 'closed'; });
+      await page.keyboard.press('Escape'); await page.waitForTimeout(450);
+      return side;
+    };
+    const used = async side => { await page.click(`.picker-btn.${side}`); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(450); };
+    await setTheme(page, 'light');
+    await page.evaluate(() => window.__board21.updateBoard({ background: { color: null, pattern: 'none' } }));
+    const sides = [];
+    for (const [vw, vh, sc] of [[1366, 768, 0.8], [1920, 1080, 2]]) {
+      await page.setViewportSize({ width: vw, height: vh }); await page.evaluate(sc => window.__board21.setBoardScale(sc), sc); await page.waitForTimeout(400);
+      await used('right'); sides.push(await tap());
+      await used('left'); sides.push(await tap());
+    }
+    ok(sides.join() === 'right,left,right,left', `a tap on the line opens the Widget Picker on the side last used, at 1366 × 768 and 1920 × 1080 at Size 200% (${sides.join(', ')})`);
+    await page.setViewportSize({ width: 1366, height: 768 }); await page.evaluate(() => window.__board21.setBoardScale(0.8)); await page.waitForTimeout(400);
+    // Settings › Advanced › Widget Picker: Left only, chosen after the right was used last, and Right only.
+    const corners = async (val, from) => {
+      await openSettings(page, ['advanced'], from);
+      await page.click(`#settings [data-act="corners"][data-val="${val}"]`); await page.waitForTimeout(300);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(450);
+    };
+    await corners('left', 'right'); const onlyLeft = await tap();
+    await corners('right', 'left'); const onlyRight = await tap();
+    await corners('both', 'right');
+    ok(onlyLeft === 'left' && onlyRight === 'right', `with Left only, it opens from the left, and with Right only, from the right (${onlyLeft}, ${onlyRight})`);
+
+    // Screen readers hear a button named by its words. Tab reaches it, and Enter opens the Widget Picker.
+    const named = await page.getByRole('button', { name: 'Tap to open a widget.', exact: true }).count();
+    await page.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); });
+    let reached = false;
+    for (let i = 0; i < 4 && !reached; i++) { await page.keyboard.press('Tab'); reached = await page.evaluate(sel => document.activeElement === document.querySelector(sel), LINE); }
+    if (reached) { await page.keyboard.press('Enter'); await page.waitForTimeout(450); }
+    const opened = reached && await page.locator('#panel.open').count() === 1;
+    ok(named === 1 && opened, `screen readers hear a button, “Tap to open a widget.”, and Tab and Enter reach it and open the Widget Picker (${named} named, ${reached ? 'reached' : 'not reached by Tab'}, ${opened ? 'opened' : 'not opened'})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
   }],
   ];
 };

@@ -458,16 +458,11 @@ self.BOARD21_WORDS = {
       es: 'Tablero',
       ru: 'Доска',
       uk: 'Дошка' },
-    'desk.ready': { note: 'Big line on an empty board.',
-      en: 'Your board is ready',
-      es: 'Tu tablero está listo',
-      ru: 'Доска готова',
-      uk: 'Дошка готова' },
-    'desk.tap': { note: 'Line under it. {icon} is the Widget Picker’s ▦ icon.', fill: { icon: '▦' },
-      en: 'Tap {icon} in either bottom corner to open a widget.',
-      es: 'Toca {icon} en cualquier esquina inferior para abrir un widget.',
-      ru: 'Нажмите {icon} в любом нижнем углу, чтобы открыть виджет.',
-      uk: 'Натисніть {icon} у будь-якому нижньому куті, щоб відкрити віджет.' },
+    'desk.tap': { note: 'The one line on an empty page. A tap on it opens the Widget Picker. {icon} is the Widget Picker’s ▦ icon.', fill: { icon: '▦' },
+      en: 'Tap {icon} to open a widget.',
+      es: 'Toca {icon} para abrir un widget.',
+      ru: 'Нажмите {icon}, чтобы открыть виджет.',
+      uk: 'Натисніть {icon}, щоб відкрити віджет.' },
     'desk.rescue': { note: 'On an empty board after its windows closed. {go} is the button “Go back to an earlier version”.', fill: { go: 'Go back to an earlier version' },
       en: 'Windows gone? {go}',
       es: '¿Desaparecieron las ventanas? {go}',
@@ -5524,4 +5519,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = '0e9abf6a';
+self.BOARD21_WORDS_BUILD = 'adca3d33';

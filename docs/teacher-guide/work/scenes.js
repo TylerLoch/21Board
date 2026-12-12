@@ -856,7 +856,7 @@ SCENES.kiosk = async () => {
   await pickerOpen(p, 'left');
   log('  controls', JSON.stringify(await p.$$eval('#panel .panel-controls [data-ctl]', els => els.filter(e => !e.hidden).map(e => e.dataset.ctl + ':' + (e.getAttribute('aria-label') || e.textContent)))));
   const b = await p.locator('#panel').boundingBox(), btn = await p.locator('.picker-btn.left').boundingBox();
-  await shot(p, 'kiosk.jpg', clear(padded(union(b, btn), 24), union(await p.locator('#empty-hint .big').boundingBox(), await p.locator('#empty-hint .small').first().boundingBox())));
+  await shot(p, 'kiosk.jpg', clear(padded(union(b, btn), 24), await p.locator('#empty-hint .tap').boundingBox()));
   await ctx.close();
 };
 
